@@ -15,7 +15,7 @@
 	"author": "",
 	"packageManager": "pnpm@10.13.1",
 	"dependencies": {
-		"@clerk/backend": "^3.31.2",
+		"@clerk/backend": "^3.33.1",
 		"@convex-dev/migrations": "^0.3.9",
 		"@convex-dev/rate-limiter": "^0.4.3",
 		"@convex-dev/resend": "^0.2.10",
@@ -26,24 +26,24 @@
 		"@workspace/emails": "workspace:*",
 		"@workspace/shared": "workspace:*",
 		"convex": "catalog:",
-		"convex-helpers": "^0.1.136",
+		"convex-helpers": "^0.1.137",
 		"d3-array": "3.2.5",
 		"d3-scale": "4.0.3",
 		"google-auth-library": "^11.3.4",
 		"jose": "6.2.18",
-		"svix": "^2.10.0",
+		"svix": "^2.11.1",
 		"xss": "^1.0.17"
 	},
 	"devDependencies": {
-		"@convex-dev/batch-worker": "^0.3.6",
+		"@convex-dev/batch-worker": "^0.3.7",
 		"@edge-runtime/vm": "5.0.0",
 		"@types/d3-array": "3.2.2",
 		"@types/d3-scale": "4.0.9",
 		"@types/node": "catalog:",
 		"@vitest/coverage-v8": "5.1.1",
-		"convex-test": "0.0.73",
+		"convex-test": "0.0.75",
 		"typescript": "catalog:",
-		"vite": "8.3.8",
+		"vite": "8.4.0",
 		"vitest": "catalog:"
 	},
 	"exports": {
