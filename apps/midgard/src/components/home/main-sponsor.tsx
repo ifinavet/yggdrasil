@@ -12,12 +12,13 @@ export default async function MainSponsorCard({ className }: Readonly<{ classNam
 	cacheLife("hours");
 
 	const mainSponsor = await fetchQuery(api.companies.queries.getMainSponsor);
-	const hasActiveJobListings = mainSponsor
-		? await fetchQuery(api.jobListings.queries.companyHasPublishedAndActive, {
+	const activeJobListings = mainSponsor
+		? await fetchQuery(api.jobListings.queries.getAllPublishedAndActive, {
 				company: mainSponsor._id,
-				now: Date.now(),
+				n: 1,
 			})
-		: false;
+		: [];
+	const hasActiveJobListings = activeJobListings.length > 0;
 
 	return (
 		<div className={cn(className, "space-y-4")}>
