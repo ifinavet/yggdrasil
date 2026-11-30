@@ -120,6 +120,18 @@ export const getAllPublishedAndActive = query({
  * @throws - An error if the linked company, logo, or image URL cannot be resolved.
  * @returns {Promise<Array<Doc<"jobListings"> & { companyName: string, companyLogo: string }>>} - The enriched listings.
  */
+export const companyHasPublishedAndActive = query({
+	args: { company: v.id("companies"), now: v.number() },
+	handler: async (ctx, { company, now }) => {
+		const listing = await ctx.db
+			.query("jobListings")
+			.withIndex("by_company", (q) => q.eq("company", company))
+			.filter((q) => q.and(q.eq(q.field("published"), true), q.gte(q.field("deadline"), now)))
+			.first();
+		return listing !== null;
+	},
+});
+
 async function addCompanyToListings(ctx: QueryCtx, listings: Doc<"jobListings">[]) {
 	const listingsWithCompany = await Promise.all(
 		listings.map(async (listing) => {
