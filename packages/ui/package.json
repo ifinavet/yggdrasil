@@ -8,7 +8,7 @@
 		"test": "vitest run"
 	},
 	"dependencies": {
-		"@icons-pack/react-simple-icons": "13.15.1",
+		"@icons-pack/react-simple-icons": "13.16.0",
 		"@jsquash/jpeg": "1.6.0",
 		"@jsquash/oxipng": "2.3.0",
 		"@jsquash/png": "3.1.1",
@@ -23,10 +23,10 @@
 		"clsx": "catalog:",
 		"cmdk": "catalog:",
 		"date-fns": "catalog:",
-		"dompurify": "^3.4.18",
+		"dompurify": "^3.5.0",
 		"embla-carousel-react": "^8.6.0",
 		"input-otp": "^1.5.0",
-		"isomorphic-dompurify": "^4.8.0",
+		"isomorphic-dompurify": "^4.9.0",
 		"lucide-react": "catalog:",
 		"next-themes": "catalog:",
 		"radix-ui": "catalog:",
