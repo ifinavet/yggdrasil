@@ -72,8 +72,10 @@ async function AuthorizedContent({ children }: Readonly<{ children: React.ReactN
 		<>
 			<BifrostSidebar />
 			<SidebarInset className="max-h-full min-w-0">
-				<Header />
-				<main className="flex max-h-full flex-col gap-4 p-4">{children}</main>
+				<div className="flex min-h-svh flex-col">
+					<Header />
+					<main className="flex max-h-full flex-col gap-4 p-4">{children}</main>
+				</div>
 				<ClosingQuote />
 			</SidebarInset>
 			<Toaster richColors position="top-center" />
