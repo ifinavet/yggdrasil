@@ -34,6 +34,10 @@ export default function RootLayout({
 	return (
 		<html lang="no" suppressHydrationWarning>
 			<body className={`${eina.className} antialiased`}>
+				<div
+					className="pointer-events-none fixed inset-0 -z-10 bg-[url(/Ns.svg)] bg-center bg-cover dark:opacity-30"
+					aria-hidden="true"
+				/>
 				<Suspense fallback={null}>
 					<ClerkProvider>
 						<ConvexClientProvider>

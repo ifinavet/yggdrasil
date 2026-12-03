@@ -70,12 +70,8 @@ async function Events() {
 	const { upcoming, past } = splitUpcomingPast(events[activeMonth] ?? [], now);
 
 	return (
-		<div className="relative h-full">
-			<div
-				className="mask-t-from-85% pointer-events-none absolute inset-0 bg-[url(/Ns.svg)] bg-center bg-cover dark:opacity-30"
-				aria-hidden="true"
-			/>
-			<div className="relative z-10 grid gap-4">
+		<>
+			<div className="grid gap-4">
 				<h1 className="scroll-m-20 text-balance text-center font-extrabold text-5xl text-primary tracking-tight dark:text-primary-foreground">
 					Arrangementer
 				</h1>
@@ -84,12 +80,10 @@ async function Events() {
 				</h3>
 			</div>
 
-			<div className="relative z-10">
-				<MonthSelector activeMonth={activeMonth} months={months} />
-			</div>
-			<div className="relative z-10 py-4">
+			<MonthSelector activeMonth={activeMonth} months={months} />
+			<div className="py-4">
 				<EventsList upcoming={upcoming} past={past} />
 			</div>
-		</div>
+		</>
 	);
 }

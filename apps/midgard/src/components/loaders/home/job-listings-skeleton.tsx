@@ -5,7 +5,7 @@ import JobListingCardSkeleton from "../job-listing-card-skeleton";
 
 export default function JobListingsSkeleton() {
 	return (
-		<div className="h-full bg-[url(/Ns.svg)] py-16">
+		<div className="h-full py-16">
 			<ResponsiveCenterContainer className="space-y-6">
 				<Skeleton className="h-12 w-64" />
 				<div className="flex flex-col items-center justify-evenly gap-6 md:flex-row">

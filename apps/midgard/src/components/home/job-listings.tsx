@@ -22,51 +22,45 @@ export default async function JobListings() {
 
 	return (
 		jobListings.length > 0 && (
-			<div className="relative h-full max-w-screen py-4">
-				<div
-					className="pointer-events-none absolute inset-0 bg-[url(/Ns.svg)] bg-center bg-cover dark:opacity-50"
-					aria-hidden="true"
-				/>
-				<div className="relative z-10">
-					<ResponsiveCenterContainer className="space-y-6">
-						<h1 className="font-bold text-4xl text-primary dark:text-primary-foreground">
-							Stillingsannonser
-						</h1>
-						<JobListingsCarousel className="mx-12">
-							<CarouselContent>
-								{jobListings.map((listing) => (
-									<CarouselItem
-										key={listing._id}
-										className="flex justify-center py-3 md:basis-1/2 lg:basis-1/3"
-									>
-										<JobListingCard
-											title={listing.title}
-											listingId={listing._id}
-											type={listing.type}
-											companyName={listing.companyName}
-											teaser={listing.teaser}
-											image={listing.companyLogo}
-										/>
-									</CarouselItem>
-								))}
-							</CarouselContent>
-							{hasJobListingsCarouselControls(jobListings.length) && (
-								<>
-									<CarouselPrevious />
-									<CarouselNext />
-								</>
-							)}
-						</JobListingsCarousel>
-						<div className="flex justify-center">
-							<Button
-								asChild
-								className="mx-8 bg-emerald-600 py-6 font-semibold text-primary-foreground hover:bg-emerald-700 md:w-1/3"
-							>
-								<Link href={"/job-listings"}>Se alle stillingsannonser</Link>
-							</Button>
-						</div>
-					</ResponsiveCenterContainer>
-				</div>
+			<div className="h-full max-w-screen py-4">
+				<ResponsiveCenterContainer className="space-y-6">
+					<h1 className="font-bold text-4xl text-primary dark:text-primary-foreground">
+						Stillingsannonser
+					</h1>
+					<JobListingsCarousel className="mx-12">
+						<CarouselContent>
+							{jobListings.map((listing) => (
+								<CarouselItem
+									key={listing._id}
+									className="flex justify-center py-3 md:basis-1/2 lg:basis-1/3"
+								>
+									<JobListingCard
+										title={listing.title}
+										listingId={listing._id}
+										type={listing.type}
+										companyName={listing.companyName}
+										teaser={listing.teaser}
+										image={listing.companyLogo}
+									/>
+								</CarouselItem>
+							))}
+						</CarouselContent>
+						{hasJobListingsCarouselControls(jobListings.length) && (
+							<>
+								<CarouselPrevious />
+								<CarouselNext />
+							</>
+						)}
+					</JobListingsCarousel>
+					<div className="flex justify-center">
+						<Button
+							asChild
+							className="mx-8 bg-emerald-600 py-6 font-semibold text-primary-foreground hover:bg-emerald-700 md:w-1/3"
+						>
+							<Link href={"/job-listings"}>Se alle stillingsannonser</Link>
+						</Button>
+					</div>
+				</ResponsiveCenterContainer>
 			</div>
 		)
 	);
