@@ -401,19 +401,46 @@ function EmptyDashboard() {
 			</div>
 			<AdmissionsTabs view={view} onViewChange={setView} candidateCount={0} />
 			{view === "calendar" ? (
-				<InterviewCalendar
-					candidates={[]}
-					interviews={[]}
-					settings={null}
-					days={[]}
-					team={[]}
-					approved={false}
-					onOpenCandidate={ignore}
-					onOpenCalendars={ignore}
-					onGenerateSchedule={ignore}
-					onApprove={ignore}
-					onAssignRoom={() => false}
-				/>
+				<>
+					<InterviewCalendar
+						candidates={[]}
+						interviews={[]}
+						settings={null}
+						days={[]}
+						team={[]}
+						approved={false}
+						onOpenCandidate={ignore}
+						onOpenCalendars={ignore}
+						onGenerateSchedule={ignore}
+						onApprove={ignore}
+						onAssignRoom={() => false}
+					/>
+					<div className="admissions-empty text-muted-foreground mx-auto grid max-w-prose gap-3 px-2 sm:px-6 sm:py-12">
+						<h2 className="text-foreground text-lg font-medium">Ingen aktive opptak</h2>
+						<p>
+							Start opptak åpner et skjema med søknadsperiode, intervjudager, intervjuere,
+							intervjulengde og rom. Etterpå går opptaket slik:
+						</p>
+						<ol className="grid list-decimal gap-1 pl-5">
+							<li>
+								Studentene søker i Hugin, via lenker fra ifinavet.no, Instagram og andre kanaler,
+								mens søknadsperioden er åpen.
+							</li>
+							<li>
+								Dere velger Google-kalenderne til intervjuernes @ifinavet.no-kontoer og får et
+								forslag til intervjutider som passer alle. Hver intervjuer kobler sine egne
+								kalendere til ifinavet-kalenderen sin, eller blokkerer tidene der de ikke vil
+								intervjue manuelt.
+							</li>
+							<li>Når dere godkjenner forslaget, får kandidatene tiden sin på e-post.</li>
+							<li>
+								Etter intervjuene vurderer dere kandidatene i runder. I hver runde går noen
+								kandidater videre, og resten blir slått ut.
+							</li>
+							<li>Dere sender tilbud og avslag herfra, og kandidatene svarer på tilbudet.</li>
+						</ol>
+					</div>
+				</>
 			) : (
 				<>
 					<div className="admissions-toolbar flex flex-wrap items-center justify-between gap-4">
