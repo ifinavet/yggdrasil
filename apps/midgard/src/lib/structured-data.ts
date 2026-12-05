@@ -58,5 +58,5 @@ export const organizationJsonLd = {
 };
 
 export function serializeJsonLd(data: object) {
-	return JSON.stringify(data).replace(/</g, "\\u003c");
+	return JSON.stringify(data).replaceAll("<", String.raw`\u003c`);
 }
