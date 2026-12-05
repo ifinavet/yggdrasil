@@ -2,11 +2,13 @@ import { api } from "@workspace/backend/convex/api";
 import { MIDGARD_URL } from "@workspace/shared/constants";
 import { fetchQuery } from "convex/nextjs";
 import type { MetadataRoute } from "next";
+import { cacheLife } from "next/cache";
 import { buildSitemap } from "@/lib/sitemap";
 
-export const revalidate = 3600;
-
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+	"use cache";
+	cacheLife("hours");
+
 	const [eventsByMonth, jobListings, pages] = await Promise.all([
 		fetchQuery(api.events.queries.getCurrentSemester, { isExternal: false }),
 		fetchQuery(api.jobListings.queries.getAllPublishedAndActive, {}),
