@@ -1,8 +1,8 @@
 import type { MetadataRoute } from "next";
 
 type SitemapSources = {
-	events: Array<{ _id: string; slug?: string; _creationTime: number }>;
-	jobListings: Array<{ _id: string; publishedAt?: number; _creationTime: number }>;
+	events: Array<{ _id: string; slug?: string }>;
+	jobListings: Array<{ _id: string }>;
 	pages: Array<{ identifier: string; updatedAt: number }>;
 };
 
@@ -21,11 +21,9 @@ export function buildSitemap(baseUrl: string, sources: SitemapSources): Metadata
 		...staticPaths.map((path) => ({ url: `${baseUrl}${path}` })),
 		...sources.events.map((event) => ({
 			url: `${baseUrl}/events/${encodeURIComponent(event.slug ?? event._id)}`,
-			lastModified: new Date(event._creationTime),
 		})),
 		...sources.jobListings.map((listing) => ({
 			url: `${baseUrl}/job-listings/${listing._id}`,
-			lastModified: new Date(listing.publishedAt ?? listing._creationTime),
 		})),
 		...sources.pages.map((page) => ({
 			url: `${baseUrl}/info/${encodeURIComponent(page.identifier)}`,
