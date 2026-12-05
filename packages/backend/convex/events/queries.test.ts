@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
 	grantRole,
@@ -280,5 +280,145 @@ describe("event queries hosting company data", () => {
 		const [event] = await t.query(api.events.queries.getUpcoming, { n: 3 });
 
 		expect(event.hostingCompanyLogoUrl).toBeNull();
+	});
+});
+
+const INTERNAL_EVENT_FIELDS = [
+	"product",
+	"productGuessed",
+	"completedChecklistSteps",
+	"foodGuessed",
+	"feedbackEnabled",
+	"remindersEnabled",
+	"feedbackFormId",
+	"formId",
+] as const;
+
+async function setupEventWithInternalFields() {
+	const { t, companyId } = await setup();
+	const productId = await t.run((ctx) =>
+		ctx.db.insert("products", {
+			name: "Ordinær bedriftspresentasjon",
+			shortDescription: "",
+			longDescription: "",
+			category: "event",
+			unitPriceOre: 3_000_000,
+			vatRate: 25,
+			sortOrder: 0,
+			active: true,
+		}),
+	);
+	const eventId = await insertEvent(t, companyId, {
+		eventStart: Date.now() + 60_000,
+		product: {
+			productId,
+			name: "Ordinær bedriftspresentasjon",
+			unitPriceOre: 3_000_000,
+			vatRate: 25,
+		},
+		productGuessed: true,
+		completedChecklistSteps: ["invoice-sent"],
+		foodGuessed: true,
+		feedbackEnabled: true,
+		remindersEnabled: true,
+		formId: "form-1",
+	});
+	const organizer = await insertUser(t, "ansvarlig@example.com");
+	await insertOrganizerWithRole(t, eventId, organizer._id, "hovedansvarlig");
+	await t.run((ctx) =>
+		ctx.db.insert("memberAccounts", {
+			userId: organizer._id,
+			workspaceEmail: "ansvarlig@ifinavet.no",
+			firstName: "Test",
+			lastName: "Testesen",
+			group: "Bedrift",
+			stage: "active",
+			google: "created",
+			slackUserId: "U0123456",
+			updatedAt: Date.now(),
+		}),
+	);
+	return { t, eventId, organizer };
+}
+
+function expectNoInternalEventFields(event: object) {
+	for (const field of INTERNAL_EVENT_FIELDS) {
+		expect(event).not.toHaveProperty(field);
+	}
+}
+
+describe("event queries withhold internal fields", () => {
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(Date.parse("2026-10-15T10:00:00Z"));
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("getEvent returns no price, checklist or Slack id to a visitor", async () => {
+		const { t, eventId, organizer } = await setupEventWithInternalFields();
+
+		const event = await t.query(api.events.queries.getEvent, { identifier: eventId });
+
+		expect(event.title).toBe("Testarrangement");
+		expectNoInternalEventFields(event);
+		expect(event.organizers).toEqual([
+			{
+				id: expect.any(String),
+				name: "Test Testesen",
+				role: "hovedansvarlig",
+				userId: organizer._id,
+				imageUrl: "",
+				email: "ansvarlig@example.com",
+			},
+		]);
+	});
+
+	it("getEvent returns no internal field to a signed-in student", async () => {
+		const { t, eventId } = await setupEventWithInternalFields();
+		const student = await insertUser(t, "student@example.com");
+
+		const event = await asUser(t, student).query(api.events.queries.getEvent, {
+			identifier: eventId,
+		});
+
+		expectNoInternalEventFields(event);
+	});
+
+	it("getEvent still returns the product and checklist to an internal", async () => {
+		const { t, eventId } = await setupEventWithInternalFields();
+		const internal = await insertUser(t, "intern@example.com");
+		await grantRole(t, internal._id, "internal");
+
+		const event = await asUser(t, internal).query(api.events.queries.getEvent, {
+			identifier: eventId,
+		});
+
+		expect(event.product?.unitPriceOre).toBe(3_000_000);
+		expect(event.completedChecklistSteps).toEqual(["invoice-sent"]);
+		for (const organizer of event.organizers) {
+			expect(organizer).not.toHaveProperty("slackUserId");
+		}
+	});
+
+	it("the event lists return no internal field to a visitor", async () => {
+		const { t } = await setupEventWithInternalFields();
+
+		const latest = await t.query(api.events.queries.getLatest, { n: 3 });
+		const upcoming = await t.query(api.events.queries.getUpcoming, { n: 3 });
+		const byMonth = await t.query(api.events.queries.getCurrentSemester, { isExternal: false });
+		const events = [...latest, ...upcoming, ...Object.values(byMonth).flat()];
+
+		expect(latest).toHaveLength(1);
+		expect(upcoming).toHaveLength(1);
+		expect(events).toHaveLength(3);
+		for (const event of events) {
+			expectNoInternalEventFields(event);
+		}
+		for (const organizer of latest[0].organizers) {
+			expect(organizer).not.toHaveProperty("slackUserId");
+		}
 	});
 });
