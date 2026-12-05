@@ -7,16 +7,16 @@ import { SafeHtml } from "@workspace/ui/components/safe-html";
 import { Title } from "@workspace/ui/components/title";
 import { fetchQuery } from "convex/nextjs";
 import { BriefcaseBusiness, CalendarDays } from "lucide-react";
+import type { Metadata } from "next";
 import Image from "next/image";
+import { cache } from "react";
+import { JsonLd } from "@/components/common/json-ld";
 import { notFoundOnConvexError } from "@/lib/notFoundOnConvexError";
+import { jobPostingJsonLd } from "@/lib/structured-data";
 
-export default async function JobListingPage({
-	params,
-}: Readonly<{
-	params: Promise<{ slug: Id<"jobListings"> }>;
-}>) {
-	const listingId = await params.then((params) => params.slug);
+type JobListingParams = Readonly<{ params: Promise<{ slug: Id<"jobListings"> }> }>;
 
+const fetchListingWithCompany = cache(async (listingId: Id<"jobListings">) => {
 	const listing = await fetchQuery(api.jobListings.queries.getById, {
 		id: listingId,
 	}).catch(notFoundOnConvexError);
@@ -24,8 +24,30 @@ export default async function JobListingPage({
 		id: listing.company,
 	});
 
+	return { listing, company };
+});
+
+export async function generateMetadata({ params }: JobListingParams): Promise<Metadata> {
+	const { slug: listingId } = await params;
+	const { listing, company } = await fetchListingWithCompany(listingId);
+
+	return {
+		title: `${listing.title} hos ${company.name}`,
+		description: listing.teaser,
+		alternates: { canonical: `/job-listings/${listingId}` },
+		openGraph: {
+			images: [{ url: company.imageUrl, alt: company.name }],
+		},
+	};
+}
+
+export default async function JobListingPage({ params }: JobListingParams) {
+	const { slug: listingId } = await params;
+	const { listing, company } = await fetchListingWithCompany(listingId);
+
 	return (
 		<ResponsiveCenterContainer>
+			<JsonLd data={jobPostingJsonLd({ listing, company })} />
 			<Title>{listing.title}</Title>
 			<div className="grid grid-cols-1 gap-6 md:grid-cols-5">
 				<main className="gap-4 md:col-span-3">
