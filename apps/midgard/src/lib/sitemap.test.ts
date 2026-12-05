@@ -7,11 +7,12 @@ const urls = (sources: Parameters<typeof buildSitemap>[1]) =>
 	buildSitemap(baseUrl, sources).map((entry) => entry.url);
 
 describe("buildSitemap", () => {
-	it("lists the public overview pages and leaves out companies", () => {
+	it("lists the public overview pages", () => {
 		expect(urls(empty)).toEqual([
 			"https://ifinavet.no",
 			"https://ifinavet.no/events",
 			"https://ifinavet.no/job-listings",
+			"https://ifinavet.no/companies",
 			"https://ifinavet.no/organization",
 			"https://ifinavet.no/students",
 			"https://ifinavet.no/contact",

@@ -6,7 +6,15 @@ type SitemapSources = {
 	pages: Array<{ identifier: string; updatedAt: number }>;
 };
 
-const staticPaths = ["", "/events", "/job-listings", "/organization", "/students", "/contact"];
+const staticPaths = [
+	"",
+	"/events",
+	"/job-listings",
+	"/companies",
+	"/organization",
+	"/students",
+	"/contact",
+];
 
 export function buildSitemap(baseUrl: string, sources: SitemapSources): MetadataRoute.Sitemap {
 	return [
