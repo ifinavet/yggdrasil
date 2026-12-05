@@ -1,6 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { setup } from "../../test/fixtures";
+import {
+	asUser,
+	grantRole,
+	insertUser,
+	refusalMessageFrom,
+	setup,
+	type TestBackend,
+} from "../../test/fixtures";
 import { api } from "../_generated/api";
+
+async function asInternal(t: TestBackend) {
+	const internal = await insertUser(t, "intern@example.com");
+	await grantRole(t, internal._id, "internal");
+	return asUser(t, internal);
+}
+
+async function insertResource(t: TestBackend) {
+	return await t.run((ctx) =>
+		ctx.db.insert("resources", {
+			title: "Budsjett",
+			content: "<p>Internt</p>",
+			excerpt: "",
+			favorite: true,
+			published: true,
+			updatedAt: 0,
+		}),
+	);
+}
 
 describe("getAllGroupedByTag", () => {
 	it("groups published resources by tag in the order the tags first appear", async () => {
@@ -24,7 +50,7 @@ describe("getAllGroupedByTag", () => {
 			}
 		});
 
-		const { groupedByTag, unpublishedResources } = await t.query(
+		const { groupedByTag, unpublishedResources } = await (await asInternal(t)).query(
 			api.pages.queries.getAllGroupedByTag,
 		);
 
@@ -39,5 +65,44 @@ describe("getAllGroupedByTag", () => {
 			{ tag: "uncategorized", titles: ["Uten tag"] },
 		]);
 		expect(unpublishedResources).toEqual([]);
+	});
+});
+
+describe("internal resources", () => {
+	it("refuses a visitor who is not signed in", async () => {
+		const { t } = await setup();
+		const id = await insertResource(t);
+
+		await expect(t.query(api.pages.queries.getAllGroupedByTag)).rejects.toThrow();
+		await expect(t.query(api.pages.queries.getResourceById, { id })).rejects.toThrow();
+		await expect(t.query(api.pages.queries.getFavorites)).rejects.toThrow();
+	});
+
+	it("refuses a signed-in student without an internal role", async () => {
+		const { t } = await setup();
+		const id = await insertResource(t);
+		const student = asUser(t, await insertUser(t, "student@example.com"));
+
+		const refusals = await Promise.all([
+			refusalMessageFrom(student.query(api.pages.queries.getAllGroupedByTag)),
+			refusalMessageFrom(student.query(api.pages.queries.getResourceById, { id })),
+			refusalMessageFrom(student.query(api.pages.queries.getFavorites)),
+		]);
+
+		for (const refusal of refusals) {
+			expect(refusal).toContain("Unauthorized");
+		}
+	});
+
+	it("returns the resource and the favorites to an internal", async () => {
+		const { t } = await setup();
+		const id = await insertResource(t);
+		const internal = await asInternal(t);
+
+		const resource = await internal.query(api.pages.queries.getResourceById, { id });
+		const favorites = await internal.query(api.pages.queries.getFavorites);
+
+		expect(resource.content).toBe("<p>Internt</p>");
+		expect(favorites.map((favorite) => favorite._id)).toEqual([id]);
 	});
 });
