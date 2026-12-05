@@ -36,6 +36,49 @@ export function organizerRoleLoader(ctx: QueryCtx, userId: Id<"users">) {
 	};
 }
 
+export function publicEvent(event: Doc<"events">) {
+	const {
+		_id,
+		_creationTime,
+		title,
+		teaser,
+		description,
+		eventStart,
+		registrationOpens,
+		participationLimit,
+		location,
+		foodItem,
+		food,
+		language,
+		ageRestriction,
+		externalEvent,
+		externalUrl,
+		hostingCompany,
+		published,
+		slug,
+	} = event;
+	return {
+		_id,
+		_creationTime,
+		title,
+		teaser,
+		description,
+		eventStart,
+		registrationOpens,
+		participationLimit,
+		location,
+		foodItem,
+		food,
+		language,
+		ageRestriction,
+		externalEvent,
+		externalUrl,
+		hostingCompany,
+		published,
+		slug,
+	};
+}
+
 export async function getEventByIdentifier(
 	ctx: QueryCtx,
 	identifier: string,

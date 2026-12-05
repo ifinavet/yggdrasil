@@ -1,16 +1,18 @@
 import { ConvexError, v } from "convex/values";
 import { query } from "../_generated/server";
-import { currentUserHasRole, editorRoles } from "../auth/accessRights";
+import { currentUserHasRole, editorRoles, internalRoles, requireRole } from "../auth/accessRights";
 
 /**
  * Fetches all resources grouped by tag alongside unpublished resources.
  *
  * Groups are a list rather than an object keyed by tag, since Convex only allows ASCII field names.
  *
+ * @throws - An error if the caller does not have an internal role.
  * @returns {{ groupedByTag: { tag: string, resources: Doc<"resources">[] }[], unpublishedResources: Doc<"resources">[] }} - Published resources grouped by tag and the unpublished resources list.
  */
 export const getAllGroupedByTag = query({
 	handler: async (ctx) => {
+		await requireRole(ctx, internalRoles);
 		const resources = await ctx.db.query("resources").collect();
 
 		const publishedResources = resources.filter((resource) => resource.published);
@@ -40,12 +42,13 @@ export const getAllGroupedByTag = query({
  *
  * @param {Id<"resources">} id - The id of the resource to fetch.
  *
- * @throws - An error if the resource does not exist.
+ * @throws - An error if the caller does not have an internal role or the resource does not exist.
  * @returns {Doc<"resources">} - The matching resource document.
  */
 export const getResourceById = query({
 	args: { id: v.id("resources") },
 	handler: async (ctx, args) => {
+		await requireRole(ctx, internalRoles);
 		const resource = await ctx.db.get(args.id);
 		if (!resource) {
 			throw new ConvexError("Ressursen ble ikke funnet.");
@@ -88,10 +91,12 @@ export const getExternalPageById = query({
 /**
  * Fetches all favorite resources ordered by most recently updated.
  *
+ * @throws - An error if the caller does not have an internal role.
  * @returns {Doc<"resources">[]} - The list of favorite resources.
  */
 export const getFavorites = query({
 	handler: async (ctx) => {
+		await requireRole(ctx, internalRoles);
 		const resources = await ctx.db
 			.query("resources")
 			.withIndex("by_favoriteAndUpdated", (q) => q.eq("favorite", true))

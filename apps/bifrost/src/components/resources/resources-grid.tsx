@@ -1,5 +1,6 @@
 "use client";
 
+import { useConvexAuth } from "@workspace/auth/convex";
 import { api } from "@workspace/backend/convex/api";
 import { Separator } from "@workspace/ui/components/separator";
 import { Spinner } from "@workspace/ui/components/spinner";
@@ -7,7 +8,8 @@ import { useQuery } from "convex/react";
 import ResourceCard from "./resource-card";
 
 export default function ResourcesGrid() {
-	const resources = useQuery(api.pages.queries.getAllGroupedByTag);
+	const { isAuthenticated } = useConvexAuth();
+	const resources = useQuery(api.pages.queries.getAllGroupedByTag, isAuthenticated ? {} : "skip");
 	const hasEditRights = useQuery(api.auth.accessRights.checkRights, {
 		right: ["admin", "super-admin", "editor"],
 	});
