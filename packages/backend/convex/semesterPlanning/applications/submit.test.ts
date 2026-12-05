@@ -535,6 +535,8 @@ describe("confirmation by email", () => {
 	});
 
 	it("receives the application once and shows the same receipt when the link is opened again", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(Date.parse("2026-12-01T10:00:00Z"));
 		const { t } = await setup();
 		await withOpenSemester(t);
 		const { token = "" } = await submitWith(t, { confirm: false });
