@@ -19,7 +19,7 @@ import { nextEventMonth, splitUpcomingPast } from "@/lib/events-feed";
 export const metadata: Metadata = {
 	title: "Arrangementer",
 	description:
-		"Bedriftspresentasjoner, kurs og foredrag for informatikkstudenter ved Universitetet i Oslo.",
+		"Bedriftspresentasjoner eller workshops for informatikkstudenter ved Universitetet i Oslo.",
 	alternates: { canonical: "/events" },
 };
 

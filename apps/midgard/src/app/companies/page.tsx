@@ -20,7 +20,7 @@ import JobListingOrderLink from "@/components/job-listings/job-listing-order-lin
 export const metadata: Metadata = {
 	title: "For bedrifter",
 	description:
-		"Nå informatikkstudentene ved Universitetet i Oslo. Hold bedriftspresentasjon, kurs eller foredrag, og publiser stillingsannonser og sommerjobber gjennom Navet.",
+		"Nå informatikkstudentene ved Universitetet i Oslo. Hold bedriftspresentasjon, workshop og publiser stillingsannonser og sommerjobber gjennom Navet.",
 	alternates: { canonical: "/companies" },
 };
 
