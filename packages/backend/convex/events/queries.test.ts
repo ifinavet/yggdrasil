@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
 	grantRole,
@@ -348,6 +348,15 @@ function expectNoInternalEventFields(event: object) {
 }
 
 describe("event queries withhold internal fields", () => {
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(Date.parse("2026-10-15T10:00:00Z"));
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
 	it("getEvent returns no price, checklist or Slack id to a visitor", async () => {
 		const { t, eventId, organizer } = await setupEventWithInternalFields();
 
@@ -404,7 +413,7 @@ describe("event queries withhold internal fields", () => {
 
 		expect(latest).toHaveLength(1);
 		expect(upcoming).toHaveLength(1);
-		expect(events.length).toBeGreaterThanOrEqual(3);
+		expect(events).toHaveLength(3);
 		for (const event of events) {
 			expectNoInternalEventFields(event);
 		}
