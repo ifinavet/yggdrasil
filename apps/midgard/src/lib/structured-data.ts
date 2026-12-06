@@ -1,5 +1,6 @@
 import { MIDGARD_URL } from "@workspace/shared/constants";
 import { BOARD_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
+import { eventPath } from "./sitemap";
 
 const employmentTypes: Record<string, string> = {
 	Fulltid: "FULL_TIME",
@@ -38,6 +39,32 @@ export function jobPostingJsonLd({ listing, company }: JobPostingSource) {
 			name: company.name,
 			logo: company.imageUrl,
 		},
+	};
+}
+
+type EventSource = {
+	_id: string;
+	slug?: string;
+	title: string;
+	teaser: string;
+	eventStart: number;
+	location: string;
+	hostingCompanyName: string;
+	hostingCompanyLogoUrl?: string | null;
+};
+
+export function eventJsonLd(event: EventSource) {
+	return {
+		"@context": "https://schema.org",
+		"@type": "Event",
+		name: event.title,
+		description: event.teaser,
+		startDate: new Date(event.eventStart).toISOString(),
+		url: `${MIDGARD_URL}${eventPath(event)}`,
+		image: event.hostingCompanyLogoUrl ?? undefined,
+		location: { "@type": "Place", name: event.location, address: event.location },
+		organizer: { "@type": "Organization", name: "Navet", url: MIDGARD_URL },
+		performer: { "@type": "Organization", name: event.hostingCompanyName },
 	};
 }
 

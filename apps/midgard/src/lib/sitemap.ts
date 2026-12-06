@@ -16,17 +16,25 @@ const staticPaths = [
 	"/contact",
 ];
 
+export function eventPath(event: { _id: string; slug?: string }) {
+	return `/events/${encodeURIComponent(event.slug ?? event._id)}`;
+}
+
+export function infoPagePath(identifier: string) {
+	return `/info/${encodeURIComponent(identifier)}`;
+}
+
 export function buildSitemap(baseUrl: string, sources: SitemapSources): MetadataRoute.Sitemap {
 	return [
 		...staticPaths.map((path) => ({ url: `${baseUrl}${path}` })),
 		...sources.events.map((event) => ({
-			url: `${baseUrl}/events/${encodeURIComponent(event.slug ?? event._id)}`,
+			url: `${baseUrl}${eventPath(event)}`,
 		})),
 		...sources.jobListings.map((listing) => ({
 			url: `${baseUrl}/job-listings/${listing._id}`,
 		})),
 		...sources.pages.map((page) => ({
-			url: `${baseUrl}/info/${encodeURIComponent(page.identifier)}`,
+			url: `${baseUrl}${infoPagePath(page.identifier)}`,
 			lastModified: new Date(page.updatedAt),
 		})),
 	];
