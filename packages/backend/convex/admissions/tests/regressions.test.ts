@@ -425,6 +425,14 @@ it("finds pending cleanup beyond 200 completed workflows and purges in bounded b
 	expect(await t.run((ctx) => ctx.db.get(applicationId))).toBeNull();
 }, 20_000);
 
+it("leaves a period open when its retention job runs before retention", async () => {
+	const { t, periodId } = await periodApplicationFixture();
+	expect(await t.mutation(internal.admissions.internal.closeExpiredPeriod, { periodId })).toBe(
+		false,
+	);
+	expect(await t.run((ctx) => ctx.db.get(periodId))).toMatchObject({ status: "open" });
+});
+
 it("waits for retention calendar cleanup before queueing the archive job", async () => {
 	const { t, interviewer, otherInterviewer, now, periodId, applicationId } =
 		await periodApplicationFixture();
@@ -436,6 +444,7 @@ it("waits for retention calendar cleanup before queueing the archive job", async
 		publishedAt: now,
 		revision: 2,
 	});
+	await t.run((ctx) => ctx.db.patch(periodId, { retentionAt: now - 1 }));
 	await t.mutation(internal.admissions.internal.closeExpiredPeriod, { periodId });
 	const archiveKey = `close-archive:${periodId}`;
 	const archiveBeforeCancel = await t.run((ctx) => operationByKey(ctx, archiveKey));

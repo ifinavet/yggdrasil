@@ -184,11 +184,8 @@ export const closeExpiredPeriod = internalMutation({
 	args: { periodId: v.id("admissionPeriods") },
 	handler: async (ctx, { periodId }) => {
 		const period = await ctx.db.get(periodId);
-		if (!period) return false;
-		if (period.status === "closing") {
-			if (Date.now() < period.retentionAt) return false;
-			return await finishClose(ctx, period);
-		}
+		if (!period || Date.now() < period.retentionAt) return false;
+		if (period.status === "closing") return await finishClose(ctx, period);
 		await beginClose(ctx, period, true, `retention:${periodId}`);
 		return true;
 	},
