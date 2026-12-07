@@ -15,7 +15,7 @@ function isReadyForOffer(application: Application): boolean {
 
 /**
  * What the Fordeling tab acts on: who holds which date, who can get an offer, how many are still
- * waiting for an offer or an answer and who wants another date.
+ * waiting for an offer or an answer, who is confirmed without an event and who wants another date.
  */
 export function summarizeDistribution(applications: readonly Application[]) {
 	const active = applications.filter((application) => isActiveStatus(application.status));
@@ -28,6 +28,9 @@ export function summarizeDistribution(applications: readonly Application[]) {
 		holders,
 		readyForOffer: active.filter(isReadyForOffer),
 		waiting: active.filter((application) => application.status !== "confirmed").length,
+		needingEvent: active.filter(
+			(application) => application.status === "confirmed" && application.eventId === undefined,
+		),
 		newDateRequests: active.filter((application) => application.status === "new_date_requested"),
 	};
 }

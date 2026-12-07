@@ -30,21 +30,35 @@ import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
+import { shortDayTitle } from "../format";
 
 type FinalizeResult = FunctionReturnType<
 	typeof api.semesterPlanning.semesters.mutations.finalizePlan
 >;
 
+function eventCountText(count: number): string {
+	return count === 1 ? "1 arrangement" : `${count} arrangementer`;
+}
+
+function unpublishedEventCountText(count: number): string {
+	return count === 1 ? "1 upublisert arrangement" : `${count} upubliserte arrangementer`;
+}
+
 /**
- * «Ferdigstill plan»: marks the semester plan as finished after a confirmation, and makes an
- * unpublished event for every confirmed application. While applications still wait for an offer or
- * an answer the button is quieter and says how many; the backend then refuses, and its message is
- * shown. Afterwards it says how many events were made, and which companies need a profile first.
+ * «Lag arrangementer»: after a confirmation listing each company and date, makes an unpublished
+ * event for every confirmed application and marks the plan as finished. While applications wait
+ * for an offer or an answer the button is quieter and says how many; the backend then refuses.
+ * Afterwards it says how many events were made, and which companies need a profile first.
  */
 export function FinalizePlanButton({
 	semester,
 	waiting,
-}: Readonly<{ semester: Doc<"semesters">; waiting: number }>) {
+	needingEvent,
+}: Readonly<{
+	semester: Doc<"semesters">;
+	waiting: number;
+	needingEvent: readonly Doc<"companyApplications">[];
+}>) {
 	const finalized = semester.planFinalizedAt !== undefined;
 	const finalizePlan = useMutation(api.semesterPlanning.semesters.mutations.finalizePlan);
 	const [open, setOpen] = useState(false);
@@ -64,34 +78,54 @@ export function FinalizePlanButton({
 	};
 
 	const waitingText = waiting === 1 ? "1 søknad venter" : `${waiting} søknader venter`;
+	const count = needingEvent.length;
+	const ready = waiting === 0;
 	return (
 		<>
 			<AlertDialog open={open} onOpenChange={setOpen}>
 				{/* Kept mounted once finished, so the result below stays open. */}
 				{!finalized && (
 					<AlertDialogTrigger asChild>
-						<Button variant={waiting > 0 ? "outline" : "default"}>
-							Ferdigstill plan
-							{waiting > 0 && ` (${waiting} venter)`}
+						<Button variant={ready ? "default" : "outline"}>
+							Lag arrangementer
+							{ready ? count > 0 && ` (${count})` : ` (${waiting} venter)`}
 						</Button>
 					</AlertDialogTrigger>
 				)}
 				<AlertDialogContent>
 					<AlertDialogHeader>
 						<AlertDialogTitle>
-							Ferdigstille planen for{" "}
-							{semesterName(semester.term, semester.year, { inSentence: true })}?
+							{ready && count > 0
+								? `Lage ${unpublishedEventCountText(count)}?`
+								: `Lage arrangementer for ${semesterName(semester.term, semester.year, { inSentence: true })}?`}
 						</AlertDialogTitle>
 						<AlertDialogDescription>
-							{waiting > 0
-								? `${waitingText} fortsatt på tilbud eller svar. Planen kan ferdigstilles når alle er avklart.`
-								: "Hver bekreftet søknad får et upublisert arrangement på sin dato. Mangler den kontaktperson eller medhjelpere fra Navet, foreslås de."}
+							{!ready &&
+								`${waitingText} fortsatt på tilbud eller svar. Planen kan ferdigstilles når alle er avklart.`}
+							{ready &&
+								count > 0 &&
+								"Hver bedrift under får et upublisert arrangement på datoen sin. Mangler den kontaktperson eller medhjelpere fra Navet, foreslås de. En bedrift uten profil i Bifrost hoppes over, og du får se hvilke etterpå. Fakturaene legges klar til å sendes etter arrangementet. Ingenting publiseres eller sendes nå. Planen kan gjenåpnes, men arrangementene og fakturaene blir liggende."}
+							{ready &&
+								count === 0 &&
+								"Alle bekreftede søknader har allerede et arrangement. Planen markeres som ferdigstilt, og den kan gjenåpnes senere."}
 						</AlertDialogDescription>
 					</AlertDialogHeader>
+					{ready && count > 0 && (
+						<ul className="max-h-60 divide-y overflow-y-auto rounded-md border text-sm">
+							{needingEvent.map((application) => (
+								<li key={application._id} className="flex justify-between gap-3 px-3 py-2">
+									<span className="truncate font-medium">{application.registry.name}</span>
+									<span className="shrink-0 text-muted-foreground tabular-nums">
+										{application.assignedDate && shortDayTitle(application.assignedDate)}
+									</span>
+								</li>
+							))}
+						</ul>
+					)}
 					<AlertDialogFooter>
 						<AlertDialogCancel disabled={saving}>Avbryt</AlertDialogCancel>
 						<Button disabled={saving} onClick={finalize}>
-							Ferdigstill plan
+							{ready && count > 0 ? `Lag ${eventCountText(count)}` : "Ferdigstill plan"}
 						</Button>
 					</AlertDialogFooter>
 				</AlertDialogContent>

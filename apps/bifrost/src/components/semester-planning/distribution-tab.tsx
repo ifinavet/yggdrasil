@@ -61,7 +61,11 @@ export function DistributionTab({ semester }: Readonly<{ semester: Doc<"semester
 			<SemesterActions>
 				{/* A closed semester refuses offers, so the bulk button is left out. */}
 				{!closed && <SendOffersButton applications={summary.readyForOffer} />}
-				<FinalizePlanButton semester={details.semester} waiting={summary.waiting} />
+				<FinalizePlanButton
+					semester={details.semester}
+					waiting={summary.waiting}
+					needingEvent={summary.needingEvent}
+				/>
 			</SemesterActions>
 
 			<DistributionBanners
