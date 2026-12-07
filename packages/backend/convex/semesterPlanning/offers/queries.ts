@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { query } from "../../_generated/server";
 import { isActiveApplicationStatus } from "../rules";
-import { presentationEventType, venue } from "../schema";
+import { venue } from "../schema";
 import { requireSemester } from "../semesters/helper";
 import { findOfferByToken, requestableDates } from "./helper";
 
@@ -30,7 +30,7 @@ export const getByToken = query({
 			),
 			companyName: v.string(),
 			date: v.string(),
-			eventType: presentationEventType,
+			productId: v.id("products"),
 			maxStudents: v.number(),
 			venue,
 			termsUrl: v.optional(v.string()),
@@ -61,7 +61,7 @@ export const getByToken = query({
 			state,
 			companyName: application.registry.name,
 			date: offer.date,
-			eventType: offer.eventType,
+			productId: offer.productId,
 			maxStudents: offer.maxStudents,
 			venue: application.venue,
 			...(semester.termsUrl ? { termsUrl: semester.termsUrl } : {}),

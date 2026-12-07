@@ -1,4 +1,6 @@
 import type { OrganizerRole } from "@workspace/shared/constants";
+import { validContactEmail } from "@workspace/shared/events/planning";
+import { normalizeEmail } from "@workspace/shared/iam";
 import { EVENT_SEMESTERS, eventSemesterOf, osloMonthName } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
@@ -6,11 +8,13 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { internalQuery, type QueryCtx, query } from "../_generated/server";
 import { currentUserHasRole, internalRoles, requireRole } from "../auth/accessRights";
 import { eventFeedbackStatus } from "../feedback/eventStatus";
+import { accountForUser } from "../iam/accounts";
 import {
 	countRegistrationsWithStatus,
 	eventsInSemester,
 	getEventByIdentifier,
 	leadingRole,
+	publicEvent,
 } from "./helper";
 
 export const eventSemesterValidator = v.union(
@@ -22,7 +26,7 @@ export const eventSemesterValidator = v.union(
  *
  * @param {number} n - The maximum number of events to return.
  *
- * @returns {Array<Doc<"events"> & { organizers: Awaited<ReturnType<typeof getOrganizers>> }>} - The upcoming events with organizer details.
+ * @returns {Array<PublicEvent & { organizers: Awaited<ReturnType<typeof getOrganizers>> }>} - The upcoming events with organizer details.
  */
 export const getLatest = query({
 	args: {
@@ -44,7 +48,7 @@ export const getLatest = query({
 			events.map(async (event) => {
 				const organizers = await getOrganizers(ctx, event._id);
 
-				return { ...event, organizers };
+				return { ...publicEvent(event), organizers: organizers.map(publicOrganizer) };
 			}),
 		);
 
@@ -57,7 +61,7 @@ export const getLatest = query({
  *
  * @param {number} n - The maximum number of events to return.
  *
- * @returns {Array<Doc<"events"> & { hostingCompanyName: string, hostingCompanyLogoUrl: string | null }>} - The upcoming published events with hosting company names and logo urls.
+ * @returns {Array<PublicEvent & { hostingCompanyName: string, hostingCompanyLogoUrl: string | null }>} - The upcoming published events with hosting company names and logo urls.
  */
 export const getUpcoming = query({
 	args: {
@@ -75,13 +79,13 @@ export const getUpcoming = query({
 	},
 });
 
-async function withHostingCompanyLogo<T extends Doc<"events">>(ctx: QueryCtx, events: T[]) {
+async function withHostingCompanyLogo(ctx: QueryCtx, events: Doc<"events">[]) {
 	const companyOf = companyLoader(ctx);
 	return Promise.all(
 		events.map(async (event) => {
 			const company = await companyOf(event.hostingCompany);
 			return {
-				...event,
+				...publicEvent(event),
 				hostingCompanyName: company.name,
 				hostingCompanyLogoUrl: company.logoUrl,
 			};
@@ -199,7 +203,7 @@ export function companyLoader(ctx: QueryCtx) {
  *
  * @param {boolean} isExternal - Whether to only include events with an external URL.
  *
- * @returns {Record<string, Array<Doc<"events"> & { hostingCompanyName: string, hostingCompanyLogoUrl: string | null, participationCount: number }>>} - Current semester events grouped by month name.
+ * @returns {Record<string, Array<PublicEvent & { hostingCompanyName: string, hostingCompanyLogoUrl: string | null, participationCount: number }>>} - Current semester events grouped by month name.
  */
 export const getCurrentSemester = query({
 	args: {
@@ -267,7 +271,8 @@ export const getEvent = query({
 	handler: async (ctx, { identifier }) => {
 		const event = await getEventByIdentifier(ctx, identifier);
 
-		if (!event.published && !(await currentUserHasRole(ctx, internalRoles))) {
+		const mayViewInternalFields = await currentUserHasRole(ctx, internalRoles);
+		if (!event.published && !mayViewInternalFields) {
 			throw new ConvexError("Arrangementet ble ikke funnet.");
 		}
 
@@ -280,13 +285,15 @@ export const getEvent = query({
 			ctx.db.get(company.logo),
 		]);
 
+		const visibleEvent: Doc<"events"> = mayViewInternalFields ? event : publicEvent(event);
+
 		return {
-			...event,
+			...visibleEvent,
 			foodName: foodItem?.name ?? null,
 			hostingCompanyName: company.name,
 			hostingCompanyDescription: company.description,
 			hostingCompanyLogoUrl: logo ? await ctx.storage.getUrl(logo.image) : null,
-			organizers,
+			organizers: organizers.map(publicOrganizer),
 		};
 	},
 });
@@ -340,6 +347,32 @@ export async function getOrganizers(ctx: QueryCtx, eventId: Id<"events">) {
 	);
 
 	return organizersWithName;
+}
+
+type Organizer = Awaited<ReturnType<typeof getOrganizers>>[number];
+
+function publicOrganizer({ id, name, role, userId, imageUrl, email }: Organizer) {
+	return { id, name, role, userId, imageUrl, email };
+}
+
+export async function getOrganizerEmails(
+	ctx: QueryCtx,
+	eventId: Id<"events">,
+	except: string | string[] = [],
+) {
+	const organizers = await getOrganizers(ctx, eventId);
+	const addresses = await Promise.all(
+		organizers
+			.filter((organizer) => organizer.email)
+			.map(async (organizer) => {
+				const account = await accountForUser(ctx, organizer.userId, organizer.email);
+				return account?.stage === "active" ? account.workspaceEmail : organizer.email;
+			}),
+	);
+	const excluded = new Set([except].flat().map((address) => normalizeEmail(address)));
+	return [...new Set(addresses)].filter(
+		(address) => validContactEmail(address) && !excluded.has(normalizeEmail(address)),
+	);
 }
 
 /**

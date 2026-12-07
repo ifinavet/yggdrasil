@@ -11,7 +11,9 @@ import {
 	insertRegistration,
 	insertSemester,
 	insertUser,
+	productIdOf,
 	refusalMessageFrom,
+	seededProductId,
 	setup,
 	type TestBackend,
 } from "../../../test/fixtures";
@@ -27,6 +29,7 @@ async function planningSetup() {
 	await grantRole(t, editorUser._id, "editor");
 	await insertInternal(t, editorUser._id, "Bedriftskontakt");
 	const semesterId = await insertSemester(t, { status: "open" });
+	await productIdOf(t, "regularEvent");
 	await t.run(async (ctx) => {
 		await ctx.db.insert("semesterDates", {
 			semesterId,
@@ -46,11 +49,11 @@ async function insertOffer(
 	sentBy: Id<"users">,
 	status: "pending" | "accepted" = "pending",
 ) {
-	return t.run((ctx) =>
+	return t.run(async (ctx) =>
 		ctx.db.insert("companyApplicationOffers", {
 			applicationId,
 			date: "2027-02-09",
-			eventType: "standard_presentation",
+			productId: await seededProductId(ctx, "regularEvent"),
 			maxStudents: 40,
 			linkToken: `token-${Math.random()}`,
 			sentAt: Date.now(),
@@ -684,15 +687,31 @@ describe("remove", () => {
 });
 
 describe("updateDetails", () => {
+	it("refuses a product that is not an event", async () => {
+		const { t, editor, semesterId } = await planningSetup();
+		const applicationId = await insertApplication(t, semesterId);
+		const productId = await t.run(async (ctx) => {
+			const products = await ctx.db.query("products").collect();
+			return products.find((product) => product.category === "job_listing")?._id;
+		});
+
+		expect(
+			await refusalMessageFrom(
+				editor.mutation(mutations.updateDetails, { applicationId, details: { productId } }),
+			),
+		).toBe("Velg hva slags arrangement dere ønsker.");
+	});
+
 	it("saves the changed details, keeps the rest and writes the history", async () => {
 		const { t, semesterId, editor } = await planningSetup();
 		const applicationId = await insertApplication(t, semesterId);
+		const productId = await productIdOf(t, "largeEvent");
 
 		await editor.mutation(mutations.updateDetails, {
 			applicationId,
 			details: {
 				contact: { name: "Ola Nordmann", email: "ola@fjordkode.no", phone: "+47 987 65 432" },
-				eventType: "large_presentation",
+				productId,
 				maxStudents: 120,
 				billing: { email: "faktura@fjordkode.no", ehfInvoice: true },
 			},
@@ -700,7 +719,7 @@ describe("updateDetails", () => {
 
 		expect(await applicationById(t, applicationId)).toMatchObject({
 			contact: { name: "Ola Nordmann", email: "ola@fjordkode.no", phone: "+47 987 65 432" },
-			eventType: "large_presentation",
+			productId,
 			minStudents: 25,
 			maxStudents: 120,
 			description: "Presentasjon og kodeoppgave.",

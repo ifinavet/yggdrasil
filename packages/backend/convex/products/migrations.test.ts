@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { insertEvent, setup, type TestBackend } from "../../test/fixtures";
+import {
+	insertApplication,
+	insertEvent,
+	insertSemester,
+	insertUser,
+	setup,
+	type TestBackend,
+} from "../../test/fixtures";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { guessEventProductName, seedAndBackfillProducts } from "./migrations";

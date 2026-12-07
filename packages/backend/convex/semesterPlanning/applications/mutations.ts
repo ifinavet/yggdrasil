@@ -1,8 +1,10 @@
+import { MISSING_PRODUCT, studentCapIssue } from "@workspace/shared/semester/application";
 import { MAX_INTERNAL_NOTES_LENGTH } from "@workspace/shared/semester/limits";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { type MutationCtx, mutation } from "../../_generated/server";
 import { invoiceFor } from "../../invoicing/schedule";
+import { eventProductFields } from "../../products/sales";
 import {
 	type Actor,
 	logApplicationActivity,
@@ -338,7 +340,7 @@ export const updateDetails = mutation({
 		applicationId: v.id("companyApplications"),
 		details: v.object({
 			contact: v.optional(fields.contact),
-			eventType: v.optional(fields.eventType),
+			productId: v.optional(v.id("products")),
 			minStudents: v.optional(fields.minStudents),
 			maxStudents: v.optional(fields.maxStudents),
 			description: v.optional(fields.description),
@@ -358,18 +360,23 @@ export const updateDetails = mutation({
 		const actor = await requireEditorActor(ctx);
 		const application = await requireApplication(ctx, applicationId);
 
+		const product = await ctx.db.get(details.productId ?? application.productId);
+		if (product?.category !== "event") throw new ConvexError(MISSING_PRODUCT);
 		const { consent: _, ...form } = parseApplicationForm({
 			...application,
 			...details,
+			productId: product._id,
 			additionalInfo:
 				details.additionalInfo === null
 					? undefined
 					: (details.additionalInfo ?? application.additionalInfo),
 			consent: true,
 		});
+		const capIssue = studentCapIssue(product, form.maxStudents);
+		if (capIssue) throw new ConvexError(capIssue);
 		await ctx.db.patch(applicationId, {
 			contact: form.contact,
-			eventType: form.eventType,
+			productId: product._id,
 			minStudents: form.minStudents,
 			maxStudents: form.maxStudents,
 			description: form.description,
@@ -382,6 +389,8 @@ export const updateDetails = mutation({
 			targetStudyPrograms: form.targetStudyPrograms,
 			additionalInfo: form.additionalInfo,
 		});
+		const event = application.eventId ? await ctx.db.get(application.eventId) : null;
+		if (event) await ctx.db.patch(event._id, await eventProductFields(ctx, product._id, event));
 		await logApplicationActivity(ctx, applicationId, "details_changed", actor);
 		return null;
 	},

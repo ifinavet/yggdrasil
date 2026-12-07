@@ -9,6 +9,7 @@ import { internalRoles, userHasRole } from "../auth/accessRights";
 import { insertEventWithOrganizers, setEventOrganizers } from "../events/helper";
 import { syncFeedbackCampaign } from "../feedback/delivery/campaigns";
 import { cancelInvoice, scheduleInvoice } from "../invoicing/schedule";
+import { productOf } from "../products/helpers";
 import { snapshotOf } from "../products/sales";
 import { type Actor, logApplicationActivity, requireAssignableDate } from "./applicationLifecycle";
 import {
@@ -133,12 +134,7 @@ export async function ensureDraftEvent(
 	const helperUserIds = application.helperUserIds ?? [];
 	await requireValidHelpers(ctx, helperUserIds);
 
-	const product = await ctx.db
-		.query("products")
-		.withIndex("by_eventType_and_active", (q) =>
-			q.eq("eventType", application.eventType).eq("active", true),
-		)
-		.first();
+	const product = await productOf(ctx, application);
 	const eventId = await insertEventWithOrganizers(
 		ctx,
 		{
@@ -336,8 +332,8 @@ export async function setApplicationTeam(
 
 /**
  * Brings the application an event was made from in line with the event after the event editor
- * saved it: the day the event starts, with the invoice, and its organizers. Nothing happens for an
- * event without a live application.
+ * saved it: the day the event starts, with the invoice, its organizers and its product.
+ * Nothing happens for an event without a live application.
  *
  * @param {MutationCtx} ctx - The Convex mutation context.
  * @param {Id<"events">} eventId - The event just saved.
@@ -362,7 +358,7 @@ export async function syncApplicationWithEvent(
 		} catch (error) {
 			if (!(error instanceof ConvexError)) throw error;
 			throw new ConvexError(
-				`Arrangementet er bedriftspresentasjonen til ${application.registry.name} i semesterplanen, og datoen må passe der. ${error.data}`,
+				`Arrangementet hører til søknaden fra ${application.registry.name} i semesterplanen, og datoen må passe der. ${error.data}`,
 			);
 		}
 		await recordNewEventDate(ctx, application, event.eventStart, actor);
@@ -373,6 +369,7 @@ export async function syncApplicationWithEvent(
 		application.responsibleUserId,
 	);
 	await ctx.db.patch(application._id, {
+		productId: event.product?.productId ?? application.productId,
 		responsibleUserId: team.responsibleUserId,
 		orgResponsibleUserId: team.orgResponsibleUserId,
 		helperUserIds: team.helperUserIds.length ? team.helperUserIds : undefined,
