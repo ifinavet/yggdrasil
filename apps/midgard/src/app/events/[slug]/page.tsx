@@ -11,9 +11,12 @@ import Image from "next/image";
 import { cache, Suspense } from "react";
 import ContainerCard from "@/components/cards/container-card";
 import LargeUserCard from "@/components/cards/large-user";
+import { JsonLd } from "@/components/common/json-ld";
 import { EventMetadata } from "@/components/events/event-metadata";
 import TwoColumnsLoading from "@/components/loaders/two-columns-loading";
 import { notFoundOnConvexError } from "@/lib/notFoundOnConvexError";
+import { eventPath } from "@/lib/sitemap";
+import { eventJsonLd } from "@/lib/structured-data";
 
 const loadAuthToken = cache(getAuthToken);
 
@@ -50,6 +53,7 @@ export async function generateMetadata({
 		},
 		title: event.title,
 		description: event.teaser,
+		alternates: { canonical: eventPath(event) },
 	};
 }
 
@@ -92,6 +96,7 @@ async function Event({ params }: Props) {
 
 	return (
 		<ResponsiveCenterContainer>
+			<JsonLd data={eventJsonLd(event)} />
 			<Title>{event.title}</Title>
 			<div className="grid grid-cols-1 gap-6 md:grid-cols-5">
 				<main className="gap-4 md:col-span-3">

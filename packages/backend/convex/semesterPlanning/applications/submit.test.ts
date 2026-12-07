@@ -8,6 +8,7 @@ import {
 	activityFor,
 	DAY_IN_MS,
 	insertSemester,
+	productIdOf,
 	refusalMessageFrom,
 	setup,
 	type TestBackend,
@@ -27,11 +28,13 @@ const confirmation = api.semesterPlanning.applications.confirmation;
 
 type Form = Parameters<TestBackend["action"]>[1] extends infer _ ? Record<string, unknown> : never;
 
+type ProductKey = Parameters<typeof productIdOf>[1];
+
 function validForm(overrides: Record<string, unknown> = {}) {
 	return {
 		orgNumber: VALID_ORG_NUMBER,
 		contact: { name: "Ingrid Solberg", email: "ingrid@fjordkode.no", phone: "+47 412 34 567" },
-		eventType: "standard_presentation" as const,
+		product: "regularEvent",
 		minStudents: 25,
 		maxStudents: 40,
 		description: "Presentasjon og kodeoppgave i grupper.",
@@ -114,10 +117,11 @@ async function submitWith(
 ) {
 	stubRegistries(stubs);
 	const spy = sentEmails();
+	const { product, ...answers } = form;
 	const result = await t.action(submit, {
 		semesterId: semesterId ?? (await chosenSemesterId(t)),
 		// biome-ignore lint/suspicious/noExplicitAny: the refusal cases deliberately send invalid forms.
-		form: form as any,
+		form: { ...answers, productId: await productIdOf(t, product as ProductKey) } as any,
 		submissionId,
 		...(website !== undefined ? { website } : {}),
 	});
@@ -144,7 +148,6 @@ describe("submit", () => {
 				shortDescription: "",
 				longDescription: "",
 				category: "event",
-				eventType: "standard_presentation",
 				unitPriceOre: 3_000_000,
 				vatRate: 25,
 				sortOrder: 0,
@@ -161,10 +164,10 @@ describe("submit", () => {
 		expect(alerts).toHaveLength(1);
 		expect(alerts[0]?.args[0]).toMatchObject({
 			channel: SYSTEM_ALERTS_CHANNEL,
-			text: expect.stringContaining("*Type:* Bedriftspresentasjon"),
+			text: expect.stringContaining("*Type:* Ordinær bedriftspresentasjon\n"),
 		});
 		expect(alerts[0]?.args[0].text).toContain("FJORDKODE AS");
-		expect(alerts[0]?.args[0].text).toContain("Bedriftspresentasjon med FJORDKODE AS");
+		expect(alerts[0]?.args[0].text).toContain("Ordinær bedriftspresentasjon med FJORDKODE AS");
 		expect(alerts[0]?.args[0].text).toContain("Presentasjon og kodeoppgave i grupper.");
 		expect(alerts[0]?.args[0].text).toContain(`${formatNokFromOre(3_000_000)} eks. mva`);
 		expect(alerts[0]?.args[0].text).toContain(`/semesterplan/soknad/${application?._id}`);
@@ -305,7 +308,7 @@ describe("submit", () => {
 		await withOpenSemester(t);
 
 		await submitWith(t);
-		await submitWith(t, { form: validForm({ eventType: "workshop", maxStudents: 30 }) });
+		await submitWith(t, { form: validForm({ product: "academicEvent", maxStudents: 30 }) });
 
 		expect(await applications(t)).toHaveLength(2);
 	});
@@ -314,11 +317,12 @@ describe("submit", () => {
 		const { t } = await setup();
 		await withOpenSemester(t);
 		const calls = stubRegistries();
+		const { product: _, ...honeypotForm } = validForm();
 
 		expect(
 			await t.action(submit, {
 				semesterId: await chosenSemesterId(t),
-				form: validForm(),
+				form: { ...honeypotForm, productId: await productIdOf(t, "regularEvent") },
 				submissionId: nextSubmissionId(),
 				website: "http://spam",
 			}),
@@ -367,7 +371,7 @@ describe("submit", () => {
 		[
 			"too many students for the type",
 			{ form: validForm({ maxStudents: 60 }) },
-			"Ordinær bedriftspresentasjon har plass til 40. Velg «Stor bedriftspresentasjon» for flere.",
+			"Ordinær bedriftspresentasjon har plass til 40.",
 		],
 		[
 			"min above max",
@@ -531,6 +535,8 @@ describe("confirmation by email", () => {
 	});
 
 	it("receives the application once and shows the same receipt when the link is opened again", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(Date.parse("2026-12-01T10:00:00Z"));
 		const { t } = await setup();
 		await withOpenSemester(t);
 		const { token = "" } = await submitWith(t, { confirm: false });
@@ -542,7 +548,7 @@ describe("confirmation by email", () => {
 			state: "confirmed",
 			receipt: {
 				company: { name: "FJORDKODE AS", orgNumber: VALID_ORG_NUMBER },
-				eventType: "standard_presentation",
+				productId: await productIdOf(t, "regularEvent"),
 				minStudents: 25,
 				maxStudents: 40,
 				availableDates: ["2027-02-09", "2027-02-16"],

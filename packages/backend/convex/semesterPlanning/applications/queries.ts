@@ -1,8 +1,9 @@
 import { v } from "convex/values";
 import { query } from "../../_generated/server";
-import { editorRoles, internalRoles, requireRole } from "../../auth/accessRights";
+import { internalRoles, requireRole } from "../../auth/accessRights";
 import { findCompanyLogoUrl } from "../../companies/helper";
 import schema from "../../schema";
+import { requireSemesterPlanner } from "../access";
 import { findLatestOffer } from "../offers/helper";
 import { isActiveApplicationStatus } from "../rules";
 import { offerStatus } from "../schema";
@@ -74,7 +75,7 @@ export const listForSemester = query({
 		}),
 	),
 	handler: async (ctx, { semesterId }) => {
-		await requireRole(ctx, editorRoles);
+		await requireSemesterPlanner(ctx);
 
 		const applications = await listApplicationsInSemester(ctx, semesterId);
 		const rows = await Promise.all(
@@ -127,7 +128,7 @@ export const get = query({
 		logoUrl: v.union(v.string(), v.null()),
 	}),
 	handler: async (ctx, { applicationId }) => {
-		await requireRole(ctx, editorRoles);
+		await requireSemesterPlanner(ctx);
 
 		const application = await requireApplication(ctx, applicationId);
 		const offers = await ctx.db
@@ -140,13 +141,19 @@ export const get = query({
 			.collect();
 		const company = await findCompanyProfile(ctx, application);
 		// The event's organizers once it exists, so the page shows the team the event editor shows.
-		const { responsibleUserId: _responsible, helperUserIds: _helpers, ...rest } = application;
+		const {
+			responsibleUserId: _responsible,
+			orgResponsibleUserId: _org,
+			helperUserIds: _helpers,
+			...rest
+		} = application;
 		const team = await applicationTeam(ctx, application);
 
 		return {
 			application: {
 				...rest,
 				...(team.responsibleUserId ? { responsibleUserId: team.responsibleUserId } : {}),
+				...(team.orgResponsibleUserId ? { orgResponsibleUserId: team.orgResponsibleUserId } : {}),
 				...(team.helperUserIds.length ? { helperUserIds: team.helperUserIds } : {}),
 			},
 			offers,

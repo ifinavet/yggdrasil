@@ -2,42 +2,14 @@ import type { SemesterTerm } from "../time";
 
 // Norwegian labels for the stored semester planning values, shared by the apps and the backend.
 
-export const EVENT_TYPES = [
-	"standard_presentation",
-	"large_presentation",
-	"workshop",
-	"social",
-] as const;
-export type EventType = (typeof EVENT_TYPES)[number];
-
-export const EVENT_TYPE_LABELS: Record<EventType, string> = {
-	standard_presentation: "Ordinær bedriftspresentasjon",
-	large_presentation: "Stor bedriftspresentasjon",
-	workshop: "Faglig arrangement, workshop eller kurs",
-	social: "Sosialt arrangement",
-};
-
-/** Short event type names for dense tables, where the full labels do not fit. */
-export const EVENT_TYPE_SHORT_LABELS: Record<EventType, string> = {
-	standard_presentation: "Ordinær",
-	large_presentation: "Stor",
-	workshop: "Faglig",
-	social: "Sosialt",
-};
-
-/** The start of an event's title, before the company name, e.g. «Workshop med Fjordkode». */
-export const EVENT_TITLE_PREFIX: Record<EventType, string> = {
-	standard_presentation: "Bedriftspresentasjon med",
-	large_presentation: "Bedriftspresentasjon med",
-	workshop: "Workshop med",
-	social: "Sosialt arrangement med",
-};
-
 export const VENUES = ["campus", "own_premises", "undecided"] as const;
-export const VENUE_LABELS: Record<(typeof VENUES)[number], string> = {
+/** Every venue an application can have: what Hugin offers, and Escape, which only Navet sets. */
+export const APPLICATION_VENUES = [...VENUES, "escape"] as const;
+export const VENUE_LABELS: Record<(typeof APPLICATION_VENUES)[number], string> = {
 	campus: "På campus (IFI)",
 	own_premises: "Egne lokaler",
 	undecided: "Avgjøres senere",
+	escape: "Escape",
 };
 
 export const ESCAPE_ANSWERS = ["yes", "no", "unsure"] as const;

@@ -160,6 +160,7 @@ import type * as products_sales from "../products/sales.js";
 import type * as products_seed from "../products/seed.js";
 import type * as products_stats from "../products/stats.js";
 import type * as products_tagging from "../products/tagging.js";
+import type * as semesterPlanning_access from "../semesterPlanning/access.js";
 import type * as semesterPlanning_applicationLifecycle from "../semesterPlanning/applicationLifecycle.js";
 import type * as semesterPlanning_applications_confirmation from "../semesterPlanning/applications/confirmation.js";
 import type * as semesterPlanning_applications_helper from "../semesterPlanning/applications/helper.js";
@@ -171,7 +172,6 @@ import type * as semesterPlanning_applications_submit from "../semesterPlanning/
 import type * as semesterPlanning_events from "../semesterPlanning/events.js";
 import type * as semesterPlanning_interest_emails from "../semesterPlanning/interest/emails.js";
 import type * as semesterPlanning_interest_mutations from "../semesterPlanning/interest/mutations.js";
-import type * as semesterPlanning_offers_emails from "../semesterPlanning/offers/emails.js";
 import type * as semesterPlanning_offers_helper from "../semesterPlanning/offers/helper.js";
 import type * as semesterPlanning_offers_mutations from "../semesterPlanning/offers/mutations.js";
 import type * as semesterPlanning_offers_queries from "../semesterPlanning/offers/queries.js";
@@ -356,6 +356,7 @@ declare const fullApi: ApiFromModules<{
   "products/seed": typeof products_seed;
   "products/stats": typeof products_stats;
   "products/tagging": typeof products_tagging;
+  "semesterPlanning/access": typeof semesterPlanning_access;
   "semesterPlanning/applicationLifecycle": typeof semesterPlanning_applicationLifecycle;
   "semesterPlanning/applications/confirmation": typeof semesterPlanning_applications_confirmation;
   "semesterPlanning/applications/helper": typeof semesterPlanning_applications_helper;
@@ -367,7 +368,6 @@ declare const fullApi: ApiFromModules<{
   "semesterPlanning/events": typeof semesterPlanning_events;
   "semesterPlanning/interest/emails": typeof semesterPlanning_interest_emails;
   "semesterPlanning/interest/mutations": typeof semesterPlanning_interest_mutations;
-  "semesterPlanning/offers/emails": typeof semesterPlanning_offers_emails;
   "semesterPlanning/offers/helper": typeof semesterPlanning_offers_helper;
   "semesterPlanning/offers/mutations": typeof semesterPlanning_offers_mutations;
   "semesterPlanning/offers/queries": typeof semesterPlanning_offers_queries;

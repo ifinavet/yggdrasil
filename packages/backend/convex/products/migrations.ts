@@ -1,4 +1,3 @@
-import { STUDENT_CAP } from "@workspace/shared/semester/application";
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
@@ -6,7 +5,7 @@ import { migrations } from "../migrations";
 import { snapshotOf } from "./sales";
 import { SEED_PRODUCT_NAMES, seedProductsIfEmpty } from "./seed";
 
-const REGULAR_EVENT_CAP = STUDENT_CAP.standard_presentation as number;
+const REGULAR_EVENT_CAP = 40;
 
 export function guessEventProductName(
 	event: Pick<Doc<"events">, "externalEvent" | "participationLimit">,

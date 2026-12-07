@@ -14,8 +14,31 @@ test.describe("admissions guide", () => {
 		await page.goto(`${bifrostUrl}/admissions`);
 		await clearCookieNotice(page);
 		await expect(page.getByRole("button", { name: "Start opptak" })).toBeVisible();
-		await expect(page.locator("[data-tour]")).toHaveCount(0);
+		await expect(page.getByRole("dialog")).toHaveCount(0);
 		await expect(page.getByRole("button", { name: "Vis veiledningen igjen" })).toHaveCount(0);
+	});
+
+	test("explains the admission steps only on the interview tab while no admission exists", async ({
+		page,
+	}) => {
+		await resetAdmissions("empty");
+		await page.goto(`${bifrostUrl}/admissions`);
+		await clearCookieNotice(page);
+		const instructions = page.getByRole("heading", { name: "Ingen aktive opptak" });
+		await expect(instructions).toBeVisible();
+		await expect(
+			page.getByRole("listitem").filter({ hasText: "Studentene søker i Hugin" }),
+		).toBeVisible();
+		await expect(page.getByRole("button", { name: "Start opptak" })).toHaveCount(1);
+
+		await page.getByRole("button", { name: "Kandidater (0)" }).click();
+		await expect(instructions).toHaveCount(0);
+		await page.getByRole("button", { name: "Intervjuer" }).click();
+		await expect(instructions).toBeVisible();
+
+		await resetAdmissions("open");
+		await expect(page.getByRole("button", { name: "Innstillinger" })).toBeVisible();
+		await expect(instructions).toHaveCount(0);
 	});
 
 	test("a dismissed hint stays away until replayed", async ({ page }) => {

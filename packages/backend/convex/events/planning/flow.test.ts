@@ -1,4 +1,4 @@
-import type { EmailId } from "@convex-dev/resend";
+import type { EmailId, SendEmailOptions } from "@convex-dev/resend";
 import { DAY_MS, eventPlanningAt } from "@workspace/shared/time";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -9,10 +9,12 @@ import {
 	insertOrganizer,
 	insertUser,
 	present,
+	productIdOf,
 	setup,
 } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
 import { trackedEmail } from "../../lib/trackedEmail";
+import { getOrganizerEmails } from "../queries";
 import { prepareDue } from "./lifecycle";
 import { planningResponseSummary } from "./notifications";
 
@@ -35,7 +37,7 @@ async function fixture() {
 		...initial.initial,
 		contactName: "Bedrift",
 		contactEmail: "contact@example.com",
-		eventType: "standard_presentation" as const,
+		productId: await productIdOf(t, "regularEvent"),
 		answers: {
 			...initial.initial.answers,
 			title: "Bli kjent med oss",
@@ -146,13 +148,14 @@ describe("company event planning", () => {
 	it("keeps a requested package change for review without increasing the agreed capacity", async () => {
 		const f = await invited();
 		const before = await f.t.run((ctx) => ctx.db.get(f.eventId));
+		const requestedProductId = await productIdOf(f.t, "largeEvent");
 		const input = {
 			token: f.token,
 			submissionId: crypto.randomUUID(),
 			revision: f.form.revision,
 			answers: {
 				...f.form.answers,
-				requestedEventType: "large_presentation" as const,
+				requestedProductId,
 				capacity: 80,
 			},
 		};
@@ -162,8 +165,8 @@ describe("company event planning", () => {
 			answers: { ...input.answers, capacity: 40 },
 		});
 		const submission = await f.t.run((ctx) => ctx.db.query("eventPlanningSubmissions").first());
-		expect(submission?.answers.requestedEventType).toBe("large_presentation");
-		expect(submission?.draft.requestedEventType).toBe("large_presentation");
+		expect(submission?.answers.requestedProductId).toBe(requestedProductId);
+		expect(submission?.draft.requestedProductId).toBe(requestedProductId);
 		expect(
 			(await f.t.mutation(api.events.planning.public.get, { token: f.token }))?.capacityLimit,
 		).toBe(40);
@@ -226,26 +229,124 @@ describe("company event planning", () => {
 		});
 		expect(await f.t.run((ctx) => ctx.db.query("eventPlanningEmails").collect())).toHaveLength(1);
 	});
+	it("bcc's organizers on the confirmation and not on the invitation that copies them", async () => {
+		const f = await submitted();
+		vi.stubEnv("APP_ENV", "test");
+		const sendEmail = vi
+			.spyOn(trackedEmail, "sendEmail")
+			.mockResolvedValue("email-id" as unknown as EmailId);
+		for (const email of [f.mail, f.confirmation])
+			await f.t.mutation(internal.events.planning.delivery.enqueueRendered, {
+				id: email._id,
+				html: "<p>Innhold</p>",
+			});
+		const [invitation, confirmation] = (
+			sendEmail.mock.calls as unknown as [unknown, SendEmailOptions][]
+		).map(([, options]) => options);
+		expect(invitation?.cc).toEqual(["lead@ifinavet.no", "helper@ifinavet.no"]);
+		expect(invitation?.bcc).toBeUndefined();
+		expect(confirmation?.to).toBe("contact@example.com");
+		expect(confirmation?.cc).toEqual([]);
+		expect(confirmation?.bcc).toEqual(["lead@ifinavet.no", "helper@ifinavet.no"]);
+	});
+	it("leaves out organizers who are the recipient or have no usable address", async () => {
+		const f = await submitted();
+		vi.stubEnv("APP_ENV", "test");
+		const sendEmail = vi
+			.spyOn(trackedEmail, "sendEmail")
+			.mockResolvedValue("email-id" as unknown as EmailId);
+		const outside = await insertUser(f.t, "Pending...");
+		await insertOrganizer(f.t, f.eventId, outside._id, "medhjelper");
+		await f.t.run((ctx) =>
+			ctx.db.patch(f.confirmation._id, {
+				envelope: { ...f.confirmation.envelope, to: "Helper@IFINAVET.no" },
+			}),
+		);
+		await f.t.mutation(internal.events.planning.delivery.enqueueRendered, {
+			id: f.confirmation._id,
+			html: "<p>Innhold</p>",
+		});
+		const [, options] = sendEmail.mock.calls[0] as unknown as [unknown, SendEmailOptions];
+		expect(options.bcc).toEqual(["lead@ifinavet.no"]);
+	});
+	it("uses workspace addresses but skips a deleted organizer with an active account", async () => {
+		const f = await submitted();
+		vi.stubEnv("APP_ENV", "test");
+		const sendEmail = vi
+			.spyOn(trackedEmail, "sendEmail")
+			.mockResolvedValue("email-id" as unknown as EmailId);
+		const member = await insertUser(f.t, "private@example.test");
+		const deleted = await insertUser(f.t, "", { deleted: true });
+		await insertOrganizer(f.t, f.eventId, member._id, "medhjelper");
+		await insertOrganizer(f.t, f.eventId, deleted._id, "medhjelper");
+		await f.t.run(async (ctx) => {
+			for (const [userId, workspaceEmail] of [
+				[member._id, "member@ifinavet.no"],
+				[deleted._id, "deleted@ifinavet.no"],
+			] as const)
+				await ctx.db.insert("memberAccounts", {
+					userId,
+					workspaceEmail,
+					firstName: "Test",
+					lastName: "Person",
+					group: "Bedrift",
+					stage: "active",
+					google: "created",
+					updatedAt: NOW,
+				});
+		});
+		await f.t.mutation(internal.events.planning.delivery.enqueueRendered, {
+			id: f.confirmation._id,
+			html: "<p>Innhold</p>",
+		});
+		const [, options] = sendEmail.mock.calls[0] as unknown as [unknown, SendEmailOptions];
+		expect(options.bcc).toEqual(["lead@ifinavet.no", "helper@ifinavet.no", "member@ifinavet.no"]);
+	});
+	it("returns every organizer address when no recipient is excluded", async () => {
+		const f = await submitted();
+		const emails = await f.t.run((ctx) => getOrganizerEmails(ctx, f.eventId));
+		expect(emails).toEqual(["lead@ifinavet.no", "helper@ifinavet.no"]);
+	});
+	it("sends the confirmation with an empty bcc when the event has no organizers", async () => {
+		const f = await submitted();
+		vi.stubEnv("APP_ENV", "test");
+		const sendEmail = vi
+			.spyOn(trackedEmail, "sendEmail")
+			.mockResolvedValue("email-id" as unknown as EmailId);
+		await f.t.run(async (ctx) => {
+			for (const organizer of await ctx.db.query("eventOrganizers").collect())
+				await ctx.db.delete(organizer._id);
+		});
+		await f.t.mutation(internal.events.planning.delivery.enqueueRendered, {
+			id: f.confirmation._id,
+			html: "<p>Innhold</p>",
+		});
+		const [, options] = sendEmail.mock.calls[0] as unknown as [unknown, SendEmailOptions];
+		expect(options.bcc).toEqual([]);
+	});
 	it("summarizes practical answers safely and keeps lengthy answers bounded", async () => {
 		const f = await fixture();
-		const text = planningResponseSummary("Bedrift <@everyone>", {
-			...f.preparation.answers,
-			foodAndDrinks: "yes",
-			food: "Pizza",
-			foodPurchasedBy: "company",
-			stand: "yes",
-			standDetails: "Kaffe kl. 12",
-			requestedEventType: "large_presentation",
-			notes: "a".repeat(2000),
-			description: "<p></p>",
-			language: "",
-		});
+		const text = planningResponseSummary(
+			"Bedrift <@everyone>",
+			{
+				...f.preparation.answers,
+				foodAndDrinks: "yes",
+				food: "Pizza",
+				foodPurchasedBy: "company",
+				stand: "yes",
+				standDetails: "Kaffe kl. 12",
+				notes: "a".repeat(2000),
+				description: "<p></p>",
+				language: "",
+			},
+			"Stor <!channel>",
+		);
 		expect(text).toContain("Bedrift &lt;@everyone&gt; har svart");
 		expect(text).not.toContain("<@everyone>");
 		expect(text).toContain("Servering: Pizza");
 		expect(text).toContain("Hvem ordner serveringen: Bedriften");
 		expect(text).toContain("Ønsker for stand: Kaffe kl. 12");
-		expect(text).toContain("Ønsket arrangementstype:");
+		expect(text).toContain("Ønsket arrangementstype: Stor &lt;!channel&gt;");
 		expect(text).toContain("Beskrivelse: Ikke oppgitt");
 		expect(text).toContain("Språk: Ikke oppgitt");
 		expect(text).not.toContain("a".repeat(181));
@@ -427,17 +528,18 @@ describe("company event planning", () => {
 	});
 	it("expires a used confirmation link after a day", async () => {
 		const f = await submitted();
+		const sentAt = await f.t.run(async () => Date.now());
 		expect(
 			await f.t.mutation(api.events.planning.public.confirm, { token: f.confirmationToken }),
 		).toEqual({ state: "confirmed" });
-		vi.setSystemTime(NOW + DAY_MS);
+		vi.setSystemTime(sentAt + DAY_MS);
 		expect(
 			await f.t.mutation(api.events.planning.public.confirm, { token: f.confirmationToken }),
 		).toEqual({ state: "expired" });
 	});
 	it("expires confirmation links and invalidates old links on recipient correction", async () => {
 		const f = await submitted();
-		vi.setSystemTime(NOW + DAY_MS);
+		vi.setSystemTime((await f.t.run(async () => Date.now())) + DAY_MS);
 		expect(
 			await f.t.mutation(api.events.planning.public.confirm, { token: f.confirmationToken }),
 		).toEqual({ state: "expired" });

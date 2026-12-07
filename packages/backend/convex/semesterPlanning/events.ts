@@ -9,6 +9,7 @@ import { internalRoles, userHasRole } from "../auth/accessRights";
 import { insertEventWithOrganizers, setEventOrganizers } from "../events/helper";
 import { syncFeedbackCampaign } from "../feedback/delivery/campaigns";
 import { cancelInvoice, scheduleInvoice } from "../invoicing/schedule";
+import { productOf } from "../products/helpers";
 import { snapshotOf } from "../products/sales";
 import { type Actor, logApplicationActivity, requireAssignableDate } from "./applicationLifecycle";
 import {
@@ -72,9 +73,10 @@ export async function proposeNavetTeams(
 
 	const needTeam = applications.filter((application) => !application.eventId);
 	const teams = proposeTeams(
-		needTeam.map(({ _id, responsibleUserId, helperUserIds }) => ({
+		needTeam.map(({ _id, responsibleUserId, orgResponsibleUserId, helperUserIds }) => ({
 			id: _id,
 			responsibleUserId,
+			orgResponsibleUserId,
 			helperUserIds,
 		})),
 		// Someone with several internal roles is one candidate.
@@ -132,12 +134,7 @@ export async function ensureDraftEvent(
 	const helperUserIds = application.helperUserIds ?? [];
 	await requireValidHelpers(ctx, helperUserIds);
 
-	const product = await ctx.db
-		.query("products")
-		.withIndex("by_eventType_and_active", (q) =>
-			q.eq("eventType", application.eventType).eq("active", true),
-		)
-		.first();
+	const product = await productOf(ctx, application);
 	const eventId = await insertEventWithOrganizers(
 		ctx,
 		{
@@ -159,6 +156,9 @@ export async function ensureDraftEvent(
 		[
 			...(application.responsibleUserId
 				? [{ userId: application.responsibleUserId, role: "hovedansvarlig" as const }]
+				: []),
+			...(application.orgResponsibleUserId
+				? [{ userId: application.orgResponsibleUserId, role: "organsvarlig" as const }]
 				: []),
 			...helperUserIds.map((userId) => ({ userId, role: "medhjelper" as const })),
 		],
@@ -273,7 +273,11 @@ export async function moveApplicationWithEvent(
 export async function setApplicationTeam(
 	ctx: MutationCtx,
 	application: Doc<"companyApplications">,
-	changes: { responsibleUserId?: Id<"users"> | null; helperUserIds?: Id<"users">[] },
+	changes: {
+		responsibleUserId?: Id<"users"> | null;
+		orgResponsibleUserId?: Id<"users"> | null;
+		helperUserIds?: Id<"users">[];
+	},
 ): Promise<void> {
 	const event = application.eventId ? await ctx.db.get(application.eventId) : null;
 	const current = await applicationTeam(ctx, application);
@@ -281,13 +285,31 @@ export async function setApplicationTeam(
 		changes.responsibleUserId === undefined
 			? current.responsibleUserId
 			: (changes.responsibleUserId ?? undefined);
+	const orgResponsibleUserId =
+		changes.orgResponsibleUserId === undefined
+			? current.orgResponsibleUserId
+			: (changes.orgResponsibleUserId ?? undefined);
 	const next = {
 		...(responsibleUserId ? { responsibleUserId } : {}),
+		...(orgResponsibleUserId ? { orgResponsibleUserId } : {}),
 		helperUserIds: changes.helperUserIds ?? current.helperUserIds,
 	};
 
 	if (responsibleUserId && !(await userHasRole(ctx, responsibleUserId, internalRoles))) {
 		throw new ConvexError("Kontaktpersonen fra Navet må være et internt medlem.");
+	}
+	if (orgResponsibleUserId && !(await userHasRole(ctx, orgResponsibleUserId, internalRoles))) {
+		throw new ConvexError("Org-ansvarlig må være et internt medlem.");
+	}
+	if (
+		next.responsibleUserId &&
+		(next.responsibleUserId === next.orgResponsibleUserId ||
+			next.helperUserIds.includes(next.responsibleUserId))
+	) {
+		throw new ConvexError("Samme person kan ikke ha flere roller i teamet.");
+	}
+	if (next.orgResponsibleUserId && next.helperUserIds.includes(next.orgResponsibleUserId)) {
+		throw new ConvexError("Samme person kan ikke ha flere roller i teamet.");
 	}
 	if (changes.helperUserIds !== undefined) {
 		await requireValidHelpers(
@@ -303,14 +325,15 @@ export async function setApplicationTeam(
 	}
 	await ctx.db.patch(application._id, {
 		responsibleUserId: next.responsibleUserId,
+		orgResponsibleUserId: next.orgResponsibleUserId,
 		helperUserIds: next.helperUserIds.length ? next.helperUserIds : undefined,
 	});
 }
 
 /**
  * Brings the application an event was made from in line with the event after the event editor
- * saved it: the day the event starts, with the invoice, and its organizers. Nothing happens for an
- * event without a live application.
+ * saved it: the day the event starts, with the invoice, its organizers and its product.
+ * Nothing happens for an event without a live application.
  *
  * @param {MutationCtx} ctx - The Convex mutation context.
  * @param {Id<"events">} eventId - The event just saved.
@@ -335,7 +358,7 @@ export async function syncApplicationWithEvent(
 		} catch (error) {
 			if (!(error instanceof ConvexError)) throw error;
 			throw new ConvexError(
-				`Arrangementet er bedriftspresentasjonen til ${application.registry.name} i semesterplanen, og datoen må passe der. ${error.data}`,
+				`Arrangementet hører til søknaden fra ${application.registry.name} i semesterplanen, og datoen må passe der. ${error.data}`,
 			);
 		}
 		await recordNewEventDate(ctx, application, event.eventStart, actor);
@@ -346,7 +369,9 @@ export async function syncApplicationWithEvent(
 		application.responsibleUserId,
 	);
 	await ctx.db.patch(application._id, {
+		productId: event.product?.productId ?? application.productId,
 		responsibleUserId: team.responsibleUserId,
+		orgResponsibleUserId: team.orgResponsibleUserId,
 		helperUserIds: team.helperUserIds.length ? team.helperUserIds : undefined,
 	});
 }

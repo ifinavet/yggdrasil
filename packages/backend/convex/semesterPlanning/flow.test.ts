@@ -6,7 +6,9 @@ import {
 	applicationById,
 	asUser,
 	grantRole,
+	insertInternal,
 	insertUser,
+	productIdOf,
 	refusalMessageFrom,
 	setup,
 } from "../../test/fixtures";
@@ -27,6 +29,7 @@ describe("the whole journey", () => {
 		const { t, companyId } = await setup();
 		const editorUser = await insertUser(t, "kari@ifinavet.no");
 		await grantRole(t, editorUser._id, "editor");
+		await insertInternal(t, editorUser._id, "Bedriftskontakt");
 		const editor = asUser(t, editorUser);
 		const semesters = api.semesterPlanning.semesters.mutations;
 		const applications = api.semesterPlanning.applications.mutations;
@@ -56,7 +59,7 @@ describe("the whole journey", () => {
 			form: {
 				orgNumber: VALID_ORG_NUMBER,
 				contact: { name: "Ingrid Solberg", email: "ingrid@fjordkode.no", phone: "+47 412 34 567" },
-				eventType: "standard_presentation",
+				productId: await productIdOf(t, "regularEvent"),
 				minStudents: 25,
 				maxStudents: 40,
 				description: "Presentasjon og kodeoppgave.",
@@ -111,8 +114,6 @@ describe("the whole journey", () => {
 			"semesterPlanning/applications/confirmation:purgeExpired",
 			"iam/notifications:sendMessage",
 			"semesterPlanning/applications/sheet:appendApplication",
-			"semesterPlanning/offers/emails:sendOfferEmail",
-			"semesterPlanning/offers/emails:sendOfferEmail",
 		]);
 
 		const history = (await activityFor(t, applicationId)).map((row) =>

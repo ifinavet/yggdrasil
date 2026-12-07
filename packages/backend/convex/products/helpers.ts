@@ -51,6 +51,13 @@ export async function getProductOrThrow(
 	return product;
 }
 
+export async function productOf(
+	ctx: QueryCtx,
+	row: { productId?: Id<"products"> },
+): Promise<Doc<"products"> | null> {
+	return row.productId ? await ctx.db.get(row.productId) : null;
+}
+
 export async function requireUniqueName(
 	ctx: MutationCtx,
 	name: string,

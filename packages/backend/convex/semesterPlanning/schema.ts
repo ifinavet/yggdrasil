@@ -1,9 +1,8 @@
 import {
 	APPLICATION_STATUSES,
+	APPLICATION_VENUES,
 	ESCAPE_ANSWERS,
-	EVENT_TYPES,
 	FOOD_PURCHASERS,
-	VENUES,
 } from "@workspace/shared/semester/labels";
 import { SEMESTER_TERMS } from "@workspace/shared/time";
 import { defineTable } from "convex/server";
@@ -26,9 +25,7 @@ export const applicationPeriodStatus = v.union(
 
 export const applicationStatus = oneOf(APPLICATION_STATUSES);
 
-export const presentationEventType = oneOf(EVENT_TYPES);
-
-export const venue = oneOf(VENUES);
+export const venue = oneOf(APPLICATION_VENUES);
 
 export const wantsToUseEscape = oneOf(ESCAPE_ANSWERS);
 
@@ -56,6 +53,7 @@ export const applicationActivityType = v.union(
 	v.literal("date_assigned"),
 	v.literal("date_cleared"),
 	v.literal("event_linked"),
+	v.literal("details_changed"),
 );
 
 // Who performed an activity: a Navet member, the company itself or the system.
@@ -107,7 +105,7 @@ export const applicationBilling = v.object({
 export const applicationForm = v.object({
 	orgNumber: v.string(),
 	contact: applicationContact,
-	eventType: presentationEventType,
+	productId: v.id("products"),
 	minStudents: v.number(),
 	maxStudents: v.number(),
 	description: v.string(),
@@ -176,7 +174,7 @@ export const semesterPlanningSchema = {
 		orgNumber: v.string(),
 		registry: brregSnapshotAtSubmission,
 		contact: applicationContact,
-		eventType: presentationEventType,
+		productId: v.id("products"),
 		minStudents: v.number(),
 		maxStudents: v.number(),
 		description: v.string(),
@@ -199,7 +197,10 @@ export const semesterPlanningSchema = {
 		assignedDate: v.optional(v.string()),
 		responsibleUserId: v.optional(v.id("users")),
 		helperUserIds: v.optional(v.array(v.id("users"))),
+		orgResponsibleUserId: v.optional(v.id("users")),
 		internalNotes: v.optional(v.string()),
+		food: v.optional(v.string()),
+		room: v.optional(v.string()),
 		eventId: v.optional(v.id("events")),
 		// When the application was added as a row to the Google Sheet copy, if it has been.
 		sheetRowAddedAt: v.optional(v.number()),
@@ -214,9 +215,10 @@ export const semesterPlanningSchema = {
 	companyApplicationOffers: defineTable({
 		applicationId: v.id("companyApplications"),
 		date: v.string(),
-		eventType: presentationEventType,
+		productId: v.id("products"),
 		maxStudents: v.number(),
-		// The token in the offer link that is emailed to the company; only editors can read it.
+		// The token in the offer link. It is stored as is, so an editor can copy the link again for
+		// Navet to email by hand; only editors can read it.
 		linkToken: v.string(),
 		sentAt: v.number(),
 		sentBy: v.id("users"),

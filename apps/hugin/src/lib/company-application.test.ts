@@ -16,8 +16,8 @@ import {
 	billingLines,
 	calendarMonths,
 	compactDateList,
-	eventTypeDescription,
 	fullDate,
+	productDescription,
 } from "./company-application-format";
 import { loadDraft, saveDraft, storedDraftSemesterId } from "./company-application-storage";
 
@@ -26,7 +26,7 @@ function completeDraft(overrides: Partial<ApplicationDraft> = {}): ApplicationDr
 		...emptyDraft(),
 		company: { orgNumber: "924773189", name: "FJORDKODE AS", organizationForm: "AS" },
 		contact: { name: "Ingrid Solberg", email: "ingrid@fjordkode.no", phone: "+47 412 34 567" },
-		eventType: "standard_presentation",
+		productId: "product-1",
 		students: "25–40",
 		description: "Presentasjon og kodeoppgave.",
 		availableDates: ["2027-01-28", "2027-02-02"],
@@ -69,12 +69,13 @@ describe("company application draft", () => {
 	});
 
 	it("shows the student cap straight away, even while other answers are missing", () => {
-		const errors = draftErrors({
-			...emptyDraft(),
-			eventType: "standard_presentation",
-			students: "30-60",
-		});
-		expect(errors.students).toMatch(/har plass til 40/);
+		const products = [{ _id: "product-1", name: "Ordinær bedriftspresentasjon", maxStudents: 40 }];
+		const draft = { ...emptyDraft(), productId: "product-1", students: "30-60" };
+		expect(draftErrors(draft, products).students).toBe(
+			"Ordinær bedriftspresentasjon har plass til 40.",
+		);
+		expect(draftErrors({ ...draft, students: "30-40" }, products).students).toBeUndefined();
+		expect(draftErrors(draft, [{ _id: "product-2", name: "Stor" }]).students).toBeUndefined();
 	});
 
 	it.each([
@@ -282,7 +283,6 @@ describe("company application saved draft", () => {
 							description: "Presentasjon",
 							availableDates: "2027-01-28",
 							company: { name: "Uten org.nr." },
-							eventType: "picnic",
 							contact: { name: "Ingrid", email: 42 },
 							minStudents: "20",
 						},
@@ -332,13 +332,23 @@ describe("company application prices", () => {
 		expect(formatNok(30_000).replace(/\s/g, " ")).toBe("30 000");
 	});
 
-	it("describes an event type with its product price in kroner", () => {
-		expect(eventTypeDescription("standard_presentation", 3_000_000).replace(/\s/g, " ")).toBe(
-			"Inntil 40 studenter · 30 000 kr eks. mva.",
-		);
+	it("describes a product with its price in kroner", () => {
+		expect(
+			productDescription({ maxStudents: 40, unitPriceOre: 3_000_000 }).replace(/\s/g, " "),
+		).toBe("Inntil 40 studenter · 30 000 kr eks. mva.");
+	});
+
+	it("asks again when the chosen product is no longer offered", () => {
+		const draft = { ...emptyDraft(), productId: "product-1" };
+		const products = [{ _id: "product-2", name: "Stor" }];
+		expect(draftErrors(draft, products).productId).toBe("Velg hva slags arrangement dere ønsker.");
+		expect(draftErrors(draft, [{ _id: "product-1", name: "Ordinær" }]).productId).toBeUndefined();
+		expect(draftErrors(draft).productId).toBeUndefined();
+		expect(draftErrors(draft, []).productId).toBe("Velg hva slags arrangement dere ønsker.");
 	});
 
 	it("leaves the price out when the event type has no priced product", () => {
-		expect(eventTypeDescription("social", undefined)).toBe("Inntil 40 studenter");
+		expect(productDescription({ maxStudents: 40 })).toBe("Inntil 40 studenter");
+		expect(productDescription({})).toBe("Over 40 studenter");
 	});
 });

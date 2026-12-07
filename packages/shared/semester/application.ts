@@ -3,26 +3,20 @@ import { DEGREE_TYPES } from "../constants/degrees";
 import { STUDY_PROGRAMS } from "../constants/programs";
 import { isIsoDate } from "../time";
 import { email, optionalText, orgNumber, text } from "../validation";
-import {
-	ESCAPE_ANSWERS,
-	EVENT_TYPE_LABELS,
-	EVENT_TYPES,
-	type EventType,
-	FOOD_PURCHASERS,
-	VENUES,
-} from "./labels";
+import { APPLICATION_VENUES, ESCAPE_ANSWERS, FOOD_PURCHASERS } from "./labels";
 
 // The Hugin application form. The same rules run in the browser and again on the server.
 
-/** The most students each event type allows; `null` means no upper limit. */
-export const STUDENT_CAP: Record<EventType, number | null> = {
-	standard_presentation: 40,
-	large_presentation: null,
-	workshop: 40,
-	social: 40,
-};
+export function studentCapIssue(
+	product: { name: string; maxStudents?: number },
+	maxStudents: number,
+): string | undefined {
+	if (product.maxStudents === undefined || maxStudents <= product.maxStudents) return undefined;
+	return `${product.name} har plass til ${product.maxStudents}.`;
+}
 
 const MAX_STUDENTS = 1000;
+export const MISSING_PRODUCT = "Velg hva slags arrangement dere ønsker.";
 
 const students = z
 	.number({ error: "Oppgi antall studenter som et helt tall." })
@@ -44,7 +38,7 @@ export const applicationFormSchema = z
 	.object({
 		orgNumber: orgNumber("Velg bedriften."),
 		contact: applicationContactSchema,
-		eventType: z.enum(EVENT_TYPES, { error: "Velg hva slags arrangement dere ønsker." }),
+		productId: z.string({ error: MISSING_PRODUCT }).min(1, MISSING_PRODUCT),
 		minStudents: students,
 		maxStudents: students,
 		description: text(2000, "Beskriv arrangementet med høyst 2000 tegn."),
@@ -57,7 +51,7 @@ export const applicationFormSchema = z
 				"Hver dato kan bare velges én gang.",
 			),
 		datePreferences: optionalText(500, "Datopreferanser kan ha høyst 500 tegn."),
-		venue: z.enum(VENUES, { error: "Velg sted." }),
+		venue: z.enum(APPLICATION_VENUES, { error: "Velg sted." }),
 		wantsToUseEscape: z.enum(ESCAPE_ANSWERS, {
 			error: "Svar på om dere vil bruke Escape.",
 		}),
@@ -95,15 +89,6 @@ export const applicationFormSchema = z
 				code: "custom",
 				path: ["minStudents"],
 				message: "Minste antall kan ikke være større enn høyeste antall.",
-			});
-		}
-
-		const cap = STUDENT_CAP[form.eventType];
-		if (cap !== null && form.maxStudents > cap) {
-			ctx.addIssue({
-				code: "custom",
-				path: ["maxStudents"],
-				message: `${EVENT_TYPE_LABELS[form.eventType]} har plass til ${cap}. Velg «Stor bedriftspresentasjon» for flere.`,
 			});
 		}
 	});

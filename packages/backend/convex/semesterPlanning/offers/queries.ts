@@ -1,7 +1,7 @@
 import { v } from "convex/values";
-import { internalQuery, query } from "../../_generated/server";
+import { query } from "../../_generated/server";
 import { isActiveApplicationStatus } from "../rules";
-import { presentationEventType, venue } from "../schema";
+import { venue } from "../schema";
 import { requireSemester, termsLink } from "../semesters/helper";
 import { findOfferByToken, requestableDates } from "./helper";
 
@@ -30,7 +30,7 @@ export const getByToken = query({
 			),
 			companyName: v.string(),
 			date: v.string(),
-			eventType: presentationEventType,
+			productId: v.id("products"),
 			maxStudents: v.number(),
 			venue,
 			termsUrl: v.optional(v.string()),
@@ -61,38 +61,13 @@ export const getByToken = query({
 			state,
 			companyName: application.registry.name,
 			date: offer.date,
-			eventType: offer.eventType,
+			productId: offer.productId,
 			maxStudents: offer.maxStudents,
 			venue: application.venue,
 			...(termsLink(semester) ? { termsUrl: termsLink(semester) } : {}),
 			...(offer.respondedAt ? { respondedAt: offer.respondedAt } : {}),
 			...(offer.requestedDates ? { requestedDates: offer.requestedDates } : {}),
 			...(openDates ? { openDates } : {}),
-		};
-	},
-});
-
-export const emailContext = internalQuery({
-	args: { offerId: v.id("companyApplicationOffers") },
-	returns: v.union(
-		v.null(),
-		v.object({
-			to: v.string(),
-			contactName: v.string(),
-			date: v.string(),
-			linkToken: v.string(),
-		}),
-	),
-	handler: async (ctx, { offerId }) => {
-		const offer = await ctx.db.get(offerId);
-		if (offer?.status !== "pending") return null;
-		const application = await ctx.db.get(offer.applicationId);
-		if (application?.status !== "offer_sent") return null;
-		return {
-			to: application.contact.email,
-			contactName: application.contact.name,
-			date: offer.date,
-			linkToken: offer.linkToken,
 		};
 	},
 });

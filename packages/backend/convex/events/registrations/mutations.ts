@@ -1,18 +1,23 @@
+import { MIDGARD_URL, totalPoints } from "@workspace/shared/constants";
+import { DAY_MS } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
-import type { Doc } from "../../_generated/dataModel";
+import type { Doc, Id } from "../../_generated/dataModel";
 import { type MutationCtx, mutation } from "../../_generated/server";
 import { getCurrentUserOrThrow } from "../../auth/currentUser";
+import { isLocalDevelopment } from "../../auth/local";
 import { dropCheckpoints } from "../../engagement/checkpoints";
 import { logRegistrationChange, refreshTouched, type TouchedEvents } from "../../engagement/log";
 import { patchAttendanceStats } from "../../engagement/stats";
 import { inviteLateAttendee } from "../../feedback/delivery/campaigns";
+import { givePoints } from "../../points/mutations";
 import {
 	countRegistrationsWithStatus,
 	isEventOrganizerOrAdmin,
 	validateRegistrationTime,
 	validateUserCanRegister,
 } from "../helper";
+import { sendEventEmail, senderFor } from "../planning/helpers";
 
 /**
  * Accepts a pending registration for the current user.
@@ -82,6 +87,32 @@ function attendancePointsReason(status: "late" | "no_show", eventTitle: string |
 		: `Du fikk 2 prikker for å ikke møte til arrangementet "${eventTitle}".`;
 }
 
+async function sendRemovedPointEmail(
+	ctx: MutationCtx,
+	eventId: Id<"events">,
+	participant: Doc<"users">,
+	eventTitle: string | undefined,
+) {
+	if (isLocalDevelopment()) return;
+	try {
+		const { from, replyTo, signature } = await senderFor(ctx, eventId);
+		await sendEventEmail(ctx, eventId, {
+			sendToOrganizers: false,
+			from,
+			replyTo,
+			to: participant.email,
+			subject: `Prikken for ${eventTitle} er fjernet`,
+			text: [
+				`Halla ${participant.firstName.trim()}, du fikk en e-post av oss om at du har fått prikk for ${eventTitle}, men denne prikken har blitt fjernet fordi vi korrigerte oppmøtet ditt, beklager bryet. :)`,
+				`Du kan alltid se prikkene dine under profilen din på ${MIDGARD_URL}/profile.`,
+				`Med vennlig hilsen\n${signature || "Navet"}`,
+			].join("\n\n"),
+		});
+	} catch (error) {
+		console.error(`Could not email ${participant._id} about a removed point`, error);
+	}
+}
+
 /**
  * Updates the attendance status for a registration and applies points when needed.
  *
@@ -125,7 +156,7 @@ export const updateAttendance = mutation({
 		if (previousStatus === newStatus) return;
 		if (registration.status !== "registered") return;
 		const participant = await ctx.db.get(registration.userId);
-		if (participant?.deleted) return;
+		if (!participant || participant.deleted) return;
 
 		const student = await ctx.db
 			.query("students")
@@ -161,23 +192,22 @@ export const updateAttendance = mutation({
 			);
 			if (legacyPoint) previousPoints.push(legacyPoint);
 		}
-		if (previousPoints.reduce((sum, point) => sum + point.severity, 0) === severity) return;
+		if (totalPoints(previousPoints) === severity) return;
 		await Promise.all(previousPoints.map((point) => ctx.db.delete(point._id)));
 
+		const studentWasEmailedAboutRemovedPoint = previousPoints.some(
+			(point) => point._creationTime + DAY_MS <= Date.now(),
+		);
+		if (studentWasEmailedAboutRemovedPoint) {
+			await sendRemovedPointEmail(ctx, registration.eventId, participant, event?.title);
+		}
+
 		if (newStatus === "late" || newStatus === "no_show") {
-			const reason = attendancePointsReason(newStatus, event?.title);
-
-			await ctx.runMutation(internal.points.mutations.givePointsInternal, {
-				id: student._id,
+			await givePoints(ctx, {
+				studentId: student._id,
 				severity,
-				reason,
+				reason: attendancePointsReason(newStatus, event?.title),
 				registrationId: id,
-			});
-
-			await ctx.runMutation(internal.points.mutations.givePointsEmail, {
-				userId: student.userId,
-				severity,
-				reason,
 			});
 		}
 	},
@@ -325,28 +355,18 @@ export const unregister = mutation({
 
 		await fillOpenSeats(ctx, event);
 
-		const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
+		if (isOwner && event.eventStart - Date.now() < DAY_MS && registration.status === "registered") {
+			const student = await ctx.db
+				.query("students")
+				.withIndex("by_userId", (q) => q.eq("userId", registration.userId))
+				.first();
 
-		if (
-			isOwner &&
-			event.eventStart - Date.now() < TWENTY_FOUR_HOURS &&
-			registration.status === "registered"
-		) {
-			try {
-				const student = await ctx.db
-					.query("students")
-					.withIndex("by_userId", (q) => q.eq("userId", registration.userId))
-					.first();
-
-				if (student) {
-					await ctx.runMutation(internal.points.mutations.givePointsInternal, {
-						id: student._id,
-						severity: 1,
-						reason: `Avregistrering fra arrangementet ${event.title} mindre enn 24 timer før start.`,
-					});
-				}
-			} catch (e) {
-				console.error("Failed to apply late unregister penalty:", e);
+			if (student) {
+				await givePoints(ctx, {
+					studentId: student._id,
+					severity: 1,
+					reason: `Avregistrering fra arrangementet ${event.title} mindre enn 24 timer før start.`,
+				});
 			}
 		}
 
