@@ -104,10 +104,10 @@ export function FinalizePlanButton({
 								`${waitingText} fortsatt på tilbud eller svar. Planen kan ferdigstilles når alle er avklart.`}
 							{ready &&
 								count > 0 &&
-								"Hver bedrift under får et upublisert arrangement på datoen sin. Mangler den kontaktperson eller medhjelpere fra Navet, foreslås de. Fakturaene legges klar til å sendes etter arrangementet. Ingenting publiseres eller sendes nå, og du kan angre."}
+								"Hver bedrift under får et upublisert arrangement på datoen sin. Mangler den kontaktperson eller medhjelpere fra Navet, foreslås de. En bedrift uten profil i Bifrost hoppes over, og du får se hvilke etterpå. Fakturaene legges klar til å sendes etter arrangementet. Ingenting publiseres eller sendes nå. Planen kan gjenåpnes, men arrangementene og fakturaene blir liggende."}
 							{ready &&
 								count === 0 &&
-								"Alle bekreftede søknader har allerede et arrangement. Planen markeres som ferdigstilt, og du kan angre."}
+								"Alle bekreftede søknader har allerede et arrangement. Planen markeres som ferdigstilt, og den kan gjenåpnes senere."}
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					{ready && count > 0 && (
