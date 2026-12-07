@@ -535,7 +535,7 @@ export const generateTermsUploadUrl = mutation({
 	args: {},
 	returns: v.string(),
 	handler: async (ctx) => {
-		await requireRole(ctx, editorRoles);
+		await requireSemesterPlanner(ctx);
 		return await ctx.storage.generateUploadUrl();
 	},
 });
@@ -555,7 +555,7 @@ export const setTermsFile = mutation({
 	args: { semesterId: v.id("semesters"), fileId: v.union(v.id("_storage"), v.null()) },
 	returns: v.null(),
 	handler: async (ctx, { semesterId, fileId }) => {
-		await requireRole(ctx, editorRoles);
+		await requireSemesterPlanner(ctx);
 		const semester = await requireSemester(ctx, semesterId);
 		refuseIfSemesterClosed(semester);
 
