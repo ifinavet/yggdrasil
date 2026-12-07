@@ -52,7 +52,9 @@ export function DistributionBanners({
 				>
 					Planen ble ferdigstilt {formatMoment(semester.planFinalizedAt, "longDay")}
 					{finalizedByName ? ` av ${finalizedByName}` : ""}.
-					{semester.status === "closed" && " Søknadene er stengt."}
+					{semester.status === "closed"
+						? " Søknadene er stengt."
+						: " Gjenåpner du planen, blir arrangementene og fakturaene liggende."}
 				</Banner>
 			)}
 			{newDateRequests.map((application) => {
