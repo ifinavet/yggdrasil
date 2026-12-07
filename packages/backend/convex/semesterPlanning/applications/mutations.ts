@@ -27,7 +27,7 @@ import { requireApplication } from "./helper";
 
 function refuseIfApplicationInactive(application: Doc<"companyApplications">): void {
 	if (!isActiveApplicationStatus(application.status)) {
-		throw new ConvexError("Søknaden er slettet eller avslått.");
+		throw new ConvexError("Søknaden er arkivert eller avslått.");
 	}
 }
 
@@ -199,7 +199,7 @@ export const reopen = mutation({
 });
 
 /**
- * Removes a deleted («Slettet») application for good, with its offers, history and an invoice that
+ * Removes an archived («Arkivert») application for good, with its offers, history and an invoice that
  * was never sent, so it no longer shows in «Fordeling» and «Søknader». It cannot be undone. An
  * application that still has an event or was invoiced is kept.
  *
@@ -216,7 +216,7 @@ export const remove = mutation({
 		await requireEditorActor(ctx);
 		const application = await requireApplication(ctx, applicationId);
 		if (application.status !== "withdrawn") {
-			throw new ConvexError("Bare slettede søknader kan fjernes.");
+			throw new ConvexError("Bare arkiverte søknader kan fjernes.");
 		}
 		if (application.eventId && (await ctx.db.get(application.eventId))) {
 			throw new ConvexError("Søknaden har fortsatt et arrangement. Slett arrangementet først.");
