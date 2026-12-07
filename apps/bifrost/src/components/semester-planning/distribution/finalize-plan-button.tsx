@@ -242,7 +242,7 @@ function FinalizeResultDialog({
 	);
 }
 
-/** «Angre ferdigstilling»: marks the plan as not finished, so it can be changed and finished again. */
+/** «Gjenåpne planen»: marks the plan as not finished, so it can be changed and finished again. */
 export function UnfinalizePlanButton({ semester }: Readonly<{ semester: Doc<"semesters"> }>) {
 	const unfinalizePlan = useMutation(api.semesterPlanning.semesters.mutations.unfinalizePlan);
 	const [saving, setSaving] = useState(false);
@@ -251,9 +251,9 @@ export function UnfinalizePlanButton({ semester }: Readonly<{ semester: Doc<"sem
 		setSaving(true);
 		try {
 			await unfinalizePlan({ semesterId: semester._id });
-			toast.success("Planen er ikke lenger ferdigstilt.");
+			toast.success("Planen er gjenåpnet.");
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke angre ferdigstillingen. Prøv igjen."));
+			toast.error(convexErrorMessage(error, "Kunne ikke gjenåpne planen. Prøv igjen."));
 		} finally {
 			setSaving(false);
 		}
@@ -261,7 +261,7 @@ export function UnfinalizePlanButton({ semester }: Readonly<{ semester: Doc<"sem
 
 	return (
 		<Button size="sm" variant="outline" disabled={saving} onClick={unfinalize}>
-			Angre ferdigstilling
+			Gjenåpne planen
 		</Button>
 	);
 }
