@@ -44,7 +44,7 @@ export const STATUS_LABELS: Record<ApplicationStatus, string> = {
 	confirmed: "Bekreftet",
 	declined: "Avslått av bedriften",
 	rejected: "Avslått av Navet",
-	withdrawn: "Slettet",
+	withdrawn: "Arkivert",
 };
 
 export const SEMESTER_LABEL = "Semester";

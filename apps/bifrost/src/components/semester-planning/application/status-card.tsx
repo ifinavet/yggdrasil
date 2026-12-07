@@ -6,8 +6,9 @@ import { Button } from "@workspace/ui/components/button";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
 import { Callout } from "@workspace/ui/components/products/callout";
 import { Panel, PanelBody } from "@workspace/ui/components/products/panel";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@workspace/ui/components/tooltip";
 import { useMutation } from "convex/react";
-import { Link2, type LucideIcon, Trash2 } from "lucide-react";
+import { Archive, Link2, type LucideIcon } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { formatMoment, longDay, shortDay, shortDayTitle } from "../format";
@@ -363,7 +364,7 @@ function ClosedMessage({
 
 	return (
 		<>
-			{status === "withdrawn" ? "Slettet" : "Avslått"}
+			{status === "withdrawn" ? "Arkivert" : "Avslått"}
 			{closingChange && ` ${formatMoment(closingChange._creationTime, "longDay")} av ${who}`}
 			{closingChange?.comment ? `: «${closingChange.comment}»` : "."}
 			{dateIsFree && (
@@ -376,7 +377,7 @@ function ClosedMessage({
 	);
 }
 
-/** «Slett søknad»: closes the application after a confirmation, and deletes its draft event. */
+/** «Arkiver søknad»: closes the application after a confirmation, and deletes its draft event. */
 export function WithdrawButton({
 	details,
 	companyName,
@@ -391,41 +392,47 @@ export function WithdrawButton({
 
 	return (
 		<>
-			<Button
-				size="icon-sm"
-				variant="ghost"
-				disabled={disabled || pending}
-				onClick={() => setOpen(true)}
-				aria-label="Slett søknad"
-				title="Slett søknad"
-				className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-			>
-				<Trash2 aria-hidden />
-			</Button>
+			<Tooltip>
+				<TooltipTrigger asChild>
+					<Button
+						size="icon-sm"
+						variant="ghost"
+						disabled={disabled || pending}
+						onClick={() => setOpen(true)}
+						aria-label="Arkiver søknad"
+					>
+						<Archive aria-hidden />
+					</Button>
+				</TooltipTrigger>
+				<TooltipContent className="text-primary-foreground">
+					Arkiver søknaden. Du kan gjenåpne den senere.
+				</TooltipContent>
+			</Tooltip>
 			<ConfirmDialog
 				open={open}
 				onOpenChange={setOpen}
-				title={`Slette søknaden fra ${companyName}?`}
+				title={`Arkivere søknaden fra ${companyName}?`}
 				description={
 					<>
 						{assigned && isActiveStatus(status)
 							? `${shortDayTitle(assigned)} blir ledig igjen. `
 							: ""}
 						Lenken i et sendt tilbud slutter å virke, og bedriften får ikke e-post om dette.
-						Søknaden blir liggende som slettet, så du kan gjenåpne den senere.
+						{application.eventId && " Det upubliserte arrangementet slettes."} Søknaden blir
+						liggende som arkivert, så du kan gjenåpne den senere. Den kommer da tilbake som «Søkt»,
+						uten dato.
 					</>
 				}
 				comment={{ label: "Kommentar (valgfritt)" }}
-				confirmLabel="Slett søknaden"
-				destructive
+				confirmLabel="Arkiver søknaden"
 				onConfirm={(comment) =>
 					run(
 						() => withdraw({ applicationId: application._id, comment }),
 						() =>
 							toast.success(
 								assigned
-									? `Søknaden er slettet. ${shortDay(assigned)} er ledig igjen.`
-									: "Søknaden er slettet.",
+									? `Søknaden er arkivert. ${shortDay(assigned)} er ledig igjen.`
+									: "Søknaden er arkivert.",
 							),
 					)
 				}

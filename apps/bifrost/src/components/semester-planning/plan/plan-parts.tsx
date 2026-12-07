@@ -206,7 +206,7 @@ const PLAN_STATUS_LABELS: Record<ApplicationStatus, string> = {
 	new_date_requested: "Vil endre dato",
 	declined: "Takket nei",
 	rejected: "Avslått",
-	withdrawn: "Slettet",
+	withdrawn: "Arkivert",
 };
 
 /** The Plan's wording for a status, also used by its status filter. */

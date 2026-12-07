@@ -209,7 +209,7 @@ describe("assignDate", () => {
 			await refusalMessageFrom(
 				editor.mutation(mutations.assignDate, { applicationId: withdrawn, date: "2027-02-09" }),
 			),
-		).toBe("Søknaden er slettet eller avslått.");
+		).toBe("Søknaden er arkivert eller avslått.");
 
 		const closedSemesterId = await insertSemester(t, {
 			year: 2026,
@@ -627,7 +627,7 @@ describe("remove", () => {
 		for (const status of ["applied", "confirmed", "rejected", "declined"] as const) {
 			const applicationId = await insertApplication(t, semesterId, { status });
 			expect(await refusalMessageFrom(editor.mutation(mutations.remove, { applicationId }))).toBe(
-				"Bare slettede søknader kan fjernes.",
+				"Bare arkiverte søknader kan fjernes.",
 			);
 		}
 	});

@@ -60,7 +60,7 @@ function describe(entry: Activity, offers: ApplicationDetails["offers"], who: st
 		case "withdrawn":
 			return entry.actor === "company"
 				? `${who} takket nei via lenken${quoted}`
-				: `${who} slettet søknaden${quoted}`;
+				: `${who} arkiverte søknaden${quoted}`;
 		case "applied":
 			return entry.fromStatus && !isActiveStatus(entry.fromStatus)
 				? `${who} gjenåpnet søknaden`
