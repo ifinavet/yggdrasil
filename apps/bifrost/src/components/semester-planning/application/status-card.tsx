@@ -468,9 +468,10 @@ export function WithdrawButton({
 							? `${shortDayTitle(assigned)} blir ledig igjen. `
 							: ""}
 						Lenken i et sendt tilbud slutter å virke, og bedriften får ikke e-post om dette.
-						{application.eventId && " Det upubliserte arrangementet slettes."} Søknaden blir
-						liggende som arkivert, så du kan gjenåpne den senere. Den kommer da tilbake som «Søkt»,
-						uten dato.
+						{application.eventId &&
+							" Arrangementet slettes hvis det aldri har vært publisert, ellers blir det liggende upublisert uten søknaden."}{" "}
+						Søknaden blir liggende som arkivert, så du kan gjenåpne den senere. Den kommer da
+						tilbake som «Søkt», uten dato.
 					</>
 				}
 				comment={{ label: "Kommentar (valgfritt)" }}
