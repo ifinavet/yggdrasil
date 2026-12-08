@@ -245,3 +245,31 @@ export const confirmManually = mutation({
 		return null;
 	},
 });
+
+export const declineManually = mutation({
+	args: { applicationId: v.id("companyApplications"), comment: v.string() },
+	returns: v.null(),
+	handler: async (ctx, { applicationId, comment }) => {
+		const actor = await requireEditorActor(ctx);
+		const application = await requireApplication(ctx, applicationId);
+		const trimmed = comment.trim();
+		if (!trimmed) throw new ConvexError("Skriv hvordan bedriften takket nei.");
+
+		const unanswered = await ctx.db
+			.query("companyApplicationOffers")
+			.withIndex("by_applicationId", (q) => q.eq("applicationId", applicationId))
+			.collect()
+			.then((offers) =>
+				offers.find((offer) => offer.status === "pending" || offer.status === "new_date_requested"),
+			);
+
+		await transitionApplicationStatus(ctx, application, "declined", actor, {
+			...(unanswered ? { offerId: unanswered._id } : {}),
+			comment: trimmed,
+		});
+		if (unanswered) {
+			await ctx.db.patch(unanswered._id, { status: "declined", respondedAt: Date.now() });
+		}
+		return null;
+	},
+});

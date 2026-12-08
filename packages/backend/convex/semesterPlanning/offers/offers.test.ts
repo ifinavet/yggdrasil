@@ -387,6 +387,76 @@ describe("confirmManually", () => {
 	});
 });
 
+describe("declineManually", () => {
+	it("declines on the company's behalf, closes the offer and frees the date", async () => {
+		const { t, semesterId, applicationId, editor, editorUser } = await offerSetup();
+		await sendAndGetToken(editor, applicationId);
+
+		await editor.mutation(offers.mutations.declineManually, {
+			applicationId,
+			comment: " Takket nei på e-post. ",
+		});
+
+		expect((await applicationById(t, applicationId)).status).toBe("declined");
+		expect((await offersOf(t, applicationId))[0]?.status).toBe("declined");
+		expect((await activityFor(t, applicationId)).at(-1)).toMatchObject({
+			actor: "internal",
+			actorUserId: editorUser._id,
+			toStatus: "declined",
+			comment: "Takket nei på e-post.",
+		});
+		const otherId = await insertApplication(t, semesterId, { orgNumber: "987654321" });
+		await editor.mutation(api.semesterPlanning.applications.mutations.assignDate, {
+			applicationId: otherId,
+			date: "2027-02-09",
+		});
+		expect((await applicationById(t, otherId)).assignedDate).toBe("2027-02-09");
+	});
+
+	it("declines an application that has asked for another date", async () => {
+		const { t, applicationId, editor } = await offerSetup();
+		const token = await sendAndGetToken(editor, applicationId);
+		await t.mutation(offers.mutations.requestNewDate, { token, dates: ["2027-02-16"] });
+
+		await editor.mutation(offers.mutations.declineManually, { applicationId, comment: "Nei." });
+
+		expect((await applicationById(t, applicationId)).status).toBe("declined");
+		expect((await offersOf(t, applicationId))[0]?.status).toBe("declined");
+	});
+
+	it("needs a comment and an application that waits for the company", async () => {
+		const { applicationId, editor } = await offerSetup();
+
+		expect(
+			await refusalMessageFrom(
+				editor.mutation(offers.mutations.declineManually, { applicationId, comment: " " }),
+			),
+		).toBe("Skriv hvordan bedriften takket nei.");
+		expect(
+			await refusalMessageFrom(
+				editor.mutation(offers.mutations.declineManually, { applicationId, comment: "Nei" }),
+			),
+		).toBe("Kan ikke gå fra «Søkt» til «Avslått av bedriften».");
+	});
+
+	it("refuses internal members who are not editors", async () => {
+		const { t, applicationId, editor } = await offerSetup();
+		await sendAndGetToken(editor, applicationId);
+		const member = await insertUser(t, "ola@ifinavet.no");
+		await grantRole(t, member._id, "internal");
+
+		expect(
+			await refusalMessageFrom(
+				asUser(t, member).mutation(offers.mutations.declineManually, {
+					applicationId,
+					comment: "Nei",
+				}),
+			),
+		).toContain("Unauthorized");
+		expect((await applicationById(t, applicationId)).status).toBe("offer_sent");
+	});
+});
+
 describe("decline", () => {
 	it("declines the application for the company and frees the date", async () => {
 		const { t, semesterId, applicationId, editor } = await offerSetup();

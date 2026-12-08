@@ -28,7 +28,7 @@ import {
 } from "./model";
 import { StatusSteps } from "./status-steps";
 
-type Dialog = "assign" | "reject" | "confirm" | null;
+type Dialog = "assign" | "reject" | "confirm" | "decline" | null;
 
 /**
  * The status steps and the callout with what happens next and the buttons for it. Each status
@@ -46,6 +46,7 @@ export function StatusCard({
 
 	const sendOffer = useMutation(api.semesterPlanning.offers.mutations.sendOffer);
 	const confirmManually = useMutation(api.semesterPlanning.offers.mutations.confirmManually);
+	const declineManually = useMutation(api.semesterPlanning.offers.mutations.declineManually);
 	const reject = useMutation(api.semesterPlanning.applications.mutations.reject);
 	const reopen = useMutation(api.semesterPlanning.applications.mutations.reopen);
 	const { pending, run } = useRunMutation();
@@ -88,6 +89,7 @@ export function StatusCard({
 		/>
 	);
 	const rejectButton = act("Avslå", () => setDialog("reject"), "outline");
+	const declineButton = act("Bedriften takket nei", () => setDialog("decline"), "outline");
 
 	let actions: (ReactNode | false)[];
 	switch (status) {
@@ -117,12 +119,15 @@ export function StatusCard({
 		case "offer_sent":
 			actions = [
 				act("Marker som bekreftet", () => setDialog("confirm"), "outline"),
+				canAssign && act("Endre dato", () => setDialog("assign"), "outline"),
+				declineButton,
 				withdrawButton,
 			];
 			break;
 		case "new_date_requested":
 			actions = [
 				canAssign && act("Velg ny dato", () => setDialog("assign"), "default"),
+				declineButton,
 				rejectButton,
 				withdrawButton,
 			];
@@ -219,6 +224,30 @@ export function StatusCard({
 						run(
 							() => confirmManually({ applicationId: application._id, comment: comment ?? "" }),
 							() => toast.success("Søknaden er bekreftet manuelt."),
+						)
+					}
+				/>
+
+				<ConfirmDialog
+					open={dialog === "decline"}
+					onOpenChange={(open) => setDialog(open ? "decline" : null)}
+					title="Bedriften takket nei"
+					description={[
+						"Bruk dette når bedriften har takket nei utenfor lenken, for eksempel på e-post.",
+						assigned && `${capitalize(longDay(assigned))} blir ledig igjen.`,
+						"Du kan gjenåpne søknaden senere.",
+					]
+						.filter(Boolean)
+						.join(" ")}
+					comment={{
+						label: "Hvordan takket bedriften nei?",
+						requiredMessage: "Skriv hvordan bedriften takket nei.",
+					}}
+					confirmLabel="Marker som avslått av bedriften"
+					onConfirm={(comment) =>
+						run(
+							() => declineManually({ applicationId: application._id, comment: comment ?? "" }),
+							() => toast.success("Søknaden er markert som avslått av bedriften."),
 						)
 					}
 				/>
