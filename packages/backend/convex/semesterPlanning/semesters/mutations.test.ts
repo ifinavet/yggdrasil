@@ -447,17 +447,16 @@ describe("finalizePlan", () => {
 		expect((await semesterById(t, semesterId)).planFinalizedAt).toBe(first.planFinalizedAt);
 	});
 
-	it("refuses while applications wait for an offer or an answer, and says how many", async () => {
+	it("refuses members who are not editors", async () => {
 		const { t } = await setup();
-		const semesterId = await insertSemester(t);
-		for (const status of ["applied", "offer_sent", "confirmed", "declined"] as const) {
-			await insertApplication(t, semesterId, { status });
-		}
+		const semesterId = await insertSemester(t, { defaultEventStartTime: "16:15" });
+		const member = await insertUser(t, "ola@ifinavet.no");
+		await grantRole(t, member._id, "internal");
 
 		const message = await refusalMessageFrom(
-			(await editorOf(t)).mutation(mutations.finalizePlan, { semesterId }),
+			asUser(t, member).mutation(mutations.finalizePlan, { semesterId }),
 		);
-		expect(message).toBe("2 søknader venter fortsatt på tilbud eller svar.");
+		expect(message).toContain("Unauthorized");
 		expect((await semesterById(t, semesterId)).planFinalizedAt).toBeUndefined();
 	});
 
@@ -533,7 +532,7 @@ describe("finalizePlan", () => {
 
 		const result = await editor.mutation(mutations.finalizePlan, { semesterId });
 
-		expect(result).toEqual({ created: 1, missingProfile: ["FJORDKODE AS"] });
+		expect(result).toEqual({ created: 1, missingProfile: ["FJORDKODE AS"], waiting: 0 });
 		const [event] = await eventsOf(t);
 		expect(event).toMatchObject({
 			hostingCompany: companyId,
@@ -553,6 +552,21 @@ describe("finalizePlan", () => {
 			type: "event_linked",
 			actorUserId: (await semesterById(t, semesterId)).planFinalizedBy,
 		});
+	});
+
+	it("creates the events while applications wait for an offer or an answer, and keeps the plan open", async () => {
+		const { t, semesterId, applicationId, editor } = await withConfirmedApplications();
+		for (const status of ["applied", "offer_sent", "new_date_requested"] as const) {
+			await insertApplication(t, semesterId, { status });
+		}
+
+		const result = await editor.mutation(mutations.finalizePlan, { semesterId });
+
+		expect(result).toEqual({ created: 1, missingProfile: ["FJORDKODE AS"], waiting: 3 });
+		expect((await applicationById(t, applicationId)).eventId).toBeDefined();
+		expect(await eventsOf(t)).toHaveLength(1);
+		const semester = await semesterById(t, semesterId);
+		expect([semester.planFinalizedAt, semester.planFinalizedBy]).toEqual([undefined, undefined]);
 	});
 
 	it("proposes a Navet team for applications without one, least loaded first", async () => {
