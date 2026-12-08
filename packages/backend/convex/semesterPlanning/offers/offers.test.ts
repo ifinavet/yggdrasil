@@ -424,6 +424,18 @@ describe("declineManually", () => {
 		expect((await offersOf(t, applicationId))[0]?.status).toBe("declined");
 	});
 
+	it("closes the newest offer, not an older one the company asked to change", async () => {
+		const { t, applicationId, editor } = await offerSetup();
+		const token = await sendAndGetToken(editor, applicationId);
+		await t.mutation(offers.mutations.requestNewDate, { token, dates: ["2027-02-16"] });
+		await sendAndGetToken(editor, applicationId);
+
+		await editor.mutation(offers.mutations.declineManually, { applicationId, comment: "Nei." });
+
+		const statuses = (await offersOf(t, applicationId)).map((offer) => offer.status);
+		expect(statuses).toEqual(["new_date_requested", "declined"]);
+	});
+
 	it("needs a comment and an application that waits for the company", async () => {
 		const { applicationId, editor } = await offerSetup();
 

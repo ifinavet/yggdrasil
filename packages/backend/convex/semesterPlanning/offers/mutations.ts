@@ -255,13 +255,9 @@ export const declineManually = mutation({
 		const trimmed = comment.trim();
 		if (!trimmed) throw new ConvexError("Skriv hvordan bedriften takket nei.");
 
-		const unanswered = await ctx.db
-			.query("companyApplicationOffers")
-			.withIndex("by_applicationId", (q) => q.eq("applicationId", applicationId))
-			.collect()
-			.then((offers) =>
-				offers.find((offer) => offer.status === "pending" || offer.status === "new_date_requested"),
-			);
+		const latest = await findLatestOffer(ctx, applicationId);
+		const unanswered =
+			latest?.status === "pending" || latest?.status === "new_date_requested" ? latest : null;
 
 		await transitionApplicationStatus(ctx, application, "declined", actor, {
 			...(unanswered ? { offerId: unanswered._id } : {}),
