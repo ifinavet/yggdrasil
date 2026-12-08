@@ -28,7 +28,7 @@ import {
 } from "./model";
 import { StatusSteps } from "./status-steps";
 
-type Dialog = "assign" | "reject" | "confirm" | null;
+type Dialog = "assign" | "reject" | "confirm" | "decline" | null;
 
 /**
  * The status steps and the callout with what happens next and the buttons for it. Each status
@@ -88,6 +88,7 @@ export function StatusCard({
 		/>
 	);
 	const rejectButton = act("Avslå", () => setDialog("reject"), "outline");
+	const declineButton = act("Bedriften takket nei", () => setDialog("decline"), "outline");
 
 	let actions: (ReactNode | false)[];
 	switch (status) {
@@ -117,12 +118,15 @@ export function StatusCard({
 		case "offer_sent":
 			actions = [
 				act("Marker som bekreftet", () => setDialog("confirm"), "outline"),
+				canAssign && act("Endre dato", () => setDialog("assign"), "outline"),
+				declineButton,
 				withdrawButton,
 			];
 			break;
 		case "new_date_requested":
 			actions = [
 				canAssign && act("Velg ny dato", () => setDialog("assign"), "default"),
+				declineButton,
 				rejectButton,
 				withdrawButton,
 			];
@@ -222,8 +226,54 @@ export function StatusCard({
 						)
 					}
 				/>
+
+				<DeclineDialog
+					application={application}
+					open={dialog === "decline"}
+					onOpenChange={(open) => setDialog(open ? "decline" : null)}
+				/>
 			</PanelBody>
 		</Panel>
+	);
+}
+
+function DeclineDialog({
+	application,
+	open,
+	onOpenChange,
+}: Readonly<{
+	application: ApplicationDetails["application"];
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+}>) {
+	const declineManually = useMutation(api.semesterPlanning.offers.mutations.declineManually);
+	const { run } = useRunMutation();
+	const assigned = application.assignedDate;
+
+	return (
+		<ConfirmDialog
+			open={open}
+			onOpenChange={onOpenChange}
+			title="Bedriften takket nei"
+			description={[
+				"Bruk dette når bedriften har takket nei utenfor lenken, for eksempel på e-post.",
+				assigned && `${capitalize(longDay(assigned))} blir ledig igjen.`,
+				"Du kan gjenåpne søknaden senere.",
+			]
+				.filter(Boolean)
+				.join(" ")}
+			comment={{
+				label: "Hvordan takket bedriften nei?",
+				requiredMessage: "Skriv hvordan bedriften takket nei.",
+			}}
+			confirmLabel="Marker som avslått av bedriften"
+			onConfirm={(comment) =>
+				run(
+					() => declineManually({ applicationId: application._id, comment: comment ?? "" }),
+					() => toast.success("Søknaden er markert som avslått av bedriften."),
+				)
+			}
+		/>
 	);
 }
 
