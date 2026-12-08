@@ -188,7 +188,7 @@ export function StatusCard({
 					open={dialog === "reject"}
 					onOpenChange={(open) => setDialog(open ? "reject" : null)}
 					title={`Avslå søknaden fra ${companyName}?`}
-					description="Bedriften får ikke e-post om dette. Et tilbud som er sendt, slutter å virke. Du kan gjenåpne søknaden senere."
+					description="Bedriften får ikke e-post om dette. Et tilbud som er laget, slutter å virke. Du kan gjenåpne søknaden senere."
 					comment={{ label: "Kommentar (valgfritt)" }}
 					confirmLabel="Avslå søknaden"
 					destructive
@@ -417,7 +417,7 @@ export function WithdrawButton({
 						{assigned && isActiveStatus(status)
 							? `${shortDayTitle(assigned)} blir ledig igjen. `
 							: ""}
-						Lenken i et sendt tilbud slutter å virke, og bedriften får ikke e-post om dette.
+						Lenken i et tilbud som er laget slutter å virke, og bedriften får ikke e-post om dette.
 						{application.eventId && " Det upubliserte arrangementet slettes."} Søknaden blir
 						liggende som arkivert, så du kan gjenåpne den senere. Den kommer da tilbake som «Søkt»,
 						uten dato.

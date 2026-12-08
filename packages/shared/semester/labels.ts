@@ -39,7 +39,7 @@ export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
 
 export const STATUS_LABELS: Record<ApplicationStatus, string> = {
 	applied: "Søkt",
-	offer_sent: "Tilbud sendt",
+	offer_sent: "Tilbud laget",
 	new_date_requested: "Ny dato ønsket",
 	confirmed: "Bekreftet",
 	declined: "Avslått av bedriften",

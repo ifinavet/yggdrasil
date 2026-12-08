@@ -5,7 +5,7 @@ import { formatMoment } from "../format";
 import { isActiveStatus, STATUS_RING_CLASSES } from "../status";
 import { type ApplicationDetails, lastChangeTo, latestOffer } from "./model";
 
-const STEPS = ["Søkt", "Tilbud sendt", "Bekreftet"] as const;
+const STEPS = ["Søkt", "Tilbud laget", "Bekreftet"] as const;
 const STEP_OF: Record<ApplicationStatus, number> = {
 	applied: 0,
 	offer_sent: 1,
@@ -28,7 +28,7 @@ function confirmedStamp(
 }
 
 /**
- * Søkt, Tilbud sendt and Bekreftet as a step bar, each with when it happened. Reached steps are
+ * Søkt, Tilbud laget and Bekreftet as a step bar, each with when it happened. Reached steps are
  * green, and the next one is ringed in the status colour. A declined, rejected or withdrawn
  * application shows how far it got, struck through.
  */
