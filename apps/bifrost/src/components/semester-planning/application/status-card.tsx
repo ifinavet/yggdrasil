@@ -101,7 +101,10 @@ export function StatusCard({
 								() =>
 									run(
 										() => sendOffer({ applicationId: application._id }),
-										() => toast.success("Tilbudet er klart. Send lenken til bedriften på e-post."),
+										() =>
+											toast.success(
+												"Tilbudet er opprettet. Bifrost sender det ikke, så send lenken til bedriften fra e-posten din.",
+											),
 									),
 								"default",
 								Link2,
@@ -193,7 +196,7 @@ export function StatusCard({
 					open={dialog === "reject"}
 					onOpenChange={(open) => setDialog(open ? "reject" : null)}
 					title={`Avslå søknaden fra ${companyName}?`}
-					description="Bedriften får ikke e-post om dette. Et tilbud som er sendt, slutter å virke. Du kan gjenåpne søknaden senere."
+					description="Bedriften får ikke e-post om dette. Et tilbud som er opprettet, slutter å virke. Du kan gjenåpne søknaden senere."
 					comment={{ label: "Kommentar (valgfritt)" }}
 					confirmLabel="Avslå søknaden"
 					destructive
@@ -361,8 +364,9 @@ function StatusMessage({
 		case "offer_sent":
 			return (
 				<>
-					Tilbudet gjelder <b>{assigned ? longDay(assigned) : "datoen"}</b>. Send lenken under til{" "}
-					{application.contact.name}; bedriften svarer der.
+					Tilbudet gjelder <b>{assigned ? longDay(assigned) : "datoen"}</b>. Bifrost sender det
+					ikke, så send lenken under til {application.contact.name} fra e-posten din. Bedriften
+					svarer i lenken.
 				</>
 			);
 		case "new_date_requested": {
@@ -468,7 +472,8 @@ export function WithdrawButton({
 						{assigned && isActiveStatus(status)
 							? `${shortDayTitle(assigned)} blir ledig igjen. `
 							: ""}
-						Lenken i et sendt tilbud slutter å virke, og bedriften får ikke e-post om dette.
+						Lenken i et tilbud som er opprettet slutter å virke, og bedriften får ikke e-post om
+						dette.
 						{application.eventId &&
 							" Arrangementet slettes hvis det aldri har vært publisert, ellers blir det liggende upublisert uten søknaden."}{" "}
 						Søknaden blir liggende som arkivert, så du kan gjenåpne den senere. Den kommer da

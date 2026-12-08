@@ -127,7 +127,8 @@ export function SendOffersButton({
 							{made.length} {made.length === 1 ? "tilbud er klart" : "tilbud er klare"}
 						</DialogTitle>
 						<DialogDescription>
-							Send lenkene til bedriftene på e-post. Du finner dem også på hver søknad.
+							Bifrost sender ikke tilbudene. Send lenkene til bedriftene fra e-posten din. Du finner
+							dem også på hver søknad.
 						</DialogDescription>
 					</DialogHeader>
 					<ul className="max-h-[60vh] divide-y overflow-y-auto rounded-md border">
