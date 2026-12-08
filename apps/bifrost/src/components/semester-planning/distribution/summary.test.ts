@@ -30,6 +30,22 @@ describe("summarizeDistribution", () => {
 		).toEqual(["needs"]);
 	});
 
+	it("lists only applied applications with a date as ready for an offer", () => {
+		const ready = application("ready", { status: "applied", assignedDate: "2027-02-09" });
+		const withoutDate = application("without-date", { status: "applied" });
+		const newDate = application("new-date", {
+			status: "new_date_requested",
+			assignedDate: "2027-02-16",
+		});
+		const offered = application("offered", { status: "offer_sent", assignedDate: "2027-02-23" });
+
+		expect(
+			summarizeDistribution([ready, withoutDate, newDate, offered]).readyForOffer.map(
+				({ _id }) => _id,
+			),
+		).toEqual(["ready"]);
+	});
+
 	it("lists active applications that are not confirmed as waiting", () => {
 		const applied = application("applied", { status: "applied" });
 		const offered = application("offered", { status: "offer_sent", assignedDate: "2027-02-09" });

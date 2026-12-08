@@ -350,6 +350,55 @@ describe("requestNewDate", () => {
 });
 
 describe("confirmManually", () => {
+	it("confirms the offered date after the company asked for another one", async () => {
+		const { t, applicationId, editor } = await offerSetup();
+		const token = await sendAndGetToken(editor, applicationId);
+		await t.mutation(offers.mutations.requestNewDate, { token, dates: ["2027-02-16"] });
+
+		await editor.mutation(offers.mutations.confirmManually, {
+			applicationId,
+			comment: "Tar den første datoen likevel.",
+		});
+
+		expect(await applicationById(t, applicationId)).toMatchObject({
+			status: "confirmed",
+			assignedDate: "2027-02-09",
+		});
+		expect((await offersOf(t, applicationId))[0]?.status).toBe("accepted");
+		expect(await refusalMessageFrom(t.mutation(offers.mutations.decline, { token }))).toBe(
+			"Dere har allerede godtatt tilbudet. Ta kontakt med bedriftskontakten for å avlyse.",
+		);
+	});
+
+	it("closes the newest offer, not an older one the company asked to change", async () => {
+		const { t, applicationId, editor } = await offerSetup();
+		const token = await sendAndGetToken(editor, applicationId);
+		await t.mutation(offers.mutations.requestNewDate, { token, dates: ["2027-02-16"] });
+		await sendAndGetToken(editor, applicationId);
+
+		await editor.mutation(offers.mutations.confirmManually, { applicationId, comment: "Ja." });
+
+		const statuses = (await offersOf(t, applicationId)).map((offer) => offer.status);
+		expect(statuses).toEqual(["new_date_requested", "accepted"]);
+	});
+
+	it("refuses internal members who are not editors", async () => {
+		const { t, applicationId, editor } = await offerSetup();
+		await sendAndGetToken(editor, applicationId);
+		const member = await insertUser(t, "ola@ifinavet.no");
+		await grantRole(t, member._id, "internal");
+
+		expect(
+			await refusalMessageFrom(
+				asUser(t, member).mutation(offers.mutations.confirmManually, {
+					applicationId,
+					comment: "Ja",
+				}),
+			),
+		).toContain("Unauthorized");
+		expect((await applicationById(t, applicationId)).status).toBe("offer_sent");
+	});
+
 	it("confirms on the company's behalf and closes the offer without a terms snapshot", async () => {
 		const { t, applicationId, editor, editorUser } = await offerSetup();
 		await sendAndGetToken(editor, applicationId);

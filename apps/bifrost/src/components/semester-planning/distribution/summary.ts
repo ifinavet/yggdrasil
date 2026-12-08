@@ -3,14 +3,9 @@ import { isActiveStatus } from "../status";
 
 type Application = Doc<"companyApplications">;
 
-const WAITING_FOR_OFFER: ReadonlySet<Application["status"]> = new Set([
-	"applied",
-	"new_date_requested",
-]);
-
 /** Offers can be sent to applications with a date that are waiting for one. */
 function isReadyForOffer(application: Application): boolean {
-	return application.assignedDate !== undefined && WAITING_FOR_OFFER.has(application.status);
+	return application.assignedDate !== undefined && application.status === "applied";
 }
 
 /**

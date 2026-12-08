@@ -13,7 +13,7 @@ export const CONSENT_VERSION = "2026-10";
 export const TRANSITIONS: Record<ApplicationStatus, readonly ApplicationStatus[]> = {
 	applied: ["offer_sent", "rejected", "withdrawn"],
 	offer_sent: ["confirmed", "new_date_requested", "declined", "applied", "rejected", "withdrawn"],
-	new_date_requested: ["offer_sent", "declined", "applied", "rejected", "withdrawn"],
+	new_date_requested: ["offer_sent", "confirmed", "declined", "applied", "rejected", "withdrawn"],
 	confirmed: ["applied", "withdrawn"],
 	declined: ["applied"],
 	rejected: ["applied"],

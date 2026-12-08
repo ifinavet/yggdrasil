@@ -128,6 +128,7 @@ export function StatusCard({
 				canAssign && act("Velg ny dato", () => setDialog("assign"), "default"),
 				declineButton,
 				rejectButton,
+				act("Marker som bekreftet", () => setDialog("confirm"), "outline"),
 				withdrawButton,
 			];
 			break;
