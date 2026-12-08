@@ -1,10 +1,5 @@
 name: dependabot-automerge
 
-# pull_request_target runs the workflow file from main, so a pull request
-# cannot change this file to approve itself. GitHub blocks the event on public
-# repositories by default; the repository Actions policy "Allow
-# pull_request_target for Dependabot auto-merge" allows it for this file only.
-# Never check out or run pull request code here.
 on:
   pull_request_target:
 
