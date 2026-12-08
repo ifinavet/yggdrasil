@@ -171,16 +171,17 @@ export async function ensureDraftEvent(
 }
 
 /**
- * Deletes an application's event, with its organizers and feedback form, when the application
- * gives up its date. Only an unpublished event nobody has signed up for is deleted.
+ * Frees an application from its event when the application gives up its date. An event that has
+ * never been published is deleted with its organizers. One that has been published stays behind,
+ * unpublished and no longer tied to the application.
  *
  * @param {MutationCtx} ctx - The Convex mutation context.
  * @param {Doc<"companyApplications">} application - The application.
  *
  * @throws - A Norwegian error if the event is published or has registrations.
- * @returns {Promise<void>} - Resolves when the event is gone, or if there was none.
+ * @returns {Promise<void>} - Resolves when the event is gone or left behind, or if there was none.
  */
-export async function deleteDraftEvent(
+export async function detachEvent(
 	ctx: MutationCtx,
 	application: Doc<"companyApplications">,
 ): Promise<void> {
@@ -191,23 +192,25 @@ export async function deleteDraftEvent(
 		.query("registrations")
 		.withIndex("by_eventId", (q) => q.eq("eventId", event._id))
 		.first();
+	if (event.published || registration) {
+		throw new ConvexError(
+			`Arrangementet «${event.title}» er publisert eller har påmeldte. Avpubliser arrangementet og fjern påmeldingene først.`,
+		);
+	}
+
 	// Only a published event gets feedback, so a campaign means it has been published.
 	const campaign = await ctx.db
 		.query("feedbackCampaigns")
 		.withIndex("by_eventId", (q) => q.eq("eventId", event._id))
 		.first();
-	if (event.published || registration || campaign) {
-		throw new ConvexError(
-			`Arrangementet «${event.title}» er publisert eller har påmeldte. Avlys eller endre arrangementet først.`,
-		);
+	if (!campaign) {
+		const organizers = await ctx.db
+			.query("eventOrganizers")
+			.withIndex("by_eventId", (q) => q.eq("eventId", event._id))
+			.collect();
+		await Promise.all(organizers.map((organizer) => ctx.db.delete(organizer._id)));
+		await ctx.db.delete(event._id);
 	}
-
-	const organizers = await ctx.db
-		.query("eventOrganizers")
-		.withIndex("by_eventId", (q) => q.eq("eventId", event._id))
-		.collect();
-	await Promise.all(organizers.map((organizer) => ctx.db.delete(organizer._id)));
-	await ctx.db.delete(event._id);
 	await cancelInvoice(ctx, invoiceSource(application));
 }
 

@@ -350,6 +350,55 @@ describe("requestNewDate", () => {
 });
 
 describe("confirmManually", () => {
+	it("confirms the offered date after the company asked for another one", async () => {
+		const { t, applicationId, editor } = await offerSetup();
+		const token = await sendAndGetToken(editor, applicationId);
+		await t.mutation(offers.mutations.requestNewDate, { token, dates: ["2027-02-16"] });
+
+		await editor.mutation(offers.mutations.confirmManually, {
+			applicationId,
+			comment: "Tar den første datoen likevel.",
+		});
+
+		expect(await applicationById(t, applicationId)).toMatchObject({
+			status: "confirmed",
+			assignedDate: "2027-02-09",
+		});
+		expect((await offersOf(t, applicationId))[0]?.status).toBe("accepted");
+		expect(await refusalMessageFrom(t.mutation(offers.mutations.decline, { token }))).toBe(
+			"Dere har allerede godtatt tilbudet. Ta kontakt med bedriftskontakten for å avlyse.",
+		);
+	});
+
+	it("closes the newest offer, not an older one the company asked to change", async () => {
+		const { t, applicationId, editor } = await offerSetup();
+		const token = await sendAndGetToken(editor, applicationId);
+		await t.mutation(offers.mutations.requestNewDate, { token, dates: ["2027-02-16"] });
+		await sendAndGetToken(editor, applicationId);
+
+		await editor.mutation(offers.mutations.confirmManually, { applicationId, comment: "Ja." });
+
+		const statuses = (await offersOf(t, applicationId)).map((offer) => offer.status);
+		expect(statuses).toEqual(["new_date_requested", "accepted"]);
+	});
+
+	it("refuses internal members who are not editors", async () => {
+		const { t, applicationId, editor } = await offerSetup();
+		await sendAndGetToken(editor, applicationId);
+		const member = await insertUser(t, "ola@ifinavet.no");
+		await grantRole(t, member._id, "internal");
+
+		expect(
+			await refusalMessageFrom(
+				asUser(t, member).mutation(offers.mutations.confirmManually, {
+					applicationId,
+					comment: "Ja",
+				}),
+			),
+		).toContain("Unauthorized");
+		expect((await applicationById(t, applicationId)).status).toBe("offer_sent");
+	});
+
 	it("confirms on the company's behalf and closes the offer without a terms snapshot", async () => {
 		const { t, applicationId, editor, editorUser } = await offerSetup();
 		await sendAndGetToken(editor, applicationId);
@@ -384,6 +433,88 @@ describe("confirmManually", () => {
 				editor.mutation(offers.mutations.confirmManually, { applicationId, comment: "Ja" }),
 			),
 		).toBe("Kan ikke gå fra «Søkt» til «Bekreftet».");
+	});
+});
+
+describe("declineManually", () => {
+	it("declines on the company's behalf, closes the offer and frees the date", async () => {
+		const { t, semesterId, applicationId, editor, editorUser } = await offerSetup();
+		await sendAndGetToken(editor, applicationId);
+
+		await editor.mutation(offers.mutations.declineManually, {
+			applicationId,
+			comment: " Takket nei på e-post. ",
+		});
+
+		expect((await applicationById(t, applicationId)).status).toBe("declined");
+		expect((await offersOf(t, applicationId))[0]?.status).toBe("declined");
+		expect((await activityFor(t, applicationId)).at(-1)).toMatchObject({
+			actor: "internal",
+			actorUserId: editorUser._id,
+			toStatus: "declined",
+			comment: "Takket nei på e-post.",
+		});
+		const otherId = await insertApplication(t, semesterId, { orgNumber: "987654321" });
+		await editor.mutation(api.semesterPlanning.applications.mutations.assignDate, {
+			applicationId: otherId,
+			date: "2027-02-09",
+		});
+		expect((await applicationById(t, otherId)).assignedDate).toBe("2027-02-09");
+	});
+
+	it("declines an application that has asked for another date", async () => {
+		const { t, applicationId, editor } = await offerSetup();
+		const token = await sendAndGetToken(editor, applicationId);
+		await t.mutation(offers.mutations.requestNewDate, { token, dates: ["2027-02-16"] });
+
+		await editor.mutation(offers.mutations.declineManually, { applicationId, comment: "Nei." });
+
+		expect((await applicationById(t, applicationId)).status).toBe("declined");
+		expect((await offersOf(t, applicationId))[0]?.status).toBe("declined");
+	});
+
+	it("closes the newest offer, not an older one the company asked to change", async () => {
+		const { t, applicationId, editor } = await offerSetup();
+		const token = await sendAndGetToken(editor, applicationId);
+		await t.mutation(offers.mutations.requestNewDate, { token, dates: ["2027-02-16"] });
+		await sendAndGetToken(editor, applicationId);
+
+		await editor.mutation(offers.mutations.declineManually, { applicationId, comment: "Nei." });
+
+		const statuses = (await offersOf(t, applicationId)).map((offer) => offer.status);
+		expect(statuses).toEqual(["new_date_requested", "declined"]);
+	});
+
+	it("needs a comment and an application that waits for the company", async () => {
+		const { applicationId, editor } = await offerSetup();
+
+		expect(
+			await refusalMessageFrom(
+				editor.mutation(offers.mutations.declineManually, { applicationId, comment: " " }),
+			),
+		).toBe("Skriv hvordan bedriften takket nei.");
+		expect(
+			await refusalMessageFrom(
+				editor.mutation(offers.mutations.declineManually, { applicationId, comment: "Nei" }),
+			),
+		).toBe("Kan ikke gå fra «Søkt» til «Avslått av bedriften».");
+	});
+
+	it("refuses internal members who are not editors", async () => {
+		const { t, applicationId, editor } = await offerSetup();
+		await sendAndGetToken(editor, applicationId);
+		const member = await insertUser(t, "ola@ifinavet.no");
+		await grantRole(t, member._id, "internal");
+
+		expect(
+			await refusalMessageFrom(
+				asUser(t, member).mutation(offers.mutations.declineManually, {
+					applicationId,
+					comment: "Nei",
+				}),
+			),
+		).toContain("Unauthorized");
+		expect((await applicationById(t, applicationId)).status).toBe("offer_sent");
 	});
 });
 

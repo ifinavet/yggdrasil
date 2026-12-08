@@ -3,6 +3,7 @@ import {
 	activityFor,
 	applicationById,
 	asUser,
+	DAY_IN_MS,
 	grantRole,
 	insertApplication,
 	insertEvent,
@@ -319,12 +320,49 @@ describe("reject, withdraw and reopen", () => {
 				eventId,
 			});
 			expect(await refusalMessageFrom(editor.mutation(mutations.withdraw, { applicationId }))).toBe(
-				"Arrangementet «Testarrangement» er publisert eller har påmeldte. Avlys eller endre arrangementet først.",
+				"Arrangementet «Testarrangement» er publisert eller har påmeldte. Avpubliser arrangementet og fjern påmeldingene først.",
 			);
 			expect(await applicationById(t, applicationId)).toMatchObject({
 				status: "confirmed",
 				eventId,
 			});
+		}
+	});
+
+	it("withdrawing or clearing the date leaves an unpublished event that has been published behind, and frees the date", async () => {
+		const { t, companyId, semesterId, editor } = await planningSetup();
+		for (const giveUpDate of [
+			(applicationId: Id<"companyApplications">) =>
+				editor.mutation(mutations.withdraw, { applicationId }),
+			(applicationId: Id<"companyApplications">) =>
+				editor.mutation(mutations.assignDate, { applicationId, date: null }),
+		]) {
+			const eventId = await insertEvent(t, companyId, { published: false });
+			await t.run((ctx) =>
+				ctx.db.insert("feedbackCampaigns", {
+					eventId,
+					status: "cancelled",
+					opensAt: Date.now(),
+					closesAt: Date.now() + DAY_IN_MS,
+					generation: 1,
+				}),
+			);
+			const applicationId = await insertApplication(t, semesterId, {
+				status: "confirmed",
+				assignedDate: "2027-02-09",
+				eventId,
+			});
+
+			await giveUpDate(applicationId);
+
+			expect(await t.run((ctx) => ctx.db.get(eventId))).toMatchObject({ published: false });
+			const application = await applicationById(t, applicationId);
+			expect(application.eventId).toBeUndefined();
+			expect(application.status).not.toBe("confirmed");
+			const next = await insertApplication(t, semesterId);
+			await editor.mutation(mutations.assignDate, { applicationId: next, date: "2027-02-09" });
+			expect((await applicationById(t, next)).assignedDate).toBe("2027-02-09");
+			await editor.mutation(mutations.withdraw, { applicationId: next });
 		}
 	});
 

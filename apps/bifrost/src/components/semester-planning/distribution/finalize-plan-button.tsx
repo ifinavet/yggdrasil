@@ -63,7 +63,7 @@ function WaitingApplicationsButton({
 				<DialogHeader>
 					<DialogTitle>{applicationCountText(applications.length)}</DialogTitle>
 					<DialogDescription>
-						Arrangementene kan lages når alle søknadene under har fått dato og svart på tilbudet.
+						Planen ferdigstilles når alle søknadene under har fått dato og svart på tilbudet.
 					</DialogDescription>
 				</DialogHeader>
 				<ul className="max-h-60 divide-y overflow-y-auto rounded-md border text-sm">
@@ -98,9 +98,10 @@ function WaitingApplicationsButton({
 
 /**
  * «Lag arrangementer»: after a confirmation listing each company and date, makes an unpublished
- * event for every confirmed application and marks the plan as finished. While applications wait
- * for a date, an offer or an answer it lists them instead, each linking to its page. Afterwards
- * it says how many events were made, and which companies need a profile first.
+ * event for every confirmed application without one, and marks the plan as finished once none
+ * wait. While applications wait for a date, an offer or an answer it also lists them, each linking
+ * to its page. Afterwards it says how many events were made, and which companies need a profile
+ * first.
  */
 export function FinalizePlanButton({
 	semester,
@@ -129,14 +130,17 @@ export function FinalizePlanButton({
 		}
 	};
 
-	if (!finalized && waiting.length > 0) return <WaitingApplicationsButton applications={waiting} />;
-
 	const count = needingEvent.length;
+	const stillWaiting = waiting.length > 0;
+	const planConsequence = stillWaiting
+		? "Planen ferdigstilles først når søknadene som venter er avklart."
+		: "Planen kan gjenåpnes, men arrangementene og fakturaene blir liggende.";
 	return (
 		<>
+			{stillWaiting && <WaitingApplicationsButton applications={waiting} />}
 			<AlertDialog open={open} onOpenChange={setOpen}>
 				{/* Kept mounted once finished, so the result below stays open. */}
-				{!finalized && (
+				{(count > 0 || (!finalized && !stillWaiting)) && (
 					<AlertDialogTrigger asChild>
 						<Button>
 							Lag arrangementer
@@ -153,7 +157,7 @@ export function FinalizePlanButton({
 						</AlertDialogTitle>
 						<AlertDialogDescription>
 							{count > 0
-								? "Hver bedrift under får et upublisert arrangement på datoen sin. Mangler den kontaktperson eller medhjelpere fra Navet, foreslås de. En bedrift uten profil i Bifrost hoppes over, og du får se hvilke etterpå. Fakturaene legges klar til å sendes etter arrangementet. Ingenting publiseres eller sendes nå. Planen kan gjenåpnes, men arrangementene og fakturaene blir liggende."
+								? `Hver bedrift under får et upublisert arrangement på datoen sin. Mangler den kontaktperson eller medhjelpere fra Navet, foreslås de. En bedrift uten profil i Bifrost hoppes over, og du får se hvilke etterpå. Fakturaene legges klar til å sendes etter arrangementet. Ingenting publiseres eller sendes nå. ${planConsequence}`
 								: "Alle bekreftede søknader har allerede et arrangement. Planen markeres som ferdigstilt, og den kan gjenåpnes senere."}
 						</AlertDialogDescription>
 					</AlertDialogHeader>
@@ -201,7 +205,9 @@ function FinalizeResultDialog({
 		<Dialog open={result !== null} onOpenChange={(next) => !next && onClose()}>
 			<DialogContent className="sm:max-w-lg">
 				<DialogHeader>
-					<DialogTitle>Planen er ferdigstilt</DialogTitle>
+					<DialogTitle>
+						{result && result.waiting > 0 ? "Planen er fortsatt åpen" : "Planen er ferdigstilt"}
+					</DialogTitle>
 					<DialogDescription>
 						{createdText(created)} Du finner dem under{" "}
 						<Link href="/events" className="underline underline-offset-3">

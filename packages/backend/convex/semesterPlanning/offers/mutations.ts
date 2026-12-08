@@ -212,14 +212,15 @@ export const decline = mutation({
 });
 
 /**
- * Marks an offer as accepted on the company's behalf, e.g. when it answered by email. The offer
- * is closed without a terms snapshot, so the history shows it was not accepted through the link.
+ * Marks an offer as accepted on the company's behalf, e.g. when it answered by email, also after
+ * it asked for another date and then took the offered one. The offer is closed without a terms
+ * snapshot, so the history shows it was not accepted through the link.
  *
  * @param {Id<"companyApplications">} applicationId - The application.
  * @param {string} comment - How the company confirmed.
  *
- * @throws - An error if the caller is not an editor, the comment is empty, or the status is not
- * «Tilbud opprettet».
+ * @throws - An error if the caller is not an editor, the comment is empty, or the application
+ * does not wait for the company's answer.
  * @returns {null} - Returns null when the application is confirmed.
  */
 export const confirmManually = mutation({
@@ -231,17 +232,41 @@ export const confirmManually = mutation({
 		const trimmed = comment.trim();
 		if (!trimmed) throw new ConvexError("Skriv hvordan bedriften bekreftet.");
 
-		const pending = await ctx.db
-			.query("companyApplicationOffers")
-			.withIndex("by_applicationId", (q) => q.eq("applicationId", applicationId))
-			.collect()
-			.then((offers) => offers.find((offer) => offer.status === "pending"));
+		const latest = await findLatestOffer(ctx, applicationId);
+		const unanswered =
+			latest?.status === "pending" || latest?.status === "new_date_requested" ? latest : null;
 
 		await transitionApplicationStatus(ctx, application, "confirmed", actor, {
-			...(pending ? { offerId: pending._id } : {}),
+			...(unanswered ? { offerId: unanswered._id } : {}),
 			comment: trimmed,
 		});
-		if (pending) await ctx.db.patch(pending._id, { status: "accepted", respondedAt: Date.now() });
+		if (unanswered) {
+			await ctx.db.patch(unanswered._id, { status: "accepted", respondedAt: Date.now() });
+		}
+		return null;
+	},
+});
+
+export const declineManually = mutation({
+	args: { applicationId: v.id("companyApplications"), comment: v.string() },
+	returns: v.null(),
+	handler: async (ctx, { applicationId, comment }) => {
+		const actor = await requireEditorActor(ctx);
+		const application = await requireApplication(ctx, applicationId);
+		const trimmed = comment.trim();
+		if (!trimmed) throw new ConvexError("Skriv hvordan bedriften takket nei.");
+
+		const latest = await findLatestOffer(ctx, applicationId);
+		const unanswered =
+			latest?.status === "pending" || latest?.status === "new_date_requested" ? latest : null;
+
+		await transitionApplicationStatus(ctx, application, "declined", actor, {
+			...(unanswered ? { offerId: unanswered._id } : {}),
+			comment: trimmed,
+		});
+		if (unanswered) {
+			await ctx.db.patch(unanswered._id, { status: "declined", respondedAt: Date.now() });
+		}
 		return null;
 	},
 });

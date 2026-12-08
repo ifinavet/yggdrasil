@@ -292,11 +292,11 @@ export const setStatus = mutation({
 });
 
 /**
- * Marks the semester plan as finished, once no application waits for an offer or an answer, and
- * makes sure every confirmed application has its unpublished draft event. Applications without an
- * event get a proposed Navet team first. Doing it again keeps the first time and person, and only
- * moves drafts whose date changed. An application that needs an offer or answer again reopens the
- * plan.
+ * Makes sure every confirmed application has its unpublished draft event, and marks the semester
+ * plan as finished once no application waits for an offer or an answer. While some still wait, the
+ * events are made and the plan stays open. Applications without an event get a proposed Navet team
+ * first. Doing it again keeps the first time and person, and only moves drafts whose date changed.
+ * An application that needs an offer or answer again reopens the plan.
  *
  * A company without a profile in Bifrost is skipped and named in the result. Any other problem,
  * such as an invalid medhjelper, refuses the whole run with the company's name, so no events are
@@ -304,14 +304,19 @@ export const setStatus = mutation({
  *
  * @param {Id<"semesters">} semesterId - The semester to finalize.
  *
- * @throws - An error if the caller is not an editor, applications still wait, the semester has no
- * start time for events, or an event cannot be made.
- * @returns {{ created: number, missingProfile: string[] }} - How many events were made, and the
- * companies skipped for lack of a profile.
+ * @throws - An error if the caller is not an editor, the semester has no start time for events, or
+ * an event cannot be made.
+ * @returns {{ created: number, missingProfile: string[], waiting: number }} - How many events were
+ * made, the companies skipped for lack of a profile, and how many applications still wait and
+ * keep the plan open.
  */
 export const finalizePlan = mutation({
 	args: { semesterId: v.id("semesters") },
-	returns: v.object({ created: v.number(), missingProfile: v.array(v.string()) }),
+	returns: v.object({
+		created: v.number(),
+		missingProfile: v.array(v.string()),
+		waiting: v.number(),
+	}),
 	handler: async (ctx, { semesterId }) => {
 		const actor = await requireEditorActor(ctx);
 
@@ -320,11 +325,6 @@ export const finalizePlan = mutation({
 		const waiting = applications.filter((application) =>
 			isUnsettledApplicationStatus(application.status),
 		).length;
-		if (waiting > 0) {
-			throw new ConvexError(
-				`${waiting} ${waiting === 1 ? "søknad venter" : "søknader venter"} fortsatt på tilbud eller svar.`,
-			);
-		}
 		if (!semester.defaultEventStartTime) {
 			throw new ConvexError("Sett starttid for arrangementer i innstillingene først.");
 		}
@@ -346,14 +346,18 @@ export const finalizePlan = mutation({
 			}
 		}
 
-		if (semester.planFinalizedAt === undefined) {
+		const finalized = semester.planFinalizedAt !== undefined;
+		if (waiting === 0 && !finalized) {
 			await ctx.db.patch(semesterId, {
 				planFinalizedAt: Date.now(),
 				planFinalizedBy: actor.userId,
 			});
 		}
+		if (waiting > 0 && finalized) {
+			await ctx.db.patch(semesterId, { planFinalizedAt: undefined, planFinalizedBy: undefined });
+		}
 
-		return { created, missingProfile };
+		return { created, missingProfile, waiting };
 	},
 });
 
