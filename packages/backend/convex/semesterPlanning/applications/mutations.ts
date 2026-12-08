@@ -13,7 +13,7 @@ import {
 	transitionApplicationStatus,
 } from "../applicationLifecycle";
 import {
-	deleteDraftEvent,
+	detachEvent,
 	ensureDraftEvent,
 	moveApplicationWithEvent,
 	setApplicationTeam,
@@ -45,7 +45,7 @@ async function setAssignedDate(
 	await supersedePendingOffers(ctx, application._id);
 
 	if (application.status !== "applied") {
-		await deleteDraftEvent(ctx, application);
+		await detachEvent(ctx, application);
 		await transitionApplicationStatus(ctx, application, "applied", actor, {
 			patch: { assignedDate: date, eventId: undefined },
 		});
@@ -129,7 +129,7 @@ async function closeApplication(
 	const actor = await requireEditorActor(ctx);
 	const application = await requireApplication(ctx, applicationId);
 
-	await deleteDraftEvent(ctx, application);
+	await detachEvent(ctx, application);
 	await transitionApplicationStatus(ctx, application, status, actor, {
 		patch: { eventId: undefined },
 		...(comment ? { comment } : {}),
