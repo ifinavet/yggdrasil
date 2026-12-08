@@ -17,18 +17,6 @@ import {
 const NEW_DATE_ALREADY_REQUESTED_MESSAGE =
 	"Dere har allerede bedt om en annen dato. Vi sender et nytt tilbud.";
 
-/**
- * Makes an offer for the application's assigned date with a new link token and moves the
- * application to «Tilbud opprettet». While the offer waits for an answer, it returns the same link
- * again, so the link Navet has emailed keeps working. Nothing is emailed: Bifrost builds the link
- * from the token, and Navet sends it by hand.
- *
- * @param {Id<"companyApplications">} applicationId - The application.
- *
- * @throws - An error if the caller is not an editor, the application has no date, or its status
- * does not allow an offer.
- * @returns {{ offerId: Id<"companyApplicationOffers">, linkToken: string }} - The offer and its link token.
- */
 export const sendOffer = mutation({
 	args: { applicationId: v.id("companyApplications") },
 	returns: v.object({ offerId: v.id("companyApplicationOffers"), linkToken: v.string() }),

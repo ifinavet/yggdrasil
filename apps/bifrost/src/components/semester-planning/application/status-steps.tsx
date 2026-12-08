@@ -27,11 +27,6 @@ function confirmedStamp(
 	return "–";
 }
 
-/**
- * Søkt, Tilbud opprettet and Bekreftet as a step bar, each with when it happened. Reached steps are
- * green, and the next one is ringed in the status colour. A declined, rejected or withdrawn
- * application shows how far it got, struck through.
- */
 export function StatusSteps({ details }: Readonly<{ details: ApplicationDetails }>) {
 	const { application, offers, activity } = details;
 	const { status } = application;
