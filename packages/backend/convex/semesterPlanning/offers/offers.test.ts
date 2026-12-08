@@ -129,12 +129,12 @@ describe("send", () => {
 		[
 			"a confirmed application",
 			{ status: "confirmed" as const },
-			"Kan ikke gå fra «Bekreftet» til «Tilbud laget».",
+			"Kan ikke gå fra «Bekreftet» til «Tilbud opprettet».",
 		],
 		[
 			"a withdrawn application",
 			{ status: "withdrawn" as const },
-			"Kan ikke gå fra «Arkivert» til «Tilbud laget».",
+			"Kan ikke gå fra «Arkivert» til «Tilbud opprettet».",
 		],
 	])("refuses %s", async (_case, overrides, expected) => {
 		const { t, semesterId, editor } = await offerSetup();

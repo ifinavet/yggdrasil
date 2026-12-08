@@ -46,7 +46,7 @@ function describe(entry: Activity, offers: ApplicationDetails["offers"], who: st
 
 	switch (entry.toStatus) {
 		case "offer_sent":
-			return `${who} laget tilbud${dayPart(offerDate, "for ")}`;
+			return `${who} opprettet tilbud${dayPart(offerDate, "for ")}`;
 		case "new_date_requested":
 			return `${who} ba om en annen dato via lenken${quoted}`;
 		case "confirmed":

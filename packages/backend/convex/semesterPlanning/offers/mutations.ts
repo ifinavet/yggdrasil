@@ -19,7 +19,7 @@ const NEW_DATE_ALREADY_REQUESTED_MESSAGE =
 
 /**
  * Makes an offer for the application's assigned date with a new link token and moves the
- * application to «Tilbud laget». While the offer waits for an answer, it returns the same link
+ * application to «Tilbud opprettet». While the offer waits for an answer, it returns the same link
  * again, so the link Navet has emailed keeps working. Nothing is emailed: Bifrost builds the link
  * from the token, and Navet sends it by hand.
  *
@@ -219,7 +219,7 @@ export const decline = mutation({
  * @param {string} comment - How the company confirmed.
  *
  * @throws - An error if the caller is not an editor, the comment is empty, or the status is not
- * «Tilbud laget».
+ * «Tilbud opprettet».
  * @returns {null} - Returns null when the application is confirmed.
  */
 export const confirmManually = mutation({

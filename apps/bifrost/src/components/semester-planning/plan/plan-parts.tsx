@@ -202,7 +202,7 @@ export function useOpenApplication(linkApplication: boolean) {
 const PLAN_STATUS_LABELS: Record<ApplicationStatus, string> = {
 	confirmed: "Bekreftet",
 	offer_sent: "Venter på svar",
-	applied: "Tilbud ikke laget",
+	applied: "Tilbud ikke opprettet",
 	new_date_requested: "Vil endre dato",
 	declined: "Takket nei",
 	rejected: "Avslått",
