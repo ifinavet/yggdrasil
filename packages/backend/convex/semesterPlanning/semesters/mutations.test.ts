@@ -569,6 +569,19 @@ describe("finalizePlan", () => {
 		expect([semester.planFinalizedAt, semester.planFinalizedBy]).toEqual([undefined, undefined]);
 	});
 
+	it("reopens a finished plan when an application has come in since", async () => {
+		const { t, semesterId, editor } = await withConfirmedApplications();
+		await editor.mutation(mutations.finalizePlan, { semesterId });
+		expect((await semesterById(t, semesterId)).planFinalizedAt).toBeDefined();
+		await insertApplication(t, semesterId, { status: "applied" });
+
+		const result = await editor.mutation(mutations.finalizePlan, { semesterId });
+
+		expect(result.waiting).toBe(1);
+		const semester = await semesterById(t, semesterId);
+		expect([semester.planFinalizedAt, semester.planFinalizedBy]).toEqual([undefined, undefined]);
+	});
+
 	it("proposes a Navet team for applications without one, least loaded first", async () => {
 		const { t, companyId, semesterId, applicationId, responsible, helper, editor } =
 			await withConfirmedApplications();

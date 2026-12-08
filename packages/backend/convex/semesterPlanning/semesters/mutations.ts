@@ -346,11 +346,15 @@ export const finalizePlan = mutation({
 			}
 		}
 
-		if (waiting === 0 && semester.planFinalizedAt === undefined) {
+		const finalized = semester.planFinalizedAt !== undefined;
+		if (waiting === 0 && !finalized) {
 			await ctx.db.patch(semesterId, {
 				planFinalizedAt: Date.now(),
 				planFinalizedBy: actor.userId,
 			});
+		}
+		if (waiting > 0 && finalized) {
+			await ctx.db.patch(semesterId, { planFinalizedAt: undefined, planFinalizedBy: undefined });
 		}
 
 		return { created, missingProfile, waiting };
