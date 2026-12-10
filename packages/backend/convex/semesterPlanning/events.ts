@@ -34,6 +34,20 @@ const invoiceSource = (application: Doc<"companyApplications">) => ({
 	applicationId: application._id,
 });
 
+async function scheduleInvoiceUnlessMainSponsor(
+	ctx: MutationCtx,
+	application: Doc<"companyApplications">,
+	hostingCompany: Id<"companies">,
+	eventStart: number,
+): Promise<void> {
+	const company = await ctx.db.get(hostingCompany);
+	if (company?.mainSponsor) {
+		await cancelInvoice(ctx, invoiceSource(application));
+		return;
+	}
+	await scheduleInvoice(ctx, invoiceSource(application), eventStart);
+}
+
 /** Well above how many members Navet has; keeps the reads bounded. */
 const READ_LIMIT = 500;
 
@@ -165,7 +179,7 @@ export async function ensureDraftEvent(
 	);
 
 	await ctx.db.patch(application._id, { eventId });
-	await scheduleInvoice(ctx, invoiceSource(application), eventStart);
+	await scheduleInvoiceUnlessMainSponsor(ctx, application, company._id, eventStart);
 	await logApplicationActivity(ctx, application._id, "event_linked", actor);
 	return eventId;
 }
@@ -222,12 +236,13 @@ export async function detachEvent(
 async function recordNewEventDate(
 	ctx: MutationCtx,
 	application: Doc<"companyApplications">,
+	event: Doc<"events">,
 	eventStart: number,
 	actor: Actor,
 ): Promise<void> {
 	const date = osloToday(eventStart);
 	await ctx.db.patch(application._id, { assignedDate: date });
-	await scheduleInvoice(ctx, invoiceSource(application), eventStart);
+	await scheduleInvoiceUnlessMainSponsor(ctx, application, event.hostingCompany, eventStart);
 	await logApplicationActivity(ctx, application._id, "date_assigned", actor, { date });
 }
 
@@ -257,7 +272,7 @@ export async function moveApplicationWithEvent(
 		registrationOpens: Math.min(event.registrationOpens, eventStart),
 	});
 	await syncFeedbackCampaign(ctx, event._id);
-	await recordNewEventDate(ctx, application, eventStart, actor);
+	await recordNewEventDate(ctx, application, event, eventStart, actor);
 }
 
 /**
@@ -364,7 +379,7 @@ export async function syncApplicationWithEvent(
 				`Arrangementet hører til søknaden fra ${application.registry.name} i semesterplanen, og datoen må passe der. ${error.data}`,
 			);
 		}
-		await recordNewEventDate(ctx, application, event.eventStart, actor);
+		await recordNewEventDate(ctx, application, event, event.eventStart, actor);
 	}
 
 	const team = teamOfOrganizers(
