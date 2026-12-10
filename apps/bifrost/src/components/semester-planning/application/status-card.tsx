@@ -1,6 +1,12 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
+import {
+	DECLINE_REASON_LABELS,
+	type DeclineReason,
+	REJECTION_REASON_LABELS,
+	type RejectionReason,
+} from "@workspace/shared/semester/labels";
 import { capitalize } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
@@ -26,6 +32,7 @@ import {
 	type SemesterContext,
 	useRunMutation,
 } from "./model";
+import { ReasonSelect } from "./reason-select";
 import { StatusSteps } from "./status-steps";
 
 type Dialog = "assign" | "reject" | "confirm" | "decline" | null;
@@ -43,6 +50,7 @@ export function StatusCard({
 	const { status } = application;
 
 	const [dialog, setDialog] = useState<Dialog>(null);
+	const [rejectionReason, setRejectionReason] = useState<RejectionReason>();
 
 	const sendOffer = useMutation(api.semesterPlanning.offers.mutations.sendOffer);
 	const confirmManually = useMutation(api.semesterPlanning.offers.mutations.confirmManually);
@@ -202,11 +210,22 @@ export function StatusCard({
 					destructive
 					onConfirm={(comment) =>
 						run(
-							() => reject({ applicationId: application._id, comment }),
-							() => toast.success("Søknaden er avslått."),
+							() => reject({ applicationId: application._id, comment, reason: rejectionReason }),
+							() => {
+								setRejectionReason(undefined);
+								toast.success("Søknaden er avslått.");
+							},
 						)
 					}
-				/>
+				>
+					<ReasonSelect
+						id="rejection-reason"
+						label="Årsak (valgfritt)"
+						labels={REJECTION_REASON_LABELS}
+						value={rejectionReason}
+						onChange={setRejectionReason}
+					/>
+				</ConfirmDialog>
 
 				<ConfirmDialog
 					open={dialog === "confirm"}
@@ -252,6 +271,7 @@ function DeclineDialog({
 }>) {
 	const declineManually = useMutation(api.semesterPlanning.offers.mutations.declineManually);
 	const { run } = useRunMutation();
+	const [reason, setReason] = useState<DeclineReason>();
 	const assigned = application.assignedDate;
 
 	return (
@@ -273,11 +293,22 @@ function DeclineDialog({
 			confirmLabel="Marker som avslått av bedriften"
 			onConfirm={(comment) =>
 				run(
-					() => declineManually({ applicationId: application._id, comment: comment ?? "" }),
-					() => toast.success("Søknaden er markert som avslått av bedriften."),
+					() => declineManually({ applicationId: application._id, comment: comment ?? "", reason }),
+					() => {
+						setReason(undefined);
+						toast.success("Søknaden er markert som avslått av bedriften.");
+					},
 				)
 			}
-		/>
+		>
+			<ReasonSelect
+				id="decline-reason"
+				label="Årsak (valgfritt)"
+				labels={DECLINE_REASON_LABELS}
+				value={reason}
+				onChange={setReason}
+			/>
+		</ConfirmDialog>
 	);
 }
 

@@ -6,6 +6,7 @@ import { generateLinkToken } from "../../lib/tokens";
 import { productOf } from "../../products/helpers";
 import { requireEditorActor, transitionApplicationStatus } from "../applicationLifecycle";
 import { requireApplication } from "../applications/helper";
+import { declineReason } from "../schema";
 import { requireSemester, termsLink } from "../semesters/helper";
 import {
 	findLatestOffer,
@@ -43,6 +44,7 @@ export const sendOffer = mutation({
 			linkToken,
 			sentAt: Date.now(),
 			sentBy: actor.userId,
+			productPriceOre: product.unitPriceOre,
 			status: "pending",
 		});
 
@@ -161,14 +163,15 @@ export const requestNewDate = mutation({
  *
  * @param {string} token - The token from the offer link.
  * @param {string} [comment] - Why, if the company wants to say.
+ * @param {string} [reason] - A reason code the company picked.
  *
  * @throws - A Norwegian error when the offer is already accepted, or the link cannot be answered.
  * @returns {null} - Returns null when the offer is declined.
  */
 export const decline = mutation({
-	args: { token: v.string(), comment: v.optional(v.string()) },
+	args: { token: v.string(), comment: v.optional(v.string()), reason: v.optional(declineReason) },
 	returns: v.null(),
-	handler: async (ctx, { token, comment }) => {
+	handler: async (ctx, { token, comment, reason }) => {
 		const found = await findOfferByToken(ctx, token);
 		if (found?.status === "declined") return null;
 
@@ -187,7 +190,11 @@ export const decline = mutation({
 			throw new ConvexError(`Kommentaren kan ha høyst ${MAX_OFFER_COMMENT_LENGTH} tegn.`);
 		}
 
-		await ctx.db.patch(offer._id, { status: "declined", respondedAt: Date.now() });
+		await ctx.db.patch(offer._id, {
+			status: "declined",
+			respondedAt: Date.now(),
+			...(reason ? { declineReason: reason } : {}),
+		});
 		await transitionApplicationStatus(
 			ctx,
 			application,
@@ -236,9 +243,13 @@ export const confirmManually = mutation({
 });
 
 export const declineManually = mutation({
-	args: { applicationId: v.id("companyApplications"), comment: v.string() },
+	args: {
+		applicationId: v.id("companyApplications"),
+		comment: v.string(),
+		reason: v.optional(declineReason),
+	},
 	returns: v.null(),
-	handler: async (ctx, { applicationId, comment }) => {
+	handler: async (ctx, { applicationId, comment, reason }) => {
 		const actor = await requireEditorActor(ctx);
 		const application = await requireApplication(ctx, applicationId);
 		const trimmed = comment.trim();
@@ -253,7 +264,11 @@ export const declineManually = mutation({
 			comment: trimmed,
 		});
 		if (unanswered) {
-			await ctx.db.patch(unanswered._id, { status: "declined", respondedAt: Date.now() });
+			await ctx.db.patch(unanswered._id, {
+				status: "declined",
+				respondedAt: Date.now(),
+				...(reason ? { declineReason: reason } : {}),
+			});
 		}
 		return null;
 	},

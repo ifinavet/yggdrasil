@@ -448,6 +448,29 @@ describe("admin review", () => {
 		expect(published?.html).toContain(`/job-listings/${listings[0]?._id}`);
 	});
 
+	it("keeps the order and the billed price on each published listing", async () => {
+		const f = await fixture();
+		const orderId = await confirmedOrder(f);
+
+		await f.adminClient.mutation(api.jobListingOrders.admin.approve, { orderId });
+
+		const listings = await f.t.run((ctx) => ctx.db.query("jobListings").collect());
+		expect(listings.map((row) => [row.orderId, row.orderPriceOre])).toEqual([
+			[orderId, 550_000],
+			[orderId, 550_000],
+		]);
+	});
+
+	it("keeps the billed price when the order was a startup order", async () => {
+		const f = await fixture();
+		const orderId = await confirmedOrder(f, existingCompanyForm(f, { startup: true }));
+
+		await f.adminClient.mutation(api.jobListingOrders.admin.approve, { orderId });
+
+		const listings = await f.t.run((ctx) => ctx.db.query("jobListings").collect());
+		expect(listings.map((row) => row.orderPriceOre)).toEqual([100_000, 100_000]);
+	});
+
 	it("tags the published listings with the ordered product so they count as sales", async () => {
 		const f = await fixture();
 		const orderId = await confirmedOrder(f);

@@ -11,6 +11,7 @@ import {
 	insertInternal,
 	insertOrganizer,
 	insertSemester,
+	insertStudent,
 	insertUser,
 	refusalMessageFrom,
 	seededProductId,
@@ -785,32 +786,23 @@ describe("rolloverSemesters (rollover cron)", () => {
 });
 
 describe("deleteSemester", () => {
-	/** A draft semester with one of each thing that belongs to it, and one other semester. */
 	async function semesterWithEverything(t: TestBackend, companyId: Id<"companies">) {
 		const semesterId = await insertSemester(t, { status: "draft" });
 		const otherId = await insertSemester(t, { year: 2027, term: "autumn", status: "draft" });
-		const applicationId = await insertApplication(t, semesterId, { status: "offer_sent" });
 		const otherApplicationId = await insertApplication(t, otherId);
 		const eventId = await insertEvent(t, companyId);
 		const editor = await insertUser(t, "ola@ifinavet.no");
+		const studentId = await insertStudent(t, editor._id);
 		await t.run(async (ctx) => {
 			await ctx.db.insert("semesterDates", { semesterId, date: "2027-02-09" });
 			await ctx.db.insert("semesterDates", { semesterId: otherId, date: "2027-09-07" });
 			await ctx.db.insert("semesterPlanEvents", { semesterId, eventId, addedBy: editor._id });
-			await ctx.db.insert("companyApplicationOffers", {
-				applicationId,
-				date: "2027-02-09",
-				productId: await seededProductId(ctx, "regularEvent"),
-				maxStudents: 40,
-				linkToken: "offer-token",
-				sentAt: Date.now(),
-				sentBy: editor._id,
-				status: "pending",
-			});
-			await ctx.db.insert("companyApplicationActivity", {
-				applicationId,
-				type: "submitted",
-				actor: "company",
+			await ctx.db.insert("semesterStudentRosters", {
+				semesterId,
+				studentId,
+				studyProgram: "Informatikk",
+				degree: "Bachelor",
+				year: 2,
 			});
 			const pendingId = await ctx.db.insert("pendingCompanyApplications", {
 				semesterId,
@@ -845,7 +837,7 @@ describe("deleteSemester", () => {
 				expiresAt: Date.now() + DAY_IN_MS,
 			});
 		});
-		return { semesterId, otherId, applicationId, otherApplicationId, eventId };
+		return { semesterId, otherId, otherApplicationId, eventId };
 	}
 
 	async function rowsFor(t: TestBackend) {
@@ -853,29 +845,27 @@ describe("deleteSemester", () => {
 			semesters: (await ctx.db.query("semesters").take(10)).length,
 			dates: (await ctx.db.query("semesterDates").take(10)).length,
 			planEvents: (await ctx.db.query("semesterPlanEvents").take(10)).length,
+			rosters: (await ctx.db.query("semesterStudentRosters").take(10)).length,
 			applications: (await ctx.db.query("companyApplications").take(10)).length,
-			offers: (await ctx.db.query("companyApplicationOffers").take(10)).length,
-			activity: (await ctx.db.query("companyApplicationActivity").take(10)).length,
 			pending: (await ctx.db.query("pendingCompanyApplications").take(10)).length,
 			links: (await ctx.db.query("companyApplicationConfirmations").take(10)).length,
 			events: (await ctx.db.query("events").take(10)).length,
 		}));
 	}
 
-	it("deletes the semester and everything in it, and leaves other semesters and events alone", async () => {
+	it("deletes the semester without applications and everything in it, and leaves other semesters and events alone", async () => {
 		const { t, companyId } = await setup();
 		const { semesterId } = await semesterWithEverything(t, companyId);
 
 		const result = await (await editorOf(t)).mutation(mutations.deleteSemester, { semesterId });
 
-		expect(result).toEqual({ applications: 1 });
+		expect(result).toBeNull();
 		expect(await rowsFor(t)).toEqual({
 			semesters: 1,
 			dates: 1,
 			planEvents: 0,
+			rosters: 0,
 			applications: 1,
-			offers: 0,
-			activity: 0,
 			pending: 0,
 			links: 0,
 			events: 1,
@@ -894,41 +884,18 @@ describe("deleteSemester", () => {
 		expect(await semesterById(t, semesterId)).toBeTruthy();
 	});
 
-	it("refuses while an event made from the plan exists, and deletes once it is gone", async () => {
-		const { t, companyId } = await setup();
-		const { semesterId, applicationId, eventId } = await semesterWithEverything(t, companyId);
-		await t.run((ctx) => ctx.db.patch(applicationId, { eventId }));
-		const editor = await editorOf(t);
-
-		const message = await refusalMessageFrom(
-			editor.mutation(mutations.deleteSemester, { semesterId }),
-		);
-		expect(message).toBe("FJORDKODE AS har et arrangement fra planen. Slett arrangementet først.");
-		expect((await rowsFor(t)).applications).toBe(2);
-
-		await t.run((ctx) => ctx.db.delete(eventId));
-		await editor.mutation(mutations.deleteSemester, { semesterId });
-		expect((await rowsFor(t)).semesters).toBe(1);
-	});
-
-	it("refuses a semester with an invoiced application", async () => {
-		const { t, companyId } = await setup();
-		const { semesterId, applicationId } = await semesterWithEverything(t, companyId);
-		await t.run((ctx) =>
-			ctx.db.insert("invoices", {
-				source: { kind: "companyApplication", applicationId },
-				sourceKey: `companyApplication:${applicationId}`,
-				serviceAt: Date.now(),
-				status: "pending",
-			}),
-		);
+	it("refuses a semester that has applications, and keeps all of it", async () => {
+		const { t } = await setup();
+		const semesterId = await insertSemester(t, { status: "closed" });
+		await insertApplication(t, semesterId, { status: "withdrawn" });
 
 		const message = await refusalMessageFrom(
 			(await editorOf(t)).mutation(mutations.deleteSemester, { semesterId }),
 		);
 
-		expect(message).toBe("FJORDKODE AS er fakturert, så semesteret kan ikke slettes.");
-		expect((await rowsFor(t)).semesters).toBe(2);
+		expect(message).toBe("Semesteret har søknader og kan ikke slettes.");
+		expect((await rowsFor(t)).applications).toBe(1);
+		expect((await rowsFor(t)).semesters).toBe(1);
 	});
 
 	it("refuses a semester too big to delete in one go, and keeps all of it", async () => {

@@ -186,6 +186,7 @@ import type * as semesterPlanning_rules from "../semesterPlanning/rules.js";
 import type * as semesterPlanning_semesters_helper from "../semesterPlanning/semesters/helper.js";
 import type * as semesterPlanning_semesters_mutations from "../semesterPlanning/semesters/mutations.js";
 import type * as semesterPlanning_semesters_queries from "../semesterPlanning/semesters/queries.js";
+import type * as semesterPlanning_semesters_roster from "../semesterPlanning/semesters/roster.js";
 import type * as users_clerk_http from "../users/clerk/http.js";
 import type * as users_clerk_mutations from "../users/clerk/mutations.js";
 import type * as users_clerk_queries from "../users/clerk/queries.js";
@@ -382,6 +383,7 @@ declare const fullApi: ApiFromModules<{
   "semesterPlanning/semesters/helper": typeof semesterPlanning_semesters_helper;
   "semesterPlanning/semesters/mutations": typeof semesterPlanning_semesters_mutations;
   "semesterPlanning/semesters/queries": typeof semesterPlanning_semesters_queries;
+  "semesterPlanning/semesters/roster": typeof semesterPlanning_semesters_roster;
   "users/clerk/http": typeof users_clerk_http;
   "users/clerk/mutations": typeof users_clerk_mutations;
   "users/clerk/queries": typeof users_clerk_queries;

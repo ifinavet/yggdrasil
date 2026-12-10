@@ -13,6 +13,8 @@ export const jobListingsSchema = {
 		company: v.id("companies"),
 		deadline: v.number(),
 		publishedAt: v.optional(v.number()),
+		orderId: v.optional(v.id("jobListingOrders")),
+		orderPriceOre: v.optional(v.number()),
 		...soldProductFields,
 	})
 		.index("by_company", ["company"])

@@ -287,6 +287,47 @@ describe("reject, withdraw and reopen", () => {
 		expect((await activityFor(t, applicationId)).at(-1)?.comment).toBe("Ingen ledige datoer.");
 	});
 
+	it("keeps the reason code on the rejected application, and clears it on reopening", async () => {
+		const { t, semesterId, editor } = await planningSetup();
+		const applicationId = await insertApplication(t, semesterId);
+
+		await editor.mutation(mutations.reject, { applicationId, reason: "no_date" });
+		expect((await applicationById(t, applicationId)).rejectionReason).toBe("no_date");
+
+		await editor.mutation(mutations.reopen, { applicationId });
+		expect((await applicationById(t, applicationId)).rejectionReason).toBeUndefined();
+	});
+
+	it("rejects without a reason code, and ignores a reason when withdrawing", async () => {
+		const { t, semesterId, editor } = await planningSetup();
+		const rejectedId = await insertApplication(t, semesterId);
+		const withdrawnId = await insertApplication(t, semesterId, { orgNumber: "987654321" });
+
+		await editor.mutation(mutations.reject, { applicationId: rejectedId });
+		await editor.mutation(mutations.withdraw, { applicationId: withdrawnId });
+
+		expect((await applicationById(t, rejectedId)).rejectionReason).toBeUndefined();
+		expect((await applicationById(t, withdrawnId)).rejectionReason).toBeUndefined();
+	});
+
+	it("refuses an unknown reason code, and a reason from a member who is not an editor", async () => {
+		const { t, semesterId, editor } = await planningSetup();
+		const applicationId = await insertApplication(t, semesterId);
+		const member = await insertUser(t, "medlem@ifinavet.no");
+		await grantRole(t, member._id, "internal");
+
+		await expect(
+			// biome-ignore lint/suspicious/noExplicitAny: an unknown code is the case under test.
+			editor.mutation(mutations.reject, { applicationId, reason: "dislike" as any }),
+		).rejects.toThrow();
+		const message = await refusalMessageFrom(
+			asUser(t, member).mutation(mutations.reject, { applicationId, reason: "no_date" }),
+		);
+		expect(message).toContain("Unauthorized");
+		const application = await applicationById(t, applicationId);
+		expect([application.status, application.rejectionReason]).toEqual(["applied", undefined]);
+	});
+
 	it("refuses to reject a confirmed application", async () => {
 		const { t, semesterId, editor } = await planningSetup();
 		const applicationId = await insertApplication(t, semesterId, { status: "confirmed" });

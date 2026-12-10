@@ -221,6 +221,27 @@ describe("submit", () => {
 		expect(application?.assignedDate).toBeUndefined();
 	});
 
+	it("keeps the product price and the time it was submitted on the application", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(Date.parse("2026-11-20T10:00:00Z"));
+		const { t } = await setup();
+		await withOpenSemester(t);
+		const { token = "" } = await submitWith(t, { confirm: false });
+		const productId = await productIdOf(t, "regularEvent");
+		const product = await t.run((ctx) => ctx.db.get(productId));
+
+		vi.setSystemTime(Date.parse("2026-11-21T08:00:00Z"));
+		await t.mutation(confirmation.confirm, { token });
+		await t.run((ctx) => ctx.db.patch(productId, { unitPriceOre: 1 }));
+
+		const [application] = await applications(t);
+		expect(application?.productPriceOre).toBe(product?.unitPriceOre);
+		expect(application?.submittedAt).toBeLessThan(Date.parse("2026-11-20T11:00:00Z"));
+		expect(application?.consent.consentedAt).toBeGreaterThanOrEqual(
+			Date.parse("2026-11-21T08:00:00Z"),
+		);
+	});
+
 	it("records «received» in the history, from the company", async () => {
 		const { t } = await setup();
 		await withOpenSemester(t);
@@ -627,6 +648,21 @@ describe("confirmation by email", () => {
 		expect(await applications(t)).toHaveLength(0);
 	});
 
+	it("counts the unconfirmed application on its semester before it is deleted", async () => {
+		vi.useFakeTimers();
+		const { t } = await setup();
+		const semesterId = await withOpenSemester(t);
+		await submitWith(t, { confirm: false });
+		await submitWith(t, { confirm: false });
+
+		vi.advanceTimersByTime(DAY_IN_MS + 1);
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+		const semester = await t.run((ctx) => ctx.db.get(semesterId));
+		expect(semester?.unconfirmedApplicationCount).toBe(2);
+		expect(await pending(t)).toHaveLength(0);
+	});
+
 	it("keeps a received application when its links expire", async () => {
 		vi.useFakeTimers();
 		const { t } = await setup();
@@ -638,6 +674,8 @@ describe("confirmation by email", () => {
 
 		expect(await pending(t)).toHaveLength(0);
 		expect(await applications(t)).toHaveLength(1);
+		const semester = await t.run((ctx) => ctx.db.query("semesters").first());
+		expect(semester?.unconfirmedApplicationCount).toBeUndefined();
 	});
 
 	it("counts the day it was sent against a hard deadline", async () => {

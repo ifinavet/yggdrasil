@@ -97,6 +97,13 @@ crons.cron(
 	{},
 );
 
+crons.cron(
+	"Freeze the student roster of open semesters",
+	"15 3 * * *",
+	internal.semesterPlanning.semesters.roster.startRosterSnapshots,
+	{},
+);
+
 crons.cron("Reconcile workspace accounts", "30 3 * * *", internal.iam.actions.reconcile, {});
 
 /**
