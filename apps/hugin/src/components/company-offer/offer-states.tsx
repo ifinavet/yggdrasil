@@ -128,7 +128,7 @@ export function DeclinedOffer({ offer }: Readonly<{ offer: KnownOffer }>) {
 	return (
 		<>
 			<StateHeading tone="info" icon={<Undo2 />} title={COPY.declinedTitle}>
-				{COPY.declinedBody(offerSemesterName(offer.date, { inSentence: true }))}
+				{COPY.declinedBody(offerSemesterName(offer.semester, { inSentence: true }))}
 			</StateHeading>
 			<Note className="mt-[18px]">
 				{COPY.declinedNote} <ContactLink />.
@@ -141,7 +141,10 @@ export function InactiveOffer({ offer }: Readonly<{ offer: KnownOffer }>) {
 	return (
 		<>
 			<StateHeading tone="bad" icon={<CircleAlert />} title={COPY.inactiveTitle}>
-				{COPY.inactiveBody(offer.companyName, offerSemesterName(offer.date, { inSentence: true }))}
+				{COPY.inactiveBody(
+					offer.companyName,
+					offerSemesterName(offer.semester, { inSentence: true }),
+				)}
 			</StateHeading>
 			<Note tone="bad" className="mt-[18px]">
 				{COPY.inactiveNote} <ContactLink />.
