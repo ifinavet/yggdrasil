@@ -1,0 +1,42 @@
+"use client";
+
+import { Field, FieldLabel } from "@workspace/ui/components/field";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@workspace/ui/components/select";
+
+export function ReasonSelect<Reason extends string>({
+	id,
+	label,
+	labels,
+	value,
+	onChange,
+}: Readonly<{
+	id: string;
+	label: string;
+	labels: Record<Reason, string>;
+	value: Reason | undefined;
+	onChange: (reason: Reason) => void;
+}>) {
+	return (
+		<Field>
+			<FieldLabel htmlFor={id}>{label}</FieldLabel>
+			<Select value={value ?? ""} onValueChange={(next) => onChange(next as Reason)}>
+				<SelectTrigger id={id} className="w-full">
+					<SelectValue placeholder="Velg årsak" />
+				</SelectTrigger>
+				<SelectContent>
+					{(Object.keys(labels) as Reason[]).map((reason) => (
+						<SelectItem key={reason} value={reason}>
+							{labels[reason]}
+						</SelectItem>
+					))}
+				</SelectContent>
+			</Select>
+		</Field>
+	);
+}

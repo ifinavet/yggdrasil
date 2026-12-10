@@ -22,6 +22,17 @@ describe("register", () => {
 		]);
 	});
 
+	it("stores the company's name and trimmed email", async () => {
+		const { t } = await setup();
+
+		await t.mutation(register, { companyName: " Fjordkode AS ", email: " ingrid@fjordkode.no " });
+
+		const stored = await t.run((ctx) => ctx.db.query("companyInterests").collect());
+		expect(stored.map(({ companyName, email }) => ({ companyName, email }))).toEqual([
+			{ companyName: "Fjordkode AS", email: "ingrid@fjordkode.no" },
+		]);
+	});
+
 	it("refuses a missing name or an invalid email", async () => {
 		const { t } = await setup();
 
@@ -32,6 +43,7 @@ describe("register", () => {
 			await refusalMessageFrom(t.mutation(register, { companyName: "Fjordkode", email: "ingrid" })),
 		).toBe("Skriv en gyldig e-postadresse.");
 		expect(await scheduledEmails(t)).toEqual([]);
+		expect(await t.run((ctx) => ctx.db.query("companyInterests").collect())).toEqual([]);
 	});
 
 	it("answers a filled-in honeypot like a success and sends nothing", async () => {
@@ -44,6 +56,7 @@ describe("register", () => {
 		});
 
 		expect(await scheduledEmails(t)).toEqual([]);
+		expect(await t.run((ctx) => ctx.db.query("companyInterests").collect())).toEqual([]);
 	});
 
 	it("limits how often one email address can ask", async () => {

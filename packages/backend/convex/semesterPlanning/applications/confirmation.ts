@@ -315,6 +315,7 @@ async function receiveApplication(
 	now: number,
 ): Promise<Id<"companyApplications">> {
 	const { consent: _consent, billing, ...answers } = pending.form;
+	const product = await getProductOrThrow(ctx, answers.productId);
 	const applicationId = await ctx.db.insert("companyApplications", {
 		...answers,
 		semesterId: pending.semesterId,
@@ -323,11 +324,12 @@ async function receiveApplication(
 		registry: pending.registry,
 		billing,
 		consent: { version: CONSENT_VERSION, consentedAt: now },
+		submittedAt: pending.submittedAt,
+		productPriceOre: product.unitPriceOre,
 		status: "applied",
 	});
 
 	await logApplicationActivity(ctx, applicationId, "submitted", { type: "company" });
-	const product = await getProductOrThrow(ctx, answers.productId);
 	const companyName = pending.registry.name;
 	await ctx.scheduler.runAfter(0, internal.iam.notifications.sendMessage, {
 		channel: SYSTEM_ALERTS_CHANNEL,
@@ -349,16 +351,27 @@ async function receiveApplication(
 	return applicationId;
 }
 
+async function countUnconfirmedApplication(ctx: MutationCtx, semesterId: Id<"semesters">) {
+	const semester = await ctx.db.get(semesterId);
+	if (!semester) return;
+	await ctx.db.patch(semesterId, {
+		unconfirmedApplicationCount: (semester.unconfirmedApplicationCount ?? 0) + 1,
+	});
+}
+
 /**
  * Deletes a pending application and its links once the last link has expired. A received application
- * lives on in `companyApplications`; an unconfirmed one was never sent to Navet.
+ * lives on in `companyApplications`; an unconfirmed one was never sent to Navet, and is only counted on its semester.
  */
 export const purgeExpired = internalMutation({
 	args: { pendingId: v.id("pendingCompanyApplications") },
 	returns: v.null(),
 	handler: async (ctx, { pendingId }) => {
 		const deleted = await deleteConfirmations(ctx, pendingId, true);
-		if (deleted && (await ctx.db.get(pendingId))) await ctx.db.delete(pendingId);
+		const pending = deleted ? await ctx.db.get(pendingId) : null;
+		if (!pending) return null;
+		if (!pending.applicationId) await countUnconfirmedApplication(ctx, pending.semesterId);
+		await ctx.db.delete(pendingId);
 		return null;
 	},
 });

@@ -7,8 +7,8 @@ import { rateLimiter } from "../rateLimits";
 /**
  * «Gi oss beskjed» on Hugin while no semester takes applications: emails Navet at
  * bedrift@ifinavet.no that a company wants to know when applications open. Public and
- * unauthenticated, so it checks the answers again and rate limits per email address. Nothing is
- * stored; the email is the record.
+ * unauthenticated, so it checks the answers again and rate limits per email address. The answers are also
+ * stored in `companyInterests`.
  *
  * @param {string} companyName - The company's name.
  * @param {string} email - Where Navet can reach the company.
@@ -39,6 +39,7 @@ export const register = mutation({
 			);
 		}
 
+		await ctx.db.insert("companyInterests", parsed.data);
 		await ctx.scheduler.runAfter(
 			0,
 			internal.semesterPlanning.interest.emails.sendInterestEmail,

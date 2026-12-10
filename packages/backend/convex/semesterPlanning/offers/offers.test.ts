@@ -109,6 +109,17 @@ describe("send", () => {
 		});
 	});
 
+	it("keeps the product price the offer was made at", async () => {
+		const { t, applicationId, editor } = await offerSetup();
+		const productId = await productIdOf(t, "regularEvent");
+		const product = await t.run((ctx) => ctx.db.get(productId));
+
+		await editor.mutation(offers.mutations.sendOffer, { applicationId });
+		await t.run((ctx) => ctx.db.patch(productId, { unitPriceOre: 1 }));
+
+		expect((await offersOf(t, applicationId))[0]?.productPriceOre).toBe(product?.unitPriceOre);
+	});
+
 	it("gives the same link again while the offer waits for an answer", async () => {
 		const { t, applicationId, editor } = await offerSetup();
 
@@ -462,6 +473,44 @@ describe("declineManually", () => {
 		expect((await applicationById(t, otherId)).assignedDate).toBe("2027-02-09");
 	});
 
+	it("keeps the reason code on the offer, and works without one", async () => {
+		const { t, applicationId, editor } = await offerSetup();
+		await sendAndGetToken(editor, applicationId);
+
+		await editor.mutation(offers.mutations.declineManually, {
+			applicationId,
+			comment: "På e-post.",
+			reason: "price",
+		});
+
+		expect((await offersOf(t, applicationId))[0]?.declineReason).toBe("price");
+	});
+
+	it("refuses an unknown reason code, and a reason from a member who is not an editor", async () => {
+		const { t, applicationId, editor } = await offerSetup();
+		await sendAndGetToken(editor, applicationId);
+		const member = await insertUser(t, "medlem@ifinavet.no");
+		await grantRole(t, member._id, "internal");
+
+		await expect(
+			editor.mutation(offers.mutations.declineManually, {
+				applicationId,
+				comment: "På e-post.",
+				// biome-ignore lint/suspicious/noExplicitAny: an unknown code is the case under test.
+				reason: "cheaper" as any,
+			}),
+		).rejects.toThrow();
+		const message = await refusalMessageFrom(
+			asUser(t, member).mutation(offers.mutations.declineManually, {
+				applicationId,
+				comment: "På e-post.",
+				reason: "price",
+			}),
+		);
+		expect(message).toContain("Unauthorized");
+		expect((await offersOf(t, applicationId))[0]?.declineReason).toBeUndefined();
+	});
+
 	it("declines an application that has asked for another date", async () => {
 		const { t, applicationId, editor } = await offerSetup();
 		const token = await sendAndGetToken(editor, applicationId);
@@ -542,6 +591,25 @@ describe("decline", () => {
 		expect(await t.query(offers.queries.getByToken, { token })).toMatchObject({
 			state: "declined",
 		});
+	});
+
+	it("keeps the reason code the company picked on the offer", async () => {
+		const { t, applicationId, editor } = await offerSetup();
+		const token = await sendAndGetToken(editor, applicationId);
+
+		await t.mutation(offers.mutations.decline, { token, reason: "date" });
+
+		expect((await offersOf(t, applicationId))[0]?.declineReason).toBe("date");
+	});
+
+	it("declines without a reason code", async () => {
+		const { t, applicationId, editor } = await offerSetup();
+		const token = await sendAndGetToken(editor, applicationId);
+
+		await t.mutation(offers.mutations.decline, { token });
+
+		expect((await offersOf(t, applicationId))[0]).toMatchObject({ status: "declined" });
+		expect((await offersOf(t, applicationId))[0]?.declineReason).toBeUndefined();
 	});
 
 	it("is harmless twice, and works after asking for another date", async () => {

@@ -47,6 +47,26 @@ export const STATUS_LABELS: Record<ApplicationStatus, string> = {
 	withdrawn: "Arkivert",
 };
 
+export const REJECTION_REASONS = ["no_date", "not_a_fit", "late", "other"] as const;
+export type RejectionReason = (typeof REJECTION_REASONS)[number];
+
+export const REJECTION_REASON_LABELS: Record<RejectionReason, string> = {
+	no_date: "Ingen ledig dato",
+	not_a_fit: "Passer ikke for Navet",
+	late: "For sent søknad",
+	other: "Annet",
+};
+
+export const DECLINE_REASONS = ["date", "price", "no_capacity", "other"] as const;
+export type DeclineReason = (typeof DECLINE_REASONS)[number];
+
+export const DECLINE_REASON_LABELS: Record<DeclineReason, string> = {
+	date: "Datoen passer ikke",
+	price: "Prisen er for høy",
+	no_capacity: "Vi har ikke kapasitet",
+	other: "Annet",
+};
+
 export const SEMESTER_LABEL = "Semester";
 
 export const TERM_LABELS: Record<SemesterTerm, string> = { spring: "Våren", autumn: "Høsten" };

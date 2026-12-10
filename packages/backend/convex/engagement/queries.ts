@@ -50,7 +50,7 @@ const LOG_LOOKBACK = 200;
 const ACTIVITY_LOG_LIMIT = 2 * MAX_REGISTRATIONS_PER_EVENT;
 const FOLLOW_UP_WINDOW_MS = 10 * MINUTE_MS;
 const MAX_STUDENTS = 5000;
-const GRADUATE_WINDOW_MS = 365 * DAY_MS;
+export const GRADUATE_WINDOW_MS = 365 * DAY_MS;
 const TOP_COMPANIES = 8;
 
 export const upcoming = query({
