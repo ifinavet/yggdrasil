@@ -1,6 +1,8 @@
 export const PRIMARY_SERIES_COLOR = "var(--primary)";
 export const MUTED_SERIES_COLOR = "var(--muted-foreground)";
 export const ACCENT_SERIES_COLOR = "var(--series-jobs)";
+export const INSIGHT_ACCENT_COLOR = "oklch(0.6 0.17 45)";
+export const INSIGHT_LIGHT_COLOR = "oklch(0.62 0.07 264)";
 
 const DIMMED_SHARE = 35;
 const MIN_HEAT_SHARE = 8;

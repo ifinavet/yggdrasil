@@ -1,0 +1,432 @@
+"use client";
+
+import type { SeasonFilter } from "@workspace/shared/insight";
+import type { EventSemester } from "@workspace/shared/time";
+import { useId, useState } from "react";
+import { DataTable, InsightPanel, type Legend } from "./insight-panel";
+import { TipMuted, TipSwatch, useTip } from "./tooltip";
+import { useIsPhone } from "./use-insight-params";
+
+export type TrendColumn = {
+	code: string;
+	name: string;
+	season: EventSemester;
+	open: boolean;
+};
+
+export type TrendSeries = {
+	key: string;
+	name: string;
+	color: string;
+	values: readonly (number | null)[];
+};
+
+export type TrendData = {
+	columns: readonly TrendColumn[];
+	series: readonly TrendSeries[];
+	bases?: readonly (string | null)[];
+	lastYear?: { value: number; name: string } | null;
+};
+
+type TrendOptions = {
+	kind?: "line" | "bar";
+	stacked?: boolean;
+	min?: number;
+	max: number;
+	format: (value: number) => string;
+	tickFormat?: (value: number) => string;
+	selectedCode?: string | null;
+	height?: number;
+	half?: boolean;
+	season: SeasonFilter;
+};
+
+const PHONE_WIDTH = 360;
+const PHONE_HEIGHT = 160;
+const LEFT = 56;
+const PHONE_LEFT = 40;
+const RIGHT = 24;
+const PHONE_RIGHT = 10;
+const TOP = 14;
+const BOTTOM = 24;
+
+export function TrendSvg({
+	data,
+	kind = "line",
+	stacked = false,
+	min = 0,
+	max,
+	format,
+	tickFormat = format,
+	selectedCode = null,
+	height = 220,
+	half = false,
+	season,
+}: TrendOptions & { data: TrendData }) {
+	const phone = useIsPhone();
+	const tip = useTip();
+	const patternId = useId().replaceAll(":", "");
+	const [hovered, setHovered] = useState<number | null>(null);
+
+	const visible = data.columns
+		.map((column, index) => ({ column, index }))
+		.filter(({ column }) => season === "all" || column.season === season);
+	const width = phone ? PHONE_WIDTH : half ? 540 : 1000;
+	const h = phone ? PHONE_HEIGHT : height;
+	const left = phone ? PHONE_LEFT : LEFT;
+	const right = phone ? PHONE_RIGHT : RIGHT;
+	const slot = (width - left - right) / Math.max(1, visible.length);
+	const x = (position: number) => left + (position + 0.5) * slot;
+	const y = (value: number) => TOP + (1 - (value - min) / (max - min)) * (h - TOP - BOTTOM);
+	const ticks = phone ? [min, max] : [min, (min + max) / 2, max];
+	const openPosition = visible.findIndex(({ column }) => column.open);
+	const selectedPosition = visible.findIndex(({ column }) => column.code === selectedCode);
+	const focusPosition = selectedPosition >= 0 ? selectedPosition : openPosition;
+	const barWidth = slot * (data.series.length > 1 && !stacked ? 0.3 : 0.46);
+
+	return (
+		<div className="px-3 pt-1 pb-2 max-md:px-1">
+			<svg
+				viewBox={`0 0 ${width} ${h}`}
+				width="100%"
+				role="img"
+				aria-label="Utvikling per semester"
+			>
+				<title>Utvikling per semester</title>
+				<defs>
+					{data.series.map((series) => (
+						<pattern
+							key={series.key}
+							id={`${patternId}-${series.key}`}
+							width="6"
+							height="6"
+							patternUnits="userSpaceOnUse"
+							patternTransform="rotate(45)"
+						>
+							<rect width="6" height="6" fill="var(--card)" />
+							<line x1="0" y1="0" x2="0" y2="6" stroke={series.color} strokeWidth="2.2" />
+						</pattern>
+					))}
+				</defs>
+				{selectedPosition >= 0 && (
+					<rect
+						x={x(selectedPosition) - slot / 2}
+						y={TOP - 8}
+						width={slot}
+						height={h - TOP - BOTTOM + 8}
+						fill="var(--muted)"
+					/>
+				)}
+				{ticks.map((tick) => (
+					<g key={tick}>
+						<line x1={left} x2={width - right} y1={y(tick)} y2={y(tick)} stroke="var(--border)" />
+						<text
+							x={left - 8}
+							y={y(tick) + 4}
+							textAnchor="end"
+							className="fill-muted-foreground text-[11.5px]"
+						>
+							{tickFormat(tick)}
+						</text>
+					</g>
+				))}
+				{kind === "line" &&
+					data.series.map((series) => {
+						const segments: number[][] = [];
+						let current: number[] = [];
+						visible.forEach(({ index }, position) => {
+							if (series.values[index] === null || series.values[index] === undefined) {
+								if (current.length) segments.push(current);
+								current = [];
+							} else current.push(position);
+						});
+						if (current.length) segments.push(current);
+						return segments.map((segment) => (
+							<path
+								key={`${series.key}-${segment[0]}`}
+								d={segment
+									.map((position, step) => {
+										const value = series.values[visible[position]?.index ?? 0] as number;
+										return `${step ? "L" : "M"}${x(position)},${y(value)}`;
+									})
+									.join("")}
+								fill="none"
+								stroke={series.color}
+								strokeWidth="2"
+							/>
+						));
+					})}
+				{visible.map(({ column, index }, position) => {
+					const open = column.open;
+					const dim = hovered !== null && hovered !== position;
+					let base = min;
+					const marks =
+						kind === "bar" ? (
+							data.series.map((series, seriesIndex) => {
+								const value = series.values[index];
+								if (value === null || value === undefined) return null;
+								const barLeft =
+									stacked || data.series.length === 1
+										? x(position) - barWidth / 2
+										: x(position) - barWidth - 1 + seriesIndex * (barWidth + 2);
+								const top = stacked ? y(base + value) : y(value);
+								const bottom = stacked ? y(base) : y(min);
+								if (stacked) base += value;
+								return (
+									<rect
+										key={series.key}
+										x={barLeft}
+										y={top}
+										width={barWidth}
+										height={Math.max(0, bottom - top - (stacked ? 2 : 0))}
+										rx="2"
+										fill={open ? `url(#${patternId}-${series.key})` : series.color}
+										stroke={open ? series.color : "none"}
+										opacity={dim ? 0.4 : 1}
+									/>
+								);
+							})
+						) : (
+							<>
+								{hovered === position && (
+									<line
+										x1={x(position)}
+										x2={x(position)}
+										y1={TOP - 4}
+										y2={h - BOTTOM}
+										stroke="var(--muted-foreground)"
+									/>
+								)}
+								{data.series.map((series) => {
+									const value = series.values[index];
+									if (value === null || value === undefined) return null;
+									return (
+										<circle
+											key={series.key}
+											cx={x(position)}
+											cy={y(value)}
+											r={hovered === position ? 6 : open || position === focusPosition ? 5 : 3.5}
+											fill={open ? "var(--card)" : series.color}
+											stroke={open ? series.color : "var(--card)"}
+											strokeWidth="2"
+											opacity={dim ? 0.4 : 1}
+										/>
+									);
+								})}
+							</>
+						);
+					const content = (
+						<div>
+							<b className="font-semibold">
+								{column.name}
+								{open ? " hittil" : ""}
+							</b>
+							{data.series.map((series) => {
+								const value = series.values[index];
+								return (
+									<div key={series.key}>
+										{data.series.length > 1 && <TipSwatch color={series.color} />}
+										{data.series.length > 1 && `${series.name}: `}
+										{value === null || value === undefined ? "Ikke målt" : format(value)}
+									</div>
+								);
+							})}
+							{data.bases?.[index] && <TipMuted>{data.bases[index]}</TipMuted>}
+							{open && data.lastYear && (
+								<div>
+									<TipMuted>Samme dato i fjor: {format(data.lastYear.value)}</TipMuted>
+								</div>
+							)}
+						</div>
+					);
+					const hoverHandlers = (index: number) => ({
+						onMouseEnter: () => setHovered(index),
+						onMouseLeave: () => setHovered(null),
+						onFocus: () => setHovered(index),
+						onBlur: () => setHovered(null),
+					});
+					return (
+						<g key={column.code} {...hoverHandlers(position)}>
+							{marks}
+							<rect
+								x={x(position) - slot / 2}
+								y={TOP - 8}
+								width={slot}
+								height={h - TOP - BOTTOM + 8}
+								fill="transparent"
+								className="focus-visible:stroke-primary outline-none"
+								aria-label={`${column.name}${open ? " hittil" : ""}`}
+								{...tip(content)}
+							/>
+						</g>
+					);
+				})}
+				{data.lastYear && openPosition >= 0 && (
+					<line
+						x1={x(openPosition) - slot * 0.3}
+						x2={x(openPosition) + slot * 0.3}
+						y1={y(data.lastYear.value)}
+						y2={y(data.lastYear.value)}
+						stroke="var(--foreground)"
+						strokeWidth="2"
+						strokeDasharray="3 2"
+						pointerEvents="none"
+					/>
+				)}
+				{focusPosition >= 0 && data.series.length === 1 && (
+					<FocusValue
+						data={data}
+						kind={kind}
+						stacked={stacked}
+						index={visible[focusPosition]?.index ?? 0}
+						position={focusPosition}
+						x={x}
+						y={y}
+						format={format}
+					/>
+				)}
+				{visible.map(({ column }, position) => (
+					<text
+						key={column.code}
+						x={x(position)}
+						y={h - 6}
+						textAnchor="middle"
+						className={
+							position === selectedPosition
+								? "fill-foreground text-[11.5px] font-medium"
+								: "fill-muted-foreground text-[11.5px]"
+						}
+					>
+						{column.code}
+						{column.open && !phone ? " hittil" : ""}
+					</text>
+				))}
+			</svg>
+		</div>
+	);
+}
+
+function FocusValue({
+	data,
+	kind,
+	stacked,
+	index,
+	position,
+	x,
+	y,
+	format,
+}: Readonly<{
+	data: TrendData;
+	kind: "line" | "bar";
+	stacked: boolean;
+	index: number;
+	position: number;
+	x: (position: number) => number;
+	y: (value: number) => number;
+	format: (value: number) => string;
+}>) {
+	const value = data.series[0]?.values[index];
+	if (value === null || value === undefined || stacked) return null;
+	const below = data.lastYear && data.columns[index]?.open && value < data.lastYear.value;
+	const top =
+		kind === "bar"
+			? Math.min(
+					y(value),
+					data.columns[index]?.open && data.lastYear
+						? y(data.lastYear.value)
+						: Number.POSITIVE_INFINITY,
+				) - 8
+			: y(value) + (below ? 22 : -12);
+	return (
+		<text
+			x={x(position)}
+			y={top}
+			textAnchor="middle"
+			className="fill-foreground text-[11.5px] font-medium"
+			pointerEvents="none"
+		>
+			{format(value)}
+		</text>
+	);
+}
+
+export function TrendTable({
+	data,
+	format,
+	season,
+	lastYearLabel,
+}: Readonly<{
+	data: TrendData;
+	format: (value: number) => string;
+	season: SeasonFilter;
+	lastYearLabel?: string;
+}>) {
+	const hasBases = (data.bases ?? []).some(Boolean);
+	const head = [
+		{ label: "Semester" },
+		...data.series.map((series) => ({ label: series.name, right: true })),
+		...(hasBases ? [{ label: "Grunnlag" }] : []),
+	];
+	const rows = data.columns.flatMap((column, index) =>
+		season === "all" || column.season === season
+			? [
+					[
+						`${column.name}${column.open ? " hittil" : ""}`,
+						...data.series.map((series) => {
+							const value = series.values[index];
+							return value === null || value === undefined ? "Ikke målt" : format(value);
+						}),
+						...(hasBases ? [data.bases?.[index] ?? ""] : []),
+					],
+				]
+			: [],
+	);
+	if (data.lastYear && lastYearLabel) {
+		rows.push([
+			lastYearLabel,
+			format(data.lastYear.value),
+			...data.series.slice(1).map(() => ""),
+			...(hasBases ? [""] : []),
+		]);
+	}
+	return <DataTable head={head} rows={rows} />;
+}
+
+export function TrendPanel({
+	title,
+	data,
+	legend,
+	acts,
+	keepActs,
+	lastYearLabel,
+	className,
+	...options
+}: TrendOptions & {
+	title: string;
+	data: TrendData;
+	legend?: readonly Legend[];
+	acts?: React.ReactNode;
+	keepActs?: boolean;
+	lastYearLabel?: string;
+	className?: string;
+}) {
+	return (
+		<InsightPanel
+			title={title}
+			acts={acts}
+			keepActs={keepActs}
+			legend={legend}
+			className={className}
+			table={
+				<TrendTable
+					data={data}
+					format={options.format}
+					season={options.season}
+					lastYearLabel={lastYearLabel}
+				/>
+			}
+		>
+			<TrendSvg data={data} {...options} />
+		</InsightPanel>
+	);
+}

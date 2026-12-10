@@ -557,7 +557,7 @@ describe("liveStateOf", () => {
 		);
 
 		expect(live.registered).toBe(1);
-		expect(semester?.counts.registered).toBe(1);
+		expect(semester?.registrants).toHaveLength(1);
 	});
 });
 

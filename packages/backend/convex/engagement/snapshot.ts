@@ -24,19 +24,12 @@ import {
 } from "./metrics";
 import { eventStatsAt } from "./stats";
 
-export { DAY_MS as CHECKPOINT_RETENTION_MS } from "@workspace/shared/time";
-
 export const MAX_REGISTRATIONS_PER_EVENT = 1000;
 const PAST_EVENTS_FOR_BASELINE = 60;
 export const MIN_FORECAST_EVENTS = 3;
 // Each history reads up to 4,001 registrations and 4,001 log entries.
 // Three events leave room below the 32,000-document transaction ceiling.
 export const STATS_SWEEP_BATCH = 3;
-export const YEAR_DAYS = 365;
-export const CHECKPOINT_BATCH = 3;
-export const CHECKPOINT_PRUNE_BATCH = 200;
-export const MAX_CHECKPOINTS_PER_CUTOFF = 2000;
-export const MAX_TOUCHED_ROWS = 1000;
 export const STATS_REPAIR_BATCH = STATS_SWEEP_BATCH;
 export const STATS_REPAIR_PAST_MS = DAY_MS;
 export const STATS_REPAIR_AHEAD_MS = 14 * DAY_MS;

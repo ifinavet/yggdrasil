@@ -9,7 +9,7 @@ export const MAX_SOLD_ITEMS = 4000;
 
 type CompanyInfo = { name: string; mainSponsor: boolean; excluded: boolean };
 
-async function companyInfo(ctx: QueryCtx, ids: Iterable<Id<"companies">>) {
+export async function companyInfo(ctx: QueryCtx, ids: Iterable<Id<"companies">>) {
 	const companies = new Map<string, CompanyInfo>();
 	for (const id of new Set(ids)) {
 		const company = await ctx.db.get(id);
@@ -22,7 +22,10 @@ async function companyInfo(ctx: QueryCtx, ids: Iterable<Id<"companies">>) {
 	return companies;
 }
 
-function eventSales(events: readonly Doc<"events">[], companies: Map<string, CompanyInfo>): Sale[] {
+export function eventSales(
+	events: readonly Doc<"events">[],
+	companies: Map<string, CompanyInfo>,
+): Sale[] {
 	const sold = events.flatMap((event) =>
 		event.product ? [{ event, product: event.product }] : [],
 	);
@@ -44,7 +47,7 @@ function eventSales(events: readonly Doc<"events">[], companies: Map<string, Com
 	});
 }
 
-async function listingSales(
+export async function listingSales(
 	ctx: QueryCtx,
 	listings: readonly Doc<"jobListings">[],
 	companies: Map<string, CompanyInfo>,

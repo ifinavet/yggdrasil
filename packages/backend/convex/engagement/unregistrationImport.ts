@@ -5,7 +5,6 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { internalAction, internalMutation, type MutationCtx } from "../_generated/server";
 import { registrationStatusValidator } from "../events/schema";
 import { initialChangeOf } from "./backfill";
-import { dropCheckpoints } from "./checkpoints";
 import { dropEventCurve } from "./curves";
 import { logStartedAt } from "./queries";
 
@@ -179,7 +178,6 @@ export const apply = internalMutation({
 		const touched = new Set(applied.flatMap(({ eventId }) => (eventId ? [eventId] : [])));
 		await Promise.all(
 			[...touched].map(async (eventId) => {
-				await dropCheckpoints(ctx, eventId);
 				await dropEventCurve(ctx, eventId);
 				await ctx.scheduler.runAfter(0, internal.engagement.stats.refreshStats, { eventId });
 			}),

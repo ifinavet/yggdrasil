@@ -2,9 +2,9 @@ import { DAY_MS } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalMutation, type MutationCtx, type QueryCtx } from "../_generated/server";
-import type { EventCounts } from "./companyMetrics";
 import { queueCurveRefresh } from "./curves";
 import { firstFilledAt, registrationHistory, registrationsAt } from "./history";
+import { refreshInsightFacts } from "./insightFacts";
 
 export type EventNumbers = Omit<Doc<"eventStats">, "_id" | "_creationTime">;
 
@@ -84,17 +84,6 @@ export async function eventStatsAt(
 	return await computeEventStats(ctx, event, now);
 }
 
-export function countsOf(stats: EventNumbers): EventCounts {
-	return {
-		registered: stats.registered,
-		waitlist: stats.waitlist,
-		total: stats.registered + stats.waitlist + stats.pending,
-		recorded: stats.attendanceRecorded,
-		showedUp: stats.showedUp,
-		noShows: stats.noShows,
-	};
-}
-
 export type RefreshOutcome = "created" | "patched" | "unchanged" | "removed" | "skipped";
 
 function sameNumbers(stored: Doc<"eventStats">, computed: EventNumbers) {
@@ -126,6 +115,7 @@ export async function refreshEventStats(
 		return "removed";
 	}
 	await queueCurveRefresh(ctx, event, Date.now());
+	if (event.eventStart <= Date.now()) await refreshInsightFacts(ctx, eventId);
 	if (!stored) {
 		await ctx.db.insert("eventStats", computed);
 		return "created";
@@ -145,6 +135,7 @@ export async function patchAttendanceStats(
 	registration: Pick<Doc<"registrations">, "eventId" | "userId" | "attendanceStatus">,
 	next: NonNullable<Doc<"registrations">["attendanceStatus"]>,
 ) {
+	await refreshInsightFacts(ctx, registration.eventId);
 	const stored = await statsRowOf(ctx, registration.eventId);
 	if (!stored) return;
 	const previous = registration.attendanceStatus;

@@ -1,0 +1,340 @@
+"use client";
+
+import type { BarRow } from "@workspace/shared/insight";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@workspace/ui/components/select";
+import { cn } from "@workspace/ui/lib/utils";
+import type { CSSProperties, ReactNode } from "react";
+import { INSIGHT_ACCENT_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
+import { formatNumber, formatPercent } from "./format";
+import { DataTable, InsightPanel, type Legend } from "./insight-panel";
+import { TipMuted, TipSwatch, useTip } from "./tooltip";
+import { useIsPhone } from "./use-insight-params";
+
+export type Breakdown = {
+	key: string;
+	title: string;
+	body: ReactNode;
+	table: ReactNode;
+	acts?: ReactNode;
+	keepActs?: boolean;
+	legend?: readonly Legend[];
+};
+
+const THICKNESS_MIN = 5;
+const THICKNESS_RANGE = 13;
+
+function thicknessOf(size: number, biggest: number) {
+	return Math.round(THICKNESS_MIN + THICKNESS_RANGE * Math.sqrt(size / Math.max(1, biggest)));
+}
+
+export function Track({
+	width,
+	height,
+	color = PRIMARY_SERIES_COLOR,
+	average,
+	children,
+}: Readonly<{
+	width: number;
+	height: number;
+	color?: string;
+	average?: number | null;
+	children?: ReactNode;
+}>) {
+	const style: CSSProperties = { height };
+	return (
+		<div className="bg-muted relative rounded-[3px]" style={style}>
+			{children ?? (
+				<i
+					className="absolute inset-y-0 left-0 rounded-r-[3px]"
+					style={{ width: `${Math.min(100, Math.max(0, width * 100))}%`, background: color }}
+				/>
+			)}
+			{average !== null && average !== undefined && (
+				<b
+					className="border-foreground absolute -top-1 -bottom-1 w-0 border-l-[1.5px] border-dashed"
+					style={{ left: `${Math.min(100, average * 100)}%` }}
+				/>
+			)}
+		</div>
+	);
+}
+
+export function RowShell({
+	label,
+	value,
+	tip,
+	children,
+}: Readonly<{ label: ReactNode; value: ReactNode; tip: ReactNode; children: ReactNode }>) {
+	const tipProps = useTip();
+	return (
+		<div
+			className="hover:bg-muted focus:bg-muted grid cursor-default grid-cols-[minmax(0,190px)_1fr_52px] items-center gap-3 px-4 py-1.5 outline-none max-md:grid-cols-[minmax(0,1fr)_92px_44px] max-md:gap-2 max-md:px-3"
+			{...tipProps(tip)}
+		>
+			<div>{label}</div>
+			{children}
+			<div className="text-right tabular-nums">{value}</div>
+		</div>
+	);
+}
+
+export function Rows({ children }: Readonly<{ children: ReactNode }>) {
+	return <div className="pt-1 pb-2.5 [&:hover>div:not(:hover)]:opacity-45">{children}</div>;
+}
+
+export function BarRows({
+	rows,
+	average,
+	max = 1,
+	what,
+	format = formatPercent,
+}: Readonly<{
+	rows: readonly BarRow[];
+	average?: number | null;
+	max?: number;
+	what: string;
+	format?: (value: number) => string;
+}>) {
+	const sizes = rows.map((row) => row.seats ?? row.events);
+	const biggest = Math.max(...sizes);
+	return (
+		<Rows>
+			{rows.map((row, index) => (
+				<RowShell
+					key={row.label}
+					label={row.label}
+					value={row.value === null ? "Ikke målt" : format(row.value)}
+					tip={
+						<div>
+							<b className="font-semibold">{row.label}</b>
+							<div>
+								{row.value === null ? "Ikke målt" : format(row.value)} {what}
+							</div>
+							<TipMuted>
+								{row.seats === null ? "" : `${formatNumber(row.seats)} plasser, `}
+								{row.events} arrangementer
+							</TipMuted>
+							{average !== null && average !== undefined && (
+								<div>
+									<TipMuted>Snitt {format(average)}</TipMuted>
+								</div>
+							)}
+						</div>
+					}
+				>
+					<Track
+						width={(row.value ?? 0) / max}
+						height={thicknessOf(sizes[index] ?? 0, biggest)}
+						average={average === null || average === undefined ? null : average / max}
+					/>
+				</RowShell>
+			))}
+		</Rows>
+	);
+}
+
+export function BarTable({
+	title,
+	rows,
+	format = formatPercent,
+	valueLabel = "Andel",
+}: Readonly<{
+	title: string;
+	rows: readonly BarRow[];
+	format?: (value: number) => string;
+	valueLabel?: string;
+}>) {
+	const hasSeats = rows.some((row) => row.seats !== null);
+	return (
+		<DataTable
+			head={[
+				{ label: title },
+				{ label: valueLabel, right: true },
+				...(hasSeats ? [{ label: "Plasser", right: true }] : []),
+				{ label: "Arrangementer", right: true },
+			]}
+			rows={rows.map((row) => [
+				row.label,
+				row.value === null ? "Ikke målt" : format(row.value),
+				...(hasSeats ? [row.seats === null ? "" : formatNumber(row.seats)] : []),
+				row.events,
+			])}
+		/>
+	);
+}
+
+export function barBreakdown(
+	key: string,
+	title: string,
+	rows: readonly BarRow[],
+	options: {
+		average?: number | null;
+		max?: number;
+		what: string;
+		acts?: ReactNode;
+		keepActs?: boolean;
+		format?: (value: number) => string;
+		valueLabel?: string;
+	},
+): Breakdown | null {
+	if (rows.length === 0) return null;
+	return {
+		key,
+		title,
+		body: (
+			<BarRows
+				rows={rows}
+				average={options.average}
+				max={options.max}
+				what={options.what}
+				format={options.format}
+			/>
+		),
+		table: (
+			<BarTable title={title} rows={rows} format={options.format} valueLabel={options.valueLabel} />
+		),
+		acts: options.acts,
+		keepActs: options.keepActs,
+	};
+}
+
+export function ReminderRows({ rows }: Readonly<{ rows: readonly BarRow[] }>) {
+	const biggest = Math.max(...rows.map((row) => row.seats ?? 0));
+	return (
+		<Rows>
+			{rows.map((row) => {
+				const attended = row.value ?? 0;
+				const left = row.cancelled ?? 0;
+				return (
+					<RowShell
+						key={row.label}
+						label={row.label}
+						value={formatPercent(attended)}
+						tip={
+							<div>
+								<b className="font-semibold">{row.label}</b>
+								<div>
+									<TipSwatch color={PRIMARY_SERIES_COLOR} />
+									{formatPercent(attended)} møtte opp av dem som beholdt plassen
+								</div>
+								<div>
+									{row.cancelled === null ? (
+										"Avmeldinger ikke målt"
+									) : (
+										<>
+											<TipSwatch color={INSIGHT_ACCENT_COLOR} />
+											{formatPercent(left)} meldte seg av etterpå
+										</>
+									)}
+								</div>
+								<TipMuted>{formatNumber(row.seats ?? 0)} hadde plass 2 dager før</TipMuted>
+							</div>
+						}
+					>
+						<Track width={0} height={thicknessOf(row.seats ?? 0, biggest)}>
+							<div className="absolute inset-0 flex overflow-hidden rounded-[3px]">
+								<i
+									style={{
+										width: `${attended * (1 - left) * 100}%`,
+										background: PRIMARY_SERIES_COLOR,
+									}}
+								/>
+								<i style={{ width: `${left * 100}%`, background: INSIGHT_ACCENT_COLOR }} />
+							</div>
+						</Track>
+					</RowShell>
+				);
+			})}
+		</Rows>
+	);
+}
+
+export function ReminderTable({ rows }: Readonly<{ rows: readonly BarRow[] }>) {
+	return (
+		<DataTable
+			head={[
+				{ label: "Påminnelse" },
+				{ label: "Møtte opp", right: true },
+				{ label: "Meldte seg av etterpå", right: true },
+				{ label: "Hadde plass 2 dager før", right: true },
+				{ label: "Arrangementer", right: true },
+			]}
+			rows={rows.map((row) => [
+				row.label,
+				row.value === null ? "Ikke målt" : formatPercent(row.value),
+				row.cancelled === null || row.cancelled === undefined
+					? "Ikke målt"
+					: formatPercent(row.cancelled),
+				formatNumber(row.seats ?? 0),
+				row.events,
+			])}
+		/>
+	);
+}
+
+export function Breakdowns({
+	items,
+	by,
+	onBy,
+}: Readonly<{
+	items: readonly (Breakdown | null)[];
+	by: string | null;
+	onBy: (key: string) => void;
+}>) {
+	const phone = useIsPhone();
+	const present = items.filter((item): item is Breakdown => item !== null);
+	if (present.length === 0) return null;
+	if (phone) {
+		const chosen = present.find((item) => item.key === by) ?? (present[0] as Breakdown);
+		return (
+			<InsightPanel
+				title={
+					<Select value={chosen.key} onValueChange={onBy}>
+						<SelectTrigger
+							size="sm"
+							aria-label="Fordel etter"
+							className="h-8 border-0 px-0 font-semibold shadow-none"
+						>
+							<SelectValue />
+						</SelectTrigger>
+						<SelectContent>
+							{present.map((item) => (
+								<SelectItem key={item.key} value={item.key}>
+									{item.title}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+				}
+				acts={chosen.acts}
+				keepActs={chosen.keepActs}
+				legend={chosen.legend}
+				table={chosen.table}
+			>
+				{chosen.body}
+			</InsightPanel>
+		);
+	}
+	return (
+		<div className={cn("grid grid-cols-2 gap-4")}>
+			{present.map((item) => (
+				<InsightPanel
+					key={item.key}
+					title={item.title}
+					acts={item.acts}
+					keepActs={item.keepActs}
+					legend={item.legend}
+					table={item.table}
+				>
+					{item.body}
+				</InsightPanel>
+			))}
+		</div>
+	);
+}

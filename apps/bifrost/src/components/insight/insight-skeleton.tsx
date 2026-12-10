@@ -1,0 +1,46 @@
+import { Skeleton } from "@workspace/ui/components/skeleton";
+
+const ROW_WIDTHS = [72, 55, 90, 63, 80];
+
+function BarsSkeleton({ rows }: Readonly<{ rows: number }>) {
+	return (
+		<section className="bg-card min-w-0 rounded-lg border">
+			<div className="px-4 pt-3.5 pb-2">
+				<Skeleton className="h-3.5 w-[45%]" />
+			</div>
+			<div className="pb-2.5">
+				{ROW_WIDTHS.slice(0, rows).map((width) => (
+					<div
+						key={width}
+						className="grid grid-cols-[minmax(0,190px)_1fr_52px] items-center gap-3 px-4 py-1.5 max-md:grid-cols-[minmax(0,1fr)_92px_44px]"
+					>
+						<Skeleton className="h-3" style={{ width: `${width}%` }} />
+						<Skeleton className="h-3" />
+						<Skeleton className="h-3" />
+					</div>
+				))}
+			</div>
+		</section>
+	);
+}
+
+export function InsightSkeleton() {
+	return (
+		<div className="grid gap-4 max-md:gap-3" aria-busy>
+			<section className="bg-card rounded-lg border">
+				<div className="px-4 pt-3.5 pb-2">
+					<Skeleton className="h-3.5 w-[22%]" />
+				</div>
+				<div className="p-3">
+					<Skeleton className="h-50 max-md:h-35" />
+				</div>
+			</section>
+			<div className="grid gap-4 max-md:gap-3 md:grid-cols-2">
+				<BarsSkeleton rows={5} />
+				<BarsSkeleton rows={3} />
+				<BarsSkeleton rows={4} />
+				<BarsSkeleton rows={4} />
+			</div>
+		</div>
+	);
+}

@@ -1,10 +1,9 @@
 import { Button } from "@workspace/ui/components/button";
-import { Plus, Tags } from "lucide-react";
+import { ChartColumn, Plus, Tags } from "lucide-react";
 import Link from "next/link";
 import { PRODUCT_ROUTES } from "@/components/products/product-routes";
 import { ProductsBreadcrumb } from "@/components/products/products-breadcrumb";
 import { ProductsTable } from "@/components/products/products-table";
-import { ProductStats } from "@/components/products/stats/product-stats";
 
 export default function Products() {
 	return (
@@ -16,6 +15,11 @@ export default function Products() {
 						<Tags className="size-4" /> Merk arrangementer
 					</Link>
 				</Button>
+				<Button asChild variant="outline">
+					<Link href="/insight?tab=inntekter">
+						<ChartColumn className="size-4" /> Inntekter i Innsikt
+					</Link>
+				</Button>
 				<Button asChild>
 					<Link href={PRODUCT_ROUTES.new}>
 						<Plus className="size-4" /> Legg til et nytt produkt
@@ -23,9 +27,6 @@ export default function Products() {
 				</Button>
 			</div>
 			<ProductsTable />
-			<div className="mt-10">
-				<ProductStats />
-			</div>
 		</>
 	);
 }

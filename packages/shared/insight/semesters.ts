@@ -1,0 +1,83 @@
+import { TZDate } from "@date-fns/tz";
+import {
+	DAY_MS,
+	type EventSemester,
+	eventSemesterOf,
+	eventSemesterRange,
+	OSLO_TIME_ZONE,
+} from "../time";
+
+export type InsightSemester = { semester: EventSemester; year: number };
+export type SemesterScope = InsightSemester | "all";
+export type SeasonFilter = "all" | EventSemester;
+
+export const FIRST_INSIGHT_SEMESTER: InsightSemester = { semester: "vår", year: 2024 };
+export const FIRST_INSIGHT_START = eventSemesterRange("vår", 2024).start;
+
+const SEASON_LETTERS: Record<EventSemester, string> = { vår: "V", høst: "H" };
+const SEASON_NAMES: Record<EventSemester, string> = { vår: "Våren", høst: "Høsten" };
+
+export function semesterCode({ semester, year }: InsightSemester) {
+	return `${SEASON_LETTERS[semester]}${String(year).slice(-2)}`;
+}
+
+export function semesterName({ semester, year }: InsightSemester) {
+	return `${SEASON_NAMES[semester]} ${year}`;
+}
+
+export function parseSemesterCode(code: string | null | undefined): InsightSemester | null {
+	const match = /^([VH])(\d{2})$/.exec(code ?? "");
+	if (!match) return null;
+	const found: InsightSemester = {
+		semester: match[1] === "V" ? "vår" : "høst",
+		year: 2000 + Number(match[2]),
+	};
+	return found.year >= FIRST_INSIGHT_SEMESTER.year ? found : null;
+}
+
+export function sameSemester(a: InsightSemester, b: InsightSemester) {
+	return a.semester === b.semester && a.year === b.year;
+}
+
+function semesterOrder({ semester, year }: InsightSemester) {
+	return year * 2 + (semester === "høst" ? 1 : 0);
+}
+
+export function nextSemester({ semester, year }: InsightSemester): InsightSemester {
+	return semester === "vår" ? { semester: "høst", year } : { semester: "vår", year: year + 1 };
+}
+
+export function insightSemesters(now: number): InsightSemester[] {
+	const open = eventSemesterOf(now);
+	const semesters: InsightSemester[] = [];
+	let current = FIRST_INSIGHT_SEMESTER;
+	while (semesterOrder(current) <= semesterOrder(open)) {
+		semesters.push(current);
+		current = nextSemester(current);
+	}
+	return semesters;
+}
+
+export function insightSemesterOf(timestamp: number): InsightSemester | null {
+	const found = eventSemesterOf(timestamp);
+	return found.year < FIRST_INSIGHT_SEMESTER.year ? null : found;
+}
+
+export function sameDateLastYear(now: number) {
+	const date = new TZDate(now, OSLO_TIME_ZONE);
+	date.setFullYear(date.getFullYear() - 1);
+	return date.getTime();
+}
+
+export function inSeason(semester: InsightSemester, season: SeasonFilter) {
+	return season === "all" || semester.semester === season;
+}
+
+export function parseSeason(value: string | null | undefined): SeasonFilter {
+	if (value === "høst" || value === "vår") return value;
+	return "all";
+}
+
+export function weekInSemester(start: number, semesterStart: number) {
+	return Math.floor((start - semesterStart) / (7 * DAY_MS)) + 1;
+}

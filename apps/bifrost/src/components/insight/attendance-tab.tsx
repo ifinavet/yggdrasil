@@ -1,0 +1,249 @@
+"use client";
+
+import { api } from "@workspace/backend/convex/api";
+import {
+	attendanceByEventBucket,
+	attendanceOf,
+	type BarRow,
+	eventsInScope,
+	filterProduct,
+	foodBuckets,
+	gotSeatBars,
+	type InsightEvent,
+	lastYearValue,
+	leadBars,
+	productBuckets,
+	ratio,
+	reminderBars,
+	sameSemester,
+	semesterCode,
+	semesterPoints,
+	semesterStartsOf,
+	WEEK_LABELS,
+	weekBucketOf,
+} from "@workspace/shared/insight";
+import { useQuery } from "convex/react";
+import Link from "next/link";
+import { INSIGHT_ACCENT_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
+import {
+	BarTable,
+	type Breakdown,
+	Breakdowns,
+	barBreakdown,
+	ReminderRows,
+	ReminderTable,
+	RowShell,
+	Rows,
+	Track,
+} from "./bars";
+import { FilterSelect } from "./filter-select";
+import { axisRange, formatNumber, formatPercent, percentValues } from "./format";
+import { trendColumns, useInsight } from "./insight-context";
+import { useSeasonActs } from "./season-acts";
+import { TipMuted } from "./tooltip";
+import { TrendPanel } from "./trend-chart";
+
+function foodActs(
+	events: readonly InsightEvent[],
+	product: string | null,
+	onChange: (value: string | null) => void,
+) {
+	return (
+		<FilterSelect
+			label="Produkt"
+			value={product}
+			options={[
+				{ value: null, label: "Alle produkter" },
+				...productBuckets(events).labels.map((label) => ({ value: label, label })),
+			]}
+			onChange={onChange}
+		/>
+	);
+}
+
+function RepeatRows({ repeat, repeaters }: Readonly<{ repeat: number; repeaters: number }>) {
+	return (
+		<Rows>
+			{[
+				{
+					label: "«Ikke møtt»",
+					value: repeat,
+					tip: `${formatPercent(repeat)} av «Ikke møtt» gjaldt studenter som også hadde «Ikke møtt» tidligere i semesteret`,
+				},
+				{
+					label: "Alle plasser",
+					value: repeaters,
+					tip: `${formatPercent(repeaters)} av alle plasser gikk til de samme studentene`,
+				},
+			].map((row) => (
+				<RowShell
+					key={row.label}
+					label={row.label}
+					value={formatPercent(row.value)}
+					tip={<TipMuted>{row.tip}</TipMuted>}
+				>
+					<Track width={row.value} height={14} color={INSIGHT_ACCENT_COLOR} />
+				</RowShell>
+			))}
+		</Rows>
+	);
+}
+
+export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEvent[] }>) {
+	const { now, semesters, scope, season, open, params } = useInsight();
+	const seasonActs = useSeasonActs();
+	const detail = useQuery(api.engagement.insight.attendanceDetail, { now });
+	const product = params.get("foodProduct");
+
+	const points = semesterPoints(events, semesters, attendanceOf);
+	const lastYear = lastYearValue(events, now, attendanceOf);
+	const rates = points.map((point) => point.value.rate);
+	const range = axisRange(percentValues(rates), { ceiling: 100 });
+	const trend = {
+		columns: trendColumns(semesters),
+		series: [
+			{
+				key: "attendance",
+				name: "Oppmøte",
+				color: PRIMARY_SERIES_COLOR,
+				values: percentValues(rates),
+			},
+		],
+		bases: points.map(({ value }) =>
+			value.held === 0
+				? null
+				: `${value.eligible} av ${value.held} arrangementer med fullt registrert oppmøte, ${formatNumber(value.seats)} plasser`,
+		),
+		lastYear:
+			lastYear?.value.rate === null || lastYear === null
+				? null
+				: { value: lastYear.value.rate * 100, name: lastYear.semester.year.toString() },
+	};
+
+	const scoped = eventsInScope(events, scope);
+	const starts = semesterStartsOf(events);
+	const average = attendanceOf(scoped).rate;
+	const common = { average, what: "møtte opp" };
+	const products = productBuckets(scoped.filter((event) => event.fullyRecorded));
+	const foodEvents = filterProduct(scoped, product);
+	const foods = foodBuckets(foodEvents.filter((event) => event.fullyRecorded));
+
+	const repeatRows = (detail?.repeat ?? []).filter(
+		(entry) => scope === "all" || entry.code === semesterCode(scope),
+	);
+	const repeatTotals = repeatRows.reduce(
+		(total, entry) => ({
+			noShows: total.noShows + entry.noShows,
+			repeats: total.repeats + entry.repeats,
+			seats: total.seats + entry.seats,
+			repeaterSeats: total.repeaterSeats + entry.repeaterSeats,
+		}),
+		{ noShows: 0, repeats: 0, seats: 0, repeaterSeats: 0 },
+	);
+	const repeatShare = ratio(repeatTotals.repeats, repeatTotals.noShows);
+	const repeaterShare = ratio(repeatTotals.repeaterSeats, repeatTotals.seats);
+	const kullRows: BarRow[] =
+		scope !== "all" && sameSemester(scope, open)
+			? (detail?.kull ?? []).map((entry) => ({
+					label: entry.label,
+					value: ratio(entry.attended, entry.seats),
+					seats: entry.seats,
+					events: entry.events,
+				}))
+			: [];
+
+	const items: (Breakdown | null)[] = [
+		barBreakdown(
+			"ventetid",
+			"Hvor lenge før arrangementet de fikk plass",
+			leadBars(scoped),
+			common,
+		),
+		barBreakdown("vei", "Hvordan de fikk plass", gotSeatBars(scoped), common),
+		(() => {
+			const rows = reminderBars(scoped);
+			if (rows.length === 0) return null;
+			return {
+				key: "paminnelse",
+				title: "Påminnelse 2 dager før",
+				body: <ReminderRows rows={rows} />,
+				table: <ReminderTable rows={rows} />,
+				legend: [
+					{ name: "Møtte opp", color: PRIMARY_SERIES_COLOR },
+					{ name: "Meldte seg av etterpå", color: INSIGHT_ACCENT_COLOR },
+				],
+			} satisfies Breakdown;
+		})(),
+		barBreakdown(
+			"uke",
+			"Uke i semesteret",
+			attendanceByEventBucket(scoped, WEEK_LABELS, (event) => weekBucketOf(event, starts)),
+			common,
+		),
+		barBreakdown(
+			"produkt",
+			"Produkt",
+			attendanceByEventBucket(scoped, products.labels, products.bucketOf),
+			common,
+		),
+		barBreakdown("kull", "Kull", kullRows, common),
+		barBreakdown("mat", "Mat", attendanceByEventBucket(foodEvents, foods.labels, foods.bucketOf), {
+			...common,
+			average: attendanceOf(foodEvents).rate,
+			acts: foodActs(scoped, product, (value) => params.update({ foodProduct: value })),
+			keepActs: product !== null,
+		}),
+		repeatShare === null || repeaterShare === null
+			? null
+			: {
+					key: "gjentatt",
+					title: "Ikke møtt flere ganger",
+					body: <RepeatRows repeat={repeatShare} repeaters={repeaterShare} />,
+					table: barTable([
+						{
+							label: "«Ikke møtt» fra studenter med tidligere «Ikke møtt»",
+							value: repeatShare,
+							seats: repeatTotals.noShows,
+							events: repeatRows.length,
+						},
+						{
+							label: "Plasser til de samme studentene",
+							value: repeaterShare,
+							seats: repeatTotals.seats,
+							events: repeatRows.length,
+						},
+					]),
+					acts: (
+						<Link
+							className="text-primary hover:underline"
+							href={params.hrefWith({ tab: "studenter" })}
+						>
+							Vis i Studenter
+						</Link>
+					),
+					keepActs: false,
+				},
+	];
+
+	return (
+		<>
+			<TrendPanel
+				title="Oppmøte per semester"
+				data={trend}
+				min={range.min}
+				max={range.max}
+				format={(value) => `${Math.round(value)} %`}
+				selectedCode={scope === "all" ? null : semesterCode(scope)}
+				season={season}
+				height={230}
+				lastYearLabel="Samme dato i fjor"
+				{...seasonActs}
+			/>
+			<Breakdowns items={items} by={params.get("by")} onBy={(by) => params.update({ by })} />
+		</>
+	);
+}
+
+function barTable(rows: readonly BarRow[]) {
+	return <BarTable title="Gruppe" rows={rows} />;
+}

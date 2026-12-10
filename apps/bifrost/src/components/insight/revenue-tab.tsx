@@ -1,0 +1,295 @@
+"use client";
+
+import type { api } from "@workspace/backend/convex/api";
+import {
+	insightSemesterOf,
+	sameDateLastYear,
+	sameSemester,
+	semesterCode,
+	semesterName,
+} from "@workspace/shared/insight";
+import { eventSemesterOf } from "@workspace/shared/time";
+import type { FunctionReturnType } from "convex/server";
+import Link from "next/link";
+import {
+	INSIGHT_ACCENT_COLOR,
+	INSIGHT_LIGHT_COLOR,
+	PRIMARY_SERIES_COLOR,
+} from "@/components/common/chart-colors";
+import { type Breakdown, Breakdowns, RowShell, Rows } from "./bars";
+import { formatKroner, formatNumber, niceCeiling } from "./format";
+import { trendColumns, useInsight } from "./insight-context";
+import { DataTable } from "./insight-panel";
+import { useSeasonActs } from "./season-acts";
+import { TipMuted, useTip } from "./tooltip";
+import { TrendPanel } from "./trend-chart";
+
+type RevenueData = FunctionReturnType<typeof api.engagement.insight.revenue>;
+type SaleRow = RevenueData["rows"][number];
+
+function totalOf(rows: readonly SaleRow[]) {
+	return rows.reduce((total, row) => total + row.ore, 0);
+}
+
+function byProduct(rows: readonly SaleRow[]) {
+	const products = new Map<string, { ore: number; quantity: number }>();
+	for (const row of rows) {
+		const current = products.get(row.product) ?? { ore: 0, quantity: 0 };
+		products.set(row.product, {
+			ore: current.ore + row.ore,
+			quantity: current.quantity + row.quantity,
+		});
+	}
+	return products;
+}
+
+function signed(ore: number) {
+	return `${ore > 0 ? "+" : ore < 0 ? "−" : ""}${formatKroner(Math.abs(ore))}`;
+}
+
+function Budget({ budget }: Readonly<{ budget: RevenueData["budget"] }>) {
+	const tip = useTip();
+	const high = budget.offerHighOre - budget.offerLowOre;
+	const total = budget.confirmedOre + budget.offerHighOre;
+	const scale = (ore: number) => `${(ore / Math.max(1, total)) * 100}%`;
+	const range = (low: number, upper: number) =>
+		low === upper ? formatKroner(low) : `${formatKroner(low)} til ${formatKroner(upper)}`;
+	return (
+		<div className="px-4 pt-3.5 pb-4.5">
+			<div className="flex h-5.5 gap-0.5">
+				<i
+					className="block rounded-l-[3px] outline-none"
+					style={{ width: scale(budget.confirmedOre), background: PRIMARY_SERIES_COLOR }}
+					{...tip(
+						<div>
+							<b className="font-semibold">Bekreftet: {formatKroner(budget.confirmedOre)}</b>
+							<div>
+								{budget.confirmedEvents} arrangementer og {budget.confirmedListings}{" "}
+								stillingsannonser
+							</div>
+						</div>,
+					)}
+				/>
+				<i
+					className="block outline-none"
+					style={{ width: scale(budget.offerLowOre), background: INSIGHT_LIGHT_COLOR }}
+					{...tip(
+						<div>
+							<b className="font-semibold">
+								Tilbud uten svar: minst {formatKroner(budget.offerLowOre)}
+							</b>
+							<div>
+								{budget.offers} tilbud på datoer som fortsatt er ledige, til dagens listepris
+							</div>
+						</div>,
+					)}
+				/>
+				{high > 0 && (
+					<i
+						className="block rounded-r-[3px] outline-none"
+						style={{
+							width: scale(high),
+							background: `repeating-linear-gradient(45deg, ${INSIGHT_LIGHT_COLOR} 0 2px, var(--card) 2px 6px)`,
+						}}
+						{...tip(
+							<div>
+								<b className="font-semibold">Opptil {formatKroner(high)} til</b>
+								<div>Tilbud med ulik pris konkurrerer om {budget.competingDates.join(", ")}</div>
+							</div>,
+						)}
+					/>
+				)}
+			</div>
+			<div className="mt-2 flex justify-between gap-3 tabular-nums">
+				<span>{formatKroner(budget.confirmedOre)}</span>
+				<span>+{range(budget.offerLowOre, budget.offerHighOre)}</span>
+				<b className="ml-auto font-semibold">
+					{range(
+						budget.confirmedOre + budget.offerLowOre,
+						budget.confirmedOre + budget.offerHighOre,
+					)}
+				</b>
+			</div>
+		</div>
+	);
+}
+
+export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
+	const { now, semesters, scope, season, open, params } = useInsight();
+	const seasonActs = useSeasonActs();
+	const columns = trendColumns(semesters);
+	const lastYearCutoff = sameDateLastYear(now);
+	const lastYearSemester = insightSemesterOf(lastYearCutoff);
+	const perCode = new Map<string, number>();
+	for (const row of data.rows) perCode.set(row.code, (perCode.get(row.code) ?? 0) + row.ore);
+	const lastYearOre = lastYearSemester
+		? totalOf(
+				data.rows.filter(
+					(row) => row.code === semesterCode(lastYearSemester) && row.soldAt <= lastYearCutoff,
+				),
+			)
+		: null;
+	const values = columns.map((column) => (perCode.get(column.code) ?? 0) / 100);
+	const trend = {
+		columns,
+		series: [
+			{ key: "revenue", name: "Inntekt til listepris", color: PRIMARY_SERIES_COLOR, values },
+		],
+		lastYear:
+			lastYearOre === null
+				? null
+				: {
+						value: lastYearOre / 100,
+						name: lastYearSemester ? semesterCode(lastYearSemester) : "",
+					},
+	};
+
+	const compared = scope === "all" ? open : scope;
+	const comparedIsOpen = sameSemester(compared, eventSemesterOf(now));
+	const previous = { semester: compared.semester, year: compared.year - 1 };
+	const currentRows = data.rows.filter(
+		(row) => row.code === semesterCode(compared) && (!comparedIsOpen || row.soldAt <= now),
+	);
+	const previousRows = data.rows.filter(
+		(row) =>
+			row.code === semesterCode(previous) && (!comparedIsOpen || row.soldAt <= lastYearCutoff),
+	);
+	const currentProducts = byProduct(currentRows);
+	const previousProducts = byProduct(previousRows);
+	const changeRows = [...new Set([...currentProducts.keys(), ...previousProducts.keys()])]
+		.map((product) => ({
+			product,
+			change: (currentProducts.get(product)?.ore ?? 0) - (previousProducts.get(product)?.ore ?? 0),
+			current: currentProducts.get(product)?.quantity ?? 0,
+			earlier: previousProducts.get(product)?.quantity ?? 0,
+		}))
+		.filter((row) => row.change !== 0 || row.current !== row.earlier)
+		.sort((a, b) => b.change - a.change);
+	const largest = Math.max(1, ...changeRows.map((row) => Math.abs(row.change)));
+
+	const change: Breakdown | null =
+		changeRows.length === 0
+			? null
+			: {
+					key: "endring",
+					title: comparedIsOpen
+						? "Endring fra i fjor til samme dato"
+						: `Endring fra ${semesterName(previous).toLowerCase()}`,
+					body: (
+						<Rows>
+							{changeRows.map((row) => (
+								<RowShell
+									key={row.product}
+									label={row.product}
+									value={`${row.change >= 0 ? "+" : "−"}${formatNumber(Math.abs(row.change) / 100 / 1000)} k`}
+									tip={
+										<div>
+											<b className="font-semibold">{row.product}</b>
+											<div>{signed(row.change)}</div>
+											<TipMuted>
+												{row.current} mot {row.earlier} solgt
+											</TipMuted>
+										</div>
+									}
+								>
+									<div className="relative h-3.5">
+										<div className="border-muted-foreground absolute -top-1 -bottom-1 left-1/2 border-l" />
+										<i
+											className={`absolute inset-y-0 ${row.change >= 0 ? "left-1/2 rounded-r-[3px]" : "right-1/2 rounded-l-[3px]"}`}
+											style={{
+												width: `${(Math.abs(row.change) / largest) * 50}%`,
+												background: row.change >= 0 ? PRIMARY_SERIES_COLOR : INSIGHT_ACCENT_COLOR,
+											}}
+										/>
+									</div>
+								</RowShell>
+							))}
+						</Rows>
+					),
+					table: (
+						<DataTable
+							head={[{ label: "Produkt" }, { label: "Endring", right: true }, { label: "Solgt" }]}
+							rows={[
+								...changeRows.map((row) => [
+									row.product,
+									signed(row.change),
+									`${row.current} mot ${row.earlier}`,
+								]),
+								[
+									"Sum",
+									signed(totalOf(currentRows) - totalOf(previousRows)),
+									`${formatKroner(totalOf(previousRows))} mot ${formatKroner(totalOf(currentRows))}`,
+								],
+							]}
+						/>
+					),
+				};
+
+	const { budget } = data;
+	const hasBudget = budget.confirmedOre + budget.offerHighOre > 0;
+	const budgetBreakdown: Breakdown | null = hasBudget
+		? {
+				key: "budsjett",
+				title: `${semesterName(budget.target)} så langt`,
+				body: <Budget budget={budget} />,
+				legend: [
+					{ name: "Bekreftet", color: PRIMARY_SERIES_COLOR },
+					{ name: "Tilbud uten svar", color: INSIGHT_LIGHT_COLOR },
+				],
+				acts: (
+					<Link className="text-primary hover:underline" href="/semesterplan">
+						Vis i Semesterplan
+					</Link>
+				),
+				table: (
+					<DataTable
+						head={[{ label: "Grunnlag" }, { label: "Verdi", right: true }]}
+						rows={[
+							["Bekreftet", formatKroner(budget.confirmedOre)],
+							[
+								"Tilbud uten svar på ledige datoer",
+								budget.offerLowOre === budget.offerHighOre
+									? formatKroner(budget.offerLowOre)
+									: `${formatKroner(budget.offerLowOre)} til ${formatKroner(budget.offerHighOre)}`,
+							],
+							[
+								"Samlet",
+								`${formatKroner(budget.confirmedOre + budget.offerLowOre)} til ${formatKroner(budget.confirmedOre + budget.offerHighOre)}`,
+							],
+						]}
+					/>
+				),
+			}
+		: null;
+
+	return (
+		<>
+			<TrendPanel
+				title="Inntekt eks. mva. per semester"
+				kind="bar"
+				data={trend}
+				max={niceCeiling(Math.max(1, ...values, trend.lastYear?.value ?? 0) * 1.15, 50_000)}
+				format={(value) => `${formatNumber(value)} kr`}
+				tickFormat={(value) => (value === 0 ? "0" : `${formatNumber(value / 1000)} 000`)}
+				selectedCode={scope === "all" ? null : semesterCode(scope)}
+				season={season}
+				height={220}
+				lastYearLabel="Samme dato i fjor"
+				acts={
+					<>
+						{seasonActs.acts}
+						<Link className="text-primary hover:underline" href="/invoicing">
+							Vis i Fakturaer
+						</Link>
+					</>
+				}
+				keepActs={seasonActs.keepActs}
+			/>
+			<Breakdowns
+				items={[change, budgetBreakdown]}
+				by={params.get("by")}
+				onBy={(by) => params.update({ by })}
+			/>
+		</>
+	);
+}

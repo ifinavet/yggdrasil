@@ -1,4 +1,5 @@
 import { STUDY_PROGRAMS } from "@workspace/shared/constants";
+import { insightSemesters } from "@workspace/shared/insight";
 import {
 	DAY_MS,
 	eventSemesterOf,
@@ -149,13 +150,9 @@ export const seedLocalEngagement = internalAction({
 		if (!foundation) return null;
 
 		const now = Date.now();
-		const current = eventSemesterOf(now);
-		const previous = eventSemesterOf(
-			eventSemesterRange(current.semester, current.year).start - DAY_MS,
-		);
-		const lastYear = eventSemesterOf(now - 365 * DAY_MS);
+		const seeded = insightSemesters(now);
 		let events = 0;
-		for (const [index, semester] of [lastYear, previous, current].entries()) {
+		for (const [index, semester] of seeded.entries()) {
 			const range = eventSemesterRange(semester.semester, semester.year);
 			const until = Math.min(range.end, now - DAY_MS);
 			for (let from = range.start, chunk = 0; from < until; from += 14 * DAY_MS, chunk++) {

@@ -45,13 +45,6 @@ crons.interval(
 );
 
 crons.interval(
-	"Build baseline checkpoints for the insight page",
-	{ minutes: 5 },
-	internal.engagement.checkpoints.buildCheckpoints,
-	{},
-);
-
-crons.interval(
 	"Backfill pace curves of past events",
 	{ minutes: 5 },
 	internal.engagement.curves.backfillCurves,

@@ -63,6 +63,24 @@ export const engagementSchema = {
 		.index("by_eventId", ["eventId"])
 		.index("by_eventStart", ["eventStart"]),
 
+	eventInsight: defineTable({
+		eventId: v.id("events"),
+		eventStart: v.number(),
+		fullyRecorded: v.boolean(),
+		lead: v.array(v.number()),
+		gotSeat: v.array(v.number()),
+		reminder: v.object({
+			group: v.number(),
+			held: v.number(),
+			kept: v.number(),
+			attended: v.number(),
+		}),
+		attendedUsers: v.array(v.id("users")),
+		noShowUsers: v.array(v.id("users")),
+	})
+		.index("by_eventId", ["eventId"])
+		.index("by_eventStart", ["eventStart"]),
+
 	eventCheckpoints: defineTable({ ...eventNumberFields, cutoff: v.number() })
 		.index("by_eventId_and_cutoff", ["eventId", "cutoff"])
 		.index("by_cutoff", ["cutoff"]),

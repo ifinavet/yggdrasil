@@ -8,7 +8,6 @@ import {
 	setupAdminAndEditor,
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
-import { audienceOf } from "./audience";
 
 const at = Date.parse;
 const product = {
@@ -97,57 +96,8 @@ describe("analytics history regressions", () => {
 				at: opens + 36000000,
 			});
 		});
-		const rows = await admin.query(api.engagement.companies.list, {
-			semester: "høst",
-			year: 2026,
-			now: opens + 86400000,
-		});
-		expect(rows[0]?.hoursToFull).toBeCloseTo(1 / 60);
 		const upcoming = await admin.query(api.engagement.queries.upcoming, { now: opens + 36001000 });
 		expect(upcoming.events[0]?.status).toEqual({ kind: "full", minutesToFull: 1 });
-	});
-
-	it("includes population cohorts with zero participation and their previous reach", async () => {
-		const { t } = await setupAdminAndEditor();
-		const u1 = await insertUser(t, "bachelor@example.test"),
-			u2 = await insertUser(t, "master@example.test");
-		const b = await insertStudent(t, u1._id, { degree: "Bachelor", year: 1 });
-		const m = await insertStudent(t, u2._id, { degree: "Master", year: 4 });
-		const [bs, ms] = await t.run(async (ctx) => [await ctx.db.get(b), await ctx.db.get(m)]);
-		if (!bs || !ms) throw new Error("Students not found");
-		const data = audienceOf([bs], [bs, ms], [bs, ms]);
-		expect(data.cohorts).toHaveLength(2);
-		expect(data.cohorts[1]).toMatchObject({
-			degree: "Master",
-			registrations: 0,
-			reach: 0,
-			previousReach: 1,
-			share: 0,
-			populationShare: 0.5,
-			change: -0.5,
-		});
-		const empty = audienceOf([], [bs, ms], [bs, ms]);
-		expect(empty.cohorts.every((row) => row.share === 0 && row.reach === 0)).toBe(true);
-		expect(data.cohorts[0]?.degree).toBe("Bachelor");
-	});
-
-	it("excludes signups after the previous-semester comparison cutoff", async () => {
-		const { t, admin, companyId } = await setupAdminAndEditor();
-		const now = at("2027-02-01T12:00Z");
-		const previous = await insertEvent(t, companyId, {
-			registrationOpens: at("2026-08-01T00:00Z"),
-			eventStart: at("2026-10-01T00:00Z"),
-		});
-		const current = await insertEvent(t, companyId, {
-			registrationOpens: at("2027-01-01T00:00Z"),
-			eventStart: at("2027-02-05T00:00Z"),
-		});
-		const user = await insertUser(t, "comparison@example.test");
-		await insertStudent(t, user._id, { year: 2 });
-		await insertRegistration(t, current, user._id, "registered", now - 1000);
-		await insertRegistration(t, previous, user._id, "registered", at("2026-09-30T00:00Z"));
-		const result = await admin.query(api.engagement.queries.semester, { now });
-		expect(result.audience.cohorts[0]?.previousReach).toBe(0);
 	});
 
 	it("excludes sponsor listing revenue and retains the original publication semester", async () => {

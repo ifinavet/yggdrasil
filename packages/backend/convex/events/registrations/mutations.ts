@@ -6,7 +6,6 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import { type MutationCtx, mutation } from "../../_generated/server";
 import { getCurrentUserOrThrow } from "../../auth/currentUser";
 import { isLocalDevelopment } from "../../auth/local";
-import { dropCheckpoints } from "../../engagement/checkpoints";
 import { logRegistrationChange, refreshTouched, type TouchedEvents } from "../../engagement/log";
 import { patchAttendanceStats } from "../../engagement/stats";
 import { inviteLateAttendee } from "../../feedback/delivery/campaigns";
@@ -149,7 +148,6 @@ export const updateAttendance = mutation({
 			attendanceTime: Date.now(),
 		});
 		await patchAttendanceStats(ctx, registration, newStatus);
-		await dropCheckpoints(ctx, registration.eventId);
 		await inviteLateAttendee(ctx, { ...registration, attendanceStatus: newStatus });
 
 		const previousStatus = registration.attendanceStatus;
