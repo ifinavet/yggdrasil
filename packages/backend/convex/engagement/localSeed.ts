@@ -329,7 +329,10 @@ function frontLoadedTimes(
 	).sort((a, b) => a - b);
 }
 
-function attendanceStatusFor(roll: number, attendanceRate: number) {
+function attendanceStatusFor(
+	roll: number,
+	attendanceRate: number,
+): NonNullable<Doc<"registrations">["attendanceStatus"]> {
 	if (roll < attendanceRate) return "confirmed";
 	if (roll < attendanceRate + 0.06) return "late";
 	return "no_show";
@@ -346,20 +349,28 @@ async function registerPeople(
 	},
 	people: Registrant[],
 ) {
-	for (const [index, { userId, at }] of people.entries()) {
-		const status = index < event.registeredCount ? "registered" : "waitlist";
-		const registrationId = await register(ctx, event.eventId, { userId, at }, status);
-		if (status !== "registered") continue;
-		const registration = await ctx.db.get(registrationId);
-		if (!registration) continue;
-		await markAttendance(
-			ctx,
-			registration,
-			attendanceStatusFor(random.next(), event.attendanceRate),
-			undefined,
-			event.eventStart + Math.floor(random.next() * 20) * MINUTE_MS,
-		);
-	}
+	const registrants = people.map((person, index) => {
+		if (index >= event.registeredCount) return { person, attendance: undefined };
+		const status = attendanceStatusFor(random.next(), event.attendanceRate);
+		const at = event.eventStart + Math.floor(random.next() * 20) * MINUTE_MS;
+		return { person, attendance: { status, at } };
+	});
+	await Promise.all(
+		registrants.map(async ({ person, attendance }) => {
+			if (!attendance) {
+				await register(ctx, event.eventId, person, "waitlist");
+				return;
+			}
+			const registrationId = await register(ctx, event.eventId, person, "registered");
+			await markAttendance(
+				ctx,
+				{ _id: registrationId, eventId: event.eventId, userId: person.userId },
+				attendance.status,
+				undefined,
+				attendance.at,
+			);
+		}),
+	);
 }
 
 async function insertLateLeavers(
