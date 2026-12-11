@@ -144,7 +144,7 @@ async function removeStudentProfiles(ctx: MutationCtx, userId: Id<"users">): Pro
 	for (const profile of profiles) {
 		const points = await ctx.db
 			.query("points")
-			.withIndex("by_studentId", (q) => q.eq("studentId", profile._id))
+			.withIndex("by_studentId_removedAt", (q) => q.eq("studentId", profile._id))
 			.collect();
 
 		await Promise.all(points.map((point) => ctx.db.delete(point._id)));

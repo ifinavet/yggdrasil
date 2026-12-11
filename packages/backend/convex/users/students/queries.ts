@@ -58,7 +58,10 @@ export const getAllWithPoints = query({
 	handler: async (ctx) => {
 		await requireRole(ctx, adminRoles);
 
-		const points = await ctx.db.query("points").collect();
+		const points = await ctx.db
+			.query("points")
+			.withIndex("by_removedAt", (q) => q.eq("removedAt", undefined))
+			.collect();
 		const students = new Map<Id<"students">, Doc<"points">[]>();
 
 		for (const point of points) {

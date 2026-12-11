@@ -10,7 +10,7 @@ import { dropCheckpoints } from "../../engagement/checkpoints";
 import { logRegistrationChange, refreshTouched, type TouchedEvents } from "../../engagement/log";
 import { patchAttendanceStats } from "../../engagement/stats";
 import { inviteLateAttendee } from "../../feedback/delivery/campaigns";
-import { givePoints } from "../../points/mutations";
+import { givePoints, softDeletePoints } from "../../points/mutations";
 import {
 	countRegistrationsWithStatus,
 	isEventOrganizerOrAdmin,
@@ -173,7 +173,9 @@ export const updateAttendance = mutation({
 		const severity = ATTENDANCE_POINTS[newStatus];
 		const previousPoints = await ctx.db
 			.query("points")
-			.withIndex("by_registrationId", (q) => q.eq("registrationId", id))
+			.withIndex("by_registrationId_removedAt", (q) =>
+				q.eq("registrationId", id).eq("removedAt", undefined),
+			)
 			.take(10);
 		if (
 			previousPoints.length === 0 &&
@@ -182,7 +184,9 @@ export const updateAttendance = mutation({
 			const legacyReason = attendancePointsReason(previousStatus, event?.title);
 			const studentPoints = await ctx.db
 				.query("points")
-				.withIndex("by_studentId", (q) => q.eq("studentId", student._id))
+				.withIndex("by_studentId_removedAt", (q) =>
+					q.eq("studentId", student._id).eq("removedAt", undefined),
+				)
 				.take(100);
 			const legacyPoint = studentPoints.find(
 				(point) =>
@@ -193,7 +197,7 @@ export const updateAttendance = mutation({
 			if (legacyPoint) previousPoints.push(legacyPoint);
 		}
 		if (totalPoints(previousPoints) === severity) return;
-		await Promise.all(previousPoints.map((point) => ctx.db.delete(point._id)));
+		await softDeletePoints(ctx, previousPoints, "attendance_corrected", user._id);
 
 		const studentWasEmailedAboutRemovedPoint = previousPoints.some(
 			(point) => point._creationTime + DAY_MS <= Date.now(),

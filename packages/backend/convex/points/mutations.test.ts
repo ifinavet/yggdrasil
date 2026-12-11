@@ -3,15 +3,18 @@ import {
 	asUser,
 	DAY_IN_MS,
 	givePointsTo,
+	HOUR_IN_MS,
 	insertStudent,
 	insertUser,
 	pointEmailsAfterDelay,
 	pointsFor,
 	refusalMessageFrom,
+	removedPointsFor,
 	scheduledRecipientsOf,
 	setupAdminAndEditor,
 } from "../../test/fixtures";
-import { api } from "../_generated/api";
+import { api, internal } from "../_generated/api";
+import { POINT_LIFETIME_MS } from "./lifetime";
 
 const mutations = api.points.mutations;
 const manualPoint = { reason: "Manuell prikk", severity: 1 };
@@ -97,6 +100,42 @@ describe("remove", () => {
 		expect(await scheduledRecipientsOf(t, "sendTooManyPointsEmail")).toEqual([]);
 	});
 
+	it("keeps the row with who removed it, when and why", async () => {
+		const { t, admin, studentId } = await scenario();
+		const pointId = await givePointsTo(t, studentId, 2);
+		const adminUser = await t.run((ctx) =>
+			ctx.db
+				.query("users")
+				.filter((q) => q.eq(q.field("email"), "admin@example.test"))
+				.unique(),
+		);
+
+		await admin.mutation(mutations.remove, { id: pointId });
+
+		expect(await pointsFor(t, studentId)).toEqual([]);
+		expect(await removedPointsFor(t, studentId)).toMatchObject([
+			{
+				_id: pointId,
+				severity: 2,
+				removalReason: "removed_by_admin",
+				removedBy: adminUser?._id,
+				removedAt: expect.any(Number),
+			},
+		]);
+	});
+
+	it("leaves the first removal untouched when the point is removed again", async () => {
+		const { t, admin, studentId } = await scenario();
+		const pointId = await givePointsTo(t, studentId, 2);
+		await admin.mutation(mutations.remove, { id: pointId });
+		const [first] = await removedPointsFor(t, studentId);
+
+		vi.advanceTimersByTime(HOUR_IN_MS);
+		await admin.mutation(mutations.remove, { id: pointId });
+
+		expect(await removedPointsFor(t, studentId)).toEqual([first]);
+	});
+
 	it("refuses a caller who is not an admin", async () => {
 		const { t, editor, studentId } = await scenario();
 		const pointId = await givePointsTo(t, studentId, 1);
@@ -105,5 +144,65 @@ describe("remove", () => {
 
 		expect(message).toContain("Unauthorized");
 		expect(await pointsFor(t, studentId)).toHaveLength(1);
+		expect(await removedPointsFor(t, studentId)).toEqual([]);
+	});
+
+	it("refuses a student removing their own point", async () => {
+		const { t, student, studentId } = await scenario();
+		const pointId = await givePointsTo(t, studentId, 1);
+
+		const message = await refusalMessageFrom(student.mutation(mutations.remove, { id: pointId }));
+
+		expect(message).toContain("Unauthorized");
+		expect(await removedPointsFor(t, studentId)).toEqual([]);
+	});
+});
+
+describe("sendPointEmails", () => {
+	it("sends nothing for a point that was removed", async () => {
+		const { t, admin, studentId } = await scenario();
+		const pointId = await givePointsTo(t, studentId, 3);
+		await admin.mutation(mutations.remove, { id: pointId });
+
+		await t.mutation(internal.points.mutations.sendPointEmails, { pointId });
+
+		expect(await scheduledRecipientsOf(t, "sendGottenPointsEmail")).toEqual([]);
+		expect(await scheduledRecipientsOf(t, "sendTooManyPointsEmail")).toEqual([]);
+	});
+
+	it("leaves removed points out of the strike limit", async () => {
+		const { t, admin, studentId } = await scenario();
+		const removedId = await givePointsTo(t, studentId, 3);
+		await admin.mutation(mutations.remove, { id: removedId });
+		const activeId = await givePointsTo(t, studentId, 1);
+
+		await t.mutation(internal.points.mutations.sendPointEmails, { pointId: activeId });
+
+		expect(await scheduledRecipientsOf(t, "sendGottenPointsEmail")).toEqual([
+			"student@example.com",
+		]);
+		expect(await scheduledRecipientsOf(t, "sendTooManyPointsEmail")).toEqual([]);
+	});
+});
+
+describe("checkIfAnyPointsShouldBeRemoved", () => {
+	it("soft deletes expired points once and leaves fresh ones active", async () => {
+		const { t, studentId } = await scenario();
+		const expiredId = await givePointsTo(t, studentId, 1);
+		vi.advanceTimersByTime(POINT_LIFETIME_MS + HOUR_IN_MS);
+		const freshId = await givePointsTo(t, studentId, 1);
+
+		await t.mutation(internal.points.mutations.checkIfAnyPointsShouldBeRemoved, {});
+		const [removed] = await removedPointsFor(t, studentId);
+		vi.advanceTimersByTime(HOUR_IN_MS);
+		await t.mutation(internal.points.mutations.checkIfAnyPointsShouldBeRemoved, {});
+
+		expect((await pointsFor(t, studentId)).map(({ _id }) => _id)).toEqual([freshId]);
+		expect(await removedPointsFor(t, studentId)).toEqual([removed]);
+		expect(removed).toMatchObject({
+			_id: expiredId,
+			removalReason: "expired",
+		});
+		expect(removed).not.toHaveProperty("removedBy");
 	});
 });

@@ -282,9 +282,24 @@ export async function pointsFor(
 	return await t.run((ctx) =>
 		ctx.db
 			.query("points")
-			.withIndex("by_studentId", (q) => q.eq("studentId", studentId))
+			.withIndex("by_studentId_removedAt", (q) =>
+				q.eq("studentId", studentId).eq("removedAt", undefined),
+			)
 			.collect(),
 	);
+}
+
+export async function removedPointsFor(
+	t: TestBackend,
+	studentId: Id<"students">,
+): Promise<Doc<"points">[]> {
+	const points = await t.run((ctx) =>
+		ctx.db
+			.query("points")
+			.withIndex("by_studentId_removedAt", (q) => q.eq("studentId", studentId))
+			.collect(),
+	);
+	return points.filter((point) => point.removedAt !== undefined);
 }
 
 export async function totalPointsFor(t: TestBackend, studentId: Id<"students">): Promise<number> {
