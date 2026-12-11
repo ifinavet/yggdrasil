@@ -1,10 +1,10 @@
 "use client";
 
-import type { api } from "@workspace/backend/convex/api";
 import {
 	comebackOf,
 	companyKindOf,
 	demandOf,
+	eventsInScope,
 	type InsightEvent,
 	insightSemesterOf,
 	lastYearValue,
@@ -14,7 +14,6 @@ import {
 	semesterPoints,
 } from "@workspace/shared/insight";
 import { formatCount, formatNokFromOre } from "@workspace/shared/products";
-import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import { Fragment } from "react";
 import {
@@ -23,6 +22,13 @@ import {
 	MUTED_SERIES_COLOR,
 	PRIMARY_SERIES_COLOR,
 } from "@/components/common/chart-colors";
+import { CompanyMap, CompanyTenure, RevenueByCompany } from "./company-portfolio";
+import {
+	averageRating,
+	type CompaniesData,
+	type CompanyStats,
+	collectCompanyStats,
+} from "./company-stats";
 import { FilterSelect } from "./filter-select";
 import { formatRating, formatShare, niceCeiling } from "./format";
 import { trendColumns, useInsight } from "./insight-context";
@@ -31,19 +37,26 @@ import { useSeasonActs } from "./season-acts";
 import { TipMuted, useTip } from "./tooltip";
 import { TrendPanel, TrendSvg } from "./trend-chart";
 
-const SORT_KEYS = ["demand", "events", "revenue", "satisfaction", "work", "last", "reach"] as const;
+const SORT_KEYS = [
+	"revenue",
+	"demand",
+	"events",
+	"attendance",
+	"listings",
+	"satisfaction",
+	"work",
+	"last",
+	"reach",
+] as const;
 type SortKey = (typeof SORT_KEYS)[number];
+const DEFAULT_SORT: SortKey = "revenue";
 
 function parseSort(value: string | null, hasProgram: boolean): SortKey {
-	const found = SORT_KEYS.find((key) => key === value) ?? "demand";
-	return found === "reach" && !hasProgram ? "demand" : found;
+	const found = SORT_KEYS.find((key) => key === value) ?? DEFAULT_SORT;
+	return found === "reach" && !hasProgram ? DEFAULT_SORT : found;
 }
 
-function averageOf(ratings: readonly number[]) {
-	const answers = ratings.reduce((total, count) => total + count, 0);
-	if (answers === 0) return null;
-	return ratings.reduce((total, count, index) => total + count * (index + 1), 0) / answers;
-}
+const STATUS_FILTERS = ["uten", "bekreftet"] as const;
 
 function SortHeader({
 	label,
@@ -62,7 +75,7 @@ function SortHeader({
 }>) {
 	return (
 		<th
-			className={`border-b px-4 py-2 font-normal ${right ? "text-right" : ""} ${hideOnPhone ? "max-md:hidden" : ""}`}
+			className={`border-b px-3 py-2 font-normal whitespace-nowrap ${right ? "text-right" : ""} ${hideOnPhone ? "max-md:hidden" : ""}`}
 			aria-sort={active ? (ascending ? "ascending" : "descending") : "none"}
 		>
 			<button
@@ -77,17 +90,21 @@ function SortHeader({
 	);
 }
 
-type CompaniesData = FunctionReturnType<typeof api.engagement.insight.companies>;
-type Candidate = CompaniesData["candidates"][number];
-
-const STATUS_LABELS: Record<Candidate["status"], string> = {
+const STATUS_LABELS: Record<CompanyStats["company"]["status"], string> = {
 	none: "Ingen søknad",
 	applied: "Søknad til behandling",
 	offer: "Tilbud sendt",
+	confirmed: "Bekreftet",
 	declined: "Takket nei",
 };
 
-const SPARK_WIDTH = 140;
+function statusLabel(company: CompanyStats["company"]) {
+	return company.mainSponsor && company.status === "none"
+		? "Hovedsponsor"
+		: STATUS_LABELS[company.status];
+}
+
+const SPARK_WIDTH = 110;
 const SPARK_HEIGHT = 34;
 const SPARK_PAD = 6;
 const SPARK_MIN_TOP = 150;
@@ -214,7 +231,7 @@ function WantToWork({ yes, answers }: Readonly<{ yes: number; answers: number }>
 
 function Satisfaction({ ratings }: Readonly<{ ratings: readonly number[] }>) {
 	const tip = useTip();
-	const average = averageOf(ratings);
+	const average = averageRating(ratings);
 	if (average === null) return <span className="text-muted-foreground">Ikke målt</span>;
 	const answers = ratings.reduce((total, count) => total + count, 0);
 	return (
@@ -256,6 +273,29 @@ function Reach({
 	);
 }
 
+function Attendance({ stats }: Readonly<{ stats: CompanyStats }>) {
+	const tip = useTip();
+	if (stats.attendance === null) return <span className="text-muted-foreground">Ikke målt</span>;
+	const seats = stats.own.reduce((total, event) => total + event.registered, 0);
+	return (
+		<span
+			className="outline-none"
+			{...tip(
+				<div>
+					<b className="font-semibold">{formatShare(stats.attendance)} møtte opp</b>
+					<div>
+						<TipMuted>
+							{formatCount(seats)} plasser på {formatCount(stats.events)} arrangementer
+						</TipMuted>
+					</div>
+				</div>,
+			)}
+		>
+			{formatShare(stats.attendance)}
+		</span>
+	);
+}
+
 export function CompaniesTab({
 	events,
 	data,
@@ -264,6 +304,8 @@ export function CompaniesTab({
 	const seasonActs = useSeasonActs();
 	const columns = trendColumns(semesters);
 	const codes = columns.map((column) => column.code);
+	const scopeCode = scope === "all" ? null : semesterCode(scope);
+	const selectedCode = scopeCode;
 
 	const companyCounts = (own: InsightEvent[]) => {
 		const kinds = new Map<string, number>();
@@ -309,16 +351,30 @@ export function CompaniesTab({
 		columns,
 		series: [
 			{
-				key: "comeback",
-				name: "Kom tilbake neste semester",
+				key: "next",
+				name: "Neste semester",
 				color: PRIMARY_SERIES_COLOR,
 				values: comebacks.map((entry) =>
-					entry === null ? null : (ratio(entry.returned, entry.companies) as number) * 100,
+					entry === null ? null : (ratio(entry.returned, entry.companies) ?? 0) * 100,
+				),
+			},
+			{
+				key: "year",
+				name: "Innen ett år",
+				color: INSIGHT_ACCENT_COLOR,
+				values: comebacks.map((entry) =>
+					entry?.returnedWithinYear == null
+						? null
+						: (ratio(entry.returnedWithinYear, entry.companies) ?? 0) * 100,
 				),
 			},
 		],
 		bases: comebacks.map((entry) =>
-			entry === null ? null : `${entry.returned} av ${entry.companies} bedrifter`,
+			entry === null
+				? null
+				: `${entry.returned} av ${entry.companies} bedrifter neste semester${
+						entry.returnedWithinYear === null ? "" : `, ${entry.returnedWithinYear} innen ett år`
+					}`,
 		),
 	};
 	const planByCode = new Map(data.plan.map((entry) => [entry.code, entry]));
@@ -360,40 +416,53 @@ export function CompaniesTab({
 		Math.max(1, ...data.plan.flatMap((entry) => [entry.applications, entry.dates])) * 1.15,
 		10,
 	);
+
+	const stats = collectCompanyStats(data, events, scopeCode);
+	const averageDemand = demandOf(eventsInScope(events, scope)).demand;
 	const program = params.get("program");
 	const population = data.programs.find((entry) => entry.program === program)?.population ?? 0;
+	const statusFilter = STATUS_FILTERS.find((value) => value === params.get("status")) ?? null;
 	const expanded = params.get("company");
 	const sort = parseSort(params.get("sort"), program !== null);
 	const ascending = params.get("dir") === "asc";
 	const sortBy = (key: SortKey) =>
 		params.update({
-			sort: key === sort && !ascending ? key : key === "demand" ? null : key,
+			sort: key === sort && !ascending ? key : key === DEFAULT_SORT ? null : key,
 			dir: key === sort && !ascending ? "asc" : null,
 		});
 	const openSemester = semesters.at(-1) ?? open;
+	const targetName = semesterName(data.target).toLowerCase();
 
-	const rows = data.candidates.map((candidate) => ({
-		candidate,
-		series: demandSeries(
-			events.filter((event) => event.companyId === candidate.companyId),
-			semesters,
-		),
-		reach:
-			program && candidate.reach.length > 0
-				? (candidate.reach.find(([name]) => name === program)?.[1] ?? 0)
-				: null,
-	}));
-	const latest = (series: readonly (number | null)[]) =>
-		series.filter((value) => value !== null).at(-1) ?? -1;
+	const rows = stats
+		.filter((entry) =>
+			statusFilter === "bekreftet"
+				? entry.company.status === "confirmed"
+				: statusFilter === "uten"
+					? entry.company.status !== "confirmed"
+					: true,
+		)
+		.map((entry) => ({
+			stats: entry,
+			series: demandSeries(
+				events.filter((event) => event.companyId === entry.company.companyId),
+				semesters,
+			),
+			reach:
+				program && entry.company.reach.length > 0
+					? (entry.company.reach.find(([name]) => name === program)?.[1] ?? 0)
+					: null,
+		}));
 	const sortKey = (row: (typeof rows)[number]): number => {
-		const { candidate } = row;
-		if (sort === "events") return candidate.events;
-		if (sort === "revenue") return candidate.revenueOre;
-		if (sort === "satisfaction") return averageOf(candidate.ratings) ?? -1;
-		if (sort === "work") return ratio(candidate.wantToWork.yes, candidate.wantToWork.answers) ?? -1;
-		if (sort === "last") return candidate.lastEvent;
+		const { stats: entry } = row;
+		if (sort === "events") return entry.events;
+		if (sort === "demand") return entry.demand ?? -1;
+		if (sort === "attendance") return entry.attendance ?? -1;
+		if (sort === "listings") return entry.listings;
+		if (sort === "satisfaction") return averageRating(entry.ratings) ?? -1;
+		if (sort === "work") return ratio(entry.yes, entry.answers) ?? -1;
+		if (sort === "last") return entry.lastEvent ?? 0;
 		if (sort === "reach") return ratio(row.reach ?? -1, population) ?? -1;
-		return latest(row.series);
+		return entry.revenueOre;
 	};
 	rows.sort((a, b) => (sortKey(b) - sortKey(a)) * (ascending ? -1 : 1));
 	const sparkMax = sparkTop(rows.flatMap((row) => row.series));
@@ -401,27 +470,29 @@ export function CompaniesTab({
 		{ name: "Etterspørsel per semester", color: PRIMARY_SERIES_COLOR, mark: "line" },
 		{ name: "100 %", color: MUTED_SERIES_COLOR, mark: "dashed" },
 	];
-	const live = rows.filter(({ candidate }) => candidate.status !== "declined");
-	const declined = rows.filter(({ candidate }) => candidate.status === "declined");
+	const columnCount = program ? 12 : 11;
+	const pick = (companyId: string) =>
+		params.update({ company: expanded === companyId ? null : companyId });
 
-	const detail = (candidate: Candidate, series: readonly (number | null)[]) => {
-		const own = events.filter((event) => event.companyId === candidate.companyId);
+	const detail = (entry: CompanyStats, series: readonly (number | null)[]) => {
+		const own = events.filter((event) => event.companyId === entry.company.companyId);
 		const productName = own.at(-1)?.product ?? null;
 		const peers = events.filter(
-			(event) => event.companyId !== candidate.companyId && event.product === productName,
+			(event) => event.companyId !== entry.company.companyId && event.product === productName,
 		);
 		const peerSeries = demandSeries(peers, semesters);
 		const shown = [...series, ...peerSeries].filter((value): value is number => value !== null);
+		const salesByCode = new Map(entry.company.sales.map((sale) => [sale.code, sale]));
 		return (
 			<tr>
-				<td colSpan={9} className="bg-muted/60 pt-1.5 pb-2">
+				<td colSpan={columnCount} className="bg-muted/60 pt-1.5 pb-2">
 					<div className="text-muted-foreground flex items-center gap-4 px-4 text-[12.5px]">
 						<span className="inline-flex items-center gap-1.5">
 							<i
 								className="inline-block w-3.5 border-t-2"
 								style={{ borderColor: PRIMARY_SERIES_COLOR }}
 							/>
-							{candidate.name}
+							{entry.company.name}
 						</span>
 						<span className="inline-flex items-center gap-1.5">
 							<i className="border-muted-foreground inline-block w-3.5 border-t-2" />
@@ -429,7 +500,7 @@ export function CompaniesTab({
 						</span>
 						<Link
 							className="text-primary ml-auto hover:underline"
-							href={`/companies/${candidate.companyId}`}
+							href={`/companies/${entry.company.companyId}`}
 						>
 							Åpne bedriften
 						</Link>
@@ -438,7 +509,12 @@ export function CompaniesTab({
 						data={{
 							columns,
 							series: [
-								{ key: "own", name: candidate.name, color: PRIMARY_SERIES_COLOR, values: series },
+								{
+									key: "own",
+									name: entry.company.name,
+									color: PRIMARY_SERIES_COLOR,
+									values: series,
+								},
 								{
 									key: "peers",
 									name: `Andre ${productName?.toLowerCase() ?? "arrangementer"}`,
@@ -446,6 +522,12 @@ export function CompaniesTab({
 									values: peerSeries,
 								},
 							],
+							bases: codes.map((code) => {
+								const sale = salesByCode.get(code);
+								return sale
+									? `${formatNokFromOre(sale.ore)}, ${formatCount(sale.listings)} annonser`
+									: null;
+							}),
 						}}
 						min={Math.min(60, Math.floor(Math.min(...shown) / 10) * 10)}
 						max={niceCeiling(Math.max(140, ...shown), 10)}
@@ -458,58 +540,74 @@ export function CompaniesTab({
 		);
 	};
 
-	const row = ({ candidate, series, reach }: (typeof rows)[number]) => (
-		<Fragment key={candidate.companyId}>
+	const row = ({ stats: entry, series, reach }: (typeof rows)[number]) => (
+		<Fragment key={entry.company.companyId}>
 			<tr
 				className="hover:bg-muted/60 data-[open=true]:bg-muted/60 border-b"
-				data-open={expanded === candidate.companyId}
+				data-open={expanded === entry.company.companyId}
 			>
-				<td className="min-w-40 px-4 py-2">
+				<td className="min-w-36 px-4 py-2">
 					<button
 						type="button"
 						className="text-primary text-left font-medium hover:underline"
-						aria-expanded={expanded === candidate.companyId}
-						onClick={() =>
-							params.update({
-								company: expanded === candidate.companyId ? null : candidate.companyId,
-							})
-						}
+						aria-expanded={expanded === entry.company.companyId}
+						onClick={() => pick(entry.company.companyId)}
 					>
-						{candidate.name}
+						{entry.company.name}
 					</button>
 					<div className="text-muted-foreground text-[13px] md:hidden">
-						{STATUS_LABELS[candidate.status]}
+						{statusLabel(entry.company)}
 					</div>
 				</td>
-				<td className="px-4 py-2 max-md:hidden">{STATUS_LABELS[candidate.status]}</td>
-				<td className="px-4 py-2 whitespace-nowrap">
-					<Sparkline name={candidate.name} codes={codes} values={series} top={sparkMax} />
+				<td className="px-3 py-2 max-md:hidden">{statusLabel(entry.company)}</td>
+				<td className="px-3 py-2 whitespace-nowrap">
+					<Sparkline name={entry.company.name} codes={codes} values={series} top={sparkMax} />
 				</td>
 				{program && (
-					<td className="px-4 py-2 text-right max-md:hidden">
+					<td className="px-3 py-2 text-right whitespace-nowrap max-md:hidden">
 						<Reach n={reach} population={population} program={program} />
 					</td>
 				)}
-				<td className="px-4 py-2 text-right max-md:hidden">{formatCount(candidate.events)}</td>
-				<td className="px-4 py-2 text-right whitespace-nowrap max-md:hidden">
-					{candidate.revenueOre === 0 ? (
-						<span className="text-muted-foreground">Ikke målt</span>
+				<td className="px-3 py-2 text-right whitespace-nowrap max-md:hidden">
+					{formatCount(entry.events)}
+				</td>
+				<td className="px-3 py-2 text-right whitespace-nowrap max-md:hidden">
+					<Attendance stats={entry} />
+				</td>
+				<td className="px-3 py-2 text-right whitespace-nowrap max-md:hidden">
+					{entry.company.mainSponsor ? (
+						<span className="text-muted-foreground">Ikke fakturert</span>
 					) : (
-						formatNokFromOre(candidate.revenueOre)
+						formatNokFromOre(entry.revenueOre)
 					)}
 				</td>
-				<td className="px-4 py-2 text-right max-md:hidden">
-					<Satisfaction ratings={candidate.ratings} />
+				<td className="px-3 py-2 text-right whitespace-nowrap max-md:hidden">
+					{formatCount(entry.listings)}
 				</td>
-				<td className="px-4 py-2 text-right max-md:hidden">
-					<WantToWork yes={candidate.wantToWork.yes} answers={candidate.wantToWork.answers} />
+				<td className="px-3 py-2 text-right whitespace-nowrap max-md:hidden">
+					<Satisfaction ratings={entry.ratings} />
+				</td>
+				<td className="px-3 py-2 text-right whitespace-nowrap max-md:hidden">
+					<WantToWork yes={entry.yes} answers={entry.answers} />
 				</td>
 				<td className="text-muted-foreground px-4 py-2 whitespace-nowrap max-md:hidden">
-					{semesterName(insightSemesterOf(candidate.lastEvent) ?? openSemester)}
+					{entry.lastEvent === null
+						? "Ingen"
+						: semesterCode(insightSemesterOf(entry.lastEvent) ?? openSemester)}
 				</td>
 			</tr>
-			{expanded === candidate.companyId && detail(candidate, series)}
+			{expanded === entry.company.companyId && detail(entry, series)}
 		</Fragment>
+	);
+
+	const header = (key: SortKey, label: string, right = true) => (
+		<SortHeader
+			label={label}
+			right={right}
+			active={sort === key}
+			ascending={ascending}
+			onSort={() => sortBy(key)}
+		/>
 	);
 
 	return (
@@ -528,7 +626,7 @@ export function CompaniesTab({
 					4,
 				)}
 				format={(value) => `${Math.round(value)}`}
-				selectedCode={scope === "all" ? null : semesterCode(scope)}
+				selectedCode={selectedCode}
 				season={season}
 				height={200}
 				legend={[
@@ -540,15 +638,18 @@ export function CompaniesTab({
 			/>
 			<div className="grid gap-4 max-md:gap-3 md:grid-cols-2">
 				<TrendPanel
-					title="Kom tilbake neste semester"
+					title="Bedrifter som kom tilbake"
 					data={comebackTrend}
 					min={0}
 					max={100}
 					format={(value) => `${Math.round(value)} %`}
-					selectedCode={scope === "all" ? null : semesterCode(scope)}
+					selectedCode={selectedCode}
 					season={season}
 					half
-					lastYearLabel="Samme dato i fjor"
+					legend={[
+						{ name: "Neste semester", color: PRIMARY_SERIES_COLOR, mark: "line" },
+						{ name: "Innen ett år", color: INSIGHT_ACCENT_COLOR, mark: "line" },
+					]}
 				/>
 				<TrendPanel
 					title="Søknader og ledige datoer per semester"
@@ -556,26 +657,51 @@ export function CompaniesTab({
 					data={planTrend}
 					max={planMax}
 					format={formatCount}
-					selectedCode={scope === "all" ? null : semesterCode(scope)}
+					selectedCode={selectedCode}
 					season={season}
 					half
 				/>
 			</div>
-			{rows.length > 0 && (
+			<CompanyMap
+				stats={stats}
+				averageDemand={averageDemand}
+				hrefOf={(companyId) => params.hrefWith({ company: companyId })}
+				onPick={pick}
+			/>
+			<div className="grid gap-4 max-md:gap-3 md:grid-cols-2">
+				<RevenueByCompany stats={stats} />
+				<CompanyTenure stats={stats} />
+			</div>
+			{stats.length > 0 && (
 				<InsightPanel
-					title={`Uten bekreftet arrangement ${semesterName(data.target).toLowerCase()}`}
-					keepActs={program !== null}
+					title="Bedrifter"
+					keepActs={program !== null || statusFilter !== null}
 					legend={tableLegend}
 					acts={
-						<FilterSelect
-							label="Studieprogram"
-							value={program}
-							options={[
-								{ value: null, label: "Alle studieprogram" },
-								...data.programs.map((entry) => ({ value: entry.program, label: entry.program })),
-							]}
-							onChange={(value) => params.update({ program: value })}
-						/>
+						<>
+							<FilterSelect
+								label="Status"
+								value={statusFilter}
+								options={[
+									{ value: null, label: "Alle bedrifter" },
+									{ value: "uten", label: `Uten bekreftet ${targetName}` },
+									{ value: "bekreftet", label: `Bekreftet ${targetName}` },
+								]}
+								onChange={(value) => params.update({ status: value })}
+							/>
+							<FilterSelect
+								label="Studieprogram"
+								value={program}
+								options={[
+									{ value: null, label: "Alle studieprogram" },
+									...data.programs.map((entry) => ({
+										value: entry.program,
+										label: entry.program,
+									})),
+								]}
+								onChange={(value) => params.update({ program: value })}
+							/>
+						</>
 					}
 				>
 					<div className="overflow-x-auto">
@@ -583,72 +709,28 @@ export function CompaniesTab({
 							<thead className="text-muted-foreground text-left text-[13px] max-md:hidden">
 								<tr>
 									<th className="border-b px-4 py-2 font-normal">Bedrift</th>
-									<th className="border-b px-4 py-2 font-normal">Status</th>
-									<SortHeader
-										label="Etterspørsel"
-										active={sort === "demand"}
-										ascending={ascending}
-										onSort={() => sortBy("demand")}
-									/>
-									{program && (
-										<SortHeader
-											label={`Nådd på ${program}`}
-											right
-											active={sort === "reach"}
-											ascending={ascending}
-											onSort={() => sortBy("reach")}
-										/>
-									)}
-									<SortHeader
-										label="Arrangementer totalt"
-										right
-										active={sort === "events"}
-										ascending={ascending}
-										onSort={() => sortBy("events")}
-									/>
-									<SortHeader
-										label="Inntekt totalt"
-										right
-										active={sort === "revenue"}
-										ascending={ascending}
-										onSort={() => sortBy("revenue")}
-									/>
-									<SortHeader
-										label="Fornøydhet"
-										right
-										active={sort === "satisfaction"}
-										ascending={ascending}
-										onSort={() => sortBy("satisfaction")}
-									/>
-									<SortHeader
-										label="Kunne tenkt seg å jobbe der"
-										right
-										active={sort === "work"}
-										ascending={ascending}
-										onSort={() => sortBy("work")}
-									/>
-									<SortHeader
-										label="Siste arrangement"
-										active={sort === "last"}
-										ascending={ascending}
-										onSort={() => sortBy("last")}
-									/>
+									<th className="border-b px-3 py-2 font-normal">
+										Status {semesterCode(data.target)}
+									</th>
+									{header("demand", "Etterspørsel", false)}
+									{program && header("reach", `Nådd på ${program}`)}
+									{header("events", "Arrangementer")}
+									{header("attendance", "Oppmøte")}
+									{header("revenue", "Inntekt")}
+									{header("listings", "Annonser")}
+									{header("satisfaction", "Fornøydhet")}
+									{header("work", "Vil jobbe der")}
+									{header("last", "Sist", false)}
 								</tr>
 							</thead>
 							<tbody>
-								{live.map(row)}
-								{declined.length > 0 && (
-									<>
-										<tr>
-											<td
-												colSpan={9}
-												className="bg-muted text-muted-foreground px-4 py-1.5 text-[12.5px]"
-											>
-												Takket nei
-											</td>
-										</tr>
-										{declined.map(row)}
-									</>
+								{rows.map(row)}
+								{rows.length === 0 && (
+									<tr>
+										<td colSpan={columnCount} className="text-muted-foreground px-4 py-3">
+											Ingen bedrifter med denne statusen
+										</td>
+									</tr>
 								)}
 							</tbody>
 						</table>

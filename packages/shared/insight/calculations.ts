@@ -376,13 +376,18 @@ export function comebackOf(
 ) {
 	const following = nextSemester(semester);
 	if (semesterOrder(following) >= semesterOrder(open)) return null;
-	const own = new Set(
-		events.filter((event) => inSemester(event, semester)).map((event) => event.companyId),
-	);
+	const companiesIn = (target: InsightSemester) =>
+		new Set(events.filter((event) => inSemester(event, target)).map((event) => event.companyId));
+	const own = companiesIn(semester);
 	if (own.size === 0) return null;
-	const later = new Set(
-		events.filter((event) => inSemester(event, following)).map((event) => event.companyId),
-	);
-	const returned = [...own].filter((companyId) => later.has(companyId)).length;
-	return { companies: own.size, returned };
+	const next = companiesIn(following);
+	const afterNext = nextSemester(following);
+	const yearLater = semesterOrder(afterNext) >= semesterOrder(open) ? null : companiesIn(afterNext);
+	return {
+		companies: own.size,
+		returned: [...own].filter((companyId) => next.has(companyId)).length,
+		returnedWithinYear: yearLater
+			? [...own].filter((companyId) => next.has(companyId) || yearLater.has(companyId)).length
+			: null,
+	};
 }

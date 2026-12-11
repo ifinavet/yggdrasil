@@ -1,6 +1,7 @@
 import { STUDY_PROGRAMS } from "@workspace/shared/constants";
 import { addResponseToReport, createReportQuestions } from "@workspace/shared/feedback/report";
 import {
+	FIRST_INSIGHT_SEMESTER,
 	FIRST_INSIGHT_START,
 	INVOICES_FROM,
 	insightSemesters,
@@ -10,6 +11,7 @@ import {
 } from "@workspace/shared/insight";
 import {
 	DAY_MS,
+	type EventSemester,
 	eventSemesterOf,
 	eventSemesterRange,
 	formatOsloDate,
@@ -33,7 +35,15 @@ import { SEED_PRODUCT_NAMES, seedProductsIfEmpty } from "../products/seed";
 import { CONSENT_VERSION, FORM_VERSION } from "../semesterPlanning/rules";
 import { refreshEventStats } from "./stats";
 
-const COMPANIES = [
+type SeedCompany = {
+	name: string;
+	popularity: number;
+	from?: number;
+	until?: number;
+	season?: EventSemester;
+};
+
+const COMPANIES: readonly SeedCompany[] = [
 	{ name: "Kvitfjell Kode", popularity: 1.35 },
 	{ name: "Brattli Consulting", popularity: 1.2 },
 	{ name: "Nordhav Bank", popularity: 1.15 },
@@ -44,7 +54,34 @@ const COMPANIES = [
 	{ name: "Hardanger Cloud", popularity: 0.7 },
 	{ name: "Vestby Security", popularity: 0.65 },
 	{ name: "Tromsdal Analytics", popularity: 0.55 },
-] as const;
+	{ name: "Fjordline Robotics", popularity: 1.1, until: 2 },
+	{ name: "Bergfrid Helse", popularity: 0.9, from: 1, season: "høst" },
+	{ name: "Odda Games", popularity: 1.4, from: 2 },
+	{ name: "Lofoten Logistikk", popularity: 0.6, until: 3 },
+	{ name: "Sandnes Telecom", popularity: 0.75, from: 3 },
+	{ name: "Voss Fintech", popularity: 1, from: 4 },
+	{ name: "Røros Rådgivning", popularity: 0.5, season: "vår" },
+	{ name: "Kragerø Kvante", popularity: 1.25, from: 5 },
+	{ name: "Lindesnes Labs", popularity: 0.8, from: 1, until: 4 },
+	{ name: "Alta Automasjon", popularity: 0.7, from: 2, season: "høst" },
+	{ name: "Hamar Helsedata", popularity: 0.85, from: 3, until: 5 },
+	{ name: "Mosjøen Media", popularity: 0.6, from: 4 },
+	{ name: "Bodø Byggtek", popularity: 0.55, until: 1 },
+	{ name: "Notodden Nett", popularity: 0.9, from: 5 },
+];
+
+function activeCompanyIndexes(day: number) {
+	const { semester, year } = eventSemesterOf(day);
+	const index = (year - FIRST_INSIGHT_SEMESTER.year) * 2 + (semester === "høst" ? 1 : 0);
+	return [...COMPANIES.keys()].filter((companyIndex) => {
+		const company = COMPANIES[companyIndex] as SeedCompany;
+		return (
+			index >= (company.from ?? 0) &&
+			index <= (company.until ?? Number.POSITIVE_INFINITY) &&
+			(company.season ?? semester) === semester
+		);
+	});
+}
 
 const FIRST_ORG_NUMBER = 913_000_000;
 const STUDENT_COUNT = 300;
@@ -810,7 +847,7 @@ export const insertPastEvents = internalMutation({
 
 			const companyIndex = weightedSample(
 				random,
-				[...COMPANIES.keys()],
+				activeCompanyIndexes(day),
 				(index) => COMPANIES[index]?.popularity ?? 1,
 				1,
 			)[0] as number;

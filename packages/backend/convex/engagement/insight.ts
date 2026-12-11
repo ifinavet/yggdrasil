@@ -558,6 +558,9 @@ export const students = query({
 
 const TERM_OF = { vår: "spring", høst: "autumn" } as const;
 
+type CompanyFeedback = { code: string; ratings: number[]; yes: number; answers: number };
+type CompanySales = { code: string; ore: number; listings: number };
+
 async function applicationsFor(ctx: QueryCtx, semesterId: Id<"semesters">) {
 	return await ctx.db
 		.query("companyApplications")
@@ -622,25 +625,23 @@ export const companies = query({
 			}
 		}
 
-		const lastEvent = new Map<string, number>();
-		for (const row of rows)
-			lastEvent.set(row.companyId, Math.max(lastEvent.get(row.companyId) ?? 0, row.start));
 		const eventCompany = new Map(held.map((event) => [event._id, event.hostingCompany]));
-		const wantToWork = new Map<string, { yes: number; answers: number }>();
-		const satisfaction = new Map<string, number[]>();
+		const feedback = new Map<string, Map<string, CompanyFeedback>>();
 		for (const report of await reportRows(ctx, now)) {
 			const companyId = eventCompany.get(report.eventId);
-			if (!companyId) continue;
-			const ratings = satisfaction.get(companyId) ?? [0, 0, 0, 0, 0];
+			const semester = insightSemesterOf(report.eventStart);
+			if (!companyId || !semester) continue;
+			const code = semesterCode(semester);
+			const perCode = feedback.get(companyId) ?? new Map<string, CompanyFeedback>();
+			const entry = perCode.get(code) ?? { code, ratings: [0, 0, 0, 0, 0], yes: 0, answers: 0 };
 			ratingsOf([report]).forEach((count, index) => {
-				ratings[index] = (ratings[index] ?? 0) + count;
+				entry.ratings[index] = (entry.ratings[index] ?? 0) + count;
 			});
-			satisfaction.set(companyId, ratings);
 			const question = bucketsOf(report, "want_to_work");
-			const entry = wantToWork.get(companyId) ?? { yes: 0, answers: 0 };
 			entry.answers += question.answered;
 			entry.yes += question.buckets.find((bucket) => bucket.value === "ja")?.count ?? 0;
-			wantToWork.set(companyId, entry);
+			perCode.set(code, entry);
+			feedback.set(companyId, perCode);
 		}
 
 		const directory = await studentDirectory(ctx, now);
@@ -665,56 +666,59 @@ export const companies = query({
 			programReach.set(event.hostingCompany, perProgram);
 		}
 
-		const eventCount = new Map<string, number>();
-		for (const row of rows) eventCount.set(row.companyId, (eventCount.get(row.companyId) ?? 0) + 1);
-		const companyNames = await companyInfo(
-			ctx,
-			held.map((event) => event.hostingCompany),
-		);
-		const eventRevenue = new Map<string, number>();
-		for (const sale of eventSales(held, companyNames)) {
-			if (sale.excluded) continue;
-			eventRevenue.set(sale.companyId, (eventRevenue.get(sale.companyId) ?? 0) + sale.revenueOre);
+		const companyIds = [...new Set(rows.map((row) => row.companyId as Id<"companies">))];
+		const companyNames = await companyInfo(ctx, companyIds);
+		const listings = [];
+		for (const companyId of companyIds) {
+			listings.push(
+				...(
+					await ctx.db
+						.query("jobListings")
+						.withIndex("by_company", (q) => q.eq("company", companyId))
+						.take(MAX_COMPANY_LISTINGS)
+				).filter(
+					(listing) =>
+						listing.published &&
+						(listing.publishedAt ?? listing._creationTime) >= FIRST_INSIGHT_START &&
+						(listing.publishedAt ?? listing._creationTime) <= now,
+				),
+			);
+		}
+		const sales = new Map<string, Map<string, CompanySales>>();
+		for (const sale of [
+			...eventSales(held, companyNames),
+			...(await listingSales(ctx, listings, companyNames)),
+		]) {
+			const semester = insightSemesterOf(sale.soldAt);
+			if (sale.excluded || !semester) continue;
+			const code = semesterCode(semester);
+			const perCode = sales.get(sale.companyId) ?? new Map<string, CompanySales>();
+			const entry = perCode.get(code) ?? { code, ore: 0, listings: 0 };
+			entry.ore += sale.revenueOre;
+			if (sale.category === "job_listing") entry.listings += sale.quantity;
+			perCode.set(code, entry);
+			sales.set(sale.companyId, perCode);
 		}
 
-		const candidates = [];
-		for (const companyId of new Set(held.map((event) => event.hostingCompany))) {
-			const state = status.get(companyId) ?? "none";
-			if (state === "confirmed") continue;
-			const company = await ctx.db.get(companyId);
-			if (!company || company.mainSponsor) continue;
-			const listings = (
-				await ctx.db
-					.query("jobListings")
-					.withIndex("by_company", (q) => q.eq("company", company._id))
-					.take(MAX_COMPANY_LISTINGS)
-			).filter(
-				(listing) =>
-					listing.published &&
-					(listing.publishedAt ?? listing._creationTime) >= FIRST_INSIGHT_START,
-			);
-			const listingOre = (await listingSales(ctx, listings, companyNames))
-				.filter((sale) => !sale.excluded)
-				.reduce((total, sale) => total + sale.revenueOre, 0);
-			candidates.push({
+		const companies = companyIds.map((companyId) => {
+			const info = companyNames.get(companyId);
+			return {
 				companyId,
-				name: company.name,
-				status: state,
-				lastEvent: lastEvent.get(companyId) ?? 0,
-				wantToWork: wantToWork.get(companyId) ?? { yes: 0, answers: 0 },
+				name: info?.name ?? "Ukjent bedrift",
+				mainSponsor: info?.mainSponsor ?? false,
+				status: status.get(companyId) ?? "none",
 				reach: [...(programReach.get(companyId) ?? [])],
-				events: eventCount.get(companyId) ?? 0,
-				revenueOre: (eventRevenue.get(companyId) ?? 0) + listingOre,
-				ratings: satisfaction.get(companyId) ?? [0, 0, 0, 0, 0],
-			});
-		}
+				sales: [...(sales.get(companyId)?.values() ?? [])],
+				feedback: [...(feedback.get(companyId)?.values() ?? [])],
+			};
+		});
 		return {
 			plan: await semesterPlanDemand(ctx, now),
 			target,
 			programs: [...programPopulation]
 				.map(([program, population]) => ({ program, population }))
 				.sort((a, b) => a.program.localeCompare(b.program, "nb")),
-			candidates,
+			companies,
 		};
 	},
 });

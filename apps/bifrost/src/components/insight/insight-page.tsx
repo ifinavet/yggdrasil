@@ -97,13 +97,12 @@ export function InsightPage() {
 	const open = eventSemesterOf(now);
 	const requested = params.get("semester");
 	const scope = useMemo((): SemesterScope => {
-		if (requested === ALL) return ALL;
 		const parsed = parseSemesterCode(requested);
-		return semesters.find((semester) => parsed && sameSemester(semester, parsed)) ?? open;
-	}, [requested, semesters, open]);
+		return semesters.find((semester) => parsed && sameSemester(semester, parsed)) ?? ALL;
+	}, [requested, semesters]);
 	const season = parseSeason(params.get("season"));
 	const tab = parseTab(params.get("tab"));
-	const openSelected = scope !== ALL && sameSemester(scope, open);
+	const showLive = scope === ALL || sameSemester(scope, open);
 	const liveParam = params.get("live");
 	const liveExpanded = liveParam === null ? tab === "oppmote" : liveParam === "1";
 
@@ -122,9 +121,7 @@ export function InsightPage() {
 					<div className="ml-auto max-md:w-full">
 						<Select
 							value={scope === ALL ? ALL : semesterCode(scope)}
-							onValueChange={(value) =>
-								params.update({ semester: value === semesterCode(open) ? null : value })
-							}
+							onValueChange={(value) => params.update({ semester: value === ALL ? null : value })}
 						>
 							<SelectTrigger size="sm" aria-label="Semester" className="max-md:w-full">
 								<SelectValue />
@@ -165,7 +162,7 @@ export function InsightPage() {
 					))}
 				</nav>
 				<div className="grid gap-4 max-md:gap-3">
-					{openSelected && <LiveStrip expanded={liveExpanded} collapsible={tab === "oppmote"} />}
+					{showLive && <LiveStrip expanded={liveExpanded} collapsible={tab === "oppmote"} />}
 					<TabContent tab={tab} />
 				</div>
 			</TipProvider>

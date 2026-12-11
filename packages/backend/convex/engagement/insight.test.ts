@@ -377,15 +377,15 @@ describe("insight queries", () => {
 		expect(data.prikker.earlier?.measuredFrom).toBeCloseTo(at("2026-02-01T10:00:00Z"), -3);
 	});
 
-	it("lists companies without a confirmed application for the next semester with status", async () => {
+	it("lists every company with its application status for the next semester", async () => {
 		const { t, companyId, admin, eventId } = await world();
 		await t.run(async (ctx) => {
 			await refreshEventStats(ctx, eventId);
 		});
 		const none = await admin.query(api.engagement.insight.companies, { now: NOW });
 		expect(none.target).toEqual({ semester: "vår", year: 2027 });
-		expect(none.candidates).toMatchObject([{ companyId, status: "none", lastEvent: START }]);
-		expect(none.candidates[0]?.reach).toEqual([
+		expect(none.companies).toMatchObject([{ companyId, status: "none", mainSponsor: false }]);
+		expect(none.companies[0]?.reach).toEqual([
 			["Informatikk", 1],
 			["Data science", 1],
 		]);
@@ -396,16 +396,49 @@ describe("insight queries", () => {
 			status: "offer_sent",
 		});
 		expect(
-			(await admin.query(api.engagement.insight.companies, { now: NOW })).candidates[0]?.status,
+			(await admin.query(api.engagement.insight.companies, { now: NOW })).companies[0]?.status,
 		).toBe("offer");
 		await t.run((ctx) => ctx.db.patch(applicationId, { status: "declined" }));
 		expect(
-			(await admin.query(api.engagement.insight.companies, { now: NOW })).candidates[0]?.status,
+			(await admin.query(api.engagement.insight.companies, { now: NOW })).companies[0]?.status,
 		).toBe("declined");
 		await t.run((ctx) => ctx.db.patch(applicationId, { status: "confirmed" }));
 		expect(
-			(await admin.query(api.engagement.insight.companies, { now: NOW })).candidates,
-		).toHaveLength(0);
+			(await admin.query(api.engagement.insight.companies, { now: NOW })).companies[0]?.status,
+		).toBe("confirmed");
+	});
+
+	it("sums each company's revenue and sold listings per semester, with the main sponsor at zero", async () => {
+		const { t, companyId, admin } = await world();
+		const productId = await productIdOf(t, "regularEvent");
+		const product = { productId, name: "Bedpres", unitPriceOre: 3_000_000 };
+		const springEvent = await insertEvent(t, companyId, {
+			eventStart: at("2026-03-10T16:00:00Z"),
+			product,
+		});
+		const autumnEvent = await insertEvent(t, companyId, { eventStart: START, product });
+		const sponsor = await t.run(async (ctx) => {
+			const company = await ctx.db.get(companyId);
+			if (!company) throw new Error("missing company");
+			const { _id, _creationTime, ...fields } = company;
+			return await ctx.db.insert("companies", { ...fields, orgNumber: 1, mainSponsor: true });
+		});
+		const sponsorEvent = await insertEvent(t, sponsor, { eventStart: START, product });
+		await t.run(async (ctx) => {
+			for (const id of [springEvent, autumnEvent, sponsorEvent]) await refreshEventStats(ctx, id);
+		});
+		const { companies } = await admin.query(api.engagement.insight.companies, { now: NOW });
+		const own = companies.find((company) => company.companyId === companyId);
+		expect(own?.sales).toEqual(
+			expect.arrayContaining([
+				{ code: "V26", ore: 3_000_000, listings: 0 },
+				{ code: "H26", ore: 3_000_000, listings: 0 },
+			]),
+		);
+		expect(companies.find((company) => company.companyId === sponsor)).toMatchObject({
+			mainSponsor: true,
+			sales: [{ code: "H26", ore: 0, listings: 0 }],
+		});
 	});
 
 	it("counts list price revenue without unpublished events or the main sponsor", async () => {
@@ -506,7 +539,9 @@ describe("insight queries", () => {
 		]);
 		expect(data.feedback[0]).toMatchObject({ workYes: 3, workAnswers: 4 });
 		const companies = await admin.query(api.engagement.insight.companies, { now: NOW });
-		expect(companies.candidates[0]?.ratings).toEqual([0, 0, 1, 0, 2]);
+		expect(companies.companies[0]?.feedback).toEqual([
+			{ code: "H26", ratings: [0, 0, 1, 0, 2], yes: 3, answers: 4 },
+		]);
 	});
 
 	it("counts semester plan applications against open dates and invoiced revenue from the invoice start", async () => {

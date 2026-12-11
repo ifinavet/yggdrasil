@@ -348,16 +348,26 @@ describe("fill time and offers", () => {
 });
 
 describe("company return", () => {
-	it("counts companies that also had an event the next semester and skips unfinished ones", () => {
+	it("counts companies that came back the next semester or within a year and skips unfinished ones", () => {
 		const semesters = insightSemesters(at("2026-12-10T10:00Z"));
 		const open = semesters.at(-1) as (typeof semesters)[number];
 		const events = [
 			event({ companyId: "a", start: at("2025-03-10T16:00Z") }),
 			event({ companyId: "b", start: at("2025-03-11T16:00Z") }),
 			event({ companyId: "a", start: at("2025-09-10T16:00Z") }),
+			event({ companyId: "b", start: at("2026-03-10T16:00Z") }),
 		];
 		const spring = { semester: "vår", year: 2025 } as const;
-		expect(comebackOf(events, spring, open)).toEqual({ companies: 2, returned: 1 });
+		expect(comebackOf(events, spring, open)).toEqual({
+			companies: 2,
+			returned: 1,
+			returnedWithinYear: 2,
+		});
+		expect(comebackOf(events, { semester: "høst", year: 2025 }, open)).toEqual({
+			companies: 1,
+			returned: 0,
+			returnedWithinYear: null,
+		});
 		expect(comebackOf(events, { semester: "høst", year: 2026 }, open)).toBeNull();
 		expect(comebackOf(events, { semester: "vår", year: 2026 }, open)).toBeNull();
 	});

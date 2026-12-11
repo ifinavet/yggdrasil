@@ -160,7 +160,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 			averageName: "Median",
 			max: Math.max(1, ...fillBars.map((row) => row.value ?? 0)) * 1.15,
 			what: "til fullt",
-			format: (value) => `${formatCount(value)} t`,
+			format: (hours) => formatDistanceStrict(0, hours * HOUR_MS, { locale: nb }),
 			valueLabel: "Median",
 		}),
 		barBreakdown(
