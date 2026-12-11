@@ -16,6 +16,7 @@ import {
 	pointsFor,
 	refusalMessageFrom,
 	registrationById,
+	removedPointsFor,
 	scheduledRecipientsOf,
 	setup,
 	statusOf,
@@ -789,6 +790,37 @@ describe("updateAttendance", () => {
 
 		expect(await totalPointsFor(t, studentId)).toBe(0);
 		expect(await pointEmailsAfterDelay(t)).toEqual([]);
+	});
+
+	it("soft deletes the old point with the organizer and reason when the status changes", async () => {
+		const { t, studentId, registrationId, mark } = await attendanceScenario();
+		await mark("no_show");
+		const [original] = await pointsFor(t, studentId);
+
+		await mark("late");
+
+		expect(await removedPointsFor(t, studentId)).toMatchObject([
+			{
+				_id: original?._id,
+				registrationId,
+				severity: 2,
+				removalReason: "attendance_corrected",
+				removedBy: expect.any(String),
+				removedAt: expect.any(Number),
+			},
+		]);
+		expect(await pointsFor(t, studentId)).toMatchObject([{ severity: 1, registrationId }]);
+	});
+
+	it("does not count points removed by an earlier correction again", async () => {
+		const { t, studentId, mark } = await attendanceScenario();
+		await mark("no_show");
+		await mark("confirmed");
+		await mark("no_show");
+		await mark("confirmed");
+
+		expect(await removedPointsFor(t, studentId)).toHaveLength(2);
+		expect(await totalPointsFor(t, studentId)).toBe(0);
 	});
 
 	it("refunds the points when a no-show is corrected to confirmed", async () => {

@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { asUser, insertStudent, insertUser, setup } from "../../test/fixtures";
+import {
+	asUser,
+	givePointsTo,
+	insertStudent,
+	insertUser,
+	refusalMessageFrom,
+	setup,
+	setupAdminAndEditor,
+} from "../../test/fixtures";
 import { api } from "../_generated/api";
+import type { Id } from "../_generated/dataModel";
 import { POINT_LIFETIME_MS } from "./lifetime";
 
 const queries = api.points.queries;
@@ -49,5 +58,63 @@ describe("getCurrentStudentsPoints", () => {
 			.query(queries.getCurrentStudentsPoints, {});
 
 		expect(points).toBeNull();
+	});
+});
+
+async function removePoint(t: Awaited<ReturnType<typeof setup>>["t"], pointId: Id<"points">) {
+	await t.run((ctx) =>
+		ctx.db.patch(pointId, { removedAt: Date.now(), removalReason: "removed_by_admin" }),
+	);
+}
+
+describe("removed points", () => {
+	it("are hidden from the student's own list", async () => {
+		const { t } = await setup();
+		const student = await insertUser(t, "student@example.com");
+		const studentId = await insertStudent(t, student._id);
+		const removedId = await givePointsTo(t, studentId, 2);
+		const activeId = await givePointsTo(t, studentId, 1);
+		await removePoint(t, removedId);
+
+		const points = await asUser(t, student).query(queries.getCurrentStudentsPoints, {});
+
+		expect(points?.map(({ _id }) => _id)).toEqual([activeId]);
+	});
+
+	it("are hidden from the admin list of a student", async () => {
+		const { t, admin } = await setupAdminAndEditor();
+		const student = await insertUser(t, "student@example.com");
+		const studentId = await insertStudent(t, student._id);
+		const removedId = await givePointsTo(t, studentId, 2);
+		const activeId = await givePointsTo(t, studentId, 1);
+		await removePoint(t, removedId);
+
+		const points = await admin.query(queries.getByStudentId, { id: studentId });
+
+		expect(points.map(({ _id }) => _id)).toEqual([activeId]);
+	});
+
+	it("are left out of the leaderboard totals and drop students with none left", async () => {
+		const { t, admin } = await setupAdminAndEditor();
+		const kept = await insertStudent(t, (await insertUser(t, "a@example.com"))._id);
+		const cleared = await insertStudent(t, (await insertUser(t, "b@example.com"))._id);
+		await givePointsTo(t, kept, 1);
+		await removePoint(t, await givePointsTo(t, kept, 2));
+		await removePoint(t, await givePointsTo(t, cleared, 3));
+
+		const overview = await admin.query(api.users.students.queries.getAllWithPoints, {});
+
+		expect(overview).toMatchObject([{ id: kept, points: 1 }]);
+	});
+
+	it("refuse a non-admin reading a student's points", async () => {
+		const { t, editor } = await setupAdminAndEditor();
+		const studentId = await insertStudent(t, (await insertUser(t, "a@example.com"))._id);
+
+		const message = await refusalMessageFrom(
+			editor.query(queries.getByStudentId, { id: studentId }),
+		);
+
+		expect(message).toContain("Unauthorized");
 	});
 });

@@ -1,12 +1,25 @@
+import type { PointRemovalReason } from "@workspace/shared/constants";
 import { DAY_MS } from "@workspace/shared/time";
 import type { WithoutSystemFields } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
-import type { Doc } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import { internalMutation, type MutationCtx, mutation } from "../_generated/server";
 import { adminRoles, requireRole } from "../auth/accessRights";
 import { POINT_LIFETIME_MS } from "./lifetime";
 import { hasTooManyPoints } from "./queries";
+
+export async function softDeletePoints(
+	ctx: MutationCtx,
+	points: Doc<"points">[],
+	removalReason: PointRemovalReason,
+	removedBy?: Id<"users">,
+) {
+	const removedAt = Date.now();
+	await Promise.all(
+		points.map((point) => ctx.db.patch(point._id, { removedAt, removedBy, removalReason })),
+	);
+}
 
 export async function givePoints(ctx: MutationCtx, point: WithoutSystemFields<Doc<"points">>) {
 	const pointId = await ctx.db.insert("points", point);
@@ -49,7 +62,7 @@ export const sendPointEmails = internalMutation({
 	},
 	handler: async (ctx, { pointId }) => {
 		const point = await ctx.db.get(pointId);
-		if (!point) return;
+		if (!point || point.removedAt !== undefined) return;
 
 		const student = await ctx.db.get(point.studentId);
 		const user = student && (await ctx.db.get(student.userId));
@@ -72,26 +85,29 @@ export const sendPointEmails = internalMutation({
 });
 
 /**
- * Deletes a points record by id.
+ * Soft deletes a points record by id.
  *
- * @param {Id<"points">} id - The id of the points record to delete.
+ * @param {Id<"points">} id - The id of the points record to remove.
  *
  * @throws - An error if the current user cannot be resolved.
- * @returns {null} - Returns null when the points record is deleted successfully.
+ * @returns {null} - Returns null when the points record is removed successfully.
  */
 export const remove = mutation({
 	args: {
 		id: v.id("points"),
 	},
 	handler: async (ctx, { id }) => {
-		await requireRole(ctx, adminRoles);
+		const admin = await requireRole(ctx, adminRoles);
 
-		await ctx.db.delete(id);
+		const point = await ctx.db.get(id);
+		if (!point || point.removedAt !== undefined) return;
+
+		await softDeletePoints(ctx, [point], "removed_by_admin", admin._id);
 	},
 });
 
 /**
- * Deletes points records older than roughly six months.
+ * Soft deletes active points records older than roughly six months.
  *
  * @returns {null} - Returns null when the cleanup has completed.
  */
@@ -99,9 +115,11 @@ export const checkIfAnyPointsShouldBeRemoved = internalMutation({
 	handler: async (ctx) => {
 		const points = await ctx.db
 			.query("points")
-			.withIndex("by_creation_time", (q) => q.lt("_creationTime", Date.now() - POINT_LIFETIME_MS))
-			.collect();
+			.withIndex("by_removedAt", (q) =>
+				q.eq("removedAt", undefined).lt("_creationTime", Date.now() - POINT_LIFETIME_MS),
+			)
+			.take(500);
 
-		await Promise.all(points.map((point) => ctx.db.delete(point._id)));
+		await softDeletePoints(ctx, points, "expired");
 	},
 });
