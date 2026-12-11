@@ -12,19 +12,28 @@ import {
 	type InsightEvent,
 	lastYearValue,
 	leadBars,
+	OUTCOME_LABELS,
+	outcomeOf,
 	productBuckets,
 	ratio,
 	reminderBars,
+	SIZE_LABELS,
 	sameSemester,
 	semesterCode,
 	semesterPoints,
 	semesterStartsOf,
+	sizeBucketOf,
 	WEEK_LABELS,
 	weekBucketOf,
 } from "@workspace/shared/insight";
 import { useQuery } from "convex/react";
 import Link from "next/link";
-import { INSIGHT_ACCENT_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
+import {
+	INSIGHT_ACCENT_COLOR,
+	INSIGHT_LIGHT_COLOR,
+	INSIGHT_NEUTRAL_COLOR,
+	PRIMARY_SERIES_COLOR,
+} from "@/components/common/chart-colors";
 import {
 	BarTable,
 	type Breakdown,
@@ -35,9 +44,10 @@ import {
 	RowShell,
 	Rows,
 	Track,
+	thicknessLegend,
 } from "./bars";
 import { FilterSelect } from "./filter-select";
-import { axisRange, formatNumber, formatPercent, percentValues } from "./format";
+import { formatNumber, formatPercent } from "./format";
 import { trendColumns, useInsight } from "./insight-context";
 import { useSeasonActs } from "./season-acts";
 import { TipMuted } from "./tooltip";
@@ -95,31 +105,58 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 	const detail = useQuery(api.engagement.insight.attendanceDetail, { now });
 	const product = params.get("foodProduct");
 
-	const points = semesterPoints(events, semesters, attendanceOf);
-	const lastYear = lastYearValue(events, now, attendanceOf);
-	const rates = points.map((point) => point.value.rate);
-	const range = axisRange(percentValues(rates), { ceiling: 100 });
-	const trend = {
+	const outcomes = semesterPoints(events, semesters, outcomeOf);
+	const lastYear = lastYearValue(events, now, outcomeOf);
+	const share = (count: number, seats: number) => {
+		const value = ratio(count, seats);
+		return value === null ? null : value * 100;
+	};
+	const outcomeTrend = {
 		columns: trendColumns(semesters),
 		series: [
 			{
-				key: "attendance",
-				name: "Oppmøte",
+				key: "onTime",
+				name: OUTCOME_LABELS[0],
 				color: PRIMARY_SERIES_COLOR,
-				values: percentValues(rates),
+				values: outcomes.map(({ value }) => share(value.onTime, value.seats)),
+			},
+			{
+				key: "late",
+				name: OUTCOME_LABELS[1],
+				color: INSIGHT_LIGHT_COLOR,
+				values: outcomes.map(({ value }) => share(value.late, value.seats)),
+			},
+			{
+				key: "noShow",
+				name: OUTCOME_LABELS[2],
+				color: INSIGHT_ACCENT_COLOR,
+				values: outcomes.map(({ value }) => share(value.noShows, value.seats)),
+			},
+			{
+				key: "unregistered",
+				name: OUTCOME_LABELS[3],
+				color: INSIGHT_NEUTRAL_COLOR,
+				values: outcomes.map(({ value }) =>
+					value.unregistrationsKnown ? share(value.lateUnregistered, value.seats) : null,
+				),
 			},
 		],
-		bases: points.map(({ value }) =>
+		topLabels: outcomes.map(({ value }) =>
+			value.rate === null ? null : formatPercent(value.rate),
+		),
+		bases: outcomes.map(({ value }) =>
 			value.held === 0
 				? null
 				: `${value.eligible} av ${value.held} arrangementer med fullt registrert oppmøte, ${formatNumber(value.seats)} plasser`,
 		),
 		lastYear:
-			lastYear?.value.rate === null || lastYear === null
+			lastYear === null || lastYear.value.seats === 0
 				? null
-				: { value: lastYear.value.rate * 100, name: lastYear.semester.year.toString() },
+				: {
+						value: ((lastYear.value.onTime + lastYear.value.late) / lastYear.value.seats) * 100,
+						name: lastYear.semester.year.toString(),
+					},
 	};
-
 	const scoped = eventsInScope(events, scope);
 	const starts = semesterStartsOf(events);
 	const average = attendanceOf(scoped).rate;
@@ -152,6 +189,43 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 				}))
 			: [];
 
+	const newcomerEntries = (detail?.newcomers ?? []).filter(
+		(entry) => scope === "all" || entry.code === semesterCode(scope),
+	);
+	const newcomerTotals = newcomerEntries.reduce(
+		(total, entry) => ({
+			firstSeats: total.firstSeats + entry.firstSeats,
+			firstAttended: total.firstAttended + entry.firstAttended,
+			returningSeats: total.returningSeats + entry.returningSeats,
+			returningAttended: total.returningAttended + entry.returningAttended,
+			events: total.events + entry.events,
+		}),
+		{ firstSeats: 0, firstAttended: 0, returningSeats: 0, returningAttended: 0, events: 0 },
+	);
+	const newcomerRows: BarRow[] = [
+		{
+			label: "Første arrangement",
+			value: ratio(newcomerTotals.firstAttended, newcomerTotals.firstSeats),
+			seats: newcomerTotals.firstSeats,
+			events: newcomerTotals.events,
+		},
+		{
+			label: "Kommet før",
+			value: ratio(newcomerTotals.returningAttended, newcomerTotals.returningSeats),
+			seats: newcomerTotals.returningSeats,
+			events: newcomerTotals.events,
+		},
+	].filter((row) => (row.seats ?? 0) > 0);
+	const programRows: BarRow[] =
+		scope !== "all" && sameSemester(scope, open)
+			? (detail?.program ?? []).map((entry) => ({
+					label: entry.label,
+					value: ratio(entry.attended, entry.seats),
+					seats: entry.seats,
+					events: entry.events,
+				}))
+			: [];
+
 	const items: (Breakdown | null)[] = [
 		barBreakdown(
 			"ventetid",
@@ -171,6 +245,7 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 				legend: [
 					{ name: "Møtte opp", color: PRIMARY_SERIES_COLOR },
 					{ name: "Meldte seg av etterpå", color: INSIGHT_ACCENT_COLOR },
+					thicknessLegend("plasser"),
 				],
 			} satisfies Breakdown;
 		})(),
@@ -186,7 +261,15 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 			attendanceByEventBucket(scoped, products.labels, products.bucketOf),
 			common,
 		),
+		barBreakdown(
+			"storrelse",
+			"Størrelse",
+			attendanceByEventBucket(scoped, SIZE_LABELS, (event) => sizeBucketOf(event.limit)),
+			common,
+		),
+		barBreakdown("nykommer", "Første arrangement eller kommet før", newcomerRows, common),
 		barBreakdown("kull", "Kull", kullRows, common),
+		barBreakdown("studieprogram", "Studieprogram", programRows, common),
 		barBreakdown("mat", "Mat", attendanceByEventBucket(foodEvents, foods.labels, foods.bucketOf), {
 			...common,
 			average: attendanceOf(foodEvents).rate,
@@ -228,14 +311,16 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 	return (
 		<>
 			<TrendPanel
-				title="Oppmøte per semester"
-				data={trend}
-				min={range.min}
-				max={range.max}
+				title="Hva som skjedde med plassene per semester"
+				kind="bar"
+				stacked
+				data={outcomeTrend}
+				min={0}
+				max={100}
 				format={(value) => `${Math.round(value)} %`}
 				selectedCode={scope === "all" ? null : semesterCode(scope)}
 				season={season}
-				height={230}
+				height={280}
 				lastYearLabel="Samme dato i fjor"
 				{...seasonActs}
 			/>

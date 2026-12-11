@@ -51,7 +51,7 @@ export function TipProvider({ children }: Readonly<{ children: ReactNode }>) {
 				<div
 					ref={box}
 					role="tooltip"
-					className="bg-foreground text-background pointer-events-none fixed z-50 max-w-65 rounded-md px-2.5 py-2 text-[12.5px] leading-snug tabular-nums"
+					className="bg-foreground text-background pointer-events-none fixed z-60 max-w-65 rounded-md px-2.5 py-2 text-[12.5px] leading-snug tabular-nums"
 					style={{
 						left,
 						top: shown.anchor.y,

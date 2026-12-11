@@ -12,6 +12,7 @@ import {
 } from "../../test/fixtures";
 import { api, internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
+import { eventFactFields } from "./schema";
 import { computeEventStats, refreshEventStats } from "./stats";
 
 const registrationMutations = api.events.registrations.mutations;
@@ -33,7 +34,10 @@ async function expectStatsMatchRaw(t: TestBackend, eventId: Id<"events">) {
 		};
 	});
 	expect(stored).toHaveLength(1);
-	const { _id, _creationTime, ...row } = stored[0] as Doc<"eventStats">;
+	const { _id, _creationTime, ...stats } = stored[0] as Doc<"eventStats">;
+	const row = Object.fromEntries(
+		Object.entries(stats).filter(([key]) => !(key in eventFactFields)),
+	) as typeof recomputed;
 	expect(row).toEqual(recomputed);
 	const registered = rows.filter((registration) => registration.status === "registered");
 	expect(row.registered).toBe(registered.length);

@@ -11,7 +11,7 @@ import {
 	semesterCode,
 	semesterName,
 } from "@workspace/shared/insight";
-import { eventSemesterOf, HOUR_MS } from "@workspace/shared/time";
+import { eventSemesterOf, startOfHourAt } from "@workspace/shared/time";
 import {
 	Select,
 	SelectContent,
@@ -89,7 +89,7 @@ function TabContent({ tab }: Readonly<{ tab: ReturnType<typeof parseTab> }>) {
 
 export function InsightPage() {
 	const minute = useMinute();
-	const now = Math.floor(minute / HOUR_MS) * HOUR_MS;
+	const now = startOfHourAt(minute);
 	const params = useInsightParams();
 	useRegistrationLogBackfill();
 
@@ -165,7 +165,7 @@ export function InsightPage() {
 					))}
 				</nav>
 				<div className="grid gap-4 max-md:gap-3">
-					{openSelected && <LiveStrip expanded={liveExpanded} />}
+					{openSelected && <LiveStrip expanded={liveExpanded} collapsible={tab === "oppmote"} />}
 					<TabContent tab={tab} />
 				</div>
 			</TipProvider>

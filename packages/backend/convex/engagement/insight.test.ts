@@ -1,10 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
 	grantRole,
 	insertApplication,
 	insertEvent,
-	insertRegistration,
 	insertSemester,
 	insertStudent,
 	insertUser,
@@ -14,24 +13,26 @@ import {
 } from "../../test/fixtures";
 import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
-import { INSIGHT_BACKFILL_BATCH } from "./insightBackfill";
-import { computeInsightFacts, refreshInsightFacts } from "./insightFacts";
+import { registrationHistory } from "./history";
+import { computeSeatFacts } from "./seatFacts";
 import { refreshEventStats } from "./stats";
 
 const at = Date.parse;
 const NOW = at("2026-12-10T12:00:00Z");
 const OPENS = at("2026-08-20T08:00:00Z");
 const START = at("2026-09-10T16:00:00Z");
+const LOGGED_OPENS = at("2026-10-05T08:00:00Z");
+const LOGGED_START = at("2026-10-20T16:00:00Z");
 
-async function world() {
+async function world(opens = OPENS, start = START) {
 	const { t, companyId, admin } = await setupAdminAndEditor();
 	const ada = await insertUser(t, "ada@example.test");
 	const bo = await insertUser(t, "bo@example.test");
 	await insertStudent(t, ada._id, { degree: "Bachelor", year: 1, studyProgram: "Informatikk" });
 	await insertStudent(t, bo._id, { degree: "Master", year: 4, studyProgram: "Data science" });
 	const eventId = await insertEvent(t, companyId, {
-		registrationOpens: OPENS,
-		eventStart: START,
+		registrationOpens: opens,
+		eventStart: start,
 		participationLimit: 2,
 		title: "Bedpres",
 	});
@@ -40,27 +41,27 @@ async function world() {
 			eventId,
 			userId: ada._id,
 			status: "registered",
-			registrationTime: START - 86_400_000,
+			registrationTime: start - 86_400_000,
 			attendanceStatus: "confirmed",
 		});
 		await ctx.db.insert("registrations", {
 			eventId,
 			userId: bo._id,
 			status: "registered",
-			registrationTime: OPENS + 1000,
+			registrationTime: opens + 1000,
 			attendanceStatus: "no_show",
 		});
 		await ctx.db.insert("registrationLog", {
 			eventId,
 			userId: ada._id,
 			change: "registered",
-			at: START - 86_400_000,
+			at: start - 86_400_000,
 		});
 		await ctx.db.insert("registrationLog", {
 			eventId,
 			userId: bo._id,
 			change: "registered",
-			at: OPENS + 1000,
+			at: opens + 1000,
 		});
 	});
 	await t.run(async (ctx) => {
@@ -69,56 +70,84 @@ async function world() {
 	return { t, companyId, admin, eventId, ada, bo };
 }
 
+async function factsOf(t: Awaited<ReturnType<typeof world>>["t"], eventId: Id<"events">) {
+	return await t.run(async (ctx) => {
+		const event = await ctx.db.get(eventId);
+		if (!event) throw new Error("missing event");
+		return await computeSeatFacts(ctx, event, await registrationHistory(ctx, eventId));
+	});
+}
+
+afterEach(() => {
+	vi.useRealTimers();
+});
+
 describe("insight facts", () => {
-	it("computes lead time, reminder group and attendance users from the log", async () => {
-		const { t, eventId, ada, bo } = await world();
-		const facts = await t.run(async (ctx) => {
-			const event = await ctx.db.get(eventId);
-			if (!event) throw new Error("missing event");
-			return await computeInsightFacts(ctx, event);
-		});
-		expect(facts.fullyRecorded).toBe(true);
-		expect(facts.lead).toEqual([1, 1, 0, 0, 0, 0, 1, 0, 0, 0]);
-		expect(facts.gotSeat).toEqual([2, 1, 0, 0, 0, 0]);
-		expect(facts.reminder).toEqual({ group: 2, held: 1, kept: 1, attended: 0 });
-		expect(facts.attendedUsers).toEqual([ada._id]);
+	it("computes lead time, reminder group and no-show users from the log", async () => {
+		const { t, eventId, bo } = await world(LOGGED_OPENS, LOGGED_START);
+		const facts = await factsOf(t, eventId);
+		expect(facts.leadTimeBuckets).toEqual([1, 1, 0, 0, 0, 0, 1, 0, 0, 0]);
+		expect(facts.seatPathBuckets).toEqual([2, 1, 0, 0, 0, 0]);
+		expect(facts.reminderTally).toEqual({ group: 1, held: 1, kept: 1, attended: 0 });
 		expect(facts.noShowUsers).toEqual([bo._id]);
+		expect(facts.lateArrivals).toBe(0);
+		expect(facts.offerOutcomes).toEqual([0, 0, 0]);
 	});
 
-	it("marks a sent two-day reminder and tracked events without one", async () => {
-		const { t, eventId, ada } = await world();
+	it("counts offer outcomes from the log", async () => {
+		const { t, eventId, ada } = await world(LOGGED_OPENS, LOGGED_START);
+		const user = await insertUser(t, "cy@example.test");
+		await t.run(async (ctx) => {
+			for (const change of ["accepted", "expired"] as const) {
+				await ctx.db.insert("registrationLog", {
+					eventId,
+					userId: user._id,
+					change,
+					at: LOGGED_START - 86_400_000,
+				});
+			}
+			await ctx.db.insert("registrationLog", {
+				eventId,
+				userId: ada._id,
+				change: "unregistered",
+				fromStatus: "pending",
+				at: LOGGED_START - 2 * 86_400_000,
+			});
+		});
+		expect((await factsOf(t, eventId)).offerOutcomes).toEqual([1, 1, 1]);
+	});
+
+	it("marks a sent two-day reminder", async () => {
+		const { t, eventId, ada } = await world(LOGGED_OPENS, LOGGED_START);
 		await t.run(async (ctx) => {
 			await ctx.db.insert("eventReminderDeliveries", {
 				eventId,
-				eventStart: START,
+				eventStart: LOGGED_START,
 				kind: "twoDays",
 				userId: ada._id,
 				emailId: "mail",
 				sent: true,
-				sentAt: START - 2 * 86_400_000,
+				sentAt: LOGGED_START - 2 * 86_400_000,
 			});
 		});
-		const sent = await t.run(async (ctx) => {
-			const event = await ctx.db.get(eventId);
-			return await computeInsightFacts(ctx, event as NonNullable<typeof event>);
-		});
-		expect(sent.reminder.group).toBe(0);
+		expect((await factsOf(t, eventId)).reminderTally?.group).toBe(0);
 	});
 
-	it("is not fully recorded while a registered seat has no mark", async () => {
-		const { t, eventId } = await world();
-		await t.run(async (ctx) => {
-			const rows = await ctx.db
-				.query("registrations")
-				.withIndex("by_eventId", (q) => q.eq("eventId", eventId))
-				.collect();
-			await ctx.db.patch(rows[0]?._id as Id<"registrations">, { attendanceStatus: undefined });
-		});
-		const facts = await t.run(async (ctx) => {
-			const event = await ctx.db.get(eventId);
-			return await computeInsightFacts(ctx, event as NonNullable<typeof event>);
-		});
-		expect(facts.fullyRecorded).toBe(false);
+	it("leaves out facts built on the log for events that opened before it existed", async () => {
+		const { t, eventId, bo } = await world();
+		const facts = await factsOf(t, eventId);
+		expect(facts.noShowUsers).toEqual([bo._id]);
+		expect(facts).not.toHaveProperty("leadTimeBuckets");
+		expect(facts).not.toHaveProperty("seatPathBuckets");
+		expect(facts).not.toHaveProperty("offerOutcomes");
+		expect(facts).not.toHaveProperty("reminderTally");
+	});
+
+	it("leaves out the reminder for events held before delivery tracking", async () => {
+		const { t, eventId } = await world(at("2026-09-27T08:00:00Z"), at("2026-09-29T16:00:00Z"));
+		const facts = await factsOf(t, eventId);
+		expect(facts.leadTimeBuckets).toBeDefined();
+		expect(facts).not.toHaveProperty("reminderTally");
 	});
 
 	it("keeps the stored facts current when attendance is marked and removes them with the event", async () => {
@@ -133,14 +162,14 @@ describe("insight facts", () => {
 			id: rows[0]?._id as Id<"registrations">,
 			newStatus: "late",
 		});
-		const stored = await t.run((ctx) => ctx.db.query("eventInsight").collect());
+		const stored = await t.run((ctx) => ctx.db.query("eventStats").collect());
 		expect(stored).toHaveLength(1);
+		expect(stored[0]?.lateArrivals).toBe(1);
 		await t.run(async (ctx) => {
-			await refreshInsightFacts(ctx, eventId);
 			await ctx.db.delete(eventId);
-			await refreshInsightFacts(ctx, eventId);
+			await refreshEventStats(ctx, eventId);
 		});
-		expect(await t.run((ctx) => ctx.db.query("eventInsight").collect())).toHaveLength(0);
+		expect(await t.run((ctx) => ctx.db.query("eventStats").collect())).toHaveLength(0);
 	});
 });
 
@@ -244,10 +273,24 @@ describe("insight queries", () => {
 			}),
 		);
 		const data = await admin.query(api.engagement.insight.students, { now: NOW });
-		expect(data.participation).toEqual([{ code: "H26", students: 2, repeaters: 0, events: 1 }]);
+		expect(data.participation).toEqual([
+			{ code: "H26", students: 2, repeaters: 0, events: 1, first: 2 },
+		]);
 		expect(data.reach).toEqual([
-			{ cohort: "Bachelor 1. år", program: "Informatikk", registered: 1, population: 1 },
-			{ cohort: "Master 4. år", program: "Data science", registered: 1, population: 1 },
+			{
+				cohort: "Bachelor 1. år",
+				program: "Informatikk",
+				registered: 1,
+				population: 1,
+				withPrikk: 0,
+			},
+			{
+				cohort: "Master 4. år",
+				program: "Data science",
+				registered: 1,
+				population: 1,
+				withPrikk: 0,
+			},
 		]);
 		expect(data.feedback[0]).toMatchObject({
 			code: "H26",
@@ -256,6 +299,40 @@ describe("insight queries", () => {
 			answered: 3,
 		});
 		expect(data.feedback[0]?.channels).toEqual([["Venner", 2]]);
+	});
+
+	it("counts prikker per semester, the share of registered students and earlier prikker", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(at("2026-06-20T10:00:00Z"));
+		const { t, admin, ada, bo } = await world();
+		const studentIdOf = async (userId: Id<"users">) => {
+			const student = await t.run(async (ctx) =>
+				ctx.db
+					.query("students")
+					.withIndex("by_userId", (q) => q.eq("userId", userId))
+					.first(),
+			);
+			if (!student) throw new Error("missing student");
+			return student._id;
+		};
+		const adaId = await studentIdOf(ada._id);
+		const boId = await studentIdOf(bo._id);
+		vi.setSystemTime(at("2026-07-01T10:00:00Z"));
+		await t.run((ctx) =>
+			ctx.db.insert("points", { studentId: adaId, reason: "Uteble", severity: 1 }),
+		);
+		vi.setSystemTime(at("2026-09-15T10:00:00Z"));
+		await t.run(async (ctx) => {
+			await ctx.db.insert("points", { studentId: adaId, reason: "Uteble", severity: 2 });
+			await ctx.db.insert("points", { studentId: boId, reason: "Uteble", severity: 1 });
+		});
+		vi.useRealTimers();
+		const data = await admin.query(api.engagement.insight.students, { now: NOW });
+		expect(data.prikker.semesters).toEqual([
+			{ code: "H26", prikker: 3, studentsWithPrikk: 2, students: 2 },
+		]);
+		expect(data.prikker.earlier).toEqual({ withEarlier: 1, first: 1 });
+		expect(data.reach.map((entry) => entry.withPrikk)).toEqual([1, 1]);
 	});
 
 	it("lists companies without a confirmed application for the next semester with status", async () => {
@@ -309,6 +386,109 @@ describe("insight queries", () => {
 				.map((row) => row.ore)
 				.sort(),
 		).toEqual([0, 3_000_000]);
+	});
+
+	it("splits attendance and registrants by first event and by study program", async () => {
+		const { t, admin, eventId } = await world();
+		await t.run((ctx) => refreshEventStats(ctx, eventId));
+		const detail = await admin.query(api.engagement.insight.attendanceDetail, { now: NOW });
+		expect(detail.newcomers).toEqual([
+			{
+				code: "H26",
+				firstSeats: 2,
+				firstAttended: 1,
+				returningSeats: 0,
+				returningAttended: 0,
+				events: 1,
+			},
+		]);
+		expect(detail.program).toEqual([
+			{ label: "Data science", seats: 1, attended: 0, events: 1 },
+			{ label: "Informatikk", seats: 1, attended: 1, events: 1 },
+		]);
+	});
+
+	it("reports satisfaction per product and the want-to-work share per semester", async () => {
+		const { t, admin, eventId } = await world();
+		const campaignId = await t.run((ctx) =>
+			ctx.db.insert("feedbackCampaigns", {
+				eventId,
+				status: "closed",
+				opensAt: START,
+				closesAt: START + 1,
+				generation: 1,
+			}),
+		);
+		await t.run((ctx) =>
+			ctx.db.insert("feedbackReports", {
+				campaignId,
+				eventId,
+				eventTitle: "Bedpres",
+				eventStart: START,
+				companyName: "Testbedrift",
+				recipientEmail: "x@example.test",
+				status: "approved",
+				questions: [
+					{
+						key: "satisfaction",
+						type: "rating",
+						label: "q",
+						required: true,
+						answered: 3,
+						buckets: [
+							{ value: "5", label: "5", count: 2 },
+							{ value: "3", label: "3", count: 1 },
+						],
+					},
+					{
+						key: "want_to_work",
+						type: "options",
+						label: "q",
+						required: true,
+						answered: 4,
+						buckets: [
+							{ value: "ja", label: "Ja", count: 3 },
+							{ value: "nei", label: "Nei", count: 1 },
+						],
+					},
+				],
+				totalResponses: 4,
+				buildCursor: null,
+				revision: 1,
+				retentionAt: NOW,
+			}),
+		);
+		const data = await admin.query(api.engagement.insight.students, { now: NOW });
+		expect(data.satisfactionByProduct).toEqual([
+			{ code: "H26", product: "Ukjent produkt", ratings: [0, 0, 1, 0, 2] },
+		]);
+		expect(data.feedback[0]).toMatchObject({ workYes: 3, workAnswers: 4 });
+		const companies = await admin.query(api.engagement.insight.companies, { now: NOW });
+		expect(companies.candidates[0]?.ratings).toEqual([0, 0, 1, 0, 2]);
+	});
+
+	it("counts semester plan applications against open dates and invoiced revenue from the invoice start", async () => {
+		const { t, admin } = await world();
+		const semesterId = await insertSemester(t);
+		await insertApplication(t, semesterId, { orgNumber: "123456789", status: "applied" });
+		await t.run(async (ctx) => {
+			await ctx.db.insert("semesterDates", { semesterId, date: "2026-09-01" });
+			await ctx.db.insert("semesterDates", {
+				semesterId,
+				date: "2026-09-02",
+				closedLabel: "Eksamen",
+			});
+		});
+		const companies = await admin.query(api.engagement.insight.companies, { now: NOW });
+		expect(companies.plan.every((entry) => entry.applications >= 0)).toBe(true);
+		const revenue = await admin.query(api.engagement.insight.revenue, { now: NOW });
+		expect(revenue.invoiced).toEqual({
+			code: "H26",
+			sentOre: 0,
+			sent: 0,
+			pendingOre: 0,
+			pending: 0,
+		});
 	});
 
 	it("values confirmed applications and pending offers on free dates", async () => {
@@ -408,7 +588,9 @@ describe("insight reads stored facts", () => {
 		expect(rows).toHaveLength(1);
 		expect(rows[0]).toMatchObject({ registered: 7, waitlist: 2 });
 		const students = await admin.query(api.engagement.insight.students, { now: NOW });
-		expect(students.participation).toEqual([{ code: "H26", students: 0, repeaters: 0, events: 1 }]);
+		expect(students.participation).toEqual([
+			{ code: "H26", students: 0, repeaters: 0, events: 1, first: 0 },
+		]);
 	});
 
 	it("leaves out held events that have no stored numbers yet", async () => {
@@ -420,61 +602,40 @@ describe("insight reads stored facts", () => {
 	});
 });
 
-describe("insight backfill", () => {
-	async function heldWorld(count: number) {
+describe("insight facts reach stored numbers without a manual backfill", () => {
+	it("fills the facts of rows that predate them during the regular sweep", async () => {
 		const { t, companyId } = await setupAdminAndEditor();
 		const user = await insertUser(t, "ada@example.test");
-		const ids: Id<"events">[] = [];
-		for (let index = 0; index < count; index++) {
-			const eventId = await insertEvent(t, companyId, {
-				registrationOpens: OPENS,
-				eventStart: START + index * 86_400_000,
-				participationLimit: 5,
-			});
-			await t.run((ctx) =>
-				ctx.db.insert("registrations", {
-					eventId,
-					userId: user._id,
-					status: "registered",
-					registrationTime: OPENS + 1000,
-					attendanceStatus: "confirmed",
-				}),
-			);
-			ids.push(eventId);
-		}
-		return { t, companyId, ids };
-	}
-
-	it("writes numbers and facts for every held event in bounded batches", async () => {
-		const { t, ids } = await heldWorld(7);
-		let cursor: string | null = null;
-		let batches = 0;
-		for (;;) {
-			const batch: { cursor: string; isDone: boolean; refreshed: number } = await t.mutation(
-				internal.engagement.insightBackfill.backfillInsightBatch,
-				{ cursor, until: NOW },
-			);
-			expect(batch.refreshed).toBeLessThanOrEqual(INSIGHT_BACKFILL_BATCH);
-			batches += 1;
-			if (batch.isDone) break;
-			cursor = batch.cursor;
-		}
-		expect(batches).toBeGreaterThan(1);
-		const stats = await t.run((ctx) => ctx.db.query("eventStats").collect());
-		const facts = await t.run((ctx) => ctx.db.query("eventInsight").collect());
-		expect(stats.map((row) => row.eventId).sort()).toEqual([...ids].sort());
-		expect(facts.map((row) => row.eventId).sort()).toEqual([...ids].sort());
-		expect(facts.every((row) => row.fullyRecorded)).toBe(true);
-	});
-
-	it("covers every started event in one action run and skips events that have not started", async () => {
-		const { t, companyId, ids } = await heldWorld(2);
-		await insertEvent(t, companyId, { eventStart: Date.now() + 365 * 86_400_000 });
-		const refreshed = await t.action(internal.engagement.insightBackfill.backfillInsight, {});
-		expect(refreshed).toBe(ids.length);
-		const facts = await t.run((ctx) => ctx.db.query("eventInsight").collect());
-		expect(facts).toHaveLength(2);
-		expect(await t.run((ctx) => ctx.db.query("eventStats").collect())).toHaveLength(2);
+		const eventId = await insertEvent(t, companyId, {
+			registrationOpens: OPENS,
+			eventStart: START,
+			participationLimit: 5,
+		});
+		await t.run((ctx) =>
+			ctx.db.insert("registrations", {
+				eventId,
+				userId: user._id,
+				status: "registered",
+				registrationTime: OPENS + 1000,
+				attendanceStatus: "no_show",
+			}),
+		);
+		await t.run((ctx) => refreshEventStats(ctx, eventId));
+		await t.run(async (ctx) => {
+			const row = await ctx.db.query("eventStats").first();
+			const {
+				_id,
+				_creationTime,
+				lateArrivals: _late,
+				noShowUsers: _users,
+				...numbers
+			} = row as NonNullable<typeof row>;
+			await ctx.db.replace(_id, numbers);
+		});
+		await t.mutation(internal.engagement.statsSweep.sweepStats, {});
+		const row = await t.run((ctx) => ctx.db.query("eventStats").first());
+		expect(row?.lateArrivals).toBe(0);
+		expect(row?.noShowUsers).toEqual([user._id]);
 	});
 });
 

@@ -15,11 +15,12 @@ import {
 	INSIGHT_ACCENT_COLOR,
 	INSIGHT_LIGHT_COLOR,
 	PRIMARY_SERIES_COLOR,
+	PRODUCT_COLORS,
 } from "@/components/common/chart-colors";
 import { type Breakdown, Breakdowns, RowShell, Rows } from "./bars";
 import { formatKroner, formatNumber, niceCeiling } from "./format";
 import { trendColumns, useInsight } from "./insight-context";
-import { DataTable } from "./insight-panel";
+import { DataTable, type Legend } from "./insight-panel";
 import { useSeasonActs } from "./season-acts";
 import { TipMuted, useTip } from "./tooltip";
 import { TrendPanel } from "./trend-chart";
@@ -114,6 +115,42 @@ function Budget({ budget }: Readonly<{ budget: RevenueData["budget"] }>) {
 	);
 }
 
+function Invoiced({ invoiced }: Readonly<{ invoiced: RevenueData["invoiced"] }>) {
+	const tip = useTip();
+	const total = Math.max(1, invoiced.sentOre + invoiced.pendingOre);
+	const scale = (ore: number) => `${(ore / total) * 100}%`;
+	return (
+		<div className="px-4 pt-3.5 pb-4.5">
+			<div className="flex h-5.5 gap-0.5">
+				<i
+					className="block rounded-l-[3px] outline-none"
+					style={{ width: scale(invoiced.sentOre), background: PRIMARY_SERIES_COLOR }}
+					{...tip(
+						<div>
+							<b className="font-semibold">Fakturert: {formatKroner(invoiced.sentOre)}</b>
+							<div>{invoiced.sent} fakturaer</div>
+						</div>,
+					)}
+				/>
+				<i
+					className="block rounded-r-[3px] outline-none"
+					style={{ width: scale(invoiced.pendingOre), background: INSIGHT_ACCENT_COLOR }}
+					{...tip(
+						<div>
+							<b className="font-semibold">Ikke fakturert: {formatKroner(invoiced.pendingOre)}</b>
+							<div>{invoiced.pending} fakturaer</div>
+						</div>,
+					)}
+				/>
+			</div>
+			<div className="mt-2 flex justify-between gap-3 tabular-nums">
+				<span>{formatKroner(invoiced.sentOre)}</span>
+				<span>{formatKroner(invoiced.pendingOre)}</span>
+			</div>
+		</div>
+	);
+}
+
 export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 	const { now, semesters, scope, season, open, params } = useInsight();
 	const seasonActs = useSeasonActs();
@@ -129,12 +166,26 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 				),
 			)
 		: null;
-	const values = columns.map((column) => (perCode.get(column.code) ?? 0) / 100);
+	const productNames = [...new Set(data.rows.map((row) => row.product))].sort((a, b) =>
+		a.localeCompare(b, "nb"),
+	);
+	const productColor = (name: string) =>
+		PRODUCT_COLORS[productNames.indexOf(name) % PRODUCT_COLORS.length] as string;
+	const perProduct = new Map<string, number>();
+	for (const row of data.rows) {
+		const key = `${row.code}|${row.product}`;
+		perProduct.set(key, (perProduct.get(key) ?? 0) + row.ore);
+	}
+	const totals = columns.map((column) => (perCode.get(column.code) ?? 0) / 100);
 	const trend = {
 		columns,
-		series: [
-			{ key: "revenue", name: "Inntekt til listepris", color: PRIMARY_SERIES_COLOR, values },
-		],
+		series: productNames.map((name) => ({
+			key: name,
+			name,
+			color: productColor(name),
+			values: columns.map((column) => (perProduct.get(`${column.code}|${name}`) ?? 0) / 100),
+		})),
+		topLabels: totals.map((total) => (total === 0 ? null : `${formatNumber(total / 1000)} k`)),
 		lastYear:
 			lastYearOre === null
 				? null
@@ -142,6 +193,46 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 						value: lastYearOre / 100,
 						name: lastYearSemester ? semesterCode(lastYearSemester) : "",
 					},
+	};
+	const inLastYearToDate = (row: SaleRow) =>
+		lastYearSemester !== null &&
+		row.code === semesterCode(lastYearSemester) &&
+		row.soldAt <= lastYearCutoff;
+	const averagePrice = (rows: readonly SaleRow[]) => {
+		const paid = rows.filter((row) => row.kind === "event" && row.ore > 0);
+		return paid.length === 0
+			? null
+			: { value: totalOf(paid) / paid.length / 100, count: paid.length };
+	};
+	const averages = columns.map((column) =>
+		averagePrice(data.rows.filter((row) => row.code === column.code)),
+	);
+	const lastYearAverage = averagePrice(data.rows.filter(inLastYearToDate));
+	const averageTrend = {
+		columns,
+		series: [
+			{
+				key: "average",
+				name: "Snittpris",
+				color: PRIMARY_SERIES_COLOR,
+				values: averages.map((entry) => entry?.value ?? null),
+			},
+		],
+		bases: averages.map((entry) => (entry ? `${entry.count} arrangementer` : null)),
+		lastYear: lastYearAverage ? { value: lastYearAverage.value, name: "Snittpris" } : null,
+	};
+	const listingCount = (rows: readonly SaleRow[]) =>
+		rows.filter((row) => row.kind === "listing").reduce((total, row) => total + row.quantity, 0);
+	const listings = columns.map((column) =>
+		listingCount(data.rows.filter((row) => row.code === column.code)),
+	);
+	const lastYearListings = listingCount(data.rows.filter(inLastYearToDate));
+	const listingTrend = {
+		columns,
+		series: [
+			{ key: "listings", name: "Stillingsannonser", color: PRIMARY_SERIES_COLOR, values: listings },
+		],
+		lastYear: lastYearSemester ? { value: lastYearListings, name: "Stillingsannonser" } : null,
 	};
 
 	const compared = scope === "all" ? open : scope;
@@ -225,6 +316,40 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 					),
 				};
 
+	const { invoiced } = data;
+	const invoicedTotal = invoiced.sentOre + invoiced.pendingOre;
+	const invoicedBreakdown: Breakdown | null =
+		invoiced.sent + invoiced.pending === 0
+			? null
+			: {
+					key: "fakturert",
+					title: `${semesterName(open)}, fakturert og ikke fakturert`,
+					legend: [
+						{ name: "Fakturert", color: PRIMARY_SERIES_COLOR },
+						{ name: "Ikke fakturert", color: INSIGHT_ACCENT_COLOR },
+					],
+					body: <Invoiced invoiced={invoiced} />,
+					table: (
+						<DataTable
+							head={[
+								{ label: "Status" },
+								{ label: "Fakturaer", right: true },
+								{ label: "Beløp", right: true },
+							]}
+							rows={[
+								["Fakturert", invoiced.sent, formatKroner(invoiced.sentOre)],
+								["Ikke fakturert", invoiced.pending, formatKroner(invoiced.pendingOre)],
+								["Sammen", invoiced.sent + invoiced.pending, formatKroner(invoicedTotal)],
+							]}
+						/>
+					),
+					acts: (
+						<Link className="text-primary hover:underline" href="/invoicing">
+							Vis i Fakturaer
+						</Link>
+					),
+				};
+
 	const { budget } = data;
 	const hasBudget = budget.confirmedOre + budget.offerHighOre > 0;
 	const budgetBreakdown: Breakdown | null = hasBudget
@@ -235,6 +360,15 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 				legend: [
 					{ name: "Bekreftet", color: PRIMARY_SERIES_COLOR },
 					{ name: "Tilbud uten svar", color: INSIGHT_LIGHT_COLOR },
+					...(budget.offerHighOre > budget.offerLowOre
+						? [
+								{
+									name: "Konkurrerende tilbud",
+									color: INSIGHT_LIGHT_COLOR,
+									mark: "hatch",
+								} satisfies Legend,
+							]
+						: []),
 				],
 				acts: (
 					<Link className="text-primary hover:underline" href="/semesterplan">
@@ -267,8 +401,9 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 			<TrendPanel
 				title="Inntekt eks. mva. per semester"
 				kind="bar"
+				stacked
 				data={trend}
-				max={niceCeiling(Math.max(1, ...values, trend.lastYear?.value ?? 0) * 1.15, 50_000)}
+				max={niceCeiling(Math.max(1, ...totals, trend.lastYear?.value ?? 0) * 1.15, 50_000)}
 				format={(value) => `${formatNumber(value)} kr`}
 				tickFormat={(value) => (value === 0 ? "0" : `${formatNumber(value / 1000)} 000`)}
 				selectedCode={scope === "all" ? null : semesterCode(scope)}
@@ -285,8 +420,39 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 				}
 				keepActs={seasonActs.keepActs}
 			/>
+			<div className="grid gap-4 max-md:gap-3 md:grid-cols-2">
+				<TrendPanel
+					title="Snittpris per arrangement"
+					data={averageTrend}
+					max={niceCeiling(
+						Math.max(
+							1,
+							...averages.map((entry) => entry?.value ?? 0),
+							lastYearAverage?.value ?? 0,
+						) * 1.15,
+						10_000,
+					)}
+					format={(value) => `${formatNumber(value)} kr`}
+					tickFormat={(value) => (value === 0 ? "0" : `${formatNumber(value / 1000)} 000`)}
+					selectedCode={scope === "all" ? null : semesterCode(scope)}
+					season={season}
+					half
+					lastYearLabel="Samme dato i fjor"
+				/>
+				<TrendPanel
+					title="Stillingsannonser solgt per semester"
+					kind="bar"
+					data={listingTrend}
+					max={niceCeiling(Math.max(1, ...listings, lastYearListings) * 1.2, 4)}
+					format={formatNumber}
+					selectedCode={scope === "all" ? null : semesterCode(scope)}
+					season={season}
+					half
+					lastYearLabel="Samme dato i fjor"
+				/>
+			</div>
 			<Breakdowns
-				items={[change, budgetBreakdown]}
+				items={[change, budgetBreakdown, invoicedBreakdown]}
 				by={params.get("by")}
 				onBy={(by) => params.update({ by })}
 			/>

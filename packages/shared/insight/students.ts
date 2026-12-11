@@ -1,3 +1,5 @@
+import { FIRST_CLASSIFIED_START } from "./semesters";
+
 export type RosterEvent = { start: number; registrants: string[]; noShowUsers: string[] };
 
 export function repeatNoShows(events: readonly RosterEvent[]) {
@@ -48,4 +50,21 @@ export function offerRange(offers: readonly Offer[]) {
 		if (prices.length > 1) competingDates.push(date);
 	}
 	return { low, high, competingDates: competingDates.sort((a, b) => a.localeCompare(b)) };
+}
+
+export type RegistrantEvent = { id: string; start: number; registrants: readonly string[] };
+
+export function firstTimersByEvent(events: readonly RegistrantEvent[]) {
+	const seen = new Set<string>();
+	const firstTimers = new Map<string, Set<string>>();
+	for (const event of [...events].sort((a, b) => a.start - b.start)) {
+		const classified = event.start >= FIRST_CLASSIFIED_START;
+		const first = new Set<string>();
+		for (const userId of event.registrants) {
+			if (!seen.has(userId) && classified) first.add(userId);
+			seen.add(userId);
+		}
+		if (classified) firstTimers.set(event.id, first);
+	}
+	return firstTimers;
 }

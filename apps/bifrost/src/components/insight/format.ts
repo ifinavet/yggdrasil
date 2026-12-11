@@ -48,3 +48,7 @@ export function axisRange(
 export function niceCeiling(value: number, step: number) {
 	return Math.max(step, Math.ceil(value / step) * step);
 }
+
+export function formatHours(hours: number) {
+	return `${formatNumber(hours)} timer`;
+}

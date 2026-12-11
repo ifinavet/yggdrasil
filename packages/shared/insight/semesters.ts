@@ -5,6 +5,7 @@ import {
 	eventSemesterOf,
 	eventSemesterRange,
 	OSLO_TIME_ZONE,
+	osloDateTimeToEpoch,
 } from "../time";
 
 export type InsightSemester = { semester: EventSemester; year: number };
@@ -13,6 +14,11 @@ export type SeasonFilter = "all" | EventSemester;
 
 export const FIRST_INSIGHT_SEMESTER: InsightSemester = { semester: "vår", year: 2024 };
 export const FIRST_INSIGHT_START = eventSemesterRange("vår", 2024).start;
+export const FIRST_CLASSIFIED_START = eventSemesterRange("høst", 2024).start;
+
+export const REGISTRATION_LOG_FROM = osloDateTimeToEpoch("2026-09-26", "00:00");
+export const REMINDER_LOG_FROM = osloDateTimeToEpoch("2026-10-01", "00:00");
+export const INVOICES_FROM = osloDateTimeToEpoch("2026-09-27", "00:00");
 
 const SEASON_LETTERS: Record<EventSemester, string> = { vår: "V", høst: "H" };
 const SEASON_NAMES: Record<EventSemester, string> = { vår: "Våren", høst: "Høsten" };
@@ -39,7 +45,7 @@ export function sameSemester(a: InsightSemester, b: InsightSemester) {
 	return a.semester === b.semester && a.year === b.year;
 }
 
-function semesterOrder({ semester, year }: InsightSemester) {
+export function semesterOrder({ semester, year }: InsightSemester) {
 	return year * 2 + (semester === "høst" ? 1 : 0);
 }
 

@@ -2,22 +2,34 @@ import {
 	attendanceByEventBucket,
 	attendanceOf,
 	capacityOf,
+	comebackOf,
 	companyKindOf,
 	demandByEventBucket,
 	demandOf,
 	distinctAndRepeat,
+	earlierPrikkSplit,
+	evenSamples,
+	fillTimeBars,
+	fillTimeOf,
 	finalSeatOf,
+	firstTimersByEvent,
 	foodBuckets,
 	gotSeatBars,
 	type InsightEvent,
 	insightSemesters,
+	isActivePrikk,
+	isPrikkSemesterMeasured,
 	lastYearValue,
 	leadBars,
+	monotonePath,
 	offerRange,
+	offersOf,
+	outcomeOf,
 	parseSemesterCode,
+	prikkerBySemester,
+	prikkerMeasuredFrom,
 	productBuckets,
 	reminderBars,
-	reminderGroupOf,
 	repeatNoShows,
 	sameDateLastYear,
 	semesterCode,
@@ -27,7 +39,7 @@ import {
 	tallySeats,
 	weekBucketOf,
 } from "@workspace/shared/insight";
-import { DAY_MS, eventSemesterRange } from "@workspace/shared/time";
+import { DAY_MS, eventSemesterRange, HOUR_MS } from "@workspace/shared/time";
 import { describe, expect, it } from "vitest";
 
 const at = Date.parse;
@@ -50,6 +62,12 @@ function event(overrides: Partial<InsightEvent> = {}): InsightEvent {
 		lead: [],
 		gotSeat: [],
 		reminder: null,
+		late: 0,
+		noShows: 0,
+		lateUnregistrations: 0,
+		filledAt: null,
+		opensAt: at("2026-08-20T08:00Z"),
+		offers: [0, 0, 0],
 		...overrides,
 	};
 }
@@ -214,11 +232,7 @@ describe("seat facts", () => {
 		expect(leadBars([event({ lead, gotSeat, fullyRecorded: false })])).toEqual([]);
 	});
 
-	it("groups reminders as sent, not sent and unknown", () => {
-		expect(reminderGroupOf({ sent: true, trackedSince: null, eventStart: 5 })).toBe(0);
-		expect(reminderGroupOf({ sent: false, trackedSince: 1, eventStart: 5 })).toBe(1);
-		expect(reminderGroupOf({ sent: false, trackedSince: 10, eventStart: 5 })).toBe(2);
-		expect(reminderGroupOf({ sent: false, trackedSince: null, eventStart: 5 })).toBe(2);
+	it("tallies reminders as sent or not sent", () => {
 		const facts = tallyReminder(
 			1,
 			new Set(["u1", "u2", "u3"]),
@@ -230,12 +244,171 @@ describe("seat facts", () => {
 		expect(facts).toEqual({ group: 1, held: 3, kept: 2, attended: 1 });
 		const rows = reminderBars([
 			event({ reminder: { group: 0, held: 10, kept: 8, attended: 6 } }),
-			event({ reminder: { group: 2, held: 4, kept: 4, attended: 4 } }),
+			event({ reminder: { group: 1, held: 4, kept: 4, attended: 4 } }),
+			event({ reminder: null }),
 		]);
 		expect(rows).toEqual([
 			{ label: "Påminnelse sendt", value: 0.75, cancelled: 0.2, seats: 10, events: 1 },
-			{ label: "Ukjent om påminnelsen ble sendt", value: 1, cancelled: null, seats: 4, events: 1 },
+			{ label: "Ingen påminnelse sendt", value: 1, cancelled: 0, seats: 4, events: 1 },
 		]);
+	});
+});
+
+const LOGGED = at("2026-11-02T08:00Z");
+
+describe("outcomes", () => {
+	it("splits every seat into attended, late, no-show and late unregistration", () => {
+		const events = [
+			event({
+				start: LOGGED + 14 * DAY_MS,
+				opensAt: LOGGED,
+				registered: 10,
+				showedUp: 8,
+				late: 2,
+				noShows: 2,
+				lateUnregistrations: 2,
+			}),
+			event({
+				start: LOGGED + 15 * DAY_MS,
+				opensAt: LOGGED,
+				registered: 10,
+				showedUp: 9,
+				late: 0,
+				noShows: 1,
+				lateUnregistrations: 0,
+			}),
+			event({ registered: 10, showedUp: 5, late: 0, noShows: 5, fullyRecorded: false }),
+		];
+		expect(outcomeOf(events)).toMatchObject({
+			seats: 22,
+			registered: 20,
+			onTime: 15,
+			late: 2,
+			noShows: 3,
+			lateUnregistered: 2,
+			rate: 17 / 20,
+			eligible: 2,
+			held: 3,
+		});
+	});
+
+	it("leaves late unregistrations out for events before the registration log", () => {
+		const before = event({
+			start: at("2026-09-10T16:00Z"),
+			registered: 10,
+			showedUp: 9,
+			noShows: 1,
+			lateUnregistrations: 4,
+		});
+		expect(outcomeOf([before])).toMatchObject({
+			seats: 10,
+			lateUnregistered: 0,
+			unregistrationsKnown: false,
+		});
+	});
+});
+
+describe("fill time and offers", () => {
+	const opened = LOGGED;
+	it("takes the median hours from opening to full among logged events that filled", () => {
+		const filled = (hours: number | null, opensAt = opened) =>
+			event({ opensAt, filledAt: hours === null ? null : opensAt + hours * HOUR_MS });
+		expect(fillTimeOf([filled(2), filled(10), filled(4), filled(null)])).toEqual({
+			median: 4,
+			filled: 3,
+			events: 4,
+			share: 0.75,
+		});
+		expect(fillTimeOf([filled(3), filled(5)]).median).toBe(4);
+	});
+
+	it("ignores events that opened before the registration log", () => {
+		const old = event({ opensAt: at("2026-08-20T08:00Z"), filledAt: at("2026-08-21T08:00Z") });
+		expect(fillTimeOf([old])).toEqual({ median: null, filled: 0, events: 0, share: null });
+		expect(offersOf([event({ opensAt: old.opensAt, offers: [3, 2, 1] })])).toEqual({
+			accepted: 0,
+			expired: 0,
+			declined: 0,
+			events: 0,
+		});
+	});
+
+	it("sums offer outcomes and groups the median by bucket", () => {
+		const events = [
+			event({ opensAt: opened, offers: [2, 1, 0], filledAt: opened + 6 * HOUR_MS, product: "A" }),
+			event({ opensAt: opened, offers: [1, 0, 3], filledAt: opened + 2 * HOUR_MS, product: "A" }),
+			event({ opensAt: opened, filledAt: opened + 9 * HOUR_MS, product: "B" }),
+		];
+		expect(offersOf(events)).toEqual({ accepted: 3, expired: 1, declined: 3, events: 3 });
+		const products = productBuckets(events);
+		expect(fillTimeBars(events, products.labels, products.bucketOf)).toEqual([
+			{ label: "A", value: 4, seats: 20, events: 2 },
+			{ label: "B", value: 9, seats: 10, events: 1 },
+		]);
+	});
+});
+
+describe("company return", () => {
+	it("counts companies that also had an event the next semester and skips unfinished ones", () => {
+		const semesters = insightSemesters(at("2026-12-10T10:00Z"));
+		const open = semesters.at(-1) as (typeof semesters)[number];
+		const events = [
+			event({ companyId: "a", start: at("2025-03-10T16:00Z") }),
+			event({ companyId: "b", start: at("2025-03-11T16:00Z") }),
+			event({ companyId: "a", start: at("2025-09-10T16:00Z") }),
+		];
+		const spring = { semester: "vår", year: 2025 } as const;
+		expect(comebackOf(events, spring, open)).toEqual({ companies: 2, returned: 1 });
+		expect(comebackOf(events, { semester: "høst", year: 2026 }, open)).toBeNull();
+		expect(comebackOf(events, { semester: "vår", year: 2026 }, open)).toBeNull();
+	});
+});
+
+describe("first timers", () => {
+	it("marks registrants without an earlier event and skips the first semester", () => {
+		const list = (id: string, start: string, registrants: string[]) => ({
+			id,
+			start: at(start),
+			registrants,
+		});
+		const result = firstTimersByEvent([
+			list("e3", "2025-03-10T16:00Z", ["a", "b", "c"]),
+			list("e1", "2024-03-10T16:00Z", ["a"]),
+			list("e2", "2024-10-10T16:00Z", ["a", "b"]),
+		]);
+		expect(result.has("e1")).toBe(false);
+		expect([...(result.get("e2") ?? [])]).toEqual(["b"]);
+		expect([...(result.get("e3") ?? [])]).toEqual(["c"]);
+	});
+});
+
+describe("curve paths", () => {
+	it("samples evenly and ends on the last point", () => {
+		const samples = evenSamples(
+			[
+				{ x: 0, y: 0 },
+				{ x: 0.5, y: 10 },
+				{ x: 1, y: 10 },
+			],
+			0,
+			1,
+			4,
+		);
+		expect(samples.map((point) => point.y)).toEqual([0, 5, 10, 10, 10]);
+	});
+
+	it("draws a monotone path that never overshoots the data", () => {
+		const points = [
+			{ x: 0, y: 0 },
+			{ x: 1, y: 10 },
+			{ x: 2, y: 10 },
+			{ x: 3, y: 20 },
+		];
+		const numbers = (monotonePath(points).match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
+		const ys = numbers.filter((_, index) => index % 2 === 1);
+		expect(Math.max(...ys)).toBeLessThanOrEqual(20);
+		expect(Math.min(...ys)).toBeGreaterThanOrEqual(0);
+		expect(monotonePath([])).toBe("");
 	});
 });
 
@@ -268,5 +441,55 @@ describe("budget range", () => {
 			]),
 		).toEqual({ low: 180, high: 230, competingDates: ["2027-02-02"] });
 		expect(offerRange([])).toEqual({ low: 0, high: 0, competingDates: [] });
+	});
+});
+
+describe("prikker", () => {
+	const autumn = eventSemesterRange("høst", 2026);
+	const spring = eventSemesterRange("vår", 2026);
+	const row = (userId: string, at: number, severity = 1) => ({ userId, at, severity });
+
+	it("counts a prikk with no removedAt and drops a removed one", () => {
+		expect(isActivePrikk({ reason: "x" })).toBe(true);
+		expect(isActivePrikk({ removedAt: null })).toBe(true);
+		expect(isActivePrikk({ removedAt: 5 })).toBe(false);
+	});
+
+	it("sums severity per semester and counts registered students with a prikk once", () => {
+		const bySemester = prikkerBySemester(
+			[
+				row("a", autumn.start + 1, 2),
+				row("a", autumn.start + 2),
+				row("b", autumn.start + 3),
+				row("c", autumn.start + 4),
+				row("a", spring.start + 1),
+			],
+			(code) => (code === "H26" ? new Set(["a", "b"]) : new Set(["a"])),
+		);
+		expect(bySemester.get("H26")).toEqual({ code: "H26", prikker: 5, studentsWithPrikk: 2 });
+		expect(bySemester.get("V26")).toEqual({ code: "V26", prikker: 1, studentsWithPrikk: 1 });
+	});
+
+	it("measures only semesters that start inside the retained window", () => {
+		const measuredFrom = prikkerMeasuredFrom(autumn.start + 100 * DAY_MS, 180 * DAY_MS, 0);
+		expect(isPrikkSemesterMeasured({ semester: "høst", year: 2026 }, measuredFrom)).toBe(true);
+		expect(isPrikkSemesterMeasured({ semester: "vår", year: 2026 }, measuredFrom)).toBe(false);
+		expect(prikkerMeasuredFrom(10, 100, 50)).toBe(50);
+	});
+
+	it("splits students with a prikk into earlier and first", () => {
+		const split = earlierPrikkSplit(
+			[
+				row("a", spring.start + 1),
+				row("a", autumn.start + 1),
+				row("b", autumn.start + 2),
+				row("c", autumn.start + 3),
+				row("c", autumn.start + 4),
+				row("d", spring.start + 2),
+			],
+			{ semester: "høst", year: 2026 },
+			new Set(["a", "b", "c", "d"]),
+		);
+		expect(split).toEqual({ withEarlier: 1, first: 2 });
 	});
 });

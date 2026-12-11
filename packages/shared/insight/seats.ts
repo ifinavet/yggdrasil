@@ -12,11 +12,7 @@ export const GOT_SEAT_LABELS = [
 	"Fikk plass fra ventelisten mer enn 2 døgn før",
 	"Fikk plass fra ventelisten siste 2 døgn",
 ] as const;
-export const REMINDER_LABELS = [
-	"Påminnelse sendt",
-	"Ingen påminnelse sendt",
-	"Ukjent om påminnelsen ble sendt",
-] as const;
+export const REMINDER_LABELS = ["Påminnelse sendt", "Ingen påminnelse sendt"] as const;
 
 const UNKNOWN_LEAD = LEAD_LABELS.length - 1;
 
@@ -79,19 +75,6 @@ export function tallySeats(eventStart: number, seats: readonly Seat[]) {
 }
 
 export type ReminderFacts = { group: number; held: number; kept: number; attended: number };
-
-export function reminderGroupOf({
-	sent,
-	trackedSince,
-	eventStart,
-}: {
-	sent: boolean;
-	trackedSince: number | null;
-	eventStart: number;
-}) {
-	if (sent) return 0;
-	return trackedSince !== null && eventStart >= trackedSince ? 1 : 2;
-}
 
 export function tallyReminder(
 	group: number,

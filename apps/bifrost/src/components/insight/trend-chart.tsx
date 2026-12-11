@@ -25,6 +25,7 @@ export type TrendData = {
 	columns: readonly TrendColumn[];
 	series: readonly TrendSeries[];
 	bases?: readonly (string | null)[];
+	topLabels?: readonly (string | null)[];
 	lastYear?: { value: number; name: string } | null;
 };
 
@@ -49,6 +50,7 @@ const RIGHT = 24;
 const PHONE_RIGHT = 10;
 const TICK_CHAR_WIDTH = 6.4;
 const TOP = 14;
+const TOP_WITH_LABELS = 26;
 const BOTTOM = 24;
 
 export function TrendSvg({
@@ -66,6 +68,7 @@ export function TrendSvg({
 }: TrendOptions & { data: TrendData }) {
 	const phone = useIsPhone();
 	const tip = useTip();
+	const top = data.topLabels ? TOP_WITH_LABELS : TOP;
 	const patternId = useId().replaceAll(":", "");
 	const [hovered, setHovered] = useState<number | null>(null);
 
@@ -81,7 +84,7 @@ export function TrendSvg({
 	const right = phone ? PHONE_RIGHT : RIGHT;
 	const slot = (width - left - right) / Math.max(1, visible.length);
 	const x = (position: number) => left + (position + 0.5) * slot;
-	const y = (value: number) => TOP + (1 - (value - min) / (max - min)) * (h - TOP - BOTTOM);
+	const y = (value: number) => top + (1 - (value - min) / (max - min)) * (h - top - BOTTOM);
 	const openPosition = visible.findIndex(({ column }) => column.open);
 	const selectedPosition = visible.findIndex(({ column }) => column.code === selectedCode);
 	const focusPosition = selectedPosition >= 0 ? selectedPosition : openPosition;
@@ -97,10 +100,10 @@ export function TrendSvg({
 			>
 				<title>Utvikling per semester</title>
 				<defs>
-					{data.series.map((series) => (
+					{data.series.map((series, seriesIndex) => (
 						<pattern
 							key={series.key}
-							id={`${patternId}-${series.key}`}
+							id={`${patternId}-${seriesIndex}`}
 							width="6"
 							height="6"
 							patternUnits="userSpaceOnUse"
@@ -114,9 +117,9 @@ export function TrendSvg({
 				{selectedPosition >= 0 && (
 					<rect
 						x={x(selectedPosition) - slot / 2}
-						y={TOP - 8}
+						y={top - 8}
 						width={slot}
-						height={h - TOP - BOTTOM + 8}
+						height={h - top - BOTTOM + 8}
 						fill="var(--muted)"
 					/>
 				)}
@@ -172,18 +175,18 @@ export function TrendSvg({
 									stacked || data.series.length === 1
 										? x(position) - barWidth / 2
 										: x(position) - barWidth - 1 + seriesIndex * (barWidth + 2);
-								const top = stacked ? y(base + value) : y(value);
+								const barTop = stacked ? y(base + value) : y(value);
 								const bottom = stacked ? y(base) : y(min);
 								if (stacked) base += value;
 								return (
 									<rect
 										key={series.key}
 										x={barLeft}
-										y={top}
+										y={barTop}
 										width={barWidth}
-										height={Math.max(0, bottom - top - (stacked ? 2 : 0))}
+										height={Math.max(0, bottom - barTop - (stacked ? 2 : 0))}
 										rx="2"
-										fill={open ? `url(#${patternId}-${series.key})` : series.color}
+										fill={open ? `url(#${patternId}-${seriesIndex})` : series.color}
 										stroke={open ? series.color : "none"}
 										opacity={dim ? 0.4 : 1}
 									/>
@@ -195,7 +198,7 @@ export function TrendSvg({
 									<line
 										x1={x(position)}
 										x2={x(position)}
-										y1={TOP - 4}
+										y1={top - 4}
 										y2={h - BOTTOM}
 										stroke="var(--muted-foreground)"
 									/>
@@ -253,9 +256,9 @@ export function TrendSvg({
 							{marks}
 							<rect
 								x={x(position) - slot / 2}
-								y={TOP - 8}
+								y={top - 8}
 								width={slot}
-								height={h - TOP - BOTTOM + 8}
+								height={h - top - BOTTOM + 8}
 								fill="transparent"
 								className="focus-visible:stroke-primary outline-none"
 								aria-label={`${column.name}${open ? " hittil" : ""}`}
@@ -276,7 +279,24 @@ export function TrendSvg({
 						pointerEvents="none"
 					/>
 				)}
-				{focusPosition >= 0 && data.series.length === 1 && (
+				{data.topLabels &&
+					visible.map(({ column, index }, position) => {
+						const label = data.topLabels?.[index];
+						if (!label) return null;
+						return (
+							<text
+								key={column.code}
+								x={x(position)}
+								y={top - 8}
+								textAnchor="middle"
+								className="fill-foreground text-[11.5px] font-medium"
+								pointerEvents="none"
+							>
+								{label}
+							</text>
+						);
+					})}
+				{focusPosition >= 0 && data.series.length === 1 && !data.topLabels && (
 					<FocusValue
 						data={data}
 						kind={kind}
@@ -395,6 +415,41 @@ export function TrendTable({
 	return <DataTable head={head} rows={rows} />;
 }
 
+export function trendLegend(
+	data: TrendData,
+	{
+		kind = "line",
+		season,
+		names,
+	}: { kind?: "line" | "bar"; season: SeasonFilter; names?: readonly Legend[] },
+): Legend[] {
+	const items: Legend[] = [];
+	if (data.series.length > 1) {
+		items.push(
+			...(names ??
+				data.series.map(
+					(series): Legend => ({
+						name: series.name,
+						color: series.color,
+						mark: kind === "line" ? "line" : "swatch",
+					}),
+				)),
+		);
+	}
+	const openVisible = data.columns.some(
+		(column) => column.open && (season === "all" || column.season === season),
+	);
+	if (openVisible) {
+		items.push(
+			kind === "bar"
+				? { name: "Hittil i semesteret", color: data.series[0]?.color, mark: "hatch" }
+				: { name: "Hittil i semesteret", color: data.series[0]?.color, mark: "hollow" },
+		);
+		if (data.lastYear) items.push({ name: "Samme dato i fjor", mark: "dashed" });
+	}
+	return items;
+}
+
 export function TrendPanel({
 	title,
 	data,
@@ -413,12 +468,13 @@ export function TrendPanel({
 	lastYearLabel?: string;
 	className?: string;
 }) {
+	if (data.series.every((series) => series.values.every((value) => value === null))) return null;
 	return (
 		<InsightPanel
 			title={title}
 			acts={acts}
 			keepActs={keepActs}
-			legend={legend}
+			legend={trendLegend(data, { kind: options.kind, season: options.season, names: legend })}
 			className={className}
 			table={
 				<TrendTable

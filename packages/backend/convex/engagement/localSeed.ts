@@ -1,5 +1,12 @@
 import { STUDY_PROGRAMS } from "@workspace/shared/constants";
-import { insightSemesters, nextSemester } from "@workspace/shared/insight";
+import {
+	FIRST_INSIGHT_START,
+	INVOICES_FROM,
+	insightSemesters,
+	nextSemester,
+	REGISTRATION_LOG_FROM,
+	REMINDER_LOG_FROM,
+} from "@workspace/shared/insight";
 import {
 	DAY_MS,
 	eventSemesterOf,
@@ -11,12 +18,18 @@ import {
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import { internalAction, internalMutation, type MutationCtx } from "../_generated/server";
+import {
+	type ActionCtx,
+	internalAction,
+	internalMutation,
+	type MutationCtx,
+} from "../_generated/server";
 import { builtInFoodItemId } from "../events/food";
 import { logoSvg, randomTools, requireLocal, seededRandom } from "../products/localSeed";
+import { snapshotOf } from "../products/sales";
 import { SEED_PRODUCT_NAMES, seedProductsIfEmpty } from "../products/seed";
 import { CONSENT_VERSION, FORM_VERSION } from "../semesterPlanning/rules";
-import { runInsightBackfill } from "./insightBackfill";
+import { refreshEventStats } from "./stats";
 
 const COMPANIES = [
 	{ name: "Kvitfjell Kode", popularity: 1.35 },
@@ -173,11 +186,191 @@ export const seedLocalEngagement = internalAction({
 			now,
 		});
 		await ctx.runMutation(internal.engagement.localSeed.insertNextSemesterPlan, { now });
-		await runInsightBackfill(ctx, now);
+		await refreshSeededStats(ctx, now);
 		const alerts: number = await ctx.runMutation(internal.engagement.alerts.detectAlerts, {});
 		return { events, alerts };
 	},
 });
+
+const TRIM_BATCH = 400;
+
+export const trimLogBeforeStart = internalMutation({
+	args: {},
+	handler: async (ctx) => {
+		requireLocal();
+		const rows = await ctx.db
+			.query("registrationLog")
+			.withIndex("by_at", (q) => q.lt("at", REGISTRATION_LOG_FROM))
+			.take(TRIM_BATCH);
+		for (const row of rows) await ctx.db.delete(row._id);
+		return rows.length;
+	},
+});
+
+export const insertDepthExtras = internalMutation({
+	args: { now: v.number() },
+	handler: async (ctx, { now }) => {
+		requireLocal();
+		const random = randomTools(seededRandom(404));
+		const events = await ctx.db
+			.query("events")
+			.withIndex("by_eventStart", (q) =>
+				q.gte("eventStart", REGISTRATION_LOG_FROM).lte("eventStart", now),
+			)
+			.take(300);
+		for (const event of events) {
+			if (event.registrationOpens < REGISTRATION_LOG_FROM) continue;
+			const rows = await ctx.db
+				.query("registrations")
+				.withIndex("by_eventId", (q) => q.eq("eventId", event._id))
+				.take(120);
+			const people = rows.filter((row) => row.status === "registered").map((row) => row.userId);
+			const key = { eventId: event._id, eventStart: event.eventStart };
+			await insertOfferOutcomes(
+				ctx,
+				random,
+				{ ...key, registrationOpens: event.registrationOpens },
+				people.slice(0, random.between({ min: 0, max: 4 })),
+			);
+			await insertReminderDeliveries(ctx, random, key, people);
+		}
+		await insertSeedPrikker(ctx);
+		return await insertOpenSemesterInvoices(ctx, now);
+	},
+});
+
+async function insertSeedPrikker(ctx: MutationCtx) {
+	if (await ctx.db.query("points").first()) return;
+	const students = await ctx.db.query("students").take(400);
+	for (const [index, student] of students.entries()) {
+		const roll = random01(index);
+		if (roll >= 0.08) continue;
+		const count = roll < 0.02 ? 2 : 1;
+		for (let n = 0; n < count; n += 1) {
+			await ctx.db.insert("points", {
+				studentId: student._id,
+				reason: "Ikke møtt",
+				severity: 1,
+			});
+		}
+	}
+}
+
+async function insertOpenSemesterInvoices(ctx: MutationCtx, now: number) {
+	const open = eventSemesterOf(now);
+	const { start } = eventSemesterRange(open.semester, open.year);
+	const term = SEMESTER_TERM[open.semester];
+	const semesterId =
+		(
+			await ctx.db
+				.query("semesters")
+				.withIndex("by_year_and_term", (q) => q.eq("year", open.year).eq("term", term))
+				.first()
+		)?._id ?? (await ctx.db.insert("semesters", { year: open.year, term, status: "closed" }));
+	const events = await ctx.db
+		.query("events")
+		.withIndex("by_eventStart", (q) =>
+			q.gte("eventStart", Math.max(start, INVOICES_FROM)).lte("eventStart", now),
+		)
+		.take(200);
+	let created = 0;
+	const regular = await ctx.db
+		.query("products")
+		.withIndex("by_name", (q) => q.eq("name", SEED_PRODUCT_NAMES.regularEvent))
+		.unique();
+	for (const event of events) {
+		if (event.externalEvent || !event.published || !regular) continue;
+		const product = event.product ?? snapshotOf(regular);
+		if (!event.product) await ctx.db.patch(event._id, { product });
+		const company = await ctx.db.get(event.hostingCompany);
+		const applicationId = await ctx.db.insert("companyApplications", {
+			semesterId,
+			formVersion: FORM_VERSION,
+			orgNumber: String(company?.orgNumber ?? FIRST_ORG_NUMBER),
+			registry: {
+				name: (company?.name ?? "Bedrift").toUpperCase(),
+				organizationForm: { code: "AS", description: "Aksjeselskap" },
+				fetchedAt: now,
+			},
+			contact: { name: "Kontaktperson", email: "kontakt@example.test", phone: "+4741234567" },
+			productId: product.productId,
+			minStudents: 25,
+			maxStudents: 40,
+			description: "Presentasjon og kodeoppgave.",
+			availableDates: [],
+			venue: "campus",
+			wantsToUseEscape: "unsure",
+			foodAndDrinks: true,
+			foodPurchasedBy: "company",
+			billing: { email: "faktura@example.test", details: "Lokale testdata" },
+			targetDegrees: [],
+			targetStudyPrograms: [],
+			consent: { version: CONSENT_VERSION, consentedAt: now },
+			status: "confirmed",
+			eventId: event._id,
+		});
+		const sent = random01(created) < 0.65;
+		await ctx.db.insert("invoices", {
+			source: { kind: "companyApplication", applicationId },
+			sourceKey: `companyApplication:${applicationId}`,
+			serviceAt: event.eventStart,
+			status: sent ? "sent" : "pending",
+			...(sent ? { sentAt: now } : {}),
+		});
+		created += 1;
+	}
+	return created;
+}
+
+function random01(index: number) {
+	return ((index * 7919) % 100) / 100;
+}
+
+export const reshapeLocalSeed = internalAction({
+	args: {},
+	handler: async (ctx) => {
+		requireLocal();
+		const now = Date.now();
+		while ((await ctx.runMutation(internal.engagement.localSeed.trimLogBeforeStart, {})) > 0) {}
+		const invoices: number = await ctx.runMutation(
+			internal.engagement.localSeed.insertDepthExtras,
+			{
+				now,
+			},
+		);
+		await refreshSeededStats(ctx, now);
+		return invoices;
+	},
+});
+
+const REFRESH_BATCH = 5;
+
+export const refreshSeededStatsBatch = internalMutation({
+	args: { cursor: v.union(v.string(), v.null()), until: v.number() },
+	handler: async (ctx, { cursor, until }) => {
+		requireLocal();
+		const page = await ctx.db
+			.query("events")
+			.withIndex("by_eventStart", (q) =>
+				q.gte("eventStart", FIRST_INSIGHT_START).lte("eventStart", until),
+			)
+			.paginate({ numItems: REFRESH_BATCH, cursor });
+		for (const event of page.page) await refreshEventStats(ctx, event._id);
+		return { cursor: page.continueCursor, isDone: page.isDone };
+	},
+});
+
+async function refreshSeededStats(ctx: ActionCtx, until: number) {
+	let cursor: string | null = null;
+	for (;;) {
+		const batch: { cursor: string; isDone: boolean } = await ctx.runMutation(
+			internal.engagement.localSeed.refreshSeededStatsBatch,
+			{ cursor, until },
+		);
+		if (batch.isDone) return;
+		cursor = batch.cursor;
+	}
+}
 
 const SEMESTER_TERM = { vår: "spring", høst: "autumn" } as const;
 
@@ -418,12 +611,14 @@ async function register(
 		status,
 		registrationTime: at,
 	});
-	await ctx.db.insert("registrationLog", {
-		eventId,
-		userId,
-		change: status === "registered" ? "registered" : "waitlisted",
-		at,
-	});
+	if (at >= REGISTRATION_LOG_FROM) {
+		await ctx.db.insert("registrationLog", {
+			eventId,
+			userId,
+			change: status === "registered" ? "registered" : "waitlisted",
+			at,
+		});
+	}
 	return registrationId;
 }
 
@@ -468,6 +663,57 @@ async function registerPeople(
 	}
 }
 
+async function insertOfferOutcomes(
+	ctx: MutationCtx,
+	random: Random,
+	event: { eventId: Id<"events">; eventStart: number; registrationOpens: number },
+	userIds: Id<"users">[],
+) {
+	if (event.registrationOpens < REGISTRATION_LOG_FROM) return;
+	for (const userId of userIds) {
+		const offeredAt = event.eventStart - (3 + random.next() * 8) * DAY_MS;
+		const roll = random.next();
+		const outcome =
+			roll < 0.5
+				? { change: "accepted" as const }
+				: roll < 0.8
+					? { change: "expired" as const }
+					: { change: "unregistered" as const, fromStatus: "pending" as const };
+		await ctx.db.insert("registrationLog", {
+			eventId: event.eventId,
+			userId,
+			change: "offered",
+			at: offeredAt,
+		});
+		await ctx.db.insert("registrationLog", {
+			eventId: event.eventId,
+			userId,
+			...outcome,
+			at: offeredAt + (2 + random.next() * 20) * 60 * MINUTE_MS,
+		});
+	}
+}
+
+async function insertReminderDeliveries(
+	ctx: MutationCtx,
+	random: Random,
+	event: { eventId: Id<"events">; eventStart: number },
+	userIds: Id<"users">[],
+) {
+	if (event.eventStart < REMINDER_LOG_FROM || random.next() < 0.2) return;
+	for (const userId of userIds) {
+		await ctx.db.insert("eventReminderDeliveries", {
+			eventStart: event.eventStart,
+			eventId: event.eventId,
+			kind: "twoDays",
+			userId,
+			emailId: `local-${event.eventId}-${userId}`,
+			sent: true,
+			sentAt: event.eventStart - 2 * DAY_MS,
+		});
+	}
+}
+
 async function insertLateLeavers(
 	ctx: MutationCtx,
 	random: Random,
@@ -477,6 +723,7 @@ async function insertLateLeavers(
 	for (const userId of userIds) {
 		const joined = event.registrationOpens + random.next() * DAY_MS;
 		const left = event.eventStart - (1 + random.next() * 20) * 60 * MINUTE_MS;
+		if (event.registrationOpens < REGISTRATION_LOG_FROM) continue;
 		await ctx.db.insert("registrationLog", {
 			eventId: event.eventId,
 			userId,
@@ -559,6 +806,18 @@ export const insertPastEvents = internalMutation({
 				random,
 				{ eventId, eventStart, registrationOpens },
 				people.slice(interested, interested + lateLeavers),
+			);
+			await insertOfferOutcomes(
+				ctx,
+				random,
+				{ eventId, eventStart, registrationOpens },
+				people.slice(0, Math.min(registeredCount, random.between({ min: 0, max: 4 }))),
+			);
+			await insertReminderDeliveries(
+				ctx,
+				random,
+				{ eventId, eventStart },
+				people.slice(0, registeredCount),
 			);
 			events++;
 		}

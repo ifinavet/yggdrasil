@@ -1,11 +1,14 @@
-import { eventSemesterRange } from "../time";
+import { DAY_MS, eventSemesterRange, hoursBetween } from "../time";
 import { GOT_SEAT_LABELS, LEAD_LABELS, REMINDER_LABELS, type ReminderFacts } from "./seats";
 import {
 	type InsightSemester,
 	insightSemesterOf,
+	nextSemester,
+	REGISTRATION_LOG_FROM,
 	sameDateLastYear,
 	sameSemester,
 	semesterCode,
+	semesterOrder,
 	weekInSemester,
 } from "./semesters";
 
@@ -26,6 +29,12 @@ export type InsightEvent = {
 	lead: number[];
 	gotSeat: number[];
 	reminder: ReminderFacts | null;
+	late: number;
+	noShows: number;
+	lateUnregistrations: number;
+	filledAt: number | null;
+	opensAt: number;
+	offers: number[];
 };
 
 export type BarRow = {
@@ -36,6 +45,13 @@ export type BarRow = {
 	cancelled?: number | null;
 };
 
+export const OUTCOME_LABELS = [
+	"Oppmøtt",
+	"Møtt sent",
+	"Ikke møtt",
+	"Meldte seg av siste døgn",
+] as const;
+export const OFFER_LABELS = ["Takket ja", "Utløpt", "Avslått"] as const;
 export const WEEK_LABELS = ["Uke 1 til 5", "Uke 6 til 10", "Uke 11 til 14", "Uke 15 og senere"];
 export const SIZE_LABELS = ["Opptil 40 plasser", "41 til 70 plasser", "Over 70 plasser"];
 export const COMPANY_KIND_LABELS = ["Har hatt arrangement før", "Første arrangement"];
@@ -259,7 +275,7 @@ export function reminderBars(events: readonly InsightEvent[]): BarRow[] {
 			{
 				label,
 				value: ratio(attended, kept),
-				cancelled: group === 2 ? null : ratio(held - kept, held),
+				cancelled: ratio(held - kept, held),
 				seats: held,
 				events: rows.length,
 			},
@@ -271,4 +287,102 @@ export function filterProduct(events: readonly InsightEvent[], product: string |
 	return product
 		? events.filter((event) => (event.product ?? "Ukjent produkt") === product)
 		: [...events];
+}
+
+function hasUnregistrationLog(event: InsightEvent) {
+	return event.start >= REGISTRATION_LOG_FROM + DAY_MS;
+}
+
+function hasFillLog(event: InsightEvent) {
+	return event.opensAt >= REGISTRATION_LOG_FROM;
+}
+
+export function outcomeOf(events: readonly InsightEvent[]) {
+	const eligible = events.filter(isEligible);
+	const logged = eligible.filter(hasUnregistrationLog);
+	const registered = sum(eligible, (event) => event.registered);
+	const showedUp = sum(eligible, (event) => event.showedUp);
+	const late = sum(eligible, (event) => event.late);
+	const noShows = sum(eligible, (event) => event.noShows);
+	const lateUnregistered = sum(logged, (event) => event.lateUnregistrations);
+	return {
+		seats: registered + lateUnregistered,
+		registered,
+		onTime: showedUp - late,
+		late,
+		noShows,
+		lateUnregistered,
+		unregistrationsKnown: logged.length > 0,
+		rate: ratio(showedUp, registered),
+		eligible: eligible.length,
+		held: events.length,
+	};
+}
+
+export function medianOf(values: readonly number[]) {
+	if (values.length === 0) return null;
+	const sorted = [...values].sort((a, b) => a - b);
+	const middle = Math.floor(sorted.length / 2);
+	if (sorted.length % 2 === 1) return sorted[middle] ?? null;
+	return ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2;
+}
+
+function hoursToFull(event: InsightEvent) {
+	if (event.filledAt === null) return null;
+	return Math.max(0, hoursBetween(event.opensAt, event.filledAt));
+}
+
+export function fillTimeOf(events: readonly InsightEvent[]) {
+	const measured = events.filter(hasFillLog);
+	const hours = measured.flatMap((event) => {
+		const value = hoursToFull(event);
+		return value === null ? [] : [value];
+	});
+	return {
+		median: medianOf(hours),
+		filled: hours.length,
+		events: measured.length,
+		share: ratio(hours.length, measured.length),
+	};
+}
+
+export function fillTimeBars(
+	events: readonly InsightEvent[],
+	labels: readonly string[],
+	bucketOf: (event: InsightEvent) => number | null,
+): BarRow[] {
+	return labels.flatMap((label, index) => {
+		const group = events.filter(
+			(event) => hasFillLog(event) && bucketOf(event) === index && hoursToFull(event) !== null,
+		);
+		const median = medianOf(group.flatMap((event) => hoursToFull(event) ?? []));
+		if (median === null) return [];
+		return [
+			{ label, value: median, seats: sum(group, (event) => event.limit), events: group.length },
+		];
+	});
+}
+
+export function offersOf(events: readonly InsightEvent[]) {
+	const measured = events.filter(hasFillLog);
+	const at = (index: number) => sum(measured, (event) => event.offers[index] ?? 0);
+	return { accepted: at(0), expired: at(1), declined: at(2), events: measured.length };
+}
+
+export function comebackOf(
+	events: readonly InsightEvent[],
+	semester: InsightSemester,
+	open: InsightSemester,
+) {
+	const following = nextSemester(semester);
+	if (semesterOrder(following) >= semesterOrder(open)) return null;
+	const own = new Set(
+		events.filter((event) => inSemester(event, semester)).map((event) => event.companyId),
+	);
+	if (own.size === 0) return null;
+	const later = new Set(
+		events.filter((event) => inSemester(event, following)).map((event) => event.companyId),
+	);
+	const returned = [...own].filter((companyId) => later.has(companyId)).length;
+	return { companies: own.size, returned };
 }

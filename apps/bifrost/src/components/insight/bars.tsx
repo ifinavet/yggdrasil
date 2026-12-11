@@ -74,12 +74,12 @@ export function RowShell({
 	const tipProps = useTip();
 	return (
 		<div
-			className="hover:bg-muted focus:bg-muted grid cursor-default grid-cols-[minmax(0,190px)_1fr_52px] items-center gap-3 px-4 py-1.5 outline-none max-md:grid-cols-[minmax(0,1fr)_92px_44px] max-md:gap-2 max-md:px-3"
+			className="hover:bg-muted focus:bg-muted grid cursor-default grid-cols-[minmax(0,190px)_1fr_76px] items-center gap-3 px-4 py-1.5 outline-none max-md:grid-cols-[minmax(0,1fr)_80px_60px] max-md:gap-2 max-md:px-3"
 			{...tipProps(tip)}
 		>
 			<div>{label}</div>
 			{children}
-			<div className="text-right tabular-nums">{value}</div>
+			<div className="text-right whitespace-nowrap tabular-nums">{value}</div>
 		</div>
 	);
 }
@@ -94,12 +94,14 @@ export function BarRows({
 	max = 1,
 	what,
 	format = formatPercent,
+	color,
 }: Readonly<{
 	rows: readonly BarRow[];
 	average?: number | null;
 	max?: number;
 	what: string;
 	format?: (value: number) => string;
+	color?: string;
 }>) {
 	const sizes = rows.map((row) => row.seats ?? row.events);
 	const biggest = Math.max(...sizes);
@@ -130,6 +132,7 @@ export function BarRows({
 				>
 					<Track
 						width={(row.value ?? 0) / max}
+						color={color}
 						height={thicknessOf(sizes[index] ?? 0, biggest)}
 						average={average === null || average === undefined ? null : average / max}
 					/>
@@ -169,6 +172,10 @@ export function BarTable({
 	);
 }
 
+export function thicknessLegend(unit: "plasser" | "arrangementer"): Legend {
+	return { name: `Tykkelse: antall ${unit}`, mark: "thickness" };
+}
+
 export function barBreakdown(
 	key: string,
 	title: string,
@@ -181,6 +188,8 @@ export function barBreakdown(
 		keepActs?: boolean;
 		format?: (value: number) => string;
 		valueLabel?: string;
+		averageName?: string;
+		color?: string;
 	},
 ): Breakdown | null {
 	if (rows.length === 0) return null;
@@ -194,6 +203,7 @@ export function barBreakdown(
 				max={options.max}
 				what={options.what}
 				format={options.format}
+				color={options.color}
 			/>
 		),
 		table: (
@@ -201,6 +211,12 @@ export function barBreakdown(
 		),
 		acts: options.acts,
 		keepActs: options.keepActs,
+		legend: [
+			...(options.average === null || options.average === undefined
+				? []
+				: [{ name: options.averageName ?? "Snitt", mark: "average" } satisfies Legend]),
+			thicknessLegend(rows.some((row) => row.seats !== null) ? "plasser" : "arrangementer"),
+		],
 	};
 }
 
@@ -299,7 +315,7 @@ export function Breakdowns({
 						<SelectTrigger
 							size="sm"
 							aria-label="Fordel etter"
-							className="h-8 border-0 px-0 font-semibold shadow-none"
+							className="h-auto max-w-full min-w-0 justify-start border-0 px-0 py-1 text-left font-semibold whitespace-normal shadow-none"
 						>
 							<SelectValue />
 						</SelectTrigger>

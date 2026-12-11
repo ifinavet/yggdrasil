@@ -1,11 +1,19 @@
 import { TZDate } from "@date-fns/tz";
 import { eachDayOfInterval, format } from "date-fns";
-import { MINUTES_PER_DAY, WORKDAYS } from "./constants";
+import { HOUR_MS, MINUTES_PER_DAY, WORKDAYS } from "./constants";
 import { formatLocalDate } from "./formatting";
 import { isIsoDate } from "./semester";
 
 export type TimeInterval = Readonly<{ start: number; end: number }>;
 export type LocalMinuteWindow = TimeInterval & Readonly<{ day: string }>;
+
+export function startOfHourAt(timestamp: number) {
+	return Math.floor(timestamp / HOUR_MS) * HOUR_MS;
+}
+
+export function hoursBetween(from: number, to: number) {
+	return (to - from) / HOUR_MS;
+}
 
 export function isValidTimeWindows(windows: readonly LocalMinuteWindow[], maxWindows = Infinity) {
 	if (windows.length > maxWindows) return false;

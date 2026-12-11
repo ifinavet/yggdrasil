@@ -1,20 +1,31 @@
 import {
 	distinctAndRepeat,
+	earlierPrikkSplit,
 	FIRST_INSIGHT_START,
+	firstTimersByEvent,
+	INVOICES_FROM,
 	type InsightEvent,
 	insightSemesterOf,
+	insightSemesters,
+	isActivePrikk,
+	isPrikkSemesterMeasured,
 	nextSemester,
 	offerRange,
+	parseSemesterCode,
+	prikkerBySemester,
+	prikkerMeasuredFrom,
 	repeatNoShows,
 	sameDateLastYear,
 	semesterCode,
 } from "@workspace/shared/insight";
 import type { Sale } from "@workspace/shared/products";
-import { eventSemesterOf, eventSemesterRange, HOUR_MS } from "@workspace/shared/time";
+import { eventSemesterOf, eventSemesterRange, startOfHourAt } from "@workspace/shared/time";
 import { v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { type QueryCtx, query } from "../_generated/server";
 import { internalRoles, requireRole } from "../auth/accessRights";
+import { resolveInvoice } from "../invoicing/details";
+import { POINT_LIFETIME_MS } from "../points/lifetime";
 import { companyInfo, eventSales, listingSales } from "../products/stats";
 import { cohortGroupOf, cohortOf } from "./audience";
 import { studentDirectory } from "./queries";
@@ -25,10 +36,8 @@ const MAX_REPORTS = 1000;
 const MAX_APPLICATIONS = 400;
 const MAX_OFFERS = 20;
 const MAX_ORDERS = 500;
-
-function hourOf(now: number) {
-	return Math.floor(now / HOUR_MS) * HOUR_MS;
-}
+const MAX_INVOICES = 300;
+const MAX_COMPANY_LISTINGS = 100;
 
 function countable(event: Doc<"events">) {
 	return event.published && !event.externalEvent && event.participationLimit > 0;
@@ -77,26 +86,17 @@ async function companyFirstStarts(ctx: QueryCtx, companyIds: Iterable<Id<"compan
 	return starts;
 }
 
-const NO_FACTS = {
-	fullyRecorded: false,
-	lead: [] as number[],
-	gotSeat: [] as number[],
-	reminder: null,
-};
+function isFullyRecorded(stats: Doc<"eventStats">) {
+	return stats.registered > 0 && stats.showedUp + stats.noShows === stats.registered;
+}
+
+function attendedUsersOf(stats: Doc<"eventStats">) {
+	const missed = new Set(stats.noShowUsers);
+	return stats.registrants.filter((userId) => !missed.has(userId));
+}
 
 export async function loadInsightEvents(ctx: QueryCtx, now: number) {
 	const events = await heldEvents(ctx, now);
-	const facts = new Map(
-		(
-			await ctx.db
-				.query("eventInsight")
-				.withIndex("by_eventStart", (q) =>
-					q.gte("eventStart", FIRST_INSIGHT_START).lte("eventStart", now),
-				)
-				.order("desc")
-				.take(MAX_EVENTS)
-		).map((row) => [row.eventId, row]),
-	);
 	const stored = new Map(
 		(
 			await ctx.db
@@ -115,7 +115,6 @@ export async function loadInsightEvents(ctx: QueryCtx, now: number) {
 		events.map((event) => event.hostingCompany),
 	);
 	const rows: InsightEvent[] = [];
-	const insight = new Map<Id<"events">, Doc<"eventInsight">>();
 	const counted: Doc<"events">[] = [];
 	for (const event of events) {
 		const stats = stored.get(event._id);
@@ -130,8 +129,6 @@ export async function loadInsightEvents(ctx: QueryCtx, now: number) {
 		if (event.foodItem && !foods.has(event.foodItem)) {
 			foods.set(event.foodItem, (await ctx.db.get(event.foodItem))?.name ?? null);
 		}
-		const own = facts.get(event._id);
-		if (own) insight.set(event._id, own);
 		rows.push({
 			id: event._id,
 			start: event.eventStart,
@@ -140,25 +137,31 @@ export async function loadInsightEvents(ctx: QueryCtx, now: number) {
 			waitlist: stats.waitlist,
 			pending: stats.pending,
 			showedUp: stats.showedUp,
-			fullyRecorded: own?.fullyRecorded ?? NO_FACTS.fullyRecorded,
+			fullyRecorded: isFullyRecorded(stats),
 			product: event.product?.name ?? null,
 			companyId: event.hostingCompany,
 			companyName: companies.get(event.hostingCompany) as string,
 			companyFirstStart: firstStarts.get(event.hostingCompany) ?? event.eventStart,
 			food: (event.foodItem ? foods.get(event.foodItem) : null) ?? event.food ?? null,
-			lead: own?.lead ?? NO_FACTS.lead,
-			gotSeat: own?.gotSeat ?? NO_FACTS.gotSeat,
-			reminder: own?.reminder ?? NO_FACTS.reminder,
+			lead: stats.leadTimeBuckets ?? [],
+			gotSeat: stats.seatPathBuckets ?? [],
+			reminder: stats.reminderTally ?? null,
+			late: stats.lateArrivals ?? 0,
+			noShows: stats.noShows,
+			lateUnregistrations: stats.lateUnregistrations,
+			filledAt: stats.filledAt,
+			opensAt: event.registrationOpens,
+			offers: stats.offerOutcomes ?? [0, 0, 0],
 		});
 	}
-	return { rows, insight, events: counted, stored };
+	return { rows, events: counted, stored };
 }
 
 export const events = query({
 	args: { now: v.number() },
 	handler: async (ctx, { now }) => {
 		await requireRole(ctx, internalRoles);
-		const { rows } = await loadInsightEvents(ctx, hourOf(now));
+		const { rows } = await loadInsightEvents(ctx, startOfHourAt(now));
 		return rows;
 	},
 });
@@ -167,8 +170,8 @@ export const attendanceDetail = query({
 	args: { now: v.number() },
 	handler: async (ctx, { now: requested }) => {
 		await requireRole(ctx, internalRoles);
-		const now = hourOf(requested);
-		const { insight, events: held, stored } = await loadInsightEvents(ctx, now);
+		const now = startOfHourAt(requested);
+		const { events: held, stored } = await loadInsightEvents(ctx, now);
 		const open = eventSemesterOf(now);
 		const bySemester = new Map<
 			string,
@@ -176,60 +179,116 @@ export const attendanceDetail = query({
 		>();
 		const openEligible: { registrants: Id<"users">[]; attended: Set<Id<"users">> }[] = [];
 		for (const event of held) {
-			const facts = insight.get(event._id);
-			const semester = insightSemesterOf(event.eventStart);
-			if (!facts?.fullyRecorded || !semester) continue;
 			const stats = stored.get(event._id);
-			if (!stats) continue;
+			const semester = insightSemesterOf(event.eventStart);
+			if (!stats || !isFullyRecorded(stats) || !semester) continue;
 			const code = semesterCode(semester);
 			bySemester.set(code, [
 				...(bySemester.get(code) ?? []),
 				{
 					start: event.eventStart,
 					registrants: stats.registrants,
-					noShowUsers: facts.noShowUsers,
+					noShowUsers: stats.noShowUsers ?? [],
 				},
 			]);
 			if (semester.semester === open.semester && semester.year === open.year) {
 				openEligible.push({
 					registrants: stats.registrants,
-					attended: new Set(facts.attendedUsers),
+					attended: new Set(attendedUsersOf(stats)),
 				});
 			}
 		}
 		const repeat = [...bySemester].map(([code, list]) => ({ code, ...repeatNoShows(list) }));
 
-		const directory = await studentDirectory(ctx, now);
-		const cohorts = new Map<
+		const firstTimers = firstTimersByEvent(
+			held.flatMap((event) => {
+				const stats = stored.get(event._id);
+				return stats
+					? [{ id: event._id, start: event.eventStart, registrants: stats.registrants }]
+					: [];
+			}),
+		);
+		const newcomers = new Map<
 			string,
-			{ label: string; rank: number; seats: number; attended: number; events: number }
+			{
+				firstSeats: number;
+				firstAttended: number;
+				returningSeats: number;
+				returningAttended: number;
+				events: number;
+			}
 		>();
+		for (const event of held) {
+			const stats = stored.get(event._id);
+			const semester = insightSemesterOf(event.eventStart);
+			const first = firstTimers.get(event._id);
+			if (!stats || !isFullyRecorded(stats) || !semester || !first) continue;
+			const attended = new Set<string>(attendedUsersOf(stats));
+			const code = semesterCode(semester);
+			const entry = newcomers.get(code) ?? {
+				firstSeats: 0,
+				firstAttended: 0,
+				returningSeats: 0,
+				returningAttended: 0,
+				events: 0,
+			};
+			entry.events += 1;
+			for (const userId of stats.registrants) {
+				const isFirst = first.has(userId);
+				entry[isFirst ? "firstSeats" : "returningSeats"] += 1;
+				if (attended.has(userId)) entry[isFirst ? "firstAttended" : "returningAttended"] += 1;
+			}
+			newcomers.set(code, entry);
+		}
+
+		const directory = await studentDirectory(ctx, now);
+		type GroupTally = {
+			label: string;
+			rank: number;
+			seats: number;
+			attended: number;
+			events: number;
+		};
+		const cohorts = new Map<string, GroupTally>();
+		const programs = new Map<string, GroupTally>();
+		const tally = (
+			groups: Map<string, GroupTally>,
+			label: string,
+			rank: number,
+			attended: boolean,
+			firstInEvent: boolean,
+		) => {
+			const entry = groups.get(label) ?? { label, rank, seats: 0, attended: 0, events: 0 };
+			entry.seats += 1;
+			if (attended) entry.attended += 1;
+			if (firstInEvent) entry.events += 1;
+			groups.set(label, entry);
+		};
 		for (const event of openEligible) {
 			const students = await directory.studentsOf(event.registrants.map((userId) => ({ userId })));
-			const seen = new Set<string>();
+			const seenCohorts = new Set<string>();
+			const seenPrograms = new Set<string>();
 			for (const student of students) {
 				const label = cohortOf(student);
 				const group = cohortGroupOf(student);
-				if (!label || !group) continue;
-				const entry = cohorts.get(label) ?? {
-					label,
-					rank: group.rank,
-					seats: 0,
-					attended: 0,
-					events: 0,
-				};
-				entry.seats += 1;
-				if (event.attended.has(student.userId)) entry.attended += 1;
-				if (!seen.has(label)) entry.events += 1;
-				seen.add(label);
-				cohorts.set(label, entry);
+				const attended = event.attended.has(student.userId);
+				if (label && group) {
+					tally(cohorts, label, group.rank, attended, !seenCohorts.has(label));
+					seenCohorts.add(label);
+				}
+				const program = student.studyProgram;
+				tally(programs, program, 0, attended, !seenPrograms.has(program));
+				seenPrograms.add(program);
 			}
 		}
+		const withoutRank = ({ rank: _rank, ...entry }: GroupTally) => entry;
 		return {
 			repeat,
-			kull: [...cohorts.values()]
-				.sort((a, b) => a.rank - b.rank)
-				.map(({ rank: _rank, ...entry }) => entry),
+			newcomers: [...newcomers].map(([code, entry]) => ({ code, ...entry })),
+			kull: [...cohorts.values()].sort((a, b) => a.rank - b.rank).map(withoutRank),
+			program: [...programs.values()]
+				.sort((a, b) => a.label.localeCompare(b.label, "nb"))
+				.map(withoutRank),
 		};
 	},
 });
@@ -266,11 +325,32 @@ function ratingsOf(reports: readonly Doc<"feedbackReports">[]) {
 	return counts;
 }
 
+const MAX_PRIKKER = 5000;
+
+async function prikkRowsSince(ctx: QueryCtx, measuredFrom: number) {
+	const points = await ctx.db
+		.query("points")
+		.withIndex("by_creation_time", (q) => q.gte("_creationTime", measuredFrom))
+		.take(MAX_PRIKKER);
+	const studentIds = [...new Set(points.filter(isActivePrikk).map((point) => point.studentId))];
+	const owners = new Map(
+		(await Promise.all(studentIds.map((id) => ctx.db.get(id)))).flatMap((student) =>
+			student ? [[student._id, student.userId] as const] : [],
+		),
+	);
+	return points.filter(isActivePrikk).flatMap((point) => {
+		const userId = owners.get(point.studentId);
+		return userId
+			? [{ userId: userId as string, at: point._creationTime, severity: point.severity }]
+			: [];
+	});
+}
+
 export const students = query({
 	args: { now: v.number() },
 	handler: async (ctx, { now: requested }) => {
 		await requireRole(ctx, internalRoles);
-		const now = hourOf(requested);
+		const now = startOfHourAt(requested);
 		const { events: held, stored } = await loadInsightEvents(ctx, now);
 		const lastYearCutoff = sameDateLastYear(now);
 		const registrants = new Map<string, Id<"users">[][]>();
@@ -291,21 +371,85 @@ export const students = query({
 		}
 		const lastYearSemester = insightSemesterOf(lastYearCutoff);
 		const lastYearCode = lastYearSemester ? semesterCode(lastYearSemester) : null;
+		const firstTimers = firstTimersByEvent(
+			held.flatMap((event) => {
+				const stats = stored.get(event._id);
+				return stats
+					? [{ id: event._id, start: event.eventStart, registrants: stats.registrants }]
+					: [];
+			}),
+		);
+		const firstOf = (code: string, until: number) => {
+			const found = new Set<string>();
+			let measured = false;
+			for (const event of held) {
+				const semester = insightSemesterOf(event.eventStart);
+				if (!semester || semesterCode(semester) !== code || event.eventStart > until) continue;
+				const first = firstTimers.get(event._id);
+				if (!first) continue;
+				measured = true;
+				for (const userId of first) found.add(userId);
+			}
+			return measured ? found.size : null;
+		};
 		const participation = [...registrants].map(([code, lists]) => ({
 			code,
 			...distinctAndRepeat(lists),
+			first: firstOf(code, Number.POSITIVE_INFINITY),
 		}));
 		const lastYear = lastYearCode
-			? { code: lastYearCode, ...distinctAndRepeat(lastYearRegistrants.get(lastYearCode) ?? []) }
+			? {
+					code: lastYearCode,
+					...distinctAndRepeat(lastYearRegistrants.get(lastYearCode) ?? []),
+					first: firstOf(lastYearCode, lastYearCutoff),
+				}
 			: null;
 
 		const open = eventSemesterOf(now);
 		const openEvents = await openSemesterRegistrants(ctx, open, now);
 		const directory = await studentDirectory(ctx, now);
 		const registered = new Set(openEvents.flatMap(({ registrants: ids }) => ids));
+		const measuredFrom = prikkerMeasuredFrom(now, POINT_LIFETIME_MS, FIRST_INSIGHT_START);
+		const prikkRows = await prikkRowsSince(ctx, measuredFrom);
+		const registrantSets = new Map(
+			[...registrants].map(([code, lists]) => [code, new Set(lists.flat() as string[])]),
+		);
+		const prikkBySemester = prikkerBySemester(prikkRows, (code) => registrantSets.get(code));
+		const openCode = semesterCode(open);
+		const prikkerMeasured = (code: string) => {
+			const parsed = parseSemesterCode(code);
+			return parsed !== null && isPrikkSemesterMeasured(parsed, measuredFrom);
+		};
+		const prikkSemesters = [...registrantSets.keys()].flatMap((code) => {
+			if (!prikkerMeasured(code)) return [];
+			const entry = prikkBySemester.get(code);
+			const students = registrantSets.get(code)?.size ?? 0;
+			return [
+				{
+					code,
+					prikker: entry?.prikker ?? 0,
+					studentsWithPrikk: entry?.studentsWithPrikk ?? 0,
+					students,
+				},
+			];
+		});
+		const openRegistrants = registrantSets.get(openCode) ?? new Set<string>();
+		const openRange = eventSemesterRange(open.semester, open.year);
+		const prikkUsers = new Set(
+			prikkRows
+				.filter((row) => row.at >= openRange.start && row.at < openRange.end)
+				.map((row) => row.userId),
+		);
 		const reach = new Map<
 			string,
-			{ cohort: string; program: string; rank: number; registered: number; population: number }
+			{
+				cohort: string;
+				program: string;
+				rank: number;
+				registered: number;
+				population: number;
+				withPrikk: number;
+			}
 		>();
 		const touch = (student: Doc<"students">, isRegistered: boolean) => {
 			const label = cohortOf(student);
@@ -318,9 +462,13 @@ export const students = query({
 				rank: group.rank,
 				registered: 0,
 				population: 0,
+				withPrikk: 0,
 			};
 			entry.population += 1;
-			if (isRegistered) entry.registered += 1;
+			if (isRegistered) {
+				entry.registered += 1;
+				if (prikkUsers.has(student.userId)) entry.withPrikk += 1;
+			}
 			reach.set(key, entry);
 		};
 		for (const student of directory.population)
@@ -331,18 +479,25 @@ export const students = query({
 		const feedbackOf = (list: readonly Doc<"feedbackReports">[]) => {
 			const channels = new Map<string, number>();
 			let answered = 0;
+			let workYes = 0;
+			let workAnswers = 0;
 			for (const report of list) {
 				const question = bucketsOf(report, "word_of_mouth");
 				answered += question.answered;
 				for (const bucket of question.buckets) {
 					channels.set(bucket.label, (channels.get(bucket.label) ?? 0) + bucket.count);
 				}
+				const work = bucketsOf(report, "want_to_work");
+				workAnswers += work.answered;
+				workYes += work.buckets.find((bucket) => bucket.value === "ja")?.count ?? 0;
 			}
 			return {
 				ratings: ratingsOf(list),
 				events: list.length,
 				answered,
 				channels: [...channels],
+				workYes,
+				workAnswers,
 			};
 		};
 		const groupByCode = (list: readonly Doc<"feedbackReports">[]) => {
@@ -355,9 +510,34 @@ export const students = query({
 			}
 			return groups;
 		};
+		const productOf = new Map(held.map((event) => [event._id as string, event.product?.name]));
+		const byProduct = new Map<string, { code: string; product: string; ratings: number[] }>();
+		for (const report of reports) {
+			const semester = insightSemesterOf(report.eventStart);
+			if (!semester) continue;
+			const code = semesterCode(semester);
+			const product = productOf.get(report.eventId) ?? "Ukjent produkt";
+			const entry = byProduct.get(`${code}|${product}`) ?? {
+				code,
+				product,
+				ratings: [0, 0, 0, 0, 0],
+			};
+			ratingsOf([report]).forEach((count, index) => {
+				entry.ratings[index] = (entry.ratings[index] ?? 0) + count;
+			});
+			byProduct.set(`${code}|${product}`, entry);
+		}
 		return {
 			participation,
 			lastYear,
+			prikker: {
+				measuredFrom,
+				semesters: prikkSemesters,
+				earlier: prikkerMeasured(openCode)
+					? earlierPrikkSplit(prikkRows, open, openRegistrants)
+					: null,
+			},
+			satisfactionByProduct: [...byProduct.values()],
 			reach: [...reach.values()]
 				.sort((a, b) => a.rank - b.rank)
 				.map(({ rank: _rank, ...entry }) => entry),
@@ -403,7 +583,7 @@ export const companies = query({
 	args: { now: v.number() },
 	handler: async (ctx, { now: requested }) => {
 		await requireRole(ctx, internalRoles);
-		const now = hourOf(requested);
+		const now = startOfHourAt(requested);
 		const { rows, events: held } = await loadInsightEvents(ctx, now);
 		const open = eventSemesterOf(now);
 		const target = nextSemester(open);
@@ -445,9 +625,15 @@ export const companies = query({
 			held.map((event) => [event._id as string, event.hostingCompany as string]),
 		);
 		const wantToWork = new Map<string, { yes: number; answers: number }>();
+		const satisfaction = new Map<string, number[]>();
 		for (const report of await reportRows(ctx, now)) {
 			const companyId = eventCompany.get(report.eventId);
 			if (!companyId) continue;
+			const ratings = satisfaction.get(companyId) ?? [0, 0, 0, 0, 0];
+			ratingsOf([report]).forEach((count, index) => {
+				ratings[index] = (ratings[index] ?? 0) + count;
+			});
+			satisfaction.set(companyId, ratings);
 			const question = bucketsOf(report, "want_to_work");
 			const entry = wantToWork.get(companyId) ?? { yes: 0, answers: 0 };
 			entry.answers += question.answered;
@@ -477,12 +663,37 @@ export const companies = query({
 			programReach.set(event.hostingCompany, perProgram);
 		}
 
+		const eventCount = new Map<string, number>();
+		for (const row of rows) eventCount.set(row.companyId, (eventCount.get(row.companyId) ?? 0) + 1);
+		const companyNames = await companyInfo(
+			ctx,
+			held.map((event) => event.hostingCompany),
+		);
+		const eventRevenue = new Map<string, number>();
+		for (const sale of eventSales(held, companyNames)) {
+			if (sale.excluded) continue;
+			eventRevenue.set(sale.companyId, (eventRevenue.get(sale.companyId) ?? 0) + sale.revenueOre);
+		}
+
 		const candidates = [];
 		for (const companyId of new Set(rows.map((row) => row.companyId))) {
 			const state = status.get(companyId as Id<"companies">) ?? "none";
 			if (state === "confirmed") continue;
 			const company = await ctx.db.get(companyId as Id<"companies">);
 			if (!company || company.mainSponsor) continue;
+			const listings = (
+				await ctx.db
+					.query("jobListings")
+					.withIndex("by_company", (q) => q.eq("company", company._id))
+					.take(MAX_COMPANY_LISTINGS)
+			).filter(
+				(listing) =>
+					listing.published &&
+					(listing.publishedAt ?? listing._creationTime) >= FIRST_INSIGHT_START,
+			);
+			const listingOre = (await listingSales(ctx, listings, companyNames))
+				.filter((sale) => !sale.excluded)
+				.reduce((total, sale) => total + sale.revenueOre, 0);
 			candidates.push({
 				companyId,
 				name: company.name,
@@ -490,9 +701,13 @@ export const companies = query({
 				lastEvent: lastEvent.get(companyId) ?? 0,
 				wantToWork: wantToWork.get(companyId) ?? { yes: 0, answers: 0 },
 				reach: [...(programReach.get(companyId) ?? [])],
+				events: eventCount.get(companyId) ?? 0,
+				revenueOre: (eventRevenue.get(companyId) ?? 0) + listingOre,
+				ratings: satisfaction.get(companyId) ?? [0, 0, 0, 0, 0],
 			});
 		}
 		return {
+			plan: await semesterPlanDemand(ctx, now),
 			target,
 			programs: [...programPopulation]
 				.map(([program, population]) => ({ program, population }))
@@ -502,19 +717,44 @@ export const companies = query({
 	},
 });
 
+async function semesterPlanDemand(ctx: QueryCtx, now: number) {
+	const plan: { code: string; applications: number; dates: number }[] = [];
+	for (const semester of insightSemesters(now).concat(nextSemester(eventSemesterOf(now)))) {
+		const found = await ctx.db
+			.query("semesters")
+			.withIndex("by_year_and_term", (q) =>
+				q.eq("year", semester.year).eq("term", TERM_OF[semester.semester]),
+			)
+			.first();
+		if (!found) continue;
+		const applications = await applicationsFor(ctx, found._id);
+		const dates = await ctx.db
+			.query("semesterDates")
+			.withIndex("by_semesterId_and_date", (q) => q.eq("semesterId", found._id))
+			.take(MAX_APPLICATIONS);
+		plan.push({
+			code: semesterCode(semester),
+			applications: applications.length,
+			dates: dates.filter((date) => !date.closedLabel).length,
+		});
+	}
+	return plan;
+}
+
 export type RevenueRow = {
 	soldAt: number;
 	code: string;
 	product: string;
 	ore: number;
 	quantity: number;
+	kind: "event" | "listing";
 };
 
 export const revenue = query({
 	args: { now: v.number() },
 	handler: async (ctx, { now: requested }) => {
 		await requireRole(ctx, internalRoles);
-		const now = hourOf(requested);
+		const now = startOfHourAt(requested);
 		const events = (
 			await ctx.db
 				.query("events")
@@ -549,12 +789,44 @@ export const revenue = query({
 					product: sale.productName,
 					ore: sale.revenueOre,
 					quantity: sale.quantity,
+					kind: sale.category === "job_listing" ? ("listing" as const) : ("event" as const),
 				},
 			];
 		});
-		return { rows, budget: await budgetFor(ctx, nextSemester(eventSemesterOf(now))) };
+		return {
+			rows,
+			budget: await budgetFor(ctx, nextSemester(eventSemesterOf(now))),
+			invoiced: await invoicedIn(ctx, eventSemesterOf(now), now),
+		};
 	},
 });
+
+async function invoicedIn(
+	ctx: QueryCtx,
+	semester: ReturnType<typeof eventSemesterOf>,
+	now: number,
+) {
+	const { start, end } = eventSemesterRange(semester.semester, semester.year);
+	const totals = { code: semesterCode(semester), sentOre: 0, sent: 0, pendingOre: 0, pending: 0 };
+	for (const status of ["sent", "pending"] as const) {
+		const invoices = await ctx.db
+			.query("invoices")
+			.withIndex("by_status_and_serviceAt", (q) =>
+				q
+					.eq("status", status)
+					.gte("serviceAt", Math.max(start, INVOICES_FROM))
+					.lt("serviceAt", Math.min(end, now + 1)),
+			)
+			.take(MAX_INVOICES);
+		for (const invoice of invoices) {
+			const resolved = await resolveInvoice(ctx, invoice);
+			if (resolved.kind !== "ready") continue;
+			totals[`${status}Ore`] += resolved.details.line.unitPrice;
+			totals[status] += 1;
+		}
+	}
+	return totals;
+}
 
 function productPriceLookup(ctx: QueryCtx) {
 	const cache = new Map<Id<"products">, Promise<number>>();
