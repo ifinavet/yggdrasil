@@ -10,6 +10,11 @@ export const organizerRoleValidator = v.union(...ORGANIZER_ROLES.map((role) => v
 export const registrationStatusValidator = v.union(
 	...REGISTRATION_STATUSES.map((status) => v.literal(status)),
 );
+export const attendanceStatusValidator = v.union(
+	v.literal("confirmed"),
+	v.literal("late"),
+	v.literal("no_show"),
+);
 
 export const editableEventFields = {
 	title: v.string(),
@@ -75,9 +80,7 @@ export const eventsSchema = {
 		status: registrationStatusValidator,
 		note: v.optional(v.string()),
 		registrationTime: v.number(),
-		attendanceStatus: v.optional(
-			v.union(v.literal("confirmed"), v.literal("late"), v.literal("no_show")),
-		),
+		attendanceStatus: v.optional(attendanceStatusValidator),
 		attendanceTime: v.optional(v.number()),
 	})
 		.index("by_eventId", ["eventId"])
