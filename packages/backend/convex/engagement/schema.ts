@@ -46,6 +46,22 @@ export const eventNumberFields = {
 	registrants: v.array(v.id("users")),
 };
 
+export const eventFactFields = {
+	leadTimeBuckets: v.optional(v.array(v.number())),
+	seatPathBuckets: v.optional(v.array(v.number())),
+	reminderTally: v.optional(
+		v.object({
+			group: v.number(),
+			held: v.number(),
+			kept: v.number(),
+			attended: v.number(),
+		}),
+	),
+	lateArrivals: v.optional(v.number()),
+	offerOutcomes: v.optional(v.array(v.number())),
+	noShowUsers: v.optional(v.array(v.id("users"))),
+};
+
 export const engagementSchema = {
 	registrationLog: defineTable({
 		eventId: v.id("events"),
@@ -71,7 +87,7 @@ export const engagementSchema = {
 		.index("by_eventId_and_at", ["eventId", "at"])
 		.index("by_registrationId_and_at", ["registrationId", "at"]),
 
-	eventStats: defineTable(eventNumberFields)
+	eventStats: defineTable({ ...eventNumberFields, ...eventFactFields })
 		.index("by_eventId", ["eventId"])
 		.index("by_eventStart", ["eventStart"]),
 

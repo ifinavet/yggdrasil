@@ -24,19 +24,12 @@ import {
 } from "./metrics";
 import { eventStatsAt } from "./stats";
 
-export { DAY_MS as CHECKPOINT_RETENTION_MS } from "@workspace/shared/time";
-
 export const MAX_REGISTRATIONS_PER_EVENT = 1000;
 const PAST_EVENTS_FOR_BASELINE = 60;
 export const MIN_FORECAST_EVENTS = 3;
 // Each history reads up to 4,001 registrations and 4,001 log entries.
 // Three events leave room below the 32,000-document transaction ceiling.
 export const STATS_SWEEP_BATCH = 3;
-export const YEAR_DAYS = 365;
-export const CHECKPOINT_BATCH = 3;
-export const CHECKPOINT_PRUNE_BATCH = 200;
-export const MAX_CHECKPOINTS_PER_CUTOFF = 2000;
-export const MAX_TOUCHED_ROWS = 1000;
 export const STATS_REPAIR_BATCH = STATS_SWEEP_BATCH;
 export const STATS_REPAIR_PAST_MS = DAY_MS;
 export const STATS_REPAIR_AHEAD_MS = 14 * DAY_MS;
@@ -61,7 +54,7 @@ export async function waitlistCountOf(ctx: QueryCtx, eventId: Id<"events">) {
 	return waiting.length;
 }
 
-export async function logSince(ctx: QueryCtx, eventId: Id<"events">, since: number) {
+export async function registrationLogSince(ctx: QueryCtx, eventId: Id<"events">, since: number) {
 	return await ctx.db
 		.query("registrationLog")
 		.withIndex("by_eventId_and_at", (q) => q.eq("eventId", eventId).gt("at", since))
@@ -138,7 +131,7 @@ export function baselineFor(
 
 export async function liveStateOf(ctx: QueryCtx, event: Doc<"events">, now: number) {
 	const stats = await eventStatsAt(ctx, event, Number.POSITIVE_INFINITY);
-	const recentLog = await logSince(ctx, event._id, now - DAY_MS);
+	const recentLog = await registrationLogSince(ctx, event._id, now - DAY_MS);
 	const unregistrations = recentUnregistrations(recentLog, now);
 	return {
 		registered: stats.registered,

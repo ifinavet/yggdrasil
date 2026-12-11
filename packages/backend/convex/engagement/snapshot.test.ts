@@ -1,4 +1,4 @@
-import { DAY_MS, eventSemesterOf, HOUR_MS } from "@workspace/shared/time";
+import { DAY_MS, HOUR_MS, MINUTE_MS } from "@workspace/shared/time";
 import { describe, expect, it } from "vitest";
 import {
 	insertEvent,
@@ -11,13 +11,12 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { UNREGISTRATION_HISTORY_START } from "./curves";
 import { logRegistrationChange } from "./log";
 import { PACE_GRID } from "./metrics";
-import { semesterEvents } from "./queries";
 import {
 	baselineFor,
 	companyCurvesBefore,
 	liveStateOf,
-	logSince,
 	pastCurvesBefore,
+	registrationLogSince,
 	registrationTimesOf,
 	snapshotOf,
 	upcomingEvents,
@@ -94,7 +93,7 @@ describe("waitlistCountOf", () => {
 	});
 });
 
-describe("logSince", () => {
+describe("registrationLogSince", () => {
 	it("returns only log entries strictly after the given timestamp", async () => {
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId);
@@ -111,7 +110,7 @@ describe("logSince", () => {
 			logRegistrationChange(ctx, { eventId, userId: user._id }, "unregistered", since + 1),
 		);
 
-		const entries = await t.run((ctx) => logSince(ctx, eventId, since));
+		const entries = await t.run((ctx) => registrationLogSince(ctx, eventId, since));
 		expect(entries.map((entry) => entry.at)).toEqual([since + 1]);
 	});
 });
@@ -176,7 +175,7 @@ describe("pastCurvesBefore", () => {
 		await insertRegistration(t, eventId, promoted._id, "registered", START - HOUR_MS);
 		await t.run(async (ctx) => {
 			const registration = { eventId, userId: promoted._id };
-			await logRegistrationChange(ctx, registration, "registered", OPENS + 60_000);
+			await logRegistrationChange(ctx, registration, "registered", OPENS + MINUTE_MS);
 			await logRegistrationChange(ctx, registration, "registered", START + HOUR_MS);
 		});
 
@@ -368,7 +367,7 @@ describe("liveStateOf", () => {
 		});
 		for (const minutes of [7, 3, 30]) {
 			const user = await insertUser(t, `full${minutes}@example.com`);
-			await insertRegistration(t, eventId, user._id, "registered", OPENS + minutes * 60_000);
+			await insertRegistration(t, eventId, user._id, "registered", OPENS + minutes * MINUTE_MS);
 		}
 		const event = await eventDoc(t, eventId);
 
@@ -405,7 +404,7 @@ describe("snapshotOf", () => {
 				ctx,
 				{ eventId, userId: goneUser._id, status: "registered" },
 				"unregistered",
-				now - 30 * 60_000,
+				now - 30 * MINUTE_MS,
 			),
 		);
 
@@ -531,7 +530,7 @@ describe("liveStateOf", () => {
 			published: true,
 			externalEvent: false,
 		});
-		const clientMinute = Math.floor(now / 60_000) * 60_000 - 60_000;
+		const clientMinute = Math.floor(now / MINUTE_MS) * MINUTE_MS - MINUTE_MS;
 		const ada = await insertUser(t, "ada@example.com");
 		const bo = await insertUser(t, "bo@example.com");
 		await insertRegistration(t, eventId, ada._id, "registered", now);
@@ -552,12 +551,8 @@ describe("liveStateOf", () => {
 
 		const event = await eventDoc(t, eventId);
 		const live = await t.run((ctx) => liveStateOf(ctx, event, clientMinute));
-		const [semester] = await t.run((ctx) =>
-			semesterEvents(ctx, eventSemesterOf(clientMinute), clientMinute),
-		);
 
 		expect(live.registered).toBe(1);
-		expect(semester?.counts.registered).toBe(1);
 	});
 });
 

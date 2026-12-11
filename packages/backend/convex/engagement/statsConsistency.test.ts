@@ -110,22 +110,6 @@ describe("check-in", () => {
 			noShows: 1,
 		});
 	});
-
-	it("drops the checkpoints of the event so the baselines are recomputed", async () => {
-		const { t, eventId, ids, organizer } = await checkInWorld();
-		const base = await rowOf(t, eventId);
-		await t.run((ctx) => {
-			const { _id, _creationTime, ...numbers } = base as Doc<"eventStats">;
-			return ctx.db.insert("eventCheckpoints", { ...numbers, cutoff: 1 });
-		});
-
-		await asUser(t, organizer).mutation(api.events.registrations.mutations.updateAttendance, {
-			id: ids[1] as Id<"registrations">,
-			newStatus: "late",
-		});
-
-		expect(await t.run((ctx) => ctx.db.query("eventCheckpoints").collect())).toHaveLength(0);
-	});
 });
 
 describe("unregistration import", () => {

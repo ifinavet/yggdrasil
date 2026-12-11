@@ -50,7 +50,7 @@ export async function registrationHistory(ctx: QueryCtx, eventId: Id<"events">) 
 				change: changeOfStatus[row.status],
 			})),
 	].sort((a, b) => a.at - b.at);
-	return { entries, registrations };
+	return { entries, registrations, loggedUsers };
 }
 
 export function registrationsAt(
