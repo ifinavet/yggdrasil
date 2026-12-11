@@ -185,48 +185,198 @@ function Invoiced({ invoiced }: Readonly<{ invoiced: RevenueData["invoiced"] }>)
 	);
 }
 
+function rowsSoldBy(rows: readonly SaleRow[], code: string, until: number) {
+	return rows.filter((row) => row.code === code && row.soldAt <= until);
+}
+
+function revenueTrendOf(
+	rows: readonly SaleRow[],
+	columns: ReturnType<typeof trendColumns>,
+	lastYear: { ore: number; code: string } | null,
+) {
+	const perCode = new Map<string, number>();
+	const perProduct = new Map<string, number>();
+	for (const row of rows) {
+		perCode.set(row.code, (perCode.get(row.code) ?? 0) + row.ore);
+		const key = `${row.code}|${row.product}`;
+		perProduct.set(key, (perProduct.get(key) ?? 0) + row.ore);
+	}
+	const productNames = [...new Set(rows.map((row) => row.product))].sort((a, b) =>
+		a.localeCompare(b, "nb"),
+	);
+	const totals = columns.map((column) => (perCode.get(column.code) ?? 0) / 100);
+	const trend = {
+		columns,
+		series: productNames.map((name, index) => ({
+			key: name,
+			name,
+			color: PRODUCT_COLORS[index % PRODUCT_COLORS.length] as string,
+			values: columns.map((column) => (perProduct.get(`${column.code}|${name}`) ?? 0) / 100),
+		})),
+		topLabels: totals.map((total) => (total === 0 ? null : formatCount(total))),
+		lastYear: lastYear && { value: lastYear.ore / 100, name: lastYear.code },
+	};
+	return { trend, totals };
+}
+
+function productChangeBreakdownOf(
+	changeRows: ReturnType<typeof productChangesOf>,
+	title: string,
+	totalChange: number,
+): Breakdown | null {
+	const largest = Math.max(1, ...changeRows.map((row) => Math.abs(row.change)));
+
+	if (changeRows.length === 0) return null;
+	return {
+		key: "endring",
+		title,
+		body: (
+			<Rows>
+				{changeRows.map((row) => (
+					<RowShell
+						key={row.product}
+						label={row.product}
+						value={formatSignedNok(row.change)}
+						tip={
+							<div>
+								<b className="font-semibold">{row.product}</b>
+								<TipMuted>
+									{row.current} mot {row.earlier} solgt
+								</TipMuted>
+							</div>
+						}
+					>
+						<div className="relative h-3.5">
+							<div className="border-muted-foreground absolute -top-1 -bottom-1 left-1/2 border-l" />
+							<i
+								className={`absolute inset-y-0 ${row.change >= 0 ? "left-1/2 rounded-r-[3px]" : "right-1/2 rounded-l-[3px]"}`}
+								style={{
+									width: `${(Math.abs(row.change) / largest) * 50}%`,
+									background: row.change >= 0 ? PRIMARY_SERIES_COLOR : INSIGHT_ACCENT_COLOR,
+								}}
+							/>
+						</div>
+					</RowShell>
+				))}
+			</Rows>
+		),
+		table: (
+			<DataTable
+				head={[{ label: "Produkt" }, { label: "Endring", right: true }, { label: "Solgt" }]}
+				rows={[
+					...changeRows.map((row) => [
+						row.product,
+						formatSignedNok(row.change),
+						`${row.current} mot ${row.earlier}`,
+					]),
+					[
+						"Sum",
+						formatSignedNok(totalChange),
+						`${changeRows.reduce((total, row) => total + row.current, 0)} mot ${changeRows.reduce((total, row) => total + row.earlier, 0)}`,
+					],
+				]}
+			/>
+		),
+	};
+}
+
+function invoicedBreakdownOf(
+	invoiced: RevenueData["invoiced"],
+	openName: string,
+): Breakdown | null {
+	const invoicedTotal = invoiced.sentOre + invoiced.pendingOre;
+	if (invoiced.sent + invoiced.pending === 0) return null;
+	return {
+		key: "fakturert",
+		title: `${openName}, fakturert og ikke fakturert`,
+		legend: [
+			{ name: "Fakturert", color: PRIMARY_SERIES_COLOR },
+			{ name: "Ikke fakturert", color: INSIGHT_ACCENT_COLOR },
+		],
+		body: <Invoiced invoiced={invoiced} />,
+		table: (
+			<DataTable
+				head={[
+					{ label: "Status" },
+					{ label: "Fakturaer", right: true },
+					{ label: "Beløp", right: true },
+				]}
+				rows={[
+					["Fakturert", invoiced.sent, formatNokFromOre(invoiced.sentOre)],
+					["Ikke fakturert", invoiced.pending, formatNokFromOre(invoiced.pendingOre)],
+					["Sammen", invoiced.sent + invoiced.pending, formatNokFromOre(invoicedTotal)],
+				]}
+			/>
+		),
+		controls: (
+			<Link className="text-primary hover:underline" href="/invoicing">
+				Vis i Fakturaer
+			</Link>
+		),
+	};
+}
+
+function budgetBreakdownOf(budget: RevenueData["budget"]): Breakdown | null {
+	if (budget.confirmedOre + budget.offerHighOre === 0) return null;
+	return {
+		key: "budsjett",
+		title: `${semesterName(budget.target)} så langt`,
+		body: <Budget budget={budget} />,
+		legend: [
+			{ name: "Bekreftet", color: PRIMARY_SERIES_COLOR },
+			{ name: "Tilbud uten svar", color: INSIGHT_LIGHT_COLOR },
+			...(budget.offerHighOre > budget.offerLowOre
+				? [
+						{
+							name: "Konkurrerende tilbud",
+							color: INSIGHT_LIGHT_COLOR,
+							mark: "hatch",
+						} satisfies Legend,
+					]
+				: []),
+		],
+		controls: (
+			<Link className="text-primary hover:underline" href="/semesterplan">
+				Vis i Semesterplan
+			</Link>
+		),
+		table: (
+			<DataTable
+				head={[{ label: "Grunnlag" }, { label: "Verdi", right: true }]}
+				rows={[
+					["Bekreftet", formatNokFromOre(budget.confirmedOre)],
+					[
+						"Tilbud uten svar på ledige datoer",
+						budget.offerLowOre === budget.offerHighOre
+							? formatNokFromOre(budget.offerLowOre)
+							: `${formatNokFromOre(budget.offerLowOre)} til ${formatNokFromOre(budget.offerHighOre)}`,
+					],
+					[
+						"Samlet",
+						`${formatNokFromOre(budget.confirmedOre + budget.offerLowOre)} til ${formatNokFromOre(budget.confirmedOre + budget.offerHighOre)}`,
+					],
+				]}
+			/>
+		),
+	};
+}
+
 export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 	const { now, semesters, scope, season, open, params } = useInsight();
 	const seasonFilter = useSeasonFilter();
 	const columns = trendColumns(semesters);
 	const lastYearCutoff = sameDateLastYear(now);
 	const lastYearSemester = insightSemesterOf(lastYearCutoff);
-	const perCode = new Map<string, number>();
-	for (const row of data.rows) perCode.set(row.code, (perCode.get(row.code) ?? 0) + row.ore);
 	const lastYearRows = lastYearSemester
-		? data.rows.filter(
-				(row) => row.code === semesterCode(lastYearSemester) && row.soldAt <= lastYearCutoff,
-			)
+		? rowsSoldBy(data.rows, semesterCode(lastYearSemester), lastYearCutoff)
 		: [];
-	const lastYearOre = lastYearSemester ? sumRevenueOre(lastYearRows) : null;
-	const productNames = [...new Set(data.rows.map((row) => row.product))].sort((a, b) =>
-		a.localeCompare(b, "nb"),
-	);
-	const productColor = (name: string) =>
-		PRODUCT_COLORS[productNames.indexOf(name) % PRODUCT_COLORS.length] as string;
-	const perProduct = new Map<string, number>();
-	for (const row of data.rows) {
-		const key = `${row.code}|${row.product}`;
-		perProduct.set(key, (perProduct.get(key) ?? 0) + row.ore);
-	}
-	const totals = columns.map((column) => (perCode.get(column.code) ?? 0) / 100);
-	const trend = {
+	const { trend, totals } = revenueTrendOf(
+		data.rows,
 		columns,
-		series: productNames.map((name) => ({
-			key: name,
-			name,
-			color: productColor(name),
-			values: columns.map((column) => (perProduct.get(`${column.code}|${name}`) ?? 0) / 100),
-		})),
-		topLabels: totals.map((total) => (total === 0 ? null : formatCount(total))),
-		lastYear:
-			lastYearOre === null
-				? null
-				: {
-						value: lastYearOre / 100,
-						name: lastYearSemester ? semesterCode(lastYearSemester) : "",
-					},
-	};
+		lastYearSemester
+			? { ore: sumRevenueOre(lastYearRows), code: semesterCode(lastYearSemester) }
+			: null,
+	);
 	const rowsIn = (code: string) => data.rows.filter((row) => row.code === code);
 	const averages = columns.map((column) => averagePriceOf(rowsIn(column.code)));
 	const lastYearAverage = averagePriceOf(lastYearRows);
@@ -256,152 +406,27 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 	const compared = scope === "all" ? open : scope;
 	const comparedIsOpen = sameSemester(compared, eventSemesterOf(now));
 	const previous = { semester: compared.semester, year: compared.year - 1 };
-	const currentRows = data.rows.filter(
-		(row) => row.code === semesterCode(compared) && (!comparedIsOpen || row.soldAt <= now),
+	const currentRows = rowsSoldBy(
+		data.rows,
+		semesterCode(compared),
+		comparedIsOpen ? now : Number.POSITIVE_INFINITY,
 	);
-	const previousRows = data.rows.filter(
-		(row) =>
-			row.code === semesterCode(previous) && (!comparedIsOpen || row.soldAt <= lastYearCutoff),
+	const previousRows = rowsSoldBy(
+		data.rows,
+		semesterCode(previous),
+		comparedIsOpen ? lastYearCutoff : Number.POSITIVE_INFINITY,
 	);
 	const changeRows = productChangesOf(currentRows, previousRows);
-	const largest = Math.max(1, ...changeRows.map((row) => Math.abs(row.change)));
+	const change = productChangeBreakdownOf(
+		changeRows,
+		comparedIsOpen
+			? "Endring fra i fjor til samme dato"
+			: `Endring fra ${semesterName(previous).toLowerCase()}`,
+		sumRevenueOre(currentRows) - sumRevenueOre(previousRows),
+	);
 
-	const change: Breakdown | null =
-		changeRows.length === 0
-			? null
-			: {
-					key: "endring",
-					title: comparedIsOpen
-						? "Endring fra i fjor til samme dato"
-						: `Endring fra ${semesterName(previous).toLowerCase()}`,
-					body: (
-						<Rows>
-							{changeRows.map((row) => (
-								<RowShell
-									key={row.product}
-									label={row.product}
-									value={formatSignedNok(row.change)}
-									tip={
-										<div>
-											<b className="font-semibold">{row.product}</b>
-											<TipMuted>
-												{row.current} mot {row.earlier} solgt
-											</TipMuted>
-										</div>
-									}
-								>
-									<div className="relative h-3.5">
-										<div className="border-muted-foreground absolute -top-1 -bottom-1 left-1/2 border-l" />
-										<i
-											className={`absolute inset-y-0 ${row.change >= 0 ? "left-1/2 rounded-r-[3px]" : "right-1/2 rounded-l-[3px]"}`}
-											style={{
-												width: `${(Math.abs(row.change) / largest) * 50}%`,
-												background: row.change >= 0 ? PRIMARY_SERIES_COLOR : INSIGHT_ACCENT_COLOR,
-											}}
-										/>
-									</div>
-								</RowShell>
-							))}
-						</Rows>
-					),
-					table: (
-						<DataTable
-							head={[{ label: "Produkt" }, { label: "Endring", right: true }, { label: "Solgt" }]}
-							rows={[
-								...changeRows.map((row) => [
-									row.product,
-									formatSignedNok(row.change),
-									`${row.current} mot ${row.earlier}`,
-								]),
-								[
-									"Sum",
-									formatSignedNok(sumRevenueOre(currentRows) - sumRevenueOre(previousRows)),
-									`${changeRows.reduce((total, row) => total + row.current, 0)} mot ${changeRows.reduce((total, row) => total + row.earlier, 0)}`,
-								],
-							]}
-						/>
-					),
-				};
-
-	const { invoiced } = data;
-	const invoicedTotal = invoiced.sentOre + invoiced.pendingOre;
-	const invoicedBreakdown: Breakdown | null =
-		invoiced.sent + invoiced.pending === 0
-			? null
-			: {
-					key: "fakturert",
-					title: `${semesterName(open)}, fakturert og ikke fakturert`,
-					legend: [
-						{ name: "Fakturert", color: PRIMARY_SERIES_COLOR },
-						{ name: "Ikke fakturert", color: INSIGHT_ACCENT_COLOR },
-					],
-					body: <Invoiced invoiced={invoiced} />,
-					table: (
-						<DataTable
-							head={[
-								{ label: "Status" },
-								{ label: "Fakturaer", right: true },
-								{ label: "Beløp", right: true },
-							]}
-							rows={[
-								["Fakturert", invoiced.sent, formatNokFromOre(invoiced.sentOre)],
-								["Ikke fakturert", invoiced.pending, formatNokFromOre(invoiced.pendingOre)],
-								["Sammen", invoiced.sent + invoiced.pending, formatNokFromOre(invoicedTotal)],
-							]}
-						/>
-					),
-					controls: (
-						<Link className="text-primary hover:underline" href="/invoicing">
-							Vis i Fakturaer
-						</Link>
-					),
-				};
-
-	const { budget } = data;
-	const hasBudget = budget.confirmedOre + budget.offerHighOre > 0;
-	const budgetBreakdown: Breakdown | null = hasBudget
-		? {
-				key: "budsjett",
-				title: `${semesterName(budget.target)} så langt`,
-				body: <Budget budget={budget} />,
-				legend: [
-					{ name: "Bekreftet", color: PRIMARY_SERIES_COLOR },
-					{ name: "Tilbud uten svar", color: INSIGHT_LIGHT_COLOR },
-					...(budget.offerHighOre > budget.offerLowOre
-						? [
-								{
-									name: "Konkurrerende tilbud",
-									color: INSIGHT_LIGHT_COLOR,
-									mark: "hatch",
-								} satisfies Legend,
-							]
-						: []),
-				],
-				controls: (
-					<Link className="text-primary hover:underline" href="/semesterplan">
-						Vis i Semesterplan
-					</Link>
-				),
-				table: (
-					<DataTable
-						head={[{ label: "Grunnlag" }, { label: "Verdi", right: true }]}
-						rows={[
-							["Bekreftet", formatNokFromOre(budget.confirmedOre)],
-							[
-								"Tilbud uten svar på ledige datoer",
-								budget.offerLowOre === budget.offerHighOre
-									? formatNokFromOre(budget.offerLowOre)
-									: `${formatNokFromOre(budget.offerLowOre)} til ${formatNokFromOre(budget.offerHighOre)}`,
-							],
-							[
-								"Samlet",
-								`${formatNokFromOre(budget.confirmedOre + budget.offerLowOre)} til ${formatNokFromOre(budget.confirmedOre + budget.offerHighOre)}`,
-							],
-						]}
-					/>
-				),
-			}
-		: null;
+	const invoicedBreakdown = invoicedBreakdownOf(data.invoiced, semesterName(open));
+	const budgetBreakdown = budgetBreakdownOf(data.budget);
 
 	return (
 		<>

@@ -699,20 +699,22 @@ async function registerPeople(
 	},
 	people: Registrant[],
 ) {
-	for (const [index, { userId, at }] of people.entries()) {
-		const status = index < event.registeredCount ? "registered" : "waitlist";
-		const registrationId = await insertSeedRegistration(ctx, event.eventId, { userId, at }, status);
-		if (status !== "registered") continue;
-		const registration = await ctx.db.get(registrationId);
-		if (!registration) continue;
-		await markAttendance(
-			ctx,
-			registration,
-			attendanceStatusFor(random.next(), event.attendanceRate),
-			undefined,
-			event.eventStart + Math.floor(random.next() * 20) * MINUTE_MS,
-		);
-	}
+	await Promise.all(
+		people.map(async ({ userId, at }, index) => {
+			const status = index < event.registeredCount ? "registered" : "waitlist";
+			const attendance = attendanceStatusFor(random.next(), event.attendanceRate);
+			const markedAt = event.eventStart + Math.floor(random.next() * 20) * MINUTE_MS;
+			const registrationId = await insertSeedRegistration(
+				ctx,
+				event.eventId,
+				{ userId, at },
+				status,
+			);
+			if (status !== "registered") return;
+			const registration = await ctx.db.get(registrationId);
+			if (registration) await markAttendance(ctx, registration, attendance, undefined, markedAt);
+		}),
+	);
 }
 
 async function insertOfferOutcomes(
@@ -857,7 +859,7 @@ export const insertPastEvents = internalMutation({
 		requireLocal();
 		const random = randomTools(seededRandom(seed));
 		const { eagerness, enrolledFrom } = await studentTraitsByUser(ctx, userIds);
-		let events = 0;
+		const planned: PastEventPlan[] = [];
 		for (let day = from; day < until; day += DAY_MS) {
 			const weekday = Number(formatOsloDate(day, "i"));
 			const appeal = WEEKDAY_APPEAL[weekday];
@@ -878,15 +880,7 @@ export const insertPastEvents = internalMutation({
 			const enrolled = userIds.filter((userId) => (enrolledFrom.get(userId) ?? 0) <= day);
 			const interested = Math.min(enrolled.length, Math.round(participationLimit * interest));
 			const registeredCount = Math.min(participationLimit, interested);
-
 			const title = `${random.pick(EVENT_KINDS)} med ${company.name}`;
-			const eventId = await insertEvent(ctx, companyIds, {
-				companyIndex,
-				title,
-				eventStart,
-				registrationOpens,
-				participationLimit,
-			});
 			const people = weightedSample(
 				random,
 				enrolled,
@@ -894,54 +888,84 @@ export const insertPastEvents = internalMutation({
 				interested + 3,
 			);
 			const steepness = interest > 1 ? 4 : 2;
-			const times = frontLoadedTimes(random, registrationOpens, eventStart, interested, steepness);
-			const attendanceRate =
-				0.86 - ((day - from) / DAY_MS / 120) * 0.12 + (random.next() - 0.5) * 0.08;
-
-			await registerPeople(
-				ctx,
-				random,
-				{ eventId, eventStart, registeredCount, attendanceRate },
-				people
-					.slice(0, interested)
-					.map((userId, index) => ({ userId, at: times[index] as number })),
-			);
-
-			const lateLeavers = random.between({ min: 0, max: 3 });
-			const offered = Math.min(registeredCount, random.between({ min: 0, max: 4 }));
-			await Promise.all([
-				insertFeedbackReport(ctx, random, {
-					eventId,
-					eventStart,
-					title,
-					companyName: company.name,
-					respondents: Math.round(registeredCount * attendanceRate * 0.35),
-					goodShare: Math.min(0.9, 0.35 + company.popularity * 0.3),
-				}),
-				insertLateLeavers(
-					ctx,
-					random,
-					{ eventId, eventStart, registrationOpens },
-					people.slice(interested, interested + lateLeavers),
-				),
-				insertOfferOutcomes(
-					ctx,
-					random,
-					{ eventId, eventStart, registrationOpens },
-					people.slice(0, offered),
-				),
-				insertReminderDeliveries(
-					ctx,
-					random,
-					{ eventId, eventStart },
-					people.slice(0, registeredCount),
-				),
-			]);
-			events++;
+			planned.push({
+				companyIndex,
+				title,
+				eventStart,
+				registrationOpens,
+				participationLimit,
+				company,
+				people,
+				interested,
+				registeredCount,
+				times: frontLoadedTimes(random, registrationOpens, eventStart, interested, steepness),
+				attendanceRate: 0.86 - ((day - from) / DAY_MS / 120) * 0.12 + (random.next() - 0.5) * 0.08,
+				lateLeavers: random.between({ min: 0, max: 3 }),
+				offered: Math.min(registeredCount, random.between({ min: 0, max: 4 })),
+			});
 		}
-		return events;
+		await Promise.all(planned.map((plan) => insertPastEvent(ctx, random, companyIds, plan)));
+		return planned.length;
 	},
 });
+
+type PastEventPlan = EventPlan & {
+	company: (typeof COMPANIES)[number];
+	people: Id<"users">[];
+	interested: number;
+	registeredCount: number;
+	times: number[];
+	attendanceRate: number;
+	lateLeavers: number;
+	offered: number;
+};
+
+async function insertPastEvent(
+	ctx: MutationCtx,
+	random: Random,
+	companyIds: Id<"companies">[],
+	plan: PastEventPlan,
+) {
+	const { eventStart, registrationOpens, people, interested, registeredCount, attendanceRate } =
+		plan;
+	const eventId = await insertEvent(ctx, companyIds, plan);
+	await registerPeople(
+		ctx,
+		random,
+		{ eventId, eventStart, registeredCount, attendanceRate },
+		people
+			.slice(0, interested)
+			.map((userId, index) => ({ userId, at: plan.times[index] as number })),
+	);
+	await Promise.all([
+		insertFeedbackReport(ctx, random, {
+			eventId,
+			eventStart,
+			title: plan.title,
+			companyName: plan.company.name,
+			respondents: Math.round(registeredCount * attendanceRate * 0.35),
+			goodShare: Math.min(0.9, 0.35 + plan.company.popularity * 0.3),
+		}),
+		insertLateLeavers(
+			ctx,
+			random,
+			{ eventId, eventStart, registrationOpens },
+			people.slice(interested, interested + plan.lateLeavers),
+		),
+		insertOfferOutcomes(
+			ctx,
+			random,
+			{ eventId, eventStart, registrationOpens },
+			people.slice(0, plan.offered),
+		),
+		insertReminderDeliveries(
+			ctx,
+			random,
+			{ eventId, eventStart },
+			people.slice(0, registeredCount),
+		),
+	]);
+}
 
 export const insertLiveEvents = internalMutation({
 	args: {
@@ -978,22 +1002,28 @@ export const insertLiveEvents = internalMutation({
 			80,
 			1.4,
 		);
-		for (const [index, userId] of codeNightCrowd.slice(0, 80).entries()) {
-			await insertSeedRegistration(
-				ctx,
-				codeNight,
-				{ userId, at: fullTimes[index] as number },
-				"registered",
-			);
-		}
-		for (const [index, userId] of codeNightCrowd.slice(80).entries()) {
-			await insertSeedRegistration(
-				ctx,
-				codeNight,
-				{ userId, at: codeNightOpens + (10 + index * 17) * MINUTE_MS },
-				"waitlist",
-			);
-		}
+		await Promise.all([
+			...codeNightCrowd
+				.slice(0, 80)
+				.map((userId, index) =>
+					insertSeedRegistration(
+						ctx,
+						codeNight,
+						{ userId, at: fullTimes[index] as number },
+						"registered",
+					),
+				),
+			...codeNightCrowd
+				.slice(80)
+				.map((userId, index) =>
+					insertSeedRegistration(
+						ctx,
+						codeNight,
+						{ userId, at: codeNightOpens + (10 + index * 17) * MINUTE_MS },
+						"waitlist",
+					),
+				),
+		]);
 
 		const presentationOpens = inDays(-6, "12:00");
 		const presentation = await insertEvent(ctx, companyIds, {
@@ -1012,35 +1042,37 @@ export const insertLiveEvents = internalMutation({
 			2.2,
 		);
 		const leavers = presentationCrowd.slice(0, 11);
-		for (const [index, userId] of presentationCrowd.entries()) {
-			const at = presentationTimes[index] as number;
-			if (index >= leavers.length) {
-				await insertSeedRegistration(ctx, presentation, { userId, at }, "registered");
-				continue;
-			}
-			const left = now - (40 - index * 3.5) * MINUTE_MS;
-			await ctx.db.insert("registrationLog", {
-				eventId: presentation,
-				userId,
-				change: "registered",
-				at,
-			});
-			await ctx.db.insert("registrationLog", {
-				eventId: presentation,
-				userId,
-				change: "unregistered",
-				fromStatus: "registered",
-				at: left,
-			});
-			if (index % 2 === 0 && index < 10) {
-				await insertSeedRegistration(
-					ctx,
-					codeNight,
-					{ userId, at: left + (2 + index / 2) * MINUTE_MS },
-					"waitlist",
-				);
-			}
-		}
+		await Promise.all(
+			presentationCrowd.map(async (userId, index) => {
+				const at = presentationTimes[index] as number;
+				if (index >= leavers.length) {
+					await insertSeedRegistration(ctx, presentation, { userId, at }, "registered");
+					return;
+				}
+				const left = now - (40 - index * 3.5) * MINUTE_MS;
+				await ctx.db.insert("registrationLog", {
+					eventId: presentation,
+					userId,
+					change: "registered",
+					at,
+				});
+				await ctx.db.insert("registrationLog", {
+					eventId: presentation,
+					userId,
+					change: "unregistered",
+					fromStatus: "registered",
+					at: left,
+				});
+				if (index % 2 === 0 && index < 10) {
+					await insertSeedRegistration(
+						ctx,
+						codeNight,
+						{ userId, at: left + (2 + index / 2) * MINUTE_MS },
+						"waitlist",
+					);
+				}
+			}),
+		);
 
 		const plans: (EventPlan & { registered: number; steepness: number })[] = [
 			{
@@ -1089,25 +1121,30 @@ export const insertLiveEvents = internalMutation({
 				steepness: 1,
 			},
 		];
-		for (const plan of plans) {
-			const eventId = await insertEvent(ctx, companyIds, plan);
-			const closes = Math.min(now - MINUTE_MS, plan.eventStart);
-			const times = frontLoadedTimes(
-				random,
-				plan.registrationOpens,
-				closes,
-				plan.registered,
-				plan.steepness,
-			);
-			for (const [index, userId] of crowd(plan.registered).entries()) {
-				await insertSeedRegistration(
-					ctx,
-					eventId,
-					{ userId, at: times[index] as number },
-					"registered",
+		await Promise.all(
+			plans.map(async (plan) => {
+				const closes = Math.min(now - MINUTE_MS, plan.eventStart);
+				const times = frontLoadedTimes(
+					random,
+					plan.registrationOpens,
+					closes,
+					plan.registered,
+					plan.steepness,
 				);
-			}
-		}
+				const registrants = crowd(plan.registered);
+				const eventId = await insertEvent(ctx, companyIds, plan);
+				await Promise.all(
+					registrants.map((userId, index) =>
+						insertSeedRegistration(
+							ctx,
+							eventId,
+							{ userId, at: times[index] as number },
+							"registered",
+						),
+					),
+				);
+			}),
+		);
 		return plans.length + 2;
 	},
 });
