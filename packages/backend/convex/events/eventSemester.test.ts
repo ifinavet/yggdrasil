@@ -8,6 +8,8 @@ import {
 	isEventSemester,
 	MONTH_NAMES,
 	osloMonthName,
+	osloToday,
+	termOfDay,
 } from "@workspace/shared/time";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -45,6 +47,29 @@ describe("eventSemesterRange", () => {
 			start: Date.parse("2026-07-31T22:00:00Z"),
 			end: Date.parse("2026-12-31T23:00:00Z"),
 		});
+	});
+});
+
+describe("semester boundary in Oslo time", () => {
+	it.each([
+		["2026-07-31T21:59:59Z", "vår", "spring", "2026-07-31"],
+		["2026-07-31T22:00:00Z", "høst", "autumn", "2026-08-01"],
+		["2026-12-31T22:59:59Z", "høst", "autumn", "2026-12-31"],
+		["2026-12-31T23:00:00Z", "vår", "spring", "2027-01-01"],
+	] as const)("puts %s in %s and agrees with the planning term", (moment, semester, term, day) => {
+		const epoch = Date.parse(moment);
+		expect(osloToday(epoch)).toBe(day);
+		expect(eventSemesterOf(epoch).semester).toBe(semester);
+		expect(termOfDay(day).term).toBe(term);
+		expect(termOfDay(day).year).toBe(eventSemesterOf(epoch).year);
+	});
+
+	it("starts and ends the event semester ranges on the days the planning term changes", () => {
+		const autumn = eventSemesterRange("høst", 2026);
+		expect(termOfDay(osloToday(autumn.start - 1)).term).toBe("spring");
+		expect(termOfDay(osloToday(autumn.start)).term).toBe("autumn");
+		expect(termOfDay(osloToday(autumn.end - 1)).term).toBe("autumn");
+		expect(termOfDay(osloToday(autumn.end)).term).toBe("spring");
 	});
 });
 

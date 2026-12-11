@@ -7,7 +7,7 @@ const period = {
 	_id: "admissions-id",
 	_creationTime: 1,
 	title: "Høst 2026",
-	applicationStartAt: Date.parse("2026-07-01T00:00:00Z"),
+	applicationStartAt: Date.parse("2026-08-15T00:00:00Z"),
 	slackManagedMemberIds: ["U-old"],
 } as never;
 
@@ -129,8 +129,8 @@ describe("admissions Slack delivery", () => {
 });
 
 it.each([
-	["2026-06-30T21:59:59Z", "v26-opptak"],
-	["2026-06-30T22:00:00Z", "h26-opptak"],
+	["2026-07-31T21:59:59Z", "v26-opptak"],
+	["2026-07-31T22:00:00Z", "h26-opptak"],
 	["2026-12-31T23:00:00Z", "v27-opptak"],
 ])("names channels using the Oslo semester boundary at %s", (date, name) => {
 	expect(admissionsChannelNames(Date.parse(date), "period-id")).toEqual({

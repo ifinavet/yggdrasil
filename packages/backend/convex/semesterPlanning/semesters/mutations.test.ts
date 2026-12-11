@@ -713,11 +713,11 @@ describe("rolloverSemesters (rollover cron)", () => {
 		expect(await t.run((ctx) => ctx.db.query("semesters").collect())).toHaveLength(2);
 	});
 
-	it("uses the Oslo day: 30 June 23:30 in Oslo is still spring, so autumn comes next", async () => {
+	it("uses the Oslo day: 31 July 23:30 in Oslo is still spring, so autumn comes next", async () => {
 		const { t } = await setup();
 
 		const result = await t.mutation(rolloverSemesters, {
-			now: Date.parse("2026-06-30T21:30:00Z"),
+			now: Date.parse("2026-07-31T21:30:00Z"),
 		});
 
 		expect(await termsOf(t, result.createdSemesterIds)).toEqual([
@@ -726,11 +726,11 @@ describe("rolloverSemesters (rollover cron)", () => {
 		]);
 	});
 
-	it("uses the Oslo day: 1 July 00:30 in Oslo is autumn, so spring comes next", async () => {
+	it("uses the Oslo day: 1 August 00:30 in Oslo is autumn, so spring comes next", async () => {
 		const { t } = await setup();
 
 		const result = await t.mutation(rolloverSemesters, {
-			now: Date.parse("2026-06-30T22:30:00Z"),
+			now: Date.parse("2026-07-31T22:30:00Z"),
 		});
 
 		expect(await termsOf(t, result.createdSemesterIds)).toEqual([

@@ -26,7 +26,7 @@ export function DeclineOfferForm({
 }: Readonly<{ token: string; offer: KnownOffer; onBack: () => void }>) {
 	const decline = useMutation(api.semesterPlanning.offers.mutations.decline);
 	const [serverError, setServerError] = useState<string>();
-	const semester = offerSemesterName(offer.date, { inSentence: true });
+	const semester = offerSemesterName(offer.semester, { inSentence: true });
 
 	const form = useForm({
 		defaultValues: { comment: "" },

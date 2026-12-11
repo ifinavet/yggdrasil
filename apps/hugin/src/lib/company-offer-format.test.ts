@@ -32,9 +32,11 @@ describe("offer formatting", () => {
 		expect(osloDayAndTime(Date.UTC(2026, 5, 1, 6, 5))).toBe("1. juni kl. 08:05");
 	});
 
-	it("names the semester from the offered day", () => {
-		expect(offerSemesterName("2027-02-09")).toBe("Våren 2027");
-		expect(offerSemesterName("2026-09-10", { inSentence: true })).toBe("høsten 2026");
+	it("names the semester the offer was made for", () => {
+		expect(offerSemesterName({ year: 2027, term: "spring" })).toBe("Våren 2027");
+		expect(offerSemesterName({ year: 2026, term: "autumn" }, { inSentence: true })).toBe(
+			"høsten 2026",
+		);
 	});
 
 	it("shows the backend's Norwegian message, and a general one otherwise", () => {

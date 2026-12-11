@@ -189,4 +189,22 @@ describe("bulkAssignEventProduct", () => {
 			{ action: "assigned", changes: [{ field: "assignedEvents", after: "2" }] },
 		]);
 	});
+
+	it("keeps the sold price when an event is tagged again with the same product", async () => {
+		const { t, companyId, admin } = await fixture();
+		const productId = await t.run((ctx) => ctx.db.insert("products", eventProduct));
+		const keptId = await insertEvent(t, companyId, {
+			product: { productId, name: eventProduct.name, unitPriceOre: 2_500_000, vatRate: 25 },
+		});
+		const newId = await insertEvent(t, companyId);
+		await t.run((ctx) => ctx.db.patch(productId, { unitPriceOre: 4_000_000 }));
+
+		await admin.mutation(api.products.tagging.bulkAssignEventProduct, {
+			eventIds: [keptId, newId],
+			productId,
+		});
+
+		expect((await t.run((ctx) => ctx.db.get(keptId)))?.product?.unitPriceOre).toBe(2_500_000);
+		expect((await t.run((ctx) => ctx.db.get(newId)))?.product?.unitPriceOre).toBe(4_000_000);
+	});
 });

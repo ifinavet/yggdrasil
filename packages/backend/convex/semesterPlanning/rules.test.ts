@@ -116,16 +116,16 @@ describe("semester days", () => {
 
 	it.each([
 		["2026-09-23", { year: 2027, term: "spring" }],
-		["2026-07-01", { year: 2027, term: "spring" }],
-		["2026-06-30", { year: 2026, term: "autumn" }],
+		["2026-08-01", { year: 2027, term: "spring" }],
+		["2026-07-31", { year: 2026, term: "autumn" }],
 		["2027-03-01", { year: 2027, term: "autumn" }],
 	] as const)("the term after %s is %o", (today, next) => {
 		expect(nextTermAfter(today)).toEqual(next);
 	});
 
 	it.each([
-		["2027-06-30", { year: 2027, term: "spring" }],
-		["2027-07-01", { year: 2027, term: "autumn" }],
+		["2027-07-31", { year: 2027, term: "spring" }],
+		["2027-08-01", { year: 2027, term: "autumn" }],
 		["2027-12-31", { year: 2027, term: "autumn" }],
 	] as const)("%s belongs to %o", (day, term) => {
 		expect(termOfDay(day)).toEqual(term);
@@ -164,10 +164,9 @@ describe("defaultApplicationSemester", () => {
 		["2027-01-10", [spring27], spring27],
 		["2027-01-10", [spring27, autumn27, spring28], autumn27],
 		["2027-01-10", [autumn26], autumn26],
-		// Spring to autumn: 30 June is still spring, 1 July is autumn.
-		["2027-06-30", [spring27, autumn27, spring28], autumn27],
-		["2027-07-01", [spring27, autumn27, spring28], spring28],
-		["2027-07-01", [autumn27], autumn27],
+		["2027-07-31", [spring27, autumn27, spring28], autumn27],
+		["2027-08-01", [spring27, autumn27, spring28], spring28],
+		["2027-08-01", [autumn27], autumn27],
 	] as const)("on %s with %j chooses %j", (today, open, expected) => {
 		expect(defaultApplicationSemester(today, [...open])).toEqual(expected);
 	});
@@ -183,8 +182,8 @@ describe("firstMissingTerm", () => {
 		["2026-09-28", [spring27], autumn26],
 		["2026-09-28", [autumn26], spring27],
 		["2026-09-28", [autumn26, spring27], autumn27],
-		["2026-06-30", [], { year: 2026, term: "spring" }],
-		["2026-07-01", [], autumn26],
+		["2026-07-31", [], { year: 2026, term: "spring" }],
+		["2026-08-01", [], autumn26],
 	] as const)("on %s with %j suggests %j", (today, existing, expected) => {
 		expect(firstMissingTerm(today, [...existing])).toEqual(expected);
 	});
