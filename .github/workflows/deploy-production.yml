@@ -31,6 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
+      current: ${{ steps.release.outputs.current }}
       convex-url: ${{ steps.deploy.outputs.url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -51,23 +52,29 @@ jobs:
           : "${VERCEL_PROJECT_ID_BIFROST:?Set the VERCEL_PROJECT_ID_BIFROST variable}"
           : "${VERCEL_PROJECT_ID_HUGIN:?Set the VERCEL_PROJECT_ID_HUGIN variable}"
 
+      - name: Skip superseded releases
+        id: release
+        run: |
+          git fetch origin main --depth=1
+          if test "$(git rev-parse FETCH_HEAD)" = "$DEPLOY_SHA" && test "$(git rev-parse HEAD)" = "$DEPLOY_SHA"; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::This commit is no longer main. The release for the newer commit deploys it."
+          fi
+
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.release.outputs.current == 'true'
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.release.outputs.current == 'true'
         with:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-
-      - name: Reject superseded releases
-        run: |
-          git fetch origin main --depth=1
-          test "$(git rev-parse FETCH_HEAD)" = "$DEPLOY_SHA" && test "$(git rev-parse HEAD)" = "$DEPLOY_SHA" || {
-            echo "::error::This commit is no longer main. Run the latest release instead."
-            exit 1
-          }
+        if: steps.release.outputs.current == 'true'
 
       - name: Deploy Convex
         id: deploy
+        if: steps.release.outputs.current == 'true'
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
         # --cmd runs before the backend push; only export the URL here.
@@ -81,6 +88,7 @@ jobs:
   frontends:
     name: Deploy ${{ matrix.app }}
     needs: backend
+    if: needs.backend.outputs.current == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -95,19 +103,23 @@ jobs:
             project-id-variable: VERCEL_PROJECT_ID_HUGIN
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Skip superseded releases
+        id: release
+        run: |
+          git fetch origin main --depth=1
+          if test "$(git rev-parse FETCH_HEAD)" = "$DEPLOY_SHA" && test "$(git rev-parse HEAD)" = "$DEPLOY_SHA"; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::This commit is no longer main. The release for the newer commit deploys it."
+          fi
+
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.release.outputs.current == 'true'
         with:
           node-version: 22
 
-      - name: Reject superseded releases
-        run: |
-          git fetch origin main --depth=1
-          test "$(git rev-parse FETCH_HEAD)" = "$DEPLOY_SHA" && test "$(git rev-parse HEAD)" = "$DEPLOY_SHA" || {
-            echo "::error::This commit is no longer main. Run the latest release instead."
-            exit 1
-          }
-
       - name: Build and deploy on Vercel
+        if: steps.release.outputs.current == 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
