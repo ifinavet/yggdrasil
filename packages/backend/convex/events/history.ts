@@ -11,18 +11,22 @@ export async function patchEventTrackingChanges(
 ): Promise<void> {
 	await ctx.db.patch(event._id, fields);
 	const changedAt = Date.now();
-	for (const field of TRACKED_EVENT_FIELDS) {
+	const changes = TRACKED_EVENT_FIELDS.flatMap((field) => {
 		const after = fields[field];
-		if (after === undefined || after === event[field]) continue;
-		await ctx.db.insert("eventFieldChanges", {
-			eventId: event._id,
-			field,
-			before: event[field],
-			after,
-			changedAt,
-			changedBy,
-		});
-	}
+		return after === undefined || after === event[field] ? [] : [{ field, after }];
+	});
+	await Promise.all(
+		changes.map(({ field, after }) =>
+			ctx.db.insert("eventFieldChanges", {
+				eventId: event._id,
+				field,
+				before: event[field],
+				after,
+				changedAt,
+				changedBy,
+			}),
+		),
+	);
 }
 
 export const participationLimitAt = internalQuery({
