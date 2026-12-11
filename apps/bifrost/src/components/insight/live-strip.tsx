@@ -238,6 +238,7 @@ function EventTable({
 	);
 }
 
+const OPEN_DELAY_MS = 300;
 const CLOSE_DELAY_MS = 150;
 
 function CollapsedStrip({
@@ -255,16 +256,20 @@ function CollapsedStrip({
 }>) {
 	const [open, setOpen] = useState(false);
 	const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-	const cancelClose = () => {
+	const cancelTimer = () => {
 		if (timer.current) clearTimeout(timer.current);
 		timer.current = null;
 	};
 	const openNow = () => {
-		cancelClose();
+		cancelTimer();
 		setOpen(true);
 	};
+	const openSoon = () => {
+		cancelTimer();
+		timer.current = setTimeout(() => setOpen(true), OPEN_DELAY_MS);
+	};
 	const closeSoon = () => {
-		cancelClose();
+		cancelTimer();
 		timer.current = setTimeout(() => setOpen(false), CLOSE_DELAY_MS);
 	};
 	return (
@@ -273,10 +278,12 @@ function CollapsedStrip({
 				<PopoverTrigger asChild>
 					<button
 						type="button"
-						className="hover:bg-muted focus-visible:ring-ring -mx-2 flex min-w-0 flex-1 items-center gap-3 rounded-md px-2 py-0.5 text-left outline-none focus-visible:ring-2"
-						onPointerEnter={(event) => event.pointerType === "mouse" && openNow()}
+						className="hover:bg-muted focus-visible:ring-ring -mx-2 flex min-w-0 items-center gap-3 rounded-md px-2 py-0.5 text-left outline-none focus-visible:ring-2"
+						onPointerEnter={(event) => event.pointerType === "mouse" && openSoon()}
 						onPointerLeave={(event) => event.pointerType === "mouse" && closeSoon()}
-						onFocus={() => !phone && openNow()}
+						onFocus={(event) =>
+							!phone && event.currentTarget.matches(":focus-visible") && openNow()
+						}
 						onBlur={() => !phone && closeSoon()}
 						onClick={(event) => {
 							event.preventDefault();
@@ -301,6 +308,7 @@ function CollapsedStrip({
 				sideOffset={6}
 				className="w-[min(860px,calc(100vw-1.5rem))] p-0"
 				onOpenAutoFocus={(event) => event.preventDefault()}
+				onCloseAutoFocus={(event) => event.preventDefault()}
 				onPointerEnter={openNow}
 				onPointerLeave={closeSoon}
 			>

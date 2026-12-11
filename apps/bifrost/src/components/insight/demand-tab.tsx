@@ -25,6 +25,9 @@ import {
 	weekBucketOf,
 } from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
+import { HOUR_MS } from "@workspace/shared/time";
+import { formatDistanceStrict } from "date-fns";
+import { nb } from "date-fns/locale";
 import {
 	INSIGHT_ACCENT_COLOR,
 	INSIGHT_LIGHT_COLOR,
@@ -33,7 +36,7 @@ import {
 } from "@/components/common/chart-colors";
 import { type Breakdown, Breakdowns, barBreakdown, RowShell, Rows, Track } from "./bars";
 import { FilterSelect } from "./filter-select";
-import { axisRange, formatHours, niceCeiling, percentValues } from "./format";
+import { axisRange, niceCeiling, percentValues } from "./format";
 import { trendColumns, useInsight } from "./insight-context";
 import { DataTable } from "./insight-panel";
 import { useSeasonActs } from "./season-acts";
@@ -118,7 +121,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 			...fillTimes.map(({ value }) => value.median ?? 0),
 			lastYearFill?.value.median ?? 0,
 		) * 1.15,
-		12,
+		48,
 	);
 	const offers = semesterPoints(events, semesters, offersOf);
 	const lastYearOffers = lastYearValue(events, now, offersOf);
@@ -318,7 +321,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 						series: [
 							{
 								key: "fillTime",
-								name: "Median timer til fullt",
+								name: "Median tid til fullt",
 								color: PRIMARY_SERIES_COLOR,
 								values: fillTimes.map(({ value }) => value.median),
 							},
@@ -334,8 +337,8 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 								: { value: lastYearFill.value.median, name: "Tid til fullt" },
 					}}
 					max={fillMax}
-					format={formatHours}
-					tickFormat={(value) => `${formatCount(value)} t`}
+					format={(hours) => formatDistanceStrict(0, hours * HOUR_MS, { locale: nb })}
+					tickFormat={(hours) => `${formatCount(hours / 24)} d`}
 					selectedCode={scope === "all" ? null : semesterCode(scope)}
 					season={season}
 					half

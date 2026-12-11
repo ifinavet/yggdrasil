@@ -36,10 +36,6 @@ export function niceCeiling(value: number, step: number) {
 	return Math.max(step, Math.ceil(value / step) * step);
 }
 
-export function formatHours(hours: number) {
-	return `${formatCount(hours)} timer`;
-}
-
 export function percentCeiling(values: readonly (number | null)[]) {
 	return Math.min(100, niceCeiling(Math.max(10, ...values.map((value) => value ?? 0)) + 5, 10));
 }
