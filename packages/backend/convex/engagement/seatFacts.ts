@@ -27,7 +27,7 @@ async function twoDayReminderSent(ctx: QueryCtx, event: Doc<"events">) {
 	const deliveries = ctx.db
 		.query("eventReminderDeliveries")
 		.withIndex("by_eventId_and_kind_and_sentAt", (q) =>
-			q.eq("eventId", event._id).eq("kind", "twoDays"),
+			q.eq("eventId", event._id).eq("kind", "twoDays").gte("sentAt", 0),
 		);
 	let scanned = 0;
 	for await (const delivery of deliveries) {

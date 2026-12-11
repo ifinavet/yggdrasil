@@ -313,7 +313,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 								[
 									"Sum",
 									signed(totalOf(currentRows) - totalOf(previousRows)),
-									`${formatNokFromOre(totalOf(previousRows))} mot ${formatNokFromOre(totalOf(currentRows))}`,
+									`${changeRows.reduce((total, row) => total + row.current, 0)} mot ${changeRows.reduce((total, row) => total + row.earlier, 0)}`,
 								],
 							]}
 						/>

@@ -56,6 +56,7 @@ export async function listingSales(
 	ctx: QueryCtx,
 	listings: readonly Doc<"jobListings">[],
 	companies: Map<string, CompanyInfo>,
+	split: typeof jobListingSales = jobListingSales,
 ): Promise<Sale[]> {
 	const byProduct = new Map<Id<"products">, Doc<"jobListings">[]>();
 	for (const listing of listings) {
@@ -73,7 +74,7 @@ export async function listingSales(
 	for (const [index, [productId, productListings]] of groups.entries()) {
 		const product = products[index] as Doc<"products">;
 		sales.push(
-			...jobListingSales(
+			...split(
 				productListings.map((listing) => {
 					const company = companies.get(listing.company) as CompanyInfo;
 					return {

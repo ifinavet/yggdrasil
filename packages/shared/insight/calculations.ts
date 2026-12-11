@@ -300,21 +300,17 @@ function hasFillLog(event: InsightEvent) {
 export function outcomeOf(events: readonly InsightEvent[]) {
 	const eligible = events.filter(isEligible);
 	const logged = eligible.filter(hasUnregistrationLog);
-	const registered = sum(eligible, (event) => event.registered);
-	const showedUp = sum(eligible, (event) => event.showedUp);
-	const late = sum(eligible, (event) => event.late);
-	const noShows = sum(eligible, (event) => event.noShows);
+	const measured = logged.length > 0 ? logged : eligible;
+	const late = sum(measured, (event) => event.late);
 	const lateUnregistered = sum(logged, (event) => event.lateUnregistrations);
 	return {
-		seats: registered + lateUnregistered,
-		registered,
-		onTime: showedUp - late,
+		seats: sum(measured, (event) => event.registered) + lateUnregistered,
+		onTime: sum(measured, (event) => event.showedUp) - late,
 		late,
-		noShows,
+		noShows: sum(measured, (event) => event.noShows),
 		lateUnregistered,
 		unregistrationsKnown: logged.length > 0,
-		rate: ratio(showedUp, registered),
-		eligible: eligible.length,
+		eligible: measured.length,
 		held: events.length,
 	};
 }

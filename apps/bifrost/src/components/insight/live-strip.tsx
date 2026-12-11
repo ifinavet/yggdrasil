@@ -153,15 +153,16 @@ function EventTable({
 }>) {
 	const tip = useTip();
 	const dismissAlert = useMutation(api.engagement.alerts.dismissAlert);
-	const alerts = new Map<Id<"events">, EngagementAlert>(
-		data.alerts.map((alert) => [alert.eventId, alert]),
-	);
+	const alertsByEvent = new Map<Id<"events">, EngagementAlert[]>();
+	for (const alert of data.alerts) {
+		alertsByEvent.set(alert.eventId, [...(alertsByEvent.get(alert.eventId) ?? []), alert]);
+	}
 	return (
 		<div className="overflow-x-auto">
 			<table className="w-full border-collapse">
 				<tbody>
 					{data.events.map((event) => {
-						const alert = alerts.get(event._id);
+						const eventAlerts = alertsByEvent.get(event._id) ?? [];
 						return (
 							<tr key={event._id} className="group/row hover:bg-muted border-b last:border-b-0">
 								<td className="text-muted-foreground w-20 px-4 py-2 whitespace-nowrap max-md:w-18 max-md:px-2">
@@ -169,11 +170,12 @@ function EventTable({
 								</td>
 								<td className="px-4 py-2 max-md:px-2">
 									{titleWithCompany(event)}
-									{!curves && alert && (
-										<div className="text-warning-surface-foreground text-[13px]">
-											{alertWord(alert)}
-										</div>
-									)}
+									{!curves &&
+										eventAlerts.map((alert) => (
+											<div key={alert._id} className="text-warning-surface-foreground text-[13px]">
+												{alertWord(alert)}
+											</div>
+										))}
 								</td>
 								{curves && (
 									<td className="w-42.5 px-4 py-2">
@@ -185,8 +187,8 @@ function EventTable({
 								</td>
 								{curves && (
 									<td className="w-82.5 px-4 py-2">
-										{alert && (
-											<span className="inline-flex items-center gap-3">
+										{eventAlerts.map((alert) => (
+											<span key={alert._id} className="flex items-center gap-3">
 												<span
 													className="text-warning-surface-foreground outline-none"
 													{...(actions
@@ -226,7 +228,7 @@ function EventTable({
 													</span>
 												)}
 											</span>
-										)}
+										))}
 									</td>
 								)}
 							</tr>
@@ -273,7 +275,13 @@ function CollapsedStrip({
 		timer.current = setTimeout(() => setOpen(false), CLOSE_DELAY_MS);
 	};
 	return (
-		<Popover open={open} onOpenChange={setOpen}>
+		<Popover
+			open={open}
+			onOpenChange={(value) => {
+				cancelTimer();
+				setOpen(value);
+			}}
+		>
 			<section className="bg-card flex items-center gap-3 rounded-lg border px-4 py-2.5 max-md:px-3">
 				<PopoverTrigger asChild>
 					<button
@@ -287,6 +295,7 @@ function CollapsedStrip({
 						onBlur={() => !phone && closeSoon()}
 						onClick={(event) => {
 							event.preventDefault();
+							cancelTimer();
 							setOpen((value) => (phone ? !value : true));
 						}}
 					>

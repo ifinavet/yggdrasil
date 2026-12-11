@@ -406,12 +406,12 @@ export function TrendTable({
 			: [],
 	);
 	if (data.lastYear && lastYearLabel) {
-		rows.push([
-			lastYearLabel,
-			format(data.lastYear.value),
-			...data.series.slice(1).map(() => ""),
-			...(hasBases ? [""] : []),
-		]);
+		const value = format(data.lastYear.value);
+		rows.push(
+			data.series.length === 1
+				? [lastYearLabel, value, ...(hasBases ? [""] : [])]
+				: [`${lastYearLabel}: ${value}`, ...data.series.map(() => ""), ...(hasBases ? [""] : [])],
+		);
 	}
 	return <DataTable head={head} rows={rows} />;
 }

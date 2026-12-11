@@ -3,6 +3,7 @@
 import type { api } from "@workspace/backend/convex/api";
 import {
 	APPLICATION_STATE_LABELS,
+	attendanceOf,
 	averageRating,
 	type CompanyStats,
 	collectCompanyStats,
@@ -272,7 +273,7 @@ function Reach({
 function Attendance({ stats }: Readonly<{ stats: CompanyRow }>) {
 	const tip = useTip();
 	if (stats.attendance === null) return <span className="text-muted-foreground">Ikke målt</span>;
-	const seats = stats.own.reduce((total, event) => total + event.registered, 0);
+	const measured = attendanceOf(stats.own);
 	return (
 		<span
 			className="outline-none"
@@ -281,7 +282,8 @@ function Attendance({ stats }: Readonly<{ stats: CompanyRow }>) {
 					<b className="font-semibold">{formatShare(stats.attendance)} møtte opp</b>
 					<div>
 						<TipMuted>
-							{formatCount(seats)} plasser på {formatCount(stats.events)} arrangementer
+							{formatCount(measured.seats)} plasser på {formatCount(measured.eligible)}{" "}
+							arrangementer
 						</TipMuted>
 					</div>
 				</div>,
@@ -471,7 +473,10 @@ export function CompaniesTab({
 	];
 	const columnCount = program ? 12 : 11;
 	const pick = (companyId: string) =>
-		params.update({ company: expanded === companyId ? null : companyId });
+		params.update({
+			company: expanded === companyId ? null : companyId,
+			...(rows.some((row) => row.stats.company.companyId === companyId) ? {} : { status: null }),
+		});
 
 	const detail = (entry: CompanyRow, series: readonly (number | null)[]) => {
 		const own = events.filter((event) => event.companyId === entry.company.companyId);

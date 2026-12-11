@@ -244,11 +244,21 @@ export const insertSalesAndPrikker = internalMutation({
 	},
 });
 
-async function insertSoldListings(ctx: MutationCtx, now: number) {
-	const product = await ctx.db
+async function productByName(ctx: MutationCtx, name: string) {
+	return await ctx.db
 		.query("products")
-		.withIndex("by_name", (q) => q.eq("name", SEED_PRODUCT_NAMES.jobListing))
+		.withIndex("by_name", (q) => q.eq("name", name))
 		.unique();
+}
+
+async function seedProductOf(ctx: MutationCtx, name: string) {
+	const product = await productByName(ctx, name);
+	if (!product) throw new Error(`Missing product ${name}`);
+	return product;
+}
+
+async function insertSoldListings(ctx: MutationCtx, now: number) {
+	const product = await productByName(ctx, SEED_PRODUCT_NAMES.jobListing);
 	const companies = await ctx.db.query("companies").take(COMPANIES.length);
 	if (!product || companies.length === 0) return;
 	const random = randomTools(seededRandom(512));
@@ -312,6 +322,7 @@ async function insertOpenSemesterInvoices(ctx: MutationCtx, now: number) {
 		const product = event.product;
 		if (event.externalEvent || !event.published || !product?.unitPriceOre) continue;
 		const company = await ctx.db.get(event.hostingCompany);
+		if (company?.mainSponsor) continue;
 		const applicationId = await ctx.db.insert("companyApplications", {
 			semesterId,
 			formVersion: FORM_VERSION,
@@ -394,16 +405,8 @@ export const insertNextSemesterPlan = internalMutation({
 			.withIndex("by_year_and_term", (q) => q.eq("year", target.year).eq("term", term))
 			.first();
 		if (existing) return 0;
-		const productId = async (name: string) => {
-			const product = await ctx.db
-				.query("products")
-				.withIndex("by_name", (q) => q.eq("name", name))
-				.unique();
-			if (!product) throw new Error(`Missing product ${name}`);
-			return product._id;
-		};
-		const regular = await productId(SEED_PRODUCT_NAMES.regularEvent);
-		const large = await productId(SEED_PRODUCT_NAMES.largeEvent);
+		const regular = (await seedProductOf(ctx, SEED_PRODUCT_NAMES.regularEvent))._id;
+		const large = (await seedProductOf(ctx, SEED_PRODUCT_NAMES.largeEvent))._id;
 		const sender = await ctx.db.query("users").first();
 		if (!sender) return 0;
 		const sentBy = sender._id;
@@ -499,6 +502,7 @@ export const insertFoundation = internalMutation({
 			.first();
 		if (alreadySeeded) return null;
 		await seedProductsIfEmpty(ctx);
+		await Promise.all(Object.values(SEED_PRODUCT_NAMES).map((name) => seedProductOf(ctx, name)));
 
 		const random = randomTools(seededRandom(314));
 		const companyIds: Id<"companies">[] = [];
@@ -607,10 +611,7 @@ async function eventProductFor(ctx: MutationCtx, plan: EventPlan) {
 			: (EVENT_PRODUCT_ROTATION[
 					Math.floor(plan.eventStart / DAY_MS) % EVENT_PRODUCT_ROTATION.length
 				] as string);
-	const product = await ctx.db
-		.query("products")
-		.withIndex("by_name", (q) => q.eq("name", name))
-		.unique();
+	const product = await productByName(ctx, name);
 	return product ? snapshotOf(product) : undefined;
 }
 

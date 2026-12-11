@@ -99,9 +99,11 @@ export function BarRows({
 	what,
 	format = formatShare,
 	color,
+	averageName = "Snitt",
 }: Readonly<{
 	rows: readonly BarRow[];
 	average?: number | null;
+	averageName?: string;
 	max?: number;
 	what: string;
 	format?: (value: number) => string;
@@ -128,7 +130,9 @@ export function BarRows({
 							</TipMuted>
 							{average !== null && average !== undefined && (
 								<div>
-									<TipMuted>Snitt {format(average)}</TipMuted>
+									<TipMuted>
+										{averageName} {format(average)}
+									</TipMuted>
 								</div>
 							)}
 						</div>
@@ -204,6 +208,7 @@ export function barBreakdown(
 			<BarRows
 				rows={rows}
 				average={options.average}
+				averageName={options.averageName}
 				max={options.max}
 				what={options.what}
 				format={options.format}

@@ -142,7 +142,10 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 				),
 			},
 		],
-		topLabels: outcomes.map(({ value }) => (value.rate === null ? null : formatShare(value.rate))),
+		topLabels: outcomes.map(({ value }) => {
+			const attended = ratio(value.onTime + value.late, value.seats);
+			return attended === null ? null : formatShare(attended);
+		}),
 		bases: outcomes.map(({ value }) =>
 			value.held === 0
 				? null
@@ -320,7 +323,7 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 				selectedCode={scope === "all" ? null : semesterCode(scope)}
 				season={season}
 				height={280}
-				lastYearLabel="Samme dato i fjor"
+				lastYearLabel="Møtte opp samme dato i fjor"
 				{...seasonActs}
 			/>
 			<Breakdowns items={items} by={params.get("by")} onBy={(by) => params.update({ by })} />

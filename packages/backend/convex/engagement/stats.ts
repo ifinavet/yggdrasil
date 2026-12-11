@@ -154,11 +154,17 @@ export async function patchAttendanceStats(
 		noShows: stored.noShows + (counted ? noShow(next) - noShow(previous) : 0),
 	};
 	const event = await ctx.db.get(registration.eventId);
-	const facts =
-		event && event.eventStart <= Date.now()
-			? await computeSeatFacts(ctx, event, await registrationHistory(ctx, event._id))
-			: {};
+	const facts = event && event.eventStart <= Date.now() ? await seatFactsOrNone(ctx, event) : {};
 	await ctx.db.patch(stored._id, { ...patch, ...facts });
+}
+
+async function seatFactsOrNone(ctx: QueryCtx, event: Doc<"events">) {
+	try {
+		return await computeSeatFacts(ctx, event, await registrationHistory(ctx, event._id));
+	} catch (error) {
+		if (error instanceof ConvexError) return {};
+		throw error;
+	}
 }
 
 export const refreshStats = internalMutation({

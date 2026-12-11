@@ -280,14 +280,33 @@ describe("outcomes", () => {
 		];
 		expect(outcomeOf(events)).toMatchObject({
 			seats: 22,
-			registered: 20,
 			onTime: 15,
 			late: 2,
 			noShows: 3,
 			lateUnregistered: 2,
-			rate: 17 / 20,
 			eligible: 2,
 			held: 3,
+		});
+	});
+
+	it("measures the split only on logged events when a semester mixes logged and unlogged events", () => {
+		const logged = event({
+			start: LOGGED + 14 * DAY_MS,
+			opensAt: LOGGED,
+			registered: 50,
+			showedUp: 45,
+			noShows: 5,
+			lateUnregistrations: 5,
+		});
+		const before = event({ start: at("2026-09-10T16:00Z"), registered: 50, showedUp: 50 });
+		expect(outcomeOf([logged, before])).toMatchObject({
+			seats: 55,
+			onTime: 45,
+			noShows: 5,
+			lateUnregistered: 5,
+			unregistrationsKnown: true,
+			eligible: 1,
+			held: 2,
 		});
 	});
 

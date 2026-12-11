@@ -136,6 +136,32 @@ describe("insight facts", () => {
 		expect((await factsOf(t, eventId)).reminderTally?.group).toBe(0);
 	});
 
+	it("finds a sent two-day reminder behind many unconfirmed deliveries", async () => {
+		const { t, eventId, ada } = await world(LOGGED_OPENS, LOGGED_START);
+		await t.run(async (ctx) => {
+			for (let index = 0; index < 25; index++) {
+				await ctx.db.insert("eventReminderDeliveries", {
+					eventId,
+					eventStart: LOGGED_START,
+					kind: "twoDays",
+					userId: ada._id,
+					emailId: `pending-${index}`,
+					sent: false,
+				});
+			}
+			await ctx.db.insert("eventReminderDeliveries", {
+				eventId,
+				eventStart: LOGGED_START,
+				kind: "twoDays",
+				userId: ada._id,
+				emailId: "mail",
+				sent: true,
+				sentAt: LOGGED_START - 2 * 86_400_000,
+			});
+		});
+		expect((await factsOf(t, eventId)).reminderTally?.group).toBe(0);
+	});
+
 	it("leaves out facts built on the log for events that opened before it existed", async () => {
 		const { t, eventId, bo } = await world();
 		const facts = await factsOf(t, eventId);
@@ -173,6 +199,32 @@ describe("insight facts", () => {
 			await refreshEventStats(ctx, eventId);
 		});
 		expect(await t.run((ctx) => ctx.db.query("eventStats").collect())).toHaveLength(0);
+	});
+
+	it("saves attendance when the registration history is too large for the facts", async () => {
+		const { t, admin, eventId, ada } = await world();
+		await t.run(async (ctx) => {
+			for (let index = 0; index <= 4000; index++) {
+				await ctx.db.insert("registrationLog", {
+					eventId,
+					userId: ada._id,
+					change: "registered",
+					at: OPENS + index,
+				});
+			}
+		});
+		const registration = await t.run((ctx) =>
+			ctx.db
+				.query("registrations")
+				.withIndex("by_eventId", (q) => q.eq("eventId", eventId))
+				.first(),
+		);
+		await admin.mutation(api.events.registrations.mutations.updateAttendance, {
+			id: registration?._id as Id<"registrations">,
+			newStatus: "late",
+		});
+		const saved = await t.run((ctx) => ctx.db.get(registration?._id as Id<"registrations">));
+		expect(saved?.attendanceStatus).toBe("late");
 	});
 });
 
@@ -377,6 +429,30 @@ describe("insight queries", () => {
 		vi.useRealTimers();
 		const data = await admin.query(api.engagement.insight.students, { now: NOW });
 		expect(data.prikker.earlier?.measuredFrom).toBeCloseTo(at("2026-02-01T10:00:00Z"), -3);
+	});
+
+	it("reports no prikk totals for a semester it cannot read in full", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		const { t, admin, ada } = await world();
+		const insertPrikker = (count: number) =>
+			t.run(async (ctx) => {
+				const student = await ctx.db
+					.query("students")
+					.withIndex("by_userId", (q) => q.eq("userId", ada._id))
+					.first();
+				if (!student) throw new Error("missing student");
+				for (let index = 0; index < count; index++) {
+					await ctx.db.insert("points", { studentId: student._id, reason: "Uteble", severity: 1 });
+				}
+			});
+		vi.setSystemTime(at("2026-02-01T10:00:00Z"));
+		await insertPrikker(1);
+		vi.setSystemTime(at("2026-10-01T10:00:00Z"));
+		await insertPrikker(insight.MAX_PRIKKER);
+		vi.useRealTimers();
+		const data = await admin.query(api.engagement.insight.students, { now: NOW });
+		expect(data.prikker.semesters).toEqual([]);
+		expect(data.prikker.earlier).toBeNull();
 	});
 
 	it("lists every company with its application status for the next semester", async () => {
@@ -670,6 +746,41 @@ describe("insight reads stored facts", () => {
 		expect(students.participation).toEqual([
 			{ code: "H26", students: 0, repeaters: 0, events: 1, first: 0 },
 		]);
+	});
+
+	it("leaves no-show identities out until the stored row names the students who missed", async () => {
+		const { t, companyId, admin } = await setupAdminAndEditor();
+		const ada = await insertUser(t, "ada@example.test");
+		const bo = await insertUser(t, "bo@example.test");
+		const eventId = await insertEvent(t, companyId, {
+			registrationOpens: OPENS,
+			eventStart: START,
+			participationLimit: 2,
+		});
+		await t.run((ctx) =>
+			ctx.db.insert("eventStats", {
+				eventId,
+				eventStart: START,
+				participationLimit: 2,
+				changedAt: START - 1,
+				registered: 2,
+				waitlist: 0,
+				pending: 0,
+				attendanceRecorded: true,
+				showedUp: 1,
+				noShows: 1,
+				filledAt: null,
+				lateUnregistrations: 0,
+				registrants: [ada._id, bo._id],
+			}),
+		);
+		const [rows, detail] = await Promise.all([
+			admin.query(api.engagement.insight.events, { now: NOW }),
+			admin.query(api.engagement.insight.attendanceDetail, { now: NOW }),
+		]);
+		expect(rows[0]).toMatchObject({ showedUp: 1, fullyRecorded: true });
+		expect(detail.repeat).toEqual([]);
+		expect(detail.kull).toEqual([]);
 	});
 
 	it("leaves out held events that have no stored numbers yet", async () => {

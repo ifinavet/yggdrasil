@@ -22,7 +22,7 @@ import {
 	sameDateLastYear,
 	semesterCode,
 } from "@workspace/shared/insight";
-import type { Sale } from "@workspace/shared/products";
+import { datedListingSales, type Sale } from "@workspace/shared/products";
 import {
 	eventSemesterOf,
 	eventSemesterRange,
@@ -108,7 +108,13 @@ function isFullyRecorded(stats: Doc<"eventStats">) {
 	return stats.registered > 0 && stats.showedUp + stats.noShows === stats.registered;
 }
 
-function attendedUsersOf(stats: Doc<"eventStats">) {
+function isIdentified(
+	stats: Doc<"eventStats">,
+): stats is Doc<"eventStats"> & { noShowUsers: Id<"users">[] } {
+	return isFullyRecorded(stats) && stats.noShowUsers?.length === stats.noShows;
+}
+
+function attendedUsersOf(stats: Doc<"eventStats"> & { noShowUsers: Id<"users">[] }) {
 	const missed = new Set(stats.noShowUsers);
 	return stats.registrants.filter((userId) => !missed.has(userId));
 }
@@ -197,14 +203,14 @@ export const attendanceDetail = query({
 		for (const event of held) {
 			const stats = stored.get(event._id);
 			const semester = insightSemesterOf(event.eventStart);
-			if (!stats || !isFullyRecorded(stats) || !semester) continue;
+			if (!stats || !isIdentified(stats) || !semester) continue;
 			const code = semesterCode(semester);
 			bySemester.set(code, [
 				...(bySemester.get(code) ?? []),
 				{
 					start: event.eventStart,
 					registrants: stats.registrants,
-					noShowUsers: stats.noShowUsers ?? [],
+					noShowUsers: stats.noShowUsers,
 				},
 			]);
 			if (semester.semester === open.semester && semester.year === open.year) {
@@ -238,7 +244,7 @@ export const attendanceDetail = query({
 			const stats = stored.get(event._id);
 			const semester = insightSemesterOf(event.eventStart);
 			const first = firstTimers.get(event._id);
-			if (!stats || !isFullyRecorded(stats) || !semester || !first) continue;
+			if (!stats || !isIdentified(stats) || !semester || !first) continue;
 			const attended = new Set<string>(attendedUsersOf(stats));
 			const code = semesterCode(semester);
 			const entry = newcomers.get(code) ?? {
@@ -345,7 +351,7 @@ function ratingsOf(reports: readonly Doc<"feedbackReports">[]) {
 	return counts;
 }
 
-const MAX_PRIKKER = 5000;
+export const MAX_PRIKKER = 5000;
 
 async function prikkerMeasuredFrom(ctx: QueryCtx, now: number) {
 	const earliest = await ctx.db.query("points").withIndex("by_creation_time").first();
@@ -353,13 +359,22 @@ async function prikkerMeasuredFrom(ctx: QueryCtx, now: number) {
 	return Math.max(FIRST_INSIGHT_START, Math.min(earliest?._creationTime ?? retained, retained));
 }
 
-async function prikkRowsSince(ctx: QueryCtx, measuredFrom: number) {
-	const points = (
-		await ctx.db
-			.query("points")
-			.withIndex("by_creation_time", (q) => q.gte("_creationTime", measuredFrom))
-			.take(MAX_PRIKKER)
-	).filter((point) => !isRevokedPoint(point));
+async function prikkerSince(ctx: QueryCtx, now: number) {
+	const from = await prikkerMeasuredFrom(ctx, now);
+	const recent = await ctx.db
+		.query("points")
+		.withIndex("by_creation_time", (q) => q.gte("_creationTime", from))
+		.order("desc")
+		.take(MAX_PRIKKER + 1);
+	const oldestKept = recent.length > MAX_PRIKKER ? recent[MAX_PRIKKER - 1] : undefined;
+	return {
+		measuredFrom: oldestKept?._creationTime ?? from,
+		rows: await prikkRowsOf(ctx, recent.slice(0, MAX_PRIKKER)),
+	};
+}
+
+async function prikkRowsOf(ctx: QueryCtx, stored: readonly Doc<"points">[]) {
+	const points = stored.filter((point) => !isRevokedPoint(point));
 	const studentIds = [...new Set(points.map((point) => point.studentId))];
 	const owners = new Map(
 		(await Promise.all(studentIds.map((id) => ctx.db.get(id)))).flatMap((student) =>
@@ -382,10 +397,7 @@ export const students = query({
 			loadInsightEvents(ctx, now),
 			openSemesterRegistrants(ctx, open, now),
 			studentDirectory(ctx, now),
-			prikkerMeasuredFrom(ctx, now).then(async (measuredFrom) => ({
-				measuredFrom,
-				rows: await prikkRowsSince(ctx, measuredFrom),
-			})),
+			prikkerSince(ctx, now),
 			reportRows(ctx, now),
 		]);
 		const lastYearCutoff = sameDateLastYear(now);
@@ -818,7 +830,7 @@ export const revenue = query({
 		]);
 		const sales: Sale[] = [
 			...eventSales(events, companies),
-			...(await listingSales(ctx, listings, companies)),
+			...(await listingSales(ctx, listings, companies, datedListingSales)),
 		].filter((sale) => !sale.excluded);
 		const rows: RevenueRow[] = sales.flatMap((sale) => {
 			const semester = insightSemesterOf(sale.soldAt);
