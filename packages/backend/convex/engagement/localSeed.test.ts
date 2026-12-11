@@ -1,9 +1,8 @@
+import { DAY_MS, MINUTE_MS } from "@workspace/shared/time";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { insertEvent, productIdOf, setup } from "../../test/fixtures";
 import { internal } from "../_generated/api";
 import { snapshotOf } from "../products/sales";
-
-const DAY_MS = 86_400_000;
 
 afterEach(() => {
 	vi.unstubAllEnvs();
@@ -47,7 +46,7 @@ describe("local engagement seed", () => {
 				mainSponsor: true,
 			});
 		});
-		const timing = { eventStart: now - 60_000, registrationOpens: now - DAY_MS, product };
+		const timing = { eventStart: now - MINUTE_MS, registrationOpens: now - DAY_MS, product };
 		const ordinary = await insertEvent(t, companyId, timing);
 		await insertEvent(t, sponsorId, timing);
 

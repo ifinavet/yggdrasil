@@ -1,6 +1,6 @@
 export type PathPoint = { x: number; y: number };
 
-function round(value: number) {
+function roundToHundredth(value: number) {
 	return Math.round(value * 100) / 100;
 }
 
@@ -44,14 +44,14 @@ function monotoneTangents(points: readonly PathPoint[]) {
 export function monotonePath(points: readonly PathPoint[]) {
 	const first = points[0];
 	if (!first) return "";
-	if (points.length === 1) return `M${round(first.x)},${round(first.y)}`;
+	if (points.length === 1) return `M${roundToHundredth(first.x)},${roundToHundredth(first.y)}`;
 	const { widths, tangents } = monotoneTangents(points);
-	let path = `M${round(first.x)},${round(first.y)}`;
+	let path = `M${roundToHundredth(first.x)},${roundToHundredth(first.y)}`;
 	for (let index = 0; index < points.length - 1; index++) {
 		const from = points[index] as PathPoint;
 		const to = points[index + 1] as PathPoint;
 		const third = (widths[index] ?? 0) / 3;
-		path += `C${round(from.x + third)},${round(from.y + (tangents[index] ?? 0) * third)} ${round(to.x - third)},${round(to.y - (tangents[index + 1] ?? 0) * third)} ${round(to.x)},${round(to.y)}`;
+		path += `C${roundToHundredth(from.x + third)},${roundToHundredth(from.y + (tangents[index] ?? 0) * third)} ${roundToHundredth(to.x - third)},${roundToHundredth(to.y - (tangents[index + 1] ?? 0) * third)} ${roundToHundredth(to.x)},${roundToHundredth(to.y)}`;
 	}
 	return path;
 }

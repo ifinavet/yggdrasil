@@ -4,7 +4,7 @@ import type { Doc } from "../_generated/dataModel";
 
 type Student = Pick<Doc<"students">, "_id" | "degree" | "year" | "studyProgram">;
 
-export function withStudyYear<T extends Student & Pick<Doc<"students">, "graduatedAt">>(
+export function addStudyYear<T extends Student & Pick<Doc<"students">, "graduatedAt">>(
 	students: readonly T[],
 	now: number,
 ) {

@@ -1,3 +1,4 @@
+import { DAY_MS } from "@workspace/shared/time";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
@@ -44,7 +45,7 @@ async function world(opens = OPENS, start = START) {
 			eventId,
 			userId: ada._id,
 			status: "registered",
-			registrationTime: start - 86_400_000,
+			registrationTime: start - DAY_MS,
 			attendanceStatus: "confirmed",
 		});
 		await ctx.db.insert("registrations", {
@@ -58,7 +59,7 @@ async function world(opens = OPENS, start = START) {
 			eventId,
 			userId: ada._id,
 			change: "registered",
-			at: start - 86_400_000,
+			at: start - DAY_MS,
 		});
 		await ctx.db.insert("registrationLog", {
 			eventId,
@@ -106,7 +107,7 @@ describe("insight facts", () => {
 					eventId,
 					userId: user._id,
 					change,
-					at: LOGGED_START - 86_400_000,
+					at: LOGGED_START - DAY_MS,
 				});
 			}
 			await ctx.db.insert("registrationLog", {
@@ -114,7 +115,7 @@ describe("insight facts", () => {
 				userId: ada._id,
 				change: "unregistered",
 				fromStatus: "pending",
-				at: LOGGED_START - 2 * 86_400_000,
+				at: LOGGED_START - 2 * DAY_MS,
 			});
 		});
 		expect((await factsOf(t, eventId)).offerOutcomes).toEqual([1, 1, 1]);
@@ -130,7 +131,7 @@ describe("insight facts", () => {
 				userId: ada._id,
 				emailId: "mail",
 				sent: true,
-				sentAt: LOGGED_START - 2 * 86_400_000,
+				sentAt: LOGGED_START - 2 * DAY_MS,
 			});
 		});
 		expect((await factsOf(t, eventId)).reminderTally?.group).toBe(0);
@@ -156,7 +157,7 @@ describe("insight facts", () => {
 				userId: ada._id,
 				emailId: "mail",
 				sent: true,
-				sentAt: LOGGED_START - 2 * 86_400_000,
+				sentAt: LOGGED_START - 2 * DAY_MS,
 			});
 		});
 		expect((await factsOf(t, eventId)).reminderTally?.group).toBe(0);
@@ -231,7 +232,7 @@ describe("insight facts", () => {
 describe("insight queries", () => {
 	it("lists only published internal events that have started", async () => {
 		const { t, companyId, admin, eventId } = await world();
-		await insertEvent(t, companyId, { eventStart: NOW + 86_400_000, registrationOpens: OPENS });
+		await insertEvent(t, companyId, { eventStart: NOW + DAY_MS, registrationOpens: OPENS });
 		await insertEvent(t, companyId, { eventStart: START, published: false });
 		await insertEvent(t, companyId, { eventStart: START, externalEvent: true });
 		await insertEvent(t, companyId, { eventStart: at("2023-10-10T16:00:00Z") });
@@ -253,7 +254,7 @@ describe("insight queries", () => {
 		const { t, companyId, admin, eventId, ada, bo } = await world();
 		const second = await insertEvent(t, companyId, {
 			registrationOpens: OPENS,
-			eventStart: START + 7 * 86_400_000,
+			eventStart: START + 7 * DAY_MS,
 			participationLimit: 2,
 		});
 		await t.run(async (ctx) => {
@@ -894,7 +895,7 @@ describe("insight query round trips", () => {
 		for (const [index, hostingCompany] of companyIds.entries()) {
 			eventIds.push(
 				await insertEvent(t, hostingCompany, {
-					eventStart: START + index * 86_400_000,
+					eventStart: START + index * DAY_MS,
 					registrationOpens: OPENS,
 					product,
 				}),

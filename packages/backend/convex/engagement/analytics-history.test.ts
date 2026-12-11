@@ -1,4 +1,5 @@
 import { salesTotals } from "@workspace/shared/products";
+import { DAY_MS, HOUR_MS, MINUTE_MS } from "@workspace/shared/time";
 import { describe, expect, it } from "vitest";
 import {
 	insertEvent,
@@ -69,17 +70,17 @@ describe("analytics history regressions", () => {
 		const opens = at("2026-09-01T00:00Z");
 		const eventId = await insertEvent(t, companyId, {
 			registrationOpens: opens,
-			eventStart: opens + 86400000,
+			eventStart: opens + DAY_MS,
 			participationLimit: 1,
 		});
 		const user = await insertUser(t, "full@example.test");
-		await insertRegistration(t, eventId, user._id, "registered", opens + 36000000);
+		await insertRegistration(t, eventId, user._id, "registered", opens + 10 * HOUR_MS);
 		await t.run(async (ctx) => {
 			await ctx.db.insert("registrationLog", {
 				eventId,
 				userId: user._id,
 				change: "registered",
-				at: opens + 60000,
+				at: opens + MINUTE_MS,
 			});
 			await ctx.db.insert("registrationLog", {
 				eventId,
@@ -92,7 +93,7 @@ describe("analytics history regressions", () => {
 				eventId,
 				userId: user._id,
 				change: "registered",
-				at: opens + 36000000,
+				at: opens + 10 * HOUR_MS,
 			});
 		});
 		const upcoming = await admin.query(api.engagement.queries.upcoming, { now: opens + 36001000 });

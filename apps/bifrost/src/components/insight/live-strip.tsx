@@ -102,13 +102,13 @@ function PaceCurve({
 	);
 }
 
-const ALERT_WORDS: Record<EngagementAlert["rule"], string> = {
+const ALERT_LABELS: Record<EngagementAlert["rule"], string> = {
 	unregisterWave: "Avmeldingsbølge",
 	noRegistrations: "Ingen påmeldinger",
 };
 
-function alertWord(alert: EngagementAlert) {
-	return ALERT_WORDS[alert.rule];
+function alertLabel(alert: EngagementAlert) {
+	return ALERT_LABELS[alert.rule];
 }
 
 function alertDetail(alert: EngagementAlert, event: UpcomingEvent) {
@@ -173,7 +173,7 @@ function EventTable({
 									{!curves &&
 										eventAlerts.map((alert) => (
 											<div key={alert._id} className="text-warning-surface-foreground text-[13px]">
-												{alertWord(alert)}
+												{alertLabel(alert)}
 											</div>
 										))}
 								</td>
@@ -194,13 +194,13 @@ function EventTable({
 													{...(actions
 														? tip(
 																<div>
-																	<b className="font-semibold">{alertWord(alert)}</b>
+																	<b className="font-semibold">{alertLabel(alert)}</b>
 																	<div>{alertDetail(alert, event)}</div>
 																</div>,
 															)
 														: {})}
 												>
-													{alertWord(alert)}
+													{alertLabel(alert)}
 												</span>
 												{actions && (
 													<span className="inline-flex gap-3 group-focus-within/row:opacity-100 group-hover/row:opacity-100 [@media(hover:hover)]:opacity-0">
@@ -361,7 +361,7 @@ export function LiveStrip({
 		<>
 			<InsightPanel
 				title="Kommende arrangementer"
-				keepActs
+				alwaysShowControls
 				legend={
 					phone
 						? undefined
@@ -370,7 +370,7 @@ export function LiveStrip({
 								{ name: "Typisk for produktet", color: MUTED_SERIES_COLOR, mark: "dashed" },
 							]
 				}
-				acts={
+				controls={
 					<button
 						type="button"
 						className="text-primary hover:underline"

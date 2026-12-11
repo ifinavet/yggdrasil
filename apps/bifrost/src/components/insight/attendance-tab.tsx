@@ -20,9 +20,9 @@ import {
 	SIZE_LABELS,
 	sameSemester,
 	semesterCode,
-	semesterPoints,
 	semesterStartsOf,
 	sizeBucketOf,
+	valuesPerSemester,
 	WEEK_LABELS,
 	weekBucketOf,
 } from "@workspace/shared/insight";
@@ -50,11 +50,11 @@ import {
 import { FilterSelect } from "./filter-select";
 import { formatShare } from "./format";
 import { trendColumns, useInsight } from "./insight-context";
-import { useSeasonActs } from "./season-acts";
+import { useSeasonFilter } from "./season-filter";
 import { TipMuted } from "./tooltip";
 import { TrendPanel } from "./trend-chart";
 
-function foodActs(
+function foodProductFilter(
 	events: readonly InsightEvent[],
 	product: string | null,
 	onChange: (value: string | null) => void,
@@ -102,11 +102,11 @@ function RepeatRows({ repeat, repeaters }: Readonly<{ repeat: number; repeaters:
 
 export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEvent[] }>) {
 	const { now, semesters, scope, season, open, params } = useInsight();
-	const seasonActs = useSeasonActs();
+	const seasonFilter = useSeasonFilter();
 	const detail = useQuery(api.engagement.insight.attendanceDetail, { now });
 	const product = params.get("foodProduct");
 
-	const outcomes = semesterPoints(events, semesters, outcomeOf);
+	const outcomes = valuesPerSemester(events, semesters, outcomeOf);
 	const lastYear = lastYearValue(events, now, outcomeOf);
 	const share = (count: number, seats: number) => {
 		const value = ratio(count, seats);
@@ -275,8 +275,10 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 		barBreakdown("mat", "Mat", attendanceByEventBucket(foodEvents, foods.labels, foods.bucketOf), {
 			...common,
 			average: attendanceOf(foodEvents).rate,
-			acts: foodActs(scoped, product, (value) => params.update({ foodProduct: value })),
-			keepActs: product !== null,
+			controls: foodProductFilter(scoped, product, (value) =>
+				params.update({ foodProduct: value }),
+			),
+			alwaysShowControls: product !== null,
 		}),
 		repeatShare === null || repeaterShare === null
 			? null
@@ -284,7 +286,7 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 					key: "gjentatt",
 					title: "Ikke møtt flere ganger",
 					body: <RepeatRows repeat={repeatShare} repeaters={repeaterShare} />,
-					table: barTable([
+					table: groupBarTable([
 						{
 							label: "«Ikke møtt» fra studenter med tidligere «Ikke møtt»",
 							value: repeatShare,
@@ -298,7 +300,7 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 							events: repeatRows.length,
 						},
 					]),
-					acts: (
+					controls: (
 						<Link
 							className="text-primary hover:underline"
 							href={params.hrefWith({ tab: "studenter" })}
@@ -306,7 +308,7 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 							Vis i Studenter
 						</Link>
 					),
-					keepActs: false,
+					alwaysShowControls: false,
 				},
 	];
 
@@ -324,13 +326,13 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 				season={season}
 				height={280}
 				lastYearLabel="Møtte opp samme dato i fjor"
-				{...seasonActs}
+				{...seasonFilter}
 			/>
 			<Breakdowns items={items} by={params.get("by")} onBy={(by) => params.update({ by })} />
 		</>
 	);
 }
 
-function barTable(rows: readonly BarRow[]) {
+function groupBarTable(rows: readonly BarRow[]) {
 	return <BarTable title="Gruppe" rows={rows} />;
 }

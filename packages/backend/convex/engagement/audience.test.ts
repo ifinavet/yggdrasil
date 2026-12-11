@@ -1,7 +1,7 @@
 import { DAY_MS } from "@workspace/shared/time";
 import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "../_generated/dataModel";
-import { cohortGroupOf, cohortOf, withStudyYear } from "./audience";
+import { addStudyYear, cohortGroupOf, cohortOf } from "./audience";
 
 type Student = Pick<Doc<"students">, "_id" | "degree" | "year" | "studyProgram">;
 
@@ -47,16 +47,16 @@ describe("cohortOf", () => {
 	});
 });
 
-describe("withStudyYear", () => {
+describe("addStudyYear", () => {
 	const NOW = 1_800_000_000_000;
 
 	it("keeps the stored year for students who have not graduated", () => {
 		const active = { ...student("a", "Bachelor", 2), graduatedAt: undefined };
-		expect(withStudyYear([active], NOW)).toEqual([active]);
+		expect(addStudyYear([active], NOW)).toEqual([active]);
 	});
 
 	it("counts graduates as years past the end of their degree", () => {
 		const graduate = { ...student("g", "Bachelor", 3), graduatedAt: NOW - 2 * 365 * DAY_MS - 1 };
-		expect(withStudyYear([graduate], NOW)[0]?.year).toBe(6);
+		expect(addStudyYear([graduate], NOW)[0]?.year).toBe(6);
 	});
 });

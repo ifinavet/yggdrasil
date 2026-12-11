@@ -88,6 +88,12 @@ function CompanyDot({
 	);
 }
 
+function tickAnchorOf(tick: number, max: number) {
+	if (tick === 0) return "start";
+	if (tick === max) return "end";
+	return "middle";
+}
+
 export function CompanyMap({
 	stats,
 	averageDemand,
@@ -204,7 +210,7 @@ export function CompanyMap({
 							key={`x${tick}`}
 							x={x(tick)}
 							y={height - MAP_BOTTOM + 18}
-							textAnchor={tick === 0 ? "start" : tick === xMax ? "end" : "middle"}
+							textAnchor={tickAnchorOf(tick, xMax)}
 							className="fill-muted-foreground text-[11.5px]"
 						>
 							{phone ? shortKroner(tick) : formatNokFromOre(tick)}
@@ -394,8 +400,8 @@ export function OutboundTargets({
 	return (
 		<InsightPanel
 			title={`Bør kontaktes før ${targetName}`}
-			keepActs
-			acts={
+			alwaysShowControls
+			controls={
 				targets.length > SHOWN_TARGETS && (
 					<button
 						type="button"

@@ -18,8 +18,8 @@ import { FilterSelect } from "./filter-select";
 import { formatRating, formatShare, niceCeiling, percentCeiling } from "./format";
 import { trendColumns, useInsight } from "./insight-context";
 import { DataTable } from "./insight-panel";
-import { useSeasonActs } from "./season-acts";
-import { TipMuted } from "./tooltip";
+import { useSeasonFilter } from "./season-filter";
+import { TipMuted, useTip } from "./tooltip";
 import { TrendPanel, TrendSvg, TrendTable, trendLegend } from "./trend-chart";
 
 type StudentData = FunctionReturnType<typeof api.engagement.insight.students>;
@@ -40,7 +40,7 @@ function RatingDistribution({ ratings }: Readonly<{ ratings: readonly number[] }
 		<div className="pb-3">
 			<div className="mx-4 flex h-5.5 gap-0.5 overflow-hidden rounded-[3px]">
 				{ratings.map((count, index) => (
-					<DistSegment key={DIST_SHADES[index]} count={count} total={total} index={index} />
+					<RatingSegment key={DIST_SHADES[index]} count={count} total={total} index={index} />
 				))}
 			</div>
 			<div className="text-muted-foreground mx-4 mt-1 flex gap-0.5 text-[11.5px]">
@@ -54,9 +54,7 @@ function RatingDistribution({ ratings }: Readonly<{ ratings: readonly number[] }
 	);
 }
 
-import { useTip } from "./tooltip";
-
-function DistSegment({
+function RatingSegment({
 	count,
 	total,
 	index,
@@ -84,7 +82,7 @@ function DistSegment({
 	);
 }
 
-function channelShares(entries: readonly FeedbackEntry[]) {
+function shareByChannel(entries: readonly FeedbackEntry[]) {
 	const answered = entries.reduce((total, entry) => total + entry.answered, 0);
 	const counts = new Map<string, number>();
 	for (const entry of entries) {
@@ -95,13 +93,18 @@ function channelShares(entries: readonly FeedbackEntry[]) {
 	return { answered, counts };
 }
 
-export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
-	const { semesters, scope, season, open, params } = useInsight();
-	const seasonActs = useSeasonActs();
-	const columns = trendColumns(semesters);
-	const byCode = new Map(data.participation.map((entry) => [entry.code, entry]));
-	const lastYear = data.lastYear;
+type Participation = StudentData["participation"][number];
+type TrendColumns = ReturnType<typeof trendColumns>;
 
+function repeatShareOf(entry: { students: number; repeaters: number }) {
+	return ratio(entry.repeaters, entry.students);
+}
+
+function participationTrendsOf(
+	columns: TrendColumns,
+	byCode: Map<string, Participation>,
+	lastYear: StudentData["lastYear"],
+) {
 	const distinct = {
 		columns,
 		series: [
@@ -118,8 +121,6 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 		}),
 		lastYear: lastYear ? { value: lastYear.students, name: lastYear.code } : null,
 	};
-	const repeatShare = (entry: { students: number; repeaters: number }) =>
-		ratio(entry.repeaters, entry.students);
 	const repeat = {
 		columns,
 		series: [
@@ -129,7 +130,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 				color: PRIMARY_SERIES_COLOR,
 				values: columns.map((column) => {
 					const entry = byCode.get(column.code);
-					const share = entry ? repeatShare(entry) : null;
+					const share = entry ? repeatShareOf(entry) : null;
 					return share === null ? null : share * 100;
 				}),
 			},
@@ -139,8 +140,8 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 			return entry ? `${entry.repeaters} av ${entry.students} studenter` : null;
 		}),
 		lastYear:
-			lastYear && repeatShare(lastYear) !== null
-				? { value: (repeatShare(lastYear) as number) * 100, name: lastYear.code }
+			lastYear && repeatShareOf(lastYear) !== null
+				? { value: (repeatShareOf(lastYear) as number) * 100, name: lastYear.code }
 				: null,
 	};
 
@@ -172,11 +173,20 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 				? { value: lastYear.students, name: lastYear.code }
 				: null,
 	};
-	const feedbackByCode = new Map(data.feedback.map((entry) => [entry.code, entry]));
-	const workShare = (entry: { workYes: number; workAnswers: number } | undefined) => {
-		const share = entry ? ratio(entry.workYes, entry.workAnswers) : null;
-		return share === null ? null : share * 100;
-	};
+	return { distinct, repeat, arrivals };
+}
+
+function workShareOf(entry: { workYes: number; workAnswers: number } | undefined) {
+	const share = entry ? ratio(entry.workYes, entry.workAnswers) : null;
+	return share === null ? null : share * 100;
+}
+
+function feedbackTrendsOf(
+	columns: TrendColumns,
+	feedback: StudentData["feedback"],
+	feedbackLastYear: StudentData["feedbackLastYear"],
+) {
+	const feedbackByCode = new Map(feedback.map((entry) => [entry.code, entry]));
 	const wantToWork = {
 		columns,
 		series: [
@@ -184,7 +194,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 				key: "work",
 				name: "Kunne tenkt seg å jobbe der",
 				color: PRIMARY_SERIES_COLOR,
-				values: columns.map((column) => workShare(feedbackByCode.get(column.code))),
+				values: columns.map((column) => workShareOf(feedbackByCode.get(column.code))),
 			},
 		],
 		bases: columns.map((column) => {
@@ -192,11 +202,11 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 			return entry && entry.workAnswers > 0 ? `${formatCount(entry.workAnswers)} svar` : null;
 		}),
 		lastYear:
-			workShare(data.feedbackLastYear ?? undefined) === null
+			workShareOf(feedbackLastYear ?? undefined) === null
 				? null
 				: {
-						value: workShare(data.feedbackLastYear ?? undefined) as number,
-						name: data.feedbackLastYear?.code ?? "",
+						value: workShareOf(feedbackLastYear ?? undefined) as number,
+						name: feedbackLastYear?.code ?? "",
 					},
 	};
 
@@ -222,128 +232,117 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 				: `${formatCount(answers)} svar fra ${entry.events} arrangementer`;
 		}),
 		lastYear:
-			data.feedbackLastYear && averageRating(data.feedbackLastYear.ratings) !== null
+			feedbackLastYear && averageRating(feedbackLastYear.ratings) !== null
 				? {
-						value: averageRating(data.feedbackLastYear.ratings) as number,
-						name: data.feedbackLastYear.code,
+						value: averageRating(feedbackLastYear.ratings) as number,
+						name: feedbackLastYear.code,
 					}
 				: null,
 	};
-	const scopeFeedback =
-		scope === "all"
-			? data.feedback
-			: data.feedback.filter((entry) => entry.code === semesterCode(scope));
-	const ratings = sumRatings(scopeFeedback);
-	const hasSatisfaction = satisfaction.series[0]?.values.some((value) => value !== null);
+	return { wantToWork, satisfaction };
+}
 
-	const reachScope = scope !== "all" && sameSemester(scope, open);
-	type ShareMeasure = {
-		verb: string;
-		baseLabel: string;
-		countLabel: string;
-		count: (entry: StudentData["reach"][number]) => number;
-		base: (entry: StudentData["reach"][number]) => number;
-	};
-	const reachMeasure: ShareMeasure = {
-		verb: "meldte seg på",
-		baseLabel: "Registrert i Bifrost",
-		countLabel: "Påmeldt",
-		count: (entry) => entry.registered,
-		base: (entry) => entry.population,
-	};
-	const prikkMeasure: ShareMeasure = {
-		verb: "fikk prikk",
-		baseLabel: "Påmeldt",
-		countLabel: "Fikk prikk",
-		count: (entry) => entry.withPrikk,
-		base: (entry) => entry.registered,
-	};
-	const kull = params.get("kull");
-	const groupRows = (key: "cohort" | "program", measure: ShareMeasure, onlyKull: string | null) => {
-		const rows = new Map<string, { count: number; base: number }>();
-		for (const entry of data.reach) {
-			if (onlyKull && entry.cohort !== onlyKull) continue;
-			const current = rows.get(entry[key]) ?? { count: 0, base: 0 };
-			rows.set(entry[key], {
-				count: current.count + measure.count(entry),
-				base: current.base + measure.base(entry),
-			});
-		}
-		return rows;
-	};
-	const cohortRows = groupRows("cohort", reachMeasure, null);
-	const shareBreakdown = (
-		key: string,
-		title: string,
-		measure: ShareMeasure,
-		rows: Map<string, { count: number; base: number }>,
-		acts?: React.ReactNode,
-	): Breakdown | null => {
-		const list = [...rows].filter(([, { base }]) => base > 0);
-		if (key.startsWith("program")) {
-			list.sort(
-				(a, b) => (ratio(b[1].count, b[1].base) ?? 0) - (ratio(a[1].count, a[1].base) ?? 0),
-			);
-		}
-		if (list.length === 0) return null;
-		return {
-			key,
-			title,
-			acts,
-			keepActs: key.startsWith("program") && kull !== null,
-			body: (
-				<Rows>
-					{list.map(([label, { count, base }]) => (
-						<RowShell
-							key={label}
-							label={label}
-							value={formatShare(ratio(count, base) ?? 0)}
-							tip={
+type ShareMeasure = {
+	verb: string;
+	baseLabel: string;
+	countLabel: string;
+	count: (entry: StudentData["reach"][number]) => number;
+	base: (entry: StudentData["reach"][number]) => number;
+};
+const reachMeasure: ShareMeasure = {
+	verb: "meldte seg på",
+	baseLabel: "Registrert i Bifrost",
+	countLabel: "Påmeldt",
+	count: (entry) => entry.registered,
+	base: (entry) => entry.population,
+};
+const prikkMeasure: ShareMeasure = {
+	verb: "fikk prikk",
+	baseLabel: "Påmeldt",
+	countLabel: "Fikk prikk",
+	count: (entry) => entry.withPrikk,
+	base: (entry) => entry.registered,
+};
+
+function groupReachRows(
+	reach: StudentData["reach"],
+	key: "cohort" | "program",
+	measure: ShareMeasure,
+	onlyKull: string | null,
+) {
+	const rows = new Map<string, { count: number; base: number }>();
+	for (const entry of reach) {
+		if (onlyKull && entry.cohort !== onlyKull) continue;
+		const current = rows.get(entry[key]) ?? { count: 0, base: 0 };
+		rows.set(entry[key], {
+			count: current.count + measure.count(entry),
+			base: current.base + measure.base(entry),
+		});
+	}
+	return rows;
+}
+
+function shareBreakdownOf(
+	key: string,
+	title: string,
+	measure: ShareMeasure,
+	rows: Map<string, { count: number; base: number }>,
+	controls?: React.ReactNode,
+	alwaysShowControls = false,
+): Breakdown | null {
+	const list = [...rows].filter(([, { base }]) => base > 0);
+	if (key.startsWith("program")) {
+		list.sort((a, b) => (ratio(b[1].count, b[1].base) ?? 0) - (ratio(a[1].count, a[1].base) ?? 0));
+	}
+	if (list.length === 0) return null;
+	return {
+		key,
+		title,
+		controls,
+		alwaysShowControls,
+		body: (
+			<Rows>
+				{list.map(([label, { count, base }]) => (
+					<RowShell
+						key={label}
+						label={label}
+						value={formatShare(ratio(count, base) ?? 0)}
+						tip={
+							<div>
+								<b className="font-semibold">{label}</b>
 								<div>
-									<b className="font-semibold">{label}</b>
-									<div>
-										{count} av {base} studenter {measure.verb}
-									</div>
-									<TipMuted>Av studenter registrert i Bifrost</TipMuted>
+									{count} av {base} studenter {measure.verb}
 								</div>
-							}
-						>
-							<Track width={ratio(count, base) ?? 0} height={12} />
-						</RowShell>
-					))}
-				</Rows>
-			),
-			table: (
-				<DataTable
-					head={[
-						{ label: title },
-						{ label: "Andel", right: true },
-						{ label: measure.countLabel, right: true },
-						{ label: measure.baseLabel, right: true },
-					]}
-					rows={list.map(([label, { count, base }]) => [
-						label,
-						formatShare(ratio(count, base) ?? 0),
-						count,
-						base,
-					])}
-				/>
-			),
-		};
+								<TipMuted>Av studenter registrert i Bifrost</TipMuted>
+							</div>
+						}
+					>
+						<Track width={ratio(count, base) ?? 0} height={12} />
+					</RowShell>
+				))}
+			</Rows>
+		),
+		table: (
+			<DataTable
+				head={[
+					{ label: title },
+					{ label: "Andel", right: true },
+					{ label: measure.countLabel, right: true },
+					{ label: measure.baseLabel, right: true },
+				]}
+				rows={list.map(([label, { count, base }]) => [
+					label,
+					formatShare(ratio(count, base) ?? 0),
+					count,
+					base,
+				])}
+			/>
+		),
 	};
-	const kullSelect = (
-		<FilterSelect
-			label="Kull"
-			value={kull}
-			options={[
-				{ value: null, label: "Alle kull" },
-				...[...cohortRows.keys()].map((label) => ({ value: label, label })),
-			]}
-			onChange={(value) => params.update({ kull: value })}
-		/>
-	);
+}
 
-	const prikkByCode = new Map(data.prikker.semesters.map((entry) => [entry.code, entry]));
+function prikkTrendsOf(columns: TrendColumns, semesters: StudentData["prikker"]["semesters"]) {
+	const prikkByCode = new Map(semesters.map((entry) => [entry.code, entry]));
 	const prikkTrend = {
 		columns,
 		series: [
@@ -380,138 +379,245 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 		}),
 		lastYear: null,
 	};
-	const earlierPrikk = data.prikker.earlier;
-	const earlierBreakdown: Breakdown | null =
-		reachScope && earlierPrikk && earlierPrikk.withEarlier + earlierPrikk.first > 0
-			? (() => {
-					const total = earlierPrikk.withEarlier + earlierPrikk.first;
-					const rows = [
-						["Hadde prikk før", earlierPrikk.withEarlier],
-						["Første prikk", earlierPrikk.first],
-					] as const;
-					return {
-						key: "prikkFor",
-						title: "Fikk prikk før",
-						body: (
-							<Rows>
-								{rows.map(([label, count]) => (
-									<RowShell
-										key={label}
-										label={label}
-										value={formatShare(count / total)}
-										tip={
-											<div>
-												<b className="font-semibold">{label}</b>
-												<div>
-													{count} av {total} studenter med prikk
-												</div>
-												<TipMuted>
-													Prikker siden{" "}
-													{formatOsloDate(earlierPrikk.measuredFrom, DATE_PATTERNS.numericDate)}
-												</TipMuted>
-											</div>
-										}
-									>
-										<Track width={count / total} height={12} />
-									</RowShell>
-								))}
-							</Rows>
-						),
-						table: (
-							<DataTable
-								head={[
-									{ label: "Fikk prikk før" },
-									{ label: "Andel", right: true },
-									{ label: "Studenter", right: true },
-								]}
-								rows={rows.map(([label, count]) => [label, formatShare(count / total), count])}
-							/>
-						),
-					};
-				})()
-			: null;
+	return { prikkTrend, prikkShare };
+}
 
+function earlierPrikkBreakdownOf(
+	earlierPrikk: StudentData["prikker"]["earlier"],
+): Breakdown | null {
+	if (!earlierPrikk || earlierPrikk.withEarlier + earlierPrikk.first === 0) return null;
+	const total = earlierPrikk.withEarlier + earlierPrikk.first;
+	const rows = [
+		["Hadde prikk før", earlierPrikk.withEarlier],
+		["Første prikk", earlierPrikk.first],
+	] as const;
+	return {
+		key: "prikkFor",
+		title: "Fikk prikk før",
+		body: (
+			<Rows>
+				{rows.map(([label, count]) => (
+					<RowShell
+						key={label}
+						label={label}
+						value={formatShare(count / total)}
+						tip={
+							<div>
+								<b className="font-semibold">{label}</b>
+								<div>
+									{count} av {total} studenter med prikk
+								</div>
+								<TipMuted>
+									Prikker siden{" "}
+									{formatOsloDate(earlierPrikk.measuredFrom, DATE_PATTERNS.numericDate)}
+								</TipMuted>
+							</div>
+						}
+					>
+						<Track width={count / total} height={12} />
+					</RowShell>
+				))}
+			</Rows>
+		),
+		table: (
+			<DataTable
+				head={[
+					{ label: "Fikk prikk før" },
+					{ label: "Andel", right: true },
+					{ label: "Studenter", right: true },
+				]}
+				rows={rows.map(([label, count]) => [label, formatShare(count / total), count])}
+			/>
+		),
+	};
+}
+
+function previousYearCode(code: string) {
+	return `${code.charAt(0)}${String(Number(code.slice(1)) - 1).padStart(2, "0")}`;
+}
+
+function channelBreakdownOf(
+	feedback: StudentData["feedback"],
+	scope: ReturnType<typeof useInsight>["scope"],
+): Breakdown | null {
 	const nowEntries =
 		scope === "all"
-			? data.feedback.slice(-4)
-			: data.feedback.filter((entry) => entry.code === semesterCode(scope));
+			? feedback.slice(-4)
+			: feedback.filter((entry) => entry.code === semesterCode(scope));
 	const beforeEntries =
 		scope === "all"
-			? data.feedback.slice(-8, -4)
-			: data.feedback.filter(
-					(entry) =>
-						entry.code ===
-						`${semesterCode(scope).charAt(0)}${String(Number(semesterCode(scope).slice(1)) - 1).padStart(2, "0")}`,
-				);
-	const now = channelShares(nowEntries);
-	const before = channelShares(beforeEntries);
+			? feedback.slice(-8, -4)
+			: feedback.filter((entry) => entry.code === previousYearCode(semesterCode(scope)));
+	const now = shareByChannel(nowEntries);
+	const before = shareByChannel(beforeEntries);
 	const channelLabels = [...now.counts.keys()]
 		.sort((a, b) => (now.counts.get(b) ?? 0) - (now.counts.get(a) ?? 0))
 		.slice(0, 8);
 	const nowName = scope === "all" ? "Siste fire semestre" : semesterName(scope);
 	const beforeName = scope === "all" ? "De fire før" : "Samme semester året før";
-	const channelBreakdown: Breakdown | null =
-		channelLabels.length === 0
-			? null
-			: {
-					key: "kanal",
-					title: "Hvor fikk de som svarte, vite om arrangementet?",
-					legend: [
-						{ name: nowName, color: PRIMARY_SERIES_COLOR },
-						{ name: beforeName, color: INSIGHT_LIGHT_COLOR },
-					],
-					body: (
-						<Rows>
-							{channelLabels.map((label) => {
-								const current = ratio(now.counts.get(label) ?? 0, now.answered) ?? 0;
-								const earlier =
-									before.answered > 0
-										? (ratio(before.counts.get(label) ?? 0, before.answered) ?? 0)
-										: null;
-								return (
-									<RowShell
-										key={label}
-										label={label}
-										value={formatShare(current)}
-										tip={
-											<div>
-												<b className="font-semibold">{label}</b>
-												<div>
-													{nowName}: {formatShare(current)} av {formatCount(now.answered)} svar
-												</div>
-												<div>
-													{beforeName}: {earlier === null ? "Ikke målt" : formatShare(earlier)}
-												</div>
-												<TipMuted>Hver kan velge flere</TipMuted>
-											</div>
-										}
-									>
-										<div className="grid gap-[3px]">
-											<Track width={current * 2} height={8} />
-											<Track width={(earlier ?? 0) * 2} height={8} color={INSIGHT_LIGHT_COLOR} />
-										</div>
-									</RowShell>
-								);
-							})}
-						</Rows>
-					),
-					table: (
-						<DataTable
-							head={[
-								{ label: "Kanal" },
-								{ label: nowName, right: true },
-								{ label: beforeName, right: true },
-							]}
-							rows={channelLabels.map((label) => [
-								label,
-								formatShare(ratio(now.counts.get(label) ?? 0, now.answered) ?? 0),
-								before.answered > 0
-									? formatShare(ratio(before.counts.get(label) ?? 0, before.answered) ?? 0)
-									: "Ikke målt",
-							])}
-						/>
-					),
-				};
+	if (channelLabels.length === 0) return null;
+	return {
+		key: "kanal",
+		title: "Hvor fikk de som svarte, vite om arrangementet?",
+		legend: [
+			{ name: nowName, color: PRIMARY_SERIES_COLOR },
+			{ name: beforeName, color: INSIGHT_LIGHT_COLOR },
+		],
+		body: (
+			<Rows>
+				{channelLabels.map((label) => {
+					const current = ratio(now.counts.get(label) ?? 0, now.answered) ?? 0;
+					const earlier =
+						before.answered > 0
+							? (ratio(before.counts.get(label) ?? 0, before.answered) ?? 0)
+							: null;
+					return (
+						<RowShell
+							key={label}
+							label={label}
+							value={formatShare(current)}
+							tip={
+								<div>
+									<b className="font-semibold">{label}</b>
+									<div>
+										{nowName}: {formatShare(current)} av {formatCount(now.answered)} svar
+									</div>
+									<div>
+										{beforeName}: {earlier === null ? "Ikke målt" : formatShare(earlier)}
+									</div>
+									<TipMuted>Hver kan velge flere</TipMuted>
+								</div>
+							}
+						>
+							<div className="grid gap-[3px]">
+								<Track width={current * 2} height={8} />
+								<Track width={(earlier ?? 0) * 2} height={8} color={INSIGHT_LIGHT_COLOR} />
+							</div>
+						</RowShell>
+					);
+				})}
+			</Rows>
+		),
+		table: (
+			<DataTable
+				head={[
+					{ label: "Kanal" },
+					{ label: nowName, right: true },
+					{ label: beforeName, right: true },
+				]}
+				rows={channelLabels.map((label) => [
+					label,
+					formatShare(ratio(now.counts.get(label) ?? 0, now.answered) ?? 0),
+					before.answered > 0
+						? formatShare(ratio(before.counts.get(label) ?? 0, before.answered) ?? 0)
+						: "Ikke målt",
+				])}
+			/>
+		),
+	};
+}
+
+function productSatisfactionBreakdownOf(
+	satisfactionByProduct: StudentData["satisfactionByProduct"],
+	scope: ReturnType<typeof useInsight>["scope"],
+): Breakdown | null {
+	const productRatings = new Map<string, number[]>();
+	for (const entry of satisfactionByProduct) {
+		if (scope !== "all" && entry.code !== semesterCode(scope)) continue;
+		const current = productRatings.get(entry.product) ?? [0, 0, 0, 0, 0];
+		productRatings.set(
+			entry.product,
+			current.map((count, index) => count + (entry.ratings[index] ?? 0)),
+		);
+	}
+	const productSatisfaction = [...productRatings]
+		.flatMap(([product, counts]) => {
+			const average = averageRating(counts);
+			return average === null
+				? []
+				: [{ product, average, answers: counts.reduce((total, count) => total + count, 0) }];
+		})
+		.sort((a, b) => a.product.localeCompare(b.product, "nb"));
+	if (productSatisfaction.length === 0) return null;
+	return {
+		key: "fornoydhetProdukt",
+		title: "Fornøydhet per produkt, 1 til 5",
+		body: (
+			<Rows>
+				{productSatisfaction.map((row) => (
+					<RowShell
+						key={row.product}
+						label={row.product}
+						value={formatRating(row.average)}
+						tip={
+							<div>
+								<b className="font-semibold">{row.product}</b>
+								<div>{formatRating(row.average)} av 5</div>
+								<TipMuted>{formatCount(row.answers)} svar</TipMuted>
+							</div>
+						}
+					>
+						<Track width={(row.average - 1) / 4} height={12} />
+					</RowShell>
+				))}
+			</Rows>
+		),
+		table: (
+			<DataTable
+				head={[
+					{ label: "Produkt" },
+					{ label: "Fornøydhet", right: true },
+					{ label: "Svar", right: true },
+				]}
+				rows={productSatisfaction.map((row) => [
+					row.product,
+					formatRating(row.average),
+					formatCount(row.answers),
+				])}
+			/>
+		),
+	};
+}
+
+export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
+	const { semesters, scope, season, open, params } = useInsight();
+	const seasonFilter = useSeasonFilter();
+	const columns = trendColumns(semesters);
+	const byCode = new Map(data.participation.map((entry) => [entry.code, entry]));
+	const lastYear = data.lastYear;
+
+	const { distinct, repeat, arrivals } = participationTrendsOf(columns, byCode, lastYear);
+	const { wantToWork, satisfaction } = feedbackTrendsOf(
+		columns,
+		data.feedback,
+		data.feedbackLastYear,
+	);
+	const scopeFeedback =
+		scope === "all"
+			? data.feedback
+			: data.feedback.filter((entry) => entry.code === semesterCode(scope));
+	const ratings = sumRatings(scopeFeedback);
+	const hasSatisfaction = satisfaction.series[0]?.values.some((value) => value !== null);
+
+	const reachScope = scope !== "all" && sameSemester(scope, open);
+	const kull = params.get("kull");
+	const cohortRows = groupReachRows(data.reach, "cohort", reachMeasure, null);
+	const kullSelect = (
+		<FilterSelect
+			label="Kull"
+			value={kull}
+			options={[
+				{ value: null, label: "Alle kull" },
+				...[...cohortRows.keys()].map((label) => ({ value: label, label })),
+			]}
+			onChange={(value) => params.update({ kull: value })}
+		/>
+	);
+
+	const { prikkTrend, prikkShare } = prikkTrendsOf(columns, data.prikker.semesters);
+	const earlierBreakdown = reachScope ? earlierPrikkBreakdownOf(data.prikker.earlier) : null;
+
+	const channelBreakdown = channelBreakdownOf(data.feedback, scope);
 
 	const satisfactionBreakdown: Breakdown | null = hasSatisfaction
 		? {
@@ -569,95 +675,36 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 			}
 		: null;
 
-	const productRatings = new Map<string, number[]>();
-	for (const entry of data.satisfactionByProduct) {
-		if (scope !== "all" && entry.code !== semesterCode(scope)) continue;
-		const current = productRatings.get(entry.product) ?? [0, 0, 0, 0, 0];
-		productRatings.set(
-			entry.product,
-			current.map((count, index) => count + (entry.ratings[index] ?? 0)),
-		);
-	}
-	const productSatisfaction = [...productRatings]
-		.flatMap(([product, counts]) => {
-			const average = averageRating(counts);
-			return average === null
-				? []
-				: [{ product, average, answers: counts.reduce((total, count) => total + count, 0) }];
-		})
-		.sort((a, b) => a.product.localeCompare(b.product, "nb"));
-	const productBreakdown: Breakdown | null =
-		productSatisfaction.length === 0
-			? null
-			: {
-					key: "fornoydhetProdukt",
-					title: "Fornøydhet per produkt, 1 til 5",
-					body: (
-						<Rows>
-							{productSatisfaction.map((row) => (
-								<RowShell
-									key={row.product}
-									label={row.product}
-									value={formatRating(row.average)}
-									tip={
-										<div>
-											<b className="font-semibold">{row.product}</b>
-											<div>{formatRating(row.average)} av 5</div>
-											<TipMuted>{formatCount(row.answers)} svar</TipMuted>
-										</div>
-									}
-								>
-									<Track width={(row.average - 1) / 4} height={12} />
-								</RowShell>
-							))}
-						</Rows>
-					),
-					table: (
-						<DataTable
-							head={[
-								{ label: "Produkt" },
-								{ label: "Fornøydhet", right: true },
-								{ label: "Svar", right: true },
-							]}
-							rows={productSatisfaction.map((row) => [
-								row.product,
-								formatRating(row.average),
-								formatCount(row.answers),
-							])}
-						/>
-					),
-				};
+	const productBreakdown = productSatisfactionBreakdownOf(data.satisfactionByProduct, scope);
 
 	const items = [
-		reachScope
-			? shareBreakdown("kull", "Andel av kullet som meldte seg på", reachMeasure, cohortRows)
-			: null,
-		reachScope
-			? shareBreakdown(
-					"program",
-					"Andel av studieprogrammet som meldte seg på",
-					reachMeasure,
-					groupRows("program", reachMeasure, kull),
-					kullSelect,
-				)
-			: null,
-		reachScope
-			? shareBreakdown(
-					"kullPrikk",
-					"Andel av påmeldte per kull som fikk prikk",
-					prikkMeasure,
-					groupRows("cohort", prikkMeasure, null),
-				)
-			: null,
-		reachScope
-			? shareBreakdown(
-					"programPrikk",
-					"Andel av påmeldte per studieprogram som fikk prikk",
-					prikkMeasure,
-					groupRows("program", prikkMeasure, kull),
-					kullSelect,
-				)
-			: null,
+		...(reachScope
+			? [
+					shareBreakdownOf("kull", "Andel av kullet som meldte seg på", reachMeasure, cohortRows),
+					shareBreakdownOf(
+						"program",
+						"Andel av studieprogrammet som meldte seg på",
+						reachMeasure,
+						groupReachRows(data.reach, "program", reachMeasure, kull),
+						kullSelect,
+						kull !== null,
+					),
+					shareBreakdownOf(
+						"kullPrikk",
+						"Andel av påmeldte per kull som fikk prikk",
+						prikkMeasure,
+						groupReachRows(data.reach, "cohort", prikkMeasure, null),
+					),
+					shareBreakdownOf(
+						"programPrikk",
+						"Andel av påmeldte per studieprogram som fikk prikk",
+						prikkMeasure,
+						groupReachRows(data.reach, "program", prikkMeasure, kull),
+						kullSelect,
+						kull !== null,
+					),
+				]
+			: []),
 		earlierBreakdown,
 		satisfactionBreakdown,
 		productBreakdown,
@@ -684,7 +731,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 					season={season}
 					half
 					lastYearLabel="Samme dato i fjor"
-					{...seasonActs}
+					{...seasonFilter}
 				/>
 				<TrendPanel
 					title="Første gang eller kommet før per semester"

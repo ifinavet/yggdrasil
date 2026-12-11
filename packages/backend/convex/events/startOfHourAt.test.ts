@@ -1,4 +1,4 @@
-import { HOUR_MS, hoursBetween, startOfHourAt } from "@workspace/shared/time";
+import { HOUR_MS, hoursBetween, MINUTE_MS, startOfHourAt } from "@workspace/shared/time";
 import { describe, expect, it } from "vitest";
 
 describe("startOfHourAt", () => {
@@ -20,7 +20,7 @@ describe("startOfHourAt", () => {
 
 describe("hoursBetween", () => {
 	it("returns fractional hours and a negative value for a reversed span", () => {
-		expect(hoursBetween(0, 90 * 60_000)).toBe(1.5);
+		expect(hoursBetween(0, 90 * MINUTE_MS)).toBe(1.5);
 		expect(hoursBetween(2 * HOUR_MS, 0)).toBe(-2);
 	});
 });

@@ -11,7 +11,7 @@ import {
 	type ReminderKind,
 	reminderPlanned,
 } from "../events/reminders/schedule";
-import { withStudyYear } from "./audience";
+import { addStudyYear } from "./audience";
 import { type AnalyticsRegistration, registrationHistory } from "./history";
 import {
 	activityBuckets,
@@ -81,13 +81,13 @@ async function activeAlerts(ctx: QueryCtx, now: number) {
 	return Promise.all(
 		withEvents.flatMap(({ alert, event }) =>
 			event !== null && event.eventStart > now && isActiveRule(alert.rule)
-				? [withActivity(ctx, alert, event, now, alert.rule)]
+				? [attachAlertActivity(ctx, alert, event, now, alert.rule)]
 				: [],
 		),
 	);
 }
 
-async function withActivity(
+async function attachAlertActivity(
 	ctx: QueryCtx,
 	alert: Doc<"engagementAlerts">,
 	event: Doc<"events">,
@@ -349,7 +349,7 @@ export function studentLookup(ctx: QueryCtx, now: number, known: readonly Doc<"s
 		const byUser = new Map(
 			students.filter((student) => student !== null).map((student) => [student.userId, student]),
 		);
-		return withStudyYear(
+		return addStudyYear(
 			registrations
 				.map((registration) => byUser.get(registration.userId))
 				.filter((student) => student !== undefined),
@@ -361,7 +361,7 @@ export function studentLookup(ctx: QueryCtx, now: number, known: readonly Doc<"s
 export async function studentDirectory(ctx: QueryCtx, now: number) {
 	const active = await activePopulation(ctx, now);
 	return {
-		population: withStudyYear(active, now),
+		population: addStudyYear(active, now),
 		studentsOf: studentLookup(ctx, now, active),
 	};
 }

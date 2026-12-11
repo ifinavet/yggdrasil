@@ -4,7 +4,7 @@ import {
 	type ApplicationState,
 	type CompanyFeedback,
 	type CompanySales,
-	distinctAndRepeat,
+	countDistinctAndRepeatStudents,
 	earlierPrikkSplit,
 	FIRST_INSIGHT_START,
 	firstTimersByEvent,
@@ -15,7 +15,7 @@ import {
 	insightSemesters,
 	isPrikkSemesterMeasured,
 	nextSemester,
-	offerRange,
+	offerValueRange,
 	parseSemesterCode,
 	prikkerBySemester,
 	repeatNoShows,
@@ -48,7 +48,7 @@ const MAX_ORDERS = 500;
 const MAX_INVOICES = 300;
 const MAX_LISTINGS = 1000;
 
-function countable(event: Doc<"events">) {
+function isCountedEvent(event: Doc<"events">) {
 	return event.published && !event.externalEvent && event.participationLimit > 0;
 }
 
@@ -60,7 +60,7 @@ async function heldEvents(ctx: QueryCtx, now: number) {
 		)
 		.order("desc")
 		.take(MAX_EVENTS);
-	return events.filter(countable).reverse();
+	return events.filter(isCountedEvent).reverse();
 }
 
 async function openSemesterRegistrants(
@@ -75,7 +75,7 @@ async function openSemesterRegistrants(
 		.take(MAX_EVENTS);
 	const stored = await statsRowsBetween(ctx, start, end);
 	return events
-		.filter((event) => countable(event) && event.registrationOpens <= now)
+		.filter((event) => isCountedEvent(event) && event.registrationOpens <= now)
 		.flatMap((event) => {
 			const stats = stored.get(event._id);
 			return stats ? [{ event, registrants: stats.registrants }] : [];
@@ -185,6 +185,90 @@ export const events = query({
 	},
 });
 
+type NewcomerTally = {
+	firstSeats: number;
+	firstAttended: number;
+	returningSeats: number;
+	returningAttended: number;
+	events: number;
+};
+
+function tallyNewcomers(
+	held: readonly Doc<"events">[],
+	stored: Map<Id<"events">, Doc<"eventStats">>,
+	firstTimers: Map<string, Set<string>>,
+) {
+	const newcomers = new Map<string, NewcomerTally>();
+	for (const event of held) {
+		const stats = stored.get(event._id);
+		const semester = insightSemesterOf(event.eventStart);
+		const first = firstTimers.get(event._id);
+		if (!stats || !isIdentified(stats) || !semester || !first) continue;
+		const attended = new Set<string>(attendedUsersOf(stats));
+		const code = semesterCode(semester);
+		const entry = newcomers.get(code) ?? {
+			firstSeats: 0,
+			firstAttended: 0,
+			returningSeats: 0,
+			returningAttended: 0,
+			events: 0,
+		};
+		entry.events += 1;
+		for (const userId of stats.registrants) {
+			const isFirst = first.has(userId);
+			entry[isFirst ? "firstSeats" : "returningSeats"] += 1;
+			if (attended.has(userId)) entry[isFirst ? "firstAttended" : "returningAttended"] += 1;
+		}
+		newcomers.set(code, entry);
+	}
+	return newcomers;
+}
+
+type GroupTally = { label: string; rank: number; seats: number; attended: number; events: number };
+
+function addToGroup(
+	groups: Map<string, GroupTally>,
+	label: string,
+	rank: number,
+	attended: boolean,
+	firstInEvent: boolean,
+) {
+	const entry = groups.get(label) ?? { label, rank, seats: 0, attended: 0, events: 0 };
+	entry.seats += 1;
+	if (attended) entry.attended += 1;
+	if (firstInEvent) entry.events += 1;
+	groups.set(label, entry);
+}
+
+type DirectoryStudent = Awaited<
+	ReturnType<Awaited<ReturnType<typeof studentDirectory>>["studentsOf"]>
+>[number];
+
+function tallyAttendanceGroups(
+	events: readonly { attended: Set<Id<"users">> }[],
+	studentsByEvent: readonly (readonly DirectoryStudent[])[],
+) {
+	const cohorts = new Map<string, GroupTally>();
+	const programs = new Map<string, GroupTally>();
+	for (const [index, event] of events.entries()) {
+		const seenCohorts = new Set<string>();
+		const seenPrograms = new Set<string>();
+		for (const student of studentsByEvent[index] ?? []) {
+			const label = cohortOf(student);
+			const group = cohortGroupOf(student);
+			const attended = event.attended.has(student.userId);
+			if (label && group) {
+				addToGroup(cohorts, label, group.rank, attended, !seenCohorts.has(label));
+				seenCohorts.add(label);
+			}
+			const program = student.studyProgram;
+			addToGroup(programs, program, 0, attended, !seenPrograms.has(program));
+			seenPrograms.add(program);
+		}
+	}
+	return { cohorts, programs };
+}
+
 export const attendanceDetail = query({
 	args: { now: v.number() },
 	handler: async (ctx, { now: requested }) => {
@@ -230,83 +314,13 @@ export const attendanceDetail = query({
 					: [];
 			}),
 		);
-		const newcomers = new Map<
-			string,
-			{
-				firstSeats: number;
-				firstAttended: number;
-				returningSeats: number;
-				returningAttended: number;
-				events: number;
-			}
-		>();
-		for (const event of held) {
-			const stats = stored.get(event._id);
-			const semester = insightSemesterOf(event.eventStart);
-			const first = firstTimers.get(event._id);
-			if (!stats || !isIdentified(stats) || !semester || !first) continue;
-			const attended = new Set<string>(attendedUsersOf(stats));
-			const code = semesterCode(semester);
-			const entry = newcomers.get(code) ?? {
-				firstSeats: 0,
-				firstAttended: 0,
-				returningSeats: 0,
-				returningAttended: 0,
-				events: 0,
-			};
-			entry.events += 1;
-			for (const userId of stats.registrants) {
-				const isFirst = first.has(userId);
-				entry[isFirst ? "firstSeats" : "returningSeats"] += 1;
-				if (attended.has(userId)) entry[isFirst ? "firstAttended" : "returningAttended"] += 1;
-			}
-			newcomers.set(code, entry);
-		}
-
-		type GroupTally = {
-			label: string;
-			rank: number;
-			seats: number;
-			attended: number;
-			events: number;
-		};
-		const cohorts = new Map<string, GroupTally>();
-		const programs = new Map<string, GroupTally>();
-		const tally = (
-			groups: Map<string, GroupTally>,
-			label: string,
-			rank: number,
-			attended: boolean,
-			firstInEvent: boolean,
-		) => {
-			const entry = groups.get(label) ?? { label, rank, seats: 0, attended: 0, events: 0 };
-			entry.seats += 1;
-			if (attended) entry.attended += 1;
-			if (firstInEvent) entry.events += 1;
-			groups.set(label, entry);
-		};
+		const newcomers = tallyNewcomers(held, stored, firstTimers);
 		const studentsByEvent = await Promise.all(
 			openEligible.map((event) =>
 				directory.studentsOf(event.registrants.map((userId) => ({ userId }))),
 			),
 		);
-		for (const [index, event] of openEligible.entries()) {
-			const students = studentsByEvent[index] ?? [];
-			const seenCohorts = new Set<string>();
-			const seenPrograms = new Set<string>();
-			for (const student of students) {
-				const label = cohortOf(student);
-				const group = cohortGroupOf(student);
-				const attended = event.attended.has(student.userId);
-				if (label && group) {
-					tally(cohorts, label, group.rank, attended, !seenCohorts.has(label));
-					seenCohorts.add(label);
-				}
-				const program = student.studyProgram;
-				tally(programs, program, 0, attended, !seenPrograms.has(program));
-				seenPrograms.add(program);
-			}
-		}
+		const { cohorts, programs } = tallyAttendanceGroups(openEligible, studentsByEvent);
 		const withoutRank = ({ rank: _rank, ...entry }: GroupTally) => entry;
 		return {
 			repeat,
@@ -442,13 +456,13 @@ export const students = query({
 		};
 		const participation = [...registrants].map(([code, lists]) => ({
 			code,
-			...distinctAndRepeat(lists),
+			...countDistinctAndRepeatStudents(lists),
 			first: firstOf(code, Number.POSITIVE_INFINITY),
 		}));
 		const lastYear = lastYearCode
 			? {
 					code: lastYearCode,
-					...distinctAndRepeat(lastYearRegistrants.get(lastYearCode) ?? []),
+					...countDistinctAndRepeatStudents(lastYearRegistrants.get(lastYearCode) ?? []),
 					first: firstOf(lastYearCode, lastYearCutoff),
 				}
 			: null;
@@ -553,7 +567,9 @@ export const students = query({
 			}
 			return groups;
 		};
-		const productOf = new Map(held.map((event) => [event._id, event.product?.name]));
+		const productOf = new Map<Id<"events">, string | undefined>(
+			held.map((event) => [event._id, event.product?.name]),
+		);
 		const byProduct = new Map<string, { code: string; product: string; ratings: number[] }>();
 		for (const report of reports) {
 			const semester = insightSemesterOf(report.eventStart);
@@ -956,7 +972,7 @@ async function budgetFor(ctx: QueryCtx, target: ReturnType<typeof nextSemester>)
 	const orders = publishedOrders.filter(
 		(order) => (order.decidedAt ?? 0) >= start && (order.decidedAt ?? 0) < end,
 	);
-	const range = offerRange(offers);
+	const range = offerValueRange(offers);
 	return {
 		target,
 		confirmedEvents,

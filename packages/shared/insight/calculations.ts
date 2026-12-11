@@ -145,7 +145,7 @@ export function capacityOf(events: readonly InsightEvent[]) {
 
 export type SemesterPoint<T> = { semester: InsightSemester; open: boolean; value: T };
 
-export function semesterPoints<T>(
+export function valuesPerSemester<T>(
 	events: readonly InsightEvent[],
 	semesters: readonly InsightSemester[],
 	compute: (events: InsightEvent[]) => T,
@@ -172,7 +172,7 @@ export function lastYearValue<T>(
 	};
 }
 
-function pooledBars(
+function poolBarRows(
 	events: readonly InsightEvent[],
 	labels: readonly string[],
 	bucketOf: (event: InsightEvent) => number | null,
@@ -199,7 +199,7 @@ export function attendanceByEventBucket(
 	labels: readonly string[],
 	bucketOf: (event: InsightEvent) => number | null,
 ) {
-	return pooledBars(events.filter(isEligible), labels, bucketOf, attendanceMeasure);
+	return poolBarRows(events.filter(isEligible), labels, bucketOf, attendanceMeasure);
 }
 
 export function demandByEventBucket(
@@ -207,7 +207,7 @@ export function demandByEventBucket(
 	labels: readonly string[],
 	bucketOf: (event: InsightEvent) => number | null,
 ) {
-	return pooledBars(events, labels, bucketOf, demandMeasure);
+	return poolBarRows(events, labels, bucketOf, demandMeasure);
 }
 
 export function productBuckets(events: readonly InsightEvent[]) {

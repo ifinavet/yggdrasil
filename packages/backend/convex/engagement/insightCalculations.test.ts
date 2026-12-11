@@ -5,9 +5,9 @@ import {
 	capacityOf,
 	comebackOf,
 	companyKindOf,
+	countDistinctAndRepeatStudents,
 	demandByEventBucket,
 	demandOf,
-	distinctAndRepeat,
 	earlierPrikkSplit,
 	evenSamples,
 	fillTimeBars,
@@ -22,8 +22,8 @@ import {
 	lastYearValue,
 	leadBars,
 	monotonePath,
-	offerRange,
 	offersOf,
+	offerValueRange,
 	outcomeOf,
 	parseSemesterCode,
 	prikkerBySemester,
@@ -32,10 +32,10 @@ import {
 	repeatNoShows,
 	sameDateLastYear,
 	semesterCode,
-	semesterPoints,
 	semesterStartsOf,
 	tallyReminder,
 	tallySeats,
+	valuesPerSemester,
 	weekBucketOf,
 } from "@workspace/shared/insight";
 import { DAY_MS, eventSemesterRange, HOUR_MS } from "@workspace/shared/time";
@@ -177,7 +177,7 @@ describe("same-date comparison", () => {
 
 	it("builds one point per semester and flags the open one", () => {
 		const semesters = insightSemesters(at("2026-12-10T10:00Z"));
-		const points = semesterPoints([event()], semesters, (own) => own.length);
+		const points = valuesPerSemester([event()], semesters, (own) => own.length);
 		expect(points.at(-1)).toMatchObject({ open: true, value: 1 });
 		expect(points[0]).toMatchObject({ open: false, value: 0 });
 	});
@@ -442,7 +442,7 @@ describe("curve paths", () => {
 
 describe("students", () => {
 	it("counts distinct registrants and those with more than one event", () => {
-		expect(distinctAndRepeat([["a", "b"], ["a", "c", "c"], ["d"]])).toEqual({
+		expect(countDistinctAndRepeatStudents([["a", "b"], ["a", "c", "c"], ["d"]])).toEqual({
 			students: 4,
 			repeaters: 1,
 			events: 3,
@@ -462,13 +462,13 @@ describe("students", () => {
 describe("budget range", () => {
 	it("gives a range where offers compete for one date", () => {
 		expect(
-			offerRange([
+			offerValueRange([
 				{ date: "2027-02-02", priceOre: 100 },
 				{ date: "2027-02-02", priceOre: 150 },
 				{ date: "2027-02-04", priceOre: 80 },
 			]),
 		).toEqual({ low: 180, high: 230, competingDates: ["2027-02-02"] });
-		expect(offerRange([])).toEqual({ low: 0, high: 0, competingDates: [] });
+		expect(offerValueRange([])).toEqual({ low: 0, high: 0, competingDates: [] });
 	});
 });
 

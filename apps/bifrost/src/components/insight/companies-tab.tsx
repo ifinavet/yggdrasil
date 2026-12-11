@@ -18,7 +18,7 @@ import {
 	semesterCode,
 	semesterCodeAt,
 	semesterName,
-	semesterPoints,
+	valuesPerSemester,
 } from "@workspace/shared/insight";
 import { formatCount, formatNokFromOre } from "@workspace/shared/products";
 import type { FunctionReturnType } from "convex/server";
@@ -35,7 +35,7 @@ import { FilterSelect } from "./filter-select";
 import { formatRating, formatShare, niceCeiling } from "./format";
 import { trendColumns, useInsight } from "./insight-context";
 import { InsightPanel, type Legend } from "./insight-panel";
-import { useSeasonActs } from "./season-acts";
+import { useSeasonFilter } from "./season-filter";
 import { TipMuted, useTip } from "./tooltip";
 import { TrendPanel, TrendSvg } from "./trend-chart";
 
@@ -75,10 +75,12 @@ function SortHeader({
 	right?: boolean;
 	hideOnPhone?: boolean;
 }>) {
+	const direction = ascending ? "ascending" : "descending";
+	const arrow = ascending ? " ↑" : " ↓";
 	return (
 		<th
 			className={`border-b px-3 py-2 font-normal whitespace-nowrap ${right ? "text-right" : ""} ${hideOnPhone ? "max-md:hidden" : ""}`}
-			aria-sort={active ? (ascending ? "ascending" : "descending") : "none"}
+			aria-sort={active ? direction : "none"}
 		>
 			<button
 				type="button"
@@ -86,7 +88,7 @@ function SortHeader({
 				onClick={onSort}
 			>
 				{label}
-				{active ? (ascending ? " ↑" : " ↓") : ""}
+				{active && arrow}
 			</button>
 		</th>
 	);
@@ -107,7 +109,7 @@ const SPARK_PAD = 6;
 const SPARK_MIN_TOP = 150;
 const SPARK_TOP_STEP = 50;
 
-function sparkTop(allValues: readonly (number | null)[]) {
+function sparklineCeiling(allValues: readonly (number | null)[]) {
 	const highest = Math.max(0, ...allValues.filter((value): value is number => value !== null));
 	return Math.max(SPARK_MIN_TOP, Math.ceil(highest / SPARK_TOP_STEP) * SPARK_TOP_STEP);
 }
@@ -201,7 +203,7 @@ function demandSeries(
 	events: readonly InsightEvent[],
 	semesters: ReturnType<typeof useInsight>["semesters"],
 ) {
-	return semesterPoints(events, semesters, (own) => demandOf(own).demand).map((point) =>
+	return valuesPerSemester(events, semesters, (own) => demandOf(own).demand).map((point) =>
 		point.value === null ? null : point.value * 100,
 	);
 }
@@ -299,7 +301,7 @@ export function CompaniesTab({
 	data,
 }: Readonly<{ events: readonly InsightEvent[]; data: CompaniesData }>) {
 	const { now, semesters, scope, season, open, params } = useInsight();
-	const seasonActs = useSeasonActs();
+	const seasonFilter = useSeasonFilter();
 	const columns = trendColumns(semesters);
 	const codes = columns.map((column) => column.code);
 	const scopeCode = scope === "all" ? null : semesterCode(scope);
@@ -313,7 +315,7 @@ export function CompaniesTab({
 		const returning = [...kinds.values()].filter((kind) => kind === 0).length;
 		return { returning, fresh: kinds.size - returning, events: own.length };
 	};
-	const points = semesterPoints(events, semesters, companyCounts);
+	const points = valuesPerSemester(events, semesters, companyCounts);
 	const lastYear = lastYearValue(events, now, companyCounts);
 	const trend = {
 		columns,
@@ -367,13 +369,12 @@ export function CompaniesTab({
 				),
 			},
 		],
-		bases: comebacks.map((entry) =>
-			entry === null
-				? null
-				: `${entry.returned} av ${entry.companies} bedrifter neste semester${
-						entry.returnedWithinYear === null ? "" : `, ${entry.returnedWithinYear} innen ett år`
-					}`,
-		),
+		bases: comebacks.map((entry) => {
+			if (entry === null) return null;
+			const withinYear =
+				entry.returnedWithinYear === null ? "" : `, ${entry.returnedWithinYear} innen ett år`;
+			return `${entry.returned} av ${entry.companies} bedrifter neste semester${withinYear}`;
+		}),
 	};
 	const planByCode = new Map(data.plan.map((entry) => [entry.code, entry]));
 	const planColumns = [
@@ -427,20 +428,20 @@ export function CompaniesTab({
 	const expanded = params.get("company");
 	const sort = parseSort(params.get("sort"), program !== null);
 	const ascending = params.get("dir") === "asc";
-	const sortBy = (key: SortKey) =>
+	const sortBy = (key: SortKey) => {
+		const flipping = key === sort && !ascending;
 		params.update({
-			sort: key === sort && !ascending ? key : key === DEFAULT_SORT ? null : key,
-			dir: key === sort && !ascending ? "asc" : null,
+			sort: !flipping && key === DEFAULT_SORT ? null : key,
+			dir: flipping ? "asc" : null,
 		});
+	};
 	const targetName = semesterName(data.target).toLowerCase();
 
 	const rows = stats
-		.filter((entry) =>
-			statusFilter === "bekreftet"
-				? entry.company.status === "confirmed"
-				: statusFilter === "uten"
-					? entry.company.status !== "confirmed"
-					: true,
+		.filter(
+			(entry) =>
+				statusFilter === null ||
+				(statusFilter === "bekreftet") === (entry.company.status === "confirmed"),
 		)
 		.map((entry) => ({
 			stats: entry,
@@ -466,7 +467,7 @@ export function CompaniesTab({
 		return entry.revenueOre;
 	};
 	rows.sort((a, b) => (sortKey(b) - sortKey(a)) * (ascending ? -1 : 1));
-	const sparkMax = sparkTop(rows.flatMap((row) => row.series));
+	const sparkMax = sparklineCeiling(rows.flatMap((row) => row.series));
 	const tableLegend: Legend[] = [
 		{ name: "Etterspørsel per semester", color: PRIMARY_SERIES_COLOR, mark: "line" },
 		{ name: "100 %", color: MUTED_SERIES_COLOR, mark: "dashed" },
@@ -637,7 +638,7 @@ export function CompaniesTab({
 					{ name: "Første arrangement", color: INSIGHT_ACCENT_COLOR },
 				]}
 				lastYearLabel="Samme dato i fjor"
-				{...seasonActs}
+				{...seasonFilter}
 			/>
 			<div className="grid gap-4 max-md:gap-3 md:grid-cols-2">
 				<TrendPanel
@@ -678,9 +679,9 @@ export function CompaniesTab({
 			{stats.length > 0 && (
 				<InsightPanel
 					title="Bedrifter"
-					keepActs={program !== null || statusFilter !== null}
+					alwaysShowControls={program !== null || statusFilter !== null}
 					legend={tableLegend}
-					acts={
+					controls={
 						<>
 							<FilterSelect
 								label="Status"

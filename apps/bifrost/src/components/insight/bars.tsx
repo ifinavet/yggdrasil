@@ -21,8 +21,8 @@ export type Breakdown = {
 	title: string;
 	body: ReactNode;
 	table: ReactNode;
-	acts?: ReactNode;
-	keepActs?: boolean;
+	controls?: ReactNode;
+	alwaysShowControls?: boolean;
 	legend?: readonly Legend[];
 };
 
@@ -192,8 +192,8 @@ export function barBreakdown(
 		average?: number | null;
 		max?: number;
 		what: string;
-		acts?: ReactNode;
-		keepActs?: boolean;
+		controls?: ReactNode;
+		alwaysShowControls?: boolean;
 		format?: (value: number) => string;
 		valueLabel?: string;
 		averageName?: string;
@@ -218,8 +218,8 @@ export function barBreakdown(
 		table: (
 			<BarTable title={title} rows={rows} format={options.format} valueLabel={options.valueLabel} />
 		),
-		acts: options.acts,
-		keepActs: options.keepActs,
+		controls: options.controls,
+		alwaysShowControls: options.alwaysShowControls,
 		legend: [
 			...(options.average === null || options.average === undefined
 				? []
@@ -337,8 +337,8 @@ export function Breakdowns({
 						</SelectContent>
 					</Select>
 				}
-				acts={chosen.acts}
-				keepActs={chosen.keepActs}
+				controls={chosen.controls}
+				alwaysShowControls={chosen.alwaysShowControls}
 				legend={chosen.legend}
 				table={chosen.table}
 			>
@@ -352,8 +352,8 @@ export function Breakdowns({
 				<InsightPanel
 					key={item.key}
 					title={item.title}
-					acts={item.acts}
-					keepActs={item.keepActs}
+					controls={item.controls}
+					alwaysShowControls={item.alwaysShowControls}
 					legend={item.legend}
 					table={item.table}
 				>

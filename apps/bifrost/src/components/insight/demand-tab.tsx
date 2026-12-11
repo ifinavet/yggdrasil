@@ -18,9 +18,9 @@ import {
 	productBuckets,
 	SIZE_LABELS,
 	semesterCode,
-	semesterPoints,
 	semesterStartsOf,
 	sizeBucketOf,
+	valuesPerSemester,
 	WEEK_LABELS,
 	weekBucketOf,
 } from "@workspace/shared/insight";
@@ -39,13 +39,13 @@ import { FilterSelect } from "./filter-select";
 import { axisRange, niceCeiling, percentValues } from "./format";
 import { trendColumns, useInsight } from "./insight-context";
 import { DataTable } from "./insight-panel";
-import { useSeasonActs } from "./season-acts";
+import { useSeasonFilter } from "./season-filter";
 import { TipSwatch } from "./tooltip";
 import { TrendPanel } from "./trend-chart";
 
 type CapacityRow = { label: string; unused: number; queue: number };
 
-function capacityRows(
+function buildCapacityRows(
 	events: readonly InsightEvent[],
 	labels: readonly string[],
 	bucketOf: (event: InsightEvent) => number | null,
@@ -93,11 +93,11 @@ function CapacityRows({ rows }: Readonly<{ rows: readonly CapacityRow[] }>) {
 
 export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[] }>) {
 	const { now, semesters, scope, season, params } = useInsight();
-	const seasonActs = useSeasonActs();
+	const seasonFilter = useSeasonFilter();
 	const product = params.get("foodProduct");
 	const capBy = params.get("capBy") === "uke" ? "uke" : "produkt";
 
-	const points = semesterPoints(events, semesters, demandOf);
+	const points = valuesPerSemester(events, semesters, demandOf);
 	const lastYear = lastYearValue(events, now, demandOf);
 	const columns = trendColumns(semesters);
 	const demand = points.map((point) => point.value.demand);
@@ -107,13 +107,13 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 		value.events === 0 ? null : `${value.events} arrangementer`,
 	);
 
-	const capacity = semesterPoints(events, semesters, capacityOf);
+	const capacity = valuesPerSemester(events, semesters, capacityOf);
 	const capacityMax = niceCeiling(
 		Math.max(1, ...capacity.flatMap(({ value }) => [value.unused, value.queue])),
 		100,
 	);
 
-	const fillTimes = semesterPoints(events, semesters, fillTimeOf);
+	const fillTimes = valuesPerSemester(events, semesters, fillTimeOf);
 	const lastYearFill = lastYearValue(events, now, fillTimeOf);
 	const fillMax = niceCeiling(
 		Math.max(
@@ -123,7 +123,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 		) * 1.15,
 		48,
 	);
-	const offers = semesterPoints(events, semesters, offersOf);
+	const offers = valuesPerSemester(events, semesters, offersOf);
 	const lastYearOffers = lastYearValue(events, now, offersOf);
 	const offerTotal = (value: ReturnType<typeof offersOf>) =>
 		value.accepted + value.expired + value.declined;
@@ -148,8 +148,8 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 
 	const capacityBy =
 		capBy === "uke"
-			? capacityRows(scoped, WEEK_LABELS, (event) => weekBucketOf(event, starts))
-			: capacityRows(scoped, products.labels, products.bucketOf);
+			? buildCapacityRows(scoped, WEEK_LABELS, (event) => weekBucketOf(event, starts))
+			: buildCapacityRows(scoped, products.labels, products.bucketOf);
 
 	const fillBars = fillTimeBars(scoped, products.labels, products.bucketOf);
 	const fillMedian = fillTimeOf(scoped).median;
@@ -189,7 +189,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 		),
 		barBreakdown("mat", "Mat", demandByEventBucket(foodEvents, foods.labels, foods.bucketOf), {
 			...common,
-			acts: (
+			controls: (
 				<FilterSelect
 					label="Produkt"
 					value={product}
@@ -200,7 +200,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 					onChange={(value) => params.update({ foodProduct: value })}
 				/>
 			),
-			keepActs: product !== null,
+			alwaysShowControls: product !== null,
 		}),
 		capacityBy.length === 0
 			? null
@@ -229,7 +229,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 						{ name: "Ledige plasser", color: INSIGHT_LIGHT_COLOR },
 						{ name: "Venteliste", color: INSIGHT_ACCENT_COLOR },
 					],
-					acts: (
+					controls: (
 						<FilterSelect
 							label="Fordel ledige plasser og venteliste"
 							value={capBy}
@@ -240,7 +240,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 							onChange={(value) => params.update({ capBy: value === "uke" ? "uke" : null })}
 						/>
 					),
-					keepActs: capBy === "uke",
+					alwaysShowControls: capBy === "uke",
 				},
 	];
 
@@ -280,7 +280,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 					{ name: "Fylte plasser", color: INSIGHT_ACCENT_COLOR, mark: "line" },
 				]}
 				lastYearLabel="Etterspørsel samme dato i fjor"
-				{...seasonActs}
+				{...seasonFilter}
 			/>
 			<TrendPanel
 				title="Ledige plasser og venteliste per semester"

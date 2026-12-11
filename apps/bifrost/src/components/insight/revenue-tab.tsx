@@ -22,18 +22,18 @@ import { type Breakdown, Breakdowns, RowShell, Rows } from "./bars";
 import { niceCeiling } from "./format";
 import { trendColumns, useInsight } from "./insight-context";
 import { DataTable, type Legend } from "./insight-panel";
-import { useSeasonActs } from "./season-acts";
+import { useSeasonFilter } from "./season-filter";
 import { TipMuted, useTip } from "./tooltip";
 import { TrendPanel } from "./trend-chart";
 
 type RevenueData = FunctionReturnType<typeof api.engagement.insight.revenue>;
 type SaleRow = RevenueData["rows"][number];
 
-function totalOf(rows: readonly SaleRow[]) {
+function sumRevenueOre(rows: readonly SaleRow[]) {
 	return rows.reduce((total, row) => total + row.ore, 0);
 }
 
-function byProduct(rows: readonly SaleRow[]) {
+function sumSalesByProduct(rows: readonly SaleRow[]) {
 	const products = new Map<string, { ore: number; quantity: number }>();
 	for (const row of rows) {
 		const current = products.get(row.product) ?? { ore: 0, quantity: 0 };
@@ -45,8 +45,37 @@ function byProduct(rows: readonly SaleRow[]) {
 	return products;
 }
 
-function signed(ore: number) {
-	return `${ore > 0 ? "+" : ore < 0 ? "−" : ""}${formatNokFromOre(Math.abs(ore))}`;
+function averagePriceOf(rows: readonly SaleRow[]) {
+	const paid = rows.filter((row) => row.kind === "event" && row.ore > 0);
+	if (paid.length === 0) return null;
+	return { value: sumRevenueOre(paid) / paid.length / 100, count: paid.length };
+}
+
+function countListings(rows: readonly SaleRow[]) {
+	return rows
+		.filter((row) => row.kind === "listing")
+		.reduce((total, row) => total + row.quantity, 0);
+}
+
+function productChangesOf(currentRows: readonly SaleRow[], previousRows: readonly SaleRow[]) {
+	const current = sumSalesByProduct(currentRows);
+	const previous = sumSalesByProduct(previousRows);
+	return [...new Set([...current.keys(), ...previous.keys()])]
+		.map((product) => ({
+			product,
+			change: (current.get(product)?.ore ?? 0) - (previous.get(product)?.ore ?? 0),
+			current: current.get(product)?.quantity ?? 0,
+			earlier: previous.get(product)?.quantity ?? 0,
+		}))
+		.filter((row) => row.change !== 0 || row.current !== row.earlier)
+		.sort((a, b) => b.change - a.change);
+}
+
+function formatSignedNok(ore: number) {
+	const amount = formatNokFromOre(Math.abs(ore));
+	if (ore > 0) return `+${amount}`;
+	if (ore < 0) return `−${amount}`;
+	return amount;
 }
 
 function Budget({ budget }: Readonly<{ budget: RevenueData["budget"] }>) {
@@ -158,19 +187,18 @@ function Invoiced({ invoiced }: Readonly<{ invoiced: RevenueData["invoiced"] }>)
 
 export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 	const { now, semesters, scope, season, open, params } = useInsight();
-	const seasonActs = useSeasonActs();
+	const seasonFilter = useSeasonFilter();
 	const columns = trendColumns(semesters);
 	const lastYearCutoff = sameDateLastYear(now);
 	const lastYearSemester = insightSemesterOf(lastYearCutoff);
 	const perCode = new Map<string, number>();
 	for (const row of data.rows) perCode.set(row.code, (perCode.get(row.code) ?? 0) + row.ore);
-	const lastYearOre = lastYearSemester
-		? totalOf(
-				data.rows.filter(
-					(row) => row.code === semesterCode(lastYearSemester) && row.soldAt <= lastYearCutoff,
-				),
+	const lastYearRows = lastYearSemester
+		? data.rows.filter(
+				(row) => row.code === semesterCode(lastYearSemester) && row.soldAt <= lastYearCutoff,
 			)
-		: null;
+		: [];
+	const lastYearOre = lastYearSemester ? sumRevenueOre(lastYearRows) : null;
 	const productNames = [...new Set(data.rows.map((row) => row.product))].sort((a, b) =>
 		a.localeCompare(b, "nb"),
 	);
@@ -199,20 +227,9 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 						name: lastYearSemester ? semesterCode(lastYearSemester) : "",
 					},
 	};
-	const inLastYearToDate = (row: SaleRow) =>
-		lastYearSemester !== null &&
-		row.code === semesterCode(lastYearSemester) &&
-		row.soldAt <= lastYearCutoff;
-	const averagePrice = (rows: readonly SaleRow[]) => {
-		const paid = rows.filter((row) => row.kind === "event" && row.ore > 0);
-		return paid.length === 0
-			? null
-			: { value: totalOf(paid) / paid.length / 100, count: paid.length };
-	};
-	const averages = columns.map((column) =>
-		averagePrice(data.rows.filter((row) => row.code === column.code)),
-	);
-	const lastYearAverage = averagePrice(data.rows.filter(inLastYearToDate));
+	const rowsIn = (code: string) => data.rows.filter((row) => row.code === code);
+	const averages = columns.map((column) => averagePriceOf(rowsIn(column.code)));
+	const lastYearAverage = averagePriceOf(lastYearRows);
 	const averageTrend = {
 		columns,
 		series: [
@@ -226,12 +243,8 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 		bases: averages.map((entry) => (entry ? `${entry.count} arrangementer` : null)),
 		lastYear: lastYearAverage ? { value: lastYearAverage.value, name: "Snittpris" } : null,
 	};
-	const listingCount = (rows: readonly SaleRow[]) =>
-		rows.filter((row) => row.kind === "listing").reduce((total, row) => total + row.quantity, 0);
-	const listings = columns.map((column) =>
-		listingCount(data.rows.filter((row) => row.code === column.code)),
-	);
-	const lastYearListings = listingCount(data.rows.filter(inLastYearToDate));
+	const listings = columns.map((column) => countListings(rowsIn(column.code)));
+	const lastYearListings = countListings(lastYearRows);
 	const listingTrend = {
 		columns,
 		series: [
@@ -250,17 +263,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 		(row) =>
 			row.code === semesterCode(previous) && (!comparedIsOpen || row.soldAt <= lastYearCutoff),
 	);
-	const currentProducts = byProduct(currentRows);
-	const previousProducts = byProduct(previousRows);
-	const changeRows = [...new Set([...currentProducts.keys(), ...previousProducts.keys()])]
-		.map((product) => ({
-			product,
-			change: (currentProducts.get(product)?.ore ?? 0) - (previousProducts.get(product)?.ore ?? 0),
-			current: currentProducts.get(product)?.quantity ?? 0,
-			earlier: previousProducts.get(product)?.quantity ?? 0,
-		}))
-		.filter((row) => row.change !== 0 || row.current !== row.earlier)
-		.sort((a, b) => b.change - a.change);
+	const changeRows = productChangesOf(currentRows, previousRows);
 	const largest = Math.max(1, ...changeRows.map((row) => Math.abs(row.change)));
 
 	const change: Breakdown | null =
@@ -277,7 +280,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 								<RowShell
 									key={row.product}
 									label={row.product}
-									value={signed(row.change)}
+									value={formatSignedNok(row.change)}
 									tip={
 										<div>
 											<b className="font-semibold">{row.product}</b>
@@ -307,12 +310,12 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 							rows={[
 								...changeRows.map((row) => [
 									row.product,
-									signed(row.change),
+									formatSignedNok(row.change),
 									`${row.current} mot ${row.earlier}`,
 								]),
 								[
 									"Sum",
-									signed(totalOf(currentRows) - totalOf(previousRows)),
+									formatSignedNok(sumRevenueOre(currentRows) - sumRevenueOre(previousRows)),
 									`${changeRows.reduce((total, row) => total + row.current, 0)} mot ${changeRows.reduce((total, row) => total + row.earlier, 0)}`,
 								],
 							]}
@@ -347,7 +350,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 							]}
 						/>
 					),
-					acts: (
+					controls: (
 						<Link className="text-primary hover:underline" href="/invoicing">
 							Vis i Fakturaer
 						</Link>
@@ -374,7 +377,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 							]
 						: []),
 				],
-				acts: (
+				controls: (
 					<Link className="text-primary hover:underline" href="/semesterplan">
 						Vis i Semesterplan
 					</Link>
@@ -414,15 +417,15 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 				season={season}
 				height={220}
 				lastYearLabel="Samme dato i fjor"
-				acts={
+				controls={
 					<>
-						{seasonActs.acts}
+						{seasonFilter.controls}
 						<Link className="text-primary hover:underline" href="/invoicing">
 							Vis i Fakturaer
 						</Link>
 					</>
 				}
-				keepActs={seasonActs.keepActs}
+				alwaysShowControls={seasonFilter.alwaysShowControls}
 			/>
 			<div className="grid gap-4 max-md:gap-3 md:grid-cols-2">
 				<TrendPanel

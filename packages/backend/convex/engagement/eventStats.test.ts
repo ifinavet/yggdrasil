@@ -1,7 +1,7 @@
+import { DAY_MS, HOUR_MS } from "@workspace/shared/time";
 import { describe, expect, it } from "vitest";
 import {
 	asUser,
-	HOUR_IN_MS,
 	insertEvent,
 	insertOrganizer,
 	insertRegistration,
@@ -111,9 +111,9 @@ describe("eventStats write-through", () => {
 		const now = Date.now();
 		const eventId = await insertEvent(t, companyId, { participationLimit: 1 });
 		const expiredUser = await insertUser(t, "utlopt@example.com");
-		await insertRegistration(t, eventId, expiredUser._id, "pending", now - 30 * HOUR_IN_MS);
+		await insertRegistration(t, eventId, expiredUser._id, "pending", now - 30 * HOUR_MS);
 		const waitingUser = await insertUser(t, "venter@example.com");
-		await insertRegistration(t, eventId, waitingUser._id, "waitlist", now - 10 * HOUR_IN_MS);
+		await insertRegistration(t, eventId, waitingUser._id, "waitlist", now - 10 * HOUR_MS);
 
 		await t.mutation(waitlistMutations.checkPendingRegistrations, {});
 
@@ -177,7 +177,7 @@ describe("eventStats write-through", () => {
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId, {
 			participationLimit: 5,
-			eventStart: Date.now() + 5 * 24 * HOUR_IN_MS,
+			eventStart: Date.now() + 5 * DAY_MS,
 		});
 		const leaving = await insertUser(t, "borte@example.com");
 		const staying = await insertUser(t, "blir@example.com");
@@ -195,7 +195,7 @@ describe("eventStats write-through", () => {
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId, {
 			participationLimit: 2,
-			eventStart: Date.now() + 2 * HOUR_IN_MS,
+			eventStart: Date.now() + 2 * HOUR_MS,
 		});
 		const user = await insertUser(t, "sen@example.com");
 		await asUser(t, user).mutation(registrationMutations.register, { eventId });

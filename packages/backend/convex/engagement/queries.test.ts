@@ -1,7 +1,7 @@
+import { DAY_MS } from "@workspace/shared/time";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
-	DAY_IN_MS,
 	grantRole,
 	insertEvent,
 	insertRegistration,
@@ -158,7 +158,7 @@ describe("historical forecast scenarios", () => {
 				userId: present(user)._id,
 				emailId: "preview-sent",
 				sent: true,
-				sentAt: now - DAY_IN_MS,
+				sentAt: now - DAY_MS,
 			}),
 		);
 		const sentCurve = await intern.query(api.engagement.queries.paceCurve, {
@@ -166,7 +166,7 @@ describe("historical forecast scenarios", () => {
 			now,
 		});
 		expect(sentCurve?.reminders[0]?.status).toBe("Utsending startet");
-		expect(sentCurve?.reminders[0]?.at).toBe(now - DAY_IN_MS);
+		expect(sentCurve?.reminders[0]?.at).toBe(now - DAY_MS);
 		vi.unstubAllEnvs();
 	});
 });

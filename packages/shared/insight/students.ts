@@ -25,7 +25,7 @@ export function repeatNoShows(events: readonly RosterEvent[]) {
 	return { noShows, repeats, seats, repeaterSeats };
 }
 
-export function distinctAndRepeat(registrantLists: readonly (readonly string[])[]) {
+export function countDistinctAndRepeatStudents(registrantLists: readonly (readonly string[])[]) {
 	const counts = new Map<string, number>();
 	for (const list of registrantLists) {
 		for (const userId of new Set(list)) counts.set(userId, (counts.get(userId) ?? 0) + 1);
@@ -37,7 +37,7 @@ export function distinctAndRepeat(registrantLists: readonly (readonly string[])[
 
 export type Offer = { date: string; priceOre: number };
 
-export function offerRange(offers: readonly Offer[]) {
+export function offerValueRange(offers: readonly Offer[]) {
 	const byDate = new Map<string, number[]>();
 	for (const offer of offers)
 		byDate.set(offer.date, [...(byDate.get(offer.date) ?? []), offer.priceOre]);
@@ -49,7 +49,8 @@ export function offerRange(offers: readonly Offer[]) {
 		high += Math.max(...prices);
 		if (prices.length > 1) competingDates.push(date);
 	}
-	return { low, high, competingDates: competingDates.sort((a, b) => a.localeCompare(b)) };
+	competingDates.sort((a, b) => a.localeCompare(b));
+	return { low, high, competingDates };
 }
 
 export type RegistrantEvent = { id: string; start: number; registrants: readonly string[] };

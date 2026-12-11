@@ -54,7 +54,7 @@ export async function waitlistCountOf(ctx: QueryCtx, eventId: Id<"events">) {
 	return waiting.length;
 }
 
-export async function logSince(ctx: QueryCtx, eventId: Id<"events">, since: number) {
+export async function registrationLogSince(ctx: QueryCtx, eventId: Id<"events">, since: number) {
 	return await ctx.db
 		.query("registrationLog")
 		.withIndex("by_eventId_and_at", (q) => q.eq("eventId", eventId).gt("at", since))
@@ -131,7 +131,7 @@ export function baselineFor(
 
 export async function liveStateOf(ctx: QueryCtx, event: Doc<"events">, now: number) {
 	const stats = await eventStatsAt(ctx, event, Number.POSITIVE_INFINITY);
-	const recentLog = await logSince(ctx, event._id, now - DAY_MS);
+	const recentLog = await registrationLogSince(ctx, event._id, now - DAY_MS);
 	const unregistrations = recentUnregistrations(recentLog, now);
 	return {
 		registered: stats.registered,

@@ -53,6 +53,11 @@ const TOP = 14;
 const TOP_WITH_LABELS = 26;
 const BOTTOM = 24;
 
+function dotRadiusOf(hovered: boolean, emphasized: boolean) {
+	if (hovered) return 6;
+	return emphasized ? 5 : 3.5;
+}
+
 export function TrendSvg({
 	data,
 	kind = "line",
@@ -76,7 +81,8 @@ export function TrendSvg({
 	const visible = data.columns
 		.map((column, index) => ({ column, index }))
 		.filter(({ column }) => season === "all" || column.season === season);
-	const width = phone ? PHONE_WIDTH : half ? 540 : 1000;
+	const wideWidth = half ? 540 : 1000;
+	const width = phone ? PHONE_WIDTH : wideWidth;
 	const h = phone ? PHONE_HEIGHT : height;
 	const ticks = phone ? [min, max] : [min, (min + max) / 2, max];
 	const labelWidth =
@@ -212,7 +218,7 @@ export function TrendSvg({
 											key={series.key}
 											cx={x(position)}
 											cy={y(value)}
-											r={hovered === position ? 6 : open || position === focusPosition ? 5 : 3.5}
+											r={dotRadiusOf(hovered === position, open || position === focusPosition)}
 											fill={open ? "var(--card)" : series.color}
 											stroke={open ? series.color : "var(--card)"}
 											strokeWidth="2"
@@ -352,15 +358,10 @@ function FocusValue({
 	const value = data.series[0]?.values[index];
 	if (value === null || value === undefined || stacked) return null;
 	const below = data.lastYear && data.columns[index]?.open && value < data.lastYear.value;
-	const top =
-		kind === "bar"
-			? Math.min(
-					y(value),
-					data.columns[index]?.open && data.lastYear
-						? y(data.lastYear.value)
-						: Number.POSITIVE_INFINITY,
-				) - 8
-			: y(value) + (below ? 22 : -12);
+	const lastYearTop =
+		data.columns[index]?.open && data.lastYear ? y(data.lastYear.value) : Number.POSITIVE_INFINITY;
+	const lineOffset = below ? 22 : -12;
+	const top = kind === "bar" ? Math.min(y(value), lastYearTop) - 8 : y(value) + lineOffset;
 	return (
 		<text
 			x={x(position)}
@@ -455,8 +456,8 @@ export function TrendPanel({
 	title,
 	data,
 	legend,
-	acts,
-	keepActs,
+	controls,
+	alwaysShowControls,
 	lastYearLabel,
 	className,
 	...options
@@ -464,8 +465,8 @@ export function TrendPanel({
 	title: string;
 	data: TrendData;
 	legend?: readonly Legend[];
-	acts?: React.ReactNode;
-	keepActs?: boolean;
+	controls?: React.ReactNode;
+	alwaysShowControls?: boolean;
 	lastYearLabel?: string;
 	className?: string;
 }) {
@@ -473,8 +474,8 @@ export function TrendPanel({
 	return (
 		<InsightPanel
 			title={title}
-			acts={acts}
-			keepActs={keepActs}
+			controls={controls}
+			alwaysShowControls={alwaysShowControls}
 			legend={trendLegend(data, { kind: options.kind, season: options.season, names: legend })}
 			className={className}
 			table={

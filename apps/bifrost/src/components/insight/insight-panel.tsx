@@ -87,18 +87,23 @@ export function LegendRow({ items }: Readonly<{ items: readonly Legend[] }>) {
 	);
 }
 
+const VIEW_TOGGLE_LABELS = {
+	chart: { short: "Diagram", long: "Vis som diagram" },
+	table: { short: "Tabell", long: "Vis som tabell" },
+} as const;
+
 export function InsightPanel({
 	title,
-	acts,
-	keepActs = false,
+	controls,
+	alwaysShowControls = false,
 	legend,
 	children,
 	table,
 	className,
 }: Readonly<{
 	title: ReactNode;
-	acts?: ReactNode;
-	keepActs?: boolean;
+	controls?: ReactNode;
+	alwaysShowControls?: boolean;
 	legend?: readonly Legend[];
 	children: ReactNode;
 	table?: ReactNode;
@@ -118,20 +123,18 @@ export function InsightPanel({
 			<div className="flex min-h-11 items-center gap-3 px-4 pt-3 pb-1 font-semibold max-md:min-h-10 max-md:px-3">
 				<h2 className="min-w-0 flex-1 text-sm font-semibold">{title}</h2>
 				<div className="ml-auto flex shrink-0 items-center gap-3.5 text-[13px] font-normal whitespace-nowrap">
-					{acts && <div className={cn("flex items-center gap-3.5", !keepActs && fade)}>{acts}</div>}
+					{controls && (
+						<div className={cn("flex items-center gap-3.5", !alwaysShowControls && fade)}>
+							{controls}
+						</div>
+					)}
 					{table && (
 						<button
 							type="button"
 							className={cn("text-primary hover:underline", fade)}
 							onClick={() => setShowTable((value) => !value)}
 						>
-							{showTable
-								? phone
-									? "Diagram"
-									: "Vis som diagram"
-								: phone
-									? "Tabell"
-									: "Vis som tabell"}
+							{VIEW_TOGGLE_LABELS[showTable ? "chart" : "table"][phone ? "short" : "long"]}
 						</button>
 					)}
 				</div>
@@ -175,11 +178,11 @@ export function DataTable({
 				</tr>
 			</thead>
 			<tbody>
-				{rows.map((row, index) => (
-					<tr key={index} className="[&:last-child>td]:border-b-0">
+				{rows.map((row) => (
+					<tr key={row.join("|")} className="[&:last-child>td]:border-b-0">
 						{row.map((cell, cellIndex) => (
 							<td
-								key={cellIndex}
+								key={head[cellIndex]?.label}
 								className={cn("border-b px-4 py-2", head[cellIndex]?.right && "text-right")}
 							>
 								{cell}

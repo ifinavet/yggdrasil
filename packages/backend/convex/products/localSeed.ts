@@ -1,4 +1,4 @@
-import { eventSemesterRange } from "@workspace/shared/time";
+import { DAY_MS, eventSemesterRange, HOUR_MS } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -38,8 +38,6 @@ const LISTINGS_PER_SEMESTER = { min: 4, max: 12 };
 const PARTICIPATION_LIMITS = [15, 25, 30, 40, 40, 40, 60, 80, 120];
 const EXTERNAL_EVENT_SHARE = 0.15;
 const UNTAGGED_WEIGHT = 8;
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 async function productsNamed(ctx: MutationCtx, names: readonly string[]) {
 	const products: Doc<"products">[] = [];
 	for (const name of names) {
@@ -184,7 +182,7 @@ async function insertSemesterEvents(seeder: Seeder, randomDay: () => number) {
 	const { ctx, random, handTaggedProducts } = seeder;
 	const count = random.between(EVENTS_PER_SEMESTER);
 	for (let index = 0; index < count; index++) {
-		const eventStart = randomDay() + 17 * 60 * 60 * 1000;
+		const eventStart = randomDay() + 17 * HOUR_MS;
 		const company = random.pick(COMPANY_NAMES);
 		const externalEvent = random.next() < EXTERNAL_EVENT_SHARE;
 		const handTagged = externalEvent ? undefined : random.pick(handTaggedProducts);

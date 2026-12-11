@@ -5,13 +5,13 @@ import { FilterSelect } from "./filter-select";
 import { useInsight } from "./insight-context";
 import { useIsPhone } from "./use-insight-params";
 
-export function useSeasonActs() {
+export function useSeasonFilter() {
 	const { season, params } = useInsight();
 	const phone = useIsPhone();
-	if (phone) return { acts: undefined, keepActs: false };
+	if (phone) return { controls: undefined, alwaysShowControls: false };
 	return {
-		keepActs: season !== "all",
-		acts: (
+		alwaysShowControls: season !== "all",
+		controls: (
 			<FilterSelect
 				label="Vis semestre"
 				value={season === "all" ? null : season}
