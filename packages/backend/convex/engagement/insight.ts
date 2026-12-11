@@ -6,6 +6,7 @@ import {
 	firstTimersByEvent,
 	INVOICES_FROM,
 	type InsightEvent,
+	type InsightSemester,
 	insightSemesterOf,
 	insightSemesters,
 	isPrikkSemesterMeasured,
@@ -36,7 +37,7 @@ const MAX_APPLICATIONS = 400;
 const MAX_OFFERS = 20;
 const MAX_ORDERS = 500;
 const MAX_INVOICES = 300;
-const MAX_COMPANY_LISTINGS = 100;
+const MAX_LISTINGS = 1000;
 
 function countable(event: Doc<"events">) {
 	return event.published && !event.externalEvent && event.participationLimit > 0;
@@ -73,16 +74,25 @@ async function openSemesterRegistrants(
 }
 
 async function companyFirstStarts(ctx: QueryCtx, companyIds: Iterable<Id<"companies">>) {
-	const starts = new Map<Id<"companies">, number>();
-	for (const companyId of new Set(companyIds)) {
-		const earliest = await ctx.db
-			.query("events")
-			.withIndex("by_hostingCompany_and_eventStart", (q) => q.eq("hostingCompany", companyId))
-			.filter((q) => q.and(q.eq(q.field("published"), true), q.eq(q.field("externalEvent"), false)))
-			.first();
-		if (earliest) starts.set(companyId, earliest.eventStart);
-	}
-	return starts;
+	const starts = await Promise.all(
+		[...new Set(companyIds)].map(async (companyId) => {
+			const earliest = await ctx.db
+				.query("events")
+				.withIndex("by_hostingCompany_and_eventStart", (q) => q.eq("hostingCompany", companyId))
+				.filter((q) =>
+					q.and(q.eq(q.field("published"), true), q.eq(q.field("externalEvent"), false)),
+				)
+				.first();
+			return earliest ? ([companyId, earliest.eventStart] as const) : null;
+		}),
+	);
+	return new Map(starts.filter((entry) => entry !== null));
+}
+
+async function namesById<T extends "companies" | "foodItems">(ctx: QueryCtx, ids: Iterable<Id<T>>) {
+	const unique = [...new Set(ids)];
+	const docs = await Promise.all(unique.map((id) => ctx.db.get(id)));
+	return new Map(unique.map((id, index) => [id, docs[index]?.name ?? null]));
 }
 
 function isFullyRecorded(stats: Doc<"eventStats">) {
@@ -95,40 +105,35 @@ function attendedUsersOf(stats: Doc<"eventStats">) {
 }
 
 export async function loadInsightEvents(ctx: QueryCtx, now: number) {
-	const events = await heldEvents(ctx, now);
-	const stored = new Map(
-		(
-			await ctx.db
-				.query("eventStats")
-				.withIndex("by_eventStart", (q) =>
-					q.gte("eventStart", FIRST_INSIGHT_START).lte("eventStart", now),
-				)
-				.order("desc")
-				.take(MAX_EVENTS)
-		).map((row) => [row.eventId, row]),
-	);
-	const companies = new Map<Id<"companies">, string>();
-	const foods = new Map<Id<"foodItems">, string | null>();
-	const firstStarts = await companyFirstStarts(
-		ctx,
-		events.map((event) => event.hostingCompany),
-	);
-	const rows: InsightEvent[] = [];
-	const counted: Doc<"events">[] = [];
-	for (const event of events) {
-		const stats = stored.get(event._id);
-		if (!stats) continue;
-		counted.push(event);
-		if (!companies.has(event.hostingCompany)) {
-			companies.set(
-				event.hostingCompany,
-				(await ctx.db.get(event.hostingCompany))?.name ?? "Ukjent bedrift",
-			);
-		}
-		if (event.foodItem && !foods.has(event.foodItem)) {
-			foods.set(event.foodItem, (await ctx.db.get(event.foodItem))?.name ?? null);
-		}
-		rows.push({
+	const [events, statsRows] = await Promise.all([
+		heldEvents(ctx, now),
+		ctx.db
+			.query("eventStats")
+			.withIndex("by_eventStart", (q) =>
+				q.gte("eventStart", FIRST_INSIGHT_START).lte("eventStart", now),
+			)
+			.order("desc")
+			.take(MAX_EVENTS),
+	]);
+	const stored = new Map(statsRows.map((row) => [row.eventId, row]));
+	const counted = events.filter((event) => stored.has(event._id));
+	const [companies, foods, firstStarts] = await Promise.all([
+		namesById(
+			ctx,
+			counted.map((event) => event.hostingCompany),
+		),
+		namesById(
+			ctx,
+			counted.flatMap((event) => (event.foodItem ? [event.foodItem] : [])),
+		),
+		companyFirstStarts(
+			ctx,
+			counted.map((event) => event.hostingCompany),
+		),
+	]);
+	const rows = counted.map((event): InsightEvent => {
+		const stats = stored.get(event._id) as Doc<"eventStats">;
+		return {
 			id: event._id,
 			start: event.eventStart,
 			limit: event.participationLimit,
@@ -139,7 +144,7 @@ export async function loadInsightEvents(ctx: QueryCtx, now: number) {
 			fullyRecorded: isFullyRecorded(stats),
 			product: event.product?.name ?? null,
 			companyId: event.hostingCompany,
-			companyName: companies.get(event.hostingCompany) as string,
+			companyName: companies.get(event.hostingCompany) ?? "Ukjent bedrift",
 			companyFirstStart: firstStarts.get(event.hostingCompany) ?? event.eventStart,
 			food: (event.foodItem ? foods.get(event.foodItem) : null) ?? event.food ?? null,
 			lead: stats.leadTimeBuckets ?? [],
@@ -151,8 +156,8 @@ export async function loadInsightEvents(ctx: QueryCtx, now: number) {
 			filledAt: stats.filledAt,
 			opensAt: event.registrationOpens,
 			offers: stats.offerOutcomes ?? [0, 0, 0],
-		});
-	}
+		};
+	});
 	return { rows, events: counted, stored };
 }
 
@@ -170,7 +175,10 @@ export const attendanceDetail = query({
 	handler: async (ctx, { now: requested }) => {
 		await requireRole(ctx, internalRoles);
 		const now = startOfHourAt(requested);
-		const { events: held, stored } = await loadInsightEvents(ctx, now);
+		const [{ events: held, stored }, directory] = await Promise.all([
+			loadInsightEvents(ctx, now),
+			studentDirectory(ctx, now),
+		]);
 		const open = eventSemesterOf(now);
 		const bySemester = new Map<
 			string,
@@ -240,7 +248,6 @@ export const attendanceDetail = query({
 			newcomers.set(code, entry);
 		}
 
-		const directory = await studentDirectory(ctx, now);
 		type GroupTally = {
 			label: string;
 			rank: number;
@@ -263,8 +270,13 @@ export const attendanceDetail = query({
 			if (firstInEvent) entry.events += 1;
 			groups.set(label, entry);
 		};
-		for (const event of openEligible) {
-			const students = await directory.studentsOf(event.registrants.map((userId) => ({ userId })));
+		const studentsByEvent = await Promise.all(
+			openEligible.map((event) =>
+				directory.studentsOf(event.registrants.map((userId) => ({ userId }))),
+			),
+		);
+		for (const [index, event] of openEligible.entries()) {
+			const students = studentsByEvent[index] ?? [];
 			const seenCohorts = new Set<string>();
 			const seenPrograms = new Set<string>();
 			for (const student of students) {
@@ -356,7 +368,17 @@ export const students = query({
 	handler: async (ctx, { now: requested }) => {
 		await requireRole(ctx, internalRoles);
 		const now = startOfHourAt(requested);
-		const { events: held, stored } = await loadInsightEvents(ctx, now);
+		const open = eventSemesterOf(now);
+		const [{ events: held, stored }, openEvents, directory, prikker, reports] = await Promise.all([
+			loadInsightEvents(ctx, now),
+			openSemesterRegistrants(ctx, open, now),
+			studentDirectory(ctx, now),
+			prikkerMeasuredFrom(ctx, now).then(async (measuredFrom) => ({
+				measuredFrom,
+				rows: await prikkRowsSince(ctx, measuredFrom),
+			})),
+			reportRows(ctx, now),
+		]);
 		const lastYearCutoff = sameDateLastYear(now);
 		const registrants = new Map<string, Id<"users">[][]>();
 		const lastYearRegistrants = new Map<string, Id<"users">[][]>();
@@ -410,12 +432,8 @@ export const students = query({
 				}
 			: null;
 
-		const open = eventSemesterOf(now);
-		const openEvents = await openSemesterRegistrants(ctx, open, now);
-		const directory = await studentDirectory(ctx, now);
 		const registered = new Set(openEvents.flatMap(({ registrants: ids }) => ids));
-		const measuredFrom = await prikkerMeasuredFrom(ctx, now);
-		const prikkRows = await prikkRowsSince(ctx, measuredFrom);
+		const { measuredFrom, rows: prikkRows } = prikker;
 		const registrantSets = new Map(
 			[...registrants].map(([code, lists]) => [code, new Set<string>(lists.flat())]),
 		);
@@ -479,7 +497,6 @@ export const students = query({
 		for (const student of directory.population)
 			touch(student as Doc<"students">, registered.has(student.userId));
 
-		const reports = await reportRows(ctx, now);
 		const lastYearReports = reports.filter((report) => report.eventStart <= lastYearCutoff);
 		const feedbackOf = (list: readonly Doc<"feedbackReports">[]) => {
 			const channels = new Map<string, number>();
@@ -591,43 +608,22 @@ export const companies = query({
 	handler: async (ctx, { now: requested }) => {
 		await requireRole(ctx, internalRoles);
 		const now = startOfHourAt(requested);
-		const { rows, events: held } = await loadInsightEvents(ctx, now);
 		const open = eventSemesterOf(now);
 		const target = nextSemester(open);
-		const semester = await ctx.db
-			.query("semesters")
-			.withIndex("by_year_and_term", (q) =>
-				q.eq("year", target.year).eq("term", TERM_OF[target.semester]),
-			)
-			.first();
-		const status = new Map<
-			Id<"companies">,
-			"none" | "applied" | "offer" | "confirmed" | "declined"
-		>();
-		const rank = { none: 0, declined: 1, applied: 2, offer: 3, confirmed: 4 } as const;
-		const companyByOrg = companyByOrgLookup(ctx);
-		if (semester) {
-			for (const application of await applicationsFor(ctx, semester._id)) {
-				const company = await companyByOrg(application.orgNumber);
-				if (!company) continue;
-				const next =
-					application.status === "confirmed"
-						? "confirmed"
-						: application.status === "declined"
-							? "declined"
-							: application.status === "applied"
-								? "applied"
-								: application.status === "offer_sent" || application.status === "new_date_requested"
-									? "offer"
-									: "none";
-				const current = status.get(company._id) ?? "none";
-				if (rank[next] > rank[current]) status.set(company._id, next);
-			}
-		}
+		const [{ rows, events: held }, listings, status, reports, directory, openEvents, plan] =
+			await Promise.all([
+				loadInsightEvents(ctx, now),
+				publishedListingsSince(ctx, now),
+				applicationStatuses(ctx, target),
+				reportRows(ctx, now),
+				studentDirectory(ctx, now),
+				openSemesterRegistrants(ctx, open, now),
+				semesterPlanDemand(ctx, now),
+			]);
 
 		const eventCompany = new Map(held.map((event) => [event._id, event.hostingCompany]));
 		const feedback = new Map<string, Map<string, CompanyFeedback>>();
-		for (const report of await reportRows(ctx, now)) {
+		for (const report of reports) {
 			const companyId = eventCompany.get(report.eventId);
 			const semester = insightSemesterOf(report.eventStart);
 			if (!companyId || !semester) continue;
@@ -644,7 +640,6 @@ export const companies = query({
 			feedback.set(companyId, perCode);
 		}
 
-		const directory = await studentDirectory(ctx, now);
 		const programPopulation = new Map<string, number>();
 		for (const student of directory.population) {
 			programPopulation.set(
@@ -652,10 +647,14 @@ export const companies = query({
 				(programPopulation.get(student.studyProgram) ?? 0) + 1,
 			);
 		}
-		const openEvents = await openSemesterRegistrants(ctx, open, now);
 		const programReach = new Map<string, Map<string, number>>();
-		for (const { event, registrants } of openEvents) {
-			const students = await directory.studentsOf(registrants.map((userId) => ({ userId })));
+		const studentsByEvent = await Promise.all(
+			openEvents.map(({ registrants }) =>
+				directory.studentsOf(registrants.map((userId) => ({ userId }))),
+			),
+		);
+		for (const [index, { event }] of openEvents.entries()) {
+			const students = studentsByEvent[index] ?? [];
 			const perProgram = programReach.get(event.hostingCompany) ?? new Map<string, number>();
 			const seen = new Set<string>();
 			for (const student of students) {
@@ -666,24 +665,13 @@ export const companies = query({
 			programReach.set(event.hostingCompany, perProgram);
 		}
 
-		const companyIds = [...new Set(rows.map((row) => row.companyId as Id<"companies">))];
+		const companyIds = [
+			...new Set([
+				...rows.map((row) => row.companyId as Id<"companies">),
+				...listings.map((listing) => listing.company),
+			]),
+		];
 		const companyNames = await companyInfo(ctx, companyIds);
-		const listings = [];
-		for (const companyId of companyIds) {
-			listings.push(
-				...(
-					await ctx.db
-						.query("jobListings")
-						.withIndex("by_company", (q) => q.eq("company", companyId))
-						.take(MAX_COMPANY_LISTINGS)
-				).filter(
-					(listing) =>
-						listing.published &&
-						(listing.publishedAt ?? listing._creationTime) >= FIRST_INSIGHT_START &&
-						(listing.publishedAt ?? listing._creationTime) <= now,
-				),
-			);
-		}
 		const sales = new Map<string, Map<string, CompanySales>>();
 		for (const sale of [
 			...eventSales(held, companyNames),
@@ -713,7 +701,7 @@ export const companies = query({
 			};
 		});
 		return {
-			plan: await semesterPlanDemand(ctx, now),
+			plan,
 			target,
 			programs: [...programPopulation]
 				.map(([program, population]) => ({ program, population }))
@@ -723,29 +711,77 @@ export const companies = query({
 	},
 });
 
-async function semesterPlanDemand(ctx: QueryCtx, now: number) {
-	const plan: { code: string; applications: number; dates: number }[] = [];
-	for (const semester of insightSemesters(now).concat(nextSemester(eventSemesterOf(now)))) {
-		const found = await ctx.db
-			.query("semesters")
-			.withIndex("by_year_and_term", (q) =>
-				q.eq("year", semester.year).eq("term", TERM_OF[semester.semester]),
-			)
-			.first();
-		if (!found) continue;
-		const dates = await ctx.db
-			.query("semesterDates")
-			.withIndex("by_semesterId_and_date", (q) => q.eq("semesterId", found._id))
-			.take(MAX_APPLICATIONS);
-		if (dates.length === 0) continue;
-		const applications = await applicationsFor(ctx, found._id);
-		plan.push({
-			code: semesterCode(semester),
-			applications: applications.length,
-			dates: dates.filter((date) => !date.closedLabel).length,
-		});
+async function publishedListingsSince(ctx: QueryCtx, now: number) {
+	const listings = await ctx.db
+		.query("jobListings")
+		.withIndex("by_deadlineAndPublished", (q) => q.eq("published", true))
+		.order("desc")
+		.take(MAX_LISTINGS);
+	return listings.filter((listing) => {
+		const publishedAt = listing.publishedAt ?? listing._creationTime;
+		return publishedAt >= FIRST_INSIGHT_START && publishedAt <= now;
+	});
+}
+
+async function semesterByTerm(ctx: QueryCtx, semester: InsightSemester) {
+	return await ctx.db
+		.query("semesters")
+		.withIndex("by_year_and_term", (q) =>
+			q.eq("year", semester.year).eq("term", TERM_OF[semester.semester]),
+		)
+		.first();
+}
+
+const APPLICATION_RANK = { none: 0, declined: 1, applied: 2, offer: 3, confirmed: 4 } as const;
+type ApplicationState = keyof typeof APPLICATION_RANK;
+
+function applicationStateOf(status: Doc<"companyApplications">["status"]): ApplicationState {
+	if (status === "confirmed" || status === "declined" || status === "applied") return status;
+	return status === "offer_sent" || status === "new_date_requested" ? "offer" : "none";
+}
+
+async function applicationStatuses(ctx: QueryCtx, target: InsightSemester) {
+	const status = new Map<Id<"companies">, ApplicationState>();
+	const semester = await semesterByTerm(ctx, target);
+	if (!semester) return status;
+	const applications = await applicationsFor(ctx, semester._id);
+	const companyByOrg = companyByOrgLookup(ctx);
+	const companies = await Promise.all(
+		applications.map((application) => companyByOrg(application.orgNumber)),
+	);
+	for (const [index, application] of applications.entries()) {
+		const company = companies[index];
+		if (!company) continue;
+		const next = applicationStateOf(application.status);
+		const current = status.get(company._id) ?? "none";
+		if (APPLICATION_RANK[next] > APPLICATION_RANK[current]) status.set(company._id, next);
 	}
-	return plan;
+	return status;
+}
+
+async function semesterPlanDemand(ctx: QueryCtx, now: number) {
+	const plan = await Promise.all(
+		insightSemesters(now)
+			.concat(nextSemester(eventSemesterOf(now)))
+			.map(async (semester) => {
+				const found = await semesterByTerm(ctx, semester);
+				if (!found) return null;
+				const [dates, applications] = await Promise.all([
+					ctx.db
+						.query("semesterDates")
+						.withIndex("by_semesterId_and_date", (q) => q.eq("semesterId", found._id))
+						.take(MAX_APPLICATIONS),
+					applicationsFor(ctx, found._id),
+				]);
+				if (dates.length === 0) return null;
+				return {
+					code: semesterCode(semester),
+					applications: applications.length,
+					dates: dates.filter((date) => !date.closedLabel).length,
+				};
+			}),
+	);
+	return plan.filter((entry) => entry !== null);
 }
 
 export type RevenueRow = {
@@ -762,29 +798,26 @@ export const revenue = query({
 	handler: async (ctx, { now: requested }) => {
 		await requireRole(ctx, internalRoles);
 		const now = startOfHourAt(requested);
-		const events = (
-			await ctx.db
+		const [allEvents, listings, budget, invoiced] = await Promise.all([
+			ctx.db
 				.query("events")
 				.withIndex("by_eventStart", (q) =>
 					q.gte("eventStart", FIRST_INSIGHT_START).lte("eventStart", now),
 				)
 				.order("desc")
-				.take(MAX_EVENTS)
-		).filter((event) => event.published);
-		const listings = (
-			await ctx.db
-				.query("jobListings")
-				.withIndex("by_deadlineAndPublished", (q) => q.eq("published", true))
-				.order("desc")
-				.take(MAX_EVENTS)
-		).filter((listing) => (listing.publishedAt ?? listing._creationTime) >= FIRST_INSIGHT_START);
+				.take(MAX_EVENTS),
+			publishedListingsSince(ctx, now),
+			budgetFor(ctx, nextSemester(eventSemesterOf(now))),
+			invoicedIn(ctx, eventSemesterOf(now), now),
+		]);
+		const events = allEvents.filter((event) => event.published);
 		const companies = await companyInfo(ctx, [
 			...events.map((event) => event.hostingCompany),
 			...listings.map((listing) => listing.company),
 		]);
 		const sales: Sale[] = [
 			...eventSales(events, companies),
-			...(await listingSales(ctx, listings, companies)).filter((sale) => sale.soldAt <= now),
+			...(await listingSales(ctx, listings, companies)),
 		].filter((sale) => !sale.excluded);
 		const rows: RevenueRow[] = sales.flatMap((sale) => {
 			const semester = insightSemesterOf(sale.soldAt);
@@ -800,11 +833,7 @@ export const revenue = query({
 				},
 			];
 		});
-		return {
-			rows,
-			budget: await budgetFor(ctx, nextSemester(eventSemesterOf(now))),
-			invoiced: await invoicedIn(ctx, eventSemesterOf(now), now),
-		};
+		return { rows, budget, invoiced };
 	},
 });
 
@@ -815,23 +844,25 @@ async function invoicedIn(
 ) {
 	const { start, end } = eventSemesterRange(semester.semester, semester.year);
 	const totals = { code: semesterCode(semester), sentOre: 0, sent: 0, pendingOre: 0, pending: 0 };
-	for (const status of ["sent", "pending"] as const) {
-		const invoices = await ctx.db
-			.query("invoices")
-			.withIndex("by_status_and_serviceAt", (q) =>
-				q
-					.eq("status", status)
-					.gte("serviceAt", Math.max(start, INVOICES_FROM))
-					.lt("serviceAt", Math.min(end, now + 1)),
-			)
-			.take(MAX_INVOICES);
-		for (const invoice of invoices) {
-			const resolved = await resolveInvoice(ctx, invoice);
-			if (resolved.kind !== "ready") continue;
-			totals[`${status}Ore`] += resolved.details.line.unitPrice;
-			totals[status] += 1;
-		}
-	}
+	await Promise.all(
+		(["sent", "pending"] as const).map(async (status) => {
+			const invoices = await ctx.db
+				.query("invoices")
+				.withIndex("by_status_and_serviceAt", (q) =>
+					q
+						.eq("status", status)
+						.gte("serviceAt", Math.max(start, INVOICES_FROM))
+						.lt("serviceAt", Math.min(end, now + 1)),
+				)
+				.take(MAX_INVOICES);
+			const resolved = await Promise.all(invoices.map((invoice) => resolveInvoice(ctx, invoice)));
+			for (const entry of resolved) {
+				if (entry.kind !== "ready") continue;
+				totals[`${status}Ore`] += entry.details.line.unitPrice;
+				totals[status] += 1;
+			}
+		}),
+	);
 	return totals;
 }
 
@@ -846,12 +877,6 @@ function productPriceLookup(ctx: QueryCtx) {
 }
 
 async function budgetFor(ctx: QueryCtx, target: ReturnType<typeof nextSemester>) {
-	const semester = await ctx.db
-		.query("semesters")
-		.withIndex("by_year_and_term", (q) =>
-			q.eq("year", target.year).eq("term", TERM_OF[target.semester]),
-		)
-		.first();
 	const empty = {
 		target,
 		confirmedEvents: 0,
@@ -862,48 +887,62 @@ async function budgetFor(ctx: QueryCtx, target: ReturnType<typeof nextSemester>)
 		offerHighOre: 0,
 		competingDates: [] as string[],
 	};
+	const semester = await semesterByTerm(ctx, target);
 	if (!semester) return empty;
-	const applications = await applicationsFor(ctx, semester._id);
-	const dates = await ctx.db
-		.query("semesterDates")
-		.withIndex("by_semesterId_and_date", (q) => q.eq("semesterId", semester._id))
-		.take(400);
-	const openDates = new Set(dates.filter((date) => !date.closedLabel).map((date) => date.date));
-	const taken = new Set<string>();
-	const companyByOrg = companyByOrgLookup(ctx);
-	const productPrice = productPriceLookup(ctx);
-	let confirmedOre = 0;
-	let confirmedEvents = 0;
-	for (const application of applications) {
-		if (application.status !== "confirmed") continue;
-		confirmedEvents += 1;
-		if (application.assignedDate) taken.add(application.assignedDate);
-		const company = await companyByOrg(application.orgNumber);
-		if (company?.mainSponsor) continue;
-		const event = application.eventId ? await ctx.db.get(application.eventId) : null;
-		confirmedOre += event?.product?.unitPriceOre ?? (await productPrice(application.productId));
-	}
-	const offers = [];
-	for (const application of applications) {
-		if (application.status !== "offer_sent" && application.status !== "new_date_requested")
-			continue;
-		const own = await ctx.db
-			.query("companyApplicationOffers")
-			.withIndex("by_applicationId", (q) => q.eq("applicationId", application._id))
-			.take(MAX_OFFERS);
-		for (const offer of own) {
-			if (offer.status !== "pending" || taken.has(offer.date) || !openDates.has(offer.date))
-				continue;
-			offers.push({ date: offer.date, priceOre: await productPrice(offer.productId) });
-		}
-	}
 	const { start, end } = eventSemesterRange(target.semester, target.year);
-	const orders = (
-		await ctx.db
+	const [applications, dates, publishedOrders] = await Promise.all([
+		applicationsFor(ctx, semester._id),
+		ctx.db
+			.query("semesterDates")
+			.withIndex("by_semesterId_and_date", (q) => q.eq("semesterId", semester._id))
+			.take(MAX_APPLICATIONS),
+		ctx.db
 			.query("jobListingOrders")
 			.withIndex("by_status", (q) => q.eq("status", "published"))
-			.take(MAX_ORDERS)
-	).filter((order) => (order.decidedAt ?? 0) >= start && (order.decidedAt ?? 0) < end);
+			.take(MAX_ORDERS),
+	]);
+	const openDates = new Set(dates.filter((date) => !date.closedLabel).map((date) => date.date));
+	const companyByOrg = companyByOrgLookup(ctx);
+	const productPrice = productPriceLookup(ctx);
+	const confirmed = applications.filter((application) => application.status === "confirmed");
+	const taken = new Set(confirmed.flatMap((application) => application.assignedDate ?? []));
+	const confirmedPrices = await Promise.all(
+		confirmed.map(async (application) => {
+			const [company, event] = await Promise.all([
+				companyByOrg(application.orgNumber),
+				application.eventId ? ctx.db.get(application.eventId) : null,
+			]);
+			if (company?.mainSponsor) return 0;
+			return event?.product?.unitPriceOre ?? (await productPrice(application.productId));
+		}),
+	);
+	const confirmedOre = confirmedPrices.reduce((total, price) => total + price, 0);
+	const confirmedEvents = confirmed.length;
+	const offerLists = await Promise.all(
+		applications
+			.filter(
+				(application) =>
+					application.status === "offer_sent" || application.status === "new_date_requested",
+			)
+			.map((application) =>
+				ctx.db
+					.query("companyApplicationOffers")
+					.withIndex("by_applicationId", (q) => q.eq("applicationId", application._id))
+					.take(MAX_OFFERS),
+			),
+	);
+	const offers = await Promise.all(
+		offerLists
+			.flat()
+			.filter(
+				(offer) =>
+					offer.status === "pending" && !taken.has(offer.date) && openDates.has(offer.date),
+			)
+			.map(async (offer) => ({ date: offer.date, priceOre: await productPrice(offer.productId) })),
+	);
+	const orders = publishedOrders.filter(
+		(order) => (order.decidedAt ?? 0) >= start && (order.decidedAt ?? 0) < end,
+	);
 	const range = offerRange(offers);
 	return {
 		target,

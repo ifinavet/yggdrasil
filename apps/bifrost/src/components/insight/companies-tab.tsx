@@ -22,12 +22,13 @@ import {
 	MUTED_SERIES_COLOR,
 	PRIMARY_SERIES_COLOR,
 } from "@/components/common/chart-colors";
-import { CompanyMap, CompanyTenure, RevenueByCompany } from "./company-portfolio";
+import { CompanyMap, CompanyTenure, OutboundTargets, RevenueByCompany } from "./company-portfolio";
 import {
 	averageRating,
 	type CompaniesData,
 	type CompanyStats,
 	collectCompanyStats,
+	collectOutboundTargets,
 } from "./company-stats";
 import { FilterSelect } from "./filter-select";
 import { formatRating, formatShare, niceCeiling } from "./format";
@@ -418,6 +419,15 @@ export function CompaniesTab({
 	);
 
 	const stats = collectCompanyStats(data, events, scopeCode);
+	const codeOfTime = (timestamp: number) => {
+		const semester = insightSemesterOf(timestamp);
+		return semester ? semesterCode(semester) : null;
+	};
+	const targets = collectOutboundTargets(
+		collectCompanyStats(data, events, null),
+		new Set(semesters.slice(-2).map(semesterCode)),
+		codeOfTime,
+	);
 	const averageDemand = demandOf(eventsInScope(events, scope)).demand;
 	const program = params.get("program");
 	const population = data.programs.find((entry) => entry.program === program)?.population ?? 0;
@@ -612,6 +622,7 @@ export function CompaniesTab({
 
 	return (
 		<>
+			<OutboundTargets targets={targets} targetName={semesterName(data.target).toLowerCase()} />
 			<TrendPanel
 				title="Bedrifter med arrangement per semester"
 				kind="bar"

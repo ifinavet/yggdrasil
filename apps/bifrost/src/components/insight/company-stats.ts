@@ -83,3 +83,44 @@ export function collectCompanyStats(
 		})
 		.filter((stats) => stats.events > 0 || stats.revenueOre > 0 || stats.listings > 0);
 }
+
+const HIGH_DEMAND = 0.8;
+const WANT_TO_WORK_SHARE = 0.5;
+const MIN_ANSWERS = 5;
+const HIGH_RATING = 4.2;
+
+export type OutboundTarget = { stats: CompanyStats; reasons: string[] };
+
+export function collectOutboundTargets(
+	stats: readonly CompanyStats[],
+	recentCodes: ReadonlySet<string>,
+	codeOf: (timestamp: number) => string | null,
+): OutboundTarget[] {
+	return stats
+		.filter((entry) => entry.company.status === "none" && !entry.company.mainSponsor)
+		.map((entry) => {
+			const reasons: string[] = [];
+			if (entry.events === 0 && entry.listings > 0)
+				reasons.push("Kjøper annonser, aldri hatt arrangement");
+			if (entry.demand !== null && entry.demand > 1) reasons.push("Fullt med venteliste");
+			else if (entry.demand !== null && entry.demand >= HIGH_DEMAND)
+				reasons.push("Høy etterspørsel");
+			if (entry.answers >= MIN_ANSWERS && entry.yes / entry.answers >= WANT_TO_WORK_SHARE) {
+				reasons.push(`${Math.round((entry.yes / entry.answers) * 100)} % vil jobbe der`);
+			}
+			const rating = averageRating(entry.ratings);
+			if (rating !== null && rating >= HIGH_RATING) reasons.push("Høy fornøydhet");
+			const lastCode = entry.lastEvent === null ? null : codeOf(entry.lastEvent);
+			if (lastCode && !recentCodes.has(lastCode)) {
+				reasons.push(`Ikke hatt arrangement siden ${lastCode}`);
+			}
+			return { stats: entry, reasons };
+		})
+		.filter((target) => target.reasons.length > 0)
+		.sort(
+			(a, b) =>
+				b.reasons.length - a.reasons.length ||
+				(b.stats.demand ?? 0) - (a.stats.demand ?? 0) ||
+				b.stats.revenueOre - a.stats.revenueOre,
+		);
+}

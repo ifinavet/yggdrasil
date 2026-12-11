@@ -358,8 +358,10 @@ async function activePopulation(ctx: QueryCtx, now: number) {
 	return [...current, ...recentlyGraduated];
 }
 
-export function studentLookup(ctx: QueryCtx, now: number) {
-	const lookups = new Map<Id<"users">, Promise<Doc<"students"> | null>>();
+export function studentLookup(ctx: QueryCtx, now: number, known: readonly Doc<"students">[] = []) {
+	const lookups = new Map<Id<"users">, Promise<Doc<"students"> | null>>(
+		known.map((student) => [student.userId, Promise.resolve(student)]),
+	);
 	const lookup = (userId: Id<"users">) => {
 		const cached =
 			lookups.get(userId) ??
@@ -386,9 +388,10 @@ export function studentLookup(ctx: QueryCtx, now: number) {
 }
 
 export async function studentDirectory(ctx: QueryCtx, now: number) {
+	const active = await activePopulation(ctx, now);
 	return {
-		population: withStudyYear(await activePopulation(ctx, now), now),
-		studentsOf: studentLookup(ctx, now),
+		population: withStudyYear(active, now),
+		studentsOf: studentLookup(ctx, now, active),
 	};
 }
 

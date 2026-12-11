@@ -11,10 +11,12 @@ import {
 	setup,
 	setupAdminAndEditor,
 } from "../../test/fixtures";
+import { countRoundTrips } from "../../test/roundTrips";
 import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { POINT_LIFETIME_MS } from "../points/lifetime";
 import { registrationHistory } from "./history";
+import * as insight from "./insight";
 import { computeSeatFacts } from "./seatFacts";
 import { refreshEventStats } from "./stats";
 
@@ -746,5 +748,65 @@ describe("insight access", () => {
 		const internal = await insertUser(t, "internal@example.test");
 		await grantRole(t, internal._id, "internal");
 		for (const call of queries) await expect(call(asUser(t, internal))).resolves.toBeDefined();
+	});
+});
+
+describe("insight query round trips", () => {
+	const queries = {
+		events: insight.events,
+		attendanceDetail: insight.attendanceDetail,
+		students: insight.students,
+		companies: insight.companies,
+		revenue: insight.revenue,
+	};
+	type Handler = (ctx: unknown, args: { now: number }) => Promise<unknown>;
+
+	async function roundTripsWith(companyCount: number) {
+		const { t, companyId, admin } = await world();
+		const productId = await productIdOf(t, "regularEvent");
+		const product = { productId, name: "Bedpres", unitPriceOre: 3_000_000 };
+		const companyIds = await t.run(async (ctx) => {
+			const template = await ctx.db.get(companyId);
+			if (!template) throw new Error("missing company");
+			const { _id, _creationTime, ...fields } = template;
+			return await Promise.all(
+				Array.from({ length: companyCount }, (_, index) =>
+					ctx.db.insert("companies", {
+						...fields,
+						name: `Bedrift ${index}`,
+						orgNumber: 500_000 + index,
+					}),
+				),
+			);
+		});
+		const eventIds: Id<"events">[] = [];
+		for (const [index, hostingCompany] of companyIds.entries()) {
+			eventIds.push(
+				await insertEvent(t, hostingCompany, {
+					eventStart: START + index * 86_400_000,
+					registrationOpens: OPENS,
+					product,
+				}),
+			);
+		}
+		await t.run(async (ctx) => {
+			for (const eventId of eventIds) await refreshEventStats(ctx, eventId);
+		});
+		const waves: Record<string, number> = {};
+		for (const [name, query] of Object.entries(queries)) {
+			waves[name] = await admin.run(async (ctx) => {
+				const probe = countRoundTrips(ctx);
+				await (query as unknown as { _handler: Handler })._handler(probe.ctx, { now: NOW });
+				return probe.waves();
+			});
+		}
+		return waves;
+	}
+
+	it("keeps the number of sequential database round trips independent of how many companies there are", async () => {
+		const few = await roundTripsWith(2);
+		const many = await roundTripsWith(12);
+		expect(many).toEqual(few);
+		for (const count of Object.values(many)) expect(count).toBeLessThanOrEqual(8);
 	});
 });

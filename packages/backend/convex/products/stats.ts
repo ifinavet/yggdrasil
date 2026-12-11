@@ -10,16 +10,21 @@ export const MAX_SOLD_ITEMS = 4000;
 type CompanyInfo = { name: string; mainSponsor: boolean; excluded: boolean };
 
 export async function companyInfo(ctx: QueryCtx, ids: Iterable<Id<"companies">>) {
-	const companies = new Map<string, CompanyInfo>();
-	for (const id of new Set(ids)) {
-		const company = await ctx.db.get(id);
-		companies.set(id, {
-			name: company?.name ?? "Ukjent bedrift",
-			mainSponsor: company?.mainSponsor ?? false,
-			excluded: company?.excludedFromRevenue ?? false,
-		});
-	}
-	return companies;
+	const unique = [...new Set(ids)];
+	const companies = await Promise.all(unique.map((id) => ctx.db.get(id)));
+	return new Map<string, CompanyInfo>(
+		unique.map((id, index) => {
+			const company = companies[index];
+			return [
+				id,
+				{
+					name: company?.name ?? "Ukjent bedrift",
+					mainSponsor: company?.mainSponsor ?? false,
+					excluded: company?.excludedFromRevenue ?? false,
+				},
+			];
+		}),
+	);
 }
 
 export function eventSales(
@@ -60,9 +65,13 @@ export async function listingSales(
 		byProduct.set(listing.product.productId, group);
 	}
 
+	const groups = [...byProduct];
+	const products = await Promise.all(
+		groups.map(([productId]) => getProductOrThrow(ctx, productId)),
+	);
 	const sales: Sale[] = [];
-	for (const [productId, productListings] of byProduct) {
-		const product = await getProductOrThrow(ctx, productId);
+	for (const [index, [productId, productListings]] of groups.entries()) {
+		const product = products[index] as Doc<"products">;
 		sales.push(
 			...jobListingSales(
 				productListings.map((listing) => {

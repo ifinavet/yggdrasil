@@ -1,9 +1,11 @@
 "use client";
 
 import { formatCount, formatNokFromOre } from "@workspace/shared/products";
+import Link from "next/link";
+import { useState } from "react";
 import { MUTED_SERIES_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
 import { RowShell, Rows, Track } from "./bars";
-import type { CompanyStats } from "./company-stats";
+import type { CompanyStats, OutboundTarget } from "./company-stats";
 import { formatShare, niceCeiling } from "./format";
 import { DataTable, InsightPanel } from "./insight-panel";
 import { TipMuted, useTip } from "./tooltip";
@@ -376,6 +378,81 @@ export function CompanyTenure({ stats }: Readonly<{ stats: readonly CompanyStats
 					</RowShell>
 				))}
 			</Rows>
+		</InsightPanel>
+	);
+}
+
+const SHOWN_TARGETS = 8;
+
+export function OutboundTargets({
+	targets,
+	targetName,
+}: Readonly<{
+	targets: readonly OutboundTarget[];
+	targetName: string;
+}>) {
+	const [showAll, setShowAll] = useState(false);
+	if (targets.length === 0) return null;
+	const shown = showAll ? targets : targets.slice(0, SHOWN_TARGETS);
+	return (
+		<InsightPanel
+			title={`Bør kontaktes før ${targetName}`}
+			keepActs
+			acts={
+				targets.length > SHOWN_TARGETS && (
+					<button
+						type="button"
+						className="text-primary hover:underline"
+						onClick={() => setShowAll((value) => !value)}
+					>
+						{showAll ? "Vis færre" : `Vis alle ${targets.length}`}
+					</button>
+				)
+			}
+		>
+			<div className="overflow-x-auto">
+				<table className="w-full border-collapse tabular-nums">
+					<thead className="text-muted-foreground text-left text-[13px] max-md:hidden">
+						<tr>
+							<th className="border-b px-4 py-2 font-normal">Bedrift</th>
+							<th className="border-b px-3 py-2 font-normal">Hvorfor</th>
+							<th className="border-b px-3 py-2 text-right font-normal">Etterspørsel</th>
+							<th className="border-b px-3 py-2 text-right font-normal">Inntekt</th>
+						</tr>
+					</thead>
+					<tbody>
+						{shown.map(({ stats, reasons }) => (
+							<tr
+								key={stats.company.companyId}
+								className="hover:bg-muted/60 border-b last:border-b-0"
+							>
+								<td className="min-w-36 px-4 py-2 align-top">
+									<Link
+										className="text-primary font-medium hover:underline"
+										href={`/companies/${stats.company.companyId}`}
+									>
+										{stats.company.name}
+									</Link>
+									<div className="text-muted-foreground text-[13px] md:hidden">
+										{reasons.join(", ")}
+									</div>
+								</td>
+								<td className="px-3 py-2 align-top max-md:hidden">{reasons.join(", ")}</td>
+								<td className="px-3 py-2 text-right align-top whitespace-nowrap max-md:hidden">
+									{stats.demand === null ? (
+										<span className="text-muted-foreground">Ikke målt</span>
+									) : (
+										formatShare(stats.demand)
+									)}
+								</td>
+								<td className="px-3 py-2 text-right align-top whitespace-nowrap max-md:hidden">
+									{formatNokFromOre(stats.revenueOre)}
+								</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
 		</InsightPanel>
 	);
 }
