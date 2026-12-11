@@ -1,33 +1,20 @@
-const NUMBER = new Intl.NumberFormat("nb-NO", { maximumFractionDigits: 0 });
+import { formatCount, formatPercent } from "@workspace/shared/products";
+
 const DECIMAL = new Intl.NumberFormat("nb-NO", {
 	minimumFractionDigits: 1,
 	maximumFractionDigits: 1,
 });
 
-const NBSP = / /g;
-
-function plain(text: string) {
-	return text.replace(NBSP, " ");
-}
-
-export function formatNumber(value: number) {
-	return plain(NUMBER.format(value));
-}
-
-export function formatPercent(fraction: number) {
-	return `${formatNumber(fraction * 100)} %`;
+export function formatShare(fraction: number) {
+	return formatPercent(fraction * 100);
 }
 
 export function formatRating(value: number) {
-	return plain(DECIMAL.format(value));
-}
-
-export function formatKroner(ore: number) {
-	return `${formatNumber(ore / 100)} kr`;
+	return DECIMAL.format(value);
 }
 
 export function formatThousands(ore: number) {
-	return ore === 0 ? "0" : `${formatNumber(ore / 100 / 1000)} 000`;
+	return ore === 0 ? "0" : `${formatCount(ore / 100 / 1000)} 000`;
 }
 
 export function percentValues(values: readonly (number | null)[]) {
@@ -50,5 +37,9 @@ export function niceCeiling(value: number, step: number) {
 }
 
 export function formatHours(hours: number) {
-	return `${formatNumber(hours)} timer`;
+	return `${formatCount(hours)} timer`;
+}
+
+export function percentCeiling(values: readonly (number | null)[]) {
+	return Math.min(100, niceCeiling(Math.max(10, ...values.map((value) => value ?? 0)) + 5, 10));
 }

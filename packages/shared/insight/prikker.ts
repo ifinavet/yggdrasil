@@ -9,14 +9,6 @@ export type SemesterPrikker = {
 	studentsWithPrikk: number;
 };
 
-export function isActivePrikk(point: object) {
-	return Reflect.get(point, "removedAt") == null;
-}
-
-export function prikkerMeasuredFrom(now: number, lifetimeMs: number, floor: number) {
-	return Math.max(floor, now - lifetimeMs);
-}
-
 export function isPrikkSemesterMeasured(semester: InsightSemester, measuredFrom: number) {
 	return eventSemesterRange(semester.semester, semester.year).start >= measuredFrom;
 }

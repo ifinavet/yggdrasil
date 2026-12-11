@@ -13,6 +13,7 @@ import {
 } from "../../test/fixtures";
 import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
+import { POINT_LIFETIME_MS } from "../points/lifetime";
 import { registrationHistory } from "./history";
 import { computeSeatFacts } from "./seatFacts";
 import { refreshEventStats } from "./stats";
@@ -325,14 +326,55 @@ describe("insight queries", () => {
 		await t.run(async (ctx) => {
 			await ctx.db.insert("points", { studentId: adaId, reason: "Uteble", severity: 2 });
 			await ctx.db.insert("points", { studentId: boId, reason: "Uteble", severity: 1 });
+			await ctx.db.insert("points", {
+				studentId: boId,
+				reason: "Uteble",
+				severity: 1,
+				removedAt: at("2026-09-16T10:00:00Z"),
+				removalReason: "expired",
+			});
+			await ctx.db.insert("points", {
+				studentId: boId,
+				reason: "Uteble",
+				severity: 5,
+				removedAt: at("2026-09-16T10:00:00Z"),
+				removalReason: "removed_by_admin",
+			});
 		});
 		vi.useRealTimers();
 		const data = await admin.query(api.engagement.insight.students, { now: NOW });
 		expect(data.prikker.semesters).toEqual([
-			{ code: "H26", prikker: 3, studentsWithPrikk: 2, students: 2 },
+			{ code: "H26", prikker: 4, studentsWithPrikk: 2, students: 2 },
 		]);
-		expect(data.prikker.earlier).toEqual({ withEarlier: 1, first: 1 });
+		expect(data.prikker.earlier).toEqual({
+			withEarlier: 1,
+			first: 1,
+			measuredFrom: NOW - POINT_LIFETIME_MS,
+		});
 		expect(data.reach.map((entry) => entry.withPrikk)).toEqual([1, 1]);
+	});
+
+	it("measures prikker back to the earliest stored prikk once expired prikker are kept", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(at("2026-02-01T10:00:00Z"));
+		const { t, admin, ada } = await world();
+		await t.run(async (ctx) => {
+			const student = await ctx.db
+				.query("students")
+				.withIndex("by_userId", (q) => q.eq("userId", ada._id))
+				.first();
+			if (!student) throw new Error("missing student");
+			await ctx.db.insert("points", {
+				studentId: student._id,
+				reason: "Uteble",
+				severity: 1,
+				removedAt: at("2026-08-01T10:00:00Z"),
+				removalReason: "expired",
+			});
+		});
+		vi.useRealTimers();
+		const data = await admin.query(api.engagement.insight.students, { now: NOW });
+		expect(data.prikker.earlier?.measuredFrom).toBeCloseTo(at("2026-02-01T10:00:00Z"), -3);
 	});
 
 	it("lists companies without a confirmed application for the next semester with status", async () => {

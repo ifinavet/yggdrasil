@@ -13,6 +13,7 @@ import {
 	semesterName,
 	semesterPoints,
 } from "@workspace/shared/insight";
+import { formatCount, formatNokFromOre } from "@workspace/shared/products";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import { Fragment } from "react";
@@ -23,7 +24,7 @@ import {
 	PRIMARY_SERIES_COLOR,
 } from "@/components/common/chart-colors";
 import { FilterSelect } from "./filter-select";
-import { formatKroner, formatNumber, formatPercent, formatRating, niceCeiling } from "./format";
+import { formatRating, formatShare, niceCeiling } from "./format";
 import { trendColumns, useInsight } from "./insight-context";
 import { InsightPanel, type Legend } from "./insight-panel";
 import { useSeasonActs } from "./season-acts";
@@ -199,16 +200,14 @@ function WantToWork({ yes, answers }: Readonly<{ yes: number; answers: number }>
 			className="outline-none"
 			{...tip(
 				<div>
-					<b className="font-semibold">
-						{formatPercent(yes / answers)} kunne tenkt seg å jobbe der
-					</b>
+					<b className="font-semibold">{formatShare(yes / answers)} kunne tenkt seg å jobbe der</b>
 					<div>
 						<TipMuted>{answers} svar</TipMuted>
 					</div>
 				</div>,
 			)}
 		>
-			{formatPercent(yes / answers)}
+			{formatShare(yes / answers)}
 		</span>
 	);
 }
@@ -252,7 +251,7 @@ function Reach({
 				</div>,
 			)}
 		>
-			{formatPercent(n / population)}
+			{formatShare(n / population)}
 		</span>
 	);
 }
@@ -491,12 +490,12 @@ export function CompaniesTab({
 						<Reach n={reach} population={population} program={program} />
 					</td>
 				)}
-				<td className="px-4 py-2 text-right max-md:hidden">{formatNumber(candidate.events)}</td>
+				<td className="px-4 py-2 text-right max-md:hidden">{formatCount(candidate.events)}</td>
 				<td className="px-4 py-2 text-right whitespace-nowrap max-md:hidden">
 					{candidate.revenueOre === 0 ? (
 						<span className="text-muted-foreground">Ikke målt</span>
 					) : (
-						formatKroner(candidate.revenueOre)
+						formatNokFromOre(candidate.revenueOre)
 					)}
 				</td>
 				<td className="px-4 py-2 text-right max-md:hidden">
@@ -556,7 +555,7 @@ export function CompaniesTab({
 					kind="bar"
 					data={planTrend}
 					max={planMax}
-					format={formatNumber}
+					format={formatCount}
 					selectedCode={scope === "all" ? null : semesterCode(scope)}
 					season={season}
 					half

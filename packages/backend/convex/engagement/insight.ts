@@ -1,3 +1,4 @@
+import { isRevokedPoint } from "@workspace/shared/constants";
 import {
 	distinctAndRepeat,
 	earlierPrikkSplit,
@@ -7,13 +8,11 @@ import {
 	type InsightEvent,
 	insightSemesterOf,
 	insightSemesters,
-	isActivePrikk,
 	isPrikkSemesterMeasured,
 	nextSemester,
 	offerRange,
 	parseSemesterCode,
 	prikkerBySemester,
-	prikkerMeasuredFrom,
 	repeatNoShows,
 	sameDateLastYear,
 	semesterCode,
@@ -327,22 +326,28 @@ function ratingsOf(reports: readonly Doc<"feedbackReports">[]) {
 
 const MAX_PRIKKER = 5000;
 
+async function prikkerMeasuredFrom(ctx: QueryCtx, now: number) {
+	const earliest = await ctx.db.query("points").withIndex("by_creation_time").first();
+	const retained = now - POINT_LIFETIME_MS;
+	return Math.max(FIRST_INSIGHT_START, Math.min(earliest?._creationTime ?? retained, retained));
+}
+
 async function prikkRowsSince(ctx: QueryCtx, measuredFrom: number) {
-	const points = await ctx.db
-		.query("points")
-		.withIndex("by_creation_time", (q) => q.gte("_creationTime", measuredFrom))
-		.take(MAX_PRIKKER);
-	const studentIds = [...new Set(points.filter(isActivePrikk).map((point) => point.studentId))];
+	const points = (
+		await ctx.db
+			.query("points")
+			.withIndex("by_creation_time", (q) => q.gte("_creationTime", measuredFrom))
+			.take(MAX_PRIKKER)
+	).filter((point) => !isRevokedPoint(point));
+	const studentIds = [...new Set(points.map((point) => point.studentId))];
 	const owners = new Map(
 		(await Promise.all(studentIds.map((id) => ctx.db.get(id)))).flatMap((student) =>
 			student ? [[student._id, student.userId] as const] : [],
 		),
 	);
-	return points.filter(isActivePrikk).flatMap((point) => {
+	return points.flatMap((point) => {
 		const userId = owners.get(point.studentId);
-		return userId
-			? [{ userId: userId as string, at: point._creationTime, severity: point.severity }]
-			: [];
+		return userId ? [{ userId, at: point._creationTime, severity: point.severity }] : [];
 	});
 }
 
@@ -409,10 +414,10 @@ export const students = query({
 		const openEvents = await openSemesterRegistrants(ctx, open, now);
 		const directory = await studentDirectory(ctx, now);
 		const registered = new Set(openEvents.flatMap(({ registrants: ids }) => ids));
-		const measuredFrom = prikkerMeasuredFrom(now, POINT_LIFETIME_MS, FIRST_INSIGHT_START);
+		const measuredFrom = await prikkerMeasuredFrom(ctx, now);
 		const prikkRows = await prikkRowsSince(ctx, measuredFrom);
 		const registrantSets = new Map(
-			[...registrants].map(([code, lists]) => [code, new Set(lists.flat() as string[])]),
+			[...registrants].map(([code, lists]) => [code, new Set<string>(lists.flat())]),
 		);
 		const prikkBySemester = prikkerBySemester(prikkRows, (code) => registrantSets.get(code));
 		const openCode = semesterCode(open);
@@ -510,7 +515,7 @@ export const students = query({
 			}
 			return groups;
 		};
-		const productOf = new Map(held.map((event) => [event._id as string, event.product?.name]));
+		const productOf = new Map(held.map((event) => [event._id, event.product?.name]));
 		const byProduct = new Map<string, { code: string; product: string; ratings: number[] }>();
 		for (const report of reports) {
 			const semester = insightSemesterOf(report.eventStart);
@@ -531,10 +536,9 @@ export const students = query({
 			participation,
 			lastYear,
 			prikker: {
-				measuredFrom,
 				semesters: prikkSemesters,
 				earlier: prikkerMeasured(openCode)
-					? earlierPrikkSplit(prikkRows, open, openRegistrants)
+					? { ...earlierPrikkSplit(prikkRows, open, openRegistrants), measuredFrom }
 					: null,
 			},
 			satisfactionByProduct: [...byProduct.values()],
@@ -621,9 +625,7 @@ export const companies = query({
 		const lastEvent = new Map<string, number>();
 		for (const row of rows)
 			lastEvent.set(row.companyId, Math.max(lastEvent.get(row.companyId) ?? 0, row.start));
-		const eventCompany = new Map(
-			held.map((event) => [event._id as string, event.hostingCompany as string]),
-		);
+		const eventCompany = new Map(held.map((event) => [event._id, event.hostingCompany]));
 		const wantToWork = new Map<string, { yes: number; answers: number }>();
 		const satisfaction = new Map<string, number[]>();
 		for (const report of await reportRows(ctx, now)) {
@@ -676,10 +678,10 @@ export const companies = query({
 		}
 
 		const candidates = [];
-		for (const companyId of new Set(rows.map((row) => row.companyId))) {
-			const state = status.get(companyId as Id<"companies">) ?? "none";
+		for (const companyId of new Set(held.map((event) => event.hostingCompany))) {
+			const state = status.get(companyId) ?? "none";
 			if (state === "confirmed") continue;
-			const company = await ctx.db.get(companyId as Id<"companies">);
+			const company = await ctx.db.get(companyId);
 			if (!company || company.mainSponsor) continue;
 			const listings = (
 				await ctx.db
@@ -727,11 +729,12 @@ async function semesterPlanDemand(ctx: QueryCtx, now: number) {
 			)
 			.first();
 		if (!found) continue;
-		const applications = await applicationsFor(ctx, found._id);
 		const dates = await ctx.db
 			.query("semesterDates")
 			.withIndex("by_semesterId_and_date", (q) => q.eq("semesterId", found._id))
 			.take(MAX_APPLICATIONS);
+		if (dates.length === 0) continue;
+		const applications = await applicationsFor(ctx, found._id);
 		plan.push({
 			code: semesterCode(semester),
 			applications: applications.length,

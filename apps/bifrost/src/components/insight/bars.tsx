@@ -1,6 +1,7 @@
 "use client";
 
 import type { BarRow } from "@workspace/shared/insight";
+import { formatCount } from "@workspace/shared/products";
 import {
 	Select,
 	SelectContent,
@@ -11,7 +12,7 @@ import {
 import { cn } from "@workspace/ui/lib/utils";
 import type { CSSProperties, ReactNode } from "react";
 import { INSIGHT_ACCENT_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
-import { formatNumber, formatPercent } from "./format";
+import { formatShare } from "./format";
 import { DataTable, InsightPanel, type Legend } from "./insight-panel";
 import { TipMuted, TipSwatch, useTip } from "./tooltip";
 import { useIsPhone } from "./use-insight-params";
@@ -74,7 +75,7 @@ export function RowShell({
 	const tipProps = useTip();
 	return (
 		<div
-			className="hover:bg-muted focus:bg-muted grid cursor-default grid-cols-[minmax(0,190px)_1fr_76px] items-center gap-3 px-4 py-1.5 outline-none max-md:grid-cols-[minmax(0,1fr)_80px_60px] max-md:gap-2 max-md:px-3"
+			className="hover:bg-muted focus:bg-muted col-span-3 grid cursor-default grid-cols-subgrid items-center px-4 py-1.5 outline-none max-md:px-3"
 			{...tipProps(tip)}
 		>
 			<div>{label}</div>
@@ -85,7 +86,11 @@ export function RowShell({
 }
 
 export function Rows({ children }: Readonly<{ children: ReactNode }>) {
-	return <div className="pt-1 pb-2.5 [&:hover>div:not(:hover)]:opacity-45">{children}</div>;
+	return (
+		<div className="grid grid-cols-[minmax(0,190px)_1fr_minmax(76px,auto)] gap-x-3 pt-1 pb-2.5 max-md:grid-cols-[minmax(0,1fr)_80px_minmax(60px,auto)] max-md:gap-x-2 [&:hover>div:not(:hover)]:opacity-45">
+			{children}
+		</div>
+	);
 }
 
 export function BarRows({
@@ -93,7 +98,7 @@ export function BarRows({
 	average,
 	max = 1,
 	what,
-	format = formatPercent,
+	format = formatShare,
 	color,
 }: Readonly<{
 	rows: readonly BarRow[];
@@ -119,7 +124,7 @@ export function BarRows({
 								{row.value === null ? "Ikke målt" : format(row.value)} {what}
 							</div>
 							<TipMuted>
-								{row.seats === null ? "" : `${formatNumber(row.seats)} plasser, `}
+								{row.seats === null ? "" : `${formatCount(row.seats)} plasser, `}
 								{row.events} arrangementer
 							</TipMuted>
 							{average !== null && average !== undefined && (
@@ -145,7 +150,7 @@ export function BarRows({
 export function BarTable({
 	title,
 	rows,
-	format = formatPercent,
+	format = formatShare,
 	valueLabel = "Andel",
 }: Readonly<{
 	title: string;
@@ -165,7 +170,7 @@ export function BarTable({
 			rows={rows.map((row) => [
 				row.label,
 				row.value === null ? "Ikke målt" : format(row.value),
-				...(hasSeats ? [row.seats === null ? "" : formatNumber(row.seats)] : []),
+				...(hasSeats ? [row.seats === null ? "" : formatCount(row.seats)] : []),
 				row.events,
 			])}
 		/>
@@ -231,13 +236,13 @@ export function ReminderRows({ rows }: Readonly<{ rows: readonly BarRow[] }>) {
 					<RowShell
 						key={row.label}
 						label={row.label}
-						value={formatPercent(attended)}
+						value={formatShare(attended)}
 						tip={
 							<div>
 								<b className="font-semibold">{row.label}</b>
 								<div>
 									<TipSwatch color={PRIMARY_SERIES_COLOR} />
-									{formatPercent(attended)} møtte opp av dem som beholdt plassen
+									{formatShare(attended)} møtte opp av dem som beholdt plassen
 								</div>
 								<div>
 									{row.cancelled === null ? (
@@ -245,11 +250,11 @@ export function ReminderRows({ rows }: Readonly<{ rows: readonly BarRow[] }>) {
 									) : (
 										<>
 											<TipSwatch color={INSIGHT_ACCENT_COLOR} />
-											{formatPercent(left)} meldte seg av etterpå
+											{formatShare(left)} meldte seg av etterpå
 										</>
 									)}
 								</div>
-								<TipMuted>{formatNumber(row.seats ?? 0)} hadde plass 2 dager før</TipMuted>
+								<TipMuted>{formatCount(row.seats ?? 0)} hadde plass 2 dager før</TipMuted>
 							</div>
 						}
 					>
@@ -283,11 +288,11 @@ export function ReminderTable({ rows }: Readonly<{ rows: readonly BarRow[] }>) {
 			]}
 			rows={rows.map((row) => [
 				row.label,
-				row.value === null ? "Ikke målt" : formatPercent(row.value),
+				row.value === null ? "Ikke målt" : formatShare(row.value),
 				row.cancelled === null || row.cancelled === undefined
 					? "Ikke målt"
-					: formatPercent(row.cancelled),
-				formatNumber(row.seats ?? 0),
+					: formatShare(row.cancelled),
+				formatCount(row.seats ?? 0),
 				row.events,
 			])}
 		/>
@@ -338,7 +343,7 @@ export function Breakdowns({
 		);
 	}
 	return (
-		<div className={cn("grid grid-cols-2 gap-4")}>
+		<div className="columns-2 gap-4 [&>*]:mb-4 [&>*]:break-inside-avoid">
 			{present.map((item) => (
 				<InsightPanel
 					key={item.key}

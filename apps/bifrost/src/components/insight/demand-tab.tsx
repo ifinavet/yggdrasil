@@ -24,6 +24,7 @@ import {
 	WEEK_LABELS,
 	weekBucketOf,
 } from "@workspace/shared/insight";
+import { formatCount } from "@workspace/shared/products";
 import {
 	INSIGHT_ACCENT_COLOR,
 	INSIGHT_LIGHT_COLOR,
@@ -32,7 +33,7 @@ import {
 } from "@/components/common/chart-colors";
 import { type Breakdown, Breakdowns, barBreakdown, RowShell, Rows, Track } from "./bars";
 import { FilterSelect } from "./filter-select";
-import { axisRange, formatHours, formatNumber, niceCeiling, percentValues } from "./format";
+import { axisRange, formatHours, niceCeiling, percentValues } from "./format";
 import { trendColumns, useInsight } from "./insight-context";
 import { DataTable } from "./insight-panel";
 import { useSeasonActs } from "./season-acts";
@@ -62,17 +63,17 @@ function CapacityRows({ rows }: Readonly<{ rows: readonly CapacityRow[] }>) {
 				<RowShell
 					key={row.label}
 					label={row.label}
-					value={`${row.unused - row.queue > 0 ? "+" : ""}${formatNumber(row.unused - row.queue)}`}
+					value={`${row.unused - row.queue > 0 ? "+" : ""}${formatCount(row.unused - row.queue)} plasser`}
 					tip={
 						<div>
 							<b className="font-semibold">{row.label}</b>
 							<div>
 								<TipSwatch color={INSIGHT_LIGHT_COLOR} />
-								{formatNumber(row.unused)} ledige plasser
+								{formatCount(row.unused)} ledige plasser
 							</div>
 							<div>
 								<TipSwatch color={INSIGHT_ACCENT_COLOR} />
-								{formatNumber(row.queue)} på venteliste eller med ubesvart tilbud
+								{formatCount(row.queue)} på venteliste eller med ubesvart tilbud
 							</div>
 						</div>
 					}
@@ -156,7 +157,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 			averageName: "Median",
 			max: Math.max(1, ...fillBars.map((row) => row.value ?? 0)) * 1.15,
 			what: "til fullt",
-			format: (value) => `${formatNumber(value)} t`,
+			format: (value) => `${formatCount(value)} t`,
 			valueLabel: "Median",
 		}),
 		barBreakdown(
@@ -216,8 +217,8 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 							]}
 							rows={capacityBy.map((row) => [
 								row.label,
-								formatNumber(row.unused),
-								formatNumber(row.queue),
+								formatCount(row.unused),
+								formatCount(row.queue),
 							])}
 						/>
 					),
@@ -300,7 +301,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 					bases,
 				}}
 				max={capacityMax}
-				format={formatNumber}
+				format={formatCount}
 				selectedCode={scope === "all" ? null : semesterCode(scope)}
 				season={season}
 				height={190}
@@ -334,7 +335,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 					}}
 					max={fillMax}
 					format={formatHours}
-					tickFormat={(value) => `${formatNumber(value)} t`}
+					tickFormat={(value) => `${formatCount(value)} t`}
 					selectedCode={scope === "all" ? null : semesterCode(scope)}
 					season={season}
 					half
@@ -374,7 +375,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 							: null,
 					}}
 					max={offersMax}
-					format={formatNumber}
+					format={formatCount}
 					selectedCode={scope === "all" ? null : semesterCode(scope)}
 					season={season}
 					half

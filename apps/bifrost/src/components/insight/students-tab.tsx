@@ -2,12 +2,13 @@
 
 import type { api } from "@workspace/backend/convex/api";
 import { ratio, sameSemester, semesterCode, semesterName } from "@workspace/shared/insight";
+import { formatCount } from "@workspace/shared/products";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import type { FunctionReturnType } from "convex/server";
 import { INSIGHT_LIGHT_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
 import { type Breakdown, Breakdowns, RowShell, Rows, Track } from "./bars";
 import { FilterSelect } from "./filter-select";
-import { formatNumber, formatPercent, formatRating, niceCeiling } from "./format";
+import { formatRating, formatShare, niceCeiling, percentCeiling } from "./format";
 import { trendColumns, useInsight } from "./insight-context";
 import { DataTable } from "./insight-panel";
 import { useSeasonActs } from "./season-acts";
@@ -78,7 +79,7 @@ function DistSegment({
 				<div>
 					<b className="font-semibold">Svarte {index + 1}</b>
 					<div>
-						{count} av {formatNumber(total)} svar, {formatPercent(count / total)}
+						{count} av {formatCount(total)} svar, {formatShare(count / total)}
 					</div>
 				</div>,
 			)}
@@ -193,7 +194,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 		],
 		bases: columns.map((column) => {
 			const entry = feedbackByCode.get(column.code);
-			return entry && entry.workAnswers > 0 ? `${formatNumber(entry.workAnswers)} svar` : null;
+			return entry && entry.workAnswers > 0 ? `${formatCount(entry.workAnswers)} svar` : null;
 		}),
 		lastYear:
 			workShare(data.feedbackLastYear ?? undefined) === null
@@ -223,7 +224,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 			const answers = entry.ratings.reduce((total, count) => total + count, 0);
 			return answers === 0
 				? null
-				: `${formatNumber(answers)} svar fra ${entry.events} arrangementer`;
+				: `${formatCount(answers)} svar fra ${entry.events} arrangementer`;
 		}),
 		lastYear:
 			data.feedbackLastYear && averageRating(data.feedbackLastYear.ratings) !== null
@@ -301,7 +302,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 						<RowShell
 							key={label}
 							label={label}
-							value={formatPercent(ratio(count, base) ?? 0)}
+							value={formatShare(ratio(count, base) ?? 0)}
 							tip={
 								<div>
 									<b className="font-semibold">{label}</b>
@@ -327,7 +328,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 					]}
 					rows={list.map(([label, { count, base }]) => [
 						label,
-						formatPercent(ratio(count, base) ?? 0),
+						formatShare(ratio(count, base) ?? 0),
 						count,
 						base,
 					])}
@@ -402,7 +403,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 									<RowShell
 										key={label}
 										label={label}
-										value={formatPercent(count / total)}
+										value={formatShare(count / total)}
 										tip={
 											<div>
 												<b className="font-semibold">{label}</b>
@@ -411,7 +412,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 												</div>
 												<TipMuted>
 													Prikker siden{" "}
-													{formatOsloDate(data.prikker.measuredFrom, DATE_PATTERNS.numericDate)}
+													{formatOsloDate(earlierPrikk.measuredFrom, DATE_PATTERNS.numericDate)}
 												</TipMuted>
 											</div>
 										}
@@ -428,7 +429,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 									{ label: "Andel", right: true },
 									{ label: "Studenter", right: true },
 								]}
-								rows={rows.map(([label, count]) => [label, formatPercent(count / total), count])}
+								rows={rows.map(([label, count]) => [label, formatShare(count / total), count])}
 							/>
 						),
 					};
@@ -476,15 +477,15 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 									<RowShell
 										key={label}
 										label={label}
-										value={formatPercent(current)}
+										value={formatShare(current)}
 										tip={
 											<div>
 												<b className="font-semibold">{label}</b>
 												<div>
-													{nowName}: {formatPercent(current)} av {formatNumber(now.answered)} svar
+													{nowName}: {formatShare(current)} av {formatCount(now.answered)} svar
 												</div>
 												<div>
-													{beforeName}: {earlier === null ? "Ikke målt" : formatPercent(earlier)}
+													{beforeName}: {earlier === null ? "Ikke målt" : formatShare(earlier)}
 												</div>
 												<TipMuted>Hver kan velge flere</TipMuted>
 											</div>
@@ -508,9 +509,9 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 							]}
 							rows={channelLabels.map((label) => [
 								label,
-								formatPercent(ratio(now.counts.get(label) ?? 0, now.answered) ?? 0),
+								formatShare(ratio(now.counts.get(label) ?? 0, now.answered) ?? 0),
 								before.answered > 0
-									? formatPercent(ratio(before.counts.get(label) ?? 0, before.answered) ?? 0)
+									? formatShare(ratio(before.counts.get(label) ?? 0, before.answered) ?? 0)
 									: "Ikke målt",
 							])}
 						/>
@@ -560,7 +561,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 							rows={ratings.map((count, index) => [
 								index + 1,
 								count,
-								formatPercent(
+								formatShare(
 									ratio(
 										count,
 										ratings.reduce((a, b) => a + b, 0),
@@ -607,7 +608,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 										<div>
 											<b className="font-semibold">{row.product}</b>
 											<div>{formatRating(row.average)} av 5</div>
-											<TipMuted>{formatNumber(row.answers)} svar</TipMuted>
+											<TipMuted>{formatCount(row.answers)} svar</TipMuted>
 										</div>
 									}
 								>
@@ -626,7 +627,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 							rows={productSatisfaction.map((row) => [
 								row.product,
 								formatRating(row.average),
-								formatNumber(row.answers),
+								formatCount(row.answers),
 							])}
 						/>
 					),
@@ -683,7 +684,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 						) * 1.1,
 						100,
 					)}
-					format={formatNumber}
+					format={formatCount}
 					selectedCode={scope === "all" ? null : semesterCode(scope)}
 					season={season}
 					half
@@ -703,7 +704,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 						) * 1.1,
 						100,
 					)}
-					format={formatNumber}
+					format={formatCount}
 					selectedCode={scope === "all" ? null : semesterCode(scope)}
 					season={season}
 					half
@@ -713,10 +714,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 					title="Andel som meldte seg på mer enn ett arrangement"
 					data={repeat}
 					min={0}
-					max={niceCeiling(
-						Math.max(10, ...(repeat.series[0]?.values ?? []).map((value) => value ?? 0)) + 5,
-						10,
-					)}
+					max={percentCeiling(repeat.series[0]?.values ?? [])}
 					format={(value) => `${Math.round(value)} %`}
 					selectedCode={scope === "all" ? null : semesterCode(scope)}
 					season={season}
@@ -731,7 +729,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 						Math.max(1, ...(prikkTrend.series[0]?.values ?? []).map((value) => value ?? 0)) * 1.1,
 						10,
 					)}
-					format={formatNumber}
+					format={formatCount}
 					selectedCode={scope === "all" ? null : semesterCode(scope)}
 					season={season}
 					half
@@ -740,10 +738,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 					title="Andel påmeldte som fikk prikk"
 					data={prikkShare}
 					min={0}
-					max={niceCeiling(
-						Math.max(10, ...(prikkShare.series[0]?.values ?? []).map((value) => value ?? 0)) + 5,
-						10,
-					)}
+					max={percentCeiling(prikkShare.series[0]?.values ?? [])}
 					format={(value) => `${Math.round(value)} %`}
 					selectedCode={scope === "all" ? null : semesterCode(scope)}
 					season={season}

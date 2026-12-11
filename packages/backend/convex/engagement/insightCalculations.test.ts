@@ -1,3 +1,4 @@
+import { isRevokedPoint } from "@workspace/shared/constants";
 import {
 	attendanceByEventBucket,
 	attendanceOf,
@@ -17,7 +18,6 @@ import {
 	gotSeatBars,
 	type InsightEvent,
 	insightSemesters,
-	isActivePrikk,
 	isPrikkSemesterMeasured,
 	lastYearValue,
 	leadBars,
@@ -27,7 +27,6 @@ import {
 	outcomeOf,
 	parseSemesterCode,
 	prikkerBySemester,
-	prikkerMeasuredFrom,
 	productBuckets,
 	reminderBars,
 	repeatNoShows,
@@ -449,10 +448,11 @@ describe("prikker", () => {
 	const spring = eventSemesterRange("vår", 2026);
 	const row = (userId: string, at: number, severity = 1) => ({ userId, at, severity });
 
-	it("counts a prikk with no removedAt and drops a removed one", () => {
-		expect(isActivePrikk({ reason: "x" })).toBe(true);
-		expect(isActivePrikk({ removedAt: null })).toBe(true);
-		expect(isActivePrikk({ removedAt: 5 })).toBe(false);
+	it("keeps expired prikker in history and drops revoked ones", () => {
+		expect(isRevokedPoint({})).toBe(false);
+		expect(isRevokedPoint({ removalReason: "expired" })).toBe(false);
+		expect(isRevokedPoint({ removalReason: "removed_by_admin" })).toBe(true);
+		expect(isRevokedPoint({ removalReason: "attendance_corrected" })).toBe(true);
 	});
 
 	it("sums severity per semester and counts registered students with a prikk once", () => {
@@ -470,11 +470,10 @@ describe("prikker", () => {
 		expect(bySemester.get("V26")).toEqual({ code: "V26", prikker: 1, studentsWithPrikk: 1 });
 	});
 
-	it("measures only semesters that start inside the retained window", () => {
-		const measuredFrom = prikkerMeasuredFrom(autumn.start + 100 * DAY_MS, 180 * DAY_MS, 0);
+	it("measures only semesters that start after the earliest stored prikk", () => {
+		const measuredFrom = spring.start + DAY_MS;
 		expect(isPrikkSemesterMeasured({ semester: "høst", year: 2026 }, measuredFrom)).toBe(true);
 		expect(isPrikkSemesterMeasured({ semester: "vår", year: 2026 }, measuredFrom)).toBe(false);
-		expect(prikkerMeasuredFrom(10, 100, 50)).toBe(50);
 	});
 
 	it("splits students with a prikk into earlier and first", () => {

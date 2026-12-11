@@ -26,6 +26,7 @@ import {
 	WEEK_LABELS,
 	weekBucketOf,
 } from "@workspace/shared/insight";
+import { formatCount } from "@workspace/shared/products";
 import { useQuery } from "convex/react";
 import Link from "next/link";
 import {
@@ -47,7 +48,7 @@ import {
 	thicknessLegend,
 } from "./bars";
 import { FilterSelect } from "./filter-select";
-import { formatNumber, formatPercent } from "./format";
+import { formatShare } from "./format";
 import { trendColumns, useInsight } from "./insight-context";
 import { useSeasonActs } from "./season-acts";
 import { TipMuted } from "./tooltip";
@@ -78,18 +79,18 @@ function RepeatRows({ repeat, repeaters }: Readonly<{ repeat: number; repeaters:
 				{
 					label: "«Ikke møtt»",
 					value: repeat,
-					tip: `${formatPercent(repeat)} av «Ikke møtt» gjaldt studenter som også hadde «Ikke møtt» tidligere i semesteret`,
+					tip: `${formatShare(repeat)} av «Ikke møtt» gjaldt studenter som også hadde «Ikke møtt» tidligere i semesteret`,
 				},
 				{
 					label: "Alle plasser",
 					value: repeaters,
-					tip: `${formatPercent(repeaters)} av alle plasser gikk til de samme studentene`,
+					tip: `${formatShare(repeaters)} av alle plasser gikk til de samme studentene`,
 				},
 			].map((row) => (
 				<RowShell
 					key={row.label}
 					label={row.label}
-					value={formatPercent(row.value)}
+					value={formatShare(row.value)}
 					tip={<TipMuted>{row.tip}</TipMuted>}
 				>
 					<Track width={row.value} height={14} color={INSIGHT_ACCENT_COLOR} />
@@ -141,13 +142,11 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 				),
 			},
 		],
-		topLabels: outcomes.map(({ value }) =>
-			value.rate === null ? null : formatPercent(value.rate),
-		),
+		topLabels: outcomes.map(({ value }) => (value.rate === null ? null : formatShare(value.rate))),
 		bases: outcomes.map(({ value }) =>
 			value.held === 0
 				? null
-				: `${value.eligible} av ${value.held} arrangementer med fullt registrert oppmøte, ${formatNumber(value.seats)} plasser`,
+				: `${value.eligible} av ${value.held} arrangementer med fullt registrert oppmøte, ${formatCount(value.seats)} plasser`,
 		),
 		lastYear:
 			lastYear === null || lastYear.value.seats === 0

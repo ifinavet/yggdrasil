@@ -68,7 +68,8 @@ export function TrendSvg({
 }: TrendOptions & { data: TrendData }) {
 	const phone = useIsPhone();
 	const tip = useTip();
-	const top = data.topLabels ? TOP_WITH_LABELS : TOP;
+	const topLabels = phone ? undefined : data.topLabels;
+	const top = topLabels ? TOP_WITH_LABELS : TOP;
 	const patternId = useId().replaceAll(":", "");
 	const [hovered, setHovered] = useState<number | null>(null);
 
@@ -279,9 +280,9 @@ export function TrendSvg({
 						pointerEvents="none"
 					/>
 				)}
-				{data.topLabels &&
+				{topLabels &&
 					visible.map(({ column, index }, position) => {
-						const label = data.topLabels?.[index];
+						const label = topLabels[index];
 						if (!label) return null;
 						return (
 							<text
@@ -296,7 +297,7 @@ export function TrendSvg({
 							</text>
 						);
 					})}
-				{focusPosition >= 0 && data.series.length === 1 && !data.topLabels && (
+				{focusPosition >= 0 && data.series.length === 1 && !topLabels && (
 					<FocusValue
 						data={data}
 						kind={kind}

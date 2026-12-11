@@ -8,6 +8,7 @@ import {
 	semesterCode,
 	semesterName,
 } from "@workspace/shared/insight";
+import { formatCount, formatNokFromOre } from "@workspace/shared/products";
 import { eventSemesterOf } from "@workspace/shared/time";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
@@ -18,7 +19,7 @@ import {
 	PRODUCT_COLORS,
 } from "@/components/common/chart-colors";
 import { type Breakdown, Breakdowns, RowShell, Rows } from "./bars";
-import { formatKroner, formatNumber, niceCeiling } from "./format";
+import { niceCeiling } from "./format";
 import { trendColumns, useInsight } from "./insight-context";
 import { DataTable, type Legend } from "./insight-panel";
 import { useSeasonActs } from "./season-acts";
@@ -45,7 +46,7 @@ function byProduct(rows: readonly SaleRow[]) {
 }
 
 function signed(ore: number) {
-	return `${ore > 0 ? "+" : ore < 0 ? "−" : ""}${formatKroner(Math.abs(ore))}`;
+	return `${ore > 0 ? "+" : ore < 0 ? "−" : ""}${formatNokFromOre(Math.abs(ore))}`;
 }
 
 function Budget({ budget }: Readonly<{ budget: RevenueData["budget"] }>) {
@@ -54,7 +55,9 @@ function Budget({ budget }: Readonly<{ budget: RevenueData["budget"] }>) {
 	const total = budget.confirmedOre + budget.offerHighOre;
 	const scale = (ore: number) => `${(ore / Math.max(1, total)) * 100}%`;
 	const range = (low: number, upper: number) =>
-		low === upper ? formatKroner(low) : `${formatKroner(low)} til ${formatKroner(upper)}`;
+		low === upper
+			? formatNokFromOre(low)
+			: `${formatNokFromOre(low)} til ${formatNokFromOre(upper)}`;
 	return (
 		<div className="px-4 pt-3.5 pb-4.5">
 			<div className="flex h-5.5 gap-0.5">
@@ -63,7 +66,7 @@ function Budget({ budget }: Readonly<{ budget: RevenueData["budget"] }>) {
 					style={{ width: scale(budget.confirmedOre), background: PRIMARY_SERIES_COLOR }}
 					{...tip(
 						<div>
-							<b className="font-semibold">Bekreftet: {formatKroner(budget.confirmedOre)}</b>
+							<b className="font-semibold">Bekreftet: {formatNokFromOre(budget.confirmedOre)}</b>
 							<div>
 								{budget.confirmedEvents} arrangementer og {budget.confirmedListings}{" "}
 								stillingsannonser
@@ -77,7 +80,7 @@ function Budget({ budget }: Readonly<{ budget: RevenueData["budget"] }>) {
 					{...tip(
 						<div>
 							<b className="font-semibold">
-								Tilbud uten svar: minst {formatKroner(budget.offerLowOre)}
+								Tilbud uten svar: minst {formatNokFromOre(budget.offerLowOre)}
 							</b>
 							<div>
 								{budget.offers} tilbud på datoer som fortsatt er ledige, til dagens listepris
@@ -94,7 +97,7 @@ function Budget({ budget }: Readonly<{ budget: RevenueData["budget"] }>) {
 						}}
 						{...tip(
 							<div>
-								<b className="font-semibold">Opptil {formatKroner(high)} til</b>
+								<b className="font-semibold">Opptil {formatNokFromOre(high)} til</b>
 								<div>Tilbud med ulik pris konkurrerer om {budget.competingDates.join(", ")}</div>
 							</div>,
 						)}
@@ -102,7 +105,7 @@ function Budget({ budget }: Readonly<{ budget: RevenueData["budget"] }>) {
 				)}
 			</div>
 			<div className="mt-2 flex justify-between gap-3 tabular-nums">
-				<span>{formatKroner(budget.confirmedOre)}</span>
+				<span>{formatNokFromOre(budget.confirmedOre)}</span>
 				<span>+{range(budget.offerLowOre, budget.offerHighOre)}</span>
 				<b className="ml-auto font-semibold">
 					{range(
@@ -127,7 +130,7 @@ function Invoiced({ invoiced }: Readonly<{ invoiced: RevenueData["invoiced"] }>)
 					style={{ width: scale(invoiced.sentOre), background: PRIMARY_SERIES_COLOR }}
 					{...tip(
 						<div>
-							<b className="font-semibold">Fakturert: {formatKroner(invoiced.sentOre)}</b>
+							<b className="font-semibold">Fakturert: {formatNokFromOre(invoiced.sentOre)}</b>
 							<div>{invoiced.sent} fakturaer</div>
 						</div>,
 					)}
@@ -137,15 +140,17 @@ function Invoiced({ invoiced }: Readonly<{ invoiced: RevenueData["invoiced"] }>)
 					style={{ width: scale(invoiced.pendingOre), background: INSIGHT_ACCENT_COLOR }}
 					{...tip(
 						<div>
-							<b className="font-semibold">Ikke fakturert: {formatKroner(invoiced.pendingOre)}</b>
+							<b className="font-semibold">
+								Ikke fakturert: {formatNokFromOre(invoiced.pendingOre)}
+							</b>
 							<div>{invoiced.pending} fakturaer</div>
 						</div>,
 					)}
 				/>
 			</div>
 			<div className="mt-2 flex justify-between gap-3 tabular-nums">
-				<span>{formatKroner(invoiced.sentOre)}</span>
-				<span>{formatKroner(invoiced.pendingOre)}</span>
+				<span>{formatNokFromOre(invoiced.sentOre)}</span>
+				<span>{formatNokFromOre(invoiced.pendingOre)}</span>
 			</div>
 		</div>
 	);
@@ -185,7 +190,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 			color: productColor(name),
 			values: columns.map((column) => (perProduct.get(`${column.code}|${name}`) ?? 0) / 100),
 		})),
-		topLabels: totals.map((total) => (total === 0 ? null : `${formatNumber(total / 1000)} k`)),
+		topLabels: totals.map((total) => (total === 0 ? null : formatCount(total))),
 		lastYear:
 			lastYearOre === null
 				? null
@@ -272,11 +277,10 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 								<RowShell
 									key={row.product}
 									label={row.product}
-									value={`${row.change >= 0 ? "+" : "−"}${formatNumber(Math.abs(row.change) / 100 / 1000)} k`}
+									value={signed(row.change)}
 									tip={
 										<div>
 											<b className="font-semibold">{row.product}</b>
-											<div>{signed(row.change)}</div>
 											<TipMuted>
 												{row.current} mot {row.earlier} solgt
 											</TipMuted>
@@ -309,7 +313,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 								[
 									"Sum",
 									signed(totalOf(currentRows) - totalOf(previousRows)),
-									`${formatKroner(totalOf(previousRows))} mot ${formatKroner(totalOf(currentRows))}`,
+									`${formatNokFromOre(totalOf(previousRows))} mot ${formatNokFromOre(totalOf(currentRows))}`,
 								],
 							]}
 						/>
@@ -337,9 +341,9 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 								{ label: "Beløp", right: true },
 							]}
 							rows={[
-								["Fakturert", invoiced.sent, formatKroner(invoiced.sentOre)],
-								["Ikke fakturert", invoiced.pending, formatKroner(invoiced.pendingOre)],
-								["Sammen", invoiced.sent + invoiced.pending, formatKroner(invoicedTotal)],
+								["Fakturert", invoiced.sent, formatNokFromOre(invoiced.sentOre)],
+								["Ikke fakturert", invoiced.pending, formatNokFromOre(invoiced.pendingOre)],
+								["Sammen", invoiced.sent + invoiced.pending, formatNokFromOre(invoicedTotal)],
 							]}
 						/>
 					),
@@ -379,16 +383,16 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 					<DataTable
 						head={[{ label: "Grunnlag" }, { label: "Verdi", right: true }]}
 						rows={[
-							["Bekreftet", formatKroner(budget.confirmedOre)],
+							["Bekreftet", formatNokFromOre(budget.confirmedOre)],
 							[
 								"Tilbud uten svar på ledige datoer",
 								budget.offerLowOre === budget.offerHighOre
-									? formatKroner(budget.offerLowOre)
-									: `${formatKroner(budget.offerLowOre)} til ${formatKroner(budget.offerHighOre)}`,
+									? formatNokFromOre(budget.offerLowOre)
+									: `${formatNokFromOre(budget.offerLowOre)} til ${formatNokFromOre(budget.offerHighOre)}`,
 							],
 							[
 								"Samlet",
-								`${formatKroner(budget.confirmedOre + budget.offerLowOre)} til ${formatKroner(budget.confirmedOre + budget.offerHighOre)}`,
+								`${formatNokFromOre(budget.confirmedOre + budget.offerLowOre)} til ${formatNokFromOre(budget.confirmedOre + budget.offerHighOre)}`,
 							],
 						]}
 					/>
@@ -404,8 +408,8 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 				stacked
 				data={trend}
 				max={niceCeiling(Math.max(1, ...totals, trend.lastYear?.value ?? 0) * 1.15, 50_000)}
-				format={(value) => `${formatNumber(value)} kr`}
-				tickFormat={(value) => (value === 0 ? "0" : `${formatNumber(value / 1000)} 000`)}
+				format={(value) => `${formatCount(value)} kr`}
+				tickFormat={(value) => (value === 0 ? "0" : `${formatCount(value / 1000)} 000`)}
 				selectedCode={scope === "all" ? null : semesterCode(scope)}
 				season={season}
 				height={220}
@@ -432,8 +436,8 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 						) * 1.15,
 						10_000,
 					)}
-					format={(value) => `${formatNumber(value)} kr`}
-					tickFormat={(value) => (value === 0 ? "0" : `${formatNumber(value / 1000)} 000`)}
+					format={(value) => `${formatCount(value)} kr`}
+					tickFormat={(value) => (value === 0 ? "0" : `${formatCount(value / 1000)} 000`)}
 					selectedCode={scope === "all" ? null : semesterCode(scope)}
 					season={season}
 					half
@@ -444,7 +448,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 					kind="bar"
 					data={listingTrend}
 					max={niceCeiling(Math.max(1, ...listings, lastYearListings) * 1.2, 4)}
-					format={formatNumber}
+					format={formatCount}
 					selectedCode={scope === "all" ? null : semesterCode(scope)}
 					season={season}
 					half

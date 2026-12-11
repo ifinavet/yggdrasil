@@ -1,4 +1,5 @@
 import { STUDY_PROGRAMS } from "@workspace/shared/constants";
+import { addResponseToReport, createReportQuestions } from "@workspace/shared/feedback/report";
 import {
 	FIRST_INSIGHT_START,
 	INVOICES_FROM,
@@ -25,6 +26,7 @@ import {
 	type MutationCtx,
 } from "../_generated/server";
 import { builtInFoodItemId } from "../events/food";
+import { defaultFeedbackFields } from "../feedback/defaultFields";
 import { logoSvg, randomTools, requireLocal, seededRandom } from "../products/localSeed";
 import { snapshotOf } from "../products/sales";
 import { SEED_PRODUCT_NAMES, seedProductsIfEmpty } from "../products/seed";
@@ -186,58 +188,52 @@ export const seedLocalEngagement = internalAction({
 			now,
 		});
 		await ctx.runMutation(internal.engagement.localSeed.insertNextSemesterPlan, { now });
+		await ctx.runMutation(internal.engagement.localSeed.insertSalesAndPrikker, { now });
 		await refreshSeededStats(ctx, now);
 		const alerts: number = await ctx.runMutation(internal.engagement.alerts.detectAlerts, {});
 		return { events, alerts };
 	},
 });
 
-const TRIM_BATCH = 400;
-
-export const trimLogBeforeStart = internalMutation({
-	args: {},
-	handler: async (ctx) => {
-		requireLocal();
-		const rows = await ctx.db
-			.query("registrationLog")
-			.withIndex("by_at", (q) => q.lt("at", REGISTRATION_LOG_FROM))
-			.take(TRIM_BATCH);
-		for (const row of rows) await ctx.db.delete(row._id);
-		return rows.length;
-	},
-});
-
-export const insertDepthExtras = internalMutation({
+export const insertSalesAndPrikker = internalMutation({
 	args: { now: v.number() },
 	handler: async (ctx, { now }) => {
 		requireLocal();
-		const random = randomTools(seededRandom(404));
-		const events = await ctx.db
-			.query("events")
-			.withIndex("by_eventStart", (q) =>
-				q.gte("eventStart", REGISTRATION_LOG_FROM).lte("eventStart", now),
-			)
-			.take(300);
-		for (const event of events) {
-			if (event.registrationOpens < REGISTRATION_LOG_FROM) continue;
-			const rows = await ctx.db
-				.query("registrations")
-				.withIndex("by_eventId", (q) => q.eq("eventId", event._id))
-				.take(120);
-			const people = rows.filter((row) => row.status === "registered").map((row) => row.userId);
-			const key = { eventId: event._id, eventStart: event.eventStart };
-			await insertOfferOutcomes(
-				ctx,
-				random,
-				{ ...key, registrationOpens: event.registrationOpens },
-				people.slice(0, random.between({ min: 0, max: 4 })),
-			);
-			await insertReminderDeliveries(ctx, random, key, people);
-		}
 		await insertSeedPrikker(ctx);
-		return await insertOpenSemesterInvoices(ctx, now);
+		await insertOpenSemesterInvoices(ctx, now);
+		await insertSoldListings(ctx, now);
 	},
 });
+
+async function insertSoldListings(ctx: MutationCtx, now: number) {
+	const product = await ctx.db
+		.query("products")
+		.withIndex("by_name", (q) => q.eq("name", SEED_PRODUCT_NAMES.jobListing))
+		.unique();
+	const companies = await ctx.db.query("companies").take(COMPANIES.length);
+	if (!product || companies.length === 0) return;
+	const random = randomTools(seededRandom(512));
+	for (const semester of insightSemesters(now)) {
+		const { start, end } = eventSemesterRange(semester.semester, semester.year);
+		const last = Math.min(end, now);
+		for (let index = random.between({ min: 2, max: 7 }); index > 0; index--) {
+			const company = random.pick(companies);
+			const publishedAt = start + Math.floor(random.next() * (last - start));
+			await ctx.db.insert("jobListings", {
+				title: `Sommerjobb hos ${company.name}`,
+				type: "Sommerjobb",
+				teaser: `${company.name} ser etter nye utviklere.`,
+				description: `Lokale testdata for ${company.name}.`,
+				applicationUrl: "https://example.com/soknad",
+				published: true,
+				company: company._id,
+				deadline: publishedAt + 30 * DAY_MS,
+				publishedAt,
+				product: snapshotOf(product),
+			});
+		}
+	}
+}
 
 async function insertSeedPrikker(ctx: MutationCtx) {
 	if (await ctx.db.query("points").first()) return;
@@ -273,15 +269,9 @@ async function insertOpenSemesterInvoices(ctx: MutationCtx, now: number) {
 			q.gte("eventStart", Math.max(start, INVOICES_FROM)).lte("eventStart", now),
 		)
 		.take(200);
-	let created = 0;
-	const regular = await ctx.db
-		.query("products")
-		.withIndex("by_name", (q) => q.eq("name", SEED_PRODUCT_NAMES.regularEvent))
-		.unique();
-	for (const event of events) {
-		if (event.externalEvent || !event.published || !regular) continue;
-		const product = event.product ?? snapshotOf(regular);
-		if (!event.product) await ctx.db.patch(event._id, { product });
+	for (const [index, event] of events.entries()) {
+		const product = event.product;
+		if (event.externalEvent || !event.published || !product?.unitPriceOre) continue;
 		const company = await ctx.db.get(event.hostingCompany);
 		const applicationId = await ctx.db.insert("companyApplications", {
 			semesterId,
@@ -309,7 +299,7 @@ async function insertOpenSemesterInvoices(ctx: MutationCtx, now: number) {
 			status: "confirmed",
 			eventId: event._id,
 		});
-		const sent = random01(created) < 0.65;
+		const sent = random01(index) < 0.65;
 		await ctx.db.insert("invoices", {
 			source: { kind: "companyApplication", applicationId },
 			sourceKey: `companyApplication:${applicationId}`,
@@ -317,31 +307,12 @@ async function insertOpenSemesterInvoices(ctx: MutationCtx, now: number) {
 			status: sent ? "sent" : "pending",
 			...(sent ? { sentAt: now } : {}),
 		});
-		created += 1;
 	}
-	return created;
 }
 
 function random01(index: number) {
 	return ((index * 7919) % 100) / 100;
 }
-
-export const reshapeLocalSeed = internalAction({
-	args: {},
-	handler: async (ctx) => {
-		requireLocal();
-		const now = Date.now();
-		while ((await ctx.runMutation(internal.engagement.localSeed.trimLogBeforeStart, {})) > 0) {}
-		const invoices: number = await ctx.runMutation(
-			internal.engagement.localSeed.insertDepthExtras,
-			{
-				now,
-			},
-		);
-		await refreshSeededStats(ctx, now);
-		return invoices;
-	},
-});
 
 const REFRESH_BATCH = 5;
 
@@ -386,7 +357,6 @@ export const insertNextSemesterPlan = internalMutation({
 			.withIndex("by_year_and_term", (q) => q.eq("year", target.year).eq("term", term))
 			.first();
 		if (existing) return 0;
-		await seedProductsIfEmpty(ctx);
 		const productId = async (name: string) => {
 			const product = await ctx.db
 				.query("products")
@@ -491,6 +461,7 @@ export const insertFoundation = internalMutation({
 			.withIndex("by_orgNumber", (q) => q.eq("orgNumber", FIRST_ORG_NUMBER))
 			.first();
 		if (alreadySeeded) return null;
+		await seedProductsIfEmpty(ctx);
 
 		const random = randomTools(seededRandom(314));
 		const companyIds: Id<"companies">[] = [];
@@ -551,8 +522,11 @@ export const insertFoundation = internalMutation({
 	},
 });
 
-async function eagernessByUser(ctx: MutationCtx, userIds: Id<"users">[]) {
+async function studentTraitsByUser(ctx: MutationCtx, userIds: Id<"users">[]) {
+	const current = eventSemesterOf(Date.now());
+	const currentAutumnYear = current.semester === "høst" ? current.year : current.year - 1;
 	const eagerness = new Map<Id<"users">, number>();
+	const enrolledFrom = new Map<Id<"users">, number>();
 	for (const userId of userIds) {
 		const student = await ctx.db
 			.query("students")
@@ -560,8 +534,10 @@ async function eagernessByUser(ctx: MutationCtx, userIds: Id<"users">[]) {
 			.first();
 		const weights = YEAR_WEIGHTS.find(({ year }) => year === student?.year);
 		eagerness.set(userId, weights?.eagerness ?? 1);
+		const startYear = currentAutumnYear - (student?.year ?? 1) + 1;
+		enrolledFrom.set(userId, eventSemesterRange("høst", startYear).start);
 	}
-	return eagerness;
+	return { eagerness, enrolledFrom };
 }
 
 const LOCAL_FOODS = ["pizza", "sushi", "burritos", "taco", "salad", null] as const;
@@ -580,9 +556,31 @@ type EventPlan = {
 	location?: string;
 };
 
+const EVENT_PRODUCT_ROTATION = [
+	SEED_PRODUCT_NAMES.regularEvent,
+	SEED_PRODUCT_NAMES.regularEvent,
+	SEED_PRODUCT_NAMES.academicEvent,
+	SEED_PRODUCT_NAMES.socialEvent,
+] as const;
+
+async function eventProductFor(ctx: MutationCtx, plan: EventPlan) {
+	const name =
+		plan.participationLimit > 40
+			? SEED_PRODUCT_NAMES.largeEvent
+			: (EVENT_PRODUCT_ROTATION[
+					Math.floor(plan.eventStart / DAY_MS) % EVENT_PRODUCT_ROTATION.length
+				] as string);
+	const product = await ctx.db
+		.query("products")
+		.withIndex("by_name", (q) => q.eq("name", name))
+		.unique();
+	return product ? snapshotOf(product) : undefined;
+}
+
 async function insertEvent(ctx: MutationCtx, companyIds: Id<"companies">[], plan: EventPlan) {
 	const company = COMPANIES[plan.companyIndex] as (typeof COMPANIES)[number];
 	return await ctx.db.insert("events", {
+		product: await eventProductFor(ctx, plan),
 		title: plan.title,
 		teaser: `Bli kjent med ${company.name}.`,
 		description: `Lokale testdata for ${company.name}.`,
@@ -714,6 +712,58 @@ async function insertReminderDeliveries(
 	}
 }
 
+const FEEDBACK_REPORTS_FROM = osloDateTimeToEpoch("2026-09-23", "00:00");
+const FEEDBACK_CHANNELS = defaultFeedbackFields.find((field) => field.key === "word_of_mouth")
+	?.options ?? ["Venner"];
+
+async function insertFeedbackReport(
+	ctx: MutationCtx,
+	random: Random,
+	event: {
+		eventId: Id<"events">;
+		eventStart: number;
+		title: string;
+		companyName: string;
+		respondents: number;
+		goodShare: number;
+	},
+) {
+	if (event.eventStart < FEEDBACK_REPORTS_FROM || event.respondents === 0) return;
+	const closesAt = event.eventStart + 7 * DAY_MS;
+	const campaignId = await ctx.db.insert("feedbackCampaigns", {
+		eventId: event.eventId,
+		status: "closed",
+		opensAt: event.eventStart + 2 * 60 * MINUTE_MS,
+		closesAt,
+		closedAt: closesAt,
+		generation: 1,
+	});
+	const questions = createReportQuestions(defaultFeedbackFields);
+	for (let index = 0; index < event.respondents; index++) {
+		const good = random.next() < event.goodShare;
+		addResponseToReport(questions, {
+			satisfaction: good ? random.pick([4, 5, 5]) : random.pick([2, 3, 3, 4]),
+			want_to_work: random.next() < (good ? 0.6 : 0.2) ? "ja" : "nei",
+			word_of_mouth: [random.pick(FEEDBACK_CHANNELS)],
+		});
+	}
+	await ctx.db.insert("feedbackReports", {
+		campaignId,
+		eventId: event.eventId,
+		eventTitle: event.title,
+		eventStart: event.eventStart,
+		companyName: event.companyName,
+		recipientEmail: "kontakt@example.test",
+		status: "approved",
+		questions,
+		totalResponses: event.respondents,
+		buildCursor: null,
+		revision: 1,
+		retentionAt: closesAt + 365 * DAY_MS,
+		readyAt: closesAt,
+	});
+}
+
 async function insertLateLeavers(
 	ctx: MutationCtx,
 	random: Random,
@@ -751,7 +801,7 @@ export const insertPastEvents = internalMutation({
 	handler: async (ctx, { companyIds, userIds, from, until, seed }) => {
 		requireLocal();
 		const random = randomTools(seededRandom(seed));
-		const eagerness = await eagernessByUser(ctx, userIds);
+		const { eagerness, enrolledFrom } = await studentTraitsByUser(ctx, userIds);
 		let events = 0;
 		for (let day = from; day < until; day += DAY_MS) {
 			const weekday = Number(formatOsloDate(day, "i"));
@@ -770,19 +820,21 @@ export const insertPastEvents = internalMutation({
 			const participationLimit = random.pick(PARTICIPATION_LIMITS);
 			const company = COMPANIES[companyIndex] as (typeof COMPANIES)[number];
 			const interest = company.popularity * slot.appeal * appeal * (0.55 + random.next() * 0.55);
-			const interested = Math.min(userIds.length, Math.round(participationLimit * interest));
+			const enrolled = userIds.filter((userId) => (enrolledFrom.get(userId) ?? 0) <= day);
+			const interested = Math.min(enrolled.length, Math.round(participationLimit * interest));
 			const registeredCount = Math.min(participationLimit, interested);
 
+			const title = `${random.pick(EVENT_KINDS)} med ${company.name}`;
 			const eventId = await insertEvent(ctx, companyIds, {
 				companyIndex,
-				title: `${random.pick(EVENT_KINDS)} med ${company.name}`,
+				title,
 				eventStart,
 				registrationOpens,
 				participationLimit,
 			});
 			const people = weightedSample(
 				random,
-				userIds,
+				enrolled,
 				(userId) => eagerness.get(userId) ?? 1,
 				interested + 3,
 			);
@@ -799,6 +851,15 @@ export const insertPastEvents = internalMutation({
 					.slice(0, interested)
 					.map((userId, index) => ({ userId, at: times[index] as number })),
 			);
+
+			await insertFeedbackReport(ctx, random, {
+				eventId,
+				eventStart,
+				title,
+				companyName: company.name,
+				respondents: Math.round(registeredCount * attendanceRate * 0.35),
+				goodShare: Math.min(0.9, 0.35 + company.popularity * 0.3),
+			});
 
 			const lateLeavers = random.between({ min: 0, max: 3 });
 			await insertLateLeavers(
@@ -834,7 +895,7 @@ export const insertLiveEvents = internalMutation({
 	handler: async (ctx, { companyIds, userIds, now }) => {
 		requireLocal();
 		const random = randomTools(seededRandom(99));
-		const eagerness = await eagernessByUser(ctx, userIds);
+		const { eagerness } = await studentTraitsByUser(ctx, userIds);
 		const crowd = (count: number, excluded: Id<"users">[] = []) =>
 			weightedSample(
 				random,
