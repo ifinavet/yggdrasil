@@ -12,9 +12,11 @@ import {
 	setup,
 	setupAdminAndEditor,
 } from "../../test/fixtures";
-import { api } from "../_generated/api";
+import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
+import { INSIGHT_BACKFILL_BATCH } from "./insightBackfill";
 import { computeInsightFacts, refreshInsightFacts } from "./insightFacts";
+import { refreshEventStats } from "./stats";
 
 const at = Date.parse;
 const NOW = at("2026-12-10T12:00:00Z");
@@ -60,6 +62,9 @@ async function world() {
 			change: "registered",
 			at: OPENS + 1000,
 		});
+	});
+	await t.run(async (ctx) => {
+		await refreshEventStats(ctx, eventId);
 	});
 	return { t, companyId, admin, eventId, ada, bo };
 }
@@ -147,7 +152,7 @@ describe("insight queries", () => {
 		await insertEvent(t, companyId, { eventStart: START, externalEvent: true });
 		await insertEvent(t, companyId, { eventStart: at("2023-10-10T16:00:00Z") });
 		await t.run(async (ctx) => {
-			await refreshInsightFacts(ctx, eventId);
+			await refreshEventStats(ctx, eventId);
 		});
 		const rows = await admin.query(api.engagement.insight.events, { now: NOW });
 		expect(rows).toHaveLength(1);
@@ -177,8 +182,8 @@ describe("insight queries", () => {
 					attendanceStatus: "no_show",
 				});
 			}
-			await refreshInsightFacts(ctx, eventId);
-			await refreshInsightFacts(ctx, second);
+			await refreshEventStats(ctx, eventId);
+			await refreshEventStats(ctx, second);
 		});
 		const detail = await admin.query(api.engagement.insight.attendanceDetail, { now: NOW });
 		expect(detail.repeat).toEqual([
@@ -256,7 +261,7 @@ describe("insight queries", () => {
 	it("lists companies without a confirmed application for the next semester with status", async () => {
 		const { t, companyId, admin, eventId } = await world();
 		await t.run(async (ctx) => {
-			await refreshInsightFacts(ctx, eventId);
+			await refreshEventStats(ctx, eventId);
 		});
 		const none = await admin.query(api.engagement.insight.companies, { now: NOW });
 		expect(none.target).toEqual({ semester: "vår", year: 2027 });
@@ -371,6 +376,105 @@ describe("insight queries", () => {
 			offerHighOre: price,
 			competingDates: ["2027-02-02"],
 		});
+	});
+});
+
+describe("insight reads stored facts", () => {
+	it("reports the stored seat counts without rebuilding them from registrations", async () => {
+		const { t, companyId, admin } = await setupAdminAndEditor();
+		const eventId = await insertEvent(t, companyId, {
+			registrationOpens: OPENS,
+			eventStart: START,
+			participationLimit: 10,
+		});
+		await t.run((ctx) =>
+			ctx.db.insert("eventStats", {
+				eventId,
+				eventStart: START,
+				participationLimit: 10,
+				changedAt: START - 1,
+				registered: 7,
+				waitlist: 2,
+				pending: 0,
+				attendanceRecorded: false,
+				showedUp: 0,
+				noShows: 0,
+				filledAt: null,
+				lateUnregistrations: 0,
+				registrants: [],
+			}),
+		);
+		const rows = await admin.query(api.engagement.insight.events, { now: NOW });
+		expect(rows).toHaveLength(1);
+		expect(rows[0]).toMatchObject({ registered: 7, waitlist: 2 });
+		const students = await admin.query(api.engagement.insight.students, { now: NOW });
+		expect(students.participation).toEqual([{ code: "H26", students: 0, repeaters: 0, events: 1 }]);
+	});
+
+	it("leaves out held events that have no stored numbers yet", async () => {
+		const { t, companyId, admin } = await setupAdminAndEditor();
+		await insertEvent(t, companyId, { registrationOpens: OPENS, eventStart: START });
+		expect(await admin.query(api.engagement.insight.events, { now: NOW })).toEqual([]);
+		const detail = await admin.query(api.engagement.insight.attendanceDetail, { now: NOW });
+		expect(detail.repeat).toEqual([]);
+	});
+});
+
+describe("insight backfill", () => {
+	async function heldWorld(count: number) {
+		const { t, companyId } = await setupAdminAndEditor();
+		const user = await insertUser(t, "ada@example.test");
+		const ids: Id<"events">[] = [];
+		for (let index = 0; index < count; index++) {
+			const eventId = await insertEvent(t, companyId, {
+				registrationOpens: OPENS,
+				eventStart: START + index * 86_400_000,
+				participationLimit: 5,
+			});
+			await t.run((ctx) =>
+				ctx.db.insert("registrations", {
+					eventId,
+					userId: user._id,
+					status: "registered",
+					registrationTime: OPENS + 1000,
+					attendanceStatus: "confirmed",
+				}),
+			);
+			ids.push(eventId);
+		}
+		return { t, companyId, ids };
+	}
+
+	it("writes numbers and facts for every held event in bounded batches", async () => {
+		const { t, ids } = await heldWorld(7);
+		let cursor: string | null = null;
+		let batches = 0;
+		for (;;) {
+			const batch: { cursor: string; isDone: boolean; refreshed: number } = await t.mutation(
+				internal.engagement.insightBackfill.backfillInsightBatch,
+				{ cursor, until: NOW },
+			);
+			expect(batch.refreshed).toBeLessThanOrEqual(INSIGHT_BACKFILL_BATCH);
+			batches += 1;
+			if (batch.isDone) break;
+			cursor = batch.cursor;
+		}
+		expect(batches).toBeGreaterThan(1);
+		const stats = await t.run((ctx) => ctx.db.query("eventStats").collect());
+		const facts = await t.run((ctx) => ctx.db.query("eventInsight").collect());
+		expect(stats.map((row) => row.eventId).sort()).toEqual([...ids].sort());
+		expect(facts.map((row) => row.eventId).sort()).toEqual([...ids].sort());
+		expect(facts.every((row) => row.fullyRecorded)).toBe(true);
+	});
+
+	it("covers every started event in one action run and skips events that have not started", async () => {
+		const { t, companyId, ids } = await heldWorld(2);
+		await insertEvent(t, companyId, { eventStart: Date.now() + 365 * 86_400_000 });
+		const refreshed = await t.action(internal.engagement.insightBackfill.backfillInsight, {});
+		expect(refreshed).toBe(ids.length);
+		const facts = await t.run((ctx) => ctx.db.query("eventInsight").collect());
+		expect(facts).toHaveLength(2);
+		expect(await t.run((ctx) => ctx.db.query("eventStats").collect())).toHaveLength(2);
 	});
 });
 

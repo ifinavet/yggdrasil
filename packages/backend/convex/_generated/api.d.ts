@@ -39,6 +39,7 @@ import type * as engagement_curves from "../engagement/curves.js";
 import type * as engagement_forecastSeed from "../engagement/forecastSeed.js";
 import type * as engagement_history from "../engagement/history.js";
 import type * as engagement_insight from "../engagement/insight.js";
+import type * as engagement_insightBackfill from "../engagement/insightBackfill.js";
 import type * as engagement_insightFacts from "../engagement/insightFacts.js";
 import type * as engagement_localSeed from "../engagement/localSeed.js";
 import type * as engagement_log from "../engagement/log.js";
@@ -234,6 +235,7 @@ declare const fullApi: ApiFromModules<{
   "engagement/forecastSeed": typeof engagement_forecastSeed;
   "engagement/history": typeof engagement_history;
   "engagement/insight": typeof engagement_insight;
+  "engagement/insightBackfill": typeof engagement_insightBackfill;
   "engagement/insightFacts": typeof engagement_insightFacts;
   "engagement/localSeed": typeof engagement_localSeed;
   "engagement/log": typeof engagement_log;

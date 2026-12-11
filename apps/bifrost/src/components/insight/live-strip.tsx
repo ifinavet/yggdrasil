@@ -77,8 +77,23 @@ function PaceCurve({ event, now }: Readonly<{ event: UpcomingEvent; now: number 
 	);
 }
 
+const ALERT_WORDS: Record<EngagementAlert["rule"], string> = {
+	unregisterWave: "Avmeldingsbølge",
+	noRegistrations: "Ingen påmeldinger",
+};
+
 function alertWord(alert: EngagementAlert) {
-	return alert.summary.split(":")[0] ?? alert.summary;
+	return ALERT_WORDS[alert.rule];
+}
+
+function alertDetail(alert: EngagementAlert, event: UpcomingEvent) {
+	return alert.detail ?? alert.summary.replace(` på ${event.title}, ${event.companyName}`, "");
+}
+
+function titleWithCompany(event: UpcomingEvent) {
+	return event.title.toLowerCase().includes(event.companyName.toLowerCase())
+		? event.title
+		: `${event.title} med ${event.companyName}`;
 }
 
 function Seats({ event }: Readonly<{ event: UpcomingEvent }>) {
@@ -153,11 +168,11 @@ export function LiveStrip({ expanded }: Readonly<{ expanded: boolean }>) {
 								const alert = alerts.get(event._id);
 								return (
 									<tr key={event._id} className="group/row hover:bg-muted border-b last:border-b-0">
-										<td className="text-muted-foreground w-20 px-4 py-2 whitespace-nowrap max-md:w-16 max-md:px-3">
+										<td className="text-muted-foreground w-20 px-4 py-2 whitespace-nowrap max-md:w-18 max-md:px-2">
 											{formatOsloDate(event.eventStart, DATE_PATTERNS.shortDate)}
 										</td>
-										<td className="px-4 py-2 max-md:px-3">
-											{event.title}
+										<td className="px-4 py-2 max-md:px-2">
+											{titleWithCompany(event)}
 											{phone && alert && (
 												<div className="text-warning-surface-foreground text-[13px]">
 													{alertWord(alert)}
@@ -169,7 +184,7 @@ export function LiveStrip({ expanded }: Readonly<{ expanded: boolean }>) {
 												<PaceCurve event={event} now={now} />
 											</td>
 										)}
-										<td className="w-24 px-4 py-2 text-right whitespace-nowrap tabular-nums max-md:px-3">
+										<td className="w-24 px-4 py-2 text-right whitespace-nowrap tabular-nums max-md:w-20 max-md:px-2 max-md:whitespace-normal">
 											<Seats event={event} />
 										</td>
 										{!phone && (
@@ -181,11 +196,11 @@ export function LiveStrip({ expanded }: Readonly<{ expanded: boolean }>) {
 															{...tip(
 																<div>
 																	<b className="font-semibold">{alertWord(alert)}</b>
-																	{alert.detail && <div>{alert.detail}</div>}
+																	<div>{alertDetail(alert, event)}</div>
 																</div>,
 															)}
 														>
-															{alert.summary}
+															{alertWord(alert)}
 														</span>
 														<span className="inline-flex gap-3 group-focus-within/row:opacity-100 group-hover/row:opacity-100 [@media(hover:hover)]:opacity-0">
 															{alert.rule === "unregisterWave" && (
@@ -193,7 +208,10 @@ export function LiveStrip({ expanded }: Readonly<{ expanded: boolean }>) {
 																	type="button"
 																	className="text-primary hover:underline"
 																	onClick={() =>
-																		setLogTarget({ eventId: event._id, title: event.title })
+																		setLogTarget({
+																			eventId: event._id,
+																			title: titleWithCompany(event),
+																		})
 																	}
 																>
 																	Se avmeldinger

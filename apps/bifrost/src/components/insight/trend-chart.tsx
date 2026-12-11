@@ -47,6 +47,7 @@ const LEFT = 56;
 const PHONE_LEFT = 40;
 const RIGHT = 24;
 const PHONE_RIGHT = 10;
+const TICK_CHAR_WIDTH = 6.4;
 const TOP = 14;
 const BOTTOM = 24;
 
@@ -73,12 +74,14 @@ export function TrendSvg({
 		.filter(({ column }) => season === "all" || column.season === season);
 	const width = phone ? PHONE_WIDTH : half ? 540 : 1000;
 	const h = phone ? PHONE_HEIGHT : height;
-	const left = phone ? PHONE_LEFT : LEFT;
+	const ticks = phone ? [min, max] : [min, (min + max) / 2, max];
+	const labelWidth =
+		14 + TICK_CHAR_WIDTH * Math.max(...ticks.map((tick) => tickFormat(tick).length));
+	const left = Math.max(phone ? PHONE_LEFT : LEFT, labelWidth);
 	const right = phone ? PHONE_RIGHT : RIGHT;
 	const slot = (width - left - right) / Math.max(1, visible.length);
 	const x = (position: number) => left + (position + 0.5) * slot;
 	const y = (value: number) => TOP + (1 - (value - min) / (max - min)) * (h - TOP - BOTTOM);
-	const ticks = phone ? [min, max] : [min, (min + max) / 2, max];
 	const openPosition = visible.findIndex(({ column }) => column.open);
 	const selectedPosition = visible.findIndex(({ column }) => column.code === selectedCode);
 	const focusPosition = selectedPosition >= 0 ? selectedPosition : openPosition;

@@ -1,5 +1,5 @@
 import { STUDY_PROGRAMS } from "@workspace/shared/constants";
-import { insightSemesters } from "@workspace/shared/insight";
+import { insightSemesters, nextSemester } from "@workspace/shared/insight";
 import {
 	DAY_MS,
 	eventSemesterOf,
@@ -14,6 +14,9 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { internalAction, internalMutation, type MutationCtx } from "../_generated/server";
 import { builtInFoodItemId } from "../events/food";
 import { logoSvg, randomTools, requireLocal, seededRandom } from "../products/localSeed";
+import { SEED_PRODUCT_NAMES, seedProductsIfEmpty } from "../products/seed";
+import { CONSENT_VERSION, FORM_VERSION } from "../semesterPlanning/rules";
+import { runInsightBackfill } from "./insightBackfill";
 
 const COMPANIES = [
 	{ name: "Kvitfjell Kode", popularity: 1.35 },
@@ -169,8 +172,120 @@ export const seedLocalEngagement = internalAction({
 			...foundation,
 			now,
 		});
+		await ctx.runMutation(internal.engagement.localSeed.insertNextSemesterPlan, { now });
+		await runInsightBackfill(ctx, now);
 		const alerts: number = await ctx.runMutation(internal.engagement.alerts.detectAlerts, {});
 		return { events, alerts };
+	},
+});
+
+const SEMESTER_TERM = { vår: "spring", høst: "autumn" } as const;
+
+export const insertNextSemesterPlan = internalMutation({
+	args: { now: v.number() },
+	handler: async (ctx, { now }) => {
+		requireLocal();
+		const target = nextSemester(eventSemesterOf(now));
+		const range = eventSemesterRange(target.semester, target.year);
+		const term = SEMESTER_TERM[target.semester];
+		const existing = await ctx.db
+			.query("semesters")
+			.withIndex("by_year_and_term", (q) => q.eq("year", target.year).eq("term", term))
+			.first();
+		if (existing) return 0;
+		await seedProductsIfEmpty(ctx);
+		const productId = async (name: string) => {
+			const product = await ctx.db
+				.query("products")
+				.withIndex("by_name", (q) => q.eq("name", name))
+				.unique();
+			if (!product) throw new Error(`Missing product ${name}`);
+			return product._id;
+		};
+		const regular = await productId(SEED_PRODUCT_NAMES.regularEvent);
+		const large = await productId(SEED_PRODUCT_NAMES.largeEvent);
+		const sender = await ctx.db.query("users").first();
+		if (!sender) return 0;
+		const sentBy = sender._id;
+
+		const semesterId = await ctx.db.insert("semesters", {
+			year: target.year,
+			term,
+			firstDate: formatOsloDate(range.start + 14 * DAY_MS, "yyyy-MM-dd"),
+			lastDate: formatOsloDate(range.end - 14 * DAY_MS, "yyyy-MM-dd"),
+			status: "open",
+		});
+		const dates: string[] = [];
+		for (let day = range.start + 21 * DAY_MS; dates.length < 12; day += DAY_MS) {
+			if (Number(formatOsloDate(day, "i")) > 4) continue;
+			dates.push(formatOsloDate(day, "yyyy-MM-dd"));
+		}
+		for (const date of dates) await ctx.db.insert("semesterDates", { semesterId, date });
+
+		const application = async (
+			companyIndex: number,
+			status: Doc<"companyApplications">["status"],
+			assignedDate: string | undefined,
+			product: Id<"products">,
+		) => {
+			const company = COMPANIES[companyIndex] as (typeof COMPANIES)[number];
+			return await ctx.db.insert("companyApplications", {
+				semesterId,
+				formVersion: FORM_VERSION,
+				orgNumber: String(FIRST_ORG_NUMBER + companyIndex),
+				registry: {
+					name: company.name.toUpperCase(),
+					organizationForm: { code: "AS", description: "Aksjeselskap" },
+					fetchedAt: now,
+				},
+				contact: { name: "Kontaktperson", email: "kontakt@example.test", phone: "+4741234567" },
+				productId: product,
+				minStudents: 25,
+				maxStudents: 40,
+				description: "Presentasjon og kodeoppgave.",
+				availableDates: dates.slice(0, 3),
+				venue: "campus",
+				wantsToUseEscape: "unsure",
+				foodAndDrinks: true,
+				foodPurchasedBy: "company",
+				billing: { email: "faktura@example.test", details: "Lokale testdata" },
+				targetDegrees: [],
+				targetStudyPrograms: [],
+				consent: { version: CONSENT_VERSION, consentedAt: now },
+				status,
+				assignedDate,
+			});
+		};
+		const confirmed = [
+			[1, dates[0], regular],
+			[2, dates[2], large],
+			[3, dates[4], regular],
+			[5, dates[6], regular],
+		] as const;
+		for (const [index, date, product] of confirmed) {
+			await application(index, "confirmed", date, product);
+		}
+		const offered = [
+			[4, dates[7], regular],
+			[6, dates[8], large],
+			[7, dates[8], regular],
+		] as const;
+		for (const [index, date, product] of offered) {
+			const applicationId = await application(index, "offer_sent", undefined, product);
+			await ctx.db.insert("companyApplicationOffers", {
+				applicationId,
+				date: date as string,
+				productId: product,
+				maxStudents: 40,
+				linkToken: `local-offer-${index}`,
+				sentAt: now,
+				sentBy,
+				status: "pending",
+			});
+		}
+		await application(8, "applied", undefined, regular);
+		await application(9, "applied", undefined, regular);
+		return dates.length;
 	},
 });
 
@@ -473,7 +588,7 @@ export const insertLiveEvents = internalMutation({
 		const codeNightOpens = inDays(-1, "12:00");
 		const codeNight = await insertEvent(ctx, companyIds, {
 			companyIndex: 0,
-			title: "Kodekveld",
+			title: "Kodekveld med Kvitfjell Kode",
 			eventStart: inDays(5, "17:15"),
 			registrationOpens: codeNightOpens,
 			participationLimit: 80,
@@ -501,7 +616,7 @@ export const insertLiveEvents = internalMutation({
 		const presentationOpens = inDays(-6, "12:00");
 		const presentation = await insertEvent(ctx, companyIds, {
 			companyIndex: 1,
-			title: "Bedriftspresentasjon",
+			title: "Bedriftspresentasjon med Brattli Consulting",
 			eventStart: inDays(4, "16:15"),
 			registrationOpens: presentationOpens,
 			participationLimit: 60,
@@ -548,7 +663,7 @@ export const insertLiveEvents = internalMutation({
 		const plans: (EventPlan & { registered: number; steepness: number })[] = [
 			{
 				companyIndex: 6,
-				title: "Workshop i skyarkitektur",
+				title: "Workshop i skyarkitektur med Gaular Data",
 				eventStart: inDays(2, "12:15"),
 				registrationOpens: inDays(-10, "12:00"),
 				participationLimit: 40,
@@ -557,7 +672,7 @@ export const insertLiveEvents = internalMutation({
 			},
 			{
 				companyIndex: 4,
-				title: "Lunsjforedrag",
+				title: "Lunsjforedrag med Lysaker Systems",
 				eventStart: inDays(12, "12:15"),
 				registrationOpens: inDays(2, "12:00"),
 				participationLimit: 60,
@@ -566,7 +681,7 @@ export const insertLiveEvents = internalMutation({
 			},
 			{
 				companyIndex: 2,
-				title: "Fagkveld om betalingssystemer",
+				title: "Fagkveld om betalingssystemer med Nordhav Bank",
 				eventStart: inDays(10, "17:15"),
 				registrationOpens: inDays(-4, "12:00"),
 				participationLimit: 100,
@@ -575,7 +690,7 @@ export const insertLiveEvents = internalMutation({
 			},
 			{
 				companyIndex: 3,
-				title: "Case-kveld",
+				title: "Case-kveld med Solvik Energi",
 				eventStart: inDays(8, "18:15"),
 				registrationOpens: inDays(-3, "12:00"),
 				participationLimit: 40,
@@ -584,7 +699,7 @@ export const insertLiveEvents = internalMutation({
 			},
 			{
 				companyIndex: 9,
-				title: "Workshop i dataanalyse",
+				title: "Workshop i dataanalyse med Tromsdal Analytics",
 				eventStart: inDays(11, "16:15"),
 				registrationOpens: inDays(-2, "12:00"),
 				participationLimit: 30,
