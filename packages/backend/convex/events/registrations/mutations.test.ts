@@ -5,6 +5,7 @@ import {
 	DAY_IN_MS,
 	emailsWithStatus,
 	givePointsTo,
+	grantRole,
 	HOUR_IN_MS,
 	insertEvent,
 	insertOrganizer,
@@ -964,5 +965,127 @@ describe("engagement logging", () => {
 				expect.objectContaining({ userId: ghost._id, change: "cleared", fromStatus: "waitlist" }),
 			]),
 		);
+	});
+});
+
+describe("attendance history", () => {
+	async function attendanceLogFor(t: TestBackend, registrationId: Id<"registrations">) {
+		return t.run((ctx) =>
+			ctx.db
+				.query("attendanceLog")
+				.withIndex("by_registrationId_and_at", (q) => q.eq("registrationId", registrationId))
+				.collect(),
+		);
+	}
+
+	async function arrange() {
+		const { t, companyId } = await setup();
+		const eventId = await insertEvent(t, companyId);
+		const attendee = await insertUser(t, "deltaker@example.com");
+		await insertStudent(t, attendee._id);
+		const registrationId = await insertRegistration(t, eventId, attendee._id, "registered");
+		const organizer = await insertUser(t, "arrangor@example.com");
+		await insertOrganizer(t, eventId, organizer._id);
+		return { t, eventId, attendee, registrationId, organizer };
+	}
+
+	it("records the first mark without an old status and names who marked it", async () => {
+		const { t, eventId, attendee, registrationId, organizer } = await arrange();
+
+		await asUser(t, organizer).mutation(mutations.updateAttendance, {
+			id: registrationId,
+			newStatus: "late",
+		});
+
+		const [entry, ...rest] = await attendanceLogFor(t, registrationId);
+		expect(rest).toHaveLength(0);
+		expect(entry).toMatchObject({
+			eventId,
+			registrationId,
+			userId: attendee._id,
+			toStatus: "late",
+			markedBy: organizer._id,
+		});
+		expect(entry).not.toHaveProperty("fromStatus");
+		expect(entry?.at).toBeGreaterThan(0);
+	});
+
+	it("records a correction with the old status", async () => {
+		const { t, registrationId, organizer } = await arrange();
+		const call = asUser(t, organizer);
+
+		await call.mutation(mutations.updateAttendance, { id: registrationId, newStatus: "no_show" });
+		await call.mutation(mutations.updateAttendance, { id: registrationId, newStatus: "confirmed" });
+
+		const entries = await attendanceLogFor(t, registrationId);
+		expect(entries.map(({ fromStatus, toStatus }) => [fromStatus, toStatus])).toEqual([
+			[undefined, "no_show"],
+			["no_show", "confirmed"],
+		]);
+	});
+
+	it("records nothing when the same status is marked again", async () => {
+		const { t, registrationId, organizer } = await arrange();
+		const call = asUser(t, organizer);
+
+		await call.mutation(mutations.updateAttendance, { id: registrationId, newStatus: "confirmed" });
+		await call.mutation(mutations.updateAttendance, { id: registrationId, newStatus: "confirmed" });
+
+		expect(await attendanceLogFor(t, registrationId)).toHaveLength(1);
+	});
+
+	it("records nothing when a plain student is refused", async () => {
+		const { t, registrationId } = await arrange();
+		const bystander = await insertUser(t, "tilskuer@example.com");
+
+		await refusalMessageFrom(
+			asUser(t, bystander).mutation(mutations.updateAttendance, {
+				id: registrationId,
+				newStatus: "confirmed",
+			}),
+		);
+
+		expect(await attendanceLogFor(t, registrationId)).toHaveLength(0);
+	});
+});
+
+describe("attendanceHistory", () => {
+	const history = api.engagement.queries.attendanceHistory;
+
+	it("lists an event's marks oldest first for internal users", async () => {
+		const { t, companyId } = await setup();
+		const eventId = await insertEvent(t, companyId);
+		const attendee = await insertUser(t, "deltaker@example.com");
+		const registrationId = await insertRegistration(t, eventId, attendee._id, "registered");
+		const otherEvent = await insertEvent(t, companyId);
+		const otherRegistration = await insertRegistration(t, otherEvent, attendee._id, "registered");
+		const intern = await insertUser(t, "intern@example.com");
+		await grantRole(t, intern._id, "internal");
+		await t.run(async (ctx) => {
+			const row = (registration: Id<"registrations">, event: Id<"events">, at: number) =>
+				ctx.db.insert("attendanceLog", {
+					eventId: event,
+					registrationId: registration,
+					userId: attendee._id,
+					toStatus: "confirmed",
+					at,
+				});
+			await row(registrationId, eventId, 20);
+			await row(registrationId, eventId, 10);
+			await row(otherRegistration, otherEvent, 5);
+		});
+
+		const entries = await asUser(t, intern).query(history, { eventId });
+
+		expect(entries.map(({ at }) => at)).toEqual([10, 20]);
+	});
+
+	it("refuses a plain student and an anonymous caller", async () => {
+		const { t, companyId } = await setup();
+		const eventId = await insertEvent(t, companyId);
+		const student = await insertUser(t, "student@example.com");
+
+		await expect(asUser(t, student).query(history, { eventId })).rejects.toThrow();
+		await expect(t.query(history, { eventId })).rejects.toThrow();
 	});
 });
