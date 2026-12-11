@@ -34,6 +34,7 @@ import { logoSvg, randomTools, requireLocal, seededRandom } from "../products/lo
 import { snapshotOf } from "../products/sales";
 import { SEED_PRODUCT_NAMES, seedProductsIfEmpty } from "../products/seed";
 import { CONSENT_VERSION, FORM_VERSION } from "../semesterPlanning/rules";
+import { markAttendance } from "./attendance";
 import { refreshEventStats } from "./stats";
 
 type SeedCompany = {
@@ -690,10 +691,15 @@ async function registerPeople(
 		const status = index < event.registeredCount ? "registered" : "waitlist";
 		const registrationId = await register(ctx, event.eventId, { userId, at }, status);
 		if (status !== "registered") continue;
-		await ctx.db.patch(registrationId, {
-			attendanceStatus: attendanceStatusFor(random.next(), event.attendanceRate),
-			attendanceTime: event.eventStart + Math.floor(random.next() * 20) * MINUTE_MS,
-		});
+		const registration = await ctx.db.get(registrationId);
+		if (!registration) continue;
+		await markAttendance(
+			ctx,
+			registration,
+			attendanceStatusFor(random.next(), event.attendanceRate),
+			undefined,
+			event.eventStart + Math.floor(random.next() * 20) * MINUTE_MS,
+		);
 	}
 }
 

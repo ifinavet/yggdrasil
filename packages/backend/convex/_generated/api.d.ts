@@ -33,6 +33,7 @@ import type * as crons from "../crons.js";
 import type * as emailAnalytics_capture from "../emailAnalytics/capture.js";
 import type * as emails from "../emails.js";
 import type * as engagement_alerts from "../engagement/alerts.js";
+import type * as engagement_attendance from "../engagement/attendance.js";
 import type * as engagement_audience from "../engagement/audience.js";
 import type * as engagement_backfill from "../engagement/backfill.js";
 import type * as engagement_curves from "../engagement/curves.js";
@@ -228,6 +229,7 @@ declare const fullApi: ApiFromModules<{
   "emailAnalytics/capture": typeof emailAnalytics_capture;
   emails: typeof emails;
   "engagement/alerts": typeof engagement_alerts;
+  "engagement/attendance": typeof engagement_attendance;
   "engagement/audience": typeof engagement_audience;
   "engagement/backfill": typeof engagement_backfill;
   "engagement/curves": typeof engagement_curves;
