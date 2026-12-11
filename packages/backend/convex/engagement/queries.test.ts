@@ -4,7 +4,6 @@ import {
 	DAY_IN_MS,
 	grantRole,
 	insertEvent,
-	insertOrganizer,
 	insertRegistration,
 	insertStudent,
 	insertUser,
@@ -34,15 +33,6 @@ async function registerStudent(
 	await insertStudent(t, user._id, { year });
 	await insertRegistration(t, eventId, user._id, "registered", time);
 	return user;
-}
-
-function startLogAt(time: number) {
-	vi.useFakeTimers({ toFake: ["Date"] });
-	vi.setSystemTime(time);
-}
-
-async function firstLogCreation(t: Awaited<ReturnType<typeof setup>>["t"]) {
-	return await t.run(async (ctx) => (await ctx.db.query("registrationLog").first())?._creationTime);
 }
 
 afterEach(() => {

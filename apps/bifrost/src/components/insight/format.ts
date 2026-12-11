@@ -1,4 +1,4 @@
-import { formatCount, formatPercent } from "@workspace/shared/products";
+import { formatPercent } from "@workspace/shared/products";
 
 const DECIMAL = new Intl.NumberFormat("nb-NO", {
 	minimumFractionDigits: 1,
@@ -11,10 +11,6 @@ export function formatShare(fraction: number) {
 
 export function formatRating(value: number) {
 	return DECIMAL.format(value);
-}
-
-export function formatThousands(ore: number) {
-	return ore === 0 ? "0" : `${formatCount(ore / 100 / 1000)} 000`;
 }
 
 export function percentValues(values: readonly (number | null)[]) {

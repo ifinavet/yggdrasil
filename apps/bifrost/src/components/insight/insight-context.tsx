@@ -38,10 +38,6 @@ export function trendColumns(semesters: readonly InsightSemester[]): TrendColumn
 	}));
 }
 
-export function scopeName(scope: SemesterScope) {
-	return scope === "all" ? "alle semestre" : semesterName(scope).toLowerCase();
-}
-
 export function scopeCode(scope: SemesterScope) {
 	return scope === "all" ? null : semesterCode(scope);
 }

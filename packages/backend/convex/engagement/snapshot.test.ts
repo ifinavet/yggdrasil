@@ -1,4 +1,4 @@
-import { DAY_MS, eventSemesterOf, HOUR_MS } from "@workspace/shared/time";
+import { DAY_MS, HOUR_MS } from "@workspace/shared/time";
 import { describe, expect, it } from "vitest";
 import {
 	insertEvent,
@@ -11,7 +11,6 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { UNREGISTRATION_HISTORY_START } from "./curves";
 import { logRegistrationChange } from "./log";
 import { PACE_GRID } from "./metrics";
-import { semesterEvents } from "./queries";
 import {
 	baselineFor,
 	companyCurvesBefore,
@@ -552,12 +551,8 @@ describe("liveStateOf", () => {
 
 		const event = await eventDoc(t, eventId);
 		const live = await t.run((ctx) => liveStateOf(ctx, event, clientMinute));
-		const [semester] = await t.run((ctx) =>
-			semesterEvents(ctx, eventSemesterOf(clientMinute), clientMinute),
-		);
 
 		expect(live.registered).toBe(1);
-		expect(semester?.registrants).toHaveLength(1);
 	});
 });
 

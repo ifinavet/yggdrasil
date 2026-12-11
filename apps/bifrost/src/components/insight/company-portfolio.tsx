@@ -1,11 +1,16 @@
 "use client";
 
+import {
+	type CompanyStats,
+	type OutboundTarget,
+	TENURE_LABELS,
+	tenureBucketOf,
+} from "@workspace/shared/insight";
 import { formatCount, formatNokFromOre } from "@workspace/shared/products";
 import Link from "next/link";
 import { useState } from "react";
 import { MUTED_SERIES_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
 import { RowShell, Rows, Track } from "./bars";
-import type { CompanyStats, OutboundTarget } from "./company-stats";
 import { formatShare, niceCeiling } from "./format";
 import { DataTable, InsightPanel } from "./insight-panel";
 import { TipMuted, useTip } from "./tooltip";
@@ -321,14 +326,6 @@ export function RevenueByCompany({ stats }: Readonly<{ stats: readonly CompanySt
 			</Rows>
 		</InsightPanel>
 	);
-}
-
-const TENURE_LABELS = ["1 semester", "2 semestre", "3 eller 4 semestre", "5 semestre eller flere"];
-
-function tenureBucketOf(semesters: number) {
-	if (semesters <= 1) return 0;
-	if (semesters === 2) return 1;
-	return semesters <= 4 ? 2 : 3;
 }
 
 export function CompanyTenure({ stats }: Readonly<{ stats: readonly CompanyStats[] }>) {

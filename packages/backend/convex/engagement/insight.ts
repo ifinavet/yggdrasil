@@ -1,5 +1,9 @@
 import { isRevokedPoint } from "@workspace/shared/constants";
 import {
+	APPLICATION_RANK,
+	type ApplicationState,
+	type CompanyFeedback,
+	type CompanySales,
 	distinctAndRepeat,
 	earlierPrikkSplit,
 	FIRST_INSIGHT_START,
@@ -19,7 +23,12 @@ import {
 	semesterCode,
 } from "@workspace/shared/insight";
 import type { Sale } from "@workspace/shared/products";
-import { eventSemesterOf, eventSemesterRange, startOfHourAt } from "@workspace/shared/time";
+import {
+	eventSemesterOf,
+	eventSemesterRange,
+	SEMESTER_TERM_OF,
+	startOfHourAt,
+} from "@workspace/shared/time";
 import { v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { type QueryCtx, query } from "../_generated/server";
@@ -573,11 +582,6 @@ export const students = query({
 	},
 });
 
-const TERM_OF = { vår: "spring", høst: "autumn" } as const;
-
-type CompanyFeedback = { code: string; ratings: number[]; yes: number; answers: number };
-type CompanySales = { code: string; ore: number; listings: number };
-
 async function applicationsFor(ctx: QueryCtx, semesterId: Id<"semesters">) {
 	return await ctx.db
 		.query("companyApplications")
@@ -727,13 +731,10 @@ async function semesterByTerm(ctx: QueryCtx, semester: InsightSemester) {
 	return await ctx.db
 		.query("semesters")
 		.withIndex("by_year_and_term", (q) =>
-			q.eq("year", semester.year).eq("term", TERM_OF[semester.semester]),
+			q.eq("year", semester.year).eq("term", SEMESTER_TERM_OF[semester.semester]),
 		)
 		.first();
 }
-
-const APPLICATION_RANK = { none: 0, declined: 1, applied: 2, offer: 3, confirmed: 4 } as const;
-type ApplicationState = keyof typeof APPLICATION_RANK;
 
 function applicationStateOf(status: Doc<"companyApplications">["status"]): ApplicationState {
 	if (status === "confirmed" || status === "declined" || status === "applied") return status;

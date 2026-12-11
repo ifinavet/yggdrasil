@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
 	insertEvent,
 	insertRegistration,
-	insertStudent,
 	insertUser,
 	setupAdminAndEditor,
 } from "../../test/fixtures";

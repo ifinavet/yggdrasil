@@ -176,11 +176,9 @@ export function DataTable({
 			</thead>
 			<tbody>
 				{rows.map((row, index) => (
-					// biome-ignore lint/suspicious/noArrayIndexKey: static table rows
 					<tr key={index} className="[&:last-child>td]:border-b-0">
 						{row.map((cell, cellIndex) => (
 							<td
-								// biome-ignore lint/suspicious/noArrayIndexKey: static table cells
 								key={cellIndex}
 								className={cn("border-b px-4 py-2", head[cellIndex]?.right && "text-right")}
 							>

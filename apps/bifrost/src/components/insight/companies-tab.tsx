@@ -1,19 +1,26 @@
 "use client";
 
+import type { api } from "@workspace/backend/convex/api";
 import {
+	APPLICATION_STATE_LABELS,
+	averageRating,
+	type CompanyStats,
+	collectCompanyStats,
+	collectOutboundTargets,
 	comebackOf,
 	companyKindOf,
 	demandOf,
 	eventsInScope,
 	type InsightEvent,
-	insightSemesterOf,
 	lastYearValue,
 	ratio,
 	semesterCode,
+	semesterCodeAt,
 	semesterName,
 	semesterPoints,
 } from "@workspace/shared/insight";
 import { formatCount, formatNokFromOre } from "@workspace/shared/products";
+import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import { Fragment } from "react";
 import {
@@ -23,13 +30,6 @@ import {
 	PRIMARY_SERIES_COLOR,
 } from "@/components/common/chart-colors";
 import { CompanyMap, CompanyTenure, OutboundTargets, RevenueByCompany } from "./company-portfolio";
-import {
-	averageRating,
-	type CompaniesData,
-	type CompanyStats,
-	collectCompanyStats,
-	collectOutboundTargets,
-} from "./company-stats";
 import { FilterSelect } from "./filter-select";
 import { formatRating, formatShare, niceCeiling } from "./format";
 import { trendColumns, useInsight } from "./insight-context";
@@ -91,18 +91,13 @@ function SortHeader({
 	);
 }
 
-const STATUS_LABELS: Record<CompanyStats["company"]["status"], string> = {
-	none: "Ingen søknad",
-	applied: "Søknad til behandling",
-	offer: "Tilbud sendt",
-	confirmed: "Bekreftet",
-	declined: "Takket nei",
-};
+type CompaniesData = FunctionReturnType<typeof api.engagement.insight.companies>;
+type CompanyRow = CompanyStats<CompaniesData["companies"][number]>;
 
-function statusLabel(company: CompanyStats["company"]) {
+function statusLabel(company: CompanyRow["company"]) {
 	return company.mainSponsor && company.status === "none"
 		? "Hovedsponsor"
-		: STATUS_LABELS[company.status];
+		: APPLICATION_STATE_LABELS[company.status];
 }
 
 const SPARK_WIDTH = 110;
@@ -274,7 +269,7 @@ function Reach({
 	);
 }
 
-function Attendance({ stats }: Readonly<{ stats: CompanyStats }>) {
+function Attendance({ stats }: Readonly<{ stats: CompanyRow }>) {
 	const tip = useTip();
 	if (stats.attendance === null) return <span className="text-muted-foreground">Ikke målt</span>;
 	const seats = stats.own.reduce((total, event) => total + event.registered, 0);
@@ -418,15 +413,10 @@ export function CompaniesTab({
 		10,
 	);
 
-	const stats = collectCompanyStats(data, events, scopeCode);
-	const codeOfTime = (timestamp: number) => {
-		const semester = insightSemesterOf(timestamp);
-		return semester ? semesterCode(semester) : null;
-	};
+	const stats = collectCompanyStats(data.companies, events, scopeCode);
 	const targets = collectOutboundTargets(
-		collectCompanyStats(data, events, null),
+		collectCompanyStats(data.companies, events, null),
 		new Set(semesters.slice(-2).map(semesterCode)),
-		codeOfTime,
 	);
 	const averageDemand = demandOf(eventsInScope(events, scope)).demand;
 	const program = params.get("program");
@@ -440,7 +430,6 @@ export function CompaniesTab({
 			sort: key === sort && !ascending ? key : key === DEFAULT_SORT ? null : key,
 			dir: key === sort && !ascending ? "asc" : null,
 		});
-	const openSemester = semesters.at(-1) ?? open;
 	const targetName = semesterName(data.target).toLowerCase();
 
 	const rows = stats
@@ -484,7 +473,7 @@ export function CompaniesTab({
 	const pick = (companyId: string) =>
 		params.update({ company: expanded === companyId ? null : companyId });
 
-	const detail = (entry: CompanyStats, series: readonly (number | null)[]) => {
+	const detail = (entry: CompanyRow, series: readonly (number | null)[]) => {
 		const own = events.filter((event) => event.companyId === entry.company.companyId);
 		const productName = own.at(-1)?.product ?? null;
 		const peers = events.filter(
@@ -601,9 +590,7 @@ export function CompaniesTab({
 					<WantToWork yes={entry.yes} answers={entry.answers} />
 				</td>
 				<td className="text-muted-foreground px-4 py-2 whitespace-nowrap max-md:hidden">
-					{entry.lastEvent === null
-						? "Ingen"
-						: semesterCode(insightSemesterOf(entry.lastEvent) ?? openSemester)}
+					{(entry.lastEvent === null ? null : semesterCodeAt(entry.lastEvent)) ?? "Ingen"}
 				</td>
 			</tr>
 			{expanded === entry.company.companyId && detail(entry, series)}
@@ -622,7 +609,7 @@ export function CompaniesTab({
 
 	return (
 		<>
-			<OutboundTargets targets={targets} targetName={semesterName(data.target).toLowerCase()} />
+			<OutboundTargets targets={targets} targetName={targetName} />
 			<TrendPanel
 				title="Bedrifter med arrangement per semester"
 				kind="bar"

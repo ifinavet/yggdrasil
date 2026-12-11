@@ -1,13 +1,16 @@
+import {
+	type ApplicationState,
+	type CompanyStats,
+	collectOutboundTargets,
+} from "@workspace/shared/insight";
 import { describe, expect, it } from "vitest";
-import { type CompanyStats, collectOutboundTargets } from "./company-stats";
 
 const at = Date.parse;
-const codeOf = (timestamp: number) => (timestamp < at("2026-01-01") ? "H25" : "H26");
 
 function entry(
 	name: string,
 	overrides: Partial<Omit<CompanyStats, "company">> & {
-		status?: CompanyStats["company"]["status"];
+		status?: ApplicationState;
 		mainSponsor?: boolean;
 	} = {},
 ): CompanyStats {
@@ -18,10 +21,9 @@ function entry(
 			name,
 			mainSponsor,
 			status,
-			reach: [],
 			sales: [],
 			feedback: [],
-		} as unknown as CompanyStats["company"],
+		},
 		own: [],
 		events: 2,
 		demand: 0.5,
@@ -47,7 +49,6 @@ describe("outbound targets", () => {
 				entry("Quiet", { demand: 0.4, lastEvent: at("2025-10-01") }),
 			],
 			new Set(["H26"]),
-			codeOf,
 		);
 		expect(targets.map((target) => [target.stats.company.name, target.reasons])).toEqual([
 			["Lapsed", ["Fullt med venteliste", "60 % vil jobbe der", "Ikke hatt arrangement siden H25"]],
@@ -66,7 +67,6 @@ describe("outbound targets", () => {
 				entry("Sponsor", { demand: 1.3, mainSponsor: true }),
 			],
 			new Set(["H26"]),
-			codeOf,
 		);
 		expect(targets).toEqual([]);
 	});

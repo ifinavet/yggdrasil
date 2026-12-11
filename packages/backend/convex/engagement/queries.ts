@@ -1,17 +1,9 @@
-import {
-	DAY_MS,
-	type EventSemester,
-	eventSemesterOf,
-	eventSemesterRange,
-	formatOsloDate,
-	MINUTE_MS,
-	WORKDAYS,
-} from "@workspace/shared/time";
+import { DAY_MS, MINUTE_MS } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { type QueryCtx, query } from "../_generated/server";
 import { internalRoles, requireRole } from "../auth/accessRights";
-import { eventsInSemester, organizerRoleOf } from "../events/helper";
+import { organizerRoleOf } from "../events/helper";
 import { companyLoader, companyWithLogo } from "../events/queries";
 import {
 	REMINDER_KINDS,
@@ -39,7 +31,6 @@ import {
 	snapshotOf,
 	upcomingEvents,
 } from "./snapshot";
-import { eventStatsAt, statsRowsBetween } from "./stats";
 
 const UPCOMING_EVENTS = 30;
 const ACTIVE_ALERTS = 20;
@@ -48,7 +39,6 @@ const ACTIVITY_LOG_LIMIT = 2 * MAX_REGISTRATIONS_PER_EVENT;
 const FOLLOW_UP_WINDOW_MS = 10 * MINUTE_MS;
 const MAX_STUDENTS = 5000;
 const GRADUATE_WINDOW_MS = 365 * DAY_MS;
-const TOP_COMPANIES = 8;
 
 export const upcoming = query({
 	args: { now: v.number() },
@@ -308,38 +298,6 @@ export const paceCurve = query({
 		};
 	},
 });
-
-export type SemesterEvent = {
-	event: Doc<"events">;
-	registrants: Id<"users">[];
-};
-
-export async function semesterEvents(
-	ctx: QueryCtx,
-	key: { semester: EventSemester; year: number },
-	now: number,
-) {
-	const events = (await eventsInSemester(ctx, key.semester, key.year)).filter(
-		(event) =>
-			event.published &&
-			!event.externalEvent &&
-			event.participationLimit > 0 &&
-			event.registrationOpens <= now,
-	);
-	const { start, end } = eventSemesterRange(key.semester, key.year);
-	const storedRows = await statsRowsBetween(ctx, start, end);
-	return await Promise.all(
-		events.map(async (event): Promise<SemesterEvent> => {
-			const stats = await eventStatsAt(
-				ctx,
-				event,
-				Number.POSITIVE_INFINITY,
-				storedRows.get(event._id) ?? null,
-			);
-			return { event, registrants: stats.registrants };
-		}),
-	);
-}
 
 async function activePopulation(ctx: QueryCtx, now: number) {
 	const [current, recentlyGraduated] = await Promise.all([

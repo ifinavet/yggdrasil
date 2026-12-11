@@ -1,5 +1,4 @@
 import { vi } from "vitest";
-import { api } from "../convex/_generated/api";
 import type { Doc, Id } from "../convex/_generated/dataModel";
 import type { RegistrationChange } from "../convex/engagement/schema";
 import {

@@ -62,7 +62,7 @@ Insight is one page at `/insight`, open to every internal. A Semester select in 
 - Oppmøte shows attendance per semester, how early students got a seat, how they got it, the two-day reminder, week in the semester, product, kull, food and repeat no-shows.
 - Etterspørsel shows demand and fill per semester, unused seats and waitlists, with the same breakdowns.
 - Studenter shows distinct and returning students, reach per kull and study programme, and satisfaction with how students heard about events.
-- Bedrifter shows companies per semester, first-time against returning, and the companies without a confirmed event next semester with application status, demand, interest in working there and last event.
+- Bedrifter lists the companies to contact before next semester with the reasons, maps revenue against demand, and has a table of every company with application status, revenue, listings, demand, attendance, satisfaction, interest in working there and last event. The outbound rules are in `packages/shared/insight/companies.ts`.
 - Inntekter shows revenue per semester excluding VAT by product, and the budget for next semester from confirmed applications, orders and pending offers on open dates.
 
 The live strip with upcoming events and alerts sits above the tabs while the open semester is selected. The sales statistics left Products, which keeps the catalogue and a link to Inntekter. The guide, the "under utvikling" callout and the follow-up list are gone.

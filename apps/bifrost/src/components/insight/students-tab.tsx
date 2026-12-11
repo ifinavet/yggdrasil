@@ -1,7 +1,14 @@
 "use client";
 
 import type { api } from "@workspace/backend/convex/api";
-import { ratio, sameSemester, semesterCode, semesterName } from "@workspace/shared/insight";
+import {
+	averageRating,
+	ratio,
+	sameSemester,
+	semesterCode,
+	semesterName,
+	sumRatings,
+} from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import type { FunctionReturnType } from "convex/server";
@@ -25,18 +32,6 @@ const DIST_SHADES = [
 	"oklch(0.48 0.06 264)",
 	"oklch(0.3667 0.0606 264.93)",
 ];
-
-function averageRating(ratings: readonly number[]) {
-	const answers = ratings.reduce((total, count) => total + count, 0);
-	if (answers === 0) return null;
-	return ratings.reduce((total, count, index) => total + count * (index + 1), 0) / answers;
-}
-
-function sumRatings(entries: readonly FeedbackEntry[]) {
-	return [0, 1, 2, 3, 4].map((index) =>
-		entries.reduce((total, entry) => total + (entry.ratings[index] ?? 0), 0),
-	);
-}
 
 function RatingDistribution({ ratings }: Readonly<{ ratings: readonly number[] }>) {
 	const total = ratings.reduce((sum, count) => sum + count, 0);

@@ -2,13 +2,18 @@ import { TZDate } from "@date-fns/tz";
 import { format } from "date-fns";
 import { nb } from "date-fns/locale";
 import { DATE_PATTERNS, OSLO_TIME_ZONE } from "./constants";
-import { osloToday } from "./semester";
+import { osloToday, type SemesterTerm } from "./semester";
 
 // The event calendar starts autumn in August, when events start; semester planning uses July.
 const AUTUMN_FIRST_MONTH = 7;
 
 export const EVENT_SEMESTERS = ["vår", "høst"] as const;
 export type EventSemester = (typeof EVENT_SEMESTERS)[number];
+
+export const SEMESTER_TERM_OF: Record<EventSemester, SemesterTerm> = {
+	vår: "spring",
+	høst: "autumn",
+};
 
 export const EVENT_SEMESTER_LABELS: Record<EventSemester, string> = {
 	vår: "Vår",

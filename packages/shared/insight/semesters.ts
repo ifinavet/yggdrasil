@@ -75,10 +75,6 @@ export function sameDateLastYear(now: number) {
 	return date.getTime();
 }
 
-export function inSeason(semester: InsightSemester, season: SeasonFilter) {
-	return season === "all" || semester.semester === season;
-}
-
 export function parseSeason(value: string | null | undefined): SeasonFilter {
 	if (value === "høst" || value === "vår") return value;
 	return "all";
