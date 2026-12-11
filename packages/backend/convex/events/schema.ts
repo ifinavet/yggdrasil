@@ -28,6 +28,12 @@ export const editableEventFields = {
 	published: v.boolean(),
 };
 
+export const TRACKED_EVENT_FIELDS = [
+	"participationLimit",
+	"eventStart",
+	"registrationOpens",
+] as const;
+
 export const eventsSchema = {
 	events: defineTable({
 		...editableEventFields,
@@ -45,6 +51,14 @@ export const eventsSchema = {
 		.index("by_registrationOpens", ["registrationOpens"])
 		.index("by_slug", ["slug"])
 		.index("by_hostingCompany_and_eventStart", ["hostingCompany", "eventStart"]),
+	eventFieldChanges: defineTable({
+		eventId: v.id("events"),
+		field: oneOf(TRACKED_EVENT_FIELDS),
+		before: v.number(),
+		after: v.number(),
+		changedAt: v.number(),
+		changedBy: v.optional(v.id("users")),
+	}).index("by_eventId_and_field_and_changedAt", ["eventId", "field", "changedAt"]),
 	eventRegistrationOpenNotices: defineTable({
 		eventId: v.id("events"),
 		registrationOpens: v.number(),

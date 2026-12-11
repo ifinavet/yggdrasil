@@ -7,6 +7,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { internalRoles, userHasRole } from "../auth/accessRights";
 import { insertEventWithOrganizers, setEventOrganizers } from "../events/helper";
+import { patchEventTrackingChanges } from "../events/history";
 import { syncFeedbackCampaign } from "../feedback/delivery/campaigns";
 import { cancelInvoice, scheduleInvoice } from "../invoicing/schedule";
 import { productOf } from "../products/helpers";
@@ -252,10 +253,15 @@ export async function moveApplicationWithEvent(
 	actor: Actor,
 ): Promise<void> {
 	const eventStart = osloDateTimeToEpoch(date, formatOsloDate(event.eventStart, "HH:mm"));
-	await ctx.db.patch(event._id, {
-		eventStart,
-		registrationOpens: Math.min(event.registrationOpens, eventStart),
-	});
+	await patchEventTrackingChanges(
+		ctx,
+		event,
+		{
+			eventStart,
+			registrationOpens: Math.min(event.registrationOpens, eventStart),
+		},
+		actor.type === "internal" ? actor.userId : undefined,
+	);
 	await syncFeedbackCampaign(ctx, event._id);
 	await recordNewEventDate(ctx, application, eventStart, actor);
 }
