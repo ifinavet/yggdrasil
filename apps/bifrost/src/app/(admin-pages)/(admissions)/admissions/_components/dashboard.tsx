@@ -57,6 +57,10 @@ export default function AdmissionsDashboard() {
 	const { pending: busy, error, run } = useAsyncAction();
 	const [offerCandidate, setOfferCandidate] = useState<string | null>(null);
 	const [confirmSend, setConfirmSend] = useState(false);
+	const [roundReview, setRoundReview] = useState<{
+		description: string;
+		submit: () => Promise<boolean>;
+	}>();
 	const [configure, setConfigure] = useState(false);
 	const [calendars, setCalendars] = useState(false);
 
@@ -88,6 +92,33 @@ export default function AdmissionsDashboard() {
 			(!year || entry.year === Number(year)),
 	);
 	const openCandidate = (id: string) => setSelected(id);
+	const reviewRound = (direction: "next" | "previous") => {
+		const submit = () =>
+			perform(
+				() =>
+					changeRound({
+						periodId: period._id,
+						expectedRevision: period.revision,
+						direction,
+						expectedCandidates: candidates.map(({ _id, decisionRevision }) => ({
+							applicationId: _id,
+							decisionRevision,
+						})),
+					}),
+				direction === "previous" ? "Forrige runde er gjenopprettet" : "Neste runde er klar",
+			);
+		const hidden = candidates.length - filtered.length;
+		if (!hidden) return void submit();
+		const rejected = candidates.filter((entry) => entry.decision === "pending").length;
+		const consequence =
+			direction === "next"
+				? `${rejected} får avslag i denne runden.`
+				: "Forrige utvalg gjenopprettes.";
+		setRoundReview({
+			description: `Dette gjelder alle ${candidates.length} kandidater, også ${hidden} ${hidden === 1 ? "skjult kandidat" : "skjulte kandidater"}. ${consequence} Ingen e-post sendes.`,
+			submit,
+		});
+	};
 	const saveRooms = (ids: string[], room: string) =>
 		perform(
 			() =>
@@ -119,9 +150,9 @@ export default function AdmissionsDashboard() {
 	return (
 		<GuideProvider available={guideSteps}>
 			<section
-				className={`admissions flex min-w-0 flex-col gap-6 pb-8 ${fullscreen ? "admissions-fullscreen fixed inset-0 z-40 overflow-auto bg-background p-4 md:px-8 md:py-6" : ""}`}
+				className={`admissions flex min-w-0 flex-col gap-6 pb-8 ${fullscreen ? "admissions-fullscreen bg-background fixed inset-0 z-40 overflow-auto p-4 md:px-8 md:py-6" : ""}`}
 			>
-				<div className="admissions-title flex flex-wrap items-center justify-between gap-4 [&_h1]:font-semibold [&_h1]:text-3xl [&_h1]:tracking-tight">
+				<div className="admissions-title flex flex-wrap items-center justify-between gap-4 [&_h1]:text-3xl [&_h1]:font-semibold [&_h1]:tracking-tight">
 					<div>
 						<h1>Opptak</h1>
 						<p>{period.title}</p>
@@ -246,19 +277,7 @@ export default function AdmissionsDashboard() {
 													? !period.roundHistory.length
 													: !candidates.some((entry) => entry.decision === "shortlist"))
 											}
-											onClick={() =>
-												void perform(
-													() =>
-														changeRound({
-															periodId: period._id,
-															expectedRevision: period.revision,
-															direction,
-														}),
-													direction === "previous"
-														? "Forrige runde er gjenopprettet"
-														: "Neste runde er klar",
-												)
-											}
+											onClick={() => reviewRound(direction)}
 										>
 											{direction === "previous" && <ChevronLeft />}
 											{direction === "previous" ? "Forrige runde" : "Neste runde"}
@@ -315,6 +334,19 @@ export default function AdmissionsDashboard() {
 						period={period}
 						people={overview.interviewers}
 						onClose={() => setCalendars(false)}
+					/>
+				)}
+				{roundReview && (
+					<ConfirmDialog
+						open
+						onOpenChange={(open) => {
+							if (!open) setRoundReview(undefined);
+						}}
+						title="Bytte runde for alle kandidatene?"
+						description={roundReview.description}
+						confirmLabel="Gå videre"
+						error={error}
+						onConfirm={roundReview.submit}
 					/>
 				)}
 				<ConfirmDialog
@@ -392,7 +424,7 @@ function EmptyDashboard() {
 	const ignore = () => {};
 	return (
 		<section className="admissions flex min-w-0 flex-col gap-6 pb-8">
-			<div className="admissions-title flex flex-wrap items-center justify-between gap-4 [&_h1]:font-semibold [&_h1]:text-3xl [&_h1]:tracking-tight">
+			<div className="admissions-title flex flex-wrap items-center justify-between gap-4 [&_h1]:text-3xl [&_h1]:font-semibold [&_h1]:tracking-tight">
 				<h1>Opptak</h1>
 				<Button onClick={() => setConfigure(true)}>
 					<Plus />

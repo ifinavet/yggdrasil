@@ -20,9 +20,7 @@ export const offerLabels = {
 	expired: "Svarfristen er ute",
 };
 export const decisions = ["pending", "shortlist", "accepted", "rejected"] as const;
-export function decisionLocked(candidate: Candidate) {
-	return ["pending", "accepted", "declined"].includes(candidate.offerStatus);
-}
+export { decisionLocked } from "@workspace/shared/admissions";
 export const decisionLabels: Record<Decision, string> = {
 	pending: "Til vurdering",
 	shortlist: "Videre",

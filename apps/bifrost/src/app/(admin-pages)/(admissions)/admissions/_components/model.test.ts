@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstSelectableDays } from "./model";
+import { decisionLocked, firstSelectableDays } from "./model";
 
 const today = new Date(Date.UTC(2026, 9, 13, 22, 30));
 
@@ -31,4 +31,10 @@ describe("firstSelectableDays", () => {
 		expect(days.interviewStart).toEqual(new Date(2026, 10, 2));
 		expect(days.interviewEnd).toEqual(new Date(2026, 10, 4));
 	});
+});
+
+it("locks sent rejections and queued decisions while allowing expired offers to be revised", () => {
+	expect(decisionLocked({ offerStatus: "none", decisionSentAt: 1 })).toBe(true);
+	expect(decisionLocked({ offerStatus: "none", decisionQueuedAt: 1 })).toBe(true);
+	expect(decisionLocked({ offerStatus: "expired", decisionSentAt: 1 })).toBe(false);
 });

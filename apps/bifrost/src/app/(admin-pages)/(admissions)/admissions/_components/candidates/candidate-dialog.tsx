@@ -57,7 +57,10 @@ export function CandidateDialog({
 	onSaveRoom: (room: string) => void;
 	onSendReply: () => void;
 }>) {
-	const [noteDraft, setNoteDraft] = useState(candidate.notes ?? "");
+	const [noteEdit, setNoteEdit] = useState<{ original: string; text: string }>();
+	const savedNote = candidate.notes ?? "";
+	const noteDraft = noteEdit?.text ?? savedNote;
+	const noteConflict = noteEdit !== undefined && noteEdit.original !== savedNote;
 	const [roomEdit, setRoomEdit] = useState<string>();
 	const [manualInterview, setManualInterview] = useState(false);
 	const [suggestion, setSuggestion] = useState<TimeSuggestion>();
@@ -82,7 +85,7 @@ export function CandidateDialog({
 						<span>{candidate.year}. år</span>
 						<span>{candidate.group}</span>
 					</div>
-					<div className="admissions-profile admissions-profile-layout [&_p]:wrap-anywhere grid grid-cols-1 gap-8 text-base leading-relaxed md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] [&_a]:inline-flex [&_a]:items-center [&_a]:gap-1.5 [&_a]:underline [&_h3]:mb-3 [&_h3]:flex [&_h3]:items-center [&_h3]:gap-2 [&_h3]:font-semibold [&_label]:flex [&_label]:flex-col [&_label]:items-start [&_label]:gap-3 [&_p]:max-w-prose [&_p]:whitespace-pre-wrap">
+					<div className="admissions-profile admissions-profile-layout grid grid-cols-1 gap-8 text-base leading-relaxed md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] [&_a]:inline-flex [&_a]:items-center [&_a]:gap-1.5 [&_a]:underline [&_h3]:mb-3 [&_h3]:flex [&_h3]:items-center [&_h3]:gap-2 [&_h3]:font-semibold [&_label]:flex [&_label]:flex-col [&_label]:items-start [&_label]:gap-3 [&_p]:max-w-prose [&_p]:wrap-anywhere [&_p]:whitespace-pre-wrap">
 						<div className="admissions-profile-main flex min-w-0 flex-col gap-8">
 							<section>
 								<h3>Fortell litt om deg selv</h3>
@@ -97,16 +100,40 @@ export function CandidateDialog({
 								Intervjunotater
 								<Textarea
 									id="interview-notes"
-									className="font-normal text-base leading-relaxed"
+									className="text-base leading-relaxed font-normal"
 									rows={4}
 									value={noteDraft}
-									onChange={(e) => setNoteDraft(e.target.value)}
+									disabled={savingNotes}
+									onChange={(e) =>
+										setNoteEdit({ original: noteEdit?.original ?? savedNote, text: e.target.value })
+									}
 									placeholder="Notater fra samtalen"
 								/>
 							</Label>
+							{noteConflict && (
+								<Callout tone="danger">
+									En annen intervjuer har lagret endringer. Utkastet ditt står over. Siste lagrede
+									notat:
+									<p>{savedNote || "Notatet er slettet."}</p>
+									<Button
+										variant="outline"
+										onClick={() =>
+											setNoteEdit({
+												original: savedNote,
+												text: [savedNote, noteDraft].filter(Boolean).join("\n\n"),
+											})
+										}
+									>
+										Slå sammen og rediger
+									</Button>
+									<Button variant="ghost" onClick={() => setNoteEdit(undefined)}>
+										Forkast mitt utkast
+									</Button>
+								</Callout>
+							)}
 							{noteError && <Callout tone="danger">{noteError}</Callout>}
 							<Button
-								disabled={busy || savingNotes}
+								disabled={busy || savingNotes || noteConflict || !noteEdit}
 								onClick={() =>
 									void saveNotes(
 										() =>
@@ -115,7 +142,10 @@ export function CandidateDialog({
 												expectedRevision: candidate.revision,
 												note: noteDraft,
 											}),
-										() => toast.success("Notatene er lagret"),
+										() => {
+											setNoteEdit(undefined);
+											toast.success("Notatene er lagret");
+										},
 										"Handlingen mislyktes. Prøv igjen.",
 									)
 								}
@@ -150,7 +180,7 @@ export function CandidateDialog({
 								</Select>
 							</div>
 						</div>
-						<aside className="admissions-profile-interview min-w-0 self-start rounded-xl bg-muted p-5 [&_section]:mb-4 [&_section]:flex [&_section]:flex-col [&_section]:gap-4">
+						<aside className="admissions-profile-interview bg-muted min-w-0 self-start rounded-xl p-5 [&_section]:mb-4 [&_section]:flex [&_section]:flex-col [&_section]:gap-4">
 							<section>
 								<h3>
 									<CalendarDays size={16} />

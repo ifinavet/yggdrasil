@@ -10,6 +10,12 @@ Bifrost is the official admin dashboard and backend for [ifinavet.no](https://if
 -   **Company Database:** Keep track of partner companies and their information.
 -   **Student Overview:** View and manage student members.
 
+## Admissions decisions
+
+In Opptak, filters change the visible list. Changing rounds affects all submitted applications. Review the hidden count before continuing. Sending decisions locks rejections. A resubmitted application returns to review.
+
+If another interviewer saves notes during an edit, compare the saved text with the draft and merge or discard the draft. Closing the intake permanently removes applications and notes. Check unresolved decisions, pending offers and upcoming interviews before confirming.
+
 ## Project Structure
 
 ```

@@ -23,7 +23,13 @@ async function currentResources(ctx: Parameters<typeof requireRole>[0], job: Ope
 	const interview = job.interviewId ? await ctx.db.get(job.interviewId) : null;
 	const delivery = job.deliveryId ? await ctx.db.get(job.deliveryId) : null;
 	const scheduled = interview?.status === "scheduled" && interview.revision === job.revision;
-	const reminder = scheduled && interview?.publishedAt !== undefined;
+	const reminder =
+		scheduled &&
+		interview?.publishedAt !== undefined &&
+		application?.status === "submitted" &&
+		application.decision !== "rejected" &&
+		application.decisionSentAt === undefined &&
+		application.decisionQueuedAt === undefined;
 	const decisionCurrent = application?.decisionRevision === job.revision;
 	const current = {
 		archive_channel: period.status === "closing",
