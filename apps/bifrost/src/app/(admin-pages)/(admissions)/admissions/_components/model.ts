@@ -67,3 +67,17 @@ export function watchInterviewStarts(
 	schedule(renderedAt);
 	return () => clearTimeout(timer);
 }
+
+export function missingInterview(candidate: Candidate) {
+	if (candidate.interviewStatus === "cancelled")
+		return {
+			label: "Avlyst",
+			description: "Intervjuet er avlyst. Avtal ny tid med kandidaten først.",
+		};
+	if (!candidate.availability.length)
+		return {
+			label: "Mangler tilgjengelighet",
+			description: "Kandidaten har ikke oppgitt tilgjengelighet.",
+		};
+	return { label: "Ikke tildelt", description: "Kandidaten har ikke fått en intervjutid ennå." };
+}

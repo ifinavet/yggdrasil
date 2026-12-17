@@ -25,6 +25,7 @@ import {
 	dateLabel,
 	type Interview,
 	type Interviewer,
+	missingInterview,
 	type Settings,
 } from "../model";
 export function InterviewCalendar({
@@ -238,11 +239,7 @@ export function InterviewCalendar({
 									>
 										<span>{candidate.name}</span>
 										<span className="text-muted-foreground text-xs">
-											{candidate.interviewStatus === "cancelled"
-												? "Avlyst"
-												: candidate.availability.length
-													? "Ingen felles tid"
-													: "Mangler tilgjengelighet"}
+											{missingInterview(candidate).label}
 										</span>
 									</Button>
 								))}

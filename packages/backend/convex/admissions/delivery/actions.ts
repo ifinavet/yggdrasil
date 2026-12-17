@@ -216,17 +216,17 @@ async function publish(ctx: ActionCtx, claimed: DeliveryContext) {
 	}
 	await requireCurrentPublish(ctx, claimed);
 
+	const subject = job.rescheduled
+		? `Ny intervjutid, ${period.title}`
+		: `Intervju for ${period.title}`;
+	const notice = job.rescheduled ? "Intervju flyttet til" : "Intervju publisert";
 	const emailKey = `admission:interview:${interview._id}:${interview.revision}:invite`;
 	await deliverEmail(
 		ctx,
 		claimed,
 		"interview_invite",
 		emailKey,
-		job.roomChangedOnly
-			? `Nytt intervjurom, ${period.title}`
-			: job.rescheduled
-				? `Ny intervjutid, ${period.title}`
-				: `Intervju for ${period.title}`,
+		job.roomChangedOnly ? `Nytt intervjurom, ${period.title}` : subject,
 		AdmissionsInterviewEmail({
 			...interviewEmailProps(claimed),
 			changed: job.rescheduled,
@@ -242,7 +242,7 @@ async function publish(ctx: ActionCtx, claimed: DeliveryContext) {
 	await sendNotice(
 		ctx,
 		claimed,
-		`${job.roomChangedOnly ? "Nytt intervjurom, samme tid" : job.rescheduled ? "Intervju flyttet til" : "Intervju publisert"} ${when(interview.startAt)} i ${interview.room} (${roomUrl(interview.room)}). Intervjuere: ${tags}`,
+		`${job.roomChangedOnly ? "Nytt intervjurom, samme tid" : notice} ${when(interview.startAt)} i ${interview.room} (${roomUrl(interview.room)}). Intervjuere: ${tags}`,
 		`published:${interview._id}:${interview.revision}`,
 	);
 	return { eventId, ownerId: owner.userId };
