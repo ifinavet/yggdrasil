@@ -1,12 +1,12 @@
 "use client";
 import { api } from "@workspace/backend/convex/api";
+import { ActionButton } from "@workspace/ui/components/action-button";
 import type { FunctionReturnType } from "convex/server";
 
 type Job = NonNullable<
 	FunctionReturnType<typeof api.admissions.queries.adminOverview>
 >["jobs"][number];
 
-import { Button } from "@workspace/ui/components/button";
 import { Callout } from "@workspace/ui/components/products/callout";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation } from "convex/react";
@@ -54,7 +54,8 @@ export function DeliveryStatus({
 					key={job._id}
 					tone="danger"
 					action={
-						<Button
+						<ActionButton
+							hint="Prøv den mislykkede oppgaven på nytt."
 							variant="outline"
 							disabled={retrying}
 							onClick={() =>
@@ -66,7 +67,7 @@ export function DeliveryStatus({
 							}
 						>
 							Prøv igjen
-						</Button>
+						</ActionButton>
 					}
 				>
 					<strong>{jobLabels[job.kind]}</strong>

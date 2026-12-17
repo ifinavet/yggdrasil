@@ -8,7 +8,7 @@ test("unmatched candidates, day view, and abandoning a decision keep data unchan
 	await resetAdmissions("scheduled");
 	await page.goto(`${bifrostUrl}/admissions`);
 	await clearCookieNotice(page);
-	await page.getByRole("button", { name: "Vis kandidater", exact: true }).click();
+	await page.getByRole("button", { name: /^Mangler intervjutid/ }).click();
 	const unmatched = page.getByRole("dialog", { name: "Kandidater uten intervjutid" });
 	await expect(unmatched).toBeVisible();
 	await captureScreenshot(page, "board", "live-29-unmatched-candidates.png", unmatched);

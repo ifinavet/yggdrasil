@@ -1,6 +1,11 @@
 import { closeCounts } from "@workspace/shared/admissions";
 import { describe, expect, it, vi } from "vitest";
-import { decisionLocked, firstSelectableDays, watchInterviewStarts } from "./model";
+import {
+	decisionLocked,
+	firstSelectableDays,
+	publicationLabel,
+	watchInterviewStarts,
+} from "./model";
 
 const today = new Date(Date.UTC(2026, 9, 13, 22, 30));
 
@@ -59,4 +64,14 @@ it("refreshes the close warning at each interview start and stops when dismissed
 	} finally {
 		vi.useRealTimers();
 	}
+});
+
+it("distinguishes draft, pending and failed publication at the current revision", () => {
+	const interview = { _id: "i", revision: 2 };
+	const job = { kind: "publish", interviewId: "i", revision: 2, state: "inProgress" };
+	expect(publicationLabel(interview, [])).toBe("Utkast");
+	expect(publicationLabel(interview, [job])).toBe("Sender invitasjon");
+	expect(publicationLabel(interview, [{ ...job, state: "failed" }])).toBe("Utsending feilet");
+	expect(publicationLabel(interview, [{ ...job, revision: 1 }])).toBe("Utkast");
+	expect(publicationLabel({ ...interview, publishedAt: 1 }, [])).toBe("Publisert");
 });

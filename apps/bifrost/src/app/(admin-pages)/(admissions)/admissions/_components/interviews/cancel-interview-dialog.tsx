@@ -45,6 +45,7 @@ export function CancelInterviewDialog({
 		);
 	return (
 		<ConfirmDialog
+			confirmHint="Fjern intervjuet fra planen. Søknaden blir stående."
 			open
 			onOpenChange={(open) => {
 				if (!open) onClose();

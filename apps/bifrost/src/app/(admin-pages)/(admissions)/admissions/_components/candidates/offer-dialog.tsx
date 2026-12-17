@@ -2,7 +2,8 @@
 import { api } from "@workspace/backend/convex/api";
 import { defaultOfferDeadline } from "@workspace/shared/admissions";
 import { formatOsloDate, osloDateTimeToEpoch } from "@workspace/shared/time";
-import { Button } from "@workspace/ui/components/button";
+import { ActionButton } from "@workspace/ui/components/action-button";
+
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog";
 import { Field, FieldLabel } from "@workspace/ui/components/field";
 import { useAppForm } from "@workspace/ui/components/form";
@@ -17,13 +18,15 @@ import type { Candidate } from "../model";
 export function OfferDialog({
 	candidate,
 	retentionAt,
+	onSaved,
 	onClose,
 }: Readonly<{
 	candidate: Candidate;
 	retentionAt: number;
+	onSaved: () => void;
 	onClose: () => void;
 }>) {
-	const { error, run } = useAsyncAction();
+	const { pending, error, run } = useAsyncAction();
 	const setDecision = useMutation(api.admissions.mutations.setDecision);
 	const groups = useQuery(api.admissions.queries.availableGroups, {});
 	const deadline =
@@ -52,6 +55,7 @@ export function OfferDialog({
 					});
 				},
 				() => {
+					onSaved();
 					toast.success("Tilbudet er lagret");
 					onClose();
 				},
@@ -62,7 +66,7 @@ export function OfferDialog({
 		<Dialog
 			open
 			onOpenChange={(open) => {
-				if (!open) onClose();
+				if (!open && !pending) onClose();
 			}}
 		>
 			<DialogContent aria-describedby={undefined}>
@@ -127,9 +131,13 @@ export function OfferDialog({
 						}
 					>
 						{(submitting) => (
-							<Button type="submit" disabled={submitting}>
+							<ActionButton
+								hint="Lagre tilbudet for denne søkeren uten å sende e-post."
+								type="submit"
+								disabled={submitting}
+							>
 								Lagre tilbud
-							</Button>
+							</ActionButton>
 						)}
 					</form.Subscribe>
 				</form>

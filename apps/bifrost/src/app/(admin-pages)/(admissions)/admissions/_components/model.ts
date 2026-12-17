@@ -81,3 +81,17 @@ export function missingInterview(candidate: Candidate) {
 		};
 	return { label: "Ikke tildelt", description: "Kandidaten har ikke fått en intervjutid ennå." };
 }
+
+export function publicationLabel(
+	interview: { _id: string; revision: number; publishedAt?: number },
+	jobs: readonly { kind: string; interviewId?: string; revision?: number; state: string }[],
+) {
+	const job = jobs.find(
+		(row) =>
+			row.kind === "publish" &&
+			row.interviewId === interview._id &&
+			row.revision === interview.revision,
+	);
+	if (job) return job.state === "failed" ? "Utsending feilet" : "Sender invitasjon";
+	return interview.publishedAt === undefined ? "Utkast" : "Publisert";
+}

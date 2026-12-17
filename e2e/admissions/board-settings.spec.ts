@@ -117,6 +117,10 @@ test.describe("admissions settings and close flow", () => {
 		await expect(close).toContainText("1 ventende tilbud");
 		await expect(close).toContainText("1 kommende intervju");
 		await expect(close).toContainText("10 usendte beslutninger");
+		await close.getByRole("button", { name: "Vis avlysninger" }).click();
+		const preview = page.getByRole("alertdialog", { name: "Avlysninger ved avslutning" });
+		await expect(preview.frameLocator("iframe").locator("body")).toContainText("avlyst");
+		await preview.getByRole("button", { name: "Tilbake", exact: true }).click();
 		const confirm = close.getByRole("button", { name: "Bekreft avslutning" });
 		await expect(confirm).toBeDisabled();
 		await captureScreenshot(page, "board", "live-08-close.png", close);

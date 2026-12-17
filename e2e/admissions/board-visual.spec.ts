@@ -23,6 +23,12 @@ test("calendar navigation groups weekday dates into Monday to Friday weeks", asy
 	const firstDate = format(firstWednesday, "yyyy-MM-dd");
 	const lastDate = format(lastFriday, "yyyy-MM-dd");
 	const db = new LocalDatabase(convexUrl);
+	const interview = overview.interviews[0];
+	if (!interview) throw new Error("Missing published interview");
+	await db.patch("admissionInterviews", interview._id, {
+		startAt: osloDateTimeToEpoch(firstDate, "10:00"),
+		endAt: osloDateTimeToEpoch(firstDate, "10:15"),
+	});
 	await db.patch("admissionPeriods", overview.period._id, {
 		interviewStartAt: osloDateTimeToEpoch(firstDate, "09:00"),
 		interviewEndAt: osloDateTimeToEpoch(lastDate, "17:00"),
@@ -75,7 +81,7 @@ test("calendar stays usable for a weekend-only period and shows a scheduled Satu
 	await expect(page.locator(".admissions-calendar")).toBeVisible();
 	await expect(page.locator(".admissions-day-title")).toHaveCount(0);
 	await expect(page.getByRole("button", { name: "Dag", exact: true })).toBeDisabled();
-	await page.getByRole("button", { name: "Vis kandidater", exact: true }).click();
+	await page.getByRole("button", { name: /^Mangler intervjutid/ }).click();
 	const unmatched = page.getByRole("dialog", { name: "Kandidater uten intervjutid" });
 	await expect(unmatched.getByRole("button", { name: candidate.name })).toBeVisible();
 	await unmatched.getByRole("button", { name: candidate.name }).click();

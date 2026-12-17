@@ -202,6 +202,7 @@ export const adminOverview = query({
 					program: application.studentProfile?.studyProgram ?? "",
 					year: application.studentProfile?.year ?? 0,
 					image: user?.image ?? "",
+					email: user?.deleted ? undefined : user?.email,
 					interviewStatus: interview?.status ?? null,
 					interview: interview?.status === "scheduled" ? interview : null,
 				};

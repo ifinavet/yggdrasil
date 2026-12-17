@@ -1,8 +1,9 @@
 "use client";
 import { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
+import { ActionButton } from "@workspace/ui/components/action-button";
 import { Avatar, AvatarFallback, AvatarImage } from "@workspace/ui/components/avatar";
-import { Button } from "@workspace/ui/components/button";
+
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog";
 import { Callout } from "@workspace/ui/components/products/callout";
 import { SearchSelect, type SearchSelectItem } from "@workspace/ui/components/search-select";
@@ -130,7 +131,8 @@ export function CalendarDialog({
 										valgt
 									</span>
 								)}
-								<Button
+								<ActionButton
+									hint="Hent kalenderne som denne intervjueren kan dele."
 									variant="outline"
 									disabled={pending}
 									onClick={() => void refresh(person.id)}
@@ -138,7 +140,7 @@ export function CalendarDialog({
 								>
 									<RefreshCw />
 									Hent kalendere
-								</Button>
+								</ActionButton>
 							</div>
 							{selection && (
 								<SearchSelect
@@ -160,9 +162,13 @@ export function CalendarDialog({
 						</section>
 					);
 				})}
-				<Button disabled={pending} onClick={() => void persist()}>
+				<ActionButton
+					hint="Bruk de valgte kalenderne neste gang styret finner tider."
+					disabled={pending}
+					onClick={() => void persist()}
+				>
 					Lagre kalendere
-				</Button>
+				</ActionButton>
 			</DialogContent>
 		</Dialog>
 	);

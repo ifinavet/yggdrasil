@@ -8,7 +8,8 @@ import {
 	roomUrl,
 } from "@workspace/shared/admissions";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
-import { Button } from "@workspace/ui/components/button";
+import { ActionButton } from "@workspace/ui/components/action-button";
+
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation } from "convex/react";
@@ -27,6 +28,7 @@ export function ApplicationStatus({
 }>) {
 	const withdraw = useMutation(api.admissions.mutations.withdrawApplication);
 	const [withdrawing, setWithdrawing] = useState(false);
+	const [reopening, setReopening] = useState(false);
 	const reopen = useMutation(api.admissions.mutations.reopenApplication);
 	const cancelInterview = useMutation(api.admissions.mutations.cancelInterview);
 	const respondToOffer = useMutation(api.admissions.mutations.respondToOffer);
@@ -86,12 +88,21 @@ export function ApplicationStatus({
 						<p>Svarfrist: {formatOsloDate(application.offerDeadline, DATE_PATTERNS.dateTime)}.</p>
 					)}
 					<div className="flex flex-wrap gap-3">
-						<Button disabled={busy} onClick={() => setConfirmation("accept")}>
+						<ActionButton
+							hint="Se hva som skjer når du takker ja, og bekreft svaret."
+							disabled={busy}
+							onClick={() => setConfirmation("accept")}
+						>
 							Takk ja
-						</Button>
-						<Button variant="outline" disabled={busy} onClick={() => setConfirmation("decline")}>
+						</ActionButton>
+						<ActionButton
+							hint="Du får bekrefte før du gir fra deg plassen."
+							variant="outline"
+							disabled={busy}
+							onClick={() => setConfirmation("decline")}
+						>
 							Takk nei
-						</Button>
+						</ActionButton>
 					</div>
 				</ApplicationNotice>
 			);
@@ -141,14 +152,22 @@ export function ApplicationStatus({
 					<p>
 						Har du allerede fått invitasjonen i kalenderen, trenger du ikke legge den til på nytt.
 					</p>
-					<Button asChild>
+					<ActionButton
+						hint="Åpne Google Kalender med tid, sted og lenke til søknaden. Velg Lagre der."
+						asChild
+					>
 						<a href={interviewCalendarUrl(application.interview)} target="_blank" rel="noreferrer">
 							Legg til i Google Kalender
 						</a>
-					</Button>
-					<Button variant="outline" disabled={busy} onClick={() => setConfirmation("cancel")}>
+					</ActionButton>
+					<ActionButton
+						hint="Du får bekrefte før intervjuet avlyses. Søknaden blir stående."
+						variant="outline"
+						disabled={busy}
+						onClick={() => setConfirmation("cancel")}
+					>
 						Avlys intervjuet
-					</Button>
+					</ActionButton>
 				</ApplicationNotice>
 			);
 		if (application.interviewStatus === "cancelled")
@@ -161,9 +180,14 @@ export function ApplicationStatus({
 			<ApplicationNotice title="Søknaden din er sendt">
 				<p>Søknaden din er lagret.</p>
 				{application.canWithdraw && !applicationWindowClosed && !application.interviewStatus && (
-					<Button variant="outline" disabled={busy} onClick={() => void onReopen()}>
+					<ActionButton
+						hint="Se hva som skjer før du gjør søknaden om til et utkast."
+						variant="outline"
+						disabled={busy}
+						onClick={() => setReopening(true)}
+					>
 						Rediger søknaden
-					</Button>
+					</ActionButton>
 				)}
 			</ApplicationNotice>
 		);
@@ -173,12 +197,29 @@ export function ApplicationStatus({
 	return (
 		<>
 			{renderStatus()}
+			<ConfirmDialog
+				open={reopening}
+				onOpenChange={setReopening}
+				title="Åpne søknaden for endring?"
+				description="Søknaden blir et utkast og er ikke lenger med i opptaket. Du må sende inn på nytt før fristen for å bli vurdert."
+				confirmLabel="Gjør om til utkast"
+				confirmHint="Fjern søknaden fra vurdering frem til du sender den inn igjen."
+				cancelLabel="Behold innsendt søknad"
+				error={message}
+				onConfirm={onReopen}
+			/>
 			{application.canWithdraw && (
 				<div className="mx-auto max-w-xl pb-12">
-					<Button variant="outline" onClick={() => setWithdrawing(true)} disabled={busy}>
+					<ActionButton
+						hint="Les hva som skjer og bekreft før du trekker søknaden."
+						variant="outline"
+						onClick={() => setWithdrawing(true)}
+						disabled={busy}
+					>
 						Trekk søknaden
-					</Button>
+					</ActionButton>
 					<ConfirmDialog
+						confirmHint="Trekk søknaden og avlys et eventuelt intervju."
 						open={withdrawing}
 						onOpenChange={setWithdrawing}
 						title="Trekke søknaden?"
@@ -207,6 +248,11 @@ export function ApplicationStatus({
 			)}
 			{message && confirmation === null && <p role="alert">{message}</p>}
 			<ConfirmDialog
+				confirmHint={
+					cancel
+						? "Avlys bare intervjuet. Søknaden blir stående."
+						: `Registrer at du takker ${verb} til plassen.`
+				}
 				open={confirmation !== null}
 				onOpenChange={(open) => {
 					if (!open) setConfirmation(null);

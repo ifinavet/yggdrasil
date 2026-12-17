@@ -23,3 +23,9 @@ Each interviewer marks unavailable times as **Opptatt** in the ifinavet.no Googl
 Applicants choose hours separately for each day and can add several intervals. **Ingen av tidene passer** flags the application for individual follow-up. After submission, the personal **Administrer søknaden** link on Midgard returns to Hugin even after the application deadline.
 
 Cancelling an interview keeps the application active. Withdrawing removes it from the board’s active list and releases the interview. The applicant can submit again while the intake is open. Once a decision is queued or sent, withdrawal is unavailable.
+
+## Following up and selecting candidates
+
+Use **Mangler intervjutid** for people without an interview. **Kontakt søker** opens an email draft. If a time falls outside the submitted hours or follows a cancellation, agree it directly before checking the confirmation box. **Sett intervjutid** saves a draft. **Godkjenn forslag** opens the invitation preview.
+
+Only admissions administrators can read interview notes. Use them to compare applicants in **Utvelgelse**. The early note reminder permits interviews held ahead of schedule. Moving a candidate saves the decision immediately. Wait for **Alle endringer er lagret** before closing the tab. An offer requires its own saved draft. Before closing an intake, **Vis avlysninger** previews notices for future published interviews.

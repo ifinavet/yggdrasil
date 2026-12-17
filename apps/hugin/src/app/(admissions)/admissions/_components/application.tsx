@@ -2,7 +2,8 @@
 import { api } from "@workspace/backend/convex/api";
 import { midgardUrl } from "@workspace/shared/constants/hugin-url";
 import { OSLO_TIME_ZONE } from "@workspace/shared/time";
-import { Button } from "@workspace/ui/components/button";
+import { ActionButton } from "@workspace/ui/components/action-button";
+
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { LoaderCircle } from "lucide-react";
@@ -44,9 +45,12 @@ export default function AdmissionsApplication() {
 			<ApplicationNotice title="Søknaden er trukket">
 				<p>Du er ikke lenger med i opptaket.</p>
 				{context.isOpen && (
-					<Button onClick={() => setReapply(`${application._id}-${application.revision}`)}>
+					<ActionButton
+						hint="Åpne søknadsskjemaet igjen. Du må sende inn på nytt."
+						onClick={() => setReapply(`${application._id}-${application.revision}`)}
+					>
 						Søk på nytt
-					</Button>
+					</ActionButton>
 				)}
 			</ApplicationNotice>
 		);
@@ -67,9 +71,13 @@ export default function AdmissionsApplication() {
 		return (
 			<ApplicationNotice title="Studentprofilen din er ikke klar ennå">
 				<p>Opprett studentprofilen din før du søker.</p>
-				<Button asChild variant="outline">
+				<ActionButton
+					hint="Åpne profilen for å fylle ut studieopplysninger."
+					asChild
+					variant="outline"
+				>
 					<Link href={`${midgardUrl()}/profile`}>Åpne profilen</Link>
-				</Button>
+				</ActionButton>
 			</ApplicationNotice>
 		);
 	if (application?.status === "submitted")

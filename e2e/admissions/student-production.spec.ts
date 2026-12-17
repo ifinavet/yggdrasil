@@ -118,6 +118,12 @@ test.describe("real applicant journeys", () => {
 		await page.reload();
 		await expect(page.getByRole("heading", { name: "Søknaden din er sendt" })).toBeVisible();
 		await page.getByRole("button", { name: "Rediger søknaden" }).click();
+		const reopen = page.getByRole("alertdialog", { name: "Åpne søknaden for endring?" });
+		await expect(reopen).toContainText("sende inn på nytt før fristen");
+		await reopen.getByRole("button", { name: "Behold innsendt søknad" }).click();
+		await expect(page.getByRole("heading", { name: "Søknaden din er sendt" })).toBeVisible();
+		await page.getByRole("button", { name: "Rediger søknaden" }).click();
+		await reopen.getByRole("button", { name: "Gjør om til utkast" }).click();
 		await expect(page.getByLabel("Fortell litt om deg selv")).toBeVisible();
 		await captureScreenshot(
 			page,

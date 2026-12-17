@@ -6,7 +6,8 @@ import {
 	validHours,
 } from "@workspace/shared/admissions";
 import { minutesToClock as clock, MINUTE_MS } from "@workspace/shared/time";
-import { Button } from "@workspace/ui/components/button";
+import { ActionButton } from "@workspace/ui/components/action-button";
+
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { Input } from "@workspace/ui/components/input";
 import { Plus } from "lucide-react";
@@ -88,7 +89,8 @@ export function AvailabilityFields({
 											/>
 										</label>
 									))}
-									<Button
+									<ActionButton
+										hint="Fjern bare dette tidsrommet fra dagen."
 										type="button"
 										variant="ghost"
 										aria-label={`Fjern tidsrom ${index + 1} for ${label}`}
@@ -100,7 +102,7 @@ export function AvailabilityFields({
 										}
 									>
 										Fjern
-									</Button>
+									</ActionButton>
 								</div>
 							);
 						})}
@@ -111,7 +113,8 @@ export function AvailabilityFields({
 							</p>
 						)}
 						{selected && (
-							<Button
+							<ActionButton
+								hint="Legg til et nytt tidsrom på denne dagen."
 								disabled={!valid || !next || windows.length >= MAX_ADMISSION_AVAILABILITY_WINDOWS}
 								type="button"
 								variant="link"
@@ -120,7 +123,7 @@ export function AvailabilityFields({
 							>
 								<Plus aria-hidden />
 								Legg til tidsrom
-							</Button>
+							</ActionButton>
 						)}
 					</fieldset>
 				);

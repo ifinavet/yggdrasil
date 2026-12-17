@@ -4,6 +4,7 @@ import { Authenticated, Unauthenticated } from "@workspace/auth/convex";
 import { api } from "@workspace/backend/convex/api";
 import { huginUrl } from "@workspace/shared/constants/hugin-url";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
+import { ActionButton } from "@workspace/ui/components/action-button";
 import { Button } from "@workspace/ui/components/button";
 import { Note } from "@workspace/ui/components/note";
 import { useQuery } from "convex/react";
@@ -78,7 +79,12 @@ function AdmissionsNote({ submitted = false }: Readonly<{ submitted?: boolean }>
 							: "Bli kjent med flere på IFI og lag arrangementer for medstudentene dine. Vi vil ha deg med på laget!"}
 					</p>
 				</div>
-				<Button
+				<ActionButton
+					hint={
+						submitted
+							? "Åpne søknaden i Hugin for å se status og administrere intervjuet."
+							: "Åpne søknadsskjemaet i Hugin."
+					}
 					asChild
 					size="lg"
 					className="focus-visible:ring-primary-foreground shrink-0 self-start rounded-full bg-white px-6 font-semibold text-(--navet-blue) hover:bg-white/90 sm:self-auto"
@@ -87,7 +93,7 @@ function AdmissionsNote({ submitted = false }: Readonly<{ submitted?: boolean }>
 						{submitted ? "Administrer søknaden" : "Søk nå"}
 						<ArrowRight aria-hidden />
 					</Link>
-				</Button>
+				</ActionButton>
 			</section>
 		</div>
 	);
