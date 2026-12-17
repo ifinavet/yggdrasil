@@ -13,7 +13,7 @@ import { operationValidator } from "./schema";
 
 async function currentResources(ctx: Parameters<typeof requireRole>[0], job: Operation) {
 	const period = await ctx.db.get(job.periodId);
-	if (!period) return null;
+	if (!period || period.deletedAt!==undefined) return null;
 	if (
 		period.status === "closing" &&
 		!["archive_channel", "cancel_interview", "offer_declined"].includes(job.kind)
@@ -171,7 +171,7 @@ export const saveSlackManagedMembers = internalMutation({
 		if (members.length > 60 || members.some((member) => !member))
 			throw new ConvexError("Medlemslisten for opptakskanalen er ugyldig.");
 		const period = await ctx.db.get(periodId);
-		if (!period || (period.status !== "closing" && period.revision !== expectedRevision))
+		if (!period || period.deletedAt!==undefined || (period.status !== "closing" && period.revision !== expectedRevision))
 			throw new ConvexError("Opptaket ble endret mens Slack-kanalen ble oppdatert.");
 		await ctx.db.patch(periodId, { slackManagedMemberIds: members });
 	},
@@ -181,7 +181,7 @@ export const purgeBatch = internalMutation({
 	args: { periodId: v.id("admissionPeriods") },
 	handler: async (ctx, { periodId }) => {
 		const period = await ctx.db.get(periodId);
-		if (period?.status !== "closing") return false;
+		if (period?.status !== "closing" || period.deletedAt!==undefined) return false;
 		return await purgeRecordsBatch(ctx, periodId);
 	},
 });
@@ -190,7 +190,7 @@ export const closeExpiredPeriod = internalMutation({
 	args: { periodId: v.id("admissionPeriods") },
 	handler: async (ctx, { periodId }) => {
 		const period = await ctx.db.get(periodId);
-		if (!period || Date.now() < period.retentionAt) return false;
+		if (!period || period.deletedAt!==undefined || Date.now() < period.retentionAt) return false;
 		if (period.status === "closing") return await finishClose(ctx, period);
 		await beginClose(ctx, period, true, `retention:${periodId}`);
 		return true;

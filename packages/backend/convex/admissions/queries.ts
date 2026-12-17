@@ -8,7 +8,11 @@ import { getCurrentUserOrThrow } from "../auth/currentUser";
 import { EMAIL_DELIVERY_FAILURE_STATUSES } from "../lib/emailDelivery";
 import { MAX_INTERNAL_GROUPS } from "../users/organization/groups";
 import { listOperations } from "./delivery/workflow";
-import { MAX_APPLICATIONS } from "./rules";
+import { acceptsApplications, MAX_APPLICATIONS } from "./rules";
+
+export function currentPeriod(ctx:QueryCtx) {
+	return ctx.db.query("admissionPeriods").withIndex("by_deletedAt",q=>q.eq("deletedAt",undefined)).first();
+}
 
 export function submittedApplications(
 	ctx: QueryCtx,
@@ -69,7 +73,7 @@ export const applicationContext = query({
 	args: { now: v.number() },
 	handler: async (ctx, { now }) => {
 		const user = await getCurrentUserOrThrow(ctx);
-		const period = await ctx.db.query("admissionPeriods").first();
+		const period = await currentPeriod(ctx);
 		if (!period || period.status === "closing") return null;
 		const application = await ctx.db
 			.query("admissionApplications")
@@ -91,10 +95,7 @@ export const applicationContext = query({
 				"dayStart",
 				"dayEnd",
 			]),
-			isOpen:
-				period.status === "open" &&
-				period.applicationStartAt <= now &&
-				now <= period.applicationEndAt,
+			isOpen: acceptsApplications(period,now),
 			application: application ? await applicantView(ctx, application) : null,
 		};
 	},
@@ -103,12 +104,10 @@ export const applicationContext = query({
 export const openApplicationWindow = query({
 	args: { now: v.number() },
 	handler: async (ctx, { now }) => {
-		const period = await ctx.db.query("admissionPeriods").first();
+		const period = await currentPeriod(ctx);
 		if (
 			period?.hidden !== false ||
-			period.status !== "open" ||
-			now < period.applicationStartAt ||
-			now > period.applicationEndAt
+			!acceptsApplications(period,now)
 		)
 			return null;
 		return pick(period, ["applicationStartAt", "applicationEndAt"]);
@@ -133,8 +132,8 @@ export const adminOverview = query({
 		await requireRole(ctx, adminRoles);
 		const period = periodId
 			? await ctx.db.get(periodId)
-			: await ctx.db.query("admissionPeriods").first();
-		if (!period) return null;
+			: await currentPeriod(ctx);
+		if (!period || period.deletedAt!==undefined) return null;
 		const jobs = (await listOperations(ctx, period._id, true)).filter(
 			(job) => job.state === "inProgress" || job.state === "failed",
 		);

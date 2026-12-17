@@ -369,7 +369,7 @@ it("archives only after cancellation cleanup and purges only after archive succe
 	if (!archive) throw new Error("Archive job was not queued");
 
 	await finishOperation(t, archive.idempotencyKey);
-	expect(await t.run((ctx) => ctx.db.get(periodId))).toBeNull();
+	expect(await t.run((ctx) => ctx.db.get(periodId))).toMatchObject({deletedAt:expect.any(Number),roundHistory:[]});
 	expect(await t.run((ctx) => ctx.db.get(applicationId))).toBeNull();
 });
 
@@ -425,7 +425,7 @@ it("finds pending cleanup beyond 200 completed workflows and purges in bounded b
 		if (!(await t.run((ctx) => ctx.db.get(periodId)))) break;
 		await t.mutation(internal.admissions.internal.purgeBatch, { periodId });
 	}
-	expect(await t.run((ctx) => ctx.db.get(periodId))).toBeNull();
+	expect(await t.run((ctx) => ctx.db.get(periodId))).toMatchObject({deletedAt:expect.any(Number),roundHistory:[]});
 	expect(await t.run((ctx) => ctx.db.get(applicationId))).toBeNull();
 }, 20_000);
 
