@@ -12,7 +12,7 @@ test("organization groups appear in the applicant form and referenced groups sta
 
 	const webGroup = page.getByRole("listitem").filter({ hasText: "Web" });
 	await webGroup.getByRole("button", { name: "Rediger Web" }).click();
-	const editDialog = page.getByRole("dialog");
+	const editDialog = page.getByRole("dialog", { name: "Rediger arbeidsgruppe" });
 	await editDialog.getByLabel("Navn").fill("Web endret");
 	await editDialog.getByRole("button", { name: "Lagre endringer" }).click();
 	await expect(editDialog.getByRole("alert")).toHaveText(
@@ -34,7 +34,7 @@ test("organization groups appear in the applicant form and referenced groups sta
 	await deleteDialog.getByRole("button", { name: "Avbryt" }).click();
 	const groupName = `Opptakstest ${Date.now()}`;
 	await page.getByRole("button", { name: "Legg til arbeidsgruppe" }).click();
-	const createDialog = page.getByRole("dialog");
+	const createDialog = page.getByRole("dialog", { name: "Legg til arbeidsgruppe" });
 	await createDialog.getByLabel("Navn").fill(groupName);
 	await createDialog.getByLabel("Beskrivelse").fill("Opprettet for å verifisere opptaksvalgene.");
 	await captureScreenshot(page, "board", "live-28-create-group.png", createDialog);

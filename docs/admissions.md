@@ -26,7 +26,9 @@ Cancelling an interview keeps the application active. Withdrawing removes it fro
 
 ## Following up and selecting candidates
 
-Use **Mangler intervjutid** for people without an interview. **Kontakt søker** opens an email draft. If a time falls outside the submitted hours or follows a cancellation, agree it directly before checking the confirmation box. **Sett intervjutid** saves a draft. **Godkjenn forslag** opens the invitation preview.
+Use **Mangler intervjutid** for people without an interview. **Flest kan** shows when the most applicants have time, including manual starts between automatic slots. **Vis bare disse søkerne** filters the list and prefills the time in **Sett intervjutid**. This leaves the room and both interviewers blank. Check them before saving each draft. A cancelled interview requires a new agreement and stays outside this suggestion.
+
+**Kontakt søker** opens an email draft. If a time falls outside the submitted hours or follows a cancellation, agree it directly before checking the confirmation box. **Sett intervjutid** saves a draft. **Godkjenn forslag** opens the invitation preview.
 
 Only admissions administrators can read interview notes. Use them to compare applicants in **Utvelgelse**. The early note reminder permits interviews held ahead of schedule. Moving a candidate saves the decision immediately. Wait for **Alle endringer er lagret** before closing the tab. An offer requires its own saved draft. Before closing an intake, **Vis avlysninger** previews notices for future published interviews.
 
