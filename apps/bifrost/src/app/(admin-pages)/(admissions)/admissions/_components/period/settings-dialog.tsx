@@ -15,8 +15,14 @@ import { SearchSelect } from "@workspace/ui/components/search-select";
 import { Switch } from "@workspace/ui/components/switch";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation, useQuery } from "convex/react";
-import { useEffect, useState } from "react";
-import { defaults, firstSelectableDays, type Overview, roomUrl } from "../model";
+import { useEffect, useReducer, useState } from "react";
+import {
+	defaults,
+	firstSelectableDays,
+	type Overview,
+	roomUrl,
+	watchInterviewStarts,
+} from "../model";
 import { CloseDialog } from "./close-dialog";
 
 export function SettingsDialog({
@@ -93,7 +99,12 @@ export function SettingsDialog({
 	useEffect(() => {
 		if (open) form.reset(formValues(board, period));
 	}, [open, board, period, form]);
-	const counts = closeCounts(overview?.candidates ?? [], overview?.interviews ?? [], Date.now());
+	const [, refreshCounts] = useReducer((value) => value + 1, 0);
+	const now = Date.now();
+	const counts = closeCounts(overview?.candidates ?? [], overview?.interviews ?? [], now);
+	useEffect(() => {
+		if (closeOpen && overview) return watchInterviewStarts(overview.interviews, refreshCounts, now);
+	}, [closeOpen, overview, now]);
 
 	const settingsFields = (
 		<div className="grid gap-5">
