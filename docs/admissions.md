@@ -20,6 +20,8 @@ Choose a unique Navet address and reply deadline for the named candidate. Group 
 
 Each interviewer marks unavailable times as **Opptatt** in the ifinavet.no Google Calendar. In **Kalendere**, select the calendars the scheduler should check. Unblocked time is treated as available.
 
+The **Søk nå** and **Administrer søknaden** links use the same outline button as **Les mer om Navet** on Midgard. The consent notice describes board confidentiality and the purpose of collection. Bifrost checks the admin or super-admin role for access to applications. Keep those roles aligned with the board roster.
+
 Applicants choose hours separately for each day and can add several intervals. **Ingen av tidene passer** flags the application for individual follow-up. After submission, the personal **Administrer søknaden** link on Midgard returns to Hugin even after the application deadline.
 
 Cancelling an interview keeps the application active. Withdrawing removes it from the board’s active list and releases the interview. The applicant can submit again while the intake is open. Once a decision is queued or sent, withdrawal is unavailable.
