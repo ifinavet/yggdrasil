@@ -19,7 +19,7 @@ import {
 	logSince,
 	pastCurvesBefore,
 	registrationTimesOf,
-	snapshotOf,
+	toProductSnapshot,
 	upcomingEvents,
 	waitlistCountOf,
 } from "./snapshot";
@@ -378,7 +378,7 @@ describe("liveStateOf", () => {
 	});
 });
 
-describe("snapshotOf", () => {
+describe("toProductSnapshot", () => {
 	it("composes registration counts, unregistrations, delta and status", async () => {
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId, {
@@ -410,7 +410,7 @@ describe("snapshotOf", () => {
 		);
 
 		const event = await eventDoc(t, eventId);
-		const snapshot = await t.run((ctx) => snapshotOf(ctx, event, now, []));
+		const snapshot = await t.run((ctx) => toProductSnapshot(ctx, event, now, []));
 
 		expect(snapshot.registered).toBe(1);
 		expect(snapshot.unregistrations).toHaveLength(1);
@@ -432,7 +432,7 @@ describe("snapshotOf", () => {
 		const event = await eventDoc(t, eventId);
 		const baselineCurve = [...PACE_GRID];
 		const snapshot = await t.run((ctx) =>
-			snapshotOf(ctx, event, now, [{ eventId, limit: 10, curve: baselineCurve }]),
+			toProductSnapshot(ctx, event, now, [{ eventId, limit: 10, curve: baselineCurve }]),
 		);
 
 		expect(snapshot.baseline?.curve).toEqual(baselineCurve);
@@ -451,7 +451,7 @@ describe("snapshotOf", () => {
 		const event = await eventDoc(t, eventId);
 		const declining = [{ eventId, limit: 4, curve: PACE_GRID.map((progress) => 1 - progress / 2) }];
 
-		const withoutWaitlist = await t.run((ctx) => snapshotOf(ctx, event, now, declining));
+		const withoutWaitlist = await t.run((ctx) => toProductSnapshot(ctx, event, now, declining));
 		expect(withoutWaitlist.projectedFill).toBeCloseTo(0.75, 5);
 
 		for (const email of ["venter4@example.com", "venter5@example.com"]) {
@@ -466,7 +466,7 @@ describe("snapshotOf", () => {
 				),
 			);
 		}
-		const withWaitlist = await t.run((ctx) => snapshotOf(ctx, event, now, declining));
+		const withWaitlist = await t.run((ctx) => toProductSnapshot(ctx, event, now, declining));
 		expect(withWaitlist.waitlist).toBe(2);
 		expect(withWaitlist.projectedFill).toBe(1);
 	});
@@ -483,7 +483,7 @@ describe("snapshotOf", () => {
 		const event = await eventDoc(t, eventId);
 		const pool = [{ eventId, limit: 10, curve: PACE_GRID.map(() => 0.1) }];
 
-		const snapshot = await t.run((ctx) => snapshotOf(ctx, event, OPENS + DAY_MS, pool));
+		const snapshot = await t.run((ctx) => toProductSnapshot(ctx, event, OPENS + DAY_MS, pool));
 		expect(snapshot.baseline?.size).toBe(3);
 		expect(snapshot.baseline?.curve.at(-1)).toBeCloseTo(0.5 * 0.8 + 0.5 * 0.1);
 	});

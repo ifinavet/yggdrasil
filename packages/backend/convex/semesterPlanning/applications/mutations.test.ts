@@ -20,7 +20,7 @@ import {
 } from "../../../test/fixtures";
 import { api } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
-import { sourceKeyOf } from "../../invoicing/schedule";
+import { getSourceKey } from "../../invoicing/schedule";
 
 const mutations = api.semesterPlanning.applications.mutations;
 
@@ -645,7 +645,7 @@ describe("remove", () => {
 		const invoiceId = await t.run((ctx) =>
 			ctx.db.insert("invoices", {
 				source: { kind: "companyApplication", applicationId },
-				sourceKey: sourceKeyOf({ kind: "companyApplication", applicationId }),
+				sourceKey: getSourceKey({ kind: "companyApplication", applicationId }),
 				serviceAt: 0,
 				status: "cancelled",
 			}),
@@ -678,7 +678,7 @@ describe("remove", () => {
 		await t.run((ctx) =>
 			ctx.db.insert("invoices", {
 				source: { kind: "companyApplication", applicationId: invoiced },
-				sourceKey: sourceKeyOf({ kind: "companyApplication", applicationId: invoiced }),
+				sourceKey: getSourceKey({ kind: "companyApplication", applicationId: invoiced }),
 				serviceAt: 0,
 				status: "sent",
 			}),
@@ -699,7 +699,7 @@ describe("remove", () => {
 		await t.run((ctx) =>
 			ctx.db.insert("invoices", {
 				source: { kind: "companyApplication", applicationId },
-				sourceKey: sourceKeyOf({ kind: "companyApplication", applicationId }),
+				sourceKey: getSourceKey({ kind: "companyApplication", applicationId }),
 				serviceAt: 0,
 				status: "pending",
 				everSentAt: 1,

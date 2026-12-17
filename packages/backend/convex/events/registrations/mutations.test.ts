@@ -4,6 +4,7 @@ import {
 	countRegistrationsForEvent,
 	DAY_IN_MS,
 	emailsWithStatus,
+	getRegistrationStatus,
 	givePointsTo,
 	grantRole,
 	HOUR_IN_MS,
@@ -12,14 +13,13 @@ import {
 	insertRegistration,
 	insertStudent,
 	insertUser,
+	listScheduledRecipients,
 	pointEmailsAfterDelay,
 	pointsFor,
 	refusalMessageFrom,
 	registrationById,
 	removedPointsFor,
-	scheduledRecipientsOf,
 	setup,
-	statusOf,
 	type TestBackend,
 	type TestUser,
 	totalPointsFor,
@@ -272,7 +272,7 @@ describe("acceptPendingRegistration", () => {
 
 		await asUser(t, owner).mutation(mutations.acceptPendingRegistration, { id: registrationId });
 
-		expect(await statusOf(t, registrationId)).toBe("registered");
+		expect(await getRegistrationStatus(t, registrationId)).toBe("registered");
 	});
 
 	it("refuses someone who does not own the registration", async () => {
@@ -287,7 +287,7 @@ describe("acceptPendingRegistration", () => {
 		);
 
 		expect(message).toContain("tilhører ikke deg");
-		expect(await statusOf(t, registrationId)).toBe("pending");
+		expect(await getRegistrationStatus(t, registrationId)).toBe("pending");
 	});
 
 	it.each(["registered", "waitlist"] as const)("refuses a %s registration", async (status) => {
@@ -301,7 +301,7 @@ describe("acceptPendingRegistration", () => {
 		);
 
 		expect(message).toContain("Kun ventende påmeldinger kan godtas");
-		expect(await statusOf(t, registrationId)).toBe(status);
+		expect(await getRegistrationStatus(t, registrationId)).toBe(status);
 	});
 
 	it.each(OFFERS_THAT_CANNOT_BE_ACCEPTED)(
@@ -315,7 +315,7 @@ describe("acceptPendingRegistration", () => {
 			);
 
 			expect(message).toContain(expectedMessage);
-			expect(await statusOf(t, registrationId)).toBe("pending");
+			expect(await getRegistrationStatus(t, registrationId)).toBe("pending");
 		},
 	);
 });
@@ -329,7 +329,7 @@ describe("unregister", () => {
 
 		await asUser(t, owner).mutation(mutations.unregister, { id: registrationId });
 
-		expect(await statusOf(t, registrationId)).toBeNull();
+		expect(await getRegistrationStatus(t, registrationId)).toBeNull();
 	});
 
 	it("lets an event organizer remove somebody else", async () => {
@@ -342,7 +342,7 @@ describe("unregister", () => {
 
 		await asUser(t, organizer).mutation(mutations.unregister, { id: registrationId });
 
-		expect(await statusOf(t, registrationId)).toBeNull();
+		expect(await getRegistrationStatus(t, registrationId)).toBeNull();
 	});
 
 	it("refuses a stranger", async () => {
@@ -357,7 +357,7 @@ describe("unregister", () => {
 		);
 
 		expect(message).toContain("ikke tilgang");
-		expect(await statusOf(t, registrationId)).toBe("registered");
+		expect(await getRegistrationStatus(t, registrationId)).toBe("registered");
 	});
 
 	it("offers the freed seat to the longest waiting registrant and emails them", async () => {
@@ -385,9 +385,9 @@ describe("unregister", () => {
 
 		await asUser(t, owner).mutation(mutations.unregister, { id: registrationId });
 
-		expect(await statusOf(t, firstWaitingId)).toBe("pending");
-		expect(await statusOf(t, secondWaitingId)).toBe("waitlist");
-		expect(await scheduledRecipientsOf(t, "sendAvailableSeatEmail")).toEqual([
+		expect(await getRegistrationStatus(t, firstWaitingId)).toBe("pending");
+		expect(await getRegistrationStatus(t, secondWaitingId)).toBe("waitlist");
+		expect(await listScheduledRecipients(t, "sendAvailableSeatEmail")).toEqual([
 			"forst-i-ko@example.com",
 		]);
 	});
@@ -409,8 +409,8 @@ describe("unregister", () => {
 
 		await asUser(t, leaving).mutation(mutations.unregister, { id: leavingId });
 
-		expect(await statusOf(t, stayingWaitingId)).toBe("waitlist");
-		expect(await scheduledRecipientsOf(t, "sendAvailableSeatEmail")).toEqual([]);
+		expect(await getRegistrationStatus(t, stayingWaitingId)).toBe("waitlist");
+		expect(await listScheduledRecipients(t, "sendAvailableSeatEmail")).toEqual([]);
 	});
 
 	it("leaves the waitlist untouched when the freed seat is still filled by others", async () => {
@@ -426,8 +426,8 @@ describe("unregister", () => {
 
 		await asUser(t, leaving).mutation(mutations.unregister, { id: leavingId });
 
-		expect(await statusOf(t, waitingId)).toBe("waitlist");
-		expect(await scheduledRecipientsOf(t, "sendAvailableSeatEmail")).toEqual([]);
+		expect(await getRegistrationStatus(t, waitingId)).toBe("waitlist");
+		expect(await listScheduledRecipients(t, "sendAvailableSeatEmail")).toEqual([]);
 	});
 
 	it("gives and emails the owner a point when they leave less than 24 hours before the start", async () => {
@@ -490,7 +490,7 @@ describe("unregister", () => {
 
 		await asUser(t, owner).mutation(mutations.unregister, { id: registrationId });
 
-		expect(await statusOf(t, registrationId)).toBeNull();
+		expect(await getRegistrationStatus(t, registrationId)).toBeNull();
 	});
 
 	it("reports the removed registration, the event and the caller", async () => {
@@ -664,11 +664,11 @@ describe("updateAttendance", () => {
 		vi.advanceTimersByTime(DAY_IN_MS - 1);
 		await t.finishInProgressScheduledFunctions();
 
-		expect(await scheduledRecipientsOf(t, "sendGottenPointsEmail")).toEqual([]);
-		expect(await scheduledRecipientsOf(t, "sendTooManyPointsEmail")).toEqual([]);
+		expect(await listScheduledRecipients(t, "sendGottenPointsEmail")).toEqual([]);
+		expect(await listScheduledRecipients(t, "sendTooManyPointsEmail")).toEqual([]);
 
 		expect(await pointEmailsAfterDelay(t)).toEqual(["deltaker@example.com"]);
-		expect(await scheduledRecipientsOf(t, "sendTooManyPointsEmail")).toEqual([
+		expect(await listScheduledRecipients(t, "sendTooManyPointsEmail")).toEqual([
 			"deltaker@example.com",
 		]);
 	});
@@ -682,7 +682,7 @@ describe("updateAttendance", () => {
 		await mark("confirmed");
 
 		expect(await pointEmailsAfterDelay(t)).toEqual([]);
-		expect(await scheduledRecipientsOf(t, "sendTooManyPointsEmail")).toEqual([]);
+		expect(await listScheduledRecipients(t, "sendTooManyPointsEmail")).toEqual([]);
 		expect(sendEmail).not.toHaveBeenCalled();
 	});
 
@@ -727,7 +727,7 @@ describe("updateAttendance", () => {
 		await t.run((ctx) => ctx.db.delete(olderPointId));
 
 		expect(await pointEmailsAfterDelay(t)).toEqual(["deltaker@example.com"]);
-		expect(await scheduledRecipientsOf(t, "sendTooManyPointsEmail")).toEqual([]);
+		expect(await listScheduledRecipients(t, "sendTooManyPointsEmail")).toEqual([]);
 	});
 
 	async function attendanceScenario() {
@@ -891,7 +891,7 @@ describe("makeStatusPending via the waitlist promotion path", () => {
 			"sen-venter@example.com",
 			"tidlig-venter@example.com",
 		]);
-		expect(await scheduledRecipientsOf(t, "sendAvailableSeatEmail")).toEqual([
+		expect(await listScheduledRecipients(t, "sendAvailableSeatEmail")).toEqual([
 			"tidlig-venter@example.com",
 			"sen-venter@example.com",
 		]);
