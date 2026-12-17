@@ -18,3 +18,36 @@ export const ADMISSIONS_GUIDE_STEPS = [
 export type AdmissionsGuideStep = (typeof ADMISSIONS_GUIDE_STEPS)[number];
 
 export { roomUrl } from "../constants/urls";
+
+type DecisionState = {
+	offerStatus: string;
+	decisionSentAt?: number;
+	decisionQueuedAt?: number;
+};
+
+export function decisionLocked(candidate: DecisionState) {
+	return (
+		candidate.decisionQueuedAt !== undefined ||
+		(candidate.decisionSentAt !== undefined && candidate.offerStatus !== "expired") ||
+		["pending", "accepted", "declined"].includes(candidate.offerStatus)
+	);
+}
+
+export function closeCounts(
+	applications: readonly (DecisionState & { decision: string })[],
+	interviews: readonly { startAt: number }[],
+	now: number,
+) {
+	return {
+		undecided: applications.filter(
+			(app) => app.decision === "pending" || app.decision === "shortlist",
+		).length,
+		pendingOffers: applications.filter((app) => app.offerStatus === "pending").length,
+		futureInterviews: interviews.filter((interview) => interview.startAt > now).length,
+		unsentDecisions: applications.filter(
+			(app) =>
+				(app.decision === "accepted" || app.decision === "rejected") &&
+				app.decisionSentAt === undefined,
+		).length,
+	};
+}

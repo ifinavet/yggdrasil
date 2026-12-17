@@ -1,0 +1,69 @@
+import { expect, test } from "@playwright/test";
+import {
+	admissionsOverview,
+	bifrostUrl,
+	clearCookieNotice,
+	resetAdmissions,
+} from "./production-helpers";
+
+test("note conflicts preserve both drafts", async ({ page, context }) => {
+	await resetAdmissions("open");
+	const other = await context.newPage();
+	const name = (await admissionsOverview())?.candidates[0]?.name;
+	if (!name) throw new Error("Missing seeded candidate");
+	for (const editor of [page, other]) {
+		await editor.goto(`${bifrostUrl}/admissions`);
+		await clearCookieNotice(editor);
+		await editor.getByRole("button", { name: /^Kandidater/ }).click();
+		await editor.getByRole("button", { name, exact: true }).click();
+		await editor.getByLabel("Intervjunotater").fill(editor === page ? "Panel A" : "Panel B");
+	}
+	await page.getByRole("button", { name: "Lagre notater" }).click();
+	await expect(page.getByText("Notatene er lagret")).toBeVisible();
+	await expect(other.getByText("Panel A", { exact: true })).toBeVisible();
+	await expect(other.getByLabel("Intervjunotater")).toHaveValue("Panel B");
+	await expect(other.getByRole("button", { name: "Lagre notater" })).toBeDisabled();
+	expect((await admissionsOverview())?.candidates[0]?.notes).toBe("Panel A");
+});
+
+test("filtered rounds show hidden candidates", async ({ page }) => {
+	await resetAdmissions("open");
+	await page.goto(`${bifrostUrl}/admissions`);
+	await clearCookieNotice(page);
+	await page.getByRole("button", { name: "Utvelgelse", exact: true }).click();
+	const name = (await admissionsOverview())?.candidates[0]?.name;
+	if (!name) throw new Error("Missing seeded candidate");
+	await page.getByPlaceholder("Søk etter kandidat").fill(name);
+	await page.getByRole("combobox", { name: `Flytt ${name}`, exact: true }).click();
+	await page.getByRole("option", { name: "Videre", exact: true }).click();
+	await page.getByRole("button", { name: "Neste runde", exact: true }).click();
+	const warning = page.getByRole("alertdialog");
+	await expect(warning).toContainText("29 skjulte kandidater");
+	await expect(warning).toContainText("29 får avslag");
+	await warning.getByRole("button", { name: "Avbryt" }).click();
+	expect(
+		(await admissionsOverview())?.candidates.filter((c) => c.decision === "rejected"),
+	).toHaveLength(0);
+	await page.getByRole("button", { name: "Neste runde", exact: true }).click();
+	await warning.getByRole("button", { name: "Gå videre" }).click();
+	await expect(page.getByText("Runde 2", { exact: true })).toBeVisible();
+	expect(
+		(await admissionsOverview())?.candidates.filter((c) => c.decision === "rejected"),
+	).toHaveLength(29);
+});
+
+test("closing warns about all undecided applicants and starts unchecked", async ({ page }) => {
+	await resetAdmissions("open");
+	await page.goto(`${bifrostUrl}/admissions`);
+	await clearCookieNotice(page);
+	await page.getByRole("button", { name: "Innstillinger", exact: true }).click();
+	await page.getByRole("button", { name: "Avslutt opptaket", exact: true }).click();
+	const warning = page.getByRole("alertdialog");
+	await expect(warning).toContainText("30 uten vedtak");
+	const confirm = warning.getByRole("button", { name: "Bekreft avslutning" });
+	await expect(confirm).toBeDisabled();
+	await warning.getByRole("checkbox").check();
+	await expect(confirm).toBeEnabled();
+	await warning.getByRole("button", { name: "Behold opptaket" }).click();
+	expect((await admissionsOverview())?.candidates).toHaveLength(30);
+});

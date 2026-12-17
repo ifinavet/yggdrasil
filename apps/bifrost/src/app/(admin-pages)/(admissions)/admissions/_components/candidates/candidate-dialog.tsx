@@ -57,7 +57,10 @@ export function CandidateDialog({
 	onSaveRoom: (room: string) => void;
 	onSendReply: () => void;
 }>) {
-	const [noteDraft, setNoteDraft] = useState(candidate.notes ?? "");
+	const [noteEdit, setNoteEdit] = useState<{ original: string; text: string }>();
+	const savedNote = candidate.notes ?? "";
+	const noteDraft = noteEdit?.text ?? savedNote;
+	const noteConflict = noteEdit !== undefined && noteEdit.original !== savedNote;
 	const [roomEdit, setRoomEdit] = useState<string>();
 	const [manualInterview, setManualInterview] = useState(false);
 	const [suggestion, setSuggestion] = useState<TimeSuggestion>();
@@ -100,13 +103,37 @@ export function CandidateDialog({
 									className="text-base leading-relaxed font-normal"
 									rows={4}
 									value={noteDraft}
-									onChange={(e) => setNoteDraft(e.target.value)}
+									disabled={savingNotes}
+									onChange={(e) =>
+										setNoteEdit({ original: noteEdit?.original ?? savedNote, text: e.target.value })
+									}
 									placeholder="Notater fra samtalen"
 								/>
 							</Label>
+							{noteConflict && (
+								<Callout tone="danger">
+									En annen intervjuer har lagret endringer. Utkastet ditt står over. Siste lagrede
+									notat:
+									<p>{savedNote || "Notatet er slettet."}</p>
+									<Button
+										variant="outline"
+										onClick={() =>
+											setNoteEdit({
+												original: savedNote,
+												text: [savedNote, noteDraft].filter(Boolean).join("\n\n"),
+											})
+										}
+									>
+										Slå sammen og rediger
+									</Button>
+									<Button variant="ghost" onClick={() => setNoteEdit(undefined)}>
+										Forkast mitt utkast
+									</Button>
+								</Callout>
+							)}
 							{noteError && <Callout tone="danger">{noteError}</Callout>}
 							<Button
-								disabled={busy || savingNotes}
+								disabled={busy || savingNotes || noteConflict || !noteEdit}
 								onClick={() =>
 									void saveNotes(
 										() =>
@@ -115,7 +142,10 @@ export function CandidateDialog({
 												expectedRevision: candidate.revision,
 												note: noteDraft,
 											}),
-										() => toast.success("Notatene er lagret"),
+										() => {
+											setNoteEdit(undefined);
+											toast.success("Notatene er lagret");
+										},
 										"Handlingen mislyktes. Prøv igjen.",
 									)
 								}

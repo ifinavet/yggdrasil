@@ -16,6 +16,12 @@ Select calendars for at least two interviewers. New interviews need 48 hours of 
 
 Finding times preserves manual room assignments and published interviews. Changes to published rooms notify the candidates. Drafts stay private until approval.
 
+## Admissions decisions
+
+In Opptak, filters change the visible list. Changing rounds affects all submitted applications. Review the hidden count before continuing. Sending decisions locks rejections. A resubmitted application returns to review.
+
+If another interviewer saves notes during an edit, compare the saved text with the draft and merge or discard the draft. Closing the intake permanently removes applications and notes. Check unresolved decisions, pending offers and upcoming interviews before confirming.
+
 ## Project Structure
 
 ```

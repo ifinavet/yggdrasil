@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
-import { ADMISSION_PERIOD_TIMES } from "@workspace/shared/admissions";
+import { ADMISSION_PERIOD_TIMES, closeCounts } from "@workspace/shared/admissions";
 import { osloDateTimeToEpoch } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
@@ -97,20 +97,7 @@ export function SettingsDialog({
 	useEffect(() => {
 		if (open) form.reset(formValues(board, period));
 	}, [open, board, period, form]);
-	const counts = {
-		pendingOffers:
-			overview?.candidates.filter((candidate) => candidate.offerStatus === "pending").length ?? 0,
-		futureInterviews:
-			overview?.interviews.filter(
-				(interview) => interview.status === "scheduled" && interview.startAt > Date.now(),
-			).length ?? 0,
-		unsentDecisions:
-			overview?.candidates.filter(
-				(candidate) =>
-					(candidate.decision === "accepted" || candidate.decision === "rejected") &&
-					!candidate.decisionSentAt,
-			).length ?? 0,
-	};
+	const counts = closeCounts(overview?.candidates ?? [], overview?.interviews ?? [], Date.now());
 
 	const settingsFields = (
 		<div className="grid gap-5">
@@ -315,6 +302,7 @@ export function SettingsDialog({
 							Avslutt opptaket
 						</Button>
 						<CloseDialog
+							key={JSON.stringify(counts)}
 							open={closeOpen}
 							onOpenChange={setCloseOpen}
 							periodId={period._id}

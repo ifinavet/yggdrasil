@@ -188,6 +188,12 @@ export const changeRound = mutation({
 		periodId: v.id("admissionPeriods"),
 		expectedRevision: v.number(),
 		direction: v.union(v.literal("next"), v.literal("previous")),
+		expectedCandidates: v.array(
+			v.object({
+				applicationId: v.id("admissionApplications"),
+				decisionRevision: v.number(),
+			}),
+		),
 	},
 	handler: async (ctx, args) => {
 		const period = await requireMutablePeriod(ctx, args.periodId);
@@ -195,6 +201,15 @@ export const changeRound = mutation({
 		const applications = await submittedApplications(ctx, period._id, MAX_APPLICATIONS + 1);
 		if (applications.length > MAX_APPLICATIONS)
 			throw new ConvexError("For mange kandidater i opptaket.");
+
+		const expected = new Map(
+			args.expectedCandidates.map((row) => [row.applicationId, row.decisionRevision]),
+		);
+		if (
+			expected.size !== applications.length ||
+			applications.some((app) => expected.get(app._id) !== app.decisionRevision)
+		)
+			throw new ConvexError("Kandidatlisten er endret. Kontroller utvalget på nytt.");
 		const previous = period.roundHistory.at(-1);
 		if (args.direction === "previous" && !previous)
 			throw new ConvexError("Du er allerede i første runde.");
@@ -238,7 +253,12 @@ function roundDecision(
 	direction: "next" | "previous",
 	previous: Doc<"admissionPeriods">["roundHistory"][number] | undefined,
 ): Doc<"admissionApplications">["decision"] {
-	if (app.decisionSentAt || app.decision === "accepted" || app.offerStatus !== "none")
+	if (
+		app.decisionSentAt !== undefined ||
+		app.decisionQueuedAt !== undefined ||
+		app.decision === "accepted" ||
+		app.offerStatus !== "none"
+	)
 		return app.decision;
 	if (direction === "previous")
 		return (
