@@ -62,6 +62,16 @@ export function makeSchedulingDays(startAt: number, endAt: number, timeZone: str
 	return weekdaysBetween(localDay(startAt, timeZone), localDay(endAt, timeZone), timeZone);
 }
 
+function slotsForRooms(rooms: readonly string[], window: AvailabilityWindow, duration: number) {
+	const time = `${window.day}/${window.start}`;
+	return rooms.map((room, index) => ({
+		...window,
+		id: index ? `${time}/${index}` : time,
+		room,
+		interviewEnd: window.start + duration,
+	}));
+}
+
 export function makeSchedulingSlots(settings: SchedulingSettings, days: readonly string[]) {
 	const slots: SchedulingSlot[] = [];
 	const rooms = [settings.room, ...(settings.additionalRooms ?? [])];
@@ -81,10 +91,7 @@ export function makeSchedulingSlots(settings: SchedulingSettings, days: readonly
 				consecutive = 0;
 				continue;
 			}
-			for (const [index, room] of rooms.entries()) {
-				const id = index ? `${day}/${start}/${index}` : `${day}/${start}`;
-				slots.push({ id, day, start, end, room, interviewEnd: start + settings.duration });
-			}
+			slots.push(...slotsForRooms(rooms, { day, start, end }, settings.duration));
 			start = end;
 			consecutive++;
 			if (consecutive === settings.breakEvery) {

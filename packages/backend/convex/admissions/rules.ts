@@ -85,7 +85,10 @@ export function validateSettings(settings: {
 		throw new ConvexError("Arbeidsdagen må romme intervjuet og pausen mellom intervjuer.");
 	}
 	const rooms = [settings.room, ...(settings.additionalRooms ?? [])];
-	if (rooms.length > MAX_INTERVIEWERS / 2 || new Set(rooms.map(roomKey)).size !== rooms.length)
+	if (
+		rooms.length > MAX_INTERVIEWERS / 2 ||
+		new Set(rooms.map((room) => roomKey(room))).size !== rooms.length
+	)
 		throw new ConvexError(`Velg opptil ${MAX_INTERVIEWERS / 2} ulike rom.`);
 	for (const room of rooms) validateRoom(room);
 }

@@ -45,3 +45,39 @@ export function firstSelectableDays(
 		interviewEnd: day(dates.interviewStart),
 	};
 }
+
+export function watchInterviewStarts(
+	interviews: readonly Pick<Interview, "startAt">[],
+	refresh: () => void,
+	renderedAt = Date.now(),
+) {
+	let timer: ReturnType<typeof setTimeout>;
+	function schedule(after: number) {
+		const next = Math.min(...interviews.map((row) => row.startAt).filter((start) => start > after));
+		if (!Number.isFinite(next)) return;
+		timer = setTimeout(
+			() => {
+				const now = Date.now();
+				if (now >= next) refresh();
+				schedule(now);
+			},
+			Math.min(next - Date.now(), 2_147_483_647),
+		);
+	}
+	schedule(renderedAt);
+	return () => clearTimeout(timer);
+}
+
+export function missingInterview(candidate: Candidate) {
+	if (candidate.interviewStatus === "cancelled")
+		return {
+			label: "Avlyst",
+			description: "Intervjuet er avlyst. Avtal ny tid med kandidaten først.",
+		};
+	if (!candidate.availability.length)
+		return {
+			label: "Mangler tilgjengelighet",
+			description: "Kandidaten har ikke oppgitt tilgjengelighet.",
+		};
+	return { label: "Ikke tildelt", description: "Kandidaten har ikke fått en intervjutid ennå." };
+}

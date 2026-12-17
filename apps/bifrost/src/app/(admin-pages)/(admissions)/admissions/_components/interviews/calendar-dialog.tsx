@@ -101,7 +101,7 @@ export function CalendarDialog({
 						{error}
 					</p>
 				)}
-				<p role="status">{ready} intervjuere har valgt kalender. Det trengs minst to.</p>
+				<output>{ready} intervjuere har valgt kalender. Det trengs minst to.</output>
 				{people.map((person) => {
 					const selection = calendars[person.id];
 					return (

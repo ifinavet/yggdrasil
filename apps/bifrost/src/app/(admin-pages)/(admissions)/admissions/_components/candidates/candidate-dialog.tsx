@@ -30,6 +30,7 @@ import {
 	decisionLocked,
 	decisions,
 	type Interviewer,
+	missingInterview,
 	offerLabels,
 	roomUrl,
 	type Settings,
@@ -216,13 +217,7 @@ export function CandidateDialog({
 									</>
 								) : (
 									<div className="grid gap-3">
-										<p>
-											{candidate.interviewStatus === "cancelled"
-												? "Intervjuet er avlyst. Avtal ny tid med kandidaten først."
-												: candidate.availability.length
-													? "Ingen felles tid med to intervjuere."
-													: "Kandidaten har ikke oppgitt tilgjengelighet."}
-										</p>
+										<p>{missingInterview(candidate).description}</p>
 										<TimeSuggestions
 											applicationId={candidate._id}
 											periodId={settings._id}
