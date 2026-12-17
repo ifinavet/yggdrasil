@@ -13,7 +13,7 @@ Check pending offers, unsent decisions and future interviews before **Avslutt op
 
 Before publishing, changing published interviews or sending decisions, select a recipient in the confirmation dialog. Check the message and send a test to the signed-in administrator if needed. Reminder and welcome previews are examples. The latter hides the password and invitation link. Return to the original message to confirm.
 
-Choose the group, a unique Navet address and the reply deadline before saving an offer. Saving does not notify the applicant. Open the candidate to review recent delivery history, edit unsent offers and follow account setup in **Organisasjon**. A queued welcome message does not confirm receipt.
+Choose a unique Navet address and reply deadline for the named candidate. Group assignment is optional and defaults to unassigned, even if the candidate expressed a preference. Assign it later in **Organisasjon**. **Lagre utkast** saves without notifying anyone. Use **Se gjennom og send tilbud** for one offer or **Send svar** for the batch. The **Vedtak** and **Svar** columns show the separate board decision and applicant response. Open the candidate to review recent delivery history, edit unsent offers and follow account setup in **Organisasjon**. A queued welcome message does not confirm receipt.
 
 
 ## Applications and availability

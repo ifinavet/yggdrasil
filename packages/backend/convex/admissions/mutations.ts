@@ -348,10 +348,8 @@ async function checkOffer(
 	adminId: Id<"users"> | undefined,
 	period: Doc<"admissionPeriods">,
 ) {
-	if (!approval.reviewedGroupId || !approval.reviewedWorkspaceEmail?.trim() || !adminId)
-		throw new ConvexError("Godkjenn gruppe og e-post før du sender et tilbud.");
-	const group = await ctx.db.get(approval.reviewedGroupId);
-	if (!group) throw new ConvexError("Den valgte arbeidsgruppen finnes ikke lenger.");
+	if (!approval.reviewedWorkspaceEmail?.trim() || !adminId)
+		throw new ConvexError("Godkjenn Navet-adressen før du sender et tilbud.");
 	const deadline = approval.offerDeadline;
 	if (
 		deadline !== undefined &&
@@ -361,7 +359,7 @@ async function checkOffer(
 	const details = await validateAdmissionOffer(
 		ctx,
 		app.userId,
-		group.name,
+		approval.reviewedGroupId,
 		approval.reviewedWorkspaceEmail,
 		adminId,
 	);

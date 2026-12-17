@@ -146,7 +146,7 @@ test("keeps board controls in the viewport and shows interviewer photos in both 
 	if (!profile || !interview) throw new Error("Candidate profile has no visible layout");
 	expect(interview.x).toBeGreaterThan(profile.x + profile.width);
 	await captureScreenshot(page, "board", "live-19-candidate.png", candidate);
-	await candidate.getByRole("button", { name: "Close", exact: true }).click();
+	await candidate.getByRole("button", { name: "Lukk", exact: true }).click();
 	await page.getByRole("button", { name: "Utvelgelse", exact: true }).click();
 	const board = page.locator(".admissions-board");
 	await expect(board).toHaveCSS("display", "grid");

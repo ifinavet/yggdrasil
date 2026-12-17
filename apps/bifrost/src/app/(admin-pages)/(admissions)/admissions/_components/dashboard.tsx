@@ -42,7 +42,9 @@ import { MailReview, type Review } from "./mail-review";
 import {
 	type Candidate,
 	type Decision,
+	decisionDelivery,
 	decisionLabels,
+	type Overview,
 	offerLabels,
 	publicationLabel,
 } from "./model";
@@ -418,8 +420,9 @@ export default function AdmissionsDashboard() {
 								<Callout>
 									Hvert vedtak lagres automatisk. Vent til «Alle endringer er lagret» før du lukker
 									nettleseren. Dra kandidatene dere vil vurdere videre til «Videre». Ved neste runde
-									flyttes resten til «Avslått». Dere kan hente dem tilbake. Ingen e-post sendes før
-									dere velger «Send svar».
+									flyttes resten til «Avslått». Dere kan hente dem tilbake. Bruk «Send svar» for å
+									se gjennom alle tilbud og avslag. Et enkelt tilbud kan også sendes fra kandidatens
+									søknad.
 								</Callout>
 								<SelectionBoard
 									candidates={filtered}
@@ -429,7 +432,7 @@ export default function AdmissionsDashboard() {
 								/>
 							</>
 						) : (
-							<DataTable data={filtered} columns={candidateColumns(openCandidate)} />
+							<DataTable data={filtered} columns={candidateColumns(openCandidate, overview.jobs)} />
 						)}
 					</>
 				)}
@@ -437,6 +440,7 @@ export default function AdmissionsDashboard() {
 					<CandidateDialog
 						key={current._id}
 						candidate={current}
+						delivery={decisionDelivery(current, overview.jobs)}
 						settings={period}
 						team={team}
 						error={failedDecisions[current._id] ?? error}
@@ -451,7 +455,10 @@ export default function AdmissionsDashboard() {
 					<OfferDialog
 						retentionAt={period.retentionAt}
 						candidate={offer}
-						onSaved={() => clearFailure(offer._id)}
+						onSaved={() => {
+							clearFailure(offer._id);
+							openCandidate(offer._id);
+						}}
 						onClose={() => setOfferCandidate(null)}
 					/>
 				)}
@@ -654,6 +661,7 @@ function availableGuideSteps(
 
 function candidateColumns(
 	openCandidate: (id: string) => void,
+	jobs: Overview["jobs"] = [],
 ): ColumnDef<DataTableFeatures, Candidate>[] {
 	return [
 		{
@@ -671,8 +679,42 @@ function candidateColumns(
 		},
 		{ accessorKey: "program", header: "Linje" },
 		{ accessorKey: "year", header: "År" },
-		{ accessorKey: "group", header: "Arbeidsgruppe" },
-		{ accessorFn: (entry) => decisionLabels[entry.decision], header: "Vedtak" },
-		{ accessorFn: (entry) => offerLabels[entry.offerStatus], header: "Svar" },
+		{ accessorKey: "group", header: "Ønsket arbeidsgruppe" },
+		{
+			accessorFn: (entry) => decisionLabels[entry.decision],
+			header: "Vedtak",
+			cell: ({ row: { original } }) => (
+				<StatusLabel status={original.decision} text={decisionLabels[original.decision]} />
+			),
+		},
+		{
+			accessorFn: (row) => replyLabel(row, jobs),
+			header: "Svar",
+			cell: ({ row: { original } }) => (
+				<StatusLabel status={original.offerStatus} text={replyLabel(original, jobs)} />
+			),
+		},
 	];
+}
+function replyLabel(candidate: Candidate, jobs: Overview["jobs"]) {
+	if (candidate.offerStatus !== "none") return offerLabels[candidate.offerStatus];
+	if (candidate.decisionSentAt) return "";
+	const delivery = decisionDelivery(candidate, jobs);
+	if (delivery === "failed") return "Utsending feilet";
+	if (delivery === "queued") return "I kø";
+	if (candidate.decision === "accepted") return "Utkast";
+	return "";
+}
+function StatusLabel({
+	status,
+	text,
+}: Readonly<{ status: Decision | Candidate["offerStatus"]; text: string }>) {
+	if (!text) return null;
+	const color =
+		status === "accepted"
+			? "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100"
+			: status === "declined" || status === "rejected"
+				? "bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-100"
+				: "bg-muted text-muted-foreground";
+	return <span className={`rounded-md px-2 py-1 text-xs font-medium ${color}`}>{text}</span>;
 }

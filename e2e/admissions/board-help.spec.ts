@@ -44,7 +44,33 @@ test("the board can contact and schedule unmatched applicants directly", async (
 	await expect(dialog).toContainText(applicant.name);
 	await expect(dialog).toContainText("Avtal");
 	await expect(dialog).toContainText("utkast");
-	await expect(dialog.getByRole("button", { name: "Lagre intervjutid" })).toBeDisabled();
+	const save = dialog.getByRole("button", { name: "Lagre intervjutid" });
+	await expect(save).toBeDisabled();
+	const day = (await admissionsOverview())?.candidates.flatMap(
+		(candidate) => candidate.availability,
+	)[0]?.day;
+	if (!day) throw new Error("Missing interview day");
+	await dialog.getByLabel("Tidspunkt").fill(day + "T10:00");
+	await dialog.getByRole("combobox", { name: "To intervjuere" }).click();
+	for (const name of ["Kristin Berg", "Daniel Holm"])
+		await page.getByRole("option", { name, exact: true }).click();
+	await page.keyboard.press("Escape");
+	await expect(save).toBeDisabled();
+	await dialog.getByRole("checkbox", { name: /Søkeren har bekreftet/ }).check();
+	await expect(save).toBeEnabled();
+	await dialog.getByLabel("Tidspunkt").fill(day + "T10:20");
+	await expect(save).toBeDisabled();
+	await dialog.getByRole("checkbox", { name: /Søkeren har bekreftet/ }).check();
+	await save.click();
+	await expect(dialog).toBeHidden();
+	await expect(page.getByRole("dialog", { name: "Kandidater uten intervjutid" })).not.toContainText(
+		applicant.name,
+	);
+	const scheduled = (await admissionsOverview())?.candidates.find(
+		(row) => row._id === applicant._id,
+	)?.interview;
+	expect(scheduled).toBeTruthy();
+	expect(scheduled?.publishedAt).toBeUndefined();
 });
 test("suggested interview buttons fit the card and notes stay internal", async ({ page }) => {
 	const candidate = (await admissionsOverview())?.candidates.find(

@@ -30,9 +30,12 @@ export function CandidateProgress({ candidate }: Readonly<{ candidate: Candidate
 	const account = progress?.account;
 	return (
 		<div className="grid gap-2 text-sm">
-			{candidate.reviewedGroup && (
+			{candidate.reviewedWorkspaceEmail && (
 				<p>
-					Tilbud i {candidate.reviewedGroup} ({candidate.reviewedWorkspaceEmail})
+					{candidate.reviewedGroup
+						? `Tilbud i ${candidate.reviewedGroup}`
+						: "Tilbud uten arbeidsgruppe"}{" "}
+					({candidate.reviewedWorkspaceEmail})
 				</p>
 			)}
 			{candidate.offerDeadline && (

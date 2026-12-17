@@ -110,7 +110,11 @@ export function InterviewDialog({
 				if (!open) onClose();
 			}}
 		>
-			<DialogContent aria-describedby={undefined} className="max-h-[90dvh] overflow-y-auto">
+			<DialogContent
+				closeLabel="Lukk"
+				aria-describedby={undefined}
+				className="max-h-[90dvh] overflow-y-auto"
+			>
 				<DialogHeader>
 					<DialogTitle>{existing ? "Flytt intervju" : "Sett intervjutid"}</DialogTitle>
 				</DialogHeader>

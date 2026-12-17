@@ -2,7 +2,7 @@
 import { ActionButton } from "@workspace/ui/components/action-button";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { type TimeSuggestion, TimeSuggestions } from "../candidates/time-suggestions";
 import { type Candidate, type Interviewer, missingInterview, type Settings } from "../model";
 import { Availability } from "./availability";
@@ -19,6 +19,7 @@ export function UnmatchedCandidates({
 	team: Interviewer[];
 	onOpenCandidate: (id: string) => void;
 }>) {
+	const heading = useRef<HTMLHeadingElement>(null);
 	const [open, setOpen] = useState(false);
 	const [editing, setEditing] = useState<{ id: string; initial?: TimeSuggestion }>();
 	const selected = candidates.find((candidate) => candidate._id === editing?.id);
@@ -33,11 +34,18 @@ export function UnmatchedCandidates({
 			</ActionButton>
 			<Dialog open={open} onOpenChange={setOpen}>
 				<DialogContent
+					closeLabel="Lukk"
+					onOpenAutoFocus={(event) => {
+						event.preventDefault();
+						heading.current?.focus();
+					}}
 					aria-describedby={undefined}
 					className="max-h-[85dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-2xl"
 				>
 					<DialogHeader>
-						<DialogTitle>Kandidater uten intervjutid</DialogTitle>
+						<DialogTitle tabIndex={-1} ref={heading}>
+							Kandidater uten intervjutid
+						</DialogTitle>
 					</DialogHeader>
 					<p className="text-sm">
 						Sjekk tidene søkeren har oppgitt. Avtal ny tid med søkeren ved avlysning eller hvis
