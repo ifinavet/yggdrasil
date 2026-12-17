@@ -34,6 +34,7 @@ import { CandidateDialog } from "./candidates/candidate-dialog";
 import { CandidateFilters } from "./candidates/candidate-filters";
 import { OfferDialog } from "./candidates/offer-dialog";
 import { SelectionBoard } from "./candidates/selection-board";
+import { DeliveryIssue } from "./delivery-issue";
 import { DeliveryStatus } from "./delivery-status";
 import { GuideHint, GuideProvider, GuideReplay } from "./guide/guide";
 import { CalendarDialog } from "./interviews/calendar-dialog";
@@ -302,17 +303,12 @@ export default function AdmissionsDashboard() {
 					</div>
 				))}
 				{overview.deliveryIssues.map((delivery) => (
-					<Callout key={delivery._id} tone="danger">
-						<ActionButton
-							hint="Vis søknaden og historikken for e-posten som feilet."
-							variant="link"
-							onClick={() => openCandidate(delivery.applicationId)}
-						>
-							{candidates.find((candidate) => candidate._id === delivery.applicationId)?.name ??
-								"Søker"}
-						</ActionButton>{" "}
-						{delivery.error}
-					</Callout>
+					<DeliveryIssue
+						key={delivery._id}
+						delivery={delivery}
+						candidate={candidates.find((candidate) => candidate._id === delivery.applicationId)}
+						onOpen={openCandidate}
+					/>
 				))}
 				{overview.candidates.some((row) => row.offerStatus === "declined") && (
 					<Callout

@@ -16,6 +16,12 @@ Before publishing, changing published interviews or sending decisions, select a 
 Choose a unique Navet address and reply deadline for the named candidate. Group assignment is optional and defaults to unassigned, even if the candidate expressed a preference. Assign it later in **Organisasjon**. **Lagre utkast** saves without notifying anyone. Use **Se gjennom og send tilbud** for one offer or **Send svar** for the batch. The **Vedtak** and **Svar** columns show the separate board decision and applicant response. Open the candidate to review recent delivery history, edit unsent offers and follow account setup in **Organisasjon**. A queued welcome message does not confirm receipt.
 
 
+### When email fails
+
+Open the delivery alert in **Opptak**. Check the applicant, registered address, interview time and response deadline. Use **Prøv igjen** for a failed job after correcting the cause. For delayed mail, check the delivery history before trying again. Bifrost checks queued mail against the delivery service even when no callback arrives.
+
+For a bounce or complaint, contact the applicant through a different verified channel. **Kopier lenke til Hugin** copies the sign-in link without applicant data. Share only this link. Copying it does not resend the email or mark it delivered. Applicants can read the decision and respond in Hugin even when the email fails.
+
 ## Applications and availability
 
 Each interviewer marks unavailable times as **Opptatt** in the ifinavet.no Google Calendar. In **Kalendere**, select the calendars the scheduler should check. Unblocked time is treated as available.

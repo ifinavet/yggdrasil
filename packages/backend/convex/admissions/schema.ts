@@ -162,9 +162,11 @@ export const admissionsSchema = {
 		idempotencyKey: v.string(),
 		emailId: v.string(),
 		status: oneOf(EMAIL_DELIVERY_STATUSES),
+		nextCheckAt: v.optional(v.number()),
 		error: v.optional(v.string()),
 	})
 		.index("by_emailId", ["emailId"])
+		.index("by_status_and_nextCheckAt", ["status", "nextCheckAt"])
 		.index("by_applicationId", ["applicationId"])
 		.index("by_periodId", ["periodId"])
 		.index("by_periodId_and_status", ["periodId", "status"])

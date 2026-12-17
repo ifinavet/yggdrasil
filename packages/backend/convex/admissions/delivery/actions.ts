@@ -1,6 +1,7 @@
 "use node";
 
 import { interviewDetails, roomUrl } from "@workspace/shared/admissions";
+import { BIFROST_URL } from "@workspace/shared/constants";
 import { EVENT_CONTACT_EMAIL, INFO_EMAIL } from "@workspace/shared/constants/contact";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
@@ -14,6 +15,7 @@ import {
 	readExternalBusy,
 } from "../../iam/googleCalendar";
 import { postSlackNotice } from "../../iam/slack";
+import { EMAIL_DELIVERY_ERRORS } from "../../lib/emailDelivery";
 import { trackedEmail } from "../../lib/trackedEmail";
 import { oneOf } from "../../lib/validators";
 import { validateRoom } from "../rules";
@@ -238,14 +240,21 @@ async function remind(ctx: ActionCtx, claimed: DeliveryContext, days: 1 | 3) {
 		throw new Error("Intervjuet finnes ikke lenger eller er avlyst.");
 	const kind = days === 3 ? "reminder_3d" : "reminder_1d";
 	const key = `admission:interview:${interview._id}:${interview.revision}:reminder-${days}d`;
-	await deliverEmail(ctx, claimed, kind, key, "reminder");
-	if (days === 1)
-		await sendNotice(
+	const email = deliverEmail(ctx, claimed, kind, key, "reminder");
+	if (days === 3) {
+		await email;
+		return;
+	}
+	const results = await Promise.allSettled([
+		email,
+		sendNotice(
 			ctx,
 			claimed,
 			`Påminnelse: intervjuet er ${when(interview.startAt)} i ${interview.room} (${roomUrl(interview.room)}).`,
 			`reminder-1d:${interview._id}:${interview.revision}`,
-		);
+		),
+	]);
+	for (const result of results) if (result.status === "rejected") throw result.reason;
 }
 
 async function cancelCalendarEvent(ctx: ActionCtx, claimed: DeliveryContext) {
@@ -337,7 +346,7 @@ async function runJob(ctx: ActionCtx, claimed: DeliveryContext) {
 			await sendNotice(
 				ctx,
 				claimed,
-				`En e-postlevering trenger oppfølging (${claimed.delivery.kind}, ${claimed.delivery.status}) for ${claimed.period.title}. Kontroller opptaksoversikten.`,
+				`${EMAIL_DELIVERY_ERRORS[claimed.delivery.status] ?? "En e-post trenger oppfølging."} <${BIFROST_URL}/admissions|Følg opp i Bifrost>. Sjekk om søkeren har et kommende intervju eller en svarfrist.`,
 			);
 			return;
 		case "sync_channel":

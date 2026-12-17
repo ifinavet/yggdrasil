@@ -39,7 +39,9 @@ async function currentResources(ctx: Parameters<typeof requireRole>[0], job: Ope
 		sync_channel: period.status !== "closing",
 		cancel_interview: interview?.status === "cancelled" && interview.revision === job.revision,
 		delivery_failure:
-			delivery?.periodId === job.periodId && isEmailDeliveryFailure(delivery.status),
+			delivery?.periodId === job.periodId &&
+			isEmailDeliveryFailure(delivery.status) &&
+			job.idempotencyKey === `delivery-failure:${delivery._id}:${delivery.status}`,
 		publish: scheduled,
 		remind_3d: reminder,
 		remind_1d: reminder,
@@ -307,11 +309,7 @@ export const previewContext = internalQuery({
 	handler: async (ctx, { applicationId, expectedRevision }) => {
 		const admin = await requireRole(ctx, adminRoles);
 		const application = await ctx.db.get(applicationId);
-		if (
-			!application ||
-			application.status !== "submitted" ||
-			application.revision !== expectedRevision
-		)
+		if (application?.status !== "submitted" || application.revision !== expectedRevision)
 			throw new ConvexError("Søknaden er endret. Kontroller mottakeren på nytt.");
 		const period = await ctx.db.get(application.periodId);
 		if (!period || period.status === "closing") throw new ConvexError("Opptaket er stengt.");
