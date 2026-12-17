@@ -11,6 +11,9 @@ import { Callout } from "@workspace/ui/components/products/callout";
 import { SearchSelect } from "@workspace/ui/components/search-select";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation } from "convex/react";
+import { useState } from "react";
+import { MailReview, type Review } from "../mail-review";
+import type { Candidate } from "../model";
 
 export function InterviewDialog({
 	period,
@@ -21,12 +24,13 @@ export function InterviewDialog({
 	onClose,
 }: Readonly<{
 	period: Doc<"admissionPeriods">;
-	candidate: { _id: Id<"admissionApplications">; revision: number; name: string };
+	candidate: Candidate;
 	people: { id: Id<"users">; name: string; image: string }[];
 	initial?: { startAt: number; room: string; interviewerIds: Id<"users">[] };
 	existing?: Doc<"admissionInterviews">;
 	onClose: () => void;
 }>) {
+	const [review, setReview] = useState<Review>();
 	const preset = existing ?? initial;
 	const published = existing?.publishedAt !== undefined;
 	const schedule = useMutation(api.admissions.mutations.scheduleInterview);
@@ -38,26 +42,45 @@ export function InterviewDialog({
 			interviewerIds: preset ? [...preset.interviewerIds] : ([] as Id<"users">[]),
 			confirmed: false,
 		},
-		onSubmit: ({ value }) =>
-			run(
-				async () => {
-					const [day, time] = value.start.split("T");
-					const startAt = osloDateTimeToEpoch(day ?? "", time ?? "");
-					await schedule({
-						applicationId: candidate._id,
-						expectedRevision: candidate.revision,
-						startAt,
-						room: value.room,
-						interviewerIds: value.interviewerIds,
-						expectedPeriodRevision: period.revision,
-						candidateConfirmedOutsideForm: value.confirmed,
-						confirmPublishedReschedule: published,
-					});
-					onClose();
-				},
-				undefined,
-				"Kunne ikke lagre intervjutiden.",
-			),
+		onSubmit: ({ value }) => {
+			const [day, time] = value.start.split("T");
+			let startAt: number;
+			try {
+				startAt = osloDateTimeToEpoch(day ?? "", time ?? "");
+			} catch (error) {
+				return run(() => Promise.reject(error), undefined, "Velg et gyldig tidspunkt.");
+			}
+			const submit = () =>
+				run(
+					() =>
+						schedule({
+							applicationId: candidate._id,
+							expectedRevision: candidate.revision,
+							startAt,
+							room: value.room,
+							interviewerIds: value.interviewerIds,
+							expectedPeriodRevision: period.revision,
+							candidateConfirmedOutsideForm: value.confirmed,
+							confirmPublishedReschedule: published,
+						}),
+					onClose,
+					"Kunne ikke lagre intervjutiden.",
+				);
+			if (!published) return submit();
+			const room = value.room.trim();
+			const roomOnly = existing?.startAt === startAt && existing.room !== room;
+			setReview({
+				title: "Sende endringen?",
+				label: "Lagre og send",
+				description:
+					"Intervjuet er publisert. Endringen oppdaterer kalenderen og varsler kandidaten.",
+				submit,
+				room,
+				startAt,
+				candidates: [candidate],
+				kind: roomOnly ? "room" : "move",
+			});
+		},
 	});
 	return (
 		<Dialog
@@ -149,6 +172,9 @@ export function InterviewDialog({
 						)}
 					</form.Subscribe>
 				</form>
+				{review && (
+					<MailReview review={review} onClose={() => setReview(undefined)} error={error} />
+				)}
 			</DialogContent>
 		</Dialog>
 	);

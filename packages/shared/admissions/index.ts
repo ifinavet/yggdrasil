@@ -58,3 +58,9 @@ export function isPrivateDraft(
 ) {
 	return interview.publishedAt === undefined && !interview.calendarEventId && !approved;
 }
+
+export function defaultOfferDeadline(now: number, retentionAt: number) {
+	return Math.min(retentionAt, now + 7 * 86400000);
+}
+
+export * from "./interview";

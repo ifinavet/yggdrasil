@@ -90,6 +90,7 @@ export async function validateAdmissionOffer(
 	userId: Doc<"users">["_id"],
 	group: string,
 	workspaceEmail: string,
+	approvedBy: Doc<"users">["_id"],
 ) {
 	const user = await ctx.db.get(userId);
 	if (!user?.email) throw new ConvexError("Søkerens e-postadresse mangler.");
@@ -106,6 +107,18 @@ export async function validateAdmissionOffer(
 		.withIndex("by_name", (q) => q.eq("name", parsed.data.group))
 		.unique();
 	if (!storedGroup) throw new ConvexError("Velg en godkjent arbeidsgruppe før du sender tilbudet.");
+	if (!(await userHasRole(ctx, approvedBy, adminRoles)))
+		throw new ConvexError("Administratorgodkjenningen er ikke lenger gyldig.");
+	await refuseBoardGroupUnlessSuperAdmin(ctx, approvedBy, [parsed.data.group]);
+	const emails = [parsed.data.workspaceEmail, parsed.data.uioEmail];
+	const previous = await refuseDuplicates(ctx, emails);
+	const users = await usersWithEmail(ctx, emails);
+	if (
+		users.some((user) => user._id !== userId) ||
+		(previous?.userId && previous.userId !== userId) ||
+		(previous?.uioEmail && previous.uioEmail !== parsed.data.uioEmail)
+	)
+		throw new ConvexError("Adressen tilhører en annen bruker. Velg en annen Navet-adresse.");
 	return parsed.data;
 }
 
@@ -124,8 +137,6 @@ export async function startAcceptedAdmissionOnboarding(
 		throw new ConvexError("Tilbudet er ikke godkjent av søkeren.");
 	}
 	if (application.onboardingStartedAt) return null;
-	if (!(await userHasRole(ctx, application.decisionBy, adminRoles)))
-		throw new ConvexError("Administratorgodkjenningen er ikke lenger gyldig.");
 	const approvingAdmin = await ctx.db.get(application.decisionBy);
 	if (!approvingAdmin) throw new ConvexError("Fant ikke administratoren som godkjente opptaket.");
 	const group = await ctx.db.get(application.reviewedGroupId);
@@ -135,6 +146,7 @@ export async function startAcceptedAdmissionOnboarding(
 		application.userId,
 		group.name,
 		application.reviewedWorkspaceEmail,
+		application.decisionBy,
 	);
 	const result = await startOnboardingForCaller(ctx, approvingAdmin, details);
 	await ctx.db.patch(applicationId, { onboardingStartedAt: Date.now() });

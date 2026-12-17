@@ -34,6 +34,9 @@ test.describe("persistent board admissions", () => {
 			page.getByRole("heading", { name: "Opptak", exact: true }),
 		);
 		await page.getByRole("button", { name: "Bruk på valgte" }).click();
+		const rooms = page.getByRole("alertdialog", { name: "Sende nytt rom?" });
+		await expect(rooms.frameLocator("iframe").locator("body")).toContainText("Java");
+		await rooms.getByRole("button", { name: "Lagre og send" }).click();
 		await expect(page.getByText("Romfordelingen er lagret", { exact: true })).toBeVisible();
 		await page.reload();
 		await expect(page.getByText("Java", { exact: true }).first()).toBeVisible();
@@ -78,6 +81,14 @@ test.describe("persistent board admissions", () => {
 		await offer.getByRole("button", { name: "Lagre tilbud" }).click();
 		await expect(offer).not.toBeVisible();
 		await page.getByRole("button", { name: "Send tilbud", exact: true }).click();
+		const mail = page.getByRole("alertdialog", { name: "Sende tilbudet?" });
+		await expect(mail.frameLocator("iframe").locator("body")).toContainText("Svar innen");
+		await mail.getByLabel("E-posttype").selectOption("welcome");
+		await expect(mail.frameLocator("iframe").locator("body")).toContainText(
+			"replacement@ifinavet.no",
+		);
+		await mail.getByLabel("E-posttype").selectOption("decision");
+		await mail.getByRole("button", { name: "Send tilbud", exact: true }).click();
 		await expect(
 			page.getByText("Tilbudet er lagt i kø for utsending", { exact: true }),
 		).toBeVisible();
@@ -152,6 +163,9 @@ test.describe("persistent board admissions", () => {
 			page.getByRole("heading", { name: "Opptak", exact: true }),
 		);
 		await page.getByRole("button", { name: "Godkjenn forslag", exact: true }).click();
+		const approval = page.getByRole("alertdialog", { name: "Sende intervjuinvitasjoner?" });
+		await expect(approval.locator("iframe")).toBeVisible();
+		await approval.getByRole("button", { name: "Send invitasjoner", exact: true }).click();
 		await expect(
 			page.getByText("Intervjuplanen er klar for utsending", { exact: true }),
 		).toBeVisible();

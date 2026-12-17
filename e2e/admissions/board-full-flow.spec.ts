@@ -59,6 +59,9 @@ test.describe("full admission flow against fake Google and Slack", () => {
 		}
 
 		await page.getByRole("button", { name: "Godkjenn forslag", exact: true }).click();
+		const approval = page.getByRole("alertdialog", { name: "Sende intervjuinvitasjoner?" });
+		await expect(approval.locator("iframe")).toBeVisible();
+		await approval.getByRole("button", { name: "Send invitasjoner", exact: true }).click();
 		await expect(
 			page.getByText("Intervjuplanen er klar for utsending", { exact: true }),
 		).toBeVisible();

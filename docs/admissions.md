@@ -7,3 +7,10 @@ Select calendars for each interviewer. Parallel interviews need separate rooms a
 To change the schedule rules, use **Innstillinger → Fjern utkast** to release unpublished drafts for a new proposal. This preserves the applications and sends no email. Approved interviews stay in place. Move affected interviews before removing their interviewers.
 
 Check pending offers, unsent decisions and future interviews before **Avslutt opptaket**. Closing expires pending offers and cancels scheduled interviews. After cleanup, Bifrost permanently removes application data, including notes, interview records and delivery history. The intake settings remain archived and a new intake can start.
+
+
+## Reviewing emails
+
+Before publishing, changing published interviews or sending decisions, select a recipient in the confirmation dialog. Check the message and send a test to the signed-in administrator if needed. Reminder and welcome previews are examples. The latter hides the password and invitation link. Return to the original message to confirm.
+
+Choose the group, a unique Navet address and the reply deadline before saving an offer. Saving does not notify the applicant. Open the candidate to review recent delivery history, edit unsent offers and follow account setup in **Organisasjon**. A queued welcome message does not confirm receipt.

@@ -1,7 +1,12 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { roomUrl } from "@workspace/shared/admissions";
+import {
+	IFI_ADDRESS,
+	IFI_MAP_URL,
+	interviewCalendarUrl,
+	roomUrl,
+} from "@workspace/shared/admissions";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
@@ -69,8 +74,12 @@ export function ApplicationStatus({
 			);
 		if (application.offerStatus === "pending")
 			return (
-				<ApplicationNotice title="Du har fått tilbud om plass">
-					<p>Gi beskjed om du takker ja eller nei til tilbudet.</p>
+				<ApplicationNotice title="Du har fått tilbud om plass i Navet!">
+					<p>
+						Gratulerer! 🎉 Vi har lyst til å ha deg med
+						{application.offerGroup ? ` i ${application.offerGroup}` : " på laget"}. Vi håper du
+						takker ja!
+					</p>
 					{application.offerDeadline && (
 						<p>Svarfrist: {formatOsloDate(application.offerDeadline, DATE_PATTERNS.dateTime)}.</p>
 					)}
@@ -87,7 +96,11 @@ export function ApplicationStatus({
 		if (application.offerStatus === "accepted")
 			return (
 				<ApplicationNotice title="Du har takket ja til plassen">
-					<p>Navet har mottatt svaret ditt.</p>
+					<p>
+						Vi er veldig glade for å ha deg med i Navet. Du har plassen din i foreningen så lenge du
+						vil 💙
+					</p>
+					<p>Du får en e-post med informasjon om Navet-kontoen din når den er klar.</p>
 				</ApplicationNotice>
 			);
 		if (application.offerStatus === "declined")
@@ -104,8 +117,14 @@ export function ApplicationStatus({
 			);
 		if (application.interview)
 			return (
-				<ApplicationNotice title="Intervjuet ditt">
+				<ApplicationNotice title="Intervjutiden er bekreftet">
 					<p>{formatOsloDate(application.interview.startAt, DATE_PATTERNS.dateTime)}</p>
+					<p>
+						Institutt for informatikk (IFI),{" "}
+						<a className="underline" href={IFI_MAP_URL} target="_blank" rel="noreferrer">
+							{IFI_ADDRESS}
+						</a>
+					</p>
 					<p>
 						Møterom:{" "}
 						<a
@@ -117,6 +136,14 @@ export function ApplicationStatus({
 							{application.interview.room}
 						</a>
 					</p>
+					<p>
+						Har du allerede fått invitasjonen i kalenderen, trenger du ikke legge den til på nytt.
+					</p>
+					<Button asChild>
+						<a href={interviewCalendarUrl(application.interview)} target="_blank" rel="noreferrer">
+							Legg til i Google Kalender
+						</a>
+					</Button>
 					<Button variant="outline" disabled={busy} onClick={() => setConfirmation("cancel")}>
 						Avlys intervjuet
 					</Button>
@@ -171,8 +198,8 @@ export function ApplicationNotice({
 }: Readonly<{ title: string; children: React.ReactNode }>) {
 	return (
 		<section className="mx-auto max-w-xl py-16">
-			<Check className="mb-4 size-7 text-primary" aria-hidden />
-			<h1 className="font-semibold text-3xl tracking-tight">{title}</h1>
+			<Check className="text-primary mb-4 size-7" aria-hidden />
+			<h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
 			<div className="mt-4 flex flex-col items-start gap-3 text-base leading-relaxed">
 				{children}
 			</div>

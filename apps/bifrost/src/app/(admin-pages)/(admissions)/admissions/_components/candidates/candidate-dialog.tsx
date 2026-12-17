@@ -35,6 +35,7 @@ import {
 	roomUrl,
 	type Settings,
 } from "../model";
+import { CandidateProgress } from "./candidate-progress";
 import { type TimeSuggestion, TimeSuggestions } from "./time-suggestions";
 
 export function CandidateDialog({
@@ -265,16 +266,24 @@ export function CandidateDialog({
 										Lagre rom
 									</Button>
 								)}
-								{candidate.decision === "accepted" && !candidate.decisionSentAt && (
-									<Button
-										disabled={busy || savingNotes || Boolean(candidate.decisionQueuedAt)}
-										onClick={onSendReply}
-									>
-										<Mail />
-										{candidate.decisionQueuedAt ? "Tilbudet sendes" : "Send tilbud"}
+								{candidate.decision === "accepted" && !decisionLocked(candidate) && (
+									<Button variant="outline" onClick={() => onDecisionChange("accepted")}>
+										Rediger tilbud
 									</Button>
 								)}
+								{candidate.decision === "accepted" &&
+									candidate.offerStatus !== "expired" &&
+									!candidate.decisionSentAt && (
+										<Button
+											disabled={busy || savingNotes || Boolean(candidate.decisionQueuedAt)}
+											onClick={onSendReply}
+										>
+											<Mail />
+											{candidate.decisionQueuedAt ? "Tilbudet sendes" : "Send tilbud"}
+										</Button>
+									)}
 								{candidate.offerStatus !== "none" && <p>{offerLabels[candidate.offerStatus]}</p>}
+								<CandidateProgress candidate={candidate} />
 							</div>
 						</aside>
 					</div>

@@ -110,6 +110,7 @@ export const admissionsSchema = {
 		onboardingStartedAt: v.optional(v.number()),
 	})
 		.index("by_periodId_and_userId", ["periodId", "userId"])
+		.index("by_periodId_and_reviewedWorkspaceEmail", ["periodId", "reviewedWorkspaceEmail"])
 		.index("by_userId_and_status", ["userId", "status"])
 		.index("by_periodId_and_status", ["periodId", "status"])
 		.index("by_group", ["group"])
@@ -160,6 +161,7 @@ export const admissionsSchema = {
 		error: v.optional(v.string()),
 	})
 		.index("by_emailId", ["emailId"])
+		.index("by_applicationId", ["applicationId"])
 		.index("by_periodId", ["periodId"])
 		.index("by_periodId_and_status", ["periodId", "status"])
 		.index("by_idempotencyKey", ["idempotencyKey"]),

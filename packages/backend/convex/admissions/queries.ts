@@ -62,6 +62,10 @@ async function applicantView(ctx: QueryCtx, application: Doc<"admissionApplicati
 		]),
 		decision: application.decisionSentAt ? application.decision : "pending",
 		decisionSentAt: application.decisionSentAt,
+		offerGroup:
+			application.decisionSentAt && application.decision === "accepted"
+				? application.reviewedGroup
+				: undefined,
 		offerStatus: application.decisionSentAt ? application.offerStatus : "none",
 		offerDeadline: application.decisionSentAt ? application.offerDeadline : undefined,
 		interviewStatus:
@@ -148,7 +152,13 @@ export const adminOverview = query({
 			)
 		)
 			.flat()
-			.map(({ _id, kind, status, error }) => ({ _id, kind, status, error }));
+			.map(({ _id, applicationId, kind, status, error }) => ({
+				_id,
+				applicationId,
+				kind,
+				status,
+				error,
+			}));
 		if (period.status === "closing")
 			return {
 				period,
@@ -216,6 +226,41 @@ export const adminOverview = query({
 			interviewers,
 			jobs,
 			deliveryIssues: unresolvedDeliveries,
+		};
+	},
+});
+
+export const candidateProgress = query({
+	args: { applicationId: v.id("admissionApplications") },
+	handler: async (ctx, { applicationId }) => {
+		await requireRole(ctx, adminRoles);
+		const app = await ctx.db.get(applicationId);
+		if (!app || app.status !== "submitted") return null;
+		const period = await ctx.db.get(app.periodId);
+		if (!period || period.status === "closing") return null;
+		const messages = await ctx.db
+			.query("admissionDeliveries")
+			.withIndex("by_applicationId", (q) => q.eq("applicationId", applicationId))
+			.order("desc")
+			.take(20);
+		const account = app.onboardingStartedAt
+			? await ctx.db
+					.query("memberAccounts")
+					.withIndex("by_userId", (q) => q.eq("userId", app.userId))
+					.unique()
+			: null;
+		return {
+			messages: messages.map((message) =>
+				pick(message, ["_id", "_creationTime", "kind", "status", "error"]),
+			),
+			account:
+				account && account.workspaceEmail === app.reviewedWorkspaceEmail
+					? {
+							stage: account.stage,
+							welcomeSentAt: account.welcomeSentAt,
+							failed: Boolean(account.lastError),
+						}
+					: null,
 		};
 	},
 });

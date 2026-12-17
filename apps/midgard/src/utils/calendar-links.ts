@@ -1,3 +1,6 @@
+import { googleCalendarUrl as calendarUrl } from "@workspace/shared/time";
+
+export { toCompactUtc } from "@workspace/shared/time";
 export const DEFAULT_EVENT_DURATION_MS = 4 * 60 * 60 * 1000;
 
 export type CalendarEvent = {
@@ -7,21 +10,9 @@ export type CalendarEvent = {
 	url: string;
 };
 
-export function toCompactUtc(epochMillis: number): string {
-	return new Date(epochMillis).toISOString().replaceAll(/-|:|\.\d+/g, "");
+export function googleCalendarUrl(event: CalendarEvent) {
+	return calendarUrl({ ...event, eventEnd: event.eventStart + DEFAULT_EVENT_DURATION_MS });
 }
-
-export function googleCalendarUrl({ title, location, eventStart, url }: CalendarEvent): string {
-	const params = new URLSearchParams({
-		action: "TEMPLATE",
-		text: title,
-		dates: `${toCompactUtc(eventStart)}/${toCompactUtc(eventStart + DEFAULT_EVENT_DURATION_MS)}`,
-		details: url,
-		location,
-	});
-	return `https://calendar.google.com/calendar/render?${params}`;
-}
-
 export function outlookCalendarUrl({ title, location, eventStart, url }: CalendarEvent): string {
 	const params = new URLSearchParams({
 		path: "/calendar/action/compose",

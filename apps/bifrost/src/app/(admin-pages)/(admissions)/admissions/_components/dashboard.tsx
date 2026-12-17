@@ -36,6 +36,7 @@ import { DeliveryStatus } from "./delivery-status";
 import { GuideHint, GuideProvider, GuideReplay } from "./guide/guide";
 import { CalendarDialog } from "./interviews/calendar-dialog";
 import { InterviewCalendar } from "./interviews/interview-calendar";
+import { MailReview, type Review } from "./mail-review";
 import { type Candidate, type Decision, decisionLabels, offerLabels } from "./model";
 import { SettingsDialog } from "./period/settings-dialog";
 
@@ -56,7 +57,7 @@ export default function AdmissionsDashboard() {
 	const [fullscreen, setFullscreen] = useState(false);
 	const { pending: busy, error, run } = useAsyncAction();
 	const [offerCandidate, setOfferCandidate] = useState<string | null>(null);
-	const [confirmSend, setConfirmSend] = useState(false);
+	const [review, setReview] = useState<Review>();
 	const [roundReview, setRoundReview] = useState<{
 		description: string;
 		submit: () => Promise<boolean>;
@@ -80,6 +81,7 @@ export default function AdmissionsDashboard() {
 	const offer = overview.candidates.find((candidate) => candidate._id === offerCandidate);
 	const pending = overview.candidates.filter(
 		(entry) =>
+			entry.offerStatus !== "expired" &&
 			!entry.decisionSentAt &&
 			entry.decisionQueuedAt === undefined &&
 			(entry.decision === "accepted" || entry.decision === "rejected"),
@@ -119,7 +121,7 @@ export default function AdmissionsDashboard() {
 			submit,
 		});
 	};
-	const saveRooms = (ids: string[], room: string) =>
+	const assign = (ids: string[], room: string) =>
 		perform(
 			() =>
 				assignRooms({
@@ -135,6 +137,58 @@ export default function AdmissionsDashboard() {
 			applicationId: entry._id,
 			expectedRevision: entry.revision,
 		});
+	const saveRooms = (ids: string[], room: string) => {
+		const recipients = candidates.filter(
+			(row) =>
+				ids.includes(row._id) &&
+				row.interview?.publishedAt !== undefined &&
+				row.interview.room !== room.trim(),
+		);
+		if (!recipients.length) return assign(ids, room);
+		setReview({
+			kind: "room",
+			room,
+			title: "Sende nytt rom?",
+			label: "Lagre og send",
+			description: `${recipients.length} får e-post om romendringen. Utkast lagres uten e-post.`,
+			candidates: recipients,
+			submit: () => assign(ids, room),
+		});
+		return true;
+	};
+	const invitations = candidates.filter(
+		(row) =>
+			row.interview &&
+			row.interview.publishedAt === undefined &&
+			!overview.jobs.some(
+				(job) =>
+					job.kind === "publish" &&
+					job.interviewId === row.interview?._id &&
+					job.revision === row.interview?.revision,
+			),
+	);
+	const reviewReplies = (rows: Candidate[], single = false) => {
+		const count = rows.filter((row) => row.decision === "accepted").length;
+		setReview({
+			kind: "decision",
+			candidates: rows,
+			title: single ? "Sende tilbudet?" : "Send svar til kandidatene?",
+			description: `${count} tilbud og ${rows.length - count} avslag. Kontroller mottakerne før utsending.`,
+			label: single ? "Send tilbud" : "Send svar",
+			submit: () =>
+				perform(
+					async () => {
+						const results = await Promise.allSettled(rows.map(sendReply));
+						const failed = results.find((result) => result.status === "rejected");
+						if (failed?.status === "rejected") {
+							setReview(undefined);
+							throw failed.reason;
+						}
+					},
+					single ? "Tilbudet er lagt i kø for utsending" : "Svarene er lagt i kø for utsending",
+				),
+		});
+	};
 	const decide = (id: string, decision: Decision) => {
 		const row = overview.candidates.find((entry) => entry._id === id);
 		if (!row) return;
@@ -184,7 +238,7 @@ export default function AdmissionsDashboard() {
 							<Settings2 />
 						</Button>
 						<GuideHint step="send">
-							<Button disabled={busy || !pending.length} onClick={() => setConfirmSend(true)}>
+							<Button disabled={busy || !pending.length} onClick={() => reviewReplies(pending)}>
 								<Mail />
 								Send svar ({pending.length})
 							</Button>
@@ -204,6 +258,10 @@ export default function AdmissionsDashboard() {
 				)}
 				{overview.deliveryIssues.map((delivery) => (
 					<Callout key={delivery._id} tone="danger">
+						<Button variant="link" onClick={() => openCandidate(delivery.applicationId)}>
+							{candidates.find((candidate) => candidate._id === delivery.applicationId)?.name ??
+								"Søker"}
+						</Button>{" "}
 						{delivery.error}
 					</Callout>
 				))}
@@ -232,7 +290,7 @@ export default function AdmissionsDashboard() {
 						settings={period}
 						days={days}
 						team={team}
-						approved={period.status === "published"}
+						approved={invitations.length === 0 && interviews.length > 0}
 						onOpenCandidate={openCandidate}
 						onOpenCalendars={() => setCalendars(true)}
 						onGenerateSchedule={() =>
@@ -242,14 +300,18 @@ export default function AdmissionsDashboard() {
 							)
 						}
 						onApprove={() =>
-							perform(
-								() =>
-									publish({
-										periodId: period._id,
-										expectedRevision: period.revision,
-									}),
-								"Intervjuplanen er klar for utsending",
-							)
+							setReview({
+								kind: "invite",
+								candidates: invitations,
+								title: "Sende intervjuinvitasjoner?",
+								label: "Send invitasjoner",
+								description: `${invitations.length} kandidater får invitasjoner. Tid og rom blir synlige for søkerne.`,
+								submit: () =>
+									perform(
+										() => publish({ periodId: period._id, expectedRevision: period.revision }),
+										"Intervjuplanen er klar for utsending",
+									),
+							})
 						}
 						onAssignRoom={saveRooms}
 					/>
@@ -316,12 +378,16 @@ export default function AdmissionsDashboard() {
 						onClose={() => setSelected(null)}
 						onDecisionChange={(decision) => decide(current._id, decision)}
 						onSaveRoom={(room) => void saveRooms([current._id], room)}
-						onSendReply={() =>
-							void perform(() => sendReply(current), "Tilbudet er lagt i kø for utsending")
-						}
+						onSendReply={() => reviewReplies([current], true)}
 					/>
 				)}
-				{offer && <OfferDialog candidate={offer} onClose={() => setOfferCandidate(null)} />}
+				{offer && (
+					<OfferDialog
+						retentionAt={period.retentionAt}
+						candidate={offer}
+						onClose={() => setOfferCandidate(null)}
+					/>
+				)}
 				<SettingsDialog
 					key={period._id}
 					open={configure}
@@ -349,21 +415,9 @@ export default function AdmissionsDashboard() {
 						onConfirm={roundReview.submit}
 					/>
 				)}
-				<ConfirmDialog
-					open={confirmSend}
-					onOpenChange={setConfirmSend}
-					title="Send svar til kandidatene?"
-					description={`${pending.filter((entry) => entry.decision === "accepted").length} tilbud og ${pending.filter((entry) => entry.decision === "rejected").length} avslag.`}
-					confirmLabel="Send svar"
-					error={error}
-					onConfirm={() =>
-						perform(async () => {
-							const results = await Promise.allSettled(pending.map(sendReply));
-							const failed = results.find((result) => result.status === "rejected");
-							if (failed?.status === "rejected") throw failed.reason;
-						}, "Svarene er lagt i kø for utsending")
-					}
-				/>
+				{review && (
+					<MailReview review={review} error={error} onClose={() => setReview(undefined)} />
+				)}
 			</section>
 		</GuideProvider>
 	);

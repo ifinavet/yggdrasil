@@ -183,7 +183,7 @@ test.describe("real applicant journeys", () => {
 			await clearCookieNotice(page);
 			await expect(
 				page.getByRole("heading", {
-					name: scenario === "open" ? "Bli med i Navet" : "Intervjuet ditt",
+					name: scenario === "open" ? "Bli med i Navet" : "Intervjutiden er bekreftet",
 				}),
 			).toBeVisible();
 			const midgard = await context.newPage();
@@ -207,7 +207,15 @@ test.describe("real applicant journeys", () => {
 		await resetAdmissions("scheduled");
 		await page.goto(`${huginUrl}/admissions`);
 		await clearCookieNotice(page);
-		await expect(page.getByRole("heading", { name: "Intervjuet ditt" })).toBeVisible();
+		await expect(page.getByRole("heading", { name: "Intervjutiden er bekreftet" })).toBeVisible();
+		await expect(page.getByRole("link", { name: "Gaustadalléen 23B, Oslo" })).toHaveAttribute(
+			"href",
+			/google.com\/maps\/search/,
+		);
+		await expect(page.getByRole("link", { name: "Legg til i Google Kalender" })).toHaveAttribute(
+			"href",
+			/^https:\/\/calendar.google.com\/calendar\/render/,
+		);
 		await expect(page.getByText("Møterom", { exact: false })).toBeVisible();
 		await expect(page.getByRole("link", { name: "Beta" })).toHaveAttribute(
 			"href",
@@ -217,7 +225,7 @@ test.describe("real applicant journeys", () => {
 			page,
 			"student",
 			"live-08-interview.png",
-			page.getByRole("heading", { name: "Intervjuet ditt" }),
+			page.getByRole("heading", { name: "Intervjutiden er bekreftet" }),
 		);
 		const cancel = page.getByRole("button", { name: "Avlys intervjuet" });
 		await expect(cancel).toBeVisible();
@@ -234,7 +242,7 @@ test.describe("real applicant journeys", () => {
 			page.getByRole("alertdialog"),
 		);
 		await page.getByRole("button", { name: "Behold intervjuet" }).click();
-		await expect(page.getByRole("heading", { name: "Intervjuet ditt" })).toBeVisible();
+		await expect(page.getByRole("heading", { name: "Intervjutiden er bekreftet" })).toBeVisible();
 		await cancel.click();
 		await page.getByRole("button", { name: "Ja, avlys intervjuet" }).click();
 		await expect(page.getByText("Intervjuet er avlyst")).toBeVisible();
@@ -278,13 +286,15 @@ test.describe("real applicant journeys", () => {
 		await resetAdmissions("decisions");
 		await page.goto(`${huginUrl}/admissions`);
 		await clearCookieNotice(page);
-		await expect(page.getByRole("heading", { name: "Du har fått tilbud om plass" })).toBeVisible();
+		await expect(
+			page.getByRole("heading", { name: "Du har fått tilbud om plass i Navet!" }),
+		).toBeVisible();
 		await expect(page.getByRole("link", { name: /bli medlem|IAM/i })).toHaveCount(0);
 		await captureScreenshot(
 			page,
 			"student",
 			"live-10-offer-pending.png",
-			page.getByRole("heading", { name: "Du har fått tilbud om plass" }),
+			page.getByRole("heading", { name: "Du har fått tilbud om plass i Navet!" }),
 		);
 		await page.getByRole("button", { name: "Takk ja" }).click();
 		await expect(page.getByRole("alertdialog", { name: "Takke ja til plassen?" })).toBeVisible();
@@ -295,10 +305,13 @@ test.describe("real applicant journeys", () => {
 			page.getByRole("alertdialog"),
 		);
 		await page.getByRole("button", { name: "Tilbake", exact: true }).click();
-		await expect(page.getByRole("heading", { name: "Du har fått tilbud om plass" })).toBeVisible();
+		await expect(
+			page.getByRole("heading", { name: "Du har fått tilbud om plass i Navet!" }),
+		).toBeVisible();
 		await page.getByRole("button", { name: "Takk ja", exact: true }).click();
 		await page.getByRole("button", { name: "Bekreft at jeg takker ja" }).click();
 		await expect(page.getByText("Du har takket ja til plassen")).toBeVisible();
+		await expect(page.getByText(/så lenge du vil/)).toBeVisible();
 		await captureScreenshot(
 			page,
 			"student",
@@ -338,7 +351,9 @@ test.describe("real applicant journeys", () => {
 		await resetAdmissions("offer-expired");
 		await page.goto(`${huginUrl}/admissions`);
 		await clearCookieNotice(page);
-		await expect(page.getByRole("heading", { name: "Du har fått tilbud om plass" })).toBeVisible();
+		await expect(
+			page.getByRole("heading", { name: "Du har fått tilbud om plass i Navet!" }),
+		).toBeVisible();
 		await page.getByRole("button", { name: "Takk ja" }).click();
 		await page.getByRole("button", { name: "Bekreft at jeg takker ja" }).click();
 		await expect(page.getByRole("heading", { name: "Svarfristen er passert" })).toBeVisible();

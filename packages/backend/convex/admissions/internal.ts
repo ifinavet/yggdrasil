@@ -1,3 +1,4 @@
+import { defaultOfferDeadline } from "@workspace/shared/admissions";
 import { admissionsChannelNames, SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
@@ -267,12 +268,13 @@ async function completeDecision(
 	let offerDeadline: number | undefined;
 	let offerStatus: Doc<"admissionApplications">["offerStatus"] = "none";
 	if (application.decision === "accepted") {
-		offerDeadline = Math.min(currentPeriod.retentionAt, decisionSentAt + 7 * 86400000);
+		offerDeadline =
+			application.offerDeadline ?? defaultOfferDeadline(decisionSentAt, currentPeriod.retentionAt);
 		offerStatus = offerDeadline <= decisionSentAt ? "expired" : "pending";
 	}
 	await ctx.db.patch(application._id, {
 		decisionQueuedAt: undefined,
-		decisionSentAt,
+		decisionSentAt: offerStatus === "expired" ? undefined : decisionSentAt,
 		offerStatus,
 		offerDeadline,
 		revision: application.revision + 1,
@@ -283,3 +285,47 @@ async function completeDecision(
 			decisionRevision: application.decisionRevision,
 		});
 }
+
+export const previewContext = internalQuery({
+	args: { applicationId: v.id("admissionApplications"), expectedRevision: v.number() },
+	handler: async (ctx, { applicationId, expectedRevision }) => {
+		const admin = await requireRole(ctx, adminRoles);
+		const application = await ctx.db.get(applicationId);
+		if (
+			!application ||
+			application.status !== "submitted" ||
+			application.revision !== expectedRevision
+		)
+			throw new ConvexError("Søknaden er endret. Kontroller mottakeren på nytt.");
+		const period = await ctx.db.get(application.periodId);
+		if (!period || period.status === "closing") throw new ConvexError("Opptaket er stengt.");
+		const applicant = await ctx.db.get(application.userId);
+		if (!applicant || applicant.deleted || !applicant.email)
+			throw new ConvexError("Søkeren mangler e-postadresse.");
+		const interview = await ctx.db
+			.query("admissionInterviews")
+			.withIndex("by_applicationId", (q) => q.eq("applicationId", applicationId))
+			.unique();
+		return {
+			adminEmail: admin.email,
+			recipient: applicant.email,
+			applicantName: `${applicant.firstName} ${applicant.lastName}`.trim(),
+			periodTitle: period.title,
+			application: {
+				decision: application.decision,
+				reviewedWorkspaceEmail: application.reviewedWorkspaceEmail,
+				reviewedGroup: application.reviewedGroup,
+				offerDeadline:
+					application.offerDeadline ??
+					defaultOfferDeadline(
+						application.decisionAt ?? application._creationTime,
+						period.retentionAt,
+					),
+			},
+			interview:
+				interview?.status === "scheduled"
+					? { startAt: interview.startAt, endAt: interview.endAt, room: interview.room }
+					: null,
+		};
+	},
+});

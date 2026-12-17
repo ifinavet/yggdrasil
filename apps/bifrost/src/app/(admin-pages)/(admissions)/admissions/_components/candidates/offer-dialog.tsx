@@ -1,5 +1,7 @@
 "use client";
 import { api } from "@workspace/backend/convex/api";
+import { defaultOfferDeadline } from "@workspace/shared/admissions";
+import { formatOsloDate, osloDateTimeToEpoch } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog";
 import { Field, FieldLabel } from "@workspace/ui/components/field";
@@ -14,16 +16,23 @@ import type { Candidate } from "../model";
 
 export function OfferDialog({
 	candidate,
+	retentionAt,
 	onClose,
 }: Readonly<{
 	candidate: Candidate;
+	retentionAt: number;
 	onClose: () => void;
 }>) {
 	const { error, run } = useAsyncAction();
 	const setDecision = useMutation(api.admissions.mutations.setDecision);
 	const groups = useQuery(api.admissions.queries.availableGroups, {});
+	const deadline =
+		candidate.offerDeadline && candidate.offerStatus !== "expired"
+			? candidate.offerDeadline
+			: defaultOfferDeadline(Date.now(), retentionAt);
 	const form = useAppForm({
 		defaultValues: {
+			deadline: formatOsloDate(deadline, "yyyy-MM-dd'T'HH:mm"),
 			group: candidate.reviewedGroupId ?? candidate.groupId ?? "",
 			email: candidate.reviewedWorkspaceEmail ?? "",
 		},
@@ -32,7 +41,9 @@ export function OfferDialog({
 				async () => {
 					const selected = groups?.find((group) => group._id === value.group);
 					if (!selected) throw new ConvexError("Velg en arbeidsgruppe.");
+					const [date, time] = value.deadline.split("T");
 					await setDecision({
+						offerDeadline: osloDateTimeToEpoch(date ?? "", time ?? ""),
 						applicationId: candidate._id,
 						expectedRevision: candidate.revision,
 						decision: "accepted",
@@ -96,6 +107,20 @@ export function OfferDialog({
 							<field.Input label="Navet-adresse" id="offer-email" type="email" required />
 						)}
 					</form.AppField>
+					<form.AppField name="deadline">
+						{(field) => (
+							<field.Input
+								label="Svarfrist (norsk tid)"
+								id="offer-deadline"
+								type="datetime-local"
+								max={formatOsloDate(retentionAt, "yyyy-MM-dd'T'HH:mm")}
+								required
+							/>
+						)}
+					</form.AppField>
+					<p className="text-muted-foreground text-sm">
+						Lagring sender ingen e-post. Du kan se gjennom tilbudet før utsending.
+					</p>
 					<form.Subscribe
 						selector={(state) =>
 							state.isSubmitting || !groups?.some((group) => group._id === state.values.group)

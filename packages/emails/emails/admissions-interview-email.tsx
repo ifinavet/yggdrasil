@@ -1,14 +1,14 @@
 import { EVENT_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
-import { roomUrl } from "@workspace/shared/constants/urls";
+import { IFI_ADDRESS, IFI_MAP_URL, roomUrl } from "@workspace/shared/constants/urls";
 import { Link, Section, Text } from "react-email";
 import { OrderButton, OrderLayout } from "../components/order-layout.js";
-
 export default function AdmissionsInterviewEmail({
 	firstName,
 	periodTitle,
 	when,
 	room,
 	applicationUrl,
+	calendarUrl,
 	reminder = false,
 	changed = false,
 	roomChangedOnly = false,
@@ -18,6 +18,7 @@ export default function AdmissionsInterviewEmail({
 	when: string;
 	room: string;
 	applicationUrl: string;
+	calendarUrl?: string;
 	reminder?: boolean;
 	changed?: boolean;
 	roomChangedOnly?: boolean;
@@ -39,7 +40,7 @@ export default function AdmissionsInterviewEmail({
 		},
 		invite: {
 			preview: "Intervju",
-			intro: `Vi vil gjerne invitere deg til intervju i forbindelse med ${periodTitle}.`,
+			intro: `Intervjutiden er bekreftet! Vi gleder oss til å møte deg til intervju for ${periodTitle}.`,
 		},
 	}[variant];
 	return (
@@ -49,13 +50,21 @@ export default function AdmissionsInterviewEmail({
 			<Section style={{ backgroundColor: "#f6f7f9", padding: "16px" }}>
 				<Text>{`Tid: ${when}`}</Text>
 				<Text>
-					Sted: <Link href={roomUrl(room)}>{room}</Link>
+					Sted: Institutt for informatikk (IFI), <Link href={IFI_MAP_URL}>{IFI_ADDRESS}</Link>
+				</Text>
+				<Text>
+					Rom: <Link href={roomUrl(room)}>{room}</Link>
 				</Text>
 			</Section>
-			<Text>
-				{reminder ? "Vi gleder oss til å prate med deg." : "Vi gleder oss til å bli kjent med deg."}{" "}
-				Bruk lenken nedenfor hvis du vil se eller avlyse intervjuet.
-			</Text>
+			{calendarUrl && (
+				<>
+					<Text>
+						Har du allerede invitasjonen i kalenderen, trenger du ikke legge den til på nytt.
+					</Text>
+					<OrderButton href={calendarUrl}>Legg til i Google Kalender</OrderButton>
+				</>
+			)}
+			<Text>Passer ikke tiden? Bruk knappen under for å se eller avlyse intervjuet.</Text>
 			<OrderButton href={applicationUrl}>Se eller avlys intervjuet</OrderButton>
 		</OrderLayout>
 	);
