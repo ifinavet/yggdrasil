@@ -19,7 +19,7 @@ import {
 	tallyOf,
 } from "./companyMetrics";
 import {
-	lateUnregistrationsOf,
+	getLateUnregistrations,
 	pastEventRow,
 	pastRowLoaders,
 	type SemesterEvent,
@@ -109,7 +109,7 @@ async function detailedEvents(ctx: QueryCtx, key: SemesterKey, now: number) {
 						...semesterEvent,
 						lateUnregistrations:
 							semesterEvent.event.eventStart <= now
-								? lateUnregistrationsOf(semesterEvent, logStart)
+								? getLateUnregistrations(semesterEvent, logStart)
 								: null,
 						feedback: await eventFeedback(ctx, semesterEvent.event._id),
 						returning: returningIn(semesterEvent, earlier),
@@ -173,18 +173,18 @@ async function companyDetail(
 	{ events, logStart }: Awaited<ReturnType<typeof detailedEvents>>,
 	now: number,
 ) {
-	const studentsOf = studentLookup(ctx, now);
+	const findStudents = studentLookup(ctx, now);
 	const loaders = pastRowLoaders(ctx, userId);
 	const grouped = byCompany(events);
 	const companyEvents = grouped.get(companyId) ?? [];
-	const bedpresStudents = uniqueStudents(await studentsOf(registrantRows(events)));
+	const bedpresStudents = uniqueStudents(await findStudents(registrantRows(events)));
 	return {
 		...(await companyWithLogo(ctx, companyId)),
 		comparison: comparisonOf(
 			metricsOf(companyEvents, now),
 			[...grouped.values()].map((group) => metricsOf(group, now)),
 		),
-		audience: audienceOf(await studentsOf(registrantRows(companyEvents)), bedpresStudents),
+		audience: audienceOf(await findStudents(registrantRows(companyEvents)), bedpresStudents),
 		events: await Promise.all(
 			companyEvents
 				.filter(({ event }) => event.eventStart <= now)
