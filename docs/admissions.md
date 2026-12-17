@@ -29,3 +29,9 @@ Cancelling an interview keeps the application active. Withdrawing removes it fro
 Use **Mangler intervjutid** for people without an interview. **Kontakt søker** opens an email draft. If a time falls outside the submitted hours or follows a cancellation, agree it directly before checking the confirmation box. **Sett intervjutid** saves a draft. **Godkjenn forslag** opens the invitation preview.
 
 Only admissions administrators can read interview notes. Use them to compare applicants in **Utvelgelse**. The early note reminder permits interviews held ahead of schedule. Moving a candidate saves the decision immediately. Wait for **Alle endringer er lagret** before closing the tab. An offer requires its own saved draft. Before closing an intake, **Vis avlysninger** previews notices for future published interviews.
+
+## Board notifications
+
+The bot sends **#system** a link to interview planning when applications close. A deadline change suppresses a stale queued reminder. The bot also reminds the board on the last day before automatic deletion. Before ending the intake, check the names under **Tilbud uten svar**. Follow up before confirming because closure permanently removes the applications. A decline or missing reply never triggers automatic onboarding. Only create a manual account after confirming acceptance directly.
+
+After cleanup, Slack reports closure and the count of unanswered offers. A separate notice links to **Organisasjon → Interne** with account totals. A ready account has an active membership, a created or verified Google account and a queued welcome email. This does not verify email receipt or Slack sign-in. Resolve incomplete setups in Bifrost. The bot reports completion when the last pending account is ready. No applicant names or addresses are included in these notices.

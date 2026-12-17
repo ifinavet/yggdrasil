@@ -116,4 +116,10 @@ crons.interval(
 	{},
 );
 
+crons.interval(
+	"Check admissions deadlines",
+	{ minutes: 5 },
+	internal.admissions.internal.notifyDeadline,
+	{},
+);
 export default crons;

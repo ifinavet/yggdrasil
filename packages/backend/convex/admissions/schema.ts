@@ -47,6 +47,9 @@ const roundSnapshot = v.object({
 export const admissionsSchema = {
 	admissionPeriods: defineTable({
 		deletedAt: v.optional(v.number()),
+		closeSummary: v.optional(
+			v.object({ accepted: v.number(), ready: v.number(), unanswered: v.number() }),
+		),
 		title: v.string(),
 		applicationStartAt: v.number(),
 		applicationEndAt: v.number(),

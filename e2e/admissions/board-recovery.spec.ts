@@ -15,6 +15,9 @@ test("seeded failed reminders retry the same native workflows without duplicatin
 	await page.goto(`${bifrostUrl}/admissions`);
 	await clearCookieNotice(page);
 	await expect(page.getByRole("button", { name: "Prøv igjen", exact: true })).toHaveCount(2);
+	await expect(
+		page.getByText("Handlingen feilet. Prøv igjen eller følg opp manuelt.", { exact: true }),
+	).toHaveCount(2);
 	await captureScreenshot(
 		page,
 		"board",

@@ -10,6 +10,8 @@ import { enqueueSystemMessage } from "../iam/notifications";
 import { isEmailDeliveryFailure } from "../lib/emailDelivery";
 import { type Operation, startDelivery } from "./delivery/workflow";
 import { beginClose, finishClose, purgeBatch as purgeRecordsBatch } from "./lifecycle";
+import { notifyApplicationDeadline } from "./notices";
+import { currentPeriod } from "./queries";
 import { operationValidator } from "./schema";
 
 async function currentResources(ctx: Parameters<typeof requireRole>[0], job: Operation) {
@@ -53,14 +55,15 @@ function exhaustedResource(
 	interview: Doc<"admissionInterviews"> | null,
 ) {
 	if (job.kind === "cancel_interview" || job.kind === "publish") {
-		if (interview?.calendarEventId) return `Google Calendar event ${interview.calendarEventId}`;
-		return `Google Calendar interview ${job.interviewId ?? "unknown"}; search shared metadata navetAdmissionsInterviewId=${job.interviewId ?? "unknown"} and navetAdmissionsPeriodId=${job.periodId}`;
+		if (interview?.calendarEventId)
+			return `Hendelse i Google Kalender ${interview.calendarEventId}`;
+		return `Intervju i Google Kalender ${job.interviewId ?? "ukjent"}. Søk i delte metadata etter navetAdmissionsInterviewId=${job.interviewId ?? "ukjent"} og navetAdmissionsPeriodId=${job.periodId}`;
 	}
 	if (job.kind === "send_decision" || job.kind === "remind_3d" || job.kind === "remind_1d")
-		return `Email delivery ${job.idempotencyKey}`;
-	if (!period) return `Slack channel owned by admissions:${job.periodId}`;
+		return `E-post ${job.idempotencyKey}`;
+	if (!period) return `Slack-kanal eid av admissions:${job.periodId}`;
 	const { name, fallbackName } = admissionsChannelNames(period.applicationStartAt, period._id);
-	return `Slack channel ${name} or ${fallbackName}, owner admissions:${period._id}`;
+	return `Slack-kanal ${name} eller ${fallbackName}, eier admissions:${period._id}`;
 }
 
 export const deliveryContext = internalQuery({
@@ -147,7 +150,7 @@ export const reportFailure = internalMutation({
 		const { period, interview } = resources;
 		await enqueueSystemMessage(ctx, {
 			channel: SYSTEM_ALERTS_CHANNEL,
-			text: `Admissions integration retry limit reached. Period: ${period?.title ?? job.periodId} (${job.periodId}). Job: ${job.kind}. Resource: ${exhaustedResource(job, period, interview)}. Check provider status and complete cleanup manually if needed.`,
+			text: `Opptaket trenger oppfølging. Alle forsøk er brukt opp for ${period?.title ?? job.periodId} (${job.periodId}). ${exhaustedResource(job, period, interview)}. Sjekk status i Bifrost og fullfør oppryddingen manuelt ved behov.`,
 			clientMsgId: `admissions-integration-exhausted:${job.idempotencyKey}`,
 		});
 	},
@@ -197,6 +200,13 @@ export const purgeBatch = internalMutation({
 	},
 });
 
+export const notifyDeadline = internalMutation({
+	args: {},
+	handler: async (ctx) => {
+		const period = await currentPeriod(ctx);
+		if (period) await notifyApplicationDeadline(ctx, period);
+	},
+});
 export const closeExpiredPeriod = internalMutation({
 	args: { periodId: v.id("admissionPeriods") },
 	handler: async (ctx, { periodId }) => {

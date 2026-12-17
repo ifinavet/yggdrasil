@@ -75,11 +75,13 @@ it("alerts #system and purges expired data after cleanup exhausts its retries", 
 	const period = await t.run((ctx) => ctx.db.get(periodId));
 	const alerts = await t.run((ctx) => ctx.db.query("slackSystemDeliveries").collect());
 	expect(period).toMatchObject({ deletedAt: expect.any(Number), roundHistory: [] });
-	expect(alerts).toHaveLength(1);
-	expect(alerts[0]?.text).toContain("Admissions integration retry limit reached");
+	expect(alerts).toHaveLength(2);
+	expect(alerts.filter((row) => row.text.includes("Opptaket er avsluttet"))).toHaveLength(1);
+	expect(alerts.filter((row) => row.text.includes("Opptaket trenger oppfølging"))).toHaveLength(1);
+	expect(alerts[0]?.text).toContain("Opptaket trenger oppfølging");
 	expect(alerts[0]?.text).toContain("Høst 2026");
-	expect(alerts[0]?.text).toContain(`Slack channel h26-opptak or h26-opptak-${periodId}`);
-	expect(alerts[0]?.text).toContain(`owner admissions:${periodId}`);
+	expect(alerts[0]?.text).toContain(`Slack-kanal h26-opptak eller h26-opptak-${periodId}`);
+	expect(alerts[0]?.text).toContain(`eier admissions:${periodId}`);
 	expect(alerts[0]?.text).not.toContain("Slack unavailable");
 });
 
@@ -112,10 +114,10 @@ it("alerts before closing when the declined-offer notice exhausts retries", asyn
 	await finishOperation(t, "decline-exhausted", "Slack unavailable");
 	const alerts = await t.run((ctx) => ctx.db.query("slackSystemDeliveries").collect());
 	expect(alerts).toHaveLength(1);
-	expect(alerts[0]?.text).toContain("Admissions integration retry limit reached");
+	expect(alerts[0]?.text).toContain("Opptaket trenger oppfølging");
 	expect(alerts[0]?.text).toContain("Høst 2026");
-	expect(alerts[0]?.text).toContain(`Slack channel h26-opptak or h26-opptak-${periodId}`);
-	expect(alerts[0]?.text).toContain(`owner admissions:${periodId}`);
+	expect(alerts[0]?.text).toContain(`Slack-kanal h26-opptak eller h26-opptak-${periodId}`);
+	expect(alerts[0]?.text).toContain(`eier admissions:${periodId}`);
 	expect(alerts[0]?.text).not.toContain("applicant@uio.no");
 	expect(alerts[0]?.text).not.toContain("Slack unavailable");
 	expect(await t.run((ctx) => ctx.db.get(applicationId))).not.toBeNull();

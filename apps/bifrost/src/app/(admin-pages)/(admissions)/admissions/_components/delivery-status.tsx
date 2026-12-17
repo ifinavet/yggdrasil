@@ -71,7 +71,7 @@ export function DeliveryStatus({
 					}
 				>
 					<strong>{jobLabels[job.kind]}</strong>
-					<p>{job.lastError ?? "Handlingen feilet. Prøv igjen eller følg opp manuelt."}</p>
+					<p>Handlingen feilet. Prøv igjen eller følg opp manuelt.</p>
 				</Callout>
 			))}
 		</>

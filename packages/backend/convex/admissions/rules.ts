@@ -9,6 +9,18 @@ export const MAX_ROUNDS = 20;
 export const DAY_MS = 24 * 60 * 60 * 1000;
 export const RETENTION_DAYS = 60;
 
+export function dueBoardReminder(period: Doc<"admissionPeriods">, now: number) {
+	if (
+		period.deletedAt !== undefined ||
+		period.status === "closing" ||
+		now <= period.applicationEndAt ||
+		now >= period.retentionAt
+	)
+		return;
+	if (period.retentionAt - now <= DAY_MS) return "retention";
+	if (now - period.applicationEndAt <= DAY_MS) return "deadline";
+}
+
 export function acceptsApplications(period: Doc<"admissionPeriods">, now: number) {
 	return (
 		(period.status === "open" || period.status === "published") &&
