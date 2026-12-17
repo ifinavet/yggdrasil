@@ -32,6 +32,7 @@ export const operationValidator = v.object({
 	idempotencyKey: v.string(),
 	dueAt: v.number(),
 	refillEligible: v.optional(v.boolean()),
+	withdrawal: v.optional(v.boolean()),
 	notifyApplicant: v.optional(v.boolean()),
 	rescheduled: v.optional(v.boolean()),
 	roomChangedOnly: v.optional(v.boolean()),

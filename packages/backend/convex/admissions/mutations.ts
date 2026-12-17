@@ -5,7 +5,8 @@ import {
 	awaitingInterview,
 	decisionLocked,
 	defaultOfferDeadline,
-	isValidAvailability,
+	isPrivateDraft,
+	validHours,
 } from "@workspace/shared/admissions";
 import { semesterLabel } from "@workspace/shared/products";
 import { eventSemesterOf, localDateAndMinute } from "@workspace/shared/time";
@@ -21,10 +22,11 @@ import { startAcceptedAdmissionOnboarding, validateAdmissionOffer } from "../iam
 import { requireMutableApplication, requireMutablePeriod } from "./access";
 import { readOperation, startDelivery } from "./delivery/workflow";
 import { commitSchedule } from "./interviews/schedule";
-import { beginClose } from "./lifecycle";
+import { activePublishInterviewIds, beginClose } from "./lifecycle";
 import { currentPeriod, scheduledInterviews, submittedApplications } from "./queries";
 import {
 	acceptsApplications,
+	canWithdraw,
 	MAX_APPLICATIONS,
 	MAX_INTERVIEWERS,
 	periodRetentionAt,
@@ -60,14 +62,14 @@ async function cancelScheduledInterview(
 	ctx: MutationCtx,
 	app: Doc<"admissionApplications">,
 	idempotencyKey: string,
-	byBoard: boolean,
+	source: "board" | "applicant" | "withdrawal",
 ) {
 	const period = await ctx.db.get(app.periodId);
 	if (!period || period.status === "closing") throw new ConvexError("Opptaksperioden er stengt.");
 	const interview = await getOneFrom(ctx.db, "admissionInterviews", "by_applicationId", app._id);
-	if (interview?.status !== "scheduled" || (!byBoard && !interview.publishedAt))
+	if (interview?.status !== "scheduled" || (source === "applicant" && !interview.publishedAt))
 		throw new ConvexError(
-			byBoard
+			source === "board"
 				? "Fant ikke et planlagt intervju."
 				: "Du har ikke et publisert intervju å avbestille.",
 		);
@@ -85,7 +87,8 @@ async function cancelScheduledInterview(
 		idempotencyKey,
 		dueAt: now,
 		refillEligible,
-		notifyApplicant: byBoard && interview.publishedAt !== undefined,
+		withdrawal: source === "withdrawal",
+		notifyApplicant: source === "board" && interview.publishedAt !== undefined,
 	});
 	return { revision: app.revision + 1, refillEligible };
 }
@@ -94,8 +97,7 @@ function validateAvailability(
 	windows: readonly { day: string; start: number; end: number }[],
 	period: Doc<"admissionPeriods">,
 ) {
-	if (!isValidAvailability(windows))
-		throw new ConvexError("Velg gyldige, ikke-overlappende tider.");
+	if (!validHours(windows, period)) throw new ConvexError("Velg gyldige, ikke-overlappende tider.");
 	const first = localDateAndMinute(period.interviewStartAt, period.timezone).day;
 	const last = localDateAndMinute(period.interviewEndAt, period.timezone).day;
 	if (windows.some((window) => window.day < first || window.day > last))
@@ -268,6 +270,45 @@ export const saveApplication = mutation({
 	},
 });
 
+export const withdrawApplication = mutation({
+	args: { applicationId: v.id("admissionApplications"), expectedRevision: v.number() },
+	handler: async (ctx, { applicationId, expectedRevision }) => {
+		const user = await getCurrentUserOrThrow(ctx);
+		const application = await ctx.db.get(applicationId);
+		if (
+			!application ||
+			application.userId !== user._id ||
+			application.revision !== expectedRevision ||
+			!canWithdraw(application)
+		)
+			throw new ConvexError("Søknaden kan ikke trekkes nå. Last inn siden på nytt.");
+		const period = await ctx.db.get(application.periodId);
+		if (!period || period.status === "closing") throw new ConvexError("Opptaket er stengt.");
+		const interview = await getOneFrom(
+			ctx.db,
+			"admissionInterviews",
+			"by_applicationId",
+			applicationId,
+		);
+		if (interview?.status === "scheduled") {
+			const approved = await activePublishInterviewIds(ctx, period._id, true);
+			if (isPrivateDraft(interview, approved.has(interview._id)))
+				await ctx.db.patch(interview._id, {
+					status: "discarded",
+					revision: interview.revision + 1,
+				});
+			else
+				await cancelScheduledInterview(
+					ctx,
+					application,
+					`withdraw:${applicationId}:${expectedRevision}`,
+					"withdrawal",
+				);
+		}
+		await ctx.db.patch(applicationId, { status: "withdrawn", revision: expectedRevision + 1 });
+		await ctx.db.patch(period._id, { revision: period.revision + 1 });
+	},
+});
 export const reopenApplication = mutation({
 	args: { periodId: v.id("admissionPeriods"), expectedRevision: v.number() },
 	handler: async (ctx, { periodId, expectedRevision }) => {
@@ -279,13 +320,7 @@ export const reopenApplication = mutation({
 			.unique();
 		if (!application || application.revision !== expectedRevision)
 			throw new ConvexError("Søknaden er endret. Last den inn på nytt.");
-		if (
-			application.status !== "submitted" ||
-			application.decisionSentAt !== undefined ||
-			application.decisionQueuedAt !== undefined ||
-			application.offerStatus !== "none"
-		)
-			throw new ConvexError("Søknaden kan ikke åpnes for endring.");
+		if (!canWithdraw(application)) throw new ConvexError("Søknaden kan ikke åpnes for endring.");
 		const interview = await getOneFrom(
 			ctx.db,
 			"admissionInterviews",
@@ -560,7 +595,7 @@ export const cancelInterviewByBoard = mutation({
 		}
 		if (app.revision !== expectedRevision)
 			throw new ConvexError("Søknaden er endret. Last den inn på nytt.");
-		return await cancelScheduledInterview(ctx, app, idempotencyKey, true);
+		return await cancelScheduledInterview(ctx, app, idempotencyKey, "board");
 	},
 });
 
@@ -575,7 +610,7 @@ export const cancelInterview = mutation({
 		const app = await ctx.db.get(applicationId);
 		if (!app || app.userId !== user._id || app.revision !== expectedRevision)
 			throw new ConvexError("Fant ikke intervjuet ditt.");
-		return await cancelScheduledInterview(ctx, app, idempotencyKey, false);
+		return await cancelScheduledInterview(ctx, app, idempotencyKey, "applicant");
 	},
 });
 

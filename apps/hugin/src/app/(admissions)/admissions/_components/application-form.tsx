@@ -7,6 +7,7 @@ import {
 	ADMISSION_CONSENT,
 	ADMISSION_UNSURE_GROUP,
 	type AvailabilityWindow,
+	validHours,
 } from "@workspace/shared/admissions";
 import type { DEGREE_TYPES } from "@workspace/shared/constants";
 import { midgardUrl } from "@workspace/shared/constants/hugin-url";
@@ -14,12 +15,10 @@ import {
 	calendarDaysBetween,
 	DATE_PATTERNS,
 	formatOsloDate,
-	minutesToClock as formatTime,
 	localDateAndMinute,
 } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
-import { Input } from "@workspace/ui/components/input";
 import { SearchSelect } from "@workspace/ui/components/search-select";
 import { StudentProfileFields } from "@workspace/ui/components/student-profile-fields";
 import { Textarea } from "@workspace/ui/components/textarea";
@@ -32,6 +31,7 @@ import { z } from "zod";
 import { textareaClass } from "@/components/form-controls";
 import { FormRow } from "@/components/job-listing-order/form-row";
 import type { InitialApplication, Period } from "./application";
+import { AvailabilityFields } from "./availability-fields";
 
 const applicationSchema = z.object({
 	about: z.string().trim().min(10, "Skriv minst 10 tegn."),
@@ -66,12 +66,9 @@ export function ApplicationForm({
 	const [consent, setConsent] = useState(false);
 	const { pending: busy, error, run } = useAsyncAction();
 	const [message, setMessage] = useState("");
-	const [selectedDays, setSelectedDays] = useState<string[]>([]);
 	const [noSuitableTimes, setNoSuitableTimes] = useState(
 		initialApplication?.availability.length === 0,
 	);
-	const [start, setStart] = useState(period.dayStart);
-	const [end, setEnd] = useState(Math.min(period.dayStart + 60, period.dayEnd));
 	const form = useForm({
 		defaultValues: {
 			about: initialApplication?.about ?? "",
@@ -83,26 +80,15 @@ export function ApplicationForm({
 	});
 
 	const dates = interviewDays(period.interviewStartAt, period.interviewEndAt, period.timezone);
-	const validTime =
-		start >= period.dayStart &&
-		end <= period.dayEnd &&
-		start < end &&
-		(start - period.dayStart) % 15 === 0 &&
-		(end - period.dayStart) % 15 === 0;
-	const selectedCount = availability.length;
+	const canSaveTimes =
+		noSuitableTimes || (availability.length > 0 && validHours(availability, period));
 	function perform(action: () => Promise<void>, fallback: string) {
 		setMessage("");
 		return run(action, undefined, fallback);
 	}
 
 	async function persistApplication(value: ApplicationValues, send = false) {
-		if (
-			!profileConfirmed ||
-			editingProfile ||
-			(!availability.length && !noSuitableTimes) ||
-			(send && !consent)
-		)
-			return;
+		if (!profileConfirmed || editingProfile || !canSaveTimes || (send && !consent)) return;
 		await perform(
 			async () => {
 				const saved = await saveApplication({
@@ -112,7 +98,7 @@ export function ApplicationForm({
 					consent,
 					...value,
 					group: value.group as Id<"internalGroups"> | typeof ADMISSION_UNSURE_GROUP,
-					availability,
+					availability: noSuitableTimes ? [] : availability,
 				});
 				setRevision(saved.revision);
 				setMessage(send ? "Søknaden din er sendt." : "Utkastet er lagret.");
@@ -130,24 +116,9 @@ export function ApplicationForm({
 		}, "Studentprofilen kunne ikke oppdateres. Prøv igjen.");
 	}
 
-	function addAvailability() {
-		if (!validTime || !selectedDays.length) return;
-		const merged = [...availability, ...selectedDays.map((day) => ({ day, start, end }))]
-			.sort((a, b) => a.day.localeCompare(b.day) || a.start - b.start)
-			.reduce<AvailabilityWindow[]>((result, item) => {
-				const previous = result.at(-1);
-				if (previous && previous.day === item.day && previous.end >= item.start) {
-					result[result.length - 1] = { ...previous, end: Math.max(previous.end, item.end) };
-				} else result.push(item);
-				return result;
-			}, []);
-		setAvailability(merged);
-		setNoSuitableTimes(false);
-	}
-
 	return (
 		<div className="mx-auto max-w-2xl py-10 text-left">
-			<h1 className="font-semibold text-3xl tracking-tight">Bli med i Navet</h1>
+			<h1 className="text-3xl font-semibold tracking-tight">Bli med i Navet</h1>
 			<p className="mt-3 max-w-prose text-base leading-relaxed">
 				Så hyggelig at du vil bli med! Skriv med dine egne ord. Det trenger ikke være en formell
 				søknad.
@@ -169,7 +140,7 @@ export function ApplicationForm({
 					void form.handleSubmit();
 				}}
 			>
-				<section className="rounded-xl bg-muted p-5" aria-label="Studieopplysninger">
+				<section className="bg-muted rounded-xl p-5" aria-label="Studieopplysninger">
 					<p className="mb-3 text-sm">Vi har registrert dette på deg:</p>
 					<p className="font-medium">
 						{profile.studyProgram}
@@ -292,125 +263,46 @@ export function ApplicationForm({
 					</form.Field>
 				</FormRow>
 				<section>
-					<h2 className="font-semibold text-lg">Når kan du komme på intervju?</h2>
-					<p className="mt-2 mb-4 max-w-prose text-muted-foreground text-sm">
-						Velg dagene du kan, og legg til tidsrommene som passer. Du kan legge til flere tidsrom
-						for dagene du har valgt. Hvis ingen av tidene passer, kan du si fra her.
+					<h2 className="text-lg font-semibold">Når kan du komme på intervju?</h2>
+					<p className="text-muted-foreground mt-2 mb-4 max-w-prose text-sm">
+						Velg dagene du kan, og juster klokkeslettene for hver dag. Har du en forelesning midt på
+						dagen? Legg til ett tidsrom før og ett etter. Tidene gjelder norsk tid.
 					</p>
-					<div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-						{dates.map((item) => (
-							<div
-								key={item.day}
-								className="flex min-h-11 items-center gap-3 rounded-lg border px-3 py-2 text-sm"
-							>
-								<Checkbox
-									id={`interview-day-${item.day}`}
-									aria-label={`Velg ${item.label}`}
-									checked={selectedDays.includes(item.day)}
-									onCheckedChange={(checked) =>
-										setSelectedDays(
-											checked
-												? [...selectedDays, item.day]
-												: selectedDays.filter((day) => day !== item.day),
-										)
-									}
-								/>
-								<span>{item.label}</span>
-							</div>
-						))}
-					</div>
-					<div className="mt-4 flex flex-wrap items-end gap-3">
-						<FormRow htmlFor="availability-start" label="Fra">
-							<Input
-								id="availability-start"
-								type="time"
-								disabled={noSuitableTimes}
-								step={900}
-								min={formatTime(period.dayStart)}
-								max={formatTime(period.dayEnd - 15)}
-								value={Number.isFinite(start) ? formatTime(start) : ""}
-								onChange={(event) => {
-									const next = event.currentTarget.valueAsNumber / 60_000;
-									setStart(next);
-									if (end <= next) setEnd(Math.min(next + 60, period.dayEnd));
-								}}
-								className="w-32"
-							/>
-						</FormRow>
-						<FormRow htmlFor="availability-end" label="Til">
-							<Input
-								id="availability-end"
-								type="time"
-								disabled={noSuitableTimes}
-								step={900}
-								min={formatTime(start + 15)}
-								max={formatTime(period.dayEnd)}
-								value={Number.isFinite(end) ? formatTime(end) : ""}
-								onChange={(event) => setEnd(event.currentTarget.valueAsNumber / 60_000)}
-								className="w-32"
-							/>
-						</FormRow>
-						<Button
-							type="button"
-							variant="outline"
-							disabled={!selectedDays.length || !validTime}
-							onClick={addAvailability}
-						>
-							Legg til tidsrom på valgte dager
-						</Button>
-					</div>
-					<ul className="mt-4 flex flex-col gap-2 text-sm">
-						{availability.map((item) => (
-							<li
-								key={`${item.day}-${item.start}-${item.end}`}
-								className="flex items-center justify-between rounded-lg bg-muted px-3 py-2"
-							>
-								<span>
-									{formatDay(item.day)} kl. {formatTime(item.start)} til {formatTime(item.end)}
-								</span>
-								<Button
-									type="button"
-									size="sm"
-									variant="ghost"
-									aria-label={`Fjern ${formatDay(item.day)} klokken ${formatTime(item.start)}`}
-									onClick={() => setAvailability(availability.filter((window) => window !== item))}
-								>
-									Fjern
-								</Button>
-							</li>
-						))}
-					</ul>
-					<p className="mt-3 text-muted-foreground text-sm">
-						{noSuitableTimes ? "Ingen av tidene passer" : `${selectedCount} tidsrom valgt`}
-					</p>
+					<AvailabilityFields
+						dates={dates}
+						hours={period}
+						windows={noSuitableTimes ? [] : availability}
+						onChange={(times) => {
+							setAvailability(times);
+							setNoSuitableTimes(false);
+						}}
+					/>
+					<output className="text-muted-foreground mt-3 block text-sm">
+						{noSuitableTimes ? "Ingen tider valgt" : `${availability.length} tidsrom valgt`}
+					</output>
 					<label htmlFor="no-suitable-times" className="mt-3 flex items-start gap-3 text-sm">
 						<Checkbox
 							id="no-suitable-times"
 							checked={noSuitableTimes}
-							onCheckedChange={(checked) => {
-								setNoSuitableTimes(checked === true);
-								if (checked) {
-									setAvailability([]);
-									setSelectedDays([]);
-								}
-							}}
+							onCheckedChange={(checked) => setNoSuitableTimes(checked === true)}
 						/>
 						<span>Ingen av tidene passer</span>
 					</label>
 				</section>
-				<section className="rounded-xl bg-muted p-5">
+				<section className="bg-muted rounded-xl p-5">
 					<h2 className="mb-3 flex items-center gap-2 font-semibold">
 						<ShieldCheck size={18} />
 						{ADMISSION_CONSENT.title}
 					</h2>
-					<p className="max-w-prose text-sm leading-relaxed">
+					<p className="max-w-prose text-sm leading-relaxed">{ADMISSION_CONSENT.confidentiality}</p>
+					<p className="mt-2 max-w-prose text-sm leading-relaxed">
 						{ADMISSION_CONSENT.description(
 							formatOsloDate(period.retentionAt, DATE_PATTERNS.longDate),
 						)}
 					</p>
 					<label
 						htmlFor="admission-consent"
-						className="mt-5 flex items-start gap-3 font-medium text-sm"
+						className="mt-5 flex items-start gap-3 text-sm font-medium"
 					>
 						<Checkbox
 							id="admission-consent"
@@ -423,11 +315,7 @@ export function ApplicationForm({
 				<form.Subscribe selector={(state) => state.values}>
 					{(values) => {
 						const answersReady = applicationSchema.safeParse(values).success;
-						const canSave =
-							answersReady &&
-							(availability.length > 0 || noSuitableTimes) &&
-							profileConfirmed &&
-							!editingProfile;
+						const canSave = answersReady && canSaveTimes && profileConfirmed && !editingProfile;
 						const canSubmit = canSave && consent;
 						return (
 							<div className="flex flex-wrap items-center gap-3">

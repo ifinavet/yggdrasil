@@ -49,6 +49,8 @@ test("creates a period and exposes calendar provider configuration errors", asyn
 	await failGoogle(true);
 	await page.getByRole("button", { name: "Kalendere", exact: true }).click();
 	const calendars = page.getByRole("dialog", { name: "Kalendere" });
+	await expect(calendars).toContainText("Opptatt");
+	await expect(calendars).toContainText("ifinavet.no");
 	await calendars.getByRole("button", { name: "Hent kalendere for Kristin Berg" }).click();
 	await expect(calendars.getByRole("alert")).toContainText(/kalender|Calendar/i);
 	await expect(calendars.getByRole("checkbox", { name: "Privat", exact: true })).toHaveCount(0);

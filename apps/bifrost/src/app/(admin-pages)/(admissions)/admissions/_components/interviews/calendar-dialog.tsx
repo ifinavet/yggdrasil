@@ -85,8 +85,17 @@ export function CalendarDialog({
 					<DialogTitle>Kalendere</DialogTitle>
 				</DialogHeader>
 				<Callout>
-					Legg til private kalendere og timeplanen i Google Kalender på ifinavet.no-kontoen. Velg
-					kalenderne her, så tar vi hensyn til avtalene når vi finner intervjutider.
+					<strong>Viktig før dere finner intervjutider</strong>
+					<p>
+						Be hver intervjuer gå grundig gjennom alle intervjudagene i Google Kalender på
+						ifinavet.no-kontoen. Marker alt som ikke passer som «Opptatt», også undervisning,
+						reisetid og pauser.
+					</p>
+					<p>
+						Hent og velg kalenderen for hver intervjuer nedenfor. Velg også timeplanen og private
+						kalendere hvis de er lagt til. Planleggeren regner tid som ikke er blokkert i de valgte
+						kalenderne som ledig.
+					</p>
 				</Callout>
 				<a
 					href="https://calendar.google.com/"

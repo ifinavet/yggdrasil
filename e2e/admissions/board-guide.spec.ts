@@ -1,5 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
-import { bifrostUrl, clearCookieNotice, resetAdmissions } from "./production-helpers";
+import { api } from "@workspace/backend/convex/api";
+import { ADMISSIONS_GUIDE_STORAGE_KEY } from "@workspace/shared/admissions";
+import { ConvexHttpClient } from "convex/browser";
+import { bifrostUrl, clearCookieNotice, convexUrl, resetAdmissions } from "./production-helpers";
 
 function hint(page: Page, text: string) {
 	return page.getByRole("dialog", { name: text });
@@ -7,6 +10,11 @@ function hint(page: Page, text: string) {
 
 test.describe("admissions guide", () => {
 	test.describe.configure({ mode: "serial" });
+	test.beforeEach(async () => {
+		await new ConvexHttpClient(convexUrl).mutation(api.users.guides.mutations.reset, {
+			guide: ADMISSIONS_GUIDE_STORAGE_KEY,
+		});
+	});
 	test.use({ storageState: { cookies: [], origins: [] } });
 
 	test("shows no hint before an admission exists", async ({ page }) => {
@@ -45,7 +53,7 @@ test.describe("admissions guide", () => {
 		await resetAdmissions("open");
 		await page.goto(`${bifrostUrl}/admissions`);
 		await clearCookieNotice(page);
-		const calendars = hint(page, /Velg hvilke Google-kalendere/);
+		const calendars = hint(page, /Be alle intervjuere markere/);
 		await expect(calendars).toBeVisible();
 
 		await calendars.getByRole("button", { name: "Skjønner" }).click();
@@ -62,7 +70,7 @@ test.describe("admissions guide", () => {
 		await resetAdmissions("open");
 		await page.goto(`${bifrostUrl}/admissions`);
 		await clearCookieNotice(page);
-		const calendars = hint(page, /Velg hvilke Google-kalendere/);
+		const calendars = hint(page, /Be alle intervjuere markere/);
 		await expect(calendars).toBeVisible();
 
 		await page.locator('[data-tour="calendars"]').click();
@@ -78,7 +86,7 @@ test.describe("admissions guide", () => {
 		await page.goto(`${bifrostUrl}/admissions`);
 		await clearCookieNotice(page);
 		await expect(hint(page, /Godkjenn når forslaget ser riktig ut/)).toBeVisible();
-		await expect(hint(page, /Velg hvilke Google-kalendere/)).toBeHidden();
+		await expect(hint(page, /Be alle intervjuere markere/)).toBeHidden();
 	});
 
 	test("keeps the hint on screen at phone width", async ({ page }) => {
@@ -86,7 +94,7 @@ test.describe("admissions guide", () => {
 		await resetAdmissions("open");
 		await page.goto(`${bifrostUrl}/admissions`);
 		await clearCookieNotice(page);
-		const calendars = hint(page, /Velg hvilke Google-kalendere/);
+		const calendars = hint(page, /Be alle intervjuere markere/);
 		await expect(calendars).toBeInViewport({ ratio: 1 });
 		expect(
 			await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),

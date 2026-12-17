@@ -127,6 +127,12 @@ export const completeDelivery = internalMutation({
 		if (!resources) return { stale: true };
 		if (job.kind === "publish" && resources.interview)
 			await completePublication(ctx, resources.interview, calendarEventId, calendarOwnerId);
+		if (job.kind === "cancel_interview" && job.withdrawal && resources.interview)
+			await ctx.db.patch(resources.interview._id, {
+				status: "discarded",
+				calendarEventId: undefined,
+				calendarOwnerId: undefined,
+			});
 		if (job.kind === "send_decision" && resources.application)
 			await completeDecision(ctx, resources.application, resources.period);
 		return { stale: false };

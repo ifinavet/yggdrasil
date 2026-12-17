@@ -14,3 +14,12 @@ Check pending offers, unsent decisions and future interviews before **Avslutt op
 Before publishing, changing published interviews or sending decisions, select a recipient in the confirmation dialog. Check the message and send a test to the signed-in administrator if needed. Reminder and welcome previews are examples. The latter hides the password and invitation link. Return to the original message to confirm.
 
 Choose the group, a unique Navet address and the reply deadline before saving an offer. Saving does not notify the applicant. Open the candidate to review recent delivery history, edit unsent offers and follow account setup in **Organisasjon**. A queued welcome message does not confirm receipt.
+
+
+## Applications and availability
+
+Each interviewer marks unavailable times as **Opptatt** in the ifinavet.no Google Calendar. In **Kalendere**, select the calendars the scheduler should check. Unblocked time is treated as available.
+
+Applicants choose hours separately for each day and can add several intervals. **Ingen av tidene passer** flags the application for individual follow-up. After submission, the personal **Administrer søknaden** link on Midgard returns to Hugin even after the application deadline.
+
+Cancelling an interview keeps the application active. Withdrawing removes it from the board’s active list and releases the interview. The applicant can submit again while the intake is open. Once a decision is queued or sent, withdrawal is unavailable.

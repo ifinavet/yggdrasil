@@ -8,7 +8,7 @@ import { getCurrentUserOrThrow } from "../auth/currentUser";
 import { EMAIL_DELIVERY_FAILURE_STATUSES } from "../lib/emailDelivery";
 import { MAX_INTERNAL_GROUPS } from "../users/organization/groups";
 import { listOperations } from "./delivery/workflow";
-import { acceptsApplications, MAX_APPLICATIONS } from "./rules";
+import { acceptsApplications, canWithdraw, MAX_APPLICATIONS } from "./rules";
 
 export function currentPeriod(ctx: QueryCtx) {
 	return ctx.db
@@ -60,6 +60,7 @@ async function applicantView(ctx: QueryCtx, application: Doc<"admissionApplicati
 			"group",
 			"availability",
 		]),
+		canWithdraw: canWithdraw(application),
 		decision: application.decisionSentAt ? application.decision : "pending",
 		decisionSentAt: application.decisionSentAt,
 		offerGroup:

@@ -56,12 +56,13 @@ async function apply(page: Page) {
 	}
 	await page.getByRole("checkbox", { name: /Velg/ }).nth(0).check();
 	await page.getByRole("checkbox", { name: /Velg/ }).nth(1).check();
-	await page.getByLabel("Fra", { exact: true }).fill("09:07");
+	const starts = page.getByLabel("Fra", { exact: true });
+	await expect(starts).toHaveCount(2);
+	await starts.first().fill("09:07");
 	await expect(
-		page.getByRole("button", { name: "Legg til tidsrom på valgte dager" }),
+		page.getByRole("button", { name: "Legg til tidsrom", exact: true }).first(),
 	).toBeDisabled();
-	await page.getByLabel("Fra", { exact: true }).fill("09:00");
-	await page.getByRole("button", { name: "Legg til tidsrom på valgte dager" }).click();
+	await starts.first().fill("09:00");
 	await expect(page.getByText("2 tidsrom valgt")).toBeVisible();
 	await captureScreenshot(
 		page,
@@ -90,14 +91,14 @@ test.describe("real applicant journeys", () => {
 		await resetAdmissions("open");
 		await page.goto(midgardUrl);
 		await clearCookieNotice(page);
-		await expect(page.getByRole("link", { name: "Søk her" })).toBeVisible();
+		await expect(page.getByRole("link", { name: "Søk nå" })).toBeVisible();
 		await captureScreenshot(
 			page,
 			"student",
 			"live-01-midgard-banner.png",
-			page.getByRole("link", { name: "Søk her" }),
+			page.getByRole("link", { name: "Søk nå" }),
 		);
-		await page.getByRole("link", { name: "Søk her" }).click();
+		await page.getByRole("link", { name: "Søk nå" }).click();
 		await expect(page).toHaveURL(/\/admissions$/);
 		const huginCookieNotice = page.getByRole("button", { name: "Avslå bruk av cookies" });
 		await expect(huginCookieNotice).toBeVisible();
@@ -134,7 +135,7 @@ test.describe("real applicant journeys", () => {
 		await page.getByRole("checkbox", { name: /godtar/i }).check();
 		await page.getByRole("button", { name: "Send søknad" }).click();
 		await expect(page.getByRole("heading", { name: "Søknaden din er sendt" })).toBeVisible();
-		await expect(page.getByRole("link", { name: "Søk her" })).toHaveCount(0);
+		await expect(page.getByRole("link", { name: "Søk nå" })).toHaveCount(0);
 
 		await page.goto(`${midgardUrl}/profile`);
 		await expect(page.getByRole("combobox", { name: "Studieår" })).toContainText("2");
@@ -150,9 +151,9 @@ test.describe("real applicant journeys", () => {
 		await page.clock.install();
 		await page.goto(midgardUrl);
 		await clearCookieNotice(page);
-		await expect(page.getByRole("link", { name: "Søk her" })).toBeVisible();
+		await expect(page.getByRole("link", { name: "Søk nå" })).toBeVisible();
 		await page.clock.fastForward((deadline ?? Date.now()) - Date.now() + 1000);
-		await expect(page.getByRole("link", { name: "Søk her" })).toHaveCount(0);
+		await expect(page.getByRole("link", { name: "Søk nå" })).toHaveCount(0);
 	});
 
 	test("closes the Hugin application form when the application window closes in an open tab", async ({
@@ -190,7 +191,7 @@ test.describe("real applicant journeys", () => {
 			await midgard.goto(midgardUrl);
 			await clearCookieNotice(midgard);
 			if (scenario === "open")
-				await expect(midgard.getByRole("link", { name: "Søk her" })).toBeVisible();
+				await expect(midgard.getByRole("link", { name: "Søk nå" })).toBeVisible();
 			const db = new LocalDatabase(convexUrl);
 			await db.patch("admissionPeriods", overview.period._id, { status: "closing" });
 			await expect(
@@ -198,7 +199,7 @@ test.describe("real applicant journeys", () => {
 			).toBeVisible();
 			await expect(page.getByLabel("Fortell litt om deg selv")).toHaveCount(0);
 			await expect(page.getByRole("button", { name: "Avlys intervjuet" })).toHaveCount(0);
-			await expect(midgard.getByRole("link", { name: "Søk her" })).toHaveCount(0);
+			await expect(midgard.getByRole("link", { name: "Søk nå" })).toHaveCount(0);
 			await midgard.close();
 		});
 	}

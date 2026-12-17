@@ -25,6 +25,8 @@ export function ApplicationStatus({
 	period: Period;
 	applicationWindowClosed: boolean;
 }>) {
+	const withdraw = useMutation(api.admissions.mutations.withdrawApplication);
+	const [withdrawing, setWithdrawing] = useState(false);
 	const reopen = useMutation(api.admissions.mutations.reopenApplication);
 	const cancelInterview = useMutation(api.admissions.mutations.cancelInterview);
 	const respondToOffer = useMutation(api.admissions.mutations.respondToOffer);
@@ -158,7 +160,7 @@ export function ApplicationStatus({
 		return (
 			<ApplicationNotice title="Søknaden din er sendt">
 				<p>Søknaden din er lagret.</p>
-				{period.interviewStartAt > 0 && !applicationWindowClosed && !application.decisionSentAt && (
+				{application.canWithdraw && !applicationWindowClosed && !application.interviewStatus && (
 					<Button variant="outline" disabled={busy} onClick={() => void onReopen()}>
 						Rediger søknaden
 					</Button>
@@ -171,6 +173,38 @@ export function ApplicationStatus({
 	return (
 		<>
 			{renderStatus()}
+			{application.canWithdraw && (
+				<div className="mx-auto max-w-xl pb-12">
+					<Button variant="outline" onClick={() => setWithdrawing(true)} disabled={busy}>
+						Trekk søknaden
+					</Button>
+					<ConfirmDialog
+						open={withdrawing}
+						onOpenChange={setWithdrawing}
+						title="Trekke søknaden?"
+						description={
+							applicationWindowClosed
+								? "Du blir tatt ut av opptaket og et eventuelt intervju blir avlyst. Søknadsfristen er ute, så du kan ikke søke på nytt."
+								: "Du blir tatt ut av opptaket og et eventuelt intervju blir avlyst. Du kan søke på nytt før søknadsfristen."
+						}
+						destructive
+						confirmLabel="Ja, trekk søknaden"
+						cancelLabel="Behold søknaden"
+						error={message}
+						onConfirm={() =>
+							run(
+								() =>
+									withdraw({
+										applicationId: application._id,
+										expectedRevision: application.revision,
+									}),
+								undefined,
+								"Kunne ikke trekke søknaden.",
+							)
+						}
+					/>
+				</div>
+			)}
 			{message && confirmation === null && <p role="alert">{message}</p>}
 			<ConfirmDialog
 				open={confirmation !== null}
@@ -180,7 +214,7 @@ export function ApplicationStatus({
 				title={cancel ? "Avlyse intervjuet?" : `Takke ${verb} til plassen?`}
 				description={
 					cancel
-						? "Intervjutiden blir avlyst når du bekrefter. Du får ikke automatisk en ny intervjutid hvis du avlyser."
+						? "Intervjutiden blir avlyst når du bekrefter. Søknaden din blir stående. Du får ikke automatisk en ny intervjutid hvis du avlyser."
 						: `Når du bekrefter, registrerer vi at du takker ${verb}.`
 				}
 				confirmLabel={cancel ? "Ja, avlys intervjuet" : `Bekreft at jeg takker ${verb}`}

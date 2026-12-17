@@ -1,0 +1,129 @@
+import { ADMISSION_CONSENT } from "@workspace/shared/admissions";
+import { expect, it } from "vitest";
+import { admissionApplicationFixture, insertInterview } from "../../../test/admissions-fixtures";
+import { insertStudent } from "../../../test/fixtures";
+import { api } from "../../_generated/api";
+
+const withdraw = api.admissions.mutations.withdrawApplication;
+it("only the applicant can withdraw and release a published interview", async () => {
+	const { t, periodId, applicationId, adminClient, applicantClient, now } =
+		await admissionApplicationFixture({ status: "published", applicationEndAt: Date.now() - 1 });
+	const interviewId = await insertInterview(t, periodId, applicationId, { publishedAt: now });
+	const args = { applicationId, expectedRevision: 1 };
+	await expect(adminClient.mutation(withdraw, args)).rejects.toThrow();
+	await expect(t.mutation(withdraw, args)).rejects.toThrow();
+	await expect(
+		applicantClient.mutation(withdraw, { ...args, expectedRevision: 0 }),
+	).rejects.toThrow();
+	await applicantClient.mutation(withdraw, args);
+	expect(await t.run((ctx) => ctx.db.get(applicationId))).toMatchObject({
+		status: "withdrawn",
+		revision: 2,
+	});
+	expect(await t.run((ctx) => ctx.db.get(interviewId))).toMatchObject({ status: "cancelled" });
+	const board = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
+	expect(board?.candidates).toEqual([]);
+	expect(board?.jobs.filter((job) => job.kind === "cancel_interview")).toHaveLength(1);
+	await expect(applicantClient.mutation(withdraw, args)).rejects.toThrow();
+});
+
+it.each([{ decisionQueuedAt: 1 }, { decisionSentAt: 1 }, { offerStatus: "pending" as const }])(
+	"protects queued and sent decisions %o",
+	async (fields) => {
+		const { applicantClient, applicationId } = await admissionApplicationFixture({}, fields);
+		await expect(
+			applicantClient.mutation(withdraw, { applicationId, expectedRevision: 1 }),
+		).rejects.toThrow("trekkes");
+	},
+);
+
+it("hides a withdrawn draft interview and lets the applicant submit again during intake", async () => {
+	const { t, periodId, applicationId, applicantClient } = await admissionApplicationFixture(
+		{},
+		{ decision: "accepted", reviewedWorkspaceEmail: "test@ifinavet.no" },
+	);
+	const interviewId = await insertInterview(t, periodId, applicationId);
+	await applicantClient.mutation(withdraw, { applicationId, expectedRevision: 1 });
+	expect(await t.run((ctx) => ctx.db.get(interviewId))).toMatchObject({ status: "discarded" });
+	expect(await t.run((ctx) => ctx.db.query("admissionWorkflows").collect())).toHaveLength(0);
+	const app = await t.run((ctx) => ctx.db.get(applicationId));
+	if (!app) throw new Error("Missing application");
+	await insertStudent(t, app.userId);
+	await applicantClient.mutation(api.admissions.mutations.saveApplication, {
+		periodId,
+		expectedRevision: 2,
+		consent: true,
+		submit: true,
+		about: "Jeg vil søke",
+		motivation: "Lære noe nytt",
+		availability: [],
+		group: "unsure",
+	});
+	const restored = await t.run((ctx) => ctx.db.get(applicationId));
+	expect(restored).toMatchObject({
+		status: "submitted",
+		revision: 3,
+		decision: "pending",
+		consentVersion: ADMISSION_CONSENT.version,
+	});
+	expect(restored?.reviewedWorkspaceEmail).toBeUndefined();
+});
+
+it("withdraws during publication and cleans the appointment without losing the application", async () => {
+	const { t, periodId, adminClient, applicantClient, applicationId } =
+		await admissionApplicationFixture();
+	const interviewId = await insertInterview(t, periodId, applicationId);
+	await adminClient.mutation(api.admissions.mutations.publish, { periodId, expectedRevision: 1 });
+	await applicantClient.mutation(withdraw, { applicationId, expectedRevision: 1 });
+	expect(await t.run((ctx) => ctx.db.get(applicationId))).toMatchObject({ status: "withdrawn" });
+	expect(await t.run((ctx) => ctx.db.get(interviewId))).toMatchObject({ status: "cancelled" });
+});
+it("returns a withdrawn candidate to scheduling after cleanup and a new submission", async () => {
+	const { t, periodId, applicationId, applicant, applicantClient, now } =
+		await admissionApplicationFixture();
+	await insertStudent(t, applicant._id);
+	const interviewId = await insertInterview(t, periodId, applicationId, {
+		publishedAt: now,
+		calendarEventId: "old-calendar-event",
+	});
+	await applicantClient.mutation(withdraw, { applicationId, expectedRevision: 1 });
+	const { finishOperation } = await import("../../../test/admissions-workflow");
+	await finishOperation(t, `withdraw:${applicationId}:1`);
+	await applicantClient.mutation(api.admissions.mutations.saveApplication, {
+		periodId,
+		expectedRevision: 2,
+		submit: true,
+		consent: true,
+		availability: [],
+		about: "Test",
+		motivation: "Test",
+		group: "unsure",
+	});
+	expect(await t.run((ctx) => ctx.db.get(interviewId))).toMatchObject({ status: "discarded" });
+	const context = await applicantClient.query(api.admissions.queries.applicationContext, { now });
+	expect(context?.application?.interviewStatus).toBeNull();
+});
+
+it("enforces the same interview hours on submitted times as on the form", async () => {
+	const { t, periodId, applicant, applicantClient, now } = await admissionApplicationFixture(
+		{},
+		{ status: "draft" },
+	);
+	await insertStudent(t, applicant._id);
+	const { formatOsloDate } = await import("@workspace/shared/time");
+	const day = formatOsloDate(now + 3 * 86400000, "yyyy-MM-dd");
+	for (const start of [480, 547]) {
+		await expect(
+			applicantClient.mutation(api.admissions.mutations.saveApplication, {
+				periodId,
+				expectedRevision: 1,
+				submit: true,
+				consent: true,
+				availability: [{ day, start, end: 660 }],
+				about: "Test",
+				motivation: "Test",
+				group: "unsure",
+			}),
+		).rejects.toThrow("tider");
+	}
+});

@@ -16,6 +16,7 @@ export type InitialApplication = Context["application"];
 export type Period = Context["period"];
 
 export default function AdmissionsApplication() {
+	const [reapply, setReapply] = useState<string>();
 	const [now, setNow] = useState(() => Date.now());
 	const context = useQuery(api.admissions.queries.applicationContext, { now });
 	const profile = useQuery(api.users.students.queries.getCurrent, { allowMissing: true });
@@ -34,6 +35,21 @@ export default function AdmissionsApplication() {
 
 	if (context === undefined || profile === undefined) return <ApplicationLoading />;
 	const application = context?.application;
+	if (
+		context &&
+		application?.status === "withdrawn" &&
+		reapply !== `${application._id}-${application.revision}`
+	)
+		return (
+			<ApplicationNotice title="Søknaden er trukket">
+				<p>Du er ikke lenger med i opptaket.</p>
+				{context.isOpen && (
+					<Button onClick={() => setReapply(`${application._id}-${application.revision}`)}>
+						Søk på nytt
+					</Button>
+				)}
+			</ApplicationNotice>
+		);
 	if (!context || (!context.isOpen && application?.status !== "submitted")) {
 		const month = Number(
 			new Intl.DateTimeFormat("en", { month: "numeric", timeZone: OSLO_TIME_ZONE }).format(now),

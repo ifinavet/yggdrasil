@@ -194,3 +194,12 @@ export function assertNoScheduleConflicts(
 				: "Intervjuer eller rom er allerede opptatt i denne tiden.",
 		);
 }
+
+export function canWithdraw(app: Doc<"admissionApplications">) {
+	return (
+		app.status === "submitted" &&
+		app.decisionQueuedAt === undefined &&
+		app.decisionSentAt === undefined &&
+		app.offerStatus === "none"
+	);
+}

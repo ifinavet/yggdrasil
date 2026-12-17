@@ -1,0 +1,140 @@
+"use client";
+import {
+	AVAILABILITY_INTERVAL_MINUTES,
+	type AvailabilityWindow,
+	MAX_ADMISSION_AVAILABILITY_WINDOWS,
+	validHours,
+} from "@workspace/shared/admissions";
+import { minutesToClock as clock, MINUTE_MS } from "@workspace/shared/time";
+import { Button } from "@workspace/ui/components/button";
+import { Checkbox } from "@workspace/ui/components/checkbox";
+import { Input } from "@workspace/ui/components/input";
+import { Plus } from "lucide-react";
+import type { Period } from "./application";
+
+type Hours = Pick<Period, "dayStart" | "dayEnd">;
+export function AvailabilityFields({
+	dates,
+	hours,
+	windows,
+	onChange,
+}: Readonly<{
+	dates: { day: string; label: string }[];
+	hours: Hours;
+	windows: AvailabilityWindow[];
+	onChange: (windows: AvailabilityWindow[]) => void;
+}>) {
+	function updateDay(day: string, values: AvailabilityWindow[]) {
+		onChange(
+			[...windows.filter((window) => window.day !== day), ...values].sort((a, b) =>
+				a.day.localeCompare(b.day),
+			),
+		);
+	}
+	return (
+		<div className="grid gap-2">
+			{dates.map(({ day, label }) => {
+				const times = windows.filter((window) => window.day === day);
+				const selected = times.length > 0;
+				const valid = validHours(times, hours);
+				const next = nextWindow(times, hours);
+				const add = () => {
+					if (next) updateDay(day, [...times, { day, ...next }]);
+				};
+				return (
+					<fieldset key={day} className="min-w-0 rounded-xl border px-4 py-3">
+						<legend className="sr-only">{label}</legend>
+						<label
+							className="flex cursor-pointer items-center gap-3 text-sm font-medium"
+							htmlFor={`interview-day-${day}`}
+						>
+							<Checkbox
+								id={`interview-day-${day}`}
+								aria-label={`Velg ${label}`}
+								checked={selected}
+								disabled={!selected && windows.length >= MAX_ADMISSION_AVAILABILITY_WINDOWS}
+								onCheckedChange={(checked) => (checked === true ? add() : updateDay(day, []))}
+							/>
+							{label}
+						</label>
+						{times.map((window, index) => {
+							const id = `time-${day}-${index}`;
+							const change = (key: "start" | "end", minutes: number) =>
+								updateDay(
+									day,
+									times.map((item) => (item === window ? { ...item, [key]: minutes } : item)),
+								);
+							return (
+								<div className="mt-3 flex flex-wrap items-end gap-3" key={id}>
+									{(["start", "end"] as const).map((key) => (
+										<label
+											className="grid min-w-0 flex-1 gap-1 text-sm"
+											key={key}
+											htmlFor={`${id}-${key}`}
+										>
+											{key === "start" ? "Fra" : "Til"}
+											<Input
+												type="time"
+												id={`${id}-${key}`}
+												step={AVAILABILITY_INTERVAL_MINUTES * 60}
+												min={clock(hours.dayStart)}
+												max={clock(hours.dayEnd)}
+												value={Number.isFinite(window[key]) ? clock(window[key]) : ""}
+												aria-invalid={!valid}
+												required
+												onChange={(event) =>
+													change(key, event.currentTarget.valueAsNumber / MINUTE_MS)
+												}
+											/>
+										</label>
+									))}
+									<Button
+										type="button"
+										variant="ghost"
+										aria-label={`Fjern tidsrom ${index + 1} for ${label}`}
+										onClick={() =>
+											updateDay(
+												day,
+												times.filter((item) => item !== window),
+											)
+										}
+									>
+										Fjern
+									</Button>
+								</div>
+							);
+						})}
+						{selected && !valid && (
+							<p role="alert" className="text-destructive mt-2 text-sm">
+								Velg hele kvarter mellom {clock(hours.dayStart)} og {clock(hours.dayEnd)}. Slutt må
+								være etter start, og tidsrommene kan ikke overlappe.
+							</p>
+						)}
+						{selected && (
+							<Button
+								disabled={!valid || !next || windows.length >= MAX_ADMISSION_AVAILABILITY_WINDOWS}
+								type="button"
+								variant="link"
+								className="mt-2 px-0"
+								onClick={add}
+							>
+								<Plus aria-hidden />
+								Legg til tidsrom
+							</Button>
+						)}
+					</fieldset>
+				);
+			})}
+		</div>
+	);
+}
+function nextWindow(times: AvailabilityWindow[], hours: Hours) {
+	let start = hours.dayStart;
+	for (const time of [...times].sort((a, b) => a.start - b.start)) {
+		if (time.start - start >= AVAILABILITY_INTERVAL_MINUTES)
+			return { start, end: Math.min(start + 60, time.start) };
+		start = Math.max(start, time.end);
+	}
+	if (hours.dayEnd - start < AVAILABILITY_INTERVAL_MINUTES) return;
+	return { start, end: Math.min(start + 60, hours.dayEnd) };
+}

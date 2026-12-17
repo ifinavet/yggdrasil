@@ -8,7 +8,7 @@ export const { GuideProvider, GuideHint, GuideReplay } = createGuide({
 	storageKey: ADMISSIONS_GUIDE_STORAGE_KEY,
 	hints: {
 		calendars:
-			"Velg hvilke Google-kalendere som gjelder for hver intervjuer, så foreslår vi ikke tider der de er opptatt.",
+			"Viktig! Be alle intervjuere markere tidene de ikke kan som «Opptatt» i ifinavet.no-kalenderen. Velg kalenderne her. Planleggeren bruker ledig tid til intervjuer.",
 		generate: "Lager et forslag til intervjuplan ut fra kalenderne og intervjudagene.",
 		approve:
 			"Godkjenn når forslaget ser riktig ut. Da får kandidatene tiden på e-post, intervjuene legges i kalenderen og intervjuerne får beskjed i Slack.",
