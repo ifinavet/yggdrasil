@@ -27,7 +27,6 @@ async function currentResources(ctx: Parameters<typeof requireRole>[0], job: Ope
 		scheduled &&
 		interview?.publishedAt !== undefined &&
 		application?.status === "submitted" &&
-		application.decision !== "rejected" &&
 		application.decisionSentAt === undefined &&
 		application.decisionQueuedAt === undefined;
 	const decisionCurrent = application?.decisionRevision === job.revision;

@@ -26,7 +26,7 @@ it("reopening clears a previous rejection", async () => {
 	expect(overview?.candidates[0]?.decisionAt).toBeUndefined();
 });
 
-it("rejected applicants receive no reminder", async () => {
+it("published interview reminders continue until the rejection is queued", async () => {
 	const { t, adminClient, periodId, applicationId, now } = await admissionApplicationFixture();
 	const interviewId = await insertInterview(t, periodId, applicationId, { publishedAt: now });
 	const reminder = (kind: "remind_1d" | "remind_3d") =>
@@ -47,8 +47,27 @@ it("rejected applicants receive no reminder", async () => {
 		expectedRevision: 1,
 		decision: "rejected",
 	});
+	expect(await reminder("remind_1d")).not.toBeNull();
+	expect(await reminder("remind_3d")).not.toBeNull();
+	await t.run((ctx) => ctx.db.patch(applicationId, { decisionQueuedAt: now }));
 	expect(await reminder("remind_1d")).toBeNull();
 	expect(await reminder("remind_3d")).toBeNull();
+	await t.run((ctx) =>
+		ctx.db.patch(applicationId, { decisionQueuedAt: undefined, decisionSentAt: now }),
+	);
+	expect(await reminder("remind_1d")).toBeNull();
+	expect(await reminder("remind_3d")).toBeNull();
+});
+
+it("older dashboards must refresh before changing rounds", async () => {
+	const { adminClient, applicantClient, periodId } = await admissionApplicationFixture();
+	const request = { periodId, expectedRevision: 1, direction: "next" as const };
+	await expect(
+		applicantClient.mutation(api.admissions.board.changeRound, request),
+	).rejects.toThrow();
+	await expect(adminClient.mutation(api.admissions.board.changeRound, request)).rejects.toThrow(
+		"Last inn siden på nytt",
+	);
 });
 
 it("sent decisions stay locked", async () => {

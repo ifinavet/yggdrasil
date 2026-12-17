@@ -12,9 +12,11 @@ Bifrost is the official admin dashboard and backend for [ifinavet.no](https://if
 
 ## Admissions decisions
 
-In Opptak, filters change the visible list. Changing rounds affects all submitted applications. Review the hidden count before continuing. Sending decisions locks rejections. A resubmitted application returns to review.
+In Opptak, filters change the visible list. Changing rounds affects all submitted applications. Review the hidden count before continuing. An unsent rejection leaves published interviews and reminders active. Queuing a decision stops reminders and locks rejections. A resubmitted application returns to review.
 
 If another interviewer saves notes during an edit, compare the saved text with the draft and merge or discard the draft. Closing the intake permanently removes applications and notes. Check unresolved decisions, pending offers and upcoming interviews before confirming.
+
+Deploy Convex and Bifrost from the same revision. If a release or rollback interrupts a round change or early closure, restore both versions together, reload Bifrost and check the candidate list and outstanding work before retrying. Automatic cleanup still runs at the retention deadline.
 
 ## Project Structure
 
