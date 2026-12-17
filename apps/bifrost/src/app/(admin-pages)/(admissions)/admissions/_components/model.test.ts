@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { decisionLocked, firstSelectableDays } from "./model";
+import { closeCounts } from "@workspace/shared/admissions";
+import { describe, expect, it, vi } from "vitest";
+import { decisionLocked, firstSelectableDays, watchInterviewStarts } from "./model";
 
 const today = new Date(Date.UTC(2026, 9, 13, 22, 30));
 
@@ -37,4 +38,25 @@ it("locks sent rejections and queued decisions while allowing expired offers to 
 	expect(decisionLocked({ offerStatus: "none", decisionSentAt: 1 })).toBe(true);
 	expect(decisionLocked({ offerStatus: "none", decisionQueuedAt: 1 })).toBe(true);
 	expect(decisionLocked({ offerStatus: "expired", decisionSentAt: 1 })).toBe(false);
+});
+
+it("refreshes the close warning at each interview start and stops when dismissed", () => {
+	vi.useFakeTimers();
+	try {
+		vi.setSystemTime(1000);
+		const interviews = [{ startAt: 3000 }, { startAt: 2000 }, { startAt: 1000 }];
+		const displayed: number[] = [];
+		const stop = watchInterviewStarts(interviews, () =>
+			displayed.push(closeCounts([], interviews, Date.now()).futureInterviews),
+		);
+		vi.advanceTimersByTime(999);
+		expect(displayed).toEqual([]);
+		vi.advanceTimersByTime(1);
+		expect(displayed).toEqual([1]);
+		stop();
+		vi.advanceTimersByTime(1000);
+		expect(displayed).toEqual([1]);
+	} finally {
+		vi.useRealTimers();
+	}
 });
