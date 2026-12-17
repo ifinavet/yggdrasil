@@ -222,8 +222,16 @@ async function publish(ctx: ActionCtx, claimed: DeliveryContext) {
 		claimed,
 		"interview_invite",
 		emailKey,
-		job.rescheduled ? `Ny intervjutid, ${period.title}` : `Intervju for ${period.title}`,
-		AdmissionsInterviewEmail({ ...interviewEmailProps(claimed), changed: job.rescheduled }),
+		job.roomChangedOnly
+			? `Nytt intervjurom, ${period.title}`
+			: job.rescheduled
+				? `Ny intervjutid, ${period.title}`
+				: `Intervju for ${period.title}`,
+		AdmissionsInterviewEmail({
+			...interviewEmailProps(claimed),
+			changed: job.rescheduled,
+			roomChangedOnly: job.roomChangedOnly,
+		}),
 	);
 	await requireCurrentPublish(ctx, claimed);
 	const slack = admissionsSlack();
@@ -234,7 +242,7 @@ async function publish(ctx: ActionCtx, claimed: DeliveryContext) {
 	await sendNotice(
 		ctx,
 		claimed,
-		`${job.rescheduled ? "Intervju flyttet til" : "Intervju publisert"} ${when(interview.startAt)} i ${interview.room} (${roomUrl(interview.room)}). Intervjuere: ${tags}`,
+		`${job.roomChangedOnly ? "Nytt intervjurom, samme tid" : job.rescheduled ? "Intervju flyttet til" : "Intervju publisert"} ${when(interview.startAt)} i ${interview.room} (${roomUrl(interview.room)}). Intervjuere: ${tags}`,
 		`published:${interview._id}:${interview.revision}`,
 	);
 	return { eventId, ownerId: owner.userId };

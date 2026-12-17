@@ -11,6 +11,7 @@ export default function AdmissionsInterviewEmail({
 	applicationUrl,
 	reminder = false,
 	changed = false,
+	roomChangedOnly = false,
 }: Readonly<{
 	firstName: string;
 	periodTitle: string;
@@ -19,12 +20,18 @@ export default function AdmissionsInterviewEmail({
 	applicationUrl: string;
 	reminder?: boolean;
 	changed?: boolean;
+	roomChangedOnly?: boolean;
 }>) {
-	const variant = (reminder && "reminder") || (changed && "changed") || "invite";
+	const variant =
+		(reminder && "reminder") || (roomChangedOnly && "room") || (changed && "changed") || "invite";
 	const copy = {
 		reminder: {
 			preview: "Påminnelse om intervju",
 			intro: `Dette er en påminnelse om intervjuet ditt for ${periodTitle}.`,
+		},
+		room: {
+			preview: "Nytt intervjurom",
+			intro: `Intervjuet ditt for ${periodTitle} har fått nytt rom. Tidspunktet er uendret.`,
 		},
 		changed: {
 			preview: "Ny intervjutid",

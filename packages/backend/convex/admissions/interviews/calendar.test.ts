@@ -287,6 +287,12 @@ it.each(["free", "busy", "missing", "unreadable", "unselected"] as const)(
 			periodId,
 			expectedRevision: 1,
 		});
+		if (mode === "unselected") {
+			await expect(generated).rejects.toThrow("minst to intervjuere");
+			expect(provider.freeBusy).not.toHaveBeenCalled();
+			expect(await t.run((ctx) => ctx.db.query("admissionInterviews").collect())).toEqual([]);
+			return;
+		}
 		if (mode === "missing" || mode === "unreadable") {
 			await expect(generated).rejects.toThrow(
 				mode === "missing" ? /kan ikke leses/ : /access denied/,
@@ -294,10 +300,10 @@ it.each(["free", "busy", "missing", "unreadable", "unselected"] as const)(
 			expect(await t.run((ctx) => ctx.db.query("admissionInterviews").collect())).toEqual([]);
 			return;
 		}
-		const counts = { free: 12, busy: 11, unselected: 0 };
+		const counts = { free: 12, busy: 11 };
 		const count = counts[mode];
 		await expect(generated).resolves.toEqual({ count });
-		expect(provider.freeBusy).toHaveBeenCalledTimes(mode === "unselected" ? 1 : 2);
+		expect(provider.freeBusy).toHaveBeenCalledTimes(2);
 		const interviews = (await t.run((ctx) => ctx.db.query("admissionInterviews").collect())).sort(
 			(a, b) => a.startAt - b.startAt,
 		);
@@ -375,4 +381,156 @@ it("suggests free times with two interviewers, ranked by the candidate's availab
 			applicationId: nearby,
 		}),
 	).rejects.toThrow();
+});
+
+it("manual rooms survive parallel proposals", async () => {
+	const { t, admin, periodId, day } = await seedSchedulingPeriod();
+	const client = asUser(t, admin);
+	const extra = await Promise.all(
+		["third", "fourth"].map(async (name) => {
+			const person = await insertUser(t, `${name}@ifinavet.no`);
+			await grantRole(t, person._id, "internal");
+			return { userId: person._id, selectedCalendarIds: ["navet"] };
+		}),
+	);
+	const original = await client.query(api.admissions.queries.adminOverview, { periodId });
+	await client.mutation(api.admissions.board.updateSettings, {
+		periodId,
+		expectedRevision: 0,
+		settings: { additionalRooms: ["Java"] },
+		interviewers: [...(original?.period.interviewers ?? []), ...extra],
+	});
+	for (const name of ["a", "b"]) {
+		const person = await insertUser(t, `${name}@uio.no`);
+		await t.run((ctx) =>
+			ctx.db.insert(
+				"admissionApplications",
+				applicationFields(periodId, person._id, { availability: [{ day, start: 540, end: 555 }] }),
+			),
+		);
+	}
+	const generate = (expectedRevision: number) =>
+		client.action(api.admissions.interviews.calendar.generateSchedule, {
+			periodId,
+			expectedRevision,
+		});
+	await generate(1);
+	const first = await client.query(api.admissions.queries.adminOverview, { periodId });
+	expect(first?.interviews.map((row) => row.room).sort()).toEqual(["Beta", "Java"]);
+	const draft = first?.interviews[0];
+	if (!draft) throw new Error("No interview");
+	await client.mutation(api.admissions.board.assignRooms, {
+		periodId,
+		expectedRevision: 2,
+		applicationIds: [draft.applicationId],
+		room: "Gamma",
+	});
+	await generate(3);
+	const next = await client.query(api.admissions.queries.adminOverview, { periodId });
+	expect(next?.interviews.find((row) => row._id === draft._id)?.room).toBe("Gamma");
+	expect(next?.interviews).toHaveLength(2);
+});
+
+it("suggests a second room with its own free panel", async () => {
+	const { t, admin, periodId, day, startAt, interviewerOne, interviewerTwo } =
+		await seedSchedulingPeriod();
+	const people = await Promise.all(
+		["extraA", "extraB"].map(async (name) => {
+			const person = await insertUser(t, `${name}@ifinavet.no`);
+			await grantRole(t, person._id, "internal");
+			return person;
+		}),
+	);
+	const applicationId = await t.run(async (ctx) => {
+		await ctx.db.patch(periodId, {
+			additionalRooms: ["Java"],
+			interviewers: [interviewerOne, interviewerTwo, ...people].map((person) => ({
+				userId: person._id,
+				selectedCalendarIds: ["navet"],
+			})),
+		});
+		const first = await ctx.db.insert(
+			"admissionApplications",
+			applicationFields(periodId, interviewerOne._id),
+		);
+		await ctx.db.insert(
+			"admissionInterviews",
+			interviewFields(periodId, first, {
+				startAt,
+				endAt: startAt + 900000,
+				interviewerIds: [interviewerOne._id, interviewerTwo._id],
+			}),
+		);
+		return ctx.db.insert(
+			"admissionApplications",
+			applicationFields(periodId, interviewerTwo._id, {
+				availability: [{ day, start: 540, end: 555 }],
+			}),
+		);
+	});
+	const result = await asUser(t, admin).action(api.admissions.interviews.calendar.suggestTimes, {
+		periodId,
+		applicationId,
+	});
+	expect(result[0]).toMatchObject({ startAt, room: "Java", withinAvailability: true });
+	expect(result[0]?.interviewerIds).toEqual(people.map((person) => person._id));
+});
+
+it("only proposes interviews for applicants still under review", async () => {
+	const { t, admin, periodId, day } = await seedSchedulingPeriod();
+	for (const decision of ["accepted", "rejected", "pending", "shortlist"] as const) {
+		const person = await insertUser(t, `${decision}@uio.no`);
+		await t.run((ctx) =>
+			ctx.db.insert(
+				"admissionApplications",
+				applicationFields(periodId, person._id, {
+					decision,
+					availability: [{ day, start: 540, end: 660 }],
+				}),
+			),
+		);
+	}
+	const client = asUser(t, admin);
+	await client.action(api.admissions.interviews.calendar.generateSchedule, {
+		periodId,
+		expectedRevision: 0,
+	});
+	const result = await client.query(api.admissions.queries.adminOverview, { periodId });
+	expect(
+		result?.candidates
+			.filter((row) => row.interview)
+			.map((row) => row.decision)
+			.sort(),
+	).toEqual(["pending", "shortlist"]);
+});
+
+it("cannot silently keep an automatic draft when its panel is no longer available", async () => {
+	const { t, admin, periodId, day } = await seedSchedulingPeriod();
+	const client = asUser(t, admin);
+	const person = await insertUser(t, "draft@uio.no");
+	await t.run((ctx) =>
+		ctx.db.insert(
+			"admissionApplications",
+			applicationFields(periodId, person._id, { availability: [{ day, start: 540, end: 555 }] }),
+		),
+	);
+	const generate = (expectedRevision: number) =>
+		client.action(api.admissions.interviews.calendar.generateSchedule, {
+			periodId,
+			expectedRevision,
+		});
+	await expect(generate(0)).resolves.toEqual({ count: 1 });
+	const event = {
+		start: new Date(osloDateTimeToEpoch(day, "09:00")).toISOString(),
+		end: new Date(osloDateTimeToEpoch(day, "10:00")).toISOString(),
+	};
+	provider.freeBusy.mockResolvedValue({ navet: { busy: [event] } });
+	provider.listEvents.mockResolvedValue([
+		{ id: "external", start: { dateTime: event.start }, end: { dateTime: event.end } },
+	]);
+	await expect(generate(1)).rejects.toThrow("utkast");
+	const current = await client.query(api.admissions.queries.adminOverview, { periodId });
+	expect(current?.period.revision).toBe(1);
+	expect(current?.interviews[0]?.status).toBe("scheduled");
+	expect(current?.candidates[0]?.interviewStatus).toBe("scheduled");
 });

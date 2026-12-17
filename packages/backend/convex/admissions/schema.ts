@@ -34,6 +34,7 @@ export const operationValidator = v.object({
 	refillEligible: v.optional(v.boolean()),
 	notifyApplicant: v.optional(v.boolean()),
 	rescheduled: v.optional(v.boolean()),
+	roomChangedOnly: v.optional(v.boolean()),
 });
 
 const roundSnapshot = v.object({
@@ -61,6 +62,7 @@ export const admissionsSchema = {
 		breakMinutes: v.number(),
 		lunch: v.boolean(),
 		room: v.string(),
+		additionalRooms: v.optional(v.array(v.string())),
 		dayStart: v.number(),
 		dayEnd: v.number(),
 		breaks: v.array(availabilityWindow),
@@ -118,6 +120,7 @@ export const admissionsSchema = {
 		interviewerIds: v.array(v.id("users")),
 		selectedCalendarIds: v.array(v.string()),
 		room: v.string(),
+		manualRoom: v.optional(v.boolean()),
 		calendarEventId: v.optional(v.string()),
 		calendarOwnerId: v.optional(v.id("users")),
 		publishedAt: v.optional(v.number()),

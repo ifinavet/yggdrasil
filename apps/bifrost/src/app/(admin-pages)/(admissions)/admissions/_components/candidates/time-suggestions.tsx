@@ -47,14 +47,15 @@ export function TimeSuggestions({
 	return (
 		<ul className="admissions-suggestions grid gap-2">
 			{suggestions.map((suggestion) => (
-				<li key={`${suggestion.startAt}-${suggestion.interviewerIds.join("-")}`}>
+				<li key={`${suggestion.startAt}-${suggestion.room}-${suggestion.interviewerIds.join("-")}`}>
 					<Button
 						variant="outline"
 						className="h-auto w-full flex-col items-start gap-0.5 py-2 text-left"
 						onClick={() => onPick(suggestion)}
 					>
 						<span>{formatOsloDate(suggestion.startAt, "EEE d. MMM HH:mm")}</span>
-						<span className="font-normal text-muted-foreground text-sm">
+						<span>{suggestion.room}</span>
+						<span className="text-muted-foreground text-sm font-normal">
 							{suggestion.interviewerIds
 								.map((id) => team.find((person) => person.id === id)?.name)
 								.join(" og ")}

@@ -23,7 +23,7 @@ export function InterviewDialog({
 	period: Doc<"admissionPeriods">;
 	candidate: { _id: Id<"admissionApplications">; revision: number; name: string };
 	people: { id: Id<"users">; name: string; image: string }[];
-	initial?: { startAt: number; interviewerIds: Id<"users">[] };
+	initial?: { startAt: number; room: string; interviewerIds: Id<"users">[] };
 	existing?: Doc<"admissionInterviews">;
 	onClose: () => void;
 }>) {
@@ -34,7 +34,7 @@ export function InterviewDialog({
 	const form = useAppForm({
 		defaultValues: {
 			start: preset ? formatOsloDate(preset.startAt, "yyyy-MM-dd'T'HH:mm") : "",
-			room: existing?.room ?? period.room,
+			room: preset?.room ?? period.room,
 			interviewerIds: preset ? [...preset.interviewerIds] : ([] as Id<"users">[]),
 			confirmed: false,
 		},

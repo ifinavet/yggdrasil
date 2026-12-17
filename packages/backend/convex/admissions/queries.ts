@@ -167,11 +167,15 @@ export const adminOverview = query({
 			.withIndex("by_name")
 			.take(MAX_INTERNAL_GROUPS);
 		const groupNames = new Map(groups.map((group) => [group._id, group.name]));
-		const allInterviews = await scheduledInterviews(ctx, period._id);
+		const allInterviews = await ctx.db
+			.query("admissionInterviews")
+			.withIndex("by_periodId_and_status", (q) => q.eq("periodId", period._id))
+			.take(MAX_APPLICATIONS);
+		const byApplication = new Map(allInterviews.map((row) => [row.applicationId, row]));
 		const candidates = await Promise.all(
 			applications.map(async (application) => {
 				const user = await ctx.db.get(application.userId);
-				const interview = allInterviews.find((row) => row.applicationId === application._id);
+				const interview = byApplication.get(application._id);
 				let groupName = "";
 				if (application.group === "unsure") groupName = "Usikker ennå";
 				else if (application.group)
@@ -186,6 +190,7 @@ export const adminOverview = query({
 					program: application.studentProfile?.studyProgram ?? "",
 					year: application.studentProfile?.year ?? 0,
 					image: user?.image ?? "",
+					interviewStatus: interview?.status ?? null,
 					interview: interview?.status === "scheduled" ? interview : null,
 				};
 			}),
@@ -206,7 +211,7 @@ export const adminOverview = query({
 		return {
 			period,
 			candidates,
-			interviews: allInterviews,
+			interviews: allInterviews.filter((row) => row.status === "scheduled"),
 			interviewers,
 			jobs,
 			deliveryIssues: unresolvedDeliveries,

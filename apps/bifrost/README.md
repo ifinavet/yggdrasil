@@ -10,6 +10,12 @@ Bifrost is the official admin dashboard and backend for [ifinavet.no](https://if
 -   **Company Database:** Keep track of partner companies and their information.
 -   **Student Overview:** View and manage student members.
 
+## Interview scheduling
+
+Select calendars for at least two interviewers. New interviews need 48 hours of notice. The buffer blocks the panel's calendars after the candidate leaves. Add extra rooms in settings, separated by commas, to run parallel interviews with separate pairs. Reserve the rooms separately.
+
+Finding times preserves manual room assignments and published interviews. Changes to published rooms notify the candidates. Drafts stay private until approval.
+
 ## Project Structure
 
 ```

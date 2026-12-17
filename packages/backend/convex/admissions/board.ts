@@ -4,14 +4,31 @@ import { mutation } from "../_generated/server";
 import schema from "../schema";
 import { requireMutablePeriod } from "./access";
 import { startDelivery } from "./delivery/workflow";
+import { activePublishInterviewIds } from "./lifecycle";
 import { validateInterviewers } from "./mutations";
 import { scheduledInterviews, submittedApplications } from "./queries";
-import { assertNoScheduleConflicts, MAX_APPLICATIONS, MAX_ROUNDS, validateSettings } from "./rules";
+import {
+	assertNoScheduleConflicts,
+	MAX_APPLICATIONS,
+	MAX_ROUNDS,
+	validateRoom,
+	validateSettings,
+} from "./rules";
 import { interviewerSelection } from "./schema";
 
 const settings = schema
 	.doc("admissionPeriods")
-	.pick("duration", "buffer", "breakEvery", "breakMinutes", "lunch", "room", "dayStart", "dayEnd")
+	.pick(
+		"duration",
+		"buffer",
+		"breakEvery",
+		"breakMinutes",
+		"lunch",
+		"room",
+		"additionalRooms",
+		"dayStart",
+		"dayEnd",
+	)
 	.partial();
 
 function requireRevision(period: Doc<"admissionPeriods">, revision: number) {
@@ -75,7 +92,12 @@ export const updateSettings = mutation({
 		if (
 			Object.entries(changes).every(
 				([key, value]) =>
-					JSON.stringify(value) === JSON.stringify(period[key as keyof typeof changes]),
+					JSON.stringify(value) ===
+					JSON.stringify(
+						key === "additionalRooms"
+							? (period.additionalRooms ?? [])
+							: period[key as keyof typeof changes],
+					),
 			)
 		)
 			return;
@@ -107,7 +129,7 @@ export const assignRooms = mutation({
 		const period = await requireMutablePeriod(ctx, args.periodId);
 		requireRevision(period, args.expectedRevision);
 		const room = args.room.trim();
-		validateSettings({ ...period, room });
+		validateRoom(room);
 		const selected = new Set(args.applicationIds);
 		if (!selected.size || selected.size > MAX_APPLICATIONS)
 			throw new ConvexError("Velg intervjuer først.");
@@ -124,17 +146,23 @@ export const assignRooms = mutation({
 		const changed = interviews.filter(
 			(row) => selected.has(row.applicationId) && row.room !== room,
 		);
-		const republish =
-			period.status === "published" || changed.some((row) => row.publishedAt !== undefined);
+		if (!changed.length) return;
+		const publishing = await activePublishInterviewIds(ctx, period._id);
+		if (changed.some((row) => publishing.has(row._id)))
+			throw new ConvexError("Vent til intervjuet er publisert før du bytter rom.");
+		const hasDraft = interviews.some(
+			(row) => row.publishedAt === undefined && !publishing.has(row._id),
+		);
 		await Promise.all(
 			changed.map(async (row) => {
 				const revision = row.revision + 1;
 				await ctx.db.patch(row._id, {
 					room,
+					manualRoom: true,
 					revision,
 					publishedAt: undefined,
 				});
-				if (republish)
+				if (row.publishedAt !== undefined)
 					await startDelivery(ctx, {
 						kind: "publish",
 						periodId: period._id,
@@ -143,13 +171,14 @@ export const assignRooms = mutation({
 						revision,
 						idempotencyKey: `publish:${row._id}:${revision}`,
 						dueAt: Date.now(),
-						rescheduled: row.publishedAt !== undefined,
+						rescheduled: true,
+						roomChangedOnly: true,
 					});
 			}),
 		);
 		await ctx.db.patch(period._id, {
 			revision: period.revision + 1,
-			status: republish ? "published" : "open",
+			status: hasDraft ? "open" : "published",
 		});
 	},
 });

@@ -1,4 +1,4 @@
-import { overlapsLunch } from "@workspace/shared/admissions";
+import { overlapsLunch, roomKey } from "@workspace/shared/admissions";
 import { coversWindow, localWindow, overlaps } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -56,6 +56,7 @@ export function validateSettings(settings: {
 	breakEvery: number;
 	breakMinutes: number;
 	room: string;
+	additionalRooms?: string[];
 	dayStart: number;
 	dayEnd: number;
 }) {
@@ -79,8 +80,14 @@ export function validateSettings(settings: {
 	if (settings.dayStart + settings.duration + settings.buffer > settings.dayEnd) {
 		throw new ConvexError("Arbeidsdagen må romme intervjuet og pausen mellom intervjuer.");
 	}
-	if (!settings.room.trim() || settings.room.length > 100)
-		throw new ConvexError("Velg et gyldig intervjuerom.");
+	const rooms = [settings.room, ...(settings.additionalRooms ?? [])];
+	if (rooms.length > MAX_INTERVIEWERS / 2 || new Set(rooms.map(roomKey)).size !== rooms.length)
+		throw new ConvexError(`Velg opptil ${MAX_INTERVIEWERS / 2} ulike rom.`);
+	for (const room of rooms) validateRoom(room);
+}
+
+export function validateRoom(room: string) {
+	if (!room.trim() || room.length > 100) throw new ConvexError("Velg et gyldig intervjuerom.");
 }
 
 export function validateInterviewWindow(
@@ -104,7 +111,7 @@ export function validateInterviewWindow(
 		throw new ConvexError("Intervjutiden kolliderer med en pause.");
 	if (
 		app.status !== "submitted" ||
-		(!coversWindow(app.availability, meeting) && !confirmedOutsideForm)
+		(!coversWindow(app.availability, window) && !confirmedOutsideForm)
 	)
 		throw new ConvexError("Søkeren er ikke tilgjengelig på dette tidspunktet.");
 }
@@ -152,12 +159,16 @@ export function assertNoScheduleConflicts(
 		scheduled.slice(index + 1).some((other, nextIndex) => {
 			const otherIndex = index + 1 + nextIndex;
 			if (index < fixedCount && otherIndex < fixedCount) return false;
-			return (
-				other.startAt < assignment.endAt + buffer * 60_000 &&
-				assignment.startAt < other.endAt + buffer * 60_000 &&
-				(other.room === assignment.room ||
-					(!roomsOnly && other.interviewerIds.some((id) => assignment.interviewerIds.includes(id))))
-			);
+			const roomOverlap =
+				other.startAt < assignment.endAt &&
+				assignment.startAt < other.endAt &&
+				roomKey(other.room) === roomKey(assignment.room);
+			const panelOverlap =
+				!roomsOnly &&
+				other.startAt < assignment.endAt + buffer * 60000 &&
+				assignment.startAt < other.endAt + buffer * 60000 &&
+				other.interviewerIds.some((id) => assignment.interviewerIds.includes(id));
+			return roomOverlap || panelOverlap;
 		}),
 	);
 	if (conflict)

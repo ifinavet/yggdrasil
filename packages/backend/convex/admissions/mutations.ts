@@ -2,6 +2,7 @@ import {
 	ADMISSION_CONSENT,
 	ADMISSION_SCHEDULING_DEFAULTS,
 	ADMISSION_UNSURE_GROUP,
+	awaitingInterview,
 	isValidAvailability,
 } from "@workspace/shared/admissions";
 import { semesterLabel } from "@workspace/shared/products";
@@ -124,6 +125,7 @@ export const createPeriod = mutation({
 		breakMinutes: v.optional(v.number()),
 		lunch: v.optional(v.boolean()),
 		room: v.optional(v.string()),
+		additionalRooms: v.optional(v.array(v.string())),
 		dayStart: v.optional(v.number()),
 		dayEnd: v.optional(v.number()),
 		breaks: v.optional(v.array(availabilityWindow)),
@@ -514,6 +516,11 @@ export const publish = mutation({
 			throw new ConvexError("Opptaksperioden er endret. Last den inn på nytt.");
 		const interviews = await scheduledInterviews(ctx, periodId);
 		if (!interviews.length) throw new ConvexError("Planlegg minst ett intervju før publisering.");
+		const eligible = new Set(
+			(await submittedApplications(ctx, periodId)).filter(awaitingInterview).map((app) => app._id),
+		);
+		if (interviews.some((row) => row.publishedAt === undefined && !eligible.has(row.applicationId)))
+			throw new ConvexError("En kandidat har fått vedtak. Avlys utkastet før du publiserer.");
 		for (const interview of interviews)
 			if (interview.startAt < period.interviewStartAt || interview.endAt > period.interviewEndAt)
 				throw new ConvexError("Et intervju ligger utenfor vinduet.");

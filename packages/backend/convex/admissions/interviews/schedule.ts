@@ -1,4 +1,4 @@
-import { MIN_INTERVIEW_NOTICE_MS } from "@workspace/shared/admissions";
+import { awaitingInterview, MIN_INTERVIEW_NOTICE_MS } from "@workspace/shared/admissions";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { internalMutation, internalQuery, type MutationCtx } from "../../_generated/server";
@@ -13,6 +13,7 @@ import {
 	MAX_APPLICATIONS,
 	sameInterviewSchedule,
 	validateInterviewWindow,
+	validateRoom,
 } from "../rules";
 
 export const scheduleContext = internalQuery({
@@ -31,7 +32,7 @@ export const scheduleContext = internalQuery({
 			.take(MAX_APPLICATIONS + 1);
 		if (allInterviews.length > MAX_APPLICATIONS)
 			throw new ConvexError("For mange intervjuer i opptaket.");
-		const candidates = applications.map((application) => ({
+		const candidates = applications.filter(awaitingInterview).map((application) => ({
 			applicationId: application._id,
 			availability: application.availability,
 			existingInterview: allInterviews.find((row) => row.applicationId === application._id) ?? null,
@@ -144,6 +145,7 @@ export async function commitSchedule(
 		return [
 			{
 				...normalized,
+				manualRoom: Boolean(updatedBy),
 				periodId: period._id,
 				status: "scheduled" as const,
 				revision: (before?.revision ?? 0) + 1,
@@ -179,6 +181,10 @@ export async function commitSchedule(
 				idempotencyKey: `publish:${before._id}:${fields.revision}`,
 				dueAt: Date.now(),
 				rescheduled: true,
+				roomChangedOnly:
+					before.room !== fields.room &&
+					before.startAt === fields.startAt &&
+					before.endAt === fields.endAt,
 			});
 		}),
 	);
@@ -225,6 +231,8 @@ function validateAssignment(
 	const application = applications.find((entry) => entry._id === assignment.applicationId);
 	if (!application || application.periodId !== period._id || application.status !== "submitted")
 		throw new ConvexError("En søknad i planen finnes ikke lenger.");
+	if (!awaitingInterview(application))
+		throw new ConvexError("Søkeren har allerede fått et vedtak.");
 	const interviewerIds = [...new Set(assignment.interviewerIds)];
 	if (interviewerIds.length !== 2 || interviewerIds.length !== assignment.interviewerIds.length)
 		throw new ConvexError("Velg nøyaktig to ulike intervjuere.");
@@ -232,6 +240,7 @@ function validateAssignment(
 		throw new ConvexError("En intervjuer er ikke lenger valgt eller aktiv.");
 	validateInterviewWindow(assignment.startAt, period, application, confirmedOutsideForm);
 	const room = assignment.room.trim() || period.room;
+	validateRoom(room);
 	return {
 		applicationId: assignment.applicationId,
 		startAt: assignment.startAt,

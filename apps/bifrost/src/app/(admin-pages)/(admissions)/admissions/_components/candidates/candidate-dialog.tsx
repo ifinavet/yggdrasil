@@ -82,7 +82,7 @@ export function CandidateDialog({
 						<span>{candidate.year}. år</span>
 						<span>{candidate.group}</span>
 					</div>
-					<div className="admissions-profile admissions-profile-layout [&_p]:wrap-anywhere grid grid-cols-1 gap-8 text-base leading-relaxed md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] [&_a]:inline-flex [&_a]:items-center [&_a]:gap-1.5 [&_a]:underline [&_h3]:mb-3 [&_h3]:flex [&_h3]:items-center [&_h3]:gap-2 [&_h3]:font-semibold [&_label]:flex [&_label]:flex-col [&_label]:items-start [&_label]:gap-3 [&_p]:max-w-prose [&_p]:whitespace-pre-wrap">
+					<div className="admissions-profile admissions-profile-layout grid grid-cols-1 gap-8 text-base leading-relaxed md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] [&_a]:inline-flex [&_a]:items-center [&_a]:gap-1.5 [&_a]:underline [&_h3]:mb-3 [&_h3]:flex [&_h3]:items-center [&_h3]:gap-2 [&_h3]:font-semibold [&_label]:flex [&_label]:flex-col [&_label]:items-start [&_label]:gap-3 [&_p]:max-w-prose [&_p]:wrap-anywhere [&_p]:whitespace-pre-wrap">
 						<div className="admissions-profile-main flex min-w-0 flex-col gap-8">
 							<section>
 								<h3>Fortell litt om deg selv</h3>
@@ -97,7 +97,7 @@ export function CandidateDialog({
 								Intervjunotater
 								<Textarea
 									id="interview-notes"
-									className="font-normal text-base leading-relaxed"
+									className="text-base leading-relaxed font-normal"
 									rows={4}
 									value={noteDraft}
 									onChange={(e) => setNoteDraft(e.target.value)}
@@ -150,7 +150,7 @@ export function CandidateDialog({
 								</Select>
 							</div>
 						</div>
-						<aside className="admissions-profile-interview min-w-0 self-start rounded-xl bg-muted p-5 [&_section]:mb-4 [&_section]:flex [&_section]:flex-col [&_section]:gap-4">
+						<aside className="admissions-profile-interview bg-muted min-w-0 self-start rounded-xl p-5 [&_section]:mb-4 [&_section]:flex [&_section]:flex-col [&_section]:gap-4">
 							<section>
 								<h3>
 									<CalendarDays size={16} />
@@ -187,9 +187,11 @@ export function CandidateDialog({
 								) : (
 									<div className="grid gap-3">
 										<p>
-											{candidate.availability.length
-												? "Ingen felles tid med to intervjuere."
-												: "Kandidaten har ikke oppgitt tilgjengelighet."}
+											{candidate.interviewStatus === "cancelled"
+												? "Intervjuet er avlyst. Avtal ny tid med kandidaten først."
+												: candidate.availability.length
+													? "Ingen felles tid med to intervjuere."
+													: "Kandidaten har ikke oppgitt tilgjengelighet."}
 										</p>
 										<TimeSuggestions
 											applicationId={candidate._id}
@@ -226,6 +228,9 @@ export function CandidateDialog({
 									<Button variant="outline" onClick={() => setCancelInterview(true)}>
 										Avlys intervju
 									</Button>
+								)}
+								{interview?.publishedAt && roomDraft.trim() !== interview.room && (
+									<p>Ved lagring får kandidaten en e-post med nytt rom.</p>
 								)}
 								{interview && (
 									<Button

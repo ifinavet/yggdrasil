@@ -49,7 +49,11 @@ export function SettingsDialog({
 						breakEvery: value.breakEvery,
 						breakMinutes: value.breakMinutes,
 						lunch: value.lunch,
-						room: value.room,
+						room: value.room.trim(),
+						additionalRooms: value.additionalRooms
+							.split(",")
+							.map((room) => room.trim())
+							.filter(Boolean),
 					};
 					if (period) {
 						await update({
@@ -135,7 +139,7 @@ export function SettingsDialog({
 								href={roomUrl(field.state.value)}
 								target="_blank"
 								rel="noreferrer"
-								className="w-fit text-muted-foreground text-sm underline-offset-4 hover:underline"
+								className="text-muted-foreground w-fit text-sm underline-offset-4 hover:underline"
 							>
 								{roomUrl(field.state.value).replace("https://", "")}
 							</a>
@@ -143,6 +147,15 @@ export function SettingsDialog({
 					</div>
 				)}
 			</form.AppField>
+			<form.AppField name="additionalRooms">
+				{(field) => (
+					<field.Input id="additional-rooms" label="Ekstra rom" placeholder="Java, Ada" />
+				)}
+			</form.AppField>
+			<p className="text-muted-foreground text-sm">
+				Skill rom med komma. Hvert samtidig intervju trenger to egne intervjuere. Rom må reserveres
+				separat.
+			</p>
 			<form.Field name="lunch">
 				{(field) => (
 					<label htmlFor="admissions-lunch" className="flex items-center gap-3">
@@ -166,6 +179,9 @@ export function SettingsDialog({
 			>
 				<DialogHeader>
 					<DialogTitle>{period ? "Opptaksinnstillinger" : "Start opptak"}</DialogTitle>
+					<p className="text-muted-foreground text-sm">
+						Nye intervjuer må legges minst 48 timer frem i tid. Bufferen gjelder intervjuerne.
+					</p>
 				</DialogHeader>
 				<form
 					className="grid gap-6"
@@ -244,7 +260,7 @@ export function SettingsDialog({
 										title={
 											<>
 												Oppsett{" "}
-												<span className="font-normal text-muted-foreground">
+												<span className="text-muted-foreground font-normal">
 													{values.duration} min, {values.buffer} min buffer, pause etter{" "}
 													{values.breakEvery}, standardrom {values.room}
 													{values.lunch ? ", lunsj" : ""}
@@ -337,5 +353,6 @@ function formValues(
 		breakMinutes: period?.breakMinutes ?? defaults.breakMinutes,
 		lunch: period?.lunch ?? defaults.lunch,
 		room: period?.room ?? (defaults.room as string),
+		additionalRooms: period?.additionalRooms?.join(", ") ?? "",
 	};
 }

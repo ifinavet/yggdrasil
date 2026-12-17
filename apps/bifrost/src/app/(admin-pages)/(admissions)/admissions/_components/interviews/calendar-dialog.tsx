@@ -48,6 +48,9 @@ export function CalendarDialog({
 			"Kunne ikke hente kalenderne.",
 		);
 	}
+	const ready = period.interviewers.filter(
+		(person) => (calendars[person.userId]?.selectedIds ?? person.selectedCalendarIds).length > 0,
+	).length;
 	function persist() {
 		return run(
 			async () => {
@@ -98,6 +101,7 @@ export function CalendarDialog({
 						{error}
 					</p>
 				)}
+				<p role="status">{ready} intervjuere har valgt kalender. Det trengs minst to.</p>
 				{people.map((person) => {
 					const selection = calendars[person.id];
 					return (
@@ -110,6 +114,13 @@ export function CalendarDialog({
 								<h3 id={`calendar-person-${person.id}`} className="flex-1 font-medium">
 									{person.name}
 								</h3>
+								{!selection && (
+									<span className="text-muted-foreground text-sm">
+										{period.interviewers.find((member) => member.userId === person.id)
+											?.selectedCalendarIds.length ?? 0}{" "}
+										valgt
+									</span>
+								)}
 								<Button
 									variant="outline"
 									disabled={pending}
