@@ -1,9 +1,9 @@
 import { STUDY_PROGRAMS } from "@workspace/shared/constants";
 import {
 	DAY_MS,
-	eventSemesterOf,
 	eventSemesterRange,
 	formatOsloDate,
+	getEventSemester,
 	MINUTE_MS,
 	osloDateTimeToEpoch,
 } from "@workspace/shared/time";
@@ -150,11 +150,11 @@ export const seedLocalEngagement = internalAction({
 		if (!foundation) return null;
 
 		const now = Date.now();
-		const current = eventSemesterOf(now);
-		const previous = eventSemesterOf(
+		const current = getEventSemester(now);
+		const previous = getEventSemester(
 			eventSemesterRange(current.semester, current.year).start - DAY_MS,
 		);
-		const lastYear = eventSemesterOf(now - 365 * DAY_MS);
+		const lastYear = getEventSemester(now - 365 * DAY_MS);
 		let events = 0;
 		for (const [index, semester] of [lastYear, previous, current].entries()) {
 			const range = eventSemesterRange(semester.semester, semester.year);

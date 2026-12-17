@@ -1,4 +1,4 @@
-import { DAY_MS, eventSemesterOf, eventSemesterRange, HOUR_MS } from "@workspace/shared/time";
+import { DAY_MS, eventSemesterRange, getEventSemester, HOUR_MS } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalMutation, type MutationCtx, type QueryCtx } from "../_generated/server";
@@ -13,16 +13,16 @@ import {
 } from "./snapshot";
 import { computeEventStats, type EventNumbers, isCurrentStats, statsRowOf } from "./stats";
 
-export type SemesterKey = ReturnType<typeof eventSemesterOf>;
+export type SemesterKey = ReturnType<typeof getEventSemester>;
 
 function hourStart(at: number) {
 	return Math.floor(at / HOUR_MS) * HOUR_MS;
 }
 
 export function baselineCutoffs(now: number) {
-	const current = eventSemesterOf(now);
+	const current = getEventSemester(now);
 	const currentStart = eventSemesterRange(current.semester, current.year).start;
-	const previous = eventSemesterOf(currentStart - DAY_MS);
+	const previous = getEventSemester(currentStart - DAY_MS);
 	const previousRange = eventSemesterRange(previous.semester, previous.year);
 	const previousAt = (at: number) =>
 		Math.min(
@@ -34,7 +34,7 @@ export function baselineCutoffs(now: number) {
 		previous,
 		previousCutoff: previousAt(now),
 		previousCheckpoint: previousAt(hourStart(now)),
-		lastYearSemester: eventSemesterOf(lastYear),
+		lastYearSemester: getEventSemester(lastYear),
 		lastYear,
 		lastYearCheckpoint: hourStart(lastYear),
 	};

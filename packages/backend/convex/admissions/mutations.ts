@@ -5,7 +5,7 @@ import {
 	isValidAvailability,
 } from "@workspace/shared/admissions";
 import { semesterLabel } from "@workspace/shared/products";
-import { eventSemesterOf, localDateAndMinute } from "@workspace/shared/time";
+import { getEventSemester, localDateAndMinute } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { pick } from "convex-helpers";
 import { getOneFrom } from "convex-helpers/server/relationships";
@@ -134,7 +134,7 @@ export const createPeriod = mutation({
 		const fields = {
 			...ADMISSION_SCHEDULING_DEFAULTS,
 			...args,
-			title: `Opptak - ${semesterLabel(eventSemesterOf(args.applicationStartAt))}`,
+			title: `Opptak - ${semesterLabel(getEventSemester(args.applicationStartAt))}`,
 			retentionAt: periodRetentionAt(args.interviewEndAt),
 			timezone: args.timezone ?? "Europe/Oslo",
 		};

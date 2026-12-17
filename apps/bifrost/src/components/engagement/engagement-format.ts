@@ -432,14 +432,14 @@ export function comparisonMax({ key, value, average }: CompanyComparison) {
 }
 
 export function trendSeries(history: CompanyHistory, key: TrendMetric) {
-	const pointsOf = (read: (semester: CompanyHistory[number]) => number | null | undefined) =>
+	const collectPoints = (read: (semester: CompanyHistory[number]) => number | null | undefined) =>
 		history.flatMap((semester, index) => {
 			const value = read(semester);
 			return value === null || value === undefined ? [] : [{ index, value }];
 		});
 	return {
-		company: pointsOf((semester) => semester.company?.[key]),
-		average: pointsOf((semester) => semester.average[key]),
+		company: collectPoints((semester) => semester.company?.[key]),
+		average: collectPoints((semester) => semester.average[key]),
 	};
 }
 

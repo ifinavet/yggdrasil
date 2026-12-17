@@ -1,7 +1,7 @@
 "use client";
 
 import type { api } from "@workspace/backend/convex/api";
-import { eventSemesterOf, isEventSemester } from "@workspace/shared/time";
+import { getEventSemester, isEventSemester } from "@workspace/shared/time";
 import {
 	Select,
 	SelectContent,
@@ -37,7 +37,7 @@ export default function SelectSemester(
 		[searchParams],
 	);
 
-	const current = eventSemesterOf(Date.now());
+	const current = getEventSemester(Date.now());
 	const year = Number.parseInt(searchParams.get("year") ?? "", 10) || current.year;
 	const selectedSemester = searchParams.get("semester");
 	const semester = isEventSemester(selectedSemester) ? selectedSemester : current.semester;

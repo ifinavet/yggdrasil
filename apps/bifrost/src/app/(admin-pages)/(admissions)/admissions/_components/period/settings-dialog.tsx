@@ -32,7 +32,7 @@ export function SettingsDialog({
 	onSaved: () => void;
 	onClosed?: () => void;
 }>) {
-	const board = useQuery(api.users.organization.queries.getTheBoard, {});
+	const board = useQuery(api.users.organization.queries.getBoard, {});
 	const period = overview?.period;
 	const create = useMutation(api.admissions.mutations.createPeriod);
 	const update = useMutation(api.admissions.board.updateSettings);
@@ -135,7 +135,7 @@ export function SettingsDialog({
 								href={roomUrl(field.state.value)}
 								target="_blank"
 								rel="noreferrer"
-								className="w-fit text-muted-foreground text-sm underline-offset-4 hover:underline"
+								className="text-muted-foreground w-fit text-sm underline-offset-4 hover:underline"
 							>
 								{roomUrl(field.state.value).replace("https://", "")}
 							</a>
@@ -244,7 +244,7 @@ export function SettingsDialog({
 										title={
 											<>
 												Oppsett{" "}
-												<span className="font-normal text-muted-foreground">
+												<span className="text-muted-foreground font-normal">
 													{values.duration} min, {values.buffer} min buffer, pause etter{" "}
 													{values.breakEvery}, standardrom {values.room}
 													{values.lunch ? ", lunsj" : ""}

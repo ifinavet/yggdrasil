@@ -3,7 +3,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { COMPANY_CONTACT_EMAIL } from "@workspace/shared/constants";
 import type { PlanningAnswers } from "@workspace/shared/events/planning";
-import { EVENT_SEMESTER_LABELS, eventSemesterOf, formatSemesterDay } from "@workspace/shared/time";
+import { EVENT_SEMESTER_LABELS, formatSemesterDay, getEventSemester } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { CompanyLogo } from "@workspace/ui/components/company-logo";
 import { EventPlanningForm } from "@workspace/ui/components/event-planning-form";
@@ -52,7 +52,7 @@ function Planning({ token }: Readonly<{ token: string }>) {
 		);
 	if (data === undefined) return <output>Henter arrangementet …</output>;
 	if (!data) return <Unavailable />;
-	const { semester, year } = eventSemesterOf(data.eventStart);
+	const { semester, year } = getEventSemester(data.eventStart);
 	const organizerEmail = data.organizerEmail || COMPANY_CONTACT_EMAIL;
 	const contact = (
 		<p className="text-muted-foreground text-sm">
@@ -67,9 +67,9 @@ function Planning({ token }: Readonly<{ token: string }>) {
 			<header className="mb-8 space-y-5">
 				<div className="flex items-center gap-4">
 					<CompanyLogo name={data.companyName} url={data.logoUrl} size="xl" />
-					<p className="min-w-0 break-words font-semibold text-xl">{data.companyName}</p>
+					<p className="min-w-0 text-xl font-semibold break-words">{data.companyName}</p>
 				</div>
-				{!sent && <h1 className="font-bold text-3xl">Planlegg bedriftspresentasjon</h1>}
+				{!sent && <h1 className="text-3xl font-bold">Planlegg bedriftspresentasjon</h1>}
 				<div className="flex flex-wrap gap-3">
 					<div className="rounded-lg bg-blue-50 px-4 py-3 text-blue-950 dark:bg-blue-950 dark:text-blue-100">
 						<p className="font-semibold">
@@ -84,7 +84,7 @@ function Planning({ token }: Readonly<{ token: string }>) {
 				</div>
 				{contact}
 				{!sent && (
-					<p className="rounded-lg bg-muted p-4 text-base text-foreground leading-7">
+					<p className="bg-muted text-foreground rounded-lg p-4 text-base leading-7">
 						Send inn det dere vet nå. Etter at dere har bekreftet via e-post, kan dere bruke samme
 						lenke for å endre og utfylle svarene senere.
 					</p>
@@ -122,7 +122,7 @@ function Planning({ token }: Readonly<{ token: string }>) {
 			)}
 			{data.organizers.length > 0 && (
 				<section className="mt-12 space-y-5" aria-labelledby="organizers-heading">
-					<h2 id="organizers-heading" className="font-semibold text-lg">
+					<h2 id="organizers-heading" className="text-lg font-semibold">
 						Kontaktpersoner fra Navet
 					</h2>
 					<ul className="grid gap-6 sm:grid-cols-2">
@@ -138,7 +138,7 @@ function Planning({ token }: Readonly<{ token: string }>) {
 									<p className="font-semibold">{organizer.name}</p>
 									{organizer.email && (
 										<a
-											className="break-words text-sm underline underline-offset-4"
+											className="text-sm break-words underline underline-offset-4"
 											href={`mailto:${organizer.email}`}
 										>
 											{organizer.email}

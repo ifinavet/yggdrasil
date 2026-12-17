@@ -1,4 +1,4 @@
-import { DAY_MS, eventSemesterOf, HOUR_MS } from "@workspace/shared/time";
+import { DAY_MS, getEventSemester, HOUR_MS } from "@workspace/shared/time";
 import { describe, expect, it } from "vitest";
 import {
 	insertEvent,
@@ -553,7 +553,7 @@ describe("liveStateOf", () => {
 		const event = await eventDoc(t, eventId);
 		const live = await t.run((ctx) => liveStateOf(ctx, event, clientMinute));
 		const [semester] = await t.run((ctx) =>
-			semesterEvents(ctx, eventSemesterOf(clientMinute), clientMinute),
+			semesterEvents(ctx, getEventSemester(clientMinute), clientMinute),
 		);
 
 		expect(live.registered).toBe(1);

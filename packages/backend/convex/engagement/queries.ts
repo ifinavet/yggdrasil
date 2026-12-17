@@ -1,9 +1,9 @@
 import {
 	DAY_MS,
 	type EventSemester,
-	eventSemesterOf,
 	eventSemesterRange,
 	formatOsloDate,
+	getEventSemester,
 	MINUTE_MS,
 	WORKDAYS,
 } from "@workspace/shared/time";
@@ -524,7 +524,7 @@ export const semester = query({
 	args: { now: v.number() },
 	handler: async (ctx, { now }) => {
 		await requireRole(ctx, internalRoles);
-		const current = eventSemesterOf(now);
+		const current = getEventSemester(now);
 		const {
 			previous,
 			previousCutoff,

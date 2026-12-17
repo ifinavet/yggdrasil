@@ -191,19 +191,19 @@ const TREND_LEGEND: LegendItem[] = [
 	{ label: AVERAGE_SERIES, color: MUTED_SERIES_COLOR, marker: "dashed" },
 ];
 
-function percentOf(value: number, max: number) {
+function toPercent(value: number, max: number) {
 	return `${Math.min(100, (value / max) * 100)}%`;
 }
 
 function ComparisonBar({ metric }: Readonly<{ metric: CompanyComparison }>) {
 	const max = comparisonMax(metric);
 	return (
-		<div aria-hidden className="relative h-2 rounded-full bg-muted">
+		<div aria-hidden className="bg-muted relative h-2 rounded-full">
 			{metric.value !== null && (
 				<div
 					className="h-full rounded-full"
 					style={{
-						width: percentOf(metric.value, max),
+						width: toPercent(metric.value, max),
 						background: metric.standing ? STANDING_COLORS[metric.standing] : MUTED_SERIES_COLOR,
 					}}
 				/>
@@ -211,7 +211,7 @@ function ComparisonBar({ metric }: Readonly<{ metric: CompanyComparison }>) {
 			{metric.average !== null && (
 				<span
 					className="absolute -top-1 h-4 w-0.5 -translate-x-1/2 rounded-full"
-					style={{ left: percentOf(metric.average, max), background: AVERAGE_COLOR }}
+					style={{ left: toPercent(metric.average, max), background: AVERAGE_COLOR }}
 				/>
 			)}
 		</div>
@@ -224,12 +224,12 @@ function ComparisonRow({ metric }: Readonly<{ metric: CompanyComparison }>) {
 		<li className="grid gap-2.5 py-3.5 first:pt-0 last:pb-0">
 			<div className="flex items-baseline justify-between gap-3">
 				<span className="text-sm">{METRICS[metric.key].label}</span>
-				<span className="font-semibold text-lg tabular-nums leading-none">
+				<span className="text-lg leading-none font-semibold tabular-nums">
 					<MetricValue metric={metric.key} value={metric.value} />
 				</span>
 			</div>
 			<ComparisonBar metric={metric} />
-			<div className="flex justify-between gap-3 text-muted-foreground text-xs tabular-nums">
+			<div className="text-muted-foreground flex justify-between gap-3 text-xs tabular-nums">
 				<span>{average ? `Snitt ${average}` : "Snitt ikke målt"}</span>
 				<span>{rankLabel(metric)}</span>
 			</div>
@@ -260,7 +260,7 @@ function CompanyHeader({ detail }: Readonly<{ detail: CompanyDetail }>) {
 	return (
 		<div className="flex flex-wrap items-center gap-x-4 gap-y-3 pt-2">
 			<CompanyLogo name={detail.name} url={detail.logoUrl} size="lg" />
-			<h3 className="min-w-0 flex-1 truncate font-semibold text-xl tracking-[-0.01em]">
+			<h3 className="min-w-0 flex-1 truncate text-xl font-semibold tracking-[-0.01em]">
 				{detail.name}
 			</h3>
 			<ChartLegend items={STANDING_LEGEND} />
@@ -277,10 +277,10 @@ function TrendChart({
 	const definition = useMemo(() => {
 		const labels = history.map(semesterLabel);
 		const { company, average } = trendSeries(history, metric);
-		const pointsOf = (points: typeof company, series: string): TrendPoint[] =>
+		const toTrendPoints = (points: typeof company, series: string): TrendPoint[] =>
 			points.map((point) => ({ ...point, semester: labels[point.index] ?? "", series }));
-		const companyPoints = pointsOf(company, COMPANY_SERIES);
-		const averagePoints = pointsOf(average, AVERAGE_SERIES);
+		const companyPoints = toTrendPoints(company, COMPANY_SERIES);
+		const averagePoints = toTrendPoints(average, AVERAGE_SERIES);
 		const highest = Math.max(1, ...[...company, ...average].map(({ value }) => value));
 		return defineChart({
 			marks: [
@@ -337,7 +337,7 @@ function TrendChart({
 
 	return (
 		<figure className="grid min-w-0 gap-2">
-			<figcaption className="font-medium text-sm">{METRICS[metric].label}</figcaption>
+			<figcaption className="text-sm font-medium">{METRICS[metric].label}</figcaption>
 			<Chart
 				definition={definition}
 				height={180}
@@ -431,7 +431,7 @@ function CompanyAnalysisContent({
 				reachNote="Hvor stor del av studentene i hvert kull som meldte seg på bedpres dette semesteret, som valgte denne bedriften."
 				population={{
 					label: "Alle på bedpres",
-					shareOf: "av alle på bedpres",
+					shareLabel: "av alle på bedpres",
 					legend: "Andel av alle på bedpres",
 				}}
 			/>

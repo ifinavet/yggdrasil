@@ -1,4 +1,4 @@
-import { domainOf, normalizeEmail } from "@workspace/shared/iam";
+import { emailDomain, normalizeEmail } from "@workspace/shared/iam";
 import { isLocalDevelopment } from "../auth/local";
 
 export type GoogleConfig = Readonly<{
@@ -19,13 +19,13 @@ export function googleConfig(): GoogleConfig | null {
 		serviceAccountEmail,
 		privateKey: privateKey.replaceAll(String.raw`\n`, "\n"),
 		adminEmail: normalizeEmail(adminEmail),
-		domain: domainOf(adminEmail),
+		domain: emailDomain(adminEmail),
 	};
 }
 
 export function workspaceDomain() {
 	const adminEmail = process.env.GOOGLE_WORKSPACE_ADMIN_EMAIL;
-	return adminEmail ? domainOf(adminEmail) : null;
+	return adminEmail ? emailDomain(adminEmail) : null;
 }
 
 export function slackConfig(): SlackConfig | null {
@@ -38,7 +38,7 @@ export function slackInviteLink() {
 }
 
 export function isWorkspaceEmail(email: string, domain: string | null) {
-	return domain !== null && domainOf(email) === domain;
+	return domain !== null && emailDomain(email) === domain;
 }
 
 function fakeDirectoryUrl() {

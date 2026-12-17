@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { eventSemesterOf } from "@workspace/shared/time";
+import { getEventSemester } from "@workspace/shared/time";
 import { Avatar, AvatarFallback, AvatarImage } from "@workspace/ui/components/avatar";
 import { Panel, PanelBody, PanelNote } from "@workspace/ui/components/products/panel";
 import { ShareBar } from "@workspace/ui/components/products/share-bar";
@@ -45,7 +45,7 @@ function ScopeSelect({
 }>) {
 	const semesters = useQuery(api.events.queries.getPossibleSemesters);
 	const options: LeaderboardScope[] = [
-		...(semesters ? startedSemesters(semesters, now) : [eventSemesterOf(now)]),
+		...(semesters ? startedSemesters(semesters, now) : [getEventSemester(now)]),
 		LIFETIME,
 	];
 
@@ -103,18 +103,18 @@ function Podium({ entries }: Readonly<{ entries: Entry[] }>) {
 							</span>
 						)}
 						<Avatar
-							className="size-11 ring-2 ring-offset-2 ring-offset-card"
+							className="ring-offset-card size-11 ring-2 ring-offset-2"
 							style={{ "--tw-ring-color": medal.color } as CSSProperties}
 						>
 							<AvatarImage src={entry.image} alt="" />
 							<AvatarFallback className="font-semibold">{entry.name.slice(0, 1)}</AvatarFallback>
 						</Avatar>
-						<span className="w-full truncate font-medium text-sm">{entry.name}</span>
+						<span className="w-full truncate text-sm font-medium">{entry.name}</span>
 						<div
 							className={`flex w-full flex-col items-center justify-center rounded-t-md ${medal.height}`}
 							style={{ background: medal.color, color: MEDAL_TEXT }}
 						>
-							<span className="font-bold text-2xl tabular-nums leading-none">{entry.count}</span>
+							<span className="text-2xl leading-none font-bold tabular-nums">{entry.count}</span>
 							<span
 								className="mt-1 text-2xl leading-none"
 								role="img"
@@ -140,10 +140,10 @@ function Chasers({
 			{entries.map((entry) => (
 				<li
 					key={entry.userId}
-					className="grid grid-cols-[1.75rem_1fr_auto] items-center gap-x-3 rounded-md px-2 py-1.5 hover:bg-muted/60"
+					className="hover:bg-muted/60 grid grid-cols-[1.75rem_1fr_auto] items-center gap-x-3 rounded-md px-2 py-1.5"
 				>
 					<span
-						className="flex size-7 items-center justify-center rounded-full font-semibold text-xs tabular-nums"
+						className="flex size-7 items-center justify-center rounded-full text-xs font-semibold tabular-nums"
 						style={{ background: tinted(color, 22), color: ink(color) }}
 					>
 						{entry.rank}
@@ -152,7 +152,7 @@ function Chasers({
 						<span className="truncate text-sm">{entry.name}</span>
 						<ShareBar share={(entry.count / top) * 100} color={color} />
 					</div>
-					<span className="font-semibold text-sm tabular-nums">{entry.count}</span>
+					<span className="text-sm font-semibold tabular-nums">{entry.count}</span>
 				</li>
 			))}
 		</ol>
@@ -206,7 +206,7 @@ function BoardTitle({
 
 export function LeaderboardView() {
 	const now = useMinute();
-	const [scope, setScope] = useState<LeaderboardScope>(() => eventSemesterOf(now));
+	const [scope, setScope] = useState<LeaderboardScope>(() => getEventSemester(now));
 	const boards = useStableQuery(
 		api.leaderboard.queries.internals,
 		{ now, ...scopeArgs(scope) },

@@ -57,12 +57,12 @@ function MixBar({
 	return (
 		<div className="grid grid-cols-[112px_minmax(0,1fr)] items-center gap-3">
 			<span className="text-muted-foreground text-sm">{label}</span>
-			<div className="flex h-8 overflow-hidden rounded-md bg-muted">
+			<div className="bg-muted flex h-8 overflow-hidden rounded-md">
 				{shares.map((share, index) => (
 					<div
 						key={colors[index]?.color}
 						className={cn(
-							"flex items-center justify-center border-background border-r text-[12px] tabular-nums last:border-r-0",
+							"border-background flex items-center justify-center border-r text-[12px] tabular-nums last:border-r-0",
 							colors[index]?.lightText && "text-primary-foreground",
 						)}
 						style={{ width: `${share * 100}%`, background: colors[index]?.color }}
@@ -75,11 +75,11 @@ function MixBar({
 	);
 }
 
-export type Population = { label: string; shareOf: string; legend: string };
+export type Population = { label: string; shareLabel: string; legend: string };
 
 const ALL_STUDENTS: Population = {
 	label: "Alle studenter",
-	shareOf: "av studentene",
+	shareLabel: "av studentene",
 	legend: "Andel av alle studenter",
 };
 
@@ -209,9 +209,9 @@ function Dumbbell({
 	return (
 		<div
 			className="relative h-4"
-			title={`${formatShare(row.share)} av påmeldte, ${formatShare(row.populationShare)} ${population.shareOf}`}
+			title={`${formatShare(row.share)} av påmeldte, ${formatShare(row.populationShare)} ${population.shareLabel}`}
 		>
-			<div className="absolute inset-x-0 top-1/2 h-px bg-border" />
+			<div className="bg-border absolute inset-x-0 top-1/2 h-px" />
 			<div
 				className="absolute top-1/2 h-0.5 -translate-y-1/2"
 				style={{
@@ -221,7 +221,7 @@ function Dumbbell({
 				}}
 			/>
 			<span
-				className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 bg-background"
+				className="bg-background absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2"
 				style={{ left: position(row.populationShare), borderColor: MUTED_SERIES_COLOR }}
 			/>
 			<span

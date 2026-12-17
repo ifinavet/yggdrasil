@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { eventSemesterOf } from "@workspace/shared/time";
+import { getEventSemester } from "@workspace/shared/time";
 import {
 	Select,
 	SelectContent,
@@ -22,7 +22,7 @@ const ALL_SEMESTERS = "all";
 
 export function useSemesterSelect(now: number, { withAll = false } = {}) {
 	const semesters = useQuery(api.events.queries.getPossibleSemesters);
-	const [selected, setSelected] = useState<SemesterOption>(() => eventSemesterOf(now));
+	const [selected, setSelected] = useState<SemesterOption>(() => getEventSemester(now));
 	const [all, setAll] = useState(withAll);
 	const started = useMemo(
 		() => (semesters ? startedSemesters(semesters, now) : null),

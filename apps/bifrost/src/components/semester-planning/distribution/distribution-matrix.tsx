@@ -45,7 +45,7 @@ function staticCellTitle(
 const SHORT_MONTH_SPAN = 2;
 
 /** Groups the dates into months for the header, remembering where each month starts. */
-function monthsOf(dates: readonly SemesterDate[]) {
+function groupMonths(dates: readonly SemesterDate[]) {
 	const months: { key: string; label: string; shortLabel: string; span: number }[] = [];
 	const starts = new Set<string>();
 	for (const { date } of dates) {
@@ -88,7 +88,7 @@ export function DistributionMatrix({
 }>) {
 	const [openCell, setOpenCell] = useState<OpenCell>(null);
 	const [drag, setDrag] = useState<DragState>(null);
-	const { months, starts } = useMemo(() => monthsOf(dates), [dates]);
+	const { months, starts } = useMemo(() => groupMonths(dates), [dates]);
 
 	return (
 		<div className="relative overflow-x-auto overscroll-x-contain">

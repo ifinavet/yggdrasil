@@ -30,7 +30,7 @@ async function Organization() {
 	const token = await getAuthToken();
 
 	const preloadedBoardMembers = await preloadQuery(
-		api.users.organization.queries.getTheBoard,
+		api.users.organization.queries.getBoard,
 		{},
 		{ token },
 	);
@@ -64,7 +64,7 @@ async function Organization() {
 				<GuideReplay />
 			</div>
 			<div className="grid gap-6">
-				<h2 className="scroll-m-20 border-b pb-2 font-semibold text-3xl tracking-tight first:mt-0">
+				<h2 className="scroll-m-20 border-b pb-2 text-3xl font-semibold tracking-tight first:mt-0">
 					Styret
 				</h2>
 				<GuideHint step="board">
@@ -75,7 +75,7 @@ async function Organization() {
 				<ListBoardMembers preloadedBoardMembers={preloadedBoardMembers} />
 
 				<Separator />
-				<h2 className="scroll-m-20 border-b pb-2 font-semibold text-3xl tracking-tight first:mt-0">
+				<h2 className="scroll-m-20 border-b pb-2 text-3xl font-semibold tracking-tight first:mt-0">
 					Interne
 				</h2>
 				<Internals preloadedInternals={preloadedInternals} preloadedAccess={preloadedAccess} />
@@ -84,7 +84,7 @@ async function Organization() {
 				<InternalGroups />
 
 				<Separator />
-				<h2 className="scroll-m-20 border-b pb-2 font-semibold text-3xl tracking-tight first:mt-0">
+				<h2 className="scroll-m-20 border-b pb-2 text-3xl font-semibold tracking-tight first:mt-0">
 					Hovedsamarbeidspartner
 				</h2>
 				<UpdateMainSponsor preloadedMainSponsor={preloadedMainSponsor} />

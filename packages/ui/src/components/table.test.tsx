@@ -4,7 +4,7 @@ import { TableCell, TableRow } from "./table";
 
 const marker = { label: "Du er medansvarlig", className: "bg-blue-100" };
 
-function cellsOf(withMarker: boolean) {
+function renderCells(withMarker: boolean) {
 	const html = renderToString(
 		<table>
 			<tbody>
@@ -20,7 +20,7 @@ function cellsOf(withMarker: boolean) {
 
 describe("TableRow marker", () => {
 	it("renders inside the first cell, which positions it, so it never spans the table", () => {
-		const [first, second, extra] = cellsOf(true);
+		const [first, second, extra] = renderCells(true);
 		expect(extra).toBeUndefined();
 		expect(first).toMatch(/^<td[^>]*class="[^"]*\brelative\b[^"]*\bpl-4\b/);
 		expect(first).toContain('data-slot="table-row-marker"');
@@ -30,14 +30,14 @@ describe("TableRow marker", () => {
 	});
 
 	it("leaves rows without a marker untouched", () => {
-		const [first] = cellsOf(false);
+		const [first] = renderCells(false);
 		expect(first).not.toContain("table-row-marker");
 		expect(first).not.toMatch(/\brelative\b/);
 	});
 });
 
 describe("TableRow stretchedLink", () => {
-	function rowOf(stretchedLink: boolean) {
+	function renderRow(stretchedLink: boolean) {
 		const html = renderToString(
 			<table>
 				<tbody>
@@ -51,10 +51,10 @@ describe("TableRow stretchedLink", () => {
 	}
 
 	it("makes the row a containing block Safari respects, so each row's link covers only that row", () => {
-		expect(rowOf(true)).toMatch(/class="[^"]*\brelative\b[^"]*\btransform-gpu\b/);
+		expect(renderRow(true)).toMatch(/class="[^"]*\brelative\b[^"]*\btransform-gpu\b/);
 	});
 
 	it("leaves plain rows unpositioned", () => {
-		expect(rowOf(false)).not.toMatch(/\brelative\b|\btransform-gpu\b/);
+		expect(renderRow(false)).not.toMatch(/\brelative\b|\btransform-gpu\b/);
 	});
 });

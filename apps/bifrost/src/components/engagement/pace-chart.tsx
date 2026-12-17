@@ -39,7 +39,7 @@ function endLabels(curve: PaceCurve) {
 	return paceLabels(curve).map((label) => ({ ...label, color: SERIES[label.key].color }));
 }
 
-function legendOf(curve: PaceCurve | null | undefined) {
+function buildLegend(curve: PaceCurve | null | undefined) {
 	return Object.entries(SERIES)
 		.filter(([key]) => key !== "projected" || curve?.projected !== null)
 		.map(([, item]) => item);
@@ -182,7 +182,7 @@ export function PaceChart({ eventId, now }: Readonly<{ eventId: Id<"events">; no
 					"Påmeldingskurve"
 				)
 			}
-			aside={<ChartLegend items={legendOf(curve)} />}
+			aside={<ChartLegend items={buildLegend(curve)} />}
 		>
 			<PanelBody className="grid gap-3">
 				{curve ? <PaceChartBody curve={curve} /> : <Skeleton className="h-[280px] w-full" />}

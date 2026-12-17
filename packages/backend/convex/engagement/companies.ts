@@ -1,6 +1,6 @@
 import { TREND_METRICS } from "@workspace/shared/engagement";
 import { type HighlightTotals, highlightTotals } from "@workspace/shared/feedback/report";
-import { DAY_MS, eventSemesterOf, eventSemesterRange } from "@workspace/shared/time";
+import { DAY_MS, eventSemesterRange, getEventSemester } from "@workspace/shared/time";
 import { v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
 import { type QueryCtx, query } from "../_generated/server";
@@ -61,14 +61,14 @@ function semestersUpTo(key: SemesterKey) {
 	const keys = [key];
 	while (keys.length < HISTORY_SEMESTERS) {
 		const last = keys[keys.length - 1] as SemesterKey;
-		keys.push(eventSemesterOf(eventSemesterRange(last.semester, last.year).start - DAY_MS));
+		keys.push(getEventSemester(eventSemesterRange(last.semester, last.year).start - DAY_MS));
 	}
 	return keys.reverse();
 }
 
 async function earlierRegistrants(ctx: QueryCtx, companyId: Id<"companies">, key: SemesterKey) {
 	const before = eventSemesterRange(key.semester, key.year).start;
-	const [first] = semestersUpTo(eventSemesterOf(before - DAY_MS)) as [SemesterKey];
+	const [first] = semestersUpTo(getEventSemester(before - DAY_MS)) as [SemesterKey];
 	const since = eventSemesterRange(first.semester, first.year).start;
 	const events = await ctx.db
 		.query("events")
@@ -226,7 +226,7 @@ async function semesterMetrics(
 
 async function companyHistory(ctx: QueryCtx, companyId: Id<"companies">, now: number) {
 	return await Promise.all(
-		semestersUpTo(eventSemesterOf(now)).map((key) => semesterMetrics(ctx, companyId, key, now)),
+		semestersUpTo(getEventSemester(now)).map((key) => semesterMetrics(ctx, companyId, key, now)),
 	);
 }
 
