@@ -8,7 +8,7 @@ import {
 	setupAdminAndEditor,
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
-import { audienceOf } from "./audience";
+import { buildAudience } from "./audience";
 
 const at = Date.parse;
 const product = {
@@ -115,7 +115,7 @@ describe("analytics history regressions", () => {
 		const m = await insertStudent(t, u2._id, { degree: "Master", year: 4 });
 		const [bs, ms] = await t.run(async (ctx) => [await ctx.db.get(b), await ctx.db.get(m)]);
 		if (!bs || !ms) throw new Error("Students not found");
-		const data = audienceOf([bs], [bs, ms], [bs, ms]);
+		const data = buildAudience([bs], [bs, ms], [bs, ms]);
 		expect(data.cohorts).toHaveLength(2);
 		expect(data.cohorts[1]).toMatchObject({
 			degree: "Master",
@@ -126,7 +126,7 @@ describe("analytics history regressions", () => {
 			populationShare: 0.5,
 			change: -0.5,
 		});
-		const empty = audienceOf([], [bs, ms], [bs, ms]);
+		const empty = buildAudience([], [bs, ms], [bs, ms]);
 		expect(empty.cohorts.every((row) => row.share === 0 && row.reach === 0)).toBe(true);
 		expect(data.cohorts[0]?.degree).toBe("Bachelor");
 	});
