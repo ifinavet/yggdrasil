@@ -186,6 +186,20 @@ test("finds the busiest requested time and prefills a draft without assigning a 
 		"Velg to intervjuere",
 	);
 	await expect(editor.getByRole("button", { name: "Lagre intervjutid" })).toBeDisabled();
+	const confirmation = editor.getByRole("checkbox", { name: /Søkeren har bekreftet/ });
+	await expect(confirmation).toHaveCount(0);
+	const differentDay = makeSchedulingDays(interviewStartAt, interviewEndAt, timezone).find(
+		(day) => day !== busiest.day,
+	);
+	if (!differentDay) throw new Error("Missing alternative day");
+	await editor.getByLabel("Tidspunkt").fill(`${differentDay}T09:00`);
+	await expect(confirmation).toBeVisible();
+	await confirmation.check();
+	await editor.getByLabel("Tidspunkt").fill(`${busiest.day}T09:00`);
+	await expect(confirmation).toHaveCount(0);
+	await editor.getByLabel("Tidspunkt").fill(`${differentDay}T09:00`);
+	await expect(confirmation).toBeVisible();
+	await expect(confirmation).not.toBeChecked();
 	await page.keyboard.press("Escape");
 	await dialog.getByRole("button", { name: "Vis alle søkerne" }).click();
 	await expect(names).toHaveCount(before.candidates.length);
