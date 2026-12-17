@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	asUser,
+	getProductId,
 	grantRole,
 	insertApplication,
 	insertEvent,
@@ -8,7 +9,6 @@ import {
 	insertInternal,
 	insertSemester,
 	insertUser,
-	productIdOf,
 	refusalMessageFrom,
 	setup,
 	type TestBackend,
@@ -149,7 +149,7 @@ describe("event change history from the semester plan", () => {
 				await ctx.db.insert("semesterDates", { semesterId, date });
 			}
 		});
-		await productIdOf(f.t, "regularEvent");
+		await getProductId(f.t, "regularEvent");
 		const applicationId = await insertApplication(f.t, semesterId, {
 			status: "confirmed",
 			assignedDate: "2027-02-09",

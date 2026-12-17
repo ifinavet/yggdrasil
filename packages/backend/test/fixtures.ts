@@ -380,7 +380,7 @@ export async function seededProductId(ctx: MutationCtx, key: SeedProductKey) {
 	return product._id;
 }
 
-export async function productIdOf(t: TestBackend, key: SeedProductKey) {
+export async function getProductId(t: TestBackend, key: SeedProductKey) {
 	return await t.run((ctx) => seededProductId(ctx, key));
 }
 
