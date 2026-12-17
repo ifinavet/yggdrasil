@@ -2,10 +2,11 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
-import { ADMISSION_PERIOD_TIMES, closeCounts } from "@workspace/shared/admissions";
-import { osloDateTimeToEpoch } from "@workspace/shared/time";
+import { ADMISSION_PERIOD_TIMES, closeCounts, isPrivateDraft } from "@workspace/shared/admissions";
+import { formatOsloDate, osloDateTimeToEpoch } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
+import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
 import { DatePicker } from "@workspace/ui/components/date-picker";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog";
 import { Field, FieldLabel } from "@workspace/ui/components/field";
@@ -43,6 +44,8 @@ export function SettingsDialog({
 	const create = useMutation(api.admissions.mutations.createPeriod);
 	const update = useMutation(api.admissions.board.updateSettings);
 	const { error, run } = useAsyncAction();
+	const discard = useMutation(api.admissions.board.discardDrafts);
+	const [draftRevision, setDraftRevision] = useState<number>();
 	const [closeOpen, setCloseOpen] = useState(false);
 	const form = useAppForm({
 		defaultValues: formValues(board, period),
@@ -62,10 +65,21 @@ export function SettingsDialog({
 							.filter(Boolean),
 					};
 					if (period) {
+						const saved = formValues(board, period);
 						await update({
 							periodId: period._id,
 							expectedRevision: period.revision,
-							settings,
+							settings: {
+								...settings,
+								...((value.applicationStart !== saved.applicationStart ||
+									value.opensAt !== saved.opensAt) && {
+									applicationStartAt: osloDateTimeToEpoch(value.applicationStart, value.opensAt),
+								}),
+								...((value.applicationEnd !== saved.applicationEnd ||
+									value.closesAt !== saved.closesAt) && {
+									applicationEndAt: osloDateTimeToEpoch(value.applicationEnd, value.closesAt),
+								}),
+							},
 							interviewers: value.interviewerIds.map((userId) => ({
 								userId,
 								selectedCalendarIds:
@@ -193,26 +207,40 @@ export function SettingsDialog({
 							{error}
 						</p>
 					)}
-					{!period && (
-						<form.Subscribe selector={(state) => state.values}>
-							{(values) => {
-								const firstDay = firstSelectableDays(values, new Date());
-								return (
-									<div className="grid grid-cols-2 gap-5">
-										{(
-											[
-												["applicationStart", "Søknader åpner"],
-												["applicationEnd", "Søknadsfrist"],
-												["opensAt", "Åpner kl."],
-												["closesAt", "Frist kl."],
-												["interviewStart", "Første intervjudag"],
-												["interviewEnd", "Siste intervjudag"],
-											] as const
-										).map(([key, label]) => (
+					<form.Subscribe selector={(state) => state.values}>
+						{(values) => {
+							const firstDay = firstSelectableDays(values, new Date());
+							return (
+								<div className="grid grid-cols-2 gap-5">
+									{(
+										[
+											["applicationStart", "Søknader åpner"],
+											["applicationEnd", "Søknadsfrist"],
+											["opensAt", "Åpner kl."],
+											["closesAt", "Frist kl."],
+											["interviewStart", "Første intervjudag"],
+											["interviewEnd", "Siste intervjudag"],
+										] as const
+									)
+										.filter(
+											([key]) => !period || (key !== "interviewStart" && key !== "interviewEnd"),
+										)
+										.map(([key, label]) => (
 											<form.AppField key={key} name={key}>
 												{(field) =>
 													key === "opensAt" || key === "closesAt" ? (
-														<field.Input label={label} id={key} type="time" required />
+														<field.Input
+															label={label}
+															id={key}
+															type="time"
+															disabled={
+																period &&
+																(key === "opensAt"
+																	? period.applicationStartAt
+																	: period.applicationEndAt) <= now
+															}
+															required
+														/>
 													) : (
 														<Field>
 															<FieldLabel htmlFor={key}>{label}</FieldLabel>
@@ -220,6 +248,12 @@ export function SettingsDialog({
 																id={key}
 																value={field.state.value}
 																onChange={field.handleChange}
+																disabled={
+																	period &&
+																	(key === "applicationStart"
+																		? period.applicationStartAt
+																		: period.applicationEndAt) <= now
+																}
 																disabledDays={{ before: firstDay[key] }}
 															/>
 														</Field>
@@ -227,11 +261,10 @@ export function SettingsDialog({
 												}
 											</form.AppField>
 										))}
-									</div>
-								);
-							}}
-						</form.Subscribe>
-					)}
+								</div>
+							);
+						}}
+					</form.Subscribe>
 					<form.Field name="interviewerIds">
 						{(field) => (
 							<Field>
@@ -281,7 +314,7 @@ export function SettingsDialog({
 											checked={field.state.value}
 											onCheckedChange={field.handleChange}
 										/>
-										Vis på ifinavet.no
+										Vis på ifinavet.no. Direkte lenke virker også når opptaket er skjult.
 									</label>
 								)}
 							</form.Field>
@@ -291,13 +324,14 @@ export function SettingsDialog({
 						selector={(state) =>
 							state.isSubmitting ||
 							state.values.interviewerIds.length < 2 ||
-							(!period &&
-								![
-									state.values.applicationStart,
-									state.values.applicationEnd,
-									state.values.interviewStart,
-									state.values.interviewEnd,
-								].every(Boolean))
+							![
+								state.values.applicationStart,
+								state.values.applicationEnd,
+								state.values.opensAt,
+								state.values.closesAt,
+								period || state.values.interviewStart,
+								period || state.values.interviewEnd,
+							].every(Boolean)
 						}
 					>
 						{(disabled) => (
@@ -308,7 +342,42 @@ export function SettingsDialog({
 					</form.Subscribe>
 				</form>
 				{period && (
-					<div className="pt-4">
+					<div className="flex flex-wrap gap-3 pt-4">
+						{overview.interviews.some((row) =>
+							isPrivateDraft(
+								row,
+								overview.jobs.some((job) => job.kind === "publish" && job.interviewId === row._id),
+							),
+						) && (
+							<Button
+								type="button"
+								variant="outline"
+								onClick={() => setDraftRevision(period.revision)}
+							>
+								Fjern utkast
+							</Button>
+						)}
+						<ConfirmDialog
+							open={draftRevision !== undefined}
+							onOpenChange={(next) => {
+								if (!next) setDraftRevision(undefined);
+							}}
+							title="Fjerne intervjuutkast?"
+							description="Alle upubliserte intervjuutkast fjernes fra planen. Søknadene beholdes, og kandidatene får være med i neste forslag. Ingen e-post sendes."
+							confirmLabel="Fjern utkast"
+							destructive
+							error={error}
+							onConfirm={() =>
+								draftRevision === undefined
+									? Promise.resolve(false)
+									: run(
+											() => discard({ periodId: period._id, expectedRevision: draftRevision }),
+											() => onOpenChange(false),
+											"Kunne ikke fjerne utkastene.",
+										)
+							}
+						/>
+
 						<Button type="button" variant="destructive" onClick={() => setCloseOpen(true)}>
 							Avslutt opptaket
 						</Button>
@@ -335,10 +404,14 @@ function formValues(
 	period?: Doc<"admissionPeriods">,
 ) {
 	return {
-		applicationStart: "",
-		applicationEnd: "",
-		opensAt: ADMISSION_PERIOD_TIMES.applicationOpens as string,
-		closesAt: ADMISSION_PERIOD_TIMES.applicationCloses as string,
+		applicationStart: period ? formatOsloDate(period.applicationStartAt, "yyyy-MM-dd") : "",
+		applicationEnd: period ? formatOsloDate(period.applicationEndAt, "yyyy-MM-dd") : "",
+		opensAt: period
+			? formatOsloDate(period.applicationStartAt, "HH:mm")
+			: ADMISSION_PERIOD_TIMES.applicationOpens,
+		closesAt: period
+			? formatOsloDate(period.applicationEndAt, "HH:mm")
+			: ADMISSION_PERIOD_TIMES.applicationCloses,
 		interviewStart: "",
 		interviewEnd: "",
 		visible: false,

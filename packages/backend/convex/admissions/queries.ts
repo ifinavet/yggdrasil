@@ -10,8 +10,11 @@ import { MAX_INTERNAL_GROUPS } from "../users/organization/groups";
 import { listOperations } from "./delivery/workflow";
 import { acceptsApplications, MAX_APPLICATIONS } from "./rules";
 
-export function currentPeriod(ctx:QueryCtx) {
-	return ctx.db.query("admissionPeriods").withIndex("by_deletedAt",q=>q.eq("deletedAt",undefined)).first();
+export function currentPeriod(ctx: QueryCtx) {
+	return ctx.db
+		.query("admissionPeriods")
+		.withIndex("by_deletedAt", (q) => q.eq("deletedAt", undefined))
+		.unique();
 }
 
 export function submittedApplications(
@@ -61,7 +64,8 @@ async function applicantView(ctx: QueryCtx, application: Doc<"admissionApplicati
 		decisionSentAt: application.decisionSentAt,
 		offerStatus: application.decisionSentAt ? application.offerStatus : "none",
 		offerDeadline: application.decisionSentAt ? application.offerDeadline : undefined,
-		interviewStatus: interview?.status ?? null,
+		interviewStatus:
+			interview?.status === "cancelled" || interview?.publishedAt ? interview.status : null,
 		interview:
 			interview?.status === "scheduled" && interview.publishedAt
 				? { startAt: interview.startAt, endAt: interview.endAt, room: interview.room }
@@ -95,7 +99,7 @@ export const applicationContext = query({
 				"dayStart",
 				"dayEnd",
 			]),
-			isOpen: acceptsApplications(period,now),
+			isOpen: acceptsApplications(period, now),
 			application: application ? await applicantView(ctx, application) : null,
 		};
 	},
@@ -105,11 +109,7 @@ export const openApplicationWindow = query({
 	args: { now: v.number() },
 	handler: async (ctx, { now }) => {
 		const period = await currentPeriod(ctx);
-		if (
-			period?.hidden !== false ||
-			!acceptsApplications(period,now)
-		)
-			return null;
+		if (period?.hidden !== false || !acceptsApplications(period, now)) return null;
 		return pick(period, ["applicationStartAt", "applicationEndAt"]);
 	},
 });
@@ -130,10 +130,8 @@ export const adminOverview = query({
 	args: { periodId: v.optional(v.id("admissionPeriods")) },
 	handler: async (ctx, { periodId }) => {
 		await requireRole(ctx, adminRoles);
-		const period = periodId
-			? await ctx.db.get(periodId)
-			: await currentPeriod(ctx);
-		if (!period || period.deletedAt!==undefined) return null;
+		const period = periodId ? await ctx.db.get(periodId) : await currentPeriod(ctx);
+		if (!period || period.deletedAt !== undefined) return null;
 		const jobs = (await listOperations(ctx, period._id, true)).filter(
 			(job) => job.state === "inProgress" || job.state === "failed",
 		);
@@ -170,7 +168,11 @@ export const adminOverview = query({
 			.query("admissionInterviews")
 			.withIndex("by_periodId_and_status", (q) => q.eq("periodId", period._id))
 			.take(MAX_APPLICATIONS);
-		const byApplication = new Map(allInterviews.map((row) => [row.applicationId, row]));
+		const byApplication = new Map(
+			allInterviews
+				.filter((row) => row.status !== "discarded")
+				.map((row) => [row.applicationId, row]),
+		);
 		const candidates = await Promise.all(
 			applications.map(async (application) => {
 				const user = await ctx.db.get(application.userId);

@@ -21,9 +21,10 @@ import { requireMutableApplication, requireMutablePeriod } from "./access";
 import { readOperation, startDelivery } from "./delivery/workflow";
 import { commitSchedule } from "./interviews/schedule";
 import { beginClose } from "./lifecycle";
-import { currentPeriod,scheduledInterviews, submittedApplications } from "./queries";
+import { currentPeriod, scheduledInterviews, submittedApplications } from "./queries";
 import {
-	acceptsApplications, MAX_APPLICATIONS,
+	acceptsApplications,
+	MAX_APPLICATIONS,
 	MAX_INTERVIEWERS,
 	periodRetentionAt,
 	validatePeriodWindow,
@@ -41,7 +42,7 @@ const text = (value: string, max: number) => value.trim().length <= max;
 async function requireOpenApplications(ctx: MutationCtx, periodId: Id<"admissionPeriods">) {
 	const period = await ctx.db.get(periodId);
 	const now = Date.now();
-	if (!period || !acceptsApplications(period,now))
+	if (!period || !acceptsApplications(period, now))
 		throw new ConvexError("Søknadsperioden er ikke åpen.");
 	return period;
 }
@@ -142,10 +143,11 @@ export const createPeriod = mutation({
 			timezone: args.timezone ?? "Europe/Oslo",
 		};
 		validatePeriodWindow(fields);
+		if (fields.applicationEndAt <= Date.now())
+			throw new ConvexError("Søknadsfristen må ligge frem i tid.");
 		validateSettings(fields);
 		await validateInterviewers(ctx, args.interviewers);
-		if (await currentPeriod(ctx))
-			throw new ConvexError("En annen opptaksperiode pågår allerede.");
+		if (await currentPeriod(ctx)) throw new ConvexError("En annen opptaksperiode pågår allerede.");
 		const periodId = await ctx.db.insert("admissionPeriods", {
 			...fields,
 			status: "open",

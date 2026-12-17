@@ -1,3 +1,4 @@
+import { isPrivateDraft, roomKey } from "@workspace/shared/admissions";
 import { admissionsChannelNames } from "@workspace/shared/slack/channels";
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
@@ -12,7 +13,9 @@ import {
 	assertNoScheduleConflicts,
 	MAX_APPLICATIONS,
 	MAX_ROUNDS,
-	validatePeriodWindow, validateRoom,
+	validateInterviewHours,
+	validatePeriodWindow,
+	validateRoom,
 	validateSettings,
 } from "./rules";
 import { interviewerSelection } from "./schema";
@@ -20,7 +23,9 @@ import { interviewerSelection } from "./schema";
 const settings = schema
 	.doc("admissionPeriods")
 	.pick(
-		"applicationStartAt", "applicationEndAt","duration",
+		"applicationStartAt",
+		"applicationEndAt",
+		"duration",
 		"buffer",
 		"breakEvery",
 		"breakMinutes",
@@ -37,6 +42,77 @@ function requireRevision(period: Doc<"admissionPeriods">, revision: number) {
 		throw new ConvexError("Opptaket er endret av noen andre. Oppdater siden og prøv igjen.");
 }
 
+type Period = Doc<"admissionPeriods">;
+function checkApplicationDates(period: Period, next: Period) {
+	if (
+		period.applicationStartAt !== next.applicationStartAt ||
+		period.applicationEndAt !== next.applicationEndAt
+	) {
+		const now = Date.now();
+		validatePeriodWindow(next, now);
+		if (period.applicationEndAt <= now || next.applicationEndAt <= now)
+			throw new ConvexError("Søknadsfristen må endres før den utløper og ligge frem i tid.");
+		if (period.applicationStartAt !== next.applicationStartAt) {
+			if (period.applicationStartAt <= now || next.applicationStartAt < now)
+				throw new ConvexError("Åpningstiden kan bare endres før opptaket åpner.");
+			if (
+				admissionsChannelNames(period.applicationStartAt, period._id).name !==
+				admissionsChannelNames(next.applicationStartAt, period._id).name
+			)
+				throw new ConvexError("Velg en åpningsdato i samme semester som opptaket.");
+		}
+	}
+}
+function checkUpcomingInterviews(
+	period: Period,
+	next: Period,
+	upcoming: Doc<"admissionInterviews">[],
+) {
+	if (
+		upcoming.length &&
+		(next.duration !== period.duration ||
+			next.breakEvery !== period.breakEvery ||
+			next.breakMinutes !== period.breakMinutes ||
+			next.dayStart !== period.dayStart ||
+			next.dayEnd !== period.dayEnd ||
+			next.lunch !== period.lunch)
+	)
+		throw new ConvexError(
+			"Endringen påvirker planlagte intervjuer. Fjern utkastene eller flytt intervjuene først.",
+		);
+	if (next.buffer !== period.buffer) {
+		for (const row of upcoming) validateInterviewHours(row.startAt, next);
+		assertNoScheduleConflicts(upcoming, next.buffer);
+	}
+
+	const rooms = new Set([next.room, ...(next.additionalRooms ?? [])].map((room) => roomKey(room)));
+	if (
+		upcoming.some(
+			(row) =>
+				row.publishedAt === undefined && row.manualRoom === false && !rooms.has(roomKey(row.room)),
+		)
+	)
+		throw new ConvexError(
+			"Rommet brukes i et utkast. Bytt rom i planen eller fjern utkastene først.",
+		);
+}
+export const discardDrafts = mutation({
+	args: { periodId: v.id("admissionPeriods"), expectedRevision: v.number() },
+	handler: async (ctx, { periodId, expectedRevision }) => {
+		const period = await requireMutablePeriod(ctx, periodId);
+		requireRevision(period, expectedRevision);
+		const approved = await activePublishInterviewIds(ctx, periodId, true);
+		const interviews = await scheduledInterviews(ctx, periodId);
+		const drafts = interviews.filter((row) => isPrivateDraft(row, approved.has(row._id)));
+		if (!drafts.length) throw new ConvexError("Ingen upubliserte utkast å fjerne.");
+		await Promise.all(
+			drafts.map((row) =>
+				ctx.db.patch(row._id, { status: "discarded", revision: row.revision + 1 }),
+			),
+		);
+		await ctx.db.patch(periodId, { revision: period.revision + 1 });
+	},
+});
 export const updateSettings = mutation({
 	args: {
 		periodId: v.id("admissionPeriods"),
@@ -49,16 +125,10 @@ export const updateSettings = mutation({
 		requireRevision(period, args.expectedRevision);
 		const next = { ...period, ...args.settings };
 		validateSettings(next);
-		if(period.applicationStartAt!==next.applicationStartAt || period.applicationEndAt!==next.applicationEndAt) {
-			const now=Date.now();
-			validatePeriodWindow(next,now);
-			if(period.applicationEndAt<=now || next.applicationEndAt<=now) throw new ConvexError("Søknadsfristen må endres før den utløper og ligge frem i tid.");
-			if(period.applicationStartAt!==next.applicationStartAt) {
-				if(period.applicationStartAt<=now || next.applicationStartAt<now) throw new ConvexError("Åpningstiden kan bare endres før opptaket åpner.");
-				if(admissionsChannelNames(period.applicationStartAt, period._id).name !== admissionsChannelNames(next.applicationStartAt,period._id).name)
-				throw new ConvexError("Velg en åpningsdato i samme semester som opptaket.");
-			}
-		}
+		checkApplicationDates(period, next);
+		const upcoming = (await scheduledInterviews(ctx, period._id)).filter(
+			(row) => row.endAt > Date.now(),
+		);
 		const { interviewers } = args;
 		let membershipChanged = false;
 		if (interviewers) {
@@ -75,24 +145,10 @@ export const updateSettings = mutation({
 			membershipChanged =
 				nextInterviewerIds.size !== period.interviewers.length ||
 				period.interviewers.some((person) => !nextInterviewerIds.has(person.userId));
-			const removedInterviewerIds = new Set(
-				period.interviewers
-					.filter((person) => !nextInterviewerIds.has(person.userId))
-					.map((person) => person.userId),
-			);
-			if (removedInterviewerIds.size) {
-				const scheduled = await scheduledInterviews(ctx, period._id, MAX_APPLICATIONS + 1);
-				if (
-					scheduled.some(
-						(interview) =>
-							interview.endAt > Date.now() &&
-							interview.interviewerIds.some((id) => removedInterviewerIds.has(id)),
-					)
-				)
-					throw new ConvexError(
-						"Intervjuere kan ikke fjernes når de er tildelt publiserte intervjuer eller utkast. Flytt intervjuene først.",
-					);
-			}
+			if (upcoming.some((row) => row.interviewerIds.some((id) => !nextInterviewerIds.has(id))))
+				throw new ConvexError(
+					"Intervjuere kan ikke fjernes når de er tildelt publiserte intervjuer eller utkast. Flytt intervjuene først.",
+				);
 		}
 		const changes = {
 			...args.settings,
@@ -111,10 +167,8 @@ export const updateSettings = mutation({
 			)
 		)
 			return;
-		const upcoming=(await scheduledInterviews(ctx,period._id)).filter(interview=>interview.endAt>Date.now());
-		if (upcoming.length && (next.duration!==period.duration || next.breakEvery!==period.breakEvery || next.breakMinutes!==period.breakMinutes || next.dayStart!==period.dayStart || next.dayEnd!==period.dayEnd || next.lunch!==period.lunch))
-			throw new ConvexError("Endringen påvirker planlagte intervjuer. Fjern utkastene eller flytt intervjuene først.");
-		if(next.buffer!==period.buffer) assertNoScheduleConflicts(upcoming,next.buffer);
+
+		checkUpcomingInterviews(period, next, upcoming);
 		const revision = period.revision + 1;
 		await ctx.db.patch(period._id, {
 			...changes,

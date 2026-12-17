@@ -579,7 +579,10 @@ it("purges sensitive history and applicant identity on close", async () => {
 	await expect(
 		t.run((ctx) => ctx.db.query("admissionApplications").collect()),
 	).resolves.toHaveLength(0);
-	await expect(t.run((ctx) => ctx.db.get(periodId))).resolves.toMatchObject({deletedAt:expect.any(Number),roundHistory:[]});
+	await expect(t.run((ctx) => ctx.db.get(periodId))).resolves.toMatchObject({
+		deletedAt: expect.any(Number),
+		roundHistory: [],
+	});
 });
 
 it("returns a safe reactive applicant context across the application lifecycle", async () => {
@@ -603,7 +606,7 @@ it("returns a safe reactive applicant context across the application lifecycle",
 	for (const status of ["draft", "published"] as const) {
 		await t.run((ctx) => ctx.db.patch(periodId, { status }));
 		expect(await student.query(api.admissions.queries.applicationContext, { now })).toMatchObject({
-			isOpen: status==="published",
+			isOpen: status === "published",
 		});
 	}
 	await t.run((ctx) => ctx.db.patch(periodId, { status: "closing" }));

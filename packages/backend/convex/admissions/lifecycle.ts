@@ -91,12 +91,17 @@ export async function purgeBatch(ctx: MutationCtx, periodId: Id<"admissionPeriod
 			return false;
 		}
 	}
-	await ctx.db.patch(periodId, {deletedAt: Date.now(), hidden:true, roundHistory:[], slackManagedMemberIds:undefined});
+	await ctx.db.patch(periodId, {
+		deletedAt: Date.now(),
+		hidden: true,
+		roundHistory: [],
+		slackManagedMemberIds: undefined,
+	});
 	return true;
 }
 
 export async function finishClose(ctx: MutationCtx, period: Doc<"admissionPeriods">) {
-	if(period.deletedAt!==undefined)return true;
+	if (period.deletedAt !== undefined) return true;
 	const jobs = await listOperations(ctx, period._id, true);
 	const expired = Date.now() >= period.retentionAt;
 	const cleanup = new Set(["cancel_interview", "publish", "offer_declined", "archive_channel"]);

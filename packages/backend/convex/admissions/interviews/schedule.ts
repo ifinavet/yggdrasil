@@ -35,7 +35,10 @@ export const scheduleContext = internalQuery({
 		const candidates = applications.filter(awaitingInterview).map((application) => ({
 			applicationId: application._id,
 			availability: application.availability,
-			existingInterview: allInterviews.find((row) => row.applicationId === application._id) ?? null,
+			existingInterview:
+				allInterviews.find(
+					(row) => row.applicationId === application._id && row.status !== "discarded",
+				) ?? null,
 		}));
 		const interviewers = await Promise.all(
 			period.interviewers.map(async (selection) => {

@@ -26,21 +26,22 @@ test("creates a period and exposes calendar provider configuration errors", asyn
 	);
 	await page.getByRole("button", { name: "Start opptak" }).click();
 	const settings = page.getByRole("dialog", { name: "Start opptak" });
-	await settings.getByLabel("Navn", { exact: true }).fill("Høst 2026");
-	for (const [key, label] of [
-		["applicationStartAt", "Søknader åpner"],
-		["applicationEndAt", "Søknadsfrist"],
-		["interviewStartAt", "Første intervjudag"],
-		["interviewEndAt", "Siste intervjudag"],
-		["retentionAt", "Slett opplysningene"],
+	if (!fixture) throw new Error("Missing intake dates");
+	for (const [key, date] of [
+		["applicationStart", Date.now()],
+		["applicationEnd", fixture.period.applicationEndAt],
+		["interviewStart", fixture.period.interviewStartAt],
+		["interviewEnd", fixture.period.interviewEndAt],
 	] as const) {
-		await settings
-			.getByLabel(label, { exact: true })
-			.fill(formatOsloDate(fixture?.period[key] ?? 0, "yyyy-MM-dd'T'HH:mm"));
+		await settings.locator(`#${key}`).click();
+		const day = formatOsloDate(date, "yyyy-MM-dd");
+		if (day.slice(0, 7) !== formatOsloDate(Date.now(), "yyyy-MM"))
+			await page.getByRole("button", { name: /next month|neste måned/i }).click();
+		await page.locator(`td[data-day="${day}"] button`).click();
+		await expect(page.getByRole("grid")).toHaveCount(0);
 	}
 	await settings.getByRole("combobox", { name: "Intervjuere", exact: true }).click();
-	await page.getByRole("option", { name: "Kristin Berg", exact: true }).click();
-	await page.getByRole("option", { name: "Daniel Holm", exact: true }).click();
+	await page.getByRole("option", { name: "Aksel Nilsen", exact: true }).click();
 	await page.keyboard.press("Escape");
 	await captureScreenshot(page, "board", "live-12-create.png", settings);
 	await settings.getByRole("button", { name: "Start opptak", exact: true }).click();

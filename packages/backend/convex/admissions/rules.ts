@@ -9,8 +9,12 @@ export const MAX_ROUNDS = 20;
 export const DAY_MS = 24 * 60 * 60 * 1000;
 export const RETENTION_DAYS = 60;
 
-export function acceptsApplications(period: Doc<"admissionPeriods">,now:number) {
-	return (period.status==="open" || period.status==="published") && period.applicationStartAt<=now && now<=period.applicationEndAt;
+export function acceptsApplications(period: Doc<"admissionPeriods">, now: number) {
+	return (
+		(period.status === "open" || period.status === "published") &&
+		period.applicationStartAt <= now &&
+		now <= period.applicationEndAt
+	);
 }
 
 export function periodRetentionAt(interviewEndAt: number) {
@@ -97,12 +101,7 @@ export function validateRoom(room: string) {
 	if (!room.trim() || room.length > 100) throw new ConvexError("Velg et gyldig intervjuerom.");
 }
 
-export function validateInterviewWindow(
-	startAt: number,
-	period: Doc<"admissionPeriods">,
-	app: Doc<"admissionApplications">,
-	confirmedOutsideForm = false,
-) {
+export function validateInterviewHours(startAt: number, period: Doc<"admissionPeriods">) {
 	if (
 		startAt < period.interviewStartAt ||
 		startAt + period.duration * 60000 > period.interviewEndAt
@@ -116,6 +115,16 @@ export function validateInterviewWindow(
 		throw new ConvexError("Intervjutiden kolliderer med lunsjpausen.");
 	if (period.breaks.some((pause) => overlaps(pause, meeting)))
 		throw new ConvexError("Intervjutiden kolliderer med en pause.");
+	return window;
+}
+
+export function validateInterviewWindow(
+	startAt: number,
+	period: Doc<"admissionPeriods">,
+	app: Doc<"admissionApplications">,
+	confirmedOutsideForm = false,
+) {
+	const window = validateInterviewHours(startAt, period);
 	if (
 		app.status !== "submitted" ||
 		(!coversWindow(app.availability, window) && !confirmedOutsideForm)

@@ -45,7 +45,7 @@ const roundSnapshot = v.object({
 
 export const admissionsSchema = {
 	admissionPeriods: defineTable({
-		deletedAt:v.optional(v.number()),
+		deletedAt: v.optional(v.number()),
 		title: v.string(),
 		applicationStartAt: v.number(),
 		applicationEndAt: v.number(),
@@ -127,7 +127,7 @@ export const admissionsSchema = {
 		calendarOwnerId: v.optional(v.id("users")),
 		publishedAt: v.optional(v.number()),
 		candidateConfirmedOutsideForm: v.optional(v.boolean()),
-		status: oneOf(["scheduled", "cancelled"]),
+		status: oneOf(["scheduled", "cancelled", "discarded"]),
 		revision: v.number(),
 	})
 		.index("by_applicationId", ["applicationId"])

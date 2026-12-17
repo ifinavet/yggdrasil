@@ -74,7 +74,7 @@ it("alerts #system and purges expired data after cleanup exhausts its retries", 
 	await finishOperation(t, "archive-exhausted", "Slack unavailable");
 	const period = await t.run((ctx) => ctx.db.get(periodId));
 	const alerts = await t.run((ctx) => ctx.db.query("slackSystemDeliveries").collect());
-	expect(period).toBeNull();
+	expect(period).toMatchObject({ deletedAt: expect.any(Number), roundHistory: [] });
 	expect(alerts).toHaveLength(1);
 	expect(alerts[0]?.text).toContain("Admissions integration retry limit reached");
 	expect(alerts[0]?.text).toContain("Høst 2026");
