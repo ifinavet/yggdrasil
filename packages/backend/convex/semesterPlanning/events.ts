@@ -7,10 +7,11 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { internalRoles, userHasRole } from "../auth/accessRights";
 import { insertEventWithOrganizers, setEventOrganizers } from "../events/helper";
+import { patchEventTrackingChanges } from "../events/history";
 import { syncFeedbackCampaign } from "../feedback/delivery/campaigns";
 import { cancelInvoice, scheduleInvoice } from "../invoicing/schedule";
-import { productOf } from "../products/helpers";
-import { snapshotOf } from "../products/sales";
+import { findProduct } from "../products/helpers";
+import { toProductSnapshot } from "../products/sales";
 import { type Actor, logApplicationActivity, requireAssignableDate } from "./applicationLifecycle";
 import {
 	applicationTeam,
@@ -148,11 +149,11 @@ export async function ensureDraftEvent(
 	const helperUserIds = application.helperUserIds ?? [];
 	await requireValidHelpers(ctx, helperUserIds);
 
-	const product = await productOf(ctx, application);
+	const product = await findProduct(ctx, application);
 	const eventId = await insertEventWithOrganizers(
 		ctx,
 		{
-			...(product ? { product: snapshotOf(product) } : {}),
+			...(product ? { product: toProductSnapshot(product) } : {}),
 			title: EVENT_TEXT_PLACEHOLDER,
 			teaser: PLACEHOLDER,
 			description: PLACEHOLDER,
@@ -267,10 +268,15 @@ export async function moveApplicationWithEvent(
 	actor: Actor,
 ): Promise<void> {
 	const eventStart = osloDateTimeToEpoch(date, formatOsloDate(event.eventStart, "HH:mm"));
-	await ctx.db.patch(event._id, {
-		eventStart,
-		registrationOpens: Math.min(event.registrationOpens, eventStart),
-	});
+	await patchEventTrackingChanges(
+		ctx,
+		event,
+		{
+			eventStart,
+			registrationOpens: Math.min(event.registrationOpens, eventStart),
+		},
+		actor.type === "internal" ? actor.userId : undefined,
+	);
 	await syncFeedbackCampaign(ctx, event._id);
 	await recordNewEventDate(ctx, application, event, eventStart, actor);
 }

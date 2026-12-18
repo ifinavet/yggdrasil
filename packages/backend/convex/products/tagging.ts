@@ -3,14 +3,14 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query } from "../_generated/server";
 import { adminRoles, requireRole } from "../auth/accessRights";
 import { eventsInSemester } from "../events/helper";
-import { oneOf } from "../lib/validators";
+import { literalUnion } from "../lib/validators";
 import { recordChange } from "./helpers";
 import { eventProductFields } from "./sales";
 
 export const MAX_TAGGED_PER_BATCH = 200;
 
 export const eventsForTagging = query({
-	args: { semester: oneOf(EVENT_SEMESTERS), year: v.number() },
+	args: { semester: literalUnion(EVENT_SEMESTERS), year: v.number() },
 	handler: async (ctx, { semester, year }) => {
 		await requireRole(ctx, adminRoles);
 		const events = await eventsInSemester(ctx, semester, year);

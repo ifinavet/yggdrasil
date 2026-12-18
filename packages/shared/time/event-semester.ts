@@ -2,10 +2,15 @@ import { TZDate } from "@date-fns/tz";
 import { format } from "date-fns";
 import { nb } from "date-fns/locale";
 import { AUTUMN_FIRST_MONTH, DATE_PATTERNS, OSLO_TIME_ZONE } from "./constants";
-import { osloToday } from "./semester";
+import { osloToday, type SemesterTerm } from "./semester";
 
 export const EVENT_SEMESTERS = ["vår", "høst"] as const;
 export type EventSemester = (typeof EVENT_SEMESTERS)[number];
+
+export const TERM_BY_SEMESTER: Record<EventSemester, SemesterTerm> = {
+	vår: "spring",
+	høst: "autumn",
+};
 
 export const EVENT_SEMESTER_LABELS: Record<EventSemester, string> = {
 	vår: "Vår",

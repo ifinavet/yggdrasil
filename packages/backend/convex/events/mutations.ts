@@ -14,6 +14,7 @@ import { eventProductFields } from "../products/sales";
 import { syncApplicationWithEvent } from "../semesterPlanning/events";
 import { requireFoodItem } from "./food";
 import { eventSlug, insertEventWithOrganizers, setEventOrganizers } from "./helper";
+import { patchEventTrackingChanges } from "./history";
 import { makeStatusPending } from "./registrations/mutations";
 import { editableEventFields, organizerRoleValidator } from "./schema";
 import { queueEventNotification } from "./slack/state";
@@ -115,25 +116,30 @@ export const update = mutation({
 		const slug = event.slug || eventSlug(title, eventStart);
 
 		// Update the event details
-		await ctx.db.patch(eventId, {
-			title,
-			teaser,
-			description,
-			eventStart,
-			registrationOpens,
-			participationLimit,
-			location,
-			foodItem,
-			foodGuessed: undefined,
-			language,
-			ageRestriction,
-			externalEvent,
-			externalUrl,
-			hostingCompany,
-			published,
-			slug,
-			...(await eventProductFields(ctx, productId, event)),
-		});
+		await patchEventTrackingChanges(
+			ctx,
+			event,
+			{
+				title,
+				teaser,
+				description,
+				eventStart,
+				registrationOpens,
+				participationLimit,
+				location,
+				foodItem,
+				foodGuessed: undefined,
+				language,
+				ageRestriction,
+				externalEvent,
+				externalUrl,
+				hostingCompany,
+				published,
+				slug,
+				...(await eventProductFields(ctx, productId, event)),
+			},
+			user._id,
+		);
 		if (event.registrationOpens !== registrationOpens || (!event.published && published)) {
 			await scheduleRegistrationOpenAlert(ctx, {
 				_id: eventId,

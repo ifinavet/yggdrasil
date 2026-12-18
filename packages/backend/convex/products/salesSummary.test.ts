@@ -3,6 +3,7 @@ import {
 	companyActivity,
 	companyHistories,
 	countedSales,
+	datedListingSales,
 	isJobListingSale,
 	jobListingSales,
 	lapsedCompanies,
@@ -137,6 +138,22 @@ describe("jobListingSales", () => {
 				guessed: false,
 				soldAt: 3000,
 			},
+		]);
+	});
+
+	it("keeps each listing's own date and the volume price it added", () => {
+		const sales = datedListingSales(
+			[
+				{ ...listing, soldAt: 2000 },
+				{ ...listing, soldAt: 1000 },
+			],
+			product,
+		);
+		expect(
+			sales.map(({ soldAt, quantity, revenueOre }) => ({ soldAt, quantity, revenueOre })),
+		).toEqual([
+			{ soldAt: 1000, quantity: 1, revenueOre: 300_000 },
+			{ soldAt: 2000, quantity: 1, revenueOre: 250_000 },
 		]);
 	});
 
