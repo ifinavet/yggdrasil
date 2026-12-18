@@ -44,5 +44,5 @@ it("an old confirmation cannot cancel a new interview", async () => {
 			periodId,
 			force: true,
 		}),
-	).rejects.toThrow("Antallet er endret");
+	).rejects.toThrow("Antallet er endret. Last inn siden på nytt");
 });
