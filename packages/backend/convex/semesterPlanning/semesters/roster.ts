@@ -2,7 +2,7 @@ import { osloToday } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internal } from "../../_generated/api";
 import { internalMutation } from "../../_generated/server";
-import { withStudyYear } from "../../engagement/audience";
+import { addStudyYear } from "../../engagement/audience";
 import { GRADUATE_WINDOW_MS } from "../../engagement/queries";
 
 const ROSTER_BATCH = 500;
@@ -50,7 +50,7 @@ export const writeRosterBatch = internalMutation({
 				student.graduatedAt === undefined || student.graduatedAt > now - GRADUATE_WINDOW_MS,
 		);
 		await Promise.all(
-			withStudyYear(active, now).map(async (student) => {
+			addStudyYear(active, now).map(async (student) => {
 				const existing = await ctx.db
 					.query("semesterStudentRosters")
 					.withIndex("by_semesterId_and_studentId", (q) =>
