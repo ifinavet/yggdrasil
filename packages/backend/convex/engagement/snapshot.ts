@@ -156,7 +156,7 @@ export async function liveStateOf(ctx: QueryCtx, event: Doc<"events">, now: numb
 	};
 }
 
-export async function snapshotOf(
+export async function toProductSnapshot(
 	ctx: QueryCtx,
 	event: Doc<"events">,
 	now: number,

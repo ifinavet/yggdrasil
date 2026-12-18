@@ -10,8 +10,8 @@ import { insertEventWithOrganizers, setEventOrganizers } from "../events/helper"
 import { patchEventTrackingChanges } from "../events/history";
 import { syncFeedbackCampaign } from "../feedback/delivery/campaigns";
 import { cancelInvoice, scheduleInvoice } from "../invoicing/schedule";
-import { productOf } from "../products/helpers";
-import { snapshotOf } from "../products/sales";
+import { findProduct } from "../products/helpers";
+import { toProductSnapshot } from "../products/sales";
 import { type Actor, logApplicationActivity, requireAssignableDate } from "./applicationLifecycle";
 import {
 	applicationTeam,
@@ -135,11 +135,11 @@ export async function ensureDraftEvent(
 	const helperUserIds = application.helperUserIds ?? [];
 	await requireValidHelpers(ctx, helperUserIds);
 
-	const product = await productOf(ctx, application);
+	const product = await findProduct(ctx, application);
 	const eventId = await insertEventWithOrganizers(
 		ctx,
 		{
-			...(product ? { product: snapshotOf(product) } : {}),
+			...(product ? { product: toProductSnapshot(product) } : {}),
 			title: EVENT_TEXT_PLACEHOLDER,
 			teaser: PLACEHOLDER,
 			description: PLACEHOLDER,

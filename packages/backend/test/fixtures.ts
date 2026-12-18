@@ -203,7 +203,7 @@ export async function insertOrganizer(
 	return await t.run((ctx) => ctx.db.insert("eventOrganizers", { eventId, userId, role }));
 }
 
-export async function setupEventWithOneOfEachStatus(overrides: EventOverrides = {}) {
+export async function setupEventWithStatuses(overrides: EventOverrides = {}) {
 	const { t, companyId } = await setup();
 	const now = Date.now();
 	const eventId = await insertEvent(t, companyId, overrides);
@@ -225,7 +225,7 @@ export async function registrationById(
 	return await t.run((ctx) => ctx.db.get(registrationId));
 }
 
-export async function statusOf(
+export async function getRegistrationStatus(
 	t: TestBackend,
 	registrationId: Id<"registrations">,
 ): Promise<Doc<"registrations">["status"] | null> {
@@ -309,10 +309,10 @@ export async function totalPointsFor(t: TestBackend, studentId: Id<"students">):
 
 export async function pointEmailsAfterDelay(t: TestBackend) {
 	await t.finishAllScheduledFunctions(vi.runAllTimers);
-	return scheduledRecipientsOf(t, "sendGottenPointsEmail");
+	return listScheduledRecipients(t, "sendGottenPointsEmail");
 }
 
-export async function scheduledRecipientsOf(
+export async function listScheduledRecipients(
 	t: TestBackend,
 	emailFunctionName: string,
 ): Promise<string[]> {

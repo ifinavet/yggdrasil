@@ -11,7 +11,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { type QueryCtx, query } from "../_generated/server";
 import { internalRoles, requireRole } from "../auth/accessRights";
-import { organizerRoleLoader, organizerRoleOf } from "../events/helper";
+import { findOrganizerRole, organizerRoleLoader } from "../events/helper";
 import { companyLoader, companyWithLogo, eventSemesterValidator } from "../events/queries";
 import {
 	REMINDER_KINDS,
@@ -39,7 +39,7 @@ import {
 	MAX_REGISTRATIONS_PER_EVENT,
 	MIN_FORECAST_EVENTS,
 	pastCurvesBefore,
-	snapshotOf,
+	toProductSnapshot,
 	upcomingEvents,
 } from "./snapshot";
 import { countsOf, eventStatsAt, statsRowsBetween } from "./stats";
@@ -67,7 +67,7 @@ export const upcoming = query({
 					title: event.title,
 					companyName: company.name,
 					companyLogoUrl: company.logoUrl,
-					myRole: await organizerRoleOf(ctx, event._id, user._id),
+					myRole: await findOrganizerRole(ctx, event._id, user._id),
 					eventStart: event.eventStart,
 					registrationOpens: event.registrationOpens,
 					participationLimit: event.participationLimit,
@@ -259,7 +259,7 @@ export const paceCurve = query({
 		await requireRole(ctx, internalRoles);
 		const event = await ctx.db.get(eventId);
 		if (!event) return null;
-		const snapshot = await snapshotOf(
+		const snapshot = await toProductSnapshot(
 			ctx,
 			event,
 			now,
