@@ -6,17 +6,17 @@ import type { Id } from "../_generated/dataModel";
 import { type QueryCtx, query } from "../_generated/server";
 import { internalRoles, requireRole } from "../auth/accessRights";
 import { companyWithLogo, eventSemesterValidator } from "../events/queries";
-import { audienceOf, uniqueStudents } from "./audience";
+import { buildAudience, uniqueStudents } from "./audience";
 import {
-	averageOf,
+	averageMetrics,
 	byCompany,
 	type CompanyEvent,
-	comparisonOf,
-	metricsOf,
+	compareMetrics,
+	computeMetrics,
+	getRegistrants,
 	pickMetrics,
-	registrantsOf,
-	sumOf,
-	tallyOf,
+	sumBy,
+	tallyCounts,
 } from "./companyMetrics";
 import {
 	lateUnregistrationsOf,
@@ -50,10 +50,10 @@ async function eventFeedback(ctx: QueryCtx, eventId: Id<"events">) {
 	return totals.length === 0
 		? null
 		: {
-				ratingSum: sumOf(totals, ({ ratingSum }) => ratingSum),
-				ratings: sumOf(totals, ({ ratings }) => ratings),
-				wantToWork: sumOf(totals, ({ wantToWork }) => wantToWork),
-				employmentAnswers: sumOf(totals, ({ employmentAnswers }) => employmentAnswers),
+				ratingSum: sumBy(totals, ({ ratingSum }) => ratingSum),
+				ratings: sumBy(totals, ({ ratings }) => ratings),
+				wantToWork: sumBy(totals, ({ wantToWork }) => wantToWork),
+				employmentAnswers: sumBy(totals, ({ employmentAnswers }) => employmentAnswers),
 			};
 }
 
@@ -85,12 +85,12 @@ async function earlierRegistrants(ctx: QueryCtx, companyId: Id<"companies">, key
 }
 
 function returningIn(companyEvent: CompanyEvent, earlier: Set<Id<"users">>) {
-	return registrantsOf(companyEvent).filter((userId) => earlier.has(userId)).length;
+	return getRegistrants(companyEvent).filter((userId) => earlier.has(userId)).length;
 }
 
 function registrantRows(events: readonly CompanyEvent[]) {
 	return events.flatMap((companyEvent) =>
-		registrantsOf(companyEvent).map((userId) => ({ userId })),
+		getRegistrants(companyEvent).map((userId) => ({ userId })),
 	);
 }
 
@@ -129,9 +129,9 @@ async function companyRows(ctx: QueryCtx, events: readonly CompanyEvent[], now: 
 			companyId,
 			...(await companyWithLogo(ctx, companyId)),
 			events: companyEvents.length,
-			registered: sumOf(companyEvents, (companyEvent) => tallyOf(companyEvent).registered),
-			seats: sumOf(companyEvents, ({ event }) => event.participationLimit),
-			...metricsOf(companyEvents, now),
+			registered: sumBy(companyEvents, (companyEvent) => tallyCounts(companyEvent).registered),
+			seats: sumBy(companyEvents, ({ event }) => event.participationLimit),
+			...computeMetrics(companyEvents, now),
 		})),
 	);
 	return rows.sort((a, b) => (b.demand ?? 0) - (a.demand ?? 0));
@@ -180,11 +180,11 @@ async function companyDetail(
 	const bedpresStudents = uniqueStudents(await studentsOf(registrantRows(events)));
 	return {
 		...(await companyWithLogo(ctx, companyId)),
-		comparison: comparisonOf(
-			metricsOf(companyEvents, now),
-			[...grouped.values()].map((group) => metricsOf(group, now)),
+		comparison: compareMetrics(
+			computeMetrics(companyEvents, now),
+			[...grouped.values()].map((group) => computeMetrics(group, now)),
 		),
-		audience: audienceOf(await studentsOf(registrantRows(companyEvents)), bedpresStudents),
+		audience: buildAudience(await studentsOf(registrantRows(companyEvents)), bedpresStudents),
 		events: await Promise.all(
 			companyEvents
 				.filter(({ event }) => event.eventStart <= now)
@@ -216,9 +216,11 @@ async function semesterMetrics(
 	const companyEvents = grouped.get(companyId);
 	return {
 		...key,
-		company: companyEvents ? pickMetrics(metricsOf(companyEvents, cutoff), TREND_METRICS) : null,
+		company: companyEvents
+			? pickMetrics(computeMetrics(companyEvents, cutoff), TREND_METRICS)
+			: null,
 		average: pickMetrics(
-			averageOf([...grouped.values()].map((group) => metricsOf(group, cutoff))),
+			averageMetrics([...grouped.values()].map((group) => computeMetrics(group, cutoff))),
 			TREND_METRICS,
 		),
 	};
