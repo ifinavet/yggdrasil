@@ -21,10 +21,6 @@ export async function softDeletePoints(
 	);
 }
 
-/**
- * Marks a registration's expired penalties as corrected, so insight stops counting a penalty
- * whose attendance changed after it expired. The points stay removed.
- */
 export async function reviseExpiredPoints(
 	ctx: MutationCtx,
 	registrationId: Id<"registrations">,
@@ -133,7 +129,7 @@ export const remove = mutation({
 const EXPIRY_BATCH = 500;
 
 /**
- * Soft deletes active points records older than roughly six months, one batch per run.
+ * Soft deletes active points records older than roughly six months.
  *
  * @returns {null} - Returns null when the cleanup has completed.
  */

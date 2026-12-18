@@ -138,6 +138,38 @@ function useStripData(now: number) {
 	return useStableQuery(api.engagement.queries.upcoming, { now });
 }
 
+function AlertActions({
+	alert,
+	event,
+	onShowLog,
+}: Readonly<{
+	alert: EngagementAlert;
+	event: StripData["events"][number];
+	onShowLog?: (target: { eventId: Id<"events">; title: string }) => void;
+}>) {
+	const dismissAlert = useMutation(api.engagement.alerts.dismissAlert);
+	return (
+		<span className="inline-flex gap-3 group-focus-within/row:opacity-100 group-hover/row:opacity-100 [@media(hover:hover)]:opacity-0">
+			{alert.rule === "unregisterWave" && (
+				<button
+					type="button"
+					className="text-primary hover:underline"
+					onClick={() => onShowLog?.({ eventId: event._id, title: titleWithCompany(event) })}
+				>
+					Se avmeldinger
+				</button>
+			)}
+			<button
+				type="button"
+				className="text-primary hover:underline"
+				onClick={() => void dismissAlert({ alertId: alert._id })}
+			>
+				Avvis
+			</button>
+		</span>
+	);
+}
+
 function EventTable({
 	data,
 	now,
@@ -152,7 +184,6 @@ function EventTable({
 	onShowLog?: (target: { eventId: Id<"events">; title: string }) => void;
 }>) {
 	const tip = useTip();
-	const dismissAlert = useMutation(api.engagement.alerts.dismissAlert);
 	const alertsByEvent = new Map<Id<"events">, EngagementAlert[]>();
 	for (const alert of data.alerts) {
 		alertsByEvent.set(alert.eventId, [...(alertsByEvent.get(alert.eventId) ?? []), alert]);
@@ -174,6 +205,11 @@ function EventTable({
 										eventAlerts.map((alert) => (
 											<div key={alert._id} className="text-warning-surface-foreground text-[13px]">
 												{alertLabel(alert)}
+												{actions && (
+													<span className="ml-3 inline-flex">
+														<AlertActions alert={alert} event={event} onShowLog={onShowLog} />
+													</span>
+												)}
 											</div>
 										))}
 								</td>
@@ -203,29 +239,7 @@ function EventTable({
 													{alertLabel(alert)}
 												</span>
 												{actions && (
-													<span className="inline-flex gap-3 group-focus-within/row:opacity-100 group-hover/row:opacity-100 [@media(hover:hover)]:opacity-0">
-														{alert.rule === "unregisterWave" && (
-															<button
-																type="button"
-																className="text-primary hover:underline"
-																onClick={() =>
-																	onShowLog?.({
-																		eventId: event._id,
-																		title: titleWithCompany(event),
-																	})
-																}
-															>
-																Se avmeldinger
-															</button>
-														)}
-														<button
-															type="button"
-															className="text-primary hover:underline"
-															onClick={() => void dismissAlert({ alertId: alert._id })}
-														>
-															Avvis
-														</button>
-													</span>
+													<AlertActions alert={alert} event={event} onShowLog={onShowLog} />
 												)}
 											</span>
 										))}

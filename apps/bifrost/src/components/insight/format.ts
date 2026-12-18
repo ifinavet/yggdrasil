@@ -35,3 +35,8 @@ export function niceCeiling(value: number, step: number) {
 export function percentCeiling(values: readonly (number | null)[]) {
 	return Math.min(100, niceCeiling(Math.max(10, ...values.map((value) => value ?? 0)) + 5, 10));
 }
+
+export function ratingFloor(values: readonly (number | null)[]) {
+	const lowest = Math.min(3, ...values.filter((value): value is number => value !== null));
+	return Math.max(1, Math.floor(lowest));
+}

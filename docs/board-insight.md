@@ -19,13 +19,13 @@ Each number shows the selected semester, the same semester last year and a trend
 
 | Number | Definition | Source | History |
 | --- | --- | --- | --- |
-| Revenue ex. VAT | Product snapshot price of published events plus job listings, held and booked shown apart | `events.product`, `jobListings.product` | 10 semesters |
-| Next semester | Confirmed, offer out (`offer_sent`, `new_date_requested`) and applied, each priced at the product price | `companyApplications`, `products` | From spring 2027 |
+| Revenue ex. VAT | Product snapshot price of published events that have started plus job listings, held and booked shown apart. Events after now are not counted until they start | `events.product`, `jobListings.product` | 10 semesters |
+| Next semester | Confirmed and offer out (`offer_sent`, `new_date_requested`), each priced at the product price. Applications without an offer are not counted | `companyApplications`, `products` | From spring 2027 |
 | Paying companies | Distinct companies with revenue, and the share of last semester's payers who paid again | Sales per company | 10 semesters |
 | Applications per open date | Applications divided by `semesterDates` without `closedLabel` | `companyApplications`, `semesterDates` | From spring 2027 |
 | Fill | Sum of registered divided by sum of seats, held events | `eventStats` | All events |
 | Attendance | Sum of showed up divided by sum of registered, events with attendance recorded. Coverage shown beside it. | `eventStats` | All events |
-| Students reached | Unique registrants divided by active students, per cohort | `eventStats.registrants`, `students` | Today's population only |
+| Students reached | Unique registrants divided by active students, per cohort and study programme. Shown only for the open semester, so closed and all-semester scopes have no reach panel and no comparison with last year | `eventStats.registrants`, `students` | Today's population only |
 | Satisfaction | Pooled satisfaction and want-to-work from feedback reports | `feedbackReports` | Since feedback reports started |
 
 Ratios are pooled (sum over sum), never an unweighted mean of per-company ratios.
@@ -61,7 +61,7 @@ Insight is one page at `/insight`, open to every internal. A Semester select in 
 
 - Oppmøte shows attendance per semester, how early students got a seat, how they got it, the two-day reminder, week in the semester, product, kull, food and repeat no-shows.
 - Etterspørsel shows demand and fill per semester, unused seats and waitlists, with the same breakdowns.
-- Studenter shows distinct and returning students, reach per kull and study programme, and satisfaction with how students heard about events.
+- Studenter shows distinct and returning students, reach per kull and study programme for the open semester only, and satisfaction with how students heard about events.
 - Bedrifter lists the companies to contact before next semester with the reasons, maps revenue against demand, and has a table of every company with application status, revenue, listings, demand, attendance, satisfaction, interest in working there and last event. The outbound rules are in `packages/shared/insight/companies.ts`.
 - Inntekter shows revenue per semester excluding VAT by product, and the budget for next semester from confirmed applications, orders and pending offers on open dates.
 

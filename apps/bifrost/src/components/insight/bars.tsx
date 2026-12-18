@@ -200,21 +200,25 @@ export function barBreakdown(
 		color?: string;
 	},
 ): Breakdown | null {
-	if (rows.length === 0) return null;
+	const filtered = options.alwaysShowControls === true && options.controls !== undefined;
+	if (rows.length === 0 && !filtered) return null;
 	return {
 		key,
 		title,
-		body: (
-			<BarRows
-				rows={rows}
-				average={options.average}
-				averageName={options.averageName}
-				max={options.max}
-				what={options.what}
-				format={options.format}
-				color={options.color}
-			/>
-		),
+		body:
+			rows.length === 0 ? (
+				<p className="text-muted-foreground px-4 py-3 text-sm">Ingen arrangementer for valget</p>
+			) : (
+				<BarRows
+					rows={rows}
+					average={options.average}
+					averageName={options.averageName}
+					max={options.max}
+					what={options.what}
+					format={options.format}
+					color={options.color}
+				/>
+			),
 		table: (
 			<BarTable title={title} rows={rows} format={options.format} valueLabel={options.valueLabel} />
 		),

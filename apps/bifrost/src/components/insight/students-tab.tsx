@@ -15,7 +15,7 @@ import type { FunctionReturnType } from "convex/server";
 import { INSIGHT_LIGHT_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
 import { type Breakdown, Breakdowns, RowShell, Rows, Track } from "./bars";
 import { FilterSelect } from "./filter-select";
-import { formatRating, formatShare, niceCeiling, percentCeiling } from "./format";
+import { formatRating, formatShare, niceCeiling, percentCeiling, ratingFloor } from "./format";
 import { trendColumns, useInsight } from "./insight-context";
 import { DataTable } from "./insight-panel";
 import { useSeasonFilter } from "./season-filter";
@@ -451,6 +451,11 @@ function buildChannelBreakdown(
 	const channelLabels = [...now.counts.keys()]
 		.sort((a, b) => (now.counts.get(b) ?? 0) - (now.counts.get(a) ?? 0))
 		.slice(0, 8);
+	const channelShares = channelLabels.flatMap((label) => [
+		ratio(now.counts.get(label) ?? 0, now.answered) ?? 0,
+		ratio(before.counts.get(label) ?? 0, before.answered) ?? 0,
+	]);
+	const channelScale = Math.max(0.01, ...channelShares);
 	const nowName = scope === "all" ? "Siste fire semestre" : semesterName(scope);
 	const beforeName = scope === "all" ? "De fire før" : "Samme semester året før";
 	if (channelLabels.length === 0) return null;
@@ -488,8 +493,12 @@ function buildChannelBreakdown(
 							}
 						>
 							<div className="grid gap-[3px]">
-								<Track width={current * 2} height={8} />
-								<Track width={(earlier ?? 0) * 2} height={8} color={INSIGHT_LIGHT_COLOR} />
+								<Track width={current / channelScale} height={8} />
+								<Track
+									width={(earlier ?? 0) / channelScale}
+									height={8}
+									color={INSIGHT_LIGHT_COLOR}
+								/>
 							</div>
 						</RowShell>
 					);
@@ -632,7 +641,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 					<>
 						<TrendSvg
 							data={satisfaction}
-							min={3}
+							min={ratingFloor(satisfaction.series.flatMap(({ values }) => values))}
 							max={5}
 							format={formatRating}
 							selectedCode={scope === "all" ? null : semesterCode(scope)}

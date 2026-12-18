@@ -8,7 +8,7 @@ import { useIsPhone } from "./use-insight-params";
 export function useSeasonFilter() {
 	const { season, params } = useInsight();
 	const phone = useIsPhone();
-	if (phone) return { controls: undefined, alwaysShowControls: false };
+	if (phone && season === "all") return { controls: undefined, alwaysShowControls: false };
 	return {
 		alwaysShowControls: season !== "all",
 		controls: (

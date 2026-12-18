@@ -599,7 +599,7 @@ export const students = query({
 			reach: [...reach.values()]
 				.sort((a, b) => a.rank - b.rank)
 				.map(({ rank: _rank, ...entry }) => entry),
-			feedback: [...groupByCode(reports)].map(([code, list]) => ({
+			feedback: [...groupByCode([...reports].reverse())].map(([code, list]) => ({
 				code,
 				...summarizeFeedback(list),
 			})),
@@ -688,10 +688,12 @@ export const companies = query({
 				directory.findStudents(registrants.map((userId) => ({ userId }))),
 			),
 		);
+		const reachedByCompany = new Map<Id<"companies">, Set<string>>();
 		for (const [index, { event }] of openEvents.entries()) {
 			const students = studentsByEvent[index] ?? [];
 			const perProgram = programReach.get(event.hostingCompany) ?? new Map<string, number>();
-			const seen = new Set<string>();
+			const seen = reachedByCompany.get(event.hostingCompany) ?? new Set<string>();
+			reachedByCompany.set(event.hostingCompany, seen);
 			for (const student of students) {
 				if (seen.has(`${student.userId}`)) continue;
 				seen.add(`${student.userId}`);
@@ -956,21 +958,28 @@ async function budgetFor(ctx: QueryCtx, target: ReturnType<typeof nextSemester>)
 				(application) =>
 					application.status === "offer_sent" || application.status === "new_date_requested",
 			)
-			.map((application) =>
-				ctx.db
-					.query("companyApplicationOffers")
-					.withIndex("by_applicationId", (q) => q.eq("applicationId", application._id))
-					.take(MAX_OFFERS),
-			),
+			.map(async (application) => {
+				const [company, pending] = await Promise.all([
+					companyByOrg(application.orgNumber),
+					ctx.db
+						.query("companyApplicationOffers")
+						.withIndex("by_applicationId", (q) => q.eq("applicationId", application._id))
+						.take(MAX_OFFERS),
+				]);
+				return pending.map((offer) => ({ offer, sponsor: company?.mainSponsor === true }));
+			}),
 	);
 	const offers = await Promise.all(
 		offerLists
 			.flat()
 			.filter(
-				(offer) =>
+				({ offer }) =>
 					offer.status === "pending" && !taken.has(offer.date) && openDates.has(offer.date),
 			)
-			.map(async (offer) => ({ date: offer.date, priceOre: await productPrice(offer.productId) })),
+			.map(async ({ offer, sponsor }) => ({
+				date: offer.date,
+				priceOre: sponsor ? 0 : await productPrice(offer.productId),
+			})),
 	);
 	const orders = publishedOrders.filter(
 		(order) => (order.decidedAt ?? 0) >= start && (order.decidedAt ?? 0) < end,

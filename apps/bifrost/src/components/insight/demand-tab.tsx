@@ -102,7 +102,11 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 	const columns = trendColumns(semesters);
 	const demand = points.map((point) => point.value.demand);
 	const fill = points.map((point) => point.value.fill);
-	const range = axisRange(percentValues([...demand, ...fill]), { floor: 0, ceiling: 300 });
+	const percents = percentValues([...demand, ...fill]);
+	const range = axisRange(percents, {
+		floor: 0,
+		ceiling: Math.max(300, ...percents.map((value) => value ?? 0)),
+	});
 	const bases = points.map(({ value }) =>
 		value.events === 0 ? null : `${value.events} arrangementer`,
 	);

@@ -715,6 +715,99 @@ describe("insight queries", () => {
 	});
 });
 
+describe("insight feedback order", () => {
+	it("lists semesters oldest first", async () => {
+		const { t, admin, eventId } = await world();
+		const campaignId = await t.run((ctx) =>
+			ctx.db.insert("feedbackCampaigns", {
+				eventId,
+				status: "closed",
+				opensAt: START,
+				closesAt: START + 1,
+				generation: 1,
+			}),
+		);
+		await t.run(async (ctx) => {
+			for (const eventStart of [START, at("2026-03-10T16:00:00Z")]) {
+				await ctx.db.insert("feedbackReports", {
+					campaignId,
+					eventId,
+					eventTitle: "Bedpres",
+					eventStart,
+					companyName: "Testbedrift",
+					recipientEmail: "x@example.test",
+					status: "approved",
+					questions: [],
+					totalResponses: 0,
+					buildCursor: null,
+					revision: 1,
+					retentionAt: NOW,
+				});
+			}
+		});
+		const data = await admin.query(api.engagement.insight.students, { now: NOW });
+		expect(data.feedback.map((entry) => entry.code)).toEqual(["V26", "H26"]);
+	});
+});
+
+describe("insight sponsors and repeat reach", () => {
+	it("values a pending offer to the main sponsor at zero", async () => {
+		const { t, admin } = await world();
+		const semesterId = await insertSemester(t);
+		await t.run((ctx) => ctx.db.insert("semesterDates", { semesterId, date: "2027-02-02" }));
+		const productId = await getProductId(t, "regularEvent");
+		await t.run(async (ctx) => {
+			const [company] = await ctx.db.query("companies").take(1);
+			if (!company) throw new Error("missing company");
+			const { _id, _creationTime, ...fields } = company;
+			await ctx.db.insert("companies", { ...fields, orgNumber: 1, mainSponsor: true });
+		});
+		const applicationId = await insertApplication(t, semesterId, {
+			orgNumber: "1",
+			status: "offer_sent",
+		});
+		const sender = (await insertUser(t, "sender@example.test"))._id;
+		await t.run((ctx) =>
+			ctx.db.insert("companyApplicationOffers", {
+				productId,
+				maxStudents: 40,
+				linkToken: "t",
+				sentAt: NOW,
+				sentBy: sender,
+				applicationId,
+				date: "2027-02-02",
+				status: "pending",
+			}),
+		);
+		const { budget } = await admin.query(api.engagement.insight.revenue, { now: NOW });
+		expect(budget).toMatchObject({ offers: 1, offerLowOre: 0, offerHighOre: 0 });
+	});
+
+	it("counts a student once per company across its events", async () => {
+		const { t, companyId, admin, ada } = await world();
+		const second = await insertEvent(t, companyId, {
+			registrationOpens: OPENS,
+			eventStart: START + 7 * DAY_MS,
+			participationLimit: 2,
+		});
+		await t.run(async (ctx) => {
+			await ctx.db.insert("registrations", {
+				eventId: second,
+				userId: ada._id,
+				status: "registered",
+				registrationTime: OPENS + 1000,
+				attendanceStatus: "confirmed",
+			});
+			await refreshEventStats(ctx, second);
+		});
+		const { companies } = await admin.query(api.engagement.insight.companies, { now: NOW });
+		expect(companies.find((company) => company.companyId === companyId)?.reach).toEqual([
+			["Informatikk", 1],
+			["Data science", 1],
+		]);
+	});
+});
+
 describe("insight reads stored facts", () => {
 	it("reports the stored seat counts without rebuilding them from registrations", async () => {
 		const { t, companyId, admin } = await setupAdminAndEditor();

@@ -13,7 +13,7 @@ import {
 	useState,
 } from "react";
 
-type Anchor = { x: number; y: number; below: boolean };
+type Anchor = { x: number; above: number; below: number };
 type Shown = { content: ReactNode; anchor: Anchor };
 
 type TipApi = {
@@ -29,7 +29,7 @@ const GAP = 12;
 export function TipProvider({ children }: Readonly<{ children: ReactNode }>) {
 	const [shown, setShown] = useState<Shown | null>(null);
 	const box = useRef<HTMLDivElement>(null);
-	const [left, setLeft] = useState(0);
+	const [place, setPlace] = useState({ left: 0, top: 0, flipped: false });
 	const api = useMemo<TipApi>(
 		() => ({
 			show: (content, anchor) => setShown({ content, anchor }),
@@ -40,8 +40,13 @@ export function TipProvider({ children }: Readonly<{ children: ReactNode }>) {
 
 	useLayoutEffect(() => {
 		if (!shown || !box.current) return;
-		const width = box.current.offsetWidth;
-		setLeft(Math.max(EDGE, Math.min(window.innerWidth - width - EDGE, shown.anchor.x - width / 2)));
+		const { offsetWidth: width, offsetHeight: height } = box.current;
+		const flipped = shown.anchor.above - height < EDGE;
+		setPlace({
+			left: Math.max(EDGE, Math.min(window.innerWidth - width - EDGE, shown.anchor.x - width / 2)),
+			top: flipped ? shown.anchor.below : shown.anchor.above,
+			flipped,
+		});
 	}, [shown]);
 
 	return (
@@ -53,9 +58,9 @@ export function TipProvider({ children }: Readonly<{ children: ReactNode }>) {
 					role="tooltip"
 					className="bg-foreground text-background pointer-events-none fixed z-60 max-w-65 rounded-md px-2.5 py-2 text-[12.5px] leading-snug tabular-nums"
 					style={{
-						left,
-						top: shown.anchor.y,
-						transform: shown.anchor.below ? "none" : "translateY(-100%)",
+						left: place.left,
+						top: place.top,
+						transform: place.flipped ? "none" : "translateY(-100%)",
 					}}
 				>
 					{shown.content}
@@ -69,10 +74,7 @@ function tooltipAnchor(element: Element, pointer?: { x: number; y: number }): An
 	const box = element.getBoundingClientRect();
 	const x = pointer?.x ?? box.left + box.width / 2;
 	const y = pointer?.y ?? box.top;
-	const above = y - GAP;
-	return above < 48
-		? { x, y: (pointer?.y ?? box.bottom) + GAP + 4, below: true }
-		: { x, y: above, below: false };
+	return { x, above: y - GAP, below: (pointer?.y ?? box.bottom) + GAP + 4 };
 }
 
 export function useTip() {
