@@ -14,6 +14,7 @@ export const jobListingsSchema = {
 		deadline: v.number(),
 		publishedAt: v.optional(v.number()),
 		orderId: v.optional(v.id("jobListingOrders")),
+		// Total price of the originating order, repeated on every listing from that order.
 		orderPriceOre: v.optional(v.number()),
 		...soldProductFields,
 	})
