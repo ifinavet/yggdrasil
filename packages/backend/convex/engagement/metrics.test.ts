@@ -6,12 +6,12 @@ import {
 	activityWindowMs,
 	alignedCurve,
 	classify,
+	computeProgress,
 	demandCurve,
 	isWave,
 	type LogEntry,
 	medianCurve,
 	PACE_GRID,
-	progressOf,
 	projectFill,
 	recentUnregistrations,
 	seatDelta,
@@ -26,15 +26,15 @@ function linearCurve(finalFill: number) {
 	return PACE_GRID.map((progress) => finalFill * progress);
 }
 
-describe("progressOf", () => {
+describe("computeProgress", () => {
 	it("clamps progress to the registration window", () => {
-		expect(progressOf(TIMELINE, OPENS - DAY_MS)).toBe(0);
-		expect(progressOf(TIMELINE, OPENS + 5 * DAY_MS)).toBe(0.5);
-		expect(progressOf(TIMELINE, START + DAY_MS)).toBe(1);
+		expect(computeProgress(TIMELINE, OPENS - DAY_MS)).toBe(0);
+		expect(computeProgress(TIMELINE, OPENS + 5 * DAY_MS)).toBe(0.5);
+		expect(computeProgress(TIMELINE, START + DAY_MS)).toBe(1);
 	});
 
 	it("treats an empty window as finished", () => {
-		expect(progressOf({ registrationOpens: START, eventStart: START }, OPENS)).toBe(1);
+		expect(computeProgress({ registrationOpens: START, eventStart: START }, OPENS)).toBe(1);
 	});
 });
 

@@ -35,14 +35,14 @@ import {
 } from "./metrics";
 import { type AlertRule, isActiveRule } from "./schema";
 import {
-	liveStateOf,
+	buildSnapshot,
+	loadLiveState,
 	MAX_REGISTRATIONS_PER_EVENT,
 	MIN_FORECAST_EVENTS,
 	pastCurvesBefore,
-	toProductSnapshot,
 	upcomingEvents,
 } from "./snapshot";
-import { countsOf, eventStatsAt, statsRowsBetween } from "./stats";
+import { eventStatsAt, statsRowsBetween, toEventCounts } from "./stats";
 
 const UPCOMING_EVENTS = 30;
 const ACTIVE_ALERTS = 20;
@@ -57,11 +57,11 @@ export const upcoming = query({
 	args: { now: v.number() },
 	handler: async (ctx, { now }) => {
 		const user = await requireRole(ctx, internalRoles);
-		const companyOf = companyLoader(ctx);
+		const loadCompany = companyLoader(ctx);
 		const events = await Promise.all(
 			(await upcomingEvents(ctx, now, UPCOMING_EVENTS)).map(async (event) => {
-				const live = await liveStateOf(ctx, event, now);
-				const company = await companyOf(event.hostingCompany);
+				const live = await loadLiveState(ctx, event, now);
+				const company = await loadCompany(event.hostingCompany);
 				return {
 					_id: event._id,
 					title: event.title,
@@ -259,7 +259,7 @@ export const paceCurve = query({
 		await requireRole(ctx, internalRoles);
 		const event = await ctx.db.get(eventId);
 		if (!event) return null;
-		const snapshot = await toProductSnapshot(
+		const snapshot = await buildSnapshot(
 			ctx,
 			event,
 			now,
@@ -357,7 +357,7 @@ export async function semesterEvents(
 				: baselineStatsAt(ctx, event, now, baseline.cutoff, { ...baseline.rows, stored }));
 			return {
 				event,
-				counts: countsOf(stats),
+				counts: toEventCounts(stats),
 				registrants: stats.registrants,
 				filledAt: stats.filledAt,
 				lateUnregistrations: stats.lateUnregistrations,
@@ -475,11 +475,11 @@ export function studentLookup(ctx: QueryCtx, now: number) {
 export async function studentDirectory(ctx: QueryCtx, now: number) {
 	return {
 		population: withStudyYear(await activePopulation(ctx, now), now),
-		studentsOf: studentLookup(ctx, now),
+		findStudents: studentLookup(ctx, now),
 	};
 }
 
-function registrantRowsOf(events: readonly Pick<SemesterEvent, "registrants">[]) {
+function toRegistrantRows(events: readonly Pick<SemesterEvent, "registrants">[]) {
 	return events.flatMap(({ registrants }) => registrants.map((userId) => ({ userId })));
 }
 
@@ -502,7 +502,7 @@ function isLogged(event: Doc<"events">, logStart: number | null) {
 	return logStart !== null && event.eventStart - DAY_MS >= logStart;
 }
 
-export function lateUnregistrationsOf(
+export function getLateUnregistrations(
 	{ event, lateUnregistrations }: SemesterEvent,
 	logStart: number | null,
 ) {
@@ -512,7 +512,7 @@ export function lateUnregistrationsOf(
 function lateUnregistrations(events: SemesterEvent[], logStart: number | null, cutoff: number) {
 	const counts = events
 		.filter(({ event }) => event.eventStart <= cutoff)
-		.map((semesterEvent) => lateUnregistrationsOf(semesterEvent, logStart));
+		.map((semesterEvent) => getLateUnregistrations(semesterEvent, logStart));
 	return {
 		count: counts.reduce<number>((sum, count) => sum + (count ?? 0), 0),
 		uncovered: counts.includes(null),
@@ -542,9 +542,9 @@ export const semester = query({
 		const yearsSincePrevious = current.semester === "høst" ? 1 : 0;
 
 		const audience = buildAudience(
-			await students.studentsOf(registrantRowsOf(events)),
+			await students.findStudents(toRegistrantRows(events)),
 			students.population,
-			await students.studentsOf(registrantRowsOf(previousEvents)),
+			await students.findStudents(toRegistrantRows(previousEvents)),
 			yearsSincePrevious,
 		);
 		const logStart = await unregistrationsLoggedFrom(ctx);
@@ -567,26 +567,26 @@ export const semester = query({
 });
 
 export function pastRowLoaders(ctx: QueryCtx, userId: Id<"users">) {
-	return { companyOf: companyLoader(ctx), roleOf: organizerRoleLoader(ctx, userId) };
+	return { loadCompany: companyLoader(ctx), loadRole: organizerRoleLoader(ctx, userId) };
 }
 
 export async function pastEventRow(
-	{ companyOf, roleOf }: ReturnType<typeof pastRowLoaders>,
+	{ loadCompany, loadRole }: ReturnType<typeof pastRowLoaders>,
 	semesterEvent: SemesterEvent,
 	logStart: number | null,
 ) {
 	const { event } = semesterEvent;
-	const company = await companyOf(event.hostingCompany);
+	const company = await loadCompany(event.hostingCompany);
 	return {
 		_id: event._id,
 		title: event.title,
 		companyName: company.name,
 		companyLogoUrl: company.logoUrl,
-		myRole: await roleOf(event._id),
+		myRole: await loadRole(event._id),
 		eventStart: event.eventStart,
 		participationLimit: event.participationLimit,
 		...getAttendance(semesterEvent),
-		lateUnregistrations: lateUnregistrationsOf(semesterEvent, logStart),
+		lateUnregistrations: getLateUnregistrations(semesterEvent, logStart),
 	};
 }
 
@@ -615,7 +615,7 @@ export const eventAudience = query({
 			.take(MAX_REGISTRATIONS_PER_EVENT);
 		const students = await studentDirectory(ctx, Date.now());
 		return buildAudience(
-			await students.studentsOf(
+			await students.findStudents(
 				registrations.filter((registration) => registration.status === "registered"),
 			),
 			students.population,

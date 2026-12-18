@@ -24,8 +24,8 @@ afterEach(() => {
 	vi.mocked(stats.refreshEventStats).mockClear();
 });
 
-async function rowOf(t: TestBackend, eventId: Id<"events">) {
-	return await t.run((ctx) => stats.statsRowOf(ctx, eventId));
+async function getStatsRow(t: TestBackend, eventId: Id<"events">) {
+	return await t.run((ctx) => stats.findStatsRow(ctx, eventId));
 }
 
 async function refresh(t: TestBackend, eventId: Id<"events">) {
@@ -47,7 +47,7 @@ describe("refreshing once per touched event", () => {
 		await t.mutation(internal.events.waitlist.mutations.clearWaitlistAndPending, {});
 
 		expect(vi.mocked(stats.refreshEventStats)).toHaveBeenCalledTimes(1);
-		expect(await rowOf(t, eventId)).toMatchObject({ pending: 0, waitlist: 0 });
+		expect(await getStatsRow(t, eventId)).toMatchObject({ pending: 0, waitlist: 0 });
 	});
 
 	it("refreshes an event once when several offers expire and the seats are refilled", async () => {
@@ -89,7 +89,7 @@ describe("check-in", () => {
 	it("patches the attendance counters without recomputing the event", async () => {
 		const { t, eventId, ids, organizer } = await checkInWorld();
 		await t.run(async (ctx) => {
-			const row = (await stats.statsRowOf(ctx, eventId)) as Doc<"eventStats">;
+			const row = (await stats.findStatsRow(ctx, eventId)) as Doc<"eventStats">;
 			await ctx.db.patch(row._id, { waitlist: 99 });
 		});
 
@@ -103,7 +103,7 @@ describe("check-in", () => {
 		});
 
 		expect(vi.mocked(stats.refreshEventStats)).not.toHaveBeenCalled();
-		expect(await rowOf(t, eventId)).toMatchObject({
+		expect(await getStatsRow(t, eventId)).toMatchObject({
 			waitlist: 99,
 			attendanceRecorded: true,
 			showedUp: 0,
@@ -113,7 +113,7 @@ describe("check-in", () => {
 
 	it("drops the checkpoints of the event so the baselines are recomputed", async () => {
 		const { t, eventId, ids, organizer } = await checkInWorld();
-		const base = await rowOf(t, eventId);
+		const base = await getStatsRow(t, eventId);
 		await t.run((ctx) => {
 			const { _id, _creationTime, ...numbers } = base as Doc<"eventStats">;
 			return ctx.db.insert("eventCheckpoints", { ...numbers, cutoff: 1 });
@@ -155,7 +155,7 @@ describe("unregistration import", () => {
 		});
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 
-		expect(await rowOf(t, eventId)).toMatchObject({ lateUnregistrations: 1, registered: 0 });
+		expect(await getStatsRow(t, eventId)).toMatchObject({ lateUnregistrations: 1, registered: 0 });
 	});
 });
 
@@ -166,7 +166,7 @@ describe("refreshEventStats", () => {
 		const user = await insertUser(t, "ada@example.com");
 		await insertRegistration(t, eventId, user._id, "registered");
 		await refresh(t, eventId);
-		expect(await rowOf(t, eventId)).not.toBeNull();
+		expect(await getStatsRow(t, eventId)).not.toBeNull();
 		await t.run(async (ctx) => {
 			for (let index = 0; index < 4001; index++) {
 				await ctx.db.insert("registrationLog", {
@@ -181,7 +181,7 @@ describe("refreshEventStats", () => {
 		const outcome = await t.run((ctx) => stats.refreshEventStats(ctx, eventId));
 
 		expect(outcome).toBe("removed");
-		expect(await rowOf(t, eventId)).toBeNull();
+		expect(await getStatsRow(t, eventId)).toBeNull();
 	});
 });
 
