@@ -34,7 +34,9 @@ export async function beginClose(
 			([key, value]) => value !== (expectedCounts?.[key as keyof typeof counts] ?? 0),
 		)
 	)
-		throw new ConvexError("Antallet er endret. Kontroller kandidatene og bekreft på nytt.");
+		throw new ConvexError(
+			"Antallet er endret. Last inn siden på nytt, kontroller kandidatene og bekreft på nytt.",
+		);
 	const publishing = await activePublishInterviewIds(ctx, period._id, true);
 	await Promise.all(
 		pendingOffers.map((app) =>
