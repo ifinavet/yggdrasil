@@ -27,7 +27,7 @@ import {
 	eventSemesterOf,
 	eventSemesterRange,
 	hourStart,
-	SEMESTER_TERM_OF,
+	TERM_BY_SEMESTER,
 } from "@workspace/shared/time";
 import { v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -764,7 +764,7 @@ async function semesterByTerm(ctx: QueryCtx, semester: InsightSemester) {
 	return await ctx.db
 		.query("semesters")
 		.withIndex("by_year_and_term", (q) =>
-			q.eq("year", semester.year).eq("term", SEMESTER_TERM_OF[semester.semester]),
+			q.eq("year", semester.year).eq("term", TERM_BY_SEMESTER[semester.semester]),
 		)
 		.first();
 }

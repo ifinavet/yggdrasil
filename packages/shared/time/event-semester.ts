@@ -10,7 +10,7 @@ const AUTUMN_FIRST_MONTH = 7;
 export const EVENT_SEMESTERS = ["vår", "høst"] as const;
 export type EventSemester = (typeof EVENT_SEMESTERS)[number];
 
-export const SEMESTER_TERM_OF: Record<EventSemester, SemesterTerm> = {
+export const TERM_BY_SEMESTER: Record<EventSemester, SemesterTerm> = {
 	vår: "spring",
 	høst: "autumn",
 };

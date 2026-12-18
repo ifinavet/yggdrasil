@@ -18,7 +18,7 @@ import {
 	HOUR_MS,
 	MINUTE_MS,
 	osloDateTimeToEpoch,
-	SEMESTER_TERM_OF,
+	TERM_BY_SEMESTER,
 } from "@workspace/shared/time";
 import type { WithoutSystemFields } from "convex/server";
 import { v } from "convex/values";
@@ -306,7 +306,7 @@ async function insertSeedPrikker(ctx: MutationCtx) {
 async function insertOpenSemesterInvoices(ctx: MutationCtx, now: number) {
 	const open = eventSemesterOf(now);
 	const { start } = eventSemesterRange(open.semester, open.year);
-	const term = SEMESTER_TERM_OF[open.semester];
+	const term = TERM_BY_SEMESTER[open.semester];
 	const semesterId =
 		(
 			await ctx.db
@@ -407,7 +407,7 @@ export const insertNextSemesterPlan = internalMutation({
 		requireLocal();
 		const target = nextSemester(eventSemesterOf(now));
 		const range = eventSemesterRange(target.semester, target.year);
-		const term = SEMESTER_TERM_OF[target.semester];
+		const term = TERM_BY_SEMESTER[target.semester];
 		const existing = await ctx.db
 			.query("semesters")
 			.withIndex("by_year_and_term", (q) => q.eq("year", target.year).eq("term", term))
