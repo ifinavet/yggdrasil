@@ -47,7 +47,8 @@ export const feedbackReportSchema = {
 	})
 		.index("by_campaignId", ["campaignId"])
 		.index("by_tokenHash", ["tokenHash"])
-		.index("by_emailId", ["emailId"]),
+		.index("by_emailId", ["emailId"])
+		.index("by_eventStart", ["eventStart"]),
 	feedbackReportLocalEmails: defineTable({
 		reportId: v.id("feedbackReports"),
 		url: v.string(),

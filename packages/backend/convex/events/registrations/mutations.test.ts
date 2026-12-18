@@ -812,6 +812,24 @@ describe("updateAttendance", () => {
 		expect(await pointsFor(t, studentId)).toMatchObject([{ severity: 1, registrationId }]);
 	});
 
+	it("marks an expired penalty as corrected without restoring it", async () => {
+		const { t, studentId, mark } = await attendanceScenario();
+		await mark("no_show");
+		const [original] = await pointsFor(t, studentId);
+		if (!original) throw new Error("no-show gave no point");
+		const expiredAt = Date.now();
+		await t.run((ctx) =>
+			ctx.db.patch(original._id, { removedAt: expiredAt, removalReason: "expired" }),
+		);
+
+		await mark("confirmed");
+
+		expect(await removedPointsFor(t, studentId)).toMatchObject([
+			{ _id: original._id, removalReason: "attendance_corrected", removedAt: expiredAt },
+		]);
+		expect(await totalPointsFor(t, studentId)).toBe(0);
+	});
+
 	it("does not count points removed by an earlier correction again", async () => {
 		const { t, studentId, mark } = await attendanceScenario();
 		await mark("no_show");

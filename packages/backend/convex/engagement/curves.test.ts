@@ -126,9 +126,12 @@ describe("backfillCurves", () => {
 	it("restarts a run that stopped without finishing", async () => {
 		const { t, companyId } = await setup();
 		await pastEventWithSeats(t, companyId, 3);
-		await t.run((ctx) => ctx.db.insert("curveBackfill", { done: false }));
+		const started = await t.run(async (ctx) => {
+			const id = await ctx.db.insert("curveBackfill", { done: false });
+			return (await ctx.db.get(id))?._creationTime ?? 0;
+		});
 		vi.useFakeTimers({ toFake: ["Date"] });
-		vi.setSystemTime(Date.now() + CURVE_BACKFILL_STALE_MS + 1);
+		vi.setSystemTime(started + CURVE_BACKFILL_STALE_MS + 1);
 
 		const result = await t.mutation(internal.engagement.curves.backfillCurves, {});
 

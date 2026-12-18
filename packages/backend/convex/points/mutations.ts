@@ -21,6 +21,26 @@ export async function softDeletePoints(
 	);
 }
 
+export async function reviseExpiredPoints(
+	ctx: MutationCtx,
+	registrationId: Id<"registrations">,
+	removedBy: Id<"users">,
+) {
+	const removed = await ctx.db
+		.query("points")
+		.withIndex("by_registrationId_removedAt", (q) =>
+			q.eq("registrationId", registrationId).gt("removedAt", 0),
+		)
+		.take(10);
+	await Promise.all(
+		removed
+			.filter((point) => point.removalReason === "expired")
+			.map((point) =>
+				ctx.db.patch(point._id, { removedBy, removalReason: "attendance_corrected" }),
+			),
+	);
+}
+
 export async function givePoints(ctx: MutationCtx, point: WithoutSystemFields<Doc<"points">>) {
 	const pointId = await ctx.db.insert("points", point);
 
@@ -106,6 +126,8 @@ export const remove = mutation({
 	},
 });
 
+const EXPIRY_BATCH = 500;
+
 /**
  * Soft deletes active points records older than roughly six months.
  *
@@ -118,8 +140,11 @@ export const removeExpiredPoints = internalMutation({
 			.withIndex("by_removedAt", (q) =>
 				q.eq("removedAt", undefined).lt("_creationTime", Date.now() - POINT_LIFETIME_MS),
 			)
-			.take(500);
+			.take(EXPIRY_BATCH);
 
 		await softDeletePoints(ctx, points, "expired");
+		if (points.length === EXPIRY_BATCH) {
+			await ctx.scheduler.runAfter(0, internal.points.mutations.removeExpiredPoints, {});
+		}
 	},
 });
