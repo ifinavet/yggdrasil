@@ -1,4 +1,4 @@
-import { attendanceOf, demandOf, type InsightEvent, semesterOfEvent } from "./calculations";
+import { demandOf, getAttendance, type InsightEvent, semesterOfEvent } from "./calculations";
 import { insightSemesterOf, semesterCode } from "./semesters";
 
 export const APPLICATION_RANK = {
@@ -116,7 +116,7 @@ export function collectCompanyStats<C extends InsightCompany>(
 				own,
 				events: own.length,
 				demand: demandOf(own).demand,
-				attendance: attendanceOf(own).rate,
+				attendance: getAttendance(own).rate,
 				revenueOre: sales.reduce((total, sale) => total + sale.ore, 0),
 				listings: sales.reduce((total, sale) => total + sale.listings, 0),
 				ratings: sumRatings(feedback),

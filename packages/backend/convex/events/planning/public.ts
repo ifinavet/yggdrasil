@@ -13,7 +13,7 @@ import {
 	validEmailToken,
 } from "../../lib/emailConfirmation";
 import { generateLinkToken, hashLinkToken } from "../../lib/tokens";
-import { productOf } from "../../products/helpers";
+import { findProduct } from "../../products/helpers";
 import { queueEmail } from "./delivery";
 import {
 	capacityLimit,
@@ -196,7 +196,7 @@ export const confirm = mutation({
 			planningResponseSummary(
 				company?.name ?? "Bedriften",
 				submission.answers,
-				(await productOf(ctx, { productId: submission.answers.requestedProductId }))?.name,
+				(await findProduct(ctx, { productId: submission.answers.requestedProductId }))?.name,
 			),
 			"review",
 		);

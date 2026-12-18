@@ -80,10 +80,10 @@ export const getUpcoming = query({
 });
 
 async function withHostingCompanyLogo(ctx: QueryCtx, events: Doc<"events">[]) {
-	const companyOf = companyLoader(ctx);
+	const loadCompany = companyLoader(ctx);
 	return Promise.all(
 		events.map(async (event) => {
-			const company = await companyOf(event.hostingCompany);
+			const company = await loadCompany(event.hostingCompany);
 			return {
 				...publicEvent(event),
 				hostingCompanyName: company.name,
@@ -141,7 +141,7 @@ export const getAll = query({
 		const user = await requireRole(ctx, internalRoles);
 		const events = await eventsInSemester(ctx, semester, year);
 
-		const companyOf = companyLoader(ctx);
+		const loadCompany = companyLoader(ctx);
 
 		return await Promise.all(
 			events.map(async (event) => {
@@ -152,7 +152,7 @@ export const getAll = query({
 						.map((organizer) => organizer.role),
 				);
 				const [company, registered, pending, waitlist, feedbackStatus] = await Promise.all([
-					companyOf(event.hostingCompany),
+					loadCompany(event.hostingCompany),
 					countRegistrationsWithStatus(ctx, event._id, "registered"),
 					countRegistrationsWithStatus(ctx, event._id, "pending"),
 					countRegistrationsWithStatus(ctx, event._id, "waitlist"),

@@ -23,7 +23,7 @@ export function addStudyYear<T extends Student & Pick<Doc<"students">, "graduate
 
 type Cohort = { degree: Student["degree"]; year: number | null; rank: number };
 
-export function cohortGroupOf({ degree, year }: Pick<Student, "degree" | "year">): Cohort | null {
+export function getCohortGroup({ degree, year }: Pick<Student, "degree" | "year">): Cohort | null {
 	const { first, last } = DEGREE_YEARS[degree];
 	if (degree === DEGREES.phd || year < first || year > last) return null;
 	return degree === DEGREES.aarsstudium
@@ -31,8 +31,8 @@ export function cohortGroupOf({ degree, year }: Pick<Student, "degree" | "year">
 		: { degree, year, rank: year };
 }
 
-export function cohortOf(student: Pick<Student, "degree" | "year">) {
-	const cohort = cohortGroupOf(student);
+export function getCohortLabel(student: Pick<Student, "degree" | "year">) {
+	const cohort = getCohortGroup(student);
 	if (!cohort) return null;
 	return cohort.year === null ? cohort.degree : `${cohort.degree} ${cohort.year}. år`;
 }

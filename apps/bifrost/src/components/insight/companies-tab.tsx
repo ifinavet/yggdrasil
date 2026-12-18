@@ -3,7 +3,6 @@
 import type { api } from "@workspace/backend/convex/api";
 import {
 	APPLICATION_STATE_LABELS,
-	attendanceOf,
 	averageRating,
 	type CompanyStats,
 	collectCompanyStats,
@@ -12,6 +11,7 @@ import {
 	companyKindOf,
 	demandOf,
 	eventsInScope,
+	getAttendance,
 	type InsightEvent,
 	lastYearValue,
 	ratio,
@@ -275,7 +275,7 @@ function Reach({
 function Attendance({ stats }: Readonly<{ stats: CompanyRow }>) {
 	const tip = useTip();
 	if (stats.attendance === null) return <span className="text-muted-foreground">Ikke målt</span>;
-	const measured = attendanceOf(stats.own);
+	const measured = getAttendance(stats.own);
 	return (
 		<span
 			className="outline-none"

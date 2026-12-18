@@ -5,7 +5,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { internalAction, internalMutation, type MutationCtx } from "../_generated/server";
 import { isLocalDevelopment } from "../auth/local";
 import { builtInFoodItemId } from "../events/food";
-import { snapshotOf } from "./sales";
+import { toProductSnapshot } from "./sales";
 import { SEED_PRODUCT_NAMES } from "./seed";
 
 const COMPANY_NAMES = [
@@ -174,7 +174,7 @@ async function insertCompanies(ctx: MutationCtx, logoIds: Id<"_storage">[]) {
 	return companyIds;
 }
 
-function companyIdOf({ companyIds }: Seeder, company: (typeof COMPANY_NAMES)[number]) {
+function getCompanyId({ companyIds }: Seeder, company: (typeof COMPANY_NAMES)[number]) {
 	return companyIds[COMPANY_NAMES.indexOf(company)] as Id<"companies">;
 }
 
@@ -198,9 +198,9 @@ async function insertSemesterEvents(seeder: Seeder, randomDay: () => number) {
 			language: "Norsk",
 			ageRestriction: "Ingen",
 			externalEvent,
-			hostingCompany: companyIdOf(seeder, company),
+			hostingCompany: getCompanyId(seeder, company),
 			published: true,
-			...(handTagged && { product: snapshotOf(handTagged) }),
+			...(handTagged && { product: toProductSnapshot(handTagged) }),
 		});
 	}
 	return count;
@@ -218,7 +218,7 @@ async function insertSemesterListings(seeder: Seeder, randomDay: () => number) {
 			description: `Lokale testdata for ${company}.`,
 			applicationUrl: "https://example.com/soknad",
 			published: true,
-			company: companyIdOf(seeder, company),
+			company: getCompanyId(seeder, company),
 			deadline: randomDay(),
 		});
 	}

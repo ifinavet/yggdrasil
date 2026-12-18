@@ -4,7 +4,7 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalAction, internalMutation, type MutationCtx } from "../_generated/server";
 import { registrationStatusValidator } from "../events/schema";
-import { initialChangeOf } from "./backfill";
+import { initialChange } from "./backfill";
 import { dropEventCurve } from "./curves";
 import { logStartedAt } from "./queries";
 
@@ -144,7 +144,7 @@ async function applyTo(
 		const entries = [
 			...(known.some(({ at }) => at === row.registrationTime)
 				? []
-				: [{ change: initialChangeOf(row.status), at: row.registrationTime }]),
+				: [{ change: initialChange(row.status), at: row.registrationTime }]),
 			{ change: "unregistered" as const, fromStatus: row.status, at: row.at },
 		];
 		known.push(...entries);

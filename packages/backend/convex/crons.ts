@@ -28,7 +28,7 @@ crons.interval(
 crons.interval(
 	"Check if any points should be deleted",
 	{ hours: 2 },
-	internal.points.mutations.checkIfAnyPointsShouldBeRemoved,
+	internal.points.mutations.removeExpiredPoints,
 );
 
 crons.interval(

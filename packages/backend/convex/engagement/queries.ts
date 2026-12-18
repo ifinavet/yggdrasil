@@ -3,7 +3,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { type QueryCtx, query } from "../_generated/server";
 import { internalRoles, requireRole } from "../auth/accessRights";
-import { organizerRoleOf } from "../events/helper";
+import { findOrganizerRole } from "../events/helper";
 import { companyLoader, companyWithLogo } from "../events/queries";
 import {
 	REMINDER_KINDS,
@@ -24,11 +24,11 @@ import {
 } from "./metrics";
 import { type AlertRule, isActiveRule } from "./schema";
 import {
-	liveStateOf,
+	buildSnapshot,
+	loadLiveState,
 	MAX_REGISTRATIONS_PER_EVENT,
 	MIN_FORECAST_EVENTS,
 	pastCurvesBefore,
-	snapshotOf,
 	upcomingEvents,
 } from "./snapshot";
 
@@ -44,17 +44,17 @@ export const upcoming = query({
 	args: { now: v.number() },
 	handler: async (ctx, { now }) => {
 		const user = await requireRole(ctx, internalRoles);
-		const companyOf = companyLoader(ctx);
+		const loadCompany = companyLoader(ctx);
 		const events = await Promise.all(
 			(await upcomingEvents(ctx, now, UPCOMING_EVENTS)).map(async (event) => {
-				const live = await liveStateOf(ctx, event, now);
-				const company = await companyOf(event.hostingCompany);
+				const live = await loadLiveState(ctx, event, now);
+				const company = await loadCompany(event.hostingCompany);
 				return {
 					_id: event._id,
 					title: event.title,
 					companyName: company.name,
 					companyLogoUrl: company.logoUrl,
-					myRole: await organizerRoleOf(ctx, event._id, user._id),
+					myRole: await findOrganizerRole(ctx, event._id, user._id),
 					eventStart: event.eventStart,
 					registrationOpens: event.registrationOpens,
 					participationLimit: event.participationLimit,
@@ -246,7 +246,7 @@ export const paceCurve = query({
 		await requireRole(ctx, internalRoles);
 		const event = await ctx.db.get(eventId);
 		if (!event) return null;
-		const snapshot = await snapshotOf(
+		const snapshot = await buildSnapshot(
 			ctx,
 			event,
 			now,
@@ -362,7 +362,7 @@ export async function studentDirectory(ctx: QueryCtx, now: number) {
 	const active = await activePopulation(ctx, now);
 	return {
 		population: addStudyYear(active, now),
-		studentsOf: studentLookup(ctx, now, active),
+		findStudents: studentLookup(ctx, now, active),
 	};
 }
 

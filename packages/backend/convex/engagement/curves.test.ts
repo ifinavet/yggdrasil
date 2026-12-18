@@ -9,7 +9,7 @@ import {
 } from "../../test/fixtures";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
-import { CURVE_BACKFILL_STALE_MS, curveOf, refreshEventCurve } from "./curves";
+import { CURVE_BACKFILL_STALE_MS, loadCurve, refreshEventCurve } from "./curves";
 import { logRegistrationChange } from "./log";
 
 const OPENS = Date.UTC(2026, 1, 1, 10);
@@ -56,12 +56,12 @@ describe("refreshEventCurve", () => {
 
 		const computed = await t.run(async (ctx) => {
 			const event = await ctx.db.get(eventId);
-			return event && (await curveOf(ctx, event));
+			return event && (await loadCurve(ctx, event));
 		});
 		await refresh(t, eventId, AFTER);
 		const stored = await t.run(async (ctx) => {
 			const event = await ctx.db.get(eventId);
-			return event && (await curveOf(ctx, event));
+			return event && (await loadCurve(ctx, event));
 		});
 
 		expect(await storedCurves(t)).toHaveLength(1);
@@ -77,7 +77,7 @@ describe("refreshEventCurve", () => {
 
 		const curve = await t.run(async (ctx) => {
 			const event = await ctx.db.get(eventId);
-			return event && (await curveOf(ctx, event));
+			return event && (await loadCurve(ctx, event));
 		});
 
 		expect(curve?.limit).toBe(4);

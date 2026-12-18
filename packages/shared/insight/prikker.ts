@@ -15,7 +15,7 @@ export function isPrikkSemesterMeasured(semester: InsightSemester, measuredFrom:
 
 export function prikkerBySemester(
 	rows: readonly PrikkRow[],
-	registrantsOf: (code: string) => ReadonlySet<string> | undefined,
+	getRegistrants: (code: string) => ReadonlySet<string> | undefined,
 ) {
 	const byCode = new Map<string, { prikker: number; users: Set<string> }>();
 	for (const row of rows) {
@@ -24,7 +24,7 @@ export function prikkerBySemester(
 		const code = semesterCode(semester);
 		const entry = byCode.get(code) ?? { prikker: 0, users: new Set<string>() };
 		entry.prikker += row.severity;
-		const registrants = registrantsOf(code);
+		const registrants = getRegistrants(code);
 		if (registrants?.has(row.userId)) entry.users.add(row.userId);
 		byCode.set(code, entry);
 	}

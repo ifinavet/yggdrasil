@@ -59,7 +59,7 @@ export function isCurrentStats(
 	);
 }
 
-export async function statsRowOf(ctx: QueryCtx, eventId: Id<"events">) {
+export async function findStatsRow(ctx: QueryCtx, eventId: Id<"events">) {
 	return await ctx.db
 		.query("eventStats")
 		.withIndex("by_eventId", (q) => q.eq("eventId", eventId))
@@ -80,7 +80,7 @@ export async function eventStatsAt(
 	now: number,
 	preloaded?: Doc<"eventStats"> | null,
 ): Promise<EventNumbers> {
-	const stored = preloaded === undefined ? await statsRowOf(ctx, event._id) : preloaded;
+	const stored = preloaded === undefined ? await findStatsRow(ctx, event._id) : preloaded;
 	if (stored && isCurrentStats(stored, event, now)) return stored;
 	return await computeEventStats(ctx, event, now);
 }
@@ -102,7 +102,7 @@ export async function refreshEventStats(
 	ctx: MutationCtx,
 	eventId: Id<"events">,
 ): Promise<RefreshOutcome> {
-	const stored = await statsRowOf(ctx, eventId);
+	const stored = await findStatsRow(ctx, eventId);
 	const event = await ctx.db.get(eventId);
 	if (!event) {
 		if (!stored) return "unchanged";
@@ -142,7 +142,7 @@ export async function patchAttendanceStats(
 	registration: Pick<Doc<"registrations">, "eventId" | "userId" | "attendanceStatus">,
 	next: NonNullable<Doc<"registrations">["attendanceStatus"]>,
 ) {
-	const stored = await statsRowOf(ctx, registration.eventId);
+	const stored = await findStatsRow(ctx, registration.eventId);
 	if (!stored) return;
 	const previous = registration.attendanceStatus;
 	const counted = stored.registrants.includes(registration.userId);

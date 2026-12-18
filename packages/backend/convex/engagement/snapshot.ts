@@ -2,10 +2,10 @@ import { DAY_MS } from "@workspace/shared/time";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import {
-	curvesOf,
 	forecastTimeline,
 	hasComparableHistory,
 	isComparable,
+	loadCurves,
 	MAX_LOG_ENTRIES,
 	type PastCurve,
 	UNREGISTRATION_HISTORY_START,
@@ -15,9 +15,9 @@ import {
 	BASELINE_SIZE,
 	COMPANY_BASELINE,
 	classify,
+	computeProgress,
 	type ForecastTimeline,
 	medianCurve,
-	progressOf,
 	projectFill,
 	recentUnregistrations,
 	seatDelta,
@@ -34,7 +34,7 @@ export const STATS_REPAIR_BATCH = STATS_SWEEP_BATCH;
 export const STATS_REPAIR_PAST_MS = DAY_MS;
 export const STATS_REPAIR_AHEAD_MS = 14 * DAY_MS;
 
-export async function registrationTimesOf(ctx: QueryCtx, eventId: Id<"events">) {
+export async function listRegistrationTimes(ctx: QueryCtx, eventId: Id<"events">) {
 	const registered = await ctx.db
 		.query("registrations")
 		.withIndex("by_eventIdStatusAndRegistrationTime", (q) =>
@@ -44,7 +44,7 @@ export async function registrationTimesOf(ctx: QueryCtx, eventId: Id<"events">) 
 	return registered.map((registration) => registration.registrationTime);
 }
 
-export async function waitlistCountOf(ctx: QueryCtx, eventId: Id<"events">) {
+export async function countWaitlist(ctx: QueryCtx, eventId: Id<"events">) {
 	const waiting = await ctx.db
 		.query("registrations")
 		.withIndex("by_eventIdStatusAndRegistrationTime", (q) =>
@@ -69,7 +69,7 @@ export async function pastCurvesBefore(ctx: QueryCtx, before: number) {
 		)
 		.order("desc")
 		.take(PAST_EVENTS_FOR_BASELINE);
-	return await curvesOf(ctx, past.filter(hasComparableHistory));
+	return await loadCurves(ctx, past.filter(hasComparableHistory));
 }
 
 export async function companyCurvesBefore(
@@ -91,7 +91,7 @@ export async function companyCurvesBefore(
 		if (hasComparableHistory(event)) comparable.push(event);
 		if (comparable.length === COMPANY_BASELINE.size) break;
 	}
-	return await curvesOf(ctx, comparable);
+	return await loadCurves(ctx, comparable);
 }
 
 export function baselineFor(
@@ -129,7 +129,7 @@ export function baselineFor(
 	return { curve, size };
 }
 
-export async function liveStateOf(ctx: QueryCtx, event: Doc<"events">, now: number) {
+export async function loadLiveState(ctx: QueryCtx, event: Doc<"events">, now: number) {
 	const stats = await eventStatsAt(ctx, event, Number.POSITIVE_INFINITY);
 	const recentLog = await registrationLogSince(ctx, event._id, now - DAY_MS);
 	const unregistrations = recentUnregistrations(recentLog, now);
@@ -149,13 +149,13 @@ export async function liveStateOf(ctx: QueryCtx, event: Doc<"events">, now: numb
 	};
 }
 
-export async function snapshotOf(
+export async function buildSnapshot(
 	ctx: QueryCtx,
 	event: Doc<"events">,
 	now: number,
 	pastCurves: readonly PastCurve[],
 ) {
-	const live = await liveStateOf(ctx, event, now);
+	const live = await loadLiveState(ctx, event, now);
 	const companyCurves = await companyCurvesBefore(
 		ctx,
 		event.hostingCompany,
@@ -167,7 +167,7 @@ export async function snapshotOf(
 		companyCurves,
 		await forecastTimeline(ctx, event),
 	);
-	const progress = progressOf(event, now);
+	const progress = computeProgress(event, now);
 	const demandFill = (live.registered + live.waitlist) / event.participationLimit;
 
 	return {

@@ -1,8 +1,8 @@
 import { DAY_MS, MINUTE_MS } from "@workspace/shared/time";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { insertEvent, productIdOf, setup } from "../../test/fixtures";
+import { getProductId, insertEvent, setup } from "../../test/fixtures";
 import { internal } from "../_generated/api";
-import { snapshotOf } from "../products/sales";
+import { toProductSnapshot } from "../products/sales";
 
 afterEach(() => {
 	vi.unstubAllEnvs();
@@ -17,7 +17,7 @@ describe("local engagement seed", () => {
 	it("refuses to seed companies when a standard product is missing from the catalog", async () => {
 		runLocally();
 		const { t } = await setup();
-		const productId = await productIdOf(t, "regularEvent");
+		const productId = await getProductId(t, "regularEvent");
 		await t.run((ctx) => ctx.db.patch(productId, { name: "Omdøpt presentasjon" }));
 		const before = await t.run((ctx) => ctx.db.query("companies").collect());
 
@@ -31,10 +31,10 @@ describe("local engagement seed", () => {
 		runLocally();
 		const { t, companyId } = await setup();
 		const now = Date.now();
-		const productId = await productIdOf(t, "regularEvent");
+		const productId = await getProductId(t, "regularEvent");
 		const product = await t.run(async (ctx) => {
 			const stored = await ctx.db.get(productId);
-			return snapshotOf(stored as NonNullable<typeof stored>);
+			return toProductSnapshot(stored as NonNullable<typeof stored>);
 		});
 		const sponsorId = await t.run(async (ctx) => {
 			const company = await ctx.db.get(companyId);

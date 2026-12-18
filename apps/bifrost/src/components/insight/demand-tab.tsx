@@ -13,8 +13,8 @@ import {
 	foodBuckets,
 	type InsightEvent,
 	lastYearValue,
+	listOffers,
 	OFFER_LABELS,
-	offersOf,
 	productBuckets,
 	SIZE_LABELS,
 	semesterCode,
@@ -123,11 +123,11 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 		) * 1.15,
 		48,
 	);
-	const offers = valuesPerSemester(events, semesters, offersOf);
-	const lastYearOffers = lastYearValue(events, now, offersOf);
-	const offerTotal = (value: ReturnType<typeof offersOf>) =>
+	const offers = valuesPerSemester(events, semesters, listOffers);
+	const lastYearOffers = lastYearValue(events, now, listOffers);
+	const offerTotal = (value: ReturnType<typeof listOffers>) =>
 		value.accepted + value.expired + value.declined;
-	const offerValues = (pick: (value: ReturnType<typeof offersOf>) => number) =>
+	const offerValues = (pick: (value: ReturnType<typeof listOffers>) => number) =>
 		offers.map(({ value }) => (value.events === 0 ? null : pick(value)));
 	const offersMax = niceCeiling(
 		Math.max(

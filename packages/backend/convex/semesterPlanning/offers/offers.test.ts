@@ -4,12 +4,12 @@ import {
 	activityFor,
 	applicationById,
 	asUser,
+	getProductId,
 	grantRole,
 	insertApplication,
 	insertInternal,
 	insertSemester,
 	insertUser,
-	productIdOf,
 	refusalMessageFrom,
 	setup,
 	type TestBackend,
@@ -39,7 +39,7 @@ async function offerSetup() {
 		}
 	});
 	const applicationId = await insertApplication(t, semesterId, { assignedDate: "2027-02-09" });
-	await productIdOf(t, "regularEvent");
+	await getProductId(t, "regularEvent");
 	return { t, semesterId, applicationId, editorUser, editor: asUser(t, editorUser) };
 }
 
@@ -55,7 +55,7 @@ async function scheduledJobs(t: TestBackend) {
 	return t.run(async (ctx) => await ctx.db.system.query("_scheduled_functions").collect());
 }
 
-async function offersOf(t: TestBackend, applicationId: Id<"companyApplications">) {
+async function listOffers(t: TestBackend, applicationId: Id<"companyApplications">) {
 	return t.run((ctx) =>
 		ctx.db
 			.query("companyApplicationOffers")
@@ -76,18 +76,18 @@ describe("send", () => {
 		expect(
 			await refusalMessageFrom(editor.mutation(offers.mutations.sendOffer, { applicationId })),
 		).toBe("Velg hva slags arrangement dere ønsker.");
-		expect(await offersOf(t, applicationId)).toEqual([]);
+		expect(await listOffers(t, applicationId)).toEqual([]);
 	});
 
 	it("makes an offer with a link for Navet to send, and emails nothing", async () => {
 		const { t, applicationId, editor, editorUser } = await offerSetup();
-		const productId = await productIdOf(t, "regularEvent");
+		const productId = await getProductId(t, "regularEvent");
 
 		const { offerId, linkToken: token } = await editor.mutation(offers.mutations.sendOffer, {
 			applicationId,
 		});
 
-		const [offer] = await offersOf(t, applicationId);
+		const [offer] = await listOffers(t, applicationId);
 		expect(offer).toMatchObject({
 			date: "2027-02-09",
 			productId,
@@ -117,7 +117,7 @@ describe("send", () => {
 		const second = await editor.mutation(offers.mutations.sendOffer, { applicationId });
 
 		expect(second).toEqual(first);
-		expect(await offersOf(t, applicationId)).toHaveLength(1);
+		expect(await listOffers(t, applicationId)).toHaveLength(1);
 		expect(await activityFor(t, applicationId)).toHaveLength(historyAfterFirst);
 		expect(await t.query(offers.queries.getByToken, { token: first.linkToken })).toMatchObject({
 			state: "pending",
@@ -146,7 +146,7 @@ describe("send", () => {
 		expect(
 			await refusalMessageFrom(editor.mutation(offers.mutations.sendOffer, { applicationId })),
 		).toBe(expected);
-		expect(await offersOf(t, applicationId)).toHaveLength(0);
+		expect(await listOffers(t, applicationId)).toHaveLength(0);
 	});
 
 	it("is editor-only", async () => {
@@ -240,7 +240,7 @@ describe("accept", () => {
 		await t.mutation(offers.mutations.accept, { token, acceptTerms: true });
 
 		expect((await applicationById(t, applicationId)).status).toBe("confirmed");
-		expect((await offersOf(t, applicationId))[0]).toMatchObject({
+		expect((await listOffers(t, applicationId))[0]).toMatchObject({
 			status: "accepted",
 			acceptedTermsUrl: `${MIDGARD_URL}/vilkar-v27`,
 		});
@@ -316,7 +316,7 @@ describe("requestNewDate", () => {
 			"new_date_requested",
 			"2027-02-09",
 		]);
-		expect((await offersOf(t, applicationId))[0]).toMatchObject({
+		expect((await listOffers(t, applicationId))[0]).toMatchObject({
 			status: "new_date_requested",
 			requestedDates: ["2027-02-16", "2027-02-11"],
 		});
@@ -364,7 +364,7 @@ describe("confirmManually", () => {
 			status: "confirmed",
 			assignedDate: "2027-02-09",
 		});
-		expect((await offersOf(t, applicationId))[0]?.status).toBe("accepted");
+		expect((await listOffers(t, applicationId))[0]?.status).toBe("accepted");
 		expect(await refusalMessageFrom(t.mutation(offers.mutations.decline, { token }))).toBe(
 			"Dere har allerede godtatt tilbudet. Ta kontakt med bedriftskontakten for å avlyse.",
 		);
@@ -378,7 +378,7 @@ describe("confirmManually", () => {
 
 		await editor.mutation(offers.mutations.confirmManually, { applicationId, comment: "Ja." });
 
-		const statuses = (await offersOf(t, applicationId)).map((offer) => offer.status);
+		const statuses = (await listOffers(t, applicationId)).map((offer) => offer.status);
 		expect(statuses).toEqual(["new_date_requested", "accepted"]);
 	});
 
@@ -409,7 +409,7 @@ describe("confirmManually", () => {
 		});
 
 		expect((await applicationById(t, applicationId)).status).toBe("confirmed");
-		const [offer] = await offersOf(t, applicationId);
+		const [offer] = await listOffers(t, applicationId);
 		expect(offer?.status).toBe("accepted");
 		expect(offer?.acceptedTermsUrl).toBeUndefined();
 		expect((await activityFor(t, applicationId)).at(-1)).toMatchObject({
@@ -447,7 +447,7 @@ describe("declineManually", () => {
 		});
 
 		expect((await applicationById(t, applicationId)).status).toBe("declined");
-		expect((await offersOf(t, applicationId))[0]?.status).toBe("declined");
+		expect((await listOffers(t, applicationId))[0]?.status).toBe("declined");
 		expect((await activityFor(t, applicationId)).at(-1)).toMatchObject({
 			actor: "internal",
 			actorUserId: editorUser._id,
@@ -470,7 +470,7 @@ describe("declineManually", () => {
 		await editor.mutation(offers.mutations.declineManually, { applicationId, comment: "Nei." });
 
 		expect((await applicationById(t, applicationId)).status).toBe("declined");
-		expect((await offersOf(t, applicationId))[0]?.status).toBe("declined");
+		expect((await listOffers(t, applicationId))[0]?.status).toBe("declined");
 	});
 
 	it("closes the newest offer, not an older one the company asked to change", async () => {
@@ -481,7 +481,7 @@ describe("declineManually", () => {
 
 		await editor.mutation(offers.mutations.declineManually, { applicationId, comment: "Nei." });
 
-		const statuses = (await offersOf(t, applicationId)).map((offer) => offer.status);
+		const statuses = (await listOffers(t, applicationId)).map((offer) => offer.status);
 		expect(statuses).toEqual(["new_date_requested", "declined"]);
 	});
 
@@ -526,7 +526,7 @@ describe("decline", () => {
 		await t.mutation(offers.mutations.decline, { token, comment: " Vi rekker det ikke i år. " });
 
 		expect((await applicationById(t, applicationId)).status).toBe("declined");
-		expect((await offersOf(t, applicationId))[0]?.status).toBe("declined");
+		expect((await listOffers(t, applicationId))[0]?.status).toBe("declined");
 		expect((await activityFor(t, applicationId)).at(-1)).toMatchObject({
 			type: "status_changed",
 			actor: "company",

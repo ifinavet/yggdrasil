@@ -36,7 +36,7 @@ import { internalRoles, requireRole } from "../auth/accessRights";
 import { resolveInvoice } from "../invoicing/details";
 import { POINT_LIFETIME_MS } from "../points/lifetime";
 import { companyInfo, eventSales, listingSales } from "../products/stats";
-import { cohortGroupOf, cohortOf } from "./audience";
+import { getCohortGroup, getCohortLabel } from "./audience";
 import { studentDirectory } from "./queries";
 import { statsRowsBetween } from "./stats";
 
@@ -241,7 +241,7 @@ function addToGroup(
 }
 
 type DirectoryStudent = Awaited<
-	ReturnType<Awaited<ReturnType<typeof studentDirectory>>["studentsOf"]>
+	ReturnType<Awaited<ReturnType<typeof studentDirectory>>["findStudents"]>
 >[number];
 
 function tallyAttendanceGroups(
@@ -254,8 +254,8 @@ function tallyAttendanceGroups(
 		const seenCohorts = new Set<string>();
 		const seenPrograms = new Set<string>();
 		for (const student of studentsByEvent[index] ?? []) {
-			const label = cohortOf(student);
-			const group = cohortGroupOf(student);
+			const label = getCohortLabel(student);
+			const group = getCohortGroup(student);
 			const attended = event.attended.has(student.userId);
 			if (label && group) {
 				addToGroup(cohorts, label, group.rank, attended, !seenCohorts.has(label));
@@ -317,7 +317,7 @@ export const attendanceDetail = query({
 		const newcomers = tallyNewcomers(held, stored, firstTimers);
 		const studentsByEvent = await Promise.all(
 			openEligible.map((event) =>
-				directory.studentsOf(event.registrants.map((userId) => ({ userId }))),
+				directory.findStudents(event.registrants.map((userId) => ({ userId }))),
 			),
 		);
 		const { cohorts, programs } = tallyAttendanceGroups(openEligible, studentsByEvent);
@@ -510,8 +510,8 @@ export const students = query({
 			}
 		>();
 		const touch = (student: Doc<"students">, isRegistered: boolean) => {
-			const label = cohortOf(student);
-			const group = cohortGroupOf(student);
+			const label = getCohortLabel(student);
+			const group = getCohortGroup(student);
 			if (!label || !group) return;
 			const key = `${label}|${student.studyProgram}`;
 			const entry = reach.get(key) ?? {
@@ -533,7 +533,7 @@ export const students = query({
 			touch(student as Doc<"students">, registered.has(student.userId));
 
 		const lastYearReports = reports.filter((report) => report.eventStart <= lastYearCutoff);
-		const feedbackOf = (list: readonly Doc<"feedbackReports">[]) => {
+		const summarizeFeedback = (list: readonly Doc<"feedbackReports">[]) => {
 			const channels = new Map<string, number>();
 			let answered = 0;
 			let workYes = 0;
@@ -567,7 +567,7 @@ export const students = query({
 			}
 			return groups;
 		};
-		const productOf = new Map<Id<"events">, string | undefined>(
+		const productByEvent = new Map<Id<"events">, string | undefined>(
 			held.map((event) => [event._id, event.product?.name]),
 		);
 		const byProduct = new Map<string, { code: string; product: string; ratings: number[] }>();
@@ -575,7 +575,7 @@ export const students = query({
 			const semester = insightSemesterOf(report.eventStart);
 			if (!semester) continue;
 			const code = semesterCode(semester);
-			const product = productOf.get(report.eventId) ?? "Ukjent produkt";
+			const product = productByEvent.get(report.eventId) ?? "Ukjent produkt";
 			const entry = byProduct.get(`${code}|${product}`) ?? {
 				code,
 				product,
@@ -599,11 +599,14 @@ export const students = query({
 			reach: [...reach.values()]
 				.sort((a, b) => a.rank - b.rank)
 				.map(({ rank: _rank, ...entry }) => entry),
-			feedback: [...groupByCode(reports)].map(([code, list]) => ({ code, ...feedbackOf(list) })),
+			feedback: [...groupByCode(reports)].map(([code, list]) => ({
+				code,
+				...summarizeFeedback(list),
+			})),
 			feedbackLastYear: lastYearCode
 				? {
 						code: lastYearCode,
-						...feedbackOf(groupByCode(lastYearReports).get(lastYearCode) ?? []),
+						...summarizeFeedback(groupByCode(lastYearReports).get(lastYearCode) ?? []),
 					}
 				: null,
 		};
@@ -682,7 +685,7 @@ export const companies = query({
 		const programReach = new Map<string, Map<string, number>>();
 		const studentsByEvent = await Promise.all(
 			openEvents.map(({ registrants }) =>
-				directory.studentsOf(registrants.map((userId) => ({ userId }))),
+				directory.findStudents(registrants.map((userId) => ({ userId }))),
 			),
 		);
 		for (const [index, { event }] of openEvents.entries()) {

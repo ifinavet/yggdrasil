@@ -51,6 +51,7 @@ import type * as engagement_statsSweep from "../engagement/statsSweep.js";
 import type * as engagement_unregistrationImport from "../engagement/unregistrationImport.js";
 import type * as events_food from "../events/food.js";
 import type * as events_helper from "../events/helper.js";
+import type * as events_history from "../events/history.js";
 import type * as events_mutations from "../events/mutations.js";
 import type * as events_planning_admin from "../events/planning/admin.js";
 import type * as events_planning_delivery from "../events/planning/delivery.js";
@@ -247,6 +248,7 @@ declare const fullApi: ApiFromModules<{
   "engagement/unregistrationImport": typeof engagement_unregistrationImport;
   "events/food": typeof events_food;
   "events/helper": typeof events_helper;
+  "events/history": typeof events_history;
   "events/mutations": typeof events_mutations;
   "events/planning/admin": typeof events_planning_admin;
   "events/planning/delivery": typeof events_planning_delivery;

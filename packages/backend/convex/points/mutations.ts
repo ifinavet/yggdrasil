@@ -137,7 +137,7 @@ const EXPIRY_BATCH = 500;
  *
  * @returns {null} - Returns null when the cleanup has completed.
  */
-export const checkIfAnyPointsShouldBeRemoved = internalMutation({
+export const removeExpiredPoints = internalMutation({
 	handler: async (ctx) => {
 		const points = await ctx.db
 			.query("points")
@@ -148,11 +148,7 @@ export const checkIfAnyPointsShouldBeRemoved = internalMutation({
 
 		await softDeletePoints(ctx, points, "expired");
 		if (points.length === EXPIRY_BATCH) {
-			await ctx.scheduler.runAfter(
-				0,
-				internal.points.mutations.checkIfAnyPointsShouldBeRemoved,
-				{},
-			);
+			await ctx.scheduler.runAfter(0, internal.points.mutations.removeExpiredPoints, {});
 		}
 	},
 });

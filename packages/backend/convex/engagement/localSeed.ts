@@ -33,7 +33,7 @@ import {
 import { builtInFoodItemId } from "../events/food";
 import { defaultFeedbackFields } from "../feedback/defaultFields";
 import { logoSvg, randomTools, requireLocal, seededRandom } from "../products/localSeed";
-import { snapshotOf } from "../products/sales";
+import { toProductSnapshot } from "../products/sales";
 import { SEED_PRODUCT_NAMES, seedProductsIfEmpty } from "../products/seed";
 import { CONSENT_VERSION, FORM_VERSION } from "../semesterPlanning/rules";
 import { markAttendance } from "./attendance";
@@ -281,7 +281,7 @@ async function insertSoldListings(ctx: MutationCtx, now: number) {
 				company: company._id,
 				deadline: publishedAt + 30 * DAY_MS,
 				publishedAt,
-				product: snapshotOf(product),
+				product: toProductSnapshot(product),
 			});
 		}
 	}
@@ -550,7 +550,7 @@ export const insertFoundation = internalMutation({
 				Math.floor(random.next() ** programSkew * STUDY_PROGRAMS.length),
 			);
 			const degree = degreeFor(random, year);
-			const enteredAsMasterYear =
+			const isMasterEntrant =
 				degree === "Master" && year >= 4 && random.next() < MASTER_YEAR_TYPO_SHARE;
 			const staleYears = random.next() < STALE_SHARE ? 1 + Math.floor(random.next() * 4) : 0;
 			await ctx.db.insert("students", {
@@ -558,7 +558,7 @@ export const insertFoundation = internalMutation({
 				name: `${firstName} ${lastName}`,
 				studyProgram: STUDY_PROGRAMS[programIndex] as string,
 				degree,
-				year: (enteredAsMasterYear ? year - 3 : year) + staleYears,
+				year: (isMasterEntrant ? year - 3 : year) + staleYears,
 			});
 			return userId;
 		};
@@ -623,7 +623,7 @@ async function eventProductFor(ctx: MutationCtx, plan: EventPlan) {
 					Math.floor(plan.eventStart / DAY_MS) % EVENT_PRODUCT_ROTATION.length
 				] as string);
 	const product = await productByName(ctx, name);
-	return product ? snapshotOf(product) : undefined;
+	return product ? toProductSnapshot(product) : undefined;
 }
 
 async function insertEvent(ctx: MutationCtx, companyIds: Id<"companies">[], plan: EventPlan) {

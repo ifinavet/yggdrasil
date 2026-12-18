@@ -1,7 +1,6 @@
 import { isRevokedPoint } from "@workspace/shared/constants";
 import {
 	attendanceByEventBucket,
-	attendanceOf,
 	capacityOf,
 	comebackOf,
 	companyKindOf,
@@ -15,14 +14,15 @@ import {
 	finalSeatOf,
 	firstTimersByEvent,
 	foodBuckets,
+	getAttendance,
 	gotSeatBars,
 	type InsightEvent,
 	insightSemesters,
 	isPrikkSemesterMeasured,
 	lastYearValue,
 	leadBars,
+	listOffers,
 	monotonePath,
-	offersOf,
 	offerValueRange,
 	outcomeOf,
 	parseSemesterCode,
@@ -91,7 +91,7 @@ describe("semesters", () => {
 
 describe("attendance", () => {
 	it("pools showed up over registered on events with every seat marked", () => {
-		const result = attendanceOf([
+		const result = getAttendance([
 			event({ registered: 10, showedUp: 9 }),
 			event({ registered: 30, showedUp: 21 }),
 			event({ registered: 50, showedUp: 0, fullyRecorded: false }),
@@ -100,8 +100,8 @@ describe("attendance", () => {
 	});
 
 	it("has no rate when no event qualifies", () => {
-		expect(attendanceOf([event({ fullyRecorded: false })]).rate).toBeNull();
-		expect(attendanceOf([]).rate).toBeNull();
+		expect(getAttendance([event({ fullyRecorded: false })]).rate).toBeNull();
+		expect(getAttendance([]).rate).toBeNull();
 	});
 
 	it("groups attendance by week in the semester using the first event as the start", () => {
@@ -343,7 +343,7 @@ describe("fill time and offers", () => {
 	it("ignores events that opened before the registration log", () => {
 		const old = event({ opensAt: at("2026-08-20T08:00Z"), filledAt: at("2026-08-21T08:00Z") });
 		expect(fillTimeOf([old])).toEqual({ median: null, filled: 0, events: 0, share: null });
-		expect(offersOf([event({ opensAt: old.opensAt, offers: [3, 2, 1] })])).toEqual({
+		expect(listOffers([event({ opensAt: old.opensAt, offers: [3, 2, 1] })])).toEqual({
 			accepted: 0,
 			expired: 0,
 			declined: 0,
@@ -357,7 +357,7 @@ describe("fill time and offers", () => {
 			event({ opensAt: opened, offers: [1, 0, 3], filledAt: opened + 2 * HOUR_MS, product: "A" }),
 			event({ opensAt: opened, filledAt: opened + 9 * HOUR_MS, product: "B" }),
 		];
-		expect(offersOf(events)).toEqual({ accepted: 3, expired: 1, declined: 3, events: 3 });
+		expect(listOffers(events)).toEqual({ accepted: 3, expired: 1, declined: 3, events: 3 });
 		const products = productBuckets(events);
 		expect(fillTimeBars(events, products.labels, products.bucketOf)).toEqual([
 			{ label: "A", value: 4, seats: 20, events: 2 },

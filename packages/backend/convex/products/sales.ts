@@ -7,7 +7,7 @@ import type { ProductSnapshot } from "./schema";
 
 type SoldProduct = { product?: ProductSnapshot; productGuessed?: boolean };
 
-export function snapshotOf(product: Doc<"products">): ProductSnapshot {
+export function toProductSnapshot(product: Doc<"products">): ProductSnapshot {
 	return {
 		productId: product._id,
 		name: product.name,
@@ -30,7 +30,7 @@ export async function eventProductFields(
 	if (!product?.active || !isEventProduct(product)) {
 		throw new ConvexError("Velg et aktivt produkt for arrangementer.");
 	}
-	return { product: snapshotOf(product), productGuessed: undefined };
+	return { product: toProductSnapshot(product), productGuessed: undefined };
 }
 
 export async function activeProductIn(ctx: MutationCtx, category: ProductCategory) {
@@ -43,5 +43,5 @@ export async function activeProductIn(ctx: MutationCtx, category: ProductCategor
 
 export async function jobListingProductFields(ctx: MutationCtx): Promise<SoldProduct> {
 	const product = await activeProductIn(ctx, "job_listing");
-	return product ? { product: snapshotOf(product) } : {};
+	return product ? { product: toProductSnapshot(product) } : {};
 }

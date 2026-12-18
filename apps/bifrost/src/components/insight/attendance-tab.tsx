@@ -3,11 +3,11 @@
 import { api } from "@workspace/backend/convex/api";
 import {
 	attendanceByEventBucket,
-	attendanceOf,
 	type BarRow,
 	eventsInScope,
 	filterProduct,
 	foodBuckets,
+	getAttendance,
 	gotSeatBars,
 	type InsightEvent,
 	lastYearValue,
@@ -161,7 +161,7 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 	};
 	const scoped = eventsInScope(events, scope);
 	const starts = semesterStartsOf(events);
-	const average = attendanceOf(scoped).rate;
+	const average = getAttendance(scoped).rate;
 	const common = { average, what: "møtte opp" };
 	const products = productBuckets(scoped.filter((event) => event.fullyRecorded));
 	const foodEvents = filterProduct(scoped, product);
@@ -274,7 +274,7 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 		barBreakdown("studieprogram", "Studieprogram", programRows, common),
 		barBreakdown("mat", "Mat", attendanceByEventBucket(foodEvents, foods.labels, foods.bucketOf), {
 			...common,
-			average: attendanceOf(foodEvents).rate,
+			average: getAttendance(foodEvents).rate,
 			controls: foodProductFilter(scoped, product, (value) =>
 				params.update({ foodProduct: value }),
 			),

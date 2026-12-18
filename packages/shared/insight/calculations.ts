@@ -109,7 +109,7 @@ export function isEligible(event: InsightEvent) {
 	return event.fullyRecorded && event.registered > 0;
 }
 
-export function attendanceOf(events: readonly InsightEvent[]) {
+export function getAttendance(events: readonly InsightEvent[]) {
 	const eligible = events.filter(isEligible);
 	const seats = sum(eligible, (event) => event.registered);
 	return {
@@ -186,7 +186,7 @@ function poolBarRows(
 }
 
 function attendanceMeasure(group: InsightEvent[]) {
-	const { rate, seats } = attendanceOf(group);
+	const { rate, seats } = getAttendance(group);
 	return { value: rate, seats };
 }
 
@@ -359,7 +359,7 @@ export function fillTimeBars(
 	});
 }
 
-export function offersOf(events: readonly InsightEvent[]) {
+export function listOffers(events: readonly InsightEvent[]) {
 	const measured = events.filter(hasFillLog);
 	const at = (index: number) => sum(measured, (event) => event.offers[index] ?? 0);
 	return { accepted: at(0), expired: at(1), declined: at(2), events: measured.length };

@@ -2,13 +2,13 @@ import { DAY_MS } from "@workspace/shared/time";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
+	getProductId,
 	grantRole,
 	insertApplication,
 	insertEvent,
 	insertSemester,
 	insertStudent,
 	insertUser,
-	productIdOf,
 	setup,
 	setupAdminAndEditor,
 } from "../../test/fixtures";
@@ -489,7 +489,7 @@ describe("insight queries", () => {
 
 	it("sums each company's revenue and sold listings per semester, with the main sponsor at zero", async () => {
 		const { t, companyId, admin } = await world();
-		const productId = await productIdOf(t, "regularEvent");
+		const productId = await getProductId(t, "regularEvent");
 		const product = { productId, name: "Bedpres", unitPriceOre: 3_000_000 };
 		const springEvent = await insertEvent(t, companyId, {
 			eventStart: at("2026-03-10T16:00:00Z"),
@@ -522,7 +522,7 @@ describe("insight queries", () => {
 
 	it("counts list price revenue without unpublished events or the main sponsor", async () => {
 		const { t, companyId, admin } = await world();
-		const productId = await productIdOf(t, "regularEvent");
+		const productId = await getProductId(t, "regularEvent");
 		const product = { productId, name: "Bedpres", unitPriceOre: 3_000_000 };
 		await insertEvent(t, companyId, { eventStart: START, product });
 		await insertEvent(t, companyId, { eventStart: START, product, published: false });
@@ -660,7 +660,7 @@ describe("insight queries", () => {
 				closedLabel: "Stengt",
 			});
 		});
-		const productId = await productIdOf(t, "regularEvent");
+		const productId = await getProductId(t, "regularEvent");
 		const price = await t.run(async (ctx) => (await ctx.db.get(productId))?.unitPriceOre ?? 0);
 		await insertApplication(t, semesterId, {
 			orgNumber: "123456789",
@@ -875,7 +875,7 @@ describe("insight query round trips", () => {
 
 	async function roundTripsWith(companyCount: number) {
 		const { t, companyId, admin } = await world();
-		const productId = await productIdOf(t, "regularEvent");
+		const productId = await getProductId(t, "regularEvent");
 		const product = { productId, name: "Bedpres", unitPriceOre: 3_000_000 };
 		const companyIds = await t.run(async (ctx) => {
 			const template = await ctx.db.get(companyId);
