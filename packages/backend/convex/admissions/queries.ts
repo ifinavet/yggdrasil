@@ -1,3 +1,4 @@
+import { decisionLocked } from "@workspace/shared/admissions";
 import { v } from "convex/values";
 import { pick } from "convex-helpers";
 import { getOneFrom } from "convex-helpers/server/relationships";
@@ -51,6 +52,7 @@ async function applicantView(ctx: QueryCtx, application: Doc<"admissionApplicati
 		application._id,
 	);
 	return {
+		readOnly: decisionLocked(application) || application.offerStatus === "expired",
 		...pick(application, [
 			"_id",
 			"status",
