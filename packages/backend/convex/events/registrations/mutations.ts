@@ -10,7 +10,7 @@ import { markAttendance } from "../../engagement/attendance";
 import { logRegistrationChange, refreshTouched, type TouchedEvents } from "../../engagement/log";
 import { patchAttendanceStats } from "../../engagement/stats";
 import { inviteLateAttendee } from "../../feedback/delivery/campaigns";
-import { givePoints, softDeletePoints } from "../../points/mutations";
+import { givePoints, reviseExpiredPoints, softDeletePoints } from "../../points/mutations";
 import {
 	countRegistrationsWithStatus,
 	isEventOrganizerOrAdmin,
@@ -192,6 +192,7 @@ export const updateAttendance = mutation({
 			);
 			if (legacyPoint) previousPoints.push(legacyPoint);
 		}
+		await reviseExpiredPoints(ctx, id, user._id);
 		if (totalPoints(previousPoints) === severity) return;
 		await softDeletePoints(ctx, previousPoints, "attendance_corrected", user._id);
 

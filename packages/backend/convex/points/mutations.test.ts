@@ -186,6 +186,21 @@ describe("sendPointEmails", () => {
 });
 
 describe("checkIfAnyPointsShouldBeRemoved", () => {
+	it("keeps removing expired points past one batch", async () => {
+		const { t, studentId } = await scenario();
+		await t.run(async (ctx) => {
+			for (let i = 0; i < 501; i++) {
+				await ctx.db.insert("points", { studentId, severity: 1, reason: "Gammel prikk" });
+			}
+		});
+		vi.advanceTimersByTime(POINT_LIFETIME_MS + HOUR_IN_MS);
+
+		await t.mutation(internal.points.mutations.checkIfAnyPointsShouldBeRemoved, {});
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+		expect(await pointsFor(t, studentId)).toEqual([]);
+		expect(await removedPointsFor(t, studentId)).toHaveLength(501);
+	});
 	it("soft deletes expired points once and leaves fresh ones active", async () => {
 		const { t, studentId } = await scenario();
 		const expiredId = await givePointsTo(t, studentId, 1);
