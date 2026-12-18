@@ -27,9 +27,7 @@ async function currentResources(ctx: Parameters<typeof requireRole>[0], job: Ope
 		scheduled &&
 		interview?.publishedAt !== undefined &&
 		application?.status === "submitted" &&
-		application.decision !== "rejected" &&
-		application.decisionSentAt === undefined &&
-		application.decisionQueuedAt === undefined;
+		application.decisionSentAt === undefined;
 	const decisionCurrent = application?.decisionRevision === job.revision;
 	const current = {
 		archive_channel: period.status === "closing",

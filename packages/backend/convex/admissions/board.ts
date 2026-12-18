@@ -188,11 +188,13 @@ export const changeRound = mutation({
 		periodId: v.id("admissionPeriods"),
 		expectedRevision: v.number(),
 		direction: v.union(v.literal("next"), v.literal("previous")),
-		expectedCandidates: v.array(
-			v.object({
-				applicationId: v.id("admissionApplications"),
-				decisionRevision: v.number(),
-			}),
+		expectedCandidates: v.optional(
+			v.array(
+				v.object({
+					applicationId: v.id("admissionApplications"),
+					decisionRevision: v.number(),
+				}),
+			),
 		),
 	},
 	handler: async (ctx, args) => {
@@ -202,6 +204,8 @@ export const changeRound = mutation({
 		if (applications.length > MAX_APPLICATIONS)
 			throw new ConvexError("For mange kandidater i opptaket.");
 
+		if (!args.expectedCandidates)
+			throw new ConvexError("Last inn siden på nytt og kontroller utvalget før du bytter runde.");
 		const expected = new Map(
 			args.expectedCandidates.map((row) => [row.applicationId, row.decisionRevision]),
 		);
