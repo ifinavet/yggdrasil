@@ -455,7 +455,7 @@ describe("admin review", () => {
 		await f.adminClient.mutation(api.jobListingOrders.admin.approve, { orderId });
 
 		const listings = await f.t.run((ctx) => ctx.db.query("jobListings").collect());
-		expect(listings.map((row) => [row.orderId, row.orderPriceOre])).toEqual([
+		expect(listings.map((row) => [row.orderId, row.orderTotalOre])).toEqual([
 			[orderId, 550_000],
 			[orderId, 550_000],
 		]);
@@ -468,7 +468,7 @@ describe("admin review", () => {
 		await f.adminClient.mutation(api.jobListingOrders.admin.approve, { orderId });
 
 		const listings = await f.t.run((ctx) => ctx.db.query("jobListings").collect());
-		expect(listings.map((row) => row.orderPriceOre)).toEqual([100_000, 100_000]);
+		expect(listings.map((row) => row.orderTotalOre)).toEqual([100_000, 100_000]);
 	});
 
 	it("tags the published listings with the ordered product so they count as sales", async () => {

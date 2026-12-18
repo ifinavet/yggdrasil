@@ -9,7 +9,6 @@ import {
 	SelectValue,
 } from "@workspace/ui/components/select";
 
-// Radix Select rejects an empty item value, so a sentinel stands for no reason.
 const NO_REASON = "none";
 
 export function ReasonSelect<Reason extends string>({
