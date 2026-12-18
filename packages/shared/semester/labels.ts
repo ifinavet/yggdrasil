@@ -53,7 +53,7 @@ export type RejectionReason = (typeof REJECTION_REASONS)[number];
 export const REJECTION_REASON_LABELS: Record<RejectionReason, string> = {
 	no_date: "Ingen ledig dato",
 	not_a_fit: "Passer ikke for Navet",
-	late: "For sent søknad",
+	late: "For sen søknad",
 	other: "Annet",
 };
 
