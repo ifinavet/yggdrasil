@@ -3,6 +3,7 @@ import {
 	activityFor,
 	applicationById,
 	asUser,
+	getProductId,
 	grantRole,
 	insertApplication,
 	insertEvent,
@@ -11,7 +12,6 @@ import {
 	insertOrganizer,
 	insertSemester,
 	insertUser,
-	productIdOf,
 	refusalMessageFrom,
 	setup,
 	type TestBackend,
@@ -75,7 +75,7 @@ async function bookedSetup() {
 	};
 }
 
-async function organizersOf(t: TestBackend, eventId: Id<"events">) {
+async function listOrganizers(t: TestBackend, eventId: Id<"events">) {
 	const organizers = await t.run((ctx) =>
 		ctx.db
 			.query("eventOrganizers")
@@ -221,14 +221,14 @@ describe("changing the team", () => {
 		await editor.mutation(update, { applicationId, responsibleUserId: other });
 		await editor.mutation(update, { applicationId, helperUserIds: [lead] });
 
-		expect(await organizersOf(t, eventId)).toEqual(
+		expect(await listOrganizers(t, eventId)).toEqual(
 			[
 				{ userId: other, role: "hovedansvarlig" },
 				{ userId: extraLead._id, role: "hovedansvarlig" },
 				{ userId: lead, role: "medhjelper" },
 			].sort((a, b) => a.userId.localeCompare(b.userId)),
 		);
-		expect(await organizersOf(t, eventId)).not.toContainEqual(
+		expect(await listOrganizers(t, eventId)).not.toContainEqual(
 			expect.objectContaining({ userId: helper }),
 		);
 		const { application } = await editor.query(api.semesterPlanning.applications.queries.get, {
@@ -282,7 +282,7 @@ describe("changing the team", () => {
 describe("changing the product", () => {
 	it("in the plan gives the event a snapshot of the new product", async () => {
 		const { t, eventId, applicationId, editor } = await bookedSetup();
-		const productId = await productIdOf(t, "largeEvent");
+		const productId = await getProductId(t, "largeEvent");
 
 		await editor.mutation(api.semesterPlanning.applications.mutations.updateDetails, {
 			applicationId,
@@ -296,7 +296,7 @@ describe("changing the product", () => {
 	it("in the event editor shows on the application", async () => {
 		const booked = await bookedSetup();
 		const { t, applicationId, lead, helper } = booked;
-		const productId = await productIdOf(t, "largeEvent");
+		const productId = await getProductId(t, "largeEvent");
 
 		await saveEvent(booked, {
 			eventStart: FEB_9,

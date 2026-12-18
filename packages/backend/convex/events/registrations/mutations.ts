@@ -13,10 +13,10 @@ import { patchAttendanceStats } from "../../engagement/stats";
 import { inviteLateAttendee } from "../../feedback/delivery/campaigns";
 import { givePoints, softDeletePoints } from "../../points/mutations";
 import {
+	assertCanRegister,
 	countRegistrationsWithStatus,
 	isEventOrganizerOrAdmin,
 	validateRegistrationTime,
-	validateUserCanRegister,
 } from "../helper";
 import { sendEventEmail, senderFor } from "../planning/helpers";
 
@@ -62,7 +62,7 @@ export const acceptPendingRegistration = mutation({
 		if (Date.now() >= event.eventStart) {
 			throw new ConvexError("Arrangementet har allerede startet.");
 		}
-		await validateUserCanRegister(ctx, user);
+		await assertCanRegister(ctx, user);
 
 		const registeredCount = await countRegistrationsWithStatus(ctx, event._id, "registered");
 
@@ -197,10 +197,10 @@ export const updateAttendance = mutation({
 		if (totalPoints(previousPoints) === severity) return;
 		await softDeletePoints(ctx, previousPoints, "attendance_corrected", user._id);
 
-		const studentWasEmailedAboutRemovedPoint = previousPoints.some(
+		const pointEmailSent = previousPoints.some(
 			(point) => point._creationTime + DAY_MS <= Date.now(),
 		);
-		if (studentWasEmailedAboutRemovedPoint) {
+		if (pointEmailSent) {
 			await sendRemovedPointEmail(ctx, registration.eventId, participant, event?.title);
 		}
 
@@ -247,7 +247,7 @@ export const register = mutation({
 		if (registrations.some((registration) => registration.userId === user._id)) return;
 
 		validateRegistrationTime(event);
-		await validateUserCanRegister(ctx, user);
+		await assertCanRegister(ctx, user);
 
 		const registrationCount = registrations.filter(
 			(reg) => reg.status === "registered" || reg.status === "pending",

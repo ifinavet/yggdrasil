@@ -2,11 +2,11 @@ import { HOUR_MS } from "@workspace/shared/time";
 import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "../_generated/dataModel";
 import {
-	averageOf,
+	averageMetrics,
 	type CompanyEvent,
-	comparisonOf,
+	compareMetrics,
+	computeMetrics,
 	type Metrics,
-	metricsOf,
 } from "./companyMetrics";
 
 const OPENS = 1_000_000;
@@ -57,7 +57,7 @@ const metrics = (overrides: Partial<Metrics>): Metrics => ({
 	...overrides,
 });
 
-describe("metricsOf", () => {
+describe("computeMetrics", () => {
 	it("measures demand, fill, waitlist, attendance and late unregistrations", () => {
 		const held = companyEvent(
 			2,
@@ -70,7 +70,7 @@ describe("metricsOf", () => {
 		);
 		const upcoming = companyEvent(2, [{}], { eventStart: NOW + HOUR_MS });
 
-		expect(metricsOf([held, upcoming], NOW)).toEqual({
+		expect(computeMetrics([held, upcoming], NOW)).toEqual({
 			demand: 4 / 4,
 			fill: 3 / 4,
 			waitlistPerEvent: 0.5,
@@ -94,7 +94,7 @@ describe("metricsOf", () => {
 		const upcoming = companyEvent(4, [{}], { eventStart: NOW + HOUR_MS, feedback });
 		const unmeasured = companyEvent(4, [{}]);
 
-		expect(metricsOf([held, other, upcoming, unmeasured], NOW)).toMatchObject({
+		expect(computeMetrics([held, other, upcoming, unmeasured], NOW)).toMatchObject({
 			satisfaction: 13 / 3,
 			wantToWork: 1 / 2,
 			returning: 3 / 4,
@@ -105,24 +105,26 @@ describe("metricsOf", () => {
 		const fullAfter = (hours: number) =>
 			companyEvent(1, [{ registrationTime: OPENS + hours * HOUR_MS }], { eventStart: NOW + 1 });
 
-		expect(metricsOf([fullAfter(1), fullAfter(2), fullAfter(6), fullAfter(9)], NOW)).toMatchObject({
+		expect(
+			computeMetrics([fullAfter(1), fullAfter(2), fullAfter(6), fullAfter(9)], NOW),
+		).toMatchObject({
 			hoursToFull: 4,
 			attendance: null,
 			noShow: null,
 			latePerEvent: null,
 		});
-		expect(metricsOf([fullAfter(1), fullAfter(2), fullAfter(6)], NOW).hoursToFull).toBe(2);
+		expect(computeMetrics([fullAfter(1), fullAfter(2), fullAfter(6)], NOW).hoursToFull).toBe(2);
 		const waitlistedFirst = companyEvent(
 			1,
 			[{ status: "waitlist", registrationTime: OPENS }, { registrationTime: OPENS + 5 * HOUR_MS }],
 			{ eventStart: NOW + 1 },
 		);
-		expect(metricsOf([waitlistedFirst], NOW).hoursToFull).toBe(5);
-		expect(metricsOf([companyEvent(0, [])], NOW)).toEqual(metrics({ waitlistPerEvent: 0 }));
+		expect(computeMetrics([waitlistedFirst], NOW).hoursToFull).toBe(5);
+		expect(computeMetrics([companyEvent(0, [])], NOW)).toEqual(metrics({ waitlistPerEvent: 0 }));
 	});
 });
 
-describe("comparisonOf", () => {
+describe("compareMetrics", () => {
 	it("averages every company and ranks in the direction that is better", () => {
 		const company = metrics({ demand: 1, hoursToFull: 2 });
 		const all = [
@@ -131,9 +133,9 @@ describe("comparisonOf", () => {
 			metrics({ demand: 0.5, hoursToFull: 5 }),
 		];
 
-		expect(averageOf(all)).toMatchObject({ demand: 1.5, hoursToFull: 8 / 3, fill: null });
+		expect(averageMetrics(all)).toMatchObject({ demand: 1.5, hoursToFull: 8 / 3, fill: null });
 		expect(
-			comparisonOf(company, all)
+			compareMetrics(company, all)
 				.filter(({ key }) => key !== "fill")
 				.slice(0, 3),
 		).toEqual([
@@ -141,7 +143,7 @@ describe("comparisonOf", () => {
 			{ key: "waitlistPerEvent", value: null, average: null, rank: null, of: 0, standing: null },
 			{ key: "hoursToFull", value: 2, average: 8 / 3, rank: 2, of: 3, standing: "better" },
 		]);
-		expect(comparisonOf(company, [company]).find(({ key }) => key === "demand")?.standing).toBe(
+		expect(compareMetrics(company, [company]).find(({ key }) => key === "demand")?.standing).toBe(
 			"even",
 		);
 	});

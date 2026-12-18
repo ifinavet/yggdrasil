@@ -11,7 +11,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { type QueryCtx, query } from "../_generated/server";
 import { internalRoles, requireRole } from "../auth/accessRights";
-import { organizerRoleLoader, organizerRoleOf } from "../events/helper";
+import { findOrganizerRole, organizerRoleLoader } from "../events/helper";
 import { companyLoader, companyWithLogo, eventSemesterValidator } from "../events/queries";
 import {
 	REMINDER_KINDS,
@@ -19,9 +19,9 @@ import {
 	type ReminderKind,
 	reminderPlanned,
 } from "../events/reminders/schedule";
-import { audienceOf, withStudyYear } from "./audience";
+import { buildAudience, withStudyYear } from "./audience";
 import { baselineCutoffs, baselineRowsAt, baselineStatsAt, semesterEventDocs } from "./checkpoints";
-import { byCompany, type EventCounts, metricsOf } from "./companyMetrics";
+import { byCompany, computeMetrics, type EventCounts } from "./companyMetrics";
 import { UNREGISTRATION_HISTORY_START } from "./curves";
 import { type AnalyticsRegistration, registrationHistory } from "./history";
 import {
@@ -67,7 +67,7 @@ export const upcoming = query({
 					title: event.title,
 					companyName: company.name,
 					companyLogoUrl: company.logoUrl,
-					myRole: await organizerRoleOf(ctx, event._id, user._id),
+					myRole: await findOrganizerRole(ctx, event._id, user._id),
 					eventStart: event.eventStart,
 					registrationOpens: event.registrationOpens,
 					participationLimit: event.participationLimit,
@@ -370,7 +370,7 @@ async function companyDemand(ctx: QueryCtx, events: SemesterEvent[], now: number
 	const ranked = [...byCompany(events)]
 		.map(([companyId, companyEvents]) => ({
 			companyId,
-			demand: metricsOf(companyEvents, now).demand ?? 0,
+			demand: computeMetrics(companyEvents, now).demand ?? 0,
 		}))
 		.sort((a, b) => b.demand - a.demand);
 	return await Promise.all(
@@ -382,7 +382,7 @@ async function companyDemand(ctx: QueryCtx, events: SemesterEvent[], now: number
 	);
 }
 
-function attendanceOf({ counts }: SemesterEvent) {
+function getAttendance({ counts }: SemesterEvent) {
 	return {
 		registered: counts.registered,
 		attended: counts.recorded ? counts.showedUp : null,
@@ -393,7 +393,7 @@ function weeklyAttendance(events: SemesterEvent[], now: number) {
 	const byWeek = new Map<number, { attended: number; registered: number }>();
 	for (const semesterEvent of events) {
 		if (semesterEvent.event.eventStart > now) continue;
-		const { registered, attended } = attendanceOf(semesterEvent);
+		const { registered, attended } = getAttendance(semesterEvent);
 		if (attended === null) continue;
 		const week = Number(formatOsloDate(semesterEvent.event.eventStart, "I"));
 		const current = byWeek.get(week) ?? { attended: 0, registered: 0 };
@@ -541,7 +541,7 @@ export const semester = query({
 		]);
 		const yearsSincePrevious = current.semester === "høst" ? 1 : 0;
 
-		const audience = audienceOf(
+		const audience = buildAudience(
 			await students.findStudents(toRegistrantRows(events)),
 			students.population,
 			await students.findStudents(toRegistrantRows(previousEvents)),
@@ -585,7 +585,7 @@ export async function pastEventRow(
 		myRole: await loadRole(event._id),
 		eventStart: event.eventStart,
 		participationLimit: event.participationLimit,
-		...attendanceOf(semesterEvent),
+		...getAttendance(semesterEvent),
 		lateUnregistrations: getLateUnregistrations(semesterEvent, logStart),
 	};
 }
@@ -614,7 +614,7 @@ export const eventAudience = query({
 			.withIndex("by_eventId", (q) => q.eq("eventId", eventId))
 			.take(MAX_REGISTRATIONS_PER_EVENT);
 		const students = await studentDirectory(ctx, Date.now());
-		return audienceOf(
+		return buildAudience(
 			await students.findStudents(
 				registrations.filter((registration) => registration.status === "registered"),
 			),

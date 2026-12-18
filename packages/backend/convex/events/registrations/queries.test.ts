@@ -10,7 +10,7 @@ import {
 	insertUser,
 	refusalMessageFrom,
 	setup,
-	setupEventWithOneOfEachStatus,
+	setupEventWithStatuses,
 } from "../../../test/fixtures";
 import { api } from "../../_generated/api";
 import { OFFER_ANSWER_WINDOW_MS } from "../waitlist/offer";
@@ -19,7 +19,7 @@ const queries = api.events.registrations.queries;
 
 describe("getByEventId", () => {
 	it("groups outstanding offers together with the seated registrants", async () => {
-		const { t, eventId } = await setupEventWithOneOfEachStatus();
+		const { t, eventId } = await setupEventWithStatuses();
 		const organizer = await insertUser(t, "arrangor@example.com");
 		await insertOrganizer(t, eventId, organizer._id);
 
@@ -134,7 +134,7 @@ describe("getByEventId", () => {
 
 describe("getEventRegistrationSummary", () => {
 	it("counts outstanding offers as taken seats and reports the waitlist separately", async () => {
-		const { t, eventId } = await setupEventWithOneOfEachStatus();
+		const { t, eventId } = await setupEventWithStatuses();
 
 		const summary = await t.query(queries.getEventRegistrationSummary, {
 			eventIdentifier: eventId,
