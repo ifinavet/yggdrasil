@@ -34,6 +34,18 @@ export default function AdmissionsApplication() {
 	}, [now, period]);
 
 	if (context === undefined || profile === undefined) return <ApplicationLoading />;
+	if (
+		profile &&
+		context?.application &&
+		(context.application.status === "submitted" || context.application.readOnly)
+	)
+		return (
+			<ApplicationStatus
+				application={context.application}
+				period={context.period}
+				applicationWindowClosed={!context.isOpen || context.application.readOnly}
+			/>
+		);
 	const application = context?.application;
 	if (
 		context &&
@@ -71,14 +83,6 @@ export default function AdmissionsApplication() {
 					<Link href={`${midgardUrl()}/profile`}>Åpne profilen</Link>
 				</Button>
 			</ApplicationNotice>
-		);
-	if (application?.status === "submitted")
-		return (
-			<ApplicationStatus
-				application={application}
-				period={context.period}
-				applicationWindowClosed={!context.isOpen}
-			/>
 		);
 	return (
 		<ApplicationForm
