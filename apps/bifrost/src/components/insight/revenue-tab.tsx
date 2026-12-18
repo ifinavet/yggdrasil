@@ -2,7 +2,7 @@
 
 import type { api } from "@workspace/backend/convex/api";
 import {
-	insightSemesterOf,
+	insightSemester,
 	sameDateLastYear,
 	sameSemester,
 	semesterCode,
@@ -45,7 +45,7 @@ function sumSalesByProduct(rows: readonly SaleRow[]) {
 	return products;
 }
 
-function averagePriceOf(rows: readonly SaleRow[]) {
+function averagePrice(rows: readonly SaleRow[]) {
 	const paid = rows.filter((row) => row.kind === "event" && row.ore > 0);
 	if (paid.length === 0) return null;
 	return { value: sumRevenueOre(paid) / paid.length / 100, count: paid.length };
@@ -57,7 +57,7 @@ function countListings(rows: readonly SaleRow[]) {
 		.reduce((total, row) => total + row.quantity, 0);
 }
 
-function productChangesOf(currentRows: readonly SaleRow[], previousRows: readonly SaleRow[]) {
+function productChanges(currentRows: readonly SaleRow[], previousRows: readonly SaleRow[]) {
 	const current = sumSalesByProduct(currentRows);
 	const previous = sumSalesByProduct(previousRows);
 	return [...new Set([...current.keys(), ...previous.keys()])]
@@ -189,7 +189,7 @@ function rowsSoldBy(rows: readonly SaleRow[], code: string, until: number) {
 	return rows.filter((row) => row.code === code && row.soldAt <= until);
 }
 
-function revenueTrendOf(
+function revenueTrend(
 	rows: readonly SaleRow[],
 	columns: ReturnType<typeof trendColumns>,
 	lastYear: { ore: number; code: string } | null,
@@ -219,8 +219,8 @@ function revenueTrendOf(
 	return { trend, totals };
 }
 
-function productChangeBreakdownOf(
-	changeRows: ReturnType<typeof productChangesOf>,
+function productChangeBreakdown(
+	changeRows: ReturnType<typeof productChanges>,
 	title: string,
 	totalChange: number,
 ): Breakdown | null {
@@ -280,7 +280,7 @@ function productChangeBreakdownOf(
 	};
 }
 
-function invoicedBreakdownOf(
+function buildInvoicedBreakdown(
 	invoiced: RevenueData["invoiced"],
 	openName: string,
 ): Breakdown | null {
@@ -316,7 +316,7 @@ function invoicedBreakdownOf(
 	};
 }
 
-function budgetBreakdownOf(budget: RevenueData["budget"]): Breakdown | null {
+function buildBudgetBreakdown(budget: RevenueData["budget"]): Breakdown | null {
 	if (budget.confirmedOre + budget.offerHighOre === 0) return null;
 	return {
 		key: "budsjett",
@@ -366,11 +366,11 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 	const seasonFilter = useSeasonFilter();
 	const columns = trendColumns(semesters);
 	const lastYearCutoff = sameDateLastYear(now);
-	const lastYearSemester = insightSemesterOf(lastYearCutoff);
+	const lastYearSemester = insightSemester(lastYearCutoff);
 	const lastYearRows = lastYearSemester
 		? rowsSoldBy(data.rows, semesterCode(lastYearSemester), lastYearCutoff)
 		: [];
-	const { trend, totals } = revenueTrendOf(
+	const { trend, totals } = revenueTrend(
 		data.rows,
 		columns,
 		lastYearSemester
@@ -378,8 +378,8 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 			: null,
 	);
 	const rowsIn = (code: string) => data.rows.filter((row) => row.code === code);
-	const averages = columns.map((column) => averagePriceOf(rowsIn(column.code)));
-	const lastYearAverage = averagePriceOf(lastYearRows);
+	const averages = columns.map((column) => averagePrice(rowsIn(column.code)));
+	const lastYearAverage = averagePrice(lastYearRows);
 	const averageTrend = {
 		columns,
 		series: [
@@ -416,8 +416,8 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 		semesterCode(previous),
 		comparedIsOpen ? lastYearCutoff : Number.POSITIVE_INFINITY,
 	);
-	const changeRows = productChangesOf(currentRows, previousRows);
-	const change = productChangeBreakdownOf(
+	const changeRows = productChanges(currentRows, previousRows);
+	const change = productChangeBreakdown(
 		changeRows,
 		comparedIsOpen
 			? "Endring fra i fjor til samme dato"
@@ -425,8 +425,8 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 		sumRevenueOre(currentRows) - sumRevenueOre(previousRows),
 	);
 
-	const invoicedBreakdown = invoicedBreakdownOf(data.invoiced, semesterName(open));
-	const budgetBreakdown = budgetBreakdownOf(data.budget);
+	const invoicedBreakdown = buildInvoicedBreakdown(data.invoiced, semesterName(open));
+	const budgetBreakdown = buildBudgetBreakdown(data.budget);
 
 	return (
 		<>

@@ -7,7 +7,7 @@ import { isIsoDate } from "./semester";
 export type TimeInterval = Readonly<{ start: number; end: number }>;
 export type LocalMinuteWindow = TimeInterval & Readonly<{ day: string }>;
 
-export function startOfHourAt(timestamp: number) {
+export function hourStart(timestamp: number) {
 	return Math.floor(timestamp / HOUR_MS) * HOUR_MS;
 }
 

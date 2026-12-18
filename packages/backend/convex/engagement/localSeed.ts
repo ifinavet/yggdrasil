@@ -253,7 +253,7 @@ async function productByName(ctx: MutationCtx, name: string) {
 		.unique();
 }
 
-async function seedProductOf(ctx: MutationCtx, name: string) {
+async function findSeedProduct(ctx: MutationCtx, name: string) {
 	const product = await productByName(ctx, name);
 	if (!product) throw new Error(`Missing product ${name}`);
 	return product;
@@ -413,8 +413,8 @@ export const insertNextSemesterPlan = internalMutation({
 			.withIndex("by_year_and_term", (q) => q.eq("year", target.year).eq("term", term))
 			.first();
 		if (existing) return 0;
-		const regular = (await seedProductOf(ctx, SEED_PRODUCT_NAMES.regularEvent))._id;
-		const large = (await seedProductOf(ctx, SEED_PRODUCT_NAMES.largeEvent))._id;
+		const regular = (await findSeedProduct(ctx, SEED_PRODUCT_NAMES.regularEvent))._id;
+		const large = (await findSeedProduct(ctx, SEED_PRODUCT_NAMES.largeEvent))._id;
 		const sender = await ctx.db.query("users").first();
 		if (!sender) return 0;
 		const sentBy = sender._id;
@@ -513,7 +513,7 @@ export const insertFoundation = internalMutation({
 			.first();
 		if (alreadySeeded) return null;
 		await seedProductsIfEmpty(ctx);
-		await Promise.all(Object.values(SEED_PRODUCT_NAMES).map((name) => seedProductOf(ctx, name)));
+		await Promise.all(Object.values(SEED_PRODUCT_NAMES).map((name) => findSeedProduct(ctx, name)));
 
 		const random = randomTools(seededRandom(314));
 		const companyIds: Id<"companies">[] = [];
@@ -726,7 +726,7 @@ async function insertOfferOutcomes(
 	if (event.registrationOpens < REGISTRATION_LOG_FROM) return;
 	const entries = userIds.flatMap((userId): WithoutSystemFields<Doc<"registrationLog">>[] => {
 		const offeredAt = event.eventStart - (3 + random.next() * 8) * DAY_MS;
-		const outcome = offerOutcomeOf(random.next());
+		const outcome = rollOfferOutcome(random.next());
 		return [
 			{ eventId: event.eventId, userId, change: "offered", at: offeredAt },
 			{
@@ -740,7 +740,7 @@ async function insertOfferOutcomes(
 	await Promise.all(entries.map((entry) => ctx.db.insert("registrationLog", entry)));
 }
 
-function offerOutcomeOf(roll: number) {
+function rollOfferOutcome(roll: number) {
 	if (roll < 0.5) return { change: "accepted" as const };
 	if (roll < 0.8) return { change: "expired" as const };
 	return { change: "unregistered" as const, fromStatus: "pending" as const };

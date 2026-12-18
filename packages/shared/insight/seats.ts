@@ -31,7 +31,7 @@ export type SeatEntry = {
 
 export type FinalSeat = { at: number; viaWaitlist: boolean } | null;
 
-export function finalSeatOf(entries: readonly SeatEntry[]): FinalSeat {
+export function finalSeat(entries: readonly SeatEntry[]): FinalSeat {
 	let seat: FinalSeat = null;
 	for (const entry of [...entries].sort((a, b) => a.at - b.at)) {
 		if (!entry.logged) return null;
@@ -44,7 +44,7 @@ export function finalSeatOf(entries: readonly SeatEntry[]): FinalSeat {
 
 export type Seat = { attended: boolean; seat: FinalSeat };
 
-export function leadBucketOf(eventStart: number, seat: FinalSeat) {
+export function getLeadBucket(eventStart: number, seat: FinalSeat) {
 	if (!seat) return UNKNOWN_LEAD;
 	const lead = eventStart - seat.at;
 	if (lead < 2 * DAY_MS) return 0;
@@ -53,7 +53,7 @@ export function leadBucketOf(eventStart: number, seat: FinalSeat) {
 	return 3;
 }
 
-export function gotSeatBucketOf(eventStart: number, seat: FinalSeat) {
+export function getGotSeatBucket(eventStart: number, seat: FinalSeat) {
 	if (!seat) return null;
 	if (!seat.viaWaitlist) return 0;
 	return eventStart - seat.at > 2 * DAY_MS ? 1 : 2;
@@ -63,10 +63,10 @@ export function tallySeats(eventStart: number, seats: readonly Seat[]) {
 	const lead = new Array<number>(LEAD_LABELS.length * 2).fill(0);
 	const gotSeat = new Array<number>(GOT_SEAT_LABELS.length * 2).fill(0);
 	for (const { attended, seat } of seats) {
-		const leadBucket = leadBucketOf(eventStart, seat);
+		const leadBucket = getLeadBucket(eventStart, seat);
 		lead[leadBucket * 2] = (lead[leadBucket * 2] ?? 0) + 1;
 		if (attended) lead[leadBucket * 2 + 1] = (lead[leadBucket * 2 + 1] ?? 0) + 1;
-		const gotBucket = gotSeatBucketOf(eventStart, seat);
+		const gotBucket = getGotSeatBucket(eventStart, seat);
 		if (gotBucket === null) continue;
 		gotSeat[gotBucket * 2] = (gotSeat[gotBucket * 2] ?? 0) + 1;
 		if (attended) gotSeat[gotBucket * 2 + 1] = (gotSeat[gotBucket * 2 + 1] ?? 0) + 1;

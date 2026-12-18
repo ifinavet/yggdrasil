@@ -29,7 +29,7 @@ export type Breakdown = {
 const THICKNESS_MIN = 5;
 const THICKNESS_RANGE = 13;
 
-function thicknessOf(size: number, biggest: number) {
+function barThickness(size: number, biggest: number) {
 	return Math.round(THICKNESS_MIN + THICKNESS_RANGE * Math.sqrt(size / Math.max(1, biggest)));
 }
 
@@ -141,7 +141,7 @@ export function BarRows({
 					<Track
 						width={(row.value ?? 0) / max}
 						color={color}
-						height={thicknessOf(sizes[index] ?? 0, biggest)}
+						height={barThickness(sizes[index] ?? 0, biggest)}
 						average={average === null || average === undefined ? null : average / max}
 					/>
 				</RowShell>
@@ -262,7 +262,7 @@ export function ReminderRows({ rows }: Readonly<{ rows: readonly BarRow[] }>) {
 							</div>
 						}
 					>
-						<Track width={0} height={thicknessOf(row.seats ?? 0, biggest)}>
+						<Track width={0} height={barThickness(row.seats ?? 0, biggest)}>
 							<div className="absolute inset-0 flex overflow-hidden rounded-[3px]">
 								<i
 									style={{

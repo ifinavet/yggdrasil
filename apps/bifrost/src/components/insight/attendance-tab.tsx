@@ -8,23 +8,23 @@ import {
 	filterProduct,
 	foodBuckets,
 	getAttendance,
+	getOutcome,
 	gotSeatBars,
 	type InsightEvent,
 	lastYearValue,
 	leadBars,
 	OUTCOME_LABELS,
-	outcomeOf,
 	productBuckets,
 	ratio,
 	reminderBars,
 	SIZE_LABELS,
 	sameSemester,
 	semesterCode,
-	semesterStartsOf,
-	sizeBucketOf,
+	semesterStarts,
+	sizeBucket,
 	valuesPerSemester,
 	WEEK_LABELS,
-	weekBucketOf,
+	weekBucket,
 } from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
 import { useQuery } from "convex/react";
@@ -106,8 +106,8 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 	const detail = useQuery(api.engagement.insight.attendanceDetail, { now });
 	const product = params.get("foodProduct");
 
-	const outcomes = valuesPerSemester(events, semesters, outcomeOf);
-	const lastYear = lastYearValue(events, now, outcomeOf);
+	const outcomes = valuesPerSemester(events, semesters, getOutcome);
+	const lastYear = lastYearValue(events, now, getOutcome);
 	const share = (count: number, seats: number) => {
 		const value = ratio(count, seats);
 		return value === null ? null : value * 100;
@@ -160,7 +160,7 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 					},
 	};
 	const scoped = eventsInScope(events, scope);
-	const starts = semesterStartsOf(events);
+	const starts = semesterStarts(events);
 	const average = getAttendance(scoped).rate;
 	const common = { average, what: "møtte opp" };
 	const products = productBuckets(scoped.filter((event) => event.fullyRecorded));
@@ -254,32 +254,37 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 		barBreakdown(
 			"uke",
 			"Uke i semesteret",
-			attendanceByEventBucket(scoped, WEEK_LABELS, (event) => weekBucketOf(event, starts)),
+			attendanceByEventBucket(scoped, WEEK_LABELS, (event) => weekBucket(event, starts)),
 			common,
 		),
 		barBreakdown(
 			"produkt",
 			"Produkt",
-			attendanceByEventBucket(scoped, products.labels, products.bucketOf),
+			attendanceByEventBucket(scoped, products.labels, products.bucketIndex),
 			common,
 		),
 		barBreakdown(
 			"storrelse",
 			"Størrelse",
-			attendanceByEventBucket(scoped, SIZE_LABELS, (event) => sizeBucketOf(event.limit)),
+			attendanceByEventBucket(scoped, SIZE_LABELS, (event) => sizeBucket(event.limit)),
 			common,
 		),
 		barBreakdown("nykommer", "Første arrangement eller kommet før", newcomerRows, common),
 		barBreakdown("kull", "Kull", kullRows, common),
 		barBreakdown("studieprogram", "Studieprogram", programRows, common),
-		barBreakdown("mat", "Mat", attendanceByEventBucket(foodEvents, foods.labels, foods.bucketOf), {
-			...common,
-			average: getAttendance(foodEvents).rate,
-			controls: foodProductFilter(scoped, product, (value) =>
-				params.update({ foodProduct: value }),
-			),
-			alwaysShowControls: product !== null,
-		}),
+		barBreakdown(
+			"mat",
+			"Mat",
+			attendanceByEventBucket(foodEvents, foods.labels, foods.bucketIndex),
+			{
+				...common,
+				average: getAttendance(foodEvents).rate,
+				controls: foodProductFilter(scoped, product, (value) =>
+					params.update({ foodProduct: value }),
+				),
+				alwaysShowControls: product !== null,
+			},
+		),
 		repeatShare === null || repeaterShare === null
 			? null
 			: {

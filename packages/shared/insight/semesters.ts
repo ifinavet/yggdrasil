@@ -64,7 +64,7 @@ export function insightSemesters(now: number): InsightSemester[] {
 	return semesters;
 }
 
-export function insightSemesterOf(timestamp: number): InsightSemester | null {
+export function insightSemester(timestamp: number): InsightSemester | null {
 	const found = eventSemesterOf(timestamp);
 	return found.year < FIRST_INSIGHT_SEMESTER.year ? null : found;
 }

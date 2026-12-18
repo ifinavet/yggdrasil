@@ -1,5 +1,5 @@
-import { demandOf, getAttendance, type InsightEvent, semesterOfEvent } from "./calculations";
-import { insightSemesterOf, semesterCode } from "./semesters";
+import { eventSemester, getAttendance, getDemand, type InsightEvent } from "./calculations";
+import { insightSemester, semesterCode } from "./semesters";
 
 export const APPLICATION_RANK = {
 	none: 0,
@@ -63,12 +63,12 @@ export const TENURE_LABELS = [
 ] as const;
 
 export function semesterCodeAt(timestamp: number) {
-	const semester = insightSemesterOf(timestamp);
+	const semester = insightSemester(timestamp);
 	return semester ? semesterCode(semester) : null;
 }
 
-function eventCodeOf(event: InsightEvent) {
-	const semester = semesterOfEvent(event);
+function eventCode(event: InsightEvent) {
+	const semester = eventSemester(event);
 	return semester ? semesterCode(semester) : null;
 }
 
@@ -84,7 +84,7 @@ export function averageRating(ratings: readonly number[]) {
 	return ratings.reduce((total, count, index) => total + count * (index + 1), 0) / answers;
 }
 
-export function tenureBucketOf(semesters: number) {
+export function tenureBucket(semesters: number) {
 	if (semesters <= 1) return 0;
 	if (semesters === 2) return 1;
 	return semesters <= 4 ? 2 : 3;
@@ -106,8 +106,7 @@ export function collectCompanyStats<C extends InsightCompany>(
 	return companies
 		.map((company) => {
 			const all = byCompany.get(company.companyId) ?? [];
-			const own =
-				scopeCode === null ? all : all.filter((event) => eventCodeOf(event) === scopeCode);
+			const own = scopeCode === null ? all : all.filter((event) => eventCode(event) === scopeCode);
 			const until = Math.max(...own.map((event) => event.start));
 			const feedback = inScope(company.feedback);
 			const sales = inScope(company.sales);
@@ -115,7 +114,7 @@ export function collectCompanyStats<C extends InsightCompany>(
 				company,
 				own,
 				events: own.length,
-				demand: demandOf(own).demand,
+				demand: getDemand(own).demand,
 				attendance: getAttendance(own).rate,
 				revenueOre: sales.reduce((total, sale) => total + sale.ore, 0),
 				listings: sales.reduce((total, sale) => total + sale.listings, 0),
@@ -123,13 +122,13 @@ export function collectCompanyStats<C extends InsightCompany>(
 				yes: feedback.reduce((total, entry) => total + entry.yes, 0),
 				answers: feedback.reduce((total, entry) => total + entry.answers, 0),
 				lastEvent: all.length === 0 ? null : Math.max(...all.map((event) => event.start)),
-				semesters: new Set(all.filter((event) => event.start <= until).map(eventCodeOf)).size,
+				semesters: new Set(all.filter((event) => event.start <= until).map(eventCode)).size,
 			};
 		})
 		.filter((stats) => stats.events > 0 || stats.revenueOre > 0 || stats.listings > 0);
 }
 
-function outboundReasonsOf(entry: CompanyStats, recentCodes: ReadonlySet<string>) {
+function outboundReasons(entry: CompanyStats, recentCodes: ReadonlySet<string>) {
 	const reasons: string[] = [];
 	if (entry.events === 0 && entry.listings > 0)
 		reasons.push("Kjøper annonser, aldri hatt arrangement");
@@ -152,7 +151,7 @@ export function collectOutboundTargets<C extends InsightCompany>(
 ): OutboundTarget<C>[] {
 	return stats
 		.filter((entry) => entry.company.status === "none" && !entry.company.mainSponsor)
-		.map((entry) => ({ stats: entry, reasons: outboundReasonsOf(entry, recentCodes) }))
+		.map((entry) => ({ stats: entry, reasons: outboundReasons(entry, recentCodes) }))
 		.filter((target) => target.reasons.length > 0)
 		.sort(
 			(a, b) =>

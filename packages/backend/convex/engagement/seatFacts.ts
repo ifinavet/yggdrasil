@@ -1,5 +1,5 @@
 import {
-	finalSeatOf,
+	finalSeat,
 	REGISTRATION_LOG_FROM,
 	REMINDER_LOG_FROM,
 	type SeatEntry,
@@ -44,7 +44,7 @@ export async function computeSeatFacts(
 	history: Awaited<ReturnType<typeof registrationHistory>>,
 ): Promise<SeatFacts> {
 	const registered = history.registrations.filter((row) => row.status === "registered");
-	const attendedOf = (row: Pick<Doc<"registrations">, "attendanceStatus">) =>
+	const hasAttended = (row: Pick<Doc<"registrations">, "attendanceStatus">) =>
 		row.attendanceStatus === "confirmed" || row.attendanceStatus === "late";
 	const base = {
 		lateArrivals: registered.filter((row) => row.attendanceStatus === "late").length,
@@ -67,8 +67,8 @@ export async function computeSeatFacts(
 		entriesByUser.set(entry.userId, entries);
 	}
 	const seats = registered.map((row) => ({
-		attended: attendedOf(row),
-		seat: finalSeatOf(entriesByUser.get(row.userId) ?? []),
+		attended: hasAttended(row),
+		seat: finalSeat(entriesByUser.get(row.userId) ?? []),
 	}));
 	const { lead, gotSeat } = tallySeats(event.eventStart, seats);
 	const offers = [
@@ -95,7 +95,7 @@ export async function computeSeatFacts(
 		reminderTally: tallyReminder(
 			sent ? 0 : 1,
 			heldTwoDaysBefore,
-			new Map(registered.map((row) => [row.userId as string, attendedOf(row)])),
+			new Map(registered.map((row) => [row.userId as string, hasAttended(row)])),
 		),
 	};
 }

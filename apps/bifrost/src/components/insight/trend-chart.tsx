@@ -53,7 +53,7 @@ const TOP = 14;
 const TOP_WITH_LABELS = 26;
 const BOTTOM = 24;
 
-function dotRadiusOf(hovered: boolean, emphasized: boolean) {
+function dotRadius(hovered: boolean, emphasized: boolean) {
 	if (hovered) return 6;
 	return emphasized ? 5 : 3.5;
 }
@@ -218,7 +218,7 @@ export function TrendSvg({
 											key={series.key}
 											cx={x(position)}
 											cy={y(value)}
-											r={dotRadiusOf(hovered === position, open || position === focusPosition)}
+											r={dotRadius(hovered === position, open || position === focusPosition)}
 											fill={open ? "var(--card)" : series.color}
 											stroke={open ? series.color : "var(--card)"}
 											strokeWidth="2"

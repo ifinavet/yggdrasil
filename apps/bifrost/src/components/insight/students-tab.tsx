@@ -96,11 +96,11 @@ function shareByChannel(entries: readonly FeedbackEntry[]) {
 type Participation = StudentData["participation"][number];
 type TrendColumns = ReturnType<typeof trendColumns>;
 
-function repeatShareOf(entry: { students: number; repeaters: number }) {
+function repeatShare(entry: { students: number; repeaters: number }) {
 	return ratio(entry.repeaters, entry.students);
 }
 
-function participationTrendsOf(
+function participationTrends(
 	columns: TrendColumns,
 	byCode: Map<string, Participation>,
 	lastYear: StudentData["lastYear"],
@@ -130,7 +130,7 @@ function participationTrendsOf(
 				color: PRIMARY_SERIES_COLOR,
 				values: columns.map((column) => {
 					const entry = byCode.get(column.code);
-					const share = entry ? repeatShareOf(entry) : null;
+					const share = entry ? repeatShare(entry) : null;
 					return share === null ? null : share * 100;
 				}),
 			},
@@ -140,8 +140,8 @@ function participationTrendsOf(
 			return entry ? `${entry.repeaters} av ${entry.students} studenter` : null;
 		}),
 		lastYear:
-			lastYear && repeatShareOf(lastYear) !== null
-				? { value: (repeatShareOf(lastYear) as number) * 100, name: lastYear.code }
+			lastYear && repeatShare(lastYear) !== null
+				? { value: (repeatShare(lastYear) as number) * 100, name: lastYear.code }
 				: null,
 	};
 
@@ -176,12 +176,12 @@ function participationTrendsOf(
 	return { distinct, repeat, arrivals };
 }
 
-function workShareOf(entry: { workYes: number; workAnswers: number } | undefined) {
+function workShare(entry: { workYes: number; workAnswers: number } | undefined) {
 	const share = entry ? ratio(entry.workYes, entry.workAnswers) : null;
 	return share === null ? null : share * 100;
 }
 
-function feedbackTrendsOf(
+function feedbackTrends(
 	columns: TrendColumns,
 	feedback: StudentData["feedback"],
 	feedbackLastYear: StudentData["feedbackLastYear"],
@@ -194,7 +194,7 @@ function feedbackTrendsOf(
 				key: "work",
 				name: "Kunne tenkt seg å jobbe der",
 				color: PRIMARY_SERIES_COLOR,
-				values: columns.map((column) => workShareOf(feedbackByCode.get(column.code))),
+				values: columns.map((column) => workShare(feedbackByCode.get(column.code))),
 			},
 		],
 		bases: columns.map((column) => {
@@ -202,10 +202,10 @@ function feedbackTrendsOf(
 			return entry && entry.workAnswers > 0 ? `${formatCount(entry.workAnswers)} svar` : null;
 		}),
 		lastYear:
-			workShareOf(feedbackLastYear ?? undefined) === null
+			workShare(feedbackLastYear ?? undefined) === null
 				? null
 				: {
-						value: workShareOf(feedbackLastYear ?? undefined) as number,
+						value: workShare(feedbackLastYear ?? undefined) as number,
 						name: feedbackLastYear?.code ?? "",
 					},
 	};
@@ -282,7 +282,7 @@ function groupReachRows(
 	return rows;
 }
 
-function shareBreakdownOf(
+function shareBreakdown(
 	key: string,
 	title: string,
 	measure: ShareMeasure,
@@ -341,7 +341,7 @@ function shareBreakdownOf(
 	};
 }
 
-function prikkTrendsOf(columns: TrendColumns, semesters: StudentData["prikker"]["semesters"]) {
+function prikkTrends(columns: TrendColumns, semesters: StudentData["prikker"]["semesters"]) {
 	const prikkByCode = new Map(semesters.map((entry) => [entry.code, entry]));
 	const prikkTrend = {
 		columns,
@@ -382,9 +382,7 @@ function prikkTrendsOf(columns: TrendColumns, semesters: StudentData["prikker"][
 	return { prikkTrend, prikkShare };
 }
 
-function earlierPrikkBreakdownOf(
-	earlierPrikk: StudentData["prikker"]["earlier"],
-): Breakdown | null {
+function earlierPrikkBreakdown(earlierPrikk: StudentData["prikker"]["earlier"]): Breakdown | null {
 	if (!earlierPrikk || earlierPrikk.withEarlier + earlierPrikk.first === 0) return null;
 	const total = earlierPrikk.withEarlier + earlierPrikk.first;
 	const rows = [
@@ -436,7 +434,7 @@ function previousYearCode(code: string) {
 	return `${code.charAt(0)}${String(Number(code.slice(1)) - 1).padStart(2, "0")}`;
 }
 
-function channelBreakdownOf(
+function buildChannelBreakdown(
 	feedback: StudentData["feedback"],
 	scope: ReturnType<typeof useInsight>["scope"],
 ): Breakdown | null {
@@ -517,7 +515,7 @@ function channelBreakdownOf(
 	};
 }
 
-function productSatisfactionBreakdownOf(
+function buildSatisfactionBreakdown(
 	satisfactionByProduct: StudentData["satisfactionByProduct"],
 	scope: ReturnType<typeof useInsight>["scope"],
 ): Breakdown | null {
@@ -586,8 +584,8 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 	const byCode = new Map(data.participation.map((entry) => [entry.code, entry]));
 	const lastYear = data.lastYear;
 
-	const { distinct, repeat, arrivals } = participationTrendsOf(columns, byCode, lastYear);
-	const { wantToWork, satisfaction } = feedbackTrendsOf(
+	const { distinct, repeat, arrivals } = participationTrends(columns, byCode, lastYear);
+	const { wantToWork, satisfaction } = feedbackTrends(
 		columns,
 		data.feedback,
 		data.feedbackLastYear,
@@ -614,10 +612,10 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 		/>
 	);
 
-	const { prikkTrend, prikkShare } = prikkTrendsOf(columns, data.prikker.semesters);
-	const earlierBreakdown = reachScope ? earlierPrikkBreakdownOf(data.prikker.earlier) : null;
+	const { prikkTrend, prikkShare } = prikkTrends(columns, data.prikker.semesters);
+	const earlierBreakdown = reachScope ? earlierPrikkBreakdown(data.prikker.earlier) : null;
 
-	const channelBreakdown = channelBreakdownOf(data.feedback, scope);
+	const channelBreakdown = buildChannelBreakdown(data.feedback, scope);
 
 	const satisfactionBreakdown: Breakdown | null = hasSatisfaction
 		? {
@@ -675,13 +673,13 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 			}
 		: null;
 
-	const productBreakdown = productSatisfactionBreakdownOf(data.satisfactionByProduct, scope);
+	const productBreakdown = buildSatisfactionBreakdown(data.satisfactionByProduct, scope);
 
 	const items = [
 		...(reachScope
 			? [
-					shareBreakdownOf("kull", "Andel av kullet som meldte seg på", reachMeasure, cohortRows),
-					shareBreakdownOf(
+					shareBreakdown("kull", "Andel av kullet som meldte seg på", reachMeasure, cohortRows),
+					shareBreakdown(
 						"program",
 						"Andel av studieprogrammet som meldte seg på",
 						reachMeasure,
@@ -689,13 +687,13 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 						kullSelect,
 						kull !== null,
 					),
-					shareBreakdownOf(
+					shareBreakdown(
 						"kullPrikk",
 						"Andel av påmeldte per kull som fikk prikk",
 						prikkMeasure,
 						groupReachRows(data.reach, "cohort", prikkMeasure, null),
 					),
-					shareBreakdownOf(
+					shareBreakdown(
 						"programPrikk",
 						"Andel av påmeldte per studieprogram som fikk prikk",
 						prikkMeasure,

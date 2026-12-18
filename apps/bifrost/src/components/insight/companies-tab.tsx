@@ -7,11 +7,11 @@ import {
 	type CompanyStats,
 	collectCompanyStats,
 	collectOutboundTargets,
-	comebackOf,
-	companyKindOf,
-	demandOf,
+	companyKind,
 	eventsInScope,
 	getAttendance,
+	getComeback,
+	getDemand,
 	type InsightEvent,
 	lastYearValue,
 	ratio,
@@ -203,7 +203,7 @@ function demandSeries(
 	events: readonly InsightEvent[],
 	semesters: ReturnType<typeof useInsight>["semesters"],
 ) {
-	return valuesPerSemester(events, semesters, (own) => demandOf(own).demand).map((point) =>
+	return valuesPerSemester(events, semesters, (own) => getDemand(own).demand).map((point) =>
 		point.value === null ? null : point.value * 100,
 	);
 }
@@ -310,7 +310,7 @@ export function CompaniesTab({
 	const companyCounts = (own: InsightEvent[]) => {
 		const kinds = new Map<string, number>();
 		for (const event of own) {
-			if (!kinds.has(event.companyId)) kinds.set(event.companyId, companyKindOf(event));
+			if (!kinds.has(event.companyId)) kinds.set(event.companyId, companyKind(event));
 		}
 		const returning = [...kinds.values()].filter((kind) => kind === 0).length;
 		return { returning, fresh: kinds.size - returning, events: own.length };
@@ -346,7 +346,7 @@ export function CompaniesTab({
 			: null,
 	};
 
-	const comebacks = semesters.map((semester) => comebackOf(events, semester, open));
+	const comebacks = semesters.map((semester) => getComeback(events, semester, open));
 	const comebackTrend = {
 		columns,
 		series: [
@@ -421,7 +421,7 @@ export function CompaniesTab({
 		collectCompanyStats(data.companies, events, null),
 		new Set(semesters.slice(-2).map(semesterCode)),
 	);
-	const averageDemand = demandOf(eventsInScope(events, scope)).demand;
+	const averageDemand = getDemand(eventsInScope(events, scope)).demand;
 	const program = params.get("program");
 	const population = data.programs.find((entry) => entry.program === program)?.population ?? 0;
 	const statusFilter = STATUS_FILTERS.find((value) => value === params.get("status")) ?? null;
@@ -669,7 +669,7 @@ export function CompaniesTab({
 			<CompanyMap
 				stats={stats}
 				averageDemand={averageDemand}
-				hrefOf={(companyId) => params.hrefWith({ company: companyId })}
+				toHref={(companyId) => params.hrefWith({ company: companyId })}
 				onPick={pick}
 			/>
 			<div className="grid gap-4 max-md:gap-3 md:grid-cols-2">

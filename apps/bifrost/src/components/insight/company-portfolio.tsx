@@ -4,7 +4,7 @@ import {
 	type CompanyStats,
 	type OutboundTarget,
 	TENURE_LABELS,
-	tenureBucketOf,
+	tenureBucket,
 } from "@workspace/shared/insight";
 import { formatCount, formatNokFromOre } from "@workspace/shared/products";
 import Link from "next/link";
@@ -88,7 +88,7 @@ function CompanyDot({
 	);
 }
 
-function tickAnchorOf(tick: number, max: number) {
+function tickAnchor(tick: number, max: number) {
 	if (tick === 0) return "start";
 	if (tick === max) return "end";
 	return "middle";
@@ -97,12 +97,12 @@ function tickAnchorOf(tick: number, max: number) {
 export function CompanyMap({
 	stats,
 	averageDemand,
-	hrefOf,
+	toHref,
 	onPick,
 }: Readonly<{
 	stats: readonly CompanyStats[];
 	averageDemand: number | null;
-	hrefOf: (companyId: string) => string;
+	toHref: (companyId: string) => string;
 	onPick: (companyId: string) => void;
 }>) {
 	const phone = useIsPhone();
@@ -210,7 +210,7 @@ export function CompanyMap({
 							key={`x${tick}`}
 							x={x(tick)}
 							y={height - MAP_BOTTOM + 18}
-							textAnchor={tickAnchorOf(tick, xMax)}
+							textAnchor={tickAnchor(tick, xMax)}
 							className="fill-muted-foreground text-[11.5px]"
 						>
 							{phone ? shortKroner(tick) : formatNokFromOre(tick)}
@@ -255,7 +255,7 @@ export function CompanyMap({
 								cy={y(entry.demand ?? 0)}
 								label={labelled.has(entry.company.companyId)}
 								anchorEnd={cx > width * 0.75}
-								href={hrefOf(entry.company.companyId)}
+								href={toHref(entry.company.companyId)}
 								onPick={onPick}
 							/>
 						);
@@ -339,7 +339,7 @@ export function CompanyTenure({ stats }: Readonly<{ stats: readonly CompanyStats
 	if (hosting.length === 0) return null;
 	const buckets = TENURE_LABELS.map((label) => ({ label, names: [] as string[] }));
 	for (const entry of hosting) {
-		buckets[tenureBucketOf(entry.semesters)]?.names.push(entry.company.name);
+		buckets[tenureBucket(entry.semesters)]?.names.push(entry.company.name);
 	}
 	const biggest = Math.max(1, ...buckets.map((bucket) => bucket.names.length));
 	return (

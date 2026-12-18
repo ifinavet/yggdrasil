@@ -2,7 +2,7 @@ import { DAY_MS, eventSemesterRange, hoursBetween } from "../time";
 import { GOT_SEAT_LABELS, LEAD_LABELS, REMINDER_LABELS, type ReminderFacts } from "./seats";
 import {
 	type InsightSemester,
-	insightSemesterOf,
+	insightSemester,
 	nextSemester,
 	REGISTRATION_LOG_FROM,
 	sameDateLastYear,
@@ -65,14 +65,14 @@ function sum<T>(items: readonly T[], pick: (item: T) => number) {
 	return items.reduce((total, item) => total + pick(item), 0);
 }
 
-export function semesterOfEvent(event: Pick<InsightEvent, "start">) {
-	return insightSemesterOf(event.start);
+export function eventSemester(event: Pick<InsightEvent, "start">) {
+	return insightSemester(event.start);
 }
 
-export function semesterStartsOf(events: readonly InsightEvent[]) {
+export function semesterStarts(events: readonly InsightEvent[]) {
 	const starts = new Map<string, number>();
 	for (const event of events) {
-		const semester = semesterOfEvent(event);
+		const semester = eventSemester(event);
 		if (!semester) continue;
 		const code = semesterCode(semester);
 		starts.set(code, Math.min(starts.get(code) ?? event.start, event.start));
@@ -81,7 +81,7 @@ export function semesterStartsOf(events: readonly InsightEvent[]) {
 }
 
 export function inSemester(event: InsightEvent, semester: InsightSemester) {
-	const own = semesterOfEvent(event);
+	const own = eventSemester(event);
 	return own !== null && sameSemester(own, semester);
 }
 
@@ -89,8 +89,8 @@ export function eventsInScope(events: readonly InsightEvent[], scope: InsightSem
 	return scope === "all" ? [...events] : events.filter((event) => inSemester(event, scope));
 }
 
-export function weekBucketOf(event: InsightEvent, starts: ReadonlyMap<string, number>) {
-	const semester = semesterOfEvent(event);
+export function weekBucket(event: InsightEvent, starts: ReadonlyMap<string, number>) {
+	const semester = eventSemester(event);
 	const semesterStart = semester ? starts.get(semesterCode(semester)) : undefined;
 	if (semesterStart === undefined) return null;
 	const week = weekInSemester(event.start, semesterStart);
@@ -100,7 +100,7 @@ export function weekBucketOf(event: InsightEvent, starts: ReadonlyMap<string, nu
 	return 3;
 }
 
-export function sizeBucketOf(limit: number) {
+export function sizeBucket(limit: number) {
 	if (limit <= 40) return 0;
 	return limit <= 70 ? 1 : 2;
 }
@@ -123,7 +123,7 @@ export function getAttendance(events: readonly InsightEvent[]) {
 	};
 }
 
-export function demandOf(events: readonly InsightEvent[]) {
+export function getDemand(events: readonly InsightEvent[]) {
 	const seats = sum(events, (event) => event.limit);
 	const registered = sum(events, (event) => event.registered);
 	const wanted = registered + sum(events, (event) => event.waitlist + event.pending);
@@ -135,7 +135,7 @@ export function demandOf(events: readonly InsightEvent[]) {
 	};
 }
 
-export function capacityOf(events: readonly InsightEvent[]) {
+export function getCapacity(events: readonly InsightEvent[]) {
 	return {
 		unused: sum(events, (event) => Math.max(0, event.limit - event.registered)),
 		queue: sum(events, (event) => event.waitlist + event.pending),
@@ -164,7 +164,7 @@ export function lastYearValue<T>(
 	compute: (events: InsightEvent[]) => T,
 ) {
 	const cutoff = sameDateLastYear(now);
-	const semester = insightSemesterOf(cutoff);
+	const semester = insightSemester(cutoff);
 	if (!semester) return null;
 	return {
 		semester,
@@ -175,11 +175,11 @@ export function lastYearValue<T>(
 function poolBarRows(
 	events: readonly InsightEvent[],
 	labels: readonly string[],
-	bucketOf: (event: InsightEvent) => number | null,
+	bucketIndex: (event: InsightEvent) => number | null,
 	measure: (events: InsightEvent[]) => { value: number | null; seats: number | null },
 ): BarRow[] {
 	return labels.flatMap((label, index) => {
-		const group = events.filter((event) => bucketOf(event) === index);
+		const group = events.filter((event) => bucketIndex(event) === index);
 		if (group.length === 0) return [];
 		return [{ label, events: group.length, ...measure(group) }];
 	});
@@ -191,23 +191,23 @@ function attendanceMeasure(group: InsightEvent[]) {
 }
 
 function demandMeasure(group: InsightEvent[]) {
-	return { value: demandOf(group).demand, seats: null };
+	return { value: getDemand(group).demand, seats: null };
 }
 
 export function attendanceByEventBucket(
 	events: readonly InsightEvent[],
 	labels: readonly string[],
-	bucketOf: (event: InsightEvent) => number | null,
+	bucketIndex: (event: InsightEvent) => number | null,
 ) {
-	return poolBarRows(events.filter(isEligible), labels, bucketOf, attendanceMeasure);
+	return poolBarRows(events.filter(isEligible), labels, bucketIndex, attendanceMeasure);
 }
 
 export function demandByEventBucket(
 	events: readonly InsightEvent[],
 	labels: readonly string[],
-	bucketOf: (event: InsightEvent) => number | null,
+	bucketIndex: (event: InsightEvent) => number | null,
 ) {
-	return poolBarRows(events, labels, bucketOf, demandMeasure);
+	return poolBarRows(events, labels, bucketIndex, demandMeasure);
 }
 
 export function productBuckets(events: readonly InsightEvent[]) {
@@ -216,7 +216,7 @@ export function productBuckets(events: readonly InsightEvent[]) {
 	);
 	return {
 		labels: names,
-		bucketOf: (event: InsightEvent) => names.indexOf(event.product ?? "Ukjent produkt"),
+		bucketIndex: (event: InsightEvent) => names.indexOf(event.product ?? "Ukjent produkt"),
 	};
 }
 
@@ -228,12 +228,12 @@ export function foodBuckets(events: readonly InsightEvent[]) {
 	});
 	return {
 		labels: names,
-		bucketOf: (event: InsightEvent) => names.indexOf(event.food ?? UNKNOWN_FOOD),
+		bucketIndex: (event: InsightEvent) => names.indexOf(event.food ?? UNKNOWN_FOOD),
 	};
 }
 
-export function companyKindOf(event: InsightEvent) {
-	const semester = semesterOfEvent(event);
+export function companyKind(event: InsightEvent) {
+	const semester = eventSemester(event);
 	if (!semester) return 1;
 	return event.companyFirstStart < eventSemesterRange(semester.semester, semester.year).start
 		? 0
@@ -297,7 +297,7 @@ function hasFillLog(event: InsightEvent) {
 	return event.opensAt >= REGISTRATION_LOG_FROM;
 }
 
-export function outcomeOf(events: readonly InsightEvent[]) {
+export function getOutcome(events: readonly InsightEvent[]) {
 	const eligible = events.filter(isEligible);
 	const logged = eligible.filter(hasUnregistrationLog);
 	const measured = logged.length > 0 ? logged : eligible;
@@ -315,7 +315,7 @@ export function outcomeOf(events: readonly InsightEvent[]) {
 	};
 }
 
-export function medianOf(values: readonly number[]) {
+export function computeMedian(values: readonly number[]) {
 	if (values.length === 0) return null;
 	const sorted = [...values].sort((a, b) => a - b);
 	const middle = Math.floor(sorted.length / 2);
@@ -328,14 +328,14 @@ function hoursToFull(event: InsightEvent) {
 	return Math.max(0, hoursBetween(event.opensAt, event.filledAt));
 }
 
-export function fillTimeOf(events: readonly InsightEvent[]) {
+export function getFillTime(events: readonly InsightEvent[]) {
 	const measured = events.filter(hasFillLog);
 	const hours = measured.flatMap((event) => {
 		const value = hoursToFull(event);
 		return value === null ? [] : [value];
 	});
 	return {
-		median: medianOf(hours),
+		median: computeMedian(hours),
 		filled: hours.length,
 		events: measured.length,
 		share: ratio(hours.length, measured.length),
@@ -345,13 +345,13 @@ export function fillTimeOf(events: readonly InsightEvent[]) {
 export function fillTimeBars(
 	events: readonly InsightEvent[],
 	labels: readonly string[],
-	bucketOf: (event: InsightEvent) => number | null,
+	bucketIndex: (event: InsightEvent) => number | null,
 ): BarRow[] {
 	return labels.flatMap((label, index) => {
 		const group = events.filter(
-			(event) => hasFillLog(event) && bucketOf(event) === index && hoursToFull(event) !== null,
+			(event) => hasFillLog(event) && bucketIndex(event) === index && hoursToFull(event) !== null,
 		);
-		const median = medianOf(group.flatMap((event) => hoursToFull(event) ?? []));
+		const median = computeMedian(group.flatMap((event) => hoursToFull(event) ?? []));
 		if (median === null) return [];
 		return [
 			{ label, value: median, seats: sum(group, (event) => event.limit), events: group.length },
@@ -365,7 +365,7 @@ export function listOffers(events: readonly InsightEvent[]) {
 	return { accepted: at(0), expired: at(1), declined: at(2), events: measured.length };
 }
 
-export function comebackOf(
+export function getComeback(
 	events: readonly InsightEvent[],
 	semester: InsightSemester,
 	open: InsightSemester,

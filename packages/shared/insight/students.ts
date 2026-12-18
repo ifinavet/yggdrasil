@@ -25,7 +25,7 @@ export function repeatNoShows(events: readonly RosterEvent[]) {
 	return { noShows, repeats, seats, repeaterSeats };
 }
 
-export function countDistinctAndRepeatStudents(registrantLists: readonly (readonly string[])[]) {
+export function countStudents(registrantLists: readonly (readonly string[])[]) {
 	const counts = new Map<string, number>();
 	for (const list of registrantLists) {
 		for (const userId of new Set(list)) counts.set(userId, (counts.get(userId) ?? 0) + 1);

@@ -2,15 +2,15 @@
 
 import {
 	COMPANY_KIND_LABELS,
-	capacityOf,
-	companyKindOf,
+	companyKind,
 	demandByEventBucket,
-	demandOf,
 	eventsInScope,
 	fillTimeBars,
-	fillTimeOf,
 	filterProduct,
 	foodBuckets,
+	getCapacity,
+	getDemand,
+	getFillTime,
 	type InsightEvent,
 	lastYearValue,
 	listOffers,
@@ -18,11 +18,11 @@ import {
 	productBuckets,
 	SIZE_LABELS,
 	semesterCode,
-	semesterStartsOf,
-	sizeBucketOf,
+	semesterStarts,
+	sizeBucket,
 	valuesPerSemester,
 	WEEK_LABELS,
-	weekBucketOf,
+	weekBucket,
 } from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
 import { HOUR_MS } from "@workspace/shared/time";
@@ -48,12 +48,12 @@ type CapacityRow = { label: string; unused: number; queue: number };
 function buildCapacityRows(
 	events: readonly InsightEvent[],
 	labels: readonly string[],
-	bucketOf: (event: InsightEvent) => number | null,
+	bucketIndex: (event: InsightEvent) => number | null,
 ): CapacityRow[] {
 	return labels.flatMap((label, index) => {
-		const group = events.filter((event) => bucketOf(event) === index);
+		const group = events.filter((event) => bucketIndex(event) === index);
 		if (group.length === 0) return [];
-		const { unused, queue } = capacityOf(group);
+		const { unused, queue } = getCapacity(group);
 		return [{ label, unused, queue }];
 	});
 }
@@ -97,8 +97,8 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 	const product = params.get("foodProduct");
 	const capBy = params.get("capBy") === "uke" ? "uke" : "produkt";
 
-	const points = valuesPerSemester(events, semesters, demandOf);
-	const lastYear = lastYearValue(events, now, demandOf);
+	const points = valuesPerSemester(events, semesters, getDemand);
+	const lastYear = lastYearValue(events, now, getDemand);
 	const columns = trendColumns(semesters);
 	const demand = points.map((point) => point.value.demand);
 	const fill = points.map((point) => point.value.fill);
@@ -107,14 +107,14 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 		value.events === 0 ? null : `${value.events} arrangementer`,
 	);
 
-	const capacity = valuesPerSemester(events, semesters, capacityOf);
+	const capacity = valuesPerSemester(events, semesters, getCapacity);
 	const capacityMax = niceCeiling(
 		Math.max(1, ...capacity.flatMap(({ value }) => [value.unused, value.queue])),
 		100,
 	);
 
-	const fillTimes = valuesPerSemester(events, semesters, fillTimeOf);
-	const lastYearFill = lastYearValue(events, now, fillTimeOf);
+	const fillTimes = valuesPerSemester(events, semesters, getFillTime);
+	const lastYearFill = lastYearValue(events, now, getFillTime);
 	const fillMax = niceCeiling(
 		Math.max(
 			1,
@@ -139,7 +139,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 	);
 
 	const scoped = eventsInScope(events, scope);
-	const starts = semesterStartsOf(events);
+	const starts = semesterStarts(events);
 	const rowMax = 1.4;
 	const common = { average: 1, max: rowMax, what: "etterspørsel", valueLabel: "Etterspørsel" };
 	const products = productBuckets(scoped);
@@ -148,11 +148,11 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 
 	const capacityBy =
 		capBy === "uke"
-			? buildCapacityRows(scoped, WEEK_LABELS, (event) => weekBucketOf(event, starts))
-			: buildCapacityRows(scoped, products.labels, products.bucketOf);
+			? buildCapacityRows(scoped, WEEK_LABELS, (event) => weekBucket(event, starts))
+			: buildCapacityRows(scoped, products.labels, products.bucketIndex);
 
-	const fillBars = fillTimeBars(scoped, products.labels, products.bucketOf);
-	const fillMedian = fillTimeOf(scoped).median;
+	const fillBars = fillTimeBars(scoped, products.labels, products.bucketIndex);
+	const fillMedian = getFillTime(scoped).median;
 
 	const items: (Breakdown | null)[] = [
 		barBreakdown("tidTilFullt", "Tid til fullt per produkt", fillBars, {
@@ -166,28 +166,28 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 		barBreakdown(
 			"storrelse",
 			"Størrelse",
-			demandByEventBucket(scoped, SIZE_LABELS, (event) => sizeBucketOf(event.limit)),
+			demandByEventBucket(scoped, SIZE_LABELS, (event) => sizeBucket(event.limit)),
 			common,
 		),
 		barBreakdown(
 			"uke",
 			"Uke i semesteret",
-			demandByEventBucket(scoped, WEEK_LABELS, (event) => weekBucketOf(event, starts)),
+			demandByEventBucket(scoped, WEEK_LABELS, (event) => weekBucket(event, starts)),
 			common,
 		),
 		barBreakdown(
 			"produkt",
 			"Produkt",
-			demandByEventBucket(scoped, products.labels, products.bucketOf),
+			demandByEventBucket(scoped, products.labels, products.bucketIndex),
 			common,
 		),
 		barBreakdown(
 			"bedriften",
 			"Bedriften",
-			demandByEventBucket(scoped, COMPANY_KIND_LABELS, companyKindOf),
+			demandByEventBucket(scoped, COMPANY_KIND_LABELS, companyKind),
 			common,
 		),
-		barBreakdown("mat", "Mat", demandByEventBucket(foodEvents, foods.labels, foods.bucketOf), {
+		barBreakdown("mat", "Mat", demandByEventBucket(foodEvents, foods.labels, foods.bucketIndex), {
 			...common,
 			controls: (
 				<FilterSelect

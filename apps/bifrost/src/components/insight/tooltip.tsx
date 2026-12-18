@@ -65,7 +65,7 @@ export function TipProvider({ children }: Readonly<{ children: ReactNode }>) {
 	);
 }
 
-function anchorOf(element: Element, pointer?: { x: number; y: number }): Anchor {
+function tooltipAnchor(element: Element, pointer?: { x: number; y: number }): Anchor {
 	const box = element.getBoundingClientRect();
 	const x = pointer?.x ?? box.left + box.width / 2;
 	const y = pointer?.y ?? box.top;
@@ -85,11 +85,11 @@ export function useTip() {
 			onMouseMove: (event: MouseEvent<Element>) =>
 				apiRef.current?.show(
 					content,
-					anchorOf(event.currentTarget, { x: event.clientX, y: event.clientY }),
+					tooltipAnchor(event.currentTarget, { x: event.clientX, y: event.clientY }),
 				),
 			onMouseLeave: () => apiRef.current?.hide(),
 			onFocus: (event: FocusEvent<Element>) =>
-				apiRef.current?.show(content, anchorOf(event.currentTarget)),
+				apiRef.current?.show(content, tooltipAnchor(event.currentTarget)),
 			onBlur: () => apiRef.current?.hide(),
 		}),
 		[],

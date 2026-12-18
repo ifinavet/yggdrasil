@@ -1,20 +1,21 @@
 import { isRevokedPoint } from "@workspace/shared/constants";
 import {
 	attendanceByEventBucket,
-	capacityOf,
-	comebackOf,
-	companyKindOf,
-	countDistinctAndRepeatStudents,
+	companyKind,
+	countStudents,
 	demandByEventBucket,
-	demandOf,
 	earlierPrikkSplit,
 	evenSamples,
 	fillTimeBars,
-	fillTimeOf,
-	finalSeatOf,
+	finalSeat,
 	firstTimersByEvent,
 	foodBuckets,
 	getAttendance,
+	getCapacity,
+	getComeback,
+	getDemand,
+	getFillTime,
+	getOutcome,
 	gotSeatBars,
 	type InsightEvent,
 	insightSemesters,
@@ -24,7 +25,6 @@ import {
 	listOffers,
 	monotonePath,
 	offerValueRange,
-	outcomeOf,
 	parseSemesterCode,
 	prikkerBySemester,
 	productBuckets,
@@ -32,11 +32,11 @@ import {
 	repeatNoShows,
 	sameDateLastYear,
 	semesterCode,
-	semesterStartsOf,
+	semesterStarts,
 	tallyReminder,
 	tallySeats,
 	valuesPerSemester,
-	weekBucketOf,
+	weekBucket,
 } from "@workspace/shared/insight";
 import { DAY_MS, eventSemesterRange, HOUR_MS } from "@workspace/shared/time";
 import { describe, expect, it } from "vitest";
@@ -111,9 +111,9 @@ describe("attendance", () => {
 			event({ id: "b", start: first + 8 * DAY_MS, registered: 10, showedUp: 5 }),
 			event({ id: "c", start: first + 100 * DAY_MS, registered: 10, showedUp: 0 }),
 		];
-		const starts = semesterStartsOf(events);
+		const starts = semesterStarts(events);
 		const rows = attendanceByEventBucket(events, ["1", "2", "3", "4"], (e) =>
-			weekBucketOf(e, starts),
+			weekBucket(e, starts),
 		);
 		expect(rows.map((row) => [row.label, row.value, row.seats, row.events])).toEqual([
 			["1", 0.75, 20, 2],
@@ -133,14 +133,14 @@ describe("attendance", () => {
 
 describe("demand", () => {
 	it("divides registered, waitlist and pending offers by seats", () => {
-		const result = demandOf([
+		const result = getDemand([
 			event({ limit: 10, registered: 10, waitlist: 4, pending: 1 }),
 			event({ limit: 10, registered: 5, waitlist: 0, pending: 0 }),
 		]);
 		expect(result.demand).toBe(20 / 20);
 		expect(result.fill).toBe(15 / 20);
 		expect(
-			capacityOf([event({ limit: 10, registered: 4, waitlist: 2, pending: 1 })]),
+			getCapacity([event({ limit: 10, registered: 4, waitlist: 2, pending: 1 })]),
 		).toMatchObject({
 			unused: 6,
 			queue: 3,
@@ -148,17 +148,17 @@ describe("demand", () => {
 	});
 
 	it("never counts a full event as unused seats", () => {
-		expect(capacityOf([event({ limit: 5, registered: 7 })]).unused).toBe(0);
+		expect(getCapacity([event({ limit: 5, registered: 7 })]).unused).toBe(0);
 	});
 
 	it("separates companies with an earlier semester from first-time companies", () => {
 		const spring = eventSemesterRange("høst", 2026).start;
-		expect(companyKindOf(event({ companyFirstStart: spring - DAY_MS }))).toBe(0);
-		expect(companyKindOf(event({ companyFirstStart: spring + DAY_MS }))).toBe(1);
+		expect(companyKind(event({ companyFirstStart: spring - DAY_MS }))).toBe(0);
+		expect(companyKind(event({ companyFirstStart: spring + DAY_MS }))).toBe(1);
 		const rows = demandByEventBucket(
 			[event({ companyFirstStart: spring + DAY_MS })],
 			["før", "første"],
-			companyKindOf,
+			companyKind,
 		);
 		expect(rows.map((row) => row.label)).toEqual(["første"]);
 	});
@@ -170,7 +170,7 @@ describe("same-date comparison", () => {
 			event({ id: "early", start: at("2025-10-01T16:00Z"), registered: 10, limit: 10 }),
 			event({ id: "late", start: at("2025-12-15T16:00Z"), registered: 0, limit: 10 }),
 		];
-		const marker = lastYearValue(events, at("2026-12-10T10:00Z"), demandOf);
+		const marker = lastYearValue(events, at("2026-12-10T10:00Z"), getDemand);
 		expect(marker?.value.events).toBe(1);
 		expect(marker?.value.demand).toBe(1);
 	});
@@ -188,7 +188,7 @@ describe("seat facts", () => {
 
 	it("reconstructs the final uninterrupted seat from the log", () => {
 		expect(
-			finalSeatOf([
+			finalSeat([
 				{ at: 1, change: "registered", logged: true },
 				{ at: 2, change: "unregistered", logged: true },
 				{ at: 5, change: "waitlisted", logged: true },
@@ -197,12 +197,12 @@ describe("seat facts", () => {
 			]),
 		).toEqual({ at: 10, viaWaitlist: true });
 		expect(
-			finalSeatOf([
+			finalSeat([
 				{ at: 1, change: "registered", logged: true },
 				{ at: 2, change: "unregistered", logged: true },
 			]),
 		).toBeNull();
-		expect(finalSeatOf([{ at: 1, change: "registered", logged: false }])).toBeNull();
+		expect(finalSeat([{ at: 1, change: "registered", logged: false }])).toBeNull();
 	});
 
 	it("buckets lead time and how the seat was obtained", () => {
@@ -278,7 +278,7 @@ describe("outcomes", () => {
 			}),
 			event({ registered: 10, showedUp: 5, late: 0, noShows: 5, fullyRecorded: false }),
 		];
-		expect(outcomeOf(events)).toMatchObject({
+		expect(getOutcome(events)).toMatchObject({
 			seats: 22,
 			onTime: 15,
 			late: 2,
@@ -299,7 +299,7 @@ describe("outcomes", () => {
 			lateUnregistrations: 5,
 		});
 		const before = event({ start: at("2026-09-10T16:00Z"), registered: 50, showedUp: 50 });
-		expect(outcomeOf([logged, before])).toMatchObject({
+		expect(getOutcome([logged, before])).toMatchObject({
 			seats: 55,
 			onTime: 45,
 			noShows: 5,
@@ -318,7 +318,7 @@ describe("outcomes", () => {
 			noShows: 1,
 			lateUnregistrations: 4,
 		});
-		expect(outcomeOf([before])).toMatchObject({
+		expect(getOutcome([before])).toMatchObject({
 			seats: 10,
 			lateUnregistered: 0,
 			unregistrationsKnown: false,
@@ -331,18 +331,18 @@ describe("fill time and offers", () => {
 	it("takes the median hours from opening to full among logged events that filled", () => {
 		const filled = (hours: number | null, opensAt = opened) =>
 			event({ opensAt, filledAt: hours === null ? null : opensAt + hours * HOUR_MS });
-		expect(fillTimeOf([filled(2), filled(10), filled(4), filled(null)])).toEqual({
+		expect(getFillTime([filled(2), filled(10), filled(4), filled(null)])).toEqual({
 			median: 4,
 			filled: 3,
 			events: 4,
 			share: 0.75,
 		});
-		expect(fillTimeOf([filled(3), filled(5)]).median).toBe(4);
+		expect(getFillTime([filled(3), filled(5)]).median).toBe(4);
 	});
 
 	it("ignores events that opened before the registration log", () => {
 		const old = event({ opensAt: at("2026-08-20T08:00Z"), filledAt: at("2026-08-21T08:00Z") });
-		expect(fillTimeOf([old])).toEqual({ median: null, filled: 0, events: 0, share: null });
+		expect(getFillTime([old])).toEqual({ median: null, filled: 0, events: 0, share: null });
 		expect(listOffers([event({ opensAt: old.opensAt, offers: [3, 2, 1] })])).toEqual({
 			accepted: 0,
 			expired: 0,
@@ -359,7 +359,7 @@ describe("fill time and offers", () => {
 		];
 		expect(listOffers(events)).toEqual({ accepted: 3, expired: 1, declined: 3, events: 3 });
 		const products = productBuckets(events);
-		expect(fillTimeBars(events, products.labels, products.bucketOf)).toEqual([
+		expect(fillTimeBars(events, products.labels, products.bucketIndex)).toEqual([
 			{ label: "A", value: 4, seats: 20, events: 2 },
 			{ label: "B", value: 9, seats: 10, events: 1 },
 		]);
@@ -377,18 +377,18 @@ describe("company return", () => {
 			event({ companyId: "b", start: at("2026-03-10T16:00Z") }),
 		];
 		const spring = { semester: "vår", year: 2025 } as const;
-		expect(comebackOf(events, spring, open)).toEqual({
+		expect(getComeback(events, spring, open)).toEqual({
 			companies: 2,
 			returned: 1,
 			returnedWithinYear: 2,
 		});
-		expect(comebackOf(events, { semester: "høst", year: 2025 }, open)).toEqual({
+		expect(getComeback(events, { semester: "høst", year: 2025 }, open)).toEqual({
 			companies: 1,
 			returned: 0,
 			returnedWithinYear: null,
 		});
-		expect(comebackOf(events, { semester: "høst", year: 2026 }, open)).toBeNull();
-		expect(comebackOf(events, { semester: "vår", year: 2026 }, open)).toBeNull();
+		expect(getComeback(events, { semester: "høst", year: 2026 }, open)).toBeNull();
+		expect(getComeback(events, { semester: "vår", year: 2026 }, open)).toBeNull();
 	});
 });
 
@@ -442,7 +442,7 @@ describe("curve paths", () => {
 
 describe("students", () => {
 	it("counts distinct registrants and those with more than one event", () => {
-		expect(countDistinctAndRepeatStudents([["a", "b"], ["a", "c", "c"], ["d"]])).toEqual({
+		expect(countStudents([["a", "b"], ["a", "c", "c"], ["d"]])).toEqual({
 			students: 4,
 			repeaters: 1,
 			events: 3,

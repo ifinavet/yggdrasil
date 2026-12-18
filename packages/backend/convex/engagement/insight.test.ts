@@ -74,7 +74,7 @@ async function world(opens = OPENS, start = START) {
 	return { t, companyId, admin, eventId, ada, bo };
 }
 
-async function factsOf(t: Awaited<ReturnType<typeof world>>["t"], eventId: Id<"events">) {
+async function getFacts(t: Awaited<ReturnType<typeof world>>["t"], eventId: Id<"events">) {
 	return await t.run(async (ctx) => {
 		const event = await ctx.db.get(eventId);
 		if (!event) throw new Error("missing event");
@@ -89,7 +89,7 @@ afterEach(() => {
 describe("insight facts", () => {
 	it("computes lead time, reminder group and no-show users from the log", async () => {
 		const { t, eventId, bo } = await world(LOGGED_OPENS, LOGGED_START);
-		const facts = await factsOf(t, eventId);
+		const facts = await getFacts(t, eventId);
 		expect(facts.leadTimeBuckets).toEqual([1, 1, 0, 0, 0, 0, 1, 0, 0, 0]);
 		expect(facts.seatPathBuckets).toEqual([2, 1, 0, 0, 0, 0]);
 		expect(facts.reminderTally).toEqual({ group: 1, held: 1, kept: 1, attended: 0 });
@@ -118,7 +118,7 @@ describe("insight facts", () => {
 				at: LOGGED_START - 2 * DAY_MS,
 			});
 		});
-		expect((await factsOf(t, eventId)).offerOutcomes).toEqual([1, 1, 1]);
+		expect((await getFacts(t, eventId)).offerOutcomes).toEqual([1, 1, 1]);
 	});
 
 	it("marks a sent two-day reminder", async () => {
@@ -134,7 +134,7 @@ describe("insight facts", () => {
 				sentAt: LOGGED_START - 2 * DAY_MS,
 			});
 		});
-		expect((await factsOf(t, eventId)).reminderTally?.group).toBe(0);
+		expect((await getFacts(t, eventId)).reminderTally?.group).toBe(0);
 	});
 
 	it("finds a sent two-day reminder behind many unconfirmed deliveries", async () => {
@@ -160,12 +160,12 @@ describe("insight facts", () => {
 				sentAt: LOGGED_START - 2 * DAY_MS,
 			});
 		});
-		expect((await factsOf(t, eventId)).reminderTally?.group).toBe(0);
+		expect((await getFacts(t, eventId)).reminderTally?.group).toBe(0);
 	});
 
 	it("leaves out facts built on the log for events that opened before it existed", async () => {
 		const { t, eventId, bo } = await world();
-		const facts = await factsOf(t, eventId);
+		const facts = await getFacts(t, eventId);
 		expect(facts.noShowUsers).toEqual([bo._id]);
 		expect(facts).not.toHaveProperty("leadTimeBuckets");
 		expect(facts).not.toHaveProperty("seatPathBuckets");
@@ -175,7 +175,7 @@ describe("insight facts", () => {
 
 	it("leaves out the reminder for events held before delivery tracking", async () => {
 		const { t, eventId } = await world(at("2026-09-27T08:00:00Z"), at("2026-09-29T16:00:00Z"));
-		const facts = await factsOf(t, eventId);
+		const facts = await getFacts(t, eventId);
 		expect(facts.leadTimeBuckets).toBeDefined();
 		expect(facts).not.toHaveProperty("reminderTally");
 	});
@@ -361,7 +361,7 @@ describe("insight queries", () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(at("2026-06-20T10:00:00Z"));
 		const { t, admin, ada, bo } = await world();
-		const studentIdOf = async (userId: Id<"users">) => {
+		const getStudentId = async (userId: Id<"users">) => {
 			const student = await t.run(async (ctx) =>
 				ctx.db
 					.query("students")
@@ -371,8 +371,8 @@ describe("insight queries", () => {
 			if (!student) throw new Error("missing student");
 			return student._id;
 		};
-		const adaId = await studentIdOf(ada._id);
-		const boId = await studentIdOf(bo._id);
+		const adaId = await getStudentId(ada._id);
+		const boId = await getStudentId(bo._id);
 		vi.setSystemTime(at("2026-07-01T10:00:00Z"));
 		await t.run((ctx) =>
 			ctx.db.insert("points", { studentId: adaId, reason: "Uteble", severity: 1 }),

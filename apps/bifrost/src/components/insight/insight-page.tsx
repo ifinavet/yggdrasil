@@ -11,7 +11,7 @@ import {
 	semesterCode,
 	semesterName,
 } from "@workspace/shared/insight";
-import { eventSemesterOf, startOfHourAt } from "@workspace/shared/time";
+import { eventSemesterOf, hourStart } from "@workspace/shared/time";
 import {
 	Select,
 	SelectContent,
@@ -89,7 +89,7 @@ function TabContent({ tab }: Readonly<{ tab: ReturnType<typeof parseTab> }>) {
 
 export function InsightPage() {
 	const minute = useMinute();
-	const now = startOfHourAt(minute);
+	const now = hourStart(minute);
 	const params = useInsightParams();
 	useRegistrationLogBackfill();
 
