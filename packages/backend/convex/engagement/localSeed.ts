@@ -223,7 +223,7 @@ export const insertFoundation = internalMutation({
 				Math.floor(random.next() ** programSkew * STUDY_PROGRAMS.length),
 			);
 			const degree = degreeFor(random, year);
-			const enteredAsMasterYear =
+			const isMasterEntrant =
 				degree === "Master" && year >= 4 && random.next() < MASTER_YEAR_TYPO_SHARE;
 			const staleYears = random.next() < STALE_SHARE ? 1 + Math.floor(random.next() * 4) : 0;
 			await ctx.db.insert("students", {
@@ -231,7 +231,7 @@ export const insertFoundation = internalMutation({
 				name: `${firstName} ${lastName}`,
 				studyProgram: STUDY_PROGRAMS[programIndex] as string,
 				degree,
-				year: (enteredAsMasterYear ? year - 3 : year) + staleYears,
+				year: (isMasterEntrant ? year - 3 : year) + staleYears,
 			});
 			return userId;
 		};

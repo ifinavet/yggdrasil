@@ -51,7 +51,7 @@ export async function getProductOrThrow(
 	return product;
 }
 
-export async function productOf(
+export async function findProduct(
 	ctx: QueryCtx,
 	row: { productId?: Id<"products"> },
 ): Promise<Doc<"products"> | null> {

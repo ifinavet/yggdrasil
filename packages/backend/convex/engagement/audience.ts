@@ -3,21 +3,21 @@ import { DAY_MS } from "@workspace/shared/time";
 import type { Doc } from "../_generated/dataModel";
 
 type Student = Pick<Doc<"students">, "_id" | "degree" | "year" | "studyProgram">;
-type KeyOf = (student: Student) => string | null;
+type KeySelector = (student: Student) => string | null;
 
-function countBy(students: readonly Student[], keyOf: KeyOf) {
+function countBy(students: readonly Student[], studentKey: KeySelector) {
 	const counts = new Map<string, number>();
 	for (const student of students) {
-		const key = keyOf(student);
+		const key = studentKey(student);
 		if (key !== null) counts.set(key, (counts.get(key) ?? 0) + 1);
 	}
 	return counts;
 }
 
-function tally(students: readonly Student[], keyOf: (student: Student) => string) {
+function tally(students: readonly Student[], studentKey: (student: Student) => string) {
 	const tallies = new Map<string, { student: Student; count: number }>();
 	for (const student of students) {
-		const key = keyOf(student);
+		const key = studentKey(student);
 		const entry = tallies.get(key);
 		if (entry) entry.count += 1;
 		else tallies.set(key, { student, count: 1 });
@@ -25,7 +25,7 @@ function tally(students: readonly Student[], keyOf: (student: Student) => string
 	return [...tallies];
 }
 
-function shareOf(counts: Map<string, number>, total: number, key: string) {
+function computeShare(counts: Map<string, number>, total: number, key: string) {
 	return total === 0 ? 0 : (counts.get(key) ?? 0) / total;
 }
 
@@ -33,9 +33,13 @@ export function uniqueStudents(students: readonly Student[]) {
 	return [...new Map(students.map((student) => [student._id, student])).values()];
 }
 
-function reachOf(registrants: readonly Student[], cohortSizes: Map<string, number>, key: string) {
+function computeReach(
+	registrants: readonly Student[],
+	cohortSizes: Map<string, number>,
+	key: string,
+) {
 	const size = cohortSizes.get(key) ?? 0;
-	return size === 0 ? 0 : Math.min(1, (countBy(registrants, cohortOf).get(key) ?? 0) / size);
+	return size === 0 ? 0 : Math.min(1, (countBy(registrants, getCohortLabel).get(key) ?? 0) / size);
 }
 
 export function withStudyYear<T extends Student & Pick<Doc<"students">, "graduatedAt">>(
@@ -57,7 +61,7 @@ export function withStudyYear<T extends Student & Pick<Doc<"students">, "graduat
 
 type Cohort = { degree: Student["degree"]; year: number | null; rank: number };
 
-export function cohortGroupOf({ degree, year }: Pick<Student, "degree" | "year">): Cohort | null {
+export function getCohortGroup({ degree, year }: Pick<Student, "degree" | "year">): Cohort | null {
 	const { first, last } = DEGREE_YEARS[degree];
 	if (degree === DEGREES.phd || year < first || year > last) return null;
 	return degree === DEGREES.aarsstudium
@@ -65,43 +69,43 @@ export function cohortGroupOf({ degree, year }: Pick<Student, "degree" | "year">
 		: { degree, year, rank: year };
 }
 
-function labelOf({ degree, year }: Cohort) {
+function cohortLabel({ degree, year }: Cohort) {
 	return year === null ? degree : `${degree} ${year}. år`;
 }
 
-function codeOf({ degree, year }: Cohort) {
+function cohortCode({ degree, year }: Cohort) {
 	return `${degree.charAt(0)}${year ?? ""}`;
 }
 
 function hasCohort(student: Student) {
-	return cohortGroupOf(student) !== null;
+	return getCohortGroup(student) !== null;
 }
 
-type GroupOf = (student: Pick<Student, "degree" | "year">) => Cohort | null;
+type CohortGrouper = (student: Pick<Student, "degree" | "year">) => Cohort | null;
 
-export function programCohortGroupOf(student: Pick<Student, "degree" | "year">) {
-	const cohort = cohortGroupOf(student);
+export function getProgramCohortGroup(student: Pick<Student, "degree" | "year">) {
+	const cohort = getCohortGroup(student);
 	return cohort?.degree === DEGREES.aarsstudium
-		? cohortGroupOf({ degree: DEGREES.bachelor, year: student.year })
+		? getCohortGroup({ degree: DEGREES.bachelor, year: student.year })
 		: cohort;
 }
 
-function labelledBy(groupOf: GroupOf) {
+function labelledBy(grouper: CohortGrouper) {
 	return (student: Pick<Student, "degree" | "year">) => {
-		const cohort = groupOf(student);
-		return cohort && labelOf(cohort);
+		const cohort = grouper(student);
+		return cohort && cohortLabel(cohort);
 	};
 }
 
-export const cohortOf = labelledBy(cohortGroupOf);
-const programCohortOf = labelledBy(programCohortGroupOf);
+export const getCohortLabel = labelledBy(getCohortGroup);
+const getProgramCohortLabel = labelledBy(getProgramCohortGroup);
 
-function cohortsOf(students: readonly Student[], groupOf: GroupOf) {
+function collectCohorts(students: readonly Student[], grouper: CohortGrouper) {
 	const cohorts = new Map<string, { label: string; count: number; cohort: Cohort }>();
 	for (const student of students) {
-		const cohort = groupOf(student);
+		const cohort = grouper(student);
 		if (!cohort) continue;
-		const label = labelOf(cohort);
+		const label = cohortLabel(cohort);
 		const entry = cohorts.get(label);
 		if (entry) entry.count += 1;
 		else cohorts.set(label, { label, count: 1, cohort });
@@ -109,20 +113,20 @@ function cohortsOf(students: readonly Student[], groupOf: GroupOf) {
 	return [...cohorts.values()].sort((a, b) => a.cohort.rank - b.cohort.rank);
 }
 
-function programOf({ studyProgram }: Student) {
+function getStudyProgram({ studyProgram }: Student) {
 	return studyProgram;
 }
 
 function cohortSizes(population: readonly Student[]) {
-	const keyOf = ({ degree, year }: Pick<Student, "degree" | "year">) => `${degree}:${year}`;
-	const counts = countBy(population, keyOf);
+	const studentKey = ({ degree, year }: Pick<Student, "degree" | "year">) => `${degree}:${year}`;
+	const counts = countBy(population, studentKey);
 	const sizes = new Map<string, number>();
-	for (const [, { student, count }] of tally(population, keyOf)) {
-		const label = cohortOf(student);
+	for (const [, { student, count }] of tally(population, studentKey)) {
+		const label = getCohortLabel(student);
 		if (label === null) continue;
 		sizes.set(
 			label,
-			Math.max(count, counts.get(keyOf({ ...student, year: student.year + 1 })) ?? 0),
+			Math.max(count, counts.get(studentKey({ ...student, year: student.year + 1 })) ?? 0),
 		);
 	}
 	return sizes;
@@ -136,7 +140,7 @@ function withoutPhd(students: readonly Student[]) {
 	return students.filter(({ degree }) => degree !== "PhD");
 }
 
-export function audienceOf(
+export function buildAudience(
 	allRegistrants: readonly Student[],
 	allPopulation: readonly Student[],
 	allPreviousRegistrants: readonly Student[] | null = null,
@@ -153,55 +157,56 @@ export function audienceOf(
 	const previousPopulationCohorts = cohortSizes(backdate(population, yearsSincePrevious));
 
 	const shareRow = (
-		keyOf: KeyOf,
+		studentKey: KeySelector,
 		base: readonly Student[],
 		previousBase: readonly Student[] | null,
 	) => {
-		const populationCounts = countBy(current, keyOf);
-		const previousCounts = previousBase && countBy(previousBase, keyOf);
+		const populationCounts = countBy(current, studentKey);
+		const previousCounts = previousBase && countBy(previousBase, studentKey);
 		return (label: string, registrations: number) => {
 			const share = base.length === 0 ? 0 : registrations / base.length;
 			return {
 				label,
 				registrations,
 				share,
-				populationShare: shareOf(populationCounts, current.length, label),
+				populationShare: computeShare(populationCounts, current.length, label),
 				change: previousCounts
-					? share - shareOf(previousCounts, (previousBase as readonly Student[]).length, label)
+					? share - computeShare(previousCounts, (previousBase as readonly Student[]).length, label)
 					: null,
 			};
 		};
 	};
 
 	const cohortRow = shareRow(
-		cohortOf,
+		getCohortLabel,
 		registrants.filter(hasCohort),
 		previous?.filter(hasCohort) ?? null,
 	);
 	const groups = [...population, ...registrants, ...(previous ?? [])];
-	const counts = countBy(registrants, cohortOf);
-	const cohorts = cohortsOf(groups, cohortGroupOf).map(({ label, cohort }) => ({
+	const counts = countBy(registrants, getCohortLabel);
+	const cohorts = collectCohorts(groups, getCohortGroup).map(({ label, cohort }) => ({
 		...cohortRow(label, counts.get(label) ?? 0),
 		degree: cohort.degree,
 		year: cohort.year,
-		code: codeOf(cohort),
-		reach: reachOf(reached, populationCohorts, label),
-		previousReach: previousReached && reachOf(previousReached, previousPopulationCohorts, label),
+		code: cohortCode(cohort),
+		reach: computeReach(reached, populationCohorts, label),
+		previousReach:
+			previousReached && computeReach(previousReached, previousPopulationCohorts, label),
 	}));
-	const programCohorts = cohortsOf(groups, programCohortGroupOf).map(({ label, cohort }) => ({
+	const programCohorts = collectCohorts(groups, getProgramCohortGroup).map(({ label, cohort }) => ({
 		label,
-		code: codeOf(cohort),
+		code: cohortCode(cohort),
 	}));
 
-	const programRow = shareRow(programOf, registrants, previous);
-	const programCounts = countBy(registrants, programOf);
-	const programs = tally(groups, programOf)
+	const programRow = shareRow(getStudyProgram, registrants, previous);
+	const programCounts = countBy(registrants, getStudyProgram);
+	const programs = tally(groups, getStudyProgram)
 		.map(([label, entry]) => [label, { ...entry, count: programCounts.get(label) ?? 0 }] as const)
 		.sort(([a, { count: countA }], [b, { count: countB }]) => countB - countA || a.localeCompare(b))
 		.map(([label, { count }]) => {
 			const byCohort = countBy(
 				registrants.filter((student) => student.studyProgram === label),
-				programCohortOf,
+				getProgramCohortLabel,
 			);
 			return {
 				...programRow(label, count),

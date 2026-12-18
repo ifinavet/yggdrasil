@@ -11,7 +11,7 @@ import {
 	MAX_TOUCHED_ROWS,
 	YEAR_DAYS,
 } from "./snapshot";
-import { computeEventStats, type EventNumbers, isCurrentStats, statsRowOf } from "./stats";
+import { computeEventStats, type EventNumbers, findStatsRow, isCurrentStats } from "./stats";
 
 export type SemesterKey = ReturnType<typeof getEventSemester>;
 
@@ -50,7 +50,7 @@ export async function semesterEventDocs(ctx: QueryCtx, key: SemesterKey, cutoff:
 	);
 }
 
-async function checkpointOf(
+async function findCheckpoint(
 	ctx: QueryCtx,
 	event: Doc<"events">,
 	cutoff: number,
@@ -124,9 +124,9 @@ export async function baselineStatsAt(
 	checkpointCutoff: number,
 	preloaded: (BaselineRows & { stored: Doc<"eventStats"> | null }) | null = null,
 ) {
-	const stored = preloaded ? preloaded.stored : await statsRowOf(ctx, event._id);
+	const stored = preloaded ? preloaded.stored : await findStatsRow(ctx, event._id);
 	if (stored && isCurrentStats(stored, event, cutoff)) return stored;
-	const checkpoint = await checkpointOf(
+	const checkpoint = await findCheckpoint(
 		ctx,
 		event,
 		checkpointCutoff,
@@ -153,9 +153,9 @@ async function missingCheckpoints(ctx: QueryCtx, key: SemesterKey, cutoff: numbe
 	const events = await semesterEventDocs(ctx, key, cutoff + HOUR_MS);
 	const missing = await Promise.all(
 		events.map(async (event) => {
-			const stored = await statsRowOf(ctx, event._id);
+			const stored = await findStatsRow(ctx, event._id);
 			if (stored && isCurrentStats(stored, event, cutoff)) return null;
-			if (await checkpointOf(ctx, event, cutoff)) return null;
+			if (await findCheckpoint(ctx, event, cutoff)) return null;
 			return { event, cutoff };
 		}),
 	);

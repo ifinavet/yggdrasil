@@ -111,7 +111,7 @@ export const remove = mutation({
  *
  * @returns {null} - Returns null when the cleanup has completed.
  */
-export const checkIfAnyPointsShouldBeRemoved = internalMutation({
+export const removeExpiredPoints = internalMutation({
 	handler: async (ctx) => {
 		const points = await ctx.db
 			.query("points")

@@ -2,6 +2,7 @@ import { EVENT_GUIDE_STORAGE_KEY } from "@workspace/shared/events/guide";
 import { describe, expect, it, vi } from "vitest";
 import {
 	asUser,
+	getRegistrationStatus,
 	givePointsTo,
 	grantRole,
 	insertEvent,
@@ -11,7 +12,6 @@ import {
 	insertStudent,
 	insertUser,
 	setup,
-	statusOf,
 } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
 
@@ -225,8 +225,8 @@ describe("reading records that belong to a deleted user", () => {
 			id: seatedRegistration,
 		});
 
-		expect(await statusOf(t, waitlistedRegistration)).toBeNull();
-		expect(await statusOf(t, liveRegistration)).toBe("pending");
+		expect(await getRegistrationStatus(t, waitlistedRegistration)).toBeNull();
+		expect(await getRegistrationStatus(t, liveRegistration)).toBe("pending");
 		const scheduled = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
 		expect(scheduled).toHaveLength(1);
 		expect(scheduled[0]?.args[0].participantEmail).toBe("venter@example.com");
@@ -286,8 +286,8 @@ describe("reading records that belong to a deleted user", () => {
 			const live = await insertUser(t, "venter@example.com");
 			const waiting = await insertRegistration(t, eventId, live._id, "waitlist", Date.now() + 1);
 			await t.mutation(deleteFromClerk, { clerkUserId: deleted.externalId });
-			expect(await statusOf(t, registration)).toBeNull();
-			expect(await statusOf(t, waiting)).toBe("pending");
+			expect(await getRegistrationStatus(t, registration)).toBeNull();
+			expect(await getRegistrationStatus(t, waiting)).toBe("pending");
 			const log = await t.run((ctx) =>
 				ctx.db
 					.query("registrationLog")

@@ -2,10 +2,10 @@ import { DAY_MS } from "@workspace/shared/time";
 import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "../_generated/dataModel";
 import {
-	audienceOf,
-	cohortGroupOf,
-	cohortOf,
-	programCohortGroupOf,
+	buildAudience,
+	getCohortGroup,
+	getCohortLabel,
+	getProgramCohortGroup,
 	withStudyYear,
 } from "./audience";
 
@@ -26,19 +26,19 @@ const CY = student("cy", "Master", 4, "Informatikk");
 const DI = student("di", "Bachelor", 3, "Informatikk");
 const POPULATION = [ADA, BO, CY, DI];
 
-describe("cohortOf", () => {
+describe("getCohortLabel", () => {
 	it("labels a cohort by degree and year", () => {
-		expect(cohortOf({ degree: "Bachelor", year: 2 })).toBe("Bachelor 2. år");
+		expect(getCohortLabel({ degree: "Bachelor", year: 2 })).toBe("Bachelor 2. år");
 	});
 
 	it("leaves years past the end of the degree out of every cohort", () => {
-		expect(cohortGroupOf({ degree: "Bachelor", year: 4 })).toBeNull();
-		expect(cohortGroupOf({ degree: "Master", year: 6 })).toBeNull();
-		expect(cohortGroupOf({ degree: "Årsstudium", year: 2 })).toBeNull();
+		expect(getCohortGroup({ degree: "Bachelor", year: 4 })).toBeNull();
+		expect(getCohortGroup({ degree: "Master", year: 6 })).toBeNull();
+		expect(getCohortGroup({ degree: "Årsstudium", year: 2 })).toBeNull();
 	});
 
 	it("only places master students in the fourth or fifth year", () => {
-		expect([3, 4, 5].map((year) => cohortOf({ degree: "Master", year }))).toEqual([
+		expect([3, 4, 5].map((year) => getCohortLabel({ degree: "Master", year }))).toEqual([
 			null,
 			"Master 4. år",
 			"Master 5. år",
@@ -46,38 +46,38 @@ describe("cohortOf", () => {
 	});
 
 	it("keeps one cohort for årsstudium", () => {
-		expect(cohortOf({ degree: "Årsstudium", year: 1 })).toBe("Årsstudium");
+		expect(getCohortLabel({ degree: "Årsstudium", year: 1 })).toBe("Årsstudium");
 	});
 
 	it("leaves PhD students out of every cohort", () => {
-		expect(cohortGroupOf({ degree: "PhD", year: 4 })).toBeNull();
+		expect(getCohortGroup({ degree: "PhD", year: 4 })).toBeNull();
 	});
 
 	it("leaves students without a year before they started out of every cohort", () => {
-		expect(cohortGroupOf({ degree: "Bachelor", year: 0 })).toBeNull();
-		expect(cohortOf({ degree: "PhD", year: 0 })).toBeNull();
+		expect(getCohortGroup({ degree: "Bachelor", year: 0 })).toBeNull();
+		expect(getCohortLabel({ degree: "PhD", year: 0 })).toBeNull();
 	});
 });
 
-describe("programCohortGroupOf", () => {
+describe("getProgramCohortGroup", () => {
 	it("places årsstudium students in the first bachelor year", () => {
-		expect([1, 2].map((year) => programCohortGroupOf({ degree: "Årsstudium", year }))).toEqual([
+		expect([1, 2].map((year) => getProgramCohortGroup({ degree: "Årsstudium", year }))).toEqual([
 			{ degree: "Bachelor", year: 1, rank: 1 },
 			null,
 		]);
 	});
 
 	it("matches the regular cohort for other degrees", () => {
-		expect(programCohortGroupOf({ degree: "Master", year: 4 })).toEqual(
-			cohortGroupOf({ degree: "Master", year: 4 }),
+		expect(getProgramCohortGroup({ degree: "Master", year: 4 })).toEqual(
+			getCohortGroup({ degree: "Master", year: 4 }),
 		);
-		expect(programCohortGroupOf({ degree: "Årsstudium", year: 0 })).toBeNull();
+		expect(getProgramCohortGroup({ degree: "Årsstudium", year: 0 })).toBeNull();
 	});
 });
 
-describe("audienceOf", () => {
+describe("buildAudience", () => {
 	it("keeps population rows when nobody registered", () => {
-		const audience = audienceOf([], POPULATION);
+		const audience = buildAudience([], POPULATION);
 		expect(audience.total).toBe(0);
 		expect(audience.reached).toBe(0);
 		expect(audience.cohorts).toHaveLength(3);
@@ -88,7 +88,7 @@ describe("audienceOf", () => {
 	});
 
 	it("counts registrations and unique students separately", () => {
-		const audience = audienceOf([ADA, ADA, CY], POPULATION);
+		const audience = buildAudience([ADA, ADA, CY], POPULATION);
 		expect(audience.total).toBe(3);
 		expect(audience.reached).toBe(2);
 	});
@@ -96,7 +96,7 @@ describe("audienceOf", () => {
 	it("orders grouped cohorts by degree and then year with short codes", () => {
 		const oneYear = student("ar", "Årsstudium", 1);
 		const masterFive = student("ms", "Master", 5);
-		const audience = audienceOf(
+		const audience = buildAudience(
 			[CY, oneYear, masterFive, DI, ADA],
 			[...POPULATION, oneYear, masterFive],
 		);
@@ -110,7 +110,7 @@ describe("audienceOf", () => {
 	});
 
 	it("compares cohort shares against the population", () => {
-		const [first] = audienceOf([ADA, ADA, CY], POPULATION).cohorts;
+		const [first] = buildAudience([ADA, ADA, CY], POPULATION).cohorts;
 		expect(first).toMatchObject({
 			label: "Bachelor 1. år",
 			degree: "Bachelor",
@@ -124,7 +124,7 @@ describe("audienceOf", () => {
 	});
 
 	it("measures reach as unique registrants over cohort size", () => {
-		const { cohorts } = audienceOf([ADA, ADA, CY], POPULATION);
+		const { cohorts } = buildAudience([ADA, ADA, CY], POPULATION);
 		const bachelorOne = cohorts.find(({ label }) => label === "Bachelor 1. år");
 		const masterFour = cohorts.find(({ label }) => label === "Master 4. år");
 		expect(bachelorOne?.reach).toBe(1 / 2);
@@ -133,14 +133,14 @@ describe("audienceOf", () => {
 
 	it("caps reach at the whole cohort and treats unknown cohorts as unreached", () => {
 		const outsider = student("fi", "Master", 5);
-		const [masterFour, masterFive] = audienceOf([CY, outsider], [CY]).cohorts;
+		const [masterFour, masterFive] = buildAudience([CY, outsider], [CY]).cohorts;
 		expect(masterFour?.reach).toBe(1);
 		expect(masterFive?.reach).toBe(0);
 		expect(masterFive?.populationShare).toBe(0);
 	});
 
 	it("reports change and previous reach against the previous period", () => {
-		const { cohorts } = audienceOf([ADA, CY], POPULATION, [ADA, BO, BO, CY]);
+		const { cohorts } = buildAudience([ADA, CY], POPULATION, [ADA, BO, BO, CY]);
 		const bachelorOne = cohorts.find(({ label }) => label === "Bachelor 1. år");
 		const masterFour = cohorts.find(({ label }) => label === "Master 4. år");
 		expect(bachelorOne?.change).toBeCloseTo(1 / 2 - 3 / 4);
@@ -150,7 +150,7 @@ describe("audienceOf", () => {
 	});
 
 	it("reports zero previous reach for a cohort absent last period", () => {
-		const masterFour = audienceOf([ADA, CY], POPULATION, [ADA]).cohorts.find(
+		const masterFour = buildAudience([ADA, CY], POPULATION, [ADA]).cohorts.find(
 			({ label }) => label === "Master 4. år",
 		);
 		expect(masterFour?.previousReach).toBe(0);
@@ -158,14 +158,14 @@ describe("audienceOf", () => {
 	});
 
 	it("compares each cohort against the students who were in that year in the previous period", () => {
-		const bachelorThree = audienceOf([DI], POPULATION, [DI], 1).cohorts.find(
+		const bachelorThree = buildAudience([DI], POPULATION, [DI], 1).cohorts.find(
 			({ label }) => label === "Bachelor 3. år",
 		);
 		expect(bachelorThree?.label).toBe("Bachelor 3. år");
 		expect(bachelorThree?.previousReach).toBe(0);
 		expect(bachelorThree?.change).toBeCloseTo(1);
 
-		const bachelorOne = audienceOf([ADA], POPULATION, [ADA, BO], 1).cohorts.find(
+		const bachelorOne = buildAudience([ADA], POPULATION, [ADA, BO], 1).cohorts.find(
 			({ label }) => label === "Bachelor 1. år",
 		);
 		expect(bachelorOne?.previousReach).toBe(0);
@@ -173,7 +173,7 @@ describe("audienceOf", () => {
 	});
 
 	it("aligns program counts with the cohort order", () => {
-		const { programs } = audienceOf([ADA, BO, CY, DI, DI], POPULATION);
+		const { programs } = buildAudience([ADA, BO, CY, DI, DI], POPULATION);
 		expect(programs).toEqual([
 			expect.objectContaining({
 				label: "Informatikk",
@@ -190,7 +190,7 @@ describe("audienceOf", () => {
 	it("counts årsstudium students under the first bachelor year in the program matrix only", () => {
 		const oneYear = student("ar", "Årsstudium", 1, "Årsstudium i informatikk");
 		const graduated = student("as", "Årsstudium", 2, "Årsstudium i informatikk");
-		const { cohorts, programCohorts, programs } = audienceOf(
+		const { cohorts, programCohorts, programs } = buildAudience(
 			[ADA, oneYear, graduated],
 			[...POPULATION, oneYear, graduated],
 		);
@@ -211,7 +211,7 @@ describe("audienceOf", () => {
 		const secondYears = ["b", "c", "d"].map((id) => student(id, "Bachelor", 2));
 		const graduates = ["e", "f", "g", "h"].map((id) => student(id, "Master", 6));
 		const population = [ADA, ...secondYears, CY, ...graduates];
-		const [bachelorOne, bachelorTwo, masterFour] = audienceOf(
+		const [bachelorOne, bachelorTwo, masterFour] = buildAudience(
 			[ADA, secondYears[0] as Student, CY],
 			population,
 		).cohorts;
@@ -227,12 +227,12 @@ describe("audienceOf", () => {
 			...names.map((name) => student(name, "Årsstudium", 1, name)),
 			student("extra", "Bachelor", 1, "Program 9"),
 		];
-		const { programs } = audienceOf(registrants, registrants);
+		const { programs } = buildAudience(registrants, registrants);
 		expect(programs.map(({ label }) => label)).toEqual(["Program 9", ...names.slice(0, 9)]);
 	});
 
 	it("counts registrants without a valid year but leaves them out of the cohorts", () => {
-		const audience = audienceOf([ADA, student("zero", "Bachelor", 0)], POPULATION);
+		const audience = buildAudience([ADA, student("zero", "Bachelor", 0)], POPULATION);
 		expect(audience.total).toBe(2);
 		expect(audience.cohorts.map(({ label }) => label)).toEqual([
 			"Bachelor 1. år",
@@ -243,7 +243,7 @@ describe("audienceOf", () => {
 
 	it("leaves PhD students out of totals and shares", () => {
 		const phd = student("ph", "PhD", 2);
-		const audience = audienceOf([ADA, phd], [...POPULATION, phd], [phd]);
+		const audience = buildAudience([ADA, phd], [...POPULATION, phd], [phd]);
 		expect(audience.total).toBe(1);
 		expect(audience.reached).toBe(1);
 		expect(audience.cohorts[0]).toMatchObject({
@@ -254,7 +254,7 @@ describe("audienceOf", () => {
 	});
 
 	it("reports zero population share when the population is empty", () => {
-		const [cohort] = audienceOf([ADA], []).cohorts;
+		const [cohort] = buildAudience([ADA], []).cohorts;
 		expect(cohort).toMatchObject({ populationShare: 0, reach: 0 });
 	});
 });
@@ -274,7 +274,7 @@ describe("withStudyYear", () => {
 describe("cohort mix", () => {
 	it("splits registrations among the cohorts shown, leaving out graduates", () => {
 		const graduate = student("ed", "Bachelor", 4);
-		const { cohorts, programs } = audienceOf(
+		const { cohorts, programs } = buildAudience(
 			[ADA, CY, graduate, graduate],
 			[...POPULATION, graduate],
 		);
@@ -285,7 +285,7 @@ describe("cohort mix", () => {
 
 	it("measures the change against the cohorts shown last time", () => {
 		const graduate = student("ed", "Bachelor", 5);
-		const { cohorts } = audienceOf([ADA], POPULATION, [ADA, graduate], 0);
+		const { cohorts } = buildAudience([ADA], POPULATION, [ADA, graduate], 0);
 
 		expect(cohorts[0]?.change).toBe(0);
 	});

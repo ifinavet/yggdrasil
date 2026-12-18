@@ -28,7 +28,7 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-function studentOf(t: TestBackend, id: Id<"students">) {
+function getStudent(t: TestBackend, id: Id<"students">) {
 	return t.run((ctx) => ctx.db.get(id));
 }
 
@@ -111,11 +111,11 @@ describe("updateYear", () => {
 		vi.setSystemTime(NOW);
 		await t.mutation(internal.users.students.mutations.updateYear, {});
 
-		expect(await studentOf(t, second)).toMatchObject({ year: 3 });
-		expect((await studentOf(t, second))?.graduatedAt).toBeUndefined();
-		expect(await studentOf(t, last)).toMatchObject({ year: 3, graduatedAt: NOW });
-		expect(await studentOf(t, graduated)).toMatchObject({ year: 3, graduatedAt: 1 });
-		const stillPhd = await studentOf(t, phd);
+		expect(await getStudent(t, second)).toMatchObject({ year: 3 });
+		expect((await getStudent(t, second))?.graduatedAt).toBeUndefined();
+		expect(await getStudent(t, last)).toMatchObject({ year: 3, graduatedAt: NOW });
+		expect(await getStudent(t, graduated)).toMatchObject({ year: 3, graduatedAt: 1 });
+		const stillPhd = await getStudent(t, phd);
 		expect(stillPhd?.year).toBe(5);
 		expect(stillPhd?.graduatedAt).toBeUndefined();
 	});
@@ -149,7 +149,7 @@ describe("profile updates", () => {
 			year: 4,
 		});
 
-		const updated = await studentOf(t, student);
+		const updated = await getStudent(t, student);
 		expect(updated).toMatchObject({ degree: "Master", year: 4 });
 		expect(updated?.graduatedAt).toBeUndefined();
 	});
@@ -168,7 +168,7 @@ describe("profile updates", () => {
 			year: 5,
 		});
 
-		const updated = await studentOf(t, student);
+		const updated = await getStudent(t, student);
 		expect(updated).toMatchObject({ studyProgram: HEALTH, degree: "Master" });
 		expect(updated?.graduatedAt).toBeUndefined();
 	});
