@@ -93,7 +93,7 @@ const emailTo = v.union(
 );
 
 /** Who gets the confirm link, and the semester's text for it with the company's name filled in. */
-async function emailToOf(
+async function buildConfirmEmail(
 	ctx: MutationCtx,
 	semesterId: Id<"semesters">,
 	email: string,
@@ -167,7 +167,7 @@ export const savePending = internalMutation({
 			pendingId = await ctx.db.insert("pendingCompanyApplications", { submissionId, ...answers });
 		}
 		await addConfirmation(ctx, pendingId, token);
-		return await emailToOf(ctx, semesterId, parsed.contact.email, registry.name);
+		return await buildConfirmEmail(ctx, semesterId, parsed.contact.email, registry.name);
 	},
 });
 
@@ -200,7 +200,7 @@ export const addConfirmationToken = internalMutation({
 			.unique();
 		if (!pending || pending.applicationId) return null;
 		await addConfirmation(ctx, pending._id, token);
-		return await emailToOf(
+		return await buildConfirmEmail(
 			ctx,
 			pending.semesterId,
 			pending.form.contact.email,
