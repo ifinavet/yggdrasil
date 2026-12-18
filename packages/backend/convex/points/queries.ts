@@ -9,14 +9,16 @@ import { POINT_LIFETIME_MS } from "./lifetime";
 export async function hasTooManyPoints(ctx: QueryCtx, studentId: Id<"students">) {
 	const points = await ctx.db
 		.query("points")
-		.withIndex("by_studentId", (q) => q.eq("studentId", studentId))
+		.withIndex("by_studentId_removedAt", (q) =>
+			q.eq("studentId", studentId).eq("removedAt", undefined),
+		)
 		.take(100);
 
 	return totalPoints(points) >= POINT_LIMIT;
 }
 
 /**
- * Fetches all points records for a student.
+ * Fetches the active points records for a student.
  *
  * @param {Id<"students">} id - The id of the student to inspect.
  *
@@ -29,14 +31,14 @@ export const getByStudentId = query({
 
 		const points = await ctx.db
 			.query("points")
-			.withIndex("by_studentId", (q) => q.eq("studentId", id))
+			.withIndex("by_studentId_removedAt", (q) => q.eq("studentId", id).eq("removedAt", undefined))
 			.collect();
 		return points;
 	},
 });
 
 /**
- * Fetches all points records for the current student.
+ * Fetches the active points records for the current student.
  *
  * @returns {Doc<"points">[] | null} - The points records, or null when the user has no user record or student profile.
  */
@@ -54,7 +56,9 @@ export const getCurrentStudentsPoints = query({
 
 		const points = await ctx.db
 			.query("points")
-			.withIndex("by_studentId", (q) => q.eq("studentId", student._id))
+			.withIndex("by_studentId_removedAt", (q) =>
+				q.eq("studentId", student._id).eq("removedAt", undefined),
+			)
 			.order("desc")
 			.collect();
 

@@ -12,7 +12,7 @@ import { internalRoles, requireRole } from "../auth/accessRights";
 import { findCompanyLogoUrl } from "../companies/helper";
 import { companyBilling } from "../companies/schema";
 import { scheduleInvoice } from "../invoicing/schedule";
-import { jobListingProductFields, snapshotOf } from "../products/sales";
+import { jobListingProductFields, toProductSnapshot } from "../products/sales";
 import { listOrderItems, orderCompanyName } from "./orders";
 import { sanitizeRichText } from "./sanitize";
 import { orderContact, orderItemFields, orderStatus } from "./schema";
@@ -289,7 +289,7 @@ export const approve = mutation({
 		const companyId = await companyForPublishing(ctx, order);
 		const orderedProduct = await ctx.db.get(order.productId);
 		const productFields = orderedProduct
-			? { product: snapshotOf(orderedProduct) }
+			? { product: toProductSnapshot(orderedProduct) }
 			: await jobListingProductFields(ctx);
 		const publishedAt = Date.now();
 		const deadlineSchema = orderDeadlineSchema(osloToday(publishedAt));

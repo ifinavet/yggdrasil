@@ -4,6 +4,7 @@ import {
 	applicationById,
 	asUser,
 	DAY_IN_MS,
+	getProductId,
 	grantRole,
 	insertApplication,
 	insertEvent,
@@ -12,7 +13,6 @@ import {
 	insertRegistration,
 	insertSemester,
 	insertUser,
-	productIdOf,
 	refusalMessageFrom,
 	seededProductId,
 	setup,
@@ -20,7 +20,7 @@ import {
 } from "../../../test/fixtures";
 import { api } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
-import { sourceKeyOf } from "../../invoicing/schedule";
+import { getSourceKey } from "../../invoicing/schedule";
 
 const mutations = api.semesterPlanning.applications.mutations;
 
@@ -30,7 +30,7 @@ async function planningSetup() {
 	await grantRole(t, editorUser._id, "editor");
 	await insertInternal(t, editorUser._id, "Bedriftskontakt");
 	const semesterId = await insertSemester(t, { status: "open" });
-	await productIdOf(t, "regularEvent");
+	await getProductId(t, "regularEvent");
 	await t.run(async (ctx) => {
 		await ctx.db.insert("semesterDates", {
 			semesterId,
@@ -686,7 +686,7 @@ describe("remove", () => {
 		const invoiceId = await t.run((ctx) =>
 			ctx.db.insert("invoices", {
 				source: { kind: "companyApplication", applicationId },
-				sourceKey: sourceKeyOf({ kind: "companyApplication", applicationId }),
+				sourceKey: getSourceKey({ kind: "companyApplication", applicationId }),
 				serviceAt: 0,
 				status: "cancelled",
 			}),
@@ -719,7 +719,7 @@ describe("remove", () => {
 		await t.run((ctx) =>
 			ctx.db.insert("invoices", {
 				source: { kind: "companyApplication", applicationId: invoiced },
-				sourceKey: sourceKeyOf({ kind: "companyApplication", applicationId: invoiced }),
+				sourceKey: getSourceKey({ kind: "companyApplication", applicationId: invoiced }),
 				serviceAt: 0,
 				status: "sent",
 			}),
@@ -740,7 +740,7 @@ describe("remove", () => {
 		await t.run((ctx) =>
 			ctx.db.insert("invoices", {
 				source: { kind: "companyApplication", applicationId },
-				sourceKey: sourceKeyOf({ kind: "companyApplication", applicationId }),
+				sourceKey: getSourceKey({ kind: "companyApplication", applicationId }),
 				serviceAt: 0,
 				status: "pending",
 				everSentAt: 1,
@@ -784,7 +784,7 @@ describe("updateDetails", () => {
 	it("saves the changed details, keeps the rest and writes the history", async () => {
 		const { t, semesterId, editor } = await planningSetup();
 		const applicationId = await insertApplication(t, semesterId);
-		const productId = await productIdOf(t, "largeEvent");
+		const productId = await getProductId(t, "largeEvent");
 
 		await editor.mutation(mutations.updateDetails, {
 			applicationId,

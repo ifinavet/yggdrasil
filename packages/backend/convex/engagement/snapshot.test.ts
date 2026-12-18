@@ -14,14 +14,14 @@ import { PACE_GRID } from "./metrics";
 import { semesterEvents } from "./queries";
 import {
 	baselineFor,
+	buildSnapshot,
 	companyCurvesBefore,
-	liveStateOf,
+	countWaitlist,
+	listRegistrationTimes,
+	loadLiveState,
 	logSince,
 	pastCurvesBefore,
-	registrationTimesOf,
-	snapshotOf,
 	upcomingEvents,
-	waitlistCountOf,
 } from "./snapshot";
 import { refreshEventStats } from "./stats";
 
@@ -61,7 +61,7 @@ async function eventDoc(t: TestBackend, eventId: Id<"events">): Promise<Doc<"eve
 	return event;
 }
 
-describe("registrationTimesOf", () => {
+describe("listRegistrationTimes", () => {
 	it("returns only registered registration times", async () => {
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId, {
@@ -73,12 +73,12 @@ describe("registrationTimesOf", () => {
 		const waiting = await insertUser(t, "venter@example.com");
 		await insertRegistration(t, eventId, waiting._id, "waitlist", OPENS + 2 * HOUR_MS);
 
-		const times = await t.run((ctx) => registrationTimesOf(ctx, eventId));
+		const times = await t.run((ctx) => listRegistrationTimes(ctx, eventId));
 		expect(times).toEqual([OPENS + HOUR_MS]);
 	});
 });
 
-describe("waitlistCountOf", () => {
+describe("countWaitlist", () => {
 	it("counts only waitlisted registrations", async () => {
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId);
@@ -89,7 +89,7 @@ describe("waitlistCountOf", () => {
 		const waitingB = await insertUser(t, "venter3@example.com");
 		await insertRegistration(t, eventId, waitingB._id, "waitlist");
 
-		const count = await t.run((ctx) => waitlistCountOf(ctx, eventId));
+		const count = await t.run((ctx) => countWaitlist(ctx, eventId));
 		expect(count).toBe(2);
 	});
 });
@@ -336,7 +336,7 @@ describe("baselineFor", () => {
 	});
 });
 
-describe("liveStateOf", () => {
+describe("loadLiveState", () => {
 	it("counts registrations and waitlisted students that have no log entry", async () => {
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId, {
@@ -351,9 +351,9 @@ describe("liveStateOf", () => {
 		const event = await eventDoc(t, eventId);
 		const now = OPENS + DAY_MS;
 
-		const computed = await t.run((ctx) => liveStateOf(ctx, event, now));
+		const computed = await t.run((ctx) => loadLiveState(ctx, event, now));
 		await t.run((ctx) => refreshEventStats(ctx, eventId));
-		const stored = await t.run((ctx) => liveStateOf(ctx, event, now));
+		const stored = await t.run((ctx) => loadLiveState(ctx, event, now));
 
 		expect(computed).toMatchObject({ registered: 2, waitlist: 1 });
 		expect(stored).toMatchObject({ registered: 2, waitlist: 1 });
@@ -372,13 +372,13 @@ describe("liveStateOf", () => {
 		}
 		const event = await eventDoc(t, eventId);
 
-		const live = await t.run((ctx) => liveStateOf(ctx, event, OPENS + DAY_MS));
+		const live = await t.run((ctx) => loadLiveState(ctx, event, OPENS + DAY_MS));
 
 		expect(live.status).toEqual({ kind: "full", minutesToFull: 7 });
 	});
 });
 
-describe("snapshotOf", () => {
+describe("buildSnapshot", () => {
 	it("composes registration counts, unregistrations, delta and status", async () => {
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId, {
@@ -410,7 +410,7 @@ describe("snapshotOf", () => {
 		);
 
 		const event = await eventDoc(t, eventId);
-		const snapshot = await t.run((ctx) => snapshotOf(ctx, event, now, []));
+		const snapshot = await t.run((ctx) => buildSnapshot(ctx, event, now, []));
 
 		expect(snapshot.registered).toBe(1);
 		expect(snapshot.unregistrations).toHaveLength(1);
@@ -432,7 +432,7 @@ describe("snapshotOf", () => {
 		const event = await eventDoc(t, eventId);
 		const baselineCurve = [...PACE_GRID];
 		const snapshot = await t.run((ctx) =>
-			snapshotOf(ctx, event, now, [{ eventId, limit: 10, curve: baselineCurve }]),
+			buildSnapshot(ctx, event, now, [{ eventId, limit: 10, curve: baselineCurve }]),
 		);
 
 		expect(snapshot.baseline?.curve).toEqual(baselineCurve);
@@ -451,7 +451,7 @@ describe("snapshotOf", () => {
 		const event = await eventDoc(t, eventId);
 		const declining = [{ eventId, limit: 4, curve: PACE_GRID.map((progress) => 1 - progress / 2) }];
 
-		const withoutWaitlist = await t.run((ctx) => snapshotOf(ctx, event, now, declining));
+		const withoutWaitlist = await t.run((ctx) => buildSnapshot(ctx, event, now, declining));
 		expect(withoutWaitlist.projectedFill).toBeCloseTo(0.75, 5);
 
 		for (const email of ["venter4@example.com", "venter5@example.com"]) {
@@ -466,7 +466,7 @@ describe("snapshotOf", () => {
 				),
 			);
 		}
-		const withWaitlist = await t.run((ctx) => snapshotOf(ctx, event, now, declining));
+		const withWaitlist = await t.run((ctx) => buildSnapshot(ctx, event, now, declining));
 		expect(withWaitlist.waitlist).toBe(2);
 		expect(withWaitlist.projectedFill).toBe(1);
 	});
@@ -483,7 +483,7 @@ describe("snapshotOf", () => {
 		const event = await eventDoc(t, eventId);
 		const pool = [{ eventId, limit: 10, curve: PACE_GRID.map(() => 0.1) }];
 
-		const snapshot = await t.run((ctx) => snapshotOf(ctx, event, OPENS + DAY_MS, pool));
+		const snapshot = await t.run((ctx) => buildSnapshot(ctx, event, OPENS + DAY_MS, pool));
 		expect(snapshot.baseline?.size).toBe(3);
 		expect(snapshot.baseline?.curve.at(-1)).toBeCloseTo(0.5 * 0.8 + 0.5 * 0.1);
 	});
@@ -520,7 +520,7 @@ describe("upcomingEvents", () => {
 	});
 });
 
-describe("liveStateOf", () => {
+describe("loadLiveState", () => {
 	it("counts changes made after the client's minute", async () => {
 		const { t, companyId } = await setup();
 		const now = Date.now();
@@ -551,7 +551,7 @@ describe("liveStateOf", () => {
 		);
 
 		const event = await eventDoc(t, eventId);
-		const live = await t.run((ctx) => liveStateOf(ctx, event, clientMinute));
+		const live = await t.run((ctx) => loadLiveState(ctx, event, clientMinute));
 		const [semester] = await t.run((ctx) =>
 			semesterEvents(ctx, eventSemesterOf(clientMinute), clientMinute),
 		);
@@ -574,7 +574,7 @@ describe("live legacy offers", () => {
 			logRegistrationChange(ctx, { eventId, userId: user._id }, "waitlisted", OPENS),
 		);
 		const event = await eventDoc(t, eventId);
-		const live = await t.run((ctx) => liveStateOf(ctx, event, OPENS + HOUR_MS));
+		const live = await t.run((ctx) => loadLiveState(ctx, event, OPENS + HOUR_MS));
 		expect(live).toMatchObject({ registered: 0, waitlist: 0 });
 		expect(await t.run((ctx) => ctx.db.query("registrations").collect())).toMatchObject([
 			{ status: "pending" },

@@ -22,7 +22,7 @@ async function worldWithStats() {
 	return world;
 }
 
-async function semesterOf(world: World) {
+async function getSemester(world: World) {
 	return normalised(world, (await insightOutputs(world)).semester);
 }
 
@@ -48,12 +48,12 @@ describe("baselineCutoffs", () => {
 describe("buildCheckpoints", () => {
 	it("builds the baseline rows once and leaves the semester output unchanged", async () => {
 		const world = await worldWithStats();
-		const before = await semesterOf(world);
+		const before = await getSemester(world);
 
 		const first = await world.t.mutation(internal.engagement.checkpoints.buildCheckpoints, {});
 		expect(first.built).toBeGreaterThan(0);
 		expect(await checkpoints(world)).toHaveLength(first.built);
-		expect(await semesterOf(world)).toEqual(before);
+		expect(await getSemester(world)).toEqual(before);
 
 		await world.t.mutation(internal.engagement.checkpoints.buildCheckpoints, {});
 		const second = await world.t.mutation(internal.engagement.checkpoints.buildCheckpoints, {});
@@ -62,7 +62,7 @@ describe("buildCheckpoints", () => {
 
 	it("reads the baselines from the checkpoints instead of the registrations", async () => {
 		const world = await worldWithStats();
-		const before = await semesterOf(world);
+		const before = await getSemester(world);
 		await world.t.mutation(internal.engagement.checkpoints.buildCheckpoints, {});
 		await world.t.run(async (ctx) => {
 			const events = await ctx.db.query("events").collect();
@@ -83,19 +83,19 @@ describe("buildCheckpoints", () => {
 				if (logged.has(row.eventId)) await ctx.db.delete(row._id);
 			}
 		});
-		expect(await semesterOf(world)).toEqual(before);
+		expect(await getSemester(world)).toEqual(before);
 	});
 
 	it("ignores a checkpoint whose event has since changed", async () => {
 		const world = await worldWithStats();
-		const before = await semesterOf(world);
+		const before = await getSemester(world);
 		await world.t.mutation(internal.engagement.checkpoints.buildCheckpoints, {});
 		await world.t.run(async (ctx) => {
 			for (const row of await ctx.db.query("eventCheckpoints").collect()) {
 				await ctx.db.patch(row._id, { participationLimit: row.participationLimit + 1 });
 			}
 		});
-		expect(await semesterOf(world)).toEqual(before);
+		expect(await getSemester(world)).toEqual(before);
 	});
 
 	it("prunes checkpoints older than the retention window", async () => {

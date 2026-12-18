@@ -203,7 +203,7 @@ export async function insertOrganizer(
 	return await t.run((ctx) => ctx.db.insert("eventOrganizers", { eventId, userId, role }));
 }
 
-export async function setupEventWithOneOfEachStatus(overrides: EventOverrides = {}) {
+export async function setupEventWithStatuses(overrides: EventOverrides = {}) {
 	const { t, companyId } = await setup();
 	const now = Date.now();
 	const eventId = await insertEvent(t, companyId, overrides);
@@ -225,7 +225,7 @@ export async function registrationById(
 	return await t.run((ctx) => ctx.db.get(registrationId));
 }
 
-export async function statusOf(
+export async function getRegistrationStatus(
 	t: TestBackend,
 	registrationId: Id<"registrations">,
 ): Promise<Doc<"registrations">["status"] | null> {
@@ -282,9 +282,24 @@ export async function pointsFor(
 	return await t.run((ctx) =>
 		ctx.db
 			.query("points")
-			.withIndex("by_studentId", (q) => q.eq("studentId", studentId))
+			.withIndex("by_studentId_removedAt", (q) =>
+				q.eq("studentId", studentId).eq("removedAt", undefined),
+			)
 			.collect(),
 	);
+}
+
+export async function removedPointsFor(
+	t: TestBackend,
+	studentId: Id<"students">,
+): Promise<Doc<"points">[]> {
+	const points = await t.run((ctx) =>
+		ctx.db
+			.query("points")
+			.withIndex("by_studentId_removedAt", (q) => q.eq("studentId", studentId))
+			.collect(),
+	);
+	return points.filter((point) => point.removedAt !== undefined);
 }
 
 export async function totalPointsFor(t: TestBackend, studentId: Id<"students">): Promise<number> {
@@ -294,10 +309,10 @@ export async function totalPointsFor(t: TestBackend, studentId: Id<"students">):
 
 export async function pointEmailsAfterDelay(t: TestBackend) {
 	await t.finishAllScheduledFunctions(vi.runAllTimers);
-	return scheduledRecipientsOf(t, "sendGottenPointsEmail");
+	return listScheduledRecipients(t, "sendGottenPointsEmail");
 }
 
-export async function scheduledRecipientsOf(
+export async function listScheduledRecipients(
 	t: TestBackend,
 	emailFunctionName: string,
 ): Promise<string[]> {
@@ -365,7 +380,7 @@ export async function seededProductId(ctx: MutationCtx, key: SeedProductKey) {
 	return product._id;
 }
 
-export async function productIdOf(t: TestBackend, key: SeedProductKey) {
+export async function getProductId(t: TestBackend, key: SeedProductKey) {
 	return await t.run((ctx) => seededProductId(ctx, key));
 }
 

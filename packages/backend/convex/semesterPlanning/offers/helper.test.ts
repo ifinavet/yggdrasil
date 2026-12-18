@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+	getProductId,
 	insertApplication,
 	insertSemester,
 	insertUser,
-	productIdOf,
 	setup,
 } from "../../../test/fixtures";
 import { supersedePendingOffers } from "./helper";
@@ -18,7 +18,7 @@ describe("supersedePendingOffers", () => {
 		const offerFields = {
 			applicationId,
 			date: "2027-02-09",
-			productId: await productIdOf(t, "regularEvent"),
+			productId: await getProductId(t, "regularEvent"),
 			maxStudents: 40,
 			sentAt: Date.now(),
 			sentBy: editor._id,

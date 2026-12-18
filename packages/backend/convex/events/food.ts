@@ -12,7 +12,7 @@ import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../_generated/server";
 import { adminRoles, internalRoles, requireRole } from "../auth/accessRights";
-import { oneOf } from "../lib/validators";
+import { literalUnion } from "../lib/validators";
 import { migrations } from "../migrations";
 import { eventsInSemester } from "./helper";
 
@@ -96,7 +96,7 @@ export const createFoodItem = mutation({
 });
 
 export const eventsForFoodTagging = query({
-	args: { semester: oneOf(EVENT_SEMESTERS), year: v.number() },
+	args: { semester: literalUnion(EVENT_SEMESTERS), year: v.number() },
 	handler: async (ctx, { semester, year }) => {
 		await requireRole(ctx, adminRoles);
 		const events = await eventsInSemester(ctx, semester, year);

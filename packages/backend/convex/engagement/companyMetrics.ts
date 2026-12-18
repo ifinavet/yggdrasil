@@ -41,8 +41,8 @@ export type Metrics = Record<MetricKey, number | null>;
 
 const METRIC_KEYS = Object.keys(METRICS) as MetricKey[];
 
-export function sumOf<T>(items: readonly T[], amountOf: (item: T) => number) {
-	return items.reduce((total, item) => total + amountOf(item), 0);
+export function sumBy<T>(items: readonly T[], getAmount: (item: T) => number) {
+	return items.reduce((total, item) => total + getAmount(item), 0);
 }
 
 function ratio(part: number, whole: number) {
@@ -68,7 +68,7 @@ export function registeredIn(events: readonly Pick<CompanyEvent, "registrations"
 	);
 }
 
-export function tallyOf({
+export function tallyCounts({
 	registrations = [],
 	counts,
 }: Pick<CompanyEvent, "registrations" | "counts">) {
@@ -87,11 +87,11 @@ export function tallyOf({
 	} satisfies EventCounts;
 }
 
-export function registrantsOf({ registrations, registrants }: CompanyEvent) {
+export function getRegistrants({ registrations, registrants }: CompanyEvent) {
 	return registrants ?? registeredIn([{ registrations }]).map(({ userId }) => userId);
 }
 
-function hoursToFullOf(companyEvent: CompanyEvent) {
+function computeHoursToFull(companyEvent: CompanyEvent) {
 	const times = registeredIn([companyEvent])
 		.map((registration) => registration.registrationTime)
 		.sort((a, b) => a - b);
@@ -101,70 +101,70 @@ function hoursToFullOf(companyEvent: CompanyEvent) {
 	return filledAt == null ? null : Math.max(0, filledAt - registrationOpens) / HOUR_MS;
 }
 
-function attendanceOf(events: readonly CompanyEvent[]) {
-	const recorded = events.map(tallyOf).filter(({ recorded }) => recorded);
-	const total = sumOf(recorded, ({ registered }) => registered);
+function getAttendance(events: readonly CompanyEvent[]) {
+	const recorded = events.map(tallyCounts).filter(({ recorded }) => recorded);
+	const total = sumBy(recorded, ({ registered }) => registered);
 	return {
 		attendance: ratio(
-			sumOf(recorded, ({ showedUp }) => showedUp),
+			sumBy(recorded, ({ showedUp }) => showedUp),
 			total,
 		),
 		noShow: ratio(
-			sumOf(recorded, ({ noShows }) => noShows),
+			sumBy(recorded, ({ noShows }) => noShows),
 			total,
 		),
 	};
 }
 
-function feedbackOf(events: readonly CompanyEvent[]) {
+function summarizeFeedback(events: readonly CompanyEvent[]) {
 	const totals = events.flatMap(({ feedback }) => (feedback ? [feedback] : []));
 	return {
 		satisfaction: ratio(
-			sumOf(totals, ({ ratingSum }) => ratingSum),
-			sumOf(totals, ({ ratings }) => ratings),
+			sumBy(totals, ({ ratingSum }) => ratingSum),
+			sumBy(totals, ({ ratings }) => ratings),
 		),
 		wantToWork: ratio(
-			sumOf(totals, ({ wantToWork }) => wantToWork),
-			sumOf(totals, ({ employmentAnswers }) => employmentAnswers),
+			sumBy(totals, ({ wantToWork }) => wantToWork),
+			sumBy(totals, ({ employmentAnswers }) => employmentAnswers),
 		),
 	};
 }
 
-function returningOf(events: readonly CompanyEvent[]) {
+function getReturningRate(events: readonly CompanyEvent[]) {
 	const measured = events.filter(({ returning }) => typeof returning === "number");
 	return ratio(
-		sumOf(measured, ({ returning }) => returning as number),
-		sumOf(measured, (companyEvent) => tallyOf(companyEvent).registered),
+		sumBy(measured, ({ returning }) => returning as number),
+		sumBy(measured, (companyEvent) => tallyCounts(companyEvent).registered),
 	);
 }
 
-export function metricsOf(events: readonly CompanyEvent[], now: number): Metrics {
-	const seats = sumOf(events, ({ event }) => event.participationLimit);
+export function computeMetrics(events: readonly CompanyEvent[], now: number): Metrics {
+	const seats = sumBy(events, ({ event }) => event.participationLimit);
 	const held = events.filter(({ event }) => event.eventStart <= now);
 	const logged = held.flatMap(({ lateUnregistrations }) =>
 		typeof lateUnregistrations === "number" ? [lateUnregistrations] : [],
 	);
 	return {
 		demand: ratio(
-			sumOf(events, (companyEvent) => tallyOf(companyEvent).total),
+			sumBy(events, (companyEvent) => tallyCounts(companyEvent).total),
 			seats,
 		),
 		fill: ratio(
-			sumOf(events, (companyEvent) => tallyOf(companyEvent).registered),
+			sumBy(events, (companyEvent) => tallyCounts(companyEvent).registered),
 			seats,
 		),
 		waitlistPerEvent: ratio(
-			sumOf(events, (companyEvent) => tallyOf(companyEvent).waitlist),
+			sumBy(events, (companyEvent) => tallyCounts(companyEvent).waitlist),
 			events.length,
 		),
-		hoursToFull: median(events.map(hoursToFullOf).filter((hours) => hours !== null)),
-		...attendanceOf(held),
+		hoursToFull: median(events.map(computeHoursToFull).filter((hours) => hours !== null)),
+		...getAttendance(held),
 		latePerEvent: ratio(
-			sumOf(logged, (count) => count),
+			sumBy(logged, (count) => count),
 			logged.length,
 		),
-		...feedbackOf(held),
-		returning: returningOf(events),
+		...summarizeFeedback(held),
+		returning: getReturningRate(events),
 	};
 }
 
@@ -181,25 +181,29 @@ export function pickMetrics<K extends MetricKey>(metrics: Metrics, keys: readonl
 	return Object.fromEntries(keys.map((key) => [key, metrics[key]])) as Pick<Metrics, K>;
 }
 
-export function averageOf(all: readonly Metrics[]) {
+export function averageMetrics(all: readonly Metrics[]) {
 	return Object.fromEntries(
 		METRIC_KEYS.map((key) => {
 			const values = all.map((metrics) => metrics[key]).filter((value) => value !== null);
-			return [key, values.length === 0 ? null : sumOf(values, (value) => value) / values.length];
+			return [key, values.length === 0 ? null : sumBy(values, (value) => value) / values.length];
 		}),
 	) as Metrics;
 }
 
 export type Standing = "better" | "worse" | "even";
 
-function standingOf(key: MetricKey, value: number | null, average: number | null): Standing | null {
+function getStanding(
+	key: MetricKey,
+	value: number | null,
+	average: number | null,
+): Standing | null {
 	if (value === null || average === null) return null;
 	if (value === average) return "even";
 	return value > average === METRICS[key].higherIsBetter ? "better" : "worse";
 }
 
-export function comparisonOf(company: Metrics, all: readonly Metrics[]) {
-	const average = averageOf(all);
+export function compareMetrics(company: Metrics, all: readonly Metrics[]) {
+	const average = averageMetrics(all);
 	return METRIC_KEYS.map((key) => {
 		const value = company[key];
 		const others = all.map((metrics) => metrics[key]).filter((other) => other !== null);
@@ -211,7 +215,7 @@ export function comparisonOf(company: Metrics, all: readonly Metrics[]) {
 			average: average[key],
 			rank: value === null ? null : others.filter(better).length + 1,
 			of: others.length,
-			standing: standingOf(key, value, average[key]),
+			standing: getStanding(key, value, average[key]),
 		};
 	});
 }
