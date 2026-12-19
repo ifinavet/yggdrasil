@@ -88,28 +88,26 @@ async function startOnboardingForCaller(
 export async function validateAdmissionOffer(
 	ctx: MutationCtx,
 	userId: Doc<"users">["_id"],
-	group: string,
+	groupId: Doc<"internalGroups">["_id"] | undefined,
 	workspaceEmail: string,
 	approvedBy: Doc<"users">["_id"],
 ) {
 	const user = await ctx.db.get(userId);
 	if (!user?.email) throw new ConvexError("Søkerens e-postadresse mangler.");
-	const parsed = onboardingSchema(workspaceDomain()).safeParse({
+	const group = groupId ? await ctx.db.get(groupId) : undefined;
+	if (groupId && !group) throw new ConvexError("Den valgte arbeidsgruppen finnes ikke lenger.");
+	const schema = onboardingSchema(workspaceDomain());
+	const parsed = schema.extend({ group: schema.shape.group.optional() }).safeParse({
 		firstName: user.firstName,
 		lastName: user.lastName,
 		uioEmail: normalizeEmail(user.email),
 		workspaceEmail,
-		group,
+		group: group?.name,
 	});
 	if (!parsed.success) throw new ConvexError(parsed.error.issues[0]?.message ?? "Ugyldig tilbud.");
-	const storedGroup = await ctx.db
-		.query("internalGroups")
-		.withIndex("by_name", (q) => q.eq("name", parsed.data.group))
-		.unique();
-	if (!storedGroup) throw new ConvexError("Velg en godkjent arbeidsgruppe før du sender tilbudet.");
 	if (!(await userHasRole(ctx, approvedBy, adminRoles)))
 		throw new ConvexError("Administratorgodkjenningen er ikke lenger gyldig.");
-	await requireBoardGroupAccess(ctx, approvedBy, [parsed.data.group]);
+	if (parsed.data.group) await requireBoardGroupAccess(ctx, approvedBy, [parsed.data.group]);
 	const emails = [parsed.data.workspaceEmail, parsed.data.uioEmail];
 	const previous = await refuseDuplicates(ctx, emails);
 	const users = await usersWithEmail(ctx, emails);
@@ -130,7 +128,7 @@ export async function startAcceptedAdmissionOnboarding(
 	if (
 		application?.decision !== "accepted" ||
 		application.offerStatus !== "accepted" ||
-		!application.reviewedGroupId ||
+		(application.reviewedGroup && !application.reviewedGroupId) ||
 		!application.reviewedWorkspaceEmail ||
 		!application.decisionBy
 	) {
@@ -139,16 +137,17 @@ export async function startAcceptedAdmissionOnboarding(
 	if (application.onboardingStartedAt) return null;
 	const approvingAdmin = await ctx.db.get(application.decisionBy);
 	if (!approvingAdmin) throw new ConvexError("Fant ikke administratoren som godkjente opptaket.");
-	const group = await ctx.db.get(application.reviewedGroupId);
-	if (!group) throw new ConvexError("Den godkjente arbeidsgruppen finnes ikke lenger.");
 	const details = await validateAdmissionOffer(
 		ctx,
 		application.userId,
-		group.name,
+		application.reviewedGroupId,
 		application.reviewedWorkspaceEmail,
 		application.decisionBy,
 	);
-	const result = await startOnboardingForCaller(ctx, approvingAdmin, details);
+	const result = await startOnboardingForCaller(ctx, approvingAdmin, {
+		...details,
+		group: details.group ?? "",
+	});
 	await ctx.db.patch(applicationId, { onboardingStartedAt: Date.now() });
 	return result;
 }

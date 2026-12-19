@@ -42,6 +42,7 @@ export const iamSchema = {
 		googleConfirmed: v.optional(v.boolean()),
 		googleReactivated: v.optional(v.boolean()),
 		welcomeSentAt: v.optional(v.number()),
+		pendingAdmissionNotice: v.optional(v.id("admissionPeriods")),
 		slackUserId: v.optional(v.string()),
 		slackDeactivatedAt: v.optional(v.number()),
 		userId: v.optional(v.id("users")),

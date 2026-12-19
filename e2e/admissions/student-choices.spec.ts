@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import {
 	admissionsOverview,
 	clearCookieNotice,
@@ -7,15 +7,39 @@ import {
 	resetAdmissions,
 } from "./production-helpers";
 
+async function admissionsLink(page: Page, name: string) {
+	const link = page.getByRole("link", { name, exact: true });
+	const standard = page.getByRole("link", { name: "Les mer om Navet", exact: true });
+	await expect(link).toBeVisible();
+	const dimensions = (element: Element) => {
+		const style = getComputedStyle(element);
+		return [
+			style.borderRadius,
+			style.height,
+			style.fontWeight,
+			style.paddingInline,
+			style.backgroundColor,
+			style.color,
+		];
+	};
+	await expect.poll(() => link.evaluate(dimensions)).toEqual(await standard.evaluate(dimensions));
+	return link;
+}
+
 test("a new applicant can follow the invitation at phone width", async ({ page }) => {
 	await resetAdmissions("open");
 	await page.setViewportSize({ width: 360, height: 760 });
 	await page.goto(midgardUrl);
 	await clearCookieNotice(page);
 	await expect(page.getByText("Bli med i Navet!", { exact: true })).toBeVisible();
-	await page.getByRole("link", { name: "Søk nå", exact: true }).click();
+	const apply = await admissionsLink(page, "Søk nå");
+	await apply.click();
 	await expect(page).toHaveURL(huginUrl + "/admissions");
 	await clearCookieNotice(page);
+	await expect(
+		page.getByText("Bare administratorer i Navet kan lese søknaden din.", { exact: true }),
+	).toBeVisible();
+	await expect(page.getByText(/de som behandler/)).toHaveCount(0);
 	await expect(page.getByText(/konfidensielt/)).toBeVisible();
 	await expect(page.getByText(/kun til opptaket/)).toBeVisible();
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -57,7 +81,8 @@ test("Midgard links to a private application where withdrawal requires confirmat
 	await page.goto(midgardUrl);
 	await clearCookieNotice(page);
 	await expect(page.getByRole("link", { name: "Søk nå" })).toHaveCount(0);
-	await page.getByRole("link", { name: "Administrer søknaden" }).click();
+	const manage = await admissionsLink(page, "Administrer søknaden");
+	await manage.click();
 	await clearCookieNotice(page);
 	await page.getByRole("button", { name: "Trekk søknaden", exact: true }).click();
 	const dialog = page.getByRole("alertdialog");

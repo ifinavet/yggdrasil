@@ -47,7 +47,7 @@ function letter({ kind, applicantName, application, periodTitle, interview }: Me
 				subject: `Gratulerer! Tilbud om plass i Navet, ${periodTitle} 🎉`,
 				template: AdmissionsOfferEmail({
 					...props,
-					group: application.reviewedGroup ?? "Navet",
+					group: application.reviewedGroup,
 					responseUrl: url,
 					deadline: application.offerDeadline ? when(application.offerDeadline) : undefined,
 				}),

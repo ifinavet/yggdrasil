@@ -139,6 +139,26 @@ it("enforces the same interview hours on submitted times as on the form", async 
 	}
 });
 
+it("keeps contact details and interview notes in the board view", async () => {
+	const { adminClient, applicantClient, applicationId, periodId, now } =
+		await admissionApplicationFixture();
+	const note = { applicationId, expectedRevision: 1, note: "Private panel note" };
+	await expect(applicantClient.mutation(api.admissions.mutations.addNote, note)).rejects.toThrow();
+	await adminClient.mutation(api.admissions.mutations.addNote, note);
+	await expect(
+		applicantClient.query(api.admissions.queries.adminOverview, { periodId }),
+	).rejects.toThrow();
+	const context = await applicantClient.query(api.admissions.queries.applicationContext, { now });
+	expect(context?.application?._id).toBe(applicationId);
+	expect(context?.application).not.toHaveProperty("notes");
+	expect(context?.application).not.toHaveProperty("email");
+	const board = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
+	expect(board?.candidates[0]).toMatchObject({
+		notes: note.note,
+		email: expect.stringContaining("@"),
+	});
+});
+
 it("scheduleContext: withdrawn applicants at capacity", async () => {
 	const { t, adminClient, applicationId, applicant, periodId } =
 		await admissionApplicationFixture();

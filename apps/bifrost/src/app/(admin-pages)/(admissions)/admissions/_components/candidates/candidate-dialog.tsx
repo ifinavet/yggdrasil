@@ -1,7 +1,8 @@
 "use client";
 import { api } from "@workspace/backend/convex/api";
 import { formatOsloDate } from "@workspace/shared/time";
-import { Button } from "@workspace/ui/components/button";
+import { ActionButton, ActionHint } from "@workspace/ui/components/action-button";
+
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
@@ -17,15 +18,15 @@ import { Textarea } from "@workspace/ui/components/textarea";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation } from "convex/react";
 import { CalendarDays, ExternalLink, Mail, MapPin } from "lucide-react";
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useReducer, useRef, useState } from "react";
 import { toast } from "sonner";
+import { Availability } from "../interviews/availability";
 import { CancelInterviewDialog } from "../interviews/cancel-interview-dialog";
 import { InterviewDialog } from "../interviews/interview-dialog";
 import {
 	type Candidate,
-	clock,
 	type Decision,
-	dateLabel,
+	type decisionDelivery,
 	decisionLabels,
 	decisionLocked,
 	decisions,
@@ -34,6 +35,7 @@ import {
 	offerLabels,
 	roomUrl,
 	type Settings,
+	watchInterviewStarts,
 } from "../model";
 import { CandidateProgress } from "./candidate-progress";
 import { type TimeSuggestion, TimeSuggestions } from "./time-suggestions";
@@ -48,6 +50,7 @@ export function CandidateDialog({
 	busy,
 	onSaveRoom,
 	onSendReply,
+	delivery,
 }: Readonly<{
 	candidate: Candidate;
 	settings: Settings;
@@ -58,7 +61,19 @@ export function CandidateDialog({
 	busy: boolean;
 	onSaveRoom: (room: string) => void;
 	onSendReply: () => void;
+	delivery: ReturnType<typeof decisionDelivery>;
 }>) {
+	const reviewButton = useRef<HTMLButtonElement>(null);
+	useEffect(() => {
+		if (candidate.decision === "accepted" && delivery === "draft")
+			reviewButton.current?.scrollIntoView({ block: "nearest" });
+	}, [
+		candidate.decision,
+		candidate.reviewedWorkspaceEmail,
+		candidate.offerDeadline,
+		candidate.reviewedGroupId,
+		delivery,
+	]);
 	const [noteEdit, setNoteEdit] = useState<{ original: string; text: string }>();
 	const savedNote = candidate.notes ?? "";
 	const noteDraft = noteEdit?.text ?? savedNote;
@@ -71,21 +86,55 @@ export function CandidateDialog({
 	const addNote = useMutation(api.admissions.mutations.addNote);
 	const { pending: savingNotes, error: noteError, run: saveNotes } = useAsyncAction();
 	const interview = candidate.interview;
+	const [, refreshTime] = useReducer((count: number) => count + 1, 0);
+	useEffect(
+		() => (interview ? watchInterviewStarts([interview], refreshTime) : undefined),
+		[interview],
+	);
 	const roomDraft = roomEdit ?? interview?.room ?? settings.room;
 	return (
 		<Fragment>
 			<Dialog open onOpenChange={(open) => !open && onClose()}>
 				<DialogContent
-					className="admissions-candidate-dialog max-h-[90dvh] overflow-y-auto p-6 sm:max-w-5xl sm:p-8"
+					closeLabel="Lukk"
+					className="admissions-candidate-dialog max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto p-6 wrap-anywhere sm:max-w-5xl sm:p-8"
 					aria-describedby={undefined}
 				>
 					<DialogHeader>
 						<DialogTitle className="text-left text-2xl">{candidate.name}</DialogTitle>
 					</DialogHeader>
+					{candidate.decision === "accepted" &&
+						candidate.offerStatus !== "expired" &&
+						!candidate.decisionSentAt && (
+							<Callout
+								tone="info"
+								action={
+									delivery === "draft" && (
+										<ActionButton
+											type="button"
+											ref={reviewButton}
+											className="h-auto max-w-full whitespace-normal"
+											hint="Forhåndsvis tilbudet til denne søkeren og bekreft før utsending."
+											disabled={busy || savingNotes}
+											onClick={onSendReply}
+										>
+											<Mail />
+											Se gjennom og send tilbud
+										</ActionButton>
+									)
+								}
+							>
+								{delivery === "failed"
+									? "Tilbudet kunne ikke sendes. Lukk søknaden og velg «Prøv igjen» i oversikten."
+									: delivery === "queued"
+										? "Tilbudet er lagt i kø for utsending."
+										: "Utkast lagret. Ingen e-post er sendt. Du kan også sende flere svar samlet fra oversikten."}
+							</Callout>
+						)}
 					<div className="admissions-profile-meta mb-4 flex flex-wrap gap-x-6 gap-y-2 text-base">
 						<span>{candidate.program}</span>
 						<span>{candidate.year}. år</span>
-						<span>{candidate.group}</span>
+						<span>Ønsket arbeidsgruppe: {candidate.group}</span>
 					</div>
 					<div className="admissions-profile admissions-profile-layout grid grid-cols-1 gap-8 text-base leading-relaxed md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] [&_a]:inline-flex [&_a]:items-center [&_a]:gap-1.5 [&_a]:underline [&_h3]:mb-3 [&_h3]:flex [&_h3]:items-center [&_h3]:gap-2 [&_h3]:font-semibold [&_label]:flex [&_label]:flex-col [&_label]:items-start [&_label]:gap-3 [&_p]:max-w-prose [&_p]:wrap-anywhere [&_p]:whitespace-pre-wrap">
 						<div className="admissions-profile-main flex min-w-0 flex-col gap-8">
@@ -98,10 +147,31 @@ export function CandidateDialog({
 								<p>{candidate.motivation}</p>
 							</section>
 
-							<Label htmlFor="interview-notes">
-								Intervjunotater
+							<div className="grid min-w-0 gap-2">
+								<Label htmlFor="interview-notes">Intervjunotater</Label>
+								<div id="interview-notes-hint" className="text-muted-foreground grid gap-1 text-sm">
+									<p>
+										Kun for styret. Søkeren ser ikke notatene. Bruk dem til å sammenligne kandidater
+										under utvelgelsen.
+									</p>
+									{!interview && (
+										<p>
+											Ingen intervjutid er registrert. Du kan likevel skrive notater hvis samtalen
+											allerede har funnet sted.
+										</p>
+									)}
+									{interview && interview.startAt > Date.now() && (
+										<p className="text-foreground font-medium">
+											Intervjuet er planlagt{" "}
+											{formatOsloDate(interview.startAt, "EEE d. MMM 'kl.' HH:mm")}. Du kan skrive
+											notater nå hvis dere allerede har snakket sammen.
+										</p>
+									)}
+								</div>
 								<Textarea
 									id="interview-notes"
+									aria-describedby="interview-notes-hint"
+									maxLength={5000}
 									className="text-base leading-relaxed font-normal"
 									rows={4}
 									value={noteDraft}
@@ -111,13 +181,14 @@ export function CandidateDialog({
 									}
 									placeholder="Notater fra samtalen"
 								/>
-							</Label>
+							</div>
 							{noteConflict && (
 								<Callout tone="danger">
 									En annen intervjuer har lagret endringer. Utkastet ditt står over. Siste lagrede
 									notat:
 									<p>{savedNote || "Notatet er slettet."}</p>
-									<Button
+									<ActionButton
+										hint="Legg de lagrede notatene foran utkastet ditt. Les gjennom før du lagrer."
 										variant="outline"
 										onClick={() =>
 											setNoteEdit({
@@ -127,14 +198,19 @@ export function CandidateDialog({
 										}
 									>
 										Slå sammen og rediger
-									</Button>
-									<Button variant="ghost" onClick={() => setNoteEdit(undefined)}>
+									</ActionButton>
+									<ActionButton
+										hint="Behold siste lagrede notat og fjern dine ulagrede endringer."
+										variant="ghost"
+										onClick={() => setNoteEdit(undefined)}
+									>
 										Forkast mitt utkast
-									</Button>
+									</ActionButton>
 								</Callout>
 							)}
 							{noteError && <Callout tone="danger">{noteError}</Callout>}
-							<Button
+							<ActionButton
+								hint="Lagre for styret. Søkeren får verken varsel eller innsyn."
 								disabled={busy || savingNotes || noteConflict || !noteEdit}
 								onClick={() =>
 									void saveNotes(
@@ -153,7 +229,7 @@ export function CandidateDialog({
 								}
 							>
 								Lagre notater
-							</Button>
+							</ActionButton>
 							<div className="admissions-decision flex flex-col gap-3">
 								<Label htmlFor="candidate-decision">Vedtak</Label>
 								<p id="candidate-decision-help" className="text-muted-foreground text-sm">
@@ -162,16 +238,19 @@ export function CandidateDialog({
 								</p>
 								<Select
 									value={candidate.decision}
-									disabled={savingNotes || decisionLocked(candidate)}
+									disabled={busy || savingNotes || decisionLocked(candidate)}
 									onValueChange={(value) => onDecisionChange(value as Decision)}
 								>
-									<SelectTrigger
-										id="candidate-decision"
-										aria-describedby="candidate-decision-help"
-										className="w-full"
-									>
-										<SelectValue />
-									</SelectTrigger>
+									<ActionHint hint="Vedtaket lagres med en gang. For «Tatt opp» må du først lagre et tilbud.">
+										<SelectTrigger
+											id="candidate-decision"
+											data-slot="select-trigger"
+											aria-describedby="candidate-decision-help"
+											className="w-full"
+										>
+											<SelectValue />
+										</SelectTrigger>
+									</ActionHint>
 									<SelectContent>
 										{decisions.map((d) => (
 											<SelectItem key={d} value={d}>
@@ -217,7 +296,7 @@ export function CandidateDialog({
 										</p>
 									</>
 								) : (
-									<div className="grid gap-3">
+									<div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
 										<p>{missingInterview(candidate).description}</p>
 										<TimeSuggestions
 											applicationId={candidate._id}
@@ -229,59 +308,64 @@ export function CandidateDialog({
 								)}
 								<details className="admissions-availability-details [&_summary]:cursor-pointer [&_summary]:py-2 [&_summary]:font-medium">
 									<summary>Tilgjengelige tider</summary>
-									<div className="flex flex-col gap-2">
-										{candidate.availability.map((window) => (
-											<p key={`${window.day}-${window.start}-${window.end}`}>
-												{dateLabel(window.day)} {clock(window.start)}–{clock(window.end)}
-											</p>
-										))}
-									</div>
+									<Availability candidate={candidate} />
 								</details>
 							</section>
 							<div className="grid gap-3">
 								{error && <Callout tone="danger">{error}</Callout>}
 								{!interview && (
-									<Button variant="outline" onClick={() => setManualInterview(true)}>
+									<ActionButton
+										hint="Velg tid, rom og to intervjuere manuelt."
+										variant="outline"
+										onClick={() => setManualInterview(true)}
+									>
 										Sett intervjutid
-									</Button>
+									</ActionButton>
 								)}
 								{interview && (
-									<Button variant="outline" onClick={() => setMoveInterview(true)}>
+									<ActionButton
+										hint="Velg nytt tidspunkt og se over endringen før lagring."
+										variant="outline"
+										onClick={() => setMoveInterview(true)}
+									>
 										Flytt intervju
-									</Button>
+									</ActionButton>
 								)}
 								{interview && (
-									<Button variant="outline" onClick={() => setCancelInterview(true)}>
+									<ActionButton
+										hint="Se konsekvensene og bekreft før intervjuet avlyses."
+										variant="outline"
+										onClick={() => setCancelInterview(true)}
+									>
 										Avlys intervju
-									</Button>
+									</ActionButton>
 								)}
 								{interview?.publishedAt && roomDraft.trim() !== interview.room && (
 									<p>Ved lagring får kandidaten en e-post med nytt rom.</p>
 								)}
 								{interview && (
-									<Button
+									<ActionButton
+										hint={
+											interview.publishedAt
+												? "Se gjennom e-posten om nytt rom før utsending."
+												: "Endre rommet i utkastet uten å varsle søkeren."
+										}
 										disabled={busy || savingNotes || !roomDraft.trim()}
 										onClick={() => onSaveRoom(roomDraft)}
 									>
 										Lagre rom
-									</Button>
+									</ActionButton>
 								)}
 								{candidate.decision === "accepted" && !decisionLocked(candidate) && (
-									<Button variant="outline" onClick={() => onDecisionChange("accepted")}>
+									<ActionButton
+										hint="Endre tilbudet til denne søkeren uten å sende det."
+										variant="outline"
+										onClick={() => onDecisionChange("accepted")}
+									>
 										Rediger tilbud
-									</Button>
+									</ActionButton>
 								)}
-								{candidate.decision === "accepted" &&
-									candidate.offerStatus !== "expired" &&
-									!candidate.decisionSentAt && (
-										<Button
-											disabled={busy || savingNotes || Boolean(candidate.decisionQueuedAt)}
-											onClick={onSendReply}
-										>
-											<Mail />
-											{candidate.decisionQueuedAt ? "Tilbudet sendes" : "Send tilbud"}
-										</Button>
-									)}
+
 								{candidate.offerStatus !== "none" && <p>{offerLabels[candidate.offerStatus]}</p>}
 								<CandidateProgress candidate={candidate} />
 							</div>

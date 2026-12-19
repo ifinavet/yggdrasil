@@ -9,6 +9,7 @@ import {
 	internalQuery,
 	type MutationCtx,
 } from "../_generated/server";
+import { dueBoardReminder } from "../admissions/rules";
 import { stalePlanningNotice } from "../events/planning/lifecycle";
 import { slackConfig } from "./config";
 import { slackClient } from "./slack";
@@ -60,6 +61,14 @@ export const enqueue = internalMutation({
 });
 
 async function obsolete(ctx: MutationCtx, item: Doc<"slackSystemDeliveries">) {
+	const admission = /^admissions:(deadline|retention|incomplete):(.+)$/.exec(item.clientMsgId);
+	if (admission) {
+		const id = ctx.db.normalizeId("admissionPeriods", admission[2] ?? "");
+		const period = id && (await ctx.db.get(id));
+		if (!period) return true;
+		if (admission[1] !== "incomplete") return dueBoardReminder(period, Date.now()) !== admission[1];
+		return period.closeSummary?.ready === period.closeSummary?.accepted;
+	}
 	if (item.clientMsgId.startsWith("planning:")) {
 		const [, rawId, ...key] = item.clientMsgId.split(":");
 		const id = ctx.db.normalizeId("events", rawId ?? "");

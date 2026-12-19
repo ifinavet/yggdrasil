@@ -17,7 +17,8 @@ import {
 	formatOsloDate,
 	localDateAndMinute,
 } from "@workspace/shared/time";
-import { Button } from "@workspace/ui/components/button";
+import { ActionButton } from "@workspace/ui/components/action-button";
+
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { SearchSelect } from "@workspace/ui/components/search-select";
 import { StudentProfileFields } from "@workspace/ui/components/student-profile-fields";
@@ -153,14 +154,15 @@ export function ApplicationForm({
 								degree={{ state: { value: degree }, handleChange: setDegree }}
 								year={{ state: { value: year }, handleChange: setYear }}
 							/>
-							<Button
+							<ActionButton
+								hint="Lagre studieopplysningene i profilen og bruk dem i søknaden."
 								type="button"
 								disabled={busy || !studyProgram}
 								className="self-start"
 								onClick={() => void saveStudentProfile()}
 							>
 								Lagre og bekreft
-							</Button>
+							</ActionButton>
 						</div>
 					) : (
 						<div className="mt-4 flex flex-wrap items-center gap-3">
@@ -172,12 +174,18 @@ export function ApplicationForm({
 							) : (
 								<>
 									<span className="text-sm">Stemmer dette?</span>
-									<Button type="button" size="sm" onClick={() => setProfileConfirmed(true)}>
+									<ActionButton
+										hint="Bekreft at studieopplysningene stemmer."
+										type="button"
+										size="sm"
+										onClick={() => setProfileConfirmed(true)}
+									>
 										Ja
-									</Button>
+									</ActionButton>
 								</>
 							)}
-							<Button
+							<ActionButton
+								hint="Rett studieopplysningene før du søker."
 								type="button"
 								variant="outline"
 								size="sm"
@@ -187,7 +195,7 @@ export function ApplicationForm({
 								}}
 							>
 								{profileConfirmed ? "Endre" : "Nei, endre"}
-							</Button>
+							</ActionButton>
 						</div>
 					)}
 				</section>
@@ -319,17 +327,23 @@ export function ApplicationForm({
 						const canSubmit = canSave && consent;
 						return (
 							<div className="flex flex-wrap items-center gap-3">
-								<Button
+								<ActionButton
+									hint="Lagre for å fortsette senere. Søknaden sendes ikke inn."
 									type="button"
 									variant="outline"
 									disabled={busy || !canSave}
 									onClick={() => void persistApplication(values)}
 								>
 									{busy ? <LoaderCircle className="animate-spin" /> : null}Lagre utkast
-								</Button>
-								<Button type="submit" size="lg" disabled={busy || !canSubmit}>
+								</ActionButton>
+								<ActionButton
+									hint="Send søknaden til styret i Navet."
+									type="submit"
+									size="lg"
+									disabled={busy || !canSubmit}
+								>
 									{busy ? <LoaderCircle className="animate-spin" /> : null}Send søknad
-								</Button>
+								</ActionButton>
 							</div>
 						);
 					}}

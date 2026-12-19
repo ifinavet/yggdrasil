@@ -4,6 +4,7 @@ import { Authenticated, Unauthenticated } from "@workspace/auth/convex";
 import { api } from "@workspace/backend/convex/api";
 import { huginUrl } from "@workspace/shared/constants/hugin-url";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
+import { ActionButton } from "@workspace/ui/components/action-button";
 import { Button } from "@workspace/ui/components/button";
 import { Note } from "@workspace/ui/components/note";
 import { useQuery } from "convex/react";
@@ -66,9 +67,9 @@ function AdmissionsNote({ submitted = false }: Readonly<{ submitted?: boolean }>
 		<div className="mx-auto mb-6 w-full max-w-6xl px-4 sm:px-6">
 			<section
 				aria-label="Opptak i Navet"
-				className="flex flex-col gap-4 rounded-2xl bg-(--navet-blue) px-6 py-5 text-white sm:flex-row sm:items-center sm:justify-between sm:px-8 sm:py-6"
+				className="flex flex-col items-start gap-4 rounded-2xl bg-(--navet-blue) px-6 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8 sm:py-6"
 			>
-				<div className="grid gap-1">
+				<div className="grid gap-1 text-white">
 					<h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
 						{submitted ? "Du har søkt om å bli med i Navet" : "Bli med i Navet!"}
 					</h2>
@@ -78,16 +79,20 @@ function AdmissionsNote({ submitted = false }: Readonly<{ submitted?: boolean }>
 							: "Bli kjent med flere på IFI og lag arrangementer for medstudentene dine. Vi vil ha deg med på laget!"}
 					</p>
 				</div>
-				<Button
+				<ActionButton
+					hint={
+						submitted
+							? "Åpne søknaden i Hugin for å se status og administrere intervjuet."
+							: "Åpne søknadsskjemaet i Hugin."
+					}
 					asChild
-					size="lg"
-					className="focus-visible:ring-primary-foreground shrink-0 self-start rounded-full bg-white px-6 font-semibold text-(--navet-blue) hover:bg-white/90 sm:self-auto"
+					variant="outline"
 				>
 					<Link href={`${huginUrl()}/admissions`}>
 						{submitted ? "Administrer søknaden" : "Søk nå"}
 						<ArrowRight aria-hidden />
 					</Link>
-				</Button>
+				</ActionButton>
 			</section>
 		</div>
 	);

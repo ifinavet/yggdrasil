@@ -64,3 +64,10 @@ export function defaultOfferDeadline(now: number, retentionAt: number) {
 }
 
 export * from "./interview";
+
+export function unansweredOffer(app: { decisionSentAt?: number; offerStatus: string }) {
+	return (
+		app.decisionSentAt !== undefined &&
+		(app.offerStatus === "pending" || app.offerStatus === "expired")
+	);
+}
