@@ -37,7 +37,7 @@ it("counts each person once across parallel rooms and excludes breaks between in
 
 it("chooses the earliest tie within the scheduling window, keeping the full notice period", () => {
 	expect(mostRequestedTime(settings, [first], now)?.startAt).toBe(at("09:00"));
-	expect(mostRequestedTime(settings, [first], now + 1)?.startAt).toBe(at("09:20"));
+	expect(mostRequestedTime(settings, [first], now + 1)?.startAt).toBe(at("09:01"));
 	const clipped = { ...settings, interviewStartAt: at("09:15"), interviewEndAt: at("09:34") };
 	expect(mostRequestedTime(clipped, [first], now)?.startAt).toBe(at("09:15"));
 	expect(
@@ -82,6 +82,14 @@ it("finds a full interview directly after a blocked time or the notice cutoff", 
 	expect(
 		mostRequestedTime(settings, [available], at("09:10") - MIN_INTERVIEW_NOTICE_MS)?.startAt,
 	).toBe(at("09:10"));
+});
+
+it("mostRequestedTime: tied manual and regular starts", () => {
+	const later = { ...first, availability: [{ day, start: 555, end: 600 }] };
+	expect(mostRequestedTime(settings, [later, first], now)).toEqual({
+		startAt: at("09:15"),
+		candidates: [later, first],
+	});
 });
 
 it("mostRequestedTime: weekend interview", () => {

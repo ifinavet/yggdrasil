@@ -67,8 +67,8 @@ function isProvisioned(account: Doc<"memberAccounts">) {
 		(account.google === "created" || account.google === "existing")
 	);
 }
-function notifyReady(ctx: MutationCtx, id: Period["_id"], total: number) {
-	const text = total === 1 ? "1 konto er klar" : `Alle ${total} kontoer er klare`;
+function notifyProvisioned(ctx: MutationCtx, id: Period["_id"], total: number) {
+	const text = total === 1 ? "1 konto ble satt opp" : `${total} kontoer ble satt opp`;
 	return notify(ctx, id, "ready", `${text}. ${reviewLink}.`);
 }
 export async function notifyClosed(ctx: MutationCtx, period: Period) {
@@ -87,7 +87,7 @@ export async function notifyClosed(ctx: MutationCtx, period: Period) {
 		`Opptaket er avsluttet. Søknader og notater er slettet.${reminder}`,
 	);
 	if (!accepted) return;
-	if (accepted === ready) await notifyReady(ctx, period._id, accepted);
+	if (accepted === ready) await notifyProvisioned(ctx, period._id, accepted);
 	else {
 		const status =
 			accepted === 1
@@ -106,5 +106,5 @@ export async function finishAccountNotice(ctx: MutationCtx, accountId: Id<"membe
 	const summary = { ...period.closeSummary, ready: period.closeSummary.ready + 1 };
 	await ctx.db.patch(period._id, { closeSummary: summary });
 	if (period.deletedAt !== undefined && summary.ready === summary.accepted)
-		await notifyReady(ctx, period._id, summary.accepted);
+		await notifyProvisioned(ctx, period._id, summary.accepted);
 }

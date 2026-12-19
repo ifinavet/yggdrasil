@@ -23,11 +23,11 @@ function requestedStarts(period: Period, day: string, firstMinute: number, start
 		.map((slot) => slot.start)
 		.filter((start) => start >= firstMinute);
 	const result = new Set(regular);
-	for (const start of [...new Set(starts)].sort((a, b) => a - b)) {
+	for (const start of new Set(starts)) {
 		const extra = nextInterviewStart(period, day, Math.max(firstMinute, start));
 		if (extra !== undefined) result.add(extra);
 	}
-	return result;
+	return [...result].sort((a, b) => a - b);
 }
 
 export function mostRequestedTime<T extends Applicant>(

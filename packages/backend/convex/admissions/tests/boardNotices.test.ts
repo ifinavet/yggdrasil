@@ -36,30 +36,36 @@ it("only alerts once at the current application deadline, never after closing", 
 	expect(await alerts(other.t)).toEqual([]);
 });
 
-async function closedIntake(ready: boolean) {
-	const { t, periodId, applicant, adminClient } = await admissionApplicationFixture(
-		{},
-		{
-			decision: "accepted",
-			offerStatus: "accepted",
-			decisionSentAt: 1,
-			onboardingStartedAt: 2,
-			reviewedWorkspaceEmail: "ready@ifinavet.no",
-		},
-	);
-	const accountId = await t.run((ctx) =>
-		ctx.db.insert("memberAccounts", {
-			firstName: "Private",
-			lastName: "Member",
-			userId: applicant._id,
-			workspaceEmail: "renamed@ifinavet.no",
-			group: "",
-			stage: "active",
-			google: ready ? "created" : "pending",
-			welcomeSentAt: ready ? 1 : undefined,
-			updatedAt: 1,
-		}),
-	);
+async function closedIntake(ready: boolean, second = false) {
+	const { t, periodId, adminClient } = await admissionPeriodFixture();
+	async function addMember(name: string, provisioned: boolean) {
+		const user = await insertUser(t, `${name}@uio.no`);
+		return t.run(async (ctx) => {
+			await ctx.db.insert(
+				"admissionApplications",
+				applicationFields(periodId, user._id, {
+					decision: "accepted",
+					offerStatus: "accepted",
+					decisionSentAt: 1,
+					onboardingStartedAt: 2,
+					reviewedWorkspaceEmail: `${name}@ifinavet.no`,
+				}),
+			);
+			return ctx.db.insert("memberAccounts", {
+				firstName: "Private",
+				lastName: "Member",
+				userId: user._id,
+				workspaceEmail: `${name}-renamed@ifinavet.no`,
+				group: "",
+				stage: "active",
+				google: provisioned ? "created" : "pending",
+				welcomeSentAt: provisioned ? 1 : undefined,
+				updatedAt: 1,
+			});
+		});
+	}
+	const accountId = await addMember("ready", ready);
+	const secondId = second ? await addMember("other", false) : undefined;
 	for (const offerStatus of ["expired", "declined", "pending"] as const) {
 		const other = await insertUser(t, `${offerStatus}@uio.no`);
 		await t.run((ctx) =>
@@ -82,7 +88,7 @@ async function closedIntake(ready: boolean) {
 	});
 	expect(await alerts(t)).toEqual([]);
 	await finishOperation(t, `close-archive:${periodId}`);
-	return { t, periodId, accountId };
+	return { t, periodId, accountId, secondId };
 }
 it("announces final cleanup and the ready account count without exposing applicants", async () => {
 	const { t, periodId } = await closedIntake(true);
@@ -91,15 +97,15 @@ it("announces final cleanup and the ready account count without exposing applica
 	expect(messages).toHaveLength(2);
 	expect(messages.join(" ")).toContain("Opptaket er avsluttet");
 	expect(messages.join(" ")).toContain("2 tilbud uten svar");
-	expect(messages.join(" ")).toContain("1 konto er klar");
+	expect(messages.join(" ")).toContain("1 konto ble satt opp");
 	expect(messages.join(" ")).toContain("/organization");
-	expect(messages.join(" ")).not.toMatch(/Private|ready@|@uio/);
+	expect(messages.join(" ")).not.toMatch(/Private|ready@|@uio|@ifinavet/);
 	expect(await t.run((ctx) => ctx.db.query("memberAccounts").collect())).toHaveLength(1);
 	expect(await t.run((ctx) => ctx.db.query("admissionApplications").collect())).toHaveLength(0);
 });
 it("an in-flight account is not ready until provisioning completes, even after cleanup", async () => {
 	const { t, accountId } = await closedIntake(false);
-	expect((await alerts(t)).join(" ")).not.toContain("1 konto er klar");
+	expect((await alerts(t)).join(" ")).not.toMatch(/1 konto er klar|1 konto ble satt opp/);
 	expect((await alerts(t)).join(" ")).toContain("må følges opp");
 	const complete = () =>
 		t.mutation(internal.iam.internal.recordProvisioned, {
@@ -109,7 +115,23 @@ it("an in-flight account is not ready until provisioning completes, even after c
 		});
 	await complete();
 	await complete();
-	expect((await alerts(t)).filter((m) => m.includes("1 konto er klar"))).toHaveLength(1);
+	expect((await alerts(t)).filter((m) => m.includes("1 konto ble satt opp"))).toHaveLength(1);
+});
+
+it("finishAccountNotice: offboarding during provisioning", async () => {
+	const { t, accountId, secondId } = await closedIntake(true, true);
+	if (!secondId) throw new Error("Missing second account");
+	await t.run((ctx) => ctx.db.patch(accountId, { stage: "offboarding" }));
+	await t.mutation(internal.iam.internal.recordOffboarded, { accountId, google: "suspended" });
+	expect((await t.run((ctx) => ctx.db.get(accountId)))?.stage).toBe("offboarded");
+	await t.mutation(internal.iam.internal.recordProvisioned, {
+		accountId: secondId,
+		google: "created",
+		welcomeSent: true,
+	});
+	const messages = await alerts(t);
+	expect(messages.filter((text) => text.includes("2 kontoer ble satt opp"))).toHaveLength(1);
+	expect(messages.join(" ")).not.toContain("kontoer er klare");
 });
 
 it("suppresses an outdated follow-up when the remaining account becomes ready before Slack delivery", async () => {
