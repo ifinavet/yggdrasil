@@ -257,8 +257,11 @@ it("sends a declined-offer notice before archiving the channel during close", as
 		return { periodId, applicationId };
 	});
 
-	await asUser(t, admin).mutation(api.admissions.mutations.closePeriod, {
+	const client = asUser(t, admin);
+	const overview = await client.query(api.admissions.queries.adminOverview, { periodId });
+	await client.mutation(api.admissions.mutations.closePeriod, {
 		periodId,
+		expectedReview: overview?.closeReview,
 		force: true,
 	});
 	const claimed = await deliveryContext(t, "declined-before-close");

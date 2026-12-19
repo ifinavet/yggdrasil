@@ -190,6 +190,12 @@ async function publish(ctx: ActionCtx, claimed: DeliveryContext) {
 			},
 		},
 	};
+	const reserved = await ctx.runMutation(internal.admissions.internal.reserveCalendarEvent, {
+		operation: job,
+		eventId,
+		ownerId: owner.userId,
+	});
+	if (!reserved) throw new StaleAdmissionJob();
 	try {
 		await googleCalendarClient(config, owner.email).upsertEvent("primary", eventId, event);
 	} catch (error) {

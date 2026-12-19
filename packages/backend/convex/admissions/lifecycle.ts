@@ -6,7 +6,7 @@ import type { MutationCtx } from "../_generated/server";
 import { workflow } from "../lib/workflow";
 import { listOperations, readOperation, startDelivery } from "./delivery/workflow";
 import { notifyClosed, summarizeOffers } from "./notices";
-import { scheduledInterviews, submittedApplications } from "./queries";
+import { closeReview, scheduledInterviews, submittedApplications } from "./queries";
 
 export async function beginClose(
 	ctx: MutationCtx,
@@ -14,6 +14,7 @@ export async function beginClose(
 	force: boolean,
 	key: string,
 	expectedCounts?: ReturnType<typeof closeCounts>,
+	expectedReview?: string,
 ) {
 	const applications = await submittedApplications(ctx, period._id);
 	const interviews = await scheduledInterviews(ctx, period._id);
@@ -38,6 +39,8 @@ export async function beginClose(
 		throw new ConvexError(
 			"Antallet er endret. Last inn siden på nytt, kontroller kandidatene og bekreft på nytt.",
 		);
+	if (now < period.retentionAt && expectedReview !== closeReview(applications, interviews))
+		throw new ConvexError("Opptaket er endret. Kontroller kandidatene og bekreft på nytt.");
 	const publishing = await activePublishInterviewIds(ctx, period._id, true);
 	await Promise.all(
 		pendingOffers.map((app) =>

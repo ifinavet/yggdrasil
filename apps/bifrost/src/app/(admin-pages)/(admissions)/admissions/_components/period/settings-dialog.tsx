@@ -404,7 +404,8 @@ export function SettingsDialog({
 							Avslutt opptaket
 						</ActionButton>
 						<CloseDialog
-							key={JSON.stringify(counts)}
+							key={JSON.stringify([overview.closeReview, counts])}
+							expectedReview={overview.closeReview}
 							open={closeOpen}
 							onOpenChange={setCloseOpen}
 							periodId={period._id}

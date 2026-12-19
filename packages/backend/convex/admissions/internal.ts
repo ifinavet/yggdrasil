@@ -23,6 +23,11 @@ async function currentResources(ctx: Parameters<typeof requireRole>[0], job: Ope
 	)
 		return null;
 	const application = job.applicationId ? await ctx.db.get(job.applicationId) : null;
+	if (job.recipient && application) {
+		const user = await ctx.db.get(application.userId);
+		if (user?.deleted || user?.email !== job.recipient)
+			throw new ConvexError("Mottakeren er endret. Kontroller e-postadressen før utsending.");
+	}
 	const interview = job.interviewId ? await ctx.db.get(job.interviewId) : null;
 	const delivery = job.deliveryId ? await ctx.db.get(job.deliveryId) : null;
 	const scheduled = interview?.status === "scheduled" && interview.revision === job.revision;
@@ -121,6 +126,20 @@ export const deliveryContext = internalQuery({
 export const operationIsCurrent = internalQuery({
 	args: { operation: operationValidator },
 	handler: async (ctx, { operation }) => (await currentResources(ctx, operation)) !== null,
+});
+
+export const reserveCalendarEvent = internalMutation({
+	args: { operation: operationValidator, eventId: v.string(), ownerId: v.id("users") },
+	handler: async (ctx, { operation, eventId, ownerId }) => {
+		if (operation.kind !== "publish") return false;
+		const resources = await currentResources(ctx, operation);
+		if (!resources?.interview) return false;
+		await ctx.db.patch(resources.interview._id, {
+			calendarEventId: eventId,
+			calendarOwnerId: ownerId,
+		});
+		return true;
+	},
 });
 
 export const completeDelivery = internalMutation({

@@ -15,6 +15,7 @@ export function CloseDialog({
 	open,
 	onOpenChange,
 	periodId,
+	expectedReview,
 	counts,
 	cancellations,
 	unanswered,
@@ -23,6 +24,7 @@ export function CloseDialog({
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	periodId: Id<"admissionPeriods">;
+	expectedReview: string;
 	counts: ReturnType<typeof closeCounts>;
 	cancellations: Review["candidates"];
 	unanswered: Review["candidates"];
@@ -38,7 +40,7 @@ export function CloseDialog({
 	function submit() {
 		if (!canClose) return Promise.resolve(false);
 		return run(
-			() => close({ periodId, force: forceRequired, expectedCounts: counts }),
+			() => close({ periodId, force: forceRequired, expectedCounts: counts, expectedReview }),
 			onClosed,
 			"Opptaket kunne ikke avsluttes.",
 		);

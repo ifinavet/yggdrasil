@@ -118,7 +118,11 @@ it("soft deletes the period while purging applicant data and allowing the next i
 			roundHistory: [{ decisions: [{ applicationId, decision: "rejected" }] }],
 		}),
 	);
-	await adminClient.mutation(api.admissions.mutations.closePeriod, { periodId });
+	const overview = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
+	await adminClient.mutation(api.admissions.mutations.closePeriod, {
+		periodId,
+		expectedReview: overview?.closeReview,
+	});
 	await finishOperation(t, `close-archive:${periodId}`);
 	expect(await t.run((ctx) => ctx.db.get(periodId))).toMatchObject({
 		deletedAt: expect.any(Number),

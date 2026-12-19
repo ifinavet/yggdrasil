@@ -242,6 +242,8 @@ it("cleans future and past calendar events on close without sending cancellation
 	await admin.mutation(api.admissions.mutations.closePeriod, {
 		periodId,
 		force: true,
+		expectedReview: (await admin.query(api.admissions.queries.adminOverview, { periodId }))
+			?.closeReview,
 		expectedCounts: { undecided: 2, pendingOffers: 0, futureInterviews: 1, unsentDecisions: 0 },
 	});
 	const cancellations = await t.run((ctx) => listOperations(ctx, periodId));
@@ -276,6 +278,8 @@ it("closes an in-flight publish with calendar cleanup without notifying the appl
 	await admin.mutation(api.admissions.mutations.closePeriod, {
 		periodId,
 		force: true,
+		expectedReview: (await admin.query(api.admissions.queries.adminOverview, { periodId }))
+			?.closeReview,
 		expectedCounts: { undecided: 1, pendingOffers: 0, futureInterviews: 1, unsentDecisions: 0 },
 	});
 	const cleanup = await t.run((ctx) =>
@@ -356,6 +360,8 @@ it("archives only after cancellation cleanup and purges only after archive succe
 	await admin.mutation(api.admissions.mutations.closePeriod, {
 		periodId,
 		force: true,
+		expectedReview: (await admin.query(api.admissions.queries.adminOverview, { periodId }))
+			?.closeReview,
 		expectedCounts: { undecided: 1, pendingOffers: 0, futureInterviews: 1, unsentDecisions: 0 },
 	});
 	const cancellationKey = `close:${periodId}:cancel:${interviewId}`;
@@ -407,6 +413,8 @@ it("finds pending cleanup beyond 200 completed workflows and purges in bounded b
 	await admin.mutation(api.admissions.mutations.closePeriod, {
 		periodId,
 		force: true,
+		expectedReview: (await admin.query(api.admissions.queries.adminOverview, { periodId }))
+			?.closeReview,
 		expectedCounts: { undecided: 1, pendingOffers: 0, futureInterviews: 1, unsentDecisions: 0 },
 	});
 	const cancellationKey = `close:${periodId}:cancel:${interviewId}`;
@@ -983,6 +991,8 @@ it("cleans a failed calendar publish before archiving even without a saved event
 	await admin.mutation(api.admissions.mutations.closePeriod, {
 		periodId,
 		force: true,
+		expectedReview: (await admin.query(api.admissions.queries.adminOverview, { periodId }))
+			?.closeReview,
 		expectedCounts: { undecided: 1, pendingOffers: 0, futureInterviews: 1, unsentDecisions: 0 },
 	});
 	const cleanup = await t.run((ctx) =>

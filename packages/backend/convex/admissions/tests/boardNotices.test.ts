@@ -84,6 +84,7 @@ async function closedIntake(ready: boolean, second = false) {
 	await adminClient.mutation(api.admissions.mutations.closePeriod, {
 		periodId,
 		force: true,
+		expectedReview: overview.closeReview,
 		expectedCounts: closeCounts(overview.candidates, [], Date.now()),
 	});
 	expect(await alerts(t)).toEqual([]);

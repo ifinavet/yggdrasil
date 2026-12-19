@@ -12,7 +12,7 @@ const preview = api.admissions.delivery.actions.preview;
 type Kind = FunctionArgs<typeof preview>["kind"];
 type Mail = FunctionReturnType<typeof preview>;
 export type Review = {
-	candidates: Pick<Candidate, "_id" | "revision" | "name" | "decision">[];
+	candidates: Pick<Candidate, "_id" | "revision" | "name" | "decision" | "email">[];
 	kind: Exclude<Kind, "welcome" | "reminder">;
 	room?: string;
 	startAt?: number;
@@ -80,7 +80,7 @@ export function MailReview({
 			description={review.description}
 			confirmLabel={review.label}
 			error={error}
-			disabled={!mail || testing || kind !== review.kind}
+			disabled={!mail || mail.recipient !== candidate.email || testing || kind !== review.kind}
 			onConfirm={review.submit}
 		>
 			<div className="grid max-h-[52dvh] min-w-0 gap-3 overflow-y-auto text-sm">

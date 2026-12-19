@@ -41,6 +41,31 @@ export function submittedApplications(
 		.take(limit);
 }
 
+export function closeReview(
+	applications: Doc<"admissionApplications">[],
+	interviews: Doc<"admissionInterviews">[],
+) {
+	const byId = <T extends { _id: string }>(rows: readonly T[]) =>
+		[...rows].sort((a, b) => a._id.localeCompare(b._id));
+	return JSON.stringify([
+		byId(applications).map((app) => [
+			app._id,
+			app.userId,
+			app.revision,
+			app.decision,
+			app.decisionSentAt,
+			app.offerStatus,
+		]),
+		byId(interviews).map((row) => [
+			row._id,
+			row.applicationId,
+			row.revision,
+			row.startAt,
+			row.publishedAt,
+		]),
+	]);
+}
+
 export function scheduledInterviews(
 	ctx: QueryCtx,
 	periodId: Id<"admissionPeriods">,
@@ -182,6 +207,7 @@ export const adminOverview = query({
 		if (period.status === "closing")
 			return {
 				period,
+				closeReview: closeReview([], []),
 				candidates: [],
 				interviews: [],
 				interviewers: [],
@@ -240,10 +266,12 @@ export const adminOverview = query({
 				};
 			}),
 		);
+		const interviews = allInterviews.filter((row) => row.status === "scheduled");
 		return {
 			period,
+			closeReview: closeReview(applications, interviews),
 			candidates,
-			interviews: allInterviews.filter((row) => row.status === "scheduled"),
+			interviews,
 			interviewers,
 			jobs,
 			deliveryIssues: unresolvedDeliveries,

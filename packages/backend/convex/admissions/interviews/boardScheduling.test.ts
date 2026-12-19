@@ -10,7 +10,7 @@ import {
 	applicationFields,
 	insertInterview,
 } from "../../../test/admissions-fixtures";
-import { stageOperation } from "../../../test/admissions-workflow";
+import { operationArgs, stageOperation } from "../../../test/admissions-workflow";
 import { insertUser } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
 
@@ -32,7 +32,7 @@ async function mixedSchedule() {
 		periodId,
 		expectedRevision: 1,
 		applicationIds: [applicationId, draft],
-		recipientIds: [applicationId],
+		recipients: [{ applicationId, revision: 1, email: "applicant@uio.no" }],
 		room: "Java",
 	};
 	return { ...fixture, draft, draftId, first, assignment };
@@ -240,4 +240,31 @@ it("assignRooms: partial publication", async () => {
 	expect(after?.period.revision).toBe(1);
 	expect(after?.interviews.map((row) => row.room)).toEqual(["Beta", "Beta"]);
 	expect(after?.jobs.map((job) => job.state)).toEqual(["failed"]);
+});
+
+it.each(["address", "revision"])("assignRooms: changed %s", async (field) => {
+	const { adminClient, t, applicant, applicationId, assignment, periodId } = await mixedSchedule();
+	await t.run(async (ctx) => {
+		if (field === "address") await ctx.db.patch(applicant._id, { email: "new@example.test" });
+		else await ctx.db.patch(applicationId, { revision: 2 });
+	});
+	await expect(adminClient.mutation(api.admissions.board.assignRooms, assignment)).rejects.toThrow(
+		"Mottakerlisten",
+	);
+	const after = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
+	expect(after?.jobs).toEqual([]);
+	expect(after?.interviews.map((row) => row.room)).toEqual(["Beta", "Beta"]);
+});
+
+it("assignRooms: queued recipient", async () => {
+	const { adminClient, applicant, assignment, t, periodId } = await mixedSchedule();
+	await adminClient.mutation(api.admissions.board.assignRooms, assignment);
+	const overview = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
+	const job = overview?.jobs.find((row) => row.kind === "publish");
+	if (!job) throw new Error("Missing delivery");
+	const operation = await operationArgs(t, job.idempotencyKey);
+	await t.run((ctx) => ctx.db.patch(applicant._id, { email: "changed@example.test" }));
+	await expect(
+		t.action(internal.admissions.delivery.actions.execute, { operation }),
+	).rejects.toThrow("Mottakeren er endret");
 });

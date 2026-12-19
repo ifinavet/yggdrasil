@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { api } from "@workspace/backend/convex/api";
 import {
 	admissionsOverview,
 	bifrostUrl,
 	clearCookieNotice,
+	convex,
 	resetAdmissions,
 } from "./production-helpers";
 
@@ -84,6 +86,16 @@ test("closing warns about all undecided applicants and starts unchecked", async 
 	await expect(confirm).toBeDisabled();
 	await warning.getByRole("checkbox").check();
 	await expect(confirm).toBeEnabled();
+	const candidate = (await admissionsOverview())?.candidates[0];
+	if (!candidate) throw new Error("Missing candidate");
+	await convex.mutation(api.admissions.mutations.addNote, {
+		applicationId: candidate._id,
+		expectedRevision: candidate.revision,
+		note: "Updated before closure",
+	});
+	await expect(warning.getByRole("checkbox")).not.toBeChecked();
+	await expect(confirm).toBeDisabled();
+	await expect(warning).toContainText("30 uten vedtak");
 	await warning.getByRole("button", { name: "Behold opptaket" }).click();
 	expect((await admissionsOverview())?.candidates).toHaveLength(30);
 });

@@ -146,7 +146,11 @@ export default function AdmissionsDashboard() {
 					periodId: period._id,
 					expectedRevision: period.revision,
 					applicationIds: ids as Id<"admissionApplications">[],
-					recipientIds: recipients.map((row) => row._id),
+					recipients: recipients.map(({ _id, revision, email }) => ({
+						applicationId: _id,
+						revision,
+						email: email ?? "",
+					})),
 					room,
 				}),
 			"Romfordelingen er lagret",

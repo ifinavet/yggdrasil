@@ -1,8 +1,8 @@
 import { isPrivateDraft, roomKey } from "@workspace/shared/admissions";
 import { admissionsChannelNames } from "@workspace/shared/slack/channels";
-import { ConvexError, v } from "convex/values";
+import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
-import { mutation } from "../_generated/server";
+import { mutation, type QueryCtx } from "../_generated/server";
 import schema from "../schema";
 import { requireMutablePeriod } from "./access";
 import { startDelivery } from "./delivery/workflow";
@@ -187,12 +187,42 @@ export const updateSettings = mutation({
 	},
 });
 
+const reviewedRecipient = v.object({
+	applicationId: v.id("admissionApplications"),
+	revision: v.number(),
+	email: v.string(),
+});
+
+async function verifyRecipients(
+	ctx: QueryCtx,
+	changed: Doc<"admissionInterviews">[],
+	recipients: Infer<typeof reviewedRecipient>[],
+) {
+	const reviewed = new Map(recipients.map((recipient) => [recipient.applicationId, recipient]));
+	const published = changed.filter((row) => row.publishedAt !== undefined);
+	const changedList = "Mottakerlisten er endret. Se gjennom romendringen på nytt.";
+	if (reviewed.size !== recipients.length || reviewed.size !== published.length)
+		throw new ConvexError(changedList);
+	await Promise.all(
+		published.map(async ({ applicationId }) => {
+			const recipient = reviewed.get(applicationId);
+			const app = await ctx.db.get(applicationId);
+			if (!recipient || app?.status !== "submitted" || app.revision !== recipient.revision)
+				throw new ConvexError(changedList);
+			const user = await ctx.db.get(app.userId);
+			if (!user?.email || user.deleted || user.email !== recipient.email)
+				throw new ConvexError(changedList);
+		}),
+	);
+	return reviewed;
+}
+
 export const assignRooms = mutation({
 	args: {
 		periodId: v.id("admissionPeriods"),
 		expectedRevision: v.number(),
 		applicationIds: v.array(v.id("admissionApplications")),
-		recipientIds: v.optional(v.array(v.id("admissionApplications"))),
+		recipients: v.optional(v.array(reviewedRecipient)),
 		room: v.string(),
 	},
 	handler: async (ctx, args) => {
@@ -217,14 +247,7 @@ export const assignRooms = mutation({
 			(row) => selected.has(row.applicationId) && row.room !== room,
 		);
 		for (const row of changed) requireReconciledInterview(row);
-		const reviewed = new Set(args.recipientIds);
-		const recipients = changed.filter((row) => row.publishedAt !== undefined);
-		if (
-			reviewed.size !== recipients.length ||
-			recipients.some((row) => !reviewed.has(row.applicationId))
-		) {
-			throw new ConvexError("Mottakerlisten er endret. Se gjennom romendringen på nytt.");
-		}
+		const reviewed = await verifyRecipients(ctx, changed, args.recipients ?? []);
 		if (!changed.length) return;
 		const publishing = await activePublishInterviewIds(ctx, period._id);
 		if (changed.some((row) => publishing.has(row._id)))
@@ -250,6 +273,7 @@ export const assignRooms = mutation({
 						dueAt: Date.now(),
 						rescheduled: true,
 						roomChangedOnly: true,
+						recipient: reviewed.get(row.applicationId)?.email,
 					});
 			}),
 		);

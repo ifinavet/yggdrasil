@@ -660,6 +660,7 @@ export const closePeriod = mutation({
 	args: {
 		periodId: v.id("admissionPeriods"),
 		force: v.optional(v.boolean()),
+		expectedReview: v.optional(v.string()),
 		expectedCounts: v.optional(
 			v.object({
 				undecided: v.number(),
@@ -669,10 +670,10 @@ export const closePeriod = mutation({
 			}),
 		),
 	},
-	handler: async (ctx, { periodId, force = false, expectedCounts }) => {
+	handler: async (ctx, { periodId, force = false, expectedCounts, expectedReview }) => {
 		await requireRole(ctx, adminRoles);
 		const period = await ctx.db.get(periodId);
 		if (period && period.status !== "closing")
-			await beginClose(ctx, period, force, `close:${periodId}`, expectedCounts);
+			await beginClose(ctx, period, force, `close:${periodId}`, expectedCounts, expectedReview);
 	},
 });
