@@ -1,4 +1,4 @@
-import { admissionsArchiveNames, admissionsChannelNames } from "@workspace/shared/slack/channels";
+import { admissionsChannelAliases } from "@workspace/shared/slack/channels";
 import type { Doc } from "../../_generated/dataModel";
 import { slackConfig } from "../../iam/config";
 import { slackClient } from "../../iam/slack";
@@ -14,8 +14,10 @@ export async function ensureAdmissionsChannel(
 	persistManaged: (users: string[]) => Promise<unknown>,
 ) {
 	const owner = `admissions:${period._id}`;
-	const { name, fallbackName } = admissionsChannelNames(period.applicationStartAt, period._id);
-	const channel = await slack.ensurePrivateChannel(name, owner, fallbackName);
+	const aliases = admissionsChannelAliases(period.applicationStartAt, period._id);
+	const [name, fallbackName, ...legacy] = aliases;
+	const existing = legacy.length ? await slack.findOwnedPrivateChannel(aliases, owner) : null;
+	const channel = existing ?? (await slack.ensurePrivateChannel(name, owner, fallbackName));
 	const info = await slack.channelInfo(channel);
 	if (info.purpose?.value !== owner) await slack.setChannelPurpose(channel, owner);
 	const members = await Promise.all(people.map(({ email }) => slack.lookupByEmail(email)));
@@ -35,7 +37,7 @@ export async function ensureAdmissionsChannel(
 
 export async function archiveAdmissionsChannel(slack: Slack, period: Period) {
 	const channel = await slack.findOwnedPrivateChannel(
-		admissionsArchiveNames(period.applicationStartAt, period._id),
+		admissionsChannelAliases(period.applicationStartAt, period._id),
 		`admissions:${period._id}`,
 	);
 	if (channel) await slack.archiveChannel(channel);

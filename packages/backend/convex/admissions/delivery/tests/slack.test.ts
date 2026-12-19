@@ -120,6 +120,20 @@ describe("admissions Slack delivery", () => {
 		expect(slack.archiveChannel).toHaveBeenCalledWith("channel-id");
 	});
 
+	it.each(["existing", "missing"])("July sync: %s", async (state) => {
+		const slack = fakeSlack({
+			findOwnedPrivateChannel: vi.fn().mockResolvedValue(state === "existing" ? "legacy-id" : null),
+		});
+		const july = { ...period, applicationStartAt: Date.parse("2026-07-31T21:59:59Z") };
+		const channel = await ensureAdmissionsChannel(slack, july, [], vi.fn());
+		expect(slack.findOwnedPrivateChannel).toHaveBeenCalledWith(
+			["v26-opptak", "v26-opptak-admissions-id", "h26-opptak", "h26-opptak-admissions-id"],
+			"admissions:admissions-id",
+		);
+		expect(channel).toBe(state === "existing" ? "legacy-id" : "channel-id");
+		expect(slack.ensurePrivateChannel).toHaveBeenCalledTimes(state === "existing" ? 0 : 1);
+	});
+
 	it("legacy July channel", async () => {
 		const slack = fakeSlack();
 		await archiveAdmissionsChannel(slack, {
