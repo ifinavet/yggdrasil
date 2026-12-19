@@ -15,7 +15,7 @@ export function leadingRole(roles: readonly OrganizerRole[]): OrganizerRole | nu
 	return roles.includes("hovedansvarlig") ? "hovedansvarlig" : (roles[0] ?? null);
 }
 
-export async function organizerRoleOf(
+export async function findOrganizerRole(
 	ctx: QueryCtx,
 	eventId: Id<"events">,
 	userId: Id<"users">,
@@ -30,7 +30,7 @@ export async function organizerRoleOf(
 export function organizerRoleLoader(ctx: QueryCtx, userId: Id<"users">) {
 	const roles = new Map<Id<"events">, Promise<OrganizerRole | null>>();
 	return (eventId: Id<"events">) => {
-		const cached = roles.get(eventId) ?? organizerRoleOf(ctx, eventId, userId);
+		const cached = roles.get(eventId) ?? findOrganizerRole(ctx, eventId, userId);
 		roles.set(eventId, cached);
 		return cached;
 	};
@@ -113,7 +113,7 @@ export function validateRegistrationTime(event: Doc<"events">) {
 	}
 }
 
-export async function validateUserCanRegister(ctx: MutationCtx, user: Doc<"users">) {
+export async function assertCanRegister(ctx: MutationCtx, user: Doc<"users">) {
 	if (user.locked) {
 		throw new ConvexError("Kontoen din er låst fra å melde seg på arrangementer.");
 	}

@@ -11,12 +11,12 @@ import { companyWithLogo, getOrganizers } from "../events/queries";
 import { alertSentence, organizerNames, unregisterWaveText } from "../events/slack/messages";
 import { queueEventNotification } from "../events/slack/state";
 import type { AlertRule } from "./schema";
-import { liveStateOf, upcomingEvents } from "./snapshot";
+import { loadLiveState, upcomingEvents } from "./snapshot";
 
 const EVENTS_TO_WATCH = 50;
 const DEDUP_WINDOW_MS = DAY_MS;
 
-type Snapshot = Awaited<ReturnType<typeof liveStateOf>>;
+type Snapshot = Awaited<ReturnType<typeof loadLiveState>>;
 
 const RULE_FOR_STATUS: Partial<Record<Snapshot["status"]["kind"], AlertRule>> = {
 	wave: "unregisterWave",
@@ -102,7 +102,7 @@ export const detectAlerts = internalMutation({
 		const origin = isLocalDevelopment() ? BIFROST_LOCAL_URL : BIFROST_URL;
 		const candidates = await Promise.all(
 			(await upcomingEvents(ctx, now, EVENTS_TO_WATCH)).map(async (event) => {
-				const snapshot = await liveStateOf(ctx, event, now);
+				const snapshot = await loadLiveState(ctx, event, now);
 				const rule = RULE_FOR_STATUS[snapshot.status.kind];
 				if (!rule || (await recentlyAlerted(ctx, event, rule, now))) return null;
 				const { name } = await companyWithLogo(ctx, event.hostingCompany);

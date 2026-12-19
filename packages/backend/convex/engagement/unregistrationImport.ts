@@ -4,8 +4,7 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalAction, internalMutation, type MutationCtx } from "../_generated/server";
 import { registrationStatusValidator } from "../events/schema";
-import { initialChangeOf } from "./backfill";
-import { dropCheckpoints } from "./checkpoints";
+import { initialChange } from "./backfill";
 import { dropEventCurve } from "./curves";
 import { logStartedAt } from "./queries";
 
@@ -145,7 +144,7 @@ async function applyTo(
 		const entries = [
 			...(known.some(({ at }) => at === row.registrationTime)
 				? []
-				: [{ change: initialChangeOf(row.status), at: row.registrationTime }]),
+				: [{ change: initialChange(row.status), at: row.registrationTime }]),
 			{ change: "unregistered" as const, fromStatus: row.status, at: row.at },
 		];
 		known.push(...entries);
@@ -179,7 +178,6 @@ export const apply = internalMutation({
 		const touched = new Set(applied.flatMap(({ eventId }) => (eventId ? [eventId] : [])));
 		await Promise.all(
 			[...touched].map(async (eventId) => {
-				await dropCheckpoints(ctx, eventId);
 				await dropEventCurve(ctx, eventId);
 				await ctx.scheduler.runAfter(0, internal.engagement.stats.refreshStats, { eventId });
 			}),

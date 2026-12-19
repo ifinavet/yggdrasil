@@ -2,13 +2,13 @@ import { v } from "convex/values";
 import type { MutationCtx } from "../../_generated/server";
 import { internalMutation } from "../../_generated/server";
 import { feedbackSender } from "../../feedback/delivery/messages";
-import { oneOf } from "../../lib/validators";
+import { literalUnion } from "../../lib/validators";
 import { sendEventEmail } from "../planning/helpers";
 import { reminderSentText } from "../slack/messages";
 import { queueEventNotification } from "../slack/state";
 import { REMINDER_KINDS } from "./schedule";
 
-const batchArgs = { eventId: v.id("events"), kind: oneOf(REMINDER_KINDS) };
+const batchArgs = { eventId: v.id("events"), kind: literalUnion(REMINDER_KINDS) };
 export const enqueue = internalMutation({
 	args: {
 		...batchArgs,

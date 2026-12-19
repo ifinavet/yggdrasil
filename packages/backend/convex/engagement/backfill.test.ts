@@ -12,8 +12,8 @@ import {
 } from "../../test/fixtures";
 import { api, internal as functions } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
-import { initialChangeOf } from "./backfill";
-import { curveOf, refreshEventCurve } from "./curves";
+import { initialChange } from "./backfill";
+import { loadCurve, refreshEventCurve } from "./curves";
 import { logRegistrationChange } from "./log";
 
 async function logsFor(t: TestBackend, eventId: Id<"events">) {
@@ -31,11 +31,11 @@ async function internalUser(t: TestBackend) {
 	return asUser(t, user);
 }
 
-describe("initialChangeOf", () => {
+describe("initialChange", () => {
 	it("maps registered rows to registered and everything else to waitlisted", () => {
-		expect(initialChangeOf("registered")).toBe("registered");
-		expect(initialChangeOf("waitlist")).toBe("waitlisted");
-		expect(initialChangeOf("pending")).toBe("waitlisted");
+		expect(initialChange("registered")).toBe("registered");
+		expect(initialChange("waitlist")).toBe("waitlisted");
+		expect(initialChange("pending")).toBe("waitlisted");
 	});
 });
 
@@ -137,7 +137,7 @@ describe("registration log backfill and stored curves", () => {
 	async function servedCurve(t: TestBackend, eventId: Id<"events">) {
 		return await t.run(async (ctx) => {
 			const event = await ctx.db.get(eventId);
-			return event && (await curveOf(ctx, event));
+			return event && (await loadCurve(ctx, event));
 		});
 	}
 

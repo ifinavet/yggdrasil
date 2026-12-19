@@ -2,9 +2,9 @@ import { DAY_MS } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalMutation, type MutationCtx, type QueryCtx } from "../_generated/server";
-import type { EventCounts } from "./companyMetrics";
 import { queueCurveRefresh } from "./curves";
 import { firstFilledAt, registrationHistory, registrationsAt } from "./history";
+import { computeSeatFacts } from "./seatFacts";
 
 export type EventNumbers = Omit<Doc<"eventStats">, "_id" | "_creationTime">;
 
@@ -12,8 +12,9 @@ export async function computeEventStats(
 	ctx: QueryCtx,
 	event: Doc<"events">,
 	cutoff = Number.POSITIVE_INFINITY,
+	preloaded?: Awaited<ReturnType<typeof registrationHistory>>,
 ): Promise<EventNumbers> {
-	const history = await registrationHistory(ctx, event._id);
+	const history = preloaded ?? (await registrationHistory(ctx, event._id));
 	const entries = history.entries.filter(({ at }) => at <= cutoff);
 	// Current seats come from the authoritative rows, including legacy pending offers.
 	const rows =
@@ -58,7 +59,7 @@ export function isCurrentStats(
 	);
 }
 
-export async function statsRowOf(ctx: QueryCtx, eventId: Id<"events">) {
+export async function findStatsRow(ctx: QueryCtx, eventId: Id<"events">) {
 	return await ctx.db
 		.query("eventStats")
 		.withIndex("by_eventId", (q) => q.eq("eventId", eventId))
@@ -79,37 +80,29 @@ export async function eventStatsAt(
 	now: number,
 	preloaded?: Doc<"eventStats"> | null,
 ): Promise<EventNumbers> {
-	const stored = preloaded === undefined ? await statsRowOf(ctx, event._id) : preloaded;
+	const stored = preloaded === undefined ? await findStatsRow(ctx, event._id) : preloaded;
 	if (stored && isCurrentStats(stored, event, now)) return stored;
 	return await computeEventStats(ctx, event, now);
-}
-
-export function countsOf(stats: EventNumbers): EventCounts {
-	return {
-		registered: stats.registered,
-		waitlist: stats.waitlist,
-		total: stats.registered + stats.waitlist + stats.pending,
-		recorded: stats.attendanceRecorded,
-		showedUp: stats.showedUp,
-		noShows: stats.noShows,
-	};
 }
 
 export type RefreshOutcome = "created" | "patched" | "unchanged" | "removed" | "skipped";
 
 function sameNumbers(stored: Doc<"eventStats">, computed: EventNumbers) {
-	return (Object.keys(computed) as (keyof EventNumbers)[]).every((key) => {
-		const next = computed[key];
-		const current = stored[key];
-		return Array.isArray(next) ? next.join() === (current as typeof next).join() : next === current;
-	});
+	const keys = new Set([...Object.keys(computed), ...Object.keys(stored)]);
+	keys.delete("_id");
+	keys.delete("_creationTime");
+	return [...keys].every(
+		(key) =>
+			JSON.stringify(computed[key as keyof EventNumbers]) ===
+			JSON.stringify(stored[key as keyof EventNumbers]),
+	);
 }
 
 export async function refreshEventStats(
 	ctx: MutationCtx,
 	eventId: Id<"events">,
 ): Promise<RefreshOutcome> {
-	const stored = await statsRowOf(ctx, eventId);
+	const stored = await findStatsRow(ctx, eventId);
 	const event = await ctx.db.get(eventId);
 	if (!event) {
 		if (!stored) return "unchanged";
@@ -118,7 +111,11 @@ export async function refreshEventStats(
 	}
 	let computed: EventNumbers;
 	try {
-		computed = await computeEventStats(ctx, event);
+		const history = await registrationHistory(ctx, event._id);
+		computed = {
+			...(await computeEventStats(ctx, event, Number.POSITIVE_INFINITY, history)),
+			...(event.eventStart <= Date.now() ? await computeSeatFacts(ctx, event, history) : {}),
+		};
 	} catch (error) {
 		if (!(error instanceof ConvexError)) throw error;
 		if (!stored) return "skipped";
@@ -145,7 +142,7 @@ export async function patchAttendanceStats(
 	registration: Pick<Doc<"registrations">, "eventId" | "userId" | "attendanceStatus">,
 	next: NonNullable<Doc<"registrations">["attendanceStatus"]>,
 ) {
-	const stored = await statsRowOf(ctx, registration.eventId);
+	const stored = await findStatsRow(ctx, registration.eventId);
 	if (!stored) return;
 	const previous = registration.attendanceStatus;
 	const counted = stored.registrants.includes(registration.userId);
@@ -156,14 +153,18 @@ export async function patchAttendanceStats(
 		showedUp: stored.showedUp + (counted ? showedUp(next) - showedUp(previous) : 0),
 		noShows: stored.noShows + (counted ? noShow(next) - noShow(previous) : 0),
 	};
-	if (
-		patch.attendanceRecorded === stored.attendanceRecorded &&
-		patch.showedUp === stored.showedUp &&
-		patch.noShows === stored.noShows
-	) {
-		return;
+	const event = await ctx.db.get(registration.eventId);
+	const facts = event && event.eventStart <= Date.now() ? await seatFactsOrNone(ctx, event) : {};
+	await ctx.db.patch(stored._id, { ...patch, ...facts });
+}
+
+async function seatFactsOrNone(ctx: QueryCtx, event: Doc<"events">) {
+	try {
+		return await computeSeatFacts(ctx, event, await registrationHistory(ctx, event._id));
+	} catch (error) {
+		if (error instanceof ConvexError) return {};
+		throw error;
 	}
-	await ctx.db.patch(stored._id, patch);
 }
 
 export const refreshStats = internalMutation({

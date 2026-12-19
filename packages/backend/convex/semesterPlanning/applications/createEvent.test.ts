@@ -48,7 +48,7 @@ async function eventSetup() {
 	};
 }
 
-async function organizersOf(t: TestBackend, eventId: Id<"events">) {
+async function listOrganizers(t: TestBackend, eventId: Id<"events">) {
 	return t.run((ctx) =>
 		ctx.db
 			.query("eventOrganizers")
@@ -82,7 +82,7 @@ describe("createEvent", () => {
 			externalEvent: false,
 		});
 		expect(event?.slug).toMatch(/^v27-tbd-/);
-		expect((await organizersOf(t, eventId)).map((row) => [row.userId, row.role])).toEqual([
+		expect((await listOrganizers(t, eventId)).map((row) => [row.userId, row.role])).toEqual([
 			[responsible._id, "hovedansvarlig"],
 			[helper._id, "medhjelper"],
 		]);
