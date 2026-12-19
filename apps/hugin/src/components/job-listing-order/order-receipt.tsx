@@ -99,8 +99,7 @@ function ReceiptRow({ label, children }: Readonly<{ label: string; children: Rea
 }
 
 type FeedbackState =
-	| { status: "idle" | "sending" | "sent" }
-	| { status: "failed"; message: string };
+	{ status: "idle" | "sending" | "sent" } | { status: "failed"; message: string };
 
 function ReceiptFeedback({ token }: Readonly<{ token: string }>) {
 	const saveFeedback = useMutation(api.jobListingOrders.orders.saveFeedback);
