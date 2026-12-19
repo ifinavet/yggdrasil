@@ -1,0 +1,204 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+	asUser,
+	grantRole,
+	insertApplication,
+	insertEvent,
+	insertInternal,
+	insertSemester,
+	insertUser,
+	setup,
+} from "../../test/fixtures";
+import { api } from "../_generated/api";
+import { invoiceFor } from "../invoicing/schedule";
+
+async function confirmedApplicationSetup({ mainSponsor }: { mainSponsor: boolean }) {
+	const { t, companyId } = await setup();
+	await t.run((ctx) => ctx.db.patch(companyId, { orgNumber: 924773189, mainSponsor }));
+	const editorUser = await insertUser(t, "kari@ifinavet.no");
+	await grantRole(t, editorUser._id, "editor");
+	await insertInternal(t, editorUser._id, "Bedriftskontakt");
+	const adminUser = await insertUser(t, "cfo@ifinavet.no");
+	await grantRole(t, adminUser._id, "admin");
+	const semesterId = await insertSemester(t, { status: "open", defaultEventStartTime: "16:15" });
+	await t.run(async (ctx) => {
+		for (const date of ["2027-02-09", "2027-02-16"]) {
+			await ctx.db.insert("semesterDates", { semesterId, date });
+		}
+	});
+	const applicationId = await insertApplication(t, semesterId, {
+		status: "confirmed",
+		assignedDate: "2027-02-09",
+	});
+	return {
+		t,
+		companyId,
+		applicationId,
+		editor: asUser(t, editorUser),
+		admin: asUser(t, adminUser),
+	};
+}
+
+const createEvent = api.semesterPlanning.applications.mutations.createEvent;
+const assignDate = api.semesterPlanning.applications.mutations.assignDate;
+
+describe("invoices for planned events", () => {
+	it("schedules an invoice when a company without a sponsor deal gets its event", async () => {
+		const { t, applicationId, editor } = await confirmedApplicationSetup({ mainSponsor: false });
+		await editor.mutation(createEvent, { applicationId });
+
+		const invoice = await t.run((ctx) =>
+			invoiceFor(ctx, { kind: "companyApplication", applicationId }),
+		);
+		expect(invoice).toMatchObject({
+			status: "pending",
+			serviceAt: Date.parse("2027-02-09T15:15:00Z"),
+		});
+	});
+
+	it("schedules no invoice for the main partner's event", async () => {
+		const { t, applicationId, editor } = await confirmedApplicationSetup({ mainSponsor: true });
+		await editor.mutation(createEvent, { applicationId });
+
+		expect(await t.run((ctx) => ctx.db.query("invoices").collect())).toEqual([]);
+	});
+
+	it("cancels a pending invoice when the event moves after the company became main partner", async () => {
+		const { t, companyId, applicationId, editor, admin } = await confirmedApplicationSetup({
+			mainSponsor: false,
+		});
+		await editor.mutation(createEvent, { applicationId });
+		await t.run((ctx) => ctx.db.patch(companyId, { mainSponsor: true }));
+
+		await editor.mutation(assignDate, { applicationId, date: "2027-02-16" });
+
+		const invoice = await t.run((ctx) =>
+			invoiceFor(ctx, { kind: "companyApplication", applicationId }),
+		);
+		expect(invoice?.status).toBe("cancelled");
+		expect(
+			await admin.query(api.invoicing.admin.list, {
+				status: "pending",
+				paginationOpts: { cursor: null, numItems: 10 },
+			}),
+		).toMatchObject({ page: [] });
+	});
+
+	it("upcoming sponsor event", async ({ onTestFinished }) => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		onTestFinished(() => {
+			vi.useRealTimers();
+		});
+		vi.setSystemTime(new Date("2027-01-02T00:00:00Z"));
+		const { t, companyId, applicationId, editor, admin } = await confirmedApplicationSetup({
+			mainSponsor: false,
+		});
+		await editor.mutation(createEvent, { applicationId });
+		await t.run((ctx) => ctx.db.patch(companyId, { mainSponsor: true }));
+		const invoice = await t.run((ctx) =>
+			invoiceFor(ctx, { kind: "companyApplication", applicationId }),
+		);
+		if (!invoice) throw new Error("Expected invoice");
+
+		expect(
+			(await admin.query(api.invoicing.admin.get, { invoiceId: invoice._id }))?.preview,
+		).toEqual({ kind: "cancel" });
+		await expect(
+			admin.mutation(api.invoicing.admin.markSent, { invoiceId: invoice._id }),
+		).rejects.toThrow();
+	});
+});
+
+describe("updateMainSponsor", () => {
+	it("delivered event", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		try {
+			vi.setSystemTime(new Date("2027-01-02T00:00:00Z"));
+			const { t, companyId, applicationId, editor, admin } = await confirmedApplicationSetup({
+				mainSponsor: false,
+			});
+			await editor.mutation(createEvent, { applicationId });
+			const invoice = await t.run((ctx) =>
+				invoiceFor(ctx, { kind: "companyApplication", applicationId }),
+			);
+			if (!invoice) throw new Error("Missing invoice");
+			const args = { invoiceId: invoice._id };
+			vi.setSystemTime(invoice.serviceAt + 1);
+			const preview = (await admin.query(api.invoicing.admin.get, args))?.preview;
+			expect(preview?.kind).toBe("ready");
+			await admin.mutation(api.companies.mutations.updateMainSponsor, { companyId });
+			expect((await admin.query(api.invoicing.admin.get, args))?.preview).toEqual(preview);
+			await expect(editor.mutation(api.invoicing.admin.markSent, args)).rejects.toThrow();
+			await admin.mutation(api.invoicing.admin.markSent, args);
+			expect((await admin.query(api.invoicing.admin.get, args))?.invoice.status).toBe("sent");
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("second page", async () => {
+		vi.useFakeTimers();
+		try {
+			vi.setSystemTime(new Date("2027-01-02T00:00:00Z"));
+			const { t, companyId, applicationId, editor, admin } = await confirmedApplicationSetup({
+				mainSponsor: false,
+			});
+			await editor.mutation(createEvent, { applicationId });
+			for (let i = 0; i < 50; i++) await insertEvent(t, companyId);
+			await admin.mutation(api.companies.mutations.updateMainSponsor, { companyId });
+			await t.finishAllScheduledFunctions(vi.runAllTimers);
+			const invoice = await t.run((ctx) =>
+				invoiceFor(ctx, { kind: "companyApplication", applicationId }),
+			);
+			expect(invoice?.status).toBe("cancelled");
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it.each(["missing", "pending", "sent", "cancelled", "past"] as const)("%s", async (state) => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		try {
+			vi.setSystemTime(new Date("2027-01-02T00:00:00Z"));
+			const { t, companyId, applicationId, editor, admin } = await confirmedApplicationSetup({
+				mainSponsor: state === "missing" || state === "past",
+			});
+			await editor.mutation(createEvent, { applicationId });
+			const source = { kind: "companyApplication", applicationId } as const;
+			const lookup = () => t.run((ctx) => invoiceFor(ctx, source));
+			const nextCompanyId = await t.run(async (ctx) => {
+				const company = await ctx.db.get(companyId);
+				if (!company) throw new Error("Missing company");
+				return ctx.db.insert("companies", {
+					name: "Next sponsor",
+					description: "",
+					mainSponsor: false,
+					orgNumber: 987654321,
+					logo: company.logo,
+				});
+			});
+			const invoice = await lookup();
+			if (state === "past") vi.setSystemTime(new Date("2027-02-10T00:00:00Z"));
+			if (state === "sent" || state === "cancelled") {
+				if (!invoice) throw new Error("Missing invoice");
+				if (state === "sent") await t.run((ctx) => ctx.db.patch(invoice._id, { status: "sent" }));
+				else await admin.mutation(api.invoicing.admin.cancel, { invoiceId: invoice._id });
+			}
+			const update = api.companies.mutations.updateMainSponsor;
+			await expect(editor.mutation(update, { companyId: nextCompanyId })).rejects.toThrow();
+			if (state !== "missing" && state !== "past") {
+				await admin.mutation(update, { companyId });
+				expect((await lookup())?.status).toBe(state === "sent" ? "sent" : "cancelled");
+			}
+			await admin.mutation(update, { companyId: nextCompanyId });
+			if (state === "past") expect(await lookup()).toBeNull();
+			else
+				expect(await lookup()).toMatchObject({
+					status: state === "missing" ? "pending" : state,
+					serviceAt: Date.parse("2027-02-09T15:15:00Z"),
+				});
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+});

@@ -35,6 +35,21 @@ const invoiceSource = (application: Doc<"companyApplications">) => ({
 	applicationId: application._id,
 });
 
+export async function syncEventInvoice(
+	ctx: MutationCtx,
+	application: Doc<"companyApplications">,
+	hostingCompany: Id<"companies">,
+	eventStart: number,
+	change?: "sponsor",
+): Promise<void> {
+	const company = await ctx.db.get(hostingCompany);
+	if (company?.mainSponsor) {
+		await cancelInvoice(ctx, invoiceSource(application), "sponsor");
+		return;
+	}
+	await scheduleInvoice(ctx, invoiceSource(application), eventStart, change);
+}
+
 /** Well above how many members Navet has; keeps the reads bounded. */
 const READ_LIMIT = 500;
 
@@ -166,7 +181,7 @@ export async function ensureDraftEvent(
 	);
 
 	await ctx.db.patch(application._id, { eventId });
-	await scheduleInvoice(ctx, invoiceSource(application), eventStart);
+	await syncEventInvoice(ctx, application, company._id, eventStart);
 	await logApplicationActivity(ctx, application._id, "event_linked", actor);
 	return eventId;
 }
@@ -223,12 +238,13 @@ export async function detachEvent(
 async function recordNewEventDate(
 	ctx: MutationCtx,
 	application: Doc<"companyApplications">,
+	event: Doc<"events">,
 	eventStart: number,
 	actor: Actor,
 ): Promise<void> {
 	const date = osloToday(eventStart);
 	await ctx.db.patch(application._id, { assignedDate: date });
-	await scheduleInvoice(ctx, invoiceSource(application), eventStart);
+	await syncEventInvoice(ctx, application, event.hostingCompany, eventStart);
 	await logApplicationActivity(ctx, application._id, "date_assigned", actor, { date });
 }
 
@@ -263,7 +279,7 @@ export async function moveApplicationWithEvent(
 		actor.type === "internal" ? actor.userId : undefined,
 	);
 	await syncFeedbackCampaign(ctx, event._id);
-	await recordNewEventDate(ctx, application, eventStart, actor);
+	await recordNewEventDate(ctx, application, event, eventStart, actor);
 }
 
 /**
@@ -345,7 +361,6 @@ export async function setApplicationTeam(
  * Nothing happens for an event without a live application.
  *
  * @param {MutationCtx} ctx - The Convex mutation context.
- * @param {Id<"events">} eventId - The event just saved.
  * @param {Actor} actor - Who saved it, for the history.
  *
  * @throws - A Norwegian error if the event was moved to a day the application cannot have.
@@ -353,9 +368,10 @@ export async function setApplicationTeam(
  */
 export async function syncApplicationWithEvent(
 	ctx: MutationCtx,
-	eventId: Id<"events">,
+	previous: Doc<"events">,
 	actor: Actor,
 ): Promise<void> {
+	const eventId = previous._id;
 	const application = await findApplicationForEvent(ctx, eventId);
 	const event = await ctx.db.get(eventId);
 	if (!application || !event || !isActiveApplicationStatus(application.status)) return;
@@ -370,7 +386,12 @@ export async function syncApplicationWithEvent(
 				`Arrangementet hører til søknaden fra ${application.registry.name} i semesterplanen, og datoen må passe der. ${error.data}`,
 			);
 		}
-		await recordNewEventDate(ctx, application, event.eventStart, actor);
+		await recordNewEventDate(ctx, application, event, event.eventStart, actor);
+	} else if (
+		previous.hostingCompany !== event.hostingCompany ||
+		previous.eventStart !== event.eventStart
+	) {
+		await syncEventInvoice(ctx, application, event.hostingCompany, event.eventStart);
 	}
 
 	const team = teamOfOrganizers(

@@ -97,6 +97,7 @@ async function invoiceServiceAt(t: TestBackend, applicationId: Id<"companyApplic
 async function saveEvent(
 	booked: Awaited<ReturnType<typeof bookedSetup>>,
 	changes: {
+		hostingCompany?: Id<"companies">;
 		eventStart: number;
 		organizers: { userId: Id<"users">; role: "hovedansvarlig" | "medhjelper" }[];
 		productId?: Id<"products">;
@@ -122,6 +123,38 @@ async function saveEvent(
 		...changes,
 	});
 }
+
+describe("syncApplicationWithEvent", () => {
+	it("host change without rescheduling", async () => {
+		const booked = await bookedSetup();
+		const { t, companyId, applicationId } = booked;
+		const sponsor = await t.run(async (ctx) => {
+			const company = await ctx.db.get(companyId);
+			if (!company) throw new Error("Missing company");
+			return ctx.db.insert("companies", {
+				orgNumber: 987654321,
+				name: "Sponsor",
+				description: "",
+				mainSponsor: true,
+				logo: company.logo,
+			});
+		});
+		const save = (hostingCompany: Id<"companies">) =>
+			saveEvent(booked, {
+				eventStart: FEB_9,
+				hostingCompany,
+				organizers: [{ userId: booked.lead, role: "hovedansvarlig" }],
+			});
+		await save(sponsor);
+		await save(companyId);
+		expect(await invoiceServiceAt(t, applicationId)).toBe(FEB_9);
+		await save(sponsor);
+		expect(
+			(await t.run((ctx) => invoiceFor(ctx, { kind: "companyApplication", applicationId })))
+				?.status,
+		).toBe("cancelled");
+	});
+});
 
 describe("moving the date", () => {
 	it("in the plan moves the event to the same time on the new day and keeps it confirmed", async () => {

@@ -1,10 +1,15 @@
 import { BIFROST_LOCAL_URL, BIFROST_URL } from "@workspace/shared/constants";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import { v } from "convex/values";
+import { paginator } from "convex-helpers/server/pagination";
 import { internal } from "../_generated/api";
-import { mutation } from "../_generated/server";
+import type { Id } from "../_generated/dataModel";
+import { internalMutation, type MutationCtx, mutation } from "../_generated/server";
 import { adminRoles, requireRole } from "../auth/accessRights";
 import { isLocalDevelopment } from "../auth/local";
+import schema from "../schema";
+import { syncEventInvoice } from "../semesterPlanning/events";
+import { findApplicationForEvent } from "../semesterPlanning/planEvents/helper";
 import { requireLogo } from "./helper";
 
 /**
@@ -112,6 +117,39 @@ export const update = mutation({
 	},
 });
 
+async function syncSponsorInvoices(
+	ctx: MutationCtx,
+	companyId: Id<"companies">,
+	from: number,
+	cursor: string | null = null,
+): Promise<void> {
+	const events = await paginator(ctx.db, schema)
+		.query("events")
+		.withIndex("by_hostingCompany_and_eventStart", (q) =>
+			q.eq("hostingCompany", companyId).gte("eventStart", from),
+		)
+		.paginate({ cursor, numItems: 50 });
+	for (const event of events.page) {
+		const application = await findApplicationForEvent(ctx, event._id);
+		if (application?.status !== "confirmed") continue;
+		await syncEventInvoice(ctx, application, companyId, event.eventStart, "sponsor");
+	}
+	if (!events.isDone) {
+		await ctx.scheduler.runAfter(0, internal.companies.mutations.resumeSponsorInvoices, {
+			companyId,
+			from,
+			cursor: events.continueCursor,
+		});
+	}
+}
+
+export const resumeSponsorInvoices = internalMutation({
+	args: { companyId: v.id("companies"), from: v.number(), cursor: v.string() },
+	handler: async (ctx, { companyId, from, cursor }) => {
+		await syncSponsorInvoices(ctx, companyId, from, cursor);
+	},
+});
+
 /**
  * Switches the main sponsor flag to the provided company.
  *
@@ -140,6 +178,9 @@ export const updateMainSponsor = mutation({
 
 		// Set new main sponsor
 		await ctx.db.patch(id, { mainSponsor: true });
+		const now = Date.now();
+		if (previousMainSponsor) await syncSponsorInvoices(ctx, previousMainSponsor._id, now);
+		await syncSponsorInvoices(ctx, id, now);
 		const company = await ctx.db.get(id);
 		if (!company) return;
 		const origin = isLocalDevelopment() ? BIFROST_LOCAL_URL : BIFROST_URL;
