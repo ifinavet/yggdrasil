@@ -306,26 +306,6 @@ export const confirm = mutation({
 	},
 });
 
-async function submissionPrice(ctx: QueryCtx, productId: Id<"products">, submittedAt: number) {
-	for (const order of ["desc", "asc"] as const) {
-		const rows = ctx.db
-			.query("productChanges")
-			.withIndex("by_productId", (q) => {
-				const product = q.eq("productId", productId);
-				return order === "desc"
-					? product.lte("_creationTime", submittedAt)
-					: product.gt("_creationTime", submittedAt);
-			})
-			.order(order);
-		for await (const row of rows) {
-			const price = row.changes.find(({ field }) => field === "unitPriceOre");
-			if (!price) continue;
-			const value = order === "desc" ? price.after : price.before;
-			return value === undefined ? undefined : Number(value);
-		}
-	}
-}
-
 /**
  * Saves a confirmed application, records it in the history, alerts Navet in Slack and adds it to
  * the Google Sheet copy.
@@ -337,8 +317,6 @@ async function receiveApplication(
 ): Promise<Id<"companyApplications">> {
 	const { consent: _consent, billing, ...answers } = pending.form;
 	const product = await getProductOrThrow(ctx, answers.productId);
-	const productPriceOre =
-		pending.productPriceOre ?? (await submissionPrice(ctx, product._id, pending.submittedAt));
 	const applicationId = await ctx.db.insert("companyApplications", {
 		...answers,
 		semesterId: pending.semesterId,
@@ -348,7 +326,7 @@ async function receiveApplication(
 		billing,
 		consent: { version: CONSENT_VERSION, consentedAt: now },
 		submittedAt: pending.submittedAt,
-		productPriceOre,
+		productPriceOre: pending.productPriceOre,
 		status: "applied",
 	});
 
@@ -364,7 +342,7 @@ async function receiveApplication(
 			additionalNotes: [answers.description.trim(), answers.additionalInfo?.trim()]
 				.filter(Boolean)
 				.join("\n"),
-			estimatedRevenueOre: productPriceOre,
+			estimatedRevenueOre: pending.productPriceOre,
 			url: `${BIFROST_URL}/semesterplan/soknad/${applicationId}`,
 		}),
 	});

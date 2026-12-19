@@ -10,7 +10,7 @@ import {
 import { internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
 
-const { startSnapshots } = internal.semesterPlanning.semesters.studentSnapshots;
+const { startSnapshots, writeSnapshotBatch } = internal.semesterPlanning.semesters.studentSnapshots;
 
 const SEMESTER_START = Date.parse("2027-01-20T10:00:00Z");
 
@@ -132,12 +132,12 @@ describe("student snapshot", () => {
 		expect(await studentRows(t, closed)).toEqual([]);
 	});
 
-	it("writes one snapshot per student across batches", async () => {
+	it.each(["normal", "retry"])("snapshot batches: %s", async (mode) => {
 		const { t } = await setup();
 		const semesterId = await insertSemester(t, { status: "open" });
 		const user = await insertUser(t, "a@ifinavet.no");
 		await t.run(async (ctx) => {
-			for (let count = 0; count < 501; count++) {
+			for (let count = 0; count < 500; count++) {
 				await ctx.db.insert("students", {
 					userId: user._id,
 					name: `Student ${count}`,
@@ -148,9 +148,30 @@ describe("student snapshot", () => {
 			}
 		});
 
-		await snapshot(t, SEMESTER_START);
+		const graduate = await studentWith(t, "b@ifinavet.no", {
+			graduatedAt: SEMESTER_START - 364 * DAY_MS,
+			year: 3,
+		});
+		if (mode === "retry") {
+			vi.useFakeTimers();
+			expect(await t.mutation(writeSnapshotBatch, { semesterId, now: SEMESTER_START })).toEqual({
+				finished: false,
+			});
+			expect(await studentRows(t, semesterId)).toHaveLength(500);
+			const retry = await t.mutation(writeSnapshotBatch, {
+				semesterId,
+				now: SEMESTER_START + DAY_MS,
+			});
+			expect(retry.finished).toBe(true);
+			expect(await studentRows(t, semesterId)).toHaveLength(501);
+			await t.finishAllScheduledFunctions(vi.runAllTimers);
+		} else {
+			await snapshot(t, SEMESTER_START);
+		}
 
 		const rows = await studentRows(t, semesterId);
+		expect(rows).toHaveLength(501);
+		expect(rows.map(({ studentId }) => studentId)).toContain(graduate);
 		expect(new Set(rows.map(({ studentId }) => studentId)).size).toBe(501);
 		expect((await t.run((ctx) => ctx.db.get(semesterId)))?.studentSnapshotAt).toBe(SEMESTER_START);
 	});

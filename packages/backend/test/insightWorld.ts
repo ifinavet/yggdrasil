@@ -74,19 +74,7 @@ async function attend(
 
 /** The students in the world, by the names the scenarios use. */
 type UserName =
-	| "u1"
-	| "u2"
-	| "u3"
-	| "u4"
-	| "u5"
-	| "u6"
-	| "u7"
-	| "u8"
-	| "u9"
-	| "u10"
-	| "u11"
-	| "u12"
-	| "u13";
+	"u1" | "u2" | "u3" | "u4" | "u5" | "u6" | "u7" | "u8" | "u9" | "u10" | "u11" | "u12" | "u13";
 
 export async function buildWorld() {
 	vi.useFakeTimers({ toFake: ["Date"] });

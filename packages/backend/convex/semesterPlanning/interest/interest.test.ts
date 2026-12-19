@@ -1,6 +1,16 @@
-import { describe, expect, it } from "vitest";
-import { refusalMessageFrom, setup, type TestBackend } from "../../../test/fixtures";
-import { api } from "../../_generated/api";
+import { type EmailId, Resend } from "@convex-dev/resend";
+import { describe, expect, it, vi } from "vitest";
+import {
+	asUser,
+	grantRole,
+	insertInternal,
+	insertSemester,
+	insertUser,
+	refusalMessageFrom,
+	setup,
+	type TestBackend,
+} from "../../../test/fixtures";
+import { api, internal } from "../../_generated/api";
 
 const register = api.semesterPlanning.interest.mutations.register;
 
@@ -27,7 +37,7 @@ describe("register", () => {
 
 		await t.mutation(register, { companyName: " Fjordkode AS ", email: " ingrid@fjordkode.no " });
 
-		const stored = await t.run((ctx) => ctx.db.query("companyInterests").collect());
+		const stored = await t.run((ctx) => ctx.db.query("companyInterestHistory").collect());
 		expect(stored).toHaveLength(1);
 		expect(stored[0]).toMatchObject({ companyName: "Fjordkode AS" });
 		expect(stored[0]).not.toHaveProperty("email");
@@ -46,7 +56,7 @@ describe("register", () => {
 			await refusalMessageFrom(t.mutation(register, { companyName: "Fjordkode", email: "ingrid" })),
 		).toBe("Skriv en gyldig e-postadresse.");
 		expect(await scheduledEmails(t)).toEqual([]);
-		expect(await t.run((ctx) => ctx.db.query("companyInterests").collect())).toEqual([]);
+		expect(await t.run((ctx) => ctx.db.query("companyInterestHistory").collect())).toEqual([]);
 	});
 
 	it("answers a filled-in honeypot like a success and sends nothing", async () => {
@@ -59,7 +69,7 @@ describe("register", () => {
 		});
 
 		expect(await scheduledEmails(t)).toEqual([]);
-		expect(await t.run((ctx) => ctx.db.query("companyInterests").collect())).toEqual([]);
+		expect(await t.run((ctx) => ctx.db.query("companyInterestHistory").collect())).toEqual([]);
 	});
 
 	it("limits how often one email address can ask", async () => {
@@ -71,5 +81,90 @@ describe("register", () => {
 			await refusalMessageFrom(t.mutation(register, { ...answers, email: "ingrid@fjordkode.no" })),
 		).toBe("Det har kommet mange henvendelser på kort tid. Vent litt, og prøv igjen om en stund.");
 		expect(await scheduledEmails(t)).toHaveLength(3);
+	});
+
+	it("caps requests per day", async () => {
+		const { t } = await setup();
+		for (let sent = 0; sent < 20; sent++) {
+			await t.mutation(register, { companyName: "Fjordkode", email: `ingrid${sent}@fjordkode.no` });
+		}
+
+		expect(
+			await refusalMessageFrom(
+				t.mutation(register, { companyName: "Fjordkode", email: "ola@fjordkode.no" }),
+			),
+		).toBe("Det har kommet mange henvendelser på kort tid. Vent litt, og prøv igjen om en stund.");
+	});
+});
+
+describe("telling companies when applications open", () => {
+	async function interested(t: TestBackend) {
+		return await t.run((ctx) => ctx.db.query("companyInterest").collect());
+	}
+
+	it("keeps one row per email address, with the latest name", async () => {
+		const { t } = await setup();
+
+		await t.mutation(register, { companyName: "Fjordkode", email: "Ingrid@Fjordkode.no" });
+		await t.mutation(register, { companyName: "Fjordkode AS", email: "ingrid@fjordkode.no" });
+
+		expect(await interested(t)).toMatchObject([
+			{ companyName: "Fjordkode AS", email: "ingrid@fjordkode.no" },
+		]);
+	});
+
+	it("schedules the email when a semester opens, and only then", async () => {
+		const { t } = await setup();
+		const editor = await insertUser(t, "kari@ifinavet.no");
+		await grantRole(t, editor._id, "editor");
+		await insertInternal(t, editor._id, "Bedriftskontakt");
+		const semesterId = await insertSemester(t, { status: "draft", lastDate: "2099-05-13" });
+		await t.run((ctx) => ctx.db.insert("semesterDates", { semesterId, date: "2027-01-21" }));
+		const setStatus = api.semesterPlanning.semesters.mutations.setStatus;
+
+		await asUser(t, editor).mutation(setStatus, { semesterId, status: "open" });
+		await asUser(t, editor).mutation(setStatus, { semesterId, status: "open" });
+
+		const scheduled = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
+		expect(
+			scheduled.filter(({ name }) => name.includes("notifyApplicationsOpen")).map((s) => s.args),
+		).toEqual([[{ semesterId }]]);
+	});
+
+	it("lists the companies only while the semester is open", async () => {
+		const { t } = await setup();
+		await t.mutation(register, { companyName: "Fjordkode AS", email: "ingrid@fjordkode.no" });
+		const openId = await insertSemester(t, { status: "open" });
+		const draftId = await insertSemester(t, { status: "draft", year: 2028 });
+		const interest = internal.semesterPlanning.interest.mutations;
+
+		expect(await t.query(interest.forOpening, { semesterId: draftId })).toBeNull();
+		const opening = await t.query(interest.forOpening, { semesterId: openId });
+		expect(opening).toMatchObject({
+			term: "spring",
+			year: 2027,
+			applicationDeadline: "2026-12-04",
+			companies: [{ companyName: "Fjordkode AS", email: "ingrid@fjordkode.no" }],
+		});
+	});
+
+	it("emails each company once", async () => {
+		const { t } = await setup();
+		await t.mutation(register, { companyName: "Fjordkode AS", email: "ingrid@fjordkode.no" });
+		const [row] = await interested(t);
+		const notify = internal.semesterPlanning.interest.mutations.notify;
+		const emails = [{ id: row._id, to: row.email, html: "<p>Hei</p>" }];
+		const send = vi.spyOn(Resend.prototype, "sendEmail").mockResolvedValue("email" as EmailId);
+
+		await t.mutation(notify, { subject: "Søk nå", emails });
+		await t.mutation(notify, { subject: "Søk nå", emails });
+
+		expect(send).toHaveBeenCalledTimes(1);
+		expect(send.mock.calls[0]?.[1]).toMatchObject({ to: "ingrid@fjordkode.no", subject: "Søk nå" });
+		expect(await interested(t)).toEqual([]);
+		const history = await t.run((ctx) => ctx.db.query("companyInterestHistory").collect());
+		expect(history).toMatchObject([{ companyName: "Fjordkode AS" }]);
+		expect(history[0]).not.toHaveProperty("email");
+		send.mockRestore();
 	});
 });

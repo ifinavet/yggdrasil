@@ -36,47 +36,38 @@ export const startSnapshots = internalMutation({
 });
 
 export const writeSnapshotBatch = internalMutation({
-	args: { semesterId: v.id("semesters"), now: v.number(), cursor: v.optional(v.string()) },
+	args: { semesterId: v.id("semesters"), now: v.number() },
 	returns: v.object({ finished: v.boolean() }),
-	handler: async (ctx, { semesterId, now, cursor }) => {
+	handler: async (ctx, { semesterId, now }) => {
 		const semester = await ctx.db.get(semesterId);
 		if (!semester || semester.studentSnapshotAt !== undefined) return { finished: true };
 
-		const page = await ctx.db
-			.query("students")
-			.paginate({ numItems: SNAPSHOT_BATCH_SIZE, cursor: cursor ?? null });
+		const { at = now, cursor = null } = semester.studentSnapshotProgress ?? {};
+		const page = await ctx.db.query("students").paginate({ numItems: SNAPSHOT_BATCH_SIZE, cursor });
 		const active = page.page.filter(
 			(student) =>
-				student.graduatedAt === undefined || student.graduatedAt > now - GRADUATE_WINDOW_MS,
+				student.graduatedAt === undefined || student.graduatedAt > at - GRADUATE_WINDOW_MS,
 		);
 		await Promise.all(
-			addStudyYear(active, now).map(async (student) => {
-				const existing = await ctx.db
-					.query("semesterStudentSnapshots")
-					.withIndex("by_semesterId_and_studentId", (q) =>
-						q.eq("semesterId", semesterId).eq("studentId", student._id),
-					)
-					.first();
-				if (existing) return;
-				await ctx.db.insert("semesterStudentSnapshots", {
+			addStudyYear(active, at).map(({ _id, studyProgram, degree, year }) =>
+				ctx.db.insert("semesterStudentSnapshots", {
 					semesterId,
-					studentId: student._id,
-					studyProgram: student.studyProgram,
-					degree: student.degree,
-					year: student.year,
-				});
-			}),
+					studentId: _id,
+					studyProgram,
+					degree,
+					year,
+				}),
+			),
 		);
 
 		if (!page.isDone) {
-			await ctx.scheduler.runAfter(0, snapshots.writeSnapshotBatch, {
-				semesterId,
-				now,
-				cursor: page.continueCursor,
+			await ctx.db.patch(semesterId, {
+				studentSnapshotProgress: { at, cursor: page.continueCursor },
 			});
+			await ctx.scheduler.runAfter(0, snapshots.writeSnapshotBatch, { semesterId, now: at });
 			return { finished: false };
 		}
-		await ctx.db.patch(semesterId, { studentSnapshotAt: now });
+		await ctx.db.patch(semesterId, { studentSnapshotAt: at, studentSnapshotProgress: undefined });
 		return { finished: true };
 	},
 });

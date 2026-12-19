@@ -12,11 +12,7 @@ import { OrderSection } from "./order-section";
 import type { OrderFormApi } from "./use-order-form";
 
 type TextFieldName =
-	| "contact.name"
-	| "contact.email"
-	| "contact.phone"
-	| "billing.email"
-	| "billing.reference";
+	"contact.name" | "contact.email" | "contact.phone" | "billing.email" | "billing.reference";
 
 function TextField({
 	form,

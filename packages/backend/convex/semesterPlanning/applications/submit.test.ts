@@ -244,63 +244,51 @@ describe("submit", () => {
 	});
 
 	it.each([
-		{ source: "previous", expected: 250000 },
-		{ source: "next", expected: 0 },
-		{ source: "missing", expected: undefined },
-	])("legacy submission price: $source", async ({ source, expected }) => {
+		{ source: "recorded", price: 250000 },
+		{ source: "free", price: 0 },
+		{ source: "missing", price: undefined },
+		{ source: "earlier change", price: undefined },
+		{ source: "later change", price: undefined },
+	])("submission price: $source", async ({ source, price }) => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(Date.parse("2026-11-20T09:00:00Z"));
 		const { t } = await setup();
 		await withOpenSemester(t);
 		const productId = await getProductId(t, "regularEvent");
-		const reorder = () =>
-			t.run(async (ctx) => {
-				for (let i = 0; i < 51; i++) {
-					await ctx.db.insert("productChanges", {
-						productId,
-						action: "reordered",
-						changes: [{ field: "sortOrder", before: String(i), after: String(i + 1) }],
-					});
-				}
-			});
 		await t.run(async (ctx) => {
 			const changes = await ctx.db
 				.query("productChanges")
 				.withIndex("by_productId", (q) => q.eq("productId", productId))
 				.collect();
 			for (const row of changes) await ctx.db.delete(row._id);
-			if (source === "previous")
-				await ctx.db.insert("productChanges", {
-					productId,
-					action: "created",
-					changes: [{ field: "unitPriceOre", after: "250000" }],
-				});
 		});
-		if (source === "previous") await reorder();
+		const changePrice = () =>
+			t.run((ctx) =>
+				ctx.db.insert("productChanges", {
+					productId,
+					action: "updated",
+					changes: [{ field: "unitPriceOre", before: "120000", after: "999999" }],
+				}),
+			);
+		if (source === "earlier change") await changePrice();
 		vi.setSystemTime(Date.parse("2026-11-20T10:00:00Z"));
 		const { token = "" } = await submitWith(t, { confirm: false });
 		vi.setSystemTime(Date.parse("2026-11-20T11:00:00Z"));
-		if (source === "next") await reorder();
+		if (source === "later change") await changePrice();
 		await t.run(async (ctx) => {
 			const pending = await ctx.db.query("pendingCompanyApplications").unique();
 			if (!pending) throw new Error("Missing pending application");
-			await ctx.db.patch(pending._id, { productPriceOre: undefined });
+			await ctx.db.patch(pending._id, { productPriceOre: price });
 			await ctx.db.patch(productId, { unitPriceOre: 999999 });
-			if (source === "next")
-				await ctx.db.insert("productChanges", {
-					productId,
-					action: "updated",
-					changes: [{ field: "unitPriceOre", before: "0", after: "999999" }],
-				});
 		});
 		await t.mutation(confirmation.confirm, { token });
 		const rows = await applications(t);
 		expect(rows).toHaveLength(1);
-		expect(rows[0]?.productPriceOre).toBe(expected);
+		expect(rows[0]?.productPriceOre).toBe(price);
 		const jobs = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
 		const alert = jobs.find(({ name }) => name.includes("notifications:sendMessage"));
 		expect(alert?.args[0].text).toContain(
-			expected === undefined ? "Ikke beregnet" : formatNokFromOre(expected),
+			price === undefined ? "Ikke beregnet" : formatNokFromOre(price),
 		);
 	});
 

@@ -129,6 +129,15 @@ export const applicationForm = v.object({
 });
 
 export const semesterPlanningSchema = {
+	/**
+	 * Companies that asked on Hugin to hear when applications open. Each gets one email when a
+	 * semester opens, and is then deleted.
+	 */
+	companyInterest: defineTable({
+		companyName: v.string(),
+		email: v.string(),
+	}).index("by_email", ["email"]),
+
 	semesters: defineTable({
 		year: v.number(),
 		term: semesterTerm,
@@ -154,6 +163,7 @@ export const semesterPlanningSchema = {
 		planFinalizedBy: v.optional(v.id("users")),
 		unconfirmedApplicationCount: v.optional(v.number()),
 		studentSnapshotAt: v.optional(v.number()),
+		studentSnapshotProgress: v.optional(v.object({ at: v.number(), cursor: v.string() })),
 	})
 		.index("by_year_and_term", ["year", "term"])
 		.index("by_status", ["status"]),
@@ -278,11 +288,9 @@ export const semesterPlanningSchema = {
 		studyProgram: v.string(),
 		degree: studentDegree,
 		year: v.number(),
-	})
-		.index("by_semesterId", ["semesterId"])
-		.index("by_semesterId_and_studentId", ["semesterId", "studentId"]),
+	}).index("by_semesterId", ["semesterId"]),
 
-	companyInterests: defineTable({
+	companyInterestHistory: defineTable({
 		companyName: v.string(),
 	}),
 
