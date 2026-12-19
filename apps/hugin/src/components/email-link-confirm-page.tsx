@@ -25,9 +25,7 @@ export type EmailLinkConfirmCopy = Panel & {
 };
 
 type ClosedLink<Receipt> =
-	| { state: "confirmed"; receipt: Receipt }
-	| { state: "expired" }
-	| { state: "invalid" };
+	{ state: "confirmed"; receipt: Receipt } | { state: "expired" } | { state: "invalid" };
 
 type TokenArgs = { token: string };
 
