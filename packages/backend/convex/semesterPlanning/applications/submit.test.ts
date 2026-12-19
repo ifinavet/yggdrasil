@@ -253,6 +253,16 @@ describe("submit", () => {
 		const { t } = await setup();
 		await withOpenSemester(t);
 		const productId = await getProductId(t, "regularEvent");
+		const reorder = () =>
+			t.run(async (ctx) => {
+				for (let i = 0; i < 51; i++) {
+					await ctx.db.insert("productChanges", {
+						productId,
+						action: "reordered",
+						changes: [{ field: "sortOrder", before: String(i), after: String(i + 1) }],
+					});
+				}
+			});
 		await t.run(async (ctx) => {
 			const changes = await ctx.db
 				.query("productChanges")
@@ -266,9 +276,11 @@ describe("submit", () => {
 					changes: [{ field: "unitPriceOre", after: "250000" }],
 				});
 		});
+		if (source === "previous") await reorder();
 		vi.setSystemTime(Date.parse("2026-11-20T10:00:00Z"));
 		const { token = "" } = await submitWith(t, { confirm: false });
 		vi.setSystemTime(Date.parse("2026-11-20T11:00:00Z"));
+		if (source === "next") await reorder();
 		await t.run(async (ctx) => {
 			const pending = await ctx.db.query("pendingCompanyApplications").unique();
 			if (!pending) throw new Error("Missing pending application");
