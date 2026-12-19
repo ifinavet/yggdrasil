@@ -37,7 +37,7 @@ export function osloMonthName(timestamp: number): string {
 	return MONTH_NAMES[osloYearAndMonth(timestamp).monthIndex] as string;
 }
 
-export function eventSemesterOf(timestamp: number): { semester: EventSemester; year: number } {
+export function getEventSemester(timestamp: number): { semester: EventSemester; year: number } {
 	const { year, monthIndex } = osloYearAndMonth(timestamp);
 	return { semester: monthIndex < AUTUMN_FIRST_MONTH ? "vår" : "høst", year };
 }

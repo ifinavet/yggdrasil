@@ -1,6 +1,6 @@
 import { getAuthToken } from "@workspace/auth";
 import { api } from "@workspace/backend/convex/api";
-import { eventSemesterOf, isEventSemester } from "@workspace/shared/time";
+import { getEventSemester, isEventSemester } from "@workspace/shared/time";
 import {
 	Breadcrumb,
 	BreadcrumbItem,
@@ -17,7 +17,7 @@ export default async function Events({
 }: Readonly<{ searchParams: Promise<{ year?: string; semester?: string }> }>) {
 	const params = await searchParams;
 	const now = Date.now();
-	const current = eventSemesterOf(now);
+	const current = getEventSemester(now);
 	const year = Number.parseInt(params.year ?? "", 10) || current.year;
 	const semester = isEventSemester(params.semester) ? params.semester : current.semester;
 

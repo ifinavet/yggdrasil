@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createCompanyHref, parseCompanyDraft } from "./company-draft";
 
-function searchParamsOf(href: string) {
+function parseSearchParams(href: string) {
 	return Object.fromEntries(new URL(href, "http://localhost").searchParams);
 }
 
@@ -10,7 +10,7 @@ describe("company draft", () => {
 		const href = createCompanyHref({ orgNumber: "981 566 378", name: "BEKK CONSULTING AS" });
 
 		expect(href.startsWith("/companies/create-company?")).toBe(true);
-		expect(parseCompanyDraft(searchParamsOf(href))).toEqual({
+		expect(parseCompanyDraft(parseSearchParams(href))).toEqual({
 			orgNumber: "981566378",
 			name: "BEKK CONSULTING AS",
 		});
@@ -19,7 +19,7 @@ describe("company draft", () => {
 	it("keeps a name with characters that mean something in a URL", () => {
 		const href = createCompanyHref({ orgNumber: "981566378", name: "Å & Ø? AS #1" });
 
-		expect(parseCompanyDraft(searchParamsOf(href)).name).toBe("Å & Ø? AS #1");
+		expect(parseCompanyDraft(parseSearchParams(href)).name).toBe("Å & Ø? AS #1");
 	});
 
 	it("starts empty without a draft", () => {

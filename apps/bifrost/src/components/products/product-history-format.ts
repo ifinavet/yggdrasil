@@ -69,7 +69,7 @@ export function formatChangeValue(field: string, raw: string | undefined) {
 	return formatted === "" ? EMPTY_VALUE : formatted;
 }
 
-function diffOf({ field, before, after }: FieldChange) {
+function toDiff({ field, before, after }: FieldChange) {
 	return {
 		before: before === undefined ? undefined : formatChangeValue(field, before),
 		after: formatChangeValue(field, after),
@@ -90,7 +90,7 @@ export function productChangeEntries(
 			return changes.map((change) => ({
 				key: change.field,
 				description: `endret ${FIELD_NAMES[change.field] ?? change.field}`,
-				diff: FIELDS_WITHOUT_DIFF.has(change.field) ? undefined : diffOf(change),
+				diff: FIELDS_WITHOUT_DIFF.has(change.field) ? undefined : toDiff(change),
 			}));
 		case "assigned": {
 			const count = assignedCount(changes);
@@ -107,7 +107,7 @@ export function productChangeEntries(
 				{
 					key: action,
 					description: ACTION_DESCRIPTIONS.reordered,
-					diff: sortOrder && diffOf(sortOrder),
+					diff: sortOrder && toDiff(sortOrder),
 				},
 			];
 		}

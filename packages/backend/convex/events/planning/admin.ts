@@ -2,8 +2,8 @@ import { hasEventText } from "@workspace/shared/events/checklist";
 import { PLANNING_PATH } from "@workspace/shared/events/planning";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import {
-	eventSemesterOf,
 	eventSemesterRange,
+	getEventSemester,
 	osloDateTimeToEpoch,
 	osloToday,
 } from "@workspace/shared/time";
@@ -73,7 +73,7 @@ export const get = query({
 				[...recentEmails, ...unresolvedEmails].map((email) => [email._id, email]),
 			).values(),
 		];
-		const { semester, year } = eventSemesterOf(event.eventStart);
+		const { semester, year } = getEventSemester(event.eventStart);
 		const { start } = eventSemesterRange(semester, year);
 		const channel = await ctx.db
 			.query("companySemesterSlackChannels")

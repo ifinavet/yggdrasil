@@ -166,7 +166,7 @@ export const applicationSubmissionSchema = applicationDraftSchema
 	.transform(toSubmission)
 	.pipe(applicationFormSchema);
 
-function maxLengthOf(schema: { maxLength: number | null }): number {
+function requireMaxLength(schema: { maxLength: number | null }): number {
 	if (schema.maxLength === null) throw new Error("The shared schema sets no maximum length.");
 	return schema.maxLength;
 }
@@ -175,10 +175,10 @@ const { shape } = applicationFormSchema;
 
 /** The longest text answers the shared schema takes, for the text boxes on the page. */
 export const TEXT_LIMITS = {
-	description: maxLengthOf(shape.description),
-	datePreferences: maxLengthOf(shape.datePreferences.unwrap()),
-	billingDetails: maxLengthOf(shape.billing.shape.details.unwrap()),
-	additionalInfo: maxLengthOf(shape.additionalInfo.unwrap()),
+	description: requireMaxLength(shape.description),
+	datePreferences: requireMaxLength(shape.datePreferences.unwrap()),
+	billingDetails: requireMaxLength(shape.billing.shape.details.unwrap()),
+	additionalInfo: requireMaxLength(shape.additionalInfo.unwrap()),
 };
 
 /** The form field a submission issue belongs to, where the names differ. */

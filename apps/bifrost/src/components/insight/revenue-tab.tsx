@@ -9,7 +9,7 @@ import {
 	semesterName,
 } from "@workspace/shared/insight";
 import { formatCount, formatNokFromOre } from "@workspace/shared/products";
-import { eventSemesterOf } from "@workspace/shared/time";
+import { getEventSemester } from "@workspace/shared/time";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import {
@@ -404,7 +404,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 	};
 
 	const compared = scope === "all" ? open : scope;
-	const comparedIsOpen = sameSemester(compared, eventSemesterOf(now));
+	const comparedIsOpen = sameSemester(compared, getEventSemester(now));
 	const previous = { semester: compared.semester, year: compared.year - 1 };
 	const currentRows = rowsSoldBy(
 		data.rows,

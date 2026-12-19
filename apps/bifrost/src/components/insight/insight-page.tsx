@@ -11,7 +11,7 @@ import {
 	semesterCode,
 	semesterName,
 } from "@workspace/shared/insight";
-import { eventSemesterOf, hourStart } from "@workspace/shared/time";
+import { getEventSemester, hourStart } from "@workspace/shared/time";
 import {
 	Select,
 	SelectContent,
@@ -94,7 +94,7 @@ export function InsightPage() {
 	useRegistrationLogBackfill();
 
 	const semesters = useMemo(() => insightSemesters(now), [now]);
-	const open = eventSemesterOf(now);
+	const open = getEventSemester(now);
 	const requested = params.get("semester");
 	const scope = useMemo((): SemesterScope => {
 		const parsed = parseSemesterCode(requested);

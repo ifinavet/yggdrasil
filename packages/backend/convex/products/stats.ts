@@ -1,5 +1,5 @@
 import { jobListingSales, type Sale } from "@workspace/shared/products";
-import { eventSemesterOf } from "@workspace/shared/time";
+import { getEventSemester } from "@workspace/shared/time";
 import type { Doc, Id } from "../_generated/dataModel";
 import { type QueryCtx, query } from "../_generated/server";
 import { adminRoles, requireRole } from "../auth/accessRights";
@@ -37,7 +37,7 @@ export function eventSales(
 	return sold.map(({ event, product }) => {
 		const company = companies.get(event.hostingCompany) as CompanyInfo;
 		return {
-			...eventSemesterOf(event.eventStart),
+			...getEventSemester(event.eventStart),
 			productId: product.productId,
 			productName: product.name,
 			category: event.externalEvent ? "external_event" : "event",
@@ -78,7 +78,7 @@ export async function listingSales(
 				productListings.map((listing) => {
 					const company = companies.get(listing.company) as CompanyInfo;
 					return {
-						...eventSemesterOf(listing.publishedAt ?? listing._creationTime),
+						...getEventSemester(listing.publishedAt ?? listing._creationTime),
 						companyId: listing.company,
 						companyName: company.name,
 						excluded: company.excluded,

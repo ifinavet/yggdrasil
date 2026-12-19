@@ -1,7 +1,7 @@
 import type { OrganizerRole } from "@workspace/shared/constants";
 import { validContactEmail } from "@workspace/shared/events/planning";
 import { normalizeEmail } from "@workspace/shared/iam";
-import { EVENT_SEMESTERS, eventSemesterOf, osloMonthName } from "@workspace/shared/time";
+import { EVENT_SEMESTERS, getEventSemester, osloMonthName } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -211,7 +211,7 @@ export const getCurrentSemester = query({
 	},
 	handler: async (ctx, { isExternal }) => {
 		const events: Array<Doc<"events"> & { hostingCompanyName: string }> = (
-			await ctx.runQuery(internal.events.queries.getAllEvents, eventSemesterOf(Date.now()))
+			await ctx.runQuery(internal.events.queries.getAllEvents, getEventSemester(Date.now()))
 		).filter((q) => q.published === true);
 
 		const filteredEvents = events.filter((event) => {
@@ -386,11 +386,11 @@ export const getPossibleSemesters = query({
 		const lastEvent = await ctx.db.query("events").withIndex("by_eventStart").order("desc").first();
 
 		if (!firstEvent || !lastEvent) {
-			return [eventSemesterOf(Date.now())];
+			return [getEventSemester(Date.now())];
 		}
 
-		const firstYear = eventSemesterOf(firstEvent.eventStart).year;
-		const lastYear = eventSemesterOf(lastEvent.eventStart).year;
+		const firstYear = getEventSemester(firstEvent.eventStart).year;
+		const lastYear = getEventSemester(lastEvent.eventStart).year;
 
 		const possibleSemesters = [];
 		for (let year = firstYear; year <= lastYear; year++) {

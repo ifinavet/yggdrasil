@@ -24,8 +24,8 @@ import {
 } from "@workspace/shared/insight";
 import { datedListingSales, type Sale } from "@workspace/shared/products";
 import {
-	eventSemesterOf,
 	eventSemesterRange,
+	getEventSemester,
 	hourStart,
 	TERM_BY_SEMESTER,
 } from "@workspace/shared/time";
@@ -65,7 +65,7 @@ async function heldEvents(ctx: QueryCtx, now: number) {
 
 async function openSemesterRegistrants(
 	ctx: QueryCtx,
-	key: ReturnType<typeof eventSemesterOf>,
+	key: ReturnType<typeof getEventSemester>,
 	now: number,
 ) {
 	const { start, end } = eventSemesterRange(key.semester, key.year);
@@ -278,7 +278,7 @@ export const attendanceDetail = query({
 			loadInsightEvents(ctx, now),
 			studentDirectory(ctx, now),
 		]);
-		const open = eventSemesterOf(now);
+		const open = getEventSemester(now);
 		const bySemester = new Map<
 			string,
 			{ start: number; registrants: string[]; noShowUsers: string[] }[]
@@ -406,7 +406,7 @@ export const students = query({
 	handler: async (ctx, { now: requested }) => {
 		await requireRole(ctx, internalRoles);
 		const now = hourStart(requested);
-		const open = eventSemesterOf(now);
+		const open = getEventSemester(now);
 		const [{ events: held, stored }, openEvents, directory, prikker, reports] = await Promise.all([
 			loadInsightEvents(ctx, now),
 			openSemesterRegistrants(ctx, open, now),
@@ -643,7 +643,7 @@ export const companies = query({
 	handler: async (ctx, { now: requested }) => {
 		await requireRole(ctx, internalRoles);
 		const now = hourStart(requested);
-		const open = eventSemesterOf(now);
+		const open = getEventSemester(now);
 		const target = nextSemester(open);
 		const [{ rows, events: held }, listings, status, reports, directory, openEvents, plan] =
 			await Promise.all([
@@ -796,7 +796,7 @@ async function applicationStatuses(ctx: QueryCtx, target: InsightSemester) {
 async function semesterPlanDemand(ctx: QueryCtx, now: number) {
 	const plan = await Promise.all(
 		insightSemesters(now)
-			.concat(nextSemester(eventSemesterOf(now)))
+			.concat(nextSemester(getEventSemester(now)))
 			.map(async (semester) => {
 				const found = await semesterByTerm(ctx, semester);
 				if (!found) return null;
@@ -841,8 +841,8 @@ export const revenue = query({
 				.order("desc")
 				.take(MAX_EVENTS),
 			publishedListingsSince(ctx, now),
-			budgetFor(ctx, nextSemester(eventSemesterOf(now))),
-			invoicedIn(ctx, eventSemesterOf(now), now),
+			budgetFor(ctx, nextSemester(getEventSemester(now))),
+			invoicedIn(ctx, getEventSemester(now), now),
 		]);
 		const events = allEvents.filter((event) => event.published);
 		const companies = await companyInfo(ctx, [
@@ -873,7 +873,7 @@ export const revenue = query({
 
 async function invoicedIn(
 	ctx: QueryCtx,
-	semester: ReturnType<typeof eventSemesterOf>,
+	semester: ReturnType<typeof getEventSemester>,
 	now: number,
 ) {
 	const { start, end } = eventSemesterRange(semester.semester, semester.year);

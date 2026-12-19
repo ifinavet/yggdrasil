@@ -44,7 +44,7 @@ function seededNoise(levels: number) {
 	return () => Math.floor(random() * levels) * Math.floor(256 / levels);
 }
 
-async function pngOf(image: ImageData): Promise<Blob> {
+async function encodePng(image: ImageData): Promise<Blob> {
 	const { default: optimise } = await import("@jsquash/oxipng/optimise.js");
 	return new Blob([await optimise(image, { level: 0 })], { type: "image/png" });
 }
@@ -98,7 +98,7 @@ describe("compressLogo", () => {
 		"shrinks a raster logo losslessly without changing a pixel",
 		async () => {
 			const image = opaqueImage(1600, 800, (x, y, c) => (c === 0 ? (x >> 4) * 16 : (y >> 5) * 8));
-			const source = await pngOf(image);
+			const source = await encodePng(image);
 
 			const logo = await compressLogo(source, logoCodecs);
 
@@ -119,7 +119,7 @@ describe("compressLogo", () => {
 				if (channel === 0) grey = noise();
 				return grey;
 			});
-			const source = await pngOf(image);
+			const source = await encodePng(image);
 			expect(source.size).toBeGreaterThan(LOGO_MAX_BYTES);
 
 			const logo = await compressLogo(source, logoCodecs);
@@ -135,7 +135,7 @@ describe("compressLogo", () => {
 		"refuses a logo that stays too large at the display size",
 		async () => {
 			const noise = seededNoise(256);
-			const source = await pngOf(opaqueImage(LOGO_MAX_EDGE_PX, LOGO_MAX_EDGE_PX, noise));
+			const source = await encodePng(opaqueImage(LOGO_MAX_EDGE_PX, LOGO_MAX_EDGE_PX, noise));
 
 			expect(await refusal(compressLogo(source, logoCodecs))).toBe(LOGO_MESSAGES.notCompressible);
 		},

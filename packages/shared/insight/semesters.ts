@@ -2,8 +2,8 @@ import { TZDate } from "@date-fns/tz";
 import {
 	DAY_MS,
 	type EventSemester,
-	eventSemesterOf,
 	eventSemesterRange,
+	getEventSemester,
 	OSLO_TIME_ZONE,
 	osloDateTimeToEpoch,
 } from "../time";
@@ -54,7 +54,7 @@ export function nextSemester({ semester, year }: InsightSemester): InsightSemest
 }
 
 export function insightSemesters(now: number): InsightSemester[] {
-	const open = eventSemesterOf(now);
+	const open = getEventSemester(now);
 	const semesters: InsightSemester[] = [];
 	let current = FIRST_INSIGHT_SEMESTER;
 	while (semesterOrder(current) <= semesterOrder(open)) {
@@ -65,7 +65,7 @@ export function insightSemesters(now: number): InsightSemester[] {
 }
 
 export function insightSemester(timestamp: number): InsightSemester | null {
-	const found = eventSemesterOf(timestamp);
+	const found = getEventSemester(timestamp);
 	return found.year < FIRST_INSIGHT_SEMESTER.year ? null : found;
 }
 
