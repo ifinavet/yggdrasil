@@ -30,6 +30,7 @@ import {
 	MAX_APPLICATIONS,
 	MAX_INTERVIEWERS,
 	periodRetentionAt,
+	requireInterviewNotice,
 	validatePeriodWindow,
 	validateSettings,
 } from "./rules";
@@ -58,6 +59,14 @@ async function validateGroupChoice(
 		throw new ConvexError("Velg en arbeidsgruppe som fortsatt finnes.");
 }
 
+async function discardDraft(ctx: MutationCtx, interview: Doc<"admissionInterviews">) {
+	if (interview.publishedAt !== undefined || interview.calendarEventId) return false;
+	const approved = await activePublishInterviewIds(ctx, interview.periodId, true);
+	if (!isPrivateDraft(interview, approved.has(interview._id))) return false;
+	await ctx.db.patch(interview._id, { status: "discarded", revision: interview.revision + 1 });
+	return true;
+}
+
 async function cancelScheduledInterview(
 	ctx: MutationCtx,
 	app: Doc<"admissionApplications">,
@@ -73,6 +82,11 @@ async function cancelScheduledInterview(
 				? "Fant ikke et planlagt intervju."
 				: "Du har ikke et publisert intervju å avbestille.",
 		);
+	if (source === "board" && (await discardDraft(ctx, interview))) {
+		await ctx.db.patch(app._id, { revision: app.revision + 1 });
+		await ctx.db.patch(period._id, { revision: period.revision + 1 });
+		return { revision: app.revision + 1, refillEligible: false };
+	}
 	const now = Date.now();
 	const revision = interview.revision + 1;
 	const refillEligible = interview.startAt - now >= 48 * 60 * 60 * 1000;
@@ -290,20 +304,13 @@ export const withdrawApplication = mutation({
 			"by_applicationId",
 			applicationId,
 		);
-		if (interview?.status === "scheduled") {
-			const approved = await activePublishInterviewIds(ctx, period._id, true);
-			if (isPrivateDraft(interview, approved.has(interview._id)))
-				await ctx.db.patch(interview._id, {
-					status: "discarded",
-					revision: interview.revision + 1,
-				});
-			else
-				await cancelScheduledInterview(
-					ctx,
-					application,
-					`withdraw:${applicationId}:${expectedRevision}`,
-					"withdrawal",
-				);
+		if (interview?.status === "scheduled" && !(await discardDraft(ctx, interview))) {
+			await cancelScheduledInterview(
+				ctx,
+				application,
+				`withdraw:${applicationId}:${expectedRevision}`,
+				"withdrawal",
+			);
 		}
 		await ctx.db.patch(applicationId, { status: "withdrawn", revision: expectedRevision + 1 });
 		await ctx.db.patch(period._id, { revision: period.revision + 1 });
@@ -313,7 +320,7 @@ export const reopenApplication = mutation({
 	args: { periodId: v.id("admissionPeriods"), expectedRevision: v.number() },
 	handler: async (ctx, { periodId, expectedRevision }) => {
 		const user = await getCurrentUserOrThrow(ctx);
-		await requireOpenApplications(ctx, periodId);
+		const period = await requireOpenApplications(ctx, periodId);
 		const application = await ctx.db
 			.query("admissionApplications")
 			.withIndex("by_periodId_and_userId", (q) => q.eq("periodId", periodId).eq("userId", user._id))
@@ -327,8 +334,11 @@ export const reopenApplication = mutation({
 			"by_applicationId",
 			application._id,
 		);
-		if (interview?.status === "scheduled")
-			throw new ConvexError("Søknaden kan ikke endres etter at intervju er planlagt.");
+		if (interview?.status === "scheduled") {
+			if (!(await discardDraft(ctx, interview)))
+				throw new ConvexError("Søknaden kan ikke endres etter at intervju er planlagt.");
+			await ctx.db.patch(periodId, { revision: period.revision + 1 });
+		}
 		await ctx.db.patch(application._id, {
 			status: "draft",
 			revision: application.revision + 1,
@@ -629,9 +639,12 @@ export const publish = mutation({
 		);
 		if (interviews.some((row) => row.publishedAt === undefined && !eligible.has(row.applicationId)))
 			throw new ConvexError("En kandidat har fått vedtak. Avlys utkastet før du publiserer.");
-		for (const interview of interviews)
+		for (const interview of interviews) {
+			if (interview.publishedAt === undefined && !interview.calendarEventId)
+				requireInterviewNotice(interview.startAt);
 			if (interview.startAt < period.interviewStartAt || interview.endAt > period.interviewEndAt)
 				throw new ConvexError("Et intervju ligger utenfor vinduet.");
+		}
 		await ctx.db.patch(periodId, { status: "published", revision: period.revision + 1 });
 		await Promise.all(
 			interviews.map((interview) =>

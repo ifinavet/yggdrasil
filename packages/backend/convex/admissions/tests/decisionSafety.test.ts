@@ -241,3 +241,20 @@ it.each([
 		).resolves.toMatchObject({ offerStatus: "declined" });
 	}
 });
+
+it("changeRound: cleared offer", async () => {
+	const { t, adminClient, periodId, applicationId } = await admissionApplicationFixture();
+	await t.run((ctx) =>
+		ctx.db.patch(periodId, {
+			roundHistory: [{ decisions: [{ applicationId, decision: "accepted" }] }],
+		}),
+	);
+	await adminClient.mutation(api.admissions.board.changeRound, {
+		periodId,
+		expectedRevision: 1,
+		direction: "previous",
+		expectedCandidates: [{ applicationId, decisionRevision: 0 }],
+	});
+	const overview = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
+	expect(overview?.candidates[0]?.decision).toBe("pending");
+});

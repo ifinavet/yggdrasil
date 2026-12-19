@@ -94,7 +94,7 @@ export async function findApplicationForEvent(
  *
  * @returns {Promise<boolean>} - True when the event is in a plan.
  */
-export async function isEventInAPlan(
+export async function isEventPlanned(
 	ctx: QueryCtx | MutationCtx,
 	eventId: Id<"events">,
 ): Promise<boolean> {

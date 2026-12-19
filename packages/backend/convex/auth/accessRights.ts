@@ -169,7 +169,7 @@ export const checkRights = query({
  * @throws - An error if the user is the last super-admin and would lose that role.
  * @returns {Promise<void>} - Resolves when the change is allowed.
  */
-async function requireAnotherSuperAdminRemains(
+async function requireRemainingSuperAdmin(
 	ctx: MutationCtx,
 	userId: Id<"users">,
 	newRole: AccessRole | null,
@@ -201,7 +201,7 @@ export async function assignAccessRole(
 	userId: Id<"users">,
 	role: AccessRole,
 ): Promise<void> {
-	await requireAnotherSuperAdminRemains(ctx, userId, role);
+	await requireRemainingSuperAdmin(ctx, userId, role);
 
 	const usersRights = await ctx.db
 		.query("accessRights")
@@ -224,7 +224,7 @@ export async function assignAccessRole(
  * @returns {Promise<void>} - Resolves when the role has been removed.
  */
 export async function revokeAccessRole(ctx: MutationCtx, userId: Id<"users">): Promise<void> {
-	await requireAnotherSuperAdminRemains(ctx, userId, null);
+	await requireRemainingSuperAdmin(ctx, userId, null);
 
 	const usersRights = await ctx.db
 		.query("accessRights")

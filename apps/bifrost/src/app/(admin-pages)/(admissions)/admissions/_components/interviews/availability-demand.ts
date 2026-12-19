@@ -1,12 +1,13 @@
 import {
 	MIN_INTERVIEW_NOTICE_MS,
-	makeSchedulingDays,
 	makeSchedulingSlots,
 	nextInterviewStart,
 	type SchedulingSettings,
 } from "@workspace/shared/admissions";
 import {
+	calendarDaysBetween,
 	coversInterval,
+	localDateAndMinute,
 	localDateTimeToEpoch,
 	MINUTE_MS,
 	minutesToClock,
@@ -40,11 +41,9 @@ export function mostRequestedTime<T extends Applicant>(
 	if (!waiting.length) return;
 	const earliest = Math.max(now + MIN_INTERVIEW_NOTICE_MS, period.interviewStartAt);
 	let busiest: { startAt: number; candidates: T[] } | undefined;
-	for (const day of makeSchedulingDays(
-		period.interviewStartAt,
-		period.interviewEndAt,
-		period.timezone,
-	)) {
+	const firstDay = localDateAndMinute(period.interviewStartAt, period.timezone).day;
+	const lastDay = localDateAndMinute(period.interviewEndAt, period.timezone).day;
+	for (const day of calendarDaysBetween(firstDay, lastDay, period.timezone)) {
 		const midnight = localDateTimeToEpoch(day, "00:00", period.timezone);
 		const firstMinute = Math.ceil((earliest - midnight) / MINUTE_MS);
 		const entries = waiting

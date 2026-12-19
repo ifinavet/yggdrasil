@@ -54,7 +54,7 @@ async function addUioEmail(internalId: Id<"internals">, uioEmail: string) {
 	await t.finishAllScheduledFunctions(vi.runAllTimers);
 }
 
-function accountOf(userId: Id<"users">) {
+function getAccount(userId: Id<"users">) {
 	return t.run((ctx) =>
 		ctx.db
 			.query("memberAccounts")
@@ -91,7 +91,7 @@ describe("adding a UiO address to an existing internal member", () => {
 
 		await addUioEmail(internalId, " PerHa@UiO.no ");
 
-		expect(await accountOf(user._id)).toMatchObject({
+		expect(await getAccount(user._id)).toMatchObject({
 			workspaceEmail: "per.hansen@ifinavet.no",
 			uioEmail: "perha@uio.no",
 			stage: "active",
@@ -109,7 +109,7 @@ describe("adding a UiO address to an existing internal member", () => {
 
 		await addUioEmail(internalId, "perha@uio.no");
 
-		expect((await accountOf(user._id))?.slackUserId).toBeUndefined();
+		expect((await getAccount(user._id))?.slackUserId).toBeUndefined();
 	});
 
 	it("gives their UiO login the same access, and removing the member takes it from both", async () => {
@@ -136,7 +136,7 @@ describe("adding a UiO address to an existing internal member", () => {
 
 		const accounts = await t.run((ctx) => ctx.db.query("memberAccounts").collect());
 		expect(accounts).toHaveLength(1);
-		expect(await accountOf(user._id)).toMatchObject({ uioEmail: "perhan@uio.no" });
+		expect(await getAccount(user._id)).toMatchObject({ uioEmail: "perhan@uio.no" });
 	});
 
 	it("marks Google as not applicable for members whose address is outside the domain", async () => {
@@ -144,7 +144,7 @@ describe("adding a UiO address to an existing internal member", () => {
 
 		await addUioEmail(internalId, "perha@uio.no");
 
-		expect(await accountOf(user._id)).toMatchObject({ google: "not_applicable" });
+		expect(await getAccount(user._id)).toMatchObject({ google: "not_applicable" });
 	});
 
 	it("leaves a former account with the same UiO address intact and gives the member their own", async () => {
@@ -153,7 +153,7 @@ describe("adding a UiO address to an existing internal member", () => {
 
 		await addUioEmail(internalId, "perha@uio.no");
 
-		expect(await accountOf(user._id)).toMatchObject({
+		expect(await getAccount(user._id)).toMatchObject({
 			workspaceEmail: "per.hansen@ifinavet.no",
 			uioEmail: "perha@uio.no",
 			stage: "active",
@@ -176,7 +176,7 @@ describe("adding a UiO address to an existing internal member", () => {
 
 		await addUioEmail(internalId, "perha@uio.no");
 
-		expect(await accountOf(user._id)).toMatchObject({ uioEmail: "perha@uio.no", stage: "active" });
+		expect(await getAccount(user._id)).toMatchObject({ uioEmail: "perha@uio.no", stage: "active" });
 		expect((await t.run((ctx) => ctx.db.get(formerId)))?.uioEmail).toBeUndefined();
 	});
 
@@ -186,7 +186,7 @@ describe("adding a UiO address to an existing internal member", () => {
 
 		await addUioEmail(internalId, "perha@uio.no");
 
-		expect(await accountOf(user._id)).toMatchObject({
+		expect(await getAccount(user._id)).toMatchObject({
 			_id: formerId,
 			stage: "active",
 			googleUserId: "G-OLD",

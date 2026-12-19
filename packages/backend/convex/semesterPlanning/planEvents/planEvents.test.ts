@@ -42,7 +42,7 @@ async function planSetup() {
 	return { t, companyId, semesterId, editorUser, editor: asUser(t, editorUser), member };
 }
 
-async function planEventsOf(t: TestBackend, semesterId: Id<"semesters">) {
+async function fetchPlanEvents(t: TestBackend, semesterId: Id<"semesters">) {
 	return t.run((ctx) =>
 		ctx.db
 			.query("semesterPlanEvents")
@@ -74,7 +74,9 @@ describe("addEvent", () => {
 
 		await editor.mutation(mutations.addEvent, { semesterId, eventId });
 
-		expect(await planEventsOf(t, semesterId)).toMatchObject([{ eventId, addedBy: editorUser._id }]);
+		expect(await fetchPlanEvents(t, semesterId)).toMatchObject([
+			{ eventId, addedBy: editorUser._id },
+		]);
 		const [row] = await asUser(t, member).query(queries.listForSemester, { semesterId });
 		expect(row).toMatchObject({
 			eventId,
@@ -98,7 +100,7 @@ describe("addEvent", () => {
 		await editor.mutation(mutations.addEvent, { semesterId, eventId: first });
 		await editor.mutation(mutations.addEvent, { semesterId, eventId: second });
 
-		expect(await planEventsOf(t, semesterId)).toHaveLength(2);
+		expect(await fetchPlanEvents(t, semesterId)).toHaveLength(2);
 	});
 
 	it("uses the Oslo day at the ends of the period", async () => {
@@ -190,13 +192,13 @@ describe("removeEvent", () => {
 		const { t, companyId, semesterId, editor } = await planSetup();
 		const eventId = await insertEvent(t, companyId, { eventStart: TUESDAY_START });
 		await editor.mutation(mutations.addEvent, { semesterId, eventId });
-		const [planEvent] = await planEventsOf(t, semesterId);
+		const [planEvent] = await fetchPlanEvents(t, semesterId);
 
 		await editor.mutation(mutations.removeEvent, {
 			planEventId: planEvent?._id as Id<"semesterPlanEvents">,
 		});
 
-		expect(await planEventsOf(t, semesterId)).toEqual([]);
+		expect(await fetchPlanEvents(t, semesterId)).toEqual([]);
 		expect(await t.run((ctx) => ctx.db.get(eventId))).not.toBeNull();
 	});
 
@@ -204,7 +206,7 @@ describe("removeEvent", () => {
 		const { t, companyId, semesterId, editor } = await planSetup();
 		const eventId = await insertEvent(t, companyId, { eventStart: TUESDAY_START });
 		await editor.mutation(mutations.addEvent, { semesterId, eventId });
-		const [planEvent] = await planEventsOf(t, semesterId);
+		const [planEvent] = await fetchPlanEvents(t, semesterId);
 		const planEventId = planEvent?._id as Id<"semesterPlanEvents">;
 
 		await editor.mutation(mutations.removeEvent, { planEventId });
@@ -213,7 +215,7 @@ describe("removeEvent", () => {
 		);
 
 		await editor.mutation(mutations.addEvent, { semesterId, eventId });
-		const [again] = await planEventsOf(t, semesterId);
+		const [again] = await fetchPlanEvents(t, semesterId);
 		await t.run((ctx) => ctx.db.patch(semesterId, { status: "closed" }));
 		expect(
 			await refusalMessageFrom(
@@ -247,7 +249,7 @@ describe("importFromCalendar", () => {
 		const result = await editor.mutation(mutations.importFromCalendar, { semesterId });
 
 		expect(result).toEqual({ added: 2, skipped: 1 });
-		expect((await planEventsOf(t, semesterId)).map((row) => row.eventId).sort()).toEqual(
+		expect((await fetchPlanEvents(t, semesterId)).map((row) => row.eventId).sort()).toEqual(
 			[tuesday, wednesday].sort(),
 		);
 	});
@@ -260,7 +262,7 @@ describe("importFromCalendar", () => {
 		const second = await editor.mutation(mutations.importFromCalendar, { semesterId });
 
 		expect(second).toEqual({ added: 0, skipped: 1 });
-		expect(await planEventsOf(t, semesterId)).toHaveLength(1);
+		expect(await fetchPlanEvents(t, semesterId)).toHaveLength(1);
 	});
 
 	it("refuses a semester without dates", async () => {

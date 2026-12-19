@@ -55,7 +55,7 @@ async function remove(internalId: Id<"internals">) {
 	await t.finishAllScheduledFunctions(vi.runAllTimers);
 }
 
-function accountOf(userId: Id<"users">) {
+function getAccount(userId: Id<"users">) {
 	return t.run((ctx) =>
 		ctx.db
 			.query("memberAccounts")
@@ -73,7 +73,7 @@ describe("removing an internal member", () => {
 		await remove(internalId);
 
 		expect(directories.google.get("per.hansen@ifinavet.no")?.suspended).toBe(true);
-		const account = await accountOf(user._id);
+		const account = await getAccount(user._id);
 		expect(account).toMatchObject({
 			stage: "offboarded",
 			google: "suspended",
@@ -88,7 +88,7 @@ describe("removing an internal member", () => {
 
 		await remove(internalId);
 
-		const account = await accountOf(user._id);
+		const account = await getAccount(user._id);
 		expect(account).toMatchObject({ stage: "offboarded", google: "not_applicable" });
 		expect(account?.slackUserId).toBeUndefined();
 		expect(directories.calls.some((call) => call.url.includes("admin.googleapis.com"))).toBe(false);
@@ -100,7 +100,7 @@ describe("removing an internal member", () => {
 		directories.google.set("per.hansen@ifinavet.no", { name: "Per Hansen", suspended: false });
 
 		await remove(internalId);
-		const account = await accountOf(user._id);
+		const account = await getAccount(user._id);
 		expect(account).toMatchObject({ stage: "offboarded", google: "suspended" });
 		expect(account?.lastError).toBeUndefined();
 
@@ -121,7 +121,7 @@ describe("removing an internal member", () => {
 
 		await remove(internalId);
 
-		expect(await accountOf(user._id)).toMatchObject({
+		expect(await getAccount(user._id)).toMatchObject({
 			stage: "offboarding",
 			google: "pending",
 			slackUserId: "U1",
@@ -133,7 +133,7 @@ describe("removing an internal member", () => {
 		const { user, internalId } = await internalMember("per.hansen@ifinavet.no");
 		directories.failures.google = true;
 		await remove(internalId);
-		const before = await accountOf(user._id);
+		const before = await getAccount(user._id);
 		if (!before) throw new Error("missing account");
 
 		await t.mutation(internal.iam.internal.recordProvisioned, {
@@ -142,7 +142,7 @@ describe("removing an internal member", () => {
 			welcomeSent: true,
 		});
 
-		expect(await accountOf(user._id)).toEqual(before);
+		expect(await getAccount(user._id)).toEqual(before);
 	});
 });
 
@@ -159,7 +159,7 @@ describe("the Slack deactivation checklist", () => {
 			"per.hansen@ifinavet.no",
 		]);
 
-		const account = await accountOf(user._id);
+		const account = await getAccount(user._id);
 		await client.mutation(api.iam.mutations.markSlackDeactivated, {
 			accountId: account?._id as Id<"memberAccounts">,
 		});
