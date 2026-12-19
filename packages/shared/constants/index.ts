@@ -14,6 +14,7 @@ export { JOB_TYPES } from "./job_types";
 export { LISTING_COLORS } from "./listing_colors";
 export { ORGANIZER_ROLES, type OrganizerRole } from "./organizer_roles";
 export {
+	isRevokedPoint,
 	POINT_LIMIT,
 	POINT_REMOVAL_REASONS,
 	type PointRemovalReason,

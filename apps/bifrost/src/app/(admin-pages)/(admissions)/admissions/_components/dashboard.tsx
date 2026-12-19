@@ -121,13 +121,14 @@ export default function AdmissionsDashboard() {
 			submit,
 		});
 	};
-	const assign = (ids: string[], room: string) =>
+	const assign = (ids: string[], room: string, recipients: Candidate[]) =>
 		perform(
 			() =>
 				assignRooms({
 					periodId: period._id,
 					expectedRevision: period.revision,
 					applicationIds: ids as Id<"admissionApplications">[],
+					recipientIds: recipients.map((row) => row._id),
 					room,
 				}),
 			"Romfordelingen er lagret",
@@ -144,7 +145,7 @@ export default function AdmissionsDashboard() {
 				row.interview?.publishedAt !== undefined &&
 				row.interview.room !== room.trim(),
 		);
-		if (!recipients.length) return assign(ids, room);
+		if (!recipients.length) return assign(ids, room, recipients);
 		setReview({
 			kind: "room",
 			room,
@@ -152,7 +153,7 @@ export default function AdmissionsDashboard() {
 			label: "Lagre og send",
 			description: `${recipients.length} får e-post om romendringen. Utkast lagres uten e-post.`,
 			candidates: recipients,
-			submit: () => assign(ids, room),
+			submit: () => assign(ids, room, recipients),
 		});
 		return true;
 	};

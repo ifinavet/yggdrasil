@@ -1,4 +1,4 @@
-import { overlapsLunch, roomKey } from "@workspace/shared/admissions";
+import { MIN_INTERVIEW_NOTICE_MS, overlapsLunch, roomKey } from "@workspace/shared/admissions";
 import { coversWindow, localWindow, overlaps } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -193,4 +193,9 @@ export function assertNoScheduleConflicts(
 				? "Rommet er allerede i bruk av et annet intervju på samme tid."
 				: "Intervjuer eller rom er allerede opptatt i denne tiden.",
 		);
+}
+
+export function requireInterviewNotice(startAt: number) {
+	if (startAt < Date.now() + MIN_INTERVIEW_NOTICE_MS)
+		throw new ConvexError("Nye intervjuer må planlegges minst 48 timer fram i tid.");
 }

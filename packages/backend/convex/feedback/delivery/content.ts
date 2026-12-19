@@ -25,11 +25,7 @@ function huginOrigin() {
 	return new URL(isLocalDevelopment() ? HUGIN_LOCAL_URL : HUGIN_URL);
 }
 
-function linkWithTokenOutsideHttpRequests(
-	origin: URL,
-	path: string,
-	query: Record<string, string> = {},
-) {
+function buildTokenLink(origin: URL, path: string, query: Record<string, string> = {}) {
 	const token = generateLinkToken();
 	const url = new URL(path, origin);
 	url.search = new URLSearchParams(query).toString();
@@ -52,7 +48,7 @@ export async function feedbackEmailContent(
 	{ title, firstName, companyName, signature }: FeedbackEmailContext,
 	round: FeedbackRound,
 ) {
-	const { token, url } = linkWithTokenOutsideHttpRequests(
+	const { token, url } = buildTokenLink(
 		huginOrigin(),
 		"/feedback",
 		utmParams({
@@ -81,7 +77,7 @@ export async function reportEmailContent({
 	signature: FeedbackEmailContext["signature"];
 }>) {
 	const origin = huginOrigin();
-	const { token, url } = linkWithTokenOutsideHttpRequests(origin, "/report");
+	const { token, url } = buildTokenLink(origin, "/report");
 	return {
 		token,
 		url,
