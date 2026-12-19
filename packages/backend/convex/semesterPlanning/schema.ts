@@ -266,6 +266,7 @@ export const semesterPlanningSchema = {
 		form: applicationForm,
 		registry: brregSnapshotAtSubmission,
 		submittedAt: v.number(),
+		productPriceOre: v.optional(v.number()),
 		applicationId: v.optional(v.id("companyApplications")),
 	})
 		.index("by_submissionId", ["submissionId"])

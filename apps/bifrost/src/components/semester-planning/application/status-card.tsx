@@ -202,7 +202,10 @@ export function StatusCard({
 
 				<ConfirmDialog
 					open={dialog === "reject"}
-					onOpenChange={(open) => setDialog(open ? "reject" : null)}
+					onOpenChange={(open) => {
+						if (!open) setRejectionReason(undefined);
+						setDialog(open ? "reject" : null);
+					}}
 					title={`Avslå søknaden fra ${companyName}?`}
 					description="Bedriften får ikke e-post om dette. Et tilbud som er opprettet, slutter å virke. Du kan gjenåpne søknaden senere."
 					comment={{ label: "Kommentar (valgfritt)" }}
@@ -212,7 +215,6 @@ export function StatusCard({
 						run(
 							() => reject({ applicationId: application._id, comment, reason: rejectionReason }),
 							() => {
-								setRejectionReason(undefined);
 								toast.success("Søknaden er avslått.");
 							},
 						)
@@ -277,7 +279,10 @@ function DeclineDialog({
 	return (
 		<ConfirmDialog
 			open={open}
-			onOpenChange={onOpenChange}
+			onOpenChange={(next) => {
+				if (!next) setReason(undefined);
+				onOpenChange(next);
+			}}
 			title="Bedriften takket nei"
 			description={[
 				"Bruk dette når bedriften har takket nei utenfor lenken, for eksempel på e-post.",
@@ -295,7 +300,6 @@ function DeclineDialog({
 				run(
 					() => declineManually({ applicationId: application._id, comment: comment ?? "", reason }),
 					() => {
-						setReason(undefined);
 						toast.success("Søknaden er markert som avslått av bedriften.");
 					},
 				)

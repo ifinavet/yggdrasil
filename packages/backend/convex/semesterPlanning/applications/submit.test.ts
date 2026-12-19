@@ -231,6 +231,7 @@ describe("submit", () => {
 		const product = await t.run((ctx) => ctx.db.get(productId));
 
 		vi.setSystemTime(Date.parse("2026-11-21T08:00:00Z"));
+		await t.run((ctx) => ctx.db.patch(productId, { unitPriceOre: 2 }));
 		await t.mutation(confirmation.confirm, { token });
 		await t.run((ctx) => ctx.db.patch(productId, { unitPriceOre: 1 }));
 

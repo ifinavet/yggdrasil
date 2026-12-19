@@ -1,5 +1,5 @@
 import { MIDGARD_URL } from "@workspace/shared/constants";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
 	activityFor,
 	applicationById,
@@ -870,6 +870,34 @@ describe("deleteSemester", () => {
 			links: 0,
 			events: 1,
 		});
+	});
+
+	it("large roster", async () => {
+		const { t } = await setup();
+		const semesterId = await insertSemester(t, { status: "closed" });
+		const user = await insertUser(t, "student@uio.no");
+		const studentId = await insertStudent(t, user._id);
+		await t.run(async (ctx) => {
+			for (let i = 0; i < 2001; i++) {
+				await ctx.db.insert("semesterStudentRosters", {
+					semesterId,
+					studentId,
+					studyProgram: "Informatikk",
+					degree: "Bachelor",
+					year: 2,
+				});
+			}
+		});
+		const editor = await createEditor(t);
+		vi.useFakeTimers();
+		try {
+			await editor.mutation(mutations.deleteSemester, { semesterId });
+			await t.finishAllScheduledFunctions(vi.runAllTimers);
+			expect(await t.run((ctx) => ctx.db.get(semesterId))).toBeNull();
+			expect((await rowsFor(t)).rosters).toBe(0);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it("refuses an open semester", async () => {

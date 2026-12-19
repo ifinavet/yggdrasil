@@ -155,6 +155,7 @@ export const savePending = internalMutation({
 			form: { ...parsed, productId: product._id },
 			registry,
 			submittedAt: now,
+			productPriceOre: product.unitPriceOre,
 		};
 		let pendingId: Id<"pendingCompanyApplications">;
 		if (already) {
@@ -316,6 +317,7 @@ async function receiveApplication(
 ): Promise<Id<"companyApplications">> {
 	const { consent: _consent, billing, ...answers } = pending.form;
 	const product = await getProductOrThrow(ctx, answers.productId);
+	const productPriceOre = pending.productPriceOre ?? product.unitPriceOre;
 	const applicationId = await ctx.db.insert("companyApplications", {
 		...answers,
 		semesterId: pending.semesterId,
@@ -325,7 +327,7 @@ async function receiveApplication(
 		billing,
 		consent: { version: CONSENT_VERSION, consentedAt: now },
 		submittedAt: pending.submittedAt,
-		productPriceOre: product.unitPriceOre,
+		productPriceOre,
 		status: "applied",
 	});
 
@@ -341,7 +343,7 @@ async function receiveApplication(
 			additionalNotes: [answers.description.trim(), answers.additionalInfo?.trim()]
 				.filter(Boolean)
 				.join("\n"),
-			estimatedRevenueOre: product.unitPriceOre,
+			estimatedRevenueOre: productPriceOre,
 			url: `${BIFROST_URL}/semesterplan/soknad/${applicationId}`,
 		}),
 	});

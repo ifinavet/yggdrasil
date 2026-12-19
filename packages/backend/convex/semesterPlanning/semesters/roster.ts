@@ -1,7 +1,9 @@
+import { MAX_SEMESTER_YEAR, MIN_SEMESTER_YEAR } from "@workspace/shared/semester/limits";
 import { osloToday } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internal } from "../../_generated/api";
-import { internalMutation } from "../../_generated/server";
+import type { Id } from "../../_generated/dataModel";
+import { internalMutation, type MutationCtx } from "../../_generated/server";
 import { addStudyYear } from "../../engagement/audience";
 import { GRADUATE_WINDOW_MS } from "../../engagement/queries";
 
@@ -16,7 +18,7 @@ export const startRosterSnapshots = internalMutation({
 		const open = await ctx.db
 			.query("semesters")
 			.withIndex("by_status", (q) => q.eq("status", "open"))
-			.collect();
+			.take(2 * (MAX_SEMESTER_YEAR - MIN_SEMESTER_YEAR + 1));
 		const due = open.filter(
 			(semester) =>
 				semester.rosterSnapshotAt === undefined &&
@@ -78,5 +80,27 @@ export const writeRosterBatch = internalMutation({
 		}
 		await ctx.db.patch(semesterId, { rosterSnapshotAt: now });
 		return { finished: true };
+	},
+});
+
+export async function clearRoster(ctx: MutationCtx, semesterId: Id<"semesters">) {
+	const rows = await ctx.db
+		.query("semesterStudentRosters")
+		.withIndex("by_semesterId", (q) => q.eq("semesterId", semesterId))
+		.take(ROSTER_BATCH);
+	await Promise.all(rows.map((row) => ctx.db.delete(row._id)));
+	if (rows.length === ROSTER_BATCH) {
+		await ctx.scheduler.runAfter(0, internal.semesterPlanning.semesters.roster.clearRosterBatch, {
+			semesterId,
+		});
+	}
+}
+
+export const clearRosterBatch = internalMutation({
+	args: { semesterId: v.id("semesters") },
+	returns: v.null(),
+	handler: async (ctx, { semesterId }) => {
+		if (!(await ctx.db.get(semesterId))) await clearRoster(ctx, semesterId);
+		return null;
 	},
 });
