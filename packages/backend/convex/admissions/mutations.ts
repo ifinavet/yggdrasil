@@ -6,6 +6,7 @@ import {
 	decisionLocked,
 	defaultOfferDeadline,
 	isPrivateDraft,
+	MAX_NOTE_LENGTH,
 	validHours,
 } from "@workspace/shared/admissions";
 import { semesterLabel } from "@workspace/shared/products";
@@ -448,7 +449,7 @@ export const addNote = mutation({
 		if (!app || app.revision !== expectedRevision)
 			throw new ConvexError("Søknaden er endret. Last den inn på nytt.");
 		await requireMutablePeriod(ctx, app.periodId);
-		if (note.length > 5000) throw new ConvexError("Notatet er for langt.");
+		if (note.length > MAX_NOTE_LENGTH) throw new ConvexError("Notatet er for langt.");
 		await ctx.db.patch(app._id, { notes: note.trim() || undefined, revision: app.revision + 1 });
 		return { revision: app.revision + 1 };
 	},

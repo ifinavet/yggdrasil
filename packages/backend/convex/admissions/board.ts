@@ -13,6 +13,7 @@ import {
 	assertNoScheduleConflicts,
 	MAX_APPLICATIONS,
 	MAX_ROUNDS,
+	requireReconciledInterview,
 	validateInterviewHours,
 	validatePeriodWindow,
 	validateRoom,
@@ -214,6 +215,7 @@ export const assignRooms = mutation({
 		const changed = interviews.filter(
 			(row) => selected.has(row.applicationId) && row.room !== room,
 		);
+		for (const row of changed) requireReconciledInterview(row);
 		const reviewed = new Set(args.recipientIds);
 		const recipients = changed.filter((row) => row.publishedAt !== undefined);
 		if (
@@ -226,9 +228,7 @@ export const assignRooms = mutation({
 		const publishing = await activePublishInterviewIds(ctx, period._id);
 		if (changed.some((row) => publishing.has(row._id)))
 			throw new ConvexError("Vent til intervjuet er publisert før du bytter rom.");
-		const hasDraft = interviews.some(
-			(row) => row.publishedAt === undefined && !publishing.has(row._id),
-		);
+		const hasDraft = interviews.some((row) => isPrivateDraft(row, publishing.has(row._id)));
 		await Promise.all(
 			changed.map(async (row) => {
 				const revision = row.revision + 1;

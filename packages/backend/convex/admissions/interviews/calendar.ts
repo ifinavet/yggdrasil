@@ -1,6 +1,7 @@
 "use node";
 
 import {
+	isPrivateDraft,
 	MIN_INTERVIEW_NOTICE_MS,
 	makeSchedulingDays,
 	makeSchedulingSlots,
@@ -184,7 +185,7 @@ export const generateSchedule = action({
 		const { period } = context;
 		const pinned = context.existingInterviews.filter(
 			(interview) =>
-				interview.publishedAt !== undefined ||
+				!isPrivateDraft(interview, false) ||
 				interview.manualRoom ||
 				(interview.manualRoom === undefined &&
 					interview.room !== period.room &&

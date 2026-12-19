@@ -1,5 +1,6 @@
 "use client";
 import { api } from "@workspace/backend/convex/api";
+import { MAX_NOTE_LENGTH } from "@workspace/shared/admissions";
 import { formatOsloDate } from "@workspace/shared/time";
 import { ActionButton, ActionHint } from "@workspace/ui/components/action-button";
 
@@ -38,6 +39,7 @@ import {
 	watchInterviewStarts,
 } from "../model";
 import { CandidateProgress } from "./candidate-progress";
+import { mergeNotes } from "./notes";
 import { type TimeSuggestion, TimeSuggestions } from "./time-suggestions";
 
 export function CandidateDialog({
@@ -74,10 +76,12 @@ export function CandidateDialog({
 		candidate.reviewedGroupId,
 		delivery,
 	]);
-	const [noteEdit, setNoteEdit] = useState<{ original: string; text: string }>();
+	const [noteEdit, setNoteEdit] = useState<{ original: string; text: string; overlap?: string }>();
 	const savedNote = candidate.notes ?? "";
 	const noteDraft = noteEdit?.text ?? savedNote;
 	const noteConflict = noteEdit !== undefined && noteEdit.original !== savedNote;
+	const noteTooLong = noteDraft.length > MAX_NOTE_LENGTH;
+	const overlap = noteEdit?.overlap === savedNote;
 	const [roomEdit, setRoomEdit] = useState<string>();
 	const [manualInterview, setManualInterview] = useState(false);
 	const [suggestion, setSuggestion] = useState<TimeSuggestion>();
@@ -171,13 +175,17 @@ export function CandidateDialog({
 								<Textarea
 									id="interview-notes"
 									aria-describedby="interview-notes-hint"
-									maxLength={5000}
+									maxLength={MAX_NOTE_LENGTH}
 									className="text-base leading-relaxed font-normal"
 									rows={4}
 									value={noteDraft}
 									disabled={savingNotes}
 									onChange={(e) =>
-										setNoteEdit({ original: noteEdit?.original ?? savedNote, text: e.target.value })
+										setNoteEdit({
+											...noteEdit,
+											original: noteEdit?.original ?? savedNote,
+											text: e.target.value,
+										})
 									}
 									placeholder="Notater fra samtalen"
 								/>
@@ -186,18 +194,32 @@ export function CandidateDialog({
 								<Callout tone="danger">
 									En annen intervjuer har lagret endringer. Utkastet ditt står over. Siste lagrede
 									notat:
-									<p>{savedNote || "Notatet er slettet."}</p>
+									<p className="whitespace-pre-wrap">{savedNote || "Notatet er slettet."}</p>
+									{overlap && (
+										<p>
+											Endringene overlapper. Rediger utkastet over, og velg hvilken versjon du vil
+											beholde.
+										</p>
+									)}
 									<ActionButton
-										hint="Legg de lagrede notatene foran utkastet ditt. Les gjennom før du lagrer."
-										variant="outline"
-										onClick={() =>
-											setNoteEdit({
-												original: savedNote,
-												text: [savedNote, noteDraft].filter(Boolean).join("\n\n"),
-											})
+										hint={
+											overlap
+												? "Bruk teksten i feltet i stedet for det siste lagrede notatet. Les gjennom før du lagrer."
+												: "Slå sammen endringer på ulike linjer. Les gjennom før du lagrer."
 										}
+										variant="outline"
+										onClick={() => {
+											const text = overlap
+												? noteDraft
+												: mergeNotes(noteEdit.original, savedNote, noteDraft);
+											setNoteEdit(
+												text === undefined
+													? { ...noteEdit, overlap: savedNote }
+													: { original: savedNote, text },
+											);
+										}}
 									>
-										Slå sammen og rediger
+										{overlap ? "Bruk mitt utkast" : "Slå sammen og rediger"}
 									</ActionButton>
 									<ActionButton
 										hint="Behold siste lagrede notat og fjern dine ulagrede endringer."
@@ -208,10 +230,15 @@ export function CandidateDialog({
 									</ActionButton>
 								</Callout>
 							)}
+							{noteTooLong && (
+								<Callout tone="danger">
+									Kort ned notatet til {MAX_NOTE_LENGTH} tegn før du lagrer.
+								</Callout>
+							)}
 							{noteError && <Callout tone="danger">{noteError}</Callout>}
 							<ActionButton
 								hint="Lagre for styret. Søkeren får verken varsel eller innsyn."
-								disabled={busy || savingNotes || noteConflict || !noteEdit}
+								disabled={busy || savingNotes || noteConflict || noteTooLong || !noteEdit}
 								onClick={() =>
 									void saveNotes(
 										() =>

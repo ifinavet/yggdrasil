@@ -24,6 +24,26 @@ test("note conflicts preserve both drafts", async ({ page, context }) => {
 	await expect(other.getByLabel("Intervjunotater")).toHaveValue("Panel B");
 	await expect(other.getByRole("button", { name: "Lagre notater" })).toBeDisabled();
 	expect((await admissionsOverview())?.candidates[0]?.notes).toBe("Panel A");
+	const combine = other.getByRole("button", { name: "Slå sammen og rediger" });
+	const save = other.getByRole("button", { name: "Lagre notater" });
+	const draft = other.getByLabel("Intervjunotater");
+	await combine.click();
+	await expect(other.getByText(/Endringene overlapper/)).toBeVisible();
+	await expect(save).toBeDisabled();
+	await expect(draft).toHaveValue("Panel B");
+	await draft.fill("Panel A\nFelles\nPanel B");
+	await other.getByRole("button", { name: "Bruk mitt utkast" }).click();
+	await save.click();
+	const first = page.getByLabel("Intervjunotater");
+	await expect(first).toHaveValue("Panel A\nFelles\nPanel B");
+	await first.fill("A1\nFelles\nPanel B");
+	await draft.fill("Panel A\nFelles\nB1");
+	await page.getByRole("button", { name: "Lagre notater" }).click();
+	await combine.click();
+	await expect(draft).toHaveValue("A1\nFelles\nB1");
+	await save.click();
+	await expect(first).toHaveValue("A1\nFelles\nB1");
+	expect((await admissionsOverview())?.candidates[0]?.notes).toBe("A1\nFelles\nB1");
 });
 
 test("filtered rounds show hidden candidates", async ({ page }) => {

@@ -4,6 +4,7 @@ export * from "./scheduler";
 
 export const ADMISSION_UNSURE_GROUP = "unsure" as const;
 
+export const MAX_NOTE_LENGTH = 5000;
 export const ADMISSIONS_GUIDE_STORAGE_KEY = "admissions-guide-seen";
 
 export const ADMISSIONS_GUIDE_STEPS = [

@@ -44,6 +44,7 @@
 		"lucide-react": "catalog:",
 		"next": "catalog:",
 		"next-themes": "catalog:",
+		"node-diff3": "4.0.0",
 		"posthog-js": "catalog:",
 		"radix-ui": "catalog:",
 		"react": "catalog:",

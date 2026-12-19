@@ -216,6 +216,15 @@ export function canWithdraw(app: Doc<"admissionApplications">) {
 	);
 }
 
+export function requireReconciledInterview(interview: Doc<"admissionInterviews">) {
+	if (
+		interview.status === "scheduled" &&
+		interview.publishedAt === undefined &&
+		interview.calendarEventId
+	)
+		throw new ConvexError("Fullfør publiseringen av kalenderavtalen før du endrer intervjuet.");
+}
+
 export function requireInterviewNotice(startAt: number) {
 	if (startAt < Date.now() + MIN_INTERVIEW_NOTICE_MS)
 		throw new ConvexError("Nye intervjuer må planlegges minst 48 timer fram i tid.");

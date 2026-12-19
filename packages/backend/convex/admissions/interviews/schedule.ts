@@ -12,6 +12,7 @@ import {
 	interviewCalendarIds,
 	MAX_APPLICATIONS,
 	requireInterviewNotice,
+	requireReconciledInterview,
 	sameInterviewSchedule,
 	validateInterviewWindow,
 	validateRoom,
@@ -209,6 +210,7 @@ function validateScheduleEdit(
 ) {
 	if (previous && publishing.has(previous._id))
 		throw new ConvexError("Intervjuet publiseres nå. Vent før du endrer planen.");
+	if (previous) requireReconciledInterview(previous);
 	if (previous?.status === "cancelled" && !desired.candidateConfirmedOutsideForm)
 		throw new ConvexError(
 			"Bekreft at søkeren har avtalt et nytt tidspunkt før et avlyst intervju bookes på nytt.",

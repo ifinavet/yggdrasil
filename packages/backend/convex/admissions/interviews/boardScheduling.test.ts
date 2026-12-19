@@ -10,6 +10,7 @@ import {
 	applicationFields,
 	insertInterview,
 } from "../../../test/admissions-fixtures";
+import { stageOperation } from "../../../test/admissions-workflow";
 import { insertUser } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
 
@@ -239,4 +240,37 @@ it("assignRooms: new recipient after preview", async () => {
 		}),
 	).rejects.toThrow("Mottakerlisten");
 	expect((await t.run((ctx) => ctx.db.get(interview._id)))?.room).toBe("Beta");
+});
+
+it("assignRooms: partial publication", async () => {
+	const { t, adminClient, periodId, applicationId, draft, now } = await mixedSchedule();
+	const before = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
+	const interview = before?.interviews.find((row) => row.applicationId === draft);
+	if (!interview) throw new Error("Missing interview");
+	await t.run(async (ctx) => {
+		await ctx.db.patch(interview._id, { calendarEventId: "existing-event" });
+		await stageOperation(ctx, {
+			kind: "publish",
+			periodId,
+			applicationId: draft,
+			interviewId: interview._id,
+			revision: 1,
+			idempotencyKey: `publish:${interview._id}:1`,
+			state: "failed",
+			dueAt: now,
+		});
+	});
+	await expect(
+		adminClient.mutation(api.admissions.board.assignRooms, {
+			periodId,
+			expectedRevision: 1,
+			applicationIds: [applicationId, draft],
+			recipientIds: [applicationId],
+			room: "Ada",
+		}),
+	).rejects.toThrow("publisering");
+	const after = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
+	expect(after?.period.revision).toBe(1);
+	expect(after?.interviews.map((row) => row.room)).toEqual(["Beta", "Beta"]);
+	expect(after?.jobs.map((job) => job.state)).toEqual(["failed"]);
 });
