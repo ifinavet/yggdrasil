@@ -35,7 +35,7 @@ const invoiceSource = (application: Doc<"companyApplications">) => ({
 	applicationId: application._id,
 });
 
-async function scheduleInvoiceUnlessMainSponsor(
+async function syncEventInvoice(
 	ctx: MutationCtx,
 	application: Doc<"companyApplications">,
 	hostingCompany: Id<"companies">,
@@ -180,7 +180,7 @@ export async function ensureDraftEvent(
 	);
 
 	await ctx.db.patch(application._id, { eventId });
-	await scheduleInvoiceUnlessMainSponsor(ctx, application, company._id, eventStart);
+	await syncEventInvoice(ctx, application, company._id, eventStart);
 	await logApplicationActivity(ctx, application._id, "event_linked", actor);
 	return eventId;
 }
@@ -243,7 +243,7 @@ async function recordNewEventDate(
 ): Promise<void> {
 	const date = osloToday(eventStart);
 	await ctx.db.patch(application._id, { assignedDate: date });
-	await scheduleInvoiceUnlessMainSponsor(ctx, application, event.hostingCompany, eventStart);
+	await syncEventInvoice(ctx, application, event.hostingCompany, eventStart);
 	await logApplicationActivity(ctx, application._id, "date_assigned", actor, { date });
 }
 
@@ -360,7 +360,6 @@ export async function setApplicationTeam(
  * Nothing happens for an event without a live application.
  *
  * @param {MutationCtx} ctx - The Convex mutation context.
- * @param {Id<"events">} eventId - The event just saved.
  * @param {Actor} actor - Who saved it, for the history.
  *
  * @throws - A Norwegian error if the event was moved to a day the application cannot have.
@@ -368,9 +367,10 @@ export async function setApplicationTeam(
  */
 export async function syncApplicationWithEvent(
 	ctx: MutationCtx,
-	eventId: Id<"events">,
+	previous: Doc<"events">,
 	actor: Actor,
 ): Promise<void> {
+	const eventId = previous._id;
 	const application = await findApplicationForEvent(ctx, eventId);
 	const event = await ctx.db.get(eventId);
 	if (!application || !event || !isActiveApplicationStatus(application.status)) return;
@@ -386,6 +386,11 @@ export async function syncApplicationWithEvent(
 			);
 		}
 		await recordNewEventDate(ctx, application, event, event.eventStart, actor);
+	} else if (
+		previous.hostingCompany !== event.hostingCompany ||
+		previous.eventStart !== event.eventStart
+	) {
+		await syncEventInvoice(ctx, application, event.hostingCompany, event.eventStart);
 	}
 
 	const team = teamOfOrganizers(

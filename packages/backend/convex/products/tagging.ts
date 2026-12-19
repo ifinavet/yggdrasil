@@ -42,10 +42,14 @@ export const bulkAssignEventProduct = mutation({
 			throw new ConvexError(`Velg mellom 1 og ${MAX_TAGGED_PER_BATCH} arrangementer.`);
 		}
 
+		const fields = await eventProductFields(ctx, productId);
 		for (const eventId of eventIds) {
 			const event = await ctx.db.get(eventId);
 			if (!event) throw new ConvexError("Arrangementet ble ikke funnet.");
-			await ctx.db.patch(eventId, await eventProductFields(ctx, productId, event));
+			await ctx.db.patch(
+				eventId,
+				event.product?.productId === productId ? { productGuessed: undefined } : fields,
+			);
 		}
 
 		await recordChange(ctx, {
