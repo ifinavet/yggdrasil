@@ -41,7 +41,12 @@ test("creates a period and exposes calendar provider configuration errors", asyn
 		await expect(page.getByRole("grid")).toHaveCount(0);
 	}
 	await settings.getByRole("combobox", { name: "Intervjuere", exact: true }).click();
-	await page.getByRole("option", { name: "Aksel Nilsen", exact: true }).click();
+	await expect(page.getByRole("option", { name: "Aksel Nilsen", exact: true })).toBeVisible();
+	for (const person of await page
+		.getByRole("option")
+		.filter({ hasNotText: /^(Kristin Berg|Daniel Holm)$/ })
+		.all())
+		await person.click();
 	await page.keyboard.press("Escape");
 	await captureScreenshot(page, "board", "live-12-create.png", settings);
 	await settings.getByRole("button", { name: "Start opptak", exact: true }).click();
@@ -58,6 +63,9 @@ test("creates a period and exposes calendar provider configuration errors", asyn
 	await page.keyboard.press("Escape");
 	const saved = await admissionsOverview();
 	expect(saved?.period.interviewers).toHaveLength(2);
+	expect(saved?.period.interviewers.map((person) => person.userId).sort()).toEqual(
+		fixture.period.interviewers.map((person) => person.userId).sort(),
+	);
 	expect(
 		saved?.period.interviewers.every((person) => person.selectedCalendarIds.length === 0),
 	).toBe(true);

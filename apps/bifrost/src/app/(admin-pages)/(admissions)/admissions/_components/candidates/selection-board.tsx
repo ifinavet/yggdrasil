@@ -45,7 +45,7 @@ export function SelectionBoard({
 						.filter((c) => c.decision === status)
 						.map((c) => (
 							<article
-								className="admissions-candidate bg-background [&_button>span]:text-muted-foreground rounded-lg border p-3 [&_[data-slot=select-trigger]]:mt-3 [&_button>div]:flex [&_button>div]:w-full [&_button>div]:justify-between [&_button>div]:gap-2 [&_button>div]:text-xs [&_button>span]:text-xs [&_strong]:text-sm [&>button:not([data-slot=select-trigger])]:flex [&>button:not([data-slot=select-trigger])]:w-full [&>button:not([data-slot=select-trigger])]:cursor-pointer [&>button:not([data-slot=select-trigger])]:flex-col [&>button:not([data-slot=select-trigger])]:gap-2 [&>button:not([data-slot=select-trigger])]:text-left"
+								className="admissions-candidate bg-background rounded-lg border p-3"
 								key={c._id}
 								aria-busy={saving.includes(c._id)}
 								draggable={!decisionLocked(c) && !saving.includes(c._id)}
@@ -57,14 +57,15 @@ export function SelectionBoard({
 								}}
 							>
 								<ActionButton
-									unstyled
+									variant="ghost"
+									className="h-auto w-full flex-col items-stretch p-0 text-left wrap-anywhere whitespace-normal"
 									hint="Les søknad og intervjunotater. Dra kortet eller bruk menyen for å endre vedtak."
 									type="button"
 									onClick={() => onSelect(c._id)}
 								>
 									<strong>{c.name}</strong>
-									<span>{c.program}</span>
-									<div>
+									<span className="text-muted-foreground text-xs">{c.program}</span>
+									<div className="flex w-full justify-between gap-2 text-xs">
 										<span>{c.year}. år</span>
 										<span>{c.group}</span>
 									</div>
@@ -78,7 +79,7 @@ export function SelectionBoard({
 										<SelectTrigger
 											data-slot="select-trigger"
 											aria-label={`Flytt ${c.name}`}
-											className="w-full"
+											className="mt-3 w-full"
 										>
 											<SelectValue />
 										</SelectTrigger>
