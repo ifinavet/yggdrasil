@@ -95,15 +95,15 @@ function pastCurveFrom(row: CurveRow): PastCurve | null {
 	};
 }
 
-async function curveRowOf(ctx: QueryCtx, eventId: Id<"events">) {
+async function findCurveRow(ctx: QueryCtx, eventId: Id<"events">) {
 	return await ctx.db
 		.query("eventCurves")
 		.withIndex("by_eventId", (q) => q.eq("eventId", eventId))
 		.unique();
 }
 
-export async function curveOf(ctx: QueryCtx, event: Doc<"events">) {
-	const stored = await curveRowOf(ctx, event._id);
+export async function loadCurve(ctx: QueryCtx, event: Doc<"events">) {
+	const stored = await findCurveRow(ctx, event._id);
 	if (stored && matchesEvent(stored, event)) return pastCurveFrom(stored);
 	return pastCurveFrom(await computeCurve(ctx, event));
 }
@@ -113,11 +113,11 @@ export async function curveOf(ctx: QueryCtx, event: Doc<"events">) {
 // supplies the remaining samples without making the first query exceed its budget.
 const MAX_COLD_CURVES = 6;
 
-export async function curvesOf(
+export async function loadCurves(
 	ctx: QueryCtx,
 	events: readonly Doc<"events">[],
 ): Promise<PastCurve[]> {
-	const rows = await Promise.all(events.map((event) => curveRowOf(ctx, event._id)));
+	const rows = await Promise.all(events.map((event) => findCurveRow(ctx, event._id)));
 	let cold = 0;
 	const curves = await Promise.all(
 		events.map(async (event, index) => {
@@ -139,7 +139,7 @@ function sameCurve(stored: CurveRow, computed: CurveRow) {
 }
 
 async function curveRowToKeep(ctx: MutationCtx, event: Doc<"events">, now: number) {
-	const stored = await curveRowOf(ctx, event._id);
+	const stored = await findCurveRow(ctx, event._id);
 	if (hasComparableHistory(event) && event.eventStart <= now) return { keep: true, stored };
 	if (stored) await ctx.db.delete(stored._id);
 	return { keep: false, stored: null };
@@ -154,7 +154,7 @@ export async function refreshEventCurve(ctx: MutationCtx, event: Doc<"events">, 
 }
 
 export async function dropEventCurve(ctx: MutationCtx, eventId: Id<"events">) {
-	const stored = await curveRowOf(ctx, eventId);
+	const stored = await findCurveRow(ctx, eventId);
 	if (stored) await ctx.db.delete(stored._id);
 }
 

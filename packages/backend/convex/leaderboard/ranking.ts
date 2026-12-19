@@ -1,6 +1,6 @@
-export function rankBy<T>(entries: readonly T[], countOf: (entry: T) => number) {
+export function rankBy<T>(entries: readonly T[], getCount: (entry: T) => number) {
 	const sorted = entries
-		.map((entry) => ({ entry, count: countOf(entry) }))
+		.map((entry) => ({ entry, count: getCount(entry) }))
 		.filter(({ count }) => count > 0)
 		.sort((a, b) => b.count - a.count);
 

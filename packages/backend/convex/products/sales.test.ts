@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { refusalMessageFrom, setup } from "../../test/fixtures";
 import type { Id } from "../_generated/dataModel";
-import { activeProductIn, eventProductFields, jobListingProductFields, snapshotOf } from "./sales";
+import {
+	activeProductIn,
+	eventProductFields,
+	jobListingProductFields,
+	toProductSnapshot,
+} from "./sales";
 
 const eventProduct = {
 	name: "Ordinær bedriftspresentasjon",
@@ -14,13 +19,13 @@ const eventProduct = {
 	active: true,
 };
 
-describe("snapshotOf", () => {
+describe("toProductSnapshot", () => {
 	it("captures the id, name and price of a product", async () => {
 		const { t } = await setup();
 		const productId = await t.run((ctx) => ctx.db.insert("products", eventProduct));
 		const product = await t.run((ctx) => ctx.db.get(productId));
 		if (!product) throw new Error("Missing fixture");
-		expect(snapshotOf(product)).toEqual({
+		expect(toProductSnapshot(product)).toEqual({
 			productId,
 			name: eventProduct.name,
 			unitPriceOre: eventProduct.unitPriceOre,
