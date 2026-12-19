@@ -5,7 +5,9 @@ import { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
 import { type AdmissionsGuideStep, makeSchedulingDays } from "@workspace/shared/admissions";
 import { localDateAndMinute } from "@workspace/shared/time";
-import { Button } from "@workspace/ui/components/button";
+import { convexErrorMessage } from "@workspace/shared/utils";
+import { ActionButton } from "@workspace/ui/components/action-button";
+
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
 import { Callout } from "@workspace/ui/components/products/callout";
 import { Switch } from "@workspace/ui/components/switch";
@@ -32,11 +34,21 @@ import { CandidateDialog } from "./candidates/candidate-dialog";
 import { CandidateFilters } from "./candidates/candidate-filters";
 import { OfferDialog } from "./candidates/offer-dialog";
 import { SelectionBoard } from "./candidates/selection-board";
+import { DeliveryIssue } from "./delivery-issue";
 import { DeliveryStatus } from "./delivery-status";
 import { GuideHint, GuideProvider, GuideReplay } from "./guide/guide";
 import { CalendarDialog } from "./interviews/calendar-dialog";
 import { InterviewCalendar } from "./interviews/interview-calendar";
-import { type Candidate, type Decision, decisionLabels, offerLabels } from "./model";
+import { MailReview, type Review } from "./mail-review";
+import {
+	type Candidate,
+	type Decision,
+	decisionDelivery,
+	decisionLabels,
+	type Overview,
+	offerLabels,
+	publicationLabel,
+} from "./model";
 import { SettingsDialog } from "./period/settings-dialog";
 
 export default function AdmissionsDashboard() {
@@ -54,9 +66,17 @@ export default function AdmissionsDashboard() {
 	const [program, setProgram] = useState("");
 	const [year, setYear] = useState("");
 	const [fullscreen, setFullscreen] = useState(false);
-	const { pending: busy, error, run } = useAsyncAction();
+	const { pending: running, error, run } = useAsyncAction();
+	const [saving, setSaving] = useState<string[]>([]);
+	const [failedDecisions, setFailedDecisions] = useState<Record<string, string>>({});
+	const busy = running || saving.length > 0;
+
 	const [offerCandidate, setOfferCandidate] = useState<string | null>(null);
-	const [confirmSend, setConfirmSend] = useState(false);
+	const [review, setReview] = useState<Review>();
+	const [roundReview, setRoundReview] = useState<{
+		description: string;
+		submit: () => Promise<boolean>;
+	}>();
 	const [configure, setConfigure] = useState(false);
 	const [calendars, setCalendars] = useState(false);
 
@@ -76,10 +96,14 @@ export default function AdmissionsDashboard() {
 	const offer = overview.candidates.find((candidate) => candidate._id === offerCandidate);
 	const pending = overview.candidates.filter(
 		(entry) =>
+			entry.offerStatus !== "expired" &&
 			!entry.decisionSentAt &&
 			entry.decisionQueuedAt === undefined &&
 			(entry.decision === "accepted" || entry.decision === "rejected"),
 	);
+	const failures = candidates.filter((c) => failedDecisions[c._id]);
+	const saveStatus =
+		failures.length || error ? "Noen vedtak ble ikke lagret" : "Alle endringer er lagret";
 	const guideSteps = availableGuideSteps(period.status, interviews.length, pending.length);
 	const filtered = candidates.filter(
 		(entry) =>
@@ -88,13 +112,45 @@ export default function AdmissionsDashboard() {
 			(!year || entry.year === Number(year)),
 	);
 	const openCandidate = (id: string) => setSelected(id);
-	const saveRooms = (ids: string[], room: string) =>
+	const reviewRound = (direction: "next" | "previous") => {
+		const submit = () =>
+			perform(
+				() =>
+					changeRound({
+						periodId: period._id,
+						expectedRevision: period.revision,
+						direction,
+						expectedCandidates: candidates.map(({ _id, decisionRevision }) => ({
+							applicationId: _id,
+							decisionRevision,
+						})),
+					}),
+				direction === "previous" ? "Forrige runde er gjenopprettet" : "Neste runde er klar",
+			);
+		const hidden = candidates.length - filtered.length;
+		if (!hidden) return void submit();
+		const rejected = candidates.filter((entry) => entry.decision === "pending").length;
+		const consequence =
+			direction === "next"
+				? `${rejected} får avslag i denne runden.`
+				: "Forrige utvalg gjenopprettes.";
+		setRoundReview({
+			description: `Dette gjelder alle ${candidates.length} kandidater, også ${hidden} ${hidden === 1 ? "skjult kandidat" : "skjulte kandidater"}. ${consequence} Ingen e-post sendes.`,
+			submit,
+		});
+	};
+	const assign = (ids: string[], room: string, recipients: Candidate[]) =>
 		perform(
 			() =>
 				assignRooms({
 					periodId: period._id,
 					expectedRevision: period.revision,
 					applicationIds: ids as Id<"admissionApplications">[],
+					recipients: recipients.map(({ _id, revision, email }) => ({
+						applicationId: _id,
+						revision,
+						email: email ?? "",
+					})),
 					room,
 				}),
 			"Romfordelingen er lagret",
@@ -104,24 +160,87 @@ export default function AdmissionsDashboard() {
 			applicationId: entry._id,
 			expectedRevision: entry.revision,
 		});
-	const decide = (id: string, decision: Decision) => {
+	const saveRooms = (ids: string[], room: string) => {
+		const recipients = candidates.filter(
+			(row) =>
+				ids.includes(row._id) &&
+				row.interview?.publishedAt !== undefined &&
+				row.interview.room !== room.trim(),
+		);
+		if (!recipients.length) return assign(ids, room, recipients);
+		setReview({
+			kind: "room",
+			room,
+			title: "Sende nytt rom?",
+			label: "Lagre og send",
+			description: `${recipients.length} får e-post om romendringen. Utkast lagres uten e-post.`,
+			candidates: recipients,
+			submit: () => assign(ids, room, recipients),
+		});
+		return true;
+	};
+	const publication = new Map(
+		interviews.map((interview) => [interview._id, publicationLabel(interview, overview.jobs)]),
+	);
+	const invitations = candidates.filter(
+		(row) => row.interview && publication.get(row.interview._id) === "Utkast",
+	);
+	const reviewReplies = (rows: Candidate[], single = false) => {
+		const count = rows.filter((row) => row.decision === "accepted").length;
+		setReview({
+			kind: "decision",
+			candidates: rows,
+			title: single ? "Sende tilbudet?" : "Send svar til kandidatene?",
+			description: `${count} tilbud og ${rows.length - count} avslag. Kontroller mottakerne før utsending.`,
+			label: single ? "Send tilbud" : "Send svar",
+			submit: () =>
+				perform(
+					async () => {
+						const results = await Promise.allSettled(rows.map(sendReply));
+						const failed = results.find((result) => result.status === "rejected");
+						if (failed?.status === "rejected") {
+							setReview(undefined);
+							throw failed.reason;
+						}
+					},
+					single ? "Tilbudet er lagt i kø for utsending" : "Svarene er lagt i kø for utsending",
+				),
+		});
+	};
+	function clearFailure(id: string) {
+		setFailedDecisions((previous) => {
+			const remaining = { ...previous };
+			delete remaining[id];
+			return remaining;
+		});
+	}
+	const decide = async (id: string, decision: Decision) => {
 		const row = overview.candidates.find((entry) => entry._id === id);
-		if (!row) return;
+		if (!row || saving.includes(id)) return;
 		if (decision === "accepted") {
 			setOfferCandidate(id);
 			return;
 		}
-		void perform(
-			() => setDecision({ applicationId: row._id, expectedRevision: row.revision, decision }),
-			"Vedtaket er lagret",
-		);
+		setSaving((ids) => [...ids, id]);
+		clearFailure(id);
+		try {
+			await setDecision({ applicationId: row._id, expectedRevision: row.revision, decision });
+		} catch (cause) {
+			const message = convexErrorMessage(cause, "Prøv igjen.");
+			setFailedDecisions((previous) => ({
+				...previous,
+				[id]: `Vedtaket for ${row.name} ble ikke lagret. ${message}`,
+			}));
+		} finally {
+			setSaving((ids) => ids.filter((entry) => entry !== id));
+		}
 	};
 	return (
 		<GuideProvider available={guideSteps}>
 			<section
-				className={`admissions flex min-w-0 flex-col gap-6 pb-8 ${fullscreen ? "admissions-fullscreen fixed inset-0 z-40 overflow-auto bg-background p-4 md:px-8 md:py-6" : ""}`}
+				className={`admissions flex min-w-0 flex-col gap-6 pb-8 ${fullscreen ? "admissions-fullscreen bg-background fixed inset-0 z-40 overflow-auto p-4 md:px-8 md:py-6" : ""}`}
 			>
-				<div className="admissions-title flex flex-wrap items-center justify-between gap-4 [&_h1]:font-semibold [&_h1]:text-3xl [&_h1]:tracking-tight">
+				<div className="admissions-title flex flex-wrap items-center justify-between gap-4 [&_h1]:text-3xl [&_h1]:font-semibold [&_h1]:tracking-tight">
 					<div>
 						<h1>Opptak</h1>
 						<p>{period.title}</p>
@@ -142,21 +261,35 @@ export default function AdmissionsDashboard() {
 							Vis på ifinavet.no
 						</label>
 						<GuideReplay />
-						<Button
+						<ActionButton
+							hint={
+								fullscreen
+									? "Gå tilbake til vanlig visning."
+									: "Skjul navigasjonen og bruk hele skjermen."
+							}
 							variant="outline"
 							aria-label={fullscreen ? "Avslutt storskjerm" : "Storskjerm"}
 							onClick={() => setFullscreen(!fullscreen)}
 						>
 							{fullscreen ? <X /> : <Maximize2 />}
-						</Button>
-						<Button variant="outline" aria-label="Innstillinger" onClick={() => setConfigure(true)}>
+						</ActionButton>
+						<ActionButton
+							hint="Endre søknadsfrist, intervjuere og rom, eller avslutt opptaket."
+							variant="outline"
+							aria-label="Innstillinger"
+							onClick={() => setConfigure(true)}
+						>
 							<Settings2 />
-						</Button>
+						</ActionButton>
 						<GuideHint step="send">
-							<Button disabled={busy || !pending.length} onClick={() => setConfirmSend(true)}>
+							<ActionButton
+								hint="Se gjennom mottakere, tilbud og avslag før utsending."
+								disabled={busy || !pending.length}
+								onClick={() => reviewReplies(pending)}
+							>
 								<Mail />
 								Send svar ({pending.length})
-							</Button>
+							</ActionButton>
 						</GuideHint>
 					</div>
 				</div>
@@ -171,18 +304,30 @@ export default function AdmissionsDashboard() {
 						<Callout tone="danger">{error}</Callout>
 					</div>
 				)}
+				{failures.map(({ _id }) => (
+					<div key={_id} role="alert">
+						<Callout tone="danger">{failedDecisions[_id]}</Callout>
+					</div>
+				))}
 				{overview.deliveryIssues.map((delivery) => (
-					<Callout key={delivery._id} tone="danger">
-						{delivery.error}
-					</Callout>
+					<DeliveryIssue
+						key={delivery._id}
+						delivery={delivery}
+						candidate={candidates.find((candidate) => candidate._id === delivery.applicationId)}
+						onOpen={openCandidate}
+					/>
 				))}
 				{overview.candidates.some((row) => row.offerStatus === "declined") && (
 					<Callout
 						tone="warning"
 						action={
-							<Button variant="outline" onClick={() => setView("candidates")}>
+							<ActionButton
+								hint="Åpne kandidatlisten og velg hvem som skal få et nytt tilbud."
+								variant="outline"
+								onClick={() => setView("candidates")}
+							>
 								Velg ny kandidat
-							</Button>
+							</ActionButton>
 						}
 					>
 						{overview.candidates
@@ -192,7 +337,11 @@ export default function AdmissionsDashboard() {
 						har takket nei.
 					</Callout>
 				)}
-				<DeliveryStatus jobs={overview.jobs} closing={period.status === "closing"} />
+				<DeliveryStatus
+					candidates={candidates}
+					jobs={overview.jobs}
+					closing={period.status === "closing"}
+				/>
 				<AdmissionsTabs view={view} onViewChange={setView} candidateCount={candidates.length} />
 				{view === "calendar" ? (
 					<InterviewCalendar
@@ -201,7 +350,8 @@ export default function AdmissionsDashboard() {
 						settings={period}
 						days={days}
 						team={team}
-						approved={period.status === "published"}
+						publication={publication}
+						approved={invitations.length === 0 && interviews.length > 0}
 						onOpenCandidate={openCandidate}
 						onOpenCalendars={() => setCalendars(true)}
 						onGenerateSchedule={() =>
@@ -211,14 +361,18 @@ export default function AdmissionsDashboard() {
 							)
 						}
 						onApprove={() =>
-							perform(
-								() =>
-									publish({
-										periodId: period._id,
-										expectedRevision: period.revision,
-									}),
-								"Intervjuplanen er klar for utsending",
-							)
+							setReview({
+								kind: "invite",
+								candidates: invitations,
+								title: "Sende intervjuinvitasjoner?",
+								label: "Send invitasjoner",
+								description: `${invitations.length} kandidater får invitasjoner. Tid og rom blir synlige for søkerne.`,
+								submit: () =>
+									perform(
+										() => publish({ periodId: period._id, expectedRevision: period.revision }),
+										"Intervjuplanen er klar for utsending",
+									),
+							})
 						}
 						onAssignRoom={saveRooms}
 					/>
@@ -235,9 +389,17 @@ export default function AdmissionsDashboard() {
 							/>
 							{view === "selection" && (
 								<div className="admissions-actions flex flex-wrap items-center gap-3">
+									<output className="text-muted-foreground text-sm">
+										{busy ? "Lagrer vedtak…" : saveStatus}
+									</output>
 									<span>Runde {period.roundHistory.length + 1}</span>
 									{(["previous", "next"] as const).map((direction) => (
-										<Button
+										<ActionButton
+											hint={
+												direction === "previous"
+													? "Gjenopprett utvalget fra forrige runde."
+													: "Gå videre med de valgte. Resten under vurdering får avslag uten at det sendes e-post."
+											}
 											key={direction}
 											variant={direction === "previous" ? "outline" : "default"}
 											disabled={
@@ -246,24 +408,12 @@ export default function AdmissionsDashboard() {
 													? !period.roundHistory.length
 													: !candidates.some((entry) => entry.decision === "shortlist"))
 											}
-											onClick={() =>
-												void perform(
-													() =>
-														changeRound({
-															periodId: period._id,
-															expectedRevision: period.revision,
-															direction,
-														}),
-													direction === "previous"
-														? "Forrige runde er gjenopprettet"
-														: "Neste runde er klar",
-												)
-											}
+											onClick={() => reviewRound(direction)}
 										>
 											{direction === "previous" && <ChevronLeft />}
 											{direction === "previous" ? "Forrige runde" : "Neste runde"}
 											{direction === "next" && <ChevronRight />}
-										</Button>
+										</ActionButton>
 									))}
 								</div>
 							)}
@@ -271,18 +421,21 @@ export default function AdmissionsDashboard() {
 						{view === "selection" ? (
 							<>
 								<Callout>
-									Dra kandidatene dere vil vurdere videre til «Videre». Ved neste runde flyttes
-									resten til «Avslått». Dere kan hente dem tilbake. Ingen e-post sendes før dere
-									velger «Send svar».
+									Hvert vedtak lagres automatisk. Vent til «Alle endringer er lagret» før du lukker
+									nettleseren. Dra kandidatene dere vil vurdere videre til «Videre». Ved neste runde
+									flyttes resten til «Avslått». Dere kan hente dem tilbake. Bruk «Send svar» for å
+									se gjennom alle tilbud og avslag. Et enkelt tilbud kan også sendes fra kandidatens
+									søknad.
 								</Callout>
 								<SelectionBoard
 									candidates={filtered}
 									onSelect={openCandidate}
+									saving={saving}
 									onDecisionChange={decide}
 								/>
 							</>
 						) : (
-							<DataTable data={filtered} columns={candidateColumns(openCandidate)} />
+							<DataTable data={filtered} columns={candidateColumns(openCandidate, overview.jobs)} />
 						)}
 					</>
 				)}
@@ -290,19 +443,28 @@ export default function AdmissionsDashboard() {
 					<CandidateDialog
 						key={current._id}
 						candidate={current}
+						delivery={decisionDelivery(current, overview.jobs)}
 						settings={period}
 						team={team}
-						error={error}
+						error={failedDecisions[current._id] ?? error}
 						busy={busy}
 						onClose={() => setSelected(null)}
 						onDecisionChange={(decision) => decide(current._id, decision)}
 						onSaveRoom={(room) => void saveRooms([current._id], room)}
-						onSendReply={() =>
-							void perform(() => sendReply(current), "Tilbudet er lagt i kø for utsending")
-						}
+						onSendReply={() => reviewReplies([current], true)}
 					/>
 				)}
-				{offer && <OfferDialog candidate={offer} onClose={() => setOfferCandidate(null)} />}
+				{offer && (
+					<OfferDialog
+						retentionAt={period.retentionAt}
+						candidate={offer}
+						onSaved={() => {
+							clearFailure(offer._id);
+							openCandidate(offer._id);
+						}}
+						onClose={() => setOfferCandidate(null)}
+					/>
+				)}
 				<SettingsDialog
 					key={period._id}
 					open={configure}
@@ -317,21 +479,23 @@ export default function AdmissionsDashboard() {
 						onClose={() => setCalendars(false)}
 					/>
 				)}
-				<ConfirmDialog
-					open={confirmSend}
-					onOpenChange={setConfirmSend}
-					title="Send svar til kandidatene?"
-					description={`${pending.filter((entry) => entry.decision === "accepted").length} tilbud og ${pending.filter((entry) => entry.decision === "rejected").length} avslag.`}
-					confirmLabel="Send svar"
-					error={error}
-					onConfirm={() =>
-						perform(async () => {
-							const results = await Promise.allSettled(pending.map(sendReply));
-							const failed = results.find((result) => result.status === "rejected");
-							if (failed?.status === "rejected") throw failed.reason;
-						}, "Svarene er lagt i kø for utsending")
-					}
-				/>
+				{roundReview && (
+					<ConfirmDialog
+						confirmHint="Endre utvalget for alle kandidatene uten å sende e-post."
+						open
+						onOpenChange={(open) => {
+							if (!open) setRoundReview(undefined);
+						}}
+						title="Bytte runde for alle kandidatene?"
+						description={roundReview.description}
+						confirmLabel="Gå videre"
+						error={error}
+						onConfirm={roundReview.submit}
+					/>
+				)}
+				{review && (
+					<MailReview review={review} error={error} onClose={() => setReview(undefined)} />
+				)}
 			</section>
 		</GuideProvider>
 	);
@@ -361,7 +525,14 @@ function AdmissionsTabs({
 				] as const
 			).map(([key, Icon, label]) => {
 				const tab = (
-					<Button
+					<ActionButton
+						hint={
+							{
+								calendar: "Vis intervjuer og planlegg tider og rom.",
+								candidates: "Se alle søkere, vedtak og svar.",
+								selection: "Sammenlign søkere og lagre vedtak uten å sende e-post.",
+							}[key]
+						}
 						key={key}
 						variant={view === key ? "secondary" : "ghost"}
 						aria-pressed={view === key}
@@ -369,7 +540,7 @@ function AdmissionsTabs({
 					>
 						<Icon />
 						{label}
-					</Button>
+					</ActionButton>
 				);
 				return key === "calendar" ? (
 					tab
@@ -392,12 +563,15 @@ function EmptyDashboard() {
 	const ignore = () => {};
 	return (
 		<section className="admissions flex min-w-0 flex-col gap-6 pb-8">
-			<div className="admissions-title flex flex-wrap items-center justify-between gap-4 [&_h1]:font-semibold [&_h1]:text-3xl [&_h1]:tracking-tight">
+			<div className="admissions-title flex flex-wrap items-center justify-between gap-4 [&_h1]:text-3xl [&_h1]:font-semibold [&_h1]:tracking-tight">
 				<h1>Opptak</h1>
-				<Button onClick={() => setConfigure(true)}>
+				<ActionButton
+					hint="Velg datoer, intervjuere og rom for et nytt opptak."
+					onClick={() => setConfigure(true)}
+				>
 					<Plus />
 					Start opptak
-				</Button>
+				</ActionButton>
 			</div>
 			<AdmissionsTabs view={view} onViewChange={setView} candidateCount={0} />
 			{view === "calendar" ? (
@@ -490,21 +664,59 @@ function availableGuideSteps(
 
 function candidateColumns(
 	openCandidate: (id: string) => void,
+	jobs: Overview["jobs"] = [],
 ): ColumnDef<DataTableFeatures, Candidate>[] {
 	return [
 		{
 			accessorKey: "name",
 			header: "Kandidat",
 			cell: ({ row }) => (
-				<Button variant="link" onClick={() => openCandidate(row.original._id)}>
+				<ActionButton
+					hint="Les søknaden, skriv notater eller endre intervju og vedtak."
+					variant="link"
+					onClick={() => openCandidate(row.original._id)}
+				>
 					{row.original.name}
-				</Button>
+				</ActionButton>
 			),
 		},
 		{ accessorKey: "program", header: "Linje" },
 		{ accessorKey: "year", header: "År" },
-		{ accessorKey: "group", header: "Arbeidsgruppe" },
-		{ accessorFn: (entry) => decisionLabels[entry.decision], header: "Vedtak" },
-		{ accessorFn: (entry) => offerLabels[entry.offerStatus], header: "Svar" },
+		{ accessorKey: "group", header: "Ønsket arbeidsgruppe" },
+		{
+			accessorFn: (entry) => decisionLabels[entry.decision],
+			header: "Vedtak",
+			cell: ({ row: { original } }) => (
+				<StatusLabel status={original.decision} text={decisionLabels[original.decision]} />
+			),
+		},
+		{
+			accessorFn: (row) => replyLabel(row, jobs),
+			header: "Svar",
+			cell: ({ row: { original } }) => (
+				<StatusLabel status={original.offerStatus} text={replyLabel(original, jobs)} />
+			),
+		},
 	];
+}
+function replyLabel(candidate: Candidate, jobs: Overview["jobs"]) {
+	if (candidate.offerStatus !== "none") return offerLabels[candidate.offerStatus];
+	if (candidate.decisionSentAt) return "";
+	const delivery = decisionDelivery(candidate, jobs);
+	if (delivery === "failed") return "Utsending feilet";
+	if (delivery === "queued") return "I kø";
+	if (candidate.decision === "accepted") return "Utkast";
+	return "";
+}
+function StatusLabel({
+	status,
+	text,
+}: Readonly<{ status: Decision | Candidate["offerStatus"]; text: string }>) {
+	if (!text) return null;
+	let color = "bg-muted text-muted-foreground";
+	if (status === "accepted")
+		color = "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100";
+	if (status === "declined" || status === "rejected")
+		color = "bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-100";
+	return <span className={`rounded-md px-2 py-1 text-xs font-medium ${color}`}>{text}</span>;
 }

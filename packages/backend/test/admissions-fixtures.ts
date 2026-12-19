@@ -1,6 +1,7 @@
 import type { WithoutSystemFields } from "convex/server";
 import type { Doc, Id } from "../convex/_generated/dataModel";
 import type { Operation } from "../convex/admissions/delivery/workflow";
+import { currentInterview } from "../convex/admissions/queries";
 import { firstOperation } from "./admissions-workflow";
 import { asUser, grantRole, insertUser, setup, type TestBackend } from "./fixtures";
 
@@ -35,6 +36,19 @@ export function periodFields(
 		createdBy: userId,
 		updatedBy: userId,
 		...overrides,
+	};
+}
+
+export function submission(periodId: Id<"admissionPeriods">, expectedRevision: number) {
+	return {
+		periodId,
+		expectedRevision,
+		submit: true,
+		consent: true,
+		group: "unsure" as const,
+		availability: [],
+		about: "Jeg vil søke",
+		motivation: "Lære noe nytt",
 	};
 }
 
@@ -109,12 +123,7 @@ export function interviewForApplication(
 	t: TestBackend,
 	applicationId: Id<"admissionApplications">,
 ) {
-	return t.run((ctx) =>
-		ctx.db
-			.query("admissionInterviews")
-			.withIndex("by_applicationId", (q) => q.eq("applicationId", applicationId))
-			.unique(),
-	);
+	return t.run((ctx) => currentInterview(ctx, applicationId));
 }
 
 export async function admissionPeriodFixture(overrides: Parameters<typeof periodFields>[1] = {}) {

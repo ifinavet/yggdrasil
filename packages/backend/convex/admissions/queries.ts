@@ -1,6 +1,6 @@
+import { decisionLocked } from "@workspace/shared/admissions";
 import { v } from "convex/values";
 import { pick } from "convex-helpers";
-import { getOneFrom } from "convex-helpers/server/relationships";
 import type { Doc, Id } from "../_generated/dataModel";
 import { type QueryCtx, query } from "../_generated/server";
 import { adminRoles, requireRole } from "../auth/accessRights";
@@ -8,7 +8,25 @@ import { getCurrentUserOrThrow } from "../auth/currentUser";
 import { EMAIL_DELIVERY_FAILURE_STATUSES } from "../lib/emailDelivery";
 import { MAX_INTERNAL_GROUPS } from "../users/organization/groups";
 import { listOperations } from "./delivery/workflow";
-import { MAX_APPLICATIONS } from "./rules";
+import { acceptsApplications, canWithdraw, MAX_APPLICATIONS } from "./rules";
+
+export function currentPeriod(ctx: QueryCtx) {
+	return ctx.db
+		.query("admissionPeriods")
+		.withIndex("by_deletedAt", (q) => q.eq("deletedAt", undefined))
+		.unique();
+}
+
+export function applicationFor(
+	ctx: QueryCtx,
+	periodId: Id<"admissionPeriods">,
+	userId: Id<"users">,
+) {
+	return ctx.db
+		.query("admissionApplications")
+		.withIndex("by_periodId_and_userId", (q) => q.eq("periodId", periodId).eq("userId", userId))
+		.unique();
+}
 
 export function submittedApplications(
 	ctx: QueryCtx,
@@ -21,6 +39,31 @@ export function submittedApplications(
 			q.eq("periodId", periodId).eq("status", "submitted"),
 		)
 		.take(limit);
+}
+
+export function closeReview(
+	applications: Doc<"admissionApplications">[],
+	interviews: Doc<"admissionInterviews">[],
+) {
+	const byId = <T extends { _id: string }>(rows: readonly T[]) =>
+		[...rows].sort((a, b) => a._id.localeCompare(b._id));
+	return JSON.stringify([
+		byId(applications).map((app) => [
+			app._id,
+			app.userId,
+			app.revision,
+			app.decision,
+			app.decisionSentAt,
+			app.offerStatus,
+		]),
+		byId(interviews).map((row) => [
+			row._id,
+			row.applicationId,
+			row.revision,
+			row.startAt,
+			row.publishedAt,
+		]),
+	]);
 }
 
 export function scheduledInterviews(
@@ -36,14 +79,27 @@ export function scheduledInterviews(
 		.take(limit);
 }
 
+export function currentInterview(ctx: QueryCtx, applicationId: Id<"admissionApplications">) {
+	return ctx.db
+		.query("admissionInterviews")
+		.withIndex("by_applicationId_and_superseded", (q) =>
+			q.eq("applicationId", applicationId).eq("superseded", undefined),
+		)
+		.unique();
+}
+
+export async function applicationInterviews(
+	ctx: QueryCtx,
+	applicationIds: Id<"admissionApplications">[],
+) {
+	const interviews = await Promise.all(applicationIds.map((id) => currentInterview(ctx, id)));
+	return interviews.filter((row) => row !== null);
+}
+
 async function applicantView(ctx: QueryCtx, application: Doc<"admissionApplications">) {
-	const interview = await getOneFrom(
-		ctx.db,
-		"admissionInterviews",
-		"by_applicationId",
-		application._id,
-	);
+	const interview = await currentInterview(ctx, application._id);
 	return {
+		readOnly: decisionLocked(application) || application.offerStatus === "expired",
 		...pick(application, [
 			"_id",
 			"status",
@@ -53,11 +109,17 @@ async function applicantView(ctx: QueryCtx, application: Doc<"admissionApplicati
 			"group",
 			"availability",
 		]),
+		canWithdraw: canWithdraw(application),
 		decision: application.decisionSentAt ? application.decision : "pending",
 		decisionSentAt: application.decisionSentAt,
+		offerGroup:
+			application.decisionSentAt && application.decision === "accepted"
+				? application.reviewedGroup
+				: undefined,
 		offerStatus: application.decisionSentAt ? application.offerStatus : "none",
 		offerDeadline: application.decisionSentAt ? application.offerDeadline : undefined,
-		interviewStatus: interview?.status ?? null,
+		interviewStatus:
+			interview?.status === "cancelled" || interview?.publishedAt ? interview.status : null,
 		interview:
 			interview?.status === "scheduled" && interview.publishedAt
 				? { startAt: interview.startAt, endAt: interview.endAt, room: interview.room }
@@ -69,14 +131,9 @@ export const applicationContext = query({
 	args: { now: v.number() },
 	handler: async (ctx, { now }) => {
 		const user = await getCurrentUserOrThrow(ctx);
-		const period = await ctx.db.query("admissionPeriods").first();
+		const period = await currentPeriod(ctx);
 		if (!period || period.status === "closing") return null;
-		const application = await ctx.db
-			.query("admissionApplications")
-			.withIndex("by_periodId_and_userId", (q) =>
-				q.eq("periodId", period._id).eq("userId", user._id),
-			)
-			.unique();
+		const application = await applicationFor(ctx, period._id, user._id);
 		return {
 			period: pick(period, [
 				"_id",
@@ -91,10 +148,7 @@ export const applicationContext = query({
 				"dayStart",
 				"dayEnd",
 			]),
-			isOpen:
-				period.status === "open" &&
-				period.applicationStartAt <= now &&
-				now <= period.applicationEndAt,
+			isOpen: acceptsApplications(period, now),
 			application: application ? await applicantView(ctx, application) : null,
 		};
 	},
@@ -103,14 +157,8 @@ export const applicationContext = query({
 export const openApplicationWindow = query({
 	args: { now: v.number() },
 	handler: async (ctx, { now }) => {
-		const period = await ctx.db.query("admissionPeriods").first();
-		if (
-			period?.hidden !== false ||
-			period.status !== "open" ||
-			now < period.applicationStartAt ||
-			now > period.applicationEndAt
-		)
-			return null;
+		const period = await currentPeriod(ctx);
+		if (period?.hidden !== false || !acceptsApplications(period, now)) return null;
 		return pick(period, ["applicationStartAt", "applicationEndAt"]);
 	},
 });
@@ -131,10 +179,8 @@ export const adminOverview = query({
 	args: { periodId: v.optional(v.id("admissionPeriods")) },
 	handler: async (ctx, { periodId }) => {
 		await requireRole(ctx, adminRoles);
-		const period = periodId
-			? await ctx.db.get(periodId)
-			: await ctx.db.query("admissionPeriods").first();
-		if (!period) return null;
+		const period = periodId ? await ctx.db.get(periodId) : await currentPeriod(ctx);
+		if (!period || period.deletedAt !== undefined) return null;
 		const jobs = (await listOperations(ctx, period._id, true)).filter(
 			(job) => job.state === "inProgress" || job.state === "failed",
 		);
@@ -151,10 +197,17 @@ export const adminOverview = query({
 			)
 		)
 			.flat()
-			.map(({ _id, kind, status, error }) => ({ _id, kind, status, error }));
+			.map(({ _id, applicationId, kind, status, error }) => ({
+				_id,
+				applicationId,
+				kind,
+				status,
+				error,
+			}));
 		if (period.status === "closing")
 			return {
 				period,
+				closeReview: closeReview([], []),
 				candidates: [],
 				interviews: [],
 				interviewers: [],
@@ -167,11 +220,19 @@ export const adminOverview = query({
 			.withIndex("by_name")
 			.take(MAX_INTERNAL_GROUPS);
 		const groupNames = new Map(groups.map((group) => [group._id, group.name]));
-		const allInterviews = await scheduledInterviews(ctx, period._id);
+		const allInterviews = await applicationInterviews(
+			ctx,
+			applications.map((app) => app._id),
+		);
+		const byApplication = new Map(
+			allInterviews
+				.filter((row) => row.status !== "discarded")
+				.map((row) => [row.applicationId, row]),
+		);
 		const candidates = await Promise.all(
 			applications.map(async (application) => {
 				const user = await ctx.db.get(application.userId);
-				const interview = allInterviews.find((row) => row.applicationId === application._id);
+				const interview = byApplication.get(application._id);
 				let groupName = "";
 				if (application.group === "unsure") groupName = "Usikker ennå";
 				else if (application.group)
@@ -186,6 +247,8 @@ export const adminOverview = query({
 					program: application.studentProfile?.studyProgram ?? "",
 					year: application.studentProfile?.year ?? 0,
 					image: user?.image ?? "",
+					email: user?.deleted ? undefined : user?.email,
+					interviewStatus: interview?.status ?? null,
 					interview: interview?.status === "scheduled" ? interview : null,
 				};
 			}),
@@ -203,13 +266,50 @@ export const adminOverview = query({
 				};
 			}),
 		);
+		const interviews = allInterviews.filter((row) => row.status === "scheduled");
 		return {
 			period,
+			closeReview: closeReview(applications, interviews),
 			candidates,
-			interviews: allInterviews,
+			interviews,
 			interviewers,
 			jobs,
 			deliveryIssues: unresolvedDeliveries,
+		};
+	},
+});
+
+export const candidateProgress = query({
+	args: { applicationId: v.id("admissionApplications") },
+	handler: async (ctx, { applicationId }) => {
+		await requireRole(ctx, adminRoles);
+		const app = await ctx.db.get(applicationId);
+		if (app?.status !== "submitted") return null;
+		const period = await ctx.db.get(app.periodId);
+		if (!period || period.status === "closing") return null;
+		const messages = await ctx.db
+			.query("admissionDeliveries")
+			.withIndex("by_applicationId", (q) => q.eq("applicationId", applicationId))
+			.order("desc")
+			.take(20);
+		const account = app.onboardingStartedAt
+			? await ctx.db
+					.query("memberAccounts")
+					.withIndex("by_userId", (q) => q.eq("userId", app.userId))
+					.unique()
+			: null;
+		return {
+			messages: messages.map((message) =>
+				pick(message, ["_id", "_creationTime", "kind", "status", "error"]),
+			),
+			account:
+				account && account.workspaceEmail === app.reviewedWorkspaceEmail
+					? {
+							stage: account.stage,
+							welcomeSentAt: account.welcomeSentAt,
+							failed: Boolean(account.lastError),
+						}
+					: null,
 		};
 	},
 });

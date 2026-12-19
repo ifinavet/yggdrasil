@@ -1,4 +1,5 @@
 "use client";
+import { ActionButton, ActionHint } from "@workspace/ui/components/action-button";
 import {
 	Select,
 	SelectContent,
@@ -6,30 +7,32 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@workspace/ui/components/select";
-import { useState } from "react";
+import { type ComponentProps, useRef } from "react";
 import { type Candidate, type Decision, decisionLabels, decisionLocked, decisions } from "../model";
 export function SelectionBoard({
 	candidates,
+	saving = [],
 	onSelect,
 	onDecisionChange,
 }: Readonly<{
 	candidates: Candidate[];
+	saving?: string[];
 	onSelect: (id: string) => void;
 	onDecisionChange: (id: string, decision: Decision) => void;
 }>) {
-	const [dragging, setDragging] = useState<string | null>(null);
+	const dragging = useRef<string | null>(null);
 	return (
 		<div className="admissions-board grid min-w-0 grid-cols-[repeat(4,minmax(240px,1fr))] items-start gap-4 overflow-x-auto pb-3">
 			{decisions.map((status) => (
 				<section
-					className={`admissions-lane flex min-h-72 flex-col gap-3 rounded-xl p-3 [&_h2]:flex [&_h2]:justify-between [&_h2]:gap-2 [&_h2]:pb-2 [&_h2]:font-semibold [&_h2]:text-sm [&_h2_span]:text-muted-foreground ${status === "accepted" ? "bg-emerald-50 dark:bg-emerald-950" : "bg-muted"}`}
+					className={`admissions-lane [&_h2_span]:text-muted-foreground flex min-h-72 flex-col gap-3 rounded-xl p-3 [&_h2]:flex [&_h2]:justify-between [&_h2]:gap-2 [&_h2]:pb-2 [&_h2]:text-sm [&_h2]:font-semibold ${status === "accepted" ? "bg-emerald-50 dark:bg-emerald-950" : "bg-muted"}`}
 					key={status}
 					onDragOver={(e) => e.preventDefault()}
 					onDrop={(e) => {
 						e.preventDefault();
-						if (dragging) {
-							onDecisionChange(dragging, status);
-							setDragging(null);
+						if (dragging.current) {
+							onDecisionChange(dragging.current, status);
+							dragging.current = null;
 						}
 					}}
 					aria-label={decisionLabels[status]}
@@ -42,40 +45,78 @@ export function SelectionBoard({
 						.filter((c) => c.decision === status)
 						.map((c) => (
 							<article
-								className="admissions-candidate rounded-lg border bg-background p-3 [&>button:not([data-slot=select-trigger])]:flex [&>button:not([data-slot=select-trigger])]:w-full [&>button:not([data-slot=select-trigger])]:cursor-pointer [&>button:not([data-slot=select-trigger])]:flex-col [&>button:not([data-slot=select-trigger])]:gap-2 [&>button:not([data-slot=select-trigger])]:text-left [&_[data-slot=select-trigger]]:mt-3 [&_button>div]:flex [&_button>div]:w-full [&_button>div]:justify-between [&_button>div]:gap-2 [&_button>div]:text-xs [&_button>span]:text-muted-foreground [&_button>span]:text-xs [&_strong]:text-sm"
+								className="admissions-candidate bg-background rounded-lg border p-3"
 								key={c._id}
-								draggable={!decisionLocked(c)}
-								onDragStart={() => setDragging(c._id)}
-								onDragEnd={() => setDragging(null)}
+								aria-busy={saving.includes(c._id)}
+								draggable={!decisionLocked(c) && !saving.includes(c._id)}
+								onDragStart={() => {
+									dragging.current = c._id;
+								}}
+								onDragEnd={() => {
+									dragging.current = null;
+								}}
 							>
-								<button type="button" onClick={() => onSelect(c._id)}>
+								<ActionButton
+									variant="ghost"
+									className="h-auto w-full flex-col items-stretch p-0 text-left wrap-anywhere whitespace-normal"
+									hint="Les søknad og intervjunotater. Dra kortet eller bruk menyen for å endre vedtak."
+									type="button"
+									onClick={() => onSelect(c._id)}
+								>
 									<strong>{c.name}</strong>
-									<span>{c.program}</span>
-									<div>
+									<span className="text-muted-foreground text-xs">{c.program}</span>
+									<div className="flex w-full justify-between gap-2 text-xs">
 										<span>{c.year}. år</span>
 										<span>{c.group}</span>
 									</div>
-								</button>
-								<Select
-									value={c.decision}
-									disabled={decisionLocked(c)}
-									onValueChange={(value) => onDecisionChange(c._id, value as Decision)}
-								>
-									<SelectTrigger aria-label={`Flytt ${c.name}`} className="w-full">
-										<SelectValue />
-									</SelectTrigger>
-									<SelectContent>
-										{decisions.map((d) => (
-											<SelectItem key={d} value={d}>
-												{decisionLabels[d]}
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
+								</ActionButton>
+								<DecisionSelect
+									candidate={c}
+									disabled={saving.includes(c._id)}
+									onChange={(value) => onDecisionChange(c._id, value)}
+									aria-label={`Flytt ${c.name}`}
+									className="mt-3 w-full"
+								/>
 							</article>
 						))}
 				</section>
 			))}
 		</div>
+	);
+}
+
+export function DecisionSelect({
+	candidate,
+	disabled,
+	onChange,
+	...trigger
+}: Readonly<{
+	candidate: Candidate;
+	disabled: boolean;
+	onChange: (value: Decision) => void;
+}> &
+	Pick<
+		ComponentProps<typeof SelectTrigger>,
+		"className" | "id" | "aria-label" | "aria-describedby"
+	>) {
+	return (
+		<Select
+			value={candidate.decision}
+			disabled={disabled || decisionLocked(candidate)}
+			onValueChange={onChange}
+		>
+			<ActionHint hint="Vedtaket lagres med en gang. For «Tatt opp» må du først lagre et tilbud.">
+				<SelectTrigger {...trigger}>
+					<SelectValue />
+				</SelectTrigger>
+			</ActionHint>
+			<SelectContent>
+				{decisions.map((decision) => (
+					<SelectItem key={decision} value={decision}>
+						{decisionLabels[decision]}
+					</SelectItem>
+				))}
+			</SelectContent>
+		</Select>
 	);
 }

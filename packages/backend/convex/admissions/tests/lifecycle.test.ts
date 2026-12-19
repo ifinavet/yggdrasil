@@ -90,7 +90,10 @@ it("preserves closing data while a failed archive still needs retry", async () =
 		idempotencyKey: "archive-retryable",
 	});
 	await finishOperation(t, "archive-retryable");
-	expect(await t.run((ctx) => ctx.db.get(periodId))).toBeNull();
+	expect(await t.run((ctx) => ctx.db.get(periodId))).toMatchObject({
+		deletedAt: expect.any(Number),
+		roundHistory: [],
+	});
 	expect(await t.run((ctx) => ctx.db.get(applicationId))).toBeNull();
 });
 
@@ -114,7 +117,10 @@ it("rechecks a failed archive at retention and then purges closing data", async 
 	expect(await t.mutation(internal.admissions.internal.closeExpiredPeriod, { periodId })).toBe(
 		true,
 	);
-	expect(await t.run((ctx) => ctx.db.get(periodId))).toBeNull();
+	expect(await t.run((ctx) => ctx.db.get(periodId))).toMatchObject({
+		deletedAt: expect.any(Number),
+		roundHistory: [],
+	});
 	expect(await t.run((ctx) => ctx.db.get(applicationId))).toBeNull();
 });
 
@@ -212,7 +218,10 @@ it("keeps closing data until an already-running decision and reminder settle", a
 	expect(await t.run((ctx) => ctx.db.get(applicationId))).not.toBeNull();
 
 	await finishOperation(t, "reminder-running");
-	expect(await t.run((ctx) => ctx.db.get(periodId))).toBeNull();
+	expect(await t.run((ctx) => ctx.db.get(periodId))).toMatchObject({
+		deletedAt: expect.any(Number),
+		roundHistory: [],
+	});
 	expect(await t.run((ctx) => ctx.db.get(applicationId))).toBeNull();
 	expect(await t.run((ctx) => ctx.db.get(applicant._id))).not.toBeNull();
 	expect(await t.run((ctx) => ctx.db.get(membership))).toMatchObject({ role: "internal" });
@@ -248,8 +257,11 @@ it("sends a declined-offer notice before archiving the channel during close", as
 		return { periodId, applicationId };
 	});
 
-	await asUser(t, admin).mutation(api.admissions.mutations.closePeriod, {
+	const client = asUser(t, admin);
+	const overview = await client.query(api.admissions.queries.adminOverview, { periodId });
+	await client.mutation(api.admissions.mutations.closePeriod, {
 		periodId,
+		expectedReview: overview?.closeReview,
 		force: true,
 	});
 	const claimed = await deliveryContext(t, "declined-before-close");

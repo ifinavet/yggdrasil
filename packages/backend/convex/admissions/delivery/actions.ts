@@ -1,17 +1,12 @@
 "use node";
 
-import { render, toPlainText } from "@react-email/render";
-import AdmissionsCancellationEmail from "@workspace/emails/admissions-cancellation-email";
-import AdmissionsInterviewEmail from "@workspace/emails/admissions-interview-email";
-import AdmissionsOfferEmail from "@workspace/emails/admissions-offer-email";
-import AdmissionsRejectionEmail from "@workspace/emails/admissions-rejection-email";
-import { roomUrl } from "@workspace/shared/admissions";
+import { interviewDetails, roomUrl } from "@workspace/shared/admissions";
+import { BIFROST_URL } from "@workspace/shared/constants";
 import { EVENT_CONTACT_EMAIL, INFO_EMAIL } from "@workspace/shared/constants/contact";
-import { huginUrl } from "@workspace/shared/constants/hugin-url";
-import { formatOsloDate } from "@workspace/shared/time";
+import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
-import { type ActionCtx, internalAction } from "../../_generated/server";
+import { type ActionCtx, action, internalAction } from "../../_generated/server";
 import { googleConfig } from "../../iam/config";
 import {
 	calendarEventId,
@@ -20,8 +15,12 @@ import {
 	readExternalBusy,
 } from "../../iam/googleCalendar";
 import { postSlackNotice } from "../../iam/slack";
+import { EMAIL_DELIVERY_ERRORS } from "../../lib/emailDelivery";
 import { trackedEmail } from "../../lib/trackedEmail";
+import { literalUnion } from "../../lib/validators";
+import { requireInterviewNotice, validateRoom } from "../rules";
 import { operationValidator } from "../schema";
+import { renderMessage, when } from "./mail";
 import {
 	admissionsSlack,
 	archiveAdmissionsChannel,
@@ -30,12 +29,7 @@ import {
 } from "./slack";
 import type { Operation } from "./workflow";
 
-const ADMISSIONS_URL = `${huginUrl()}/admissions`;
 const MINUTE = 60_000;
-
-function when(startAt: number) {
-	return formatOsloDate(startAt, "EEEE d. MMMM yyyy, HH:mm");
-}
 
 function current(ctx: ActionCtx, operation: Operation) {
 	return ctx.runQuery(internal.admissions.internal.operationIsCurrent, { operation });
@@ -76,21 +70,24 @@ async function deliverEmail(
 	claimed: DeliveryContext,
 	kind: Doc<"admissionDeliveries">["kind"],
 	key: string,
-	subject: string,
-	template: Parameters<typeof render>[0],
+	variant: Parameters<typeof renderMessage>[0]["kind"],
 ) {
 	const { period, application, applicant, job } = claimed;
 	if (!application || !applicant) throw new Error("Fant ikke søknaden eller søkeren.");
-	const html = await render(template);
+	const mail = await renderMessage({
+		kind: variant,
+		application,
+		applicantName: applicant.name,
+		periodTitle: period.title,
+		interview: claimed.interview,
+	});
 	if (job.kind === "publish") await requireCurrentPublish(ctx, claimed);
 	else if (!(await current(ctx, job))) throw new StaleAdmissionJob();
 	const emailId = await trackedEmail.sendEmail(ctx, {
 		from: `Navet <${INFO_EMAIL}>`,
 		replyTo: [EVENT_CONTACT_EMAIL],
 		to: applicant.email,
-		subject,
-		html,
-		text: toPlainText(html),
+		...mail,
 		idempotencyKey: key,
 	});
 	await ctx.runMutation(internal.admissions.delivery.tracking.recordQueued, {
@@ -101,23 +98,6 @@ async function deliverEmail(
 		emailId,
 	});
 	return emailId;
-}
-
-function emailProps(claimed: DeliveryContext) {
-	return {
-		firstName: claimed.applicant?.name.trim().split(/\s+/)[0] ?? "",
-		periodTitle: claimed.period.title,
-	};
-}
-
-function interviewEmailProps(claimed: DeliveryContext) {
-	if (!claimed.interview) throw new StaleAdmissionJob();
-	return {
-		...emailProps(claimed),
-		when: when(claimed.interview.startAt),
-		room: claimed.interview.room,
-		applicationUrl: ADMISSIONS_URL,
-	};
 }
 
 type DeliveryContext = NonNullable<Awaited<ReturnType<typeof context>>>;
@@ -169,6 +149,7 @@ async function publish(ctx: ActionCtx, claimed: DeliveryContext) {
 	const { period, application, interview, applicant, job } = claimed;
 	if (!application || !interview || !applicant || interview.status !== "scheduled")
 		throw new Error("Intervjuet finnes ikke lenger eller er avlyst.");
+	if (!job.rescheduled) requireInterviewNotice(interview.startAt);
 	const contacts = interviewContacts(claimed);
 	const config = googleConfig();
 	await Promise.all(
@@ -189,6 +170,7 @@ async function publish(ctx: ActionCtx, claimed: DeliveryContext) {
 	const event = {
 		summary: `Opptaksintervju, ${period.title}`,
 		location: interview.room,
+		description: interviewDetails(),
 		start: { dateTime: new Date(interview.startAt).toISOString(), timeZone: period.timezone },
 		end: { dateTime: new Date(interview.endAt).toISOString(), timeZone: period.timezone },
 		attendees: [
@@ -208,6 +190,12 @@ async function publish(ctx: ActionCtx, claimed: DeliveryContext) {
 			},
 		},
 	};
+	const reserved = await ctx.runMutation(internal.admissions.internal.reserveCalendarEvent, {
+		operation: job,
+		eventId,
+		ownerId: owner.userId,
+	});
+	if (!reserved) throw new StaleAdmissionJob();
 	try {
 		await googleCalendarClient(config, owner.email).upsertEvent("primary", eventId, event);
 	} catch (error) {
@@ -216,14 +204,15 @@ async function publish(ctx: ActionCtx, claimed: DeliveryContext) {
 	}
 	await requireCurrentPublish(ctx, claimed);
 
+	const invite = job.rescheduled ? "move" : "invite";
+	const notice = job.rescheduled ? "Intervju flyttet til" : "Intervju publisert";
 	const emailKey = `admission:interview:${interview._id}:${interview.revision}:invite`;
 	await deliverEmail(
 		ctx,
 		claimed,
 		"interview_invite",
 		emailKey,
-		job.rescheduled ? `Ny intervjutid, ${period.title}` : `Intervju for ${period.title}`,
-		AdmissionsInterviewEmail({ ...interviewEmailProps(claimed), changed: job.rescheduled }),
+		job.roomChangedOnly ? "room" : invite,
 	);
 	await requireCurrentPublish(ctx, claimed);
 	const slack = admissionsSlack();
@@ -234,57 +223,46 @@ async function publish(ctx: ActionCtx, claimed: DeliveryContext) {
 	await sendNotice(
 		ctx,
 		claimed,
-		`${job.rescheduled ? "Intervju flyttet til" : "Intervju publisert"} ${when(interview.startAt)} i ${interview.room} (${roomUrl(interview.room)}). Intervjuere: ${tags}`,
+		`${job.roomChangedOnly ? "Nytt intervjurom, samme tid" : notice} ${when(interview.startAt)} i ${interview.room} (${roomUrl(interview.room)}). Intervjuere: ${tags}`,
 		`published:${interview._id}:${interview.revision}`,
 	);
 	return { eventId, ownerId: owner.userId };
 }
 
 async function sendDecision(ctx: ActionCtx, claimed: DeliveryContext) {
-	const { period, application, applicant } = claimed;
+	const { application, applicant } = claimed;
 	if (!application || !applicant) throw new Error("Fant ikke søknaden eller søkeren.");
 	if (application.decision !== "accepted" && application.decision !== "rejected")
 		throw new Error("Søknaden har ikke et endelig svar.");
 	const offer = application.decision === "accepted";
+	if (offer && application.offerDeadline !== undefined && application.offerDeadline <= Date.now())
+		return;
 	const kind = offer ? "offer" : "rejection";
 	const key = `admission:decision:${application._id}:${application.decisionRevision}:${kind}`;
-	await deliverEmail(
-		ctx,
-		claimed,
-		kind,
-		key,
-		offer ? `Tilbud om plass i Navet, ${period.title}` : `Svar på søknaden til ${period.title}`,
-		offer
-			? AdmissionsOfferEmail({
-					...emailProps(claimed),
-					group: application.reviewedGroup ?? "Navet",
-					responseUrl: ADMISSIONS_URL,
-				})
-			: AdmissionsRejectionEmail(emailProps(claimed)),
-	);
+	await deliverEmail(ctx, claimed, kind, key, "decision");
 }
 
 async function remind(ctx: ActionCtx, claimed: DeliveryContext, days: 1 | 3) {
-	const { period, application, interview, applicant } = claimed;
+	const { application, interview, applicant } = claimed;
 	if (!application || !interview || !applicant || interview.status !== "scheduled")
 		throw new Error("Intervjuet finnes ikke lenger eller er avlyst.");
 	const kind = days === 3 ? "reminder_3d" : "reminder_1d";
 	const key = `admission:interview:${interview._id}:${interview.revision}:reminder-${days}d`;
-	await deliverEmail(
-		ctx,
-		claimed,
-		kind,
-		key,
-		`Påminnelse om intervju, ${period.title}`,
-		AdmissionsInterviewEmail({ ...interviewEmailProps(claimed), reminder: true }),
-	);
-	if (days === 1)
-		await sendNotice(
+	const email = deliverEmail(ctx, claimed, kind, key, "reminder");
+	if (days === 3) {
+		await email;
+		return;
+	}
+	const results = await Promise.allSettled([
+		email,
+		sendNotice(
 			ctx,
 			claimed,
 			`Påminnelse: intervjuet er ${when(interview.startAt)} i ${interview.room} (${roomUrl(interview.room)}).`,
 			`reminder-1d:${interview._id}:${interview.revision}`,
-		);
+		),
+	]);
+	for (const result of results) if (result.status === "rejected") throw result.reason;
 }
 
 async function cancelCalendarEvent(ctx: ActionCtx, claimed: DeliveryContext) {
@@ -326,8 +304,7 @@ async function cancelInterview(ctx: ActionCtx, claimed: DeliveryContext) {
 		claimed,
 		"cancelled",
 		`admission:interview:${interview._id}:${interview.revision}:cancelled`,
-		`Intervjuet er avlyst, ${claimed.period.title}`,
-		AdmissionsCancellationEmail(interviewEmailProps(claimed)),
+		"cancel",
 	);
 }
 
@@ -377,7 +354,7 @@ async function runJob(ctx: ActionCtx, claimed: DeliveryContext) {
 			await sendNotice(
 				ctx,
 				claimed,
-				`En e-postlevering trenger oppfølging (${claimed.delivery.kind}, ${claimed.delivery.status}) for ${claimed.period.title}. Kontroller opptaksoversikten.`,
+				`${EMAIL_DELIVERY_ERRORS[claimed.delivery.status] ?? "En e-post trenger oppfølging."} <${BIFROST_URL}/admissions|Følg opp i Bifrost>. Sjekk om søkeren har et kommende intervju eller en svarfrist.`,
 			);
 			return;
 		case "sync_channel":
@@ -407,5 +384,47 @@ export const execute = internalAction({
 		} catch (error) {
 			if (!(error instanceof StaleAdmissionJob)) throw error;
 		}
+	},
+});
+export const preview = action({
+	args: {
+		applicationId: v.id("admissionApplications"),
+		expectedRevision: v.number(),
+		kind: literalUnion(["decision", "welcome", "invite", "room", "move", "reminder", "cancel"]),
+		room: v.optional(v.string()),
+		startAt: v.optional(v.number()),
+		test: v.optional(v.boolean()),
+	},
+	handler: async (
+		ctx,
+		{ applicationId, expectedRevision, kind, room, startAt, test },
+	): Promise<{ subject: string; recipient: string; html: string }> => {
+		const input = await ctx.runQuery(internal.admissions.internal.previewContext, {
+			applicationId,
+			expectedRevision,
+		});
+		if (room !== undefined) validateRoom(room);
+		if (startAt !== undefined && !Number.isSafeInteger(startAt))
+			throw new ConvexError("Ugyldig intervjutid.");
+		const interview = input.interview
+			? {
+					room: room?.trim() ?? input.interview.room,
+					startAt: startAt ?? input.interview.startAt,
+					endAt:
+						(startAt ?? input.interview.startAt) +
+						(input.interview.endAt - input.interview.startAt),
+				}
+			: null;
+		const mail = await renderMessage({ ...input, kind, interview });
+		if (test) {
+			if (!input.adminEmail) throw new ConvexError("Kontoen mangler e-postadresse.");
+			await trackedEmail.sendEmail(ctx, {
+				from: `Navet <${INFO_EMAIL}>`,
+				to: input.adminEmail,
+				...mail,
+				subject: `[TEST] ${mail.subject}`,
+			});
+		}
+		return { subject: mail.subject, html: mail.html, recipient: input.recipient };
 	},
 });
