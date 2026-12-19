@@ -4,10 +4,11 @@ import { Authenticated, Unauthenticated } from "@workspace/auth/convex";
 import { api } from "@workspace/backend/convex/api";
 import { huginUrl } from "@workspace/shared/constants/hugin-url";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
+import { ActionButton } from "@workspace/ui/components/action-button";
 import { Button } from "@workspace/ui/components/button";
 import { Note } from "@workspace/ui/components/note";
 import { useQuery } from "convex/react";
-import { Info } from "lucide-react";
+import { ArrowRight, Info } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -56,27 +57,43 @@ function AdmissionsBanner() {
 	const context = useQuery(api.admissions.queries.applicationContext, { now });
 	const period = context?.period;
 	useAdmissionsRefresh(period, now, setNow);
-	if (!period || period.hidden || !context?.isOpen || context.application?.status === "submitted")
-		return null;
+	if (context?.application?.status === "submitted") return <AdmissionsNote submitted />;
+	if (!period || period.hidden || !context?.isOpen) return null;
 	return <AdmissionsNote />;
 }
 
-function AdmissionsNote() {
+function AdmissionsNote({ submitted = false }: Readonly<{ submitted?: boolean }>) {
 	return (
-		<div className="mx-4 mb-6 flex max-w-6xl flex-col gap-3 sm:mx-auto sm:w-full sm:px-6">
-			<Note
-				tone="warn"
-				icon={Info}
-				role="status"
-				className="bg-warning-surface text-warning-surface-foreground sm:items-center sm:[&>svg]:mt-0"
+		<div className="mx-auto mb-6 w-full max-w-6xl px-4 sm:px-6">
+			<section
+				aria-label="Opptak i Navet"
+				className="flex flex-col items-start gap-4 rounded-2xl bg-(--navet-blue) px-6 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8 sm:py-6"
 			>
-				<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-					<p>Opptaket er åpent for søknader.</p>
-					<Button size="sm" asChild className="self-start sm:self-auto">
-						<Link href={`${huginUrl()}/admissions`}>Søk her</Link>
-					</Button>
+				<div className="grid gap-1 text-white">
+					<h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
+						{submitted ? "Du har søkt om å bli med i Navet" : "Bli med i Navet!"}
+					</h2>
+					<p className="max-w-prose text-sm leading-relaxed text-pretty sm:text-base">
+						{submitted
+							? "Se status, finn intervjutiden din eller gjør endringer i søknaden."
+							: "Bli kjent med flere på IFI og lag arrangementer for medstudentene dine. Vi vil ha deg med på laget!"}
+					</p>
 				</div>
-			</Note>
+				<ActionButton
+					hint={
+						submitted
+							? "Åpne søknaden i Hugin for å se status og administrere intervjuet."
+							: "Åpne søknadsskjemaet i Hugin."
+					}
+					asChild
+					variant="outline"
+				>
+					<Link href={`${huginUrl()}/admissions`}>
+						{submitted ? "Administrer søknaden" : "Søk nå"}
+						<ArrowRight aria-hidden />
+					</Link>
+				</ActionButton>
+			</section>
 		</div>
 	);
 }

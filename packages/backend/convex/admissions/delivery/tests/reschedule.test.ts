@@ -294,3 +294,22 @@ it("moves the calendar event to a new owner when the old owner leaves the interv
 	);
 	expect(interview.publishedAt).toBe(await context.t.run(async () => Date.now()));
 });
+
+it("sends a room correction without claiming the time changed", async () => {
+	const { adminClient, t, periodId, applicationId } = await publishedInterview();
+	const overview = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
+	await adminClient.mutation(api.admissions.board.assignRooms, {
+		periodId,
+		expectedRevision: overview?.period.revision ?? -1,
+		applicationIds: [applicationId],
+		recipientIds: [applicationId],
+		room: "Java",
+	});
+	await runOperations(t, "publish", true);
+	expect(sentEmails).toHaveLength(1);
+	expect(sentEmails[0]?.subject).toMatch(/^Nytt intervjurom/);
+	expect(sentEmails[0]?.text).toContain("Java");
+	expect(sentEmails[0]?.text).toContain("Tidspunktet er uendret");
+	expect(sentEmails[0]?.text).not.toContain("ny tid");
+	expect(slackMessages.some((text) => text.startsWith("Nytt intervjurom"))).toBe(true);
+});

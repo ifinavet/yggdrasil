@@ -1,8 +1,9 @@
 "use client";
 import { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
+import { ActionButton } from "@workspace/ui/components/action-button";
 import { Avatar, AvatarFallback, AvatarImage } from "@workspace/ui/components/avatar";
-import { Button } from "@workspace/ui/components/button";
+
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog";
 import { Callout } from "@workspace/ui/components/products/callout";
 import { SearchSelect, type SearchSelectItem } from "@workspace/ui/components/search-select";
@@ -48,6 +49,9 @@ export function CalendarDialog({
 			"Kunne ikke hente kalenderne.",
 		);
 	}
+	const ready = period.interviewers.filter(
+		(person) => (calendars[person.userId]?.selectedIds ?? person.selectedCalendarIds).length > 0,
+	).length;
 	function persist() {
 		return run(
 			async () => {
@@ -75,6 +79,7 @@ export function CalendarDialog({
 			}}
 		>
 			<DialogContent
+				closeLabel="Lukk"
 				aria-describedby={undefined}
 				className="max-h-[90dvh] overflow-y-auto sm:max-w-xl"
 			>
@@ -82,8 +87,17 @@ export function CalendarDialog({
 					<DialogTitle>Kalendere</DialogTitle>
 				</DialogHeader>
 				<Callout>
-					Legg til private kalendere og timeplanen i Google Kalender på ifinavet.no-kontoen. Velg
-					kalenderne her, så tar vi hensyn til avtalene når vi finner intervjutider.
+					<strong>Viktig før dere finner intervjutider</strong>
+					<p>
+						Be hver intervjuer gå grundig gjennom alle intervjudagene i Google Kalender på
+						ifinavet.no-kontoen. Marker alt som ikke passer som «Opptatt», også undervisning,
+						reisetid og pauser.
+					</p>
+					<p>
+						Hent og velg kalenderen for hver intervjuer nedenfor. Velg også timeplanen og private
+						kalendere hvis de er lagt til. Planleggeren regner tid som ikke er blokkert i de valgte
+						kalenderne som ledig.
+					</p>
 				</Callout>
 				<a
 					href="https://calendar.google.com/"
@@ -98,6 +112,7 @@ export function CalendarDialog({
 						{error}
 					</p>
 				)}
+				<output>{ready} intervjuere har valgt kalender. Det trengs minst to.</output>
 				{people.map((person) => {
 					const selection = calendars[person.id];
 					return (
@@ -110,7 +125,15 @@ export function CalendarDialog({
 								<h3 id={`calendar-person-${person.id}`} className="flex-1 font-medium">
 									{person.name}
 								</h3>
-								<Button
+								{!selection && (
+									<span className="text-muted-foreground text-sm">
+										{period.interviewers.find((member) => member.userId === person.id)
+											?.selectedCalendarIds.length ?? 0}{" "}
+										valgt
+									</span>
+								)}
+								<ActionButton
+									hint="Hent kalenderne som denne intervjueren kan dele."
 									variant="outline"
 									disabled={pending}
 									onClick={() => void refresh(person.id)}
@@ -118,7 +141,7 @@ export function CalendarDialog({
 								>
 									<RefreshCw />
 									Hent kalendere
-								</Button>
+								</ActionButton>
 							</div>
 							{selection && (
 								<SearchSelect
@@ -140,9 +163,13 @@ export function CalendarDialog({
 						</section>
 					);
 				})}
-				<Button disabled={pending} onClick={() => void persist()}>
+				<ActionButton
+					hint="Bruk de valgte kalenderne neste gang styret finner tider."
+					disabled={pending}
+					onClick={() => void persist()}
+				>
 					Lagre kalendere
-				</Button>
+				</ActionButton>
 			</DialogContent>
 		</Dialog>
 	);

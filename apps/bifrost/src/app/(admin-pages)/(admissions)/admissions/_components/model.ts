@@ -12,6 +12,14 @@ export type Interviewer = Overview["interviewers"][number];
 export type Interview = Doc<"admissionInterviews">;
 export type Settings = Doc<"admissionPeriods">;
 export type Decision = Candidate["decision"];
+export const mailSubjects = {
+	offer: "Tilbud",
+	rejection: "Avslag",
+	cancelled: "Avlysning",
+	interview_invite: "Intervju",
+	reminder_3d: "Påminnelse tre dager før",
+	reminder_1d: "Påminnelse dagen før",
+};
 export const offerLabels = {
 	none: "",
 	pending: "Venter på svar",
@@ -66,4 +74,47 @@ export function watchInterviewStarts(
 	}
 	schedule(renderedAt);
 	return () => clearTimeout(timer);
+}
+
+export function missingInterview(candidate: Candidate) {
+	if (candidate.interviewStatus === "cancelled")
+		return {
+			label: "Avlyst",
+			description: "Intervjuet er avlyst. Avtal ny tid med kandidaten først.",
+		};
+	if (!candidate.availability.length)
+		return {
+			label: "Mangler tilgjengelighet",
+			description: "Kandidaten har ikke oppgitt tilgjengelighet.",
+		};
+	return { label: "Ikke tildelt", description: "Kandidaten har ikke fått en intervjutid ennå." };
+}
+
+export function publicationLabel(
+	interview: { _id: string; revision: number; publishedAt?: number },
+	jobs: readonly { kind: string; interviewId?: string; revision?: number; state: string }[],
+) {
+	const job = jobs.find(
+		(row) =>
+			row.kind === "publish" &&
+			row.interviewId === interview._id &&
+			row.revision === interview.revision,
+	);
+	if (job) return job.state === "failed" ? "Utsending feilet" : "Sender invitasjon";
+	return interview.publishedAt === undefined ? "Utkast" : "Publisert";
+}
+
+export function decisionDelivery(
+	row: { _id: string; decisionRevision: number; decisionQueuedAt?: number },
+	jobs: readonly { kind: string; applicationId?: string; revision?: number; state: string }[],
+) {
+	if (row.decisionQueuedAt === undefined) return "draft";
+	const failed = jobs.some(
+		(job) =>
+			job.kind === "send_decision" &&
+			job.applicationId === row._id &&
+			job.revision === row.decisionRevision &&
+			job.state === "failed",
+	);
+	return failed ? "failed" : "queued";
 }

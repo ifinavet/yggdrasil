@@ -59,6 +59,9 @@ test.describe("full admission flow against fake Google and Slack", () => {
 		}
 
 		await page.getByRole("button", { name: "Godkjenn forslag", exact: true }).click();
+		const approval = page.getByRole("alertdialog", { name: "Sende intervjuinvitasjoner?" });
+		await expect(approval.locator("iframe")).toBeVisible();
+		await approval.getByRole("button", { name: "Send invitasjoner", exact: true }).click();
 		await expect(
 			page.getByText("Intervjuplanen er klar for utsending", { exact: true }),
 		).toBeVisible();
@@ -84,7 +87,10 @@ test.describe("full admission flow against fake Google and Slack", () => {
 	test("an accepted offer provisions the member account in Google Workspace", async ({ page }) => {
 		await resetAdmissions("decisions");
 		expect((await fakeDirectoryState()).google["developer@ifinavet.no"]).toBeUndefined();
-		expect(await internalMembers()).toHaveLength(0);
+		const existing = await internalMembers();
+		const isApplicant = (member: (typeof existing)[number]) =>
+			member.email === "developer@uio.no" || member.connections?.uioEmail === "developer@uio.no";
+		expect(existing.filter(isApplicant)).toHaveLength(0);
 
 		await page.goto(`${huginUrl}/admissions`);
 		await clearCookieNotice(page);
@@ -98,9 +104,14 @@ test.describe("full admission flow against fake Google and Slack", () => {
 			})
 			.toBeDefined();
 		await expect
-			.poll(async () => (await internalMembers())[0]?.connections, { timeout: 60_000 })
+			.poll(async () => (await internalMembers()).find(isApplicant)?.connections, {
+				timeout: 60_000,
+			})
 			.toMatchObject({ google: "created", uioEmail: "developer@uio.no", welcomeSent: true });
-		expect(await internalMembers()).toEqual([
+		const members = await internalMembers();
+		expect(members).toHaveLength(existing.length + 1);
+		expect(members.filter((member) => !isApplicant(member))).toEqual(existing);
+		expect(members.filter(isApplicant)).toEqual([
 			expect.objectContaining({ email: "developer@uio.no", group: "Web" }),
 		]);
 	});

@@ -56,6 +56,7 @@ test.describe("manual interview follow-up", () => {
 		await page.getByRole("button", { name: "Avlys intervju", exact: true }).click();
 		const confirmation = page.getByRole("alertdialog", { name: "Avlyse intervjuet?" });
 		await captureScreenshot(page, "board", "live-10-cancel-interview.png", confirmation);
+		await expect(confirmation.frameLocator("iframe").locator("body")).toContainText("avlyst");
 		await confirmation.getByRole("button", { name: "Bekreft avlysning" }).click();
 		await expect(confirmation).toBeHidden();
 		await expect.poll(async () => (await admissionsOverview())?.interviews.length).toBe(0);
@@ -92,6 +93,9 @@ test.describe("manual interview follow-up", () => {
 		await dialog.getByLabel("Tidspunkt").fill(`${day}T10:20`);
 		await captureScreenshot(page, "board", "live-11-move-interview.png", dialog);
 		await dialog.getByRole("button", { name: "Flytt intervju" }).click();
+		const review = page.getByRole("alertdialog", { name: "Sende endringen?" });
+		await expect(review.frameLocator("iframe").locator("body")).toContainText("10:20");
+		await review.getByRole("button", { name: "Lagre og send" }).click();
 		await expect(dialog).toBeHidden();
 		await expect
 			.poll(async () => (await admissionsOverview())?.interviews[0]?.startAt)

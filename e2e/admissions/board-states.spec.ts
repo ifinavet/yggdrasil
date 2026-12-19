@@ -8,7 +8,7 @@ test("unmatched candidates, day view, and abandoning a decision keep data unchan
 	await resetAdmissions("scheduled");
 	await page.goto(`${bifrostUrl}/admissions`);
 	await clearCookieNotice(page);
-	await page.getByRole("button", { name: "Vis kandidater", exact: true }).click();
+	await page.getByRole("button", { name: /^Mangler intervjutid/ }).click();
 	const unmatched = page.getByRole("dialog", { name: "Kandidater uten intervjutid" });
 	await expect(unmatched).toBeVisible();
 	await captureScreenshot(page, "board", "live-29-unmatched-candidates.png", unmatched);
@@ -27,7 +27,7 @@ test("unmatched candidates, day view, and abandoning a decision keep data unchan
 	await page.getByRole("combobox", { name: "Vedtak" }).click();
 	await page.getByRole("option", { name: "Tatt opp", exact: true }).click();
 	const offer = page.getByRole("dialog", { name: /^Tilbud til/ });
-	await expect(offer.getByRole("button", { name: "Lagre tilbud" })).toBeDisabled();
+	await expect(offer.getByRole("button", { name: "Lagre utkast" })).toBeDisabled();
 	await expect(offer.getByLabel("Navet-adresse")).toHaveValue("");
 	await captureScreenshot(page, "board", "live-32-incomplete-offer.png", offer);
 	await page.keyboard.press("Escape");

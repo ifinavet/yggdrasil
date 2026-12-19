@@ -62,3 +62,16 @@ it("does not notify after open-period cancellation when no invite was delivered"
 	expect(jobs).toHaveLength(1);
 	expect(jobs[0]?.notifyApplicant).toBe(false);
 });
+
+it("cleans up a late calendar insert after withdrawal cleanup already completed", async () => {
+	const { t, periodId, interviewId } = await cancelledInterviewFixture();
+	await t.run((ctx) => ctx.db.patch(interviewId, { status: "discarded" }));
+	const args = { periodId, interviewId, publishedRevision: 1 };
+	expect(
+		await t.mutation(internal.admissions.delivery.cancellation.queueStalePublishCleanup, args),
+	).toBe(true);
+	expect(await t.run((ctx) => ctx.db.get(interviewId))).toMatchObject({ status: "cancelled" });
+	expect(await t.run((ctx) => allOperations(ctx))).toMatchObject([
+		{ kind: "cancel_interview", withdrawal: true },
+	]);
+});
