@@ -9,7 +9,7 @@ import { getCurrentUserOrThrow } from "../auth/currentUser";
 import { EMAIL_DELIVERY_FAILURE_STATUSES } from "../lib/emailDelivery";
 import { MAX_INTERNAL_GROUPS } from "../users/organization/groups";
 import { listOperations } from "./delivery/workflow";
-import { acceptsApplications, MAX_APPLICATIONS } from "./rules";
+import { acceptsApplications, canWithdraw, MAX_APPLICATIONS } from "./rules";
 
 export function currentPeriod(ctx: QueryCtx) {
 	return ctx.db
@@ -44,6 +44,16 @@ export function scheduledInterviews(
 		.take(limit);
 }
 
+export async function applicationInterviews(
+	ctx: QueryCtx,
+	applicationIds: Id<"admissionApplications">[],
+) {
+	const interviews = await Promise.all(
+		applicationIds.map((id) => getOneFrom(ctx.db, "admissionInterviews", "by_applicationId", id)),
+	);
+	return interviews.filter((row) => row !== null);
+}
+
 async function applicantView(ctx: QueryCtx, application: Doc<"admissionApplications">) {
 	const interview = await getOneFrom(
 		ctx.db,
@@ -62,8 +72,13 @@ async function applicantView(ctx: QueryCtx, application: Doc<"admissionApplicati
 			"group",
 			"availability",
 		]),
+		canWithdraw: canWithdraw(application),
 		decision: application.decisionSentAt ? application.decision : "pending",
 		decisionSentAt: application.decisionSentAt,
+		offerGroup:
+			application.decisionSentAt && application.decision === "accepted"
+				? application.reviewedGroup
+				: undefined,
 		offerStatus: application.decisionSentAt ? application.offerStatus : "none",
 		offerDeadline: application.decisionSentAt ? application.offerDeadline : undefined,
 		interviewStatus:
@@ -150,7 +165,13 @@ export const adminOverview = query({
 			)
 		)
 			.flat()
-			.map(({ _id, kind, status, error }) => ({ _id, kind, status, error }));
+			.map(({ _id, applicationId, kind, status, error }) => ({
+				_id,
+				applicationId,
+				kind,
+				status,
+				error,
+			}));
 		if (period.status === "closing")
 			return {
 				period,
@@ -166,10 +187,10 @@ export const adminOverview = query({
 			.withIndex("by_name")
 			.take(MAX_INTERNAL_GROUPS);
 		const groupNames = new Map(groups.map((group) => [group._id, group.name]));
-		const allInterviews = await ctx.db
-			.query("admissionInterviews")
-			.withIndex("by_periodId_and_status", (q) => q.eq("periodId", period._id))
-			.take(MAX_APPLICATIONS);
+		const allInterviews = await applicationInterviews(
+			ctx,
+			applications.map((app) => app._id),
+		);
 		const byApplication = new Map(
 			allInterviews
 				.filter((row) => row.status !== "discarded")
@@ -193,6 +214,7 @@ export const adminOverview = query({
 					program: application.studentProfile?.studyProgram ?? "",
 					year: application.studentProfile?.year ?? 0,
 					image: user?.image ?? "",
+					email: user?.deleted ? undefined : user?.email,
 					interviewStatus: interview?.status ?? null,
 					interview: interview?.status === "scheduled" ? interview : null,
 				};
@@ -218,6 +240,41 @@ export const adminOverview = query({
 			interviewers,
 			jobs,
 			deliveryIssues: unresolvedDeliveries,
+		};
+	},
+});
+
+export const candidateProgress = query({
+	args: { applicationId: v.id("admissionApplications") },
+	handler: async (ctx, { applicationId }) => {
+		await requireRole(ctx, adminRoles);
+		const app = await ctx.db.get(applicationId);
+		if (!app || app.status !== "submitted") return null;
+		const period = await ctx.db.get(app.periodId);
+		if (!period || period.status === "closing") return null;
+		const messages = await ctx.db
+			.query("admissionDeliveries")
+			.withIndex("by_applicationId", (q) => q.eq("applicationId", applicationId))
+			.order("desc")
+			.take(20);
+		const account = app.onboardingStartedAt
+			? await ctx.db
+					.query("memberAccounts")
+					.withIndex("by_userId", (q) => q.eq("userId", app.userId))
+					.unique()
+			: null;
+		return {
+			messages: messages.map((message) =>
+				pick(message, ["_id", "_creationTime", "kind", "status", "error"]),
+			),
+			account:
+				account && account.workspaceEmail === app.reviewedWorkspaceEmail
+					? {
+							stage: account.stage,
+							welcomeSentAt: account.welcomeSentAt,
+							failed: Boolean(account.lastError),
+						}
+					: null,
 		};
 	},
 });

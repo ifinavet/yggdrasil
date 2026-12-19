@@ -213,6 +213,7 @@ it("generates and publishes ten interviews through the delivery actions", async 
 			start: { dateTime: new Date(interview.startAt).toISOString() },
 			end: { dateTime: new Date(interview.endAt).toISOString() },
 			location: interview.room,
+			description: expect.stringContaining("/admissions"),
 			extendedProperties: { shared: { navetAdmissionsInterviewId: interview._id } },
 		});
 		eventsPerApplication.set(

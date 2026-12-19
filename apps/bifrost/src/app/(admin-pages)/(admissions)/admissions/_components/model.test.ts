@@ -1,6 +1,12 @@
 import { closeCounts } from "@workspace/shared/admissions";
 import { describe, expect, it, vi } from "vitest";
-import { decisionLocked, firstSelectableDays, watchInterviewStarts } from "./model";
+import {
+	decisionDelivery,
+	decisionLocked,
+	firstSelectableDays,
+	publicationLabel,
+	watchInterviewStarts,
+} from "./model";
 
 const today = new Date(Date.UTC(2026, 9, 13, 22, 30));
 
@@ -59,4 +65,23 @@ it("refreshes the close warning at each interview start and stops when dismissed
 	} finally {
 		vi.useRealTimers();
 	}
+});
+
+it("distinguishes draft, pending and failed publication at the current revision", () => {
+	const interview = { _id: "i", revision: 2 };
+	const job = { kind: "publish", interviewId: "i", revision: 2, state: "inProgress" };
+	expect(publicationLabel(interview, [])).toBe("Utkast");
+	expect(publicationLabel(interview, [job])).toBe("Sender invitasjon");
+	expect(publicationLabel(interview, [{ ...job, state: "failed" }])).toBe("Utsending feilet");
+	expect(publicationLabel(interview, [{ ...job, revision: 1 }])).toBe("Utkast");
+	expect(publicationLabel({ ...interview, publishedAt: 1 }, [])).toBe("Publisert");
+});
+
+it("shows failed decision delivery only until its retry starts", () => {
+	const row = { _id: "a", decisionRevision: 2, decisionQueuedAt: 1 };
+	const job = { kind: "send_decision", applicationId: "a", revision: 2, state: "failed" };
+	expect(decisionDelivery(row, [job])).toBe("failed");
+	expect(decisionDelivery(row, [{ ...job, state: "inProgress" }])).toBe("queued");
+	expect(decisionDelivery(row, [{ ...job, revision: 1 }])).toBe("queued");
+	expect(decisionDelivery({ ...row, decisionQueuedAt: undefined }, [])).toBe("draft");
 });

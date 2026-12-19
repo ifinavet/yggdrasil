@@ -2,9 +2,15 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
-import { ADMISSION_PERIOD_TIMES, closeCounts, isPrivateDraft } from "@workspace/shared/admissions";
+import {
+	ADMISSION_PERIOD_TIMES,
+	closeCounts,
+	isPrivateDraft,
+	unansweredOffer,
+} from "@workspace/shared/admissions";
 import { formatOsloDate, osloDateTimeToEpoch } from "@workspace/shared/time";
-import { Button } from "@workspace/ui/components/button";
+import { ActionButton } from "@workspace/ui/components/action-button";
+
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
 import { DatePicker } from "@workspace/ui/components/date-picker";
@@ -186,6 +192,7 @@ export function SettingsDialog({
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent
+				closeLabel="Lukk"
 				className="max-h-[90dvh] overflow-y-auto sm:max-w-xl"
 				aria-describedby={undefined}
 			>
@@ -335,9 +342,17 @@ export function SettingsDialog({
 						}
 					>
 						{(disabled) => (
-							<Button type="submit" disabled={disabled}>
+							<ActionButton
+								hint={
+									period
+										? "Lagre endringene for dette opptaket."
+										: "Opprett opptaket med valgte datoer og innstillinger."
+								}
+								type="submit"
+								disabled={disabled}
+							>
 								{period ? "Lagre innstillinger" : "Start opptak"}
-							</Button>
+							</ActionButton>
 						)}
 					</form.Subscribe>
 				</form>
@@ -349,15 +364,17 @@ export function SettingsDialog({
 								overview.jobs.some((job) => job.kind === "publish" && job.interviewId === row._id),
 							),
 						) && (
-							<Button
+							<ActionButton
+								hint="Les hva som skjer før du fjerner alle upubliserte utkast."
 								type="button"
 								variant="outline"
 								onClick={() => setDraftRevision(period.revision)}
 							>
 								Fjern utkast
-							</Button>
+							</ActionButton>
 						)}
 						<ConfirmDialog
+							confirmHint="Fjern private utkast. Publiserte intervjuer beholdes."
 							open={draftRevision !== undefined}
 							onOpenChange={(next) => {
 								if (!next) setDraftRevision(undefined);
@@ -378,15 +395,24 @@ export function SettingsDialog({
 							}
 						/>
 
-						<Button type="button" variant="destructive" onClick={() => setCloseOpen(true)}>
+						<ActionButton
+							hint="Kontroller uavklarte saker før du bekrefter permanent sletting av søknadene."
+							type="button"
+							variant="destructive"
+							onClick={() => setCloseOpen(true)}
+						>
 							Avslutt opptaket
-						</Button>
+						</ActionButton>
 						<CloseDialog
 							key={JSON.stringify(counts)}
 							open={closeOpen}
 							onOpenChange={setCloseOpen}
 							periodId={period._id}
 							counts={counts}
+							unanswered={overview.candidates.filter(unansweredOffer)}
+							cancellations={overview.candidates.filter(
+								({ interview }) => interview?.publishedAt !== undefined && interview.startAt > now,
+							)}
 							onClosed={() => {
 								onOpenChange(false);
 								onClosed?.();

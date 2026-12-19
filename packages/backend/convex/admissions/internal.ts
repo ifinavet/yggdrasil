@@ -1,4 +1,4 @@
-import { awaitingInterview } from "@workspace/shared/admissions";
+import { awaitingInterview, defaultOfferDeadline } from "@workspace/shared/admissions";
 import { admissionsChannelNames, SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
@@ -10,6 +10,8 @@ import { enqueueSystemMessage } from "../iam/notifications";
 import { isEmailDeliveryFailure } from "../lib/emailDelivery";
 import { type Operation, startDelivery } from "./delivery/workflow";
 import { beginClose, finishClose, purgeBatch as purgeRecordsBatch } from "./lifecycle";
+import { notifyApplicationDeadline } from "./notices";
+import { currentPeriod } from "./queries";
 import { operationValidator } from "./schema";
 
 async function currentResources(ctx: Parameters<typeof requireRole>[0], job: Operation) {
@@ -35,7 +37,9 @@ async function currentResources(ctx: Parameters<typeof requireRole>[0], job: Ope
 		sync_channel: period.status !== "closing",
 		cancel_interview: interview?.status === "cancelled" && interview.revision === job.revision,
 		delivery_failure:
-			delivery?.periodId === job.periodId && isEmailDeliveryFailure(delivery.status),
+			delivery?.periodId === job.periodId &&
+			isEmailDeliveryFailure(delivery.status) &&
+			job.idempotencyKey === `delivery-failure:${delivery._id}:${delivery.status}`,
 		publish:
 			scheduled &&
 			application?.status === "submitted" &&
@@ -55,14 +59,15 @@ function exhaustedResource(
 	interview: Doc<"admissionInterviews"> | null,
 ) {
 	if (job.kind === "cancel_interview" || job.kind === "publish") {
-		if (interview?.calendarEventId) return `Google Calendar event ${interview.calendarEventId}`;
-		return `Google Calendar interview ${job.interviewId ?? "unknown"}; search shared metadata navetAdmissionsInterviewId=${job.interviewId ?? "unknown"} and navetAdmissionsPeriodId=${job.periodId}`;
+		if (interview?.calendarEventId)
+			return `Hendelse i Google Kalender ${interview.calendarEventId}`;
+		return `Intervju i Google Kalender ${job.interviewId ?? "ukjent"}. Søk i delte metadata etter navetAdmissionsInterviewId=${job.interviewId ?? "ukjent"} og navetAdmissionsPeriodId=${job.periodId}`;
 	}
 	if (job.kind === "send_decision" || job.kind === "remind_3d" || job.kind === "remind_1d")
-		return `Email delivery ${job.idempotencyKey}`;
-	if (!period) return `Slack channel owned by admissions:${job.periodId}`;
+		return `E-post ${job.idempotencyKey}`;
+	if (!period) return `Slack-kanal eid av admissions:${job.periodId}`;
 	const { name, fallbackName } = admissionsChannelNames(period.applicationStartAt, period._id);
-	return `Slack channel ${name} or ${fallbackName}, owner admissions:${period._id}`;
+	return `Slack-kanal ${name} eller ${fallbackName}, eier admissions:${period._id}`;
 }
 
 export const deliveryContext = internalQuery({
@@ -129,6 +134,12 @@ export const completeDelivery = internalMutation({
 		if (!resources) return { stale: true };
 		if (job.kind === "publish" && resources.interview)
 			await completePublication(ctx, resources.interview, calendarEventId, calendarOwnerId);
+		if (job.kind === "cancel_interview" && job.withdrawal && resources.interview)
+			await ctx.db.patch(resources.interview._id, {
+				status: "discarded",
+				calendarEventId: undefined,
+				calendarOwnerId: undefined,
+			});
 		if (job.kind === "send_decision" && resources.application)
 			await completeDecision(ctx, resources.application, resources.period);
 		return { stale: false };
@@ -143,7 +154,7 @@ export const reportFailure = internalMutation({
 		const { period, interview } = resources;
 		await enqueueSystemMessage(ctx, {
 			channel: SYSTEM_ALERTS_CHANNEL,
-			text: `Admissions integration retry limit reached. Period: ${period?.title ?? job.periodId} (${job.periodId}). Job: ${job.kind}. Resource: ${exhaustedResource(job, period, interview)}. Check provider status and complete cleanup manually if needed.`,
+			text: `Opptaket trenger oppfølging. Alle forsøk er brukt opp for ${period?.title ?? job.periodId} (${job.periodId}). ${exhaustedResource(job, period, interview)}. Sjekk status i Bifrost og fullfør oppryddingen manuelt ved behov.`,
 			clientMsgId: `admissions-integration-exhausted:${job.idempotencyKey}`,
 		});
 	},
@@ -193,6 +204,13 @@ export const purgeBatch = internalMutation({
 	},
 });
 
+export const notifyDeadline = internalMutation({
+	args: {},
+	handler: async (ctx) => {
+		const period = await currentPeriod(ctx);
+		if (period) await notifyApplicationDeadline(ctx, period);
+	},
+});
 export const closeExpiredPeriod = internalMutation({
 	args: { periodId: v.id("admissionPeriods") },
 	handler: async (ctx, { periodId }) => {
@@ -270,12 +288,13 @@ async function completeDecision(
 	let offerDeadline: number | undefined;
 	let offerStatus: Doc<"admissionApplications">["offerStatus"] = "none";
 	if (application.decision === "accepted") {
-		offerDeadline = Math.min(currentPeriod.retentionAt, decisionSentAt + 7 * 86400000);
+		offerDeadline =
+			application.offerDeadline ?? defaultOfferDeadline(decisionSentAt, currentPeriod.retentionAt);
 		offerStatus = offerDeadline <= decisionSentAt ? "expired" : "pending";
 	}
 	await ctx.db.patch(application._id, {
 		decisionQueuedAt: undefined,
-		decisionSentAt,
+		decisionSentAt: offerStatus === "expired" ? undefined : decisionSentAt,
 		offerStatus,
 		offerDeadline,
 		revision: application.revision + 1,
@@ -286,3 +305,43 @@ async function completeDecision(
 			decisionRevision: application.decisionRevision,
 		});
 }
+
+export const previewContext = internalQuery({
+	args: { applicationId: v.id("admissionApplications"), expectedRevision: v.number() },
+	handler: async (ctx, { applicationId, expectedRevision }) => {
+		const admin = await requireRole(ctx, adminRoles);
+		const application = await ctx.db.get(applicationId);
+		if (application?.status !== "submitted" || application.revision !== expectedRevision)
+			throw new ConvexError("Søknaden er endret. Kontroller mottakeren på nytt.");
+		const period = await ctx.db.get(application.periodId);
+		if (!period || period.status === "closing") throw new ConvexError("Opptaket er stengt.");
+		const applicant = await ctx.db.get(application.userId);
+		if (!applicant || applicant.deleted || !applicant.email)
+			throw new ConvexError("Søkeren mangler e-postadresse.");
+		const interview = await ctx.db
+			.query("admissionInterviews")
+			.withIndex("by_applicationId", (q) => q.eq("applicationId", applicationId))
+			.unique();
+		return {
+			adminEmail: admin.email,
+			recipient: applicant.email,
+			applicantName: `${applicant.firstName} ${applicant.lastName}`.trim(),
+			periodTitle: period.title,
+			application: {
+				decision: application.decision,
+				reviewedWorkspaceEmail: application.reviewedWorkspaceEmail,
+				reviewedGroup: application.reviewedGroup,
+				offerDeadline:
+					application.offerDeadline ??
+					defaultOfferDeadline(
+						application.decisionAt ?? application._creationTime,
+						period.retentionAt,
+					),
+			},
+			interview:
+				interview?.status === "scheduled"
+					? { startAt: interview.startAt, endAt: interview.endAt, room: interview.room }
+					: null,
+		};
+	},
+});

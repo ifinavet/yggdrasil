@@ -1,9 +1,15 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { roomUrl } from "@workspace/shared/admissions";
+import {
+	IFI_ADDRESS,
+	IFI_MAP_URL,
+	interviewCalendarUrl,
+	roomUrl,
+} from "@workspace/shared/admissions";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
-import { Button } from "@workspace/ui/components/button";
+import { ActionButton } from "@workspace/ui/components/action-button";
+
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation } from "convex/react";
@@ -20,6 +26,9 @@ export function ApplicationStatus({
 	period: Period;
 	applicationWindowClosed: boolean;
 }>) {
+	const withdraw = useMutation(api.admissions.mutations.withdrawApplication);
+	const [withdrawing, setWithdrawing] = useState(false);
+	const [reopening, setReopening] = useState(false);
 	const reopen = useMutation(api.admissions.mutations.reopenApplication);
 	const cancelInterview = useMutation(api.admissions.mutations.cancelInterview);
 	const respondToOffer = useMutation(api.admissions.mutations.respondToOffer);
@@ -69,25 +78,42 @@ export function ApplicationStatus({
 			);
 		if (application.offerStatus === "pending")
 			return (
-				<ApplicationNotice title="Du har fått tilbud om plass">
-					<p>Gi beskjed om du takker ja eller nei til tilbudet.</p>
+				<ApplicationNotice title="Du har fått tilbud om plass i Navet!">
+					<p>
+						Gratulerer! 🎉 Vi har lyst til å ha deg med
+						{application.offerGroup ? ` i ${application.offerGroup}` : " på laget"}. Vi håper du
+						takker ja!
+					</p>
 					{application.offerDeadline && (
 						<p>Svarfrist: {formatOsloDate(application.offerDeadline, DATE_PATTERNS.dateTime)}.</p>
 					)}
 					<div className="flex flex-wrap gap-3">
-						<Button disabled={busy} onClick={() => setConfirmation("accept")}>
+						<ActionButton
+							hint="Se hva som skjer når du takker ja, og bekreft svaret."
+							disabled={busy}
+							onClick={() => setConfirmation("accept")}
+						>
 							Takk ja
-						</Button>
-						<Button variant="outline" disabled={busy} onClick={() => setConfirmation("decline")}>
+						</ActionButton>
+						<ActionButton
+							hint="Du får bekrefte før du gir fra deg plassen."
+							variant="outline"
+							disabled={busy}
+							onClick={() => setConfirmation("decline")}
+						>
 							Takk nei
-						</Button>
+						</ActionButton>
 					</div>
 				</ApplicationNotice>
 			);
 		if (application.offerStatus === "accepted")
 			return (
 				<ApplicationNotice title="Du har takket ja til plassen">
-					<p>Navet har mottatt svaret ditt.</p>
+					<p>
+						Vi er veldig glade for å ha deg med i Navet. Du har plassen din i foreningen så lenge du
+						vil 💙
+					</p>
+					<p>Du får en e-post med informasjon om Navet-kontoen din når den er klar.</p>
 				</ApplicationNotice>
 			);
 		if (application.offerStatus === "declined")
@@ -104,8 +130,14 @@ export function ApplicationStatus({
 			);
 		if (application.interview)
 			return (
-				<ApplicationNotice title="Intervjuet ditt">
+				<ApplicationNotice title="Intervjutiden er bekreftet">
 					<p>{formatOsloDate(application.interview.startAt, DATE_PATTERNS.dateTime)}</p>
+					<p>
+						Institutt for informatikk (IFI),{" "}
+						<a className="underline" href={IFI_MAP_URL} target="_blank" rel="noreferrer">
+							{IFI_ADDRESS}
+						</a>
+					</p>
 					<p>
 						Møterom:{" "}
 						<a
@@ -117,9 +149,25 @@ export function ApplicationStatus({
 							{application.interview.room}
 						</a>
 					</p>
-					<Button variant="outline" disabled={busy} onClick={() => setConfirmation("cancel")}>
+					<p>
+						Har du allerede fått invitasjonen i kalenderen, trenger du ikke legge den til på nytt.
+					</p>
+					<ActionButton
+						hint="Åpne Google Kalender med tid, sted og lenke til søknaden. Velg Lagre der."
+						asChild
+					>
+						<a href={interviewCalendarUrl(application.interview)} target="_blank" rel="noreferrer">
+							Legg til i Google Kalender
+						</a>
+					</ActionButton>
+					<ActionButton
+						hint="Du får bekrefte før intervjuet avlyses. Søknaden blir stående."
+						variant="outline"
+						disabled={busy}
+						onClick={() => setConfirmation("cancel")}
+					>
 						Avlys intervjuet
-					</Button>
+					</ActionButton>
 				</ApplicationNotice>
 			);
 		if (application.interviewStatus === "cancelled")
@@ -131,10 +179,15 @@ export function ApplicationStatus({
 		return (
 			<ApplicationNotice title="Søknaden din er sendt">
 				<p>Søknaden din er lagret.</p>
-				{period.interviewStartAt > 0 && !applicationWindowClosed && !application.decisionSentAt && (
-					<Button variant="outline" disabled={busy} onClick={() => void onReopen()}>
+				{application.canWithdraw && !applicationWindowClosed && !application.interviewStatus && (
+					<ActionButton
+						hint="Se hva som skjer før du gjør søknaden om til et utkast."
+						variant="outline"
+						disabled={busy}
+						onClick={() => setReopening(true)}
+					>
 						Rediger søknaden
-					</Button>
+					</ActionButton>
 				)}
 			</ApplicationNotice>
 		);
@@ -144,8 +197,62 @@ export function ApplicationStatus({
 	return (
 		<>
 			{renderStatus()}
+			<ConfirmDialog
+				open={reopening}
+				onOpenChange={setReopening}
+				title="Åpne søknaden for endring?"
+				description="Søknaden blir et utkast og er ikke lenger med i opptaket. Du må sende inn på nytt før fristen for å bli vurdert."
+				confirmLabel="Gjør om til utkast"
+				confirmHint="Fjern søknaden fra vurdering frem til du sender den inn igjen."
+				cancelLabel="Behold innsendt søknad"
+				error={message}
+				onConfirm={onReopen}
+			/>
+			{application.canWithdraw && (
+				<div className="mx-auto max-w-xl pb-12">
+					<ActionButton
+						hint="Les hva som skjer og bekreft før du trekker søknaden."
+						variant="outline"
+						onClick={() => setWithdrawing(true)}
+						disabled={busy}
+					>
+						Trekk søknaden
+					</ActionButton>
+					<ConfirmDialog
+						confirmHint="Trekk søknaden og avlys et eventuelt intervju."
+						open={withdrawing}
+						onOpenChange={setWithdrawing}
+						title="Trekke søknaden?"
+						description={
+							applicationWindowClosed
+								? "Du blir tatt ut av opptaket og et eventuelt intervju blir avlyst. Søknadsfristen er ute, så du kan ikke søke på nytt."
+								: "Du blir tatt ut av opptaket og et eventuelt intervju blir avlyst. Du kan søke på nytt før søknadsfristen."
+						}
+						destructive
+						confirmLabel="Ja, trekk søknaden"
+						cancelLabel="Behold søknaden"
+						error={message}
+						onConfirm={() =>
+							run(
+								() =>
+									withdraw({
+										applicationId: application._id,
+										expectedRevision: application.revision,
+									}),
+								undefined,
+								"Kunne ikke trekke søknaden.",
+							)
+						}
+					/>
+				</div>
+			)}
 			{message && confirmation === null && <p role="alert">{message}</p>}
 			<ConfirmDialog
+				confirmHint={
+					cancel
+						? "Avlys bare intervjuet. Søknaden blir stående."
+						: `Registrer at du takker ${verb} til plassen.`
+				}
 				open={confirmation !== null}
 				onOpenChange={(open) => {
 					if (!open) setConfirmation(null);
@@ -153,7 +260,7 @@ export function ApplicationStatus({
 				title={cancel ? "Avlyse intervjuet?" : `Takke ${verb} til plassen?`}
 				description={
 					cancel
-						? "Intervjutiden blir avlyst når du bekrefter. Du får ikke automatisk en ny intervjutid hvis du avlyser."
+						? "Intervjutiden blir avlyst når du bekrefter. Søknaden din blir stående. Du får ikke automatisk en ny intervjutid hvis du avlyser."
 						: `Når du bekrefter, registrerer vi at du takker ${verb}.`
 				}
 				confirmLabel={cancel ? "Ja, avlys intervjuet" : `Bekreft at jeg takker ${verb}`}
@@ -171,8 +278,8 @@ export function ApplicationNotice({
 }: Readonly<{ title: string; children: React.ReactNode }>) {
 	return (
 		<section className="mx-auto max-w-xl py-16">
-			<Check className="mb-4 size-7 text-primary" aria-hidden />
-			<h1 className="font-semibold text-3xl tracking-tight">{title}</h1>
+			<Check className="text-primary mb-4 size-7" aria-hidden />
+			<h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
 			<div className="mt-4 flex flex-col items-start gap-3 text-base leading-relaxed">
 				{children}
 			</div>

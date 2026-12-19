@@ -38,6 +38,7 @@ it("draft room changes remain private", async () => {
 		periodId,
 		expectedRevision: 1,
 		applicationIds: [applicationId, draft],
+		recipientIds: [applicationId],
 		room: "Java",
 	});
 	const overview = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
@@ -220,4 +221,22 @@ it("deliveryContext: rejected interviewee", async () => {
 	expect(await delivery()).not.toBeNull();
 	await t.run((ctx) => ctx.db.patch(applicationId, { decision: "rejected", decisionSentAt: now }));
 	expect(await delivery()).toBeNull();
+});
+
+it("assignRooms: new recipient after preview", async () => {
+	const { adminClient, periodId, applicationId, draft, t, now } = await mixedSchedule();
+	const overview = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
+	const interview = overview?.interviews.find((row) => row.applicationId === draft);
+	if (!interview) throw new Error("Missing draft");
+	await t.run((ctx) => ctx.db.patch(interview._id, { publishedAt: now }));
+	await expect(
+		adminClient.mutation(api.admissions.board.assignRooms, {
+			periodId,
+			expectedRevision: 1,
+			applicationIds: [applicationId, draft],
+			room: "Java",
+			recipientIds: [applicationId],
+		}),
+	).rejects.toThrow("Mottakerlisten");
+	expect((await t.run((ctx) => ctx.db.get(interview._id)))?.room).toBe("Beta");
 });

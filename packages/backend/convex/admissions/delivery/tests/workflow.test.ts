@@ -71,7 +71,7 @@ it("alerts after exhausted retries and retains recovery until the deletion deadl
 	if (!period) throw new Error("Failed cleanup must remain retryable");
 	const alerts = await t.run((ctx) => ctx.db.query("slackSystemDeliveries").collect());
 	expect(alerts).toHaveLength(1);
-	expect(alerts[0]?.text).toContain("Admissions integration retry limit reached");
+	expect(alerts[0]?.text).toContain("Opptaket trenger oppfølging");
 	vi.setSystemTime(period.retentionAt);
 	await t.mutation(internal.admissions.internal.closeExpiredPeriod, { periodId });
 	expect(await t.run((ctx) => ctx.db.get(periodId))).toMatchObject({

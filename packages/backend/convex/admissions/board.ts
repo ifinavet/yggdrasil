@@ -190,6 +190,7 @@ export const assignRooms = mutation({
 		periodId: v.id("admissionPeriods"),
 		expectedRevision: v.number(),
 		applicationIds: v.array(v.id("admissionApplications")),
+		recipientIds: v.optional(v.array(v.id("admissionApplications"))),
 		room: v.string(),
 	},
 	handler: async (ctx, args) => {
@@ -213,6 +214,14 @@ export const assignRooms = mutation({
 		const changed = interviews.filter(
 			(row) => selected.has(row.applicationId) && row.room !== room,
 		);
+		const reviewed = new Set(args.recipientIds);
+		const recipients = changed.filter((row) => row.publishedAt !== undefined);
+		if (
+			reviewed.size !== recipients.length ||
+			recipients.some((row) => !reviewed.has(row.applicationId))
+		) {
+			throw new ConvexError("Mottakerlisten er endret. Se gjennom romendringen på nytt.");
+		}
 		if (!changed.length) return;
 		const publishing = await activePublishInterviewIds(ctx, period._id);
 		if (changed.some((row) => publishing.has(row._id)))

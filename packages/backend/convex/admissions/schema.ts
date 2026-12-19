@@ -32,6 +32,7 @@ export const operationValidator = v.object({
 	idempotencyKey: v.string(),
 	dueAt: v.number(),
 	refillEligible: v.optional(v.boolean()),
+	withdrawal: v.optional(v.boolean()),
 	notifyApplicant: v.optional(v.boolean()),
 	rescheduled: v.optional(v.boolean()),
 	roomChangedOnly: v.optional(v.boolean()),
@@ -46,6 +47,9 @@ const roundSnapshot = v.object({
 export const admissionsSchema = {
 	admissionPeriods: defineTable({
 		deletedAt: v.optional(v.number()),
+		closeSummary: v.optional(
+			v.object({ accepted: v.number(), ready: v.number(), unanswered: v.number() }),
+		),
 		title: v.string(),
 		applicationStartAt: v.number(),
 		applicationEndAt: v.number(),
@@ -110,6 +114,7 @@ export const admissionsSchema = {
 		onboardingStartedAt: v.optional(v.number()),
 	})
 		.index("by_periodId_and_userId", ["periodId", "userId"])
+		.index("by_periodId_and_reviewedWorkspaceEmail", ["periodId", "reviewedWorkspaceEmail"])
 		.index("by_userId_and_status", ["userId", "status"])
 		.index("by_periodId_and_status", ["periodId", "status"])
 		.index("by_group", ["group"])
@@ -157,9 +162,12 @@ export const admissionsSchema = {
 		idempotencyKey: v.string(),
 		emailId: v.string(),
 		status: literalUnion(EMAIL_DELIVERY_STATUSES),
+		nextCheckAt: v.optional(v.number()),
 		error: v.optional(v.string()),
 	})
 		.index("by_emailId", ["emailId"])
+		.index("by_status_and_nextCheckAt", ["status", "nextCheckAt"])
+		.index("by_applicationId", ["applicationId"])
 		.index("by_periodId", ["periodId"])
 		.index("by_periodId_and_status", ["periodId", "status"])
 		.index("by_idempotencyKey", ["idempotencyKey"]),
