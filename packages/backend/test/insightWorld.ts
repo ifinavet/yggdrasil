@@ -1,5 +1,4 @@
 import { vi } from "vitest";
-import { api } from "../convex/_generated/api";
 import type { Doc, Id } from "../convex/_generated/dataModel";
 import type { RegistrationChange } from "../convex/engagement/schema";
 import {
@@ -297,56 +296,6 @@ export async function buildWorld() {
 }
 
 export type World = Awaited<ReturnType<typeof buildWorld>>;
-
-export async function insightOutputs(world: World) {
-	const { intern, alpha, beta } = world;
-	const arg = { now: NOW };
-	return {
-		semester: await intern.query(api.engagement.queries.semester, arg),
-		pastAutumn: await intern.query(api.engagement.queries.past, {
-			...arg,
-			semester: "høst",
-			year: 2026,
-		}),
-		pastSpring: await intern.query(api.engagement.queries.past, {
-			...arg,
-			semester: "vår",
-			year: 2026,
-		}),
-		pastOld: await intern.query(api.engagement.queries.past, {
-			...arg,
-			semester: "vår",
-			year: 2025,
-		}),
-		historyAlpha: await intern.query(api.engagement.companies.history, {
-			...arg,
-			companyId: alpha,
-		}),
-		historyBeta: await intern.query(api.engagement.companies.history, { ...arg, companyId: beta }),
-		detailAlpha: await intern.query(api.engagement.companies.detail, {
-			...arg,
-			companyId: alpha,
-			semester: "høst",
-			year: 2026,
-		}),
-		detailBeta: await intern.query(api.engagement.companies.detail, {
-			...arg,
-			companyId: beta,
-			semester: "høst",
-			year: 2026,
-		}),
-		list: await intern.query(api.engagement.companies.list, {
-			...arg,
-			semester: "høst",
-			year: 2026,
-		}),
-		foods: await intern.query(api.engagement.companies.foods, {
-			...arg,
-			semester: "høst",
-			year: 2026,
-		}),
-	};
-}
 
 export function normalised(world: World, value: unknown) {
 	const names = new Map<string, string>();

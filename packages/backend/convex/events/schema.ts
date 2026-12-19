@@ -2,7 +2,7 @@ import { ORGANIZER_ROLES, REGISTRATION_STATUSES } from "@workspace/shared/consta
 import { FOOD_ITEMS } from "@workspace/shared/events/food";
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
-import { oneOf } from "../lib/validators";
+import { literalUnion } from "../lib/validators";
 import { soldProductFields } from "../products/schema";
 import { REMINDER_KINDS } from "./reminders/schedule";
 
@@ -58,7 +58,7 @@ export const eventsSchema = {
 		.index("by_hostingCompany_and_eventStart", ["hostingCompany", "eventStart"]),
 	eventFieldChanges: defineTable({
 		eventId: v.id("events"),
-		field: oneOf(TRACKED_EVENT_FIELDS),
+		field: literalUnion(TRACKED_EVENT_FIELDS),
 		before: v.number(),
 		after: v.number(),
 		changedAt: v.number(),
@@ -74,7 +74,7 @@ export const eventsSchema = {
 	foodItems: defineTable({
 		name: v.string(),
 		nameKey: v.string(),
-		slug: v.optional(oneOf(FOOD_ITEMS)),
+		slug: v.optional(literalUnion(FOOD_ITEMS)),
 	})
 		.index("by_slug", ["slug"])
 		.index("by_nameKey", ["nameKey"]),
@@ -107,7 +107,7 @@ export const eventsSchema = {
 
 	eventReminders: defineTable({
 		eventId: v.id("events"),
-		kind: oneOf(REMINDER_KINDS),
+		kind: literalUnion(REMINDER_KINDS),
 		queuedAt: v.number(),
 		approvedBy: v.optional(v.id("users")),
 	}).index("by_eventId_and_kind", ["eventId", "kind"]),
@@ -120,7 +120,7 @@ export const eventsSchema = {
 	eventReminderDeliveries: defineTable({
 		eventStart: v.number(),
 		eventId: v.id("events"),
-		kind: oneOf(REMINDER_KINDS),
+		kind: literalUnion(REMINDER_KINDS),
 		userId: v.id("users"),
 		emailId: v.string(),
 		sent: v.boolean(),

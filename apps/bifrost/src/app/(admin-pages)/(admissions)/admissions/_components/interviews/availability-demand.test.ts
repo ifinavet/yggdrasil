@@ -83,3 +83,21 @@ it("finds a full interview directly after a blocked time or the notice cutoff", 
 		mostRequestedTime(settings, [available], at("09:10") - MIN_INTERVIEW_NOTICE_MS)?.startAt,
 	).toBe(at("09:10"));
 });
+
+it("mostRequestedTime: weekend interview", () => {
+	const saturday = "2026-12-26";
+	const startAt = osloDateTimeToEpoch(saturday, "09:00");
+	const period = {
+		...settings,
+		interviewStartAt: startAt,
+		interviewEndAt: osloDateTimeToEpoch(saturday, "15:00"),
+	};
+	const candidate = {
+		interviewStatus: null,
+		availability: [{ day: saturday, start: 540, end: 600 }],
+	};
+	expect(mostRequestedTime(period, [candidate], startAt - MIN_INTERVIEW_NOTICE_MS)).toEqual({
+		startAt,
+		candidates: [candidate],
+	});
+});

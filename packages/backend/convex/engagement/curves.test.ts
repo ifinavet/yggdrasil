@@ -9,7 +9,7 @@ import {
 } from "../../test/fixtures";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
-import { CURVE_BACKFILL_STALE_MS, curveOf, refreshEventCurve } from "./curves";
+import { CURVE_BACKFILL_STALE_MS, loadCurve, refreshEventCurve } from "./curves";
 import { logRegistrationChange } from "./log";
 
 const OPENS = Date.UTC(2026, 1, 1, 10);
@@ -56,12 +56,12 @@ describe("refreshEventCurve", () => {
 
 		const computed = await t.run(async (ctx) => {
 			const event = await ctx.db.get(eventId);
-			return event && (await curveOf(ctx, event));
+			return event && (await loadCurve(ctx, event));
 		});
 		await refresh(t, eventId, AFTER);
 		const stored = await t.run(async (ctx) => {
 			const event = await ctx.db.get(eventId);
-			return event && (await curveOf(ctx, event));
+			return event && (await loadCurve(ctx, event));
 		});
 
 		expect(await storedCurves(t)).toHaveLength(1);
@@ -77,7 +77,7 @@ describe("refreshEventCurve", () => {
 
 		const curve = await t.run(async (ctx) => {
 			const event = await ctx.db.get(eventId);
-			return event && (await curveOf(ctx, event));
+			return event && (await loadCurve(ctx, event));
 		});
 
 		expect(curve?.limit).toBe(4);
@@ -126,9 +126,12 @@ describe("backfillCurves", () => {
 	it("restarts a run that stopped without finishing", async () => {
 		const { t, companyId } = await setup();
 		await pastEventWithSeats(t, companyId, 3);
-		await t.run((ctx) => ctx.db.insert("curveBackfill", { done: false }));
+		const started = await t.run(async (ctx) => {
+			const id = await ctx.db.insert("curveBackfill", { done: false });
+			return (await ctx.db.get(id))?._creationTime ?? 0;
+		});
 		vi.useFakeTimers({ toFake: ["Date"] });
-		vi.setSystemTime(Date.now() + CURVE_BACKFILL_STALE_MS + 1);
+		vi.setSystemTime(started + CURVE_BACKFILL_STALE_MS + 1);
 
 		const result = await t.mutation(internal.engagement.curves.backfillCurves, {});
 

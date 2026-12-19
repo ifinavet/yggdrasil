@@ -15,8 +15,8 @@ import {
 } from "../../iam/googleCalendar";
 import { postSlackNotice } from "../../iam/slack";
 import { trackedEmail } from "../../lib/trackedEmail";
-import { oneOf } from "../../lib/validators";
-import { validateRoom } from "../rules";
+import { literalUnion } from "../../lib/validators";
+import { requireInterviewNotice, validateRoom } from "../rules";
 import { operationValidator } from "../schema";
 import { renderMessage, when } from "./mail";
 import {
@@ -147,6 +147,7 @@ async function publish(ctx: ActionCtx, claimed: DeliveryContext) {
 	const { period, application, interview, applicant, job } = claimed;
 	if (!application || !interview || !applicant || interview.status !== "scheduled")
 		throw new Error("Intervjuet finnes ikke lenger eller er avlyst.");
+	if (!job.rescheduled) requireInterviewNotice(interview.startAt);
 	const contacts = interviewContacts(claimed);
 	const config = googleConfig();
 	await Promise.all(
@@ -373,7 +374,7 @@ export const preview = action({
 	args: {
 		applicationId: v.id("admissionApplications"),
 		expectedRevision: v.number(),
-		kind: oneOf(["decision", "welcome", "invite", "room", "move", "reminder", "cancel"]),
+		kind: literalUnion(["decision", "welcome", "invite", "room", "move", "reminder", "cancel"]),
 		room: v.optional(v.string()),
 		startAt: v.optional(v.number()),
 		test: v.optional(v.boolean()),

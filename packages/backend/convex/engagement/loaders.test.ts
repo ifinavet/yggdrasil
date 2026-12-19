@@ -21,7 +21,7 @@ describe("studentDirectory", () => {
 				year: 1,
 				degree: "Bachelor",
 			});
-			return await directory.studentsOf([{ userId }, { userId }]);
+			return await directory.findStudents([{ userId }, { userId }]);
 		});
 		expect(found.map((student) => student.name)).toEqual(["Sen Student", "Sen Student"]);
 	});
@@ -32,15 +32,15 @@ describe("studentLookup", () => {
 		const world = await buildWorld();
 		await world.t.run(async (ctx) => {
 			const query = vi.spyOn(ctx.db, "query");
-			const studentsOf = studentLookup(ctx, NOW);
+			const findStudents = studentLookup(ctx, NOW);
 			expect(query).not.toHaveBeenCalled();
 			const userId = world.u.u1;
 			const missing = world.u.u13;
 			if (!userId || !missing) throw new Error("Missing fixture users");
-			const first = await studentsOf([{ userId }, { userId: missing }, { userId }]);
+			const first = await findStudents([{ userId }, { userId: missing }, { userId }]);
 			expect(first.map((student) => student.userId)).toEqual([userId, userId]);
 			expect(query).toHaveBeenCalledTimes(2);
-			expect(await studentsOf([{ userId }, { userId: missing }])).toEqual([first[0]]);
+			expect(await findStudents([{ userId }, { userId: missing }])).toEqual([first[0]]);
 			expect(query).toHaveBeenCalledTimes(2);
 			query.mockRestore();
 		});
@@ -70,7 +70,7 @@ describe("studentDirectory population", () => {
 				degree: "Bachelor",
 			});
 			const directory = await studentDirectory(ctx, NOW);
-			const old = await directory.studentsOf([{ userId }]);
+			const old = await directory.findStudents([{ userId }]);
 			return {
 				names: directory.population.map((student) => student.name),
 				old: old.length,
@@ -115,11 +115,11 @@ describe("organizerRoleLoader", () => {
 				userId,
 				role: "medhjelper",
 			});
-			const roleOf = organizerRoleLoader(ctx, userId);
+			const loadRole = organizerRoleLoader(ctx, userId);
 			return await Promise.all([
-				roleOf(world.events.a1),
-				roleOf(world.events.a2),
-				roleOf(world.events.b1),
+				loadRole(world.events.a1),
+				loadRole(world.events.a2),
+				loadRole(world.events.b1),
 			]);
 		});
 		expect(roles).toEqual(["hovedansvarlig", "medhjelper", null]);

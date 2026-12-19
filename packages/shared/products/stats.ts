@@ -76,25 +76,25 @@ export type SoldListing = SemesterRef & {
 	guessed: boolean;
 };
 
-export function jobListingSales(
+type ListingProduct = {
+	productId: string;
+	productName: string;
+	category: ProductCategory;
+	volumeTiers: readonly VolumeTier[];
+};
+
+export function datedListingSales(
 	listings: readonly SoldListing[],
-	product: {
-		productId: string;
-		productName: string;
-		category: ProductCategory;
-		volumeTiers: readonly VolumeTier[];
-	},
+	product: ListingProduct,
 ): Sale[] {
-	const byCompanyAndSemester = new Map<string, Sale>();
-	for (const listing of listings) {
-		const key = `${listing.companyId}:${semesterKey(listing)}`;
-		const sale = byCompanyAndSemester.get(key);
-		if (sale) {
-			sale.quantity += 1;
-			sale.soldAt = Math.max(sale.soldAt, listing.soldAt);
-			sale.guessed ||= listing.guessed;
-		} else {
-			byCompanyAndSemester.set(key, {
+	const soldBefore = new Map<string, number>();
+	return [...listings]
+		.sort((a, b) => a.soldAt - b.soldAt)
+		.map((listing) => {
+			const key = `${listing.companyId}:${semesterKey(listing)}`;
+			const sold = soldBefore.get(key) ?? 0;
+			soldBefore.set(key, sold + 1);
+			return {
 				semester: listing.semester,
 				year: listing.year,
 				productId: product.productId,
@@ -104,16 +104,29 @@ export function jobListingSales(
 				companyName: listing.companyName,
 				excluded: listing.excluded,
 				quantity: 1,
-				revenueOre: 0,
+				revenueOre:
+					tierTotalOre(product.volumeTiers, sold + 1) - tierTotalOre(product.volumeTiers, sold),
 				guessed: listing.guessed,
 				soldAt: listing.soldAt,
-			});
+			};
+		});
+}
+
+export function jobListingSales(listings: readonly SoldListing[], product: ListingProduct): Sale[] {
+	const byCompanyAndSemester = new Map<string, Sale>();
+	for (const sale of datedListingSales(listings, product)) {
+		const key = `${sale.companyId}:${semesterKey(sale)}`;
+		const total = byCompanyAndSemester.get(key);
+		if (!total) {
+			byCompanyAndSemester.set(key, sale);
+			continue;
 		}
+		total.quantity += 1;
+		total.revenueOre += sale.revenueOre;
+		total.soldAt = sale.soldAt;
+		total.guessed ||= sale.guessed;
 	}
-	return [...byCompanyAndSemester.values()].map((sale) => ({
-		...sale,
-		revenueOre: tierTotalOre(product.volumeTiers, sale.quantity),
-	}));
+	return [...byCompanyAndSemester.values()];
 }
 
 export function countedSales(sales: readonly Sale[]): Sale[] {

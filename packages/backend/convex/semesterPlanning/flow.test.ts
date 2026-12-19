@@ -5,10 +5,10 @@ import {
 	activityFor,
 	applicationById,
 	asUser,
+	getProductId,
 	grantRole,
 	insertInternal,
 	insertUser,
-	productIdOf,
 	refusalMessageFrom,
 	setup,
 } from "../../test/fixtures";
@@ -59,7 +59,7 @@ describe("the whole journey", () => {
 			form: {
 				orgNumber: VALID_ORG_NUMBER,
 				contact: { name: "Ingrid Solberg", email: "ingrid@fjordkode.no", phone: "+47 412 34 567" },
-				productId: await productIdOf(t, "regularEvent"),
+				productId: await getProductId(t, "regularEvent"),
 				minStudents: 25,
 				maxStudents: 40,
 				description: "Presentasjon og kodeoppgave.",

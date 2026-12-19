@@ -26,7 +26,7 @@ async function internal(
 	return { ...user, internalId };
 }
 
-async function rightsOf(t: TestBackend, user: TestUser) {
+async function fetchRights(t: TestBackend, user: TestUser) {
 	return await asUser(t, user).query(access.myRights, {});
 }
 
@@ -61,14 +61,14 @@ describe("semester plan access", () => {
 		);
 
 		for (const user of [leader, superAdmin, personal]) {
-			expect(await rightsOf(t, user)).toEqual({ canPlan: true, canManageAccess: true });
+			expect(await fetchRights(t, user)).toEqual({ canPlan: true, canManageAccess: true });
 		}
 		await expect(tryToPlan(t, leader)).resolves.toBeDefined();
 		const roleless = await insertUser(t, "uten-rolle@ifinavet.no");
 		await insertInternal(t, roleless._id, "Intern");
 
 		for (const user of [editor, admin, roleless]) {
-			expect(await rightsOf(t, user)).toEqual({ canPlan: false, canManageAccess: false });
+			expect(await fetchRights(t, user)).toEqual({ canPlan: false, canManageAccess: false });
 			expect(await refusalMessageFrom(tryToPlan(t, user))).toContain("Unauthorized");
 		}
 	});
@@ -79,14 +79,14 @@ describe("semester plan access", () => {
 		const member = await internal(t, "kari@ifinavet.no", "Bedrift");
 
 		await asUser(t, leader).mutation(access.setPlanners, { internalIds: [member.internalId] });
-		expect(await rightsOf(t, member)).toEqual({ canPlan: true, canManageAccess: false });
+		expect(await fetchRights(t, member)).toEqual({ canPlan: true, canManageAccess: false });
 		await expect(tryToPlan(t, member)).resolves.toBeDefined();
 		expect(
 			await refusalMessageFrom(asUser(t, member).mutation(access.setPlanners, { internalIds: [] })),
 		).toContain("Unauthorized");
 
 		await asUser(t, leader).mutation(access.setPlanners, { internalIds: [] });
-		expect(await rightsOf(t, member)).toEqual({ canPlan: false, canManageAccess: false });
+		expect(await fetchRights(t, member)).toEqual({ canPlan: false, canManageAccess: false });
 	});
 
 	it("lets only a super-admin move someone into or out of the board", async () => {
@@ -119,6 +119,6 @@ describe("semester plan access", () => {
 
 		await asUser(t, admin).mutation(updateInternal, { id: admin.internalId, group: "Bedrift" });
 		await asUser(t, superAdmin).mutation(updateInternal, { id: admin.internalId, group: "Styret" });
-		expect(await rightsOf(t, admin)).toEqual({ canPlan: true, canManageAccess: true });
+		expect(await fetchRights(t, admin)).toEqual({ canPlan: true, canManageAccess: true });
 	});
 });

@@ -37,7 +37,7 @@ test("a new applicant can follow the invitation at phone width", async ({ page }
 	await expect(page).toHaveURL(huginUrl + "/admissions");
 	await clearCookieNotice(page);
 	await expect(
-		page.getByText("Kun styret i Navet ser innholdet i søknaden din.", { exact: true }),
+		page.getByText("Bare administratorer i Navet kan lese søknaden din.", { exact: true }),
 	).toBeVisible();
 	await expect(page.getByText(/de som behandler/)).toHaveCount(0);
 	await expect(page.getByText(/konfidensielt/)).toBeVisible();
