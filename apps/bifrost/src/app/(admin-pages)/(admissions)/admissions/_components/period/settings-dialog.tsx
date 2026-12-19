@@ -2,7 +2,12 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
-import { ADMISSION_PERIOD_TIMES, closeCounts, isPrivateDraft } from "@workspace/shared/admissions";
+import {
+	ADMISSION_PERIOD_TIMES,
+	closeCounts,
+	isPrivateDraft,
+	unansweredOffer,
+} from "@workspace/shared/admissions";
 import { formatOsloDate, osloDateTimeToEpoch } from "@workspace/shared/time";
 import { ActionButton } from "@workspace/ui/components/action-button";
 
@@ -187,6 +192,7 @@ export function SettingsDialog({
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent
+				closeLabel="Lukk"
 				className="max-h-[90dvh] overflow-y-auto sm:max-w-xl"
 				aria-describedby={undefined}
 			>
@@ -403,6 +409,7 @@ export function SettingsDialog({
 							onOpenChange={setCloseOpen}
 							periodId={period._id}
 							counts={counts}
+							unanswered={overview.candidates.filter(unansweredOffer)}
 							cancellations={overview.candidates.filter(
 								({ interview }) => interview?.publishedAt !== undefined && interview.startAt > now,
 							)}

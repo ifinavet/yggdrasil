@@ -138,6 +138,11 @@ test("keeps board controls in the viewport and shows interviewer photos in both 
 			{ width: 1440, height: 1000 },
 		);
 	}
+	const radius = await page
+		.getByRole("button", { name: "Innstillinger", exact: true })
+		.evaluate((button) => getComputedStyle(button).borderRadius);
+	await expect(page.locator(".admissions-day-title").first()).toHaveCSS("border-radius", radius);
+	await expect(page.locator(".admissions-interview").first()).toHaveCSS("border-radius", radius);
 	await page.locator(".admissions-interview").first().click();
 	const candidate = page.getByRole("dialog");
 	await expect(candidate.locator(".admissions-profile-layout")).toHaveCSS("display", "grid");
@@ -146,10 +151,13 @@ test("keeps board controls in the viewport and shows interviewer photos in both 
 	if (!profile || !interview) throw new Error("Candidate profile has no visible layout");
 	expect(interview.x).toBeGreaterThan(profile.x + profile.width);
 	await captureScreenshot(page, "board", "live-19-candidate.png", candidate);
-	await candidate.getByRole("button", { name: "Close", exact: true }).click();
+	await candidate.getByRole("button", { name: "Lukk", exact: true }).click();
 	await page.getByRole("button", { name: "Utvelgelse", exact: true }).click();
 	const board = page.locator(".admissions-board");
 	await expect(board).toHaveCSS("display", "grid");
+	await expect(
+		board.locator(".admissions-candidate").first().getByRole("button").first(),
+	).toHaveCSS("border-radius", radius);
 	const lanes = page.locator(".admissions-lane");
 	await expect(lanes).toHaveCount(4);
 	const firstLane = await lanes.nth(0).boundingBox();

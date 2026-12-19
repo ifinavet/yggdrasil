@@ -18,7 +18,7 @@ import { Textarea } from "@workspace/ui/components/textarea";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation } from "convex/react";
 import { CalendarDays, ExternalLink, Mail, MapPin } from "lucide-react";
-import { Fragment, useEffect, useReducer, useState } from "react";
+import { Fragment, useEffect, useReducer, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Availability } from "../interviews/availability";
 import { CancelInterviewDialog } from "../interviews/cancel-interview-dialog";
@@ -26,6 +26,7 @@ import { InterviewDialog } from "../interviews/interview-dialog";
 import {
 	type Candidate,
 	type Decision,
+	type decisionDelivery,
 	decisionLabels,
 	decisionLocked,
 	decisions,
@@ -49,6 +50,7 @@ export function CandidateDialog({
 	busy,
 	onSaveRoom,
 	onSendReply,
+	delivery,
 }: Readonly<{
 	candidate: Candidate;
 	settings: Settings;
@@ -59,7 +61,19 @@ export function CandidateDialog({
 	busy: boolean;
 	onSaveRoom: (room: string) => void;
 	onSendReply: () => void;
+	delivery: ReturnType<typeof decisionDelivery>;
 }>) {
+	const reviewButton = useRef<HTMLButtonElement>(null);
+	useEffect(() => {
+		if (candidate.decision === "accepted" && delivery === "draft")
+			reviewButton.current?.scrollIntoView({ block: "nearest" });
+	}, [
+		candidate.decision,
+		candidate.reviewedWorkspaceEmail,
+		candidate.offerDeadline,
+		candidate.reviewedGroupId,
+		delivery,
+	]);
 	const [noteEdit, setNoteEdit] = useState<{ original: string; text: string }>();
 	const savedNote = candidate.notes ?? "";
 	const noteDraft = noteEdit?.text ?? savedNote;
@@ -82,16 +96,45 @@ export function CandidateDialog({
 		<Fragment>
 			<Dialog open onOpenChange={(open) => !open && onClose()}>
 				<DialogContent
+					closeLabel="Lukk"
 					className="admissions-candidate-dialog max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto p-6 wrap-anywhere sm:max-w-5xl sm:p-8"
 					aria-describedby={undefined}
 				>
 					<DialogHeader>
 						<DialogTitle className="text-left text-2xl">{candidate.name}</DialogTitle>
 					</DialogHeader>
+					{candidate.decision === "accepted" &&
+						candidate.offerStatus !== "expired" &&
+						!candidate.decisionSentAt && (
+							<Callout
+								tone="info"
+								action={
+									delivery === "draft" && (
+										<ActionButton
+											type="button"
+											ref={reviewButton}
+											className="h-auto max-w-full whitespace-normal"
+											hint="Forhåndsvis tilbudet til denne søkeren og bekreft før utsending."
+											disabled={busy || savingNotes}
+											onClick={onSendReply}
+										>
+											<Mail />
+											Se gjennom og send tilbud
+										</ActionButton>
+									)
+								}
+							>
+								{delivery === "failed"
+									? "Tilbudet kunne ikke sendes. Lukk søknaden og velg «Prøv igjen» i oversikten."
+									: delivery === "queued"
+										? "Tilbudet er lagt i kø for utsending."
+										: "Utkast lagret. Ingen e-post er sendt. Du kan også sende flere svar samlet fra oversikten."}
+							</Callout>
+						)}
 					<div className="admissions-profile-meta mb-4 flex flex-wrap gap-x-6 gap-y-2 text-base">
 						<span>{candidate.program}</span>
 						<span>{candidate.year}. år</span>
-						<span>{candidate.group}</span>
+						<span>Ønsket arbeidsgruppe: {candidate.group}</span>
 					</div>
 					<div className="admissions-profile admissions-profile-layout grid grid-cols-1 gap-8 text-base leading-relaxed md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] [&_a]:inline-flex [&_a]:items-center [&_a]:gap-1.5 [&_a]:underline [&_h3]:mb-3 [&_h3]:flex [&_h3]:items-center [&_h3]:gap-2 [&_h3]:font-semibold [&_label]:flex [&_label]:flex-col [&_label]:items-start [&_label]:gap-3 [&_p]:max-w-prose [&_p]:wrap-anywhere [&_p]:whitespace-pre-wrap">
 						<div className="admissions-profile-main flex min-w-0 flex-col gap-8">
@@ -322,18 +365,7 @@ export function CandidateDialog({
 										Rediger tilbud
 									</ActionButton>
 								)}
-								{candidate.decision === "accepted" &&
-									candidate.offerStatus !== "expired" &&
-									!candidate.decisionSentAt && (
-										<ActionButton
-											hint="Se gjennom tilbudet til denne søkeren før utsending."
-											disabled={busy || savingNotes || Boolean(candidate.decisionQueuedAt)}
-											onClick={onSendReply}
-										>
-											<Mail />
-											{candidate.decisionQueuedAt ? "Tilbudet sendes" : "Send tilbud"}
-										</ActionButton>
-									)}
+
 								{candidate.offerStatus !== "none" && <p>{offerLabels[candidate.offerStatus]}</p>}
 								<CandidateProgress candidate={candidate} />
 							</div>

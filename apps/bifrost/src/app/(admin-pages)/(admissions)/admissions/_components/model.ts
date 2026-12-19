@@ -12,6 +12,14 @@ export type Interviewer = Overview["interviewers"][number];
 export type Interview = Doc<"admissionInterviews">;
 export type Settings = Doc<"admissionPeriods">;
 export type Decision = Candidate["decision"];
+export const mailSubjects = {
+	offer: "Tilbud",
+	rejection: "Avslag",
+	cancelled: "Avlysning",
+	interview_invite: "Intervju",
+	reminder_3d: "Påminnelse tre dager før",
+	reminder_1d: "Påminnelse dagen før",
+};
 export const offerLabels = {
 	none: "",
 	pending: "Venter på svar",
@@ -94,4 +102,19 @@ export function publicationLabel(
 	);
 	if (job) return job.state === "failed" ? "Utsending feilet" : "Sender invitasjon";
 	return interview.publishedAt === undefined ? "Utkast" : "Publisert";
+}
+
+export function decisionDelivery(
+	row: { _id: string; decisionRevision: number; decisionQueuedAt?: number },
+	jobs: readonly { kind: string; applicationId?: string; revision?: number; state: string }[],
+) {
+	if (row.decisionQueuedAt === undefined) return "draft";
+	const failed = jobs.some(
+		(job) =>
+			job.kind === "send_decision" &&
+			job.applicationId === row._id &&
+			job.revision === row.decisionRevision &&
+			job.state === "failed",
+	);
+	return failed ? "failed" : "queued";
 }

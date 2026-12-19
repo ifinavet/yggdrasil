@@ -1,6 +1,7 @@
 import { closeCounts } from "@workspace/shared/admissions";
 import { describe, expect, it, vi } from "vitest";
 import {
+	decisionDelivery,
 	decisionLocked,
 	firstSelectableDays,
 	publicationLabel,
@@ -74,4 +75,13 @@ it("distinguishes draft, pending and failed publication at the current revision"
 	expect(publicationLabel(interview, [{ ...job, state: "failed" }])).toBe("Utsending feilet");
 	expect(publicationLabel(interview, [{ ...job, revision: 1 }])).toBe("Utkast");
 	expect(publicationLabel({ ...interview, publishedAt: 1 }, [])).toBe("Publisert");
+});
+
+it("shows failed decision delivery only until its retry starts", () => {
+	const row = { _id: "a", decisionRevision: 2, decisionQueuedAt: 1 };
+	const job = { kind: "send_decision", applicationId: "a", revision: 2, state: "failed" };
+	expect(decisionDelivery(row, [job])).toBe("failed");
+	expect(decisionDelivery(row, [{ ...job, state: "inProgress" }])).toBe("queued");
+	expect(decisionDelivery(row, [{ ...job, revision: 1 }])).toBe("queued");
+	expect(decisionDelivery({ ...row, decisionQueuedAt: undefined }, [])).toBe("draft");
 });

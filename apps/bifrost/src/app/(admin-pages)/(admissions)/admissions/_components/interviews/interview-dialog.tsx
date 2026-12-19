@@ -110,7 +110,11 @@ export function InterviewDialog({
 				if (!open) onClose();
 			}}
 		>
-			<DialogContent aria-describedby={undefined} className="max-h-[90dvh] overflow-y-auto">
+			<DialogContent
+				closeLabel="Lukk"
+				aria-describedby={undefined}
+				className="max-h-[90dvh] overflow-y-auto"
+			>
 				<DialogHeader>
 					<DialogTitle>{existing ? "Flytt intervju" : "Sett intervjutid"}</DialogTitle>
 				</DialogHeader>
@@ -181,25 +185,27 @@ export function InterviewDialog({
 					<form.Subscribe selector={(state) => needsConfirmation(state.values.start)}>
 						{(required) =>
 							required && (
-								<p className="text-sm font-medium">
-									Avtal tiden med søkeren før du lagrer. Tiden er utenfor oppgitt tilgjengelighet
-									eller intervjuet er avlyst.
-								</p>
+								<>
+									<p className="text-sm font-medium">
+										Avtal tiden med søkeren før du lagrer. Tiden er utenfor oppgitt tilgjengelighet
+										eller intervjuet er avlyst.
+									</p>
+									<form.Field name="confirmed">
+										{(field) => (
+											<label htmlFor="manual-confirmed" className="flex items-start gap-3 text-sm">
+												<Checkbox
+													id="manual-confirmed"
+													checked={field.state.value}
+													onCheckedChange={(checked) => field.handleChange(checked === true)}
+												/>
+												<span>Søkeren har bekreftet denne tiden utenfor skjemaet</span>
+											</label>
+										)}
+									</form.Field>
+								</>
 							)
 						}
 					</form.Subscribe>
-					<form.Field name="confirmed">
-						{(field) => (
-							<label htmlFor="manual-confirmed" className="flex items-start gap-3 text-sm">
-								<Checkbox
-									id="manual-confirmed"
-									checked={field.state.value}
-									onCheckedChange={(checked) => field.handleChange(checked === true)}
-								/>
-								<span>Søkeren har bekreftet denne tiden utenfor skjemaet</span>
-							</label>
-						)}
-					</form.Field>
 					<form.Subscribe
 						selector={(state) => ({
 							submitting: state.isSubmitting,

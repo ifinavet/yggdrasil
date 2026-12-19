@@ -72,30 +72,33 @@ function slotsForRooms(rooms: readonly string[], window: AvailabilityWindow, dur
 	}));
 }
 
+export function nextInterviewStart(settings: SchedulingSettings, day: string, earliest: number) {
+	let start = Math.max(settings.dayStart, earliest);
+	while (start + settings.duration + settings.buffer <= settings.dayEnd) {
+		const window = { day, start, end: start + settings.duration + settings.buffer };
+		const pause = settings.breaks.find((entry) => overlaps(entry, window));
+		if (pause) start = pause.end;
+		else if (settings.lunch && overlapsLunch(window)) start = LUNCH_END_MINUTE;
+		else return start;
+	}
+}
+
 export function makeSchedulingSlots(settings: SchedulingSettings, days: readonly string[]) {
 	const slots: SchedulingSlot[] = [];
 	const rooms = [settings.room, ...(settings.additionalRooms ?? [])];
 	for (const day of days) {
-		let start = settings.dayStart;
+		let earliest = settings.dayStart;
 		let consecutive = 0;
-		while (start + settings.duration + settings.buffer <= settings.dayEnd) {
+		while (true) {
+			const start = nextInterviewStart(settings, day, earliest);
+			if (start === undefined) break;
+			if (start !== earliest) consecutive = 0;
 			const end = start + settings.duration + settings.buffer;
-			const pause = settings.breaks.find((entry) => overlaps(entry, { day, start, end }));
-			if (pause) {
-				start = pause.end;
-				consecutive = 0;
-				continue;
-			}
-			if (settings.lunch && overlapsLunch({ day, start, end })) {
-				start = LUNCH_END_MINUTE;
-				consecutive = 0;
-				continue;
-			}
 			slots.push(...slotsForRooms(rooms, { day, start, end }, settings.duration));
-			start = end;
+			earliest = end;
 			consecutive++;
 			if (consecutive === settings.breakEvery) {
-				start += settings.breakMinutes;
+				earliest += settings.breakMinutes;
 				consecutive = 0;
 			}
 		}

@@ -145,3 +145,42 @@ it("expires a delayed offer before delivery and allows the board to correct it",
 		mail.mockRestore();
 	}
 });
+
+it("provisions one unassigned member without silently choosing an applicant preference", async () => {
+	const { adminClient, applicantClient, t, applicationId, periodId, offer } = await offerFixture();
+	await t.run((ctx) => ctx.db.patch(applicationId, { group: offer.reviewedGroupId }));
+	await adminClient.mutation(decide, { ...offer, reviewedGroupId: undefined });
+	const app = await t.run((ctx) => ctx.db.get(applicationId));
+	expect(app?.reviewedGroup).toBeUndefined();
+	expect(app?.reviewedGroupId).toBeUndefined();
+	const preview = await adminClient.action(api.admissions.delivery.actions.preview, {
+		applicationId,
+		expectedRevision: 2,
+		kind: "decision",
+	});
+	expect(preview.html).toContain("plass i Navet.");
+	expect(preview.html).not.toContain("Navet i Navet");
+	await adminClient.mutation(send, { applicationId, expectedRevision: 2 });
+	await finishOperation(t, `decision:${applicationId}:1`);
+	const sent = await t.run((ctx) => ctx.db.get(applicationId));
+	if (!sent) throw new Error("Missing offer");
+	const args = { periodId, expectedRevision: sent.revision, accept: true };
+	await applicantClient.mutation(api.admissions.mutations.respondToOffer, args);
+	await applicantClient.mutation(api.admissions.mutations.respondToOffer, args);
+	const accounts = await t.run((ctx) => ctx.db.query("memberAccounts").collect());
+	expect(accounts).toHaveLength(1);
+	expect(accounts[0]).toMatchObject({
+		workspaceEmail: offer.reviewedWorkspaceEmail,
+		group: "",
+		stage: "active",
+	});
+	expect(await t.run((ctx) => ctx.db.query("internals").first())).toMatchObject({
+		userId: sent.userId,
+		group: "",
+	});
+});
+it("rejects stale group IDs even when the field is optional", async () => {
+	const { adminClient, t, offer } = await offerFixture();
+	await t.run((ctx) => ctx.db.delete(offer.reviewedGroupId));
+	await expect(adminClient.mutation(decide, offer)).rejects.toThrow("arbeidsgruppen");
+});

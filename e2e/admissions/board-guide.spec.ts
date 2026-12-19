@@ -77,7 +77,7 @@ test.describe("admissions guide", () => {
 		const dialog = page.getByRole("dialog", { name: "Kalendere" });
 		await expect(dialog).toBeVisible();
 		await expect(calendars).toBeHidden();
-		await dialog.getByRole("button", { name: "Close" }).click();
+		await dialog.getByRole("button", { name: "Lukk" }).click();
 		await expect(hint(page, /Lager et forslag til intervjuplan/)).toBeVisible();
 	});
 

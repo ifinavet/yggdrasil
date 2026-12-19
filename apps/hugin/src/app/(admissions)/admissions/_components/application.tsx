@@ -1,7 +1,7 @@
 "use client";
 import { api } from "@workspace/backend/convex/api";
 import { midgardUrl } from "@workspace/shared/constants/hugin-url";
-import { OSLO_TIME_ZONE } from "@workspace/shared/time";
+import { nextTermAfter, osloToday } from "@workspace/shared/time";
 import { ActionButton } from "@workspace/ui/components/action-button";
 
 import { useQuery } from "convex/react";
@@ -67,14 +67,12 @@ export default function AdmissionsApplication() {
 			</ApplicationNotice>
 		);
 	if (!context || (!context.isOpen && application?.status !== "submitted")) {
-		const month = Number(
-			new Intl.DateTimeFormat("en", { month: "numeric", timeZone: OSLO_TIME_ZONE }).format(now),
-		);
+		const { term } = nextTermAfter(osloToday(now));
 		return (
 			<ApplicationNotice title="Søknadsperioden er avsluttet">
 				<p>
 					Søknadsperioden for dette semesteret er ferdig. Neste opptak åpner i starten av{" "}
-					{month < 7 ? "høstsemesteret" : "vårsemesteret"}.
+					{term === "autumn" ? "høstsemesteret" : "vårsemesteret"}.
 				</p>
 			</ApplicationNotice>
 		);
