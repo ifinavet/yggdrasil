@@ -22,13 +22,16 @@ describe("register", () => {
 		]);
 	});
 
-	it("stores the company's name and trimmed email", async () => {
+	it("company history", async () => {
 		const { t } = await setup();
 
 		await t.mutation(register, { companyName: " Fjordkode AS ", email: " ingrid@fjordkode.no " });
 
 		const stored = await t.run((ctx) => ctx.db.query("companyInterests").collect());
-		expect(stored.map(({ companyName, email }) => ({ companyName, email }))).toEqual([
+		expect(stored).toHaveLength(1);
+		expect(stored[0]).toMatchObject({ companyName: "Fjordkode AS" });
+		expect(stored[0]).not.toHaveProperty("email");
+		expect(await scheduledEmails(t)).toEqual([
 			{ companyName: "Fjordkode AS", email: "ingrid@fjordkode.no" },
 		]);
 	});

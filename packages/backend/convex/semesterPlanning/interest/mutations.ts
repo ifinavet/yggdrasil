@@ -4,19 +4,6 @@ import { internal } from "../../_generated/api";
 import { mutation } from "../../_generated/server";
 import { rateLimiter } from "../rateLimits";
 
-/**
- * «Gi oss beskjed» on Hugin while no semester takes applications: emails Navet at
- * bedrift@ifinavet.no that a company wants to know when applications open. Public and
- * unauthenticated, so it checks the answers again and rate limits per email address. The answers are also
- * stored in `companyInterests`.
- *
- * @param {string} companyName - The company's name.
- * @param {string} email - Where Navet can reach the company.
- * @param {string} [website] - A hidden honeypot field; bots fill it in, people don't.
- *
- * @throws - A Norwegian error when the answers are not valid, or too many have been sent.
- * @returns {null} - Always null.
- */
 export const register = mutation({
 	args: { companyName: v.string(), email: v.string(), website: v.optional(v.string()) },
 	returns: v.null(),
@@ -39,7 +26,7 @@ export const register = mutation({
 			);
 		}
 
-		await ctx.db.insert("companyInterests", parsed.data);
+		await ctx.db.insert("companyInterests", { companyName: parsed.data.companyName });
 		await ctx.scheduler.runAfter(
 			0,
 			internal.semesterPlanning.interest.emails.sendInterestEmail,

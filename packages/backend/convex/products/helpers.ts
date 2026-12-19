@@ -5,6 +5,7 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { ProductFieldChange } from "./schema";
 
 export const MAX_PRODUCTS = 100;
+export const MAX_PRODUCT_CHANGES = 50;
 
 const TRACKED_FIELDS = [
 	"name",

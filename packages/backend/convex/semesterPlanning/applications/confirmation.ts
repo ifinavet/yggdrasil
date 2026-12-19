@@ -26,7 +26,7 @@ import {
 	validEmailToken,
 } from "../../lib/emailConfirmation";
 import { hashLinkToken } from "../../lib/tokens";
-import { getProductOrThrow } from "../../products/helpers";
+import { getProductOrThrow, MAX_PRODUCT_CHANGES } from "../../products/helpers";
 import { logApplicationActivity } from "../applicationLifecycle";
 import { CONSENT_VERSION, FORM_VERSION } from "../rules";
 import { applicationForm, brregSnapshotAtSubmission, venue, wantsToUseEscape } from "../schema";
@@ -306,6 +306,27 @@ export const confirm = mutation({
 	},
 });
 
+async function submissionPrice(ctx: QueryCtx, productId: Id<"products">, submittedAt: number) {
+	for (const order of ["desc", "asc"] as const) {
+		const rows = await ctx.db
+			.query("productChanges")
+			.withIndex("by_productId", (q) => {
+				const product = q.eq("productId", productId);
+				return order === "desc"
+					? product.lte("_creationTime", submittedAt)
+					: product.gt("_creationTime", submittedAt);
+			})
+			.order(order)
+			.take(MAX_PRODUCT_CHANGES);
+		for (const row of rows) {
+			const price = row.changes.find(({ field }) => field === "unitPriceOre");
+			if (!price) continue;
+			const value = order === "desc" ? price.after : price.before;
+			return value === undefined ? undefined : Number(value);
+		}
+	}
+}
+
 /**
  * Saves a confirmed application, records it in the history, alerts Navet in Slack and adds it to
  * the Google Sheet copy.
@@ -317,7 +338,8 @@ async function receiveApplication(
 ): Promise<Id<"companyApplications">> {
 	const { consent: _consent, billing, ...answers } = pending.form;
 	const product = await getProductOrThrow(ctx, answers.productId);
-	const productPriceOre = pending.productPriceOre ?? product.unitPriceOre;
+	const productPriceOre =
+		pending.productPriceOre ?? (await submissionPrice(ctx, product._id, pending.submittedAt));
 	const applicationId = await ctx.db.insert("companyApplications", {
 		...answers,
 		semesterId: pending.semesterId,

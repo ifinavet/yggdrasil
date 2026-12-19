@@ -284,7 +284,6 @@ export const semesterPlanningSchema = {
 
 	companyInterests: defineTable({
 		companyName: v.string(),
-		email: v.string(),
 	}),
 
 	/** One emailed link per send; a resend adds a row. Only the token's hash is stored. */
