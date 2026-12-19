@@ -1,9 +1,9 @@
 import { PRODUCT_CATEGORIES } from "@workspace/shared/products";
 import { defineTable } from "convex/server";
 import { type Infer, v } from "convex/values";
-import { oneOf } from "../lib/validators";
+import { literalUnion } from "../lib/validators";
 
-export const productCategory = oneOf(PRODUCT_CATEGORIES);
+export const productCategory = literalUnion(PRODUCT_CATEGORIES);
 
 export const volumeTier = v.object({
 	quantity: v.number(),

@@ -3,13 +3,13 @@ import { DAY_MS, eventPlanningAt } from "@workspace/shared/time";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
+	getProductId,
 	grantRole,
 	insertEvent,
 	insertFoodItem,
 	insertOrganizer,
 	insertUser,
 	present,
-	productIdOf,
 	setup,
 } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
@@ -37,7 +37,7 @@ async function fixture() {
 		...initial.initial,
 		contactName: "Bedrift",
 		contactEmail: "contact@example.com",
-		productId: await productIdOf(t, "regularEvent"),
+		productId: await getProductId(t, "regularEvent"),
 		answers: {
 			...initial.initial.answers,
 			title: "Bli kjent med oss",
@@ -148,7 +148,7 @@ describe("company event planning", () => {
 	it("keeps a requested package change for review without increasing the agreed capacity", async () => {
 		const f = await invited();
 		const before = await f.t.run((ctx) => ctx.db.get(f.eventId));
-		const requestedProductId = await productIdOf(f.t, "largeEvent");
+		const requestedProductId = await getProductId(f.t, "largeEvent");
 		const input = {
 			token: f.token,
 			submissionId: crypto.randomUUID(),

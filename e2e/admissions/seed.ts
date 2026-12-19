@@ -7,7 +7,7 @@ import {
 } from "@workspace/shared/admissions";
 import { STUDY_PROGRAMS } from "@workspace/shared/constants";
 import { localIdentity } from "@workspace/shared/local";
-import { formatOsloDate, osloDateTimeToEpoch } from "@workspace/shared/time";
+import { formatOsloDate, osloDateTimeToEpoch, termOfDay } from "@workspace/shared/time";
 import type { Doc, Id } from "../../packages/backend/convex/_generated/dataModel";
 import { EMAIL_DELIVERY_ERRORS } from "../../packages/backend/convex/lib/emailDelivery";
 import { LocalDatabase } from "./seed-database";
@@ -181,8 +181,8 @@ function isoDay(at: number) {
 }
 
 function periodTitle(at: number) {
-	const month = Number(formatOsloDate(at, "M"));
-	return `${month >= 7 ? "Høst" : "Vår"} ${formatOsloDate(at, "yyyy")}`;
+	const { term, year } = termOfDay(isoDay(at));
+	return `${term === "autumn" ? "Høst" : "Vår"} ${year}`;
 }
 
 export type AdmissionSeedScenario =

@@ -139,7 +139,7 @@ export function createFakeDirectory() {
 		return json(directoryUser(email, user));
 	}
 
-	function eventsOf(subject: string, calendarId: string) {
+	function getCalendarEvents(subject: string, calendarId: string) {
 		const key = `${subject}/${calendarId}`;
 		const events = calendarEvents.get(key) ?? new Map<string, FakeCalendarEvent>();
 		calendarEvents.set(key, events);
@@ -154,7 +154,7 @@ export function createFakeDirectory() {
 			items.map(({ id }) => [
 				id,
 				{
-					busy: [...eventsOf(subject, id).values()]
+					busy: [...getCalendarEvents(subject, id).values()]
 						.filter((event) => blocksTime(event) && overlaps(event, from, to))
 						.map((event) => ({ start: event.start?.dateTime, end: event.end?.dateTime })),
 				},
@@ -194,7 +194,7 @@ export function createFakeDirectory() {
 		if (path.join("/") === "freeBusy") return freeBusy(subject, body);
 		const [kind, calendarId = "", collection, eventId] = path;
 		if (kind !== "calendars" || collection !== "events") return null;
-		const events = eventsOf(subject, calendarId);
+		const events = getCalendarEvents(subject, calendarId);
 		if (eventId) return handleEvent(method, events, eventId, body);
 		if (method === "POST") {
 			const id = typeof body.id === "string" ? body.id : `event${events.size + 1}`;

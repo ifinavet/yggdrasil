@@ -44,6 +44,16 @@ export function scheduledInterviews(
 		.take(limit);
 }
 
+export async function applicationInterviews(
+	ctx: QueryCtx,
+	applicationIds: Id<"admissionApplications">[],
+) {
+	const interviews = await Promise.all(
+		applicationIds.map((id) => getOneFrom(ctx.db, "admissionInterviews", "by_applicationId", id)),
+	);
+	return interviews.filter((row) => row !== null);
+}
+
 async function applicantView(ctx: QueryCtx, application: Doc<"admissionApplications">) {
 	const interview = await getOneFrom(
 		ctx.db,
@@ -177,10 +187,10 @@ export const adminOverview = query({
 			.withIndex("by_name")
 			.take(MAX_INTERNAL_GROUPS);
 		const groupNames = new Map(groups.map((group) => [group._id, group.name]));
-		const allInterviews = await ctx.db
-			.query("admissionInterviews")
-			.withIndex("by_periodId_and_status", (q) => q.eq("periodId", period._id))
-			.take(MAX_APPLICATIONS);
+		const allInterviews = await applicationInterviews(
+			ctx,
+			applications.map((app) => app._id),
+		);
 		const byApplication = new Map(
 			allInterviews
 				.filter((row) => row.status !== "discarded")

@@ -18,7 +18,7 @@ import { sanitizeRichText } from "../../jobListingOrders/sanitize";
 import { validEmailToken } from "../../lib/emailConfirmation";
 import { hashLinkToken } from "../../lib/tokens";
 import { trackedEmail } from "../../lib/trackedEmail";
-import { productOf } from "../../products/helpers";
+import { findProduct } from "../../products/helpers";
 import { getOrganizerEmails, getOrganizers } from "../queries";
 
 export const eventArgsError = "Arrangementet er avsluttet eller utilgjengelig.";
@@ -112,7 +112,7 @@ export async function initialPlanning(ctx: QueryCtx, event: Doc<"events">) {
 	const own =
 		event.product && !event.productGuessed ? await ctx.db.get(event.product.productId) : null;
 	const ownEvent = own?.category === "event" ? own : null;
-	const product = order ? await productOf(ctx, order) : ownEvent;
+	const product = order ? await findProduct(ctx, order) : ownEvent;
 	const known = (value: string) => (value === "Mer info kommer" ? "" : value);
 	let venue: PlanningAnswers["venue"] = "unsure";
 	if (order?.wantsToUseEscape === "yes") venue = "escape";
@@ -166,7 +166,7 @@ export async function capacityLimit(
 	ctx: QueryCtx,
 	planning: Pick<Doc<"eventPlanning">, "productId">,
 ) {
-	return (await productOf(ctx, planning))?.maxStudents ?? 1000;
+	return (await findProduct(ctx, planning))?.maxStudents ?? 1000;
 }
 export async function parseAnswers(
 	ctx: QueryCtx,

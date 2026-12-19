@@ -28,7 +28,7 @@ crons.interval(
 crons.interval(
 	"Check if any points should be deleted",
 	{ hours: 2 },
-	internal.points.mutations.checkIfAnyPointsShouldBeRemoved,
+	internal.points.mutations.removeExpiredPoints,
 );
 
 crons.interval(
@@ -41,13 +41,6 @@ crons.interval(
 	"Backfill and verify event stats",
 	{ minutes: 5 },
 	internal.engagement.statsSweep.sweepStats,
-	{},
-);
-
-crons.interval(
-	"Build baseline checkpoints for the insight page",
-	{ minutes: 5 },
-	internal.engagement.checkpoints.buildCheckpoints,
 	{},
 );
 

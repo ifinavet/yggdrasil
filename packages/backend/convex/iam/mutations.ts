@@ -9,7 +9,7 @@ import {
 	requireRole,
 	userHasRole,
 } from "../auth/accessRights";
-import { refuseBoardGroupUnlessSuperAdmin } from "../semesterPlanning/access";
+import { requireBoardGroupAccess } from "../semesterPlanning/access";
 import { accountForEmail, accountForUser } from "./accounts";
 import { workspaceDomain } from "./config";
 import { runJob } from "./jobs";
@@ -63,7 +63,7 @@ async function startOnboardingForCaller(
 		group: string;
 	},
 ) {
-	await refuseBoardGroupUnlessSuperAdmin(ctx, caller._id, [input.group]);
+	await requireBoardGroupAccess(ctx, caller._id, [input.group]);
 	const emails = [input.workspaceEmail, input.uioEmail];
 	const previous = await refuseDuplicates(ctx, emails);
 	const [existingUser] = await usersWithEmail(ctx, emails);
@@ -108,7 +108,7 @@ export async function validateAdmissionOffer(
 	if (!(await userHasRole(ctx, approvedBy, adminRoles)))
 		throw new ConvexError("Administratorgodkjenningen er ikke lenger gyldig.");
 	if (parsed.data.group)
-		await refuseBoardGroupUnlessSuperAdmin(ctx, approvedBy, [parsed.data.group]);
+		await requireBoardGroupAccess(ctx, approvedBy, [parsed.data.group]);
 	const emails = [parsed.data.workspaceEmail, parsed.data.uioEmail];
 	const previous = await refuseDuplicates(ctx, emails);
 	const users = await usersWithEmail(ctx, emails);

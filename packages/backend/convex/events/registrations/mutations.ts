@@ -7,16 +7,15 @@ import { type MutationCtx, mutation } from "../../_generated/server";
 import { getCurrentUserOrThrow } from "../../auth/currentUser";
 import { isLocalDevelopment } from "../../auth/local";
 import { markAttendance } from "../../engagement/attendance";
-import { dropCheckpoints } from "../../engagement/checkpoints";
 import { logRegistrationChange, refreshTouched, type TouchedEvents } from "../../engagement/log";
 import { patchAttendanceStats } from "../../engagement/stats";
 import { inviteLateAttendee } from "../../feedback/delivery/campaigns";
-import { givePoints, softDeletePoints } from "../../points/mutations";
+import { givePoints, reviseExpiredPoints, softDeletePoints } from "../../points/mutations";
 import {
+	assertCanRegister,
 	countRegistrationsWithStatus,
 	isEventOrganizerOrAdmin,
 	validateRegistrationTime,
-	validateUserCanRegister,
 } from "../helper";
 import { sendEventEmail, senderFor } from "../planning/helpers";
 
@@ -62,7 +61,7 @@ export const acceptPendingRegistration = mutation({
 		if (Date.now() >= event.eventStart) {
 			throw new ConvexError("Arrangementet har allerede startet.");
 		}
-		await validateUserCanRegister(ctx, user);
+		await assertCanRegister(ctx, user);
 
 		const registeredCount = await countRegistrationsWithStatus(ctx, event._id, "registered");
 
@@ -147,7 +146,6 @@ export const updateAttendance = mutation({
 
 		await markAttendance(ctx, registration, newStatus, user._id);
 		await patchAttendanceStats(ctx, registration, newStatus);
-		await dropCheckpoints(ctx, registration.eventId);
 		await inviteLateAttendee(ctx, { ...registration, attendanceStatus: newStatus });
 
 		const previousStatus = registration.attendanceStatus;
@@ -194,13 +192,14 @@ export const updateAttendance = mutation({
 			);
 			if (legacyPoint) previousPoints.push(legacyPoint);
 		}
+		await reviseExpiredPoints(ctx, id, user._id);
 		if (totalPoints(previousPoints) === severity) return;
 		await softDeletePoints(ctx, previousPoints, "attendance_corrected", user._id);
 
-		const studentWasEmailedAboutRemovedPoint = previousPoints.some(
+		const pointEmailSent = previousPoints.some(
 			(point) => point._creationTime + DAY_MS <= Date.now(),
 		);
-		if (studentWasEmailedAboutRemovedPoint) {
+		if (pointEmailSent) {
 			await sendRemovedPointEmail(ctx, registration.eventId, participant, event?.title);
 		}
 
@@ -247,7 +246,7 @@ export const register = mutation({
 		if (registrations.some((registration) => registration.userId === user._id)) return;
 
 		validateRegistrationTime(event);
-		await validateUserCanRegister(ctx, user);
+		await assertCanRegister(ctx, user);
 
 		const registrationCount = registrations.filter(
 			(reg) => reg.status === "registered" || reg.status === "pending",
