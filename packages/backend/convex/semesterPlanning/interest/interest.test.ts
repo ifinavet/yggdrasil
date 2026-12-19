@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { type EmailId, Resend } from "@convex-dev/resend";
+import { describe, expect, it, vi } from "vitest";
 import {
 	asUser,
 	grantRole,
@@ -65,6 +66,19 @@ describe("register", () => {
 		).toBe("Det har kommet mange henvendelser på kort tid. Vent litt, og prøv igjen om en stund.");
 		expect(await scheduledEmails(t)).toHaveLength(3);
 	});
+
+	it("caps requests per day", async () => {
+		const { t } = await setup();
+		for (let sent = 0; sent < 20; sent++) {
+			await t.mutation(register, { companyName: "Fjordkode", email: `ingrid${sent}@fjordkode.no` });
+		}
+
+		expect(
+			await refusalMessageFrom(
+				t.mutation(register, { companyName: "Fjordkode", email: "ola@fjordkode.no" }),
+			),
+		).toBe("Det har kommet mange henvendelser på kort tid. Vent litt, og prøv igjen om en stund.");
+	});
 });
 
 describe("telling companies when applications open", () => {
@@ -101,7 +115,7 @@ describe("telling companies when applications open", () => {
 		).toEqual([[{ semesterId }]]);
 	});
 
-	it("lists the companies only while the semester is open, and forgets them afterwards", async () => {
+	it("lists the companies only while the semester is open", async () => {
 		const { t } = await setup();
 		await t.mutation(register, { companyName: "Fjordkode AS", email: "ingrid@fjordkode.no" });
 		const openId = await insertSemester(t, { status: "open" });
@@ -116,8 +130,22 @@ describe("telling companies when applications open", () => {
 			applicationDeadline: "2026-12-04",
 			companies: [{ companyName: "Fjordkode AS", email: "ingrid@fjordkode.no" }],
 		});
+	});
 
-		await t.mutation(interest.forget, { ids: opening?.companies.map(({ _id }) => _id) ?? [] });
+	it("emails each company once", async () => {
+		const { t } = await setup();
+		await t.mutation(register, { companyName: "Fjordkode AS", email: "ingrid@fjordkode.no" });
+		const [row] = await interested(t);
+		const notify = internal.semesterPlanning.interest.mutations.notify;
+		const emails = [{ id: row._id, to: row.email, html: "<p>Hei</p>" }];
+		const send = vi.spyOn(Resend.prototype, "sendEmail").mockResolvedValue("email" as EmailId);
+
+		await t.mutation(notify, { subject: "Søk nå", emails });
+		await t.mutation(notify, { subject: "Søk nå", emails });
+
+		expect(send).toHaveBeenCalledTimes(1);
+		expect(send.mock.calls[0]?.[1]).toMatchObject({ to: "ingrid@fjordkode.no", subject: "Søk nå" });
 		expect(await interested(t)).toEqual([]);
+		send.mockRestore();
 	});
 });

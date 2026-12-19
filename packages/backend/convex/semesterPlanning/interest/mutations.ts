@@ -1,8 +1,13 @@
+import { Resend } from "@convex-dev/resend";
+import { COMPANY_CONTACT_EMAIL, INFO_EMAIL } from "@workspace/shared/constants/contact";
 import { companyInterestSchema } from "@workspace/shared/semester/interest";
 import { ConvexError, v } from "convex/values";
-import { internal } from "../../_generated/api";
+import { components, internal } from "../../_generated/api";
 import { internalMutation, internalQuery, mutation } from "../../_generated/server";
+import { isLocalDevelopment } from "../../auth/local";
 import { rateLimiter } from "../rateLimits";
+
+const resend = new Resend(components.resend, { testMode: false });
 
 /**
  * «Gi oss beskjed» on Hugin while no semester takes applications: emails Navet at
@@ -96,12 +101,27 @@ export const forOpening = internalQuery({
 	},
 });
 
-/** Forgets the companies that have been told applications are open. */
-export const forget = internalMutation({
-	args: { ids: v.array(v.id("companyInterest")) },
+export const notify = internalMutation({
+	args: {
+		subject: v.string(),
+		emails: v.array(v.object({ id: v.id("companyInterest"), to: v.string(), html: v.string() })),
+	},
 	returns: v.null(),
-	handler: async (ctx, { ids }) => {
-		for (const id of ids) if (await ctx.db.get(id)) await ctx.db.delete(id);
+	handler: async (ctx, { subject, emails }) => {
+		for (const { id, to, html } of emails) {
+			if (!(await ctx.db.get(id))) continue;
+			if (isLocalDevelopment()) console.log(`Søknadene er åpne, sier ifra til ${to}.`);
+			else {
+				await resend.sendEmail(ctx, {
+					from: `Navet <${INFO_EMAIL}>`,
+					replyTo: [COMPANY_CONTACT_EMAIL],
+					to,
+					subject,
+					html,
+				});
+			}
+			await ctx.db.delete(id);
+		}
 		return null;
 	},
 });

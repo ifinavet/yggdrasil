@@ -35,6 +35,8 @@ export const sendInterestEmail = internalAction({
 	},
 });
 
+const BATCH = 50;
+
 /**
  * Tells every company that asked on Hugin that the semester's applications are open, then forgets
  * them. Runs when a semester opens; nothing happens when it has closed again in the meantime.
@@ -54,23 +56,18 @@ export const notifyApplicationsOpen = internalAction({
 			"/bestill-bedpres",
 			isLocalDevelopment() ? HUGIN_LOCAL_URL : HUGIN_URL,
 		).toString();
-		for (const { companyName, email } of opening.companies) {
-			if (isLocalDevelopment()) {
-				console.log(`Søknadene er åpne, sier ifra til ${companyName} (${email}).`);
-				continue;
-			}
+		const emails = [];
+		for (const { _id, companyName, email } of opening.companies) {
 			const html = await render(ApplicationsOpenEmail({ companyName, semester, deadline, url }));
-			await orderResend.sendEmail(ctx, {
-				from: `Navet <${INFO_EMAIL}>`,
-				replyTo: [COMPANY_CONTACT_EMAIL],
-				to: email,
-				subject: `Nå kan dere søke om bedriftsarrangement ${semester}`,
-				html,
+			emails.push({ id: _id, to: email, html });
+		}
+		const subject = `Nå kan dere søke om bedriftsarrangement ${semester}`;
+		for (let start = 0; start < emails.length; start += BATCH) {
+			await ctx.runMutation(internal.semesterPlanning.interest.mutations.notify, {
+				subject,
+				emails: emails.slice(start, start + BATCH),
 			});
 		}
-		await ctx.runMutation(internal.semesterPlanning.interest.mutations.forget, {
-			ids: opening.companies.map(({ _id }) => _id),
-		});
 		return null;
 	},
 });
