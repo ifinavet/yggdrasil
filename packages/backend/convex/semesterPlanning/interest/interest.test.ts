@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	asUser,
 	grantRole,
+	insertInternal,
 	insertSemester,
 	insertUser,
 	refusalMessageFrom,
@@ -86,6 +87,7 @@ describe("telling companies when applications open", () => {
 		const { t } = await setup();
 		const editor = await insertUser(t, "kari@ifinavet.no");
 		await grantRole(t, editor._id, "editor");
+		await insertInternal(t, editor._id, "Bedriftskontakt");
 		const semesterId = await insertSemester(t, { status: "draft", lastDate: "2099-05-13" });
 		await t.run((ctx) => ctx.db.insert("semesterDates", { semesterId, date: "2027-01-21" }));
 		const setStatus = api.semesterPlanning.semesters.mutations.setStatus;
