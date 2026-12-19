@@ -107,8 +107,7 @@ export async function validateAdmissionOffer(
 	if (!parsed.success) throw new ConvexError(parsed.error.issues[0]?.message ?? "Ugyldig tilbud.");
 	if (!(await userHasRole(ctx, approvedBy, adminRoles)))
 		throw new ConvexError("Administratorgodkjenningen er ikke lenger gyldig.");
-	if (parsed.data.group)
-		await requireBoardGroupAccess(ctx, approvedBy, [parsed.data.group]);
+	if (parsed.data.group) await requireBoardGroupAccess(ctx, approvedBy, [parsed.data.group]);
 	const emails = [parsed.data.workspaceEmail, parsed.data.uioEmail];
 	const previous = await refuseDuplicates(ctx, emails);
 	const users = await usersWithEmail(ctx, emails);
