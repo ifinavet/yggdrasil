@@ -285,8 +285,8 @@ it("manual publication reuses the workflow queued by a room update", async () =>
 		return ctx.db.insert(
 			"admissionInterviews",
 			interviewFields(periodId, applicationId, {
-				startAt: now + 172800000,
-				endAt: now + 173700000,
+				startAt: now + 259200000,
+				endAt: now + 260100000,
 			}),
 		);
 	});

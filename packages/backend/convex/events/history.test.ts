@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	asUser,
+	getProductId,
 	grantRole,
 	insertApplication,
 	insertEvent,
@@ -8,7 +9,6 @@ import {
 	insertInternal,
 	insertSemester,
 	insertUser,
-	productIdOf,
 	refusalMessageFrom,
 	setup,
 	type TestBackend,
@@ -57,7 +57,7 @@ async function updateEvent(
 	});
 }
 
-async function changesOf(t: TestBackend, eventId: Id<"events">) {
+async function listChanges(t: TestBackend, eventId: Id<"events">) {
 	const rows = await t.run((ctx) =>
 		ctx.db
 			.query("eventFieldChanges")
@@ -77,7 +77,7 @@ describe("event change history from the event editor", () => {
 			registrationOpens: REGISTRATION_OPENS - 3_600_000,
 		});
 
-		expect(await changesOf(f.t, f.eventId)).toEqual([
+		expect(await listChanges(f.t, f.eventId)).toEqual([
 			{
 				field: "eventStart",
 				before: EVENT_START,
@@ -104,7 +104,7 @@ describe("event change history from the event editor", () => {
 
 		await updateEvent(f, {});
 
-		expect(await changesOf(f.t, f.eventId)).toEqual([]);
+		expect(await listChanges(f.t, f.eventId)).toEqual([]);
 	});
 
 	it("records nothing for an edit by someone who may not edit events", async () => {
@@ -113,7 +113,7 @@ describe("event change history from the event editor", () => {
 
 		await refusalMessageFrom(updateEvent(f, { participationLimit: 5 }, asUser(f.t, outsider)));
 
-		expect(await changesOf(f.t, f.eventId)).toEqual([]);
+		expect(await listChanges(f.t, f.eventId)).toEqual([]);
 		expect((await f.t.run((ctx) => ctx.db.get(f.eventId)))?.participationLimit).toBe(20);
 	});
 
@@ -149,7 +149,7 @@ describe("event change history from the semester plan", () => {
 				await ctx.db.insert("semesterDates", { semesterId, date });
 			}
 		});
-		await productIdOf(f.t, "regularEvent");
+		await getProductId(f.t, "regularEvent");
 		const applicationId = await insertApplication(f.t, semesterId, {
 			status: "confirmed",
 			assignedDate: "2027-02-09",
@@ -161,7 +161,7 @@ describe("event change history from the semester plan", () => {
 			date: "2027-02-16",
 		});
 
-		expect(await changesOf(f.t, f.eventId)).toEqual([
+		expect(await listChanges(f.t, f.eventId)).toEqual([
 			{
 				field: "eventStart",
 				before: EVENT_START,

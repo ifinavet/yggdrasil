@@ -6,11 +6,11 @@ import {
 	HOUR_IN_MS,
 	insertStudent,
 	insertUser,
+	listScheduledRecipients,
 	pointEmailsAfterDelay,
 	pointsFor,
 	refusalMessageFrom,
 	removedPointsFor,
-	scheduledRecipientsOf,
 	setupAdminAndEditor,
 } from "../../test/fixtures";
 import { api, internal } from "../_generated/api";
@@ -40,10 +40,10 @@ describe("giveManualPoints", () => {
 		expect(await pointsFor(t, studentId)).toMatchObject([manualPoint]);
 		vi.advanceTimersByTime(DAY_IN_MS - 1);
 		await t.finishInProgressScheduledFunctions();
-		expect(await scheduledRecipientsOf(t, "sendGottenPointsEmail")).toEqual([]);
+		expect(await listScheduledRecipients(t, "sendGottenPointsEmail")).toEqual([]);
 
 		expect(await pointEmailsAfterDelay(t)).toEqual(["student@example.com"]);
-		expect(await scheduledRecipientsOf(t, "sendTooManyPointsEmail")).toEqual([]);
+		expect(await listScheduledRecipients(t, "sendTooManyPointsEmail")).toEqual([]);
 	});
 
 	it("also sends the lockout email when the points reach the limit", async () => {
@@ -53,7 +53,7 @@ describe("giveManualPoints", () => {
 		await admin.mutation(mutations.giveManualPoints, { id: studentId, ...manualPoint });
 
 		expect(await pointEmailsAfterDelay(t)).toEqual(["student@example.com"]);
-		expect(await scheduledRecipientsOf(t, "sendTooManyPointsEmail")).toEqual([
+		expect(await listScheduledRecipients(t, "sendTooManyPointsEmail")).toEqual([
 			"student@example.com",
 		]);
 	});
@@ -97,7 +97,7 @@ describe("remove", () => {
 
 		expect(await pointsFor(t, studentId)).toEqual([]);
 		expect(await pointEmailsAfterDelay(t)).toEqual([]);
-		expect(await scheduledRecipientsOf(t, "sendTooManyPointsEmail")).toEqual([]);
+		expect(await listScheduledRecipients(t, "sendTooManyPointsEmail")).toEqual([]);
 	});
 
 	it("keeps the row with who removed it, when and why", async () => {
@@ -166,8 +166,8 @@ describe("sendPointEmails", () => {
 
 		await t.mutation(internal.points.mutations.sendPointEmails, { pointId });
 
-		expect(await scheduledRecipientsOf(t, "sendGottenPointsEmail")).toEqual([]);
-		expect(await scheduledRecipientsOf(t, "sendTooManyPointsEmail")).toEqual([]);
+		expect(await listScheduledRecipients(t, "sendGottenPointsEmail")).toEqual([]);
+		expect(await listScheduledRecipients(t, "sendTooManyPointsEmail")).toEqual([]);
 	});
 
 	it("leaves removed points out of the strike limit", async () => {
@@ -178,24 +178,39 @@ describe("sendPointEmails", () => {
 
 		await t.mutation(internal.points.mutations.sendPointEmails, { pointId: activeId });
 
-		expect(await scheduledRecipientsOf(t, "sendGottenPointsEmail")).toEqual([
+		expect(await listScheduledRecipients(t, "sendGottenPointsEmail")).toEqual([
 			"student@example.com",
 		]);
-		expect(await scheduledRecipientsOf(t, "sendTooManyPointsEmail")).toEqual([]);
+		expect(await listScheduledRecipients(t, "sendTooManyPointsEmail")).toEqual([]);
 	});
 });
 
-describe("checkIfAnyPointsShouldBeRemoved", () => {
+describe("removeExpiredPoints", () => {
+	it("keeps removing expired points past one batch", async () => {
+		const { t, studentId } = await scenario();
+		await t.run(async (ctx) => {
+			for (let i = 0; i < 501; i++) {
+				await ctx.db.insert("points", { studentId, severity: 1, reason: "Gammel prikk" });
+			}
+		});
+		vi.advanceTimersByTime(POINT_LIFETIME_MS + HOUR_IN_MS);
+
+		await t.mutation(internal.points.mutations.removeExpiredPoints, {});
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+		expect(await pointsFor(t, studentId)).toEqual([]);
+		expect(await removedPointsFor(t, studentId)).toHaveLength(501);
+	});
 	it("soft deletes expired points once and leaves fresh ones active", async () => {
 		const { t, studentId } = await scenario();
 		const expiredId = await givePointsTo(t, studentId, 1);
 		vi.advanceTimersByTime(POINT_LIFETIME_MS + HOUR_IN_MS);
 		const freshId = await givePointsTo(t, studentId, 1);
 
-		await t.mutation(internal.points.mutations.checkIfAnyPointsShouldBeRemoved, {});
+		await t.mutation(internal.points.mutations.removeExpiredPoints, {});
 		const [removed] = await removedPointsFor(t, studentId);
 		vi.advanceTimersByTime(HOUR_IN_MS);
-		await t.mutation(internal.points.mutations.checkIfAnyPointsShouldBeRemoved, {});
+		await t.mutation(internal.points.mutations.removeExpiredPoints, {});
 
 		expect((await pointsFor(t, studentId)).map(({ _id }) => _id)).toEqual([freshId]);
 		expect(await removedPointsFor(t, studentId)).toEqual([removed]);

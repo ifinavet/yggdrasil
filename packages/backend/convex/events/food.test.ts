@@ -16,7 +16,7 @@ import type { Id } from "../_generated/dataModel";
 
 const springEvent = new Date("2027-02-10T10:00:00Z").getTime();
 
-const slugOf = (t: TestBackend, id: Id<"events">) =>
+const getSlug = (t: TestBackend, id: Id<"events">) =>
 	t.run(async (ctx) => {
 		const event = await ctx.db.get(id);
 		return event?.foodItem ? (await ctx.db.get(event.foodItem))?.slug : undefined;
@@ -72,7 +72,7 @@ describe("backfillEventFood", () => {
 
 		await migrate(t);
 
-		expect(await slugOf(t, matched)).toBe("pizza");
+		expect(await getSlug(t, matched)).toBe("pizza");
 		expect(await food(t, matched)).toMatchObject({ foodGuessed: true });
 		const left = await food(t, unmatched);
 		expect(left?.foodItem).toBeUndefined();
@@ -103,7 +103,7 @@ describe("food backfill on page open", () => {
 		await editor.mutation(api.events.food.setupBackfill, {});
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 
-		expect(await slugOf(t, eventId)).toBe("sushi");
+		expect(await getSlug(t, eventId)).toBe("sushi");
 		expect(await t.run((ctx) => ctx.db.get(eventId))).toMatchObject({ foodGuessed: true });
 		expect(await editor.query(api.events.food.backfillPending, {})).toBe(false);
 		expect(await t.run((ctx) => ctx.db.query("foodItems").collect())).toHaveLength(

@@ -7,13 +7,13 @@ import {
 import { SEMESTER_TERMS } from "@workspace/shared/time";
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
-import { oneOf } from "../lib/validators";
+import { literalUnion } from "../lib/validators";
 import { studentDegree } from "../users/students/schema";
 
 // Calendar days are Oslo-local "YYYY-MM-DD" strings, so a Tuesday never shifts with the time zone.
 // Moments (sent, responded, consented) are epoch milliseconds, like the rest of the backend.
 
-export const semesterTerm = oneOf(SEMESTER_TERMS);
+export const semesterTerm = literalUnion(SEMESTER_TERMS);
 
 // Whether companies can apply for the semester. `draft` means the semester exists but is not yet
 // open for applications, `open` means it accepts them, and `closed` means the deadline has passed.
@@ -23,14 +23,14 @@ export const applicationPeriodStatus = v.union(
 	v.literal("closed"),
 );
 
-export const applicationStatus = oneOf(APPLICATION_STATUSES);
+export const applicationStatus = literalUnion(APPLICATION_STATUSES);
 
-export const venue = oneOf(APPLICATION_VENUES);
+export const venue = literalUnion(APPLICATION_VENUES);
 
-export const wantsToUseEscape = oneOf(ESCAPE_ANSWERS);
+export const wantsToUseEscape = literalUnion(ESCAPE_ANSWERS);
 
 // Who buys the food and drinks for the event.
-export const foodPurchaser = oneOf(FOOD_PURCHASERS);
+export const foodPurchaser = literalUnion(FOOD_PURCHASERS);
 
 // Why a company cannot apply: deleted from, bankrupt or being wound up in Enhetsregisteret.
 export const blockedReason = v.union(
