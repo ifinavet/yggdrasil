@@ -1,10 +1,10 @@
 import {
 	DATE_PATTERNS,
 	EVENT_SEMESTER_LABELS,
+	getEventSemester as eventSemesterOf,
 	eventSemesterRange,
 	formatOsloDate,
 	formatOsloToday,
-	getEventSemester,
 	isEventSemester,
 	MONTH_NAMES,
 	osloMonthName,
@@ -13,19 +13,19 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 describe("getEventSemester", () => {
 	it("places July in spring and August in autumn", () => {
-		expect(getEventSemester(Date.parse("2026-07-15T12:00:00Z"))).toEqual({
+		expect(eventSemesterOf(Date.parse("2026-07-15T12:00:00Z"))).toEqual({
 			semester: "vår",
 			year: 2026,
 		});
-		expect(getEventSemester(Date.parse("2026-08-15T12:00:00Z"))).toEqual({
+		expect(eventSemesterOf(Date.parse("2026-08-15T12:00:00Z"))).toEqual({
 			semester: "høst",
 			year: 2026,
 		});
 	});
 
 	it("reads the Oslo calendar, not UTC, at the semester and year boundaries", () => {
-		expect(getEventSemester(Date.parse("2026-07-31T22:30:00Z")).semester).toBe("høst");
-		expect(getEventSemester(Date.parse("2026-12-31T23:30:00Z"))).toEqual({
+		expect(eventSemesterOf(Date.parse("2026-07-31T22:30:00Z")).semester).toBe("høst");
+		expect(eventSemesterOf(Date.parse("2026-12-31T23:30:00Z"))).toEqual({
 			semester: "vår",
 			year: 2027,
 		});

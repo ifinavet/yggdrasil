@@ -46,7 +46,7 @@ export const getBoardMemberByPosition = query({
  *
  * @returns {Array<Pick<Doc<"internals">, "_id" | "userId" | "position" | "group" | "positionEmail" | "rank"> & { fullName: string, email: string, image: string | undefined }>} - The board member list.
  */
-export const getBoard = query({
+export const getTheBoard = query({
 	handler: async (ctx) => {
 		const members = await ctx.db
 			.query("internals")

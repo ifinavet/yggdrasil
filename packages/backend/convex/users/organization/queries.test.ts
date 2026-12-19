@@ -37,10 +37,10 @@ describe("public board queries", () => {
 		expect(JSON.stringify(member)).not.toContain("clerk_user_kari");
 	});
 
-	it("getBoard returns each member without the semester plan access flag", async () => {
+	it("getTheBoard returns each member without the semester plan access flag", async () => {
 		const { t, leader, internalId } = await setupWithBoardLeader();
 
-		const board = await t.query(api.users.organization.queries.getBoard);
+		const board = await t.query(api.users.organization.queries.getTheBoard);
 
 		expect(board).toEqual([
 			{

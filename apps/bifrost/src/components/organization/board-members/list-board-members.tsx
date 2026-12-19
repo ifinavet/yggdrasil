@@ -15,7 +15,7 @@ import EditBoardMember from "./edit-boardmember";
 export default function ListBoardMembers({
 	preloadedBoardMembers,
 }: Readonly<{
-	preloadedBoardMembers: Preloaded<typeof api.users.organization.queries.getBoard>;
+	preloadedBoardMembers: Preloaded<typeof api.users.organization.queries.getTheBoard>;
 }>) {
 	const boardMembers = usePreloadedQuery(preloadedBoardMembers);
 
@@ -24,7 +24,7 @@ export default function ListBoardMembers({
 	}
 
 	return (
-		<div className="max-w-8xl flex flex-wrap gap-4">
+		<div className="flex max-w-8xl flex-wrap gap-4">
 			{boardMembers?.map((member) => (
 				<Card key={member._id} className="w-full sm:w-96">
 					<CardHeader>
@@ -41,7 +41,7 @@ export default function ListBoardMembers({
 							</Avatar>
 							<div>
 								<p>{member.fullName}</p>
-								<a href={`mailto:${member.email}`} className="text-muted-foreground text-balance">
+								<a href={`mailto:${member.email}`} className="text-balance text-muted-foreground">
 									{member.email}
 								</a>
 							</div>
