@@ -9,7 +9,7 @@ import {
 import { insertStudent } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
 
-import { MAX_APPLICATIONS } from "../rules";
+import { DAY_MS, MAX_APPLICATIONS } from "../rules";
 
 const withdraw = api.admissions.mutations.withdrawApplication;
 it("only the applicant can withdraw and release a published interview", async () => {
@@ -79,7 +79,11 @@ it("hides a withdrawn draft interview and lets the applicant submit again during
 it("withdraws during publication and cleans the appointment without losing the application", async () => {
 	const { t, periodId, adminClient, applicantClient, applicationId } =
 		await admissionApplicationFixture();
-	const interviewId = await insertInterview(t, periodId, applicationId);
+	const startAt = Date.now() + 3 * DAY_MS;
+	const interviewId = await insertInterview(t, periodId, applicationId, {
+		startAt,
+		endAt: startAt + 15 * 60 * 1000,
+	});
 	await adminClient.mutation(api.admissions.mutations.publish, { periodId, expectedRevision: 1 });
 	await applicantClient.mutation(withdraw, { applicationId, expectedRevision: 1 });
 	expect(await t.run((ctx) => ctx.db.get(applicationId))).toMatchObject({ status: "withdrawn" });
