@@ -221,6 +221,77 @@ describe("submit", () => {
 		expect(application?.assignedDate).toBeUndefined();
 	});
 
+	it("keeps the product price and the time it was submitted on the application", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(Date.parse("2026-11-20T10:00:00Z"));
+		const { t } = await setup();
+		await withOpenSemester(t);
+		const { token = "" } = await submitWith(t, { confirm: false });
+		const productId = await getProductId(t, "regularEvent");
+		const product = await t.run((ctx) => ctx.db.get(productId));
+
+		vi.setSystemTime(Date.parse("2026-11-21T08:00:00Z"));
+		await t.run((ctx) => ctx.db.patch(productId, { unitPriceOre: 2 }));
+		await t.mutation(confirmation.confirm, { token });
+		await t.run((ctx) => ctx.db.patch(productId, { unitPriceOre: 1 }));
+
+		const [application] = await applications(t);
+		expect(application?.productPriceOre).toBe(product?.unitPriceOre);
+		expect(application?.submittedAt).toBeLessThan(Date.parse("2026-11-20T11:00:00Z"));
+		expect(application?.consent.consentedAt).toBeGreaterThanOrEqual(
+			Date.parse("2026-11-21T08:00:00Z"),
+		);
+	});
+
+	it.each([
+		{ source: "recorded", price: 250000 },
+		{ source: "free", price: 0 },
+		{ source: "missing", price: undefined },
+		{ source: "earlier change", price: undefined },
+		{ source: "later change", price: undefined },
+	])("submission price: $source", async ({ source, price }) => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(Date.parse("2026-11-20T09:00:00Z"));
+		const { t } = await setup();
+		await withOpenSemester(t);
+		const productId = await getProductId(t, "regularEvent");
+		await t.run(async (ctx) => {
+			const changes = await ctx.db
+				.query("productChanges")
+				.withIndex("by_productId", (q) => q.eq("productId", productId))
+				.collect();
+			for (const row of changes) await ctx.db.delete(row._id);
+		});
+		const changePrice = () =>
+			t.run((ctx) =>
+				ctx.db.insert("productChanges", {
+					productId,
+					action: "updated",
+					changes: [{ field: "unitPriceOre", before: "120000", after: "999999" }],
+				}),
+			);
+		if (source === "earlier change") await changePrice();
+		vi.setSystemTime(Date.parse("2026-11-20T10:00:00Z"));
+		const { token = "" } = await submitWith(t, { confirm: false });
+		vi.setSystemTime(Date.parse("2026-11-20T11:00:00Z"));
+		if (source === "later change") await changePrice();
+		await t.run(async (ctx) => {
+			const pending = await ctx.db.query("pendingCompanyApplications").unique();
+			if (!pending) throw new Error("Missing pending application");
+			await ctx.db.patch(pending._id, { productPriceOre: price });
+			await ctx.db.patch(productId, { unitPriceOre: 999999 });
+		});
+		await t.mutation(confirmation.confirm, { token });
+		const rows = await applications(t);
+		expect(rows).toHaveLength(1);
+		expect(rows[0]?.productPriceOre).toBe(price);
+		const jobs = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
+		const alert = jobs.find(({ name }) => name.includes("notifications:sendMessage"));
+		expect(alert?.args[0].text).toContain(
+			price === undefined ? "Ikke beregnet" : formatNokFromOre(price),
+		);
+	});
+
 	it("records «received» in the history, from the company", async () => {
 		const { t } = await setup();
 		await withOpenSemester(t);
@@ -627,6 +698,21 @@ describe("confirmation by email", () => {
 		expect(await applications(t)).toHaveLength(0);
 	});
 
+	it("counts the unconfirmed application on its semester before it is deleted", async () => {
+		vi.useFakeTimers();
+		const { t } = await setup();
+		const semesterId = await withOpenSemester(t);
+		await submitWith(t, { confirm: false });
+		await submitWith(t, { confirm: false });
+
+		vi.advanceTimersByTime(DAY_IN_MS + 1);
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+		const semester = await t.run((ctx) => ctx.db.get(semesterId));
+		expect(semester?.unconfirmedApplicationCount).toBe(2);
+		expect(await pending(t)).toHaveLength(0);
+	});
+
 	it("keeps a received application when its links expire", async () => {
 		vi.useFakeTimers();
 		const { t } = await setup();
@@ -638,6 +724,8 @@ describe("confirmation by email", () => {
 
 		expect(await pending(t)).toHaveLength(0);
 		expect(await applications(t)).toHaveLength(1);
+		const semester = await t.run((ctx) => ctx.db.query("semesters").first());
+		expect(semester?.unconfirmedApplicationCount).toBeUndefined();
 	});
 
 	it("counts the day it was sent against a hard deadline", async () => {

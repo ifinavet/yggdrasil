@@ -32,6 +32,20 @@ describe("register", () => {
 		]);
 	});
 
+	it("company history", async () => {
+		const { t } = await setup();
+
+		await t.mutation(register, { companyName: " Fjordkode AS ", email: " ingrid@fjordkode.no " });
+
+		const stored = await t.run((ctx) => ctx.db.query("companyInterestHistory").collect());
+		expect(stored).toHaveLength(1);
+		expect(stored[0]).toMatchObject({ companyName: "Fjordkode AS" });
+		expect(stored[0]).not.toHaveProperty("email");
+		expect(await scheduledEmails(t)).toEqual([
+			{ companyName: "Fjordkode AS", email: "ingrid@fjordkode.no" },
+		]);
+	});
+
 	it("refuses a missing name or an invalid email", async () => {
 		const { t } = await setup();
 
@@ -42,6 +56,7 @@ describe("register", () => {
 			await refusalMessageFrom(t.mutation(register, { companyName: "Fjordkode", email: "ingrid" })),
 		).toBe("Skriv en gyldig e-postadresse.");
 		expect(await scheduledEmails(t)).toEqual([]);
+		expect(await t.run((ctx) => ctx.db.query("companyInterestHistory").collect())).toEqual([]);
 	});
 
 	it("answers a filled-in honeypot like a success and sends nothing", async () => {
@@ -54,6 +69,7 @@ describe("register", () => {
 		});
 
 		expect(await scheduledEmails(t)).toEqual([]);
+		expect(await t.run((ctx) => ctx.db.query("companyInterestHistory").collect())).toEqual([]);
 	});
 
 	it("limits how often one email address can ask", async () => {
@@ -146,6 +162,9 @@ describe("telling companies when applications open", () => {
 		expect(send).toHaveBeenCalledTimes(1);
 		expect(send.mock.calls[0]?.[1]).toMatchObject({ to: "ingrid@fjordkode.no", subject: "Søk nå" });
 		expect(await interested(t)).toEqual([]);
+		const history = await t.run((ctx) => ctx.db.query("companyInterestHistory").collect());
+		expect(history).toMatchObject([{ companyName: "Fjordkode AS" }]);
+		expect(history[0]).not.toHaveProperty("email");
 		send.mockRestore();
 	});
 });

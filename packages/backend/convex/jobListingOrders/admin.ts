@@ -307,6 +307,8 @@ export const approve = mutation({
 				applicationUrl: item.applicationUrl,
 				published: true,
 				publishedAt,
+				orderId,
+				orderTotalOre: order.priceOre,
 				company: companyId,
 				deadline: osloDateTimeToEpoch(item.deadline, DEADLINE_CLOCK),
 			});

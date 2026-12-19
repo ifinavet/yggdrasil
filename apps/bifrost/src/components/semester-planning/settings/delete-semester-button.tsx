@@ -11,16 +11,10 @@ import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
-function deletedMessage(name: string, applications: number): string {
-	if (applications === 0) return `${name} er slettet.`;
-	const count = applications === 1 ? "1 søknad" : `${applications} søknader`;
-	return `${name} er slettet, med ${count}.`;
-}
-
 /**
- * «Slett semester»: deletes the semester with its dates, applications, offers and history after a
- * confirmation. An open semester must be closed for applications first; the backend also refuses
- * while the plan has made events or an application is invoiced, and its message is shown.
+ * «Slett semester»: deletes the semester with its dates after a confirmation. An open semester must
+ * be closed for applications first; the backend also refuses a semester that has applications, and
+ * its message is shown.
  */
 export function DeleteSemesterButton({ semester }: Readonly<{ semester: Doc<"semesters"> }>) {
 	const deleteSemester = useMutation(api.semesterPlanning.semesters.mutations.deleteSemester);
@@ -36,7 +30,7 @@ export function DeleteSemesterButton({ semester }: Readonly<{ semester: Doc<"sem
 				<p className="text-muted-foreground text-xs">
 					{isOpen
 						? "Steng semesteret for søknader før du sletter det"
-						: "Sletter datoer, søknader, tilbud og historikk"}
+						: "Sletter datoene. Et semester med søknader kan ikke slettes"}
 				</p>
 			</div>
 			<Button
@@ -55,14 +49,14 @@ export function DeleteSemesterButton({ semester }: Readonly<{ semester: Doc<"sem
 				open={open}
 				onOpenChange={setOpen}
 				title={`Slette ${semesterName(semester.term, semester.year, { inSentence: true })}?`}
-				description="Semesteret slettes for godt, med alle datoer, søknader, tilbud, historikk og søknader som venter på bekreftelse på e-post. Arrangementer lagt inn i planen blir liggende. Dette kan ikke angres."
+				description="Semesteret slettes for godt, med alle datoer og søknader som venter på bekreftelse på e-post. Arrangementer lagt inn i planen blir liggende. Dette kan ikke angres."
 				confirmLabel={`Slett ${name}`}
 				destructive
 				error={error}
 				onConfirm={() =>
 					run(
 						() => deleteSemester({ semesterId: semester._id }),
-						({ applications }) => toast.success(deletedMessage(name, applications)),
+						() => toast.success(`${name} er slettet.`),
 						"Kunne ikke slette semesteret.",
 					)
 				}

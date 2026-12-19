@@ -19,7 +19,6 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { internalMutation, type MutationCtx, mutation } from "../../_generated/server";
-import { invoiceFor } from "../../invoicing/schedule";
 import { requireSemesterPlanner } from "../access";
 import { findActiveApplicationOnDate, requireEditorActor } from "../applicationLifecycle";
 import { deleteConfirmations } from "../applications/confirmation";
@@ -34,6 +33,7 @@ import {
 	requireSemester,
 	settingsFromLatestSemester,
 } from "./helper";
+import { clearStudentSnapshots } from "./studentSnapshots";
 
 function requireIsoDate(value: string, label: string): void {
 	if (!isIsoDate(value)) throw new ConvexError(`${label} må være en gyldig dato (ÅÅÅÅ-MM-DD).`);
@@ -402,21 +402,18 @@ async function takeAll<T>(rows: { take: (n: number) => Promise<T[]> }): Promise<
 }
 
 /**
- * Deletes a semester and everything that belongs to it: its dates, the events put in its plan by
- * hand (only the link, the events stay), its applications with their offers and history, and the
- * applications still waiting for email confirmation with their links. It refuses an open semester,
- * and a semester whose plan has made events or whose applications are invoiced, since those reach
- * outside the semester and must be removed first.
+ * Deletes a semester with its dates, the events put in its plan by hand (only the link, the events
+ * stay), and the applications still waiting for email confirmation with their links. It refuses an
+ * open semester and a semester that has applications, since those are the history Navet keeps.
  *
  * @param {Id<"semesters">} semesterId - The semester to delete.
  *
- * @throws - An error if the caller is not an editor, the semester is open, or it has events made
- * from the plan or invoices.
- * @returns {{ applications: number }} - How many applications were deleted with it.
+ * @throws - An error if the caller is not an editor, the semester is open, or it has applications.
+ * @returns {null} - Returns null when the semester is gone.
  */
 export const deleteSemester = mutation({
 	args: { semesterId: v.id("semesters") },
-	returns: v.object({ applications: v.number() }),
+	returns: v.null(),
 	handler: async (ctx, { semesterId }) => {
 		await requireSemesterPlanner(ctx);
 		const semester = await requireSemester(ctx, semesterId);
@@ -424,54 +421,13 @@ export const deleteSemester = mutation({
 			throw new ConvexError("Steng semesteret for søknader før du sletter det.");
 		}
 
-		const applications = await takeAll(
-			ctx.db
-				.query("companyApplications")
-				.withIndex("by_semesterId_and_status", (q) => q.eq("semesterId", semesterId)),
-		);
-		const [events, invoices] = await Promise.all([
-			Promise.all(
-				applications.map((application) =>
-					application.eventId ? ctx.db.get(application.eventId) : null,
-				),
-			),
-			Promise.all(
-				applications.map((application) =>
-					invoiceFor(ctx, { kind: "companyApplication", applicationId: application._id }),
-				),
-			),
-		]);
-		const withEvent = applications.find((_, index) => events[index]);
-		if (withEvent) {
-			throw new ConvexError(
-				`${withEvent.registry.name} har et arrangement fra planen. Slett arrangementet først.`,
-			);
+		const application = await ctx.db
+			.query("companyApplications")
+			.withIndex("by_semesterId_and_status", (q) => q.eq("semesterId", semesterId))
+			.first();
+		if (application) {
+			throw new ConvexError("Semesteret har søknader og kan ikke slettes.");
 		}
-		const invoiced = applications.find((_, index) => invoices[index]);
-		if (invoiced) {
-			throw new ConvexError(
-				`${invoiced.registry.name} er fakturert, så semesteret kan ikke slettes.`,
-			);
-		}
-
-		const owned = await Promise.all(
-			applications.map((application) =>
-				Promise.all([
-					takeAll(
-						ctx.db
-							.query("companyApplicationOffers")
-							.withIndex("by_applicationId", (q) => q.eq("applicationId", application._id)),
-					),
-					takeAll(
-						ctx.db
-							.query("companyApplicationActivity")
-							.withIndex("by_applicationId", (q) => q.eq("applicationId", application._id)),
-					),
-				]),
-			),
-		);
-		await Promise.all(owned.flat(2).map((row) => ctx.db.delete(row._id)));
-		await Promise.all(applications.map((application) => ctx.db.delete(application._id)));
 
 		const pending = await takeAll(
 			ctx.db
@@ -495,8 +451,9 @@ export const deleteSemester = mutation({
 		]);
 		await Promise.all([...dates, ...planEvents].map((row) => ctx.db.delete(row._id)));
 
+		await clearStudentSnapshots(ctx, semesterId);
 		await ctx.db.delete(semesterId);
-		return { applications: applications.length };
+		return null;
 	},
 });
 

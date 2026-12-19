@@ -90,6 +90,13 @@ crons.cron(
 	{},
 );
 
+crons.cron(
+	"Snapshot students for open semesters",
+	"15 3 * * *",
+	internal.semesterPlanning.semesters.studentSnapshots.startSnapshots,
+	{},
+);
+
 crons.cron("Reconcile workspace accounts", "30 3 * * *", internal.iam.actions.reconcile, {});
 
 /**

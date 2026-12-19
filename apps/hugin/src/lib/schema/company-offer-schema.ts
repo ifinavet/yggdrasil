@@ -22,4 +22,4 @@ export const requestNewDateSchema = z.object({
 	comment: offerComment,
 });
 
-export const declineOfferSchema = z.object({ comment: offerComment });
+export const declineOfferSchema = z.object({ comment: offerComment, reason: z.string() });

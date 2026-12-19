@@ -1,6 +1,6 @@
 import { MISSING_PRODUCT, studentCapIssue } from "@workspace/shared/semester/application";
 import { MAX_INTERNAL_NOTES_LENGTH } from "@workspace/shared/semester/limits";
-import { ConvexError, v } from "convex/values";
+import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { type MutationCtx, mutation } from "../../_generated/server";
 import { invoiceFor } from "../../invoicing/schedule";
@@ -20,7 +20,7 @@ import {
 } from "../events";
 import { supersedePendingOffers } from "../offers/helper";
 import { isActiveApplicationStatus } from "../rules";
-import { applicationForm } from "../schema";
+import { applicationForm, rejectionReason } from "../schema";
 import { requireSemester } from "../semesters/helper";
 import { parseApplicationForm } from "./confirmation";
 import { requireApplication } from "./helper";
@@ -115,6 +115,7 @@ const closeApplicationArgs = {
  * @param {Id<"companyApplications">} applicationId - The application.
  * @param {"rejected" | "withdrawn"} status - The closing status.
  * @param {string} [comment] - Why, for the history.
+ * @param {Infer<typeof rejectionReason>} [reason] - The reason code, stored on a rejection.
  *
  * @throws - An error if the caller is not an editor, the status does not allow the change, or the
  * event is published or has registrations.
@@ -125,13 +126,14 @@ async function closeApplication(
 	applicationId: Id<"companyApplications">,
 	status: "rejected" | "withdrawn",
 	comment: string | undefined,
+	reason?: Infer<typeof rejectionReason>,
 ): Promise<null> {
 	const actor = await requireEditorActor(ctx);
 	const application = await requireApplication(ctx, applicationId);
 
 	await detachEvent(ctx, application);
 	await transitionApplicationStatus(ctx, application, status, actor, {
-		patch: { eventId: undefined },
+		patch: { eventId: undefined, ...(reason ? { rejectionReason: reason } : {}) },
 		...(comment ? { comment } : {}),
 	});
 	await supersedePendingOffers(ctx, applicationId);
@@ -143,15 +145,16 @@ async function closeApplication(
  *
  * @param {Id<"companyApplications">} applicationId - The application.
  * @param {string} [comment] - Why, for the history.
+ * @param {Infer<typeof rejectionReason>} [reason] - A reason code, kept for the board's statistics.
  *
  * @throws - An error if the caller is not an editor, or the status does not allow rejecting.
  * @returns {null} - Returns null when the application is rejected.
  */
 export const reject = mutation({
-	args: closeApplicationArgs,
+	args: { ...closeApplicationArgs, reason: v.optional(rejectionReason) },
 	returns: v.null(),
-	handler: (ctx, { applicationId, comment }) =>
-		closeApplication(ctx, applicationId, "rejected", comment),
+	handler: (ctx, { applicationId, comment, reason }) =>
+		closeApplication(ctx, applicationId, "rejected", comment, reason),
 });
 
 /**
@@ -192,7 +195,11 @@ export const reopen = mutation({
 		const eventGone = application.eventId && !(await ctx.db.get(application.eventId));
 
 		await transitionApplicationStatus(ctx, application, "applied", actor, {
-			patch: { assignedDate: undefined, ...(eventGone ? { eventId: undefined } : {}) },
+			patch: {
+				assignedDate: undefined,
+				rejectionReason: undefined,
+				...(eventGone ? { eventId: undefined } : {}),
+			},
 		});
 		return null;
 	},

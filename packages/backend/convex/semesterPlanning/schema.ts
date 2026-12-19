@@ -1,8 +1,10 @@
 import {
 	APPLICATION_STATUSES,
 	APPLICATION_VENUES,
+	DECLINE_REASONS,
 	ESCAPE_ANSWERS,
 	FOOD_PURCHASERS,
+	REJECTION_REASONS,
 } from "@workspace/shared/semester/labels";
 import { SEMESTER_TERMS } from "@workspace/shared/time";
 import { defineTable } from "convex/server";
@@ -24,6 +26,10 @@ export const applicationPeriodStatus = v.union(
 );
 
 export const applicationStatus = literalUnion(APPLICATION_STATUSES);
+
+export const rejectionReason = literalUnion(REJECTION_REASONS);
+
+export const declineReason = literalUnion(DECLINE_REASONS);
 
 export const venue = literalUnion(APPLICATION_VENUES);
 
@@ -155,6 +161,9 @@ export const semesterPlanningSchema = {
 		defaultEventStartTime: v.optional(v.string()),
 		planFinalizedAt: v.optional(v.number()),
 		planFinalizedBy: v.optional(v.id("users")),
+		unconfirmedApplicationCount: v.optional(v.number()),
+		studentSnapshotAt: v.optional(v.number()),
+		studentSnapshotProgress: v.optional(v.object({ at: v.number(), cursor: v.string() })),
 	})
 		.index("by_year_and_term", ["year", "term"])
 		.index("by_status", ["status"]),
@@ -202,6 +211,9 @@ export const semesterPlanningSchema = {
 			consentedAt: v.number(),
 		}),
 
+		submittedAt: v.optional(v.number()),
+		productPriceOre: v.optional(v.number()),
+		rejectionReason: v.optional(rejectionReason),
 		status: applicationStatus,
 		assignedDate: v.optional(v.string()),
 		responsibleUserId: v.optional(v.id("users")),
@@ -231,6 +243,8 @@ export const semesterPlanningSchema = {
 		linkToken: v.string(),
 		sentAt: v.number(),
 		sentBy: v.id("users"),
+		productPriceOre: v.optional(v.number()),
+		declineReason: v.optional(declineReason),
 		status: offerStatus,
 		respondedAt: v.optional(v.number()),
 		acceptedTermsUrl: v.optional(v.string()),
@@ -262,10 +276,25 @@ export const semesterPlanningSchema = {
 		form: applicationForm,
 		registry: brregSnapshotAtSubmission,
 		submittedAt: v.number(),
+		productPriceOre: v.optional(v.number()),
 		applicationId: v.optional(v.id("companyApplications")),
 	})
 		.index("by_submissionId", ["submissionId"])
 		.index("by_semesterId", ["semesterId"]),
+
+	semesterStudentSnapshots: defineTable({
+		semesterId: v.id("semesters"),
+		studentId: v.id("students"),
+		studyProgram: v.string(),
+		degree: studentDegree,
+		year: v.number(),
+	})
+		.index("by_semesterId", ["semesterId"])
+		.index("by_studentId", ["studentId"]),
+
+	companyInterestHistory: defineTable({
+		companyName: v.string(),
+	}),
 
 	/** One emailed link per send; a resend adds a row. Only the token's hash is stored. */
 	companyApplicationConfirmations: defineTable({

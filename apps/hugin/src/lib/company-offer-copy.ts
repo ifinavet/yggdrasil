@@ -45,6 +45,8 @@ export const COMPANY_OFFER_COPY = {
 		freesDay: ", og",
 		freesDayEnd: "blir ledig for en annen bedrift.",
 		welcomeBack: "Dere er velkomne til å søke igjen et annet semester.",
+		reasonLabel: "Hva er hovedgrunnen?",
+		reasonPlaceholder: "Velg en grunn",
 		commentLabel: "Vil dere si hvorfor?",
 		send: "Takk nei",
 	},

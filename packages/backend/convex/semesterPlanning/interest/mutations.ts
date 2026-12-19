@@ -44,6 +44,7 @@ export const register = mutation({
 			);
 		}
 
+		await ctx.db.insert("companyInterestHistory", { companyName: parsed.data.companyName });
 		const email = parsed.data.email.toLowerCase();
 		const existing = await ctx.db
 			.query("companyInterest")
