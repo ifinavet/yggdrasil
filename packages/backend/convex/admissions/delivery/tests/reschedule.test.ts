@@ -302,6 +302,7 @@ it("sends a room correction without claiming the time changed", async () => {
 		periodId,
 		expectedRevision: overview?.period.revision ?? -1,
 		applicationIds: [applicationId],
+		recipientIds: [applicationId],
 		room: "Java",
 	});
 	await runOperations(t, "publish", true);

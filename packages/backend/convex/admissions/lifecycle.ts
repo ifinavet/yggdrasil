@@ -5,6 +5,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { workflow } from "../lib/workflow";
 import { listOperations, readOperation, startDelivery } from "./delivery/workflow";
+import { notifyClosed, summarizeOffers } from "./notices";
 import { scheduledInterviews, submittedApplications } from "./queries";
 
 export async function beginClose(
@@ -60,8 +61,18 @@ export async function beginClose(
 				});
 		}),
 	);
-	const closing = { ...period, status: "closing" as const, revision: period.revision + 1 };
-	await ctx.db.patch(period._id, { status: closing.status, revision: closing.revision });
+	const closeSummary = await summarizeOffers(ctx, period._id, applications);
+	const closing = {
+		...period,
+		closeSummary,
+		status: "closing" as const,
+		revision: period.revision + 1,
+	};
+	await ctx.db.patch(period._id, {
+		status: closing.status,
+		revision: closing.revision,
+		closeSummary,
+	});
 	await finishClose(ctx, closing);
 }
 
@@ -93,11 +104,20 @@ export async function purgeBatch(ctx: MutationCtx, periodId: Id<"admissionPeriod
 			return false;
 		}
 	}
-	await ctx.db.delete(periodId);
+	const period = await ctx.db.get(periodId);
+	if (!period || period.deletedAt !== undefined) return true;
+	await ctx.db.patch(periodId, {
+		deletedAt: Date.now(),
+		hidden: true,
+		roundHistory: [],
+		slackManagedMemberIds: undefined,
+	});
+	await notifyClosed(ctx, period);
 	return true;
 }
 
 export async function finishClose(ctx: MutationCtx, period: Doc<"admissionPeriods">) {
+	if (period.deletedAt !== undefined) return true;
 	const jobs = await listOperations(ctx, period._id, true);
 	const expired = Date.now() >= period.retentionAt;
 	const cleanup = new Set(["cancel_interview", "publish", "offer_declined", "archive_channel"]);

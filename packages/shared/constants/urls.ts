@@ -29,3 +29,6 @@ export const UIO_STAND_GUIDELINES_URL =
 export function roomUrl(room: string) {
 	return `https://ifirom.no/${encodeURIComponent(room.trim().toLocaleLowerCase("nb"))}`;
 }
+
+export const IFI_ADDRESS = "Gaustadalléen 23B, Oslo";
+export const IFI_MAP_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(IFI_ADDRESS)}`;

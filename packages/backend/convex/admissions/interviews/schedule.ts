@@ -6,7 +6,7 @@ import { adminRoles, internalRoles, requireRole, userHasRole } from "../../auth/
 import { workspaceEmail } from "../../iam/accounts";
 import { startDelivery } from "../delivery/workflow";
 import { activePublishInterviewIds } from "../lifecycle";
-import { submittedApplications } from "../queries";
+import { applicationInterviews, scheduledInterviews, submittedApplications } from "../queries";
 import {
 	assertNoScheduleConflicts,
 	interviewCalendarIds,
@@ -27,16 +27,17 @@ export const scheduleContext = internalQuery({
 		const applications = await submittedApplications(ctx, periodId, MAX_APPLICATIONS + 1);
 		if (applications.length > MAX_APPLICATIONS)
 			throw new ConvexError("For mange søknader til å lage en plan.");
-		const allInterviews = await ctx.db
-			.query("admissionInterviews")
-			.withIndex("by_periodId_and_status", (q) => q.eq("periodId", periodId))
-			.take(MAX_APPLICATIONS + 1);
-		if (allInterviews.length > MAX_APPLICATIONS)
-			throw new ConvexError("For mange intervjuer i opptaket.");
+		const allInterviews = await applicationInterviews(
+			ctx,
+			applications.map((app) => app._id),
+		);
 		const candidates = applications.filter(awaitingInterview).map((application) => ({
 			applicationId: application._id,
 			availability: application.availability,
-			existingInterview: allInterviews.find((row) => row.applicationId === application._id) ?? null,
+			existingInterview:
+				allInterviews.find(
+					(row) => row.applicationId === application._id && row.status !== "discarded",
+				) ?? null,
 		}));
 		const interviewers = await Promise.all(
 			period.interviewers.map(async (selection) => {
@@ -102,11 +103,12 @@ export async function commitSchedule(
 	assignments: ScheduleAssignment[],
 	updatedBy?: Id<"users">,
 ) {
-	const previous = await ctx.db
-		.query("admissionInterviews")
-		.withIndex("by_periodId_and_status", (q) => q.eq("periodId", period._id))
-		.take(MAX_APPLICATIONS + 1);
-	if (previous.length > MAX_APPLICATIONS) throw new ConvexError("For mange intervjuer i opptaket.");
+	const scheduled = await scheduledInterviews(ctx, period._id, MAX_APPLICATIONS + 1);
+	if (scheduled.length > MAX_APPLICATIONS)
+		throw new ConvexError("For mange intervjuer i opptaket.");
+	const booked = new Set(scheduled.map((row) => row.applicationId));
+	const missing = assignments.map((row) => row.applicationId).filter((id) => !booked.has(id));
+	const previous = scheduled.concat(await applicationInterviews(ctx, missing));
 	const publishing = await activePublishInterviewIds(ctx, period._id);
 	const eligibility = await Promise.all(
 		period.interviewers.map(async ({ userId }) => ({
