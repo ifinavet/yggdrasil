@@ -10,7 +10,7 @@ import {
 import { internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
 
-const { startRosterSnapshots } = internal.semesterPlanning.semesters.roster;
+const { startSnapshots } = internal.semesterPlanning.semesters.studentSnapshots;
 
 const SEMESTER_START = Date.parse("2027-01-20T10:00:00Z");
 
@@ -21,7 +21,7 @@ afterEach(() => {
 async function studentRows(t: TestBackend, semesterId: Id<"semesters">) {
 	return t.run((ctx) =>
 		ctx.db
-			.query("semesterStudentRosters")
+			.query("semesterStudentSnapshots")
 			.withIndex("by_semesterId", (q) => q.eq("semesterId", semesterId))
 			.collect(),
 	);
@@ -29,7 +29,7 @@ async function studentRows(t: TestBackend, semesterId: Id<"semesters">) {
 
 async function snapshot(t: TestBackend, now: number) {
 	vi.useFakeTimers();
-	const result = await t.mutation(startRosterSnapshots, { now });
+	const result = await t.mutation(startSnapshots, { now });
 	await t.finishAllScheduledFunctions(vi.runAllTimers);
 	vi.useRealTimers();
 	return result;
@@ -44,7 +44,7 @@ async function studentWith(
 	return insertStudent(t, user._id, overrides);
 }
 
-describe("roster snapshot", () => {
+describe("student snapshot", () => {
 	it("freezes programme, degree and study year of each student for the open semester", async () => {
 		const { t } = await setup();
 		const semesterId = await insertSemester(t, { status: "open" });
@@ -76,7 +76,7 @@ describe("roster snapshot", () => {
 			{ studentId: bachelor, studyProgram: "Informatikk", degree: "Bachelor", year: 2 },
 			{ studentId: master, studyProgram: "Robotikk", degree: "Master", year: 1 },
 		]);
-		expect((await t.run((ctx) => ctx.db.get(semesterId)))?.rosterSnapshotAt).toBe(SEMESTER_START);
+		expect((await t.run((ctx) => ctx.db.get(semesterId)))?.studentSnapshotAt).toBe(SEMESTER_START);
 	});
 
 	it("keeps students who graduated within a year with a study year after the degree, and leaves out older graduates", async () => {
@@ -132,7 +132,7 @@ describe("roster snapshot", () => {
 		expect(await studentRows(t, closed)).toEqual([]);
 	});
 
-	it("writes a roster larger than one batch, once per student", async () => {
+	it("writes one snapshot per student across batches", async () => {
 		const { t } = await setup();
 		const semesterId = await insertSemester(t, { status: "open" });
 		const user = await insertUser(t, "a@ifinavet.no");
@@ -152,6 +152,6 @@ describe("roster snapshot", () => {
 
 		const rows = await studentRows(t, semesterId);
 		expect(new Set(rows.map(({ studentId }) => studentId)).size).toBe(501);
-		expect((await t.run((ctx) => ctx.db.get(semesterId)))?.rosterSnapshotAt).toBe(SEMESTER_START);
+		expect((await t.run((ctx) => ctx.db.get(semesterId)))?.studentSnapshotAt).toBe(SEMESTER_START);
 	});
 });

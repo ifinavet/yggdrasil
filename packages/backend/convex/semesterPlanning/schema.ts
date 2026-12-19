@@ -153,7 +153,7 @@ export const semesterPlanningSchema = {
 		planFinalizedAt: v.optional(v.number()),
 		planFinalizedBy: v.optional(v.id("users")),
 		unconfirmedApplicationCount: v.optional(v.number()),
-		rosterSnapshotAt: v.optional(v.number()),
+		studentSnapshotAt: v.optional(v.number()),
 	})
 		.index("by_year_and_term", ["year", "term"])
 		.index("by_status", ["status"]),
@@ -272,7 +272,7 @@ export const semesterPlanningSchema = {
 		.index("by_submissionId", ["submissionId"])
 		.index("by_semesterId", ["semesterId"]),
 
-	semesterStudentRosters: defineTable({
+	semesterStudentSnapshots: defineTable({
 		semesterId: v.id("semesters"),
 		studentId: v.id("students"),
 		studyProgram: v.string(),

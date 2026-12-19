@@ -91,9 +91,9 @@ crons.cron(
 );
 
 crons.cron(
-	"Freeze the student roster of open semesters",
+	"Snapshot students for open semesters",
 	"15 3 * * *",
-	internal.semesterPlanning.semesters.roster.startRosterSnapshots,
+	internal.semesterPlanning.semesters.studentSnapshots.startSnapshots,
 	{},
 );
 

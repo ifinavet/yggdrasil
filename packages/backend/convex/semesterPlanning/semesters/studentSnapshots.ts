@@ -7,9 +7,10 @@ import { internalMutation, type MutationCtx } from "../../_generated/server";
 import { addStudyYear } from "../../engagement/audience";
 import { GRADUATE_WINDOW_MS } from "../../engagement/queries";
 
-const ROSTER_BATCH = 500;
+const SNAPSHOT_BATCH_SIZE = 500;
+const snapshots = internal.semesterPlanning.semesters.studentSnapshots;
 
-export const startRosterSnapshots = internalMutation({
+export const startSnapshots = internalMutation({
 	args: { now: v.optional(v.number()) },
 	returns: v.object({ started: v.array(v.id("semesters")) }),
 	handler: async (ctx, { now }) => {
@@ -19,34 +20,31 @@ export const startRosterSnapshots = internalMutation({
 			.query("semesters")
 			.withIndex("by_status", (q) => q.eq("status", "open"))
 			.take(2 * (MAX_SEMESTER_YEAR - MIN_SEMESTER_YEAR + 1));
-		const due = open.filter(
-			(semester) =>
-				semester.rosterSnapshotAt === undefined &&
-				semester.firstDate !== undefined &&
-				semester.firstDate <= today,
-		);
+		const started = open
+			.filter(
+				({ studentSnapshotAt, firstDate }) =>
+					studentSnapshotAt === undefined && firstDate !== undefined && firstDate <= today,
+			)
+			.map(({ _id }) => _id);
 		await Promise.all(
-			due.map((semester) =>
-				ctx.scheduler.runAfter(0, internal.semesterPlanning.semesters.roster.writeRosterBatch, {
-					semesterId: semester._id,
-					now: at,
-				}),
+			started.map((semesterId) =>
+				ctx.scheduler.runAfter(0, snapshots.writeSnapshotBatch, { semesterId, now: at }),
 			),
 		);
-		return { started: due.map((semester) => semester._id) };
+		return { started };
 	},
 });
 
-export const writeRosterBatch = internalMutation({
+export const writeSnapshotBatch = internalMutation({
 	args: { semesterId: v.id("semesters"), now: v.number(), cursor: v.optional(v.string()) },
 	returns: v.object({ finished: v.boolean() }),
 	handler: async (ctx, { semesterId, now, cursor }) => {
 		const semester = await ctx.db.get(semesterId);
-		if (!semester || semester.rosterSnapshotAt !== undefined) return { finished: true };
+		if (!semester || semester.studentSnapshotAt !== undefined) return { finished: true };
 
 		const page = await ctx.db
 			.query("students")
-			.paginate({ numItems: ROSTER_BATCH, cursor: cursor ?? null });
+			.paginate({ numItems: SNAPSHOT_BATCH_SIZE, cursor: cursor ?? null });
 		const active = page.page.filter(
 			(student) =>
 				student.graduatedAt === undefined || student.graduatedAt > now - GRADUATE_WINDOW_MS,
@@ -54,13 +52,13 @@ export const writeRosterBatch = internalMutation({
 		await Promise.all(
 			addStudyYear(active, now).map(async (student) => {
 				const existing = await ctx.db
-					.query("semesterStudentRosters")
+					.query("semesterStudentSnapshots")
 					.withIndex("by_semesterId_and_studentId", (q) =>
 						q.eq("semesterId", semesterId).eq("studentId", student._id),
 					)
 					.first();
 				if (existing) return;
-				await ctx.db.insert("semesterStudentRosters", {
+				await ctx.db.insert("semesterStudentSnapshots", {
 					semesterId,
 					studentId: student._id,
 					studyProgram: student.studyProgram,
@@ -71,36 +69,34 @@ export const writeRosterBatch = internalMutation({
 		);
 
 		if (!page.isDone) {
-			await ctx.scheduler.runAfter(0, internal.semesterPlanning.semesters.roster.writeRosterBatch, {
+			await ctx.scheduler.runAfter(0, snapshots.writeSnapshotBatch, {
 				semesterId,
 				now,
 				cursor: page.continueCursor,
 			});
 			return { finished: false };
 		}
-		await ctx.db.patch(semesterId, { rosterSnapshotAt: now });
+		await ctx.db.patch(semesterId, { studentSnapshotAt: now });
 		return { finished: true };
 	},
 });
 
-export async function clearRoster(ctx: MutationCtx, semesterId: Id<"semesters">) {
+export async function clearStudentSnapshots(ctx: MutationCtx, semesterId: Id<"semesters">) {
 	const rows = await ctx.db
-		.query("semesterStudentRosters")
+		.query("semesterStudentSnapshots")
 		.withIndex("by_semesterId", (q) => q.eq("semesterId", semesterId))
-		.take(ROSTER_BATCH);
+		.take(SNAPSHOT_BATCH_SIZE);
 	await Promise.all(rows.map((row) => ctx.db.delete(row._id)));
-	if (rows.length === ROSTER_BATCH) {
-		await ctx.scheduler.runAfter(0, internal.semesterPlanning.semesters.roster.clearRosterBatch, {
-			semesterId,
-		});
+	if (rows.length === SNAPSHOT_BATCH_SIZE) {
+		await ctx.scheduler.runAfter(0, snapshots.clearSnapshotBatch, { semesterId });
 	}
 }
 
-export const clearRosterBatch = internalMutation({
+export const clearSnapshotBatch = internalMutation({
 	args: { semesterId: v.id("semesters") },
 	returns: v.null(),
 	handler: async (ctx, { semesterId }) => {
-		if (!(await ctx.db.get(semesterId))) await clearRoster(ctx, semesterId);
+		if (!(await ctx.db.get(semesterId))) await clearStudentSnapshots(ctx, semesterId);
 		return null;
 	},
 });

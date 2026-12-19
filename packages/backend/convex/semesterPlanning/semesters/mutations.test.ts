@@ -797,7 +797,7 @@ describe("deleteSemester", () => {
 			await ctx.db.insert("semesterDates", { semesterId, date: "2027-02-09" });
 			await ctx.db.insert("semesterDates", { semesterId: otherId, date: "2027-09-07" });
 			await ctx.db.insert("semesterPlanEvents", { semesterId, eventId, addedBy: editor._id });
-			await ctx.db.insert("semesterStudentRosters", {
+			await ctx.db.insert("semesterStudentSnapshots", {
 				semesterId,
 				studentId,
 				studyProgram: "Informatikk",
@@ -845,7 +845,7 @@ describe("deleteSemester", () => {
 			semesters: (await ctx.db.query("semesters").take(10)).length,
 			dates: (await ctx.db.query("semesterDates").take(10)).length,
 			planEvents: (await ctx.db.query("semesterPlanEvents").take(10)).length,
-			rosters: (await ctx.db.query("semesterStudentRosters").take(10)).length,
+			snapshots: (await ctx.db.query("semesterStudentSnapshots").take(10)).length,
 			applications: (await ctx.db.query("companyApplications").take(10)).length,
 			pending: (await ctx.db.query("pendingCompanyApplications").take(10)).length,
 			links: (await ctx.db.query("companyApplicationConfirmations").take(10)).length,
@@ -864,7 +864,7 @@ describe("deleteSemester", () => {
 			semesters: 1,
 			dates: 1,
 			planEvents: 0,
-			rosters: 0,
+			snapshots: 0,
 			applications: 1,
 			pending: 0,
 			links: 0,
@@ -872,14 +872,14 @@ describe("deleteSemester", () => {
 		});
 	});
 
-	it("large roster", async () => {
+	it("large student snapshot", async () => {
 		const { t } = await setup();
 		const semesterId = await insertSemester(t, { status: "closed" });
 		const user = await insertUser(t, "student@uio.no");
 		const studentId = await insertStudent(t, user._id);
 		await t.run(async (ctx) => {
 			for (let i = 0; i < 2001; i++) {
-				await ctx.db.insert("semesterStudentRosters", {
+				await ctx.db.insert("semesterStudentSnapshots", {
 					semesterId,
 					studentId,
 					studyProgram: "Informatikk",
@@ -894,7 +894,7 @@ describe("deleteSemester", () => {
 			await editor.mutation(mutations.deleteSemester, { semesterId });
 			await t.finishAllScheduledFunctions(vi.runAllTimers);
 			expect(await t.run((ctx) => ctx.db.get(semesterId))).toBeNull();
-			expect((await rowsFor(t)).rosters).toBe(0);
+			expect((await rowsFor(t)).snapshots).toBe(0);
 		} finally {
 			vi.useRealTimers();
 		}

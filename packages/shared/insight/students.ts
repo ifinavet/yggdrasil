@@ -1,8 +1,8 @@
 import { FIRST_CLASSIFIED_START } from "./semesters";
 
-export type RosterEvent = { start: number; registrants: string[]; noShowUsers: string[] };
+export type AttendanceEvent = { start: number; registrants: string[]; noShowUsers: string[] };
 
-export function repeatNoShows(events: readonly RosterEvent[]) {
+export function repeatNoShows(events: readonly AttendanceEvent[]) {
 	const earlier = new Map<string, number>();
 	let noShows = 0;
 	let repeats = 0;

@@ -32,7 +32,7 @@ import {
 	requireSemester,
 	settingsFromLatestSemester,
 } from "./helper";
-import { clearRoster } from "./roster";
+import { clearStudentSnapshots } from "./studentSnapshots";
 
 function requireIsoDate(value: string, label: string): void {
 	if (!isIsoDate(value)) throw new ConvexError(`${label} må være en gyldig dato (ÅÅÅÅ-MM-DD).`);
@@ -443,7 +443,7 @@ export const deleteSemester = mutation({
 		]);
 		await Promise.all([...dates, ...planEvents].map((row) => ctx.db.delete(row._id)));
 
-		await clearRoster(ctx, semesterId);
+		await clearStudentSnapshots(ctx, semesterId);
 		await ctx.db.delete(semesterId);
 		return null;
 	},
