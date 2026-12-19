@@ -115,6 +115,16 @@ test.describe("admissions settings and close flow", () => {
 
 		const close = page.getByRole("alertdialog", { name: "Avslutte opptaket?" });
 		await expect(close).toContainText("1 ventende tilbud");
+		const waiting = (await admissionsOverview())?.candidates.find(
+			(candidate) => candidate.offerStatus === "pending",
+		);
+		if (!waiting) throw new Error("Missing pending offer");
+		await expect(close).toContainText(waiting.name);
+		await expect(close).toContainText("Bekreft at søkeren ønsker plass");
+		await expect(close.getByRole("link", { name: "Åpne Organisasjon" })).toHaveAttribute(
+			"href",
+			"/organization#interne",
+		);
 		await expect(close).toContainText("1 kommende intervju");
 		await expect(close).toContainText("10 usendte beslutninger");
 		await close.getByRole("button", { name: "Vis avlysninger" }).click();

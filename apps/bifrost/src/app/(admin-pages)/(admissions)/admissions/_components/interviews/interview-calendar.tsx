@@ -281,10 +281,10 @@ export function InterviewCalendar({
 					return (
 						<div key={date} className="admissions-day bg-muted min-w-0 overflow-hidden rounded-xl">
 							<ActionButton
-								unstyled
+								variant="ghost"
 								hint={day ? "Gå tilbake til ukevisning." : "Vis bare denne dagen."}
 								type="button"
-								className="admissions-day-title focus-visible:outline-ring flex w-full cursor-pointer items-center justify-between gap-2 p-3.5 text-sm font-semibold capitalize focus-visible:outline-2"
+								className="admissions-day-title h-auto w-full justify-start p-3.5 capitalize"
 								onClick={() => setDay(day ? null : date)}
 							>
 								{dateLabel(date)}
@@ -296,14 +296,14 @@ export function InterviewCalendar({
 									const slot = localWindow(i.startAt, (i.endAt - i.startAt) / 60_000, timezone);
 									return (
 										<ActionButton
-											unstyled
+											variant="outline"
 											hint={
 												selectingRooms
 													? "Merk eller fjern intervjuet fra romvalget."
 													: "Åpne kandidaten for å se eller endre intervjuet."
 											}
 											type="button"
-											className="admissions-interview bg-background hover:border-primary focus-visible:outline-ring aria-pressed:border-primary aria-pressed:bg-accent [&>span]:text-muted-foreground [&_time]:text-muted-foreground flex w-full min-w-0 cursor-pointer flex-col gap-1.5 rounded-lg border p-3 text-left wrap-anywhere focus-visible:outline-2 [&_strong]:text-sm [&_time]:text-xs [&_time]:tabular-nums [&>span]:text-xs [&>span]:leading-relaxed"
+											className="admissions-interview aria-pressed:border-primary aria-pressed:bg-accent [&>span]:text-muted-foreground [&_time]:text-muted-foreground h-auto w-full min-w-0 flex-col items-stretch gap-1.5 p-3 text-left wrap-anywhere whitespace-normal [&_strong]:text-sm [&_time]:text-xs [&_time]:tabular-nums [&>span]:text-xs [&>span]:leading-relaxed"
 											style={{ order: slot.start }}
 											key={i.applicationId}
 											aria-pressed={selectingRooms ? roomSelection.includes(c._id) : undefined}

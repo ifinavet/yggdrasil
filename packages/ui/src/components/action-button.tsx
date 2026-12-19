@@ -18,12 +18,9 @@ export function ActionHint({ children, hint }: Readonly<{ children: ReactElement
 export function ActionButton({
 	hint,
 	className,
-	unstyled,
 	...props
-}: ComponentProps<typeof Button> & { hint: string; unstyled?: boolean }) {
-	const control = unstyled ? (
-		<button className={className} {...props} />
-	) : (
+}: ComponentProps<typeof Button> & { hint: string }) {
+	const control = (
 		<Button className={cn("disabled:pointer-events-auto", className)} {...props} />
 	);
 	return hint ? <ActionHint hint={hint}>{control}</ActionHint> : control;
