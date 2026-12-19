@@ -1,9 +1,12 @@
 import { expect, test } from "@playwright/test";
+import { api } from "@workspace/backend/convex/api";
+import { ConvexClient } from "convex/browser";
 import { captureScreenshot } from "./capture-screenshot";
 import {
 	admissionsOverview,
 	bifrostUrl,
 	clearCookieNotice,
+	convexUrl,
 	failGoogle,
 	huginUrl,
 	resetAdmissions,
@@ -78,9 +81,9 @@ test.describe("persistent board admissions", () => {
 		await page.getByRole("option", { name: "Web", exact: true }).click();
 		await offer.getByLabel("Navet-adresse").fill("replacement@ifinavet.no");
 		await captureScreenshot(page, "board", "live-04-replacement-offer.png", offer);
-		await offer.getByRole("button", { name: "Lagre tilbud" }).click();
+		await offer.getByRole("button", { name: "Lagre utkast" }).click();
 		await expect(offer).not.toBeVisible();
-		await page.getByRole("button", { name: "Send tilbud", exact: true }).click();
+		await page.getByRole("button", { name: "Se gjennom og send tilbud", exact: true }).click();
 		const mail = page.getByRole("alertdialog", { name: "Sende tilbudet?" });
 		await expect(mail.frameLocator("iframe").locator("body")).toContainText("Svar innen");
 		await mail.getByLabel("E-posttype").selectOption("welcome");
@@ -88,25 +91,33 @@ test.describe("persistent board admissions", () => {
 			"replacement@ifinavet.no",
 		);
 		await mail.getByLabel("E-posttype").selectOption("decision");
-		await mail.getByRole("button", { name: "Send tilbud", exact: true }).click();
-		await expect(
-			page.getByText("Tilbudet er lagt i kø for utsending", { exact: true }),
-		).toBeVisible();
-		await page.keyboard.press("Escape");
-		await expect
-			.poll(
-				async () =>
-					(await admissionsOverview())?.jobs.filter((job) => job.kind === "send_decision").length,
-			)
-			.toBe(1);
-		const queued = (await admissionsOverview())?.candidates.filter(
-			(candidate) => candidate.decisionQueuedAt !== undefined,
-		);
-		expect(queued).toHaveLength(1);
-		expect(queued?.[0]?.decisionSentAt).toBeUndefined();
-		expect(queued?.[0]).toMatchObject({
-			reviewedWorkspaceEmail: "replacement@ifinavet.no",
-		});
+		const observer = new ConvexClient(convexUrl);
+		try {
+			let loaded = false;
+			let queued: NonNullable<Awaited<ReturnType<typeof admissionsOverview>>> | undefined;
+			observer.onUpdate(api.admissions.queries.adminOverview, {}, (overview) => {
+				if (!overview) return;
+				loaded = true;
+				if (!queued && overview.jobs.some((job) => job.kind === "send_decision")) queued = overview;
+			});
+			await expect.poll(() => loaded).toBe(true);
+			await mail.getByRole("button", { name: "Send tilbud", exact: true }).click();
+			await expect(
+				page.getByText("Tilbudet er lagt i kø for utsending", { exact: true }),
+			).toBeVisible();
+			await page.keyboard.press("Escape");
+			await expect
+				.poll(() => queued?.jobs.filter((job) => job.kind === "send_decision").length)
+				.toBe(1);
+			const recipients = queued?.candidates.filter(
+				(candidate) => candidate.decisionQueuedAt !== undefined,
+			);
+			expect(recipients).toHaveLength(1);
+			expect(recipients?.[0]?.decisionSentAt).toBeUndefined();
+			expect(recipients?.[0]).toMatchObject({ reviewedWorkspaceEmail: "replacement@ifinavet.no" });
+		} finally {
+			await observer.close();
+		}
 		await captureScreenshot(
 			page,
 			"board",

@@ -1,0 +1,110 @@
+import { unansweredOffer } from "@workspace/shared/admissions";
+import { BIFROST_URL } from "@workspace/shared/constants";
+import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
+import type { Doc, Id } from "../_generated/dataModel";
+import type { MutationCtx } from "../_generated/server";
+import { enqueueSystemMessage } from "../iam/notifications";
+import { dueBoardReminder } from "./rules";
+
+type Period = Doc<"admissionPeriods">;
+type Summary = NonNullable<Period["closeSummary"]>;
+const reviewLink = `<${BIFROST_URL}/organization#interne|Sjekk de nye medlemmene i Bifrost>`;
+
+function notify(ctx: MutationCtx, periodId: Period["_id"], event: string, text: string) {
+	return enqueueSystemMessage(ctx, {
+		channel: SYSTEM_ALERTS_CHANNEL,
+		clientMsgId: `admissions:${event}:${periodId}`,
+		text,
+	});
+}
+export async function notifyApplicationDeadline(ctx: MutationCtx, period: Period) {
+	const reminder = dueBoardReminder(period, Date.now());
+	if (!reminder) return;
+	if (reminder === "retention") {
+		await notify(
+			ctx,
+			period._id,
+			"retention",
+			`Søknader og notater slettes automatisk innen ett døgn. <${BIFROST_URL}/admissions|Sjekk ubesvarte tilbud i Bifrost> før navnene forsvinner.`,
+		);
+		return;
+	}
+
+	await notify(
+		ctx,
+		period._id,
+		"deadline",
+		`Søknadsfristen er ute for ${period.title}. <${BIFROST_URL}/admissions|Planlegg intervjuer i Bifrost>.`,
+	);
+}
+
+export async function summarizeOffers(
+	ctx: MutationCtx,
+	periodId: Period["_id"],
+	applications: Doc<"admissionApplications">[],
+): Promise<Summary> {
+	const accepted = applications.filter((app) => app.offerStatus === "accepted");
+	const unanswered = applications.filter(unansweredOffer).length;
+	const results = await Promise.all(
+		accepted.map(async (app) => {
+			const account = await ctx.db
+				.query("memberAccounts")
+				.withIndex("by_userId", (q) => q.eq("userId", app.userId))
+				.first();
+			if (!account || !app.onboardingStartedAt || account.stage !== "active") return false;
+			if (isProvisioned(account)) return true;
+			await ctx.db.patch(account._id, { pendingAdmissionNotice: periodId });
+			return false;
+		}),
+	);
+	return { accepted: accepted.length, ready: results.filter(Boolean).length, unanswered };
+}
+
+function isProvisioned(account: Doc<"memberAccounts">) {
+	return (
+		account.stage === "active" &&
+		account.welcomeSentAt !== undefined &&
+		(account.google === "created" || account.google === "existing")
+	);
+}
+function notifyReady(ctx: MutationCtx, id: Period["_id"], total: number) {
+	const text = total === 1 ? "1 konto er klar" : `Alle ${total} kontoer er klare`;
+	return notify(ctx, id, "ready", `${text}. ${reviewLink}.`);
+}
+export async function notifyClosed(ctx: MutationCtx, period: Period) {
+	const { accepted, ready, unanswered } = period.closeSummary ?? {
+		accepted: 0,
+		ready: 0,
+		unanswered: 0,
+	};
+	const reminder = unanswered
+		? ` ${unanswered} tilbud uten svar. Bekreft at søkerne ønsker plass før dere eventuelt <${BIFROST_URL}/organization#interne|oppretter konto manuelt i Bifrost>.`
+		: "";
+	await notify(
+		ctx,
+		period._id,
+		"closed",
+		`Opptaket er avsluttet. Søknader og notater er slettet.${reminder}`,
+	);
+	if (!accepted) return;
+	if (accepted === ready) await notifyReady(ctx, period._id, accepted);
+	else {
+		const status =
+			accepted === 1
+				? "Én konto må følges opp i Bifrost."
+				: `Minst én av ${accepted} kontoer må følges opp i Bifrost.`;
+		await notify(ctx, period._id, "incomplete", `${status} ${reviewLink}.`);
+	}
+}
+
+export async function finishAccountNotice(ctx: MutationCtx, accountId: Id<"memberAccounts">) {
+	const account = await ctx.db.get(accountId);
+	if (!account?.pendingAdmissionNotice || !isProvisioned(account)) return;
+	const period = await ctx.db.get(account.pendingAdmissionNotice);
+	await ctx.db.patch(accountId, { pendingAdmissionNotice: undefined });
+	if (!period?.closeSummary) return;
+	const summary = { ...period.closeSummary, ready: period.closeSummary.ready + 1 };
+	await ctx.db.patch(period._id, { closeSummary: summary });
+	if (period.deletedAt !== undefined && summary.ready === summary.accepted)
+		await notifyReady(ctx, period._id, summary.accepted);
+}

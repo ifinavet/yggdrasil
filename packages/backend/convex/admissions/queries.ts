@@ -9,7 +9,7 @@ import { getCurrentUserOrThrow } from "../auth/currentUser";
 import { EMAIL_DELIVERY_FAILURE_STATUSES } from "../lib/emailDelivery";
 import { MAX_INTERNAL_GROUPS } from "../users/organization/groups";
 import { listOperations } from "./delivery/workflow";
-import { acceptsApplications, MAX_APPLICATIONS } from "./rules";
+import { acceptsApplications, canWithdraw, MAX_APPLICATIONS } from "./rules";
 
 export function currentPeriod(ctx: QueryCtx) {
 	return ctx.db
@@ -44,6 +44,16 @@ export function scheduledInterviews(
 		.take(limit);
 }
 
+export async function applicationInterviews(
+	ctx: QueryCtx,
+	applicationIds: Id<"admissionApplications">[],
+) {
+	const interviews = await Promise.all(
+		applicationIds.map((id) => getOneFrom(ctx.db, "admissionInterviews", "by_applicationId", id)),
+	);
+	return interviews.filter((row) => row !== null);
+}
+
 async function applicantView(ctx: QueryCtx, application: Doc<"admissionApplications">) {
 	const interview = await getOneFrom(
 		ctx.db,
@@ -62,6 +72,7 @@ async function applicantView(ctx: QueryCtx, application: Doc<"admissionApplicati
 			"group",
 			"availability",
 		]),
+		canWithdraw: canWithdraw(application),
 		decision: application.decisionSentAt ? application.decision : "pending",
 		decisionSentAt: application.decisionSentAt,
 		offerGroup:
@@ -176,10 +187,10 @@ export const adminOverview = query({
 			.withIndex("by_name")
 			.take(MAX_INTERNAL_GROUPS);
 		const groupNames = new Map(groups.map((group) => [group._id, group.name]));
-		const allInterviews = await ctx.db
-			.query("admissionInterviews")
-			.withIndex("by_periodId_and_status", (q) => q.eq("periodId", period._id))
-			.take(MAX_APPLICATIONS);
+		const allInterviews = await applicationInterviews(
+			ctx,
+			applications.map((app) => app._id),
+		);
 		const byApplication = new Map(
 			allInterviews
 				.filter((row) => row.status !== "discarded")
@@ -203,6 +214,7 @@ export const adminOverview = query({
 					program: application.studentProfile?.studyProgram ?? "",
 					year: application.studentProfile?.year ?? 0,
 					image: user?.image ?? "",
+					email: user?.deleted ? undefined : user?.email,
 					interviewStatus: interview?.status ?? null,
 					interview: interview?.status === "scheduled" ? interview : null,
 				};

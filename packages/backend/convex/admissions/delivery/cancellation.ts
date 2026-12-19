@@ -10,8 +10,11 @@ export const queueStalePublishCleanup = internalMutation({
 	},
 	handler: async (ctx, { periodId, interviewId, publishedRevision }) => {
 		const [period, interview] = await Promise.all([ctx.db.get(periodId), ctx.db.get(interviewId)]);
-		if (!period || interview?.periodId !== periodId || interview.status !== "cancelled")
-			return false;
+		if (!period || interview?.periodId !== periodId) return false;
+		const withdrawal =
+			interview.status === "discarded" && interview.revision === publishedRevision + 1;
+		if (!withdrawal && interview.status !== "cancelled") return false;
+		if (withdrawal) await ctx.db.patch(interviewId, { status: "cancelled" });
 		const invite = await ctx.db
 			.query("admissionDeliveries")
 			.withIndex("by_idempotencyKey", (q) =>
@@ -28,6 +31,7 @@ export const queueStalePublishCleanup = internalMutation({
 			idempotencyKey: `late-publish-cancel:${interviewId}:${interview.revision}`,
 			dueAt: now,
 			notifyApplicant: invite !== null,
+			...(withdrawal && { withdrawal }),
 		});
 		return true;
 	},

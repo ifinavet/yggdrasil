@@ -1,6 +1,7 @@
 import { domainOf, normalizeEmail } from "@workspace/shared/iam";
 import { v } from "convex/values";
 import { internalMutation, internalQuery } from "../_generated/server";
+import { finishAccountNotice } from "../admissions/notices";
 import { accountForUser } from "./accounts";
 import { isWorkspaceEmail, workspaceDomain } from "./config";
 import { driftKinds, googleStates, isCurrentStage } from "./schema";
@@ -33,6 +34,7 @@ export const recordProvisioned = internalMutation({
 			updatedAt: now,
 			...(welcomeSent && { welcomeSentAt: now }),
 		});
+		if (account?.pendingAdmissionNotice) await finishAccountNotice(ctx, accountId);
 	},
 });
 
@@ -49,6 +51,7 @@ export const recordOffboarded = internalMutation({
 		await ctx.db.patch(accountId, {
 			...fields,
 			lastError,
+			pendingAdmissionNotice: undefined,
 			stage: account.stage === "offboarding" && !lastError ? "offboarded" : account.stage,
 			updatedAt: Date.now(),
 		});

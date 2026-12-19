@@ -2,7 +2,8 @@
 
 :root {
 	/* Navet blå */
-	--primary: oklch(0.3667 0.0606 264.93);
+	--navet-blue: oklch(0.3667 0.0606 264.93);
+	--primary: var(--navet-blue);
 	--primary-light: oklch(0.9445 0.0206 274.04);
 }
 

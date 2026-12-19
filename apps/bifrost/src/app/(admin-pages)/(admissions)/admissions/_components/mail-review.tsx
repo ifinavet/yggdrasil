@@ -1,6 +1,7 @@
 "use client";
 import { api } from "@workspace/backend/convex/api";
-import { Button } from "@workspace/ui/components/button";
+import { ActionButton } from "@workspace/ui/components/action-button";
+
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
 import { useAction } from "convex/react";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
@@ -71,6 +72,7 @@ export function MailReview({
 	const reminder = review.kind === "invite" || review.kind === "move" || review.kind === "room";
 	return (
 		<ConfirmDialog
+			confirmHint={review.description}
 			open
 			onOpenChange={(open) => {
 				if (!open) onClose();
@@ -129,9 +131,14 @@ export function MailReview({
 				{failure ? (
 					<div role="alert">
 						Kunne ikke vise e-posten. Kontroller at søknaden fortsatt er uendret.{" "}
-						<Button type="button" variant="outline" onClick={() => setRetry(retry + 1)}>
+						<ActionButton
+							hint="Hent en ny forhåndsvisning uten å sende e-post."
+							type="button"
+							variant="outline"
+							onClick={() => setRetry(retry + 1)}
+						>
 							Prøv igjen
-						</Button>
+						</ActionButton>
 					</div>
 				) : mail ? (
 					<>
@@ -146,14 +153,15 @@ export function MailReview({
 							srcDoc={mail.html}
 							className="h-[30dvh] w-full rounded-md border bg-white"
 						/>
-						<Button
+						<ActionButton
+							hint="Send bare denne e-posten til din egen adresse."
 							variant="outline"
 							type="button"
 							disabled={testing}
 							onClick={() => void sendTest()}
 						>
 							Send test til meg
-						</Button>
+						</ActionButton>
 					</>
 				) : (
 					<output>Henter e-post…</output>
