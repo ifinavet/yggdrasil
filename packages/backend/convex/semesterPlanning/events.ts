@@ -35,18 +35,19 @@ const invoiceSource = (application: Doc<"companyApplications">) => ({
 	applicationId: application._id,
 });
 
-async function syncEventInvoice(
+export async function syncEventInvoice(
 	ctx: MutationCtx,
 	application: Doc<"companyApplications">,
 	hostingCompany: Id<"companies">,
 	eventStart: number,
+	change?: "sponsor",
 ): Promise<void> {
 	const company = await ctx.db.get(hostingCompany);
 	if (company?.mainSponsor) {
-		await cancelInvoice(ctx, invoiceSource(application));
+		await cancelInvoice(ctx, invoiceSource(application), "sponsor");
 		return;
 	}
-	await scheduleInvoice(ctx, invoiceSource(application), eventStart);
+	await scheduleInvoice(ctx, invoiceSource(application), eventStart, change);
 }
 
 /** Well above how many members Navet has; keeps the reads bounded. */

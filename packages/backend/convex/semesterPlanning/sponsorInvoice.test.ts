@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
 	asUser,
 	grantRole,
 	insertApplication,
+	insertEvent,
 	insertInternal,
 	insertSemester,
 	insertUser,
@@ -100,5 +101,73 @@ describe("invoices for planned events", () => {
 		await expect(
 			admin.mutation(api.invoicing.admin.markSent, { invoiceId: invoice._id }),
 		).rejects.toThrow();
+	});
+});
+
+describe("updateMainSponsor", () => {
+	it("second page", async () => {
+		vi.useFakeTimers();
+		try {
+			vi.setSystemTime(new Date("2027-01-02T00:00:00Z"));
+			const { t, companyId, applicationId, editor, admin } = await confirmedApplicationSetup({
+				mainSponsor: false,
+			});
+			await editor.mutation(createEvent, { applicationId });
+			for (let i = 0; i < 50; i++) await insertEvent(t, companyId);
+			await admin.mutation(api.companies.mutations.updateMainSponsor, { companyId });
+			await t.finishAllScheduledFunctions(vi.runAllTimers);
+			const invoice = await t.run((ctx) =>
+				invoiceFor(ctx, { kind: "companyApplication", applicationId }),
+			);
+			expect(invoice?.status).toBe("cancelled");
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it.each(["missing", "pending", "sent", "cancelled", "past"] as const)("%s", async (state) => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		try {
+			vi.setSystemTime(new Date("2027-01-02T00:00:00Z"));
+			const { t, companyId, applicationId, editor, admin } = await confirmedApplicationSetup({
+				mainSponsor: state === "missing" || state === "past",
+			});
+			await editor.mutation(createEvent, { applicationId });
+			const source = { kind: "companyApplication", applicationId } as const;
+			const lookup = () => t.run((ctx) => invoiceFor(ctx, source));
+			const nextCompanyId = await t.run(async (ctx) => {
+				const company = await ctx.db.get(companyId);
+				if (!company) throw new Error("Missing company");
+				return ctx.db.insert("companies", {
+					name: "Next sponsor",
+					description: "",
+					mainSponsor: false,
+					orgNumber: 987654321,
+					logo: company.logo,
+				});
+			});
+			const invoice = await lookup();
+			if (state === "past") vi.setSystemTime(new Date("2027-02-10T00:00:00Z"));
+			if (state === "sent" || state === "cancelled") {
+				if (!invoice) throw new Error("Missing invoice");
+				if (state === "sent") await t.run((ctx) => ctx.db.patch(invoice._id, { status: "sent" }));
+				else await admin.mutation(api.invoicing.admin.cancel, { invoiceId: invoice._id });
+			}
+			const update = api.companies.mutations.updateMainSponsor;
+			await expect(editor.mutation(update, { companyId: nextCompanyId })).rejects.toThrow();
+			if (state !== "missing" && state !== "past") {
+				await admin.mutation(update, { companyId });
+				expect((await lookup())?.status).toBe(state === "sent" ? "sent" : "cancelled");
+			}
+			await admin.mutation(update, { companyId: nextCompanyId });
+			if (state === "past") expect(await lookup()).toBeNull();
+			else
+				expect(await lookup()).toMatchObject({
+					status: state === "missing" ? "pending" : state,
+					serviceAt: Date.parse("2027-02-09T15:15:00Z"),
+				});
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });
