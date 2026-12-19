@@ -2,6 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
+import type { closeCounts } from "@workspace/shared/admissions";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
@@ -18,7 +19,7 @@ export function CloseDialog({
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	periodId: Id<"admissionPeriods">;
-	counts: { pendingOffers: number; futureInterviews: number; unsentDecisions: number };
+	counts: ReturnType<typeof closeCounts>;
 	onClosed: () => void;
 }>) {
 	const close = useMutation(api.admissions.mutations.closePeriod);
@@ -30,7 +31,7 @@ export function CloseDialog({
 	function submit() {
 		if (!canClose) return Promise.resolve(false);
 		return run(
-			() => close({ periodId, force: forceRequired }),
+			() => close({ periodId, force: forceRequired, expectedCounts: counts }),
 			onClosed,
 			"Opptaket kunne ikke avsluttes.",
 		);
@@ -44,7 +45,7 @@ export function CloseDialog({
 				if (!nextOpen) setConfirmed(false);
 			}}
 			title="Avslutte opptaket?"
-			description="Opptaksdataene slettes når opptaket avsluttes."
+			description="Alle søknader, utkast og notater slettes permanent. Ventende tilbud trekkes tilbake og kommende intervjuer avlyses."
 			confirmLabel="Bekreft avslutning"
 			cancelLabel="Behold opptaket"
 			destructive
@@ -53,6 +54,7 @@ export function CloseDialog({
 			onConfirm={submit}
 		>
 			<ul className="grid gap-2 text-sm">
+				<li>{counts.undecided} uten vedtak</li>
 				<li>{counts.pendingOffers} ventende tilbud</li>
 				<li>{counts.futureInterviews} kommende intervju</li>
 				<li>{counts.unsentDecisions} usendte beslutninger</li>

@@ -1,3 +1,4 @@
+import { closeCounts } from "@workspace/shared/admissions";
 import { ConvexError } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -11,22 +12,30 @@ export async function beginClose(
 	period: Doc<"admissionPeriods">,
 	force: boolean,
 	key: string,
+	expectedCounts?: ReturnType<typeof closeCounts>,
 ) {
 	const applications = await submittedApplications(ctx, period._id);
 	const interviews = await scheduledInterviews(ctx, period._id);
-	const pendingOffers = applications.filter((app) => app.offerStatus === "pending");
-	const unsentDecisions = applications.filter(
-		(app) => (app.decision === "accepted" || app.decision === "rejected") && !app.decisionSentAt,
-	);
 	const now = Date.now();
+	const counts = closeCounts(applications, interviews, now);
+	const { undecided, futureInterviews, unsentDecisions } = counts;
+	const pendingOffers = applications.filter((app) => app.offerStatus === "pending");
 	if (
 		!force &&
-		(pendingOffers.length ||
-			interviews.some((interview) => interview.startAt > now) ||
-			unsentDecisions.length)
+		(undecided || pendingOffers.length || futureInterviews || unsentDecisions) &&
+		now < period.retentionAt
 	)
 		throw new ConvexError(
-			`Før du lukker, avklar ${pendingOffers.length} ventende tilbud, ${interviews.length} intervjuer og ${unsentDecisions.length} usendte beslutninger.`,
+			`Før du lukker, avklar ${undecided} uten vedtak, ${pendingOffers.length} ventende tilbud, ${futureInterviews} intervjuer og ${unsentDecisions} usendte beslutninger.`,
+		);
+	if (
+		now < period.retentionAt &&
+		Object.entries(counts).some(
+			([key, value]) => value !== (expectedCounts?.[key as keyof typeof counts] ?? 0),
+		)
+	)
+		throw new ConvexError(
+			"Antallet er endret. Last inn siden på nytt, kontroller kandidatene og bekreft på nytt.",
 		);
 	const publishing = await activePublishInterviewIds(ctx, period._id, true);
 	await Promise.all(

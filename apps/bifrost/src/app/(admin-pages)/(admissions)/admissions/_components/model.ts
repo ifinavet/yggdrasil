@@ -20,9 +20,7 @@ export const offerLabels = {
 	expired: "Svarfristen er ute",
 };
 export const decisions = ["pending", "shortlist", "accepted", "rejected"] as const;
-export function decisionLocked(candidate: Candidate) {
-	return ["pending", "accepted", "declined"].includes(candidate.offerStatus);
-}
+export { decisionLocked } from "@workspace/shared/admissions";
 export const decisionLabels: Record<Decision, string> = {
 	pending: "Til vurdering",
 	shortlist: "Videre",
@@ -46,4 +44,26 @@ export function firstSelectableDays(
 		interviewStart: dates.applicationEnd ? addDays(parseISO(dates.applicationEnd), 1) : first,
 		interviewEnd: day(dates.interviewStart),
 	};
+}
+
+export function watchInterviewStarts(
+	interviews: readonly Pick<Interview, "startAt">[],
+	refresh: () => void,
+	renderedAt = Date.now(),
+) {
+	let timer: ReturnType<typeof setTimeout>;
+	function schedule(after: number) {
+		const next = Math.min(...interviews.map((row) => row.startAt).filter((start) => start > after));
+		if (!Number.isFinite(next)) return;
+		timer = setTimeout(
+			() => {
+				const now = Date.now();
+				if (now >= next) refresh();
+				schedule(now);
+			},
+			Math.min(next - Date.now(), 2_147_483_647),
+		);
+	}
+	schedule(renderedAt);
+	return () => clearTimeout(timer);
 }

@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
-import { ADMISSION_PERIOD_TIMES } from "@workspace/shared/admissions";
+import { ADMISSION_PERIOD_TIMES, closeCounts } from "@workspace/shared/admissions";
 import { osloDateTimeToEpoch } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
@@ -15,8 +15,14 @@ import { SearchSelect } from "@workspace/ui/components/search-select";
 import { Switch } from "@workspace/ui/components/switch";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation, useQuery } from "convex/react";
-import { useEffect, useState } from "react";
-import { defaults, firstSelectableDays, type Overview, roomUrl } from "../model";
+import { useEffect, useReducer, useState } from "react";
+import {
+	defaults,
+	firstSelectableDays,
+	type Overview,
+	roomUrl,
+	watchInterviewStarts,
+} from "../model";
 import { CloseDialog } from "./close-dialog";
 
 export function SettingsDialog({
@@ -93,20 +99,12 @@ export function SettingsDialog({
 	useEffect(() => {
 		if (open) form.reset(formValues(board, period));
 	}, [open, board, period, form]);
-	const counts = {
-		pendingOffers:
-			overview?.candidates.filter((candidate) => candidate.offerStatus === "pending").length ?? 0,
-		futureInterviews:
-			overview?.interviews.filter(
-				(interview) => interview.status === "scheduled" && interview.startAt > Date.now(),
-			).length ?? 0,
-		unsentDecisions:
-			overview?.candidates.filter(
-				(candidate) =>
-					(candidate.decision === "accepted" || candidate.decision === "rejected") &&
-					!candidate.decisionSentAt,
-			).length ?? 0,
-	};
+	const [, refreshCounts] = useReducer((value) => value + 1, 0);
+	const now = Date.now();
+	const counts = closeCounts(overview?.candidates ?? [], overview?.interviews ?? [], now);
+	useEffect(() => {
+		if (closeOpen && overview) return watchInterviewStarts(overview.interviews, refreshCounts, now);
+	}, [closeOpen, overview, now]);
 
 	const settingsFields = (
 		<div className="grid gap-5">
@@ -135,7 +133,7 @@ export function SettingsDialog({
 								href={roomUrl(field.state.value)}
 								target="_blank"
 								rel="noreferrer"
-								className="w-fit text-muted-foreground text-sm underline-offset-4 hover:underline"
+								className="text-muted-foreground w-fit text-sm underline-offset-4 hover:underline"
 							>
 								{roomUrl(field.state.value).replace("https://", "")}
 							</a>
@@ -244,7 +242,7 @@ export function SettingsDialog({
 										title={
 											<>
 												Oppsett{" "}
-												<span className="font-normal text-muted-foreground">
+												<span className="text-muted-foreground font-normal">
 													{values.duration} min, {values.buffer} min buffer, pause etter{" "}
 													{values.breakEvery}, standardrom {values.room}
 													{values.lunch ? ", lunsj" : ""}
@@ -299,6 +297,7 @@ export function SettingsDialog({
 							Avslutt opptaket
 						</Button>
 						<CloseDialog
+							key={JSON.stringify(counts)}
 							open={closeOpen}
 							onOpenChange={setCloseOpen}
 							periodId={period._id}

@@ -2,6 +2,7 @@ import {
 	ADMISSION_CONSENT,
 	ADMISSION_SCHEDULING_DEFAULTS,
 	ADMISSION_UNSURE_GROUP,
+	decisionLocked,
 	isValidAvailability,
 } from "@workspace/shared/admissions";
 import { semesterLabel } from "@workspace/shared/products";
@@ -216,7 +217,37 @@ export const saveApplication = mutation({
 			revision: (existing?.revision ?? 0) + 1,
 		};
 		if (existing) {
-			await ctx.db.patch(existing._id, fields);
+			if (
+				existing.decisionQueuedAt !== undefined ||
+				existing.decisionSentAt !== undefined ||
+				existing.offerStatus !== "none"
+			)
+				throw new ConvexError("Søknaden kan ikke endres etter at svar er sendt eller lagt i kø.");
+			if (
+				args.submit &&
+				period.roundHistory.some((round) =>
+					round.decisions.some((row) => row.applicationId === existing._id),
+				)
+			) {
+				await ctx.db.patch(period._id, {
+					revision: period.revision + 1,
+					roundHistory: period.roundHistory.map((round) => ({
+						decisions: round.decisions.filter((row) => row.applicationId !== existing._id),
+					})),
+				});
+			}
+			await ctx.db.patch(existing._id, {
+				...fields,
+				...(args.submit && {
+					decision: "pending",
+					decisionRevision: existing.decisionRevision + 1,
+					decisionAt: undefined,
+					decisionBy: undefined,
+					reviewedGroup: undefined,
+					reviewedGroupId: undefined,
+					reviewedWorkspaceEmail: undefined,
+				}),
+			});
 			return { applicationId: existing._id, revision: fields.revision };
 		}
 		const applicationId = await ctx.db.insert("admissionApplications", {
@@ -244,7 +275,8 @@ export const reopenApplication = mutation({
 			throw new ConvexError("Søknaden er endret. Last den inn på nytt.");
 		if (
 			application.status !== "submitted" ||
-			application.decisionSentAt ||
+			application.decisionSentAt !== undefined ||
+			application.decisionQueuedAt !== undefined ||
 			application.offerStatus !== "none"
 		)
 			throw new ConvexError("Søknaden kan ikke åpnes for endring.");
@@ -256,7 +288,10 @@ export const reopenApplication = mutation({
 		);
 		if (interview?.status === "scheduled")
 			throw new ConvexError("Søknaden kan ikke endres etter at intervju er planlagt.");
-		await ctx.db.patch(application._id, { status: "draft", revision: application.revision + 1 });
+		await ctx.db.patch(application._id, {
+			status: "draft",
+			revision: application.revision + 1,
+		});
 		return { revision: application.revision + 1 };
 	},
 });
@@ -275,13 +310,7 @@ export const setDecision = mutation({
 			args.applicationId,
 			args.expectedRevision,
 		);
-		if (
-			app.status !== "submitted" ||
-			app.decisionQueuedAt !== undefined ||
-			app.offerStatus === "pending" ||
-			app.offerStatus === "accepted" ||
-			app.offerStatus === "declined"
-		)
+		if (app.status !== "submitted" || decisionLocked(app))
 			throw new ConvexError("Søknaden kan ikke vurderes nå.");
 		let reviewedGroup: string | undefined;
 		if (args.decision === "accepted") {
@@ -330,7 +359,7 @@ export const addNote = mutation({
 		await requireMutablePeriod(ctx, app.periodId);
 		if (note.length > 5000) throw new ConvexError("Notatet er for langt.");
 		await ctx.db.patch(app._id, { notes: note.trim() || undefined, revision: app.revision + 1 });
-		return { revision: app.revision };
+		return { revision: app.revision + 1 };
 	},
 });
 
@@ -341,7 +370,7 @@ export const sendDecision = mutation({
 	},
 	handler: async (ctx, { applicationId, expectedRevision }) => {
 		const { app, period } = await requireMutableApplication(ctx, applicationId, expectedRevision);
-		if (app.decision !== "accepted" && app.decision !== "rejected")
+		if (app.status !== "submitted" || (app.decision !== "accepted" && app.decision !== "rejected"))
 			throw new ConvexError("Velg endelig opptaksbeslutning først.");
 		if (app.decision === "accepted" && (!app.reviewedGroup || !app.reviewedWorkspaceEmail))
 			throw new ConvexError("Godkjenn gruppe og e-post før du sender et tilbud.");
@@ -539,11 +568,19 @@ export const closePeriod = mutation({
 	args: {
 		periodId: v.id("admissionPeriods"),
 		force: v.optional(v.boolean()),
+		expectedCounts: v.optional(
+			v.object({
+				undecided: v.number(),
+				pendingOffers: v.number(),
+				futureInterviews: v.number(),
+				unsentDecisions: v.number(),
+			}),
+		),
 	},
-	handler: async (ctx, { periodId, force = false }) => {
+	handler: async (ctx, { periodId, force = false, expectedCounts }) => {
 		await requireRole(ctx, adminRoles);
 		const period = await ctx.db.get(periodId);
 		if (period && period.status !== "closing")
-			await beginClose(ctx, period, force, `close:${periodId}`);
+			await beginClose(ctx, period, force, `close:${periodId}`, expectedCounts);
 	},
 });
