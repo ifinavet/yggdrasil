@@ -62,12 +62,10 @@ export function AcceptOfferForm({
 			}}
 		>
 			<h1 className={`${OFFER_TITLE_CLASS} mt-[22px]`}>{COPY.title(offer.companyName)}</h1>
-			<p className="m-0 mt-[5px] text-[13.5px] text-muted-foreground">
-				{offerSemesterName(offer.semester)}
-			</p>
+			<p className="text-muted-foreground m-0 mt-[5px] text-[13.5px]">{offerSemesterName(offer)}</p>
 
 			<OfferDayCard date={offer.date} note={COPY.held} />
-			<p className="m-0 mt-2.5 text-[13.5px] text-muted-foreground">{COPY.confirmSoon}</p>
+			<p className="text-muted-foreground m-0 mt-2.5 text-[13.5px]">{COPY.confirmSoon}</p>
 			<OfferFacts offer={offer} />
 
 			<form.Field name="acceptTerms">

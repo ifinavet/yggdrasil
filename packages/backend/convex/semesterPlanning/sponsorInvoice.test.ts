@@ -84,7 +84,12 @@ describe("invoices for planned events", () => {
 		).toMatchObject({ page: [] });
 	});
 
-	it("cannot mark a pending invoice sent once the company is main partner", async () => {
+	it("upcoming sponsor event", async ({ onTestFinished }) => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		onTestFinished(() => {
+			vi.useRealTimers();
+		});
+		vi.setSystemTime(new Date("2027-01-02T00:00:00Z"));
 		const { t, companyId, applicationId, editor, admin } = await confirmedApplicationSetup({
 			mainSponsor: false,
 		});
@@ -105,6 +110,32 @@ describe("invoices for planned events", () => {
 });
 
 describe("updateMainSponsor", () => {
+	it("delivered event", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		try {
+			vi.setSystemTime(new Date("2027-01-02T00:00:00Z"));
+			const { t, companyId, applicationId, editor, admin } = await confirmedApplicationSetup({
+				mainSponsor: false,
+			});
+			await editor.mutation(createEvent, { applicationId });
+			const invoice = await t.run((ctx) =>
+				invoiceFor(ctx, { kind: "companyApplication", applicationId }),
+			);
+			if (!invoice) throw new Error("Missing invoice");
+			const args = { invoiceId: invoice._id };
+			vi.setSystemTime(invoice.serviceAt + 1);
+			const preview = (await admin.query(api.invoicing.admin.get, args))?.preview;
+			expect(preview?.kind).toBe("ready");
+			await admin.mutation(api.companies.mutations.updateMainSponsor, { companyId });
+			expect((await admin.query(api.invoicing.admin.get, args))?.preview).toEqual(preview);
+			await expect(editor.mutation(api.invoicing.admin.markSent, args)).rejects.toThrow();
+			await admin.mutation(api.invoicing.admin.markSent, args);
+			expect((await admin.query(api.invoicing.admin.get, args))?.invoice.status).toBe("sent");
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("second page", async () => {
 		vi.useFakeTimers();
 		try {

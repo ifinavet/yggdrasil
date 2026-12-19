@@ -1,4 +1,4 @@
-import { admissionsChannelNames } from "@workspace/shared/slack/channels";
+import { admissionsArchiveNames, admissionsChannelNames } from "@workspace/shared/slack/channels";
 import type { Doc } from "../../_generated/dataModel";
 import { slackConfig } from "../../iam/config";
 import { slackClient } from "../../iam/slack";
@@ -34,9 +34,8 @@ export async function ensureAdmissionsChannel(
 }
 
 export async function archiveAdmissionsChannel(slack: Slack, period: Period) {
-	const { name, fallbackName } = admissionsChannelNames(period.applicationStartAt, period._id);
 	const channel = await slack.findOwnedPrivateChannel(
-		[name, fallbackName],
+		admissionsArchiveNames(period.applicationStartAt, period._id),
 		`admissions:${period._id}`,
 	);
 	if (channel) await slack.archiveChannel(channel);

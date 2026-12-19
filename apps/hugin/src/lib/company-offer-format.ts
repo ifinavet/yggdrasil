@@ -1,5 +1,5 @@
 import { semesterName } from "@workspace/shared/semester/labels";
-import { formatSemesterDay, osloToday, type SemesterRef } from "@workspace/shared/time";
+import { formatSemesterDay, osloToday, type SemesterRef, termOfDay } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
 import { dateCellParts, dayAndMonth } from "./company-application-format";
 
@@ -38,8 +38,9 @@ export function osloDayAndTime(epoch: number): string {
 
 /** «Våren 2027», the semester the offer was made for. */
 export function offerSemesterName(
-	{ term, year }: SemesterRef,
+	{ semester, date }: { semester?: SemesterRef; date: string },
 	{ inSentence = false } = {},
 ): string {
+	const { term, year } = semester ?? termOfDay(date);
 	return semesterName(term, year, { inSentence });
 }

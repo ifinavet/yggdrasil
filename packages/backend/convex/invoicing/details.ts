@@ -50,8 +50,9 @@ export async function resolveInvoice(
 	const application = await ctx.db.get(invoice.source.applicationId);
 	const event = application?.eventId ? await ctx.db.get(application.eventId) : null;
 	if (application?.status !== "confirmed" || !event) return { kind: "cancel" };
-	const hostingCompany = await ctx.db.get(event.hostingCompany);
-	if (hostingCompany?.mainSponsor) return { kind: "cancel" };
+	if (event.eventStart >= Date.now() && (await ctx.db.get(event.hostingCompany))?.mainSponsor) {
+		return { kind: "cancel" };
+	}
 	const product = event.product
 		? await ctx.db.get(event.product.productId)
 		: await findProduct(ctx, application);

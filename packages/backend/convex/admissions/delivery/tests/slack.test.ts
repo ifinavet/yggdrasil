@@ -9,7 +9,7 @@ const period = {
 	title: "Høst 2026",
 	applicationStartAt: Date.parse("2026-08-15T00:00:00Z"),
 	slackManagedMemberIds: ["U-old"],
-} as never;
+} as Parameters<typeof archiveAdmissionsChannel>[1];
 
 function fakeSlack(overrides: Partial<Slack> = {}) {
 	return {
@@ -115,6 +115,19 @@ describe("admissions Slack delivery", () => {
 		await archiveAdmissionsChannel(slack, period);
 		expect(slack.findOwnedPrivateChannel).toHaveBeenCalledWith(
 			["h26-opptak", "h26-opptak-admissions-id"],
+			"admissions:admissions-id",
+		);
+		expect(slack.archiveChannel).toHaveBeenCalledWith("channel-id");
+	});
+
+	it("legacy July channel", async () => {
+		const slack = fakeSlack();
+		await archiveAdmissionsChannel(slack, {
+			...period,
+			applicationStartAt: Date.parse("2026-06-30T22:00:00Z"),
+		});
+		expect(slack.findOwnedPrivateChannel).toHaveBeenCalledWith(
+			["v26-opptak", "v26-opptak-admissions-id", "h26-opptak", "h26-opptak-admissions-id"],
 			"admissions:admissions-id",
 		);
 		expect(slack.archiveChannel).toHaveBeenCalledWith("channel-id");
