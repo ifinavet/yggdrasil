@@ -26,8 +26,10 @@ updates:
       tiptap-security:
         applies-to: security-updates
         patterns: ["@tiptap*"]
+      biome:
+        patterns: ["@biomejs/*"]
       minor-and-patch:
-        exclude-patterns: ["@tiptap*", "react", "react-dom", "@types/react", "@types/react-dom", "vitest", "@vitest/*"]
+        exclude-patterns: ["@biomejs/*", "@tiptap*", "react", "react-dom", "@types/react", "@types/react-dom", "vitest", "@vitest/*"]
         update-types: [minor, patch]
 
   - package-ecosystem: github-actions
