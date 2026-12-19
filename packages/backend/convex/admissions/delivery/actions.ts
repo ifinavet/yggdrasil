@@ -21,6 +21,7 @@ import {
 } from "../../iam/googleCalendar";
 import { postSlackNotice } from "../../iam/slack";
 import { trackedEmail } from "../../lib/trackedEmail";
+import { requireInterviewNotice } from "../rules";
 import { operationValidator } from "../schema";
 import {
 	admissionsSlack,
@@ -169,6 +170,7 @@ async function publish(ctx: ActionCtx, claimed: DeliveryContext) {
 	const { period, application, interview, applicant, job } = claimed;
 	if (!application || !interview || !applicant || interview.status !== "scheduled")
 		throw new Error("Intervjuet finnes ikke lenger eller er avlyst.");
+	if (!job.rescheduled) requireInterviewNotice(interview.startAt);
 	const contacts = interviewContacts(claimed);
 	const config = googleConfig();
 	await Promise.all(

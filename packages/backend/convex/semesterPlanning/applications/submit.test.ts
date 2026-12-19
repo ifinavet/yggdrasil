@@ -7,8 +7,8 @@ import { emailsFrom, sentEmails, tokenFrom } from "../../../test/confirmationEma
 import {
 	activityFor,
 	DAY_IN_MS,
+	getProductId,
 	insertSemester,
-	productIdOf,
 	refusalMessageFrom,
 	setup,
 	type TestBackend,
@@ -28,7 +28,7 @@ const confirmation = api.semesterPlanning.applications.confirmation;
 
 type Form = Parameters<TestBackend["action"]>[1] extends infer _ ? Record<string, unknown> : never;
 
-type ProductKey = Parameters<typeof productIdOf>[1];
+type ProductKey = Parameters<typeof getProductId>[1];
 
 function validForm(overrides: Record<string, unknown> = {}) {
 	return {
@@ -121,7 +121,7 @@ async function submitWith(
 	const result = await t.action(submit, {
 		semesterId: semesterId ?? (await chosenSemesterId(t)),
 		// biome-ignore lint/suspicious/noExplicitAny: the refusal cases deliberately send invalid forms.
-		form: { ...answers, productId: await productIdOf(t, product as ProductKey) } as any,
+		form: { ...answers, productId: await getProductId(t, product as ProductKey) } as any,
 		submissionId,
 		...(website !== undefined ? { website } : {}),
 	});
@@ -322,7 +322,7 @@ describe("submit", () => {
 		expect(
 			await t.action(submit, {
 				semesterId: await chosenSemesterId(t),
-				form: { ...honeypotForm, productId: await productIdOf(t, "regularEvent") },
+				form: { ...honeypotForm, productId: await getProductId(t, "regularEvent") },
 				submissionId: nextSubmissionId(),
 				website: "http://spam",
 			}),
@@ -548,7 +548,7 @@ describe("confirmation by email", () => {
 			state: "confirmed",
 			receipt: {
 				company: { name: "FJORDKODE AS", orgNumber: VALID_ORG_NUMBER },
-				productId: await productIdOf(t, "regularEvent"),
+				productId: await getProductId(t, "regularEvent"),
 				minStudents: 25,
 				maxStudents: 40,
 				availableDates: ["2027-02-09", "2027-02-16"],

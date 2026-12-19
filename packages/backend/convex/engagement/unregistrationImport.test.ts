@@ -21,7 +21,7 @@ const UNREGISTERED_AT = START - HOUR_MS;
 const PAGE_SIZE = 1000;
 const MIGRATION_BATCH_SIZE = 100;
 
-async function pastEventOf(t: TestBackend, companyId: Id<"companies">) {
+async function insertPastEvent(t: TestBackend, companyId: Id<"companies">) {
 	return insertEvent(t, companyId, {
 		registrationOpens: OPENS,
 		eventStart: START,
@@ -58,13 +58,13 @@ function posthogRow(eventId: string, userId: string) {
 
 type PosthogQuery = { query: string; values: { at: number; uuid: string } };
 
-function queryOf(init?: RequestInit) {
+function parseQuery(init?: RequestInit) {
 	return (JSON.parse(String(init?.body)) as { query: PosthogQuery }).query;
 }
 
 function stubPosthog(respond: (after: PosthogQuery["values"]) => Response) {
 	const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) =>
-		Promise.resolve(respond(queryOf(init).values)),
+		Promise.resolve(respond(parseQuery(init).values)),
 	);
 	vi.stubGlobal("fetch", fetchMock);
 	return fetchMock;
@@ -112,7 +112,7 @@ describe("applying imported unregistrations", () => {
 		},
 	] as const)("$title", async ({ status, change }) => {
 		const { t, companyId } = await setup();
-		const eventId = await pastEventOf(t, companyId);
+		const eventId = await insertPastEvent(t, companyId);
 		const ada = await insertUser(t, "ada@example.com");
 
 		await t.mutation(internal.engagement.unregistrationImport.apply, {
@@ -127,7 +127,7 @@ describe("applying imported unregistrations", () => {
 
 	it("does not duplicate rows when the same batch is applied again", async () => {
 		const { t, companyId } = await setup();
-		const eventId = await pastEventOf(t, companyId);
+		const eventId = await insertPastEvent(t, companyId);
 		const ada = await insertUser(t, "ada@example.com");
 		const rows = [unregistration(eventId, ada._id)];
 
@@ -139,7 +139,7 @@ describe("applying imported unregistrations", () => {
 
 	it("counts a registration reported as left twice only once", async () => {
 		const { t, companyId } = await setup();
-		const eventId = await pastEventOf(t, companyId);
+		const eventId = await insertPastEvent(t, companyId);
 		const ada = await insertUser(t, "ada@example.com");
 
 		await t.mutation(internal.engagement.unregistrationImport.apply, {
@@ -157,7 +157,7 @@ describe("applying imported unregistrations", () => {
 
 	it("keeps both rounds when a student registered and unregistered twice", async () => {
 		const { t, companyId } = await setup();
-		const eventId = await pastEventOf(t, companyId);
+		const eventId = await insertPastEvent(t, companyId);
 		const ada = await insertUser(t, "ada@example.com");
 
 		await t.mutation(internal.engagement.unregistrationImport.apply, {
@@ -177,8 +177,8 @@ describe("applying imported unregistrations", () => {
 
 	it("skips unknown events, deleted users and malformed ids", async () => {
 		const { t, companyId } = await setup();
-		const eventId = await pastEventOf(t, companyId);
-		const removedEvent = await pastEventOf(t, companyId);
+		const eventId = await insertPastEvent(t, companyId);
+		const removedEvent = await insertPastEvent(t, companyId);
 		const ada = await insertUser(t, "ada@example.com");
 		const removedUser = await insertUser(t, "borte@example.com");
 		await t.run(async (ctx) => {
@@ -201,7 +201,7 @@ describe("applying imported unregistrations", () => {
 
 	it("skips rows dated outside the event's registration period", async () => {
 		const { t, companyId } = await setup();
-		const eventId = await pastEventOf(t, companyId);
+		const eventId = await insertPastEvent(t, companyId);
 		const ada = await insertUser(t, "ada@example.com");
 
 		await t.mutation(internal.engagement.unregistrationImport.apply, {
@@ -216,7 +216,7 @@ describe("applying imported unregistrations", () => {
 
 	it("leaves unregistrations the live log already covers", async () => {
 		const { t, companyId } = await setup();
-		const eventId = await pastEventOf(t, companyId);
+		const eventId = await insertPastEvent(t, companyId);
 		const ada = await insertUser(t, "ada@example.com");
 		const bo = await insertUser(t, "bo@example.com");
 		const liveSince = Date.now();
@@ -239,7 +239,7 @@ describe("applying imported unregistrations", () => {
 
 	it("makes the past curve dip when seats were given up before start", async () => {
 		const { t, companyId } = await setup();
-		const eventId = await pastEventOf(t, companyId);
+		const eventId = await insertPastEvent(t, companyId);
 		const ada = await insertUser(t, "ada@example.com");
 		const bo = await insertUser(t, "bo@example.com");
 		await t.run((ctx) =>
@@ -262,7 +262,7 @@ describe("importing unregistrations from PostHog", () => {
 		vi.stubEnv("POSTHOG_PERSONAL_API_KEY", "phx_test");
 		const fetchMock = stubPosthog(() => results([]));
 		const { t, companyId } = await setup();
-		const eventId = await pastEventOf(t, companyId);
+		const eventId = await insertPastEvent(t, companyId);
 		const ada = await insertUser(t, "ada@example.com");
 		fetchMock.mockImplementation(() =>
 			Promise.resolve(results([posthogRow(eventId, ada._id), ["malformed"]])),
@@ -297,7 +297,7 @@ describe("importing unregistrations from PostHog", () => {
 		vi.useFakeTimers();
 		vi.stubEnv("POSTHOG_PERSONAL_API_KEY", "phx_test");
 		const { t, companyId } = await setup();
-		const eventId = await pastEventOf(t, companyId);
+		const eventId = await insertPastEvent(t, companyId);
 		const ada = await insertUser(t, "ada@example.com");
 		const fetchMock = stubPosthog(() => results([posthogRow(eventId, ada._id)]));
 		await t.run((ctx) => ctx.db.insert("unregistrationImports", { state: "failed", attempts: 3 }));
@@ -322,7 +322,7 @@ describe("importing unregistrations from PostHog", () => {
 		vi.stubEnv("POSTHOG_PERSONAL_API_KEY", "phx_test");
 		const fetchMock = stubPosthog(() => results([]));
 		const { t, companyId } = await setup();
-		const eventId = await pastEventOf(t, companyId);
+		const eventId = await insertPastEvent(t, companyId);
 		const ada = await insertUser(t, "ada@example.com");
 		for (let seat = 0; seat < MIGRATION_BATCH_SIZE + 1; seat += 1) {
 			await insertRegistration(t, eventId, ada._id, "registered", REGISTERED_AT + seat);
@@ -341,7 +341,7 @@ describe("importing unregistrations from PostHog", () => {
 	it("keeps reading until a page comes back short", async () => {
 		vi.stubEnv("POSTHOG_PERSONAL_API_KEY", "phx_test");
 		const { t, companyId } = await setup();
-		const eventId = await pastEventOf(t, companyId);
+		const eventId = await insertPastEvent(t, companyId);
 		const ada = await insertUser(t, "ada@example.com");
 		const fetchMock = stubPosthog((after) =>
 			results(
@@ -353,7 +353,7 @@ describe("importing unregistrations from PostHog", () => {
 
 		await t.action(internal.engagement.unregistrationImport.run, {});
 
-		const queries = fetchMock.mock.calls.map(([, init]) => queryOf(init));
+		const queries = fetchMock.mock.calls.map(([, init]) => parseQuery(init));
 		expect(queries.map(({ values }) => values)).toEqual([
 			{ at: 0, uuid: "" },
 			{ at: UNREGISTERED_AT, uuid: POSTHOG_UUID },
@@ -365,7 +365,7 @@ describe("importing unregistrations from PostHog", () => {
 	it("fails when a full page ends in a row it cannot continue from", async () => {
 		vi.stubEnv("POSTHOG_PERSONAL_API_KEY", "phx_test");
 		const { t, companyId } = await setup();
-		const eventId = await pastEventOf(t, companyId);
+		const eventId = await insertPastEvent(t, companyId);
 		const ada = await insertUser(t, "ada@example.com");
 		await t.run((ctx) => ctx.db.insert("unregistrationImports", { state: "running", attempts: 1 }));
 		const fetchMock = stubPosthog(() =>
@@ -386,7 +386,7 @@ describe("importing unregistrations from PostHog", () => {
 	it("keeps an unregistration whose timestamp was rounded down to the second", async () => {
 		vi.stubEnv("POSTHOG_PERSONAL_API_KEY", "phx_test");
 		const { t, companyId } = await setup();
-		const eventId = await pastEventOf(t, companyId);
+		const eventId = await insertPastEvent(t, companyId);
 		const ada = await insertUser(t, "ada@example.com");
 		stubPosthog(() =>
 			results([[eventId, ada._id, "registered", REGISTERED_AT + 400, REGISTERED_AT, POSTHOG_UUID]]),

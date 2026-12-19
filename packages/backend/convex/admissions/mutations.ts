@@ -26,6 +26,7 @@ import {
 	MAX_APPLICATIONS,
 	MAX_INTERVIEWERS,
 	periodRetentionAt,
+	requireInterviewNotice,
 	validatePeriodWindow,
 	validateSettings,
 } from "./rules";
@@ -550,9 +551,12 @@ export const publish = mutation({
 		);
 		if (interviews.some((row) => row.publishedAt === undefined && !eligible.has(row.applicationId)))
 			throw new ConvexError("En kandidat har fått vedtak. Avlys utkastet før du publiserer.");
-		for (const interview of interviews)
+		for (const interview of interviews) {
+			if (interview.publishedAt === undefined && !interview.calendarEventId)
+				requireInterviewNotice(interview.startAt);
 			if (interview.startAt < period.interviewStartAt || interview.endAt > period.interviewEndAt)
 				throw new ConvexError("Et intervju ligger utenfor vinduet.");
+		}
 		await ctx.db.patch(periodId, { status: "published", revision: period.revision + 1 });
 		await Promise.all(
 			interviews.map((interview) =>

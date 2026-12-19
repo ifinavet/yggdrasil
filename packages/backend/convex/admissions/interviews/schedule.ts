@@ -1,4 +1,4 @@
-import { awaitingInterview, MIN_INTERVIEW_NOTICE_MS } from "@workspace/shared/admissions";
+import { awaitingInterview } from "@workspace/shared/admissions";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { internalMutation, internalQuery, type MutationCtx } from "../../_generated/server";
@@ -11,6 +11,7 @@ import {
 	assertNoScheduleConflicts,
 	interviewCalendarIds,
 	MAX_APPLICATIONS,
+	requireInterviewNotice,
 	sameInterviewSchedule,
 	validateInterviewWindow,
 	validateRoom,
@@ -210,8 +211,7 @@ function validateScheduleEdit(
 		throw new ConvexError(
 			"Bekreft at søkeren har avtalt et nytt tidspunkt før et avlyst intervju bookes på nytt.",
 		);
-	if (desired.startAt < Date.now() + MIN_INTERVIEW_NOTICE_MS)
-		throw new ConvexError("Nye intervjuer må planlegges minst 48 timer fram i tid.");
+	requireInterviewNotice(desired.startAt);
 	if (previous?.publishedAt && !desired.confirmPublishedReschedule)
 		throw new ConvexError("Bekreft endring av det publiserte intervjuet før du lagrer.");
 }
