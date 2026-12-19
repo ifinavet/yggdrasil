@@ -1,6 +1,6 @@
 import { defineTable } from "convex/server";
 import { type Infer, v } from "convex/values";
-import { registrationStatusValidator } from "../events/schema";
+import { attendanceStatusValidator, registrationStatusValidator } from "../events/schema";
 
 export const REGISTRATION_CHANGES = [
 	"registered",
@@ -46,6 +46,22 @@ export const eventNumberFields = {
 	registrants: v.array(v.id("users")),
 };
 
+export const eventFactFields = {
+	leadTimeBuckets: v.optional(v.array(v.number())),
+	seatPathBuckets: v.optional(v.array(v.number())),
+	reminderTally: v.optional(
+		v.object({
+			group: v.number(),
+			held: v.number(),
+			kept: v.number(),
+			attended: v.number(),
+		}),
+	),
+	lateArrivals: v.optional(v.number()),
+	offerOutcomes: v.optional(v.array(v.number())),
+	noShowUsers: v.optional(v.array(v.id("users"))),
+};
+
 export const engagementSchema = {
 	registrationLog: defineTable({
 		eventId: v.id("events"),
@@ -59,7 +75,19 @@ export const engagementSchema = {
 		.index("by_userId_and_at", ["userId", "at"])
 		.index("by_at", ["at"]),
 
-	eventStats: defineTable(eventNumberFields)
+	attendanceLog: defineTable({
+		eventId: v.id("events"),
+		registrationId: v.id("registrations"),
+		userId: v.id("users"),
+		fromStatus: v.optional(attendanceStatusValidator),
+		toStatus: attendanceStatusValidator,
+		markedBy: v.optional(v.id("users")),
+		at: v.number(),
+	})
+		.index("by_eventId_and_at", ["eventId", "at"])
+		.index("by_registrationId_and_at", ["registrationId", "at"]),
+
+	eventStats: defineTable({ ...eventNumberFields, ...eventFactFields })
 		.index("by_eventId", ["eventId"])
 		.index("by_eventStart", ["eventStart"]),
 

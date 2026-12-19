@@ -4,12 +4,12 @@ import { query } from "../../_generated/server";
 import { adminRoles, internalRoles, requireRole } from "../../auth/accessRights";
 
 /**
- * Fetches a board member by position with linked user data.
+ * Fetches the public contact details of a board member by position.
  *
  * @param {string} position - The board position to look up.
  *
  * @throws - An error if the linked user cannot be found.
- * @returns {(Doc<"internals"> & Doc<"users">) | null} - The board member and user data, or null when not found.
+ * @returns {{ position: string, positionEmail: string | undefined, firstName: string, lastName: string, email: string, image: string } | null} - The contact details, or null when not found.
  */
 export const getBoardMemberByPosition = query({
 	args: {
@@ -31,8 +31,12 @@ export const getBoardMemberByPosition = query({
 		}
 
 		return {
-			...member,
-			...user,
+			position: member.position,
+			positionEmail: member.positionEmail,
+			firstName: user.firstName,
+			lastName: user.lastName,
+			email: user.email,
+			image: user.image,
 		};
 	},
 });
@@ -40,7 +44,7 @@ export const getBoardMemberByPosition = query({
 /**
  * Fetches all board members ordered by rank.
  *
- * @returns {Array<Doc<"internals"> & { fullName: string, email: string, image: string | undefined }>} - The board member list.
+ * @returns {Array<Pick<Doc<"internals">, "_id" | "userId" | "position" | "group" | "positionEmail" | "rank"> & { fullName: string, email: string, image: string | undefined }>} - The board member list.
  */
 export const getTheBoard = query({
 	handler: async (ctx) => {
@@ -53,7 +57,12 @@ export const getTheBoard = query({
 			members.map(async (member) => {
 				const user = await ctx.db.get(member.userId);
 				return {
-					...member,
+					_id: member._id,
+					userId: member.userId,
+					position: member.position,
+					group: member.group,
+					positionEmail: member.positionEmail,
+					rank: member.rank,
 					fullName: (user && `${user.firstName} ${user.lastName}`) ?? "Styremedlem",
 					email: user?.email ?? BOARD_CONTACT_EMAIL,
 					image: user?.image,

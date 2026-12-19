@@ -6,11 +6,11 @@ import { v } from "convex/values";
 import { internal } from "../../_generated/api";
 import { action, internalAction } from "../../_generated/server";
 import { isLocalDevelopment } from "../../auth/local";
-import { oneOf } from "../../lib/validators";
+import { literalUnion } from "../../lib/validators";
 import { REMINDER_KINDS } from "./schedule";
 
 export const sendEventReminder = internalAction({
-	args: { eventId: v.id("events"), kind: oneOf(REMINDER_KINDS) },
+	args: { eventId: v.id("events"), kind: literalUnion(REMINDER_KINDS) },
 	handler: async (ctx, { eventId, kind }) => {
 		const context = await ctx.runQuery(internal.events.reminders.queries.emailContext, { eventId });
 		if (!context) return;

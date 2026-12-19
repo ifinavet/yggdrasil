@@ -6,7 +6,7 @@ import { migrations } from "../migrations";
 import { dropEventCurve } from "./curves";
 import type { RegistrationChange } from "./schema";
 
-export function initialChangeOf(status: Doc<"registrations">["status"]): RegistrationChange {
+export function initialChange(status: Doc<"registrations">["status"]): RegistrationChange {
 	return status === "registered" ? "registered" : "waitlisted";
 }
 
@@ -23,7 +23,7 @@ export const backfillRegistrationLog = migrations.define({
 		await ctx.db.insert("registrationLog", {
 			eventId: registration.eventId,
 			userId: registration.userId,
-			change: initialChangeOf(registration.status),
+			change: initialChange(registration.status),
 			at: registration.registrationTime,
 		});
 		await dropEventCurve(ctx, registration.eventId);
@@ -40,7 +40,7 @@ async function backfillPending(ctx: QueryCtx) {
 	return status?.state !== "success";
 }
 
-async function unregistrationImportOf(ctx: QueryCtx) {
+async function findUnregistrationImport(ctx: QueryCtx) {
 	return await ctx.db.query("unregistrationImports").first();
 }
 
@@ -59,7 +59,7 @@ export const pending = query({
 	handler: async (ctx) => {
 		await requireRole(ctx, internalRoles);
 		if (await backfillPending(ctx)) return true;
-		return importPending(await unregistrationImportOf(ctx));
+		return importPending(await findUnregistrationImport(ctx));
 	},
 });
 
@@ -67,7 +67,7 @@ export const importOutcome = query({
 	args: {},
 	handler: async (ctx) => {
 		await requireRole(ctx, internalRoles);
-		const current = await unregistrationImportOf(ctx);
+		const current = await findUnregistrationImport(ctx);
 		if (!current || !isCurrentRevision(current)) return null;
 		const { state, attempts, imported, error } = current;
 		return { state, attempts, imported, error };
@@ -80,7 +80,7 @@ export const setup = mutation({
 		await requireRole(ctx, internalRoles);
 		await migrations.runOne(ctx, BACKFILL);
 		if (await backfillPending(ctx)) return;
-		const current = await unregistrationImportOf(ctx);
+		const current = await findUnregistrationImport(ctx);
 		if (!importPending(current)) return;
 		const attempts = current && isCurrentRevision(current) ? current.attempts + 1 : 1;
 		const next = { state: "running" as const, attempts, revision: IMPORT_REVISION };

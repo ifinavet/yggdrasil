@@ -1,4 +1,4 @@
-import { MIDGARD_LOCAL_URL } from "@workspace/shared/constants";
+import { MIDGARD_LOCAL_URL, MIDGARD_URL } from "@workspace/shared/constants";
 import type { Metadata } from "next";
 import "./globals.css";
 import { PostHogPageView } from "@workspace/auth/telemetry-client";
@@ -9,21 +9,27 @@ import { ThemeProvider } from "@workspace/ui/providers/theme-provider";
 import { Suspense } from "react";
 import { Consent } from "@/components/common/consent";
 import Header from "@/components/common/header";
+import { JsonLd } from "@/components/common/json-ld";
 import PendingOfferBanner from "@/components/common/pending-offer-banner";
 import StudentProfileModal from "@/components/common/student-profile-modal";
+import { organizationJsonLd } from "@/lib/structured-data";
 import ClerkProvider from "@/providers/clerk-provider";
 import ConvexClientProvider from "@/providers/convex-clerk-provider";
 
-const defaultUrl = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : MIDGARD_LOCAL_URL;
+const deploymentUrl = process.env.VERCEL_URL
+	? `https://${process.env.VERCEL_URL}`
+	: MIDGARD_LOCAL_URL;
+const siteUrl = process.env.VERCEL_ENV === "production" ? MIDGARD_URL : deploymentUrl;
 
 export const metadata: Metadata = {
-	metadataBase: new URL(defaultUrl),
+	metadataBase: new URL(siteUrl),
 	title: {
 		default: "Navet",
 		template: "%s | Navet",
 	},
 	description:
-		"Navet er bedriftskontakten ved Institutt for Informatikk. Vi er binneleddet mellom studentene og bedriftene.",
+		"Navet er bedriftskontakten ved Institutt for informatikk, Universitetet i Oslo. Vi er bindeleddet mellom informatikkstudentene og bedriftene.",
+	openGraph: { siteName: "Navet", locale: "nb_NO", type: "website" },
 };
 
 export default function RootLayout({
@@ -39,6 +45,7 @@ export default function RootLayout({
 						<ConvexClientProvider>
 							<ThemeProvider>
 								<div className="flex h-screen flex-col overflow-y-auto">
+									<JsonLd data={organizationJsonLd} />
 									<Header />
 									<main className="mb-12 flex-1">
 										<PendingOfferBanner />

@@ -1,10 +1,10 @@
-import { EVENT_TYPE_SHORT_LABELS } from "@workspace/shared/semester/labels";
 import { formatOrgNumber } from "@workspace/shared/semester/orgNumber";
 import { CompanyLogo } from "@workspace/ui/components/company-logo";
 import { cn } from "@workspace/ui/lib/utils";
 import { Lock } from "lucide-react";
 import { Fragment } from "react";
 import { LIST_HEAD } from "@/components/common/table-classes";
+import { ProductName } from "@/components/products/product-name";
 import { monthLabel } from "../format";
 import type { PlanDay } from "./plan-days";
 import {
@@ -32,7 +32,7 @@ export function PlanTable({
 	canEdit = false,
 }: Readonly<{ days: readonly PlanDay[]; showContactDetails: boolean; canEdit?: boolean }>) {
 	const openApplication = useOpenApplication(showContactDetails);
-	const columns = showContactDetails ? 6 : 5;
+	const columns = showContactDetails ? 7 : 6;
 
 	return (
 		<table className="w-full border-separate border-spacing-0 text-[14px]">
@@ -43,7 +43,8 @@ export function PlanTable({
 					<th className={HEAD}>Status</th>
 					{showContactDetails && <th className={HEAD}>Kontakt i bedriften</th>}
 					<th className={cn(HEAD, "border-l")}>Kontaktperson fra Navet</th>
-					<th className={cn(HEAD, "pr-4")}>Medhjelpere</th>
+					<th className={HEAD}>Medhjelpere</th>
+					<th className={cn(HEAD, "pr-4")}>Org-ansvarlig</th>
 				</tr>
 			</thead>
 			<tbody>
@@ -55,7 +56,7 @@ export function PlanTable({
 							<th
 								colSpan={columns}
 								scope="colgroup"
-								className="border-t bg-muted/50 px-4 py-1.5 text-left font-semibold text-[12px] text-muted-foreground uppercase tracking-wide"
+								className="bg-muted/50 text-muted-foreground border-t px-4 py-1.5 text-left text-[12px] font-semibold tracking-wide uppercase"
 							>
 								{month}
 							</th>
@@ -76,7 +77,7 @@ export function PlanTable({
 											<CompanyLogo name={event.companyName} url={event.logoUrl ?? null} />
 											<div className="min-w-0">
 												<EventTitle event={event} />
-												<div className="mt-0.5 text-[12.5px] text-muted-foreground">
+												<div className="text-muted-foreground mt-0.5 text-[12.5px]">
 													{event.companyName}
 												</div>
 											</div>
@@ -89,13 +90,20 @@ export function PlanTable({
 									<td className="border-t border-l px-3 py-3">
 										{event.responsibleName && <Person name={event.responsibleName} />}
 									</td>
+									<td className="border-t px-3 py-3">
+										<div className="flex flex-col gap-1.5">
+											{event.helpers.map((helper) => (
+												<Person key={helper.userId} name={helper.name} small />
+											))}
+										</div>
+									</td>
 									<td className="border-t py-3 pr-4 pl-3">
 										<div className="flex items-start justify-between gap-2">
-											<div className="flex flex-col gap-1.5">
-												{event.helpers.map((helper) => (
-													<Person key={helper.userId} name={helper.name} small />
-												))}
-											</div>
+											{event.orgResponsibleName ? (
+												<Person name={event.orgResponsibleName} />
+											) : (
+												<span />
+											)}
 											{canEdit && <RemovePlanEventButton event={event} />}
 										</div>
 									</td>
@@ -129,13 +137,11 @@ export function PlanTable({
 					}
 
 					const { row, details } = day;
+					const open = openApplication(row);
 					return (
 						<Fragment key={day.date}>
 							{monthRow}
-							<tr
-								onClick={openApplication?.(row._id)}
-								className={cn(openApplication && "cursor-pointer hover:bg-muted/50")}
-							>
+							<tr onClick={open} className={cn(open && "hover:bg-muted/50 cursor-pointer")}>
 								<td className="border-t py-3 pl-4">
 									<DateTile date={day.date} />
 								</td>
@@ -144,8 +150,8 @@ export function PlanTable({
 										<CompanyLogo name={row.companyName} url={row.logoUrl ?? null} />
 										<div className="min-w-0">
 											<CompanyName row={row} linkApplication={showContactDetails} />
-											<div className="mt-0.5 text-[12.5px] text-muted-foreground">
-												{EVENT_TYPE_SHORT_LABELS[row.eventType]}
+											<div className="text-muted-foreground mt-0.5 text-[12.5px]">
+												<ProductName row={row} />
 												{details && ` · ${formatOrgNumber(details.orgNumber)}`}
 											</div>
 										</div>
@@ -159,7 +165,7 @@ export function PlanTable({
 										{details && (
 											<>
 												{details.contact.name}
-												<div className="text-[12.5px] text-muted-foreground">
+												<div className="text-muted-foreground text-[12.5px]">
 													{details.contact.email}
 												</div>
 											</>
@@ -169,12 +175,15 @@ export function PlanTable({
 								<td className="border-t border-l px-3 py-3">
 									{row.responsibleName && <Person name={row.responsibleName} />}
 								</td>
-								<td className="border-t py-3 pr-4 pl-3">
+								<td className="border-t px-3 py-3">
 									<div className="flex flex-col gap-1.5">
 										{row.helpers.map((helper) => (
 											<Person key={helper.userId} name={helper.name} small />
 										))}
 									</div>
+								</td>
+								<td className="border-t py-3 pr-4 pl-3">
+									{row.orgResponsibleName && <Person name={row.orgResponsibleName} />}
 								</td>
 							</tr>
 						</Fragment>

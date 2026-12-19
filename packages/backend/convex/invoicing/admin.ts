@@ -25,7 +25,7 @@ const invoicePreview = v.union(
 	v.object({ kind: v.literal("fail"), error: v.string() }),
 );
 
-async function companyNameOf(ctx: QueryCtx, invoice: Doc<"invoices">): Promise<string> {
+async function getCompanyName(ctx: QueryCtx, invoice: Doc<"invoices">): Promise<string> {
 	if (invoice.source.kind === "jobListingOrder") {
 		const order = await ctx.db.get(invoice.source.orderId);
 		return order ? await orderCompanyName(ctx, order) : "";
@@ -46,7 +46,7 @@ async function summarize(ctx: QueryCtx, invoice: Doc<"invoices">, preview: Invoi
 		companyName:
 			invoice.status === "sent" && preview.kind === "ready"
 				? preview.details.customer.name
-				: await companyNameOf(ctx, invoice),
+				: await getCompanyName(ctx, invoice),
 		invoiceText: preview.kind === "ready" ? preview.details.invoiceText : undefined,
 		serviceAt: preview.kind === "ready" ? preview.serviceAt : invoice.serviceAt,
 		status: invoice.status,

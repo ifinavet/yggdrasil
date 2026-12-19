@@ -1,14 +1,14 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { query } from "../_generated/server";
-import { withLogoUrl } from "./helper";
+import { publicCompany, withLogoUrl } from "./helper";
 
 /**
  * Fetches paginated companies with their logo URL, which is null when the logo is missing.
  *
  * @param {PaginationOptions} paginationOpts - The Convex pagination options.
  *
- * @returns {PaginationResult<Doc<"companies"> & { logoUrl: string | null }>} - The paginated companies result.
+ * @returns {PaginationResult<PublicCompany & { logoUrl: string | null }>} - The paginated companies result.
  */
 export const getAllPaged = query({
 	args: { paginationOpts: paginationOptsValidator },
@@ -22,18 +22,19 @@ export const getAllPaged = query({
 /**
  * Fetches all companies.
  *
- * @returns {Doc<"companies">[]} - All company documents.
+ * @returns {PublicCompany[]} - The public fields of all companies.
  */
 export const getAll = query({
 	handler: async (ctx) => {
-		return await ctx.db.query("companies").collect();
+		const companies = await ctx.db.query("companies").collect();
+		return companies.map(publicCompany);
 	},
 });
 
 /**
  * Fetches all companies with their logo URL, which is null when the logo is missing.
  *
- * @returns {(Doc<"companies"> & { logoUrl: string | null })[]} - All companies with logo URL.
+ * @returns {(PublicCompany & { logoUrl: string | null })[]} - All companies with logo URL.
  */
 export const getAllWithLogoUrl = query({
 	handler: async (ctx) => {
@@ -65,7 +66,7 @@ export const pickerOptions = query({
  * Fetches the current main sponsor with its resolved logo URL.
  *
  * @throws - An error if the main sponsor logo or logo URL cannot be resolved.
- * @returns {(Doc<"companies"> & { imageUrl: string }) | null} - The main sponsor with image URL, or null if none is set.
+ * @returns {(PublicCompany & { imageUrl: string }) | null} - The main sponsor with image URL, or null if none is set.
  */
 export const getMainSponsor = query({
 	handler: async (ctx) => {
@@ -86,7 +87,7 @@ export const getMainSponsor = query({
 			throw new Error(`Image URL for logo with ID ${companyImage.image} not found`);
 		}
 
-		return { ...mainSponsor, imageUrl };
+		return { ...publicCompany(mainSponsor), imageUrl };
 	},
 });
 
@@ -96,7 +97,7 @@ export const getMainSponsor = query({
  * @param {Id<"companies">} id - The id of the company to fetch.
  *
  * @throws - An error if the company, logo, or logo URL cannot be resolved.
- * @returns {Doc<"companies"> & { imageUrl: string }} - The company with image URL.
+ * @returns {PublicCompany & { imageUrl: string }} - The company with image URL.
  */
 export const getById = query({
 	args: {
@@ -118,7 +119,7 @@ export const getById = query({
 			throw new Error(`Image URL for logo with ID ${companyImage.image} not found`);
 		}
 
-		return { ...company, imageUrl };
+		return { ...publicCompany(company), imageUrl };
 	},
 });
 
@@ -127,17 +128,18 @@ export const getById = query({
  *
  * @param {string} searchQuery - The search string to match against company names.
  *
- * @returns {Doc<"companies">[]} - Up to ten matching companies.
+ * @returns {PublicCompany[]} - Up to ten matching companies.
  */
 export const searchByName = query({
 	args: {
 		searchQuery: v.string(),
 	},
 	handler: async (ctx, { searchQuery }) => {
-		return await ctx.db
+		const companies = await ctx.db
 			.query("companies")
 			.withSearchIndex("search_name", (q) => q.search("name", searchQuery))
 			.take(10);
+		return companies.map(publicCompany);
 	},
 });
 

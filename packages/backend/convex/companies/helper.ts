@@ -37,6 +37,13 @@ export async function companyLogoUrl(
 	return logo ? ctx.storage.getUrl(logo.image) : null;
 }
 
+export type PublicCompany = ReturnType<typeof publicCompany>;
+
+export function publicCompany(company: Doc<"companies">) {
+	const { _id, _creationTime, name, description, orgNumber, mainSponsor, logo } = company;
+	return { _id, _creationTime, name, description, orgNumber, mainSponsor, logo };
+}
+
 export async function withLogoUrl(ctx: QueryCtx, company: Doc<"companies">) {
-	return { ...company, logoUrl: await companyLogoUrl(ctx, company) };
+	return { ...publicCompany(company), logoUrl: await companyLogoUrl(ctx, company) };
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useConvexAuth } from "@workspace/auth/convex";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { formatOsloToday } from "@workspace/shared/time";
@@ -15,7 +16,8 @@ export default function EditResourceForm({ id }: Readonly<{ id: Id<"resources"> 
 
 	const posthog = usePostHog();
 
-	const resource = useQuery(api.pages.queries.getResourceById, { id: id });
+	const { isAuthenticated } = useConvexAuth();
+	const resource = useQuery(api.pages.queries.getResourceById, isAuthenticated ? { id } : "skip");
 	const updateResource = useMutation(api.pages.mutations.updateResource);
 
 	if (!resource) {

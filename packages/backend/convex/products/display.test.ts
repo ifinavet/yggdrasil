@@ -5,10 +5,19 @@ import {
 	formatVolumeTier,
 	isEventProduct,
 	NO_FIXED_PRICE_LABEL,
+	productOfRow,
 	productParagraphs,
 	productPriceLabel,
 } from "@workspace/shared/products";
 import { describe, expect, it } from "vitest";
+
+describe("productOfRow", () => {
+	it("finds the product by id", () => {
+		const products = [{ _id: "workshop" }, { _id: "social" }];
+		expect(productOfRow(products, { productId: "social" })?._id).toBe("social");
+		expect(productOfRow(products, {})).toBeUndefined();
+	});
+});
 
 describe("formatOfferCost", () => {
 	it("formats øre as whole kroner using the offer locale", () => {

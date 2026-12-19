@@ -3,20 +3,24 @@ import {
 	activityFor,
 	applicationById,
 	asUser,
+	DAY_IN_MS,
+	getProductId,
 	grantRole,
 	insertApplication,
 	insertEvent,
+	insertInternal,
 	insertOrganizer,
 	insertRegistration,
 	insertSemester,
 	insertUser,
 	refusalMessageFrom,
+	seededProductId,
 	setup,
 	type TestBackend,
 } from "../../../test/fixtures";
 import { api } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
-import { sourceKeyOf } from "../../invoicing/schedule";
+import { getSourceKey } from "../../invoicing/schedule";
 
 const mutations = api.semesterPlanning.applications.mutations;
 
@@ -24,7 +28,9 @@ async function planningSetup() {
 	const { t, companyId } = await setup();
 	const editorUser = await insertUser(t, "kari@ifinavet.no");
 	await grantRole(t, editorUser._id, "editor");
+	await insertInternal(t, editorUser._id, "Bedriftskontakt");
 	const semesterId = await insertSemester(t, { status: "open" });
+	await getProductId(t, "regularEvent");
 	await t.run(async (ctx) => {
 		await ctx.db.insert("semesterDates", {
 			semesterId,
@@ -44,11 +50,11 @@ async function insertOffer(
 	sentBy: Id<"users">,
 	status: "pending" | "accepted" = "pending",
 ) {
-	return t.run((ctx) =>
+	return t.run(async (ctx) =>
 		ctx.db.insert("companyApplicationOffers", {
 			applicationId,
 			date: "2027-02-09",
-			eventType: "standard_presentation",
+			productId: await seededProductId(ctx, "regularEvent"),
 			maxStudents: 40,
 			linkToken: `token-${Math.random()}`,
 			sentAt: Date.now(),
@@ -204,7 +210,7 @@ describe("assignDate", () => {
 			await refusalMessageFrom(
 				editor.mutation(mutations.assignDate, { applicationId: withdrawn, date: "2027-02-09" }),
 			),
-		).toBe("Søknaden er slettet eller avslått.");
+		).toBe("Søknaden er arkivert eller avslått.");
 
 		const closedSemesterId = await insertSemester(t, {
 			year: 2026,
@@ -314,12 +320,49 @@ describe("reject, withdraw and reopen", () => {
 				eventId,
 			});
 			expect(await refusalMessageFrom(editor.mutation(mutations.withdraw, { applicationId }))).toBe(
-				"Arrangementet «Testarrangement» er publisert eller har påmeldte. Avlys eller endre arrangementet først.",
+				"Arrangementet «Testarrangement» er publisert eller har påmeldte. Avpubliser arrangementet og fjern påmeldingene først.",
 			);
 			expect(await applicationById(t, applicationId)).toMatchObject({
 				status: "confirmed",
 				eventId,
 			});
+		}
+	});
+
+	it("withdrawing or clearing the date leaves an unpublished event that has been published behind, and frees the date", async () => {
+		const { t, companyId, semesterId, editor } = await planningSetup();
+		for (const giveUpDate of [
+			(applicationId: Id<"companyApplications">) =>
+				editor.mutation(mutations.withdraw, { applicationId }),
+			(applicationId: Id<"companyApplications">) =>
+				editor.mutation(mutations.assignDate, { applicationId, date: null }),
+		]) {
+			const eventId = await insertEvent(t, companyId, { published: false });
+			await t.run((ctx) =>
+				ctx.db.insert("feedbackCampaigns", {
+					eventId,
+					status: "cancelled",
+					opensAt: Date.now(),
+					closesAt: Date.now() + DAY_IN_MS,
+					generation: 1,
+				}),
+			);
+			const applicationId = await insertApplication(t, semesterId, {
+				status: "confirmed",
+				assignedDate: "2027-02-09",
+				eventId,
+			});
+
+			await giveUpDate(applicationId);
+
+			expect(await t.run((ctx) => ctx.db.get(eventId))).toMatchObject({ published: false });
+			const application = await applicationById(t, applicationId);
+			expect(application.eventId).toBeUndefined();
+			expect(application.status).not.toBe("confirmed");
+			const next = await insertApplication(t, semesterId);
+			await editor.mutation(mutations.assignDate, { applicationId: next, date: "2027-02-09" });
+			expect((await applicationById(t, next)).assignedDate).toBe("2027-02-09");
+			await editor.mutation(mutations.withdraw, { applicationId: next });
 		}
 	});
 
@@ -502,6 +545,95 @@ describe("updatePlanningDetails", () => {
 		await editor.mutation(mutations.updatePlanningDetails, { applicationId, internalNotes: "Ok" });
 		expect((await applicationById(t, applicationId)).internalNotes).toBe("Ok");
 	});
+
+	it("refuses one person in two team roles", async () => {
+		const { t, semesterId, editor } = await planningSetup();
+		const member = await insertUser(t, "emil@ifinavet.no");
+		await grantRole(t, member._id, "internal");
+		const applicationId = await insertApplication(t, semesterId);
+
+		for (const changes of [
+			{ responsibleUserId: member._id, orgResponsibleUserId: member._id },
+			{ orgResponsibleUserId: member._id, helperUserIds: [member._id] },
+		]) {
+			expect(
+				await refusalMessageFrom(
+					editor.mutation(mutations.updatePlanningDetails, { applicationId, ...changes }),
+				),
+			).toBe("Samme person kan ikke ha flere roller i teamet.");
+		}
+	});
+
+	it("keeps other org-ansvarlige set on the event when the team changes", async () => {
+		const { t, semesterId, editor, companyId } = await planningSetup();
+		const lead = await insertUser(t, "emil@ifinavet.no");
+		const extraOrg = await insertUser(t, "ida@ifinavet.no");
+		for (const user of [lead, extraOrg]) await grantRole(t, user._id, "internal");
+		const eventId = await insertEvent(t, companyId, { published: false });
+		await insertOrganizer(t, eventId, extraOrg._id, "organsvarlig");
+		const applicationId = await insertApplication(t, semesterId, { eventId });
+
+		await editor.mutation(mutations.updatePlanningDetails, {
+			applicationId,
+			responsibleUserId: lead._id,
+		});
+
+		const roles = await t.run((ctx) =>
+			ctx.db
+				.query("eventOrganizers")
+				.withIndex("by_eventId", (q) => q.eq("eventId", eventId))
+				.collect(),
+		);
+		expect(roles.map(({ userId, role }) => ({ userId, role }))).toEqual(
+			expect.arrayContaining([
+				{ userId: lead._id, role: "hovedansvarlig" },
+				{ userId: extraOrg._id, role: "organsvarlig" },
+			]),
+		);
+	});
+
+	it("puts the org-ansvarlig on the event, and saves mat and rom", async () => {
+		const { t, semesterId, editor, companyId } = await planningSetup();
+		const lead = await insertUser(t, "emil@ifinavet.no");
+		const org = await insertUser(t, "ida@ifinavet.no");
+		for (const user of [lead, org]) await grantRole(t, user._id, "internal");
+		const eventId = await insertEvent(t, companyId, { published: false });
+		const applicationId = await insertApplication(t, semesterId, { eventId });
+
+		await editor.mutation(mutations.updatePlanningDetails, {
+			applicationId,
+			responsibleUserId: lead._id,
+			orgResponsibleUserId: org._id,
+			food: " Pizza fra Peppes ",
+			room: "Store auditorium",
+		});
+
+		const organizers = await t.run((ctx) =>
+			ctx.db
+				.query("eventOrganizers")
+				.withIndex("by_eventId", (q) => q.eq("eventId", eventId))
+				.collect(),
+		);
+		expect(organizers.map(({ userId, role }) => ({ userId, role }))).toEqual([
+			{ userId: lead._id, role: "hovedansvarlig" },
+			{ userId: org._id, role: "organsvarlig" },
+		]);
+		expect(await applicationById(t, applicationId)).toMatchObject({
+			orgResponsibleUserId: org._id,
+			food: "Pizza fra Peppes",
+			room: "Store auditorium",
+		});
+
+		await editor.mutation(mutations.updatePlanningDetails, {
+			applicationId,
+			orgResponsibleUserId: null,
+			room: "",
+		});
+		const cleared = await applicationById(t, applicationId);
+		expect(cleared.orgResponsibleUserId).toBeUndefined();
+		expect(cleared.room).toBeUndefined();
+		expect(cleared.food).toBe("Pizza fra Peppes");
+	});
 });
 
 describe("remove", () => {
@@ -513,7 +645,7 @@ describe("remove", () => {
 		const invoiceId = await t.run((ctx) =>
 			ctx.db.insert("invoices", {
 				source: { kind: "companyApplication", applicationId },
-				sourceKey: sourceKeyOf({ kind: "companyApplication", applicationId }),
+				sourceKey: getSourceKey({ kind: "companyApplication", applicationId }),
 				serviceAt: 0,
 				status: "cancelled",
 			}),
@@ -533,7 +665,7 @@ describe("remove", () => {
 		for (const status of ["applied", "confirmed", "rejected", "declined"] as const) {
 			const applicationId = await insertApplication(t, semesterId, { status });
 			expect(await refusalMessageFrom(editor.mutation(mutations.remove, { applicationId }))).toBe(
-				"Bare slettede søknader kan fjernes.",
+				"Bare arkiverte søknader kan fjernes.",
 			);
 		}
 	});
@@ -546,7 +678,7 @@ describe("remove", () => {
 		await t.run((ctx) =>
 			ctx.db.insert("invoices", {
 				source: { kind: "companyApplication", applicationId: invoiced },
-				sourceKey: sourceKeyOf({ kind: "companyApplication", applicationId: invoiced }),
+				sourceKey: getSourceKey({ kind: "companyApplication", applicationId: invoiced }),
 				serviceAt: 0,
 				status: "sent",
 			}),
@@ -567,7 +699,7 @@ describe("remove", () => {
 		await t.run((ctx) =>
 			ctx.db.insert("invoices", {
 				source: { kind: "companyApplication", applicationId },
-				sourceKey: sourceKeyOf({ kind: "companyApplication", applicationId }),
+				sourceKey: getSourceKey({ kind: "companyApplication", applicationId }),
 				serviceAt: 0,
 				status: "pending",
 				everSentAt: 1,
@@ -588,6 +720,108 @@ describe("remove", () => {
 
 		expect(
 			await refusalMessageFrom(asUser(t, member).mutation(mutations.remove, { applicationId })),
+		).toContain("Unauthorized");
+	});
+});
+
+describe("updateDetails", () => {
+	it("refuses a product that is not an event", async () => {
+		const { t, editor, semesterId } = await planningSetup();
+		const applicationId = await insertApplication(t, semesterId);
+		const productId = await t.run(async (ctx) => {
+			const products = await ctx.db.query("products").collect();
+			return products.find((product) => product.category === "job_listing")?._id;
+		});
+
+		expect(
+			await refusalMessageFrom(
+				editor.mutation(mutations.updateDetails, { applicationId, details: { productId } }),
+			),
+		).toBe("Velg hva slags arrangement dere ønsker.");
+	});
+
+	it("saves the changed details, keeps the rest and writes the history", async () => {
+		const { t, semesterId, editor } = await planningSetup();
+		const applicationId = await insertApplication(t, semesterId);
+		const productId = await getProductId(t, "largeEvent");
+
+		await editor.mutation(mutations.updateDetails, {
+			applicationId,
+			details: {
+				contact: { name: "Ola Nordmann", email: "ola@fjordkode.no", phone: "+47 987 65 432" },
+				productId,
+				maxStudents: 120,
+				billing: { email: "faktura@fjordkode.no", ehfInvoice: true },
+			},
+		});
+
+		expect(await applicationById(t, applicationId)).toMatchObject({
+			contact: { name: "Ola Nordmann", email: "ola@fjordkode.no", phone: "+47 987 65 432" },
+			productId,
+			minStudents: 25,
+			maxStudents: 120,
+			description: "Presentasjon og kodeoppgave.",
+			billing: { email: "faktura@fjordkode.no", ehfInvoice: true },
+		});
+		expect((await activityFor(t, applicationId)).map((entry) => entry.type)).toContain(
+			"details_changed",
+		);
+	});
+
+	it("lets Navet set Escape as the venue, which Hugin does not offer", async () => {
+		const { t, semesterId, editor } = await planningSetup();
+		const applicationId = await insertApplication(t, semesterId);
+
+		await editor.mutation(mutations.updateDetails, { applicationId, details: { venue: "escape" } });
+
+		expect((await applicationById(t, applicationId)).venue).toBe("escape");
+	});
+
+	it("clears «Annet fra bedriften» with null", async () => {
+		const { t, semesterId, editor } = await planningSetup();
+		const applicationId = await insertApplication(t, semesterId, { additionalInfo: "Gammelt" });
+
+		await editor.mutation(mutations.updateDetails, {
+			applicationId,
+			details: { additionalInfo: null },
+		});
+
+		expect((await applicationById(t, applicationId)).additionalInfo).toBeUndefined();
+	});
+
+	it("checks the changed application with the rules from Hugin", async () => {
+		const { t, semesterId, editor } = await planningSetup();
+		const applicationId = await insertApplication(t, semesterId);
+
+		expect(
+			await refusalMessageFrom(
+				editor.mutation(mutations.updateDetails, { applicationId, details: { maxStudents: 80 } }),
+			),
+		).toContain("har plass til 40");
+		expect(
+			await refusalMessageFrom(
+				editor.mutation(mutations.updateDetails, {
+					applicationId,
+					details: { billing: { ehfInvoice: false } },
+				}),
+			),
+		).toBe("Skriv en e-post for faktura, eller hvordan dere vil ha fakturaen.");
+		expect((await applicationById(t, applicationId)).maxStudents).toBe(40);
+	});
+
+	it("refuses internal members who are not editors", async () => {
+		const { t, semesterId } = await planningSetup();
+		const applicationId = await insertApplication(t, semesterId);
+		const member = await insertUser(t, "medlem@ifinavet.no");
+		await grantRole(t, member._id, "internal");
+
+		expect(
+			await refusalMessageFrom(
+				asUser(t, member).mutation(mutations.updateDetails, {
+					applicationId,
+					details: { description: "Noe annet." },
+				}),
+			),
 		).toContain("Unauthorized");
 	});
 });

@@ -1,12 +1,12 @@
+import { MISSING_PRODUCT } from "@workspace/shared/semester/application";
 import { MAX_OFFER_COMMENT_LENGTH, MAX_REQUESTED_DATES } from "@workspace/shared/semester/limits";
 import { ConvexError, v } from "convex/values";
-import { internal } from "../../_generated/api";
 import { mutation } from "../../_generated/server";
 import { generateLinkToken } from "../../lib/tokens";
+import { findProduct } from "../../products/helpers";
 import { requireEditorActor, transitionApplicationStatus } from "../applicationLifecycle";
 import { requireApplication } from "../applications/helper";
-import { rateLimiter } from "../rateLimits";
-import { requireSemester } from "../semesters/helper";
+import { requireSemester, termsLink } from "../semesters/helper";
 import {
 	findLatestOffer,
 	findOfferByToken,
@@ -17,17 +17,6 @@ import {
 const NEW_DATE_ALREADY_REQUESTED_MESSAGE =
 	"Dere har allerede bedt om en annen dato. Vi sender et nytt tilbud.";
 
-/**
- * Makes an offer for the application's assigned date with a new link token and moves the
- * application to «Tilbud sendt», and emails the link to the application's contact. While the offer
- * waits for an answer, it returns the same link again without a new email.
- *
- * @param {Id<"companyApplications">} applicationId - The application.
- *
- * @throws - An error if the caller is not an editor, the application has no date, or its status
- * does not allow an offer.
- * @returns {{ offerId: Id<"companyApplicationOffers">, linkToken: string }} - The offer and its link token.
- */
 export const sendOffer = mutation({
 	args: { applicationId: v.id("companyApplications") },
 	returns: v.object({ offerId: v.id("companyApplicationOffers"), linkToken: v.string() }),
@@ -43,11 +32,13 @@ export const sendOffer = mutation({
 		const latest = await findLatestOffer(ctx, applicationId);
 		if (latest?.status === "pending") return { offerId: latest._id, linkToken: latest.linkToken };
 
+		const product = await findProduct(ctx, application);
+		if (!product) throw new ConvexError(MISSING_PRODUCT);
 		const linkToken = generateLinkToken();
 		const offerId = await ctx.db.insert("companyApplicationOffers", {
 			applicationId,
 			date: application.assignedDate,
-			eventType: application.eventType,
+			productId: product._id,
 			maxStudents: application.maxStudents,
 			linkToken,
 			sentAt: Date.now(),
@@ -56,32 +47,8 @@ export const sendOffer = mutation({
 		});
 
 		await transitionApplicationStatus(ctx, application, "offer_sent", actor, { offerId });
-		await ctx.scheduler.runAfter(0, internal.semesterPlanning.offers.emails.sendOfferEmail, {
-			offerId,
-		});
 
 		return { offerId, linkToken };
-	},
-});
-
-export const resendOfferEmail = mutation({
-	args: { applicationId: v.id("companyApplications") },
-	returns: v.null(),
-	handler: async (ctx, { applicationId }) => {
-		await requireEditorActor(ctx);
-		const application = await requireApplication(ctx, applicationId);
-		const latest = await findLatestOffer(ctx, applicationId);
-		if (application.status !== "offer_sent" || latest?.status !== "pending") {
-			throw new ConvexError("Søknaden har ikke et åpent tilbud å sende på nytt.");
-		}
-
-		const { ok } = await rateLimiter.limit(ctx, "resendOfferEmail", { key: latest._id });
-		if (!ok) throw new ConvexError("Tilbudet er sendt på nytt mange ganger. Prøv igjen senere.");
-
-		await ctx.scheduler.runAfter(0, internal.semesterPlanning.offers.emails.sendOfferEmail, {
-			offerId: latest._id,
-		});
-		return null;
 	},
 });
 
@@ -113,7 +80,7 @@ export const accept = mutation({
 		await ctx.db.patch(offer._id, {
 			status: "accepted",
 			respondedAt: Date.now(),
-			...(semester.termsUrl ? { acceptedTermsUrl: semester.termsUrl } : {}),
+			...(termsLink(semester) ? { acceptedTermsUrl: termsLink(semester) } : {}),
 		});
 		await transitionApplicationStatus(
 			ctx,
@@ -233,14 +200,15 @@ export const decline = mutation({
 });
 
 /**
- * Marks an offer as accepted on the company's behalf, e.g. when it answered by email. The offer
- * is closed without a terms snapshot, so the history shows it was not accepted through the link.
+ * Marks an offer as accepted on the company's behalf, e.g. when it answered by email, also after
+ * it asked for another date and then took the offered one. The offer is closed without a terms
+ * snapshot, so the history shows it was not accepted through the link.
  *
  * @param {Id<"companyApplications">} applicationId - The application.
  * @param {string} comment - How the company confirmed.
  *
- * @throws - An error if the caller is not an editor, the comment is empty, or the status is not
- * «Tilbud sendt».
+ * @throws - An error if the caller is not an editor, the comment is empty, or the application
+ * does not wait for the company's answer.
  * @returns {null} - Returns null when the application is confirmed.
  */
 export const confirmManually = mutation({
@@ -252,17 +220,41 @@ export const confirmManually = mutation({
 		const trimmed = comment.trim();
 		if (!trimmed) throw new ConvexError("Skriv hvordan bedriften bekreftet.");
 
-		const pending = await ctx.db
-			.query("companyApplicationOffers")
-			.withIndex("by_applicationId", (q) => q.eq("applicationId", applicationId))
-			.collect()
-			.then((offers) => offers.find((offer) => offer.status === "pending"));
+		const latest = await findLatestOffer(ctx, applicationId);
+		const unanswered =
+			latest?.status === "pending" || latest?.status === "new_date_requested" ? latest : null;
 
 		await transitionApplicationStatus(ctx, application, "confirmed", actor, {
-			...(pending ? { offerId: pending._id } : {}),
+			...(unanswered ? { offerId: unanswered._id } : {}),
 			comment: trimmed,
 		});
-		if (pending) await ctx.db.patch(pending._id, { status: "accepted", respondedAt: Date.now() });
+		if (unanswered) {
+			await ctx.db.patch(unanswered._id, { status: "accepted", respondedAt: Date.now() });
+		}
+		return null;
+	},
+});
+
+export const declineManually = mutation({
+	args: { applicationId: v.id("companyApplications"), comment: v.string() },
+	returns: v.null(),
+	handler: async (ctx, { applicationId, comment }) => {
+		const actor = await requireEditorActor(ctx);
+		const application = await requireApplication(ctx, applicationId);
+		const trimmed = comment.trim();
+		if (!trimmed) throw new ConvexError("Skriv hvordan bedriften takket nei.");
+
+		const latest = await findLatestOffer(ctx, applicationId);
+		const unanswered =
+			latest?.status === "pending" || latest?.status === "new_date_requested" ? latest : null;
+
+		await transitionApplicationStatus(ctx, application, "declined", actor, {
+			...(unanswered ? { offerId: unanswered._id } : {}),
+			comment: trimmed,
+		});
+		if (unanswered) {
+			await ctx.db.patch(unanswered._id, { status: "declined", respondedAt: Date.now() });
+		}
 		return null;
 	},
 });

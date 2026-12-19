@@ -5,6 +5,7 @@ import {
 	asUser,
 	grantRole,
 	insertApplication,
+	insertInternal,
 	insertSemester,
 	insertUser,
 	refusalMessageFrom,
@@ -21,6 +22,7 @@ async function eventSetup() {
 	const { t, companyId } = await setup();
 	const editorUser = await insertUser(t, "kari@ifinavet.no");
 	await grantRole(t, editorUser._id, "editor");
+	await insertInternal(t, editorUser._id, "Bedriftskontakt");
 	const responsible = await insertUser(t, "emil@ifinavet.no");
 	await grantRole(t, responsible._id, "internal");
 	const helper = await insertUser(t, "ida@ifinavet.no");
@@ -46,7 +48,7 @@ async function eventSetup() {
 	};
 }
 
-async function organizersOf(t: TestBackend, eventId: Id<"events">) {
+async function listOrganizers(t: TestBackend, eventId: Id<"events">) {
 	return t.run((ctx) =>
 		ctx.db
 			.query("eventOrganizers")
@@ -80,7 +82,7 @@ describe("createEvent", () => {
 			externalEvent: false,
 		});
 		expect(event?.slug).toMatch(/^v27-tbd-/);
-		expect((await organizersOf(t, eventId)).map((row) => [row.userId, row.role])).toEqual([
+		expect((await listOrganizers(t, eventId)).map((row) => [row.userId, row.role])).toEqual([
 			[responsible._id, "hovedansvarlig"],
 			[helper._id, "medhjelper"],
 		]);
@@ -142,7 +144,6 @@ it("freezes the product price and VAT when a semester application creates its ev
 		ctx.db.insert("products", {
 			name: "Presentation",
 			category: "event",
-			eventType: "standard_presentation",
 			shortDescription: "",
 			longDescription: "",
 			unitPriceOre: 300000,
@@ -151,6 +152,7 @@ it("freezes the product price and VAT when a semester application creates its ev
 			sortOrder: 0,
 		}),
 	);
+	await t.run((ctx) => ctx.db.patch(applicationId, { productId }));
 	const eventId = await editor.mutation(createEvent, { applicationId });
 	expect((await eventById(t, eventId))?.product).toMatchObject({
 		productId,

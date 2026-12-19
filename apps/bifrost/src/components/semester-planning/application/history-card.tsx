@@ -38,13 +38,15 @@ function describe(entry: Activity, offers: ApplicationDetails["offers"], who: st
 			return `${who} fjernet datoen${dayPart(entry.date)}`;
 		case "event_linked":
 			return `${who} opprettet arrangementet`;
+		case "details_changed":
+			return `${who} endret søknaden`;
 		case "status_changed":
 			break;
 	}
 
 	switch (entry.toStatus) {
 		case "offer_sent":
-			return `${who} laget tilbud${dayPart(offerDate, "for ")}`;
+			return `${who} opprettet tilbud${dayPart(offerDate, "for ")}`;
 		case "new_date_requested":
 			return `${who} ba om en annen dato via lenken${quoted}`;
 		case "confirmed":
@@ -58,7 +60,7 @@ function describe(entry: Activity, offers: ApplicationDetails["offers"], who: st
 		case "withdrawn":
 			return entry.actor === "company"
 				? `${who} takket nei via lenken${quoted}`
-				: `${who} slettet søknaden${quoted}`;
+				: `${who} arkiverte søknaden${quoted}`;
 		case "applied":
 			return entry.fromStatus && !isActiveStatus(entry.fromStatus)
 				? `${who} gjenåpnet søknaden`

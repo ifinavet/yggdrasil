@@ -37,11 +37,11 @@ export function clearConsequence(
 ): string {
 	if (application.status === "applied") return "Datoen blir ledig igjen.";
 	if (application.status === "confirmed" && application.eventId) {
-		return "Det upubliserte arrangementet slettes, og søknaden går tilbake til «Søkt».";
+		return "Arrangementet slettes hvis det aldri har vært publisert, ellers blir det liggende upublisert uten søknaden. Søknaden går tilbake til «Søkt».";
 	}
 	return application.status === "confirmed"
 		? "Søknaden går tilbake til «Søkt»."
-		: "Tilbudet som er sendt slutter å virke, og søknaden går tilbake til «Søkt».";
+		: "Tilbudet som er opprettet slutter å virke, og søknaden går tilbake til «Søkt».";
 }
 
 /**
@@ -58,7 +58,7 @@ export function moveConsequence(
 			: "Søknaden går tilbake til «Søkt», og bedriften må godta den nye datoen på nytt.";
 	}
 	if (application.status === "offer_sent" || application.status === "new_date_requested") {
-		return "Tilbudet som er sendt slutter å virke.";
+		return "Tilbudet som er opprettet slutter å virke.";
 	}
 	return "";
 }

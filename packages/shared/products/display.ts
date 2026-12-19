@@ -40,3 +40,10 @@ export function productParagraphs(longDescription: string): string[] {
 		.map((paragraph) => paragraph.trim())
 		.filter((paragraph) => paragraph !== "");
 }
+
+export function productOfRow<P extends { _id: string }>(
+	products: readonly P[],
+	row: { productId?: string },
+): P | undefined {
+	return products.find((product) => product._id === row.productId);
+}

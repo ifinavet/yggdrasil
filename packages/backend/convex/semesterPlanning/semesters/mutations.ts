@@ -1,6 +1,10 @@
 import { CONFIRM_EMAIL_LIMITS } from "@workspace/shared/semester/confirm-email";
 import { semesterName } from "@workspace/shared/semester/labels";
-import { MAX_SEMESTER_YEAR, MIN_SEMESTER_YEAR } from "@workspace/shared/semester/limits";
+import {
+	MAX_SEMESTER_YEAR,
+	MAX_TERMS_FILE_BYTES,
+	MIN_SEMESTER_YEAR,
+} from "@workspace/shared/semester/limits";
 import {
 	isClockTime,
 	isIsoDate,
@@ -14,8 +18,8 @@ import { isHttpUrl } from "@workspace/shared/utils";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { internalMutation, type MutationCtx, mutation } from "../../_generated/server";
-import { editorRoles, requireRole } from "../../auth/accessRights";
 import { invoiceFor } from "../../invoicing/schedule";
+import { requireSemesterPlanner } from "../access";
 import { findActiveApplicationOnDate, requireEditorActor } from "../applicationLifecycle";
 import { deleteConfirmations } from "../applications/confirmation";
 import { findCompanyProfile, listApplicationsInSemester } from "../applications/helper";
@@ -61,7 +65,7 @@ export const create = mutation({
 	args: { year: v.number(), term: semesterTerm },
 	returns: v.id("semesters"),
 	handler: async (ctx, { year, term }) => {
-		await requireRole(ctx, editorRoles);
+		await requireSemesterPlanner(ctx);
 
 		if (!Number.isInteger(year) || year < MIN_SEMESTER_YEAR || year > MAX_SEMESTER_YEAR) {
 			throw new ConvexError("Oppgi et gyldig år.");
@@ -91,7 +95,7 @@ export const setRange = mutation({
 	args: { semesterId: v.id("semesters"), firstDate: v.string(), lastDate: v.string() },
 	returns: v.null(),
 	handler: async (ctx, { semesterId, firstDate, lastDate }) => {
-		await requireRole(ctx, editorRoles);
+		await requireSemesterPlanner(ctx);
 
 		const semester = await requireSemester(ctx, semesterId);
 		refuseIfSemesterClosed(semester);
@@ -171,7 +175,7 @@ export const updateSettings = mutation({
 			confirmEmailText,
 		},
 	) => {
-		await requireRole(ctx, editorRoles);
+		await requireSemesterPlanner(ctx);
 
 		const semester = await requireSemester(ctx, semesterId);
 		refuseIfSemesterClosed(semester);
@@ -226,7 +230,7 @@ export const setDateClosed = mutation({
 	args: { dateId: v.id("semesterDates"), label: v.union(v.string(), v.null()) },
 	returns: v.null(),
 	handler: async (ctx, { dateId, label }) => {
-		await requireRole(ctx, editorRoles);
+		await requireSemesterPlanner(ctx);
 
 		const date = await ctx.db.get(dateId);
 		if (!date) throw new ConvexError("Datoen ble ikke funnet.");
@@ -261,7 +265,7 @@ export const setStatus = mutation({
 	args: { semesterId: v.id("semesters"), status: applicationPeriodStatus },
 	returns: v.null(),
 	handler: async (ctx, { semesterId, status }) => {
-		await requireRole(ctx, editorRoles);
+		await requireSemesterPlanner(ctx);
 
 		const semester = await requireSemester(ctx, semesterId);
 		if (status === "open") {
@@ -288,11 +292,11 @@ export const setStatus = mutation({
 });
 
 /**
- * Marks the semester plan as finished, once no application waits for an offer or an answer, and
- * makes sure every confirmed application has its unpublished draft event. Applications without an
- * event get a proposed Navet team first. Doing it again keeps the first time and person, and only
- * moves drafts whose date changed. An application that needs an offer or answer again reopens the
- * plan.
+ * Makes sure every confirmed application has its unpublished draft event, and marks the semester
+ * plan as finished once no application waits for an offer or an answer. While some still wait, the
+ * events are made and the plan stays open. Applications without an event get a proposed Navet team
+ * first. Doing it again keeps the first time and person, and only moves drafts whose date changed.
+ * An application that needs an offer or answer again reopens the plan.
  *
  * A company without a profile in Bifrost is skipped and named in the result. Any other problem,
  * such as an invalid medhjelper, refuses the whole run with the company's name, so no events are
@@ -300,14 +304,19 @@ export const setStatus = mutation({
  *
  * @param {Id<"semesters">} semesterId - The semester to finalize.
  *
- * @throws - An error if the caller is not an editor, applications still wait, the semester has no
- * start time for events, or an event cannot be made.
- * @returns {{ created: number, missingProfile: string[] }} - How many events were made, and the
- * companies skipped for lack of a profile.
+ * @throws - An error if the caller is not an editor, the semester has no start time for events, or
+ * an event cannot be made.
+ * @returns {{ created: number, missingProfile: string[], waiting: number }} - How many events were
+ * made, the companies skipped for lack of a profile, and how many applications still wait and
+ * keep the plan open.
  */
 export const finalizePlan = mutation({
 	args: { semesterId: v.id("semesters") },
-	returns: v.object({ created: v.number(), missingProfile: v.array(v.string()) }),
+	returns: v.object({
+		created: v.number(),
+		missingProfile: v.array(v.string()),
+		waiting: v.number(),
+	}),
 	handler: async (ctx, { semesterId }) => {
 		const actor = await requireEditorActor(ctx);
 
@@ -316,11 +325,6 @@ export const finalizePlan = mutation({
 		const waiting = applications.filter((application) =>
 			isUnsettledApplicationStatus(application.status),
 		).length;
-		if (waiting > 0) {
-			throw new ConvexError(
-				`${waiting} ${waiting === 1 ? "søknad venter" : "søknader venter"} fortsatt på tilbud eller svar.`,
-			);
-		}
 		if (!semester.defaultEventStartTime) {
 			throw new ConvexError("Sett starttid for arrangementer i innstillingene først.");
 		}
@@ -342,14 +346,18 @@ export const finalizePlan = mutation({
 			}
 		}
 
-		if (semester.planFinalizedAt === undefined) {
+		const finalized = semester.planFinalizedAt !== undefined;
+		if (waiting === 0 && !finalized) {
 			await ctx.db.patch(semesterId, {
 				planFinalizedAt: Date.now(),
 				planFinalizedBy: actor.userId,
 			});
 		}
+		if (waiting > 0 && finalized) {
+			await ctx.db.patch(semesterId, { planFinalizedAt: undefined, planFinalizedBy: undefined });
+		}
 
-		return { created, missingProfile };
+		return { created, missingProfile, waiting };
 	},
 });
 
@@ -365,7 +373,7 @@ export const unfinalizePlan = mutation({
 	args: { semesterId: v.id("semesters") },
 	returns: v.null(),
 	handler: async (ctx, { semesterId }) => {
-		await requireRole(ctx, editorRoles);
+		await requireSemesterPlanner(ctx);
 		await requireSemester(ctx, semesterId);
 
 		await ctx.db.patch(semesterId, { planFinalizedAt: undefined, planFinalizedBy: undefined });
@@ -402,7 +410,7 @@ export const deleteSemester = mutation({
 	args: { semesterId: v.id("semesters") },
 	returns: v.object({ applications: v.number() }),
 	handler: async (ctx, { semesterId }) => {
-		await requireRole(ctx, editorRoles);
+		await requireSemesterPlanner(ctx);
 		const semester = await requireSemester(ctx, semesterId);
 		if (semester.status === "open") {
 			throw new ConvexError("Steng semesteret for søknader før du sletter det.");
@@ -518,5 +526,53 @@ export const rolloverSemesters = internalMutation({
 		await Promise.all(finished.map((semester) => ctx.db.patch(semester._id, { status: "closed" })));
 
 		return { createdSemesterIds, closedSemesters: finished.length };
+	},
+});
+
+/**
+ * Where Bifrost uploads a semester's standard terms PDF before saving it with `setTermsFile`.
+ *
+ * @throws - An error if the caller is not an editor.
+ * @returns {string} - A one-time upload address.
+ */
+export const generateTermsUploadUrl = mutation({
+	args: {},
+	returns: v.string(),
+	handler: async (ctx) => {
+		await requireSemesterPlanner(ctx);
+		return await ctx.storage.generateUploadUrl();
+	},
+});
+
+/**
+ * Sets the semester's standard terms to an uploaded PDF, shown to companies in Hugin, or removes
+ * them with null. The previous file is kept, since a newer semester may have inherited it.
+ *
+ * @param {Id<"semesters">} semesterId - The semester.
+ * @param {Id<"_storage"> | null} fileId - The uploaded PDF, or null.
+ *
+ * @throws - An error if the caller is not an editor, the semester is closed, or the file is not a
+ * PDF within the size limit.
+ * @returns {null} - Returns null when the terms are saved.
+ */
+export const setTermsFile = mutation({
+	args: { semesterId: v.id("semesters"), fileId: v.union(v.id("_storage"), v.null()) },
+	returns: v.null(),
+	handler: async (ctx, { semesterId, fileId }) => {
+		await requireSemesterPlanner(ctx);
+		const semester = await requireSemester(ctx, semesterId);
+		refuseIfSemesterClosed(semester);
+
+		if (fileId) {
+			const file = await ctx.db.system.get(fileId);
+			const notPdf = file?.contentType !== undefined && file.contentType !== "application/pdf";
+			if (!file || notPdf || file.size > MAX_TERMS_FILE_BYTES) {
+				throw new ConvexError(
+					`Standardvilkårene må være en PDF på høyst ${MAX_TERMS_FILE_BYTES / 1024 / 1024} MB.`,
+				);
+			}
+		}
+		await ctx.db.patch(semesterId, { termsFileId: fileId ?? undefined });
+		return null;
 	},
 });

@@ -3,22 +3,39 @@ import ResponsiveCenterContainer from "@workspace/ui/components/responsive-cente
 import { SafeHtml } from "@workspace/ui/components/safe-html";
 import { Title } from "@workspace/ui/components/title";
 import { fetchQuery } from "convex/nextjs";
+import type { Metadata } from "next";
 import { cacheLife } from "next/cache";
 import { notFoundOnConvexError } from "@/lib/notFoundOnConvexError";
+import { infoPagePath } from "@/lib/sitemap";
 
-export default async function Page({
-	params,
-}: Readonly<{
+type Props = Readonly<{
 	params: Promise<{ slug: string }>;
-}>) {
+}>;
+
+async function loadPage(identifier: string) {
+	return fetchQuery(api.pages.queries.getByIdentifier, { identifier }).catch(notFoundOnConvexError);
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+	"use cache";
+	cacheLife("max");
+
+	const { slug: identifier } = await params;
+	const page = await loadPage(identifier);
+
+	return {
+		title: page.title,
+		alternates: { canonical: infoPagePath(identifier) },
+	};
+}
+
+export default async function Page({ params }: Props) {
 	"use cache";
 	cacheLife("max");
 
 	const { slug: identifier } = await params;
 
-	const page = await fetchQuery(api.pages.queries.getByIdentifier, {
-		identifier,
-	}).catch(notFoundOnConvexError);
+	const page = await loadPage(identifier);
 
 	return (
 		<ResponsiveCenterContainer>

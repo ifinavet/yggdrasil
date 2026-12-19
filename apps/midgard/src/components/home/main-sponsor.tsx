@@ -9,9 +9,16 @@ import Link from "next/link";
 
 export default async function MainSponsorCard({ className }: Readonly<{ className?: string }>) {
 	"use cache";
-	cacheLife("max");
+	cacheLife("hours");
 
 	const mainSponsor = await fetchQuery(api.companies.queries.getMainSponsor);
+	const activeJobListings = mainSponsor
+		? await fetchQuery(api.jobListings.queries.getAllPublishedAndActive, {
+				company: mainSponsor._id,
+				n: 1,
+			})
+		: [];
+	const hasActiveJobListings = activeJobListings.length > 0;
 
 	return (
 		<div className={cn(className, "space-y-4")}>
@@ -39,16 +46,18 @@ export default async function MainSponsorCard({ className }: Readonly<{ classNam
 						html={mainSponsor?.description || ""}
 						className="prose text-primary dark:text-primary-foreground"
 					/>
-					<Button
-						variant="default"
-						size="lg"
-						className="mt-2 -mb-4 w-fit text-end dark:bg-primary-light dark:text-primary"
-						asChild
-					>
-						<Link href={`/job-listings?company=${mainSponsor?._id ?? ""}`}>
-							Se våre stillingsannonser
-						</Link>
-					</Button>
+					{mainSponsor && hasActiveJobListings && (
+						<Button
+							variant="default"
+							size="lg"
+							className="mt-2 -mb-4 w-fit text-end dark:bg-primary-light dark:text-primary"
+							asChild
+						>
+							<Link href={`/job-listings?company=${mainSponsor._id}`}>
+								Se våre stillingsannonser
+							</Link>
+						</Button>
+					)}
 				</div>
 			</div>
 		</div>
