@@ -1,4 +1,4 @@
-import { nextStudy } from "@workspace/shared/constants";
+import { nextStudy, totalPoints } from "@workspace/shared/constants";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
@@ -58,7 +58,10 @@ export const getAllWithPoints = query({
 	handler: async (ctx) => {
 		await requireRole(ctx, adminRoles);
 
-		const points = await ctx.db.query("points").collect();
+		const points = await ctx.db
+			.query("points")
+			.withIndex("by_removedAt", (q) => q.eq("removedAt", undefined))
+			.collect();
 		const students = new Map<Id<"students">, Doc<"points">[]>();
 
 		for (const point of points) {
@@ -83,7 +86,7 @@ export const getAllWithPoints = query({
 			studentsWithPoints.push({
 				id: student._id,
 				name: student.name,
-				points: points.reduce((acc, point) => acc + point.severity, 0),
+				points: totalPoints(points),
 			});
 		}
 

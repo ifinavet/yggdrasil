@@ -4,6 +4,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@workspace/ui/components/tooltip";
 import { cn } from "@workspace/ui/lib/utils";
 import { useMutation } from "convex/react";
 import { Trash2 } from "lucide-react";
@@ -12,7 +13,7 @@ import { toast } from "sonner";
 import { useRunMutation } from "./model";
 
 /**
- * Removes a deleted («Slettet») application for good, after asking, so it no longer clutters
+ * Removes an archived («Arkivert») application for good, after asking, so it no longer clutters
  * «Fordeling» and «Søknader». Shown only for deleted applications; the backend refuses the rest.
  * A table row around it ignores clicks on the button and in the dialog (see `isRowClick`).
  */
@@ -31,17 +32,26 @@ export function RemoveApplicationButton({
 
 	return (
 		<>
-			<Button
-				size="icon-sm"
-				variant="ghost"
-				disabled={pending}
-				onClick={() => setOpen(true)}
-				aria-label={`Fjern søknaden fra ${companyName}`}
-				title="Fjern for godt"
-				className={cn("text-destructive hover:bg-destructive/10 hover:text-destructive", className)}
-			>
-				<Trash2 aria-hidden />
-			</Button>
+			<Tooltip>
+				<TooltipTrigger asChild>
+					<Button
+						size="icon-sm"
+						variant="ghost"
+						disabled={pending}
+						onClick={() => setOpen(true)}
+						aria-label={`Fjern søknaden fra ${companyName}`}
+						className={cn(
+							"text-destructive hover:bg-destructive/10 hover:text-destructive",
+							className,
+						)}
+					>
+						<Trash2 aria-hidden />
+					</Button>
+				</TooltipTrigger>
+				<TooltipContent className="text-primary-foreground">
+					Fjern for godt. Kan ikke angres.
+				</TooltipContent>
+			</Tooltip>
 			<ConfirmDialog
 				open={open}
 				onOpenChange={setOpen}

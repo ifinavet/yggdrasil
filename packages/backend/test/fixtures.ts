@@ -10,9 +10,12 @@ import type { FoodItem } from "@workspace/shared/events/food";
 import type { WithoutSystemFields } from "convex/server";
 import { ConvexError } from "convex/values";
 import { convexTest } from "convex-test";
+import { vi } from "vitest";
 import type { Doc, Id } from "../convex/_generated/dataModel";
+import type { MutationCtx } from "../convex/_generated/server";
 import type { AccessRole } from "../convex/auth/accessRights";
 import { builtInFoodItemId } from "../convex/events/food";
+import { SEED_PRODUCT_NAMES, seedProductsIfEmpty } from "../convex/products/seed";
 import schema from "../convex/schema";
 import { CONSENT_VERSION, FORM_VERSION } from "../convex/semesterPlanning/rules";
 
@@ -200,7 +203,7 @@ export async function insertOrganizer(
 	return await t.run((ctx) => ctx.db.insert("eventOrganizers", { eventId, userId, role }));
 }
 
-export async function setupEventWithOneOfEachStatus(overrides: EventOverrides = {}) {
+export async function setupEventWithStatuses(overrides: EventOverrides = {}) {
 	const { t, companyId } = await setup();
 	const now = Date.now();
 	const eventId = await insertEvent(t, companyId, overrides);
@@ -222,7 +225,7 @@ export async function registrationById(
 	return await t.run((ctx) => ctx.db.get(registrationId));
 }
 
-export async function statusOf(
+export async function getRegistrationStatus(
 	t: TestBackend,
 	registrationId: Id<"registrations">,
 ): Promise<Doc<"registrations">["status"] | null> {
@@ -279,9 +282,24 @@ export async function pointsFor(
 	return await t.run((ctx) =>
 		ctx.db
 			.query("points")
-			.withIndex("by_studentId", (q) => q.eq("studentId", studentId))
+			.withIndex("by_studentId_removedAt", (q) =>
+				q.eq("studentId", studentId).eq("removedAt", undefined),
+			)
 			.collect(),
 	);
+}
+
+export async function removedPointsFor(
+	t: TestBackend,
+	studentId: Id<"students">,
+): Promise<Doc<"points">[]> {
+	const points = await t.run((ctx) =>
+		ctx.db
+			.query("points")
+			.withIndex("by_studentId_removedAt", (q) => q.eq("studentId", studentId))
+			.collect(),
+	);
+	return points.filter((point) => point.removedAt !== undefined);
 }
 
 export async function totalPointsFor(t: TestBackend, studentId: Id<"students">): Promise<number> {
@@ -289,7 +307,12 @@ export async function totalPointsFor(t: TestBackend, studentId: Id<"students">):
 	return points.reduce((total, point) => total + point.severity, 0);
 }
 
-export async function scheduledRecipientsOf(
+export async function pointEmailsAfterDelay(t: TestBackend) {
+	await t.finishAllScheduledFunctions(vi.runAllTimers);
+	return listScheduledRecipients(t, "sendGottenPointsEmail");
+}
+
+export async function listScheduledRecipients(
 	t: TestBackend,
 	emailFunctionName: string,
 ): Promise<string[]> {
@@ -345,12 +368,28 @@ export async function insertSemester(
 	);
 }
 
+type SeedProductKey = keyof typeof SEED_PRODUCT_NAMES;
+
+export async function seededProductId(ctx: MutationCtx, key: SeedProductKey) {
+	await seedProductsIfEmpty(ctx);
+	const product = await ctx.db
+		.query("products")
+		.withIndex("by_name", (q) => q.eq("name", SEED_PRODUCT_NAMES[key]))
+		.unique();
+	if (!product) throw new Error(`Expected the seeded product ${key}.`);
+	return product._id;
+}
+
+export async function getProductId(t: TestBackend, key: SeedProductKey) {
+	return await t.run((ctx) => seededProductId(ctx, key));
+}
+
 export async function insertApplication(
 	t: TestBackend,
 	semesterId: Id<"semesters">,
 	overrides: ApplicationOverrides = {},
 ): Promise<Id<"companyApplications">> {
-	return await t.run((ctx) =>
+	return await t.run(async (ctx) =>
 		ctx.db.insert("companyApplications", {
 			semesterId,
 			formVersion: FORM_VERSION,
@@ -361,7 +400,7 @@ export async function insertApplication(
 				fetchedAt: Date.now(),
 			},
 			contact: { name: "Ingrid Solberg", email: "ingrid@fjordkode.no", phone: "+4741234567" },
-			eventType: "standard_presentation",
+			productId: overrides.productId ?? (await seededProductId(ctx, "regularEvent")),
 			minStudents: 25,
 			maxStudents: 40,
 			description: "Presentasjon og kodeoppgave.",

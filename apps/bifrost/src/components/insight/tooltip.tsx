@@ -1,0 +1,113 @@
+"use client";
+
+import {
+	createContext,
+	type FocusEvent,
+	type MouseEvent,
+	type ReactNode,
+	useCallback,
+	useContext,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
+
+type Anchor = { x: number; above: number; below: number };
+type Shown = { content: ReactNode; anchor: Anchor };
+
+type TipApi = {
+	show: (content: ReactNode, anchor: Anchor) => void;
+	hide: () => void;
+};
+
+const TipContext = createContext<TipApi | null>(null);
+
+const EDGE = 8;
+const GAP = 12;
+
+export function TipProvider({ children }: Readonly<{ children: ReactNode }>) {
+	const [shown, setShown] = useState<Shown | null>(null);
+	const box = useRef<HTMLDivElement>(null);
+	const [place, setPlace] = useState({ left: 0, top: 0, flipped: false });
+	const api = useMemo<TipApi>(
+		() => ({
+			show: (content, anchor) => setShown({ content, anchor }),
+			hide: () => setShown(null),
+		}),
+		[],
+	);
+
+	useLayoutEffect(() => {
+		if (!shown || !box.current) return;
+		const { offsetWidth: width, offsetHeight: height } = box.current;
+		const flipped = shown.anchor.above - height < EDGE;
+		setPlace({
+			left: Math.max(EDGE, Math.min(window.innerWidth - width - EDGE, shown.anchor.x - width / 2)),
+			top: flipped ? shown.anchor.below : shown.anchor.above,
+			flipped,
+		});
+	}, [shown]);
+
+	return (
+		<TipContext.Provider value={api}>
+			{children}
+			{shown && (
+				<div
+					ref={box}
+					role="tooltip"
+					className="bg-foreground text-background pointer-events-none fixed z-60 max-w-65 rounded-md px-2.5 py-2 text-[12.5px] leading-snug tabular-nums"
+					style={{
+						left: place.left,
+						top: place.top,
+						transform: place.flipped ? "none" : "translateY(-100%)",
+					}}
+				>
+					{shown.content}
+				</div>
+			)}
+		</TipContext.Provider>
+	);
+}
+
+function tooltipAnchor(element: Element, pointer?: { x: number; y: number }): Anchor {
+	const box = element.getBoundingClientRect();
+	const x = pointer?.x ?? box.left + box.width / 2;
+	const y = pointer?.y ?? box.top;
+	return { x, above: y - GAP, below: (pointer?.y ?? box.bottom) + GAP + 4 };
+}
+
+export function useTip() {
+	const api = useContext(TipContext);
+	const apiRef = useRef(api);
+	apiRef.current = api;
+	return useCallback(
+		(content: ReactNode) => ({
+			tabIndex: 0,
+			onMouseMove: (event: MouseEvent<Element>) =>
+				apiRef.current?.show(
+					content,
+					tooltipAnchor(event.currentTarget, { x: event.clientX, y: event.clientY }),
+				),
+			onMouseLeave: () => apiRef.current?.hide(),
+			onFocus: (event: FocusEvent<Element>) =>
+				apiRef.current?.show(content, tooltipAnchor(event.currentTarget)),
+			onBlur: () => apiRef.current?.hide(),
+		}),
+		[],
+	);
+}
+
+export function TipSwatch({ color }: Readonly<{ color: string }>) {
+	return (
+		<span
+			className="mr-1.5 inline-block size-2 rounded-[2px]"
+			style={{ background: color }}
+			aria-hidden
+		/>
+	);
+}
+
+export function TipMuted({ children }: Readonly<{ children: ReactNode }>) {
+	return <span className="text-background/65">{children}</span>;
+}

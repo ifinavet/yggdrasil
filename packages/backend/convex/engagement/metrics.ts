@@ -53,8 +53,8 @@ export function alignedCurve(curve: number[], source: ForecastTimeline, target: 
 			const sourceAt = reminderAt(source, kind);
 			const targetAt = reminderAt(target, kind);
 			if (sourceAt === undefined || targetAt === undefined) continue;
-			const from = progressOf(source, sourceAt);
-			const to = progressOf(target, targetAt);
+			const from = computeProgress(source, sourceAt);
+			const to = computeProgress(target, targetAt);
 			const previous = anchors.at(-1) ?? { source: 0, target: 0 };
 			if (from > previous.source && from < 1 && to > previous.target && to < 1)
 				anchors.push({ source: from, target: to });
@@ -81,7 +81,7 @@ export type EngagementStatus =
 	| { kind: "noRegistrations" }
 	| { kind: "open" };
 
-export function progressOf({ registrationOpens, eventStart }: Timeline, at: number) {
+export function computeProgress({ registrationOpens, eventStart }: Timeline, at: number) {
 	const span = eventStart - registrationOpens;
 	if (span <= 0) return 1;
 	return Math.min(1, Math.max(0, (at - registrationOpens) / span));

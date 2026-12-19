@@ -2,7 +2,7 @@ import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { InvoiceSource } from "./schema";
 
-export function sourceKeyOf(source: InvoiceSource): string {
+export function getSourceKey(source: InvoiceSource): string {
 	return source.kind === "jobListingOrder"
 		? `jobListingOrder:${source.orderId}`
 		: `companyApplication:${source.applicationId}`;
@@ -14,7 +14,7 @@ export function invoiceFor(
 ): Promise<Doc<"invoices"> | null> {
 	return ctx.db
 		.query("invoices")
-		.withIndex("by_sourceKey", (q) => q.eq("sourceKey", sourceKeyOf(source)))
+		.withIndex("by_sourceKey", (q) => q.eq("sourceKey", getSourceKey(source)))
 		.unique();
 }
 
@@ -27,7 +27,7 @@ export async function scheduleInvoice(
 	if (!existing) {
 		await ctx.db.insert("invoices", {
 			source,
-			sourceKey: sourceKeyOf(source),
+			sourceKey: getSourceKey(source),
 			serviceAt,
 			status: "pending",
 		});

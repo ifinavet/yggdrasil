@@ -48,12 +48,18 @@ export async function getAccessRole(
 	return (await getAssignedAccessRole(ctx, userId)) ?? (await linkedAccessRole(ctx, userId));
 }
 
-async function linkedAccessRole(ctx: QueryCtx | MutationCtx, userId: Id<"users">) {
+export async function linkedUserId(ctx: QueryCtx | MutationCtx, userId: Id<"users">) {
 	const user = await ctx.db.get(userId);
 	if (!user?.email) return null;
 	const account = await accountForEmail(ctx, user.email);
 	if (account?.stage !== "active" || !account.userId || account.userId === userId) return null;
-	const role = await getAssignedAccessRole(ctx, account.userId);
+	return account.userId;
+}
+
+async function linkedAccessRole(ctx: QueryCtx | MutationCtx, userId: Id<"users">) {
+	const linkedId = await linkedUserId(ctx, userId);
+	if (!linkedId) return null;
+	const role = await getAssignedAccessRole(ctx, linkedId);
 	return role === "super-admin" ? "admin" : role;
 }
 
@@ -163,7 +169,7 @@ export const checkRights = query({
  * @throws - An error if the user is the last super-admin and would lose that role.
  * @returns {Promise<void>} - Resolves when the change is allowed.
  */
-async function requireAnotherSuperAdminRemains(
+async function requireRemainingSuperAdmin(
 	ctx: MutationCtx,
 	userId: Id<"users">,
 	newRole: AccessRole | null,
@@ -195,7 +201,7 @@ export async function assignAccessRole(
 	userId: Id<"users">,
 	role: AccessRole,
 ): Promise<void> {
-	await requireAnotherSuperAdminRemains(ctx, userId, role);
+	await requireRemainingSuperAdmin(ctx, userId, role);
 
 	const usersRights = await ctx.db
 		.query("accessRights")
@@ -218,7 +224,7 @@ export async function assignAccessRole(
  * @returns {Promise<void>} - Resolves when the role has been removed.
  */
 export async function revokeAccessRole(ctx: MutationCtx, userId: Id<"users">): Promise<void> {
-	await requireAnotherSuperAdminRemains(ctx, userId, null);
+	await requireRemainingSuperAdmin(ctx, userId, null);
 
 	const usersRights = await ctx.db
 		.query("accessRights")

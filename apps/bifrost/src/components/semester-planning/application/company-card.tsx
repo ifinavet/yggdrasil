@@ -1,6 +1,7 @@
 import { formatOrgNumber, normalizeOrgNumber } from "@workspace/shared/semester/orgNumber";
 import { Building2, ExternalLink, Plus } from "lucide-react";
 import Link from "next/link";
+import { createCompanyHref } from "@/components/companies/company-draft";
 import type { ApplicationDetails } from "./model";
 import { CardSection } from "./section";
 
@@ -46,7 +47,7 @@ export function CompanyCard({ details }: Readonly<{ details: ApplicationDetails 
 						{companyName ? `Profil: ${companyName}` : "Bedriftsprofil"}
 					</Link>
 				) : (
-					<Link href="/companies/create-company" className={LINK}>
+					<Link href={createCompanyHref({ orgNumber, name: registry.name })} className={LINK}>
 						<Plus aria-hidden className="size-3.5" />
 						Opprett profil i Bifrost
 					</Link>

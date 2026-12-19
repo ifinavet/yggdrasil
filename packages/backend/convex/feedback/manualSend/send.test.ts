@@ -5,6 +5,7 @@ import {
 	asUser,
 	grantRole,
 	insertEvent,
+	insertOrganizer,
 	insertRegistration,
 	insertUser,
 	refusalMessageFrom,
@@ -91,7 +92,7 @@ async function sendAndReadToken(f: Fixture) {
 	return feedbackTokenFrom(sentEmails()[0]?.html);
 }
 
-async function invitesOf(f: Fixture) {
+async function listInvites(f: Fixture) {
 	return f.t.run((ctx) =>
 		ctx.db
 			.query("feedbackInvites")
@@ -113,12 +114,15 @@ describe("manual feedback form send", () => {
 
 	it("emails the registrant a real form link before the automatic round opens", async () => {
 		const f = await fixture();
+		const organizer = await insertUser(f.t, "lead@example.test");
+		await insertOrganizer(f.t, f.args.eventId, organizer._id);
 		const sentEmails = spySentEmails();
 
 		expect(await f.client.action(sendForm, f.args)).toBe("Kari Nordmann");
 
 		const [email] = sentEmails();
 		expect(sentEmails()).toHaveLength(1);
+		expect(email?.bcc).toBeUndefined();
 		expect(email).toMatchObject({
 			to: "student@example.test",
 			subject: "Tilbakemelding: Bedpres med Testbedrift",
@@ -153,7 +157,7 @@ describe("manual feedback form send", () => {
 		expect(responses).toMatchObject([
 			{ campaignId: f.campaign._id, formVersionId: f.formVersionId, data: answers },
 		]);
-		expect(await invitesOf(f)).toMatchObject([{ responded: true }]);
+		expect(await listInvites(f)).toMatchObject([{ responded: true }]);
 	});
 
 	it("records who sent the invite and keeps the automatic invitation from inviting twice", async () => {
@@ -182,7 +186,7 @@ describe("manual feedback form send", () => {
 			cursor: null,
 		});
 
-		const invites = await invitesOf(f);
+		const invites = await listInvites(f);
 		expect(invites).toHaveLength(2);
 		expect(invites.find(({ userId }) => userId === f.participant._id)).toMatchObject({
 			sentBy: expect.any(String),
@@ -224,7 +228,7 @@ describe("manual feedback form send", () => {
 		const secondStudent = await insertUser(f.t, "second@example.test");
 		await insertRegistration(f.t, f.eventId, secondStudent._id, "registered");
 		await f.client.action(sendForm, { eventId: f.eventId, userId: secondStudent._id });
-		expect((await invitesOf(f)).map(({ formVersionId }) => formVersionId)).toEqual([
+		expect((await listInvites(f)).map(({ formVersionId }) => formVersionId)).toEqual([
 			f.formVersionId,
 			f.formVersionId,
 		]);

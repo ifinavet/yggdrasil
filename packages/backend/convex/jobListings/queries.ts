@@ -24,8 +24,11 @@ export const getAll = query({
 			: publishedListingsByDeadline(ctx, type);
 
 		const listings = n ? await listingsQuery.take(n) : await listingsQuery.collect();
+		const visibleListings: Doc<"jobListings">[] = maySeeUnpublished
+			? listings
+			: listings.map(publicJobListing);
 
-		return await addCompanyToListings(ctx, listings);
+		return await addCompanyToListings(ctx, visibleListings);
 	},
 });
 
@@ -67,7 +70,7 @@ function publishedListingsByDeadline(
  * @param {string | undefined} sorting - The optional sort mode.
  * @param {Id<"companies"> | undefined} company - The optional company filter.
  *
- * @returns {Promise<Array<Doc<"jobListings"> & { companyName: string, companyLogo: string }>>} - Active listings with company metadata.
+ * @returns {Promise<Array<PublicJobListing & { companyName: string, companyLogo: string }>>} - Active listings with company metadata.
  */
 export const getAllPublishedAndActive = query({
 	args: {
@@ -94,7 +97,7 @@ export const getAllPublishedAndActive = query({
 
 		const listings = n ? await query.take(n) : await query.collect();
 
-		const listingsWithCompany = await addCompanyToListings(ctx, listings);
+		const listingsWithCompany = await addCompanyToListings(ctx, listings.map(publicJobListing));
 
 		if (sorting) {
 			switch (sorting) {
@@ -120,7 +123,39 @@ export const getAllPublishedAndActive = query({
  * @throws - An error if the linked company, logo, or image URL cannot be resolved.
  * @returns {Promise<Array<Doc<"jobListings"> & { companyName: string, companyLogo: string }>>} - The enriched listings.
  */
-async function addCompanyToListings(ctx: QueryCtx, listings: Doc<"jobListings">[]) {
+function publicJobListing(listing: Doc<"jobListings">) {
+	const {
+		_id,
+		_creationTime,
+		title,
+		type,
+		teaser,
+		description,
+		applicationUrl,
+		published,
+		company,
+		deadline,
+		publishedAt,
+	} = listing;
+	return {
+		_id,
+		_creationTime,
+		title,
+		type,
+		teaser,
+		description,
+		applicationUrl,
+		published,
+		company,
+		deadline,
+		publishedAt,
+	};
+}
+
+async function addCompanyToListings<Listing extends Pick<Doc<"jobListings">, "company">>(
+	ctx: QueryCtx,
+	listings: Listing[],
+) {
 	const listingsWithCompany = await Promise.all(
 		listings.map(async (listing) => {
 			const company = await ctx.db.get(listing.company);
@@ -169,9 +204,13 @@ export const getById = query({
 			throw new ConvexError("Stillingsannonsen ble ikke funnet.");
 		}
 
-		if (!listing.published && !(await currentUserHasRole(ctx, internalRoles))) {
+		const mayViewInternalFields = await currentUserHasRole(ctx, internalRoles);
+		if (!listing.published && !mayViewInternalFields) {
 			throw new ConvexError("Stillingsannonsen ble ikke funnet.");
 		}
+		const visibleListing: Doc<"jobListings"> = mayViewInternalFields
+			? listing
+			: publicJobListing(listing);
 
 		const contacts = await ctx.db
 			.query("jobListingContacts")
@@ -179,7 +218,7 @@ export const getById = query({
 			.collect();
 
 		return {
-			...listing,
+			...visibleListing,
 			contacts: contacts.map((contact) => ({
 				id: contact._id,
 				name: contact.name,

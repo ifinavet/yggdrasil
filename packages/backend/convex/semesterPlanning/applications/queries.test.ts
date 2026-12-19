@@ -4,10 +4,12 @@ import {
 	grantRole,
 	insertApplication,
 	insertEvent,
+	insertInternal,
 	insertOrganizer,
 	insertSemester,
 	insertUser,
 	refusalMessageFrom,
+	seededProductId,
 	setup,
 } from "../../../test/fixtures";
 import { api } from "../../_generated/api";
@@ -18,6 +20,7 @@ async function withPeople() {
 	const { t, companyId } = await setup();
 	const editor = await insertUser(t, "kari@ifinavet.no");
 	await grantRole(t, editor._id, "editor");
+	await insertInternal(t, editor._id, "Bedriftskontakt");
 	const member = await insertUser(t, "medlem@ifinavet.no", { firstName: "Emil", lastName: "Moe" });
 	await grantRole(t, member._id, "internal");
 	const semesterId = await insertSemester(t);
@@ -81,6 +84,25 @@ describe("getPlan", () => {
 
 		const after = await asUser(t, member).query(queries.getPlan, { semesterId });
 		expect(after[0]).toMatchObject({ responsibleName: "Ida Hjelp", helpers: [] });
+	});
+
+	it("shows the org-ansvarlig, from the application and then from the event", async () => {
+		const { t, companyId, semesterId, member } = await withPeople();
+		const org = await insertUser(t, "org@ifinavet.no", { firstName: "Ola", lastName: "Org" });
+		const applicationId = await insertApplication(t, semesterId, {
+			assignedDate: "2027-02-09",
+			orgResponsibleUserId: member._id,
+		});
+
+		const before = await asUser(t, member).query(queries.getPlan, { semesterId });
+		expect(before[0]?.orgResponsibleName).toBe("Emil Moe");
+
+		const eventId = await insertEvent(t, companyId);
+		await insertOrganizer(t, eventId, org._id, "organsvarlig");
+		await t.run((ctx) => ctx.db.patch(applicationId, { eventId }));
+
+		const after = await asUser(t, member).query(queries.getPlan, { semesterId });
+		expect(after[0]?.orgResponsibleName).toBe("Ola Org");
 	});
 
 	it("leaves out declined, rejected and withdrawn applications", async () => {
@@ -157,7 +179,7 @@ describe("listForSemester", () => {
 			const offer = {
 				applicationId: waiting,
 				date: "2027-02-09",
-				eventType: "standard_presentation" as const,
+				productId: await seededProductId(ctx, "regularEvent"),
 				maxStudents: 40,
 				sentBy: editor._id,
 			};

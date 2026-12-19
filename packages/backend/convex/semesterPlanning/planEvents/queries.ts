@@ -1,10 +1,11 @@
 import { v } from "convex/values";
 import { query } from "../../_generated/server";
-import { editorRoles, internalRoles, requireRole } from "../../auth/accessRights";
+import { internalRoles, requireRole } from "../../auth/accessRights";
 import { companyWithLogo } from "../../events/queries";
+import { requireSemesterPlanner } from "../access";
 import { fullName, loadEventTeam } from "../applications/helper";
 import { eventsInSemesterRange, requireSemester } from "../semesters/helper";
-import { eventDate, isEventInAPlan, listPlanEvents, planEventRowValidator } from "./helper";
+import { eventDate, isEventPlanned, listPlanEvents, planEventRowValidator } from "./helper";
 
 /**
  * The events an editor put in a semester plan, for every internal member: the event, its company
@@ -25,7 +26,7 @@ export const listForSemester = query({
 			(await listPlanEvents(ctx, semesterId)).map(async (planEvent) => {
 				const event = await ctx.db.get(planEvent.eventId);
 				if (!event) return null;
-				const [company, { responsible, helpers }] = await Promise.all([
+				const [company, { responsible, org, helpers }] = await Promise.all([
 					companyWithLogo(ctx, event.hostingCompany),
 					loadEventTeam(ctx, event._id),
 				]);
@@ -42,6 +43,7 @@ export const listForSemester = query({
 					...(responsible
 						? { responsibleUserId: responsible._id, responsibleName: fullName(responsible) }
 						: {}),
+					...(org ? { orgResponsibleName: fullName(org) } : {}),
 					helpers: helpers.map((helper) => ({ userId: helper._id, name: fullName(helper) })),
 				};
 			}),
@@ -74,13 +76,13 @@ export const candidates = query({
 		}),
 	),
 	handler: async (ctx, { semesterId }) => {
-		await requireRole(ctx, editorRoles);
+		await requireSemesterPlanner(ctx);
 
 		const semester = await requireSemester(ctx, semesterId);
 		const events = await eventsInSemesterRange(ctx, semester);
 		const rows = await Promise.all(
 			events.map(async (event) => {
-				if (await isEventInAPlan(ctx, event._id)) return null;
+				if (await isEventPlanned(ctx, event._id)) return null;
 				const company = await ctx.db.get(event.hostingCompany);
 				return {
 					_id: event._id,

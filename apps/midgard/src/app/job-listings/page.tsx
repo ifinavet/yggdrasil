@@ -11,6 +11,9 @@ import { jobListingsEmptyMessage } from "@/lib/job-listings-empty-message";
 
 export const metadata: Metadata = {
 	title: "Stillingsannonser",
+	description:
+		"Fulltidsstillinger, sommerjobber, internships og deltidsjobber for informatikkstudenter ved Universitetet i Oslo.",
+	alternates: { canonical: "/job-listings" },
 };
 
 export default async function JobListingsPage() {

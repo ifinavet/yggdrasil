@@ -1,8 +1,8 @@
-import { EVENT_TYPE_SHORT_LABELS } from "@workspace/shared/semester/labels";
 import { formatOrgNumber } from "@workspace/shared/semester/orgNumber";
 import { CompanyLogo } from "@workspace/ui/components/company-logo";
 import { cn } from "@workspace/ui/lib/utils";
 import { Lock } from "lucide-react";
+import { ProductName } from "@/components/products/product-name";
 import type { PlanDay } from "./plan-days";
 import {
 	CompanyName,
@@ -25,7 +25,8 @@ export function PlanCards({
 			{days.map((day) => {
 				if (day.kind === "event") {
 					const { event } = day;
-					const team = event.responsibleName || event.helpers.length > 0;
+					const team =
+						event.responsibleName || event.orgResponsibleName || event.helpers.length > 0;
 					return (
 						<li key={event._id} className="relative flex gap-3 px-4 py-3">
 							<DateTile date={day.date} />
@@ -34,7 +35,7 @@ export function PlanCards({
 									<CompanyLogo name={event.companyName} url={event.logoUrl ?? null} />
 									<EventTitle event={event} />
 								</div>
-								<div className="mt-0.5 text-[12.5px] text-muted-foreground">
+								<div className="text-muted-foreground mt-0.5 text-[12.5px]">
 									{event.companyName}
 								</div>
 								<div className="mt-1.5">
@@ -46,6 +47,7 @@ export function PlanCards({
 										{event.helpers.map((helper) => (
 											<Person key={helper.userId} name={helper.name} small />
 										))}
+										{event.orgResponsibleName && <Person name={event.orgResponsibleName} small />}
 									</div>
 								)}
 							</div>
@@ -56,7 +58,7 @@ export function PlanCards({
 
 				if (day.kind !== "assigned") {
 					return (
-						<li key={day.date} className="flex items-center gap-3 px-4 py-2 text-muted-foreground">
+						<li key={day.date} className="text-muted-foreground flex items-center gap-3 px-4 py-2">
 							<DateTile date={day.date} muted />
 							{day.kind === "closed" ? (
 								<span className="inline-flex items-center gap-1.5">
@@ -71,7 +73,7 @@ export function PlanCards({
 				}
 
 				const { row, details } = day;
-				const team = row.responsibleName || row.helpers.length > 0;
+				const team = row.responsibleName || row.orgResponsibleName || row.helpers.length > 0;
 				return (
 					<li
 						key={day.date}
@@ -86,8 +88,8 @@ export function PlanCards({
 								<CompanyLogo name={row.companyName} url={row.logoUrl ?? null} />
 								<CompanyName row={row} linkApplication={showContactDetails} stretched />
 							</div>
-							<div className="mt-0.5 text-[12.5px] text-muted-foreground">
-								{EVENT_TYPE_SHORT_LABELS[row.eventType]}
+							<div className="text-muted-foreground mt-0.5 text-[12.5px]">
+								<ProductName row={row} />
 								{details && ` · ${formatOrgNumber(details.orgNumber)}`}
 							</div>
 							<div className="mt-1.5">
@@ -105,6 +107,7 @@ export function PlanCards({
 									{row.helpers.map((helper) => (
 										<Person key={helper.userId} name={helper.name} small />
 									))}
+									{row.orgResponsibleName && <Person name={row.orgResponsibleName} small />}
 								</div>
 							)}
 						</div>

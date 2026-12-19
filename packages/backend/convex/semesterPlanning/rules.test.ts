@@ -34,6 +34,7 @@ const ALLOWED: [ApplicationStatus, ApplicationStatus][] = [
 	["offer_sent", "rejected"],
 	["offer_sent", "withdrawn"],
 	["new_date_requested", "offer_sent"],
+	["new_date_requested", "confirmed"],
 	["new_date_requested", "declined"],
 	["new_date_requested", "applied"],
 	["new_date_requested", "rejected"],

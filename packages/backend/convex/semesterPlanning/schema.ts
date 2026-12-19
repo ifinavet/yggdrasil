@@ -1,20 +1,19 @@
 import {
 	APPLICATION_STATUSES,
+	APPLICATION_VENUES,
 	ESCAPE_ANSWERS,
-	EVENT_TYPES,
 	FOOD_PURCHASERS,
-	VENUES,
 } from "@workspace/shared/semester/labels";
 import { SEMESTER_TERMS } from "@workspace/shared/time";
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
-import { oneOf } from "../lib/validators";
+import { literalUnion } from "../lib/validators";
 import { studentDegree } from "../users/students/schema";
 
 // Calendar days are Oslo-local "YYYY-MM-DD" strings, so a Tuesday never shifts with the time zone.
 // Moments (sent, responded, consented) are epoch milliseconds, like the rest of the backend.
 
-export const semesterTerm = oneOf(SEMESTER_TERMS);
+export const semesterTerm = literalUnion(SEMESTER_TERMS);
 
 // Whether companies can apply for the semester. `draft` means the semester exists but is not yet
 // open for applications, `open` means it accepts them, and `closed` means the deadline has passed.
@@ -24,16 +23,14 @@ export const applicationPeriodStatus = v.union(
 	v.literal("closed"),
 );
 
-export const applicationStatus = oneOf(APPLICATION_STATUSES);
+export const applicationStatus = literalUnion(APPLICATION_STATUSES);
 
-export const presentationEventType = oneOf(EVENT_TYPES);
+export const venue = literalUnion(APPLICATION_VENUES);
 
-export const venue = oneOf(VENUES);
-
-export const wantsToUseEscape = oneOf(ESCAPE_ANSWERS);
+export const wantsToUseEscape = literalUnion(ESCAPE_ANSWERS);
 
 // Who buys the food and drinks for the event.
-export const foodPurchaser = oneOf(FOOD_PURCHASERS);
+export const foodPurchaser = literalUnion(FOOD_PURCHASERS);
 
 // Why a company cannot apply: deleted from, bankrupt or being wound up in Enhetsregisteret.
 export const blockedReason = v.union(
@@ -56,6 +53,7 @@ export const applicationActivityType = v.union(
 	v.literal("date_assigned"),
 	v.literal("date_cleared"),
 	v.literal("event_linked"),
+	v.literal("details_changed"),
 );
 
 // Who performed an activity: a Navet member, the company itself or the system.
@@ -107,7 +105,7 @@ export const applicationBilling = v.object({
 export const applicationForm = v.object({
 	orgNumber: v.string(),
 	contact: applicationContact,
-	eventType: presentationEventType,
+	productId: v.id("products"),
 	minStudents: v.number(),
 	maxStudents: v.number(),
 	description: v.string(),
@@ -147,6 +145,8 @@ export const semesterPlanningSchema = {
 		status: applicationPeriodStatus,
 		infoText: v.optional(v.string()),
 		termsUrl: v.optional(v.string()),
+		// The standard terms as a PDF, shown in Hugin. Wins over `termsUrl`, which older semesters have.
+		termsFileId: v.optional(v.id("_storage")),
 		// The email with the confirm link, written by an editor. Empty means the default text in
 		// packages/shared/semester/confirm-email.ts.
 		confirmEmailSubject: v.optional(v.string()),
@@ -183,7 +183,7 @@ export const semesterPlanningSchema = {
 		orgNumber: v.string(),
 		registry: brregSnapshotAtSubmission,
 		contact: applicationContact,
-		eventType: presentationEventType,
+		productId: v.id("products"),
 		minStudents: v.number(),
 		maxStudents: v.number(),
 		description: v.string(),
@@ -206,7 +206,10 @@ export const semesterPlanningSchema = {
 		assignedDate: v.optional(v.string()),
 		responsibleUserId: v.optional(v.id("users")),
 		helperUserIds: v.optional(v.array(v.id("users"))),
+		orgResponsibleUserId: v.optional(v.id("users")),
 		internalNotes: v.optional(v.string()),
+		food: v.optional(v.string()),
+		room: v.optional(v.string()),
 		eventId: v.optional(v.id("events")),
 		// When the application was added as a row to the Google Sheet copy, if it has been.
 		sheetRowAddedAt: v.optional(v.number()),
@@ -221,9 +224,10 @@ export const semesterPlanningSchema = {
 	companyApplicationOffers: defineTable({
 		applicationId: v.id("companyApplications"),
 		date: v.string(),
-		eventType: presentationEventType,
+		productId: v.id("products"),
 		maxStudents: v.number(),
-		// The token in the offer link that is emailed to the company; only editors can read it.
+		// The token in the offer link. It is stored as is, so an editor can copy the link again for
+		// Navet to email by hand; only editors can read it.
 		linkToken: v.string(),
 		sentAt: v.number(),
 		sentBy: v.id("users"),
