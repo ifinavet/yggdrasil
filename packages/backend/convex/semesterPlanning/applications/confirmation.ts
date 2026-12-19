@@ -392,9 +392,10 @@ export const purgeExpired = internalMutation({
 	handler: async (ctx, { pendingId }) => {
 		const deleted = await deleteConfirmations(ctx, pendingId, true);
 		const pending = deleted ? await ctx.db.get(pendingId) : null;
-		if (!pending) return null;
-		if (!pending.applicationId) await countUnconfirmedApplication(ctx, pending.semesterId);
-		await ctx.db.delete(pendingId);
+		if (pending) {
+			if (!pending.applicationId) await countUnconfirmedApplication(ctx, pending.semesterId);
+			await ctx.db.delete(pendingId);
+		}
 		return null;
 	},
 });
