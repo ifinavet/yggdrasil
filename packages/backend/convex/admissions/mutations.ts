@@ -193,6 +193,18 @@ export const createPeriod = mutation({
 	},
 });
 
+function requireEditableDraft(
+	existing: Doc<"admissionApplications"> | null,
+	expectedRevision: number,
+) {
+	if (existing?.status === "submitted") throw new ConvexError("Søknaden er allerede sendt.");
+	if (!existing && expectedRevision !== 0) throw new ConvexError("Fant ikke søknaden.");
+	if ((existing?.revision ?? 0) !== expectedRevision)
+		throw new ConvexError("Søknaden er endret. Last den inn på nytt.");
+	if (existing && hasReply(existing))
+		throw new ConvexError("Søknaden kan ikke endres etter at svar er sendt eller lagt i kø.");
+}
+
 async function resetSubmission(
 	ctx: MutationCtx,
 	period: Doc<"admissionPeriods">,
@@ -235,10 +247,7 @@ export const saveApplication = mutation({
 		validateAvailability(args.availability, period);
 		const profile = pick(student, ["name", "studyProgram", "year", "degree"]);
 		const existing = await applicationFor(ctx, args.periodId, user._id);
-		if (existing?.status === "submitted") throw new ConvexError("Søknaden er allerede sendt.");
-		if (!existing && args.expectedRevision !== 0) throw new ConvexError("Fant ikke søknaden.");
-		if ((existing?.revision ?? 0) !== args.expectedRevision)
-			throw new ConvexError("Søknaden er endret. Last den inn på nytt.");
+		requireEditableDraft(existing, args.expectedRevision);
 		if (args.submit && !args.consent)
 			throw new ConvexError("Bekreft samtykke før du sender søknaden.");
 		if (!existing || args.submit) {
@@ -256,8 +265,6 @@ export const saveApplication = mutation({
 			revision: args.expectedRevision + 1,
 		};
 		if (existing) {
-			if (hasReply(existing))
-				throw new ConvexError("Søknaden kan ikke endres etter at svar er sendt eller lagt i kø.");
 			if (args.submit) await resetSubmission(ctx, period, existing._id);
 			await ctx.db.patch(existing._id, {
 				...fields,
