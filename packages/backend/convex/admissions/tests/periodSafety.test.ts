@@ -11,7 +11,10 @@ it("publication leaves applications open until deadline", async () => {
 	const applicant = await insertUser(t, "new@uio.no");
 	await insertStudent(t, applicant._id);
 	const applicantClient = asUser(t, applicant);
-	await insertInterview(t, periodId, applicationId);
+	await insertInterview(t, periodId, applicationId, {
+		startAt: Date.now() + 259200000,
+		endAt: Date.now() + 260100000,
+	});
 	await adminClient.mutation(api.admissions.mutations.publish, { periodId, expectedRevision: 1 });
 	expect(
 		await applicantClient.query(api.admissions.queries.applicationContext, { now }),
@@ -188,7 +191,10 @@ it("discards only private drafts without losing applicants or sending cancellati
 
 it("protects approved interviews while publication is queued", async () => {
 	const { adminClient, periodId, applicationId, t } = await admissionApplicationFixture();
-	await insertInterview(t, periodId, applicationId);
+	await insertInterview(t, periodId, applicationId, {
+		startAt: Date.now() + 259200000,
+		endAt: Date.now() + 260100000,
+	});
 	await adminClient.mutation(api.admissions.mutations.publish, { periodId, expectedRevision: 1 });
 	await expect(
 		adminClient.mutation(api.admissions.board.discardDrafts, { periodId, expectedRevision: 2 }),
@@ -215,7 +221,10 @@ it("prevents a longer buffer from crossing lunch", async () => {
 
 it("preserves an approved invitation while later applications have drafts", async () => {
 	const { adminClient, periodId, t, applicationId } = await admissionApplicationFixture();
-	const interviewId = await insertInterview(t, periodId, applicationId);
+	const interviewId = await insertInterview(t, periodId, applicationId, {
+		startAt: Date.now() + 259200000,
+		endAt: Date.now() + 260100000,
+	});
 	await adminClient.mutation(api.admissions.mutations.publish, { periodId, expectedRevision: 1 });
 	await t.run((ctx) => ctx.db.patch(periodId, { status: "open", revision: 3 }));
 	await finishOperation(t, `publish:${interviewId}:1`);
@@ -238,4 +247,34 @@ it("rejects creation with an expired deadline", async () => {
 			})),
 		}),
 	).rejects.toThrow("Søknadsfristen");
+});
+
+it("cancelInterviewByBoard: private draft", async () => {
+	const { t, applicantClient, adminClient, periodId, applicationId, now } =
+		await admissionApplicationFixture();
+	await insertInterview(t, periodId, applicationId);
+	const args = { applicationId, expectedRevision: 1, idempotencyKey: "private-draft" };
+	await expect(
+		applicantClient.mutation(api.admissions.mutations.cancelInterviewByBoard, args),
+	).rejects.toThrow();
+	await adminClient.mutation(api.admissions.mutations.cancelInterviewByBoard, args);
+	const context = await applicantClient.query(api.admissions.queries.applicationContext, { now });
+	expect(context?.application?.interviewStatus).toBeNull();
+	const board = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
+	expect(board?.jobs).toEqual([]);
+	expect(board?.interviews).toEqual([]);
+});
+
+it("reopenApplication: private draft", async () => {
+	const { t, applicantClient, adminClient, periodId, applicationId } =
+		await admissionApplicationFixture();
+	await insertInterview(t, periodId, applicationId);
+	await applicantClient.mutation(api.admissions.mutations.reopenApplication, {
+		periodId,
+		expectedRevision: 1,
+	});
+	const board = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
+	expect(board?.jobs).toEqual([]);
+	expect(board?.interviews).toEqual([]);
+	expect(board?.period.revision).toBe(2);
 });

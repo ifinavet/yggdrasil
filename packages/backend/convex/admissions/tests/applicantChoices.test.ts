@@ -1,8 +1,15 @@
 import { ADMISSION_CONSENT } from "@workspace/shared/admissions";
 import { expect, it } from "vitest";
-import { admissionApplicationFixture, insertInterview } from "../../../test/admissions-fixtures";
+import {
+	admissionApplicationFixture,
+	applicationFields,
+	insertInterview,
+	interviewFields,
+} from "../../../test/admissions-fixtures";
 import { insertStudent } from "../../../test/fixtures";
-import { api } from "../../_generated/api";
+import { api, internal } from "../../_generated/api";
+
+import { MAX_APPLICATIONS } from "../rules";
 
 const withdraw = api.admissions.mutations.withdrawApplication;
 it("only the applicant can withdraw and release a published interview", async () => {
@@ -126,4 +133,29 @@ it("enforces the same interview hours on submitted times as on the form", async 
 			}),
 		).rejects.toThrow("tider");
 	}
+});
+
+it("scheduleContext: withdrawn applicants at capacity", async () => {
+	const { t, adminClient, applicationId, applicant, periodId } =
+		await admissionApplicationFixture();
+	await t.run(async (ctx) => {
+		for (let i = 0; i < MAX_APPLICATIONS; i++) {
+			const id = await ctx.db.insert(
+				"admissionApplications",
+				applicationFields(periodId, applicant._id, { status: "withdrawn" }),
+			);
+			await ctx.db.insert(
+				"admissionInterviews",
+				interviewFields(periodId, id, { status: i % 2 ? "discarded" : "cancelled" }),
+			);
+		}
+	});
+	const interviewId = await insertInterview(t, periodId, applicationId);
+	const overview = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
+	expect(overview?.interviews.map((row) => row._id)).toEqual([interviewId]);
+	const schedule = await adminClient.query(
+		internal.admissions.interviews.schedule.scheduleContext,
+		{ periodId },
+	);
+	expect(schedule.existingInterviews.map((row) => row._id)).toEqual([interviewId]);
 });

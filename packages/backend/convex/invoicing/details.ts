@@ -2,7 +2,7 @@ import { DEFAULT_VAT_RATE } from "@workspace/shared/products";
 import { osloToday } from "@workspace/shared/time";
 import type { Doc } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
-import { productOf } from "../products/helpers";
+import { findProduct } from "../products/helpers";
 import type { InvoiceDetails } from "./schema";
 
 export type InvoiceResolution =
@@ -52,7 +52,7 @@ export async function resolveInvoice(
 	if (application?.status !== "confirmed" || !event) return { kind: "cancel" };
 	const product = event.product
 		? await ctx.db.get(event.product.productId)
-		: await productOf(ctx, application);
+		: await findProduct(ctx, application);
 	const unitPrice = event.product?.unitPriceOre ?? product?.unitPriceOre;
 	if (!product || unitPrice === undefined) {
 		return { kind: "fail", error: "Arrangementet mangler et produkt med pris." };
