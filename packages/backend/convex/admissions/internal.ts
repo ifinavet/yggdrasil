@@ -23,11 +23,6 @@ async function currentResources(ctx: Parameters<typeof requireRole>[0], job: Ope
 	)
 		return null;
 	const application = job.applicationId ? await ctx.db.get(job.applicationId) : null;
-	if (job.recipient && application) {
-		const user = await ctx.db.get(application.userId);
-		if (user?.deleted || user?.email !== job.recipient)
-			throw new ConvexError("Mottakeren er endret. Kontroller e-postadressen før utsending.");
-	}
 	const interview = job.interviewId ? await ctx.db.get(job.interviewId) : null;
 	const delivery = job.deliveryId ? await ctx.db.get(job.deliveryId) : null;
 	const scheduled = interview?.status === "scheduled" && interview.revision === job.revision;
@@ -75,6 +70,11 @@ function exhaustedResource(
 	return `Slack-kanal ${name} eller ${fallbackName}, eier admissions:${period._id}`;
 }
 
+function checkRecipient(job: Operation, user: Doc<"users"> | null) {
+	if (job.recipient && (user?.deleted || user?.email !== job.recipient))
+		throw new ConvexError("Mottakeren er endret. Kontroller e-postadressen før utsending.");
+}
+
 export const deliveryContext = internalQuery({
 	args: { operation: operationValidator },
 	handler: async (ctx, { operation: job }) => {
@@ -82,6 +82,7 @@ export const deliveryContext = internalQuery({
 		if (!resources) return null;
 		const { period, application, interview, delivery } = resources;
 		const applicantUser = application ? await ctx.db.get(application.userId) : null;
+		checkRecipient(job, applicantUser);
 		const interviewerIds =
 			job.kind === "sync_channel"
 				? period.interviewers.map(({ userId }) => userId)
@@ -125,7 +126,12 @@ export const deliveryContext = internalQuery({
 
 export const operationIsCurrent = internalQuery({
 	args: { operation: operationValidator },
-	handler: async (ctx, { operation }) => (await currentResources(ctx, operation)) !== null,
+	handler: async (ctx, { operation }) => {
+		const resources = await currentResources(ctx, operation);
+		if (operation.recipient && resources?.application)
+			checkRecipient(operation, await ctx.db.get(resources.application.userId));
+		return resources !== null;
+	},
 });
 
 export const reserveCalendarEvent = internalMutation({

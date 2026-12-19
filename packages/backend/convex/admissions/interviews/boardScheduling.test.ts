@@ -263,7 +263,10 @@ it("assignRooms: queued recipient", async () => {
 	const job = overview?.jobs.find((row) => row.kind === "publish");
 	if (!job) throw new Error("Missing delivery");
 	const operation = await operationArgs(t, job.idempotencyKey);
+	const current = internal.admissions.internal.operationIsCurrent;
+	expect(await t.query(current, { operation })).toBe(true);
 	await t.run((ctx) => ctx.db.patch(applicant._id, { email: "changed@example.test" }));
+	await expect(t.query(current, { operation })).rejects.toThrow("Mottakeren er endret");
 	await expect(
 		t.action(internal.admissions.delivery.actions.execute, { operation }),
 	).rejects.toThrow("Mottakeren er endret");
