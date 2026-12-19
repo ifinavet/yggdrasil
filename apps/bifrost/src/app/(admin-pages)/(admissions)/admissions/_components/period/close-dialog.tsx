@@ -104,7 +104,7 @@ export function CloseDialog({
 								title: "Avlysninger ved avslutning",
 								description: "Disse e-postene sendes først når du bekrefter avslutningen.",
 								label: "Tilbake",
-								submit: async () => true,
+								submit: () => Promise.resolve(true),
 							})
 						}
 					>

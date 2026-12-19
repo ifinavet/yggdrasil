@@ -133,9 +133,10 @@ export const admissionsSchema = {
 		publishedAt: v.optional(v.number()),
 		candidateConfirmedOutsideForm: v.optional(v.boolean()),
 		status: literalUnion(["scheduled", "cancelled", "discarded"]),
+		superseded: v.optional(v.literal(true)),
 		revision: v.number(),
 	})
-		.index("by_applicationId", ["applicationId"])
+		.index("by_applicationId_and_superseded", ["applicationId", "superseded"])
 		.index("by_periodId_and_status", ["periodId", "status"]),
 	admissionWorkflows: defineTable({
 		kind: operationValidator.fields.kind,

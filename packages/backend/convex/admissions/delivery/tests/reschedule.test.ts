@@ -1,7 +1,11 @@
 import type { EmailId, SendEmailOptions } from "@convex-dev/resend";
 import { osloDateTimeToEpoch } from "@workspace/shared/time";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { applicationFields, periodFields } from "../../../../test/admissions-fixtures";
+import {
+	applicationFields,
+	interviewForApplication,
+	periodFields,
+} from "../../../../test/admissions-fixtures";
 import {
 	allOperations,
 	finishOperation,
@@ -159,12 +163,7 @@ async function publishedInterview() {
 		expectedRevision: period.revision,
 	});
 	await runOperations(t, "publish");
-	const interview = await t.run((ctx) =>
-		ctx.db
-			.query("admissionInterviews")
-			.withIndex("by_applicationId", (q) => q.eq("applicationId", applicationId))
-			.unique(),
-	);
+	const interview = await interviewForApplication(t, applicationId);
 	if (!interview?.publishedAt || !interview.calendarEventId) throw new Error("Not published");
 	sentEmails.length = 0;
 	slackMessages.length = 0;

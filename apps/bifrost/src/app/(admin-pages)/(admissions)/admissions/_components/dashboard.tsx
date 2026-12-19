@@ -102,6 +102,8 @@ export default function AdmissionsDashboard() {
 			(entry.decision === "accepted" || entry.decision === "rejected"),
 	);
 	const failures = candidates.filter((c) => failedDecisions[c._id]);
+	const saveStatus =
+		failures.length || error ? "Noen vedtak ble ikke lagret" : "Alle endringer er lagret";
 	const guideSteps = availableGuideSteps(period.status, interviews.length, pending.length);
 	const filtered = candidates.filter(
 		(entry) =>
@@ -384,11 +386,7 @@ export default function AdmissionsDashboard() {
 							{view === "selection" && (
 								<div className="admissions-actions flex flex-wrap items-center gap-3">
 									<output className="text-muted-foreground text-sm">
-										{busy
-											? "Lagrer vedtak…"
-											: failures.length || error
-												? "Noen vedtak ble ikke lagret"
-												: "Alle endringer er lagret"}
+										{busy ? "Lagrer vedtak…" : saveStatus}
 									</output>
 									<span>Runde {period.roundHistory.length + 1}</span>
 									{(["previous", "next"] as const).map((direction) => (
@@ -711,11 +709,10 @@ function StatusLabel({
 	text,
 }: Readonly<{ status: Decision | Candidate["offerStatus"]; text: string }>) {
 	if (!text) return null;
-	const color =
-		status === "accepted"
-			? "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100"
-			: status === "declined" || status === "rejected"
-				? "bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-100"
-				: "bg-muted text-muted-foreground";
+	let color = "bg-muted text-muted-foreground";
+	if (status === "accepted")
+		color = "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100";
+	if (status === "declined" || status === "rejected")
+		color = "bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-100";
 	return <span className={`rounded-md px-2 py-1 text-xs font-medium ${color}`}>{text}</span>;
 }

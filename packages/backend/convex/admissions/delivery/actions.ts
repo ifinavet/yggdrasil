@@ -198,6 +198,7 @@ async function publish(ctx: ActionCtx, claimed: DeliveryContext) {
 	}
 	await requireCurrentPublish(ctx, claimed);
 
+	const invite = job.rescheduled ? "move" : "invite";
 	const notice = job.rescheduled ? "Intervju flyttet til" : "Intervju publisert";
 	const emailKey = `admission:interview:${interview._id}:${interview.revision}:invite`;
 	await deliverEmail(
@@ -205,7 +206,7 @@ async function publish(ctx: ActionCtx, claimed: DeliveryContext) {
 		claimed,
 		"interview_invite",
 		emailKey,
-		job.roomChangedOnly ? "room" : job.rescheduled ? "move" : "invite",
+		job.roomChangedOnly ? "room" : invite,
 	);
 	await requireCurrentPublish(ctx, claimed);
 	const slack = admissionsSlack();

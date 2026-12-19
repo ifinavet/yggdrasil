@@ -11,7 +11,7 @@ import { isEmailDeliveryFailure } from "../lib/emailDelivery";
 import { type Operation, startDelivery } from "./delivery/workflow";
 import { beginClose, finishClose, purgeBatch as purgeRecordsBatch } from "./lifecycle";
 import { notifyApplicationDeadline } from "./notices";
-import { currentPeriod } from "./queries";
+import { currentInterview, currentPeriod } from "./queries";
 import { operationValidator } from "./schema";
 
 async function currentResources(ctx: Parameters<typeof requireRole>[0], job: Operation) {
@@ -318,10 +318,7 @@ export const previewContext = internalQuery({
 		const applicant = await ctx.db.get(application.userId);
 		if (!applicant || applicant.deleted || !applicant.email)
 			throw new ConvexError("Søkeren mangler e-postadresse.");
-		const interview = await ctx.db
-			.query("admissionInterviews")
-			.withIndex("by_applicationId", (q) => q.eq("applicationId", applicationId))
-			.unique();
+		const interview = await currentInterview(ctx, applicationId);
 		return {
 			adminEmail: admin.email,
 			recipient: applicant.email,

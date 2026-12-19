@@ -1,7 +1,6 @@
 "use client";
 import { api } from "@workspace/backend/convex/api";
 import { ActionButton } from "@workspace/ui/components/action-button";
-
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
 import { useAction } from "convex/react";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
@@ -87,7 +86,7 @@ export function MailReview({
 			<div className="grid max-h-[52dvh] min-w-0 gap-3 overflow-y-auto text-sm">
 				{review.candidates.length > 1 && (
 					<label className="grid gap-1">
-						Mottaker
+						<span>Mottaker</span>
 						<select
 							className="bg-background w-full min-w-0 rounded-md border p-2"
 							value={selected}
@@ -108,7 +107,7 @@ export function MailReview({
 				)}
 				{(welcome || reminder) && (
 					<label className="grid gap-1">
-						E-posttype
+						<span>E-posttype</span>
 						<select
 							className="bg-background rounded-md border p-2"
 							value={kind}
@@ -128,7 +127,7 @@ export function MailReview({
 				{kind === "reminder" && (
 					<p>Påminnelser sendes automatisk. Velg Intervju for å fortsette.</p>
 				)}
-				{failure ? (
+				{failure && (
 					<div role="alert">
 						Kunne ikke vise e-posten. Kontroller at søknaden fortsatt er uendret.{" "}
 						<ActionButton
@@ -140,7 +139,8 @@ export function MailReview({
 							Prøv igjen
 						</ActionButton>
 					</div>
-				) : mail ? (
+				)}
+				{mail && (
 					<>
 						<div className="grid gap-1 break-words">
 							<strong>{mail.subject}</strong>
@@ -163,9 +163,8 @@ export function MailReview({
 							Send test til meg
 						</ActionButton>
 					</>
-				) : (
-					<output>Henter e-post…</output>
 				)}
+				{!mail && !failure && <output>Henter e-post…</output>}
 			</div>
 		</ConfirmDialog>
 	);

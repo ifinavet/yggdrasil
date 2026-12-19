@@ -1,5 +1,9 @@
 import { expect, it } from "vitest";
-import { admissionApplicationFixture, insertInterview } from "../../../test/admissions-fixtures";
+import {
+	admissionApplicationFixture,
+	insertInterview,
+	submission,
+} from "../../../test/admissions-fixtures";
 import { finishOperation } from "../../../test/admissions-workflow";
 import { asUser, grantRole, insertStudent, insertUser } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
@@ -20,16 +24,7 @@ it("publication leaves applications open until deadline", async () => {
 		await applicantClient.query(api.admissions.queries.applicationContext, { now }),
 	).toMatchObject({ isOpen: true });
 	expect(await t.query(api.admissions.queries.openApplicationWindow, { now })).not.toBeNull();
-	await applicantClient.mutation(api.admissions.mutations.saveApplication, {
-		periodId,
-		expectedRevision: 0,
-		submit: true,
-		consent: true,
-		availability: [],
-		about: "New",
-		motivation: "Yes",
-		group: "unsure",
-	});
+	await applicantClient.mutation(api.admissions.mutations.saveApplication, submission(periodId, 0));
 	expect(
 		await applicantClient.query(api.admissions.queries.applicationContext, { now: now + 86400001 }),
 	).toMatchObject({ isOpen: false });

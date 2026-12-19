@@ -11,6 +11,7 @@ import { validateInterviewers } from "./mutations";
 import { scheduledInterviews, submittedApplications } from "./queries";
 import {
 	assertNoScheduleConflicts,
+	hasReply,
 	MAX_APPLICATIONS,
 	MAX_ROUNDS,
 	requireReconciledInterview,
@@ -333,13 +334,7 @@ function roundDecision(
 	direction: "next" | "previous",
 	previous: Doc<"admissionPeriods">["roundHistory"][number] | undefined,
 ): Doc<"admissionApplications">["decision"] {
-	if (
-		app.decisionSentAt !== undefined ||
-		app.decisionQueuedAt !== undefined ||
-		app.decision === "accepted" ||
-		app.offerStatus !== "none"
-	)
-		return app.decision;
+	if (hasReply(app) || app.decision === "accepted") return app.decision;
 	if (direction === "previous") {
 		const saved = previous?.decisions.find((row) => row.applicationId === app._id);
 		return !saved || saved.decision === "accepted" ? app.decision : saved.decision;

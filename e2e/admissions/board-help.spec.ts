@@ -25,7 +25,7 @@ test("calendar actions explain their effects on hover and focus", async ({ page 
 	await expect(page.getByRole("tooltip")).toHaveCount(0);
 	const disabled = page.getByRole("button", { name: "Godkjenn forslag", exact: true });
 	await expect(disabled).toBeDisabled();
-	await disabled.hover({ force: true });
+	await disabled.hover();
 	await expect(page.getByRole("tooltip")).toContainText("invitasjonene");
 });
 test("the board can contact and schedule unmatched applicants directly", async ({ page }) => {

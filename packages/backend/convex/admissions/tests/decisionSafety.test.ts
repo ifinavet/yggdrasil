@@ -1,5 +1,9 @@
 import { expect, it } from "vitest";
-import { admissionApplicationFixture, insertInterview } from "../../../test/admissions-fixtures";
+import {
+	admissionApplicationFixture,
+	insertInterview,
+	submission,
+} from "../../../test/admissions-fixtures";
 import { insertStudent } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
 
@@ -11,16 +15,10 @@ it("reopening clears a previous rejection", async () => {
 		periodId,
 		expectedRevision: 1,
 	});
-	await applicantClient.mutation(api.admissions.mutations.saveApplication, {
-		periodId,
-		expectedRevision: revision,
-		submit: true,
-		consent: true,
-		group: "unsure",
-		availability: [],
-		about: "Edited",
-		motivation: "Updated",
-	});
+	await applicantClient.mutation(
+		api.admissions.mutations.saveApplication,
+		submission(periodId, revision),
+	);
 	const overview = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
 	expect(overview?.candidates[0]?.decision).toBe("pending");
 	expect(overview?.candidates[0]?.decisionAt).toBeUndefined();
@@ -154,16 +152,10 @@ it("restoring a round cannot reinstate a rejection from a previous submission", 
 		periodId,
 		expectedRevision: 1,
 	});
-	await applicantClient.mutation(api.admissions.mutations.saveApplication, {
-		periodId,
-		expectedRevision: revision,
-		about: "New",
-		motivation: "New motivation",
-		group: "unsure",
-		availability: [],
-		consent: true,
-		submit: true,
-	});
+	await applicantClient.mutation(
+		api.admissions.mutations.saveApplication,
+		submission(periodId, revision),
+	);
 	const before = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
 	await adminClient.mutation(api.admissions.board.changeRound, {
 		periodId,
@@ -186,16 +178,7 @@ it("resubmitting an older reopened draft resets its stale decision", async () =>
 			},
 		);
 	await insertStudent(t, applicant._id);
-	await applicantClient.mutation(api.admissions.mutations.saveApplication, {
-		periodId,
-		expectedRevision: 1,
-		consent: true,
-		submit: true,
-		about: "New",
-		motivation: "Revised",
-		group: "unsure",
-		availability: [],
-	});
+	await applicantClient.mutation(api.admissions.mutations.saveApplication, submission(periodId, 1));
 	const overview = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
 	expect(overview?.candidates[0]?.decision).toBe("pending");
 });
@@ -220,16 +203,7 @@ it.each([
 	const overview = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
 	expect(overview?.candidates).toEqual([]);
 	await expect(
-		applicantClient.mutation(api.admissions.mutations.saveApplication, {
-			periodId,
-			expectedRevision: 1,
-			submit: true,
-			consent: true,
-			group: "unsure",
-			availability: [],
-			about: "New",
-			motivation: "Updated",
-		}),
+		applicantClient.mutation(api.admissions.mutations.saveApplication, submission(periodId, 1)),
 	).rejects.toThrow("Søknaden kan ikke endres");
 	if (visible === "accepted") {
 		await expect(

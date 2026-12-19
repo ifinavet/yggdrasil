@@ -207,13 +207,16 @@ export function assertNoScheduleConflicts(
 		);
 }
 
-export function canWithdraw(app: Doc<"admissionApplications">) {
+export function hasReply(app: Doc<"admissionApplications">) {
 	return (
-		app.status === "submitted" &&
-		app.decisionQueuedAt === undefined &&
-		app.decisionSentAt === undefined &&
-		app.offerStatus === "none"
+		app.decisionQueuedAt !== undefined ||
+		app.decisionSentAt !== undefined ||
+		app.offerStatus !== "none"
 	);
+}
+
+export function canWithdraw(app: Doc<"admissionApplications">) {
+	return app.status === "submitted" && !hasReply(app);
 }
 
 export function requireReconciledInterview(interview: Doc<"admissionInterviews">) {

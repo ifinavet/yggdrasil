@@ -4,6 +4,7 @@ import {
 	admissionPeriodFixture,
 	applicationFields,
 	interviewFields,
+	interviewForApplication,
 	periodFields,
 } from "../../../test/admissions-fixtures";
 import { asUser, grantRole, insertUser, setup } from "../../../test/fixtures";
@@ -155,12 +156,7 @@ it("keeps published slots pinned and does not rebook cancelled interviews automa
 	expect(
 		interviews.find(({ applicationId }) => applicationId === applications.available)?.startAt,
 	).toBeGreaterThanOrEqual(startAt + 20 * 60000);
-	const cancelled = await t.run((ctx) =>
-		ctx.db
-			.query("admissionInterviews")
-			.withIndex("by_applicationId", (q) => q.eq("applicationId", applications.cancelled))
-			.unique(),
-	);
+	const cancelled = await interviewForApplication(t, applications.cancelled);
 	expect(cancelled?.status).toBe("cancelled");
 });
 

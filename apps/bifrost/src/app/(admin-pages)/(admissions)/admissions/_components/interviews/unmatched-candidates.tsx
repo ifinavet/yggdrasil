@@ -48,6 +48,7 @@ export function UnmatchedCandidates({
 	);
 	const filtered = demand && filter === demand.startAt ? demand : undefined;
 	const single = demand?.candidates.length === 1;
+	const filterLabel = single ? "Vis denne søkeren" : "Vis bare disse søkerne";
 	const selected = candidates.find((candidate) => candidate._id === editing?.id);
 	return (
 		<>
@@ -104,11 +105,7 @@ export function UnmatchedCandidates({
 									}
 									onClick={() => setFilter(filtered ? undefined : demand.startAt)}
 								>
-									{filtered
-										? "Vis alle søkerne"
-										: single
-											? "Vis denne søkeren"
-											: "Vis bare disse søkerne"}
+									{filtered ? "Vis alle søkerne" : filterLabel}
 								</ActionButton>
 							</div>
 						</Callout>

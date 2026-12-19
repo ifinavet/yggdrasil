@@ -1,6 +1,6 @@
 import { ADMISSION_CONSENT } from "@workspace/shared/admissions";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { insertInternalGroup } from "../../../test/admissions-fixtures";
+import { insertInternalGroup, interviewForApplication } from "../../../test/admissions-fixtures";
 import { allOperations, finishOperation } from "../../../test/admissions-workflow";
 import { asUser, grantRole, insertStudent, insertUser, setup } from "../../../test/fixtures";
 import { api } from "../../_generated/api";
@@ -518,18 +518,15 @@ it("allows applicant cancellation and marks refill eligible only when 48 hours r
 		interviewerIds: [boardId, secondBoardId],
 		expectedRevision: candidate.revision,
 	});
-	await t.run(async (ctx) => {
-		const interview = await ctx.db
-			.query("admissionInterviews")
-			.withIndex("by_applicationId", (q) => q.eq("applicationId", candidate._id))
-			.unique();
-		if (!interview) throw new Error("Expected interview");
-		await ctx.db.patch(interview._id, {
+	const interview = await interviewForApplication(t, candidate._id);
+	if (!interview) throw new Error("Expected interview");
+	await t.run((ctx) =>
+		ctx.db.patch(interview._id, {
 			startAt: Date.now() + DAY,
 			endAt: Date.now() + DAY + 15 * 60 * 1000,
 			publishedAt: Date.now(),
-		});
-	});
+		}),
+	);
 	const current = (
 		await student.query(api.admissions.queries.applicationContext, { now: Date.now() })
 	)?.application;

@@ -1,7 +1,6 @@
 import { decisionLocked } from "@workspace/shared/admissions";
 import { v } from "convex/values";
 import { pick } from "convex-helpers";
-import { getOneFrom } from "convex-helpers/server/relationships";
 import type { Doc, Id } from "../_generated/dataModel";
 import { type QueryCtx, query } from "../_generated/server";
 import { adminRoles, requireRole } from "../auth/accessRights";
@@ -15,6 +14,17 @@ export function currentPeriod(ctx: QueryCtx) {
 	return ctx.db
 		.query("admissionPeriods")
 		.withIndex("by_deletedAt", (q) => q.eq("deletedAt", undefined))
+		.unique();
+}
+
+export function applicationFor(
+	ctx: QueryCtx,
+	periodId: Id<"admissionPeriods">,
+	userId: Id<"users">,
+) {
+	return ctx.db
+		.query("admissionApplications")
+		.withIndex("by_periodId_and_userId", (q) => q.eq("periodId", periodId).eq("userId", userId))
 		.unique();
 }
 
@@ -44,23 +54,25 @@ export function scheduledInterviews(
 		.take(limit);
 }
 
+export function currentInterview(ctx: QueryCtx, applicationId: Id<"admissionApplications">) {
+	return ctx.db
+		.query("admissionInterviews")
+		.withIndex("by_applicationId_and_superseded", (q) =>
+			q.eq("applicationId", applicationId).eq("superseded", undefined),
+		)
+		.unique();
+}
+
 export async function applicationInterviews(
 	ctx: QueryCtx,
 	applicationIds: Id<"admissionApplications">[],
 ) {
-	const interviews = await Promise.all(
-		applicationIds.map((id) => getOneFrom(ctx.db, "admissionInterviews", "by_applicationId", id)),
-	);
+	const interviews = await Promise.all(applicationIds.map((id) => currentInterview(ctx, id)));
 	return interviews.filter((row) => row !== null);
 }
 
 async function applicantView(ctx: QueryCtx, application: Doc<"admissionApplications">) {
-	const interview = await getOneFrom(
-		ctx.db,
-		"admissionInterviews",
-		"by_applicationId",
-		application._id,
-	);
+	const interview = await currentInterview(ctx, application._id);
 	return {
 		readOnly: decisionLocked(application) || application.offerStatus === "expired",
 		...pick(application, [
@@ -96,12 +108,7 @@ export const applicationContext = query({
 		const user = await getCurrentUserOrThrow(ctx);
 		const period = await currentPeriod(ctx);
 		if (!period || period.status === "closing") return null;
-		const application = await ctx.db
-			.query("admissionApplications")
-			.withIndex("by_periodId_and_userId", (q) =>
-				q.eq("periodId", period._id).eq("userId", user._id),
-			)
-			.unique();
+		const application = await applicationFor(ctx, period._id, user._id);
 		return {
 			period: pick(period, [
 				"_id",
@@ -249,7 +256,7 @@ export const candidateProgress = query({
 	handler: async (ctx, { applicationId }) => {
 		await requireRole(ctx, adminRoles);
 		const app = await ctx.db.get(applicationId);
-		if (!app || app.status !== "submitted") return null;
+		if (app?.status !== "submitted") return null;
 		const period = await ctx.db.get(app.periodId);
 		if (!period || period.status === "closing") return null;
 		const messages = await ctx.db

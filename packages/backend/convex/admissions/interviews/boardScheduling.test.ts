@@ -21,27 +21,26 @@ async function mixedSchedule() {
 	const draft = await t.run((ctx) =>
 		ctx.db.insert("admissionApplications", applicationFields(periodId, other._id)),
 	);
-	await insertInterview(t, periodId, applicationId, {
-		publishedAt: now,
-		startAt: now + 3 * 86400000,
-		endAt: now + 3 * 86400000 + 900000,
-	});
-	await insertInterview(t, periodId, draft, {
+	const startAt = now + 3 * 86400000;
+	const first = { startAt, endAt: startAt + 900000 };
+	await insertInterview(t, periodId, applicationId, { ...first, publishedAt: now });
+	const draftId = await insertInterview(t, periodId, draft, {
 		startAt: now + 4 * 86400000,
 		endAt: now + 4 * 86400000 + 900000,
 	});
-	return { ...fixture, draft };
-}
-
-it("draft room changes remain private", async () => {
-	const { periodId, applicationId, draft, adminClient } = await mixedSchedule();
-	await adminClient.mutation(api.admissions.board.assignRooms, {
+	const assignment = {
 		periodId,
 		expectedRevision: 1,
 		applicationIds: [applicationId, draft],
 		recipientIds: [applicationId],
 		room: "Java",
-	});
+	};
+	return { ...fixture, draft, draftId, first, assignment };
+}
+
+it("draft room changes remain private", async () => {
+	const { periodId, applicationId, assignment, adminClient } = await mixedSchedule();
+	await adminClient.mutation(api.admissions.board.assignRooms, assignment);
 	const overview = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
 	expect(
 		overview?.jobs.filter((job) => job.kind === "publish").map((job) => job.applicationId),
@@ -51,18 +50,8 @@ it("draft room changes remain private", async () => {
 });
 
 it("room conflicts ignore case", async () => {
-	const { t, periodId, applicationId, draft, adminClient } = await mixedSchedule();
-	const first = (
-		await adminClient.query(api.admissions.queries.adminOverview, { periodId })
-	)?.interviews.find((row) => row.applicationId === applicationId);
-	if (!first) throw new Error("No interview");
-	const other = (
-		await adminClient.query(api.admissions.queries.adminOverview, { periodId })
-	)?.interviews.find((row) => row.applicationId === draft);
-	if (!other) throw new Error("No draft");
-	await t.run((ctx) =>
-		ctx.db.patch(other._id, { room: "Java", startAt: first.startAt, endAt: first.endAt }),
-	);
+	const { t, periodId, draft, draftId, first, adminClient } = await mixedSchedule();
+	await t.run((ctx) => ctx.db.patch(draftId, { room: "Java", ...first }));
 	await expect(
 		adminClient.mutation(api.admissions.board.assignRooms, {
 			periodId,
@@ -151,13 +140,9 @@ it("blocks publication when a draft candidate has since been rejected", async ()
 });
 
 it("a different panel can use the room immediately after the interview", async () => {
-	const { t, periodId, applicationId, draft, adminClient } = await mixedSchedule();
-	const overview = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
-	const first = overview?.interviews.find((row) => row.applicationId === applicationId);
-	const other = overview?.interviews.find((row) => row.applicationId === draft);
-	if (!first || !other) throw new Error("Missing interviews");
+	const { t, periodId, draft, draftId, first, adminClient } = await mixedSchedule();
 	await t.run((ctx) =>
-		ctx.db.patch(other._id, { room: "Java", startAt: first.endAt, endAt: first.endAt + 900000 }),
+		ctx.db.patch(draftId, { room: "Java", startAt: first.endAt, endAt: first.endAt + 900000 }),
 	);
 	await adminClient.mutation(api.admissions.board.assignRooms, {
 		periodId,
@@ -166,7 +151,7 @@ it("a different panel can use the room immediately after the interview", async (
 		room: "Beta",
 	});
 	const next = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
-	expect(next?.interviews.find((row) => row._id === other._id)?.room).toBe("Beta");
+	expect(next?.interviews.find((row) => row._id === draftId)?.room).toBe("Beta");
 });
 
 it("suggests distinct times for a panel across rooms and joins adjacent availability", () => {
@@ -225,49 +210,31 @@ it("deliveryContext: rejected interviewee", async () => {
 });
 
 it("assignRooms: new recipient after preview", async () => {
-	const { adminClient, periodId, applicationId, draft, t, now } = await mixedSchedule();
-	const overview = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
-	const interview = overview?.interviews.find((row) => row.applicationId === draft);
-	if (!interview) throw new Error("Missing draft");
-	await t.run((ctx) => ctx.db.patch(interview._id, { publishedAt: now }));
-	await expect(
-		adminClient.mutation(api.admissions.board.assignRooms, {
-			periodId,
-			expectedRevision: 1,
-			applicationIds: [applicationId, draft],
-			room: "Java",
-			recipientIds: [applicationId],
-		}),
-	).rejects.toThrow("Mottakerlisten");
-	expect((await t.run((ctx) => ctx.db.get(interview._id)))?.room).toBe("Beta");
+	const { adminClient, draftId, assignment, t, now } = await mixedSchedule();
+	await t.run((ctx) => ctx.db.patch(draftId, { publishedAt: now }));
+	await expect(adminClient.mutation(api.admissions.board.assignRooms, assignment)).rejects.toThrow(
+		"Mottakerlisten",
+	);
+	expect((await t.run((ctx) => ctx.db.get(draftId)))?.room).toBe("Beta");
 });
 
 it("assignRooms: partial publication", async () => {
-	const { t, adminClient, periodId, applicationId, draft, now } = await mixedSchedule();
-	const before = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
-	const interview = before?.interviews.find((row) => row.applicationId === draft);
-	if (!interview) throw new Error("Missing interview");
+	const { t, adminClient, periodId, draft, draftId, assignment, now } = await mixedSchedule();
 	await t.run(async (ctx) => {
-		await ctx.db.patch(interview._id, { calendarEventId: "existing-event" });
+		await ctx.db.patch(draftId, { calendarEventId: "existing-event" });
 		await stageOperation(ctx, {
 			kind: "publish",
 			periodId,
 			applicationId: draft,
-			interviewId: interview._id,
+			interviewId: draftId,
 			revision: 1,
-			idempotencyKey: `publish:${interview._id}:1`,
+			idempotencyKey: `publish:${draftId}:1`,
 			state: "failed",
 			dueAt: now,
 		});
 	});
 	await expect(
-		adminClient.mutation(api.admissions.board.assignRooms, {
-			periodId,
-			expectedRevision: 1,
-			applicationIds: [applicationId, draft],
-			recipientIds: [applicationId],
-			room: "Ada",
-		}),
+		adminClient.mutation(api.admissions.board.assignRooms, { ...assignment, room: "Ada" }),
 	).rejects.toThrow("publisering");
 	const after = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
 	expect(after?.period.revision).toBe(1);

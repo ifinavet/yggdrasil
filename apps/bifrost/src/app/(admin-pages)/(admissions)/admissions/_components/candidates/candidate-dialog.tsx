@@ -2,19 +2,12 @@
 import { api } from "@workspace/backend/convex/api";
 import { MAX_NOTE_LENGTH } from "@workspace/shared/admissions";
 import { formatOsloDate } from "@workspace/shared/time";
-import { ActionButton, ActionHint } from "@workspace/ui/components/action-button";
+import { ActionButton } from "@workspace/ui/components/action-button";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import { Callout } from "@workspace/ui/components/products/callout";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation } from "convex/react";
@@ -28,9 +21,7 @@ import {
 	type Candidate,
 	type Decision,
 	type decisionDelivery,
-	decisionLabels,
 	decisionLocked,
-	decisions,
 	type Interviewer,
 	missingInterview,
 	offerLabels,
@@ -40,7 +31,15 @@ import {
 } from "../model";
 import { CandidateProgress } from "./candidate-progress";
 import { mergeNotes } from "./notes";
+import { DecisionSelect } from "./selection-board";
 import { type TimeSuggestion, TimeSuggestions } from "./time-suggestions";
+
+const offerMessages = {
+	failed: "Tilbudet kunne ikke sendes. Lukk søknaden og velg «Prøv igjen» i oversikten.",
+	queued: "Tilbudet er lagt i kø for utsending.",
+	draft:
+		"Utkast lagret. Ingen e-post er sendt. Du kan også sende flere svar samlet fra oversikten.",
+};
 
 export function CandidateDialog({
 	candidate,
@@ -128,11 +127,7 @@ export function CandidateDialog({
 									)
 								}
 							>
-								{delivery === "failed"
-									? "Tilbudet kunne ikke sendes. Lukk søknaden og velg «Prøv igjen» i oversikten."
-									: delivery === "queued"
-										? "Tilbudet er lagt i kø for utsending."
-										: "Utkast lagret. Ingen e-post er sendt. Du kan også sende flere svar samlet fra oversikten."}
+								{offerMessages[delivery]}
 							</Callout>
 						)}
 					<div className="admissions-profile-meta mb-4 flex flex-wrap gap-x-6 gap-y-2 text-base">
@@ -263,29 +258,14 @@ export function CandidateDialog({
 									Bruk denne hvis noen takker nei og plassen skal gå til en annen kandidat. Ellers
 									setter du vedtak i Utvelgelse.
 								</p>
-								<Select
-									value={candidate.decision}
-									disabled={busy || savingNotes || decisionLocked(candidate)}
-									onValueChange={(value) => onDecisionChange(value as Decision)}
-								>
-									<ActionHint hint="Vedtaket lagres med en gang. For «Tatt opp» må du først lagre et tilbud.">
-										<SelectTrigger
-											id="candidate-decision"
-											data-slot="select-trigger"
-											aria-describedby="candidate-decision-help"
-											className="w-full"
-										>
-											<SelectValue />
-										</SelectTrigger>
-									</ActionHint>
-									<SelectContent>
-										{decisions.map((d) => (
-											<SelectItem key={d} value={d}>
-												{decisionLabels[d]}
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
+								<DecisionSelect
+									candidate={candidate}
+									disabled={busy || savingNotes}
+									onChange={onDecisionChange}
+									id="candidate-decision"
+									aria-describedby="candidate-decision-help"
+									className="w-full"
+								/>
 							</div>
 						</div>
 						<aside className="admissions-profile-interview bg-muted min-w-0 self-start rounded-xl p-5 [&_section]:mb-4 [&_section]:flex [&_section]:flex-col [&_section]:gap-4">

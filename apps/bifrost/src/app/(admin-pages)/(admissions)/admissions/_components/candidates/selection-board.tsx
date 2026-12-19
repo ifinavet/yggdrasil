@@ -7,7 +7,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@workspace/ui/components/select";
-import { useRef } from "react";
+import { type ComponentProps, useRef } from "react";
 import { type Candidate, type Decision, decisionLabels, decisionLocked, decisions } from "../model";
 export function SelectionBoard({
 	candidates,
@@ -70,32 +70,53 @@ export function SelectionBoard({
 										<span>{c.group}</span>
 									</div>
 								</ActionButton>
-								<Select
-									value={c.decision}
-									disabled={decisionLocked(c) || saving.includes(c._id)}
-									onValueChange={(value) => onDecisionChange(c._id, value as Decision)}
-								>
-									<ActionHint hint="Vedtaket lagres med en gang. For «Tatt opp» må du først lagre et tilbud.">
-										<SelectTrigger
-											data-slot="select-trigger"
-											aria-label={`Flytt ${c.name}`}
-											className="mt-3 w-full"
-										>
-											<SelectValue />
-										</SelectTrigger>
-									</ActionHint>
-									<SelectContent>
-										{decisions.map((d) => (
-											<SelectItem key={d} value={d}>
-												{decisionLabels[d]}
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
+								<DecisionSelect
+									candidate={c}
+									disabled={saving.includes(c._id)}
+									onChange={(value) => onDecisionChange(c._id, value)}
+									aria-label={`Flytt ${c.name}`}
+									className="mt-3 w-full"
+								/>
 							</article>
 						))}
 				</section>
 			))}
 		</div>
+	);
+}
+
+export function DecisionSelect({
+	candidate,
+	disabled,
+	onChange,
+	...trigger
+}: Readonly<{
+	candidate: Candidate;
+	disabled: boolean;
+	onChange: (value: Decision) => void;
+}> &
+	Pick<
+		ComponentProps<typeof SelectTrigger>,
+		"className" | "id" | "aria-label" | "aria-describedby"
+	>) {
+	return (
+		<Select
+			value={candidate.decision}
+			disabled={disabled || decisionLocked(candidate)}
+			onValueChange={onChange}
+		>
+			<ActionHint hint="Vedtaket lagres med en gang. For «Tatt opp» må du først lagre et tilbud.">
+				<SelectTrigger {...trigger}>
+					<SelectValue />
+				</SelectTrigger>
+			</ActionHint>
+			<SelectContent>
+				{decisions.map((decision) => (
+					<SelectItem key={decision} value={decision}>
+						{decisionLabels[decision]}
+					</SelectItem>
+				))}
+			</SelectContent>
+		</Select>
 	);
 }
