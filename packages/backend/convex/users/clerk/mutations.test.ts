@@ -9,6 +9,7 @@ import {
 	insertInternal,
 	insertOrganizer,
 	insertRegistration,
+	insertSemester,
 	insertStudent,
 	insertUser,
 	setup,
@@ -79,6 +80,33 @@ describe("deleting a user from Clerk", () => {
 				.first(),
 		);
 		expect(byExternalId).toBeNull();
+	});
+
+	it("student snapshots", async () => {
+		const { t, user, studentId } = await seedUserWithEveryReference();
+		const other = await insertUser(t, "other@example.com");
+		const otherId = await insertStudent(t, other._id);
+		const spring = await insertSemester(t, { term: "spring" });
+		const autumn = await insertSemester(t, { term: "autumn" });
+		await t.run(async (ctx) => {
+			for (const semesterId of [spring, autumn]) {
+				for (const id of [studentId, otherId]) {
+					await ctx.db.insert("semesterStudentSnapshots", {
+						semesterId,
+						studentId: id,
+						studyProgram: "Informatikk",
+						degree: "Bachelor",
+						year: 1,
+					});
+				}
+			}
+		});
+
+		await t.mutation(deleteFromClerk, { clerkUserId: user.externalId });
+
+		const rows = await t.run((ctx) => ctx.db.query("semesterStudentSnapshots").collect());
+		expect(rows.map((row) => row.studentId)).toEqual([otherId, otherId]);
+		expect(rows.map((row) => row.semesterId)).toEqual([spring, autumn]);
 	});
 
 	it("removes the personal records that only exist for that user", async () => {

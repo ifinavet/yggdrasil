@@ -288,7 +288,9 @@ export const semesterPlanningSchema = {
 		studyProgram: v.string(),
 		degree: studentDegree,
 		year: v.number(),
-	}).index("by_semesterId", ["semesterId"]),
+	})
+		.index("by_semesterId", ["semesterId"])
+		.index("by_studentId", ["studentId"]),
 
 	companyInterestHistory: defineTable({
 		companyName: v.string(),

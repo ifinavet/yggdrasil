@@ -148,6 +148,11 @@ async function removeStudentProfiles(ctx: MutationCtx, userId: Id<"users">): Pro
 			.collect();
 
 		await Promise.all(points.map((point) => ctx.db.delete(point._id)));
+		const snapshots = await ctx.db
+			.query("semesterStudentSnapshots")
+			.withIndex("by_studentId", (q) => q.eq("studentId", profile._id))
+			.collect();
+		await Promise.all(snapshots.map((snapshot) => ctx.db.delete(snapshot._id)));
 		await ctx.db.delete(profile._id);
 	}
 }
