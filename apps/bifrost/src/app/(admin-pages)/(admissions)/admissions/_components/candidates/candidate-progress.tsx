@@ -3,16 +3,8 @@ import { api } from "@workspace/backend/convex/api";
 import { formatOsloDate } from "@workspace/shared/time";
 import { useQuery } from "convex/react";
 import Link from "next/link";
-import type { Candidate } from "../model";
+import { type Candidate, mailSubjects } from "../model";
 
-const subjects = {
-	offer: "Tilbud",
-	rejection: "Avslag",
-	cancelled: "Avlysning",
-	interview_invite: "Intervju",
-	reminder_3d: "Påminnelse tre dager før",
-	reminder_1d: "Påminnelse dagen før",
-};
 const statuses = {
 	queued: "I kø",
 	sent: "Sendt",
@@ -59,7 +51,7 @@ export function CandidateProgress({ candidate }: Readonly<{ candidate: Candidate
 					<ul className="grid gap-2 py-2">
 						{progress.messages.map((message) => (
 							<li key={message._id}>
-								{formatOsloDate(message._creationTime, "dd.MM HH:mm")} {subjects[message.kind]},{" "}
+								{formatOsloDate(message._creationTime, "dd.MM HH:mm")} {mailSubjects[message.kind]},{" "}
 								{statuses[message.status]}
 								{message.error && <p>{message.error}</p>}
 							</li>

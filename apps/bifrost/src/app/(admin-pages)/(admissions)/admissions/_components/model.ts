@@ -12,6 +12,14 @@ export type Interviewer = Overview["interviewers"][number];
 export type Interview = Doc<"admissionInterviews">;
 export type Settings = Doc<"admissionPeriods">;
 export type Decision = Candidate["decision"];
+export const mailSubjects = {
+	offer: "Tilbud",
+	rejection: "Avslag",
+	cancelled: "Avlysning",
+	interview_invite: "Intervju",
+	reminder_3d: "Påminnelse tre dager før",
+	reminder_1d: "Påminnelse dagen før",
+};
 export const offerLabels = {
 	none: "",
 	pending: "Venter på svar",
