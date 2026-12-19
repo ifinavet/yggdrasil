@@ -6,7 +6,7 @@ import { getCurrentUser, getCurrentUserOrThrow } from "../auth/currentUser";
 
 const BOARD_GROUP = "Styret";
 
-async function semesterPlanRightsOf(ctx: QueryCtx | MutationCtx, userId: Id<"users">) {
+async function getPlanRights(ctx: QueryCtx | MutationCtx, userId: Id<"users">) {
 	if (await userHasRole(ctx, userId, superAdminRoles))
 		return { canPlan: true, canManageAccess: true };
 	if (!(await userHasRole(ctx, userId, internalRoles)))
@@ -25,13 +25,13 @@ export async function requireSemesterPlanner(
 	right: "canPlan" | "canManageAccess" = "canPlan",
 ) {
 	const user = await getCurrentUserOrThrow(ctx);
-	if (!(await semesterPlanRightsOf(ctx, user._id))[right]) {
+	if (!(await getPlanRights(ctx, user._id))[right]) {
 		throw new ConvexError("Unauthorized: Du har ikke tilgang til dette i semesterplanen.");
 	}
 	return user;
 }
 
-export async function refuseBoardGroupUnlessSuperAdmin(
+export async function requireBoardGroupAccess(
 	ctx: MutationCtx,
 	callerId: Id<"users">,
 	groups: (string | undefined)[],
@@ -49,7 +49,7 @@ export const myRights = query({
 	handler: async (ctx) => {
 		const user = await getCurrentUser(ctx);
 		if (!user) return { canPlan: false, canManageAccess: false };
-		return await semesterPlanRightsOf(ctx, user._id);
+		return await getPlanRights(ctx, user._id);
 	},
 });
 

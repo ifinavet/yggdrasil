@@ -5,7 +5,7 @@ import { companyWithLogo } from "../../events/queries";
 import { requireSemesterPlanner } from "../access";
 import { fullName, loadEventTeam } from "../applications/helper";
 import { eventsInSemesterRange, requireSemester } from "../semesters/helper";
-import { eventDate, isEventInAPlan, listPlanEvents, planEventRowValidator } from "./helper";
+import { eventDate, isEventPlanned, listPlanEvents, planEventRowValidator } from "./helper";
 
 /**
  * The events an editor put in a semester plan, for every internal member: the event, its company
@@ -82,7 +82,7 @@ export const candidates = query({
 		const events = await eventsInSemesterRange(ctx, semester);
 		const rows = await Promise.all(
 			events.map(async (event) => {
-				if (await isEventInAPlan(ctx, event._id)) return null;
+				if (await isEventPlanned(ctx, event._id)) return null;
 				const company = await ctx.db.get(event.hostingCompany);
 				return {
 					_id: event._id,

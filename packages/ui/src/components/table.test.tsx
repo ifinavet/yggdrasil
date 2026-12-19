@@ -37,7 +37,7 @@ describe("TableRow marker", () => {
 });
 
 describe("TableRow stretchedLink", () => {
-	function rowOf(stretchedLink: boolean) {
+	function getStatsRow(stretchedLink: boolean) {
 		const html = renderToString(
 			<table>
 				<tbody>
@@ -51,10 +51,10 @@ describe("TableRow stretchedLink", () => {
 	}
 
 	it("makes the row a containing block Safari respects, so each row's link covers only that row", () => {
-		expect(rowOf(true)).toMatch(/class="[^"]*\brelative\b[^"]*\btransform-gpu\b/);
+		expect(getStatsRow(true)).toMatch(/class="[^"]*\brelative\b[^"]*\btransform-gpu\b/);
 	});
 
 	it("leaves plain rows unpositioned", () => {
-		expect(rowOf(false)).not.toMatch(/\brelative\b|\btransform-gpu\b/);
+		expect(getStatsRow(false)).not.toMatch(/\brelative\b|\btransform-gpu\b/);
 	});
 });

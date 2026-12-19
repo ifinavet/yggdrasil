@@ -11,7 +11,7 @@ import {
 	insertInterview,
 } from "../../../test/admissions-fixtures";
 import { insertUser } from "../../../test/fixtures";
-import { api } from "../../_generated/api";
+import { api, internal } from "../../_generated/api";
 
 async function mixedSchedule() {
 	const fixture = await admissionApplicationFixture();
@@ -186,4 +186,38 @@ it("suggests distinct times for a panel across rooms and joins adjacent availabi
 	);
 	expect(suggestions.map((row) => row.slot.start)).toEqual([540, 560, 580]);
 	expect(suggestions[0]?.withinAvailability).toBe(true);
+});
+
+it("publish: expired notice", async () => {
+	const now = Date.now();
+	const { t, periodId, applicationId, adminClient } = await admissionApplicationFixture({
+		interviewStartAt: now,
+	});
+	const startAt = now + 86400000;
+	await insertInterview(t, periodId, applicationId, { startAt, endAt: startAt + 900000 });
+	await expect(
+		adminClient.mutation(api.admissions.mutations.publish, { periodId, expectedRevision: 1 }),
+	).rejects.toThrow("48 timer");
+});
+
+it("deliveryContext: rejected interviewee", async () => {
+	const { t, periodId, applicationId, now } = await admissionApplicationFixture({
+		status: "published",
+	});
+	const interviewId = await insertInterview(t, periodId, applicationId);
+	const delivery = () =>
+		t.query(internal.admissions.internal.deliveryContext, {
+			operation: {
+				kind: "publish",
+				periodId,
+				applicationId,
+				interviewId,
+				revision: 1,
+				dueAt: now,
+				idempotencyKey: "publish",
+			},
+		});
+	expect(await delivery()).not.toBeNull();
+	await t.run((ctx) => ctx.db.patch(applicationId, { decision: "rejected", decisionSentAt: now }));
+	expect(await delivery()).toBeNull();
 });

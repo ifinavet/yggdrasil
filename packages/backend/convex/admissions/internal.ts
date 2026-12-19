@@ -1,3 +1,4 @@
+import { awaitingInterview } from "@workspace/shared/admissions";
 import { admissionsChannelNames, SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
@@ -35,7 +36,11 @@ async function currentResources(ctx: Parameters<typeof requireRole>[0], job: Ope
 		cancel_interview: interview?.status === "cancelled" && interview.revision === job.revision,
 		delivery_failure:
 			delivery?.periodId === job.periodId && isEmailDeliveryFailure(delivery.status),
-		publish: scheduled,
+		publish:
+			scheduled &&
+			application?.status === "submitted" &&
+			application.decisionSentAt === undefined &&
+			(job.rescheduled === true || awaitingInterview(application)),
 		remind_3d: reminder,
 		remind_1d: reminder,
 		send_decision: decisionCurrent && application?.decisionQueuedAt !== undefined,

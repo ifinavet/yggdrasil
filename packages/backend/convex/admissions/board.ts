@@ -331,10 +331,10 @@ function roundDecision(
 		app.offerStatus !== "none"
 	)
 		return app.decision;
-	if (direction === "previous")
-		return (
-			previous?.decisions.find((row) => row.applicationId === app._id)?.decision ?? app.decision
-		);
+	if (direction === "previous") {
+		const saved = previous?.decisions.find((row) => row.applicationId === app._id);
+		return !saved || saved.decision === "accepted" ? app.decision : saved.decision;
+	}
 	if (app.decision === "shortlist") return "pending";
 	return app.decision === "pending" ? "rejected" : app.decision;
 }
