@@ -27,6 +27,7 @@ async function offerFixture() {
 }
 const decide = api.admissions.mutations.setDecision;
 const send = api.admissions.mutations.sendDecision;
+const recipient = "applicant@uio.no";
 
 it("blocks another identity at review and rechecks before sending", async () => {
 	const { offer, t, adminClient, applicationId } = await offerFixture();
@@ -36,9 +37,9 @@ it("blocks another identity at review and rechecks before sending", async () => 
 	).rejects.toThrow("annen");
 	await adminClient.mutation(decide, offer);
 	await insertUser(t, offer.reviewedWorkspaceEmail);
-	await expect(adminClient.mutation(send, { applicationId, expectedRevision: 2 })).rejects.toThrow(
-		"annen",
-	);
+	await expect(
+		adminClient.mutation(send, { applicationId, expectedRevision: 2, recipient }),
+	).rejects.toThrow("annen");
 	expect(await t.run((ctx) => ctx.db.query("admissionWorkflows").collect())).toEqual([]);
 });
 
@@ -72,7 +73,7 @@ it("preserves the reviewed deadline through deferred delivery and rejects unsafe
 	}
 	const offerDeadline = now + 3 * 86400000;
 	await adminClient.mutation(decide, { ...offer, offerDeadline });
-	await adminClient.mutation(send, { applicationId, expectedRevision: 2 });
+	await adminClient.mutation(send, { applicationId, expectedRevision: 2, recipient });
 	await finishOperation(t, `decision:${applicationId}:1`);
 	expect(await t.run((ctx) => ctx.db.get(applicationId))).toMatchObject({
 		offerStatus: "pending",
@@ -130,7 +131,7 @@ it("expires a delayed offer before delivery and allows the board to correct it",
 	expect((await t.run((ctx) => ctx.db.get(applicationId)))?.offerDeadline).toEqual(
 		expect.any(Number),
 	);
-	await adminClient.mutation(send, { applicationId, expectedRevision: 2 });
+	await adminClient.mutation(send, { applicationId, expectedRevision: 2, recipient });
 	await t.run((ctx) => ctx.db.patch(applicationId, { offerDeadline: Date.now() - 1 }));
 	const operation = await operationArgs(t, `decision:${applicationId}:1`);
 	const mail = vi.spyOn(trackedEmail, "sendEmail").mockResolvedValue("mock" as never);
@@ -160,7 +161,7 @@ it("provisions one unassigned member without silently choosing an applicant pref
 	});
 	expect(preview.html).toContain("plass i Navet.");
 	expect(preview.html).not.toContain("Navet i Navet");
-	await adminClient.mutation(send, { applicationId, expectedRevision: 2 });
+	await adminClient.mutation(send, { applicationId, expectedRevision: 2, recipient });
 	await finishOperation(t, `decision:${applicationId}:1`);
 	const sent = await t.run((ctx) => ctx.db.get(applicationId));
 	if (!sent) throw new Error("Missing offer");

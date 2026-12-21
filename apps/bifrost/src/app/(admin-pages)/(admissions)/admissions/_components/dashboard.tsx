@@ -159,6 +159,7 @@ export default function AdmissionsDashboard() {
 		sendDecision({
 			applicationId: entry._id,
 			expectedRevision: entry.revision,
+			recipient: entry.email ?? "",
 		});
 	const saveRooms = (ids: string[], room: string) => {
 		const recipients = candidates.filter(

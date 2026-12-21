@@ -21,6 +21,7 @@ import { getCurrentUserOrThrow } from "../auth/currentUser";
 import { startAcceptedAdmissionOnboarding, validateAdmissionOffer } from "../iam/mutations";
 import { requireMutableApplication, requireMutablePeriod } from "./access";
 import { readOperation, startDelivery } from "./delivery/workflow";
+import { requireRecipient } from "./internal";
 import { commitSchedule } from "./interviews/schedule";
 import { activePublishInterviewIds, beginClose } from "./lifecycle";
 import {
@@ -83,6 +84,7 @@ async function cancelScheduledInterview(
 	app: Doc<"admissionApplications">,
 	idempotencyKey: string,
 	source: "board" | "applicant" | "withdrawal",
+	recipient?: string,
 ) {
 	const period = await ctx.db.get(app.periodId);
 	if (!period || period.status === "closing") throw new ConvexError("Opptaksperioden er stengt.");
@@ -99,6 +101,9 @@ async function cancelScheduledInterview(
 		return { revision: app.revision + 1, refillEligible: false };
 	}
 	const now = Date.now();
+	const notifyApplicant = source === "board" && interview.publishedAt !== undefined;
+	const emailsApplicant = notifyApplicant && interview.startAt > now;
+	if (emailsApplicant) requireRecipient(await ctx.db.get(app.userId), recipient);
 	const revision = interview.revision + 1;
 	const refillEligible = interview.startAt - now >= 48 * 60 * 60 * 1000;
 	await ctx.db.patch(interview._id, { status: "cancelled", revision, publishedAt: undefined });
@@ -113,7 +118,8 @@ async function cancelScheduledInterview(
 		dueAt: now,
 		refillEligible,
 		withdrawal: source === "withdrawal",
-		notifyApplicant: source === "board" && interview.publishedAt !== undefined,
+		notifyApplicant,
+		recipient: emailsApplicant ? recipient : undefined,
 	});
 	return { revision: app.revision + 1, refillEligible };
 }
@@ -454,12 +460,14 @@ export const sendDecision = mutation({
 	args: {
 		applicationId: v.id("admissionApplications"),
 		expectedRevision: v.number(),
+		recipient: v.string(),
 	},
-	handler: async (ctx, { applicationId, expectedRevision }) => {
+	handler: async (ctx, { applicationId, expectedRevision, recipient }) => {
 		const { app, period } = await requireMutableApplication(ctx, applicationId, expectedRevision);
 		if (app.status !== "submitted" || (app.decision !== "accepted" && app.decision !== "rejected"))
 			throw new ConvexError("Velg endelig opptaksbeslutning først.");
 		if (app.decisionSentAt || app.decisionQueuedAt) return { revision: app.revision };
+		requireRecipient(await ctx.db.get(app.userId), recipient);
 		let offerDeadline: number | undefined;
 		if (app.decision === "accepted") {
 			offerDeadline =
@@ -477,6 +485,7 @@ export const sendDecision = mutation({
 			revision: app.decisionRevision,
 			idempotencyKey: `decision:${app._id}:${app.decisionRevision}`,
 			dueAt: Date.now(),
+			recipient,
 		});
 		await ctx.db.patch(app._id, { decisionQueuedAt: Date.now(), offerDeadline });
 		return { revision: app.revision };
@@ -579,8 +588,9 @@ export const cancelInterviewByBoard = mutation({
 		applicationId: v.id("admissionApplications"),
 		expectedRevision: v.number(),
 		idempotencyKey: v.string(),
+		recipient: v.optional(v.string()),
 	},
-	handler: async (ctx, { applicationId, expectedRevision, idempotencyKey }) => {
+	handler: async (ctx, { applicationId, expectedRevision, idempotencyKey, recipient }) => {
 		await requireRole(ctx, adminRoles);
 		const app = await ctx.db.get(applicationId);
 		if (!app) throw new ConvexError("Fant ikke søknaden.");
@@ -596,7 +606,7 @@ export const cancelInterviewByBoard = mutation({
 		}
 		if (app.revision !== expectedRevision)
 			throw new ConvexError("Søknaden er endret. Last den inn på nytt.");
-		return await cancelScheduledInterview(ctx, app, idempotencyKey, "board");
+		return await cancelScheduledInterview(ctx, app, idempotencyKey, "board", recipient);
 	},
 });
 

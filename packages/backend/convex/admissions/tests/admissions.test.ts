@@ -352,10 +352,12 @@ it("keeps an accepted decision separate from sending and makes send idempotent",
 	await admin.mutation(api.admissions.mutations.sendDecision, {
 		applicationId: candidate._id,
 		expectedRevision: decision.revision,
+		recipient: "student@uio.no",
 	});
 	await admin.mutation(api.admissions.mutations.sendDecision, {
 		applicationId: candidate._id,
 		expectedRevision: decision.revision,
+		recipient: "student@uio.no",
 	});
 	await expect(t.run((ctx) => allOperations(ctx))).resolves.toHaveLength(1);
 });
@@ -378,6 +380,7 @@ it("provisions only after an authenticated applicant accepts an offer; decline g
 	await admin.mutation(api.admissions.mutations.sendDecision, {
 		applicationId: candidate._id,
 		expectedRevision: decision.revision,
+		recipient: "student@uio.no",
 	});
 	const pending = (
 		await student.query(api.admissions.queries.applicationContext, { now: Date.now() })
@@ -406,6 +409,7 @@ it("provisions only after an authenticated applicant accepts an offer; decline g
 	await admin.mutation(api.admissions.mutations.sendDecision, {
 		applicationId: second._id,
 		expectedRevision: declinedDecision.revision,
+		recipient: "other@uio.no",
 	});
 
 	await finishOperation(t, secondKey);
@@ -462,6 +466,7 @@ it("hides conflicting member identities when accepted-offer onboarding fails", a
 	await admin.mutation(api.admissions.mutations.sendDecision, {
 		applicationId: application._id,
 		expectedRevision: decision.revision,
+		recipient: "student@uio.no",
 	});
 
 	await finishOperation(t, offerKey);

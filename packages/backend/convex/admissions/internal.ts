@@ -1,4 +1,5 @@
 import { awaitingInterview, defaultOfferDeadline } from "@workspace/shared/admissions";
+import { BIFROST_URL } from "@workspace/shared/constants";
 import { admissionsChannelNames, SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
@@ -70,9 +71,17 @@ function exhaustedResource(
 	return `Slack-kanal ${name} eller ${fallbackName}, eier admissions:${period._id}`;
 }
 
-function checkRecipient(job: Operation, user: Doc<"users"> | null) {
-	if (job.recipient && (user?.deleted || user?.email !== job.recipient))
+function matchesRecipient(user: Doc<"users"> | null, recipient: string | undefined) {
+	return Boolean(user?.email) && !user?.deleted && user?.email === recipient;
+}
+
+export function requireRecipient(user: Doc<"users"> | null, recipient: string | undefined) {
+	if (!matchesRecipient(user, recipient))
 		throw new ConvexError("Mottakeren er endret. Kontroller e-postadressen før utsending.");
+}
+
+function checkRecipient(job: Operation, user: Doc<"users"> | null) {
+	if (job.recipient && job.kind === "publish") requireRecipient(user, job.recipient);
 }
 
 export const deliveryContext = internalQuery({
@@ -131,6 +140,39 @@ export const operationIsCurrent = internalQuery({
 		if (operation.recipient && resources?.application)
 			checkRecipient(operation, await ctx.db.get(resources.application.userId));
 		return resources !== null;
+	},
+});
+
+export const holdChangedRecipient = internalMutation({
+	args: { operation: operationValidator, emailKey: v.string() },
+	handler: async (ctx, { operation, emailKey }) => {
+		if (!operation.recipient) return false;
+		const resources = await currentResources(ctx, operation);
+		if (!resources?.application) return false;
+		const { application, period } = resources;
+		if (matchesRecipient(await ctx.db.get(application.userId), operation.recipient)) return false;
+		const queued = await ctx.db
+			.query("admissionDeliveries")
+			.withIndex("by_idempotencyKey", (q) => q.eq("idempotencyKey", emailKey))
+			.unique();
+		if (queued) return false;
+		const decision = operation.kind === "send_decision";
+		if (decision)
+			await ctx.db.patch(application._id, {
+				decisionQueuedAt: undefined,
+				decisionRevision: application.decisionRevision + 1,
+				revision: application.revision + 1,
+			});
+		const message = decision ? "Et svar" : "En avlysning av et intervju";
+		const followUp = decision
+			? "Kontroller mottakeren og send svaret på nytt"
+			: "Kontroller mottakeren og gi søkeren beskjed";
+		await enqueueSystemMessage(ctx, {
+			channel: SYSTEM_ALERTS_CHANNEL,
+			text: `${message} i ${period.title} er ikke sendt på e-post fordi søkerens e-postadresse er endret. <${BIFROST_URL}/admissions|${followUp}>.`,
+			clientMsgId: `admissions-recipient-changed:${operation.idempotencyKey}`,
+		});
+		return true;
 	},
 });
 

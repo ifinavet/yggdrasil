@@ -15,13 +15,14 @@ export function CancelInterviewDialog({
 }>) {
 	const cancel = useMutation(api.admissions.mutations.cancelInterviewByBoard);
 	const { error, run } = useAsyncAction();
-	const submit = () =>
+	const submit = (recipient?: string) =>
 		run(
 			() =>
 				cancel({
 					applicationId: candidate._id,
 					expectedRevision: candidate.revision,
 					idempotencyKey: `cancel-${candidate._id}-${candidate.revision}`,
+					recipient,
 				}),
 			undefined,
 			"Kunne ikke avlyse intervjuet.",
@@ -37,7 +38,7 @@ export function CancelInterviewDialog({
 					title,
 					description: `Intervjuet med ${candidate.name} avlyses. Kandidaten får e-post.`,
 					label,
-					submit,
+					submit: () => submit(candidate.email),
 				}}
 				error={error}
 				onClose={onClose}
@@ -55,7 +56,7 @@ export function CancelInterviewDialog({
 			confirmLabel={label}
 			destructive
 			error={error}
-			onConfirm={submit}
+			onConfirm={() => submit()}
 		/>
 	);
 }

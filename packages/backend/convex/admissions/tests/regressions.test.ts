@@ -670,6 +670,7 @@ it("allows admins to cancel published applicant interviews and preserves notice 
 		applicationId: value.applicationId,
 		expectedRevision: 1,
 		idempotencyKey: "board-cancel-test",
+		recipient: "candidate@uio.no",
 	};
 	await expect(
 		value.t.mutation(api.admissions.mutations.cancelInterviewByBoard, args),

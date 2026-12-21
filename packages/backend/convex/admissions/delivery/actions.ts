@@ -35,6 +35,13 @@ function current(ctx: ActionCtx, operation: Operation) {
 	return ctx.runQuery(internal.admissions.internal.operationIsCurrent, { operation });
 }
 
+function holdChangedRecipient(ctx: ActionCtx, operation: Operation, emailKey: string) {
+	return ctx.runMutation(internal.admissions.internal.holdChangedRecipient, {
+		operation,
+		emailKey,
+	});
+}
+
 async function admissionsChannel(
 	ctx: ActionCtx,
 	slack: Slack,
@@ -86,7 +93,7 @@ async function deliverEmail(
 	const emailId = await trackedEmail.sendEmail(ctx, {
 		from: `Navet <${INFO_EMAIL}>`,
 		replyTo: [EVENT_CONTACT_EMAIL],
-		to: applicant.email,
+		to: job.recipient ?? applicant.email,
 		...mail,
 		idempotencyKey: key,
 	});
@@ -239,6 +246,7 @@ async function sendDecision(ctx: ActionCtx, claimed: DeliveryContext) {
 		return;
 	const kind = offer ? "offer" : "rejection";
 	const key = `admission:decision:${application._id}:${application.decisionRevision}:${kind}`;
+	if (await holdChangedRecipient(ctx, claimed.job, key)) throw new StaleAdmissionJob();
 	await deliverEmail(ctx, claimed, kind, key, "decision");
 }
 
@@ -299,13 +307,9 @@ async function cancelInterview(ctx: ActionCtx, claimed: DeliveryContext) {
 	);
 	if (!claimed.job.notifyApplicant || interview.startAt <= Date.now() || !applicant || !application)
 		return;
-	await deliverEmail(
-		ctx,
-		claimed,
-		"cancelled",
-		`admission:interview:${interview._id}:${interview.revision}:cancelled`,
-		"cancel",
-	);
+	const key = `admission:interview:${interview._id}:${interview.revision}:cancelled`;
+	if (await holdChangedRecipient(ctx, claimed.job, key)) return;
+	await deliverEmail(ctx, claimed, "cancelled", key, "cancel");
 }
 
 async function sendNotice(
