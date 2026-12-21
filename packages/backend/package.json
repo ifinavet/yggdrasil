@@ -15,7 +15,7 @@
 	"author": "",
 	"packageManager": "pnpm@10.13.1",
 	"dependencies": {
-		"@clerk/backend": "^3.39.0",
+		"@clerk/backend": "^3.40.0",
 		"@convex-dev/migrations": "^0.3.9",
 		"@convex-dev/rate-limiter": "^0.5.0",
 		"@convex-dev/resend": "^0.2.10",
@@ -43,7 +43,7 @@
 		"@vitest/coverage-v8": "5.1.2",
 		"convex-test": "0.0.76",
 		"typescript": "catalog:",
-		"vite": "8.4.3",
+		"vite": "8.4.4",
 		"vitest": "catalog:"
 	},
 	"exports": {
