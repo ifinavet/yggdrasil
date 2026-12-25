@@ -22,7 +22,6 @@ import {
 	KIND_LABELS,
 } from "./invoice-labels";
 import { INVOICE_ROUTES } from "./invoice-routes";
-import { InvoiceStatusBadge } from "./invoice-status-badge";
 import { MarkSentButton } from "./mark-sent-button";
 
 type InvoicePage = ReturnType<typeof usePaginatedQuery<typeof api.invoicing.admin.list>>;
@@ -79,7 +78,7 @@ export function InvoicesTable() {
 			</div>
 			{process.env.NEXT_PUBLIC_LOCAL_DEV === "true" && (
 				<p className="rounded-md bg-muted px-3 py-2 text-muted-foreground text-xs">
-					Lokale eksempeldata · ingen Fiken-kobling
+					Lokale eksempeldata, ingen Fiken-kobling
 				</p>
 			)}
 			<Tabs defaultValue="pending">
@@ -159,7 +158,7 @@ export function InvoicesTable() {
 }
 
 function InvoiceRows({ invoices }: Readonly<{ invoices: InvoiceSummary[] }>) {
-	const showStatus = invoices[0]?.status !== "pending";
+	const showSentDate = invoices[0]?.status === "sent";
 	return (
 		<>
 			<div className="divide-y rounded-lg border md:hidden">
@@ -184,10 +183,9 @@ function InvoiceRows({ invoices }: Readonly<{ invoices: InvoiceSummary[] }>) {
 							</span>
 						</div>
 						<div className="flex flex-wrap items-center justify-between gap-2">
-							<div className="flex items-center gap-2 text-muted-foreground text-xs">
-								{showStatus && <InvoiceStatusBadge invoice={invoice} />}
-								<span>{formatInvoiceDate(invoice.sentAt ?? invoice.serviceAt)}</span>
-							</div>
+							<span className="text-muted-foreground text-xs">
+								{formatInvoiceDate(invoice.sentAt ?? invoice.serviceAt)}
+							</span>
 							{invoice.status === "pending" &&
 								invoice.serviceAt <= Date.now() &&
 								!invoice.issue && <MarkSentButton invoiceId={invoice._id} />}
@@ -203,7 +201,7 @@ function InvoiceRows({ invoices }: Readonly<{ invoices: InvoiceSummary[] }>) {
 							<TableHead className={LIST_HEAD}>Bedrift og grunnlag</TableHead>
 							<TableHead className={LIST_HEAD}>Levert</TableHead>
 							<TableHead className={LIST_HEAD}>Beløp eks. mva</TableHead>
-							{showStatus && <TableHead className={LIST_HEAD}>Status</TableHead>}
+							{showSentDate && <TableHead className={LIST_HEAD}>Sendt</TableHead>}
 							<TableHead className={`${LIST_HEAD} text-right`}>Handling</TableHead>
 						</TableRow>
 					</TableHeader>
@@ -223,6 +221,9 @@ function InvoiceRows({ invoices }: Readonly<{ invoices: InvoiceSummary[] }>) {
 									>
 										{invoice.invoiceText ?? KIND_LABELS[invoice.kind]}
 									</p>
+									{invoice.issue && (
+										<p className="mt-1 max-w-xs text-destructive text-xs">{invoice.issue}</p>
+									)}
 								</TableCell>
 								<TableCell className={`${LIST_CELL} whitespace-nowrap tabular-nums`}>
 									{formatInvoiceDate(invoice.serviceAt)}
@@ -232,17 +233,9 @@ function InvoiceRows({ invoices }: Readonly<{ invoices: InvoiceSummary[] }>) {
 										? "Mangler pris"
 										: formatNokFromOre(invoice.amountOre)}
 								</TableCell>
-								{showStatus && (
-									<TableCell className={LIST_CELL}>
-										<InvoiceStatusBadge invoice={invoice} />
-										{invoice.issue && (
-											<p className="mt-1 max-w-xs text-destructive text-xs">{invoice.issue}</p>
-										)}
-										{invoice.sentAt && (
-											<p className="mt-1 whitespace-nowrap text-muted-foreground text-xs">
-												{formatInvoiceDate(invoice.sentAt)}
-											</p>
-										)}
+								{showSentDate && (
+									<TableCell className={`${LIST_CELL} whitespace-nowrap tabular-nums`}>
+										{invoice.sentAt && formatInvoiceDate(invoice.sentAt)}
 									</TableCell>
 								)}
 								<TableCell className={`${LIST_CELL} text-right`}>

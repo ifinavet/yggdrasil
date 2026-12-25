@@ -3,6 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { formatNokFromOre } from "@workspace/shared/products";
+import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Callout } from "@workspace/ui/components/products/callout";
 import { Panel, PanelBody } from "@workspace/ui/components/products/panel";
@@ -13,7 +14,6 @@ import { toast } from "sonner";
 import { CancelInvoiceButton } from "./cancel-invoice-button";
 import { ConfirmSponsorStart } from "./confirm-sponsor-start";
 import { formatInvoiceDate, KIND_LABELS } from "./invoice-labels";
-import { InvoiceStatusBadge } from "./invoice-status-badge";
 import { InvoicingBreadcrumb } from "./invoicing-breadcrumb";
 import { MarkSentButton, MarkUnsentButton } from "./mark-sent-button";
 
@@ -199,10 +199,10 @@ export function InvoiceDetail({ id }: Readonly<{ id: Id<"invoices"> }>) {
 				<div>
 					<div className="flex flex-wrap items-center gap-3">
 						<h1 className="text-2xl font-semibold tracking-tight">{invoice.companyName}</h1>
-						<InvoiceStatusBadge invoice={invoice} />
+						{invoice.status === "cancelled" && <Badge variant="outline">Avbrutt</Badge>}
 					</div>
 					<p className="text-muted-foreground mt-1 text-sm">
-						{invoice.invoiceText ?? KIND_LABELS[invoice.kind]} · {delivered ? "Levert" : "Planlagt"}{" "}
+						{invoice.invoiceText ?? KIND_LABELS[invoice.kind]}, {delivered ? "levert" : "planlagt"}{" "}
 						{formatInvoiceDate(invoice.serviceAt)}
 					</p>
 				</div>
