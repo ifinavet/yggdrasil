@@ -15,6 +15,7 @@ import {
 	userHasRole,
 } from "../auth/accessRights";
 import { requireBoardGroupAccess } from "../semesterPlanning/access";
+import { internalForUser } from "../users/organization/helper";
 import { accountForEmail, accountForUser } from "./accounts";
 import { workspaceDomain } from "./config";
 import { runJob } from "./jobs";
@@ -41,10 +42,7 @@ async function refuseDuplicates(ctx: MutationCtx, emails: readonly string[]) {
 	if (current) throw new ConvexError(`${current.workspaceEmail} er allerede lagt til.`);
 
 	for (const user of await usersWithEmail(ctx, emails)) {
-		const internalMember = await ctx.db
-			.query("internals")
-			.withIndex("by_userId", (q) => q.eq("userId", user._id))
-			.first();
+		const internalMember = await internalForUser(ctx, user._id);
 		if (internalMember) throw new ConvexError(`${user.email} er allerede internt medlem.`);
 	}
 
@@ -198,10 +196,7 @@ export const addUioEmail = mutation({
 		if (taken && taken._id !== own?._id && !isFormer(taken))
 			throw new ConvexError(`${uioEmail} hører allerede til ${taken.firstName} ${taken.lastName}.`);
 		for (const other of await usersWithEmail(ctx, [uioEmail])) {
-			const otherInternal = await ctx.db
-				.query("internals")
-				.withIndex("by_userId", (q) => q.eq("userId", other._id))
-				.first();
+			const otherInternal = await internalForUser(ctx, other._id);
 			if (otherInternal) throw new ConvexError(`${uioEmail} er allerede internt medlem.`);
 		}
 

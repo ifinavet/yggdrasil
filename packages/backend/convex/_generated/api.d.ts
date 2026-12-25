@@ -197,8 +197,10 @@ import type * as users_clerk_queries from "../users/clerk/queries.js";
 import type * as users_guides_mutations from "../users/guides/mutations.js";
 import type * as users_guides_queries from "../users/guides/queries.js";
 import type * as users_organization_groups from "../users/organization/groups.js";
+import type * as users_organization_helper from "../users/organization/helper.js";
 import type * as users_organization_mutations from "../users/organization/mutations.js";
 import type * as users_organization_queries from "../users/organization/queries.js";
+import type * as users_students_helper from "../users/students/helper.js";
 import type * as users_students_mutations from "../users/students/mutations.js";
 import type * as users_students_queries from "../users/students/queries.js";
 
@@ -398,8 +400,10 @@ declare const fullApi: ApiFromModules<{
   "users/guides/mutations": typeof users_guides_mutations;
   "users/guides/queries": typeof users_guides_queries;
   "users/organization/groups": typeof users_organization_groups;
+  "users/organization/helper": typeof users_organization_helper;
   "users/organization/mutations": typeof users_organization_mutations;
   "users/organization/queries": typeof users_organization_queries;
+  "users/students/helper": typeof users_students_helper;
   "users/students/mutations": typeof users_students_mutations;
   "users/students/queries": typeof users_students_queries;
 }>;

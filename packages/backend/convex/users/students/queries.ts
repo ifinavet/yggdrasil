@@ -5,6 +5,7 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import { query } from "../../_generated/server";
 import { adminRoles, requireRole } from "../../auth/accessRights";
 import { getCurrentUser, getCurrentUserOrThrow } from "../clerk/queries";
+import { studentForUser } from "./helper";
 
 /**
  * Fetches paginated students, optionally filtered by search.
@@ -105,10 +106,7 @@ export const getCurrent = query({
 	args: { allowMissing: v.optional(v.boolean()) },
 	handler: async (ctx, { allowMissing }) => {
 		const user = await getCurrentUserOrThrow(ctx);
-		const student = await ctx.db
-			.query("students")
-			.withIndex("by_userId", (q) => q.eq("userId", user._id))
-			.first();
+		const student = await studentForUser(ctx, user._id);
 		if (!student && !allowMissing)
 			throw new ConvexError("Fant ingen studentprofil for brukeren din.");
 		return student ? { ...student, ...user } : null;
@@ -160,10 +158,7 @@ export const graduatedProfile = query({
 		const user = await getCurrentUser(ctx);
 		if (!user) return null;
 
-		const student = await ctx.db
-			.query("students")
-			.withIndex("by_userId", (q) => q.eq("userId", user._id))
-			.first();
+		const student = await studentForUser(ctx, user._id);
 
 		if (student?.graduatedAt === undefined) return null;
 		return nextStudy(student);
@@ -181,10 +176,7 @@ export const missingProfile = query({
 		const user = await getCurrentUser(ctx);
 		if (!user) return null;
 
-		const student = await ctx.db
-			.query("students")
-			.withIndex("by_userId", (q) => q.eq("userId", user._id))
-			.first();
+		const student = await studentForUser(ctx, user._id);
 
 		if (student) return null;
 		return { externalId: user.externalId, name: `${user.firstName} ${user.lastName}`.trim() };

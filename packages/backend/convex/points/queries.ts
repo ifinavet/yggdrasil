@@ -4,6 +4,7 @@ import type { Id } from "../_generated/dataModel";
 import { type QueryCtx, query } from "../_generated/server";
 import { adminRoles, requireRole } from "../auth/accessRights";
 import { getCurrentUser } from "../users/clerk/queries";
+import { studentForUser } from "../users/students/helper";
 import { POINT_LIFETIME_MS } from "./lifetime";
 
 export async function hasTooManyPoints(ctx: QueryCtx, studentId: Id<"students">) {
@@ -47,10 +48,7 @@ export const getCurrentStudentsPoints = query({
 		const user = await getCurrentUser(ctx);
 		if (!user) return null;
 
-		const student = await ctx.db
-			.query("students")
-			.withIndex("by_userId", (q) => q.eq("userId", user._id))
-			.first();
+		const student = await studentForUser(ctx, user._id);
 
 		if (!student) return null;
 

@@ -18,6 +18,7 @@ import { huginOrigin } from "../../lib/origins";
 import { hashLinkToken } from "../../lib/tokens";
 import { trackedEmail } from "../../lib/trackedEmail";
 import { findProduct } from "../../products/helpers";
+import { internalForUser } from "../../users/organization/helper";
 import { getOrganizerEmails, getOrganizers } from "../queries";
 
 export const eventArgsError = "Arrangementet er avsluttet eller utilgjengelig.";
@@ -67,12 +68,7 @@ export async function senderFor(ctx: QueryCtx, eventId: Id<"events">) {
 		}),
 	);
 	const main = contacts.find((o) => o.role === "hovedansvarlig");
-	const position = main
-		? await ctx.db
-				.query("internals")
-				.withIndex("by_userId", (q) => q.eq("userId", main.userId))
-				.first()
-		: null;
+	const position = main ? await internalForUser(ctx, main.userId) : null;
 	const verifiedDomain = process.env.PLANNING_VERIFIED_SENDER_DOMAIN?.trim().toLowerCase();
 	const canSendAs =
 		main && verifiedDomain && main.email.split("@")[1]?.toLowerCase() === verifiedDomain;

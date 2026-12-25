@@ -19,6 +19,7 @@ import { type MutationCtx, mutation } from "../_generated/server";
 import { adminRoles, internalRoles, requireRole, userHasRole } from "../auth/accessRights";
 import { getCurrentUserOrThrow } from "../auth/currentUser";
 import { startAcceptedAdmissionOnboarding, validateAdmissionOffer } from "../iam/mutations";
+import { studentForUser } from "../users/students/helper";
 import { requireMutableApplication, requireMutablePeriod } from "./access";
 import { readOperation, startDelivery } from "./delivery/workflow";
 import { requireRecipient } from "./internal";
@@ -242,10 +243,7 @@ export const saveApplication = mutation({
 	handler: async (ctx, args) => {
 		const user = await getCurrentUserOrThrow(ctx);
 		const period = await requireOpenApplications(ctx, args.periodId);
-		const student = await ctx.db
-			.query("students")
-			.withIndex("by_userId", (q) => q.eq("userId", user._id))
-			.first();
+		const student = await studentForUser(ctx, user._id);
 		if (!student) throw new ConvexError("Fant ingen studentprofil for brukeren din.");
 		const about = applicationAnswer(args.about);
 		const motivation = applicationAnswer(args.motivation);
