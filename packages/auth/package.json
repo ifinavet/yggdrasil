@@ -24,6 +24,7 @@
 		"./client": "./client.tsx",
 		"./server": "./server.ts",
 		"./convex": "./convex.tsx",
+		"./convex-client": "./convex-client.tsx",
 		"./local": "./local.ts",
 		"./provider": "./provider.tsx",
 		"./telemetry": "./telemetry.ts",

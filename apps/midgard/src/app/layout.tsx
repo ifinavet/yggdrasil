@@ -1,6 +1,7 @@
 import { MIDGARD_LOCAL_URL, MIDGARD_URL } from "@workspace/shared/constants";
 import type { Metadata } from "next";
 import "./globals.css";
+import ConvexClientProvider from "@workspace/auth/convex-client";
 import { PostHogPageView } from "@workspace/auth/telemetry-client";
 import Footer from "@workspace/ui/components/footer";
 import { Toaster } from "@workspace/ui/components/sonner";
@@ -14,7 +15,6 @@ import PendingOfferBanner from "@/components/common/pending-offer-banner";
 import StudentProfileModal from "@/components/common/student-profile-modal";
 import { organizationJsonLd } from "@/lib/structured-data";
 import ClerkProvider from "@/providers/clerk-provider";
-import ConvexClientProvider from "@/providers/convex-clerk-provider";
 
 const deploymentUrl = process.env.VERCEL_URL
 	? `https://${process.env.VERCEL_URL}`
