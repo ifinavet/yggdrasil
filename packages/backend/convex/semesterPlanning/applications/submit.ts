@@ -14,8 +14,7 @@ import { huginOrigin } from "../../lib/origins";
 import { generateLinkToken } from "../../lib/tokens";
 import { transactionalEmail } from "../../lib/transactionalEmail";
 import { rateLimiter } from "../rateLimits";
-import { fetchBrregUnit, RegistryUnavailableError } from "../registry/client";
-import { BLOCKED_MESSAGES, REGISTRY_UNAVAILABLE_MESSAGE } from "../registry/messages";
+import { requireActiveBrregUnit } from "../registry/client";
 import { applicationForm } from "../schema";
 import { parseApplicationForm } from "./confirmation";
 
@@ -104,23 +103,7 @@ export const submit = action({
 			);
 		}
 
-		const now = Date.now();
-		let lookup: Awaited<ReturnType<typeof fetchBrregUnit>>;
-		try {
-			lookup = await fetchBrregUnit(parsed.orgNumber, now);
-		} catch (error) {
-			if (error instanceof RegistryUnavailableError) {
-				throw new ConvexError(REGISTRY_UNAVAILABLE_MESSAGE);
-			}
-			throw error;
-		}
-		if (lookup.status === "not_found") {
-			throw new ConvexError("Fant ikke bedriften i Enhetsregisteret.");
-		}
-		if (lookup.blockedReason) {
-			throw new ConvexError(BLOCKED_MESSAGES[lookup.blockedReason]);
-		}
-
+		const registry = await requireActiveBrregUnit(parsed.orgNumber, Date.now());
 		const token = generateLinkToken();
 		const to = await ctx.runMutation(
 			internal.semesterPlanning.applications.confirmation.savePending,
@@ -128,7 +111,7 @@ export const submit = action({
 				semesterId,
 				form: { ...parsed, productId: form.productId },
 				submissionId,
-				registry: lookup.snapshot,
+				registry,
 				token,
 			},
 		);
