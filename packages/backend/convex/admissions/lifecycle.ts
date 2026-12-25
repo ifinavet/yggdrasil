@@ -45,10 +45,8 @@ export async function beginClose(
 			"Antallet er endret. Last inn siden på nytt, kontroller kandidatene og bekreft på nytt.",
 		);
 	const recipients = await cancellationRecipients(ctx, interviews);
-	if (
-		now < period.retentionAt &&
-		expectedReview !== closeReview(applications, interviews, recipients)
-	)
+	const recipientsConfirmed = expectedReview === closeReview(applications, interviews, recipients);
+	if (now < period.retentionAt && !recipientsConfirmed)
 		throw new ConvexError("Opptaket er endret. Kontroller kandidatene og bekreft på nytt.");
 	const publishing = await activePublishInterviewIds(ctx, period._id, true);
 	await Promise.all(
@@ -61,7 +59,7 @@ export async function beginClose(
 			const revision = interview.revision + 1;
 			await ctx.db.patch(interview._id, { status: "cancelled", revision, publishedAt: undefined });
 			const recipient =
-				interview.publishedAt && interview.startAt > now
+				recipientsConfirmed && interview.publishedAt && interview.startAt > now
 					? recipients.get(interview.applicationId)
 					: undefined;
 			if (interview.publishedAt || interview.calendarEventId || publishing.has(interview._id))
@@ -75,6 +73,7 @@ export async function beginClose(
 					dueAt: now,
 					notifyApplicant: recipient !== undefined,
 					recipient,
+					silent: !recipientsConfirmed,
 				});
 		}),
 	);

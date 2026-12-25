@@ -31,11 +31,13 @@ it("compensates for a late publish after board cancellation and notifies if its 
 		periodId,
 		interviewId,
 		publishedRevision: 1,
+		recipient: "applicant@uio.no",
 	});
 	await t.mutation(internal.admissions.delivery.cancellation.queueStalePublishCleanup, {
 		periodId,
 		interviewId,
 		publishedRevision: 1,
+		recipient: "applicant@uio.no",
 	});
 	const jobs = await t.run((ctx) => allOperations(ctx));
 	expect(jobs).toHaveLength(1);
@@ -46,8 +48,34 @@ it("compensates for a late publish after board cancellation and notifies if its 
 		interviewId,
 		revision: 2,
 		notifyApplicant: true,
+		recipient: "applicant@uio.no",
+		silent: false,
 		state: "inProgress",
 	});
+});
+
+it("stays silent when a late publish is cleaned up after an automatic close", async () => {
+	const { t, periodId, applicationId, interviewId } = await cancelledInterviewFixture();
+	await t.run(async (ctx) => {
+		await ctx.db.insert("admissionDeliveries", {
+			periodId,
+			applicationId,
+			kind: "interview_invite",
+			idempotencyKey: `admission:interview:${interviewId}:1:invite`,
+			emailId: "resend-invite",
+			status: "sent",
+		});
+		await ctx.db.patch(periodId, { status: "closing", retentionAt: Date.now() - 1 });
+	});
+	await t.mutation(internal.admissions.delivery.cancellation.queueStalePublishCleanup, {
+		periodId,
+		interviewId,
+		publishedRevision: 1,
+		recipient: "applicant@uio.no",
+	});
+	const [job] = await t.run((ctx) => allOperations(ctx));
+	expect(job).toMatchObject({ kind: "cancel_interview", notifyApplicant: false, silent: true });
+	expect(job?.recipient).toBeUndefined();
 });
 
 it("does not notify after open-period cancellation when no invite was delivered", async () => {

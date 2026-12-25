@@ -37,6 +37,7 @@ export const operationValidator = v.object({
 	rescheduled: v.optional(v.boolean()),
 	roomChangedOnly: v.optional(v.boolean()),
 	recipient: v.optional(v.string()),
+	silent: v.optional(v.boolean()),
 });
 
 const roundSnapshot = v.object({

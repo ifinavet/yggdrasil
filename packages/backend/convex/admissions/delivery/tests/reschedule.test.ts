@@ -288,6 +288,7 @@ it("moves the calendar event to a new owner when the old owner leaves the interv
 	expect(calendarFor(oldOwner.email).cancelEvent).toHaveBeenCalledWith(
 		"primary",
 		context.interview.calendarEventId,
+		"all",
 	);
 	expect(interview.calendarEventId).not.toBe(context.interview.calendarEventId);
 	expect(interview.calendarOwnerId).toBe(newOwner._id);

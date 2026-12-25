@@ -69,6 +69,7 @@ async function queueLatePublishCleanup(ctx: ActionCtx, claimed: DeliveryContext)
 		periodId: claimed.period._id,
 		interviewId: claimed.interview._id,
 		publishedRevision: claimed.job.revision,
+		recipient: claimed.job.recipient ?? claimed.applicant?.email,
 	});
 }
 
@@ -292,7 +293,7 @@ async function cancelCalendarEvent(ctx: ActionCtx, claimed: DeliveryContext) {
 	)
 		throw new Error("Kalenderhendelsen mangler opptakets eierskapsmetadata; den ble ikke slettet.");
 	if (!(await current(ctx, job))) throw new StaleAdmissionJob();
-	await client.cancelEvent("primary", eventId);
+	await client.cancelEvent("primary", eventId, job.silent ? "none" : "all");
 }
 
 async function cancelInterview(ctx: ActionCtx, claimed: DeliveryContext) {

@@ -146,7 +146,7 @@ export const operationIsCurrent = internalQuery({
 export const holdChangedRecipient = internalMutation({
 	args: { operation: operationValidator, emailKey: v.string() },
 	handler: async (ctx, { operation, emailKey }) => {
-		if (!operation.recipient) return false;
+		if (!operation.recipient && operation.kind !== "cancel_interview") return false;
 		const resources = await currentResources(ctx, operation);
 		if (!resources?.application) return false;
 		const { application, period } = resources;
@@ -169,7 +169,7 @@ export const holdChangedRecipient = internalMutation({
 			: "Kontroller mottakeren og gi søkeren beskjed";
 		await enqueueSystemMessage(ctx, {
 			channel: SYSTEM_ALERTS_CHANNEL,
-			text: `${message} i ${period.title} er ikke sendt på e-post fordi søkerens e-postadresse er endret. <${BIFROST_URL}/admissions|${followUp}>.`,
+			text: `${message} i ${period.title} er ikke sendt på e-post fordi søkerens e-postadresse er endret eller ikke bekreftet. <${BIFROST_URL}/admissions|${followUp}>.`,
 			clientMsgId: `admissions-recipient-changed:${operation.idempotencyKey}`,
 		});
 		return true;

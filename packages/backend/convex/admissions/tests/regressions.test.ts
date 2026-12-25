@@ -468,7 +468,7 @@ it("waits for retention calendar cleanup before queueing the archive job", async
 	const archiveBeforeCancel = await t.run((ctx) => operationByKey(ctx, archiveKey));
 	expect(archiveBeforeCancel).toBeNull();
 	const cancelJob = await t.run((ctx) => firstOperation(ctx, periodId, "cancel_interview"));
-	expect(cancelJob).toMatchObject({ interviewId, state: "inProgress", notifyApplicant: true });
+	expect(cancelJob).toMatchObject({ interviewId, state: "inProgress", notifyApplicant: false });
 	expect(await t.run((ctx) => ctx.db.get(applicationId))).not.toBeNull();
 	if (!cancelJob) throw new Error("Calendar cleanup job was not queued");
 
