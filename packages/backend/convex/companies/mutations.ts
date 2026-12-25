@@ -136,7 +136,7 @@ async function syncSponsorInvoices(
 		const application = await findApplicationForEvent(ctx, event._id);
 		if (application?.status !== "confirmed") continue;
 		await syncEventInvoice(ctx, application, companyId, event.eventStart, {
-			keepManualCancellation: true,
+			keepCancelled: "manual",
 		});
 	}
 	if (!events.isDone) {
@@ -180,7 +180,7 @@ export const confirmSponsorStart = mutation({
 			throw new ConvexError("Startdatoen er allerede bekreftet eller er for sen.");
 		}
 		await ctx.db.patch(companyId, { sponsorPeriods });
-		await syncSponsorInvoices(ctx, companyId, from);
+		await syncSponsorInvoices(ctx, companyId, 0);
 		return null;
 	},
 });

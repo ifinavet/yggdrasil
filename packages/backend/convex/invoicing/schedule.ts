@@ -18,11 +18,13 @@ export function invoiceFor(
 		.unique();
 }
 
+type ScheduleOptions = { keepCancelled: "manual" | "all" };
+
 export async function scheduleInvoice(
 	ctx: MutationCtx,
 	source: InvoiceSource,
 	serviceAt: number,
-	options?: { keepManualCancellation: boolean },
+	options?: ScheduleOptions,
 ): Promise<void> {
 	const existing = await invoiceFor(ctx, source);
 	if (!existing) {
@@ -35,11 +37,10 @@ export async function scheduleInvoice(
 		return;
 	}
 	if (existing.status === "sent") return;
-	if (
-		options?.keepManualCancellation &&
-		existing.status === "cancelled" &&
-		!existing.cancelledForSponsor
-	) {
+	const keepCancelled =
+		options?.keepCancelled === "all" ||
+		(options?.keepCancelled === "manual" && !existing.cancelledForSponsor);
+	if (existing.status === "cancelled" && keepCancelled) {
 		await ctx.db.patch(existing._id, { serviceAt });
 		return;
 	}
@@ -50,15 +51,20 @@ export async function scheduleInvoice(
 	});
 }
 
-export async function cancelInvoice(
+export async function cancelInvoice(ctx: MutationCtx, source: InvoiceSource): Promise<void> {
+	const existing = await invoiceFor(ctx, source);
+	if (existing?.status === "pending") await ctx.db.patch(existing._id, { status: "cancelled" });
+}
+
+export async function exemptInvoice(
 	ctx: MutationCtx,
 	source: InvoiceSource,
-	reason?: "sponsor",
+	serviceAt: number,
 ): Promise<void> {
 	const existing = await invoiceFor(ctx, source);
-	if (existing?.status === "pending")
-		await ctx.db.patch(existing._id, {
-			status: "cancelled",
-			cancelledForSponsor: reason === "sponsor" || undefined,
-		});
+	if (!existing || existing.status === "sent") return;
+	await ctx.db.patch(existing._id, {
+		serviceAt,
+		...(existing.status === "pending" && { status: "cancelled", cancelledForSponsor: true }),
+	});
 }

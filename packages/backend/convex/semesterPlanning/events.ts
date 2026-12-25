@@ -10,7 +10,7 @@ import { sponsorStatus } from "../companies/sponsorship";
 import { insertEventWithOrganizers, setEventOrganizers } from "../events/helper";
 import { patchEventTrackingChanges } from "../events/history";
 import { syncFeedbackCampaign } from "../feedback/delivery/campaigns";
-import { cancelInvoice, invoiceFor, scheduleInvoice } from "../invoicing/schedule";
+import { cancelInvoice, exemptInvoice, scheduleInvoice } from "../invoicing/schedule";
 import { findProduct } from "../products/helpers";
 import { toProductSnapshot } from "../products/sales";
 import { type Actor, logApplicationActivity, requireAssignableDate } from "./applicationLifecycle";
@@ -41,20 +41,20 @@ export async function syncEventInvoice(
 	application: Doc<"companyApplications">,
 	hostingCompany: Id<"companies">,
 	eventStart: number,
-	options?: { keepManualCancellation: boolean },
+	options?: { keepCancelled: "manual" },
 ): Promise<void> {
 	const source = invoiceSource(application);
-	const company = await ctx.db.get(hostingCompany);
-	const status = sponsorStatus(company, eventStart);
+	const status = sponsorStatus(await ctx.db.get(hostingCompany), eventStart);
 	if (status === "exempt") {
-		await cancelInvoice(ctx, source, "sponsor");
+		await exemptInvoice(ctx, source, eventStart);
 		return;
 	}
-	if (company?.mainSponsor || status === "reconcile") {
-		const invoice = await invoiceFor(ctx, source);
-		if (invoice?.status !== "pending") return;
-	}
-	await scheduleInvoice(ctx, source, eventStart, options);
+	await scheduleInvoice(
+		ctx,
+		source,
+		eventStart,
+		status === "reconcile" ? { keepCancelled: "all" } : options,
+	);
 }
 
 /** Well above how many members Navet has; keeps the reads bounded. */
@@ -399,7 +399,7 @@ export async function syncApplicationWithEvent(
 		previous.eventStart !== event.eventStart
 	) {
 		await syncEventInvoice(ctx, application, event.hostingCompany, event.eventStart, {
-			keepManualCancellation: true,
+			keepCancelled: "manual",
 		});
 	}
 

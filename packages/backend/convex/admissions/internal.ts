@@ -1,6 +1,6 @@
 import { awaitingInterview, defaultOfferDeadline } from "@workspace/shared/admissions";
 import { BIFROST_URL } from "@workspace/shared/constants";
-import { admissionsChannelNames, SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
+import { admissionsChannelAliases, SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -67,8 +67,8 @@ function exhaustedResource(
 	if (job.kind === "send_decision" || job.kind === "remind_3d" || job.kind === "remind_1d")
 		return `E-post ${job.idempotencyKey}`;
 	if (!period) return `Slack-kanal eid av admissions:${job.periodId}`;
-	const { name, fallbackName } = admissionsChannelNames(period.applicationStartAt, period._id);
-	return `Slack-kanal ${name} eller ${fallbackName}, eier admissions:${period._id}`;
+	const names = admissionsChannelAliases(period.applicationStartAt, period._id);
+	return `Slack-kanal ${names.join(" eller ")}, eier admissions:${period._id}`;
 }
 
 function matchesRecipient(user: Doc<"users"> | null, recipient: string | undefined) {

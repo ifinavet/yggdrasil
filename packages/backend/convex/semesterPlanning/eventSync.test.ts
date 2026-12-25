@@ -17,7 +17,7 @@ import {
 	type TestBackend,
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
-import type { Id } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import { cancelInvoice, invoiceFor, scheduleInvoice } from "../invoicing/schedule";
 
 // An application with an event is one booking: the plan and the event editor change the same
@@ -25,6 +25,7 @@ import { cancelInvoice, invoiceFor, scheduleInvoice } from "../invoicing/schedul
 
 // Tuesday 9 February 2027, 16:15 in Oslo.
 const FEB_9 = Date.parse("2027-02-09T15:15:00Z");
+const FEB_11 = Date.parse("2027-02-11T15:15:00Z");
 
 async function bookedSetup() {
 	const { t, companyId } = await setup();
@@ -153,6 +154,8 @@ async function invoicedSetup() {
 		...booked,
 		lookup: () => t.run((ctx) => invoiceFor(ctx, source)),
 		cancelManually: () => t.run((ctx) => cancelInvoice(ctx, source)),
+		setPeriods: (mainSponsor: boolean, sponsorPeriods: Doc<"companies">["sponsorPeriods"]) =>
+			t.run((ctx) => ctx.db.patch(companyId, { mainSponsor, sponsorPeriods })),
 		setSponsor: (mainSponsor: boolean) =>
 			t.run((ctx) =>
 				ctx.db.patch(companyId, {
@@ -196,6 +199,41 @@ describe("syncApplicationWithEvent", () => {
 		vi.setSystemTime(FEB_9 + 24 * HOUR);
 		await save(FEB_9);
 		expect(await lookup()).toMatchObject({ status: "cancelled", cancelledForSponsor: true });
+	});
+
+	it.each(["pending", "cancelled"] as const)(
+		"keeps a %s invoice exempt with the new date when a former sponsor's event moves",
+		async (before) => {
+			const { save, lookup, cancelManually, setPeriods } = await invoicedSetup();
+			await setPeriods(false, [
+				{ from: Date.parse("2027-02-01T00:00:00Z"), until: Date.parse("2027-02-12T00:00:00Z") },
+			]);
+			if (before === "cancelled") await cancelManually();
+			else await save(FEB_9 + HOUR);
+			await save(FEB_11);
+			const invoice = await lookup();
+			expect(invoice).toMatchObject({ status: "cancelled", serviceAt: FEB_11 });
+			expect(invoice?.cancelledForSponsor).toBe(before === "pending" || undefined);
+		},
+	);
+
+	it("invoices the current sponsor's event once it moves to before the sponsorship", async () => {
+		const { save, lookup, setPeriods } = await invoicedSetup();
+		await setPeriods(true, [{ from: Date.parse("2027-02-10T00:00:00Z") }]);
+		await save(FEB_11);
+		expect(await lookup()).toMatchObject({ status: "cancelled", cancelledForSponsor: true });
+		await save(FEB_9);
+		const invoice = await lookup();
+		expect(invoice).toMatchObject({ status: "pending", serviceAt: FEB_9 });
+		expect(invoice?.cancelledForSponsor).toBeUndefined();
+	});
+
+	it("keeps a cancelled invoice cancelled while the sponsor's start is unknown", async () => {
+		const { save, lookup, cancelManually, setPeriods } = await invoicedSetup();
+		await cancelManually();
+		await setPeriods(true, [{ from: Date.parse("2027-02-20T00:00:00Z"), startUnknown: true }]);
+		await save(FEB_11);
+		expect(await lookup()).toMatchObject({ status: "cancelled", serviceAt: FEB_11 });
 	});
 
 	it("keeps a manual cancellation when the time or the host changes the same day", async () => {

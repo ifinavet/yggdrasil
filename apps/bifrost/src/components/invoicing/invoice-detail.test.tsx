@@ -38,6 +38,18 @@ describe("InvoiceDetail", () => {
 		expect(cancelled).toContain("Avbrutt");
 	});
 
+	it("offers the start date for a cancelled invoice that may already be sent", () => {
+		const html = render("cancelled", {
+			kind: "reconcile",
+			error: "Startdatoen for hovedsponsoravtalen er ikke bekreftet.",
+			company: { _id: "company", name: "Solvik AS" },
+		});
+		expect(html).toContain("skal ikke faktureres");
+		expect(html).toContain("velg først datoen Solvik AS ble hovedsponsor");
+		expect(html).toContain("Velg startdato");
+		expect(html).not.toContain("Avbryt faktura");
+	});
+
 	it("offers the start date and no way to mark as sent while the invoice is held", () => {
 		const html = render("pending", {
 			kind: "reconcile",

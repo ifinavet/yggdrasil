@@ -360,6 +360,47 @@ describe("updateMainSponsor", () => {
 			expect((await lookup()).status).toBe("sent");
 		});
 
+		it.each(["missing", "exempt"] as const)(
+			"bills an event before the confirmed start when its invoice was %s",
+			async (before) => {
+				const { t, companyId, applicationId, admin, args, lookup } = await legacySetup();
+				const source = { kind: "companyApplication", applicationId } as const;
+				if (before === "missing") await t.run((ctx) => ctx.db.delete(args.invoiceId));
+				else {
+					await t.run(async (ctx) => {
+						const application = await ctx.db.get(applicationId);
+						if (!application) throw new Error("Expected application");
+						await syncEventInvoice(ctx, application, companyId, Date.parse("2027-02-09T15:15:00Z"));
+					});
+					expect(await lookup()).toMatchObject({ status: "cancelled", cancelledForSponsor: true });
+				}
+				vi.setSystemTime(AFTER_START);
+				await admin.mutation(confirm, { companyId, startDate: "2027-02-10", basis });
+				await t.finishAllScheduledFunctions(vi.runAllTimers);
+				const invoice = await t.run((ctx) => invoiceFor(ctx, source));
+				expect(invoice).toMatchObject({ status: "pending" });
+				expect(invoice?.cancelledForSponsor).toBeUndefined();
+			},
+		);
+
+		it("shows a blocked invoice when a past event is first recorded", async () => {
+			const { t, applicationId, companyId, admin, args } = await legacySetup();
+			await t.run((ctx) => ctx.db.delete(args.invoiceId));
+			vi.setSystemTime(AFTER_START);
+			await t.run(async (ctx) => {
+				const application = await ctx.db.get(applicationId);
+				if (!application) throw new Error("Expected application");
+				await syncEventInvoice(ctx, application, companyId, AFTER_START.getTime() - 86_400_000);
+			});
+			const invoice = await t.run((ctx) =>
+				invoiceFor(ctx, { kind: "companyApplication", applicationId }),
+			);
+			if (!invoice) throw new Error("Expected invoice");
+			await expect(
+				admin.mutation(api.invoicing.admin.markSent, { invoiceId: invoice._id }),
+			).rejects.toThrow("Startdatoen for hovedsponsoravtalen er ikke bekreftet.");
+		});
+
 		it("keeps the invoice blocked when the company is deleted before it is settled", async () => {
 			const { t, companyId, applicationId, admin, args, lookup } = await legacySetup();
 			vi.setSystemTime(AFTER_START);

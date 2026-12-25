@@ -125,6 +125,9 @@ function InvoiceFields({ preview }: Readonly<{ preview: ReadyPreview }>) {
 	);
 }
 
+const START_DATE_CONSEQUENCE =
+	"Arrangementer fra og med den dagen blir ikke fakturert, og datoen kan ikke endres etterpå.";
+
 function InvoiceGuidance({
 	invoice,
 	preview,
@@ -149,14 +152,16 @@ function InvoiceGuidance({
 				{preview.kind === "ready" &&
 					delivered &&
 					" Er fakturaen allerede sendt i Fiken, marker den som sendt her."}
+				{preview.kind === "reconcile" &&
+					` Er fakturaen allerede sendt i Fiken, velg først datoen ${preview.company.name} ble hovedsponsor. ${START_DATE_CONSEQUENCE}`}
 			</Callout>
 		);
 	}
 	if (preview.kind === "reconcile") {
 		return (
 			<Callout tone="danger">
-				{preview.error} Velg datoen {preview.company.name} ble hovedsponsor. Arrangementer fra og
-				med den dagen blir ikke fakturert, og datoen kan ikke endres etterpå.
+				{preview.error} Velg datoen {preview.company.name} ble hovedsponsor.{" "}
+				{START_DATE_CONSEQUENCE}
 			</Callout>
 		);
 	}
@@ -214,14 +219,10 @@ export function InvoiceDetail({ id }: Readonly<{ id: Id<"invoices"> }>) {
 			<div className="max-w-5xl space-y-5">
 				<InvoiceGuidance invoice={invoice} preview={preview} delivered={delivered} />
 				{ready && <InvoiceFields preview={preview} />}
-				{invoice.status === "pending" && (
-					<div className="flex flex-wrap gap-2 pt-2">
-						{preview.kind === "reconcile" && (
-							<ConfirmSponsorStart companyId={preview.company._id} />
-						)}
-						<CancelInvoiceButton invoiceId={invoice._id} />
-					</div>
-				)}
+				<div className="flex flex-wrap gap-2 pt-2 empty:hidden">
+					{preview.kind === "reconcile" && <ConfirmSponsorStart companyId={preview.company._id} />}
+					{invoice.status === "pending" && <CancelInvoiceButton invoiceId={invoice._id} />}
+				</div>
 			</div>
 		</>
 	);
