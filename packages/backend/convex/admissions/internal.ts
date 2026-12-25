@@ -1,4 +1,4 @@
-import { admissionsChannelNames, SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
+import { admissionsChannelAliases, SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -52,8 +52,8 @@ function exhaustedResource(
 	if (job.kind === "send_decision" || job.kind === "remind_3d" || job.kind === "remind_1d")
 		return `Email delivery ${job.idempotencyKey}`;
 	if (!period) return `Slack channel owned by admissions:${job.periodId}`;
-	const { name, fallbackName } = admissionsChannelNames(period.applicationStartAt, period._id);
-	return `Slack channel ${name} or ${fallbackName}, owner admissions:${period._id}`;
+	const names = admissionsChannelAliases(period.applicationStartAt, period._id);
+	return `Slack channel ${names.join(" or ")}, owner admissions:${period._id}`;
 }
 
 export const deliveryContext = internalQuery({

@@ -83,6 +83,24 @@ it("alerts #system and purges expired data after cleanup exhausts its retries", 
 	expect(alerts[0]?.text).not.toContain("Slack unavailable");
 });
 
+it("names the channels from before and after the July rename when cleanup fails", async () => {
+	const { t, periodId } = await recoveryFixture();
+	await t.run(async (ctx) => {
+		await ctx.db.patch(periodId, {
+			status: "closing",
+			applicationStartAt: Date.parse("2026-07-15T00:00:00Z"),
+		});
+		await stageOperation(ctx, {
+			...operationFixture(periodId, "archive-july", "inProgress", Date.now()),
+		});
+	});
+	await finishOperation(t, "archive-july", "Slack unavailable");
+	const alerts = await t.run((ctx) => ctx.db.query("slackSystemDeliveries").collect());
+	expect(alerts[0]?.text).toContain(
+		`v26-opptak or v26-opptak-${periodId} or h26-opptak or h26-opptak-${periodId}`,
+	);
+});
+
 it("alerts before closing when the declined-offer notice exhausts retries", async () => {
 	const { t, periodId } = await recoveryFixture();
 	const applicant = await insertUser(t, "applicant@uio.no");
