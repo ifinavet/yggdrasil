@@ -145,6 +145,7 @@ import type * as lib_emailDelivery from "../lib/emailDelivery.js";
 import type * as lib_origins from "../lib/origins.js";
 import type * as lib_tokens from "../lib/tokens.js";
 import type * as lib_trackedEmail from "../lib/trackedEmail.js";
+import type * as lib_transactionalEmail from "../lib/transactionalEmail.js";
 import type * as lib_validators from "../lib/validators.js";
 import type * as lib_workflow from "../lib/workflow.js";
 import type * as migrations from "../migrations.js";
@@ -345,6 +346,7 @@ declare const fullApi: ApiFromModules<{
   "lib/origins": typeof lib_origins;
   "lib/tokens": typeof lib_tokens;
   "lib/trackedEmail": typeof lib_trackedEmail;
+  "lib/transactionalEmail": typeof lib_transactionalEmail;
   "lib/validators": typeof lib_validators;
   "lib/workflow": typeof lib_workflow;
   migrations: typeof migrations;

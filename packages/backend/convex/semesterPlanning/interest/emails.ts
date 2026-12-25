@@ -10,8 +10,8 @@ import { v } from "convex/values";
 import { internal } from "../../_generated/api";
 import { internalAction } from "../../_generated/server";
 import { isLocalDevelopment } from "../../auth/local";
-import { orderResend } from "../../jobListingOrders/emails";
 import { huginOrigin } from "../../lib/origins";
+import { transactionalEmail } from "../../lib/transactionalEmail";
 
 /** Tells Navet that a company wants to know when applications open. A reply goes to the company. */
 export const sendInterestEmail = internalAction({
@@ -24,7 +24,7 @@ export const sendInterestEmail = internalAction({
 		}
 
 		const html = await render(CompanyInterestEmail({ companyName, email }));
-		await orderResend.sendEmail(ctx, {
+		await transactionalEmail.sendEmail(ctx, {
 			from: `Navet <${INFO_EMAIL}>`,
 			replyTo: [email],
 			to: COMPANY_CONTACT_EMAIL,

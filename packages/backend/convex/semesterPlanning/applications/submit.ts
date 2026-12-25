@@ -10,9 +10,9 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import { type ActionCtx, action } from "../../_generated/server";
 import { isLocalDevelopment } from "../../auth/local";
-import { orderResend } from "../../jobListingOrders/emails";
 import { huginOrigin } from "../../lib/origins";
 import { generateLinkToken } from "../../lib/tokens";
+import { transactionalEmail } from "../../lib/transactionalEmail";
 import { rateLimiter } from "../rateLimits";
 import { fetchBrregUnit, RegistryUnavailableError } from "../registry/client";
 import { BLOCKED_MESSAGES, REGISTRY_UNAVAILABLE_MESSAGE } from "../registry/messages";
@@ -51,7 +51,7 @@ async function sendConfirmationEmail(
 		return;
 	}
 	const html = await render(CompanyApplicationConfirmEmail({ subject, paragraphs, url }));
-	await orderResend.sendEmail(ctx, {
+	await transactionalEmail.sendEmail(ctx, {
 		from: `Navet <${INFO_EMAIL}>`,
 		replyTo: [COMPANY_CONTACT_EMAIL],
 		to: email,
