@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { fromBase64, toVariableName } from "../utils";
 
 export const reportAccessDeniedMessage = "Du må være intern for å se rapporten.";
 
@@ -24,6 +25,31 @@ export interface ReportTextAnswer {
 	visible: boolean;
 }
 export type RegistrantStatistics = Record<string, Record<string, Record<string, number>>>;
+
+function sum(counts: number[]): number {
+	return counts.reduce((total, count) => total + count, 0);
+}
+
+export function registrantTotals(registrants: RegistrantStatistics) {
+	const byProgram = new Map<string, number>();
+	const degreeTotals = Object.entries(registrants).map(([name, programs]) => {
+		const degree = name.toLowerCase();
+		let num = 0;
+		for (const [program, years] of Object.entries(programs)) {
+			const count = sum(Object.values(years));
+			num += count;
+			byProgram.set(program, (byProgram.get(program) ?? 0) + count);
+		}
+		return { degree, num, fill: `var(--color-${degree})` };
+	});
+	const programTotals = [...byProgram]
+		.map(([encodedProgram, num]) => {
+			const program = toVariableName(fromBase64(encodedProgram));
+			return { program, num, fill: `var(--color-${program})` };
+		})
+		.sort((a, b) => b.num - a.num);
+	return { degreeTotals, programTotals };
+}
 
 export interface FeedbackReport {
 	registrants?: RegistrantStatistics;
