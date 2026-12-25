@@ -9,6 +9,7 @@ import {
 } from "@workspace/ui/components/card";
 import { ArrowLeft, FileQuestion, Home, Mail, Search } from "lucide-react";
 import Link from "next/link";
+import ClosingQuote from "@/components/common/closing-quote";
 
 export default function NotFound() {
 	return (
@@ -72,6 +73,7 @@ export default function NotFound() {
 						</div>
 					</CardContent>
 				</Card>
+				<ClosingQuote />
 			</div>
 		</div>
 	);
