@@ -11,6 +11,7 @@ import {
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
 import { invoiceFor } from "../invoicing/schedule";
+import { syncEventInvoice } from "./events";
 
 async function confirmedApplicationSetup({ mainSponsor }: { mainSponsor: boolean }) {
 	const { t, companyId } = await setup();
@@ -322,6 +323,28 @@ describe("updateMainSponsor", () => {
 			await t.finishAllScheduledFunctions(vi.runAllTimers);
 			await admin.mutation(api.invoicing.admin.markSent, args);
 			expect((await lookup()).status).toBe("sent");
+		});
+
+		it("keeps the invoice blocked when the company is deleted before it is settled", async () => {
+			const { t, companyId, applicationId, admin, args, lookup } = await legacySetup();
+			vi.setSystemTime(AFTER_START);
+			await admin.mutation(update, { companyId });
+			await admin.mutation(api.companies.mutations.remove, { id: companyId });
+			await t.finishAllScheduledFunctions(vi.runAllTimers);
+			expect((await admin.query(api.invoicing.admin.get, args))?.preview).toEqual({
+				kind: "fail",
+				error: "Fant ikke bedriften som holdt arrangementet.",
+			});
+			await expect(admin.mutation(api.invoicing.admin.markSent, args)).rejects.toThrow();
+			expect((await lookup()).status).toBe("pending");
+
+			await admin.mutation(api.invoicing.admin.cancel, args);
+			await t.run(async (ctx) => {
+				const application = await ctx.db.get(applicationId);
+				if (!application) throw new Error("Expected application");
+				await syncEventInvoice(ctx, application, companyId, AFTER_START.getTime());
+			});
+			expect((await lookup()).status).toBe("cancelled");
 		});
 	});
 

@@ -45,7 +45,7 @@ export async function syncEventInvoice(
 ): Promise<void> {
 	const source = invoiceSource(application);
 	const company = await ctx.db.get(hostingCompany);
-	const status = company ? sponsorStatus(company, eventStart) : "billable";
+	const status = sponsorStatus(company, eventStart);
 	if (status === "exempt") {
 		await cancelInvoice(ctx, source, "sponsor");
 		return;

@@ -12,7 +12,8 @@ function periodsAt({ mainSponsor, sponsorPeriods = [] }: Sponsorship, now: numbe
 	return sponsorPeriods;
 }
 
-export function sponsorStatus(company: Sponsorship, eventStart: number): SponsorStatus {
+export function sponsorStatus(company: Sponsorship | null, eventStart: number): SponsorStatus {
+	if (!company) return "reconcile";
 	const periods: SponsorPeriod[] = periodsAt(company, Date.now());
 	if (
 		periods.some(
