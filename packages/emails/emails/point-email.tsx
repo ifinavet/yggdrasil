@@ -1,19 +1,7 @@
-import { EVENT_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
-import { MIDGARD_URL } from "@workspace/shared/constants/urls";
-import {
-	Container,
-	Font,
-	Head,
-	Heading,
-	Html,
-	Img,
-	Preview,
-	pixelBasedPreset,
-	Section,
-	Tailwind,
-	Text,
-} from "react-email";
-import { BRAND_PRIMARY_COLOR, NAVET_LOGO_URL } from "../constants.js";
+import { Heading, Section, Text } from "react-email";
+import { MistakeContactText } from "../components/mistake-contact-text.js";
+import { PointsProfileSection } from "../components/points-profile-section.js";
+import { TailwindEmailLayout } from "../components/tailwind-email-layout.js";
 
 export default function PointsEmail({
 	severity,
@@ -22,56 +10,23 @@ export default function PointsEmail({
 	const pointsPlural = severity === 1 ? "prikk" : "prikker";
 
 	return (
-		<Html lang="no">
-			<Head>
-				<Font fontFamily="Helvetica" fallbackFontFamily="sans-serif" />
-			</Head>
+		<TailwindEmailLayout
+			preview={`Du har fått ${severity} ${pointsPlural}.`}
+			containerClassName="h-screen max-h-[200px]"
+		>
+			<Heading as="h1" className="text-primary dark:text-primary-light">
+				Du har fått {severity} {pointsPlural}
+			</Heading>
 
-			<Preview>{`Du har fått ${severity} ${pointsPlural}.`}</Preview>
+			<Text className="text-lg">Årsak til hvorfor du har fått {pointsPlural}:</Text>
 
-			<Tailwind
-				config={{
-					presets: [pixelBasedPreset],
-					theme: {
-						extend: {
-							colors: {
-								primary: BRAND_PRIMARY_COLOR,
-							},
-						},
-					},
-				}}
-			>
-				<Container className="mx-auto my-auto h-screen max-h-[200px] w-full max-w-[600px] px-4 py-8">
-					<Img src={NAVET_LOGO_URL} alt="Navet Logo" height="50px" className="pb-4" />
+			<Section className="min-h-[100px] rounded-lg bg-gray-200 px-6 py-4">
+				<Text className="text-pretty text-center text-gray-900 text-lg">{reason}</Text>
+			</Section>
 
-					<Heading as="h1" className="text-primary dark:text-primary-light">
-						Du har fått {severity} {pointsPlural}
-					</Heading>
+			<PointsProfileSection />
 
-					<Text className="text-lg">Årsak til hvorfor du har fått {pointsPlural}:</Text>
-
-					<Section className="min-h-[100px] rounded-lg bg-gray-200 px-6 py-4">
-						<Text className="text-pretty text-center text-gray-900 text-lg">{reason}</Text>
-					</Section>
-
-					<Section>
-						<Text className="text-gray-800">
-							Du kan se dine prikkene på{" "}
-							<a
-								href={`${MIDGARD_URL}/profile`}
-								className="text-primary underline dark:text-primary-light"
-							>
-								din side.
-							</a>
-						</Text>
-					</Section>
-
-					<Text className="py-4 text-gray-700 text-sm">
-						Dersom du mener at dette er en feil kan du svare på eposten, eller sende en epost til{" "}
-						<a href={`mailto:${EVENT_CONTACT_EMAIL}`}>{EVENT_CONTACT_EMAIL}</a>
-					</Text>
-				</Container>
-			</Tailwind>
-		</Html>
+			<MistakeContactText />
+		</TailwindEmailLayout>
 	);
 }
