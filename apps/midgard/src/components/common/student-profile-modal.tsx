@@ -18,6 +18,7 @@ import {
 	DialogTitle,
 } from "@workspace/ui/components/dialog";
 import { FieldSet } from "@workspace/ui/components/field";
+import { useAppForm } from "@workspace/ui/components/form";
 import { useMutation, useQuery } from "convex/react";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -28,7 +29,6 @@ import {
 	type StudyValues,
 	studySchema,
 } from "@/components/profile/study-fields";
-import { useAppForm } from "@/lib/form";
 
 export default function StudentProfileModal() {
 	return (
