@@ -6,7 +6,7 @@ import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { internalRoles, userHasRole } from "../auth/accessRights";
-import { isSponsorExempt } from "../companies/sponsorship";
+import { sponsorStatus } from "../companies/sponsorship";
 import { insertEventWithOrganizers, setEventOrganizers } from "../events/helper";
 import { patchEventTrackingChanges } from "../events/history";
 import { syncFeedbackCampaign } from "../feedback/delivery/campaigns";
@@ -45,11 +45,15 @@ export async function syncEventInvoice(
 ): Promise<void> {
 	const source = invoiceSource(application);
 	const company = await ctx.db.get(hostingCompany);
-	if (company && isSponsorExempt(company, eventStart)) {
+	const status = company ? sponsorStatus(company, eventStart) : "billable";
+	if (status === "exempt") {
 		await cancelInvoice(ctx, source, "sponsor");
 		return;
 	}
-	if (company?.mainSponsor && (await invoiceFor(ctx, source))?.status !== "pending") return;
+	if (company?.mainSponsor || status === "reconcile") {
+		const invoice = await invoiceFor(ctx, source);
+		if (invoice?.status !== "pending") return;
+	}
 	await scheduleInvoice(ctx, source, eventStart, options);
 }
 

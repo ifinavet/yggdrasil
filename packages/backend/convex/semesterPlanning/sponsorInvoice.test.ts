@@ -238,6 +238,93 @@ describe("updateMainSponsor", () => {
 		});
 	});
 
+	describe("when the sponsor was active before periods were recorded", () => {
+		const update = api.companies.mutations.updateMainSponsor;
+		const confirm = api.companies.mutations.confirmSponsorStart;
+		const AFTER_START = new Date("2027-02-10T00:00:00Z");
+
+		async function legacySetup() {
+			vi.setSystemTime(new Date("2027-01-02T00:00:00Z"));
+			const fixture = await confirmedApplicationSetup({ mainSponsor: false });
+			const { t, companyId, applicationId, editor, admin } = fixture;
+			await editor.mutation(createEvent, { applicationId });
+			for (let i = 0; i < 50; i++) await insertEvent(t, companyId);
+			await t.run((ctx) => ctx.db.patch(companyId, { mainSponsor: true }));
+			const lookup = async () => {
+				const invoice = await t.run((ctx) =>
+					invoiceFor(ctx, { kind: "companyApplication", applicationId }),
+				);
+				if (!invoice) throw new Error("Expected invoice");
+				return invoice;
+			};
+			const args = { invoiceId: (await lookup())._id };
+			const expectHeld = async () => {
+				expect((await lookup()).status).toBe("pending");
+				expect(await admin.query(api.invoicing.admin.get, args)).toMatchObject({
+					invoice: { issue: "Startdatoen for hovedsponsoravtalen er ikke bekreftet." },
+					preview: { kind: "reconcile", company: { _id: companyId } },
+				});
+				await expect(admin.mutation(api.invoicing.admin.markSent, args)).rejects.toThrow(
+					"Startdatoen for hovedsponsoravtalen er ikke bekreftet.",
+				);
+			};
+			return { ...fixture, args, lookup, expectHeld };
+		}
+		beforeEach(() => {
+			vi.useFakeTimers();
+		});
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		it("holds an invoice for an event that started before the sponsor was saved", async () => {
+			const { t, companyId, editor, admin, lookup, expectHeld } = await legacySetup();
+			vi.setSystemTime(AFTER_START);
+			await expectHeld();
+			await admin.mutation(update, { companyId });
+			await t.finishAllScheduledFunctions(vi.runAllTimers);
+			await expectHeld();
+
+			await expect(
+				editor.mutation(confirm, { companyId, startDate: "2026-08-01" }),
+			).rejects.toThrow();
+			for (const startDate of ["2027-02-30", "2027-02-11"]) {
+				await expect(admin.mutation(confirm, { companyId, startDate })).rejects.toThrow();
+			}
+			await expectHeld();
+			await admin.mutation(confirm, { companyId, startDate: "2027-02-09" });
+			await t.finishAllScheduledFunctions(vi.runAllTimers);
+			expect(await lookup()).toMatchObject({ status: "cancelled", cancelledForSponsor: true });
+			await expect(admin.mutation(confirm, { companyId, startDate: "2027-02-08" })).rejects.toThrow(
+				"allerede bekreftet",
+			);
+		});
+
+		it("keeps holding it when the sponsor changes while pages are waiting", async () => {
+			const { t, companyId, admin, lookup, expectHeld } = await legacySetup();
+			vi.setSystemTime(AFTER_START);
+			await admin.mutation(update, { companyId });
+			const nextCompanyId = await insertNextSponsor(t, companyId);
+			await admin.mutation(update, { companyId: nextCompanyId });
+			await expectHeld();
+			await t.finishAllScheduledFunctions(vi.runAllTimers);
+			await expectHeld();
+			await admin.mutation(confirm, { companyId, startDate: "2026-08-01" });
+			await t.finishAllScheduledFunctions(vi.runAllTimers);
+			expect(await lookup()).toMatchObject({ status: "cancelled", cancelledForSponsor: true });
+		});
+
+		it("releases the invoice when the confirmed start is after the event", async () => {
+			const { t, companyId, admin, args, lookup, expectHeld } = await legacySetup();
+			vi.setSystemTime(AFTER_START);
+			await expectHeld();
+			await admin.mutation(confirm, { companyId, startDate: "2027-02-10" });
+			await t.finishAllScheduledFunctions(vi.runAllTimers);
+			await admin.mutation(api.invoicing.admin.markSent, args);
+			expect((await lookup()).status).toBe("sent");
+		});
+	});
+
 	it("cancels leftover pending invoices when the current sponsor is saved again", async ({
 		onTestFinished,
 	}) => {

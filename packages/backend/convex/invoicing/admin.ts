@@ -23,6 +23,11 @@ const invoicePreview = v.union(
 	v.object({ kind: v.literal("ready"), details: invoiceDetails, serviceAt: v.number() }),
 	v.object({ kind: v.literal("cancel") }),
 	v.object({ kind: v.literal("fail"), error: v.string() }),
+	v.object({
+		kind: v.literal("reconcile"),
+		error: v.string(),
+		company: v.object({ _id: v.id("companies"), name: v.string() }),
+	}),
 );
 
 async function getCompanyName(ctx: QueryCtx, invoice: Doc<"invoices">): Promise<string> {
@@ -36,7 +41,7 @@ async function getCompanyName(ctx: QueryCtx, invoice: Doc<"invoices">): Promise<
 
 async function summarize(ctx: QueryCtx, invoice: Doc<"invoices">, preview: InvoiceResolution) {
 	let issue: string | undefined;
-	if (preview.kind === "fail") issue = preview.error;
+	if (preview.kind === "fail" || preview.kind === "reconcile") issue = preview.error;
 	else if (preview.kind === "cancel" && invoice.status === "pending") {
 		issue = "Grunnlaget er ikke lenger aktivt.";
 	}
@@ -105,6 +110,7 @@ export const markSent = mutation({
 		if (!invoice || invoice.status === "sent")
 			throw new ConvexError("Fakturaen er ikke klar til merking.");
 		const preview = await resolveInvoice(ctx, invoice);
+		if (preview.kind === "reconcile") throw new ConvexError(preview.error);
 		if (preview.kind !== "ready") throw new ConvexError("Fakturagrunnlaget må være komplett.");
 		if (preview.serviceAt > Date.now()) {
 			throw new ConvexError("Leveransen må være fullført før fakturaen kan merkes som sendt.");

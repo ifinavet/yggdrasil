@@ -11,6 +11,7 @@ import type { FunctionReturnType } from "convex/server";
 import { Copy, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { CancelInvoiceButton } from "./cancel-invoice-button";
+import { ConfirmSponsorStart } from "./confirm-sponsor-start";
 import { formatInvoiceDate, KIND_LABELS } from "./invoice-labels";
 import { InvoiceStatusBadge } from "./invoice-status-badge";
 import { InvoicingBreadcrumb } from "./invoicing-breadcrumb";
@@ -151,6 +152,14 @@ function InvoiceGuidance({
 			</Callout>
 		);
 	}
+	if (preview.kind === "reconcile") {
+		return (
+			<Callout tone="danger">
+				{preview.error} Velg datoen {preview.company.name} ble hovedsponsor. Arrangementer fra og
+				med den dagen blir ikke fakturert, og datoen kan ikke endres etterpå.
+			</Callout>
+		);
+	}
 	if (preview.kind !== "ready") {
 		return (
 			<Callout tone="danger">
@@ -206,7 +215,10 @@ export function InvoiceDetail({ id }: Readonly<{ id: Id<"invoices"> }>) {
 				<InvoiceGuidance invoice={invoice} preview={preview} delivered={delivered} />
 				{ready && <InvoiceFields preview={preview} />}
 				{invoice.status === "pending" && (
-					<div className="pt-2">
+					<div className="flex flex-wrap gap-2 pt-2">
+						{preview.kind === "reconcile" && (
+							<ConfirmSponsorStart companyId={preview.company._id} />
+						)}
 						<CancelInvoiceButton invoiceId={invoice._id} />
 					</div>
 				)}

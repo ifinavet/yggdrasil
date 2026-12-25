@@ -1,15 +1,16 @@
 import { DEFAULT_VAT_RATE } from "@workspace/shared/products";
 import { osloToday } from "@workspace/shared/time";
-import type { Doc } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
-import { isSponsorExempt } from "../companies/sponsorship";
+import { sponsorStatus } from "../companies/sponsorship";
 import { findProduct } from "../products/helpers";
 import type { InvoiceDetails } from "./schema";
 
 export type InvoiceResolution =
 	| { kind: "ready"; details: InvoiceDetails; serviceAt: number }
 	| { kind: "cancel" }
-	| { kind: "fail"; error: string };
+	| { kind: "fail"; error: string }
+	| { kind: "reconcile"; error: string; company: { _id: Id<"companies">; name: string } };
 
 export async function resolveInvoice(
 	ctx: QueryCtx,
@@ -52,8 +53,14 @@ export async function resolveInvoice(
 	const event = application?.eventId ? await ctx.db.get(application.eventId) : null;
 	if (application?.status !== "confirmed" || !event) return { kind: "cancel" };
 	const host = await ctx.db.get(event.hostingCompany);
-	if (invoice.cancelledForSponsor || (host && isSponsorExempt(host, event.eventStart))) {
-		return { kind: "cancel" };
+	const sponsor = host ? sponsorStatus(host, event.eventStart) : "billable";
+	if (invoice.cancelledForSponsor || sponsor === "exempt") return { kind: "cancel" };
+	if (host && sponsor === "reconcile") {
+		return {
+			kind: "reconcile",
+			error: "Startdatoen for hovedsponsoravtalen er ikke bekreftet.",
+			company: { _id: host._id, name: host.name },
+		};
 	}
 	const product = event.product
 		? await ctx.db.get(event.product.productId)

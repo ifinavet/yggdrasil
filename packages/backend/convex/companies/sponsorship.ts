@@ -1,23 +1,56 @@
 import type { Doc } from "../_generated/dataModel";
 
 type Sponsorship = Pick<Doc<"companies">, "mainSponsor" | "sponsorPeriods">;
+type SponsorPeriod = NonNullable<Sponsorship["sponsorPeriods"]>[number];
 
-export function isSponsorExempt(company: Sponsorship, eventStart: number): boolean {
-	const periods = company.sponsorPeriods ?? [];
-	if (company.mainSponsor && periods.length === 0) return eventStart >= Date.now();
-	return periods.some(
-		({ from, until }) => eventStart >= from && (until === undefined || eventStart < until),
-	);
+export type SponsorStatus = "exempt" | "billable" | "reconcile";
+
+function periodsAt({ mainSponsor, sponsorPeriods = [] }: Sponsorship, now: number) {
+	if (mainSponsor && sponsorPeriods.length === 0) {
+		return [{ from: now, startUnknown: true }] satisfies SponsorPeriod[];
+	}
+	return sponsorPeriods;
 }
 
-export function startSponsorPeriod({ sponsorPeriods = [] }: Sponsorship, now: number) {
-	const current = sponsorPeriods.find(({ until }) => until === undefined);
+export function sponsorStatus(company: Sponsorship, eventStart: number): SponsorStatus {
+	const periods: SponsorPeriod[] = periodsAt(company, Date.now());
+	if (
+		periods.some(
+			({ from, until }) => eventStart >= from && (until === undefined || eventStart < until),
+		)
+	) {
+		return "exempt";
+	}
+	return periods.some(({ from, startUnknown }) => startUnknown && eventStart < from)
+		? "reconcile"
+		: "billable";
+}
+
+export function startSponsorPeriod(company: Sponsorship, now: number) {
+	const periods: SponsorPeriod[] = periodsAt(company, now);
+	const current = periods.find(({ until }) => until === undefined);
 	return {
 		from: current?.from ?? now,
-		sponsorPeriods: current ? sponsorPeriods : [...sponsorPeriods, { from: now }],
+		sponsorPeriods: current ? periods : [...periods, { from: now }],
 	};
 }
 
-export function endSponsorPeriod({ sponsorPeriods }: Sponsorship, now: number) {
-	return sponsorPeriods?.map((period) => ({ ...period, until: period.until ?? now }));
+export function endSponsorPeriod(company: Sponsorship, now: number): SponsorPeriod[] {
+	return periodsAt(company, now).map((period: SponsorPeriod) => ({
+		...period,
+		until: period.until ?? now,
+	}));
+}
+
+export function confirmSponsorPeriod(
+	company: Sponsorship,
+	confirmedFrom: number,
+	now: number,
+): SponsorPeriod[] | null {
+	const periods: SponsorPeriod[] = periodsAt(company, now);
+	const unknown = periods.find(({ startUnknown }) => startUnknown);
+	if (!unknown || confirmedFrom > unknown.from) return null;
+	return periods.map((period) =>
+		period === unknown ? { from: confirmedFrom, until: period.until } : period,
+	);
 }

@@ -1,5 +1,6 @@
 import { BIFROST_LOCAL_URL, BIFROST_URL } from "@workspace/shared/constants";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
+import { isIsoDate, osloDateTimeToEpoch } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { paginator } from "convex-helpers/server/pagination";
 import { internal } from "../_generated/api";
@@ -11,7 +12,7 @@ import schema from "../schema";
 import { syncEventInvoice } from "../semesterPlanning/events";
 import { findApplicationForEvent } from "../semesterPlanning/planEvents/helper";
 import { requireLogo } from "./helper";
-import { endSponsorPeriod, startSponsorPeriod } from "./sponsorship";
+import { confirmSponsorPeriod, endSponsorPeriod, startSponsorPeriod } from "./sponsorship";
 
 /**
  * Generates a temporary upload URL for storing a company logo in Convex storage.
@@ -154,6 +155,25 @@ export const resumeSponsorInvoices = internalMutation({
 	},
 	handler: async (ctx, { companyId, from, cursor }) => {
 		await syncSponsorInvoices(ctx, companyId, from, cursor);
+	},
+});
+
+export const confirmSponsorStart = mutation({
+	args: { companyId: v.id("companies"), startDate: v.string() },
+	returns: v.null(),
+	handler: async (ctx, { companyId, startDate }) => {
+		await requireRole(ctx, adminRoles);
+		const company = await ctx.db.get(companyId);
+		if (!company) throw new ConvexError("Fant ikke bedriften.");
+		if (!isIsoDate(startDate)) throw new ConvexError("Velg en gyldig startdato.");
+		const from = osloDateTimeToEpoch(startDate, "00:00");
+		const sponsorPeriods = confirmSponsorPeriod(company, from, Date.now());
+		if (!sponsorPeriods) {
+			throw new ConvexError("Startdatoen er allerede bekreftet eller er for sen.");
+		}
+		await ctx.db.patch(companyId, { sponsorPeriods });
+		await syncSponsorInvoices(ctx, companyId, from);
+		return null;
 	},
 });
 

@@ -153,7 +153,13 @@ async function invoicedSetup() {
 		...booked,
 		lookup: () => t.run((ctx) => invoiceFor(ctx, source)),
 		cancelManually: () => t.run((ctx) => cancelInvoice(ctx, source)),
-		setSponsor: (mainSponsor: boolean) => t.run((ctx) => ctx.db.patch(companyId, { mainSponsor })),
+		setSponsor: (mainSponsor: boolean) =>
+			t.run((ctx) =>
+				ctx.db.patch(companyId, {
+					mainSponsor,
+					sponsorPeriods: mainSponsor ? [{ from: Date.now() }] : undefined,
+				}),
+			),
 		save: (eventStart: number, hostingCompany = companyId) =>
 			saveEvent(booked, {
 				eventStart,
