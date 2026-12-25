@@ -1,7 +1,5 @@
 import { type EmailId, vOnEmailEventArgs } from "@convex-dev/resend";
 import { vResultValidator, vWorkflowId } from "@convex-dev/workflow";
-import { EVENT_CONTACT_EMAIL, INFO_EMAIL } from "@workspace/shared/constants/contact";
-import { feedbackTokenSchema } from "@workspace/shared/feedback";
 import { feedbackRoundAt } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internal } from "../../_generated/api";
@@ -12,22 +10,15 @@ import {
 	type MutationCtx,
 	type QueryCtx,
 } from "../../_generated/server";
-import { isLocalDevelopment } from "../../auth/local";
-import { sendEventEmail } from "../../events/planning/helpers";
 import { recordReminderSent } from "../../events/reminders/delivery";
 import { feedbackSentText, reportSentText } from "../../events/slack/messages";
 import { queueEventNotification } from "../../events/slack/state";
-import { hashLinkToken } from "../../lib/tokens";
 import { trackedEmail as feedbackResend } from "../../lib/trackedEmail";
 import { feedbackEmailContext } from "./emailContext";
+import { queueFeedbackEmail } from "./queue";
 
 export { feedbackResend };
 
-export const FEEDBACK_REPLY_TO = EVENT_CONTACT_EMAIL;
-export const feedbackSender = {
-	from: `Navet <${INFO_EMAIL}>`,
-	replyTo: [FEEDBACK_REPLY_TO],
-};
 export const deliveryArgs = {
 	inviteId: v.id("feedbackInvites"),
 	generation: v.number(),
@@ -105,39 +96,14 @@ export const enqueueEmail = internalMutation({
 			)
 			.unique();
 		if (existing) return existing.emailId;
-		const token = feedbackTokenSchema.parse(args.token);
-		const key = `feedback:${args.inviteId}:${args.round}`;
-		const emailId = isLocalDevelopment()
-			? `local:${key}`
-			: await sendEventEmail(ctx, context.event._id, {
-					sendToOrganizers: false,
-					...feedbackSender,
-					to: context.user.email,
-					subject: args.subject,
-					html: args.html,
-					idempotencyKey: key,
-				});
-		const deliveryId = await ctx.db.insert("feedbackDeliveries", {
-			campaignId: context.campaign._id,
+		return await queueFeedbackEmail(ctx, {
+			campaign: context.campaign,
 			inviteId: args.inviteId,
 			round: args.round,
-			emailId,
-			queuedAt: Date.now(),
+			to: context.user.email,
+			idempotencyKey: `feedback:${args.inviteId}:${args.round}`,
+			email: args,
 		});
-		await ctx.db.insert("feedbackTokens", {
-			inviteId: args.inviteId,
-			deliveryId,
-			tokenHash: await hashLinkToken(token),
-		});
-		if (isLocalDevelopment())
-			await ctx.db.insert("feedbackLocalEmails", {
-				deliveryId,
-				to: context.user.email,
-				subject: args.subject,
-				html: args.html,
-				url: args.url,
-			});
-		return emailId;
 	},
 });
 

@@ -259,6 +259,16 @@ describe("manual feedback form send", () => {
 		});
 	});
 
+	it("identifies the email by its invite, apart from the automatic rounds", async () => {
+		const f = await fixture();
+		const sentEmails = spySentEmails();
+
+		await f.client.action(sendForm, f.args);
+
+		const [invite] = await listInvites(f);
+		expect(sentEmails()[0]?.idempotencyKey).toBe(`feedback-manual:${invite?._id}`);
+	});
+
 	it("captures the email locally instead of sending it in local development", async () => {
 		const f = await fixture();
 		vi.stubEnv("APP_ENV", "local");

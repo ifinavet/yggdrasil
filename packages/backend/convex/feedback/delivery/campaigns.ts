@@ -194,6 +194,14 @@ export function attendedRegistration(registration: Doc<"registrations">) {
 	);
 }
 
+export const FRESH_INVITE_FLAGS = {
+	responded: false,
+	bounced: false,
+	complained: false,
+	sent: false,
+	delivered: false,
+};
+
 async function insertInvite(
 	ctx: MutationCtx,
 	campaign: Doc<"feedbackCampaigns">,
@@ -219,11 +227,7 @@ async function insertInvite(
 		campaignId: campaign._id,
 		userId: registration.userId,
 		registrationId: registration._id,
-		responded: false,
-		bounced: false,
-		complained: false,
-		sent: false,
-		delivered: false,
+		...FRESH_INVITE_FLAGS,
 	});
 }
 

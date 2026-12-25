@@ -371,6 +371,18 @@ describe("feedback delivery", () => {
 		expect(options.bcc).toBeUndefined();
 		vi.restoreAllMocks();
 	});
+	it("identifies each automatic email by its invite and round", async () => {
+		const { t, email, inviteId } = await fixture();
+		expect(await t.mutation(messages.enqueueEmail, email)).toBe(`local:feedback:${inviteId}:0`);
+		vi.setSystemTime(feedbackRoundAt(opensAt, 3));
+		vi.stubEnv("APP_ENV", "test");
+		feedbackResend.config.apiKey = "re_test";
+		const sendEmail = vi.spyOn(feedbackResend, "sendEmail");
+		await t.mutation(messages.enqueueEmail, { ...email, round: 3 });
+		const [, options] = sendEmail.mock.calls[0] as unknown as [unknown, SendEmailOptions];
+		expect(options.idempotencyKey).toBe(`feedback:${inviteId}:3`);
+		vi.restoreAllMocks();
+	});
 	it("queues through the real Resend component atomically and cancels waiting mail", async () => {
 		const { t, email, inviteId, campaignId } = await fixture();
 		vi.stubEnv("APP_ENV", "test");
