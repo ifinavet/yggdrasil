@@ -1,6 +1,6 @@
 import type { EmailEvent, EmailId, SendEmailOptions } from "@convex-dev/resend";
 import { NAVET_LOGO_URL } from "@workspace/emails/constants";
-import { DEGREES, HUGIN_LOCAL_URL } from "@workspace/shared/constants";
+import { BIFROST_LOCAL_URL, DEGREES, HUGIN_LOCAL_URL } from "@workspace/shared/constants";
 import { reportAccessDeniedMessage, reportHighlights } from "@workspace/shared/feedback/report";
 import { feedbackReportCsv } from "@workspace/shared/feedback/report-csv";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
@@ -21,6 +21,7 @@ import {
 	setup,
 } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
+import { recoverableNotices } from "../../events/slack/recovery";
 import { hashLinkToken } from "../../lib/tokens";
 import { defaultFeedbackFields } from "../defaultFields";
 import { feedbackResend } from "../delivery/messages";
@@ -555,6 +556,36 @@ describe("report boundary cases", () => {
 		const scheduled = await f.t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
 		const alert = scheduled.find(({ name }) => name.includes("notifications:sendMessage"));
 		expect(alert?.args[0].text).toContain("https://bifrost.ifinavet.no/events/");
+	});
+	it("posts the same report alert when it is sent and when it is recovered", async () => {
+		const f = await fixture(1);
+		await f.t.run((ctx) =>
+			ctx.db.patch(f.eventId, { title: "<Kode> & kaffe", slug: "kode", feedbackEnabled: true }),
+		);
+		const reportId = await f.prepare();
+		const scheduled = await f.t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
+		const sent = scheduled.find(({ name }) => name.includes("notifications:sendMessage"))?.args[0];
+		await f.t.run(async (ctx) => {
+			await recoverableNotices(ctx, present(await ctx.db.get(f.eventId)), [], now);
+		});
+		const recovered = await f.t.run((ctx) => ctx.db.query("slackSystemDeliveries").unique());
+		const alert = {
+			channel: SYSTEM_ALERTS_CHANNEL,
+			clientMsgId: `feedback-report-${reportId}`,
+			text: `📊 *Feedbackrapporten er klar til gjennomgang*\n*Arrangement:* &lt;Kode&gt; &amp; kaffe\n<${BIFROST_LOCAL_URL}/events/kode/report|Åpne rapporten>`,
+		};
+		expect(sent).toEqual(alert);
+		expect(recovered).toMatchObject(alert);
+	});
+	it("links the report alert by event id when the event is gone", async () => {
+		const f = await fixture(1);
+		const reportId = await f.client.mutation(reports.build.prepare, { campaignId: f.campaignId });
+		await f.t.run((ctx) => ctx.db.delete(f.eventId));
+		await f.t.mutation(jobs.build.buildReportBatch, { reportId, cursor: null });
+		const scheduled = await f.t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
+		const alert = scheduled.find(({ name }) => name.includes("notifications:sendMessage"));
+		expect(alert?.args[0].text).toContain("*Arrangement:* Testarrangement\n");
+		expect(alert?.args[0].text).toContain(`${BIFROST_LOCAL_URL}/events/${f.eventId}/report|`);
 	});
 	it("prepares closed reports and ignores stale or expired batch jobs", async () => {
 		const f = await fixture();

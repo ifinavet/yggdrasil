@@ -8,8 +8,7 @@ import { countRegistrationsWithStatus } from "../helper";
 import type { getOrganizers } from "../queries";
 import { REMINDER_KINDS } from "../reminders/schedule";
 import {
-	escapeSlack,
-	eventUrl,
+	feedbackReportReadyMessage,
 	feedbackSentText,
 	registrationFullText,
 	reminderSentText,
@@ -109,7 +108,7 @@ async function feedbackNotices(
 				channel: SYSTEM_ALERTS_CHANNEL,
 				clientMsgId: `feedback-report-${report._id}`,
 				since: report.readyAt ?? report._creationTime,
-				text: `📊 *Feedbackrapporten er klar til gjennomgang*\n*Arrangement:* ${escapeSlack(event.title)}\n<${eventUrl(event)}/report|Åpne rapporten>`,
+				text: feedbackReportReadyMessage(event),
 			});
 		const unsentAlertAt = eventPlanningAt(
 			report.readyAt ?? report._creationTime,
