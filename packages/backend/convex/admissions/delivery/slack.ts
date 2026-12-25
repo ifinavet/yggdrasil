@@ -16,31 +16,44 @@ export async function ensureAdmissionsChannel(
 	const owner = `admissions:${period._id}`;
 	const aliases = admissionsChannelAliases(period.applicationStartAt, period._id);
 	const [name, fallbackName, ...legacy] = aliases;
-	const existing = legacy.length ? await slack.findOwnedPrivateChannel(aliases, owner) : null;
-	const channel = existing ?? (await slack.ensurePrivateChannel(name, owner, fallbackName));
-	const info = await slack.channelInfo(channel);
-	if (info.purpose?.value !== owner) await slack.setChannelPurpose(channel, owner);
+	const existing = legacy.length ? await slack.findOwnedPrivateChannels(aliases, owner) : [];
+	const primary = existing[0] ?? (await slack.ensurePrivateChannel(name, owner, fallbackName));
+	const channels = await activeChannels(slack, existing.length ? existing : [primary], owner);
 	const members = await Promise.all(people.map(({ email }) => slack.lookupByEmail(email)));
 	if (members.some((id) => !id))
 		throw new Error(
 			"En eller flere intervjuere mangler en aktiv Slack-konto med samme e-postadresse.",
 		);
-	await slack.reconcileChannelMembers(
-		channel,
-		[...new Set(members as string[])],
-		period.slackManagedMemberIds ?? [],
-		persistManaged,
-		true,
+	const managed = period.slackManagedMemberIds ?? [];
+	const keepManaged = (users: string[]) => persistManaged([...new Set([...managed, ...users])]);
+	for (const [index, channel] of channels.entries())
+		await slack.reconcileChannelMembers(
+			channel,
+			[...new Set(members as string[])],
+			managed,
+			index === channels.length - 1 ? persistManaged : keepManaged,
+			true,
+		);
+	return channels[0] ?? primary;
+}
+
+async function activeChannels(slack: Slack, channels: string[], owner: string) {
+	const infos = await Promise.all(
+		channels.map(async (channel) => ({ channel, info: await slack.channelInfo(channel) })),
 	);
-	return channel;
+	const active = infos.filter(({ info }) => !info.is_archived);
+	const usable = active.length ? active : infos.slice(0, 1);
+	for (const { channel, info } of usable)
+		if (info.purpose?.value !== owner) await slack.setChannelPurpose(channel, owner);
+	return usable.map(({ channel }) => channel);
 }
 
 export async function archiveAdmissionsChannel(slack: Slack, period: Period) {
-	const channel = await slack.findOwnedPrivateChannel(
+	const channels = await slack.findOwnedPrivateChannels(
 		admissionsChannelAliases(period.applicationStartAt, period._id),
 		`admissions:${period._id}`,
 	);
-	if (channel) await slack.archiveChannel(channel);
+	for (const channel of channels) await slack.archiveChannel(channel);
 }
 
 export function admissionsSlack() {

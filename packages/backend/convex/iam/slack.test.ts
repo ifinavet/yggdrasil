@@ -32,11 +32,11 @@ describe("Slack private-channel archival", () => {
 		});
 		vi.stubGlobal("fetch", fetch);
 		await expect(
-			slackClient({ botToken: "xoxb-test" }).findOwnedPrivateChannel(
+			slackClient({ botToken: "xoxb-test" }).findOwnedPrivateChannels(
 				["host-2026-opptak"],
 				"period",
 			),
-		).resolves.toBeNull();
+		).resolves.toEqual([]);
 		expect(fetch).toHaveBeenCalledTimes(2);
 	});
 
@@ -63,12 +63,36 @@ describe("Slack private-channel archival", () => {
 		});
 		vi.stubGlobal("fetch", fetch);
 		await expect(
-			slackClient({ botToken: "xoxb-test" }).findOwnedPrivateChannel(
+			slackClient({ botToken: "xoxb-test" }).findOwnedPrivateChannels(
 				["host-2026-opptak", "host-2026-opptak-period"],
 				"period",
 			),
-		).resolves.toBe(id);
+		).resolves.toEqual([id]);
 		expect(fetch).toHaveBeenCalledTimes(2);
+	});
+
+	it("finds every owned channel with the preferred name first", async () => {
+		const owned = { creator: "UBOT", is_private: true, purpose: { value: "period" } };
+		vi.stubGlobal(
+			"fetch",
+			slackFetch((method) =>
+				method === "auth.test"
+					? Response.json({ ok: true, user_id: "UBOT" })
+					: Response.json({
+							ok: true,
+							channels: [
+								{ ...owned, id: "C-old", name: "h26-opptak" },
+								{ ...owned, id: "C-new", name: "v26-opptak" },
+							],
+						}),
+			),
+		);
+		await expect(
+			slackClient({ botToken: "xoxb-test" }).findOwnedPrivateChannels(
+				["v26-opptak", "h26-opptak"],
+				"period",
+			),
+		).resolves.toEqual(["C-new", "C-old"]);
 	});
 
 	it("does not return channels without the exact private owner marker", async () => {
@@ -93,11 +117,11 @@ describe("Slack private-channel archival", () => {
 			}),
 		);
 		await expect(
-			slackClient({ botToken: "xoxb-test" }).findOwnedPrivateChannel(
+			slackClient({ botToken: "xoxb-test" }).findOwnedPrivateChannels(
 				["host-2026-opptak"],
 				"period",
 			),
-		).resolves.toBeNull();
+		).resolves.toEqual([]);
 	});
 });
 

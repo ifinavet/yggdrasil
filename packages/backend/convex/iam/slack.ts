@@ -74,27 +74,26 @@ export function slackClient(config: SlackConfig) {
 			(body) => body.channels ?? [],
 		)) as PrivateChannel[];
 	}
-	async function findOwnedPrivateChannel(
+	async function findOwnedPrivateChannels(
 		names: readonly (string | undefined)[],
 		owner: string,
 		allowMissingOwnerMarker = false,
-	): Promise<string | null> {
+	): Promise<string[]> {
 		const [channels, auth] = await Promise.all([
 			privateChannels(),
 			call<{ user_id: string }>("auth.test", {}),
 		]);
 		if (!auth.ok) throw new SlackError("Kunne ikke identifisere Slack-boten.");
-		return (
-			(
-				channels.find(
-					(entry) =>
-						names.includes(entry.name) &&
-						entry.is_private &&
-						entry.creator === auth.user_id &&
-						(entry.purpose?.value === owner || (allowMissingOwnerMarker && !entry.purpose?.value)),
-				) ?? null
-			)?.id ?? null
-		);
+		return channels
+			.filter(
+				(entry) =>
+					names.includes(entry.name) &&
+					entry.is_private &&
+					entry.creator === auth.user_id &&
+					(entry.purpose?.value === owner || (allowMissingOwnerMarker && !entry.purpose?.value)),
+			)
+			.sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name))
+			.map((entry) => entry.id);
 	}
 
 	return {
@@ -111,15 +110,15 @@ export function slackClient(config: SlackConfig) {
 			if (created.ok && created.channel) return created.channel.id;
 			if (created.error !== "name_taken")
 				throw new SlackError(`Slack avviste kanalen: ${created.error}.`);
-			const channel = await findOwnedPrivateChannel([name], owner, true);
+			const [channel] = await findOwnedPrivateChannels([name], owner, true);
 			if (!channel) {
 				if (fallbackName) return this.ensurePrivateChannel(fallbackName, owner);
 				throw new SlackError("Kanalnavnet er i bruk av en annen kanal.");
 			}
 			return channel;
 		},
-		async findOwnedPrivateChannel(names: readonly (string | undefined)[], owner: string) {
-			return findOwnedPrivateChannel(names, owner);
+		async findOwnedPrivateChannels(names: readonly (string | undefined)[], owner: string) {
+			return findOwnedPrivateChannels(names, owner);
 		},
 		async renameChannel(channel: string, name: string, currentName?: string) {
 			const suffix = `-${channel.toLowerCase()}`;
