@@ -1,6 +1,6 @@
 import { SLACK_CHANNEL_URL } from "@workspace/shared/constants";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
-import { eventSemesterOf } from "@workspace/shared/time";
+import { getEventSemester } from "@workspace/shared/time";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { internal } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
@@ -28,7 +28,7 @@ async function announceCreation(
 	if (channel.creationNoticeChannelId === slackChannelId) return;
 	try {
 		const key = `company-channel-created-${slackChannelId}`;
-		const { semester, year } = eventSemesterOf(channel.semesterStart);
+		const { semester, year } = getEventSemester(channel.semesterStart);
 		await postSlackNotice(
 			slack,
 			SYSTEM_ALERTS_CHANNEL,
@@ -142,7 +142,7 @@ async function updateChannel(
 		info = null;
 	}
 	const generation = channel.generation ?? 1;
-	const { semester, year } = eventSemesterOf(channel.semesterStart);
+	const { semester, year } = getEventSemester(channel.semesterStart);
 	const purpose = `Arrangementer med ${context.companyName}, ${semester} ${year}`;
 	const name = desiredChannelName(channel);
 	const slackChannelId =

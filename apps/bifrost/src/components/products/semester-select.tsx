@@ -2,7 +2,7 @@
 
 import { type SemesterRef, semesterKey, semesterLabel } from "@workspace/shared/products";
 import { SEMESTER_LABEL } from "@workspace/shared/semester/labels";
-import { eventSemesterOf } from "@workspace/shared/time";
+import { getEventSemester } from "@workspace/shared/time";
 import {
 	Select,
 	SelectContent,
@@ -14,7 +14,7 @@ import {
 export const ALL_SEMESTERS = "all";
 
 export function currentSemester(): SemesterRef {
-	return eventSemesterOf(Date.now());
+	return getEventSemester(Date.now());
 }
 
 export function currentSemesterKey() {

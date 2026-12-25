@@ -37,7 +37,7 @@ type LinkQuery = FunctionReference<
 >;
 
 /** The receipt a confirmed link shows, as the feature's `link` query returns it. */
-type ReceiptOf<Query extends LinkQuery> = Extract<
+type LinkReceipt<Query extends LinkQuery> = Extract<
 	FunctionReturnType<Query>,
 	{ state: "confirmed" }
 >["receipt"];
@@ -49,10 +49,10 @@ type LinkProps<Query extends LinkQuery> = {
 		"mutation",
 		"public",
 		TokenArgs,
-		ClosedLink<ReceiptOf<Query>> | { state: "refused"; message: string }
+		ClosedLink<LinkReceipt<Query>> | { state: "refused"; message: string }
 	>;
 	copy: EmailLinkConfirmCopy;
-	Receipt: ComponentType<{ receipt: ReceiptOf<Query>; token: string }>;
+	Receipt: ComponentType<{ receipt: LinkReceipt<Query>; token: string }>;
 };
 
 /**
@@ -108,8 +108,8 @@ function ConfirmLink<Query extends LinkQuery>({
 	// A generic query reference hides its argument type from `useQuery`; every link query takes the token.
 	const current = useQuery(link as LinkQuery, { token }) as FunctionReturnType<Query> | undefined;
 	const runConfirm = useMutation(confirm);
-	const [attempt, setAttempt] = useState<Attempt<ReceiptOf<Query>>>({ state: "idle" });
-	const result: Attempt<ReceiptOf<Query>> =
+	const [attempt, setAttempt] = useState<Attempt<LinkReceipt<Query>>>({ state: "idle" });
+	const result: Attempt<LinkReceipt<Query>> =
 		attempt.state === "idle" && current && current.state !== "pending" ? current : attempt;
 
 	const onConfirm = async () => {

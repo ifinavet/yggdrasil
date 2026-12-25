@@ -1,4 +1,4 @@
-import { domainOf, normalizeEmail } from "@workspace/shared/iam";
+import { emailDomain, normalizeEmail } from "@workspace/shared/iam";
 import { v } from "convex/values";
 import { internalMutation, internalQuery } from "../_generated/server";
 import { finishAccountNotice } from "../admissions/notices";
@@ -123,7 +123,9 @@ export const ensureAccounts = internalMutation({
 				group: member.group,
 				stage: "active" as const,
 				google:
-					domainOf(workspaceEmail) === domain ? ("existing" as const) : ("not_applicable" as const),
+					emailDomain(workspaceEmail) === domain
+						? ("existing" as const)
+						: ("not_applicable" as const),
 				googleUserId: own?.googleUserId,
 				slackUserId: own?.slackUserId,
 				userId: user._id,

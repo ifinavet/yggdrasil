@@ -1,4 +1,9 @@
-import { domainOf, normalizeEmail, onboardingSchema, uioEmailSchema } from "@workspace/shared/iam";
+import {
+	emailDomain,
+	normalizeEmail,
+	onboardingSchema,
+	uioEmailSchema,
+} from "@workspace/shared/iam";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
@@ -217,7 +222,7 @@ export const addUioEmail = mutation({
 			group: internalMember.group,
 			stage: "active" as const,
 			google:
-				domainOf(workspaceEmail) === workspaceDomain()
+				emailDomain(workspaceEmail) === workspaceDomain()
 					? ("existing" as const)
 					: ("not_applicable" as const),
 			googleUserId: own?.googleUserId,

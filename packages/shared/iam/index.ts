@@ -6,12 +6,12 @@ export function normalizeEmail(email: string) {
 	return email.trim().toLowerCase();
 }
 
-export function domainOf(email: string) {
+export function emailDomain(email: string) {
 	return normalizeEmail(email).split("@")[1] ?? "";
 }
 
 export function isUioEmail(email: string) {
-	const domain = domainOf(email);
+	const domain = emailDomain(email);
 	return domain === "uio.no" || domain.endsWith(".uio.no");
 }
 
@@ -36,7 +36,7 @@ export function onboardingSchema(domain: string | null) {
 		lastName: requiredName("Skriv etternavnet."),
 		uioEmail: uioEmailSchema,
 		workspaceEmail: emailAddress().refine(
-			(email) => domain === null || domainOf(email) === domain,
+			(email) => domain === null || emailDomain(email) === domain,
 			domain ? `Adressen må slutte på @${domain}.` : "Skriv en gyldig e-postadresse.",
 		),
 		group: z.string().trim().min(1, "Velg en gruppe."),

@@ -1,7 +1,7 @@
 import {
 	DATE_PATTERNS,
 	EVENT_SEMESTER_LABELS,
-	eventSemesterOf,
+	getEventSemester as eventSemesterOf,
 	eventSemesterRange,
 	formatOsloDate,
 	formatOsloToday,
@@ -11,7 +11,7 @@ import {
 } from "@workspace/shared/time";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-describe("eventSemesterOf", () => {
+describe("getEventSemester", () => {
 	it("places July in spring and August in autumn", () => {
 		expect(eventSemesterOf(Date.parse("2026-07-15T12:00:00Z"))).toEqual({
 			semester: "vår",

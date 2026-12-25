@@ -33,27 +33,27 @@ import { OfferPreviewPanel } from "./product-panels";
 
 const TIER_HEAD = "pb-1.5 text-left font-medium text-[13px] text-muted-foreground";
 
-function errorsOf(field: AnyFieldApi) {
+function fieldErrors(field: AnyFieldApi) {
 	return field.state.meta.errors.map((message) => ({ message: String(message) }));
 }
 
-function errorIdOf(field: AnyFieldApi) {
+function errorId(field: AnyFieldApi) {
 	return `${field.name}-error`;
 }
 
-function errorAttributesOf(field: AnyFieldApi) {
+function errorAttributes(field: AnyFieldApi) {
 	const invalid = field.state.meta.errors.length > 0;
-	return { "aria-invalid": invalid, "aria-describedby": invalid ? errorIdOf(field) : undefined };
+	return { "aria-invalid": invalid, "aria-describedby": invalid ? errorId(field) : undefined };
 }
 
-function inputAttributesOf(field: AnyFieldApi) {
+function inputAttributes(field: AnyFieldApi) {
 	return {
 		id: field.name,
 		name: field.name,
 		value: field.state.value,
 		onChange: (event: { target: { value: string } }) => field.handleChange(event.target.value),
 		onBlur: field.handleBlur,
-		...errorAttributesOf(field),
+		...errorAttributes(field),
 	};
 }
 
@@ -75,7 +75,7 @@ function LabeledField({
 			<FieldLabel htmlFor={field.name}>{label}</FieldLabel>
 			{children}
 			{description && <FieldDescription>{description}</FieldDescription>}
-			<FieldError id={errorIdOf(field)} errors={errorsOf(field)} />
+			<FieldError id={errorId(field)} errors={fieldErrors(field)} />
 		</Field>
 	);
 }
@@ -88,7 +88,7 @@ function TextInput({
 		<Input
 			inputMode={inputMode}
 			className={inputMode && "tabular-nums"}
-			{...inputAttributesOf(field)}
+			{...inputAttributes(field)}
 		/>
 	);
 }
@@ -98,7 +98,7 @@ function AmountInput({
 	affix,
 	inputMode = "decimal",
 }: Readonly<{ field: AnyFieldApi; affix: string; inputMode?: "decimal" | "numeric" }>) {
-	return <AffixInput affix={affix} inputMode={inputMode} {...inputAttributesOf(field)} />;
+	return <AffixInput affix={affix} inputMode={inputMode} {...inputAttributes(field)} />;
 }
 
 function formatOptionalNok(ore: number | undefined) {
@@ -142,7 +142,7 @@ export default function ProductForm({
 			}}
 		>
 			<div className="mb-5 flex flex-wrap items-center gap-3">
-				<h1 className="font-semibold text-[22px]">{title}</h1>
+				<h1 className="text-[22px] font-semibold">{title}</h1>
 				{badge}
 				<div className="ml-auto flex gap-2">
 					{actions}
@@ -206,7 +206,7 @@ export default function ProductForm({
 										label="Lang beskrivelse"
 										description="Vises på ifinavet.no/bedrifter. Tom linje gir nytt avsnitt."
 									>
-										<Textarea rows={5} {...inputAttributesOf(field)} />
+										<Textarea rows={5} {...inputAttributes(field)} />
 									</LabeledField>
 								)}
 							</form.Field>
@@ -251,7 +251,7 @@ export default function ProductForm({
 																				inputMode="numeric"
 																				className="tabular-nums"
 																				aria-label="Antall annonser"
-																				{...inputAttributesOf(field)}
+																				{...inputAttributes(field)}
 																			/>
 																		)}
 																	</form.Field>
@@ -263,7 +263,7 @@ export default function ProductForm({
 																				affix="kr"
 																				inputMode="decimal"
 																				aria-label="Totalpris eks. mva."
-																				{...inputAttributesOf(field)}
+																				{...inputAttributes(field)}
 																			/>
 																		)}
 																	</form.Field>
@@ -286,7 +286,7 @@ export default function ProductForm({
 														))}
 													</tbody>
 												</table>
-												<FieldError id={errorIdOf(tiersField)} errors={errorsOf(tiersField)} />
+												<FieldError id={errorId(tiersField)} errors={fieldErrors(tiersField)} />
 												<div className="grid gap-4 sm:grid-cols-2">
 													<form.Field name="startupPrice">
 														{(field) => (

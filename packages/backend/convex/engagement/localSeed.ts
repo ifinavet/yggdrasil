@@ -12,9 +12,9 @@ import {
 import {
 	DAY_MS,
 	type EventSemester,
-	eventSemesterOf,
 	eventSemesterRange,
 	formatOsloDate,
+	getEventSemester,
 	HOUR_MS,
 	MINUTE_MS,
 	osloDateTimeToEpoch,
@@ -75,7 +75,7 @@ const COMPANIES: readonly SeedCompany[] = [
 ];
 
 function activeCompanyIndexes(day: number) {
-	const { semester, year } = eventSemesterOf(day);
+	const { semester, year } = getEventSemester(day);
 	const index = (year - FIRST_INSIGHT_SEMESTER.year) * 2 + (semester === "høst" ? 1 : 0);
 	return [...COMPANIES.keys()].filter((companyIndex) => {
 		const company = COMPANIES[companyIndex] as SeedCompany;
@@ -304,7 +304,7 @@ async function insertSeedPrikker(ctx: MutationCtx) {
 }
 
 async function insertOpenSemesterInvoices(ctx: MutationCtx, now: number) {
-	const open = eventSemesterOf(now);
+	const open = getEventSemester(now);
 	const { start } = eventSemesterRange(open.semester, open.year);
 	const term = TERM_BY_SEMESTER[open.semester];
 	const semesterId =
@@ -405,7 +405,7 @@ export const insertNextSemesterPlan = internalMutation({
 	args: { now: v.number() },
 	handler: async (ctx, { now }) => {
 		requireLocal();
-		const target = nextSemester(eventSemesterOf(now));
+		const target = nextSemester(getEventSemester(now));
 		const range = eventSemesterRange(target.semester, target.year);
 		const term = TERM_BY_SEMESTER[target.semester];
 		const existing = await ctx.db
@@ -575,7 +575,7 @@ export const insertFoundation = internalMutation({
 });
 
 async function studentTraitsByUser(ctx: MutationCtx, userIds: Id<"users">[]) {
-	const current = eventSemesterOf(Date.now());
+	const current = getEventSemester(Date.now());
 	const currentAutumnYear = current.semester === "høst" ? current.year : current.year - 1;
 	const eagerness = new Map<Id<"users">, number>();
 	const enrolledFrom = new Map<Id<"users">, number>();
