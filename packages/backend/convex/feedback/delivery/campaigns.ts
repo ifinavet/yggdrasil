@@ -10,19 +10,12 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { internalMutation, type MutationCtx, type QueryCtx } from "../../_generated/server";
-import { getLatestPublishedVersion } from "../forms/helpers";
+import { getDefaultForm, getLatestPublishedVersion } from "../forms/helpers";
 
 export const campaignArgs = { campaignId: v.id("feedbackCampaigns"), generation: v.number() };
 
 export async function selectedVersion(ctx: QueryCtx, event: Doc<"events">) {
-	const formId =
-		event.feedbackFormId ??
-		(
-			await ctx.db
-				.query("feedbackForms")
-				.withIndex("by_isDefault", (index) => index.eq("isDefault", true))
-				.unique()
-		)?._id;
+	const formId = event.feedbackFormId ?? (await getDefaultForm(ctx))?._id;
 	return formId ? getLatestPublishedVersion(ctx, formId) : null;
 }
 

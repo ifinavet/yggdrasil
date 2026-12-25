@@ -10,12 +10,10 @@ import { getRegistrantStatistics } from "../../events/registrations/statistics";
 import { feedbackReportReadyMessage, reportReadyText } from "../../events/slack/messages";
 import { queueEventNotification } from "../../events/slack/state";
 import { requireReportAccess } from "./access";
+import { reportForCampaign } from "./helpers";
 
 export async function prepareReport(ctx: MutationCtx, campaignId: Id<"feedbackCampaigns">) {
-	const existing = await ctx.db
-		.query("feedbackReports")
-		.withIndex("by_campaignId", (index) => index.eq("campaignId", campaignId))
-		.unique();
+	const existing = await reportForCampaign(ctx, campaignId);
 	if (existing) return existing._id;
 	const campaign = await ctx.db.get(campaignId);
 	if (campaign?.status !== "closed" || !campaign.formVersionId || campaign.retainedAt !== undefined)

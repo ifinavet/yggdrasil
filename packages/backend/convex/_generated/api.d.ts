@@ -97,6 +97,7 @@ import type * as feedback_manualSend_eligibility from "../feedback/manualSend/el
 import type * as feedback_manualSend_send from "../feedback/manualSend/send.js";
 import type * as feedback_reports_access from "../feedback/reports/access.js";
 import type * as feedback_reports_build from "../feedback/reports/build.js";
+import type * as feedback_reports_helpers from "../feedback/reports/helpers.js";
 import type * as feedback_reports_lifecycle from "../feedback/reports/lifecycle.js";
 import type * as feedback_reports_live from "../feedback/reports/live.js";
 import type * as feedback_reports_mail from "../feedback/reports/mail.js";
@@ -297,6 +298,7 @@ declare const fullApi: ApiFromModules<{
   "feedback/manualSend/send": typeof feedback_manualSend_send;
   "feedback/reports/access": typeof feedback_reports_access;
   "feedback/reports/build": typeof feedback_reports_build;
+  "feedback/reports/helpers": typeof feedback_reports_helpers;
   "feedback/reports/lifecycle": typeof feedback_reports_lifecycle;
   "feedback/reports/live": typeof feedback_reports_live;
   "feedback/reports/mail": typeof feedback_reports_mail;

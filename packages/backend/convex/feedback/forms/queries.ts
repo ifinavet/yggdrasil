@@ -2,7 +2,7 @@ import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { query } from "../../_generated/server";
 import { adminRoles, internalRoles, requireRole } from "../../auth/accessRights";
-import { getFeedbackFormOrThrow, getLatestPublishedVersion } from "./helpers";
+import { getDefaultForm, getFeedbackFormOrThrow, getLatestPublishedVersion } from "./helpers";
 
 export const getFeedbackForms = query({
 	args: { paginationOpts: paginationOptsValidator },
@@ -71,10 +71,7 @@ export const getDefault = query({
 	args: {},
 	handler: async (ctx) => {
 		await requireRole(ctx, internalRoles);
-		const feedbackForm = await ctx.db
-			.query("feedbackForms")
-			.withIndex("by_isDefault", (index) => index.eq("isDefault", true))
-			.unique();
+		const feedbackForm = await getDefaultForm(ctx);
 		if (!feedbackForm) return null;
 		return {
 			formId: feedbackForm._id,

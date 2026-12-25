@@ -10,6 +10,7 @@ import {
 import type { Doc } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
 import { latestCampaign } from "../../feedback/delivery/campaigns";
+import { reportForCampaign } from "../../feedback/reports/helpers";
 import { reviewedReminder } from "../reminders/queries";
 import { eventUrl, reminderNagText, reminderReviewText } from "./messages";
 
@@ -237,10 +238,7 @@ const reportApproval = defineReminder({
 	audience: "organizers",
 	steps: async ({ ctx, campaign }) => {
 		if (!campaign) return [];
-		const report = await ctx.db
-			.query("feedbackReports")
-			.withIndex("by_campaignId", (q) => q.eq("campaignId", campaign._id))
-			.unique();
+		const report = await reportForCampaign(ctx, campaign._id);
 		if (report?.status !== "draft" || report.totalResponses === 0) return [];
 		return [
 			{
