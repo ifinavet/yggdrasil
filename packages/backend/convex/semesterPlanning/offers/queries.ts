@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { query } from "../../_generated/server";
 import { isActiveApplicationStatus } from "../rules";
-import { venue } from "../schema";
+import { semesterTerm, venue } from "../schema";
 import { requireSemester, termsLink } from "../semesters/helper";
 import { findOfferByToken, requestableDates } from "./helper";
 
@@ -29,6 +29,7 @@ export const getByToken = query({
 				v.literal("inactive"),
 			),
 			companyName: v.string(),
+			semester: v.object({ year: v.number(), term: semesterTerm }),
 			date: v.string(),
 			productId: v.id("products"),
 			maxStudents: v.number(),
@@ -60,6 +61,7 @@ export const getByToken = query({
 		return {
 			state,
 			companyName: application.registry.name,
+			semester: { year: semester.year, term: semester.term },
 			date: offer.date,
 			productId: offer.productId,
 			maxStudents: offer.maxStudents,

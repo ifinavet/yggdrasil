@@ -22,6 +22,7 @@ export async function scheduleInvoice(
 	ctx: MutationCtx,
 	source: InvoiceSource,
 	serviceAt: number,
+	options?: { keepManualCancellation: boolean },
 ): Promise<void> {
 	const existing = await invoiceFor(ctx, source);
 	if (!existing) {
@@ -34,10 +35,30 @@ export async function scheduleInvoice(
 		return;
 	}
 	if (existing.status === "sent") return;
-	await ctx.db.patch(existing._id, { serviceAt, status: "pending" });
+	if (
+		options?.keepManualCancellation &&
+		existing.status === "cancelled" &&
+		!existing.cancelledForSponsor
+	) {
+		await ctx.db.patch(existing._id, { serviceAt });
+		return;
+	}
+	await ctx.db.patch(existing._id, {
+		serviceAt,
+		status: "pending",
+		cancelledForSponsor: undefined,
+	});
 }
 
-export async function cancelInvoice(ctx: MutationCtx, source: InvoiceSource): Promise<void> {
+export async function cancelInvoice(
+	ctx: MutationCtx,
+	source: InvoiceSource,
+	reason?: "sponsor",
+): Promise<void> {
 	const existing = await invoiceFor(ctx, source);
-	if (existing?.status === "pending") await ctx.db.patch(existing._id, { status: "cancelled" });
+	if (existing?.status === "pending")
+		await ctx.db.patch(existing._id, {
+			status: "cancelled",
+			cancelledForSponsor: reason === "sponsor" || undefined,
+		});
 }

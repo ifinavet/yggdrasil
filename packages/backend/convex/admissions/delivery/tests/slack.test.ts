@@ -7,9 +7,9 @@ const period = {
 	_id: "admissions-id",
 	_creationTime: 1,
 	title: "Høst 2026",
-	applicationStartAt: Date.parse("2026-07-01T00:00:00Z"),
+	applicationStartAt: Date.parse("2026-08-15T00:00:00Z"),
 	slackManagedMemberIds: ["U-old"],
-} as never;
+} as Parameters<typeof archiveAdmissionsChannel>[1];
 
 function fakeSlack(overrides: Partial<Slack> = {}) {
 	return {
@@ -23,7 +23,7 @@ function fakeSlack(overrides: Partial<Slack> = {}) {
 		hasMessage: vi.fn().mockResolvedValue(false),
 		postMessage: vi.fn().mockResolvedValue(undefined),
 		archiveChannel: vi.fn().mockResolvedValue(undefined),
-		findOwnedPrivateChannel: vi.fn().mockResolvedValue("channel-id"),
+		findOwnedPrivateChannels: vi.fn().mockResolvedValue(["channel-id"]),
 		...overrides,
 	} as unknown as Slack;
 }
@@ -113,15 +113,93 @@ describe("admissions Slack delivery", () => {
 	it("finds the period channel by identity and uses the shared archive operation", async () => {
 		const slack = fakeSlack();
 		await archiveAdmissionsChannel(slack, period);
-		expect(slack.findOwnedPrivateChannel).toHaveBeenCalledWith(
+		expect(slack.findOwnedPrivateChannels).toHaveBeenCalledWith(
 			["h26-opptak", "h26-opptak-admissions-id"],
 			"admissions:admissions-id",
 		);
 		expect(slack.archiveChannel).toHaveBeenCalledWith("channel-id");
 	});
 
+	it.each(["existing", "missing"])("July sync: %s", async (state) => {
+		const slack = fakeSlack({
+			findOwnedPrivateChannels: vi
+				.fn()
+				.mockResolvedValue(state === "existing" ? ["legacy-id"] : []),
+		});
+		const july = { ...period, applicationStartAt: Date.parse("2026-07-31T21:59:59Z") };
+		const channel = await ensureAdmissionsChannel(slack, july, [], vi.fn());
+		expect(slack.findOwnedPrivateChannels).toHaveBeenCalledWith(
+			["v26-opptak", "v26-opptak-admissions-id", "h26-opptak", "h26-opptak-admissions-id"],
+			"admissions:admissions-id",
+		);
+		expect(channel).toBe(state === "existing" ? "legacy-id" : "channel-id");
+		expect(slack.ensurePrivateChannel).toHaveBeenCalledTimes(state === "existing" ? 0 : 1);
+	});
+
+	it("legacy July channel", async () => {
+		const slack = fakeSlack();
+		await archiveAdmissionsChannel(slack, {
+			...period,
+			applicationStartAt: Date.parse("2026-06-30T22:00:00Z"),
+		});
+		expect(slack.findOwnedPrivateChannels).toHaveBeenCalledWith(
+			["v26-opptak", "v26-opptak-admissions-id", "h26-opptak", "h26-opptak-admissions-id"],
+			"admissions:admissions-id",
+		);
+		expect(slack.archiveChannel).toHaveBeenCalledWith("channel-id");
+	});
+
+	describe("when the old and the new July channel both exist", () => {
+		const july = { ...period, applicationStartAt: Date.parse("2026-07-15T00:00:00Z") };
+		const both = { findOwnedPrivateChannels: vi.fn().mockResolvedValue(["new-id", "old-id"]) };
+
+		it("archives both", async () => {
+			const slack = fakeSlack(both);
+			await archiveAdmissionsChannel(slack, july);
+			expect(vi.mocked(slack.archiveChannel).mock.calls).toEqual([["new-id"], ["old-id"]]);
+		});
+
+		it("updates members in both and forgets removed members only after the last", async () => {
+			const persistManaged = vi.fn().mockResolvedValue(undefined);
+			const slack = fakeSlack({
+				...both,
+				reconcileChannelMembers: vi.fn(async (_channel, desired, _managed, persist) => {
+					await persist(desired);
+				}),
+			});
+			await expect(
+				ensureAdmissionsChannel(slack, july, [{ email: "new@example.test" }], persistManaged),
+			).resolves.toBe("new-id");
+			expect(
+				vi
+					.mocked(slack.reconcileChannelMembers)
+					.mock.calls.map(([channel, , managed]) => [channel, managed]),
+			).toEqual([
+				["new-id", ["U-old"]],
+				["old-id", ["U-old"]],
+			]);
+			expect(persistManaged.mock.calls).toEqual([
+				[["U-old", "U-new@example.test"]],
+				[["U-new@example.test"]],
+			]);
+		});
+
+		it("uses the active channel when the other is already archived", async () => {
+			const slack = fakeSlack({
+				...both,
+				channelInfo: vi.fn(async (channel) => ({
+					name: channel,
+					is_archived: channel === "new-id",
+					purpose: { value: "admissions:admissions-id" },
+				})),
+			});
+			await expect(ensureAdmissionsChannel(slack, july, [], vi.fn())).resolves.toBe("old-id");
+			expect(slack.reconcileChannelMembers).toHaveBeenCalledTimes(1);
+		});
+	});
+
 	it("does not create or archive a missing period channel", async () => {
-		const slack = fakeSlack({ findOwnedPrivateChannel: vi.fn().mockResolvedValue(null) });
+		const slack = fakeSlack({ findOwnedPrivateChannels: vi.fn().mockResolvedValue([]) });
 		await archiveAdmissionsChannel(slack, period);
 		expect(slack.ensurePrivateChannel).not.toHaveBeenCalled();
 		expect(slack.archiveChannel).not.toHaveBeenCalled();
@@ -129,8 +207,8 @@ describe("admissions Slack delivery", () => {
 });
 
 it.each([
-	["2026-06-30T21:59:59Z", "v26-opptak"],
-	["2026-06-30T22:00:00Z", "h26-opptak"],
+	["2026-07-31T21:59:59Z", "v26-opptak"],
+	["2026-07-31T22:00:00Z", "h26-opptak"],
 	["2026-12-31T23:00:00Z", "v27-opptak"],
 ])("names channels using the Oslo semester boundary at %s", (date, name) => {
 	expect(admissionsChannelNames(Date.parse(date), "period-id")).toEqual({

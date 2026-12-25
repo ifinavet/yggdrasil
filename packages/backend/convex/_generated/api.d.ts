@@ -29,6 +29,7 @@ import type * as companies_helper from "../companies/helper.js";
 import type * as companies_history from "../companies/history.js";
 import type * as companies_mutations from "../companies/mutations.js";
 import type * as companies_queries from "../companies/queries.js";
+import type * as companies_sponsorship from "../companies/sponsorship.js";
 import type * as crons from "../crons.js";
 import type * as emailAnalytics_capture from "../emailAnalytics/capture.js";
 import type * as emails from "../emails.js";
@@ -227,6 +228,7 @@ declare const fullApi: ApiFromModules<{
   "companies/history": typeof companies_history;
   "companies/mutations": typeof companies_mutations;
   "companies/queries": typeof companies_queries;
+  "companies/sponsorship": typeof companies_sponsorship;
   crons: typeof crons;
   "emailAnalytics/capture": typeof emailAnalytics_capture;
   emails: typeof emails;

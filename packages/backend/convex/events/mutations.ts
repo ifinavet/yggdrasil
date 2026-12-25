@@ -154,7 +154,7 @@ export const update = mutation({
 
 		await setEventOrganizers(ctx, eventId, organizers);
 		// A semester plan application follows its event: the same date and the same team.
-		await syncApplicationWithEvent(ctx, eventId, { type: "internal", userId: user._id });
+		await syncApplicationWithEvent(ctx, event, { type: "internal", userId: user._id });
 
 		const waitlistLength = await ctx.db
 			.query("registrations")

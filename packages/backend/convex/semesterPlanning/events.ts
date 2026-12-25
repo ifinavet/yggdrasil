@@ -6,10 +6,11 @@ import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { internalRoles, userHasRole } from "../auth/accessRights";
+import { sponsorStatus } from "../companies/sponsorship";
 import { insertEventWithOrganizers, setEventOrganizers } from "../events/helper";
 import { patchEventTrackingChanges } from "../events/history";
 import { syncFeedbackCampaign } from "../feedback/delivery/campaigns";
-import { cancelInvoice, scheduleInvoice } from "../invoicing/schedule";
+import { cancelInvoice, invoiceFor, scheduleInvoice } from "../invoicing/schedule";
 import { findProduct } from "../products/helpers";
 import { toProductSnapshot } from "../products/sales";
 import { type Actor, logApplicationActivity, requireAssignableDate } from "./applicationLifecycle";
@@ -34,6 +35,27 @@ const invoiceSource = (application: Doc<"companyApplications">) => ({
 	kind: "companyApplication" as const,
 	applicationId: application._id,
 });
+
+export async function syncEventInvoice(
+	ctx: MutationCtx,
+	application: Doc<"companyApplications">,
+	hostingCompany: Id<"companies">,
+	eventStart: number,
+	options?: { keepManualCancellation: boolean },
+): Promise<void> {
+	const source = invoiceSource(application);
+	const company = await ctx.db.get(hostingCompany);
+	const status = sponsorStatus(company, eventStart);
+	if (status === "exempt") {
+		await cancelInvoice(ctx, source, "sponsor");
+		return;
+	}
+	if (company?.mainSponsor || status === "reconcile") {
+		const invoice = await invoiceFor(ctx, source);
+		if (invoice?.status !== "pending") return;
+	}
+	await scheduleInvoice(ctx, source, eventStart, options);
+}
 
 /** Well above how many members Navet has; keeps the reads bounded. */
 const READ_LIMIT = 500;
@@ -166,7 +188,7 @@ export async function ensureDraftEvent(
 	);
 
 	await ctx.db.patch(application._id, { eventId });
-	await scheduleInvoice(ctx, invoiceSource(application), eventStart);
+	await syncEventInvoice(ctx, application, company._id, eventStart);
 	await logApplicationActivity(ctx, application._id, "event_linked", actor);
 	return eventId;
 }
@@ -223,12 +245,13 @@ export async function detachEvent(
 async function recordNewEventDate(
 	ctx: MutationCtx,
 	application: Doc<"companyApplications">,
+	event: Doc<"events">,
 	eventStart: number,
 	actor: Actor,
 ): Promise<void> {
 	const date = osloToday(eventStart);
 	await ctx.db.patch(application._id, { assignedDate: date });
-	await scheduleInvoice(ctx, invoiceSource(application), eventStart);
+	await syncEventInvoice(ctx, application, event.hostingCompany, eventStart);
 	await logApplicationActivity(ctx, application._id, "date_assigned", actor, { date });
 }
 
@@ -263,7 +286,7 @@ export async function moveApplicationWithEvent(
 		actor.type === "internal" ? actor.userId : undefined,
 	);
 	await syncFeedbackCampaign(ctx, event._id);
-	await recordNewEventDate(ctx, application, eventStart, actor);
+	await recordNewEventDate(ctx, application, event, eventStart, actor);
 }
 
 /**
@@ -345,7 +368,6 @@ export async function setApplicationTeam(
  * Nothing happens for an event without a live application.
  *
  * @param {MutationCtx} ctx - The Convex mutation context.
- * @param {Id<"events">} eventId - The event just saved.
  * @param {Actor} actor - Who saved it, for the history.
  *
  * @throws - A Norwegian error if the event was moved to a day the application cannot have.
@@ -353,9 +375,10 @@ export async function setApplicationTeam(
  */
 export async function syncApplicationWithEvent(
 	ctx: MutationCtx,
-	eventId: Id<"events">,
+	previous: Doc<"events">,
 	actor: Actor,
 ): Promise<void> {
+	const eventId = previous._id;
 	const application = await findApplicationForEvent(ctx, eventId);
 	const event = await ctx.db.get(eventId);
 	if (!application || !event || !isActiveApplicationStatus(application.status)) return;
@@ -370,7 +393,14 @@ export async function syncApplicationWithEvent(
 				`Arrangementet hører til søknaden fra ${application.registry.name} i semesterplanen, og datoen må passe der. ${error.data}`,
 			);
 		}
-		await recordNewEventDate(ctx, application, event.eventStart, actor);
+		await recordNewEventDate(ctx, application, event, event.eventStart, actor);
+	} else if (
+		previous.hostingCompany !== event.hostingCompany ||
+		previous.eventStart !== event.eventStart
+	) {
+		await syncEventInvoice(ctx, application, event.hostingCompany, event.eventStart, {
+			keepManualCancellation: true,
+		});
 	}
 
 	const team = teamOfOrganizers(

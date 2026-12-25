@@ -3,6 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { formatNokFromOre } from "@workspace/shared/products";
+import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Callout } from "@workspace/ui/components/products/callout";
 import { Panel, PanelBody } from "@workspace/ui/components/products/panel";
@@ -11,8 +12,8 @@ import type { FunctionReturnType } from "convex/server";
 import { Copy, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { CancelInvoiceButton } from "./cancel-invoice-button";
+import { ConfirmSponsorStart } from "./confirm-sponsor-start";
 import { formatInvoiceDate, KIND_LABELS } from "./invoice-labels";
-import { InvoiceStatusBadge } from "./invoice-status-badge";
 import { InvoicingBreadcrumb } from "./invoicing-breadcrumb";
 import { MarkSentButton, MarkUnsentButton } from "./mark-sent-button";
 
@@ -37,7 +38,7 @@ function CopyField({
 		<div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b py-3 last:border-b-0">
 			<div className="min-w-0">
 				<dt className="text-muted-foreground text-xs">{label}</dt>
-				<dd className="mt-0.5 whitespace-pre-wrap break-words font-medium text-sm">{value}</dd>
+				<dd className="mt-0.5 text-sm font-medium break-words whitespace-pre-wrap">{value}</dd>
 			</div>
 			<Button
 				type="button"
@@ -74,7 +75,7 @@ function InvoiceFields({ preview }: Readonly<{ preview: ReadyPreview }>) {
 	return (
 		<div className="space-y-4">
 			<div className="flex flex-wrap items-center justify-between gap-3">
-				<h2 className="font-semibold text-base">Opplysninger til Fiken</h2>
+				<h2 className="text-base font-semibold">Opplysninger til Fiken</h2>
 				<div className="flex flex-wrap gap-2">
 					<Button size="sm" variant="outline" onClick={() => void copy(allFields)}>
 						<Copy className="size-4" />
@@ -90,7 +91,7 @@ function InvoiceFields({ preview }: Readonly<{ preview: ReadyPreview }>) {
 			<div className="grid items-start gap-4 lg:grid-cols-2">
 				<Panel>
 					<PanelBody>
-						<h3 className="mb-2 font-semibold text-sm">Kunde</h3>
+						<h3 className="mb-2 text-sm font-semibold">Kunde</h3>
 						<dl>
 							<CopyField label="Navn" value={customer.name} />
 							<CopyField label="Organisasjonsnummer" value={customer.organizationNumber} />
@@ -106,7 +107,7 @@ function InvoiceFields({ preview }: Readonly<{ preview: ReadyPreview }>) {
 				</Panel>
 				<Panel>
 					<PanelBody>
-						<h3 className="mb-2 font-semibold text-sm">Faktura</h3>
+						<h3 className="mb-2 text-sm font-semibold">Faktura</h3>
 						<dl>
 							<CopyField label="Fakturatekst" value={invoiceText} />
 							<CopyField label="Fakturalinje" value={line.description} />
@@ -142,7 +143,22 @@ function InvoiceGuidance({
 		);
 	}
 	if (invoice.status === "cancelled") {
-		return <Callout tone="neutral">Dette grunnlaget er avbrutt og skal ikke faktureres.</Callout>;
+		return (
+			<Callout tone="neutral">
+				Dette grunnlaget er avbrutt og skal ikke faktureres.
+				{preview.kind === "ready" &&
+					delivered &&
+					" Er fakturaen allerede sendt i Fiken, marker den som sendt her."}
+			</Callout>
+		);
+	}
+	if (preview.kind === "reconcile") {
+		return (
+			<Callout tone="danger">
+				{preview.error} Velg datoen {preview.company.name} ble hovedsponsor. Arrangementer fra og
+				med den dagen blir ikke fakturert, og datoen kan ikke endres etterpå.
+			</Callout>
+		);
 	}
 	if (preview.kind !== "ready") {
 		return (
@@ -182,15 +198,15 @@ export function InvoiceDetail({ id }: Readonly<{ id: Id<"invoices"> }>) {
 			<div className="flex flex-wrap items-start justify-between gap-4">
 				<div>
 					<div className="flex flex-wrap items-center gap-3">
-						<h1 className="font-semibold text-2xl tracking-tight">{invoice.companyName}</h1>
-						<InvoiceStatusBadge invoice={invoice} />
+						<h1 className="text-2xl font-semibold tracking-tight">{invoice.companyName}</h1>
+						{invoice.status === "cancelled" && <Badge variant="outline">Avbrutt</Badge>}
 					</div>
-					<p className="mt-1 text-muted-foreground text-sm">
-						{invoice.invoiceText ?? KIND_LABELS[invoice.kind]} · {delivered ? "Levert" : "Planlagt"}{" "}
+					<p className="text-muted-foreground mt-1 text-sm">
+						{invoice.invoiceText ?? KIND_LABELS[invoice.kind]}, {delivered ? "levert" : "planlagt"}{" "}
 						{formatInvoiceDate(invoice.serviceAt)}
 					</p>
 				</div>
-				{invoice.status === "pending" && ready && delivered && (
+				{invoice.status !== "sent" && ready && delivered && (
 					<MarkSentButton invoiceId={invoice._id} />
 				)}
 				{invoice.status === "sent" && <MarkUnsentButton invoiceId={invoice._id} />}
@@ -199,7 +215,10 @@ export function InvoiceDetail({ id }: Readonly<{ id: Id<"invoices"> }>) {
 				<InvoiceGuidance invoice={invoice} preview={preview} delivered={delivered} />
 				{ready && <InvoiceFields preview={preview} />}
 				{invoice.status === "pending" && (
-					<div className="pt-2">
+					<div className="flex flex-wrap gap-2 pt-2">
+						{preview.kind === "reconcile" && (
+							<ConfirmSponsorStart companyId={preview.company._id} />
+						)}
 						<CancelInvoiceButton invoiceId={invoice._id} />
 					</div>
 				)}

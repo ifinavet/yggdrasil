@@ -48,7 +48,7 @@ export function MarkUnsentButton({ invoiceId }: Readonly<{ invoiceId: Id<"invoic
 		setSaving(true);
 		try {
 			await markUnsent({ invoiceId });
-			toast.success("Flyttet tilbake til Ikke sendt");
+			toast.success("Merkingen er angret");
 		} catch (error) {
 			toast.error(convexErrorMessage(error, "Kunne ikke åpne fakturaen igjen."));
 		} finally {
