@@ -35,6 +35,7 @@ async function confirmedApplicationSetup({ mainSponsor }: { mainSponsor: boolean
 		t,
 		companyId,
 		applicationId,
+		adminId: adminUser._id,
 		editor: asUser(t, editorUser),
 		admin: asUser(t, adminUser),
 	};
@@ -242,6 +243,7 @@ describe("updateMainSponsor", () => {
 	describe("when the sponsor was active before periods were recorded", () => {
 		const update = api.companies.mutations.updateMainSponsor;
 		const confirm = api.companies.mutations.confirmSponsorStart;
+		const basis = "Avtale signert 01.08.2026";
 		const AFTER_START = new Date("2027-02-10T00:00:00Z");
 
 		async function legacySetup() {
@@ -287,18 +289,51 @@ describe("updateMainSponsor", () => {
 			await expectHeld();
 
 			await expect(
-				editor.mutation(confirm, { companyId, startDate: "2026-08-01" }),
+				editor.mutation(confirm, { companyId, startDate: "2026-08-01", basis }),
 			).rejects.toThrow();
 			for (const startDate of ["2027-02-30", "2027-02-11"]) {
-				await expect(admin.mutation(confirm, { companyId, startDate })).rejects.toThrow();
+				await expect(admin.mutation(confirm, { companyId, startDate, basis })).rejects.toThrow();
 			}
 			await expectHeld();
-			await admin.mutation(confirm, { companyId, startDate: "2027-02-09" });
+			await admin.mutation(confirm, { companyId, startDate: "2027-02-09", basis });
 			await t.finishAllScheduledFunctions(vi.runAllTimers);
 			expect(await lookup()).toMatchObject({ status: "cancelled", cancelledForSponsor: true });
-			await expect(admin.mutation(confirm, { companyId, startDate: "2027-02-08" })).rejects.toThrow(
-				"allerede bekreftet",
+			await expect(
+				admin.mutation(confirm, { companyId, startDate: "2027-02-08", basis }),
+			).rejects.toThrow("allerede bekreftet");
+		});
+
+		it("rejects a start date without a basis and stores the basis with who and when", async () => {
+			const { t, companyId, adminId, admin, expectHeld } = await legacySetup();
+			vi.setSystemTime(AFTER_START);
+			const startDate = "2027-02-09";
+			const periods = () => t.run(async (ctx) => (await ctx.db.get(companyId))?.sponsorPeriods);
+
+			await expect(admin.mutation(confirm, { companyId, startDate } as never)).rejects.toThrow(
+				"basis",
 			);
+			for (const missing of ["", "   ", "ok"]) {
+				await expect(
+					admin.mutation(confirm, { companyId, startDate, basis: missing }),
+				).rejects.toThrow("Oppgi hva startdatoen bygger på");
+			}
+			expect(await periods()).toBeNull();
+			await expectHeld();
+
+			await admin.mutation(confirm, { companyId, startDate, basis: ` ${basis} ` });
+			const saved = [
+				{
+					from: Date.parse("2027-02-08T23:00:00Z"),
+					confirmation: {
+						basis,
+						confirmedBy: adminId,
+						confirmedAt: expect.closeTo(AFTER_START.getTime(), -2),
+					},
+				},
+			];
+			expect(await periods()).toEqual(saved);
+			await admin.mutation(update, { companyId });
+			expect(await periods()).toEqual(saved);
 		});
 
 		it("keeps holding it when the sponsor changes while pages are waiting", async () => {
@@ -310,7 +345,7 @@ describe("updateMainSponsor", () => {
 			await expectHeld();
 			await t.finishAllScheduledFunctions(vi.runAllTimers);
 			await expectHeld();
-			await admin.mutation(confirm, { companyId, startDate: "2026-08-01" });
+			await admin.mutation(confirm, { companyId, startDate: "2026-08-01", basis });
 			await t.finishAllScheduledFunctions(vi.runAllTimers);
 			expect(await lookup()).toMatchObject({ status: "cancelled", cancelledForSponsor: true });
 		});
@@ -319,7 +354,7 @@ describe("updateMainSponsor", () => {
 			const { t, companyId, admin, args, lookup, expectHeld } = await legacySetup();
 			vi.setSystemTime(AFTER_START);
 			await expectHeld();
-			await admin.mutation(confirm, { companyId, startDate: "2027-02-10" });
+			await admin.mutation(confirm, { companyId, startDate: "2027-02-10", basis });
 			await t.finishAllScheduledFunctions(vi.runAllTimers);
 			await admin.mutation(api.invoicing.admin.markSent, args);
 			expect((await lookup()).status).toBe("sent");

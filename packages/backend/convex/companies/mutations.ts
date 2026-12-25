@@ -1,6 +1,7 @@
 import { BIFROST_LOCAL_URL, BIFROST_URL } from "@workspace/shared/constants";
+import { sponsorStartSchema } from "@workspace/shared/organization/sponsor-start";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
-import { isIsoDate, osloDateTimeToEpoch } from "@workspace/shared/time";
+import { osloDateTimeToEpoch } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { paginator } from "convex-helpers/server/pagination";
 import { internal } from "../_generated/api";
@@ -159,15 +160,22 @@ export const resumeSponsorInvoices = internalMutation({
 });
 
 export const confirmSponsorStart = mutation({
-	args: { companyId: v.id("companies"), startDate: v.string() },
+	args: { companyId: v.id("companies"), startDate: v.string(), basis: v.string() },
 	returns: v.null(),
-	handler: async (ctx, { companyId, startDate }) => {
-		await requireRole(ctx, adminRoles);
+	handler: async (ctx, { companyId, ...input }) => {
+		const user = await requireRole(ctx, adminRoles);
+		const parsed = sponsorStartSchema.safeParse(input);
+		if (!parsed.success)
+			throw new ConvexError(parsed.error.issues[0]?.message ?? "Ugyldig startdato.");
+		const { startDate, basis } = parsed.data;
 		const company = await ctx.db.get(companyId);
 		if (!company) throw new ConvexError("Fant ikke bedriften.");
-		if (!isIsoDate(startDate)) throw new ConvexError("Velg en gyldig startdato.");
 		const from = osloDateTimeToEpoch(startDate, "00:00");
-		const sponsorPeriods = confirmSponsorPeriod(company, from, Date.now());
+		const sponsorPeriods = confirmSponsorPeriod(company, from, {
+			basis,
+			confirmedBy: user._id,
+			confirmedAt: Date.now(),
+		});
 		if (!sponsorPeriods) {
 			throw new ConvexError("Startdatoen er allerede bekreftet eller er for sen.");
 		}

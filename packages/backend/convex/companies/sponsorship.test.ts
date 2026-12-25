@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Id } from "../_generated/dataModel";
 import {
 	confirmSponsorPeriod,
 	endSponsorPeriod,
@@ -7,6 +8,11 @@ import {
 } from "./sponsorship";
 
 const NOW = Date.parse("2027-01-02T00:00:00Z");
+const confirmation = {
+	basis: "Avtale signert 01.01.2027",
+	confirmedBy: "admin" as Id<"users">,
+	confirmedAt: NOW,
+};
 
 describe("sponsor exemption", () => {
 	beforeEach(() => {
@@ -49,13 +55,13 @@ describe("sponsor exemption", () => {
 
 	it("settles both sides of a confirmed start and confirms it only once", () => {
 		const legacy = { mainSponsor: true };
-		expect(confirmSponsorPeriod(legacy, NOW + 1, NOW)).toBeNull();
-		const sponsorPeriods = confirmSponsorPeriod(legacy, NOW - 100, NOW) ?? undefined;
-		expect(sponsorPeriods).toEqual([{ from: NOW - 100 }]);
+		expect(confirmSponsorPeriod(legacy, NOW + 1, confirmation)).toBeNull();
+		const sponsorPeriods = confirmSponsorPeriod(legacy, NOW - 100, confirmation) ?? undefined;
+		expect(sponsorPeriods).toEqual([{ from: NOW - 100, confirmation }]);
 		const confirmed = { mainSponsor: true, sponsorPeriods };
 		expect(sponsorStatus(confirmed, NOW - 100)).toBe("exempt");
 		expect(sponsorStatus(confirmed, NOW - 101)).toBe("billable");
-		expect(confirmSponsorPeriod(confirmed, NOW - 200, NOW)).toBeNull();
+		expect(confirmSponsorPeriod(confirmed, NOW - 200, confirmation)).toBeNull();
 	});
 
 	it("confirms an ended period without touching a later one", () => {
@@ -63,8 +69,8 @@ describe("sponsor exemption", () => {
 			mainSponsor: true,
 			sponsorPeriods: [{ from: 200, until: 200, startUnknown: true }, { from: 300 }],
 		};
-		expect(confirmSponsorPeriod(company, 100, NOW)).toEqual([
-			{ from: 100, until: 200 },
+		expect(confirmSponsorPeriod(company, 100, confirmation)).toEqual([
+			{ from: 100, until: 200, confirmation },
 			{ from: 300 },
 		]);
 	});

@@ -46,12 +46,12 @@ export function endSponsorPeriod(company: Sponsorship, now: number): SponsorPeri
 export function confirmSponsorPeriod(
 	company: Sponsorship,
 	confirmedFrom: number,
-	now: number,
+	confirmation: NonNullable<SponsorPeriod["confirmation"]>,
 ): SponsorPeriod[] | null {
-	const periods: SponsorPeriod[] = periodsAt(company, now);
+	const periods: SponsorPeriod[] = periodsAt(company, confirmation.confirmedAt);
 	const unknown = periods.find(({ startUnknown }) => startUnknown);
 	if (!unknown || confirmedFrom > unknown.from) return null;
 	return periods.map((period) =>
-		period === unknown ? { from: confirmedFrom, until: period.until } : period,
+		period === unknown ? { from: confirmedFrom, until: period.until, confirmation } : period,
 	);
 }

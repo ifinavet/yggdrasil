@@ -19,6 +19,13 @@ export const companiesSchema = {
 					from: v.number(),
 					until: v.optional(v.number()),
 					startUnknown: v.optional(v.boolean()),
+					confirmation: v.optional(
+						v.object({
+							basis: v.string(),
+							confirmedBy: v.id("users"),
+							confirmedAt: v.number(),
+						}),
+					),
 				}),
 			),
 		),
