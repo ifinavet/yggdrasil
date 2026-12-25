@@ -43,6 +43,7 @@ export const invoicingSchema = {
 		serviceAt: v.number(),
 		status: invoiceStatus,
 		cancelledForSponsor: v.optional(v.boolean()),
+		cancelledBeforeSent: v.optional(v.boolean()),
 		sentAt: v.optional(v.number()),
 		sentBy: v.optional(v.id("users")),
 		sentDetails: v.optional(invoiceDetails),

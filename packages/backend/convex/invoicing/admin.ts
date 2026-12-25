@@ -102,7 +102,8 @@ export const markSent = mutation({
 	handler: async (ctx, { invoiceId }) => {
 		const user = await requireRole(ctx, adminRoles);
 		const invoice = await ctx.db.get(invoiceId);
-		if (invoice?.status !== "pending") throw new ConvexError("Fakturaen er ikke klar til merking.");
+		if (!invoice || invoice.status === "sent")
+			throw new ConvexError("Fakturaen er ikke klar til merking.");
 		const preview = await resolveInvoice(ctx, invoice);
 		if (preview.kind !== "ready") throw new ConvexError("Fakturagrunnlaget må være komplett.");
 		if (preview.serviceAt > Date.now()) {
@@ -111,6 +112,7 @@ export const markSent = mutation({
 		const now = Date.now();
 		await ctx.db.patch(invoiceId, {
 			status: "sent",
+			cancelledBeforeSent: invoice.status === "cancelled" || undefined,
 			serviceAt: preview.serviceAt,
 			sentAt: now,
 			sentBy: user._id,
@@ -129,7 +131,8 @@ export const markUnsent = mutation({
 		const invoice = await ctx.db.get(invoiceId);
 		if (invoice?.status !== "sent") throw new ConvexError("Bare sendte fakturaer kan åpnes igjen.");
 		await ctx.db.patch(invoiceId, {
-			status: "pending",
+			status: invoice.cancelledBeforeSent ? "cancelled" : "pending",
+			cancelledBeforeSent: undefined,
 			sentAt: undefined,
 			sentBy: undefined,
 			sentDetails: undefined,

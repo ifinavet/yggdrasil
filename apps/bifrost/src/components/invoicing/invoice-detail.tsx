@@ -37,7 +37,7 @@ function CopyField({
 		<div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b py-3 last:border-b-0">
 			<div className="min-w-0">
 				<dt className="text-muted-foreground text-xs">{label}</dt>
-				<dd className="mt-0.5 whitespace-pre-wrap break-words font-medium text-sm">{value}</dd>
+				<dd className="mt-0.5 text-sm font-medium break-words whitespace-pre-wrap">{value}</dd>
 			</div>
 			<Button
 				type="button"
@@ -74,7 +74,7 @@ function InvoiceFields({ preview }: Readonly<{ preview: ReadyPreview }>) {
 	return (
 		<div className="space-y-4">
 			<div className="flex flex-wrap items-center justify-between gap-3">
-				<h2 className="font-semibold text-base">Opplysninger til Fiken</h2>
+				<h2 className="text-base font-semibold">Opplysninger til Fiken</h2>
 				<div className="flex flex-wrap gap-2">
 					<Button size="sm" variant="outline" onClick={() => void copy(allFields)}>
 						<Copy className="size-4" />
@@ -90,7 +90,7 @@ function InvoiceFields({ preview }: Readonly<{ preview: ReadyPreview }>) {
 			<div className="grid items-start gap-4 lg:grid-cols-2">
 				<Panel>
 					<PanelBody>
-						<h3 className="mb-2 font-semibold text-sm">Kunde</h3>
+						<h3 className="mb-2 text-sm font-semibold">Kunde</h3>
 						<dl>
 							<CopyField label="Navn" value={customer.name} />
 							<CopyField label="Organisasjonsnummer" value={customer.organizationNumber} />
@@ -106,7 +106,7 @@ function InvoiceFields({ preview }: Readonly<{ preview: ReadyPreview }>) {
 				</Panel>
 				<Panel>
 					<PanelBody>
-						<h3 className="mb-2 font-semibold text-sm">Faktura</h3>
+						<h3 className="mb-2 text-sm font-semibold">Faktura</h3>
 						<dl>
 							<CopyField label="Fakturatekst" value={invoiceText} />
 							<CopyField label="Fakturalinje" value={line.description} />
@@ -142,7 +142,14 @@ function InvoiceGuidance({
 		);
 	}
 	if (invoice.status === "cancelled") {
-		return <Callout tone="neutral">Dette grunnlaget er avbrutt og skal ikke faktureres.</Callout>;
+		return (
+			<Callout tone="neutral">
+				Dette grunnlaget er avbrutt og skal ikke faktureres.
+				{preview.kind === "ready" &&
+					delivered &&
+					" Er fakturaen allerede sendt i Fiken, marker den som sendt her."}
+			</Callout>
+		);
 	}
 	if (preview.kind !== "ready") {
 		return (
@@ -182,15 +189,15 @@ export function InvoiceDetail({ id }: Readonly<{ id: Id<"invoices"> }>) {
 			<div className="flex flex-wrap items-start justify-between gap-4">
 				<div>
 					<div className="flex flex-wrap items-center gap-3">
-						<h1 className="font-semibold text-2xl tracking-tight">{invoice.companyName}</h1>
+						<h1 className="text-2xl font-semibold tracking-tight">{invoice.companyName}</h1>
 						<InvoiceStatusBadge invoice={invoice} />
 					</div>
-					<p className="mt-1 text-muted-foreground text-sm">
+					<p className="text-muted-foreground mt-1 text-sm">
 						{invoice.invoiceText ?? KIND_LABELS[invoice.kind]} · {delivered ? "Levert" : "Planlagt"}{" "}
 						{formatInvoiceDate(invoice.serviceAt)}
 					</p>
 				</div>
-				{invoice.status === "pending" && ready && delivered && (
+				{invoice.status !== "sent" && ready && delivered && (
 					<MarkSentButton invoiceId={invoice._id} />
 				)}
 				{invoice.status === "sent" && <MarkUnsentButton invoiceId={invoice._id} />}

@@ -273,6 +273,26 @@ describe("manual invoice queue", () => {
 		);
 	});
 
+	it("registers a cancelled invoice that was already sent, and undoing it restores the cancellation", async () => {
+		const f = await fixture();
+		const args = { invoiceId: f.invoice._id };
+		const stored = () => f.t.run((ctx) => ctx.db.get(f.invoice._id));
+		await f.t.run((ctx) =>
+			cancelInvoice(ctx, { kind: "jobListingOrder", orderId: f.orderId }, "sponsor"),
+		);
+		await f.admin.mutation(api.invoicing.admin.markSent, args);
+		expect(await stored()).toMatchObject({
+			status: "sent",
+			sentDetails: { line: { unitPrice: 550_000 } },
+		});
+		await f.admin.mutation(api.invoicing.admin.markUnsent, args);
+		expect(await stored()).toMatchObject({ status: "cancelled", cancelledForSponsor: true });
+		expect((await stored())?.cancelledBeforeSent).toBeUndefined();
+
+		await f.t.run((ctx) => ctx.db.patch(f.orderId, { status: "rejected" }));
+		await expect(f.admin.mutation(api.invoicing.admin.markSent, args)).rejects.toThrow("komplett");
+	});
+
 	it("guards status changes and lets a cancelled source be rescheduled", async () => {
 		const f = await fixture();
 		await expect(
