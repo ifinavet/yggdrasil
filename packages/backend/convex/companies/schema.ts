@@ -13,6 +13,9 @@ export const companiesSchema = {
 		name: v.string(),
 		description: v.string(),
 		mainSponsor: v.boolean(),
+		sponsorPeriods: v.optional(
+			v.array(v.object({ from: v.number(), until: v.optional(v.number()) })),
+		),
 		excludedFromRevenue: v.optional(v.boolean()),
 		logo: v.id("companyLogos"),
 		registryName: v.optional(v.string()),

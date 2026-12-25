@@ -10,7 +10,7 @@ import {
 	setup,
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
-import { cancelInvoice, invoiceFor } from "../invoicing/schedule";
+import { invoiceFor } from "../invoicing/schedule";
 
 async function confirmedApplicationSetup({ mainSponsor }: { mainSponsor: boolean }) {
 	const { t, companyId } = await setup();
@@ -37,6 +37,22 @@ async function confirmedApplicationSetup({ mainSponsor }: { mainSponsor: boolean
 		editor: asUser(t, editorUser),
 		admin: asUser(t, adminUser),
 	};
+}
+
+type Fixture = Awaited<ReturnType<typeof setup>>;
+
+function insertNextSponsor(t: Fixture["t"], companyId: Fixture["companyId"]) {
+	return t.run(async (ctx) => {
+		const company = await ctx.db.get(companyId);
+		if (!company) throw new Error("Missing company");
+		return ctx.db.insert("companies", {
+			name: "Next sponsor",
+			description: "",
+			mainSponsor: false,
+			orgNumber: 987654321,
+			logo: company.logo,
+		});
+	});
 }
 
 const createEvent = api.semesterPlanning.applications.mutations.createEvent;
@@ -167,7 +183,7 @@ describe("updateMainSponsor", () => {
 			const source = { kind: "companyApplication", applicationId } as const;
 			const lookup = () => t.run((ctx) => invoiceFor(ctx, source));
 			expect((await lookup())?.status).toBe("pending");
-			return { ...setup, source, lookup };
+			return { ...setup, lookup };
 		}
 		beforeEach(() => {
 			vi.useFakeTimers();
@@ -176,33 +192,49 @@ describe("updateMainSponsor", () => {
 			vi.useRealTimers();
 		});
 
+		const during = new Date("2027-02-10T00:00:00Z");
+
 		it("keeps the exemption from when the sponsor changed", async () => {
 			const { t, lookup } = await deferredSetup();
-			vi.setSystemTime(new Date("2027-02-10T00:00:00Z"));
+			vi.setSystemTime(during);
 			await t.finishAllScheduledFunctions(vi.runAllTimers);
 			expect(await lookup()).toMatchObject({ status: "cancelled", cancelledForSponsor: true });
 		});
 
-		it("drops the page when the sponsor has changed again", async () => {
-			const { t, companyId, admin, source, lookup } = await deferredSetup();
-			await t.run((ctx) => cancelInvoice(ctx, source, "sponsor"));
-			vi.setSystemTime(new Date("2027-02-10T00:00:00Z"));
-			const nextCompanyId = await t.run(async (ctx) => {
-				const company = await ctx.db.get(companyId);
-				if (!company) throw new Error("Missing company");
-				return ctx.db.insert("companies", {
-					name: "Next sponsor",
-					description: "",
-					mainSponsor: false,
-					orgNumber: 987654321,
-					logo: company.logo,
-				});
+		it("refuses to register the exempt invoice before its page is reconciled", async () => {
+			const { admin, lookup } = await deferredSetup();
+			vi.setSystemTime(during);
+			const invoice = await lookup();
+			if (!invoice) throw new Error("Expected invoice");
+			const args = { invoiceId: invoice._id };
+			expect((await admin.query(api.invoicing.admin.get, args))?.preview).toEqual({
+				kind: "cancel",
 			});
+			await expect(admin.mutation(api.invoicing.admin.markSent, args)).rejects.toThrow(
+				"Fakturagrunnlaget må være komplett.",
+			);
+			expect((await lookup())?.status).toBe("pending");
+		});
+
+		it("keeps the exemption when the sponsor changes again before the page runs", async () => {
+			const { t, companyId, admin, lookup } = await deferredSetup();
+			vi.setSystemTime(during);
+			const nextCompanyId = await insertNextSponsor(t, companyId);
 			await admin.mutation(api.companies.mutations.updateMainSponsor, {
 				companyId: nextCompanyId,
 			});
+			const invoice = await lookup();
+			if (!invoice) throw new Error("Expected invoice");
+			const args = { invoiceId: invoice._id };
+			expect(invoice.status).toBe("pending");
+			await expect(admin.mutation(api.invoicing.admin.markSent, args)).rejects.toThrow(
+				"Fakturagrunnlaget må være komplett.",
+			);
 			await t.finishAllScheduledFunctions(vi.runAllTimers);
 			expect(await lookup()).toMatchObject({ status: "cancelled", cancelledForSponsor: true });
+			await expect(admin.mutation(api.invoicing.admin.markSent, args)).rejects.toThrow(
+				"Fakturagrunnlaget må være komplett.",
+			);
 		});
 	});
 
@@ -236,17 +268,7 @@ describe("updateMainSponsor", () => {
 			await editor.mutation(createEvent, { applicationId });
 			const source = { kind: "companyApplication", applicationId } as const;
 			const lookup = () => t.run((ctx) => invoiceFor(ctx, source));
-			const nextCompanyId = await t.run(async (ctx) => {
-				const company = await ctx.db.get(companyId);
-				if (!company) throw new Error("Missing company");
-				return ctx.db.insert("companies", {
-					name: "Next sponsor",
-					description: "",
-					mainSponsor: false,
-					orgNumber: 987654321,
-					logo: company.logo,
-				});
-			});
+			const nextCompanyId = await insertNextSponsor(t, companyId);
 			const invoice = await lookup();
 			if (state === "past") vi.setSystemTime(new Date("2027-02-10T00:00:00Z"));
 			if (state === "sent" || state === "cancelled") {

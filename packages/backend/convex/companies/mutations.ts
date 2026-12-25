@@ -1,6 +1,6 @@
 import { BIFROST_LOCAL_URL, BIFROST_URL } from "@workspace/shared/constants";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { paginator } from "convex-helpers/server/pagination";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
@@ -11,6 +11,7 @@ import schema from "../schema";
 import { syncEventInvoice } from "../semesterPlanning/events";
 import { findApplicationForEvent } from "../semesterPlanning/planEvents/helper";
 import { requireLogo } from "./helper";
+import { endSponsorPeriod, startSponsorPeriod } from "./sponsorship";
 
 /**
  * Generates a temporary upload URL for storing a company logo in Convex storage.
@@ -120,12 +121,9 @@ export const update = mutation({
 async function syncSponsorInvoices(
 	ctx: MutationCtx,
 	companyId: Id<"companies">,
-	mainSponsor: boolean,
 	from: number,
 	cursor: string | null = null,
 ): Promise<void> {
-	const company = await ctx.db.get(companyId);
-	if (company?.mainSponsor !== mainSponsor) return;
 	const events = await paginator(ctx.db, schema)
 		.query("events")
 		.withIndex("by_hostingCompany_and_eventStart", (q) =>
@@ -137,13 +135,11 @@ async function syncSponsorInvoices(
 		if (application?.status !== "confirmed") continue;
 		await syncEventInvoice(ctx, application, companyId, event.eventStart, {
 			keepManualCancellation: true,
-			exemptFrom: from,
 		});
 	}
 	if (!events.isDone) {
 		await ctx.scheduler.runAfter(0, internal.companies.mutations.resumeSponsorInvoices, {
 			companyId,
-			mainSponsor,
 			from,
 			cursor: events.continueCursor,
 		});
@@ -153,12 +149,11 @@ async function syncSponsorInvoices(
 export const resumeSponsorInvoices = internalMutation({
 	args: {
 		companyId: v.id("companies"),
-		mainSponsor: v.boolean(),
 		from: v.number(),
 		cursor: v.string(),
 	},
-	handler: async (ctx, { companyId, mainSponsor, from, cursor }) => {
-		await syncSponsorInvoices(ctx, companyId, mainSponsor, from, cursor);
+	handler: async (ctx, { companyId, from, cursor }) => {
+		await syncSponsorInvoices(ctx, companyId, from, cursor);
 	},
 });
 
@@ -177,27 +172,32 @@ export const updateMainSponsor = mutation({
 	handler: async (ctx, { companyId: id }) => {
 		await requireRole(ctx, adminRoles);
 
+		const company = await ctx.db.get(id);
+		if (!company) throw new ConvexError("Fant ikke bedriften.");
 		// Unset previous main sponsor
 		const previousMainSponsor = await ctx.db
 			.query("companies")
 			.filter((q) => q.eq(q.field("mainSponsor"), true))
 			.first();
 		const now = Date.now();
+		const { from, sponsorPeriods } = startSponsorPeriod(company, now);
 		if (previousMainSponsor?._id === id) {
-			await syncSponsorInvoices(ctx, id, true, now);
+			await ctx.db.patch(id, { sponsorPeriods });
+			await syncSponsorInvoices(ctx, id, from);
 			return;
 		}
 
 		if (previousMainSponsor) {
-			await ctx.db.patch(previousMainSponsor._id, { mainSponsor: false });
+			await ctx.db.patch(previousMainSponsor._id, {
+				mainSponsor: false,
+				sponsorPeriods: endSponsorPeriod(previousMainSponsor, now),
+			});
 		}
 
 		// Set new main sponsor
-		await ctx.db.patch(id, { mainSponsor: true });
-		if (previousMainSponsor) await syncSponsorInvoices(ctx, previousMainSponsor._id, false, now);
-		await syncSponsorInvoices(ctx, id, true, now);
-		const company = await ctx.db.get(id);
-		if (!company) return;
+		await ctx.db.patch(id, { mainSponsor: true, sponsorPeriods });
+		if (previousMainSponsor) await syncSponsorInvoices(ctx, previousMainSponsor._id, now);
+		await syncSponsorInvoices(ctx, id, from);
 		const origin = isLocalDevelopment() ? BIFROST_LOCAL_URL : BIFROST_URL;
 		const name = company.name
 			.replaceAll("&", "&amp;")

@@ -2,6 +2,7 @@ import { DEFAULT_VAT_RATE } from "@workspace/shared/products";
 import { osloToday } from "@workspace/shared/time";
 import type { Doc } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
+import { isSponsorExempt } from "../companies/sponsorship";
 import { findProduct } from "../products/helpers";
 import type { InvoiceDetails } from "./schema";
 
@@ -50,7 +51,8 @@ export async function resolveInvoice(
 	const application = await ctx.db.get(invoice.source.applicationId);
 	const event = application?.eventId ? await ctx.db.get(application.eventId) : null;
 	if (application?.status !== "confirmed" || !event) return { kind: "cancel" };
-	if (event.eventStart >= Date.now() && (await ctx.db.get(event.hostingCompany))?.mainSponsor) {
+	const host = await ctx.db.get(event.hostingCompany);
+	if (invoice.cancelledForSponsor || (host && isSponsorExempt(host, event.eventStart))) {
 		return { kind: "cancel" };
 	}
 	const product = event.product
