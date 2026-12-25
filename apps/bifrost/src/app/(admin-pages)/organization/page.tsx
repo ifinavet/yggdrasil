@@ -1,16 +1,9 @@
 import { getAuthToken, hasAllRights } from "@workspace/auth";
 import { api } from "@workspace/backend/convex/api";
-import {
-	Breadcrumb,
-	BreadcrumbItem,
-	BreadcrumbLink,
-	BreadcrumbList,
-	BreadcrumbPage,
-	BreadcrumbSeparator,
-} from "@workspace/ui/components/breadcrumb";
 import { Separator } from "@workspace/ui/components/separator";
 import { preloadQuery } from "convex/nextjs";
 import { Suspense } from "react";
+import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
 import AddBoardMember from "@/components/organization/board-members/add-boardmember";
 import ListBoardMembers from "@/components/organization/board-members/list-board-members";
 import { GuideHint, GuideReplay, OrganizationGuide } from "@/components/organization/guide";
@@ -50,17 +43,7 @@ async function Organization() {
 			isSuperAdmin={isSuperAdmin}
 		>
 			<div className="flex items-center justify-between gap-4">
-				<Breadcrumb>
-					<BreadcrumbList>
-						<BreadcrumbItem>
-							<BreadcrumbLink href="/">Hjem</BreadcrumbLink>
-						</BreadcrumbItem>
-						<BreadcrumbSeparator />
-						<BreadcrumbItem>
-							<BreadcrumbPage>Organisasjon</BreadcrumbPage>
-						</BreadcrumbItem>
-					</BreadcrumbList>
-				</Breadcrumb>
+				<PageBreadcrumb trail={[{ label: "Organisasjon" }]} />
 				<GuideReplay />
 			</div>
 			<div className="grid gap-6">

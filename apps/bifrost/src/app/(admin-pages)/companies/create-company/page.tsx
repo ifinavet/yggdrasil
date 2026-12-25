@@ -3,7 +3,7 @@ import {
 	BreadcrumbItem,
 	BreadcrumbList,
 	BreadcrumbSeparator,
-} from "@workspace/ui/components//breadcrumb";
+} from "@workspace/ui/components/breadcrumb";
 import Link from "next/link";
 import { parseCompanyDraft } from "@/components/companies/company-draft";
 import CreateCompanyForm from "./create-company-form";

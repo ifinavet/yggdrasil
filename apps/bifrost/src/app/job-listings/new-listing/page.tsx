@@ -1,32 +1,16 @@
-import {
-	Breadcrumb,
-	BreadcrumbItem,
-	BreadcrumbLink,
-	BreadcrumbList,
-	BreadcrumbPage,
-	BreadcrumbSeparator,
-} from "@workspace/ui/components/breadcrumb";
 import { Suspense } from "react";
+import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
 import NewJobListingForm from "./new-job-listing-form";
 
 export default function NewListingPage() {
 	return (
 		<>
-			<Breadcrumb>
-				<BreadcrumbList>
-					<BreadcrumbItem>
-						<BreadcrumbLink href="/">Hjem</BreadcrumbLink>
-					</BreadcrumbItem>
-					<BreadcrumbSeparator />
-					<BreadcrumbItem>
-						<BreadcrumbLink href="/job-listings">Stillingsannonser</BreadcrumbLink>
-					</BreadcrumbItem>
-					<BreadcrumbSeparator />
-					<BreadcrumbItem>
-						<BreadcrumbPage>Opprett ny stillingsannonse</BreadcrumbPage>
-					</BreadcrumbItem>
-				</BreadcrumbList>
-			</Breadcrumb>
+			<PageBreadcrumb
+				trail={[
+					{ label: "Stillingsannonser", href: "/job-listings" },
+					{ label: "Opprett ny stillingsannonse" },
+				]}
+			/>
 
 			<Suspense fallback={null}>
 				<NewJobListingForm />

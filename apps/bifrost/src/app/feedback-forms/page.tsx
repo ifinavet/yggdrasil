@@ -1,14 +1,7 @@
 import { hasAdminRights } from "@workspace/auth";
-import {
-	Breadcrumb,
-	BreadcrumbItem,
-	BreadcrumbLink,
-	BreadcrumbList,
-	BreadcrumbPage,
-	BreadcrumbSeparator,
-} from "@workspace/ui/components/breadcrumb";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
 import { FeedbackForms } from "@/components/feedback/feedback-forms";
 
 export default function Page() {
@@ -25,17 +18,7 @@ async function AuthorizedForms() {
 		<FeedbackForms
 			intro={
 				<>
-					<Breadcrumb>
-						<BreadcrumbList>
-							<BreadcrumbItem>
-								<BreadcrumbLink href="/">Hjem</BreadcrumbLink>
-							</BreadcrumbItem>
-							<BreadcrumbSeparator />
-							<BreadcrumbItem>
-								<BreadcrumbPage>Skjemaer</BreadcrumbPage>
-							</BreadcrumbItem>
-						</BreadcrumbList>
-					</Breadcrumb>
+					<PageBreadcrumb trail={[{ label: "Skjemaer" }]} />
 					<div className="flex max-w-[68ch] flex-col gap-3">
 						<h1 className="font-bold text-[2rem] leading-none tracking-[-0.02em]">Skjemaer</h1>
 						<p className="rounded-lg bg-primary-light px-5 py-4 text-[15px] leading-relaxed">

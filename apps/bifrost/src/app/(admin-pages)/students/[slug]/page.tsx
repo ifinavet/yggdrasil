@@ -1,14 +1,6 @@
 import { getAuthToken } from "@workspace/auth";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import {
-	Breadcrumb,
-	BreadcrumbItem,
-	BreadcrumbLink,
-	BreadcrumbList,
-	BreadcrumbPage,
-	BreadcrumbSeparator,
-} from "@workspace/ui/components/breadcrumb";
 import { Button } from "@workspace/ui/components/button";
 import {
 	Dialog,
@@ -19,6 +11,7 @@ import {
 	DialogTrigger,
 } from "@workspace/ui/components/dialog";
 import { preloadQuery } from "convex/nextjs";
+import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
 import StudentPoints from "@/components/students/points-table/student-points";
 import StudentPointsForm from "@/components/students/student-points-form";
 import UpdateStudentForm from "@/components/students/update-student-form";
@@ -39,21 +32,9 @@ export default async function StudentPage({
 
 	return (
 		<>
-			<Breadcrumb>
-				<BreadcrumbList>
-					<BreadcrumbItem>
-						<BreadcrumbLink href="/">Hjem</BreadcrumbLink>
-					</BreadcrumbItem>
-					<BreadcrumbSeparator />
-					<BreadcrumbItem>
-						<BreadcrumbLink href="/students">Studenter</BreadcrumbLink>
-					</BreadcrumbItem>
-					<BreadcrumbSeparator />
-					<BreadcrumbItem>
-						<BreadcrumbPage>Administer student</BreadcrumbPage>
-					</BreadcrumbItem>
-				</BreadcrumbList>
-			</Breadcrumb>
+			<PageBreadcrumb
+				trail={[{ label: "Studenter", href: "/students" }, { label: "Administer student" }]}
+			/>
 
 			<h3 className="scroll-m-20 font-semibold text-2xl tracking-tight">Administer student</h3>
 
