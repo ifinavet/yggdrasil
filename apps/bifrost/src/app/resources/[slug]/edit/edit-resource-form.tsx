@@ -30,7 +30,6 @@ export default function EditResourceForm({ id }: Readonly<{ id: Id<"resources"> 
 		excerpt: resource.excerpt,
 		tag: resource.tag ?? "",
 		icon: resource.icon ?? "",
-		gradient: resource.gradient ?? "",
 	};
 	const handleUpdateResource = async (values: ResourceFormValues, published: boolean) => {
 		await updateResource({
