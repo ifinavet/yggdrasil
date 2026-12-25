@@ -40,12 +40,12 @@ export async function syncEventInvoice(
 	application: Doc<"companyApplications">,
 	hostingCompany: Id<"companies">,
 	eventStart: number,
-	options?: { keepManualCancellation: boolean },
+	options?: { keepManualCancellation: boolean; exemptFrom?: number },
 ): Promise<void> {
 	const source = invoiceSource(application);
 	const company = await ctx.db.get(hostingCompany);
 	if (company?.mainSponsor) {
-		if (eventStart >= Date.now()) {
+		if (eventStart >= (options?.exemptFrom ?? Date.now())) {
 			await cancelInvoice(ctx, source, "sponsor");
 			return;
 		}

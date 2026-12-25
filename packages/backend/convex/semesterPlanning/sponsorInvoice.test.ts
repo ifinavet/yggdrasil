@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
 	grantRole,
@@ -10,7 +10,7 @@ import {
 	setup,
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
-import { invoiceFor } from "../invoicing/schedule";
+import { cancelInvoice, invoiceFor } from "../invoicing/schedule";
 
 async function confirmedApplicationSetup({ mainSponsor }: { mainSponsor: boolean }) {
 	const { t, companyId } = await setup();
@@ -154,6 +154,76 @@ describe("updateMainSponsor", () => {
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+
+	describe("when an event starts before its page is reconciled", () => {
+		async function deferredSetup() {
+			vi.setSystemTime(new Date("2027-01-02T00:00:00Z"));
+			const setup = await confirmedApplicationSetup({ mainSponsor: false });
+			const { t, companyId, applicationId, editor, admin } = setup;
+			await editor.mutation(createEvent, { applicationId });
+			for (let i = 0; i < 50; i++) await insertEvent(t, companyId);
+			await admin.mutation(api.companies.mutations.updateMainSponsor, { companyId });
+			const source = { kind: "companyApplication", applicationId } as const;
+			const lookup = () => t.run((ctx) => invoiceFor(ctx, source));
+			expect((await lookup())?.status).toBe("pending");
+			return { ...setup, source, lookup };
+		}
+		beforeEach(() => {
+			vi.useFakeTimers();
+		});
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		it("keeps the exemption from when the sponsor changed", async () => {
+			const { t, lookup } = await deferredSetup();
+			vi.setSystemTime(new Date("2027-02-10T00:00:00Z"));
+			await t.finishAllScheduledFunctions(vi.runAllTimers);
+			expect(await lookup()).toMatchObject({ status: "cancelled", cancelledForSponsor: true });
+		});
+
+		it("drops the page when the sponsor has changed again", async () => {
+			const { t, companyId, admin, source, lookup } = await deferredSetup();
+			await t.run((ctx) => cancelInvoice(ctx, source, "sponsor"));
+			vi.setSystemTime(new Date("2027-02-10T00:00:00Z"));
+			const nextCompanyId = await t.run(async (ctx) => {
+				const company = await ctx.db.get(companyId);
+				if (!company) throw new Error("Missing company");
+				return ctx.db.insert("companies", {
+					name: "Next sponsor",
+					description: "",
+					mainSponsor: false,
+					orgNumber: 987654321,
+					logo: company.logo,
+				});
+			});
+			await admin.mutation(api.companies.mutations.updateMainSponsor, {
+				companyId: nextCompanyId,
+			});
+			await t.finishAllScheduledFunctions(vi.runAllTimers);
+			expect(await lookup()).toMatchObject({ status: "cancelled", cancelledForSponsor: true });
+		});
+	});
+
+	it("cancels leftover pending invoices when the current sponsor is saved again", async ({
+		onTestFinished,
+	}) => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		onTestFinished(() => {
+			vi.useRealTimers();
+		});
+		vi.setSystemTime(new Date("2027-01-02T00:00:00Z"));
+		const { t, companyId, applicationId, editor, admin } = await confirmedApplicationSetup({
+			mainSponsor: false,
+		});
+		await editor.mutation(createEvent, { applicationId });
+		await t.run((ctx) => ctx.db.patch(companyId, { mainSponsor: true }));
+		await admin.mutation(api.companies.mutations.updateMainSponsor, { companyId });
+		const invoice = await t.run((ctx) =>
+			invoiceFor(ctx, { kind: "companyApplication", applicationId }),
+		);
+		expect(invoice).toMatchObject({ status: "cancelled", cancelledForSponsor: true });
 	});
 
 	it.each(["missing", "pending", "sent", "cancelled", "past"] as const)("%s", async (state) => {

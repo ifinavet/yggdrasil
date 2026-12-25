@@ -39,8 +39,10 @@ export async function scheduleInvoice(
 		options?.keepManualCancellation &&
 		existing.status === "cancelled" &&
 		!existing.cancelledForSponsor
-	)
+	) {
+		await ctx.db.patch(existing._id, { serviceAt });
 		return;
+	}
 	await ctx.db.patch(existing._id, {
 		serviceAt,
 		status: "pending",

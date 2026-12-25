@@ -120,9 +120,12 @@ export const update = mutation({
 async function syncSponsorInvoices(
 	ctx: MutationCtx,
 	companyId: Id<"companies">,
+	mainSponsor: boolean,
 	from: number,
 	cursor: string | null = null,
 ): Promise<void> {
+	const company = await ctx.db.get(companyId);
+	if (company?.mainSponsor !== mainSponsor) return;
 	const events = await paginator(ctx.db, schema)
 		.query("events")
 		.withIndex("by_hostingCompany_and_eventStart", (q) =>
@@ -134,11 +137,13 @@ async function syncSponsorInvoices(
 		if (application?.status !== "confirmed") continue;
 		await syncEventInvoice(ctx, application, companyId, event.eventStart, {
 			keepManualCancellation: true,
+			exemptFrom: from,
 		});
 	}
 	if (!events.isDone) {
 		await ctx.scheduler.runAfter(0, internal.companies.mutations.resumeSponsorInvoices, {
 			companyId,
+			mainSponsor,
 			from,
 			cursor: events.continueCursor,
 		});
@@ -146,9 +151,14 @@ async function syncSponsorInvoices(
 }
 
 export const resumeSponsorInvoices = internalMutation({
-	args: { companyId: v.id("companies"), from: v.number(), cursor: v.string() },
-	handler: async (ctx, { companyId, from, cursor }) => {
-		await syncSponsorInvoices(ctx, companyId, from, cursor);
+	args: {
+		companyId: v.id("companies"),
+		mainSponsor: v.boolean(),
+		from: v.number(),
+		cursor: v.string(),
+	},
+	handler: async (ctx, { companyId, mainSponsor, from, cursor }) => {
+		await syncSponsorInvoices(ctx, companyId, mainSponsor, from, cursor);
 	},
 });
 
@@ -172,7 +182,11 @@ export const updateMainSponsor = mutation({
 			.query("companies")
 			.filter((q) => q.eq(q.field("mainSponsor"), true))
 			.first();
-		if (previousMainSponsor?._id === id) return;
+		const now = Date.now();
+		if (previousMainSponsor?._id === id) {
+			await syncSponsorInvoices(ctx, id, true, now);
+			return;
+		}
 
 		if (previousMainSponsor) {
 			await ctx.db.patch(previousMainSponsor._id, { mainSponsor: false });
@@ -180,9 +194,8 @@ export const updateMainSponsor = mutation({
 
 		// Set new main sponsor
 		await ctx.db.patch(id, { mainSponsor: true });
-		const now = Date.now();
-		if (previousMainSponsor) await syncSponsorInvoices(ctx, previousMainSponsor._id, now);
-		await syncSponsorInvoices(ctx, id, now);
+		if (previousMainSponsor) await syncSponsorInvoices(ctx, previousMainSponsor._id, false, now);
+		await syncSponsorInvoices(ctx, id, true, now);
 		const company = await ctx.db.get(id);
 		if (!company) return;
 		const origin = isLocalDevelopment() ? BIFROST_LOCAL_URL : BIFROST_URL;

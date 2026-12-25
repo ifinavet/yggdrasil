@@ -197,7 +197,7 @@ describe("syncApplicationWithEvent", () => {
 		const { save, lookup, cancelManually } = invoiced;
 		await cancelManually();
 		await save(FEB_9 + HOUR);
-		expect((await lookup())?.status).toBe("cancelled");
+		expect(await lookup()).toMatchObject({ status: "cancelled", serviceAt: FEB_9 + HOUR });
 		await save(FEB_9 + HOUR, await insertHost(invoiced, { mainSponsor: false }));
 		expect((await lookup())?.status).toBe("cancelled");
 	});
