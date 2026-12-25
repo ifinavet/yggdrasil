@@ -1,7 +1,11 @@
 import type { EmailId, SendEmailOptions } from "@convex-dev/resend";
 import { osloDateTimeToEpoch } from "@workspace/shared/time";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { applicationFields, periodFields } from "../../../../test/admissions-fixtures";
+import {
+	applicationFields,
+	interviewForApplication,
+	periodFields,
+} from "../../../../test/admissions-fixtures";
 import {
 	allOperations,
 	finishOperation,
@@ -102,7 +106,7 @@ afterEach(() => {
 
 const day = "2026-10-12";
 
-async function publishedInterview() {
+async function queuedInterview() {
 	const { t } = await setup();
 	const admin = await insertUser(t, "admin@example.test");
 	await grantRole(t, admin._id, "admin");
@@ -158,13 +162,13 @@ async function publishedInterview() {
 		periodId,
 		expectedRevision: period.revision,
 	});
+	return { t, adminClient, interviewers, periodId, applicationId };
+}
+
+async function publishedInterview() {
+	const { t, adminClient, interviewers, periodId, applicationId } = await queuedInterview();
 	await runOperations(t, "publish");
-	const interview = await t.run((ctx) =>
-		ctx.db
-			.query("admissionInterviews")
-			.withIndex("by_applicationId", (q) => q.eq("applicationId", applicationId))
-			.unique(),
-	);
+	const interview = await interviewForApplication(t, applicationId);
 	if (!interview?.publishedAt || !interview.calendarEventId) throw new Error("Not published");
 	sentEmails.length = 0;
 	slackMessages.length = 0;
@@ -284,6 +288,7 @@ it("moves the calendar event to a new owner when the old owner leaves the interv
 	expect(calendarFor(oldOwner.email).cancelEvent).toHaveBeenCalledWith(
 		"primary",
 		context.interview.calendarEventId,
+		"all",
 	);
 	expect(interview.calendarEventId).not.toBe(context.interview.calendarEventId);
 	expect(interview.calendarOwnerId).toBe(newOwner._id);
@@ -293,4 +298,44 @@ it("moves the calendar event to a new owner when the old owner leaves the interv
 		expect.anything(),
 	);
 	expect(interview.publishedAt).toBe(await context.t.run(async () => Date.now()));
+});
+
+it("sends a room correction without claiming the time changed", async () => {
+	const { adminClient, t, periodId, applicationId } = await publishedInterview();
+	const overview = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
+	await adminClient.mutation(api.admissions.board.assignRooms, {
+		periodId,
+		expectedRevision: overview?.period.revision ?? -1,
+		applicationIds: [applicationId],
+		recipients: [
+			{
+				applicationId,
+				revision: overview?.candidates[0]?.revision ?? -1,
+				email: "applicant@uio.no",
+			},
+		],
+		room: "Java",
+	});
+	await runOperations(t, "publish", true);
+	expect(sentEmails).toHaveLength(1);
+	expect(sentEmails[0]?.subject).toMatch(/^Nytt intervjurom/);
+	expect(sentEmails[0]?.text).toContain("Java");
+	expect(sentEmails[0]?.text).toContain("Tidspunktet er uendret");
+	expect(sentEmails[0]?.text).not.toContain("ny tid");
+	expect(slackMessages.some((text) => text.startsWith("Nytt intervjurom"))).toBe(true);
+});
+
+it("publish: interrupted notification", async () => {
+	const { t, applicationId } = await queuedInterview();
+	vi.mocked(trackedEmail.sendEmail).mockRejectedValueOnce(new Error("mail unavailable"));
+	await expect(runOperations(t, "publish")).rejects.toThrow("mail unavailable");
+	const partial = await interviewForApplication(t, applicationId);
+	expect(partial?.calendarEventId).toBeTruthy();
+	expect(partial?.calendarOwnerId).toBe(partial?.interviewerIds[0]);
+	expect(partial?.publishedAt).toBeUndefined();
+	await runOperations(t, "publish");
+	const complete = await interviewForApplication(t, applicationId);
+	expect(complete?.calendarEventId).toBe(partial?.calendarEventId);
+	expect(complete?.publishedAt).toBeDefined();
+	expect(sentEmails).toHaveLength(1);
 });

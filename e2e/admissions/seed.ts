@@ -7,8 +7,9 @@ import {
 } from "@workspace/shared/admissions";
 import { STUDY_PROGRAMS } from "@workspace/shared/constants";
 import { localIdentity } from "@workspace/shared/local";
-import { formatOsloDate, osloDateTimeToEpoch } from "@workspace/shared/time";
+import { formatOsloDate, osloDateTimeToEpoch, termOfDay } from "@workspace/shared/time";
 import type { Doc, Id } from "../../packages/backend/convex/_generated/dataModel";
+import { EMAIL_DELIVERY_ERRORS } from "../../packages/backend/convex/lib/emailDelivery";
 import { LocalDatabase } from "./seed-database";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -180,8 +181,8 @@ function isoDay(at: number) {
 }
 
 function periodTitle(at: number) {
-	const month = Number(formatOsloDate(at, "M"));
-	return `${month >= 7 ? "Høst" : "Vår"} ${formatOsloDate(at, "yyyy")}`;
+	const { term, year } = termOfDay(isoDay(at));
+	return `${term === "autumn" ? "Høst" : "Vår"} ${year}`;
 }
 
 export type AdmissionSeedScenario =
@@ -297,6 +298,17 @@ export async function seedAdmissions(url: string, scenario: AdmissionSeedScenari
 		offerDeadline,
 		offerRespondedAt: ownOffer === "declined" ? now - 10_000 : undefined,
 	});
+	if (scenario === "delivery-failed") {
+		await db.insert("admissionDeliveries", {
+			periodId,
+			applicationId: ownId,
+			status: "bounced",
+			kind: "interview_invite",
+			emailId: "invalid-address",
+			idempotencyKey: "bounced-invite",
+			error: EMAIL_DELIVERY_ERRORS.bounced,
+		});
+	}
 	if (scenario === "scheduled" || scenario === "delivery-failed" || ownOffer !== "none") {
 		await seedPublishedInterview(
 			db,

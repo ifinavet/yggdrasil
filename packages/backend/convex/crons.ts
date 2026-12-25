@@ -116,4 +116,17 @@ crons.interval(
 	{},
 );
 
+crons.interval(
+	"Recover admissions email delivery",
+	{ minutes: 5 },
+	internal.admissions.delivery.tracking.recover,
+	{},
+);
+
+crons.interval(
+	"Check admissions deadlines",
+	{ minutes: 5 },
+	internal.admissions.internal.notifyDeadline,
+	{},
+);
 export default crons;

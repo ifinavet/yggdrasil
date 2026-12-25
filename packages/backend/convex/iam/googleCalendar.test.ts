@@ -102,6 +102,7 @@ describe("delegated Google Calendar client", () => {
 			.mockResolvedValueOnce(new Response(null, { status: 404 }))
 			.mockResolvedValueOnce(Response.json({ id: "0123456789abcdef0123456789abcdef" }))
 			.mockResolvedValueOnce(Response.json({ id: "0123456789abcdef0123456789abcdef" }))
+			.mockResolvedValueOnce(new Response(null, { status: 204 }))
 			.mockResolvedValueOnce(new Response(null, { status: 204 }));
 		vi.stubGlobal("fetch", fetch);
 		const client = googleCalendarClient(config, "interviewer@example.test");
@@ -114,12 +115,16 @@ describe("delegated Google Calendar client", () => {
 		await client.upsertEvent("primary", "0123456789abcdef0123456789abcdef", event);
 		await client.upsertEvent("primary", "0123456789abcdef0123456789abcdef", event);
 		await client.cancelEvent("primary", "0123456789abcdef0123456789abcdef");
+		await client.cancelEvent("primary", "0123456789abcdef0123456789abcdef", "none");
 		expect(fetch.mock.calls.slice(1).map(([, init]) => init?.method)).toEqual([
 			"PUT",
 			"POST",
 			"PUT",
 			"DELETE",
+			"DELETE",
 		]);
+		expect(String(fetch.mock.calls[4][0])).toContain("sendUpdates=all");
+		expect(String(fetch.mock.calls[5][0])).toContain("sendUpdates=none");
 		expect(String(fetch.mock.calls[1][0])).toContain("events/0123456789abcdef0123456789abcdef");
 		expect(String(fetch.mock.calls[3][0])).toContain("events/0123456789abcdef0123456789abcdef");
 	});

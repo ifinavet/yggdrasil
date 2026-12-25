@@ -1,8 +1,9 @@
 "use client";
 import { api } from "@workspace/backend/convex/api";
 import { midgardUrl } from "@workspace/shared/constants/hugin-url";
-import { OSLO_TIME_ZONE } from "@workspace/shared/time";
-import { Button } from "@workspace/ui/components/button";
+import { nextTermAfter, osloToday } from "@workspace/shared/time";
+import { ActionButton } from "@workspace/ui/components/action-button";
+
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { LoaderCircle } from "lucide-react";
@@ -16,6 +17,7 @@ export type InitialApplication = Context["application"];
 export type Period = Context["period"];
 
 export default function AdmissionsApplication() {
+	const [reapply, setReapply] = useState<string>();
 	const [now, setNow] = useState(() => Date.now());
 	const context = useQuery(api.admissions.queries.applicationContext, { now });
 	const profile = useQuery(api.users.students.queries.getCurrent, { allowMissing: true });
@@ -33,16 +35,44 @@ export default function AdmissionsApplication() {
 	}, [now, period]);
 
 	if (context === undefined || profile === undefined) return <ApplicationLoading />;
-	const application = context?.application;
-	if (!context || (!context.isOpen && application?.status !== "submitted")) {
-		const month = Number(
-			new Intl.DateTimeFormat("en", { month: "numeric", timeZone: OSLO_TIME_ZONE }).format(now),
+	if (
+		profile &&
+		context?.application &&
+		(context.application.status === "submitted" || context.application.readOnly)
+	)
+		return (
+			<ApplicationStatus
+				application={context.application}
+				period={context.period}
+				applicationWindowClosed={!context.isOpen || context.application.readOnly}
+			/>
 		);
+	const application = context?.application;
+	if (
+		context &&
+		application?.status === "withdrawn" &&
+		reapply !== `${application._id}-${application.revision}`
+	)
+		return (
+			<ApplicationNotice title="Søknaden er trukket">
+				<p>Du er ikke lenger med i opptaket.</p>
+				{context.isOpen && (
+					<ActionButton
+						hint="Åpne søknadsskjemaet igjen. Du må sende inn på nytt."
+						onClick={() => setReapply(`${application._id}-${application.revision}`)}
+					>
+						Søk på nytt
+					</ActionButton>
+				)}
+			</ApplicationNotice>
+		);
+	if (!context || (!context.isOpen && application?.status !== "submitted")) {
+		const { term } = nextTermAfter(osloToday(now));
 		return (
 			<ApplicationNotice title="Søknadsperioden er avsluttet">
 				<p>
 					Søknadsperioden for dette semesteret er ferdig. Neste opptak åpner i starten av{" "}
-					{month < 7 ? "høstsemesteret" : "vårsemesteret"}.
+					{term === "autumn" ? "høstsemesteret" : "vårsemesteret"}.
 				</p>
 			</ApplicationNotice>
 		);
@@ -51,18 +81,14 @@ export default function AdmissionsApplication() {
 		return (
 			<ApplicationNotice title="Studentprofilen din er ikke klar ennå">
 				<p>Opprett studentprofilen din før du søker.</p>
-				<Button asChild variant="outline">
+				<ActionButton
+					hint="Åpne profilen for å fylle ut studieopplysninger."
+					asChild
+					variant="outline"
+				>
 					<Link href={`${midgardUrl()}/profile`}>Åpne profilen</Link>
-				</Button>
+				</ActionButton>
 			</ApplicationNotice>
-		);
-	if (application?.status === "submitted")
-		return (
-			<ApplicationStatus
-				application={application}
-				period={context.period}
-				applicationWindowClosed={!context.isOpen}
-			/>
 		);
 	return (
 		<ApplicationForm

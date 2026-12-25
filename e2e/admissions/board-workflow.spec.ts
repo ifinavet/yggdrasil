@@ -26,21 +26,27 @@ test("creates a period and exposes calendar provider configuration errors", asyn
 	);
 	await page.getByRole("button", { name: "Start opptak" }).click();
 	const settings = page.getByRole("dialog", { name: "Start opptak" });
-	await settings.getByLabel("Navn", { exact: true }).fill("Høst 2026");
-	for (const [key, label] of [
-		["applicationStartAt", "Søknader åpner"],
-		["applicationEndAt", "Søknadsfrist"],
-		["interviewStartAt", "Første intervjudag"],
-		["interviewEndAt", "Siste intervjudag"],
-		["retentionAt", "Slett opplysningene"],
+	if (!fixture) throw new Error("Missing intake dates");
+	for (const [key, date] of [
+		["applicationStart", Date.now()],
+		["applicationEnd", fixture.period.applicationEndAt],
+		["interviewStart", fixture.period.interviewStartAt],
+		["interviewEnd", fixture.period.interviewEndAt],
 	] as const) {
-		await settings
-			.getByLabel(label, { exact: true })
-			.fill(formatOsloDate(fixture?.period[key] ?? 0, "yyyy-MM-dd'T'HH:mm"));
+		await settings.locator(`#${key}`).click();
+		const day = formatOsloDate(date, "yyyy-MM-dd");
+		if (day.slice(0, 7) !== formatOsloDate(Date.now(), "yyyy-MM"))
+			await page.getByRole("button", { name: /next month|neste måned/i }).click();
+		await page.locator(`td[data-day="${day}"] button`).click();
+		await expect(page.getByRole("grid")).toHaveCount(0);
 	}
 	await settings.getByRole("combobox", { name: "Intervjuere", exact: true }).click();
-	await page.getByRole("option", { name: "Kristin Berg", exact: true }).click();
-	await page.getByRole("option", { name: "Daniel Holm", exact: true }).click();
+	await expect(page.getByRole("option", { name: "Aksel Nilsen", exact: true })).toBeVisible();
+	for (const person of await page
+		.getByRole("option")
+		.filter({ hasNotText: /^(Kristin Berg|Daniel Holm)$/ })
+		.all())
+		await person.click();
 	await page.keyboard.press("Escape");
 	await captureScreenshot(page, "board", "live-12-create.png", settings);
 	await settings.getByRole("button", { name: "Start opptak", exact: true }).click();
@@ -48,6 +54,8 @@ test("creates a period and exposes calendar provider configuration errors", asyn
 	await failGoogle(true);
 	await page.getByRole("button", { name: "Kalendere", exact: true }).click();
 	const calendars = page.getByRole("dialog", { name: "Kalendere" });
+	await expect(calendars).toContainText("Opptatt");
+	await expect(calendars).toContainText("ifinavet.no");
 	await calendars.getByRole("button", { name: "Hent kalendere for Kristin Berg" }).click();
 	await expect(calendars.getByRole("alert")).toContainText(/kalender|Calendar/i);
 	await expect(calendars.getByRole("checkbox", { name: "Privat", exact: true })).toHaveCount(0);
@@ -55,6 +63,9 @@ test("creates a period and exposes calendar provider configuration errors", asyn
 	await page.keyboard.press("Escape");
 	const saved = await admissionsOverview();
 	expect(saved?.period.interviewers).toHaveLength(2);
+	expect(saved?.period.interviewers.map((person) => person.userId).sort()).toEqual(
+		fixture.period.interviewers.map((person) => person.userId).sort(),
+	);
 	expect(
 		saved?.period.interviewers.every((person) => person.selectedCalendarIds.length === 0),
 	).toBe(true);

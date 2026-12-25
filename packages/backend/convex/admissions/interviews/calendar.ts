@@ -1,10 +1,12 @@
 "use node";
 
 import {
+	isPrivateDraft,
 	MIN_INTERVIEW_NOTICE_MS,
 	makeSchedulingDays,
 	makeSchedulingSlots,
 	matchInterviews,
+	roomKey,
 	type SchedulingCandidate,
 	type SchedulingInterviewer,
 	suggestSlots,
@@ -93,14 +95,15 @@ type ScheduleContext = FunctionReturnType<
 >;
 type ExistingInterview = ScheduleContext["existingInterviews"][number];
 
-async function loadSchedulingInputs(
-	context: ScheduleContext,
-	blocksInterviewer: (interview: ExistingInterview) => boolean,
-) {
+async function loadSchedulingInputs(context: ScheduleContext, reserved: ExistingInterview[]) {
 	const { period } = context;
 	const config = googleConfig();
 	if (!config)
 		throw new ConvexError("Google Calendar mangler tjenestekonto eller Workspace-konfigurasjon.");
+	if (context.interviewers.filter((person) => person.selectedCalendarIds.length > 0).length < 2)
+		throw new ConvexError(
+			"Velg kalendere for minst to intervjuere under Kalendere før du finner tider.",
+		);
 	const team: SchedulingInterviewer[] = await Promise.all(
 		context.interviewers.map(async (person) => {
 			const calendarIds = person.selectedCalendarIds;
@@ -132,13 +135,8 @@ async function loadSchedulingInputs(
 				new Date(period.interviewEndAt).toISOString(),
 				ownedEvents,
 			);
-			const published = context.existingInterviews
-				.filter(
-					(interview) =>
-						blocksInterviewer(interview) &&
-						interview.interviewerIds.includes(person.userId) &&
-						interview.selectedCalendarIds.some((id) => calendarIds.includes(id)),
-				)
+			const published = reserved
+				.filter((interview) => interview.interviewerIds.includes(person.userId))
 				.map(({ startAt, endAt }) => ({
 					start: startAt,
 					end: endAt + period.buffer * 60_000,
@@ -150,12 +148,29 @@ async function loadSchedulingInputs(
 		}),
 	);
 	const days = makeSchedulingDays(period.interviewStartAt, period.interviewEndAt, period.timezone);
-	const slots = makeSchedulingSlots(period, days)
-		.map((slot) => ({
-			...slot,
-			startAt: osloDateTimeToEpoch(slot.day, minutesToClock(slot.start)),
-		}))
-		.filter((slot) => slot.startAt >= Date.now() + MIN_INTERVIEW_NOTICE_MS);
+	const times = new Map<string, number>();
+	const rooms = reserved.map((interview) => ({ ...interview, key: roomKey(interview.room) }));
+	const slots = makeSchedulingSlots(period, days).flatMap((slot) => {
+		const time = `${slot.day}/${slot.start}`;
+		const startAt = times.get(time) ?? osloDateTimeToEpoch(slot.day, minutesToClock(slot.start));
+		times.set(time, startAt);
+		if (
+			startAt < Math.max(period.interviewStartAt, Date.now() + MIN_INTERVIEW_NOTICE_MS) ||
+			startAt + period.duration * 60000 > period.interviewEndAt
+		)
+			return [];
+		const key = roomKey(slot.room);
+		if (
+			rooms.some(
+				(interview) =>
+					interview.key === key &&
+					interview.startAt < startAt + period.duration * 60000 &&
+					startAt < interview.endAt,
+			)
+		)
+			return [];
+		return [{ ...slot, startAt }];
+	});
 	return { team, slots };
 }
 
@@ -168,13 +183,19 @@ export const generateSchedule = action({
 		if (context.period.revision !== expectedRevision)
 			throw new ConvexError("Opptaket er endret. Last inn på nytt før du lager planen.");
 		const { period } = context;
-		const { team, slots } = await loadSchedulingInputs(
-			context,
-			(interview) => interview.publishedAt !== undefined,
+		const pinned = context.existingInterviews.filter(
+			(interview) =>
+				!isPrivateDraft(interview, false) ||
+				interview.manualRoom ||
+				(interview.manualRoom === undefined &&
+					interview.room !== period.room &&
+					!period.additionalRooms?.includes(interview.room)),
 		);
+		const pinnedIds = new Set(pinned.map((interview) => interview.applicationId));
+		const { team, slots } = await loadSchedulingInputs(context, pinned);
 		const eligibleCandidates = context.candidates.filter(
 			(candidate) =>
-				candidate.existingInterview?.publishedAt === undefined &&
+				!pinnedIds.has(candidate.applicationId) &&
 				candidate.existingInterview?.status !== "cancelled",
 		);
 		const candidates: SchedulingCandidate[] = eligibleCandidates.map((candidate) => ({
@@ -182,6 +203,14 @@ export const generateSchedule = action({
 			availability: candidate.availability,
 		}));
 		const assignments = matchInterviews(candidates, slots, team);
+		const matched = new Set(assignments.map((row) => row.candidateId));
+		const unmatchedDrafts = eligibleCandidates.filter(
+			(candidate) => candidate.existingInterview && !matched.has(candidate.applicationId),
+		);
+		if (unmatchedDrafts.length)
+			throw new ConvexError(
+				`Fant ikke ledig tid for ${unmatchedDrafts.length} eksisterende utkast. Planen er uendret. Flytt eller avlys utkastene før du prøver igjen.`,
+			);
 		const bySlot = new Map(slots.map((slot) => [slot.id, slot]));
 		const savedAssignments = assignments.map((assignment) => {
 			const slot = bySlot.get(assignment.slotId);
@@ -191,7 +220,7 @@ export const generateSchedule = action({
 				applicationId: assignment.candidateId as Id<"admissionApplications">,
 				startAt: slot.startAt,
 				interviewerIds: assignment.interviewers as Id<"users">[],
-				room: period.room,
+				room: slot.room,
 			};
 		});
 		const result = await ctx.runMutation(internal.admissions.interviews.schedule.saveSchedule, {
@@ -208,7 +237,9 @@ export const suggestTimes = action({
 	handler: async (
 		ctx: ActionCtx,
 		{ applicationId, periodId },
-	): Promise<{ startAt: number; interviewerIds: Id<"users">[]; withinAvailability: boolean }[]> => {
+	): Promise<
+		{ startAt: number; room: string; interviewerIds: Id<"users">[]; withinAvailability: boolean }[]
+	> => {
 		const context = await ctx.runQuery(internal.admissions.interviews.schedule.scheduleContext, {
 			periodId,
 		});
@@ -217,23 +248,15 @@ export const suggestTimes = action({
 		const others = context.existingInterviews.filter(
 			(interview) => interview.applicationId !== applicationId,
 		);
-		const { team, slots } = await loadSchedulingInputs(context, (interview) =>
-			others.includes(interview),
-		);
-		const taken = busyWindows(
-			others.map(({ startAt, endAt }) => ({
-				start: startAt,
-				end: endAt + context.period.buffer * 60_000,
-			})),
-			context.period.timezone,
-		);
+		const { team, slots } = await loadSchedulingInputs(context, others);
 		return suggestSlots(
 			{ id: applicationId, availability: candidate.availability },
 			slots,
 			team,
-			taken,
+			[],
 		).map(({ slot, interviewers, withinAvailability }) => ({
 			startAt: slot.startAt,
+			room: slot.room,
 			interviewerIds: interviewers as Id<"users">[],
 			withinAvailability,
 		}));
