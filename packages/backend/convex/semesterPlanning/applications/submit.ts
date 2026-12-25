@@ -2,7 +2,6 @@
 
 import { render } from "@react-email/render";
 import CompanyApplicationConfirmEmail from "@workspace/emails/company-application-confirm-email";
-import { HUGIN_LOCAL_URL, HUGIN_URL } from "@workspace/shared/constants";
 import { COMPANY_CONTACT_EMAIL, INFO_EMAIL } from "@workspace/shared/constants/contact";
 import { APPLICATION_CONFIRM_PATH } from "@workspace/shared/semester/application";
 import { isValidOrgNumber } from "@workspace/shared/semester/orgNumber";
@@ -12,6 +11,7 @@ import { internal } from "../../_generated/api";
 import { type ActionCtx, action } from "../../_generated/server";
 import { isLocalDevelopment } from "../../auth/local";
 import { orderResend } from "../../jobListingOrders/emails";
+import { huginOrigin } from "../../lib/origins";
 import { generateLinkToken } from "../../lib/tokens";
 import { rateLimiter } from "../rateLimits";
 import { fetchBrregUnit, RegistryUnavailableError } from "../registry/client";
@@ -23,7 +23,7 @@ const OUTDATED_FORM_MESSAGE =
 	"Skjemaet har blitt oppdatert siden dere åpnet det. Last inn siden på nytt, så er dere i gang igjen. Svarene deres er lagret.";
 
 export function confirmationUrl(token: string): string {
-	const url = new URL(APPLICATION_CONFIRM_PATH, isLocalDevelopment() ? HUGIN_LOCAL_URL : HUGIN_URL);
+	const url = new URL(APPLICATION_CONFIRM_PATH, huginOrigin());
 	url.hash = new URLSearchParams({ token }).toString();
 	return url.toString();
 }

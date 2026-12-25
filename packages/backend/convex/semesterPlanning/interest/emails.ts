@@ -3,7 +3,6 @@
 import { render } from "@react-email/render";
 import ApplicationsOpenEmail from "@workspace/emails/applications-open-email";
 import CompanyInterestEmail from "@workspace/emails/company-interest-email";
-import { HUGIN_LOCAL_URL, HUGIN_URL } from "@workspace/shared/constants";
 import { COMPANY_CONTACT_EMAIL, INFO_EMAIL } from "@workspace/shared/constants/contact";
 import { semesterName } from "@workspace/shared/semester/labels";
 import { formatSemesterDay } from "@workspace/shared/time";
@@ -12,6 +11,7 @@ import { internal } from "../../_generated/api";
 import { internalAction } from "../../_generated/server";
 import { isLocalDevelopment } from "../../auth/local";
 import { orderResend } from "../../jobListingOrders/emails";
+import { huginOrigin } from "../../lib/origins";
 
 /** Tells Navet that a company wants to know when applications open. A reply goes to the company. */
 export const sendInterestEmail = internalAction({
@@ -52,10 +52,7 @@ export const notifyApplicationsOpen = internalAction({
 
 		const semester = semesterName(opening.term, opening.year, { inSentence: true });
 		const deadline = formatSemesterDay(opening.applicationDeadline, "long");
-		const url = new URL(
-			"/bestill-bedpres",
-			isLocalDevelopment() ? HUGIN_LOCAL_URL : HUGIN_URL,
-		).toString();
+		const url = new URL("/bestill-bedpres", huginOrigin()).toString();
 		const emails = [];
 		for (const { _id, companyName, email } of opening.companies) {
 			const html = await render(ApplicationsOpenEmail({ companyName, semester, deadline, url }));

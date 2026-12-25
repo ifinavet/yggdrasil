@@ -3,17 +3,10 @@
 import { render } from "@react-email/render";
 import FeedbackEmail from "@workspace/emails/feedback-email";
 import FeedbackReportEmail from "@workspace/emails/feedback-report-email";
-import {
-	HUGIN_LOCAL_URL,
-	HUGIN_URL,
-	UTM_CAMPAIGN,
-	UTM_MEDIUM,
-	UTM_SOURCE,
-	utmParams,
-} from "@workspace/shared/constants";
+import { UTM_CAMPAIGN, UTM_MEDIUM, UTM_SOURCE, utmParams } from "@workspace/shared/constants";
 import { formatOsloDate } from "@workspace/shared/time";
 import type { Infer } from "convex/values";
-import { isLocalDevelopment } from "../../auth/local";
+import { huginOrigin } from "../../lib/origins";
 import { generateLinkToken } from "../../lib/tokens";
 import { reportEmailSubject } from "../reports/messages";
 import type { FeedbackEmailContext } from "./emailContext";
@@ -21,11 +14,7 @@ import { deliveryArgs } from "./messages";
 
 type FeedbackRound = Infer<typeof deliveryArgs.round>;
 
-function huginOrigin() {
-	return new URL(isLocalDevelopment() ? HUGIN_LOCAL_URL : HUGIN_URL);
-}
-
-function buildTokenLink(origin: URL, path: string, query: Record<string, string> = {}) {
+function buildTokenLink(origin: string, path: string, query: Record<string, string> = {}) {
 	const token = generateLinkToken();
 	const url = new URL(path, origin);
 	url.search = new URLSearchParams(query).toString();
