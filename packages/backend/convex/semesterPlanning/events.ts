@@ -9,7 +9,7 @@ import { internalRoles, userHasRole } from "../auth/accessRights";
 import { insertEventWithOrganizers, setEventOrganizers } from "../events/helper";
 import { patchEventTrackingChanges } from "../events/history";
 import { syncFeedbackCampaign } from "../feedback/delivery/campaigns";
-import { cancelInvoice, scheduleInvoice } from "../invoicing/schedule";
+import { cancelInvoice, invoiceFor, scheduleInvoice } from "../invoicing/schedule";
 import { findProduct } from "../products/helpers";
 import { toProductSnapshot } from "../products/sales";
 import { type Actor, logApplicationActivity, requireAssignableDate } from "./applicationLifecycle";
@@ -40,14 +40,19 @@ export async function syncEventInvoice(
 	application: Doc<"companyApplications">,
 	hostingCompany: Id<"companies">,
 	eventStart: number,
-	change?: "sponsor",
+	options?: { keepManualCancellation: boolean },
 ): Promise<void> {
+	const source = invoiceSource(application);
 	const company = await ctx.db.get(hostingCompany);
 	if (company?.mainSponsor) {
-		await cancelInvoice(ctx, invoiceSource(application), "sponsor");
-		return;
+		if (eventStart >= Date.now()) {
+			await cancelInvoice(ctx, source, "sponsor");
+			return;
+		}
+		const invoice = await invoiceFor(ctx, source);
+		if (invoice?.status !== "pending") return;
 	}
-	await scheduleInvoice(ctx, invoiceSource(application), eventStart, change);
+	await scheduleInvoice(ctx, source, eventStart, options);
 }
 
 /** Well above how many members Navet has; keeps the reads bounded. */
@@ -391,7 +396,9 @@ export async function syncApplicationWithEvent(
 		previous.hostingCompany !== event.hostingCompany ||
 		previous.eventStart !== event.eventStart
 	) {
-		await syncEventInvoice(ctx, application, event.hostingCompany, event.eventStart);
+		await syncEventInvoice(ctx, application, event.hostingCompany, event.eventStart, {
+			keepManualCancellation: true,
+		});
 	}
 
 	const team = teamOfOrganizers(

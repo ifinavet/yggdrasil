@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	activityFor,
 	applicationById,
@@ -18,7 +18,7 @@ import {
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
-import { invoiceFor } from "../invoicing/schedule";
+import { cancelInvoice, invoiceFor, scheduleInvoice } from "../invoicing/schedule";
 
 // An application with an event is one booking: the plan and the event editor change the same
 // date and the same team.
@@ -124,21 +124,89 @@ async function saveEvent(
 	});
 }
 
+const HOUR = 3_600_000;
+
+async function insertHost(
+	{ t, companyId }: Awaited<ReturnType<typeof bookedSetup>>,
+	{ mainSponsor }: { mainSponsor: boolean },
+) {
+	return t.run(async (ctx) => {
+		const company = await ctx.db.get(companyId);
+		if (!company) throw new Error("Missing company");
+		return ctx.db.insert("companies", {
+			orgNumber: 987654321,
+			name: "Other host",
+			description: "",
+			mainSponsor,
+			logo: company.logo,
+		});
+	});
+}
+
+async function invoicedSetup() {
+	vi.setSystemTime(FEB_9 - 30 * 24 * HOUR);
+	const booked = await bookedSetup();
+	const { t, applicationId, companyId, lead } = booked;
+	const source = { kind: "companyApplication", applicationId } as const;
+	await t.run((ctx) => scheduleInvoice(ctx, source, FEB_9));
+	return {
+		...booked,
+		lookup: () => t.run((ctx) => invoiceFor(ctx, source)),
+		cancelManually: () => t.run((ctx) => cancelInvoice(ctx, source)),
+		setSponsor: (mainSponsor: boolean) => t.run((ctx) => ctx.db.patch(companyId, { mainSponsor })),
+		save: (eventStart: number, hostingCompany = companyId) =>
+			saveEvent(booked, {
+				eventStart,
+				hostingCompany,
+				organizers: [{ userId: lead, role: "hovedansvarlig" }],
+			}),
+	};
+}
+
 describe("syncApplicationWithEvent", () => {
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it.each([
+		["a new time the same day", FEB_9 + HOUR],
+		["a new day", Date.parse("2027-02-11T15:15:00Z")],
+	])("keeps a delivered sponsor event invoiceable after %s", async (_, eventStart) => {
+		const { save, lookup, setSponsor } = await invoicedSetup();
+		vi.setSystemTime(Date.parse("2027-02-12T12:00:00Z"));
+		await setSponsor(true);
+		await save(eventStart);
+		expect(await lookup()).toMatchObject({ status: "pending", serviceAt: eventStart });
+	});
+
+	it("does not reopen an exempt sponsor event once it is delivered", async () => {
+		const { save, lookup, setSponsor } = await invoicedSetup();
+		await setSponsor(true);
+		await save(FEB_9 + HOUR);
+		expect(await lookup()).toMatchObject({ status: "cancelled", cancelledForSponsor: true });
+		vi.setSystemTime(FEB_9 + 24 * HOUR);
+		await save(FEB_9);
+		expect(await lookup()).toMatchObject({ status: "cancelled", cancelledForSponsor: true });
+	});
+
+	it("keeps a manual cancellation when the time or the host changes the same day", async () => {
+		const invoiced = await invoicedSetup();
+		const { save, lookup, cancelManually } = invoiced;
+		await cancelManually();
+		await save(FEB_9 + HOUR);
+		expect((await lookup())?.status).toBe("cancelled");
+		await save(FEB_9 + HOUR, await insertHost(invoiced, { mainSponsor: false }));
+		expect((await lookup())?.status).toBe("cancelled");
+	});
+
 	it("host change without rescheduling", async () => {
+		vi.setSystemTime(FEB_9 - 30 * 24 * HOUR);
 		const booked = await bookedSetup();
 		const { t, companyId, applicationId } = booked;
-		const sponsor = await t.run(async (ctx) => {
-			const company = await ctx.db.get(companyId);
-			if (!company) throw new Error("Missing company");
-			return ctx.db.insert("companies", {
-				orgNumber: 987654321,
-				name: "Sponsor",
-				description: "",
-				mainSponsor: true,
-				logo: company.logo,
-			});
-		});
+		const sponsor = await insertHost(booked, { mainSponsor: true });
 		const save = (hostingCompany: Id<"companies">) =>
 			saveEvent(booked, {
 				eventStart: FEB_9,

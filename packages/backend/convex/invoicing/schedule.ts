@@ -22,7 +22,7 @@ export async function scheduleInvoice(
 	ctx: MutationCtx,
 	source: InvoiceSource,
 	serviceAt: number,
-	change?: "sponsor",
+	options?: { keepManualCancellation: boolean },
 ): Promise<void> {
 	const existing = await invoiceFor(ctx, source);
 	if (!existing) {
@@ -35,7 +35,11 @@ export async function scheduleInvoice(
 		return;
 	}
 	if (existing.status === "sent") return;
-	if (change === "sponsor" && existing.status === "cancelled" && !existing.cancelledForSponsor)
+	if (
+		options?.keepManualCancellation &&
+		existing.status === "cancelled" &&
+		!existing.cancelledForSponsor
+	)
 		return;
 	await ctx.db.patch(existing._id, {
 		serviceAt,
