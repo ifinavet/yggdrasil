@@ -90,6 +90,13 @@ crons.cron(
 	{},
 );
 
+crons.cron(
+	"Snapshot students for open semesters",
+	"15 3 * * *",
+	internal.semesterPlanning.semesters.studentSnapshots.startSnapshots,
+	{},
+);
+
 crons.cron("Reconcile workspace accounts", "30 3 * * *", internal.iam.actions.reconcile, {});
 
 /**
@@ -109,4 +116,17 @@ crons.interval(
 	{},
 );
 
+crons.interval(
+	"Recover admissions email delivery",
+	{ minutes: 5 },
+	internal.admissions.delivery.tracking.recover,
+	{},
+);
+
+crons.interval(
+	"Check admissions deadlines",
+	{ minutes: 5 },
+	internal.admissions.internal.notifyDeadline,
+	{},
+);
 export default crons;

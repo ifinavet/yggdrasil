@@ -51,8 +51,7 @@ export type CompanyOption = FunctionReturnType<typeof api.companies.queries.pick
 
 /** A company Navet already has, or one found in Enhetsregisteret. */
 export type PickedCompany =
-	| { kind: "existing"; company: CompanyOption }
-	| { kind: "registry"; hit: RegistryHit };
+	{ kind: "existing"; company: CompanyOption } | { kind: "registry"; hit: RegistryHit };
 
 /**
  * A combobox over the companies Navet has, with a search in Enhetsregisteret for a company that is

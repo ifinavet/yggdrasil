@@ -6,7 +6,7 @@ import { isActiveStatus, STATUS_RING_CLASSES } from "../status";
 import { type ApplicationDetails, lastChangeTo, latestOffer } from "./model";
 
 const STEPS = ["Søkt", "Tilbud opprettet", "Bekreftet"] as const;
-const STEP_OF: Record<ApplicationStatus, number> = {
+const STEP_INDEX: Record<ApplicationStatus, number> = {
 	applied: 0,
 	offer_sent: 1,
 	new_date_requested: 1,
@@ -35,8 +35,8 @@ export function StatusSteps({ details }: Readonly<{ details: ApplicationDetails 
 	const confirmedChange = lastChangeTo(activity, "confirmed");
 
 	const current = closed
-		? STEP_OF[lastChangeTo(activity, status)?.fromStatus ?? "applied"]
-		: STEP_OF[status];
+		? STEP_INDEX[lastChangeTo(activity, status)?.fromStatus ?? "applied"]
+		: STEP_INDEX[status];
 	const stamps = [
 		formatMoment(application._creationTime, "day"),
 		current >= 1 && offer ? formatMoment(offer.sentAt, "dayTime") : "–",
@@ -59,7 +59,7 @@ export function StatusSteps({ details }: Readonly<{ details: ApplicationDetails 
 							<span
 								aria-hidden
 								className={cn(
-									"absolute top-3.5 left-1/2 h-1 w-full rounded-full bg-border",
+									"bg-border absolute top-3.5 left-1/2 h-1 w-full rounded-full",
 									index < current && (closed ? "bg-muted-foreground/60" : "bg-status-confirmed"),
 								)}
 							/>
@@ -67,7 +67,7 @@ export function StatusSteps({ details }: Readonly<{ details: ApplicationDetails 
 						<span
 							aria-hidden
 							className={cn(
-								"relative z-10 grid size-8 place-items-center rounded-full border-2 bg-card font-semibold text-[13px] text-muted-foreground",
+								"bg-card text-muted-foreground relative z-10 grid size-8 place-items-center rounded-full border-2 text-[13px] font-semibold",
 								reached &&
 									(closed
 										? "border-muted-foreground bg-muted-foreground text-background"
@@ -87,7 +87,7 @@ export function StatusSteps({ details }: Readonly<{ details: ApplicationDetails 
 						</b>
 						<span
 							className={cn(
-								"text-[12.5px] text-muted-foreground tabular-nums",
+								"text-muted-foreground text-[12.5px] tabular-nums",
 								closed && "line-through",
 							)}
 						>

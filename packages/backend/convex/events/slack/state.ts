@@ -2,8 +2,8 @@ import {
 	DAY_MS,
 	EVENT_PLANNING,
 	eventPlanningAt,
-	eventSemesterOf,
 	eventSemesterRange,
+	getEventSemester,
 	MINUTE_MS,
 } from "@workspace/shared/time";
 import { asciiSlug } from "@workspace/shared/utils";
@@ -104,7 +104,7 @@ export const discover = internalMutation({
 				eventPlanningAt(event.eventStart, EVENT_PLANNING.channelDaysBefore) > now
 			)
 				continue;
-			const { semester, year } = eventSemesterOf(event.eventStart);
+			const { semester, year } = getEventSemester(event.eventStart);
 			const { start, end } = eventSemesterRange(semester, year);
 			const existing = await ctx.db
 				.query("companySemesterSlackChannels")

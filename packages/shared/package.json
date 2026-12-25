@@ -9,11 +9,11 @@
 		"convex": "catalog:",
 		"date-fns": "catalog:",
 		"marked": "catalog:",
-		"papaparse": "5.7.1",
+		"papaparse": "5.7.2",
 		"zod": "catalog:"
 	},
 	"devDependencies": {
-		"@types/papaparse": "5.5.2",
+		"@types/papaparse": "5.5.3",
 		"@workspace/typescript-config": "workspace:*",
 		"typescript": "catalog:"
 	},

@@ -290,9 +290,9 @@ export function googleCalendarClient(config: GoogleConfig | null, subject: strin
 			}
 		},
 
-		async cancelEvent(calendarId: string, eventId: string) {
+		async cancelEvent(calendarId: string, eventId: string, sendUpdates: "all" | "none" = "all") {
 			try {
-				await client.events.delete({ calendarId, eventId, sendUpdates: "all" });
+				await client.events.delete({ calendarId, eventId, sendUpdates });
 			} catch (error) {
 				if (![404, 410].includes(statusCode(error) ?? 0))
 					throw apiError(error, "avlyse intervjuet");

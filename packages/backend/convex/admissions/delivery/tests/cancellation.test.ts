@@ -31,11 +31,13 @@ it("compensates for a late publish after board cancellation and notifies if its 
 		periodId,
 		interviewId,
 		publishedRevision: 1,
+		recipient: "applicant@uio.no",
 	});
 	await t.mutation(internal.admissions.delivery.cancellation.queueStalePublishCleanup, {
 		periodId,
 		interviewId,
 		publishedRevision: 1,
+		recipient: "applicant@uio.no",
 	});
 	const jobs = await t.run((ctx) => allOperations(ctx));
 	expect(jobs).toHaveLength(1);
@@ -46,8 +48,34 @@ it("compensates for a late publish after board cancellation and notifies if its 
 		interviewId,
 		revision: 2,
 		notifyApplicant: true,
+		recipient: "applicant@uio.no",
+		silent: false,
 		state: "inProgress",
 	});
+});
+
+it("stays silent when a late publish is cleaned up after an automatic close", async () => {
+	const { t, periodId, applicationId, interviewId } = await cancelledInterviewFixture();
+	await t.run(async (ctx) => {
+		await ctx.db.insert("admissionDeliveries", {
+			periodId,
+			applicationId,
+			kind: "interview_invite",
+			idempotencyKey: `admission:interview:${interviewId}:1:invite`,
+			emailId: "resend-invite",
+			status: "sent",
+		});
+		await ctx.db.patch(periodId, { status: "closing", retentionAt: Date.now() - 1 });
+	});
+	await t.mutation(internal.admissions.delivery.cancellation.queueStalePublishCleanup, {
+		periodId,
+		interviewId,
+		publishedRevision: 1,
+		recipient: "applicant@uio.no",
+	});
+	const [job] = await t.run((ctx) => allOperations(ctx));
+	expect(job).toMatchObject({ kind: "cancel_interview", notifyApplicant: false, silent: true });
+	expect(job?.recipient).toBeUndefined();
 });
 
 it("does not notify after open-period cancellation when no invite was delivered", async () => {
@@ -61,4 +89,17 @@ it("does not notify after open-period cancellation when no invite was delivered"
 	const jobs = await t.run((ctx) => allOperations(ctx));
 	expect(jobs).toHaveLength(1);
 	expect(jobs[0]?.notifyApplicant).toBe(false);
+});
+
+it("cleans up a late calendar insert after withdrawal cleanup already completed", async () => {
+	const { t, periodId, interviewId } = await cancelledInterviewFixture();
+	await t.run((ctx) => ctx.db.patch(interviewId, { status: "discarded" }));
+	const args = { periodId, interviewId, publishedRevision: 1 };
+	expect(
+		await t.mutation(internal.admissions.delivery.cancellation.queueStalePublishCleanup, args),
+	).toBe(true);
+	expect(await t.run((ctx) => ctx.db.get(interviewId))).toMatchObject({ status: "cancelled" });
+	expect(await t.run((ctx) => allOperations(ctx))).toMatchObject([
+		{ kind: "cancel_interview", withdrawal: true },
+	]);
 });

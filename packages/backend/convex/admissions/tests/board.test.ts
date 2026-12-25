@@ -93,6 +93,7 @@ it("reverses selection rounds without sending offers or changing accepted candid
 		periodId,
 		expectedRevision: 0,
 		direction: "next",
+		expectedCandidates: ids.map((applicationId) => ({ applicationId, decisionRevision: 0 })),
 	});
 	const after = await t.run(async (ctx) => Promise.all(ids.map((id) => ctx.db.get(id))));
 	expect(after.map((app) => app?.decision)).toEqual(["rejected", "pending", "accepted"]);
@@ -101,6 +102,10 @@ it("reverses selection rounds without sending offers or changing accepted candid
 		periodId,
 		expectedRevision: 1,
 		direction: "previous",
+		expectedCandidates: ids.map((applicationId, i) => ({
+			applicationId,
+			decisionRevision: i === 2 ? 0 : 1,
+		})),
 	});
 	const restored = await t.run(async (ctx) => Promise.all(ids.map((id) => ctx.db.get(id))));
 	expect(restored.map((app) => app?.decision)).toEqual(["pending", "shortlist", "accepted"]);
@@ -280,8 +285,8 @@ it("manual publication reuses the workflow queued by a room update", async () =>
 		return ctx.db.insert(
 			"admissionInterviews",
 			interviewFields(periodId, applicationId, {
-				startAt: now + 172800000,
-				endAt: now + 173700000,
+				startAt: now + 259200000,
+				endAt: now + 260100000,
 			}),
 		);
 	});

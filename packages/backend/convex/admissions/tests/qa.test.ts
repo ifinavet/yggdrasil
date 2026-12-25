@@ -35,6 +35,7 @@ it("republishes an already-published interview after a room change", async () =>
 		periodId,
 		expectedRevision: 0,
 		applicationIds: [applicationId],
+		recipients: [{ applicationId, revision: 1, email: "applicant@uio.no" }],
 		room: "New room",
 	});
 
@@ -80,6 +81,7 @@ it("reopens the published schedule when settings had reopened its period before 
 		periodId,
 		expectedRevision: 0,
 		applicationIds: [applicationId],
+		recipients: [{ applicationId, revision: 1, email: "applicant@uio.no" }],
 		room: "New room",
 	});
 	expect(await t.run((ctx) => ctx.db.get(periodId))).toMatchObject({ status: "published" });

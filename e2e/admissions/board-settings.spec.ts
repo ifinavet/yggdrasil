@@ -93,7 +93,7 @@ test.describe("admissions settings and close flow", () => {
 		await settings.getByRole("button", { name: "Lagre innstillinger" }).click();
 		await expect(settings.getByRole("alert")).toContainText("publiserte intervjuer");
 		await captureScreenshot(page, "board", "live-20-protected-interviewers.png", settings);
-		await settings.getByRole("button", { name: "Close", exact: true }).click();
+		await settings.getByRole("button", { name: "Lukk", exact: true }).click();
 		await expect(settings).toBeHidden();
 		await page.getByRole("button", { name: "Innstillinger" }).click();
 		const reopened = page.getByRole("dialog", { name: "Opptaksinnstillinger" });
@@ -115,8 +115,22 @@ test.describe("admissions settings and close flow", () => {
 
 		const close = page.getByRole("alertdialog", { name: "Avslutte opptaket?" });
 		await expect(close).toContainText("1 ventende tilbud");
+		const waiting = (await admissionsOverview())?.candidates.find(
+			(candidate) => candidate.offerStatus === "pending",
+		);
+		if (!waiting) throw new Error("Missing pending offer");
+		await expect(close).toContainText(waiting.name);
+		await expect(close).toContainText("Bekreft at søkeren ønsker plass");
+		await expect(close.getByRole("link", { name: "Åpne Organisasjon" })).toHaveAttribute(
+			"href",
+			"/organization#interne",
+		);
 		await expect(close).toContainText("1 kommende intervju");
 		await expect(close).toContainText("10 usendte beslutninger");
+		await close.getByRole("button", { name: "Vis avlysninger" }).click();
+		const preview = page.getByRole("alertdialog", { name: "Avlysninger ved avslutning" });
+		await expect(preview.frameLocator("iframe").locator("body")).toContainText("avlyst");
+		await preview.getByRole("button", { name: "Tilbake", exact: true }).click();
 		const confirm = close.getByRole("button", { name: "Bekreft avslutning" });
 		await expect(confirm).toBeDisabled();
 		await captureScreenshot(page, "board", "live-08-close.png", close);
@@ -167,7 +181,7 @@ test.describe("admissions settings and close flow", () => {
 				).toContainText("Oskar Lie");
 				const overflow = await settings.evaluate((node) => node.scrollWidth - node.clientWidth);
 				expect(overflow).toBe(0);
-				await settings.getByRole("button", { name: "Close" }).click();
+				await settings.getByRole("button", { name: "Lukk" }).click();
 				await expect(settings).toBeHidden();
 			}
 		});

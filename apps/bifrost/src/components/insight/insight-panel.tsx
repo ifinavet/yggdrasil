@@ -5,13 +5,7 @@ import { type ReactNode, useState } from "react";
 import { useIsPhone } from "./use-insight-params";
 
 export type LegendMark =
-	| "swatch"
-	| "line"
-	| "dashed"
-	| "hollow"
-	| "hatch"
-	| "average"
-	| "thickness";
+	"swatch" | "line" | "dashed" | "hollow" | "hatch" | "average" | "thickness";
 
 export type Legend = { name: string; color?: string; mark?: LegendMark };
 

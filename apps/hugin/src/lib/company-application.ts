@@ -4,6 +4,7 @@ import {
 	studentCapIssue,
 } from "@workspace/shared/semester/application";
 import { ESCAPE_ANSWERS, FOOD_PURCHASERS, VENUES } from "@workspace/shared/semester/labels";
+import { hasDeadlinePassed } from "@workspace/shared/time";
 import { z } from "zod";
 import { COMPANY_APPLICATION_COPY } from "./company-application-questions";
 
@@ -166,7 +167,7 @@ export const applicationSubmissionSchema = applicationDraftSchema
 	.transform(toSubmission)
 	.pipe(applicationFormSchema);
 
-function maxLengthOf(schema: { maxLength: number | null }): number {
+function requireMaxLength(schema: { maxLength: number | null }): number {
 	if (schema.maxLength === null) throw new Error("The shared schema sets no maximum length.");
 	return schema.maxLength;
 }
@@ -175,10 +176,10 @@ const { shape } = applicationFormSchema;
 
 /** The longest text answers the shared schema takes, for the text boxes on the page. */
 export const TEXT_LIMITS = {
-	description: maxLengthOf(shape.description),
-	datePreferences: maxLengthOf(shape.datePreferences.unwrap()),
-	billingDetails: maxLengthOf(shape.billing.shape.details.unwrap()),
-	additionalInfo: maxLengthOf(shape.additionalInfo.unwrap()),
+	description: requireMaxLength(shape.description),
+	datePreferences: requireMaxLength(shape.datePreferences.unwrap()),
+	billingDetails: requireMaxLength(shape.billing.shape.details.unwrap()),
+	additionalInfo: requireMaxLength(shape.additionalInfo.unwrap()),
 };
 
 /** The form field a submission issue belongs to, where the names differ. */
@@ -268,4 +269,18 @@ export function validateApplicationDraft(
 ) {
 	const errors = draftErrors(value, products);
 	return Object.keys(errors).length > 0 ? { fields: errors } : undefined;
+}
+
+/**
+ * The semester a saved draft opens on: its own, while that semester is open and its deadline has
+ * not passed. Otherwise null, so the form starts on the default semester instead of an old one
+ * kept open without a hard deadline.
+ */
+export function draftSemesterId<T extends { _id: string; applicationDeadline: string }>(
+	semesters: readonly T[],
+	draftId: string | null,
+	today: string,
+): string | null {
+	const draft = semesters.find((semester) => semester._id === draftId);
+	return draft && !hasDeadlinePassed(draft, today) ? draft._id : null;
 }

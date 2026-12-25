@@ -7,21 +7,28 @@ export default function AdmissionsOfferEmail({
 	periodTitle,
 	group,
 	responseUrl,
+	deadline,
 }: Readonly<{
 	firstName: string;
 	periodTitle: string;
-	group: string;
+	group?: string;
 	responseUrl: string;
+	deadline?: string;
 }>) {
+	const placement = group ? `${group} i Navet` : "Navet";
 	return (
-		<OrderLayout preview={`Tilbud om opptak i ${group}`} contactEmail={EVENT_CONTACT_EMAIL}>
-			<Text>{`Hei ${firstName},`}</Text>
-			<Text>{`Vi vil gjerne tilby deg plass i ${group} i Navet gjennom opptaket ${periodTitle}.`}</Text>
-			<Text>Åpne tilbudet nedenfor for å takke ja eller nei.</Text>
+		<OrderLayout
+			preview={`Vi vil ha deg med i ${group ?? "Navet"}! 💙`}
+			contactEmail={EVENT_CONTACT_EMAIL}
+		>
+			<Text>{`Gratulerer, ${firstName}! 🎉`}</Text>
+			<Text>{`Vi har lyst til å ha deg med på laget! Du får tilbud om plass i ${placement}.`}</Text>
+			{deadline && <Text>{`Svar innen ${deadline} (norsk tid).`}</Text>}
+			<Text>Vi håper du takker ja og gleder oss til å bli bedre kjent med deg! 💙</Text>
 			<Section style={{ margin: "24px 0" }}>
 				<OrderButton href={responseUrl}>Svar på tilbudet</OrderButton>
 			</Section>
-			<Text>Tilbudet er personlig og kan bare besvares av deg.</Text>
+			<Text>{`Tilbudet gjelder ${periodTitle}. Bare du kan takke ja eller nei.`}</Text>
 		</OrderLayout>
 	);
 }

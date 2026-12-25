@@ -1,7 +1,7 @@
 import { api } from "@workspace/backend/convex/api";
 import {
 	EVENT_SEMESTER_LABELS,
-	eventSemesterOf,
+	getEventSemester,
 	MONTH_NAMES,
 	osloMonthName,
 } from "@workspace/shared/time";
@@ -54,7 +54,7 @@ async function Events() {
 		isExternal: isExternalEvents,
 	});
 	const now = Date.now();
-	const { semester, year } = eventSemesterOf(now);
+	const { semester, year } = getEventSemester(now);
 
 	const months = Object.keys(events).sort(
 		(a, b) => MONTH_NAMES.indexOf(a.toLowerCase()) - MONTH_NAMES.indexOf(b.toLowerCase()),
@@ -75,14 +75,14 @@ async function Events() {
 	return (
 		<div className="relative h-full">
 			<div
-				className="mask-t-from-85% pointer-events-none absolute inset-0 bg-[url(/Ns.svg)] bg-center bg-cover dark:opacity-30"
+				className="pointer-events-none absolute inset-0 bg-[url(/Ns.svg)] mask-t-from-85% bg-cover bg-center dark:opacity-30"
 				aria-hidden="true"
 			/>
 			<div className="relative z-10 grid gap-4">
-				<h1 className="scroll-m-20 text-balance text-center font-extrabold text-5xl text-primary tracking-tight dark:text-primary-foreground">
+				<h1 className="text-primary dark:text-primary-foreground scroll-m-20 text-center text-5xl font-extrabold tracking-tight text-balance">
 					Arrangementer
 				</h1>
-				<h3 className="scroll-m-20 text-center font-semibold text-2xl text-zinc-700 tracking-tight dark:text-zinc-300">
+				<h3 className="scroll-m-20 text-center text-2xl font-semibold tracking-tight text-zinc-700 dark:text-zinc-300">
 					{EVENT_SEMESTER_LABELS[semester]} {year}
 				</h3>
 			</div>

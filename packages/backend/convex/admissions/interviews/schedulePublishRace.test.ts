@@ -8,7 +8,7 @@ import { stageOperation } from "../../../test/admissions-workflow";
 import { grantRole, insertUser, setup } from "../../../test/fixtures";
 import { internal } from "../../_generated/api";
 
-it("keeps a schedule immutable while its first calendar publish is in flight", async () => {
+it.each(["inProgress", "failed"] as const)("saveSchedule: %s", async (state) => {
 	const { t } = await setup();
 	const admin = await insertUser(t, "admin@example.test");
 	const applicant = await insertUser(t, "applicant@uio.no");
@@ -36,6 +36,7 @@ it("keeps a schedule immutable while its first calendar publish is in flight", a
 	const interviewId = await insertInterview(t, periodId, applicationId, {
 		startAt,
 		endAt: startAt + 15 * 60 * 1000,
+		calendarEventId: state === "failed" ? "existing-event" : undefined,
 		interviewerIds: [firstInterviewer._id, secondInterviewer._id],
 		revision: 1,
 	});
@@ -47,7 +48,7 @@ it("keeps a schedule immutable while its first calendar publish is in flight", a
 			interviewId,
 			revision: 1,
 			idempotencyKey: `publish:${interviewId}:1`,
-			state: "inProgress",
+			state,
 			dueAt: now + 5 * 60 * 1000,
 		}),
 	);
@@ -65,7 +66,7 @@ it("keeps a schedule immutable while its first calendar publish is in flight", a
 				},
 			],
 		}),
-	).rejects.toThrow(/publiseres nå/);
+	).rejects.toThrow(state === "failed" ? /publisering/ : /publiseres nå/);
 	const saved = await t.run((ctx) => ctx.db.get(interviewId));
 	expect(saved).toMatchObject({ revision: 1, startAt });
 	expect(saved?.publishedAt).toBeUndefined();

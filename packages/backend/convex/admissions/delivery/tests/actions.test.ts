@@ -164,6 +164,7 @@ it.each([false, true])(
 				idempotencyKey: "cancel-notice",
 				dueAt: Date.now(),
 				notifyApplicant,
+				recipient: "applicant@uio.no",
 			},
 		});
 		expect(notice).toHaveBeenCalledExactlyOnceWith(
