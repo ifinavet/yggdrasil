@@ -7,6 +7,7 @@ import * as google from "../../iam/googleCalendar";
 import * as slackModule from "../../iam/slack";
 import { trackedEmail } from "../../lib/trackedEmail";
 import * as admissionsSlackModule from "../delivery/slack";
+import { currentInterview } from "../queries";
 
 const PREVIEWED = "applicant@uio.no";
 const CHANGED = "changed@uio.no";
@@ -178,5 +179,79 @@ describe("cancelInterviewByBoard", () => {
 		expect(alerts).toHaveLength(1);
 		expect(alerts[0]?.text).toContain("e-postadresse er endret");
 		expect(alerts[0]?.text).not.toMatch(/uio\.no/);
+	});
+});
+
+describe("closePeriod", () => {
+	const COUNTS = { undecided: 1, pendingOffers: 0, futureInterviews: 1, unsentDecisions: 0 };
+
+	async function closeFixture() {
+		const fixture = await admissionApplicationFixture();
+		const { t, adminClient, periodId, applicationId } = fixture;
+		await insertInterview(t, periodId, applicationId, { publishedAt: Date.now() });
+		const review = async () =>
+			(await adminClient.query(api.admissions.queries.adminOverview, { periodId }))?.closeReview;
+		const close = (expectedReview?: string) =>
+			adminClient.mutation(api.admissions.mutations.closePeriod, {
+				periodId,
+				force: true,
+				expectedReview,
+				expectedCounts: COUNTS,
+			});
+		return { ...fixture, review, close };
+	}
+
+	it("refuses to close when an address changed after the review", async () => {
+		const { t, applicant, periodId, review, close } = await closeFixture();
+		const reviewed = await review();
+		await t.run((ctx) => ctx.db.patch(applicant._id, { email: CHANGED }));
+		await expect(close(reviewed)).rejects.toThrow("Kontroller kandidatene");
+		expect(await t.run((ctx) => allOperations(ctx))).toEqual([]);
+		expect((await t.run((ctx) => ctx.db.get(periodId)))?.status).not.toBe("closing");
+
+		await close(await review());
+		expect(await t.run((ctx) => allOperations(ctx))).toMatchObject([
+			{ kind: "cancel_interview", recipient: CHANGED, notifyApplicant: true },
+		]);
+	});
+
+	it("holds a queued cancellation when the address changes before sending", async () => {
+		const { t, admin, applicant, applicationId, review, close } = await closeFixture();
+		await t.run(async (ctx) => {
+			const interview = await currentInterview(ctx, applicationId);
+			if (!interview) throw new Error("Expected an interview");
+			await ctx.db.patch(interview._id, {
+				interviewerIds: [admin._id],
+				calendarOwnerId: admin._id,
+			});
+		});
+		vi.spyOn(config, "googleConfig").mockReturnValue({} as never);
+		vi.spyOn(google, "googleCalendarClient").mockReturnValue({
+			getEvent: vi.fn().mockResolvedValue(null),
+		} as never);
+		vi.spyOn(admissionsSlackModule, "admissionsSlack").mockReturnValue({} as never);
+		vi.spyOn(admissionsSlackModule, "ensureAdmissionsChannel").mockResolvedValue("channel");
+		vi.spyOn(slackModule, "postSlackNotice").mockResolvedValue(undefined as never);
+		const mail = vi.spyOn(trackedEmail, "sendEmail").mockResolvedValue("mock" as never);
+		await close(await review());
+		await t.run((ctx) => ctx.db.patch(applicant._id, { email: CHANGED }));
+		const [operation] = await t.run((ctx) => allOperations(ctx));
+		if (!operation) throw new Error("Expected a cancellation");
+		await t.action(internal.admissions.delivery.actions.execute, {
+			operation: await operationArgs(t, operation.idempotencyKey),
+		});
+		expect(mail).not.toHaveBeenCalled();
+		const alerts = await t.run((ctx) => ctx.db.query("slackSystemDeliveries").collect());
+		expect(alerts).toHaveLength(1);
+		expect(alerts[0]?.text).toContain("e-postadresse er endret");
+	});
+
+	it("closes without emailing a deleted applicant", async () => {
+		const { t, applicant, review, close } = await closeFixture();
+		await t.run((ctx) => ctx.db.patch(applicant._id, { deleted: true }));
+		await close(await review());
+		const [operation] = await t.run((ctx) => allOperations(ctx));
+		expect(operation).toMatchObject({ kind: "cancel_interview", notifyApplicant: false });
+		expect(operation?.recipient).toBeUndefined();
 	});
 });

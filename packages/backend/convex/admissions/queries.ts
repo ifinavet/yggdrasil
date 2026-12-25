@@ -41,9 +41,27 @@ export function submittedApplications(
 		.take(limit);
 }
 
+export async function cancellationRecipients(
+	ctx: QueryCtx,
+	interviews: Doc<"admissionInterviews">[],
+) {
+	const recipients = new Map<Id<"admissionApplications">, string>();
+	await Promise.all(
+		interviews
+			.filter((row) => row.publishedAt !== undefined)
+			.map(async ({ applicationId }) => {
+				const application = await ctx.db.get(applicationId);
+				const user = application && (await ctx.db.get(application.userId));
+				if (user?.email && !user.deleted) recipients.set(applicationId, user.email);
+			}),
+	);
+	return recipients;
+}
+
 export function closeReview(
 	applications: Doc<"admissionApplications">[],
 	interviews: Doc<"admissionInterviews">[],
+	recipients: ReadonlyMap<Id<"admissionApplications">, string>,
 ) {
 	const byId = <T extends { _id: string }>(rows: readonly T[]) =>
 		[...rows].sort((a, b) => a._id.localeCompare(b._id));
@@ -62,6 +80,7 @@ export function closeReview(
 			row.revision,
 			row.startAt,
 			row.publishedAt,
+			recipients.get(row.applicationId),
 		]),
 	]);
 }
@@ -207,7 +226,7 @@ export const adminOverview = query({
 		if (period.status === "closing")
 			return {
 				period,
-				closeReview: closeReview([], []),
+				closeReview: closeReview([], [], new Map()),
 				candidates: [],
 				interviews: [],
 				interviewers: [],
@@ -269,7 +288,11 @@ export const adminOverview = query({
 		const interviews = allInterviews.filter((row) => row.status === "scheduled");
 		return {
 			period,
-			closeReview: closeReview(applications, interviews),
+			closeReview: closeReview(
+				applications,
+				interviews,
+				await cancellationRecipients(ctx, interviews),
+			),
 			candidates,
 			interviews,
 			interviewers,

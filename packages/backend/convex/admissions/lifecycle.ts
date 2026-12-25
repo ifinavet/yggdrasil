@@ -6,7 +6,12 @@ import type { MutationCtx } from "../_generated/server";
 import { workflow } from "../lib/workflow";
 import { listOperations, readOperation, startDelivery } from "./delivery/workflow";
 import { notifyClosed, summarizeOffers } from "./notices";
-import { closeReview, scheduledInterviews, submittedApplications } from "./queries";
+import {
+	cancellationRecipients,
+	closeReview,
+	scheduledInterviews,
+	submittedApplications,
+} from "./queries";
 
 export async function beginClose(
 	ctx: MutationCtx,
@@ -39,7 +44,11 @@ export async function beginClose(
 		throw new ConvexError(
 			"Antallet er endret. Last inn siden på nytt, kontroller kandidatene og bekreft på nytt.",
 		);
-	if (now < period.retentionAt && expectedReview !== closeReview(applications, interviews))
+	const recipients = await cancellationRecipients(ctx, interviews);
+	if (
+		now < period.retentionAt &&
+		expectedReview !== closeReview(applications, interviews, recipients)
+	)
 		throw new ConvexError("Opptaket er endret. Kontroller kandidatene og bekreft på nytt.");
 	const publishing = await activePublishInterviewIds(ctx, period._id, true);
 	await Promise.all(
@@ -51,6 +60,10 @@ export async function beginClose(
 		interviews.map(async (interview) => {
 			const revision = interview.revision + 1;
 			await ctx.db.patch(interview._id, { status: "cancelled", revision, publishedAt: undefined });
+			const recipient =
+				interview.publishedAt && interview.startAt > now
+					? recipients.get(interview.applicationId)
+					: undefined;
 			if (interview.publishedAt || interview.calendarEventId || publishing.has(interview._id))
 				await startDelivery(ctx, {
 					kind: "cancel_interview",
@@ -60,7 +73,8 @@ export async function beginClose(
 					revision,
 					idempotencyKey: `${key}:cancel:${interview._id}`,
 					dueAt: now,
-					notifyApplicant: Boolean(interview.publishedAt && interview.startAt > now),
+					notifyApplicant: recipient !== undefined,
+					recipient,
 				});
 		}),
 	);
