@@ -7,6 +7,6 @@ describe("ClosingQuote", () => {
 		const html = renderToStaticMarkup(<ClosingQuote />);
 
 		expect(html).toContain("There are years that ask questions and years that answer.");
-		expect(html).toContain("Victor Uhnger, 2026");
+		expect(html).toContain("Zora Neale Hurston, <cite>Their Eyes Were Watching God</cite>, 1937");
 	});
 });

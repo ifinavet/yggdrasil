@@ -8,7 +8,9 @@ export default function ClosingQuote() {
 				<p className="font-serif text-lg leading-relaxed text-balance italic">
 					"There are years that ask questions and years that answer."
 				</p>
-				<cite className="mt-3 block text-sm not-italic">Victor Uhnger, 2026</cite>
+				<footer className="mt-3 text-sm">
+					Zora Neale Hurston, <cite>Their Eyes Were Watching God</cite>, 1937
+				</footer>
 			</blockquote>
 		</footer>
 	);
