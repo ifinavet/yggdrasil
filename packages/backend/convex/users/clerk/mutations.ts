@@ -11,6 +11,7 @@ import { internalMutation, type MutationCtx } from "../../functions";
 import { activateOnSignIn } from "../../iam/lifecycle";
 import { sha256 } from "../../lib/tokens";
 import { removeSeenGuideSteps } from "../guides/mutations";
+import { offboardIfJustRemoved } from "../organization/undo";
 
 const ANONYMIZED_USER = {
 	email: "",
@@ -228,6 +229,7 @@ export const deleteFromClerk = internalMutation({
 
 		if (user === null) return;
 
+		await offboardIfJustRemoved(ctx, user._id);
 		await revokeAccessRights(ctx, user._id);
 		await removeInternalPositions(ctx, user._id);
 		await removeStudentProfiles(ctx, user._id);

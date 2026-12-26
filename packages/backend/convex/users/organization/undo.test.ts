@@ -109,6 +109,27 @@ describe("undoing the removal of an internal member", () => {
 		expect(await hasAccess(user)).toBe(true);
 	});
 
+	it("wants the group back before the member", async () => {
+		const groupId = await asUser(t, admin).mutation(organization.groups.save, {
+			name: "Web",
+			description: "",
+		});
+		const { internalId } = await member();
+		await t.run((ctx) => ctx.db.patch(internalId, { group: "Web" }));
+		const { deletionId } = await asUser(t, admin).mutation(organization.mutations.removeInternal, {
+			id: internalId,
+		});
+		const group = await asUser(t, admin).mutation(organization.groups.remove, { groupId });
+		if (!group) throw new Error("Expected the group to be deleted.");
+
+		expect(await refusalMessageFrom(asUser(t, admin).mutation(undo, { deletionId }))).toBe(
+			"Gruppen «Web» er slettet i mellomtiden. Gjenopprett den først.",
+		);
+		await asUser(t, admin).mutation(undo, { deletionId: group.deletionId });
+		await asUser(t, admin).mutation(undo, { deletionId });
+		expect(await runLive(t, (ctx) => ctx.db.get(internalId))).toMatchObject({ group: "Web" });
+	});
+
 	it("leaves someone who got access again in the window alone", async () => {
 		const { user, internalId } = await member();
 		const { deletionId } = await asUser(t, admin).mutation(organization.mutations.removeInternal, {
@@ -139,10 +160,53 @@ describe("deleting an account with deleted rows", () => {
 		});
 
 		expect(await t.run((ctx) => ctx.db.get(internalId))).toBeNull();
+		expect(await t.run((ctx) => ctx.db.query("accessRights").collect())).toHaveLength(2);
 		expect(await refusalMessageFrom(asUser(t, superAdmin).mutation(undo, { deletionId }))).toBe(
 			"Dataene er slettet for godt og kan ikke gjenopprettes.",
 		);
 		await endUndoWindow(t);
+	});
+
+	it("still closes the Google account of a member who was just removed", async () => {
+		const { user, internalId } = await member();
+		await asUser(t, admin).mutation(organization.mutations.removeInternal, { id: internalId });
+
+		await t.mutation(internal.users.clerk.mutations.deleteFromClerk, {
+			clerkUserId: user.externalId,
+		});
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+		expect(directories.google.get(EMAIL)?.suspended).toBe(true);
+		expect(await accounts()).toMatchObject([{ workspaceEmail: EMAIL, stage: "offboarded" }]);
+	});
+
+	it("does not start the offboarding of a former member again", async () => {
+		const { user, internalId } = await member();
+		await asUser(t, admin).mutation(organization.mutations.removeInternal, { id: internalId });
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		const before = await accounts();
+		expect(before).toHaveLength(1);
+
+		await t.mutation(internal.users.clerk.mutations.deleteFromClerk, {
+			clerkUserId: user.externalId,
+		});
+
+		expect(await accounts()).toEqual(before);
+	});
+
+	it("leaves the Google account alone when the removal was undone", async () => {
+		const { user, internalId } = await member();
+		const { deletionId } = await asUser(t, admin).mutation(organization.mutations.removeInternal, {
+			id: internalId,
+		});
+		await asUser(t, admin).mutation(undo, { deletionId });
+
+		await t.mutation(internal.users.clerk.mutations.deleteFromClerk, {
+			clerkUserId: user.externalId,
+		});
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+		expect(directories.google.get(EMAIL)?.suspended).toBe(false);
 	});
 });
 
