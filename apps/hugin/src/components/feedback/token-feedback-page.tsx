@@ -5,23 +5,16 @@ import { MIDGARD_URL } from "@workspace/shared/constants";
 import { Button } from "@workspace/ui/components/button";
 import { useAction } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FormStatePanel } from "@/components/form-state-panel";
 import { feedbackCopy, feedbackStateCopy } from "@/lib/feedback/copy";
 import { readFeedbackToken } from "@/lib/feedback/form";
+import { useLocationHash } from "@/lib/use-location-hash";
 import { type FeedbackCredential, TokenFeedbackForm } from "./token-feedback-form";
 
-function subscribeToLink(onChange: () => void) {
-	window.addEventListener("hashchange", onChange);
-	return () => window.removeEventListener("hashchange", onChange);
-}
 export function TokenFeedbackPage() {
 	const [attempt, setAttempt] = useState(0);
-	const fragment = useSyncExternalStore(
-		subscribeToLink,
-		() => window.location.hash,
-		() => "",
-	);
+	const fragment = useLocationHash("");
 	const token = readFeedbackToken(fragment);
 	const credential = useMemo(() => (token ? { token } : null), [token]);
 	return (
