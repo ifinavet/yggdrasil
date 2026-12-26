@@ -9,6 +9,7 @@ import {
 	insertSemester,
 	insertUser,
 	refusalMessageFrom,
+	runLive,
 	setup,
 	type TestBackend,
 } from "../../../test/fixtures";
@@ -43,7 +44,7 @@ async function planSetup() {
 }
 
 async function fetchPlanEvents(t: TestBackend, semesterId: Id<"semesters">) {
-	return t.run((ctx) =>
+	return runLive(t, (ctx) =>
 		ctx.db
 			.query("semesterPlanEvents")
 			.withIndex("by_semesterId", (q) => q.eq("semesterId", semesterId))

@@ -1,10 +1,10 @@
 import { ConvexError, v } from "convex/values";
-import { query } from "../../_generated/server";
 import { currentUserHasRole, internalRoles, requireRole } from "../../auth/accessRights";
 import {
 	getCurrentUser as getCurrentUserOrNull,
 	getCurrentUserOrThrow,
 } from "../../auth/currentUser";
+import { query } from "../../functions";
 import { getEventByIdentifier, isEventOrganizerOrAdmin } from "../helper";
 import { OFFER_ANSWER_WINDOW_MS } from "../waitlist/offer";
 import { getRegistrantStatistics } from "./statistics";

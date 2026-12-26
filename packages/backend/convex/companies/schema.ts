@@ -1,5 +1,6 @@
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
+import { softDeleteFields } from "../deletions/fields";
 
 export const companyBilling = v.object({
 	address: v.string(),
@@ -33,6 +34,7 @@ export const companiesSchema = {
 		logo: v.id("companyLogos"),
 		registryName: v.optional(v.string()),
 		billing: v.optional(companyBilling),
+		...softDeleteFields,
 	})
 		.index("by_orgNumber", ["orgNumber"])
 		.index("by_name", ["name"])

@@ -4,8 +4,9 @@ import type { WithoutSystemFields } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import { internalMutation, type MutationCtx, mutation } from "../_generated/server";
 import { adminRoles, requireRole } from "../auth/accessRights";
+import { deletionReceipt, recordDeletion } from "../deletions/softDelete";
+import { internalMutation, type MutationCtx, mutation } from "../functions";
 import { POINT_LIFETIME_MS } from "./lifetime";
 import { hasTooManyPoints } from "./queries";
 
@@ -116,13 +117,19 @@ export const remove = mutation({
 	args: {
 		id: v.id("points"),
 	},
+	returns: v.union(deletionReceipt, v.null()),
 	handler: async (ctx, { id }) => {
 		const admin = await requireRole(ctx, adminRoles);
 
 		const point = await ctx.db.get(id);
-		if (!point || point.removedAt !== undefined) return;
+		if (!point || point.removedAt !== undefined) return null;
 
 		await softDeletePoints(ctx, [point], "removed_by_admin", admin._id);
+		return await recordDeletion(ctx, {
+			kind: "point",
+			actor: admin._id,
+			rows: { points: [point] },
+		});
 	},
 });
 

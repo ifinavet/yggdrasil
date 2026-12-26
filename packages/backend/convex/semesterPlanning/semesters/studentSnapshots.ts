@@ -3,9 +3,9 @@ import { osloToday } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
-import { internalMutation, type MutationCtx } from "../../_generated/server";
 import { addStudyYear } from "../../engagement/audience";
 import { GRADUATE_WINDOW_MS } from "../../engagement/queries";
+import { internalMutation, type MutationCtx } from "../../functions";
 
 const SNAPSHOT_BATCH_SIZE = 500;
 const snapshots = internal.semesterPlanning.semesters.studentSnapshots;

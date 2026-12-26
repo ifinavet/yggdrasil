@@ -9,8 +9,8 @@ import {
 import { formatOsloDate, osloDateTimeToEpoch, osloToday } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import { findCompanyLogoUrl } from "../../companies/helper";
+import type { MutationCtx, QueryCtx } from "../../functions";
 import { accountForUser } from "../../iam/accounts";
 import { sanitizeRichText } from "../../jobListingOrders/sanitize";
 import { validEmailToken } from "../../lib/emailConfirmation";

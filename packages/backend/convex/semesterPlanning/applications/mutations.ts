@@ -2,11 +2,12 @@ import { MISSING_PRODUCT, studentCapIssue } from "@workspace/shared/semester/app
 import { MAX_INTERNAL_NOTES_LENGTH } from "@workspace/shared/semester/limits";
 import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { type MutationCtx, mutation } from "../../_generated/server";
+import { type DeletionReceipt, deletionReceipt, softDelete } from "../../deletions/softDelete";
+import { type MutationCtx, mutation } from "../../functions";
 import { invoiceFor } from "../../invoicing/schedule";
 import { eventProductFields } from "../../products/sales";
 import {
-	type Actor,
+	type InternalActor,
 	logApplicationActivity,
 	requireAssignableDate,
 	requireEditorActor,
@@ -40,12 +41,13 @@ async function setAssignedDate(
 	ctx: MutationCtx,
 	application: Doc<"companyApplications">,
 	date: string | undefined,
-	actor: Actor,
-): Promise<void> {
+	actor: InternalActor,
+): Promise<DeletionReceipt | null> {
 	await supersedePendingOffers(ctx, application._id);
 
+	let deletion: DeletionReceipt | null = null;
 	if (application.status !== "applied") {
-		await detachEvent(ctx, application);
+		deletion = await detachEvent(ctx, application, actor.userId);
 		await transitionApplicationStatus(ctx, application, "applied", actor, {
 			patch: { assignedDate: date, eventId: undefined },
 		});
@@ -62,6 +64,7 @@ async function setAssignedDate(
 		actor,
 		loggedDate ? { date: loggedDate } : {},
 	);
+	return deletion;
 }
 
 /**
@@ -74,11 +77,15 @@ async function setAssignedDate(
  * @param {string | null} date - The day as YYYY-MM-DD, or null to clear it.
  *
  * @throws - An error if the caller is not an editor, or the date cannot be given.
- * @returns {{ outsideAvailable: boolean }} - Whether the company did not tick the date.
+ * @returns {{ outsideAvailable: boolean, deletion: DeletionReceipt | null }} - Whether the company did
+ * not tick the date, and how to undo it when the draft event was deleted.
  */
 export const assignDate = mutation({
 	args: { applicationId: v.id("companyApplications"), date: v.union(v.string(), v.null()) },
-	returns: v.object({ outsideAvailable: v.boolean() }),
+	returns: v.object({
+		outsideAvailable: v.boolean(),
+		deletion: v.union(deletionReceipt, v.null()),
+	}),
 	handler: async (ctx, { applicationId, date }) => {
 		const actor = await requireEditorActor(ctx);
 		const application = await requireApplication(ctx, applicationId);
@@ -87,8 +94,10 @@ export const assignDate = mutation({
 		if (date === null) {
 			const semester = await requireSemester(ctx, application.semesterId);
 			if (semester.status === "closed") throw new ConvexError("Semesteret er stengt.");
-			if (application.assignedDate) await setAssignedDate(ctx, application, undefined, actor);
-			return { outsideAvailable: false };
+			const deletion = application.assignedDate
+				? await setAssignedDate(ctx, application, undefined, actor)
+				: null;
+			return { outsideAvailable: false, deletion };
 		}
 
 		await requireAssignableDate(ctx, application, date);
@@ -98,7 +107,10 @@ export const assignDate = mutation({
 			else await setAssignedDate(ctx, application, date, actor);
 		}
 
-		return { outsideAvailable: !application.availableDates.includes(date) };
+		return {
+			outsideAvailable: !application.availableDates.includes(date),
+			deletion: null,
+		};
 	},
 });
 
@@ -119,7 +131,7 @@ const closeApplicationArgs = {
  *
  * @throws - An error if the caller is not an editor, the status does not allow the change, or the
  * event is published or has registrations.
- * @returns {Promise<null>} - Resolves with null when the application is closed.
+ * @returns {Promise<DeletionReceipt | null>} - How to undo it when the draft event was deleted.
  */
 async function closeApplication(
 	ctx: MutationCtx,
@@ -127,17 +139,17 @@ async function closeApplication(
 	status: "rejected" | "withdrawn",
 	comment: string | undefined,
 	reason?: Infer<typeof rejectionReason>,
-): Promise<null> {
+): Promise<DeletionReceipt | null> {
 	const actor = await requireEditorActor(ctx);
 	const application = await requireApplication(ctx, applicationId);
 
-	await detachEvent(ctx, application);
+	const deletion = await detachEvent(ctx, application, actor.userId);
 	await transitionApplicationStatus(ctx, application, status, actor, {
 		patch: { eventId: undefined, ...(reason ? { rejectionReason: reason } : {}) },
 		...(comment ? { comment } : {}),
 	});
 	await supersedePendingOffers(ctx, applicationId);
-	return null;
+	return deletion;
 }
 
 /**
@@ -152,7 +164,7 @@ async function closeApplication(
  */
 export const reject = mutation({
 	args: { ...closeApplicationArgs, reason: v.optional(rejectionReason) },
-	returns: v.null(),
+	returns: v.union(deletionReceipt, v.null()),
 	handler: (ctx, { applicationId, comment, reason }) =>
 		closeApplication(ctx, applicationId, "rejected", comment, reason),
 });
@@ -169,7 +181,7 @@ export const reject = mutation({
  */
 export const withdraw = mutation({
 	args: closeApplicationArgs,
-	returns: v.null(),
+	returns: v.union(deletionReceipt, v.null()),
 	handler: (ctx, { applicationId, comment }) =>
 		closeApplication(ctx, applicationId, "withdrawn", comment),
 });
@@ -206,21 +218,21 @@ export const reopen = mutation({
 });
 
 /**
- * Removes an archived («Arkivert») application for good, with its offers, history and an invoice that
- * was never sent, so it no longer shows in «Fordeling» and «Søknader». It cannot be undone. An
- * application that still has an event or was invoiced is kept.
+ * Deletes an archived («Arkivert») application with its offers, history and an invoice that was never
+ * sent, so it no longer shows in «Fordeling» and «Søknader». An application that still has an event
+ * or was invoiced is kept.
  *
  * @param {Id<"companyApplications">} applicationId - The deleted application.
  *
  * @throws - An error if the caller is not an editor, the application is not deleted, or it still
  * has an event or an invoice that has been sent.
- * @returns {null} - Returns null when the application is gone.
+ * @returns {DeletionReceipt} - How to undo it.
  */
 export const remove = mutation({
 	args: { applicationId: v.id("companyApplications") },
-	returns: v.null(),
+	returns: deletionReceipt,
 	handler: async (ctx, { applicationId }) => {
-		await requireEditorActor(ctx);
+		const actor = await requireEditorActor(ctx);
 		const application = await requireApplication(ctx, applicationId);
 		if (application.status !== "withdrawn") {
 			throw new ConvexError("Bare arkiverte søknader kan fjernes.");
@@ -242,13 +254,16 @@ export const remove = mutation({
 			.query("companyApplicationActivity")
 			.withIndex("by_applicationId", (q) => q.eq("applicationId", applicationId))
 			.collect();
-		await Promise.all([
-			...offers.map((offer) => ctx.db.delete(offer._id)),
-			...activity.map((entry) => ctx.db.delete(entry._id)),
-			...(invoice ? [ctx.db.delete(invoice._id)] : []),
-		]);
-		await ctx.db.delete(applicationId);
-		return null;
+		return await softDelete(ctx, {
+			kind: "companyApplication",
+			actor: actor.userId,
+			rows: {
+				companyApplications: [application],
+				companyApplicationOffers: offers,
+				companyApplicationActivity: activity,
+				invoices: invoice ? [invoice] : [],
+			},
+		});
 	},
 });
 

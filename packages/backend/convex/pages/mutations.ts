@@ -1,6 +1,6 @@
 import { v } from "convex/values";
-import { mutation } from "../_generated/server";
 import { editorRoles, requireRole } from "../auth/accessRights";
+import { mutation } from "../functions";
 
 function externalPageIdentifier(title: string) {
 	return title

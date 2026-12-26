@@ -6,7 +6,7 @@ import { SUBMISSION_ID_PATTERN } from "@workspace/shared/validation";
 import { ConvexError, v } from "convex/values";
 import { components } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
-import { type MutationCtx, mutation } from "../../_generated/server";
+import { type MutationCtx, mutation } from "../../functions";
 import {
 	confirmationFields,
 	confirmationState,

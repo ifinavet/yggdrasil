@@ -6,10 +6,10 @@ import { semesterName } from "@workspace/shared/semester/labels";
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
+import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { useMutation } from "convex/react";
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 
 /**
  * «Slett semester»: deletes the semester with its dates after a confirmation. An open semester must
@@ -18,6 +18,7 @@ import { toast } from "sonner";
  */
 export function DeleteSemesterButton({ semester }: Readonly<{ semester: Doc<"semesters"> }>) {
 	const deleteSemester = useMutation(api.semesterPlanning.semesters.mutations.deleteSemester);
+	const undoableDelete = useUndoableDelete();
 	const { error, run, clearError } = useAsyncAction();
 	const [open, setOpen] = useState(false);
 	const name = semesterName(semester.term, semester.year);
@@ -49,14 +50,17 @@ export function DeleteSemesterButton({ semester }: Readonly<{ semester: Doc<"sem
 				open={open}
 				onOpenChange={setOpen}
 				title={`Slette ${semesterName(semester.term, semester.year, { inSentence: true })}?`}
-				description="Semesteret slettes for godt, med alle datoer og søknader som venter på bekreftelse på e-post. Arrangementer lagt inn i planen blir liggende. Dette kan ikke angres."
+				description="Semesteret slettes med alle datoer og søknader som venter på bekreftelse på e-post. Arrangementer lagt inn i planen blir liggende."
 				confirmLabel={`Slett ${name}`}
 				destructive
 				error={error}
 				onConfirm={() =>
 					run(
-						() => deleteSemester({ semesterId: semester._id }),
-						() => toast.success(`${name} er slettet.`),
+						() =>
+							undoableDelete(`${name} er slettet`, () =>
+								deleteSemester({ semesterId: semester._id }),
+							),
+						undefined,
 						"Kunne ikke slette semesteret.",
 					)
 				}

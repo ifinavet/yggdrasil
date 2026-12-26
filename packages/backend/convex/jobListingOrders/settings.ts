@@ -4,8 +4,8 @@ import {
 	jobListingOrderSettingsSchema,
 } from "@workspace/shared/job-listing-orders";
 import { v } from "convex/values";
-import { internalQuery, mutation, type QueryCtx, query } from "../_generated/server";
 import { adminRoles, requireRole } from "../auth/accessRights";
+import { internalQuery, mutation, type QueryCtx, query } from "../functions";
 import { parseOrThrow } from "../lib/validators";
 import { orderSettingsFields } from "./schema";
 

@@ -1,7 +1,8 @@
 import { HOUR_MS } from "@workspace/shared/time";
 import type { Doc, Id } from "../_generated/dataModel";
-import { internalMutation, type MutationCtx } from "../_generated/server";
 import type { AccessRole } from "../auth/accessRights";
+import { purge, withDeleted } from "../deletions/database";
+import { internalMutation, type MutationCtx } from "../functions";
 import { requireLocal } from "../products/localSeed";
 import { runJob, STALLED_MESSAGE } from "./jobs";
 
@@ -58,19 +59,21 @@ async function insertInternal(
 }
 
 async function clear(ctx: MutationCtx) {
-	const tables = ["memberAccounts", "accessDrift", "accessDriftIgnores", "internals"] as const;
+	const tables = ["memberAccounts", "accessDrift", "accessDriftIgnores"] as const;
 	for (const table of tables) {
 		const rows = await ctx.db.query(table).take(MAX_ROWS);
 		await Promise.all(rows.map((row) => ctx.db.delete(row._id)));
 	}
+	const internals = await withDeleted(ctx).query("internals").take(MAX_ROWS);
+	await Promise.all(internals.map((row) => purge(ctx, row._id)));
 	const users = await ctx.db.query("users").take(MAX_ROWS * 4);
 	const seeded = users.filter((user) => user.externalId?.startsWith("seed-"));
 	for (const user of seeded) {
-		const rights = await ctx.db
+		const rights = await withDeleted(ctx)
 			.query("accessRights")
 			.withIndex("by_userId", (q) => q.eq("userId", user._id))
 			.take(10);
-		await Promise.all(rights.map((row) => ctx.db.delete(row._id)));
+		await Promise.all(rights.map((row) => purge(ctx, row._id)));
 		await ctx.db.delete(user._id);
 	}
 }

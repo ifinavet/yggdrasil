@@ -6,6 +6,7 @@ import { humanReadableFullDateTime } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
+import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { type Preloaded, useMutation, usePreloadedQuery } from "convex/react";
 import { Copy, Mails } from "lucide-react";
 import { usePostHog } from "posthog-js/react";
@@ -25,15 +26,15 @@ export function Registrations({
 	const postHog = usePostHog();
 
 	const deleteRegistration = useMutation(api.events.registrations.mutations.unregister);
+	const undoableDelete = useUndoableDelete();
 	const handleDeleteRegistration = (registrationId: Id<"registrations">) => {
-		return deleteRegistration({
-			id: registrationId,
-		})
+		const name = [...registrations.registered, ...registrations.waitlist].find(
+			({ _id }) => _id === registrationId,
+		)?.userName;
+		return undoableDelete(`${name ?? "Deltakeren"} er meldt av`, () =>
+			deleteRegistration({ id: registrationId }),
+		)
 			.then(({ deletedRegistration }) => {
-				toast.success("Registreringen ble slettet", {
-					description: humanReadableFullDateTime(new Date()),
-				});
-
 				postHog.capture("bifrost-registration_deleted", {
 					...deletedRegistration,
 				});

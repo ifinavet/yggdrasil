@@ -2,7 +2,7 @@ import { EVENT_PLANNING, eventPlanningAt } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
-import { internalMutation, type MutationCtx, type QueryCtx } from "../../_generated/server";
+import { internalMutation, type MutationCtx, type QueryCtx } from "../../functions";
 import { ensurePlanning, planningForEvent } from "./helpers";
 import { notifyPlanning } from "./notifications";
 

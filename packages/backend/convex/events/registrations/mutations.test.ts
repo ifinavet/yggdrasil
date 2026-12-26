@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
 	countRegistrationsForEvent,
 	DAY_IN_MS,
 	emailsWithStatus,
+	endUndoWindow,
 	getRegistrationStatus,
 	givePointsTo,
 	HOUR_IN_MS,
@@ -320,6 +321,10 @@ describe("acceptPendingRegistration", () => {
 });
 
 describe("unregister", () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+
 	it("lets the owner unregister", async () => {
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId);
@@ -383,6 +388,7 @@ describe("unregister", () => {
 		);
 
 		await asUser(t, owner).mutation(mutations.unregister, { id: registrationId });
+		await endUndoWindow(t);
 
 		expect(await getRegistrationStatus(t, firstWaitingId)).toBe("pending");
 		expect(await getRegistrationStatus(t, secondWaitingId)).toBe("waitlist");
@@ -407,6 +413,7 @@ describe("unregister", () => {
 		);
 
 		await asUser(t, leaving).mutation(mutations.unregister, { id: leavingId });
+		await endUndoWindow(t);
 
 		expect(await getRegistrationStatus(t, stayingWaitingId)).toBe("waitlist");
 		expect(await listScheduledRecipients(t, "sendAvailableSeatEmail")).toEqual([]);
@@ -424,13 +431,13 @@ describe("unregister", () => {
 		const waitingId = await insertRegistration(t, eventId, waiting._id, "waitlist", now + 2);
 
 		await asUser(t, leaving).mutation(mutations.unregister, { id: leavingId });
+		await endUndoWindow(t);
 
 		expect(await getRegistrationStatus(t, waitingId)).toBe("waitlist");
 		expect(await listScheduledRecipients(t, "sendAvailableSeatEmail")).toEqual([]);
 	});
 
 	it("gives and emails the owner a point when they leave less than 24 hours before the start", async () => {
-		vi.useFakeTimers();
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId, { eventStart: Date.now() + HOUR_IN_MS });
 		const owner = await insertUser(t, "eier@example.com");
@@ -438,6 +445,7 @@ describe("unregister", () => {
 		const registrationId = await insertRegistration(t, eventId, owner._id, "registered");
 
 		await asUser(t, owner).mutation(mutations.unregister, { id: registrationId });
+		await endUndoWindow(t);
 
 		expect(await totalPointsFor(t, studentId)).toBe(1);
 		expect(await pointEmailsAfterDelay(t)).toEqual(["eier@example.com"]);
@@ -451,6 +459,7 @@ describe("unregister", () => {
 		const registrationId = await insertRegistration(t, eventId, owner._id, "registered");
 
 		await asUser(t, owner).mutation(mutations.unregister, { id: registrationId });
+		await endUndoWindow(t);
 
 		expect(await pointsFor(t, studentId)).toHaveLength(0);
 	});
@@ -465,6 +474,7 @@ describe("unregister", () => {
 		await insertOrganizer(t, eventId, organizer._id);
 
 		await asUser(t, organizer).mutation(mutations.unregister, { id: registrationId });
+		await endUndoWindow(t);
 
 		expect(await pointsFor(t, studentId)).toHaveLength(0);
 	});
@@ -477,6 +487,7 @@ describe("unregister", () => {
 		const registrationId = await insertRegistration(t, eventId, owner._id, "waitlist");
 
 		await asUser(t, owner).mutation(mutations.unregister, { id: registrationId });
+		await endUndoWindow(t);
 
 		expect(await pointsFor(t, studentId)).toHaveLength(0);
 	});
@@ -488,6 +499,7 @@ describe("unregister", () => {
 		const registrationId = await insertRegistration(t, eventId, owner._id, "registered");
 
 		await asUser(t, owner).mutation(mutations.unregister, { id: registrationId });
+		await endUndoWindow(t);
 
 		expect(await getRegistrationStatus(t, registrationId)).toBeNull();
 	});
@@ -883,6 +895,7 @@ describe("updateAttendance", () => {
 
 describe("makeStatusPending via the waitlist promotion path", () => {
 	it("promotes in registration-time order across repeated seat releases", async () => {
+		vi.useFakeTimers();
 		const { t, companyId } = await setup();
 		const now = Date.now();
 		const eventId = await insertEvent(t, companyId, { participationLimit: 2 });
@@ -903,6 +916,7 @@ describe("makeStatusPending via the waitlist promotion path", () => {
 
 		await asUser(t, firstSeated).mutation(mutations.unregister, { id: firstSeatedId });
 		await asUser(t, secondSeated).mutation(mutations.unregister, { id: secondSeatedId });
+		await endUndoWindow(t);
 
 		expect(await emailsWithStatus(t, eventId, "pending")).toEqual([
 			"sen-venter@example.com",
@@ -974,6 +988,7 @@ describe("engagement logging", () => {
 	});
 
 	it("logs an offered change when a freed seat is offered to the next in line", async () => {
+		vi.useFakeTimers();
 		const { t, companyId } = await setup();
 		const now = Date.now();
 		const eventId = await insertEvent(t, companyId, { participationLimit: 1 });
@@ -983,6 +998,7 @@ describe("engagement logging", () => {
 		await insertRegistration(t, eventId, waiting._id, "waitlist", now + 1);
 
 		await asUser(t, owner).mutation(mutations.unregister, { id: registrationId });
+		await endUndoWindow(t);
 
 		const log = await registrationLogFor(t, eventId);
 		expect(log).toEqual(
@@ -997,6 +1013,7 @@ describe("engagement logging", () => {
 	});
 
 	it("logs a cleared change when a waitlisted registrant's user no longer exists", async () => {
+		vi.useFakeTimers();
 		const { t, companyId } = await setup();
 		const now = Date.now();
 		const eventId = await insertEvent(t, companyId, { participationLimit: 1 });
@@ -1007,6 +1024,7 @@ describe("engagement logging", () => {
 		await t.run((ctx) => ctx.db.delete(ghost._id));
 
 		await asUser(t, owner).mutation(mutations.unregister, { id: registrationId });
+		await endUndoWindow(t);
 
 		const log = await registrationLogFor(t, eventId);
 		expect(log).toEqual(

@@ -63,6 +63,9 @@ catalogs:
     date-fns:
       specifier: 4.4.0
       version: 4.4.0
+    jsdom:
+      specifier: 31.3.0
+      version: 31.3.0
     lucide-react:
       specifier: 1.95.0
       version: 1.95.0
@@ -257,6 +260,9 @@ importers:
       '@workspace/typescript-config':
         specifier: workspace:*
         version: link:../../packages/typescript-config
+      jsdom:
+        specifier: 'catalog:'
+        version: 31.3.0(@noble/hashes@2.4.0)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -334,7 +340,7 @@ importers:
         specifier: workspace:*
         version: link:../../packages/typescript-config
       jsdom:
-        specifier: 31.3.0
+        specifier: 'catalog:'
         version: 31.3.0(@noble/hashes@2.4.0)
       typescript:
         specifier: 'catalog:'
@@ -680,6 +686,9 @@ importers:
       '@tiptap/starter-kit':
         specifier: 'catalog:'
         version: 3.35.2
+      '@workspace/backend':
+        specifier: workspace:*
+        version: link:../backend
       '@workspace/shared':
         specifier: workspace:*
         version: link:../shared
@@ -692,6 +701,9 @@ importers:
       cmdk:
         specifier: 'catalog:'
         version: 1.1.1(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      convex:
+        specifier: 'catalog:'
+        version: 1.52.0(@clerk/clerk-react@5.61.9(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@clerk/react@6.22.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(bufferutil@4.1.0)(react@19.3.1)(utf-8-validate@6.0.6)
       date-fns:
         specifier: 'catalog:'
         version: 4.4.0

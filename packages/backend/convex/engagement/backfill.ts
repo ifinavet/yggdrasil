@@ -1,5 +1,5 @@
-import { mutation, query } from "../_generated/server";
 import { internalRoles, requireRole } from "../auth/accessRights";
+import { mutation, query } from "../functions";
 
 export const pending = query({
 	args: {},

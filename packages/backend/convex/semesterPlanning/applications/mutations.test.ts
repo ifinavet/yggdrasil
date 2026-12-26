@@ -14,6 +14,7 @@ import {
 	insertSemester,
 	insertUser,
 	refusalMessageFrom,
+	runLive,
 	seededProductId,
 	setup,
 	type TestBackend,
@@ -73,14 +74,14 @@ describe("assignDate", () => {
 			applicationId,
 			date: "2027-02-09",
 		});
-		expect(ticked).toEqual({ outsideAvailable: false });
+		expect(ticked).toEqual({ outsideAvailable: false, deletion: null });
 		expect((await applicationById(t, applicationId)).assignedDate).toBe("2027-02-09");
 
 		const unticked = await editor.mutation(mutations.assignDate, {
 			applicationId,
 			date: "2027-02-11",
 		});
-		expect(unticked).toEqual({ outsideAvailable: true });
+		expect(unticked).toEqual({ outsideAvailable: true, deletion: null });
 
 		const history = await activityFor(t, applicationId);
 		expect(history.map((row) => [row.type, row.date, row.actorUserId])).toEqual([
@@ -348,7 +349,7 @@ describe("reject, withdraw and reopen", () => {
 
 		await editor.mutation(mutations.withdraw, { applicationId: withDraft });
 
-		expect(await t.run((ctx) => ctx.db.get(draft))).toBeNull();
+		expect(await runLive(t, (ctx) => ctx.db.get(draft))).toBeNull();
 		expect((await applicationById(t, withDraft)).eventId).toBeUndefined();
 
 		const published = await insertEvent(t, companyId);
@@ -694,9 +695,9 @@ describe("remove", () => {
 
 		await editor.mutation(mutations.remove, { applicationId });
 
-		expect(await t.run((ctx) => ctx.db.get(applicationId))).toBeNull();
-		expect(await t.run((ctx) => ctx.db.get(offerId))).toBeNull();
-		expect(await t.run((ctx) => ctx.db.get(invoiceId))).toBeNull();
+		expect(await runLive(t, (ctx) => ctx.db.get(applicationId))).toBeNull();
+		expect(await runLive(t, (ctx) => ctx.db.get(offerId))).toBeNull();
+		expect(await runLive(t, (ctx) => ctx.db.get(invoiceId))).toBeNull();
 		expect(await activityFor(t, applicationId)).toEqual([]);
 	});
 

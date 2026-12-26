@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
-import { mutation } from "../_generated/server";
 import { adminRoles, requireRole } from "../auth/accessRights";
+import { mutation } from "../functions";
 import {
 	diffProduct,
 	getProductOrThrow,

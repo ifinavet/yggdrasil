@@ -7,7 +7,7 @@ import {
 import { formatOsloDate } from "@workspace/shared/time";
 import { v } from "convex/values";
 import type { Doc } from "../../_generated/dataModel";
-import { internalMutation, internalQuery } from "../../_generated/server";
+import { internalMutation, internalQuery } from "../../functions";
 import { bifrostOrigin } from "../../lib/origins";
 import { findProduct } from "../../products/helpers";
 

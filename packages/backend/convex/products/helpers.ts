@@ -1,7 +1,7 @@
 import { productInputSchema, type ValidProductInput } from "@workspace/shared/products";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../functions";
 import type { ProductFieldChange } from "./schema";
 
 export const MAX_PRODUCTS = 100;

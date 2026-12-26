@@ -1,6 +1,6 @@
 import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import { type MutationCtx, mutation, type QueryCtx, query } from "../_generated/server";
+import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
 import { accountForEmail } from "../iam/accounts";
 import { getCurrentUser, getCurrentUserOrThrow } from "./currentUser";
 
@@ -216,24 +216,24 @@ export async function assignAccessRole(
 }
 
 /**
- * Removes the access role assigned to a user, without checking the caller.
+ * Finds the access right to remove from a user, without checking the caller.
  *
  * @param {MutationCtx} ctx - The Convex mutation context.
  * @param {Id<"users">} userId - The id of the user whose role should be removed.
  *
- * @returns {Promise<void>} - Resolves when the role has been removed.
+ * @throws - An error if the user is the last super-admin.
+ * @returns {Promise<Doc<"accessRights"> | null>} - The access right, or null when there is none.
  */
-export async function revokeAccessRole(ctx: MutationCtx, userId: Id<"users">): Promise<void> {
+export async function findRevocableAccessRight(
+	ctx: MutationCtx,
+	userId: Id<"users">,
+): Promise<Doc<"accessRights"> | null> {
 	await requireRemainingSuperAdmin(ctx, userId, null);
 
-	const usersRights = await ctx.db
+	return await ctx.db
 		.query("accessRights")
 		.withIndex("by_userId", (q) => q.eq("userId", userId))
 		.first();
-
-	if (usersRights) {
-		await ctx.db.delete(usersRights._id);
-	}
 }
 
 /**

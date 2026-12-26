@@ -1,7 +1,7 @@
 "use node";
 
 import { internal } from "../../_generated/api";
-import { internalAction } from "../../_generated/server";
+import { internalAction } from "../../functions";
 import { feedbackEmailContent } from "./content";
 import { deliveryArgs } from "./messages";
 

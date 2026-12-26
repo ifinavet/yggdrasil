@@ -1,7 +1,7 @@
 import { DEFAULT_VAT_RATE, kronerToOre, type ProductCategory } from "@workspace/shared/products";
 import type { WithoutSystemFields } from "convex/server";
 import type { Doc } from "../_generated/dataModel";
-import type { MutationCtx } from "../_generated/server";
+import type { MutationCtx } from "../functions";
 import { diffProduct, recordChange } from "./helpers";
 
 export const SEED_PRODUCT_NAMES = {

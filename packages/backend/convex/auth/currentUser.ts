@@ -1,5 +1,5 @@
 import { ConvexError } from "convex/values";
-import type { MutationCtx, QueryCtx } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../functions";
 import { isLocalDevelopment, localIdentity } from "./local";
 
 type AuthCtx = QueryCtx | MutationCtx;

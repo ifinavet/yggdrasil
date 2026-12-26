@@ -8,8 +8,8 @@ import {
 } from "@workspace/shared/insight";
 import { DAY_MS } from "@workspace/shared/time";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { QueryCtx } from "../_generated/server";
 import { showedUp } from "../events/registrations/helpers";
+import type { QueryCtx } from "../functions";
 import { type registrationHistory, registrationsAt } from "./history";
 
 const REMINDER_SCAN = 20;

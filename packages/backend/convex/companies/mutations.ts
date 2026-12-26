@@ -5,8 +5,9 @@ import { ConvexError, v } from "convex/values";
 import { paginator } from "convex-helpers/server/pagination";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
-import { internalMutation, type MutationCtx, mutation } from "../_generated/server";
 import { adminRoles, requireRole } from "../auth/accessRights";
+import { softDelete } from "../deletions/softDelete";
+import { internalMutation, type MutationCtx, mutation } from "../functions";
 import { bifrostOrigin } from "../lib/origins";
 import schema from "../schema";
 import { syncEventInvoice } from "../semesterPlanning/events";
@@ -241,20 +242,25 @@ export const updateMainSponsor = mutation({
 });
 
 /**
- * Deletes a company by id.
+ * Soft deletes a company by id.
  *
  * @param {Id<"companies">} id - The id of the company to delete.
  *
- * @throws - An error if the mutation is tried to be called without the user being authenticated.
- * @returns {null} - Returns null when the company is deleted successfully.
+ * @throws - An error if the caller is not an admin, or the company does not exist.
+ * @returns {DeletionReceipt} - What the client needs to undo the deletion.
  */
 export const remove = mutation({
 	args: {
 		id: v.id("companies"),
 	},
 	handler: async (ctx, { id }) => {
-		await requireRole(ctx, adminRoles);
-
-		await ctx.db.delete(id);
+		const user = await requireRole(ctx, adminRoles);
+		const company = await ctx.db.get(id);
+		if (!company) throw new ConvexError("Fant ikke bedriften.");
+		return await softDelete(ctx, {
+			kind: "company",
+			actor: user._id,
+			rows: { companies: [company] },
+		});
 	},
 });

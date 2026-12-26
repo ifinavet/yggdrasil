@@ -1,7 +1,7 @@
 import { degreeKey } from "@workspace/shared/constants";
 import { toBase64 } from "@workspace/shared/utils";
 import type { Id } from "../../_generated/dataModel";
-import type { QueryCtx } from "../../_generated/server";
+import type { QueryCtx } from "../../functions";
 import { studentForUser } from "../../users/students/helper";
 
 // Shared by the event dashboard and report snapshot so both count the same registered students.

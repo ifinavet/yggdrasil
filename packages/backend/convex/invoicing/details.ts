@@ -1,8 +1,8 @@
 import { DEFAULT_VAT_RATE } from "@workspace/shared/products";
 import { osloToday } from "@workspace/shared/time";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { QueryCtx } from "../_generated/server";
 import { sponsorStatus } from "../companies/sponsorship";
+import type { QueryCtx } from "../functions";
 import { findProduct } from "../products/helpers";
 import type { InvoiceDetails } from "./schema";
 

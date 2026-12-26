@@ -1,7 +1,7 @@
 import { isEventProduct, type ProductCategory } from "@workspace/shared/products";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { MutationCtx } from "../_generated/server";
+import type { MutationCtx } from "../functions";
 import { MAX_PRODUCTS } from "./helpers";
 import type { ProductSnapshot } from "./schema";
 

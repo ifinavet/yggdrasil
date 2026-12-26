@@ -52,8 +52,8 @@ test("organization groups appear in the applicant form and referenced groups sta
 	).toContainText(groupName);
 
 	await page.goto(`${bifrostUrl}/organization`);
-	const createdGroup = page.getByRole("listitem").filter({ hasText: groupName });
-	await createdGroup.getByRole("button", { name: `Slett ${groupName}` }).click();
+	const deleteCreatedGroup = page.getByRole("button", { name: `Slett ${groupName}` });
+	await deleteCreatedGroup.click();
 	await page.getByRole("alertdialog").getByRole("button", { name: "Slett arbeidsgruppe" }).click();
-	await expect(createdGroup).toHaveCount(0);
+	await expect(deleteCreatedGroup).toHaveCount(0);
 });

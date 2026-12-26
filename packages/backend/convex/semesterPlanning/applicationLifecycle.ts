@@ -6,7 +6,7 @@ import {
 import { isIsoDate } from "@workspace/shared/time";
 import { ConvexError, type Infer } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../functions";
 import { requireSemesterPlanner } from "./access";
 import { canTransition, isActiveApplicationStatus, isUnsettledApplicationStatus } from "./rules";
 import type { activityActor, applicationActivityType } from "./schema";
@@ -17,7 +17,7 @@ export type Actor =
 	| { type: "internal"; userId: Id<"users"> }
 	| { type: Exclude<Infer<typeof activityActor>, "internal"> };
 
-type InternalActor = Extract<Actor, { type: "internal" }>;
+export type InternalActor = Extract<Actor, { type: "internal" }>;
 
 /**
  * Requires the caller to be an editor, and returns them as the actor for the history.
@@ -106,6 +106,19 @@ export async function transitionApplicationStatus(
 		toStatus: to,
 		...(options.offerId ? { offerId: options.offerId } : {}),
 		...(options.comment ? { comment: options.comment } : {}),
+	});
+}
+
+export async function reinstateConfirmation(
+	ctx: MutationCtx,
+	application: Doc<"companyApplications">,
+	actor: Actor,
+	booking: { assignedDate: string; eventId: Id<"events"> },
+): Promise<void> {
+	await ctx.db.patch(application._id, { ...booking, status: "confirmed" });
+	await logApplicationActivity(ctx, application._id, "status_changed", actor, {
+		fromStatus: application.status,
+		toStatus: "confirmed",
 	});
 }
 
