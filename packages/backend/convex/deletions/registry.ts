@@ -1,29 +1,17 @@
 import { ConvexError } from "convex/values";
-import type { Doc, Id } from "../_generated/dataModel";
 import { adminRoles, internalRoles, requireRole } from "../auth/accessRights";
+import { ATTENDANCE_POINTS } from "../events/registrations/mutations";
+import { registrationRules } from "../events/registrations/undo";
 import type { MutationCtx } from "../functions";
-import { withDeleted } from "./database";
-import type { DeletionKind, GuardedTable } from "./tables";
-
-type Deletion = Doc<"deletions">;
-
-type KindRules = {
-	requireRightToUndo: (ctx: MutationCtx, deletion: Deletion) => Promise<unknown>;
-	requireRestorable?: (ctx: MutationCtx, deletion: Deletion) => Promise<void>;
-	afterRestore?: (ctx: MutationCtx, deletion: Deletion) => Promise<void>;
-	consequences?: (ctx: MutationCtx, deletion: Deletion) => Promise<void>;
-	restoredFields?: Record<string, undefined>;
-};
-
-async function deletedRows<Table extends GuardedTable>(
-	ctx: MutationCtx,
-	deletion: Deletion,
-	table: Table,
-): Promise<Doc<Table>[]> {
-	const ids = deletion.rows.filter((row) => row.table === table).map((row) => row.id as Id<Table>);
-	const rows = await Promise.all(ids.map((id) => withDeleted(ctx).get(id)));
-	return rows.filter((row) => row !== null);
-}
+import {
+	companyApplicationRules,
+	draftEventRules,
+	planEventRules,
+	semesterRules,
+} from "../semesterPlanning/undo";
+import { internalGroupRules, internalMemberRules } from "../users/organization/undo";
+import { type Deletion, deletedRows, type KindRules, requireDeletedRow } from "./rules";
+import type { DeletionKind } from "./tables";
 
 async function requireOneMainSponsor(ctx: MutationCtx, deletion: Deletion) {
 	const [company] = await deletedRows(ctx, deletion, "companies");
@@ -46,13 +34,44 @@ async function requireListingCompany(ctx: MutationCtx, deletion: Deletion) {
 	}
 }
 
+async function requirePointStillDeserved(ctx: MutationCtx, deletion: Deletion) {
+	const { registrationId, severity } = await requireDeletedRow(ctx, deletion, "points");
+	if (!registrationId) return;
+	const newPoint = await ctx.db
+		.query("points")
+		.withIndex("by_registrationId_removedAt", (q) =>
+			q.eq("registrationId", registrationId).eq("removedAt", undefined),
+		)
+		.first();
+	if (newPoint) {
+		throw new ConvexError("Studenten har fått en ny prikk for det samme arrangementet.");
+	}
+	const registration = await ctx.db.get(registrationId);
+	const attendance = registration?.attendanceStatus;
+	if (registration && (!attendance || ATTENDANCE_POINTS[attendance] !== severity)) {
+		throw new ConvexError("Oppmøtet er rettet i mellomtiden, så prikken gjelder ikke lenger.");
+	}
+}
+
 export const DELETION_RULES: Record<DeletionKind, KindRules> = {
 	company: {
 		requireRightToUndo: (ctx) => requireRole(ctx, adminRoles),
 		requireRestorable: requireOneMainSponsor,
 	},
+	companyApplication: companyApplicationRules,
+	draftEvent: draftEventRules,
+	internalGroup: internalGroupRules,
+	internalMember: internalMemberRules,
 	jobListing: {
 		requireRightToUndo: (ctx) => requireRole(ctx, internalRoles),
 		requireRestorable: requireListingCompany,
 	},
+	planEvent: planEventRules,
+	point: {
+		requireRightToUndo: (ctx) => requireRole(ctx, adminRoles),
+		requireRestorable: requirePointStillDeserved,
+		restoredFields: { removedAt: undefined, removedBy: undefined, removalReason: undefined },
+	},
+	registration: registrationRules,
+	semester: semesterRules,
 };

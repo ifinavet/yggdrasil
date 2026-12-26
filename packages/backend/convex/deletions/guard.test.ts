@@ -9,15 +9,13 @@ const sources: Record<string, string> = import.meta.glob(
 
 const HARD_DELETES: Record<string, string> = {
 	"admissions/lifecycle.ts": "privacy: applications are erased when a period ends",
-	"auth/accessRights.ts": "access rights must be gone at once",
 	"deletions/database.ts": "implements purge()",
 	"engagement/curves.ts": "derived",
 	"engagement/forecastSeed.ts": "local seed",
 	"engagement/stats.ts": "derived",
-	"events/helper.ts": "organizers replaced by an edit",
+	"events/registrations/undo.ts": "the log entry of an unregistration that was undone",
 	"events/reminders/mutations.ts": "an emptied text field",
 	"events/slack/state.ts": "technical Slack state",
-	"events/waitlist/mutations.ts": "waitlist cleared by a cron on the event day",
 	"feedback/reports/build.ts": "privacy: feedback retention",
 	"iam/internal.ts": "derived",
 	"iam/localSeed.ts": "local seed",
@@ -29,19 +27,15 @@ const HARD_DELETES: Record<string, string> = {
 	"users/guides/mutations.ts": "technical guide state",
 };
 
-const NOT_UNDOABLE_YET = [
-	"events/registrations/mutations.ts",
-	"semesterPlanning/applications/confirmation.ts",
-	"semesterPlanning/applications/mutations.ts",
-	"semesterPlanning/events.ts",
-	"semesterPlanning/planEvents/mutations.ts",
-	"semesterPlanning/semesters/mutations.ts",
-	"users/organization/groups.ts",
-	"users/organization/mutations.ts",
-];
-
 const PURGES: Record<string, string> = {
+	"events/helper.ts": "organizers replaced by an edit",
+	"events/registrations/mutations.ts": "waitlist rows of deleted users",
+	"events/waitlist/mutations.ts": "waitlist cleared by a cron on the event day",
+	"iam/localSeed.ts": "local seed",
 	"jobListings/mutations.ts": "contacts replaced by an edit",
+	"semesterPlanning/applications/confirmation.ts":
+		"privacy: applications with an email address nobody confirmed",
+	"semesterPlanning/semesters/mutations.ts": "dates replaced by an edit",
 	"users/clerk/mutations.ts": "privacy: account deletion",
 };
 
@@ -57,10 +51,15 @@ function filesMatching(pattern: RegExp) {
 }
 
 describe("nobody can delete for good by accident", () => {
+	it("has no stale entries on the lists of allowed deletes", () => {
+		const hard = filesMatching(/\bdb\s*\.\s*delete\(/);
+		const purging = filesMatching(/\bpurge\(/);
+		expect(Object.keys(HARD_DELETES).filter((path) => !hard.includes(path))).toEqual([]);
+		expect(Object.keys(PURGES).filter((path) => !purging.includes(path))).toEqual([]);
+	});
+
 	it("keeps every ctx.db.delete on the list of allowed hard deletes", () => {
-		const unlisted = filesMatching(/\bdb\s*\.\s*delete\(/).filter(
-			(path) => !HARD_DELETES[path] && !NOT_UNDOABLE_YET.includes(path),
-		);
+		const unlisted = filesMatching(/\bdb\s*\.\s*delete\(/).filter((path) => !HARD_DELETES[path]);
 		expect(
 			unlisted,
 			"Use softDelete() from deletions/softDelete.ts so the user can undo it. Privacy and housekeeping go on HARD_DELETES with a reason.",

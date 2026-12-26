@@ -1,5 +1,10 @@
+"use client";
+
 import { Button } from "@workspace/ui/components/button";
 import { Card } from "@workspace/ui/components/card";
+import { useEffect, useRef } from "react";
+
+const HEIGHT_VARIABLE = "--consent-banner-height";
 
 /**
  * The cookie consent card shown at the bottom of Midgard and Hugin until the visitor answers.
@@ -9,8 +14,25 @@ export function ConsentBanner({
 	onAccept,
 	onDecline,
 }: Readonly<{ onAccept: () => void; onDecline: () => void }>) {
+	const banner = useRef<HTMLElement>(null);
+
+	useEffect(() => {
+		const element = banner.current;
+		if (!element) return;
+		const { style } = document.documentElement;
+		const observer = new ResizeObserver(() =>
+			style.setProperty(HEIGHT_VARIABLE, `${element.offsetHeight}px`),
+		);
+		observer.observe(element);
+		return () => {
+			observer.disconnect();
+			style.removeProperty(HEIGHT_VARIABLE);
+		};
+	}, []);
+
 	return (
 		<section
+			ref={banner}
 			aria-labelledby="consent-banner-title"
 			className="fixed right-0 bottom-0 left-0 z-50 px-2 pb-[max(8px,env(safe-area-inset-bottom))] md:px-6 md:pb-6"
 		>

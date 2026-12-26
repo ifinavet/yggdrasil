@@ -5,6 +5,7 @@ import {
 	DAY_IN_MS,
 	grantRole,
 	insertUser,
+	present,
 	refusalMessageFrom,
 	setup,
 	type TestBackend,
@@ -107,6 +108,22 @@ describe("deleting a job listing", () => {
 		expect(
 			jobs.filter((job) => job.name.includes("runConsequences")).map((job) => job.state.kind),
 		).toEqual(["canceled"]);
+	});
+
+	it("puts the job off when it starts before the window has passed", async () => {
+		const { t, listingId, admin } = await world();
+		const { deletionId, undoUntil } = await admin.mutation(listings.mutations.remove, {
+			id: listingId,
+		});
+		vi.setSystemTime(undoUntil - 100);
+
+		await t.mutation(internal.deletions.mutations.runConsequences, { deletionId });
+
+		const { consequencesJob } = present(await deletionById(t, deletionId));
+		const job = await t.run((ctx) => ctx.db.system.get(present(consequencesJob)));
+		expect(job).toMatchObject({ scheduledTime: undoUntil, state: { kind: "pending" } });
+		await admin.mutation(undo, { deletionId });
+		expect(await admin.query(listings.queries.getAll, {})).toHaveLength(1);
 	});
 
 	it("lets anyone who may delete listings undo it, but nobody else", async () => {

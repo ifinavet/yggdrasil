@@ -11,6 +11,7 @@ import { usePostHog } from "posthog-js/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DataTable } from "@/components/common/tables/table";
+import { useUndoableDelete } from "@/hooks/use-undoable-delete";
 import { GuideHint } from "../guide";
 import { AccessList } from "./access/access-list";
 import type { OnboardingPrefill } from "./access/access-status";
@@ -34,13 +35,14 @@ export default function Internals({
 	const postHog = usePostHog();
 
 	const deleteInternal = useMutation(api.users.organization.mutations.removeInternal);
-	const deleteInternalAction = (internalsId: Id<"internals">) =>
-		deleteInternal({ id: internalsId })
+	const undoableDelete = useUndoableDelete();
+	const deleteInternalAction = (internalsId: Id<"internals">) => {
+		const name = internals.find(({ _id }) => _id === internalsId)?.fullName ?? "Personen";
+		return undoableDelete(
+			`${name} er fjernet. Google-kontoen suspenderes. Husk å deaktivere Slack-kontoen.`,
+			() => deleteInternal({ id: internalsId }),
+		)
 			.then(() => {
-				toast("Personen er fjernet", {
-					description: "Google-kontoen suspenderes. Husk å deaktivere Slack-kontoen.",
-				});
-
 				postHog.capture("delete-internal-member", {
 					internalId: internalsId,
 				});
@@ -54,6 +56,7 @@ export default function Internals({
 					internalId: internalsId,
 				});
 			});
+	};
 
 	const updateGroup = useMutation(api.users.organization.mutations.updateInternal);
 	const updateGroupAction = (internalsId: Id<"internals">, group: string) =>

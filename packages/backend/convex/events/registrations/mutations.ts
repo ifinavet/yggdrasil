@@ -5,6 +5,8 @@ import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { getCurrentUserOrThrow } from "../../auth/currentUser";
 import { isLocalDevelopment } from "../../auth/local";
+import { purge } from "../../deletions/database";
+import { softDelete } from "../../deletions/softDelete";
 import { markAttendance } from "../../engagement/attendance";
 import { logRegistrationChange, refreshTouched, type TouchedEvents } from "../../engagement/log";
 import { patchAttendanceStats } from "../../engagement/stats";
@@ -19,6 +21,7 @@ import {
 	validateRegistrationTime,
 } from "../helper";
 import { sendEventEmail, senderFor } from "../planning/helpers";
+import { countHeldSeats, countTakenSeats } from "./seats";
 
 /**
  * Accepts a pending registration for the current user.
@@ -80,7 +83,7 @@ export const acceptPendingRegistration = mutation({
 	},
 });
 
-const ATTENDANCE_POINTS = { confirmed: 0, late: 1, no_show: 2 } as const;
+export const ATTENDANCE_POINTS = { confirmed: 0, late: 1, no_show: 2 } as const;
 
 function attendancePointsReason(status: "late" | "no_show", eventTitle: string | undefined) {
 	return status === "late"
@@ -246,14 +249,15 @@ export const register = mutation({
 		validateRegistrationTime(event);
 		await assertCanRegister(ctx, user);
 
-		const registrationCount = registrations.filter(
+		const occupied = registrations.filter(
 			(reg) => reg.status === "registered" || reg.status === "pending",
 		).length;
+		const takenSeats = occupied + (await countHeldSeats(ctx, eventId, user._id));
 
 		const hasWaitlist = registrations.some((registration) => registration.status === "waitlist");
 
 		const status =
-			registrationCount < event.participationLimit && !hasWaitlist ? "registered" : "waitlist";
+			takenSeats < event.participationLimit && !hasWaitlist ? "registered" : "waitlist";
 
 		await ctx.db.insert("registrations", {
 			eventId,
@@ -306,7 +310,7 @@ export const updateNote = mutation({
 });
 
 /**
- * Unregisters the current user from an event and advances the waitlist when needed.
+ * Unregisters a user from an event. The seat is held until the undo window ends.
  *
  * @param {Id<"registrations">} id - The id of the registration to remove.
  *
@@ -341,32 +345,19 @@ export const unregister = mutation({
 			);
 		}
 
-		await ctx.db.delete(id);
+		const receipt = await softDelete(ctx, {
+			kind: "registration",
+			actor: currentUser._id,
+			rows: { registrations: [registration] },
+		});
 		await logRegistrationChange(ctx, registration, "unregistered");
 
-		const returnData = {
+		return {
+			...receipt,
 			deletedRegistration: registration,
 			event: event,
 			person: currentUser,
 		};
-
-		if (registration.status === "waitlist") return returnData;
-
-		await fillOpenSeats(ctx, event);
-
-		if (isOwner && event.eventStart - Date.now() < DAY_MS && registration.status === "registered") {
-			const student = await studentForUser(ctx, registration.userId);
-
-			if (student) {
-				await givePoints(ctx, {
-					studentId: student._id,
-					severity: 1,
-					reason: `Avregistrering fra arrangementet ${event.title} mindre enn 24 timer før start.`,
-				});
-			}
-		}
-
-		return returnData;
 	},
 });
 
@@ -394,9 +385,7 @@ export const makeStatusPending = async (
 		);
 	}
 
-	const registeredCount = await countRegistrationsWithStatus(ctx, event._id, "registered");
-	const pendingCount = await countRegistrationsWithStatus(ctx, event._id, "pending");
-	if (registeredCount + pendingCount >= event.participationLimit) return;
+	if ((await countTakenSeats(ctx, event._id)) >= event.participationLimit) return;
 
 	await ctx.db.patch(registrationToMakePending._id, {
 		status: "pending",
@@ -432,9 +421,7 @@ export const fillOpenSeats = async (
 };
 
 const offerOpenSeats = async (ctx: MutationCtx, event: Doc<"events">, touched: TouchedEvents) => {
-	const registeredCount = await countRegistrationsWithStatus(ctx, event._id, "registered");
-	const pendingCount = await countRegistrationsWithStatus(ctx, event._id, "pending");
-	let openSeats = event.participationLimit - registeredCount - pendingCount;
+	let openSeats = event.participationLimit - (await countTakenSeats(ctx, event._id));
 	if (openSeats <= 0) return;
 
 	const waitlist = await ctx.db
@@ -450,7 +437,7 @@ const offerOpenSeats = async (ctx: MutationCtx, event: Doc<"events">, touched: T
 
 		const user = await ctx.db.get(registration.userId);
 		if (!user || user.deleted) {
-			await ctx.db.delete(registration._id);
+			await purge(ctx, registration._id);
 			await logRegistrationChange(ctx, registration, "cleared", undefined, touched);
 			continue;
 		}

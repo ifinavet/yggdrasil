@@ -289,6 +289,23 @@ describe("clearWaitlistAndPending", () => {
 		expect(await listScheduledRecipients(t, "sendFreeForAll")).toEqual([]);
 	});
 
+	it("keeps the waitlist when more people have a seat than the event allows", async () => {
+		const { t, companyId } = await setup();
+		const now = Date.now();
+		const eventId = await insertEvent(t, companyId, { participationLimit: 1, eventStart: now });
+		for (const email of ["en@example.com", "to@example.com"]) {
+			const seated = await insertUser(t, email);
+			await insertRegistration(t, eventId, seated._id, "registered", now);
+		}
+		const waitingUser = await insertUser(t, "venter@example.com");
+		const waitingId = await insertRegistration(t, eventId, waitingUser._id, "waitlist", now + 1);
+
+		await t.mutation(waitlistMutations.clearWaitlistAndPending, {});
+
+		expect(await getRegistrationStatus(t, waitingId)).toBe("waitlist");
+		expect(await listScheduledRecipients(t, "sendFreeForAll")).toEqual([]);
+	});
+
 	it("leaves an event on another day alone", async () => {
 		const { t, companyId } = await setup();
 		const now = Date.now();

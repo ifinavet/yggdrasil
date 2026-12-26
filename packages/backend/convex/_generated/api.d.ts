@@ -36,6 +36,7 @@ import type * as deletions_database from "../deletions/database.js";
 import type * as deletions_fields from "../deletions/fields.js";
 import type * as deletions_mutations from "../deletions/mutations.js";
 import type * as deletions_registry from "../deletions/registry.js";
+import type * as deletions_rules from "../deletions/rules.js";
 import type * as deletions_softDelete from "../deletions/softDelete.js";
 import type * as deletions_tables from "../deletions/tables.js";
 import type * as emailAnalytics_capture from "../emailAnalytics/capture.js";
@@ -71,7 +72,9 @@ import type * as events_queries from "../events/queries.js";
 import type * as events_registrations_helpers from "../events/registrations/helpers.js";
 import type * as events_registrations_mutations from "../events/registrations/mutations.js";
 import type * as events_registrations_queries from "../events/registrations/queries.js";
+import type * as events_registrations_seats from "../events/registrations/seats.js";
 import type * as events_registrations_statistics from "../events/registrations/statistics.js";
+import type * as events_registrations_undo from "../events/registrations/undo.js";
 import type * as events_reminders_delivery from "../events/reminders/delivery.js";
 import type * as events_reminders_emails from "../events/reminders/emails.js";
 import type * as events_reminders_mutations from "../events/reminders/mutations.js";
@@ -198,6 +201,7 @@ import type * as semesterPlanning_semesters_helper from "../semesterPlanning/sem
 import type * as semesterPlanning_semesters_mutations from "../semesterPlanning/semesters/mutations.js";
 import type * as semesterPlanning_semesters_queries from "../semesterPlanning/semesters/queries.js";
 import type * as semesterPlanning_semesters_studentSnapshots from "../semesterPlanning/semesters/studentSnapshots.js";
+import type * as semesterPlanning_undo from "../semesterPlanning/undo.js";
 import type * as users_clerk_http from "../users/clerk/http.js";
 import type * as users_clerk_mutations from "../users/clerk/mutations.js";
 import type * as users_guides_mutations from "../users/guides/mutations.js";
@@ -206,6 +210,7 @@ import type * as users_organization_groups from "../users/organization/groups.js
 import type * as users_organization_helper from "../users/organization/helper.js";
 import type * as users_organization_mutations from "../users/organization/mutations.js";
 import type * as users_organization_queries from "../users/organization/queries.js";
+import type * as users_organization_undo from "../users/organization/undo.js";
 import type * as users_students_helper from "../users/students/helper.js";
 import type * as users_students_mutations from "../users/students/mutations.js";
 import type * as users_students_queries from "../users/students/queries.js";
@@ -245,6 +250,7 @@ declare const fullApi: ApiFromModules<{
   "deletions/fields": typeof deletions_fields;
   "deletions/mutations": typeof deletions_mutations;
   "deletions/registry": typeof deletions_registry;
+  "deletions/rules": typeof deletions_rules;
   "deletions/softDelete": typeof deletions_softDelete;
   "deletions/tables": typeof deletions_tables;
   "emailAnalytics/capture": typeof emailAnalytics_capture;
@@ -280,7 +286,9 @@ declare const fullApi: ApiFromModules<{
   "events/registrations/helpers": typeof events_registrations_helpers;
   "events/registrations/mutations": typeof events_registrations_mutations;
   "events/registrations/queries": typeof events_registrations_queries;
+  "events/registrations/seats": typeof events_registrations_seats;
   "events/registrations/statistics": typeof events_registrations_statistics;
+  "events/registrations/undo": typeof events_registrations_undo;
   "events/reminders/delivery": typeof events_reminders_delivery;
   "events/reminders/emails": typeof events_reminders_emails;
   "events/reminders/mutations": typeof events_reminders_mutations;
@@ -407,6 +415,7 @@ declare const fullApi: ApiFromModules<{
   "semesterPlanning/semesters/mutations": typeof semesterPlanning_semesters_mutations;
   "semesterPlanning/semesters/queries": typeof semesterPlanning_semesters_queries;
   "semesterPlanning/semesters/studentSnapshots": typeof semesterPlanning_semesters_studentSnapshots;
+  "semesterPlanning/undo": typeof semesterPlanning_undo;
   "users/clerk/http": typeof users_clerk_http;
   "users/clerk/mutations": typeof users_clerk_mutations;
   "users/guides/mutations": typeof users_guides_mutations;
@@ -415,6 +424,7 @@ declare const fullApi: ApiFromModules<{
   "users/organization/helper": typeof users_organization_helper;
   "users/organization/mutations": typeof users_organization_mutations;
   "users/organization/queries": typeof users_organization_queries;
+  "users/organization/undo": typeof users_organization_undo;
   "users/students/helper": typeof users_students_helper;
   "users/students/mutations": typeof users_students_mutations;
   "users/students/queries": typeof users_students_queries;

@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import {
 	asUser,
+	endUndoWindow,
+	getRegistrationStatus,
 	grantRole,
 	insertEvent,
 	insertFoodItem,
+	insertRegistration,
 	insertUser,
 	setup,
 } from "../../test/fixtures";
@@ -200,6 +203,34 @@ describe("events.mutations.update", () => {
 
 		expect((await t.run((ctx) => ctx.db.get(plain)))?.formId).toBeUndefined();
 		expect((await t.run((ctx) => ctx.db.get(legacy)))?.formId).toBe("legacy-form");
+	});
+
+	it("offers no new seat while someone who left can still take theirs back", async () => {
+		vi.useFakeTimers();
+		const { t, companyId, foodItem, client } = await fixture();
+		const eventId = await insertEvent(t, companyId, { participationLimit: 1 });
+		const [first, second, waiting] = [
+			await insertUser(t, "en@example.com"),
+			await insertUser(t, "to@example.com"),
+			await insertUser(t, "venter@example.com"),
+		];
+		const firstId = await insertRegistration(t, eventId, first._id, "registered");
+		await insertRegistration(t, eventId, second._id, "registered");
+		const waitingId = await insertRegistration(t, eventId, waiting._id, "waitlist");
+		await asUser(t, first).mutation(api.events.registrations.mutations.unregister, { id: firstId });
+
+		await client.mutation(api.events.mutations.update, {
+			...eventArgs,
+			foodItem,
+			id: eventId,
+			hostingCompany: companyId,
+			participationLimit: 2,
+		});
+		expect(await getRegistrationStatus(t, waitingId)).toBe("waitlist");
+
+		await endUndoWindow(t);
+		expect(await getRegistrationStatus(t, waitingId)).toBe("pending");
+		vi.useRealTimers();
 	});
 
 	it("snapshots a newly chosen product", async () => {
