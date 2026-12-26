@@ -109,6 +109,24 @@ describe("decline reasons per semester", () => {
 		});
 	});
 
+	it.each([500, 501])(
+		"keeps an older semester when one company has %i newer declines",
+		async (newer) => {
+			const { t, semesterId, addOffer, readDeclines } = await planSetup();
+			const autumnId = await insertSemester(t, { year: 2026, term: "autumn" });
+			const older = await insertApplication(t, autumnId, { orgNumber: "900000001" });
+			await addOffer(older, { reason: "date", at: NOW - DAY_MS });
+			const busy = await insertApplication(t, semesterId, { orgNumber: "900000002" });
+			for (let index = 1; index < newer; index += 1) await addOffer(busy, { reason: "price" });
+			await addOffer(busy, { reason: "other", at: NOW + 1 });
+			const declines = await readDeclines();
+			expect(declines.map(({ code, reasons }) => ({ code, reasons }))).toEqual([
+				{ code: "H26", reasons: { ...NO_REASONS, date: 1 } },
+				{ code: "V27", reasons: { ...NO_REASONS, other: 1 } },
+			]);
+		},
+	);
+
 	it("reports nothing for a semester where no offer was declined", async () => {
 		const { t, semesterId, addOffer, readDeclines } = await planSetup();
 		for (const status of ["pending", "accepted", "new_date_requested", "superseded"] as const) {

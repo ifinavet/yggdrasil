@@ -30,7 +30,6 @@ import {
 	eventSemesterRange,
 	getEventSemester,
 	hourStart,
-	SEMESTER_BY_TERM,
 	TERM_BY_SEMESTER,
 } from "@workspace/shared/time";
 import { v } from "convex/values";
@@ -49,7 +48,6 @@ const MAX_EVENTS = 1000;
 const MAX_REPORTS = 1000;
 const MAX_APPLICATIONS = 400;
 const MAX_OFFERS = 20;
-const MAX_DECLINED_OFFERS = 500;
 const MAX_ORDERS = 500;
 const MAX_INVOICES = 300;
 const MAX_LISTINGS = 1000;
@@ -866,7 +864,7 @@ export const revenue = query({
 			publishedListingsSince(ctx, now),
 			budgetFor(ctx, nextSemester(getEventSemester(now))),
 			invoicedIn(ctx, getEventSemester(now), now),
-			declinesBySemester(ctx),
+			declinesBySemester(ctx, now),
 		]);
 		const events = allEvents.filter((event) => event.published);
 		const companies = await companyInfo(ctx, [
@@ -895,34 +893,35 @@ export const revenue = query({
 	},
 });
 
-async function declinesBySemester(ctx: QueryCtx) {
-	const offers = await ctx.db
-		.query("companyApplicationOffers")
-		.withIndex("by_status_and_respondedAt", (q) => q.eq("status", "declined"))
-		.order("desc")
-		.take(MAX_DECLINED_OFFERS);
-	const applications = await Promise.all(offers.map((offer) => ctx.db.get(offer.applicationId)));
-	const semesterIds = [
-		...new Set(applications.flatMap((application) => application?.semesterId ?? [])),
-	];
-	const semesters = new Map(
-		await Promise.all(semesterIds.map(async (id) => [id, await ctx.db.get(id)] as const)),
+async function declinesBySemester(ctx: QueryCtx, now: number) {
+	const perSemester = await Promise.all(
+		insightSemesters(now)
+			.concat(nextSemester(getEventSemester(now)))
+			.map(async (semester) => {
+				const found = await semesterByTerm(ctx, semester);
+				if (!found) return [];
+				const applications = await applicationsFor(ctx, found._id);
+				const declines = await Promise.all(
+					applications.map(async ({ _id, orgNumber }) => {
+						const offers = await ctx.db
+							.query("companyApplicationOffers")
+							.withIndex("by_applicationId_and_status_and_respondedAt", (q) =>
+								q.eq("applicationId", _id).eq("status", "declined"),
+							)
+							.order("desc")
+							.take(MAX_OFFERS);
+						return offers.map((offer) => ({
+							code: semesterCode(semester),
+							orgNumber,
+							at: offer.respondedAt ?? offer.sentAt,
+							reason: offer.declineReason ?? null,
+						}));
+					}),
+				);
+				return declines.flat();
+			}),
 	);
-	return countDeclines(
-		offers.flatMap((offer, index) => {
-			const application = applications[index];
-			const semester = application && semesters.get(application.semesterId);
-			if (!semester) return [];
-			return [
-				{
-					code: semesterCode({ semester: SEMESTER_BY_TERM[semester.term], year: semester.year }),
-					orgNumber: application.orgNumber,
-					at: offer.respondedAt ?? offer.sentAt,
-					reason: offer.declineReason ?? null,
-				},
-			];
-		}),
-	);
+	return countDeclines(perSemester.flat());
 }
 
 async function invoicedIn(
