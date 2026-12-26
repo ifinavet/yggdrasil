@@ -93,7 +93,7 @@ export default function SelectImage({ field }: Readonly<{ field: ImageField }>) 
 							<DialogDescription>Velg et bilde som skal vises på nettsiden.</DialogDescription>
 						</DialogHeader>
 						<div className="flex flex-col">
-							<div className="grid max-h-96 flex-1 grid-cols-4 items-center gap-4 overflow-scroll rounded-md bg-zinc-300 p-4">
+							<div className="grid max-h-96 flex-1 grid-cols-4 items-center gap-4 overflow-scroll rounded-md bg-white p-4 text-black">
 								{results.map((image) => (
 									<button
 										key={image._id}
@@ -168,7 +168,7 @@ export default function SelectImage({ field }: Readonly<{ field: ImageField }>) 
 						alt={selectedImageName.current}
 						width={400}
 						height={400}
-						className="h-[200px] justify-center rounded-md bg-zinc-300 object-contain p-6"
+						className="h-[200px] justify-center rounded-md bg-white object-contain p-6"
 						priority
 					/>
 				)}

@@ -1,5 +1,7 @@
 "use client";
 
+import { STUDY_PROGRAMS, type StudyProgram } from "@workspace/shared/constants";
+import { toVariableName } from "@workspace/shared/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import {
 	type ChartConfig,
@@ -11,71 +13,28 @@ import {
 } from "@workspace/ui/components/chart";
 import { Pie, PieChart } from "recharts";
 
-const chartConfig = {
-	antall: {
-		label: "Antall",
-	},
-	Informatikk__programmering_og_systemarkitektur: {
-		label: "Prosa",
-		color: "var(--chart-1)",
-	},
-	Informatikk__design__bruk_og_interaksjon: {
-		label: "Design",
-		color: "var(--chart-2)",
-	},
-	Informatikk__digital_økonomi_og_ledelse: {
-		label: "Digøk",
-		color: "var(--chart-3)",
-	},
-	Informatikk__språkteknologi: {
-		label: "Språktek",
-		color: "var(--chart-4)",
-	},
-	Informatikk__maskinlæring_og_kunstig_intelligens: {
-		label: "Maki",
-		color: "var(--chart-5)",
-	},
-	Informatikk__robotikk_og_intelligente_systemer: {
-		label: "Robotikk",
-		color: "var(--chart-1)",
-	},
-	Elektronikk_informatikk_og_teknologi: {
-		label: "Elektronikk, informatikk og teknologi",
-		color: "var(--chart-2)",
-	},
-	Matematikk_med_informatikk: {
-		label: "Matematikk med informatikk",
-		color: "var(--chart-3)",
-	},
-	Informasjonssikkerhet: {
-		label: "Infosek",
-		color: "var(--chart-4)",
-	},
-	Computational_science: {
-		label: "Computational Science",
-		color: "var(--chart-5)",
-	},
-	Data_science: {
-		label: "Data Science",
-		color: "var(--chart-1)",
-	},
-	Entreprenørskap_og_innovasjonsledelse: {
-		label: "Entreprenørskap og innovasjonsledelse",
-		color: "var(--chart-2)",
-	},
-	Digitalisering_i_helsesektoren: {
-		label: "Dighel",
-		color: "var(--chart-3)",
-	},
-	Informatikk__årsenhet_: {
-		label: "Informatikk (årsenhet)",
-		color: "var(--chart-5)",
-	},
-	It_arkitektur_årsenhet: {
-		label: "IT-arkitektur (årsenhet)",
-		color: "var(--chart-4)",
-	},
-} satisfies ChartConfig;
+const SHORT_LABELS: Partial<Record<StudyProgram, string>> = {
+	"Informatikk: programmering og systemarkitektur": "Prosa",
+	"Informatikk: design, bruk og interaksjon": "Design",
+	"Informatikk: digital økonomi og ledelse": "Digøk",
+	"Informatikk: språkteknologi": "Språktek",
+	"Informatikk: maskinlæring og kunstig intelligens": "Maki",
+	"Informatikk: robotikk og intelligente systemer": "Robotikk",
+	Informasjonssikkerhet: "Infosek",
+	"Digitalisering i helsesektoren": "Dighel",
+	"Computational science": "Computational Science",
+	"Data science": "Data Science",
+};
+
+const chartConfig: ChartConfig = {
+	antall: { label: "Antall" },
+	...Object.fromEntries(
+		STUDY_PROGRAMS.map((program, index) => [
+			toVariableName(program),
+			{ label: SHORT_LABELS[program] ?? program, color: `var(--chart-${(index % 5) + 1})` },
+		]),
+	),
+};
 
 export default function ProgramsChart({
 	chartData,
@@ -94,7 +53,7 @@ export default function ProgramsChart({
 			<CardContent className="flex-1 pb-0">
 				<ChartContainer
 					config={chartConfig}
-					className="mx-auto aspect-square max-h-80 pb-0 [&_.recharts-pie-label-text]:fill-foreground"
+					className="mx-auto aspect-square max-h-80 pb-0 [&_.recharts-pie-label-text]:fill-foreground!"
 				>
 					<PieChart>
 						<ChartTooltip content={<ChartTooltipContent />} />

@@ -56,24 +56,20 @@ export const createColumns = (
 		cell: ({ row }) => {
 			if (row.original.status === "pending") {
 				return (
-					<Badge variant="secondary" className="bg-amber-400 text-white">
+					<Badge variant="secondary" className="bg-status-offer text-status-offer-foreground">
 						{REGISTRATION_STATUS_LABELS.pending}
 					</Badge>
 				);
 			}
 			if (row.original.status === "waitlist") {
 				return (
-					<Badge variant="default" className="bg-pink-500 text-white">
+					<Badge variant="default" className="bg-status-waitlist text-status-waitlist-foreground">
 						{REGISTRATION_STATUS_LABELS[row.original.status]}
 					</Badge>
 				);
 			}
 
-			return (
-				<Badge variant="default" className="text-white">
-					{REGISTRATION_STATUS_LABELS[row.original.status]}
-				</Badge>
-			);
+			return <Badge variant="default">{REGISTRATION_STATUS_LABELS[row.original.status]}</Badge>;
 		},
 	},
 	{

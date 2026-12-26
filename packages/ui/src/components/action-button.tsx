@@ -8,7 +8,7 @@ export function ActionHint({ children, hint }: Readonly<{ children: ReactElement
 	return (
 		<Tooltip>
 			<TooltipTrigger asChild>{children}</TooltipTrigger>
-			<TooltipContent sideOffset={5} className="max-w-64 text-pretty text-primary-foreground">
+			<TooltipContent sideOffset={5} className="max-w-64 text-pretty">
 				{hint}
 			</TooltipContent>
 		</Tooltip>

@@ -62,7 +62,7 @@ export default function NotFound() {
 								Kan ikke finne det du leter etter?{" "}
 								<a
 									href={`mailto:${WEB_CONTACT_EMAIL}`}
-									className="inline-flex items-center gap-1 text-primary hover:underline dark:text-primary-light"
+									className="inline-flex items-center gap-1 text-primary hover:underline"
 								>
 									<Mail className="h-3 w-3" />
 									Kontakt webansvarlig

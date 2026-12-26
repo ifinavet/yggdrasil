@@ -715,9 +715,8 @@ function StatusLabel({
 }: Readonly<{ status: Decision | Candidate["offerStatus"]; text: string }>) {
 	if (!text) return null;
 	let color = "bg-muted text-muted-foreground";
-	if (status === "accepted")
-		color = "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100";
+	if (status === "accepted") color = "bg-success-surface text-success-surface-foreground";
 	if (status === "declined" || status === "rejected")
-		color = "bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-100";
+		color = "bg-danger-surface text-danger-surface-foreground";
 	return <span className={`rounded-md px-2 py-1 text-xs font-medium ${color}`}>{text}</span>;
 }

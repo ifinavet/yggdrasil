@@ -119,7 +119,8 @@
 	background: var(--primary);
 	border-radius: 2px;
 }
-:global(.dark) .track {
+:global(.dark) .track,
+:global(.dark) .empty {
 	background: #30384a;
 }
 :global(.dark) .fill {

@@ -29,7 +29,7 @@ export function CompanyLogo({
 
 	return (
 		<span
-			className={cn("inline-grid flex-none place-items-center overflow-hidden bg-white", className)}
+			className={cn("inline-grid flex-none place-items-center overflow-hidden bg-white text-black", className)}
 		>
 			<Image
 				src={url}

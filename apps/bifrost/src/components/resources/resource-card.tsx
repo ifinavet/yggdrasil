@@ -33,8 +33,8 @@ export default function ResourceCard({
 			>
 				<div className={cn(`relative h-28 bg-gradient-to-r`, cardColors[gradientKey])}>
 					<div className="absolute -bottom-4 left-6">
-						<div className="flex size-12 items-center justify-center rounded-xl bg-gray-600 shadow-lg dark:bg-gray-200">
-							<IconComponent className="size-6 text-white dark:text-black" />
+						<div className="flex size-12 items-center justify-center rounded-xl bg-muted-foreground text-background shadow-lg">
+							<IconComponent className="size-6" />
 						</div>
 					</div>
 				</div>
@@ -44,7 +44,7 @@ export default function ResourceCard({
 					</CardTitle>
 				</CardHeader>
 				<CardContent>
-					<CardDescription className="leading-relaxed text-primary dark:text-primary-light">
+					<CardDescription className="leading-relaxed text-primary">
 						{resource.excerpt}
 					</CardDescription>
 				</CardContent>

@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 const TONES = {
 	info: { className: "bg-primary-light text-primary", Icon: Info },
 	warning: { className: "bg-warning-surface text-warning-surface-foreground", Icon: TriangleAlert },
-	danger: { className: "bg-destructive/10 text-destructive", Icon: CircleAlert },
+	danger: { className: "bg-danger-surface text-danger-surface-foreground", Icon: CircleAlert },
 	neutral: { className: "bg-muted text-muted-foreground", Icon: CircleCheck },
 } as const;
 

@@ -114,7 +114,7 @@ function DateButton({
 	const semesterDate = byDate.get(day.isoDate);
 	if (!semesterDate) {
 		return (
-			<span aria-hidden className={cn(CALENDAR_CELL, "text-muted-foreground/60")}>
+			<span aria-hidden className={cn(CALENDAR_CELL, "text-muted-foreground")}>
 				{day.date.getDate()}
 			</span>
 		);

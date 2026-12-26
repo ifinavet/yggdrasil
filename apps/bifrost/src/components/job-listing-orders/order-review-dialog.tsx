@@ -226,7 +226,8 @@ function ChangeValue({
 	if (value === undefined || value === null) return <span>Ikke satt</span>;
 	if (typeof value === "object") return <span>{formatBilling(value)}</span>;
 	if (row.key === "logoUrl") return <CompanyLogo name={row.label} url={value} size="lg" />;
-	if (row.key === "description") return <SafeHtml html={value} className="prose prose-sm" />;
+	if (row.key === "description")
+		return <SafeHtml html={value} className="prose prose-sm dark:prose-invert" />;
 	return <span>{value}</span>;
 }
 
@@ -263,8 +264,8 @@ function OrderItemReview({
 		<article className="overflow-hidden rounded-lg border">
 			<div
 				className={cn(
-					"px-4 py-2 text-sm font-semibold text-primary-foreground",
-					LISTING_COLORS[item.type] ?? "bg-gray-400",
+					"bg-white px-4 py-2 text-sm font-semibold text-black",
+					LISTING_COLORS[item.type],
 				)}
 			>
 				{item.type}
@@ -274,9 +275,7 @@ function OrderItemReview({
 					<div className="flex items-center gap-3">
 						<CompanyLogo name={companyName} url={logoUrl} size="lg" />
 						<div className="flex flex-col">
-							<span className="text-lg font-semibold text-primary dark:text-primary-light">
-								{item.title}
-							</span>
+							<span className="text-lg font-semibold text-primary">{item.title}</span>
 							<span className="text-sm text-muted-foreground">{companyName}</span>
 						</div>
 					</div>
@@ -296,7 +295,7 @@ function OrderItemReview({
 					href={item.applicationUrl}
 					target="_blank"
 					rel="noreferrer"
-					className="text-sm break-all text-primary underline dark:text-primary-light"
+					className="text-sm break-all text-primary underline"
 				>
 					{item.applicationUrl}
 				</a>
