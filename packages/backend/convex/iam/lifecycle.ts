@@ -3,6 +3,7 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { assignAccessRole, getAssignedAccessRole } from "../auth/accessRights";
+import { internalForUser } from "../users/organization/helper";
 import { accountForEmail, accountForUser } from "./accounts";
 import { runJob } from "./jobs";
 
@@ -21,10 +22,7 @@ export async function usersWithEmail(ctx: QueryCtx, emails: readonly string[]) {
 }
 
 async function makeInternal(ctx: MutationCtx, userId: Id<"users">, group: string) {
-	const existing = await ctx.db
-		.query("internals")
-		.withIndex("by_userId", (q) => q.eq("userId", userId))
-		.first();
+	const existing = await internalForUser(ctx, userId);
 	if (!existing) await ctx.db.insert("internals", { userId, group, position: "Intern" });
 	if ((await getAssignedAccessRole(ctx, userId)) === null)
 		await assignAccessRole(ctx, userId, "internal");

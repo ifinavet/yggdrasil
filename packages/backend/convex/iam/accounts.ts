@@ -1,6 +1,7 @@
-import { normalizeEmail } from "@workspace/shared/iam";
+import { emailDomain, normalizeEmail } from "@workspace/shared/iam";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
+import { workspaceDomain } from "./config";
 
 export async function accountForEmail(ctx: QueryCtx, email: string) {
 	const normalized = normalizeEmail(email);
@@ -30,4 +31,37 @@ export async function workspaceEmail(
 	user: Doc<"users">,
 ) {
 	return (await accountForUser(ctx, user._id, user.email))?.workspaceEmail ?? user.email;
+}
+
+export function activeAccountFields(
+	user: Doc<"users">,
+	{
+		group,
+		uioEmail,
+		previous,
+		updatedAt,
+	}: Readonly<{
+		group: string;
+		uioEmail: string | undefined;
+		previous: Doc<"memberAccounts"> | null;
+		updatedAt: number;
+	}>,
+) {
+	const workspaceEmail = normalizeEmail(user.email);
+	return {
+		workspaceEmail,
+		uioEmail,
+		firstName: user.firstName,
+		lastName: user.lastName,
+		group,
+		stage: "active" as const,
+		google:
+			emailDomain(workspaceEmail) === workspaceDomain()
+				? ("existing" as const)
+				: ("not_applicable" as const),
+		googleUserId: previous?.googleUserId,
+		slackUserId: previous?.slackUserId,
+		userId: user._id,
+		updatedAt,
+	};
 }

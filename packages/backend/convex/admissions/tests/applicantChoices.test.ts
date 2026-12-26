@@ -1,4 +1,5 @@
 import { ADMISSION_CONSENT } from "@workspace/shared/admissions";
+import { DAY_MS } from "@workspace/shared/time";
 import { expect, it } from "vitest";
 import {
 	admissionApplicationFixture,
@@ -11,7 +12,7 @@ import { finishOperation } from "../../../test/admissions-workflow";
 import { insertStudent } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
 
-import { DAY_MS, MAX_APPLICATIONS } from "../rules";
+import { MAX_APPLICATIONS } from "../rules";
 
 const withdraw = api.admissions.mutations.withdrawApplication;
 it("only the applicant can withdraw and release a published interview", async () => {

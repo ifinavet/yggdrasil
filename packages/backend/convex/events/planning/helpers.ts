@@ -1,5 +1,4 @@
 import type { SendEmailOptions } from "@convex-dev/resend";
-import { HUGIN_LOCAL_URL, HUGIN_URL } from "@workspace/shared/constants";
 import { INFO_EMAIL } from "@workspace/shared/constants/contact";
 import {
 	AGE_BY_ALCOHOL,
@@ -11,14 +10,16 @@ import { formatOsloDate, osloDateTimeToEpoch, osloToday } from "@workspace/share
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
-import { isLocalDevelopment } from "../../auth/local";
 import { findCompanyLogoUrl } from "../../companies/helper";
 import { accountForUser } from "../../iam/accounts";
 import { sanitizeRichText } from "../../jobListingOrders/sanitize";
 import { validEmailToken } from "../../lib/emailConfirmation";
+import { huginOrigin } from "../../lib/origins";
 import { hashLinkToken } from "../../lib/tokens";
 import { trackedEmail } from "../../lib/trackedEmail";
+import { parseOrThrow } from "../../lib/validators";
 import { findProduct } from "../../products/helpers";
+import { internalForUser } from "../../users/organization/helper";
 import { getOrganizerEmails, getOrganizers } from "../queries";
 
 export const eventArgsError = "Arrangementet er avsluttet eller utilgjengelig.";
@@ -73,7 +74,7 @@ export function eventSnapshot(event: Doc<"events">) {
 	]);
 }
 export function publicUrl(path: string, token: string) {
-	const url = new URL(path, isLocalDevelopment() ? HUGIN_LOCAL_URL : HUGIN_URL);
+	const url = new URL(path, huginOrigin());
 	url.hash = new URLSearchParams({ token }).toString();
 	return url.toString();
 }
@@ -89,12 +90,7 @@ export async function senderFor(ctx: QueryCtx, eventId: Id<"events">) {
 		}),
 	);
 	const main = contacts.find((o) => o.role === "hovedansvarlig");
-	const position = main
-		? await ctx.db
-				.query("internals")
-				.withIndex("by_userId", (q) => q.eq("userId", main.userId))
-				.first()
-		: null;
+	const position = main ? await internalForUser(ctx, main.userId) : null;
 	const verifiedDomain = process.env.PLANNING_VERIFIED_SENDER_DOMAIN?.trim().toLowerCase();
 	const canSendAs =
 		main && verifiedDomain && main.email.split("@")[1]?.toLowerCase() === verifiedDomain;
@@ -195,19 +191,21 @@ export async function parseAnswers(
 	event: Doc<"events">,
 	answers: Doc<"eventPlanning">["answers"],
 ) {
-	const parsed = planningFormSchema(await capacityLimit(ctx, planning)).safeParse(answers);
-	if (!parsed.success)
-		throw new ConvexError(parsed.error.issues[0]?.message ?? "Kontroller opplysningene.");
+	const parsed = parseOrThrow(
+		planningFormSchema(await capacityLimit(ctx, planning)),
+		answers,
+		"Kontroller opplysningene.",
+	);
 	try {
-		osloDateTimeToEpoch(osloToday(event.eventStart), parsed.data.startTime);
+		osloDateTimeToEpoch(osloToday(event.eventStart), parsed.startTime);
 	} catch {
 		throw new ConvexError("Velg et klokkeslett som finnes på arrangementsdatoen.");
 	}
 	return {
-		...parsed.data,
-		requestedProductId: parsed.data.requestedProductId as Id<"products"> | undefined,
-		ageRestriction: AGE_BY_ALCOHOL[parsed.data.alcohol],
-		description: sanitizeRichText(parsed.data.description),
+		...parsed,
+		requestedProductId: parsed.requestedProductId as Id<"products"> | undefined,
+		ageRestriction: AGE_BY_ALCOHOL[parsed.alcohol],
+		description: sanitizeRichText(parsed.description),
 	};
 }
 export function envelopeFingerprint(envelope: Doc<"eventPlanningEmails">["envelope"]) {
