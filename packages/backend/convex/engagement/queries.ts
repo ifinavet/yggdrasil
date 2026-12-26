@@ -1,7 +1,6 @@
 import { DAY_MS, MINUTE_MS } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import { type QueryCtx, query } from "../_generated/server";
 import { internalRoles, requireRole } from "../auth/accessRights";
 import { findOrganizerRole } from "../events/helper";
 import { companyLoader, companyWithLogo } from "../events/queries";
@@ -11,6 +10,7 @@ import {
 	type ReminderKind,
 	reminderPlanned,
 } from "../events/reminders/schedule";
+import { type QueryCtx, query } from "../functions";
 import { studentForUser } from "../users/students/helper";
 import { addStudyYear } from "./audience";
 import { type AnalyticsRegistration, registrationHistory } from "./history";

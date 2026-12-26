@@ -1,6 +1,6 @@
 import { feedbackErrors } from "@workspace/shared/feedback";
 import { v } from "convex/values";
-import { type MutationCtx, mutation } from "../../_generated/server";
+import { type MutationCtx, mutation } from "../../functions";
 import { cancelInvitationEmails } from "../delivery/messages";
 import { feedbackAnswers } from "../schema";
 import { type FeedbackAccess, getFeedbackTokenAccess, getOwnFeedbackInviteAccess } from "./access";

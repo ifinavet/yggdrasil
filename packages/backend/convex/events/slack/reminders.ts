@@ -8,9 +8,9 @@ import {
 	HOUR_MS,
 } from "@workspace/shared/time";
 import type { Doc } from "../../_generated/dataModel";
-import type { QueryCtx } from "../../_generated/server";
 import { latestCampaign } from "../../feedback/delivery/campaigns";
 import { reportForCampaign } from "../../feedback/reports/helpers";
+import type { QueryCtx } from "../../functions";
 import { reviewedReminder } from "../reminders/queries";
 import { eventUrl, reminderNagText, reminderReviewText } from "./messages";
 

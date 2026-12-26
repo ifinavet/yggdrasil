@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { query } from "../../_generated/server";
+import { query } from "../../functions";
 import { isActiveApplicationStatus } from "../rules";
 import { semesterTerm, venue } from "../schema";
 import { requireSemester, termsLink } from "../semesters/helper";

@@ -6,6 +6,7 @@ import { formatSemesterDay } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Avatar, AvatarFallback } from "@workspace/ui/components/avatar";
 import { Button } from "@workspace/ui/components/button";
+import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { cn } from "@workspace/ui/lib/utils";
 import { useMutation } from "convex/react";
 import { CalendarCheck, CalendarDays, X } from "lucide-react";
@@ -159,13 +160,15 @@ export function EventKind({ extraDay }: Readonly<{ extraDay: boolean }>) {
 /** «Ta ut av planen»: removes the event from the plan. The event itself is kept. */
 export function RemovePlanEventButton({ event }: Readonly<{ event: PlanEventRow }>) {
 	const removeEvent = useMutation(api.semesterPlanning.planEvents.mutations.removeEvent);
+	const undoableDelete = useUndoableDelete();
 	const [pending, setPending] = useState(false);
 
 	const remove = async () => {
 		setPending(true);
 		try {
-			await removeEvent({ planEventId: event._id });
-			toast.success(`«${event.title}» er tatt ut av planen.`);
+			await undoableDelete(`«${event.title}» er tatt ut av planen`, () =>
+				removeEvent({ planEventId: event._id }),
+			);
 		} catch (error) {
 			toast.error(convexErrorMessage(error, "Kunne ikke ta arrangementet ut av planen."));
 		} finally {

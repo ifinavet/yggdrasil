@@ -1,5 +1,5 @@
 import type { Id } from "../../_generated/dataModel";
-import type { QueryCtx } from "../../_generated/server";
+import type { QueryCtx } from "../../functions";
 
 export async function studentForUser(ctx: QueryCtx, userId: Id<"users">) {
 	return await ctx.db

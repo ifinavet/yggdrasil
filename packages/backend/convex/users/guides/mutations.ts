@@ -1,8 +1,8 @@
 import { GUIDE_STEPS } from "@workspace/shared/guides";
 import { ConvexError, v } from "convex/values";
 import type { Id } from "../../_generated/dataModel";
-import { type MutationCtx, mutation } from "../../_generated/server";
 import { getCurrentUserOrThrow } from "../../auth/currentUser";
+import { type MutationCtx, mutation } from "../../functions";
 import { seenStepsDoc } from "./queries";
 import { guideKey } from "./schema";
 

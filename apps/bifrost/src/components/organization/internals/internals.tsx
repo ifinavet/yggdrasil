@@ -5,6 +5,7 @@ import type { Id } from "@workspace/backend/convex/dataModel";
 import type { ACCESS_RIGHTS } from "@workspace/shared/constants";
 import { Button } from "@workspace/ui/components/button";
 import { SearchField } from "@workspace/ui/components/search-field";
+import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { type Preloaded, useMutation, usePreloadedQuery } from "convex/react";
 import { Plus } from "lucide-react";
 import { usePostHog } from "posthog-js/react";
@@ -34,13 +35,14 @@ export default function Internals({
 	const postHog = usePostHog();
 
 	const deleteInternal = useMutation(api.users.organization.mutations.removeInternal);
-	const deleteInternalAction = (internalsId: Id<"internals">) =>
-		deleteInternal({ id: internalsId })
+	const undoableDelete = useUndoableDelete();
+	const deleteInternalAction = (internalsId: Id<"internals">) => {
+		const name = internals.find(({ _id }) => _id === internalsId)?.fullName ?? "Personen";
+		return undoableDelete(
+			`${name} er fjernet. Google-kontoen suspenderes. Husk å deaktivere Slack-kontoen.`,
+			() => deleteInternal({ id: internalsId }),
+		)
 			.then(() => {
-				toast("Personen er fjernet", {
-					description: "Google-kontoen suspenderes. Husk å deaktivere Slack-kontoen.",
-				});
-
 				postHog.capture("delete-internal-member", {
 					internalId: internalsId,
 				});
@@ -54,6 +56,7 @@ export default function Internals({
 					internalId: internalsId,
 				});
 			});
+	};
 
 	const updateGroup = useMutation(api.users.organization.mutations.updateInternal);
 	const updateGroupAction = (internalsId: Id<"internals">, group: string) =>

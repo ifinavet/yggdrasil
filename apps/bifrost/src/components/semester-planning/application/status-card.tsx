@@ -13,6 +13,7 @@ import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
 import { Callout } from "@workspace/ui/components/products/callout";
 import { Panel, PanelBody } from "@workspace/ui/components/products/panel";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@workspace/ui/components/tooltip";
+import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { useMutation } from "convex/react";
 import { Archive, Link2, type LucideIcon } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
@@ -475,6 +476,7 @@ export function WithdrawButton({
 	const { status } = application;
 	const assigned = application.assignedDate;
 	const withdraw = useMutation(api.semesterPlanning.applications.mutations.withdraw);
+	const undoableDelete = useUndoableDelete();
 	const { pending, run } = useRunMutation();
 	const [open, setOpen] = useState(false);
 
@@ -517,13 +519,18 @@ export function WithdrawButton({
 				confirmLabel="Arkiver søknaden"
 				onConfirm={(comment) =>
 					run(
-						() => withdraw({ applicationId: application._id, comment }),
 						() =>
+							undoableDelete("Søknaden er arkivert og arrangementet slettet", () =>
+								withdraw({ applicationId: application._id, comment }),
+							),
+						(deletion) => {
+							if (deletion) return;
 							toast.success(
 								assigned
 									? `Søknaden er arkivert. ${shortDay(assigned)} er ledig igjen.`
 									: "Søknaden er arkivert.",
-							),
+							);
+						},
 					)
 				}
 			/>

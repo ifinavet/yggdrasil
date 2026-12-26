@@ -2,7 +2,7 @@ import { termsPath } from "@workspace/shared/semester/application";
 import { osloDateTimeToEpoch, semesterSortKey } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "../../_generated/server";
+import type { MutationCtx, QueryCtx } from "../../functions";
 import { huginOrigin } from "../../lib/origins";
 
 /**

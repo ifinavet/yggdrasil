@@ -1,5 +1,5 @@
 import type { Id } from "../_generated/dataModel";
-import type { MutationCtx } from "../_generated/server";
+import type { MutationCtx } from "../functions";
 
 /** Uploads may be reused across retries, company profiles and review history. */
 export async function deleteUnreferencedOrderLogo(ctx: MutationCtx, storageId: Id<"_storage">) {

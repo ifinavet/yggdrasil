@@ -4,8 +4,8 @@ import { HOUR_MS, MINUTE_MS } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
-import { internalMutation, internalQuery, type MutationCtx } from "../../_generated/server";
 import { isLocalDevelopment } from "../../auth/local";
+import { internalMutation, internalQuery, type MutationCtx } from "../../functions";
 import {
 	canUpdateEmailDeliveryStatus,
 	EMAIL_DELIVERY_ERRORS,

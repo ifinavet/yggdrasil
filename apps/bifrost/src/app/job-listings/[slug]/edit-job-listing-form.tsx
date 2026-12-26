@@ -7,6 +7,7 @@ import {
 	jobListingLatestDeadline,
 	jobListingPublishedAt,
 } from "@workspace/shared/time";
+import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { useMutation, useQuery } from "convex/react";
 import { useRouter } from "next/navigation";
 import { usePostHog } from "posthog-js/react";
@@ -59,12 +60,10 @@ export default function EditJobListingForm({
 			});
 
 	const deleteJobListing = useMutation(api.jobListings.mutations.remove);
-	const handleDelete = (id: Id<"jobListings">) =>
-		deleteJobListing({ id })
+	const undoableDelete = useUndoableDelete();
+	const handleDelete = (id: Id<"jobListings">, title: string) =>
+		undoableDelete(`Stillingsannonsen «${title}» er slettet`, () => deleteJobListing({ id }))
 			.then(() => {
-				toast.success("Stillingsannonse slettet!", {
-					description: `Annonse slettet ${humanReadableFullDateTime(new Date())}`,
-				});
 				router.push("/job-listings");
 			})
 			.catch((error) => {
@@ -103,7 +102,7 @@ export default function EditJobListingForm({
 
 	const handleSecondaryFormSubmit = (values: JobListingFormValues) => handleUpdate(values, false);
 
-	const handleTertiaryFormSubmit = () => handleDelete(jobListing._id);
+	const handleTertiaryFormSubmit = () => handleDelete(jobListing._id, jobListing.title);
 
 	return (
 		<JobListingForm

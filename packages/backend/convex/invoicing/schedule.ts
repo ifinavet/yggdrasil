@@ -1,5 +1,5 @@
 import type { Doc } from "../_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../functions";
 import type { InvoiceSource } from "./schema";
 
 export function getSourceKey(source: InvoiceSource): string {

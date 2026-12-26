@@ -3,8 +3,8 @@ import { admissionsChannelAliases, SYSTEM_ALERTS_CHANNEL } from "@workspace/shar
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import { internalMutation, internalQuery, type MutationCtx } from "../_generated/server";
 import { adminRoles, internalRoles, requireRole, userHasRole } from "../auth/accessRights";
+import { internalMutation, internalQuery, type MutationCtx } from "../functions";
 import { workspaceEmail } from "../iam/accounts";
 import { enqueueSystemMessage } from "../iam/notifications";
 import { isEmailDeliveryFailure } from "../lib/emailDelivery";

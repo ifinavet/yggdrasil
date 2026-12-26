@@ -1,6 +1,6 @@
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "../../_generated/server";
+import type { MutationCtx, QueryCtx } from "../../functions";
 import { LINK_TOKEN_LENGTH } from "../../lib/tokens";
 import { isActiveApplicationStatus } from "../rules";
 import { listSemesterDates } from "../semesters/helper";

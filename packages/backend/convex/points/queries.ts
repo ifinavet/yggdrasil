@@ -1,9 +1,9 @@
 import { POINT_LIMIT, totalPoints } from "@workspace/shared/constants";
 import { v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
-import { type QueryCtx, query } from "../_generated/server";
 import { adminRoles, requireRole } from "../auth/accessRights";
 import { getCurrentUser } from "../auth/currentUser";
+import { type QueryCtx, query } from "../functions";
 import { studentForUser } from "../users/students/helper";
 import { POINT_LIFETIME_MS } from "./lifetime";
 

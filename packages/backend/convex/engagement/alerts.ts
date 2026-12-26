@@ -3,11 +3,11 @@ import { DATE_PATTERNS, DAY_MS, formatOsloDate, MINUTE_MS } from "@workspace/sha
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
-import { internalMutation, type MutationCtx, mutation } from "../_generated/server";
 import { internalRoles, requireRole } from "../auth/accessRights";
 import { companyWithLogo, getOrganizers } from "../events/queries";
 import { alertSentence, organizerNames, unregisterWaveText } from "../events/slack/messages";
 import { queueEventNotification } from "../events/slack/state";
+import { internalMutation, type MutationCtx, mutation } from "../functions";
 import { bifrostOrigin } from "../lib/origins";
 import type { AlertRule } from "./schema";
 import { loadLiveState, upcomingEvents } from "./snapshot";

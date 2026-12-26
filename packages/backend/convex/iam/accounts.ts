@@ -1,6 +1,6 @@
 import { emailDomain, normalizeEmail } from "@workspace/shared/iam";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { QueryCtx } from "../_generated/server";
+import type { QueryCtx } from "../functions";
 import { workspaceDomain } from "./config";
 
 export async function accountForEmail(ctx: QueryCtx, email: string) {

@@ -6,7 +6,7 @@ import { MINUTE_MS } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
-import { type ActionCtx, action, internalAction } from "../../_generated/server";
+import { type ActionCtx, action, internalAction } from "../../functions";
 import { googleConfig } from "../../iam/config";
 import { googleCalendarClient, overlapsBusy, readExternalBusy } from "../../iam/googleCalendar";
 import { postSlackNotice } from "../../iam/slack";

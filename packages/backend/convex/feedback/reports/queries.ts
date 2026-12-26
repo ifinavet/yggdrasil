@@ -1,6 +1,6 @@
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
-import { query } from "../../_generated/server";
+import { query } from "../../functions";
 import { latestCampaign } from "../delivery/campaigns";
 import { canViewReport, requireReportAccess } from "./access";
 import { reportForCampaign } from "./helpers";

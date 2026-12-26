@@ -2,9 +2,9 @@ import { nextStudy, totalPoints } from "@workspace/shared/constants";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { query } from "../../_generated/server";
 import { adminRoles, requireRole } from "../../auth/accessRights";
 import { getCurrentUser, getCurrentUserOrThrow } from "../../auth/currentUser";
+import { query } from "../../functions";
 import { studentForUser } from "./helper";
 
 /**

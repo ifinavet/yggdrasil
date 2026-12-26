@@ -1,5 +1,6 @@
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
+import { softDeleteFields } from "../deletions/fields";
 import { soldProductFields } from "../products/schema";
 
 export const jobListingsSchema = {
@@ -16,6 +17,7 @@ export const jobListingsSchema = {
 		orderId: v.optional(v.id("jobListingOrders")),
 		orderTotalOre: v.optional(v.number()),
 		...soldProductFields,
+		...softDeleteFields,
 	})
 		.index("by_company", ["company"])
 		.index("by_deadline", ["deadline"])
@@ -27,5 +29,6 @@ export const jobListingsSchema = {
 		name: v.string(),
 		email: v.optional(v.string()),
 		phone: v.optional(v.string()),
+		...softDeleteFields,
 	}).index("by_listingId", ["listingId"]),
 };

@@ -1,7 +1,8 @@
 import { EVENT_GUIDE_STORAGE_KEY } from "@workspace/shared/events/guide";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
+	endUndoWindow,
 	getRegistrationStatus,
 	givePointsTo,
 	grantRole,
@@ -232,7 +233,12 @@ describe("deleting a user from Clerk", () => {
 });
 
 describe("reading records that belong to a deleted user", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
 	it("skips a deleted user and offers the freed seat to the next live user", async () => {
+		vi.useFakeTimers();
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId, { participationLimit: 1 });
 		const seated = await insertUser(t, "sitter@example.com");
@@ -252,12 +258,35 @@ describe("reading records that belong to a deleted user", () => {
 		await asUser(t, seated).mutation(api.events.registrations.mutations.unregister, {
 			id: seatedRegistration,
 		});
+		await endUndoWindow(t);
 
 		expect(await getRegistrationStatus(t, waitlistedRegistration)).toBeNull();
 		expect(await getRegistrationStatus(t, liveRegistration)).toBe("pending");
 		const scheduled = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
-		expect(scheduled).toHaveLength(1);
-		expect(scheduled[0]?.args[0].participantEmail).toBe("venter@example.com");
+		expect(
+			scheduled.flatMap(({ args }) => (args[0].participantEmail ? [args[0].participantEmail] : [])),
+		).toEqual(["venter@example.com"]);
+	});
+
+	it("erases an unregistered place with its note, and gives the held seat away", async () => {
+		vi.useFakeTimers();
+		const { t, companyId } = await setup();
+		const eventId = await insertEvent(t, companyId, { participationLimit: 1 });
+		const leaving = await insertUser(t, "sletta@example.com");
+		const leavingId = await insertRegistration(t, eventId, leaving._id, "registered");
+		const waiting = await insertUser(t, "venter@example.com");
+		const waitingId = await insertRegistration(t, eventId, waiting._id, "waitlist");
+		await asUser(t, leaving).mutation(api.events.registrations.mutations.unregister, {
+			id: leavingId,
+		});
+
+		await t.mutation(deleteFromClerk, { clerkUserId: leaving.externalId });
+
+		expect(await t.run((ctx) => ctx.db.get(leavingId))).toBeNull();
+		expect(await getRegistrationStatus(t, waitingId)).toBe("pending");
+		const log = await t.run((ctx) => ctx.db.query("registrationLog").collect());
+		expect(log.map(({ change }) => change)).toEqual(["unregistered", "offered"]);
+		await endUndoWindow(t);
 	});
 
 	it("shows the anonymized name in the registration list", async () => {

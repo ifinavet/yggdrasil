@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "../../_generated/dataModel";
-import { mutation } from "../../_generated/server";
+import { deletionReceipt, softDelete } from "../../deletions/softDelete";
+import { mutation } from "../../functions";
 import { requireSemesterPlanner } from "../access";
 import { requireEditorActor } from "../applicationLifecycle";
 import {
@@ -62,20 +63,23 @@ export const addEvent = mutation({
  * @param {Id<"semesterPlanEvents">} planEventId - The plan row to remove.
  *
  * @throws - An error if the caller is not an editor, the row is missing or the semester is closed.
- * @returns {null} - Returns null when the event is out of the plan.
+ * @returns {DeletionReceipt} - How to undo it.
  */
 export const removeEvent = mutation({
 	args: { planEventId: v.id("semesterPlanEvents") },
-	returns: v.null(),
+	returns: deletionReceipt,
 	handler: async (ctx, { planEventId }) => {
-		await requireSemesterPlanner(ctx);
+		const user = await requireSemesterPlanner(ctx);
 
 		const planEvent = await ctx.db.get(planEventId);
 		if (!planEvent) throw new ConvexError("Arrangementet er ikke i planen.");
 		refuseIfSemesterClosed(await requireSemester(ctx, planEvent.semesterId));
 
-		await ctx.db.delete(planEventId);
-		return null;
+		return await softDelete(ctx, {
+			kind: "planEvent",
+			actor: user._id,
+			rows: { semesterPlanEvents: [planEvent] },
+		});
 	},
 });
 

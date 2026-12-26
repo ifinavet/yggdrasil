@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
-import { mutation, type QueryCtx, query } from "../_generated/server";
 import { findCompanyLogoUrl } from "../companies/helper";
+import { mutation, type QueryCtx, query } from "../functions";
 import { volumeTier } from "../products/schema";
 import { orderRateLimiter } from "./rateLimits";
 

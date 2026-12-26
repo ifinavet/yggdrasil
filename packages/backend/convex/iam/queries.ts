@@ -3,8 +3,8 @@ import { hasSearchWords, matchesSearch } from "@workspace/shared/utils";
 import { v } from "convex/values";
 import { asyncMap } from "convex-helpers";
 import type { Doc } from "../_generated/dataModel";
-import { query } from "../_generated/server";
 import { adminRoles, requireRole } from "../auth/accessRights";
+import { query } from "../functions";
 import { googleConfig, slackConfig, slackInviteLink, workspaceDomain } from "./config";
 import { isCurrentStage } from "./schema";
 

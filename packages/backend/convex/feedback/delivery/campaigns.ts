@@ -9,8 +9,8 @@ import type { FunctionArgs, FunctionReference } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { internalMutation, type MutationCtx, type QueryCtx } from "../../_generated/server";
 import { showedUp } from "../../events/registrations/helpers";
+import { internalMutation, type MutationCtx, type QueryCtx } from "../../functions";
 import { getDefaultForm, getLatestPublishedVersion } from "../forms/helpers";
 
 export const campaignArgs = { campaignId: v.id("feedbackCampaigns"), generation: v.number() };

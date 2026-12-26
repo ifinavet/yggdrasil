@@ -1,5 +1,5 @@
 import type { Doc, Id } from "../../_generated/dataModel";
-import type { QueryCtx } from "../../_generated/server";
+import type { QueryCtx } from "../../functions";
 import { FEEDBACK_REPLY_TO } from "./queue";
 
 export async function feedbackSignature(ctx: QueryCtx, eventId: Id<"events">) {

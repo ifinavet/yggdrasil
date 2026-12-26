@@ -2,7 +2,7 @@ import { DAY_MS } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import { internalAction, internalMutation, type MutationCtx } from "../_generated/server";
+import { internalAction, internalMutation, type MutationCtx } from "../functions";
 import { logoSvg, requireLocal } from "../products/localSeed";
 
 // Deterministic local examples. Changes are actual registration log entries,

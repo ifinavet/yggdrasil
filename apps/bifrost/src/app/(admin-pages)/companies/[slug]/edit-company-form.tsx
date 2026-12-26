@@ -2,8 +2,10 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
+import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { useMutation, useQuery } from "convex/react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import CompanyForm from "@/components/companies/companies-form/company-form";
 import { notifyCompanyMutation } from "@/components/companies/companies-form/company-mutation-feedback";
 import type { CompanyFormValues } from "@/constants/schemas/companies-form-schema";
@@ -34,17 +36,19 @@ export default function EditCompanyForm({
 		);
 
 	const deleteCompany = useMutation(api.companies.mutations.remove);
-	const handleDelete = () =>
-		notifyCompanyMutation(
-			deleteCompany({ id: company_id }),
-			"Bediften ble slettet suksessfullt!",
-			"Bedrift slettet",
-			router,
-		);
+	const undoableDelete = useUndoableDelete();
 
 	if (!company) {
 		return <div>Loading...</div>;
 	}
+
+	const handleDelete = () =>
+		undoableDelete(`${company.name} er slettet`, () => deleteCompany({ id: company_id }))
+			.then(() => router.push("/companies"))
+			.catch((error) => {
+				console.error("Noe gikk galt!", error);
+				toast.error("Noe gikk galt!", { description: error.message });
+			});
 
 	const defaultValues: CompanyFormValues = {
 		name: company.name,
