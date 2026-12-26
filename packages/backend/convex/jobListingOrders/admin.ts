@@ -12,6 +12,7 @@ import { internalRoles, requireRole } from "../auth/accessRights";
 import { findCompanyLogoUrl } from "../companies/helper";
 import { companyBilling } from "../companies/schema";
 import { scheduleInvoice } from "../invoicing/schedule";
+import { parseOrThrow } from "../lib/validators";
 import { jobListingProductFields, toProductSnapshot } from "../products/sales";
 import { listOrderItems, orderCompanyName } from "./orders";
 import { sanitizeRichText } from "./sanitize";
@@ -294,10 +295,7 @@ export const approve = mutation({
 		const publishedAt = Date.now();
 		const deadlineSchema = orderDeadlineSchema(osloToday(publishedAt));
 		for (const item of await listOrderItems(ctx, orderId)) {
-			const deadline = deadlineSchema.safeParse(item.deadline);
-			if (!deadline.success) {
-				throw new ConvexError(deadline.error.issues[0]?.message ?? "Velg en søknadsfrist.");
-			}
+			parseOrThrow(deadlineSchema, item.deadline, "Velg en søknadsfrist.");
 			const listingId = await ctx.db.insert("jobListings", {
 				...productFields,
 				title: item.title,
@@ -369,13 +367,14 @@ export const updateItem = mutation({
 		if (!item) throw new ConvexError("Fant ikke annonsen.");
 		await requireConfirmedOrder(ctx, item.orderId);
 		const settings = await loadOrderSettings(ctx);
-		const parsed = orderListingSchema(settings, osloToday(Date.now())).safeParse(fields);
-		if (!parsed.success) {
-			throw new ConvexError(parsed.error.issues[0]?.message ?? "Annonsen er ugyldig.");
-		}
+		const listing = parseOrThrow(
+			orderListingSchema(settings, osloToday(Date.now())),
+			fields,
+			"Annonsen er ugyldig.",
+		);
 		await ctx.db.patch(itemId, {
-			...parsed.data,
-			description: sanitizeRichText(parsed.data.description),
+			...listing,
+			description: sanitizeRichText(listing.description),
 		});
 		return null;
 	},

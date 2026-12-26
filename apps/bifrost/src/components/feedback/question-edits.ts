@@ -1,4 +1,8 @@
-import type { FeedbackField } from "@workspace/shared/feedback";
+import {
+	type FeedbackField,
+	MAX_FEEDBACK_OPTIONS,
+	MAX_FEEDBACK_QUESTIONS,
+} from "@workspace/shared/feedback";
 
 export type QuestionType = FeedbackField["type"];
 
@@ -9,8 +13,6 @@ export const questionTypeLabels: Record<QuestionType, string> = {
 	options: "Flervalg",
 };
 
-export const maxQuestions = 40;
-export const maxOptions = 30;
 export const minOptions = 2;
 
 function newQuestionKey() {
@@ -23,7 +25,7 @@ export function createQuestion(): FeedbackField {
 
 export function duplicateQuestion(fields: FeedbackField[], index: number): FeedbackField[] {
 	const original = fields[index];
-	if (!original || fields.length >= maxQuestions) return fields;
+	if (!original || fields.length >= MAX_FEEDBACK_QUESTIONS) return fields;
 	const copy = { ...original, key: newQuestionKey(), options: original.options?.slice() };
 	return [...fields.slice(0, index + 1), copy, ...fields.slice(index + 1)];
 }
@@ -56,7 +58,7 @@ export function changeQuestionType(question: FeedbackField, type: QuestionType):
 
 export function addOption(question: FeedbackField): FeedbackField {
 	const options = question.options ?? [];
-	if (options.length >= maxOptions) return question;
+	if (options.length >= MAX_FEEDBACK_OPTIONS) return question;
 	return { ...question, options: [...options, `Alternativ ${options.length + 1}`] };
 }
 

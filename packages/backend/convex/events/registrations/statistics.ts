@@ -2,6 +2,7 @@ import { degreeKey } from "@workspace/shared/constants";
 import { toBase64 } from "@workspace/shared/utils";
 import type { Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
+import { studentForUser } from "../../users/students/helper";
 
 // Shared by the event dashboard and report snapshot so both count the same registered students.
 export async function getRegistrantStatistics(ctx: QueryCtx, eventId: Id<"events">) {
@@ -12,12 +13,7 @@ export async function getRegistrantStatistics(ctx: QueryCtx, eventId: Id<"events
 		.collect();
 
 	const students = await Promise.all(
-		registrations.map((registration) =>
-			ctx.db
-				.query("students")
-				.withIndex("by_userId", (q) => q.eq("userId", registration.userId))
-				.first(),
-		),
+		registrations.map((registration) => studentForUser(ctx, registration.userId)),
 	);
 	const studentsInfo = students
 		.filter((student) => student !== null)

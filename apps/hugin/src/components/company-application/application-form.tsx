@@ -4,7 +4,7 @@ import { useStore } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { semesterName } from "@workspace/shared/semester/labels";
-import { osloToday, termOfDay } from "@workspace/shared/time";
+import { isSameSemester, osloToday, termOfDay } from "@workspace/shared/time";
 import { Note } from "@workspace/ui/components/note";
 import { cn } from "@workspace/ui/lib/utils";
 import { useAction, useQuery } from "convex/react";
@@ -69,8 +69,7 @@ export function ApplicationForm({
 	const semesterLabel = semesterName(semester.term, semester.year);
 	const today = osloToday(Date.now());
 	const late = today > semester.applicationDeadline;
-	const running = termOfDay(today);
-	const isRunningSemester = running.year === semester.year && running.term === semester.term;
+	const isRunningSemester = isSameSemester(termOfDay(today), semester);
 
 	const eventProducts = useQuery(api.products.queries.listEvent);
 	const products = useMemo(

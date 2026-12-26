@@ -196,6 +196,23 @@ describe("admissions Slack delivery", () => {
 			await expect(ensureAdmissionsChannel(slack, july, [], vi.fn())).resolves.toBe("old-id");
 			expect(slack.reconcileChannelMembers).toHaveBeenCalledTimes(1);
 		});
+
+		it("remembers removed members while an archived channel still has them", async () => {
+			const persistManaged = vi.fn().mockResolvedValue(undefined);
+			const slack = fakeSlack({
+				...both,
+				channelInfo: vi.fn(async (channel) => ({
+					name: channel,
+					is_archived: channel === "old-id",
+					purpose: { value: "admissions:admissions-id" },
+				})),
+				reconcileChannelMembers: vi.fn(async (_channel, desired, _managed, persist) => {
+					await persist(desired);
+				}),
+			});
+			await ensureAdmissionsChannel(slack, july, [{ email: "new@example.test" }], persistManaged);
+			expect(persistManaged.mock.calls).toEqual([[["U-old", "U-new@example.test"]]]);
+		});
 	});
 
 	it("does not create or archive a missing period channel", async () => {

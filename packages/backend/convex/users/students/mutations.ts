@@ -8,8 +8,8 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import { internalMutation, mutation } from "../../_generated/server";
 import { adminRoles, userHasRole } from "../../auth/accessRights";
-import { getIdentity } from "../../auth/currentUser";
-import { getCurrentUserOrThrow } from "../clerk/queries";
+import { getCurrentUserOrThrow, getIdentity } from "../../auth/currentUser";
+import { studentForUser } from "./helper";
 import { studentDegree } from "./schema";
 
 function assertValidProfile(profile: StudentProfile) {
@@ -62,10 +62,7 @@ export const createByExternalId = mutation({
 			graduatedAt: undefined,
 		};
 
-		const existingStudent = await ctx.db
-			.query("students")
-			.withIndex("by_userId", (q) => q.eq("userId", userId))
-			.first();
+		const existingStudent = await studentForUser(ctx, userId);
 
 		if (existingStudent) {
 			await ctx.db.patch(existingStudent._id, studentFields);
@@ -96,10 +93,7 @@ export const updateCurrent = mutation({
 		assertValidProfile({ studyProgram, degree, year });
 		const user = await getCurrentUserOrThrow(ctx);
 
-		const student = await ctx.db
-			.query("students")
-			.withIndex("by_userId", (q) => q.eq("userId", user._id))
-			.first();
+		const student = await studentForUser(ctx, user._id);
 
 		if (!student) {
 			throw new ConvexError("Fant ingen studentprofil for brukeren din.");

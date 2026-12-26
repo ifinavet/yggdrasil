@@ -11,24 +11,19 @@ import {
 	finishOperation,
 	operationArgs,
 } from "../../../../test/admissions-workflow";
+import { calendarProvider, GOOGLE_CONFIG } from "../../../../test/calendarProvider";
 import { asUser, grantRole, insertUser, setup } from "../../../../test/fixtures";
 import { api, internal } from "../../../_generated/api";
 import type { Id } from "../../../_generated/dataModel";
 import * as config from "../../../iam/config";
 import * as google from "../../../iam/googleCalendar";
+import { sha256 } from "../../../lib/tokens";
 import { trackedEmail } from "../../../lib/trackedEmail";
 
 const calendars = new Map<string, ReturnType<typeof calendarClient>>();
 
 function calendarClient() {
-	const client = {
-		listCalendars: vi.fn(),
-		freeBusy: vi.fn(),
-		listEvents: vi.fn(),
-		getEvent: vi.fn(),
-		upsertEvent: vi.fn(),
-		cancelEvent: vi.fn(),
-	};
+	const client = calendarProvider();
 	client.freeBusy.mockImplementation(async (ids: string[]) =>
 		Object.fromEntries(ids.map((id) => [id, { busy: [] }])),
 	);
@@ -58,12 +53,7 @@ beforeEach(() => {
 	vi.useFakeTimers();
 	vi.setSystemTime(Date.parse("2026-10-05T08:00:00Z"));
 	vi.stubEnv("SLACK_BOT_TOKEN", "test-token");
-	vi.spyOn(config, "googleConfig").mockReturnValue({
-		serviceAccountEmail: "service@example.test",
-		privateKey: "test-key",
-		adminEmail: "admin@ifinavet.no",
-		domain: "ifinavet.no",
-	});
+	vi.spyOn(config, "googleConfig").mockReturnValue(GOOGLE_CONFIG);
 	vi.spyOn(google, "googleCalendarClient").mockImplementation((_config, email) =>
 		calendarFor(email),
 	);
@@ -290,7 +280,10 @@ it("moves the calendar event to a new owner when the old owner leaves the interv
 		context.interview.calendarEventId,
 		"all",
 	);
-	expect(interview.calendarEventId).not.toBe(context.interview.calendarEventId);
+	expect(context.interview.calendarEventId).toBe(await sha256(`navet-admissions:${interview._id}`));
+	expect(interview.calendarEventId).toBe(
+		await sha256(`navet-admissions:${interview._id}:${interview.revision}`),
+	);
 	expect(interview.calendarOwnerId).toBe(newOwner._id);
 	expect(calendarFor(newOwner.email).upsertEvent).toHaveBeenCalledWith(
 		"primary",

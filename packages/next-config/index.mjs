@@ -20,7 +20,6 @@ function applyLocalConvexUrl() {
 }
 
 function getConvexSite() {
-	applyLocalConvexUrl();
 	if (!process.env.NEXT_PUBLIC_CONVEX_URL) {
 		throw new Error("NEXT_PUBLIC_CONVEX_URL environment variable is not set.");
 	}
@@ -77,10 +76,6 @@ export function createNextConfig({ project, widenClientFileUpload, devIndicators
 				{
 					source: "/relay-aXgZ/:path*",
 					destination: "https://eu.i.posthog.com/:path*",
-				},
-				{
-					source: "/relay-aXgZ/flags",
-					destination: "https://eu.i.posthog.com/flags",
 				},
 			];
 		},

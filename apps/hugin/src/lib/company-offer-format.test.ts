@@ -30,6 +30,7 @@ describe("offer formatting", () => {
 		expect(osloDayAndTime(Date.UTC(2026, 11, 5, 7, 31))).toBe("5. desember kl. 08:31");
 		// Summer time: UTC+2.
 		expect(osloDayAndTime(Date.UTC(2026, 5, 1, 6, 5))).toBe("1. juni kl. 08:05");
+		expect(osloDayAndTime(Date.UTC(2026, 11, 5, 23, 0))).toBe("6. desember kl. 00:00");
 	});
 
 	it("legacy offer", () => {

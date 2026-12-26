@@ -1,12 +1,5 @@
-import {
-	Breadcrumb,
-	BreadcrumbItem,
-	BreadcrumbLink,
-	BreadcrumbList,
-	BreadcrumbPage,
-	BreadcrumbSeparator,
-} from "@workspace/ui/components/breadcrumb";
 import type { Metadata } from "next";
+import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
 import { LeaderboardView } from "@/components/leaderboard/leaderboard-view";
 
 export const metadata: Metadata = {
@@ -18,17 +11,7 @@ export const instant = false;
 export default function LeaderboardPage() {
 	return (
 		<>
-			<Breadcrumb className="mb-4">
-				<BreadcrumbList>
-					<BreadcrumbItem>
-						<BreadcrumbLink href="/">Hjem</BreadcrumbLink>
-					</BreadcrumbItem>
-					<BreadcrumbSeparator />
-					<BreadcrumbItem>
-						<BreadcrumbPage>Leaderboard</BreadcrumbPage>
-					</BreadcrumbItem>
-				</BreadcrumbList>
-			</Breadcrumb>
+			<PageBreadcrumb className="mb-4" trail={[{ label: "Leaderboard" }]} />
 			<LeaderboardView />
 		</>
 	);

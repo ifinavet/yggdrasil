@@ -15,8 +15,6 @@ import {
 	baselineFor,
 	buildSnapshot,
 	companyCurvesBefore,
-	countWaitlist,
-	listRegistrationTimes,
 	loadLiveState,
 	pastCurvesBefore,
 	registrationLogSince,
@@ -59,39 +57,6 @@ async function eventDoc(t: TestBackend, eventId: Id<"events">): Promise<Doc<"eve
 	if (!event) throw new Error("Expected the event to exist.");
 	return event;
 }
-
-describe("listRegistrationTimes", () => {
-	it("returns only registered registration times", async () => {
-		const { t, companyId } = await setup();
-		const eventId = await insertEvent(t, companyId, {
-			registrationOpens: OPENS,
-			eventStart: START,
-		});
-		const registered = await insertUser(t, "registrert@example.com");
-		await insertRegistration(t, eventId, registered._id, "registered", OPENS + HOUR_MS);
-		const waiting = await insertUser(t, "venter@example.com");
-		await insertRegistration(t, eventId, waiting._id, "waitlist", OPENS + 2 * HOUR_MS);
-
-		const times = await t.run((ctx) => listRegistrationTimes(ctx, eventId));
-		expect(times).toEqual([OPENS + HOUR_MS]);
-	});
-});
-
-describe("countWaitlist", () => {
-	it("counts only waitlisted registrations", async () => {
-		const { t, companyId } = await setup();
-		const eventId = await insertEvent(t, companyId);
-		const registered = await insertUser(t, "registrert2@example.com");
-		await insertRegistration(t, eventId, registered._id, "registered");
-		const waitingA = await insertUser(t, "venter2@example.com");
-		await insertRegistration(t, eventId, waitingA._id, "waitlist");
-		const waitingB = await insertUser(t, "venter3@example.com");
-		await insertRegistration(t, eventId, waitingB._id, "waitlist");
-
-		const count = await t.run((ctx) => countWaitlist(ctx, eventId));
-		expect(count).toBe(2);
-	});
-});
 
 describe("registrationLogSince", () => {
 	it("returns only log entries strictly after the given timestamp", async () => {

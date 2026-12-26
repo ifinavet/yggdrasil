@@ -1,12 +1,15 @@
-import type { FeedbackField } from "@workspace/shared/feedback";
+import {
+	type FeedbackField,
+	MAX_FEEDBACK_OPTIONS,
+	MAX_FEEDBACK_QUESTIONS,
+	validateFeedbackFields,
+} from "@workspace/shared/feedback";
 import { describe, expect, it } from "vitest";
 import {
 	addOption,
 	changeQuestionType,
 	createQuestion,
 	duplicateQuestion,
-	maxOptions,
-	maxQuestions,
 	minOptions,
 	moveQuestion,
 	removeOption,
@@ -15,6 +18,24 @@ import {
 function question(key: string, change: Partial<FeedbackField> = {}): FeedbackField {
 	return { key, type: "text", label: key, required: true, placeholder: "", ...change };
 }
+
+const numbered = (length: number) => Array.from({ length }, (_, index) => `q${index}`);
+
+it("stops adding questions and options where the shared validation does", () => {
+	const fields = numbered(40).map((key) => question(key));
+	expect(validateFeedbackFields(fields)).toBeNull();
+	expect(duplicateQuestion(fields, 0)).toHaveLength(40);
+	expect(validateFeedbackFields([...fields, question("extra")])).toBe(
+		"Skjemaet må ha mellom 1 og 40 spørsmål.",
+	);
+
+	const choice = question("choice", { type: "options", options: numbered(30) });
+	expect(validateFeedbackFields([choice])).toBeNull();
+	expect(addOption(choice).options).toHaveLength(30);
+	expect(validateFeedbackFields([{ ...choice, options: numbered(31) }])).toBe(
+		"Flervalgsspørsmål må ha 1 til 30 forskjellige, utfylte alternativer på maks 200 tegn.",
+	);
+});
 
 const keys = (fields: FeedbackField[]) => fields.map((field) => field.key);
 
@@ -40,7 +61,9 @@ describe("duplicateQuestion", () => {
 	});
 
 	it("leaves the fields unchanged at the question limit", () => {
-		const fields = Array.from({ length: maxQuestions }, (_, index) => question(`q${index}`));
+		const fields = Array.from({ length: MAX_FEEDBACK_QUESTIONS }, (_, index) =>
+			question(`q${index}`),
+		);
 		expect(duplicateQuestion(fields, 0)).toBe(fields);
 	});
 
@@ -114,7 +137,7 @@ describe("options", () => {
 	it("stops adding at the option limit", () => {
 		const full = question("a", {
 			type: "options",
-			options: Array.from({ length: maxOptions }, (_, index) => `o${index}`),
+			options: Array.from({ length: MAX_FEEDBACK_OPTIONS }, (_, index) => `o${index}`),
 		});
 		expect(addOption(full)).toBe(full);
 	});

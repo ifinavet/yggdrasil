@@ -1,7 +1,7 @@
 "use client";
 
-import { SidebarTrigger } from "@workspace/ui/components//sidebar";
 import { Separator } from "@workspace/ui/components/separator";
+import { SidebarTrigger } from "@workspace/ui/components/sidebar";
 import ThemeSwitcher from "@workspace/ui/components/theme-switcher";
 
 export default function Header() {

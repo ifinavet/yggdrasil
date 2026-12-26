@@ -1,17 +1,13 @@
 import { DAY_MS, MINUTE_MS } from "@workspace/shared/time";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getProductId, insertEvent, setup } from "../../test/fixtures";
+import { runLocally } from "../../test/localDevelopment";
 import { internal } from "../_generated/api";
 import { toProductSnapshot } from "../products/sales";
 
 afterEach(() => {
 	vi.unstubAllEnvs();
 });
-
-function runLocally() {
-	vi.stubEnv("CONVEX_CLOUD_URL", "http://127.0.0.1:3210");
-	vi.stubEnv("APP_ENV", "local");
-}
 
 describe("local engagement seed", () => {
 	it("refuses to seed companies when a standard product is missing from the catalog", async () => {

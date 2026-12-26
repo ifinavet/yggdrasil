@@ -4,13 +4,13 @@ import { api } from "@workspace/backend/convex/api";
 import { refineStudentProfile } from "@workspace/shared/constants";
 import { Button } from "@workspace/ui/components/button";
 import { Field, FieldGroup, FieldLabel, FieldSet } from "@workspace/ui/components/field";
+import { useAppForm } from "@workspace/ui/components/form";
 import { Input } from "@workspace/ui/components/input";
 import { cn } from "@workspace/ui/lib/utils";
 import { type Preloaded, useMutation, usePreloadedQuery } from "convex/react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { STUDY_FIELDS, StudyFields, studySchema } from "@/components/profile/study-fields";
-import { useAppForm } from "@/lib/form";
 
 const formSchema = studySchema
 	.extend({

@@ -1,6 +1,7 @@
 import { defineTable } from "convex/server";
 import { type Infer, v } from "convex/values";
 import { attendanceStatusValidator, registrationStatusValidator } from "../events/schema";
+import { literalUnion } from "../lib/validators";
 
 export const REGISTRATION_CHANGES = [
 	"registered",
@@ -15,13 +16,9 @@ export const REGISTRATION_CHANGES = [
 export const ALERT_RULES = ["unregisterWave", "noRegistrations"] as const;
 export const RETIRED_ALERT_RULES = ["behindPace"] as const;
 
-export const registrationChange = v.union(
-	...REGISTRATION_CHANGES.map((change) => v.literal(change)),
-);
-export const alertRule = v.union(...ALERT_RULES.map((rule) => v.literal(rule)));
-const storedAlertRule = v.union(
-	...[...ALERT_RULES, ...RETIRED_ALERT_RULES].map((rule) => v.literal(rule)),
-);
+export const registrationChange = literalUnion(REGISTRATION_CHANGES);
+export const alertRule = literalUnion(ALERT_RULES);
+const storedAlertRule = literalUnion([...ALERT_RULES, ...RETIRED_ALERT_RULES]);
 
 export type RegistrationChange = Infer<typeof registrationChange>;
 export type AlertRule = Infer<typeof alertRule>;

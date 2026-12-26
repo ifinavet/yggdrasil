@@ -13,7 +13,7 @@ import {
 import { api, internal as functions } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { initialChange } from "./backfill";
-import { loadCurve, refreshEventCurve } from "./curves";
+import { loadCurves, refreshEventCurve } from "./curves";
 import { logRegistrationChange } from "./log";
 
 async function logsFor(t: TestBackend, eventId: Id<"events">) {
@@ -137,7 +137,7 @@ describe("registration log backfill and stored curves", () => {
 	async function servedCurve(t: TestBackend, eventId: Id<"events">) {
 		return await t.run(async (ctx) => {
 			const event = await ctx.db.get(eventId);
-			return event && (await loadCurve(ctx, event));
+			return event && (await loadCurves(ctx, [event]))[0];
 		});
 	}
 

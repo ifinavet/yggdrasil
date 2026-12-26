@@ -11,6 +11,7 @@ import {
 	type ReminderKind,
 	reminderPlanned,
 } from "../events/reminders/schedule";
+import { studentForUser } from "../users/students/helper";
 import { addStudyYear } from "./audience";
 import { type AnalyticsRegistration, registrationHistory } from "./history";
 import {
@@ -139,10 +140,7 @@ export const unregisterLog = query({
 
 		const entries = await Promise.all(
 			inWindow.map(async (entry) => {
-				const student = await ctx.db
-					.query("students")
-					.withIndex("by_userId", (q) => q.eq("userId", entry.userId))
-					.first();
+				const student = await studentForUser(ctx, entry.userId);
 				const movedTo = await followUpEvent(ctx, entry);
 				return {
 					_id: entry._id,
@@ -334,12 +332,7 @@ export function studentLookup(ctx: QueryCtx, now: number, known: readonly Doc<"s
 		known.map((student) => [student.userId, Promise.resolve(student)]),
 	);
 	const lookup = (userId: Id<"users">) => {
-		const cached =
-			lookups.get(userId) ??
-			ctx.db
-				.query("students")
-				.withIndex("by_userId", (q) => q.eq("userId", userId))
-				.first();
+		const cached = lookups.get(userId) ?? studentForUser(ctx, userId);
 		lookups.set(userId, cached);
 		return cached;
 	};

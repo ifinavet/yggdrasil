@@ -1,5 +1,5 @@
 import { type Editor, EditorContent } from "@tiptap/react";
-import { Separator } from "@workspace/ui/components//separator";
+import { Separator } from "@workspace/ui/components/separator";
 import {
 	Bold,
 	CodeXml,

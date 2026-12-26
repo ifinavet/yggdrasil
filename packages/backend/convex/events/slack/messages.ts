@@ -1,4 +1,3 @@
-import { BIFROST_LOCAL_URL, BIFROST_URL } from "@workspace/shared/constants";
 import {
 	DATE_PATTERNS,
 	EVENT_PLANNING,
@@ -9,7 +8,7 @@ import {
 	REMINDER_DAYS,
 } from "@workspace/shared/time";
 import type { Doc } from "../../_generated/dataModel";
-import { isLocalDevelopment } from "../../auth/local";
+import { bifrostOrigin } from "../../lib/origins";
 import type { getOrganizers } from "../queries";
 import { REVIEWED_REMINDER_KIND } from "../reminders/schedule";
 
@@ -17,7 +16,7 @@ export function escapeSlack(text: string) {
 	return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 export function eventUrl(event: Pick<Doc<"events">, "_id" | "slug">) {
-	return `${isLocalDevelopment() ? BIFROST_LOCAL_URL : BIFROST_URL}/events/${event.slug ?? event._id}`;
+	return `${bifrostOrigin()}/events/${event.slug ?? event._id}`;
 }
 const ACTION_NOTICES = [
 	"welcome:",

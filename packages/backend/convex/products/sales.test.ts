@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { refusalMessageFrom, setup } from "../../test/fixtures";
+import { eventProduct } from "../../test/products";
 import type { Id } from "../_generated/dataModel";
 import {
 	activeProductIn,
@@ -7,17 +8,6 @@ import {
 	jobListingProductFields,
 	toProductSnapshot,
 } from "./sales";
-
-const eventProduct = {
-	name: "Ordinær bedriftspresentasjon",
-	shortDescription: "",
-	longDescription: "",
-	category: "event" as const,
-	unitPriceOre: 3_000_000,
-	vatRate: 25,
-	sortOrder: 0,
-	active: true,
-};
 
 describe("toProductSnapshot", () => {
 	it("captures the id, name and price of a product", async () => {

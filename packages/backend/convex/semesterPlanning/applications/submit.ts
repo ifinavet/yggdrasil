@@ -2,7 +2,6 @@
 
 import { render } from "@react-email/render";
 import CompanyApplicationConfirmEmail from "@workspace/emails/company-application-confirm-email";
-import { HUGIN_LOCAL_URL, HUGIN_URL } from "@workspace/shared/constants";
 import { COMPANY_CONTACT_EMAIL, INFO_EMAIL } from "@workspace/shared/constants/contact";
 import { APPLICATION_CONFIRM_PATH } from "@workspace/shared/semester/application";
 import { isValidOrgNumber } from "@workspace/shared/semester/orgNumber";
@@ -11,11 +10,11 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import { type ActionCtx, action } from "../../_generated/server";
 import { isLocalDevelopment } from "../../auth/local";
-import { orderResend } from "../../jobListingOrders/emails";
+import { huginOrigin } from "../../lib/origins";
 import { generateLinkToken } from "../../lib/tokens";
+import { transactionalEmail } from "../../lib/transactionalEmail";
 import { rateLimiter } from "../rateLimits";
-import { fetchBrregUnit, RegistryUnavailableError } from "../registry/client";
-import { BLOCKED_MESSAGES, REGISTRY_UNAVAILABLE_MESSAGE } from "../registry/messages";
+import { requireActiveBrregUnit } from "../registry/client";
 import { applicationForm } from "../schema";
 import { parseApplicationForm } from "./confirmation";
 
@@ -23,7 +22,7 @@ const OUTDATED_FORM_MESSAGE =
 	"Skjemaet har blitt oppdatert siden dere åpnet det. Last inn siden på nytt, så er dere i gang igjen. Svarene deres er lagret.";
 
 export function confirmationUrl(token: string): string {
-	const url = new URL(APPLICATION_CONFIRM_PATH, isLocalDevelopment() ? HUGIN_LOCAL_URL : HUGIN_URL);
+	const url = new URL(APPLICATION_CONFIRM_PATH, huginOrigin());
 	url.hash = new URLSearchParams({ token }).toString();
 	return url.toString();
 }
@@ -51,7 +50,7 @@ async function sendConfirmationEmail(
 		return;
 	}
 	const html = await render(CompanyApplicationConfirmEmail({ subject, paragraphs, url }));
-	await orderResend.sendEmail(ctx, {
+	await transactionalEmail.sendEmail(ctx, {
 		from: `Navet <${INFO_EMAIL}>`,
 		replyTo: [COMPANY_CONTACT_EMAIL],
 		to: email,
@@ -104,23 +103,7 @@ export const submit = action({
 			);
 		}
 
-		const now = Date.now();
-		let lookup: Awaited<ReturnType<typeof fetchBrregUnit>>;
-		try {
-			lookup = await fetchBrregUnit(parsed.orgNumber, now);
-		} catch (error) {
-			if (error instanceof RegistryUnavailableError) {
-				throw new ConvexError(REGISTRY_UNAVAILABLE_MESSAGE);
-			}
-			throw error;
-		}
-		if (lookup.status === "not_found") {
-			throw new ConvexError("Fant ikke bedriften i Enhetsregisteret.");
-		}
-		if (lookup.blockedReason) {
-			throw new ConvexError(BLOCKED_MESSAGES[lookup.blockedReason]);
-		}
-
+		const registry = await requireActiveBrregUnit(parsed.orgNumber, Date.now());
 		const token = generateLinkToken();
 		const to = await ctx.runMutation(
 			internal.semesterPlanning.applications.confirmation.savePending,
@@ -128,7 +111,7 @@ export const submit = action({
 				semesterId,
 				form: { ...parsed, productId: form.productId },
 				submissionId,
-				registry: lookup.snapshot,
+				registry,
 				token,
 			},
 		);

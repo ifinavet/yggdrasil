@@ -1,4 +1,5 @@
-import { type EmailId, Resend } from "@convex-dev/resend";
+import { type EmailId, Resend, type SendEmailOptions } from "@convex-dev/resend";
+import { HUGIN_URL } from "@workspace/shared/constants";
 import { describe, expect, it, vi } from "vitest";
 import {
 	asUser,
@@ -146,6 +147,34 @@ describe("telling companies when applications open", () => {
 			applicationDeadline: "2026-12-04",
 			companies: [{ companyName: "Fjordkode AS", email: "ingrid@fjordkode.no" }],
 		});
+	});
+
+	it("links every company to the application form on Hugin", async () => {
+		const { t } = await setup();
+		const semesterId = await insertSemester(t, { status: "open" });
+		await t.run((ctx) =>
+			ctx.db.insert("companyInterest", {
+				companyName: "Fjordkode AS",
+				email: "ingrid@fjordkode.no",
+			}),
+		);
+		const send = vi.spyOn(Resend.prototype, "sendEmail").mockResolvedValue("email" as EmailId);
+
+		await t.action(internal.semesterPlanning.interest.emails.notifyApplicationsOpen, {
+			semesterId,
+		});
+
+		const received = send.mock.calls
+			.map(([, email]) => email as unknown as SendEmailOptions)
+			.filter(({ to }) => to === "ingrid@fjordkode.no");
+		expect(received).toMatchObject([
+			{
+				subject: "Nå kan dere søke om bedriftsarrangement våren 2027",
+				html: expect.stringContaining(`"${HUGIN_URL}/bestill-bedpres"`),
+			},
+		]);
+		expect(await interested(t)).toEqual([]);
+		send.mockRestore();
 	});
 
 	it("emails each company once", async () => {

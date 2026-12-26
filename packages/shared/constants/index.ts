@@ -7,12 +7,11 @@ export {
 	type Degree,
 	degreeKey,
 	degreeName,
-	NEXT_DEGREE,
 	STUDY_YEARS,
 } from "./degrees";
 export { JOB_TYPES } from "./job_types";
 export { LISTING_COLORS } from "./listing_colors";
-export { ORGANIZER_ROLES, type OrganizerRole } from "./organizer_roles";
+export { ORGANIZER_ROLE_LABELS, ORGANIZER_ROLES, type OrganizerRole } from "./organizer_roles";
 export {
 	isRevokedPoint,
 	POINT_LIMIT,
@@ -20,7 +19,7 @@ export {
 	type PointRemovalReason,
 	totalPoints,
 } from "./points";
-export { PROGRAM_DEGREES, STUDY_PROGRAMS, type StudyProgram } from "./programs";
+export { STUDY_PROGRAMS, type StudyProgram } from "./programs";
 export {
 	REGISTRATION_STATUS_LABELS,
 	REGISTRATION_STATUSES,
@@ -30,7 +29,6 @@ export {
 	degreesFor,
 	fittingDegree,
 	fittingYear,
-	isStudyProgram,
 	nextStudy,
 	refineStudentProfile,
 	type StudentProfile,
@@ -51,6 +49,5 @@ export {
 	MIDGARD_URL,
 	SLACK_API_URL,
 	SLACK_CHANNEL_URL,
-	UIO_STAND_GUIDELINES_URL,
 } from "./urls";
-export { UTM_CAMPAIGN, UTM_MEDIUM, UTM_SOURCE, type UtmTags, utmParams } from "./utm";
+export { UTM_CAMPAIGN, UTM_MEDIUM, UTM_SOURCE, utmParams } from "./utm";
