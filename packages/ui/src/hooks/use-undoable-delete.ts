@@ -7,7 +7,6 @@ import { showUndoToast } from "@workspace/ui/components/undo-toast";
 import { useMutation } from "convex/react";
 import { useCallback } from "react";
 
-// The browser clock may be off, so the server time only counts within what the request timing allows.
 function undoDeadline(undoUntil: number, requestedAt: number, answeredAt: number) {
 	const earliest = requestedAt + UNDO_WINDOW_MS;
 	const latest = answeredAt + UNDO_WINDOW_MS;
