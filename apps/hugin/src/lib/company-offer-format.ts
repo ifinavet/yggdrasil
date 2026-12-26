@@ -1,15 +1,16 @@
 import { semesterName } from "@workspace/shared/semester/labels";
-import { formatSemesterDay, osloToday, type SemesterRef, termOfDay } from "@workspace/shared/time";
+import {
+	DATE_PATTERNS,
+	formatOsloDate,
+	formatSemesterDay,
+	osloToday,
+	type SemesterRef,
+	termOfDay,
+} from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
 import { dateCellParts, dayAndMonth } from "./company-application-format";
 
 // Date and semester labels for the offer page.
-
-const OSLO_TIME = new Intl.DateTimeFormat("nb-NO", {
-	timeZone: "Europe/Oslo",
-	hour: "2-digit",
-	minute: "2-digit",
-});
 
 /** «Tirsdag 9. februar 2027», for the offered day as a heading. */
 export function offerDayHeading(date: string): string {
@@ -33,7 +34,7 @@ export function osloDayMonth(epoch: number): string {
 
 /** «5. desember kl. 08:31», a moment in Oslo time. */
 export function osloDayAndTime(epoch: number): string {
-	return `${osloDayMonth(epoch)} kl. ${OSLO_TIME.format(epoch)}`;
+	return `${osloDayMonth(epoch)} kl. ${formatOsloDate(epoch, DATE_PATTERNS.time)}`;
 }
 
 /** «Våren 2027», the semester the offer was made for. */

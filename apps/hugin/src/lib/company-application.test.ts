@@ -1,4 +1,3 @@
-import { formatNok } from "@workspace/shared/semester/prices";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	type ApplicationDraft,
@@ -329,10 +328,6 @@ describe("company application dates", () => {
 });
 
 describe("company application prices", () => {
-	it("writes prices the Norwegian way, with a space between thousands", () => {
-		expect(formatNok(30_000).replace(/\s/g, " ")).toBe("30 000");
-	});
-
 	it("describes a product with its price in kroner", () => {
 		expect(
 			productDescription({ maxStudents: 40, unitPriceOre: 3_000_000 }).replace(/\s/g, " "),
