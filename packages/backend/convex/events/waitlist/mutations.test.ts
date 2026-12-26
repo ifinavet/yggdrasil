@@ -45,6 +45,23 @@ const SKIPPED_EVENTS: {
 	},
 ];
 
+async function expiredOfferWithNextInLine(overrides: EventOverrides = {}) {
+	const { t, companyId } = await setup();
+	const now = Date.now();
+	const eventId = await insertEvent(t, companyId, { participationLimit: 1, ...overrides });
+	const [expired, waiting] = [
+		await insertUser(t, "utlopt@example.com"),
+		await insertUser(t, "venter@example.com"),
+	];
+	const offeredAt = now - EXPIRED_OFFER_AGE_IN_MS;
+	const queuedAt = now - 10 * HOUR_IN_MS;
+	return {
+		t,
+		expiredId: await insertRegistration(t, eventId, expired._id, "pending", offeredAt),
+		waitingId: await insertRegistration(t, eventId, waiting._id, "waitlist", queuedAt),
+	};
+}
+
 beforeEach(() => {
 	vi.useFakeTimers({ toFake: ["Date"], now: new Date().setHours(12, 0, 0, 0) });
 });
@@ -55,25 +72,7 @@ afterEach(() => {
 
 describe("checkPendingRegistrations", () => {
 	it("moves an expired offer to the back and offers the seat to the next in line", async () => {
-		const { t, companyId } = await setup();
-		const now = Date.now();
-		const eventId = await insertEvent(t, companyId, { participationLimit: 1 });
-		const expiredUser = await insertUser(t, "utlopt@example.com");
-		const expiredId = await insertRegistration(
-			t,
-			eventId,
-			expiredUser._id,
-			"pending",
-			now - EXPIRED_OFFER_AGE_IN_MS,
-		);
-		const waitingUser = await insertUser(t, "venter@example.com");
-		const waitingId = await insertRegistration(
-			t,
-			eventId,
-			waitingUser._id,
-			"waitlist",
-			now - 10 * HOUR_IN_MS,
-		);
+		const { t, expiredId, waitingId } = await expiredOfferWithNextInLine();
 
 		await t.mutation(waitlistMutations.checkPendingRegistrations, {});
 
@@ -223,13 +222,7 @@ describe("checkPendingRegistrations", () => {
 	});
 
 	it("offers no seat once the event has started", async () => {
-		const { t, companyId } = await setup();
-		const now = Date.now();
-		const eventId = await insertEvent(t, companyId, { participationLimit: 1, eventStart: now });
-		const expiredUser = await insertUser(t, "utlopt@example.com");
-		await insertRegistration(t, eventId, expiredUser._id, "pending", now - EXPIRED_OFFER_AGE_IN_MS);
-		const waitingUser = await insertUser(t, "venter@example.com");
-		const waitingId = await insertRegistration(t, eventId, waitingUser._id, "waitlist", now);
+		const { t, waitingId } = await expiredOfferWithNextInLine({ eventStart: Date.now() });
 
 		await t.mutation(waitlistMutations.checkPendingRegistrations, {});
 
