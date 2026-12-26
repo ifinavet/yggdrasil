@@ -11,8 +11,10 @@ import {
 	listScheduledRecipients,
 	registrationLogFor,
 	setup,
+	type TestBackend,
 } from "../../../test/fixtures";
 import { internal } from "../../_generated/api";
+import type { Id } from "../../_generated/dataModel";
 
 const waitlistMutations = internal.events.waitlist.mutations;
 
@@ -60,27 +62,22 @@ const EXPIRING_EVENTS: typeof SKIPPED_EVENTS = [
 	},
 ];
 
+async function insertExpiredQueue(t: TestBackend, eventId: Id<"events">, now: number) {
+	const expired = await insertUser(t, "utlopt@example.com");
+	const waiting = await insertUser(t, "venter@example.com");
+	const [expiredId, waitingId] = await Promise.all([
+		insertRegistration(t, eventId, expired._id, "pending", now - EXPIRED_OFFER_AGE_IN_MS),
+		insertRegistration(t, eventId, waiting._id, "waitlist", now - 10 * HOUR_IN_MS),
+	]);
+	return { expiredId, waitingId };
+}
+
 describe("checkPendingRegistrations", () => {
 	it("moves an expired offer to the back and offers the seat to the next in line", async () => {
 		const { t, companyId } = await setup();
 		const now = Date.now();
 		const eventId = await insertEvent(t, companyId, { participationLimit: 1 });
-		const expiredUser = await insertUser(t, "utlopt@example.com");
-		const expiredId = await insertRegistration(
-			t,
-			eventId,
-			expiredUser._id,
-			"pending",
-			now - EXPIRED_OFFER_AGE_IN_MS,
-		);
-		const waitingUser = await insertUser(t, "venter@example.com");
-		const waitingId = await insertRegistration(
-			t,
-			eventId,
-			waitingUser._id,
-			"waitlist",
-			now - 10 * HOUR_IN_MS,
-		);
+		const { expiredId, waitingId } = await insertExpiredQueue(t, eventId, now);
 
 		await t.mutation(waitlistMutations.checkPendingRegistrations, {});
 
@@ -164,22 +161,7 @@ describe("checkPendingRegistrations", () => {
 				participationLimit: 1,
 				...overridesAt(now),
 			});
-			const expiredUser = await insertUser(t, "utlopt@example.com");
-			const expiredId = await insertRegistration(
-				t,
-				eventId,
-				expiredUser._id,
-				"pending",
-				now - EXPIRED_OFFER_AGE_IN_MS,
-			);
-			const waitingUser = await insertUser(t, "venter@example.com");
-			const waitingId = await insertRegistration(
-				t,
-				eventId,
-				waitingUser._id,
-				"waitlist",
-				now - 10 * HOUR_IN_MS,
-			);
+			const { expiredId, waitingId } = await insertExpiredQueue(t, eventId, now);
 
 			await t.mutation(waitlistMutations.checkPendingRegistrations, {});
 
@@ -268,22 +250,7 @@ describe("checkPendingRegistrations", () => {
 		const eventId = await insertEvent(t, companyId, { participationLimit: 1 });
 		const seatedUser = await insertUser(t, "sitter@example.com");
 		await insertRegistration(t, eventId, seatedUser._id, "registered", now);
-		const expiredUser = await insertUser(t, "utlopt@example.com");
-		const expiredId = await insertRegistration(
-			t,
-			eventId,
-			expiredUser._id,
-			"pending",
-			now - EXPIRED_OFFER_AGE_IN_MS,
-		);
-		const waitingUser = await insertUser(t, "venter@example.com");
-		const waitingId = await insertRegistration(
-			t,
-			eventId,
-			waitingUser._id,
-			"waitlist",
-			now - 10 * HOUR_IN_MS,
-		);
+		const { expiredId, waitingId } = await insertExpiredQueue(t, eventId, now);
 
 		await t.mutation(waitlistMutations.checkPendingRegistrations, {});
 
