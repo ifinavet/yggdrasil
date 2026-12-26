@@ -14,6 +14,7 @@ import {
 import {
 	calendarDaysBetween,
 	localDateAndMinute,
+	MINUTE_MS,
 	minutesToClock,
 	osloDateTimeToEpoch,
 } from "@workspace/shared/time";
@@ -139,7 +140,7 @@ async function loadSchedulingInputs(context: ScheduleContext, reserved: Existing
 				.filter((interview) => interview.interviewerIds.includes(person.userId))
 				.map(({ startAt, endAt }) => ({
 					start: startAt,
-					end: endAt + period.buffer * 60_000,
+					end: endAt + period.buffer * MINUTE_MS,
 				}));
 			return {
 				id: person.userId,
@@ -156,7 +157,7 @@ async function loadSchedulingInputs(context: ScheduleContext, reserved: Existing
 		times.set(time, startAt);
 		if (
 			startAt < Math.max(period.interviewStartAt, Date.now() + MIN_INTERVIEW_NOTICE_MS) ||
-			startAt + period.duration * 60000 > period.interviewEndAt
+			startAt + period.duration * MINUTE_MS > period.interviewEndAt
 		)
 			return [];
 		const key = roomKey(slot.room);
@@ -164,7 +165,7 @@ async function loadSchedulingInputs(context: ScheduleContext, reserved: Existing
 			rooms.some(
 				(interview) =>
 					interview.key === key &&
-					interview.startAt < startAt + period.duration * 60000 &&
+					interview.startAt < startAt + period.duration * MINUTE_MS &&
 					startAt < interview.endAt,
 			)
 		)

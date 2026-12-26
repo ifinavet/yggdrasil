@@ -10,7 +10,12 @@ import {
 	validHours,
 } from "@workspace/shared/admissions";
 import { semesterLabel } from "@workspace/shared/products";
-import { getEventSemester, localDateAndMinute } from "@workspace/shared/time";
+import {
+	getEventSemester,
+	HOUR_MS,
+	localDateAndMinute,
+	OSLO_TIME_ZONE,
+} from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { pick } from "convex-helpers";
 import { internal } from "../_generated/api";
@@ -106,7 +111,7 @@ async function cancelScheduledInterview(
 	const emailsApplicant = notifyApplicant && interview.startAt > now;
 	if (emailsApplicant) requireRecipient(await ctx.db.get(app.userId), recipient);
 	const revision = interview.revision + 1;
-	const refillEligible = interview.startAt - now >= 48 * 60 * 60 * 1000;
+	const refillEligible = interview.startAt - now >= 48 * HOUR_MS;
 	await ctx.db.patch(interview._id, { status: "cancelled", revision, publishedAt: undefined });
 	await ctx.db.patch(app._id, { revision: app.revision + 1 });
 	await startDelivery(ctx, {
@@ -175,7 +180,7 @@ export const createPeriod = mutation({
 			...args,
 			title: `Opptak - ${semesterLabel(getEventSemester(args.applicationStartAt))}`,
 			retentionAt: periodRetentionAt(args.interviewEndAt),
-			timezone: args.timezone ?? "Europe/Oslo",
+			timezone: args.timezone ?? OSLO_TIME_ZONE,
 		};
 		validatePeriodWindow(fields);
 		if (fields.applicationEndAt <= Date.now())

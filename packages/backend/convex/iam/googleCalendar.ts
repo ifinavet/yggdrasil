@@ -5,7 +5,7 @@ import {
 	GOOGLE_CALENDAR_API_URL,
 	GOOGLE_CALENDAR_DEFAULT_SCOPES,
 } from "@workspace/shared/constants";
-import { coversInterval, localDateTimeToEpoch } from "@workspace/shared/time";
+import { coversInterval, localDateTimeToEpoch, OSLO_TIME_ZONE } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import { sha256 } from "../lib/tokens";
 import { directoryUrl, type GoogleConfig, isWorkspaceEmail } from "./config";
@@ -193,7 +193,7 @@ export function googleCalendarClient(config: GoogleConfig | null, subject: strin
 					requestBody: {
 						timeMin,
 						timeMax,
-						timeZone: "Europe/Oslo",
+						timeZone: OSLO_TIME_ZONE,
 						items: calendarIds.map((id) => ({ id })),
 					},
 				});

@@ -3,6 +3,7 @@
 import { interviewDetails, roomUrl } from "@workspace/shared/admissions";
 import { BIFROST_URL } from "@workspace/shared/constants";
 import { EVENT_CONTACT_EMAIL, INFO_EMAIL } from "@workspace/shared/constants/contact";
+import { MINUTE_MS } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
@@ -28,8 +29,6 @@ import {
 	type Slack,
 } from "./slack";
 import type { Operation } from "./workflow";
-
-const MINUTE = 60_000;
 
 function current(ctx: ActionCtx, operation: Operation) {
 	return ctx.runQuery(internal.admissions.internal.operationIsCurrent, { operation });
@@ -131,7 +130,7 @@ async function assertInterviewerAvailability(
 ) {
 	const { interview, period } = claimed;
 	if (!interview) throw new Error("Fant ikke intervjuet.");
-	const endWithBuffer = interview.endAt + period.buffer * MINUTE;
+	const endWithBuffer = interview.endAt + period.buffer * MINUTE_MS;
 	const client = googleCalendarClient(config, person.email);
 	const from = new Date(interview.startAt).toISOString();
 	const to = new Date(endWithBuffer).toISOString();
