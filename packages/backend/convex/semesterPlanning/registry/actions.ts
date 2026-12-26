@@ -1,4 +1,4 @@
-import { isValidOrgNumber, normalizeOrgNumber } from "@workspace/shared/semester/orgNumber";
+import { isValidOrgNumber, normalizeOrgNumber } from "@workspace/shared/semester/org-number";
 import { ConvexError, v } from "convex/values";
 import { action } from "../../functions";
 import { rateLimiter } from "../rateLimits";

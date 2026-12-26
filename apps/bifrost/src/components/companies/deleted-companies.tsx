@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { formatOrgNumber } from "@workspace/shared/semester/orgNumber";
+import { formatOrgNumber } from "@workspace/shared/semester/org-number";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import {

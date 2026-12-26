@@ -1,4 +1,4 @@
-export { ACCESS_RIGHTS } from "./access_levels";
+export { ACCESS_RIGHTS } from "./access-levels";
 export { COMPANY_CONTACT_EMAIL, JOB_LISTING_ORDER_EMAIL } from "./contact";
 export {
 	DEGREE_TYPES,
@@ -9,9 +9,9 @@ export {
 	degreeName,
 	STUDY_YEARS,
 } from "./degrees";
-export { JOB_TYPES } from "./job_types";
-export { LISTING_COLORS } from "./listing_colors";
-export { ORGANIZER_ROLE_LABELS, ORGANIZER_ROLES, type OrganizerRole } from "./organizer_roles";
+export { JOB_TYPES } from "./job-types";
+export { LISTING_COLORS } from "./listing-colors";
+export { ORGANIZER_ROLE_LABELS, ORGANIZER_ROLES, type OrganizerRole } from "./organizer-roles";
 export {
 	isRevokedPoint,
 	POINT_LIMIT,
@@ -24,7 +24,7 @@ export {
 	REGISTRATION_STATUS_LABELS,
 	REGISTRATION_STATUSES,
 	type RegistrationStatus,
-} from "./registration_statuses";
+} from "./registration-statuses";
 export {
 	degreesFor,
 	fittingDegree,

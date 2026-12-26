@@ -1,5 +1,5 @@
 import { MAX_HELPERS } from "@workspace/shared/semester/limits";
-import { toCompanyProfileOrgNumber } from "@workspace/shared/semester/orgNumber";
+import { toCompanyProfileOrgNumber } from "@workspace/shared/semester/org-number";
 import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { internalRoles, userHasRole } from "../../auth/accessRights";

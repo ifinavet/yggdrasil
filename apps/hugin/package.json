@@ -36,7 +36,6 @@
 		"@types/react-dom": "catalog:",
 		"@workspace/typescript-config": "workspace:*",
 		"jsdom": "catalog:",
-		"tailwindcss": "catalog:",
 		"typescript": "catalog:",
 		"vitest": "catalog:"
 	}

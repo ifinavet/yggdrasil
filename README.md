@@ -113,16 +113,16 @@ This starts the local backend, Midgard at `http://localhost:3000`, Bifrost at `h
 Every pull request runs [these four commands](.github/workflows/ci.yml), which you can also run locally:
 
 ```bash
-pnpm lint          # biome in one pass (pnpm lint:fix writes the fixes)
+pnpm lint          # biome (pnpm lint:fix writes the fixes), then knip for unused code and dependencies
 pnpm check-types   # shared dependency versions, then tsc --noEmit in every package
 pnpm compile       # next build in compile mode, no backend needed
-pnpm test          # vitest, per package
+pnpm test          # the project lint rules, then vitest per package
 ```
 
 CI also checks that the email preview server renders a template and that the production deploy workflow never
 calls `convex run`.
 
-`pnpm lint` covers the whole repo except `packages/ui`, which `biome.json` excludes. `pnpm compile`
+Biome covers the whole repo except `packages/ui`, which `biome.json` excludes. `pnpm lint` prints errors only; `pnpm exec biome check .` adds the warnings. `pnpm compile`
 skips prerendering, so it needs no Convex deployment and works on forks; midgard's prerendered pages
 fetch from Convex at build time and nothing checks them until the production deploy. `pnpm build` is
 that real production build and needs a reachable `NEXT_PUBLIC_CONVEX_URL`. `check-types` and `compile`

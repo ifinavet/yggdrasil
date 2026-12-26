@@ -1,4 +1,4 @@
-import { isValidOrgNumber, normalizeOrgNumber } from "@workspace/shared/semester/orgNumber";
+import { isValidOrgNumber, normalizeOrgNumber } from "@workspace/shared/semester/org-number";
 
 const CREATE_COMPANY_PATH = "/companies/create-company";
 
