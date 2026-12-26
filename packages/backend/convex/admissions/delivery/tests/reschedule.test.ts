@@ -16,6 +16,7 @@ import { api, internal } from "../../../_generated/api";
 import type { Id } from "../../../_generated/dataModel";
 import * as config from "../../../iam/config";
 import * as google from "../../../iam/googleCalendar";
+import { sha256 } from "../../../lib/tokens";
 import { trackedEmail } from "../../../lib/trackedEmail";
 
 const calendars = new Map<string, ReturnType<typeof calendarClient>>();
@@ -290,7 +291,10 @@ it("moves the calendar event to a new owner when the old owner leaves the interv
 		context.interview.calendarEventId,
 		"all",
 	);
-	expect(interview.calendarEventId).not.toBe(context.interview.calendarEventId);
+	expect(context.interview.calendarEventId).toBe(await sha256(`navet-admissions:${interview._id}`));
+	expect(interview.calendarEventId).toBe(
+		await sha256(`navet-admissions:${interview._id}:${interview.revision}`),
+	);
 	expect(interview.calendarOwnerId).toBe(newOwner._id);
 	expect(calendarFor(newOwner.email).upsertEvent).toHaveBeenCalledWith(
 		"primary",
