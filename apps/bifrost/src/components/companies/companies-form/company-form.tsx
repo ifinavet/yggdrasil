@@ -13,7 +13,7 @@ import { Input } from "@workspace/ui/components/input";
 import { Send, Trash } from "lucide-react";
 import { formSubmitOptions, handleFormSubmit } from "@/components/common/forms/form-submit-actions";
 import DescriptionEditor from "@/components/common/forms/markdown-editor/editor";
-import { type CompanyFormValues, formSchema } from "@/constants/schemas/companies-form-schema";
+import { type CompanyFormValues, companySchema } from "@/constants/schemas/companies-form-schema";
 import SelectImage from "./select-image";
 
 export default function CompanyForm({
@@ -28,7 +28,7 @@ export default function CompanyForm({
 	const form = useForm({
 		defaultValues,
 		validators: {
-			onSubmit: formSchema,
+			onSubmit: companySchema,
 		},
 		...formSubmitOptions({
 			primary: onPrimarySubmitAction,

@@ -12,7 +12,7 @@ export {
 } from "./degrees";
 export { JOB_TYPES } from "./job_types";
 export { LISTING_COLORS } from "./listing_colors";
-export { ORGANIZER_ROLES, type OrganizerRole } from "./organizer_roles";
+export { ORGANIZER_ROLE_LABELS, ORGANIZER_ROLES, type OrganizerRole } from "./organizer_roles";
 export {
 	isRevokedPoint,
 	POINT_LIMIT,

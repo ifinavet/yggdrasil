@@ -15,7 +15,7 @@ import { Input } from "@workspace/ui/components/input";
 import { StudentProfileFields } from "@workspace/ui/components/student-profile-fields";
 import { type Preloaded, useMutation, usePreloadedQuery } from "convex/react";
 import { toast } from "sonner";
-import { z } from "zod/v4";
+import { z } from "zod";
 
 const formSchema = z
 	.object({

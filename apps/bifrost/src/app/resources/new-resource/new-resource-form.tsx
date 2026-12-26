@@ -26,7 +26,6 @@ export default function NewResourceForm() {
 		content: "",
 		excerpt: "",
 		tag: "",
-		gradient: cardColors[randomKey ?? "blue"],
 		icon: "pencil",
 	};
 

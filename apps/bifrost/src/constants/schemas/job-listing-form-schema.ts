@@ -1,5 +1,5 @@
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
-import z from "zod/v4";
+import z from "zod";
 
 const formSchema = z.object({
 	title: z.string("").min(1, "Tittel er påkrevd"),

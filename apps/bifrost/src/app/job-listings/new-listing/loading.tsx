@@ -1,31 +1,15 @@
-import {
-	Breadcrumb,
-	BreadcrumbItem,
-	BreadcrumbLink,
-	BreadcrumbList,
-	BreadcrumbPage,
-	BreadcrumbSeparator,
-} from "@workspace/ui/components/breadcrumb";
+import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
 import JobListingFormSkeleton from "@/components/job-listings/job-listing-form-skeleton";
 
 export default function NewJobListingLoading() {
 	return (
 		<>
-			<Breadcrumb>
-				<BreadcrumbList>
-					<BreadcrumbItem>
-						<BreadcrumbLink href="/">Hjem</BreadcrumbLink>
-					</BreadcrumbItem>
-					<BreadcrumbSeparator />
-					<BreadcrumbItem>
-						<BreadcrumbLink href="/job-listings">Stillingsannonser</BreadcrumbLink>
-					</BreadcrumbItem>
-					<BreadcrumbSeparator />
-					<BreadcrumbItem>
-						<BreadcrumbPage>Ny stillingsannonse</BreadcrumbPage>
-					</BreadcrumbItem>
-				</BreadcrumbList>
-			</Breadcrumb>
+			<PageBreadcrumb
+				trail={[
+					{ label: "Stillingsannonser", href: "/job-listings" },
+					{ label: "Ny stillingsannonse" },
+				]}
+			/>
 
 			<JobListingFormSkeleton showDeleteButton={false} />
 		</>

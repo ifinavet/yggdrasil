@@ -8,7 +8,7 @@ import { Pencil } from "lucide-react";
 import { usePostHog } from "posthog-js/react";
 import { useState } from "react";
 import { toast } from "sonner";
-import type { boardMemberSchema } from "@/constants/schemas/boardmember-form-schema";
+import type { BoardMemberFormValues } from "@/constants/schemas/boardmember-form-schema";
 import BoardMemberForm from "./board-member-form";
 
 export default function EditBoardMember({
@@ -24,7 +24,7 @@ export default function EditBoardMember({
 	const boardMember = useQuery(api.users.organization.queries.getById, { id: internalId });
 
 	const updateBoardMember = useMutation(api.users.organization.mutations.upsertBoardMember);
-	const onSubmit = (data: boardMemberSchema) => {
+	const onSubmit = (data: BoardMemberFormValues) => {
 		updateBoardMember({
 			id: internalId,
 			userId: data.userId as Id<"users">,

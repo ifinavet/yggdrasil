@@ -17,7 +17,7 @@ import {
 	TableHead,
 	TableHeader,
 	TableRow,
-} from "@workspace/ui/components//table";
+} from "@workspace/ui/components/table";
 import { cn } from "@workspace/ui/lib/utils";
 import { Fragment, type ReactNode } from "react";
 import { isRowClick } from "./row-click";

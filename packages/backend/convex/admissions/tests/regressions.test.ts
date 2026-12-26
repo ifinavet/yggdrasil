@@ -949,7 +949,8 @@ it("schedules offer expiration when an accepted decision email is delivered", as
 			offerStatus: "pending",
 			offerDeadline: now + 1_000,
 		});
-		await value.t.finishAllScheduledFunctions(vi.runAllTimers);
+		vi.advanceTimersByTime(1_000);
+		await value.t.finishInProgressScheduledFunctions();
 		expect(await value.t.run((ctx) => ctx.db.get(applicationId))).toMatchObject({
 			offerStatus: "expired",
 		});

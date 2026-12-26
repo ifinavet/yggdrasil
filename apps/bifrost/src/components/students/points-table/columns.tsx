@@ -3,7 +3,6 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { humanReadableFullDateTime } from "@workspace/shared/time";
-import { Button } from "@workspace/ui/components//button";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -14,10 +13,11 @@ import {
 	AlertDialogTitle,
 	AlertDialogTrigger,
 } from "@workspace/ui/components/alert-dialog";
+import { Button } from "@workspace/ui/components/button";
 import { Trash } from "lucide-react";
 import type { DataTableFeatures } from "@/components/common/tables/data-table";
 
-export type Registration = {
+export type Point = {
 	pointId: Id<"points">;
 	severity: number;
 	reason: string;
@@ -26,7 +26,7 @@ export type Registration = {
 
 export const createColumns = (
 	onDelete: (pointId: Id<"points">) => void,
-): ColumnDef<DataTableFeatures, Registration>[] => [
+): ColumnDef<DataTableFeatures, Point>[] => [
 	{
 		id: "index",
 		header: "#",
@@ -35,7 +35,7 @@ export const createColumns = (
 		},
 	},
 	{
-		accessorKey: "awaredTime",
+		accessorKey: "awardedTime",
 		header: "Tildelt tidspunkt",
 		cell: ({ row }) => {
 			return <>{humanReadableFullDateTime(row.original.awardedTime)}</>;
