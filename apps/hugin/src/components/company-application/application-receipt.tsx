@@ -31,7 +31,7 @@ export function ApplicationReceipt({ receipt }: Readonly<{ receipt: Receipt }>) 
 			<div className="mt-1 grid size-[46px] place-items-center rounded-xl bg-primary-light text-primary">
 				<Check aria-hidden className="size-6" strokeWidth={2.4} />
 			</div>
-			<h1 className="m-0 mt-4 font-bold text-[21px] text-primary leading-[1.22] tracking-[-0.015em] dark:text-primary-foreground">
+			<h1 className="m-0 mt-4 text-[21px] leading-[1.22] font-bold tracking-[-0.015em] text-primary dark:text-primary-foreground">
 				{COPY.receipt.title}
 			</h1>
 			<p className="m-0 mt-2 text-[14.5px] leading-normal">
@@ -47,11 +47,11 @@ export function ApplicationReceipt({ receipt }: Readonly<{ receipt: Receipt }>) 
 			>
 				<h2
 					id="receipt-summary"
-					className="m-0 mb-2.5 font-semibold text-[13px] text-muted-foreground"
+					className="m-0 mb-2.5 text-[13px] font-semibold text-muted-foreground"
 				>
 					{COPY.receipt.summary}
 				</h2>
-				<dl className="m-0 grid grid-cols-[92px_1fr] gap-y-[9px] text-[13.5px] tabular-nums leading-[1.4]">
+				<dl className="m-0 grid grid-cols-[92px_1fr] gap-y-[9px] text-[13.5px] leading-[1.4] tabular-nums">
 					<Row label={ROWS.company}>
 						{company.name}
 						<br />
@@ -66,7 +66,7 @@ export function ApplicationReceipt({ receipt }: Readonly<{ receipt: Receipt }>) 
 					<Row label={ROWS.escape}>{ESCAPE_LABELS[receipt.wantsToUseEscape]}</Row>
 					<Row label={ROWS.invoice}>
 						{billingLines(receipt.billing).map((line) => (
-							<span key={line} className="block whitespace-pre-line break-words">
+							<span key={line} className="block break-words whitespace-pre-line">
 								{line}
 							</span>
 						))}

@@ -89,7 +89,7 @@ export function ApplicationsTab({ semester }: Readonly<{ semester: Doc<"semester
 
 	if (!rows) {
 		return (
-			<div className="bg-card grid gap-2 rounded-lg border p-4">
+			<div className="grid gap-2 rounded-lg border bg-card p-4">
 				{[0, 1, 2, 3].map((index) => (
 					<Skeleton key={index} className="h-9" />
 				))}

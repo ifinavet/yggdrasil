@@ -98,7 +98,7 @@ export function OfferDialog({
 							<Field>
 								<FieldLabel htmlFor="offer-group">Arbeidsgruppe (valgfritt)</FieldLabel>
 								{candidate.groupId && (
-									<p className="text-muted-foreground text-sm">
+									<p className="text-sm text-muted-foreground">
 										Søkerens ønske er {candidate.group}.
 									</p>
 								)}
@@ -132,7 +132,7 @@ export function OfferDialog({
 							/>
 						)}
 					</form.AppField>
-					<p className="text-muted-foreground text-sm">
+					<p className="text-sm text-muted-foreground">
 						Utkastet lagres uten å sende e-post. Velg «Se gjennom og send tilbud» etterpå, eller
 						send tilbud og avslag samlet med «Send svar».
 					</p>

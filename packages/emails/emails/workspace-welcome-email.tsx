@@ -25,7 +25,7 @@ export default function WorkspaceWelcomeEmail({
 				Nå er Navet-kontoen din klar! Følg disse tre stegene for å komme i gang.
 			</Text>
 
-			<Heading as="h2" className="text-primary text-xl">
+			<Heading as="h2" className="text-xl text-primary">
 				1. Logg inn på Google
 			</Heading>
 			<Section className="rounded-md bg-gray-100 px-4 py-2">
@@ -50,7 +50,7 @@ export default function WorkspaceWelcomeEmail({
 				</Text>
 			) : null}
 
-			<Heading as="h2" className="text-primary text-xl">
+			<Heading as="h2" className="text-xl text-primary">
 				2. Bli med i Slack (obligatorisk)
 			</Heading>
 			<Text>
@@ -58,13 +58,13 @@ export default function WorkspaceWelcomeEmail({
 				din. Bruk Navet-adressen din når du blir med.
 			</Text>
 			{slackInviteLink ? (
-				<Button href={slackInviteLink} className="bg-primary rounded-md px-5 py-3 text-white">
+				<Button href={slackInviteLink} className="rounded-md bg-primary px-5 py-3 text-white">
 					Bli med i Slack
 				</Button>
 			) : (
 				<Text>Svar på denne e-posten for å få en invitasjon til Slack.</Text>
 			)}
-			<Heading as="h2" className="text-primary text-xl">
+			<Heading as="h2" className="text-xl text-primary">
 				3. Logg inn i Bifrost
 			</Heading>
 			<Text>
@@ -79,7 +79,7 @@ export default function WorkspaceWelcomeEmail({
 				og logger inn med den samme Navet-kontoen.
 			</Text>
 
-			<Button href={BIFROST_URL} className="bg-primary rounded-md px-5 py-3 text-white">
+			<Button href={BIFROST_URL} className="rounded-md bg-primary px-5 py-3 text-white">
 				Åpne Bifrost
 			</Button>
 

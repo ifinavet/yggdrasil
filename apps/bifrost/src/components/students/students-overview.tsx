@@ -46,7 +46,7 @@ const columns: ColumnDef<DataTableFeatures, StudentColumns>[] = [
 			const color =
 				statusColors[status as keyof typeof statusColors] || "bg-gray-100 text-gray-800";
 			return (
-				<span className={`rounded-full px-2 py-1 font-medium text-xs ${color}`}>{status}</span>
+				<span className={`rounded-full px-2 py-1 text-xs font-medium ${color}`}>{status}</span>
 			);
 		},
 	},

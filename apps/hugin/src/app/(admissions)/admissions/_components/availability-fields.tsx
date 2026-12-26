@@ -107,7 +107,7 @@ export function AvailabilityFields({
 							);
 						})}
 						{selected && !valid && (
-							<p role="alert" className="text-destructive mt-2 text-sm">
+							<p role="alert" className="mt-2 text-sm text-destructive">
 								Velg hele kvarter mellom {clock(hours.dayStart)} og {clock(hours.dayEnd)}. Slutt må
 								være etter start, og tidsrommene kan ikke overlappe.
 							</p>

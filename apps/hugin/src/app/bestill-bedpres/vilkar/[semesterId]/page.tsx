@@ -38,7 +38,7 @@ async function LoadedTerms({ params }: Readonly<{ params: Promise<{ semesterId: 
 	return (
 		<>
 			<div className="flex flex-wrap items-center justify-between gap-3">
-				<h1 className="font-semibold text-2xl">Standardvilkår for {terms.name.toLowerCase()}</h1>
+				<h1 className="text-2xl font-semibold">Standardvilkår for {terms.name.toLowerCase()}</h1>
 				<Button asChild variant="outline">
 					<a href={terms.url} download>
 						<Download /> Last ned PDF

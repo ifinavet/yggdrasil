@@ -7,7 +7,7 @@ import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-ques
 
 export function FormSection({ children }: Readonly<{ children: ReactNode }>) {
 	return (
-		<h2 className="m-0 mt-[26px] font-bold text-[17px] text-primary leading-tight tracking-[-0.01em] dark:text-primary-foreground">
+		<h2 className="m-0 mt-[26px] text-[17px] leading-tight font-bold tracking-[-0.01em] text-primary dark:text-primary-foreground">
 			{children}
 		</h2>
 	);
@@ -100,7 +100,7 @@ export function FieldLabel({
 }: Readonly<{ htmlFor: string; label: string; children: ReactNode }>) {
 	return (
 		<div className="grid gap-1">
-			<label htmlFor={htmlFor} className="font-semibold text-[12.5px] text-muted-foreground">
+			<label htmlFor={htmlFor} className="text-[12.5px] font-semibold text-muted-foreground">
 				{label}
 			</label>
 			{children}

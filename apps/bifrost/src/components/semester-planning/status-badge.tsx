@@ -7,7 +7,7 @@ export function StatusBadge({
 	className,
 }: Readonly<{ status: ApplicationStatus; className?: string }>) {
 	return (
-		<span className={cn("inline-flex items-center gap-2 whitespace-nowrap text-sm", className)}>
+		<span className={cn("inline-flex items-center gap-2 text-sm whitespace-nowrap", className)}>
 			<span
 				aria-hidden
 				className={cn("size-2 shrink-0 rounded-full", STATUS_DOT_CLASSES[status])}

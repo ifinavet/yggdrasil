@@ -81,13 +81,13 @@ function DatesCardBody({
 	locked,
 }: Readonly<{ dates: Doc<"semesterDates">[] | undefined; locked: boolean }>) {
 	if (dates === undefined) {
-		return <output className="text-muted-foreground text-sm">Henter datoer …</output>;
+		return <output className="text-sm text-muted-foreground">Henter datoer …</output>;
 	}
 	if (dates.length === 0) {
 		return (
 			<div className="rounded-lg border border-dashed px-4 py-10 text-center">
-				<p className="font-medium text-sm">Ingen datoer ennå</p>
-				<p className="mt-1 text-muted-foreground text-sm">
+				<p className="text-sm font-medium">Ingen datoer ennå</p>
+				<p className="mt-1 text-sm text-muted-foreground">
 					Velg første og siste dato og lagre, så lages tirsdagene og torsdagene her.
 				</p>
 			</div>

@@ -106,7 +106,7 @@ function SubmissionReceipt() {
 			<FormStatePanel
 				{...feedbackStateCopy.submitted}
 				action={
-					<output aria-live="polite" className="text-muted-foreground text-sm">
+					<output aria-live="polite" className="text-sm text-muted-foreground">
 						{feedbackCopy.redirectCountdown(secondsRemaining)}
 					</output>
 				}

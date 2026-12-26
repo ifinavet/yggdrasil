@@ -48,7 +48,7 @@ export default async function Registrations({ className }: Readonly<{ className?
 								</CardDescription>
 							</CardHeader>
 							<CardContent>
-								<p className="text-balance font-semibold tracking-normal">
+								<p className="font-semibold tracking-normal text-balance">
 									Du er{" "}
 									{registration.status === "registered"
 										? "påmeldt dette arrangementet"
@@ -80,7 +80,7 @@ export default async function Registrations({ className }: Readonly<{ className?
 								</CardDescription>
 							</CardHeader>
 							<CardContent className="grid gap-2">
-								<p className="text-balance font-semibold tracking-normal">
+								<p className="font-semibold tracking-normal text-balance">
 									Du var{" "}
 									{registration.status === "registered"
 										? "påmeldt dette arrangementet"

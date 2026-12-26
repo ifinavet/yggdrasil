@@ -38,7 +38,7 @@ function DemandBar({ demand, scale }: Readonly<{ demand: number; scale: number }
 			<i style={{ width: `${wanted * 100}%`, background: PRIMARY_SERIES_COLOR }} />
 			<i style={{ width: `${unused * 100}%`, background: UNUSED_COLOR }} />
 			<i
-				className={over > 0 ? "border-card border-l-2" : undefined}
+				className={over > 0 ? "border-l-2 border-card" : undefined}
 				style={{ width: `${over * 100}%`, background: INSIGHT_ACCENT_COLOR }}
 			/>
 		</div>

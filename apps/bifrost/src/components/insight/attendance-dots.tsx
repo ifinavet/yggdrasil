@@ -120,7 +120,7 @@ function DotRow({
 	return (
 		<div
 			className={cn(
-				"hover:bg-muted focus:bg-muted grid cursor-default items-center gap-x-4 px-4 outline-none max-md:px-3 @max-lg:grid-cols-1 @max-lg:gap-y-1.5 @max-lg:py-2",
+				"grid cursor-default items-center gap-x-4 px-4 outline-none hover:bg-muted focus:bg-muted max-md:px-3 @max-lg:grid-cols-1 @max-lg:gap-y-1.5 @max-lg:py-2",
 				compact ? "grid-cols-[240px_minmax(0,1fr)] py-1.5" : "grid-cols-[170px_minmax(0,1fr)] py-3",
 			)}
 			{...tip(

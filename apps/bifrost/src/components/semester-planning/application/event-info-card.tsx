@@ -39,7 +39,7 @@ export function EventInfoCard({ application }: Readonly<{ application: Applicati
 				{application.additionalInfo && (
 					<div className="mt-3 text-[13.5px]">
 						<p className="font-medium">Annet fra bedriften</p>
-						<p className="text-muted-foreground mt-1 break-words whitespace-pre-line">
+						<p className="mt-1 break-words whitespace-pre-line text-muted-foreground">
 							{application.additionalInfo}
 						</p>
 					</div>

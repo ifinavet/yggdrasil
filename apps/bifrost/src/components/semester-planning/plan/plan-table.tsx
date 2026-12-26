@@ -50,7 +50,7 @@ export function PlanTable({
 							<th
 								colSpan={columns}
 								scope="colgroup"
-								className="bg-muted/50 text-muted-foreground border-t px-4 py-1.5 text-left text-[12px] font-semibold tracking-wide uppercase"
+								className="border-t bg-muted/50 px-4 py-1.5 text-left text-[12px] font-semibold tracking-wide text-muted-foreground uppercase"
 							>
 								{month}
 							</th>
@@ -71,7 +71,7 @@ export function PlanTable({
 											<CompanyLogo name={event.companyName} url={event.logoUrl ?? null} />
 											<div className="min-w-0">
 												<EventTitle event={event} />
-												<div className="text-muted-foreground mt-0.5 text-[12.5px]">
+												<div className="mt-0.5 text-[12.5px] text-muted-foreground">
 													{event.companyName}
 												</div>
 											</div>
@@ -135,7 +135,7 @@ export function PlanTable({
 					return (
 						<Fragment key={day.date}>
 							{monthRow}
-							<tr onClick={open} className={cn(open && "hover:bg-muted/50 cursor-pointer")}>
+							<tr onClick={open} className={cn(open && "cursor-pointer hover:bg-muted/50")}>
 								<td className="border-t py-3 pl-4">
 									<DateTile date={day.date} />
 								</td>
@@ -144,7 +144,7 @@ export function PlanTable({
 										<CompanyLogo name={row.companyName} url={row.logoUrl ?? null} />
 										<div className="min-w-0">
 											<CompanyName row={row} linkApplication={showContactDetails} />
-											<div className="text-muted-foreground mt-0.5 text-[12.5px]">
+											<div className="mt-0.5 text-[12.5px] text-muted-foreground">
 												<ProductName row={row} />
 												{details && ` · ${formatOrgNumber(details.orgNumber)}`}
 											</div>
@@ -159,7 +159,7 @@ export function PlanTable({
 										{details && (
 											<>
 												{details.contact.name}
-												<div className="text-muted-foreground text-[12.5px]">
+												<div className="text-[12.5px] text-muted-foreground">
 													{details.contact.email}
 												</div>
 											</>

@@ -39,11 +39,11 @@ export function CompanyHistory({ companyId }: Readonly<{ companyId: Id<"companie
 						<div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
 							<div>
 								<p className="font-medium">{item.label}</p>
-								{item.detail && <p className="text-muted-foreground text-sm">{item.detail}</p>}
+								{item.detail && <p className="text-sm text-muted-foreground">{item.detail}</p>}
 							</div>
 							<time
 								dateTime={new Date(item.at).toISOString()}
-								className="shrink-0 text-muted-foreground text-sm tabular-nums"
+								className="shrink-0 text-sm text-muted-foreground tabular-nums"
 							>
 								{item.dateLabel ? `${item.dateLabel} · ` : ""}
 								{dateTime.format(item.at)}
@@ -68,10 +68,10 @@ export function CompanyHistory({ companyId }: Readonly<{ companyId: Id<"companie
 
 	return (
 		<section aria-labelledby="company-history-heading" className="mt-8">
-			<h2 id="company-history-heading" className="mb-3 font-semibold text-xl">
+			<h2 id="company-history-heading" className="mb-3 text-xl font-semibold">
 				Historikk
 			</h2>
-			<p className="mb-3 text-muted-foreground text-sm">Viser inntil 200 registrerte hendelser.</p>
+			<p className="mb-3 text-sm text-muted-foreground">Viser inntil 200 registrerte hendelser.</p>
 			{body}
 		</section>
 	);

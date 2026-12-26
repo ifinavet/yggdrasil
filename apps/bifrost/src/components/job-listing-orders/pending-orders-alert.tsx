@@ -31,8 +31,8 @@ export function PendingOrdersAlert({
 							className="flex w-full cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-2 py-2 text-left hover:bg-background/60"
 						>
 							<span className="font-medium">{order.companyName}</span>
-							<span className="text-muted-foreground text-sm">{order.reference}</span>
-							<span className="text-muted-foreground text-sm">
+							<span className="text-sm text-muted-foreground">{order.reference}</span>
+							<span className="text-sm text-muted-foreground">
 								{order.quantity === 1 ? "1 annonse" : `${order.quantity} annonser`}
 							</span>
 							{order.newCompany && <Badge variant="secondary">Ny bedrift</Badge>}

@@ -27,7 +27,7 @@ export default function EventCard({ event }: Readonly<{ event: EventCardType }>)
 			</div>
 			<div className="flex flex-1 flex-col justify-between gap-4 bg-primary p-6 text-primary-foreground dark:bg-gray-800">
 				<div className="flex flex-col gap-4">
-					<h2 className="font-bold text-xl tracking-tight">{event.title}</h2>
+					<h2 className="text-xl font-bold tracking-tight">{event.title}</h2>
 					<p className="line-clamp-2 whitespace-normal">{event.teaser}</p>
 				</div>
 				{!!(event.eventDate && event.participationLimit) && (

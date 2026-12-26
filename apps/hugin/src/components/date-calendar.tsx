@@ -152,7 +152,7 @@ function DateAction({
 			className={cn(
 				linkClass,
 				FOCUS_RING,
-				"min-h-11 whitespace-nowrap rounded-lg px-2 font-semibold text-[13px]",
+				"min-h-11 rounded-lg px-2 text-[13px] font-semibold whitespace-nowrap",
 				disabled && "cursor-default text-muted-foreground no-underline dark:text-muted-foreground",
 			)}
 		>

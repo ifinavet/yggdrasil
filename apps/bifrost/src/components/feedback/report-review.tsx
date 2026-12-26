@@ -148,7 +148,7 @@ export function ReportReview({ report, answers }: Readonly<{ report: Report; ans
 						</SheetHeader>
 						<div className="p-4">
 							<div className="flex items-center justify-between gap-3">
-								<h2 className="font-semibold text-xl">Tekstsvar</h2>
+								<h2 className="text-xl font-semibold">Tekstsvar</h2>
 								<Badge variant="secondary">
 									{answers.filter((answer) => !answer.visible).length} skjult
 								</Badge>
@@ -160,7 +160,7 @@ export function ReportReview({ report, answers }: Readonly<{ report: Report; ans
 										<h3 className="mb-3 font-semibold">
 											{question.label}
 											{question.allowOther ? (
-												<span className="block font-normal text-muted-foreground text-sm">
+												<span className="block text-sm font-normal text-muted-foreground">
 													Annet
 												</span>
 											) : null}
@@ -175,7 +175,7 @@ export function ReportReview({ report, answers }: Readonly<{ report: Report; ans
 														!answer.visible && "bg-muted text-muted-foreground",
 													)}
 												>
-													<blockquote className="wrap-break-word min-w-0 flex-1 whitespace-pre-wrap">
+													<blockquote className="min-w-0 flex-1 wrap-break-word whitespace-pre-wrap">
 														{answer.text}
 													</blockquote>
 													<Button

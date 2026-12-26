@@ -19,7 +19,7 @@ export default function NotFound() {
 						<div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted">
 							<FileQuestion className="h-8 w-8 text-muted-foreground" />
 						</div>
-						<CardTitle className="font-bold text-3xl">404</CardTitle>
+						<CardTitle className="text-3xl font-bold">404</CardTitle>
 						<CardDescription className="text-xl">Siden ble ikke funnet</CardDescription>
 					</CardHeader>
 					<CardContent className="space-y-6 text-center">
@@ -58,7 +58,7 @@ export default function NotFound() {
 						</div>
 
 						<div className="border-t pt-4">
-							<p className="text-muted-foreground text-sm">
+							<p className="text-sm text-muted-foreground">
 								Kan ikke finne det du leter etter?{" "}
 								<a
 									href={`mailto:${WEB_CONTACT_EMAIL}`}

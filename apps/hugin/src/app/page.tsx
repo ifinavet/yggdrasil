@@ -13,7 +13,7 @@ export default function Page() {
 						<div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted">
 							<MapPinOff className="h-8 w-8 text-muted-foreground" />
 						</div>
-						<CardTitle className="font-bold text-2xl">
+						<CardTitle className="text-2xl font-bold">
 							Det ser ut som du har gått deg vill
 						</CardTitle>
 					</CardHeader>

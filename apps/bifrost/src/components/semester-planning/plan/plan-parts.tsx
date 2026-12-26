@@ -23,18 +23,18 @@ export function DateTile({ date, muted = false }: Readonly<{ date: string; muted
 	const weekday = formatSemesterDay(date, "weekdayMin");
 	if (muted) {
 		return (
-			<span className="inline-flex w-12 items-baseline justify-center gap-1 rounded-md bg-muted/60 py-0.5 text-muted-foreground leading-none">
-				<span className="text-[10px] uppercase tracking-wide">{weekday}</span>
-				<span className="font-semibold text-[13px] tabular-nums">{day}</span>
+			<span className="inline-flex w-12 items-baseline justify-center gap-1 rounded-md bg-muted/60 py-0.5 leading-none text-muted-foreground">
+				<span className="text-[10px] tracking-wide uppercase">{weekday}</span>
+				<span className="text-[13px] font-semibold tabular-nums">{day}</span>
 			</span>
 		);
 	}
 	return (
 		<span className="inline-flex w-12 shrink-0 flex-col items-center self-start rounded-lg border bg-card py-1 leading-none shadow-xs">
-			<span className="font-medium text-[10px] text-muted-foreground uppercase tracking-wide">
+			<span className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
 				{weekday}
 			</span>
-			<span className="my-0.5 font-semibold text-[18px] tabular-nums">{day}</span>
+			<span className="my-0.5 text-[18px] font-semibold tabular-nums">{day}</span>
 			<span className="text-[10.5px] text-muted-foreground">
 				{formatSemesterDay(date, "monthShort")}
 			</span>
@@ -96,14 +96,14 @@ export function CompanyName({
 				<Link
 					href={href}
 					className={cn(
-						"font-semibold text-[15px] hover:underline",
+						"text-[15px] font-semibold hover:underline",
 						stretched && "after:absolute after:inset-0",
 					)}
 				>
 					{row.companyName}
 				</Link>
 			) : (
-				<span className="font-semibold text-[15px]">{row.companyName}</span>
+				<span className="text-[15px] font-semibold">{row.companyName}</span>
 			)}
 			{row.eventId && (
 				<Link
@@ -122,11 +122,11 @@ export function CompanyName({
 export function EventTitle({ event }: Readonly<{ event: PlanEventRow }>) {
 	return (
 		<span className="inline-flex items-center gap-2">
-			<Link href={`/events/${event.eventId}`} className="font-semibold text-[15px] hover:underline">
+			<Link href={`/events/${event.eventId}`} className="text-[15px] font-semibold hover:underline">
 				{event.title}
 			</Link>
 			{!event.published && (
-				<span className="rounded-full bg-muted px-1.5 py-0.5 font-medium text-[11px] text-muted-foreground">
+				<span className="rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
 					Ikke publisert
 				</span>
 			)}
@@ -137,7 +137,7 @@ export function EventTitle({ event }: Readonly<{ event: PlanEventRow }>) {
 export function EventKind({ extraDay }: Readonly<{ extraDay: boolean }>) {
 	return (
 		<span
-			className="inline-flex items-center gap-2 whitespace-nowrap text-[13px]"
+			className="inline-flex items-center gap-2 text-[13px] whitespace-nowrap"
 			title={extraDay ? "Ikke en tirsdag eller torsdag" : undefined}
 		>
 			<CalendarDays className="size-4 text-muted-foreground" aria-hidden />
@@ -211,7 +211,7 @@ export function planStatusLabel(status: ApplicationStatus): string {
 export function PlanStatus({ status }: Readonly<{ status: ApplicationStatus }>) {
 	const label = PLAN_STATUS_LABELS[status];
 	return (
-		<span className="inline-flex items-center gap-2 whitespace-nowrap text-[13px]" title={label}>
+		<span className="inline-flex items-center gap-2 text-[13px] whitespace-nowrap" title={label}>
 			<StatusIcon status={status} />
 			{label}
 		</span>

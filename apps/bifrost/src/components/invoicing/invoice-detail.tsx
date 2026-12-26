@@ -37,7 +37,7 @@ function CopyField({
 	return (
 		<div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b py-3 last:border-b-0">
 			<div className="min-w-0">
-				<dt className="text-muted-foreground text-xs">{label}</dt>
+				<dt className="text-xs text-muted-foreground">{label}</dt>
 				<dd className="mt-0.5 text-sm font-medium break-words whitespace-pre-wrap">{value}</dd>
 			</div>
 			<Button
@@ -192,7 +192,7 @@ function InvoiceGuidance({
 export function InvoiceDetail({ id }: Readonly<{ id: Id<"invoices"> }>) {
 	const data = useQuery(api.invoicing.admin.get, { invoiceId: id });
 	if (data === undefined)
-		return <p className="text-muted-foreground text-sm">Laster fakturagrunnlag...</p>;
+		return <p className="text-sm text-muted-foreground">Laster fakturagrunnlag...</p>;
 	if (data === null) return <p className="text-muted-foreground">Fant ikke fakturaen.</p>;
 	const { invoice, preview } = data;
 	const ready = preview.kind === "ready";
@@ -207,7 +207,7 @@ export function InvoiceDetail({ id }: Readonly<{ id: Id<"invoices"> }>) {
 						<h1 className="text-2xl font-semibold tracking-tight">{invoice.companyName}</h1>
 						{invoice.status === "cancelled" && <Badge variant="outline">Avbrutt</Badge>}
 					</div>
-					<p className="text-muted-foreground mt-1 text-sm">
+					<p className="mt-1 text-sm text-muted-foreground">
 						{invoice.invoiceText ?? KIND_LABELS[invoice.kind]}, {delivered ? "levert" : "planlagt"}{" "}
 						{formatInvoiceDate(invoice.serviceAt)}
 					</p>

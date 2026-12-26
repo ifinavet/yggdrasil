@@ -26,7 +26,7 @@ export default async function ResourcePage({
 			/>
 
 			<div className="flex flex-col-reverse gap-4 md:flex-row">
-				<h1 className="flex-1 scroll-m-20 text-balance text-center font-extrabold text-4xl tracking-tight">
+				<h1 className="flex-1 scroll-m-20 text-center text-4xl font-extrabold tracking-tight text-balance">
 					{resource.title}
 				</h1>
 				{hasEditRight && (

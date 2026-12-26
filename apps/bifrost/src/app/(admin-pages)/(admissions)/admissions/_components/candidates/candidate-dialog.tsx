@@ -148,7 +148,7 @@ export function CandidateDialog({
 
 							<div className="grid min-w-0 gap-2">
 								<Label htmlFor="interview-notes">Intervjunotater</Label>
-								<div id="interview-notes-hint" className="text-muted-foreground grid gap-1 text-sm">
+								<div id="interview-notes-hint" className="grid gap-1 text-sm text-muted-foreground">
 									<p>
 										Kun for styret. Søkeren ser ikke notatene. Bruk dem til å sammenligne kandidater
 										under utvelgelsen.
@@ -160,7 +160,7 @@ export function CandidateDialog({
 										</p>
 									)}
 									{interview && interview.startAt > Date.now() && (
-										<p className="text-foreground font-medium">
+										<p className="font-medium text-foreground">
 											Intervjuet er planlagt{" "}
 											{formatOsloDate(interview.startAt, "EEE d. MMM 'kl.' HH:mm")}. Du kan skrive
 											notater nå hvis dere allerede har snakket sammen.
@@ -254,7 +254,7 @@ export function CandidateDialog({
 							</ActionButton>
 							<div className="admissions-decision flex flex-col gap-3">
 								<Label htmlFor="candidate-decision">Vedtak</Label>
-								<p id="candidate-decision-help" className="text-muted-foreground text-sm">
+								<p id="candidate-decision-help" className="text-sm text-muted-foreground">
 									Bruk denne hvis noen takker nei og plassen skal gå til en annen kandidat. Ellers
 									setter du vedtak i Utvelgelse.
 								</p>
@@ -268,7 +268,7 @@ export function CandidateDialog({
 								/>
 							</div>
 						</div>
-						<aside className="admissions-profile-interview bg-muted min-w-0 self-start rounded-xl p-5 [&_section]:mb-4 [&_section]:flex [&_section]:flex-col [&_section]:gap-4">
+						<aside className="admissions-profile-interview min-w-0 self-start rounded-xl bg-muted p-5 [&_section]:mb-4 [&_section]:flex [&_section]:flex-col [&_section]:gap-4">
 							<section>
 								<h3>
 									<CalendarDays size={16} />

@@ -85,7 +85,7 @@ export function ConfirmEmailForm({ semester }: Readonly<{ semester: Doc<"semeste
 			<fieldset disabled={locked} className="grid min-w-0 content-start gap-3.5">
 				<div className="flex flex-wrap items-center gap-2">
 					<Badge variant="secondary">{custom ? "Egen tekst" : "Standardtekst"}</Badge>
-					<p className="text-muted-foreground text-xs">
+					<p className="text-xs text-muted-foreground">
 						Skriv {CONFIRM_EMAIL_COMPANY} der bedriftens navn skal stå. Knappen og lenken legges til
 						under teksten.
 					</p>
@@ -129,7 +129,7 @@ export function ConfirmEmailForm({ semester }: Readonly<{ semester: Doc<"semeste
 					}}
 				</form.Field>
 				{saveError && (
-					<p role="alert" className="text-destructive text-sm">
+					<p role="alert" className="text-sm text-destructive">
 						{saveError}
 					</p>
 				)}
@@ -151,8 +151,8 @@ export function ConfirmEmailForm({ semester }: Readonly<{ semester: Doc<"semeste
 			</fieldset>
 
 			<section aria-label="Forhåndsvisning" className="min-w-0 rounded-lg border bg-muted/40 p-4">
-				<p className="text-muted-foreground text-xs">Forhåndsvisning for {PREVIEW_COMPANY}</p>
-				<p className="mt-1 font-semibold text-sm">{preview.subject}</p>
+				<p className="text-xs text-muted-foreground">Forhåndsvisning for {PREVIEW_COMPANY}</p>
+				<p className="mt-1 text-sm font-semibold">{preview.subject}</p>
 				<div className="mt-3 grid gap-3 rounded-md bg-background p-4 text-sm">
 					{preview.paragraphs.map((paragraph, index) => (
 						<p key={`${index}-${paragraph.slice(0, 20)}`} className="whitespace-pre-line">

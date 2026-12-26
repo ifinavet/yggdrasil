@@ -25,7 +25,7 @@ export function ErrorLine({ id, children }: Readonly<{ id?: string; children: Re
 	return (
 		<p
 			id={id}
-			className={cn("m-0 mt-2 flex items-start gap-1.5 font-semibold text-[13px]", ERROR_TEXT)}
+			className={cn("m-0 mt-2 flex items-start gap-1.5 text-[13px] font-semibold", ERROR_TEXT)}
 		>
 			<CircleAlert aria-hidden className="mt-px size-3.5 flex-none" strokeWidth={2.4} />
 			<span>{children}</span>
@@ -76,7 +76,7 @@ export function CheckboxLine({
 	return (
 		<>
 			<div className="flex items-start gap-3">
-				<label className="relative -m-3 flex-none cursor-pointer p-3 has-[input:focus-visible]:[&>span]:outline-3 has-[input:focus-visible]:[&>span]:outline-[color-mix(in_oklab,var(--ring)_55%,transparent)] has-[input:focus-visible]:[&>span]:outline-offset-2">
+				<label className="relative -m-3 flex-none cursor-pointer p-3 has-[input:focus-visible]:[&>span]:outline-3 has-[input:focus-visible]:[&>span]:outline-offset-2 has-[input:focus-visible]:[&>span]:outline-[color-mix(in_oklab,var(--ring)_55%,transparent)]">
 					<input
 						id={id}
 						type="checkbox"

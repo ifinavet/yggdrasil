@@ -70,7 +70,7 @@ function DeletedCompaniesList() {
 
 	if (status === "Exhausted" && results.length === 0) {
 		return (
-			<p className="text-muted-foreground rounded-lg border border-dashed p-8 text-center text-sm">
+			<p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
 				Ingen slettede bedrifter.
 			</p>
 		);
@@ -102,8 +102,8 @@ function DeletedCompanyRow({ company }: Readonly<{ company: DeletedCompany }>) {
 
 	return (
 		<li className="grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-			<div className="text-muted-foreground min-w-0 text-sm">
-				<h3 className="text-foreground text-base font-medium wrap-anywhere">{company.name}</h3>
+			<div className="min-w-0 text-sm text-muted-foreground">
+				<h3 className="text-base font-medium wrap-anywhere text-foreground">{company.name}</h3>
 				<p>Org. nr: {formatOrgNumber(String(company.orgNumber))}</p>
 				<p>
 					Slettet {formatOsloDate(company.deletedAt, DELETED_AT_PATTERN)} av {company.deletedBy}
@@ -126,7 +126,7 @@ function DeletedCompanyRow({ company }: Readonly<{ company: DeletedCompany }>) {
 				Gjenopprett
 			</Button>
 			{error && (
-				<p role="alert" className="text-destructive text-sm sm:col-span-2">
+				<p role="alert" className="text-sm text-destructive sm:col-span-2">
 					{error}
 				</p>
 			)}

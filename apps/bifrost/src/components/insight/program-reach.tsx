@@ -30,7 +30,7 @@ function ReachRow({ row }: Readonly<{ row: ProgramReachRow }>) {
 	const parts = PARTS.filter(({ key }) => row[key] > 0);
 	return (
 		<div
-			className="hover:bg-muted focus:bg-muted grid cursor-default grid-cols-[270px_minmax(0,1fr)_48px_88px] items-center gap-x-3 px-4 py-1.5 outline-none max-md:grid-cols-[minmax(0,1fr)_auto_auto] max-md:gap-y-1 max-md:px-3"
+			className="grid cursor-default grid-cols-[270px_minmax(0,1fr)_48px_88px] items-center gap-x-3 px-4 py-1.5 outline-none hover:bg-muted focus:bg-muted max-md:grid-cols-[minmax(0,1fr)_auto_auto] max-md:gap-y-1 max-md:px-3"
 			{...tip(
 				<div>
 					<b className="font-semibold">{row.label}</b>

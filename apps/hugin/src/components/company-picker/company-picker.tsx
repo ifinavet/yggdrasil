@@ -161,18 +161,18 @@ function RegistrySearch({
 			/>
 			<CommandList>
 				{state.status === "idle" && (
-					<p className="px-3 py-4 text-muted-foreground text-sm">
+					<p className="px-3 py-4 text-sm text-muted-foreground">
 						{companyPickerCopy.registryTooShort}
 					</p>
 				)}
 				{state.status === "searching" && (
-					<p className="px-3 py-4 text-muted-foreground text-sm">
+					<p className="px-3 py-4 text-sm text-muted-foreground">
 						{companyPickerCopy.registrySearching}
 					</p>
 				)}
 				{state.status === "error" && (
 					<div className="flex flex-col items-start gap-2 px-3 py-4">
-						<p role="alert" className="text-destructive text-sm">
+						<p role="alert" className="text-sm text-destructive">
 							{state.message}
 						</p>
 						<Button type="button" variant="outline" size="sm" onClick={retry}>
@@ -181,7 +181,7 @@ function RegistrySearch({
 					</div>
 				)}
 				{state.status === "done" && state.hits.length === 0 && (
-					<p className="px-3 py-4 text-muted-foreground text-sm">
+					<p className="px-3 py-4 text-sm text-muted-foreground">
 						{companyPickerCopy.registryEmpty}
 					</p>
 				)}
@@ -196,7 +196,7 @@ function RegistrySearch({
 							>
 								<div className="flex min-w-0 flex-col">
 									<span className="truncate">{hit.name}</span>
-									<span className="text-muted-foreground text-xs">
+									<span className="text-xs text-muted-foreground">
 										{[
 											hitMeta(hit),
 											hit.blockedReason && companyPickerCopy.blocked[hit.blockedReason],

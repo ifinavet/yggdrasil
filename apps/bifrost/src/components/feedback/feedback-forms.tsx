@@ -155,7 +155,7 @@ function FeedbackFormList({
 		<>
 			<div className="overflow-hidden rounded-lg border bg-card">
 				{status === "LoadingFirstPage" && (
-					<output className="block px-5 py-4 text-muted-foreground text-sm">
+					<output className="block px-5 py-4 text-sm text-muted-foreground">
 						Henter skjemaer …
 					</output>
 				)}
@@ -220,7 +220,7 @@ function FormPanel({
 		form.publishedVersion ? { versionId: form.publishedVersion._id } : "skip",
 	);
 	if (!draft || !versions || (form.publishedVersion && !latestVersion))
-		return <output className="px-8 py-7 text-muted-foreground text-sm">Henter skjema …</output>;
+		return <output className="px-8 py-7 text-sm text-muted-foreground">Henter skjema …</output>;
 	const fields =
 		draft.draftFields ??
 		latestVersion?.fields.map(
@@ -340,7 +340,7 @@ function VersionView({
 	const [openKey, setOpenKey] = useState<string>();
 	return (
 		<section className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-8 py-6">
-			<p className="mb-2 text-muted-foreground text-sm">
+			<p className="mb-2 text-sm text-muted-foreground">
 				Skrivebeskyttet. Slik så skjemaet ut for dem som fikk versjon {number}.
 			</p>
 			<ol className="flex flex-col gap-2">

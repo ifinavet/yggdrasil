@@ -20,7 +20,7 @@ export default function EventLoading() {
 			</TabsList>
 
 			<TabsContent value="registered">
-				<h2 className="scroll-m-20 border-b pb-2 font-semibold text-2xl tracking-tight first:mt-0">
+				<h2 className="scroll-m-20 border-b pb-2 text-2xl font-semibold tracking-tight first:mt-0">
 					Påmeldte
 				</h2>
 				<Table>
@@ -58,7 +58,7 @@ export default function EventLoading() {
 			</TabsContent>
 
 			<TabsContent value="waitlist">
-				<h2 className="scroll-m-20 border-b pb-2 font-semibold text-2xl tracking-tight first:mt-0">
+				<h2 className="scroll-m-20 border-b pb-2 text-2xl font-semibold tracking-tight first:mt-0">
 					Venteliste
 				</h2>
 				<Table>

@@ -55,7 +55,7 @@ function Planning({ token }: Readonly<{ token: string }>) {
 	const { semester, year } = getEventSemester(data.eventStart);
 	const organizerEmail = data.organizerEmail || COMPANY_CONTACT_EMAIL;
 	const contact = (
-		<p className="text-muted-foreground text-sm">
+		<p className="text-sm text-muted-foreground">
 			Spørsmål?{" "}
 			<a className="break-words underline underline-offset-4" href={`mailto:${organizerEmail}`}>
 				Kontakt {organizerEmail}
@@ -84,7 +84,7 @@ function Planning({ token }: Readonly<{ token: string }>) {
 				</div>
 				{contact}
 				{!sent && (
-					<p className="bg-muted text-foreground rounded-lg p-4 text-base leading-7">
+					<p className="rounded-lg bg-muted p-4 text-base leading-7 text-foreground">
 						Send inn det dere vet nå. Etter at dere har bekreftet via e-post, kan dere bruke samme
 						lenke for å endre og utfylle svarene senere.
 					</p>
@@ -132,7 +132,7 @@ function Planning({ token }: Readonly<{ token: string }>) {
 							)
 							.map((organizer) => (
 								<li key={`${organizer.role}-${organizer.email}`} className="min-w-0 space-y-1">
-									<p className="text-muted-foreground text-sm">
+									<p className="text-sm text-muted-foreground">
 										{organizer.role === "hovedansvarlig" ? "Hovedansvarlig" : "Medhjelper"}
 									</p>
 									<p className="font-semibold">{organizer.name}</p>

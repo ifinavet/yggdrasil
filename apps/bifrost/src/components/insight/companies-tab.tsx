@@ -82,7 +82,7 @@ function SortHeader({
 		>
 			<button
 				type="button"
-				className={`hover:text-foreground ${active ? "text-foreground font-medium" : ""}`}
+				className={`hover:text-foreground ${active ? "font-medium text-foreground" : ""}`}
 				onClick={onSort}
 			>
 				{label}
@@ -488,7 +488,7 @@ export function CompaniesTab({
 		return (
 			<tr>
 				<td colSpan={columnCount} className="bg-muted/60 pt-1.5 pb-2">
-					<div className="text-muted-foreground flex items-center gap-4 px-4 text-[12.5px]">
+					<div className="flex items-center gap-4 px-4 text-[12.5px] text-muted-foreground">
 						<span className="inline-flex items-center gap-1.5">
 							<i
 								className="inline-block w-3.5 border-t-2"
@@ -497,11 +497,11 @@ export function CompaniesTab({
 							{entry.company.name}
 						</span>
 						<span className="inline-flex items-center gap-1.5">
-							<i className="border-muted-foreground inline-block w-3.5 border-t-2" />
+							<i className="inline-block w-3.5 border-t-2 border-muted-foreground" />
 							Andre {productName?.toLowerCase() ?? "arrangementer"}
 						</span>
 						<Link
-							className="text-primary ml-auto hover:underline"
+							className="ml-auto text-primary hover:underline"
 							href={`/companies/${entry.company.companyId}`}
 						>
 							Åpne bedriften
@@ -545,19 +545,19 @@ export function CompaniesTab({
 	const row = ({ stats: entry, series, reach }: (typeof rows)[number]) => (
 		<Fragment key={entry.company.companyId}>
 			<tr
-				className="hover:bg-muted/60 data-[open=true]:bg-muted/60 border-b"
+				className="border-b hover:bg-muted/60 data-[open=true]:bg-muted/60"
 				data-open={expanded === entry.company.companyId}
 			>
 				<td className="min-w-36 px-4 py-2">
 					<button
 						type="button"
-						className="text-primary text-left font-medium hover:underline"
+						className="text-left font-medium text-primary hover:underline"
 						aria-expanded={expanded === entry.company.companyId}
 						onClick={() => pick(entry.company.companyId)}
 					>
 						{entry.company.name}
 					</button>
-					<div className="text-muted-foreground text-[13px] md:hidden">
+					<div className="text-[13px] text-muted-foreground md:hidden">
 						{statusLabel(entry.company)}
 					</div>
 				</td>
@@ -592,7 +592,7 @@ export function CompaniesTab({
 				<td className="px-3 py-2 text-right whitespace-nowrap max-md:hidden">
 					<WantToWork yes={entry.yes} answers={entry.answers} />
 				</td>
-				<td className="text-muted-foreground px-4 py-2 whitespace-nowrap max-md:hidden">
+				<td className="px-4 py-2 whitespace-nowrap text-muted-foreground max-md:hidden">
 					{(entry.lastEvent === null ? null : semesterCodeAt(entry.lastEvent)) ?? "Ingen"}
 				</td>
 			</tr>
@@ -707,7 +707,7 @@ export function CompaniesTab({
 				>
 					<div className="overflow-x-auto">
 						<table className="w-full border-collapse tabular-nums">
-							<thead className="text-muted-foreground text-left text-[13px] max-md:hidden">
+							<thead className="text-left text-[13px] text-muted-foreground max-md:hidden">
 								<tr>
 									<th className="border-b px-4 py-2 font-normal">Bedrift</th>
 									<th className="border-b px-3 py-2 font-normal">
@@ -728,7 +728,7 @@ export function CompaniesTab({
 								{rows.map(row)}
 								{rows.length === 0 && (
 									<tr>
-										<td colSpan={columnCount} className="text-muted-foreground px-4 py-3">
+										<td colSpan={columnCount} className="px-4 py-3 text-muted-foreground">
 											Ingen bedrifter med denne statusen
 										</td>
 									</tr>

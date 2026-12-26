@@ -114,7 +114,7 @@ export default function SelectImage({ field }: Readonly<{ field: ImageField }>) 
 								))}
 							</div>
 						</div>
-						<DialogFooter className="justify-between! w-full">
+						<DialogFooter className="w-full justify-between!">
 							<Button
 								variant="outline"
 								onClick={() => loadMore(25)}

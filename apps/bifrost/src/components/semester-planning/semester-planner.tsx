@@ -79,7 +79,7 @@ export function SemesterPlanner({
 		) : (
 			<div className="rounded-lg border bg-card px-4 py-14 text-center">
 				<p className="font-semibold">Ingen semestre ennå</p>
-				<p className="mt-1 text-muted-foreground text-sm">
+				<p className="mt-1 text-sm text-muted-foreground">
 					Bedriftskontakten oppretter semesteret i Bifrost.
 				</p>
 			</div>
@@ -135,7 +135,7 @@ export function SemesterPlanner({
 					<Tabs
 						value={tab}
 						onValueChange={(value) => navigate({ tab: value as Tab })}
-						className="min-w-0 max-w-full"
+						className="max-w-full min-w-0"
 					>
 						<TabsList className="max-w-full overflow-x-auto">
 							{tabs.map((item) => (
@@ -146,7 +146,7 @@ export function SemesterPlanner({
 								>
 									{item.label}
 									{item.value === "soknader" && !!applicationCount && (
-										<span className="rounded-full bg-primary-light px-1.5 text-primary text-xs tabular-nums dark:bg-muted dark:text-foreground">
+										<span className="rounded-full bg-primary-light px-1.5 text-xs text-primary tabular-nums dark:bg-muted dark:text-foreground">
 											{applicationCount}
 										</span>
 									)}

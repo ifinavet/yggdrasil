@@ -35,10 +35,10 @@ async function Report({ params }: Readonly<{ params: Promise<{ slug: string }> }
 
 	return (
 		<div className="space-y-4">
-			<h3 className="border-b pb-2 font-semibold text-3xl tracking-tight">
+			<h3 className="border-b pb-2 text-3xl font-semibold tracking-tight">
 				Bedriftspresentasjons rapport
 			</h3>
-			<h4 className="scroll-m-20 font-semibold text-xl tracking-tight">
+			<h4 className="scroll-m-20 text-xl font-semibold tracking-tight">
 				Grader- og Studieretninger
 			</h4>
 			<div className="grid gap-4 md:grid-cols-2">
@@ -46,7 +46,7 @@ async function Report({ params }: Readonly<{ params: Promise<{ slug: string }> }
 				<ProgramsChart chartData={programTotals} />
 			</div>
 			<DegreeTables data={registrantsInfo} />
-			<h4 className="scroll-m-20 font-semibold text-xl tracking-tight">Tilbakemeldinger</h4>
+			<h4 className="scroll-m-20 text-xl font-semibold tracking-tight">Tilbakemeldinger</h4>
 			<EventFeedbackPanel preloadedEvent={preloadedEvent} />
 		</div>
 	);

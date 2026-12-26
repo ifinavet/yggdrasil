@@ -65,12 +65,12 @@ export function TimeSuggestions({
 					>
 						<span>{formatOsloDate(suggestion.startAt, "EEE d. MMM HH:mm")}</span>
 						<span>{suggestion.room}</span>
-						<span className="text-muted-foreground text-sm font-normal">
+						<span className="text-sm font-normal text-muted-foreground">
 							{suggestion.interviewerIds
 								.map((id) => team.find((person) => person.id === id)?.name)
 								.join(" og ")}
 							{!suggestion.withinAvailability && (
-								<span className="text-foreground block font-medium">
+								<span className="block font-medium text-foreground">
 									Utenfor oppgitt tid. Avtal med søkeren først.
 								</span>
 							)}

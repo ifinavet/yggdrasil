@@ -28,7 +28,7 @@ export default async function ContactPage() {
 				main={
 					<ContainerCard>
 						<div className="flex flex-col gap-4">
-							<h2 className="scroll-m-10 pb-2 font-semibold text-3xl tracking-tight first:mt-0">
+							<h2 className="scroll-m-10 pb-2 text-3xl font-semibold tracking-tight first:mt-0">
 								Opplevd noe ugreit?
 							</h2>
 							<p className="leading-7">

@@ -100,12 +100,12 @@ export function AddPlanEventButton({ semester }: Readonly<{ semester: Doc<"semes
 								>
 									<span className="min-w-0">
 										<span className="block truncate font-medium">{event.title}</span>
-										<span className="block truncate text-muted-foreground text-xs">
+										<span className="block truncate text-xs text-muted-foreground">
 											{event.companyName}
 											{!event.published && " · Ikke publisert"}
 										</span>
 									</span>
-									<span className="shrink-0 text-muted-foreground text-xs tabular-nums">
+									<span className="shrink-0 text-xs text-muted-foreground tabular-nums">
 										{shortDayTitle(event.date)}
 									</span>
 								</CommandItem>
@@ -113,7 +113,7 @@ export function AddPlanEventButton({ semester }: Readonly<{ semester: Doc<"semes
 						</CommandList>
 					</Command>
 				) : (
-					<p className="rounded-md border border-dashed px-4 py-6 text-center text-muted-foreground text-sm">
+					<p className="rounded-md border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
 						Sett første og siste dato under Innstillinger først.
 					</p>
 				)}

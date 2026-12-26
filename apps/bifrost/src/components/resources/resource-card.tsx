@@ -39,12 +39,12 @@ export default function ResourceCard({
 					</div>
 				</div>
 				<CardHeader className="pt-6">
-					<CardTitle className="font-semibold text-accent-foreground text-xl">
+					<CardTitle className="text-xl font-semibold text-accent-foreground">
 						{resource.title}
 					</CardTitle>
 				</CardHeader>
 				<CardContent>
-					<CardDescription className="text-primary leading-relaxed dark:text-primary-light">
+					<CardDescription className="leading-relaxed text-primary dark:text-primary-light">
 						{resource.excerpt}
 					</CardDescription>
 				</CardContent>

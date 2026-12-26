@@ -63,7 +63,7 @@ export default function EditRegistration({
 			<DialogTrigger asChild>
 				<Button
 					type="button"
-					className="w-3/4 whitespace-normal text-balance rounded-xl bg-violet-400 py-8 text-lg text-primary-foreground opacity-100! hover:cursor-pointer hover:bg-violet-500 md:w-1/2 dark:bg-violet-300 dark:text-zinc-800"
+					className="w-3/4 rounded-xl bg-violet-400 py-8 text-lg text-balance whitespace-normal text-primary-foreground opacity-100! hover:cursor-pointer hover:bg-violet-500 md:w-1/2 dark:bg-violet-300 dark:text-zinc-800"
 					onClick={() => setOpen(true)}
 					disabled={disabled}
 				>
@@ -110,7 +110,7 @@ export default function EditRegistration({
 				<DialogFooter>
 					<div className="flex w-full flex-wrap justify-between gap-2">
 						<div>
-							<p className="mb-2 font-medium text-sm">Legg til i kalenderen:</p>
+							<p className="mb-2 text-sm font-medium">Legg til i kalenderen:</p>
 							<CalendarLinks event={event} source="edit-registration" />
 						</div>
 						<div className="flex gap-2">

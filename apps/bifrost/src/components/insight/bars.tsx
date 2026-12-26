@@ -41,14 +41,14 @@ export function Track({
 }>) {
 	const style: CSSProperties = { height };
 	return (
-		<div className="bg-muted relative rounded-[3px]" style={style}>
+		<div className="relative rounded-[3px] bg-muted" style={style}>
 			<i
 				className="absolute inset-y-0 left-0 rounded-r-[3px]"
 				style={{ width: `${Math.min(100, Math.max(0, width * 100))}%`, background: color }}
 			/>
 			{marker !== undefined && (
 				<b
-					className="border-foreground absolute -top-1 -bottom-1 w-0 border-l-[1.5px] border-dashed"
+					className="absolute -top-1 -bottom-1 w-0 border-l-[1.5px] border-dashed border-foreground"
 					style={{ left: `${Math.min(100, marker * 100)}%` }}
 				/>
 			)}
@@ -65,7 +65,7 @@ export function RowShell({
 	const tipProps = useTip();
 	return (
 		<div
-			className="hover:bg-muted focus:bg-muted col-span-3 grid cursor-default grid-cols-subgrid items-center px-4 py-1.5 outline-none max-md:col-span-2 max-md:gap-y-1 max-md:px-3"
+			className="col-span-3 grid cursor-default grid-cols-subgrid items-center px-4 py-1.5 outline-none hover:bg-muted focus:bg-muted max-md:col-span-2 max-md:gap-y-1 max-md:px-3"
 			{...tipProps(tip)}
 		>
 			<div className="min-w-0 wrap-break-word">{label}</div>
@@ -118,7 +118,7 @@ export function rowsBreakdown(rows: readonly unknown[], breakdown: Breakdown): B
 	if (!breakdown.alwaysShowControls || breakdown.controls === undefined) return null;
 	return {
 		...breakdown,
-		body: <p className="text-muted-foreground px-4 py-3 text-sm">Ingen arrangementer for valget</p>,
+		body: <p className="px-4 py-3 text-sm text-muted-foreground">Ingen arrangementer for valget</p>,
 		legend: undefined,
 	};
 }

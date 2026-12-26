@@ -44,7 +44,7 @@ async function Registration({ params }: Props) {
 	return (
 		<ResponsiveCenterContainer>
 			<Title>Det har blitt en ledig plass til deg!</Title>
-			<h2 className="mb-4 scroll-m-20 pb-2 text-center font-semibold text-3xl tracking-tight first:mt-0">
+			<h2 className="mb-4 scroll-m-20 pb-2 text-center text-3xl font-semibold tracking-tight first:mt-0">
 				Arrangement: {event.title} den {humanReadableDate(new Date(event.eventStart))}
 			</h2>
 

@@ -87,7 +87,7 @@ function MonthWithClosedDates({
 		<div {...props}>
 			{children}
 			{closed.length > 0 && (
-				<ul className="mt-2 grid gap-0.5 text-muted-foreground text-xs leading-snug">
+				<ul className="mt-2 grid gap-0.5 text-xs leading-snug text-muted-foreground">
 					{closed.map((day) => (
 						<li key={day._id} className="flex gap-1.5">
 							<span className="shrink-0 tabular-nums">
@@ -187,7 +187,7 @@ function DateCell({
 					aria-label={`${fullDay}, ${state}`}
 					className={cn(
 						CALENDAR_CELL,
-						"outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:hover:bg-transparent",
+						"transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:hover:bg-transparent",
 						isClosed ? CLOSED_DATE : OPEN_DATE,
 						open && "ring-2 ring-foreground/70",
 					)}
@@ -204,11 +204,11 @@ function DateCell({
 					}}
 				>
 					<div>
-						<p className="font-semibold text-sm">{isClosed ? "Stengt dato" : "Steng dato"}</p>
-						<p className="text-muted-foreground text-xs">{fullDay}</p>
+						<p className="text-sm font-semibold">{isClosed ? "Stengt dato" : "Steng dato"}</p>
+						<p className="text-xs text-muted-foreground">{fullDay}</p>
 					</div>
 					<div className="grid gap-1.5">
-						<label htmlFor={`reason-${day._id}`} className="font-medium text-sm">
+						<label htmlFor={`reason-${day._id}`} className="text-sm font-medium">
 							Intern grunn (valgfritt)
 						</label>
 						<Input
@@ -220,7 +220,7 @@ function DateCell({
 						/>
 					</div>
 					{error && (
-						<p role="alert" className="font-medium text-destructive text-sm">
+						<p role="alert" className="text-sm font-medium text-destructive">
 							{error}
 						</p>
 					)}

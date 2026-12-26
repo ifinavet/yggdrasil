@@ -117,7 +117,7 @@ export function FeedbackFormEditor({
 					aria-label="Skjemanavn"
 					value={values.name}
 					onChange={(event) => form.setFieldValue("name", event.target.value)}
-					className="min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-1.5 py-0.5 font-semibold text-lg tracking-[-0.01em] outline-none hover:border-border focus:border-primary focus:ring-[3px] focus:ring-primary/15"
+					className="min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-lg font-semibold tracking-[-0.01em] outline-none hover:border-border focus:border-primary focus:ring-[3px] focus:ring-primary/15"
 				/>,
 			)}
 			{readOnlyContent ?? (
@@ -185,7 +185,7 @@ export function FeedbackFormEditor({
 						</Button>
 					</section>
 					<footer className="flex items-center justify-end gap-4 border-t px-8 py-4">
-						<output className="mr-auto min-w-0 text-muted-foreground text-sm">
+						<output className="mr-auto min-w-0 text-sm text-muted-foreground">
 							{validation.success ? (
 								saveStateLabel(saveState, isDirty)
 							) : (

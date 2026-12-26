@@ -3,7 +3,7 @@ export default function ClosingQuote() {
 		<footer className="px-4 py-16">
 			<blockquote
 				lang="en"
-				className="border-muted-foreground/40 text-muted-foreground mx-auto max-w-xl border-l-2 pl-6"
+				className="mx-auto max-w-xl border-l-2 border-muted-foreground/40 pl-6 text-muted-foreground"
 			>
 				<p className="font-serif text-lg leading-relaxed text-balance italic">
 					"There are years that ask questions and years that answer."

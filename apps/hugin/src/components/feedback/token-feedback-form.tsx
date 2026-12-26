@@ -63,8 +63,8 @@ export function TokenFeedbackForm({
 	const progress = feedbackProgress(fields, values);
 	return (
 		<div className="mx-auto w-full max-w-3xl">
-			<h1 className="mb-1.5 font-bold text-[21px] text-primary">{feedback.event.title}</h1>
-			<p className="mb-3 text-muted-foreground text-sm">
+			<h1 className="mb-1.5 text-[21px] font-bold text-primary">{feedback.event.title}</h1>
+			<p className="mb-3 text-sm text-muted-foreground">
 				{humanReadableDate(new Date(feedback.event.eventStart))}
 			</p>
 			<p className="mb-4 text-sm">{feedbackCopy.introduction}</p>
@@ -78,7 +78,7 @@ export function TokenFeedbackForm({
 				}}
 			>
 				<output
-					className="sticky top-0 z-4 block bg-background py-3 text-muted-foreground text-sm"
+					className="sticky top-0 z-4 block bg-background py-3 text-sm text-muted-foreground"
 					aria-live="polite"
 				>
 					{progress.answered} av {progress.total} obligatoriske spørsmål besvart
@@ -98,7 +98,7 @@ export function TokenFeedbackForm({
 					))}
 				</fieldset>
 				{submitError && (
-					<p role="alert" className="mb-3 text-destructive text-sm">
+					<p role="alert" className="mb-3 text-sm text-destructive">
 						{submitError}
 					</p>
 				)}

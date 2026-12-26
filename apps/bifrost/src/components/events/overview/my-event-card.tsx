@@ -12,13 +12,13 @@ export function MyEventCard({ event }: Readonly<{ event: OverviewEvent }>) {
 
 	return (
 		<article className="relative flex flex-col overflow-hidden rounded-[12px] border bg-card shadow-xs transition-[border-color,box-shadow] duration-150 ease-out hover:border-ring hover:shadow-[0_2px_6px_rgb(0_0_0/0.07)]">
-			<div className={cn("px-4 py-1.5 font-medium text-xs", roleClasses)}>
+			<div className={cn("px-4 py-1.5 text-xs font-medium", roleClasses)}>
 				{isLead ? "Du er ansvarlig" : "Du er medansvarlig"}
 			</div>
 			<div className="flex items-center gap-3 p-4">
 				<CompanyLogo name={event.companyName} url={event.companyLogoUrl} size="lg" />
 				<div className="min-w-0">
-					<h3 className="font-semibold text-[15px] leading-[1.3]">
+					<h3 className="text-[15px] leading-[1.3] font-semibold">
 						<Link href={eventHref(event)} className="after:absolute after:inset-0">
 							{event.title}
 						</Link>

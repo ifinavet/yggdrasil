@@ -28,7 +28,7 @@ export function CompanyCard({ details }: Readonly<{ details: ApplicationDetails 
 
 	return (
 		<CardSection title="Bedriften">
-			<p className="font-semibold text-[15px]">{registry.name}</p>
+			<p className="text-[15px] font-semibold">{registry.name}</p>
 			<p className="mt-0.5 text-[13px] text-muted-foreground tabular-nums">
 				{formatOrgNumber(application.orgNumber)} · {registry.organizationForm.description}
 			</p>

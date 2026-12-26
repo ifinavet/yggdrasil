@@ -115,7 +115,7 @@ export function LogoUploadField({
 				>
 					{uploadButtonLabel(logo.uploading, hasLogo)}
 				</Button>
-				<span className="text-muted-foreground text-sm">{LOGO_MESSAGES.hint}</span>
+				<span className="text-sm text-muted-foreground">{LOGO_MESSAGES.hint}</span>
 				{logo.error && <FieldError>{logo.error}</FieldError>}
 			</div>
 			{logo.fileInput}

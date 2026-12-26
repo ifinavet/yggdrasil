@@ -47,7 +47,7 @@ function Registrations({ event, now }: Readonly<{ event: OverviewEvent; now: num
 		<div className="whitespace-nowrap tabular-nums">
 			{summary.registered} / {summary.limit}
 			{summary.waitlist ? (
-				<span className="block text-muted-foreground text-xs">
+				<span className="block text-xs text-muted-foreground">
 					{summary.waitlist} på venteliste
 				</span>
 			) : null}
@@ -117,7 +117,7 @@ export function EventsTable({
 						<TableRow className="bg-sidebar hover:bg-sidebar">
 							<TableCell
 								colSpan={withFeedback ? 6 : 5}
-								className="px-3 py-1.5 font-semibold text-muted-foreground text-xs first-letter:uppercase"
+								className="px-3 py-1.5 text-xs font-semibold text-muted-foreground first-letter:uppercase"
 							>
 								{group.label}
 							</TableCell>
@@ -129,7 +129,7 @@ export function EventsTable({
 								</TableCell>
 								<TableCell className={`${LIST_CELL} whitespace-nowrap tabular-nums`}>
 									{formatOsloDate(event.eventStart, DATE_PATTERNS.shortDate)}
-									<span className="block text-muted-foreground text-xs">
+									<span className="block text-xs text-muted-foreground">
 										{formatOsloDate(event.eventStart, DATE_PATTERNS.time)}
 									</span>
 								</TableCell>
@@ -143,7 +143,7 @@ export function EventsTable({
 											>
 												{event.title}
 											</Link>
-											<span className="block text-muted-foreground text-xs">
+											<span className="block text-xs text-muted-foreground">
 												{event.companyName}
 											</span>
 										</div>

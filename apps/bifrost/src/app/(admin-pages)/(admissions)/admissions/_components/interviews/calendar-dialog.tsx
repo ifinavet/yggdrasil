@@ -126,7 +126,7 @@ export function CalendarDialog({
 									{person.name}
 								</h3>
 								{!selection && (
-									<span className="text-muted-foreground text-sm">
+									<span className="text-sm text-muted-foreground">
 										{period.interviewers.find((member) => member.userId === person.id)
 											?.selectedCalendarIds.length ?? 0}{" "}
 										valgt

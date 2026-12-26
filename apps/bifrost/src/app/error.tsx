@@ -33,7 +33,7 @@ export default function ErrorPage({ error, reset }: Readonly<ErrorProps>) {
 						<div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10">
 							<AlertTriangle className="h-8 w-8 text-destructive" />
 						</div>
-						<CardTitle className="font-bold text-3xl">500</CardTitle>
+						<CardTitle className="text-3xl font-bold">500</CardTitle>
 						<CardDescription className="text-xl">Intern serverfeil</CardDescription>
 					</CardHeader>
 					<CardContent className="space-y-6 text-center">
@@ -50,14 +50,14 @@ export default function ErrorPage({ error, reset }: Readonly<ErrorProps>) {
 							</CardHeader>
 							<CardContent className="space-y-3">
 								<div>
-									<p className="font-semibold text-sm">Feilmelding:</p>
+									<p className="text-sm font-semibold">Feilmelding:</p>
 									<p className="rounded border bg-background p-2 font-mono text-sm">
 										{error.message || "Ukjent feil"}
 									</p>
 								</div>
 								{error.stack && (
 									<div>
-										<p className="font-semibold text-sm">Stack trace:</p>
+										<p className="text-sm font-semibold">Stack trace:</p>
 										<pre className="max-h-40 overflow-auto rounded border bg-background p-2 font-mono text-xs">
 											{error.stack}
 										</pre>
@@ -65,14 +65,14 @@ export default function ErrorPage({ error, reset }: Readonly<ErrorProps>) {
 								)}
 								{error.digest && (
 									<div>
-										<p className="font-semibold text-sm">Feil-ID:</p>
+										<p className="text-sm font-semibold">Feil-ID:</p>
 										<p className="rounded border bg-background p-2 font-mono text-sm">
 											{error.digest}
 										</p>
 									</div>
 								)}
 								<div>
-									<p className="font-semibold text-sm">Feiltype:</p>
+									<p className="text-sm font-semibold">Feiltype:</p>
 									<p className="text-sm">{error.name || "Error"}</p>
 								</div>
 							</CardContent>
@@ -92,7 +92,7 @@ export default function ErrorPage({ error, reset }: Readonly<ErrorProps>) {
 						</div>
 
 						<div className="border-t pt-4">
-							<p className="text-muted-foreground text-sm">
+							<p className="text-sm text-muted-foreground">
 								Hvis problemet vedvarer, vennligst{" "}
 								<a
 									href={`mailto:${WEB_CONTACT_EMAIL}`}

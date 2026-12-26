@@ -35,7 +35,7 @@ function LegendGlyph({ mark = "swatch", color }: Readonly<{ mark?: LegendMark; c
 		return (
 			<i
 				aria-hidden
-				className="bg-card inline-block size-2.5 rounded-full border-2"
+				className="inline-block size-2.5 rounded-full border-2 bg-card"
 				style={{ borderColor: ink }}
 			/>
 		);
@@ -102,7 +102,7 @@ export function InsightPanel({
 	const fade =
 		"[@media(hover:hover)]:group-[:not(:hover,:focus-within)]/panel:opacity-0 transition-opacity";
 	return (
-		<section className="group/panel bg-card text-card-foreground min-w-0 rounded-lg border">
+		<section className="group/panel min-w-0 rounded-lg border bg-card text-card-foreground">
 			<div className="flex min-h-11 items-center gap-3 px-4 pt-3 pb-1 font-semibold max-md:min-h-10 max-md:flex-wrap max-md:gap-y-1.5 max-md:px-3">
 				<h2 className="min-w-0 flex-1 text-sm font-semibold max-md:min-w-36">{title}</h2>
 				<div className="ml-auto flex shrink-0 items-center gap-3.5 text-[13px] font-normal whitespace-nowrap max-md:min-w-0 max-md:shrink">
@@ -154,7 +154,7 @@ export function InsightTable({
 						<th
 							key={cell.label}
 							className={cn(
-								"text-muted-foreground border-b px-4 py-2 text-left text-[13px] font-normal whitespace-nowrap",
+								"border-b px-4 py-2 text-left text-[13px] font-normal whitespace-nowrap text-muted-foreground",
 								cell.right && "text-right",
 							)}
 						>

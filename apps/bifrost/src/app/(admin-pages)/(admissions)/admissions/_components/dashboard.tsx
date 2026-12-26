@@ -239,7 +239,7 @@ export default function AdmissionsDashboard() {
 	return (
 		<GuideProvider available={guideSteps}>
 			<section
-				className={`admissions flex min-w-0 flex-col gap-6 pb-8 ${fullscreen ? "admissions-fullscreen bg-background fixed inset-0 z-40 overflow-auto p-4 md:px-8 md:py-6" : ""}`}
+				className={`admissions flex min-w-0 flex-col gap-6 pb-8 ${fullscreen ? "admissions-fullscreen fixed inset-0 z-40 overflow-auto bg-background p-4 md:px-8 md:py-6" : ""}`}
 			>
 				<div className="admissions-title flex flex-wrap items-center justify-between gap-4 [&_h1]:text-3xl [&_h1]:font-semibold [&_h1]:tracking-tight">
 					<div>
@@ -390,7 +390,7 @@ export default function AdmissionsDashboard() {
 							/>
 							{view === "selection" && (
 								<div className="admissions-actions flex flex-wrap items-center gap-3">
-									<output className="text-muted-foreground text-sm">
+									<output className="text-sm text-muted-foreground">
 										{busy ? "Lagrer vedtak…" : saveStatus}
 									</output>
 									<span>Runde {period.roundHistory.length + 1}</span>
@@ -590,8 +590,8 @@ function EmptyDashboard() {
 						onApprove={ignore}
 						onAssignRoom={() => false}
 					/>
-					<div className="admissions-empty text-muted-foreground mx-auto grid max-w-prose gap-3 px-2 sm:px-6 sm:py-12">
-						<h2 className="text-foreground text-lg font-medium">Ingen aktive opptak</h2>
+					<div className="admissions-empty mx-auto grid max-w-prose gap-3 px-2 text-muted-foreground sm:px-6 sm:py-12">
+						<h2 className="text-lg font-medium text-foreground">Ingen aktive opptak</h2>
 						<p>
 							Start opptak åpner et skjema med søknadsperiode, intervjudager, intervjuere,
 							intervjulengde og rom. Etterpå går opptaket slik:

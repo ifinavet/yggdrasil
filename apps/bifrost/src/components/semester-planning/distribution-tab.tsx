@@ -87,7 +87,7 @@ export function DistributionTab({ semester }: Readonly<{ semester: Doc<"semester
 							semesterClosed={closed}
 						/>
 					) : (
-						<p className="border-t px-4 py-10 text-center text-muted-foreground text-sm">
+						<p className="border-t px-4 py-10 text-center text-sm text-muted-foreground">
 							Semesteret har ingen datoer ennå. Sett første og siste dato under Innstillinger.
 						</p>
 					)}

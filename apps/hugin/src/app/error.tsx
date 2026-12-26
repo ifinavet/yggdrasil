@@ -33,7 +33,7 @@ export default function ErrorPage({ error, reset }: Readonly<ErrorProps>) {
 						<div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10">
 							<AlertTriangle className="h-8 w-8 text-destructive" />
 						</div>
-						<CardTitle className="font-bold text-2xl">Noe gikk galt</CardTitle>
+						<CardTitle className="text-2xl font-bold">Noe gikk galt</CardTitle>
 						<CardDescription className="text-base">
 							En uventet feil oppstod. Vi beklager ulempene.
 						</CardDescription>
@@ -45,7 +45,7 @@ export default function ErrorPage({ error, reset }: Readonly<ErrorProps>) {
 						</p>
 
 						{error.digest && (
-							<p className="text-muted-foreground text-xs">
+							<p className="text-xs text-muted-foreground">
 								Feil-ID: <code className="rounded bg-muted px-1.5 py-0.5">{error.digest}</code>
 							</p>
 						)}
@@ -64,7 +64,7 @@ export default function ErrorPage({ error, reset }: Readonly<ErrorProps>) {
 						</div>
 
 						<div className="border-t pt-4">
-							<p className="text-muted-foreground text-sm">
+							<p className="text-sm text-muted-foreground">
 								Trenger du hjelp?{" "}
 								<a
 									href={`mailto:${WEB_CONTACT_EMAIL}`}

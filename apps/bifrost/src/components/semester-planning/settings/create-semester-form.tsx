@@ -120,13 +120,13 @@ export function CreateSemesterForm({
 				</form.Field>
 			</div>
 
-			<p className="text-muted-foreground text-sm">
+			<p className="text-sm text-muted-foreground">
 				Forslaget er det første semesteret som ikke finnes ennå. Tekst, vilkår og starttid kopieres
 				fra forrige semester.
 			</p>
 
 			{saveError && (
-				<p role="alert" className="font-medium text-destructive text-sm">
+				<p role="alert" className="text-sm font-medium text-destructive">
 					{saveError}
 				</p>
 			)}

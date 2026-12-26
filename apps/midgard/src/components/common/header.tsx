@@ -218,7 +218,7 @@ function NavigationTrigger({
 	children,
 }: Readonly<{ href: string; children: React.ReactNode }>) {
 	return (
-		<NavigationMenuTrigger className="bg-primary text-base text-primary-foreground hover:bg-primary hover:text-primary-foreground focus:bg-primary focus:text-primary-foreground focus:underline data-[state=open]:bg-primary data-[state=open]:text-primary-foreground data-[state=open]:focus:bg-primary data-[state=open]:focus:text-primary-foreground data-[state=open]:hover:bg-primary data-[state=open]:hover:text-primary-foreground data-[state=open]:hover:underline dark:bg-gray-800 dark:text-primary-foreground data-[state=open]:dark:bg-gray-800 focus:dark:bg-gray-800 hover:dark:bg-gray-800 hover:dark:text-primary-foreground">
+		<NavigationMenuTrigger className="bg-primary text-base text-primary-foreground hover:bg-primary hover:text-primary-foreground focus:bg-primary focus:text-primary-foreground focus:underline data-[state=open]:bg-primary data-[state=open]:text-primary-foreground data-[state=open]:hover:bg-primary data-[state=open]:hover:text-primary-foreground data-[state=open]:hover:underline data-[state=open]:focus:bg-primary data-[state=open]:focus:text-primary-foreground dark:bg-gray-800 dark:text-primary-foreground hover:dark:bg-gray-800 hover:dark:text-primary-foreground focus:dark:bg-gray-800 data-[state=open]:dark:bg-gray-800">
 			<Link href={href}>{children}</Link>
 		</NavigationMenuTrigger>
 	);
@@ -229,7 +229,7 @@ function NavigationItem({ href, children }: Readonly<{ href: string; children: R
 		<NavigationMenuItem>
 			<NavigationMenuLink
 				asChild
-				className="px-4 py-2 text-base text-primary-foreground hover:bg-primary hover:text-primary-foreground hover:underline focus:bg-primary focus:text-primary-foreground focus:underline dark:bg-gray-800 dark:text-primary-foreground focus:dark:bg-gray-800 hover:dark:bg-gray-800"
+				className="px-4 py-2 text-base text-primary-foreground hover:bg-primary hover:text-primary-foreground hover:underline focus:bg-primary focus:text-primary-foreground focus:underline dark:bg-gray-800 dark:text-primary-foreground hover:dark:bg-gray-800 focus:dark:bg-gray-800"
 			>
 				<Link href={href}>{children}</Link>
 			</NavigationMenuLink>

@@ -8,11 +8,11 @@ export default function NotFound() {
 	return (
 		<ResponsiveCenterContainer className="text-center">
 			<div className="mx-auto w-full max-w-xl">
-				<div className="mb-6 inline-flex items-center rounded-full border px-3 py-1 text-muted-foreground text-xs">
+				<div className="mb-6 inline-flex items-center rounded-full border px-3 py-1 text-xs text-muted-foreground">
 					<span className="mr-2 inline-flex h-2 w-2 rounded-full bg-destructive" /> Feil 404
 				</div>
 
-				<h1 className="mb-3 font-bold text-4xl tracking-tight sm:text-5xl">
+				<h1 className="mb-3 text-4xl font-bold tracking-tight sm:text-5xl">
 					Oisann! Siden ble ikke funnet.
 				</h1>
 
@@ -33,23 +33,23 @@ export default function NotFound() {
 				<div className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-3">
 					<div className="rounded-lg border p-4 text-left">
 						<h3 className="mb-1 font-semibold">Sjekk URL</h3>
-						<p className="text-muted-foreground text-sm">
+						<p className="text-sm text-muted-foreground">
 							Vennligst kontroller at nettadressen er skrevet riktig.
 						</p>
 					</div>
 					<div className="rounded-lg border p-4 text-left">
 						<h3 className="mb-1 font-semibold">Gå til forsiden</h3>
-						<p className="text-muted-foreground text-sm">
+						<p className="text-sm text-muted-foreground">
 							Finn det du trenger fra forsiden eller toppmenyen.
 						</p>
 					</div>
 					<div className="rounded-lg border p-4 text-left">
 						<h3 className="mb-1 font-semibold">Kontakt oss</h3>
-						<p className="text-muted-foreground text-sm">
+						<p className="text-sm text-muted-foreground">
 							Trenger du hjelp? Ta kontakt med support hvis problemet vedvarer.
 						</p>
 						<a
-							className="text-muted-foreground text-sm italic"
+							className="text-sm text-muted-foreground italic"
 							href={`mailto:${WEB_CONTACT_EMAIL}`}
 						>
 							Send oss en mail

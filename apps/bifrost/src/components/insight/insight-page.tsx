@@ -136,8 +136,8 @@ export function InsightPage() {
 							})}
 							aria-current={item.key === tab ? "page" : undefined}
 							className={cn(
-								"text-muted-foreground hover:text-foreground -mb-px border-b-2 border-transparent py-2.5 whitespace-nowrap",
-								item.key === tab && "border-primary text-foreground font-medium",
+								"-mb-px border-b-2 border-transparent py-2.5 whitespace-nowrap text-muted-foreground hover:text-foreground",
+								item.key === tab && "border-primary font-medium text-foreground",
 							)}
 						>
 							{item.label}

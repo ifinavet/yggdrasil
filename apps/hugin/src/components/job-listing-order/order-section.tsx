@@ -17,7 +17,7 @@ export function OrderSection({
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<h2
 					id={headingId}
-					className="font-semibold text-lg text-primary dark:text-primary-foreground"
+					className="text-lg font-semibold text-primary dark:text-primary-foreground"
 				>
 					{legend}
 				</h2>

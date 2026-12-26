@@ -79,7 +79,7 @@ function ListingRow({
 				>
 					{listing.title}
 				</Link>
-				<span className="block text-muted-foreground text-xs">{listing.companyName}</span>
+				<span className="block text-xs text-muted-foreground">{listing.companyName}</span>
 			</div>
 		</div>
 	);
@@ -124,7 +124,7 @@ function ListingRow({
 function GroupRow({ label, count }: Readonly<{ label: string; count: number }>) {
 	return (
 		<TableRow className="bg-sidebar hover:bg-sidebar">
-			<TableCell colSpan={4} className="px-3 py-1.5 font-semibold text-muted-foreground text-xs">
+			<TableCell colSpan={4} className="px-3 py-1.5 text-xs font-semibold text-muted-foreground">
 				{label}, {count}
 			</TableCell>
 		</TableRow>
@@ -208,7 +208,7 @@ export function JobListingsOverview({
 		<GuideProvider available={guideSteps}>
 			<div className="flex flex-col gap-4">
 				<div className="flex flex-wrap items-center gap-2">
-					<h2 className="font-semibold text-2xl tracking-[-0.015em]">Stillingsannonser</h2>
+					<h2 className="text-2xl font-semibold tracking-[-0.015em]">Stillingsannonser</h2>
 					<span className="flex-1" />
 					<GuideReplay />
 					<GuideHint step="search">

@@ -210,7 +210,7 @@ export function EventList({ data, actions, onShowLog }: Omit<UpcomingEventsProps
 					{alertsByEvent.get(event._id)?.map((alert) => (
 						<div
 							key={alert._id}
-							className="text-warning-surface-foreground flex flex-wrap justify-between gap-x-3 text-[13px]"
+							className="flex flex-wrap justify-between gap-x-3 text-[13px] text-warning-surface-foreground"
 						>
 							{alertLabel(alert)}
 							{actions && (
@@ -237,8 +237,8 @@ function EventTable({ data, now, actions, onShowLog }: UpcomingEventsProps) {
 					{data.events.map((event) => {
 						const eventAlerts = alertsByEvent.get(event._id) ?? [];
 						return (
-							<tr key={event._id} className="group/row hover:bg-muted border-b last:border-b-0">
-								<td className="text-muted-foreground w-20 px-4 py-2 whitespace-nowrap">
+							<tr key={event._id} className="group/row border-b last:border-b-0 hover:bg-muted">
+								<td className="w-20 px-4 py-2 whitespace-nowrap text-muted-foreground">
 									{formatOsloDate(event.eventStart, DATE_PATTERNS.shortDate)}
 								</td>
 								<td className="px-4 py-2">{titleWithCompany(event)}</td>
@@ -328,11 +328,11 @@ function CollapsedStrip({
 				setOpen(value);
 			}}
 		>
-			<section className="bg-card flex items-center gap-3 rounded-lg border px-4 py-2.5 max-md:px-3">
+			<section className="flex items-center gap-3 rounded-lg border bg-card px-4 py-2.5 max-md:px-3">
 				<PopoverTrigger asChild>
 					<button
 						type="button"
-						className="hover:bg-muted focus-visible:ring-ring -mx-2 flex min-w-0 items-center gap-3 rounded-md px-2 py-0.5 text-left outline-none focus-visible:ring-2"
+						className="-mx-2 flex min-w-0 items-center gap-3 rounded-md px-2 py-0.5 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
 						onPointerEnter={(event) => event.pointerType === "mouse" && openSoon()}
 						onPointerLeave={(event) => event.pointerType === "mouse" && closeSoon()}
 						onFocus={(event) =>
@@ -353,7 +353,7 @@ function CollapsedStrip({
 					</button>
 				</PopoverTrigger>
 				{showReveal && (
-					<button type="button" className="text-primary ml-auto hover:underline" onClick={onReveal}>
+					<button type="button" className="ml-auto text-primary hover:underline" onClick={onReveal}>
 						Vis
 					</button>
 				)}

@@ -4,7 +4,7 @@ const ROW_WIDTHS = [72, 55, 90, 63, 80];
 
 function BarsSkeleton({ rows }: Readonly<{ rows: number }>) {
 	return (
-		<section className="bg-card min-w-0 rounded-lg border">
+		<section className="min-w-0 rounded-lg border bg-card">
 			<div className="px-4 pt-3.5 pb-2">
 				<Skeleton className="h-3.5 w-[45%]" />
 			</div>
@@ -27,7 +27,7 @@ function BarsSkeleton({ rows }: Readonly<{ rows: number }>) {
 export function InsightSkeleton() {
 	return (
 		<div className="grid gap-4 max-md:gap-3" aria-busy>
-			<section className="bg-card rounded-lg border">
+			<section className="rounded-lg border bg-card">
 				<div className="px-4 pt-3.5 pb-2">
 					<Skeleton className="h-3.5 w-[22%]" />
 				</div>

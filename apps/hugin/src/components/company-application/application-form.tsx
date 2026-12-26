@@ -127,9 +127,9 @@ export function ApplicationForm({
 		<>
 			<div className="pt-1.5">
 				{semesterPicker?.(saveDraftNow) ?? (
-					<p className="m-0 font-semibold text-[13.5px] text-muted-foreground">{semesterLabel}</p>
+					<p className="m-0 text-[13.5px] font-semibold text-muted-foreground">{semesterLabel}</p>
 				)}
-				<h1 className="m-0 mt-0.5 font-bold text-[21px] text-primary leading-[1.22] tracking-[-0.015em] dark:text-primary-foreground">
+				<h1 className="m-0 mt-0.5 text-[21px] leading-[1.22] font-bold tracking-[-0.015em] text-primary dark:text-primary-foreground">
 					{COPY.title}
 				</h1>
 				<Deadline date={semester.applicationDeadline} late={late} />
@@ -223,7 +223,7 @@ function Deadline({ date, late }: Readonly<{ date: string; late: boolean }>) {
 				className="mt-0.5 size-[18px] flex-none text-primary dark:text-primary-foreground"
 			/>
 			<div className="min-w-0">
-				<p className="m-0 text-[15px] tabular-nums leading-[1.35]">
+				<p className="m-0 text-[15px] leading-[1.35] tabular-nums">
 					{late ? COPY.deadlinePassed : COPY.deadline}{" "}
 					<b className="font-bold text-primary dark:text-primary-foreground">{fullDate(date)}</b>
 				</p>

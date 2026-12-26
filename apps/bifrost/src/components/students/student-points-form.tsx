@@ -126,7 +126,7 @@ export default function StudentPointsForm({
 											/>
 											<div className="grid gap-1 font-normal">
 												<div className="font-medium">1 prikk</div>
-												<div className="text-balance pr-2 text-muted-foreground text-xs leading-snug">
+												<div className="pr-2 text-xs leading-snug text-balance text-muted-foreground">
 													Mindre forseelser, gis automatisk ved sen avmelding.
 												</div>
 											</div>
@@ -144,7 +144,7 @@ export default function StudentPointsForm({
 											/>
 											<div className="grid gap-1 font-normal">
 												<div className="font-medium">2 prikker</div>
-												<div className="text-balance pr-2 text-muted-foreground text-xs leading-snug">
+												<div className="pr-2 text-xs leading-snug text-balance text-muted-foreground">
 													Større brudd på retningslinjer
 												</div>
 											</div>
@@ -162,7 +162,7 @@ export default function StudentPointsForm({
 											/>
 											<div className="grid gap-1 font-normal">
 												<div className="font-medium">3 prikker</div>
-												<div className="text-balance pr-2 text-muted-foreground text-xs leading-snug">
+												<div className="pr-2 text-xs leading-snug text-balance text-muted-foreground">
 													Alvorlige brudd, vil medføre påmeldingsnekt.
 												</div>
 											</div>

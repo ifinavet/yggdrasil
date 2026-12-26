@@ -12,7 +12,7 @@ export function SignUpErrors({ errors }: Readonly<{ errors: SignUpError[] }>) {
 	);
 	if (uniqueErrors.length === 0) return null;
 	return (
-		<ul className="list-disc space-y-1 pl-5 text-destructive text-sm">
+		<ul className="list-disc space-y-1 pl-5 text-sm text-destructive">
 			{uniqueErrors.map((error) => (
 				<li key={error.code}>{error.longMessage}</li>
 			))}

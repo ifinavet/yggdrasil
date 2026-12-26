@@ -71,8 +71,8 @@ function Row({
 	return (
 		<li className="grid gap-x-6 gap-y-2 px-4 py-3 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto] md:items-center">
 			<div className="min-w-0">
-				<p className="truncate font-medium text-sm">{title}</p>
-				{detail && <p className="truncate text-muted-foreground text-xs">{detail}</p>}
+				<p className="truncate text-sm font-medium">{title}</p>
+				{detail && <p className="truncate text-xs text-muted-foreground">{detail}</p>}
 			</div>
 			{status}
 			<div className="flex flex-wrap gap-2 md:justify-end">{children}</div>
@@ -248,7 +248,7 @@ export function AccessList({
 					</p>
 					<details className="mt-2 font-normal">
 						<summary className="cursor-pointer">Tekniske detaljer</summary>
-						<p className="mt-2 max-w-prose whitespace-pre-wrap break-words">
+						<p className="mt-2 max-w-prose break-words whitespace-pre-wrap">
 							{overview.googleConnectionError}
 						</p>
 					</details>

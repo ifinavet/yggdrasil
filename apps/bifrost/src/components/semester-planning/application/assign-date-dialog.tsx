@@ -141,7 +141,7 @@ export function AssignDateDialog({
 				<DateCalendar options={options} picked={picked} onPick={setPicked} />
 
 				{pickedOption && !pickedOption.checked && !pickedOption.requested && (
-					<p role="alert" className="font-medium text-attention text-sm">
+					<p role="alert" className="text-sm font-medium text-attention">
 						{companyName} har ikke krysset av {shortDay(pickedOption.date)}. Du kan velge den
 						likevel.
 					</p>
@@ -230,7 +230,7 @@ function DateCalendar({
 	const first = options[0]?.date;
 	const last = options.at(-1)?.date;
 	if (first === undefined || last === undefined) {
-		return <p className="text-muted-foreground text-sm">Semesteret har ingen datoer.</p>;
+		return <p className="text-sm text-muted-foreground">Semesteret har ingen datoer.</p>;
 	}
 
 	return (
@@ -285,7 +285,7 @@ function DateCalendarDay({
 			}
 			className={cn(
 				CALENDAR_CELL,
-				"outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed",
+				"transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed",
 				dayClasses(option, isPicked),
 			)}
 		>
@@ -299,7 +299,7 @@ function Legend() {
 		<span aria-hidden className={cn("inline-block size-3.5 rounded-sm border", className)} />
 	);
 	return (
-		<ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-muted-foreground text-xs">
+		<ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
 			<li className="flex items-center gap-1.5">
 				{swatch("border-primary/40 bg-primary-light")} Krysset av av bedriften
 			</li>

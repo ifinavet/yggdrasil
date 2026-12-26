@@ -71,7 +71,7 @@ export function TermsFileField({
 					</Button>
 				) : (
 					semester.termsUrl && (
-						<span className="min-w-0 truncate text-muted-foreground text-sm">
+						<span className="min-w-0 truncate text-sm text-muted-foreground">
 							Lenke: {semester.termsUrl}
 						</span>
 					)
@@ -103,7 +103,7 @@ export function TermsFileField({
 				)}
 			</div>
 			{error ? (
-				<p className="text-destructive text-sm">{error}</p>
+				<p className="text-sm text-destructive">{error}</p>
 			) : (
 				<FieldDescription>Bedriftene leser PDF-en på en egen side i Hugin.</FieldDescription>
 			)}

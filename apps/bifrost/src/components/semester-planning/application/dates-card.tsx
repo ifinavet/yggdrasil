@@ -96,7 +96,7 @@ export function DatesCard({
 						const style = cn(
 							CHIP,
 							"bg-background text-foreground",
-							isRequested && "border-foreground/40 border-dashed",
+							isRequested && "border-dashed border-foreground/40",
 						);
 						return clickable ? (
 							<button
@@ -106,7 +106,7 @@ export function DatesCard({
 								onClick={() => pick(date)}
 								className={cn(
 									style,
-									"transition-colors hover:border-foreground/40 hover:bg-muted focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+									"transition-colors hover:border-foreground/40 hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
 								)}
 							>
 								{label}

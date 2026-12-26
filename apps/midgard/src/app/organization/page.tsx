@@ -25,7 +25,7 @@ export default async function OrganizationPage() {
 				<TwoColumns
 					main={
 						<div>
-							<h3 className="text-primary dark:text-primary-foreground scroll-m-20 text-4xl font-semibold tracking-tight">
+							<h3 className="scroll-m-20 text-4xl font-semibold tracking-tight text-primary dark:text-primary-foreground">
 								Hvem er vi?
 							</h3>
 							<p className="leading-7 not-first:mt-6">
@@ -55,7 +55,7 @@ export default async function OrganizationPage() {
 										href="https://www.instagram.com/ifinavet/"
 										rel="nofollow noopener noreferrer external"
 										target="_blank"
-										className="text-primary dark:text-primary-foreground underline"
+										className="text-primary underline dark:text-primary-foreground"
 									>
 										Instagram
 									</a>
@@ -65,7 +65,7 @@ export default async function OrganizationPage() {
 										href="https://www.facebook.com/share/1C1q1rEvmL/?mibextid=wwXIfr"
 										rel="nofollow noopener noreferrer external"
 										target="_blank"
-										className="text-primary dark:text-primary-foreground underline"
+										className="text-primary underline dark:text-primary-foreground"
 									>
 										Facebook
 									</a>
@@ -75,7 +75,7 @@ export default async function OrganizationPage() {
 										href="https://ie.linkedin.com/company/ifinavet"
 										rel="nofollow noopener noreferrer external"
 										target="_blank"
-										className="text-primary dark:text-primary-foreground underline"
+										className="text-primary underline dark:text-primary-foreground"
 									>
 										Linkedin
 									</a>
@@ -85,7 +85,7 @@ export default async function OrganizationPage() {
 										href="https://github.com/ifinavet"
 										rel="nofollow noopener noreferrer external"
 										target="_blank"
-										className="text-primary dark:text-primary-foreground underline"
+										className="text-primary underline dark:text-primary-foreground"
 									>
 										Github
 									</a>
@@ -96,11 +96,11 @@ export default async function OrganizationPage() {
 					aside={<Image src={Navet} alt="Navet Logo" className="h-full rounded-lg object-cover" />}
 				/>
 				<FlowyLine
-					className="text-primary dark:text-primary-foreground w-full stroke-8"
+					className="w-full stroke-8 text-primary dark:text-primary-foreground"
 					curveHeight={-300}
 				/>
 				<div aria-description="Livet som intern">
-					<h3 className="text-primary dark:text-primary-foreground scroll-m-20 text-4xl font-semibold tracking-tight">
+					<h3 className="scroll-m-20 text-4xl font-semibold tracking-tight text-primary dark:text-primary-foreground">
 						Livet som intern
 					</h3>
 					<div className="flex h-fit flex-wrap items-start gap-8">
@@ -185,11 +185,11 @@ export default async function OrganizationPage() {
 					</div>
 				</div>
 				<FlowyLine
-					className="text-primary dark:text-primary-foreground w-full stroke-8"
+					className="w-full stroke-8 text-primary dark:text-primary-foreground"
 					curveHeight={250}
 				/>
 				<div aria-description="Styret">
-					<h3 className="text-primary dark:text-primary-foreground mb-4 scroll-m-20 text-4xl font-semibold tracking-tight">
+					<h3 className="mb-4 scroll-m-20 text-4xl font-semibold tracking-tight text-primary dark:text-primary-foreground">
 						Styret
 					</h3>
 					<div className="flex flex-wrap justify-center gap-4">
@@ -249,7 +249,7 @@ function InternGroup({
 }>) {
 	return (
 		<div className={cn("flex min-w-48 flex-col", className)}>
-			<h4 className="border-primary text-primary dark:border-primary-foreground dark:text-primary-foreground scroll-m-20 border-b-2 text-2xl font-semibold tracking-tight">
+			<h4 className="scroll-m-20 border-b-2 border-primary text-2xl font-semibold tracking-tight text-primary dark:border-primary-foreground dark:text-primary-foreground">
 				{name}
 			</h4>
 			{children}
@@ -276,16 +276,16 @@ function BoardMember({
 				<AvatarImage src={image} />
 				<AvatarFallback>{position.slice(0, 1).toUpperCase()}</AvatarFallback>
 			</Avatar>
-			<h2 className="text-primary dark:text-primary-foreground text-2xl font-semibold">
+			<h2 className="text-2xl font-semibold text-primary dark:text-primary-foreground">
 				{position}
 			</h2>
-			<Separator className="border-primary dark:border-primary-foreground rounded-lg border" />
+			<Separator className="rounded-lg border border-primary dark:border-primary-foreground" />
 			<div className="flex flex-col items-center">
 				<h3 className="text-center text-lg font-semibold text-pretty">{name}</h3>
 				<Button variant="link">
 					<a
 						href={`mailto:${email}`}
-						className="dark:text-primary-foreground text-center text-balance"
+						className="text-center text-balance dark:text-primary-foreground"
 					>
 						{email}
 					</a>

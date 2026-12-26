@@ -175,7 +175,7 @@ export function AssignCell({
 					}}
 					onDrop={drop}
 					className={cn(
-						"group focus-visible:ring-ring block w-full rounded-lg outline-none focus-visible:ring-2",
+						"group block w-full rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring",
 						draggable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
 					)}
 				>
@@ -190,14 +190,14 @@ export function AssignCell({
 			</PopoverTrigger>
 			<PopoverContent className="w-[268px] rounded-[10px] px-3.5 py-3" align="center">
 				<p className="text-sm font-semibold">{isOwn ? `Fjerne ${day}?` : `Velge ${day}?`}</p>
-				<p className="text-muted-foreground mt-1 text-[12.5px] leading-[1.45]">
+				<p className="mt-1 text-[12.5px] leading-[1.45] text-muted-foreground">
 					{name} · {productOfRow(products, application)?.name.toLowerCase()},{" "}
 					{studentRange(application.minStudents, application.maxStudents)}. {!warning && note}
 					{moveFrom}
 				</p>
 				{warning && (
-					<p className="text-foreground mt-1.5 flex gap-1.5 text-[12.5px] leading-[1.45] font-medium">
-						<TriangleAlert className="text-status-new-date mt-0.5 size-3.5 shrink-0" aria-hidden />
+					<p className="mt-1.5 flex gap-1.5 text-[12.5px] leading-[1.45] font-medium text-foreground">
+						<TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-status-new-date" aria-hidden />
 						{note}
 					</p>
 				)}
