@@ -106,14 +106,6 @@ export const engagementSchema = {
 		cursor: v.union(v.string(), v.null()),
 	}),
 
-	unregistrationImports: defineTable({
-		state: v.union(v.literal("running"), v.literal("done"), v.literal("failed")),
-		attempts: v.number(),
-		revision: v.optional(v.number()),
-		imported: v.optional(v.number()),
-		error: v.optional(v.string()),
-	}),
-
 	engagementAlerts: defineTable({
 		eventId: v.id("events"),
 		rule: storedAlertRule,
