@@ -29,10 +29,12 @@ import Unregister from "./unregister";
 
 export default function EditRegistration({
 	registration,
+	canUnregister,
 	disabled,
 	event,
 }: Readonly<{
 	registration: Doc<"registrations">;
+	canUnregister: boolean;
 	disabled: boolean;
 	event: Doc<"events">;
 }>) {
@@ -114,7 +116,9 @@ export default function EditRegistration({
 							<CalendarLinks event={event} source="edit-registration" />
 						</div>
 						<div className="flex gap-2">
-							<Unregister registrationId={registration._id} eventId={event._id} />
+							{canUnregister && (
+								<Unregister registrationId={registration._id} eventId={event._id} />
+							)}
 							<Button
 								type="submit"
 								form="update-registration-form"
