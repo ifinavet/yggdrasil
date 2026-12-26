@@ -122,7 +122,7 @@ pnpm test          # the project lint rules, then vitest per package
 CI also checks that the email preview server renders a template and that the production deploy workflow never
 calls `convex run`.
 
-Biome covers the whole repo except `packages/ui`, which `biome.json` excludes. `pnpm compile`
+Biome covers the whole repo except `packages/ui`, which `biome.json` excludes. `pnpm lint` prints errors only; `pnpm exec biome check .` adds the warnings. `pnpm compile`
 skips prerendering, so it needs no Convex deployment and works on forks; midgard's prerendered pages
 fetch from Convex at build time and nothing checks them until the production deploy. `pnpm build` is
 that real production build and needs a reachable `NEXT_PUBLIC_CONVEX_URL`. `check-types` and `compile`

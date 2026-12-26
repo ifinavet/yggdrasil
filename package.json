@@ -4,7 +4,7 @@
 	"private": true,
 	"scripts": {
 		"dev": "node ./scripts/dev.mjs",
-		"lint": "biome check . && pnpm check-unused",
+		"lint": "biome check . --diagnostic-level=error && pnpm check-unused",
 		"lint:fix": "biome check . --write",
 		"check-unused": "knip",
 		"check-dependencies": "pnpm list -r --depth 0 --json | node scripts/check-shared-dependencies.mjs",
