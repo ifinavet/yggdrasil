@@ -221,6 +221,37 @@ describe("undoable delete", () => {
 		});
 	});
 
+	describe("slow time left lookup", () => {
+		beforeEach(async () => {
+			remove.mockImplementation(async () => {
+				await after(9000);
+				const deleted = receipt();
+				await after(3000);
+				return deleted;
+			});
+			timeLeftToUndo.mockImplementation(async () => {
+				await after(2000);
+				const timeLeft = server.undoUntil - serverNow();
+				await after(1000);
+				return timeLeft;
+			});
+			await click("Slett");
+			await wait(17_950);
+		});
+
+		it("open before server deadline", async () => {
+			await click("Angre");
+			expect(toastList()?.textContent).toContain("Gjenopprettet");
+		});
+
+		it("refused at server deadline", async () => {
+			await wait(1000);
+			await click("Angre");
+			expect(toastList()?.textContent).toContain("Det er for sent å angre.");
+			expect(container.textContent).not.toContain("Gjenopprettet");
+		});
+	});
+
 	it("still offers undo when the time left cannot be read", async () => {
 		timeLeftToUndo.mockRejectedValue(new Error("offline"));
 		remove.mockImplementation(async () => {

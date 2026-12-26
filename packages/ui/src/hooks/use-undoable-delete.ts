@@ -14,7 +14,8 @@ async function undoDeadline(requestedAt: number, askTimeLeft: () => Promise<numb
 	const answeredAt = Date.now();
 	if (answeredAt - requestedAt < SLOW_ANSWER_MS) return earliest;
 	try {
-		return Math.max(earliest, answeredAt + (await askTimeLeft()));
+		const timeLeft = await askTimeLeft();
+		return Math.max(earliest, Date.now() + timeLeft);
 	} catch {
 		return answeredAt + UNDO_WINDOW_MS;
 	}
