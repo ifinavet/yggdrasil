@@ -1,6 +1,7 @@
 import type { Doc } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
 import { latestCampaign } from "../delivery/campaigns";
+import { reportForCampaign } from "./helpers";
 
 /** Null means feedback/report work is still outstanding; queueing email is not completion. */
 export async function followupFinishedAt(
@@ -11,10 +12,7 @@ export async function followupFinishedAt(
 	if (!campaign) return event.feedbackEnabled ? null : event.eventStart;
 	if (campaign.status === "cancelled") return campaign.closedAt ?? event.eventStart;
 	if (campaign.status !== "closed") return null;
-	const report = await ctx.db
-		.query("feedbackReports")
-		.withIndex("by_campaignId", (q) => q.eq("campaignId", campaign._id))
-		.unique();
+	const report = await reportForCampaign(ctx, campaign._id);
 	if (!report && !campaign.formVersionId) return campaign.closedAt ?? campaign.closesAt;
 	if (!report || report.status === "building") return null;
 	if (report.status !== "revoked" && report.deliveryStatus === "failed") return null;

@@ -1,7 +1,8 @@
 import { formatOrderAlert } from "@workspace/shared/slack/alerts";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
+import { MINUTE_MS } from "@workspace/shared/time";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { setup } from "../../test/fixtures";
+import { insertEvent, setup } from "../../test/fixtures";
 import { internal } from "../_generated/api";
 
 afterEach(() => {
@@ -90,6 +91,64 @@ describe("Slack order alert format", () => {
 });
 
 describe("durable Slack system delivery", () => {
+	it.each([
+		[1, 2],
+		[2, 4],
+		[3, 8],
+		[4, 15],
+		[10, 15],
+	])("waits after failure %i before retrying in %i minutes", async (failures, minutes) => {
+		const now = Date.now();
+		const { t, companyId } = await setup();
+		const eventId = await insertEvent(t, companyId);
+		const failed = { failureCount: failures - 1 };
+		const { id, channelId, notificationId } = await t.run(async (ctx) => ({
+			id: await ctx.db.insert("slackSystemDeliveries", {
+				channel: SYSTEM_ALERTS_CHANNEL,
+				clientMsgId: "order-test",
+				text: "hello",
+				since: now,
+				status: "pending",
+				nextAttemptAt: now,
+				attempts: failures,
+				leaseToken: "lease",
+			}),
+			channelId: await ctx.db.insert("companySemesterSlackChannels", {
+				companyId,
+				semesterStart: now,
+				semesterEnd: now,
+				name: "h26-test",
+				archived: false,
+				leaseToken: "lease",
+				...failed,
+			}),
+			notificationId: await ctx.db.insert("eventSlackNotifications", {
+				eventId,
+				key: "registration-full",
+				text: "hello",
+				eventStart: now,
+				...failed,
+			}),
+		}));
+
+		await t.mutation(internal.iam.notifications.complete, { id, token: "lease", error: "down" });
+		await t.mutation(internal.events.slack.state.progress, {
+			channelId,
+			token: "lease",
+			error: "down",
+			notificationId,
+			notificationError: "down",
+		});
+
+		const retries = await t.run(async (ctx) => [
+			(await ctx.db.get(id))?.nextAttemptAt,
+			(await ctx.db.get(channelId))?.retryAt,
+			(await ctx.db.get(notificationId))?.retryAt,
+		]);
+		const waits = retries.map((at) => Math.round(((at ?? 0) - now) / MINUTE_MS));
+		expect(waits).toEqual([minutes, minutes, minutes]);
+	});
+
 	it("recovers after more than three failures and does not repeat a confirmed delivery", async () => {
 		vi.useFakeTimers();
 		vi.stubEnv("SLACK_BOT_TOKEN", "test-token");

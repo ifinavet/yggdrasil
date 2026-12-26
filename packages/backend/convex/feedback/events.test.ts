@@ -1,8 +1,8 @@
+import { defaultFeedbackFields } from "@workspace/shared/feedback";
 import { describe, expect, it } from "vitest";
 import { asUser, grantRole, insertEvent, insertUser, setup } from "../../test/fixtures";
 import { api } from "../_generated/api";
 import { internalRoles } from "../auth/accessRights";
-import { defaultFeedbackFields } from "./defaultFields";
 
 async function setupSettings() {
 	const { t: backend, companyId } = await setup();

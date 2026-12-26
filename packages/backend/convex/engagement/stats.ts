@@ -2,6 +2,7 @@ import { DAY_MS } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalMutation, type MutationCtx, type QueryCtx } from "../_generated/server";
+import { showedUp } from "../events/registrations/helpers";
 import { queueCurveRefresh } from "./curves";
 import { firstFilledAt, registrationHistory, registrationsAt } from "./history";
 import { computeSeatFacts } from "./seatFacts";
@@ -31,9 +32,7 @@ export async function computeEventStats(
 		waitlist: rows.filter((row) => row.status === "waitlist").length,
 		pending: rows.filter((row) => row.status === "pending").length,
 		attendanceRecorded: recorded,
-		showedUp: registered.filter(
-			({ attendanceStatus }) => attendanceStatus === "confirmed" || attendanceStatus === "late",
-		).length,
+		showedUp: registered.filter(({ attendanceStatus }) => showedUp(attendanceStatus)).length,
 		noShows: registered.filter(({ attendanceStatus }) => attendanceStatus === "no_show").length,
 		filledAt: firstFilledAt(entries, event.participationLimit),
 		lateUnregistrations: entries.filter(
@@ -132,11 +131,6 @@ export async function refreshEventStats(
 	return "patched";
 }
 
-const SHOWED_UP: readonly (Doc<"registrations">["attendanceStatus"] | undefined)[] = [
-	"confirmed",
-	"late",
-];
-
 export async function patchAttendanceStats(
 	ctx: MutationCtx,
 	registration: Pick<Doc<"registrations">, "eventId" | "userId" | "attendanceStatus">,
@@ -146,11 +140,10 @@ export async function patchAttendanceStats(
 	if (!stored) return;
 	const previous = registration.attendanceStatus;
 	const counted = stored.registrants.includes(registration.userId);
-	const showedUp = (status: typeof previous) => (SHOWED_UP.includes(status) ? 1 : 0);
 	const noShow = (status: typeof previous) => (status === "no_show" ? 1 : 0);
 	const patch = {
 		attendanceRecorded: stored.attendanceRecorded || counted,
-		showedUp: stored.showedUp + (counted ? showedUp(next) - showedUp(previous) : 0),
+		showedUp: stored.showedUp + (counted ? Number(showedUp(next)) - Number(showedUp(previous)) : 0),
 		noShows: stored.noShows + (counted ? noShow(next) - noShow(previous) : 0),
 	};
 	const event = await ctx.db.get(registration.eventId);

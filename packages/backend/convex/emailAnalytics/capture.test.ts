@@ -2,8 +2,8 @@ import { Webhook } from "svix";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { insertUser, setup } from "../../test/fixtures";
 import { internal } from "../_generated/api";
-import { feedbackResend } from "../feedback/delivery/messages";
 import { sha256 } from "../lib/tokens";
+import { trackedEmail } from "../lib/trackedEmail";
 import { capturedEmailEvent } from "./capture";
 
 const CREATED_AT = "2026-10-13T10:00:00.000Z";
@@ -125,7 +125,7 @@ describe("Resend webhook", () => {
 	it("schedules a PostHog capture for a verified open", async () => {
 		const { t } = await setup();
 		const secret = "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw";
-		feedbackResend.config.webhookSecret = secret;
+		trackedEmail.config.webhookSecret = secret;
 		const body = JSON.stringify(resendPayload("email.opened"));
 		const headers = {
 			"svix-id": "msg_open",

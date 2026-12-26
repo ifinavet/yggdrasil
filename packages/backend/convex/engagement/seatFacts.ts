@@ -9,6 +9,7 @@ import {
 import { DAY_MS } from "@workspace/shared/time";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
+import { showedUp } from "../events/registrations/helpers";
 import { type registrationHistory, registrationsAt } from "./history";
 
 const REMINDER_SCAN = 20;
@@ -44,8 +45,6 @@ export async function computeSeatFacts(
 	history: Awaited<ReturnType<typeof registrationHistory>>,
 ): Promise<SeatFacts> {
 	const registered = history.registrations.filter((row) => row.status === "registered");
-	const hasAttended = (row: Pick<Doc<"registrations">, "attendanceStatus">) =>
-		row.attendanceStatus === "confirmed" || row.attendanceStatus === "late";
 	const base = {
 		lateArrivals: registered.filter((row) => row.attendanceStatus === "late").length,
 		noShowUsers: registered
@@ -67,7 +66,7 @@ export async function computeSeatFacts(
 		entriesByUser.set(entry.userId, entries);
 	}
 	const seats = registered.map((row) => ({
-		attended: hasAttended(row),
+		attended: showedUp(row.attendanceStatus),
 		seat: finalSeat(entriesByUser.get(row.userId) ?? []),
 	}));
 	const { lead, gotSeat } = tallySeats(event.eventStart, seats);
@@ -95,7 +94,7 @@ export async function computeSeatFacts(
 		reminderTally: tallyReminder(
 			sent ? 0 : 1,
 			heldTwoDaysBefore,
-			new Map(registered.map((row) => [row.userId as string, hasAttended(row)])),
+			new Map(registered.map((row) => [row.userId as string, showedUp(row.attendanceStatus)])),
 		),
 	};
 }
