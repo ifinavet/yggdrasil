@@ -261,7 +261,7 @@ export const getCurrentSemester = query({
  *
  * @param {string} identifier - Either the event id or event slug.
  *
- * @throws - An error if the event or hosting company cannot be resolved.
+ * @throws - An error if the event cannot be resolved.
  * @returns {Doc<"events"> & { hostingCompanyName: string, hostingCompanyDescription: string, hostingCompanyLogoUrl: string | null, organizers: Awaited<ReturnType<typeof getOrganizers>> }} - The resolved event payload.
  */
 export const getEvent = query({
@@ -277,12 +277,10 @@ export const getEvent = query({
 		}
 
 		const company = await ctx.db.get(event.hostingCompany);
-		if (!company) throw new ConvexError("Fant ikke bedriften som er vert for arrangementet.");
-
 		const [organizers, foodItem, logo] = await Promise.all([
 			getOrganizers(ctx, event._id),
 			event.foodItem ? ctx.db.get(event.foodItem) : null,
-			ctx.db.get(company.logo),
+			company ? ctx.db.get(company.logo) : null,
 		]);
 
 		const visibleEvent: Doc<"events"> = mayViewInternalFields ? event : publicEvent(event);
@@ -290,8 +288,8 @@ export const getEvent = query({
 		return {
 			...visibleEvent,
 			foodName: foodItem?.name ?? null,
-			hostingCompanyName: company.name,
-			hostingCompanyDescription: company.description,
+			hostingCompanyName: company?.name ?? "Ukjent",
+			hostingCompanyDescription: company?.description ?? "",
 			hostingCompanyLogoUrl: logo ? await ctx.storage.getUrl(logo.image) : null,
 			organizers: organizers.map(publicOrganizer),
 		};

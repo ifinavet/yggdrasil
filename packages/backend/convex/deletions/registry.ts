@@ -27,6 +27,19 @@ async function requireOneMainSponsor(ctx: MutationCtx, deletion: Deletion) {
 	}
 }
 
+async function requireFreeOrgNumber(ctx: MutationCtx, deletion: Deletion) {
+	const { orgNumber } = await requireDeletedRow(ctx, deletion, "companies");
+	const registered = await ctx.db
+		.query("companies")
+		.withIndex("by_orgNumber", (q) => q.eq("orgNumber", orgNumber))
+		.first();
+	if (registered) {
+		throw new ConvexError(
+			`${registered.name} er allerede registrert med samme organisasjonsnummer.`,
+		);
+	}
+}
+
 async function requireListingCompany(ctx: MutationCtx, deletion: Deletion) {
 	const [listing] = await deletedRows(ctx, deletion, "jobListings");
 	if (listing && !(await ctx.db.get(listing.company))) {
@@ -57,6 +70,7 @@ export const DELETION_RULES: Record<DeletionKind, KindRules> = {
 	company: {
 		requireRightToUndo: (ctx) => requireRole(ctx, adminRoles),
 		requireRestorable: requireOneMainSponsor,
+		requireRestorableLate: requireFreeOrgNumber,
 	},
 	companyApplication: companyApplicationRules,
 	draftEvent: draftEventRules,

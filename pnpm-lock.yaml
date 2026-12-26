@@ -63,6 +63,9 @@ catalogs:
     date-fns:
       specifier: 4.4.0
       version: 4.4.0
+    jsdom:
+      specifier: 31.3.0
+      version: 31.3.0
     lucide-react:
       specifier: 1.95.0
       version: 1.95.0
@@ -254,6 +257,9 @@ importers:
       '@workspace/typescript-config':
         specifier: workspace:*
         version: link:../../packages/typescript-config
+      jsdom:
+        specifier: 'catalog:'
+        version: 31.3.0(@noble/hashes@2.4.0)
       tailwindcss:
         specifier: 'catalog:'
         version: 4.3.5
@@ -334,7 +340,7 @@ importers:
         specifier: workspace:*
         version: link:../../packages/typescript-config
       jsdom:
-        specifier: 31.3.0
+        specifier: 'catalog:'
         version: 31.3.0(@noble/hashes@2.4.0)
       tailwindcss:
         specifier: 'catalog:'
