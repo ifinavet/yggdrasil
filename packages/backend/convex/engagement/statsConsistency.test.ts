@@ -1,4 +1,4 @@
-import { DAY_MS, HOUR_MS } from "@workspace/shared/time";
+import { HOUR_MS } from "@workspace/shared/time";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
@@ -109,37 +109,6 @@ describe("check-in", () => {
 			showedUp: 0,
 			noShows: 1,
 		});
-	});
-});
-
-describe("unregistration import", () => {
-	it("refreshes the stats of the events it adds log rows to", async () => {
-		const { t, companyId } = await setup();
-		const opens = Date.now() - 30 * DAY_MS;
-		const start = Date.now() - 10 * DAY_MS;
-		const eventId = await insertEvent(t, companyId, {
-			registrationOpens: opens,
-			eventStart: start,
-			participationLimit: 2,
-		});
-		const user = await insertUser(t, "ada@example.com");
-		await refresh(t, eventId);
-		vi.useFakeTimers();
-
-		await t.mutation(internal.engagement.unregistrationImport.apply, {
-			rows: [
-				{
-					eventId,
-					userId: user._id,
-					status: "registered",
-					registrationTime: opens + HOUR_MS,
-					at: start - HOUR_MS,
-				},
-			],
-		});
-		await t.finishAllScheduledFunctions(vi.runAllTimers);
-
-		expect(await getStatsRow(t, eventId)).toMatchObject({ lateUnregistrations: 1, registered: 0 });
 	});
 });
 

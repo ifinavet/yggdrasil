@@ -1,6 +1,5 @@
 "use client";
 
-import { useConvexAuth } from "@workspace/auth/convex";
 import { api } from "@workspace/backend/convex/api";
 import {
 	insightSemesters,
@@ -20,9 +19,9 @@ import {
 	SelectValue,
 } from "@workspace/ui/components/select";
 import { cn } from "@workspace/ui/lib/utils";
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import Link from "next/link";
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { useMinute } from "@/hooks/use-minute";
 import { useStableQuery } from "@/hooks/use-stable-query";
 import { EngagementBreadcrumb } from "../engagement/engagement-breadcrumb";
@@ -38,21 +37,6 @@ import { TipProvider } from "./tooltip";
 import { INSIGHT_TABS, parseTab, useInsightParams } from "./use-insight-params";
 
 const ALL = "all";
-
-function useRegistrationLogBackfill() {
-	const { isAuthenticated } = useConvexAuth();
-	const pending = useQuery(api.engagement.backfill.pending, isAuthenticated ? {} : "skip");
-	const outcome = useQuery(api.engagement.backfill.importOutcome, isAuthenticated ? {} : "skip");
-	const setup = useMutation(api.engagement.backfill.setup);
-
-	useEffect(() => {
-		if (pending) void setup({});
-	}, [pending, setup]);
-
-	useEffect(() => {
-		if (outcome?.state === "failed") console.error("Unregistration import failed", outcome);
-	}, [outcome]);
-}
 
 function EventsView({ tab }: Readonly<{ tab: "oppmote" | "ettersporsel" | "bedrifter" }>) {
 	const { now } = useInsight();
@@ -91,7 +75,6 @@ export function InsightPage() {
 	const minute = useMinute();
 	const now = hourStart(minute);
 	const params = useInsightParams();
-	useRegistrationLogBackfill();
 
 	const semesters = useMemo(() => insightSemesters(now), [now]);
 	const open = getEventSemester(now);

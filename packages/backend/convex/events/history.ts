@@ -1,6 +1,5 @@
-import { v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import { internalQuery, type MutationCtx } from "../_generated/server";
+import type { MutationCtx } from "../_generated/server";
 import { TRACKED_EVENT_FIELDS } from "./schema";
 
 export async function patchEventTrackingChanges(
@@ -28,18 +27,3 @@ export async function patchEventTrackingChanges(
 		),
 	);
 }
-
-export const participationLimitAt = internalQuery({
-	args: { eventId: v.id("events"), at: v.number() },
-	handler: async (ctx, { eventId, at }): Promise<number | null> => {
-		const nextChange = await ctx.db
-			.query("eventFieldChanges")
-			.withIndex("by_eventId_and_field_and_changedAt", (q) =>
-				q.eq("eventId", eventId).eq("field", "participationLimit").gt("changedAt", at),
-			)
-			.first();
-		if (nextChange) return nextChange.before;
-		const event = await ctx.db.get(eventId);
-		return event ? event.participationLimit : null;
-	},
-});

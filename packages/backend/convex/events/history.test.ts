@@ -13,7 +13,7 @@ import {
 	setup,
 	type TestBackend,
 } from "../../test/fixtures";
-import { api, internal } from "../_generated/api";
+import { api } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 
 const EVENT_START = Date.parse("2027-02-09T15:15:00Z");
@@ -169,72 +169,5 @@ describe("event change history from the semester plan", () => {
 				changedBy: f.editor._id,
 			},
 		]);
-	});
-});
-
-describe("events.history.participationLimitAt", () => {
-	async function insertLimitChange(
-		f: Awaited<ReturnType<typeof fixture>>,
-		before: number,
-		after: number,
-		changedAt: number,
-	) {
-		await f.t.run((ctx) =>
-			ctx.db.insert("eventFieldChanges", {
-				eventId: f.eventId,
-				field: "participationLimit",
-				before,
-				after,
-				changedAt,
-			}),
-		);
-	}
-
-	it("returns the limit in force at the given time", async () => {
-		const f = await fixture();
-		await insertLimitChange(f, 10, 15, 1_000);
-		await insertLimitChange(f, 15, 20, 2_000);
-		const limitAt = (at: number) =>
-			f.t.query(internal.events.history.participationLimitAt, { eventId: f.eventId, at });
-
-		expect(await limitAt(500)).toBe(10);
-		expect(await limitAt(1_000)).toBe(15);
-		expect(await limitAt(1_999)).toBe(15);
-		expect(await limitAt(2_000)).toBe(20);
-		expect(await limitAt(9_999)).toBe(20);
-	});
-
-	it("ignores changes to other fields and events", async () => {
-		const f = await fixture();
-		const otherId = await insertEvent(f.t, f.companyId, { participationLimit: 99 });
-		await f.t.run(async (ctx) => {
-			await ctx.db.insert("eventFieldChanges", {
-				eventId: f.eventId,
-				field: "eventStart",
-				before: 1,
-				after: 2,
-				changedAt: 1_000,
-			});
-			await ctx.db.insert("eventFieldChanges", {
-				eventId: otherId,
-				field: "participationLimit",
-				before: 5,
-				after: 99,
-				changedAt: 1_000,
-			});
-		});
-
-		expect(
-			await f.t.query(internal.events.history.participationLimitAt, { eventId: f.eventId, at: 0 }),
-		).toBe(20);
-	});
-
-	it("returns null for a missing event", async () => {
-		const f = await fixture();
-		await f.t.run((ctx) => ctx.db.delete(f.eventId));
-
-		expect(
-			await f.t.query(internal.events.history.participationLimitAt, { eventId: f.eventId, at: 0 }),
-		).toBeNull();
 	});
 });

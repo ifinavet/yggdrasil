@@ -1,7 +1,7 @@
 import { DAY_MS } from "@workspace/shared/time";
-import { ConvexError, v } from "convex/values";
+import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import { internalMutation, type MutationCtx, type QueryCtx } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { queueCurveRefresh } from "./curves";
 import { firstFilledAt, registrationHistory, registrationsAt } from "./history";
 import { computeSeatFacts } from "./seatFacts";
@@ -166,8 +166,3 @@ async function seatFactsOrNone(ctx: QueryCtx, event: Doc<"events">) {
 		throw error;
 	}
 }
-
-export const refreshStats = internalMutation({
-	args: { eventId: v.id("events") },
-	handler: async (ctx, { eventId }) => await refreshEventStats(ctx, eventId),
-});

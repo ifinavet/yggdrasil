@@ -153,7 +153,7 @@ export async function refreshEventCurve(ctx: MutationCtx, event: Doc<"events">, 
 	else if (!sameCurve(stored, computed)) await ctx.db.replace(stored._id, computed);
 }
 
-export async function dropEventCurve(ctx: MutationCtx, eventId: Id<"events">) {
+async function dropEventCurve(ctx: MutationCtx, eventId: Id<"events">) {
 	const stored = await findCurveRow(ctx, eventId);
 	if (stored) await ctx.db.delete(stored._id);
 }
