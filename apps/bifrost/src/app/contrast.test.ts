@@ -211,7 +211,7 @@ describe("chart colors", () => {
 
 	it.each(MODES)("product series differ in %s mode", (mode) => {
 		const distance = differenceEuclidean("oklab");
-		const series = PRODUCT_COLORS.slice(0, 6).map((value) => resolveColor(value, mode) as Color);
+		const series = PRODUCT_COLORS.map((value) => resolveColor(value, mode) as Color);
 		const distances = series.flatMap((color, index) =>
 			series.slice(index + 1).map((other) => distance(color, other)),
 		);

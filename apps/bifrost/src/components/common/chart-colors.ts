@@ -19,6 +19,6 @@ export const PRODUCT_COLORS = [
 	"oklch(0.58 0.2 298)",
 	"oklch(0.75 0.14 85)",
 	"oklch(0.58 0.16 350)",
-	"oklch(0.62 0.13 140)",
-	"oklch(0.55 0.01 286)",
+	"oklch(0.66 0.14 255)",
+	"oklch(0.52 0.04 60)",
 ];
