@@ -85,6 +85,13 @@ for (const theme of ["light", "dark"]) {
 				},
 				[["theme", theme], ...Object.values(browserOptInKeys).map((key) => [key, "true"])],
 			);
+			await page.addInitScript(() => {
+				const still = new CSSStyleSheet();
+				still.replaceSync(
+					"*, ::before, ::after { transition: none !important; animation: none !important }",
+				);
+				document.adoptedStyleSheets = [still];
+			});
 			await openRoute(page, route);
 			await expect(page.locator("html")).toHaveClass(new RegExp(theme));
 			await expectReadable(page);

@@ -97,7 +97,7 @@ function readUtilities(classes: string, mode: Mode): Surface[] {
 			Number(Boolean(before || after)) * 4 + Number(isDark) * 2 + Number(state !== "");
 		return [{ state, priority, surface: { [utility as Utility]: { ...color, alpha } } }];
 	});
-	const ordered = declarations.toSorted((a, b) => a.priority - b.priority);
+	const ordered = [...declarations].sort((a, b) => a.priority - b.priority);
 	return [...new Set(["", ...declarations.map(({ state }) => state)])].map((active) =>
 		Object.assign(
 			{},
