@@ -47,7 +47,11 @@ catalog:
 overrides:
   "next": "catalog:"
   # Typography pins a vulnerable parser; use the patched release until upstream updates.
-  "@tailwindcss/typography>postcss-selector-parser": "7.1.6"
+  "@tailwindcss/typography>postcss-selector-parser": "7.1.8"
+  # Upstream ranges exclude the patched majors; drop these once svgo and htmlparser2 update.
+  "svgo>css-select": "7.0.0"
+  "svgo>css-what": "8.1.0"
+  "htmlparser2>domutils": "4.1.2"
   "react": "catalog:"
   "react-dom": "catalog:"
   "@types/react": "catalog:"
