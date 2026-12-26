@@ -504,17 +504,27 @@ describe("unregister", () => {
 		expect(await getRegistrationStatus(t, registrationId)).toBeNull();
 	});
 
-	it("reports the removed registration, the event and the caller", async () => {
+	it("returns only the receipt, the ids and the status, never the note", async () => {
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId);
 		const owner = await insertUser(t, "eier@example.com");
 		const registrationId = await insertRegistration(t, eventId, owner._id, "registered");
 
+		await asUser(t, owner).mutation(mutations.updateNote, {
+			id: registrationId,
+			note: "Alvorlig nøtteallergi",
+		});
+
 		const result = await asUser(t, owner).mutation(mutations.unregister, { id: registrationId });
 
-		expect(result.deletedRegistration._id).toBe(registrationId);
-		expect(result.event._id).toBe(eventId);
-		expect(result.person._id).toBe(owner._id);
+		expect(result).toStrictEqual({
+			deletionId: expect.any(String),
+			undoUntil: expect.any(Number),
+			registrationId,
+			eventId,
+			status: "registered",
+		});
+		expect(JSON.stringify(result)).not.toContain("nøtteallergi");
 	});
 
 	it("refuses a registration that no longer exists", async () => {

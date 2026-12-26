@@ -38,12 +38,12 @@ export default function Register({
 	const undoableDelete = useUndoableDelete();
 	const handleUnregister = () =>
 		undoableDelete("Du er meldt av arrangementet", () => unregister({ id: registrationId }))
-			.then(({ deletedRegistration, event, person }) => {
+			.then((removed) => {
 				posthog.capture("midgard-student_unregister", {
 					unregistration_type: "Waitlist unregistration",
-					deletedRegistration,
-					event,
-					person,
+					eventId: removed.eventId,
+					registrationId: removed.registrationId,
+					status: removed.status,
 				});
 
 				router.push(`/events/${eventId}`);
