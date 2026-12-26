@@ -1,10 +1,7 @@
-import { globSync, readFileSync } from "node:fs";
 import { defineConfig } from "vitest/config";
 
 const tests = "convex/**/*.test.ts";
-const moduleMocks = globSync(tests, { cwd: import.meta.dirname }).filter((path) =>
-	readFileSync(`${import.meta.dirname}/${path}`, "utf8").includes("vi.mock("),
-);
+const isolatedTests = "convex/**/*.isolated.test.ts";
 
 export default defineConfig({
 	test: {
@@ -35,9 +32,15 @@ export default defineConfig({
 		projects: [
 			{
 				extends: true,
-				test: { name: "shared", isolate: false, include: [tests], exclude: moduleMocks },
+				test: {
+					name: "shared",
+					isolate: false,
+					include: [tests],
+					exclude: [isolatedTests],
+					setupFiles: ["test/restoreSharedState.ts"],
+				},
 			},
-			{ extends: true, test: { name: "isolated", include: moduleMocks } },
+			{ extends: true, test: { name: "isolated", include: [isolatedTests] } },
 		],
 		env: {
 			APP_ENV: "test",
