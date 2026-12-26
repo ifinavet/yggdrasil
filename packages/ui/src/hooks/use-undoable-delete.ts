@@ -7,31 +7,37 @@ import { showUndoToast } from "@workspace/ui/components/undo-toast";
 import { useMutation } from "convex/react";
 import { useCallback } from "react";
 
-function undoDeadline(undoUntil: number, requestedAt: number, answeredAt: number) {
+const SLOW_ANSWER_MS = 1000;
+
+async function undoDeadline(requestedAt: number, askTimeLeft: () => Promise<number>) {
 	const earliest = requestedAt + UNDO_WINDOW_MS;
-	const latest = answeredAt + UNDO_WINDOW_MS;
-	return Math.min(Math.max(undoUntil, earliest), latest);
+	const answeredAt = Date.now();
+	if (answeredAt - requestedAt < SLOW_ANSWER_MS) return earliest;
+	try {
+		return Math.max(earliest, answeredAt + (await askTimeLeft()));
+	} catch {
+		return answeredAt + UNDO_WINDOW_MS;
+	}
 }
 
 export function useUndoableDelete() {
 	const undo = useMutation(api.deletions.mutations.undo);
+	const timeLeftToUndo = useMutation(api.deletions.mutations.timeLeftToUndo);
 	return useCallback(
-		async <Result extends { deletionId: Id<"deletions">; undoUntil: number } | null>(
+		async <Result extends { deletionId: Id<"deletions"> } | null>(
 			message: string,
 			remove: () => Promise<Result>,
 		): Promise<Result> => {
 			const requestedAt = Date.now();
 			const result = await remove();
 			if (result) {
-				const { deletionId, undoUntil } = result;
-				showUndoToast({
-					message,
-					expiresAt: undoDeadline(undoUntil, requestedAt, Date.now()),
-					undo: () => undo({ deletionId }),
-				});
+				const { deletionId } = result;
+				void undoDeadline(requestedAt, () => timeLeftToUndo({ deletionId })).then((expiresAt) =>
+					showUndoToast({ message, expiresAt, undo: () => undo({ deletionId }) }),
+				);
 			}
 			return result;
 		},
-		[undo],
+		[undo, timeLeftToUndo],
 	);
 }

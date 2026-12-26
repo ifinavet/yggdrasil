@@ -65,6 +65,15 @@ export const undo = mutation({
 	},
 });
 
+export const timeLeftToUndo = mutation({
+	args: { deletionId: v.id("deletions") },
+	returns: v.number(),
+	handler: async (ctx, { deletionId }) => {
+		const { undoUntil } = await requireDeletion(ctx, deletionId);
+		return Math.max(0, undoUntil - Date.now());
+	},
+});
+
 export const restoreLate = mutation({
 	args: { deletionId: v.id("deletions") },
 	returns: v.null(),

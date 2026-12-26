@@ -126,6 +126,22 @@ describe("deleting a job listing", () => {
 		expect(await admin.query(listings.queries.getAll, {})).toHaveLength(1);
 	});
 
+	it("says how long is left to undo, but only to those who may undo it", async () => {
+		const { listingId, admin, student } = await world();
+		const { deletionId, undoUntil } = await admin.mutation(listings.mutations.remove, {
+			id: listingId,
+		});
+		const { timeLeftToUndo } = api.deletions.mutations;
+
+		vi.setSystemTime(undoUntil - 7000);
+		expect(await admin.mutation(timeLeftToUndo, { deletionId })).toBe(7000);
+		vi.setSystemTime(undoUntil + 1);
+		expect(await admin.mutation(timeLeftToUndo, { deletionId })).toBe(0);
+		expect(await refusalMessageFrom(student.mutation(timeLeftToUndo, { deletionId }))).toContain(
+			"Unauthorized",
+		);
+	});
+
 	it("lets anyone who may delete listings undo it, but nobody else", async () => {
 		const { t, listingId, admin, internal, student } = await world();
 		const { deletionId } = await admin.mutation(listings.mutations.remove, { id: listingId });
