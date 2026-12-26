@@ -10,7 +10,6 @@ import { Fragment, type ReactNode } from "react";
 
 export type BreadcrumbStep = { label: ReactNode; href?: string };
 
-/** Hjem › each step of `trail`; the last step is the current page. Every earlier step needs its own `href`. */
 export function PageBreadcrumb({
 	trail,
 	className,

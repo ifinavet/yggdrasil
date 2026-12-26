@@ -39,10 +39,6 @@ import { StatusSteps } from "./status-steps";
 
 type Dialog = "assign" | "reject" | "confirm" | "decline" | null;
 
-/**
- * The status steps and the callout with what happens next and the buttons for it. Each status
- * has one filled button for the next step; the rest are outline or ghost buttons.
- */
 export function StatusCard({
 	details,
 	context,
@@ -65,7 +61,6 @@ export function StatusCard({
 	const requestedDates = getRequestedDates(application, offer);
 
 	const canAssign = canAssignDate(application, context.semester);
-	// A closed semester refuses new dates and offers, so their buttons are left out.
 	const semesterClosed = context.semester.status === "closed";
 	const assigned = application.assignedDate;
 
@@ -315,7 +310,6 @@ function DeclineDialog({
 	);
 }
 
-/** The confirmed date, and when the company accepted it (or Navet marked it as confirmed). */
 function ConfirmedMessage({
 	details,
 	confirmedChange,
@@ -342,7 +336,6 @@ function ConfirmedMessage({
 	);
 }
 
-/** The link to the open offer, and the email text to send it with. */
 function PendingOfferLink({
 	application,
 	offer,
@@ -364,7 +357,6 @@ function PendingOfferLink({
 	);
 }
 
-/** What the status means and what happens next, in a sentence or two. */
 function StatusMessage({
 	details,
 	context,
@@ -432,12 +424,10 @@ function StatusMessage({
 	}
 }
 
-/** «, » between days in a list, and « eller » before the last. */
 function listSeparator(index: number, length: number): string {
 	return index === length - 1 ? " eller " : ", ";
 }
 
-/** When and by whom a declined, rejected or withdrawn application closed, and whether its day is free. */
 function ClosedMessage({
 	details,
 	context,
@@ -466,7 +456,6 @@ function ClosedMessage({
 	);
 }
 
-/** «Arkiver søknad»: closes the application after a confirmation, and deletes its draft event. */
 export function WithdrawButton({
 	details,
 	companyName,

@@ -7,7 +7,6 @@ import { Save, Send } from "lucide-react";
 export default function NewEventLoading() {
 	return (
 		<div className="space-y-8">
-			{/* Title */}
 			<div>
 				<Skeleton className="mb-2 h-4 w-12" />
 				<Skeleton className="h-10 w-full" />
@@ -15,7 +14,6 @@ export default function NewEventLoading() {
 			</div>
 			<Separator />
 
-			{/* Event metadata */}
 			<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
 				{placeholderKeys("event-metadata", 6).map((key) => (
 					<div key={key}>
@@ -26,7 +24,6 @@ export default function NewEventLoading() {
 			</div>
 			<Separator />
 
-			{/* Event time and date pickers */}
 			<div className="grid gap-4 sm:grid-cols-2">
 				<div>
 					<Skeleton className="mb-2 h-4 w-48" />
@@ -41,14 +38,12 @@ export default function NewEventLoading() {
 			</div>
 			<Separator />
 
-			{/* Teaser */}
 			<div>
 				<Skeleton className="mb-2 h-4 w-12" />
 				<Skeleton className="h-24 w-full" />
 				<Skeleton className="mt-2 h-4 w-56" />
 			</div>
 
-			{/* Description */}
 			<div>
 				<Skeleton className="mb-2 h-4 w-20" />
 				<Skeleton className="h-40 w-full rounded-md border" />
@@ -56,7 +51,6 @@ export default function NewEventLoading() {
 			</div>
 			<Separator />
 
-			{/* Organizers */}
 			<div>
 				<Skeleton className="mb-2 h-4 w-16" />
 				<div className="mb-4 flex gap-4">
@@ -73,14 +67,12 @@ export default function NewEventLoading() {
 			</div>
 			<Separator />
 
-			{/* Event type */}
 			<div>
 				<Skeleton className="mb-2 h-4 w-32" />
 				<Skeleton className="h-10 w-44" />
 			</div>
 			<Separator />
 
-			{/* Submit buttons */}
 			<div className="mb-4 flex gap-4">
 				<Button disabled>
 					<Send /> Lagre og publiser

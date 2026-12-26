@@ -2,11 +2,6 @@ import { cn } from "@workspace/ui/lib/utils";
 import { BusyLabel, primaryButtonClass } from "./form-buttons";
 import { ERROR_TEXT } from "./form-controls";
 
-/**
- * The send button docked to the bottom of a Hugin form, with an optional status beside it
- * («3 / 12», or «2 felt mangler svar» in red after a failed send). `bleed` stretches the dock to
- * the screen edges on phones, past the page gutter.
- */
 export function SubmitDock({
 	label,
 	busyLabel,

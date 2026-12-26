@@ -6,24 +6,19 @@ export default function JobListingDetailSkeleton() {
 		<div className="grid grid-cols-1 gap-6 md:grid-cols-5">
 			<main className="gap-4 md:col-span-3">
 				<div>
-					{/* Header section with deadline and type */}
 					<div className="grid h-fit grid-cols-2 items-center justify-between gap-4 rounded-xl bg-primary px-10 pt-6 pb-12 text-primary md:px-16 md:pt-8 dark:text-primary-foreground">
 						<Skeleton className="h-8 w-32 rounded-md bg-primary-foreground/20" />
 						<Skeleton className="h-8 w-32 rounded-md bg-primary-foreground/20" />
 					</div>
 
-					{/* Apply button skeleton */}
 					<div className="-mt-8 mb-8 flex justify-center">
 						<Skeleton className="h-16 w-3/4 rounded-xl" />
 					</div>
 				</div>
 
-				{/* Main content skeleton */}
 				<div className="flex flex-col gap-4 rounded-xl bg-zinc-100 px-10 py-8 md:px-12 dark:bg-zinc-800">
-					{/* Teaser skeleton */}
 					<Skeleton className="h-9 w-3/4 rounded-md" />
 
-					{/* Description content skeleton */}
 					<div className="space-y-6">
 						<ParagraphSkeleton lines={3} />
 						<div>
@@ -39,9 +34,7 @@ export default function JobListingDetailSkeleton() {
 				</div>
 			</main>
 
-			{/* Sidebar skeleton */}
 			<aside className="flex flex-col gap-8 md:col-span-2">
-				{/* Company section skeleton */}
 				<div>
 					<div className="relative aspect-square w-full">
 						<div className="absolute top-0 left-0 h-1/2 w-full bg-transparent"></div>
@@ -57,7 +50,6 @@ export default function JobListingDetailSkeleton() {
 					</div>
 				</div>
 
-				{/* Contact sections skeleton */}
 				<div className="grid grid-cols-1 gap-4">
 					<div className="flex flex-wrap gap-4 rounded-xl bg-zinc-100 px-6 py-4 dark:bg-zinc-800">
 						<div className="flex w-full flex-col justify-between">

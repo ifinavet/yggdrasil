@@ -12,11 +12,6 @@ import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useRunMutation } from "./model";
 
-/**
- * Removes an archived («Arkivert») application, after asking, so it no longer clutters «Fordeling»
- * and «Søknader». Shown only for deleted applications; the backend refuses the rest.
- * A table row around it ignores clicks on the button and in the dialog (see `isRowClick`).
- */
 export function RemoveApplicationButton({
 	applicationId,
 	companyName,

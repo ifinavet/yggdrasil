@@ -141,7 +141,6 @@ describe("company listing history", () => {
 		const oldOrderId = await t.run((ctx) =>
 			ctx.db.insert("jobListingOrders", { ...order, reference: "OLD", submissionId: "old" }),
 		);
-		// Separate transactions ensure newer orders have later creation times.
 		for (let i = 0; i < 50; i++)
 			await t.run((ctx) =>
 				ctx.db.insert("jobListingOrders", {

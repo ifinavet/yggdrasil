@@ -20,17 +20,13 @@ import { CLOSED_COLUMN } from "./cell-styles";
 type Application = Doc<"companyApplications">;
 type SemesterDate = Doc<"semesterDates">;
 
-/** The date whose popover is open, in which application's row. */
 type OpenCell = { applicationId: Id<"companyApplications">; date: string } | null;
 
 const NO_DATES: readonly string[] = [];
 
-// The company and status columns stay put while the dates scroll sideways inside the card.
 const STICKY = "sticky left-0 z-10 border-r bg-card";
-// On phones only the company column is pinned, so the dates keep enough room.
 const STICKY_END = "right-0 z-10 border-l bg-card sm:sticky";
 
-/** Why a cell cannot be clicked: the date is closed, the semester locked, or another company has it. */
 function staticCellTitle(
 	closedLabel: string | undefined,
 	lockedReason: string | undefined,
@@ -41,10 +37,8 @@ function staticCellTitle(
 	return takenBy && `Tatt av ${takenBy}`;
 }
 
-// A month with fewer columns than this gets its short name, so «September» never runs into «Oktober».
 const SHORT_MONTH_SPAN = 2;
 
-/** Groups the dates into months for the header, remembering where each month starts. */
 function groupMonths(dates: readonly SemesterDate[]) {
 	const months: { key: string; label: string; shortLabel: string; span: number }[] = [];
 	const starts = new Set<string>();
@@ -65,12 +59,6 @@ function groupMonths(dates: readonly SemesterDate[]) {
 	return { months, starts };
 }
 
-/**
- * The Fordeling calendar. Each row is an application, each column a Tuesday or Thursday. A row
- * shows the dates the company can do as chips with the day on them; the assigned one is filled
- * with the application's status colour and can be dragged to another of its dates. Clicking a
- * chip assigns or removes the date.
- */
 export function DistributionMatrix({
 	applications,
 	dates,
@@ -81,9 +69,7 @@ export function DistributionMatrix({
 	applications: readonly Application[];
 	dates: readonly SemesterDate[];
 	holders: ReadonlyMap<string, Application>;
-	/** The dates each company asked for instead of its offer. */
 	requestedDates: ReadonlyMap<Id<"companyApplications">, readonly string[]>;
-	/** A closed semester is read-only: dates can no longer be assigned or moved. */
 	semesterClosed: boolean;
 }>) {
 	const [openCell, setOpenCell] = useState<OpenCell>(null);
@@ -93,7 +79,6 @@ export function DistributionMatrix({
 	return (
 		<div className="relative overflow-x-auto overscroll-x-contain">
 			<table
-				// Fixed layout needs an explicit width: the company and status columns plus 52px per date.
 				style={{ "--dates": dates.length } as CSSProperties}
 				className="w-[calc(var(--dates)*52px+22rem)] table-fixed border-separate border-spacing-0 text-[13px] leading-[normal] sm:w-[calc(var(--dates)*52px+456px)]"
 			>
@@ -163,8 +148,6 @@ export function DistributionMatrix({
 					</tr>
 				</thead>
 				<tbody>
-					{/* Each row only gets the open cell and the drag when they are its own, so opening a
-					    popover or dragging a chip re-renders one row, not the whole calendar. */}
 					{applications.map((application) => (
 						<MatrixRow
 							key={application._id}
@@ -203,16 +186,13 @@ const MatrixRow = memo(function MatrixRow({
 	monthStarts: ReadonlySet<string>;
 	holders: ReadonlyMap<string, Application>;
 	requested: readonly string[];
-	/** The date in this row whose popover is open, if any. */
 	openDate: string | null;
 	onOpenCellChange: (cell: OpenCell) => void;
-	/** The chip being dragged, when it is in this row. */
 	drag: DragState;
 	onDragChange: (drag: DragState) => void;
 	semesterClosed: boolean;
 }>) {
 	const active = isActiveStatus(application.status);
-	// A closed semester is read-only, so its cells are shown but cannot be clicked or dragged.
 	const editable = active && !semesterClosed;
 	const lockedReason = semesterClosed
 		? "Semesteret er stengt, så datoene kan ikke endres."
@@ -265,8 +245,6 @@ const MatrixRow = memo(function MatrixRow({
 			{dates.map(({ date, closedLabel }) => {
 				const kind = cellKind({ application, date, requested, holders });
 				const holder = holders.get(date);
-				// Another company holds the date, so it cannot be given to this one. It stays visible,
-				// faded, with the holder in the tooltip.
 				const takenBy = holder && holder._id !== application._id ? holder.registry.name : undefined;
 				return (
 					<td

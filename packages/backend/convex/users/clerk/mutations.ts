@@ -32,15 +32,8 @@ async function wasDeleted(ctx: MutationCtx, externalId: string): Promise<boolean
 	);
 }
 
-/**
- * Creates or updates a user from a Clerk webhook payload.
- *
- * @param {UserJSON} data - The Clerk user payload.
- *
- * @returns {null} - Returns null when the user has been synchronized successfully.
- */
 export const upsertFromClerk = internalMutation({
-	args: { data: v.any() as Validator<UserJSON> }, // no runtime validation, trust Clerk
+	args: { data: v.any() as Validator<UserJSON> },
 	async handler(ctx, { data }) {
 		if (await wasDeleted(ctx, data.id)) return;
 
@@ -65,17 +58,6 @@ export const upsertFromClerk = internalMutation({
 	},
 });
 
-/**
- * Creates a user for an external id if none exists yet.
- *
- * @param {string} externalId - The external auth provider id.
- * @param {string} firstName - The user's first name.
- * @param {string} lastName - The user's last name.
- * @param {string} email - The user's email address.
- * @param {string} image - The user's profile image URL.
- *
- * @returns {Id<"users">} - The existing or newly created user id.
- */
 export const createIfNotExists = internalMutation({
 	args: {
 		externalId: v.string(),
@@ -92,7 +74,6 @@ export const createIfNotExists = internalMutation({
 
 		if (!user) {
 			console.warn(`User for externalId ${externalId} not found, creating...`);
-			// Create user
 			const id = await ctx.db.insert("users", {
 				externalId,
 				email: normalizeEmail(email),
@@ -179,7 +160,6 @@ async function cleanRegistrations(ctx: MutationCtx, userId: Id<"users">): Promis
 	await refreshTouched(ctx, touched);
 }
 
-// Feedback has no author index. Scan bounded batches, keeping only the hash in scheduled work.
 export const anonymizeFormResponses = internalMutation({
 	args: { externalIdHash: v.string(), cursor: v.union(v.string(), v.null()) },
 	handler: async (ctx, { externalIdHash, cursor }): Promise<void> => {
@@ -206,15 +186,6 @@ export const anonymizeFormResponses = internalMutation({
 	},
 });
 
-/**
- * Anonymizes a user that was deleted in Clerk and removes their personal records.
- *
- * Event history keeps pointing at the anonymized user, so no reader is left with a dangling reference.
- *
- * @param {string} clerkUserId - The Clerk user id that was deleted.
- *
- * @returns {null} - Returns null after recording the deletion and anonymizing any matching user.
- */
 export const deleteFromClerk = internalMutation({
 	args: { clerkUserId: v.string() },
 	async handler(ctx, { clerkUserId }) {

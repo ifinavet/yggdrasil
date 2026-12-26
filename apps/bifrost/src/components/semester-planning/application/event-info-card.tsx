@@ -11,10 +11,6 @@ import { EditEventInfo } from "./edit-details";
 import type { Application } from "./model";
 import { DetailList } from "./section";
 
-/**
- * «Søknaden»: what the company asked for in the Hugin form, led by their own description. This is
- * what the editor reads first.
- */
 export function EventInfoCard({ application }: Readonly<{ application: Application }>) {
 	const audience = [...application.targetDegrees, ...application.targetStudyPrograms];
 

@@ -19,10 +19,6 @@ import { RequestNewDateForm } from "./request-new-date-form";
 type OfferResult = FunctionReturnType<typeof api.semesterPlanning.offers.queries.getByToken>;
 export type KnownOffer = Exclude<OfferResult, { state: "unknown" }>;
 
-/**
- * The offer page a company reaches from the link Navet sends it. The query is live, so the page moves to
- * the answered state as soon as an answer is saved, here or in another tab.
- */
 export function CompanyOffer({
 	token,
 	preloadedOffer,
@@ -31,7 +27,6 @@ export function CompanyOffer({
 	preloadedOffer: Preloaded<typeof api.semesterPlanning.offers.queries.getByToken>;
 }>) {
 	const offer = usePreloadedQuery(preloadedOffer);
-	// The answer step shown on top of an open offer. A state change from the live query wins.
 	const [step, setStep] = useState<"offer" | "new-date" | "decline">("offer");
 	const backToOffer = () => setStep("offer");
 

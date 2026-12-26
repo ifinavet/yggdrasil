@@ -34,7 +34,6 @@ export function organizerNames(organizers: { name: string; slackUserId?: string 
 		tag && slackUserId ? `<@${slackUserId}>` : escapeSlack(name),
 	);
 }
-// Planned follow-up: let the board edit routine message templates in Bifrost Resources.
 export function eventMessage(
 	event: Doc<"events">,
 	organizers: Awaited<ReturnType<typeof getOrganizers>>,
@@ -61,7 +60,6 @@ function participantReminders(event: Doc<"events">, now: number) {
 		: [];
 }
 
-/** Describe only remaining work, using the same schedule and switches as the automations. */
 function upcomingAutomations(event: Doc<"events">, now: number, campaignOpensAt?: number) {
 	const when = (at: number) => formatOsloDate(at, DATE_PATTERNS.dateTime);
 	const automatic: string[] = [];

@@ -4,7 +4,6 @@ import type { Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../functions";
 import { studentForUser } from "../../users/students/helper";
 
-// Shared by the event dashboard and report snapshot so both count the same registered students.
 export async function getRegistrantStatistics(ctx: QueryCtx, eventId: Id<"events">) {
 	const registrations = await ctx.db
 		.query("registrations")

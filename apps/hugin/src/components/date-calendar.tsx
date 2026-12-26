@@ -10,18 +10,12 @@ import { FOCUS_RING, linkClass } from "@/components/form-controls";
 import { calendarDay, calendarMonths, semesterDay } from "@/lib/company-application-format";
 import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-questions";
 
-/** Tuesday and Thursday, the days Navet usually holds company events, stand out in the calendar. */
 const HIGHLIGHTED_WEEKDAYS = [2, 4];
 
 type DayButtonProps = ComponentProps<
 	NonNullable<NonNullable<ComponentProps<typeof Calendar>["components"]>["DayButton"]>
 >;
 
-/**
- * A chosen date fills with the primary colour, an open Tuesday or Thursday is tinted, and a day that
- * cannot be picked is only a number. An unchosen open date gets a red border when the question is
- * invalid, from `data-invalid` on the calendar's wrapper.
- */
 function dayTone(modifiers: DayButtonProps["modifiers"]): string {
 	if (modifiers.disabled) return "cursor-default border-transparent text-muted-foreground/60";
 	if (modifiers.selected) return "border-primary bg-primary font-semibold text-primary-foreground";
@@ -33,7 +27,6 @@ function dayTone(modifiers: DayButtonProps["modifiers"]): string {
 	);
 }
 
-/** One day in the calendar. */
 function DayButton({ day, modifiers, className, ...props }: DayButtonProps) {
 	return (
 		<button
@@ -48,12 +41,6 @@ function DayButton({ day, modifiers, className, ...props }: DayButtonProps) {
 	);
 }
 
-/**
- * Every date the company can pick, in a calendar from the first to the last open month, for the
- * application form and for asking for another date on an offer. Hugin never says whether a date is
- * taken; dates that cannot be picked are not sent to the page at all, so they show as plain days.
- * With `max`, «Velg alle» is left out and the other dates are locked once that many are chosen.
- */
 export function DateCalendar({
 	dates,
 	value,
@@ -140,7 +127,6 @@ export function DateCalendar({
 							month_caption: "mb-1",
 							caption_label: "font-semibold text-[13.5px] text-muted-foreground",
 							weekdays: "grid grid-cols-7 gap-1",
-							// Monday first, so Tuesday and Thursday are the 2nd and 4th columns.
 							weekday:
 								"text-center font-normal text-[12px] text-muted-foreground [&:nth-child(2)]:font-semibold [&:nth-child(2)]:text-primary [&:nth-child(4)]:font-semibold [&:nth-child(4)]:text-primary dark:[&:nth-child(2)]:text-primary-foreground dark:[&:nth-child(4)]:text-primary-foreground",
 							week: "mt-1 grid grid-cols-7 gap-1",
@@ -153,10 +139,6 @@ export function DateCalendar({
 	);
 }
 
-/**
- * «Velg alle» and «Nullstill valg»: small text buttons above the dates. One that would change
- * nothing is `aria-disabled` rather than `disabled`, so focus stays on it after a press.
- */
 function DateAction({
 	disabled,
 	onClick,

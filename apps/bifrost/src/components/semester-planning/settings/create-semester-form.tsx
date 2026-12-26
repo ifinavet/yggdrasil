@@ -36,11 +36,6 @@ const createSchema = z.object({
 	term: z.enum(SEMESTER_TERMS),
 });
 
-/**
- * Picks the year and term of a new semester and creates it as a draft. It suggests the first
- * semester from today's that does not exist yet, so it never clashes with the ones the rollover
- * job made; any term and year can be chosen. Dates and the deadline are set afterwards by a human.
- */
 export function CreateSemesterForm({
 	existing,
 	onCreated,

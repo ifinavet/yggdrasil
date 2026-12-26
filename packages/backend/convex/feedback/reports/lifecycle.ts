@@ -3,7 +3,6 @@ import type { MutationCtx } from "../../functions";
 import { latestCampaign } from "../delivery/campaigns";
 import { reportForCampaign } from "./helpers";
 
-/** Null means feedback/report work is still outstanding; queueing email is not completion. */
 export async function followupFinishedAt(
 	ctx: MutationCtx,
 	event: Doc<"events">,
@@ -17,7 +16,6 @@ export async function followupFinishedAt(
 	if (!report || report.status === "building") return null;
 	if (report.status !== "revoked" && report.deliveryStatus === "failed") return null;
 	if (report.followupFinishedAt !== undefined) return report.followupFinishedAt;
-	// Legacy reports have no provider timestamp. Start their safety week on first observation.
 	if (
 		report.deliveryStatus === "delivered" ||
 		report.totalResponses === 0 ||

@@ -7,7 +7,6 @@ export function emptyFeedbackAnswers(fields: FeedbackField[]): FeedbackAnswers {
 	return Object.fromEntries(fields.map((field) => [field.key, field.type === "options" ? [] : ""]));
 }
 
-/** Prefill a valid 1–5 rating from an email link. The student still submits the form. */
 export function feedbackPrefill(
 	fields: FeedbackField[],
 	key?: string,

@@ -11,9 +11,6 @@ import { internalMutation, internalQuery } from "../../functions";
 import { bifrostOrigin } from "../../lib/origins";
 import { findProduct } from "../../products/helpers";
 
-// A copy of every received application in a Google Sheet, one tab per semester, so Navet has the
-// answers outside Bifrost too. The rows are only ever added; Bifrost stays the source of truth.
-
 export const SHEET_HEADER = [
 	"Mottatt",
 	"Bedrift",
@@ -39,7 +36,6 @@ export const SHEET_HEADER = [
 
 const yesNo = (value: boolean | undefined) => (value ? "Ja" : "Nei");
 
-/** The application's answers in the order of `SHEET_HEADER`. */
 export function applicationSheetRow(
 	application: Doc<"companyApplications">,
 	typeName: string,
@@ -69,7 +65,6 @@ export function applicationSheetRow(
 	];
 }
 
-/** The tab an application goes in, its row, and whether it has been added already. */
 export const forSheet = internalQuery({
 	args: { applicationId: v.id("companyApplications") },
 	returns: v.union(
@@ -99,7 +94,6 @@ export const markAdded = internalMutation({
 	},
 });
 
-/** The semester's applications that are not in the sheet yet, oldest first. */
 export const missingInSemester = internalQuery({
 	args: { semesterId: v.id("semesters") },
 	returns: v.array(v.id("companyApplications")),

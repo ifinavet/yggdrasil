@@ -35,18 +35,10 @@ import { CONSENT_VERSION, FORM_VERSION } from "../rules";
 import { applicationForm, brregSnapshotAtSubmission, venue, wantsToUseEscape } from "../schema";
 import { acceptsApplications, listSemesterDates } from "../semesters/helper";
 
-// An application from Hugin is only received once the contact person confirms it from the email:
-// submit stores it as pending and emails a link, and the link turns it into a `companyApplications`
-// row. Until then Navet sees nothing, and an unconfirmed one is deleted when its last link expires.
-
 export function parseApplicationForm(form: unknown): ApplicationForm {
 	return parseOrThrow(applicationFormSchema, form, "Søknaden er ugyldig.");
 }
 
-/**
- * The reason the semester does not take this application on `day`, or null when it does: it must
- * be open, its hard deadline not passed, and every date one of its open dates.
- */
 async function refusal(
 	ctx: QueryCtx,
 	semester: Doc<"semesters"> | null,
@@ -66,7 +58,6 @@ async function refusal(
 	return null;
 }
 
-/** Stores a new emailed link and deletes the application if no link is used before it expires. */
 async function addConfirmation(
 	ctx: MutationCtx,
 	pendingId: Id<"pendingCompanyApplications">,
@@ -91,7 +82,6 @@ const emailTo = v.union(
 	}),
 );
 
-/** Who gets the confirm link, and the semester's text for it with the company's name filled in. */
 async function buildConfirmEmail(
 	ctx: MutationCtx,
 	semesterId: Id<"semesters">,
@@ -102,14 +92,6 @@ async function buildConfirmEmail(
 	return { email, companyName, ...confirmEmailFor(semester, companyName) };
 }
 
-/**
- * Stores a checked application until it is confirmed by email. A repeated submission replaces the
- * answers and gets a new link while it is unconfirmed, and nothing once it is received. When the
- * retry has another contact email, the links sent to the old address stop working.
- *
- * @throws - A Norwegian error when the semester does not take applications or a date is not open.
- * @returns - Who to email the link to, or null when no email should go out.
- */
 export const savePending = internalMutation({
 	args: {
 		semesterId: v.id("semesters"),
@@ -178,7 +160,6 @@ export function listConfirmations(db: DatabaseReader, pendingId: Id<"pendingComp
 		.collect();
 }
 
-/** Erases the emailed links for a pending application, unless `keepUnexpired` and one still works. */
 async function eraseConfirmations(
 	ctx: MutationCtx,
 	pendingId: Id<"pendingCompanyApplications">,
@@ -193,7 +174,6 @@ async function eraseConfirmations(
 	return true;
 }
 
-/** A new link for an unconfirmed application, or null when there is none to confirm. */
 export const addConfirmationToken = internalMutation({
 	args: { submissionId: v.string(), token: v.string() },
 	returns: emailTo,
@@ -242,7 +222,6 @@ const receipt = v.object({
 
 export type ApplicationReceipt = Infer<typeof receipt>;
 
-/** What the receipt shows: the answers, without contact details. */
 async function receiptFor(
 	ctx: QueryCtx,
 	pending: Doc<"pendingCompanyApplications">,
@@ -266,7 +245,6 @@ async function receiptFor(
 
 const closedLink = closedLinkStates(receipt);
 
-/** What an emailed link leads to, before the company presses confirm. */
 export const link = query({
 	args: { token: v.string() },
 	returns: v.union(v.object({ state: v.literal("pending") }), ...closedLink),
@@ -279,11 +257,6 @@ export const link = query({
 	},
 });
 
-/**
- * Confirms an application from its emailed link: saves it as received, records «received» in the
- * history and alerts Navet. The deadline is checked against the day it was sent, so confirming the
- * morning after still counts. Opening the link again shows the same receipt.
- */
 export const confirm = mutation({
 	args: { token: v.string() },
 	returns: v.union(...closedLink, v.object({ state: v.literal("refused"), message: v.string() })),
@@ -309,10 +282,6 @@ export const confirm = mutation({
 	},
 });
 
-/**
- * Saves a confirmed application, records it in the history, alerts Navet in Slack and adds it to
- * the Google Sheet copy.
- */
 async function receiveApplication(
 	ctx: MutationCtx,
 	pending: Doc<"pendingCompanyApplications">,
@@ -363,10 +332,6 @@ async function countUnconfirmedApplication(ctx: MutationCtx, semesterId: Id<"sem
 	});
 }
 
-/**
- * Deletes a pending application and its links once the last link has expired. A received application
- * lives on in `companyApplications`; an unconfirmed one was never sent to Navet, and is only counted on its semester.
- */
 export const purgeExpired = internalMutation({
 	args: { pendingId: v.id("pendingCompanyApplications") },
 	returns: v.null(),

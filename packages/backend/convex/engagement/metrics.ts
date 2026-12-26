@@ -44,8 +44,6 @@ function reminderAt(timeline: ForecastTimeline, kind: ReminderKind) {
 	return reminderPlanned(kind) ? timeline.eventStart - REMINDER_LEAD_TIMES[kind] : undefined;
 }
 
-// Align observed changes around the reminder windows, rather than assuming that
-// 80% through a 14-day registration period is the same as 80% through a 7-day one.
 export function alignedCurve(curve: number[], source: ForecastTimeline, target: ForecastTimeline) {
 	const anchors = [{ source: 0, target: 0 }];
 	if (source.remindersEnabled && target.remindersEnabled) {

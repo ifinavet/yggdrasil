@@ -7,11 +7,6 @@ import {
 	validateApplicationDraft,
 } from "@/lib/company-application";
 
-/**
- * The application form's state. Nothing is marked wrong while the company fills it in; the shared
- * schema first runs on «Send søknad», and from then on after every change, so a fixed answer
- * clears its message straight away.
- */
 export function useApplicationForm({
 	defaultValues,
 	products,

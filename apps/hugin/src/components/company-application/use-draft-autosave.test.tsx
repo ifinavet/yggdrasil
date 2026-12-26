@@ -9,7 +9,6 @@ let startedWith: string | undefined;
 let type: (description: string) => void = () => {};
 let switchTo: (semesterId: string, saveFirst: boolean) => void = () => {};
 
-/** Stands in for the application form: reads its draft as it mounts and autosaves the answers. */
 function Form({
 	semesterId,
 	onSwitch,

@@ -2,7 +2,6 @@ packages:
   - "apps/*"
   - "packages/*"
 
-# Dependabot updates shared versions once for every consuming app/package.
 catalog:
   "@tanstack/react-pacer": "0.24.1"
   "@biomejs/biome": "2.6.11"
@@ -45,7 +44,6 @@ catalog:
   "zod": "4.6.7"
   "zustand": "5.1.1"
 
-# Keep transitive framework copies aligned with the same updatable catalog.
 overrides:
   "next": "catalog:"
   # Typography pins a vulnerable parser; use the patched release until upstream updates.

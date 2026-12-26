@@ -24,7 +24,6 @@ const messageArgs = {
 
 type MessageArgs = { channel: string; text: string; clientMsgId: string; since?: number };
 
-/** Persist before scheduling, and keep the same delivery identity across recovery. */
 export async function enqueueSystemMessage(ctx: MutationCtx, args: MessageArgs, schedule = true) {
 	const existing = await ctx.db
 		.query("slackSystemDeliveries")
@@ -165,7 +164,6 @@ async function deliver(ctx: ActionCtx, id: Id<"slackSystemDeliveries">) {
 	if (!item) return;
 	try {
 		const slack = slackClient(config);
-		// Check history on retries and when adopting a legacy notice with an earlier timestamp.
 		const recover = item.attempts > 0 || item.since < item._creationTime;
 		if (!recover || !(await slack.hasMessage(item.channel, item.clientMsgId, item.since)))
 			await slack.postMessage(item.channel, item.text, item.clientMsgId, true);
@@ -193,7 +191,6 @@ export const sendMessage = internalAction({
 	},
 });
 
-/** Retry each persisted message independently; one bad message cannot block the batch. */
 export const retryPending = internalAction({
 	args: {},
 	handler: async (ctx): Promise<void> => {

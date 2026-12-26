@@ -8,24 +8,10 @@ import { transactionalEmail } from "../../lib/transactionalEmail";
 import { parseOrThrow } from "../../lib/validators";
 import { rateLimiter } from "../rateLimits";
 
-/**
- * «Gi oss beskjed» on Hugin while no semester takes applications: emails Navet at
- * bedrift@ifinavet.no that a company wants to know when applications open. Public and
- * unauthenticated, so it checks the answers again and rate limits per email address. The company
- * is kept until applications open and it has been told, once per email address.
- *
- * @param {string} companyName - The company's name.
- * @param {string} email - Where Navet can reach the company.
- * @param {string} [website] - A hidden honeypot field; bots fill it in, people don't.
- *
- * @throws - A Norwegian error when the answers are not valid, or too many have been sent.
- * @returns {null} - Always null.
- */
 export const register = mutation({
 	args: { companyName: v.string(), email: v.string(), website: v.optional(v.string()) },
 	returns: v.null(),
 	handler: async (ctx, { website, ...answers }) => {
-		// Answer a filled-in honeypot like a success, so bots learn nothing.
 		if (website?.trim()) return null;
 
 		const interest = parseOrThrow(companyInterestSchema, answers, "Skjemaet er ikke gyldig.");
@@ -58,16 +44,8 @@ export const register = mutation({
 	},
 });
 
-// Navet hears from far fewer companies than this between two semesters.
 const MAX_INTERESTED = 500;
 
-/**
- * The companies to tell that the semester's applications are open, with what the email says.
- *
- * @param {Id<"semesters">} semesterId - The semester that just opened.
- *
- * @returns {object | null} - The semester and the companies, or null when it is not open.
- */
 export const forOpening = internalQuery({
 	args: { semesterId: v.id("semesters") },
 	returns: v.union(

@@ -67,10 +67,6 @@ const columns: ColumnDef<DataTableFeatures, Row>[] = [
 	},
 ];
 
-/**
- * «Søknader»: every application in the semester, oldest first. A row opens the application; a
- * deleted one can be removed for good.
- */
 export function ApplicationsTab({ semester }: Readonly<{ semester: Doc<"semesters"> }>) {
 	const router = useRouter();
 	const applications = useQuery(api.semesterPlanning.applications.queries.listForSemester, {
@@ -110,7 +106,6 @@ export function ApplicationsTab({ semester }: Readonly<{ semester: Doc<"semester
 			styles={{
 				container: "overflow-x-auto rounded-lg border bg-card",
 				head: `${LIST_HEAD} whitespace-nowrap`,
-				// LIST_CELL on every cell; the shared table has no per-cell class.
 				row: "hover:bg-muted/50 [&>td]:whitespace-nowrap [&>td]:px-3 [&>td]:py-2.5",
 				emptyCell: "py-10",
 			}}

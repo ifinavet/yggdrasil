@@ -27,7 +27,6 @@ export const useLinkHandler = (props: Readonly<LinkHandlerProps>) => {
 	const [url, setUrl] = React.useState<string>("");
 
 	React.useEffect(() => {
-		// Get URL immediately on mount
 		const { href } = editor.getAttributes("link");
 
 		if (editor.isActive("link") && !url) {

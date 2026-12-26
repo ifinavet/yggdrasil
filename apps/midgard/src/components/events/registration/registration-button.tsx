@@ -76,7 +76,6 @@ export default function RegistrationButton({
 				event={event}
 				className={`w-3/4 whitespace-normal text-balance rounded-xl bg-emerald-600 px-6 py-8 text-center font-semibold text-lg text-primary-foreground hover:cursor-pointer hover:bg-emerald-700 md:w-1/2`}
 				disabled={disabled}
-				// Mirrors the backend: anyone already waiting keeps new registrants off the free seats.
 				waitlist={availableSpots <= 0 || registrationSummary.waitlistCount > 0}
 			/>
 		);

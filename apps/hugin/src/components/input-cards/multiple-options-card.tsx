@@ -45,8 +45,6 @@ export function MultipleOptionsCard({
 		if (index > -1) field.removeValue(index);
 	};
 
-	// Only carry a value once the field has content, so an unanswered "Annet"
-	// can never satisfy the required "pick at least one" rule.
 	const changeOtherText = (text: string) => {
 		setOtherText(text);
 

@@ -18,21 +18,15 @@ import { SemesterDates } from "./settings/semester-dates";
 import { SemesterSettingsForm } from "./settings/semester-settings-form";
 import { StatusControl } from "./settings/status-control";
 
-// The two cards sit side by side, so they keep the same tighter padding.
 const CARD = "gap-4 py-4 sm:py-4.5";
 const CARD_PART = "px-4 sm:px-5";
 
-/**
- * The Innstillinger tab: the semester's status, dates, deadline and texts, a way to delete it, the
- * list of presentation days, and the email companies get to confirm their application.
- */
 export function SettingsTab({
 	semester,
 	existing,
 	onCreated,
 }: Readonly<{
 	semester: Doc<"semesters">;
-	/** Every semester, so a new one is suggested that does not exist yet. */
 	existing: readonly Doc<"semesters">[];
 	onCreated: (semester: Id<"semesters">) => void;
 }>) {
@@ -82,7 +76,6 @@ function DatesCard({ semester }: Readonly<{ semester: Doc<"semesters"> }>) {
 	);
 }
 
-/** The dates, a loading line while they come, or what to do while there are none. */
 function DatesCardBody({
 	dates,
 	locked,
@@ -134,7 +127,6 @@ function NewSemesterButton({
 	);
 }
 
-/** Shown to editors while there is no semester at all: the form for creating the first one. */
 export function FirstSemester({
 	existing,
 	onCreated,

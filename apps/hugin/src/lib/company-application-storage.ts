@@ -2,14 +2,9 @@ import { z } from "zod";
 import { applicationDraftSchema } from "./company-application";
 import { readJson, removeItem, writeJson } from "./guarded-storage";
 
-// Browser storage for the application form. Every access is guarded: storage can be missing,
-// full or blocked. What is read back is parsed, never trusted.
-
 const DRAFT_KEY = "hugin.company-application.drafts.v2";
-// The single draft saved before drafts were kept per semester. Read once, then written under DRAFT_KEY.
 const LEGACY_DRAFT_KEY = "hugin.company-application.draft.v1";
 
-/** A saved, unsent application. It belongs to one semester and carries its one-time id. */
 const storedDraftSchema = z.object({
 	semesterId: z.string(),
 	submissionId: z.string(),
@@ -18,13 +13,11 @@ const storedDraftSchema = z.object({
 
 export type StoredDraft = z.infer<typeof storedDraftSchema>;
 
-/** One draft per semester, and which semester the company worked on last. */
 const storedDraftsSchema = z.object({
 	lastSemesterId: z.string(),
 	drafts: z.record(z.string(), storedDraftSchema),
 });
 
-/** A new one-time id for a draft, so a retried submit saves one application. */
 export function newSubmissionId(): string {
 	return crypto.randomUUID();
 }
@@ -42,16 +35,10 @@ function readStoredDrafts(): z.infer<typeof storedDraftsSchema> | null {
 	};
 }
 
-/** The semester the company worked on last, if a draft is saved. */
 export function storedDraftSemesterId(): string | null {
 	return readStoredDrafts()?.lastSemesterId ?? null;
 }
 
-/**
- * The saved draft for this semester. With no draft for it, the answers from the semester the
- * company worked on last are carried over with a new one-time id and no dates, since dates belong
- * to a semester. Unreadable answers come back unanswered.
- */
 export function loadDraft(semesterId: string): StoredDraft | null {
 	const stored = readStoredDrafts();
 	if (!stored) return null;
@@ -72,11 +59,9 @@ export function saveDraft(draft: StoredDraft): void {
 		lastSemesterId: draft.semesterId,
 		drafts: { ...drafts, [draft.semesterId]: draft },
 	});
-	// The old draft may be the only one saved, so it goes only once the new one is written.
 	if (saved) removeItem(local, LEGACY_DRAFT_KEY);
 }
 
-/** Forgets the draft for a sent application. Drafts for other semesters are kept. */
 export function clearDraft(semesterId: string): void {
 	const stored = readStoredDrafts();
 	const { [semesterId]: _sent, ...drafts } = stored?.drafts ?? {};

@@ -11,7 +11,6 @@ const TONES = {
 
 export type CalloutTone = keyof typeof TONES;
 
-/** `icon` replaces the tone's own icon; the action wraps under the text when it runs out of room. */
 export function Callout({
 	tone = "info",
 	icon,

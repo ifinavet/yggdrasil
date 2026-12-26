@@ -5,7 +5,6 @@ import { useAction } from "convex/react";
 import { EmailCheckScreen } from "@/components/email-check-screen";
 import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-questions";
 
-/** After sending: the application only reaches Navet once it is confirmed from the email. */
 export function CheckEmailScreen({
 	email,
 	submissionId,

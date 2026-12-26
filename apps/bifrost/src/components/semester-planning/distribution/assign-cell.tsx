@@ -21,7 +21,6 @@ import { STATUS_CHIP_CLASSES } from "../status";
 import type { CellKind } from "./cell-kind";
 import { CELL_KIND_CLASSES, CHIP_BASE, DROP_TARGET } from "./cell-styles";
 
-/** Which chip is being dragged: the application and the date it holds now. */
 export type DragState = { applicationId: string; from: string } | null;
 
 function CellMark({
@@ -52,10 +51,6 @@ function CellMark({
 	);
 }
 
-/**
- * A cell that cannot be clicked: a closed date, a date another company holds, or an application
- * that is locked or no longer active.
- */
 export function StaticCell({
 	kind,
 	status,
@@ -75,14 +70,6 @@ export function StaticCell({
 	);
 }
 
-/**
- * One date in one application's row. Clicking it asks «Velg <dag>?» (or «Fjerne <dag>?» on the
- * assigned date) in a popover. The assigned chip can also be dragged onto another free date the
- * company ticked: the move happens at once with «Angre», unless an offer is out or accepted, which
- * asks first because the company must answer again. The backend has the last word: it refuses dates
- * another company holds and a published event with a Norwegian message, and accepts dates the
- * company did not tick, which gets a warning. Dates another company holds are never shown as this cell.
- */
 export function AssignCell({
 	application,
 	date,
@@ -113,7 +100,6 @@ export function AssignCell({
 	const fullDay = formatSemesterDay(date, "long");
 	const day = longDay(date);
 	const ticked = application.availableDates.includes(date);
-	// What changes beyond the date, so the move asks first.
 	const consequence = moveConsequence(application);
 
 	const draggable = isOwn;

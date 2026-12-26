@@ -34,11 +34,8 @@ import { eventDate, findApplicationForEvent } from "./planEvents/helper";
 import { isActiveApplicationStatus, isUnsettledApplicationStatus } from "./rules";
 import { eventsInSemesterRange, requireSemester } from "./semesters/helper";
 
-// Helpers for the events semester planning makes. They register no Convex functions.
-
 const PLACEHOLDER = EVENT_TEXT_PLACEHOLDER;
 
-/** The invoice for an application's presentation, sent after the event. */
 const invoiceSource = (application: Doc<"companyApplications">) => ({
 	kind: "companyApplication" as const,
 	applicationId: application._id,
@@ -66,20 +63,8 @@ export async function syncEventInvoice(
 	});
 }
 
-/** Well above how many members Navet has; keeps the reads bounded. */
 const READ_LIMIT = 500;
 
-/**
- * Fills in the Navet team for applications that have no event yet, with {@link proposeTeams}:
- * internal members are picked by how many events they organize in the semester's dates. Someone
- * already chosen is kept.
- *
- * @param {MutationCtx} ctx - The Convex mutation context.
- * @param {Doc<"semesters">} semester - The semester.
- * @param {Doc<"companyApplications">[]} applications - The applications to fill in.
- *
- * @returns {Promise<Doc<"companyApplications">[]>} - The applications, with their teams.
- */
 export async function proposeNavetTeams(
 	ctx: MutationCtx,
 	semester: Doc<"semesters">,
@@ -111,7 +96,6 @@ export async function proposeNavetTeams(
 			orgResponsibleUserId,
 			helperUserIds,
 		})),
-		// Someone with several internal roles is one candidate.
 		[...new Set(rights.flat().map((right) => right.userId))],
 		load,
 	);
@@ -121,19 +105,6 @@ export async function proposeNavetTeams(
 	return applications.map((application) => ({ ...application, ...byId.get(application._id) }));
 }
 
-/**
- * Makes sure a confirmed application has an unpublished draft event on its date, hosted by the
- * company profile with the same org.nr. and run by its kontaktperson and medhjelpere. Safe to run
- * again: an existing event is moved to the application's date if needed.
- *
- * @param {MutationCtx} ctx - The Convex mutation context.
- * @param {Doc<"companyApplications">} application - The application as read in this transaction.
- * @param {Actor} actor - Who creates the event, for the history.
- *
- * @throws - A Norwegian error if the application is not confirmed, the semester has no default
- * start time, the company has no profile, or a medhjelper is not valid.
- * @returns {Promise<Id<"events">>} - The event.
- */
 export async function ensureDraftEvent(
 	ctx: MutationCtx,
 	application: Doc<"companyApplications">,
@@ -174,7 +145,6 @@ export async function ensureDraftEvent(
 			title: EVENT_TEXT_PLACEHOLDER,
 			teaser: PLACEHOLDER,
 			description: PLACEHOLDER,
-			// Replaced with the real opening time before the event is published.
 			eventStart,
 			registrationOpens: eventStart,
 			participationLimit: application.maxStudents,
@@ -202,17 +172,6 @@ export async function ensureDraftEvent(
 	return eventId;
 }
 
-/**
- * Frees an application from its event when the application gives up its date. An event that has
- * never been published is deleted with its organizers. One that has been published stays behind,
- * unpublished and no longer tied to the application.
- *
- * @param {MutationCtx} ctx - The Convex mutation context.
- * @param {Doc<"companyApplications">} application - The application.
- *
- * @throws - A Norwegian error if the event is published or has registrations.
- * @returns {Promise<DeletionReceipt | null>} - How to undo it, or null if no event was deleted.
- */
 export async function detachEvent(
 	ctx: MutationCtx,
 	application: Doc<"companyApplications">,
@@ -231,7 +190,6 @@ export async function detachEvent(
 		);
 	}
 
-	// Only a published event gets feedback, so a campaign means it has been published.
 	const campaign = await ctx.db
 		.query("feedbackCampaigns")
 		.withIndex("by_eventId", (q) => q.eq("eventId", event._id))
@@ -304,11 +262,6 @@ export async function relinkDraftEvent(ctx: MutationCtx, deletion: Deletion): Pr
 	}
 }
 
-/**
- * Records that an application's event is on a new day: the application gets the date, the invoice
- * follows the event, and the history says so. Shared by moving from the plan and from the event
- * editor.
- */
 async function recordNewEventDate(
 	ctx: MutationCtx,
 	application: Doc<"companyApplications">,
@@ -322,19 +275,6 @@ async function recordNewEventDate(
 	await logApplicationActivity(ctx, application._id, "date_assigned", actor, { date });
 }
 
-/**
- * Gives an application with an event a new date by moving the event with it, to the same Oslo
- * time on the new day, as the event editor would. The application stays confirmed: the plan and
- * the event are one booking, so it needs no new offer.
- *
- * @param {MutationCtx} ctx - The Convex mutation context.
- * @param {Doc<"companyApplications">} application - The application, with its date already checked.
- * @param {Doc<"events">} event - The application's event.
- * @param {string} date - The new day, as YYYY-MM-DD.
- * @param {Actor} actor - Who moves it, for the history.
- *
- * @returns {Promise<void>} - Resolves when both are on the new day.
- */
 export async function moveApplicationWithEvent(
 	ctx: MutationCtx,
 	application: Doc<"companyApplications">,
@@ -356,19 +296,6 @@ export async function moveApplicationWithEvent(
 	await recordNewEventDate(ctx, application, event, eventStart, actor);
 }
 
-/**
- * Sets who from Navet runs an application's event. Before the event exists the application holds
- * the team; after, the event's organizers are changed too, so the plan and the event editor show
- * the same people.
- *
- * @param {MutationCtx} ctx - The Convex mutation context.
- * @param {Doc<"companyApplications">} application - The application.
- * @param {{ responsibleUserId?: Id<"users"> | null, helperUserIds?: Id<"users">[] }} changes - The
- * kontaktperson (null clears it) and the medhjelpere; a field left out is kept.
- *
- * @throws - A Norwegian error if someone is not an internal member, or is picked twice.
- * @returns {Promise<void>} - Resolves when the team is saved.
- */
 export async function setApplicationTeam(
 	ctx: MutationCtx,
 	application: Doc<"companyApplications">,
@@ -429,17 +356,6 @@ export async function setApplicationTeam(
 	});
 }
 
-/**
- * Brings the application an event was made from in line with the event after the event editor
- * saved it: the day the event starts, with the invoice, its organizers and its product.
- * Nothing happens for an event without a live application.
- *
- * @param {MutationCtx} ctx - The Convex mutation context.
- * @param {Actor} actor - Who saved it, for the history.
- *
- * @throws - A Norwegian error if the event was moved to a day the application cannot have.
- * @returns {Promise<void>} - Resolves when the application matches the event.
- */
 export async function syncApplicationWithEvent(
 	ctx: MutationCtx,
 	previous: Doc<"events">,

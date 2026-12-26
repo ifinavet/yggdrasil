@@ -23,10 +23,6 @@ type Receipt = Extract<
 	{ state: "confirmed" }
 >["receipt"];
 
-/**
- * What the company sent, shown once the application is confirmed from the emailed link. No copy is
- * emailed, so this page is the company's record of the application.
- */
 export function ApplicationReceipt({ receipt }: Readonly<{ receipt: Receipt }>) {
 	const { company } = receipt;
 

@@ -96,13 +96,6 @@ function WaitingApplicationsButton({
 	);
 }
 
-/**
- * «Lag arrangementer»: after a confirmation listing each company and date, makes an unpublished
- * event for every confirmed application without one, and marks the plan as finished once none
- * wait. While applications wait for a date, an offer or an answer it also lists them, each linking
- * to its page. Afterwards it says how many events were made, and which companies need a profile
- * first.
- */
 export function FinalizePlanButton({
 	semester,
 	waiting,
@@ -139,7 +132,6 @@ export function FinalizePlanButton({
 		<>
 			{stillWaiting && <WaitingApplicationsButton applications={waiting} />}
 			<AlertDialog open={open} onOpenChange={setOpen}>
-				{/* Kept mounted once finished, so the result below stays open. */}
 				{(count > 0 || (!finalized && !stillWaiting)) && (
 					<AlertDialogTrigger asChild>
 						<Button>
@@ -193,7 +185,6 @@ function createdText(created: number): string {
 	return `${created} upubliserte arrangementer er laget.`;
 }
 
-/** How many draft events the plan made, and the companies that need a profile in Bifrost first. */
 function FinalizeResultDialog({
 	result,
 	onClose,
@@ -248,7 +239,6 @@ function FinalizeResultDialog({
 	);
 }
 
-/** «Gjenåpne planen»: marks the plan as not finished, so it can be changed and finished again. */
 export function UnfinalizePlanButton({ semester }: Readonly<{ semester: Doc<"semesters"> }>) {
 	const unfinalizePlan = useMutation(api.semesterPlanning.semesters.mutations.unfinalizePlan);
 	const [saving, setSaving] = useState(false);

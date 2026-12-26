@@ -151,28 +151,12 @@ export async function isEventOrganizerOrAdmin(
 
 export type NewEvent = Omit<Doc<"events">, "_id" | "_creationTime" | "slug" | "formId">;
 
-// Not meant for security purposes
-/**
- * Creates a short deterministic hash from a string.
- *
- * @param {string} str - The input string to hash.
- *
- * @returns {string} - A four-character uppercase hash.
- */
 function simpleHash(str: string): string {
 	const hash = Math.abs(str.split("").reduce((a, b) => (a << 5) - a + (b.codePointAt(0) || 0), 0));
 	const result = hash.toString(36).toUpperCase();
 	return result.length < 4 ? result.padStart(4, "0").substring(0, 4) : result.substring(0, 4);
 }
 
-/**
- * Creates the event slug from its title and start, prefixed with its term, e.g. "v27-" or "h26-".
- *
- * @param {string} title - The event title.
- * @param {number} eventStart - When the event starts, in epoch milliseconds.
- *
- * @returns {string} - The generated slug.
- */
 export function eventSlug(title: string, eventStart: number): string {
 	let slugTitle = title
 		.normalize("NFD")
@@ -187,16 +171,6 @@ export function eventSlug(title: string, eventStart: number): string {
 	return `${termPrefix}${String(year).slice(2)}-${slugTitle}-${simpleHash(title)}`;
 }
 
-/**
- * Creates an event with its slug and organizers. Shared by events.create and by
- * creating an event from a semester planning application.
- *
- * @param {MutationCtx} ctx - The Convex mutation context.
- * @param {NewEvent} event - The event fields.
- * @param {{ userId: Id<"users">, role: "hovedansvarlig" | "medhjelper" }[]} organizers - The organizers.
- *
- * @returns {Promise<Id<"events">>} - The id of the new event.
- */
 export async function insertEventWithOrganizers(
 	ctx: MutationCtx,
 	event: NewEvent,
@@ -243,17 +217,6 @@ export async function countRegistrationsWithStatus(
 	return registrationsWithStatus.length;
 }
 
-/**
- * Makes an event's organizers exactly these: removes the others, adds the new ones and updates
- * changed roles. Shared by the event editor and the semester plan, so a team changed in either
- * place is the same team.
- *
- * @param {MutationCtx} ctx - The Convex mutation context.
- * @param {Id<"events">} eventId - The event.
- * @param {{ userId: Id<"users">, role: "hovedansvarlig" | "medhjelper" }[]} organizers - The organizers it should have.
- *
- * @returns {Promise<void>} - Resolves when the organizers match.
- */
 export async function setEventOrganizers(
 	ctx: MutationCtx,
 	eventId: Id<"events">,

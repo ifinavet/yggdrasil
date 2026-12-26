@@ -16,10 +16,6 @@ import { toast } from "sonner";
 
 const TOO_LARGE = `Velg en PDF på høyst ${MAX_TERMS_FILE_BYTES / 1024 / 1024} MB.`;
 
-/**
- * «Standardvilkår»: the terms as a PDF, uploaded at once and shown to companies on a page in Hugin.
- * An older semester can still have a link instead, which the PDF replaces.
- */
 export function TermsFileField({
 	semester,
 	locked,

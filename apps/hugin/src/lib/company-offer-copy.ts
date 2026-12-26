@@ -1,6 +1,3 @@
-// Company-facing copy for the offer page on Hugin (/bestill-bedpres/tilbud/<token>). The page
-// speaks to the company as «dere». Answer rules live in lib/schema/company-offer-schema.ts.
-
 export const COMPANY_OFFER_COPY = {
 	loading: "Henter tilbudet …",
 	optional: "Valgfritt",
@@ -21,7 +18,6 @@ export const COMPANY_OFFER_COPY = {
 		termsLabel: "Vi har lest og godtar",
 		termsLink: "standardvilkårene",
 		termsLabelEnd: "for bedriftsarrangement.",
-		/** When the semester has no terms to link to. */
 		termsLabelPlain: "Vi godtar vilkårene for bedriftsarrangement.",
 		accept: "Godta dato og vilkår",
 		accepting: "Godtar …",

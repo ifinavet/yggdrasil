@@ -74,7 +74,6 @@ function reportBuckets(field: FeedbackField): ReportBucket[] {
 			{ value: "nei", label: "Nei", count: 0 },
 		];
 	const buckets = (field.options ?? []).map((value) => ({ value, label: value, count: 0 }));
-	// Empty option labels are rejected by form validation, leaving this value available for custom answers.
 	if (field.type === "options" && field.allowOther)
 		buckets.push({ value: "", label: "Annet", count: 0 });
 	return buckets;
@@ -99,7 +98,6 @@ function addChoiceAnswers(question: ReportQuestion, answer: FeedbackAnswers[stri
 	return textAnswers;
 }
 
-/** Called once per response while the closed campaign is materialized in bounded batches. */
 export function addResponseToReport(questions: ReportQuestion[], data: FeedbackAnswers) {
 	const textAnswers: { fieldKey: string; text: string }[] = [];
 	for (const question of questions) {

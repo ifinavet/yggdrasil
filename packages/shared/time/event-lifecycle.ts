@@ -15,7 +15,6 @@ export const EVENT_PLANNING = {
 	reminderNagDaysBefore: 3,
 };
 
-/** Calendar days before the event, at 09:00 Oslo, including across DST changes. */
 export function eventPlanningAt(eventStart: number, daysBefore: number): number {
 	return osloDateTimeToEpoch(osloDayAfter(eventStart, -daysBefore), "09:00");
 }

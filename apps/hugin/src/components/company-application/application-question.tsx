@@ -5,7 +5,6 @@ import { QuestionBlock, questionDescribedBy } from "@/components/input-cards/que
 import { isOptionalQuestion, type QuestionKey, questionNumber } from "@/lib/company-application";
 import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-questions";
 
-/** A section heading in the application form: «Bedriften», «Arrangementet» and so on. */
 export function FormSection({ children }: Readonly<{ children: ReactNode }>) {
 	return (
 		<h2 className="m-0 mt-[26px] font-bold text-[17px] text-primary leading-tight tracking-[-0.01em] dark:text-primary-foreground">
@@ -14,7 +13,6 @@ export function FormSection({ children }: Readonly<{ children: ReactNode }>) {
 	);
 }
 
-/** One numbered question of the application form, with its message after a failed send. */
 export function ApplicationQuestion({
 	name,
 	label,
@@ -47,7 +45,6 @@ export function ApplicationQuestion({
 	);
 }
 
-/** `aria-invalid` and `aria-describedby` for a control in the question `name`. */
 export function answerAria(name: QuestionKey, error: string | undefined, { hint = false } = {}) {
 	return {
 		"aria-invalid": error ? true : undefined,
@@ -55,7 +52,6 @@ export function answerAria(name: QuestionKey, error: string | undefined, { hint 
 	};
 }
 
-/** A one-line text answer. */
 export function TextAnswer({
 	invalid,
 	onValueChange,
@@ -77,7 +73,6 @@ export function TextAnswer({
 	);
 }
 
-/** A text answer over several lines. */
 export function LongTextAnswer({
 	invalid,
 	onValueChange,
@@ -98,7 +93,6 @@ export function LongTextAnswer({
 	);
 }
 
-/** A small visible label above one of several fields in a question. */
 export function FieldLabel({
 	htmlFor,
 	label,

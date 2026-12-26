@@ -6,7 +6,6 @@ import type { FunctionReturnType } from "convex/server";
 import { useEffect, useRef, useState } from "react";
 import { companyErrorMessage } from "@/lib/company-error-message";
 
-/** One company from the Enhetsregisteret search. */
 export type RegistryHit = FunctionReturnType<
 	typeof api.semesterPlanning.registry.actions.searchCompanies
 >[number];
@@ -26,7 +25,6 @@ export function useRegistrySearch(query: string): { search: SearchState; retry: 
 	const [attempt, setAttempt] = useState(0);
 	const latest = useRef(0);
 
-	// `attempt` re-runs the same search on «Prøv igjen».
 	useEffect(() => {
 		const request = ++latest.current;
 		if (query.length < MIN_QUERY_LENGTH) {

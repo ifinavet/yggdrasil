@@ -27,7 +27,6 @@ export function confirmationUrl(token: string): string {
 	return url.toString();
 }
 
-/** Emails the link that confirms the application. Locally the link is only logged. */
 async function sendConfirmationEmail(
 	ctx: ActionCtx,
 	{
@@ -59,21 +58,6 @@ async function sendConfirmationEmail(
 	});
 }
 
-/**
- * Receives an application from Hugin and emails the contact person a link to confirm it. Public and
- * unauthenticated, so it trusts nothing from the browser: it validates the form again, looks the
- * company up in brreg again, refuses deleted, bankrupt and liquidated companies, and rate limits per
- * company. Navet only sees the application once it is confirmed. It returns null so it never
- * reveals stored data.
- *
- * @param {Id<"semesters">} semesterId - The semester the company applies for.
- * @param {ApplicationForm} form - The answers.
- * @param {string} submissionId - A one-time id from the form, so a retry saves one application.
- * @param {string} [website] - A hidden honeypot field; bots fill it in, people don't.
- *
- * @throws - A Norwegian error when the form, company, semester or dates are not accepted.
- * @returns {null} - Always null.
- */
 export const submit = action({
 	args: {
 		semesterId: v.id("semesters"),
@@ -83,7 +67,6 @@ export const submit = action({
 	},
 	returns: v.null(),
 	handler: async (ctx, { semesterId, form, submissionId, website }) => {
-		// Answer a filled-in honeypot like a success, so bots learn nothing.
 		if (website?.trim()) return null;
 
 		if (!SUBMISSION_ID_PATTERN.test(submissionId)) {
@@ -120,7 +103,6 @@ export const submit = action({
 	},
 });
 
-/** Emails a new link for an application that is not confirmed yet. */
 export const resendConfirmation = action({
 	args: { submissionId: v.string() },
 	returns: v.null(),

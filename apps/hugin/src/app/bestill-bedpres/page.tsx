@@ -7,7 +7,6 @@ export const metadata: Metadata = {
 		"Søk om å holde bedriftspresentasjon eller annet arrangement for informatikkstudentene.",
 };
 
-// Shown behind the semester planning gate, which only renders in the browser.
 export const instant = false;
 
 export default function Page() {

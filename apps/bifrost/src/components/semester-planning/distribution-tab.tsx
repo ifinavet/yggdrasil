@@ -16,10 +16,6 @@ import { SendOffersButton } from "./distribution/send-offers-button";
 import { sortForMatrix, summarizeDistribution } from "./distribution/summary";
 import { SemesterActions } from "./semester-actions";
 
-/**
- * The Fordeling tab: every application against every semester date, where the editor assigns
- * dates, sends the offers and finally marks the plan as finished. A closed semester is read-only.
- */
 export function DistributionTab({ semester }: Readonly<{ semester: Doc<"semesters"> }>) {
 	const details = useQuery(api.semesterPlanning.semesters.queries.get, {
 		semesterId: semester._id,
@@ -58,7 +54,6 @@ export function DistributionTab({ semester }: Readonly<{ semester: Doc<"semester
 	return (
 		<div className="grid min-w-0 gap-4">
 			<SemesterActions>
-				{/* A closed semester refuses offers, so the bulk button is left out. */}
 				{!closed && <SendOffersButton applications={summary.readyForOffer} />}
 				<FinalizePlanButton
 					semester={details.semester}

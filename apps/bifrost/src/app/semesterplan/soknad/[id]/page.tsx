@@ -16,7 +16,6 @@ export const metadata: Metadata = {
 	title: "Søknad",
 };
 
-// Shown behind the semester planning gate, which only renders in the browser.
 export const instant = false;
 
 export default function ApplicationRoute({
@@ -24,7 +23,6 @@ export default function ApplicationRoute({
 }: Readonly<{
 	params: Promise<{ id: string }>;
 }>) {
-	// Rights, params and data need the request, so the page streams in behind a skeleton.
 	return (
 		<Suspense fallback={<ApplicationSkeleton />}>
 			<LoadedApplication params={params} />
@@ -34,7 +32,6 @@ export default function ApplicationRoute({
 
 async function LoadedApplication({ params }: Readonly<{ params: Promise<{ id: string }> }>) {
 	const [{ id }, token] = await Promise.all([params, getAuthToken()]);
-	// Applications hold contact and invoice details, so only editors see them.
 	if (!(await fetchQuery(api.semesterPlanning.access.myRights, {}, { token })).canPlan) {
 		redirect("/semesterplan");
 	}
@@ -47,7 +44,6 @@ async function LoadedApplication({ params }: Readonly<{ params: Promise<{ id: st
 			{ token },
 		);
 	} catch (error) {
-		// A malformed or deleted id is a 404; anything else is a real error.
 		if (isMissingDocumentError(error)) notFound();
 		throw error;
 	}

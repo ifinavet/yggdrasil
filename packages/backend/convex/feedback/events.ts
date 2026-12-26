@@ -20,7 +20,6 @@ export const getEventFeedbackSettings = query({
 			event.feedbackFormId ? ctx.db.get(event.feedbackFormId) : null,
 			latestCampaign(ctx, eventId),
 		]);
-		// Older events have no stored flag. Requiring an explicit true keeps them off after deployment.
 		return {
 			enabled: event.feedbackEnabled === true,
 			formId: event.feedbackFormId,

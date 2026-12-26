@@ -18,7 +18,6 @@ import { z } from "zod";
 
 type CommentField = {
 	label: string;
-	/** Makes the comment required, with this message when it is empty. */
 	requiredMessage?: string;
 };
 
@@ -32,10 +31,6 @@ function commentSchema(comment: CommentField | undefined) {
 	});
 }
 
-/**
- * Asks before a status change that cannot simply be undone, optionally with a comment for the
- * history. `onConfirm` returns whether it worked; the dialog stays open on an error.
- */
 export function ConfirmDialog({
 	open,
 	onOpenChange,

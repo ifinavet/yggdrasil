@@ -15,17 +15,12 @@ const PRIVATE_PAGES = new Set([
 ]);
 const PRIVATE_PREFIXES = ["/bestill-bedpres/tilbud/"];
 
-/** Whether a pathname («/bestill-bedpres/tilbud/abc») is one of the token pages. */
 export function isPrivatePath(pathname: string): boolean {
 	return (
 		PRIVATE_PAGES.has(pathname) || PRIVATE_PREFIXES.some((prefix) => pathname.startsWith(prefix))
 	);
 }
 
-/**
- * Whether a URL, path or route name («GET /bestill-bedpres/tilbud/[token]») points at a token page.
- * Query strings and fragments are ignored.
- */
 export function isPrivateUrl(value: string | undefined): boolean {
 	if (!value) return false;
 	if (value.includes("://")) {

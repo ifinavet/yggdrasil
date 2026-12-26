@@ -32,11 +32,6 @@ function refuseIfApplicationInactive(application: Doc<"companyApplications">): v
 	}
 }
 
-/**
- * Moves an application to a new date or clears it. The old offer stops working, and an
- * application with an offer goes back to «Søkt» until a new offer is sent. A confirmed
- * application's unpublished event is deleted; a published one stops the move.
- */
 async function setAssignedDate(
 	ctx: MutationCtx,
 	application: Doc<"companyApplications">,
@@ -55,7 +50,6 @@ async function setAssignedDate(
 		await ctx.db.patch(application._id, { assignedDate: date });
 	}
 
-	// A cleared date is logged with the date it had.
 	const loggedDate = date ?? application.assignedDate;
 	await logApplicationActivity(
 		ctx,
@@ -67,19 +61,6 @@ async function setAssignedDate(
 	return deletion;
 }
 
-/**
- * Gives an application a date, or clears it with null. Refuses closed dates, dates another
- * company holds and closed semesters. An application with an event moves the event with it and
- * stays confirmed; a confirmed one without an event goes back to «Søkt» and needs a new offer. A
- * date the company did not tick is allowed, and reported back so Bifrost can warn.
- *
- * @param {Id<"companyApplications">} applicationId - The application.
- * @param {string | null} date - The day as YYYY-MM-DD, or null to clear it.
- *
- * @throws - An error if the caller is not an editor, or the date cannot be given.
- * @returns {{ outsideAvailable: boolean, deletion: DeletionReceipt | null }} - Whether the company did
- * not tick the date, and how to undo it when the draft event was deleted.
- */
 export const assignDate = mutation({
 	args: { applicationId: v.id("companyApplications"), date: v.union(v.string(), v.null()) },
 	returns: v.object({
@@ -119,20 +100,6 @@ const closeApplicationArgs = {
 	comment: v.optional(v.string()),
 };
 
-/**
- * Rejects or withdraws an application and stops its offer link. An unpublished event is deleted;
- * a published one stops the change. Shared by reject and withdraw.
- *
- * @param {MutationCtx} ctx - The Convex mutation context.
- * @param {Id<"companyApplications">} applicationId - The application.
- * @param {"rejected" | "withdrawn"} status - The closing status.
- * @param {string} [comment] - Why, for the history.
- * @param {Infer<typeof rejectionReason>} [reason] - The reason code, stored on a rejection.
- *
- * @throws - An error if the caller is not an editor, the status does not allow the change, or the
- * event is published or has registrations.
- * @returns {Promise<DeletionReceipt | null>} - How to undo it when the draft event was deleted.
- */
 async function closeApplication(
 	ctx: MutationCtx,
 	applicationId: Id<"companyApplications">,
@@ -152,16 +119,6 @@ async function closeApplication(
 	return deletion;
 }
 
-/**
- * Rejects an application. Its offer link stops working.
- *
- * @param {Id<"companyApplications">} applicationId - The application.
- * @param {string} [comment] - Why, for the history.
- * @param {Infer<typeof rejectionReason>} [reason] - A reason code, kept for the board's statistics.
- *
- * @throws - An error if the caller is not an editor, or the status does not allow rejecting.
- * @returns {null} - Returns null when the application is rejected.
- */
 export const reject = mutation({
 	args: { ...closeApplicationArgs, reason: v.optional(rejectionReason) },
 	returns: v.union(deletionReceipt, v.null()),
@@ -169,16 +126,6 @@ export const reject = mutation({
 		closeApplication(ctx, applicationId, "rejected", comment, reason),
 });
 
-/**
- * Marks an application as withdrawn. Its date is free again and its offer link stops working;
- * the date stays on the application for the history.
- *
- * @param {Id<"companyApplications">} applicationId - The application.
- * @param {string} [comment] - Why, for the history.
- *
- * @throws - An error if the caller is not an editor, or the application is already closed.
- * @returns {null} - Returns null when the application is withdrawn.
- */
 export const withdraw = mutation({
 	args: closeApplicationArgs,
 	returns: v.union(deletionReceipt, v.null()),
@@ -186,15 +133,6 @@ export const withdraw = mutation({
 		closeApplication(ctx, applicationId, "withdrawn", comment),
 });
 
-/**
- * Reopens a declined, rejected or withdrawn application as «Søkt». Its old date is cleared, since
- * another company may have been given it in the meantime, and so is a link to a deleted event.
- *
- * @param {Id<"companyApplications">} applicationId - The application.
- *
- * @throws - An error if the caller is not an editor, or the application is still live.
- * @returns {null} - Returns null when the application is reopened.
- */
 export const reopen = mutation({
 	args: { applicationId: v.id("companyApplications") },
 	returns: v.null(),
@@ -217,17 +155,6 @@ export const reopen = mutation({
 	},
 });
 
-/**
- * Deletes an archived («Arkivert») application with its offers, history and an invoice that was never
- * sent, so it no longer shows in «Fordeling» and «Søknader». An application that still has an event
- * or was invoiced is kept.
- *
- * @param {Id<"companyApplications">} applicationId - The deleted application.
- *
- * @throws - An error if the caller is not an editor, the application is not deleted, or it still
- * has an event or an invoice that has been sent.
- * @returns {DeletionReceipt} - How to undo it.
- */
 export const remove = mutation({
 	args: { applicationId: v.id("companyApplications") },
 	returns: deletionReceipt,
@@ -241,7 +168,6 @@ export const remove = mutation({
 			throw new ConvexError("Søknaden har fortsatt et arrangement. Slett arrangementet først.");
 		}
 		const invoice = await invoiceFor(ctx, { kind: "companyApplication", applicationId });
-		// An invoice opened again after it was sent is still a record of a sent invoice.
 		if (invoice?.status === "sent" || invoice?.everSentAt !== undefined) {
 			throw new ConvexError("Søknaden er fakturert, så den kan ikke fjernes.");
 		}
@@ -267,20 +193,6 @@ export const remove = mutation({
 	},
 });
 
-/**
- * Updates who from Navet runs the event, the kontaktperson and medhjelpere, and the internal
- * notes. Once the event exists, the event's organizers change with it, so the plan and the event
- * editor show the same team. These changes are not written to the history.
- *
- * @param {Id<"companyApplications">} applicationId - The application.
- * @param {Id<"users"> | null} [responsibleUserId] - The kontaktperson from Navet, or null to clear.
- * @param {Id<"users">[]} [helperUserIds] - Up to MAX_HELPERS medhjelpere; an empty list clears them.
- * @param {string} [internalNotes] - Notes for editors; an empty string clears them.
- *
- * @throws - An error if the caller is not an editor, or a team member is not an internal member or
- * is picked twice.
- * @returns {null} - Returns null when the fields are saved.
- */
 export const updatePlanningDetails = mutation({
 	args: {
 		applicationId: v.id("companyApplications"),
@@ -324,17 +236,6 @@ export const updatePlanningDetails = mutation({
 	},
 });
 
-/**
- * Creates the unpublished draft event for a confirmed application, on its date and with its
- * kontaktperson and medhjelpere, or moves an existing unpublished one to the date. Navet fills in
- * the details on the event before publishing it.
- *
- * @param {Id<"companyApplications">} applicationId - The confirmed application.
- *
- * @throws - An error if the caller is not an editor, the application is not confirmed, the
- * semester has no start time for events, or the company has no profile in Bifrost.
- * @returns {Id<"events">} - The event.
- */
 export const createEvent = mutation({
 	args: { applicationId: v.id("companyApplications") },
 	returns: v.id("events"),
@@ -346,17 +247,6 @@ export const createEvent = mutation({
 
 const { fields } = applicationForm;
 
-/**
- * Changes what the company wrote in the application: the event, the contact person and the
- * invoice details. The whole application is checked again with the rules from Hugin. The event is
- * not changed; it is edited on its own page.
- *
- * @param {Id<"companyApplications">} applicationId - The application.
- * @param {object} details - The fields to change; the rest are kept.
- *
- * @throws - An error if the caller is not an editor, or the changed application breaks a rule.
- * @returns {null} - Returns null when the application is saved.
- */
 export const updateDetails = mutation({
 	args: {
 		applicationId: v.id("companyApplications"),
@@ -373,7 +263,6 @@ export const updateDetails = mutation({
 			billing: v.optional(fields.billing),
 			targetDegrees: v.optional(fields.targetDegrees),
 			targetStudyPrograms: v.optional(fields.targetStudyPrograms),
-			// null clears it; Convex drops a field sent as undefined.
 			additionalInfo: v.optional(v.union(v.string(), v.null())),
 		}),
 	},

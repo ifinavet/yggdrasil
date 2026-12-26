@@ -5,8 +5,6 @@ import { isIsoDate } from "../time";
 import { email, optionalText, orgNumber, text } from "../validation";
 import { APPLICATION_VENUES, ESCAPE_ANSWERS, FOOD_PURCHASERS } from "./labels";
 
-// The Hugin application form. The same rules run in the browser and again on the server.
-
 export function studentCapIssue(
 	product: { name: string; maxStudents?: number },
 	maxStudents: number,
@@ -24,7 +22,6 @@ const students = z
 	.min(1, "Oppgi minst 1 student.")
 	.max(MAX_STUDENTS, `Oppgi høyst ${MAX_STUDENTS} studenter.`);
 
-/** The company's contact person, whom Navet emails the offer link to. */
 export const applicationContactSchema = z.object({
 	name: text(100, "Skriv navnet til kontaktpersonen."),
 	email: email("Skriv en gyldig e-postadresse til kontaktpersonen."),
@@ -59,8 +56,6 @@ export const applicationFormSchema = z
 		foodPurchasedBy: z.enum(FOOD_PURCHASERS, {
 			error: "Velg hvem som kjøper inn mat og drikke.",
 		}),
-		// How Navet invoices the company: an email address, free text (a reference, an address or
-		// an EHF address), or both. At least one is required, checked below.
 		billing: z.object({
 			email: email("Skriv en gyldig e-postadresse for faktura.").optional(),
 			details: optionalText(500, "Fakturainformasjonen kan ha høyst 500 tegn."),
@@ -95,10 +90,8 @@ export const applicationFormSchema = z
 
 export type ApplicationForm = z.infer<typeof applicationFormSchema>;
 
-/** Where the link in the confirmation email leads; the token is in the fragment. */
 export const APPLICATION_CONFIRM_PATH = "/bestill-bedpres/bekreft";
 
-/** The page in Hugin that shows a semester's standard terms, uploaded as a PDF in Bifrost. */
 export const TERMS_PATH = "/bestill-bedpres/vilkar";
 
 export function termsPath(semesterId: string): string {

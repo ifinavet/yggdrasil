@@ -28,7 +28,6 @@ export default function CompaniesPage() {
 	return (
 		<CompaniesContent
 			applyCard={
-				// Keyed: the cached page renders the element it gets, and React asks for a key.
 				<Suspense key="apply-card" fallback={<ApplyForEventCardSkeleton />}>
 					<ApplyForEventCard />
 				</Suspense>

@@ -3,13 +3,6 @@ import { v } from "convex/values";
 import { query } from "../functions";
 import { publicCompany, withLogoUrl } from "./helper";
 
-/**
- * Fetches paginated companies with their logo URL, which is null when the logo is missing.
- *
- * @param {PaginationOptions} paginationOpts - The Convex pagination options.
- *
- * @returns {PaginationResult<PublicCompany & { logoUrl: string | null }>} - The paginated companies result.
- */
 export const getAllPaged = query({
 	args: { paginationOpts: paginationOptsValidator },
 	handler: async (ctx, { paginationOpts }) => {
@@ -19,11 +12,6 @@ export const getAllPaged = query({
 	},
 });
 
-/**
- * Fetches all companies.
- *
- * @returns {PublicCompany[]} - The public fields of all companies.
- */
 export const getAll = query({
 	handler: async (ctx) => {
 		const companies = await ctx.db.query("companies").collect();
@@ -31,11 +19,6 @@ export const getAll = query({
 	},
 });
 
-/**
- * Fetches all companies with their logo URL, which is null when the logo is missing.
- *
- * @returns {(PublicCompany & { logoUrl: string | null })[]} - All companies with logo URL.
- */
 export const getAllWithLogoUrl = query({
 	handler: async (ctx) => {
 		const companies = await ctx.db.query("companies").collect();
@@ -45,16 +28,10 @@ export const getAllWithLogoUrl = query({
 
 const PICKER_LIMIT = 500;
 
-/**
- * The companies a company can pick itself from on the Hugin order and application forms, by name.
- *
- * @returns {{ _id: Id<"companies">; name: string; orgNumber: number }[]} - At most 500 companies.
- */
 export const pickerOptions = query({
 	args: {},
 	returns: v.array(v.object({ _id: v.id("companies"), name: v.string(), orgNumber: v.number() })),
 	handler: async (ctx) => {
-		// The index keeps the limit to the first companies by name; Norwegian order is applied after.
 		const rows = await ctx.db.query("companies").withIndex("by_name").take(PICKER_LIMIT);
 		return rows
 			.map(({ _id, name, orgNumber }) => ({ _id, name, orgNumber }))
@@ -62,12 +39,6 @@ export const pickerOptions = query({
 	},
 });
 
-/**
- * Fetches the current main sponsor with its resolved logo URL.
- *
- * @throws - An error if the main sponsor logo or logo URL cannot be resolved.
- * @returns {(PublicCompany & { imageUrl: string }) | null} - The main sponsor with image URL, or null if none is set.
- */
 export const getMainSponsor = query({
 	handler: async (ctx) => {
 		const mainSponsor = await ctx.db
@@ -91,14 +62,6 @@ export const getMainSponsor = query({
 	},
 });
 
-/**
- * Fetches a company by id with its resolved logo URL.
- *
- * @param {Id<"companies">} id - The id of the company to fetch.
- *
- * @throws - An error if the company, logo, or logo URL cannot be resolved.
- * @returns {PublicCompany & { imageUrl: string }} - The company with image URL.
- */
 export const getById = query({
 	args: {
 		id: v.id("companies"),
@@ -123,13 +86,6 @@ export const getById = query({
 	},
 });
 
-/**
- * Searches companies by name.
- *
- * @param {string} searchQuery - The search string to match against company names.
- *
- * @returns {PublicCompany[]} - Up to ten matching companies.
- */
 export const searchByName = query({
 	args: {
 		searchQuery: v.string(),
@@ -143,14 +99,6 @@ export const searchByName = query({
 	},
 });
 
-/**
- * Fetches paginated company logos with resolved image URLs.
- *
- * @param {PaginationOptions} paginationOpts - The Convex pagination options.
- *
- * @throws - An error if any logo image URL cannot be resolved.
- * @returns {PaginationResult<Doc<"companyLogos"> & { imageUrl: string }>} - The paginated logos result.
- */
 export const getCompanyLogosPaged = query({
 	args: { paginationOpts: paginationOptsValidator },
 	handler: async (ctx, { paginationOpts }) => {
@@ -177,14 +125,6 @@ export const getCompanyLogosPaged = query({
 	},
 });
 
-/**
- * Fetches a company logo by id with its resolved image URL.
- *
- * @param {Id<"companyLogos"> | undefined} id - The optional id of the company logo to fetch.
- *
- * @throws - An error if the logo or logo URL cannot be resolved.
- * @returns {(Doc<"companyLogos"> & { imageUrl: string }) | null} - The logo with image URL, or null when no id is provided.
- */
 export const getCompanyLogoById = query({
 	args: {
 		id: v.optional(v.id("companyLogos")),

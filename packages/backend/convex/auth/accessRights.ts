@@ -4,9 +4,6 @@ import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
 import { accountForEmail } from "../iam/accounts";
 import { getCurrentUser, getCurrentUserOrThrow } from "./currentUser";
 
-/**
- * Defines the allowed access right roles.
- */
 export const accessRoles = v.union(
 	v.literal("super-admin"),
 	v.literal("admin"),
@@ -21,14 +18,6 @@ export const adminRoles: readonly AccessRole[] = [...superAdminRoles, "admin"];
 export const editorRoles: readonly AccessRole[] = [...adminRoles, "editor"];
 export const internalRoles: readonly AccessRole[] = [...editorRoles, "internal"];
 
-/**
- * Reads the access role assigned to a user.
- *
- * @param {QueryCtx | MutationCtx} ctx - The Convex query or mutation context.
- * @param {Id<"users">} userId - The id of the user to read the role for.
- *
- * @returns {Promise<AccessRole | null>} - The assigned role, or null when the user has none.
- */
 export async function getAssignedAccessRole(
 	ctx: QueryCtx | MutationCtx,
 	userId: Id<"users">,
@@ -63,15 +52,6 @@ async function linkedAccessRole(ctx: QueryCtx | MutationCtx, userId: Id<"users">
 	return role === "super-admin" ? "admin" : role;
 }
 
-/**
- * Checks whether a user holds one of the allowed roles.
- *
- * @param {QueryCtx | MutationCtx} ctx - The Convex query or mutation context.
- * @param {Id<"users">} userId - The id of the user to check.
- * @param {readonly AccessRole[]} allowedRoles - The roles that grant access.
- *
- * @returns {Promise<boolean>} - Whether the user holds one of the allowed roles.
- */
 export async function userHasRole(
 	ctx: QueryCtx | MutationCtx,
 	userId: Id<"users">,
@@ -81,14 +61,6 @@ export async function userHasRole(
 	return assignedRole !== null && allowedRoles.includes(assignedRole);
 }
 
-/**
- * Checks whether the caller is signed in and holds one of the allowed roles.
- *
- * @param {QueryCtx | MutationCtx} ctx - The Convex query or mutation context.
- * @param {readonly AccessRole[]} allowedRoles - The roles that grant access.
- *
- * @returns {Promise<boolean>} - Whether the caller holds one of the allowed roles.
- */
 export async function currentUserHasRole(
 	ctx: QueryCtx | MutationCtx,
 	allowedRoles: readonly AccessRole[],
@@ -99,13 +71,6 @@ export async function currentUserHasRole(
 	return await userHasRole(ctx, currentUser._id, allowedRoles);
 }
 
-/**
- * Describes the allowed roles as a Norwegian list for error messages.
- *
- * @param {readonly AccessRole[]} allowedRoles - The roles that grant access.
- *
- * @returns {string} - The roles joined into a readable list.
- */
 function describeAllowedRoles(allowedRoles: readonly AccessRole[]): string {
 	const lastRole = allowedRoles.at(-1);
 	if (!lastRole) return "";
@@ -116,15 +81,6 @@ function describeAllowedRoles(allowedRoles: readonly AccessRole[]): string {
 	return `${earlierRoles.join(", ")} eller ${lastRole}`;
 }
 
-/**
- * Resolves the current user and requires that they hold one of the allowed roles.
- *
- * @param {QueryCtx | MutationCtx} ctx - The Convex query or mutation context.
- * @param {readonly AccessRole[]} allowedRoles - The roles that grant access.
- *
- * @throws - An error if the current user cannot be resolved or lacks the allowed roles.
- * @returns {Promise<Doc<"users">>} - The current user document.
- */
 export async function requireRole(
 	ctx: QueryCtx | MutationCtx,
 	allowedRoles: readonly AccessRole[],
@@ -140,13 +96,6 @@ export async function requireRole(
 	return currentUser;
 }
 
-/**
- * Checks whether the current user has one of the requested roles.
- *
- * @param {("super-admin" | "admin" | "editor" | "internal")[]} right - The allowed roles to check against.
- *
- * @returns {boolean} - Whether the current user has one of the requested roles.
- */
 export const checkRights = query({
 	args: {
 		right: v.array(accessRoles),
@@ -159,16 +108,6 @@ export const checkRights = query({
 	},
 });
 
-/**
- * Refuses a change that would leave the organization without a super-admin.
- *
- * @param {MutationCtx} ctx - The Convex mutation context.
- * @param {Id<"users">} userId - The id of the user whose role is changing.
- * @param {AccessRole | null} newRole - The role the user is getting, or null when it is revoked.
- *
- * @throws - An error if the user is the last super-admin and would lose that role.
- * @returns {Promise<void>} - Resolves when the change is allowed.
- */
 async function requireRemainingSuperAdmin(
 	ctx: MutationCtx,
 	userId: Id<"users">,
@@ -187,15 +126,6 @@ async function requireRemainingSuperAdmin(
 	}
 }
 
-/**
- * Creates or updates the access role assigned to a user, without checking the caller.
- *
- * @param {MutationCtx} ctx - The Convex mutation context.
- * @param {Id<"users">} userId - The id of the user whose role should be assigned.
- * @param {AccessRole} role - The role to assign.
- *
- * @returns {Promise<void>} - Resolves when the role has been assigned.
- */
 export async function assignAccessRole(
 	ctx: MutationCtx,
 	userId: Id<"users">,
@@ -215,15 +145,6 @@ export async function assignAccessRole(
 	}
 }
 
-/**
- * Finds the access right to remove from a user, without checking the caller.
- *
- * @param {MutationCtx} ctx - The Convex mutation context.
- * @param {Id<"users">} userId - The id of the user whose role should be removed.
- *
- * @throws - An error if the user is the last super-admin.
- * @returns {Promise<Doc<"accessRights"> | null>} - The access right, or null when there is none.
- */
 export async function findRevocableAccessRight(
 	ctx: MutationCtx,
 	userId: Id<"users">,
@@ -236,15 +157,6 @@ export async function findRevocableAccessRight(
 		.first();
 }
 
-/**
- * Requires a super-admin caller before an internal, admin or super-admin role is granted, kept or removed.
- *
- * @param {MutationCtx} ctx - The Convex mutation context.
- * @param {Id<"users">} userId - The id of the user whose current role is about to be affected.
- *
- * @throws - An error if the user holds a role above internal and the caller is not a super-admin.
- * @returns {Promise<void>} - Resolves when the caller may proceed.
- */
 export async function requireRightToManageRole(
 	ctx: MutationCtx,
 	userId: Id<"users">,
@@ -253,15 +165,6 @@ export async function requireRightToManageRole(
 	if (role !== null && role !== "internal") await requireRole(ctx, superAdminRoles);
 }
 
-/**
- * Creates or updates a user's access rights.
- *
- * @param {Id<"users">} userId - The id of the user whose rights should be updated.
- * @param {"super-admin" | "admin" | "editor" | "internal"} role - The role to assign.
- *
- * @throws - An error if the caller is unauthorized to change access rights.
- * @returns {null} - Returns null when the access rights are upserted successfully.
- */
 export const upsertAccessRights = mutation({
 	args: {
 		userId: v.id("users"),
