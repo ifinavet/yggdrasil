@@ -1,30 +1,13 @@
-import {
-	Breadcrumb,
-	BreadcrumbItem,
-	BreadcrumbLink,
-	BreadcrumbList,
-	BreadcrumbPage,
-	BreadcrumbSeparator,
-} from "@workspace/ui/components//breadcrumb";
-import { Button } from "@workspace/ui/components//button";
+import { Button } from "@workspace/ui/components/button";
 import { Plus } from "lucide-react";
 import Link from "next/link";
+import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
 import CompaniesGrid from "@/components/companies/companies-grid";
 
 export default function Companies() {
 	return (
 		<div>
-			<Breadcrumb>
-				<BreadcrumbList>
-					<BreadcrumbItem>
-						<BreadcrumbLink href="/">Hjem</BreadcrumbLink>
-					</BreadcrumbItem>
-					<BreadcrumbSeparator />
-					<BreadcrumbItem>
-						<BreadcrumbPage>Bedrifter</BreadcrumbPage>
-					</BreadcrumbItem>
-				</BreadcrumbList>
-			</Breadcrumb>
+			<PageBreadcrumb trail={[{ label: "Bedrifter" }]} />
 
 			<div className="mb-4 flex justify-end">
 				<Button asChild>

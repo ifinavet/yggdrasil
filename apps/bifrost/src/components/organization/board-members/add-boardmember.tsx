@@ -6,11 +6,11 @@ import { useMutation } from "convex/react";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import type { boardMemberSchema } from "@/constants/schemas/boardmember-form-schema";
+import type { BoardMemberFormValues } from "@/constants/schemas/boardmember-form-schema";
 import BoardMemberForm from "./board-member-form";
 
 export default function AddBoardMember({ className }: Readonly<{ className?: string }>) {
-	const defaultValues: boardMemberSchema = {
+	const defaultValues: BoardMemberFormValues = {
 		internalId: "",
 		userId: "",
 		role: "",
@@ -21,7 +21,7 @@ export default function AddBoardMember({ className }: Readonly<{ className?: str
 	const [openDialog, setOpenDialog] = useState(false);
 
 	const createBoardMember = useMutation(api.users.organization.mutations.upsertBoardMember);
-	const onSubmit = (data: boardMemberSchema) => {
+	const onSubmit = (data: BoardMemberFormValues) => {
 		createBoardMember({
 			id: data.internalId as Id<"internals">,
 			userId: data.userId as Id<"users">,

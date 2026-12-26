@@ -12,6 +12,7 @@ import { patchAttendanceStats } from "../../engagement/stats";
 import { inviteLateAttendee } from "../../feedback/delivery/campaigns";
 import { midgardOrigin } from "../../lib/origins";
 import { givePoints, reviseExpiredPoints, softDeletePoints } from "../../points/mutations";
+import { studentForUser } from "../../users/students/helper";
 import {
 	assertCanRegister,
 	countRegistrationsWithStatus,
@@ -155,10 +156,7 @@ export const updateAttendance = mutation({
 		const participant = await ctx.db.get(registration.userId);
 		if (!participant || participant.deleted) return;
 
-		const student = await ctx.db
-			.query("students")
-			.withIndex("by_userId", (q) => q.eq("userId", registration.userId))
-			.first();
+		const student = await studentForUser(ctx, registration.userId);
 
 		if (!student) {
 			throw new ConvexError(
@@ -358,10 +356,7 @@ export const unregister = mutation({
 		await fillOpenSeats(ctx, event);
 
 		if (isOwner && event.eventStart - Date.now() < DAY_MS && registration.status === "registered") {
-			const student = await ctx.db
-				.query("students")
-				.withIndex("by_userId", (q) => q.eq("userId", registration.userId))
-				.first();
+			const student = await studentForUser(ctx, registration.userId);
 
 			if (student) {
 				await givePoints(ctx, {

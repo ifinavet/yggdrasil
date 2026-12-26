@@ -11,6 +11,7 @@ import {
 } from "../../auth/accessRights";
 import { startOffboarding } from "../../iam/lifecycle";
 import { requireBoardGroupAccess } from "../../semesterPlanning/access";
+import { internalForUser } from "./helper";
 
 /**
  * Updates a board member assignment and synchronizes access rights.
@@ -60,10 +61,7 @@ export const upsertBoardMember = mutation({
 				await assignAccessRole(ctx, currentBoardMember.userId, "internal");
 			}
 
-			const newBoardMember = await ctx.db
-				.query("internals")
-				.withIndex("by_userId", (q) => q.eq("userId", userId))
-				.first();
+			const newBoardMember = await internalForUser(ctx, userId);
 			if (!newBoardMember)
 				throw new ConvexError(`Fant ikke det nye styremedlemmet for bruker-ID: ${userId}.`);
 

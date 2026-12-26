@@ -43,50 +43,48 @@ import LogoNBlue from "@/assets/navet/logo_n_blaa.webp";
 import LogoBlue from "@/assets/navet/simple_logo_blaa.webp";
 import { SidebarContentGroup } from "./sidebar-content-group";
 
-const externalPaths = {
-	external: [
-		{
-			title: "Clerk",
-			icon: UserCogIcon,
-			path: "https://dashboard.clerk.com/apps",
-		},
-		{
-			title: "Convex",
-			icon: DatabaseIcon,
-			path: "https://dashboard.convex.dev/t/ifinavet",
-		},
-		{
-			title: "Sentry",
-			icon: BugIcon,
-			path: "https://ifi-navet.sentry.io/",
-		},
-		{
-			title: "Vercel",
-			icon: ServerCogIcon,
-			path: "https://vercel.com/webansvarlig-ifi-navets-projects",
-		},
-		{
-			title: "PostHog",
-			icon: ChartScatterIcon,
-			path: "https://eu.posthog.com/project/54712",
-		},
-		{
-			title: "Axiom",
-			icon: ScrollTextIcon,
-			path: "https://app.axiom.co/ifi-navet-admq/datasets/yggdrasil",
-		},
-		{
-			title: "Resend",
-			icon: MailsIcon,
-			path: "https://resend.com/metrics",
-		},
-		{
-			title: "GitHub",
-			icon: GitGraphIcon,
-			path: "https://github.com/ifinavet/project-yggdrasil",
-		},
-	],
-};
+const externalServices = [
+	{
+		title: "Clerk",
+		icon: UserCogIcon,
+		path: "https://dashboard.clerk.com/apps",
+	},
+	{
+		title: "Convex",
+		icon: DatabaseIcon,
+		path: "https://dashboard.convex.dev/t/ifinavet",
+	},
+	{
+		title: "Sentry",
+		icon: BugIcon,
+		path: "https://ifi-navet.sentry.io/",
+	},
+	{
+		title: "Vercel",
+		icon: ServerCogIcon,
+		path: "https://vercel.com/webansvarlig-ifi-navets-projects",
+	},
+	{
+		title: "PostHog",
+		icon: ChartScatterIcon,
+		path: "https://eu.posthog.com/project/54712",
+	},
+	{
+		title: "Axiom",
+		icon: ScrollTextIcon,
+		path: "https://app.axiom.co/ifi-navet-admq/datasets/yggdrasil",
+	},
+	{
+		title: "Resend",
+		icon: MailsIcon,
+		path: "https://resend.com/metrics",
+	},
+	{
+		title: "GitHub",
+		icon: GitGraphIcon,
+		path: "https://github.com/ifinavet/project-yggdrasil",
+	},
+];
 
 export default async function BifrostSidebar() {
 	const user = await currentUser();
@@ -134,7 +132,7 @@ export default async function BifrostSidebar() {
 						</SidebarGroupLabel>
 						<SidebarGroupContent>
 							<SidebarMenu>
-								{externalPaths.external.map((item) => (
+								{externalServices.map((item) => (
 									<SidebarMenuItem key={item.title}>
 										<SidebarMenuButton tooltip={item.title} asChild>
 											<a href={item.path} target="_blank" rel="noopener noreferrer">

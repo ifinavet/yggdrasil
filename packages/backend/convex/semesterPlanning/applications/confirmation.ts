@@ -26,6 +26,7 @@ import {
 } from "../../lib/emailConfirmation";
 import { bifrostOrigin } from "../../lib/origins";
 import { hashLinkToken } from "../../lib/tokens";
+import { parseOrThrow } from "../../lib/validators";
 import { getProductOrThrow } from "../../products/helpers";
 import { logApplicationActivity } from "../applicationLifecycle";
 import { CONSENT_VERSION, FORM_VERSION } from "../rules";
@@ -37,11 +38,7 @@ import { acceptsApplications, listSemesterDates } from "../semesters/helper";
 // row. Until then Navet sees nothing, and an unconfirmed one is deleted when its last link expires.
 
 export function parseApplicationForm(form: unknown): ApplicationForm {
-	const result = applicationFormSchema.safeParse(form);
-	if (!result.success) {
-		throw new ConvexError(result.error.issues[0]?.message ?? "Søknaden er ugyldig.");
-	}
-	return result.data;
+	return parseOrThrow(applicationFormSchema, form, "Søknaden er ugyldig.");
 }
 
 /**

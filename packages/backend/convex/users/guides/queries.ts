@@ -1,7 +1,7 @@
 import type { GuideKey } from "@workspace/shared/guides";
 import type { Id } from "../../_generated/dataModel";
 import { type QueryCtx, query } from "../../_generated/server";
-import { getCurrentUser } from "../clerk/queries";
+import { getCurrentUser } from "../../auth/currentUser";
 import { guideKey } from "./schema";
 
 export function seenStepsDoc(ctx: QueryCtx, userId: Id<"users">, guide: GuideKey) {

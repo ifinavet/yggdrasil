@@ -3,7 +3,6 @@
 	"version": "0.0.0",
 	"type": "module",
 	"private": true,
-	"packageManager": "pnpm@10.15.1",
 	"dependencies": {
 		"@date-fns/tz": "^1.5.0",
 		"convex": "catalog:",
@@ -43,7 +42,6 @@
 		"./semester/application": "./semester/application.ts",
 		"./semester/labels": "./semester/labels.ts",
 		"./semester/confirm-email": "./semester/confirm-email.ts",
-		"./semester/prices": "./semester/prices.ts",
 		"./semester/team": "./semester/team.ts",
 		"./iam": "./iam/index.ts",
 		"./guides": "./guides/index.ts",

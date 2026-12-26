@@ -1,14 +1,7 @@
 import { hasEditRights } from "@workspace/auth";
-import {
-	Breadcrumb,
-	BreadcrumbItem,
-	BreadcrumbLink,
-	BreadcrumbList,
-	BreadcrumbPage,
-	BreadcrumbSeparator,
-} from "@workspace/ui/components//breadcrumb";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
 import NewResourceForm from "./new-resource-form";
 
 export default function NewResourcePage() {
@@ -24,21 +17,9 @@ async function NewResource() {
 
 	return (
 		<>
-			<Breadcrumb>
-				<BreadcrumbList>
-					<BreadcrumbItem>
-						<BreadcrumbLink href="/">Hjem</BreadcrumbLink>
-					</BreadcrumbItem>
-					<BreadcrumbSeparator />
-					<BreadcrumbItem>
-						<BreadcrumbLink href="/resources">Ressurser</BreadcrumbLink>
-					</BreadcrumbItem>
-					<BreadcrumbSeparator />
-					<BreadcrumbItem>
-						<BreadcrumbPage>Ny ressurs</BreadcrumbPage>
-					</BreadcrumbItem>
-				</BreadcrumbList>
-			</Breadcrumb>
+			<PageBreadcrumb
+				trail={[{ label: "Ressurser", href: "/resources" }, { label: "Ny ressurs" }]}
+			/>
 
 			<NewResourceForm />
 		</>

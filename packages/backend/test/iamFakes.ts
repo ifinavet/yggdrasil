@@ -1,7 +1,7 @@
 import type { EmailId } from "@convex-dev/resend";
 import { exportPKCS8, generateKeyPair } from "jose";
 import { vi } from "vitest";
-import { iamResend } from "../convex/iam/actions";
+import { transactionalEmail } from "../convex/lib/transactionalEmail";
 import { createFakeDirectory } from "./fakeDirectory";
 
 export const DOMAIN = "ifinavet.no";
@@ -48,5 +48,5 @@ export function fakeDirectories() {
 }
 
 export function spyOnWelcomeEmails() {
-	return vi.spyOn(iamResend, "sendEmail").mockResolvedValue("email-id" as EmailId);
+	return vi.spyOn(transactionalEmail, "sendEmail").mockResolvedValue("email-id" as EmailId);
 }

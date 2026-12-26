@@ -1,8 +1,8 @@
-import { emailDomain, normalizeEmail } from "@workspace/shared/iam";
+import { normalizeEmail } from "@workspace/shared/iam";
 import { v } from "convex/values";
 import { internalMutation, internalQuery } from "../_generated/server";
 import { finishAccountNotice } from "../admissions/notices";
-import { accountForUser } from "./accounts";
+import { accountForUser, activeAccountFields } from "./accounts";
 import { isWorkspaceEmail, workspaceDomain } from "./config";
 import { driftKinds, googleStates, isCurrentStage } from "./schema";
 
@@ -104,33 +104,21 @@ export const ensureAccounts = internalMutation({
 	args: {},
 	handler: async (ctx) => {
 		const internals = await ctx.db.query("internals").take(MAX_DIRECTORY_ROWS);
-		const domain = workspaceDomain();
 		let created = 0;
 		for (const member of internals) {
 			const user = await ctx.db.get(member.userId);
 			if (!user?.email) continue;
-			const workspaceEmail = normalizeEmail(user.email);
-			const own = await accountForUser(ctx, user._id, workspaceEmail);
+			const own = await accountForUser(ctx, user._id, user.email);
 			if (own && isCurrentStage(own.stage)) {
 				if (own.userId !== user._id) await ctx.db.patch(own._id, { userId: user._id });
 				continue;
 			}
-			const fields = {
-				workspaceEmail,
-				uioEmail: own?.uioEmail,
-				firstName: user.firstName,
-				lastName: user.lastName,
+			const fields = activeAccountFields(user, {
 				group: member.group,
-				stage: "active" as const,
-				google:
-					emailDomain(workspaceEmail) === domain
-						? ("existing" as const)
-						: ("not_applicable" as const),
-				googleUserId: own?.googleUserId,
-				slackUserId: own?.slackUserId,
-				userId: user._id,
+				uioEmail: own?.uioEmail,
+				previous: own,
 				updatedAt: Date.now(),
-			};
+			});
 			if (own) await ctx.db.replace(own._id, fields);
 			else await ctx.db.insert("memberAccounts", fields);
 			created++;

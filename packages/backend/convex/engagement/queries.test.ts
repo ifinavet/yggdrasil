@@ -170,3 +170,37 @@ describe("historical forecast scenarios", () => {
 		vi.unstubAllEnvs();
 	});
 });
+
+describe("unregisterLog", () => {
+	it("shows who left in the latest wave and where they went", async () => {
+		const { t, companyId, intern } = await internTester();
+		const eventStart = at("2026-10-11T10:00:00Z");
+		const eventId = await insertEvent(t, companyId, { eventStart });
+		const otherId = await insertEvent(t, companyId, { eventStart, title: "Kveldskurs" });
+		const ada = await insertUser(t, "ada@example.com");
+		await insertStudent(t, ada._id, { year: 2, studyProgram: "Informatikk: design" });
+		const guest = await insertUser(t, "guest@example.com");
+		const left = at("2026-10-05T10:00:00Z");
+		await t.run(async (ctx) => {
+			const log = (
+				userId: Id<"users">,
+				change: "unregistered" | "registered",
+				time: number,
+				event = eventId,
+			) => ctx.db.insert("registrationLog", { eventId: event, userId, change, at: time });
+			await log(guest._id, "unregistered", left - DAY_MS);
+			await log(guest._id, "unregistered", left - 1000);
+			await log(ada._id, "unregistered", left);
+			await log(ada._id, "registered", left + 1000, otherId);
+		});
+
+		const movedTo = { eventId: otherId, title: "Kveldskurs" };
+		expect(await intern.query(api.engagement.queries.unregisterLog, { eventId })).toMatchObject({
+			entries: [
+				{ at: left, studyProgram: "Informatikk: design", year: 2, movedTo },
+				{ at: left - 1000, studyProgram: null, year: null, movedTo: null },
+			],
+			topDestination: { title: "Kveldskurs", count: 1 },
+		});
+	});
+});

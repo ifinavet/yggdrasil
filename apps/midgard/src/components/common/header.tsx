@@ -39,29 +39,7 @@ function MediumNavigation({ className }: Readonly<{ className?: string }>) {
 			<div className={className}>
 				<NavigationMenu viewport={false}>
 					<NavigationMenuList>
-						<NavigationMenuItem>
-							<NavigationTrigger href="/events">Arrangementer</NavigationTrigger>
-							<NavigationMenuContent className="z-10">
-								<div className="grid w-[300px] gap-4">
-									<NavigationMenuLink asChild>
-										<Link href="/events">
-											<div className="font-medium">Arrangementer</div>
-											<div className="text-muted-foreground">
-												Se alle bedriftspresentasjonene og faglige arrangementene for semesteret.
-											</div>
-										</Link>
-									</NavigationMenuLink>
-									<NavigationMenuLink asChild>
-										<Link href="/events?external=true">
-											<div className="font-medium">Externe Arrangementer</div>
-											<div className="text-muted-foreground">
-												Arrangementer som ikke er i regi av Navet.
-											</div>
-										</Link>
-									</NavigationMenuLink>
-								</div>
-							</NavigationMenuContent>
-						</NavigationMenuItem>
+						<EventsMenuItem />
 
 						<NavigationItem href="/job-listings">Stillingsannonser</NavigationItem>
 					</NavigationMenuList>
@@ -142,29 +120,7 @@ function LargeNavigation({ className }: Readonly<{ className?: string }>) {
 			<div className={className}>
 				<NavigationMenu viewport={false}>
 					<NavigationMenuList>
-						<NavigationMenuItem>
-							<NavigationTrigger href="/events">Arrangementer</NavigationTrigger>
-							<NavigationMenuContent className="z-10">
-								<div className="grid w-[300px] gap-4">
-									<NavigationMenuLink asChild>
-										<Link href="/events">
-											<div className="font-medium">Arrangementer</div>
-											<div className="text-muted-foreground">
-												Se alle bedriftspresentasjonene og faglige arrangementene for semesteret.
-											</div>
-										</Link>
-									</NavigationMenuLink>
-									<NavigationMenuLink asChild>
-										<Link href="/events?external=true">
-											<div className="font-medium">Externe Arrangementer</div>
-											<div className="text-muted-foreground">
-												Arrangementer som ikke er i regi av Navet.
-											</div>
-										</Link>
-									</NavigationMenuLink>
-								</div>
-							</NavigationMenuContent>
-						</NavigationMenuItem>
+						<EventsMenuItem />
 
 						<NavigationItem href="/job-listings">Stillingsannonser</NavigationItem>
 
@@ -226,6 +182,34 @@ function LargeNavigation({ className }: Readonly<{ className?: string }>) {
 				</NavigationMenu>
 			</div>
 		</>
+	);
+}
+
+function EventsMenuItem() {
+	return (
+		<NavigationMenuItem>
+			<NavigationTrigger href="/events">Arrangementer</NavigationTrigger>
+			<NavigationMenuContent className="z-10">
+				<div className="grid w-[300px] gap-4">
+					<NavigationMenuLink asChild>
+						<Link href="/events">
+							<div className="font-medium">Arrangementer</div>
+							<div className="text-muted-foreground">
+								Se alle bedriftspresentasjonene og faglige arrangementene for semesteret.
+							</div>
+						</Link>
+					</NavigationMenuLink>
+					<NavigationMenuLink asChild>
+						<Link href="/events?external=true">
+							<div className="font-medium">Externe Arrangementer</div>
+							<div className="text-muted-foreground">
+								Arrangementer som ikke er i regi av Navet.
+							</div>
+						</Link>
+					</NavigationMenuLink>
+				</div>
+			</NavigationMenuContent>
+		</NavigationMenuItem>
 	);
 }
 

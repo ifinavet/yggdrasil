@@ -17,7 +17,9 @@ import { validEmailToken } from "../../lib/emailConfirmation";
 import { huginOrigin } from "../../lib/origins";
 import { hashLinkToken } from "../../lib/tokens";
 import { trackedEmail } from "../../lib/trackedEmail";
+import { parseOrThrow } from "../../lib/validators";
 import { findProduct } from "../../products/helpers";
+import { internalForUser } from "../../users/organization/helper";
 import { getOrganizerEmails, getOrganizers } from "../queries";
 
 export const eventArgsError = "Arrangementet er avsluttet eller utilgjengelig.";
@@ -32,6 +34,27 @@ export async function requireEvent(ctx: QueryCtx, id: Id<"events">, now?: number
 	if (!event || event.externalEvent || (now !== undefined && event.eventStart <= now))
 		throw new ConvexError(eventArgsError);
 	return event;
+}
+export async function requireReadySubmission(
+	ctx: MutationCtx,
+	submissionId: Id<"eventPlanningSubmissions">,
+	revision: number,
+	supersededMessage: string,
+) {
+	const submission = await ctx.db.get(submissionId);
+	if (submission?.status !== "ready" || submission.revision !== revision)
+		throw new ConvexError("Svarene har endret seg. Åpne gjennomgangen på nytt.");
+	const planning = await ctx.db.get(submission.planningId);
+	if (
+		planning?.status !== "invited" ||
+		planning.generation !== submission.generation ||
+		planning.latestSubmissionId !== submissionId
+	)
+		throw new ConvexError(supersededMessage);
+	const event = await requireEvent(ctx, planning.eventId, Date.now());
+	if (event.hostingCompany !== planning.companyId)
+		throw new ConvexError("Bedriften er endret. Klargjør en ny invitasjon.");
+	return { submission, planning, event };
 }
 export function eventSnapshot(event: Doc<"events">) {
 	return JSON.stringify([
@@ -67,12 +90,7 @@ export async function senderFor(ctx: QueryCtx, eventId: Id<"events">) {
 		}),
 	);
 	const main = contacts.find((o) => o.role === "hovedansvarlig");
-	const position = main
-		? await ctx.db
-				.query("internals")
-				.withIndex("by_userId", (q) => q.eq("userId", main.userId))
-				.first()
-		: null;
+	const position = main ? await internalForUser(ctx, main.userId) : null;
 	const verifiedDomain = process.env.PLANNING_VERIFIED_SENDER_DOMAIN?.trim().toLowerCase();
 	const canSendAs =
 		main && verifiedDomain && main.email.split("@")[1]?.toLowerCase() === verifiedDomain;
@@ -173,19 +191,21 @@ export async function parseAnswers(
 	event: Doc<"events">,
 	answers: Doc<"eventPlanning">["answers"],
 ) {
-	const parsed = planningFormSchema(await capacityLimit(ctx, planning)).safeParse(answers);
-	if (!parsed.success)
-		throw new ConvexError(parsed.error.issues[0]?.message ?? "Kontroller opplysningene.");
+	const parsed = parseOrThrow(
+		planningFormSchema(await capacityLimit(ctx, planning)),
+		answers,
+		"Kontroller opplysningene.",
+	);
 	try {
-		osloDateTimeToEpoch(osloToday(event.eventStart), parsed.data.startTime);
+		osloDateTimeToEpoch(osloToday(event.eventStart), parsed.startTime);
 	} catch {
 		throw new ConvexError("Velg et klokkeslett som finnes på arrangementsdatoen.");
 	}
 	return {
-		...parsed.data,
-		requestedProductId: parsed.data.requestedProductId as Id<"products"> | undefined,
-		ageRestriction: AGE_BY_ALCOHOL[parsed.data.alcohol],
-		description: sanitizeRichText(parsed.data.description),
+		...parsed,
+		requestedProductId: parsed.requestedProductId as Id<"products"> | undefined,
+		ageRestriction: AGE_BY_ALCOHOL[parsed.alcohol],
+		description: sanitizeRichText(parsed.description),
 	};
 }
 export function envelopeFingerprint(envelope: Doc<"eventPlanningEmails">["envelope"]) {

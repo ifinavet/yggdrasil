@@ -1,5 +1,5 @@
 import { awaitingInterview, defaultOfferDeadline } from "@workspace/shared/admissions";
-import { admissionsChannelNames, SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
+import { admissionsChannelAliases, SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -67,8 +67,8 @@ function exhaustedResource(
 	if (job.kind === "send_decision" || job.kind === "remind_3d" || job.kind === "remind_1d")
 		return `E-post ${job.idempotencyKey}`;
 	if (!period) return `Slack-kanal eid av admissions:${job.periodId}`;
-	const { name, fallbackName } = admissionsChannelNames(period.applicationStartAt, period._id);
-	return `Slack-kanal ${name} eller ${fallbackName}, eier admissions:${period._id}`;
+	const names = admissionsChannelAliases(period.applicationStartAt, period._id);
+	return `Slack-kanal ${names.join(" eller ")}, eier admissions:${period._id}`;
 }
 
 function matchesRecipient(user: Doc<"users"> | null, recipient: string | undefined) {
@@ -241,6 +241,8 @@ export const calendarAccess = internalQuery({
 	},
 });
 
+const MAX_MANAGED_SLACK_MEMBERS = 1000;
+
 export const saveSlackManagedMembers = internalMutation({
 	args: {
 		periodId: v.id("admissionPeriods"),
@@ -249,7 +251,7 @@ export const saveSlackManagedMembers = internalMutation({
 	},
 	handler: async (ctx, { periodId, expectedRevision, memberIds }) => {
 		const members = [...new Set(memberIds)];
-		if (members.length > 60 || members.some((member) => !member))
+		if (members.length > MAX_MANAGED_SLACK_MEMBERS || members.some((member) => !member))
 			throw new ConvexError("Medlemslisten for opptakskanalen er ugyldig.");
 		const period = await ctx.db.get(periodId);
 		if (

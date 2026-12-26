@@ -1,7 +1,7 @@
 import { EVENT_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
 import { IFI_ADDRESS, IFI_MAP_URL, roomUrl } from "@workspace/shared/constants/urls";
 import { Link, Section, Text } from "react-email";
-import { OrderButton, OrderLayout } from "../components/order-layout.js";
+import { EmailButton, EmailLayout } from "../components/email-layout.js";
 export default function AdmissionsInterviewEmail({
 	firstName,
 	periodTitle,
@@ -44,7 +44,7 @@ export default function AdmissionsInterviewEmail({
 		},
 	}[variant];
 	return (
-		<OrderLayout preview={`${copy.preview} for ${periodTitle}`} contactEmail={EVENT_CONTACT_EMAIL}>
+		<EmailLayout preview={`${copy.preview} for ${periodTitle}`} contactEmail={EVENT_CONTACT_EMAIL}>
 			<Text>{`Hei ${firstName},`}</Text>
 			<Text>{copy.intro}</Text>
 			<Section style={{ backgroundColor: "#f6f7f9", padding: "16px" }}>
@@ -61,11 +61,11 @@ export default function AdmissionsInterviewEmail({
 					<Text>
 						Har du allerede invitasjonen i kalenderen, trenger du ikke legge den til på nytt.
 					</Text>
-					<OrderButton href={calendarUrl}>Legg til i Google Kalender</OrderButton>
+					<EmailButton href={calendarUrl}>Legg til i Google Kalender</EmailButton>
 				</>
 			)}
 			<Text>Passer ikke tiden? Bruk knappen under for å se eller avlyse intervjuet.</Text>
-			<OrderButton href={applicationUrl}>Se eller avlys intervjuet</OrderButton>
-		</OrderLayout>
+			<EmailButton href={applicationUrl}>Se eller avlys intervjuet</EmailButton>
+		</EmailLayout>
 	);
 }

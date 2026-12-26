@@ -6,8 +6,8 @@ import { humanReadableFullDateTime } from "@workspace/shared/time";
 import { useMutation, useQuery } from "convex/react";
 import { usePostHog } from "posthog-js/react";
 import { toast } from "sonner";
+import BaseDataTable from "@/components/common/tables/data-table";
 import { createColumns } from "./columns";
-import { PointsTable } from "./points-table";
 
 export default function StudentPoints({ student_id }: Readonly<{ student_id: Id<"students"> }>) {
 	const points = useQuery(api.points.queries.getByStudentId, { id: student_id });
@@ -45,5 +45,12 @@ export default function StudentPoints({ student_id }: Readonly<{ student_id: Id<
 		awardedTime: new Date(point._creationTime),
 	}));
 
-	return <PointsTable columns={columns} data={data} />;
+	return (
+		<BaseDataTable
+			columns={columns}
+			data={data}
+			emptyMessage="Ingen prikker funnet"
+			styles={{ container: "overflow-clip rounded-md border" }}
+		/>
+	);
 }

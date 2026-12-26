@@ -1,6 +1,5 @@
 "use node";
 
-import { Resend } from "@convex-dev/resend";
 import { render } from "@react-email/render";
 import JobListingOrderAdminEmail from "@workspace/emails/job-listing-order-admin-email";
 import JobListingOrderConfirmEmail from "@workspace/emails/job-listing-order-confirm-email";
@@ -15,12 +14,11 @@ import {
 } from "@workspace/shared/job-listing-orders";
 import { formatNokFromOre } from "@workspace/shared/products";
 import { v } from "convex/values";
-import { components, internal } from "../_generated/api";
+import { internal } from "../_generated/api";
 import { type ActionCtx, internalAction } from "../_generated/server";
 import { isLocalDevelopment } from "../auth/local";
 import { bifrostOrigin, huginOrigin, midgardOrigin } from "../lib/origins";
-
-export const orderResend: Resend = new Resend(components.resend, { testMode: false });
+import { transactionalEmail } from "../lib/transactionalEmail";
 
 const orderSender = {
 	from: `Navet <${INFO_EMAIL}>`,
@@ -35,7 +33,7 @@ export function confirmationUrl(token: string): string {
 
 async function deliver(ctx: ActionCtx, to: string, subject: string, html: string) {
 	if (isLocalDevelopment()) return;
-	await orderResend.sendEmail(ctx, { ...orderSender, to, subject, html });
+	await transactionalEmail.sendEmail(ctx, { ...orderSender, to, subject, html });
 }
 
 export async function sendConfirmationEmail(

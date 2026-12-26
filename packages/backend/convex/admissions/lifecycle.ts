@@ -4,7 +4,7 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { workflow } from "../lib/workflow";
-import { listOperations, readOperation, startDelivery } from "./delivery/workflow";
+import { listActiveOperations, readOperation, startDelivery } from "./delivery/workflow";
 import { notifyClosed, summarizeOffers } from "./notices";
 import {
 	cancellationRecipients,
@@ -134,7 +134,7 @@ export async function purgeBatch(ctx: MutationCtx, periodId: Id<"admissionPeriod
 
 export async function finishClose(ctx: MutationCtx, period: Doc<"admissionPeriods">) {
 	if (period.deletedAt !== undefined) return true;
-	const jobs = await listOperations(ctx, period._id, true);
+	const jobs = await listActiveOperations(ctx, period._id);
 	const expired = Date.now() >= period.retentionAt;
 	const cleanup = new Set(["cancel_interview", "publish", "offer_declined", "archive_channel"]);
 	const required = new Set(["cancel_interview", "archive_channel"]);
@@ -173,7 +173,7 @@ export async function activePublishInterviewIds(
 	periodId: Id<"admissionPeriods">,
 	includeFailed = false,
 ) {
-	const jobs = await listOperations(ctx, periodId, true);
+	const jobs = await listActiveOperations(ctx, periodId);
 	return new Set(
 		jobs
 			.filter(

@@ -1,38 +1,27 @@
 import { api } from "@workspace/backend/convex/api";
 import { fetchQuery } from "convex/nextjs";
+import type { FunctionArgs } from "convex/server";
 import { getAuthToken } from "./authToken";
 
-export async function hasBasicRights() {
+type AccessRole = FunctionArgs<typeof api.auth.accessRights.checkRights>["right"][number];
+
+async function callerHasRole(right: AccessRole[]) {
 	const token = await getAuthToken();
-	return await fetchQuery(
-		api.auth.accessRights.checkRights,
-		{ right: ["internal", "editor", "admin", "super-admin"] },
-		{ token },
-	);
+	return await fetchQuery(api.auth.accessRights.checkRights, { right }, { token });
+}
+
+export async function hasBasicRights() {
+	return await callerHasRole(["internal", "editor", "admin", "super-admin"]);
 }
 
 export async function hasAdminRights() {
-	const token = await getAuthToken();
-
-	return await fetchQuery(
-		api.auth.accessRights.checkRights,
-		{ right: ["admin", "super-admin"] },
-		{ token },
-	);
+	return await callerHasRole(["admin", "super-admin"]);
 }
 
 export async function hasEditRights() {
-	const token = await getAuthToken();
-
-	return await fetchQuery(
-		api.auth.accessRights.checkRights,
-		{ right: ["admin", "super-admin", "editor"] },
-		{ token },
-	);
+	return await callerHasRole(["admin", "super-admin", "editor"]);
 }
 
 export async function hasAllRights() {
-	const token = await getAuthToken();
-
-	return await fetchQuery(api.auth.accessRights.checkRights, { right: ["super-admin"] }, { token });
+	return await callerHasRole(["super-admin"]);
 }

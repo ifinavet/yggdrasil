@@ -11,7 +11,7 @@ import {
 	insertInterview,
 } from "../../../test/admissions-fixtures";
 import { operationArgs, stageOperation } from "../../../test/admissions-workflow";
-import { insertUser } from "../../../test/fixtures";
+import { asUser, grantRole, insertUser, refusalMessageFrom } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
 
 async function mixedSchedule() {
@@ -125,6 +125,22 @@ it("assigns an existing extra room to a draft", async () => {
 	});
 	const overview = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
 	expect(overview?.interviews.find((row) => row.applicationId === draft)?.room).toBe("Java");
+});
+
+it("refuses publication by members who are not admins, also of an unknown period", async () => {
+	const { t, periodId } = await mixedSchedule();
+	const member = await insertUser(t, "editor@ifinavet.no");
+	await grantRole(t, member._id, "editor");
+	const publish = () =>
+		refusalMessageFrom(
+			asUser(t, member).mutation(api.admissions.mutations.publish, {
+				periodId,
+				expectedRevision: 1,
+			}),
+		);
+	expect(await publish()).toContain("Unauthorized");
+	await t.run((ctx) => ctx.db.delete(periodId));
+	expect(await publish()).toContain("Unauthorized");
 });
 
 it("blocks publication when a draft candidate has since been rejected", async () => {

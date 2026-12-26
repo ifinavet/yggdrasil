@@ -16,7 +16,7 @@ const ERROR_MESSAGES: Record<ScannerErrorKind, string> = {
 	unknown: "Kunne ikke starte skanneren.",
 };
 
-export default function QRScannerControlled({
+export default function QRScanner({
 	onDecodedAction,
 }: Readonly<{
 	onDecodedAction: (text: string) => void;

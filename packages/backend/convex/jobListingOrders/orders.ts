@@ -23,13 +23,13 @@ import { companyBilling } from "../companies/schema";
 import { closedLinkStates, confirmationFields, confirmationState } from "../lib/emailConfirmation";
 import { bifrostOrigin } from "../lib/origins";
 import { hashLinkToken } from "../lib/tokens";
+import { parseOrThrow } from "../lib/validators";
 import { deleteUnreferencedOrderLogo } from "./logos";
 import { orderRateLimiter } from "./rateLimits";
 import { sanitizeRichText } from "./sanitize";
 import { type CompanyChangesDoc, orderContact, orderItemFields } from "./schema";
 import { loadOrderSettings } from "./settings";
 
-export { CONFIRMATION_TTL_MS } from "../lib/emailConfirmation";
 export const FEEDBACK_MAX_LENGTH = 1000;
 
 export const orderFormArgs = v.object({
@@ -67,11 +67,11 @@ export function parseOrderForm(
 	settings: Parameters<typeof jobListingOrderSchema>[0],
 	now: number,
 ): JobListingOrderForm {
-	const result = jobListingOrderSchema(settings, osloToday(now)).safeParse(form);
-	if (!result.success) {
-		throw new ConvexError(result.error.issues[0]?.message ?? "Bestillingen er ugyldig.");
-	}
-	return result.data;
+	return parseOrThrow(
+		jobListingOrderSchema(settings, osloToday(now)),
+		form,
+		"Bestillingen er ugyldig.",
+	);
 }
 
 async function nextReference(ctx: MutationCtx, now: number): Promise<string> {

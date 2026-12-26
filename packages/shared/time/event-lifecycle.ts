@@ -1,5 +1,4 @@
-import { DAY_MS } from "./constants";
-import { osloDateTimeToEpoch, osloToday } from "./semester";
+import { osloDateTimeToEpoch, osloDayAfter } from "./semester";
 
 export const EVENT_PLANNING = {
 	channelDaysBefore: 35,
@@ -18,8 +17,5 @@ export const EVENT_PLANNING = {
 
 /** Calendar days before the event, at 09:00 Oslo, including across DST changes. */
 export function eventPlanningAt(eventStart: number, daysBefore: number): number {
-	const day = new Date(Date.parse(osloToday(eventStart)) - daysBefore * DAY_MS)
-		.toISOString()
-		.slice(0, 10);
-	return osloDateTimeToEpoch(day, "09:00");
+	return osloDateTimeToEpoch(osloDayAfter(eventStart, -daysBefore), "09:00");
 }

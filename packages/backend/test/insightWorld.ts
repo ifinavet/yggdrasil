@@ -282,20 +282,3 @@ export async function buildWorld() {
 		intern: asUser(t, intern),
 	};
 }
-
-export type World = Awaited<ReturnType<typeof buildWorld>>;
-
-export function normalised(world: World, value: unknown) {
-	const names = new Map<string, string>();
-	for (const [name, id] of Object.entries(world.events)) names.set(id, `event:${name}`);
-	names.set(world.alpha, "company:alpha");
-	names.set(world.beta, "company:beta");
-	names.set(world.gamma, "company:gamma");
-	return JSON.parse(
-		JSON.stringify(value, (_key, item) =>
-			typeof item === "string"
-				? (names.get(item) ?? item.replace(/^https?:\/\/\S+$/, "url"))
-				: item,
-		),
-	);
-}

@@ -34,26 +34,6 @@ export const STATS_REPAIR_BATCH = STATS_SWEEP_BATCH;
 export const STATS_REPAIR_PAST_MS = DAY_MS;
 export const STATS_REPAIR_AHEAD_MS = 14 * DAY_MS;
 
-export async function listRegistrationTimes(ctx: QueryCtx, eventId: Id<"events">) {
-	const registered = await ctx.db
-		.query("registrations")
-		.withIndex("by_eventIdStatusAndRegistrationTime", (q) =>
-			q.eq("eventId", eventId).eq("status", "registered"),
-		)
-		.take(MAX_REGISTRATIONS_PER_EVENT);
-	return registered.map((registration) => registration.registrationTime);
-}
-
-export async function countWaitlist(ctx: QueryCtx, eventId: Id<"events">) {
-	const waiting = await ctx.db
-		.query("registrations")
-		.withIndex("by_eventIdStatusAndRegistrationTime", (q) =>
-			q.eq("eventId", eventId).eq("status", "waitlist"),
-		)
-		.take(MAX_REGISTRATIONS_PER_EVENT);
-	return waiting.length;
-}
-
 export async function registrationLogSince(ctx: QueryCtx, eventId: Id<"events">, since: number) {
 	return await ctx.db
 		.query("registrationLog")

@@ -1,6 +1,5 @@
 "use node";
 
-import { Resend } from "@convex-dev/resend";
 import { pretty, render } from "@react-email/render";
 import AvailableSeatEmail from "@workspace/emails/available-seat-email";
 import FreeForAllEmail from "@workspace/emails/free-for-all-email";
@@ -8,17 +7,10 @@ import LockedOutEmail from "@workspace/emails/locked-out-email";
 import PointsEmail from "@workspace/emails/point-email";
 import { EVENT_CONTACT_EMAIL, INFO_EMAIL, POINTS_EMAIL } from "@workspace/shared/constants/contact";
 import { v } from "convex/values";
-import { components } from "./_generated/api";
 import { internalAction } from "./_generated/server";
 import { isLocalDevelopment } from "./auth/local";
 import { midgardOrigin } from "./lib/origins";
-
-/**
- * Configures the Resend client used by backend email actions.
- */
-export const resend: Resend = new Resend(components.resend, {
-	testMode: false,
-});
+import { transactionalEmail } from "./lib/transactionalEmail";
 
 /**
  * Sends the email informing a participant that they received points.
@@ -47,7 +39,7 @@ export const sendGottenPointsEmail = internalAction({
 			),
 		);
 
-		await resend.sendEmail(ctx, {
+		await transactionalEmail.sendEmail(ctx, {
 			from: `Navet <${POINTS_EMAIL}>`,
 			replyTo: [EVENT_CONTACT_EMAIL],
 			to: participantEmail,
@@ -73,7 +65,7 @@ export const sendTooManyPointsEmail = internalAction({
 
 		const html = await pretty(await render(LockedOutEmail()));
 
-		await resend.sendEmail(ctx, {
+		await transactionalEmail.sendEmail(ctx, {
 			from: `Navet <${POINTS_EMAIL}>`,
 			replyTo: [EVENT_CONTACT_EMAIL],
 			to: participantEmail,
@@ -114,7 +106,7 @@ export const sendAvailableSeatEmail = internalAction({
 			),
 		);
 
-		await resend.sendEmail(ctx, {
+		await transactionalEmail.sendEmail(ctx, {
 			from: `Navet <${INFO_EMAIL}>`,
 			replyTo: [EVENT_CONTACT_EMAIL],
 			to: participantEmail,
@@ -156,7 +148,7 @@ export const sendFreeForAll = internalAction({
 			),
 		);
 
-		await resend.sendEmail(ctx, {
+		await transactionalEmail.sendEmail(ctx, {
 			from: `Navet <${INFO_EMAIL}>`,
 			replyTo: [EVENT_CONTACT_EMAIL],
 			to: participantEmail,

@@ -1,5 +1,7 @@
 // Norwegian organization numbers, as Enhetsregisteret (Brønnøysund) issues them.
 
+export const ORG_NUMBER_PATTERN = /^\d{9}$/;
+
 const CHECK_DIGIT_WEIGHTS = [3, 2, 7, 6, 5, 4, 3, 2];
 
 /** Removes spaces, so "924 773 189" and "924773189" are the same number. */
@@ -13,7 +15,7 @@ export function normalizeOrgNumber(value: string): string {
  */
 export function isValidOrgNumber(value: string): boolean {
 	const digits = normalizeOrgNumber(value);
-	if (!/^\d{9}$/.test(digits)) return false;
+	if (!ORG_NUMBER_PATTERN.test(digits)) return false;
 
 	const sum = CHECK_DIGIT_WEIGHTS.reduce(
 		(total, weight, index) => total + weight * Number(digits[index]),
