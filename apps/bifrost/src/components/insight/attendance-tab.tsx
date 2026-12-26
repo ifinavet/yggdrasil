@@ -2,12 +2,11 @@
 
 import { api } from "@workspace/backend/convex/api";
 import {
+	type AttendanceRow,
 	attendanceByEventBucket,
-	type BarRow,
 	eventsInScope,
 	filterProduct,
 	foodBuckets,
-	getAttendance,
 	getOutcome,
 	gotSeatBars,
 	type InsightEvent,
@@ -18,9 +17,11 @@ import {
 	ratio,
 	reminderBars,
 	SIZE_LABELS,
+	SMALL_PROGRAM,
 	sameSemester,
 	semesterCode,
 	semesterStarts,
+	shortProgramName,
 	sizeBucket,
 	valuesPerSemester,
 	WEEK_LABELS,
@@ -35,18 +36,8 @@ import {
 	INSIGHT_NEUTRAL_COLOR,
 	PRIMARY_SERIES_COLOR,
 } from "@/components/common/chart-colors";
-import {
-	BarTable,
-	type Breakdown,
-	Breakdowns,
-	barBreakdown,
-	ReminderRows,
-	ReminderTable,
-	RowShell,
-	Rows,
-	Track,
-	thicknessLegend,
-} from "./bars";
+import { dotBreakdown, mostMissedFirst } from "./attendance-dots";
+import { BarTable, type Breakdown, Breakdowns, RowShell, Rows, Track } from "./bars";
 import { FilterSelect } from "./filter-select";
 import { formatShare, wholePercent } from "./format";
 import { scopeCode, trendColumns, useInsight } from "./insight-context";
@@ -77,12 +68,12 @@ function RepeatRows({ repeat, repeaters }: Readonly<{ repeat: number; repeaters:
 		<Rows>
 			{[
 				{
-					label: "«Ikke møtt»",
+					label: "Har droppet et arrangement før",
 					value: repeat,
-					tip: `${formatShare(repeat)} av «Ikke møtt» gjaldt studenter som også hadde «Ikke møtt» tidligere i semesteret`,
+					tip: `${formatShare(repeat)} av dem som ikke kom, hadde droppet et annet arrangement tidligere i semesteret`,
 				},
 				{
-					label: "Alle plasser",
+					label: "Plassene de samme studentene får",
 					value: repeaters,
 					tip: `${formatShare(repeaters)} av alle plasser gikk til de samme studentene`,
 				},
@@ -98,6 +89,13 @@ function RepeatRows({ repeat, repeaters }: Readonly<{ repeat: number; repeaters:
 			))}
 		</Rows>
 	);
+}
+
+function sortPrograms(rows: readonly AttendanceRow[]) {
+	return mostMissedFirst(rows, ({ seats }) => seats < SMALL_PROGRAM).map((row) => ({
+		...row,
+		label: shortProgramName(row.label),
+	}));
 }
 
 export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEvent[] }>) {
@@ -149,7 +147,7 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 		bases: outcomes.map(({ value }) =>
 			value.held === 0
 				? null
-				: `${value.eligible} av ${value.held} arrangementer med fullt registrert oppmøte, ${formatCount(value.seats)} plasser`,
+				: `${value.eligible} av ${value.held} arrangementer der vi vet hvem som kom, ${formatCount(value.seats)} påmeldte`,
 		),
 		lastYear:
 			lastYear === null || lastYear.value.seats === 0
@@ -161,8 +159,6 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 	};
 	const scoped = eventsInScope(events, scope);
 	const starts = semesterStarts(events);
-	const average = getAttendance(scoped).rate;
-	const common = { average, what: "møtte opp" };
 	const products = productBuckets(scoped.filter((event) => event.fullyRecorded));
 	const foodEvents = filterProduct(scoped, product);
 	const foods = foodBuckets(foodEvents.filter((event) => event.fullyRecorded));
@@ -181,15 +177,9 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 	);
 	const repeatShare = ratio(repeatTotals.repeats, repeatTotals.noShows);
 	const repeaterShare = ratio(repeatTotals.repeaterSeats, repeatTotals.seats);
-	const kullRows: BarRow[] =
-		scope !== "all" && sameSemester(scope, open)
-			? (detail?.kull ?? []).map((entry) => ({
-					label: entry.label,
-					value: ratio(entry.attended, entry.seats),
-					seats: entry.seats,
-					events: entry.events,
-				}))
-			: [];
+	const openScope = scope !== "all" && sameSemester(scope, open);
+	const kullRows = openScope ? (detail?.kull ?? []) : [];
+	const programRows = openScope ? sortPrograms(detail?.program ?? []) : [];
 
 	const newcomerEntries = (detail?.newcomers ?? []).filter(
 		(entry) => scope === "all" || entry.code === semesterCode(scope),
@@ -204,81 +194,68 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 		}),
 		{ firstSeats: 0, firstAttended: 0, returningSeats: 0, returningAttended: 0, events: 0 },
 	);
-	const newcomerRows: BarRow[] = [
+	const newcomerRows: AttendanceRow[] = [
 		{
-			label: "Første arrangement",
-			value: ratio(newcomerTotals.firstAttended, newcomerTotals.firstSeats),
+			label: "Første gang",
+			attended: newcomerTotals.firstAttended,
 			seats: newcomerTotals.firstSeats,
 			events: newcomerTotals.events,
 		},
 		{
-			label: "Kommet før",
-			value: ratio(newcomerTotals.returningAttended, newcomerTotals.returningSeats),
+			label: "Har vært med før",
+			attended: newcomerTotals.returningAttended,
 			seats: newcomerTotals.returningSeats,
 			events: newcomerTotals.events,
 		},
-	].filter((row) => (row.seats ?? 0) > 0);
-	const programRows: BarRow[] =
-		scope !== "all" && sameSemester(scope, open)
-			? (detail?.program ?? []).map((entry) => ({
-					label: entry.label,
-					value: ratio(entry.attended, entry.seats),
-					seats: entry.seats,
-					events: entry.events,
-				}))
-			: [];
+	].filter((row) => row.seats > 0);
 
 	const items: (Breakdown | null)[] = [
-		barBreakdown(
+		dotBreakdown(
 			"ventetid",
-			"Hvor lenge før arrangementet de fikk plass",
+			{ title: "Dukker folk opp når de får plass sent?", column: "Når de fikk plass" },
 			leadBars(scoped),
-			common,
 		),
-		barBreakdown("vei", "Hvordan de fikk plass", gotSeatBars(scoped), common),
-		(() => {
-			const rows = reminderBars(scoped);
-			if (rows.length === 0) return null;
-			return {
-				key: "paminnelse",
-				title: "Påminnelse 2 dager før",
-				body: <ReminderRows rows={rows} />,
-				table: <ReminderTable rows={rows} />,
-				legend: [
-					{ name: "Møtte opp", color: PRIMARY_SERIES_COLOR },
-					{ name: "Meldte seg av etterpå", color: INSIGHT_ACCENT_COLOR },
-					thicknessLegend("plasser"),
-				],
-			} satisfies Breakdown;
-		})(),
-		barBreakdown(
+		dotBreakdown(
+			"vei",
+			{ title: "Dukker folk fra ventelisten opp?", column: "Hvordan de fikk plass" },
+			gotSeatBars(scoped),
+		),
+		dotBreakdown(
+			"paminnelse",
+			{ title: "Hjelper det å sende påminnelse?", column: "Påminnelse 2 dager før" },
+			reminderBars(scoped),
+		),
+		dotBreakdown(
 			"uke",
-			"Uke i semesteret",
+			{ title: "Dropper flere å komme utover i semesteret?", column: "Uke i semesteret" },
 			attendanceByEventBucket(scoped, WEEK_LABELS, (event) => weekBucket(event, starts)),
-			common,
 		),
-		barBreakdown(
+		dotBreakdown(
 			"produkt",
-			"Produkt",
-			attendanceByEventBucket(scoped, products.labels, products.bucketIndex),
-			common,
+			{ title: "Hvilke arrangementer dropper folk?", column: "Produkt" },
+			mostMissedFirst(attendanceByEventBucket(scoped, products.labels, products.bucketIndex)),
 		),
-		barBreakdown(
+		dotBreakdown(
 			"storrelse",
-			"Størrelse",
+			{ title: "Dropper flere å komme på store arrangementer?", column: "Størrelse" },
 			attendanceByEventBucket(scoped, SIZE_LABELS, (event) => sizeBucket(event.limit)),
-			common,
 		),
-		barBreakdown("nykommer", "Første arrangement eller kommet før", newcomerRows, common),
-		barBreakdown("kull", "Kull", kullRows, common),
-		barBreakdown("studieprogram", "Studieprogram", programRows, common),
-		barBreakdown(
+		dotBreakdown(
+			"nykommer",
+			{ title: "Dukker nye studenter opp?", column: "Studenter" },
+			newcomerRows,
+		),
+		dotBreakdown("kull", { title: "Hvilke kull dropper å komme?", column: "Kull" }, kullRows),
+		dotBreakdown(
+			"studieprogram",
+			{ title: "Hvilke studieprogram dropper å komme?", column: "Studieprogram" },
+			programRows,
+		),
+		dotBreakdown(
 			"mat",
-			"Mat",
-			attendanceByEventBucket(foodEvents, foods.labels, foods.bucketIndex),
+			{ title: "Har maten noe å si for om folk kommer?", column: "Mat" },
+			mostMissedFirst(attendanceByEventBucket(foodEvents, foods.labels, foods.bucketIndex)),
 			{
-				...common,
-				average: getAttendance(foodEvents).rate,
 				controls: foodProductFilter(scoped, product, (value) =>
 					params.update({ foodProduct: value }),
 				),
@@ -289,20 +266,20 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 			? null
 			: {
 					key: "gjentatt",
-					title: "Ikke møtt flere ganger",
+					title: "Er det de samme som dropper å komme?",
 					body: <RepeatRows repeat={repeatShare} repeaters={repeaterShare} />,
 					table: (
 						<BarTable
 							title="Gruppe"
 							rows={[
 								{
-									label: "«Ikke møtt» fra studenter med tidligere «Ikke møtt»",
+									label: "Har droppet et arrangement før",
 									value: repeatShare,
 									seats: repeatTotals.noShows,
 									events: repeatRows.length,
 								},
 								{
-									label: "Plasser til de samme studentene",
+									label: "Plassene de samme studentene får",
 									value: repeaterShare,
 									seats: repeatTotals.seats,
 									events: repeatRows.length,
@@ -325,7 +302,7 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 	return (
 		<>
 			<TrendPanel
-				title="Hva som skjedde med plassene per semester"
+				title="Hvor mange av de påmeldte kom?"
 				kind="bar"
 				stacked
 				data={outcomeTrend}
@@ -335,7 +312,7 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 				selectedCode={scopeCode(scope)}
 				season={season}
 				height={280}
-				lastYearLabel="Møtte opp samme dato i fjor"
+				lastYearLabel="Kom, samme dato i fjor"
 				{...seasonFilter}
 			/>
 			<Breakdowns items={items} by={params.get("by")} onBy={(by) => params.update({ by })} />

@@ -4,7 +4,7 @@ import { cn } from "@workspace/ui/lib/utils";
 import { type ReactNode, useState } from "react";
 import { useIsPhone } from "./use-insight-params";
 
-type LegendMark = "swatch" | "line" | "dashed" | "hollow" | "hatch" | "average" | "thickness";
+type LegendMark = "swatch" | "line" | "dashed" | "dot" | "hollow" | "hatch" | "average" | "text";
 
 export type Legend = { name: string; color?: string; mark?: LegendMark };
 
@@ -23,6 +23,12 @@ function LegendGlyph({ mark = "swatch", color }: Readonly<{ mark?: LegendMark; c
 				className="inline-block w-3.5 border-t-2 border-dashed"
 				style={{ borderColor: ink }}
 			/>
+		);
+	}
+	if (mark === "text") return null;
+	if (mark === "dot") {
+		return (
+			<i aria-hidden className="inline-block size-2.5 rounded-full" style={{ background: ink }} />
 		);
 	}
 	if (mark === "hollow") {
@@ -52,15 +58,6 @@ function LegendGlyph({ mark = "swatch", color }: Readonly<{ mark?: LegendMark; c
 			/>
 		);
 	}
-	if (mark === "thickness") {
-		return (
-			<svg aria-hidden width="16" height="12" viewBox="0 0 16 12" className="shrink-0">
-				<rect x="0" y="0" width="16" height="2" rx="1" fill={ink} />
-				<rect x="0" y="4" width="16" height="3" rx="1.5" fill={ink} />
-				<rect x="0" y="8.5" width="16" height="3.5" rx="1.75" fill={ink} />
-			</svg>
-		);
-	}
 	return (
 		<i aria-hidden className="inline-block size-2.5 rounded-[2px]" style={{ background: ink }} />
 	);
@@ -69,7 +66,7 @@ function LegendGlyph({ mark = "swatch", color }: Readonly<{ mark?: LegendMark; c
 function LegendRow({ items }: Readonly<{ items: readonly Legend[] }>) {
 	if (items.length === 0) return null;
 	return (
-		<ul className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 px-4 pb-1 text-[12.5px] max-md:px-3">
+		<ul className="flex flex-wrap gap-x-4 gap-y-1 px-4 pb-1 text-[13px] max-md:px-3">
 			{items.map((item) => (
 				<li key={item.name} className="inline-flex items-center gap-1.5">
 					<LegendGlyph mark={item.mark} color={item.color} />
@@ -106,11 +103,16 @@ export function InsightPanel({
 		"[@media(hover:hover)]:group-[:not(:hover,:focus-within)]/panel:opacity-0 transition-opacity";
 	return (
 		<section className="group/panel bg-card text-card-foreground min-w-0 rounded-lg border">
-			<div className="flex min-h-11 items-center gap-3 px-4 pt-3 pb-1 font-semibold max-md:min-h-10 max-md:px-3">
-				<h2 className="min-w-0 flex-1 text-sm font-semibold">{title}</h2>
-				<div className="ml-auto flex shrink-0 items-center gap-3.5 text-[13px] font-normal whitespace-nowrap">
+			<div className="flex min-h-11 items-center gap-3 px-4 pt-3 pb-1 font-semibold max-md:min-h-10 max-md:flex-wrap max-md:gap-y-1.5 max-md:px-3">
+				<h2 className="min-w-0 flex-1 text-sm font-semibold max-md:min-w-36">{title}</h2>
+				<div className="ml-auto flex shrink-0 items-center gap-3.5 text-[13px] font-normal whitespace-nowrap max-md:min-w-0 max-md:shrink">
 					{controls && (
-						<div className={cn("flex items-center gap-3.5", !alwaysShowControls && fade)}>
+						<div
+							className={cn(
+								"flex min-w-0 items-center gap-3.5 max-md:flex-wrap max-md:justify-end max-md:gap-y-1.5",
+								!alwaysShowControls && fade,
+							)}
+						>
 							{controls}
 						</div>
 					)}

@@ -1,18 +1,18 @@
 import { DAY_MS } from "../time";
 
 export const LEAD_LABELS = [
-	"Under 2 dager",
-	"2 til 6 dager",
-	"1 til 2 uker",
-	"Over 2 uker",
-	"Ukjent tidspunkt",
+	"Siste 2 dager",
+	"2 til 6 dager før",
+	"1 til 2 uker før",
+	"Mer enn 2 uker før",
+	"Vet ikke når",
 ] as const;
 export const GOT_SEAT_LABELS = [
-	"Meldte seg på og fikk plass",
-	"Fikk plass fra ventelisten mer enn 2 døgn før",
-	"Fikk plass fra ventelisten siste 2 døgn",
+	"Fikk plass med en gang",
+	"Fra ventelisten, mer enn 2 dager før",
+	"Fra ventelisten, siste 2 dager",
 ] as const;
-export const REMINDER_LABELS = ["Påminnelse sendt", "Ingen påminnelse sendt"] as const;
+export const REMINDER_LABELS = ["Fikk påminnelse", "Fikk ikke påminnelse"] as const;
 
 const UNKNOWN_LEAD = LEAD_LABELS.length - 1;
 

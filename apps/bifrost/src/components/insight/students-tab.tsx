@@ -25,6 +25,7 @@ import {
 } from "./format";
 import { scopeCode, trendColumns, useInsight } from "./insight-context";
 import { InsightTable } from "./insight-panel";
+import { ProgramReachPanel } from "./program-reach";
 import { useSeasonFilter } from "./season-filter";
 import { TipMuted, useTip } from "./tooltip";
 import { TrendPanel, TrendSvg, TrendTable, trendLegend } from "./trend-chart";
@@ -163,7 +164,7 @@ function participationTrends(
 			},
 			{
 				key: "returning",
-				name: "Kommet før",
+				name: "Har vært med før",
 				color: INSIGHT_LIGHT_COLOR,
 				values: columns.map((column) => {
 					const entry = byCode.get(column.code);
@@ -258,7 +259,7 @@ type ShareMeasure = {
 };
 const reachMeasure: ShareMeasure = {
 	verb: "meldte seg på",
-	baseLabel: "Registrert i Bifrost",
+	baseLabel: "Studenter med profil",
 	countLabel: "Påmeldt",
 	count: (entry) => entry.registered,
 	base: (entry) => entry.population,
@@ -320,7 +321,7 @@ function shareBreakdown(
 								<div>
 									{count} av {base} studenter {measure.verb}
 								</div>
-								<TipMuted>Av studenter registrert i Bifrost</TipMuted>
+								<TipMuted>Av studenter med profil hos oss</TipMuted>
 							</div>
 						}
 					>
@@ -398,7 +399,7 @@ function earlierPrikkBreakdown(earlierPrikk: StudentData["prikker"]["earlier"]):
 	] as const;
 	return {
 		key: "prikkFor",
-		title: "Fikk prikk før",
+		title: "Har de fått prikk før?",
 		body: (
 			<Rows>
 				{rows.map(([label, count]) => (
@@ -468,7 +469,7 @@ function buildChannelBreakdown(
 	if (channelLabels.length === 0) return null;
 	return {
 		key: "kanal",
-		title: "Hvor fikk de som svarte, vite om arrangementet?",
+		title: "Hvor hørte de om arrangementet?",
 		legend: [
 			{ name: nowName, color: PRIMARY_SERIES_COLOR },
 			{ name: beforeName, color: INSIGHT_LIGHT_COLOR },
@@ -555,7 +556,7 @@ function buildSatisfactionBreakdown(
 	if (productSatisfaction.length === 0) return null;
 	return {
 		key: "fornoydhetProdukt",
-		title: "Fornøydhet per produkt, 1 til 5",
+		title: "Hvilke arrangementer er de mest fornøyd med, fra 1 til 5?",
 		body: (
 			<Rows>
 				{productSatisfaction.map((row) => (
@@ -614,8 +615,9 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 	const hasSatisfaction = satisfaction.series[0]?.values.some((value) => value !== null);
 
 	const reachScope = scope !== "all" && sameSemester(scope, open);
-	const kull = params.get("kull");
 	const cohortRows = groupReachRows(data.reach, "cohort", reachMeasure, null);
+	const chosenKull = params.get("kull");
+	const kull = chosenKull !== null && cohortRows.has(chosenKull) ? chosenKull : null;
 	const kullSelect = (
 		<FilterSelect
 			label="Kull"
@@ -636,7 +638,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 	const satisfactionBreakdown: Breakdown | null = hasSatisfaction
 		? {
 				key: "fornoydhet",
-				title: "Fornøydhet per semester, 1 til 5",
+				title: "Hvor fornøyde er studentene, fra 1 til 5?",
 				legend: [
 					...trendLegend(satisfaction, { season }),
 					...DIST_SHADES.map((color, index) => ({
@@ -694,24 +696,16 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 	const items = [
 		...(reachScope
 			? [
-					shareBreakdown("kull", "Andel av kullet som meldte seg på", reachMeasure, cohortRows),
-					shareBreakdown(
-						"program",
-						"Andel av studieprogrammet som meldte seg på",
-						reachMeasure,
-						groupReachRows(data.reach, "program", reachMeasure, kull),
-						kullSelect,
-						kull !== null,
-					),
+					shareBreakdown("kull", "Hvilke kull når vi?", reachMeasure, cohortRows),
 					shareBreakdown(
 						"kullPrikk",
-						"Andel av påmeldte per kull som fikk prikk",
+						"Hvilke kull får prikk?",
 						prikkMeasure,
 						groupReachRows(data.reach, "cohort", prikkMeasure, null),
 					),
 					shareBreakdown(
 						"programPrikk",
-						"Andel av påmeldte per studieprogram som fikk prikk",
+						"Hvilke studieprogram får prikk?",
 						prikkMeasure,
 						groupReachRows(data.reach, "program", prikkMeasure, kull),
 						kullSelect,
@@ -727,9 +721,9 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 
 	return (
 		<>
-			<div className="grid gap-4 md:grid-cols-2">
+			<div className="grid gap-4 lg:grid-cols-2">
 				<TrendPanel
-					title="Studenter påmeldt minst én gang per semester"
+					title="Hvor mange har meldt seg på noe?"
 					kind="bar"
 					data={distinct}
 					max={niceCeiling(
@@ -748,7 +742,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 					{...seasonFilter}
 				/>
 				<TrendPanel
-					title="Første gang eller kommet før per semester"
+					title="Hvor mange er med for første gang?"
 					kind="bar"
 					stacked
 					data={arrivals}
@@ -767,7 +761,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 					lastYearLabel="Samme dato i fjor"
 				/>
 				<TrendPanel
-					title="Andel som meldte seg på mer enn ett arrangement"
+					title="Hvor mange melder seg på flere arrangementer?"
 					data={repeat}
 					min={0}
 					max={percentCeiling(repeat.series[0]?.values ?? [])}
@@ -778,7 +772,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 					lastYearLabel="Samme dato i fjor"
 				/>
 				<TrendPanel
-					title="Prikker per semester"
+					title="Hvor mange prikker har vi gitt?"
 					kind="bar"
 					data={prikkTrend}
 					max={niceCeiling(
@@ -791,7 +785,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 					half
 				/>
 				<TrendPanel
-					title="Andel påmeldte som fikk prikk"
+					title="Hvor stor del av de påmeldte fikk prikk?"
 					data={prikkShare}
 					min={0}
 					max={percentCeiling(prikkShare.series[0]?.values ?? [])}
@@ -801,7 +795,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 					half
 				/>
 				<TrendPanel
-					title="Kunne tenkt seg å jobbe der per semester"
+					title="Kunne studentene tenkt seg å jobbe i bedriften?"
 					data={wantToWork}
 					min={0}
 					max={100}
@@ -812,6 +806,12 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 					lastYearLabel="Samme dato i fjor"
 				/>
 			</div>
+			<ProgramReachPanel
+				reach={data.reach}
+				cohort={kull}
+				semester={semesterName(open).toLowerCase()}
+				controls={kullSelect}
+			/>
 			<Breakdowns items={items} by={params.get("by")} onBy={(by) => params.update({ by })} />
 		</>
 	);

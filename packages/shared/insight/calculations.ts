@@ -42,19 +42,33 @@ export type BarRow = {
 	value: number | null;
 	seats: number | null;
 	events: number;
-	cancelled?: number | null;
+};
+
+export type AttendanceRow = {
+	label: string;
+	seats: number;
+	attended: number;
+	cancelled?: number;
+	events: number;
+};
+
+export type DemandRow = {
+	label: string;
+	seats: number;
+	wanted: number;
+	events: number;
 };
 
 export const OUTCOME_LABELS = [
-	"Oppmøtt",
-	"Møtt sent",
-	"Ikke møtt",
+	"Kom",
+	"Kom for sent",
+	"Kom ikke",
 	"Meldte seg av siste døgn",
 ] as const;
-export const OFFER_LABELS = ["Takket ja", "Utløpt", "Avslått"] as const;
+export const OFFER_LABELS = ["Takket ja", "Svarte ikke", "Takket nei"] as const;
 export const WEEK_LABELS = ["Uke 1 til 5", "Uke 6 til 10", "Uke 11 til 14", "Uke 15 og senere"];
 export const SIZE_LABELS = ["Opptil 40 plasser", "41 til 70 plasser", "Over 70 plasser"];
-export const COMPANY_KIND_LABELS = ["Har hatt arrangement før", "Første arrangement"];
+export const COMPANY_KIND_LABELS = ["Har vært her før", "Første gang"];
 export const UNKNOWN_FOOD = "Ukjent mat";
 
 export function ratio(part: number, whole: number) {
@@ -112,11 +126,10 @@ export function isEligible(event: InsightEvent) {
 export function getAttendance(events: readonly InsightEvent[]) {
 	const eligible = events.filter(isEligible);
 	const seats = sum(eligible, (event) => event.registered);
+	const attended = sum(eligible, (event) => event.showedUp);
 	return {
-		rate: ratio(
-			sum(eligible, (event) => event.showedUp),
-			seats,
-		),
+		rate: ratio(attended, seats),
+		attended,
 		eligible: eligible.length,
 		held: events.length,
 		seats,
@@ -129,6 +142,7 @@ export function getDemand(events: readonly InsightEvent[]) {
 	const wanted = registered + sum(events, (event) => event.waitlist + event.pending);
 	return {
 		demand: ratio(wanted, seats),
+		wanted,
 		fill: ratio(registered, seats),
 		seats,
 		events: events.length,
@@ -172,12 +186,12 @@ export function lastYearValue<T>(
 	};
 }
 
-function poolBarRows(
+function poolRows<T>(
 	events: readonly InsightEvent[],
 	labels: readonly string[],
 	bucketIndex: (event: InsightEvent) => number | null,
-	measure: (events: InsightEvent[]) => { value: number | null; seats: number | null },
-): BarRow[] {
+	measure: (events: InsightEvent[]) => T,
+) {
 	return labels.flatMap((label, index) => {
 		const group = events.filter((event) => bucketIndex(event) === index);
 		if (group.length === 0) return [];
@@ -186,28 +200,29 @@ function poolBarRows(
 }
 
 function attendanceMeasure(group: InsightEvent[]) {
-	const { rate, seats } = getAttendance(group);
-	return { value: rate, seats };
+	const { attended, seats } = getAttendance(group);
+	return { attended, seats };
 }
 
 function demandMeasure(group: InsightEvent[]) {
-	return { value: getDemand(group).demand, seats: null };
+	const { wanted, seats } = getDemand(group);
+	return { wanted, seats };
 }
 
 export function attendanceByEventBucket(
 	events: readonly InsightEvent[],
 	labels: readonly string[],
 	bucketIndex: (event: InsightEvent) => number | null,
-) {
-	return poolBarRows(events.filter(isEligible), labels, bucketIndex, attendanceMeasure);
+): AttendanceRow[] {
+	return poolRows(events.filter(isEligible), labels, bucketIndex, attendanceMeasure);
 }
 
 export function demandByEventBucket(
 	events: readonly InsightEvent[],
 	labels: readonly string[],
 	bucketIndex: (event: InsightEvent) => number | null,
-) {
-	return poolBarRows(events, labels, bucketIndex, demandMeasure);
+): DemandRow[] {
+	return poolRows(events, labels, bucketIndex, demandMeasure);
 }
 
 export function productBuckets(events: readonly InsightEvent[]) {
@@ -244,14 +259,14 @@ export function seatBars(
 	events: readonly InsightEvent[],
 	field: "lead" | "gotSeat",
 	labels: readonly string[],
-): BarRow[] {
+): AttendanceRow[] {
 	const eligible = events.filter(isEligible);
 	return labels.flatMap((label, index) => {
 		const rows = eligible.filter((event) => (event[field][index * 2] ?? 0) > 0);
 		const seats = sum(rows, (event) => event[field][index * 2] ?? 0);
 		if (seats === 0) return [];
 		const attended = sum(rows, (event) => event[field][index * 2 + 1] ?? 0);
-		return [{ label, value: ratio(attended, seats), seats, events: rows.length }];
+		return [{ label, seats, attended, events: rows.length }];
 	});
 }
 
@@ -263,7 +278,7 @@ export function gotSeatBars(events: readonly InsightEvent[]) {
 	return seatBars(events, "gotSeat", GOT_SEAT_LABELS);
 }
 
-export function reminderBars(events: readonly InsightEvent[]): BarRow[] {
+export function reminderBars(events: readonly InsightEvent[]): AttendanceRow[] {
 	const eligible = events.filter((event) => isEligible(event) && event.reminder);
 	return REMINDER_LABELS.flatMap((label, group) => {
 		const rows = eligible.filter((event) => event.reminder?.group === group);
@@ -271,15 +286,7 @@ export function reminderBars(events: readonly InsightEvent[]): BarRow[] {
 		if (held === 0) return [];
 		const kept = sum(rows, (event) => event.reminder?.kept ?? 0);
 		const attended = sum(rows, (event) => event.reminder?.attended ?? 0);
-		return [
-			{
-				label,
-				value: ratio(attended, kept),
-				cancelled: ratio(held - kept, held),
-				seats: held,
-				events: rows.length,
-			},
-		];
+		return [{ label, seats: held, attended, cancelled: held - kept, events: rows.length }];
 	});
 }
 
