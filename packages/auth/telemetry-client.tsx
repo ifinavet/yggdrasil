@@ -5,7 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import posthog from "posthog-js";
 import { usePostHog } from "posthog-js/react";
 import { useEffect, useState } from "react";
-import { useAuth, useUser } from "./client";
+import { useAuth } from "./client";
 import { isLocalDevelopment } from "./local";
 import {
 	type IsPrivateUrl,
@@ -62,7 +62,6 @@ export function PostHogPageView({ site }: Readonly<{ site: string }>): null {
 	const posthog = usePostHog();
 
 	const { isLoaded, isSignedIn, userId } = useAuth();
-	const { user } = useUser();
 
 	useEffect(() => {
 		if (isLocalDevelopment || !pathname || !posthog) return;
@@ -77,18 +76,14 @@ export function PostHogPageView({ site }: Readonly<{ site: string }>): null {
 
 	useEffect(() => {
 		if (isLocalDevelopment || !isLoaded) return;
-		if (isSignedIn && userId && user && posthog.get_distinct_id() !== userId) {
-			posthog.identify(userId, {
-				email: user.primaryEmailAddress?.emailAddress,
-				username: user.username,
-				site,
-			});
+		if (isSignedIn && userId && posthog.get_distinct_id() !== userId) {
+			posthog.identify(userId, { site });
 		}
 
 		if (isSignedIn === false && posthog._isIdentified()) {
 			posthog.reset();
 		}
-	}, [posthog, user, isLoaded, isSignedIn, userId, site]);
+	}, [posthog, isLoaded, isSignedIn, userId, site]);
 
 	return null;
 }

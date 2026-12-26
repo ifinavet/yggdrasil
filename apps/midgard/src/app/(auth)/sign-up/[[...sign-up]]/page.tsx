@@ -54,7 +54,6 @@ type PendingStudent = {
 
 type PendingSignUp = {
 	student: PendingStudent;
-	email: string;
 };
 
 const AUTHENTICATION_TIMEOUT_MS = 15 * 1000;
@@ -135,11 +134,9 @@ function ClerkSignUpPage() {
 				setPendingSignUp(null);
 
 				postHog.capture("midgard-student-sign-up", {
-					email: pendingSignUp.email,
 					studyProgram: pendingSignUp.student.studyProgram,
 					degree: pendingSignUp.student.degree,
 					year: pendingSignUp.student.year,
-					name: pendingSignUp.student.name,
 				});
 
 				router.push(postSignUpPath());
@@ -215,7 +212,6 @@ function ClerkSignUpPage() {
 			// Store the profile before activating the session. Once signed in, the page redirects
 			// away unless a sign-up is pending, and the student profile would never be created.
 			setPendingSignUp({
-				email: signUpFormValues.email,
 				student: {
 					externalId: signUpAttempt.createdUserId,
 					studyProgram: signUpFormValues.studyProgram,
