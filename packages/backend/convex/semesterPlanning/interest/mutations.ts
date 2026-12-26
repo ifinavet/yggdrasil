@@ -5,6 +5,7 @@ import { internal } from "../../_generated/api";
 import { internalMutation, internalQuery, mutation } from "../../_generated/server";
 import { isLocalDevelopment } from "../../auth/local";
 import { transactionalEmail } from "../../lib/transactionalEmail";
+import { parseOrThrow } from "../../lib/validators";
 import { rateLimiter } from "../rateLimits";
 
 /**
@@ -27,13 +28,10 @@ export const register = mutation({
 		// Answer a filled-in honeypot like a success, so bots learn nothing.
 		if (website?.trim()) return null;
 
-		const parsed = companyInterestSchema.safeParse(answers);
-		if (!parsed.success) {
-			throw new ConvexError(parsed.error.issues[0]?.message ?? "Skjemaet er ikke gyldig.");
-		}
+		const interest = parseOrThrow(companyInterestSchema, answers, "Skjemaet er ikke gyldig.");
 
 		const perEmail = await rateLimiter.limit(ctx, "registerInterest", {
-			key: parsed.data.email.toLowerCase(),
+			key: interest.email.toLowerCase(),
 		});
 		const overall = await rateLimiter.limit(ctx, "registerInterestGlobal");
 		if (!perEmail.ok || !overall.ok) {
@@ -42,19 +40,19 @@ export const register = mutation({
 			);
 		}
 
-		await ctx.db.insert("companyInterestHistory", { companyName: parsed.data.companyName });
-		const email = parsed.data.email.toLowerCase();
+		await ctx.db.insert("companyInterestHistory", { companyName: interest.companyName });
+		const email = interest.email.toLowerCase();
 		const existing = await ctx.db
 			.query("companyInterest")
 			.withIndex("by_email", (q) => q.eq("email", email))
 			.first();
-		if (existing) await ctx.db.patch(existing._id, { companyName: parsed.data.companyName });
-		else await ctx.db.insert("companyInterest", { companyName: parsed.data.companyName, email });
+		if (existing) await ctx.db.patch(existing._id, { companyName: interest.companyName });
+		else await ctx.db.insert("companyInterest", { companyName: interest.companyName, email });
 
 		await ctx.scheduler.runAfter(
 			0,
 			internal.semesterPlanning.interest.emails.sendInterestEmail,
-			parsed.data,
+			interest,
 		);
 		return null;
 	},

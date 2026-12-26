@@ -14,6 +14,7 @@ import {
 	requireRole,
 	userHasRole,
 } from "../auth/accessRights";
+import { parseOrThrow } from "../lib/validators";
 import { requireBoardGroupAccess } from "../semesterPlanning/access";
 import { internalForUser } from "../users/organization/helper";
 import { accountForEmail, accountForUser } from "./accounts";
@@ -100,27 +101,30 @@ export async function validateAdmissionOffer(
 	const group = groupId ? await ctx.db.get(groupId) : undefined;
 	if (groupId && !group) throw new ConvexError("Den valgte arbeidsgruppen finnes ikke lenger.");
 	const schema = onboardingSchema(workspaceDomain());
-	const parsed = schema.extend({ group: schema.shape.group.optional() }).safeParse({
-		firstName: user.firstName,
-		lastName: user.lastName,
-		uioEmail: normalizeEmail(user.email),
-		workspaceEmail,
-		group: group?.name,
-	});
-	if (!parsed.success) throw new ConvexError(parsed.error.issues[0]?.message ?? "Ugyldig tilbud.");
+	const details = parseOrThrow(
+		schema.extend({ group: schema.shape.group.optional() }),
+		{
+			firstName: user.firstName,
+			lastName: user.lastName,
+			uioEmail: normalizeEmail(user.email),
+			workspaceEmail,
+			group: group?.name,
+		},
+		"Ugyldig tilbud.",
+	);
 	if (!(await userHasRole(ctx, approvedBy, adminRoles)))
 		throw new ConvexError("Administratorgodkjenningen er ikke lenger gyldig.");
-	if (parsed.data.group) await requireBoardGroupAccess(ctx, approvedBy, [parsed.data.group]);
-	const emails = [parsed.data.workspaceEmail, parsed.data.uioEmail];
+	if (details.group) await requireBoardGroupAccess(ctx, approvedBy, [details.group]);
+	const emails = [details.workspaceEmail, details.uioEmail];
 	const previous = await refuseDuplicates(ctx, emails);
 	const users = await usersWithEmail(ctx, emails);
 	if (
 		users.some((user) => user._id !== userId) ||
 		(previous?.userId && previous.userId !== userId) ||
-		(previous?.uioEmail && previous.uioEmail !== parsed.data.uioEmail)
+		(previous?.uioEmail && previous.uioEmail !== details.uioEmail)
 	)
 		throw new ConvexError("Adressen tilhører en annen bruker. Velg en annen Navet-adresse.");
-	return parsed.data;
+	return details;
 }
 
 export async function startAcceptedAdmissionOnboarding(
@@ -165,10 +169,8 @@ export const startOnboarding = mutation({
 	},
 	handler: async (ctx, args) => {
 		const caller = await requireRole(ctx, adminRoles);
-		const parsed = onboardingSchema(workspaceDomain()).safeParse(args);
-		if (!parsed.success)
-			throw new ConvexError(parsed.error.issues[0]?.message ?? "Ugyldig skjema.");
-		return startOnboardingForCaller(ctx, caller, parsed.data);
+		const input = parseOrThrow(onboardingSchema(workspaceDomain()), args, "Ugyldig skjema.");
+		return startOnboardingForCaller(ctx, caller, input);
 	},
 });
 
@@ -180,10 +182,7 @@ export const addUioEmail = mutation({
 	args: { internalId: v.id("internals"), uioEmail: v.string() },
 	handler: async (ctx, args) => {
 		await requireRole(ctx, adminRoles);
-		const parsed = uioEmailSchema.safeParse(args.uioEmail);
-		if (!parsed.success)
-			throw new ConvexError(parsed.error.issues[0]?.message ?? "Ugyldig adresse.");
-		const uioEmail = parsed.data;
+		const uioEmail = parseOrThrow(uioEmailSchema, args.uioEmail, "Ugyldig adresse.");
 
 		const internalMember = await ctx.db.get(args.internalId);
 		if (!internalMember) throw new ConvexError("Fant ikke det interne medlemmet.");

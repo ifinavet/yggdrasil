@@ -17,6 +17,7 @@ import { validEmailToken } from "../../lib/emailConfirmation";
 import { huginOrigin } from "../../lib/origins";
 import { hashLinkToken } from "../../lib/tokens";
 import { trackedEmail } from "../../lib/trackedEmail";
+import { parseOrThrow } from "../../lib/validators";
 import { findProduct } from "../../products/helpers";
 import { internalForUser } from "../../users/organization/helper";
 import { getOrganizerEmails, getOrganizers } from "../queries";
@@ -169,19 +170,21 @@ export async function parseAnswers(
 	event: Doc<"events">,
 	answers: Doc<"eventPlanning">["answers"],
 ) {
-	const parsed = planningFormSchema(await capacityLimit(ctx, planning)).safeParse(answers);
-	if (!parsed.success)
-		throw new ConvexError(parsed.error.issues[0]?.message ?? "Kontroller opplysningene.");
+	const parsed = parseOrThrow(
+		planningFormSchema(await capacityLimit(ctx, planning)),
+		answers,
+		"Kontroller opplysningene.",
+	);
 	try {
-		osloDateTimeToEpoch(osloToday(event.eventStart), parsed.data.startTime);
+		osloDateTimeToEpoch(osloToday(event.eventStart), parsed.startTime);
 	} catch {
 		throw new ConvexError("Velg et klokkeslett som finnes på arrangementsdatoen.");
 	}
 	return {
-		...parsed.data,
-		requestedProductId: parsed.data.requestedProductId as Id<"products"> | undefined,
-		ageRestriction: AGE_BY_ALCOHOL[parsed.data.alcohol],
-		description: sanitizeRichText(parsed.data.description),
+		...parsed,
+		requestedProductId: parsed.requestedProductId as Id<"products"> | undefined,
+		ageRestriction: AGE_BY_ALCOHOL[parsed.alcohol],
+		description: sanitizeRichText(parsed.description),
 	};
 }
 export function envelopeFingerprint(envelope: Doc<"eventPlanningEmails">["envelope"]) {
