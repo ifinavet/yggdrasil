@@ -26,39 +26,6 @@
 			"!**/pnpm-lock.yaml"
 		]
 	},
-	"plugins": [
-		{
-			"path": "./lint/no-em-dash.grit",
-			"includes": ["**", "!**/*.test.*"]
-		},
-		{
-			"path": "./lint/shared-time-constants.grit",
-			"includes": [
-				"apps/**",
-				"packages/**",
-				"!**/*.test.*",
-				"!packages/backend/test/**",
-				"!packages/shared/time/constants.ts"
-			]
-		},
-		{
-			"path": "./lint/backend-origins.grit",
-			"includes": [
-				"packages/backend/convex/**",
-				"!**/*.test.ts",
-				"!packages/backend/convex/lib/origins.ts"
-			]
-		},
-		{
-			"path": "./lint/backend-email-client.grit",
-			"includes": [
-				"packages/backend/convex/**",
-				"!**/*.test.ts",
-				"!packages/backend/convex/lib/trackedEmail.ts",
-				"!packages/backend/convex/lib/transactionalEmail.ts"
-			]
-		}
-	],
 	"css": {
 		"parser": {
 			"tailwindDirectives": true

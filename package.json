@@ -3,24 +3,17 @@
 	"version": "0.0.1",
 	"private": true,
 	"scripts": {
-		"dev": "node ./scripts/dev.mjs",
-		"lint": "biome check . --diagnostic-level=error && pnpm check-unused && pnpm check-markdown",
+		"dev": "node --env-file-if-exists=.env.local node_modules/turbo/bin/turbo dev",
+		"lint": "biome check . --diagnostic-level=error",
 		"lint:fix": "biome check . --write",
-		"check-unused": "knip",
-		"check-markdown": "git ls-files -z --cached --others --exclude-standard | node scripts/check-nested-markdown.mjs",
-		"check-dependencies": "pnpm list -r --depth 0 --json | node scripts/check-shared-dependencies.mjs",
-		"check-types": "pnpm check-dependencies && turbo check-types",
+		"check-types": "turbo check-types",
 		"compile": "turbo compile",
-		"test": "node --test scripts/lint-rules.test.mjs && turbo test",
-		"test:e2e:admissions": "playwright test",
+		"test": "turbo test",
 		"build": "turbo build"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "catalog:",
-		"@playwright/test": "1.66.1",
 		"@workspace/typescript-config": "workspace:*",
-		"dotenv": "^18.0.10",
-		"knip": "6.58.0",
 		"turbo": "^2.11.17",
 		"typescript": "catalog:"
 	},

@@ -80,9 +80,11 @@ NEXT_PUBLIC_CONVEX_URL=http://127.0.0.1:3210
 
 Leave `APP_ENV` unset to run the normal app with configured external services. Restart after changing the flag.
 
-`pnpm dev` sets `APP_ENV=local` on the isolated local deployment before starting. To do it manually:
+Create the isolated local deployment and set `APP_ENV` on it once, before the first `pnpm dev`:
 
 ```bash
+export CONVEX_AGENT_MODE=anonymous
+pnpm --dir packages/backend exec convex init
 pnpm --dir packages/backend exec convex env set APP_ENV local
 ```
 
@@ -90,7 +92,7 @@ pnpm --dir packages/backend exec convex env set APP_ENV local
 
 Clerk development instances use publishable keys that are safe to commit, so a Clerk dev instance can replace the local auth mocks entirely: remove `APP_ENV=local` from `.env.local` and uncomment the `CLERK_*` variables. The apps will sign in for real while the local `convex dev` backend validates JWTs against `CLERK_FRONTEND_API_URL`.
 
-`pnpm dev` removes `APP_ENV` and syncs `CLERK_FRONTEND_API_URL` to the deployment when the variable is set in `.env.local`. To do it manually:
+Remove `APP_ENV` from the deployment and set `CLERK_FRONTEND_API_URL` on it:
 
 ```bash
 pnpm --dir packages/backend exec convex env remove APP_ENV
@@ -110,10 +112,10 @@ This starts the local backend, Midgard at `http://localhost:3000`, Bifrost at `h
 Every pull request runs [these four commands](.github/workflows/ci.yml), which you can also run locally:
 
 ```bash
-pnpm lint          # biome (pnpm lint:fix writes the fixes), then unused code and nested Markdown
-pnpm check-types   # shared dependency versions, then tsc --noEmit in every package
+pnpm lint          # biome (pnpm lint:fix writes the fixes)
+pnpm check-types   # tsc --noEmit in every package
 pnpm compile       # next build in compile mode, no backend needed
-pnpm test          # the project lint rules, then vitest per package
+pnpm test          # vitest per package
 ```
 
 CI also checks that the email preview server renders a template and that the production deploy workflow never
