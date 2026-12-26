@@ -1,7 +1,7 @@
 import { ACCESS_RIGHTS } from "@workspace/shared/constants";
 import z from "zod/v4";
 
-export const formSchema = z.object({
+export const boardMemberSchema = z.object({
 	internalId: z.string(),
 	userId: z.string(),
 	role: z.string().min(2).max(100),
@@ -10,4 +10,4 @@ export const formSchema = z.object({
 	accessRole: z.enum(ACCESS_RIGHTS).optional(),
 });
 
-export type boardMemberSchema = z.infer<typeof formSchema>;
+export type BoardMemberFormValues = z.infer<typeof boardMemberSchema>;

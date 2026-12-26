@@ -9,7 +9,7 @@ import {
 } from "@workspace/ui/components//table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
 
-export default function RegistrationsLoading() {
+export default function EventLoading() {
 	return (
 		<Tabs defaultValue="registered">
 			<TabsList>
