@@ -110,7 +110,7 @@ This starts the local backend, Midgard at `http://localhost:3000`, Bifrost at `h
 Every pull request runs [these four commands](.github/workflows/ci.yml), which you can also run locally:
 
 ```bash
-pnpm lint          # biome (pnpm lint:fix writes the fixes), then knip for unused code and dependencies
+pnpm lint          # biome (pnpm lint:fix writes the fixes), then unused code and nested Markdown
 pnpm check-types   # shared dependency versions, then tsc --noEmit in every package
 pnpm compile       # next build in compile mode, no backend needed
 pnpm test          # the project lint rules, then vitest per package
