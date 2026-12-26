@@ -5,6 +5,7 @@ import {
 	attendanceOutcomes,
 	type CompanyFeedback,
 	type CompanySales,
+	countDeclines,
 	countStudents,
 	earlierPrikkSplit,
 	FIRST_INSIGHT_START,
@@ -29,6 +30,7 @@ import {
 	eventSemesterRange,
 	getEventSemester,
 	hourStart,
+	SEMESTER_BY_TERM,
 	TERM_BY_SEMESTER,
 } from "@workspace/shared/time";
 import { v } from "convex/values";
@@ -47,6 +49,7 @@ const MAX_EVENTS = 1000;
 const MAX_REPORTS = 1000;
 const MAX_APPLICATIONS = 400;
 const MAX_OFFERS = 20;
+const MAX_DECLINED_OFFERS = 500;
 const MAX_ORDERS = 500;
 const MAX_INVOICES = 300;
 const MAX_LISTINGS = 1000;
@@ -852,7 +855,7 @@ export const revenue = query({
 	handler: async (ctx, { now: requested }) => {
 		await requireRole(ctx, internalRoles);
 		const now = hourStart(requested);
-		const [allEvents, listings, budget, invoiced] = await Promise.all([
+		const [allEvents, listings, budget, invoiced, declines] = await Promise.all([
 			ctx.db
 				.query("events")
 				.withIndex("by_eventStart", (q) =>
@@ -863,6 +866,7 @@ export const revenue = query({
 			publishedListingsSince(ctx, now),
 			budgetFor(ctx, nextSemester(getEventSemester(now))),
 			invoicedIn(ctx, getEventSemester(now), now),
+			declinesBySemester(ctx),
 		]);
 		const events = allEvents.filter((event) => event.published);
 		const companies = await companyInfo(ctx, [
@@ -887,9 +891,39 @@ export const revenue = query({
 				},
 			];
 		});
-		return { rows, budget, invoiced };
+		return { rows, budget, invoiced, declines };
 	},
 });
+
+async function declinesBySemester(ctx: QueryCtx) {
+	const offers = await ctx.db
+		.query("companyApplicationOffers")
+		.withIndex("by_status_and_respondedAt", (q) => q.eq("status", "declined"))
+		.order("desc")
+		.take(MAX_DECLINED_OFFERS);
+	const applications = await Promise.all(offers.map((offer) => ctx.db.get(offer.applicationId)));
+	const semesterIds = [
+		...new Set(applications.flatMap((application) => application?.semesterId ?? [])),
+	];
+	const semesters = new Map(
+		await Promise.all(semesterIds.map(async (id) => [id, await ctx.db.get(id)] as const)),
+	);
+	return countDeclines(
+		offers.flatMap((offer, index) => {
+			const application = applications[index];
+			const semester = application && semesters.get(application.semesterId);
+			if (!semester) return [];
+			return [
+				{
+					code: semesterCode({ semester: SEMESTER_BY_TERM[semester.term], year: semester.year }),
+					orgNumber: application.orgNumber,
+					at: offer.respondedAt ?? offer.sentAt,
+					reason: offer.declineReason ?? null,
+				},
+			];
+		}),
+	);
+}
 
 async function invoicedIn(
 	ctx: QueryCtx,
