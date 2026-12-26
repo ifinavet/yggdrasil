@@ -1,3 +1,4 @@
+import { UNDO_WINDOW_MS } from "@workspace/shared/constants";
 import { Toaster } from "@workspace/ui/components/sonner";
 import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { ConvexError } from "convex/values";
@@ -7,7 +8,13 @@ import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const undo = vi.fn(async (_args: { deletionId: string }): Promise<unknown> => null);
-const remove = vi.fn(async (): Promise<{ deletionId: string } | null> => ({ deletionId: "d1" }));
+const receipt = (clockOffset = 0) => ({
+	deletionId: "d1",
+	undoUntil: Date.now() + UNDO_WINDOW_MS + clockOffset,
+});
+const remove = vi.fn(async (): Promise<ReturnType<typeof receipt> | null> => receipt());
+
+const after = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function DeletePage() {
 	const undoableDelete = useUndoableDelete(undo);
@@ -38,7 +45,7 @@ describe("undoable delete", () => {
 		);
 		vi.useFakeTimers();
 		undo.mockReset().mockResolvedValue(null);
-		remove.mockReset().mockResolvedValue({ deletionId: "d1" });
+		remove.mockReset().mockImplementation(async () => receipt());
 		container = document.body.appendChild(document.createElement("div"));
 		root = createRoot(container);
 		act(() => root.render(<App page="delete" />));
@@ -139,15 +146,46 @@ describe("undoable delete", () => {
 		expect(toastList()?.textContent).toContain("Gjenopprettet");
 	});
 
-	it("counts from when the deletion was asked for, not from a slow answer", async () => {
+	it("counts from when the server deleted, not from a slow answer", async () => {
 		remove.mockImplementation(async () => {
-			await new Promise((resolve) => setTimeout(resolve, 4000));
-			return { deletionId: "d1" };
+			const deleted = receipt();
+			await after(4000);
+			return deleted;
 		});
 		await click("Slett");
 		await wait(4000);
 
 		expect(toastList()?.textContent).toContain("6");
+	});
+
+	it("can still be undone when a slow request is answered after ten seconds", async () => {
+		remove.mockImplementation(async () => {
+			await after(8000);
+			const deleted = receipt();
+			await after(3000);
+			return deleted;
+		});
+		await click("Slett");
+		await wait(11_000);
+
+		expect(toastList()?.textContent).toContain("7");
+		await click("Angre");
+		expect(undo).toHaveBeenCalledExactlyOnceWith({ deletionId: "d1" });
+	});
+
+	it.each([
+		{ clock: "ahead of", offset: -3_600_000, left: "6" },
+		{ clock: "behind", offset: 3_600_000, left: "10" },
+	])("keeps a sensible deadline when the browser clock is $clock the server", async (skew) => {
+		remove.mockImplementation(async () => {
+			const deleted = receipt(skew.offset);
+			await after(4000);
+			return deleted;
+		});
+		await click("Slett");
+		await wait(4000);
+
+		expect(toastList()?.textContent).toContain(skew.left);
 	});
 
 	it("offers nothing when there was nothing to delete", async () => {
