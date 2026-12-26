@@ -1,4 +1,5 @@
 import type { Id } from "@workspace/backend/convex/dataModel";
+import { DAY_MS } from "@workspace/shared/time";
 import type { ReactElement, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -73,7 +74,13 @@ it.each<{ type: string; button: string; page: ReactElement }>([
 	{
 		type: "Waitlist unregistration",
 		button: "Avregistrer deg",
-		page: <Register eventId={eventId} registrationId={registrationId} />,
+		page: (
+			<Register
+				eventId={eventId}
+				registrationId={registrationId}
+				eventStart={Date.now() + DAY_MS}
+			/>
+		),
 	},
 ])("sends only ids and status to PostHog for: $type", async ({ type, button, page }) => {
 	renderToStaticMarkup(page);

@@ -8,6 +8,7 @@ import {
 	insertFoodItem,
 	insertRegistration,
 	insertUser,
+	listScheduledRecipients,
 	setup,
 } from "../../test/fixtures";
 import { eventProduct } from "../../test/products";
@@ -231,6 +232,33 @@ describe("events.mutations.update", () => {
 		await endUndoWindow(t);
 		expect(await getRegistrationStatus(t, waitingId)).toBe("pending");
 		vi.useRealTimers();
+	});
+
+	it.each([
+		{ when: "before the start", startsIn: 3_600_000, status: "pending", emailed: 1 },
+		{ when: "after the start", startsIn: -60_000, status: "waitlist", emailed: 0 },
+	])("gives the waitlist $emailed offers when seats are added $when", async (example) => {
+		const { t, companyId, foodItem, client } = await fixture();
+		const eventStart = Date.now() + example.startsIn;
+		const eventId = await insertEvent(t, companyId, { participationLimit: 1, eventStart });
+		const seated = await insertUser(t, "sitter@example.com");
+		await insertRegistration(t, eventId, seated._id, "registered");
+		const waiting = await insertUser(t, "venter@example.com");
+		const waitingId = await insertRegistration(t, eventId, waiting._id, "waitlist");
+
+		await client.mutation(api.events.mutations.update, {
+			...eventArgs,
+			foodItem,
+			id: eventId,
+			hostingCompany: companyId,
+			eventStart,
+			participationLimit: 2,
+		});
+
+		expect(await getRegistrationStatus(t, waitingId)).toBe(example.status);
+		expect(await listScheduledRecipients(t, "sendAvailableSeatEmail")).toHaveLength(
+			example.emailed,
+		);
 	});
 
 	it("snapshots a newly chosen product", async () => {

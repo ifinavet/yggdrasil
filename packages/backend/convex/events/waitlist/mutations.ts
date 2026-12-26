@@ -5,6 +5,7 @@ import type { Doc } from "../../_generated/dataModel";
 import { purge } from "../../deletions/database";
 import { logRegistrationChange, refreshTouched, type TouchedEvents } from "../../engagement/log";
 import { internalMutation, type MutationCtx } from "../../functions";
+import { hasStarted } from "../helper";
 import { fillOpenSeats } from "../registrations/mutations";
 import { countHeldSeats } from "../registrations/seats";
 import { OFFER_ANSWER_WINDOW_MS } from "./offer";
@@ -101,6 +102,8 @@ async function clearEvent(
 	now: number,
 	touched: TouchedEvents,
 ) {
+	if (hasStarted(event)) return;
+
 	const registrations = await ctx.db
 		.query("registrations")
 		.withIndex("by_eventId", (q) => q.eq("eventId", event._id))
