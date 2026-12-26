@@ -1,5 +1,4 @@
 import type { SendEmailOptions } from "@convex-dev/resend";
-import { HUGIN_LOCAL_URL, HUGIN_URL } from "@workspace/shared/constants";
 import { INFO_EMAIL } from "@workspace/shared/constants/contact";
 import {
 	AGE_BY_ALCOHOL,
@@ -11,11 +10,11 @@ import { formatOsloDate, osloDateTimeToEpoch, osloToday } from "@workspace/share
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
-import { isLocalDevelopment } from "../../auth/local";
 import { findCompanyLogoUrl } from "../../companies/helper";
 import { accountForUser } from "../../iam/accounts";
 import { sanitizeRichText } from "../../jobListingOrders/sanitize";
 import { validEmailToken } from "../../lib/emailConfirmation";
+import { huginOrigin } from "../../lib/origins";
 import { hashLinkToken } from "../../lib/tokens";
 import { trackedEmail } from "../../lib/trackedEmail";
 import { findProduct } from "../../products/helpers";
@@ -52,7 +51,7 @@ export function eventSnapshot(event: Doc<"events">) {
 	]);
 }
 export function publicUrl(path: string, token: string) {
-	const url = new URL(path, isLocalDevelopment() ? HUGIN_LOCAL_URL : HUGIN_URL);
+	const url = new URL(path, huginOrigin());
 	url.hash = new URLSearchParams({ token }).toString();
 	return url.toString();
 }

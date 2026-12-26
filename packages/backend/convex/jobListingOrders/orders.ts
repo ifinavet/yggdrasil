@@ -1,4 +1,3 @@
-import { BIFROST_URL } from "@workspace/shared/constants";
 import {
 	JOB_LISTINGS_PATH,
 	type JobListingOrderForm,
@@ -22,6 +21,7 @@ import {
 import { requireLogo } from "../companies/helper";
 import { companyBilling } from "../companies/schema";
 import { closedLinkStates, confirmationFields, confirmationState } from "../lib/emailConfirmation";
+import { bifrostOrigin } from "../lib/origins";
 import { hashLinkToken } from "../lib/tokens";
 import { deleteUnreferencedOrderLogo } from "./logos";
 import { orderRateLimiter } from "./rateLimits";
@@ -375,7 +375,7 @@ export const confirm = mutation({
 					title: (await listOrderItems(ctx, order._id)).map((item) => item.title),
 					additionalNotes: order.note,
 					estimatedRevenueOre: order.priceOre,
-					url: `${BIFROST_URL}${JOB_LISTINGS_PATH}`,
+					url: `${bifrostOrigin()}${JOB_LISTINGS_PATH}`,
 				}),
 			});
 		}

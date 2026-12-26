@@ -142,6 +142,7 @@ import type * as leaderboard_queries from "../leaderboard/queries.js";
 import type * as leaderboard_ranking from "../leaderboard/ranking.js";
 import type * as lib_emailConfirmation from "../lib/emailConfirmation.js";
 import type * as lib_emailDelivery from "../lib/emailDelivery.js";
+import type * as lib_origins from "../lib/origins.js";
 import type * as lib_tokens from "../lib/tokens.js";
 import type * as lib_trackedEmail from "../lib/trackedEmail.js";
 import type * as lib_validators from "../lib/validators.js";
@@ -341,6 +342,7 @@ declare const fullApi: ApiFromModules<{
   "leaderboard/ranking": typeof leaderboard_ranking;
   "lib/emailConfirmation": typeof lib_emailConfirmation;
   "lib/emailDelivery": typeof lib_emailDelivery;
+  "lib/origins": typeof lib_origins;
   "lib/tokens": typeof lib_tokens;
   "lib/trackedEmail": typeof lib_trackedEmail;
   "lib/validators": typeof lib_validators;

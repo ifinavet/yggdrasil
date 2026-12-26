@@ -1,4 +1,3 @@
-import { BIFROST_LOCAL_URL, BIFROST_URL } from "@workspace/shared/constants";
 import { feedbackFieldsSchema } from "@workspace/shared/feedback";
 import { addResponseToReport, createReportQuestions } from "@workspace/shared/feedback/report";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
@@ -7,10 +6,10 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { internalMutation, type MutationCtx, mutation } from "../../_generated/server";
-import { isLocalDevelopment } from "../../auth/local";
 import { getRegistrantStatistics } from "../../events/registrations/statistics";
 import { reportReadyText } from "../../events/slack/messages";
 import { queueEventNotification } from "../../events/slack/state";
+import { bifrostOrigin } from "../../lib/origins";
 import { requireReportAccess } from "./access";
 
 export async function prepareReport(ctx: MutationCtx, campaignId: Id<"feedbackCampaigns">) {
@@ -92,7 +91,7 @@ async function notifyReportReady(
 	);
 	if (totalResponses > 0) {
 		const event = await ctx.db.get(report.eventId);
-		const origin = isLocalDevelopment() ? BIFROST_LOCAL_URL : BIFROST_URL;
+		const origin = bifrostOrigin();
 		const title = report.eventTitle
 			.replaceAll("&", "&amp;")
 			.replaceAll("<", "&lt;")

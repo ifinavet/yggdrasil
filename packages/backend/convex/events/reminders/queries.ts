@@ -1,12 +1,11 @@
 import { EVENT_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
-import { MIDGARD_LOCAL_URL, MIDGARD_URL } from "@workspace/shared/constants/urls";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { internalQuery, type QueryCtx, query } from "../../_generated/server";
 import { internalRoles, requireRole } from "../../auth/accessRights";
 import { getCurrentUser } from "../../auth/currentUser";
-import { isLocalDevelopment } from "../../auth/local";
+import { midgardOrigin } from "../../lib/origins";
 import { getEventByIdentifier } from "../helper";
 import { REVIEWED_REMINDER_KIND } from "./schedule";
 
@@ -91,7 +90,7 @@ export const getOwnReminderInfo = query({
 });
 
 function publicEventUrl(event: Doc<"events">) {
-	return `${isLocalDevelopment() ? MIDGARD_LOCAL_URL : MIDGARD_URL}/events/${event.slug ?? event._id}`;
+	return `${midgardOrigin()}/events/${event.slug ?? event._id}`;
 }
 
 export const emailContext = internalQuery({

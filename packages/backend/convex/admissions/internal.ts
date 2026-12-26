@@ -1,5 +1,4 @@
 import { awaitingInterview, defaultOfferDeadline } from "@workspace/shared/admissions";
-import { BIFROST_URL } from "@workspace/shared/constants";
 import { admissionsChannelNames, SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
@@ -9,6 +8,7 @@ import { adminRoles, internalRoles, requireRole, userHasRole } from "../auth/acc
 import { workspaceEmail } from "../iam/accounts";
 import { enqueueSystemMessage } from "../iam/notifications";
 import { isEmailDeliveryFailure } from "../lib/emailDelivery";
+import { bifrostOrigin } from "../lib/origins";
 import { type Operation, startDelivery } from "./delivery/workflow";
 import { beginClose, finishClose, purgeBatch as purgeRecordsBatch } from "./lifecycle";
 import { notifyApplicationDeadline } from "./notices";
@@ -169,7 +169,7 @@ export const holdChangedRecipient = internalMutation({
 			: "Kontroller mottakeren og gi søkeren beskjed";
 		await enqueueSystemMessage(ctx, {
 			channel: SYSTEM_ALERTS_CHANNEL,
-			text: `${message} i ${period.title} er ikke sendt på e-post fordi søkerens e-postadresse er endret eller ikke bekreftet. <${BIFROST_URL}/admissions|${followUp}>.`,
+			text: `${message} i ${period.title} er ikke sendt på e-post fordi søkerens e-postadresse er endret eller ikke bekreftet. <${bifrostOrigin()}/admissions|${followUp}>.`,
 			clientMsgId: `admissions-recipient-changed:${operation.idempotencyKey}`,
 		});
 		return true;

@@ -1,7 +1,6 @@
 "use node";
 
 import { interviewDetails, roomUrl } from "@workspace/shared/admissions";
-import { BIFROST_URL } from "@workspace/shared/constants";
 import { EVENT_CONTACT_EMAIL, INFO_EMAIL } from "@workspace/shared/constants/contact";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
@@ -16,6 +15,7 @@ import {
 } from "../../iam/googleCalendar";
 import { postSlackNotice } from "../../iam/slack";
 import { EMAIL_DELIVERY_ERRORS } from "../../lib/emailDelivery";
+import { bifrostOrigin } from "../../lib/origins";
 import { trackedEmail } from "../../lib/trackedEmail";
 import { literalUnion } from "../../lib/validators";
 import { requireInterviewNotice, validateRoom } from "../rules";
@@ -359,7 +359,7 @@ async function runJob(ctx: ActionCtx, claimed: DeliveryContext) {
 			await sendNotice(
 				ctx,
 				claimed,
-				`${EMAIL_DELIVERY_ERRORS[claimed.delivery.status] ?? "En e-post trenger oppfølging."} <${BIFROST_URL}/admissions|Følg opp i Bifrost>. Sjekk om søkeren har et kommende intervju eller en svarfrist.`,
+				`${EMAIL_DELIVERY_ERRORS[claimed.delivery.status] ?? "En e-post trenger oppfølging."} <${bifrostOrigin()}/admissions|Følg opp i Bifrost>. Sjekk om søkeren har et kommende intervju eller en svarfrist.`,
 			);
 			return;
 		case "sync_channel":

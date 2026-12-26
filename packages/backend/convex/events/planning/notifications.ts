@@ -1,4 +1,3 @@
-import { BIFROST_LOCAL_URL, BIFROST_URL } from "@workspace/shared/constants";
 import { hasEventText } from "@workspace/shared/events/checklist";
 import {
 	AGE_CHOICES,
@@ -10,13 +9,13 @@ import { FOOD_PURCHASER_LABELS } from "@workspace/shared/semester/labels";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
-import { isLocalDevelopment } from "../../auth/local";
 import { enqueueSystemMessage } from "../../iam/notifications";
+import { bifrostOrigin } from "../../lib/origins";
 import { escapeSlack } from "../slack/messages";
 import { queueEventNotification } from "../slack/state";
 
 export function planningUrl(event: Doc<"events">, modal = "prepare") {
-	return `${isLocalDevelopment() ? BIFROST_LOCAL_URL : BIFROST_URL}/events/${event._id}?planning=${modal}`;
+	return `${bifrostOrigin()}/events/${event._id}?planning=${modal}`;
 }
 export async function notifyPlanning(
 	ctx: MutationCtx,

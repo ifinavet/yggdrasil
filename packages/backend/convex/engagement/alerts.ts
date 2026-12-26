@@ -1,4 +1,3 @@
-import { BIFROST_LOCAL_URL, BIFROST_URL } from "@workspace/shared/constants";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import { DATE_PATTERNS, DAY_MS, formatOsloDate, MINUTE_MS } from "@workspace/shared/time";
 import { v } from "convex/values";
@@ -6,10 +5,10 @@ import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import { internalMutation, type MutationCtx, mutation } from "../_generated/server";
 import { internalRoles, requireRole } from "../auth/accessRights";
-import { isLocalDevelopment } from "../auth/local";
 import { companyWithLogo, getOrganizers } from "../events/queries";
 import { alertSentence, organizerNames, unregisterWaveText } from "../events/slack/messages";
 import { queueEventNotification } from "../events/slack/state";
+import { bifrostOrigin } from "../lib/origins";
 import type { AlertRule } from "./schema";
 import { loadLiveState, upcomingEvents } from "./snapshot";
 
@@ -99,7 +98,7 @@ export const detectAlerts = internalMutation({
 	args: {},
 	handler: async (ctx) => {
 		const now = Date.now();
-		const origin = isLocalDevelopment() ? BIFROST_LOCAL_URL : BIFROST_URL;
+		const origin = bifrostOrigin();
 		const candidates = await Promise.all(
 			(await upcomingEvents(ctx, now, EVENTS_TO_WATCH)).map(async (event) => {
 				const snapshot = await loadLiveState(ctx, event, now);

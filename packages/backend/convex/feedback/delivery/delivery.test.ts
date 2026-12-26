@@ -349,6 +349,7 @@ describe("feedback delivery", () => {
 	it("uses the deployed Hugin URL outside local development", async () => {
 		const { t, args } = await fixture();
 		vi.stubEnv("APP_ENV", "test");
+		vi.stubEnv("CONVEX_CLOUD_URL", "https://example.convex.cloud");
 		feedbackResend.config.apiKey = "re_test";
 		await t.action(send, args);
 		const deliveries = await t.run((ctx) => ctx.db.query("feedbackDeliveries").collect());
