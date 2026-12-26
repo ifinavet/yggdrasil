@@ -5,6 +5,7 @@ import {
 	DAY_IN_MS,
 	grantRole,
 	insertUser,
+	present,
 	refusalMessageFrom,
 	setup,
 	type TestBackend,
@@ -118,8 +119,8 @@ describe("deleting a job listing", () => {
 
 		await t.mutation(internal.deletions.mutations.runConsequences, { deletionId });
 
-		const jobId = (await deletionById(t, deletionId))?.consequencesJob;
-		const job = await t.run((ctx) => jobId && ctx.db.system.get(jobId));
+		const { consequencesJob } = present(await deletionById(t, deletionId));
+		const job = await t.run((ctx) => ctx.db.system.get(present(consequencesJob)));
 		expect(job).toMatchObject({ scheduledTime: undoUntil, state: { kind: "pending" } });
 		await admin.mutation(undo, { deletionId });
 		expect(await admin.query(listings.queries.getAll, {})).toHaveLength(1);
