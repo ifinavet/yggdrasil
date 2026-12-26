@@ -18,7 +18,9 @@ export async function ensureAdmissionsChannel(
 	const [name, fallbackName, ...legacy] = aliases;
 	const existing = legacy.length ? await slack.findOwnedPrivateChannels(aliases, owner) : [];
 	const primary = existing[0] ?? (await slack.ensurePrivateChannel(name, owner, fallbackName));
-	const channels = await activeChannels(slack, existing.length ? existing : [primary], owner);
+	const owned = existing.length ? existing : [primary];
+	const channels = await activeChannels(slack, owned, owner);
+	const syncsEveryChannel = channels.length === owned.length;
 	const members = await Promise.all(people.map(({ email }) => slack.lookupByEmail(email)));
 	if (members.some((id) => !id))
 		throw new Error(
@@ -31,7 +33,7 @@ export async function ensureAdmissionsChannel(
 			channel,
 			[...new Set(members as string[])],
 			managed,
-			index === channels.length - 1 ? persistManaged : keepManaged,
+			syncsEveryChannel && index === channels.length - 1 ? persistManaged : keepManaged,
 			true,
 		);
 	return channels[0] ?? primary;

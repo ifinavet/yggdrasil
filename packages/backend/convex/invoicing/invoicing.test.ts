@@ -10,7 +10,7 @@ import {
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
-import { cancelInvoice, scheduleInvoice } from "./schedule";
+import { cancelInvoice, exemptInvoice, scheduleInvoice } from "./schedule";
 
 async function fixture(serviceAt = Date.now() - 86_400_000) {
 	const { t, companyId } = await setup();
@@ -278,7 +278,7 @@ describe("manual invoice queue", () => {
 		const args = { invoiceId: f.invoice._id };
 		const stored = () => f.t.run((ctx) => ctx.db.get(f.invoice._id));
 		await f.t.run((ctx) =>
-			cancelInvoice(ctx, { kind: "jobListingOrder", orderId: f.orderId }, "sponsor"),
+			exemptInvoice(ctx, { kind: "jobListingOrder", orderId: f.orderId }, f.serviceAt),
 		);
 		await f.admin.mutation(api.invoicing.admin.markSent, args);
 		expect(await stored()).toMatchObject({
