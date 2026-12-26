@@ -442,6 +442,28 @@ describe("the point for leaving less than 24 hours before the start", () => {
 		expect(await totalPointsFor(t, studentId)).toBe(1);
 	});
 
+	it("is not given to someone who takes the seat back by registering again", async () => {
+		const world = await fullEvent({ eventStart: Date.now() + HOUR_IN_MS });
+		const { t, eventId, leaving, studentId } = world;
+		await leave(world, leaving);
+		expect(await asUser(t, leaving).mutation(register, { eventId })).toBe("registered");
+		await endUndoWindow(t);
+
+		expect(await countRegistrationsForEvent(t, eventId)).toBe(1);
+		expect(await totalPointsFor(t, studentId)).toBe(0);
+	});
+
+	it("is given to someone who only comes back to the waitlist", async () => {
+		const world = await fullEvent({ eventStart: Date.now() + HOUR_IN_MS });
+		const { t, eventId, leaving, studentId, waiting, wait } = world;
+		await wait(waiting);
+		await leave(world, leaving);
+		expect(await asUser(t, leaving).mutation(register, { eventId })).toBe("waitlist");
+		await endUndoWindow(t);
+
+		expect(await totalPointsFor(t, studentId)).toBe(1);
+	});
+
 	it("is not given for turning down an offered seat", async () => {
 		const world = await fullEvent({ status: "pending", eventStart: Date.now() + HOUR_IN_MS });
 		await leave(world, world.leaving);

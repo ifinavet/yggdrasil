@@ -70,6 +70,8 @@ async function givePointForLeavingLate(
 	const leftOnTheirOwn = deletion.actor === registration.userId;
 	const late = event.eventStart - deletion.deletedAt < DAY_MS;
 	if (!leftOnTheirOwn || !late || registration.status !== "registered") return;
+	const current = await findRegistration(ctx, event._id, registration.userId);
+	if (current?.status === "registered") return;
 
 	const student = await studentForUser(ctx, registration.userId);
 	if (!student) return;
