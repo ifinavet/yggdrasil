@@ -9,18 +9,6 @@ import { useCallback } from "react";
 
 const SLOW_ANSWER_MS = 1000;
 
-async function undoDeadline(requestedAt: number, askTimeLeft: () => Promise<number>) {
-	const earliest = requestedAt + UNDO_WINDOW_MS;
-	const answeredAt = Date.now();
-	if (answeredAt - requestedAt < SLOW_ANSWER_MS) return earliest;
-	try {
-		const timeLeft = await askTimeLeft();
-		return Math.max(earliest, Date.now() + timeLeft);
-	} catch {
-		return answeredAt + UNDO_WINDOW_MS;
-	}
-}
-
 export function useUndoableDelete() {
 	const undo = useMutation(api.deletions.mutations.undo);
 	const timeLeftToUndo = useMutation(api.deletions.mutations.timeLeftToUndo);
@@ -33,9 +21,16 @@ export function useUndoableDelete() {
 			const result = await remove();
 			if (result) {
 				const { deletionId } = result;
-				void undoDeadline(requestedAt, () => timeLeftToUndo({ deletionId })).then((expiresAt) =>
-					showUndoToast({ message, expiresAt, undo: () => undo({ deletionId }) }),
-				);
+				const answeredAt = Date.now();
+				const isSlow = answeredAt - requestedAt >= SLOW_ANSWER_MS;
+				showUndoToast({
+					message,
+					latestExpiry: answeredAt + UNDO_WINDOW_MS,
+					closerExpiry: isSlow
+						? timeLeftToUndo({ deletionId }).then((timeLeft) => Date.now() + timeLeft)
+						: undefined,
+					undo: () => undo({ deletionId }),
+				});
 			}
 			return result;
 		},

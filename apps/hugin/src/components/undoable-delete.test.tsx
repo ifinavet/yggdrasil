@@ -252,6 +252,32 @@ describe("undoable delete", () => {
 		});
 	});
 
+	it("offers undo while the time left is being looked up", async () => {
+		timeLeftToUndo.mockReturnValue(new Promise(() => undefined));
+		remove.mockImplementation(async () => {
+			const deleted = receipt();
+			await after(4000);
+			return deleted;
+		});
+		await click("Slett");
+		await wait(4000);
+		await click("Angre");
+
+		expect(toastList()?.textContent).toContain("Gjenopprettet");
+	});
+
+	it("does not close before the server when an answer is just under the slow limit", async () => {
+		remove.mockImplementation(async () => {
+			await after(900);
+			return receipt();
+		});
+		await click("Slett");
+		await wait(10_500);
+		await click("Angre");
+
+		expect(toastList()?.textContent).toContain("Gjenopprettet");
+	});
+
 	it("still offers undo when the time left cannot be read", async () => {
 		timeLeftToUndo.mockRejectedValue(new Error("offline"));
 		remove.mockImplementation(async () => {

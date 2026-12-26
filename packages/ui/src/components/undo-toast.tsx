@@ -36,20 +36,32 @@ function Countdown({ secondsLeft }: Readonly<{ secondsLeft: number }>) {
 
 export function UndoToast({
 	message,
-	expiresAt,
+	latestExpiry,
+	closerExpiry,
 	onUndo,
 	onExpire,
 }: Readonly<{
 	message: string;
-	expiresAt: number;
+	latestExpiry: number;
+	closerExpiry?: Promise<number>;
 	onUndo: () => Promise<void>;
 	onExpire: () => void;
 }>) {
-	const [secondsLeft, setSecondsLeft] = useState(() => secondsUntil(expiresAt));
+	const [expiresAt, setExpiresAt] = useState(latestExpiry);
+	const [secondsLeft, setSecondsLeft] = useState(() => secondsUntil(latestExpiry));
 	const [undoing, setUndoing] = useState(false);
 
 	useEffect(() => {
-		const timer = setInterval(() => setSecondsLeft(secondsUntil(expiresAt)), TICK_MS);
+		closerExpiry?.then(
+			(expiry) => setExpiresAt((current) => Math.min(current, expiry)),
+			() => undefined,
+		);
+	}, [closerExpiry]);
+
+	useEffect(() => {
+		const tick = () => setSecondsLeft(secondsUntil(expiresAt));
+		tick();
+		const timer = setInterval(tick, TICK_MS);
 		return () => clearInterval(timer);
 	}, [expiresAt]);
 
@@ -82,14 +94,21 @@ export function UndoToast({
 
 export function showUndoToast({
 	message,
-	expiresAt,
+	latestExpiry,
+	closerExpiry,
 	undo,
-}: Readonly<{ message: string; expiresAt: number; undo: () => Promise<unknown> }>) {
+}: Readonly<{
+	message: string;
+	latestExpiry: number;
+	closerExpiry?: Promise<number>;
+	undo: () => Promise<unknown>;
+}>) {
 	toast.custom(
 		(toastId) => (
 			<UndoToast
 				message={message}
-				expiresAt={expiresAt}
+				latestExpiry={latestExpiry}
+				closerExpiry={closerExpiry}
 				onExpire={() => toast.dismiss(toastId)}
 				onUndo={async () => {
 					try {
