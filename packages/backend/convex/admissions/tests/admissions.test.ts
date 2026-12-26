@@ -1,11 +1,14 @@
 import { ADMISSION_CONSENT } from "@workspace/shared/admissions";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { insertInternalGroup, interviewForApplication } from "../../../test/admissions-fixtures";
-import { allOperations, finishOperation } from "../../../test/admissions-workflow";
+import {
+	allOperations,
+	finishOperation,
+	periodOperations,
+} from "../../../test/admissions-workflow";
 import { asUser, grantRole, insertStudent, insertUser, setup } from "../../../test/fixtures";
 import { api } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
-import { listOperations } from "../delivery/workflow";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -424,7 +427,7 @@ it("provisions only after an authenticated applicant accepts an offer; decline g
 	await expect(t.run((ctx) => ctx.db.query("memberAccounts").collect())).resolves.toHaveLength(0);
 	await expect(
 		t.run((ctx) =>
-			listOperations(ctx, periodId).then((jobs) =>
+			periodOperations(ctx, periodId).then((jobs) =>
 				jobs.filter((job) => job.kind === "offer_declined"),
 			),
 		),

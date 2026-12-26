@@ -9,22 +9,12 @@ import {
 	insertRegistration,
 	insertUser,
 	listScheduledRecipients,
+	registrationLogFor,
 	setup,
-	type TestBackend,
 } from "../../../test/fixtures";
 import { internal } from "../../_generated/api";
-import type { Id } from "../../_generated/dataModel";
 
 const waitlistMutations = internal.events.waitlist.mutations;
-
-async function registrationLogFor(t: TestBackend, eventId: Id<"events">) {
-	return t.run((ctx) =>
-		ctx.db
-			.query("registrationLog")
-			.withIndex("by_eventId_and_at", (q) => q.eq("eventId", eventId))
-			.collect(),
-	);
-}
 
 const ANSWER_TIME_LIMIT_IN_MS = 24 * HOUR_IN_MS;
 const EXPIRED_OFFER_AGE_IN_MS = ANSWER_TIME_LIMIT_IN_MS + HOUR_IN_MS;

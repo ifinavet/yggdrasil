@@ -7,21 +7,11 @@ import {
 	insertUser,
 	setup,
 } from "../../test/fixtures";
+import { eventProduct } from "../../test/products";
 import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 
 const eventMutations = internal.events.mutations;
-
-const eventProduct = {
-	name: "Ordinær bedriftspresentasjon",
-	shortDescription: "",
-	longDescription: "",
-	category: "event" as const,
-	unitPriceOre: 3_000_000,
-	vatRate: 25,
-	sortOrder: 0,
-	active: true,
-};
 
 async function fixture() {
 	const { t, companyId } = await setup();

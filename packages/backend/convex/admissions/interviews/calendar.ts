@@ -23,12 +23,8 @@ import { internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
 import { type ActionCtx, action } from "../../_generated/server";
 import { googleConfig } from "../../iam/config";
-import {
-	calendarEventId,
-	googleCalendarClient,
-	type OwnedAdmissionEvent,
-	readExternalBusy,
-} from "../../iam/googleCalendar";
+import { googleCalendarClient, readExternalBusy } from "../../iam/googleCalendar";
+import { ownedInterviewEvents } from "./calendarEvents";
 
 export const sources = action({
 	args: { periodId: v.id("admissionPeriods"), interviewerId: v.id("users") },
@@ -109,24 +105,11 @@ async function loadSchedulingInputs(context: ScheduleContext, reserved: Existing
 			const calendarIds = person.selectedCalendarIds;
 			if (!calendarIds.length) return { id: person.userId, busy: null };
 			const client = googleCalendarClient(config, person.email);
-			const ownedEvents = new Map<string, OwnedAdmissionEvent>(
-				await Promise.all(
-					context.existingInterviews
-						.filter((interview) => interview.interviewerIds.includes(person.userId))
-						.map(
-							async (interview) =>
-								[
-									interview._id,
-									{
-										eventId:
-											interview.calendarEventId ??
-											(await calendarEventId(`navet-admissions:${interview._id}`)),
-										interviewId: interview._id,
-										periodId: period._id,
-									},
-								] as const,
-						),
+			const ownedEvents = await ownedInterviewEvents(
+				context.existingInterviews.filter((interview) =>
+					interview.interviewerIds.includes(person.userId),
 				),
+				period._id,
 			);
 			const external = await readExternalBusy(
 				client,

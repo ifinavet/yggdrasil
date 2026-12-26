@@ -8,16 +8,16 @@ import { internal } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
 import { type ActionCtx, action, internalAction } from "../../_generated/server";
 import { googleConfig } from "../../iam/config";
-import {
-	calendarEventId,
-	googleCalendarClient,
-	overlapsBusy,
-	readExternalBusy,
-} from "../../iam/googleCalendar";
+import { googleCalendarClient, overlapsBusy, readExternalBusy } from "../../iam/googleCalendar";
 import { postSlackNotice } from "../../iam/slack";
 import { EMAIL_DELIVERY_ERRORS } from "../../lib/emailDelivery";
 import { trackedEmail } from "../../lib/trackedEmail";
 import { literalUnion } from "../../lib/validators";
+import {
+	interviewEventId,
+	newOwnerEventId,
+	ownedInterviewEvents,
+} from "../interviews/calendarEvents";
 import { requireInterviewNotice, validateRoom } from "../rules";
 import { operationValidator } from "../schema";
 import { renderMessage, when } from "./mail";
@@ -135,17 +135,7 @@ async function assertInterviewerAvailability(
 	const client = googleCalendarClient(config, person.email);
 	const from = new Date(interview.startAt).toISOString();
 	const to = new Date(endWithBuffer).toISOString();
-	const ownedEvents = new Map([
-		[
-			interview._id,
-			{
-				eventId:
-					interview.calendarEventId ?? (await calendarEventId(`navet-admissions:${interview._id}`)),
-				interviewId: interview._id,
-				periodId: period._id,
-			},
-		],
-	]);
+	const ownedEvents = await ownedInterviewEvents([interview], period._id);
 	const busy = await readExternalBusy(client, person.calendars, from, to, ownedEvents);
 	if (busy.flat().some((interval) => overlapsBusy(interval, interview.startAt, endWithBuffer)))
 		throw new Error(
@@ -172,9 +162,7 @@ async function publish(ctx: ActionCtx, claimed: DeliveryContext) {
 		interview.calendarOwnerId !== undefined &&
 		interview.calendarOwnerId !== owner.userId;
 	if (ownerChanged) await cancelCalendarEvent(ctx, claimed);
-	const eventId = ownerChanged
-		? await calendarEventId(`navet-admissions:${interview._id}:${interview.revision}`)
-		: (interview.calendarEventId ?? (await calendarEventId(`navet-admissions:${interview._id}`)));
+	const eventId = await (ownerChanged ? newOwnerEventId(interview) : interviewEventId(interview));
 	const event = {
 		summary: `Opptaksintervju, ${period.title}`,
 		location: interview.room,
@@ -283,8 +271,7 @@ async function cancelCalendarEvent(ctx: ActionCtx, claimed: DeliveryContext) {
 	if (!(await current(ctx, job))) throw new StaleAdmissionJob();
 	const config = googleConfig();
 	const client = googleCalendarClient(config, owner.email);
-	const eventId =
-		interview.calendarEventId ?? (await calendarEventId(`navet-admissions:${interview._id}`));
+	const eventId = await interviewEventId(interview);
 	const event = await client.getEvent("primary", eventId);
 	if (!event) return;
 	if (

@@ -34,6 +34,27 @@ export async function requireEvent(ctx: QueryCtx, id: Id<"events">, now?: number
 		throw new ConvexError(eventArgsError);
 	return event;
 }
+export async function requireReadySubmission(
+	ctx: MutationCtx,
+	submissionId: Id<"eventPlanningSubmissions">,
+	revision: number,
+	supersededMessage: string,
+) {
+	const submission = await ctx.db.get(submissionId);
+	if (submission?.status !== "ready" || submission.revision !== revision)
+		throw new ConvexError("Svarene har endret seg. Åpne gjennomgangen på nytt.");
+	const planning = await ctx.db.get(submission.planningId);
+	if (
+		planning?.status !== "invited" ||
+		planning.generation !== submission.generation ||
+		planning.latestSubmissionId !== submissionId
+	)
+		throw new ConvexError(supersededMessage);
+	const event = await requireEvent(ctx, planning.eventId, Date.now());
+	if (event.hostingCompany !== planning.companyId)
+		throw new ConvexError("Bedriften er endret. Klargjør en ny invitasjon.");
+	return { submission, planning, event };
+}
 export function eventSnapshot(event: Doc<"events">) {
 	return JSON.stringify([
 		event.title,

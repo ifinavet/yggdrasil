@@ -51,28 +51,25 @@ export function slackClient(config: SlackConfig) {
 		return (await response.json()) as SlackResponse & T;
 	}
 
-	async function paginate<T>(
+	async function paginate<Item>(
 		method: string,
 		params: Record<string, string>,
-		pick: (body: SlackResponse & T) => unknown[],
-	) {
-		const items: unknown[] = [];
+		key: "channels" | "members",
+	): Promise<Item[]> {
+		const items: Item[] = [];
 		let cursor = "";
 		for (let page = 0; page < MAX_PAGES; page++) {
-			const body = await call<T>(method, { ...params, limit: "200", ...(cursor && { cursor }) });
+			const body = await call<{ [K in typeof key]?: Item[] }>(method, {
+				...params,
+				limit: "200",
+				...(cursor && { cursor }),
+			});
 			if (!body.ok) throw new SlackError(`Slack avviste ${method}: ${body.error}.`);
-			items.push(...pick(body));
+			items.push(...(body[key] ?? []));
 			cursor = body.response_metadata?.next_cursor ?? "";
 			if (!cursor) return items;
 		}
 		throw new SlackError(`Slack returnerte for mange sider fra ${method}.`);
-	}
-	async function privateChannels(): Promise<PrivateChannel[]> {
-		return (await paginate<{ channels?: PrivateChannel[] }>(
-			"conversations.list",
-			{ types: "private_channel", exclude_archived: "false" },
-			(body) => body.channels ?? [],
-		)) as PrivateChannel[];
 	}
 	async function findOwnedPrivateChannels(
 		names: readonly (string | undefined)[],
@@ -80,7 +77,11 @@ export function slackClient(config: SlackConfig) {
 		allowMissingOwnerMarker = false,
 	): Promise<string[]> {
 		const [channels, auth] = await Promise.all([
-			privateChannels(),
+			paginate<PrivateChannel>(
+				"conversations.list",
+				{ types: "private_channel", exclude_archived: "false" },
+				"channels",
+			),
 			call<{ user_id: string }>("auth.test", {}),
 		]);
 		if (!auth.ok) throw new SlackError("Kunne ikke identifisere Slack-boten.");
@@ -160,11 +161,7 @@ export function slackClient(config: SlackConfig) {
 		) {
 			const auth = await call<{ user_id: string }>("auth.test", {});
 			if (!auth.ok) throw new SlackError("Kunne ikke identifisere Slack-boten.");
-			const current = (await paginate<{ members?: string[] }>(
-				"conversations.members",
-				{ channel },
-				(body) => body.members ?? [],
-			)) as string[];
+			const current = await paginate<string>("conversations.members", { channel }, "members");
 			const invited = desired.filter((user) => !current.includes(user));
 			const owned = [...new Set([...managed, ...(adoptDesired ? desired : invited)])];
 			await persistManaged(owned);
@@ -239,11 +236,7 @@ export function slackClient(config: SlackConfig) {
 		},
 
 		async listMembers(): Promise<SlackMember[]> {
-			const users = (await paginate<{ members?: SlackUser[] }>(
-				"users.list",
-				{},
-				(body) => body.members ?? [],
-			)) as SlackUser[];
+			const users = await paginate<SlackUser>("users.list", {}, "members");
 			return users
 				.filter((user) => !user.is_bot && user.id !== "USLACKBOT" && user.profile?.email)
 				.map((user) => ({

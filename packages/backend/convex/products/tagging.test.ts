@@ -4,18 +4,8 @@ import {
 	insertEvent,
 	refusalMessageFrom,
 } from "../../test/fixtures";
+import { eventProduct } from "../../test/products";
 import { api } from "../_generated/api";
-
-const eventProduct = {
-	name: "Ordinær bedriftspresentasjon",
-	shortDescription: "",
-	longDescription: "",
-	category: "event" as const,
-	unitPriceOre: 3_000_000,
-	vatRate: 25,
-	sortOrder: 0,
-	active: true,
-};
 
 const springEvent = new Date("2027-02-10T10:00:00Z").getTime();
 

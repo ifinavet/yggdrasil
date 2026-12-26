@@ -14,6 +14,7 @@ import {
 	firstOperation,
 	operationArgs,
 	operationByKey,
+	periodOperations,
 	stageOperation,
 } from "../../../test/admissions-workflow";
 import {
@@ -26,7 +27,7 @@ import {
 } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
-import { listOperations } from "../delivery/workflow";
+import { listActiveOperations } from "../delivery/workflow";
 
 const DAY = 86400000;
 const MINUTE = 60000;
@@ -246,7 +247,7 @@ it("cleans future and past calendar events on close without sending cancellation
 			?.closeReview,
 		expectedCounts: { undecided: 2, pendingOffers: 0, futureInterviews: 1, unsentDecisions: 0 },
 	});
-	const cancellations = await t.run((ctx) => listOperations(ctx, periodId));
+	const cancellations = await t.run((ctx) => periodOperations(ctx, periodId));
 	expect(cancellations.filter((job) => job.kind === "cancel_interview")).toHaveLength(2);
 	const cancellationNotices = cancellations
 		.filter((job) => job.kind === "cancel_interview")
@@ -368,7 +369,7 @@ it("archives only after cancellation cleanup and purges only after archive succe
 	expect(await t.run((ctx) => ctx.db.get(applicationId))).not.toBeNull();
 
 	await finishOperation(t, cancellationKey);
-	const jobs = await t.run((ctx) => listOperations(ctx, periodId));
+	const jobs = await t.run((ctx) => periodOperations(ctx, periodId));
 	const archive = jobs.find((job) => job.kind === "archive_channel");
 	expect(archive).toBeDefined();
 	expect(await t.run((ctx) => ctx.db.get(applicationId))).not.toBeNull();
@@ -408,7 +409,7 @@ it("finds pending cleanup beyond 200 completed workflows and purges in bounded b
 		);
 		return id;
 	});
-	expect(await t.run((ctx) => listOperations(ctx, periodId, true))).toEqual([]);
+	expect(await t.run((ctx) => listActiveOperations(ctx, periodId))).toEqual([]);
 
 	await admin.mutation(api.admissions.mutations.closePeriod, {
 		periodId,

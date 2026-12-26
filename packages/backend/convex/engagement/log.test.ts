@@ -1,16 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { insertEvent, insertUser, setup, type TestBackend } from "../../test/fixtures";
-import type { Id } from "../_generated/dataModel";
+import { insertEvent, insertUser, registrationLogFor, setup } from "../../test/fixtures";
 import { logRegistrationChange } from "./log";
-
-async function logsFor(t: TestBackend, eventId: Id<"events">) {
-	return t.run((ctx) =>
-		ctx.db
-			.query("registrationLog")
-			.withIndex("by_eventId_and_at", (q) => q.eq("eventId", eventId))
-			.collect(),
-	);
-}
 
 describe("logRegistrationChange", () => {
 	it("records the given change with the registration's current status as fromStatus", async () => {
@@ -28,7 +18,7 @@ describe("logRegistrationChange", () => {
 			),
 		);
 
-		const logs = await logsFor(t, eventId);
+		const logs = await registrationLogFor(t, eventId);
 		expect(logs).toHaveLength(1);
 		expect(logs[0]).toMatchObject({
 			eventId,
@@ -47,7 +37,7 @@ describe("logRegistrationChange", () => {
 
 		await t.run((ctx) => logRegistrationChange(ctx, { eventId, userId: user._id }, "registered"));
 
-		const [entry] = await logsFor(t, eventId);
+		const [entry] = await registrationLogFor(t, eventId);
 		expect(entry?.fromStatus).toBeUndefined();
 		expect(entry?.at).toBeGreaterThanOrEqual(before);
 		expect(entry?.change).toBe("registered");
