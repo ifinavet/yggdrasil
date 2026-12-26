@@ -41,7 +41,7 @@ test("a new applicant can follow the invitation at phone width", async ({ page }
 	).toBeVisible();
 	await expect(page.getByText(/de som behandler/)).toHaveCount(0);
 	await expect(page.getByText(/konfidensielt/)).toBeVisible();
-	await expect(page.getByText(/kun til opptaket/)).toBeVisible();
+	await expect(page.getByText(/bare til opptaket og til statistikk uten navn/)).toBeVisible();
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 test("different days and split shifts survive saving a draft", async ({ page }) => {

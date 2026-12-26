@@ -1,9 +1,9 @@
 import { ADMISSION_CONSENT, consentsToStatistics } from "@workspace/shared/admissions";
 import { countApplicants, mergeCounts } from "@workspace/shared/insight";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { applicationFields, periodFields } from "../../../test/admissions-fixtures";
+import { applicationFields, periodFields, submission } from "../../../test/admissions-fixtures";
 import { finishOperation } from "../../../test/admissions-workflow";
-import { asUser, grantRole, insertUser, setup } from "../../../test/fixtures";
+import { asUser, grantRole, insertStudent, insertUser, setup } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
 
@@ -66,13 +66,22 @@ it("counts only applicants who agreed to statistics", () => {
 	expect(consentsToStatistics(undefined)).toBe(false);
 });
 
+async function openApplication() {
+	const { t } = await setup();
+	const admin = await insertUser(t, "admin@example.test");
+	const applicant = await insertUser(t, "applicant@example.test");
+	await insertStudent(t, applicant._id);
+	const periodId = await t.run((ctx) => ctx.db.insert("admissionPeriods", periodFields(admin._id)));
+	return { t, student: asUser(t, applicant), periodId };
+}
+
 async function closedPeriod(applicants: readonly Partial<Doc<"admissionApplications">>[]) {
 	vi.useFakeTimers();
 	vi.setSystemTime(Date.parse("2026-09-10T12:00:00Z"));
 	const { t } = await setup();
 	const admin = await insertUser(t, "admin@example.test");
 	await grantRole(t, admin._id, "admin");
-	const users = [];
+	const users: Awaited<ReturnType<typeof insertUser>>[] = [];
 	for (const [index] of applicants.entries())
 		users.push(await insertUser(t, `applicant${index}@example.test`));
 	const retentionAt = Date.now() + 1_000;
@@ -103,6 +112,30 @@ const studentProfile = {
 	year: 1,
 };
 const applicant = { consentVersion, studentProfile, group: "unsure" as const };
+
+it.each([
+	["the text shown now", ADMISSION_CONSENT.version, ADMISSION_CONSENT.version],
+	["the old text, from a page opened before the change", undefined, "admissions-2026-12"],
+])("records that the applicant agreed to %s", async (_name, consentVersion, stored) => {
+	const { t, student, periodId } = await openApplication();
+	await student.mutation(api.admissions.mutations.saveApplication, {
+		...submission(periodId, 0),
+		consentVersion,
+	});
+	const [application] = await t.run((ctx) => ctx.db.query("admissionApplications").collect());
+	expect(application).toMatchObject({ status: "submitted", consentVersion: stored });
+});
+
+it("refuses consent to a text it does not know", async () => {
+	const { t, student, periodId } = await openApplication();
+	await expect(
+		student.mutation(api.admissions.mutations.saveApplication, {
+			...submission(periodId, 0),
+			consentVersion: "something-else",
+		}),
+	).rejects.toThrow(/Last siden på nytt/);
+	expect(await t.run((ctx) => ctx.db.query("admissionApplications").collect())).toEqual([]);
+});
 
 describe("closing an admission period", () => {
 	it("keeps only anonymous counts, and leaves out applicants who agreed to the old text", async () => {

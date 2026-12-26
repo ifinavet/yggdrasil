@@ -1,4 +1,4 @@
-const VERSIONS_WITHOUT_STATISTICS: readonly string[] = ["admissions-2026-12"];
+const CONSENT_BEFORE_STATISTICS = "admissions-2026-12";
 
 export const ADMISSION_CONSENT = {
 	version: "admissions-2026-12-statistics",
@@ -10,5 +10,12 @@ export const ADMISSION_CONSENT = {
 };
 
 export function consentsToStatistics(version: string | undefined) {
-	return version !== undefined && !VERSIONS_WITHOUT_STATISTICS.includes(version);
+	return version !== undefined && version !== CONSENT_BEFORE_STATISTICS;
+}
+
+export function acceptedConsentVersion(shown: string | undefined) {
+	if (shown === undefined) return CONSENT_BEFORE_STATISTICS;
+	return [CONSENT_BEFORE_STATISTICS, ADMISSION_CONSENT.version].find(
+		(version) => version === shown,
+	);
 }
