@@ -241,6 +241,8 @@ export const calendarAccess = internalQuery({
 	},
 });
 
+const MAX_MANAGED_SLACK_MEMBERS = 1000;
+
 export const saveSlackManagedMembers = internalMutation({
 	args: {
 		periodId: v.id("admissionPeriods"),
@@ -249,7 +251,7 @@ export const saveSlackManagedMembers = internalMutation({
 	},
 	handler: async (ctx, { periodId, expectedRevision, memberIds }) => {
 		const members = [...new Set(memberIds)];
-		if (members.length > 60 || members.some((member) => !member))
+		if (members.length > MAX_MANAGED_SLACK_MEMBERS || members.some((member) => !member))
 			throw new ConvexError("Medlemslisten for opptakskanalen er ugyldig.");
 		const period = await ctx.db.get(periodId);
 		if (

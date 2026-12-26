@@ -126,7 +126,7 @@ function InvoiceFields({ preview }: Readonly<{ preview: ReadyPreview }>) {
 }
 
 const START_DATE_CONSEQUENCE =
-	"Arrangementer fra og med den dagen blir ikke fakturert, og datoen kan ikke endres etterpå.";
+	"Arrangementer i avtaleperioden blir ikke fakturert, og datoen kan ikke endres etterpå.";
 
 function InvoiceGuidance({
 	invoice,
