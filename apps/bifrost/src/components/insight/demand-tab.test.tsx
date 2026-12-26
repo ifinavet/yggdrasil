@@ -36,7 +36,10 @@ const event: InsightEvent = {
 	offers: [],
 };
 
-function render(scope: SemesterScope) {
+function render(
+	scope: SemesterScope,
+	{ events = [event], fillBy = null }: { events?: InsightEvent[]; fillBy?: string | null } = {},
+) {
 	const context: InsightContextValue = {
 		now: Date.UTC(2026, 1, 10),
 		minute: Date.UTC(2026, 1, 10),
@@ -45,11 +48,15 @@ function render(scope: SemesterScope) {
 		running: true,
 		scope,
 		season: "all",
-		params: { get: () => null, update: vi.fn(), hrefWith: () => "/insight" },
+		params: {
+			get: (key) => (key === "fillBy" ? fillBy : null),
+			update: vi.fn(),
+			hrefWith: () => "/insight",
+		},
 	};
 	return renderToStaticMarkup(
 		<InsightContext.Provider value={context}>
-			<DemandTab events={[event]} />
+			<DemandTab events={events} />
 		</InsightContext.Provider>,
 	);
 }
@@ -68,5 +75,20 @@ describe("DemandTab", () => {
 		const html = render("all");
 		for (const tick of ["9", "11", "13"]) expect(html).toContain(`>${tick}</text>`);
 		expect(html).toContain("12 per 10 plasser");
+	});
+
+	it("splits demand by weekday, and the time until full when chosen", () => {
+		const opensAt = Date.UTC(2026, 9, 1, 10);
+		const filled = {
+			...event,
+			start: Date.UTC(2026, 9, 14, 15),
+			opensAt,
+			filledAt: opensAt + 5 * 60 * 60 * 1000,
+		};
+		const weekdays = (html: string) => html.split(">Onsdag</div>").length - 1;
+		expect(weekdays(render("all", { events: [filled] }))).toBe(1);
+		const chosen = render("all", { events: [filled], fillBy: "ukedag" });
+		expect(weekdays(chosen)).toBe(2);
+		expect(chosen).toContain("5 timer");
 	});
 });

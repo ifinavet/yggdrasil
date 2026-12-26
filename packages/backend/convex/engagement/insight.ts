@@ -10,6 +10,7 @@ import {
 	earlierPrikkSplit,
 	FIRST_INSIGHT_START,
 	firstTimersByEvent,
+	getFirstPurchase,
 	INVOICES_FROM,
 	type InsightEvent,
 	type InsightSemester,
@@ -18,17 +19,20 @@ import {
 	isPrikkSemesterMeasured,
 	nextSemester,
 	offerValueRange,
+	type Purchase,
 	parseSemesterCode,
 	prikkerBySemester,
 	type ReachGroup,
 	repeatNoShows,
 	sameDateLastYear,
 	semesterCode,
+	summarizeCompanyOffers,
 } from "@workspace/shared/insight";
 import { datedListingSales, type Sale } from "@workspace/shared/products";
 import {
 	eventSemesterRange,
 	hourStart,
+	isSemesterRunning,
 	latestSemester,
 	osloToday,
 	SEMESTER_BY_TERM,
@@ -55,6 +59,7 @@ export const MAX_DECLINES = 2000;
 const MAX_ORDERS = 500;
 const MAX_INVOICES = 300;
 const MAX_LISTINGS = 1000;
+const MAX_ADMISSIONS = 100;
 
 async function heldEvents(ctx: QueryCtx, now: number) {
 	const events = await ctx.db
@@ -456,19 +461,37 @@ function groupReach(
 		.map(({ rank: _rank, ...group }) => group);
 }
 
+async function admissionCounts(ctx: QueryCtx, now: number) {
+	const stored = await ctx.db
+		.query("admissionCounts")
+		.withIndex("by_applicationEndAt", (q) =>
+			q.gte("applicationEndAt", FIRST_INSIGHT_START).lte("applicationEndAt", now),
+		)
+		.order("desc")
+		.take(MAX_ADMISSIONS);
+	return stored.flatMap((entry) => {
+		const semester = insightSemester(entry.applicationEndAt);
+		if (!semester) return [];
+		const { applications, accepted, cohorts, programs, groups } = entry;
+		return [{ code: semesterCode(semester), applications, accepted, cohorts, programs, groups }];
+	});
+}
+
 export const students = query({
 	args: { now: v.number() },
 	handler: async (ctx, { now: requested }) => {
 		await requireRole(ctx, internalRoles);
 		const now = hourStart(requested);
 		const open = latestSemester(now);
-		const [{ events: held, stored }, openEvents, directory, prikker, reports] = await Promise.all([
-			loadInsightEvents(ctx, now),
-			openSemesterRegistrants(ctx, open, now),
-			studentDirectory(ctx, now),
-			prikkerSince(ctx, now),
-			reportRows(ctx, now),
-		]);
+		const [{ events: held, stored }, openEvents, directory, prikker, reports, admissions] =
+			await Promise.all([
+				loadInsightEvents(ctx, now),
+				openSemesterRegistrants(ctx, open, now),
+				studentDirectory(ctx, now),
+				prikkerSince(ctx, now),
+				reportRows(ctx, now),
+				admissionCounts(ctx, now),
+			]);
 		const lastYearCutoff = sameDateLastYear(now);
 		const registrants = new Map<string, Id<"users">[][]>();
 		const lastYearRegistrants = new Map<string, Id<"users">[][]>();
@@ -607,6 +630,7 @@ export const students = query({
 			byProduct.set(`${code}|${product}`, entry);
 		}
 		return {
+			admissions,
 			participation,
 			lastYear,
 			prikker: {
@@ -733,11 +757,15 @@ export const companies = query({
 				...listings.map((listing) => listing.company),
 			]),
 		];
-		const companyNames = await companyInfo(ctx, companyIds);
+		const [companyNames, firstStarts] = await Promise.all([
+			companyInfo(ctx, companyIds),
+			companyFirstStarts(ctx, companyIds),
+		]);
+		const purchases = new Map<string, Purchase[]>();
 		const sales = new Map<string, Map<string, CompanySales>>();
 		for (const sale of [
 			...eventSales(held, companyNames),
-			...(await listingSales(ctx, listings, companyNames)),
+			...(await listingSales(ctx, listings, companyNames, datedListingSales)),
 		]) {
 			const semester = insightSemester(sale.soldAt);
 			if (sale.excluded || !semester) continue;
@@ -748,8 +776,13 @@ export const companies = query({
 			if (sale.category === "job_listing") entry.listings += sale.quantity;
 			perCode.set(code, entry);
 			sales.set(sale.companyId, perCode);
+			purchases.set(sale.companyId, [
+				...(purchases.get(sale.companyId) ?? []),
+				{ product: sale.productName, soldAt: sale.soldAt },
+			]);
 		}
 
+		const unfinished = isSemesterRunning(now) ? open : target;
 		const companies = companyIds.map((companyId) => {
 			const info = companyNames.get(companyId);
 			return {
@@ -759,6 +792,12 @@ export const companies = query({
 				status: status.get(companyId) ?? "none",
 				reach: [...(programReach.get(companyId) ?? [])],
 				sales: [...(sales.get(companyId)?.values() ?? [])],
+				firstPurchase: info?.mainSponsor
+					? null
+					: getFirstPurchase(purchases.get(companyId) ?? [], {
+							unfinished,
+							knownSince: firstStarts.get(companyId),
+						}),
 				feedback: [...(feedback.get(companyId)?.values() ?? [])],
 			};
 		});
@@ -833,10 +872,19 @@ async function semesterPlanDemand(ctx: QueryCtx, now: number) {
 					applicationsFor(ctx, found._id),
 				]);
 				if (dates.length === 0) return null;
+				const offers = await Promise.all(
+					applications.map((application) =>
+						ctx.db
+							.query("companyApplicationOffers")
+							.withIndex("by_applicationId", (q) => q.eq("applicationId", application._id))
+							.take(MAX_OFFERS),
+					),
+				);
 				return {
 					code: semesterCode(semester),
 					applications: applications.length,
 					dates: dates.filter((date) => !date.closedLabel).length,
+					offers: summarizeCompanyOffers(offers.flat()),
 				};
 			}),
 	);

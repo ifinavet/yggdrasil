@@ -749,6 +749,75 @@ describe("insight queries", () => {
 		});
 	});
 
+	it("sums what companies answer to offers and how long they take, without withdrawn offers", async () => {
+		const { t, admin } = await world();
+		const semesterId = await insertSemester(t);
+		const applicationId = await insertApplication(t, semesterId, { orgNumber: "123456789" });
+		const productId = await getProductId(t, "regularEvent");
+		const sender = await insertUser(t, "sender@example.test");
+		await t.run(async (ctx) => {
+			await ctx.db.insert("semesterDates", { semesterId, date: "2027-02-09" });
+			const offers = [
+				{ status: "accepted", days: 2 },
+				{ status: "declined", days: 6 },
+				{ status: "new_date_requested", days: 4 },
+				{ status: "pending", days: null },
+				{ status: "superseded", days: null },
+			] as const;
+			for (const [index, { status, days }] of offers.entries()) {
+				await ctx.db.insert("companyApplicationOffers", {
+					applicationId,
+					date: "2027-02-09",
+					productId,
+					maxStudents: 40,
+					linkToken: `offer-${index}`,
+					sentAt: START,
+					sentBy: sender._id,
+					status,
+					...(days === null ? {} : { respondedAt: START + days * DAY_MS }),
+				});
+			}
+		});
+		const { plan } = await admin.query(api.engagement.insight.companies, { now: NOW });
+		expect(plan.find((entry) => entry.code === "V27")?.offers).toEqual({
+			accepted: 1,
+			newDate: 1,
+			declined: 1,
+			pending: 1,
+			medianAnswerMs: 4 * DAY_MS,
+		});
+	});
+
+	it("follows companies from their first purchase, except sponsors and companies with an unpriced past", async () => {
+		const { t, companyId, admin } = await setupAdminAndEditor();
+		const productId = await getProductId(t, "regularEvent");
+		const product = { productId, name: "Bedpres", unitPriceOre: 3_000_000 };
+		const copyCompany = (orgNumber: number, fields: { mainSponsor?: boolean } = {}) =>
+			t.run(async (ctx) => {
+				const company = await ctx.db.get(companyId);
+				if (!company) throw new Error("missing company");
+				const { _id, _creationTime, ...rest } = company;
+				return await ctx.db.insert("companies", { ...rest, orgNumber, ...fields });
+			});
+		const hostTwice = async (company: Id<"companies">, first: string, later: string) => {
+			for (const eventStart of [at(first), at(later)]) {
+				const id = await insertEvent(t, company, { eventStart, product });
+				await t.run((ctx) => refreshEventStats(ctx, id));
+			}
+		};
+		const sponsor = await copyCompany(1, { mainSponsor: true });
+		const older = await copyCompany(2);
+		await insertEvent(t, older, { eventStart: at("2023-03-10T16:00:00Z") });
+		for (const company of [companyId, sponsor, older]) {
+			await hostTwice(company, "2025-03-10T16:00:00Z", "2026-03-10T16:00:00Z");
+		}
+		const { companies } = await admin.query(api.engagement.insight.companies, { now: NOW });
+		const first = new Map(companies.map((row) => [row.companyId, row.firstPurchase]));
+		expect(first.get(companyId)).toEqual({ code: "V25", product: "Bedpres", returned: true });
+		expect(first.get(sponsor)).toBeNull();
+		expect(first.get(older)).toBeNull();
+	});
+
 	it("values confirmed applications and pending offers on free dates", async () => {
 		const { t, admin } = await world();
 		const semesterId = await insertSemester(t);

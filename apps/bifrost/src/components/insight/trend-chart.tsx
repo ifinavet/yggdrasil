@@ -55,6 +55,7 @@ const TICK_CHAR_WIDTH = 6.4;
 const TOP = 14;
 const TOP_WITH_LABELS = 26;
 const BOTTOM = 24;
+const LINE_LABEL_ROOM = 24;
 
 function dotRadius(hovered: boolean, emphasized: boolean) {
 	if (hovered) return 6;
@@ -397,7 +398,7 @@ function FocusValue({
 	const below = data.lastYear && data.columns[index]?.open && value < data.lastYear.value;
 	const lastYearTop =
 		data.columns[index]?.open && data.lastYear ? y(data.lastYear.value) : Number.POSITIVE_INFINITY;
-	const lineOffset = below ? 22 : -12;
+	const lineOffset = below || y(value) < LINE_LABEL_ROOM ? 22 : -12;
 	const top = kind === "bar" ? Math.min(y(value), lastYearTop) - 8 : y(value) + lineOffset;
 	return (
 		<text

@@ -2,9 +2,12 @@ import { JOB_TYPES, STUDY_PROGRAMS } from "@workspace/shared/constants";
 import { defaultFeedbackFields } from "@workspace/shared/feedback";
 import { addResponseToReport, createReportQuestions } from "@workspace/shared/feedback/report";
 import {
+	countAccepted,
+	countApplicants,
 	FIRST_INSIGHT_SEMESTER,
 	FIRST_INSIGHT_START,
 	INVOICES_FROM,
+	type InsightSemester,
 	insightSemesters,
 	nextSemester,
 	REGISTRATION_LOG_FROM,
@@ -227,6 +230,8 @@ export const seedLocalEngagement = internalAction({
 		});
 		await ctx.runMutation(internal.engagement.localSeed.insertNextSemesterPlan, { now });
 		await ctx.runMutation(internal.engagement.localSeed.insertSalesAndPrikker, { now });
+		await ctx.runMutation(internal.engagement.localSeed.insertAnsweredOffers, { now });
+		await ctx.runMutation(internal.engagement.localSeed.insertAdmissionCounts, { now });
 		await refreshSeededStats(ctx, now);
 		const alerts: number = await ctx.runMutation(internal.engagement.alerts.detectAlerts, {});
 		return { events, alerts };
@@ -498,6 +503,122 @@ export const insertNextSemesterPlan = internalMutation({
 			application(9, "applied", undefined, regular),
 		]);
 		return dates.length;
+	},
+});
+
+async function insertSeedDates(ctx: MutationCtx, semester: InsightSemester) {
+	const { start } = eventSemesterRange(semester.semester, semester.year);
+	const semesterId = (
+		await ctx.db
+			.query("semesters")
+			.withIndex("by_year_and_term", (q) =>
+				q.eq("year", semester.year).eq("term", TERM_BY_SEMESTER[semester.semester]),
+			)
+			.first()
+	)?._id;
+	if (!semesterId) return null;
+	const existing = await ctx.db
+		.query("semesterDates")
+		.withIndex("by_semesterId_and_date", (q) => q.eq("semesterId", semesterId))
+		.first();
+	if (!existing) {
+		await Promise.all(
+			Array.from({ length: 10 }, (_, week) =>
+				ctx.db.insert("semesterDates", {
+					semesterId,
+					date: formatOsloDate(start + (30 + week * 7) * DAY_MS, "yyyy-MM-dd"),
+				}),
+			),
+		);
+	}
+	return semesterId;
+}
+
+export const insertAdmissionCounts = internalMutation({
+	args: { now: v.number() },
+	handler: async (ctx, { now }) => {
+		requireLocal();
+		const open = latestSemester(now);
+		const seeded = [
+			{ semester: "høst", year: open.year - 1, scale: 1 },
+			{ semester: "vår", year: open.year, scale: 0.5 },
+			{ semester: "høst", year: open.year, scale: 1.4 },
+		] as const;
+		for (const { semester, year, scale } of seeded) {
+			const applicationEndAt = eventSemesterRange(semester, year).start + 30 * DAY_MS;
+			if (applicationEndAt > now) continue;
+			const labels = (counts: readonly (readonly [string, number])[]) =>
+				countApplicants(
+					counts.flatMap(([label, count]) =>
+						Array.from({ length: Math.round(count * scale) }, () => label),
+					),
+				);
+			await ctx.db.insert("admissionCounts", {
+				applicationEndAt,
+				applications: Math.round(40 * scale),
+				accepted: countAccepted(Math.round(40 * scale), Math.round(12 * scale)),
+				cohorts: labels([
+					["Bachelor 1. år", 20],
+					["Bachelor 2. år", 10],
+					["Master 1. år", 10],
+				]),
+				programs: labels([
+					["Informatikk: programmering og systemarkitektur", 18],
+					["Informatikk: design, bruk, interaksjon", 14],
+					["Informatikk: robotikk og intelligente systemer", 8],
+				]),
+				groups: labels([
+					["Bedrift", 14],
+					["Arrangement", 12],
+					["Web", 8],
+					["Usikker ennå", 6],
+				]),
+			});
+		}
+	},
+});
+
+export const insertAnsweredOffers = internalMutation({
+	args: { now: v.number() },
+	handler: async (ctx, { now }) => {
+		requireLocal();
+		const sender = await ctx.db.query("users").first();
+		if (!sender) return;
+		const random = randomTools(seededRandom(211));
+		const open = latestSemester(now);
+		for (const semester of [open, nextSemester(open)]) {
+			const semesterId = await insertSeedDates(ctx, semester);
+			if (!semesterId) continue;
+			const { start } = eventSemesterRange(semester.semester, semester.year);
+			const confirmed = await ctx.db
+				.query("companyApplications")
+				.withIndex("by_semesterId_and_status", (q) =>
+					q.eq("semesterId", semesterId).eq("status", "confirmed"),
+				)
+				.take(100);
+			const answered = confirmed.flatMap((application, index) => {
+				const accepted = { application, status: "accepted" as const };
+				if (index % 4 !== 1) return [accepted];
+				const status = index % 8 === 1 ? ("new_date_requested" as const) : ("declined" as const);
+				return [{ application, status }, accepted];
+			});
+			await Promise.all(
+				answered.map(({ application, status }, index) => {
+					const sentAt = Math.min(start, now) - random.between({ min: 12, max: 40 }) * DAY_MS;
+					return ctx.db.insert("companyApplicationOffers", {
+						applicationId: application._id,
+						date: formatOsloDate(start + (30 + index) * DAY_MS, "yyyy-MM-dd"),
+						productId: application.productId,
+						maxStudents: application.maxStudents,
+						linkToken: `local-answered-${semesterId}-${index}`,
+						sentAt,
+						sentBy: sender._id,
+						status,
+						respondedAt: sentAt + random.between({ min: 1, max: 9 }) * DAY_MS,
+					});
+				}),
+			);
+		}
 	},
 });
 
