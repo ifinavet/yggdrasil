@@ -6,16 +6,12 @@ import {
 	MIDGARD_LOCAL_URL,
 	MIDGARD_URL,
 } from "@workspace/shared/constants";
-import { isLocalDevelopment } from "../auth/local";
+import { isLocalConvexUrl } from "@workspace/shared/local";
 
-export function bifrostOrigin(): string {
-	return isLocalDevelopment() ? BIFROST_LOCAL_URL : BIFROST_URL;
+function origin(local: string, hosted: string): string {
+	return isLocalConvexUrl(process.env.CONVEX_CLOUD_URL) ? local : hosted;
 }
 
-export function huginOrigin(): string {
-	return isLocalDevelopment() ? HUGIN_LOCAL_URL : HUGIN_URL;
-}
-
-export function midgardOrigin(): string {
-	return isLocalDevelopment() ? MIDGARD_LOCAL_URL : MIDGARD_URL;
-}
+export const bifrostOrigin = () => origin(BIFROST_LOCAL_URL, BIFROST_URL);
+export const huginOrigin = () => origin(HUGIN_LOCAL_URL, HUGIN_URL);
+export const midgardOrigin = () => origin(MIDGARD_LOCAL_URL, MIDGARD_URL);

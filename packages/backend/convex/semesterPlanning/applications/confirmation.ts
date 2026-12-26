@@ -1,4 +1,3 @@
-import { BIFROST_URL } from "@workspace/shared/constants";
 import {
 	type ApplicationForm,
 	applicationFormSchema,
@@ -27,6 +26,7 @@ import {
 	confirmationState,
 	validEmailToken,
 } from "../../lib/emailConfirmation";
+import { bifrostOrigin } from "../../lib/origins";
 import { hashLinkToken } from "../../lib/tokens";
 import { parseOrThrow } from "../../lib/validators";
 import { getProductOrThrow } from "../../products/helpers";
@@ -346,7 +346,7 @@ async function receiveApplication(
 				.filter(Boolean)
 				.join("\n"),
 			estimatedRevenueOre: pending.productPriceOre,
-			url: `${BIFROST_URL}/semesterplan/soknad/${applicationId}`,
+			url: `${bifrostOrigin()}/semesterplan/soknad/${applicationId}`,
 		}),
 	});
 	await ctx.scheduler.runAfter(0, internal.semesterPlanning.applications.sheet.appendApplication, {

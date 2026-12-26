@@ -1,22 +1,51 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { isLocalDevelopment } from "../auth/local";
 import { bifrostOrigin, huginOrigin, midgardOrigin } from "./origins";
 
 afterEach(() => {
 	vi.unstubAllEnvs();
 });
 
+const local = ["http://localhost:3001", "http://localhost:3003", "http://localhost:3000"];
+const hosted = ["https://bifrost.ifinavet.no", "https://hugin.ifinavet.no", "https://ifinavet.no"];
+const LOCAL_CONVEX = "http://127.0.0.1:3210";
+const HOSTED_CONVEX = "https://example.convex.cloud";
+
 describe("app origins", () => {
 	it.each([
-		{ app: "Bifrost", origin: bifrostOrigin, hosted: "https://bifrost.ifinavet.no", port: 3001 },
-		{ app: "Hugin", origin: huginOrigin, hosted: "https://hugin.ifinavet.no", port: 3003 },
-		{ app: "Midgard", origin: midgardOrigin, hosted: "https://ifinavet.no", port: 3000 },
-	])("links to $app locally only during local development", ({ origin, hosted, port }) => {
-		expect(origin()).toBe(hosted);
+		{
+			mode: "mocked sign-in, local Convex",
+			app: "local",
+			convex: LOCAL_CONVEX,
+			mock: true,
+			origins: local,
+		},
+		{ mode: "Clerk dev, local Convex", app: undefined, convex: LOCAL_CONVEX, origins: local },
+		{
+			mode: "Clerk dev, localhost",
+			app: undefined,
+			convex: "http://localhost:3212",
+			origins: local,
+		},
+		{ mode: "hosted Convex", app: undefined, convex: HOSTED_CONVEX, origins: hosted },
+		{
+			mode: "hosted Convex with APP_ENV=local",
+			app: "local",
+			convex: HOSTED_CONVEX,
+			origins: hosted,
+		},
+		{ mode: "no Convex address", app: "local", convex: undefined, origins: hosted },
+		{
+			mode: "a hosted address containing localhost",
+			app: "local",
+			convex: "https://localhost:3210.example.com",
+			origins: hosted,
+		},
+	])("follow where Convex runs: $mode", ({ app, convex, mock = false, origins: expected }) => {
+		vi.stubEnv("APP_ENV", app);
+		vi.stubEnv("CONVEX_CLOUD_URL", convex);
 
-		vi.stubEnv("APP_ENV", "local");
-		expect(origin()).toBe(hosted);
-
-		vi.stubEnv("CONVEX_CLOUD_URL", "http://127.0.0.1:3210");
-		expect(origin()).toBe(`http://localhost:${port}`);
+		expect([bifrostOrigin(), huginOrigin(), midgardOrigin()]).toEqual(expected);
+		expect(isLocalDevelopment()).toBe(mock);
 	});
 });
