@@ -6,6 +6,8 @@ import {
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import { internalRoles, requireRole } from "../auth/accessRights";
+import { purge } from "../deletions/database";
+import { softDelete } from "../deletions/softDelete";
 import { mutation } from "../functions";
 import { jobListingProductFields } from "../products/sales";
 
@@ -151,7 +153,7 @@ export const update = mutation({
 			.collect();
 
 		for (const contact of contacts) {
-			await ctx.db.delete(contact._id);
+			await purge(ctx, contact._id);
 		}
 
 		for (const contact of args.contacts) {
@@ -186,31 +188,31 @@ export const setPublished = mutation({
 });
 
 /**
- * Deletes a job listing and all of its contacts.
+ * Soft deletes a job listing and all of its contacts.
  *
  * @param {Id<"jobListings">} id - The id of the listing to delete.
  *
  * @throws - An error if the mutation is called without an authenticated user.
- * @returns {Id<"jobListings">} - The id of the deleted job listing.
+ * @returns {DeletionReceipt} - What the client needs to undo the deletion.
  */
 export const remove = mutation({
 	args: {
 		id: v.id("jobListings"),
 	},
 	handler: async (ctx, { id }) => {
-		await requireRole(ctx, internalRoles);
+		const user = await requireRole(ctx, internalRoles);
+		const listing = await ctx.db.get(id);
+		if (!listing) throw new ConvexError("Stillingsannonsen ble ikke funnet.");
 
 		const contacts = await ctx.db
 			.query("jobListingContacts")
 			.withIndex("by_listingId", (q) => q.eq("listingId", id))
 			.collect();
 
-		for (const contact of contacts) {
-			await ctx.db.delete(contact._id);
-		}
-
-		await ctx.db.delete(id);
-
-		return id;
+		return await softDelete(ctx, {
+			kind: "jobListing",
+			actor: user._id,
+			rows: { jobListings: [listing], jobListingContacts: contacts },
+		});
 	},
 });

@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import schema from "../schema";
+import { HIDDEN_WHEN_DELETED } from "./tables";
+
+const sources: Record<string, string> = import.meta.glob(
+	["../**/*.ts", "!../**/*.test.ts", "!../_generated/**"],
+	{ query: "?raw", import: "default", eager: true },
+);
+
+const HARD_DELETES: Record<string, string> = {
+	"admissions/lifecycle.ts": "privacy: applications are erased when a period ends",
+	"auth/accessRights.ts": "access rights must be gone at once",
+	"deletions/database.ts": "implements purge()",
+	"engagement/curves.ts": "derived",
+	"engagement/forecastSeed.ts": "local seed",
+	"engagement/stats.ts": "derived",
+	"events/helper.ts": "organizers replaced by an edit",
+	"events/reminders/mutations.ts": "an emptied text field",
+	"events/slack/state.ts": "technical Slack state",
+	"events/waitlist/mutations.ts": "waitlist cleared by a cron on the event day",
+	"feedback/reports/build.ts": "privacy: feedback retention",
+	"iam/internal.ts": "derived",
+	"iam/localSeed.ts": "local seed",
+	"iam/mutations.ts": "derived",
+	"jobListingOrders/orders.ts": "privacy: orders with an email address nobody confirmed",
+	"semesterPlanning/interest/mutations.ts": "privacy: interest list after the email is sent",
+	"semesterPlanning/semesters/studentSnapshots.ts": "derived",
+	"users/clerk/mutations.ts": "privacy: account deletion",
+	"users/guides/mutations.ts": "technical guide state",
+};
+
+const NOT_UNDOABLE_YET = [
+	"events/registrations/mutations.ts",
+	"semesterPlanning/applications/confirmation.ts",
+	"semesterPlanning/applications/mutations.ts",
+	"semesterPlanning/events.ts",
+	"semesterPlanning/planEvents/mutations.ts",
+	"semesterPlanning/semesters/mutations.ts",
+	"users/organization/groups.ts",
+	"users/organization/mutations.ts",
+];
+
+const PURGES: Record<string, string> = {
+	"jobListings/mutations.ts": "contacts replaced by an edit",
+	"users/clerk/mutations.ts": "privacy: account deletion",
+};
+
+const OWN_DELETED_AT = ["admissionPeriods", "deletions"];
+
+const RAW_ACCESS = ["functions.ts", "migrations.ts", "deletions/database.ts"];
+
+function filesMatching(pattern: RegExp) {
+	return Object.entries(sources)
+		.filter(([, source]) => pattern.test(source))
+		.map(([path]) => path.replace("../", ""))
+		.map((path) => (path.startsWith("./") ? `deletions/${path.slice(2)}` : path));
+}
+
+describe("nobody can delete for good by accident", () => {
+	it("keeps every ctx.db.delete on the list of allowed hard deletes", () => {
+		const unlisted = filesMatching(/\bdb\s*\.\s*delete\(/).filter(
+			(path) => !HARD_DELETES[path] && !NOT_UNDOABLE_YET.includes(path),
+		);
+		expect(
+			unlisted,
+			"Use softDelete() from deletions/softDelete.ts so the user can undo it. Privacy and housekeeping go on HARD_DELETES with a reason.",
+		).toEqual([]);
+	});
+
+	it("keeps every purge() of a guarded table on the list", () => {
+		const unlisted = filesMatching(/\bpurge\(/).filter(
+			(path) => !PURGES[path] && path !== "deletions/database.ts",
+		);
+		expect(
+			unlisted,
+			"Use softDelete() from deletions/softDelete.ts so the user can undo it. Privacy and housekeeping go on PURGES with a reason.",
+		).toEqual([]);
+	});
+
+	it("gets query, mutation and ctx types from functions.ts, where deleted rows are hidden", () => {
+		const raw = filesMatching(/_generated\/server/).filter((path) => !RAW_ACCESS.includes(path));
+		expect(raw, 'Import from "functions" instead of "_generated/server".').toEqual([]);
+	});
+
+	it("only writes to deleted rows from the deletions module", () => {
+		const outside = filesMatching(/\bunfilteredWriter\b/).filter(
+			(path) => !path.startsWith("deletions/"),
+		);
+		expect(outside, "Use softDelete(), or a rule in deletions/registry.ts.").toEqual([]);
+	});
+
+	it("hides exactly the tables that can be soft deleted", () => {
+		const withDeletedAt = Object.entries(schema.tables)
+			.filter(([, table]) => "deletedAt" in ((table.validator as { fields?: object }).fields ?? {}))
+			.map(([name]) => name)
+			.filter((name) => !OWN_DELETED_AT.includes(name));
+		expect(withDeletedAt.sort()).toEqual([...HIDDEN_WHEN_DELETED].sort());
+	});
+});

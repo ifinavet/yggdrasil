@@ -4,6 +4,7 @@ import { ConvexError, type Validator, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { userByExternalId } from "../../auth/currentUser";
+import { purge } from "../../deletions/database";
 import { logRegistrationChange, refreshTouched, type TouchedEvents } from "../../engagement/log";
 import { fillOpenSeats } from "../../events/registrations/mutations";
 import { internalMutation, type MutationCtx } from "../../functions";
@@ -143,7 +144,7 @@ async function removeStudentProfiles(ctx: MutationCtx, userId: Id<"users">): Pro
 			.withIndex("by_studentId_removedAt", (q) => q.eq("studentId", profile._id))
 			.collect();
 
-		await Promise.all(points.map((point) => ctx.db.delete(point._id)));
+		await Promise.all(points.map((point) => purge(ctx, point._id)));
 		const snapshots = await ctx.db
 			.query("semesterStudentSnapshots")
 			.withIndex("by_studentId", (q) => q.eq("studentId", profile._id))

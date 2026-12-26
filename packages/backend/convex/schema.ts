@@ -2,6 +2,7 @@ import { defineSchema } from "convex/server";
 import { admissionsSchema } from "./admissions/schema";
 import { accessSchema } from "./auth/schema";
 import { companiesSchema } from "./companies/schema";
+import { deletionsSchema } from "./deletions/schema";
 import { engagementSchema } from "./engagement/schema";
 import { planningSchema } from "./events/planning/schema";
 import { eventsSchema } from "./events/schema";
@@ -38,6 +39,7 @@ export default defineSchema({
 	...feedbackSchema,
 	...feedbackReportSchema,
 	...accessSchema,
+	...deletionsSchema,
 	...semesterPlanningSchema,
 	...productsSchema,
 	...invoicingSchema,

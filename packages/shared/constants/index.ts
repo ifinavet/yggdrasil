@@ -35,6 +35,7 @@ export {
 	studentProfileIssue,
 	yearsFor,
 } from "./students";
+export { UNDO_WINDOW_MS } from "./undo";
 export {
 	BIFROST_LOCAL_URL,
 	BIFROST_URL,

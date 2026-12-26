@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import JobListingFormSkeleton from "@/components/job-listings/job-listing-form-skeleton";
 import JobListingForm from "@/components/job-listings/job-listings-form/job-listing-form";
 import type { JobListingFormValues } from "@/constants/schemas/job-listing-form-schema";
+import { useUndoableDelete } from "@/hooks/use-undoable-delete";
 
 export default function EditJobListingForm({
 	listingId,
@@ -59,12 +60,10 @@ export default function EditJobListingForm({
 			});
 
 	const deleteJobListing = useMutation(api.jobListings.mutations.remove);
-	const handleDelete = (id: Id<"jobListings">) =>
-		deleteJobListing({ id })
+	const undoableDelete = useUndoableDelete();
+	const handleDelete = (id: Id<"jobListings">, title: string) =>
+		undoableDelete(`Stillingsannonsen «${title}» er slettet`, () => deleteJobListing({ id }))
 			.then(() => {
-				toast.success("Stillingsannonse slettet!", {
-					description: `Annonse slettet ${humanReadableFullDateTime(new Date())}`,
-				});
 				router.push("/job-listings");
 			})
 			.catch((error) => {
@@ -103,7 +102,7 @@ export default function EditJobListingForm({
 
 	const handleSecondaryFormSubmit = (values: JobListingFormValues) => handleUpdate(values, false);
 
-	const handleTertiaryFormSubmit = () => handleDelete(jobListing._id);
+	const handleTertiaryFormSubmit = () => handleDelete(jobListing._id, jobListing.title);
 
 	return (
 		<JobListingForm
