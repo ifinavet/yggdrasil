@@ -13,21 +13,17 @@ const { pending, importOutcome, setup: start } = api.engagement.backfill;
 
 function storedWork(t: TestBackend) {
 	return t.run(async (ctx) => [
-		...(await ctx.db.query("unregistrationImports").collect()),
 		...(await ctx.db.query("registrationLog").collect()),
 		...(await ctx.db.system.query("_scheduled_functions").collect()),
 	]);
 }
 
 describe("the insight page from before the backfill was removed", () => {
-	it("gets answers that start no work, also after a failed import", async () => {
+	it("gets answers that start no work", async () => {
 		const { t } = await setup();
 		const member = await insertUser(t, "intern@example.com");
 		await grantRole(t, member._id, "internal");
 		const page = asUser(t, member);
-		await t.run((ctx) =>
-			ctx.db.insert("unregistrationImports", { state: "failed", attempts: 1, revision: 3 }),
-		);
 		const before = await storedWork(t);
 
 		expect(await page.query(pending, {})).toBe(false);

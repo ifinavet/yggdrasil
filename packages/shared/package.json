@@ -26,7 +26,6 @@
 		"./utils": "./utils/index.ts",
 		"./validation": "./validation/index.ts",
 		"./feedback": "./feedback/index.ts",
-		"./engagement": "./engagement/index.ts",
 		"./engagement/guide": "./engagement/guide.ts",
 		"./insight": "./insight/index.ts",
 		"./events/food": "./events/food.ts",
