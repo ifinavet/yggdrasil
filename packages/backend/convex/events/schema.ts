@@ -47,6 +47,7 @@ export const eventsSchema = {
 		foodGuessed: v.optional(v.boolean()),
 		feedbackEnabled: v.optional(v.boolean()),
 		remindersEnabled: v.optional(v.boolean()),
+		waitlistClearedAt: v.optional(v.number()),
 		completedChecklistSteps: v.optional(v.array(v.string())),
 		feedbackFormId: v.optional(v.id("feedbackForms")),
 		slug: v.optional(v.string()),

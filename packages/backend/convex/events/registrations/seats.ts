@@ -37,11 +37,15 @@ export async function countHeldSeats(
 	return returned.filter((registration) => registration === null).length;
 }
 
-export async function countTakenSeats(ctx: MutationCtx, eventId: Id<"events">): Promise<number> {
+export async function countTakenSeats(
+	ctx: MutationCtx,
+	eventId: Id<"events">,
+	exceptUserId?: Id<"users">,
+): Promise<number> {
 	const counts = await Promise.all([
 		countRegistrationsWithStatus(ctx, eventId, "registered"),
 		countRegistrationsWithStatus(ctx, eventId, "pending"),
-		countHeldSeats(ctx, eventId),
+		countHeldSeats(ctx, eventId, exceptUserId),
 	]);
 	return counts.reduce((sum, count) => sum + count, 0);
 }

@@ -31,18 +31,25 @@ async function requireSeatToReturnTo(ctx: MutationCtx, deletion: Deletion) {
 	if (await findRegistration(ctx, eventId, userId)) {
 		throw new ConvexError("Påmeldingen kan ikke gjenopprettes, for det finnes allerede en ny.");
 	}
-	const seatIsHeld = Date.now() < deletion.undoUntil;
+	if (status !== "registered" && (event.waitlistClearedAt ?? 0) >= deletion.deletedAt) {
+		throw new ConvexError(
+			"Ventelisten er tømt i mellomtiden, så påmeldingen kan ikke gjenopprettes.",
+		);
+	}
 	if (
 		status !== "waitlist" &&
-		!seatIsHeld &&
-		(await countTakenSeats(ctx, eventId)) >= event.participationLimit
+		(await countTakenSeats(ctx, eventId, userId)) >= event.participationLimit
 	) {
-		throw new ConvexError("Plassen er gitt videre.");
+		throw new ConvexError("Arrangementet er fullt, så påmeldingen kan ikke gjenopprettes.");
 	}
 }
 
-async function forgetUnregistration(ctx: MutationCtx, deletion: Deletion) {
-	const { eventId, userId } = await requireDeletedRow(ctx, deletion, "registrations");
+async function offerSeatsBeforeStart(ctx: MutationCtx, event: Doc<"events">) {
+	if (Date.now() < event.eventStart) await fillOpenSeats(ctx, event);
+}
+
+async function restoreRegistration(ctx: MutationCtx, deletion: Deletion) {
+	const { eventId, userId, status } = await requireDeletedRow(ctx, deletion, "registrations");
 	const log = await ctx.db
 		.query("registrationLog")
 		.withIndex("by_eventId_and_userId", (q) => q.eq("eventId", eventId).eq("userId", userId))
@@ -50,6 +57,8 @@ async function forgetUnregistration(ctx: MutationCtx, deletion: Deletion) {
 	const entry = log.find(({ change, at }) => change === "unregistered" && at >= deletion.deletedAt);
 	if (entry) await ctx.db.delete(entry._id);
 	await refreshEventStats(ctx, eventId);
+	const event = await ctx.db.get(eventId);
+	if (event && status === "waitlist") await offerSeatsBeforeStart(ctx, event);
 }
 
 async function givePointForLeavingLate(
@@ -76,13 +85,13 @@ async function passSeatOn(ctx: MutationCtx, deletion: Deletion) {
 	if (!registration || registration.status === "waitlist") return;
 	const event = await ctx.db.get(registration.eventId);
 	if (!event) return;
-	await fillOpenSeats(ctx, event);
+	await offerSeatsBeforeStart(ctx, event);
 	await givePointForLeavingLate(ctx, deletion, registration, event);
 }
 
 export const registrationRules: KindRules = {
 	requireRightToUndo: requireOwnerOrOrganizer,
 	requireRestorable: requireSeatToReturnTo,
-	afterRestore: forgetUnregistration,
+	afterRestore: restoreRegistration,
 	consequences: passSeatOn,
 };
