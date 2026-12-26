@@ -1,6 +1,6 @@
 "use client";
 
-import type { FeedbackField } from "@workspace/shared/feedback";
+import { type FeedbackField, MAX_FEEDBACK_OPTIONS } from "@workspace/shared/feedback";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
@@ -22,7 +22,6 @@ import { type DragEvent, type ReactNode, useState } from "react";
 import {
 	addOption,
 	changeQuestionType,
-	maxOptions,
 	minOptions,
 	type QuestionType,
 	questionTypeLabels,
@@ -315,7 +314,7 @@ function OptionsEditor({
 					type="button"
 					variant="ghost"
 					className="self-start"
-					disabled={options.length >= maxOptions}
+					disabled={options.length >= MAX_FEEDBACK_OPTIONS}
 					onClick={() => {
 						setOptionIds([...ids, crypto.randomUUID()]);
 						onChange(addOption(question));

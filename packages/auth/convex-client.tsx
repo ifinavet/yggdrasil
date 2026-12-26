@@ -1,8 +1,8 @@
 "use client";
 
-import ConvexProvider from "@workspace/auth/convex";
 import { ConvexReactClient } from "convex/react";
 import type { ReactNode } from "react";
+import ConvexProvider from "./convex";
 
 if (!process.env.NEXT_PUBLIC_CONVEX_URL) {
 	throw new Error("Missing NEXT_PUBLIC_CONVEX_URL in your .env file");

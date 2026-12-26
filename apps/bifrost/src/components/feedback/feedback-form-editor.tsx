@@ -3,7 +3,11 @@
 import { useForm, useStore } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { type FeedbackField, feedbackFormSchema } from "@workspace/shared/feedback";
+import {
+	type FeedbackField,
+	feedbackFormSchema,
+	MAX_FEEDBACK_QUESTIONS,
+} from "@workspace/shared/feedback";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { useMutation } from "convex/react";
@@ -11,7 +15,7 @@ import { PlusIcon } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { QuestionCard } from "./question-card";
-import { createQuestion, duplicateQuestion, maxQuestions, moveQuestion } from "./question-edits";
+import { createQuestion, duplicateQuestion, moveQuestion } from "./question-edits";
 
 const autosaveDelayMs = 800;
 
@@ -168,7 +172,7 @@ export function FeedbackFormEditor({
 							type="button"
 							variant="ghost"
 							className="mt-1 self-start"
-							disabled={fields.length >= maxQuestions}
+							disabled={fields.length >= MAX_FEEDBACK_QUESTIONS}
 							onClick={() => {
 								const question = createQuestion();
 								setFields([...fields, question]);

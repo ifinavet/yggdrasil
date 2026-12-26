@@ -4,6 +4,7 @@ import {
 	studentCapIssue,
 } from "@workspace/shared/semester/application";
 import { ESCAPE_ANSWERS, FOOD_PURCHASERS, VENUES } from "@workspace/shared/semester/labels";
+import { ORG_NUMBER_PATTERN } from "@workspace/shared/semester/orgNumber";
 import { hasDeadlinePassed } from "@workspace/shared/time";
 import { z } from "zod";
 import { COMPANY_APPLICATION_COPY } from "./company-application-questions";
@@ -11,14 +12,12 @@ import { COMPANY_APPLICATION_COPY } from "./company-application-questions";
 // State and validation for the Hugin application form (/bestill-bedpres). The form keeps loose
 // values while the company types; the shared schema decides what is valid.
 
-const ORG_NUMBER = /^\d{9}$/;
-
 /**
  * The picked company: one Navet already has, by name and organization number, or one from the
  * Enhetsregisteret search with what the search returned about it.
  */
 const chosenCompanySchema = z.object({
-	orgNumber: z.string().regex(ORG_NUMBER),
+	orgNumber: z.string().regex(ORG_NUMBER_PATTERN),
 	name: z.string(),
 	organizationForm: z.string().optional(),
 	city: z.string().optional(),
