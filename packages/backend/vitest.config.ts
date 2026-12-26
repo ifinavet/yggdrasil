@@ -1,4 +1,10 @@
+import { globSync, readFileSync } from "node:fs";
 import { defineConfig } from "vitest/config";
+
+const tests = "convex/**/*.test.ts";
+const moduleMocks = globSync(tests, { cwd: import.meta.dirname }).filter((path) =>
+	readFileSync(`${import.meta.dirname}/${path}`, "utf8").includes("vi.mock("),
+);
 
 export default defineConfig({
 	test: {
@@ -26,7 +32,13 @@ export default defineConfig({
 			thresholds: { 100: true },
 		},
 		server: { deps: { inline: ["convex-test", "@convex-dev/workflow"] } },
-		include: ["convex/**/*.test.ts"],
+		projects: [
+			{
+				extends: true,
+				test: { name: "shared", isolate: false, include: [tests], exclude: moduleMocks },
+			},
+			{ extends: true, test: { name: "isolated", include: moduleMocks } },
+		],
 		env: {
 			APP_ENV: "test",
 			CONVEX_CLOUD_URL: "https://test-placeholder.convex.cloud",
