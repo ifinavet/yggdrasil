@@ -561,7 +561,7 @@ describe("report boundary cases", () => {
 	it("posts the same report alert when it is sent and when it is recovered", async () => {
 		const f = await fixture(1);
 		await f.t.run((ctx) =>
-			ctx.db.patch(f.eventId, { title: "<Kode> & kaffe", slug: "kode", feedbackEnabled: true }),
+			ctx.db.patch(f.eventId, { title: "<Kode> & kaffe", feedbackEnabled: true }),
 		);
 		const reportId = await f.prepare();
 		const scheduled = await f.t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
@@ -573,7 +573,7 @@ describe("report boundary cases", () => {
 		const alert = {
 			channel: SYSTEM_ALERTS_CHANNEL,
 			clientMsgId: `feedback-report-${reportId}`,
-			text: `📊 *Feedbackrapporten er klar til gjennomgang*\n*Arrangement:* &lt;Kode&gt; &amp; kaffe\n<${BIFROST_LOCAL_URL}/events/kode/report|Åpne rapporten>`,
+			text: `📊 *Feedbackrapporten er klar til gjennomgang*\n*Arrangement:* &lt;Kode&gt; &amp; kaffe\n<${BIFROST_LOCAL_URL}/events/${f.eventId}/report|Åpne rapporten>`,
 		};
 		expect(sent).toEqual(alert);
 		expect(recovered).toMatchObject(alert);

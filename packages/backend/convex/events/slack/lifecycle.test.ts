@@ -1610,7 +1610,6 @@ it("finds the previous approved report for internal planning context", async () 
 	const { t, companyId } = await setup();
 	const prior = await insertEvent(t, companyId, {
 		eventStart: START - 100 * DAY_MS,
-		slug: "prior",
 	});
 	const current = await insertEvent(t, companyId, { eventStart: START });
 	const campaignId = await t.run((ctx) =>
@@ -1644,7 +1643,7 @@ it("finds the previous approved report for internal planning context", async () 
 		if (!event) throw new Error("Missing event");
 		return previousCompanyReport(ctx, event, eventPlanningAt(START, 28));
 	});
-	expect(reminders).toContain("/events/prior/report");
+	expect(reminders).toContain(`/events/${prior}/report`);
 });
 
 it("scolds the lead organizer about missing attendance with Ey", async () => {
