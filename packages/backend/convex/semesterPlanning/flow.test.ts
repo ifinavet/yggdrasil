@@ -108,7 +108,6 @@ describe("the whole journey", () => {
 			"semesterPlanning/interest/emails:notifyApplicationsOpen",
 			"semesterPlanning/applications/confirmation:purgeExpired",
 			"iam/notifications:sendMessage",
-			"semesterPlanning/applications/sheet:appendApplication",
 		]);
 
 		const history = (await activityFor(t, applicationId)).map((row) =>
