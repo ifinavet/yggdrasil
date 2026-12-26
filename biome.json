@@ -135,6 +135,14 @@
 			"includes": ["apps/**", "packages/{auth,emails,shared}/**"],
 			"linter": {
 				"rules": {
+					"style": {
+						"useFilenamingConvention": {
+							"level": "error",
+							"options": {
+								"filenameCases": ["kebab-case"]
+							}
+						}
+					},
 					"suspicious": {
 						"noConsole": {
 							"level": "error",

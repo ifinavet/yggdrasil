@@ -1,6 +1,6 @@
 "use node";
 
-import { isValidOrgNumber } from "@workspace/shared/semester/orgNumber";
+import { isValidOrgNumber } from "@workspace/shared/semester/org-number";
 import { SUBMISSION_ID_PATTERN } from "@workspace/shared/validation";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";

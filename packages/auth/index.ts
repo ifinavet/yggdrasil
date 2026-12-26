@@ -1,2 +1,2 @@
-export { hasAdminRights, hasAllRights, hasBasicRights, hasEditRights } from "./accessRights";
-export { getAuthToken } from "./authToken";
+export { hasAdminRights, hasAllRights, hasBasicRights, hasEditRights } from "./access-rights";
+export { getAuthToken } from "./auth-token";

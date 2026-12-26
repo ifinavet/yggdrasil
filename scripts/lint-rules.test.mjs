@@ -39,6 +39,7 @@ const rejected = [
 	[app, 'export { z } from "zod/v4";', 'Import from "zod"'],
 	[app, 'export { Button } from "@workspace/ui/components//button";', "extra slash"],
 	[app, 'console.log("here");', "console"],
+	["apps/bifrost/src/orgNumber.ts", "export default 1;", "kebab-case"],
 	[backend, 'export { z } from "zod/v4";', 'Import from "zod"'],
 	[backend, 'import { BIFROST_URL } from "@workspace/shared/constants";', "bifrostOrigin()"],
 	[backend, 'import { HUGIN_LOCAL_URL } from "@workspace/shared/constants/urls";', "huginOrigin()"],

@@ -1,4 +1,4 @@
-import { formatOrgNumber, normalizeOrgNumber } from "@workspace/shared/semester/orgNumber";
+import { formatOrgNumber, normalizeOrgNumber } from "@workspace/shared/semester/org-number";
 import { Building2, ExternalLink, Plus } from "lucide-react";
 import Link from "next/link";
 import { createCompanyHref } from "@/components/companies/company-draft";

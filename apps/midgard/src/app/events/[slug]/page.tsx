@@ -15,7 +15,7 @@ import LargeUserCard from "@/components/cards/large-user";
 import { JsonLd } from "@/components/common/json-ld";
 import { EventMetadata } from "@/components/events/event-metadata";
 import TwoColumnsLoading from "@/components/loaders/two-columns-loading";
-import { notFoundOnConvexError } from "@/lib/notFoundOnConvexError";
+import { notFoundOnConvexError } from "@/lib/not-found-on-convex-error";
 import { eventPath } from "@/lib/sitemap";
 import { eventJsonLd } from "@/lib/structured-data";
 

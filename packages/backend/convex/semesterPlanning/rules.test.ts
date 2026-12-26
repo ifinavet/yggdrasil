@@ -3,7 +3,7 @@ import {
 	formatOrgNumber,
 	isValidOrgNumber,
 	toCompanyProfileOrgNumber,
-} from "@workspace/shared/semester/orgNumber";
+} from "@workspace/shared/semester/org-number";
 import {
 	compareSemesters,
 	defaultApplicationSemester,

@@ -8,7 +8,7 @@ import {
 	REJECTION_MAX_LENGTH,
 } from "@workspace/shared/job-listing-orders";
 import { formatNokFromOre } from "@workspace/shared/products";
-import { formatOrgNumber } from "@workspace/shared/semester/orgNumber";
+import { formatOrgNumber } from "@workspace/shared/semester/org-number";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";

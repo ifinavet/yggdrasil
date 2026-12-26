@@ -36,7 +36,7 @@
 		"./job-listings": "./job-listings/index.ts",
 		"./logo": "./logo/index.ts",
 		"./time": "./time/index.ts",
-		"./semester/orgNumber": "./semester/orgNumber.ts",
+		"./semester/org-number": "./semester/org-number.ts",
 		"./semester/limits": "./semester/limits.ts",
 		"./semester/interest": "./semester/interest.ts",
 		"./semester/application": "./semester/application.ts",

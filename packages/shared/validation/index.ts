@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ORG_NUMBER_PATTERN } from "../semester/orgNumber";
+import { ORG_NUMBER_PATTERN } from "../semester/org-number";
 
 export const SUBMISSION_ID_PATTERN = /^[A-Za-z0-9-]{8,64}$/;
 
