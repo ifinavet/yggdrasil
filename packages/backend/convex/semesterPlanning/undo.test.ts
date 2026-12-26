@@ -39,8 +39,8 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-async function plan() {
-	const { t, companyId } = await setup();
+async function plan(options?: Parameters<typeof setup>[0]) {
+	const { t, companyId } = await setup(options);
 	const editorUser = await insertUser(t, "kari@ifinavet.no");
 	await grantRole(t, editorUser._id, "internal");
 	await insertInternal(t, editorUser._id, "Leder");
@@ -262,6 +262,27 @@ describe("undoing the deletion of a semester", () => {
 		expect(await liveRows(t)).toEqual([1, 1, 1, 1, 1, 1]);
 	});
 
+	it("counts the students again when it comes back after the snapshot is cleared", async () => {
+		const { t, semesterId, deletionId } = await deleted();
+		await t.run((ctx) => ctx.db.patch(semesterId, { studentSnapshotAt: 1 }));
+		await endUndoWindow(t);
+
+		await t.mutation(internal.deletions.mutations.restore, { deletionId });
+
+		const semester = await t.run((ctx) => ctx.db.get(semesterId));
+		expect(semester).toMatchObject({ status: "draft" });
+		expect(semester).not.toHaveProperty("studentSnapshotAt");
+	});
+
+	it("keeps the time of a snapshot that is still there", async () => {
+		const { t, editor, semesterId, deletionId } = await deleted();
+		await t.run((ctx) => ctx.db.patch(semesterId, { studentSnapshotAt: 1 }));
+
+		await editor.mutation(undo, { deletionId });
+
+		expect(await t.run((ctx) => ctx.db.get(semesterId))).toMatchObject({ studentSnapshotAt: 1 });
+	});
+
 	it("still erases an unconfirmed application when its link expires, and brings back the rest", async () => {
 		const { t, editor, pendingId, deletionId } = await deleted();
 		vi.setSystemTime(Date.now() + UNDO_WINDOW_MS / 2 + 100);
@@ -273,6 +294,40 @@ describe("undoing the deletion of a semester", () => {
 		await editor.mutation(undo, { deletionId });
 
 		expect(await liveRows(t)).toEqual([1, 1, 1, 0, 0, 1]);
+	});
+
+	it("can be undone at the size that can be deleted, within the limits of a transaction", async () => {
+		const { t, companyId, semesterId, editor, editorUser } = await plan({
+			transactionLimits: true,
+		});
+		const eventId = await insertEvent(t, companyId);
+		const add = (count: number) =>
+			t.run(async (ctx) => {
+				for (let i = 0; i < count; i++) {
+					await ctx.db.insert("semesterPlanEvents", {
+						semesterId,
+						eventId,
+						addedBy: editorUser._id,
+					});
+				}
+			});
+		const remove = () => editor.mutation(semesters.mutations.deleteSemester, { semesterId });
+
+		await add(501);
+		expect(await refusalMessageFrom(remove())).toBe(
+			"Semesteret er for stort til å slettes herfra.",
+		);
+		await t.run(async (ctx) => {
+			const extra = await ctx.db.query("semesterPlanEvents").first();
+			if (extra) await ctx.db.delete(extra._id);
+			for (let i = 1; i < 500; i++) {
+				await ctx.db.insert("semesterDates", { semesterId, date: `2027-${i}` });
+			}
+		});
+		const { deletionId } = await remove();
+		await editor.mutation(undo, { deletionId });
+
+		expect((await liveRows(t)).slice(0, 3)).toEqual([1, 500, 500]);
 	});
 
 	it("refuses when the term has a new semester, or its events are in another plan", async () => {
@@ -394,6 +449,26 @@ describe("undoing what deleted a draft event", () => {
 		expect(await refusalMessageFrom(editor.mutation(undo, { deletionId }))).toBe(
 			"Søknaden er endret i mellomtiden, så arrangementet kan ikke gjenopprettes.",
 		);
+	});
+
+	it("wants the company back before its event", async () => {
+		const world = await booked();
+		const { t, companyId, editor, editorUser, eventId } = world;
+		const receipt = await withdraw(world);
+		const deletionId = receipt?.deletionId as Id<"deletions">;
+		await t.run(async (ctx) => {
+			for (const right of await ctx.db.query("accessRights").collect()) {
+				if (right.userId === editorUser._id) await ctx.db.patch(right._id, { role: "admin" });
+			}
+		});
+		const company = await editor.mutation(api.companies.mutations.remove, { id: companyId });
+
+		expect(await refusalMessageFrom(editor.mutation(undo, { deletionId }))).toBe(
+			"Bedriften til arrangementet er slettet. Gjenopprett den først.",
+		);
+		await editor.mutation(undo, { deletionId: company.deletionId });
+		await editor.mutation(undo, { deletionId });
+		expect(await runLive(t, (ctx) => ctx.db.get(eventId))).not.toBeNull();
 	});
 
 	it("has nothing to undo when no event was deleted", async () => {

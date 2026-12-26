@@ -67,6 +67,18 @@ export const semesterRules: KindRules = {
 		const [semester] = await deletedRows(ctx, deletion, "semesters");
 		if (semester) await clearStudentSnapshots(ctx, semester._id);
 	},
+	afterRestore: async (ctx, deletion) => {
+		const semester = await requireDeletedRow(ctx, deletion, "semesters");
+		const snapshot = await ctx.db
+			.query("semesterStudentSnapshots")
+			.withIndex("by_semesterId", (q) => q.eq("semesterId", semester._id))
+			.first();
+		if (snapshot) return;
+		await ctx.db.patch(semester._id, {
+			studentSnapshotAt: undefined,
+			studentSnapshotProgress: undefined,
+		});
+	},
 	restorableWithout: ["pendingCompanyApplications", "companyApplicationConfirmations"],
 };
 

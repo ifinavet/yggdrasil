@@ -392,7 +392,7 @@ export const unfinalizePlan = mutation({
 
 // A semester holds a few hundred applications at most; a bigger one is refused rather than half
 // deleted.
-const DELETE_LIMIT = 2000;
+const DELETE_LIMIT = 500;
 
 async function takeAll<T>(rows: { take: (n: number) => Promise<T[]> }): Promise<T[]> {
 	const found = await rows.take(DELETE_LIMIT + 1);

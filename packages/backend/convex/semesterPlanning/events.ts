@@ -276,6 +276,9 @@ export async function requireDraftEventRelinkable(
 ): Promise<void> {
 	const { application } = await requireDetachedApplication(ctx, deletion);
 	const event = await requireDeletedRow(ctx, deletion, "events");
+	if (!(await ctx.db.get(event.hostingCompany))) {
+		throw new ConvexError("Bedriften til arrangementet er slettet. Gjenopprett den først.");
+	}
 	await requireAssignableDate(ctx, application, eventDate(event));
 }
 

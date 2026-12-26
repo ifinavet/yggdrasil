@@ -7,7 +7,7 @@ import { unfilteredWriter } from "./database";
 import type { detachedApplication } from "./schema";
 import type { DeletionKind, GuardedTable, SoftDeletedTable } from "./tables";
 
-const MAX_DELETED_ROWS = 4000;
+const MAX_DELETED_ROWS = 2000;
 
 export const deletionReceipt = v.object({
 	deletionId: v.id("deletions"),
