@@ -39,7 +39,6 @@ async function announceCreation(
 
 		await progress({ creationNoticeChannelId: slackChannelId });
 	} catch (error) {
-		// A central-channel outage must not hold up the organizers. Retry on the next reconciliation.
 		console.error(`Could not announce creation of ${slackChannelId}`, error);
 	}
 }
@@ -52,7 +51,6 @@ async function deliverNotifications(
 	messages: Context["messages"],
 	progress: Progress,
 ) {
-	// Each failure belongs to its message; keep delivering the rest of the queue.
 	let failed = false;
 	for await (const queued of messages) {
 		if (!lifecycleEnabled()) return;
@@ -129,7 +127,6 @@ async function updateChannel(
 			await progress({ archived: true });
 			return;
 		}
-		// Slack bot tokens cannot unarchive. Keep the old history and reserve one replacement.
 		channel = await ctx.runMutation(internal.events.slack.state.replaceArchivedChannel, {
 			channelId: channel._id,
 			token,
@@ -153,7 +150,6 @@ async function updateChannel(
 	try {
 		if (info?.purpose?.value !== purpose) await slack.setChannelPurpose(slackChannelId, purpose);
 		info ??= await slack.channelInfo(slackChannelId);
-		// Migrate temporary names left by the old creator, never rename an established channel.
 		const actualName =
 			info.name === `ygg-${channel._id}-${generation}`
 				? await slack.renameChannel(slackChannelId, name)
@@ -232,7 +228,6 @@ async function reconcilePages(
 	if (!page.isDone) await reconcilePages(ctx, failures, page.continueCursor);
 }
 
-/** Creates shared channels, reconciles organizer access, sends event notices and archives completed work. */
 export const reconcile = internalAction({
 	args: {},
 	handler: async (ctx): Promise<void> => {

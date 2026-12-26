@@ -1,7 +1,6 @@
 import { Text } from "react-email";
 import { EmailLayout, SummaryTable } from "../components/email-layout.js";
 
-/** To Navet: a company wants to know when applications for bedriftspresentasjoner open. */
 export default function CompanyInterestEmail({
 	companyName,
 	email,

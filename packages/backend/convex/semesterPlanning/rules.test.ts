@@ -156,7 +156,6 @@ describe("defaultApplicationSemester", () => {
 		["2026-09-28", [autumn26, spring27], spring27],
 		["2026-09-28", [spring27, autumn26], spring27],
 		["2026-09-28", [autumn26], autumn26],
-		// Next spring is not open: the running semester beats one a year away.
 		["2026-09-28", [autumn26, autumn27], autumn26],
 		["2026-12-31", [autumn26, spring27], spring27],
 		["2027-01-01", [autumn26, spring27], spring27],
@@ -179,10 +178,8 @@ describe("defaultApplicationSemester", () => {
 		const oldOpen = { ...autumn26, applicationDeadline: "2026-04-01" };
 		const newOpen = { ...autumn27, applicationDeadline: "2027-04-01" };
 
-		// Without deadlines the running semester wins; with the old deadline gone, the new one does.
 		expect(defaultApplicationSemester("2026-09-28", [autumn26, autumn27])).toEqual(autumn26);
 		expect(defaultApplicationSemester("2026-09-28", [oldOpen, newOpen])).toEqual(newOpen);
-		// On the deadline day it still counts as open.
 		expect(
 			defaultApplicationSemester("2026-04-01", [
 				oldOpen,

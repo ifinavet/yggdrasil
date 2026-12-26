@@ -59,7 +59,6 @@ export const enqueue = internalMutation({
 	},
 });
 
-/** Provider callbacks, never enqueue success, confirm that a reminder batch was sent. */
 export async function recordReminderSent(ctx: MutationCtx, emailId: string, type: string) {
 	const delivery = await ctx.db
 		.query("eventReminderDeliveries")

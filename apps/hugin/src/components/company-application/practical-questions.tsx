@@ -30,7 +30,6 @@ function yesNo(value: boolean | null): "yes" | "no" | "" {
 
 const PURCHASER_PROMPT_ID = "food-purchaser";
 
-/** «Praktisk»: where, food and drinks, and Escape. */
 export function PracticalQuestions({ form }: Readonly<{ form: ApplicationFormApi }>) {
 	return (
 		<>
@@ -55,7 +54,6 @@ export function PracticalQuestions({ form }: Readonly<{ form: ApplicationFormApi
 				}}
 			</form.Field>
 
-			{/* One question with two answers: whether there is food, and then who buys it. */}
 			<form.Field name="foodPurchasedBy">
 				{(purchaser) => (
 					<form.Field name="foodAndDrinks">

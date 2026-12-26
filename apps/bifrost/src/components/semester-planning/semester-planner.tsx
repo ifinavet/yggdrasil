@@ -30,16 +30,10 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]["value"];
 
-/** The semester the page opens on: the open one, else the newest. */
 function defaultSemester(semesters: Doc<"semesters">[]) {
 	return semesters.find((semester) => semester.status === "open") ?? semesters[0];
 }
 
-/**
- * The Semesterplan page: a semester select with previous and next buttons, and the Plan,
- * Fordeling, Søknader and Innstillinger tabs. The semester and tab live in the URL (`?semester=`
- * and `?tab=`), so links and reloads keep them. Plan opens first; internal members only see Plan.
- */
 export function SemesterPlanner({
 	preloadedSemesters,
 	canEdit,
@@ -92,7 +86,6 @@ export function SemesterPlanner({
 		);
 	}
 
-	// The list is newest first, so the next semester sits before the selected one.
 	const index = semesters.findIndex((semester) => semester._id === selected._id);
 	const previous = semesters[index + 1];
 	const next = semesters[index - 1];
@@ -163,15 +156,12 @@ export function SemesterPlanner({
 					</Tabs>
 				)}
 
-				{/* The open tab's filters and buttons, at the far right. When they do not fit next to the
-				    tabs, the slot takes a line of its own instead of overflowing behind the tabs. */}
 				<div
 					ref={setActionsSlot}
 					className="flex min-w-0 flex-wrap items-center gap-3 sm:min-w-fit sm:flex-1 sm:justify-end"
 				/>
 			</div>
 
-			{/* Keyed by semester, so switching semester starts the Plan's filters over. */}
 			{tab === "plan" && <PlanTab key={selected._id} semester={selected} canEdit={canEdit} />}
 			{tab === "fordeling" && <DistributionTab semester={selected} />}
 			{tab === "soknader" && <ApplicationsTab semester={selected} />}

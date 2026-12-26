@@ -78,7 +78,6 @@ function CompanyReport({
 			}
 		}
 		void load();
-		// Refresh access after returning to the tab, and while open, so revoked links stop displaying the report.
 		const refresh = () => {
 			if (document.visibilityState === "visible") void load();
 		};

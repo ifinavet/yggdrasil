@@ -17,7 +17,6 @@ export async function computeEventStats(
 ): Promise<EventNumbers> {
 	const history = preloaded ?? (await registrationHistory(ctx, event._id));
 	const entries = history.entries.filter(({ at }) => at <= cutoff);
-	// Current seats come from the authoritative rows, including legacy pending offers.
 	const rows =
 		cutoff === Number.POSITIVE_INFINITY ? history.registrations : registrationsAt(history, cutoff);
 	const registered = rows.filter((row) => row.status === "registered");

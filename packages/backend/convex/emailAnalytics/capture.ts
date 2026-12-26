@@ -4,7 +4,6 @@ import { internal } from "../_generated/api";
 import { internalAction, internalQuery } from "../functions";
 import { sha256 } from "../lib/tokens";
 
-// Resend reports opens only for domains with open tracking turned on in the Resend dashboard.
 const CAPTURED_EVENTS = {
 	"email.delivered": "resend-email_delivered",
 	"email.opened": "resend-email_opened",
@@ -21,7 +20,6 @@ export type CapturedEmailEvent = {
 	createdAt: string;
 };
 
-/** The fields PostHog needs from a verified Resend webhook payload, or null to ignore it. */
 export function capturedEmailEvent(payload: unknown): CapturedEmailEvent | null {
 	if (typeof payload !== "object" || payload === null) return null;
 	const { type, created_at: createdAt, data } = payload as Record<string, unknown>;
@@ -62,8 +60,6 @@ export const capture = internalAction({
 			body: JSON.stringify({
 				api_key: token,
 				event: CAPTURED_EVENTS[type],
-				// Recipients without an account, such as companies, are counted by a hash of their
-				// address. PostHog never stores the address and makes no person profile for them.
 				distinct_id: userId ?? `email:${await sha256(email)}`,
 				timestamp: createdAt,
 				properties: {

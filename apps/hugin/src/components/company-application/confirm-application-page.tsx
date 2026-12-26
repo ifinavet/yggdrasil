@@ -7,10 +7,6 @@ import { ApplicationReceipt } from "./application-receipt";
 
 const confirmation = api.semesterPlanning.applications.confirmation;
 
-/**
- * /bestill-bedpres/bekreft#token=…: where the link in the confirmation email leads. The application
- * reaches Navet when the company presses confirm; after that the link shows the receipt.
- */
 export function ConfirmApplicationPage() {
 	return (
 		<EmailLinkConfirmPage

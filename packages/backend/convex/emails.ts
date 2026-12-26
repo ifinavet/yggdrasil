@@ -12,15 +12,6 @@ import { internalAction } from "./functions";
 import { midgardOrigin } from "./lib/origins";
 import { transactionalEmail } from "./lib/transactionalEmail";
 
-/**
- * Sends the email informing a participant that they received points.
- *
- * @param {string} participantEmail - The recipient email address.
- * @param {number} severity - The number of points assigned.
- * @param {string} reason - The reason for the points.
- *
- * @returns {Promise<void>} - Resolves when the email has been sent.
- */
 export const sendGottenPointsEmail = internalAction({
 	args: {
 		participantEmail: v.string(),
@@ -49,13 +40,6 @@ export const sendGottenPointsEmail = internalAction({
 	},
 });
 
-/**
- * Sends the email informing a participant that they have exceeded the points threshold.
- *
- * @param {string} participantEmail - The recipient email address.
- *
- * @returns {Promise<void>} - Resolves when the email has been sent.
- */
 export const sendTooManyPointsEmail = internalAction({
 	args: {
 		participantEmail: v.string(),
@@ -75,16 +59,6 @@ export const sendTooManyPointsEmail = internalAction({
 	},
 });
 
-/**
- * Sends the email offering a waitlisted participant an available seat.
- *
- * @param {string} participantEmail - The recipient email address.
- * @param {Id<"events">} eventId - The id of the event.
- * @param {string} eventTitle - The event title.
- * @param {Id<"registrations">} registrationId - The registration id used in the acceptance URL.
- *
- * @returns {Promise<void>} - Resolves when the email has been sent.
- */
 export const sendAvailableSeatEmail = internalAction({
 	args: {
 		participantEmail: v.string(),
@@ -116,16 +90,6 @@ export const sendAvailableSeatEmail = internalAction({
 	},
 });
 
-/**
- * Sends the free-for-all email for released event seats.
- *
- * @param {string} participantEmail - The recipient email address.
- * @param {Id<"events">} eventId - The id of the event.
- * @param {string} eventTitle - The event title.
- * @param {number} availableSeats - The number of available seats.
- *
- * @returns {Promise<void>} - Resolves when the email has been sent.
- */
 export const sendFreeForAll = internalAction({
 	args: {
 		participantEmail: v.string(),

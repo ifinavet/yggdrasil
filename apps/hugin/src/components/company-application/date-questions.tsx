@@ -11,7 +11,6 @@ import {
 } from "./application-question";
 import type { ApplicationFormApi } from "./use-application-form";
 
-/** «Datoer»: the open dates that suit the company, and any wishes about them. */
 export function DateQuestions({
 	form,
 	dates,

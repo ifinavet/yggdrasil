@@ -10,25 +10,16 @@ import ParagraphSkeleton from "@/components/loaders/paragraph-skeleton";
 export default function LoadingHomePage() {
 	return (
 		<div className="grid gap-8">
-			{/* Welcome banner skeleton */}
-			{/*<div className='-mt-8 bg-primary-light py-4 text-center'>
-				<Skeleton className='mx-auto h-6 w-96' />
-			</div>*/}
-
 			<ResponsiveCenterContainer>
 				<div className="grid justify-center gap-8 md:grid-cols-2">
-					{/* Main sponsor skeleton */}
 					<MainSponsorCardSkeleton />
 
-					{/* Events carousel skeleton */}
 					<EventsCarouselSkeleton />
 				</div>
 			</ResponsiveCenterContainer>
 
-			{/* Job listings skeleton */}
 			<JobListingCardSkeleton />
 
-			{/* About section skeleton */}
 			<ResponsiveCenterContainer>
 				<TwoColumns
 					className="gap-2!"

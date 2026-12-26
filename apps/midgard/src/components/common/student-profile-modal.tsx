@@ -57,7 +57,6 @@ function GraduatedProfile() {
 	);
 }
 
-// Sign-up creates the profile itself, so the prompt waits until the visitor has left that page.
 function MissingProfile() {
 	const pathname = usePathname();
 	const missing = useQuery(api.users.students.queries.missingProfile);

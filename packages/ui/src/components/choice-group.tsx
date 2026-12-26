@@ -4,7 +4,6 @@ import { cn } from "@workspace/ui/lib/utils";
 const PEER_FOCUS =
 	"peer-focus-visible:outline-3 peer-focus-visible:outline-[color-mix(in_oklab,var(--ring)_55%,transparent)] peer-focus-visible:outline-offset-2";
 
-/** A chosen card fills with the primary colour; an unanswered one gets a red border when invalid. */
 function cardTone(selected: boolean, invalid: boolean): string {
 	if (selected) return "border-primary bg-primary text-primary-foreground";
 	return cn("bg-card text-foreground", invalid ? "border-destructive" : "border-input");
@@ -12,11 +11,6 @@ function cardTone(selected: boolean, invalid: boolean): string {
 
 export type ChoiceOption<T extends string> = { value: T; label: string; description?: string };
 
-/**
- * Radio cards on RadioGroup, for a question with a few answers. `stack` draws one card per row
- * with a radio dot and an optional second line; `row` draws equal segments side by side, as for
- * Ja / Nei.
- */
 export function ChoiceGroup<T extends string>({
 	name,
 	options,

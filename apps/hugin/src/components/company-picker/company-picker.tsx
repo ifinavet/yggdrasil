@@ -17,7 +17,6 @@ import { Check, ChevronsUpDown, Search } from "lucide-react";
 import { useState } from "react";
 import { type RegistryHit, useRegistrySearch } from "./use-registry-search";
 
-// Company-facing copy for the picker, shared by the Hugin order and application forms.
 export const companyPickerCopy = {
 	placeholder: "Velg bedrift",
 	search: "Søk etter bedrift",
@@ -36,7 +35,6 @@ export const companyPickerCopy = {
 	backToList: "Velg fra listen i stedet",
 } as const;
 
-/** «924 773 189 · AS · OSLO»: the organization number and what else is known about the company. */
 export function hitMeta(hit: {
 	orgNumber: string;
 	organizationForm?: string;
@@ -49,14 +47,9 @@ export function hitMeta(hit: {
 
 export type CompanyOption = FunctionReturnType<typeof api.companies.queries.pickerOptions>[number];
 
-/** A company Navet already has, or one found in Enhetsregisteret. */
 export type PickedCompany =
 	{ kind: "existing"; company: CompanyOption } | { kind: "registry"; hit: RegistryHit };
 
-/**
- * A combobox over the companies Navet has, with a search in Enhetsregisteret for a company that is
- * not on the list. Blocked registry companies are listed but cannot be chosen.
- */
 export function CompanyPicker({
 	id,
 	selectedName,
@@ -67,9 +60,7 @@ export function CompanyPicker({
 	onChange,
 }: Readonly<{
 	id: string;
-	/** The name on the button, or "" while nothing is picked. */
 	selectedName: string;
-	/** The listed company that is picked, if any. */
 	selectedId?: string;
 	companies: readonly CompanyOption[];
 	invalid: boolean;

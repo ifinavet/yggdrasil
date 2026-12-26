@@ -1,6 +1,5 @@
 import { type BreadcrumbStep, PageBreadcrumb } from "../common/page-breadcrumb";
 
-/** Hjem › Semesterplan › each step of `trail`; the last step is the current page. */
 export function SemesterplanBreadcrumb({ trail = [] }: Readonly<{ trail?: BreadcrumbStep[] }>) {
 	return (
 		<PageBreadcrumb

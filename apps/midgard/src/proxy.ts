@@ -18,10 +18,5 @@ export default isLocalDevelopment
 		});
 
 export const config = {
-	matcher: [
-		// Run on all routes except Next.js internals so Clerk middleware is detected on error/asset/404 requests
-		"/((?!_next).*)",
-		// Always run for API routes
-		"/(api|trpc)(.*)",
-	],
+	matcher: ["/((?!_next).*)", "/(api|trpc)(.*)"],
 };

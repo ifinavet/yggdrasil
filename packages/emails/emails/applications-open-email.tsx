@@ -2,7 +2,6 @@ import { COMPANY_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
 import { Link, Section, Text } from "react-email";
 import { EmailButton, EmailLayout } from "../components/email-layout.js";
 
-/** To a company that asked to hear when applications open: they are open now. */
 export default function ApplicationsOpenEmail({
 	companyName,
 	semester,

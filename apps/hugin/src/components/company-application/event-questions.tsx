@@ -13,7 +13,6 @@ import {
 } from "./application-question";
 import type { ApplicationFormApi } from "./use-application-form";
 
-/** «Arrangementet»: the product, the number of students and the description. */
 export function EventQuestions({
 	form,
 	products,

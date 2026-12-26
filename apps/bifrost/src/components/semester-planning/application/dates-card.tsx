@@ -20,10 +20,6 @@ const CHIP =
 	"inline-flex h-6 items-center gap-1 rounded-full border px-2.5 font-medium text-[12px] tabular-nums";
 const UNAVAILABLE = "border-transparent bg-muted/60 text-muted-foreground line-through";
 
-/**
- * «Datoer de kan»: the days the company ticked, and the days it asked for instead. A free day
- * can be clicked to give it to the company; while an offer is open or accepted, that asks first.
- */
 export function DatesCard({
 	details,
 	context,

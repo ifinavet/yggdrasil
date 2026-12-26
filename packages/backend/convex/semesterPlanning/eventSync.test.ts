@@ -20,10 +20,6 @@ import { api } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { cancelInvoice, invoiceFor, scheduleInvoice } from "../invoicing/schedule";
 
-// An application with an event is one booking: the plan and the event editor change the same
-// date and the same team.
-
-// Tuesday 9 February 2027, 16:15 in Oslo.
 const FEB_9 = Date.parse("2027-02-09T15:15:00Z");
 const FEB_11 = Date.parse("2027-02-11T15:15:00Z");
 

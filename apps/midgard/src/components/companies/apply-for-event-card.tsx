@@ -17,19 +17,11 @@ import ContainerCard from "@/components/cards/container-card";
 
 const CARD = "gap-3 bg-primary-light dark:bg-zinc-800";
 
-/**
- * A small card on /companies with the semester open for applications, its deadline and a button
- * to the Hugin form. With several open, it shows the one the form starts on. While none is open,
- * it says so and leads to Hugin, where companies can ask to hear when applications open. Cached
- * for minutes, not forever
- * like the rest of the page, so a newly opened semester or a changed deadline shows up quickly.
- */
 export default async function ApplyForEventCard() {
 	"use cache";
 	cacheLife("minutes");
 
 	const today = osloToday(Date.now());
-	// The semester the Hugin form starts on, so the card and the form agree.
 	const semester = defaultApplicationSemester(
 		today,
 		await fetchQuery(api.semesterPlanning.semesters.queries.listOpenForApplications, {}),

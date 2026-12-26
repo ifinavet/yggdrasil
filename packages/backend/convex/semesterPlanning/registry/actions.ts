@@ -11,20 +11,9 @@ import {
 } from "./client";
 import { RATE_LIMITED_MESSAGE, REGISTRY_UNAVAILABLE_MESSAGE } from "./messages";
 
-/** A search query must be at least this long, and at most MAX_QUERY_LENGTH. */
 const MIN_QUERY_LENGTH = 2;
 const MAX_QUERY_LENGTH = 100;
 
-/**
- * Searches Enhetsregisteret for the Hugin company picker. Public: it only returns what brreg
- * publishes. A nine-digit query is treated as an organization number.
- *
- * @param {string} query - A company name or organization number.
- *
- * @throws - An error if the query is too short or long, the search is rate limited, or brreg
- * does not answer.
- * @returns {BrregHit[]} - Up to ten hits, with a reason when a company cannot apply.
- */
 export const searchCompanies = action({
 	args: { query: v.string() },
 	returns: v.array(

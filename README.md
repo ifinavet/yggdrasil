@@ -40,14 +40,11 @@ The project uses Turborepo to manage the different services and is structured li
 │   ├── 🧩 shared/          # Shared constants, validation and rules
 │   ├── 🔧 typescript-config/ # Shared TypeScript configuration
 │   └── 🎨 ui/           # Shared React component library
-├── 📁 docs/               # Documentation files
 ├── 📜 package.json      # Monorepo-level scripts and dependencies
 └── ...
 ```
 
 ## Running the projects locally 💻
-
-**Follow this guide first, then use the per-project READMEs for application-specific information.**
 
 You need [pnpm](https://pnpm.io/) and [Node.js](https://nodejs.org/) 22.12 or later in the 22 series, 24, or 26 and later (`engines` in [`package.json`](package.json)).
 
@@ -113,7 +110,7 @@ This starts the local backend, Midgard at `http://localhost:3000`, Bifrost at `h
 Every pull request runs [these four commands](.github/workflows/ci.yml), which you can also run locally:
 
 ```bash
-pnpm lint          # biome (pnpm lint:fix writes the fixes), then knip for unused code and dependencies
+pnpm lint          # biome (pnpm lint:fix writes the fixes), then unused code and nested Markdown
 pnpm check-types   # shared dependency versions, then tsc --noEmit in every package
 pnpm compile       # next build in compile mode, no backend needed
 pnpm test          # the project lint rules, then vitest per package
@@ -149,7 +146,7 @@ That's great! We love any and all contributions, but sadly, as we are students, 
 2. **Found an existing approved issue or got your issue approved?**
    - Great! You can now start contributing to the codebase. Before starting, we would highly appreciate it if you read the [`CONTRIBUTING.md`](CONTRIBUTING.md), as it describes how to contribute. After reading the contribution documentation, you can get set up. Since this project consists of multiple applications, there are quite a few steps to get everything ready, but we are actively working to make it easier.
 3. **Get started and set up the project for local development.**
-   - Since not all issues require all services to run, we have separated the “getting started” documentation for each service. Go to the service that you want to set up and read through its README. For most issues, the most common services that need to be set up are Convex and Midgard.
+   - Since not all issues require all services to run, you only need to set up the services your issue touches. For most issues, the most common services that need to be set up are Convex and Midgard.
 4. **Finished with your contribution and want to merge?**
    - Great work! You are almost at the finish line. Create a PR with your contribution following the guidelines written in the [`CONTRIBUTING.md`](CONTRIBUTING.md) file and wait for the primary maintainer to approve and merge your PR. If “webansvarlig-ifinavet” is not automatically selected to approve the PR, you can select it manually. If the account is not requested for approval, the primary maintainer will not be notified and it will cause a delay in merging.
    - Should your PR, in an unfortunate event, be declined, you will be provided with an explanation of what you need to change in order for it to be approved. Should you have any questions about the explanation, feel free to comment on the comment.

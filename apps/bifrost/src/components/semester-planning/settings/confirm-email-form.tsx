@@ -20,7 +20,6 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 
-/** The company the preview is written for. */
 const PREVIEW_COMPANY = "FJORDKODE AS";
 
 const schema = z.object({
@@ -36,16 +35,10 @@ const schema = z.object({
 		.max(CONFIRM_EMAIL_LIMITS.text, `Teksten kan ha høyst ${CONFIRM_EMAIL_LIMITS.text} tegn.`),
 });
 
-/** A value equal to the default is stored as empty, so the semester follows later default changes. */
 function stored(value: string, fallback: string): string {
 	return value.trim() === fallback ? "" : value.trim();
 }
 
-/**
- * The email a company gets after sending the bedpres form: its subject and text, with a preview.
- * The confirm button and the line with the link are always added under the text, so they cannot
- * be removed by mistake.
- */
 export function ConfirmEmailForm({ semester }: Readonly<{ semester: Doc<"semesters"> }>) {
 	const updateSettings = useMutation(api.semesterPlanning.semesters.mutations.updateSettings);
 	const [saveError, setSaveError] = useState<string>();

@@ -31,7 +31,6 @@ async function eventSetup() {
 	const applicationId = await insertApplication(t, semesterId, {
 		status: "confirmed",
 		assignedDate: "2027-02-09",
-		// The org.nr. of the fixture's company profile, «Testbedrift».
 		orgNumber: "123456789",
 		responsibleUserId: responsible._id,
 		helperUserIds: [helper._id],

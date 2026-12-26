@@ -1,7 +1,6 @@
 import { cn } from "@workspace/ui/lib/utils";
 import type { ReactNode } from "react";
 
-/** One of several parts stacked in the same card, with a small heading. */
 export function CardSection({
 	title,
 	aside,
@@ -20,7 +19,6 @@ export function CardSection({
 	);
 }
 
-/** Label and value pairs; `columns={2}` puts two pairs on a row from the sm breakpoint. */
 export function DetailList({
 	items,
 	columns = 1,

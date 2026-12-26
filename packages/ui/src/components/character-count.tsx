@@ -1,7 +1,5 @@
-/** Start announcing the count only once the answer gets close to the limit. */
 const ANNOUNCE_FROM_SHARE = 0.9;
 
-/** «120 / 2000» under a text answer. Read out politely once the limit is near. */
 export function CharacterCount({
 	id,
 	length,

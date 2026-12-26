@@ -22,7 +22,6 @@ import { OFFER_TITLE_CLASS, OfferDayCard, OfferFacts } from "./offer-parts";
 
 const COPY = COMPANY_OFFER_COPY.offer;
 
-/** The open offer: the facts, the terms box and the three answers. */
 export function AcceptOfferForm({
 	token,
 	offer,
@@ -43,7 +42,6 @@ export function AcceptOfferForm({
 		onSubmit: async ({ value }) => {
 			setServerError(undefined);
 			try {
-				// The live query then moves the page to the accepted state.
 				await accept({ token, acceptTerms: value.acceptTerms });
 			} catch (error) {
 				setServerError(companyErrorMessage(error));

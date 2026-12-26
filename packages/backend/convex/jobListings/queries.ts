@@ -4,14 +4,6 @@ import type { DataModel, Doc } from "../_generated/dataModel";
 import { currentUserHasRole, internalRoles } from "../auth/accessRights";
 import { type QueryCtx, query } from "../functions";
 
-/**
- * Fetches job listings, optionally filtered by count and type.
- *
- * @param {number | undefined} n - The optional maximum number of listings to return.
- * @param {string | undefined} type - The optional listing type filter.
- *
- * @returns {Promise<Array<Doc<"jobListings"> & { companyName: string, companyLogo: string }>>} - Listings with company metadata.
- */
 export const getAll = query({
 	args: {
 		n: v.optional(v.number()),
@@ -62,16 +54,6 @@ function publishedListingsByDeadline(
 	return publishedListings;
 }
 
-/**
- * Fetches published active job listings with optional filtering and sorting.
- *
- * @param {number | undefined} n - The optional maximum number of listings to return.
- * @param {string | undefined} listingType - The optional listing type filter.
- * @param {string | undefined} sorting - The optional sort mode.
- * @param {Id<"companies"> | undefined} company - The optional company filter.
- *
- * @returns {Promise<Array<PublicJobListing & { companyName: string, companyLogo: string }>>} - Active listings with company metadata.
- */
 export const getAllPublishedAndActive = query({
 	args: {
 		n: v.optional(v.number()),
@@ -114,16 +96,6 @@ export const getAllPublishedAndActive = query({
 	},
 });
 
-/**
- * Enriches job listings with hosting company name and logo URL. Listings of a deleted company are
- * left out.
- *
- * @param {QueryCtx} ctx - The Convex query context.
- * @param {Doc<"jobListings">[]} listings - The listings to enrich.
- *
- * @throws - An error if the logo or image URL cannot be resolved.
- * @returns {Promise<Array<Doc<"jobListings"> & { companyName: string, companyLogo: string }>>} - The enriched listings.
- */
 function publicJobListing(listing: Doc<"jobListings">) {
 	const {
 		_id,
@@ -184,14 +156,6 @@ async function addCompanyToListings<Listing extends Pick<Doc<"jobListings">, "co
 	return listingsWithCompany.filter((listing) => listing !== null);
 }
 
-/**
- * Fetches a job listing by id with its contacts.
- *
- * @param {string} id - The id of the listing to fetch, as it appears in the URL.
- *
- * @throws - An error if the id is malformed or the listing cannot be found.
- * @returns {Doc<"jobListings"> & { contacts: Array<{ id: Id<"jobListingContacts">, name: string, email?: string, phone?: string }> }} - The listing with contact data.
- */
 export const getById = query({
 	args: {
 		id: v.string(),

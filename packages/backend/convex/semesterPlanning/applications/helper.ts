@@ -6,15 +6,6 @@ import { internalRoles, userHasRole } from "../../auth/accessRights";
 import type { MutationCtx, QueryCtx } from "../../functions";
 import { applicationStatus } from "../schema";
 
-/**
- * Reads an application or throws a Norwegian not-found error.
- *
- * @param {QueryCtx | MutationCtx} ctx - The Convex query or mutation context.
- * @param {Id<"companyApplications">} applicationId - The application to read.
- *
- * @throws - An error if the application does not exist.
- * @returns {Promise<Doc<"companyApplications">>} - The application.
- */
 export async function requireApplication(
 	ctx: QueryCtx | MutationCtx,
 	applicationId: Id<"companyApplications">,
@@ -24,14 +15,6 @@ export async function requireApplication(
 	return application;
 }
 
-/**
- * Lists every application in a semester.
- *
- * @param {QueryCtx | MutationCtx} ctx - The Convex query or mutation context.
- * @param {Id<"semesters">} semesterId - The semester.
- *
- * @returns {Promise<Doc<"companyApplications">[]>} - The applications, in no particular order.
- */
 export async function listApplicationsInSemester(
 	ctx: QueryCtx | MutationCtx,
 	semesterId: Id<"semesters">,
@@ -42,10 +25,6 @@ export async function listApplicationsInSemester(
 		.collect();
 }
 
-/**
- * What internal members who are not editors may see of an application: no contact person, no
- * invoice details, no notes and no brreg details beyond the name.
- */
 export const planRowValidator = v.object({
 	_id: v.id("companyApplications"),
 	status: applicationStatus,
@@ -63,7 +42,6 @@ export const planRowValidator = v.object({
 
 export type PlanRow = Infer<typeof planRowValidator>;
 
-/** The kontaktperson and medhjelpere from Navet for one company. */
 export type NavetTeam = {
 	responsible: Doc<"users"> | null;
 	org: Doc<"users"> | null;
@@ -76,7 +54,6 @@ async function loadUsers(ctx: QueryCtx, ids: Id<"users">[]): Promise<Doc<"users"
 	);
 }
 
-/** A team by user id: the kontaktperson, if any, and the medhjelpere. */
 export type TeamIds = {
 	responsibleUserId?: Id<"users">;
 	orgResponsibleUserId?: Id<"users">;
@@ -85,15 +62,6 @@ export type TeamIds = {
 
 type Organizer = Pick<Doc<"eventOrganizers">, "userId" | "role">;
 
-/**
- * The team an event's organizers make: a hovedansvarlig as kontaktperson, `preferred` when it is
- * one of them, and every medhjelper.
- *
- * @param {Organizer[]} organizers - The event's organizers.
- * @param {Id<"users">} [preferred] - The kontaktperson the application has, kept while still a hovedansvarlig.
- *
- * @returns {TeamIds} - The kontaktperson and the medhjelpere.
- */
 export function teamOfOrganizers(
 	organizers: readonly Organizer[],
 	preferred?: Id<"users">,
@@ -108,16 +76,6 @@ export function teamOfOrganizers(
 	};
 }
 
-/**
- * The organizers an event gets when its team is changed from the semester plan: the kontaktperson
- * as hovedansvarlig and the medhjelpere. Other hovedansvarlige set on the event stay.
- *
- * @param {Organizer[]} organizers - The event's organizers now.
- * @param {TeamIds} current - The team they make now.
- * @param {TeamIds} next - The team the event should have.
- *
- * @returns {Organizer[]} - The organizers to set.
- */
 export function organizersForTeam(
 	organizers: readonly Organizer[],
 	current: TeamIds,
@@ -145,14 +103,6 @@ export function organizersForTeam(
 	];
 }
 
-/**
- * An event's organizers.
- *
- * @param {QueryCtx} ctx - The Convex query context.
- * @param {Id<"events">} eventId - The event.
- *
- * @returns {Promise<Doc<"eventOrganizers">[]>} - The organizers, in the order they were added.
- */
 export async function listEventOrganizers(
 	ctx: QueryCtx,
 	eventId: Id<"events">,
@@ -171,15 +121,6 @@ async function loadTeam(ctx: QueryCtx, team: TeamIds): Promise<NavetTeam> {
 	};
 }
 
-/**
- * Who from Navet runs an event, from its organizers.
- *
- * @param {QueryCtx} ctx - The Convex query context.
- * @param {Id<"events">} eventId - The event.
- * @param {Id<"users">} [preferred] - The hovedansvarlig to show as kontaktperson, if there are several.
- *
- * @returns {Promise<NavetTeam>} - The hovedansvarlig, if any, and the medhjelpere.
- */
 export async function loadEventTeam(
 	ctx: QueryCtx,
 	eventId: Id<"events">,
@@ -188,15 +129,6 @@ export async function loadEventTeam(
 	return loadTeam(ctx, teamOfOrganizers(await listEventOrganizers(ctx, eventId), preferred));
 }
 
-/**
- * The team by user id for an application. Once the event exists its organizers are the team, so
- * a change in the event editor or the plan shows in both; before that, the application holds it.
- *
- * @param {QueryCtx} ctx - The Convex query context.
- * @param {Doc<"companyApplications">} application - The application.
- *
- * @returns {Promise<TeamIds>} - The kontaktperson, if any, and the medhjelpere.
- */
 export async function applicationTeam(
 	ctx: QueryCtx,
 	application: Doc<"companyApplications">,
@@ -216,14 +148,6 @@ export async function applicationTeam(
 	};
 }
 
-/**
- * Who from Navet runs a company's event, as users. See {@link applicationTeam}.
- *
- * @param {QueryCtx} ctx - The Convex query context.
- * @param {Doc<"companyApplications">} application - The application.
- *
- * @returns {Promise<NavetTeam>} - The kontaktperson, if any, and the medhjelpere.
- */
 export async function loadNavetTeam(
 	ctx: QueryCtx,
 	application: Doc<"companyApplications">,
@@ -231,19 +155,8 @@ export async function loadNavetTeam(
 	return loadTeam(ctx, await applicationTeam(ctx, application));
 }
 
-/** «Kari Nordmann» */
 export const fullName = (user: Doc<"users">) => `${user.firstName} ${user.lastName}`;
 
-/**
- * Builds the plan row for an application. Fields are copied one by one, so a new field on the
- * application never leaks into the plan by accident.
- *
- * @param {Doc<"companyApplications">} application - The application.
- * @param {NavetTeam} team - The kontaktperson and medhjelpere from Navet.
- * @param {string | null} logoUrl - The company's logo from its Bifrost profile, if any.
- *
- * @returns {object} - The plan row.
- */
 export function toPlanRow(
 	application: Doc<"companyApplications">,
 	team: NavetTeam,
@@ -267,14 +180,6 @@ export function toPlanRow(
 	};
 }
 
-/**
- * The company profile in Bifrost with the application's organization number, if any.
- *
- * @param {QueryCtx | MutationCtx} ctx - The Convex query or mutation context.
- * @param {Doc<"companyApplications">} application - The application.
- *
- * @returns {Promise<Doc<"companies"> | null>} - The company profile, or null when none exists.
- */
 export async function findCompanyProfile(
 	ctx: QueryCtx | MutationCtx,
 	application: Doc<"companyApplications">,
@@ -287,17 +192,6 @@ export async function findCompanyProfile(
 		.first();
 }
 
-/**
- * Refuses medhjelpere picked twice, too many of them, or anyone who is not an internal member.
- *
- * @param {QueryCtx | MutationCtx} ctx - The Convex query or mutation context.
- * @param {Id<"users">[]} helperUserIds - The medhjelpere.
- * @param {number} [max] - How many are allowed. An event can have more medhjelpere than the plan
- * picks, so a team already that big may stay that big.
- *
- * @throws - A Norwegian error if the medhjelpere are not valid.
- * @returns {Promise<void>} - Resolves when they are valid.
- */
 export async function requireValidHelpers(
 	ctx: QueryCtx | MutationCtx,
 	helperUserIds: Id<"users">[],

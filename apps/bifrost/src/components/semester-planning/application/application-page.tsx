@@ -30,7 +30,6 @@ import {
 import { PlanningCard } from "./planning-card";
 import { StatusCard, WithdrawButton } from "./status-card";
 
-/** The Søknad page in Bifrost: one application, its status and what to do next. Editors only. */
 export function ApplicationPage({
 	preloadedDetails,
 }: Readonly<{
@@ -107,7 +106,6 @@ export function ApplicationPage({
 						)}
 					</div>
 					<div className="flex min-w-0 flex-col gap-4">
-						{/* The company, who to talk to and how to invoice: reference, in one card. */}
 						<Panel className="divide-y">
 							<CompanyCard details={details} />
 							<ContactCard application={application} />
@@ -124,7 +122,6 @@ export function ApplicationPage({
 	);
 }
 
-/** «Endre dato» once the offer card has given way to the checklist, which has no date button. */
 function ChangeDateButton({
 	details,
 	context,
@@ -150,11 +147,6 @@ function ChangeDateButton({
 	);
 }
 
-/**
- * «Opprett arrangement» once the application is confirmed: the backend makes an unpublished draft
- * event from the application, and the event page opens to fill it in. «Åpne arrangementet» once
- * the event exists.
- */
 function EventButton({ details }: Readonly<{ details: ApplicationDetails }>) {
 	const { application } = details;
 	const router = useRouter();

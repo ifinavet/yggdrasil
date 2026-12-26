@@ -33,7 +33,6 @@ export function EventChecklistPanel({
 	return <EventChecklistFor event={usePreloadedQuery(preloadedEvent)} />;
 }
 
-/** The checklist for an event that is not preloaded, such as on a Semesterplan application. */
 export function EventChecklistById({ eventId }: Readonly<{ eventId: Id<"events"> }>) {
 	const event = useQuery(api.events.queries.getEvent, { identifier: eventId });
 	return event ? <EventChecklistFor event={event} /> : <Skeleton className="h-64 rounded-lg" />;

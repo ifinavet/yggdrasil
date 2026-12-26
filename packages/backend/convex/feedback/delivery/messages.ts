@@ -73,7 +73,6 @@ export const enqueueEmail = internalMutation({
 		html: v.string(),
 	},
 	handler: async (ctx, args): Promise<string | null> => {
-		// Rendering runs in an action. Recheck eligibility here so a response or flag change during rendering wins.
 		const context = await deliveryContext(
 			ctx,
 			args.inviteId,
@@ -229,7 +228,6 @@ export const onEmailEvent = internalMutation({
 		} as const;
 		const field = statusFields[event.type as keyof typeof statusFields];
 		if (!field || invite[field]) return;
-		// Delivery callbacks can be repeated or arrive out of order. These flags only move to true.
 		await ctx.db.patch(invite._id, { [field]: true });
 		if (field === "bounced" || field === "complained")
 			await cancelInvitationEmails(ctx, invite._id);

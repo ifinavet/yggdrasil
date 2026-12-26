@@ -5,16 +5,6 @@ import { semesterTerm, venue } from "../schema";
 import { requireSemester, termsLink } from "../semesters/helper";
 import { findOfferByToken, requestableDates } from "./helper";
 
-/**
- * The offer page on Hugin. Public: the link token is the only credential. It returns the offered
- * date and event, the terms and the state of the offer, and never contact or invoice details.
- * While the offer is open it also lists the semester's open dates, for «be om en annen dato»,
- * without saying which ones other companies have.
- *
- * @param {string} token - The token from the offer link.
- *
- * @returns {object} - `{ state: "unknown" }`, or the offer and its state.
- */
 export const getByToken = query({
 	args: { token: v.string() },
 	returns: v.union(
@@ -46,8 +36,6 @@ export const getByToken = query({
 		if (!offer || !application) return { state: "unknown" as const };
 
 		const semester = await requireSemester(ctx, application.semesterId);
-		// A declined offer closes the application, but the company should see that it declined. An
-		// accepted offer only counts while the application is still confirmed on it.
 		const current =
 			offer.status === "accepted"
 				? application.status === "confirmed"

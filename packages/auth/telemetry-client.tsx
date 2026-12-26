@@ -24,7 +24,6 @@ export function initializeClientTelemetry({
 	sentryDsn: string;
 	posthogPersistence?: PostHogPersistence;
 	initializePostHog?: boolean;
-	/** Pages Sentry must not see, such as pages whose address carries an access token. */
 	isPrivateUrl?: IsPrivateUrl;
 }): void {
 	runTelemetry(() => {
@@ -45,11 +44,9 @@ export function initializeClientTelemetry({
 		withTelemetry({
 			dsn: sentryDsn,
 
-			// Define how likely traces are sampled. Adjust this value in production, or use tracesSampler for greater control.
 			tracesSampleRate: 1,
 			...sentryPrivacyOptions,
 
-			// Setting this option to true will print useful information to the console while you're setting up Sentry.
 			debug: false,
 
 			...(isPrivateUrl ? withoutPrivatePages(isPrivateUrl) : {}),
@@ -96,15 +93,11 @@ export function PostHogPageView({ site }: Readonly<{ site: string }>): null {
 	return null;
 }
 
-// Cookie consent. Until a visitor says yes, PostHog keeps its state in memory only, so nothing
-// is written to cookies or local storage.
-
 const COOKIE_CONSENT_KEY = "cookie_consent";
 
 export type CookieConsent = "yes" | "no" | "undecided";
 export type PostHogPersistence = "localStorage+cookie" | "memory";
 
-/** The visitor's stored answer, or «undecided». Safe to call where storage is blocked. */
 export function cookieConsentGiven(): CookieConsent {
 	try {
 		const stored = window.localStorage.getItem(COOKIE_CONSENT_KEY);
@@ -114,17 +107,12 @@ export function cookieConsentGiven(): CookieConsent {
 	}
 }
 
-/** PostHog persistence for the stored answer: cookies only after a yes. */
 export function posthogPersistence(
 	consent: CookieConsent = cookieConsentGiven(),
 ): PostHogPersistence {
 	return consent === "yes" ? "localStorage+cookie" : "memory";
 }
 
-/**
- * The visitor's answer, and how to change it. Keeps PostHog's persistence in step with it.
- * `consent` is null until storage has been read in the browser.
- */
 export function useCookieConsent(): {
 	consent: CookieConsent | null;
 	accept: () => void;
@@ -143,9 +131,7 @@ export function useCookieConsent(): {
 	const answer = (value: "yes" | "no") => {
 		try {
 			window.localStorage.setItem(COOKIE_CONSENT_KEY, value);
-		} catch {
-			// Storage is blocked: the answer holds for this visit only.
-		}
+		} catch {}
 		setConsent(value);
 	};
 

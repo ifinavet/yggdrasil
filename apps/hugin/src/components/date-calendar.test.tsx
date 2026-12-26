@@ -3,7 +3,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DateCalendar } from "./date-calendar";
 
-// Tuesday 26 and Thursday 28 January, and Tuesday 2 February 2027.
 const DATES = ["2027-01-26", "2027-01-28", "2027-02-02"];
 
 describe("DateCalendar", () => {

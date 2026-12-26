@@ -36,13 +36,11 @@ function StateHeading({
 	);
 }
 
-/** What goes before the label at `index`: nothing, a comma, or «eller» before the last one. */
 function separatorBefore(index: number, count: number): string {
 	if (index === 0) return "";
 	return index === count - 1 ? COPY.or : ", ";
 }
 
-/** Bold labels joined as «a», «a eller b» or «a, b eller c». */
 function orList(labels: string[]): ReactNode {
 	return labels.map((label, index) => (
 		<span key={label}>

@@ -4,9 +4,10 @@
 	"private": true,
 	"scripts": {
 		"dev": "node ./scripts/dev.mjs",
-		"lint": "biome check . --diagnostic-level=error && pnpm check-unused",
+		"lint": "biome check . --diagnostic-level=error && pnpm check-unused && pnpm check-markdown",
 		"lint:fix": "biome check . --write",
 		"check-unused": "knip",
+		"check-markdown": "git ls-files -z --cached --others --exclude-standard | node scripts/check-nested-markdown.mjs",
 		"check-dependencies": "pnpm list -r --depth 0 --json | node scripts/check-shared-dependencies.mjs",
 		"check-types": "pnpm check-dependencies && turbo check-types",
 		"compile": "turbo compile",

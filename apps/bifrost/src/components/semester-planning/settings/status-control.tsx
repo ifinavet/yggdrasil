@@ -11,7 +11,6 @@ import { toast } from "sonner";
 
 type Status = Doc<"semesters">["status"];
 
-/** What changed, from the status the semester had to the one it got. */
 function doneMessage(from: Status, to: Status): string {
 	if (to === "open") return "Semesteret er åpnet for søknader.";
 	if (to === "closed") return "Semesteret er låst.";
@@ -22,7 +21,6 @@ function doneMessage(from: Status, to: Status): string {
 
 const listFormat = new Intl.ListFormat("nb", { type: "conjunction" });
 
-/** What is still missing before the semester can open. */
 function missingForOpen(semester: Doc<"semesters">): string[] {
 	return [
 		!semester.firstDate && "første dato",
@@ -38,11 +36,6 @@ function statusHelp(semester: Doc<"semesters">, missing: string[]) {
 	return "Ikke åpnet for søknader ennå";
 }
 
-/**
- * «Åpne for søknader»: a switch that opens the semester for applications on Hugin or sets it back
- * to a draft. The rollover job closes a semester once its last date has passed; a closed semester
- * can be unlocked as a draft again.
- */
 export function StatusControl({ semester }: Readonly<{ semester: Doc<"semesters"> }>) {
 	const setStatus = useMutation(api.semesterPlanning.semesters.mutations.setStatus);
 	const [pending, setPending] = useState(false);

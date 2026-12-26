@@ -13,19 +13,6 @@ import { mutation } from "../../functions";
 import { requireBoardGroupAccess } from "../../semesterPlanning/access";
 import { internalForUser } from "./helper";
 
-/**
- * Updates a board member assignment and synchronizes access rights.
- *
- * @param {Id<"internals">} id - The id of the current board member record.
- * @param {Id<"users">} userId - The user that should hold the board position.
- * @param {string} position - The board position title.
- * @param {string} group - The internal group name.
- * @param {string | undefined} positionEmail - The optional role email.
- * @param {"super-admin" | "admin" | "editor" | "internal"} role - The access role to assign.
- *
- * @throws - An error if the current or replacement board member record cannot be found.
- * @returns {null} - Returns null when the board member has been updated successfully.
- */
 export const upsertBoardMember = mutation({
 	args: {
 		id: v.id("internals"),
@@ -75,14 +62,6 @@ export const upsertBoardMember = mutation({
 	},
 });
 
-/**
- * Deletes an internal member record.
- *
- * @param {Id<"internals">} id - The id of the internal record to delete.
- *
- * @throws - An error if the current user cannot be resolved.
- * @returns {null} - Returns null when the internal record is deleted successfully.
- */
 export const removeInternal = mutation({
 	args: {
 		id: v.id("internals"),
@@ -111,15 +90,6 @@ export const removeInternal = mutation({
 	},
 });
 
-/**
- * Updates the group on an internal member record.
- *
- * @param {Id<"internals">} id - The id of the internal record to update.
- * @param {string} group - The updated internal group name.
- *
- * @throws - An error if the current user cannot be resolved.
- * @returns {null} - Returns null when the internal record is updated successfully.
- */
 export const updateInternal = mutation({
 	args: {
 		id: v.id("internals"),

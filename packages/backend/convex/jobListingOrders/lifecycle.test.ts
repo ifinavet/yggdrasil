@@ -133,7 +133,6 @@ describe("order lifecycle regressions", () => {
 		const f = await fixture(osloToday(Date.now() + 86400000 * 30));
 		const logo = await f.t.run(async (ctx) => {
 			const id = await ctx.storage.store(new Blob(["logo"], { type: "image/png" }));
-			// convex-test's storage metadata does not preserve the Blob type.
 			// biome-ignore lint/suspicious/noExplicitAny: convex-test storage metadata omits contentType.
 			await (ctx.db as any).patch(id, { contentType: "image/png" });
 			return id;

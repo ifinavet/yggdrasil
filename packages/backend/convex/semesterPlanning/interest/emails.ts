@@ -13,7 +13,6 @@ import { internalAction } from "../../functions";
 import { huginOrigin } from "../../lib/origins";
 import { transactionalEmail } from "../../lib/transactionalEmail";
 
-/** Tells Navet that a company wants to know when applications open. A reply goes to the company. */
 export const sendInterestEmail = internalAction({
 	args: { companyName: v.string(), email: v.string() },
 	returns: v.null(),
@@ -37,10 +36,6 @@ export const sendInterestEmail = internalAction({
 
 const BATCH = 50;
 
-/**
- * Tells every company that asked on Hugin that the semester's applications are open, then forgets
- * them. Runs when a semester opens; nothing happens when it has closed again in the meantime.
- */
 export const notifyApplicationsOpen = internalAction({
 	args: { semesterId: v.id("semesters") },
 	returns: v.null(),

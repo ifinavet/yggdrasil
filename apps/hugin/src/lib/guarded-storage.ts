@@ -7,7 +7,6 @@ export function readJson(storage: () => Storage, key: string): unknown {
 	}
 }
 
-/** Whether the value was written. Full or blocked storage writes nothing. */
 export function writeJson(storage: () => Storage, key: string, value: unknown): boolean {
 	try {
 		storage().setItem(key, JSON.stringify(value));

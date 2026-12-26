@@ -17,16 +17,6 @@ import {
 	toPlanRow,
 } from "./helper";
 
-/**
- * The semester plan for every internal member: dates, companies, status and org-ansvarlig, but
- * no contact person, invoice details or notes. The `returns` validator enforces that. Declined,
- * rejected and withdrawn applications are left out, so each date shows one company.
- *
- * @param {Id<"semesters">} semesterId - The semester.
- *
- * @throws - An error if the caller is not an internal member.
- * @returns {PlanRow[]} - One row per live application.
- */
 export const getPlan = query({
 	args: { semesterId: v.id("semesters") },
 	returns: v.array(planRowValidator),
@@ -49,15 +39,6 @@ export const getPlan = query({
 	},
 });
 
-/**
- * Every application in a semester with all details, for editors, with what needs handling: the
- * state of its latest offer, the dates the company asked for, and the company's latest comment.
- *
- * @param {Id<"semesters">} semesterId - The semester.
- *
- * @throws - An error if the caller is not an editor.
- * @returns {object[]} - The applications, oldest first, with `latestOffer` and `companyComment`.
- */
 export const listForSemester = query({
 	args: { semesterId: v.id("semesters") },
 	returns: v.array(
@@ -108,15 +89,6 @@ export const listForSemester = query({
 	},
 });
 
-/**
- * One application with its offers, its history and the company profile in Bifrost with the same
- * organization number, if any, with its name and logo.
- *
- * @param {Id<"companyApplications">} applicationId - The application.
- *
- * @throws - An error if the caller is not an editor, or the application does not exist.
- * @returns {object} - The application, offers, history (oldest first), profile, its name and logo.
- */
 export const get = query({
 	args: { applicationId: v.id("companyApplications") },
 	returns: v.object({
@@ -140,7 +112,6 @@ export const get = query({
 			.withIndex("by_applicationId", (q) => q.eq("applicationId", applicationId))
 			.collect();
 		const company = await findCompanyProfile(ctx, application);
-		// The event's organizers once it exists, so the page shows the team the event editor shows.
 		const {
 			responsibleUserId: _responsible,
 			orgResponsibleUserId: _org,

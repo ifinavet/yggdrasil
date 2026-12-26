@@ -87,7 +87,6 @@ async function needsPastEventChannel(ctx: MutationCtx, event: Doc<"events">, now
 			: Math.max(reportFinished, planFinished);
 	const archiveDelay = EVENT_PLANNING.archiveDaysAfter * DAY_MS;
 	if (finishedAt !== null) return now < Math.max(event.eventStart, finishedAt) + archiveDelay;
-	// Old events without a campaign have no report work to recover.
 	return (
 		planFinished === null ||
 		now < event.eventStart + archiveDelay ||
@@ -339,7 +338,6 @@ export const context = internalMutation({
 			? null
 			: Math.max(0, ...contexts.map((context) => context.finishedAt ?? 0));
 
-		// Every event in this company semester contributes, including events more than five weeks away.
 		const archive =
 			events.length === 0 ||
 			(finishedAt !== null && now >= finishedAt + EVENT_PLANNING.archiveDaysAfter * DAY_MS);
@@ -477,7 +475,6 @@ async function renderNotification(
 	};
 }
 
-/** Re-read source state immediately before each external message, so stale jobs are harmless. */
 export const notification = internalMutation({
 	args: {
 		channelId: v.id("companySemesterSlackChannels"),

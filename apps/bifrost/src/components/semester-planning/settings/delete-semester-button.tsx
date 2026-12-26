@@ -11,11 +11,6 @@ import { useMutation } from "convex/react";
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
 
-/**
- * «Slett semester»: deletes the semester with its dates after a confirmation. An open semester must
- * be closed for applications first; the backend also refuses a semester that has applications, and
- * its message is shown.
- */
 export function DeleteSemesterButton({ semester }: Readonly<{ semester: Doc<"semesters"> }>) {
 	const deleteSemester = useMutation(api.semesterPlanning.semesters.mutations.deleteSemester);
 	const undoableDelete = useUndoableDelete();

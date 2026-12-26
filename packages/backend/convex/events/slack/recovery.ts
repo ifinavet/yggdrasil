@@ -137,7 +137,6 @@ async function feedbackNotices(
 	return notices;
 }
 
-/** Recover milestones from stored facts, never from an assumption that queued email was sent. */
 export async function recoverableNotices(
 	ctx: MutationCtx,
 	event: Doc<"events">,
