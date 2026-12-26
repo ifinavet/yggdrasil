@@ -5,6 +5,7 @@ import {
 	attendanceOutcomes,
 	type CompanyFeedback,
 	type CompanySales,
+	countDeclines,
 	countStudents,
 	earlierPrikkSplit,
 	FIRST_INSIGHT_START,
@@ -34,9 +35,11 @@ import {
 	isSemesterRunning,
 	latestSemester,
 	osloToday,
+	SEMESTER_BY_TERM,
 	TERM_BY_SEMESTER,
 } from "@workspace/shared/time";
 import { v } from "convex/values";
+import { getAll } from "convex-helpers/server/relationships";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalRoles, requireRole } from "../auth/accessRights";
 import { type QueryCtx, query } from "../functions";
@@ -52,6 +55,7 @@ const MAX_EVENTS = 1000;
 const MAX_REPORTS = 1000;
 const MAX_APPLICATIONS = 400;
 const MAX_OFFERS = 20;
+export const MAX_DECLINES = 2000;
 const MAX_ORDERS = 500;
 const MAX_INVOICES = 300;
 const MAX_LISTINGS = 1000;
@@ -902,7 +906,7 @@ export const revenue = query({
 	handler: async (ctx, { now: requested }) => {
 		await requireRole(ctx, internalRoles);
 		const now = hourStart(requested);
-		const [allEvents, listings, budget, openBudget, invoiced] = await Promise.all([
+		const [allEvents, listings, budget, openBudget, invoiced, declines] = await Promise.all([
 			ctx.db
 				.query("events")
 				.withIndex("by_eventStart", (q) =>
@@ -914,6 +918,7 @@ export const revenue = query({
 			budgetFor(ctx, nextSemester(latestSemester(now)), now),
 			budgetFor(ctx, latestSemester(now), now),
 			invoicedIn(ctx, latestSemester(now), now),
+			declinesBySemester(ctx),
 		]);
 		const events = allEvents.filter((event) => event.published);
 		const companies = await companyInfo(ctx, [
@@ -939,9 +944,49 @@ export const revenue = query({
 				},
 			];
 		});
-		return { rows, budget, openBudget, invoiced };
+		return { rows, budget, openBudget, invoiced, declines };
 	},
 });
+
+async function declinesBySemester(ctx: QueryCtx) {
+	const newest = await ctx.db
+		.query("companyApplicationOffers")
+		.withIndex("by_status_and_respondedAt", (q) => q.eq("status", "declined"))
+		.order("desc")
+		.take(MAX_DECLINES + 1);
+	const offers = newest.slice(0, MAX_DECLINES);
+	const applications = await docsById(
+		ctx,
+		offers.map((offer) => offer.applicationId),
+	);
+	const semesters = await docsById(
+		ctx,
+		[...applications.values()].map((application) => application.semesterId),
+	);
+	const declines = offers.flatMap((offer) => {
+		const application = applications.get(offer.applicationId);
+		const semester = application && semesters.get(application.semesterId);
+		if (!semester) return [];
+		return [
+			{
+				code: semesterCode({ semester: SEMESTER_BY_TERM[semester.term], year: semester.year }),
+				orgNumber: application.orgNumber,
+				at: offer.respondedAt ?? offer.sentAt,
+				reason: offer.declineReason ?? null,
+			},
+		];
+	});
+	return { semesters: countDeclines(declines), complete: newest.length <= MAX_DECLINES };
+}
+
+async function docsById<Table extends "companyApplications" | "semesters">(
+	ctx: QueryCtx,
+	ids: readonly Id<Table>[],
+) {
+	const unique = [...new Set(ids)];
+	const docs = await getAll(ctx.db, unique);
+	return new Map(unique.flatMap((id, index) => (docs[index] ? [[id, docs[index]]] : [])));
+}
 
 async function invoicedIn(ctx: QueryCtx, semester: ReturnType<typeof latestSemester>, now: number) {
 	const { start, end } = eventSemesterRange(semester.semester, semester.year);

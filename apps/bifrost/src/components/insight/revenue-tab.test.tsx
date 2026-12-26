@@ -60,6 +60,7 @@ function render(now: number, next: Partial<RevenueData["budget"]>) {
 		],
 		budget: budget(next),
 		openBudget: budget({ target: { semester: "høst", year: 2026 } }),
+		declines: { semesters: [], complete: true },
 		invoiced: { code: "H26", sentOre: 0, sent: 0, pendingOre: 0, pending: 0 },
 	};
 	return renderToStaticMarkup(

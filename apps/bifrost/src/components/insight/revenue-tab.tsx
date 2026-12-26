@@ -20,6 +20,7 @@ import {
 	PRODUCT_COLORS,
 } from "@/components/common/chart-colors";
 import { type Breakdown, Breakdowns, RowShell, Rows, Track } from "./bars";
+import { declineBreakdown } from "./decline-reasons";
 import { formatShare, niceCeiling } from "./format";
 import { scopeCode, trendColumns, useInsight } from "./insight-context";
 import { InsightTable, type Legend } from "./insight-panel";
@@ -610,7 +611,14 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 				/>
 			</div>
 			<Breakdowns
-				items={[byProduct, byListingType, change, budgetBreakdown, invoicedBreakdown]}
+				items={[
+					byProduct,
+					byListingType,
+					change,
+					budgetBreakdown,
+					invoicedBreakdown,
+					declineBreakdown(data.declines, scope),
+				]}
 				by={params.get("by")}
 				onBy={(by) => params.update({ by })}
 			/>
