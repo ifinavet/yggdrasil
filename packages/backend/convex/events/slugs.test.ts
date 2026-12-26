@@ -36,7 +36,7 @@ async function fixture() {
 	const foodItem = await insertFoodItem(t);
 	const insert = (overrides: EventOverrides) =>
 		insertEvent(t, companyId, { eventStart: SPRING, published: false, ...overrides });
-	const slugOf = async (id: Id<"events">) => (await storedEvent(t, id)).slug;
+	const storedSlug = async (id: Id<"events">) => (await storedEvent(t, id)).slug;
 	const opened = async (identifier: string) =>
 		(await t.query(api.events.queries.getEvent, { identifier }))._id;
 
@@ -87,7 +87,7 @@ async function fixture() {
 	const setPublished = (ids: Id<"events">[], newPublishedStatus: boolean) =>
 		admin.mutation(api.events.mutations.updatePublishedStatus, { ids, newPublishedStatus });
 
-	return { t, userId: user._id, admin, insert, slugOf, opened, create, update, setPublished };
+	return { t, userId: user._id, admin, insert, storedSlug, opened, create, update, setPublished };
 }
 
 type Fixture = Awaited<ReturnType<typeof fixture>>;
@@ -115,14 +115,14 @@ describe("eventSlug", () => {
 
 describe("new events", () => {
 	it("gives each event with the same title and term its own link", async () => {
-		const { slugOf, opened, create } = await fixture();
+		const { storedSlug, opened, create } = await fixture();
 		const ids = [
 			await create({ published: true }),
 			await create({ published: true }),
 			await create({ published: true }),
 		];
 
-		const slugs = await Promise.all(ids.map(slugOf));
+		const slugs = await Promise.all(ids.map(storedSlug));
 		expect(slugs[0]).toMatch(TITLE_SLUG);
 		expect(slugs).toEqual([slugs[0], `${slugs[0]}-2`, `${slugs[0]}-3`]);
 		expect(await Promise.all(slugs.map((slug) => opened(present(slug))))).toEqual(ids);
@@ -131,27 +131,27 @@ describe("new events", () => {
 	it.each(["TBD", "tbd", "TBD Fjordkode", " "])(
 		"uses the id as slug while the title is %j",
 		async (title) => {
-			const { slugOf, create } = await fixture();
+			const { storedSlug, create } = await fixture();
 			const first = await create({ title });
 			const second = await create({ title });
 
-			expect(await slugOf(first)).toBe(first);
-			expect(await slugOf(second)).toBe(second);
+			expect(await storedSlug(first)).toBe(first);
+			expect(await storedSlug(second)).toBe(second);
 		},
 	);
 
 	it("does not take the slug of a deleted event that can be restored", async () => {
-		const { t, slugOf, create } = await fixture();
+		const { t, storedSlug, create } = await fixture();
 		const deleted = await create();
 		await t.run((ctx) => ctx.db.patch(deleted, { deletedAt: Date.now() }));
 
-		expect(await slugOf(await create())).toBe(`${await slugOf(deleted)}-2`);
+		expect(await storedSlug(await create())).toBe(`${await storedSlug(deleted)}-2`);
 	});
 });
 
 describe("events from the semester plan", () => {
 	it("get their own link, and a slug from their real title when published", async () => {
-		const { t, admin, slugOf, opened, update } = await fixture();
+		const { t, admin, storedSlug, opened, update } = await fixture();
 		const semesterId = await insertSemester(t, { defaultEventStartTime: "16:15" });
 		const [first, second] = await Promise.all(
 			["2027-02-09", "2027-02-16"].map(async (assignedDate) => {
@@ -166,12 +166,12 @@ describe("events from the semester plan", () => {
 			}),
 		);
 		const ids = [present(first), present(second)] as const;
-		expect(await Promise.all(ids.map(slugOf))).toEqual(ids);
+		expect(await Promise.all(ids.map(storedSlug))).toEqual(ids);
 
 		await update(ids[0], { title: TITLE, published: true });
 		await update(ids[1], { title: TITLE, published: true });
 
-		const slugs = await Promise.all(ids.map(slugOf));
+		const slugs = await Promise.all(ids.map(storedSlug));
 		expect(slugs[0]).toMatch(TITLE_SLUG);
 		expect(slugs[1]).toBe(`${slugs[0]}-2`);
 		expect(await Promise.all(slugs.map((slug) => opened(present(slug))))).toEqual(ids);
@@ -184,7 +184,7 @@ describe("events published with a unique slug", () => {
 		["a title slug", "v27-gammel-tittel-ABCD"],
 		["a placeholder slug", TBD_SLUG],
 	])("keep %s through edits, unpublishing and republishing", async (_, slug) => {
-		const { admin, insert, slugOf, opened, update, setPublished } = await fixture();
+		const { admin, insert, storedSlug, opened, update, setPublished } = await fixture();
 		const forms = api.feedback.forms.mutations;
 		const formId = await admin.mutation(forms.saveDraft, {
 			name: "Feedback",
@@ -201,7 +201,7 @@ describe("events published with a unique slug", () => {
 		await setPublished([id], false);
 		await update(id, { published: true });
 
-		expect(await slugOf(id)).toBe(slug);
+		expect(await storedSlug(id)).toBe(slug);
 		expect(await opened(slug)).toBe(id);
 	});
 
@@ -227,7 +227,7 @@ describe("events published with a unique slug", () => {
 
 		await f.update(id, { title: TITLE, published: true });
 
-		expect(await f.slugOf(id)).toBe(TBD_SLUG);
+		expect(await f.storedSlug(id)).toBe(TBD_SLUG);
 	});
 });
 
@@ -257,7 +257,7 @@ describe("stored duplicates before any repair", () => {
 	});
 
 	it("moves a draft to its own slug when it is saved or published", async () => {
-		const { insert, slugOf, opened, update, setPublished } = await fixture();
+		const { insert, storedSlug, opened, update, setPublished } = await fixture();
 		const published = await insert({ slug: TBD_SLUG, published: true });
 		const saved = await insert({ slug: TBD_SLUG, title: "TBD" });
 		const bulk = [
@@ -268,24 +268,24 @@ describe("stored duplicates before any repair", () => {
 		await update(saved);
 		await setPublished(bulk, true);
 
-		expect(await slugOf(published)).toBe(TBD_SLUG);
-		expect(await slugOf(saved)).toBe(saved);
-		const [first, second] = await Promise.all(bulk.map(slugOf));
+		expect(await storedSlug(published)).toBe(TBD_SLUG);
+		expect(await storedSlug(saved)).toBe(saved);
+		const [first, second] = await Promise.all(bulk.map(storedSlug));
 		expect(first).toMatch(TITLE_SLUG);
 		expect(second).toBe(`${first}-2`);
 		expect(await opened(TBD_SLUG)).toBe(published);
 	});
 
 	it("gives only the later published event a new slug when it is saved", async () => {
-		const { insert, slugOf, update } = await fixture();
+		const { insert, storedSlug, update } = await fixture();
 		const first = await insert({ slug: TBD_SLUG, published: true, title: TITLE });
 		const second = await insert({ slug: TBD_SLUG, published: true, title: TITLE });
 
 		await update(first);
 		await update(second);
 
-		expect(await slugOf(first)).toBe(TBD_SLUG);
-		expect(await slugOf(second)).toMatch(TITLE_SLUG);
+		expect(await storedSlug(first)).toBe(TBD_SLUG);
+		expect(await storedSlug(second)).toMatch(TITLE_SLUG);
 	});
 });
 
@@ -330,13 +330,13 @@ describe("repairSlugs", () => {
 
 		await repair(f.t);
 
-		expect(await f.slugOf(f.live)).toBe(TBD_SLUG);
-		expect(await f.slugOf(f.untouched)).toBe("v27-unik-ABCD");
-		expect(await f.slugOf(f.draft)).toBe(f.draft);
-		expect(await f.slugOf(f.deleted)).toBe(f.deleted);
-		expect(await f.slugOf(f.second)).toMatch(TITLE_SLUG);
-		expect(await f.slugOf(f.third)).toBe(`${await f.slugOf(f.second)}-2`);
-		expect(await f.slugOf(f.missing)).toMatch(/^v27-uten-slug-/);
+		expect(await f.storedSlug(f.live)).toBe(TBD_SLUG);
+		expect(await f.storedSlug(f.untouched)).toBe("v27-unik-ABCD");
+		expect(await f.storedSlug(f.draft)).toBe(f.draft);
+		expect(await f.storedSlug(f.deleted)).toBe(f.deleted);
+		expect(await f.storedSlug(f.second)).toMatch(TITLE_SLUG);
+		expect(await f.storedSlug(f.third)).toBe(`${await f.storedSlug(f.second)}-2`);
+		expect(await f.storedSlug(f.missing)).toMatch(/^v27-uten-slug-/);
 		const events = await allEvents(f.t);
 		expect(new Set(events.map(({ slug }) => slug)).size).toBe(events.length);
 		for (const { _id, slug, published } of events) {
@@ -358,7 +358,7 @@ describe("repairSlugs", () => {
 	});
 
 	it("runs in batches through the migration runner", async () => {
-		const { t, insert, slugOf, opened } = await fixture();
+		const { t, insert, storedSlug, opened } = await fixture();
 		const drafts = await Promise.all(
 			Array.from({ length: 45 }, () => insert({ slug: TBD_SLUG, title: "TBD" })),
 		);
@@ -367,7 +367,7 @@ describe("repairSlugs", () => {
 		await t.mutation(internal.migrations.run, { fn: "events/slugs:repairSlugs" });
 		await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(0));
 
-		expect(await Promise.all(drafts.map(slugOf))).toEqual(drafts);
+		expect(await Promise.all(drafts.map(storedSlug))).toEqual(drafts);
 		expect(await opened(TBD_SLUG)).toBe(live);
 	});
 
@@ -381,11 +381,11 @@ describe("repairSlugs", () => {
 	});
 
 	it("gives an event with no slug and no real title its id", async () => {
-		const { t, insert, slugOf } = await fixture();
+		const { t, insert, storedSlug } = await fixture();
 		const id = await insert({ title: "TBD" });
 
 		await repair(t);
 
-		expect(await slugOf(id)).toBe(id);
+		expect(await storedSlug(id)).toBe(id);
 	});
 });
