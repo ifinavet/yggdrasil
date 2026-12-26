@@ -69,7 +69,7 @@ export default function QRScannerDialog() {
 	return (
 		<Dialog>
 			<DialogTrigger asChild>
-				<Button className="text-white">
+				<Button>
 					<QrCode className="size-4" /> Scan QR
 				</Button>
 			</DialogTrigger>

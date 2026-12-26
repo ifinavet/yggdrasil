@@ -41,7 +41,7 @@ const ToolButton = memo(function ToolButton({
 		<button
 			{...buttonProps}
 			onClick={handleClick}
-			className={`rounded-sm p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800 ${isActive ? "bg-zinc-200 dark:bg-zinc-950" : ""} ${buttonProps.className}`}
+			className={`rounded-sm p-1 hover:bg-accent ${isActive ? "bg-accent" : ""} ${buttonProps.className}`}
 		>
 			{children}
 		</button>
@@ -94,7 +94,7 @@ export const EditorMenu = memo(function EditorMenu({
 	}
 
 	return (
-		<div className="flex flex-wrap gap-4 bg-zinc-50 p-2 dark:bg-zinc-900">
+		<div className="flex flex-wrap gap-4 bg-card p-2">
 			<div className="flex gap-2">
 				<ToolButton
 					editor={editor}
@@ -185,7 +185,7 @@ const ContentEditor = memo(function ContentEditor({
 			<div className="horizontal no-scrollbar mb-2 h-96 w-full overflow-scroll overflow-x-hidden scroll-auto wrap-break-word">
 				<EditorContent
 					editor={editor}
-					className="max-h-24 max-w-[80ch] scroll-auto text-black sm:p-2 dark:text-white"
+					className="max-h-24 max-w-[80ch] scroll-auto text-foreground sm:p-2"
 				/>
 			</div>
 			<Separator />

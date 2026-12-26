@@ -171,7 +171,7 @@ export function QuestionCard({
 							<Button
 								type="button"
 								variant="ghost"
-								className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+								className="text-destructive hover:bg-danger-surface hover:text-danger-surface-foreground"
 								onClick={onRemove}
 							>
 								<Trash2Icon />

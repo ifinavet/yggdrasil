@@ -253,7 +253,7 @@ export function InterviewCalendar({
 				</form>
 			)}
 			{unmatched.length > 0 && (
-				<div className="admissions-attention flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+				<div className="admissions-attention flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg bg-warning-surface px-4 py-3 text-sm text-warning-surface-foreground">
 					<AlertTriangle size={18} />
 					<strong>
 						{unmatched.length - cancelled} trenger en tid{cancelled > 0 && `, ${cancelled} avlyst`}

@@ -93,7 +93,7 @@ export function createGuide<Step extends string>({ steps, storageKey, hints }: G
 				<PopoverContent
 					aria-labelledby={textId}
 					collisionPadding={16}
-					className="w-64 border-primary bg-primary text-sm text-primary-foreground"
+					className="w-64 border-transparent bg-primary text-sm text-primary-foreground"
 					onOpenAutoFocus={(event) => event.preventDefault()}
 					onCloseAutoFocus={(event) => event.preventDefault()}
 					onInteractOutside={(event) => event.preventDefault()}

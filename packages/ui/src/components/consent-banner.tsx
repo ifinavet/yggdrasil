@@ -48,7 +48,7 @@ export function ConsentBanner({
 					</span>
 				</p>
 				<div className="mt-3 grid grid-cols-2 gap-2 md:mt-5 md:flex md:flex-wrap md:gap-4">
-					<Button onClick={onAccept} className="min-h-11 text-primary-foreground">
+					<Button onClick={onAccept} className="min-h-11">
 						<span className="md:hidden">Godta</span>
 						<span className="hidden md:inline">Godta bruk av cookies</span>
 					</Button>

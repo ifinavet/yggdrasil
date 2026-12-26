@@ -15,6 +15,10 @@ This file is the project's committed home for project-intrinsic agent knowledge:
 
 An override in `biome.json` replaces a rule's options instead of adding to them.
 
+## Colors
+
+Bifrost only uses color tokens from `packages/ui/src/styles/globals.css`, each with a light and a dark value, never fixed palette classes such as `bg-zinc-100`. `apps/bifrost/src/app/contrast.test.ts` fails when a class list is unreadable in either mode, so put the text color in the same class list as a colored background.
+
 ## Dependency updates
 
 External dependencies used by multiple workspace packages share exact versions in the catalog in `pnpm-workspace.yaml`. Use `"catalog:"` in their dependency and peer declarations; update the catalog and regenerate `pnpm-lock.yaml` together. React overrides also reference the catalog. Dependabot supports catalogs; keep coupled React, Tiptap and Vitest updates grouped for both version and security updates.
