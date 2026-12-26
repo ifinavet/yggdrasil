@@ -63,7 +63,9 @@ describe("DemandTab", () => {
 		expect(selectedColumns(render("all"))).toEqual([]);
 	});
 
-	it("writes the demand axis in whole percent", () => {
-		expect(render("all")).toMatch(/>\d+ %<\/text>/);
+	it("counts the demand axis in people per 10 seats", () => {
+		const html = render("all");
+		for (const tick of ["9", "11", "13"]) expect(html).toContain(`>${tick}</text>`);
+		expect(html).toContain("12 per 10 plasser");
 	});
 });

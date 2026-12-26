@@ -1,9 +1,15 @@
-import { formatPercent } from "@workspace/shared/products";
+import { formatCount, formatPercent } from "@workspace/shared/products";
 
 const DECIMAL = new Intl.NumberFormat("nb-NO", {
 	minimumFractionDigits: 1,
 	maximumFractionDigits: 1,
 });
+
+const SHORT_DECIMAL = new Intl.NumberFormat("nb-NO", { maximumFractionDigits: 1 });
+
+export function formatShortDecimal(value: number) {
+	return SHORT_DECIMAL.format(value);
+}
 
 export function formatShare(fraction: number) {
 	return formatPercent(fraction * 100);
@@ -43,4 +49,12 @@ export function percentCeiling(values: readonly (number | null)[]) {
 export function ratingFloor(values: readonly (number | null)[]) {
 	const lowest = Math.min(3, ...values.filter((value): value is number => value !== null));
 	return Math.max(1, Math.floor(lowest));
+}
+
+export function formatPerTenSeats(demand: number) {
+	return `${formatCount(Math.round(demand * 10))} per 10 plasser`;
+}
+
+export function isUnknownLabel({ label }: { label: string }) {
+	return label.startsWith("Ukjent ");
 }

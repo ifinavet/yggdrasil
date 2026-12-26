@@ -12,10 +12,10 @@ function BarsSkeleton({ rows }: Readonly<{ rows: number }>) {
 				{ROW_WIDTHS.slice(0, rows).map((width) => (
 					<div
 						key={width}
-						className="grid grid-cols-[minmax(0,190px)_1fr_76px] items-center gap-3 px-4 py-1.5 max-md:grid-cols-[minmax(0,1fr)_80px_60px]"
+						className="grid grid-cols-[minmax(0,190px)_1fr_76px] items-center gap-3 px-4 py-1.5 max-md:grid-cols-[minmax(0,1fr)_60px] max-md:gap-y-1 max-md:px-3"
 					>
 						<Skeleton className="h-3" style={{ width: `${width}%` }} />
-						<Skeleton className="h-3" />
+						<Skeleton className="h-3 max-md:order-last max-md:col-span-2" />
 						<Skeleton className="h-3" />
 					</div>
 				))}

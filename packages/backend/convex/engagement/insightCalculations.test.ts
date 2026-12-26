@@ -96,7 +96,7 @@ describe("attendance", () => {
 			event({ registered: 30, showedUp: 21 }),
 			event({ registered: 50, showedUp: 0, fullyRecorded: false }),
 		]);
-		expect(result).toEqual({ rate: 30 / 40, eligible: 2, held: 3, seats: 40 });
+		expect(result).toEqual({ rate: 30 / 40, attended: 30, eligible: 2, held: 3, seats: 40 });
 	});
 
 	it("has no rate when no event qualifies", () => {
@@ -115,8 +115,8 @@ describe("attendance", () => {
 		const rows = attendanceByEventBucket(events, ["1", "2", "3", "4"], (e) =>
 			weekBucket(e, starts),
 		);
-		expect(rows.map((row) => [row.label, row.value, row.seats, row.events])).toEqual([
-			["1", 0.75, 20, 2],
+		expect(rows.map((row) => [row.label, row.attended, row.seats, row.events])).toEqual([
+			["1", 15, 20, 2],
 			["4", 0, 10, 1],
 		]);
 	});
@@ -224,9 +224,9 @@ describe("seat facts", () => {
 			{ attended: false, seat: { at: start - DAY_MS, viaWaitlist: false } },
 		]);
 		const rows = leadBars([event({ lead, gotSeat, registered: 2 })]);
-		expect(rows).toEqual([{ label: "Under 2 dager", value: 0.5, seats: 2, events: 1 }]);
+		expect(rows).toEqual([{ label: "Siste 2 dager", seats: 2, attended: 1, events: 1 }]);
 		expect(gotSeatBars([event({ lead, gotSeat })]).map((row) => row.label)).toEqual([
-			"Meldte seg på og fikk plass",
+			"Fikk plass med en gang",
 		]);
 		expect(leadBars([event({ lead, gotSeat, fullyRecorded: false })])).toEqual([]);
 	});
@@ -247,8 +247,8 @@ describe("seat facts", () => {
 			event({ reminder: null }),
 		]);
 		expect(rows).toEqual([
-			{ label: "Påminnelse sendt", value: 0.75, cancelled: 0.2, seats: 10, events: 1 },
-			{ label: "Ingen påminnelse sendt", value: 1, cancelled: 0, seats: 4, events: 1 },
+			{ label: "Fikk påminnelse", seats: 10, attended: 6, cancelled: 2, events: 1 },
+			{ label: "Fikk ikke påminnelse", seats: 4, attended: 4, cancelled: 0, events: 1 },
 		]);
 	});
 });
