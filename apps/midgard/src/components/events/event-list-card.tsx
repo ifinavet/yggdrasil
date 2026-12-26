@@ -7,6 +7,7 @@ import { CalendarDays, Clock, Users } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import type { EventWithParticipationCount } from "@/constants/event-types";
+import { eventPath } from "@/lib/sitemap";
 
 function getRegistrationStatus(event: EventWithParticipationCount) {
 	const now = new Date();
@@ -158,7 +159,7 @@ export default function EventCard({
 	const { showBanner, statusMessage, cardColor } = getRegistrationStatus(event);
 
 	return (
-		<Link href={`/events/${event.slug ?? event._id}`}>
+		<Link href={eventPath(event)}>
 			{!event.externalUrl && (
 				<RegistrationStatusBanner
 					show={showBanner}

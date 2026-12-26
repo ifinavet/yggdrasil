@@ -91,7 +91,7 @@ export const getOwnReminderInfo = query({
 });
 
 function publicEventUrl(event: Doc<"events">) {
-	return `${midgardOrigin()}/events/${event.slug ?? event._id}`;
+	return `${midgardOrigin()}/events/${event._id}`;
 }
 
 export const emailContext = internalQuery({

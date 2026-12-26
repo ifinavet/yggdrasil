@@ -196,7 +196,7 @@ async function Event({ params }: Props) {
 							asChild
 						>
 							<a
-								href={`${bifrostOrigin}/events/${event.slug ?? event._id}/registrations`}
+								href={`${bifrostOrigin}/events/${event._id}/registrations`}
 								rel="nofollow noopener noreferrer external"
 								target="_blank"
 							>
