@@ -3,6 +3,7 @@
 import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import { onboardingSchema, suggestWorkspaceEmail } from "@workspace/shared/iam";
+import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import {
 	Dialog,
@@ -16,7 +17,6 @@ import {
 import { Field, FieldError, FieldGroup, FieldLabel } from "@workspace/ui/components/field";
 import { Input } from "@workspace/ui/components/input";
 import { useMutation } from "convex/react";
-import { ConvexError } from "convex/values";
 import { useEffect, useId, useMemo } from "react";
 import { toast } from "sonner";
 import PositionGroupField from "@/components/common/forms/position-group-field";
@@ -103,7 +103,7 @@ export function OnboardMemberDialog({
 				onOpenChange(false);
 			} catch (error) {
 				toast.error("Kunne ikke legge til personen", {
-					description: error instanceof ConvexError ? String(error.data) : "Prøv igjen om litt.",
+					description: convexErrorMessage(error, "Prøv igjen om litt."),
 				});
 			}
 		},
