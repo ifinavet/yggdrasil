@@ -46,7 +46,11 @@ async function uniqueSlug(ctx: MutationCtx, source: SlugSource): Promise<string>
 			.first()) !== null;
 
 	let slug = base;
-	for (let suffix = 2; await isTaken(slug); suffix++) slug = `${base}-${suffix}`;
+	let suffix = 2;
+	while (await isTaken(slug)) {
+		slug = `${base}-${suffix}`;
+		suffix++;
+	}
 	return slug;
 }
 
