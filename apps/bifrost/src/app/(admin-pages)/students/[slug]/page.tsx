@@ -36,16 +36,16 @@ export default async function StudentPage({
 				trail={[{ label: "Studenter", href: "/students" }, { label: "Administer student" }]}
 			/>
 
-			<h3 className="scroll-m-20 font-semibold text-2xl tracking-tight">Administer student</h3>
+			<h3 className="scroll-m-20 text-2xl font-semibold tracking-tight">Administer student</h3>
 
 			<UpdateStudentForm preloadedStudent={preloadedStudent} />
 
-			<p className="text-muted-foreground text-sm">
+			<p className="text-sm text-muted-foreground">
 				NB! Dersom du trenger å låse opp studenten, eller endre noen andre ting som ikke er her gå
 				til clerk dashboardet.
 			</p>
 
-			<h3 className="scroll-m-20 font-semibold text-2xl tracking-tight">Prikker</h3>
+			<h3 className="scroll-m-20 text-2xl font-semibold tracking-tight">Prikker</h3>
 			<div className="flex flex-col gap-4">
 				<Dialog>
 					<DialogTrigger asChild>

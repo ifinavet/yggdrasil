@@ -278,7 +278,7 @@ export function ApplicationNotice({
 }: Readonly<{ title: string; children: React.ReactNode }>) {
 	return (
 		<section className="mx-auto max-w-xl py-16">
-			<Check className="text-primary mb-4 size-7" aria-hidden />
+			<Check className="mb-4 size-7 text-primary" aria-hidden />
 			<h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
 			<div className="mt-4 flex flex-col items-start gap-3 text-base leading-relaxed">
 				{children}

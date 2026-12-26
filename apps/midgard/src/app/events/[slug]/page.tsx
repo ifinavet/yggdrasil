@@ -110,7 +110,7 @@ async function Event({ params }: Props) {
 						preloadedRegistrationSummary={preloadedRegistrationSummary}
 					/>
 					<ContainerCard>
-						<h1 className="scroll-m-20 text-balance pb-2 font-bold text-3xl tracking-normal">
+						<h1 className="scroll-m-20 pb-2 text-3xl font-bold tracking-normal text-balance">
 							{event.teaser}
 						</h1>
 						<SafeHtml html={event.description} className="prose dark:prose-invert" />
@@ -172,7 +172,7 @@ async function Event({ params }: Props) {
 										/>
 										<div className="flex flex-col justify-between">
 											<div>
-												<p className="font-semibold text-lg">Medhjelper</p>
+												<p className="text-lg font-semibold">Medhjelper</p>
 												<p>{organizer.name}</p>
 											</div>
 											<Button
@@ -192,7 +192,7 @@ async function Event({ params }: Props) {
 						<Button
 							variant={"outline"}
 							type="button"
-							className="h-18 rounded-xl border-primary font-semibold text-lg text-primary dark:text-primary-foreground"
+							className="h-18 rounded-xl border-primary text-lg font-semibold text-primary dark:text-primary-foreground"
 							asChild
 						>
 							<a

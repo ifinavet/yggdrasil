@@ -21,7 +21,7 @@ export function PlanAccessCard({ className }: Readonly<{ className?: string }>) 
 		<Card className={className}>
 			<CardHeader>
 				<CardTitle className="text-base">Tilgang</CardTitle>
-				<p className="text-muted-foreground text-sm">
+				<p className="text-sm text-muted-foreground">
 					Styret og de styret gir tilgang ser alle fanene og kan endre semesterplanen. Andre interne
 					ser bare Plan.
 				</p>

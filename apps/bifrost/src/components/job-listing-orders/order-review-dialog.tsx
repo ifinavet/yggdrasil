@@ -176,7 +176,7 @@ function CompanyUpdateReview({ update }: Readonly<{ update: CompanyUpdate }>) {
 	return (
 		<div className="flex flex-col gap-4 rounded-lg border p-4">
 			<div className="flex flex-wrap items-center justify-between gap-2">
-				<p className="font-medium text-sm">Endring i bedriftsinformasjonen</p>
+				<p className="text-sm font-medium">Endring i bedriftsinformasjonen</p>
 				{update.status === "pending" ? (
 					<Badge variant="outline">Endring venter</Badge>
 				) : (
@@ -263,7 +263,7 @@ function OrderItemReview({
 		<article className="overflow-hidden rounded-lg border">
 			<div
 				className={cn(
-					"px-4 py-2 font-semibold text-primary-foreground text-sm",
+					"px-4 py-2 text-sm font-semibold text-primary-foreground",
 					LISTING_COLORS[item.type] ?? "bg-gray-400",
 				)}
 			>
@@ -274,10 +274,10 @@ function OrderItemReview({
 					<div className="flex items-center gap-3">
 						<CompanyLogo name={companyName} url={logoUrl} size="lg" />
 						<div className="flex flex-col">
-							<span className="font-semibold text-lg text-primary dark:text-primary-light">
+							<span className="text-lg font-semibold text-primary dark:text-primary-light">
 								{item.title}
 							</span>
-							<span className="text-muted-foreground text-sm">{companyName}</span>
+							<span className="text-sm text-muted-foreground">{companyName}</span>
 						</div>
 					</div>
 					{editable && (
@@ -296,7 +296,7 @@ function OrderItemReview({
 					href={item.applicationUrl}
 					target="_blank"
 					rel="noreferrer"
-					className="break-all text-primary text-sm underline dark:text-primary-light"
+					className="text-sm break-all text-primary underline dark:text-primary-light"
 				>
 					{item.applicationUrl}
 				</a>
@@ -363,7 +363,7 @@ function OrderDecision({ order, onClose }: Readonly<{ order: Order; onClose: () 
 
 	return (
 		<DialogFooter className="items-center">
-			{blocker && <p className="mr-auto text-muted-foreground text-sm">{blocker}</p>}
+			{blocker && <p className="mr-auto text-sm text-muted-foreground">{blocker}</p>}
 			<Button variant="outline" disabled={submitting} onClick={() => setRejecting(true)}>
 				Avvis
 			</Button>

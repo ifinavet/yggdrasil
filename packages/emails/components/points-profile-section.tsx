@@ -8,7 +8,7 @@ export function PointsProfileSection() {
 				Du kan se dine prikkene på{" "}
 				<a
 					href={`${MIDGARD_URL}/profile`}
-					className="text-primary dark:text-primary-light underline"
+					className="text-primary underline dark:text-primary-light"
 				>
 					din side.
 				</a>

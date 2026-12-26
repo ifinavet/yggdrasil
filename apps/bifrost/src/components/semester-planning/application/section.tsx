@@ -9,7 +9,7 @@ export function CardSection({
 	return (
 		<section className="min-w-0 p-4 text-sm leading-[normal]">
 			<div className="mb-3.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-				<h2 className="font-semibold text-[13px] text-muted-foreground uppercase tracking-wide">
+				<h2 className="text-[13px] font-semibold tracking-wide text-muted-foreground uppercase">
 					{title}
 				</h2>
 				{aside}

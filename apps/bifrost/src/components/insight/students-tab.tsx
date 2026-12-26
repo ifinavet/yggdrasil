@@ -51,7 +51,7 @@ function RatingDistribution({ ratings }: Readonly<{ ratings: readonly number[] }
 					<RatingSegment key={DIST_SHADES[index]} count={count} total={total} index={index} />
 				))}
 			</div>
-			<div className="text-muted-foreground mx-4 mt-1 flex gap-0.5 text-[11.5px]">
+			<div className="mx-4 mt-1 flex gap-0.5 text-[11.5px] text-muted-foreground">
 				{ratings.map((count, index) => (
 					<span key={DIST_SHADES[index]} className="text-center" style={{ flex: count }}>
 						{count / total > 0.05 ? index + 1 : ""}

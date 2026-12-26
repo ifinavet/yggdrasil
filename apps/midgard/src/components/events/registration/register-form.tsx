@@ -92,7 +92,7 @@ export default function RegisterForm({
 					{waitlist ? "Det er fullt! Meld deg på venteliste" : "Meld deg på"}
 				</Button>
 			</DialogTrigger>
-			<DialogContent className="sm:min-w-[50ch] sm:max-w-[425px]">
+			<DialogContent className="sm:max-w-[425px] sm:min-w-[50ch]">
 				<DialogHeader>
 					<DialogTitle>Meld meg på</DialogTitle>
 					<DialogDescription className="">

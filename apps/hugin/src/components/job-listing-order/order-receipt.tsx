@@ -33,10 +33,10 @@ export function OrderReceipt({ token, receipt }: Readonly<{ token: string; recei
 			className="mx-auto w-full max-w-3xl pt-7 print:max-w-none print:pt-0"
 			onFocusCapture={() => setPaused(true)}
 		>
-			<div className="fade-in zoom-in-50 animate-in bg-success mb-5 grid size-16 place-items-center rounded-full text-white duration-500 motion-reduce:animate-none print:hidden">
+			<div className="fade-in zoom-in-50 animate-in mb-5 grid size-16 place-items-center rounded-full bg-success text-white duration-500 motion-reduce:animate-none print:hidden">
 				<Check className="size-9" strokeWidth={3} />
 			</div>
-			<h1 className="text-primary dark:text-primary-foreground m-0 mb-2 text-[20px] leading-[1.22] font-bold">
+			<h1 className="m-0 mb-2 text-[20px] leading-[1.22] font-bold text-primary dark:text-primary-foreground">
 				{receiptCopy.title}
 			</h1>
 			<p className="m-0 mb-6 text-[14.5px]">{receiptCopy.body}</p>
@@ -60,7 +60,7 @@ export function OrderReceipt({ token, receipt }: Readonly<{ token: string; recei
 				</ReceiptRow>
 			</dl>
 			{receipt.updateRequested && (
-				<Note className="print:text-foreground mt-4 print:bg-transparent print:px-0">
+				<Note className="mt-4 print:bg-transparent print:px-0 print:text-foreground">
 					{receiptCopy.updateRequested}
 				</Note>
 			)}
@@ -76,7 +76,7 @@ export function OrderReceipt({ token, receipt }: Readonly<{ token: string; recei
 				</Button>
 			</div>
 			{!paused && (
-				<p className="text-muted-foreground mt-3 text-sm print:hidden" aria-live="off">
+				<p className="mt-3 text-sm text-muted-foreground print:hidden" aria-live="off">
 					{receiptCopy.redirect(remaining)}
 				</p>
 			)}
@@ -104,7 +104,7 @@ function ReceiptFeedback({ token }: Readonly<{ token: string }>) {
 
 	if (state.status === "sent") {
 		return (
-			<output className="text-muted-foreground mt-8 block text-sm print:hidden">
+			<output className="mt-8 block text-sm text-muted-foreground print:hidden">
 				{receiptCopy.feedbackThanks}
 			</output>
 		);
@@ -135,7 +135,7 @@ function ReceiptFeedback({ token }: Readonly<{ token: string }>) {
 				onChange={(event) => setFeedback(event.target.value)}
 			/>
 			{state.status === "failed" && (
-				<p role="alert" className="text-destructive text-sm">
+				<p role="alert" className="text-sm text-destructive">
 					{state.message}
 				</p>
 			)}

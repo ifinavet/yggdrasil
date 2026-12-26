@@ -55,20 +55,20 @@ async function CompaniesContent({ applyCard }: Readonly<{ applyCard: ReactNode }
 				<div className="grid grid-cols-1 gap-6 md:grid-cols-5">
 					<div className="grid gap-6 md:col-span-3">
 						<ContainerCard className="bg-primary dark:bg-primary">
-							<h2 className="scroll-m-10 hyphens-auto pb-2 font-semibold text-3xl text-primary-foreground tracking-tight first:mt-0">
+							<h2 className="scroll-m-10 pb-2 text-3xl font-semibold tracking-tight hyphens-auto text-primary-foreground first:mt-0">
 								Navets formål
 							</h2>
-							<p className="text-primary-foreground leading-7">
+							<p className="leading-7 text-primary-foreground">
 								Navets formål er å gjøre det enklere for bedrifter å komme i kontakt med studentene
 								ved Institutt for informatikk, UiO. Vi fungerer derfor som instituttets
 								koordinerings- og kommunikasjonssentral for bedrifter, ved å blant annet arrangere
 								bedriftspresentasjoner og tilby en plattform for stillingsannonser.
 							</p>
 
-							<h2 className="scroll-m-20 pb-2 font-semibold text-3xl text-primary-foreground tracking-tight first:mt-0">
+							<h2 className="scroll-m-20 pb-2 text-3xl font-semibold tracking-tight text-primary-foreground first:mt-0">
 								Om instituttet
 							</h2>
-							<p className="text-primary-foreground leading-7">
+							<p className="leading-7 text-primary-foreground">
 								Institutt for Informatikk er det største instituttet ved Universitetet i Oslo målt i
 								antall studenter og inneholder mange ulike studieprogrammer og studentforeninger.
 								Dette kan gjøre det utfordende å komme i kontakt med riktig studentgrupper. Navet
@@ -77,7 +77,7 @@ async function CompaniesContent({ applyCard }: Readonly<{ applyCard: ReactNode }
 							</p>
 						</ContainerCard>
 						<ContainerCard>
-							<h2 className="scroll-m-10 hyphens-auto pb-2 font-semibold text-3xl tracking-tight first:mt-0">
+							<h2 className="scroll-m-10 pb-2 text-3xl font-semibold tracking-tight hyphens-auto first:mt-0">
 								Bedriftspresentasjon, kurs og foredrag
 							</h2>
 							<p className="leading-7">
@@ -104,7 +104,7 @@ async function CompaniesContent({ applyCard }: Readonly<{ applyCard: ReactNode }
 							initials="BK"
 						/>
 						<ContainerCard className="h-fit bg-primary-light">
-							<h2 className="scroll-m-10 pb-2 font-semibold text-3xl tracking-tight first:mt-0">
+							<h2 className="scroll-m-10 pb-2 text-3xl font-semibold tracking-tight first:mt-0">
 								Stillingsannonser
 							</h2>
 							<p className="leading-7">
@@ -145,7 +145,7 @@ async function CompaniesContent({ applyCard }: Readonly<{ applyCard: ReactNode }
 						</ContainerCard>
 					</div>
 					<ContainerCard className="col-span-full">
-						<h2 className="scroll-m-10 pb-2 font-semibold text-3xl tracking-tight first:mt-0">
+						<h2 className="scroll-m-10 pb-2 text-3xl font-semibold tracking-tight first:mt-0">
 							Felles informasjon om arrangementer
 						</h2>
 						<InformationGrid />

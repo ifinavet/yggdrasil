@@ -64,6 +64,9 @@
 			"tailwindDirectives": true
 		}
 	},
+	"tailwind": {
+		"stylesheet": "./packages/ui/src/styles/globals.css"
+	},
 	"markdown": {
 		"formatter": {
 			"enabled": false
@@ -88,7 +91,7 @@
 			"nursery": {
 				"useTailwindSortedClasses": {
 					"fix": "safe",
-					"level": "warn",
+					"level": "error",
 					"options": {}
 				}
 			},

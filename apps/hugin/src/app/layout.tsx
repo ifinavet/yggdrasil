@@ -35,7 +35,7 @@ export default function RootLayout({
 								<PageTelemetry>
 									<div className="flex h-screen flex-col overflow-y-auto">
 										<Header />
-										<main className="wrap-break-word mx-(--page-gutter) mb-12 min-w-0 max-w-5xl flex-1 whitespace-normal text-balance [--page-gutter:1.5rem] lg:mx-auto">
+										<main className="mx-(--page-gutter) mb-12 max-w-5xl min-w-0 flex-1 text-balance wrap-break-word whitespace-normal [--page-gutter:1.5rem] lg:mx-auto">
 											{children}
 										</main>
 										<Toaster richColors position="bottom-right" />

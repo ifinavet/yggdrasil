@@ -41,7 +41,7 @@ export default function RegistrationButton({
 		return (
 			<Button
 				type="button"
-				className="w-3/4 whitespace-normal text-center text-balance rounded-xl bg-zinc-800 py-8 text-lg text-primary-foreground hover:cursor-pointer hover:bg-zinc-700"
+				className="w-3/4 rounded-xl bg-zinc-800 py-8 text-center text-lg text-balance whitespace-normal text-primary-foreground hover:cursor-pointer hover:bg-zinc-700"
 				asChild
 			>
 				<Link
@@ -63,7 +63,7 @@ export default function RegistrationButton({
 		return (
 			<Button
 				asChild
-				className="h-auto w-3/4 whitespace-normal text-balance rounded-xl bg-amber-600 py-8 text-lg text-primary-foreground hover:cursor-pointer hover:bg-amber-700"
+				className="h-auto w-3/4 rounded-xl bg-amber-600 py-8 text-lg text-balance whitespace-normal text-primary-foreground hover:cursor-pointer hover:bg-amber-700"
 			>
 				<Link href="/profile#prikker">For mange prikker til å kunne melde deg på.</Link>
 			</Button>
@@ -74,7 +74,7 @@ export default function RegistrationButton({
 		return (
 			<RegisterForm
 				event={event}
-				className={`w-3/4 whitespace-normal text-balance rounded-xl bg-emerald-600 px-6 py-8 text-center font-semibold text-lg text-primary-foreground hover:cursor-pointer hover:bg-emerald-700 md:w-1/2`}
+				className={`w-3/4 rounded-xl bg-emerald-600 px-6 py-8 text-center text-lg font-semibold text-balance whitespace-normal text-primary-foreground hover:cursor-pointer hover:bg-emerald-700 md:w-1/2`}
 				disabled={disabled}
 				waitlist={availableSpots <= 0 || registrationSummary.waitlistCount > 0}
 			/>
@@ -85,7 +85,7 @@ export default function RegistrationButton({
 		return (
 			<Button
 				asChild
-				className="w-3/4 whitespace-normal text-balance rounded-xl bg-emerald-600 px-6 py-8 text-center font-semibold text-lg text-primary-foreground hover:bg-emerald-700 md:w-1/2"
+				className="w-3/4 rounded-xl bg-emerald-600 px-6 py-8 text-center text-lg font-semibold text-balance whitespace-normal text-primary-foreground hover:bg-emerald-700 md:w-1/2"
 			>
 				<Link href={`/events/${event._id}/registration/${ownRegistration._id}`}>
 					Svar på tilbudet

@@ -53,7 +53,7 @@ export default async function JobListingPage({ params }: JobListingParams) {
 				<main className="gap-4 md:col-span-3">
 					<div>
 						<div className="grid h-fit grid-cols-2 items-center justify-between gap-4 rounded-xl bg-primary px-10 pt-6 pb-12 text-primary-foreground md:px-16 md:pt-8">
-							<p className="flex items-center gap-2 text-pretty font-semibold md:text-lg">
+							<p className="flex items-center gap-2 font-semibold text-pretty md:text-lg">
 								<CalendarDays className="size-8" />{" "}
 								{humanReadableDateTime(new Date(listing.deadline))}
 							</p>
@@ -64,7 +64,7 @@ export default async function JobListingPage({ params }: JobListingParams) {
 						<div className="-mt-8 mb-8 flex justify-center">
 							<Button
 								type="button"
-								className={`w-3/4 rounded-xl bg-emerald-600 py-8 text-center font-semibold text-lg text-primary-foreground hover:cursor-pointer hover:bg-emerald-700`}
+								className={`w-3/4 rounded-xl bg-emerald-600 py-8 text-center text-lg font-semibold text-primary-foreground hover:cursor-pointer hover:bg-emerald-700`}
 								asChild
 							>
 								<a href={listing.applicationUrl} target="_blank" rel="noopener noreferrer">
@@ -74,7 +74,7 @@ export default async function JobListingPage({ params }: JobListingParams) {
 						</div>
 					</div>
 					<div className="flex flex-col gap-4 rounded-xl bg-zinc-100 px-10 py-8 md:px-12 dark:bg-zinc-800">
-						<h1 className="scroll-m-20 text-balance pb-2 font-bold text-3xl tracking-normal">
+						<h1 className="scroll-m-20 pb-2 text-3xl font-bold tracking-normal text-balance">
 							{listing.teaser}
 						</h1>
 						<SafeHtml html={listing.description} className="prose dark:prose-invert" />
@@ -108,7 +108,7 @@ export default async function JobListingPage({ params }: JobListingParams) {
 							>
 								<div className="flex flex-col justify-between">
 									<div>
-										<p className="font-semibold text-lg">Har du spørsmål?</p>
+										<p className="text-lg font-semibold">Har du spørsmål?</p>
 										<p>Kontakt: {contact.name}</p>
 									</div>
 									{contact.email && (

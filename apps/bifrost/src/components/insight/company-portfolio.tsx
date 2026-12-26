@@ -415,7 +415,7 @@ export function OutboundTargets({
 		>
 			<div className="overflow-x-auto">
 				<table className="w-full border-collapse tabular-nums">
-					<thead className="text-muted-foreground text-left text-[13px] max-md:hidden">
+					<thead className="text-left text-[13px] text-muted-foreground max-md:hidden">
 						<tr>
 							<th className="border-b px-4 py-2 font-normal">Bedrift</th>
 							<th className="border-b px-3 py-2 font-normal">Hvorfor</th>
@@ -427,16 +427,16 @@ export function OutboundTargets({
 						{shown.map(({ stats, reasons }) => (
 							<tr
 								key={stats.company.companyId}
-								className="hover:bg-muted/60 border-b last:border-b-0"
+								className="border-b last:border-b-0 hover:bg-muted/60"
 							>
 								<td className="min-w-36 px-4 py-2 align-top">
 									<Link
-										className="text-primary font-medium hover:underline"
+										className="font-medium text-primary hover:underline"
 										href={`/companies/${stats.company.companyId}`}
 									>
 										{stats.company.name}
 									</Link>
-									<div className="text-muted-foreground text-[13px] md:hidden">
+									<div className="text-[13px] text-muted-foreground md:hidden">
 										{reasons.join(", ")}
 									</div>
 								</td>

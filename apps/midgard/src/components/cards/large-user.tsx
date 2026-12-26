@@ -29,7 +29,7 @@ export default function LargeUserCard({
 							className="h-36 w-36 rounded-full"
 						/>
 					)) ?? (
-						<div className="m-0 grid h-36 w-36 place-content-center rounded-full bg-linear-to-br from-primary via-sky-800 to-emerald-800 p-0 font-bold text-5xl text-primary-foreground">
+						<div className="m-0 grid h-36 w-36 place-content-center rounded-full bg-linear-to-br from-primary via-sky-800 to-emerald-800 p-0 text-5xl font-bold text-primary-foreground">
 							<span className="m-0 leading-0">{initials}</span>
 						</div>
 					)}
@@ -38,7 +38,7 @@ export default function LargeUserCard({
 			<div className="rounded-b-xl bg-zinc-100 px-8 pt-2 pb-8 dark:bg-zinc-800">
 				<div className="flex flex-col items-center gap-4">
 					<div className="w-full text-center">
-						<p className="font-semibold text-lg">{title}</p>
+						<p className="text-lg font-semibold">{title}</p>
 						<p>{fullName}</p>
 					</div>
 					<Button

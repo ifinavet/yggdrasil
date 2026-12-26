@@ -98,7 +98,7 @@ export default function FilterJobListings({
 			</div>
 
 			<div className="space-y-2">
-				<p className="text-muted-foreground text-sm">Stillings type</p>
+				<p className="text-sm text-muted-foreground">Stillings type</p>
 				<RadioGroup
 					key={listingTypeKey}
 					{...(currentListingType ? { value: currentListingType } : {})}
@@ -115,7 +115,7 @@ export default function FilterJobListings({
 
 			{companies.length > 0 && (
 				<div className="space-y-2">
-					<p className="text-muted-foreground text-sm">Utlysende bedrift</p>
+					<p className="text-sm text-muted-foreground">Utlysende bedrift</p>
 					<RadioGroup
 						key={companyKey}
 						{...(currentCompany ? { value: currentCompany } : {})}

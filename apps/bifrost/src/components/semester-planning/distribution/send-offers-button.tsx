@@ -131,7 +131,7 @@ export function SendOffersButton({
 										{shortDayTitle(date)}
 									</span>
 								</div>
-								<span className="truncate text-muted-foreground text-xs">
+								<span className="truncate text-xs text-muted-foreground">
 									{application.contact.name} · {application.contact.email}
 								</span>
 								<OfferLink

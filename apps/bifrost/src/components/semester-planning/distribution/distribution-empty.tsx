@@ -52,7 +52,7 @@ export function DistributionEmpty({
 
 	return (
 		<Panel className="px-4 py-14 text-center">
-			<p className="font-semibold text-base">Ingen søknader ennå</p>
+			<p className="text-base font-semibold">Ingen søknader ennå</p>
 			<p className="mx-auto mt-1.5 mb-4 max-w-prose text-[13.5px] text-muted-foreground">
 				{formStatus(semester, dates)}
 			</p>

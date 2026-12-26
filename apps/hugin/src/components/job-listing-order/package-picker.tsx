@@ -66,7 +66,7 @@ export function PackagePicker({
 	return (
 		<OrderSection id={PACKAGE_SECTION_ID} legend={packageCopy.legend}>
 			{product.shortDescription && (
-				<p className="text-muted-foreground text-sm">{product.shortDescription}</p>
+				<p className="text-sm text-muted-foreground">{product.shortDescription}</p>
 			)}
 			<ListingFieldset form={form} index={0} settings={settings} today={today} />
 			<div className="flex flex-col items-start gap-3 border-t pt-5">
@@ -142,7 +142,7 @@ export function PackagePicker({
 						{packageCopy.add}
 					</Button>
 					{listings.length >= MAX_LISTINGS_PER_ORDER && (
-						<p className="text-muted-foreground text-sm">
+						<p className="text-sm text-muted-foreground">
 							{packageCopy.limit(MAX_LISTINGS_PER_ORDER)}
 						</p>
 					)}
@@ -171,7 +171,7 @@ export function PackagePicker({
 				)}
 				<div className="flex flex-wrap items-baseline justify-between gap-3">
 					<span>{packageCopy.total(listings.length)}</span>
-					<output className="font-semibold text-xl tabular-nums">
+					<output className="text-xl font-semibold tabular-nums">
 						{formatNokFromOre(orderPriceOre(product, listings.length, startup && offersStartup))}
 					</output>
 				</div>

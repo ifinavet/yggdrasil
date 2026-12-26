@@ -30,7 +30,7 @@ function isInvalid(field: AnyFieldApi) {
 export function JobListingOrderSettingsPanel() {
 	const settings = useQuery(api.jobListingOrders.settings.current, {});
 	if (!settings) {
-		return <output className="text-muted-foreground text-sm">Henter innstillinger …</output>;
+		return <output className="text-sm text-muted-foreground">Henter innstillinger …</output>;
 	}
 	return <JobListingOrderSettingsForm settings={settings} />;
 }

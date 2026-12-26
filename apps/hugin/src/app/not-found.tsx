@@ -20,7 +20,7 @@ export default function NotFound() {
 						<div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted">
 							<FileQuestion className="h-8 w-8 text-muted-foreground" />
 						</div>
-						<CardTitle className="font-bold text-2xl">Siden ble ikke funnet</CardTitle>
+						<CardTitle className="text-2xl font-bold">Siden ble ikke funnet</CardTitle>
 						<CardDescription className="text-base">
 							Denne siden eksisterer ikke eller har blitt flyttet.
 						</CardDescription>
@@ -38,7 +38,7 @@ export default function NotFound() {
 						</Button>
 
 						<div className="border-t pt-4">
-							<p className="text-muted-foreground text-sm">
+							<p className="text-sm text-muted-foreground">
 								Tror du dette er en feil?{" "}
 								<a
 									href={`mailto:${WEB_CONTACT_EMAIL}`}

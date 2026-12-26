@@ -22,8 +22,8 @@ export function DeleteSemesterButton({ semester }: Readonly<{ semester: Doc<"sem
 	return (
 		<div className="flex items-center justify-between gap-3 rounded-lg border border-destructive/30 p-3">
 			<div className="min-w-0">
-				<p className="font-medium text-sm">Slett semester</p>
-				<p className="text-muted-foreground text-xs">
+				<p className="text-sm font-medium">Slett semester</p>
+				<p className="text-xs text-muted-foreground">
 					{isOpen
 						? "Steng semesteret for søknader før du sletter det"
 						: "Sletter datoene. Et semester med søknader kan ikke slettes"}

@@ -111,7 +111,7 @@ function SemesterPicker({
 			<SelectTrigger
 				size="sm"
 				aria-label={COPY.semester.label}
-				className="h-auto gap-1 border-0 bg-transparent px-0 py-0 font-semibold text-[13.5px] text-muted-foreground shadow-none hover:text-foreground dark:bg-transparent dark:hover:bg-transparent"
+				className="h-auto gap-1 border-0 bg-transparent px-0 py-0 text-[13.5px] font-semibold text-muted-foreground shadow-none hover:text-foreground dark:bg-transparent dark:hover:bg-transparent"
 			>
 				<SelectValue />
 			</SelectTrigger>
@@ -120,7 +120,7 @@ function SemesterPicker({
 					<SelectItem key={candidate._id} value={candidate._id}>
 						<span className="flex flex-col items-start gap-0">
 							<span className="font-semibold">{semesterName(candidate.term, candidate.year)}</span>
-							<span className="text-muted-foreground text-xs">
+							<span className="text-xs text-muted-foreground">
 								{COPY.semester.deadline(fullDate(candidate.applicationDeadline))}
 							</span>
 						</span>

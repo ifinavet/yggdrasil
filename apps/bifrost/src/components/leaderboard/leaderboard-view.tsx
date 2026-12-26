@@ -103,7 +103,7 @@ function Podium({ entries }: Readonly<{ entries: Entry[] }>) {
 							</span>
 						)}
 						<Avatar
-							className="ring-offset-card size-11 ring-2 ring-offset-2"
+							className="size-11 ring-2 ring-offset-2 ring-offset-card"
 							style={{ "--tw-ring-color": medal.color } as CSSProperties}
 						>
 							<AvatarImage src={entry.image} alt="" />
@@ -140,7 +140,7 @@ function Chasers({
 			{entries.map((entry) => (
 				<li
 					key={entry.userId}
-					className="hover:bg-muted/60 grid grid-cols-[1.75rem_1fr_auto] items-center gap-x-3 rounded-md px-2 py-1.5"
+					className="grid grid-cols-[1.75rem_1fr_auto] items-center gap-x-3 rounded-md px-2 py-1.5 hover:bg-muted/60"
 				>
 					<span
 						className="flex size-7 items-center justify-center rounded-full text-xs font-semibold tabular-nums"

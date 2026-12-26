@@ -30,7 +30,7 @@ export default function ReminderInfo({
 			)}
 		>
 			<div className="flex flex-col gap-2">
-				<p className="font-semibold text-lg">Viktig info</p>
+				<p className="text-lg font-semibold">Viktig info</p>
 				<SafeHtml
 					html={renderReminderInfo(info)}
 					className="prose max-w-none text-inherit [&_*]:text-inherit"

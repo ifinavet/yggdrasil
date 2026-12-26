@@ -28,7 +28,7 @@ type InvoicePage = ReturnType<typeof usePaginatedQuery<typeof api.invoicing.admi
 
 function EmptyList({ children }: Readonly<{ children: React.ReactNode }>) {
 	return (
-		<p className="rounded-lg border border-dashed p-8 text-center text-muted-foreground text-sm">
+		<p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
 			{children}
 		</p>
 	);
@@ -48,7 +48,7 @@ function InvoicePageRows({
 	loadingMessage,
 	emptyMessage,
 }: Readonly<{ page: InvoicePage; loadingMessage: string; emptyMessage: string }>) {
-	if (page.isLoading) return <p className="text-muted-foreground text-sm">{loadingMessage}</p>;
+	if (page.isLoading) return <p className="text-sm text-muted-foreground">{loadingMessage}</p>;
 	if (page.results.length === 0) return <EmptyList>{emptyMessage}</EmptyList>;
 	return <InvoiceRows invoices={page.results} />;
 }
@@ -74,10 +74,10 @@ export function InvoicesTable() {
 	return (
 		<div className="flex flex-col gap-5">
 			<div>
-				<h1 className="font-semibold text-2xl tracking-tight">Fakturaer</h1>
+				<h1 className="text-2xl font-semibold tracking-tight">Fakturaer</h1>
 			</div>
 			{process.env.NEXT_PUBLIC_LOCAL_DEV === "true" && (
-				<p className="rounded-md bg-muted px-3 py-2 text-muted-foreground text-xs">
+				<p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
 					Lokale eksempeldata, ingen Fiken-kobling
 				</p>
 			)}
@@ -89,13 +89,13 @@ export function InvoicesTable() {
 				</TabsList>
 				<TabsContent value="pending" className="mt-5 space-y-6">
 					{pending.isLoading ? (
-						<p className="text-muted-foreground text-sm">Laster fakturagrunnlag...</p>
+						<p className="text-sm text-muted-foreground">Laster fakturagrunnlag...</p>
 					) : (
 						<>
 							<section className="space-y-3" aria-labelledby="ready-invoices-heading">
 								<h2
 									id="ready-invoices-heading"
-									className="rounded-md bg-primary-light px-4 py-3 font-semibold text-base"
+									className="rounded-md bg-primary-light px-4 py-3 text-base font-semibold"
 								>
 									Klar nå
 								</h2>
@@ -110,7 +110,7 @@ export function InvoicesTable() {
 									className="space-y-3 border-t pt-6"
 									aria-labelledby="blocked-invoices-heading"
 								>
-									<h2 id="blocked-invoices-heading" className="font-semibold text-base">
+									<h2 id="blocked-invoices-heading" className="text-base font-semibold">
 										Trenger opplysninger
 									</h2>
 									<InvoiceRows invoices={groups.blocked} />
@@ -122,7 +122,7 @@ export function InvoicesTable() {
 							>
 								<h2
 									id="upcoming-invoices-heading"
-									className="font-semibold text-base text-muted-foreground"
+									className="text-base font-semibold text-muted-foreground"
 								>
 									Kommende
 								</h2>
@@ -168,29 +168,29 @@ function InvoiceRows({ invoices }: Readonly<{ invoices: InvoiceSummary[] }>) {
 							<div className="min-w-0">
 								<Link
 									href={INVOICE_ROUTES.detail(invoice._id)}
-									className="font-medium text-sm hover:underline focus-visible:underline"
+									className="text-sm font-medium hover:underline focus-visible:underline"
 								>
 									{invoice.companyName}
 								</Link>
-								<p className="mt-0.5 text-muted-foreground text-xs">
+								<p className="mt-0.5 text-xs text-muted-foreground">
 									{invoice.invoiceText ?? KIND_LABELS[invoice.kind]}
 								</p>
 							</div>
-							<span className="shrink-0 whitespace-nowrap font-medium text-sm tabular-nums">
+							<span className="shrink-0 text-sm font-medium whitespace-nowrap tabular-nums">
 								{invoice.amountOre === undefined
 									? "Mangler pris"
 									: formatNokFromOre(invoice.amountOre)}
 							</span>
 						</div>
 						<div className="flex flex-wrap items-center justify-between gap-2">
-							<span className="text-muted-foreground text-xs">
+							<span className="text-xs text-muted-foreground">
 								{formatInvoiceDate(invoice.sentAt ?? invoice.serviceAt)}
 							</span>
 							{invoice.status === "pending" &&
 								invoice.serviceAt <= Date.now() &&
 								!invoice.issue && <MarkSentButton invoiceId={invoice._id} />}
 						</div>
-						{invoice.issue && <p className="text-destructive text-xs">{invoice.issue}</p>}
+						{invoice.issue && <p className="text-xs text-destructive">{invoice.issue}</p>}
 					</div>
 				))}
 			</div>
@@ -216,13 +216,13 @@ function InvoiceRows({ invoices }: Readonly<{ invoices: InvoiceSummary[] }>) {
 										{invoice.companyName}
 									</Link>
 									<p
-										className="max-w-sm truncate text-muted-foreground text-xs"
+										className="max-w-sm truncate text-xs text-muted-foreground"
 										title={invoice.invoiceText ?? KIND_LABELS[invoice.kind]}
 									>
 										{invoice.invoiceText ?? KIND_LABELS[invoice.kind]}
 									</p>
 									{invoice.issue && (
-										<p className="mt-1 max-w-xs text-destructive text-xs">{invoice.issue}</p>
+										<p className="mt-1 max-w-xs text-xs text-destructive">{invoice.issue}</p>
 									)}
 								</TableCell>
 								<TableCell className={`${LIST_CELL} whitespace-nowrap tabular-nums`}>

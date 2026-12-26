@@ -88,7 +88,7 @@ export function MailReview({
 					<label className="grid gap-1">
 						<span>Mottaker</span>
 						<select
-							className="bg-background w-full min-w-0 rounded-md border p-2"
+							className="w-full min-w-0 rounded-md border bg-background p-2"
 							value={selected}
 							onChange={(event) => {
 								setSelected(Number(event.target.value));
@@ -109,7 +109,7 @@ export function MailReview({
 					<label className="grid gap-1">
 						<span>E-posttype</span>
 						<select
-							className="bg-background rounded-md border p-2"
+							className="rounded-md border bg-background p-2"
 							value={kind}
 							onChange={(event) => setKind(event.target.value as Kind)}
 						>

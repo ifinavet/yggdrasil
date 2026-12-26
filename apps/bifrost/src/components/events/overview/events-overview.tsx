@@ -19,7 +19,7 @@ import { MyEventCard } from "./my-event-card";
 import { type OverviewEvent, splitIntoSections } from "./sections";
 
 function SectionTitle({ children }: Readonly<{ children: ReactNode }>) {
-	return <h3 className="mt-7 mb-3 font-semibold text-base">{children}</h3>;
+	return <h3 className="mt-7 mb-3 text-base font-semibold">{children}</h3>;
 }
 
 export function EventsOverview({
@@ -49,7 +49,7 @@ export function EventsOverview({
 	return (
 		<EventsListGuideProvider available={available}>
 			<div className="flex flex-wrap items-center gap-2">
-				<h2 className="font-semibold text-2xl tracking-[-0.015em]">Arrangementer</h2>
+				<h2 className="text-2xl font-semibold tracking-[-0.015em]">Arrangementer</h2>
 				<EventsListGuideReplay />
 				<span className="flex-1" />
 				<EventsListGuideHint step="search">

@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 export default function ClosedEventFeedbackPage() {
 	return (
 		<main className="mx-auto flex min-h-[60vh] max-w-lg flex-col justify-center gap-4 p-6">
-			<h1 className="font-bold text-2xl">Tilbakemeldingsskjemaet er stengt</h1>
+			<h1 className="text-2xl font-bold">Tilbakemeldingsskjemaet er stengt</h1>
 			<p className="text-muted-foreground">
 				Dette tilbakemeldingsskjemaet er stengt. Nye lenker til tilbakemelding kommer på e-post.
 			</p>

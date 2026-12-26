@@ -157,7 +157,7 @@ export function SettingsDialog({
 								href={roomUrl(field.state.value)}
 								target="_blank"
 								rel="noreferrer"
-								className="text-muted-foreground w-fit text-sm underline-offset-4 hover:underline"
+								className="w-fit text-sm text-muted-foreground underline-offset-4 hover:underline"
 							>
 								{roomUrl(field.state.value).replace("https://", "")}
 							</a>
@@ -170,7 +170,7 @@ export function SettingsDialog({
 					<field.Input id="additional-rooms" label="Ekstra rom" placeholder="Java, Ada" />
 				)}
 			</form.AppField>
-			<p className="text-muted-foreground text-sm">
+			<p className="text-sm text-muted-foreground">
 				Skill rom med komma. Hvert samtidig intervju trenger to egne intervjuere. Rom må reserveres
 				separat.
 			</p>
@@ -198,7 +198,7 @@ export function SettingsDialog({
 			>
 				<DialogHeader>
 					<DialogTitle>{period ? "Opptaksinnstillinger" : "Start opptak"}</DialogTitle>
-					<p className="text-muted-foreground text-sm">
+					<p className="text-sm text-muted-foreground">
 						Nye intervjuer må legges minst 48 timer frem i tid. Bufferen gjelder intervjuerne.
 					</p>
 				</DialogHeader>
@@ -298,7 +298,7 @@ export function SettingsDialog({
 										title={
 											<>
 												Oppsett{" "}
-												<span className="text-muted-foreground font-normal">
+												<span className="font-normal text-muted-foreground">
 													{values.duration} min, {values.buffer} min buffer, pause etter{" "}
 													{values.breakEvery}, standardrom {values.room}
 													{values.lunch ? ", lunsj" : ""}

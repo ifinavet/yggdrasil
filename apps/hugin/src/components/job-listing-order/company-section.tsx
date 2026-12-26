@@ -142,14 +142,14 @@ function CompanyConfirmCard({ form, card }: Readonly<{ form: OrderFormApi; card:
 					{logo.fileInput}
 				</div>
 				<div className="flex min-w-0 flex-col gap-1">
-					<span className="font-semibold text-lg">{card.name}</span>
-					<span className="text-muted-foreground text-sm">
+					<span className="text-lg font-semibold">{card.name}</span>
+					<span className="text-sm text-muted-foreground">
 						{card.hasBilling ? companyCopy.billingOnFile : companyCopy.billingMissing}
 					</span>
 				</div>
 			</div>
 			{logo.uploading && (
-				<span className="text-muted-foreground text-sm">{companyCopy.logoUploading}</span>
+				<span className="text-sm text-muted-foreground">{companyCopy.logoUploading}</span>
 			)}
 			{logo.error && <FieldError>{logo.error}</FieldError>}
 			<SafeHtml html={card.description} className="prose prose-sm dark:prose-invert max-w-none" />
@@ -238,7 +238,7 @@ function CompanyChangeFields({
 		<div className="flex flex-col gap-5 rounded-lg border p-4">
 			<div className="flex flex-col gap-1">
 				<span className="font-semibold">{companyCopy.changesLegend}</span>
-				<span className="text-muted-foreground text-sm">{companyCopy.changesHint}</span>
+				<span className="text-sm text-muted-foreground">{companyCopy.changesHint}</span>
 			</div>
 			<form.Field name="companyChanges.displayName">
 				{(field) => (
@@ -364,7 +364,7 @@ function NewCompanyFields({ form }: Readonly<{ form: OrderFormApi }>) {
 function ReadOnlyValue({ label, value }: Readonly<{ label: string; value: string }>) {
 	return (
 		<div className="flex flex-col gap-1">
-			<span className="text-muted-foreground text-sm">{label}</span>
+			<span className="text-sm text-muted-foreground">{label}</span>
 			<span className="font-medium">{value}</span>
 		</div>
 	);

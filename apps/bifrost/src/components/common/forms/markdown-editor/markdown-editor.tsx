@@ -181,8 +181,8 @@ const ContentEditor = memo(function ContentEditor({
 	}
 
 	return (
-		<div className="flex max-w-full flex-col-reverse overflow-hidden rounded-lg border border-gray">
-			<div className="wrap-break-word horizontal no-scrollbar mb-2 h-96 w-full overflow-scroll overflow-x-hidden scroll-auto">
+		<div className="border-gray flex max-w-full flex-col-reverse overflow-hidden rounded-lg border">
+			<div className="horizontal no-scrollbar mb-2 h-96 w-full overflow-scroll overflow-x-hidden scroll-auto wrap-break-word">
 				<EditorContent
 					editor={editor}
 					className="max-h-24 max-w-[80ch] scroll-auto text-black sm:p-2 dark:text-white"

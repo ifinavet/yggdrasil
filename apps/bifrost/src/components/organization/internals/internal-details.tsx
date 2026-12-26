@@ -13,7 +13,7 @@ import {
 function Detail({ label, children }: Readonly<{ label: ReactNode; children: ReactNode }>) {
 	return (
 		<div className="grid min-w-0 content-start gap-1">
-			<dt className="flex items-center gap-2 text-muted-foreground text-xs">{label}</dt>
+			<dt className="flex items-center gap-2 text-xs text-muted-foreground">{label}</dt>
 			<dd className="min-w-0 text-sm">{children}</dd>
 		</div>
 	);
@@ -65,7 +65,7 @@ export function InternalDetails({
 					</Detail>
 				</>
 			) : (
-				<p className="text-pretty text-muted-foreground text-sm sm:col-span-2 sm:self-center">
+				<p className="text-sm text-pretty text-muted-foreground sm:col-span-2 sm:self-center">
 					Lagt til før Bifrost opprettet kontoer, så koblingene er ukjente.
 				</p>
 			)}

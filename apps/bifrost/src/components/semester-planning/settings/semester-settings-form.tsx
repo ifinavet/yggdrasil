@@ -177,10 +177,10 @@ export function SemesterSettingsForm({ semester }: Readonly<{ semester: Doc<"sem
 					{(field) => (
 						<div className="flex items-center justify-between gap-3 rounded-lg border p-3">
 							<div className="min-w-0">
-								<p id="semester-hard-deadline-label" className="font-medium text-sm">
+								<p id="semester-hard-deadline-label" className="text-sm font-medium">
 									Absolutt frist
 								</p>
-								<p className="text-muted-foreground text-xs">
+								<p className="text-xs text-muted-foreground">
 									{field.state.value
 										? "Skjemaet på Hugin stenger etter fristen."
 										: "Sene søknader tas inn til dere stenger for søknader."}
@@ -222,13 +222,13 @@ export function SemesterSettingsForm({ semester }: Readonly<{ semester: Doc<"sem
 			</fieldset>
 
 			{saveError && (
-				<p role="alert" className="font-medium text-destructive text-sm">
+				<p role="alert" className="text-sm font-medium text-destructive">
 					{saveError}
 				</p>
 			)}
 
 			{locked ? (
-				<p className="text-muted-foreground text-sm">
+				<p className="text-sm text-muted-foreground">
 					Semesteret er stengt. Lås det opp for å endre innstillingene.
 				</p>
 			) : (

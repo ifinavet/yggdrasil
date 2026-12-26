@@ -85,7 +85,7 @@ export function QuestionCard({
 					aria-expanded={isOpen}
 					className="flex min-w-0 flex-1 cursor-pointer items-center gap-3.5 py-3.5 pl-4 text-left"
 				>
-					<span className="w-5 shrink-0 text-muted-foreground text-sm tabular-nums">
+					<span className="w-5 shrink-0 text-sm text-muted-foreground tabular-nums">
 						{index + 1}.
 					</span>
 					<span
@@ -113,7 +113,7 @@ export function QuestionCard({
 							onMove?.(event.key === "ArrowUp" ? -1 : 1);
 						}}
 						aria-label={`Flytt spørsmål ${index + 1}. Dra, eller bruk piltastene.`}
-						className="cursor-grab px-3.5 py-3.5 text-muted-foreground opacity-0 outline-none transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
+						className="cursor-grab px-3.5 py-3.5 text-muted-foreground opacity-0 transition-opacity outline-none group-hover:opacity-100 focus-visible:opacity-100"
 					>
 						<GripVerticalIcon className="size-4" />
 					</button>

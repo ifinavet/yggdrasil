@@ -143,7 +143,7 @@ function SettingsForm({
 						</Button>
 					)}
 					{saveError && (
-						<p role="alert" className="text-destructive text-sm">
+						<p role="alert" className="text-sm text-destructive">
 							{saveError}
 						</p>
 					)}

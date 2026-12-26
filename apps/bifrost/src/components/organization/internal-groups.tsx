@@ -57,10 +57,10 @@ export function InternalGroups() {
 		<section className="grid gap-4" aria-labelledby="internal-groups-heading">
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<div>
-					<h2 id="internal-groups-heading" className="font-semibold text-2xl tracking-tight">
+					<h2 id="internal-groups-heading" className="text-2xl font-semibold tracking-tight">
 						Arbeidsgrupper
 					</h2>
-					<p className="mt-1 text-muted-foreground text-sm">Gruppene vises i opptakssøknaden.</p>
+					<p className="mt-1 text-sm text-muted-foreground">Gruppene vises i opptakssøknaden.</p>
 				</div>
 				<Button onClick={() => open()}>
 					<Plus aria-hidden />
@@ -78,7 +78,7 @@ export function InternalGroups() {
 							<div className="min-w-0">
 								<h3 className="font-medium">{group.name}</h3>
 								{group.description && (
-									<p className="mt-1 whitespace-pre-wrap text-muted-foreground text-sm">
+									<p className="mt-1 text-sm whitespace-pre-wrap text-muted-foreground">
 										{group.description}
 									</p>
 								)}
@@ -109,7 +109,7 @@ export function InternalGroups() {
 				</ul>
 			)}
 			{groups?.length === 0 && (
-				<p className="text-muted-foreground text-sm">Ingen arbeidsgrupper er lagt til ennå.</p>
+				<p className="text-sm text-muted-foreground">Ingen arbeidsgrupper er lagt til ennå.</p>
 			)}
 			<ConfirmDialog
 				open={Boolean(removing)}
@@ -168,7 +168,7 @@ export function InternalGroups() {
 							/>
 						</div>
 						{error && (
-							<p role="alert" className="text-destructive text-sm">
+							<p role="alert" className="text-sm text-destructive">
 								{error}
 							</p>
 						)}

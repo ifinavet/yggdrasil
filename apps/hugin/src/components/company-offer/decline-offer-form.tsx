@@ -75,10 +75,10 @@ export function DeclineOfferForm({
 					<div className="mt-[22px]">
 						<label
 							htmlFor="decline-reason"
-							className="mb-2.5 block font-semibold text-[15px] leading-[1.35]"
+							className="mb-2.5 block text-[15px] leading-[1.35] font-semibold"
 						>
 							{COPY.reasonLabel}{" "}
-							<span className="font-normal text-[13px] text-muted-foreground">
+							<span className="text-[13px] font-normal text-muted-foreground">
 								{COMPANY_OFFER_COPY.optional}
 							</span>
 						</label>

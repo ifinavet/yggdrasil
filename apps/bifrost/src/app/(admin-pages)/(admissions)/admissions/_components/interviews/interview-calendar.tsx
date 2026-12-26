@@ -279,7 +279,7 @@ export function InterviewCalendar({
 						.filter((i) => localWindow(i.startAt, 0, timezone).day === date)
 						.sort((a, b) => a.startAt - b.startAt);
 					return (
-						<div key={date} className="admissions-day bg-muted min-w-0 overflow-hidden rounded-xl">
+						<div key={date} className="admissions-day min-w-0 overflow-hidden rounded-xl bg-muted">
 							<ActionButton
 								variant="ghost"
 								hint={day ? "Gå tilbake til ukevisning." : "Vis bare denne dagen."}
@@ -303,7 +303,7 @@ export function InterviewCalendar({
 													: "Åpne kandidaten for å se eller endre intervjuet."
 											}
 											type="button"
-											className="admissions-interview aria-pressed:border-primary aria-pressed:bg-accent [&>span]:text-muted-foreground [&_time]:text-muted-foreground h-auto w-full min-w-0 flex-col items-stretch gap-1.5 p-3 text-left wrap-anywhere whitespace-normal [&_strong]:text-sm [&_time]:text-xs [&_time]:tabular-nums [&>span]:text-xs [&>span]:leading-relaxed"
+											className="admissions-interview h-auto w-full min-w-0 flex-col items-stretch gap-1.5 p-3 text-left wrap-anywhere whitespace-normal aria-pressed:border-primary aria-pressed:bg-accent [&_strong]:text-sm [&_time]:text-xs [&_time]:text-muted-foreground [&_time]:tabular-nums [&>span]:text-xs [&>span]:leading-relaxed [&>span]:text-muted-foreground"
 											style={{ order: slot.start }}
 											key={i.applicationId}
 											aria-pressed={selectingRooms ? roomSelection.includes(c._id) : undefined}
@@ -330,7 +330,7 @@ export function InterviewCalendar({
 								})}
 								{settings?.lunch && (
 									<div
-										className="admissions-break text-muted-foreground flex items-center justify-center gap-1.5 px-1 py-3 text-xs"
+										className="admissions-break flex items-center justify-center gap-1.5 px-1 py-3 text-xs text-muted-foreground"
 										style={{ order: 720 }}
 									>
 										<Coffee size={14} />
@@ -338,7 +338,7 @@ export function InterviewCalendar({
 									</div>
 								)}
 								{dayInterviews.length === 0 && (
-									<p className="admissions-muted text-muted-foreground p-5 text-center text-sm">
+									<p className="admissions-muted p-5 text-center text-sm text-muted-foreground">
 										Ingen intervjuer
 									</p>
 								)}

@@ -247,7 +247,7 @@ function productChangeBreakdown(
 						}
 					>
 						<div className="relative h-3.5">
-							<div className="border-muted-foreground absolute -top-1 -bottom-1 left-1/2 border-l" />
+							<div className="absolute -top-1 -bottom-1 left-1/2 border-l border-muted-foreground" />
 							<i
 								className={`absolute inset-y-0 ${row.change >= 0 ? "left-1/2 rounded-r-[3px]" : "right-1/2 rounded-l-[3px]"}`}
 								style={{

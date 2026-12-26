@@ -14,11 +14,11 @@ export default function WaitlistPosition({
 
 	return (
 		<ContainerCard className={className}>
-			<p className="not-first:mt-6 leading-7">
+			<p className="leading-7 not-first:mt-6">
 				Du står på venteliste for dette arrangementet. Dersom det blir en ledig plass til deg så vil
 				du motta en e-post, du har da 24 timer på å godta tilbudet om å bli med på arrangementet.
 			</p>
-			<p className="font-semibold text-lg">Du er nr. {ownWaitlistPosition} på ventelisten.</p>
+			<p className="text-lg font-semibold">Du er nr. {ownWaitlistPosition} på ventelisten.</p>
 		</ContainerCard>
 	);
 }

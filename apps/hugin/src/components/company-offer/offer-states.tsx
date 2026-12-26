@@ -77,7 +77,7 @@ export function AcceptedOffer({ offer }: Readonly<{ offer: KnownOffer }>) {
 				}
 			/>
 			<OfferFacts offer={offer} />
-			<p className="text-muted-foreground m-0 mt-4 text-[13.5px]">{COPY.acceptedNext}</p>
+			<p className="m-0 mt-4 text-[13.5px] text-muted-foreground">{COPY.acceptedNext}</p>
 		</>
 	);
 }

@@ -44,10 +44,10 @@ export default function HomePage() {
 					className="gap-2!"
 					main={
 						<div>
-							<h3 className="scroll-m-20 font-semibold text-3xl text-primary tracking-tight dark:text-primary-foreground">
+							<h3 className="scroll-m-20 text-3xl font-semibold tracking-tight text-primary dark:text-primary-foreground">
 								Hvem er vi?
 							</h3>
-							<p className="not-first:mt-6 leading-7">
+							<p className="leading-7 not-first:mt-6">
 								Navet er bedriftskontakten ved Institutt for informatikk ved Universitetet i Oslo.
 								Hensikten med Navet er å gjøre det enkelt for bedrifter å komme i kontakt med
 								studentene ved instituttet, ved å tilby:
@@ -65,7 +65,7 @@ export default function HomePage() {
 								<li>oversikt over bedriftsrelaterte aktiviteter for studenter.</li>
 							</ul>
 
-							<h4 className="scroll-m-20 font-semibold text-xl tracking-tight">
+							<h4 className="scroll-m-20 text-xl font-semibold tracking-tight">
 								Følg oss på sosiale medier!
 							</h4>
 							<div className="mt-4 flex gap-4">

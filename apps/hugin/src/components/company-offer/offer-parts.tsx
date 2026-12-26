@@ -34,7 +34,7 @@ export function OfferDayCard({
 		>
 			<p
 				className={cn(
-					"m-0 font-bold text-[22px] tabular-nums leading-tight tracking-[-0.015em]",
+					"m-0 text-[22px] leading-tight font-bold tracking-[-0.015em] tabular-nums",
 					tone === "replaced" && "line-through",
 				)}
 			>
@@ -67,7 +67,7 @@ export function OfferFacts({ offer }: Readonly<{ offer: KnownOffer }>) {
 						href={offer.termsUrl}
 						target="_blank"
 						rel="noreferrer"
-						className={cn(linkClass, "whitespace-nowrap font-semibold text-[13.5px]")}
+						className={cn(linkClass, "text-[13.5px] font-semibold whitespace-nowrap")}
 					>
 						{facts.termsLink}
 					</a>
@@ -79,7 +79,7 @@ export function OfferFacts({ offer }: Readonly<{ offer: KnownOffer }>) {
 
 function Fact({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
 	return (
-		<div className="flex justify-between gap-3 border-border border-t py-[11px] text-[14px] first:border-t-0">
+		<div className="flex justify-between gap-3 border-t border-border py-[11px] text-[14px] first:border-t-0">
 			<dt className="text-muted-foreground">{label}</dt>
 			<dd className="m-0 min-w-0 text-right">{children}</dd>
 		</div>
@@ -111,7 +111,7 @@ export function StepHeader({
 				type="button"
 				onClick={onBack}
 				className={cn(
-					"mt-3 -ml-1 inline-flex items-center gap-1 rounded-md px-1 py-1 font-semibold text-[14px] text-primary dark:text-primary-foreground",
+					"mt-3 -ml-1 inline-flex items-center gap-1 rounded-md px-1 py-1 text-[14px] font-semibold text-primary dark:text-primary-foreground",
 					FOCUS_RING,
 					"focus-visible:outline-offset-0",
 				)}
@@ -137,9 +137,9 @@ export function CommentField({
 
 	return (
 		<div className="mt-[22px]">
-			<label htmlFor={id} className="mb-2.5 block font-semibold text-[15px] leading-[1.35]">
+			<label htmlFor={id} className="mb-2.5 block text-[15px] leading-[1.35] font-semibold">
 				{label}{" "}
-				<span className="font-normal text-[13px] text-muted-foreground">{COPY.optional}</span>
+				<span className="text-[13px] font-normal text-muted-foreground">{COPY.optional}</span>
 			</label>
 			<textarea
 				id={id}

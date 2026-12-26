@@ -437,7 +437,7 @@ function ClerkSignUpPage() {
 
 				<SignUpErrors errors={errors} />
 
-				<small className="block font-medium text-sm leading-none">
+				<small className="block text-sm leading-none font-medium">
 					Når du registrerer en bruker på ifinavet.no så godtar du IFI-Navets{" "}
 					<a
 						href="/info/personvernerklaering"

@@ -141,7 +141,7 @@ export function ApplicationForm({
 					void form.handleSubmit();
 				}}
 			>
-				<section className="bg-muted rounded-xl p-5" aria-label="Studieopplysninger">
+				<section className="rounded-xl bg-muted p-5" aria-label="Studieopplysninger">
 					<p className="mb-3 text-sm">Vi har registrert dette på deg:</p>
 					<p className="font-medium">
 						{profile.studyProgram}
@@ -272,7 +272,7 @@ export function ApplicationForm({
 				</FormRow>
 				<section>
 					<h2 className="text-lg font-semibold">Når kan du komme på intervju?</h2>
-					<p className="text-muted-foreground mt-2 mb-4 max-w-prose text-sm">
+					<p className="mt-2 mb-4 max-w-prose text-sm text-muted-foreground">
 						Velg dagene du kan, og juster klokkeslettene for hver dag. Har du en forelesning midt på
 						dagen? Legg til ett tidsrom før og ett etter. Tidene gjelder norsk tid.
 					</p>
@@ -285,7 +285,7 @@ export function ApplicationForm({
 							setNoSuitableTimes(false);
 						}}
 					/>
-					<output className="text-muted-foreground mt-3 block text-sm">
+					<output className="mt-3 block text-sm text-muted-foreground">
 						{noSuitableTimes ? "Ingen tider valgt" : `${availability.length} tidsrom valgt`}
 					</output>
 					<label htmlFor="no-suitable-times" className="mt-3 flex items-start gap-3 text-sm">
@@ -297,7 +297,7 @@ export function ApplicationForm({
 						<span>Ingen av tidene passer</span>
 					</label>
 				</section>
-				<section className="bg-muted rounded-xl p-5">
+				<section className="rounded-xl bg-muted p-5">
 					<h2 className="mb-3 flex items-center gap-2 font-semibold">
 						<ShieldCheck size={18} />
 						{ADMISSION_CONSENT.title}

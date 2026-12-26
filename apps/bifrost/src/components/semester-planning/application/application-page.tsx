@@ -75,7 +75,7 @@ export function ApplicationPage({
 			<div className="mb-5 flex flex-wrap items-center gap-3">
 				<CompanyLogo name={companyName} url={details.logoUrl} size="lg" />
 				<div className="min-w-0">
-					<h1 className="break-words font-semibold text-[22px]">{companyName}</h1>
+					<h1 className="text-[22px] font-semibold break-words">{companyName}</h1>
 					<p className="mt-0.5 text-[13px] text-muted-foreground tabular-nums">
 						{context && `${semesterName(context.semester.term, context.semester.year)} · `}
 						søkte {formatMoment(application._creationTime, "longDay")} via Hugin

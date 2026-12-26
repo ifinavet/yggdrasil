@@ -97,8 +97,8 @@ function EventHeader({
 }>) {
 	return (
 		<div className="grid w-full gap-2">
-			<h2 className="font-bold text-2xl tracking-tight">{title}</h2>
-			<p className="line-clamp-2 scroll-m-20 font-medium text-lg tracking-tight">{teaser}</p>
+			<h2 className="text-2xl font-bold tracking-tight">{title}</h2>
+			<p className="line-clamp-2 scroll-m-20 text-lg font-medium tracking-tight">{teaser}</p>
 		</div>
 	);
 }
@@ -111,7 +111,7 @@ function EventMetadata({
 	participantsLimit: number;
 }>) {
 	return (
-		<div className="flex w-full flex-col justify-between gap-2 pb-2 font-semibold text-lg sm:flex-row">
+		<div className="flex w-full flex-col justify-between gap-2 pb-2 text-lg font-semibold sm:flex-row">
 			<div className="flex items-center gap-2">
 				<CalendarDays className="size-6" />
 				{humanReadableDate(new Date(eventStart))}

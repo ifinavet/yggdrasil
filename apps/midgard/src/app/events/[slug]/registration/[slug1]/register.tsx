@@ -56,11 +56,11 @@ export default function Register({
 
 	return (
 		<div className="mx-auto flex w-3/4 flex-col gap-4">
-			<h3 className="scroll-m-10 font-semibold text-2xl tracking-tight">
+			<h3 className="scroll-m-10 text-2xl font-semibold tracking-tight">
 				Du har fått tilbud om plass til arrangementet
 			</h3>
 
-			<p className="not-first:mt-2 leading-7">
+			<p className="leading-7 not-first:mt-2">
 				Du har fått muligheten til å delta på arrangementet. Hvis du godtar, vil du bli registrert
 				som deltaker. Hvis du ikke ønsker å delta, kan du avregistrere deg.
 			</p>

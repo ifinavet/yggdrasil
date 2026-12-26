@@ -97,7 +97,7 @@ export function OrderForm({
 
 	return (
 		<div className={`${styles.form} mx-auto w-full max-w-3xl`}>
-			<h1 className="mb-2 font-bold text-2xl text-primary dark:text-primary-foreground">
+			<h1 className="mb-2 text-2xl font-bold text-primary dark:text-primary-foreground">
 				{orderPageCopy.title}
 			</h1>
 			<p className="mb-8 text-muted-foreground">
@@ -127,7 +127,7 @@ export function OrderForm({
 					/>
 				</fieldset>
 				{submitError && (
-					<p role="alert" className="mt-6 text-destructive text-sm">
+					<p role="alert" className="mt-6 text-sm text-destructive">
 						{submitError}
 					</p>
 				)}

@@ -167,7 +167,7 @@ export function Registrations({
 			</div>
 			<TabsContent value="registered">
 				<div className="my-2 flex flex-wrap items-center justify-between border-b">
-					<h2 className="scroll-m-20 font-semibold text-2xl tracking-tight first:mt-0">Påmeldte</h2>
+					<h2 className="scroll-m-20 text-2xl font-semibold tracking-tight first:mt-0">Påmeldte</h2>
 
 					<div className="flex flex-wrap gap-2 md:gap-4">
 						<EventGuideHint step="email">
@@ -210,7 +210,7 @@ export function Registrations({
 
 			<TabsContent value="waitlist">
 				<div className="mt-4 mb-2">
-					<h2 className="scroll-m-20 border-b pb-2 font-semibold text-2xl tracking-tight first:mt-0">
+					<h2 className="scroll-m-20 border-b pb-2 text-2xl font-semibold tracking-tight first:mt-0">
 						Venteliste
 					</h2>
 				</div>

@@ -98,7 +98,7 @@ export function DistributionMatrix({
 								colSpan={month.span}
 								scope="colgroup"
 								title={month.label}
-								className="text-foreground h-8 overflow-hidden border-l pl-2 text-left text-[13px] font-semibold text-ellipsis whitespace-nowrap"
+								className="h-8 overflow-hidden border-l pl-2 text-left text-[13px] font-semibold text-ellipsis whitespace-nowrap text-foreground"
 							>
 								{month.span <= SHORT_MONTH_SPAN ? month.shortLabel : month.label}
 							</th>
@@ -218,14 +218,14 @@ const MatrixRow = memo(function MatrixRow({
 						>
 							{application.registry.name}
 						</Link>
-						<div className="text-muted-foreground mt-0.5 truncate text-[12px] tabular-nums">
+						<div className="mt-0.5 truncate text-[12px] text-muted-foreground tabular-nums">
 							<ProductName row={application} /> ·{" "}
 							{studentRange(application.minStudents, application.maxStudents)}
 							{industry && ` · ${industry}`}
 						</div>
 						{application.datePreferences && (
 							<div
-								className="text-attention mt-[3px] inline-flex max-w-full items-center gap-1 text-[12px]"
+								className="mt-[3px] inline-flex max-w-full items-center gap-1 text-[12px] text-attention"
 								title={application.datePreferences}
 							>
 								<MessageCircle className="size-[13px] shrink-0" aria-hidden />
@@ -281,7 +281,7 @@ const MatrixRow = memo(function MatrixRow({
 			<td className={cn(STICKY_END, "border-b px-3 align-middle")}>
 				<div className={cn(!active && "opacity-55")}>
 					<StatusBadge status={application.status} className="gap-[7px] text-[13px]" />
-					<div className="text-muted-foreground mt-0.5 text-[12px] tabular-nums">
+					<div className="mt-0.5 text-[12px] text-muted-foreground tabular-nums">
 						{active && application.assignedDate
 							? shortDayTitle(application.assignedDate)
 							: "Ingen dato"}

@@ -75,7 +75,7 @@ export function PlanTab({
 function EmptyState({ title, children }: Readonly<{ title: string; children: ReactNode }>) {
 	return (
 		<Panel className="px-4 py-14 text-center">
-			<p className="font-semibold text-base">{title}</p>
+			<p className="text-base font-semibold">{title}</p>
 			<p className="mt-1.5 mb-4 text-[13.5px] text-muted-foreground">{children}</p>
 		</Panel>
 	);
@@ -117,7 +117,7 @@ function PlanBody({
 			<section aria-label="Semesterplan" className="min-w-0">
 				<Panel className="overflow-hidden">
 					{days.length === 0 ? (
-						<p className="px-4 py-10 text-center text-muted-foreground text-sm">
+						<p className="px-4 py-10 text-center text-sm text-muted-foreground">
 							Ingen datoer passer filteret.
 						</p>
 					) : (

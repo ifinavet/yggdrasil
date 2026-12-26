@@ -29,7 +29,7 @@ export default async function ApplyForEventCard() {
 	if (!semester) {
 		return (
 			<ContainerCard className={CARD}>
-				<h2 className="font-semibold text-2xl text-primary tracking-tight dark:text-primary-foreground">
+				<h2 className="text-2xl font-semibold tracking-tight text-primary dark:text-primary-foreground">
 					Søknadene er stengt akkurat nå
 				</h2>
 				<p className="text-base">
@@ -67,17 +67,17 @@ export function ApplyForEventCardContent({
 
 	return (
 		<ContainerCard className={cn(CARD, className)}>
-			<h2 className="font-semibold text-2xl text-primary tracking-tight dark:text-primary-foreground">
+			<h2 className="text-2xl font-semibold tracking-tight text-primary dark:text-primary-foreground">
 				Søk om bedriftsarrangement{" "}
 				{semesterName(semester.term, semester.year, { inSentence: true })}
 			</h2>
 			<p className="text-base">
 				{deadlinePassed ? "Søknadsfristen var" : "Søknadsfrist"}
-				<b className="block font-semibold text-primary text-xl first-letter:uppercase dark:text-primary-foreground">
+				<b className="block text-xl font-semibold text-primary first-letter:uppercase dark:text-primary-foreground">
 					{deadline}
 				</b>
 				{deadlinePassed && (
-					<span className="mt-1 block text-muted-foreground text-sm">
+					<span className="mt-1 block text-sm text-muted-foreground">
 						Vi tar inn sene søknader så lenge det er ledige datoer.
 					</span>
 				)}

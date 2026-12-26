@@ -24,12 +24,12 @@ export default async function JobListings() {
 		jobListings.length > 0 && (
 			<div className="relative h-full max-w-screen py-4">
 				<div
-					className="pointer-events-none absolute inset-0 bg-[url(/Ns.svg)] bg-center bg-cover dark:opacity-50"
+					className="pointer-events-none absolute inset-0 bg-[url(/Ns.svg)] bg-cover bg-center dark:opacity-50"
 					aria-hidden="true"
 				/>
 				<div className="relative z-10">
 					<ResponsiveCenterContainer className="space-y-6">
-						<h1 className="font-bold text-4xl text-primary dark:text-primary-foreground">
+						<h1 className="text-4xl font-bold text-primary dark:text-primary-foreground">
 							Stillingsannonser
 						</h1>
 						<JobListingsCarousel className="mx-12">

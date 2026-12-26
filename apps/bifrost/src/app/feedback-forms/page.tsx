@@ -20,7 +20,7 @@ async function AuthorizedForms() {
 				<>
 					<PageBreadcrumb trail={[{ label: "Skjemaer" }]} />
 					<div className="flex max-w-[68ch] flex-col gap-3">
-						<h1 className="font-bold text-[2rem] leading-none tracking-[-0.02em]">Skjemaer</h1>
+						<h1 className="text-[2rem] leading-none font-bold tracking-[-0.02em]">Skjemaer</h1>
 						<p className="rounded-lg bg-primary-light px-5 py-4 text-[15px] leading-relaxed">
 							Erstatter Google Forms. Sendes automatisk ut til deltakerne etter arrangementet, når
 							og til hvem styres per arrangement, ikke her. Svar er knyttet til versjonen deltakeren

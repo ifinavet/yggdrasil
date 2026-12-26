@@ -119,7 +119,7 @@ function EditDialog({
 					}}
 				>
 					{children}
-					{error && <p className="text-destructive text-sm">{error}</p>}
+					{error && <p className="text-sm text-destructive">{error}</p>}
 					<DialogFooter>
 						<Button type="button" variant="outline" onClick={() => setOpen(false)}>
 							Avbryt

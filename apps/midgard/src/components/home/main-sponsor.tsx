@@ -22,7 +22,7 @@ export default async function MainSponsorCard({ className }: Readonly<{ classNam
 
 	return (
 		<div className={cn(className, "space-y-4")}>
-			<h1 className="hyphens-manual text-balance font-bold text-4xl text-primary tracking-tight dark:text-primary-foreground">
+			<h1 className="text-4xl font-bold tracking-tight text-balance hyphens-manual text-primary dark:text-primary-foreground">
 				Hoved&shy;samarbeids&shy;partner
 			</h1>
 			<div className="flex flex-col items-center gap-6 rounded-xl bg-primary-light px-4 py-16 md:px-8 lg:flex-row dark:bg-gray-800">
@@ -39,7 +39,7 @@ export default async function MainSponsorCard({ className }: Readonly<{ classNam
 					)}
 				</div>
 				<div className="flex h-full flex-col justify-start gap-2">
-					<h1 className="font-bold text-4xl text-primary dark:text-primary-foreground">
+					<h1 className="text-4xl font-bold text-primary dark:text-primary-foreground">
 						{mainSponsor?.name}
 					</h1>
 					<SafeHtml

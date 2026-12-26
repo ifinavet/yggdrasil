@@ -48,7 +48,7 @@ export default function UpcomingEventsOverview({
 		<div className="flex flex-col gap-6">
 			{thisWeek.length > 0 && (
 				<section>
-					<h3 className="mb-2 font-semibold text-lg">Denne uken</h3>
+					<h3 className="mb-2 text-lg font-semibold">Denne uken</h3>
 					<div>
 						{thisWeek.map((event) => (
 							<EventCard key={event._id} event={event} className="mb-4" />
@@ -58,7 +58,7 @@ export default function UpcomingEventsOverview({
 			)}
 			{upcoming.length > 0 && (
 				<section>
-					<h3 className="mb-2 font-semibold text-lg">Kommende</h3>
+					<h3 className="mb-2 text-lg font-semibold">Kommende</h3>
 					<div>
 						{upcoming.map((event) => (
 							<EventCard key={event._id} event={event} className="mb-4" />

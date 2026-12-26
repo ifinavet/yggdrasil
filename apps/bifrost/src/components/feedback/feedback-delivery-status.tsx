@@ -65,7 +65,7 @@ export function FeedbackDeliveryStatus({ eventId }: Readonly<{ eventId: Id<"even
 					<CardTitle>Utsending</CardTitle>
 					<Badge variant={badge.variant}>{badge.label}</Badge>
 				</div>
-				{schedule && <p className="text-muted-foreground text-sm">{schedule}</p>}
+				{schedule && <p className="text-sm text-muted-foreground">{schedule}</p>}
 			</CardHeader>
 			<CardContent className="flex flex-col gap-4">
 				{delivery.status !== "cancelled" && (
@@ -102,7 +102,7 @@ export function FeedbackDeliveryStatus({ eventId }: Readonly<{ eventId: Id<"even
 					</div>
 				)}
 				{delivery.skippedOrganizers > 0 && (
-					<p className="text-muted-foreground text-sm">
+					<p className="text-sm text-muted-foreground">
 						{delivery.skippedOrganizers}{" "}
 						{delivery.skippedOrganizers === 1 ? "arrangør" : "arrangører"} får ikke skjemaet
 					</p>

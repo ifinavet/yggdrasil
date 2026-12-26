@@ -54,7 +54,7 @@ export function EventChecklist({
 				<EventGuideHint step="checklist">
 					<div className="flex items-baseline gap-3">
 						<h2 className={styles.title}>Sjekkliste</h2>
-						<span className="text-muted-foreground text-xs tabular-nums">
+						<span className="text-xs text-muted-foreground tabular-nums">
 							{completedCount} av {allSteps.length} fullført
 						</span>
 					</div>
@@ -64,7 +64,7 @@ export function EventChecklist({
 					aria-expanded={expanded}
 					aria-controls={panelId}
 					onClick={() => setExpanded(!expanded)}
-					className="inline-flex items-center gap-1 rounded-sm text-muted-foreground text-xs hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+					className="inline-flex items-center gap-1 rounded-sm text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 				>
 					{expanded ? "Skjul" : "Vis"}
 					{expanded ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}

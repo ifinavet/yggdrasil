@@ -60,10 +60,10 @@ export function StatusControl({ semester }: Readonly<{ semester: Doc<"semesters"
 	return (
 		<div className="flex items-center justify-between gap-3 rounded-lg border p-3">
 			<div className="min-w-0">
-				<p id="semester-status-label" className="font-medium text-sm">
+				<p id="semester-status-label" className="text-sm font-medium">
 					Åpne for søknader
 				</p>
-				<p className="text-muted-foreground text-xs">{statusHelp(semester, missing)}</p>
+				<p className="text-xs text-muted-foreground">{statusHelp(semester, missing)}</p>
 			</div>
 			{semester.status === "closed" ? (
 				<Button
