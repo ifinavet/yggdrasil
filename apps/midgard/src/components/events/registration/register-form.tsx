@@ -32,12 +32,10 @@ export default function RegisterForm({
 	event,
 	className,
 	waitlist,
-	disabled,
 }: Readonly<{
 	className?: string;
 	event: Doc<"events">;
 	waitlist: boolean;
-	disabled: boolean;
 }>) {
 	const [open, setOpen] = useState(false);
 	const postHog = usePostHog();
@@ -87,7 +85,6 @@ export default function RegisterForm({
 						});
 						setOpen(true);
 					}}
-					disabled={disabled}
 				>
 					{waitlist ? "Det er fullt! Meld deg på venteliste" : "Meld deg på"}
 				</Button>

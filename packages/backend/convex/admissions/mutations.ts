@@ -1,7 +1,7 @@
 import {
-	ADMISSION_CONSENT,
 	ADMISSION_SCHEDULING_DEFAULTS,
 	ADMISSION_UNSURE_GROUP,
+	acceptedConsentVersion,
 	awaitingInterview,
 	decisionLocked,
 	defaultOfferDeadline,
@@ -240,6 +240,7 @@ export const saveApplication = mutation({
 		expectedRevision: v.number(),
 		submit: v.boolean(),
 		consent: v.boolean(),
+		consentVersion: v.optional(v.string()),
 		about: v.string(),
 		motivation: v.string(),
 		group: admissionGroupChoice,
@@ -259,6 +260,9 @@ export const saveApplication = mutation({
 		requireEditableDraft(existing, args.expectedRevision);
 		if (args.submit && !args.consent)
 			throw new ConvexError("Bekreft samtykke før du sender søknaden.");
+		const consentVersion = acceptedConsentVersion(args.consentVersion);
+		if (args.submit && !consentVersion)
+			throw new ConvexError("Teksten du godtar er endret. Last siden på nytt og les den igjen.");
 		if (!existing || args.submit) {
 			const submitted = await submittedApplications(ctx, args.periodId);
 			if (submitted.length >= MAX_APPLICATIONS) throw new ConvexError("Søknadsperioden er full.");
@@ -270,7 +274,7 @@ export const saveApplication = mutation({
 			group: args.group,
 			availability: args.availability,
 			status: args.submit ? ("submitted" as const) : ("draft" as const),
-			...(args.submit && { consentedAt: Date.now(), consentVersion: ADMISSION_CONSENT.version }),
+			...(args.submit && { consentedAt: Date.now(), consentVersion }),
 			revision: args.expectedRevision + 1,
 		};
 		if (existing) {

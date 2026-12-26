@@ -57,7 +57,6 @@ export const eventsSchema = {
 		...softDeleteFields,
 	})
 		.index("by_eventStart", ["eventStart"])
-		.index("by_registrationOpens", ["registrationOpens"])
 		.index("by_slug", ["slug"])
 		.index("by_hostingCompany_and_eventStart", ["hostingCompany", "eventStart"]),
 	eventFieldChanges: defineTable({

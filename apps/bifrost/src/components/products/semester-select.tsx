@@ -2,7 +2,7 @@
 
 import { type SemesterRef, semesterKey, semesterLabel } from "@workspace/shared/products";
 import { SEMESTER_LABEL } from "@workspace/shared/semester/labels";
-import { getEventSemester } from "@workspace/shared/time";
+import { getEventSemester, isSemesterRunning } from "@workspace/shared/time";
 import {
 	Select,
 	SelectContent,
@@ -21,7 +21,8 @@ export function currentSemesterKey() {
 
 function optionLabel(semester: SemesterRef, currentKey: string) {
 	const label = semesterLabel(semester);
-	return semesterKey(semester) === currentKey ? `${label} (pågår)` : label;
+	const running = semesterKey(semester) === currentKey && isSemesterRunning(Date.now());
+	return running ? `${label} (pågår)` : label;
 }
 
 export function SemesterSelect({

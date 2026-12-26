@@ -1,3 +1,4 @@
+import { ADMISSION_CONSENT } from "@workspace/shared/admissions";
 import type { WithoutSystemFields } from "convex/server";
 import type { Doc, Id } from "../convex/_generated/dataModel";
 import type { Operation } from "../convex/admissions/delivery/workflow";
@@ -45,6 +46,7 @@ export function submission(periodId: Id<"admissionPeriods">, expectedRevision: n
 		expectedRevision,
 		submit: true,
 		consent: true,
+		consentVersion: ADMISSION_CONSENT.version,
 		group: "unsure" as const,
 		availability: [],
 		about: "Jeg vil søke",

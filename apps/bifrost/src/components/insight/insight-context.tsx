@@ -16,6 +16,7 @@ export type InsightContextValue = {
 	minute: number;
 	semesters: readonly InsightSemester[];
 	open: InsightSemester;
+	running: boolean;
 	scope: SemesterScope;
 	season: SeasonFilter;
 	params: ReturnType<typeof useInsightParams>;
@@ -29,12 +30,15 @@ export function useInsight() {
 	return value;
 }
 
-export function trendColumns(semesters: readonly InsightSemester[]): TrendColumn[] {
+export function trendColumns(
+	semesters: readonly InsightSemester[],
+	running: boolean,
+): TrendColumn[] {
 	return semesters.map((semester, index) => ({
 		code: semesterCode(semester),
 		name: semesterName(semester),
 		season: semester.semester,
-		open: index === semesters.length - 1,
+		open: running && index === semesters.length - 1,
 	}));
 }
 

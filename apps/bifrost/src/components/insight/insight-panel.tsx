@@ -4,7 +4,8 @@ import { cn } from "@workspace/ui/lib/utils";
 import { type ReactNode, useState } from "react";
 import { useIsPhone } from "./use-insight-params";
 
-type LegendMark = "swatch" | "line" | "dashed" | "dot" | "hollow" | "hatch" | "average" | "text";
+type LegendMark =
+	"swatch" | "line" | "dashed" | "dot" | "hollow" | "hatch" | "outline" | "average" | "text";
 
 export type Legend = { name: string; color?: string; mark?: LegendMark };
 
@@ -46,6 +47,15 @@ function LegendGlyph({ mark = "swatch", color }: Readonly<{ mark?: LegendMark; c
 				aria-hidden
 				className="inline-block size-2.5 rounded-[2px] border"
 				style={{ borderColor: ink, backgroundImage: HATCH(ink) }}
+			/>
+		);
+	}
+	if (mark === "outline") {
+		return (
+			<i
+				aria-hidden
+				className="inline-block size-2.5 rounded-[2px] border border-dashed"
+				style={{ borderColor: ink }}
 			/>
 		);
 	}

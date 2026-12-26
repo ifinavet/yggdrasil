@@ -6,6 +6,8 @@ import {
 	formatOsloDate,
 	formatOsloToday,
 	isEventSemester,
+	isSemesterRunning,
+	latestSemester,
 	MONTH_NAMES,
 	osloMonthName,
 	osloToday,
@@ -28,6 +30,27 @@ describe("getEventSemester", () => {
 	it("reads the Oslo calendar, not UTC, at the semester and year boundaries", () => {
 		expect(eventSemesterOf(Date.parse("2026-07-31T22:30:00Z")).semester).toBe("høst");
 		expect(eventSemesterOf(Date.parse("2026-12-31T23:30:00Z"))).toEqual({
+			semester: "vår",
+			year: 2027,
+		});
+	});
+});
+
+describe("isSemesterRunning", () => {
+	it("runs from January 15 through December 15 in Oslo", () => {
+		expect(isSemesterRunning(Date.parse("2026-12-15T22:30:00Z"))).toBe(true);
+		expect(isSemesterRunning(Date.parse("2026-12-15T23:30:00Z"))).toBe(false);
+		expect(isSemesterRunning(Date.parse("2027-01-14T22:30:00Z"))).toBe(false);
+		expect(isSemesterRunning(Date.parse("2027-01-14T23:30:00Z"))).toBe(true);
+	});
+});
+
+describe("latestSemester", () => {
+	it("stays on autumn over New Year until spring starts", () => {
+		const autumn = { semester: "høst", year: 2026 };
+		expect(latestSemester(Date.parse("2026-12-26T12:00:00Z"))).toEqual(autumn);
+		expect(latestSemester(Date.parse("2027-01-10T12:00:00Z"))).toEqual(autumn);
+		expect(latestSemester(Date.parse("2027-01-15T12:00:00Z"))).toEqual({
 			semester: "vår",
 			year: 2027,
 		});

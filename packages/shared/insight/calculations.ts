@@ -1,4 +1,6 @@
-import { DAY_MS, eventSemesterRange, hoursBetween } from "../time";
+import { TZDate } from "@date-fns/tz";
+import { getISODay } from "date-fns";
+import { DAY_MS, eventSemesterRange, hoursBetween, OSLO_TIME_ZONE } from "../time";
 import { GOT_SEAT_LABELS, LEAD_LABELS, REMINDER_LABELS, type ReminderFacts } from "./seats";
 import {
 	type InsightSemester,
@@ -67,6 +69,15 @@ export const OUTCOME_LABELS = [
 ] as const;
 export const OFFER_LABELS = ["Takket ja", "Svarte ikke", "Takket nei"] as const;
 export const WEEK_LABELS = ["Uke 1 til 5", "Uke 6 til 10", "Uke 11 til 14", "Uke 15 og senere"];
+export const WEEKDAY_LABELS = [
+	"Mandag",
+	"Tirsdag",
+	"Onsdag",
+	"Torsdag",
+	"Fredag",
+	"Lørdag",
+	"Søndag",
+];
 export const SIZE_LABELS = ["Opptil 40 plasser", "41 til 70 plasser", "Over 70 plasser"];
 export const COMPANY_KIND_LABELS = ["Har vært her før", "Første gang"];
 export const UNKNOWN_FOOD = "Ukjent mat";
@@ -112,6 +123,10 @@ export function weekBucket(event: InsightEvent, starts: ReadonlyMap<string, numb
 	if (week <= 10) return 1;
 	if (week <= 14) return 2;
 	return 3;
+}
+
+export function weekdayBucket(event: Pick<InsightEvent, "start">) {
+	return getISODay(new TZDate(event.start, OSLO_TIME_ZONE)) - 1;
 }
 
 export function sizeBucket(limit: number) {

@@ -49,7 +49,11 @@ async function Registration({ params }: Props) {
 			</h2>
 
 			<Suspense fallback={null}>
-				<RegistrationStatusHandler registrationId={registrationId} eventId={eventId} />
+				<RegistrationStatusHandler
+					registrationId={registrationId}
+					eventId={eventId}
+					eventStart={event.eventStart}
+				/>
 			</Suspense>
 		</ResponsiveCenterContainer>
 	);
@@ -58,7 +62,12 @@ async function Registration({ params }: Props) {
 async function RegistrationStatusHandler({
 	registrationId,
 	eventId,
-}: Readonly<{ registrationId: Id<"registrations">; eventId: Id<"events"> }>) {
+	eventStart,
+}: Readonly<{
+	registrationId: Id<"registrations">;
+	eventId: Id<"events">;
+	eventStart: number;
+}>) {
 	const token = await getAuthToken();
 	const registration = await fetchQuery(
 		api.events.registrations.queries.getById,
@@ -67,7 +76,7 @@ async function RegistrationStatusHandler({
 	).catch(notFoundOnConvexError);
 
 	if (registration.status === "pending") {
-		return <Register registrationId={registration._id} eventId={eventId} />;
+		return <Register registrationId={registration._id} eventId={eventId} eventStart={eventStart} />;
 	}
 
 	if (registration.status === "registered") {

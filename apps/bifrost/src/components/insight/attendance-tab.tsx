@@ -99,7 +99,7 @@ function sortPrograms(rows: readonly AttendanceRow[]) {
 }
 
 export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEvent[] }>) {
-	const { now, semesters, scope, season, open, params } = useInsight();
+	const { now, semesters, scope, season, running, open, params } = useInsight();
 	const seasonFilter = useSeasonFilter();
 	const detail = useQuery(api.engagement.insight.attendanceDetail, { now });
 	const product = params.get("foodProduct");
@@ -111,7 +111,7 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 		return value === null ? null : value * 100;
 	};
 	const outcomeTrend = {
-		columns: trendColumns(semesters),
+		columns: trendColumns(semesters, running),
 		series: [
 			{
 				key: "onTime",

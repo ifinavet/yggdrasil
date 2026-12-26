@@ -13,6 +13,7 @@ import { formatCount } from "@workspace/shared/products";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import type { FunctionReturnType } from "convex/server";
 import { INSIGHT_LIGHT_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
+import { AdmissionTrend, applicantBreakdowns } from "./admission-insight";
 import { type Breakdown, Breakdowns, RowShell, Rows, Track } from "./bars";
 import { FilterSelect } from "./filter-select";
 import {
@@ -595,9 +596,9 @@ function buildSatisfactionBreakdown(
 }
 
 export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
-	const { semesters, scope, season, open, params } = useInsight();
+	const { semesters, scope, season, running, open, params } = useInsight();
 	const seasonFilter = useSeasonFilter();
-	const columns = trendColumns(semesters);
+	const columns = trendColumns(semesters, running);
 	const byCode = new Map(data.participation.map((entry) => [entry.code, entry]));
 	const lastYear = data.lastYear;
 
@@ -717,6 +718,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 		satisfactionBreakdown,
 		productBreakdown,
 		channelBreakdown,
+		...applicantBreakdowns(data.admissions, scope),
 	];
 
 	return (
@@ -812,6 +814,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 				semester={semesterName(open).toLowerCase()}
 				controls={kullSelect}
 			/>
+			<AdmissionTrend admissions={data.admissions} columns={columns} />
 			<Breakdowns items={items} by={params.get("by")} onBy={(by) => params.update({ by })} />
 		</>
 	);

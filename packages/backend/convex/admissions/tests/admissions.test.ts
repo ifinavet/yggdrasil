@@ -223,6 +223,7 @@ it("saves and submits atomically while rejecting stale edits and missing consent
 		expectedRevision: saved.revision,
 		submit: true,
 		consent: true,
+		consentVersion: ADMISSION_CONSENT.version,
 	});
 	expect(await t.run((ctx) => ctx.db.get(saved.applicationId))).toMatchObject({
 		about: "Final answer",
