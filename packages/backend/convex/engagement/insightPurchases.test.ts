@@ -24,7 +24,14 @@ describe("first purchase", () => {
 		expect(since("2025-03-10", "2026-03-10")?.returned).toBe(true);
 	});
 
-	it("does not count more purchases the same semester or after the year has passed", () => {
+	it.each([
+		["more than a year later, at the end of the second semester", "2025-01-16", "2026-06-01", true],
+		["a month later, in the same semester", "2025-02-01", "2025-03-01", false],
+	])("goes by semester for a purchase %s", (_name, first, later, returned) => {
+		expect(since(first, later)?.returned).toBe(returned);
+	});
+
+	it("does not count more purchases the same semester or after the next two semesters", () => {
 		expect(since("2024-03-10", "2024-04-10")?.returned).toBe(false);
 		expect(since("2024-03-10", "2025-10-10")?.returned).toBe(false);
 	});
@@ -58,7 +65,7 @@ describe("returns by first product", () => {
 		{ firstPurchase: null },
 	];
 
-	it("lists the product with the highest share first and skips companies still within the year", () => {
+	it("lists the product with the highest share first and skips companies whose next two semesters are not over", () => {
 		expect(returnsByFirstProduct(companies, null)).toEqual([
 			{ product: "Bedpres", companies: 1, returned: 1 },
 			{ product: "Annonse", companies: 2, returned: 1 },

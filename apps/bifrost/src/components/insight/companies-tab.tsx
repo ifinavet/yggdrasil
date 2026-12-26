@@ -360,7 +360,7 @@ export function CompaniesTab({
 			},
 			{
 				key: "year",
-				name: "Innen ett år",
+				name: "Neste to semestre",
 				color: INSIGHT_ACCENT_COLOR,
 				values: comebacks.map((entry) =>
 					entry?.returnedWithinYear == null
@@ -372,7 +372,9 @@ export function CompaniesTab({
 		bases: comebacks.map((entry) => {
 			if (entry === null) return null;
 			const withinYear =
-				entry.returnedWithinYear === null ? "" : `, ${entry.returnedWithinYear} innen ett år`;
+				entry.returnedWithinYear === null
+					? ""
+					: `, ${entry.returnedWithinYear} i løpet av de neste to semestrene`;
 			return `${entry.returned} av ${entry.companies} bedrifter neste semester${withinYear}`;
 		}),
 	};
@@ -652,7 +654,7 @@ export function CompaniesTab({
 					half
 					legend={[
 						{ name: "Neste semester", color: PRIMARY_SERIES_COLOR, mark: "line" },
-						{ name: "Innen ett år", color: INSIGHT_ACCENT_COLOR, mark: "line" },
+						{ name: "Neste to semestre", color: INSIGHT_ACCENT_COLOR, mark: "line" },
 					]}
 				/>
 				<TrendPanel

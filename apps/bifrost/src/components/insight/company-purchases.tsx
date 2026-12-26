@@ -140,7 +140,7 @@ export function FirstProductReturns({
 	if (rows.length === 0) return null;
 	return (
 		<InsightPanel
-			title="Hvilket første kjøp får bedriftene til å komme tilbake innen ett år?"
+			title="Hvilket første kjøp får bedriftene til å komme tilbake de neste to semestrene?"
 			table={
 				<InsightTable
 					head={[
