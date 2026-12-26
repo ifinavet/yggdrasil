@@ -4,10 +4,10 @@ import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { uioEmailSchema } from "@workspace/shared/iam";
+import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Field, FieldError } from "@workspace/ui/components/field";
 import { useMutation } from "convex/react";
-import { ConvexError } from "convex/values";
 import { useId } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -26,7 +26,7 @@ export function AddUioEmail({ internalId }: Readonly<{ internalId: Id<"internals
 				await addUioEmail({ internalId, uioEmail: value.uioEmail });
 			} catch (error) {
 				toast.error("Kunne ikke legge til UiO-adressen", {
-					description: error instanceof ConvexError ? String(error.data) : "Prøv igjen om litt.",
+					description: convexErrorMessage(error, "Prøv igjen om litt."),
 				});
 			}
 		},

@@ -4,14 +4,6 @@ import type { ColumnDef } from "@tanstack/react-table";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { REGISTRATION_STATUS_LABELS, type RegistrationStatus } from "@workspace/shared/constants";
 import { humanReadableFullDateTime } from "@workspace/shared/time";
-import { Button } from "@workspace/ui/components//button";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components//select";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -23,6 +15,14 @@ import {
 	AlertDialogTrigger,
 } from "@workspace/ui/components/alert-dialog";
 import { Badge } from "@workspace/ui/components/badge";
+import { Button } from "@workspace/ui/components/button";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@workspace/ui/components/select";
 import { Trash } from "lucide-react";
 import type { DataTableFeatures } from "@/components/common/tables/data-table";
 

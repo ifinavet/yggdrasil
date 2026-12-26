@@ -1,5 +1,5 @@
 import { placeholderKeys } from "@workspace/shared/utils";
-import { Skeleton } from "@workspace/ui/components//skeleton";
+import { Skeleton } from "@workspace/ui/components/skeleton";
 
 export default function EventsLoading() {
 	return (
