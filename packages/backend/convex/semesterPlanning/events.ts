@@ -41,20 +41,21 @@ export async function syncEventInvoice(
 	application: Doc<"companyApplications">,
 	hostingCompany: Id<"companies">,
 	eventStart: number,
-	options?: { keepCancelled: "manual" },
+	options?: { newEvent: true },
 ): Promise<void> {
 	const source = invoiceSource(application);
 	const status = sponsorStatus(await ctx.db.get(hostingCompany), eventStart);
 	if (status === "exempt") {
-		await exemptInvoice(ctx, source, eventStart);
+		await exemptInvoice(ctx, source, eventStart, options);
 		return;
 	}
-	await scheduleInvoice(
-		ctx,
-		source,
-		eventStart,
-		status === "reconcile" ? { keepCancelled: "all" } : options,
-	);
+	if (options?.newEvent) {
+		await scheduleInvoice(ctx, source, eventStart);
+		return;
+	}
+	await scheduleInvoice(ctx, source, eventStart, {
+		keepCancelled: status === "reconcile" ? "all" : "manual",
+	});
 }
 
 /** Well above how many members Navet has; keeps the reads bounded. */
@@ -188,7 +189,7 @@ export async function ensureDraftEvent(
 	);
 
 	await ctx.db.patch(application._id, { eventId });
-	await syncEventInvoice(ctx, application, company._id, eventStart);
+	await syncEventInvoice(ctx, application, company._id, eventStart, { newEvent: true });
 	await logApplicationActivity(ctx, application._id, "event_linked", actor);
 	return eventId;
 }
@@ -398,9 +399,7 @@ export async function syncApplicationWithEvent(
 		previous.hostingCompany !== event.hostingCompany ||
 		previous.eventStart !== event.eventStart
 	) {
-		await syncEventInvoice(ctx, application, event.hostingCompany, event.eventStart, {
-			keepCancelled: "manual",
-		});
+		await syncEventInvoice(ctx, application, event.hostingCompany, event.eventStart);
 	}
 
 	const team = teamOfOrganizers(

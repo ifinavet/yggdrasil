@@ -10,7 +10,7 @@ import {
 	setup,
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
-import { invoiceFor } from "../invoicing/schedule";
+import { cancelInvoice, invoiceFor } from "../invoicing/schedule";
 import { syncEventInvoice } from "./events";
 
 async function confirmedApplicationSetup({ mainSponsor }: { mainSponsor: boolean }) {
@@ -80,6 +80,48 @@ describe("invoices for planned events", () => {
 
 		expect(await t.run((ctx) => ctx.db.query("invoices").collect())).toEqual([]);
 	});
+
+	it.each([
+		{
+			host: "a company without a sponsor deal",
+			sponsor: { mainSponsor: false },
+			expected: { status: "pending" },
+		},
+		{
+			host: "a sponsor with an unknown start",
+			sponsor: {
+				mainSponsor: true,
+				sponsorPeriods: [{ from: Date.parse("2027-03-01T00:00:00Z"), startUnknown: true }],
+			},
+			expected: { status: "pending" },
+		},
+		{
+			host: "a sponsor whose deal covers the event",
+			sponsor: {
+				mainSponsor: true,
+				sponsorPeriods: [{ from: Date.parse("2027-01-01T00:00:00Z") }],
+			},
+			expected: { status: "cancelled", cancelledForSponsor: true },
+		},
+	])(
+		"starts over when $host gets a new event after giving up the date",
+		async ({ sponsor, expected }) => {
+			const { t, companyId, applicationId, editor } = await confirmedApplicationSetup({
+				mainSponsor: false,
+			});
+			await editor.mutation(createEvent, { applicationId });
+			const source = { kind: "companyApplication", applicationId } as const;
+			await t.run(async (ctx) => {
+				await cancelInvoice(ctx, source);
+				await ctx.db.patch(applicationId, { eventId: undefined });
+				await ctx.db.patch(companyId, sponsor);
+			});
+
+			await editor.mutation(createEvent, { applicationId });
+
+			expect(await t.run((ctx) => invoiceFor(ctx, source))).toMatchObject(expected);
+		},
+	);
 
 	it("cancels a pending invoice when the event moves after the company became main partner", async () => {
 		const { t, companyId, applicationId, editor, admin } = await confirmedApplicationSetup({
@@ -382,6 +424,52 @@ describe("updateMainSponsor", () => {
 				expect(invoice?.cancelledForSponsor).toBeUndefined();
 			},
 		);
+
+		it("offers the start date once an event cancelled for the sponsor is delivered", async () => {
+			const { t, companyId, applicationId, admin, args, lookup } = await legacySetup();
+			await t.run(async (ctx) => {
+				const application = await ctx.db.get(applicationId);
+				if (!application) throw new Error("Expected application");
+				await syncEventInvoice(ctx, application, companyId, Date.parse("2027-02-09T15:15:00Z"));
+			});
+			expect((await admin.query(api.invoicing.admin.get, args))?.preview).toEqual({
+				kind: "cancel",
+			});
+			vi.setSystemTime(AFTER_START);
+			expect(await admin.query(api.invoicing.admin.get, args)).toMatchObject({
+				invoice: { status: "cancelled", cancelledForSponsor: true },
+				preview: { kind: "reconcile", company: { _id: companyId } },
+			});
+			await expect(admin.mutation(api.invoicing.admin.markSent, args)).rejects.toThrow(
+				"Startdatoen for hovedsponsoravtalen er ikke bekreftet.",
+			);
+
+			await admin.mutation(confirm, { companyId, startDate: "2027-02-10", basis });
+			expect((await admin.query(api.invoicing.admin.get, args))?.preview).toEqual({
+				kind: "cancel",
+			});
+			await t.finishAllScheduledFunctions(vi.runAllTimers);
+			expect((await lookup()).status).toBe("pending");
+			await admin.mutation(api.invoicing.admin.markSent, args);
+			expect((await lookup()).status).toBe("sent");
+		});
+
+		it("keeps an invoice cancelled for the sponsor closed when the company is deleted", async () => {
+			const { t, companyId, applicationId, admin, args, lookup } = await legacySetup();
+			const sync = () =>
+				t.run(async (ctx) => {
+					const application = await ctx.db.get(applicationId);
+					if (!application) throw new Error("Expected application");
+					await syncEventInvoice(ctx, application, companyId, Date.parse("2027-02-09T15:15:00Z"));
+				});
+			await sync();
+			await admin.mutation(api.companies.mutations.remove, { id: companyId });
+			await sync();
+			expect(await lookup()).toMatchObject({ status: "cancelled", cancelledForSponsor: true });
+			expect((await admin.query(api.invoicing.admin.get, args))?.preview).toEqual({
+				kind: "cancel",
+			});
+		});
 
 		it("shows a blocked invoice when a past event is first recorded", async () => {
 			const { t, applicationId, companyId, admin, args } = await legacySetup();

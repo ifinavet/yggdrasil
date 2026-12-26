@@ -54,8 +54,12 @@ export async function resolveInvoice(
 	if (application?.status !== "confirmed" || !event) return { kind: "cancel" };
 	const host = await ctx.db.get(event.hostingCompany);
 	const sponsor = sponsorStatus(host, event.eventStart);
-	if (invoice.cancelledForSponsor || sponsor === "exempt") return { kind: "cancel" };
-	if (!host) return { kind: "fail", error: "Fant ikke bedriften som holdt arrangementet." };
+	if (sponsor === "exempt") return { kind: "cancel" };
+	if (!host) {
+		return invoice.cancelledForSponsor
+			? { kind: "cancel" }
+			: { kind: "fail", error: "Fant ikke bedriften som holdt arrangementet." };
+	}
 	if (sponsor === "reconcile") {
 		return {
 			kind: "reconcile",
@@ -63,6 +67,7 @@ export async function resolveInvoice(
 			company: { _id: host._id, name: host.name },
 		};
 	}
+	if (invoice.cancelledForSponsor) return { kind: "cancel" };
 	const product = event.product
 		? await ctx.db.get(event.product.productId)
 		: await findProduct(ctx, application);

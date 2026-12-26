@@ -236,6 +236,21 @@ describe("syncApplicationWithEvent", () => {
 		expect(await lookup()).toMatchObject({ status: "cancelled", serviceAt: FEB_11 });
 	});
 
+	it("keeps a manual cancellation when the event moves to a new day, from the editor or the plan", async () => {
+		const { applicationId, editor, save, lookup, cancelManually } = await invoicedSetup();
+		await cancelManually();
+		await save(FEB_11);
+		expect(await lookup()).toMatchObject({ status: "cancelled", serviceAt: FEB_11 });
+		await editor.mutation(api.semesterPlanning.applications.mutations.assignDate, {
+			applicationId,
+			date: "2027-02-16",
+		});
+		expect(await lookup()).toMatchObject({
+			status: "cancelled",
+			serviceAt: Date.parse("2027-02-16T15:15:00Z"),
+		});
+	});
+
 	it("keeps a manual cancellation when the time or the host changes the same day", async () => {
 		const invoiced = await invoicedSetup();
 		const { save, lookup, cancelManually } = invoiced;

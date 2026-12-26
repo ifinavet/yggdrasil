@@ -60,11 +60,13 @@ export async function exemptInvoice(
 	ctx: MutationCtx,
 	source: InvoiceSource,
 	serviceAt: number,
+	options?: { newEvent: true },
 ): Promise<void> {
 	const existing = await invoiceFor(ctx, source);
 	if (!existing || existing.status === "sent") return;
+	const exempts = existing.status === "pending" || options?.newEvent;
 	await ctx.db.patch(existing._id, {
 		serviceAt,
-		...(existing.status === "pending" && { status: "cancelled", cancelledForSponsor: true }),
+		...(exempts && { status: "cancelled", cancelledForSponsor: true }),
 	});
 }

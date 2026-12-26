@@ -145,7 +145,8 @@ function InvoiceGuidance({
 			</Callout>
 		);
 	}
-	if (invoice.status === "cancelled") {
+	const sponsorStartUnsettled = preview.kind === "reconcile" && invoice.cancelledForSponsor;
+	if (invoice.status === "cancelled" && !sponsorStartUnsettled) {
 		return (
 			<Callout tone="neutral">
 				Dette grunnlaget er avbrutt og skal ikke faktureres.

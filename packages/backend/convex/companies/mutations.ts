@@ -135,9 +135,7 @@ async function syncSponsorInvoices(
 	for (const event of events.page) {
 		const application = await findApplicationForEvent(ctx, event._id);
 		if (application?.status !== "confirmed") continue;
-		await syncEventInvoice(ctx, application, companyId, event.eventStart, {
-			keepCancelled: "manual",
-		});
+		await syncEventInvoice(ctx, application, companyId, event.eventStart);
 	}
 	if (!events.isDone) {
 		await ctx.scheduler.runAfter(0, internal.companies.mutations.resumeSponsorInvoices, {
