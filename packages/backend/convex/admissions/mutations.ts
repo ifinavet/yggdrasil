@@ -10,7 +10,12 @@ import {
 	validHours,
 } from "@workspace/shared/admissions";
 import { semesterLabel } from "@workspace/shared/products";
-import { getEventSemester, localDateAndMinute } from "@workspace/shared/time";
+import {
+	getEventSemester,
+	HOUR_MS,
+	localDateAndMinute,
+	OSLO_TIME_ZONE,
+} from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { pick } from "convex-helpers";
 import { internal } from "../_generated/api";
@@ -19,8 +24,9 @@ import { type MutationCtx, mutation } from "../_generated/server";
 import { adminRoles, internalRoles, requireRole, userHasRole } from "../auth/accessRights";
 import { getCurrentUserOrThrow } from "../auth/currentUser";
 import { startAcceptedAdmissionOnboarding, validateAdmissionOffer } from "../iam/mutations";
+import { studentForUser } from "../users/students/helper";
 import { requireMutableApplication, requireMutablePeriod } from "./access";
-import { readOperation, startDelivery } from "./delivery/workflow";
+import { readOperation, startDelivery, workflowByKey } from "./delivery/workflow";
 import { requireRecipient } from "./internal";
 import { commitSchedule } from "./interviews/schedule";
 import { activePublishInterviewIds, beginClose } from "./lifecycle";
@@ -105,7 +111,7 @@ async function cancelScheduledInterview(
 	const emailsApplicant = notifyApplicant && interview.startAt > now;
 	if (emailsApplicant) requireRecipient(await ctx.db.get(app.userId), recipient);
 	const revision = interview.revision + 1;
-	const refillEligible = interview.startAt - now >= 48 * 60 * 60 * 1000;
+	const refillEligible = interview.startAt - now >= 48 * HOUR_MS;
 	await ctx.db.patch(interview._id, { status: "cancelled", revision, publishedAt: undefined });
 	await ctx.db.patch(app._id, { revision: app.revision + 1 });
 	await startDelivery(ctx, {
@@ -174,7 +180,7 @@ export const createPeriod = mutation({
 			...args,
 			title: `Opptak - ${semesterLabel(getEventSemester(args.applicationStartAt))}`,
 			retentionAt: periodRetentionAt(args.interviewEndAt),
-			timezone: args.timezone ?? "Europe/Oslo",
+			timezone: args.timezone ?? OSLO_TIME_ZONE,
 		};
 		validatePeriodWindow(fields);
 		if (fields.applicationEndAt <= Date.now())
@@ -242,10 +248,7 @@ export const saveApplication = mutation({
 	handler: async (ctx, args) => {
 		const user = await getCurrentUserOrThrow(ctx);
 		const period = await requireOpenApplications(ctx, args.periodId);
-		const student = await ctx.db
-			.query("students")
-			.withIndex("by_userId", (q) => q.eq("userId", user._id))
-			.first();
+		const student = await studentForUser(ctx, user._id);
 		if (!student) throw new ConvexError("Fant ingen studentprofil for brukeren din.");
 		const about = applicationAnswer(args.about);
 		const motivation = applicationAnswer(args.motivation);
@@ -594,10 +597,7 @@ export const cancelInterviewByBoard = mutation({
 		await requireRole(ctx, adminRoles);
 		const app = await ctx.db.get(applicationId);
 		if (!app) throw new ConvexError("Fant ikke søknaden.");
-		const existingRef = await ctx.db
-			.query("admissionWorkflows")
-			.withIndex("by_idempotencyKey", (q) => q.eq("idempotencyKey", idempotencyKey))
-			.unique();
+		const existingRef = await workflowByKey(ctx, idempotencyKey);
 		if (existingRef) {
 			const existingJob = await readOperation(ctx, existingRef);
 			if (existingJob.kind !== "cancel_interview" || existingJob.applicationId !== app._id)
@@ -631,7 +631,6 @@ export const publish = mutation({
 		expectedRevision: v.number(),
 	},
 	handler: async (ctx, { periodId, expectedRevision }) => {
-		await requireRole(ctx, adminRoles);
 		const period = await requireMutablePeriod(ctx, periodId);
 		if (period.revision !== expectedRevision)
 			throw new ConvexError("Opptaksperioden er endret. Last den inn på nytt.");

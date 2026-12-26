@@ -3,9 +3,10 @@ import {
 	type JobListingOrderSettings,
 	jobListingOrderSettingsSchema,
 } from "@workspace/shared/job-listing-orders";
-import { ConvexError, v } from "convex/values";
+import { v } from "convex/values";
 import { internalQuery, mutation, type QueryCtx, query } from "../_generated/server";
 import { adminRoles, requireRole } from "../auth/accessRights";
+import { parseOrThrow } from "../lib/validators";
 import { orderSettingsFields } from "./schema";
 
 const settingsValidator = v.object(orderSettingsFields);
@@ -34,11 +35,12 @@ export const save = mutation({
 	returns: v.null(),
 	handler: async (ctx, { settings }) => {
 		const user = await requireRole(ctx, adminRoles);
-		const parsed = jobListingOrderSettingsSchema.safeParse(settings);
-		if (!parsed.success) {
-			throw new ConvexError(parsed.error.issues[0]?.message ?? "Innstillingene er ugyldige.");
-		}
-		await ctx.db.insert("jobListingOrderFormVersions", { ...parsed.data, createdBy: user._id });
+		const parsed = parseOrThrow(
+			jobListingOrderSettingsSchema,
+			settings,
+			"Innstillingene er ugyldige.",
+		);
+		await ctx.db.insert("jobListingOrderFormVersions", { ...parsed, createdBy: user._id });
 		return null;
 	},
 });

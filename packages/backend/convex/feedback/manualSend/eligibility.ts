@@ -1,14 +1,10 @@
-import { feedbackTokenSchema } from "@workspace/shared/feedback";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { internalMutation, internalQuery, type QueryCtx, query } from "../../_generated/server";
 import { internalRoles, requireRole } from "../../auth/accessRights";
-import { isLocalDevelopment } from "../../auth/local";
-import { sendEventEmail } from "../../events/planning/helpers";
-import { hashLinkToken } from "../../lib/tokens";
-import { latestCampaign, selectedVersion } from "../delivery/campaigns";
+import { FRESH_INVITE_FLAGS, latestCampaign, selectedVersion } from "../delivery/campaigns";
 import { feedbackEmailContext } from "../delivery/emailContext";
-import { feedbackSender } from "../delivery/messages";
+import { queueFeedbackEmail } from "../delivery/queue";
 
 const maxRegistrants = 500;
 const invitationRound = 0;
@@ -93,52 +89,24 @@ export const enqueue = internalMutation({
 	},
 	handler: async (ctx, args): Promise<string> => {
 		const context = await manualSendContext(ctx, args);
-		const token = feedbackTokenSchema.parse(args.token);
 		if (!context.campaign.formVersionId)
 			await ctx.db.patch(context.campaign._id, { formVersionId: context.formVersionId });
 		const inviteId = await ctx.db.insert("feedbackInvites", {
 			campaignId: context.campaign._id,
 			userId: context.recipient._id,
 			registrationId: context.registration._id,
-			responded: false,
-			bounced: false,
-			complained: false,
-			sent: false,
-			delivered: false,
+			...FRESH_INVITE_FLAGS,
 			sentBy: context.sender._id,
 			formVersionId: context.formVersionId,
 		});
-		const key = `feedback-manual:${inviteId}`;
-		const emailId = isLocalDevelopment()
-			? `local:${key}`
-			: await sendEventEmail(ctx, context.campaign.eventId, {
-					sendToOrganizers: false,
-					...feedbackSender,
-					to: context.recipient.email,
-					subject: args.subject,
-					html: args.html,
-					idempotencyKey: key,
-				});
-		const deliveryId = await ctx.db.insert("feedbackDeliveries", {
-			campaignId: context.campaign._id,
+		await queueFeedbackEmail(ctx, {
+			campaign: context.campaign,
 			inviteId,
 			round: invitationRound,
-			emailId,
-			queuedAt: Date.now(),
+			to: context.recipient.email,
+			idempotencyKey: `feedback-manual:${inviteId}`,
+			email: args,
 		});
-		await ctx.db.insert("feedbackTokens", {
-			inviteId,
-			deliveryId,
-			tokenHash: await hashLinkToken(token),
-		});
-		if (isLocalDevelopment())
-			await ctx.db.insert("feedbackLocalEmails", {
-				deliveryId,
-				to: context.recipient.email,
-				subject: args.subject,
-				html: args.html,
-				url: args.url,
-			});
 		return fullName(context.recipient);
 	},
 });

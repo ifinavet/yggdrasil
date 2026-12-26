@@ -18,7 +18,7 @@ import {
 } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
-import { feedbackResend as resend } from "../../feedback/delivery/messages";
+import { trackedEmail as resend } from "../../lib/trackedEmail";
 
 async function setupEvent(overrides: EventOverrides = {}) {
 	const { t, companyId } = await setup();

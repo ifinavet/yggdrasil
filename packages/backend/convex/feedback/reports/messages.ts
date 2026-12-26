@@ -5,7 +5,7 @@ import { isLocalDevelopment } from "../../auth/local";
 import { sendEventEmail } from "../../events/planning/helpers";
 import { hashLinkToken } from "../../lib/tokens";
 import { feedbackSignature } from "../delivery/emailContext";
-import { feedbackSender } from "../delivery/messages";
+import { feedbackSender } from "../delivery/queue";
 
 export const reportEmailSubject = (eventTitle: string) => `Rapport fra ${eventTitle}`;
 

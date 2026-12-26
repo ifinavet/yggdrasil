@@ -17,7 +17,7 @@ import { RadioGroup, RadioGroupItem } from "@workspace/ui/components/radio-group
 import { useMutation } from "convex/react";
 import { usePostHog } from "posthog-js/react";
 import { toast } from "sonner";
-import z from "zod/v4";
+import z from "zod";
 
 const pointsSchema = z.object({
 	severity: z.number().min(1).max(3),

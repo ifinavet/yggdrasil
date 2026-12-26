@@ -1,76 +1,28 @@
-import { EVENT_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
-import { MIDGARD_URL } from "@workspace/shared/constants/urls";
-import {
-	Container,
-	Font,
-	Head,
-	Heading,
-	Html,
-	Img,
-	Preview,
-	pixelBasedPreset,
-	Section,
-	Tailwind,
-	Text,
-} from "react-email";
-import { BRAND_PRIMARY_COLOR, NAVET_LOGO_URL } from "../constants.js";
+import { Heading, Text } from "react-email";
+import { MistakeContactText } from "../components/mistake-contact-text.js";
+import { PointsProfileSection } from "../components/points-profile-section.js";
+import { TailwindEmailLayout } from "../components/tailwind-email-layout.js";
 
 export default function LockedOutEmail() {
 	return (
-		<Html lang="no">
-			<Head>
-				<Font fontFamily="Helvetica" fallbackFontFamily="sans-serif" />
-			</Head>
+		<TailwindEmailLayout preview="Du har fått for mange prikker.">
+			<Heading as="h1" className="text-primary dark:text-primary-light">
+				Du har fått for mange prikker
+			</Heading>
 
-			<Preview>Du har fått for mange prikker.</Preview>
+			<Text className="text-lg">
+				Ettersom at du har fått for mange prikker, så vil du ikke ha mulighet til å melde deg på nye
+				bedriftspresentasjoner.
+			</Text>
 
-			<Tailwind
-				config={{
-					presets: [pixelBasedPreset],
-					theme: {
-						extend: {
-							colors: {
-								primary: BRAND_PRIMARY_COLOR,
-							},
-						},
-					},
-				}}
-			>
-				<Container className="mx-auto my-auto w-full max-w-[600px] px-4 py-8">
-					<Img src={NAVET_LOGO_URL} alt="Navet Logo" height="50px" className="pb-4" />
+			<Text className="pt-4">
+				Hver prikk varer i 6 måneder, og du kan melde deg på nye bedriftspresentasjoner når du har
+				færre enn 3 prikker.
+			</Text>
 
-					<Heading as="h1" className="text-primary dark:text-primary-light">
-						Du har fått for mange prikker
-					</Heading>
+			<PointsProfileSection />
 
-					<Text className="text-lg">
-						Ettersom at du har fått for mange prikker, så vil du ikke ha mulighet til å melde deg på
-						nye bedriftspresentasjoner.
-					</Text>
-
-					<Text className="pt-4">
-						Hver prikk varer i 6 måneder, og du kan melde deg på nye bedriftspresentasjoner når du
-						har færre enn 3 prikker.
-					</Text>
-
-					<Section>
-						<Text className="text-gray-800">
-							Du kan se dine prikkene på{" "}
-							<a
-								href={`${MIDGARD_URL}/profile`}
-								className="text-primary underline dark:text-primary-light"
-							>
-								din side.
-							</a>
-						</Text>
-					</Section>
-
-					<Text className="py-4 text-gray-700 text-sm">
-						Dersom du mener at dette er en feil kan du svare på eposten, eller sende en epost til{" "}
-						<a href={`mailto:${EVENT_CONTACT_EMAIL}`}>{EVENT_CONTACT_EMAIL}</a>
-					</Text>
-				</Container>
-			</Tailwind>
-		</Html>
+			<MistakeContactText />
+		</TailwindEmailLayout>
 	);
 }

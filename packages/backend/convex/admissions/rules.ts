@@ -1,12 +1,11 @@
 import { MIN_INTERVIEW_NOTICE_MS, overlapsLunch, roomKey } from "@workspace/shared/admissions";
-import { coversWindow, localWindow, overlaps } from "@workspace/shared/time";
+import { coversWindow, DAY_MS, localWindow, MINUTE_MS, overlaps } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 
 export const MAX_APPLICATIONS = 200;
 export const MAX_INTERVIEWERS = 30;
 export const MAX_ROUNDS = 20;
-export const DAY_MS = 24 * 60 * 60 * 1000;
 export const RETENTION_DAYS = 60;
 
 export function dueBoardReminder(period: Doc<"admissionPeriods">, now: number) {
@@ -116,7 +115,7 @@ export function validateRoom(room: string) {
 export function validateInterviewHours(startAt: number, period: Doc<"admissionPeriods">) {
 	if (
 		startAt < period.interviewStartAt ||
-		startAt + period.duration * 60000 > period.interviewEndAt
+		startAt + period.duration * MINUTE_MS > period.interviewEndAt
 	)
 		throw new ConvexError("Intervjutiden er utenfor perioden.");
 	const window = localWindow(startAt, period.duration, period.timezone);
@@ -193,8 +192,8 @@ export function assertNoScheduleConflicts(
 				roomKey(other.room) === roomKey(assignment.room);
 			const panelOverlap =
 				!roomsOnly &&
-				other.startAt < assignment.endAt + buffer * 60000 &&
-				assignment.startAt < other.endAt + buffer * 60000 &&
+				other.startAt < assignment.endAt + buffer * MINUTE_MS &&
+				assignment.startAt < other.endAt + buffer * MINUTE_MS &&
 				other.interviewerIds.some((id) => assignment.interviewerIds.includes(id));
 			return roomOverlap || panelOverlap;
 		}),

@@ -9,7 +9,7 @@ import {
 } from "../../test/fixtures";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
-import { CURVE_BACKFILL_STALE_MS, loadCurve, refreshEventCurve } from "./curves";
+import { CURVE_BACKFILL_STALE_MS, loadCurves, refreshEventCurve } from "./curves";
 import { logRegistrationChange } from "./log";
 
 const OPENS = Date.UTC(2026, 1, 1, 10);
@@ -38,6 +38,13 @@ async function pastEventWithSeats(t: TestBackend, companyId: Id<"companies">, se
 	return eventId;
 }
 
+async function servedCurve(t: TestBackend, eventId: Id<"events">) {
+	return await t.run(async (ctx) => {
+		const event = await ctx.db.get(eventId);
+		return event && (await loadCurves(ctx, [event]))[0];
+	});
+}
+
 async function storedCurves(t: TestBackend) {
 	return await t.run((ctx) => ctx.db.query("eventCurves").collect());
 }
@@ -54,15 +61,9 @@ describe("refreshEventCurve", () => {
 		const { t, companyId } = await setup();
 		const eventId = await pastEventWithSeats(t, companyId, 4);
 
-		const computed = await t.run(async (ctx) => {
-			const event = await ctx.db.get(eventId);
-			return event && (await loadCurve(ctx, event));
-		});
+		const computed = await servedCurve(t, eventId);
 		await refresh(t, eventId, AFTER);
-		const stored = await t.run(async (ctx) => {
-			const event = await ctx.db.get(eventId);
-			return event && (await loadCurve(ctx, event));
-		});
+		const stored = await servedCurve(t, eventId);
 
 		expect(await storedCurves(t)).toHaveLength(1);
 		expect(stored).toEqual(computed);
@@ -75,10 +76,7 @@ describe("refreshEventCurve", () => {
 		await refresh(t, eventId, AFTER);
 		await t.run((ctx) => ctx.db.patch(eventId, { participationLimit: 4 }));
 
-		const curve = await t.run(async (ctx) => {
-			const event = await ctx.db.get(eventId);
-			return event && (await loadCurve(ctx, event));
-		});
+		const curve = await servedCurve(t, eventId);
 
 		expect(curve?.limit).toBe(4);
 		expect(curve?.curve.at(-1)).toBeCloseTo(1);

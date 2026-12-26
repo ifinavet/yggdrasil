@@ -1,12 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { runLocally } from "../../test/localDevelopment";
 import { directoriesDisabled, directoryUrl, usesFakeDirectory } from "./config";
 
 const USERS_URL = "https://admin.googleapis.com/admin/directory/v1/users/kari%40ifinavet.no?x=1";
-
-function runLocally() {
-	vi.stubEnv("CONVEX_CLOUD_URL", "http://127.0.0.1:3210");
-	vi.stubEnv("APP_ENV", "local");
-}
 
 afterEach(() => {
 	vi.unstubAllEnvs();

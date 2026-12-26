@@ -1,69 +1,34 @@
-import { EVENT_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
-import {
-	Container,
-	Font,
-	Head,
-	Heading,
-	Html,
-	Img,
-	Preview,
-	pixelBasedPreset,
-	Tailwind,
-	Text,
-} from "react-email";
-import { BRAND_PRIMARY_COLOR, NAVET_LOGO_URL } from "../constants.js";
+import { Heading, Text } from "react-email";
+import { MistakeContactText } from "../components/mistake-contact-text.js";
+import { TailwindEmailLayout } from "../components/tailwind-email-layout.js";
 
 export default function AvailableSeatEmail({
 	event,
 	url,
 }: Readonly<{ event: string; url: string }>) {
 	return (
-		<Html lang="no">
-			<Head>
-				<Font fontFamily="Helvetica" fallbackFontFamily="sans-serif" />
-			</Head>
+		<TailwindEmailLayout
+			preview={`Det er blitt en ledig plass på ${event}, vennligst bekreft din deltagelse`}
+		>
+			<Heading as="h1" className="text-primary dark:text-primary-light">
+				Du har fått mulighet til å bli med på "{event}", vennligst bekreft til deltagelse!
+			</Heading>
 
-			<Preview>Det er blitt en ledig plass på {event}, vennligst bekreft din deltagelse</Preview>
+			<Text className="text-lg">
+				Du har nå 24 timer på deg til å godta tilbudet om plass. Hvis ikke så vil du bli flyttet
+				tilbake på venstelisten, og havne nederst.
+			</Text>
 
-			<Tailwind
-				config={{
-					presets: [pixelBasedPreset],
-					theme: {
-						extend: {
-							colors: {
-								primary: BRAND_PRIMARY_COLOR,
-							},
-						},
-					},
-				}}
-			>
-				<Container className="mx-auto my-auto w-full max-w-[600px] px-4 py-8">
-					<Img src={NAVET_LOGO_URL} alt="Navet Logo" height="50px" className="pb-4" />
+			<Text className="pt-4">
+				<a href={url}>Trykker her for å godta eller avslå tilbudet om plass</a>
+				<br />
+				<br />
+				Dersom det ikke funker å trykke på lenken, kan du kopiere og lime inn denne lenken i
+				nettleseren din: <br />
+				{url}
+			</Text>
 
-					<Heading as="h1" className="text-primary dark:text-primary-light">
-						Du har fått mulighet til å bli med på "{event}", vennligst bekreft til deltagelse!
-					</Heading>
-
-					<Text className="text-lg">
-						Du har nå 24 timer på deg til å godta tilbudet om plass. Hvis ikke så vil du bli flyttet
-						tilbake på venstelisten, og havne nederst.
-					</Text>
-
-					<Text className="pt-4">
-						<a href={url}>Trykker her for å godta eller avslå tilbudet om plass</a>
-						<br />
-						<br />
-						Dersom det ikke funker å trykke på lenken, kan du kopiere og lime inn denne lenken i
-						nettleseren din: <br />
-						{url}
-					</Text>
-
-					<Text className="py-4 text-gray-700 text-sm">
-						Dersom du mener at dette er en feil kan du svare på eposten, eller sende en epost til{" "}
-						<a href={`mailto:${EVENT_CONTACT_EMAIL}`}>{EVENT_CONTACT_EMAIL}</a>
-					</Text>
-				</Container>
-			</Tailwind>
-		</Html>
+			<MistakeContactText />
+		</TailwindEmailLayout>
 	);
 }

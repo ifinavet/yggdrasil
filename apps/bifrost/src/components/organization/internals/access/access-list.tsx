@@ -2,11 +2,11 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
+import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Note } from "@workspace/ui/components/note";
 import { cn } from "@workspace/ui/lib/utils";
 import { useMutation } from "convex/react";
-import { ConvexError } from "convex/values";
 import {
 	CircleAlert,
 	ClipboardCheck,
@@ -59,7 +59,7 @@ function formatList(items: readonly string[]) {
 }
 
 function refusal(error: unknown) {
-	return error instanceof ConvexError ? String(error.data) : "Prøv igjen om litt.";
+	return convexErrorMessage(error, "Prøv igjen om litt.");
 }
 
 function Row({

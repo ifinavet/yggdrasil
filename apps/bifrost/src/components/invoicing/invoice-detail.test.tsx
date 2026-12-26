@@ -7,7 +7,11 @@ vi.mock("convex/react", () => ({ useQuery: vi.fn(), useMutation: vi.fn(() => vi.
 
 const serviceAt = new Date("2026-12-18T12:00:00Z").getTime();
 
-function render(status: "pending" | "sent" | "cancelled", preview: object) {
+function render(
+	status: "pending" | "sent" | "cancelled",
+	preview: object,
+	cancelledForSponsor?: boolean,
+) {
 	vi.mocked(useQuery).mockReturnValue({
 		invoice: {
 			_id: "invoice",
@@ -15,6 +19,7 @@ function render(status: "pending" | "sent" | "cancelled", preview: object) {
 			companyName: "Solvik AS",
 			serviceAt,
 			status,
+			cancelledForSponsor,
 			sentAt: status === "sent" ? serviceAt : undefined,
 		},
 		preview,
@@ -36,6 +41,33 @@ describe("InvoiceDetail", () => {
 		const cancelled = render("cancelled", { kind: "cancel" });
 		expect(badges(cancelled)).toHaveLength(1);
 		expect(cancelled).toContain("Avbrutt");
+	});
+
+	it("offers the start date for a cancelled invoice that may already be sent", () => {
+		const html = render("cancelled", {
+			kind: "reconcile",
+			error: "Startdatoen for hovedsponsoravtalen er ikke bekreftet.",
+			company: { _id: "company", name: "Solvik AS" },
+		});
+		expect(html).toContain("skal ikke faktureres");
+		expect(html).toContain("velg først datoen Solvik AS ble hovedsponsor");
+		expect(html).toContain("Velg startdato");
+		expect(html).not.toContain("Avbryt faktura");
+	});
+
+	it("asks for the start date without ruling out an invoice cancelled for the sponsor", () => {
+		const html = render(
+			"cancelled",
+			{
+				kind: "reconcile",
+				error: "Startdatoen for hovedsponsoravtalen er ikke bekreftet.",
+				company: { _id: "company", name: "Solvik AS" },
+			},
+			true,
+		);
+		expect(html).toContain("Velg datoen Solvik AS ble hovedsponsor");
+		expect(html).toContain("Velg startdato");
+		expect(html).not.toContain("skal ikke faktureres");
 	});
 
 	it("offers the start date and no way to mark as sent while the invoice is held", () => {

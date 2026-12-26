@@ -11,10 +11,6 @@ import { Lock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ReportReview } from "./report-review";
 
-export function EventFeedbackReport({ eventId }: Readonly<{ eventId: Id<"events"> }>) {
-	return <ReportContent eventId={eventId} />;
-}
-
 type EventReport = FunctionReturnType<typeof api.feedback.reports.queries.getEventReport>;
 type EnabledReport = Extract<NonNullable<EventReport>, { enabled: true }>;
 type PreparedReport = EnabledReport["report"];
@@ -22,7 +18,7 @@ type ReportAnswers = FunctionReturnType<
 	typeof api.feedback.reports.queries.getReportAnswers
 >["page"];
 
-function ReportContent({ eventId }: Readonly<{ eventId: Id<"events"> }>) {
+export function EventFeedbackReport({ eventId }: Readonly<{ eventId: Id<"events"> }>) {
 	const data = useQuery(api.feedback.reports.queries.getEventReport, { eventId });
 	if (data === undefined) return <p>Henter rapport …</p>;
 	if (data && !data.enabled) return data.canView ? null : <ReportAccessDenied />;

@@ -14,6 +14,7 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import { internalMutation, internalQuery, type MutationCtx } from "../../_generated/server";
 import { latestCampaign } from "../../feedback/delivery/campaigns";
 import { followupFinishedAt } from "../../feedback/reports/lifecycle";
+import { slackRetryDelayMs } from "../../lib/slackRetry";
 import { countRegistrationsWithStatus } from "../helper";
 import { planningFollowup, stalePlanningNotice } from "../planning/lifecycle";
 import { getOrganizers } from "../queries";
@@ -198,7 +199,7 @@ export const progress = internalMutation({
 			await ctx.db.patch(channelId, {
 				failureCount,
 				lastError: error,
-				retryAt: Date.now() + Math.min(15 * MINUTE_MS, 2 ** Math.min(failureCount, 4) * MINUTE_MS),
+				retryAt: Date.now() + slackRetryDelayMs(failureCount),
 			});
 		}
 		if (creationNoticeChannelId) await ctx.db.patch(channelId, { creationNoticeChannelId });
@@ -219,8 +220,7 @@ export const progress = internalMutation({
 					? {
 							failureCount,
 							lastError: notificationError,
-							retryAt:
-								Date.now() + Math.min(15 * MINUTE_MS, 2 ** Math.min(failureCount, 4) * MINUTE_MS),
+							retryAt: Date.now() + slackRetryDelayMs(failureCount),
 						}
 					: {
 							sentAt: Date.now(),

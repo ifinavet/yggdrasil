@@ -1,10 +1,10 @@
 import { getAuthToken } from "@workspace/auth";
 import { api } from "@workspace/backend/convex/api";
-import { fromBase64, toVariableName } from "@workspace/shared/utils";
+import { registrantTotals } from "@workspace/shared/feedback/report";
+import DegreeChart from "@workspace/ui/components/feedback/degree-chart";
+import ProgramsChart from "@workspace/ui/components/feedback/programs-chart";
 import { fetchQuery, preloadQuery } from "convex/nextjs";
 import { Suspense } from "react";
-import DegreeChart from "@/components/events/report/cards/degree-chart";
-import ProgramsChart from "@/components/events/report/cards/programs-chart";
 import DegreeTables from "@/components/events/report/table";
 import { EventFeedbackPanel } from "@/components/feedback/event-feedback-panel";
 
@@ -31,35 +31,7 @@ async function Report({ params }: Readonly<{ params: Promise<{ slug: string }> }
 		{ token },
 	);
 
-	const degreeTotals = Object.entries(registrantsInfo).map(([degree, programs]) => {
-		const num = Object.values(programs).reduce((acc, aar) => {
-			const sum = Object.values(aar).reduce((a, b) => a + b, 0);
-			return acc + sum;
-		}, 0);
-		return {
-			degree: degree.toLowerCase(),
-			num,
-			fill: `var(--color-${degree.toLowerCase()})`,
-		};
-	});
-
-	const programTotals = Object.entries(
-		Object.values(registrantsInfo).reduce<Record<string, number>>((acc, programs) => {
-			for (const [program, aar] of Object.entries(programs)) {
-				const sum = Object.values(aar).reduce((a, b) => a + b, 0);
-				acc[program] = (acc[program] ?? 0) + sum;
-			}
-			return acc;
-		}, {}),
-	)
-		.map(([baseProgram, num]) => {
-			return {
-				program: toVariableName(fromBase64(baseProgram)),
-				num,
-				fill: `var(--color-${toVariableName(fromBase64(baseProgram))})`,
-			};
-		})
-		.sort((a, b) => b.num - a.num);
+	const { degreeTotals, programTotals } = registrantTotals(registrantsInfo);
 
 	return (
 		<div className="space-y-4">

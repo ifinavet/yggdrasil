@@ -4,11 +4,12 @@ import { ConvexError, type Validator, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { internalMutation, type MutationCtx } from "../../_generated/server";
+import { userByExternalId } from "../../auth/currentUser";
 import { logRegistrationChange, refreshTouched, type TouchedEvents } from "../../engagement/log";
 import { fillOpenSeats } from "../../events/registrations/mutations";
 import { activateOnSignIn } from "../../iam/lifecycle";
+import { sha256 } from "../../lib/tokens";
 import { removeSeenGuideSteps } from "../guides/mutations";
-import { userByExternalId } from "./queries";
 
 const ANONYMIZED_USER = {
 	email: "",
@@ -19,13 +20,8 @@ const ANONYMIZED_USER = {
 	deleted: true,
 };
 
-async function hashClerkId(externalId: string): Promise<string> {
-	const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(externalId));
-	return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
 async function wasDeleted(ctx: MutationCtx, externalId: string): Promise<boolean> {
-	const hash = await hashClerkId(externalId);
+	const hash = await sha256(externalId);
 	return (
 		(await ctx.db
 			.query("deletedClerkUsers")
@@ -187,13 +183,13 @@ export const anonymizeFormResponses = internalMutation({
 		const responses = await ctx.db.query("formResponses").paginate({ cursor, numItems: 100 });
 		for (const response of responses.page) {
 			const { userId, ...data } = response.data;
-			if (typeof userId === "string" && (await hashClerkId(userId)) === externalIdHash) {
+			if (typeof userId === "string" && (await sha256(userId)) === externalIdHash) {
 				await ctx.db.patch(response._id, { data });
 			}
 			if (
 				"userId" in response &&
 				response.userId !== undefined &&
-				(await hashClerkId(response.userId)) === externalIdHash
+				(await sha256(response.userId)) === externalIdHash
 			) {
 				await ctx.db.patch(response._id, { userId: undefined });
 			}
@@ -220,7 +216,7 @@ export const deleteFromClerk = internalMutation({
 	args: { clerkUserId: v.string() },
 	async handler(ctx, { clerkUserId }) {
 		if (await wasDeleted(ctx, clerkUserId)) return;
-		const externalIdHash = await hashClerkId(clerkUserId);
+		const externalIdHash = await sha256(clerkUserId);
 		await ctx.db.insert("deletedClerkUsers", { externalIdHash });
 		await ctx.runMutation(internal.users.clerk.mutations.anonymizeFormResponses, {
 			externalIdHash,

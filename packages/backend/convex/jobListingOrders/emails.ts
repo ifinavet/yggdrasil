@@ -1,21 +1,12 @@
 "use node";
 
-import { Resend } from "@convex-dev/resend";
 import { render } from "@react-email/render";
 import JobListingOrderAdminEmail from "@workspace/emails/job-listing-order-admin-email";
 import JobListingOrderConfirmEmail from "@workspace/emails/job-listing-order-confirm-email";
 import JobListingOrderPublishedEmail from "@workspace/emails/job-listing-order-published-email";
 import JobListingOrderReceiptEmail from "@workspace/emails/job-listing-order-receipt-email";
 import JobListingOrderRejectedEmail from "@workspace/emails/job-listing-order-rejected-email";
-import {
-	BIFROST_LOCAL_URL,
-	BIFROST_URL,
-	HUGIN_LOCAL_URL,
-	HUGIN_URL,
-	JOB_LISTING_ORDER_EMAIL,
-	MIDGARD_LOCAL_URL,
-	MIDGARD_URL,
-} from "@workspace/shared/constants";
+import { JOB_LISTING_ORDER_EMAIL } from "@workspace/shared/constants";
 import { INFO_EMAIL } from "@workspace/shared/constants/contact";
 import {
 	JOB_LISTING_ORDER_CONFIRM_PATH,
@@ -23,30 +14,26 @@ import {
 } from "@workspace/shared/job-listing-orders";
 import { formatNokFromOre } from "@workspace/shared/products";
 import { v } from "convex/values";
-import { components, internal } from "../_generated/api";
+import { internal } from "../_generated/api";
 import { type ActionCtx, internalAction } from "../_generated/server";
 import { isLocalDevelopment } from "../auth/local";
-
-export const orderResend: Resend = new Resend(components.resend, { testMode: false });
+import { bifrostOrigin, huginOrigin, midgardOrigin } from "../lib/origins";
+import { transactionalEmail } from "../lib/transactionalEmail";
 
 const orderSender = {
 	from: `Navet <${INFO_EMAIL}>`,
 	replyTo: [JOB_LISTING_ORDER_EMAIL],
 };
 
-function origin(local: string, hosted: string) {
-	return isLocalDevelopment() ? local : hosted;
-}
-
 export function confirmationUrl(token: string): string {
-	const url = new URL(JOB_LISTING_ORDER_CONFIRM_PATH, origin(HUGIN_LOCAL_URL, HUGIN_URL));
+	const url = new URL(JOB_LISTING_ORDER_CONFIRM_PATH, huginOrigin());
 	url.hash = new URLSearchParams({ token }).toString();
 	return url.toString();
 }
 
 async function deliver(ctx: ActionCtx, to: string, subject: string, html: string) {
 	if (isLocalDevelopment()) return;
-	await orderResend.sendEmail(ctx, { ...orderSender, to, subject, html });
+	await transactionalEmail.sendEmail(ctx, { ...orderSender, to, subject, html });
 }
 
 export async function sendConfirmationEmail(
@@ -100,7 +87,7 @@ export const sendAdminNotice = internalAction({
 				quantity: order.quantity,
 				price: formatNokFromOre(order.priceOre),
 				updateRequested: order.updateRequested,
-				reviewUrl: `${origin(BIFROST_LOCAL_URL, BIFROST_URL)}${JOB_LISTINGS_PATH}`,
+				reviewUrl: `${bifrostOrigin()}${JOB_LISTINGS_PATH}`,
 			}),
 		);
 		await deliver(
@@ -118,7 +105,7 @@ export const sendPublished = internalAction({
 	handler: async (ctx, { orderId }) => {
 		const order = await ctx.runQuery(internal.jobListingOrders.orders.emailContext, { orderId });
 		if (!order) return;
-		const midgard = origin(MIDGARD_LOCAL_URL, MIDGARD_URL);
+		const midgard = midgardOrigin();
 		const html = await render(
 			JobListingOrderPublishedEmail({
 				companyName: order.companyName,

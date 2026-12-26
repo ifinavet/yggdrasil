@@ -2,14 +2,6 @@
 
 import { api } from "@workspace/backend/convex/api";
 import { humanReadableFullDateTime } from "@workspace/shared/time";
-import {
-	Breadcrumb,
-	BreadcrumbItem,
-	BreadcrumbLink,
-	BreadcrumbList,
-	BreadcrumbPage,
-	BreadcrumbSeparator,
-} from "@workspace/ui/components/breadcrumb";
 import { Button } from "@workspace/ui/components/button";
 import {
 	Card,
@@ -21,23 +13,14 @@ import {
 import { useQuery } from "convex/react";
 import { Plus } from "lucide-react";
 import Link from "next/link";
+import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
 
 export default function PagesPage() {
 	const pages = useQuery(api.pages.queries.getAll);
 
 	return (
 		<>
-			<Breadcrumb>
-				<BreadcrumbList>
-					<BreadcrumbItem>
-						<BreadcrumbLink href="/">Hjem</BreadcrumbLink>
-					</BreadcrumbItem>
-					<BreadcrumbSeparator />
-					<BreadcrumbItem>
-						<BreadcrumbPage>Ifinavet.no sider</BreadcrumbPage>
-					</BreadcrumbItem>
-				</BreadcrumbList>
-			</Breadcrumb>
+			<PageBreadcrumb trail={[{ label: "Ifinavet.no sider" }]} />
 
 			<div className="flex justify-end">
 				<Button asChild>

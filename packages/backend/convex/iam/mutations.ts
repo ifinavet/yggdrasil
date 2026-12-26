@@ -1,9 +1,4 @@
-import {
-	emailDomain,
-	normalizeEmail,
-	onboardingSchema,
-	uioEmailSchema,
-} from "@workspace/shared/iam";
+import { normalizeEmail, onboardingSchema, uioEmailSchema } from "@workspace/shared/iam";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
@@ -14,11 +9,14 @@ import {
 	requireRole,
 	userHasRole,
 } from "../auth/accessRights";
+import { parseOrThrow } from "../lib/validators";
 import { requireBoardGroupAccess } from "../semesterPlanning/access";
-import { accountForEmail, accountForUser } from "./accounts";
+import { internalForUser } from "../users/organization/helper";
+import { accountForEmail, accountForUser, activeAccountFields } from "./accounts";
 import { workspaceDomain } from "./config";
 import { runJob } from "./jobs";
 import { activate, usersWithEmail } from "./lifecycle";
+import { isCurrentStage } from "./schema";
 
 async function requireAccount(ctx: MutationCtx, accountId: Doc<"memberAccounts">["_id"]) {
 	const account = await ctx.db.get(accountId);
@@ -32,19 +30,14 @@ function isProvisioning(account: Doc<"memberAccounts">) {
 
 async function refuseDuplicates(ctx: MutationCtx, emails: readonly string[]) {
 	const accounts = await Promise.all(emails.map((email) => accountForEmail(ctx, email)));
-	const current = accounts.find(
-		(account) => account && account.stage !== "offboarded" && account.stage !== "cancelled",
-	);
+	const current = accounts.find((account) => account && isCurrentStage(account.stage));
 	if (current?.stage === "offboarding") {
 		throw new ConvexError(`${current.firstName} blir fjernet akkurat nå. Prøv igjen om litt.`);
 	}
 	if (current) throw new ConvexError(`${current.workspaceEmail} er allerede lagt til.`);
 
 	for (const user of await usersWithEmail(ctx, emails)) {
-		const internalMember = await ctx.db
-			.query("internals")
-			.withIndex("by_userId", (q) => q.eq("userId", user._id))
-			.first();
+		const internalMember = await internalForUser(ctx, user._id);
 		if (internalMember) throw new ConvexError(`${user.email} er allerede internt medlem.`);
 	}
 
@@ -102,27 +95,30 @@ export async function validateAdmissionOffer(
 	const group = groupId ? await ctx.db.get(groupId) : undefined;
 	if (groupId && !group) throw new ConvexError("Den valgte arbeidsgruppen finnes ikke lenger.");
 	const schema = onboardingSchema(workspaceDomain());
-	const parsed = schema.extend({ group: schema.shape.group.optional() }).safeParse({
-		firstName: user.firstName,
-		lastName: user.lastName,
-		uioEmail: normalizeEmail(user.email),
-		workspaceEmail,
-		group: group?.name,
-	});
-	if (!parsed.success) throw new ConvexError(parsed.error.issues[0]?.message ?? "Ugyldig tilbud.");
+	const details = parseOrThrow(
+		schema.extend({ group: schema.shape.group.optional() }),
+		{
+			firstName: user.firstName,
+			lastName: user.lastName,
+			uioEmail: normalizeEmail(user.email),
+			workspaceEmail,
+			group: group?.name,
+		},
+		"Ugyldig tilbud.",
+	);
 	if (!(await userHasRole(ctx, approvedBy, adminRoles)))
 		throw new ConvexError("Administratorgodkjenningen er ikke lenger gyldig.");
-	if (parsed.data.group) await requireBoardGroupAccess(ctx, approvedBy, [parsed.data.group]);
-	const emails = [parsed.data.workspaceEmail, parsed.data.uioEmail];
+	if (details.group) await requireBoardGroupAccess(ctx, approvedBy, [details.group]);
+	const emails = [details.workspaceEmail, details.uioEmail];
 	const previous = await refuseDuplicates(ctx, emails);
 	const users = await usersWithEmail(ctx, emails);
 	if (
 		users.some((user) => user._id !== userId) ||
 		(previous?.userId && previous.userId !== userId) ||
-		(previous?.uioEmail && previous.uioEmail !== parsed.data.uioEmail)
+		(previous?.uioEmail && previous.uioEmail !== details.uioEmail)
 	)
 		throw new ConvexError("Adressen tilhører en annen bruker. Velg en annen Navet-adresse.");
-	return parsed.data;
+	return details;
 }
 
 export async function startAcceptedAdmissionOnboarding(
@@ -167,41 +163,28 @@ export const startOnboarding = mutation({
 	},
 	handler: async (ctx, args) => {
 		const caller = await requireRole(ctx, adminRoles);
-		const parsed = onboardingSchema(workspaceDomain()).safeParse(args);
-		if (!parsed.success)
-			throw new ConvexError(parsed.error.issues[0]?.message ?? "Ugyldig skjema.");
-		return startOnboardingForCaller(ctx, caller, parsed.data);
+		const input = parseOrThrow(onboardingSchema(workspaceDomain()), args, "Ugyldig skjema.");
+		return startOnboardingForCaller(ctx, caller, input);
 	},
 });
-
-function isFormer(account: Doc<"memberAccounts">) {
-	return account.stage === "offboarded" || account.stage === "cancelled";
-}
 
 export const addUioEmail = mutation({
 	args: { internalId: v.id("internals"), uioEmail: v.string() },
 	handler: async (ctx, args) => {
 		await requireRole(ctx, adminRoles);
-		const parsed = uioEmailSchema.safeParse(args.uioEmail);
-		if (!parsed.success)
-			throw new ConvexError(parsed.error.issues[0]?.message ?? "Ugyldig adresse.");
-		const uioEmail = parsed.data;
+		const uioEmail = parseOrThrow(uioEmailSchema, args.uioEmail, "Ugyldig adresse.");
 
 		const internalMember = await ctx.db.get(args.internalId);
 		if (!internalMember) throw new ConvexError("Fant ikke det interne medlemmet.");
 		const user = await ctx.db.get(internalMember.userId);
 		if (!user?.email) throw new ConvexError("Medlemmet har ingen e-postadresse i Bifrost.");
-		const workspaceEmail = normalizeEmail(user.email);
 
-		const own = await accountForUser(ctx, user._id, workspaceEmail);
+		const own = await accountForUser(ctx, user._id, user.email);
 		const taken = await accountForEmail(ctx, uioEmail);
-		if (taken && taken._id !== own?._id && !isFormer(taken))
+		if (taken && taken._id !== own?._id && isCurrentStage(taken.stage))
 			throw new ConvexError(`${uioEmail} hører allerede til ${taken.firstName} ${taken.lastName}.`);
 		for (const other of await usersWithEmail(ctx, [uioEmail])) {
-			const otherInternal = await ctx.db
-				.query("internals")
-				.withIndex("by_userId", (q) => q.eq("userId", other._id))
-				.first();
+			const otherInternal = await internalForUser(ctx, other._id);
 			if (otherInternal) throw new ConvexError(`${uioEmail} er allerede internt medlem.`);
 		}
 
@@ -209,27 +192,17 @@ export const addUioEmail = mutation({
 		if (taken && taken._id !== own?._id)
 			await ctx.db.patch(taken._id, { uioEmail: undefined, updatedAt });
 
-		if (own && !isFormer(own)) {
+		if (own && isCurrentStage(own.stage)) {
 			await ctx.db.patch(own._id, { uioEmail, userId: user._id, updatedAt });
 			await ctx.scheduler.runAfter(0, internal.iam.actions.linkSlack, { accountId: own._id });
 			return;
 		}
-		const fields = {
-			workspaceEmail,
-			uioEmail,
-			firstName: user.firstName,
-			lastName: user.lastName,
+		const fields = activeAccountFields(user, {
 			group: internalMember.group,
-			stage: "active" as const,
-			google:
-				emailDomain(workspaceEmail) === workspaceDomain()
-					? ("existing" as const)
-					: ("not_applicable" as const),
-			googleUserId: own?.googleUserId,
-			slackUserId: own?.slackUserId,
-			userId: user._id,
+			uioEmail,
+			previous: own,
 			updatedAt,
-		};
+		});
 		if (own) await ctx.db.replace(own._id, fields);
 		const accountId = own?._id ?? (await ctx.db.insert("memberAccounts", fields));
 		await ctx.scheduler.runAfter(0, internal.iam.actions.linkSlack, { accountId });

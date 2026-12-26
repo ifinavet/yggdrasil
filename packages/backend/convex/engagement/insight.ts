@@ -37,6 +37,7 @@ import { resolveInvoice } from "../invoicing/details";
 import { POINT_LIFETIME_MS } from "../points/lifetime";
 import { companyInfo, eventSales, listingSales } from "../products/stats";
 import { getCohortGroup, getCohortLabel } from "./audience";
+import { isComparable } from "./curves";
 import { studentDirectory } from "./queries";
 import { statsRowsBetween } from "./stats";
 
@@ -48,10 +49,6 @@ const MAX_ORDERS = 500;
 const MAX_INVOICES = 300;
 const MAX_LISTINGS = 1000;
 
-function isCountedEvent(event: Doc<"events">) {
-	return event.published && !event.externalEvent && event.participationLimit > 0;
-}
-
 async function heldEvents(ctx: QueryCtx, now: number) {
 	const events = await ctx.db
 		.query("events")
@@ -60,7 +57,7 @@ async function heldEvents(ctx: QueryCtx, now: number) {
 		)
 		.order("desc")
 		.take(MAX_EVENTS);
-	return events.filter(isCountedEvent).reverse();
+	return events.filter(isComparable).reverse();
 }
 
 async function openSemesterRegistrants(
@@ -75,7 +72,7 @@ async function openSemesterRegistrants(
 		.take(MAX_EVENTS);
 	const stored = await statsRowsBetween(ctx, start, end);
 	return events
-		.filter((event) => isCountedEvent(event) && event.registrationOpens <= now)
+		.filter((event) => isComparable(event) && event.registrationOpens <= now)
 		.flatMap((event) => {
 			const stats = stored.get(event._id);
 			return stats ? [{ event, registrants: stats.registrants }] : [];

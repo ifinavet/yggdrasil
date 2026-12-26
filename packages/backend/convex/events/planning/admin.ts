@@ -29,6 +29,7 @@ import {
 	planningForEvent,
 	publicUrl,
 	requireEvent,
+	requireReadySubmission,
 } from "./helpers";
 import { notifyInvitationApproved, notifyPlanning } from "./notifications";
 import { answers, preparation } from "./schema";
@@ -211,19 +212,12 @@ export const saveReview = mutation({
 	args: { submissionId: v.id("eventPlanningSubmissions"), revision: v.number(), answers },
 	handler: async (ctx, { submissionId, revision, answers: input }) => {
 		await requireRole(ctx, internalRoles);
-		const submission = await ctx.db.get(submissionId);
-		if (submission?.status !== "ready" || submission.revision !== revision)
-			throw new ConvexError("Svarene har endret seg. Åpne gjennomgangen på nytt.");
-		const planning = await ctx.db.get(submission.planningId);
-		if (
-			planning?.status !== "invited" ||
-			planning.generation !== submission.generation ||
-			planning.latestSubmissionId !== submissionId
-		)
-			throw new ConvexError("Det finnes nyere svar.");
-		const event = await requireEvent(ctx, planning.eventId, Date.now());
-		if (event.hostingCompany !== planning.companyId)
-			throw new ConvexError("Bedriften er endret. Klargjør en ny invitasjon.");
+		const { planning, event } = await requireReadySubmission(
+			ctx,
+			submissionId,
+			revision,
+			"Det finnes nyere svar.",
+		);
 		const draft = await parseAnswers(ctx, planning, event, input);
 		await ctx.db.patch(submissionId, { draft, revision: revision + 1 });
 	},
@@ -239,19 +233,12 @@ export const approve = mutation({
 	},
 	handler: async (ctx, args): Promise<{ ok: boolean; error?: string }> => {
 		const user = await requireRole(ctx, internalRoles);
-		const submission = await ctx.db.get(args.submissionId);
-		if (submission?.status !== "ready" || submission.revision !== args.revision)
-			throw new ConvexError("Svarene har endret seg. Åpne gjennomgangen på nytt.");
-		const planning = await ctx.db.get(submission.planningId);
-		if (
-			planning?.status !== "invited" ||
-			planning.latestSubmissionId !== submission._id ||
-			planning.generation !== submission.generation
-		)
-			throw new ConvexError("Svarene gjelder ikke lenger.");
-		const event = await requireEvent(ctx, planning.eventId, Date.now());
-		if (event.hostingCompany !== planning.companyId)
-			throw new ConvexError("Bedriften er endret. Klargjør en ny invitasjon.");
+		const { submission, planning, event } = await requireReadySubmission(
+			ctx,
+			args.submissionId,
+			args.revision,
+			"Svarene gjelder ikke lenger.",
+		);
 		if (eventSnapshot(event) !== args.expectedEvent)
 			throw new ConvexError("Arrangementet er endret under gjennomgangen. Last inn på nytt.");
 		if (submission.baseEvent !== args.expectedEvent && !args.acknowledgeChanges)

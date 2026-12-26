@@ -32,7 +32,10 @@ import { useEffect, useId } from "react";
 import DialogSaveFooter from "@/components/common/forms/dialog-save-footer";
 import InternalMemberSelect from "@/components/common/forms/internal-member-select";
 import PositionGroupField from "@/components/common/forms/position-group-field";
-import { type boardMemberSchema, formSchema } from "@/constants/schemas/boardmember-form-schema";
+import {
+	type BoardMemberFormValues,
+	boardMemberSchema,
+} from "@/constants/schemas/boardmember-form-schema";
 
 export default function BoardMemberForm({
 	defaultValues,
@@ -44,8 +47,8 @@ export default function BoardMemberForm({
 	button,
 	className,
 }: Readonly<{
-	defaultValues: boardMemberSchema;
-	onSubmitAction: (values: boardMemberSchema) => void | Promise<void>;
+	defaultValues: BoardMemberFormValues;
+	onSubmitAction: (values: BoardMemberFormValues) => void | Promise<void>;
 	description: string;
 	title: string;
 	openDialog: boolean;
@@ -59,7 +62,7 @@ export default function BoardMemberForm({
 	const form = useForm({
 		defaultValues,
 		validators: {
-			onSubmit: formSchema,
+			onSubmit: boardMemberSchema,
 		},
 		onSubmit: ({ value }) => {
 			return onSubmitAction(value);

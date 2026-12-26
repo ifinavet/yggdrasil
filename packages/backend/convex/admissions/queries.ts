@@ -7,7 +7,7 @@ import { adminRoles, requireRole } from "../auth/accessRights";
 import { getCurrentUserOrThrow } from "../auth/currentUser";
 import { EMAIL_DELIVERY_FAILURE_STATUSES } from "../lib/emailDelivery";
 import { MAX_INTERNAL_GROUPS } from "../users/organization/groups";
-import { listOperations } from "./delivery/workflow";
+import { listActiveOperations } from "./delivery/workflow";
 import { acceptsApplications, canWithdraw, MAX_APPLICATIONS } from "./rules";
 
 export function currentPeriod(ctx: QueryCtx) {
@@ -200,7 +200,7 @@ export const adminOverview = query({
 		await requireRole(ctx, adminRoles);
 		const period = periodId ? await ctx.db.get(periodId) : await currentPeriod(ctx);
 		if (!period || period.deletedAt !== undefined) return null;
-		const jobs = (await listOperations(ctx, period._id, true)).filter(
+		const jobs = (await listActiveOperations(ctx, period._id)).filter(
 			(job) => job.state === "inProgress" || job.state === "failed",
 		);
 		const unresolvedDeliveries = (

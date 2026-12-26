@@ -13,7 +13,7 @@ type Props = Readonly<{
 	params: Promise<{ slug: Id<"companies"> }>;
 }>;
 
-export default function CreateCompany(props: Props) {
+export default function EditCompanyPage(props: Props) {
 	return (
 		<Suspense fallback={null}>
 			<EditCompany {...props} />

@@ -14,6 +14,7 @@ import {
 import {
 	calendarDaysBetween,
 	localDateAndMinute,
+	MINUTE_MS,
 	minutesToClock,
 	osloDateTimeToEpoch,
 } from "@workspace/shared/time";
@@ -23,12 +24,8 @@ import { internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
 import { type ActionCtx, action } from "../../_generated/server";
 import { googleConfig } from "../../iam/config";
-import {
-	calendarEventId,
-	googleCalendarClient,
-	type OwnedAdmissionEvent,
-	readExternalBusy,
-} from "../../iam/googleCalendar";
+import { googleCalendarClient, readExternalBusy } from "../../iam/googleCalendar";
+import { ownedInterviewEvents } from "./calendarEvents";
 
 export const sources = action({
 	args: { periodId: v.id("admissionPeriods"), interviewerId: v.id("users") },
@@ -109,24 +106,11 @@ async function loadSchedulingInputs(context: ScheduleContext, reserved: Existing
 			const calendarIds = person.selectedCalendarIds;
 			if (!calendarIds.length) return { id: person.userId, busy: null };
 			const client = googleCalendarClient(config, person.email);
-			const ownedEvents = new Map<string, OwnedAdmissionEvent>(
-				await Promise.all(
-					context.existingInterviews
-						.filter((interview) => interview.interviewerIds.includes(person.userId))
-						.map(
-							async (interview) =>
-								[
-									interview._id,
-									{
-										eventId:
-											interview.calendarEventId ??
-											(await calendarEventId(`navet-admissions:${interview._id}`)),
-										interviewId: interview._id,
-										periodId: period._id,
-									},
-								] as const,
-						),
+			const ownedEvents = await ownedInterviewEvents(
+				context.existingInterviews.filter((interview) =>
+					interview.interviewerIds.includes(person.userId),
 				),
+				period._id,
 			);
 			const external = await readExternalBusy(
 				client,
@@ -139,7 +123,7 @@ async function loadSchedulingInputs(context: ScheduleContext, reserved: Existing
 				.filter((interview) => interview.interviewerIds.includes(person.userId))
 				.map(({ startAt, endAt }) => ({
 					start: startAt,
-					end: endAt + period.buffer * 60_000,
+					end: endAt + period.buffer * MINUTE_MS,
 				}));
 			return {
 				id: person.userId,
@@ -156,7 +140,7 @@ async function loadSchedulingInputs(context: ScheduleContext, reserved: Existing
 		times.set(time, startAt);
 		if (
 			startAt < Math.max(period.interviewStartAt, Date.now() + MIN_INTERVIEW_NOTICE_MS) ||
-			startAt + period.duration * 60000 > period.interviewEndAt
+			startAt + period.duration * MINUTE_MS > period.interviewEndAt
 		)
 			return [];
 		const key = roomKey(slot.room);
@@ -164,7 +148,7 @@ async function loadSchedulingInputs(context: ScheduleContext, reserved: Existing
 			rooms.some(
 				(interview) =>
 					interview.key === key &&
-					interview.startAt < startAt + period.duration * 60000 &&
+					interview.startAt < startAt + period.duration * MINUTE_MS &&
 					startAt < interview.endAt,
 			)
 		)

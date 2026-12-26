@@ -1,14 +1,7 @@
 import { hasEditRights } from "@workspace/auth";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import {
-	Breadcrumb,
-	BreadcrumbItem,
-	BreadcrumbLink,
-	BreadcrumbList,
-	BreadcrumbPage,
-	BreadcrumbSeparator,
-} from "@workspace/ui/components//breadcrumb";
 import { redirect } from "next/navigation";
+import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
 import EditResourceForm from "./edit-resource-form";
 
 export default async function EditResourcePage({
@@ -22,21 +15,9 @@ export default async function EditResourcePage({
 
 	return (
 		<>
-			<Breadcrumb>
-				<BreadcrumbList>
-					<BreadcrumbItem>
-						<BreadcrumbLink href="/">Hjem</BreadcrumbLink>
-					</BreadcrumbItem>
-					<BreadcrumbSeparator />
-					<BreadcrumbItem>
-						<BreadcrumbLink href="/resources">Ressurser</BreadcrumbLink>
-					</BreadcrumbItem>
-					<BreadcrumbSeparator />
-					<BreadcrumbItem>
-						<BreadcrumbPage>Redigerer ressurs</BreadcrumbPage>
-					</BreadcrumbItem>
-				</BreadcrumbList>
-			</Breadcrumb>
+			<PageBreadcrumb
+				trail={[{ label: "Ressurser", href: "/resources" }, { label: "Redigerer ressurs" }]}
+			/>
 
 			<EditResourceForm id={id} />
 		</>

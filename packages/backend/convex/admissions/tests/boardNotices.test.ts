@@ -1,5 +1,6 @@
 import { closeCounts } from "@workspace/shared/admissions";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
+import { DAY_MS } from "@workspace/shared/time";
 import { expect, it } from "vitest";
 import {
 	admissionApplicationFixture,
@@ -9,7 +10,6 @@ import {
 import { finishOperation } from "../../../test/admissions-workflow";
 import { insertUser, type TestBackend } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
-import { DAY_MS } from "../rules";
 
 async function alerts(t: TestBackend) {
 	const messages = await t.run((ctx) => ctx.db.query("slackSystemDeliveries").collect());

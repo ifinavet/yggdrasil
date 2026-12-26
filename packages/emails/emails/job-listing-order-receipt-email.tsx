@@ -1,5 +1,5 @@
 import { Text } from "react-email";
-import { OrderLayout, OrderSummary } from "../components/order-layout.js";
+import { EmailLayout, SummaryTable } from "../components/email-layout.js";
 
 export default function JobListingOrderReceiptEmail({
 	companyName,
@@ -19,10 +19,10 @@ export default function JobListingOrderReceiptEmail({
 	updateRequested: boolean;
 }>) {
 	return (
-		<OrderLayout preview={`Kvittering for bestilling ${reference}`}>
+		<EmailLayout preview={`Kvittering for bestilling ${reference}`}>
 			<Text>Hei,</Text>
 			<Text>{`Takk! Bestillingen for ${companyName} er bekreftet.`}</Text>
-			<OrderSummary
+			<SummaryTable
 				rows={[
 					["Referanse", reference],
 					["Pakke", productName],
@@ -43,7 +43,7 @@ export default function JobListingOrderReceiptEmail({
 			<Text style={{ margin: "0 0 4px" }}>
 				Du får en e-post når annonsene er publisert. Fakturaen kommer etter publisering.
 			</Text>
-		</OrderLayout>
+		</EmailLayout>
 	);
 }
 

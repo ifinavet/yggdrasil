@@ -10,6 +10,7 @@ import {
 	insertOrganizer,
 	insertUser,
 	present,
+	refusalMessageFrom,
 	setup,
 } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
@@ -454,6 +455,50 @@ describe("company event planning", () => {
 			}),
 		).rejects.toThrow("Bedriften er endret");
 		expect((await f.t.run((ctx) => ctx.db.get(f.eventId)))?.published).toBe(false);
+	});
+	it("refuses to review or approve answers that are no longer the ones shown", async () => {
+		const f = await submitted();
+		await f.t.mutation(api.events.planning.public.confirm, { token: f.confirmationToken });
+		const review = await f.editor.query(api.events.planning.admin.get, { eventId: f.eventId });
+		const submission = present(review.submission);
+		const foodItem = await insertFoodItem(f.t);
+		const refusals = (revision: number) =>
+			Promise.all([
+				refusalMessageFrom(
+					f.editor.mutation(api.events.planning.admin.saveReview, {
+						submissionId: submission._id,
+						revision,
+						answers: submission.draft,
+					}),
+				),
+				refusalMessageFrom(
+					f.editor.mutation(api.events.planning.admin.approve, {
+						submissionId: submission._id,
+						revision,
+						expectedEvent: review.snapshot,
+						acknowledgeChanges: true,
+						foodItem,
+						registrationOpens: NOW + DAY_MS,
+					}),
+				),
+			]);
+		const changed = "Svarene har endret seg. Åpne gjennomgangen på nytt.";
+		const superseded = ["Det finnes nyere svar.", "Svarene gjelder ikke lenger."];
+
+		expect(await refusals(submission.revision + 1)).toEqual([changed, changed]);
+
+		const planningId = present(review.planning)._id;
+		const { generation } = submission;
+		await f.t.run((ctx) => ctx.db.patch(planningId, { generation: generation + 1 }));
+		expect(await refusals(submission.revision)).toEqual(superseded);
+
+		await f.t.run((ctx) => ctx.db.patch(planningId, { generation, latestSubmissionId: undefined }));
+		expect(await refusals(submission.revision)).toEqual(superseded);
+
+		await f.t.run((ctx) =>
+			ctx.db.patch(planningId, { latestSubmissionId: submission._id, status: "manual" }),
+		);
+		expect(await refusals(submission.revision)).toEqual(superseded);
 	});
 	it("expires public reads at event start using server time", async () => {
 		const f = await invited();

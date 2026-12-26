@@ -15,7 +15,7 @@ import { SearchSelect } from "@workspace/ui/components/search-select";
 import { useConvex, useMutation } from "convex/react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
-import { z } from "zod/v4";
+import { z } from "zod";
 
 const schema = z.object({
 	companyId: z.custom<Id<"companies">>(

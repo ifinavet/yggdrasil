@@ -44,6 +44,14 @@ export async function findLatestOffer(
 		.first();
 }
 
+export async function findUnansweredOffer(
+	ctx: QueryCtx | MutationCtx,
+	applicationId: Id<"companyApplications">,
+): Promise<Doc<"companyApplicationOffers"> | null> {
+	const latest = await findLatestOffer(ctx, applicationId);
+	return latest?.status === "pending" || latest?.status === "new_date_requested" ? latest : null;
+}
+
 /**
  * Loads the application behind an offer a company is answering, and refuses links that are
  * unknown, replaced by a newer offer, or belong to a closed application. Unknown

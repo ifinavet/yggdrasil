@@ -1,6 +1,6 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { Button } from "@workspace/ui/components//button";
+import { Button } from "@workspace/ui/components/button";
 import {
 	Dialog,
 	DialogClose,
@@ -10,7 +10,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 	DialogTrigger,
-} from "@workspace/ui/components//dialog";
+} from "@workspace/ui/components/dialog";
 import { usePaginatedQuery, useQuery } from "convex/react";
 import { Check, Image as LImage, Upload, X } from "lucide-react";
 import Image from "next/image";
@@ -154,10 +154,7 @@ export default function SelectImage({ field }: Readonly<{ field: ImageField }>) 
 							</DialogDescription>
 						</DialogHeader>
 						<CompanyImageUploader
-							onImageUploadedAction={(id, name) => {
-								console.log("Callback received:", id, name);
-								handleImageUploaded(id, name);
-							}}
+							onImageUploadedAction={handleImageUploaded}
 							onDismissAction={() => setIsUploadDialogOpen(false)}
 						/>
 					</DialogContent>
