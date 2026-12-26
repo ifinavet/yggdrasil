@@ -22,23 +22,32 @@ import {
 	sizeBucket,
 	valuesPerSemester,
 	WEEK_LABELS,
+	WEEKDAY_LABELS,
 	weekBucket,
+	weekdayBucket,
 } from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
-import { HOUR_MS } from "@workspace/shared/time";
-import { formatDistanceStrict } from "date-fns";
-import { nb } from "date-fns/locale";
 import {
 	INSIGHT_ACCENT_COLOR,
 	INSIGHT_LIGHT_COLOR,
 	INSIGHT_NEUTRAL_COLOR,
 	PRIMARY_SERIES_COLOR,
 } from "@/components/common/chart-colors";
-import { BarTable, type Breakdown, Breakdowns, RowShell, Rows, rowsBreakdown, Track } from "./bars";
+import {
+	BarTable,
+	type Breakdown,
+	type BreakdownControls,
+	Breakdowns,
+	RowShell,
+	Rows,
+	rowsBreakdown,
+	Track,
+} from "./bars";
 import { demandBreakdown, mostWantedFirst } from "./demand-bars";
 import { FilterSelect } from "./filter-select";
 import {
 	axisRange,
+	formatHours,
 	formatPerTenSeats,
 	formatShortDecimal,
 	niceCeiling,
@@ -98,11 +107,18 @@ function CapacityRows({ rows }: Readonly<{ rows: readonly CapacityRow[] }>) {
 	);
 }
 
-function formatHours(hours: number) {
-	return formatDistanceStrict(0, hours * HOUR_MS, { locale: nb });
-}
+const FILL_GROUPINGS = [
+	{ value: "produkt", label: "Etter produkt", column: "Produkt" },
+	{ value: "ukedag", label: "Etter ukedag", column: "Ukedag" },
+	{ value: "uke", label: "Etter uke", column: "Uke i semesteret" },
+] as const;
 
-function fillTimeBreakdown(rows: readonly BarRow[], median: number | null): Breakdown | null {
+function fillTimeBreakdown(
+	rows: readonly BarRow[],
+	median: number | null,
+	column: string,
+	controls: BreakdownControls,
+): Breakdown | null {
 	const scale = Math.max(1, median ?? 0, ...rows.map((row) => row.value ?? 0)) * 1.05;
 	return rowsBreakdown(rows, {
 		key: "tidTilFullt",
@@ -133,7 +149,7 @@ function fillTimeBreakdown(rows: readonly BarRow[], median: number | null): Brea
 		),
 		table: (
 			<BarTable
-				title="Produkt"
+				title={column}
 				rows={rows}
 				format={formatHours}
 				valueLabel="Halvparten ble fulle innen"
@@ -148,6 +164,7 @@ function fillTimeBreakdown(rows: readonly BarRow[], median: number | null): Brea
 							mark: "average",
 						},
 					],
+		...controls,
 	});
 }
 
@@ -155,6 +172,8 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 	const { now, semesters, scope, season, running, params } = useInsight();
 	const seasonFilter = useSeasonFilter();
 	const product = params.get("foodProduct");
+	const fillBy =
+		FILL_GROUPINGS.find(({ value }) => value === params.get("fillBy")) ?? FILL_GROUPINGS[0];
 	const capBy = params.get("capBy") === "uke" ? "uke" : "produkt";
 
 	const points = valuesPerSemester(events, semesters, getDemand);
@@ -213,11 +232,29 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 			? buildCapacityRows(scoped, WEEK_LABELS, (event) => weekBucket(event, starts))
 			: buildCapacityRows(scoped, products.labels, products.bucketIndex);
 
-	const fillBars = fillTimeBars(scoped, products.labels, products.bucketIndex);
+	const fillBuckets = {
+		produkt: products,
+		ukedag: { labels: WEEKDAY_LABELS, bucketIndex: weekdayBucket },
+		uke: {
+			labels: WEEK_LABELS,
+			bucketIndex: (event: InsightEvent) => weekBucket(event, starts),
+		},
+	}[fillBy.value];
+	const fillBars = fillTimeBars(scoped, fillBuckets.labels, fillBuckets.bucketIndex);
 	const fillMedian = getFillTime(scoped).median;
 
 	const items: (Breakdown | null)[] = [
-		fillTimeBreakdown(fillBars, fillMedian),
+		fillTimeBreakdown(fillBars, fillMedian, fillBy.column, {
+			controls: (
+				<FilterSelect
+					label="Fordel tiden til det blir fullt"
+					value={fillBy.value}
+					options={FILL_GROUPINGS}
+					onChange={(value) => params.update({ fillBy: value === "produkt" ? null : value })}
+				/>
+			),
+			alwaysShowControls: fillBy.value !== "produkt",
+		}),
 		demandBreakdown(
 			"storrelse",
 			{ title: "Er store arrangementer vanskeligere å fylle?", column: "Størrelse" },
@@ -227,6 +264,11 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 			"uke",
 			{ title: "Når i semesteret vil flest være med?", column: "Uke i semesteret" },
 			demandByEventBucket(scoped, WEEK_LABELS, (event) => weekBucket(event, starts)),
+		),
+		demandBreakdown(
+			"ukedag",
+			{ title: "Hvilken ukedag vil flest være med?", column: "Ukedag" },
+			demandByEventBucket(scoped, WEEKDAY_LABELS, weekdayBucket),
 		),
 		demandBreakdown(
 			"produkt",

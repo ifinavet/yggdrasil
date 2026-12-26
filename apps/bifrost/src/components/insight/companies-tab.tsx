@@ -32,6 +32,7 @@ import {
 	PRIMARY_SERIES_COLOR,
 } from "@/components/common/chart-colors";
 import { CompanyMap, CompanyTenure, OutboundTargets, RevenueByCompany } from "./company-portfolio";
+import { CompanyOffers, FirstProductReturns, TopCompanies } from "./company-purchases";
 import { FilterSelect } from "./filter-select";
 import { formatRating, formatShare, niceCeiling, wholePercent } from "./format";
 import { scopeCode, trendColumns, useInsight } from "./insight-context";
@@ -665,6 +666,7 @@ export function CompaniesTab({
 					half
 				/>
 			</div>
+			<CompanyOffers plan={data.plan} columns={planColumns} />
 			<CompanyMap
 				stats={stats}
 				averageDemand={averageDemand}
@@ -674,6 +676,8 @@ export function CompaniesTab({
 			<div className="grid gap-4 max-md:gap-3 md:grid-cols-2">
 				<RevenueByCompany stats={stats} />
 				<CompanyTenure stats={stats} />
+				<TopCompanies companies={data.companies} columns={columns} />
+				<FirstProductReturns companies={data.companies} />
 			</div>
 			{stats.length > 0 && (
 				<InsightPanel
