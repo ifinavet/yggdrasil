@@ -1,3 +1,4 @@
+export * from "./admissions";
 export * from "./calculations";
 export * from "./companies";
 export * from "./paths";

@@ -40,6 +40,8 @@ export const operationValidator = v.object({
 	silent: v.optional(v.boolean()),
 });
 
+const labelCounts = v.array(v.object({ label: v.string(), count: v.number() }));
+
 const roundSnapshot = v.object({
 	decisions: v.array(
 		v.object({ applicationId: v.id("admissionApplications"), decision: decisionValue }),
@@ -47,6 +49,14 @@ const roundSnapshot = v.object({
 });
 
 export const admissionsSchema = {
+	admissionCounts: defineTable({
+		applicationEndAt: v.number(),
+		applications: v.number(),
+		accepted: v.number(),
+		cohorts: labelCounts,
+		programs: labelCounts,
+		groups: labelCounts,
+	}).index("by_applicationEndAt", ["applicationEndAt"]),
 	admissionPeriods: defineTable({
 		deletedAt: v.optional(v.number()),
 		closeSummary: v.optional(

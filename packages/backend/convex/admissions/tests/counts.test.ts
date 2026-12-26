@@ -1,0 +1,143 @@
+import { ADMISSION_CONSENT, consentsToStatistics } from "@workspace/shared/admissions";
+import { countApplicants, mergeCounts } from "@workspace/shared/insight";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { applicationFields, periodFields } from "../../../test/admissions-fixtures";
+import { finishOperation } from "../../../test/admissions-workflow";
+import { asUser, grantRole, insertUser, setup } from "../../../test/fixtures";
+import { api, internal } from "../../_generated/api";
+import type { Doc } from "../../_generated/dataModel";
+
+const repeat = (label: string, count: number) => Array.from({ length: count }, () => label);
+
+afterEach(() => {
+	vi.useRealTimers();
+});
+
+describe("countApplicants", () => {
+	it("merges groups with fewer than five applicants", () => {
+		expect(
+			countApplicants([...repeat("A", 8), ...repeat("B", 5), ...repeat("C", 3), ...repeat("D", 2)]),
+		).toEqual([
+			{ label: "A", count: 8 },
+			{ label: "B", count: 5 },
+			{ label: "Andre", count: 5 },
+		]);
+	});
+
+	it("hides the smallest shown group too when the merged group would be under five", () => {
+		expect(countApplicants([...repeat("A", 8), ...repeat("B", 5), "C"])).toEqual([
+			{ label: "A", count: 8 },
+			{ label: "Andre", count: 6 },
+		]);
+	});
+
+	it.each([
+		["no applicants", []],
+		["fewer than five applicants", repeat("A", 4)],
+		["only small groups", [...repeat("A", 4), ...repeat("B", 4)]],
+		["one group that must hide a single applicant", [...repeat("A", 5), "B"]],
+	])("shows nothing for %s", (_name, labels) => {
+		expect(countApplicants(labels)).toEqual([]);
+	});
+});
+
+it("adds up periods and keeps the merged group last", () => {
+	expect(
+		mergeCounts([
+			[
+				{ label: "A", count: 6 },
+				{ label: "Andre", count: 20 },
+			],
+			[
+				{ label: "B", count: 9 },
+				{ label: "A", count: 5 },
+			],
+		]),
+	).toEqual([
+		{ label: "A", count: 11 },
+		{ label: "B", count: 9 },
+		{ label: "Andre", count: 20 },
+	]);
+});
+
+it("counts only applicants who agreed to statistics", () => {
+	expect(consentsToStatistics(ADMISSION_CONSENT.version)).toBe(true);
+	expect(consentsToStatistics("admissions-2026-12")).toBe(false);
+	expect(consentsToStatistics(undefined)).toBe(false);
+});
+
+async function closedPeriod(applicants: readonly Partial<Doc<"admissionApplications">>[]) {
+	vi.useFakeTimers();
+	vi.setSystemTime(Date.parse("2026-09-10T12:00:00Z"));
+	const { t } = await setup();
+	const admin = await insertUser(t, "admin@example.test");
+	await grantRole(t, admin._id, "admin");
+	const users = [];
+	for (const [index] of applicants.entries())
+		users.push(await insertUser(t, `applicant${index}@example.test`));
+	const retentionAt = Date.now() + 1_000;
+	const applicationEndAt = Date.now() - 1_000;
+	const periodId = await t.run(async (ctx) => {
+		const id = await ctx.db.insert(
+			"admissionPeriods",
+			periodFields(admin._id, { applicationEndAt, retentionAt }),
+		);
+		for (const [index, fields] of applicants.entries()) {
+			const user = users[index];
+			if (!user) throw new Error("missing applicant");
+			await ctx.db.insert("admissionApplications", applicationFields(id, user._id, fields));
+		}
+		return id;
+	});
+	vi.setSystemTime(retentionAt);
+	await t.mutation(internal.admissions.internal.closeExpiredPeriod, { periodId });
+	await finishOperation(t, `close-archive:${periodId}`);
+	return { t, admin, periodId, applicationEndAt };
+}
+
+const consentVersion = ADMISSION_CONSENT.version;
+const studentProfile = {
+	name: "Kari Nordmann",
+	studyProgram: "Informatikk",
+	degree: "Bachelor",
+	year: 1,
+};
+const applicant = { consentVersion, studentProfile, group: "unsure" as const };
+
+describe("closing an admission period", () => {
+	it("keeps only anonymous counts, and leaves out applicants who agreed to the old text", async () => {
+		const { t, admin, periodId, applicationEndAt } = await closedPeriod([
+			...Array.from({ length: 4 }, () => applicant),
+			{ ...applicant, offerStatus: "accepted" },
+			{ ...applicant, offerStatus: "accepted", consentVersion: "admissions-2026-12" },
+			{ ...applicant, status: "draft" },
+		]);
+		const { stored, left, period } = await t.run(async (ctx) => ({
+			stored: await ctx.db.query("admissionCounts").collect(),
+			left: await ctx.db.query("admissionApplications").collect(),
+			period: await ctx.db.get(periodId),
+		}));
+		expect(left).toEqual([]);
+		expect(period?.deletedAt).toEqual(expect.any(Number));
+		const counts = {
+			applications: 5,
+			accepted: 1,
+			cohorts: [{ label: "Bachelor 1. år", count: 5 }],
+			programs: [{ label: "Informatikk", count: 5 }],
+			groups: [{ label: "Usikker ennå", count: 5 }],
+		};
+		expect(stored).toEqual([
+			{ _id: expect.any(String), _creationTime: expect.any(Number), applicationEndAt, ...counts },
+		]);
+
+		const { admissions } = await asUser(t, admin).query(api.engagement.insight.students, {
+			now: Date.now() + 3_600_000,
+		});
+		expect(admissions).toEqual([{ code: "H26", ...counts }]);
+	});
+
+	it("saves nothing when nobody agreed to statistics", async () => {
+		const { t } = await closedPeriod([{ ...applicant, consentVersion: "admissions-2026-12" }]);
+		expect(await t.run((ctx) => ctx.db.query("admissionCounts").collect())).toEqual([]);
+	});
+});

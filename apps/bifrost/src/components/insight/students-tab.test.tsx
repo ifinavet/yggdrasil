@@ -25,6 +25,7 @@ function group(program: string, attended: number, population: number): ReachGrou
 }
 
 const data: ComponentProps<typeof StudentsTab>["data"] = {
+	admissions: [],
 	participation: [],
 	lastYear: null,
 	prikker: { semesters: [], earlier: null },
@@ -38,7 +39,7 @@ const data: ComponentProps<typeof StudentsTab>["data"] = {
 	feedbackLastYear: null,
 };
 
-function render(scope: SemesterScope, kull: string | null = null) {
+function render(scope: SemesterScope, kull: string | null = null, shown = data) {
 	const context: InsightContextValue = {
 		now: Date.UTC(2026, 10, 10),
 		minute: Date.UTC(2026, 10, 10),
@@ -55,7 +56,7 @@ function render(scope: SemesterScope, kull: string | null = null) {
 	};
 	return renderToStaticMarkup(
 		<InsightContext.Provider value={context}>
-			<StudentsTab data={data} />
+			<StudentsTab data={shown} />
 		</InsightContext.Provider>,
 	);
 }
@@ -85,5 +86,39 @@ describe("StudentsTab", () => {
 		expect(position("Språkteknologi")).toBeGreaterThan(-1);
 		expect(position("Språkteknologi")).toBeLessThan(position("Data science"));
 		expect(position("Data science")).toBeLessThan(position("Digitalisering i helsesektoren"));
+	});
+
+	it("leaves out applications to Navet until an admission period has closed", () => {
+		expect(render("all")).not.toContain("søker seg til Navet?");
+	});
+
+	it("adds up applications to Navet and follows the chosen semester", () => {
+		const period = {
+			applications: 20,
+			accepted: 5,
+			cohorts: [
+				{ label: "Bachelor 1. år", count: 15 },
+				{ label: "Andre", count: 5 },
+			],
+			programs: [{ label: "Informatikk: språkteknologi", count: 20 }],
+			groups: [{ label: "Web", count: 20 }],
+		};
+		const admissions = [
+			{ ...period, code: "H26" },
+			{ ...period, code: "H26", cohorts: [{ label: "Master 1. år", count: 20 }] },
+			{ ...period, code: "V26", groups: [{ label: "Bedrift", count: 20 }] },
+		];
+		const all = render("all", null, { ...data, admissions });
+		expect(all).toContain("Hvor mange søker seg til Navet?");
+		expect(all).toContain("Hvilke kull søker seg til Navet?");
+		const programs = all.slice(all.indexOf("Hvilke studieprogram søker seg til Navet?"));
+		expect(programs).toContain(">Språkteknologi</div>");
+		expect(all).toContain(">Bedrift</div>");
+		const autumn = render(semesters[1], null, { ...data, admissions });
+		const cohorts = autumn.slice(autumn.indexOf("Hvilke kull søker seg til Navet?"));
+		expect(cohorts).toMatch(
+			/Master 1\. år<.*?>50\s%<.*Bachelor 1\. år<.*?>38\s%<.*Andre<.*?>13\s%</,
+		);
+		expect(autumn).not.toContain(">Bedrift</div>");
 	});
 });
