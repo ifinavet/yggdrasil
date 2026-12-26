@@ -473,6 +473,9 @@ importers:
       '@workspace/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
+      jsdom:
+        specifier: 'catalog:'
+        version: 31.3.0(@noble/hashes@2.4.0)
       react-dom:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
