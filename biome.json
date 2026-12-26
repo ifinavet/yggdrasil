@@ -26,6 +26,39 @@
 			"!**/pnpm-lock.yaml"
 		]
 	},
+	"plugins": [
+		{
+			"path": "./lint/no-em-dash.grit",
+			"includes": ["**", "!**/*.test.*"]
+		},
+		{
+			"path": "./lint/shared-time-constants.grit",
+			"includes": [
+				"apps/**",
+				"packages/**",
+				"!**/*.test.*",
+				"!packages/backend/test/**",
+				"!packages/shared/time/constants.ts"
+			]
+		},
+		{
+			"path": "./lint/backend-origins.grit",
+			"includes": [
+				"packages/backend/convex/**",
+				"!**/*.test.ts",
+				"!packages/backend/convex/lib/origins.ts"
+			]
+		},
+		{
+			"path": "./lint/backend-email-client.grit",
+			"includes": [
+				"packages/backend/convex/**",
+				"!**/*.test.ts",
+				"!packages/backend/convex/lib/trackedEmail.ts",
+				"!packages/backend/convex/lib/transactionalEmail.ts"
+			]
+		}
+	],
 	"css": {
 		"parser": {
 			"tailwindDirectives": true
@@ -58,6 +91,23 @@
 					"level": "warn",
 					"options": {}
 				}
+			},
+			"style": {
+				"noRestrictedImports": {
+					"level": "error",
+					"options": {
+						"patterns": [
+							{
+								"group": ["zod/**"],
+								"message": "Import from \"zod\"."
+							},
+							{
+								"group": ["**//**"],
+								"message": "Remove the extra slash from the import path."
+							}
+						]
+					}
+				}
 			}
 		}
 	},
@@ -79,5 +129,22 @@
 				"organizeImports": "on"
 			}
 		}
-	}
+	},
+	"overrides": [
+		{
+			"includes": ["apps/**", "packages/{auth,emails,shared}/**"],
+			"linter": {
+				"rules": {
+					"suspicious": {
+						"noConsole": {
+							"level": "error",
+							"options": {
+								"allow": ["error", "warn"]
+							}
+						}
+					}
+				}
+			}
+		}
+	]
 }

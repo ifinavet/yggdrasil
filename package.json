@@ -9,7 +9,7 @@
 		"check-dependencies": "pnpm list -r --depth 0 --json | node scripts/check-shared-dependencies.mjs",
 		"check-types": "pnpm check-dependencies && turbo check-types",
 		"compile": "turbo compile",
-		"test": "turbo test",
+		"test": "node --test scripts/lint-rules.test.mjs && turbo test",
 		"test:e2e:admissions": "playwright test",
 		"build": "turbo build"
 	},

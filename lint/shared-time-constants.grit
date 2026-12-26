@@ -1,0 +1,7 @@
+engine biome(1.0)
+language js(typescript, jsx)
+
+JsVariableDeclarator(id=$name) where {
+	$name <: r"(?:MINUTE|HOUR|DAY)(?:_MS)?",
+	register_diagnostic(span=$name, message="Import MINUTE_MS, HOUR_MS or DAY_MS from @workspace/shared/time instead of declaring a copy.")
+}

@@ -1,0 +1,12 @@
+engine biome(1.0)
+language js(typescript, jsx)
+
+or {
+	JsStringLiteralExpression(),
+	JsTemplateChunkElement(),
+	JsxString(),
+	JsxText()
+} as $text where {
+	$text <: r"(?s).*(?:—|&mdash;|\\u2014).*",
+	register_diagnostic(span=$text, message="No em-dash in copy. Use a comma, a colon or a full stop.")
+}
