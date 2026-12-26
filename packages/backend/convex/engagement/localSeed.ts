@@ -1,4 +1,4 @@
-import { STUDY_PROGRAMS } from "@workspace/shared/constants";
+import { JOB_TYPES, STUDY_PROGRAMS } from "@workspace/shared/constants";
 import { defaultFeedbackFields } from "@workspace/shared/feedback";
 import { addResponseToReport, createReportQuestions } from "@workspace/shared/feedback/report";
 import {
@@ -17,6 +17,7 @@ import {
 	formatOsloDate,
 	getEventSemester,
 	HOUR_MS,
+	latestSemester,
 	MINUTE_MS,
 	osloDateTimeToEpoch,
 	TERM_BY_SEMESTER,
@@ -267,9 +268,10 @@ async function insertSoldListings(ctx: MutationCtx, now: number) {
 		for (let index = random.between({ min: 2, max: 7 }); index > 0; index--) {
 			const company = random.pick(companies);
 			const publishedAt = start + Math.floor(random.next() * (last - start));
+			const type = random.pick(JOB_TYPES);
 			listings.push({
-				title: `Sommerjobb hos ${company.name}`,
-				type: "Sommerjobb",
+				title: `${type} hos ${company.name}`,
+				type,
 				teaser: `${company.name} ser etter nye utviklere.`,
 				description: `Lokale testdata for ${company.name}.`,
 				applicationUrl: "https://example.com/soknad",
@@ -300,7 +302,7 @@ async function insertSeedPrikker(ctx: MutationCtx) {
 }
 
 async function insertOpenSemesterInvoices(ctx: MutationCtx, now: number) {
-	const open = getEventSemester(now);
+	const open = latestSemester(now);
 	const { start } = eventSemesterRange(open.semester, open.year);
 	const term = TERM_BY_SEMESTER[open.semester];
 	const semesterId =
@@ -401,7 +403,7 @@ export const insertNextSemesterPlan = internalMutation({
 	args: { now: v.number() },
 	handler: async (ctx, { now }) => {
 		requireLocal();
-		const target = nextSemester(getEventSemester(now));
+		const target = nextSemester(latestSemester(now));
 		const range = eventSemesterRange(target.semester, target.year);
 		const term = TERM_BY_SEMESTER[target.semester];
 		const existing = await ctx.db

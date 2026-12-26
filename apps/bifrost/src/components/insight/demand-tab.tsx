@@ -152,14 +152,14 @@ function fillTimeBreakdown(rows: readonly BarRow[], median: number | null): Brea
 }
 
 export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[] }>) {
-	const { now, semesters, scope, season, params } = useInsight();
+	const { now, semesters, scope, season, running, params } = useInsight();
 	const seasonFilter = useSeasonFilter();
 	const product = params.get("foodProduct");
 	const capBy = params.get("capBy") === "uke" ? "uke" : "produkt";
 
 	const points = valuesPerSemester(events, semesters, getDemand);
 	const lastYear = lastYearValue(events, now, getDemand);
-	const columns = trendColumns(semesters);
+	const columns = trendColumns(semesters, running);
 	const demand = points.map((point) => point.value.demand);
 	const fill = points.map((point) => point.value.fill);
 	const percents = percentValues([...demand, ...fill]);

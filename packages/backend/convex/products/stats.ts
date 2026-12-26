@@ -84,6 +84,7 @@ export async function listingSales(
 						excluded: company.excluded,
 						soldAt: listing.publishedAt ?? listing._creationTime,
 						guessed: listing.productGuessed ?? false,
+						listingType: listing.type,
 					};
 				}),
 				{
