@@ -5,7 +5,7 @@ import { HOUR_MS, MINUTE_MS } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { JWT } from "google-auth-library";
 import { internal } from "../../_generated/api";
-import { internalAction } from "../../_generated/server";
+import { internalAction } from "../../functions";
 import { type GoogleConfig, googleConfig } from "../../iam/config";
 import { SHEET_HEADER } from "./sheetRow";
 

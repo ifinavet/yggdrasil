@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "../../_generated/dataModel";
-import { mutation } from "../../_generated/server";
+import { deletionReceipt, softDelete } from "../../deletions/softDelete";
+import { mutation } from "../../functions";
 import { requireSemesterPlanner } from "../access";
 import { requireEditorActor } from "../applicationLifecycle";
 import {
@@ -45,16 +46,19 @@ export const addEvent = mutation({
 
 export const removeEvent = mutation({
 	args: { planEventId: v.id("semesterPlanEvents") },
-	returns: v.null(),
+	returns: deletionReceipt,
 	handler: async (ctx, { planEventId }) => {
-		await requireSemesterPlanner(ctx);
+		const user = await requireSemesterPlanner(ctx);
 
 		const planEvent = await ctx.db.get(planEventId);
 		if (!planEvent) throw new ConvexError("Arrangementet er ikke i planen.");
 		refuseIfSemesterClosed(await requireSemester(ctx, planEvent.semesterId));
 
-		await ctx.db.delete(planEventId);
-		return null;
+		return await softDelete(ctx, {
+			kind: "planEvent",
+			actor: user._id,
+			rows: { semesterPlanEvents: [planEvent] },
+		});
 	},
 });
 

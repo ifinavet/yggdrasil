@@ -9,6 +9,7 @@ import {
 import { SEMESTER_TERMS } from "@workspace/shared/time";
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
+import { softDeleteFields } from "../deletions/fields";
 import { literalUnion } from "../lib/validators";
 import { studentDegree } from "../users/students/schema";
 
@@ -140,6 +141,7 @@ export const semesterPlanningSchema = {
 		unconfirmedApplicationCount: v.optional(v.number()),
 		studentSnapshotAt: v.optional(v.number()),
 		studentSnapshotProgress: v.optional(v.object({ at: v.number(), cursor: v.string() })),
+		...softDeleteFields,
 	})
 		.index("by_year_and_term", ["year", "term"])
 		.index("by_status", ["status"]),
@@ -148,12 +150,14 @@ export const semesterPlanningSchema = {
 		semesterId: v.id("semesters"),
 		date: v.string(),
 		closedLabel: v.optional(v.string()),
+		...softDeleteFields,
 	}).index("by_semesterId_and_date", ["semesterId", "date"]),
 
 	semesterPlanEvents: defineTable({
 		semesterId: v.id("semesters"),
 		eventId: v.id("events"),
 		addedBy: v.id("users"),
+		...softDeleteFields,
 	})
 		.index("by_semesterId", ["semesterId"])
 		.index("by_eventId", ["eventId"]),
@@ -197,6 +201,7 @@ export const semesterPlanningSchema = {
 		room: v.optional(v.string()),
 		eventId: v.optional(v.id("events")),
 		sheetRowAddedAt: v.optional(v.number()),
+		...softDeleteFields,
 	})
 		.index("by_semesterId_and_status", ["semesterId", "status"])
 		.index("by_semesterId_and_assignedDate", ["semesterId", "assignedDate"])
@@ -221,6 +226,7 @@ export const semesterPlanningSchema = {
 		respondedAt: v.optional(v.number()),
 		acceptedTermsUrl: v.optional(v.string()),
 		requestedDates: v.optional(v.array(v.string())),
+		...softDeleteFields,
 	})
 		.index("by_linkToken", ["linkToken"])
 		.index("by_applicationId", ["applicationId"]),
@@ -235,6 +241,7 @@ export const semesterPlanningSchema = {
 		date: v.optional(v.string()),
 		offerId: v.optional(v.id("companyApplicationOffers")),
 		comment: v.optional(v.string()),
+		...softDeleteFields,
 	}).index("by_applicationId", ["applicationId"]),
 
 	pendingCompanyApplications: defineTable({
@@ -245,6 +252,7 @@ export const semesterPlanningSchema = {
 		submittedAt: v.number(),
 		productPriceOre: v.optional(v.number()),
 		applicationId: v.optional(v.id("companyApplications")),
+		...softDeleteFields,
 	})
 		.index("by_submissionId", ["submissionId"])
 		.index("by_semesterId", ["semesterId"]),
@@ -268,6 +276,7 @@ export const semesterPlanningSchema = {
 		tokenHash: v.string(),
 		expiresAt: v.number(),
 		usedAt: v.optional(v.number()),
+		...softDeleteFields,
 	})
 		.index("by_tokenHash", ["tokenHash"])
 		.index("by_pendingId", ["pendingId"]),

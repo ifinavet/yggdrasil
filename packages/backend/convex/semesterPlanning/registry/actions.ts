@@ -1,6 +1,6 @@
 import { isValidOrgNumber, normalizeOrgNumber } from "@workspace/shared/semester/org-number";
 import { ConvexError, v } from "convex/values";
-import { action } from "../../_generated/server";
+import { action } from "../../functions";
 import { rateLimiter } from "../rateLimits";
 import { blockedReason } from "../schema";
 import {

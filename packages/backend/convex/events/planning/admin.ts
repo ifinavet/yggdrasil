@@ -9,10 +9,10 @@ import {
 } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { api } from "../../_generated/api";
-import { mutation, query } from "../../_generated/server";
 import { internalRoles, requireRole } from "../../auth/accessRights";
 import { isLocalDevelopment } from "../../auth/local";
 import { previousCompanyReport } from "../../companies/history";
+import { mutation, query } from "../../functions";
 import { generateLinkToken, hashLinkToken } from "../../lib/tokens";
 import { countRegistrationsWithStatus } from "../helper";
 import { getOrganizers } from "../queries";

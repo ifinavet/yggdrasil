@@ -11,13 +11,15 @@ import { osloToday } from "@workspace/shared/time";
 import { ConvexError, type Infer, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
+import { purge, withDeleted } from "../../deletions/database";
 import {
+	type DatabaseReader,
 	internalMutation,
 	type MutationCtx,
 	mutation,
 	type QueryCtx,
 	query,
-} from "../../_generated/server";
+} from "../../functions";
 import {
 	closedLinkStates,
 	confirmationFields,
@@ -139,7 +141,7 @@ export const savePending = internalMutation({
 		let pendingId: Id<"pendingCompanyApplications">;
 		if (already) {
 			if (already.form.contact.email !== parsed.contact.email) {
-				await deleteConfirmations(ctx, already._id);
+				await eraseConfirmations(ctx, already._id);
 			}
 			await ctx.db.patch(already._id, answers);
 			pendingId = already._id;
@@ -151,20 +153,24 @@ export const savePending = internalMutation({
 	},
 });
 
-export async function deleteConfirmations(
+export function listConfirmations(db: DatabaseReader, pendingId: Id<"pendingCompanyApplications">) {
+	return db
+		.query("companyApplicationConfirmations")
+		.withIndex("by_pendingId", (q) => q.eq("pendingId", pendingId))
+		.collect();
+}
+
+async function eraseConfirmations(
 	ctx: MutationCtx,
 	pendingId: Id<"pendingCompanyApplications">,
 	keepUnexpired = false,
 ): Promise<boolean> {
 	const now = Date.now();
-	const confirmations = await ctx.db
-		.query("companyApplicationConfirmations")
-		.withIndex("by_pendingId", (q) => q.eq("pendingId", pendingId))
-		.collect();
+	const confirmations = await listConfirmations(withDeleted(ctx), pendingId);
 	if (keepUnexpired && confirmations.some((confirmation) => confirmation.expiresAt > now)) {
 		return false;
 	}
-	await Promise.all(confirmations.map((confirmation) => ctx.db.delete(confirmation._id)));
+	await Promise.all(confirmations.map((confirmation) => purge(ctx, confirmation._id)));
 	return true;
 }
 
@@ -330,11 +336,11 @@ export const purgeExpired = internalMutation({
 	args: { pendingId: v.id("pendingCompanyApplications") },
 	returns: v.null(),
 	handler: async (ctx, { pendingId }) => {
-		const deleted = await deleteConfirmations(ctx, pendingId, true);
-		const pending = deleted ? await ctx.db.get(pendingId) : null;
+		const erased = await eraseConfirmations(ctx, pendingId, true);
+		const pending = erased ? await withDeleted(ctx).get(pendingId) : null;
 		if (pending) {
 			if (!pending.applicationId) await countUnconfirmedApplication(ctx, pending.semesterId);
-			await ctx.db.delete(pendingId);
+			await purge(ctx, pendingId);
 		}
 		return null;
 	},

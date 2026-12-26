@@ -3,6 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { Button } from "@workspace/ui/components/button";
+import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
 import { usePostHog } from "posthog-js/react";
@@ -34,8 +35,9 @@ export default function Register({
 			});
 
 	const unregister = useMutation(api.events.registrations.mutations.unregister);
+	const undoableDelete = useUndoableDelete();
 	const handleUnregister = () =>
-		unregister({ id: registrationId })
+		undoableDelete("Du er meldt av arrangementet", () => unregister({ id: registrationId }))
 			.then(({ deletedRegistration, event, person }) => {
 				posthog.capture("midgard-student_unregister", {
 					unregistration_type: "Waitlist unregistration",
@@ -44,7 +46,6 @@ export default function Register({
 					person,
 				});
 
-				toast.success("Du har blitt avregistrert fra arrangementet!");
 				router.push(`/events/${eventId}`);
 			})
 			.catch(() => {

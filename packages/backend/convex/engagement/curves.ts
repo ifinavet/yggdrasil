@@ -2,8 +2,8 @@ import { HOUR_MS } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import { internalMutation, type MutationCtx, type QueryCtx } from "../_generated/server";
 import { REMINDER_KINDS } from "../events/reminders/schedule";
+import { internalMutation, type MutationCtx, type QueryCtx } from "../functions";
 import { demandCurve, type ForecastTimeline } from "./metrics";
 
 export const UNREGISTRATION_HISTORY_START = Date.UTC(2025, 7, 10);

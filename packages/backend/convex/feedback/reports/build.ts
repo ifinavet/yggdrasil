@@ -5,10 +5,10 @@ import { feedbackRetentionAt } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { internalMutation, type MutationCtx, mutation } from "../../_generated/server";
 import { getRegistrantStatistics } from "../../events/registrations/statistics";
 import { feedbackReportReadyMessage, reportReadyText } from "../../events/slack/messages";
 import { queueEventNotification } from "../../events/slack/state";
+import { internalMutation, type MutationCtx, mutation } from "../../functions";
 import { requireReportAccess } from "./access";
 import { reportForCampaign } from "./helpers";
 

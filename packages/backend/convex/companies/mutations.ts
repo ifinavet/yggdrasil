@@ -5,8 +5,9 @@ import { ConvexError, v } from "convex/values";
 import { paginator } from "convex-helpers/server/pagination";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
-import { internalMutation, type MutationCtx, mutation } from "../_generated/server";
 import { adminRoles, requireRole } from "../auth/accessRights";
+import { softDelete } from "../deletions/softDelete";
+import { internalMutation, type MutationCtx, mutation } from "../functions";
 import { bifrostOrigin } from "../lib/origins";
 import schema from "../schema";
 import { syncEventInvoice } from "../semesterPlanning/events";
@@ -197,8 +198,13 @@ export const remove = mutation({
 		id: v.id("companies"),
 	},
 	handler: async (ctx, { id }) => {
-		await requireRole(ctx, adminRoles);
-
-		await ctx.db.delete(id);
+		const user = await requireRole(ctx, adminRoles);
+		const company = await ctx.db.get(id);
+		if (!company) throw new ConvexError("Fant ikke bedriften.");
+		return await softDelete(ctx, {
+			kind: "company",
+			actor: user._id,
+			rows: { companies: [company] },
+		});
 	},
 });

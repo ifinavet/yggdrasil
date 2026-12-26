@@ -7,7 +7,7 @@ import { normalizeEmail } from "@workspace/shared/iam";
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import { type ActionCtx, internalAction } from "../_generated/server";
+import { type ActionCtx, internalAction } from "../functions";
 import { transactionalEmail } from "../lib/transactionalEmail";
 import {
 	directoriesDisabled,

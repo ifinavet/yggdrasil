@@ -6,6 +6,7 @@ import rateLimiter from "@convex-dev/rate-limiter/test";
 import resendTest from "@convex-dev/resend/test";
 import workflowTest from "@convex-dev/workflow/test";
 import workpoolTest from "@convex-dev/workpool/test";
+import { UNDO_WINDOW_MS } from "@workspace/shared/constants";
 import type { FoodItem } from "@workspace/shared/events/food";
 import { DAY_MS, HOUR_MS } from "@workspace/shared/time";
 import type { WithoutSystemFields } from "convex/server";
@@ -15,7 +16,9 @@ import { vi } from "vitest";
 import type { Doc, Id } from "../convex/_generated/dataModel";
 import type { MutationCtx } from "../convex/_generated/server";
 import type { AccessRole } from "../convex/auth/accessRights";
+import { hideDeletedFromWriter } from "../convex/deletions/database";
 import { builtInFoodItemId } from "../convex/events/food";
+import type { MutationCtx as LiveMutationCtx } from "../convex/functions";
 import { SEED_PRODUCT_NAMES, seedProductsIfEmpty } from "../convex/products/seed";
 import schema from "../convex/schema";
 import { CONSENT_VERSION, FORM_VERSION } from "../convex/semesterPlanning/rules";
@@ -218,11 +221,23 @@ export async function setupEventWithStatuses(overrides: EventOverrides = {}) {
 	return { t, companyId, eventId, seated, offered, waiting };
 }
 
+export function runLive<Output>(
+	t: TestBackend,
+	read: (ctx: LiveMutationCtx) => Promise<Output>,
+): Promise<Output> {
+	return t.run((ctx) => read({ ...ctx, db: hideDeletedFromWriter(ctx.db) }));
+}
+
+export async function endUndoWindow(t: TestBackend) {
+	vi.advanceTimersByTime(UNDO_WINDOW_MS + 1000);
+	await t.finishInProgressScheduledFunctions();
+}
+
 export async function registrationById(
 	t: TestBackend,
 	registrationId: Id<"registrations">,
 ): Promise<Doc<"registrations"> | null> {
-	return await t.run((ctx) => ctx.db.get(registrationId));
+	return await runLive(t, (ctx) => ctx.db.get(registrationId));
 }
 
 export async function getRegistrationStatus(
@@ -236,7 +251,7 @@ export async function registrationsForEvent(
 	t: TestBackend,
 	eventId: Id<"events">,
 ): Promise<Doc<"registrations">[]> {
-	return await t.run((ctx) =>
+	return await runLive(t, (ctx) =>
 		ctx.db
 			.query("registrations")
 			.withIndex("by_eventId", (q) => q.eq("eventId", eventId))
@@ -268,7 +283,7 @@ export async function emailsWithStatus(
 	eventId: Id<"events">,
 	status: Doc<"registrations">["status"],
 ): Promise<string[]> {
-	const emails = await t.run(async (ctx) => {
+	const emails = await runLive(t, async (ctx) => {
 		const matching = await ctx.db
 			.query("registrations")
 			.withIndex("by_eventIdStatusAndRegistrationTime", (q) =>
@@ -438,7 +453,7 @@ export async function applicationById(t: TestBackend, applicationId: Id<"company
 }
 
 export async function activityFor(t: TestBackend, applicationId: Id<"companyApplications">) {
-	return await t.run((ctx) =>
+	return await runLive(t, (ctx) =>
 		ctx.db
 			.query("companyApplicationActivity")
 			.withIndex("by_applicationId", (q) => q.eq("applicationId", applicationId))

@@ -14,6 +14,7 @@ import {
 	AlertDialogTrigger,
 } from "@workspace/ui/components/alert-dialog";
 import { Button } from "@workspace/ui/components/button";
+import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { useMutation } from "convex/react";
 import { usePostHog } from "posthog-js/react";
 import { toast } from "sonner";
@@ -28,8 +29,9 @@ export default function Unregister({
 	const posthog = usePostHog();
 
 	const unregister = useMutation(api.events.registrations.mutations.unregister);
+	const undoableDelete = useUndoableDelete();
 	const onUnregister = () =>
-		unregister({ id: registrationId })
+		undoableDelete("Du er meldt av arrangementet", () => unregister({ id: registrationId }))
 			.then(({ deletedRegistration, event, person }) =>
 				posthog.capture("midgard-student_unregister", {
 					unregistration_type: "Regular unregistration",

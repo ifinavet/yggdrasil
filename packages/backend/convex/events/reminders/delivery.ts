@@ -1,7 +1,7 @@
 import { v } from "convex/values";
-import type { MutationCtx } from "../../_generated/server";
-import { internalMutation } from "../../_generated/server";
 import { feedbackSender } from "../../feedback/delivery/queue";
+import type { MutationCtx } from "../../functions";
+import { internalMutation } from "../../functions";
 import { literalUnion } from "../../lib/validators";
 import { sendEventEmail } from "../planning/helpers";
 import { reminderSentText } from "../slack/messages";

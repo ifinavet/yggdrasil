@@ -2,7 +2,7 @@ import { reportRecipientSchema } from "@workspace/shared/feedback/report";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
-import { type MutationCtx, mutation } from "../../_generated/server";
+import { type MutationCtx, mutation } from "../../functions";
 import { requireReportAccess } from "./access";
 
 async function editableReport(ctx: MutationCtx, reportId: Id<"feedbackReports">, revision: number) {

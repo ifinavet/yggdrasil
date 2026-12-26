@@ -1,6 +1,6 @@
 import { DAY_MS } from "@workspace/shared/time";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { QueryCtx } from "../_generated/server";
+import type { QueryCtx } from "../functions";
 import {
 	forecastTimeline,
 	hasComparableHistory,

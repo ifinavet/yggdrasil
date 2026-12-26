@@ -1,8 +1,8 @@
 import { ConvexError, v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
-import { type MutationCtx, mutation, type QueryCtx, query } from "../_generated/server";
 import { internalRoles, linkedUserId, superAdminRoles, userHasRole } from "../auth/accessRights";
 import { getCurrentUser, getCurrentUserOrThrow } from "../auth/currentUser";
+import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
 import { internalForUser } from "../users/organization/helper";
 
 const BOARD_GROUP = "Styret";

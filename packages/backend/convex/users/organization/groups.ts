@@ -1,8 +1,9 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "../../_generated/server";
-import { mutation, query } from "../../_generated/server";
 import { adminRoles, internalRoles, requireRole, userHasRole } from "../../auth/accessRights";
+import { deletionReceipt, softDelete } from "../../deletions/softDelete";
+import type { MutationCtx, QueryCtx } from "../../functions";
+import { mutation, query } from "../../functions";
 
 export const MAX_INTERNAL_GROUPS = 100;
 
@@ -18,7 +19,11 @@ function groupDescription(value: string) {
 	return description;
 }
 
-async function requireUniqueName(ctx: MutationCtx, name: string, except?: Id<"internalGroups">) {
+export async function requireUniqueName(
+	ctx: MutationCtx,
+	name: string,
+	except?: Id<"internalGroups">,
+) {
 	const existing = await ctx.db
 		.query("internalGroups")
 		.withIndex("by_name", (q) => q.eq("name", name))
@@ -95,12 +100,17 @@ export const save = mutation({
 
 export const remove = mutation({
 	args: { groupId: v.id("internalGroups") },
+	returns: v.union(deletionReceipt, v.null()),
 	handler: async (ctx, { groupId }) => {
-		await requireRole(ctx, adminRoles);
+		const user = await requireRole(ctx, adminRoles);
 		const group = await ctx.db.get(groupId);
-		if (!group) return;
+		if (!group) return null;
 		if (group.leader || (await hasReferences(ctx, group)))
 			throw new ConvexError("Flytt medlemmer og søkere til en annen gruppe før du sletter den.");
-		await ctx.db.delete(groupId);
+		return await softDelete(ctx, {
+			kind: "internalGroup",
+			actor: user._id,
+			rows: { internalGroups: [group] },
+		});
 	},
 });

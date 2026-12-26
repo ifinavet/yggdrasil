@@ -53,7 +53,7 @@ export default function RootLayout({
 										{children}
 									</main>
 									<Footer />
-									<Toaster richColors />
+									<Toaster richColors expand position="top-center" />
 								</div>
 								<Consent />
 								<Suspense fallback={null}>

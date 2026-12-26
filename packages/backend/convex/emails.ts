@@ -7,8 +7,8 @@ import LockedOutEmail from "@workspace/emails/locked-out-email";
 import PointsEmail from "@workspace/emails/point-email";
 import { EVENT_CONTACT_EMAIL, INFO_EMAIL, POINTS_EMAIL } from "@workspace/shared/constants/contact";
 import { v } from "convex/values";
-import { internalAction } from "./_generated/server";
 import { isLocalDevelopment } from "./auth/local";
+import { internalAction } from "./functions";
 import { midgardOrigin } from "./lib/origins";
 import { transactionalEmail } from "./lib/transactionalEmail";
 

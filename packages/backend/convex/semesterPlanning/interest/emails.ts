@@ -8,8 +8,8 @@ import { semesterName } from "@workspace/shared/semester/labels";
 import { formatSemesterDay } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internal } from "../../_generated/api";
-import { internalAction } from "../../_generated/server";
 import { isLocalDevelopment } from "../../auth/local";
+import { internalAction } from "../../functions";
 import { huginOrigin } from "../../lib/origins";
 import { transactionalEmail } from "../../lib/transactionalEmail";
 

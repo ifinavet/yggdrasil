@@ -1,5 +1,6 @@
 import { defineTable } from "convex/server";
 import { type Infer, v } from "convex/values";
+import { softDeleteFields } from "../deletions/fields";
 
 export const invoiceSource = v.union(
 	v.object({ kind: v.literal("jobListingOrder"), orderId: v.id("jobListingOrders") }),
@@ -46,6 +47,7 @@ export const invoicingSchema = {
 		sentBy: v.optional(v.id("users")),
 		sentDetails: v.optional(invoiceDetails),
 		everSentAt: v.optional(v.number()),
+		...softDeleteFields,
 	})
 		.index("by_sourceKey", ["sourceKey"])
 		.index("by_status_and_serviceAt", ["status", "serviceAt"])

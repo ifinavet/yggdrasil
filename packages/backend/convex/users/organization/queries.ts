@@ -1,7 +1,7 @@
 import { BOARD_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
 import { ConvexError, v } from "convex/values";
-import { query } from "../../_generated/server";
 import { adminRoles, internalRoles, requireRole } from "../../auth/accessRights";
+import { query } from "../../functions";
 
 export const getBoardMemberByPosition = query({
 	args: {

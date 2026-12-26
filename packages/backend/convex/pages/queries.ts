@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
-import { query } from "../_generated/server";
 import { currentUserHasRole, editorRoles, internalRoles, requireRole } from "../auth/accessRights";
+import { query } from "../functions";
 
 /**
  * Fetches all resources grouped by tag alongside unpublished resources.

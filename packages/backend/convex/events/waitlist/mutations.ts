@@ -1,8 +1,13 @@
+import { UNDO_WINDOW_MS } from "@workspace/shared/constants";
 import { DAY_MS, HOUR_MS } from "@workspace/shared/time";
+import { v } from "convex/values";
 import { internal } from "../../_generated/api";
-import { internalMutation } from "../../_generated/server";
+import type { Doc } from "../../_generated/dataModel";
+import { purge } from "../../deletions/database";
 import { logRegistrationChange, refreshTouched, type TouchedEvents } from "../../engagement/log";
+import { internalMutation, type MutationCtx } from "../../functions";
 import { fillOpenSeats } from "../registrations/mutations";
+import { countHeldSeats } from "../registrations/seats";
 import { OFFER_ANSWER_WINDOW_MS } from "./offer";
 
 export const checkPendingRegistrations = internalMutation({
@@ -64,47 +69,66 @@ export const clearWaitlistAndPending = internalMutation({
 			.collect();
 
 		const touched: TouchedEvents = new Set();
-		const registrationsForEvents = await Promise.all(
-			eventsToClear.map(async (event) => {
-				const registrations = await ctx.db
-					.query("registrations")
-					.withIndex("by_eventId", (q) => q.eq("eventId", event._id))
-					.collect();
-
-				return {
-					event,
-					registrations,
-				};
-			}),
-		);
-
-		await Promise.all(
-			registrationsForEvents.map(async ({ event, registrations }) => {
-				const availablePlaces =
-					event.participationLimit -
-					registrations.filter((reg) => reg.status === "registered").length;
-				if (availablePlaces === 0) return;
-
-				for (const reg of registrations.filter((reg) => reg.status !== "registered")) {
-					const user = await ctx.db.get(reg.userId);
-					if (!user || user.deleted) {
-						await ctx.db.delete(reg._id);
-						await logRegistrationChange(ctx, reg, "cleared", now, touched);
-						continue;
-					}
-
-					await ctx.scheduler.runAfter(0, internal.emails.sendFreeForAll, {
-						participantEmail: user.email,
-						eventId: event._id,
-						eventTitle: event.title,
-						availableSeats: availablePlaces,
-					});
-
-					await ctx.db.delete(reg._id);
-					await logRegistrationChange(ctx, reg, "cleared", now, touched);
-				}
-			}),
-		);
+		await Promise.all(eventsToClear.map((event) => clearEvent(ctx, event, now, touched)));
 		await refreshTouched(ctx, touched);
 	},
 });
+
+export const clearEventWaitlist = internalMutation({
+	args: { eventId: v.id("events") },
+	returns: v.null(),
+	handler: async (ctx, { eventId }) => {
+		const event = await ctx.db.get(eventId);
+		if (!event) return null;
+		const touched: TouchedEvents = new Set();
+		await clearEvent(ctx, event, Date.now(), touched);
+		await refreshTouched(ctx, touched);
+		return null;
+	},
+});
+
+async function clearEvent(
+	ctx: MutationCtx,
+	event: Doc<"events">,
+	now: number,
+	touched: TouchedEvents,
+) {
+	const registrations = await ctx.db
+		.query("registrations")
+		.withIndex("by_eventId", (q) => q.eq("eventId", event._id))
+		.collect();
+	const openSeats =
+		event.participationLimit - registrations.filter((reg) => reg.status === "registered").length;
+	if (openSeats <= 0) return;
+
+	const availablePlaces = openSeats - (await countHeldSeats(ctx, event._id));
+	if (availablePlaces <= 0) {
+		await ctx.scheduler.runAfter(
+			UNDO_WINDOW_MS,
+			internal.events.waitlist.mutations.clearEventWaitlist,
+			{ eventId: event._id },
+		);
+		return;
+	}
+
+	await ctx.db.patch(event._id, { waitlistClearedAt: now });
+
+	for (const reg of registrations.filter((reg) => reg.status !== "registered")) {
+		const user = await ctx.db.get(reg.userId);
+		if (!user || user.deleted) {
+			await purge(ctx, reg._id);
+			await logRegistrationChange(ctx, reg, "cleared", now, touched);
+			continue;
+		}
+
+		await ctx.scheduler.runAfter(0, internal.emails.sendFreeForAll, {
+			participantEmail: user.email,
+			eventId: event._id,
+			eventTitle: event.title,
+			availableSeats: availablePlaces,
+		});
+
+		await purge(ctx, reg._id);
+		await logRegistrationChange(ctx, reg, "cleared", now, touched);
+	}
+}

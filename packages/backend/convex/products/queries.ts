@@ -1,6 +1,6 @@
 import { v } from "convex/values";
-import { query } from "../_generated/server";
 import { adminRoles, requireRole } from "../auth/accessRights";
+import { query } from "../functions";
 import { MAX_PRODUCTS } from "./helpers";
 
 const MAX_CHANGES_SHOWN = 50;

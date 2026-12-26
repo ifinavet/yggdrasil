@@ -1,8 +1,8 @@
 import { normalizeEmail } from "@workspace/shared/iam";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { assignAccessRole, getAssignedAccessRole } from "../auth/accessRights";
+import type { MutationCtx, QueryCtx } from "../functions";
 import { internalForUser } from "../users/organization/helper";
 import { accountForEmail, accountForUser } from "./accounts";
 import { runJob } from "./jobs";

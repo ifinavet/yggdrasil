@@ -1,8 +1,8 @@
 import { EVENT_SEMESTERS } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
-import { mutation, query } from "../_generated/server";
 import { adminRoles, requireRole } from "../auth/accessRights";
 import { eventsInSemester } from "../events/helper";
+import { mutation, query } from "../functions";
 import { literalUnion } from "../lib/validators";
 import { recordChange } from "./helpers";
 import { eventProductFields } from "./sales";

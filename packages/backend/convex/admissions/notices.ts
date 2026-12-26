@@ -1,7 +1,7 @@
 import { unansweredOffer } from "@workspace/shared/admissions";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { MutationCtx } from "../_generated/server";
+import type { MutationCtx } from "../functions";
 import { enqueueSystemMessage } from "../iam/notifications";
 import { bifrostOrigin } from "../lib/origins";
 import { dueBoardReminder } from "./rules";

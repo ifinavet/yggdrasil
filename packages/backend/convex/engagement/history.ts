@@ -1,6 +1,6 @@
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { QueryCtx } from "../_generated/server";
+import type { QueryCtx } from "../functions";
 import { type LogEntry, seatDelta } from "./metrics";
 
 export type AnalyticsRegistration = Pick<

@@ -4,26 +4,34 @@ import { proposeTeams } from "@workspace/shared/semester/team";
 import { formatOsloDate, osloDateTimeToEpoch, osloToday } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { MutationCtx } from "../_generated/server";
 import { internalRoles, userHasRole } from "../auth/accessRights";
 import { sponsorStatus } from "../companies/sponsorship";
+import { type Deletion, requireDeletedRow } from "../deletions/rules";
+import { type DeletionReceipt, softDelete } from "../deletions/softDelete";
 import { insertEventWithOrganizers, setEventOrganizers } from "../events/helper";
 import { patchEventTrackingChanges } from "../events/history";
 import { syncFeedbackCampaign } from "../feedback/delivery/campaigns";
-import { cancelInvoice, exemptInvoice, scheduleInvoice } from "../invoicing/schedule";
+import type { MutationCtx } from "../functions";
+import { cancelInvoice, exemptInvoice, invoiceFor, scheduleInvoice } from "../invoicing/schedule";
 import { findProduct } from "../products/helpers";
 import { toProductSnapshot } from "../products/sales";
-import { type Actor, logApplicationActivity, requireAssignableDate } from "./applicationLifecycle";
+import {
+	type Actor,
+	logApplicationActivity,
+	reinstateConfirmation,
+	requireAssignableDate,
+} from "./applicationLifecycle";
 import {
 	applicationTeam,
 	findCompanyProfile,
+	listApplicationsInSemester,
 	listEventOrganizers,
 	organizersForTeam,
 	requireValidHelpers,
 	teamOfOrganizers,
 } from "./applications/helper";
-import { findApplicationForEvent } from "./planEvents/helper";
-import { isActiveApplicationStatus } from "./rules";
+import { eventDate, findApplicationForEvent } from "./planEvents/helper";
+import { isActiveApplicationStatus, isUnsettledApplicationStatus } from "./rules";
 import { eventsInSemesterRange, requireSemester } from "./semesters/helper";
 
 const PLACEHOLDER = EVENT_TEXT_PLACEHOLDER;
@@ -167,9 +175,10 @@ export async function ensureDraftEvent(
 export async function detachEvent(
 	ctx: MutationCtx,
 	application: Doc<"companyApplications">,
-): Promise<void> {
+	actorUserId: Id<"users">,
+): Promise<DeletionReceipt | null> {
 	const event = application.eventId ? await ctx.db.get(application.eventId) : null;
-	if (!event) return;
+	if (!event) return null;
 
 	const registration = await ctx.db
 		.query("registrations")
@@ -185,15 +194,72 @@ export async function detachEvent(
 		.query("feedbackCampaigns")
 		.withIndex("by_eventId", (q) => q.eq("eventId", event._id))
 		.first();
-	if (!campaign) {
-		const organizers = await ctx.db
-			.query("eventOrganizers")
-			.withIndex("by_eventId", (q) => q.eq("eventId", event._id))
-			.collect();
-		await Promise.all(organizers.map((organizer) => ctx.db.delete(organizer._id)));
-		await ctx.db.delete(event._id);
-	}
+	const invoice = await invoiceFor(ctx, invoiceSource(application));
 	await cancelInvoice(ctx, invoiceSource(application));
+	if (campaign) return null;
+
+	const semester = await ctx.db.get(application.semesterId);
+	return await softDelete(ctx, {
+		kind: "draftEvent",
+		actor: actorUserId,
+		rows: { events: [event], eventOrganizers: await listEventOrganizers(ctx, event._id) },
+		detachedApplication: {
+			id: application._id,
+			hadPendingInvoice: invoice?.status === "pending",
+			planFinalizedAt: semester?.planFinalizedAt,
+			planFinalizedBy: semester?.planFinalizedBy,
+		},
+	});
+}
+
+async function requireDetachedApplication(ctx: MutationCtx, deletion: Deletion) {
+	const detached = deletion.detachedApplication;
+	const application = detached && (await ctx.db.get(detached.id));
+	const untouched =
+		application &&
+		!application.eventId &&
+		(application.status === "withdrawn" ||
+			(application.status === "applied" && !application.assignedDate));
+	if (!untouched) {
+		throw new ConvexError(
+			"Søknaden er endret i mellomtiden, så arrangementet kan ikke gjenopprettes.",
+		);
+	}
+	return { ...detached, application };
+}
+
+export async function requireDraftEventRelinkable(
+	ctx: MutationCtx,
+	deletion: Deletion,
+): Promise<void> {
+	const { application } = await requireDetachedApplication(ctx, deletion);
+	const event = await requireDeletedRow(ctx, deletion, "events");
+	if (!(await ctx.db.get(event.hostingCompany))) {
+		throw new ConvexError("Bedriften til arrangementet er slettet. Gjenopprett den først.");
+	}
+	await requireAssignableDate(ctx, application, eventDate(event));
+}
+
+export async function relinkDraftEvent(ctx: MutationCtx, deletion: Deletion): Promise<void> {
+	const { application, hadPendingInvoice, planFinalizedAt, planFinalizedBy } =
+		await requireDetachedApplication(ctx, deletion);
+	const event = await requireDeletedRow(ctx, deletion, "events");
+	await reinstateConfirmation(
+		ctx,
+		application,
+		{ type: "internal", userId: deletion.actor },
+		{ assignedDate: eventDate(event), eventId: event._id },
+	);
+	if (hadPendingInvoice) {
+		await syncEventInvoice(ctx, application, event.hostingCompany, event.eventStart, {
+			newEvent: true,
+		});
+	}
+	if (planFinalizedAt === undefined) return;
+	const applications = await listApplicationsInSemester(ctx, application.semesterId);
+	if (!applications.some(({ status }) => isUnsettledApplicationStatus(status))) {
+		await ctx.db.patch(application.semesterId, { planFinalizedAt, planFinalizedBy });
+	}
 }
 
 async function recordNewEventDate(

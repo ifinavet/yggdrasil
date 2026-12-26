@@ -5,9 +5,9 @@ import { EVENT_SEMESTERS, getEventSemester, osloMonthName } from "@workspace/sha
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import { internalQuery, type QueryCtx, query } from "../_generated/server";
 import { currentUserHasRole, internalRoles, requireRole } from "../auth/accessRights";
 import { eventFeedbackStatus } from "../feedback/eventStatus";
+import { internalQuery, type QueryCtx, query } from "../functions";
 import { accountForUser } from "../iam/accounts";
 import {
 	countRegistrationsWithStatus,
@@ -229,12 +229,10 @@ export const getEvent = query({
 		}
 
 		const company = await ctx.db.get(event.hostingCompany);
-		if (!company) throw new ConvexError("Fant ikke bedriften som er vert for arrangementet.");
-
 		const [organizers, foodItem, logo] = await Promise.all([
 			getOrganizers(ctx, event._id),
 			event.foodItem ? ctx.db.get(event.foodItem) : null,
-			ctx.db.get(company.logo),
+			company ? ctx.db.get(company.logo) : null,
 		]);
 
 		const visibleEvent: Doc<"events"> = mayViewInternalFields ? event : publicEvent(event);
@@ -242,8 +240,8 @@ export const getEvent = query({
 		return {
 			...visibleEvent,
 			foodName: foodItem?.name ?? null,
-			hostingCompanyName: company.name,
-			hostingCompanyDescription: company.description,
+			hostingCompanyName: company?.name ?? "Ukjent",
+			hostingCompanyDescription: company?.description ?? "",
 			hostingCompanyLogoUrl: logo ? await ctx.storage.getUrl(logo.image) : null,
 			organizers: organizers.map(publicOrganizer),
 		};

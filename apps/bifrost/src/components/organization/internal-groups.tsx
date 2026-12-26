@@ -9,6 +9,7 @@ import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
+import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { useMutation, useQuery } from "convex/react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
@@ -19,6 +20,7 @@ export function InternalGroups() {
 	const groups = useQuery(api.users.organization.groups.list, {});
 	const saveGroup = useMutation(api.users.organization.groups.save);
 	const removeGroup = useMutation(api.users.organization.groups.remove);
+	const undoableDelete = useUndoableDelete();
 	const [removing, setRemoving] = useState<Group | null>(null);
 	const [editing, setEditing] = useState<Group | null>(null);
 	const [dialogOpen, setDialogOpen] = useState(false);
@@ -122,7 +124,10 @@ export function InternalGroups() {
 				onConfirm={() =>
 					removing
 						? run(
-								() => removeGroup({ groupId: removing._id }),
+								() =>
+									undoableDelete(`${removing.name} er slettet`, () =>
+										removeGroup({ groupId: removing._id }),
+									),
 								undefined,
 								"Kunne ikke slette arbeidsgruppen.",
 							)

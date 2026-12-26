@@ -1,7 +1,7 @@
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { MutationCtx } from "../_generated/server";
 import { adminRoles, requireRole } from "../auth/accessRights";
+import type { MutationCtx } from "../functions";
 
 export async function requireMutablePeriod(
 	ctx: MutationCtx,

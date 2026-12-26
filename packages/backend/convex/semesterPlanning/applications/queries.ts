@@ -1,7 +1,7 @@
 import { v } from "convex/values";
-import { query } from "../../_generated/server";
 import { internalRoles, requireRole } from "../../auth/accessRights";
 import { findCompanyLogoUrl } from "../../companies/helper";
+import { query } from "../../functions";
 import schema from "../../schema";
 import { requireSemesterPlanner } from "../access";
 import { findLatestOffer } from "../offers/helper";

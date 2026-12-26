@@ -1,7 +1,7 @@
 import type { FeedbackField } from "@workspace/shared/feedback";
 import { ConvexError } from "convex/values";
 import type { Id } from "../../_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "../../_generated/server";
+import type { MutationCtx, QueryCtx } from "../../functions";
 
 export async function getFeedbackFormOrThrow(ctx: QueryCtx, formId: Id<"feedbackForms">) {
 	const feedbackForm = await ctx.db.get(formId);

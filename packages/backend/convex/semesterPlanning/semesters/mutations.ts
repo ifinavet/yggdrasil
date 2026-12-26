@@ -18,10 +18,12 @@ import { isHttpUrl } from "@workspace/shared/utils";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { internalMutation, type MutationCtx, mutation } from "../../_generated/server";
+import { purge } from "../../deletions/database";
+import { deletionReceipt, softDelete } from "../../deletions/softDelete";
+import { internalMutation, type MutationCtx, mutation } from "../../functions";
 import { requireSemesterPlanner } from "../access";
 import { findActiveApplicationOnDate, requireEditorActor } from "../applicationLifecycle";
-import { deleteConfirmations } from "../applications/confirmation";
+import { listConfirmations } from "../applications/confirmation";
 import { findCompanyProfile, listApplicationsInSemester } from "../applications/helper";
 import { ensureDraftEvent, proposeNavetTeams } from "../events";
 import { isUnsettledApplicationStatus } from "../rules";
@@ -33,7 +35,6 @@ import {
 	requireSemester,
 	settingsFromLatestSemester,
 } from "./helper";
-import { clearStudentSnapshots } from "./studentSnapshots";
 
 function requireIsoDate(value: string, label: string): void {
 	if (!isIsoDate(value)) throw new ConvexError(`${label} må være en gyldig dato (ÅÅÅÅ-MM-DD).`);
@@ -100,7 +101,7 @@ export const setRange = mutation({
 		}
 
 		const kept = new Set(existing.map((date) => date.date));
-		await Promise.all(removed.map((date) => ctx.db.delete(date._id)));
+		await Promise.all(removed.map((date) => purge(ctx, date._id)));
 		await Promise.all(
 			[...wanted]
 				.filter((date) => !kept.has(date))
@@ -301,7 +302,7 @@ export const unfinalizePlan = mutation({
 	},
 });
 
-const DELETE_LIMIT = 2000;
+const DELETE_LIMIT = 500;
 
 async function takeAll<T>(rows: { take: (n: number) => Promise<T[]> }): Promise<T[]> {
 	const found = await rows.take(DELETE_LIMIT + 1);
@@ -313,9 +314,9 @@ async function takeAll<T>(rows: { take: (n: number) => Promise<T[]> }): Promise<
 
 export const deleteSemester = mutation({
 	args: { semesterId: v.id("semesters") },
-	returns: v.null(),
+	returns: deletionReceipt,
 	handler: async (ctx, { semesterId }) => {
-		await requireSemesterPlanner(ctx);
+		const user = await requireSemesterPlanner(ctx);
 		const semester = await requireSemester(ctx, semesterId);
 		if (semester.status === "open") {
 			throw new ConvexError("Steng semesteret for søknader før du sletter det.");
@@ -334,8 +335,9 @@ export const deleteSemester = mutation({
 				.query("pendingCompanyApplications")
 				.withIndex("by_semesterId", (q) => q.eq("semesterId", semesterId)),
 		);
-		await Promise.all(pending.map((row) => deleteConfirmations(ctx, row._id)));
-		await Promise.all(pending.map((row) => ctx.db.delete(row._id)));
+		const confirmations = await Promise.all(
+			pending.map((row) => listConfirmations(ctx.db, row._id)),
+		);
 
 		const [dates, planEvents] = await Promise.all([
 			takeAll(
@@ -349,11 +351,18 @@ export const deleteSemester = mutation({
 					.withIndex("by_semesterId", (q) => q.eq("semesterId", semesterId)),
 			),
 		]);
-		await Promise.all([...dates, ...planEvents].map((row) => ctx.db.delete(row._id)));
 
-		await clearStudentSnapshots(ctx, semesterId);
-		await ctx.db.delete(semesterId);
-		return null;
+		return await softDelete(ctx, {
+			kind: "semester",
+			actor: user._id,
+			rows: {
+				semesters: [semester],
+				semesterDates: dates,
+				semesterPlanEvents: planEvents,
+				pendingCompanyApplications: pending,
+				companyApplicationConfirmations: confirmations.flat(),
+			},
+		});
 	},
 });
 

@@ -1,10 +1,11 @@
 import { MIDGARD_URL } from "@workspace/shared/constants";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	activityFor,
 	applicationById,
 	asUser,
 	DAY_IN_MS,
+	endUndoWindow,
 	grantRole,
 	insertApplication,
 	insertEvent,
@@ -14,6 +15,7 @@ import {
 	insertStudent,
 	insertUser,
 	refusalMessageFrom,
+	runLive,
 	seededProductId,
 	setup,
 	type TestBackend,
@@ -782,6 +784,10 @@ describe("rolloverSemesters (rollover cron)", () => {
 });
 
 describe("deleteSemester", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
 	async function semesterWithEverything(t: TestBackend, companyId: Id<"companies">) {
 		const semesterId = await insertSemester(t, { status: "draft" });
 		const otherId = await insertSemester(t, { year: 2027, term: "autumn", status: "draft" });
@@ -837,7 +843,7 @@ describe("deleteSemester", () => {
 	}
 
 	async function rowsFor(t: TestBackend) {
-		return t.run(async (ctx) => ({
+		return runLive(t, async (ctx) => ({
 			semesters: (await ctx.db.query("semesters").take(10)).length,
 			dates: (await ctx.db.query("semesterDates").take(10)).length,
 			planEvents: (await ctx.db.query("semesterPlanEvents").take(10)).length,
@@ -850,12 +856,14 @@ describe("deleteSemester", () => {
 	}
 
 	it("deletes the semester without applications and everything in it, and leaves other semesters and events alone", async () => {
+		vi.useFakeTimers();
 		const { t, companyId } = await setup();
 		const { semesterId } = await semesterWithEverything(t, companyId);
 
-		const result = await (await createEditor(t)).mutation(mutations.deleteSemester, { semesterId });
+		await (await createEditor(t)).mutation(mutations.deleteSemester, { semesterId });
+		expect((await rowsFor(t)).snapshots).toBe(1);
+		await endUndoWindow(t);
 
-		expect(result).toBeNull();
 		expect(await rowsFor(t)).toEqual({
 			semesters: 1,
 			dates: 1,
@@ -889,7 +897,7 @@ describe("deleteSemester", () => {
 		try {
 			await editor.mutation(mutations.deleteSemester, { semesterId });
 			await t.finishAllScheduledFunctions(vi.runAllTimers);
-			expect(await t.run((ctx) => ctx.db.get(semesterId))).toBeNull();
+			expect(await runLive(t, (ctx) => ctx.db.get(semesterId))).toBeNull();
 			expect((await rowsFor(t)).snapshots).toBe(0);
 		} finally {
 			vi.useRealTimers();

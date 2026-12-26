@@ -1,5 +1,5 @@
 import type { Doc } from "../../_generated/dataModel";
-import type { MutationCtx } from "../../_generated/server";
+import type { MutationCtx } from "../../functions";
 import { latestCampaign } from "../delivery/campaigns";
 import { reportForCampaign } from "./helpers";
 

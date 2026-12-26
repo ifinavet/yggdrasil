@@ -1,7 +1,7 @@
 import { logoProblem } from "@workspace/shared/logo";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { QueryCtx } from "../_generated/server";
+import type { QueryCtx } from "../functions";
 
 export async function requireLogo(ctx: QueryCtx, id: string): Promise<Id<"_storage">> {
 	const storageId = ctx.db.system.normalizeId("_storage", id);

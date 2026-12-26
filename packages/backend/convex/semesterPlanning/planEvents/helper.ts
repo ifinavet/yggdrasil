@@ -1,7 +1,7 @@
 import { osloToday } from "@workspace/shared/time";
 import { type Infer, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "../../_generated/server";
+import type { MutationCtx, QueryCtx } from "../../functions";
 
 export const planEventRowValidator = v.object({
 	_id: v.id("semesterPlanEvents"),

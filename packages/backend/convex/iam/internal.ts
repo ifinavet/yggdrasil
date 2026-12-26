@@ -1,7 +1,7 @@
 import { normalizeEmail } from "@workspace/shared/iam";
 import { v } from "convex/values";
-import { internalMutation, internalQuery } from "../_generated/server";
 import { finishAccountNotice } from "../admissions/notices";
+import { internalMutation, internalQuery } from "../functions";
 import { accountForUser, activeAccountFields } from "./accounts";
 import { isWorkspaceEmail, workspaceDomain } from "./config";
 import { driftKinds, googleStates, isCurrentStage } from "./schema";

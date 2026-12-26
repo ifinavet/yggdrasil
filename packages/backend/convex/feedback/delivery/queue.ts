@@ -1,9 +1,9 @@
 import { EVENT_CONTACT_EMAIL, INFO_EMAIL } from "@workspace/shared/constants/contact";
 import { feedbackTokenSchema } from "@workspace/shared/feedback";
 import type { Doc, Id } from "../../_generated/dataModel";
-import type { MutationCtx } from "../../_generated/server";
 import { isLocalDevelopment } from "../../auth/local";
 import { sendEventEmail } from "../../events/planning/helpers";
+import type { MutationCtx } from "../../functions";
 import { hashLinkToken } from "../../lib/tokens";
 
 export const FEEDBACK_REPLY_TO = EVENT_CONTACT_EMAIL;

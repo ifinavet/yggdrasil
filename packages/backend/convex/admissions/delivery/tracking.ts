@@ -2,7 +2,7 @@ import type { EmailId, EmailStatus } from "@convex-dev/resend";
 import { HOUR_MS } from "@workspace/shared/time";
 import { v } from "convex/values";
 import type { Doc } from "../../_generated/dataModel";
-import { internalMutation, type MutationCtx } from "../../_generated/server";
+import { internalMutation, type MutationCtx } from "../../functions";
 import {
 	canUpdateEmailDeliveryStatus,
 	EMAIL_DELIVERY_ERRORS,

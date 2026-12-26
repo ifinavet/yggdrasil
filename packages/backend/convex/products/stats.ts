@@ -1,8 +1,8 @@
 import { jobListingSales, type Sale } from "@workspace/shared/products";
 import { getEventSemester } from "@workspace/shared/time";
 import type { Doc, Id } from "../_generated/dataModel";
-import { type QueryCtx, query } from "../_generated/server";
 import { adminRoles, requireRole } from "../auth/accessRights";
+import { type QueryCtx, query } from "../functions";
 import { getProductOrThrow } from "./helpers";
 
 export const MAX_SOLD_ITEMS = 4000;

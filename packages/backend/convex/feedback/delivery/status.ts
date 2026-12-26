@@ -1,8 +1,8 @@
 import { feedbackRoundAt, REMINDER_DAYS } from "@workspace/shared/time";
 import { v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { type QueryCtx, query } from "../../_generated/server";
 import { internalRoles, requireRole } from "../../auth/accessRights";
+import { type QueryCtx, query } from "../../functions";
 import { attendedRegistration, latestCampaign } from "./campaigns";
 
 const maxInvites = 2000;

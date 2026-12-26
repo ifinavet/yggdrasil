@@ -1,7 +1,7 @@
 import { normalizeEmail } from "@workspace/shared/iam";
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
-import { internalAction, internalQuery } from "../_generated/server";
+import { internalAction, internalQuery } from "../functions";
 import { sha256 } from "../lib/tokens";
 
 const CAPTURED_EVENTS = {

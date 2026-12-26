@@ -1,9 +1,9 @@
 import { STATUS_LABELS } from "@workspace/shared/semester/labels";
 import { v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import { type QueryCtx, query } from "../_generated/server";
 import { internalRoles, requireRole } from "../auth/accessRights";
 import { reportForCampaign } from "../feedback/reports/helpers";
+import { type QueryCtx, query } from "../functions";
 
 const LIMIT = 50;
 const changeFieldLabels = {

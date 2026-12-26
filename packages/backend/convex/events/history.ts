@@ -1,5 +1,5 @@
 import type { Doc, Id } from "../_generated/dataModel";
-import type { MutationCtx } from "../_generated/server";
+import type { MutationCtx } from "../functions";
 import { TRACKED_EVENT_FIELDS } from "./schema";
 
 export async function patchEventTrackingChanges(

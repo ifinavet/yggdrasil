@@ -1,8 +1,8 @@
 import { feedbackFieldsSchema } from "@workspace/shared/feedback";
 import { addResponseToReport, createReportQuestions } from "@workspace/shared/feedback/report";
 import { ConvexError, v } from "convex/values";
-import { query } from "../../_generated/server";
 import { getRegistrantStatistics } from "../../events/registrations/statistics";
+import { query } from "../../functions";
 import { latestCampaign } from "../delivery/campaigns";
 import { canViewReport } from "./access";
 

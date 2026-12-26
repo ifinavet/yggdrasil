@@ -4,7 +4,7 @@ import { getEventSemester } from "@workspace/shared/time";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { internal } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
-import { type ActionCtx, internalAction } from "../../_generated/server";
+import { type ActionCtx, internalAction } from "../../functions";
 import { slackConfig } from "../../iam/config";
 import { postSlackNotice, slackClient } from "../../iam/slack";
 import { lifecycleEnabled } from "./config";

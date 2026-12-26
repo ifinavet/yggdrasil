@@ -5,11 +5,11 @@ import type { Id } from "@workspace/backend/convex/dataModel";
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@workspace/ui/components/tooltip";
+import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { cn } from "@workspace/ui/lib/utils";
 import { useMutation } from "convex/react";
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { useRunMutation } from "./model";
 
 export function RemoveApplicationButton({
@@ -22,6 +22,7 @@ export function RemoveApplicationButton({
 	className?: string;
 }>) {
 	const remove = useMutation(api.semesterPlanning.applications.mutations.remove);
+	const undoableDelete = useUndoableDelete();
 	const { pending, run } = useRunMutation();
 	const [open, setOpen] = useState(false);
 
@@ -43,21 +44,20 @@ export function RemoveApplicationButton({
 						<Trash2 aria-hidden />
 					</Button>
 				</TooltipTrigger>
-				<TooltipContent className="text-primary-foreground">
-					Fjern for godt. Kan ikke angres.
-				</TooltipContent>
+				<TooltipContent className="text-primary-foreground">Fjern søknaden</TooltipContent>
 			</Tooltip>
 			<ConfirmDialog
 				open={open}
 				onOpenChange={setOpen}
-				title={`Fjerne søknaden fra ${companyName} for godt?`}
-				description="Søknaden, tilbudene og historikken slettes og kan ikke hentes tilbake."
+				title={`Fjerne søknaden fra ${companyName}?`}
+				description="Søknaden, tilbudene og historikken slettes."
 				confirmLabel="Fjern søknaden"
 				destructive
 				onConfirm={() =>
-					run(
-						() => remove({ applicationId }),
-						() => toast.success("Søknaden er fjernet."),
+					run(() =>
+						undoableDelete(`Søknaden fra ${companyName} er fjernet`, () =>
+							remove({ applicationId }),
+						),
 					)
 				}
 			/>

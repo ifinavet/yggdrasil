@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { asUser, grantRole, insertUser, refusalMessageFrom, setup } from "../../test/fixtures";
+import {
+	asUser,
+	grantRole,
+	insertUser,
+	present,
+	refusalMessageFrom,
+	setup,
+} from "../../test/fixtures";
 import { api } from "../_generated/api";
 
 describe("jobListings.queries.getById", () => {
@@ -88,5 +95,43 @@ describe("job listing queries withhold the sold product", () => {
 
 		expect(byId.product?.unitPriceOre).toBe(500_000);
 		expect(fromList.product?.unitPriceOre).toBe(500_000);
+	});
+});
+
+describe("job listings of a deleted company", () => {
+	it("are left out of every list and closed to visitors, without breaking the rest", async () => {
+		const { t, listingId } = await insertListingWithProduct();
+		const user = await insertUser(t, "admin@example.com");
+		await grantRole(t, user._id, "admin");
+		const admin = asUser(t, user);
+		const otherId = await t.run(async (ctx) => {
+			const { _id, _creationTime, ...listing } = present(await ctx.db.get(listingId));
+			const company = present(await ctx.db.get(listing.company));
+			const otherCompany = await ctx.db.insert("companies", {
+				orgNumber: 987654321,
+				name: "Nordlys AS",
+				description: "",
+				mainSponsor: false,
+				logo: company.logo,
+			});
+			await ctx.db.patch(_id, { title: "Slettes" });
+			return ctx.db.insert("jobListings", { ...listing, company: otherCompany });
+		});
+		const { company } = await t.query(api.jobListings.queries.getById, { id: listingId });
+
+		await admin.mutation(api.companies.mutations.remove, { id: company });
+
+		for (const list of [
+			await t.query(api.jobListings.queries.getAllPublishedAndActive, {}),
+			await t.query(api.jobListings.queries.getAll, {}),
+			await admin.query(api.jobListings.queries.getAll, {}),
+		]) {
+			expect(list.map(({ _id }) => _id)).toEqual([otherId]);
+		}
+		expect(
+			await refusalMessageFrom(t.query(api.jobListings.queries.getById, { id: listingId })),
+		).toBe("Stillingsannonsen ble ikke funnet.");
+		const listing = await admin.query(api.jobListings.queries.getById, { id: listingId });
+		expect(listing.title).toBe("Slettes");
 	});
 });

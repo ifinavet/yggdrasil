@@ -1,5 +1,5 @@
 import type { Id } from "../_generated/dataModel";
-import type { MutationCtx } from "../_generated/server";
+import type { MutationCtx } from "../functions";
 
 export async function deleteUnreferencedOrderLogo(ctx: MutationCtx, storageId: Id<"_storage">) {
 	const references = await Promise.all([

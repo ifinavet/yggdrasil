@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import { type MutationCtx, mutation, query } from "../_generated/server";
 import { internalRoles, requireRole } from "../auth/accessRights";
+import { type MutationCtx, mutation, query } from "../functions";
 import {
 	finishCampaign,
 	hasSentForms,
