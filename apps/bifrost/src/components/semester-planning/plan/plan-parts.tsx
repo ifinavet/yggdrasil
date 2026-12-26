@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type MouseEvent, useState } from "react";
 import { toast } from "sonner";
+import { useUndoableDelete } from "@/hooks/use-undoable-delete";
 import { dayOfMonth, initials } from "../format";
 import { StatusIcon } from "../status-badge";
 import type { PlanEventRow, PlanRow } from "./plan-days";
@@ -159,13 +160,15 @@ export function EventKind({ extraDay }: Readonly<{ extraDay: boolean }>) {
 /** «Ta ut av planen»: removes the event from the plan. The event itself is kept. */
 export function RemovePlanEventButton({ event }: Readonly<{ event: PlanEventRow }>) {
 	const removeEvent = useMutation(api.semesterPlanning.planEvents.mutations.removeEvent);
+	const undoableDelete = useUndoableDelete();
 	const [pending, setPending] = useState(false);
 
 	const remove = async () => {
 		setPending(true);
 		try {
-			await removeEvent({ planEventId: event._id });
-			toast.success(`«${event.title}» er tatt ut av planen.`);
+			await undoableDelete(`«${event.title}» er tatt ut av planen`, () =>
+				removeEvent({ planEventId: event._id }),
+			);
 		} catch (error) {
 			toast.error(convexErrorMessage(error, "Kunne ikke ta arrangementet ut av planen."));
 		} finally {

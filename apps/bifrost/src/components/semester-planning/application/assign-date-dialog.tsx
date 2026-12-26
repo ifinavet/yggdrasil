@@ -18,6 +18,7 @@ import { useMutation } from "convex/react";
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import type { DayButtonProps } from "react-day-picker";
 import { toast } from "sonner";
+import { useUndoableDelete } from "@/hooks/use-undoable-delete";
 import { longDay, shortDay } from "../format";
 import {
 	CALENDAR_CELL,
@@ -38,6 +39,19 @@ export function replacesOffer(application: Application): boolean {
 	return OFFER_STATUSES.has(application.status);
 }
 
+function useClearDate(applicationId: Application["_id"]) {
+	const assignDate = useMutation(api.semesterPlanning.applications.mutations.assignDate);
+	const undoableDelete = useUndoableDelete();
+
+	return useCallback(async () => {
+		const deletion = await undoableDelete(
+			"Datoen er fjernet og arrangementet slettet",
+			async () => (await assignDate({ applicationId, date: null })).deletion,
+		);
+		if (!deletion) toast.success("Datoen er fjernet.");
+	}, [applicationId, assignDate, undoableDelete]);
+}
+
 /** Gives the application a date, or clears it with null, and says how it went. */
 export function useAssignDate(
 	application: Application,
@@ -45,23 +59,25 @@ export function useAssignDate(
 	failureMessage?: string,
 ) {
 	const assignDate = useMutation(api.semesterPlanning.applications.mutations.assignDate);
+	const clearDate = useClearDate(application._id);
 	const { pending, run } = useRunMutation();
 
 	const assign = useCallback(
 		(date: string | null) =>
-			run(
-				() => assignDate({ applicationId: application._id, date }),
-				({ outsideAvailable }) => {
-					if (date === null) toast.success("Datoen er fjernet.");
-					else if (outsideAvailable)
-						toast.warning(
-							`${companyName} har ikke krysset av ${shortDay(date)}. Datoen er valgt likevel.`,
-						);
-					else toast.success(`${companyName} har fått ${shortDay(date)}.`);
-				},
-				failureMessage,
-			),
-		[application._id, assignDate, companyName, failureMessage, run],
+			date === null
+				? run(clearDate, undefined, failureMessage)
+				: run(
+						() => assignDate({ applicationId: application._id, date }),
+						({ outsideAvailable }) => {
+							if (outsideAvailable)
+								toast.warning(
+									`${companyName} har ikke krysset av ${shortDay(date)}. Datoen er valgt likevel.`,
+								);
+							else toast.success(`${companyName} har fått ${shortDay(date)}.`);
+						},
+						failureMessage,
+					),
+		[application._id, assignDate, clearDate, companyName, failureMessage, run],
 	);
 
 	return { assign, pending };

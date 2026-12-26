@@ -17,6 +17,7 @@ import { useMutation } from "convex/react";
 import { Archive, Link2, type LucideIcon } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 import { toast } from "sonner";
+import { useUndoableDelete } from "@/hooks/use-undoable-delete";
 import { formatMoment, longDay, shortDay, shortDayTitle } from "../format";
 import { OfferLink, offerEmail, offerUrl } from "../offer-link";
 import { isActiveStatus } from "../status";
@@ -475,6 +476,7 @@ export function WithdrawButton({
 	const { status } = application;
 	const assigned = application.assignedDate;
 	const withdraw = useMutation(api.semesterPlanning.applications.mutations.withdraw);
+	const undoableDelete = useUndoableDelete();
 	const { pending, run } = useRunMutation();
 	const [open, setOpen] = useState(false);
 
@@ -517,13 +519,18 @@ export function WithdrawButton({
 				confirmLabel="Arkiver søknaden"
 				onConfirm={(comment) =>
 					run(
-						() => withdraw({ applicationId: application._id, comment }),
 						() =>
+							undoableDelete("Søknaden er arkivert og arrangementet slettet", () =>
+								withdraw({ applicationId: application._id, comment }),
+							),
+						(deletion) => {
+							if (deletion) return;
 							toast.success(
 								assigned
 									? `Søknaden er arkivert. ${shortDay(assigned)} er ledig igjen.`
 									: "Søknaden er arkivert.",
-							),
+							);
+						},
 					)
 				}
 			/>

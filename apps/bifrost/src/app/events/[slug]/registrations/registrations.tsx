@@ -14,6 +14,7 @@ import { DataTable } from "@/components/common/tables/table";
 import { EventGuideHint } from "@/components/events/guide";
 import QRScannerDialog from "@/components/events/registration-scanner/qr-scanner-dialog";
 import { createColumns, type Registration } from "@/components/events/registrations/columns";
+import { useUndoableDelete } from "@/hooks/use-undoable-delete";
 
 export function Registrations({
 	preloadedRegistrations,
@@ -25,15 +26,15 @@ export function Registrations({
 	const postHog = usePostHog();
 
 	const deleteRegistration = useMutation(api.events.registrations.mutations.unregister);
+	const undoableDelete = useUndoableDelete();
 	const handleDeleteRegistration = (registrationId: Id<"registrations">) => {
-		return deleteRegistration({
-			id: registrationId,
-		})
+		const name = [...registrations.registered, ...registrations.waitlist].find(
+			({ _id }) => _id === registrationId,
+		)?.userName;
+		return undoableDelete(`${name ?? "Deltakeren"} er meldt av`, () =>
+			deleteRegistration({ id: registrationId }),
+		)
 			.then(({ deletedRegistration }) => {
-				toast.success("Registreringen ble slettet", {
-					description: humanReadableFullDateTime(new Date()),
-				});
-
 				postHog.capture("bifrost-registration_deleted", {
 					...deletedRegistration,
 				});
