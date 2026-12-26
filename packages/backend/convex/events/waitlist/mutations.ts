@@ -1,5 +1,4 @@
 import { UNDO_WINDOW_MS } from "@workspace/shared/constants";
-import { DAY_MS, HOUR_MS } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
@@ -10,19 +9,23 @@ import { fillOpenSeats } from "../registrations/mutations";
 import { countHeldSeats } from "../registrations/seats";
 import { OFFER_ANSWER_WINDOW_MS } from "./offer";
 
+const MAX_OPEN_EVENTS = 200;
+
 export const checkPendingRegistrations = internalMutation({
 	handler: async (ctx) => {
 		const now = Date.now();
 
 		const eventsWithOpenRegistrations = await ctx.db
 			.query("events")
-			.withIndex("by_registrationOpens", (q) =>
-				q.gte("registrationOpens", now - 30 * DAY_MS).lte("registrationOpens", now),
+			.withIndex("by_eventStart", (q) => q.gt("eventStart", now))
+			.filter((q) =>
+				q.and(
+					q.eq(q.field("published"), true),
+					q.lte(q.field("registrationOpens"), now),
+					q.or(q.eq(q.field("externalUrl"), undefined), q.eq(q.field("externalUrl"), "")),
+				),
 			)
-			.filter((q) => q.gte(q.field("eventStart"), now - HOUR_MS))
-			.filter((q) => q.eq(q.field("externalUrl"), ""))
-			.filter((q) => q.eq(q.field("published"), true))
-			.collect();
+			.take(MAX_OPEN_EVENTS);
 
 		const touched: TouchedEvents = new Set();
 		for (const event of eventsWithOpenRegistrations) {

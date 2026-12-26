@@ -32,16 +32,31 @@ const SKIPPED_EVENTS: {
 		}),
 	},
 	{
-		reason: "started more than an hour ago",
-		overridesAt: (now) => ({ eventStart: now - 2 * HOUR_IN_MS }),
+		reason: "has started",
+		overridesAt: (now) => ({ eventStart: now - 1 }),
 	},
 	{
 		reason: "has not opened registration yet",
 		overridesAt: (now) => ({ registrationOpens: now + DAY_IN_MS }),
 	},
+];
+
+const EXPIRING_EVENTS: typeof SKIPPED_EVENTS = [
+	{ reason: "has no external url field", overridesAt: () => ({ externalUrl: undefined }) },
 	{
-		reason: "opened registration more than a month ago",
+		reason: "opened registration 40 days ago",
 		overridesAt: (now) => ({ registrationOpens: now - 40 * DAY_IN_MS }),
+	},
+	{
+		reason: "opened registration a year ago and starts in half a year",
+		overridesAt: (now) => ({
+			registrationOpens: now - 365 * DAY_IN_MS,
+			eventStart: now + 180 * DAY_IN_MS,
+		}),
+	},
+	{
+		reason: "starts in a minute",
+		overridesAt: (now) => ({ eventStart: now + 60_000 }),
 	},
 ];
 
@@ -137,6 +152,39 @@ describe("checkPendingRegistrations", () => {
 			await t.mutation(waitlistMutations.checkPendingRegistrations, {});
 
 			expect(await getRegistrationStatus(t, expiredId)).toBe("pending");
+		},
+	);
+
+	it.each(EXPIRING_EVENTS)(
+		"passes an expired offer on when the event $reason",
+		async ({ overridesAt }) => {
+			const { t, companyId } = await setup();
+			const now = Date.now();
+			const eventId = await insertEvent(t, companyId, {
+				participationLimit: 1,
+				...overridesAt(now),
+			});
+			const expiredUser = await insertUser(t, "utlopt@example.com");
+			const expiredId = await insertRegistration(
+				t,
+				eventId,
+				expiredUser._id,
+				"pending",
+				now - EXPIRED_OFFER_AGE_IN_MS,
+			);
+			const waitingUser = await insertUser(t, "venter@example.com");
+			const waitingId = await insertRegistration(
+				t,
+				eventId,
+				waitingUser._id,
+				"waitlist",
+				now - 10 * HOUR_IN_MS,
+			);
+
+			await t.mutation(waitlistMutations.checkPendingRegistrations, {});
+
+			expect(await getRegistrationStatus(t, expiredId)).toBe("waitlist");
+			expect(await getRegistrationStatus(t, waitingId)).toBe("pending");
 		},
 	);
 
