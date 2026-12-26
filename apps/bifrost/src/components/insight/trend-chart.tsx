@@ -21,12 +21,15 @@ type TrendSeries = {
 	values: readonly (number | null)[];
 };
 
+type AheadLayer = TrendSeries & { outlined?: boolean };
+
 type TrendData = {
 	columns: readonly TrendColumn[];
 	series: readonly TrendSeries[];
 	bases?: readonly (string | null)[];
 	topLabels?: readonly (string | null)[];
 	lastYear?: { value: number; name: string } | null;
+	ahead?: readonly AheadLayer[];
 };
 
 type TrendOptions = {
@@ -94,7 +97,9 @@ export function TrendSvg({
 	const y = (value: number) => top + (1 - (value - min) / (max - min)) * (h - top - BOTTOM);
 	const openPosition = visible.findIndex(({ column }) => column.open);
 	const selectedPosition = visible.findIndex(({ column }) => column.code === selectedCode);
-	const focusPosition = selectedPosition >= 0 ? selectedPosition : openPosition;
+	const latestPosition = visible.findIndex(({ index }) => index === data.columns.length - 1);
+	const fallbackPosition = openPosition >= 0 ? openPosition : latestPosition;
+	const focusPosition = selectedPosition >= 0 ? selectedPosition : fallbackPosition;
 	const barWidth = slot * (data.series.length > 1 && !stacked ? 0.3 : 0.46);
 
 	return (
@@ -228,6 +233,27 @@ export function TrendSvg({
 								})}
 							</>
 						);
+					const aheadMarks = (data.ahead ?? []).map((layer) => {
+						const value = layer.values[index];
+						if (!value) return null;
+						const layerTop = y(base + value);
+						const layerHeight = Math.max(0, y(base) - layerTop - 2);
+						base += value;
+						return (
+							<rect
+								key={layer.key}
+								x={x(position) - barWidth / 2}
+								y={layerTop}
+								width={barWidth}
+								height={layerHeight}
+								rx="2"
+								fill={layer.outlined ? "var(--card)" : layer.color}
+								stroke={layer.outlined ? layer.color : "none"}
+								strokeDasharray={layer.outlined ? "4 3" : undefined}
+								opacity={dim ? 0.4 : 1}
+							/>
+						);
+					});
 					const content = (
 						<div>
 							<b className="font-semibold">
@@ -241,6 +267,16 @@ export function TrendSvg({
 										{data.series.length > 1 && <TipSwatch color={series.color} />}
 										{data.series.length > 1 && `${series.name}: `}
 										{value === null || value === undefined ? "Ikke målt" : format(value)}
+									</div>
+								);
+							})}
+							{(data.ahead ?? []).map((layer) => {
+								const value = layer.values[index];
+								if (value === null || value === undefined) return null;
+								return (
+									<div key={layer.key}>
+										<TipSwatch color={layer.color} />
+										{layer.name}: {format(value)}
 									</div>
 								);
 							})}
@@ -261,6 +297,7 @@ export function TrendSvg({
 					return (
 						<g key={column.code} {...hoverHandlers(position)}>
 							{marks}
+							{aheadMarks}
 							<rect
 								x={x(position) - slot / 2}
 								y={top - 8}
@@ -375,6 +412,15 @@ function FocusValue({
 	);
 }
 
+function visibleAhead(data: TrendData, season: SeasonFilter) {
+	return (data.ahead ?? []).filter((layer) =>
+		data.columns.some(
+			(column, index) =>
+				(season === "all" || column.season === season) && Boolean(layer.values[index]),
+		),
+	);
+}
+
 export function TrendTable({
 	data,
 	format,
@@ -387,9 +433,11 @@ export function TrendTable({
 	lastYearLabel?: string;
 }>) {
 	const hasBases = (data.bases ?? []).some(Boolean);
+	const ahead = visibleAhead(data, season);
 	const head = [
 		{ label: "Semester" },
 		...data.series.map((series) => ({ label: series.name, right: true })),
+		...ahead.map((layer) => ({ label: layer.name, right: true })),
 		...(hasBases ? [{ label: "Grunnlag" }] : []),
 	];
 	const rows = data.columns.flatMap((column, index) =>
@@ -401,17 +449,26 @@ export function TrendTable({
 							const value = series.values[index];
 							return value === null || value === undefined ? "Ikke målt" : format(value);
 						}),
+						...ahead.map((layer) => {
+							const value = layer.values[index];
+							return value === null || value === undefined ? "" : format(value);
+						}),
 						...(hasBases ? [data.bases?.[index] ?? ""] : []),
 					],
 				]
 			: [],
 	);
-	if (data.lastYear && lastYearLabel) {
+	if (data.lastYear && lastYearLabel && data.columns.some((column) => column.open)) {
 		const value = format(data.lastYear.value);
 		rows.push(
 			data.series.length === 1
-				? [lastYearLabel, value, ...(hasBases ? [""] : [])]
-				: [`${lastYearLabel}: ${value}`, ...data.series.map(() => ""), ...(hasBases ? [""] : [])],
+				? [lastYearLabel, value, ...ahead.map(() => ""), ...(hasBases ? [""] : [])]
+				: [
+						`${lastYearLabel}: ${value}`,
+						...data.series.map(() => ""),
+						...ahead.map(() => ""),
+						...(hasBases ? [""] : []),
+					],
 		);
 	}
 	return <InsightTable head={head} rows={rows} />;
@@ -449,6 +506,15 @@ export function trendLegend(
 		);
 		if (data.lastYear) items.push({ name: "Samme dato i fjor", mark: "dashed" });
 	}
+	items.push(
+		...visibleAhead(data, season).map(
+			(layer): Legend => ({
+				name: layer.name,
+				color: layer.color,
+				mark: layer.outlined ? "outline" : "swatch",
+			}),
+		),
+	);
 	return items;
 }
 

@@ -80,7 +80,7 @@ function CompanyDots({ count, known }: Readonly<{ count: number; known: boolean 
 }
 
 export function declineBreakdown(
-	declines: readonly SemesterDeclines[],
+	{ semesters: declines, complete }: { semesters: readonly SemesterDeclines[]; complete: boolean },
 	scope: SemesterScope,
 ): Breakdown {
 	const all = scope === "all";
@@ -91,12 +91,20 @@ export function declineBreakdown(
 	const title = all
 		? "Hvorfor takket bedrifter nei til bedpres?"
 		: `Hvorfor takket bedrifter nei til bedpres ${semesterName(scope).toLowerCase()}?`;
+	const incomplete = !complete && (
+		<p className="px-4 pb-4 max-md:px-3">
+			Bare de nyeste avslagene er med, så eldre semestre kan mangle noen.
+		</p>
+	);
 	if (rows.length === 0) {
 		return {
 			key: "takket-nei",
 			title,
 			body: (
-				<p className="px-4 pt-1 pb-4 max-md:px-3">Vi har ikke registrert at noen takket nei.</p>
+				<>
+					<p className="px-4 pt-1 pb-4 max-md:px-3">Vi har ikke registrert at noen takket nei.</p>
+					{incomplete}
+				</>
 			),
 			table: null,
 		};
@@ -150,6 +158,7 @@ export function declineBreakdown(
 						nei før det, vet vi ikke hvorfor.
 					</p>
 				)}
+				{incomplete}
 			</>
 		),
 		table: (

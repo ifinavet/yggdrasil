@@ -4,6 +4,7 @@ import {
 	type EventSemester,
 	eventSemesterRange,
 	getEventSemester,
+	latestSemester,
 	OSLO_TIME_ZONE,
 	osloDateTimeToEpoch,
 } from "../time";
@@ -55,7 +56,7 @@ export function nextSemester({ semester, year }: InsightSemester): InsightSemest
 }
 
 export function insightSemesters(now: number): InsightSemester[] {
-	const open = getEventSemester(now);
+	const open = latestSemester(now);
 	const semesters: InsightSemester[] = [];
 	let current = FIRST_INSIGHT_SEMESTER;
 	while (semesterOrder(current) <= semesterOrder(open)) {

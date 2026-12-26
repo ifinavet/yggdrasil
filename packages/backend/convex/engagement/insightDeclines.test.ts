@@ -11,6 +11,7 @@ import {
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
+import { MAX_DECLINES } from "./insight";
 
 const NOW = DECLINE_REASONS_FROM + 7 * DAY_MS;
 const NO_REASONS = { date: 0, price: 0, no_capacity: 0, other: 0 };
@@ -29,24 +30,27 @@ async function planSetup() {
 	const addOffer = (
 		applicationId: Id<"companyApplications">,
 		{ status = "declined", reason, at = NOW }: OfferInput = {},
+		copies = 1,
 	) =>
-		t.run((ctx) =>
-			ctx.db.insert("companyApplicationOffers", {
-				applicationId,
-				date: "2027-02-02",
-				productId,
-				maxStudents: 40,
-				linkToken: "t",
-				sentAt: at,
-				sentBy,
-				status,
-				...(status === "declined" ? { respondedAt: at } : {}),
-				...(reason ? { declineReason: reason } : {}),
-			}),
-		);
-	const readDeclines = async () =>
-		(await admin.query(api.engagement.insight.revenue, { now: NOW })).declines;
-	return { t, semesterId, addOffer, readDeclines };
+		t.run(async (ctx) => {
+			for (let copy = 0; copy < copies; copy += 1) {
+				await ctx.db.insert("companyApplicationOffers", {
+					applicationId,
+					date: "2027-02-02",
+					productId,
+					maxStudents: 40,
+					linkToken: "t",
+					sentAt: at,
+					sentBy,
+					status,
+					...(status === "declined" ? { respondedAt: at } : {}),
+					...(reason ? { declineReason: reason } : {}),
+				});
+			}
+		});
+	const readRevenue = () => admin.query(api.engagement.insight.revenue, { now: NOW });
+	const readDeclines = async () => (await readRevenue()).declines.semesters;
+	return { t, semesterId, addOffer, readDeclines, readRevenue };
 }
 
 describe("decline reasons per semester", () => {
@@ -109,23 +113,41 @@ describe("decline reasons per semester", () => {
 		});
 	});
 
-	it.each([500, 501])(
-		"keeps an older semester when one company has %i newer declines",
-		async (newer) => {
-			const { t, semesterId, addOffer, readDeclines } = await planSetup();
+	it.each([
+		{ newer: 500, codes: ["H26", "V27"], complete: true },
+		{ newer: 501, codes: ["H26", "V27"], complete: true },
+		{ newer: MAX_DECLINES - 1, codes: ["H26", "V27"], complete: true },
+		{ newer: MAX_DECLINES, codes: ["V27"], complete: false },
+	])(
+		"keeps an older semester behind $newer newer declines, or says it is incomplete",
+		async ({ newer, codes, complete }) => {
+			const { t, semesterId, addOffer, readRevenue } = await planSetup();
 			const autumnId = await insertSemester(t, { year: 2026, term: "autumn" });
 			const older = await insertApplication(t, autumnId, { orgNumber: "900000001" });
-			await addOffer(older, { reason: "date", at: NOW - DAY_MS });
 			const busy = await insertApplication(t, semesterId, { orgNumber: "900000002" });
-			for (let index = 1; index < newer; index += 1) await addOffer(busy, { reason: "price" });
-			await addOffer(busy, { reason: "other", at: NOW + 1 });
-			const declines = await readDeclines();
-			expect(declines.map(({ code, reasons }) => ({ code, reasons }))).toEqual([
-				{ code: "H26", reasons: { ...NO_REASONS, date: 1 } },
-				{ code: "V27", reasons: { ...NO_REASONS, other: 1 } },
-			]);
+			await addOffer(older, { reason: "date", at: NOW - DAY_MS });
+			await addOffer(busy, { reason: "price" }, newer);
+			const { declines } = await readRevenue();
+			expect(declines.semesters.map(({ code }) => code)).toEqual(codes);
+			expect(declines.semesters.at(-1)?.reasons).toEqual({ ...NO_REASONS, price: 1 });
+			expect(declines.complete).toBe(complete);
 		},
 	);
+
+	it("keeps a reason given before many declines without one", async () => {
+		const { t, semesterId, addOffer, readDeclines } = await planSetup();
+		const applicationId = await insertApplication(t, semesterId);
+		await addOffer(applicationId, { reason: "price", at: NOW - DAY_MS });
+		await addOffer(applicationId, {}, 30);
+		expect(sumDeclines(await readDeclines()).reasons).toEqual({ ...NO_REASONS, price: 1 });
+	});
+
+	it("counts declines for a semester later than the next one", async () => {
+		const { t, addOffer, readDeclines } = await planSetup();
+		const autumnId = await insertSemester(t, { year: 2027, term: "autumn" });
+		await addOffer(await insertApplication(t, autumnId), { reason: "date" });
+		expect((await readDeclines()).map(({ code }) => code)).toEqual(["H27"]);
+	});
 
 	it("reports nothing for a semester where no offer was declined", async () => {
 		const { t, semesterId, addOffer, readDeclines } = await planSetup();

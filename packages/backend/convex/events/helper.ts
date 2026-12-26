@@ -124,6 +124,21 @@ export async function assertCanRegister(ctx: MutationCtx, user: Doc<"users">) {
 	}
 }
 
+export function hasStarted(event: Pick<Doc<"events">, "eventStart">) {
+	return Date.now() >= event.eventStart;
+}
+
+export function assertTakesRegistrations(event: Doc<"events">) {
+	if (!event.published) {
+		throw new ConvexError("Arrangementet er ikke publisert, så du kan ikke melde deg på.");
+	}
+	if (event.externalEvent) {
+		throw new ConvexError(
+			"Påmeldingen til dette arrangementet skjer utenfor Navet, så du kan ikke melde deg på her.",
+		);
+	}
+}
+
 export async function isEventOrganizerOrAdmin(
 	ctx: QueryCtx | MutationCtx,
 	eventId: Id<"events">,

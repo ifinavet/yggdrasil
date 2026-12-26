@@ -32,12 +32,12 @@ export default function Unregister({
 	const undoableDelete = useUndoableDelete();
 	const onUnregister = () =>
 		undoableDelete("Du er meldt av arrangementet", () => unregister({ id: registrationId }))
-			.then(({ deletedRegistration, event, person }) =>
+			.then((removed) =>
 				posthog.capture("midgard-student_unregister", {
 					unregistration_type: "Regular unregistration",
-					deletedRegistration,
-					event,
-					person,
+					eventId: removed.eventId,
+					registrationId: removed.registrationId,
+					status: removed.status,
 				}),
 			)
 			.catch(() => {

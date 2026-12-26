@@ -2,12 +2,14 @@
 
 import type { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
-import { humanReadableDateTime } from "@workspace/shared/time";
+import { humanReadableDateTime, MINUTE_MS } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { type Preloaded, usePreloadedQuery } from "convex/react";
 import { CalendarDays, Globe, IdCard, MapPin, Users, Utensils } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useHasPassed } from "@/hooks/use-has-passed";
 import { countdownLabel, spotsLabel } from "@/utils/event-availability";
+import { registrationClosedLabel } from "@/utils/registration-closed";
 import QRCode from "./registration/qr-code";
 import RegistrationButton from "./registration/registration-button";
 import type { EventRegistrationSummary } from "./registration/registration-summary";
@@ -93,6 +95,8 @@ export function EventActionButton({
 	registrationSummary: EventRegistrationSummary;
 }>) {
 	const hasMounted = useHasMounted();
+	const hasStarted = useHasPassed(event.eventStart);
+	const editingClosed = useHasPassed(event.eventStart + 30 * MINUTE_MS);
 	const availableSpots = Math.max(
 		0,
 		event.participationLimit - registrationSummary.registeredCount,
@@ -112,6 +116,23 @@ export function EventActionButton({
 		);
 	}
 
+	const closedLabel = registrationClosedLabel(
+		event,
+		registrationSummary.ownRegistration?.status,
+		hasStarted,
+	);
+	if (closedLabel) {
+		return (
+			<Button
+				type="button"
+				disabled
+				className="min-h-fit w-3/4 rounded-xl bg-zinc-500 text-lg text-balance whitespace-normal text-primary-foreground disabled:opacity-100 sm:py-6 md:py-8 dark:bg-zinc-700"
+			>
+				{closedLabel}
+			</Button>
+		);
+	}
+
 	if (hasMounted && event.registrationOpens > Date.now()) {
 		return (
 			<Button
@@ -123,14 +144,12 @@ export function EventActionButton({
 		);
 	}
 
-	const HALF_HOUR = 30 * 60 * 1000;
-	const disabledButtons = hasMounted && Date.now() - event.eventStart >= HALF_HOUR;
-
 	return (
 		<RegistrationButton
 			registrationSummary={registrationSummary}
 			availableSpots={availableSpots}
-			disabled={disabledButtons}
+			canUnregister={!hasStarted}
+			editingClosed={editingClosed}
 			event={event}
 		/>
 	);

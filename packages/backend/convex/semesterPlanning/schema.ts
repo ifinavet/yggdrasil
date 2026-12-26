@@ -230,11 +230,7 @@ export const semesterPlanningSchema = {
 	})
 		.index("by_linkToken", ["linkToken"])
 		.index("by_applicationId", ["applicationId"])
-		.index("by_applicationId_and_status_and_respondedAt", [
-			"applicationId",
-			"status",
-			"respondedAt",
-		]),
+		.index("by_status_and_respondedAt", ["status", "respondedAt"]),
 
 	companyApplicationActivity: defineTable({
 		applicationId: v.id("companyApplications"),

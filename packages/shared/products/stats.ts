@@ -15,6 +15,7 @@ export type Sale = SemesterRef & {
 	revenueOre: number;
 	guessed: boolean;
 	soldAt: number;
+	listingType?: string;
 };
 
 export const STATS_WINDOW_SIZE = 10;
@@ -73,6 +74,7 @@ export type SoldListing = SemesterRef & {
 	excluded: boolean;
 	soldAt: number;
 	guessed: boolean;
+	listingType?: string;
 };
 
 type ListingProduct = {
@@ -107,6 +109,7 @@ export function datedListingSales(
 					tierTotalOre(product.volumeTiers, sold + 1) - tierTotalOre(product.volumeTiers, sold),
 				guessed: listing.guessed,
 				soldAt: listing.soldAt,
+				listingType: listing.listingType,
 			};
 		});
 }
@@ -117,7 +120,7 @@ export function jobListingSales(listings: readonly SoldListing[], product: Listi
 		const key = `${sale.companyId}:${semesterKey(sale)}`;
 		const total = byCompanyAndSemester.get(key);
 		if (!total) {
-			byCompanyAndSemester.set(key, sale);
+			byCompanyAndSemester.set(key, { ...sale, listingType: undefined });
 			continue;
 		}
 		total.quantity += 1;

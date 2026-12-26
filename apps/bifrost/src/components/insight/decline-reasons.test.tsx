@@ -16,8 +16,8 @@ const autumn: SemesterDeclines = {
 	beforeReasons: 3,
 };
 
-function render(scope: SemesterScope) {
-	const { title, body, table } = declineBreakdown([autumn, spring], scope);
+function render(scope: SemesterScope, complete = true) {
+	const { title, body, table } = declineBreakdown({ semesters: [autumn, spring], complete }, scope);
 	return {
 		title,
 		body: renderToStaticMarkup(body),
@@ -59,4 +59,13 @@ describe("declineBreakdown", () => {
 		expect(body).toContain("Vi har ikke registrert at noen takket nei.");
 		expect(table).toBe("");
 	});
+
+	it.each(["all", { semester: "høst", year: 2025 }] as const)(
+		"warns that older declines may be missing only when the history is incomplete",
+		(scope) => {
+			const warning = "eldre semestre kan mangle noen";
+			expect(render(scope, false).body).toContain(warning);
+			expect(render(scope).body).not.toContain(warning);
+		},
+	);
 });

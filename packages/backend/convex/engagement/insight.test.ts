@@ -817,6 +817,95 @@ describe("insight queries", () => {
 	});
 });
 
+describe("insight booked revenue", () => {
+	it("names the type of every sold listing and leaves it out for events", async () => {
+		const { t, companyId, admin } = await world();
+		const productId = await getProductId(t, "jobListing");
+		const eventProductId = await getProductId(t, "regularEvent");
+		await insertEvent(t, companyId, {
+			eventStart: START,
+			product: { productId: eventProductId, name: "Bedpres", unitPriceOre: 1_000_000 },
+		});
+		await t.run(async (ctx) => {
+			for (const type of ["Fulltid", "Internship"]) {
+				await ctx.db.insert("jobListings", {
+					title: type,
+					teaser: type,
+					description: type,
+					applicationUrl: "",
+					type,
+					company: companyId,
+					published: true,
+					publishedAt: START,
+					deadline: NOW,
+					product: { productId, name: "Stillingsannonse" },
+				});
+			}
+		});
+		const { rows } = await admin.query(api.engagement.insight.revenue, { now: NOW });
+		const typesOf = (kind: string) =>
+			rows.filter((row) => row.kind === kind).map((row) => row.listingType);
+		expect(typesOf("listing").sort()).toEqual(["Fulltid", "Internship"]);
+		expect(typesOf("event")).toEqual([null]);
+	});
+
+	async function plannedSpring() {
+		const { t, companyId, admin } = await world();
+		const semesterId = await insertSemester(t);
+		const productId = await getProductId(t, "regularEvent");
+		const price = await t.run(async (ctx) => (await ctx.db.get(productId))?.unitPriceOre ?? 0);
+		const product = { productId, name: "Bedpres", unitPriceOre: 1_000_000 };
+		const insertBooked = async (eventStart: string, published: boolean) => {
+			const eventId = await insertEvent(t, companyId, {
+				eventStart: at(eventStart),
+				published,
+				product,
+			});
+			await insertApplication(t, semesterId, {
+				status: "confirmed",
+				assignedDate: eventStart.slice(0, 10),
+				eventId,
+			});
+		};
+		await insertBooked("2027-02-02T16:00:00Z", true);
+		await insertBooked("2027-03-02T16:00:00Z", false);
+		await insertEvent(t, companyId, { eventStart: at("2027-03-09T16:00:00Z"), product });
+		await insertApplication(t, semesterId, { status: "confirmed", assignedDate: "2027-03-16" });
+		await insertApplication(t, semesterId, { status: "applied" });
+		await insertApplication(t, semesterId, { status: "withdrawn" });
+		const revenue = (now: string) => admin.query(api.engagement.insight.revenue, { now: at(now) });
+		return { revenue, price };
+	}
+
+	it("counts each booked event once, whether or not it is published or applied for", async () => {
+		const { revenue, price } = await plannedSpring();
+		expect((await revenue("2026-12-26T10:00:00Z")).budget).toMatchObject({
+			target: { semester: "vår", year: 2027 },
+			applications: 4,
+			waiting: 1,
+			confirmedEvents: 4,
+			bookedOre: 3_000_000 + price,
+		});
+	});
+
+	it("keeps spring as the next semester until it starts", async () => {
+		const { revenue, price } = await plannedSpring();
+		const { budget } = await revenue("2027-01-10T10:00:00Z");
+		expect(budget.target).toEqual({ semester: "vår", year: 2027 });
+		expect(budget.bookedOre).toBe(3_000_000 + price);
+	});
+
+	it("moves an event from booked to sold once it is held", async () => {
+		const { revenue, price } = await plannedSpring();
+		const { openBudget, rows } = await revenue("2027-02-10T10:00:00Z");
+		expect(openBudget).toMatchObject({
+			target: { semester: "vår", year: 2027 },
+			bookedOre: 2_000_000 + price,
+		});
+		expect(rows.filter((row) => row.code === "V27").map((row) => row.ore)).toEqual([1_000_000]);
+	});
+});
+
 describe("insight feedback order", () => {
 	it("lists semesters oldest first", async () => {
 		const { t, admin, eventId } = await world();

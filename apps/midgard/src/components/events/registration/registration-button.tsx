@@ -17,12 +17,14 @@ import type { EventRegistrationSummary } from "./registration-summary";
 export default function RegistrationButton({
 	registrationSummary,
 	availableSpots,
-	disabled,
+	canUnregister,
+	editingClosed,
 	event,
 }: Readonly<{
 	registrationSummary: EventRegistrationSummary;
 	availableSpots: number;
-	disabled: boolean;
+	canUnregister: boolean;
+	editingClosed: boolean;
 	event: Doc<"events">;
 }>) {
 	const path = usePathname();
@@ -75,7 +77,6 @@ export default function RegistrationButton({
 			<RegisterForm
 				event={event}
 				className={`w-3/4 rounded-xl bg-emerald-600 px-6 py-8 text-center text-lg font-semibold text-balance whitespace-normal text-primary-foreground hover:cursor-pointer hover:bg-emerald-700 md:w-1/2`}
-				disabled={disabled}
 				waitlist={availableSpots <= 0 || registrationSummary.waitlistCount > 0}
 			/>
 		);
@@ -94,5 +95,12 @@ export default function RegistrationButton({
 		);
 	}
 
-	return <EditRegistration registration={ownRegistration} disabled={disabled} event={event} />;
+	return (
+		<EditRegistration
+			registration={ownRegistration}
+			canUnregister={canUnregister}
+			disabled={editingClosed}
+			event={event}
+		/>
+	);
 }

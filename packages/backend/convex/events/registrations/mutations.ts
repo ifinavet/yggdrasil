@@ -17,7 +17,9 @@ import { givePoints, reviseExpiredPoints, softDeletePoints } from "../../points/
 import { studentForUser } from "../../users/students/helper";
 import {
 	assertCanRegister,
+	assertTakesRegistrations,
 	countRegistrationsWithStatus,
+	hasStarted,
 	isEventOrganizerOrAdmin,
 	validateRegistrationTime,
 } from "../helper";
@@ -55,7 +57,7 @@ export const acceptPendingRegistration = mutation({
 			);
 		}
 
-		if (Date.now() >= event.eventStart) {
+		if (hasStarted(event)) {
 			throw new ConvexError("Arrangementet har allerede startet.");
 		}
 		await assertCanRegister(ctx, user);
@@ -221,6 +223,7 @@ export const register = mutation({
 
 		if (registrations.some((registration) => registration.userId === user._id)) return;
 
+		assertTakesRegistrations(event);
 		validateRegistrationTime(event);
 		await assertCanRegister(ctx, user);
 
@@ -303,6 +306,10 @@ export const unregister = mutation({
 			);
 		}
 
+		if (!isOrganizer && hasStarted(event)) {
+			throw new ConvexError("Arrangementet har startet, så du kan ikke melde deg av.");
+		}
+
 		const receipt = await softDelete(ctx, {
 			kind: "registration",
 			actor: currentUser._id,
@@ -312,9 +319,9 @@ export const unregister = mutation({
 
 		return {
 			...receipt,
-			deletedRegistration: registration,
-			event: event,
-			person: currentUser,
+			registrationId: registration._id,
+			eventId: registration.eventId,
+			status: registration.status,
 		};
 	},
 });
@@ -325,6 +332,8 @@ export const makeStatusPending = async (
 	event: Doc<"events">,
 	touched?: TouchedEvents,
 ) => {
+	if (hasStarted(event)) return;
+
 	const user = await ctx.db.get(registrationToMakePending.userId);
 	if (!user || user.deleted) {
 		throw new ConvexError(
