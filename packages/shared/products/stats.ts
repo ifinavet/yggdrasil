@@ -20,7 +20,6 @@ export type Sale = SemesterRef & {
 export const STATS_WINDOW_SIZE = 10;
 export const ROLLING_AVERAGE_SIZE = 4;
 export const LAPSED_AFTER_SEMESTERS = 2;
-export const RECENT_SEMESTERS = 4;
 
 export function semesterKey({ semester, year }: SemesterRef): string {
 	return `${year}-${EVENT_SEMESTERS.indexOf(semester)}`;
