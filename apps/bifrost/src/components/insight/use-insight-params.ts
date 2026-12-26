@@ -11,7 +11,7 @@ export const INSIGHT_TABS = [
 	{ key: "inntekter", label: "Inntekter" },
 ] as const;
 
-export type InsightTab = (typeof INSIGHT_TABS)[number]["key"];
+type InsightTab = (typeof INSIGHT_TABS)[number]["key"];
 
 export function parseTab(value: string | null): InsightTab {
 	return INSIGHT_TABS.find((tab) => tab.key === value)?.key ?? "oppmote";
@@ -21,18 +21,6 @@ export function useInsightParams() {
 	const search = useSearchParams();
 	const router = useRouter();
 	const pathname = usePathname();
-	const update = useCallback(
-		(changes: Record<string, string | null>) => {
-			const next = new URLSearchParams(search.toString());
-			for (const [key, value] of Object.entries(changes)) {
-				if (value === null || value === "") next.delete(key);
-				else next.set(key, value);
-			}
-			const query = next.toString();
-			router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-		},
-		[search, router, pathname],
-	);
 	const hrefWith = useCallback(
 		(changes: Record<string, string | null>) => {
 			const next = new URLSearchParams(search.toString());
@@ -44,6 +32,11 @@ export function useInsightParams() {
 			return query ? `${pathname}?${query}` : pathname;
 		},
 		[search, pathname],
+	);
+	const update = useCallback(
+		(changes: Record<string, string | null>) =>
+			router.replace(hrefWith(changes), { scroll: false }),
+		[router, hrefWith],
 	);
 	return { get: (key: string) => search.get(key), update, hrefWith };
 }

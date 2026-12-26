@@ -9,6 +9,13 @@ export async function getFeedbackFormOrThrow(ctx: QueryCtx, formId: Id<"feedback
 	return feedbackForm;
 }
 
+export async function getDefaultForm(ctx: QueryCtx) {
+	return await ctx.db
+		.query("feedbackForms")
+		.withIndex("by_isDefault", (index) => index.eq("isDefault", true))
+		.unique();
+}
+
 export async function getLatestPublishedVersion(ctx: QueryCtx, formId: Id<"feedbackForms">) {
 	return await ctx.db
 		.query("formVersions")
@@ -43,10 +50,7 @@ export async function insertFormVersion(
 }
 
 export async function markFormAsDefault(ctx: MutationCtx, formId: Id<"feedbackForms">) {
-	const previousDefaultForm = await ctx.db
-		.query("feedbackForms")
-		.withIndex("by_isDefault", (index) => index.eq("isDefault", true))
-		.unique();
+	const previousDefaultForm = await getDefaultForm(ctx);
 	if (previousDefaultForm) await ctx.db.patch(previousDefaultForm._id, { isDefault: false });
 	await ctx.db.patch(formId, { isDefault: true });
 }

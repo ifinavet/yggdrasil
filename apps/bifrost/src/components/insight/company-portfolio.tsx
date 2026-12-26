@@ -11,8 +11,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { MUTED_SERIES_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
 import { RowShell, Rows, Track } from "./bars";
-import { formatShare, niceCeiling } from "./format";
-import { DataTable, InsightPanel } from "./insight-panel";
+import { formatShare, niceCeiling, wholePercent } from "./format";
+import { InsightPanel, InsightTable } from "./insight-panel";
 import { TipMuted, useTip } from "./tooltip";
 import { useIsPhone } from "./use-insight-params";
 
@@ -160,7 +160,7 @@ export function CompanyMap({
 				{ name: "Snitt", color: MUTED_SERIES_COLOR, mark: "dashed" },
 			]}
 			table={
-				<DataTable
+				<InsightTable
 					head={[
 						{ label: "Bedrift" },
 						{ label: "Inntekt", right: true },
@@ -201,7 +201,7 @@ export function CompanyMap({
 								textAnchor="end"
 								className="fill-muted-foreground text-[11.5px]"
 							>
-								{Math.round(tick)} %
+								{wholePercent(tick)}
 							</text>
 						</g>
 					))}
@@ -296,7 +296,7 @@ export function RevenueByCompany({ stats }: Readonly<{ stats: readonly CompanySt
 		<InsightPanel
 			title="Inntekt per bedrift"
 			table={
-				<DataTable
+				<InsightTable
 					head={[
 						{ label: "Bedrift" },
 						{ label: "Inntekt", right: true },
@@ -346,7 +346,7 @@ export function CompanyTenure({ stats }: Readonly<{ stats: readonly CompanyStats
 		<InsightPanel
 			title="Semestre med arrangement per bedrift"
 			table={
-				<DataTable
+				<InsightTable
 					head={[
 						{ label: "Semestre" },
 						{ label: "Bedrifter", right: true },

@@ -3,7 +3,7 @@
 import type { SeasonFilter } from "@workspace/shared/insight";
 import type { EventSemester } from "@workspace/shared/time";
 import { useId, useState } from "react";
-import { DataTable, InsightPanel, type Legend } from "./insight-panel";
+import { InsightPanel, InsightTable, type Legend } from "./insight-panel";
 import { TipMuted, TipSwatch, useTip } from "./tooltip";
 import { useIsPhone } from "./use-insight-params";
 
@@ -14,14 +14,14 @@ export type TrendColumn = {
 	open: boolean;
 };
 
-export type TrendSeries = {
+type TrendSeries = {
 	key: string;
 	name: string;
 	color: string;
 	values: readonly (number | null)[];
 };
 
-export type TrendData = {
+type TrendData = {
 	columns: readonly TrendColumn[];
 	series: readonly TrendSeries[];
 	bases?: readonly (string | null)[];
@@ -414,7 +414,7 @@ export function TrendTable({
 				: [`${lastYearLabel}: ${value}`, ...data.series.map(() => ""), ...(hasBases ? [""] : [])],
 		);
 	}
-	return <DataTable head={head} rows={rows} />;
+	return <InsightTable head={head} rows={rows} />;
 }
 
 export function trendLegend(
@@ -459,7 +459,6 @@ export function TrendPanel({
 	controls,
 	alwaysShowControls,
 	lastYearLabel,
-	className,
 	...options
 }: TrendOptions & {
 	title: string;
@@ -468,7 +467,6 @@ export function TrendPanel({
 	controls?: React.ReactNode;
 	alwaysShowControls?: boolean;
 	lastYearLabel?: string;
-	className?: string;
 }) {
 	if (data.series.every((series) => series.values.every((value) => value === null))) return null;
 	return (
@@ -477,7 +475,6 @@ export function TrendPanel({
 			controls={controls}
 			alwaysShowControls={alwaysShowControls}
 			legend={trendLegend(data, { kind: options.kind, season: options.season, names: legend })}
-			className={className}
 			table={
 				<TrendTable
 					data={data}

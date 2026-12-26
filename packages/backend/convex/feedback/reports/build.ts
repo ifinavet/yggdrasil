@@ -7,16 +7,13 @@ import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { internalMutation, type MutationCtx, mutation } from "../../_generated/server";
 import { getRegistrantStatistics } from "../../events/registrations/statistics";
-import { reportReadyText } from "../../events/slack/messages";
+import { feedbackReportReadyMessage, reportReadyText } from "../../events/slack/messages";
 import { queueEventNotification } from "../../events/slack/state";
-import { bifrostOrigin } from "../../lib/origins";
 import { requireReportAccess } from "./access";
+import { reportForCampaign } from "./helpers";
 
 export async function prepareReport(ctx: MutationCtx, campaignId: Id<"feedbackCampaigns">) {
-	const existing = await ctx.db
-		.query("feedbackReports")
-		.withIndex("by_campaignId", (index) => index.eq("campaignId", campaignId))
-		.unique();
+	const existing = await reportForCampaign(ctx, campaignId);
 	if (existing) return existing._id;
 	const campaign = await ctx.db.get(campaignId);
 	if (campaign?.status !== "closed" || !campaign.formVersionId || campaign.retainedAt !== undefined)
@@ -91,19 +88,14 @@ async function notifyReportReady(
 	);
 	if (totalResponses > 0) {
 		const event = await ctx.db.get(report.eventId);
-		const origin = bifrostOrigin();
-		const title = report.eventTitle
-			.replaceAll("&", "&amp;")
-			.replaceAll("<", "&lt;")
-			.replaceAll(">", "&gt;");
 		await ctx.scheduler.runAfter(0, internal.iam.notifications.sendMessage, {
 			channel: SYSTEM_ALERTS_CHANNEL,
 			clientMsgId: `feedback-report-${report._id}`,
-			text: [
-				"📊 *Feedbackrapporten er klar til gjennomgang*",
-				`*Arrangement:* ${title}`,
-				`<${origin}/events/${event?.slug ?? report.eventId}/report|Åpne rapporten>`,
-			].join("\n"),
+			text: feedbackReportReadyMessage({
+				_id: report.eventId,
+				slug: event?.slug,
+				title: report.eventTitle,
+			}),
 		});
 	}
 }

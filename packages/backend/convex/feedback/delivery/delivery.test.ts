@@ -17,8 +17,9 @@ import {
 } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
 import { hashLinkToken } from "../../lib/tokens";
+import { trackedEmail } from "../../lib/trackedEmail";
 import { syncFeedbackCampaign } from "./campaigns";
-import { cancelInvitationEmails, feedbackResend } from "./messages";
+import { cancelInvitationEmails } from "./messages";
 
 const campaigns = internal.feedback.delivery.campaigns;
 const messages = internal.feedback.delivery.messages;
@@ -350,11 +351,11 @@ describe("feedback delivery", () => {
 		const { t, args } = await fixture();
 		vi.stubEnv("APP_ENV", "test");
 		vi.stubEnv("CONVEX_CLOUD_URL", "https://example.convex.cloud");
-		feedbackResend.config.apiKey = "re_test";
+		trackedEmail.config.apiKey = "re_test";
 		await t.action(send, args);
 		const deliveries = await t.run((ctx) => ctx.db.query("feedbackDeliveries").collect());
 		const emailId = deliveries[0]?.emailId as EmailId;
-		const email = await t.run((ctx) => feedbackResend.get(ctx, emailId));
+		const email = await t.run((ctx) => trackedEmail.get(ctx, emailId));
 		expect(email).toMatchObject({ status: "waiting" });
 		expect(email?.html).toContain(
 			`${HUGIN_URL}/feedback?utm_source=email&amp;utm_medium=email&amp;utm_campaign=feedback_reminder&amp;utm_content=round_0#token=`,
@@ -365,25 +366,37 @@ describe("feedback delivery", () => {
 		const lead = await insertUser(t, "lead@example.test");
 		await insertOrganizer(t, eventId, lead._id);
 		vi.stubEnv("APP_ENV", "test");
-		feedbackResend.config.apiKey = "re_test";
-		const sendEmail = vi.spyOn(feedbackResend, "sendEmail");
+		trackedEmail.config.apiKey = "re_test";
+		const sendEmail = vi.spyOn(trackedEmail, "sendEmail");
 		await t.action(send, args);
 		const [, options] = sendEmail.mock.calls[0] as unknown as [unknown, SendEmailOptions];
 		expect(options.bcc).toBeUndefined();
 		vi.restoreAllMocks();
 	});
+	it("identifies each automatic email by its invite and round", async () => {
+		const { t, email, inviteId } = await fixture();
+		expect(await t.mutation(messages.enqueueEmail, email)).toBe(`local:feedback:${inviteId}:0`);
+		vi.setSystemTime(feedbackRoundAt(opensAt, 3));
+		vi.stubEnv("APP_ENV", "test");
+		trackedEmail.config.apiKey = "re_test";
+		const sendEmail = vi.spyOn(trackedEmail, "sendEmail");
+		await t.mutation(messages.enqueueEmail, { ...email, round: 3 });
+		const [, options] = sendEmail.mock.calls[0] as unknown as [unknown, SendEmailOptions];
+		expect(options.idempotencyKey).toBe(`feedback:${inviteId}:3`);
+		vi.restoreAllMocks();
+	});
 	it("queues through the real Resend component atomically and cancels waiting mail", async () => {
 		const { t, email, inviteId, campaignId } = await fixture();
 		vi.stubEnv("APP_ENV", "test");
-		feedbackResend.config.apiKey = "re_test";
+		trackedEmail.config.apiKey = "re_test";
 		const id = (await t.mutation(messages.enqueueEmail, email)) as EmailId;
-		expect(await t.run((ctx) => feedbackResend.status(ctx, id))).toMatchObject({
+		expect(await t.run((ctx) => trackedEmail.status(ctx, id))).toMatchObject({
 			status: "waiting",
 		});
 		expect(await t.run((ctx) => ctx.db.query("feedbackLocalEmails").collect())).toEqual([]);
 		expect(await t.mutation(messages.enqueueEmail, email)).toBe(id);
 		await t.mutation(messages.cancelCampaignEmails, { campaignId, cursor: null });
-		expect(await t.run((ctx) => feedbackResend.status(ctx, id))).toMatchObject({
+		expect(await t.run((ctx) => trackedEmail.status(ctx, id))).toMatchObject({
 			status: "cancelled",
 		});
 		await t.run((ctx) => cancelInvitationEmails(ctx, inviteId));
@@ -833,7 +846,7 @@ describe("feedback email webhook", () => {
 	it("verifies signatures through the real HTTP route", async () => {
 		const { t } = await fixture();
 		const secret = "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw";
-		feedbackResend.config.webhookSecret = secret;
+		trackedEmail.config.webhookSecret = secret;
 		const event = await eventCallback("email.sent", "unrelated-email");
 		const body = JSON.stringify(event.event);
 		const headers = {
@@ -846,7 +859,7 @@ describe("feedback email webhook", () => {
 		expect(
 			(await t.fetch("/resend-webhook", { method: "POST", body: `${body} `, headers })).status,
 		).toBe(400);
-		feedbackResend.config.webhookSecret = "";
+		trackedEmail.config.webhookSecret = "";
 		await expect(t.fetch("/resend-webhook", { method: "POST", body, headers })).rejects.toThrow(
 			"Webhook secret",
 		);

@@ -12,7 +12,7 @@ import {
 import type { CSSProperties, ReactNode } from "react";
 import { INSIGHT_ACCENT_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
 import { formatShare } from "./format";
-import { DataTable, InsightPanel, type Legend } from "./insight-panel";
+import { InsightPanel, InsightTable, type Legend } from "./insight-panel";
 import { TipMuted, TipSwatch, useTip } from "./tooltip";
 import { useIsPhone } from "./use-insight-params";
 
@@ -92,7 +92,7 @@ export function Rows({ children }: Readonly<{ children: ReactNode }>) {
 	);
 }
 
-export function BarRows({
+function BarRows({
 	rows,
 	average,
 	max = 1,
@@ -163,7 +163,7 @@ export function BarTable({
 }>) {
 	const hasSeats = rows.some((row) => row.seats !== null);
 	return (
-		<DataTable
+		<InsightTable
 			head={[
 				{ label: title },
 				{ label: valueLabel, right: true },
@@ -286,7 +286,7 @@ export function ReminderRows({ rows }: Readonly<{ rows: readonly BarRow[] }>) {
 
 export function ReminderTable({ rows }: Readonly<{ rows: readonly BarRow[] }>) {
 	return (
-		<DataTable
+		<InsightTable
 			head={[
 				{ label: "Påminnelse" },
 				{ label: "Møtte opp", right: true },
