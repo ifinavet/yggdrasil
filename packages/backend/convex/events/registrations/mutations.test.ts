@@ -6,7 +6,6 @@ import {
 	emailsWithStatus,
 	getRegistrationStatus,
 	givePointsTo,
-	grantRole,
 	HOUR_IN_MS,
 	insertEvent,
 	insertOrganizer,
@@ -1096,46 +1095,5 @@ describe("attendance history", () => {
 		);
 
 		expect(await attendanceLogFor(t, registrationId)).toHaveLength(0);
-	});
-});
-
-describe("attendanceHistory", () => {
-	const history = api.engagement.queries.attendanceHistory;
-
-	it("lists an event's marks oldest first for internal users", async () => {
-		const { t, companyId } = await setup();
-		const eventId = await insertEvent(t, companyId);
-		const attendee = await insertUser(t, "deltaker@example.com");
-		const registrationId = await insertRegistration(t, eventId, attendee._id, "registered");
-		const otherEvent = await insertEvent(t, companyId);
-		const otherRegistration = await insertRegistration(t, otherEvent, attendee._id, "registered");
-		const intern = await insertUser(t, "intern@example.com");
-		await grantRole(t, intern._id, "internal");
-		await t.run(async (ctx) => {
-			const row = (registration: Id<"registrations">, event: Id<"events">, at: number) =>
-				ctx.db.insert("attendanceLog", {
-					eventId: event,
-					registrationId: registration,
-					userId: attendee._id,
-					toStatus: "confirmed",
-					at,
-				});
-			await row(registrationId, eventId, 20);
-			await row(registrationId, eventId, 10);
-			await row(otherRegistration, otherEvent, 5);
-		});
-
-		const entries = await asUser(t, intern).query(history, { eventId });
-
-		expect(entries.map(({ at }) => at)).toEqual([10, 20]);
-	});
-
-	it("refuses a plain student and an anonymous caller", async () => {
-		const { t, companyId } = await setup();
-		const eventId = await insertEvent(t, companyId);
-		const student = await insertUser(t, "student@example.com");
-
-		await expect(asUser(t, student).query(history, { eventId })).rejects.toThrow();
-		await expect(t.query(history, { eventId })).rejects.toThrow();
 	});
 });

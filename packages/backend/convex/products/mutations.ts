@@ -10,8 +10,8 @@ import {
 	recordChange,
 	requireUniqueName,
 } from "./helpers";
-import { seedAndBackfillProducts } from "./migrations";
 import { productFields } from "./schema";
+import { seedProductsIfEmpty } from "./seed";
 
 const clearedOptionalFields = {
 	unitPriceOre: undefined,
@@ -112,6 +112,6 @@ export const setup = mutation({
 	args: {},
 	handler: async (ctx) => {
 		await requireRole(ctx, adminRoles);
-		return await seedAndBackfillProducts(ctx);
+		return await seedProductsIfEmpty(ctx);
 	},
 });

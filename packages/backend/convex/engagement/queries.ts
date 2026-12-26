@@ -112,19 +112,6 @@ async function attachAlertActivity(
 	};
 }
 
-const ATTENDANCE_HISTORY_LIMIT = 1000;
-
-export const attendanceHistory = query({
-	args: { eventId: v.id("events") },
-	handler: async (ctx, { eventId }) => {
-		await requireRole(ctx, internalRoles);
-		return await ctx.db
-			.query("attendanceLog")
-			.withIndex("by_eventId_and_at", (q) => q.eq("eventId", eventId))
-			.take(ATTENDANCE_HISTORY_LIMIT);
-	},
-});
-
 export const unregisterLog = query({
 	args: { eventId: v.id("events") },
 	handler: async (ctx, { eventId }) => {
@@ -357,9 +344,4 @@ export async function studentDirectory(ctx: QueryCtx, now: number) {
 		population: addStudyYear(active, now),
 		findStudents: studentLookup(ctx, now, active),
 	};
-}
-
-export async function logStartedAt(ctx: QueryCtx) {
-	const first = await ctx.db.query("registrationLog").first();
-	return first?._creationTime ?? null;
 }
