@@ -2,6 +2,8 @@ import { JOB_TYPES, STUDY_PROGRAMS } from "@workspace/shared/constants";
 import { defaultFeedbackFields } from "@workspace/shared/feedback";
 import { addResponseToReport, createReportQuestions } from "@workspace/shared/feedback/report";
 import {
+	countAccepted,
+	countApplicants,
 	FIRST_INSIGHT_SEMESTER,
 	FIRST_INSIGHT_START,
 	INVOICES_FROM,
@@ -229,6 +231,7 @@ export const seedLocalEngagement = internalAction({
 		await ctx.runMutation(internal.engagement.localSeed.insertNextSemesterPlan, { now });
 		await ctx.runMutation(internal.engagement.localSeed.insertSalesAndPrikker, { now });
 		await ctx.runMutation(internal.engagement.localSeed.insertAnsweredOffers, { now });
+		await ctx.runMutation(internal.engagement.localSeed.insertAdmissionCounts, { now });
 		await refreshSeededStats(ctx, now);
 		const alerts: number = await ctx.runMutation(internal.engagement.alerts.detectAlerts, {});
 		return { events, alerts };
@@ -530,6 +533,50 @@ async function insertSeedDates(ctx: MutationCtx, semester: InsightSemester) {
 	}
 	return semesterId;
 }
+
+export const insertAdmissionCounts = internalMutation({
+	args: { now: v.number() },
+	handler: async (ctx, { now }) => {
+		requireLocal();
+		const open = latestSemester(now);
+		const seeded = [
+			{ semester: "høst", year: open.year - 1, scale: 1 },
+			{ semester: "vår", year: open.year, scale: 0.5 },
+			{ semester: "høst", year: open.year, scale: 1.4 },
+		] as const;
+		for (const { semester, year, scale } of seeded) {
+			const applicationEndAt = eventSemesterRange(semester, year).start + 30 * DAY_MS;
+			if (applicationEndAt > now) continue;
+			const labels = (counts: readonly (readonly [string, number])[]) =>
+				countApplicants(
+					counts.flatMap(([label, count]) =>
+						Array.from({ length: Math.round(count * scale) }, () => label),
+					),
+				);
+			await ctx.db.insert("admissionCounts", {
+				applicationEndAt,
+				applications: Math.round(40 * scale),
+				accepted: countAccepted(Math.round(40 * scale), Math.round(12 * scale)),
+				cohorts: labels([
+					["Bachelor 1. år", 20],
+					["Bachelor 2. år", 10],
+					["Master 1. år", 10],
+				]),
+				programs: labels([
+					["Informatikk: programmering og systemarkitektur", 18],
+					["Informatikk: design, bruk, interaksjon", 14],
+					["Informatikk: robotikk og intelligente systemer", 8],
+				]),
+				groups: labels([
+					["Bedrift", 14],
+					["Arrangement", 12],
+					["Web", 8],
+					["Usikker ennå", 6],
+				]),
+			});
+		}
+	},
+});
 
 export const insertAnsweredOffers = internalMutation({
 	args: { now: v.number() },
