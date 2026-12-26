@@ -32,8 +32,8 @@ import {
 } from "@/components/common/chart-colors";
 import { CompanyMap, CompanyTenure, OutboundTargets, RevenueByCompany } from "./company-portfolio";
 import { FilterSelect } from "./filter-select";
-import { formatRating, formatShare, niceCeiling } from "./format";
-import { trendColumns, useInsight } from "./insight-context";
+import { formatRating, formatShare, niceCeiling, wholePercent } from "./format";
+import { scopeCode, trendColumns, useInsight } from "./insight-context";
 import { InsightPanel, type Legend } from "./insight-panel";
 import { useSeasonFilter } from "./season-filter";
 import { TipMuted, useTip } from "./tooltip";
@@ -66,20 +66,18 @@ function SortHeader({
 	ascending,
 	onSort,
 	right = false,
-	hideOnPhone = false,
 }: Readonly<{
 	label: string;
 	active: boolean;
 	ascending: boolean;
 	onSort: () => void;
 	right?: boolean;
-	hideOnPhone?: boolean;
 }>) {
 	const direction = ascending ? "ascending" : "descending";
 	const arrow = ascending ? " ↑" : " ↓";
 	return (
 		<th
-			className={`border-b px-3 py-2 font-normal whitespace-nowrap ${right ? "text-right" : ""} ${hideOnPhone ? "max-md:hidden" : ""}`}
+			className={`border-b px-3 py-2 font-normal whitespace-nowrap ${right ? "text-right" : ""}`}
 			aria-sort={active ? direction : "none"}
 		>
 			<button
@@ -158,7 +156,7 @@ function Sparkline({
 								{code}:{" "}
 								{values[index] === null
 									? "ingen arrangement"
-									: `${Math.round(values[index] as number)} %`}
+									: wholePercent(values[index] as number)}
 							</div>
 						))}
 					</div>,
@@ -194,7 +192,7 @@ function Sparkline({
 					/>
 				))}
 			</svg>
-			{last !== undefined && <span className="w-10 text-right">{Math.round(last)} %</span>}
+			{last !== undefined && <span className="w-10 text-right">{wholePercent(last)}</span>}
 		</span>
 	);
 }
@@ -304,8 +302,7 @@ export function CompaniesTab({
 	const seasonFilter = useSeasonFilter();
 	const columns = trendColumns(semesters);
 	const codes = columns.map((column) => column.code);
-	const scopeCode = scope === "all" ? null : semesterCode(scope);
-	const selectedCode = scopeCode;
+	const selectedCode = scopeCode(scope);
 
 	const companyCounts = (own: InsightEvent[]) => {
 		const kinds = new Map<string, number>();
@@ -416,7 +413,7 @@ export function CompaniesTab({
 		10,
 	);
 
-	const stats = collectCompanyStats(data.companies, events, scopeCode);
+	const stats = collectCompanyStats(data.companies, events, selectedCode);
 	const targets = collectOutboundTargets(
 		collectCompanyStats(data.companies, events, null),
 		new Set(semesters.slice(-2).map(semesterCode)),
@@ -536,7 +533,7 @@ export function CompaniesTab({
 						}}
 						min={Math.min(60, Math.floor(Math.min(...shown) / 10) * 10)}
 						max={niceCeiling(Math.max(140, ...shown), 10)}
-						format={(value) => `${Math.round(value)} %`}
+						format={wholePercent}
 						season="all"
 						height={180}
 					/>
@@ -646,7 +643,7 @@ export function CompaniesTab({
 					data={comebackTrend}
 					min={0}
 					max={100}
-					format={(value) => `${Math.round(value)} %`}
+					format={wholePercent}
 					selectedCode={selectedCode}
 					season={season}
 					half

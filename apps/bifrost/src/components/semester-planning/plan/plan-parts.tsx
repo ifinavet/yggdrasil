@@ -64,6 +64,21 @@ export function Person({ name, small = false }: Readonly<{ name: string; small?:
 	);
 }
 
+export function PlanTeam({
+	team,
+}: Readonly<{ team: Pick<PlanRow, "responsibleName" | "helpers" | "orgResponsibleName"> }>) {
+	if (!team.responsibleName && !team.orgResponsibleName && team.helpers.length === 0) return null;
+	return (
+		<div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 border-t pt-2.5">
+			{team.responsibleName && <Person name={team.responsibleName} small />}
+			{team.helpers.map((helper) => (
+				<Person key={helper.userId} name={helper.name} small />
+			))}
+			{team.orgResponsibleName && <Person name={team.orgResponsibleName} small />}
+		</div>
+	);
+}
+
 /** Where a plan row leads: the application for editors, else the event once it exists. */
 function rowHref(row: PlanRow, linkApplication: boolean) {
 	if (linkApplication) return `/semesterplan/soknad/${row._id}`;

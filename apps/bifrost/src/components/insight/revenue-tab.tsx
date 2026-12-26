@@ -20,8 +20,8 @@ import {
 } from "@/components/common/chart-colors";
 import { type Breakdown, Breakdowns, RowShell, Rows } from "./bars";
 import { niceCeiling } from "./format";
-import { trendColumns, useInsight } from "./insight-context";
-import { DataTable, type Legend } from "./insight-panel";
+import { scopeCode, trendColumns, useInsight } from "./insight-context";
+import { InsightTable, type Legend } from "./insight-panel";
 import { useSeasonFilter } from "./season-filter";
 import { TipMuted, useTip } from "./tooltip";
 import { TrendPanel } from "./trend-chart";
@@ -261,7 +261,7 @@ function productChangeBreakdown(
 			</Rows>
 		),
 		table: (
-			<DataTable
+			<InsightTable
 				head={[{ label: "Produkt" }, { label: "Endring", right: true }, { label: "Solgt" }]}
 				rows={[
 					...changeRows.map((row) => [
@@ -295,7 +295,7 @@ function buildInvoicedBreakdown(
 		],
 		body: <Invoiced invoiced={invoiced} />,
 		table: (
-			<DataTable
+			<InsightTable
 				head={[
 					{ label: "Status" },
 					{ label: "Fakturaer", right: true },
@@ -341,7 +341,7 @@ function buildBudgetBreakdown(budget: RevenueData["budget"]): Breakdown | null {
 			</Link>
 		),
 		table: (
-			<DataTable
+			<InsightTable
 				head={[{ label: "Grunnlag" }, { label: "Verdi", right: true }]}
 				rows={[
 					["Bekreftet", formatNokFromOre(budget.confirmedOre)],
@@ -438,7 +438,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 				max={niceCeiling(Math.max(1, ...totals, trend.lastYear?.value ?? 0) * 1.15, 50_000)}
 				format={(value) => `${formatCount(value)} kr`}
 				tickFormat={(value) => (value === 0 ? "0" : `${formatCount(value / 1000)} 000`)}
-				selectedCode={scope === "all" ? null : semesterCode(scope)}
+				selectedCode={scopeCode(scope)}
 				season={season}
 				height={220}
 				lastYearLabel="Samme dato i fjor"
@@ -466,7 +466,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 					)}
 					format={(value) => `${formatCount(value)} kr`}
 					tickFormat={(value) => (value === 0 ? "0" : `${formatCount(value / 1000)} 000`)}
-					selectedCode={scope === "all" ? null : semesterCode(scope)}
+					selectedCode={scopeCode(scope)}
 					season={season}
 					half
 					lastYearLabel="Samme dato i fjor"
@@ -477,7 +477,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 					data={listingTrend}
 					max={niceCeiling(Math.max(1, ...listings, lastYearListings) * 1.2, 4)}
 					format={formatCount}
-					selectedCode={scope === "all" ? null : semesterCode(scope)}
+					selectedCode={scopeCode(scope)}
 					season={season}
 					half
 					lastYearLabel="Samme dato i fjor"

@@ -27,6 +27,7 @@ import {
 	type ApplicationDetails,
 	canAssignDate,
 	freeDates,
+	getRequestedDates,
 	lastChangeTo,
 	latestOffer,
 	type SemesterContext,
@@ -60,10 +61,7 @@ export function StatusCard({
 	const { assign, pending: assigning } = useAssignDate(application, companyName);
 
 	const offer = latestOffer(offers);
-	const requestedDates =
-		status === "new_date_requested" && offer?.status === "new_date_requested"
-			? (offer.requestedDates ?? [])
-			: [];
+	const requestedDates = getRequestedDates(application, offer);
 
 	const canAssign = canAssignDate(application, context.semester);
 	// A closed semester refuses new dates and offers, so their buttons are left out.

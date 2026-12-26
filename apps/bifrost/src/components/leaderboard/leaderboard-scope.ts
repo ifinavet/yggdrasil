@@ -2,7 +2,7 @@ import {
 	type SemesterOption,
 	semesterLabel,
 	semesterValue,
-} from "@/components/engagement/engagement-format";
+} from "@/components/insight/common/engagement-format";
 
 export const LIFETIME = "totalt";
 

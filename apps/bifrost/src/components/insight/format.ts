@@ -9,6 +9,10 @@ export function formatShare(fraction: number) {
 	return formatPercent(fraction * 100);
 }
 
+export function wholePercent(value: number) {
+	return `${Math.round(value)} %`;
+}
+
 export function formatRating(value: number) {
 	return DECIMAL.format(value);
 }

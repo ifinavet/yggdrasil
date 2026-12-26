@@ -8,7 +8,13 @@ import { useState } from "react";
 import { shortDayTitle } from "../format";
 import { isActiveStatus, STATUS_CHIP_CLASSES } from "../status";
 import { AssignDateDialog, replacesOffer, useAssignDate } from "./assign-date-dialog";
-import { type ApplicationDetails, canAssignDate, latestOffer, type SemesterContext } from "./model";
+import {
+	type ApplicationDetails,
+	canAssignDate,
+	getRequestedDates,
+	latestOffer,
+	type SemesterContext,
+} from "./model";
 
 const CHIP =
 	"inline-flex h-6 items-center gap-1 rounded-full border px-2.5 font-medium text-[12px] tabular-nums";
@@ -27,12 +33,7 @@ export function DatesCard({
 	const { assign, pending } = useAssignDate(application, companyName);
 	const [confirmDate, setConfirmDate] = useState<string>();
 
-	const offer = latestOffer(offers);
-	const requested = new Set(
-		application.status === "new_date_requested" && offer?.status === "new_date_requested"
-			? (offer.requestedDates ?? [])
-			: [],
-	);
+	const requested = new Set(getRequestedDates(application, latestOffer(offers)));
 	const closedLabels = new Map(
 		context.dates.flatMap((day) =>
 			day.closedLabel === undefined ? [] : [[day.date, closedDateLabel(day.closedLabel)] as const],

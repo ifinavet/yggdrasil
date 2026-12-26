@@ -17,7 +17,6 @@ import {
 	OFFER_LABELS,
 	productBuckets,
 	SIZE_LABELS,
-	semesterCode,
 	semesterStarts,
 	sizeBucket,
 	valuesPerSemester,
@@ -36,9 +35,9 @@ import {
 } from "@/components/common/chart-colors";
 import { type Breakdown, Breakdowns, barBreakdown, RowShell, Rows, Track } from "./bars";
 import { FilterSelect } from "./filter-select";
-import { axisRange, niceCeiling, percentValues } from "./format";
-import { trendColumns, useInsight } from "./insight-context";
-import { DataTable } from "./insight-panel";
+import { axisRange, niceCeiling, percentValues, wholePercent } from "./format";
+import { scopeCode, trendColumns, useInsight } from "./insight-context";
+import { InsightTable } from "./insight-panel";
 import { useSeasonFilter } from "./season-filter";
 import { TipSwatch } from "./tooltip";
 import { TrendPanel } from "./trend-chart";
@@ -216,7 +215,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 							: "Ledige plasser og venteliste per produkt",
 					body: <CapacityRows rows={capacityBy} />,
 					table: (
-						<DataTable
+						<InsightTable
 							head={[
 								{ label: capBy === "uke" ? "Uke" : "Produkt" },
 								{ label: "Ledige plasser", right: true },
@@ -276,8 +275,8 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 				}}
 				min={range.min}
 				max={range.max}
-				format={(value) => `${Math.round(value)} %`}
-				selectedCode={scope === "all" ? null : semesterCode(scope)}
+				format={wholePercent}
+				selectedCode={scopeCode(scope)}
 				season={season}
 				legend={[
 					{ name: "Etterspørsel", color: PRIMARY_SERIES_COLOR, mark: "line" },
@@ -309,7 +308,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 				}}
 				max={capacityMax}
 				format={formatCount}
-				selectedCode={scope === "all" ? null : semesterCode(scope)}
+				selectedCode={scopeCode(scope)}
 				season={season}
 				height={190}
 				legend={[
@@ -343,7 +342,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 					max={fillMax}
 					format={(hours) => formatDistanceStrict(0, hours * HOUR_MS, { locale: nb })}
 					tickFormat={(hours) => `${formatCount(hours / 24)} d`}
-					selectedCode={scope === "all" ? null : semesterCode(scope)}
+					selectedCode={scopeCode(scope)}
 					season={season}
 					half
 					lastYearLabel="Samme dato i fjor"
@@ -383,7 +382,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 					}}
 					max={offersMax}
 					format={formatCount}
-					selectedCode={scope === "all" ? null : semesterCode(scope)}
+					selectedCode={scopeCode(scope)}
 					season={season}
 					half
 					lastYearLabel="Samme dato i fjor"
