@@ -37,17 +37,18 @@ export async function findEventBySlug(ctx: QueryCtx, slug: string): Promise<Doc<
 	return published ?? (await sharing().first());
 }
 
+async function findAnyEventBySlug(ctx: MutationCtx, slug: string): Promise<Doc<"events"> | null> {
+	return await withDeleted(ctx)
+		.query("events")
+		.withIndex("by_slug", (q) => q.eq("slug", slug))
+		.first();
+}
+
 async function uniqueSlug(ctx: MutationCtx, source: SlugSource): Promise<string> {
 	const base = eventSlug(source);
-	const isTaken = async (slug: string) =>
-		(await withDeleted(ctx)
-			.query("events")
-			.withIndex("by_slug", (q) => q.eq("slug", slug))
-			.first()) !== null;
-
 	let slug = base;
 	let suffix = 2;
-	while (await isTaken(slug)) {
+	while (await findAnyEventBySlug(ctx, slug)) {
 		slug = `${base}-${suffix}`;
 		suffix++;
 	}
@@ -63,7 +64,7 @@ export async function newSlug(
 }
 
 async function mayHaveBeenPublished(ctx: MutationCtx, event: Doc<"events">): Promise<boolean> {
-	if (event.published || event.externalEvent) return true;
+	if (event.published || event.wasPublished || event.externalEvent) return true;
 	const traces = await Promise.all([
 		ctx.db
 			.query("feedbackCampaigns")
@@ -83,8 +84,8 @@ async function mayHaveBeenPublished(ctx: MutationCtx, event: Doc<"events">): Pro
 
 async function keepsSlug(ctx: MutationCtx, event: Doc<"events">, slug: string): Promise<boolean> {
 	if (slug === event._id) return false;
-	const holder = await findEventBySlug(ctx, slug);
-	if (holder && holder._id !== event._id) return false;
+	const holder = (await findEventBySlug(ctx, slug)) ?? (await findAnyEventBySlug(ctx, slug));
+	if (holder?._id !== event._id) return false;
 	return !PLACEHOLDER_SLUG.test(slug) || (await mayHaveBeenPublished(ctx, event));
 }
 

@@ -231,6 +231,25 @@ describe("events published with a unique slug", () => {
 	});
 });
 
+describe("a placeholder slug published without registrations or feedback", () => {
+	it.each(["update", "updatePublishedStatus"])("survives unpublishing through %s", async (path) => {
+		const { t, insert, storedSlug, update, setPublished } = await fixture();
+		const id = await insert({ slug: TBD_SLUG, title: TITLE, published: true });
+
+		if (path === "update") await update(id, { published: false });
+		else await setPublished([id], false);
+		await update(id, { title: "Ny tittel" });
+		await t.mutation(internal.events.slugs.repairSlugs, {
+			oneBatchOnly: true,
+			cursor: null,
+			dryRun: false,
+		});
+		await setPublished([id], true);
+
+		expect(await storedSlug(id)).toBe(TBD_SLUG);
+	});
+});
+
 describe("stored duplicates before any repair", () => {
 	it("opens the published event a shared slug opens today", async () => {
 		const { insert, opened } = await fixture();
@@ -342,6 +361,18 @@ describe("repairSlugs", () => {
 		for (const { _id, slug, published } of events) {
 			if (published) expect(await f.opened(present(slug))).toBe(_id);
 		}
+	});
+
+	it("leaves a slug that only deleted events share with one of them", async () => {
+		const { t, insert, storedSlug } = await fixture();
+		const deleted = { slug: "v27-unik-ABCD", title: TITLE, deletedAt: Date.now() };
+		const first = await insert(deleted);
+		const second = await insert(deleted);
+
+		await repair(t);
+
+		expect(await storedSlug(first)).toBe("v27-unik-ABCD");
+		expect(await storedSlug(second)).toMatch(TITLE_SLUG);
 	});
 
 	it("changes only slugs, and nothing on a second run", async () => {

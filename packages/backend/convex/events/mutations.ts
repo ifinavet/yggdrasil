@@ -111,6 +111,7 @@ export const update = mutation({
 				externalUrl,
 				hostingCompany,
 				published,
+				wasPublished: event.published || event.wasPublished,
 				slug,
 				...(await eventProductFields(ctx, productId, event)),
 			},
@@ -179,6 +180,7 @@ export const updatePublishedStatus = mutation({
 			if (!event) throw new ConvexError("Arrangementet ble ikke funnet.");
 			await ctx.db.patch(id, {
 				published: newPublishedStatus,
+				wasPublished: event.published || event.wasPublished,
 				...(newPublishedStatus ? { slug: await ownSlug(ctx, event) } : {}),
 			});
 			await syncFeedbackCampaign(ctx, id);
