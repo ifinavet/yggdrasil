@@ -20,9 +20,9 @@ type StudentColumns = {
 };
 
 const statusColors = {
-	"Ikke registrert": "bg-yellow-100 text-yellow-800",
-	Aktiv: "bg-green-100 text-green-800",
-	Låst: "bg-red-100 text-red-800",
+	"Ikke registrert": "bg-warning-surface text-warning-surface-foreground",
+	Aktiv: "bg-success-surface text-success-surface-foreground",
+	Låst: "bg-danger-surface text-danger-surface-foreground",
 } as const;
 
 const columns: ColumnDef<DataTableFeatures, StudentColumns>[] = [
@@ -44,7 +44,7 @@ const columns: ColumnDef<DataTableFeatures, StudentColumns>[] = [
 		cell: ({ row }) => {
 			const status = row.original.status;
 			const color =
-				statusColors[status as keyof typeof statusColors] || "bg-gray-100 text-gray-800";
+				statusColors[status as keyof typeof statusColors] || "bg-muted text-muted-foreground";
 			return (
 				<span className={`rounded-full px-2 py-1 text-xs font-medium ${color}`}>{status}</span>
 			);

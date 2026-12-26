@@ -94,10 +94,7 @@ export default function ErrorPage({ error, reset }: Readonly<ErrorProps>) {
 						<div className="border-t pt-4">
 							<p className="text-sm text-muted-foreground">
 								Hvis problemet vedvarer, vennligst{" "}
-								<a
-									href={`mailto:${WEB_CONTACT_EMAIL}`}
-									className="text-primary-foreground hover:underline"
-								>
+								<a href={`mailto:${WEB_CONTACT_EMAIL}`} className="text-primary hover:underline">
 									kontakt webansvarlig
 								</a>
 								{error.digest && (

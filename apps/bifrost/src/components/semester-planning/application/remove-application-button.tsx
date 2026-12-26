@@ -37,14 +37,14 @@ export function RemoveApplicationButton({
 						onClick={() => setOpen(true)}
 						aria-label={`Fjern søknaden fra ${companyName}`}
 						className={cn(
-							"text-destructive hover:bg-destructive/10 hover:text-destructive",
+							"text-destructive hover:bg-danger-surface hover:text-danger-surface-foreground",
 							className,
 						)}
 					>
 						<Trash2 aria-hidden />
 					</Button>
 				</TooltipTrigger>
-				<TooltipContent className="text-primary-foreground">Fjern søknaden</TooltipContent>
+				<TooltipContent>Fjern søknaden</TooltipContent>
 			</Tooltip>
 			<ConfirmDialog
 				open={open}

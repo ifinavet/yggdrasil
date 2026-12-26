@@ -78,7 +78,7 @@ export function ChoiceGroup<T extends string>({
 									<small
 										className={cn(
 											"mt-0.5 block font-normal text-[13px]",
-											selected ? "text-[oklch(0.88_0.02_274)]" : "text-muted-foreground",
+											selected ? "bg-primary text-[oklch(0.88_0.02_274)]" : "text-muted-foreground",
 										)}
 									>
 										{option.description}

@@ -197,7 +197,7 @@ export function AssignCell({
 				</p>
 				{warning && (
 					<p className="mt-1.5 flex gap-1.5 text-[12.5px] leading-[1.45] font-medium text-foreground">
-						<TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-status-new-date" aria-hidden />
+						<TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-attention" aria-hidden />
 						{note}
 					</p>
 				)}

@@ -33,7 +33,7 @@ export function SidebarContentGroup({
 			{sections.map((section) => (
 				<SidebarGroupContent key={section.title ?? items}>
 					{section.title && (
-						<SidebarGroupLabel className="font-normal text-sidebar-foreground/50 group-data-[collapsible=icon]:hidden">
+						<SidebarGroupLabel className="font-normal group-data-[collapsible=icon]:hidden">
 							{section.title}
 						</SidebarGroupLabel>
 					)}

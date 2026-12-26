@@ -17,7 +17,7 @@ import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { HammerIcon, type LucideIcon, PartyPopperIcon } from "lucide-react";
 import { type CSSProperties, useState } from "react";
-import { tinted } from "@/components/common/chart-colors";
+import { PRIMARY_SERIES_COLOR, tinted } from "@/components/common/chart-colors";
 import { startedSemesters } from "@/components/insight/common/engagement-format";
 import { useMinute } from "@/hooks/use-minute";
 import { useStableQuery } from "@/hooks/use-stable-query";
@@ -29,7 +29,7 @@ import {
 	scopeValue,
 } from "./leaderboard-scope";
 
-const ATTENDED_COLOR = "var(--leaderboard-navet)";
+const ATTENDED_COLOR = PRIMARY_SERIES_COLOR;
 const ORGANIZED_COLOR = "var(--series-external)";
 
 type Board = FunctionReturnType<typeof api.leaderboard.queries.internals>["attended"];
@@ -214,7 +214,7 @@ export function LeaderboardView() {
 	);
 
 	return (
-		<div className="grid gap-4 [--leaderboard-navet:var(--primary)] dark:[--leaderboard-navet:oklch(0.72_0.11_265)]">
+		<div className="grid gap-4">
 			<div className="flex justify-end">
 				<ScopeSelect now={now} scope={scope} onChange={setScope} />
 			</div>

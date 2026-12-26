@@ -13,6 +13,7 @@ import type * as admissions_board from "../admissions/board.js";
 import type * as admissions_counts from "../admissions/counts.js";
 import type * as admissions_delivery_actions from "../admissions/delivery/actions.js";
 import type * as admissions_delivery_cancellation from "../admissions/delivery/cancellation.js";
+import type * as admissions_delivery_mail from "../admissions/delivery/mail.js";
 import type * as admissions_delivery_slack from "../admissions/delivery/slack.js";
 import type * as admissions_delivery_tracking from "../admissions/delivery/tracking.js";
 import type * as admissions_delivery_workflow from "../admissions/delivery/workflow.js";
@@ -22,6 +23,7 @@ import type * as admissions_interviews_calendarEvents from "../admissions/interv
 import type * as admissions_interviews_schedule from "../admissions/interviews/schedule.js";
 import type * as admissions_lifecycle from "../admissions/lifecycle.js";
 import type * as admissions_mutations from "../admissions/mutations.js";
+import type * as admissions_notices from "../admissions/notices.js";
 import type * as admissions_queries from "../admissions/queries.js";
 import type * as admissions_rules from "../admissions/rules.js";
 import type * as auth_accessRights from "../auth/accessRights.js";
@@ -230,6 +232,7 @@ declare const fullApi: ApiFromModules<{
   "admissions/counts": typeof admissions_counts;
   "admissions/delivery/actions": typeof admissions_delivery_actions;
   "admissions/delivery/cancellation": typeof admissions_delivery_cancellation;
+  "admissions/delivery/mail": typeof admissions_delivery_mail;
   "admissions/delivery/slack": typeof admissions_delivery_slack;
   "admissions/delivery/tracking": typeof admissions_delivery_tracking;
   "admissions/delivery/workflow": typeof admissions_delivery_workflow;
@@ -239,6 +242,7 @@ declare const fullApi: ApiFromModules<{
   "admissions/interviews/schedule": typeof admissions_interviews_schedule;
   "admissions/lifecycle": typeof admissions_lifecycle;
   "admissions/mutations": typeof admissions_mutations;
+  "admissions/notices": typeof admissions_notices;
   "admissions/queries": typeof admissions_queries;
   "admissions/rules": typeof admissions_rules;
   "auth/accessRights": typeof auth_accessRights;

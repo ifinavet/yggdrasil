@@ -48,7 +48,7 @@ export function Person({ name, small = false }: Readonly<{ name: string; small?:
 			<Avatar aria-hidden className={small ? "size-6" : "size-8"}>
 				<AvatarFallback
 					className={cn(
-						"bg-primary-light font-semibold text-primary dark:bg-muted dark:text-foreground",
+						"bg-primary-light font-semibold text-primary",
 						small ? "text-[10px]" : "text-[11.5px]",
 					)}
 				>

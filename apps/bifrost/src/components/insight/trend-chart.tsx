@@ -305,7 +305,7 @@ export function TrendSvg({
 								width={slot}
 								height={h - top - BOTTOM + 8}
 								fill="transparent"
-								className="outline-none focus-visible:stroke-primary"
+								className="outline-none focus-visible:stroke-foreground"
 								aria-label={`${column.name}${open ? " hittil" : ""}`}
 								{...tip(content)}
 							/>
