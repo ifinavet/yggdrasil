@@ -5,7 +5,7 @@ import { Title } from "@workspace/ui/components/title";
 import { fetchQuery } from "convex/nextjs";
 import type { Metadata } from "next";
 import { cacheLife } from "next/cache";
-import { notFoundOnConvexError } from "@/lib/notFoundOnConvexError";
+import { notFoundOnConvexError } from "@/lib/not-found-on-convex-error";
 import { infoPagePath } from "@/lib/sitemap";
 
 type Props = Readonly<{

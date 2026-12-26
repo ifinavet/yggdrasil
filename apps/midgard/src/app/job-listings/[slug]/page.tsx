@@ -11,7 +11,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { cache } from "react";
 import { JsonLd } from "@/components/common/json-ld";
-import { notFoundOnConvexError } from "@/lib/notFoundOnConvexError";
+import { notFoundOnConvexError } from "@/lib/not-found-on-convex-error";
 import { jobPostingJsonLd } from "@/lib/structured-data";
 
 type JobListingParams = Readonly<{ params: Promise<{ slug: Id<"jobListings"> }> }>;

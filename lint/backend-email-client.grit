@@ -1,0 +1,6 @@
+engine biome(1.0)
+language js(typescript, jsx)
+
+`new Resend($...)` as $client where {
+	register_diagnostic(span=$client, message="Send email with transactionalEmail from convex/lib/transactionalEmail.ts, or trackedEmail from convex/lib/trackedEmail.ts when delivery status matters.")
+}

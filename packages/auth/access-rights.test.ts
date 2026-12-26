@@ -1,11 +1,11 @@
 import { fetchQuery } from "convex/nextjs";
 import { getFunctionName } from "convex/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { hasAdminRights, hasAllRights, hasBasicRights, hasEditRights } from "./accessRights";
-import { getAuthToken } from "./authToken";
+import { hasAdminRights, hasAllRights, hasBasicRights, hasEditRights } from "./access-rights";
+import { getAuthToken } from "./auth-token";
 
 vi.mock("convex/nextjs", () => ({ fetchQuery: vi.fn() }));
-vi.mock("./authToken", () => ({ getAuthToken: vi.fn() }));
+vi.mock("./auth-token", () => ({ getAuthToken: vi.fn() }));
 
 describe.each([
 	["hasBasicRights", hasBasicRights, ["admin", "editor", "internal", "super-admin"]],

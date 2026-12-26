@@ -2,7 +2,7 @@ import { api } from "@workspace/backend/convex/api";
 import { COMPANY_CONTACT_EMAIL } from "@workspace/shared/constants";
 import { productOfRow } from "@workspace/shared/products";
 import { ESCAPE_LABELS, VENUE_LABELS } from "@workspace/shared/semester/labels";
-import { formatOrgNumber } from "@workspace/shared/semester/orgNumber";
+import { formatOrgNumber } from "@workspace/shared/semester/org-number";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Check } from "lucide-react";

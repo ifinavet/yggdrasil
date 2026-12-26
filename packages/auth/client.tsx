@@ -26,4 +26,3 @@ export const useAuth = isLocalDevelopment ? useLocalAuth : Clerk.useAuth;
 export const SignOutButton = isLocalDevelopment ? LocalSignOut : Clerk.SignOutButton;
 export const SignIn = isLocalDevelopment ? LocalAuthNotice : Clerk.SignIn;
 export const UserProfile = isLocalDevelopment ? LocalAuthNotice : Clerk.UserProfile;
-export const OrganizationProfile = isLocalDevelopment ? LocalAuthNotice : Clerk.OrganizationProfile;

@@ -4,7 +4,7 @@ import {
 	studentCapIssue,
 } from "@workspace/shared/semester/application";
 import { ESCAPE_ANSWERS, FOOD_PURCHASERS, VENUES } from "@workspace/shared/semester/labels";
-import { ORG_NUMBER_PATTERN } from "@workspace/shared/semester/orgNumber";
+import { ORG_NUMBER_PATTERN } from "@workspace/shared/semester/org-number";
 import { hasDeadlinePassed } from "@workspace/shared/time";
 import { z } from "zod";
 import { COMPANY_APPLICATION_COPY } from "./company-application-questions";

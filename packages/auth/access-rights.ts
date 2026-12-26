@@ -1,7 +1,7 @@
 import { api } from "@workspace/backend/convex/api";
 import { fetchQuery } from "convex/nextjs";
 import type { FunctionArgs } from "convex/server";
-import { getAuthToken } from "./authToken";
+import { getAuthToken } from "./auth-token";
 
 type AccessRole = FunctionArgs<typeof api.auth.accessRights.checkRights>["right"][number];
 

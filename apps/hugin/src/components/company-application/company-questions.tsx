@@ -1,5 +1,5 @@
 import { api } from "@workspace/backend/convex/api";
-import { isValidOrgNumber } from "@workspace/shared/semester/orgNumber";
+import { isValidOrgNumber } from "@workspace/shared/semester/org-number";
 import { useQuery } from "convex/react";
 import { useMemo } from "react";
 import {
