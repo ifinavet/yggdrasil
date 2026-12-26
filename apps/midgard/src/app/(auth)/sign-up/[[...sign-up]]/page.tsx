@@ -16,7 +16,6 @@ import {
 	degreesFor,
 	fittingDegree,
 	fittingYear,
-	refineStudentProfile,
 	STUDY_PROGRAMS,
 } from "@workspace/shared/constants";
 import { Button } from "@workspace/ui/components/button";
@@ -51,41 +50,12 @@ import { ConvexError } from "convex/values";
 import { useRouter } from "next/navigation";
 import { usePostHog } from "posthog-js/react";
 import { useEffect, useRef, useState } from "react";
-import z from "zod/v4";
 import { redirectFromSearch } from "@/utils/auth-redirect";
+import { type SignUpFormSchema, signUpFormSchema, verifyingSchema } from "./sign-up-schema";
 
 function postSignUpPath() {
 	return typeof window === "undefined" ? "/" : redirectFromSearch(window.location.search);
 }
-
-const signUpFormSchema = z
-	.object({
-		firstName: z.string().min(1, "Fornavn er påkrevd").trim(),
-		lastName: z.string().min(1, "Etternavn er påkrevd").trim(),
-		email: z
-			.email()
-			.regex(
-				/^[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9-]+\.)*uio\.no$|^[A-Za-z0-9._%+-]+@ifinavet\.no$/,
-				"E-post må være en gyldig uio e-postadresse",
-			)
-			.trim(),
-		password: z.string().min(8, "Passord må være minst 8 tegn"),
-		confirmPassword: z.string().min(8, "Bekreft passord må være minst 8 tegn"),
-		studyProgram: z.enum(STUDY_PROGRAMS),
-		degree: z.enum(DEGREE_TYPES),
-		year: z.number().int().min(1).max(5),
-	})
-	.superRefine(refineStudentProfile)
-	.refine((data) => data.password === data.confirmPassword, {
-		path: ["confirmPassword"],
-		message: "Passordene må være like",
-	});
-
-type SignUpFormSchema = z.infer<typeof signUpFormSchema>;
-
-const verifyingSchema = z.object({
-	code: z.string().min(6, "Verifiseringkode må være 6 tegn"),
-});
 
 type PendingStudent = {
 	externalId: string;
@@ -357,7 +327,7 @@ function ClerkSignUpPage() {
 								</verifyingForm.Field>
 							</FieldGroup>
 							{uniqueErrors.length > 0 && (
-								<ul className="list-disc space-y-1 pl-5 text-destructive text-sm">
+								<ul className="text-destructive list-disc space-y-1 pl-5 text-sm">
 									{uniqueErrors.map((error) => (
 										<li key={error.code}>{error.longMessage}</li>
 									))}
@@ -637,18 +607,18 @@ function ClerkSignUpPage() {
 				<div id="clerk-captcha"></div>
 
 				{uniqueErrors.length > 0 && (
-					<ul className="list-disc space-y-1 pl-5 text-destructive text-sm">
+					<ul className="text-destructive list-disc space-y-1 pl-5 text-sm">
 						{uniqueErrors.map((error) => (
 							<li key={error.code}>{error.longMessage}</li>
 						))}
 					</ul>
 				)}
 
-				<small className="block font-medium text-sm leading-none">
+				<small className="block text-sm leading-none font-medium">
 					Når du registrerer en bruker på ifinavet.no så godtar du IFI-Navets{" "}
 					<a
 						href="/info/personvernerklaering"
-						className="text-primary underline dark:text-primary-foreground"
+						className="text-primary dark:text-primary-foreground underline"
 					>
 						personvernerklæring.
 					</a>
