@@ -115,12 +115,13 @@ export const getAllPublishedAndActive = query({
 });
 
 /**
- * Enriches job listings with hosting company name and logo URL.
+ * Enriches job listings with hosting company name and logo URL. Listings of a deleted company are
+ * left out.
  *
  * @param {QueryCtx} ctx - The Convex query context.
  * @param {Doc<"jobListings">[]} listings - The listings to enrich.
  *
- * @throws - An error if the linked company, logo, or image URL cannot be resolved.
+ * @throws - An error if the logo or image URL cannot be resolved.
  * @returns {Promise<Array<Doc<"jobListings"> & { companyName: string, companyLogo: string }>>} - The enriched listings.
  */
 function publicJobListing(listing: Doc<"jobListings">) {
@@ -159,11 +160,9 @@ async function addCompanyToListings<Listing extends Pick<Doc<"jobListings">, "co
 	const listingsWithCompany = await Promise.all(
 		listings.map(async (listing) => {
 			const company = await ctx.db.get(listing.company);
-			if (!company) {
-				throw new Error(`Company with ID ${listing.company} not found`);
-			}
+			if (!company) return null;
 
-			const logo = await ctx.db.get(company?.logo);
+			const logo = await ctx.db.get(company.logo);
 			if (!logo) {
 				throw new Error(`Company logo with ID ${company.logo} not found`);
 			}
@@ -175,14 +174,14 @@ async function addCompanyToListings<Listing extends Pick<Doc<"jobListings">, "co
 
 			return {
 				...listing,
-				companyName: company?.name || "Ukjent bedrift",
+				companyName: company.name || "Ukjent bedrift",
 				companyLogo: imageUrl,
 				mainSponsor: company.mainSponsor,
 			};
 		}),
 	);
 
-	return listingsWithCompany;
+	return listingsWithCompany.filter((listing) => listing !== null);
 }
 
 /**
@@ -205,7 +204,8 @@ export const getById = query({
 		}
 
 		const mayViewInternalFields = await currentUserHasRole(ctx, internalRoles);
-		if (!listing.published && !mayViewInternalFields) {
+		const isPublic = listing.published && (await ctx.db.get(listing.company)) !== null;
+		if (!isPublic && !mayViewInternalFields) {
 			throw new ConvexError("Stillingsannonsen ble ikke funnet.");
 		}
 		const visibleListing: Doc<"jobListings"> = mayViewInternalFields

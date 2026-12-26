@@ -1,5 +1,5 @@
 import { ConvexError, v } from "convex/values";
-import type { Doc } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import { internalMutation, type MutationCtx, mutation } from "../functions";
 import { unfilteredWriter } from "./database";
 import { DELETION_RULES } from "./registry";
@@ -16,6 +16,7 @@ async function restoreDeletion(ctx: MutationCtx, deletion: Doc<"deletions">): Pr
 		throw new ConvexError(ERASED);
 	}
 	await rules.requireRestorable?.(ctx, deletion);
+	if (Date.now() >= deletion.undoUntil) await rules.requireRestorableLate?.(ctx, deletion);
 
 	const restoredFields = rules.restoredFields ?? { deletedAt: undefined };
 	await Promise.all(rows.map((row) => row && db.patch(row._id, restoredFields)));
@@ -24,18 +25,36 @@ async function restoreDeletion(ctx: MutationCtx, deletion: Doc<"deletions">): Pr
 	await rules.afterRestore?.(ctx, deletion);
 }
 
+async function requireDeletion(ctx: MutationCtx, deletionId: Id<"deletions">) {
+	const deletion = await ctx.db.get(deletionId);
+	if (!deletion) throw new ConvexError("Fant ikke slettingen.");
+	await DELETION_RULES[deletion.kind].requireRightToUndo(ctx, deletion);
+	return deletion;
+}
+
 export const undo = mutation({
 	args: { deletionId: v.id("deletions") },
 	returns: v.null(),
 	handler: async (ctx, { deletionId }) => {
-		const deletion = await ctx.db.get(deletionId);
-		if (!deletion) throw new ConvexError("Fant ikke slettingen.");
-		await DELETION_RULES[deletion.kind].requireRightToUndo(ctx, deletion);
+		const deletion = await requireDeletion(ctx, deletionId);
 		if (deletion.undoneAt !== undefined) return null;
 		if (Date.now() >= deletion.undoUntil) {
 			throw new ConvexError("Det er for sent å angre.");
 		}
 		await restoreDeletion(ctx, deletion);
+		return null;
+	},
+});
+
+export const restoreLate = mutation({
+	args: { deletionId: v.id("deletions") },
+	returns: v.null(),
+	handler: async (ctx, { deletionId }) => {
+		const deletion = await requireDeletion(ctx, deletionId);
+		if (!DELETION_RULES[deletion.kind].requireRestorableLate) {
+			throw new ConvexError("Dette kan bare angres de første sekundene etter slettingen.");
+		}
+		if (deletion.undoneAt === undefined) await restoreDeletion(ctx, deletion);
 		return null;
 	},
 });

@@ -1,16 +1,21 @@
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { MutationCtx } from "../functions";
+import type { MutationCtx, QueryCtx } from "../functions";
 import { withDeleted } from "./database";
 import type { GuardedTable } from "./tables";
 
 export type Deletion = Doc<"deletions">;
 
-export type KindRules = {
+type RestoreRule = (ctx: MutationCtx, deletion: Deletion) => Promise<void>;
+
+type AfterTheWindow =
+	| { consequences?: RestoreRule; requireRestorableLate?: never }
+	| { consequences?: never; requireRestorableLate: RestoreRule };
+
+export type KindRules = AfterTheWindow & {
 	requireRightToUndo: (ctx: MutationCtx, deletion: Deletion) => Promise<unknown>;
-	requireRestorable?: (ctx: MutationCtx, deletion: Deletion) => Promise<void>;
-	afterRestore?: (ctx: MutationCtx, deletion: Deletion) => Promise<void>;
-	consequences?: (ctx: MutationCtx, deletion: Deletion) => Promise<void>;
+	requireRestorable?: RestoreRule;
+	afterRestore?: RestoreRule;
 	restoredFields?: Record<string, undefined>;
 	restorableWithout?: readonly GuardedTable[];
 };
@@ -18,7 +23,7 @@ export type KindRules = {
 export const ERASED = "Dataene er slettet for godt og kan ikke gjenopprettes.";
 
 export async function deletedRows<Table extends GuardedTable>(
-	ctx: MutationCtx,
+	ctx: QueryCtx,
 	deletion: Deletion,
 	table: Table,
 ): Promise<Doc<Table>[]> {

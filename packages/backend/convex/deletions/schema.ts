@@ -20,5 +20,7 @@ export const deletionsSchema = {
 		detachedApplication: v.optional(detachedApplication),
 		consequencesJob: v.optional(v.id("_scheduled_functions")),
 		undoneAt: v.optional(v.number()),
-	}).index("by_actor_and_deletedAt", ["actor", "deletedAt"]),
+	})
+		.index("by_actor_and_deletedAt", ["actor", "deletedAt"])
+		.index("by_kind_and_undoneAt_and_deletedAt", ["kind", "undoneAt", "deletedAt"]),
 };
