@@ -13,15 +13,15 @@ This file is the project's committed home for project-intrinsic agent knowledge:
 
 ## Checks
 
-A new project lint rule goes in `lint/` with its own `includes` in `biome.json` and a case in `scripts/lint-rules.test.mjs`. An override in `biome.json` replaces a rule's options instead of adding to them. `pnpm check-unused` treats every file in `packages/backend/convex` as used, so search for callers there yourself.
+An override in `biome.json` replaces a rule's options instead of adding to them.
 
 ## Dependency updates
 
-External dependencies used by multiple workspace packages share exact versions in the catalog in `pnpm-workspace.yaml`. Use `"catalog:"` in their dependency and peer declarations; update the catalog and regenerate `pnpm-lock.yaml` together. React overrides also reference the catalog. `pnpm check-dependencies` rejects independent shared declarations or different installed versions and runs before type-checking in CI. Dependabot supports catalogs; keep coupled React, Tiptap and Vitest updates grouped for both version and security updates.
+External dependencies used by multiple workspace packages share exact versions in the catalog in `pnpm-workspace.yaml`. Use `"catalog:"` in their dependency and peer declarations; update the catalog and regenerate `pnpm-lock.yaml` together. React overrides also reference the catalog. Dependabot supports catalogs; keep coupled React, Tiptap and Vitest updates grouped for both version and security updates.
 
 ## Copy conventions
 
-Biome does not check `packages/ui`: follow the rules in `biome.json` by hand there, including no em-dash in Norwegian copy.
+Norwegian copy never contains an em-dash. Use a comma, a colon or a full stop. Biome does not check `packages/ui`: follow the rules in `biome.json` by hand there.
 
 Student-facing copy lives with the feature that owns it. For the Hugin event feedback form the questions are data: default fields in `packages/shared/feedback/default-fields.ts` and validation rules and messages in `packages/shared/feedback/validation.ts`, rendered by `apps/hugin/src/components/feedback/`; edit there rather than inline in components.
 
