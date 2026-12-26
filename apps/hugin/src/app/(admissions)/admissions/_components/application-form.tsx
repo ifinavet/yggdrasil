@@ -97,6 +97,7 @@ export function ApplicationForm({
 					expectedRevision: revision,
 					submit: send,
 					consent,
+					consentVersion: ADMISSION_CONSENT.version,
 					...value,
 					group: value.group as Id<"internalGroups"> | typeof ADMISSION_UNSURE_GROUP,
 					availability: noSuitableTimes ? [] : availability,

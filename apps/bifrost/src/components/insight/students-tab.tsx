@@ -17,6 +17,7 @@ import {
 	PRIMARY_SERIES_COLOR,
 	RATING_SHADES,
 } from "@/components/common/chart-colors";
+import { AdmissionTrend, applicantBreakdowns } from "./admission-insight";
 import { type Breakdown, Breakdowns, RowShell, Rows, Track } from "./bars";
 import { FilterSelect } from "./filter-select";
 import {
@@ -713,6 +714,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 		satisfactionBreakdown,
 		productBreakdown,
 		channelBreakdown,
+		...applicantBreakdowns(data.admissions, scope),
 	];
 
 	return (
@@ -808,6 +810,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 				semester={semesterName(open).toLowerCase()}
 				controls={kullSelect}
 			/>
+			<AdmissionTrend admissions={data.admissions} columns={columns} />
 			<Breakdowns items={items} by={params.get("by")} onBy={(by) => params.update({ by })} />
 		</>
 	);

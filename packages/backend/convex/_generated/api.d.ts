@@ -10,6 +10,7 @@
 
 import type * as admissions_access from "../admissions/access.js";
 import type * as admissions_board from "../admissions/board.js";
+import type * as admissions_counts from "../admissions/counts.js";
 import type * as admissions_delivery_actions from "../admissions/delivery/actions.js";
 import type * as admissions_delivery_cancellation from "../admissions/delivery/cancellation.js";
 import type * as admissions_delivery_mail from "../admissions/delivery/mail.js";
@@ -228,6 +229,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   "admissions/access": typeof admissions_access;
   "admissions/board": typeof admissions_board;
+  "admissions/counts": typeof admissions_counts;
   "admissions/delivery/actions": typeof admissions_delivery_actions;
   "admissions/delivery/cancellation": typeof admissions_delivery_cancellation;
   "admissions/delivery/mail": typeof admissions_delivery_mail;

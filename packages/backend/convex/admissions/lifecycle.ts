@@ -4,6 +4,7 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../functions";
 import { workflow } from "../lib/workflow";
+import { saveAdmissionCounts } from "./counts";
 import { listActiveOperations, readOperation, startDelivery } from "./delivery/workflow";
 import { notifyClosed, summarizeOffers } from "./notices";
 import {
@@ -77,6 +78,7 @@ export async function beginClose(
 				});
 		}),
 	);
+	await saveAdmissionCounts(ctx, period, applications);
 	const closeSummary = await summarizeOffers(ctx, period._id, applications);
 	const closing = {
 		...period,
