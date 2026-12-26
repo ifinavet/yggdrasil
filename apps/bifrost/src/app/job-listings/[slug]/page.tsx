@@ -1,13 +1,6 @@
 import type { Id } from "@workspace/backend/convex/dataModel";
-import {
-	Breadcrumb,
-	BreadcrumbItem,
-	BreadcrumbLink,
-	BreadcrumbList,
-	BreadcrumbPage,
-	BreadcrumbSeparator,
-} from "@workspace/ui/components/breadcrumb";
 import { Suspense } from "react";
+import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
 import JobListingFormSkeleton from "@/components/job-listings/job-listing-form-skeleton";
 import EditJobListingForm from "./edit-job-listing-form";
 
@@ -20,21 +13,12 @@ export default async function EditJobListingPage({
 
 	return (
 		<>
-			<Breadcrumb>
-				<BreadcrumbList>
-					<BreadcrumbItem>
-						<BreadcrumbLink href="/">Hjem</BreadcrumbLink>
-					</BreadcrumbItem>
-					<BreadcrumbSeparator />
-					<BreadcrumbItem>
-						<BreadcrumbLink href="/job-listings">Stillingsannonser</BreadcrumbLink>
-					</BreadcrumbItem>
-					<BreadcrumbSeparator />
-					<BreadcrumbItem>
-						<BreadcrumbPage>Rediger stillingsannonse</BreadcrumbPage>
-					</BreadcrumbItem>
-				</BreadcrumbList>
-			</Breadcrumb>
+			<PageBreadcrumb
+				trail={[
+					{ label: "Stillingsannonser", href: "/job-listings" },
+					{ label: "Rediger stillingsannonse" },
+				]}
+			/>
 
 			<Suspense fallback={<JobListingFormSkeleton showDeleteButton={true} />}>
 				<EditJobListingForm listingId={listingId} />
