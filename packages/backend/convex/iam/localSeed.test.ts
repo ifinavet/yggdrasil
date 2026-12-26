@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setup, type TestBackend } from "../../test/fixtures";
+import { runLocally } from "../../test/localDevelopment";
 import { internal } from "../_generated/api";
 
 let t: TestBackend;
@@ -13,11 +14,6 @@ afterEach(() => {
 	vi.useRealTimers();
 	vi.unstubAllEnvs();
 });
-
-function runLocally() {
-	vi.stubEnv("CONVEX_CLOUD_URL", "http://127.0.0.1:3210");
-	vi.stubEnv("APP_ENV", "local");
-}
 
 async function stages() {
 	const accounts = await t.run((ctx) => ctx.db.query("memberAccounts").collect());

@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-	asUser,
-	grantRole,
-	insertUser,
+	setupAdminAndEditor as fixture,
 	refusalMessageFrom,
-	setup,
 	type TestBackend,
 } from "../../test/fixtures";
 import { api, internal } from "../_generated/api";
@@ -21,15 +18,6 @@ const newProduct = {
 	vatRate: 25,
 	maxStudents: 30,
 };
-
-async function fixture() {
-	const { t } = await setup();
-	const admin = await insertUser(t, "admin@example.test");
-	await grantRole(t, admin._id, "admin");
-	const editor = await insertUser(t, "editor@example.test");
-	await grantRole(t, editor._id, "editor");
-	return { t, admin: asUser(t, admin), editor: asUser(t, editor) };
-}
 
 function expectDefined<T>(value: T | null | undefined): T {
 	expect(value).toBeDefined();

@@ -244,6 +244,18 @@ export async function registrationsForEvent(
 	);
 }
 
+export async function registrationLogFor(
+	t: TestBackend,
+	eventId: Id<"events">,
+): Promise<Doc<"registrationLog">[]> {
+	return await t.run((ctx) =>
+		ctx.db
+			.query("registrationLog")
+			.withIndex("by_eventId_and_at", (q) => q.eq("eventId", eventId))
+			.collect(),
+	);
+}
+
 export async function countRegistrationsForEvent(
 	t: TestBackend,
 	eventId: Id<"events">,
