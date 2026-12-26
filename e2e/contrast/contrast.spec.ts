@@ -30,7 +30,7 @@ const routes = [
 	"/finnes-ikke",
 ];
 
-async function pathOf(route: string) {
+async function resolvePath(route: string) {
 	const [, section = ""] = route.split("/");
 	if (!route.includes("[")) return route;
 	const table = TABLE_BY_SECTION[section as keyof typeof TABLE_BY_SECTION];
@@ -56,7 +56,7 @@ for (const theme of ["light", "dark"]) {
 	for (const route of routes) {
 		test(`${theme} ${route}`, async ({ page }) => {
 			await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
-			await page.goto(await pathOf(route));
+			await page.goto(await resolvePath(route));
 			await expect(page.locator("html")).toHaveClass(new RegExp(theme));
 			await expect(page.locator("main main")).not.toBeEmpty();
 			await expect(page.locator("main [data-slot=skeleton]")).toHaveCount(0);
