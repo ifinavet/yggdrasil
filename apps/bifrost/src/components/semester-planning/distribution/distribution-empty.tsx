@@ -11,7 +11,6 @@ import { toast } from "sonner";
 
 const FORM_URL = `${huginUrl()}/bestill-bedpres`;
 
-/** What the semester's application form looks like right now, in one sentence. */
 function formStatus(semester: Doc<"semesters">, dates: readonly Doc<"semesterDates">[]): string {
 	if (semester.status === "closed") return "Søknadsperioden er stengt.";
 	if (semester.status === "draft") {
@@ -28,7 +27,6 @@ function formStatus(semester: Doc<"semesters">, dates: readonly Doc<"semesterDat
 	return `Skjemaet på Hugin er åpent. ${details.join(" · ")}.`;
 }
 
-/** The Fordeling tab before any company has applied. */
 export function DistributionEmpty({
 	semester,
 	dates,

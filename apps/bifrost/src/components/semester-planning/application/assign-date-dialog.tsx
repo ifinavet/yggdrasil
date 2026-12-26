@@ -29,12 +29,10 @@ const OFFER_STATUSES: ReadonlySet<Application["status"]> = new Set([
 	"confirmed",
 ]);
 
-/** Whether giving the application a new date takes back an offer the company has or accepted. */
 export function replacesOffer(application: Application): boolean {
 	return OFFER_STATUSES.has(application.status);
 }
 
-/** Gives the application a date, or clears it with null, and says how it went. */
 export function useAssignDate(application: Application, companyName: string) {
 	const assignDate = useMutation(api.semesterPlanning.applications.mutations.assignDate);
 	const { pending, run } = useRunMutation();
@@ -62,14 +60,9 @@ type DateOption = {
 	date: string;
 	checked: boolean;
 	requested: boolean;
-	/** Why the day cannot be picked, and the closed label or the company holding it. */
 	blocked?: { reason: "stengt" | "tatt"; detail: string };
 };
 
-/**
- * Picks a date for the application among the semester's days. The days the company ticked or
- * asked for come first; a closed or taken day cannot be picked.
- */
 export function AssignDateDialog({
 	open,
 	onOpenChange,
@@ -148,7 +141,6 @@ export function AssignDateDialog({
 	);
 }
 
-/** What giving the application a date does to its status and any offer. */
 function assignDescription(application: Application): string {
 	if (application.status === "confirmed") return moveConsequence(application);
 	if (replacesOffer(application) && application.assignedDate) {
@@ -178,7 +170,6 @@ const CELL = "grid h-9 w-full place-items-center rounded-md text-[13px] tabular-
 const STRIPED =
 	"bg-[repeating-linear-gradient(135deg,var(--muted)_0_3px,transparent_3px_6px)] text-muted-foreground";
 
-/** The chip style for a semester day, by what the company said about it and whether it is free. */
 function dayClasses(option: DateOption, isPicked: boolean): string {
 	if (isPicked) return "border border-primary bg-primary font-semibold text-primary-foreground";
 	if (option.blocked) return cn(STRIPED, "line-through decoration-foreground/40");
@@ -191,7 +182,6 @@ function dayClasses(option: DateOption, isPicked: boolean): string {
 	return "border border-border bg-background text-foreground hover:bg-muted";
 }
 
-/** How a screen reader hears a day: «krysset av», «ønsket», «stengt: Kickoff», «tatt av X» or «ledig». */
 function dayState(option: DateOption): string {
 	if (option.blocked) return `${option.blocked.reason}: ${option.blocked.detail}`;
 	if (option.requested) return "ønsket av bedriften";
@@ -209,11 +199,6 @@ function toDay(date: string): Date {
 	return parse(date, ISO_DAY, new Date());
 }
 
-/**
- * The semester as one small calendar per month. Only the semester's days can be picked; the days
- * the company ticked are tinted, a day it asked for is ringed, and closed or taken days are
- * striped. The picked day is filled.
- */
 function DateCalendar({
 	options,
 	picked,
@@ -276,7 +261,6 @@ function DateCalendar({
 	);
 }
 
-/** A day in the calendar: a semester date is a chip in its state, any other day is just a number. */
 function DateCalendarDay({
 	day,
 	modifiers: _modifiers,
@@ -316,7 +300,6 @@ function DateCalendarDay({
 	);
 }
 
-/** What the tints and stripes mean, under the calendar. */
 function Legend() {
 	const swatch = (className: string) => (
 		<span aria-hidden className={cn("inline-block size-3.5 rounded-sm border", className)} />

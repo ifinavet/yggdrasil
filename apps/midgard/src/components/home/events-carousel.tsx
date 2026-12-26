@@ -17,9 +17,9 @@ import NoMoreEventsEventCard from "../events/no-more-events-event-card";
 export default async function EventsCarousel({ className }: Readonly<{ className?: string }>) {
 	"use cache";
 	cacheLife({
-		stale: 300, // 5 Minutes
-		revalidate: 60 * 60, // 1 Hour
-		expire: 60 * 60 * 48, // 2 days
+		stale: 300,
+		revalidate: 60 * 60,
+		expire: 60 * 60 * 48,
 	});
 
 	const latestEvents = await fetchQuery(api.events.queries.getUpcoming, { n: 3 });

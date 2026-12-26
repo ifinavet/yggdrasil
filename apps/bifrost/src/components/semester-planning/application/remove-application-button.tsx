@@ -12,11 +12,6 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useRunMutation } from "./model";
 
-/**
- * Removes an archived («Arkivert») application for good, after asking, so it no longer clutters
- * «Fordeling» and «Søknader». Shown only for deleted applications; the backend refuses the rest.
- * A table row around it ignores clicks on the button and in the dialog (see `isRowClick`).
- */
 export function RemoveApplicationButton({
 	applicationId,
 	companyName,

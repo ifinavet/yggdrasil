@@ -113,7 +113,6 @@ export const buildReportBatch = internalMutation({
 	args: { reportId: v.id("feedbackReports"), cursor: v.union(v.string(), v.null()) },
 	handler: async (ctx, { reportId, cursor }) => {
 		const report = await ctx.db.get(reportId);
-		// A retried or duplicated job must not count the same page twice.
 		if (report?.status !== "building" || report.buildCursor !== cursor) return;
 		if (Date.now() >= report.retentionAt) return;
 		const responses = await ctx.db

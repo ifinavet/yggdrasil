@@ -20,12 +20,6 @@ import {
 
 const HEAD = `${LIST_HEAD} text-left font-medium`;
 
-/**
- * The semester plan, one row per Tuesday and Thursday and per event in the plan: the company and
- * its status, and who from Navet runs it. Editors also see the organization number and the
- * company's contact person, open an application by clicking its row, and can take an event out of
- * the plan.
- */
 export function PlanTable({
 	days,
 	showContactDetails,

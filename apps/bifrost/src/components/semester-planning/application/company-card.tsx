@@ -7,11 +7,6 @@ import { CardSection } from "./section";
 
 const LINK = "inline-flex items-center gap-1 underline underline-offset-3 hover:text-foreground";
 
-/**
- * «Bedriften», compact: the Enhetsregisteret details as they were when the company applied, and
- * its profile in Bifrost. A profile with the same org.nr. is the same company, so there is nothing
- * to link by hand; without one, the editor can create it.
- */
 export function CompanyCard({ details }: Readonly<{ details: ApplicationDetails }>) {
 	const { application, companyId, companyName } = details;
 	const { registry } = application;

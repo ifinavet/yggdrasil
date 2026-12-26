@@ -30,11 +30,8 @@ function chosenFrom(picked: PickedCompany): ChosenCompany {
 	return { orgNumber, name, organizationForm, ...(city ? { city } : {}) };
 }
 
-/** «Bedriften»: the company, its contact person and who fills in the form. */
 export function CompanyQuestions({ form }: Readonly<{ form: ApplicationFormApi }>) {
 	const all = useQuery(api.companies.queries.pickerOptions);
-	// An application is matched to its company by organization number, so only those with a valid
-	// one are listed. Any other company is found in Enhetsregisteret instead.
 	const companies = useMemo(
 		() => all?.filter((company) => isValidOrgNumber(String(company.orgNumber))) ?? NO_COMPANIES,
 		[all],

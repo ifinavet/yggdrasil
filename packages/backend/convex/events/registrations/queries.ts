@@ -9,13 +9,6 @@ import { getEventByIdentifier, isEventOrganizerOrAdmin } from "../helper";
 import { OFFER_ANSWER_WINDOW_MS } from "../waitlist/offer";
 import { getRegistrantStatistics } from "./statistics";
 
-/**
- * Fetches registrations for an event grouped into registered and waitlist buckets.
- *
- * @param {Id<"events">} eventId - The id of the event to inspect.
- *
- * @returns {{ registered: Array<Doc<"registrations"> & { userName: string, userEmail: string }>, waitlist: Array<Doc<"registrations"> & { userName: string, userEmail: string }> }} - Registrations grouped by status bucket.
- */
 export const getByEventId = query({
 	args: {
 		eventIdentifier: v.string(),
@@ -56,13 +49,6 @@ export const getByEventId = query({
 	},
 });
 
-/**
- * Fetches the registration counts for an event plus the current user's own registration.
- *
- * @param {string} eventIdentifier - The event id or slug to inspect.
- *
- * @returns {{ registeredCount: number, waitlistCount: number, ownRegistration: Doc<"registrations"> | null, ownWaitlistPosition: number | null }} - The publicly visible registration summary.
- */
 export const getEventRegistrationSummary = query({
 	args: {
 		eventIdentifier: v.string(),
@@ -101,14 +87,6 @@ export const getEventRegistrationSummary = query({
 	},
 });
 
-/**
- * Fetches a registration by id.
- *
- * @param {string} id - The id of the registration to fetch, as it appears in the URL.
- *
- * @throws - An error if the id is malformed or the registration does not exist.
- * @returns {Doc<"registrations">} - The matching registration document.
- */
 export const getById = query({
 	args: {
 		id: v.string(),
@@ -132,12 +110,6 @@ export const getById = query({
 	},
 });
 
-/**
- * Fetches all registrations for the current user with event metadata.
- *
- * @throws - An error if the current user or any linked event cannot be resolved.
- * @returns {Array<Doc<"registrations"> & { eventTitle: string, eventStart: number }>} - The current user's registrations with event details.
- */
 export const getCurrentUser = query({
 	handler: async (ctx) => {
 		const user = await getCurrentUserOrThrow(ctx);
@@ -168,14 +140,6 @@ export const getCurrentUser = query({
 	},
 });
 
-/**
- * Fetches the name of the user attached to a registration.
- *
- * @param {Id<"registrations">} id - The id of the registration to inspect.
- *
- * @throws - An error if the caller may not see the registration.
- * @returns {{ firstName: string, lastName: string } | null} - The registrant's name, or null if either record is missing.
- */
 export const getUserByRegistrationId = query({
 	args: {
 		id: v.id("registrations"),
@@ -198,13 +162,6 @@ export const getUserByRegistrationId = query({
 	},
 });
 
-/**
- * Aggregates registered attendees by degree, program, and year for an event.
- *
- * @param {Id<"events">} eventId - The id of the event to inspect.
- *
- * @returns {Record<string, Record<string, Record<number, number>>>} - Counts grouped by degree, study program, and year.
- */
 export const getRegistrantsInfo = query({
 	args: {
 		eventIdentifier: v.string(),

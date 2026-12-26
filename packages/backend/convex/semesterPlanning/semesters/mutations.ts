@@ -52,16 +52,6 @@ async function insertDraftSemester(
 	});
 }
 
-/**
- * Creates a draft semester. Settings (information text, terms link and event start time) are
- * copied from the most recent semester; the dates and the deadline are set afterwards.
- *
- * @param {number} year - The year.
- * @param {"spring" | "autumn"} term - The term.
- *
- * @throws - An error if the caller is not an editor, or the semester already exists.
- * @returns {Id<"semesters">} - The id of the new semester.
- */
 export const create = mutation({
 	args: { year: v.number(), term: semesterTerm },
 	returns: v.id("semesters"),
@@ -79,19 +69,6 @@ export const create = mutation({
 	},
 });
 
-/**
- * Sets the first and last date of a semester and generates its Tuesdays and Thursdays. Dates that
- * stay in the range keep their closed label; dates that fall out of it are removed, unless a
- * company has been given one.
- *
- * @param {Id<"semesters">} semesterId - The semester to update.
- * @param {string} firstDate - The first day, as YYYY-MM-DD.
- * @param {string} lastDate - The last day, as YYYY-MM-DD.
- *
- * @throws - An error if the caller is not an editor, the range is invalid, the semester is closed,
- * or a removed date is assigned to a company.
- * @returns {null} - Returns null when the dates are updated.
- */
 export const setRange = mutation({
 	args: { semesterId: v.id("semesters"), firstDate: v.string(), lastDate: v.string() },
 	returns: v.null(),
@@ -135,22 +112,6 @@ export const setRange = mutation({
 	},
 });
 
-/**
- * Updates the application deadline, the texts companies see and when events made from the plan
- * start. An empty string clears a text or the start time.
- *
- * @param {Id<"semesters">} semesterId - The semester to update.
- * @param {string} [applicationDeadline] - The deadline, as YYYY-MM-DD.
- * @param {boolean} [hardDeadline] - Whether Hugin stops taking applications after the deadline.
- * @param {string} [infoText] - Information shown to companies.
- * @param {string} [termsUrl] - Link to the standard terms.
- * @param {string} [defaultEventStartTime] - When events made from the plan start, as HH:mm.
- * @param {string} [confirmEmailSubject] - The subject of the email with the confirm link.
- * @param {string} [confirmEmailText] - Its text, with {bedrift} for the company's name.
- *
- * @throws - An error if the caller is not an editor, a value is invalid, or the semester is closed.
- * @returns {null} - Returns null when the settings are saved.
- */
 export const updateSettings = mutation({
 	args: {
 		semesterId: v.id("semesters"),
@@ -216,17 +177,6 @@ export const updateSettings = mutation({
 	},
 });
 
-/**
- * Closes a date, with an optional reason (e.g. «Kickoff»), or opens it again with a null label.
- * A date closed without a reason stores an empty label, so closed always means a label is set. A
- * date that is assigned to a company cannot be closed.
- *
- * @param {Id<"semesterDates">} dateId - The date to close or open.
- * @param {string | null} label - Why Navet uses the date (may be empty), or null to open it.
- *
- * @throws - An error if the caller is not an editor, or the date is assigned.
- * @returns {null} - Returns null when the date is updated.
- */
 export const setDateClosed = mutation({
 	args: { dateId: v.id("semesterDates"), label: v.union(v.string(), v.null()) },
 	returns: v.null(),
@@ -252,16 +202,6 @@ export const setDateClosed = mutation({
 	},
 });
 
-/**
- * Moves a semester between draft, open and closed. Opening requires dates and a deadline. Several
- * semesters can be open at once, so companies can choose which one to apply for.
- *
- * @param {Id<"semesters">} semesterId - The semester to update.
- * @param {"draft" | "open" | "closed"} status - The new status.
- *
- * @throws - An error if the caller is not an editor, or the semester is not ready to open.
- * @returns {null} - Returns null when the status is changed.
- */
 export const setStatus = mutation({
 	args: { semesterId: v.id("semesters"), status: applicationPeriodStatus },
 	returns: v.null(),
@@ -281,7 +221,6 @@ export const setStatus = mutation({
 			if (openDates.length === 0) {
 				throw new ConvexError("Semesteret har ingen åpne datoer.");
 			}
-			// The rollover job would close it again the next night.
 			if (semester.lastDate < osloToday(Date.now())) {
 				throw new ConvexError("Semesteret er over og kan ikke åpnes.");
 			}
@@ -299,25 +238,6 @@ export const setStatus = mutation({
 	},
 });
 
-/**
- * Makes sure every confirmed application has its unpublished draft event, and marks the semester
- * plan as finished once no application waits for an offer or an answer. While some still wait, the
- * events are made and the plan stays open. Applications without an event get a proposed Navet team
- * first. Doing it again keeps the first time and person, and only moves drafts whose date changed.
- * An application that needs an offer or answer again reopens the plan.
- *
- * A company without a profile in Bifrost is skipped and named in the result. Any other problem,
- * such as an invalid medhjelper, refuses the whole run with the company's name, so no events are
- * made until it is fixed.
- *
- * @param {Id<"semesters">} semesterId - The semester to finalize.
- *
- * @throws - An error if the caller is not an editor, the semester has no start time for events, or
- * an event cannot be made.
- * @returns {{ created: number, missingProfile: string[], waiting: number }} - How many events were
- * made, the companies skipped for lack of a profile, and how many applications still wait and
- * keep the plan open.
- */
 export const finalizePlan = mutation({
 	args: { semesterId: v.id("semesters") },
 	returns: v.object({
@@ -369,14 +289,6 @@ export const finalizePlan = mutation({
 	},
 });
 
-/**
- * Marks the semester plan as not finished, so it can be changed and finished again.
- *
- * @param {Id<"semesters">} semesterId - The semester.
- *
- * @throws - An error if the caller is not an editor.
- * @returns {null} - Returns null when the plan is no longer finished.
- */
 export const unfinalizePlan = mutation({
 	args: { semesterId: v.id("semesters") },
 	returns: v.null(),
@@ -389,8 +301,6 @@ export const unfinalizePlan = mutation({
 	},
 });
 
-// A semester holds a few hundred applications at most; a bigger one is refused rather than half
-// deleted.
 const DELETE_LIMIT = 2000;
 
 async function takeAll<T>(rows: { take: (n: number) => Promise<T[]> }): Promise<T[]> {
@@ -401,16 +311,6 @@ async function takeAll<T>(rows: { take: (n: number) => Promise<T[]> }): Promise<
 	return found;
 }
 
-/**
- * Deletes a semester with its dates, the events put in its plan by hand (only the link, the events
- * stay), and the applications still waiting for email confirmation with their links. It refuses an
- * open semester and a semester that has applications, since those are the history Navet keeps.
- *
- * @param {Id<"semesters">} semesterId - The semester to delete.
- *
- * @throws - An error if the caller is not an editor, the semester is open, or it has applications.
- * @returns {null} - Returns null when the semester is gone.
- */
 export const deleteSemester = mutation({
 	args: { semesterId: v.id("semesters") },
 	returns: v.null(),
@@ -457,16 +357,6 @@ export const deleteSemester = mutation({
 	},
 });
 
-/**
- * Rollover job. Makes sure the running semester and the next one exist as drafts (year and term
- * only, with settings copied from the latest semester), and closes open semesters whose last date
- * has passed. It never sets dates or deadlines and never opens a semester, so running it twice or
- * late is harmless.
- *
- * @param {number} [now] - The current time, for tests. Defaults to Date.now().
- *
- * @returns {{ createdSemesterIds: Id<"semesters">[], closedSemesters: number }} - What changed.
- */
 export const rolloverSemesters = internalMutation({
 	args: { now: v.optional(v.number()) },
 	returns: v.object({
@@ -494,12 +384,6 @@ export const rolloverSemesters = internalMutation({
 	},
 });
 
-/**
- * Where Bifrost uploads a semester's standard terms PDF before saving it with `setTermsFile`.
- *
- * @throws - An error if the caller is not an editor.
- * @returns {string} - A one-time upload address.
- */
 export const generateTermsUploadUrl = mutation({
 	args: {},
 	returns: v.string(),

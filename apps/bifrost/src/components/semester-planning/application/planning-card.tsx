@@ -24,11 +24,6 @@ const NOTE_FIELDS: { name: NoteField; label: string; rows: number }[] = [
 	{ name: "internalNotes", label: "Interne notater", rows: 3 },
 ];
 
-/**
- * «Ansvarlige fra Navet»: who from Navet runs the event, and notes for them. The choices save at once, and
- * the notes when you leave them. Once the event exists, a change here changes its organizers too,
- * and a change on the event shows here.
- */
 export function PlanningCard({ application }: Readonly<{ application: Application }>) {
 	const update = useMutation(api.semesterPlanning.applications.mutations.updatePlanningDetails);
 	const { pending, run } = useRunMutation();
@@ -66,7 +61,6 @@ export function PlanningCard({ application }: Readonly<{ application: Applicatio
 					/>
 					{Array.from({ length: Math.max(MAX_HELPERS, helpers.length) }, (_, slot) => (
 						<TeamMember
-							// The slots are fixed positions, so the slot number is a stable key.
 							key={slot}
 							id={`planning-helper-${slot}`}
 							label={`Medhjelper ${slot + 1}`}
@@ -123,7 +117,6 @@ export function PlanningCard({ application }: Readonly<{ application: Applicatio
 	);
 }
 
-/** One place in the Navet team: a labelled member select that can be cleared. */
 function TeamMember({
 	id,
 	label,

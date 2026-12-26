@@ -1,13 +1,7 @@
-// Link tokens for emailed URLs. Feedback links store only the SHA-256 hash; offer links store the
-// token itself, so an editor can copy the link again. Both functions use Web Crypto, so they run in
-// the default Convex runtime.
-
 const TOKEN_BYTES = 32;
 
-/** The length of every link token: 32 bytes in base64url without padding. */
 export const LINK_TOKEN_LENGTH = Math.ceil((TOKEN_BYTES * 4) / 3);
 
-/** A random, URL-safe token (256 bits, base64url without padding). */
 export function generateLinkToken(): string {
 	const bytes = crypto.getRandomValues(new Uint8Array(TOKEN_BYTES));
 	return btoa(String.fromCodePoint(...bytes))

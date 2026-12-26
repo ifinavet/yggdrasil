@@ -1,9 +1,6 @@
 import type { SemesterTerm } from "../time";
 
-// Norwegian labels for the stored semester planning values, shared by the apps and the backend.
-
 export const VENUES = ["campus", "own_premises", "undecided"] as const;
-/** Every venue an application can have: what Hugin offers, and Escape, which only Navet sets. */
 export const APPLICATION_VENUES = [...VENUES, "escape"] as const;
 export const VENUE_LABELS: Record<(typeof APPLICATION_VENUES)[number], string> = {
 	campus: "På campus (IFI)",
@@ -71,7 +68,6 @@ export const SEMESTER_LABEL = "Semester";
 
 export const TERM_LABELS: Record<SemesterTerm, string> = { spring: "Våren", autumn: "Høsten" };
 
-/** «Våren 2027», or «våren 2027» inside a sentence. */
 export function semesterName(
 	term: SemesterTerm,
 	year: number,
@@ -81,10 +77,6 @@ export function semesterName(
 	return `${inSentence ? label.toLowerCase() : label} ${year}`;
 }
 
-/**
- * What to show for a closed semester date. A date is closed whenever it has a closed label, and an
- * empty label means it was closed without a reason.
- */
 export function closedDateLabel(closedLabel: string): string {
 	return closedLabel.trim() || "Stengt";
 }

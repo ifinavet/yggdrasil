@@ -23,7 +23,6 @@ afterEach(() => {
 
 describe("the whole journey", () => {
 	it("goes from a Hugin application to an event, with the full history", async () => {
-		// Before spring 2027 ends, so the semester can still be opened.
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(Date.parse("2027-01-10T12:00:00Z"));
 		const { t, companyId } = await setup();
@@ -35,7 +34,6 @@ describe("the whole journey", () => {
 		const applications = api.semesterPlanning.applications.mutations;
 		const offers = api.semesterPlanning.offers.mutations;
 
-		// The editor sets up the semester by hand.
 		const semesterId = await editor.mutation(semesters.create, { year: 2027, term: "spring" });
 		await editor.mutation(semesters.setRange, {
 			semesterId,
@@ -50,7 +48,6 @@ describe("the whole journey", () => {
 		});
 		await editor.mutation(semesters.setStatus, { semesterId, status: "open" });
 
-		// The company applies on Hugin and confirms from the email.
 		stubRegistries();
 		const sendEmail = sentEmails();
 		await t.action(api.semesterPlanning.applications.submit.submit, {
@@ -80,7 +77,6 @@ describe("the whole journey", () => {
 		const applicationId = application?._id;
 		if (!applicationId) throw new Error("The application was not saved.");
 
-		// First offer; the company asks for another date.
 		await editor.mutation(applications.assignDate, { applicationId, date: "2027-02-09" });
 		const firstOffer = await editor.mutation(offers.sendOffer, { applicationId });
 		await t.mutation(offers.requestNewDate, {
@@ -88,7 +84,6 @@ describe("the whole journey", () => {
 			dates: ["2027-02-16"],
 		});
 
-		// Second offer; the company accepts, and the first link can no longer undo that.
 		await editor.mutation(applications.assignDate, { applicationId, date: "2027-02-16" });
 		const secondOffer = await editor.mutation(offers.sendOffer, { applicationId });
 		await t.mutation(offers.accept, { token: secondOffer.linkToken, acceptTerms: true });
@@ -96,7 +91,6 @@ describe("the whole journey", () => {
 			await refusalMessageFrom(t.mutation(offers.decline, { token: firstOffer.linkToken })),
 		).toBe("Tilbudet gjelder ikke lenger.");
 
-		// The editor creates the event, hosted by the company profile with the same org.nr.
 		await t.run((ctx) => ctx.db.patch(companyId, { orgNumber: Number(VALID_ORG_NUMBER) }));
 		const eventId = await editor.mutation(applications.createEvent, { applicationId });
 

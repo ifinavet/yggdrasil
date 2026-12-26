@@ -17,7 +17,6 @@ import type { KnownOffer } from "./company-offer";
 export const OFFER_TITLE_CLASS =
 	"m-0 font-bold text-[21px] text-primary leading-[1.22] tracking-[-0.015em] outline-none dark:text-primary-foreground";
 
-/** The offered day as a coloured block, with one line under it. */
 export function OfferDayCard({
 	date,
 	note,
@@ -53,7 +52,6 @@ export function OfferDayCard({
 	);
 }
 
-/** Type, students, venue and terms, as the offer email listed them. */
 export function OfferFacts({ offer }: Readonly<{ offer: KnownOffer }>) {
 	const { facts } = COPY;
 	return (
@@ -96,10 +94,6 @@ export function ContactLink() {
 	);
 }
 
-/**
- * The top of an answer step: a way back to the offer, the heading and a short lede. The step
- * replaces the offer in place, so focus (and the view) moves to its heading.
- */
 export function StepHeader({
 	title,
 	onBack,
@@ -133,7 +127,6 @@ export function StepHeader({
 	);
 }
 
-/** The optional comment box on the answer steps. */
 export function CommentField({
 	field,
 	id,

@@ -1,7 +1,6 @@
 import { Text } from "react-email";
 import { OrderLayout, OrderSummary } from "../components/order-layout.js";
 
-/** To Navet: a company wants to know when applications for bedriftspresentasjoner open. */
 export default function CompanyInterestEmail({
 	companyName,
 	email,

@@ -1,6 +1,5 @@
 export const MIDGARD_URL = "https://ifinavet.no";
 export const BIFROST_URL = "https://bifrost.ifinavet.no";
-/** Hugin, the site companies use to apply for and answer semester planning offers. */
 export const HUGIN_URL = "https://hugin.ifinavet.no";
 
 export const MIDGARD_LOCAL_URL = "http://localhost:3000";
@@ -17,7 +16,6 @@ export const GOOGLE_CALENDAR_DEFAULT_SCOPES = [
 
 export const SLACK_CHANNEL_URL = "https://slack.com/app_redirect?channel=";
 export const SLACK_API_URL = "https://slack.com/api";
-// Resources → Hvordan holde bedpress → Førstegangskontakt med bedrift.
 export const COMPANY_FIRST_CONTACT_TEMPLATE_URL =
 	"https://docs.google.com/document/d/1_uVBRa9qv0UJrnRwHTA689D_ZqOJqKeVFmvnki-pCIY/edit#heading=h.4irkmok4gxqa";
 

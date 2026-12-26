@@ -25,11 +25,6 @@ import { ApplicationForm, type OpenSemester, type SentApplication } from "./appl
 import { CheckEmailScreen } from "./check-email-screen";
 import { InterestForm } from "./interest-form";
 
-/**
- * /bestill-bedpres: the form while a semester is open. Otherwise a closed page, where a company can
- * leave its email to hear when applications open. Once sent, a page asks the company to confirm the
- * application from the email.
- */
 export function CompanyApplication() {
 	const semesters = useQuery(api.semesterPlanning.semesters.queries.listOpenForApplications);
 	const [sent, setSent] = useState<SentApplication | null>(null);
@@ -37,7 +32,6 @@ export function CompanyApplication() {
 	if (sent) return <CheckEmailScreen {...sent} />;
 	if (semesters === undefined) return <FormSkeleton />;
 
-	// No semester takes applications: say so, and where to ask.
 	if (semesters.length === 0) {
 		return (
 			<FormStatePanel
@@ -65,12 +59,6 @@ export function CompanyApplication() {
 	return <OpenSemesters semesters={semesters} onSubmitted={setSent} />;
 }
 
-/**
- * The semester choice and the form. The company starts on the semester after the running one when
- * it is open, so an application in September is for the coming spring, and can pick the running
- * semester or a later one instead. A saved draft opens on its own semester while that is open and
- * its deadline has not passed.
- */
 function OpenSemesters({
 	semesters,
 	onSubmitted,
@@ -86,8 +74,6 @@ function OpenSemesters({
 		defaultApplicationSemester(osloToday(Date.now()), semesters);
 	if (!semester) return null;
 
-	// Keyed by semester, so switching semester, or one opening while the page is up, starts a fresh
-	// form. The draft carries the answers over.
 	return (
 		<ApplicationForm
 			key={semester._id}
@@ -100,7 +86,6 @@ function OpenSemesters({
 								semesters={semesters}
 								value={semester._id}
 								onChange={(id) => {
-									// The next form reads the draft as it mounts, before this one unmounts.
 									saveDraftNow();
 									setChosenId(id);
 								}}
@@ -112,7 +97,6 @@ function OpenSemesters({
 	);
 }
 
-/** The chosen semester with a chevron; opening it lists the other open semesters and their deadlines. */
 function SemesterPicker({
 	semesters,
 	value,

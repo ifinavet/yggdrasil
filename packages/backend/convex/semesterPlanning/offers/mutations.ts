@@ -54,16 +54,6 @@ export const sendOffer = mutation({
 	},
 });
 
-/**
- * The company accepts the offered date and the standard terms, from the link. Accepting twice is
- * harmless. Public: the link token is the only credential.
- *
- * @param {string} token - The token from the offer link.
- * @param {boolean} acceptTerms - Must be true.
- *
- * @throws - A Norwegian error when the terms are not accepted, or the link cannot be answered.
- * @returns {null} - Returns null when the offer is accepted.
- */
 export const accept = mutation({
 	args: { token: v.string(), acceptTerms: v.boolean() },
 	returns: v.null(),
@@ -96,18 +86,6 @@ export const accept = mutation({
 	},
 });
 
-/**
- * The company asks for other dates instead of the offered one, from the link. The offered date
- * stays held until the bedriftskontakt assigns a new one. Public: the link token is the only
- * credential.
- *
- * @param {string} token - The token from the offer link.
- * @param {string[]} dates - One to ten open semester days that suit better.
- * @param {string} [comment] - Anything the bedriftskontakt should know.
- *
- * @throws - A Norwegian error when the dates are not open, or the link cannot be answered.
- * @returns {null} - Returns null when the request is saved.
- */
 export const requestNewDate = mutation({
 	args: { token: v.string(), dates: v.array(v.string()), comment: v.optional(v.string()) },
 	returns: v.null(),
@@ -154,20 +132,6 @@ export const requestNewDate = mutation({
 	},
 });
 
-/**
- * The company declines the offer, from the link. The application is declined by the company and
- * the date is free again. Declining twice is harmless, and a company that has asked for another
- * date can still decline. Only the newest offer can be declined, and only while the application
- * waits for the company's answer, so an old link can never undo a confirmed application.
- * Public: the link token is the only credential.
- *
- * @param {string} token - The token from the offer link.
- * @param {string} [comment] - Why, if the company wants to say.
- * @param {string} [reason] - A reason code the company picked.
- *
- * @throws - A Norwegian error when the offer is already accepted, or the link cannot be answered.
- * @returns {null} - Returns null when the offer is declined.
- */
 export const decline = mutation({
 	args: { token: v.string(), comment: v.optional(v.string()), reason: v.optional(declineReason) },
 	returns: v.null(),
@@ -206,18 +170,6 @@ export const decline = mutation({
 	},
 });
 
-/**
- * Marks an offer as accepted on the company's behalf, e.g. when it answered by email, also after
- * it asked for another date and then took the offered one. The offer is closed without a terms
- * snapshot, so the history shows it was not accepted through the link.
- *
- * @param {Id<"companyApplications">} applicationId - The application.
- * @param {string} comment - How the company confirmed.
- *
- * @throws - An error if the caller is not an editor, the comment is empty, or the application
- * does not wait for the company's answer.
- * @returns {null} - Returns null when the application is confirmed.
- */
 export const confirmManually = mutation({
 	args: { applicationId: v.id("companyApplications"), comment: v.string() },
 	returns: v.null(),

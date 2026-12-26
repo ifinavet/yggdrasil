@@ -2,18 +2,12 @@ import { cn } from "@workspace/ui/lib/utils";
 import { Check, CircleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 
-// Small building blocks shared by the Hugin forms, drawn after the Hugin form mockups
-// (.lavish/ui/p03, p04, p13). Colours come from the theme tokens, so they hold in dark mode too.
-// Error text is mixed towards the foreground: darker than --destructive in light mode, lighter in
-// dark mode, so it stays readable on both.
-
 export const ERROR_TEXT = "text-[color-mix(in_oklab,var(--destructive)_82%,var(--foreground))]";
 export const ERROR_BORDER = "border-destructive";
 
 export const FOCUS_RING =
 	"focus-visible:outline-3 focus-visible:outline-[color-mix(in_oklab,var(--ring)_55%,transparent)] focus-visible:outline-offset-2";
 
-/** A text input the way the Hugin forms draw it. 16px on phones, so iOS does not zoom in. */
 export function inputClass(invalid = false): string {
 	return cn(
 		"block min-h-[50px] w-full min-w-0 rounded-xl border bg-card px-[14px] text-base text-foreground transition-[border-color,box-shadow] placeholder:text-[oklch(0.6_0.012_286)] focus:border-ring focus:shadow-[0_0_0_3px_color-mix(in_oklab,var(--ring)_32%,transparent)] focus:outline-none md:text-[15px]",
@@ -39,10 +33,6 @@ export function ErrorLine({ id, children }: Readonly<{ id?: string; children: Re
 	);
 }
 
-/**
- * The square check drawn inside a selectable card. `inverted` is for a card that fills with the
- * primary colour when chosen.
- */
 export function CheckMark({
 	checked,
 	inverted = false,
@@ -66,10 +56,6 @@ export function CheckMark({
 	);
 }
 
-/**
- * A checkbox with its sentence beside it, as for consent and terms. The box has a large tap area;
- * the sentence is its label and can hold links.
- */
 export function CheckboxLine({
 	id,
 	checked,

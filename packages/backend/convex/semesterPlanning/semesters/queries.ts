@@ -8,10 +8,8 @@ import schema from "../../schema";
 import { semesterTerm } from "../schema";
 import { acceptsApplications, listSemesterDates, requireSemester, termsLink } from "./helper";
 
-// Two semesters a year; this covers 50 years of history.
 const MAX_SEMESTERS = 100;
 
-/** What Hugin and Midgard see of a semester that takes applications. */
 const openSemesterValidator = v.object({
 	_id: v.id("semesters"),
 	year: v.number(),
@@ -36,14 +34,6 @@ async function toOpenSemester(
 	};
 }
 
-/**
- * The semesters that take applications right now, earliest first, for Hugin and Midgard. Public:
- * it returns only the open dates and the texts companies need, and nothing about other
- * applications.
- *
- * @returns {object[]} - The open semesters; empty when applications are closed or every hard
- * deadline has passed.
- */
 export const listOpenForApplications = query({
 	args: {},
 	returns: v.array(openSemesterValidator),
@@ -63,12 +53,6 @@ export const listOpenForApplications = query({
 	},
 });
 
-/**
- * Lists every semester, newest first.
- *
- * @throws - An error if the caller is not an internal member.
- * @returns {Doc<"semesters">[]} - The semesters.
- */
 export const list = query({
 	args: {},
 	returns: v.array(schema.doc("semesters")),
@@ -84,14 +68,6 @@ export const list = query({
 	},
 });
 
-/**
- * Fetches a semester with all its dates, including closed ones.
- *
- * @param {Id<"semesters">} semesterId - The semester to fetch.
- *
- * @throws - An error if the caller is not an internal member, or the semester does not exist.
- * @returns {{ semester: Doc<"semesters">, dates: Doc<"semesterDates">[], finalizedByName: string | null }} - The semester, its dates and who finished its plan.
- */
 export const get = query({
 	args: { semesterId: v.id("semesters") },
 	returns: v.object({
@@ -114,15 +90,6 @@ export const get = query({
 	},
 });
 
-/**
- * A semester's standard terms PDF, for the terms page in Hugin. Public: the terms are meant for
- * every company that applies.
- *
- * @param {Id<"semesters">} semesterId - The semester.
- *
- * @returns {{ name: string, url: string } | null} - The semester's name and the PDF's address, or
- * null when it has no PDF.
- */
 export const terms = query({
 	args: { semesterId: v.id("semesters") },
 	returns: v.union(v.object({ name: v.string(), url: v.string() }), v.null()),

@@ -60,7 +60,6 @@ function FeedbackInvitation({
 		}
 		let active = true;
 		setResult({ status: "loading" });
-		// Resolving only reads the invitation. A preview or retry must never submit a response.
 		const request = "token" in credential ? resolveToken(credential) : resolveInvite(credential);
 		void request.then(
 			(value) => {

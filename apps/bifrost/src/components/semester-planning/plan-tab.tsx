@@ -20,16 +20,10 @@ import { PlanTable } from "./plan/plan-table";
 import { PlanToolbar } from "./plan/plan-toolbar";
 import { SemesterActions } from "./semester-actions";
 
-/**
- * The Plan tab: the semester plan with the old Excel sheet's columns, one row per Tuesday and
- * Thursday, plus the events editors put in the plan by hand or from the calendar. Every internal
- * member sees it; editors also see contact details and can add and remove events.
- */
 export function PlanTab({
 	semester,
 	canEdit,
 }: Readonly<{ semester: Doc<"semesters">; canEdit: boolean }>) {
-	// The planner keys this tab by semester, so switching semester starts over with the whole plan.
 	const [filter, setFilter] = useState<PlanFilter>(NO_FILTER);
 	const details = useQuery(api.semesterPlanning.semesters.queries.get, {
 		semesterId: semester._id,
@@ -87,7 +81,6 @@ function EmptyState({ title, children }: Readonly<{ title: string; children: Rea
 	);
 }
 
-/** The plan once loaded: a note while it is empty, then the table, or cards on small screens. */
 function PlanBody({
 	hasDates,
 	hasEntries,

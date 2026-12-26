@@ -143,7 +143,6 @@ async function listingHistory(
 				.query("jobListingOrderItems")
 				.withIndex("by_jobListingId", (q) => q.eq("jobListingId", listing._id))
 				.first();
-			// Keep the listing when its order is outside the history window or no longer exists.
 			if (item && visibleOrderIds.has(item.orderId)) return [];
 			return [
 				{
@@ -225,7 +224,6 @@ export const getHistory = query({
 	},
 });
 
-/** Most recent approved report from an earlier company event, using the company history rules. */
 export async function previousCompanyReport(ctx: QueryCtx, event: Doc<"events">, now: number) {
 	const events = await ctx.db
 		.query("events")

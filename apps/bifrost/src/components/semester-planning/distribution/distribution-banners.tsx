@@ -29,7 +29,6 @@ function Banner({
 	);
 }
 
-/** Whether the plan is finished, and which companies want another date. */
 export function DistributionBanners({
 	semester,
 	finalizedByName,
@@ -37,10 +36,8 @@ export function DistributionBanners({
 	requestedDates,
 }: Readonly<{
 	semester: Doc<"semesters">;
-	/** Who finished the plan, if anyone. */
 	finalizedByName: string | null;
 	newDateRequests: readonly Doc<"companyApplications">[];
-	/** The dates each company asked for instead of its offer. */
 	requestedDates: ReadonlyMap<Id<"companyApplications">, string[]>;
 }>) {
 	return (

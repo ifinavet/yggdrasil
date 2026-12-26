@@ -7,15 +7,6 @@ import { fullName, loadEventTeam } from "../applications/helper";
 import { eventsInSemesterRange, requireSemester } from "../semesters/helper";
 import { eventDate, isEventPlanned, listPlanEvents, planEventRowValidator } from "./helper";
 
-/**
- * The events an editor put in a semester plan, for every internal member: the event, its company
- * and who from Navet runs it. A row whose event has since been deleted is left out.
- *
- * @param {Id<"semesters">} semesterId - The semester.
- *
- * @throws - An error if the caller is not an internal member.
- * @returns {PlanEventRow[]} - The plan events, earliest first.
- */
 export const listForSemester = query({
 	args: { semesterId: v.id("semesters") },
 	returns: v.array(planEventRowValidator),
@@ -54,15 +45,6 @@ export const listForSemester = query({
 	},
 });
 
-/**
- * The events in the semester's period that are not in any plan yet, for the «Legg til
- * arrangement» picker and the calendar import. Empty while the semester has no dates.
- *
- * @param {Id<"semesters">} semesterId - The semester.
- *
- * @throws - An error if the caller is not an editor, or the semester does not exist.
- * @returns {object[]} - The events, earliest first.
- */
 export const candidates = query({
 	args: { semesterId: v.id("semesters") },
 	returns: v.array(

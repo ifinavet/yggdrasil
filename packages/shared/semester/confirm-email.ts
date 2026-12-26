@@ -1,8 +1,3 @@
-// The email a company gets after sending the bedpres form, with the link that confirms the
-// application. Editors can write their own subject and text per semester in Bifrost; an empty one
-// uses these defaults. The confirm button and the line with the link are always added below.
-
-/** Where the company's name goes in the subject and text. */
 export const CONFIRM_EMAIL_COMPANY = "{bedrift}";
 
 export const CONFIRM_EMAIL_LIMITS = { subject: 150, text: 3000 } as const;
@@ -21,7 +16,6 @@ export type ConfirmEmailText = Readonly<{
 	confirmEmailText?: string;
 }>;
 
-/** The subject and paragraphs one company gets, from the semester's own text or the default. */
 export function confirmEmailFor(
 	semester: ConfirmEmailText | null | undefined,
 	companyName: string,

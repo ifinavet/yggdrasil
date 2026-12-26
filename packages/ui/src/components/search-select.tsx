@@ -32,15 +32,12 @@ type SearchState =
 
 type Source =
 	| {
-			/** Every choice, filtered here as the user types. `undefined` while it loads. */
 			items: readonly SearchSelectItem[] | undefined;
 			search?: never;
 			minQueryLength?: never;
 	  }
 	| {
-			/** Looks up choices for a query, debounced; only the newest query's answer is shown. */
 			search: (query: string) => Promise<readonly SearchSelectItem[]>;
-			/** Shorter queries are not searched. Defaults to 1. */
 			minQueryLength?: number;
 			items?: never;
 	  };
@@ -56,7 +53,6 @@ type Selection =
 			multiple: true;
 			value: readonly string[];
 			onChange: (ids: string[]) => void;
-			/** No more than this many can be picked; the rest of the list is disabled. */
 			max?: number;
 	  };
 
@@ -67,24 +63,19 @@ export type SearchSelectProps = Source &
 		"aria-labelledby"?: string;
 		"aria-describedby"?: string;
 		"aria-invalid"?: boolean;
-		/** Trigger text when nothing is picked. */
 		placeholder?: string;
 		searchPlaceholder?: string;
 		emptyText?: string;
 		loadingText?: string;
 		errorText?: string;
-		/** Adds a choice that clears the selection, shown while something is picked. */
 		clearLabel?: string;
-		/** Trigger text for the picked value, when the caller knows it better than the list does. */
 		valueLabel?: string;
 		disabled?: boolean;
 		onCreate?: (name: string) => void;
 		createLabel?: (name: string) => string;
-		/** Classes for the trigger button, e.g. its width. */
 		className?: string;
 	};
 
-/** Runs `search` for the query after a pause in typing, ignoring answers to older queries. */
 function useDebouncedSearch(
 	search: ((query: string) => Promise<readonly SearchSelectItem[]>) | undefined,
 	query: string,
@@ -92,7 +83,6 @@ function useDebouncedSearch(
 ): SearchState {
 	const [state, setState] = useState<SearchState>({ status: "idle" });
 	const [nextRequest] = useState(createLatestGate);
-	// Kept in a ref so a new function each render does not restart the search.
 	const searchRef = useRef(search);
 	useEffect(() => {
 		searchRef.current = search;
@@ -100,7 +90,6 @@ function useDebouncedSearch(
 	const enabled = search !== undefined;
 
 	useEffect(() => {
-		// Counted before the length check, so an answer for a longer query still on its way is ignored.
 		const isLatest = nextRequest();
 		const trimmed = query.trim();
 		if (!enabled || trimmed.length < minQueryLength) {
@@ -136,10 +125,6 @@ function statusText(
 	return null;
 }
 
-/**
- * A button that opens a searchable list, for picking one or several items. Give it a static list
- * to filter as the user types, or a `search` function for lookups on a server.
- */
 export function SearchSelect(props: Readonly<SearchSelectProps>) {
 	const {
 		id,

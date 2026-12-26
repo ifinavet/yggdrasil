@@ -1,10 +1,6 @@
 import { Button } from "@workspace/ui/components/button";
 import { Card } from "@workspace/ui/components/card";
 
-/**
- * The cookie consent card shown at the bottom of Midgard and Hugin until the visitor answers.
- * Compact on phones, so it does not hide the page or a sticky action bar behind it.
- */
 export function ConsentBanner({
 	onAccept,
 	onDecline,

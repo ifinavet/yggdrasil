@@ -16,7 +16,6 @@ const STEP_INDEX: Record<ApplicationStatus, number> = {
 	withdrawn: 0,
 };
 
-/** When the application was confirmed, «Venter» while the company answers, or a dash. */
 function confirmedStamp(
 	current: number,
 	status: ApplicationStatus,
@@ -55,7 +54,6 @@ export function StatusSteps({ details }: Readonly<{ details: ApplicationDetails 
 						className="relative flex flex-col items-center text-center text-[13px]"
 					>
 						{index < STEPS.length - 1 && (
-							// The line to the next step, green once that step is reached too.
 							<span
 								aria-hidden
 								className={cn(

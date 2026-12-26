@@ -47,7 +47,6 @@ type Details = FunctionArgs<
 	typeof api.semesterPlanning.applications.mutations.updateDetails
 >["details"];
 
-/** «Rediger» on a card, and the dialog that saves the changed details of the application. */
 function EditDialog({
 	title,
 	application,
@@ -58,7 +57,6 @@ function EditDialog({
 	title: string;
 	application: Application;
 	toDetails: () => Details;
-	/** Puts the saved values back in the form, so a cancelled edit is gone the next time. */
 	reset: () => void;
 	children: ReactNode;
 }>) {
@@ -71,7 +69,6 @@ function EditDialog({
 	const save = async () => {
 		setError(undefined);
 		const details = toDetails();
-		// The same rules as the Hugin form and the backend, on the application as it will be saved.
 		const checked = applicationFormSchema.safeParse({
 			...application,
 			...details,
@@ -198,7 +195,6 @@ function TextField({
 	);
 }
 
-/** «Rediger» on «Søknaden»: the event the company asked for. */
 export function EditEventInfo({ application }: Readonly<{ application: Application }>) {
 	const products = useEventProducts();
 	const defaultValues = {
@@ -385,7 +381,6 @@ export function EditEventInfo({ application }: Readonly<{ application: Applicati
 	);
 }
 
-/** «Rediger» on «Kontaktperson»: who gets the offer. */
 export function EditContact({ application }: Readonly<{ application: Application }>) {
 	const form = useForm({ defaultValues: application.contact });
 
@@ -432,7 +427,6 @@ export function EditContact({ application }: Readonly<{ application: Application
 	);
 }
 
-/** «Rediger» on «Faktura»: how the company wants the invoice. */
 export function EditBilling({ application }: Readonly<{ application: Application }>) {
 	const defaultValues = {
 		email: application.billing.email ?? "",

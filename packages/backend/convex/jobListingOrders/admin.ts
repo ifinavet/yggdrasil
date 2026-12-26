@@ -235,7 +235,6 @@ export const decideUpdate = mutation({
 				billing: company?.billing ?? request.previous.billing,
 			});
 		}
-		// Keep requested logos for review history; another order can reference the same upload.
 		await ctx.db.patch(requestId, {
 			status: approve ? "approved" : "rejected",
 			decidedAt: Date.now(),

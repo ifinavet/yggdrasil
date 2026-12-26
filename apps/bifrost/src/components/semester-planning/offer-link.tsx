@@ -8,17 +8,12 @@ import { cn } from "@workspace/ui/lib/utils";
 import { Copy, Link2, Mail } from "lucide-react";
 import { toast } from "sonner";
 
-/** The offer page on Hugin for a link token. The token is the only credential. */
 export function offerUrl(token: string): string {
 	return `${huginUrl()}${offerPath(token)}`;
 }
 
 export type OfferEmail = { to: string; subject: string; body: string };
 
-/**
- * The email Navet sends by hand with an offer: the date and the link where the company accepts,
- * asks for another date or declines. Nothing is sent automatically.
- */
 export function offerEmail({
 	to,
 	contactName,
@@ -49,10 +44,6 @@ async function copy(text: string, what: string) {
 	}
 }
 
-/**
- * The offer link with «Kopier lenke», «Kopier e-posttekst» and «Åpne e-post», which opens the
- * editor's own email program with the text filled in.
- */
 export function OfferLink({
 	url,
 	email,

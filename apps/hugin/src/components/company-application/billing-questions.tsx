@@ -13,7 +13,6 @@ import {
 } from "./application-question";
 import type { ApplicationFormApi } from "./use-application-form";
 
-/** «Faktura»: how Navet invoices the company, anything else, and the consent. */
 export function BillingQuestions({
 	form,
 	termsUrl,

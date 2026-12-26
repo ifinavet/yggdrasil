@@ -77,7 +77,6 @@ function RegistrationStatusBanner({
 	);
 }
 
-// Event details component
 function EventDetails({ event }: Readonly<{ event: EventWithParticipationCount }>) {
 	const participantsLimit = event.participationLimit;
 
@@ -89,7 +88,6 @@ function EventDetails({ event }: Readonly<{ event: EventWithParticipationCount }
 	);
 }
 
-// Event header component
 function EventHeader({
 	title,
 	teaser,
@@ -105,7 +103,6 @@ function EventHeader({
 	);
 }
 
-// Event metadata component
 function EventMetadata({
 	eventStart,
 	participantsLimit,
@@ -131,7 +128,6 @@ function EventMetadata({
 	);
 }
 
-// Company image component
 function CompanyImage({
 	imageUrl,
 	title,
@@ -154,7 +150,6 @@ function CompanyImage({
 	);
 }
 
-// Main EventCard component
 export default function EventCard({
 	event,
 }: Readonly<{

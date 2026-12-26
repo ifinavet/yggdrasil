@@ -12,26 +12,17 @@ export type ApplicationDetails = FunctionReturnType<
 >;
 export type Application = Doc<"companyApplications">;
 
-/** What the application page knows about the rest of the semester. */
 export type SemesterContext = {
 	semester: Doc<"semesters">;
-	/** Every day in the semester, closed ones included. */
 	dates: Doc<"semesterDates">[];
-	/** The company holding each day, for days other live applications hold. */
 	takenBy: Map<string, string>;
-	/** Internal members' names by user id, for the kontaktperson, the medhjelpere and the history. */
 	memberNames: Map<Id<"users">, string>;
 };
 
-/** Whether an editor can give the application a date now. A confirmed one can be moved. */
 export function canAssignDate(application: Application, semester: Doc<"semesters">): boolean {
 	return isActiveStatus(application.status) && semester.status !== "closed";
 }
 
-/**
- * What clearing an application's date does, for the grid that asks first. Clearing gives up the
- * booking, so an unpublished event is deleted and a published one stops it.
- */
 export function clearConsequence(
 	application: Pick<Doc<"companyApplications">, "status" | "eventId">,
 ): string {
@@ -44,11 +35,6 @@ export function clearConsequence(
 		: "Tilbudet som er opprettet slutter å virke, og søknaden går tilbake til «Søkt».";
 }
 
-/**
- * What moving an application to another date does beyond the date, for the dialogs that ask
- * first, or nothing. An application with an event is moved together with the event, the same as
- * moving the event in the event editor.
- */
 export function moveConsequence(
 	application: Pick<Doc<"companyApplications">, "status" | "eventId">,
 ): string {
@@ -63,7 +49,6 @@ export function moveConsequence(
 	return "";
 }
 
-/** The days the application can be given: open, and not held by another company. */
 export function freeDates({ dates, takenBy }: SemesterContext): Set<string> {
 	return new Set(
 		dates
@@ -72,7 +57,6 @@ export function freeDates({ dates, takenBy }: SemesterContext): Set<string> {
 	);
 }
 
-/** The offer the company is answering or answered last. */
 export function latestOffer(offers: Doc<"companyApplicationOffers">[]) {
 	return offers.reduce<Doc<"companyApplicationOffers"> | undefined>(
 		(latest, offer) => (!latest || offer.sentAt > latest.sentAt ? offer : latest),
@@ -80,7 +64,6 @@ export function latestOffer(offers: Doc<"companyApplicationOffers">[]) {
 	);
 }
 
-/** The most recent history entry that moved the application to a status. */
 export function lastChangeTo(
 	activity: Doc<"companyApplicationActivity">[],
 	status: Application["status"],
@@ -93,10 +76,6 @@ export function lastChangeTo(
 		);
 }
 
-/**
- * Runs a mutation and shows its Norwegian error as a toast. `pending` is true while it runs, so
- * the button that started it can be disabled.
- */
 export function useRunMutation() {
 	return useAsyncAction(toast.error, true);
 }

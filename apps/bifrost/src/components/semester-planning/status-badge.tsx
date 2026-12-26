@@ -2,7 +2,6 @@ import { type ApplicationStatus, STATUS_LABELS } from "@workspace/shared/semeste
 import { cn } from "@workspace/ui/lib/utils";
 import { STATUS_DOT_CLASSES, STATUS_ICONS } from "./status";
 
-/** One quiet dot and the Norwegian label for an application status. */
 export function StatusBadge({
 	status,
 	className,
@@ -18,7 +17,6 @@ export function StatusBadge({
 	);
 }
 
-/** The symbol for an application status, in its colour. */
 export function StatusIcon({
 	status,
 	className,

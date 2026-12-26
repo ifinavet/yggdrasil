@@ -30,7 +30,6 @@ const OPEN_DATE =
 const CLOSED_DATE =
 	"bg-[repeating-linear-gradient(135deg,var(--muted)_0_3px,transparent_3px_6px)] font-medium text-muted-foreground line-through decoration-foreground/40 hover:bg-muted";
 
-/** The semester's dates, and which one has its popover open, for the calendar's custom parts. */
 const SemesterDatesContext = createContext<{
 	byDate: ReadonlyMap<string, SemesterDate>;
 	locked: boolean;
@@ -42,12 +41,6 @@ function toDay(date: string): Date {
 	return parse(date, ISO_DAY, new Date());
 }
 
-/**
- * The semester as one small framed calendar per month. Only the Tuesdays and Thursdays of the
- * semester can be clicked: an editor closes the dates Navet uses itself, and opens them again.
- * The calendar is selectable, so the arrow keys move between the dates; the selected date is the
- * one being edited.
- */
 export function SemesterDates({
 	dates,
 	locked,
@@ -58,7 +51,6 @@ export function SemesterDates({
 		() => ({ byDate, locked, openDate, setOpenDate }),
 		[byDate, locked, openDate],
 	);
-	// "YYYY-MM-DD" days sort as text.
 	const sorted = [...byDate.keys()].sort((a, b) => a.localeCompare(b));
 	const first = sorted[0];
 	const last = sorted.at(-1);
@@ -105,7 +97,6 @@ export function SemesterDates({
 	);
 }
 
-/** One month, with the reasons for its closed dates listed under the calendar. */
 function MonthWithClosedDates({
 	calendarMonth,
 	displayIndex: _displayIndex,
@@ -139,7 +130,6 @@ function MonthWithClosedDates({
 	);
 }
 
-/** A day in the calendar: a semester date opens its popover, any other day is just a number. */
 function DateButton({
 	day,
 	modifiers: _modifiers,
@@ -158,13 +148,11 @@ function DateButton({
 	return <DateCell day={semesterDate} buttonProps={props} />;
 }
 
-/** How a screen reader names a date's state: «åpen», «stengt» or «stengt: Eksamen». */
 function dateState(isClosed: boolean, reason: string | undefined): string {
 	if (!isClosed) return "åpen";
 	return reason ? `stengt: ${reason}` : "stengt";
 }
 
-/** The toast after a date is opened, closed or has its reason changed. */
 function savedMessage(dayName: string, label: string | null, wasClosed: boolean): string {
 	if (label === null) return `${capitalize(dayName)} er åpnet igjen.`;
 	if (wasClosed) return `Grunnen for ${dayName} er lagret.`;
@@ -178,7 +166,6 @@ function DateCell({
 	buttonProps,
 }: Readonly<{
 	day: SemesterDate;
-	/** Focus, keyboard and selection handling from the calendar. */
 	buttonProps: Omit<DayButtonProps, "day" | "modifiers">;
 }>) {
 	const { locked, openDate, setOpenDate } = useContext(SemesterDatesContext);

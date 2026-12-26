@@ -17,13 +17,6 @@ export async function hasTooManyPoints(ctx: QueryCtx, studentId: Id<"students">)
 	return totalPoints(points) >= POINT_LIMIT;
 }
 
-/**
- * Fetches the active points records for a student.
- *
- * @param {Id<"students">} id - The id of the student to inspect.
- *
- * @returns {Doc<"points">[]} - The points records for the student.
- */
 export const getByStudentId = query({
 	args: { id: v.id("students") },
 	handler: async (ctx, { id }) => {
@@ -37,11 +30,6 @@ export const getByStudentId = query({
 	},
 });
 
-/**
- * Fetches the active points records for the current student.
- *
- * @returns {Doc<"points">[] | null} - The points records, or null when the user has no user record or student profile.
- */
 export const getCurrentStudentsPoints = query({
 	handler: async (ctx) => {
 		const user = await getCurrentUser(ctx);

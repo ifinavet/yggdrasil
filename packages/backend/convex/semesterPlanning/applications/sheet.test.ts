@@ -38,7 +38,6 @@ function withSheetEnv() {
 
 type Call = { url: string; method: string; body: unknown };
 
-/** A fake Google: the token endpoint, and a spreadsheet with the given tabs. */
 function fakeGoogle({ tabs = [] as string[], failWith = 0 } = {}) {
 	const calls: Call[] = [];
 	const fetch = vi.fn(async (url: string | URL, init: RequestInit = {}) => {

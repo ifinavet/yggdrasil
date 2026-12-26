@@ -1,8 +1,5 @@
 import { vi } from "vitest";
 
-// Fakes brreg for tests by stubbing the global fetch. Call
-// vi.unstubAllGlobals() after each test.
-
 type Unit = Record<string, unknown>;
 
 export const VALID_ORG_NUMBER = "982463718";
@@ -51,7 +48,6 @@ function brregResponse(
 	return json(200, searchHits.length ? { _embedded: { enheter: searchHits } } : { page: {} });
 }
 
-/** Replaces fetch with fake brreg answers, and returns the URLs that were called. */
 export function stubRegistries({
 	unit = brregUnit(),
 	unitStatus = 200,

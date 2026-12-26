@@ -35,20 +35,9 @@ export type QRScannerDialogProps = {
 	readonly trigger?: React.ReactNode;
 	readonly contentClassName?: string;
 	readonly showCloseButton?: boolean;
-	/**
-	 * Props applied to the default trigger Button when a custom `trigger` isn't provided.
-	 */
 	readonly triggerButtonProps?: React.ComponentProps<typeof Button>;
 };
 
-/**
- * A reusable dialog that wraps the QRScanner component.
- *
- * Usage:
- * <QRScannerDialog />
- * or with a custom trigger:
- * <QRScannerDialog trigger={<Button>Åpne skanner</Button>} />
- */
 export default function QRScannerDialog({
 	open,
 	defaultOpen,

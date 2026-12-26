@@ -25,8 +25,6 @@ export const statusOfChange: Partial<Record<LogEntry["change"], AnalyticsRegistr
 
 const HISTORY_LIMIT = 4000;
 
-// Logs preserve cancellations and seat replacements. Unlogged surviving rows are
-// the only recoverable history for events predating the registration-log backfill.
 export async function registrationHistory(ctx: QueryCtx, eventId: Id<"events">) {
 	const registrations = await ctx.db
 		.query("registrations")

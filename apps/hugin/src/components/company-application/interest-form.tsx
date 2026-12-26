@@ -18,10 +18,6 @@ import { companyErrorMessage } from "@/lib/company-error-message";
 
 const COPY = COMPANY_APPLICATION_COPY.closed.interest;
 
-/**
- * «Gi oss beskjed» on the closed page: the company leaves its name and email, and Navet gets them
- * at bedrift@ifinavet.no to tell it when applications open.
- */
 export function InterestForm() {
 	const register = useMutation(api.semesterPlanning.interest.mutations.register);
 	const [sentTo, setSentTo] = useState<string>();
@@ -67,7 +63,6 @@ export function InterestForm() {
 				<p className="m-0 mt-1 text-[14px] text-muted-foreground">{COPY.lede}</p>
 			</div>
 
-			{/* Bots fill in every field; people never see this one. */}
 			<div aria-hidden className="absolute -left-[10000px] h-px w-px overflow-hidden">
 				<label>
 					{COPY.honeypot}

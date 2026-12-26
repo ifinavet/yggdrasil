@@ -18,13 +18,11 @@ const FILTER_STATUSES: ApplicationStatus[] = [
 	"confirmed",
 ];
 
-/** The Plan tab's filters, shown in the semester toolbar. */
 export function PlanToolbar({
 	rows,
 	filter,
 	onFilterChange,
 }: Readonly<{
-	/** The application rows and the events in the plan, for the kontaktperson choices. */
 	rows: readonly Pick<PlanRow | PlanEventRow, "responsibleUserId" | "responsibleName">[];
 	filter: PlanFilter;
 	onFilterChange: (filter: PlanFilter) => void;
@@ -37,7 +35,6 @@ export function PlanToolbar({
 	}
 	const sortedResponsibles = [...responsibles].sort(([, a], [, b]) => a.localeCompare(b, "nb"));
 
-	// The filters sit right after the tabs, not with the buttons at the far right.
 	return (
 		<div className="flex flex-wrap items-center gap-3 sm:me-auto">
 			<Select

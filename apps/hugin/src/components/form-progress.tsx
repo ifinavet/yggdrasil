@@ -1,4 +1,3 @@
-/** The sticky «3 av 12 besvart» bar at the top of a Hugin form. */
 export function FormProgress({ answered, total }: Readonly<{ answered: number; total: number }>) {
 	return (
 		<div className="sticky top-0 z-4 flex items-center gap-2.5 bg-background py-3">

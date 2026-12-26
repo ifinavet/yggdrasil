@@ -10,10 +10,8 @@ import { Suspense } from "react";
 
 export const metadata: Metadata = { title: "Standardvilkår" };
 
-// Shown behind the semester planning gate, which only renders in the browser.
 export const instant = false;
 
-/** A semester's standard terms: the PDF uploaded in Bifrost, shown in the browser's PDF viewer. */
 export default function TermsPage({
 	params,
 }: Readonly<{ params: Promise<{ semesterId: string }> }>) {

@@ -54,17 +54,12 @@ function settingsSchema(semester: Doc<"semesters">) {
 		});
 }
 
-/**
- * The semester's first and last date, the application deadline, when events made from the plan
- * start and the standard terms PDF. Every value starts empty until an editor sets it.
- */
 export function SemesterSettingsForm({ semester }: Readonly<{ semester: Doc<"semesters"> }>) {
 	const setRange = useMutation(api.semesterPlanning.semesters.mutations.setRange);
 	const updateSettings = useMutation(api.semesterPlanning.semesters.mutations.updateSettings);
 	const [saveError, setSaveError] = useState<string>();
 	const locked = semester.status === "closed";
 
-	// useForm takes these options again on every render, so the validator follows the live semester.
 	const form = useForm({
 		defaultValues: {
 			firstDate: semester.firstDate ?? "",
@@ -79,8 +74,6 @@ export function SemesterSettingsForm({ semester }: Readonly<{ semester: Doc<"sem
 			const rangeChanged =
 				value.firstDate !== (semester.firstDate ?? "") ||
 				value.lastDate !== (semester.lastDate ?? "");
-			// The range and the settings are two mutations. Once the range is saved, a failure after
-			// it says so; the next save compares with the new range and only sends the settings.
 			let rangeSaved = false;
 			try {
 				if (rangeChanged && value.firstDate && value.lastDate) {

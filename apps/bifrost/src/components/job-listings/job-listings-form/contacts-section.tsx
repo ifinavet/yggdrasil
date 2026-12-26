@@ -61,7 +61,6 @@ export default function ContactsSection({ field }: Readonly<ContactsSectionProps
 
 		field.handleChange([...field.state.value, newContact]);
 
-		// Reset form fields
 		setContactName("");
 		setContactEmail("");
 		setContactPhone("");

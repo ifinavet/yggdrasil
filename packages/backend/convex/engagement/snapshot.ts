@@ -101,7 +101,6 @@ export function baselineFor(
 	timeline?: ForecastTimeline,
 ) {
 	const comparable = (past: PastCurve) =>
-		// Missing settings on legacy events mean unknown, not explicitly disabled.
 		past.timeline?.remindersEnabled === undefined ||
 		timeline?.remindersEnabled === undefined ||
 		past.timeline.remindersEnabled === timeline.remindersEnabled;
@@ -118,7 +117,6 @@ export function baselineFor(
 	const poolCurve = medianCurve(pool.map(aligned));
 	const ownCurve = medianCurve(own.map(aligned));
 	const size = pool.length + own.length;
-	// Avoid reversing a company’s established pattern with unrelated companies.
 	if (ownCurve && own.length >= MIN_FORECAST_EVENTS) return { curve: ownCurve, size: own.length };
 	if (!ownCurve) return poolCurve && { curve: poolCurve, size };
 	if (!poolCurve) return { curve: ownCurve, size };

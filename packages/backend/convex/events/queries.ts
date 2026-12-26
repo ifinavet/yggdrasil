@@ -21,13 +21,6 @@ export const eventSemesterValidator = v.union(
 	...EVENT_SEMESTERS.map((semester) => v.literal(semester)),
 );
 
-/**
- * Fetches the next published events from the current week onward.
- *
- * @param {number} n - The maximum number of events to return.
- *
- * @returns {Array<PublicEvent & { organizers: Awaited<ReturnType<typeof getOrganizers>> }>} - The upcoming events with organizer details.
- */
 export const getLatest = query({
 	args: {
 		n: v.number(),
@@ -56,13 +49,6 @@ export const getLatest = query({
 	},
 });
 
-/**
- * Fetches the next published upcoming events.
- *
- * @param {number} n - The maximum number of events to return.
- *
- * @returns {Array<PublicEvent & { hostingCompanyName: string, hostingCompanyLogoUrl: string | null }>} - The upcoming published events with hosting company names and logo urls.
- */
 export const getUpcoming = query({
 	args: {
 		n: v.number(),
@@ -93,15 +79,6 @@ async function withHostingCompanyLogo(ctx: QueryCtx, events: Doc<"events">[]) {
 	);
 }
 
-/**
- * Fetches all events for a given semester and year.
- *
- * @param {EventSemester} semester - The semester, "vår" or "høst".
- * @param {number} year - The year to fetch events for.
- * @param {string | undefined} status - An unused optional status parameter.
- *
- * @returns {Array<Doc<"events"> & { hostingCompanyName: string }>} - All events in the semester with hosting company names.
- */
 export const getAllEvents = internalQuery({
 	args: {
 		semester: eventSemesterValidator,
@@ -122,16 +99,6 @@ export const getAllEvents = internalQuery({
 	},
 });
 
-/**
- * Fetches every event in a semester with what the internal overview needs.
- *
- * @param {EventSemester} semester - The semester, "vår" or "høst".
- * @param {number} year - The year to fetch events for.
- *
- * @throws - An error if the caller does not have an internal role.
- *
- * @returns - The semester's events sorted by start, with company, organizers, registration counts and feedback status.
- */
 export const getAll = query({
 	args: {
 		semester: eventSemesterValidator,
@@ -198,13 +165,6 @@ export function companyLoader(ctx: QueryCtx) {
 	};
 }
 
-/**
- * Fetches the current semester's published events grouped by month.
- *
- * @param {boolean} isExternal - Whether to only include events with an external URL.
- *
- * @returns {Record<string, Array<PublicEvent & { hostingCompanyName: string, hostingCompanyLogoUrl: string | null, participationCount: number }>>} - Current semester events grouped by month name.
- */
 export const getCurrentSemester = query({
 	args: {
 		isExternal: v.boolean(),
@@ -256,14 +216,6 @@ export const getCurrentSemester = query({
 	},
 });
 
-/**
- * Fetches an event by id or slug with hosting company and organizer data.
- *
- * @param {string} identifier - Either the event id or event slug.
- *
- * @throws - An error if the event or hosting company cannot be resolved.
- * @returns {Doc<"events"> & { hostingCompanyName: string, hostingCompanyDescription: string, hostingCompanyLogoUrl: string | null, organizers: Awaited<ReturnType<typeof getOrganizers>> }} - The resolved event payload.
- */
 export const getEvent = query({
 	args: {
 		identifier: v.string(),
@@ -298,14 +250,6 @@ export const getEvent = query({
 	},
 });
 
-/**
- * Resolves organizer records for an event into display data.
- *
- * @param {QueryCtx} ctx - The Convex query context.
- * @param {Id<"events">} eventId - The event id to fetch organizers for.
- *
- * @returns {Promise<Array<{ id: Id<"eventOrganizers">, name: string, role: OrganizerRole, userId: Id<"users">, imageUrl: string, email: string }>>} - Organizer display data for the event.
- */
 export async function getOrganizers(ctx: QueryCtx, eventId: Id<"events">) {
 	const organizers = await ctx.db
 		.query("eventOrganizers")
@@ -375,11 +319,6 @@ export async function getOrganizerEmails(
 	);
 }
 
-/**
- * Fetches all semester options covered by the stored events.
- *
- * @returns {Array<{ year: number, semester: EventSemester }>} - The available semesters.
- */
 export const getPossibleSemesters = query({
 	handler: async (ctx) => {
 		const firstEvent = await ctx.db.query("events").withIndex("by_eventStart").order("asc").first();
@@ -401,13 +340,6 @@ export const getPossibleSemesters = query({
 	},
 });
 
-/**
- * Fetches organizers for an event by id.
- *
- * @param {Id<"events">} id - The id of the event to inspect.
- *
- * @returns {Array<Doc<"eventOrganizers"> & { name: string }>} - The organizers with resolved names.
- */
 export const getOrganizersByEventId = query({
 	args: {
 		id: v.id("events"),

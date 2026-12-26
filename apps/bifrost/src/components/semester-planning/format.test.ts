@@ -22,7 +22,6 @@ describe("semester days", () => {
 
 describe("formatMoment", () => {
 	it("shows a moment in Oslo time, without the full stop after a short month", () => {
-		// 23:30 UTC on 2 December is 00:30 on 3 December in Oslo.
 		const moment = Date.UTC(2026, 11, 2, 23, 30);
 		expect(formatMoment(moment, "day")).toBe("3. des");
 		expect(formatMoment(moment, "dayTime")).toBe("3. des, 00:30");

@@ -1,16 +1,13 @@
 "use client";
 
 import { type Editor, isNodeSelection } from "@tiptap/react";
-// --- Styles ---
 import { Button } from "@workspace/ui/components//button";
 import { Input } from "@workspace/ui/components//input";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components//popover";
 import { Separator } from "@workspace/ui/components//separator";
 import { CornerDownLeft, ExternalLink, Link, Trash } from "lucide-react";
 import * as React from "react";
-// --- Hooks ---
 import { useTiptapEditor } from "@/hooks/use-tiptap-editor";
-// --- Lib ---
 import { isMarkInSchema } from "@/utils/tiptap-utils";
 
 export interface LinkHandlerProps {
@@ -34,7 +31,6 @@ export const useLinkHandler = (props: Readonly<LinkHandlerProps>) => {
 	React.useEffect(() => {
 		if (!editor) return;
 
-		// Get URL immediately on mount
 		const { href } = editor.getAttributes("link");
 
 		if (editor.isActive("link") && !url) {
@@ -183,23 +179,9 @@ const LinkMain: React.FC<Readonly<LinkMainProps>> = ({
 };
 
 export interface LinkPopoverProps {
-	/**
-	 * The TipTap editor instance.
-	 */
 	readonly editor?: Editor | null;
-	/**
-	 * Whether to hide the link popover.
-	 * @default false
-	 */
 	readonly hideWhenUnavailable?: boolean;
-	/**
-	 * Callback for when the popover opens or closes.
-	 */
 	readonly onOpenChange?: (isOpen: boolean) => void;
-	/**
-	 * Whether to automatically open the popover when a link is active.
-	 * @default true
-	 */
 	readonly autoOpenOnLinkActive?: boolean;
 }
 

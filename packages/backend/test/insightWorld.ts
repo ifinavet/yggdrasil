@@ -72,7 +72,6 @@ async function attend(
 	});
 }
 
-/** The students in the world, by the names the scenarios use. */
 type UserName =
 	"u1" | "u2" | "u3" | "u4" | "u5" | "u6" | "u7" | "u8" | "u9" | "u10" | "u11" | "u12" | "u13";
 
@@ -107,7 +106,6 @@ export async function buildWorld() {
 		["u12", { degree: "Bachelor", year: 1 }],
 		["u13"],
 	];
-	// Every name is filled in by the loop below.
 	const u = {} as Record<UserName, Id<"users">>;
 	for (const [name, profile] of profiles) {
 		const user = await insertUser(t, `${name}@example.com`);

@@ -25,12 +25,6 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { shortDayTitle } from "../format";
 
-/**
- * «Legg til arrangement»: puts an event from the calendar into the plan, or imports every event in
- * the semester's period at once. Events already in a plan, by hand or through an application, are
- * not offered. Used for the events made before semester planning, and for anything planned
- * outside it.
- */
 export function AddPlanEventButton({ semester }: Readonly<{ semester: Doc<"semesters"> }>) {
 	const [open, setOpen] = useState(false);
 	const [pending, setPending] = useState(false);

@@ -1,7 +1,3 @@
-// Company-facing copy for the Hugin application form (/bestill-bedpres), the email confirmation
-// (/bestill-bedpres/bekreft) and the receipt.
-// Validation messages live in the shared schema (packages/shared/semester/application.ts).
-
 export const COMPANY_APPLICATION_COPY = {
 	title: "Søk om bedriftsarrangement",
 	lede: "Så hyggelig at dere vil besøke studentene våre! Det tar rundt fem minutter, og det dere skriver lagres underveis, så dere kan ta en pause og komme tilbake senere.",
@@ -25,7 +21,6 @@ export const COMPANY_APPLICATION_COPY = {
 	},
 	optional: "Valgfritt",
 	yesNo: { yes: "Ja", no: "Nei" },
-	/** The label of the hidden field only bots fill in. */
 	honeypot: "La dette feltet stå tomt",
 	company: {
 		label: "Hvilken bedrift gjelder det?",

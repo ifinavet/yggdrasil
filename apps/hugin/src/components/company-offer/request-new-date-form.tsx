@@ -20,11 +20,6 @@ const COPY = COMPANY_OFFER_COPY.newDate;
 const DATES_LABEL_ID = "requested-dates-label";
 const DATES_ERROR_ID = "requested-dates-error";
 
-/**
- * Asks for other dates instead of the offered one. The company picks among the semester's open
- * days in the same month and week grid as the application form; the page never shows which days
- * other companies have.
- */
 export function RequestNewDateForm({
 	token,
 	openDates,
@@ -40,7 +35,6 @@ export function RequestNewDateForm({
 			setServerError(undefined);
 			const comment = value.comment.trim();
 			try {
-				// The live query then moves the page to the requested state.
 				await requestNewDate({
 					token,
 					dates: value.dates,

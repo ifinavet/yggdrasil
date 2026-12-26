@@ -1,8 +1,6 @@
 import { MAX_OFFER_COMMENT_LENGTH, MAX_REQUESTED_DATES } from "@workspace/shared/semester/limits";
 import { z } from "zod";
 
-// Client-side rules for answering an offer. They mirror offers/mutations.ts, which has the last word.
-
 export const acceptOfferSchema = z.object({
 	acceptTerms: z
 		.boolean()

@@ -4,11 +4,6 @@ import { logRegistrationChange, refreshTouched, type TouchedEvents } from "../..
 import { fillOpenSeats } from "../registrations/mutations";
 import { OFFER_ANSWER_WINDOW_MS } from "./offer";
 
-/**
- * Checks pending registrations and reoffers seats when the response window expires.
- *
- * @returns {Promise<void>} - Resolves when all pending registrations have been processed.
- */
 export const checkPendingRegistrations = internalMutation({
 	handler: async (ctx) => {
 		const ONE_HOUR_MS = 60 * 60 * 1000;
@@ -16,9 +11,6 @@ export const checkPendingRegistrations = internalMutation({
 
 		const now = Date.now();
 
-		// Get all event where we care if there are any pending registrations.
-		// We only care about the one where registration is open and it is less than one hours since the event has started
-		// This is to offset for the fact that the cron only runs every two hours.
 		const eventsWithOpenRegistrations = await ctx.db
 			.query("events")
 			.withIndex("by_registrationOpens", (q) =>
@@ -29,9 +21,6 @@ export const checkPendingRegistrations = internalMutation({
 			.filter((q) => q.eq(q.field("published"), true))
 			.collect();
 
-		// Expire stale offers first, then fill every freed seat once per event.
-		// Running this sequentially keeps each event's waitlist promotions in order,
-		// so several offers expiring in the same run each free a seat for someone new.
 		const touched: TouchedEvents = new Set();
 		for (const event of eventsWithOpenRegistrations) {
 			const pendingRegistrations = await ctx.db
@@ -47,7 +36,6 @@ export const checkPendingRegistrations = internalMutation({
 			);
 			if (expiredRegistrations.length === 0) continue;
 
-			// Move to the back of the waitlist
 			for (const registration of expiredRegistrations) {
 				await ctx.db.patch(registration._id, {
 					status: "waitlist",
@@ -62,11 +50,6 @@ export const checkPendingRegistrations = internalMutation({
 	},
 });
 
-/**
- * Clears waitlist and pending registrations for today's events and sends free-for-all emails.
- *
- * @returns {Promise<void>} - Resolves when the affected registrations have been cleared.
- */
 export const clearWaitlistAndPending = internalMutation({
 	handler: async (ctx) => {
 		const now = Date.now();
@@ -104,7 +87,6 @@ export const clearWaitlistAndPending = internalMutation({
 					registrations.filter((reg) => reg.status === "registered").length;
 				if (availablePlaces === 0) return;
 
-				// Delete and notify the students on the waitlist
 				for (const reg of registrations.filter((reg) => reg.status !== "registered")) {
 					const user = await ctx.db.get(reg.userId);
 					if (!user || user.deleted) {
@@ -113,7 +95,6 @@ export const clearWaitlistAndPending = internalMutation({
 						continue;
 					}
 
-					// Notify registrant of the free-for all
 					await ctx.scheduler.runAfter(0, internal.emails.sendFreeForAll, {
 						participantEmail: user.email,
 						eventId: event._id,
@@ -121,7 +102,6 @@ export const clearWaitlistAndPending = internalMutation({
 						availableSeats: availablePlaces,
 					});
 
-					// Delete registrations
 					await ctx.db.delete(reg._id);
 					await logRegistrationChange(ctx, reg, "cleared", now, touched);
 				}

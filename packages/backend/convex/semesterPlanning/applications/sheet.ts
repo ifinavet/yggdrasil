@@ -15,7 +15,6 @@ import { SHEET_HEADER } from "./sheetRow";
 const SCOPE = "https://www.googleapis.com/auth/spreadsheets";
 const SHEETS_URL = "https://sheets.googleapis.com/v4/spreadsheets";
 const TIMEOUT_MS = 15_000;
-/** How long to wait before each new try after a failure; then Navet is told in Slack. */
 const RETRY_DELAYS_MS = [60_000, 10 * 60_000, 60 * 60_000];
 
 type SheetsConfig = Readonly<{ google: GoogleConfig; spreadsheetId: string }>;
@@ -43,12 +42,10 @@ async function accessToken(google: GoogleConfig): Promise<string> {
 	throw new Error("Google-innloggingen for regnearket feilet.");
 }
 
-/** A tab name in A1 notation: «'Våren 2027'». */
 function range(title: string): string {
 	return encodeURIComponent(`'${title.replaceAll("'", "''")}'!A1`);
 }
 
-/** Adds `row` to the tab `title`, and makes the tab with a header row first if it is missing. */
 export async function appendRow(
 	config: SheetsConfig,
 	title: string,
@@ -85,13 +82,6 @@ export async function appendRow(
 	);
 }
 
-/**
- * Adds one received application to the sheet, once. A failure is tried again later, and after the
- * last try Navet gets an alert in Slack, so a missing row is never silent.
- *
- * @param {Id<"companyApplications">} applicationId - The received application.
- * @param {number} [attempt] - How many tries have failed before this one.
- */
 export const appendApplication = internalAction({
 	args: { applicationId: v.id("companyApplications"), attempt: v.optional(v.number()) },
 	returns: v.null(),
@@ -145,7 +135,6 @@ export const appendMissing = internalAction({
 			internal.semesterPlanning.applications.sheetRow.missingInSemester,
 			{ semesterId },
 		);
-		// One after another, so the rows keep the order the applications came in.
 		for (const [index, applicationId] of missing.entries()) {
 			await ctx.scheduler.runAfter(
 				index * 2000,

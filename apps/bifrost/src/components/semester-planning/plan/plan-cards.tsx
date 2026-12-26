@@ -14,7 +14,6 @@ import {
 	RemovePlanEventButton,
 } from "./plan-parts";
 
-/** The plan on small screens: one stacked entry per semester date instead of a wide table. */
 export function PlanCards({
 	days,
 	showContactDetails,

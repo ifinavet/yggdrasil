@@ -25,8 +25,8 @@ export default function createCalendarEventIcs(
 ) {
 	const startTime = toCompactUtc(eventStart);
 	const endTime = toCompactUtc(eventStart + DEFAULT_EVENT_DURATION_MS);
-	const uid = `${Date.now()}@ifinavet.no`; // unique ID
-	const dtstamp = toCompactUtc(Date.now()); // creation timestamp
+	const uid = `${Date.now()}@ifinavet.no`;
+	const dtstamp = toCompactUtc(Date.now());
 	const plainDescription = escapeICSText(htmlToPlainText(description));
 
 	const icsContent = `BEGIN:VCALENDAR

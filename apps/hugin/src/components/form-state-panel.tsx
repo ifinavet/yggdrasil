@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 
-/** Composed panel for the states where there is no questionnaire to fill in. */
 export function FormStatePanel({
 	icon,
 	title,

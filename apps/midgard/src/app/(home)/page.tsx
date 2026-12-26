@@ -20,17 +20,6 @@ import MainSponsorCardSkeleton from "@/components/loaders/home/main-sponsor-skel
 export default function HomePage() {
 	return (
 		<div className="grid gap-8">
-			{/* Welcome banner for the new website, remove at the end of august. */}
-			{/*<div className='-mt-8 text-pretty bg-primary-light py-4 text-center font-semibold text-lg text-primary dark:text-primary-foreground'>
-				<Link
-					href='/info/velkommen-til-den-nye-navet-siden!'
-					className='whitespace-normal text-pretty hover:cursor-pointer hover:underline'
-				>
-					Velkommen til Navets nye nettside! For mer informasjon, trykk her!
-				</Link>
-			</div>/*}
-			{/* Welcome banner for the new website, remove at the end of august. */}
-
 			<PendingFeedbackBanner />
 
 			<div className="mx-4 flex max-w-6xl flex-col items-center justify-center gap-6 sm:mx-auto sm:px-6 md:grid md:grid-cols-12 md:items-end">

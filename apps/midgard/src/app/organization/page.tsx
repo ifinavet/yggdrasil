@@ -212,8 +212,8 @@ export default async function OrganizationPage() {
 
 function FlowyLine({
 	className = "text-sky-500 stroke-6",
-	curveHeight = 160, // wave height
-	baseHeight = 160, // vertical center
+	curveHeight = 160,
+	baseHeight = 160,
 }: Readonly<{
 	className?: string;
 	curveHeight?: number;

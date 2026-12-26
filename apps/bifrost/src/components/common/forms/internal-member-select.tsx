@@ -6,7 +6,6 @@ import { SearchSelect } from "@workspace/ui/components/search-select";
 import { cn } from "@workspace/ui/lib/utils";
 import { useQuery } from "convex/react";
 
-/** Picks one internal member, e.g. an organizer or a board member. */
 export default function InternalMemberSelect({
 	labelId,
 	value,
@@ -22,9 +21,7 @@ export default function InternalMemberSelect({
 	value: string | null;
 	onChange: (userId: Id<"users">) => void;
 	invalid?: boolean;
-	/** Members already picked elsewhere, e.g. in another role, left out of the list. */
 	exclude?: ReadonlySet<string>;
-	/** Adds a choice that clears the pick, calling `onClear`. */
 	clearLabel?: string;
 	onClear?: () => void;
 	disabled?: boolean;

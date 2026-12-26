@@ -93,11 +93,9 @@ export async function syncFeedbackCampaign(
 			await finishCampaign(ctx, existing, "cancelled");
 		return;
 	}
-	// Once invitations exist, changes to the event cannot reset answers or send a second campaign.
 	if (existing && existing.status !== "scheduled" && existing.formVersionId) return;
 	const opensAt = feedbackOpensAt(event.eventStart);
 	if (existing?.status === "scheduled" && existing.opensAt === opensAt) return;
-	// Routine event edits must still save when feedback can no longer be scheduled.
 	if (!(await canScheduleFeedback(ctx, event, opensAt, requireSchedule))) {
 		if (existing?.status === "scheduled" && !(await hasSentForms(ctx, existing)))
 			await finishCampaign(ctx, existing, "cancelled");
@@ -120,7 +118,6 @@ export async function syncFeedbackCampaign(
 	} else {
 		campaignId = await ctx.db.insert("feedbackCampaigns", { eventId, ...schedule });
 	}
-	// Old sleeping workflows are harmless: every step checks the campaign generation before writing.
 	const workflowId = await start(ctx, internal.feedback.delivery.workflows.campaignV1, {
 		campaignId,
 		generation,

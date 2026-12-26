@@ -499,7 +499,6 @@ describe("finalizePlan", () => {
 		const applicationId = await insertApplication(t, semesterId, {
 			status: "confirmed",
 			assignedDate: "2027-02-09",
-			// The org.nr. of the fixture's company profile, «Testbedrift».
 			orgNumber: "123456789",
 			registry: {
 				name: "TESTBEDRIFT AS",
@@ -509,7 +508,6 @@ describe("finalizePlan", () => {
 			responsibleUserId: responsible._id,
 			helperUserIds: [helper._id],
 		});
-		// FJORDKODE AS has no company profile.
 		await insertApplication(t, semesterId, { status: "confirmed", assignedDate: "2027-02-11" });
 		await insertApplication(t, semesterId, { status: "declined" });
 		return {
@@ -542,7 +540,6 @@ describe("finalizePlan", () => {
 		});
 		expect((await applicationById(t, applicationId)).eventId).toBe(event?._id);
 		const organizers = await t.run((ctx) => ctx.db.query("eventOrganizers").collect());
-		// The hand-picked team is kept; the last medhjelper is proposed.
 		expect(organizers.map((row) => [row.userId, row.role]).slice(0, 2)).toEqual([
 			[responsible._id, "hovedansvarlig"],
 			[helper._id, "medhjelper"],
@@ -589,7 +586,6 @@ describe("finalizePlan", () => {
 		await t.run((ctx) =>
 			ctx.db.patch(applicationId, { responsibleUserId: undefined, helperUserIds: undefined }),
 		);
-		// Emil already organizes an event in the semester, so he is picked last.
 		const otherEventId = await insertEvent(t, companyId, {
 			eventStart: Date.parse("2027-03-02T15:15:00Z"),
 		});
@@ -960,7 +956,6 @@ describe("queries", () => {
 	it("listOpenForApplications returns only open dates and needs no login", async () => {
 		const { t } = await setup();
 		const semesterId = await insertSemester(t, { status: "open", infoText: "Hei" });
-		// The information text is no longer shown to companies, so it is left out.
 		await t.run(async (ctx) => {
 			await ctx.db.insert("semesterDates", {
 				semesterId,

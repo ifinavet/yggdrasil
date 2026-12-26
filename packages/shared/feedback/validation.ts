@@ -80,7 +80,6 @@ export function feedbackOptionsSchema(choices: readonly string[], allowOther = f
 		);
 }
 
-/** A Standard Schema validator, accepted directly by TanStack React Form. */
 export function feedbackAnswersSchema(fields: FeedbackField[]) {
 	const shape: Record<string, z.ZodType> = {};
 	for (const field of fields) {
@@ -101,7 +100,6 @@ export function feedbackAnswersSchema(fields: FeedbackField[]) {
 		);
 	}
 	return z.preprocess(
-		// Only submitted own properties are answers; inherited properties are omitted.
 		(data) =>
 			data !== null && typeof data === "object" && !Array.isArray(data)
 				? Object.assign(Object.create(null), data)
@@ -115,7 +113,6 @@ export function validateFeedbackFields(fields: unknown): string | null {
 	return result.success ? null : (result.error.issues[0]?.message ?? "Ugyldig skjema.");
 }
 
-/** Maps Zod issues to the existing field-error contract for mutation callers. */
 export function feedbackErrors(fields: FeedbackField[], data: unknown): Record<string, string> {
 	const result = feedbackAnswersSchema(fields).safeParse(data);
 	if (result.success) return {};

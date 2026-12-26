@@ -110,7 +110,6 @@ export function orderFormErrors(
 
 export type SubmissionAttempt = { payload: string; submissionId: string };
 
-/** Retry the same payload with the same key, but allow corrected forms to be submitted anew. */
 export function submissionAttempt(
 	form: OrderFormArgs,
 	previous?: SubmissionAttempt,

@@ -25,7 +25,6 @@ import { queueEventNotification } from "./state";
 
 const START = Date.parse("2026-10-29T15:15:00Z");
 const NOW = eventPlanningAt(START, 35);
-// These lifecycle fixtures open registration two weeks before the event unless overridden.
 const insertEvent: typeof insertFixtureEvent = (t, companyId, overrides = {}) =>
 	insertFixtureEvent(t, companyId, {
 		registrationOpens: eventPlanningAt(overrides.eventStart ?? START, 14),
@@ -1396,7 +1395,6 @@ describe("existing and new event alert parity", () => {
 			const system = await t.run((ctx) => ctx.db.query("slackSystemDeliveries").collect());
 			expect(system).toHaveLength(1);
 			expect(system[0]?.text).toContain("Åpne rapporten");
-			// A missing system delivery is recovered even when the company notice was delivered.
 			await t.run((ctx) => ctx.db.delete(system[0]?._id));
 			await run(t);
 			expect(await t.run((ctx) => ctx.db.query("slackSystemDeliveries").collect())).toHaveLength(1);

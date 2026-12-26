@@ -45,7 +45,6 @@ export const enqueue = internalMutation({
 					html: args.html,
 					idempotencyKey: key,
 				});
-		// Queueing and storing the token hash share a transaction, so a retry cannot send a second link.
 		await ctx.db.patch(report._id, {
 			tokenHash: await hashLinkToken(token),
 			emailId,

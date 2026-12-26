@@ -1,5 +1,3 @@
-// Skeleton components for loading states
-
 export { default as ButtonSkeleton } from "./button-skeleton";
 export { default as ContainerCardSkeleton } from "./container-card-skeleton";
 export { default as EventCardSkeleton } from "./event-card-skeleton";

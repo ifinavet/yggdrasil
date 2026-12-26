@@ -80,7 +80,6 @@ async function applications(t: TestBackend) {
 	return t.run((ctx) => ctx.db.query("companyApplications").collect());
 }
 
-/** The semester Hugin would pick: the open one, else whatever semester exists. */
 async function chosenSemesterId(t: TestBackend): Promise<Id<"semesters">> {
 	const semester = await t.run(
 		async (ctx) =>
@@ -93,10 +92,6 @@ async function chosenSemesterId(t: TestBackend): Promise<Id<"semesters">> {
 	return semester._id;
 }
 
-/**
- * Sends the form like Hugin, and by default confirms it from the emailed link, so the application
- * is received. With `confirm: false` it stays pending.
- */
 async function submitWith(
 	t: TestBackend,
 	{
@@ -534,7 +529,6 @@ describe("submit", () => {
 			ctx.db.insert("semesterDates", { semesterId: autumn, date: "2026-09-29" }),
 		);
 
-		// Spring dates sent with the autumn semester.
 		expect(await refusalMessageFrom(submitWith(t, { semesterId: autumn }))).toBe(
 			"Én eller flere av datoene er ikke åpne lenger. Last inn siden på nytt.",
 		);

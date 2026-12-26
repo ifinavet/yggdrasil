@@ -97,7 +97,6 @@ export function slackClient(config: SlackConfig) {
 	}
 
 	return {
-		/** Recover a bot-created channel after a successful create whose response was lost. */
 		async ensurePrivateChannel(
 			name: string,
 			owner: string,
@@ -188,7 +187,6 @@ export function slackClient(config: SlackConfig) {
 				client_msg_id?: string;
 				metadata?: { event_type?: string; event_payload?: { key?: string } };
 			};
-			// Restrict recovery to this notice's lifetime, rather than repeatedly scanning all history.
 			const findPage = async (cursor = ""): Promise<boolean> => {
 				const body = await call<{ messages?: Message[] }>("conversations.history", {
 					channel,
@@ -197,8 +195,6 @@ export function slackClient(config: SlackConfig) {
 					limit: "100",
 					...(cursor && { cursor }),
 				});
-				// History access is optional: durable sentAt markers still prevent routine duplicates.
-				// Without it, a lost post response can be retried, but must not block all delivery.
 				if (!body.ok && body.error === "missing_scope") return false;
 				if (!body.ok) throw new SlackError(`Slack avviste meldingsoppslaget: ${body.error}.`);
 				if (

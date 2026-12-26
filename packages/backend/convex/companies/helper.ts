@@ -12,15 +12,6 @@ export async function requireLogo(ctx: QueryCtx, id: string): Promise<Id<"_stora
 	return storageId;
 }
 
-/**
- * The URL of a company's logo, or null when the company, its logo or the stored file is missing.
- * Unlike `getById`, it never throws, so a list can show the companies that have a logo.
- *
- * @param {QueryCtx} ctx - The Convex query context.
- * @param {Id<"companies">} companyId - The company profile.
- *
- * @returns {Promise<string | null>} - The logo URL, or null.
- */
 export async function findCompanyLogoUrl(
 	ctx: QueryCtx,
 	companyId: Id<"companies">,

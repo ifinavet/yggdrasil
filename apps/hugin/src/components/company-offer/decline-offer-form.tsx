@@ -21,10 +21,6 @@ function isDeclineReason(value: string): value is (typeof DECLINE_REASONS)[numbe
 	return (DECLINE_REASONS as readonly string[]).includes(value);
 }
 
-/**
- * Confirms that the company says no for this semester. Declining withdraws the application, so
- * the step spells that out before the company answers.
- */
 export function DeclineOfferForm({
 	token,
 	offer,
@@ -41,7 +37,6 @@ export function DeclineOfferForm({
 			setServerError(undefined);
 			const comment = value.comment.trim();
 			try {
-				// The live query then moves the page to the declined state.
 				await decline({
 					token,
 					...(comment ? { comment } : {}),

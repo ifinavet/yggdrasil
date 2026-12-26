@@ -14,7 +14,6 @@ export function validEmailToken(token: string) {
 	return token.length === LINK_TOKEN_LENGTH && /^[\w-]+$/.test(token);
 }
 
-/** What an emailed link answers once it can no longer be confirmed: the receipt, or why not. */
 export function closedLinkStates<Receipt extends GenericValidator>(receipt: Receipt) {
 	return [
 		v.object({ state: v.literal("confirmed"), receipt }),

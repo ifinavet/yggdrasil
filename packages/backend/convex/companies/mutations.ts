@@ -15,12 +15,6 @@ import { findApplicationForEvent } from "../semesterPlanning/planEvents/helper";
 import { requireLogo } from "./helper";
 import { confirmSponsorPeriod, endSponsorPeriod, startSponsorPeriod } from "./sponsorship";
 
-/**
- * Generates a temporary upload URL for storing a company logo in Convex storage.
- *
- * @throws - An error if the mutation is tried to be called without the user being authenticated.
- * @returns {string} - A temporary upload URL for the logo file.
- */
 export const generateUploadUrl = mutation({
 	handler: async (ctx) => {
 		await requireRole(ctx, adminRoles);
@@ -31,15 +25,6 @@ export const generateUploadUrl = mutation({
 	},
 });
 
-/**
- * Creates a new company logo record from an uploaded storage file.
- *
- * @param {Id<"_storage">} id - The file id for the uploaded logo in Convex storage.
- * @param {string} name - The name to store for the uploaded company logo.
- *
- * @throws - An error if the mutation is tried to be called without the user being authenticated.
- * @returns {Id<"companyLogos">} - The id of the created company logo document.
- */
 export const uploadCompanyLogo = mutation({
 	args: {
 		id: v.id("_storage"),
@@ -57,17 +42,6 @@ export const uploadCompanyLogo = mutation({
 	},
 });
 
-/**
- * Creates a company linked to an existing logo.
- *
- * @param {number} orgNumber - The organization number for the company.
- * @param {string} name - The company name.
- * @param {string} description - The company description.
- * @param {Id<"companyLogos">} logo - The id of the company logo document.
- *
- * @throws - An error if the mutation is tried to be called without the user being authenticated.
- * @returns {null} - Returns null when the company is created successfully.
- */
 export const create = mutation({
 	args: {
 		orgNumber: v.number(),
@@ -88,18 +62,6 @@ export const create = mutation({
 	},
 });
 
-/**
- * Updates an existing company and replaces its core profile fields.
- *
- * @param {Id<"companies">} id - The id of the company to update.
- * @param {number} orgNumber - The updated organization number.
- * @param {string} name - The updated company name.
- * @param {string} description - The updated company description.
- * @param {Id<"companyLogos">} logo - The updated company logo id.
- *
- * @throws - An error if the mutation is tried to be called without the user being authenticated.
- * @returns {null} - Returns null when the company is updated successfully.
- */
 export const update = mutation({
 	args: {
 		id: v.id("companies"),
@@ -185,14 +147,6 @@ export const confirmSponsorStart = mutation({
 	},
 });
 
-/**
- * Switches the main sponsor flag to the provided company.
- *
- * @param {Id<"companies">} companyId - The company id that should become the main sponsor.
- *
- * @throws - An error if the mutation is tried to be called without the user being authenticated.
- * @returns {null} - Returns null when the main sponsor is updated successfully.
- */
 export const updateMainSponsor = mutation({
 	args: {
 		companyId: v.id("companies"),
@@ -202,7 +156,6 @@ export const updateMainSponsor = mutation({
 
 		const company = await ctx.db.get(id);
 		if (!company) throw new ConvexError("Fant ikke bedriften.");
-		// Unset previous main sponsor
 		const previousMainSponsor = await ctx.db
 			.query("companies")
 			.filter((q) => q.eq(q.field("mainSponsor"), true))
@@ -222,7 +175,6 @@ export const updateMainSponsor = mutation({
 			});
 		}
 
-		// Set new main sponsor
 		await ctx.db.patch(id, { mainSponsor: true, sponsorPeriods });
 		if (previousMainSponsor) await syncSponsorInvoices(ctx, previousMainSponsor._id, now);
 		await syncSponsorInvoices(ctx, id, from);
@@ -243,14 +195,6 @@ export const updateMainSponsor = mutation({
 	},
 });
 
-/**
- * Deletes a company by id.
- *
- * @param {Id<"companies">} id - The id of the company to delete.
- *
- * @throws - An error if the mutation is tried to be called without the user being authenticated.
- * @returns {null} - Returns null when the company is deleted successfully.
- */
 export const remove = mutation({
 	args: {
 		id: v.id("companies"),

@@ -5,8 +5,6 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { internalAction, internalMutation, type MutationCtx } from "../_generated/server";
 import { logoSvg, requireLocal } from "../products/localSeed";
 
-// Deterministic local examples. Changes are actual registration log entries,
-// including cancelled seats and waitlist acceptances, not precomputed charts.
 const SCENARIOS = [
 	{
 		name: "Fjordkode",

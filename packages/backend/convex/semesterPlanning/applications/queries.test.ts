@@ -77,7 +77,6 @@ describe("getPlan", () => {
 			helpers: [{ userId: helper._id, name: "Ida Hjelp" }],
 		});
 
-		// Organizers changed on the event win over what the application says.
 		const eventId = await insertEvent(t, companyId);
 		await insertOrganizer(t, eventId, helper._id);
 		await t.run((ctx) => ctx.db.patch(applicationId, { eventId }));

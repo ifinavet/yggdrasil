@@ -47,18 +47,6 @@ export async function givePoints(ctx: MutationCtx, point: WithoutSystemFields<Do
 	await ctx.scheduler.runAfter(DAY_MS, internal.points.mutations.sendPointEmails, { pointId });
 }
 
-/**
- * Lets admins and internal members give a student points from bifrost, then calls givePoints.
- * Attendance and late unregistering call givePoints directly, because organizers and students
- * lack these roles. givePoints is a plain function, so clients cannot call it to skip this check.
- *
- * @param {Id<"students">} id - The id of the student receiving points.
- * @param {string} reason - The reason for the points.
- * @param {number} severity - The number of points to assign.
- *
- * @throws - An error if the student cannot be found.
- * @returns {null} - Returns null when the points are created successfully.
- */
 export const giveManualPoints = mutation({
 	args: {
 		id: v.id("students"),
@@ -104,14 +92,6 @@ export const sendPointEmails = internalMutation({
 	},
 });
 
-/**
- * Soft deletes a points record by id.
- *
- * @param {Id<"points">} id - The id of the points record to remove.
- *
- * @throws - An error if the current user cannot be resolved.
- * @returns {null} - Returns null when the points record is removed successfully.
- */
 export const remove = mutation({
 	args: {
 		id: v.id("points"),
@@ -128,11 +108,6 @@ export const remove = mutation({
 
 const EXPIRY_BATCH = 500;
 
-/**
- * Soft deletes active points records older than roughly six months.
- *
- * @returns {null} - Returns null when the cleanup has completed.
- */
 export const removeExpiredPoints = internalMutation({
 	handler: async (ctx) => {
 		const points = await ctx.db

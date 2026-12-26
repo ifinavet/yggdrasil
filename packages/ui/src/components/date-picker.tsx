@@ -12,16 +12,9 @@ import type { Matcher } from "react-day-picker";
 
 const ISO_DAY = "yyyy-MM-dd";
 
-// The years the month and year dropdowns offer. Without an end, the calendar stops at this year,
-// which makes a date next year impossible to pick.
 const YEARS_BACK = 10;
 const YEARS_AHEAD = 5;
 
-/**
- * A date button with a calendar popover. The value is a "YYYY-MM-DD" day or "" when nobody has
- * picked one yet; it never falls back to a default date. The year dropdown reaches a few years
- * ahead, so dates for coming semesters can be picked.
- */
 export function DatePicker({
 	id,
 	value,
@@ -38,9 +31,7 @@ export function DatePicker({
 	onBlur?: () => void;
 	disabled?: boolean;
 	invalid?: boolean;
-	/** Days the calendar refuses to select. */
 	disabledDays?: Matcher | Matcher[];
-	/** How many years past this one the year dropdown offers. */
 	yearsAhead?: number;
 }>) {
 	const [open, setOpen] = useState(false);

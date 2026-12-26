@@ -29,19 +29,12 @@ import { toast } from "sonner";
 import { shortDayTitle } from "../format";
 import { OfferLink, offerEmail, offerUrl } from "../offer-link";
 
-/** An offer made in this batch: the application, the date it offers and the link to send. */
 type MadeOffer = {
 	application: Doc<"companyApplications">;
 	date: string;
 	url: string;
 };
 
-/**
- * «Lag tilbud til N med dato»: makes an offer link for every application that has a date and is
- * waiting for one, one at a time, with progress in the button. Nothing is emailed: afterwards it
- * lists the links, each with its email text, for the editor to send by hand. A failure is
- * reported with the backend's message and does not stop the rest.
- */
 export function SendOffersButton({
 	applications,
 }: Readonly<{ applications: readonly Doc<"companyApplications">[] }>) {
@@ -51,7 +44,6 @@ export function SendOffersButton({
 	const [made, setMade] = useState<MadeOffer[]>([]);
 
 	const makeAll = async () => {
-		// Only applications with a date are ready for an offer, and the offer is for that date.
 		const batch = applications.flatMap((application) =>
 			application.assignedDate ? [{ application, date: application.assignedDate }] : [],
 		);
@@ -77,7 +69,6 @@ export function SendOffersButton({
 	};
 
 	const count = applications.length;
-	// Stays mounted after the last offer is made, so the links are still there to send.
 	if (count === 0 && made.length === 0 && progress === null) return null;
 	return (
 		<>

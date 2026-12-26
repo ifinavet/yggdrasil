@@ -640,7 +640,6 @@ describe("decline", () => {
 describe("an old link", () => {
 	const assignDate = api.semesterPlanning.applications.mutations.assignDate;
 
-	/** The company asks for another date on the first offer, and the editor gives it one. */
 	async function afterNewDateRequest() {
 		const setup = await offerSetup();
 		const { t, applicationId, editor } = setup;

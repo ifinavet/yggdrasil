@@ -4,11 +4,6 @@ import { Webhook } from "svix";
 import { internal } from "../../_generated/api";
 import { httpAction } from "../../_generated/server";
 
-/**
- * Registers the Clerk webhook route on the application's HTTP router.
- *
- * @param {HttpRouter} http - The router exported from convex/http.ts.
- */
 export function registerClerkRoutes(http: HttpRouter): void {
 	http.route({
 		path: "/clerk-users-webhook",
@@ -19,7 +14,7 @@ export function registerClerkRoutes(http: HttpRouter): void {
 				return new Response("Error occured", { status: 400 });
 			}
 			switch (event.type) {
-				case "user.created": // intentional fallthrough
+				case "user.created":
 				case "user.updated":
 					await ctx.runMutation(internal.users.clerk.mutations.upsertFromClerk, {
 						data: event.data,
@@ -44,13 +39,6 @@ export function registerClerkRoutes(http: HttpRouter): void {
 	});
 }
 
-/**
- * Validates and verifies an incoming Clerk webhook request.
- *
- * @param {Request} req - The incoming HTTP request.
- *
- * @returns {Promise<WebhookEvent | null>} - The verified Clerk event, or null when validation fails.
- */
 async function validateRequest(req: Request): Promise<WebhookEvent | null> {
 	const payloadString = await req.text();
 	const svixId = req.headers.get("svix-id");

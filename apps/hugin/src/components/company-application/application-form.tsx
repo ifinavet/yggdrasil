@@ -38,15 +38,8 @@ export type OpenSemester = FunctionReturnType<
 	typeof api.semesterPlanning.semesters.queries.listOpenForApplications
 >[number];
 
-/** A sent application waiting for the contact person to confirm it from the email. */
 export type SentApplication = { email: string; submissionId: string };
 
-/**
- * The Hugin application form for one open semester, saved as a draft while it is filled in. With
- * several semesters open, `semesterPicker` stands where the semester's name would. It gets a
- * function that saves the draft at once, to call before switching, so the next semester's form
- * starts from the latest answers. Once sent, `onSubmitted` gets where the confirmation link went.
- */
 export function ApplicationForm({
 	semester,
 	semesterPicker,
@@ -86,7 +79,6 @@ export function ApplicationForm({
 				toast.error(COPY.submit.failedTitle, { description: message });
 			};
 			setSubmitError(null);
-			// The schema only passes a draft with a company; this keeps the types honest.
 			if (!draft.company) return fail(UNEXPECTED_COMPANY_ERROR);
 
 			try {
@@ -119,7 +111,6 @@ export function ApplicationForm({
 	const missing = REQUIRED_QUESTIONS.length - answered;
 	const showMissing = attempted && missing > 0;
 
-	// Drop chosen dates that Navet has closed since, also in a restored draft.
 	useEffect(() => {
 		const open = new Set(semester.dates);
 		const chosen = form.getFieldValue("availableDates");
@@ -218,7 +209,6 @@ export function ApplicationForm({
 	);
 }
 
-/** The application deadline, set apart under the heading. Once it has passed, it says so. */
 function Deadline({ date, late }: Readonly<{ date: string; late: boolean }>) {
 	return (
 		<div

@@ -4,7 +4,6 @@ import type { QueryCtx } from "../../_generated/server";
 import { getCurrentUser } from "../../auth/currentUser";
 import { hashLinkToken } from "../../lib/tokens";
 
-/** Shared by the read-only resolver and the atomic submission mutation. */
 export async function getFeedbackTokenAccess(ctx: QueryCtx, token: string, now: number) {
 	if (!feedbackTokenSchema.safeParse(token).success) return { status: "invalid" } as const;
 	const tokenHash = await hashLinkToken(token);
@@ -16,7 +15,6 @@ export async function getFeedbackTokenAccess(ctx: QueryCtx, token: string, now: 
 	return getFeedbackInviteAccess(ctx, await ctx.db.get(storedToken.inviteId), now);
 }
 
-/** The signed-in path: the invite id is only a pointer, ownership is the credential. */
 export async function getOwnFeedbackInviteAccess(ctx: QueryCtx, inviteId: string, now: number) {
 	const id = ctx.db.normalizeId("feedbackInvites", inviteId);
 	const user = await getCurrentUser(ctx);
@@ -58,7 +56,6 @@ export async function getFeedbackInviteAccess(
 			index.eq("formVersionId", publishedVersion._id),
 		)
 		.take(41);
-	// Zod strips storage metadata and validates the bounded snapshot.
 	const validationResult = feedbackFieldsSchema.safeParse(storedFields);
 	if (!validationResult.success) return { status: "invalid" } as const;
 	return {

@@ -7,13 +7,10 @@ import { COMPANY_OFFER_COPY } from "@/lib/company-offer-copy";
 
 export const metadata: Metadata = {
 	title: "Tilbud om bedriftsarrangement",
-	// The token in the address is the only credential: keep it out of search engines and referrers.
-	// Analytics and Sentry skip this page too; see lib/private-paths.ts.
 	robots: { index: false, follow: false },
 	referrer: "no-referrer",
 };
 
-// Shown behind the semester planning gate, which only renders in the browser.
 export const instant = false;
 
 export default function CompanyOfferPage({

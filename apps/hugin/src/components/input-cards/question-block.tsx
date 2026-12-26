@@ -3,7 +3,6 @@ import { cn } from "@workspace/ui/lib/utils";
 import type { ReactNode } from "react";
 import { ERROR_TEXT, ErrorLine } from "../form-controls";
 
-/** The validation messages in a TanStack error list, joined, if there are any. */
 export function errorText(errors: readonly unknown[]): string | undefined {
 	const messages = errors
 		.map((error) =>
@@ -13,17 +12,14 @@ export function errorText(errors: readonly unknown[]): string | undefined {
 	return messages.length > 0 ? messages.join(", ") : undefined;
 }
 
-/** The validation messages on a field, if the field has any. */
 export function fieldErrorText(field: AnyFieldApi): string | undefined {
 	return errorText(field.state.meta.errors ?? []);
 }
 
-/** The labelled prompt, hint and error element ids for one question. */
 export function questionIds(name: string) {
 	return { promptId: `${name}-prompt`, hintId: `${name}-hint`, errorId: `${name}-error` };
 }
 
-/** `aria-describedby` for a question's control: its hint, and its error while there is one. */
 export function questionDescribedBy(
 	name: string,
 	{ hint = false, invalid = false }: { hint?: boolean; invalid?: boolean },
@@ -36,11 +32,6 @@ export function isFieldInvalid(field: AnyFieldApi): boolean {
 	return field.state.meta.isTouched && !field.state.meta.isValid;
 }
 
-/**
- * One question on the sheet: its number, label, an optional hint, the control, and the error
- * line. With `labelFor`, the prompt is the control's <label>. Questions are held apart by space
- * rather than a rule, so the spacing carries the rhythm; `className` sets that space.
- */
 export function QuestionBlock({
 	name,
 	number,
@@ -60,7 +51,6 @@ export function QuestionBlock({
 	error?: string;
 	hint?: ReactNode;
 	labelFor?: string;
-	/** The «Valgfritt» tag shown after the label of a question that can be left empty. */
 	optional?: string;
 	className?: string;
 	children: ReactNode;

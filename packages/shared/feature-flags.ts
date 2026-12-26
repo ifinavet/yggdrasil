@@ -1,4 +1,3 @@
-// Central rollout registry shared by apps and backend. Changes take effect after deployment.
 export const featureFlags = {
 	food: {
 		uiEnabled: false,

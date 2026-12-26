@@ -12,13 +12,8 @@ import { v } from "convex/values";
 import { literalUnion } from "../lib/validators";
 import { studentDegree } from "../users/students/schema";
 
-// Calendar days are Oslo-local "YYYY-MM-DD" strings, so a Tuesday never shifts with the time zone.
-// Moments (sent, responded, consented) are epoch milliseconds, like the rest of the backend.
-
 export const semesterTerm = literalUnion(SEMESTER_TERMS);
 
-// Whether companies can apply for the semester. `draft` means the semester exists but is not yet
-// open for applications, `open` means it accepts them, and `closed` means the deadline has passed.
 export const applicationPeriodStatus = v.union(
 	v.literal("draft"),
 	v.literal("open"),
@@ -35,10 +30,8 @@ export const venue = literalUnion(APPLICATION_VENUES);
 
 export const wantsToUseEscape = literalUnion(ESCAPE_ANSWERS);
 
-// Who buys the food and drinks for the event.
 export const foodPurchaser = literalUnion(FOOD_PURCHASERS);
 
-// Why a company cannot apply: deleted from, bankrupt or being wound up in Enhetsregisteret.
 export const blockedReason = v.union(
 	v.literal("deleted"),
 	v.literal("bankrupt"),
@@ -62,21 +55,17 @@ export const applicationActivityType = v.union(
 	v.literal("details_changed"),
 );
 
-// Who performed an activity: a Navet member, the company itself or the system.
 export const activityActor = v.union(
 	v.literal("internal"),
 	v.literal("company"),
 	v.literal("system"),
 );
 
-// A brreg code with its description, such as the organisation form or industry code.
 const registryCode = v.object({
 	code: v.string(),
 	description: v.string(),
 });
 
-// The Enhetsregisteret entity as it was when the company applied, fetched again on the server at
-// submission. Bifrost shows the application as submitted even if brreg changes later or is down.
 export const brregSnapshotAtSubmission = v.object({
 	name: v.string(),
 	organizationForm: registryCode,
@@ -100,14 +89,12 @@ export const applicationContact = v.object({
 	phone: v.string(),
 });
 
-/** How Navet invoices the company: an email address, free text, or both. */
 export const applicationBilling = v.object({
 	email: v.optional(v.string()),
 	details: v.optional(v.string()),
 	ehfInvoice: v.optional(v.boolean()),
 });
 
-/** What the Hugin form sends. The shared Zod schema checks the details. */
 export const applicationForm = v.object({
 	orgNumber: v.string(),
 	contact: applicationContact,
@@ -129,10 +116,6 @@ export const applicationForm = v.object({
 });
 
 export const semesterPlanningSchema = {
-	/**
-	 * Companies that asked on Hugin to hear when applications open. Each gets one email when a
-	 * semester opens, and is then deleted.
-	 */
 	companyInterest: defineTable({
 		companyName: v.string(),
 		email: v.string(),
@@ -141,23 +124,16 @@ export const semesterPlanningSchema = {
 	semesters: defineTable({
 		year: v.number(),
 		term: semesterTerm,
-		// Set by a human in Bifrost. A semester created by the rollover cron starts without them.
 		firstDate: v.optional(v.string()),
 		lastDate: v.optional(v.string()),
 		applicationDeadline: v.optional(v.string()),
-		// With a hard deadline, Hugin stops taking applications after the deadline day. Otherwise
-		// they are taken until an editor closes the semester.
 		hardDeadline: v.optional(v.boolean()),
 		status: applicationPeriodStatus,
 		infoText: v.optional(v.string()),
 		termsUrl: v.optional(v.string()),
-		// The standard terms as a PDF, shown in Hugin. Wins over `termsUrl`, which older semesters have.
 		termsFileId: v.optional(v.id("_storage")),
-		// The email with the confirm link, written by an editor. Empty means the default text in
-		// packages/shared/semester/confirm-email.ts.
 		confirmEmailSubject: v.optional(v.string()),
 		confirmEmailText: v.optional(v.string()),
-		// When events made from the plan start, as "HH:mm". Set by a human in Bifrost.
 		defaultEventStartTime: v.optional(v.string()),
 		planFinalizedAt: v.optional(v.number()),
 		planFinalizedBy: v.optional(v.id("users")),
@@ -174,8 +150,6 @@ export const semesterPlanningSchema = {
 		closedLabel: v.optional(v.string()),
 	}).index("by_semesterId_and_date", ["semesterId", "date"]),
 
-	// Events an editor put in the plan by hand, or imported from the calendar, on top of the ones
-	// applications make. The plan shows them on the Oslo day of their eventStart.
 	semesterPlanEvents: defineTable({
 		semesterId: v.id("semesters"),
 		eventId: v.id("events"),
@@ -186,7 +160,6 @@ export const semesterPlanningSchema = {
 
 	companyApplications: defineTable({
 		semesterId: v.id("semesters"),
-		// One-time id from the Hugin form, so a double click or retry saves one application.
 		submissionId: v.optional(v.string()),
 		formVersion: v.number(),
 		orgNumber: v.string(),
@@ -223,7 +196,6 @@ export const semesterPlanningSchema = {
 		food: v.optional(v.string()),
 		room: v.optional(v.string()),
 		eventId: v.optional(v.id("events")),
-		// When the application was added as a row to the Google Sheet copy, if it has been.
 		sheetRowAddedAt: v.optional(v.number()),
 	})
 		.index("by_semesterId_and_status", ["semesterId", "status"])
@@ -265,11 +237,6 @@ export const semesterPlanningSchema = {
 		comment: v.optional(v.string()),
 	}).index("by_applicationId", ["applicationId"]),
 
-	/**
-	 * An application sent from Hugin and waiting for the contact person to confirm it by email. It
-	 * becomes a `companyApplications` row when the link is used, and is deleted when its last link
-	 * expires.
-	 */
 	pendingCompanyApplications: defineTable({
 		semesterId: v.id("semesters"),
 		submissionId: v.string(),
@@ -296,7 +263,6 @@ export const semesterPlanningSchema = {
 		companyName: v.string(),
 	}),
 
-	/** One emailed link per send; a resend adds a row. Only the token's hash is stored. */
 	companyApplicationConfirmations: defineTable({
 		pendingId: v.id("pendingCompanyApplications"),
 		tokenHash: v.string(),

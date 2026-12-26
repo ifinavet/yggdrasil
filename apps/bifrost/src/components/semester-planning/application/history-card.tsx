@@ -9,7 +9,6 @@ import type { ApplicationDetails, SemesterContext } from "./model";
 
 type Activity = Doc<"companyApplicationActivity">;
 
-/** Who did it: the member's name, the contact person for the company, or «Systemet». */
 export function actorName(
 	entry: Activity,
 	application: ApplicationDetails["application"],
@@ -20,7 +19,6 @@ export function actorName(
 	return (entry.actorUserId && memberNames.get(entry.actorUserId)) || "En editor";
 }
 
-/** « tir 9. feb», with a leading space, or nothing without a day. */
 function dayPart(date: string | undefined, prefix = ""): string {
 	return date ? ` ${prefix}${shortDay(date)}` : "";
 }
@@ -70,7 +68,6 @@ function describe(entry: Activity, offers: ApplicationDetails["offers"], who: st
 	}
 }
 
-/** The application's history, newest first. */
 export function HistoryCard({
 	details,
 	memberNames,

@@ -9,8 +9,6 @@ import PostHogProvider from "./posthog-provider";
 
 export default function PageTelemetry({ children }: Readonly<{ children: ReactNode }>) {
 	const pathname = usePathname();
-	// These addresses contain access tokens, so the pages must not initialize analytics. Nothing is
-	// tracked there, so there is no cookie consent to ask for either.
 	if (isPrivatePath(pathname)) return children;
 	return (
 		<PostHogProvider>

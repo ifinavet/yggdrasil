@@ -3,10 +3,6 @@ import { CONFIRM_EMAIL_DEFAULTS, confirmEmailFor } from "@workspace/shared/semes
 import { Link, Section, Text } from "react-email";
 import { OrderButton, OrderLayout } from "../components/order-layout.js";
 
-/**
- * The link that confirms a bedpres application. The paragraphs are the semester's own text or the
- * default; the button and the line with the link always follow them.
- */
 export default function CompanyApplicationConfirmEmail({
 	subject,
 	paragraphs,

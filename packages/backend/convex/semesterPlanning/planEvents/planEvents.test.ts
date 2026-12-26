@@ -18,7 +18,6 @@ import type { Id } from "../../_generated/dataModel";
 const mutations = api.semesterPlanning.planEvents.mutations;
 const queries = api.semesterPlanning.planEvents.queries;
 
-// Autumn 2026: 18 August to 26 November.
 const AUTUMN = {
 	year: 2026,
 	term: "autumn",
@@ -57,9 +56,7 @@ async function semesterWithoutDates(t: TestBackend) {
 	);
 }
 
-// Tuesday 29 September 2026, 16:15 in Oslo.
 const TUESDAY_START = Date.parse("2026-09-29T14:15:00Z");
-// Wednesday 30 September 2026.
 const WEDNESDAY_START = Date.parse("2026-09-30T14:15:00Z");
 
 describe("addEvent", () => {
@@ -105,7 +102,6 @@ describe("addEvent", () => {
 
 	it("uses the Oslo day at the ends of the period", async () => {
 		const { t, companyId, semesterId, editor } = await planSetup();
-		// 26 November 23:30 in Oslo is the last day; 27 November 00:30 in Oslo is outside.
 		const inside = await insertEvent(t, companyId, {
 			eventStart: Date.parse("2026-11-26T22:30:00Z"),
 		});

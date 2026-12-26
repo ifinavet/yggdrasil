@@ -62,9 +62,7 @@ function CommandInput({
 	icon,
 	...props
 }: React.ComponentProps<typeof CommandPrimitive.Input> & {
-	/** Classes for the box around the icon and the input. */
 	wrapperClassName?: string;
-	/** Replaces the search icon, for example with a spinner while results load. */
 	icon?: React.ReactNode;
 }) {
 	return (

@@ -17,10 +17,6 @@ import { dayOfMonth, initials } from "../format";
 import { StatusIcon } from "../status-badge";
 import type { PlanEventRow, PlanRow } from "./plan-days";
 
-/**
- * A small calendar tile: weekday, day of the month and month, e.g. «TIR 9 feb.». Free and closed
- * days get a compact one-line tile, so the plan stays short.
- */
 export function DateTile({ date, muted = false }: Readonly<{ date: string; muted?: boolean }>) {
 	const day = dayOfMonth(date);
 	const weekday = formatSemesterDay(date, "weekdayMin");
@@ -45,7 +41,6 @@ export function DateTile({ date, muted = false }: Readonly<{ date: string; muted
 	);
 }
 
-/** A Navet member with their initials, as kontaktperson or medhjelper. */
 export function Person({ name, small = false }: Readonly<{ name: string; small?: boolean }>) {
 	return (
 		<span className={cn("inline-flex items-center gap-2", small && "text-[13px]")}>
@@ -64,13 +59,11 @@ export function Person({ name, small = false }: Readonly<{ name: string; small?:
 	);
 }
 
-/** Where a plan row leads: the application for editors, else the event once it exists. */
 function rowHref(row: PlanRow, linkApplication: boolean) {
 	if (linkApplication) return `/semesterplan/soknad/${row._id}`;
 	return row.eventId ? `/events/${row.eventId}` : undefined;
 }
 
-/** The company name, linking editors to the application, and a link to its event once created. */
 export function CompanyName({
 	row,
 	linkApplication,
@@ -78,7 +71,6 @@ export function CompanyName({
 }: Readonly<{
 	row: PlanRow;
 	linkApplication: boolean;
-	/** The link covers the nearest positioned ancestor, so the whole card opens the application. */
 	stretched?: boolean;
 }>) {
 	const href = rowHref(row, linkApplication);
@@ -111,7 +103,6 @@ export function CompanyName({
 	);
 }
 
-/** The title of an event in the plan, linking to the event, with its company underneath. */
 export function EventTitle({ event }: Readonly<{ event: PlanEventRow }>) {
 	return (
 		<span className="inline-flex items-center gap-2">
@@ -127,7 +118,6 @@ export function EventTitle({ event }: Readonly<{ event: PlanEventRow }>) {
 	);
 }
 
-/** What stands where an application's status would: this row is an event, not an application. */
 export function EventKind({ extraDay }: Readonly<{ extraDay: boolean }>) {
 	return (
 		<span
@@ -141,7 +131,6 @@ export function EventKind({ extraDay }: Readonly<{ extraDay: boolean }>) {
 	);
 }
 
-/** «Ta ut av planen»: removes the event from the plan. The event itself is kept. */
 export function RemovePlanEventButton({ event }: Readonly<{ event: PlanEventRow }>) {
 	const removeEvent = useMutation(api.semesterPlanning.planEvents.mutations.removeEvent);
 	const [pending, setPending] = useState(false);
@@ -174,11 +163,6 @@ export function RemovePlanEventButton({ event }: Readonly<{ event: PlanEventRow 
 	);
 }
 
-/**
- * Opens a row's application, or for internal members its event, when the whole row is clicked.
- * Clicks on links inside the row, like the company name or the event icon, keep their own target.
- * Returns nothing for a row with nowhere to go.
- */
 export function useOpenApplication(linkApplication: boolean) {
 	const router = useRouter();
 
@@ -192,13 +176,6 @@ export function useOpenApplication(linkApplication: boolean) {
 	};
 }
 
-/**
- * A plan row's status as a symbol with a short label: a check when the date is confirmed, a clock
- * while the company has not answered, an envelope while no offer is sent, and a calendar with
- * arrows when the company wants another date. The labels say what is going on rather than the
- * editors' status names in STATUS_LABELS on purpose, since the whole organisation reads the
- * Plan; its status filter uses the same words.
- */
 const PLAN_STATUS_LABELS: Record<ApplicationStatus, string> = {
 	confirmed: "Bekreftet",
 	offer_sent: "Venter på svar",
@@ -209,7 +186,6 @@ const PLAN_STATUS_LABELS: Record<ApplicationStatus, string> = {
 	withdrawn: "Arkivert",
 };
 
-/** The Plan's wording for a status, also used by its status filter. */
 export function planStatusLabel(status: ApplicationStatus): string {
 	return PLAN_STATUS_LABELS[status];
 }

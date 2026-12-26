@@ -8,7 +8,6 @@ import {
 } from "@workspace/ui/components/breadcrumb";
 import { Fragment } from "react";
 
-/** Hjem › Semesterplan › each step of `trail`; the last step is the current page. */
 export function SemesterplanBreadcrumb({
 	trail = [],
 }: Readonly<{ trail?: { label: string; href?: string }[] }>) {
