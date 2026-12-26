@@ -12,11 +12,12 @@ import { bifrostOrigin } from "../lib/origins";
 import { eventProductFields } from "../products/sales";
 import { syncApplicationWithEvent } from "../semesterPlanning/events";
 import { requireFoodItem } from "./food";
-import { eventSlug, insertEventWithOrganizers, setEventOrganizers } from "./helper";
+import { insertEventWithOrganizers, setEventOrganizers } from "./helper";
 import { patchEventTrackingChanges } from "./history";
 import { makeStatusPending } from "./registrations/mutations";
 import { editableEventFields, organizerRoleValidator } from "./schema";
 import { queueEventNotification } from "./slack/state";
+import { ownSlug } from "./slugs";
 
 async function scheduleRegistrationOpenAlert(
 	ctx: MutationCtx,
@@ -89,7 +90,7 @@ export const update = mutation({
 			throw new ConvexError("Arrangementet ble ikke funnet.");
 		}
 
-		const slug = event.slug || eventSlug(title, eventStart);
+		const slug = await ownSlug(ctx, event, { title, eventStart });
 
 		await patchEventTrackingChanges(
 			ctx,
@@ -110,6 +111,7 @@ export const update = mutation({
 				externalUrl,
 				hostingCompany,
 				published,
+				wasPublished: event.published || event.wasPublished,
 				slug,
 				...(await eventProductFields(ctx, productId, event)),
 			},
@@ -173,12 +175,16 @@ export const updatePublishedStatus = mutation({
 	handler: async (ctx, { ids, newPublishedStatus }) => {
 		await requireRole(ctx, internalRoles);
 
-		await Promise.all(
-			ids.map(async (id) => {
-				await ctx.db.patch(id, { published: newPublishedStatus });
-				await syncFeedbackCampaign(ctx, id);
-			}),
-		);
+		for (const id of ids) {
+			const event = await ctx.db.get(id);
+			if (!event) throw new ConvexError("Arrangementet ble ikke funnet.");
+			await ctx.db.patch(id, {
+				published: newPublishedStatus,
+				wasPublished: event.published || event.wasPublished,
+				...(newPublishedStatus ? { slug: await ownSlug(ctx, event) } : {}),
+			});
+			await syncFeedbackCampaign(ctx, id);
+		}
 	},
 });
 

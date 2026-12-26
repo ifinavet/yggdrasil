@@ -44,7 +44,6 @@ export function jobPostingJsonLd({ listing, company }: JobPostingSource) {
 
 type EventSource = {
 	_id: string;
-	slug?: string;
 	title: string;
 	teaser: string;
 	eventStart: number;

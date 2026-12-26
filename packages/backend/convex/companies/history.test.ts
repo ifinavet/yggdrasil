@@ -46,7 +46,7 @@ describe("company history", () => {
 			),
 		);
 
-		await t.run(async (ctx) => {
+		const eventId = await t.run(async (ctx) => {
 			const eventId = await ctx.db.insert("events", {
 				title: "Vårarrangement",
 				teaser: "",
@@ -60,7 +60,6 @@ describe("company history", () => {
 				externalEvent: false,
 				hostingCompany: companyId,
 				published: true,
-				slug: "testarrangement",
 			});
 			const reportCampaignId = await ctx.db.insert("feedbackCampaigns", {
 				eventId,
@@ -227,6 +226,7 @@ describe("company history", () => {
 				hostingCompany: companyId,
 				published: true,
 			});
+			return eventId;
 		});
 		const autumnSemester = await insertSemester(t, { year: 2026, term: "autumn" });
 		await insertApplication(t, autumnSemester, { orgNumber: "123456789" });
@@ -306,11 +306,11 @@ describe("company history", () => {
 		);
 		expect(history.filter(({ label }) => label.includes("JOB-2027-01"))).toHaveLength(1);
 		expect(history.find(({ label }) => label.startsWith("Arrangement:"))?.href).toBe(
-			"/events/testarrangement",
+			`/events/${eventId}`,
 		);
 		expect(history.find(({ label }) => label.startsWith("Tilbakemeldingsrapport"))).toMatchObject({
 			at: 9_000,
-			href: "/events/testarrangement/report",
+			href: `/events/${eventId}/report`,
 		});
 		expect(history.find(({ at }) => at === 6_000)?.at).toBe(6_000);
 		expect(history.find(({ at }) => at === 6_000)?.detail).toBe("Navn");
