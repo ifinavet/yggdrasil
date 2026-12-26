@@ -20,7 +20,7 @@ import { adminRoles, internalRoles, requireRole, userHasRole } from "../auth/acc
 import { getCurrentUserOrThrow } from "../auth/currentUser";
 import { startAcceptedAdmissionOnboarding, validateAdmissionOffer } from "../iam/mutations";
 import { requireMutableApplication, requireMutablePeriod } from "./access";
-import { readOperation, startDelivery } from "./delivery/workflow";
+import { readOperation, startDelivery, workflowByKey } from "./delivery/workflow";
 import { requireRecipient } from "./internal";
 import { commitSchedule } from "./interviews/schedule";
 import { activePublishInterviewIds, beginClose } from "./lifecycle";
@@ -594,10 +594,7 @@ export const cancelInterviewByBoard = mutation({
 		await requireRole(ctx, adminRoles);
 		const app = await ctx.db.get(applicationId);
 		if (!app) throw new ConvexError("Fant ikke søknaden.");
-		const existingRef = await ctx.db
-			.query("admissionWorkflows")
-			.withIndex("by_idempotencyKey", (q) => q.eq("idempotencyKey", idempotencyKey))
-			.unique();
+		const existingRef = await workflowByKey(ctx, idempotencyKey);
 		if (existingRef) {
 			const existingJob = await readOperation(ctx, existingRef);
 			if (existingJob.kind !== "cancel_interview" || existingJob.applicationId !== app._id)
@@ -631,7 +628,6 @@ export const publish = mutation({
 		expectedRevision: v.number(),
 	},
 	handler: async (ctx, { periodId, expectedRevision }) => {
-		await requireRole(ctx, adminRoles);
 		const period = await requireMutablePeriod(ctx, periodId);
 		if (period.revision !== expectedRevision)
 			throw new ConvexError("Opptaksperioden er endret. Last den inn på nytt.");
