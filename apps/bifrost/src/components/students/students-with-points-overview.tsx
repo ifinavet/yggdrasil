@@ -5,7 +5,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { useQuery } from "convex/react";
 import { useRouter } from "next/navigation";
-import { useCallback, useMemo } from "react";
+import { useCallback } from "react";
 import type { DataTableFeatures } from "@/components/common/tables/data-table";
 import { DataTable } from "../common/tables/table";
 
@@ -14,6 +14,8 @@ type StudentColumns = {
 	name: string;
 	points: number;
 };
+
+const NO_STUDENTS: StudentColumns[] = [];
 
 const columns: ColumnDef<DataTableFeatures, StudentColumns>[] = [
 	{
@@ -37,8 +39,6 @@ const columns: ColumnDef<DataTableFeatures, StudentColumns>[] = [
 export default function StudentsWithPointsOverview() {
 	const students = useQuery(api.users.students.queries.getAllWithPoints);
 
-	const defaultData = useMemo(() => [], []);
-
 	const router = useRouter();
 
 	const handleRowClick = useCallback(
@@ -52,7 +52,7 @@ export default function StudentsWithPointsOverview() {
 
 	return (
 		<div className="overflow-clip rounded-md border">
-			<DataTable columns={columns} data={students ?? defaultData} onRowClick={handleRowClick} />
+			<DataTable columns={columns} data={students ?? NO_STUDENTS} onRowClick={handleRowClick} />
 		</div>
 	);
 }

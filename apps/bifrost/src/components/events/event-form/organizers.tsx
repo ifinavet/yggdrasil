@@ -15,8 +15,8 @@ import {
 import { useQuery } from "convex/react";
 import { useId, useMemo, useState } from "react";
 import InternalMemberSelect from "@/components/common/forms/internal-member-select";
+import BaseDataTable from "@/components/common/tables/data-table";
 import { createColumns } from "./columns";
-import OrganizersTable from "./data-table";
 
 type OrganizerField = {
 	name: string;
@@ -132,7 +132,12 @@ export default function Organizers({
 						Legg til ansvarlig
 					</Button>
 				</div>
-				<OrganizersTable columns={columns} data={selectedOrganizers} />
+				<BaseDataTable
+					columns={columns}
+					data={selectedOrganizers}
+					emptyMessage="Ingen ansvarlige er lagt til."
+					styles={{ container: "rounded-md border", emptyCell: "h-24" }}
+				/>
 			</div>
 			{isInvalid && <FieldError errors={field.state.meta.errors} />}
 		</Field>
