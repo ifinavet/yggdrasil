@@ -109,6 +109,22 @@ describe("deleting a job listing", () => {
 		).toEqual(["canceled"]);
 	});
 
+	it("puts the job off when it starts before the window has passed", async () => {
+		const { t, listingId, admin } = await world();
+		const { deletionId, undoUntil } = await admin.mutation(listings.mutations.remove, {
+			id: listingId,
+		});
+		vi.setSystemTime(undoUntil - 100);
+
+		await t.mutation(internal.deletions.mutations.runConsequences, { deletionId });
+
+		const jobId = (await deletionById(t, deletionId))?.consequencesJob;
+		const job = await t.run((ctx) => jobId && ctx.db.system.get(jobId));
+		expect(job).toMatchObject({ scheduledTime: undoUntil, state: { kind: "pending" } });
+		await admin.mutation(undo, { deletionId });
+		expect(await admin.query(listings.queries.getAll, {})).toHaveLength(1);
+	});
+
 	it("lets anyone who may delete listings undo it, but nobody else", async () => {
 		const { t, listingId, admin, internal, student } = await world();
 		const { deletionId } = await admin.mutation(listings.mutations.remove, { id: listingId });

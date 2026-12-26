@@ -25,6 +25,19 @@ type Deletion<Table extends GuardedTable> = {
 	detachedApplication?: Infer<typeof detachedApplication>;
 };
 
+export async function scheduleConsequences(
+	ctx: MutationCtx,
+	deletionId: Id<"deletions">,
+	undoUntil: number,
+) {
+	const consequencesJob = await ctx.scheduler.runAt(
+		undoUntil,
+		internal.deletions.mutations.runConsequences,
+		{ deletionId },
+	);
+	await ctx.db.patch(deletionId, { consequencesJob });
+}
+
 export async function recordDeletion(
 	ctx: MutationCtx,
 	{ rows, ...deletion }: Deletion<GuardedTable>,
@@ -39,12 +52,7 @@ export async function recordDeletion(
 			(rows[table] ?? []).map((row) => ({ table, id: row._id })),
 		),
 	});
-	const consequencesJob = await ctx.scheduler.runAt(
-		undoUntil,
-		internal.deletions.mutations.runConsequences,
-		{ deletionId },
-	);
-	await ctx.db.patch(deletionId, { consequencesJob });
+	await scheduleConsequences(ctx, deletionId, undoUntil);
 	return { deletionId, undoUntil };
 }
 
