@@ -213,7 +213,12 @@ export function EventList({ data, actions, onShowLog }: Omit<UpcomingEventsProps
 							className="text-warning-surface-foreground flex flex-wrap justify-between gap-x-3 text-[13px]"
 						>
 							{alertLabel(alert)}
-							{actions && <AlertActions alert={alert} event={event} onShowLog={onShowLog} />}
+							{actions && (
+								<>
+									<AlertActions alert={alert} event={event} onShowLog={onShowLog} />
+									<span className="w-full">{alertDetail(alert, event)}</span>
+								</>
+							)}
 						</div>
 					))}
 				</li>

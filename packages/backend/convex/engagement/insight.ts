@@ -62,6 +62,14 @@ async function heldEvents(ctx: QueryCtx, now: number) {
 	return events.filter(isComparable).reverse();
 }
 
+async function hasRegistrations(ctx: QueryCtx, eventId: Id<"events">) {
+	const registration = await ctx.db
+		.query("registrations")
+		.withIndex("by_eventId", (q) => q.eq("eventId", eventId))
+		.first();
+	return registration !== null;
+}
+
 async function openSemesterRegistrants(
 	ctx: QueryCtx,
 	key: ReturnType<typeof getEventSemester>,
@@ -73,14 +81,17 @@ async function openSemesterRegistrants(
 		.withIndex("by_eventStart", (q) => q.gte("eventStart", start).lt("eventStart", end))
 		.take(MAX_EVENTS);
 	const stored = await statsRowsBetween(ctx, start, end);
-	return events
-		.filter((event) => isComparable(event) && event.registrationOpens <= now)
-		.flatMap((event) => {
-			const stats = stored.get(event._id);
-			if (!stats) return [];
-			const attended = isIdentified(stats) ? attendedUsers(stats) : null;
-			return [{ event, registrants: stats.registrants, attended }];
-		});
+	const opened = events.filter((event) => isComparable(event) && event.registrationOpens <= now);
+	const uncounted = await Promise.all(
+		opened.filter(({ _id }) => !stored.has(_id)).map(({ _id }) => hasRegistrations(ctx, _id)),
+	);
+	const counted = opened.flatMap((event) => {
+		const stats = stored.get(event._id);
+		if (!stats) return [];
+		const attended = isIdentified(stats) ? attendedUsers(stats) : null;
+		return [{ event, registrants: stats.registrants, attended }];
+	});
+	return { counted, complete: !uncounted.includes(true) };
 }
 
 async function companyFirstStarts(ctx: QueryCtx, companyIds: Iterable<Id<"companies">>) {
@@ -404,11 +415,11 @@ async function toPrikkRows(ctx: QueryCtx, stored: readonly Doc<"points">[]) {
 
 function groupReach(
 	population: Awaited<ReturnType<typeof studentDirectory>>["population"],
-	events: Awaited<ReturnType<typeof openSemesterRegistrants>>,
+	{ counted, complete }: Awaited<ReturnType<typeof openSemesterRegistrants>>,
 	prikkUsers: ReadonlySet<string>,
 ): ReachGroup[] {
-	const registered = new Set(events.flatMap(({ registrants }) => registrants));
-	const outcomeOf = attendanceOutcomes(events);
+	const registered = new Set(counted.flatMap(({ registrants }) => registrants));
+	const outcomeOf = attendanceOutcomes(counted, { complete });
 	const groups = new Map<string, ReachGroup & { rank: number }>();
 	for (const student of population as readonly Doc<"students">[]) {
 		const cohort = getCohortLabel(student);
@@ -647,16 +658,23 @@ export const companies = query({
 		const now = hourStart(requested);
 		const open = getEventSemester(now);
 		const target = nextSemester(open);
-		const [{ rows, events: held }, listings, status, reports, directory, openEvents, plan] =
-			await Promise.all([
-				loadInsightEvents(ctx, now),
-				publishedListingsSince(ctx, now),
-				applicationStatuses(ctx, target),
-				reportRows(ctx, now),
-				studentDirectory(ctx, now),
-				openSemesterRegistrants(ctx, open, now),
-				semesterPlanDemand(ctx, now),
-			]);
+		const [
+			{ rows, events: held },
+			listings,
+			status,
+			reports,
+			directory,
+			{ counted: openEvents },
+			plan,
+		] = await Promise.all([
+			loadInsightEvents(ctx, now),
+			publishedListingsSince(ctx, now),
+			applicationStatuses(ctx, target),
+			reportRows(ctx, now),
+			studentDirectory(ctx, now),
+			openSemesterRegistrants(ctx, open, now),
+			semesterPlanDemand(ctx, now),
+		]);
 
 		const eventCompany = new Map(held.map((event) => [event._id, event.hostingCompany]));
 		const feedback = new Map<string, Map<string, CompanyFeedback>>();

@@ -19,12 +19,14 @@ function upcoming(id: string, title: string, registered: number) {
 	};
 }
 
+const SUMMARY = "5 avmeldinger på 12 min på Bedriftspresentasjon, Brattli Consulting";
+
 const data = {
 	events: [
 		upcoming("quiet", "Kodekveld med Brattli Consulting", 12),
 		upcoming("wave", "Bedriftspresentasjon", 41),
 	],
-	alerts: [{ _id: "alert", eventId: "wave", rule: "unregisterWave", summary: "" }],
+	alerts: [{ _id: "alert", eventId: "wave", rule: "unregisterWave", summary: SUMMARY }],
 } as unknown as UpcomingData;
 
 function rows(actions: boolean) {
@@ -47,7 +49,12 @@ describe("EventList", () => {
 		const [quiet, wave] = rows(true);
 		expect(quiet).not.toContain("Avmeldingsbølge");
 		expect(quiet).not.toContain("Avvis");
-		for (const text of ["Avmeldingsbølge", "Se avmeldinger", "Avvis"]) {
+		for (const text of [
+			"Avmeldingsbølge",
+			"Se avmeldinger",
+			"Avvis",
+			">5 avmeldinger på 12 min<",
+		]) {
 			expect(wave).toContain(text);
 		}
 	});
@@ -56,5 +63,6 @@ describe("EventList", () => {
 		const [, wave] = rows(false);
 		expect(wave).toContain("Avmeldingsbølge");
 		expect(wave).not.toContain("Avvis");
+		expect(wave).not.toContain("5 avmeldinger");
 	});
 });

@@ -428,6 +428,37 @@ describe("insight queries", () => {
 		},
 	);
 
+	it.each([
+		{ uncounted: "has registrations", registrations: 1, missed: 0 },
+		{ uncounted: "is empty", registrations: 0, missed: 1 },
+	])(
+		"counts missed=$missed when an event without stats $uncounted",
+		async ({ registrations, missed }) => {
+			const { t, companyId, admin, bo } = await world();
+			const uncounted = await insertEvent(t, companyId, {
+				registrationOpens: OPENS,
+				eventStart: START + DAY_MS,
+				participationLimit: 2,
+			});
+			await t.run(async (ctx) => {
+				for (let index = 0; index < registrations; index += 1) {
+					await ctx.db.insert("registrations", {
+						eventId: uncounted,
+						userId: bo._id,
+						status: "registered",
+						registrationTime: OPENS,
+						attendanceStatus: "confirmed",
+					});
+				}
+			});
+			const data = await admin.query(api.engagement.insight.students, { now: NOW });
+			expect(data.reach.find(({ program }) => program === "Data science")).toMatchObject({
+				registered: 1,
+				missed,
+			});
+		},
+	);
+
 	it("counts prikker per semester, the share of registered students and earlier prikker", async () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(at("2026-06-20T10:00:00Z"));

@@ -33,12 +33,17 @@ describe("attendance outcomes", () => {
 		{ events: [missed, attended], outcome: "attended" },
 		{ events: [attended, unrecorded], outcome: "attended" },
 	])("is $outcome for $events", ({ events, outcome }) => {
-		expect(attendanceOutcomes(events)("bo")).toBe(outcome);
+		expect(attendanceOutcomes(events, { complete: true })("bo")).toBe(outcome);
 	});
 
 	it("ignores unrecorded events the student was not registered for", () => {
 		const other = { registrants: ["ada"], attended: null };
-		expect(attendanceOutcomes([missed, other])("bo")).toBe("missed");
+		expect(attendanceOutcomes([missed, other], { complete: true })("bo")).toBe("missed");
+	});
+
+	it("never claims a miss when an event could not be counted", () => {
+		expect(attendanceOutcomes([missed], { complete: false })("bo")).toBe("undecided");
+		expect(attendanceOutcomes([attended], { complete: false })("bo")).toBe("attended");
 	});
 });
 
