@@ -1,16 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventSlug, leadingRole } from "./helper";
-
-describe("eventSlug", () => {
-	it.each([
-		["2027-02-09T15:15:00Z", "v27"],
-		["2027-07-31T12:00:00Z", "v27"],
-		["2027-08-01T12:00:00Z", "h27"],
-		["2026-12-31T23:30:00Z", "v27"],
-	])("prefixes an event starting %s with %s", (start, prefix) => {
-		expect(eventSlug("Bedpres", Date.parse(start))).toMatch(new RegExp(`^${prefix}-bedpres-`));
-	});
-});
+import { leadingRole } from "./helper";
 
 describe("leadingRole", () => {
 	it.each([

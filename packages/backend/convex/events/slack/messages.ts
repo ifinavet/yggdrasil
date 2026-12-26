@@ -15,8 +15,8 @@ import { REVIEWED_REMINDER_KIND } from "../reminders/schedule";
 export function escapeSlack(text: string) {
 	return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
-export function eventUrl(event: Pick<Doc<"events">, "_id" | "slug">) {
-	return `${bifrostOrigin()}/events/${event.slug ?? event._id}`;
+export function eventUrl(event: Pick<Doc<"events">, "_id">) {
+	return `${bifrostOrigin()}/events/${event._id}`;
 }
 const ACTION_NOTICES = [
 	"welcome:",
@@ -146,7 +146,7 @@ export function reportReadyText(totalResponses: number) {
 		? "Tilbakemeldingsrapporten er klar! 📊 Se gjennom svarene og godkjenn rapporten i Bifrost, så sender jeg den til bedriften."
 		: "Tilbakemeldingsperioden er ferdig. Ingen svarte denne gangen, så det er ingen rapport å sende til bedriften.";
 }
-export function feedbackReportReadyMessage(event: Pick<Doc<"events">, "_id" | "slug" | "title">) {
+export function feedbackReportReadyMessage(event: Pick<Doc<"events">, "_id" | "title">) {
 	return [
 		"📊 *Feedbackrapporten er klar til gjennomgang*",
 		`*Arrangement:* ${escapeSlack(event.title)}`,
