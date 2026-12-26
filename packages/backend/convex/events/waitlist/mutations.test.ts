@@ -287,66 +287,24 @@ describe("clearWaitlistAndPending", () => {
 		]);
 	});
 
-	it("announces no free seats for an event that started earlier the same day", async () => {
-		const { t, companyId } = await setup();
-		const now = Date.now();
-		const eventId = await insertEvent(t, companyId, { eventStart: now - HOUR_IN_MS });
-		const waitingUser = await insertUser(t, "venter@example.com");
-		const waitingId = await insertRegistration(t, eventId, waitingUser._id, "waitlist", now);
-
-		await t.mutation(waitlistMutations.clearWaitlistAndPending, {});
-
-		expect(await getRegistrationStatus(t, waitingId)).toBe("waitlist");
-		expect(await listScheduledRecipients(t, "sendFreeForAll")).toEqual([]);
-	});
-
-	it("keeps the waitlist when the event is already full", async () => {
+	it.each([
+		{ when: "the event started earlier the same day", startsIn: -HOUR_IN_MS, seated: 0 },
+		{ when: "the event is already full", startsIn: HOUR_IN_MS, seated: 1 },
+		{ when: "more people have a seat than the event allows", startsIn: HOUR_IN_MS, seated: 2 },
+		{ when: "the event is on another day", startsIn: DAY_IN_MS, seated: 0 },
+	])("keeps the waitlist and emails nobody when $when", async ({ startsIn, seated }) => {
 		const { t, companyId } = await setup();
 		const now = Date.now();
 		const eventId = await insertEvent(t, companyId, {
 			participationLimit: 1,
-			eventStart: now + HOUR_IN_MS,
+			eventStart: now + startsIn,
 		});
-		const seatedUser = await insertUser(t, "sitter@example.com");
-		await insertRegistration(t, eventId, seatedUser._id, "registered", now);
-		const waitingUser = await insertUser(t, "venter@example.com");
-		const waitingId = await insertRegistration(t, eventId, waitingUser._id, "waitlist", now + 1);
-
-		await t.mutation(waitlistMutations.clearWaitlistAndPending, {});
-
-		expect(await getRegistrationStatus(t, waitingId)).toBe("waitlist");
-		expect(await listScheduledRecipients(t, "sendFreeForAll")).toEqual([]);
-	});
-
-	it("keeps the waitlist when more people have a seat than the event allows", async () => {
-		const { t, companyId } = await setup();
-		const now = Date.now();
-		const eventId = await insertEvent(t, companyId, {
-			participationLimit: 1,
-			eventStart: now + HOUR_IN_MS,
-		});
-		for (const email of ["en@example.com", "to@example.com"]) {
-			const seated = await insertUser(t, email);
-			await insertRegistration(t, eventId, seated._id, "registered", now);
+		for (let seat = 0; seat < seated; seat++) {
+			const user = await insertUser(t, `sitter${seat}@example.com`);
+			await insertRegistration(t, eventId, user._id, "registered", now);
 		}
 		const waitingUser = await insertUser(t, "venter@example.com");
 		const waitingId = await insertRegistration(t, eventId, waitingUser._id, "waitlist", now + 1);
-
-		await t.mutation(waitlistMutations.clearWaitlistAndPending, {});
-
-		expect(await getRegistrationStatus(t, waitingId)).toBe("waitlist");
-		expect(await listScheduledRecipients(t, "sendFreeForAll")).toEqual([]);
-	});
-
-	it("leaves an event on another day alone", async () => {
-		const { t, companyId } = await setup();
-		const now = Date.now();
-		const eventId = await insertEvent(t, companyId, {
-			participationLimit: 10,
-			eventStart: now + DAY_IN_MS,
-		});
-		const waitingUser = await insertUser(t, "venter@example.com");
-		const waitingId = await insertRegistration(t, eventId, waitingUser._id, "waitlist", now);
 
 		await t.mutation(waitlistMutations.clearWaitlistAndPending, {});
 
