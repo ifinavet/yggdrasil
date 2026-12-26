@@ -2,6 +2,7 @@ import { JOB_TYPES, STUDY_PROGRAMS } from "@workspace/shared/constants";
 import { defaultFeedbackFields } from "@workspace/shared/feedback";
 import { addResponseToReport, createReportQuestions } from "@workspace/shared/feedback/report";
 import {
+	countAccepted,
 	countApplicants,
 	FIRST_INSIGHT_SEMESTER,
 	FIRST_INSIGHT_START,
@@ -555,7 +556,7 @@ export const insertAdmissionCounts = internalMutation({
 			await ctx.db.insert("admissionCounts", {
 				applicationEndAt,
 				applications: Math.round(40 * scale),
-				accepted: Math.round(12 * scale),
+				accepted: countAccepted(Math.round(40 * scale), Math.round(12 * scale)),
 				cohorts: labels([
 					["Bachelor 1. år", 20],
 					["Bachelor 2. år", 10],

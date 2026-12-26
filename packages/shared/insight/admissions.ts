@@ -3,6 +3,21 @@ export type LabelCount = { label: string; count: number };
 export const MIN_APPLICANT_GROUP = 5;
 export const OTHER_APPLICANTS = "Andre";
 
+export function countAccepted(applications: number, accepted: number): number | null {
+	const others = applications - accepted;
+	return Math.min(accepted, others) < MIN_APPLICANT_GROUP ? null : accepted;
+}
+
+export function sumAdmissions(
+	periods: readonly { applications: number; accepted: number | null }[],
+) {
+	if (periods.length === 0) return null;
+	return periods.reduce((total, { applications, accepted }) => ({
+		applications: total.applications + applications,
+		accepted: total.accepted === null || accepted === null ? null : total.accepted + accepted,
+	}));
+}
+
 export function countApplicants(labels: readonly string[]): LabelCount[] {
 	const counts = new Map<string, number>();
 	for (const label of labels) counts.set(label, (counts.get(label) ?? 0) + 1);

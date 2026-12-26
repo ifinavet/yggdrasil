@@ -52,7 +52,7 @@ export const admissionsSchema = {
 	admissionCounts: defineTable({
 		applicationEndAt: v.number(),
 		applications: v.number(),
-		accepted: v.number(),
+		accepted: v.union(v.number(), v.null()),
 		cohorts: labelCounts,
 		programs: labelCounts,
 		groups: labelCounts,

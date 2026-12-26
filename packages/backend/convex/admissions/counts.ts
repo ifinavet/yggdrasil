@@ -1,6 +1,6 @@
 import { consentsToStatistics } from "@workspace/shared/admissions";
 import { DEGREE_TYPES } from "@workspace/shared/constants";
-import { countApplicants } from "@workspace/shared/insight";
+import { countAccepted, countApplicants, MIN_APPLICANT_GROUP } from "@workspace/shared/insight";
 import type { Doc } from "../_generated/dataModel";
 import { getCohortLabel } from "../engagement/audience";
 import type { MutationCtx } from "../functions";
@@ -20,7 +20,7 @@ export async function saveAdmissionCounts(
 	submitted: readonly Doc<"admissionApplications">[],
 ) {
 	const applications = submitted.filter((app) => consentsToStatistics(app.consentVersion));
-	if (applications.length === 0) return;
+	if (applications.length < MIN_APPLICANT_GROUP) return;
 	const groups = await ctx.db
 		.query("internalGroups")
 		.withIndex("by_name")
@@ -29,7 +29,10 @@ export async function saveAdmissionCounts(
 	await ctx.db.insert("admissionCounts", {
 		applicationEndAt: period.applicationEndAt,
 		applications: applications.length,
-		accepted: applications.filter((app) => app.offerStatus === "accepted").length,
+		accepted: countAccepted(
+			applications.length,
+			applications.filter((app) => app.offerStatus === "accepted").length,
+		),
 		cohorts: countApplicants(applications.map(cohortOf)),
 		programs: countApplicants(
 			applications.map((app) => app.studentProfile?.studyProgram || UNKNOWN),

@@ -1,5 +1,10 @@
 import { ADMISSION_CONSENT, consentsToStatistics } from "@workspace/shared/admissions";
-import { countApplicants, mergeCounts } from "@workspace/shared/insight";
+import {
+	countAccepted,
+	countApplicants,
+	mergeCounts,
+	sumAdmissions,
+} from "@workspace/shared/insight";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { applicationFields, periodFields, submission } from "../../../test/admissions-fixtures";
 import { finishOperation } from "../../../test/admissions-workflow";
@@ -39,6 +44,39 @@ describe("countApplicants", () => {
 	])("shows nothing for %s", (_name, labels) => {
 		expect(countApplicants(labels)).toEqual([]);
 	});
+});
+
+it.each([
+	{ applications: 10, accepted: 5, shown: 5 },
+	{ applications: 10, accepted: 4, shown: null },
+	{ applications: 10, accepted: 6, shown: null },
+	{ applications: 10, accepted: 0, shown: null },
+	{ applications: 10, accepted: 10, shown: null },
+	{ applications: 1, accepted: 1, shown: null },
+])("shows $shown when $accepted of $applications accepted", ({ applications, accepted, shown }) => {
+	expect(countAccepted(applications, accepted)).toBe(shown);
+});
+
+it.each([
+	{ name: "no periods", periods: [], total: null },
+	{
+		name: "periods that all show who accepted",
+		periods: [
+			{ applications: 20, accepted: 7 },
+			{ applications: 15, accepted: 9 },
+		],
+		total: { applications: 35, accepted: 16 },
+	},
+	{
+		name: "a period that hides who accepted",
+		periods: [
+			{ applications: 20, accepted: 7 },
+			{ applications: 6, accepted: null },
+		],
+		total: { applications: 26, accepted: null },
+	},
+])("adds up $name", ({ periods, total }) => {
+	expect(sumAdmissions(periods)).toEqual(total);
 });
 
 it("adds up periods and keeps the merged group last", () => {
@@ -112,6 +150,7 @@ const studentProfile = {
 	year: 1,
 };
 const applicant = { consentVersion, studentProfile, group: "unsure" as const };
+const accepting = { ...applicant, offerStatus: "accepted" as const };
 
 it.each([
 	["the text shown now", ADMISSION_CONSENT.version, ADMISSION_CONSENT.version],
@@ -140,8 +179,8 @@ it("refuses consent to a text it does not know", async () => {
 describe("closing an admission period", () => {
 	it("keeps only anonymous counts, and leaves out applicants who agreed to the old text", async () => {
 		const { t, admin, periodId, applicationEndAt } = await closedPeriod([
-			...Array.from({ length: 4 }, () => applicant),
-			{ ...applicant, offerStatus: "accepted" },
+			...Array.from({ length: 5 }, () => applicant),
+			...Array.from({ length: 5 }, () => accepting),
 			{ ...applicant, offerStatus: "accepted", consentVersion: "admissions-2026-12" },
 			{ ...applicant, status: "draft" },
 		]);
@@ -153,11 +192,11 @@ describe("closing an admission period", () => {
 		expect(left).toEqual([]);
 		expect(period?.deletedAt).toEqual(expect.any(Number));
 		const counts = {
-			applications: 5,
-			accepted: 1,
-			cohorts: [{ label: "Bachelor 1. år", count: 5 }],
-			programs: [{ label: "Informatikk", count: 5 }],
-			groups: [{ label: "Usikker ennå", count: 5 }],
+			applications: 10,
+			accepted: 5,
+			cohorts: [{ label: "Bachelor 1. år", count: 10 }],
+			programs: [{ label: "Informatikk", count: 10 }],
+			groups: [{ label: "Usikker ennå", count: 10 }],
 		};
 		expect(stored).toEqual([
 			{ _id: expect.any(String), _creationTime: expect.any(Number), applicationEndAt, ...counts },
@@ -168,6 +207,38 @@ describe("closing an admission period", () => {
 		});
 		expect(admissions).toEqual([{ code: "H26", ...counts }]);
 	});
+
+	it.each([1, 4])("saves nothing for %i applicants, even when all accept", async (count) => {
+		const { t, admin } = await closedPeriod(Array.from({ length: count }, () => accepting));
+		expect(await t.run((ctx) => ctx.db.query("admissionCounts").collect())).toEqual([]);
+		const { admissions } = await asUser(t, admin).query(api.engagement.insight.students, {
+			now: Date.now() + 3_600_000,
+		});
+		expect(admissions).toEqual([]);
+	});
+
+	it.each([
+		{ accepts: 0, others: 5 },
+		{ accepts: 1, others: 9 },
+		{ accepts: 9, others: 1 },
+		{ accepts: 5, others: 0 },
+	])(
+		"gives the internal role no accepted count when $accepts accept and $others do not",
+		async ({ accepts, others }) => {
+			const { t } = await closedPeriod([
+				...Array.from({ length: accepts }, () => accepting),
+				...Array.from({ length: others }, () => applicant),
+			]);
+			const internalUser = await insertUser(t, "internal@example.test");
+			await grantRole(t, internalUser._id, "internal");
+			const { admissions } = await asUser(t, internalUser).query(api.engagement.insight.students, {
+				now: Date.now() + 3_600_000,
+			});
+			expect(admissions).toMatchObject([{ applications: accepts + others, accepted: null }]);
+			const [stored] = await t.run((ctx) => ctx.db.query("admissionCounts").collect());
+			expect(stored?.accepted).toBeNull();
+		},
+	);
 
 	it("saves nothing when nobody agreed to statistics", async () => {
 		const { t } = await closedPeriod([{ ...applicant, consentVersion: "admissions-2026-12" }]);

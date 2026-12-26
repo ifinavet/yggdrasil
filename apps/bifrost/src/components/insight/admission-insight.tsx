@@ -6,6 +6,7 @@ import {
 	type SemesterScope,
 	semesterCode,
 	shortProgramName,
+	sumAdmissions,
 } from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
 import type { FunctionReturnType } from "convex/server";
@@ -33,14 +34,9 @@ export function AdmissionTrend({
 	columns,
 }: Readonly<{ admissions: Admissions; columns: readonly TrendColumn[] }>) {
 	const { scope, season } = useInsight();
-	const totals = columns.map(({ code }) => {
-		const periods = admissions.filter((entry) => entry.code === code);
-		if (periods.length === 0) return null;
-		return {
-			applications: periods.reduce((total, entry) => total + entry.applications, 0),
-			accepted: periods.reduce((total, entry) => total + entry.accepted, 0),
-		};
-	});
+	const totals = columns.map(({ code }) =>
+		sumAdmissions(admissions.filter((entry) => entry.code === code)),
+	);
 	if (totals.every((entry) => entry === null)) return null;
 	return (
 		<TrendPanel
@@ -62,6 +58,11 @@ export function AdmissionTrend({
 						values: totals.map((entry) => entry?.accepted ?? null),
 					},
 				],
+				bases: totals.map((entry) =>
+					entry?.accepted === null
+						? "Hvor mange som takket ja, er skjult så ingen kan kjennes igjen"
+						: null,
+				),
 			}}
 			max={niceCeiling(Math.max(1, ...totals.map((entry) => entry?.applications ?? 0)) * 1.1, 10)}
 			format={formatCount}
