@@ -247,6 +247,20 @@ describe("products", () => {
 		expect(await admin.mutation(api.products.mutations.setup, {})).toEqual([]);
 	});
 
+	it("does not seed again after the products were renamed and archived", async () => {
+		const { t, admin } = await fixture();
+		await admin.mutation(api.products.mutations.setup, {});
+		await t.run(async (ctx) => {
+			for (const product of await ctx.db.query("products").collect()) {
+				await ctx.db.patch(product._id, { name: `${product.name} (gammel)`, active: false });
+			}
+		});
+
+		expect(await admin.mutation(api.products.mutations.setup, {})).toEqual([]);
+		const products = await t.run((ctx) => ctx.db.query("products").collect());
+		expect(products).toHaveLength(SEED_PRODUCTS.length);
+	});
+
 	it("seeds the offer page products once", async () => {
 		const { t, admin } = await fixture();
 

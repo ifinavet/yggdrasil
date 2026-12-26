@@ -139,3 +139,22 @@ describe("backfillCurves", () => {
 		expect(await storedCurves(t)).toHaveLength(1);
 	});
 });
+
+describe("events logged while registering", () => {
+	it("get their curve and stats from the stats sweep once they have ended", async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(START - DAY_MS);
+		const { t, companyId } = await setup();
+		await pastEventWithSeats(t, companyId, 4);
+		expect(await storedCurves(t)).toHaveLength(0);
+
+		vi.setSystemTime(AFTER);
+		await t.mutation(internal.engagement.statsSweep.sweepStats, {});
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+		const [curve] = await storedCurves(t);
+		expect(curve?.curve?.at(-1)).toBeCloseTo(0.4);
+		const [stats] = await t.run((ctx) => ctx.db.query("eventStats").collect());
+		expect(stats).toMatchObject({ registered: 4 });
+	});
+});
