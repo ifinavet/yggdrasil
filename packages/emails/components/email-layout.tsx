@@ -4,7 +4,7 @@ import { Body, Button, Container, Head, Html, Img, Preview } from "react-email";
 import { NAVET_LOGO_URL } from "../constants.js";
 import { EmailSignature } from "./email-signature.js";
 
-export function OrderLayout({
+export function EmailLayout({
 	preview,
 	contactEmail = JOB_LISTING_ORDER_EMAIL,
 	showSignature = true,
@@ -36,7 +36,7 @@ export function OrderLayout({
 	);
 }
 
-export function OrderButton({ href, children }: Readonly<{ href: string; children: ReactNode }>) {
+export function EmailButton({ href, children }: Readonly<{ href: string; children: ReactNode }>) {
 	return (
 		<Button
 			href={href}
@@ -54,7 +54,7 @@ export function OrderButton({ href, children }: Readonly<{ href: string; childre
 	);
 }
 
-export function OrderSummary({
+export function SummaryTable({
 	rows,
 }: Readonly<{ rows: ReadonlyArray<readonly [label: string, value: string]> }>) {
 	return (

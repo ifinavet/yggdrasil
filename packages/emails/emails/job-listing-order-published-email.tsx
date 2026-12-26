@@ -1,5 +1,5 @@
 import { Link, Text } from "react-email";
-import { OrderLayout } from "../components/order-layout.js";
+import { EmailLayout } from "../components/email-layout.js";
 
 export default function JobListingOrderPublishedEmail({
 	companyName,
@@ -11,7 +11,7 @@ export default function JobListingOrderPublishedEmail({
 	listings: ReadonlyArray<{ title: string; url: string }>;
 }>) {
 	return (
-		<OrderLayout preview="Stillingsannonsene er publisert">
+		<EmailLayout preview="Stillingsannonsene er publisert">
 			<Text>Hei,</Text>
 			<Text>{`Annonsene til ${companyName} er publisert (${reference}).`}</Text>
 			{listings.map((listing) => (
@@ -20,7 +20,7 @@ export default function JobListingOrderPublishedEmail({
 				</Text>
 			))}
 			<Text>Fakturaen sendes til fakturaadressen dere har oppgitt.</Text>
-		</OrderLayout>
+		</EmailLayout>
 	);
 }
 
