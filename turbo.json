@@ -30,11 +30,8 @@
 			"env": ["NEXT_PUBLIC_CONVEX_URL", "NEXT_PUBLIC_HUGIN_URL", "NEXT_PUBLIC_MIDGARD_URL"],
 			"outputs": []
 		},
-		"transit": {
-			"dependsOn": ["^transit"]
-		},
 		"test": {
-			"dependsOn": ["transit"],
+			"dependsOn": ["^test"],
 			"inputs": ["$TURBO_DEFAULT$"],
 			"outputs": []
 		},
