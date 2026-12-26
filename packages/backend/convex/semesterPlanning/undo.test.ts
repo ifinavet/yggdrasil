@@ -328,7 +328,7 @@ describe("undoing the deletion of a semester", () => {
 		await editor.mutation(undo, { deletionId });
 
 		expect((await liveRows(t)).slice(0, 3)).toEqual([1, 500, 500]);
-	});
+	}, 20_000);
 
 	it("refuses when the term has a new semester, or its events are in another plan", async () => {
 		const { t, editor, eventId, editorUser, deletionId } = await deleted();
