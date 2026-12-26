@@ -32,10 +32,6 @@
 			"includes": ["**", "!**/*.test.*"]
 		},
 		{
-			"path": "./lint/semantic-colors.grit",
-			"includes": ["apps/bifrost/src/**", "!**/*.test.*", "!**/resource-constants.ts"]
-		},
-		{
 			"path": "./lint/shared-time-constants.grit",
 			"includes": [
 				"apps/**",

@@ -17,7 +17,7 @@ A new project lint rule goes in `lint/` with its own `includes` in `biome.json` 
 
 ## Colors
 
-Bifrost only uses color tokens from `packages/ui/src/styles/globals.css`, each with a light and a dark value. Fixed palette classes such as `bg-zinc-100` fail lint. `apps/bifrost/src/app/contrast.test.ts` fails when a class list is unreadable in either mode, so put the text color in the same class list as a colored background. The `contrast` CI job opens every Bifrost page in both modes; a new `[param]` route needs its table in `e2e/contrast/contrast.spec.ts`.
+Bifrost only uses color tokens from `packages/ui/src/styles/globals.css`, each with a light and a dark value, never fixed palette classes such as `bg-zinc-100`. `apps/bifrost/src/app/contrast.test.ts` fails when a class list is unreadable in either mode, so put the text color in the same class list as a colored background.
 
 ## Dependency updates
 

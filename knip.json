@@ -4,7 +4,7 @@
 	"ignoreExportsUsedInFile": true,
 	"playwright": {
 		"config": [],
-		"entry": ["playwright.config.ts", "e2e/**/*.{spec,setup}.ts"]
+		"entry": ["playwright.config.ts", "e2e/**/*.spec.ts"]
 	},
 	"workspaces": {
 		"packages/auth": {

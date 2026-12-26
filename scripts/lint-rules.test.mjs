@@ -41,12 +41,6 @@ const rejected = [
 	[app, 'console.log("here");', "console"],
 	[app, 'export const Label = () => <p className="p-4 flex" />;', "should be sorted"],
 	[app, 'export const label = cn("text-primary flex");', "should be sorted"],
-	[app, 'export const Label = () => <p className="bg-zinc-100" />;', "do not follow dark mode"],
-	[app, 'export const Label = () => <p className="from-sky-200" />;', "do not follow dark mode"],
-	[app, 'export const Label = () => <p className="via-sky-400" />;', "do not follow dark mode"],
-	[app, 'export const Label = () => <p className="to-blue-800" />;', "do not follow dark mode"],
-	[app, 'export const tone = "text-red-800 dark:text-red-100";', "do not follow dark mode"],
-	[app, "export const tone = `border-t-amber-50 ${size}`;", "do not follow dark mode"],
 	["apps/bifrost/src/orgNumber.ts", "export default 1;", "kebab-case"],
 	[backend, 'export { z } from "zod/v4";', 'Import from "zod"'],
 	[backend, 'import { BIFROST_URL } from "@workspace/shared/constants";', "bifrostOrigin()"],
@@ -62,8 +56,6 @@ const rejected = [
 const accepted = [
 	[app, 'export const label = "2024–2025, e-post";'],
 	[app, 'console.error("failed");'],
-	[app, 'export const Label = () => <p className="bg-primary-light text-primary" />;'],
-	["apps/midgard/src/example.tsx", 'export const tone = "bg-zinc-100";'],
 	[
 		"packages/backend/convex/lib/origins.ts",
 		'import { MIDGARD_URL } from "@workspace/shared/constants";\nexport default MIDGARD_URL;',

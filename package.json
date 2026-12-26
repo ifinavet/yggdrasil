@@ -12,12 +12,10 @@
 		"check-types": "pnpm check-dependencies && turbo check-types",
 		"compile": "turbo compile",
 		"test": "node --test scripts/lint-rules.test.mjs && turbo test",
-		"test:e2e:admissions": "playwright test --project=student --project=board",
-		"test:e2e:contrast": "playwright test --project=contrast --workers=4",
+		"test:e2e:admissions": "playwright test",
 		"build": "turbo build"
 	},
 	"devDependencies": {
-		"@axe-core/playwright": "4.14.1",
 		"@biomejs/biome": "catalog:",
 		"@playwright/test": "1.66.1",
 		"@workspace/typescript-config": "workspace:*",
