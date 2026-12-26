@@ -12,7 +12,7 @@ This file is the project's committed home for project-intrinsic agent knowledge:
 
 ## Checks
 
-A new project lint rule goes in `lint/` with its own `includes` in `biome.json` and a case in `scripts/lint-rules.test.mjs`. An override in `biome.json` replaces a rule's options instead of adding to them.
+A new project lint rule goes in `lint/` with its own `includes` in `biome.json` and a case in `scripts/lint-rules.test.mjs`. An override in `biome.json` replaces a rule's options instead of adding to them. `pnpm check-unused` treats every file in `packages/backend/convex` as used, so search for callers there yourself.
 
 ## Dependency updates
 
