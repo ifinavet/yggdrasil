@@ -20,6 +20,7 @@ crons.interval(
 	"Check and update pending registrations",
 	{ hours: 2 },
 	internal.events.waitlist.mutations.checkPendingRegistrations,
+	{},
 );
 
 crons.interval(

@@ -1,5 +1,4 @@
 import { UNDO_WINDOW_MS } from "@workspace/shared/constants";
-import { DAY_MS, HOUR_MS } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
@@ -10,19 +9,20 @@ import { fillOpenSeats } from "../registrations/mutations";
 import { countHeldSeats } from "../registrations/seats";
 import { OFFER_ANSWER_WINDOW_MS } from "./offer";
 
-export const checkPendingRegistrations = internalMutation({
-	handler: async (ctx) => {
-		const now = Date.now();
+const EVENTS_PER_BATCH = 50;
 
-		const eventsWithOpenRegistrations = await ctx.db
+export const checkPendingRegistrations = internalMutation({
+	args: { cursor: v.optional(v.string()), now: v.optional(v.number()) },
+	handler: async (ctx, args) => {
+		const now = args.now ?? Date.now();
+
+		const page = await ctx.db
 			.query("events")
-			.withIndex("by_registrationOpens", (q) =>
-				q.gte("registrationOpens", now - 30 * DAY_MS).lte("registrationOpens", now),
-			)
-			.filter((q) => q.gte(q.field("eventStart"), now - HOUR_MS))
-			.filter((q) => q.eq(q.field("externalUrl"), ""))
-			.filter((q) => q.eq(q.field("published"), true))
-			.collect();
+			.withIndex("by_eventStart", (q) => q.gt("eventStart", now))
+			.paginate({ cursor: args.cursor ?? null, numItems: EVENTS_PER_BATCH });
+		const eventsWithOpenRegistrations = page.page.filter(
+			(event) => event.published && !event.externalUrl && event.registrationOpens <= now,
+		);
 
 		const touched: TouchedEvents = new Set();
 		for (const event of eventsWithOpenRegistrations) {
@@ -50,6 +50,14 @@ export const checkPendingRegistrations = internalMutation({
 			await fillOpenSeats(ctx, event, touched);
 		}
 		await refreshTouched(ctx, touched);
+
+		if (!page.isDone) {
+			await ctx.scheduler.runAfter(
+				0,
+				internal.events.waitlist.mutations.checkPendingRegistrations,
+				{ cursor: page.continueCursor, now },
+			);
+		}
 	},
 });
 

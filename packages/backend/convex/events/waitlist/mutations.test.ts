@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	DAY_IN_MS,
 	type EventOverrides,
@@ -11,8 +11,12 @@ import {
 	listScheduledRecipients,
 	registrationLogFor,
 	setup,
+	type TestBackend,
 } from "../../../test/fixtures";
 import { internal } from "../../_generated/api";
+import type { Id } from "../../_generated/dataModel";
+
+afterEach(() => vi.useRealTimers());
 
 const waitlistMutations = internal.events.waitlist.mutations;
 
@@ -32,40 +36,50 @@ const SKIPPED_EVENTS: {
 		}),
 	},
 	{
-		reason: "started more than an hour ago",
-		overridesAt: (now) => ({ eventStart: now - 2 * HOUR_IN_MS }),
+		reason: "has started",
+		overridesAt: (now) => ({ eventStart: now - 1 }),
 	},
 	{
 		reason: "has not opened registration yet",
 		overridesAt: (now) => ({ registrationOpens: now + DAY_IN_MS }),
 	},
+];
+
+const EXPIRING_EVENTS: typeof SKIPPED_EVENTS = [
+	{ reason: "has no external url field", overridesAt: () => ({ externalUrl: undefined }) },
 	{
-		reason: "opened registration more than a month ago",
+		reason: "opened registration 40 days ago",
 		overridesAt: (now) => ({ registrationOpens: now - 40 * DAY_IN_MS }),
 	},
+	{
+		reason: "opened registration a year ago and starts in half a year",
+		overridesAt: (now) => ({
+			registrationOpens: now - 365 * DAY_IN_MS,
+			eventStart: now + 180 * DAY_IN_MS,
+		}),
+	},
+	{
+		reason: "starts in a minute",
+		overridesAt: (now) => ({ eventStart: now + 60_000 }),
+	},
 ];
+
+async function insertExpiredQueue(t: TestBackend, eventId: Id<"events">, now: number) {
+	const expired = await insertUser(t, "utlopt@example.com");
+	const waiting = await insertUser(t, "venter@example.com");
+	const [expiredId, waitingId] = await Promise.all([
+		insertRegistration(t, eventId, expired._id, "pending", now - EXPIRED_OFFER_AGE_IN_MS),
+		insertRegistration(t, eventId, waiting._id, "waitlist", now - 10 * HOUR_IN_MS),
+	]);
+	return { expiredId, waitingId };
+}
 
 describe("checkPendingRegistrations", () => {
 	it("moves an expired offer to the back and offers the seat to the next in line", async () => {
 		const { t, companyId } = await setup();
 		const now = Date.now();
 		const eventId = await insertEvent(t, companyId, { participationLimit: 1 });
-		const expiredUser = await insertUser(t, "utlopt@example.com");
-		const expiredId = await insertRegistration(
-			t,
-			eventId,
-			expiredUser._id,
-			"pending",
-			now - EXPIRED_OFFER_AGE_IN_MS,
-		);
-		const waitingUser = await insertUser(t, "venter@example.com");
-		const waitingId = await insertRegistration(
-			t,
-			eventId,
-			waitingUser._id,
-			"waitlist",
-			now - 10 * HOUR_IN_MS,
-		);
+		const { expiredId, waitingId } = await insertExpiredQueue(t, eventId, now);
 
 		await t.mutation(waitlistMutations.checkPendingRegistrations, {});
 
@@ -139,6 +153,42 @@ describe("checkPendingRegistrations", () => {
 			expect(await getRegistrationStatus(t, expiredId)).toBe("pending");
 		},
 	);
+
+	it.each(EXPIRING_EVENTS)(
+		"passes an expired offer on when the event $reason",
+		async ({ overridesAt }) => {
+			const { t, companyId } = await setup();
+			const now = Date.now();
+			const eventId = await insertEvent(t, companyId, {
+				participationLimit: 1,
+				...overridesAt(now),
+			});
+			const { expiredId, waitingId } = await insertExpiredQueue(t, eventId, now);
+
+			await t.mutation(waitlistMutations.checkPendingRegistrations, {});
+
+			expect(await getRegistrationStatus(t, expiredId)).toBe("waitlist");
+			expect(await getRegistrationStatus(t, waitingId)).toBe("pending");
+		},
+	);
+
+	it("reaches an expired offer behind 200 other open events", async () => {
+		vi.useFakeTimers();
+		const { t, companyId } = await setup();
+		const now = Date.now();
+		await Promise.all(Array.from({ length: 200 }, () => insertEvent(t, companyId)));
+		const eventId = await insertEvent(t, companyId, {
+			participationLimit: 1,
+			eventStart: now + 30 * DAY_IN_MS,
+		});
+		const { expiredId, waitingId } = await insertExpiredQueue(t, eventId, now);
+
+		await t.mutation(waitlistMutations.checkPendingRegistrations, {});
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+		expect(await getRegistrationStatus(t, expiredId)).toBe("waitlist");
+		expect(await getRegistrationStatus(t, waitingId)).toBe("pending");
+	});
 
 	it("offers every seat freed by offers expiring in the same run", async () => {
 		const { t, companyId } = await setup();
@@ -220,22 +270,7 @@ describe("checkPendingRegistrations", () => {
 		const eventId = await insertEvent(t, companyId, { participationLimit: 1 });
 		const seatedUser = await insertUser(t, "sitter@example.com");
 		await insertRegistration(t, eventId, seatedUser._id, "registered", now);
-		const expiredUser = await insertUser(t, "utlopt@example.com");
-		const expiredId = await insertRegistration(
-			t,
-			eventId,
-			expiredUser._id,
-			"pending",
-			now - EXPIRED_OFFER_AGE_IN_MS,
-		);
-		const waitingUser = await insertUser(t, "venter@example.com");
-		const waitingId = await insertRegistration(
-			t,
-			eventId,
-			waitingUser._id,
-			"waitlist",
-			now - 10 * HOUR_IN_MS,
-		);
+		const { expiredId, waitingId } = await insertExpiredQueue(t, eventId, now);
 
 		await t.mutation(waitlistMutations.checkPendingRegistrations, {});
 
