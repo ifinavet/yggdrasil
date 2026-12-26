@@ -1,5 +1,6 @@
 import { ConvexError } from "convex/values";
 import { adminRoles, internalRoles, requireRole } from "../auth/accessRights";
+import { ATTENDANCE_POINTS } from "../events/registrations/mutations";
 import { registrationRules } from "../events/registrations/undo";
 import type { MutationCtx } from "../functions";
 import {
@@ -33,8 +34,8 @@ async function requireListingCompany(ctx: MutationCtx, deletion: Deletion) {
 	}
 }
 
-async function requireNoNewPoint(ctx: MutationCtx, deletion: Deletion) {
-	const { registrationId } = await requireDeletedRow(ctx, deletion, "points");
+async function requirePointStillDeserved(ctx: MutationCtx, deletion: Deletion) {
+	const { registrationId, severity } = await requireDeletedRow(ctx, deletion, "points");
 	if (!registrationId) return;
 	const newPoint = await ctx.db
 		.query("points")
@@ -44,6 +45,11 @@ async function requireNoNewPoint(ctx: MutationCtx, deletion: Deletion) {
 		.first();
 	if (newPoint) {
 		throw new ConvexError("Studenten har fått en ny prikk for det samme arrangementet.");
+	}
+	const registration = await ctx.db.get(registrationId);
+	const attendance = registration?.attendanceStatus;
+	if (registration && (!attendance || ATTENDANCE_POINTS[attendance] !== severity)) {
+		throw new ConvexError("Oppmøtet er rettet i mellomtiden, så prikken gjelder ikke lenger.");
 	}
 }
 
@@ -63,7 +69,7 @@ export const DELETION_RULES: Record<DeletionKind, KindRules> = {
 	planEvent: planEventRules,
 	point: {
 		requireRightToUndo: (ctx) => requireRole(ctx, adminRoles),
-		requireRestorable: requireNoNewPoint,
+		requireRestorable: requirePointStillDeserved,
 		restoredFields: { removedAt: undefined, removedBy: undefined, removalReason: undefined },
 	},
 	registration: registrationRules,

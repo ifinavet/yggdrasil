@@ -83,7 +83,7 @@ export const acceptPendingRegistration = mutation({
 	},
 });
 
-const ATTENDANCE_POINTS = { confirmed: 0, late: 1, no_show: 2 } as const;
+export const ATTENDANCE_POINTS = { confirmed: 0, late: 1, no_show: 2 } as const;
 
 function attendancePointsReason(status: "late" | "no_show", eventTitle: string | undefined) {
 	return status === "late"

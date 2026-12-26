@@ -16,6 +16,7 @@ import {
 	setupAdminAndEditor,
 } from "../../test/fixtures";
 import { api, internal } from "../_generated/api";
+import type { Id } from "../_generated/dataModel";
 import { POINT_LIFETIME_MS } from "./lifetime";
 
 const mutations = api.points.mutations;
@@ -192,6 +193,28 @@ describe("undoing a removal", () => {
 			);
 		}
 		expect(await pointsFor(t, studentId)).toEqual([]);
+	});
+
+	it("does not bring back a point for attendance that was corrected since", async () => {
+		const { t, admin, companyId, userId, studentId } = await scenario();
+		const eventId = await insertEvent(t, companyId);
+		const id = await insertRegistration(t, eventId, userId, "registered");
+		const { updateAttendance } = api.events.registrations.mutations;
+		await admin.mutation(updateAttendance, { id, newStatus: "no_show" });
+		const [point] = await pointsFor(t, studentId);
+		const receipt = await admin.mutation(mutations.remove, { id: point?._id as Id<"points"> });
+		if (!receipt) throw new Error("Expected the point to be removed.");
+		const { deletionId } = receipt;
+
+		await admin.mutation(updateAttendance, { id, newStatus: "confirmed" });
+		expect(await refusalMessageFrom(admin.mutation(undo, { deletionId }))).toBe(
+			"Oppmøtet er rettet i mellomtiden, så prikken gjelder ikke lenger.",
+		);
+		expect(await pointsFor(t, studentId)).toEqual([]);
+
+		await t.run((ctx) => ctx.db.patch(id, { attendanceStatus: "no_show" }));
+		await admin.mutation(undo, { deletionId });
+		expect(await pointsFor(t, studentId)).toHaveLength(1);
 	});
 
 	it("does not give two points for the same registration", async () => {
