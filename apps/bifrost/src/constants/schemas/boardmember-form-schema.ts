@@ -1,5 +1,5 @@
 import { ACCESS_RIGHTS } from "@workspace/shared/constants";
-import z from "zod/v4";
+import z from "zod";
 
 export const boardMemberSchema = z.object({
 	internalId: z.string(),

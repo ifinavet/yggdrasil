@@ -11,7 +11,7 @@ import { logoUploadErrorMessage, uploadLogo } from "@workspace/ui/lib/logo-uploa
 import { useMutation } from "convex/react";
 import { Send, X } from "lucide-react";
 import { toast } from "sonner";
-import z from "zod/v4";
+import z from "zod";
 
 const schema = z.object({
 	image: z

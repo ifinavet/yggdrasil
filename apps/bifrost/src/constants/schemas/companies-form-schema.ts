@@ -1,4 +1,4 @@
-import z from "zod/v4";
+import z from "zod";
 
 export const companySchema = z.object({
 	name: z.string().min(2, "Venligst oppgi et navn på bedriften"),

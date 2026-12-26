@@ -1,6 +1,6 @@
 import type { Id } from "@workspace/backend/convex/dataModel";
 import type { OrganizerRole } from "@workspace/shared/constants";
-import z from "zod/v4";
+import z from "zod";
 
 const formSchema = z.object({
 	title: z.string("").min(1, "Tittel er påkrevd"),

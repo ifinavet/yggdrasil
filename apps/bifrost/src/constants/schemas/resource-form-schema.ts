@@ -1,4 +1,4 @@
-import z from "zod/v4";
+import z from "zod";
 
 export const resourceSchema = z.object({
 	title: z.string().min(2, "Gi ressursen et bra navn").max(80, "Navnet er for langt, maks 80 tegn"),
