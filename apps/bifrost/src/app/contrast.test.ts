@@ -18,7 +18,9 @@ const MIN_GRAPHIC = 3;
 const MIN_SERIES_DISTANCE = 0.15;
 const RUNTIME_COLOR = "(--color-bg)";
 const NOT_COLOR = /^(?:[\d.]|repeating-linear-gradient)/;
-const UTILITY = /^((?:\S+:)*)(!?)(bg|text)-([a-z][\w-]*|\[[^\]]+\]|\(--[\w-]+\))(?:\/(\d+))?(!?)$/;
+const UTILITY =
+	/^((?:\S+:)*)(!?)(bg|text)-([a-z][\w-]*|\[[^\]]+\]|\(--[\w-]+\))(?:\/([\d.]+|\[[\d.]+%?\]))?(!?)$/;
+const INTERACTION = /^(?:hover|focus|focus-visible|focus-within|active):$/;
 const MODES = ["light", "dark"] as const;
 const PAGE_SURFACES = ["background", "card", "popover"] as const;
 
@@ -53,7 +55,7 @@ function resolveColor(value: string | undefined, mode: Mode): Color | undefined 
 		const [, space, name, percent, base] = mix;
 		const color = resolveColor(name, mode) as Color;
 		const share = Number(percent) / 100;
-		if (base === "transparent") return { ...color, alpha: share };
+		if (base === "transparent") return { ...color, alpha: (color.alpha ?? 1) * share };
 		return interpolate([resolveColor(base, mode) as Color, color], space as "oklab")(share);
 	}
 	const reference = value?.match(/^var\((--[\w-]+)\)$/)?.[1];
@@ -76,6 +78,11 @@ function utilityColor(utility: Utility, name: string, mode: Mode) {
 	return resolveColor(themed ?? theme.get(`--color-${name}`), mode);
 }
 
+function opacityShare(opacity: string) {
+	const isFraction = /^\[[\d.]+\]$/.test(opacity);
+	return Number(opacity.replaceAll(/[[\]%]/g, "")) / (isFraction ? 1 : 100);
+}
+
 function tokenColor(name: string, mode: Mode) {
 	const color = resolveColor(`var(--${name})`, mode);
 	if (!color) throw new Error(`Unknown color token --${name}`);
@@ -92,17 +99,22 @@ function readUtilities(classes: string, mode: Mode): Surface[] {
 		const color = utilityColor(utility as Utility, name, mode);
 		if (!color) return [];
 		const state = variants.replace("dark:", "");
-		const alpha = (color.alpha ?? 1) * (Number(opacity) / 100);
+		const alpha = (color.alpha ?? 1) * opacityShare(opacity);
 		const priority =
 			Number(Boolean(before || after)) * 4 + Number(isDark) * 2 + Number(state !== "");
 		return [{ state, priority, surface: { [utility as Utility]: { ...color, alpha } } }];
 	});
 	const ordered = [...declarations].sort((a, b) => a.priority - b.priority);
-	return [...new Set(["", ...declarations.map(({ state }) => state)])].map((active) =>
+	const states = [...new Set(["", ...declarations.map(({ state }) => state)])];
+	const interactions = states.filter((state) => INTERACTION.test(state));
+	const pairs = interactions.flatMap((state, index) =>
+		interactions.slice(index + 1).map((other) => [state, other]),
+	);
+	return [...states.map((state) => [state]), ...pairs].map((active) =>
 		Object.assign(
 			{},
 			...ordered
-				.filter(({ state }) => state === "" || state === active)
+				.filter(({ state }) => state === "" || active.includes(state))
 				.map(({ surface }) => surface),
 		),
 	);
@@ -173,6 +185,12 @@ describe("class lists", () => {
 		["bg-card hover:bg-primary", false],
 		["bg-primary text-white hover:bg-white dark:bg-black", false],
 		["text-primary/20", false],
+		["bg-background text-foreground/[0.2]", false],
+		["bg-background text-foreground/[20%]", false],
+		["bg-background text-foreground/[1]", true],
+		["bg-white text-black hover:bg-[#777777]", true],
+		["bg-white text-black focus:text-[#767676]", true],
+		["bg-white text-black hover:bg-[#777777] focus:text-[#767676]", false],
 		["bg-background text-background", false],
 		["bg-background text-background!", false],
 		["bg-background !text-background", false],
@@ -187,6 +205,10 @@ describe("class lists", () => {
 		["text-[color-mix(in_oklab,var(--foreground)_80%,var(--background))]", true],
 		["text-[color-mix(in_oklab,var(--foreground)_20%,var(--background))]", false],
 		["text-[color-mix(in_oklch,var(--foreground)_20%,transparent)]", false],
+		[
+			"text-[color-mix(in_oklab,color-mix(in_oklab,var(--foreground)_10%,transparent)_100%,transparent)]",
+			false,
+		],
 	])("%s", (classes, readable) => {
 		const ratios = MODES.map((mode) => lowestContrast({ classes, holdsText: true }, mode));
 		expect(Math.min(...ratios) >= MIN_TEXT).toBe(readable);
