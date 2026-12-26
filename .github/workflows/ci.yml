@@ -60,7 +60,7 @@ jobs:
       - name: Start Bifrost with a local backend
         run: |
           cp .env.example .env.local
-          pnpm dev --filter=bifrost --filter=@workspace/backend --ui=stream > bifrost.log 2>&1 &
+          pnpm dev --filter=bifrost --filter=@workspace/backend --log-order=stream > bifrost.log 2>&1 &
           for _ in $(seq 90); do
             grep -q 'Finished running function' bifrost.log && curl -sf http://localhost:3001/events -o /dev/null && exit 0
             sleep 2
