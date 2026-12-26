@@ -6,11 +6,20 @@ import { DELETION_RULES } from "./registry";
 import { ERASED } from "./rules";
 import { scheduleConsequences } from "./softDelete";
 
+function storedRows(ctx: MutationCtx, deletion: Doc<"deletions">) {
+	const db = unfilteredWriter(ctx);
+	return Promise.all(
+		deletion.rows.map(({ table, id }) => {
+			const rowId = db.normalizeId(table, id);
+			return rowId && db.get(rowId);
+		}),
+	);
+}
+
 async function restoreDeletion(ctx: MutationCtx, deletion: Doc<"deletions">): Promise<void> {
 	const rules = DELETION_RULES[deletion.kind];
 	const db = unfilteredWriter(ctx);
-	const ids = deletion.rows.map(({ table, id }) => db.normalizeId(table, id));
-	const rows = await Promise.all(ids.map((id) => id && db.get(id)));
+	const rows = await storedRows(ctx, deletion);
 	const erased = deletion.rows.filter((_, index) => rows[index] === null);
 	if (erased.some(({ table }) => !rules.restorableWithout?.includes(table))) {
 		throw new ConvexError(ERASED);
@@ -23,6 +32,16 @@ async function restoreDeletion(ctx: MutationCtx, deletion: Doc<"deletions">): Pr
 	await ctx.db.patch(deletion._id, { undoneAt: Date.now() });
 	if (deletion.consequencesJob) await ctx.scheduler.cancel(deletion.consequencesJob);
 	await rules.afterRestore?.(ctx, deletion);
+}
+
+async function eraseFields(
+	ctx: MutationCtx,
+	deletion: Doc<"deletions">,
+	fields: Record<string, undefined>,
+) {
+	const db = unfilteredWriter(ctx);
+	const rows = await storedRows(ctx, deletion);
+	await Promise.all(rows.map((row) => row && db.patch(row._id, fields)));
 }
 
 async function requireDeletion(ctx: MutationCtx, deletionId: Id<"deletions">) {
@@ -79,7 +98,9 @@ export const runConsequences = internalMutation({
 			await scheduleConsequences(ctx, deletionId, deletion.undoUntil);
 			return null;
 		}
-		await DELETION_RULES[deletion.kind].consequences?.(ctx, deletion);
+		const { consequences, erasedFields } = DELETION_RULES[deletion.kind];
+		await consequences?.(ctx, deletion);
+		if (erasedFields) await eraseFields(ctx, deletion, erasedFields);
 		return null;
 	},
 });

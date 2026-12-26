@@ -17,6 +17,7 @@ export type KindRules = AfterTheWindow & {
 	requireRestorable?: RestoreRule;
 	afterRestore?: RestoreRule;
 	restoredFields?: Record<string, undefined>;
+	erasedFields?: Record<string, undefined>;
 	restorableWithout?: readonly GuardedTable[];
 };
 

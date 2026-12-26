@@ -96,4 +96,5 @@ export const registrationRules: KindRules = {
 	requireRestorable: requireSeatToReturnTo,
 	afterRestore: restoreRegistration,
 	consequences: passSeatOn,
+	erasedFields: { note: undefined },
 };

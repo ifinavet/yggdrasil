@@ -99,6 +99,34 @@ describe("undoing an unregistration", () => {
 		expect([await summary(), await list()]).toEqual(before);
 	});
 
+	it.each(["registered", "pending", "waitlist"] as const)(
+		"erases the note of a %s student after the window",
+		async (status) => {
+			const world = await fullEvent({ status });
+			const { t, leaving, leavingId } = world;
+			await t.run((ctx) => ctx.db.patch(leavingId, { note: "Nøtteallergi" }));
+			const note = () => t.run(async (ctx) => (await ctx.db.get(leavingId))?.note);
+
+			await leave(world, leaving);
+			expect(await note()).toBe("Nøtteallergi");
+			await endUndoWindow(t);
+
+			expect(await note()).toBeNull();
+		},
+	);
+
+	it("keeps the note after an undo", async () => {
+		const world = await fullEvent();
+		const { t, leaving, leavingId } = world;
+		await t.run((ctx) => ctx.db.patch(leavingId, { note: "Nøtteallergi" }));
+
+		const { deletionId } = await leave(world, leaving);
+		await asUser(t, leaving).mutation(undo, { deletionId });
+		await endUndoWindow(t);
+
+		expect(await t.run(async (ctx) => (await ctx.db.get(leavingId))?.note)).toBe("Nøtteallergi");
+	});
+
 	it("keeps the seat until the window ends, and gives it to nobody after an undo", async () => {
 		const world = await fullEvent();
 		const { t, leaving, leavingId, waiting, wait } = world;
