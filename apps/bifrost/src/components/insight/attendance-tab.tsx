@@ -48,8 +48,8 @@ import {
 	thicknessLegend,
 } from "./bars";
 import { FilterSelect } from "./filter-select";
-import { formatShare } from "./format";
-import { trendColumns, useInsight } from "./insight-context";
+import { formatShare, wholePercent } from "./format";
+import { scopeCode, trendColumns, useInsight } from "./insight-context";
 import { useSeasonFilter } from "./season-filter";
 import { TipMuted } from "./tooltip";
 import { TrendPanel } from "./trend-chart";
@@ -291,20 +291,25 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 					key: "gjentatt",
 					title: "Ikke møtt flere ganger",
 					body: <RepeatRows repeat={repeatShare} repeaters={repeaterShare} />,
-					table: groupBarTable([
-						{
-							label: "«Ikke møtt» fra studenter med tidligere «Ikke møtt»",
-							value: repeatShare,
-							seats: repeatTotals.noShows,
-							events: repeatRows.length,
-						},
-						{
-							label: "Plasser til de samme studentene",
-							value: repeaterShare,
-							seats: repeatTotals.seats,
-							events: repeatRows.length,
-						},
-					]),
+					table: (
+						<BarTable
+							title="Gruppe"
+							rows={[
+								{
+									label: "«Ikke møtt» fra studenter med tidligere «Ikke møtt»",
+									value: repeatShare,
+									seats: repeatTotals.noShows,
+									events: repeatRows.length,
+								},
+								{
+									label: "Plasser til de samme studentene",
+									value: repeaterShare,
+									seats: repeatTotals.seats,
+									events: repeatRows.length,
+								},
+							]}
+						/>
+					),
 					controls: (
 						<Link
 							className="text-primary hover:underline"
@@ -326,8 +331,8 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 				data={outcomeTrend}
 				min={0}
 				max={100}
-				format={(value) => `${Math.round(value)} %`}
-				selectedCode={scope === "all" ? null : semesterCode(scope)}
+				format={wholePercent}
+				selectedCode={scopeCode(scope)}
 				season={season}
 				height={280}
 				lastYearLabel="Møtte opp samme dato i fjor"
@@ -336,8 +341,4 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 			<Breakdowns items={items} by={params.get("by")} onBy={(by) => params.update({ by })} />
 		</>
 	);
-}
-
-function groupBarTable(rows: readonly BarRow[]) {
-	return <BarTable title="Gruppe" rows={rows} />;
 }

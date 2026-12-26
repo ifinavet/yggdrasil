@@ -13,9 +13,10 @@ import { useStableQuery } from "@/hooks/use-stable-query";
 import {
 	type EngagementAlert,
 	opensLabel,
+	type UpcomingData,
 	type UpcomingEvent,
-} from "../engagement/engagement-format";
-import { UnregisterLogDialog } from "../engagement/unregister-log-dialog";
+} from "./common/engagement-format";
+import { UnregisterLogDialog } from "./common/unregister-log-dialog";
 import { useInsight } from "./insight-context";
 import { InsightPanel } from "./insight-panel";
 import { TipMuted, TipSwatch, useTip } from "./tooltip";
@@ -132,19 +133,13 @@ function Seats({ event }: Readonly<{ event: UpcomingEvent }>) {
 	);
 }
 
-type StripData = NonNullable<ReturnType<typeof useStripData>>;
-
-function useStripData(now: number) {
-	return useStableQuery(api.engagement.queries.upcoming, { now });
-}
-
 function AlertActions({
 	alert,
 	event,
 	onShowLog,
 }: Readonly<{
 	alert: EngagementAlert;
-	event: StripData["events"][number];
+	event: UpcomingEvent;
 	onShowLog?: (target: { eventId: Id<"events">; title: string }) => void;
 }>) {
 	const dismissAlert = useMutation(api.engagement.alerts.dismissAlert);
@@ -177,7 +172,7 @@ function EventTable({
 	actions,
 	onShowLog,
 }: Readonly<{
-	data: StripData;
+	data: UpcomingData;
 	now: number;
 	curves: boolean;
 	actions: boolean;
@@ -264,7 +259,7 @@ function CollapsedStrip({
 	showReveal,
 	onReveal,
 }: Readonly<{
-	data: StripData;
+	data: UpcomingData;
 	now: number;
 	phone: boolean;
 	showReveal: boolean;
@@ -347,7 +342,7 @@ export function LiveStrip({
 }: Readonly<{ expanded: boolean; collapsible: boolean }>) {
 	const { minute: now, params } = useInsight();
 	const phone = useIsPhone();
-	const data = useStripData(now);
+	const data = useStableQuery(api.engagement.queries.upcoming, { now });
 	const [logTarget, setLogTarget] = useState<{ eventId: Id<"events">; title: string } | null>(null);
 
 	if (!data) {

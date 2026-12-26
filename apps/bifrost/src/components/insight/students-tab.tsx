@@ -15,9 +15,16 @@ import type { FunctionReturnType } from "convex/server";
 import { INSIGHT_LIGHT_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
 import { type Breakdown, Breakdowns, RowShell, Rows, Track } from "./bars";
 import { FilterSelect } from "./filter-select";
-import { formatRating, formatShare, niceCeiling, percentCeiling, ratingFloor } from "./format";
-import { trendColumns, useInsight } from "./insight-context";
-import { DataTable } from "./insight-panel";
+import {
+	formatRating,
+	formatShare,
+	niceCeiling,
+	percentCeiling,
+	ratingFloor,
+	wholePercent,
+} from "./format";
+import { scopeCode, trendColumns, useInsight } from "./insight-context";
+import { InsightTable } from "./insight-panel";
 import { useSeasonFilter } from "./season-filter";
 import { TipMuted, useTip } from "./tooltip";
 import { TrendPanel, TrendSvg, TrendTable, trendLegend } from "./trend-chart";
@@ -323,7 +330,7 @@ function shareBreakdown(
 			</Rows>
 		),
 		table: (
-			<DataTable
+			<InsightTable
 				head={[
 					{ label: title },
 					{ label: "Andel", right: true },
@@ -418,7 +425,7 @@ function earlierPrikkBreakdown(earlierPrikk: StudentData["prikker"]["earlier"]):
 			</Rows>
 		),
 		table: (
-			<DataTable
+			<InsightTable
 				head={[
 					{ label: "Fikk prikk før" },
 					{ label: "Andel", right: true },
@@ -506,7 +513,7 @@ function buildChannelBreakdown(
 			</Rows>
 		),
 		table: (
-			<DataTable
+			<InsightTable
 				head={[
 					{ label: "Kanal" },
 					{ label: nowName, right: true },
@@ -570,7 +577,7 @@ function buildSatisfactionBreakdown(
 			</Rows>
 		),
 		table: (
-			<DataTable
+			<InsightTable
 				head={[
 					{ label: "Produkt" },
 					{ label: "Fornøydhet", right: true },
@@ -644,7 +651,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 							min={ratingFloor(satisfaction.series.flatMap(({ values }) => values))}
 							max={5}
 							format={formatRating}
-							selectedCode={scope === "all" ? null : semesterCode(scope)}
+							selectedCode={scopeCode(scope)}
 							season={season}
 							half
 							height={200}
@@ -660,7 +667,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 							season={season}
 							lastYearLabel="Samme dato i fjor"
 						/>
-						<DataTable
+						<InsightTable
 							head={[
 								{ label: "Svar" },
 								{ label: "Antall", right: true },
@@ -734,7 +741,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 						100,
 					)}
 					format={formatCount}
-					selectedCode={scope === "all" ? null : semesterCode(scope)}
+					selectedCode={scopeCode(scope)}
 					season={season}
 					half
 					lastYearLabel="Samme dato i fjor"
@@ -754,7 +761,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 						100,
 					)}
 					format={formatCount}
-					selectedCode={scope === "all" ? null : semesterCode(scope)}
+					selectedCode={scopeCode(scope)}
 					season={season}
 					half
 					lastYearLabel="Samme dato i fjor"
@@ -764,8 +771,8 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 					data={repeat}
 					min={0}
 					max={percentCeiling(repeat.series[0]?.values ?? [])}
-					format={(value) => `${Math.round(value)} %`}
-					selectedCode={scope === "all" ? null : semesterCode(scope)}
+					format={wholePercent}
+					selectedCode={scopeCode(scope)}
 					season={season}
 					half
 					lastYearLabel="Samme dato i fjor"
@@ -779,7 +786,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 						10,
 					)}
 					format={formatCount}
-					selectedCode={scope === "all" ? null : semesterCode(scope)}
+					selectedCode={scopeCode(scope)}
 					season={season}
 					half
 				/>
@@ -788,8 +795,8 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 					data={prikkShare}
 					min={0}
 					max={percentCeiling(prikkShare.series[0]?.values ?? [])}
-					format={(value) => `${Math.round(value)} %`}
-					selectedCode={scope === "all" ? null : semesterCode(scope)}
+					format={wholePercent}
+					selectedCode={scopeCode(scope)}
 					season={season}
 					half
 				/>
@@ -798,8 +805,8 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 					data={wantToWork}
 					min={0}
 					max={100}
-					format={(value) => `${Math.round(value)} %`}
-					selectedCode={scope === "all" ? null : semesterCode(scope)}
+					format={wholePercent}
+					selectedCode={scopeCode(scope)}
 					season={season}
 					half
 					lastYearLabel="Samme dato i fjor"
