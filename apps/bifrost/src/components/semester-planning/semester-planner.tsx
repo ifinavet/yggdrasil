@@ -146,7 +146,7 @@ export function SemesterPlanner({
 								>
 									{item.label}
 									{item.value === "soknader" && !!applicationCount && (
-										<span className="rounded-full bg-primary-light px-1.5 text-xs text-primary tabular-nums dark:bg-muted dark:text-foreground">
+										<span className="rounded-full bg-primary-light px-1.5 text-xs text-primary tabular-nums">
 											{applicationCount}
 										</span>
 									)}

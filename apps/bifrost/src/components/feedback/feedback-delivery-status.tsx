@@ -26,7 +26,7 @@ type DeliveryStatus = NonNullable<
 >;
 
 const alertClassName =
-	"rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-destructive text-sm";
+	"rounded-md border border-destructive/30 bg-danger-surface px-3 py-2 text-danger-surface-foreground text-sm";
 
 function scheduleLine({ status, opensAt, closesAt }: DeliveryStatus) {
 	const at = (timestamp: number) => formatOsloDate(timestamp, "d. MMM 'kl.' HH:mm");
@@ -95,7 +95,7 @@ export function FeedbackDeliveryStatus({ eventId }: Readonly<{ eventId: Id<"even
 						</div>
 						<div className="h-1.5 overflow-hidden rounded-full bg-muted">
 							<div
-								className="h-full rounded-full bg-primary"
+								className="h-full rounded-full bg-primary-text"
 								style={{ width: `${(delivery.responded / delivery.invited) * 100}%` }}
 							/>
 						</div>

@@ -265,7 +265,7 @@ function DateCalendarDay({
 	const option = byDate.get(day.isoDate);
 	if (!option) {
 		return (
-			<span aria-hidden className={cn(CALENDAR_CELL, "text-muted-foreground/60")}>
+			<span aria-hidden className={cn(CALENDAR_CELL, "text-muted-foreground")}>
 				{day.date.getDate()}
 			</span>
 		);

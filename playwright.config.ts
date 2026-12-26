@@ -33,6 +33,41 @@ function localBaseURL(value: string | undefined, fallback: string) {
 // biome-ignore lint/suspicious/noUndeclaredEnvVars: Playwright runs outside Turbo.
 const bifrostURL = localBaseURL(process.env.BIFROST_URL, "http://localhost:3021");
 
+const finishedGuides = {
+	cookies: [],
+	origins: [
+		{
+			origin: bifrostURL,
+			localStorage: [
+				{
+					name: ADMISSIONS_GUIDE_STORAGE_KEY,
+					value: JSON.stringify(ADMISSIONS_GUIDE_STEPS),
+				},
+				{
+					name: JOB_LISTINGS_GUIDE_STORAGE_KEY,
+					value: JSON.stringify(JOB_LISTINGS_GUIDE_STEPS),
+				},
+				{
+					name: ORGANIZATION_GUIDE_STORAGE_KEY,
+					value: JSON.stringify(ORGANIZATION_GUIDE_STEPS),
+				},
+				{
+					name: EVENTS_LIST_GUIDE_STORAGE_KEY,
+					value: JSON.stringify(EVENTS_LIST_GUIDE_STEPS),
+				},
+				{
+					name: EVENT_GUIDE_STORAGE_KEY,
+					value: JSON.stringify(EVENT_GUIDE_STEPS),
+				},
+				{
+					name: ENGAGEMENT_GUIDE_STORAGE_KEY,
+					value: JSON.stringify(ENGAGEMENT_GUIDE_STEPS),
+				},
+			],
+		},
+	],
+};
+
 export default defineConfig({
 	testDir: "./e2e/admissions",
 	fullyParallel: false,
@@ -56,40 +91,21 @@ export default defineConfig({
 			use: {
 				...devices["Desktop Chrome"],
 				baseURL: bifrostURL,
-				storageState: {
-					cookies: [],
-					origins: [
-						{
-							origin: bifrostURL,
-							localStorage: [
-								{
-									name: ADMISSIONS_GUIDE_STORAGE_KEY,
-									value: JSON.stringify(ADMISSIONS_GUIDE_STEPS),
-								},
-								{
-									name: JOB_LISTINGS_GUIDE_STORAGE_KEY,
-									value: JSON.stringify(JOB_LISTINGS_GUIDE_STEPS),
-								},
-								{
-									name: ORGANIZATION_GUIDE_STORAGE_KEY,
-									value: JSON.stringify(ORGANIZATION_GUIDE_STEPS),
-								},
-								{
-									name: EVENTS_LIST_GUIDE_STORAGE_KEY,
-									value: JSON.stringify(EVENTS_LIST_GUIDE_STEPS),
-								},
-								{
-									name: EVENT_GUIDE_STORAGE_KEY,
-									value: JSON.stringify(EVENT_GUIDE_STEPS),
-								},
-								{
-									name: ENGAGEMENT_GUIDE_STORAGE_KEY,
-									value: JSON.stringify(ENGAGEMENT_GUIDE_STEPS),
-								},
-							],
-						},
-					],
-				},
+				storageState: finishedGuides,
+			},
+		},
+		{ name: "contrast-seed", testDir: "./e2e/contrast", testMatch: "seed.setup.ts" },
+		{
+			name: "contrast",
+			testDir: "./e2e/contrast",
+			testMatch: "contrast.spec.ts",
+			dependencies: ["contrast-seed"],
+			fullyParallel: true,
+			use: {
+				...devices["Desktop Chrome"],
+				baseURL: bifrostURL,
+				storageState: finishedGuides,
+				contextOptions: { reducedMotion: "reduce" },
 			},
 		},
 	],

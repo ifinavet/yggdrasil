@@ -17,8 +17,8 @@ export const STATUS_DOT_CLASSES: Record<ApplicationStatus, string> = {
 
 export const STATUS_ICONS: Record<ApplicationStatus, { icon: LucideIcon; className: string }> = {
 	applied: { icon: Send, className: "text-muted-foreground" },
-	offer_sent: { icon: Clock, className: "text-status-offer" },
-	new_date_requested: { icon: CalendarSync, className: "text-status-new-date" },
+	offer_sent: { icon: Clock, className: "text-warning-surface-foreground" },
+	new_date_requested: { icon: CalendarSync, className: "text-attention" },
 	confirmed: { icon: CircleCheck, className: "text-status-confirmed" },
 	declined: { icon: CircleX, className: "text-muted-foreground" },
 	rejected: { icon: CircleX, className: "text-muted-foreground" },

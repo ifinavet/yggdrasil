@@ -10,14 +10,14 @@ describe("organizerMarker", () => {
 	it("uses the solid primary color for the lead organizer", () => {
 		expect(organizerMarker("hovedansvarlig", false)).toEqual({
 			label: "Du er ansvarlig",
-			className: "bg-primary text-primary-foreground",
+			className: "bg-primary-text text-background",
 		});
 	});
 
 	it("uses the light primary color for a co-organizer", () => {
 		expect(organizerMarker("medhjelper", false)).toEqual({
 			label: "Du er medansvarlig",
-			className: "bg-primary-light text-primary",
+			className: "bg-primary-light text-primary dark:bg-series-external dark:text-black",
 		});
 	});
 

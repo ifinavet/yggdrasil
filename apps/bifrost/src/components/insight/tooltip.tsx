@@ -109,5 +109,5 @@ export function TipSwatch({ color }: Readonly<{ color: string }>) {
 }
 
 export function TipMuted({ children }: Readonly<{ children: ReactNode }>) {
-	return <span className="text-background/65">{children}</span>;
+	return <span className="opacity-75">{children}</span>;
 }

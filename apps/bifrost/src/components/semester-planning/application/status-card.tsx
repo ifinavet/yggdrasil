@@ -483,9 +483,7 @@ export function WithdrawButton({
 						<Archive aria-hidden />
 					</Button>
 				</TooltipTrigger>
-				<TooltipContent className="text-primary-foreground">
-					Arkiver søknaden. Du kan gjenåpne den senere.
-				</TooltipContent>
+				<TooltipContent>Arkiver søknaden. Du kan gjenåpne den senere.</TooltipContent>
 			</Tooltip>
 			<ConfirmDialog
 				open={open}

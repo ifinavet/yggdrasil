@@ -7,9 +7,8 @@ export const CHIP_BASE =
 
 export const CELL_KIND_CLASSES: Record<Exclude<CellKind, "got">, string> = {
 	can: "border border-border bg-background text-foreground group-hover:border-foreground/40 group-hover:bg-muted",
-	busy: "border border-border bg-background text-muted-foreground line-through opacity-50",
+	busy: "border border-border bg-background text-muted-foreground line-through",
 	req: "border border-foreground/40 border-dashed bg-background text-foreground group-hover:bg-muted",
 };
 
-export const DROP_TARGET =
-	"ring-2 ring-primary ring-offset-1 ring-offset-card dark:ring-foreground";
+export const DROP_TARGET = "ring-2 ring-foreground ring-offset-1 ring-offset-card";

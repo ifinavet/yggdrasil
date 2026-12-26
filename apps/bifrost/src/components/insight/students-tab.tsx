@@ -33,13 +33,9 @@ import { TrendPanel, TrendSvg, TrendTable, trendLegend } from "./trend-chart";
 type StudentData = FunctionReturnType<typeof api.engagement.insight.students>;
 type FeedbackEntry = StudentData["feedback"][number];
 
-const DIST_SHADES = [
-	"oklch(0.82 0.04 264)",
-	"oklch(0.72 0.05 264)",
-	"oklch(0.6 0.06 264)",
-	"oklch(0.48 0.06 264)",
-	"oklch(0.3667 0.0606 264.93)",
-];
+const DIST_SHADES = [20, 40, 55, 80, 100].map(
+	(share) => `color-mix(in oklch, ${PRIMARY_SERIES_COLOR} ${share}%, var(--card))`,
+);
 
 function RatingDistribution({ ratings }: Readonly<{ ratings: readonly number[] }>) {
 	const total = ratings.reduce((sum, count) => sum + count, 0);
@@ -74,7 +70,7 @@ function RatingSegment({
 			style={{
 				flex: count,
 				background: DIST_SHADES[index],
-				color: index < 2 ? "var(--foreground)" : "#fff",
+				color: index < 3 ? "var(--foreground)" : "var(--card)",
 			}}
 			{...tip(
 				<div>

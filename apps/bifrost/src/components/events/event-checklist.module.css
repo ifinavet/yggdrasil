@@ -29,13 +29,9 @@
 	background: var(--muted);
 }
 .phase[aria-pressed="true"] {
-	color: var(--primary);
-	border-color: var(--primary);
-	font-weight: 600;
-}
-[class~="dark"] .phase[aria-pressed="true"] {
-	color: var(--foreground);
+	color: var(--primary-text);
 	border-color: currentColor;
+	font-weight: 600;
 }
 .phase:focus-visible {
 	outline: 2px solid var(--ring);
@@ -111,6 +107,6 @@
 
 .context > .overdue,
 .count.overdue {
-	color: var(--destructive);
+	color: color-mix(in oklab, var(--destructive) 82%, var(--foreground));
 	font-weight: 500;
 }
