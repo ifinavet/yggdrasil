@@ -10,6 +10,7 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { internalMutation, type MutationCtx, type QueryCtx } from "../../_generated/server";
+import { showedUp } from "../../events/registrations/helpers";
 import { getDefaultForm, getLatestPublishedVersion } from "../forms/helpers";
 
 export const campaignArgs = { campaignId: v.id("feedbackCampaigns"), generation: v.number() };
@@ -181,10 +182,7 @@ export const closeCampaign = internalMutation({
 });
 
 export function attendedRegistration(registration: Doc<"registrations">) {
-	return (
-		registration.status === "registered" &&
-		(registration.attendanceStatus === "confirmed" || registration.attendanceStatus === "late")
-	);
+	return registration.status === "registered" && showedUp(registration.attendanceStatus);
 }
 
 export const FRESH_INVITE_FLAGS = {

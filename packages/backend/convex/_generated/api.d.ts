@@ -62,6 +62,7 @@ import type * as events_planning_mail from "../events/planning/mail.js";
 import type * as events_planning_notifications from "../events/planning/notifications.js";
 import type * as events_planning_public from "../events/planning/public.js";
 import type * as events_queries from "../events/queries.js";
+import type * as events_registrations_helpers from "../events/registrations/helpers.js";
 import type * as events_registrations_mutations from "../events/registrations/mutations.js";
 import type * as events_registrations_queries from "../events/registrations/queries.js";
 import type * as events_registrations_statistics from "../events/registrations/statistics.js";
@@ -263,6 +264,7 @@ declare const fullApi: ApiFromModules<{
   "events/planning/notifications": typeof events_planning_notifications;
   "events/planning/public": typeof events_planning_public;
   "events/queries": typeof events_queries;
+  "events/registrations/helpers": typeof events_registrations_helpers;
   "events/registrations/mutations": typeof events_registrations_mutations;
   "events/registrations/queries": typeof events_registrations_queries;
   "events/registrations/statistics": typeof events_registrations_statistics;

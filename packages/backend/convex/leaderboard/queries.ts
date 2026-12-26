@@ -4,6 +4,7 @@ import type { Id } from "../_generated/dataModel";
 import { type QueryCtx, query } from "../_generated/server";
 import { adminRoles, internalRoles, requireRole } from "../auth/accessRights";
 import { eventSemesterValidator } from "../events/queries";
+import { showedUp } from "../events/registrations/helpers";
 import { rankBy } from "./ranking";
 
 const MAX_INTERNALS = 500;
@@ -74,10 +75,7 @@ export const internals = query({
 						.take(MAX_EVENTS_PER_INTERNAL),
 				]);
 				const attendedIds = registrations
-					.filter(
-						({ attendanceStatus }) =>
-							attendanceStatus === "confirmed" || attendanceStatus === "late",
-					)
+					.filter(({ attendanceStatus }) => showedUp(attendanceStatus))
 					.map(({ eventId }) => eventId);
 
 				return {
