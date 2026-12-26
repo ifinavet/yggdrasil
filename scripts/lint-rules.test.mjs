@@ -42,6 +42,7 @@ const rejected = [
 	["apps/bifrost/src/orgNumber.ts", "export default 1;", "kebab-case"],
 	[backend, 'export { z } from "zod/v4";', 'Import from "zod"'],
 	[backend, 'import { BIFROST_URL } from "@workspace/shared/constants";', "bifrostOrigin()"],
+	[backend, 'import { MIDGARD_URL } from "@workspace/shared/constants";', "midgardOrigin()"],
 	[backend, 'import { HUGIN_LOCAL_URL } from "@workspace/shared/constants/urls";', "huginOrigin()"],
 	[
 		backend,
@@ -54,12 +55,8 @@ const accepted = [
 	[app, 'export const label = "2024–2025, e-post";'],
 	[app, 'console.error("failed");'],
 	[
-		backend,
-		'import { MIDGARD_URL } from "@workspace/shared/constants";\nexport default MIDGARD_URL;',
-	],
-	[
 		"packages/backend/convex/lib/origins.ts",
-		'import { HUGIN_URL } from "@workspace/shared/constants";\nexport default HUGIN_URL;',
+		'import { MIDGARD_URL } from "@workspace/shared/constants";\nexport default MIDGARD_URL;',
 	],
 	[
 		"packages/backend/convex/lib/trackedEmail.ts",
