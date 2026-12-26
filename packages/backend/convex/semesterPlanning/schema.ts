@@ -229,7 +229,8 @@ export const semesterPlanningSchema = {
 		...softDeleteFields,
 	})
 		.index("by_linkToken", ["linkToken"])
-		.index("by_applicationId", ["applicationId"]),
+		.index("by_applicationId", ["applicationId"])
+		.index("by_status_and_respondedAt", ["status", "respondedAt"]),
 
 	companyApplicationActivity: defineTable({
 		applicationId: v.id("companyApplications"),
