@@ -52,10 +52,7 @@ export function UndoToast({
 	const [undoing, setUndoing] = useState(false);
 
 	useEffect(() => {
-		closerExpiry?.then(
-			(expiry) => setExpiresAt((current) => Math.min(current, expiry)),
-			() => undefined,
-		);
+		void closerExpiry?.then((expiry) => setExpiresAt((current) => Math.min(current, expiry)));
 	}, [closerExpiry]);
 
 	useEffect(() => {
