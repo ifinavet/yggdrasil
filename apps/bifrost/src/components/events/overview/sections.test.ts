@@ -154,8 +154,7 @@ describe("registrations", () => {
 });
 
 describe("eventHref", () => {
-	it("prefers the slug and falls back to the id", () => {
-		expect(eventHref(overviewEvent())).toBe("/events/workshop-med-jetbrains");
-		expect(eventHref(overviewEvent({ slug: undefined }))).toBe("/events/event1");
+	it("uses the id, so events that share a slug open themselves", () => {
+		expect(eventHref(overviewEvent())).toBe("/events/event1");
 	});
 });

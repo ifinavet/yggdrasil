@@ -19,23 +19,24 @@ describe("buildSitemap", () => {
 		]);
 	});
 
-	it("uses the event slug and falls back to the id", () => {
-		const result = urls({
-			...empty,
-			events: [{ _id: "e1", slug: "bedpres-bekk" }, { _id: "e2" }],
-		});
-		expect(result).toContain("https://ifinavet.no/events/bedpres-bekk");
+	it("gives events that share a slug their own url", () => {
+		const events = [
+			{ _id: "e1", slug: "v27-tbd-1RX2" },
+			{ _id: "e2", slug: "v27-tbd-1RX2" },
+		];
+		const result = urls({ ...empty, events });
+		expect(result).toContain("https://ifinavet.no/events/e1");
 		expect(result).toContain("https://ifinavet.no/events/e2");
 	});
 
 	it("dates info pages by last update and leaves events and job listings undated", () => {
 		const entries = buildSitemap(baseUrl, {
 			...empty,
-			events: [{ _id: "e1", slug: "bedpres-bekk" }],
+			events: [{ _id: "e1" }],
 			jobListings: [{ _id: "j1" }],
 			pages: [{ identifier: "personvernerklaering", updatedAt: 9000 }],
 		});
-		expect(entries).toContainEqual({ url: "https://ifinavet.no/events/bedpres-bekk" });
+		expect(entries).toContainEqual({ url: "https://ifinavet.no/events/e1" });
 		expect(entries).toContainEqual({ url: "https://ifinavet.no/job-listings/j1" });
 		expect(entries).toContainEqual({
 			url: "https://ifinavet.no/info/personvernerklaering",

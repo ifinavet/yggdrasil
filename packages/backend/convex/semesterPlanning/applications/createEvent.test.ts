@@ -80,7 +80,7 @@ describe("createEvent", () => {
 			published: false,
 			externalEvent: false,
 		});
-		expect(event?.slug).toMatch(/^v27-tbd-/);
+		expect(event?.slug).toBe(eventId);
 		expect((await listOrganizers(t, eventId)).map((row) => [row.userId, row.role])).toEqual([
 			[responsible._id, "hovedansvarlig"],
 			[helper._id, "medhjelper"],

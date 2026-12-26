@@ -88,7 +88,7 @@ async function eventHistory(ctx: QueryCtx, events: Doc<"events">[]): Promise<Tim
 					at: event.eventStart,
 					label: `Arrangement: ${event.title}`,
 					detail: event.published ? "Publisert" : "Utkast",
-					href: event.slug ? `/events/${event.slug}` : undefined,
+					href: `/events/${event._id}`,
 					dateLabel: "Arrangementsdato",
 				},
 			];
@@ -105,7 +105,7 @@ async function eventHistory(ctx: QueryCtx, events: Doc<"events">[]): Promise<Tim
 				id: `report-${report._id}`,
 				at: report.approvedAt,
 				label: `Tilbakemeldingsrapport godkjent: ${event.title}`,
-				href: event.slug ? `/events/${event.slug}/report` : undefined,
+				href: `/events/${event._id}/report`,
 				dateLabel: "Godkjent",
 			});
 			return entries;

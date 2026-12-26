@@ -87,13 +87,11 @@ async function notifyReportReady(
 		reportReadyText(totalResponses),
 	);
 	if (totalResponses > 0) {
-		const event = await ctx.db.get(report.eventId);
 		await ctx.scheduler.runAfter(0, internal.iam.notifications.sendMessage, {
 			channel: SYSTEM_ALERTS_CHANNEL,
 			clientMsgId: `feedback-report-${report._id}`,
 			text: feedbackReportReadyMessage({
 				_id: report.eventId,
-				slug: event?.slug,
 				title: report.eventTitle,
 			}),
 		});

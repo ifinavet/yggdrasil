@@ -319,9 +319,9 @@ export const unregister = mutation({
 
 		return {
 			...receipt,
-			deletedRegistration: registration,
-			event: event,
-			person: currentUser,
+			registrationId: registration._id,
+			eventId: registration.eventId,
+			status: registration.status,
 		};
 	},
 });
