@@ -2,7 +2,7 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import type { OrganizerRole } from "@workspace/shared/constants";
+import { ORGANIZER_ROLE_LABELS, type OrganizerRole } from "@workspace/shared/constants";
 import { Button } from "@workspace/ui/components//button";
 import {
 	Select,
@@ -42,9 +42,11 @@ export const createColumns = (
 						<SelectValue placeholder="Ansvarlig type" />
 					</SelectTrigger>
 					<SelectContent>
-						<SelectItem value="medhjelper">Medhjelper</SelectItem>
-						<SelectItem value="hovedansvarlig">Hovedansvarlig</SelectItem>
-						<SelectItem value="organsvarlig">Org-ansvarlig</SelectItem>
+						{Object.entries(ORGANIZER_ROLE_LABELS).map(([role, label]) => (
+							<SelectItem key={role} value={role}>
+								{label}
+							</SelectItem>
+						))}
 					</SelectContent>
 				</Select>
 			);
