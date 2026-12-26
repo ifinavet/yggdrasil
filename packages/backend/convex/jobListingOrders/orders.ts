@@ -11,6 +11,8 @@ import { osloToday } from "@workspace/shared/time";
 import { ConvexError, type Infer, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
+import { requireLogo } from "../companies/helper";
+import { companyBilling } from "../companies/schema";
 import {
 	internalMutation,
 	internalQuery,
@@ -18,9 +20,7 @@ import {
 	mutation,
 	type QueryCtx,
 	query,
-} from "../_generated/server";
-import { requireLogo } from "../companies/helper";
-import { companyBilling } from "../companies/schema";
+} from "../functions";
 import { closedLinkStates, confirmationFields, confirmationState } from "../lib/emailConfirmation";
 import { hashLinkToken } from "../lib/tokens";
 import { parseOrThrow } from "../lib/validators";

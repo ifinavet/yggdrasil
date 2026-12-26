@@ -1,7 +1,7 @@
 import type { HttpRouter } from "convex/server";
 import { internal } from "../../_generated/api";
-import { httpAction } from "../../_generated/server";
 import { capturedEmailEvent } from "../../emailAnalytics/capture";
+import { httpAction } from "../../functions";
 import { trackedEmail } from "../../lib/trackedEmail";
 
 export function registerFeedbackEmailRoutes(http: HttpRouter) {

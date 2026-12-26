@@ -5,8 +5,8 @@ import {
 } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
-import { mutation } from "../_generated/server";
 import { internalRoles, requireRole } from "../auth/accessRights";
+import { mutation } from "../functions";
 import { jobListingProductFields } from "../products/sales";
 
 function resolvePublishedAt(

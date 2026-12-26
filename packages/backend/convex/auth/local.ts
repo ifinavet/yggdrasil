@@ -1,5 +1,5 @@
 import { localIdentity } from "@workspace/shared/local";
-import { mutation } from "../_generated/server";
+import { mutation } from "../functions";
 import { studentForUser } from "../users/students/helper";
 
 // Convex supplies this deployment URL; never enable mock auth on a hosted backend.

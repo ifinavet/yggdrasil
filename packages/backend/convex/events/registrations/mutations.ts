@@ -3,13 +3,13 @@ import { DAY_MS } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { type MutationCtx, mutation } from "../../_generated/server";
 import { getCurrentUserOrThrow } from "../../auth/currentUser";
 import { isLocalDevelopment } from "../../auth/local";
 import { markAttendance } from "../../engagement/attendance";
 import { logRegistrationChange, refreshTouched, type TouchedEvents } from "../../engagement/log";
 import { patchAttendanceStats } from "../../engagement/stats";
 import { inviteLateAttendee } from "../../feedback/delivery/campaigns";
+import { type MutationCtx, mutation } from "../../functions";
 import { givePoints, reviseExpiredPoints, softDeletePoints } from "../../points/mutations";
 import { studentForUser } from "../../users/students/helper";
 import {

@@ -1,5 +1,5 @@
 import type { Id } from "../../_generated/dataModel";
-import type { QueryCtx } from "../../_generated/server";
+import type { QueryCtx } from "../../functions";
 
 export async function reportForCampaign(ctx: QueryCtx, campaignId: Id<"feedbackCampaigns">) {
 	return await ctx.db

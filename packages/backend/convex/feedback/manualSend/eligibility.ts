@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { internalMutation, internalQuery, type QueryCtx, query } from "../../_generated/server";
 import { internalRoles, requireRole } from "../../auth/accessRights";
+import { internalMutation, internalQuery, type QueryCtx, query } from "../../functions";
 import { FRESH_INVITE_FLAGS, latestCampaign, selectedVersion } from "../delivery/campaigns";
 import { feedbackEmailContext } from "../delivery/emailContext";
 import { queueFeedbackEmail } from "../delivery/queue";

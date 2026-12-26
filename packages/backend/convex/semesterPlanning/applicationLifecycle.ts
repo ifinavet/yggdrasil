@@ -6,7 +6,7 @@ import {
 import { isIsoDate } from "@workspace/shared/time";
 import { ConvexError, type Infer } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../functions";
 import { requireSemesterPlanner } from "./access";
 import { canTransition, isActiveApplicationStatus, isUnsettledApplicationStatus } from "./rules";
 import type { activityActor, applicationActivityType } from "./schema";

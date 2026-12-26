@@ -1,6 +1,6 @@
 import { v } from "convex/values";
-import { internalQuery, query } from "../../_generated/server";
 import { getCurrentUser } from "../../auth/currentUser";
+import { internalQuery, query } from "../../functions";
 import {
 	type FeedbackAccess,
 	getFeedbackInviteAccess,

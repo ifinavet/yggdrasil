@@ -1,8 +1,8 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "../../_generated/server";
-import { mutation, query } from "../../_generated/server";
 import { adminRoles, internalRoles, requireRole, userHasRole } from "../../auth/accessRights";
+import type { MutationCtx, QueryCtx } from "../../functions";
+import { mutation, query } from "../../functions";
 
 export const MAX_INTERNAL_GROUPS = 100;
 

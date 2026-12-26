@@ -2,8 +2,8 @@ import { COMPANY_CONTACT_EMAIL, INFO_EMAIL } from "@workspace/shared/constants/c
 import { companyInterestSchema } from "@workspace/shared/semester/interest";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
-import { internalMutation, internalQuery, mutation } from "../../_generated/server";
 import { isLocalDevelopment } from "../../auth/local";
+import { internalMutation, internalQuery, mutation } from "../../functions";
 import { transactionalEmail } from "../../lib/transactionalEmail";
 import { parseOrThrow } from "../../lib/validators";
 import { rateLimiter } from "../rateLimits";

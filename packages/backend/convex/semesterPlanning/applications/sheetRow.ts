@@ -8,7 +8,7 @@ import {
 import { formatOsloDate } from "@workspace/shared/time";
 import { v } from "convex/values";
 import type { Doc } from "../../_generated/dataModel";
-import { internalMutation, internalQuery } from "../../_generated/server";
+import { internalMutation, internalQuery } from "../../functions";
 import { findProduct } from "../../products/helpers";
 
 // A copy of every received application in a Google Sheet, one tab per semester, so Navet has the

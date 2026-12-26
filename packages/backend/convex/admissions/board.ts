@@ -2,7 +2,7 @@ import { isPrivateDraft, roomKey } from "@workspace/shared/admissions";
 import { admissionsChannelNames } from "@workspace/shared/slack/channels";
 import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
-import { mutation, type QueryCtx } from "../_generated/server";
+import { mutation, type QueryCtx } from "../functions";
 import schema from "../schema";
 import { requireMutablePeriod } from "./access";
 import { startDelivery } from "./delivery/workflow";

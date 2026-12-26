@@ -1,7 +1,7 @@
 import { HOUR_MS } from "@workspace/shared/time";
 import type { Doc, Id } from "../_generated/dataModel";
-import { internalMutation, type MutationCtx } from "../_generated/server";
 import type { AccessRole } from "../auth/accessRights";
+import { internalMutation, type MutationCtx } from "../functions";
 import { requireLocal } from "../products/localSeed";
 import { runJob, STALLED_MESSAGE } from "./jobs";
 

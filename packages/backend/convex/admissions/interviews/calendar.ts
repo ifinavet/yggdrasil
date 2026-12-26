@@ -22,7 +22,7 @@ import type { FunctionReturnType } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
-import { type ActionCtx, action } from "../../_generated/server";
+import { type ActionCtx, action } from "../../functions";
 import { googleConfig } from "../../iam/config";
 import { googleCalendarClient, readExternalBusy } from "../../iam/googleCalendar";
 import { ownedInterviewEvents } from "./calendarEvents";

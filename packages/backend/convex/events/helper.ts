@@ -7,8 +7,8 @@ import {
 } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { internalRoles, userHasRole } from "../auth/accessRights";
+import type { MutationCtx, QueryCtx } from "../functions";
 import { hasTooManyPoints } from "../points/queries";
 
 export function leadingRole(roles: readonly OrganizerRole[]): OrganizerRole | null {

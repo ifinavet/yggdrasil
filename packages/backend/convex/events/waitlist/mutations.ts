@@ -1,7 +1,7 @@
 import { DAY_MS, HOUR_MS } from "@workspace/shared/time";
 import { internal } from "../../_generated/api";
-import { internalMutation } from "../../_generated/server";
 import { logRegistrationChange, refreshTouched, type TouchedEvents } from "../../engagement/log";
+import { internalMutation } from "../../functions";
 import { fillOpenSeats } from "../registrations/mutations";
 import { OFFER_ANSWER_WINDOW_MS } from "./offer";
 

@@ -25,13 +25,8 @@ import type { WithoutSystemFields } from "convex/server";
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import {
-	type ActionCtx,
-	internalAction,
-	internalMutation,
-	type MutationCtx,
-} from "../_generated/server";
 import { builtInFoodItemId } from "../events/food";
+import { type ActionCtx, internalAction, internalMutation, type MutationCtx } from "../functions";
 import { logoSvg, randomTools, requireLocal, seededRandom } from "../products/localSeed";
 import { toProductSnapshot } from "../products/sales";
 import { SEED_PRODUCT_NAMES, seedProductsIfEmpty } from "../products/seed";

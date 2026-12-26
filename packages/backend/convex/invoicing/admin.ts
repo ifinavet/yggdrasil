@@ -1,8 +1,8 @@
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
-import { mutation, type QueryCtx, query } from "../_generated/server";
 import { adminRoles, requireRole } from "../auth/accessRights";
+import { mutation, type QueryCtx, query } from "../functions";
 import { orderCompanyName } from "../jobListingOrders/orders";
 import { type InvoiceResolution, resolveInvoice } from "./details";
 import { invoiceDetails, invoiceStatus } from "./schema";

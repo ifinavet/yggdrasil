@@ -2,13 +2,13 @@ import { normalizeEmail, onboardingSchema, uioEmailSchema } from "@workspace/sha
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
-import { type MutationCtx, mutation } from "../_generated/server";
 import {
 	adminRoles,
 	requireRightToManageRole,
 	requireRole,
 	userHasRole,
 } from "../auth/accessRights";
+import { type MutationCtx, mutation } from "../functions";
 import { parseOrThrow } from "../lib/validators";
 import { requireBoardGroupAccess } from "../semesterPlanning/access";
 import { internalForUser } from "../users/organization/helper";

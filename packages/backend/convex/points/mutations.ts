@@ -4,8 +4,8 @@ import type { WithoutSystemFields } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import { internalMutation, type MutationCtx, mutation } from "../_generated/server";
 import { adminRoles, requireRole } from "../auth/accessRights";
+import { internalMutation, type MutationCtx, mutation } from "../functions";
 import { POINT_LIFETIME_MS } from "./lifetime";
 import { hasTooManyPoints } from "./queries";
 

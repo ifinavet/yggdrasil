@@ -2,15 +2,15 @@ import { MINUTE_MS } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
+import { dueBoardReminder } from "../admissions/rules";
+import { stalePlanningNotice } from "../events/planning/lifecycle";
 import {
 	type ActionCtx,
 	internalAction,
 	internalMutation,
 	internalQuery,
 	type MutationCtx,
-} from "../_generated/server";
-import { dueBoardReminder } from "../admissions/rules";
-import { stalePlanningNotice } from "../events/planning/lifecycle";
+} from "../functions";
 import { slackRetryDelayMs } from "../lib/slackRetry";
 import { slackConfig } from "./config";
 import { slackClient } from "./slack";

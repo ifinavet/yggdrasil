@@ -8,8 +8,8 @@ import PointsEmail from "@workspace/emails/point-email";
 import { MIDGARD_URL } from "@workspace/shared/constants";
 import { EVENT_CONTACT_EMAIL, INFO_EMAIL, POINTS_EMAIL } from "@workspace/shared/constants/contact";
 import { v } from "convex/values";
-import { internalAction } from "./_generated/server";
 import { isLocalDevelopment } from "./auth/local";
+import { internalAction } from "./functions";
 import { transactionalEmail } from "./lib/transactionalEmail";
 
 /**

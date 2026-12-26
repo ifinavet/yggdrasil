@@ -18,7 +18,7 @@ import { isHttpUrl } from "@workspace/shared/utils";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { internalMutation, type MutationCtx, mutation } from "../../_generated/server";
+import { internalMutation, type MutationCtx, mutation } from "../../functions";
 import { requireSemesterPlanner } from "../access";
 import { findActiveApplicationOnDate, requireEditorActor } from "../applicationLifecycle";
 import { deleteConfirmations } from "../applications/confirmation";

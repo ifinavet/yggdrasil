@@ -2,7 +2,7 @@ import type { WebhookEvent } from "@clerk/backend";
 import type { HttpRouter } from "convex/server";
 import { Webhook } from "svix";
 import { internal } from "../../_generated/api";
-import { httpAction } from "../../_generated/server";
+import { httpAction } from "../../functions";
 
 /**
  * Registers the Clerk webhook route on the application's HTTP router.

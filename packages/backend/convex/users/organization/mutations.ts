@@ -1,5 +1,4 @@
 import { ConvexError, v } from "convex/values";
-import { mutation } from "../../_generated/server";
 import {
 	accessRoles,
 	adminRoles,
@@ -9,6 +8,7 @@ import {
 	revokeAccessRole,
 	superAdminRoles,
 } from "../../auth/accessRights";
+import { mutation } from "../../functions";
 import { startOffboarding } from "../../iam/lifecycle";
 import { requireBoardGroupAccess } from "../../semesterPlanning/access";
 import { internalForUser } from "./helper";

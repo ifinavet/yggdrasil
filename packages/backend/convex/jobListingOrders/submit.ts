@@ -4,7 +4,7 @@ import { isValidOrgNumber } from "@workspace/shared/semester/orgNumber";
 import { SUBMISSION_ID_PATTERN } from "@workspace/shared/validation";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
-import { action } from "../_generated/server";
+import { action } from "../functions";
 import { generateLinkToken } from "../lib/tokens";
 import { requireActiveBrregUnit } from "../semesterPlanning/registry/client";
 import { sendConfirmationEmail } from "./emails";

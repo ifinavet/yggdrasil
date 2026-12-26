@@ -1,8 +1,8 @@
 import type { OrderedQuery } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import type { DataModel, Doc } from "../_generated/dataModel";
-import { type QueryCtx, query } from "../_generated/server";
 import { currentUserHasRole, internalRoles } from "../auth/accessRights";
+import { type QueryCtx, query } from "../functions";
 
 /**
  * Fetches job listings, optionally filtered by count and type.

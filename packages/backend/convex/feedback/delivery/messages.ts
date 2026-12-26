@@ -4,15 +4,10 @@ import { feedbackRoundAt } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
-import {
-	internalMutation,
-	internalQuery,
-	type MutationCtx,
-	type QueryCtx,
-} from "../../_generated/server";
 import { recordReminderSent } from "../../events/reminders/delivery";
 import { feedbackSentText, reportSentText } from "../../events/slack/messages";
 import { queueEventNotification } from "../../events/slack/state";
+import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from "../../functions";
 import { trackedEmail } from "../../lib/trackedEmail";
 import { feedbackEmailContext } from "./emailContext";
 import { queueFeedbackEmail } from "./queue";

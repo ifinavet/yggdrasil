@@ -2,8 +2,8 @@ import { MAX_HELPERS } from "@workspace/shared/semester/limits";
 import { toCompanyProfileOrgNumber } from "@workspace/shared/semester/orgNumber";
 import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import { internalRoles, userHasRole } from "../../auth/accessRights";
+import type { MutationCtx, QueryCtx } from "../../functions";
 import { applicationStatus } from "../schema";
 
 /**

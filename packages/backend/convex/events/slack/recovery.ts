@@ -1,9 +1,9 @@
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import { DAY_MS, EVENT_PLANNING, eventPlanningAt, REMINDER_DAYS } from "@workspace/shared/time";
 import type { Doc } from "../../_generated/dataModel";
-import type { MutationCtx } from "../../_generated/server";
 import { latestCampaign } from "../../feedback/delivery/campaigns";
 import { reportForCampaign } from "../../feedback/reports/helpers";
+import type { MutationCtx } from "../../functions";
 import { enqueueSystemMessage } from "../../iam/notifications";
 import { countRegistrationsWithStatus } from "../helper";
 import type { getOrganizers } from "../queries";

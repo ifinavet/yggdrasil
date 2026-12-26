@@ -8,7 +8,7 @@ import {
 import { FOOD_PURCHASER_LABELS } from "@workspace/shared/semester/labels";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import type { Doc, Id } from "../../_generated/dataModel";
-import type { MutationCtx } from "../../_generated/server";
+import type { MutationCtx } from "../../functions";
 import { enqueueSystemMessage } from "../../iam/notifications";
 import { bifrostOrigin } from "../../lib/origins";
 import { escapeSlack } from "../slack/messages";

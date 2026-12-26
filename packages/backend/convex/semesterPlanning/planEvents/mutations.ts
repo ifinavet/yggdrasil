@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "../../_generated/dataModel";
-import { mutation } from "../../_generated/server";
+import { mutation } from "../../functions";
 import { requireSemesterPlanner } from "../access";
 import { requireEditorActor } from "../applicationLifecycle";
 import {

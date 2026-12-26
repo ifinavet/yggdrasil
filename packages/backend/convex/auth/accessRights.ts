@@ -1,6 +1,6 @@
 import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import { type MutationCtx, mutation, type QueryCtx, query } from "../_generated/server";
+import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
 import { accountForEmail } from "../iam/accounts";
 import { getCurrentUser, getCurrentUserOrThrow } from "./currentUser";
 

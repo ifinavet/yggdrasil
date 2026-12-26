@@ -3,7 +3,7 @@ import type { FeedbackReport, ReportTextAnswer } from "@workspace/shared/feedbac
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { internal } from "../../_generated/api";
-import { action, internalQuery } from "../../_generated/server";
+import { action, internalQuery } from "../../functions";
 import { hashLinkToken } from "../../lib/tokens";
 
 const internalQuestionKey = "word_of_mouth";

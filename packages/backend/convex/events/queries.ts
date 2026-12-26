@@ -5,9 +5,9 @@ import { EVENT_SEMESTERS, getEventSemester, osloMonthName } from "@workspace/sha
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import { internalQuery, type QueryCtx, query } from "../_generated/server";
 import { currentUserHasRole, internalRoles, requireRole } from "../auth/accessRights";
 import { eventFeedbackStatus } from "../feedback/eventStatus";
+import { internalQuery, type QueryCtx, query } from "../functions";
 import { accountForUser } from "../iam/accounts";
 import {
 	countRegistrationsWithStatus,

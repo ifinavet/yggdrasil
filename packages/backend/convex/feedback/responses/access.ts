@@ -1,7 +1,7 @@
 import { feedbackFieldsSchema, feedbackTokenSchema } from "@workspace/shared/feedback";
 import type { Doc } from "../../_generated/dataModel";
-import type { QueryCtx } from "../../_generated/server";
 import { getCurrentUser } from "../../auth/currentUser";
+import type { QueryCtx } from "../../functions";
 import { hashLinkToken } from "../../lib/tokens";
 
 /** Shared by the read-only resolver and the atomic submission mutation. */

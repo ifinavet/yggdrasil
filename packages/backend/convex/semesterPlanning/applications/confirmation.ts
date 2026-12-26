@@ -18,7 +18,7 @@ import {
 	mutation,
 	type QueryCtx,
 	query,
-} from "../../_generated/server";
+} from "../../functions";
 import {
 	closedLinkStates,
 	confirmationFields,

@@ -3,13 +3,8 @@ import { ConvexError, type Infer, v } from "convex/values";
 import { parse } from "convex-helpers/validators";
 import { components, internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
-import {
-	internalMutation,
-	type MutationCtx,
-	mutation,
-	type QueryCtx,
-} from "../../_generated/server";
 import { adminRoles, requireRole } from "../../auth/accessRights";
+import { internalMutation, type MutationCtx, mutation, type QueryCtx } from "../../functions";
 import { workflow } from "../../lib/workflow";
 import { finishClose } from "../lifecycle";
 import { MAX_APPLICATIONS } from "../rules";

@@ -1,7 +1,7 @@
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
-import { query } from "../../_generated/server";
 import { adminRoles, internalRoles, requireRole } from "../../auth/accessRights";
+import { query } from "../../functions";
 import { getDefaultForm, getFeedbackFormOrThrow, getLatestPublishedVersion } from "./helpers";
 
 export const getFeedbackForms = query({

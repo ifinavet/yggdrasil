@@ -4,8 +4,8 @@ import { pretty, render } from "@react-email/render";
 import EventReminderEmail from "@workspace/emails/event-reminder-email";
 import { v } from "convex/values";
 import { internal } from "../../_generated/api";
-import { action, internalAction } from "../../_generated/server";
 import { isLocalDevelopment } from "../../auth/local";
+import { action, internalAction } from "../../functions";
 import { literalUnion } from "../../lib/validators";
 import { REMINDER_KINDS } from "./schedule";
 

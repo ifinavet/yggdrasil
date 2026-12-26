@@ -1,7 +1,7 @@
 import { osloToday } from "@workspace/shared/time";
 import { type Infer, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "../../_generated/server";
+import type { MutationCtx, QueryCtx } from "../../functions";
 
 // Helpers for events that are in a semester plan without an application: ones an editor added by
 // hand or imported from the calendar. They register no Convex functions.

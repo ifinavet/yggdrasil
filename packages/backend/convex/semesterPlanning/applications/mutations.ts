@@ -2,7 +2,7 @@ import { MISSING_PRODUCT, studentCapIssue } from "@workspace/shared/semester/app
 import { MAX_INTERNAL_NOTES_LENGTH } from "@workspace/shared/semester/limits";
 import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { type MutationCtx, mutation } from "../../_generated/server";
+import { type MutationCtx, mutation } from "../../functions";
 import { invoiceFor } from "../../invoicing/schedule";
 import { eventProductFields } from "../../products/sales";
 import {

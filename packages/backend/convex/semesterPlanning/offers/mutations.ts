@@ -1,7 +1,7 @@
 import { MISSING_PRODUCT } from "@workspace/shared/semester/application";
 import { MAX_OFFER_COMMENT_LENGTH, MAX_REQUESTED_DATES } from "@workspace/shared/semester/limits";
 import { ConvexError, v } from "convex/values";
-import { mutation } from "../../_generated/server";
+import { mutation } from "../../functions";
 import { generateLinkToken } from "../../lib/tokens";
 import { findProduct } from "../../products/helpers";
 import { requireEditorActor, transitionApplicationStatus } from "../applicationLifecycle";
