@@ -10,7 +10,7 @@ import {
 	semesterCode,
 	semesterName,
 } from "@workspace/shared/insight";
-import { getEventSemester, hourStart } from "@workspace/shared/time";
+import { hourStart, isSemesterRunning, latestSemester } from "@workspace/shared/time";
 import {
 	Select,
 	SelectContent,
@@ -77,7 +77,8 @@ export function InsightPage() {
 	const params = useInsightParams();
 
 	const semesters = useMemo(() => insightSemesters(now), [now]);
-	const open = getEventSemester(now);
+	const open = latestSemester(now);
+	const running = isSemesterRunning(now);
 	const requested = params.get("semester");
 	const scope = useMemo((): SemesterScope => {
 		const parsed = parseSemesterCode(requested);
@@ -85,13 +86,13 @@ export function InsightPage() {
 	}, [requested, semesters]);
 	const season = parseSeason(params.get("season"));
 	const tab = parseTab(params.get("tab"));
-	const showLive = scope === ALL || sameSemester(scope, open);
+	const showLive = scope === ALL || (running && sameSemester(scope, open));
 	const liveParam = params.get("live");
 	const liveExpanded = liveParam === null ? tab === "oppmote" : liveParam === "1";
 
 	const context = useMemo(
-		() => ({ now, minute, semesters, open, scope, season, params }),
-		[now, minute, semesters, open, scope, season, params],
+		() => ({ now, minute, semesters, open, running, scope, season, params }),
+		[now, minute, semesters, open, running, scope, season, params],
 	);
 
 	return (
@@ -113,7 +114,7 @@ export function InsightPage() {
 								{[...semesters].reverse().map((semester) => (
 									<SelectItem key={semesterCode(semester)} value={semesterCode(semester)}>
 										{semesterName(semester)}
-										{sameSemester(semester, open) ? " (pågår)" : ""}
+										{running && sameSemester(semester, open) ? " (pågår)" : ""}
 									</SelectItem>
 								))}
 								<SelectItem value={ALL}>Alle semestre</SelectItem>

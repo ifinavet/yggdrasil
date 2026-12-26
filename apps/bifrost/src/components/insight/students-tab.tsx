@@ -591,9 +591,9 @@ function buildSatisfactionBreakdown(
 }
 
 export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
-	const { semesters, scope, season, open, params } = useInsight();
+	const { semesters, scope, season, running, open, params } = useInsight();
 	const seasonFilter = useSeasonFilter();
-	const columns = trendColumns(semesters);
+	const columns = trendColumns(semesters, running);
 	const byCode = new Map(data.participation.map((entry) => [entry.code, entry]));
 	const lastYear = data.lastYear;
 

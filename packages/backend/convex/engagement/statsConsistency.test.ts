@@ -35,9 +35,13 @@ async function refresh(t: TestBackend, eventId: Id<"events">) {
 
 describe("refreshing once per touched event", () => {
 	it("refreshes an event once when the waitlist is cleared", async () => {
+		const now = new Date().setHours(12, 0, 0, 0);
+		vi.useFakeTimers({ toFake: ["Date"], now });
 		const { t, companyId } = await setup();
-		const now = Date.now();
-		const eventId = await insertEvent(t, companyId, { participationLimit: 10, eventStart: now });
+		const eventId = await insertEvent(t, companyId, {
+			participationLimit: 10,
+			eventStart: now + HOUR_MS,
+		});
 		for (const [index, status] of (["pending", "waitlist", "waitlist"] as const).entries()) {
 			const user = await insertUser(t, `u${index}@example.com`);
 			await insertRegistration(t, eventId, user._id, status, now + index);

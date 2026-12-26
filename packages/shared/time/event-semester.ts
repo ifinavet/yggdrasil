@@ -1,7 +1,13 @@
 import { TZDate } from "@date-fns/tz";
 import { format } from "date-fns";
 import { nb } from "date-fns/locale";
-import { AUTUMN_FIRST_MONTH, DATE_PATTERNS, OSLO_TIME_ZONE } from "./constants";
+import {
+	AUTUMN_FIRST_MONTH,
+	AUTUMN_SEMESTER_LAST_DAY,
+	DATE_PATTERNS,
+	OSLO_TIME_ZONE,
+	SPRING_SEMESTER_FIRST_DAY,
+} from "./constants";
 import { osloToday, type SemesterTerm } from "./semester";
 
 export const EVENT_SEMESTERS = ["vår", "høst"] as const;
@@ -37,6 +43,18 @@ export function osloMonthName(timestamp: number): string {
 export function getEventSemester(timestamp: number): { semester: EventSemester; year: number } {
 	const { year, monthIndex } = osloYearAndMonth(timestamp);
 	return { semester: monthIndex < AUTUMN_FIRST_MONTH ? "vår" : "høst", year };
+}
+
+export function isSemesterRunning(now: number) {
+	const day = osloToday(now).slice(5);
+	return day >= SPRING_SEMESTER_FIRST_DAY && day <= AUTUMN_SEMESTER_LAST_DAY;
+}
+
+export function latestSemester(now: number): { semester: EventSemester; year: number } {
+	const { semester, year } = getEventSemester(now);
+	return semester === "vår" && !isSemesterRunning(now)
+		? { semester: "høst", year: year - 1 }
+		: { semester, year };
 }
 
 export function eventSemesterRange(

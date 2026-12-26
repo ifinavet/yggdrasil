@@ -34,9 +34,11 @@ export function Registrations({
 		return undoableDelete(`${name ?? "Deltakeren"} er meldt av`, () =>
 			deleteRegistration({ id: registrationId }),
 		)
-			.then(({ deletedRegistration }) => {
+			.then((removed) => {
 				postHog.capture("bifrost-registration_deleted", {
-					...deletedRegistration,
+					eventId: removed.eventId,
+					registrationId: removed.registrationId,
+					status: removed.status,
 				});
 			})
 			.catch((error) => {

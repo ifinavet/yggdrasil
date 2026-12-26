@@ -47,6 +47,7 @@ export const eventsSchema = {
 		foodGuessed: v.optional(v.boolean()),
 		feedbackEnabled: v.optional(v.boolean()),
 		remindersEnabled: v.optional(v.boolean()),
+		wasPublished: v.optional(v.boolean()),
 		waitlistClearedAt: v.optional(v.number()),
 		completedChecklistSteps: v.optional(v.array(v.string())),
 		feedbackFormId: v.optional(v.id("feedbackForms")),
@@ -56,7 +57,6 @@ export const eventsSchema = {
 		...softDeleteFields,
 	})
 		.index("by_eventStart", ["eventStart"])
-		.index("by_registrationOpens", ["registrationOpens"])
 		.index("by_slug", ["slug"])
 		.index("by_hostingCompany_and_eventStart", ["hostingCompany", "eventStart"]),
 	eventFieldChanges: defineTable({

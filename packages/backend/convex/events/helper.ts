@@ -1,16 +1,12 @@
 import { type OrganizerRole, POINT_LIMIT } from "@workspace/shared/constants";
-import {
-	type EventSemester,
-	eventSemesterRange,
-	osloToday,
-	termOfDay,
-} from "@workspace/shared/time";
+import { type EventSemester, eventSemesterRange } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalRoles, userHasRole } from "../auth/accessRights";
 import { purge } from "../deletions/database";
 import type { MutationCtx, QueryCtx } from "../functions";
 import { hasTooManyPoints } from "../points/queries";
+import { findEventBySlug, newSlug } from "./slugs";
 
 export function leadingRole(roles: readonly OrganizerRole[]): OrganizerRole | null {
 	return roles.includes("hovedansvarlig") ? "hovedansvarlig" : (roles[0] ?? null);
@@ -91,10 +87,7 @@ export async function getEventByIdentifier(
 	} catch {}
 
 	if (!event) {
-		event = await ctx.db
-			.query("events")
-			.withIndex("by_slug", (q) => q.eq("slug", identifier))
-			.first();
+		event = await findEventBySlug(ctx, identifier);
 	}
 
 	if (!event) {
@@ -131,6 +124,21 @@ export async function assertCanRegister(ctx: MutationCtx, user: Doc<"users">) {
 	}
 }
 
+export function hasStarted(event: Pick<Doc<"events">, "eventStart">) {
+	return Date.now() >= event.eventStart;
+}
+
+export function assertTakesRegistrations(event: Doc<"events">) {
+	if (!event.published) {
+		throw new ConvexError("Arrangementet er ikke publisert, så du kan ikke melde deg på.");
+	}
+	if (event.externalEvent) {
+		throw new ConvexError(
+			"Påmeldingen til dette arrangementet skjer utenfor Navet, så du kan ikke melde deg på her.",
+		);
+	}
+}
+
 export async function isEventOrganizerOrAdmin(
 	ctx: QueryCtx | MutationCtx,
 	eventId: Id<"events">,
@@ -151,26 +159,6 @@ export async function isEventOrganizerOrAdmin(
 
 export type NewEvent = Omit<Doc<"events">, "_id" | "_creationTime" | "slug" | "formId">;
 
-function simpleHash(str: string): string {
-	const hash = Math.abs(str.split("").reduce((a, b) => (a << 5) - a + (b.codePointAt(0) || 0), 0));
-	const result = hash.toString(36).toUpperCase();
-	return result.length < 4 ? result.padStart(4, "0").substring(0, 4) : result.substring(0, 4);
-}
-
-export function eventSlug(title: string, eventStart: number): string {
-	let slugTitle = title
-		.normalize("NFD")
-		.toLowerCase()
-		.replaceAll(/[^a-z0-9]+/g, "-");
-
-	if (slugTitle.length === 0) slugTitle = simpleHash(title).toLowerCase();
-
-	const { year, term } = termOfDay(osloToday(eventStart));
-	const termPrefix = term === "autumn" ? "h" : "v";
-
-	return `${termPrefix}${String(year).slice(2)}-${slugTitle}-${simpleHash(title)}`;
-}
-
 export async function insertEventWithOrganizers(
 	ctx: MutationCtx,
 	event: NewEvent,
@@ -178,10 +166,10 @@ export async function insertEventWithOrganizers(
 ): Promise<Id<"events">> {
 	const eventId = await ctx.db.insert("events", {
 		...event,
-		slug: eventSlug(event.title, event.eventStart),
 		feedbackEnabled: event.feedbackEnabled ?? true,
 		remindersEnabled: event.remindersEnabled ?? true,
 	});
+	await ctx.db.patch(eventId, { slug: await newSlug(ctx, eventId, event) });
 
 	await Promise.all(
 		organizers.map(({ userId, role }) =>

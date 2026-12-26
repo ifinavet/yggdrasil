@@ -5,6 +5,7 @@ import { MIDGARD_URL } from "@workspace/shared/constants/urls";
 import { Button } from "@workspace/ui/components/button";
 import Image from "next/image";
 import { usePostHog } from "posthog-js/react";
+import { eventPath } from "@/lib/sitemap";
 import { type CalendarEvent, googleCalendarUrl, outlookCalendarUrl } from "@/utils/calendar-links";
 import createCalendarEventIcs from "@/utils/ics-calendar-event";
 
@@ -23,7 +24,7 @@ export default function CalendarLinks({
 		title: event.title,
 		location: event.location,
 		eventStart: event.eventStart,
-		url: `${MIDGARD_URL}/events/${event.slug ?? event._id}`,
+		url: `${MIDGARD_URL}${eventPath(event)}`,
 	};
 
 	const track = (provider: Provider) =>

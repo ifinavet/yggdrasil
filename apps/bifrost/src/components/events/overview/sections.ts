@@ -13,8 +13,8 @@ export type Registrations =
 	| { kind: "note"; text: string }
 	| { kind: "count"; registered: number; limit: number; waitlist: number };
 
-export function eventHref(event: Pick<OverviewEvent, "_id" | "slug">): string {
-	return `/events/${event.slug ?? event._id}`;
+export function eventHref(event: Pick<OverviewEvent, "_id">): string {
+	return `/events/${event._id}`;
 }
 
 export function matchesSearch(

@@ -749,6 +749,75 @@ describe("insight queries", () => {
 		});
 	});
 
+	it("sums what companies answer to offers and how long they take, without withdrawn offers", async () => {
+		const { t, admin } = await world();
+		const semesterId = await insertSemester(t);
+		const applicationId = await insertApplication(t, semesterId, { orgNumber: "123456789" });
+		const productId = await getProductId(t, "regularEvent");
+		const sender = await insertUser(t, "sender@example.test");
+		await t.run(async (ctx) => {
+			await ctx.db.insert("semesterDates", { semesterId, date: "2027-02-09" });
+			const offers = [
+				{ status: "accepted", days: 2 },
+				{ status: "declined", days: 6 },
+				{ status: "new_date_requested", days: 4 },
+				{ status: "pending", days: null },
+				{ status: "superseded", days: null },
+			] as const;
+			for (const [index, { status, days }] of offers.entries()) {
+				await ctx.db.insert("companyApplicationOffers", {
+					applicationId,
+					date: "2027-02-09",
+					productId,
+					maxStudents: 40,
+					linkToken: `offer-${index}`,
+					sentAt: START,
+					sentBy: sender._id,
+					status,
+					...(days === null ? {} : { respondedAt: START + days * DAY_MS }),
+				});
+			}
+		});
+		const { plan } = await admin.query(api.engagement.insight.companies, { now: NOW });
+		expect(plan.find((entry) => entry.code === "V27")?.offers).toEqual({
+			accepted: 1,
+			newDate: 1,
+			declined: 1,
+			pending: 1,
+			medianAnswerMs: 4 * DAY_MS,
+		});
+	});
+
+	it("follows companies from their first purchase, except sponsors and companies with an unpriced past", async () => {
+		const { t, companyId, admin } = await setupAdminAndEditor();
+		const productId = await getProductId(t, "regularEvent");
+		const product = { productId, name: "Bedpres", unitPriceOre: 3_000_000 };
+		const copyCompany = (orgNumber: number, fields: { mainSponsor?: boolean } = {}) =>
+			t.run(async (ctx) => {
+				const company = await ctx.db.get(companyId);
+				if (!company) throw new Error("missing company");
+				const { _id, _creationTime, ...rest } = company;
+				return await ctx.db.insert("companies", { ...rest, orgNumber, ...fields });
+			});
+		const hostTwice = async (company: Id<"companies">, first: string, later: string) => {
+			for (const eventStart of [at(first), at(later)]) {
+				const id = await insertEvent(t, company, { eventStart, product });
+				await t.run((ctx) => refreshEventStats(ctx, id));
+			}
+		};
+		const sponsor = await copyCompany(1, { mainSponsor: true });
+		const older = await copyCompany(2);
+		await insertEvent(t, older, { eventStart: at("2023-03-10T16:00:00Z") });
+		for (const company of [companyId, sponsor, older]) {
+			await hostTwice(company, "2025-03-10T16:00:00Z", "2026-03-10T16:00:00Z");
+		}
+		const { companies } = await admin.query(api.engagement.insight.companies, { now: NOW });
+		const first = new Map(companies.map((row) => [row.companyId, row.firstPurchase]));
+		expect(first.get(companyId)).toEqual({ code: "V25", product: "Bedpres", returned: true });
+		expect(first.get(sponsor)).toBeNull();
+		expect(first.get(older)).toBeNull();
+	});
+
 	it("values confirmed applications and pending offers on free dates", async () => {
 		const { t, admin } = await world();
 		const semesterId = await insertSemester(t);
@@ -814,6 +883,95 @@ describe("insight queries", () => {
 			offerHighOre: price,
 			competingDates: ["2027-02-02"],
 		});
+	});
+});
+
+describe("insight booked revenue", () => {
+	it("names the type of every sold listing and leaves it out for events", async () => {
+		const { t, companyId, admin } = await world();
+		const productId = await getProductId(t, "jobListing");
+		const eventProductId = await getProductId(t, "regularEvent");
+		await insertEvent(t, companyId, {
+			eventStart: START,
+			product: { productId: eventProductId, name: "Bedpres", unitPriceOre: 1_000_000 },
+		});
+		await t.run(async (ctx) => {
+			for (const type of ["Fulltid", "Internship"]) {
+				await ctx.db.insert("jobListings", {
+					title: type,
+					teaser: type,
+					description: type,
+					applicationUrl: "",
+					type,
+					company: companyId,
+					published: true,
+					publishedAt: START,
+					deadline: NOW,
+					product: { productId, name: "Stillingsannonse" },
+				});
+			}
+		});
+		const { rows } = await admin.query(api.engagement.insight.revenue, { now: NOW });
+		const typesOf = (kind: string) =>
+			rows.filter((row) => row.kind === kind).map((row) => row.listingType);
+		expect(typesOf("listing").sort()).toEqual(["Fulltid", "Internship"]);
+		expect(typesOf("event")).toEqual([null]);
+	});
+
+	async function plannedSpring() {
+		const { t, companyId, admin } = await world();
+		const semesterId = await insertSemester(t);
+		const productId = await getProductId(t, "regularEvent");
+		const price = await t.run(async (ctx) => (await ctx.db.get(productId))?.unitPriceOre ?? 0);
+		const product = { productId, name: "Bedpres", unitPriceOre: 1_000_000 };
+		const insertBooked = async (eventStart: string, published: boolean) => {
+			const eventId = await insertEvent(t, companyId, {
+				eventStart: at(eventStart),
+				published,
+				product,
+			});
+			await insertApplication(t, semesterId, {
+				status: "confirmed",
+				assignedDate: eventStart.slice(0, 10),
+				eventId,
+			});
+		};
+		await insertBooked("2027-02-02T16:00:00Z", true);
+		await insertBooked("2027-03-02T16:00:00Z", false);
+		await insertEvent(t, companyId, { eventStart: at("2027-03-09T16:00:00Z"), product });
+		await insertApplication(t, semesterId, { status: "confirmed", assignedDate: "2027-03-16" });
+		await insertApplication(t, semesterId, { status: "applied" });
+		await insertApplication(t, semesterId, { status: "withdrawn" });
+		const revenue = (now: string) => admin.query(api.engagement.insight.revenue, { now: at(now) });
+		return { revenue, price };
+	}
+
+	it("counts each booked event once, whether or not it is published or applied for", async () => {
+		const { revenue, price } = await plannedSpring();
+		expect((await revenue("2026-12-26T10:00:00Z")).budget).toMatchObject({
+			target: { semester: "vår", year: 2027 },
+			applications: 4,
+			waiting: 1,
+			confirmedEvents: 4,
+			bookedOre: 3_000_000 + price,
+		});
+	});
+
+	it("keeps spring as the next semester until it starts", async () => {
+		const { revenue, price } = await plannedSpring();
+		const { budget } = await revenue("2027-01-10T10:00:00Z");
+		expect(budget.target).toEqual({ semester: "vår", year: 2027 });
+		expect(budget.bookedOre).toBe(3_000_000 + price);
+	});
+
+	it("moves an event from booked to sold once it is held", async () => {
+		const { revenue, price } = await plannedSpring();
+		const { openBudget, rows } = await revenue("2027-02-10T10:00:00Z");
+		expect(openBudget).toMatchObject({
+			target: { semester: "vår", year: 2027 },
+			bookedOre: 2_000_000 + price,
+		});
+		expect(rows.filter((row) => row.code === "V27").map((row) => row.ore)).toEqual([1_000_000]);
 	});
 });
 
