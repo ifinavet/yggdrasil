@@ -4,7 +4,7 @@ Welcome to the Yggdrasil monorepo! We are happy to have you here and happy to he
 
 ## The project and the technology used 🛠️
 
-The Yggdrasil project is the underlying code powering the student association IFI-Navet at the Institute of Informatics at the University of Oslo. We work hard to give students a best-in-class experience when attending company events and possibly, in the future, others as well. The repository contains the source code for our 2/3 core services and makes up the heart of your association, ifinavet.no. The services are as follows:
+The Yggdrasil project is the underlying code powering the student association IFI-Navet at the Institute of Informatics at the University of Oslo. We work hard to give students a best-in-class experience when attending company events and possibly, in the future, others as well. The repository contains the source code for our three core services and makes up the heart of your association, ifinavet.no. The services are as follows:
 
 ### 🌈 Bifrost
 
@@ -16,7 +16,7 @@ Midgard is what the users interact with and what we normally refer to as ifinave
 
 ### 📝 Hugin
 
-Hugin is our form service, it hosts our feedback and orderering forms. This is the newest addition to the realm. Hugin is built with the same stack as the other services.
+Hugin is our form service. Students give event feedback and apply to join Navet there. Companies apply for events, answer offers, plan their event, order job listings and read their event reports. Hugin is built with the same stack as the other services.
 
 ### 🗄️ Convex + Clerk
 
@@ -30,7 +30,7 @@ The project uses Turborepo to manage the different services and is structured li
 🌳 yggdrasil/
 ├── 📁 apps/
 │   ├── 🌈 bifrost/      # Admin dashboard
-│   ├── 📝 hugin/        # Feedback and ordering forms
+│   ├── 📝 hugin/        # Forms for students and companies
 │   └── 🌍 midgard/      # Main website for ifinavet.no
 ├── 📦 packages/
 │   ├── 🔐 auth/            # Shared authentication code
@@ -49,7 +49,7 @@ The project uses Turborepo to manage the different services and is structured li
 
 **Follow this guide first, then use the per-project READMEs for application-specific information.**
 
-You need [Node.js](https://nodejs.org/) 20.9 or later and [pnpm](https://pnpm.io/).
+You need [pnpm](https://pnpm.io/) and [Node.js](https://nodejs.org/) 22.12 or later in the 22 series, 24, or 26 and later (`engines` in [`package.json`](package.json)).
 
 Clone the repository and move into its root:
 
@@ -110,24 +110,27 @@ This starts the local backend, Midgard at `http://localhost:3000`, Bifrost at `h
 
 ## Checks ✅
 
-Every pull request runs [the same four commands you can run locally](.github/workflows/ci.yml):
+Every pull request runs [these four commands](.github/workflows/ci.yml), which you can also run locally:
 
 ```bash
 pnpm lint          # biome in one pass (pnpm lint:fix writes the fixes)
-pnpm check-types   # tsc --noEmit in every package
+pnpm check-types   # shared dependency versions, then tsc --noEmit in every package
 pnpm compile       # next build in compile mode, no backend needed
 pnpm test          # vitest, per package
 ```
 
+CI also checks that the email preview server renders a template and that the production deploy workflow never
+calls `convex run`.
+
 `pnpm lint` covers the whole repo except `packages/ui`, which `biome.json` excludes. `pnpm compile`
 skips prerendering, so it needs no Convex deployment and works on forks; midgard's prerendered pages
 fetch from Convex at build time and nothing checks them until the production deploy. `pnpm build` is
-that real production build and needs a reachable `NEXT_PUBLIC_CONVEX_URL`, as do `check-types` and
-`compile` when you run them by hand.
+that real production build and needs a reachable `NEXT_PUBLIC_CONVEX_URL`. `check-types` and `compile`
+only need the variable to be set, to any URL.
 
 ## Deployments 🚀
 
-Pushes to `main` [deploy Convex first, then all three apps on Vercel](.github/workflows/deploy-production.yml). PR previews still use Vercel's Git integration.
+Pushes to `main` [deploy Convex first, then all three apps on Vercel](.github/workflows/deploy-production.yml). Vercel's Git integration is turned off in each app's `vercel.json`, so pull requests get no preview deployment.
 
 - **Secrets:** `CONVEX_DEPLOY_KEY` (production) and `VERCEL_TOKEN` (access to all three projects).
 - **Variables:** `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID_MIDGARD`, `VERCEL_PROJECT_ID_BIFROST`, and `VERCEL_PROJECT_ID_HUGIN`, from Vercel's settings.

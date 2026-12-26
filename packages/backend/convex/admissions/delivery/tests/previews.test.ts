@@ -91,7 +91,7 @@ it("sends test rejections only to the authenticated admin", async () => {
 			expect.anything(),
 			expect.objectContaining({
 				to: "admin@example.test",
-				subject: "[TEST] " + mail.subject,
+				subject: `[TEST] ${mail.subject}`,
 				html: mail.html,
 			}),
 		);

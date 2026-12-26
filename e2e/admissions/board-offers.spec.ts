@@ -12,13 +12,13 @@ test("a single offer starts unassigned and stays a draft until reviewed", async 
 	await resetAdmissions("open");
 	const candidate = (await admissionsOverview())?.candidates.find((row) => row.groupId);
 	if (!candidate) throw new Error("Missing group preference");
-	await page.goto(bifrostUrl + "/admissions");
+	await page.goto(`${bifrostUrl}/admissions`);
 	await clearCookieNotice(page);
 	await page.getByRole("button", { name: "Utvelgelse", exact: true }).click();
-	await page.getByRole("combobox", { name: "Flytt " + candidate.name, exact: true }).click();
+	await page.getByRole("combobox", { name: `Flytt ${candidate.name}`, exact: true }).click();
 	await page.getByRole("option", { name: "Tatt opp", exact: true }).click();
-	const offer = page.getByRole("dialog", { name: "Tilbud til " + candidate.name });
-	await expect(offer).toContainText("gjelder bare " + candidate.name);
+	const offer = page.getByRole("dialog", { name: `Tilbud til ${candidate.name}` });
+	await expect(offer).toContainText(`gjelder bare ${candidate.name}`);
 	await expect(offer.getByRole("combobox", { name: "Arbeidsgruppe (valgfritt)" })).toContainText(
 		"Fordeles senere",
 	);
@@ -47,7 +47,7 @@ test("decision and reply stay distinct for offers accepted and declined", async 
 	if (!applicant) throw new Error("Missing offer");
 	const db = new LocalDatabase(convexUrl);
 	await db.patch("admissionApplications", applicant._id, { offerStatus: "declined" });
-	await page.goto(bifrostUrl + "/admissions");
+	await page.goto(`${bifrostUrl}/admissions`);
 	await clearCookieNotice(page);
 	await page.getByRole("button", { name: /^Kandidater/ }).click();
 	const row = page.getByRole("row").filter({ hasText: applicant.name });
