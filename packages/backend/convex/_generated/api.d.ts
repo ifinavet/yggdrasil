@@ -36,6 +36,7 @@ import type * as emails from "../emails.js";
 import type * as engagement_alerts from "../engagement/alerts.js";
 import type * as engagement_attendance from "../engagement/attendance.js";
 import type * as engagement_audience from "../engagement/audience.js";
+import type * as engagement_backfill from "../engagement/backfill.js";
 import type * as engagement_curves from "../engagement/curves.js";
 import type * as engagement_forecastSeed from "../engagement/forecastSeed.js";
 import type * as engagement_history from "../engagement/history.js";
@@ -230,6 +231,7 @@ declare const fullApi: ApiFromModules<{
   "engagement/alerts": typeof engagement_alerts;
   "engagement/attendance": typeof engagement_attendance;
   "engagement/audience": typeof engagement_audience;
+  "engagement/backfill": typeof engagement_backfill;
   "engagement/curves": typeof engagement_curves;
   "engagement/forecastSeed": typeof engagement_forecastSeed;
   "engagement/history": typeof engagement_history;
