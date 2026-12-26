@@ -1,7 +1,7 @@
 import { TZDate, tz } from "@date-fns/tz";
 import { eachDayOfInterval, format, isThursday, isTuesday, isValid, parse } from "date-fns";
 import { nb } from "date-fns/locale";
-import { AUTUMN_FIRST_MONTH, OSLO_TIME_ZONE } from "./constants";
+import { AUTUMN_FIRST_MONTH, DAY_MS, OSLO_TIME_ZONE } from "./constants";
 import { formatLocalDate } from "./formatting";
 
 // Semester days are Oslo-local "YYYY-MM-DD" strings. All parsing and calendar arithmetic runs in
@@ -30,6 +30,12 @@ export function isClockTime(value: string): boolean {
 /** Today's calendar day in Oslo. */
 export function osloToday(now: number): string {
 	return osloClock(now).slice(0, DAY_FORMAT.length);
+}
+
+export function osloDayAfter(timestamp: number, days: number): string {
+	return new Date(Date.parse(osloToday(timestamp)) + days * DAY_MS)
+		.toISOString()
+		.slice(0, DAY_FORMAT.length);
 }
 
 const OSLO_CLOCK = new Intl.DateTimeFormat("sv-SE", {
