@@ -1,10 +1,10 @@
 "use client";
 
 import type { Editor } from "@tiptap/react";
-import { Button } from "@workspace/ui/components//button";
-import { Input } from "@workspace/ui/components//input";
-import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components//popover";
-import { Separator } from "@workspace/ui/components//separator";
+import { Button } from "@workspace/ui/components/button";
+import { Input } from "@workspace/ui/components/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
+import { Separator } from "@workspace/ui/components/separator";
 import { CornerDownLeft, ExternalLink, Link, Trash } from "lucide-react";
 import * as React from "react";
 

@@ -3,14 +3,14 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { ORGANIZER_ROLE_LABELS, type OrganizerRole } from "@workspace/shared/constants";
-import { Button } from "@workspace/ui/components//button";
+import { Button } from "@workspace/ui/components/button";
 import {
 	Select,
 	SelectContent,
 	SelectItem,
 	SelectTrigger,
 	SelectValue,
-} from "@workspace/ui/components//select";
+} from "@workspace/ui/components/select";
 import { Trash2 } from "lucide-react";
 import type { DataTableFeatures } from "@/components/common/tables/data-table";
 
