@@ -1,0 +1,69 @@
+import type { InsightEvent, SemesterScope } from "@workspace/shared/insight";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { DemandTab } from "./demand-tab";
+import { InsightContext, type InsightContextValue } from "./insight-context";
+
+vi.mock("next/navigation", () => ({}));
+
+const semesters = [
+	{ semester: "høst", year: 2025 },
+	{ semester: "vår", year: 2026 },
+] as const;
+
+const event: InsightEvent = {
+	id: "event",
+	start: Date.UTC(2025, 9, 14, 15),
+	limit: 40,
+	registered: 38,
+	waitlist: 9,
+	pending: 0,
+	showedUp: 30,
+	fullyRecorded: true,
+	product: "Bedriftspresentasjon",
+	companyId: "company",
+	companyName: "Solvik AS",
+	companyFirstStart: Date.UTC(2025, 9, 14, 15),
+	food: null,
+	lead: [],
+	gotSeat: [],
+	reminder: null,
+	late: 0,
+	noShows: 0,
+	lateUnregistrations: 0,
+	filledAt: null,
+	opensAt: Date.UTC(2025, 9, 1, 10),
+	offers: [],
+};
+
+function render(scope: SemesterScope) {
+	const context: InsightContextValue = {
+		now: Date.UTC(2026, 1, 10),
+		minute: Date.UTC(2026, 1, 10),
+		semesters,
+		open: semesters[1],
+		scope,
+		season: "all",
+		params: { get: () => null, update: vi.fn(), hrefWith: () => "/insight" },
+	};
+	return renderToStaticMarkup(
+		<InsightContext.Provider value={context}>
+			<DemandTab events={[event]} />
+		</InsightContext.Provider>,
+	);
+}
+
+const SELECTED_COLUMN = /class="fill-foreground text-\[11\.5px\] font-medium">([VH]\d{2})/g;
+const selectedColumns = (html: string) =>
+	[...html.matchAll(SELECTED_COLUMN)].map(([, code]) => code);
+
+describe("DemandTab", () => {
+	it("highlights the chosen semester in every trend, and none for all semesters", () => {
+		expect(new Set(selectedColumns(render(semesters[0])))).toEqual(new Set(["H25"]));
+		expect(selectedColumns(render("all"))).toEqual([]);
+	});
+
+	it("writes the demand axis in whole percent", () => {
+		expect(render("all")).toMatch(/>\d+ %<\/text>/);
+	});
+});

@@ -18,7 +18,7 @@ import type { FunctionReturnType } from "convex/server";
 import { HammerIcon, type LucideIcon, PartyPopperIcon } from "lucide-react";
 import { type CSSProperties, useState } from "react";
 import { tinted } from "@/components/common/chart-colors";
-import { startedSemesters } from "@/components/engagement/engagement-format";
+import { startedSemesters } from "@/components/insight/common/engagement-format";
 import { useMinute } from "@/hooks/use-minute";
 import { useStableQuery } from "@/hooks/use-stable-query";
 import {

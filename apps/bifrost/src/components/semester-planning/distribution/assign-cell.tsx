@@ -11,9 +11,10 @@ import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/component
 import { cn } from "@workspace/ui/lib/utils";
 import { useMutation } from "convex/react";
 import { TriangleAlert } from "lucide-react";
-import { type DragEvent, useState } from "react";
+import type { DragEvent } from "react";
 import { toast } from "sonner";
 import { useEventProducts } from "@/components/products/product-name";
+import { useAssignDate } from "../application/assign-date-dialog";
 import { clearConsequence, moveConsequence } from "../application/model";
 import { dayOfMonth, longDay, shortDay, studentRange } from "../format";
 import { STATUS_CHIP_CLASSES } from "../status";
@@ -101,9 +102,13 @@ export function AssignCell({
 }>) {
 	const assignDate = useMutation(api.semesterPlanning.applications.mutations.assignDate);
 	const products = useEventProducts();
-	const [saving, setSaving] = useState(false);
-
 	const name = application.registry.name;
+	const { assign, pending } = useAssignDate(
+		application,
+		name,
+		"Kunne ikke endre datoen. Prøv igjen.",
+	);
+
 	const isOwn = kind === "got";
 	const fullDay = formatSemesterDay(date, "long");
 	const day = longDay(date);
@@ -142,22 +147,7 @@ export function AssignCell({
 	};
 
 	const submit = async () => {
-		setSaving(true);
-		try {
-			const { outsideAvailable } = await assignDate({
-				applicationId: application._id,
-				date: isOwn ? null : date,
-			});
-			if (isOwn) toast.success("Datoen er fjernet.");
-			else if (outsideAvailable) {
-				toast.warning(`${name} har ikke krysset av ${shortDay(date)}. Datoen er valgt likevel.`);
-			} else toast.success(`${name} har fått ${shortDay(date)}.`);
-			onOpenChange(false);
-		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke endre datoen. Prøv igjen."));
-		} finally {
-			setSaving(false);
-		}
+		if (await assign(isOwn ? null : date)) onOpenChange(false);
 	};
 
 	let note: string;
@@ -226,14 +216,14 @@ export function AssignCell({
 					</p>
 				)}
 				<div className="mt-2.5 flex gap-2">
-					<Button size="sm" className="text-[13px]" disabled={saving} onClick={submit}>
+					<Button size="sm" className="text-[13px]" disabled={pending} onClick={submit}>
 						{isOwn ? "Fjern" : "Velg"}
 					</Button>
 					<Button
 						size="sm"
 						variant="outline"
 						className="text-[13px]"
-						disabled={saving}
+						disabled={pending}
 						onClick={() => onOpenChange(false)}
 					>
 						Avbryt

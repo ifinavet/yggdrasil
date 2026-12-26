@@ -7,6 +7,7 @@ import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useQuery } from "convex/react";
 import { Hand } from "lucide-react";
 import { useMemo } from "react";
+import { getRequestedDates } from "./application/model";
 import { DistributionBanners } from "./distribution/distribution-banners";
 import { DistributionEmpty } from "./distribution/distribution-empty";
 import { DistributionMatrix } from "./distribution/distribution-matrix";
@@ -29,12 +30,10 @@ export function DistributionTab({ semester }: Readonly<{ semester: Doc<"semester
 	const requestedDates = useMemo(
 		() =>
 			new Map<Id<"companyApplications">, string[]>(
-				(applications ?? []).flatMap((application) =>
-					application.status === "new_date_requested" &&
-					application.latestOffer?.status === "new_date_requested"
-						? [[application._id, application.latestOffer.requestedDates ?? []]]
-						: [],
-				),
+				(applications ?? []).map((application) => [
+					application._id,
+					getRequestedDates(application, application.latestOffer),
+				]),
 			),
 		[applications],
 	);

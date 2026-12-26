@@ -15,12 +15,16 @@ import {
 } from "@workspace/ui/components/dialog";
 import { cn } from "@workspace/ui/lib/utils";
 import { useMutation } from "convex/react";
-import { differenceInCalendarMonths, format, parse } from "date-fns";
-import { nb } from "date-fns/locale";
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import type { DayButtonProps } from "react-day-picker";
 import { toast } from "sonner";
 import { longDay, shortDay } from "../format";
+import {
+	CALENDAR_CELL,
+	semesterCalendarProps,
+	toCalendarDay,
+	toSemesterDay,
+} from "../semester-calendar";
 import { type Application, moveConsequence, type SemesterContext, useRunMutation } from "./model";
 
 const OFFER_STATUSES: ReadonlySet<Application["status"]> = new Set([
@@ -35,7 +39,11 @@ export function replacesOffer(application: Application): boolean {
 }
 
 /** Gives the application a date, or clears it with null, and says how it went. */
-export function useAssignDate(application: Application, companyName: string) {
+export function useAssignDate(
+	application: Application,
+	companyName: string,
+	failureMessage?: string,
+) {
 	const assignDate = useMutation(api.semesterPlanning.applications.mutations.assignDate);
 	const { pending, run } = useRunMutation();
 
@@ -51,8 +59,9 @@ export function useAssignDate(application: Application, companyName: string) {
 						);
 					else toast.success(`${companyName} har fått ${shortDay(date)}.`);
 				},
+				failureMessage,
 			),
-		[application._id, assignDate, companyName, run],
+		[application._id, assignDate, companyName, failureMessage, run],
 	);
 
 	return { assign, pending };
@@ -171,10 +180,6 @@ function blockedReason(
 	return undefined;
 }
 
-const ISO_DAY = "yyyy-MM-dd";
-
-const CELL = "grid h-9 w-full place-items-center rounded-md text-[13px] tabular-nums";
-
 const STRIPED =
 	"bg-[repeating-linear-gradient(135deg,var(--muted)_0_3px,transparent_3px_6px)] text-muted-foreground";
 
@@ -205,10 +210,6 @@ const DateCalendarContext = createContext<{
 	onPick: (date: string) => void;
 }>({ byDate: new Map(), picked: undefined, onPick: () => {} });
 
-function toDay(date: string): Date {
-	return parse(date, ISO_DAY, new Date());
-}
-
 /**
  * The semester as one small calendar per month. Only the semester's days can be picked; the days
  * the company ticked are tinted, a day it asked for is ringed, and closed or taken days are
@@ -230,44 +231,21 @@ function DateCalendar({
 	if (first === undefined || last === undefined) {
 		return <p className="text-muted-foreground text-sm">Semesteret har ingen datoer.</p>;
 	}
-	const firstDay = toDay(first);
 
 	return (
 		<DateCalendarContext.Provider value={context}>
 			<Calendar
+				{...semesterCalendarProps(
+					first,
+					last,
+					"grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3",
+				)}
 				mode="single"
-				selected={picked ? toDay(picked) : undefined}
-				onSelect={(day) => day && onPick(format(day, ISO_DAY))}
-				month={firstDay}
-				numberOfMonths={differenceInCalendarMonths(toDay(last), firstDay) + 1}
-				hideNavigation
-				disableNavigation
-				showOutsideDays={false}
-				ISOWeek
-				locale={nb}
+				selected={picked ? toCalendarDay(picked) : undefined}
+				onSelect={(day) => day && onPick(toSemesterDay(day))}
 				disabled={(day) => {
-					const option = byDate.get(format(day, ISO_DAY));
+					const option = byDate.get(toSemesterDay(day));
 					return !option || option.blocked !== undefined;
-				}}
-				formatters={{
-					formatCaption: (month) => capitalize(format(month, "LLLL", { locale: nb })),
-					formatWeekdayName: (weekday) => format(weekday, "EEEEE", { locale: nb }),
-				}}
-				className="w-full bg-transparent p-0"
-				classNames={{
-					root: "w-full",
-					months: "grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3",
-					month: "rounded-xl border bg-background/60 p-3 shadow-xs",
-					month_caption: "mb-2 border-b pb-2",
-					caption_label: "font-semibold text-sm",
-					month_grid: "w-full table-fixed border-separate border-spacing-0.5",
-					weekdays: "",
-					weekday: "pb-1 font-medium text-muted-foreground text-xs",
-					week: "",
-					day: "p-0",
-					today: "",
-					disabled: "",
-					outside: "",
 				}}
 				components={{ DayButton: DateCalendarDay }}
 			/>
@@ -287,7 +265,7 @@ function DateCalendarDay({
 	const option = byDate.get(day.isoDate);
 	if (!option) {
 		return (
-			<span aria-hidden className={cn(CELL, "text-muted-foreground/60")}>
+			<span aria-hidden className={cn(CALENDAR_CELL, "text-muted-foreground/60")}>
 				{day.date.getDate()}
 			</span>
 		);
@@ -306,7 +284,7 @@ function DateCalendarDay({
 					: undefined
 			}
 			className={cn(
-				CELL,
+				CALENDAR_CELL,
 				"outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed",
 				dayClasses(option, isPicked),
 			)}
