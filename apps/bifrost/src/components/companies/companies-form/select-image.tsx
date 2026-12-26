@@ -154,10 +154,7 @@ export default function SelectImage({ field }: Readonly<{ field: ImageField }>) 
 							</DialogDescription>
 						</DialogHeader>
 						<CompanyImageUploader
-							onImageUploadedAction={(id, name) => {
-								console.log("Callback received:", id, name);
-								handleImageUploaded(id, name);
-							}}
+							onImageUploadedAction={handleImageUploaded}
 							onDismissAction={() => setIsUploadDialogOpen(false)}
 						/>
 					</DialogContent>

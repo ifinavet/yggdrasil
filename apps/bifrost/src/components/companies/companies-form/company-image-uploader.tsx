@@ -47,8 +47,6 @@ export default function CompanyImageUploader({
 			onSubmit: schema,
 		},
 		onSubmit: async ({ value }) => {
-			console.log("Upload image called with:", value);
-
 			if (!value.image) {
 				toast.error("Vennligst velg et bilde");
 				return;
@@ -84,7 +82,6 @@ export default function CompanyImageUploader({
 		<form
 			className="space-y-8"
 			onSubmit={(e) => {
-				console.log("Form submit intercepted");
 				e.preventDefault();
 				e.stopPropagation();
 				form.handleSubmit();
