@@ -318,9 +318,6 @@ async function receiveApplication(
 			url: `${bifrostOrigin()}/semesterplan/soknad/${applicationId}`,
 		}),
 	});
-	await ctx.scheduler.runAfter(0, internal.semesterPlanning.applications.sheet.appendApplication, {
-		applicationId,
-	});
 	return applicationId;
 }
 
