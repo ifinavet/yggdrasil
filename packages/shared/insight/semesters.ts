@@ -20,6 +20,7 @@ export const FIRST_CLASSIFIED_START = eventSemesterRange("høst", 2024).start;
 export const REGISTRATION_LOG_FROM = osloDateTimeToEpoch("2026-09-26", "00:00");
 export const REMINDER_LOG_FROM = osloDateTimeToEpoch("2026-10-01", "00:00");
 export const INVOICES_FROM = osloDateTimeToEpoch("2026-09-27", "00:00");
+export const DECLINE_REASONS_FROM = osloDateTimeToEpoch("2026-12-19", "00:00");
 
 const SEASON_LETTERS: Record<EventSemester, string> = { vår: "V", høst: "H" };
 const SEASON_NAMES: Record<EventSemester, string> = { vår: "Våren", høst: "Høsten" };

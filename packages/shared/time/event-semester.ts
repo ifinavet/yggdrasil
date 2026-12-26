@@ -18,6 +18,11 @@ export const TERM_BY_SEMESTER: Record<EventSemester, SemesterTerm> = {
 	høst: "autumn",
 };
 
+export const SEMESTER_BY_TERM: Record<SemesterTerm, EventSemester> = {
+	spring: "vår",
+	autumn: "høst",
+};
+
 export const EVENT_SEMESTER_LABELS: Record<EventSemester, string> = {
 	vår: "Vår",
 	høst: "Høst",
