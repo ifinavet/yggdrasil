@@ -1,9 +1,10 @@
 import { UNDO_WINDOW_MS } from "@workspace/shared/constants";
-import { ConvexError, v } from "convex/values";
+import { ConvexError, type Infer, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../functions";
 import { unfilteredWriter } from "./database";
+import type { detachedApplication } from "./schema";
 import type { DeletionKind, GuardedTable, SoftDeletedTable } from "./tables";
 
 const MAX_DELETED_ROWS = 4000;
@@ -21,17 +22,17 @@ type Deletion<Table extends GuardedTable> = {
 	kind: DeletionKind;
 	actor: Id<"users">;
 	rows: Partial<{ [T in Table]: readonly Row<T>[] }>;
+	detachedApplication?: Infer<typeof detachedApplication>;
 };
 
 export async function recordDeletion(
 	ctx: MutationCtx,
-	{ kind, actor, rows }: Deletion<GuardedTable>,
+	{ rows, ...deletion }: Deletion<GuardedTable>,
 	deletedAt = Date.now(),
 ): Promise<DeletionReceipt> {
 	const undoUntil = deletedAt + UNDO_WINDOW_MS;
 	const deletionId = await ctx.db.insert("deletions", {
-		kind,
-		actor,
+		...deletion,
 		deletedAt,
 		undoUntil,
 		rows: (Object.keys(rows) as GuardedTable[]).flatMap((table) =>

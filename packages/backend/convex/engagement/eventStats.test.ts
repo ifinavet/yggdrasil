@@ -1,12 +1,14 @@
 import { DAY_MS, HOUR_MS } from "@workspace/shared/time";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
+	endUndoWindow,
 	insertEvent,
 	insertOrganizer,
 	insertRegistration,
 	insertStudent,
 	insertUser,
+	runLive,
 	setup,
 	type TestBackend,
 } from "../../test/fixtures";
@@ -18,8 +20,12 @@ import { computeEventStats, refreshEventStats } from "./stats";
 const registrationMutations = api.events.registrations.mutations;
 const waitlistMutations = internal.events.waitlist.mutations;
 
+afterEach(() => {
+	vi.useRealTimers();
+});
+
 async function expectStatsMatchRaw(t: TestBackend, eventId: Id<"events">) {
-	const { stored, recomputed, rows } = await t.run(async (ctx) => {
+	const { stored, recomputed, rows } = await runLive(t, async (ctx) => {
 		const event = (await ctx.db.get(eventId)) as Doc<"events">;
 		return {
 			stored: await ctx.db
@@ -70,6 +76,7 @@ describe("eventStats write-through", () => {
 	});
 
 	it("tracks an unregistration that offers the seat onwards, and its acceptance", async () => {
+		vi.useFakeTimers();
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId, { participationLimit: 1 });
 		const first = await insertUser(t, "forst@example.com");
@@ -85,13 +92,15 @@ describe("eventStats write-through", () => {
 		const firstRow = seated.find((row) => row.userId === first._id) as Doc<"registrations">;
 
 		await asUser(t, first).mutation(registrationMutations.unregister, { id: firstRow._id });
+		expect(await expectStatsMatchRaw(t, eventId)).toMatchObject({ registered: 0, waitlist: 1 });
+		await endUndoWindow(t);
 		expect(await expectStatsMatchRaw(t, eventId)).toMatchObject({
 			registered: 0,
 			waitlist: 0,
 			pending: 1,
 		});
 
-		const offered = await t.run((ctx) =>
+		const offered = await runLive(t, (ctx) =>
 			ctx.db
 				.query("registrations")
 				.withIndex("by_eventId", (q) => q.eq("eventId", eventId))

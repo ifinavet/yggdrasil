@@ -8,6 +8,7 @@ import {
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalRoles, userHasRole } from "../auth/accessRights";
+import { purge } from "../deletions/database";
 import type { MutationCtx, QueryCtx } from "../functions";
 import { hasTooManyPoints } from "../points/queries";
 
@@ -265,7 +266,7 @@ export async function setEventOrganizers(
 
 	const removed = existing
 		.filter((organizer) => !organizers.some(({ userId }) => userId === organizer.userId))
-		.map((organizer) => ctx.db.delete(organizer._id));
+		.map((organizer) => purge(ctx, organizer._id));
 	const added = organizers
 		.filter(({ userId }) => !existing.some((organizer) => organizer.userId === userId))
 		.map(({ userId, role }) => ctx.db.insert("eventOrganizers", { eventId, userId, role }));

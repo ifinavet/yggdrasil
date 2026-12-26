@@ -2,6 +2,7 @@ import { ORGANIZER_ROLES, REGISTRATION_STATUSES } from "@workspace/shared/consta
 import { FOOD_ITEMS } from "@workspace/shared/events/food";
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
+import { softDeleteFields } from "../deletions/fields";
 import { literalUnion } from "../lib/validators";
 import { soldProductFields } from "../products/schema";
 import { REMINDER_KINDS } from "./reminders/schedule";
@@ -51,6 +52,7 @@ export const eventsSchema = {
 		slug: v.optional(v.string()),
 		formId: v.optional(v.string()),
 		...soldProductFields,
+		...softDeleteFields,
 	})
 		.index("by_eventStart", ["eventStart"])
 		.index("by_registrationOpens", ["registrationOpens"])
@@ -83,6 +85,7 @@ export const eventsSchema = {
 		eventId: v.id("events"),
 		userId: v.id("users"),
 		role: organizerRoleValidator,
+		...softDeleteFields,
 	})
 		.index("by_eventId", ["eventId"])
 		.index("by_eventId_and_userId", ["eventId", "userId"])
@@ -96,6 +99,7 @@ export const eventsSchema = {
 		registrationTime: v.number(),
 		attendanceStatus: v.optional(attendanceStatusValidator),
 		attendanceTime: v.optional(v.number()),
+		...softDeleteFields,
 	})
 		.index("by_eventId", ["eventId"])
 		.index("by_eventIdAndRegistrationTime", ["eventId", "registrationTime"])
@@ -103,7 +107,8 @@ export const eventsSchema = {
 		.index("by_eventIdStatusAndRegistrationTime", ["eventId", "status", "registrationTime"])
 		.index("by_userId", ["userId"])
 		.index("by_userIdAndStatus", ["userId", "status"])
-		.index("by_eventId_and_userId", ["eventId", "userId"]),
+		.index("by_eventId_and_userId", ["eventId", "userId"])
+		.index("by_eventId_and_deletedAt", ["eventId", "deletedAt"]),
 
 	eventReminders: defineTable({
 		eventId: v.id("events"),

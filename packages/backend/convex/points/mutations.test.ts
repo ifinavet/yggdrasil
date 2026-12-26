@@ -4,6 +4,8 @@ import {
 	DAY_IN_MS,
 	givePointsTo,
 	HOUR_IN_MS,
+	insertEvent,
+	insertRegistration,
 	insertStudent,
 	insertUser,
 	listScheduledRecipients,
@@ -25,10 +27,10 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 async function scenario() {
-	const { t, admin, editor } = await setupAdminAndEditor();
+	const { t, companyId, admin, editor } = await setupAdminAndEditor();
 	const user = await insertUser(t, "student@example.com");
 	const studentId = await insertStudent(t, user._id);
-	return { t, admin, editor, student: asUser(t, user), studentId };
+	return { t, companyId, admin, editor, student: asUser(t, user), userId: user._id, studentId };
 }
 
 describe("giveManualPoints", () => {
@@ -155,6 +157,55 @@ describe("remove", () => {
 
 		expect(message).toContain("Unauthorized");
 		expect(await removedPointsFor(t, studentId)).toEqual([]);
+	});
+});
+
+describe("undoing a removal", () => {
+	const { undo } = api.deletions.mutations;
+
+	async function removed() {
+		const world = await scenario();
+		const pointId = await givePointsTo(world.t, world.studentId, 2);
+		const receipt = await world.admin.mutation(mutations.remove, { id: pointId });
+		if (!receipt) throw new Error("Expected the point to be removed.");
+		return { ...world, pointId, deletionId: receipt.deletionId };
+	}
+
+	it("brings the point back without a trace of the removal, and lets it be removed again", async () => {
+		const { t, admin, studentId, pointId, deletionId } = await removed();
+
+		await admin.mutation(undo, { deletionId });
+
+		const [point] = await pointsFor(t, studentId);
+		expect(Object.keys(point ?? {})).not.toContain("removedBy");
+		expect(point).toMatchObject({ _id: pointId, severity: 2 });
+		expect(await removedPointsFor(t, studentId)).toEqual([]);
+		expect(await admin.mutation(mutations.remove, { id: pointId })).not.toBeNull();
+		expect(await admin.mutation(mutations.remove, { id: pointId })).toBeNull();
+	});
+
+	it("is for admins only", async () => {
+		const { t, student, editor, studentId, deletionId } = await removed();
+		for (const caller of [student, editor]) {
+			expect(await refusalMessageFrom(caller.mutation(undo, { deletionId }))).toContain(
+				"Unauthorized",
+			);
+		}
+		expect(await pointsFor(t, studentId)).toEqual([]);
+	});
+
+	it("does not give two points for the same registration", async () => {
+		const { t, admin, companyId, userId, studentId, pointId, deletionId } = await removed();
+		const eventId = await insertEvent(t, companyId);
+		const registrationId = await insertRegistration(t, eventId, userId, "registered");
+		await t.run(async (ctx) => {
+			await ctx.db.patch(pointId, { registrationId });
+			await ctx.db.insert("points", { studentId, severity: 1, reason: "Sen", registrationId });
+		});
+
+		expect(await refusalMessageFrom(admin.mutation(undo, { deletionId }))).toBe(
+			"Studenten har fått en ny prikk for det samme arrangementet.",
+		);
 	});
 });
 

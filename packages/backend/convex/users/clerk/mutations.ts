@@ -4,7 +4,7 @@ import { ConvexError, type Validator, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { userByExternalId } from "../../auth/currentUser";
-import { purge } from "../../deletions/database";
+import { purge, withDeleted } from "../../deletions/database";
 import { logRegistrationChange, refreshTouched, type TouchedEvents } from "../../engagement/log";
 import { fillOpenSeats } from "../../events/registrations/mutations";
 import { internalMutation, type MutationCtx } from "../../functions";
@@ -109,21 +109,21 @@ export const createIfNotExists = internalMutation({
 });
 
 async function revokeAccessRights(ctx: MutationCtx, userId: Id<"users">): Promise<void> {
-	const assignedRights = await ctx.db
+	const assignedRights = await withDeleted(ctx)
 		.query("accessRights")
 		.withIndex("by_userId", (q) => q.eq("userId", userId))
 		.collect();
 
-	await Promise.all(assignedRights.map((right) => ctx.db.delete(right._id)));
+	await Promise.all(assignedRights.map((right) => purge(ctx, right._id)));
 }
 
 async function removeInternalPositions(ctx: MutationCtx, userId: Id<"users">): Promise<void> {
-	const positions = await ctx.db
+	const positions = await withDeleted(ctx)
 		.query("internals")
 		.withIndex("by_userId", (q) => q.eq("userId", userId))
 		.collect();
 
-	await Promise.all(positions.map((position) => ctx.db.delete(position._id)));
+	await Promise.all(positions.map((position) => purge(ctx, position._id)));
 
 	const groups = await ctx.db
 		.query("internalGroups")
@@ -157,17 +157,18 @@ async function removeStudentProfiles(ctx: MutationCtx, userId: Id<"users">): Pro
 async function cleanRegistrations(ctx: MutationCtx, userId: Id<"users">): Promise<void> {
 	const eventsToRefill = new Map<Id<"events">, Doc<"events">>();
 	const touched: TouchedEvents = new Set();
-	const registrations = await ctx.db
+	const registrations = await withDeleted(ctx)
 		.query("registrations")
 		.withIndex("by_userId", (q) => q.eq("userId", userId))
 		.collect();
 	for (const registration of registrations) {
 		const event = await ctx.db.get(registration.eventId);
-		if (!event || event.eventStart > Date.now()) {
-			await ctx.db.delete(registration._id);
-			if (event) {
+		const upcoming = event !== null && event.eventStart > Date.now();
+		if (!event || upcoming || registration.deletedAt !== undefined) {
+			await purge(ctx, registration._id);
+			if (upcoming) eventsToRefill.set(event._id, event);
+			if (upcoming && registration.deletedAt === undefined) {
 				await logRegistrationChange(ctx, registration, "unregistered", undefined, touched);
-				eventsToRefill.set(event._id, event);
 			}
 		} else {
 			await ctx.db.patch(registration._id, { note: undefined });

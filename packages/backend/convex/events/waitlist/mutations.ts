@@ -1,5 +1,6 @@
 import { DAY_MS, HOUR_MS } from "@workspace/shared/time";
 import { internal } from "../../_generated/api";
+import { purge } from "../../deletions/database";
 import { logRegistrationChange, refreshTouched, type TouchedEvents } from "../../engagement/log";
 import { internalMutation } from "../../functions";
 import { fillOpenSeats } from "../registrations/mutations";
@@ -106,7 +107,7 @@ export const clearWaitlistAndPending = internalMutation({
 				for (const reg of registrations.filter((reg) => reg.status !== "registered")) {
 					const user = await ctx.db.get(reg.userId);
 					if (!user || user.deleted) {
-						await ctx.db.delete(reg._id);
+						await purge(ctx, reg._id);
 						await logRegistrationChange(ctx, reg, "cleared", now, touched);
 						continue;
 					}
@@ -120,7 +121,7 @@ export const clearWaitlistAndPending = internalMutation({
 					});
 
 					// Delete registrations
-					await ctx.db.delete(reg._id);
+					await purge(ctx, reg._id);
 					await logRegistrationChange(ctx, reg, "cleared", now, touched);
 				}
 			}),

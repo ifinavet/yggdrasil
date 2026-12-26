@@ -3,13 +3,13 @@ import {
 	accessRoles,
 	adminRoles,
 	assignAccessRole,
+	findRevocableAccessRight,
 	requireRightToManageRole,
 	requireRole,
-	revokeAccessRole,
 	superAdminRoles,
 } from "../../auth/accessRights";
+import { deletionReceipt, softDelete } from "../../deletions/softDelete";
 import { mutation } from "../../functions";
-import { startOffboarding } from "../../iam/lifecycle";
 import { requireBoardGroupAccess } from "../../semesterPlanning/access";
 import { internalForUser } from "./helper";
 
@@ -87,6 +87,7 @@ export const removeInternal = mutation({
 	args: {
 		id: v.id("internals"),
 	},
+	returns: deletionReceipt,
 	handler: async (ctx, { id }) => {
 		const caller = await requireRole(ctx, adminRoles);
 
@@ -101,9 +102,12 @@ export const removeInternal = mutation({
 
 		await requireRightToManageRole(ctx, internalToRemove.userId);
 
-		await ctx.db.delete(id);
-		await revokeAccessRole(ctx, internalToRemove.userId);
-		await startOffboarding(ctx, internalToRemove, await ctx.db.get(internalToRemove.userId));
+		const accessRight = await findRevocableAccessRight(ctx, internalToRemove.userId);
+		return await softDelete(ctx, {
+			kind: "internalMember",
+			actor: caller._id,
+			rows: { internals: [internalToRemove], accessRights: accessRight ? [accessRight] : [] },
+		});
 	},
 });
 

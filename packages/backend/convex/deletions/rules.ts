@@ -1,0 +1,38 @@
+import { ConvexError } from "convex/values";
+import type { Doc, Id } from "../_generated/dataModel";
+import type { MutationCtx } from "../functions";
+import { withDeleted } from "./database";
+import type { GuardedTable } from "./tables";
+
+export type Deletion = Doc<"deletions">;
+
+export type KindRules = {
+	requireRightToUndo: (ctx: MutationCtx, deletion: Deletion) => Promise<unknown>;
+	requireRestorable?: (ctx: MutationCtx, deletion: Deletion) => Promise<void>;
+	afterRestore?: (ctx: MutationCtx, deletion: Deletion) => Promise<void>;
+	consequences?: (ctx: MutationCtx, deletion: Deletion) => Promise<void>;
+	restoredFields?: Record<string, undefined>;
+	restorableWithout?: readonly GuardedTable[];
+};
+
+export const ERASED = "Dataene er slettet for godt og kan ikke gjenopprettes.";
+
+export async function deletedRows<Table extends GuardedTable>(
+	ctx: MutationCtx,
+	deletion: Deletion,
+	table: Table,
+): Promise<Doc<Table>[]> {
+	const ids = deletion.rows.filter((row) => row.table === table).map((row) => row.id as Id<Table>);
+	const rows = await Promise.all(ids.map((id) => withDeleted(ctx).get(id)));
+	return rows.filter((row) => row !== null);
+}
+
+export async function requireDeletedRow<Table extends GuardedTable>(
+	ctx: MutationCtx,
+	deletion: Deletion,
+	table: Table,
+): Promise<Doc<Table>> {
+	const [row] = await deletedRows(ctx, deletion, table);
+	if (!row) throw new ConvexError(ERASED);
+	return row;
+}

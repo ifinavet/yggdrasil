@@ -1,0 +1,88 @@
+import { DAY_MS } from "@workspace/shared/time";
+import { ConvexError } from "convex/values";
+import type { Doc } from "../../_generated/dataModel";
+import { getCurrentUserOrThrow } from "../../auth/currentUser";
+import {
+	type Deletion,
+	deletedRows,
+	type KindRules,
+	requireDeletedRow,
+} from "../../deletions/rules";
+import { refreshEventStats } from "../../engagement/stats";
+import type { MutationCtx } from "../../functions";
+import { givePoints } from "../../points/mutations";
+import { studentForUser } from "../../users/students/helper";
+import { isEventOrganizerOrAdmin } from "../helper";
+import { fillOpenSeats } from "./mutations";
+import { countTakenSeats, findRegistration } from "./seats";
+
+async function requireOwnerOrOrganizer(ctx: MutationCtx, deletion: Deletion) {
+	const user = await getCurrentUserOrThrow(ctx);
+	const { eventId, userId } = await requireDeletedRow(ctx, deletion, "registrations");
+	if (userId !== user._id && !(await isEventOrganizerOrAdmin(ctx, eventId, user._id))) {
+		throw new ConvexError("Unauthorized: Du har ikke tilgang til å angre denne avmeldingen.");
+	}
+}
+
+async function requireSeatToReturnTo(ctx: MutationCtx, deletion: Deletion) {
+	const { eventId, userId, status } = await requireDeletedRow(ctx, deletion, "registrations");
+	const event = await ctx.db.get(eventId);
+	if (!event) throw new ConvexError("Arrangementet finnes ikke lenger.");
+	if (await findRegistration(ctx, eventId, userId)) {
+		throw new ConvexError("Påmeldingen kan ikke gjenopprettes, for det finnes allerede en ny.");
+	}
+	const seatIsHeld = Date.now() < deletion.undoUntil;
+	if (
+		status !== "waitlist" &&
+		!seatIsHeld &&
+		(await countTakenSeats(ctx, eventId)) >= event.participationLimit
+	) {
+		throw new ConvexError("Plassen er gitt videre.");
+	}
+}
+
+async function forgetUnregistration(ctx: MutationCtx, deletion: Deletion) {
+	const { eventId, userId } = await requireDeletedRow(ctx, deletion, "registrations");
+	const log = await ctx.db
+		.query("registrationLog")
+		.withIndex("by_eventId_and_userId", (q) => q.eq("eventId", eventId).eq("userId", userId))
+		.collect();
+	const entry = log.find(({ change, at }) => change === "unregistered" && at >= deletion.deletedAt);
+	if (entry) await ctx.db.delete(entry._id);
+	await refreshEventStats(ctx, eventId);
+}
+
+async function givePointForLeavingLate(
+	ctx: MutationCtx,
+	deletion: Deletion,
+	registration: Doc<"registrations">,
+	event: Doc<"events">,
+) {
+	const leftOnTheirOwn = deletion.actor === registration.userId;
+	const late = event.eventStart - deletion.deletedAt < DAY_MS;
+	if (!leftOnTheirOwn || !late || registration.status !== "registered") return;
+
+	const student = await studentForUser(ctx, registration.userId);
+	if (!student) return;
+	await givePoints(ctx, {
+		studentId: student._id,
+		severity: 1,
+		reason: `Avregistrering fra arrangementet ${event.title} mindre enn 24 timer før start.`,
+	});
+}
+
+async function passSeatOn(ctx: MutationCtx, deletion: Deletion) {
+	const [registration] = await deletedRows(ctx, deletion, "registrations");
+	if (!registration || registration.status === "waitlist") return;
+	const event = await ctx.db.get(registration.eventId);
+	if (!event) return;
+	await fillOpenSeats(ctx, event);
+	await givePointForLeavingLate(ctx, deletion, registration, event);
+}
+
+export const registrationRules: KindRules = {
+	requireRightToUndo: requireOwnerOrOrganizer,
+	requireRestorable: requireSeatToReturnTo,
+	afterRestore: forgetUnregistration,
+	consequences: passSeatOn,
+};

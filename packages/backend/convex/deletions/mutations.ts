@@ -3,19 +3,21 @@ import type { Doc } from "../_generated/dataModel";
 import { internalMutation, type MutationCtx, mutation } from "../functions";
 import { unfilteredWriter } from "./database";
 import { DELETION_RULES } from "./registry";
+import { ERASED } from "./rules";
 
 async function restoreDeletion(ctx: MutationCtx, deletion: Doc<"deletions">): Promise<void> {
 	const rules = DELETION_RULES[deletion.kind];
 	const db = unfilteredWriter(ctx);
 	const ids = deletion.rows.map(({ table, id }) => db.normalizeId(table, id));
 	const rows = await Promise.all(ids.map((id) => id && db.get(id)));
-	if (rows.includes(null)) {
-		throw new ConvexError("Dataene er slettet for godt og kan ikke gjenopprettes.");
+	const erased = deletion.rows.filter((_, index) => rows[index] === null);
+	if (erased.some(({ table }) => !rules.restorableWithout?.includes(table))) {
+		throw new ConvexError(ERASED);
 	}
 	await rules.requireRestorable?.(ctx, deletion);
 
 	const restoredFields = rules.restoredFields ?? { deletedAt: undefined };
-	await Promise.all(ids.map((id) => id && db.patch(id, restoredFields)));
+	await Promise.all(rows.map((row) => row && db.patch(row._id, restoredFields)));
 	await ctx.db.patch(deletion._id, { undoneAt: Date.now() });
 	if (deletion.consequencesJob) await ctx.scheduler.cancel(deletion.consequencesJob);
 	await rules.afterRestore?.(ctx, deletion);
