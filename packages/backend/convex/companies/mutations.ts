@@ -1,4 +1,3 @@
-import { BIFROST_LOCAL_URL, BIFROST_URL } from "@workspace/shared/constants";
 import { sponsorStartSchema } from "@workspace/shared/organization/sponsor-start";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import { osloDateTimeToEpoch } from "@workspace/shared/time";
@@ -8,7 +7,7 @@ import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { internalMutation, type MutationCtx, mutation } from "../_generated/server";
 import { adminRoles, requireRole } from "../auth/accessRights";
-import { isLocalDevelopment } from "../auth/local";
+import { bifrostOrigin } from "../lib/origins";
 import schema from "../schema";
 import { syncEventInvoice } from "../semesterPlanning/events";
 import { findApplicationForEvent } from "../semesterPlanning/planEvents/helper";
@@ -224,7 +223,7 @@ export const updateMainSponsor = mutation({
 		await ctx.db.patch(id, { mainSponsor: true, sponsorPeriods });
 		if (previousMainSponsor) await syncSponsorInvoices(ctx, previousMainSponsor._id, now);
 		await syncSponsorInvoices(ctx, id, from);
-		const origin = isLocalDevelopment() ? BIFROST_LOCAL_URL : BIFROST_URL;
+		const origin = bifrostOrigin();
 		const name = company.name
 			.replaceAll("&", "&amp;")
 			.replaceAll("<", "&lt;")

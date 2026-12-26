@@ -5,11 +5,11 @@ import AvailableSeatEmail from "@workspace/emails/available-seat-email";
 import FreeForAllEmail from "@workspace/emails/free-for-all-email";
 import LockedOutEmail from "@workspace/emails/locked-out-email";
 import PointsEmail from "@workspace/emails/point-email";
-import { MIDGARD_URL } from "@workspace/shared/constants";
 import { EVENT_CONTACT_EMAIL, INFO_EMAIL, POINTS_EMAIL } from "@workspace/shared/constants/contact";
 import { v } from "convex/values";
 import { internalAction } from "./_generated/server";
 import { isLocalDevelopment } from "./auth/local";
+import { midgardOrigin } from "./lib/origins";
 import { transactionalEmail } from "./lib/transactionalEmail";
 
 /**
@@ -95,7 +95,7 @@ export const sendAvailableSeatEmail = internalAction({
 	handler: async (ctx, { participantEmail, eventId, eventTitle, registrationId }) => {
 		if (isLocalDevelopment()) return;
 
-		const url = `${MIDGARD_URL}/events/${eventId}/registration/${registrationId}`;
+		const url = `${midgardOrigin()}/events/${eventId}/registration/${registrationId}`;
 
 		const html = await pretty(
 			await render(
@@ -136,7 +136,7 @@ export const sendFreeForAll = internalAction({
 	handler: async (ctx, { participantEmail, eventId, eventTitle, availableSeats }) => {
 		if (isLocalDevelopment()) return;
 
-		const url = `${MIDGARD_URL}/events/${eventId}`;
+		const url = `${midgardOrigin()}/events/${eventId}`;
 
 		const html = await pretty(
 			await render(

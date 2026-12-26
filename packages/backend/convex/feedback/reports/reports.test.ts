@@ -551,6 +551,7 @@ describe("report boundary cases", () => {
 	});
 	it("links completed reports to the hosted Bifrost when not running locally", async () => {
 		vi.stubEnv("APP_ENV", "test");
+		vi.stubEnv("CONVEX_CLOUD_URL", "https://example.convex.cloud");
 		const f = await fixture(1);
 		await f.prepare();
 		const scheduled = await f.t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
