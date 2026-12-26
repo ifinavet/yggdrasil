@@ -1,7 +1,7 @@
 import { globSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, relative } from "node:path";
-import { blend, type Color, parse, wcagContrast } from "culori";
+import { blend, type Color, differenceEuclidean, interpolate, parse, wcagContrast } from "culori";
 import { describe, expect, it } from "vitest";
 import { parseAst } from "vitest/node";
 import {
@@ -10,16 +10,22 @@ import {
 	INSIGHT_NEUTRAL_COLOR,
 	PRIMARY_SERIES_COLOR,
 	PRODUCT_COLORS,
+	RATING_SHADES,
 } from "@/components/common/chart-colors";
 
 const MIN_TEXT = 4.5;
 const MIN_GRAPHIC = 3;
+const MIN_SERIES_DISTANCE = 0.15;
+const RUNTIME_COLOR = "(--color-bg)";
+const NOT_COLOR = /^(?:[\d.]|repeating-linear-gradient)/;
+const UTILITY = /^((?:\S+:)*)(!?)(bg|text)-([a-z][\w-]*|\[[^\]]+\]|\(--[\w-]+\))(?:\/(\d+))?(!?)$/;
 const MODES = ["light", "dark"] as const;
 const PAGE_SURFACES = ["background", "card", "popover"] as const;
 
 type Mode = (typeof MODES)[number];
 type Node = { type: string; [key: string]: unknown };
-type Surface = { bg?: Color; text?: Color };
+type Utility = "bg" | "text";
+type Surface = Partial<Record<Utility, Color>>;
 type ClassList = { classes: string; holdsText: boolean };
 
 const root = join(import.meta.dirname, "../../../..");
@@ -42,6 +48,14 @@ function withoutDarkRules(css: string) {
 const variables = { light: readVariables("light"), dark: readVariables("dark") };
 
 function resolveColor(value: string | undefined, mode: Mode): Color | undefined {
+	const mix = value?.match(/^color-mix\(in (oklab|oklch), ?(.+) (\d+)%, ?(.+)\)$/);
+	if (mix) {
+		const [, space, name, percent, base] = mix;
+		const color = resolveColor(name, mode) as Color;
+		const share = Number(percent) / 100;
+		if (base === "transparent") return { ...color, alpha: share };
+		return interpolate([resolveColor(base, mode) as Color, color], space as "oklab")(share);
+	}
 	const reference = value?.match(/^var\((--[\w-]+)\)$/)?.[1];
 	if (!reference) return parse(value ?? "");
 	const target = variables[mode].get(reference);
@@ -49,7 +63,14 @@ function resolveColor(value: string | undefined, mode: Mode): Color | undefined 
 	return resolveColor(target, mode);
 }
 
-function utilityColor(utility: "bg" | "text", name: string, mode: Mode) {
+function utilityColor(utility: Utility, name: string, mode: Mode) {
+	if (name === RUNTIME_COLOR) return;
+	const arbitrary = name.match(/^[[(](?:color:)?(.+)[\])]$/)?.[1]?.replaceAll("_", " ");
+	if (arbitrary) {
+		const color = resolveColor(arbitrary.replace(/^--[\w-]+$/, "var($&)"), mode);
+		if (!color && !NOT_COLOR.test(arbitrary)) throw new Error(`Unknown color ${arbitrary}`);
+		return color;
+	}
 	const theme = variables[mode];
 	const themed = utility === "text" ? theme.get(`--text-color-${name}`) : undefined;
 	return resolveColor(themed ?? theme.get(`--color-${name}`), mode);
@@ -61,27 +82,30 @@ function tokenColor(name: string, mode: Mode) {
 	return color;
 }
 
-function readUtilities(classes: string, mode: Mode) {
-	const plain = new Map<string, Surface>([["", {}]]);
-	const dark = new Map<string, Surface>([["", {}]]);
-	for (const entry of classes.split(/\s+/)) {
-		const match = entry.match(/^((?:\S+:)*)(bg|text)-([a-z][\w-]*)(?:\/(\d+))?$/);
-		if (!match) continue;
-		const [, variants = "", utility, name = "", opacity = "100"] = match;
-		const color = utilityColor(utility as keyof Surface, name, mode);
-		if (!color) continue;
-		const states = variants.includes("dark:") ? dark : plain;
+function readUtilities(classes: string, mode: Mode): Surface[] {
+	const declarations = classes.split(/\s+/).flatMap((entry) => {
+		const match = entry.match(UTILITY);
+		if (!match) return [];
+		const [, variants = "", before, utility, name = "", opacity = "100", after] = match;
+		const isDark = variants.includes("dark:");
+		if (isDark && mode === "light") return [];
+		const color = utilityColor(utility as Utility, name, mode);
+		if (!color) return [];
 		const state = variants.replace("dark:", "");
 		const alpha = (color.alpha ?? 1) * (Number(opacity) / 100);
-		states.set(state, { ...states.get(state), [utility as keyof Surface]: { ...color, alpha } });
-	}
-	const overrides = mode === "dark" ? dark : new Map<string, Surface>();
-	return [...new Set([...plain.keys(), ...overrides.keys()])].map((state) => ({
-		...plain.get(""),
-		...plain.get(state),
-		...overrides.get(""),
-		...overrides.get(state),
-	}));
+		const priority =
+			Number(Boolean(before || after)) * 4 + Number(isDark) * 2 + Number(state !== "");
+		return [{ state, priority, surface: { [utility as Utility]: { ...color, alpha } } }];
+	});
+	const ordered = declarations.toSorted((a, b) => a.priority - b.priority);
+	return [...new Set(["", ...declarations.map(({ state }) => state)])].map((active) =>
+		Object.assign(
+			{},
+			...ordered
+				.filter(({ state }) => state === "" || state === active)
+				.map(({ surface }) => surface),
+		),
+	);
 }
 
 function lowestContrast({ classes, holdsText }: ClassList, mode: Mode) {
@@ -149,6 +173,20 @@ describe("class lists", () => {
 		["bg-card hover:bg-primary", false],
 		["bg-primary text-white hover:bg-white dark:bg-black", false],
 		["text-primary/20", false],
+		["bg-background text-background", false],
+		["bg-background text-background!", false],
+		["bg-background !text-background", false],
+		["bg-background text-background! dark:text-foreground", false],
+		["bg-background text-foreground! text-background", true],
+		["bg-background text-[color:var(--background)]", false],
+		["bg-background text-[var(--background)]", false],
+		["bg-background text-(--background)", false],
+		["bg-background text-[color:var(--foreground)]", true],
+		["bg-[oklch(1_0_0)] text-white", false],
+		["bg-background text-[11.5px]", true],
+		["text-[color-mix(in_oklab,var(--foreground)_80%,var(--background))]", true],
+		["text-[color-mix(in_oklab,var(--foreground)_20%,var(--background))]", false],
+		["text-[color-mix(in_oklch,var(--foreground)_20%,transparent)]", false],
 	])("%s", (classes, readable) => {
 		const ratios = MODES.map((mode) => lowestContrast({ classes, holdsText: true }, mode));
 		expect(Math.min(...ratios) >= MIN_TEXT).toBe(readable);
@@ -162,11 +200,21 @@ describe("chart colors", () => {
 		INSIGHT_LIGHT_COLOR,
 		INSIGHT_NEUTRAL_COLOR,
 		...PRODUCT_COLORS,
+		...RATING_SHADES,
 		...[1, 2, 3, 4, 5].map((index) => `var(--chart-${index})`),
 		"var(--series-jobs)",
 	];
 	it.each([...new Set(colors)])("%s stands out from a dark card", (value) => {
 		const color = resolveColor(value, "dark");
 		expect(color && wcagContrast(color, tokenColor("card", "dark"))).toBeGreaterThan(MIN_GRAPHIC);
+	});
+
+	it.each(MODES)("product series differ in %s mode", (mode) => {
+		const distance = differenceEuclidean("oklab");
+		const series = PRODUCT_COLORS.slice(0, 6).map((value) => resolveColor(value, mode) as Color);
+		const distances = series.flatMap((color, index) =>
+			series.slice(index + 1).map((other) => distance(color, other)),
+		);
+		expect(Math.min(...distances)).toBeGreaterThan(MIN_SERIES_DISTANCE);
 	});
 });

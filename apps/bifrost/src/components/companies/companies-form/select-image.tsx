@@ -99,7 +99,7 @@ export default function SelectImage({ field }: Readonly<{ field: ImageField }>) 
 										key={image._id}
 										type="button"
 										onClick={() => selectImage(image._id, image.name)}
-										className={`m-auto flex h-24 w-24 flex-col justify-center hover:cursor-pointer ${image._id === selectedImageId ? "rounded-md outline-2 outline-ring" : ""}`}
+										className={`m-auto flex h-24 w-24 flex-col justify-center hover:cursor-pointer ${image._id === selectedImageId ? "rounded-md outline-2 outline-primary" : ""}`}
 									>
 										{image.imageUrl && (
 											<Image

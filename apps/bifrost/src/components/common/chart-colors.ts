@@ -8,11 +8,15 @@ export function tinted(color: string, share: number) {
 	return `color-mix(in oklch, ${color} ${Math.round(share)}%, transparent)`;
 }
 
+export const RATING_SHADES = [55, 70, 80, 90, 100].map(
+	(share) => `color-mix(in oklch, ${PRIMARY_SERIES_COLOR} ${share}%, var(--card))`,
+);
+
 export const PRODUCT_COLORS = [
 	PRIMARY_SERIES_COLOR,
 	"oklch(0.6 0.17 45)",
 	"oklch(0.6 0.118 184.7)",
-	"var(--series-external)",
+	"oklch(0.58 0.2 298)",
 	"oklch(0.75 0.14 85)",
 	"oklch(0.58 0.16 350)",
 	"oklch(0.62 0.13 140)",

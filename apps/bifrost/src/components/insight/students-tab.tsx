@@ -12,7 +12,11 @@ import {
 import { formatCount } from "@workspace/shared/products";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import type { FunctionReturnType } from "convex/server";
-import { INSIGHT_LIGHT_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
+import {
+	INSIGHT_LIGHT_COLOR,
+	PRIMARY_SERIES_COLOR,
+	RATING_SHADES,
+} from "@/components/common/chart-colors";
 import { type Breakdown, Breakdowns, RowShell, Rows, Track } from "./bars";
 import { FilterSelect } from "./filter-select";
 import {
@@ -33,10 +37,6 @@ import { TrendPanel, TrendSvg, TrendTable, trendLegend } from "./trend-chart";
 type StudentData = FunctionReturnType<typeof api.engagement.insight.students>;
 type FeedbackEntry = StudentData["feedback"][number];
 
-const DIST_SHADES = [20, 40, 55, 80, 100].map(
-	(share) => `color-mix(in oklch, ${PRIMARY_SERIES_COLOR} ${share}%, var(--card))`,
-);
-
 function RatingDistribution({ ratings }: Readonly<{ ratings: readonly number[] }>) {
 	const total = ratings.reduce((sum, count) => sum + count, 0);
 	if (total === 0) return null;
@@ -44,12 +44,12 @@ function RatingDistribution({ ratings }: Readonly<{ ratings: readonly number[] }
 		<div className="pb-3">
 			<div className="mx-4 flex h-5.5 gap-0.5 overflow-hidden rounded-[3px]">
 				{ratings.map((count, index) => (
-					<RatingSegment key={DIST_SHADES[index]} count={count} total={total} index={index} />
+					<RatingSegment key={RATING_SHADES[index]} count={count} total={total} index={index} />
 				))}
 			</div>
 			<div className="mx-4 mt-1 flex gap-0.5 text-[11.5px] text-muted-foreground">
 				{ratings.map((count, index) => (
-					<span key={DIST_SHADES[index]} className="text-center" style={{ flex: count }}>
+					<span key={RATING_SHADES[index]} className="text-center" style={{ flex: count }}>
 						{count / total > 0.05 ? index + 1 : ""}
 					</span>
 				))}
@@ -69,8 +69,8 @@ function RatingSegment({
 			className="flex items-center justify-center text-[11.5px] not-italic outline-none hover:brightness-110 focus:brightness-110"
 			style={{
 				flex: count,
-				background: DIST_SHADES[index],
-				color: index < 3 ? "var(--foreground)" : "var(--card)",
+				background: RATING_SHADES[index],
+				color: index === 0 ? "var(--foreground)" : "var(--card)",
 			}}
 			{...tip(
 				<div>
@@ -637,7 +637,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 				title: "Hvor fornøyde er studentene, fra 1 til 5?",
 				legend: [
 					...trendLegend(satisfaction, { season }),
-					...DIST_SHADES.map((color, index) => ({
+					...RATING_SHADES.map((color, index) => ({
 						name: `Svar ${index + 1}`,
 						color,
 					})),
