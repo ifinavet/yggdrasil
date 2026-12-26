@@ -1,6 +1,7 @@
 import { getAuthToken } from "@workspace/auth";
 import { api } from "@workspace/backend/convex/api";
-import { BIFROST_URL } from "@workspace/shared/constants";
+import { BIFROST_LOCAL_URL, BIFROST_URL } from "@workspace/shared/constants";
+import { isLocalConvexUrl } from "@workspace/shared/local";
 import { Button } from "@workspace/ui/components/button";
 import ResponsiveCenterContainer from "@workspace/ui/components/responsive-center-container";
 import { SafeHtml } from "@workspace/ui/components/safe-html";
@@ -14,9 +15,13 @@ import LargeUserCard from "@/components/cards/large-user";
 import { JsonLd } from "@/components/common/json-ld";
 import { EventMetadata } from "@/components/events/event-metadata";
 import TwoColumnsLoading from "@/components/loaders/two-columns-loading";
-import { notFoundOnConvexError } from "@/lib/notFoundOnConvexError";
+import { notFoundOnConvexError } from "@/lib/not-found-on-convex-error";
 import { eventPath } from "@/lib/sitemap";
 import { eventJsonLd } from "@/lib/structured-data";
+
+const bifrostOrigin = isLocalConvexUrl(process.env.NEXT_PUBLIC_CONVEX_URL)
+	? BIFROST_LOCAL_URL
+	: BIFROST_URL;
 
 const loadAuthToken = cache(getAuthToken);
 
@@ -191,7 +196,7 @@ async function Event({ params }: Props) {
 							asChild
 						>
 							<a
-								href={`${BIFROST_URL}/events/${event.slug ?? event._id}/registrations`}
+								href={`${bifrostOrigin}/events/${event.slug ?? event._id}/registrations`}
 								rel="nofollow noopener noreferrer external"
 								target="_blank"
 							>

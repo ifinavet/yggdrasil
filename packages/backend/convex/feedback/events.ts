@@ -8,7 +8,7 @@ import {
 	latestCampaign,
 	syncFeedbackCampaign,
 } from "./delivery/campaigns";
-import { getFeedbackFormOrThrow, getLatestPublishedVersion } from "./forms/helpers";
+import { getDefaultForm, getFeedbackFormOrThrow, getLatestPublishedVersion } from "./forms/helpers";
 
 export const getEventFeedbackSettings = query({
 	args: { eventId: v.id("events") },
@@ -96,10 +96,7 @@ async function assertSelectableForm(
 		return;
 	}
 	if (!enabled) return;
-	const defaultForm = await ctx.db
-		.query("feedbackForms")
-		.withIndex("by_isDefault", (index) => index.eq("isDefault", true))
-		.unique();
+	const defaultForm = await getDefaultForm(ctx);
 	if (!defaultForm || !(await getLatestPublishedVersion(ctx, defaultForm._id)))
 		throw new ConvexError("Publiser og velg et standardskjema før tilbakemeldinger slås på.");
 }

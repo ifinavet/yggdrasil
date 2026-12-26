@@ -11,6 +11,7 @@ import {
 } from "../_generated/server";
 import { dueBoardReminder } from "../admissions/rules";
 import { stalePlanningNotice } from "../events/planning/lifecycle";
+import { slackRetryDelayMs } from "../lib/slackRetry";
 import { slackConfig } from "./config";
 import { slackClient } from "./slack";
 
@@ -137,8 +138,7 @@ export const complete = internalMutation({
 			...(error !== undefined
 				? {
 						lastError: error,
-						nextAttemptAt:
-							Date.now() + Math.min(15 * MINUTE_MS, 2 ** Math.min(item.attempts, 4) * MINUTE_MS),
+						nextAttemptAt: Date.now() + slackRetryDelayMs(item.attempts),
 					}
 				: { status: "sent" as const, sentAt: Date.now(), lastError: undefined }),
 		});

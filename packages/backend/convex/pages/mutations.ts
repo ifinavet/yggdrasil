@@ -2,6 +2,15 @@ import { v } from "convex/values";
 import { mutation } from "../_generated/server";
 import { editorRoles, requireRole } from "../auth/accessRights";
 
+function externalPageIdentifier(title: string) {
+	return title
+		.toLowerCase()
+		.replaceAll("æ", "ae")
+		.replaceAll("ø", "o")
+		.replaceAll("å", "a")
+		.replaceAll(/\s+/g, "-");
+}
+
 export const createResource = mutation({
 	args: {
 		title: v.string(),
@@ -64,25 +73,9 @@ export const updateExternalPage = mutation({
 	handler: async (ctx, { id, title, content, published }) => {
 		await requireRole(ctx, editorRoles);
 
-		const identifier = title
-			.toLowerCase()
-			.replaceAll(/[æøå]/g, (match) => {
-				switch (match) {
-					case "æ":
-						return "ae";
-					case "ø":
-						return "o";
-					case "å":
-						return "a";
-					default:
-						return match;
-				}
-			})
-			.replaceAll(/\s+/g, "-");
-
 		await ctx.db.patch(id, {
 			title,
-			identifier,
+			identifier: externalPageIdentifier(title),
 			content,
 			published,
 			updatedAt: Date.now(),
@@ -99,24 +92,8 @@ export const createExternalPage = mutation({
 	handler: async (ctx, { title, content, published }) => {
 		await requireRole(ctx, editorRoles);
 
-		const identifier = title
-			.toLowerCase()
-			.replaceAll(/[æøå]/g, (match) => {
-				switch (match) {
-					case "æ":
-						return "ae";
-					case "ø":
-						return "o";
-					case "å":
-						return "a";
-					default:
-						return match;
-				}
-			})
-			.replaceAll(/\s+/g, "-");
-
 		await ctx.db.insert("externalPages", {
-			identifier,
+			identifier: externalPageIdentifier(title),
 			title,
 			content,
 			published,

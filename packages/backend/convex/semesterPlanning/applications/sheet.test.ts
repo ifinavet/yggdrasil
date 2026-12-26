@@ -1,3 +1,4 @@
+import { BIFROST_LOCAL_URL } from "@workspace/shared/constants";
 import { exportPKCS8, generateKeyPair } from "jose";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { insertApplication, insertSemester, setup, type TestBackend } from "../../../test/fixtures";
@@ -101,6 +102,19 @@ describe("applicationSheetRow", () => {
 			Annet: '=HYPERLINK("x")',
 			Bifrost: `https://bifrost.ifinavet.no/semesterplan/soknad/${applicationId}`,
 		});
+	});
+
+	it.each(["local", undefined])("links to local Bifrost when APP_ENV is %s", async (appEnv) => {
+		vi.stubEnv("APP_ENV", appEnv);
+		vi.stubEnv("CONVEX_CLOUD_URL", "http://127.0.0.1:3210");
+		const { t } = await setup();
+		const { applicationId } = await oneApplication(t);
+		const application = await t.run((ctx) => ctx.db.get(applicationId));
+		if (!application) throw new Error("Expected the application.");
+
+		const row = applicationSheetRow(application, "Ordinær bedpres");
+
+		expect(row.at(-1)).toBe(`${BIFROST_LOCAL_URL}/semesterplan/soknad/${applicationId}`);
 	});
 
 	it("shows a range of students and who buys the food", async () => {

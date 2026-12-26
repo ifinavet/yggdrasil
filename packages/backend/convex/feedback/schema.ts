@@ -101,17 +101,6 @@ export const feedbackSchema = {
 	})
 		.index("by_tokenHash", ["tokenHash"])
 		.index("by_inviteId", ["inviteId"]),
-	feedbackSummaries: defineTable({
-		campaignId: v.id("feedbackCampaigns"),
-		finalized: v.boolean(),
-		invited: v.number(),
-		responded: v.number(),
-		sent: v.number(),
-		delivered: v.number(),
-		bounced: v.number(),
-		complained: v.number(),
-		distributions: v.record(v.string(), v.record(v.string(), v.number())),
-	}).index("by_campaignId", ["campaignId"]),
 	feedbackDeliveries: defineTable({
 		campaignId: v.id("feedbackCampaigns"),
 		inviteId: v.id("feedbackInvites"),

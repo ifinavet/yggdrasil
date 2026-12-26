@@ -102,12 +102,6 @@ async function findCurveRow(ctx: QueryCtx, eventId: Id<"events">) {
 		.unique();
 }
 
-export async function loadCurve(ctx: QueryCtx, event: Doc<"events">) {
-	const stored = await findCurveRow(ctx, event._id);
-	if (stored && matchesEvent(stored, event)) return pastCurveFrom(stored);
-	return pastCurveFrom(await computeCurve(ctx, event));
-}
-
 // A pace query also reads the company baseline and the selected event's history.
 // Bound cold replays independently of the number of stored summaries; the backfill
 // supplies the remaining samples without making the first query exceed its budget.
@@ -153,7 +147,7 @@ export async function refreshEventCurve(ctx: MutationCtx, event: Doc<"events">, 
 	else if (!sameCurve(stored, computed)) await ctx.db.replace(stored._id, computed);
 }
 
-export async function dropEventCurve(ctx: MutationCtx, eventId: Id<"events">) {
+async function dropEventCurve(ctx: MutationCtx, eventId: Id<"events">) {
 	const stored = await findCurveRow(ctx, eventId);
 	if (stored) await ctx.db.delete(stored._id);
 }

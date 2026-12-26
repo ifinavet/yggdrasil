@@ -1,5 +1,6 @@
 import type { SendEmailOptions } from "@convex-dev/resend";
 import { HUGIN_URL } from "@workspace/shared/constants";
+import { defaultFeedbackFields } from "@workspace/shared/feedback";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
@@ -13,9 +14,8 @@ import {
 } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
-import { defaultFeedbackFields } from "../defaultFields";
+import { trackedEmail } from "../../lib/trackedEmail";
 import { syncFeedbackCampaign } from "../delivery/campaigns";
-import { feedbackResend } from "../delivery/messages";
 
 const sendForm = api.feedback.manualSend.send.send;
 const listRegistrants = api.feedback.manualSend.eligibility.listRegistrants;
@@ -75,7 +75,7 @@ async function fixture() {
 type Fixture = Awaited<ReturnType<typeof fixture>>;
 
 function spySentEmails() {
-	const sendEmail = vi.spyOn(feedbackResend, "sendEmail");
+	const sendEmail = vi.spyOn(trackedEmail, "sendEmail");
 	return () =>
 		sendEmail.mock.calls.map((call) => (call as unknown as [unknown, SendEmailOptions])[1]);
 }
@@ -104,7 +104,7 @@ async function listInvites(f: Fixture) {
 describe("manual feedback form send", () => {
 	beforeEach(() => {
 		vi.stubEnv("APP_ENV", "test");
-		feedbackResend.config.apiKey = "re_test";
+		trackedEmail.config.apiKey = "re_test";
 	});
 	afterEach(() => {
 		vi.unstubAllEnvs();
@@ -257,6 +257,16 @@ describe("manual feedback form send", () => {
 		expect(await f.t.run((ctx) => ctx.db.get(f.campaign._id))).toMatchObject({
 			status: "scheduled",
 		});
+	});
+
+	it("identifies the email by its invite, apart from the automatic rounds", async () => {
+		const f = await fixture();
+		const sentEmails = spySentEmails();
+
+		await f.client.action(sendForm, f.args);
+
+		const [invite] = await listInvites(f);
+		expect(sentEmails()[0]?.idempotencyKey).toBe(`feedback-manual:${invite?._id}`);
 	});
 
 	it("captures the email locally instead of sending it in local development", async () => {

@@ -1,4 +1,3 @@
-import { BIFROST_LOCAL_URL, BIFROST_URL } from "@workspace/shared/constants";
 import {
 	DATE_PATTERNS,
 	EVENT_PLANNING,
@@ -9,15 +8,15 @@ import {
 	REMINDER_DAYS,
 } from "@workspace/shared/time";
 import type { Doc } from "../../_generated/dataModel";
-import { isLocalDevelopment } from "../../auth/local";
+import { bifrostOrigin } from "../../lib/origins";
 import type { getOrganizers } from "../queries";
 import { REVIEWED_REMINDER_KIND } from "../reminders/schedule";
 
 export function escapeSlack(text: string) {
 	return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
-export function eventUrl(event: Doc<"events">) {
-	return `${isLocalDevelopment() ? BIFROST_LOCAL_URL : BIFROST_URL}/events/${event.slug ?? event._id}`;
+export function eventUrl(event: Pick<Doc<"events">, "_id" | "slug">) {
+	return `${bifrostOrigin()}/events/${event.slug ?? event._id}`;
 }
 const ACTION_NOTICES = [
 	"welcome:",
@@ -146,6 +145,13 @@ export function reportReadyText(totalResponses: number) {
 	return totalResponses > 0
 		? "Tilbakemeldingsrapporten er klar! 📊 Se gjennom svarene og godkjenn rapporten i Bifrost, så sender jeg den til bedriften."
 		: "Tilbakemeldingsperioden er ferdig. Ingen svarte denne gangen, så det er ingen rapport å sende til bedriften.";
+}
+export function feedbackReportReadyMessage(event: Pick<Doc<"events">, "_id" | "slug" | "title">) {
+	return [
+		"📊 *Feedbackrapporten er klar til gjennomgang*",
+		`*Arrangement:* ${escapeSlack(event.title)}`,
+		`<${eventUrl(event)}/report|Åpne rapporten>`,
+	].join("\n");
 }
 export function unsentReportText(
 	event: Doc<"events">,

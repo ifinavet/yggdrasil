@@ -14,6 +14,7 @@ import {
 	fakeDirectories,
 	spyOnWelcomeEmails,
 } from "../../test/iamFakes";
+import { insertInternalMember, memberAccountFor } from "../../test/iamMembers";
 import { api } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 
@@ -40,27 +41,9 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-async function internalMember(email: string) {
-	const user = await insertUser(t, email, { firstName: "Per", lastName: "Hansen" });
-	const internalId = await t.run(async (ctx) => {
-		await ctx.db.insert("accessRights", { userId: user._id, role: "internal" });
-		return ctx.db.insert("internals", { userId: user._id, group: "Bedrift", position: "Intern" });
-	});
-	return { user, internalId };
-}
-
 async function addUioEmail(internalId: Id<"internals">, uioEmail: string) {
 	await asUser(t, admin).mutation(api.iam.mutations.addUioEmail, { internalId, uioEmail });
 	await t.finishAllScheduledFunctions(vi.runAllTimers);
-}
-
-function getAccount(userId: Id<"users">) {
-	return t.run((ctx) =>
-		ctx.db
-			.query("memberAccounts")
-			.withIndex("by_userId", (q) => q.eq("userId", userId))
-			.first(),
-	);
 }
 
 function formerAccount(fields: { workspaceEmail: string }) {
@@ -86,12 +69,12 @@ function hasInternalAccess(user: TestUser) {
 
 describe("adding a UiO address to an existing internal member", () => {
 	it("links the address to their ifinavet user without touching Google", async () => {
-		const { user, internalId } = await internalMember("per.hansen@ifinavet.no");
+		const { user, internalId } = await insertInternalMember(t, "per.hansen@ifinavet.no");
 		directories.slackUsers.push({ id: "U1", email: "per.hansen@ifinavet.no", name: "Per Hansen" });
 
 		await addUioEmail(internalId, " PerHa@UiO.no ");
 
-		expect(await getAccount(user._id)).toMatchObject({
+		expect(await memberAccountFor(t, user._id)).toMatchObject({
 			workspaceEmail: "per.hansen@ifinavet.no",
 			uioEmail: "perha@uio.no",
 			stage: "active",
@@ -104,16 +87,16 @@ describe("adding a UiO address to an existing internal member", () => {
 	});
 
 	it("does not link a Slack member who only has the UiO address", async () => {
-		const { user, internalId } = await internalMember("per.hansen@ifinavet.no");
+		const { user, internalId } = await insertInternalMember(t, "per.hansen@ifinavet.no");
 		directories.slackUsers.push({ id: "U9", email: "perha@uio.no", name: "Per Hansen" });
 
 		await addUioEmail(internalId, "perha@uio.no");
 
-		expect((await getAccount(user._id))?.slackUserId).toBeUndefined();
+		expect((await memberAccountFor(t, user._id))?.slackUserId).toBeUndefined();
 	});
 
 	it("gives their UiO login the same access, and removing the member takes it from both", async () => {
-		const { user, internalId } = await internalMember("per.hansen@ifinavet.no");
+		const { user, internalId } = await insertInternalMember(t, "per.hansen@ifinavet.no");
 		const uioLogin = await insertUser(t, "perha@uio.no");
 
 		await addUioEmail(internalId, "perha@uio.no");
@@ -129,31 +112,31 @@ describe("adding a UiO address to an existing internal member", () => {
 	});
 
 	it("updates the address on an account Bifrost already made", async () => {
-		const { user, internalId } = await internalMember("per.hansen@ifinavet.no");
+		const { user, internalId } = await insertInternalMember(t, "per.hansen@ifinavet.no");
 		await addUioEmail(internalId, "perha@uio.no");
 
 		await addUioEmail(internalId, "perhan@uio.no");
 
 		const accounts = await t.run((ctx) => ctx.db.query("memberAccounts").collect());
 		expect(accounts).toHaveLength(1);
-		expect(await getAccount(user._id)).toMatchObject({ uioEmail: "perhan@uio.no" });
+		expect(await memberAccountFor(t, user._id)).toMatchObject({ uioEmail: "perhan@uio.no" });
 	});
 
 	it("marks Google as not applicable for members whose address is outside the domain", async () => {
-		const { user, internalId } = await internalMember("per@gmail.com");
+		const { user, internalId } = await insertInternalMember(t, "per@gmail.com");
 
 		await addUioEmail(internalId, "perha@uio.no");
 
-		expect(await getAccount(user._id)).toMatchObject({ google: "not_applicable" });
+		expect(await memberAccountFor(t, user._id)).toMatchObject({ google: "not_applicable" });
 	});
 
 	it("leaves a former account with the same UiO address intact and gives the member their own", async () => {
 		const formerId = await formerAccount({ workspaceEmail: "gammel@ifinavet.no" });
-		const { user, internalId } = await internalMember("per.hansen@ifinavet.no");
+		const { user, internalId } = await insertInternalMember(t, "per.hansen@ifinavet.no");
 
 		await addUioEmail(internalId, "perha@uio.no");
 
-		expect(await getAccount(user._id)).toMatchObject({
+		expect(await memberAccountFor(t, user._id)).toMatchObject({
 			workspaceEmail: "per.hansen@ifinavet.no",
 			uioEmail: "perha@uio.no",
 			stage: "active",
@@ -171,22 +154,25 @@ describe("adding a UiO address to an existing internal member", () => {
 
 	it("moves the address from a former account to a member who already has an account", async () => {
 		const formerId = await formerAccount({ workspaceEmail: "gammel@ifinavet.no" });
-		const { user, internalId } = await internalMember("per.hansen@ifinavet.no");
+		const { user, internalId } = await insertInternalMember(t, "per.hansen@ifinavet.no");
 		await addUioEmail(internalId, "perhan@uio.no");
 
 		await addUioEmail(internalId, "perha@uio.no");
 
-		expect(await getAccount(user._id)).toMatchObject({ uioEmail: "perha@uio.no", stage: "active" });
+		expect(await memberAccountFor(t, user._id)).toMatchObject({
+			uioEmail: "perha@uio.no",
+			stage: "active",
+		});
 		expect((await t.run((ctx) => ctx.db.get(formerId)))?.uioEmail).toBeUndefined();
 	});
 
 	it("reopens the member's own former account and keeps its Google and Slack ids", async () => {
 		const formerId = await formerAccount({ workspaceEmail: "per.hansen@ifinavet.no" });
-		const { user, internalId } = await internalMember("per.hansen@ifinavet.no");
+		const { user, internalId } = await insertInternalMember(t, "per.hansen@ifinavet.no");
 
 		await addUioEmail(internalId, "perha@uio.no");
 
-		expect(await getAccount(user._id)).toMatchObject({
+		expect(await memberAccountFor(t, user._id)).toMatchObject({
 			_id: formerId,
 			stage: "active",
 			googleUserId: "G-OLD",
@@ -195,7 +181,7 @@ describe("adding a UiO address to an existing internal member", () => {
 	});
 
 	it("refuses an address that is not a UiO address", async () => {
-		const { internalId } = await internalMember("per.hansen@ifinavet.no");
+		const { internalId } = await insertInternalMember(t, "per.hansen@ifinavet.no");
 
 		expect(
 			await refusalMessageFrom(
@@ -208,8 +194,8 @@ describe("adding a UiO address to an existing internal member", () => {
 	});
 
 	it("refuses an address that belongs to another member", async () => {
-		const { internalId } = await internalMember("per.hansen@ifinavet.no");
-		const other = await internalMember("kari@ifinavet.no");
+		const { internalId } = await insertInternalMember(t, "per.hansen@ifinavet.no");
+		const other = await insertInternalMember(t, "kari@ifinavet.no");
 		await addUioEmail(other.internalId, "perha@uio.no");
 
 		expect(
@@ -223,8 +209,8 @@ describe("adding a UiO address to an existing internal member", () => {
 	});
 
 	it("refuses when the UiO login is already a separate internal member", async () => {
-		const { internalId } = await internalMember("per.hansen@ifinavet.no");
-		await internalMember("perha@uio.no");
+		const { internalId } = await insertInternalMember(t, "per.hansen@ifinavet.no");
+		await insertInternalMember(t, "perha@uio.no");
 
 		expect(
 			await refusalMessageFrom(
@@ -257,7 +243,7 @@ describe("adding a UiO address to an existing internal member", () => {
 	});
 
 	it("refuses members without an admin role", async () => {
-		const { user, internalId } = await internalMember("per.hansen@ifinavet.no");
+		const { user, internalId } = await insertInternalMember(t, "per.hansen@ifinavet.no");
 
 		await expect(
 			asUser(t, user).mutation(api.iam.mutations.addUioEmail, {
@@ -292,7 +278,7 @@ describe("searching for UiO users", () => {
 	});
 
 	it("refuses members without an admin role", async () => {
-		const { user } = await internalMember("per.hansen@ifinavet.no");
+		const { user } = await insertInternalMember(t, "per.hansen@ifinavet.no");
 
 		await expect(search("per", user)).rejects.toThrow();
 	});

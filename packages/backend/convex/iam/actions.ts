@@ -1,14 +1,14 @@
 "use node";
 
-import { Resend } from "@convex-dev/resend";
 import { pretty, render } from "@react-email/render";
 import WorkspaceWelcomeEmail from "@workspace/emails/workspace-welcome-email";
 import { INFO_EMAIL } from "@workspace/shared/constants/contact";
 import { normalizeEmail } from "@workspace/shared/iam";
 import { v } from "convex/values";
-import { components, internal } from "../_generated/api";
+import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { type ActionCtx, internalAction } from "../_generated/server";
+import { transactionalEmail } from "../lib/transactionalEmail";
 import {
 	directoriesDisabled,
 	googleConfig,
@@ -28,8 +28,6 @@ function connectedGoogle(ctx: ActionCtx, config: Parameters<typeof googleClient>
 		ctx.runMutation(internal.iam.internal.recordGoogleConnection, { message, startedAt }),
 	);
 }
-
-export const iamResend: Resend = new Resend(components.resend, { testMode: false });
 
 const PASSWORD_ALPHABET = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const PASSWORD_LENGTH = 16;
@@ -96,7 +94,7 @@ async function sendWelcome(ctx: ActionCtx, account: Account, password?: string) 
 		console.log(`Local welcome email to ${account.uioEmail}, ${html.length} characters`);
 		return;
 	}
-	await iamResend.sendEmail(ctx, {
+	await transactionalEmail.sendEmail(ctx, {
 		from: `Navet <${INFO_EMAIL}>`,
 		replyTo: account.inviterEmail ? [account.inviterEmail] : undefined,
 		to: account.uioEmail,

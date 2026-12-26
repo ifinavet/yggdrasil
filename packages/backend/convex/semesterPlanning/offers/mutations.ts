@@ -11,12 +11,21 @@ import { requireSemester, termsLink } from "../semesters/helper";
 import {
 	findLatestOffer,
 	findOfferByToken,
+	findUnansweredOffer,
 	requestableDates,
 	requireAnswerableOffer,
 } from "./helper";
 
 const NEW_DATE_ALREADY_REQUESTED_MESSAGE =
 	"Dere har allerede bedt om en annen dato. Vi sender et nytt tilbud.";
+
+function trimCompanyComment(comment: string | undefined) {
+	const trimmed = comment?.trim();
+	if (trimmed && trimmed.length > MAX_OFFER_COMMENT_LENGTH) {
+		throw new ConvexError(`Kommentaren kan ha høyst ${MAX_OFFER_COMMENT_LENGTH} tegn.`);
+	}
+	return trimmed;
+}
 
 export const sendOffer = mutation({
 	args: { applicationId: v.id("companyApplications") },
@@ -102,10 +111,7 @@ export const requestNewDate = mutation({
 		if (wanted.length < 1 || wanted.length > MAX_REQUESTED_DATES) {
 			throw new ConvexError("Velg mellom én og ti datoer.");
 		}
-		const trimmed = comment?.trim();
-		if (trimmed && trimmed.length > MAX_OFFER_COMMENT_LENGTH) {
-			throw new ConvexError(`Kommentaren kan ha høyst ${MAX_OFFER_COMMENT_LENGTH} tegn.`);
-		}
+		const trimmed = trimCompanyComment(comment);
 
 		const open = new Set(await requestableDates(ctx, application));
 		if (!wanted.every((date) => open.has(date))) {
@@ -149,10 +155,7 @@ export const decline = mutation({
 			throw new ConvexError("Tilbudet gjelder ikke lenger.");
 		}
 
-		const trimmed = comment?.trim();
-		if (trimmed && trimmed.length > MAX_OFFER_COMMENT_LENGTH) {
-			throw new ConvexError(`Kommentaren kan ha høyst ${MAX_OFFER_COMMENT_LENGTH} tegn.`);
-		}
+		const trimmed = trimCompanyComment(comment);
 
 		await ctx.db.patch(offer._id, {
 			status: "declined",
@@ -179,9 +182,7 @@ export const confirmManually = mutation({
 		const trimmed = comment.trim();
 		if (!trimmed) throw new ConvexError("Skriv hvordan bedriften bekreftet.");
 
-		const latest = await findLatestOffer(ctx, applicationId);
-		const unanswered =
-			latest?.status === "pending" || latest?.status === "new_date_requested" ? latest : null;
+		const unanswered = await findUnansweredOffer(ctx, applicationId);
 
 		await transitionApplicationStatus(ctx, application, "confirmed", actor, {
 			...(unanswered ? { offerId: unanswered._id } : {}),
@@ -207,9 +208,7 @@ export const declineManually = mutation({
 		const trimmed = comment.trim();
 		if (!trimmed) throw new ConvexError("Skriv hvordan bedriften takket nei.");
 
-		const latest = await findLatestOffer(ctx, applicationId);
-		const unanswered =
-			latest?.status === "pending" || latest?.status === "new_date_requested" ? latest : null;
+		const unanswered = await findUnansweredOffer(ctx, applicationId);
 
 		await transitionApplicationStatus(ctx, application, "declined", actor, {
 			...(unanswered ? { offerId: unanswered._id } : {}),

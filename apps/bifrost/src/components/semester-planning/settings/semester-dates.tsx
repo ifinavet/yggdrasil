@@ -11,18 +11,19 @@ import { Input } from "@workspace/ui/components/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
 import { cn } from "@workspace/ui/lib/utils";
 import { useMutation } from "convex/react";
-import { differenceInCalendarMonths, format, parse } from "date-fns";
-import { nb } from "date-fns/locale";
+import { format } from "date-fns";
 import { createContext, useContext, useMemo, useState } from "react";
 import type { DayButtonProps, MonthProps } from "react-day-picker";
 import { toast } from "sonner";
 import { longDay, shortDay } from "../format";
+import {
+	CALENDAR_CELL,
+	semesterCalendarProps,
+	toCalendarDay,
+	toSemesterDay,
+} from "../semester-calendar";
 
 type SemesterDate = Doc<"semesterDates">;
-
-const ISO_DAY = "yyyy-MM-dd";
-
-const CELL = "grid h-9 w-full place-items-center rounded-md text-[13px] tabular-nums";
 
 const OPEN_DATE =
 	"border border-border bg-background font-semibold text-foreground hover:border-foreground/40 hover:bg-muted";
@@ -36,10 +37,6 @@ const SemesterDatesContext = createContext<{
 	openDate: string | null;
 	setOpenDate: (date: string | null) => void;
 }>({ byDate: new Map(), locked: true, openDate: null, setOpenDate: () => {} });
-
-function toDay(date: string): Date {
-	return parse(date, ISO_DAY, new Date());
-}
 
 export function SemesterDates({
 	dates,
@@ -56,41 +53,18 @@ export function SemesterDates({
 	const last = sorted.at(-1);
 	if (first === undefined || last === undefined) return null;
 
-	const firstDay = toDay(first);
 	return (
 		<SemesterDatesContext.Provider value={context}>
 			<Calendar
+				{...semesterCalendarProps(
+					first,
+					last,
+					"grid grid-cols-[repeat(auto-fill,minmax(15.5rem,1fr))] gap-4",
+				)}
 				mode="single"
-				selected={openDate ? toDay(openDate) : undefined}
-				onSelect={(day) => setOpenDate(day ? format(day, ISO_DAY) : null)}
-				month={firstDay}
-				numberOfMonths={differenceInCalendarMonths(toDay(last), firstDay) + 1}
-				hideNavigation
-				disableNavigation
-				showOutsideDays={false}
-				ISOWeek
-				locale={nb}
-				disabled={(day) => locked || !byDate.has(format(day, ISO_DAY))}
-				formatters={{
-					formatCaption: (month) => capitalize(format(month, "LLLL", { locale: nb })),
-					formatWeekdayName: (weekday) => format(weekday, "EEEEE", { locale: nb }),
-				}}
-				className="w-full bg-transparent p-0"
-				classNames={{
-					root: "w-full",
-					months: "grid grid-cols-[repeat(auto-fill,minmax(15.5rem,1fr))] gap-4",
-					month: "rounded-xl border bg-background/60 p-3 shadow-xs",
-					month_caption: "mb-2 border-b pb-2",
-					caption_label: "font-semibold text-sm",
-					month_grid: "w-full table-fixed border-separate border-spacing-0.5",
-					weekdays: "",
-					weekday: "pb-1 font-medium text-muted-foreground text-xs",
-					week: "",
-					day: "p-0",
-					today: "",
-					disabled: "",
-					outside: "",
-				}}
+				selected={openDate ? toCalendarDay(openDate) : undefined}
+				onSelect={(day) => setOpenDate(day ? toSemesterDay(day) : null)}
+				disabled={(day) => locked || !byDate.has(toSemesterDay(day))}
 				components={{ DayButton: DateButton, Month: MonthWithClosedDates }}
 			/>
 		</SemesterDatesContext.Provider>
@@ -140,7 +114,7 @@ function DateButton({
 	const semesterDate = byDate.get(day.isoDate);
 	if (!semesterDate) {
 		return (
-			<span aria-hidden className={cn(CELL, "text-muted-foreground/60")}>
+			<span aria-hidden className={cn(CALENDAR_CELL, "text-muted-foreground/60")}>
 				{day.date.getDate()}
 			</span>
 		);
@@ -212,7 +186,7 @@ function DateCell({
 					title={isClosed ? closedDateLabel(day.closedLabel ?? "") : undefined}
 					aria-label={`${fullDay}, ${state}`}
 					className={cn(
-						CELL,
+						CALENDAR_CELL,
 						"outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:hover:bg-transparent",
 						isClosed ? CLOSED_DATE : OPEN_DATE,
 						open && "ring-2 ring-foreground/70",

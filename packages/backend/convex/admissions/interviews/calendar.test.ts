@@ -7,28 +7,17 @@ import {
 	interviewForApplication,
 	periodFields,
 } from "../../../test/admissions-fixtures";
+import { calendarProvider, GOOGLE_CONFIG } from "../../../test/calendarProvider";
 import { asUser, grantRole, insertUser, setup } from "../../../test/fixtures";
 import { api } from "../../_generated/api";
 
 import * as config from "../../iam/config";
 import * as google from "../../iam/googleCalendar";
 
-const provider = {
-	listCalendars: vi.fn(),
-	freeBusy: vi.fn(),
-	listEvents: vi.fn(),
-	getEvent: vi.fn(),
-	upsertEvent: vi.fn(),
-	cancelEvent: vi.fn(),
-};
+const provider = calendarProvider();
 beforeEach(() => {
 	vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-10-05T08:00:00Z"));
-	vi.spyOn(config, "googleConfig").mockReturnValue({
-		serviceAccountEmail: "service@example.test",
-		privateKey: "test-key",
-		adminEmail: "admin@ifinavet.no",
-		domain: "ifinavet.no",
-	});
+	vi.spyOn(config, "googleConfig").mockReturnValue(GOOGLE_CONFIG);
 	const createClient = google.googleCalendarClient;
 	vi.spyOn(google, "googleCalendarClient").mockImplementation((...args) => {
 		createClient(...args);

@@ -28,6 +28,14 @@ export async function findLatestOffer(
 		.first();
 }
 
+export async function findUnansweredOffer(
+	ctx: QueryCtx | MutationCtx,
+	applicationId: Id<"companyApplications">,
+): Promise<Doc<"companyApplicationOffers"> | null> {
+	const latest = await findLatestOffer(ctx, applicationId);
+	return latest?.status === "pending" || latest?.status === "new_date_requested" ? latest : null;
+}
+
 export async function requireAnswerableOffer(
 	ctx: MutationCtx,
 	offer: Doc<"companyApplicationOffers"> | null,

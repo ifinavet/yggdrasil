@@ -64,6 +64,15 @@ export function latestOffer(offers: Doc<"companyApplicationOffers">[]) {
 	);
 }
 
+export function getRequestedDates(
+	application: Pick<Application, "status">,
+	offer: Pick<Doc<"companyApplicationOffers">, "status" | "requestedDates"> | null | undefined,
+): string[] {
+	const waiting =
+		application.status === "new_date_requested" && offer?.status === "new_date_requested";
+	return waiting ? (offer.requestedDates ?? []) : [];
+}
+
 export function lastChangeTo(
 	activity: Doc<"companyApplicationActivity">[],
 	status: Application["status"],

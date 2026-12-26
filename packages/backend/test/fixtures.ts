@@ -7,6 +7,7 @@ import resendTest from "@convex-dev/resend/test";
 import workflowTest from "@convex-dev/workflow/test";
 import workpoolTest from "@convex-dev/workpool/test";
 import type { FoodItem } from "@workspace/shared/events/food";
+import { DAY_MS, HOUR_MS } from "@workspace/shared/time";
 import type { WithoutSystemFields } from "convex/server";
 import { ConvexError } from "convex/values";
 import { convexTest } from "convex-test";
@@ -24,8 +25,8 @@ const convexModules = {
 	"../convex/emails.ts": () => import("./deliveredNothingEmails"),
 };
 
-export const HOUR_IN_MS = 60 * 60 * 1000;
-export const DAY_IN_MS = 24 * HOUR_IN_MS;
+export const HOUR_IN_MS = HOUR_MS;
+export const DAY_IN_MS = DAY_MS;
 
 export type TestBackend = ReturnType<typeof convexTest<(typeof schema)["tables"]>>;
 
@@ -239,6 +240,18 @@ export async function registrationsForEvent(
 		ctx.db
 			.query("registrations")
 			.withIndex("by_eventId", (q) => q.eq("eventId", eventId))
+			.collect(),
+	);
+}
+
+export async function registrationLogFor(
+	t: TestBackend,
+	eventId: Id<"events">,
+): Promise<Doc<"registrationLog">[]> {
+	return await t.run((ctx) =>
+		ctx.db
+			.query("registrationLog")
+			.withIndex("by_eventId_and_at", (q) => q.eq("eventId", eventId))
 			.collect(),
 	);
 }

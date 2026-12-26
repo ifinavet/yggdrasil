@@ -2,15 +2,15 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import type { OrganizerRole } from "@workspace/shared/constants";
-import { Button } from "@workspace/ui/components//button";
+import { ORGANIZER_ROLE_LABELS, type OrganizerRole } from "@workspace/shared/constants";
+import { Button } from "@workspace/ui/components/button";
 import {
 	Select,
 	SelectContent,
 	SelectItem,
 	SelectTrigger,
 	SelectValue,
-} from "@workspace/ui/components//select";
+} from "@workspace/ui/components/select";
 import { Trash2 } from "lucide-react";
 import type { DataTableFeatures } from "@/components/common/tables/data-table";
 
@@ -42,9 +42,11 @@ export const createColumns = (
 						<SelectValue placeholder="Ansvarlig type" />
 					</SelectTrigger>
 					<SelectContent>
-						<SelectItem value="medhjelper">Medhjelper</SelectItem>
-						<SelectItem value="hovedansvarlig">Hovedansvarlig</SelectItem>
-						<SelectItem value="organsvarlig">Org-ansvarlig</SelectItem>
+						{Object.entries(ORGANIZER_ROLE_LABELS).map(([role, label]) => (
+							<SelectItem key={role} value={role}>
+								{label}
+							</SelectItem>
+						))}
 					</SelectContent>
 				</Select>
 			);

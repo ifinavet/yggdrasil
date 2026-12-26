@@ -1,3 +1,4 @@
+import { HOUR_MS } from "@workspace/shared/time";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalMutation, type MutationCtx } from "../_generated/server";
 import type { AccessRole } from "../auth/accessRights";
@@ -6,7 +7,6 @@ import { runJob, STALLED_MESSAGE } from "./jobs";
 
 const SEED_PREFIX = "seed-iam-";
 const MAX_ROWS = 500;
-const HOUR_MS = 60 * 60 * 1000;
 
 type Person = Readonly<{ firstName: string; lastName: string; workspace: string; uio?: string }>;
 type Account = Partial<Doc<"memberAccounts">> & Pick<Doc<"memberAccounts">, "stage" | "google">;

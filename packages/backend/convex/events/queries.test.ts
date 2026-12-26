@@ -10,6 +10,7 @@ import {
 	type TestBackend,
 	type TestUser,
 } from "../../test/fixtures";
+import { eventProduct } from "../../test/products";
 import { api } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 
@@ -296,18 +297,7 @@ const INTERNAL_EVENT_FIELDS = [
 
 async function setupEventWithInternalFields() {
 	const { t, companyId } = await setup();
-	const productId = await t.run((ctx) =>
-		ctx.db.insert("products", {
-			name: "Ordinær bedriftspresentasjon",
-			shortDescription: "",
-			longDescription: "",
-			category: "event",
-			unitPriceOre: 3_000_000,
-			vatRate: 25,
-			sortOrder: 0,
-			active: true,
-		}),
-	);
+	const productId = await t.run((ctx) => ctx.db.insert("products", eventProduct));
 	const eventId = await insertEvent(t, companyId, {
 		eventStart: Date.now() + 60_000,
 		product: {

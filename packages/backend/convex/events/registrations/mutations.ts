@@ -1,4 +1,4 @@
-import { MIDGARD_URL, totalPoints } from "@workspace/shared/constants";
+import { totalPoints } from "@workspace/shared/constants";
 import { DAY_MS } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
@@ -10,7 +10,9 @@ import { markAttendance } from "../../engagement/attendance";
 import { logRegistrationChange, refreshTouched, type TouchedEvents } from "../../engagement/log";
 import { patchAttendanceStats } from "../../engagement/stats";
 import { inviteLateAttendee } from "../../feedback/delivery/campaigns";
+import { midgardOrigin } from "../../lib/origins";
 import { givePoints, reviseExpiredPoints, softDeletePoints } from "../../points/mutations";
+import { studentForUser } from "../../users/students/helper";
 import {
 	assertCanRegister,
 	countRegistrationsWithStatus,
@@ -96,7 +98,7 @@ async function sendRemovedPointEmail(
 			subject: `Prikken for ${eventTitle} er fjernet`,
 			text: [
 				`Halla ${participant.firstName.trim()}, du fikk en e-post av oss om at du har fått prikk for ${eventTitle}, men denne prikken har blitt fjernet fordi vi korrigerte oppmøtet ditt, beklager bryet. :)`,
-				`Du kan alltid se prikkene dine under profilen din på ${MIDGARD_URL}/profile.`,
+				`Du kan alltid se prikkene dine under profilen din på ${midgardOrigin()}/profile.`,
 				`Med vennlig hilsen\n${signature || "Navet"}`,
 			].join("\n\n"),
 		});
@@ -137,10 +139,7 @@ export const updateAttendance = mutation({
 		const participant = await ctx.db.get(registration.userId);
 		if (!participant || participant.deleted) return;
 
-		const student = await ctx.db
-			.query("students")
-			.withIndex("by_userId", (q) => q.eq("userId", registration.userId))
-			.first();
+		const student = await studentForUser(ctx, registration.userId);
 
 		if (!student) {
 			throw new ConvexError(
@@ -314,10 +313,7 @@ export const unregister = mutation({
 		await fillOpenSeats(ctx, event);
 
 		if (isOwner && event.eventStart - Date.now() < DAY_MS && registration.status === "registered") {
-			const student = await ctx.db
-				.query("students")
-				.withIndex("by_userId", (q) => q.eq("userId", registration.userId))
-				.first();
+			const student = await studentForUser(ctx, registration.userId);
 
 			if (student) {
 				await givePoints(ctx, {

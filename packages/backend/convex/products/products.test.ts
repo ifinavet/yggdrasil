@@ -1,16 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
-	asUser,
-	grantRole,
-	insertUser,
+	setupAdminAndEditor as fixture,
 	refusalMessageFrom,
-	setup,
 	type TestBackend,
 } from "../../test/fixtures";
-import { api, internal } from "../_generated/api";
+import { api } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { MAX_PRODUCTS } from "./helpers";
-import { SEED_PRODUCTS } from "./seed";
+import { SEED_PRODUCTS, seedProductsIfEmpty } from "./seed";
 
 const newProduct = {
 	name: "Kurs",
@@ -21,15 +18,6 @@ const newProduct = {
 	vatRate: 25,
 	maxStudents: 30,
 };
-
-async function fixture() {
-	const { t } = await setup();
-	const admin = await insertUser(t, "admin@example.test");
-	await grantRole(t, admin._id, "admin");
-	const editor = await insertUser(t, "editor@example.test");
-	await grantRole(t, editor._id, "editor");
-	return { t, admin: asUser(t, admin), editor: asUser(t, editor) };
-}
 
 function expectDefined<T>(value: T | null | undefined): T {
 	expect(value).toBeDefined();
@@ -222,7 +210,7 @@ describe("products", () => {
 
 	it("lists event products in their order, archived ones included", async () => {
 		const { t, admin } = await fixture();
-		await t.mutation(internal.products.seed.seedProducts, {});
+		await t.run((ctx) => seedProductsIfEmpty(ctx));
 		const [large] = await t.query(api.products.queries.listEvent, {});
 		await admin.mutation(api.products.mutations.setActive, {
 			id: expectDefined(large)._id,
@@ -247,11 +235,25 @@ describe("products", () => {
 		expect(await admin.mutation(api.products.mutations.setup, {})).toEqual([]);
 	});
 
+	it("does not seed again after the products were renamed and archived", async () => {
+		const { t, admin } = await fixture();
+		await admin.mutation(api.products.mutations.setup, {});
+		await t.run(async (ctx) => {
+			for (const product of await ctx.db.query("products").collect()) {
+				await ctx.db.patch(product._id, { name: `${product.name} (gammel)`, active: false });
+			}
+		});
+
+		expect(await admin.mutation(api.products.mutations.setup, {})).toEqual([]);
+		const products = await t.run((ctx) => ctx.db.query("products").collect());
+		expect(products).toHaveLength(SEED_PRODUCTS.length);
+	});
+
 	it("seeds the offer page products once", async () => {
 		const { t, admin } = await fixture();
 
-		const inserted = await t.mutation(internal.products.seed.seedProducts, {});
-		const again = await t.mutation(internal.products.seed.seedProducts, {});
+		const inserted = await t.run((ctx) => seedProductsIfEmpty(ctx));
+		const again = await t.run((ctx) => seedProductsIfEmpty(ctx));
 
 		expect(inserted).toEqual(SEED_PRODUCTS.map((product) => product.name));
 		expect(again).toEqual([]);

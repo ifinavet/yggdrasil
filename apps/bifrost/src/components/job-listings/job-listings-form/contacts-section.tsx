@@ -5,9 +5,9 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@workspace/ui/c
 import { Input } from "@workspace/ui/components/input";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
+import BaseDataTable from "@/components/common/tables/data-table";
 import type { JobListingFormValues } from "@/constants/schemas/job-listing-form-schema";
 import { createColumns, type JobListingContact } from "../job-listing-contacts-table/columns";
-import { ContactsTable } from "../job-listing-contacts-table/contacts-table";
 
 interface ContactsSectionProps {
 	readonly field: {
@@ -112,7 +112,12 @@ export default function ContactsSection({ field }: Readonly<ContactsSectionProps
 						Legg til
 					</Button>
 				</div>
-				<ContactsTable columns={columns} data={contactsData} />
+				<BaseDataTable
+					columns={columns}
+					data={contactsData}
+					emptyMessage="Ingen kontakter lagt til."
+					styles={{ container: "rounded-md border" }}
+				/>
 			</div>
 			<FieldDescription>Dette er en liste over kontakter for stillingsannonsen.</FieldDescription>
 			{isInvalid && <FieldError errors={field.state.meta.errors} />}

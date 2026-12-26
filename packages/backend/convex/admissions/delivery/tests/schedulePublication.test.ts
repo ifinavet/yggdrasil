@@ -3,20 +3,14 @@ import { formatOsloDate, osloDateTimeToEpoch } from "@workspace/shared/time";
 import { afterEach, expect, it, vi } from "vitest";
 import { applicationFields, periodFields } from "../../../../test/admissions-fixtures";
 import { allOperations, operationArgs } from "../../../../test/admissions-workflow";
+import { calendarProvider, GOOGLE_CONFIG } from "../../../../test/calendarProvider";
 import { asUser, grantRole, insertUser, setup } from "../../../../test/fixtures";
 import { api, internal } from "../../../_generated/api";
 import * as config from "../../../iam/config";
 import * as google from "../../../iam/googleCalendar";
 import { trackedEmail } from "../../../lib/trackedEmail";
 
-const provider = {
-	listCalendars: vi.fn(),
-	freeBusy: vi.fn(),
-	listEvents: vi.fn(),
-	getEvent: vi.fn(),
-	upsertEvent: vi.fn(),
-	cancelEvent: vi.fn(),
-};
+const provider = calendarProvider();
 
 function isObject(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null;
@@ -43,12 +37,7 @@ it("generates and publishes ten interviews through the delivery actions", async 
 	vi.useFakeTimers();
 	vi.setSystemTime(Date.parse("2026-10-05T08:00:00Z"));
 	vi.stubEnv("SLACK_BOT_TOKEN", "test-token");
-	vi.spyOn(config, "googleConfig").mockReturnValue({
-		serviceAccountEmail: "service@example.test",
-		privateKey: "test-key",
-		adminEmail: "admin@ifinavet.no",
-		domain: "ifinavet.no",
-	});
+	vi.spyOn(config, "googleConfig").mockReturnValue(GOOGLE_CONFIG);
 	vi.spyOn(google, "googleCalendarClient").mockReturnValue(provider);
 	provider.freeBusy.mockImplementation(async (ids: string[]) =>
 		Object.fromEntries(ids.map((id) => [id, { busy: [] }])),

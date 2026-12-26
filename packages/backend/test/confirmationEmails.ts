@@ -1,9 +1,9 @@
 import type { EmailId, SendEmailOptions } from "@convex-dev/resend";
 import { vi } from "vitest";
-import { orderResend } from "../convex/jobListingOrders/emails";
+import { transactionalEmail } from "../convex/lib/transactionalEmail";
 
 export function sentEmails() {
-	return vi.spyOn(orderResend, "sendEmail").mockResolvedValue("email-id" as EmailId);
+	return vi.spyOn(transactionalEmail, "sendEmail").mockResolvedValue("email-id" as EmailId);
 }
 
 export function emailsFrom(spy: ReturnType<typeof sentEmails>) {

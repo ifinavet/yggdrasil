@@ -11,8 +11,6 @@ import {
 	SelectValue,
 } from "@workspace/ui/components/select";
 
-export const ALL_SEMESTERS = "all";
-
 export function currentSemester(): SemesterRef {
 	return getEventSemester(Date.now());
 }
@@ -30,12 +28,10 @@ export function SemesterSelect({
 	semesters,
 	value,
 	onChange,
-	includeAll = false,
 }: Readonly<{
 	semesters: readonly SemesterRef[];
 	value: string;
 	onChange: (key: string) => void;
-	includeAll?: boolean;
 }>) {
 	const currentKey = currentSemesterKey();
 
@@ -50,7 +46,6 @@ export function SemesterSelect({
 						{optionLabel(semester, currentKey)}
 					</SelectItem>
 				))}
-				{includeAll && <SelectItem value={ALL_SEMESTERS}>Alle semestre</SelectItem>}
 			</SelectContent>
 		</Select>
 	);

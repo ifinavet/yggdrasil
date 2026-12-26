@@ -1,0 +1,7 @@
+engine biome(1.0)
+language js(typescript, jsx)
+
+JsImport() as $import where {
+	$import <: r"(?s).*\b(?:BIFROST|HUGIN|MIDGARD)_(?:LOCAL_)?URL\b.*",
+	register_diagnostic(span=$import, message="Use bifrostOrigin(), huginOrigin() or midgardOrigin() from convex/lib/origins.ts, so links follow the environment.")
+}

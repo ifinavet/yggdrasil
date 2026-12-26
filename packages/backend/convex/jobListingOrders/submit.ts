@@ -1,16 +1,12 @@
 "use node";
 
-import { isValidOrgNumber } from "@workspace/shared/semester/orgNumber";
+import { isValidOrgNumber } from "@workspace/shared/semester/org-number";
 import { SUBMISSION_ID_PATTERN } from "@workspace/shared/validation";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import { action } from "../_generated/server";
 import { generateLinkToken } from "../lib/tokens";
-import { fetchBrregUnit, RegistryUnavailableError } from "../semesterPlanning/registry/client";
-import {
-	BLOCKED_MESSAGES,
-	REGISTRY_UNAVAILABLE_MESSAGE,
-} from "../semesterPlanning/registry/messages";
+import { requireActiveBrregUnit } from "../semesterPlanning/registry/client";
 import { sendConfirmationEmail } from "./emails";
 import { orderFormArgs, parseOrderForm } from "./orders";
 import { orderRateLimiter } from "./rateLimits";
@@ -20,20 +16,7 @@ const TOO_MANY_MESSAGE = "Det er sendt mange bestillinger på kort tid. Prøv ig
 
 async function registryNameFor(orgNumber: string, now: number): Promise<string> {
 	if (!isValidOrgNumber(orgNumber)) throw new ConvexError("Organisasjonsnummeret er ugyldig.");
-	let lookup: Awaited<ReturnType<typeof fetchBrregUnit>>;
-	try {
-		lookup = await fetchBrregUnit(orgNumber, now);
-	} catch (error) {
-		if (error instanceof RegistryUnavailableError) {
-			throw new ConvexError(REGISTRY_UNAVAILABLE_MESSAGE);
-		}
-		throw error;
-	}
-	if (lookup.status === "not_found") {
-		throw new ConvexError("Fant ikke bedriften i Enhetsregisteret.");
-	}
-	if (lookup.blockedReason) throw new ConvexError(BLOCKED_MESSAGES[lookup.blockedReason]);
-	return lookup.snapshot.name;
+	return (await requireActiveBrregUnit(orgNumber, now)).name;
 }
 
 export const submit = action({

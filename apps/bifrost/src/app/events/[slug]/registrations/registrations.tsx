@@ -3,9 +3,9 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { humanReadableFullDateTime } from "@workspace/shared/time";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components//tabs";
 import { Button } from "@workspace/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
 import { type Preloaded, useMutation, usePreloadedQuery } from "convex/react";
 import { Copy, Mails } from "lucide-react";
 import { usePostHog } from "posthog-js/react";

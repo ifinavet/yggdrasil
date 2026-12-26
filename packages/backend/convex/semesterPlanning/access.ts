@@ -3,6 +3,7 @@ import type { Id } from "../_generated/dataModel";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../_generated/server";
 import { internalRoles, linkedUserId, superAdminRoles, userHasRole } from "../auth/accessRights";
 import { getCurrentUser, getCurrentUserOrThrow } from "../auth/currentUser";
+import { internalForUser } from "../users/organization/helper";
 
 const BOARD_GROUP = "Styret";
 
@@ -12,10 +13,7 @@ async function getPlanRights(ctx: QueryCtx | MutationCtx, userId: Id<"users">) {
 	if (!(await userHasRole(ctx, userId, internalRoles)))
 		return { canPlan: false, canManageAccess: false };
 	const memberId = (await linkedUserId(ctx, userId)) ?? userId;
-	const internal = await ctx.db
-		.query("internals")
-		.withIndex("by_userId", (q) => q.eq("userId", memberId))
-		.first();
+	const internal = await internalForUser(ctx, memberId);
 	const onBoard = internal?.group === BOARD_GROUP;
 	return { canPlan: onBoard || internal?.semesterPlanAccess === true, canManageAccess: onBoard };
 }

@@ -6,8 +6,8 @@ import { ThemeProvider } from "@workspace/ui/providers/theme-provider";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import "./globals.css";
+import ConvexClientProvider from "@workspace/auth/convex-client";
 import Header from "@/components/header";
-import ConvexClientProvider from "@/providers/convex-client-provider";
 import PageTelemetry from "@/providers/page-telemetry";
 
 const defaultUrl = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : HUGIN_LOCAL_URL;

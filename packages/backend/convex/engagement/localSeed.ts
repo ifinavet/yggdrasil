@@ -1,4 +1,5 @@
 import { STUDY_PROGRAMS } from "@workspace/shared/constants";
+import { defaultFeedbackFields } from "@workspace/shared/feedback";
 import { addResponseToReport, createReportQuestions } from "@workspace/shared/feedback/report";
 import {
 	FIRST_INSIGHT_SEMESTER,
@@ -31,11 +32,11 @@ import {
 	type MutationCtx,
 } from "../_generated/server";
 import { builtInFoodItemId } from "../events/food";
-import { defaultFeedbackFields } from "../feedback/defaultFields";
 import { logoSvg, randomTools, requireLocal, seededRandom } from "../products/localSeed";
 import { toProductSnapshot } from "../products/sales";
 import { SEED_PRODUCT_NAMES, seedProductsIfEmpty } from "../products/seed";
 import { CONSENT_VERSION, FORM_VERSION } from "../semesterPlanning/rules";
+import { studentForUser } from "../users/students/helper";
 import { markAttendance } from "./attendance";
 import { refreshEventStats } from "./stats";
 
@@ -580,10 +581,7 @@ async function studentTraitsByUser(ctx: MutationCtx, userIds: Id<"users">[]) {
 	const eagerness = new Map<Id<"users">, number>();
 	const enrolledFrom = new Map<Id<"users">, number>();
 	for (const userId of userIds) {
-		const student = await ctx.db
-			.query("students")
-			.withIndex("by_userId", (q) => q.eq("userId", userId))
-			.first();
+		const student = await studentForUser(ctx, userId);
 		const weights = YEAR_WEIGHTS.find(({ year }) => year === student?.year);
 		eagerness.set(userId, weights?.eagerness ?? 1);
 		const startYear = currentAutumnYear - (student?.year ?? 1) + 1;

@@ -1,7 +1,7 @@
 import { placeholderKeys } from "@workspace/shared/utils";
-import { Button } from "@workspace/ui/components//button";
-import { Separator } from "@workspace/ui/components//separator";
-import { Skeleton } from "@workspace/ui/components//skeleton";
+import { Button } from "@workspace/ui/components/button";
+import { Separator } from "@workspace/ui/components/separator";
+import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Save, Send } from "lucide-react";
 
 export default function NewEventLoading() {

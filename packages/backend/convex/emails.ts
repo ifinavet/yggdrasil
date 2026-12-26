@@ -1,21 +1,16 @@
 "use node";
 
-import { Resend } from "@convex-dev/resend";
 import { pretty, render } from "@react-email/render";
 import AvailableSeatEmail from "@workspace/emails/available-seat-email";
 import FreeForAllEmail from "@workspace/emails/free-for-all-email";
 import LockedOutEmail from "@workspace/emails/locked-out-email";
 import PointsEmail from "@workspace/emails/point-email";
-import { MIDGARD_URL } from "@workspace/shared/constants";
 import { EVENT_CONTACT_EMAIL, INFO_EMAIL, POINTS_EMAIL } from "@workspace/shared/constants/contact";
 import { v } from "convex/values";
-import { components } from "./_generated/api";
 import { internalAction } from "./_generated/server";
 import { isLocalDevelopment } from "./auth/local";
-
-export const resend: Resend = new Resend(components.resend, {
-	testMode: false,
-});
+import { midgardOrigin } from "./lib/origins";
+import { transactionalEmail } from "./lib/transactionalEmail";
 
 export const sendGottenPointsEmail = internalAction({
 	args: {
@@ -35,7 +30,7 @@ export const sendGottenPointsEmail = internalAction({
 			),
 		);
 
-		await resend.sendEmail(ctx, {
+		await transactionalEmail.sendEmail(ctx, {
 			from: `Navet <${POINTS_EMAIL}>`,
 			replyTo: [EVENT_CONTACT_EMAIL],
 			to: participantEmail,
@@ -54,7 +49,7 @@ export const sendTooManyPointsEmail = internalAction({
 
 		const html = await pretty(await render(LockedOutEmail()));
 
-		await resend.sendEmail(ctx, {
+		await transactionalEmail.sendEmail(ctx, {
 			from: `Navet <${POINTS_EMAIL}>`,
 			replyTo: [EVENT_CONTACT_EMAIL],
 			to: participantEmail,
@@ -74,7 +69,7 @@ export const sendAvailableSeatEmail = internalAction({
 	handler: async (ctx, { participantEmail, eventId, eventTitle, registrationId }) => {
 		if (isLocalDevelopment()) return;
 
-		const url = `${MIDGARD_URL}/events/${eventId}/registration/${registrationId}`;
+		const url = `${midgardOrigin()}/events/${eventId}/registration/${registrationId}`;
 
 		const html = await pretty(
 			await render(
@@ -85,7 +80,7 @@ export const sendAvailableSeatEmail = internalAction({
 			),
 		);
 
-		await resend.sendEmail(ctx, {
+		await transactionalEmail.sendEmail(ctx, {
 			from: `Navet <${INFO_EMAIL}>`,
 			replyTo: [EVENT_CONTACT_EMAIL],
 			to: participantEmail,
@@ -105,7 +100,7 @@ export const sendFreeForAll = internalAction({
 	handler: async (ctx, { participantEmail, eventId, eventTitle, availableSeats }) => {
 		if (isLocalDevelopment()) return;
 
-		const url = `${MIDGARD_URL}/events/${eventId}`;
+		const url = `${midgardOrigin()}/events/${eventId}`;
 
 		const html = await pretty(
 			await render(
@@ -117,7 +112,7 @@ export const sendFreeForAll = internalAction({
 			),
 		);
 
-		await resend.sendEmail(ctx, {
+		await transactionalEmail.sendEmail(ctx, {
 			from: `Navet <${INFO_EMAIL}>`,
 			replyTo: [EVENT_CONTACT_EMAIL],
 			to: participantEmail,

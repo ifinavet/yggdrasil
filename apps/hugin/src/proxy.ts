@@ -1,21 +1,8 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
 import { isLocalDevelopment } from "@workspace/auth/local";
-import { type NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 
-const searchParamsMiddleware = (request: NextRequest) => {
-	return NextResponse.next({
-		headers: {
-			"x-searchParams": request.nextUrl.searchParams.toString(),
-			"x-pathname": request.nextUrl.pathname,
-		},
-	});
-};
-
-export const proxy = isLocalDevelopment
-	? searchParamsMiddleware
-	: clerkMiddleware((_, req) => {
-			return searchParamsMiddleware(req);
-		});
+export const proxy = isLocalDevelopment ? () => NextResponse.next() : clerkMiddleware();
 
 export const config = {
 	matcher: [

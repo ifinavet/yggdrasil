@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { type QueryCtx, query } from "../_generated/server";
 import { internalRoles, requireRole } from "../auth/accessRights";
+import { reportForCampaign } from "../feedback/reports/helpers";
 
 const LIMIT = 50;
 const changeFieldLabels = {
@@ -98,10 +99,7 @@ async function eventHistory(ctx: QueryCtx, events: Doc<"events">[]): Promise<Tim
 				.take(1);
 			if (!campaign) return entries;
 
-			const [report] = await ctx.db
-				.query("feedbackReports")
-				.withIndex("by_campaignId", (q) => q.eq("campaignId", campaign._id))
-				.take(1);
+			const report = await reportForCampaign(ctx, campaign._id);
 			if (report?.status !== "approved" || !report.approvedAt) return entries;
 			entries.push({
 				id: `report-${report._id}`,

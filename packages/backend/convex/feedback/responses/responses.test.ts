@@ -1,9 +1,8 @@
-import type { FeedbackAnswers } from "@workspace/shared/feedback";
+import { defaultFeedbackFields, type FeedbackAnswers } from "@workspace/shared/feedback";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { asUser, grantRole, insertEvent, insertUser, setup } from "../../../test/fixtures";
 import { api } from "../../_generated/api";
 import { hashLinkToken } from "../../lib/tokens";
-import { defaultFeedbackFields } from "../defaultFields";
 
 const resolveToken = api.feedback.responses.actions.resolveFeedbackToken;
 const submitResponse = api.feedback.responses.mutations.submitFeedbackResponse;

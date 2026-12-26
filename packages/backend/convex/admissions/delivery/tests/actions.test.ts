@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { admissionApplicationFixture, insertInterview } from "../../../../test/admissions-fixtures";
+import { calendarProvider, GOOGLE_CONFIG } from "../../../../test/calendarProvider";
 import { insertUser } from "../../../../test/fixtures";
 import { internal } from "../../../_generated/api";
 import * as config from "../../../iam/config";
@@ -83,14 +84,9 @@ it("refuses publication when Google busy time cannot be accounted for by visible
 		interviewerIds: people.map(({ _id }) => _id),
 		selectedCalendarIds: ["primary"],
 	});
-	vi.spyOn(config, "googleConfig").mockReturnValue({
-		serviceAccountEmail: "service@example.test",
-		privateKey: "test-key",
-		adminEmail: "admin@ifinavet.no",
-		domain: "ifinavet.no",
-	});
+	vi.spyOn(config, "googleConfig").mockReturnValue(GOOGLE_CONFIG);
 	const provider = {
-		listCalendars: vi.fn(),
+		...calendarProvider(),
 		freeBusy: vi.fn().mockResolvedValue({
 			primary: {
 				busy: [
@@ -102,9 +98,6 @@ it("refuses publication when Google busy time cannot be accounted for by visible
 			},
 		}),
 		listEvents: vi.fn().mockResolvedValue([]),
-		getEvent: vi.fn(),
-		upsertEvent: vi.fn(),
-		cancelEvent: vi.fn(),
 	};
 	vi.spyOn(google, "googleCalendarClient").mockReturnValue(provider);
 	const send = vi.spyOn(trackedEmail, "sendEmail");
@@ -136,19 +129,10 @@ it.each([false, true])(
 			interviewerIds: [owner._id],
 			startAt: Date.now() + 86400000,
 		});
-		vi.spyOn(config, "googleConfig").mockReturnValue({
-			serviceAccountEmail: "service@example.test",
-			privateKey: "test-key",
-			adminEmail: "admin@ifinavet.no",
-			domain: "ifinavet.no",
-		});
+		vi.spyOn(config, "googleConfig").mockReturnValue(GOOGLE_CONFIG);
 		vi.spyOn(google, "googleCalendarClient").mockReturnValue({
-			listCalendars: vi.fn(),
-			freeBusy: vi.fn(),
-			listEvents: vi.fn(),
+			...calendarProvider(),
 			getEvent: vi.fn().mockResolvedValue(null),
-			upsertEvent: vi.fn(),
-			cancelEvent: vi.fn(),
 		});
 		vi.stubEnv("SLACK_BOT_TOKEN", "test-token");
 		vi.spyOn(admissionsSlack, "ensureAdmissionsChannel").mockResolvedValue("C-admissions");

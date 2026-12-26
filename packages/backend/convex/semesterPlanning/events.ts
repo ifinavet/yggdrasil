@@ -10,7 +10,7 @@ import { sponsorStatus } from "../companies/sponsorship";
 import { insertEventWithOrganizers, setEventOrganizers } from "../events/helper";
 import { patchEventTrackingChanges } from "../events/history";
 import { syncFeedbackCampaign } from "../feedback/delivery/campaigns";
-import { cancelInvoice, invoiceFor, scheduleInvoice } from "../invoicing/schedule";
+import { cancelInvoice, exemptInvoice, scheduleInvoice } from "../invoicing/schedule";
 import { findProduct } from "../products/helpers";
 import { toProductSnapshot } from "../products/sales";
 import { type Actor, logApplicationActivity, requireAssignableDate } from "./applicationLifecycle";
@@ -38,20 +38,21 @@ export async function syncEventInvoice(
 	application: Doc<"companyApplications">,
 	hostingCompany: Id<"companies">,
 	eventStart: number,
-	options?: { keepManualCancellation: boolean },
+	options?: { newEvent: true },
 ): Promise<void> {
 	const source = invoiceSource(application);
-	const company = await ctx.db.get(hostingCompany);
-	const status = sponsorStatus(company, eventStart);
+	const status = sponsorStatus(await ctx.db.get(hostingCompany), eventStart);
 	if (status === "exempt") {
-		await cancelInvoice(ctx, source, "sponsor");
+		await exemptInvoice(ctx, source, eventStart, options);
 		return;
 	}
-	if (company?.mainSponsor || status === "reconcile") {
-		const invoice = await invoiceFor(ctx, source);
-		if (invoice?.status !== "pending") return;
+	if (options?.newEvent) {
+		await scheduleInvoice(ctx, source, eventStart);
+		return;
 	}
-	await scheduleInvoice(ctx, source, eventStart, options);
+	await scheduleInvoice(ctx, source, eventStart, {
+		keepCancelled: status === "reconcile" ? "all" : "manual",
+	});
 }
 
 const READ_LIMIT = 500;
@@ -158,7 +159,7 @@ export async function ensureDraftEvent(
 	);
 
 	await ctx.db.patch(application._id, { eventId });
-	await syncEventInvoice(ctx, application, company._id, eventStart);
+	await syncEventInvoice(ctx, application, company._id, eventStart, { newEvent: true });
 	await logApplicationActivity(ctx, application._id, "event_linked", actor);
 	return eventId;
 }
@@ -314,9 +315,7 @@ export async function syncApplicationWithEvent(
 		previous.hostingCompany !== event.hostingCompany ||
 		previous.eventStart !== event.eventStart
 	) {
-		await syncEventInvoice(ctx, application, event.hostingCompany, event.eventStart, {
-			keepManualCancellation: true,
-		});
+		await syncEventInvoice(ctx, application, event.hostingCompany, event.eventStart);
 	}
 
 	const team = teamOfOrganizers(

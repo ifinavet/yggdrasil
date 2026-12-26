@@ -1,6 +1,6 @@
 import { EVENT_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
 import { Section, Text } from "react-email";
-import { OrderButton, OrderLayout } from "../components/order-layout.js";
+import { EmailButton, EmailLayout } from "../components/email-layout.js";
 
 export default function AdmissionsOfferEmail({
 	firstName,
@@ -17,7 +17,7 @@ export default function AdmissionsOfferEmail({
 }>) {
 	const placement = group ? `${group} i Navet` : "Navet";
 	return (
-		<OrderLayout
+		<EmailLayout
 			preview={`Vi vil ha deg med i ${group ?? "Navet"}! 💙`}
 			contactEmail={EVENT_CONTACT_EMAIL}
 		>
@@ -26,9 +26,9 @@ export default function AdmissionsOfferEmail({
 			{deadline && <Text>{`Svar innen ${deadline} (norsk tid).`}</Text>}
 			<Text>Vi håper du takker ja og gleder oss til å bli bedre kjent med deg! 💙</Text>
 			<Section style={{ margin: "24px 0" }}>
-				<OrderButton href={responseUrl}>Svar på tilbudet</OrderButton>
+				<EmailButton href={responseUrl}>Svar på tilbudet</EmailButton>
 			</Section>
 			<Text>{`Tilbudet gjelder ${periodTitle}. Bare du kan takke ja eller nei.`}</Text>
-		</OrderLayout>
+		</EmailLayout>
 	);
 }

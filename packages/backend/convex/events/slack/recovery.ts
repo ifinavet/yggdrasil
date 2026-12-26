@@ -3,13 +3,13 @@ import { DAY_MS, EVENT_PLANNING, eventPlanningAt, REMINDER_DAYS } from "@workspa
 import type { Doc } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
 import { latestCampaign } from "../../feedback/delivery/campaigns";
+import { reportForCampaign } from "../../feedback/reports/helpers";
 import { enqueueSystemMessage } from "../../iam/notifications";
 import { countRegistrationsWithStatus } from "../helper";
 import type { getOrganizers } from "../queries";
 import { REMINDER_KINDS } from "../reminders/schedule";
 import {
-	escapeSlack,
-	eventUrl,
+	feedbackReportReadyMessage,
 	feedbackSentText,
 	registrationFullText,
 	reminderSentText,
@@ -95,10 +95,7 @@ async function feedbackNotices(
 		}),
 	);
 	const notices: Notice[] = rounds.flat();
-	const report = await ctx.db
-		.query("feedbackReports")
-		.withIndex("by_campaignId", (q) => q.eq("campaignId", campaign._id))
-		.unique();
+	const report = await reportForCampaign(ctx, campaign._id);
 	if (report?.status === "draft") {
 		notices.push({
 			key: `report-ready:${report._id}`,
@@ -109,7 +106,7 @@ async function feedbackNotices(
 				channel: SYSTEM_ALERTS_CHANNEL,
 				clientMsgId: `feedback-report-${report._id}`,
 				since: report.readyAt ?? report._creationTime,
-				text: `📊 *Feedbackrapporten er klar til gjennomgang*\n*Arrangement:* ${escapeSlack(event.title)}\n<${eventUrl(event)}/report|Åpne rapporten>`,
+				text: feedbackReportReadyMessage(event),
 			});
 		const unsentAlertAt = eventPlanningAt(
 			report.readyAt ?? report._creationTime,

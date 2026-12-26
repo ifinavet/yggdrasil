@@ -1,6 +1,7 @@
 "use node";
 
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
+import { HOUR_MS, MINUTE_MS } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { JWT } from "google-auth-library";
 import { internal } from "../../_generated/api";
@@ -15,7 +16,7 @@ import { SHEET_HEADER } from "./sheetRow";
 const SCOPE = "https://www.googleapis.com/auth/spreadsheets";
 const SHEETS_URL = "https://sheets.googleapis.com/v4/spreadsheets";
 const TIMEOUT_MS = 15_000;
-const RETRY_DELAYS_MS = [60_000, 10 * 60_000, 60 * 60_000];
+const RETRY_DELAYS_MS = [MINUTE_MS, 10 * MINUTE_MS, HOUR_MS];
 
 type SheetsConfig = Readonly<{ google: GoogleConfig; spreadsheetId: string }>;
 

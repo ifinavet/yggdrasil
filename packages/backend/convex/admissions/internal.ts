@@ -1,6 +1,5 @@
 import { awaitingInterview, defaultOfferDeadline } from "@workspace/shared/admissions";
-import { BIFROST_URL } from "@workspace/shared/constants";
-import { admissionsChannelNames, SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
+import { admissionsChannelAliases, SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -9,6 +8,7 @@ import { adminRoles, internalRoles, requireRole, userHasRole } from "../auth/acc
 import { workspaceEmail } from "../iam/accounts";
 import { enqueueSystemMessage } from "../iam/notifications";
 import { isEmailDeliveryFailure } from "../lib/emailDelivery";
+import { bifrostOrigin } from "../lib/origins";
 import { type Operation, startDelivery } from "./delivery/workflow";
 import { beginClose, finishClose, purgeBatch as purgeRecordsBatch } from "./lifecycle";
 import { notifyApplicationDeadline } from "./notices";
@@ -67,8 +67,8 @@ function exhaustedResource(
 	if (job.kind === "send_decision" || job.kind === "remind_3d" || job.kind === "remind_1d")
 		return `E-post ${job.idempotencyKey}`;
 	if (!period) return `Slack-kanal eid av admissions:${job.periodId}`;
-	const { name, fallbackName } = admissionsChannelNames(period.applicationStartAt, period._id);
-	return `Slack-kanal ${name} eller ${fallbackName}, eier admissions:${period._id}`;
+	const names = admissionsChannelAliases(period.applicationStartAt, period._id);
+	return `Slack-kanal ${names.join(" eller ")}, eier admissions:${period._id}`;
 }
 
 function matchesRecipient(user: Doc<"users"> | null, recipient: string | undefined) {
@@ -169,7 +169,7 @@ export const holdChangedRecipient = internalMutation({
 			: "Kontroller mottakeren og gi søkeren beskjed";
 		await enqueueSystemMessage(ctx, {
 			channel: SYSTEM_ALERTS_CHANNEL,
-			text: `${message} i ${period.title} er ikke sendt på e-post fordi søkerens e-postadresse er endret eller ikke bekreftet. <${BIFROST_URL}/admissions|${followUp}>.`,
+			text: `${message} i ${period.title} er ikke sendt på e-post fordi søkerens e-postadresse er endret eller ikke bekreftet. <${bifrostOrigin()}/admissions|${followUp}>.`,
 			clientMsgId: `admissions-recipient-changed:${operation.idempotencyKey}`,
 		});
 		return true;
@@ -241,6 +241,8 @@ export const calendarAccess = internalQuery({
 	},
 });
 
+const MAX_MANAGED_SLACK_MEMBERS = 1000;
+
 export const saveSlackManagedMembers = internalMutation({
 	args: {
 		periodId: v.id("admissionPeriods"),
@@ -249,7 +251,7 @@ export const saveSlackManagedMembers = internalMutation({
 	},
 	handler: async (ctx, { periodId, expectedRevision, memberIds }) => {
 		const members = [...new Set(memberIds)];
-		if (members.length > 60 || members.some((member) => !member))
+		if (members.length > MAX_MANAGED_SLACK_MEMBERS || members.some((member) => !member))
 			throw new ConvexError("Medlemslisten for opptakskanalen er ugyldig.");
 		const period = await ctx.db.get(periodId);
 		if (

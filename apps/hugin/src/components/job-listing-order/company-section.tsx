@@ -2,7 +2,7 @@
 
 import { useStore } from "@tanstack/react-form";
 import type { api } from "@workspace/backend/convex/api";
-import { formatOrgNumber } from "@workspace/shared/semester/orgNumber";
+import { formatOrgNumber } from "@workspace/shared/semester/org-number";
 import { Button } from "@workspace/ui/components/button";
 import { CompanyLogo } from "@workspace/ui/components/company-logo";
 import { FieldError, FieldLabel } from "@workspace/ui/components/field";

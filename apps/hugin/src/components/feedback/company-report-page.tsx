@@ -5,8 +5,9 @@ import type { FeedbackReport, ReportTextAnswer } from "@workspace/shared/feedbac
 import { Button } from "@workspace/ui/components/button";
 import { FeedbackReportView } from "@workspace/ui/components/feedback/report";
 import { useAction } from "convex/react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { readFeedbackToken } from "@/lib/feedback/form";
+import { useLocationHash } from "@/lib/use-location-hash";
 
 const stateHeadings = {
 	loading: "Henter rapport …",
@@ -15,17 +16,9 @@ const stateHeadings = {
 	ready: "Rapport fra bedriftspresentasjon",
 };
 
-function subscribe(onChange: () => void) {
-	window.addEventListener("hashchange", onChange);
-	return () => window.removeEventListener("hashchange", onChange);
-}
 export function CompanyReportPage() {
 	const [attempt, setAttempt] = useState(0);
-	const fragment = useSyncExternalStore(
-		subscribe,
-		() => window.location.hash,
-		() => "",
-	);
+	const fragment = useLocationHash("");
 	return (
 		<CompanyReport
 			key={`${fragment}:${attempt}`}

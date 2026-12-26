@@ -1,4 +1,3 @@
-import { BIFROST_URL } from "@workspace/shared/constants";
 import {
 	ESCAPE_LABELS,
 	FOOD_PURCHASER_LABELS,
@@ -9,6 +8,7 @@ import { formatOsloDate } from "@workspace/shared/time";
 import { v } from "convex/values";
 import type { Doc } from "../../_generated/dataModel";
 import { internalMutation, internalQuery } from "../../_generated/server";
+import { bifrostOrigin } from "../../lib/origins";
 import { findProduct } from "../../products/helpers";
 
 export const SHEET_HEADER = [
@@ -61,7 +61,7 @@ export function applicationSheetRow(
 		billing.details ?? "",
 		yesNo(billing.ehfInvoice),
 		application.additionalInfo ?? "",
-		`${BIFROST_URL}/semesterplan/soknad/${application._id}`,
+		`${bifrostOrigin()}/semesterplan/soknad/${application._id}`,
 	];
 }
 

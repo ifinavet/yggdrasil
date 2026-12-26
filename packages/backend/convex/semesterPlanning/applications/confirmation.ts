@@ -1,4 +1,3 @@
-import { BIFROST_URL } from "@workspace/shared/constants";
 import {
 	type ApplicationForm,
 	applicationFormSchema,
@@ -25,7 +24,9 @@ import {
 	confirmationState,
 	validEmailToken,
 } from "../../lib/emailConfirmation";
+import { bifrostOrigin } from "../../lib/origins";
 import { hashLinkToken } from "../../lib/tokens";
+import { parseOrThrow } from "../../lib/validators";
 import { getProductOrThrow } from "../../products/helpers";
 import { logApplicationActivity } from "../applicationLifecycle";
 import { CONSENT_VERSION, FORM_VERSION } from "../rules";
@@ -33,11 +34,7 @@ import { applicationForm, brregSnapshotAtSubmission, venue, wantsToUseEscape } f
 import { acceptsApplications, listSemesterDates } from "../semesters/helper";
 
 export function parseApplicationForm(form: unknown): ApplicationForm {
-	const result = applicationFormSchema.safeParse(form);
-	if (!result.success) {
-		throw new ConvexError(result.error.issues[0]?.message ?? "Søknaden er ugyldig.");
-	}
-	return result.data;
+	return parseOrThrow(applicationFormSchema, form, "Søknaden er ugyldig.");
 }
 
 async function refusal(
@@ -312,7 +309,7 @@ async function receiveApplication(
 				.filter(Boolean)
 				.join("\n"),
 			estimatedRevenueOre: pending.productPriceOre,
-			url: `${BIFROST_URL}/semesterplan/soknad/${applicationId}`,
+			url: `${bifrostOrigin()}/semesterplan/soknad/${applicationId}`,
 		}),
 	});
 	await ctx.scheduler.runAfter(0, internal.semesterPlanning.applications.sheet.appendApplication, {

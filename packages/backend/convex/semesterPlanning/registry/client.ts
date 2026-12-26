@@ -1,5 +1,6 @@
-import type { Infer } from "convex/values";
+import { ConvexError, type Infer } from "convex/values";
 import type { blockedReason, brregSnapshotAtSubmission } from "../schema";
+import { BLOCKED_MESSAGES, REGISTRY_UNAVAILABLE_MESSAGE } from "./messages";
 
 const BRREG_UNITS_URL = "https://data.brreg.no/enhetsregisteret/api/enheter";
 const REGISTRY_TIMEOUT_MS = 8000;
@@ -117,6 +118,26 @@ export async function fetchBrregUnit(orgNumber: string, now: number): Promise<Br
 		snapshot: toBrregSnapshot(body, now),
 		blockedReason: brregBlockedReason(body),
 	};
+}
+
+export async function requireActiveBrregUnit(
+	orgNumber: string,
+	now: number,
+): Promise<BrregSnapshot> {
+	let lookup: BrregLookup;
+	try {
+		lookup = await fetchBrregUnit(orgNumber, now);
+	} catch (error) {
+		if (error instanceof RegistryUnavailableError) {
+			throw new ConvexError(REGISTRY_UNAVAILABLE_MESSAGE);
+		}
+		throw error;
+	}
+	if (lookup.status === "not_found") {
+		throw new ConvexError("Fant ikke bedriften i Enhetsregisteret.");
+	}
+	if (lookup.blockedReason) throw new ConvexError(BLOCKED_MESSAGES[lookup.blockedReason]);
+	return lookup.snapshot;
 }
 
 export async function searchBrregUnits(name: string): Promise<BrregHit[]> {

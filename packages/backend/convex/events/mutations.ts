@@ -1,4 +1,3 @@
-import { BIFROST_LOCAL_URL, BIFROST_URL } from "@workspace/shared/constants";
 import { EVENT_CHECKLIST } from "@workspace/shared/events/checklist";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import { humanReadableFullDateTime } from "@workspace/shared/time";
@@ -7,9 +6,9 @@ import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { internalMutation, type MutationCtx, mutation } from "../_generated/server";
 import { internalRoles, requireRole } from "../auth/accessRights";
-import { isLocalDevelopment } from "../auth/local";
 import { syncFeedbackCampaign } from "../feedback/delivery/campaigns";
 import { enqueueSystemMessage } from "../iam/notifications";
+import { bifrostOrigin } from "../lib/origins";
 import { eventProductFields } from "../products/sales";
 import { syncApplicationWithEvent } from "../semesterPlanning/events";
 import { requireFoodItem } from "./food";
@@ -273,7 +272,7 @@ export const sendRegistrationOpenAlert = internalMutation({
 				`registration-open:${registrationOpens}`,
 				"Påmeldingen er åpen! 🎉",
 			);
-			const origin = isLocalDevelopment() ? BIFROST_LOCAL_URL : BIFROST_URL;
+			const origin = bifrostOrigin();
 			const title = event.title
 				.replaceAll("&", "&amp;")
 				.replaceAll("<", "&lt;")

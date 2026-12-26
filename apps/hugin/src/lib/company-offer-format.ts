@@ -1,13 +1,14 @@
 import { semesterName } from "@workspace/shared/semester/labels";
-import { formatSemesterDay, osloToday, type SemesterRef, termOfDay } from "@workspace/shared/time";
+import {
+	DATE_PATTERNS,
+	formatOsloDate,
+	formatSemesterDay,
+	osloToday,
+	type SemesterRef,
+	termOfDay,
+} from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
 import { dateCellParts, dayAndMonth } from "./company-application-format";
-
-const OSLO_TIME = new Intl.DateTimeFormat("nb-NO", {
-	timeZone: "Europe/Oslo",
-	hour: "2-digit",
-	minute: "2-digit",
-});
 
 export function offerDayHeading(date: string): string {
 	return capitalize(formatSemesterDay(date, "long"));
@@ -26,7 +27,7 @@ export function osloDayMonth(epoch: number): string {
 }
 
 export function osloDayAndTime(epoch: number): string {
-	return `${osloDayMonth(epoch)} kl. ${OSLO_TIME.format(epoch)}`;
+	return `${osloDayMonth(epoch)} kl. ${formatOsloDate(epoch, DATE_PATTERNS.time)}`;
 }
 
 export function offerSemesterName(

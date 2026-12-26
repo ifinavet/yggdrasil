@@ -9,7 +9,7 @@ import { fetchQuery } from "convex/nextjs";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { notFoundOnConvexError } from "@/lib/notFoundOnConvexError";
+import { notFoundOnConvexError } from "@/lib/not-found-on-convex-error";
 import { withRedirect } from "@/utils/auth-redirect";
 import Register from "./register";
 

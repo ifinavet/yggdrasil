@@ -1,8 +1,8 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { formatOrgNumber } from "@workspace/shared/semester/orgNumber";
-import { Button } from "@workspace/ui/components//button";
+import { formatOrgNumber } from "@workspace/shared/semester/org-number";
+import { Button } from "@workspace/ui/components/button";
 import {
 	Card,
 	CardAction,
@@ -10,7 +10,7 @@ import {
 	CardFooter,
 	CardHeader,
 	CardTitle,
-} from "@workspace/ui/components//card";
+} from "@workspace/ui/components/card";
 import { CompanyLogo } from "@workspace/ui/components/company-logo";
 import { SafeHtml } from "@workspace/ui/components/safe-html";
 import { SearchField } from "@workspace/ui/components/search-field";

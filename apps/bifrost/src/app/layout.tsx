@@ -9,10 +9,10 @@ import { ThemeProvider } from "next-themes";
 import { Suspense } from "react";
 import "./globals.css";
 import { hasBasicRights } from "@workspace/auth";
+import ConvexClientProvider from "@workspace/auth/convex-client";
 import ClosingQuote from "@/components/common/closing-quote";
 import Header from "@/components/common/header";
 import BifrostSidebar from "@/components/common/sidebar/sidebar";
-import ConvexClientProvider from "@/providers/convex-client-provider";
 import UnauthorizedPage from "./unauthorized";
 
 const defaultUrl = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : BIFROST_LOCAL_URL;

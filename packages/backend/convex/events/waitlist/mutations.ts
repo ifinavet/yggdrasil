@@ -1,3 +1,4 @@
+import { DAY_MS, HOUR_MS } from "@workspace/shared/time";
 import { internal } from "../../_generated/api";
 import { internalMutation } from "../../_generated/server";
 import { logRegistrationChange, refreshTouched, type TouchedEvents } from "../../engagement/log";
@@ -6,17 +7,14 @@ import { OFFER_ANSWER_WINDOW_MS } from "./offer";
 
 export const checkPendingRegistrations = internalMutation({
 	handler: async (ctx) => {
-		const ONE_HOUR_MS = 60 * 60 * 1000;
-		const ONE_MONTH_MS = 30 * 24 * ONE_HOUR_MS;
-
 		const now = Date.now();
 
 		const eventsWithOpenRegistrations = await ctx.db
 			.query("events")
 			.withIndex("by_registrationOpens", (q) =>
-				q.gte("registrationOpens", now - ONE_MONTH_MS).lte("registrationOpens", now),
+				q.gte("registrationOpens", now - 30 * DAY_MS).lte("registrationOpens", now),
 			)
-			.filter((q) => q.gte(q.field("eventStart"), now - ONE_HOUR_MS))
+			.filter((q) => q.gte(q.field("eventStart"), now - HOUR_MS))
 			.filter((q) => q.eq(q.field("externalUrl"), ""))
 			.filter((q) => q.eq(q.field("published"), true))
 			.collect();

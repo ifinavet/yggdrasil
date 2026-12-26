@@ -9,8 +9,6 @@ export const orderStatus = v.union(
 	v.literal("rejected"),
 );
 
-export type OrderStatus = Infer<typeof orderStatus>;
-
 export const orderContact = v.object({
 	name: v.string(),
 	email: v.string(),

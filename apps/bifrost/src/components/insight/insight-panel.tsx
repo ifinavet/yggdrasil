@@ -4,8 +4,7 @@ import { cn } from "@workspace/ui/lib/utils";
 import { type ReactNode, useState } from "react";
 import { useIsPhone } from "./use-insight-params";
 
-export type LegendMark =
-	"swatch" | "line" | "dashed" | "hollow" | "hatch" | "average" | "thickness";
+type LegendMark = "swatch" | "line" | "dashed" | "hollow" | "hatch" | "average" | "thickness";
 
 export type Legend = { name: string; color?: string; mark?: LegendMark };
 
@@ -67,7 +66,7 @@ function LegendGlyph({ mark = "swatch", color }: Readonly<{ mark?: LegendMark; c
 	);
 }
 
-export function LegendRow({ items }: Readonly<{ items: readonly Legend[] }>) {
+function LegendRow({ items }: Readonly<{ items: readonly Legend[] }>) {
 	if (items.length === 0) return null;
 	return (
 		<ul className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 px-4 pb-1 text-[12.5px] max-md:px-3">
@@ -93,7 +92,6 @@ export function InsightPanel({
 	legend,
 	children,
 	table,
-	className,
 }: Readonly<{
 	title: ReactNode;
 	controls?: ReactNode;
@@ -101,19 +99,13 @@ export function InsightPanel({
 	legend?: readonly Legend[];
 	children: ReactNode;
 	table?: ReactNode;
-	className?: string;
 }>) {
 	const [showTable, setShowTable] = useState(false);
 	const phone = useIsPhone();
 	const fade =
 		"[@media(hover:hover)]:group-[:not(:hover,:focus-within)]/panel:opacity-0 transition-opacity";
 	return (
-		<section
-			className={cn(
-				"group/panel bg-card text-card-foreground min-w-0 rounded-lg border",
-				className,
-			)}
-		>
+		<section className="group/panel bg-card text-card-foreground min-w-0 rounded-lg border">
 			<div className="flex min-h-11 items-center gap-3 px-4 pt-3 pb-1 font-semibold max-md:min-h-10 max-md:px-3">
 				<h2 className="min-w-0 flex-1 text-sm font-semibold">{title}</h2>
 				<div className="ml-auto flex shrink-0 items-center gap-3.5 text-[13px] font-normal whitespace-nowrap">
@@ -145,17 +137,15 @@ export function InsightPanel({
 	);
 }
 
-export function DataTable({
+export function InsightTable({
 	head,
 	rows,
-	className,
 }: Readonly<{
 	head: readonly { label: string; right?: boolean }[];
 	rows: readonly (readonly ReactNode[])[];
-	className?: string;
 }>) {
 	return (
-		<table className={cn("w-full border-collapse tabular-nums", className)}>
+		<table className="w-full border-collapse tabular-nums">
 			<thead>
 				<tr>
 					{head.map((cell) => (

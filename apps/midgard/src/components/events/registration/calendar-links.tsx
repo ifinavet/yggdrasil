@@ -6,7 +6,7 @@ import { Button } from "@workspace/ui/components/button";
 import Image from "next/image";
 import { usePostHog } from "posthog-js/react";
 import { type CalendarEvent, googleCalendarUrl, outlookCalendarUrl } from "@/utils/calendar-links";
-import createCalendarEventIcs from "@/utils/icsCalendarEvent";
+import createCalendarEventIcs from "@/utils/ics-calendar-event";
 
 type Provider = "google" | "apple" | "outlook";
 

@@ -32,7 +32,7 @@ function BoundInput({
 	);
 }
 
-export const { useAppForm } = createFormHook({
+export const { useAppForm, withFieldGroup } = createFormHook({
 	fieldContext,
 	formContext,
 	fieldComponents: { Input: BoundInput },

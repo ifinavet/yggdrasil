@@ -34,8 +34,6 @@ export const invoiceStatus = v.union(
 	v.literal("cancelled"),
 );
 
-export type InvoiceStatus = Infer<typeof invoiceStatus>;
-
 export const invoicingSchema = {
 	invoices: defineTable({
 		source: invoiceSource,

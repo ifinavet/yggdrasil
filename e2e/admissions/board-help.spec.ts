@@ -9,7 +9,7 @@ import {
 
 test.beforeEach(async ({ page }) => {
 	await resetAdmissions("open");
-	await page.goto(bifrostUrl + "/admissions");
+	await page.goto(`${bifrostUrl}/admissions`);
 	await clearCookieNotice(page);
 });
 test("calendar actions explain their effects on hover and focus", async ({ page }) => {
@@ -51,7 +51,7 @@ test("the board can contact and schedule unmatched applicants directly", async (
 		(candidate) => candidate.availability,
 	)[0]?.day;
 	if (!day) throw new Error("Missing interview day");
-	await dialog.getByLabel("Tidspunkt").fill(day + "T10:00");
+	await dialog.getByLabel("Tidspunkt").fill(`${day}T10:00`);
 	await dialog.getByRole("combobox", { name: "To intervjuere" }).click();
 	for (const name of ["Kristin Berg", "Daniel Holm"])
 		await page.getByRole("option", { name, exact: true }).click();
@@ -59,7 +59,7 @@ test("the board can contact and schedule unmatched applicants directly", async (
 	await expect(save).toBeDisabled();
 	await dialog.getByRole("checkbox", { name: /Søkeren har bekreftet/ }).check();
 	await expect(save).toBeEnabled();
-	await dialog.getByLabel("Tidspunkt").fill(day + "T10:20");
+	await dialog.getByLabel("Tidspunkt").fill(`${day}T10:20`);
 	await expect(save).toBeDisabled();
 	await dialog.getByRole("checkbox", { name: /Søkeren har bekreftet/ }).check();
 	await save.click();
@@ -128,11 +128,11 @@ test("rapid decisions survive closing and reopening after the save indicator cle
 	await expect(page.getByText("Alle endringer er lagret", { exact: true })).toBeVisible();
 	await page.close();
 	const reopened = await context.newPage();
-	await reopened.goto(bifrostUrl + "/admissions");
+	await reopened.goto(`${bifrostUrl}/admissions`);
 	await reopened.getByRole("button", { name: "Utvelgelse", exact: true }).click();
 	for (const applicant of applicants) {
 		await expect(
-			reopened.getByRole("combobox", { name: "Flytt " + applicant.name, exact: true }),
+			reopened.getByRole("combobox", { name: `Flytt ${applicant.name}`, exact: true }),
 		).toHaveText("Videre");
 	}
 });

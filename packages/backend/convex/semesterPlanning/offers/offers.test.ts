@@ -1,4 +1,5 @@
 import { MIDGARD_URL } from "@workspace/shared/constants";
+import { MAX_OFFER_COMMENT_LENGTH } from "@workspace/shared/semester/limits";
 import { describe, expect, it } from "vitest";
 import {
 	activityFor,
@@ -635,6 +636,40 @@ describe("decline", () => {
 		);
 		expect((await applicationById(t, applicationId)).status).toBe("confirmed");
 	});
+});
+
+describe("a comment from the company", () => {
+	const answers = {
+		requestNewDate: (t: TestBackend, token: string, comment: string) =>
+			t.mutation(offers.mutations.requestNewDate, { token, dates: ["2027-02-16"], comment }),
+		decline: (t: TestBackend, token: string, comment: string) =>
+			t.mutation(offers.mutations.decline, { token, comment }),
+	};
+	const longest = "a".repeat(MAX_OFFER_COMMENT_LENGTH);
+
+	it.each(["requestNewDate", "decline"] as const)("is limited in length on %s", async (answer) => {
+		const { t, applicationId, editor } = await offerSetup();
+		const token = await sendAndGetToken(editor, applicationId);
+
+		expect(await refusalMessageFrom(answers[answer](t, token, `${longest}a`))).toBe(
+			"Kommentaren kan ha høyst 1000 tegn.",
+		);
+		expect((await listOffers(t, applicationId))[0]?.status).toBe("pending");
+
+		await answers[answer](t, token, ` ${longest} `);
+		expect((await activityFor(t, applicationId)).at(-1)?.comment).toBe(longest);
+	});
+
+	it.each(["requestNewDate", "decline"] as const)(
+		"is left out when blank on %s",
+		async (answer) => {
+			const { t, applicationId, editor } = await offerSetup();
+			const token = await sendAndGetToken(editor, applicationId);
+
+			await answers[answer](t, token, "  ");
+			expect((await activityFor(t, applicationId)).at(-1)).not.toHaveProperty("comment");
+		},
+	);
 });
 
 describe("an old link", () => {

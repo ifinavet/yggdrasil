@@ -20,42 +20,60 @@ export async function resolveInvoice(
 		return { kind: "ready", details: invoice.sentDetails, serviceAt: invoice.serviceAt };
 	}
 
-	if (invoice.source.kind === "jobListingOrder") {
-		const order = await ctx.db.get(invoice.source.orderId);
-		if (order?.status !== "published" || !order.companyId) return { kind: "cancel" };
-		const company = await ctx.db.get(order.companyId);
-		if (!company) return { kind: "fail", error: "Fant ikke bedriften til bestillingen." };
-		const product = await ctx.db.get(order.productId);
-		return {
-			kind: "ready",
-			serviceAt: invoice.serviceAt,
-			details: {
-				customer: {
-					name: company.registryName ?? company.name,
-					organizationNumber: String(company.orgNumber),
-					email: order.billing?.email ?? company.billing?.email,
-					billingDetails: order.billing?.address ?? company.billing?.address,
-					ehfInvoice: order.ehfInvoice,
-				},
-				invoiceText: `${order.productName}, bestilling ${order.reference}`,
-				yourReference: order.billing?.reference || company.billing?.reference,
-				comment: order.note?.trim() || undefined,
-				line: {
-					description: `${order.productName} (${order.quantity} stk.)`,
-					unitPrice: order.priceOre,
-					vatRate: order.vatRate ?? product?.vatRate ?? DEFAULT_VAT_RATE,
-				},
-			},
-		};
-	}
+	return invoice.source.kind === "jobListingOrder"
+		? resolveJobListingInvoice(ctx, invoice, invoice.source.orderId)
+		: resolveEventInvoice(ctx, invoice, invoice.source.applicationId);
+}
 
-	const application = await ctx.db.get(invoice.source.applicationId);
+async function resolveJobListingInvoice(
+	ctx: QueryCtx,
+	invoice: Doc<"invoices">,
+	orderId: Id<"jobListingOrders">,
+): Promise<InvoiceResolution> {
+	const order = await ctx.db.get(orderId);
+	if (order?.status !== "published" || !order.companyId) return { kind: "cancel" };
+	const company = await ctx.db.get(order.companyId);
+	if (!company) return { kind: "fail", error: "Fant ikke bedriften til bestillingen." };
+	const product = await ctx.db.get(order.productId);
+	return {
+		kind: "ready",
+		serviceAt: invoice.serviceAt,
+		details: {
+			customer: {
+				name: company.registryName ?? company.name,
+				organizationNumber: String(company.orgNumber),
+				email: order.billing?.email ?? company.billing?.email,
+				billingDetails: order.billing?.address ?? company.billing?.address,
+				ehfInvoice: order.ehfInvoice,
+			},
+			invoiceText: `${order.productName}, bestilling ${order.reference}`,
+			yourReference: order.billing?.reference || company.billing?.reference,
+			comment: order.note?.trim() || undefined,
+			line: {
+				description: `${order.productName} (${order.quantity} stk.)`,
+				unitPrice: order.priceOre,
+				vatRate: order.vatRate ?? product?.vatRate ?? DEFAULT_VAT_RATE,
+			},
+		},
+	};
+}
+
+async function resolveEventInvoice(
+	ctx: QueryCtx,
+	invoice: Doc<"invoices">,
+	applicationId: Id<"companyApplications">,
+): Promise<InvoiceResolution> {
+	const application = await ctx.db.get(applicationId);
 	const event = application?.eventId ? await ctx.db.get(application.eventId) : null;
 	if (application?.status !== "confirmed" || !event) return { kind: "cancel" };
 	const host = await ctx.db.get(event.hostingCompany);
 	const sponsor = sponsorStatus(host, event.eventStart);
-	if (invoice.cancelledForSponsor || sponsor === "exempt") return { kind: "cancel" };
-	if (!host) return { kind: "fail", error: "Fant ikke bedriften som holdt arrangementet." };
+	if (sponsor === "exempt") return { kind: "cancel" };
+	if (!host) {
+		return invoice.cancelledForSponsor
+			? { kind: "cancel" }
+			: { kind: "fail", error: "Fant ikke bedriften som holdt arrangementet." };
+	}
 	if (sponsor === "reconcile") {
 		return {
 			kind: "reconcile",
@@ -63,6 +81,7 @@ export async function resolveInvoice(
 			company: { _id: host._id, name: host.name },
 		};
 	}
+	if (invoice.cancelledForSponsor) return { kind: "cancel" };
 	const product = event.product
 		? await ctx.db.get(event.product.productId)
 		: await findProduct(ctx, application);

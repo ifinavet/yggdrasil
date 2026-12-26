@@ -1,17 +1,15 @@
 "use client";
 
-import { type Editor, isNodeSelection } from "@tiptap/react";
-import { Button } from "@workspace/ui/components//button";
-import { Input } from "@workspace/ui/components//input";
-import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components//popover";
-import { Separator } from "@workspace/ui/components//separator";
+import type { Editor } from "@tiptap/react";
+import { Button } from "@workspace/ui/components/button";
+import { Input } from "@workspace/ui/components/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
+import { Separator } from "@workspace/ui/components/separator";
 import { CornerDownLeft, ExternalLink, Link, Trash } from "lucide-react";
 import * as React from "react";
-import { useTiptapEditor } from "@/hooks/use-tiptap-editor";
-import { isMarkInSchema } from "@/utils/tiptap-utils";
 
 export interface LinkHandlerProps {
-	readonly editor: Editor | null;
+	readonly editor: Editor;
 	readonly onSetLink?: () => void;
 	readonly onLinkActive?: () => void;
 }
@@ -29,8 +27,6 @@ export const useLinkHandler = (props: Readonly<LinkHandlerProps>) => {
 	const [url, setUrl] = React.useState<string>("");
 
 	React.useEffect(() => {
-		if (!editor) return;
-
 		const { href } = editor.getAttributes("link");
 
 		if (editor.isActive("link") && !url) {
@@ -40,8 +36,6 @@ export const useLinkHandler = (props: Readonly<LinkHandlerProps>) => {
 	}, [editor, onLinkActive, url]);
 
 	React.useEffect(() => {
-		if (!editor) return;
-
 		const updateLinkState = () => {
 			const { href } = editor.getAttributes("link");
 			setUrl(href || "");
@@ -58,7 +52,7 @@ export const useLinkHandler = (props: Readonly<LinkHandlerProps>) => {
 	}, [editor, onLinkActive, url]);
 
 	const setLink = React.useCallback(() => {
-		if (!url || !editor) return;
+		if (!url) return;
 
 		const { from, to } = editor.state.selection;
 		const text = editor.state.doc.textBetween(from, to);
@@ -78,7 +72,6 @@ export const useLinkHandler = (props: Readonly<LinkHandlerProps>) => {
 	}, [editor, onSetLink, url]);
 
 	const removeLink = React.useCallback(() => {
-		if (!editor) return;
 		editor
 			.chain()
 			.focus()
@@ -93,22 +86,8 @@ export const useLinkHandler = (props: Readonly<LinkHandlerProps>) => {
 		setUrl,
 		setLink,
 		removeLink,
-		isActive: editor?.isActive("link") || false,
+		isActive: editor.isActive("link"),
 	};
-};
-
-export const LinkContent: React.FC<
-	Readonly<{
-		editor?: Editor | null;
-	}>
-> = ({ editor: providedEditor }) => {
-	const editor = useTiptapEditor(providedEditor);
-
-	const linkHandler = useLinkHandler({
-		editor: editor,
-	});
-
-	return <LinkMain {...linkHandler} />;
 };
 
 const LinkMain: React.FC<Readonly<LinkMainProps>> = ({
@@ -178,82 +157,28 @@ const LinkMain: React.FC<Readonly<LinkMainProps>> = ({
 	);
 };
 
-export interface LinkPopoverProps {
-	readonly editor?: Editor | null;
-	readonly hideWhenUnavailable?: boolean;
-	readonly onOpenChange?: (isOpen: boolean) => void;
-	readonly autoOpenOnLinkActive?: boolean;
-}
-
-export function LinkPopover({
-	editor: providedEditor,
-	hideWhenUnavailable = false,
-	onOpenChange,
-	autoOpenOnLinkActive = true,
-}: Readonly<LinkPopoverProps>) {
-	const editor = useTiptapEditor(providedEditor);
-
-	const linkInSchema = isMarkInSchema("link", editor);
-
+export function LinkPopover({ editor }: Readonly<{ editor: Editor }>) {
 	const [isOpen, setIsOpen] = React.useState(false);
 
-	const onSetLink = () => {
-		setIsOpen(false);
-	};
-
-	const onLinkActive = () => setIsOpen(autoOpenOnLinkActive);
-
 	const linkHandler = useLinkHandler({
-		editor: editor,
-		onSetLink,
-		onLinkActive,
+		editor,
+		onSetLink: () => setIsOpen(false),
+		onLinkActive: () => setIsOpen(true),
 	});
 
 	const isDisabled = React.useMemo(() => {
-		if (!editor) return true;
 		if (editor.isActive("codeBlock")) return true;
 		return !editor.can().setLink?.({ href: "" });
 	}, [editor]);
 
-	const canSetLink = React.useMemo(() => {
-		if (!editor) return false;
-		try {
-			return editor.can().setMark("link");
-		} catch {
-			return false;
-		}
-	}, [editor]);
+	const isActive = editor.isActive("link");
 
-	const isActive = editor?.isActive("link") ?? false;
-
-	const handleOnOpenChange = React.useCallback(
-		(nextIsOpen: boolean) => {
-			setIsOpen(nextIsOpen);
-			onOpenChange?.(nextIsOpen);
-		},
-		[onOpenChange],
-	);
-
-	const show = React.useMemo(() => {
-		if (!linkInSchema || !editor) {
-			return false;
-		}
-
-		if (hideWhenUnavailable) {
-			if (isNodeSelection(editor.state.selection) || !canSetLink) {
-				return false;
-			}
-		}
-
-		return true;
-	}, [linkInSchema, hideWhenUnavailable, editor, canSetLink]);
-
-	if (!show || !editor?.isEditable) {
+	if (!editor.schema.marks.link || !editor.isEditable) {
 		return null;
 	}
 
 	return (
-		<Popover open={isOpen} onOpenChange={handleOnOpenChange}>
+		<Popover open={isOpen} onOpenChange={setIsOpen}>
 			<PopoverTrigger asChild>
 				<Button
 					type="button"

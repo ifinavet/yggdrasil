@@ -1,5 +1,4 @@
-import { oreToKroner } from "@workspace/shared/products";
-import { formatNok } from "@workspace/shared/semester/prices";
+import { formatCount, oreToKroner } from "@workspace/shared/products";
 import { capitalize } from "@workspace/shared/utils";
 import { differenceInCalendarMonths, format, parse, startOfMonth } from "date-fns";
 import { nb } from "date-fns/locale";
@@ -83,5 +82,5 @@ export function productDescription(product: {
 			? COPY.product.uncapped
 			: COPY.product.capped(product.maxStudents);
 	if (product.unitPriceOre === undefined) return size;
-	return `${size} · ${COPY.product.price(formatNok(oreToKroner(product.unitPriceOre)))}`;
+	return `${size} · ${COPY.product.price(formatCount(oreToKroner(product.unitPriceOre)))}`;
 }

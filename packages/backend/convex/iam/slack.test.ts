@@ -125,6 +125,59 @@ describe("Slack private-channel archival", () => {
 	});
 });
 
+describe("Slack paged listings", () => {
+	function memberPages(pages: Array<{ ids: string[]; next?: string }>) {
+		const cursors: Array<string | null> = [];
+		const fetch = slackFetch((_method, params) => {
+			cursors.push(params.get("cursor"));
+			const page = pages[cursors.length - 1] ?? { ids: [], next: "more" };
+			return Response.json({
+				ok: true,
+				members: page.ids.map((id) => ({ id, profile: { email: `${id}@ifinavet.no` } })),
+				response_metadata: { next_cursor: page.next ?? "" },
+			});
+		});
+		vi.stubGlobal("fetch", fetch);
+		return cursors;
+	}
+
+	it("stops after a single page", async () => {
+		const cursors = memberPages([{ ids: ["U1", "U2"] }]);
+		const members = await slackClient({ botToken: "xoxb-test" }).listMembers();
+		expect(members.map(({ id }) => id)).toEqual(["U1", "U2"]);
+		expect(cursors).toEqual([null]);
+	});
+
+	it("follows the cursor and keeps the order of the pages", async () => {
+		const cursors = memberPages([
+			{ ids: ["U1"], next: "second" },
+			{ ids: [], next: "third" },
+			{ ids: ["U2"] },
+		]);
+		const members = await slackClient({ botToken: "xoxb-test" }).listMembers();
+		expect(members.map(({ id }) => id)).toEqual(["U1", "U2"]);
+		expect(cursors).toEqual([null, "second", "third"]);
+	});
+
+	it("gives up when the pages never end", async () => {
+		const cursors = memberPages([]);
+		await expect(slackClient({ botToken: "xoxb-test" }).listMembers()).rejects.toThrow(
+			"Slack returnerte for mange sider fra users.list.",
+		);
+		expect(cursors).toHaveLength(20);
+	});
+
+	it("reports the method Slack refused", async () => {
+		vi.stubGlobal(
+			"fetch",
+			slackFetch(() => Response.json({ ok: false, error: "missing_scope" })),
+		);
+		await expect(slackClient({ botToken: "xoxb-test" }).listMembers()).rejects.toThrow(
+			"Slack avviste users.list: missing_scope.",
+		);
+	});
+});
+
 describe("Slack managed channel membership", () => {
 	it("removes a departed managed member but preserves manual members", async () => {
 		const fetch = slackFetch((method, params) => {

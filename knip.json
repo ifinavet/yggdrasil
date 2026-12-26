@@ -1,0 +1,17 @@
+{
+	"$schema": "./node_modules/knip/schema.json",
+	"include": ["files", "dependencies", "exports"],
+	"ignoreExportsUsedInFile": true,
+	"playwright": {
+		"config": [],
+		"entry": ["playwright.config.ts", "e2e/**/*.spec.ts"]
+	},
+	"workspaces": {
+		"packages/auth": {
+			"includeEntryExports": true
+		},
+		"packages/shared": {
+			"includeEntryExports": true
+		}
+	}
+}

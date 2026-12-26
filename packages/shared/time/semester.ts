@@ -1,7 +1,7 @@
 import { TZDate, tz } from "@date-fns/tz";
 import { eachDayOfInterval, format, isThursday, isTuesday, isValid, parse } from "date-fns";
 import { nb } from "date-fns/locale";
-import { AUTUMN_FIRST_MONTH, OSLO_TIME_ZONE } from "./constants";
+import { AUTUMN_FIRST_MONTH, DAY_MS, OSLO_TIME_ZONE } from "./constants";
 import { formatLocalDate } from "./formatting";
 
 const IN_OSLO = { in: tz(OSLO_TIME_ZONE) };
@@ -23,6 +23,12 @@ export function isClockTime(value: string): boolean {
 
 export function osloToday(now: number): string {
 	return osloClock(now).slice(0, DAY_FORMAT.length);
+}
+
+export function osloDayAfter(timestamp: number, days: number): string {
+	return new Date(Date.parse(osloToday(timestamp)) + days * DAY_MS)
+		.toISOString()
+		.slice(0, DAY_FORMAT.length);
 }
 
 const OSLO_CLOCK = new Intl.DateTimeFormat("sv-SE", {

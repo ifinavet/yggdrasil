@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import type { OrganizerRole } from "@workspace/shared/constants";
+import { ORGANIZER_ROLE_LABELS, type OrganizerRole } from "@workspace/shared/constants";
 import { Button } from "@workspace/ui/components/button";
 import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field";
 import {
@@ -15,8 +15,8 @@ import {
 import { useQuery } from "convex/react";
 import { useId, useMemo, useState } from "react";
 import InternalMemberSelect from "@/components/common/forms/internal-member-select";
+import BaseDataTable from "@/components/common/tables/data-table";
 import { createColumns } from "./columns";
-import OrganizersTable from "./data-table";
 
 type OrganizerField = {
 	name: string;
@@ -105,9 +105,11 @@ export default function Organizers({
 							<SelectValue placeholder="Ansvarlig type" />
 						</SelectTrigger>
 						<SelectContent>
-							<SelectItem value="medhjelper">Medhjelper</SelectItem>
-							<SelectItem value="hovedansvarlig">Hovedansvarlig</SelectItem>
-							<SelectItem value="organsvarlig">Org-ansvarlig</SelectItem>
+							{Object.entries(ORGANIZER_ROLE_LABELS).map(([role, label]) => (
+								<SelectItem key={role} value={role}>
+									{label}
+								</SelectItem>
+							))}
 						</SelectContent>
 					</Select>
 					<Button
@@ -132,7 +134,12 @@ export default function Organizers({
 						Legg til ansvarlig
 					</Button>
 				</div>
-				<OrganizersTable columns={columns} data={selectedOrganizers} />
+				<BaseDataTable
+					columns={columns}
+					data={selectedOrganizers}
+					emptyMessage="Ingen ansvarlige er lagt til."
+					styles={{ container: "rounded-md border", emptyCell: "h-24" }}
+				/>
 			</div>
 			{isInvalid && <FieldError errors={field.state.meta.errors} />}
 		</Field>

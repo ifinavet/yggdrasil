@@ -2,10 +2,10 @@ import { components, internal } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../convex/_generated/server";
 import {
-	listOperations,
 	type Operation,
 	readOperation,
 	startDelivery,
+	workflowByKey,
 } from "../convex/admissions/delivery/workflow";
 import type { TestBackend } from "./fixtures";
 
@@ -13,11 +13,15 @@ export async function allOperations(ctx: QueryCtx) {
 	const refs = await ctx.db.query("admissionWorkflows").collect();
 	return await Promise.all(refs.map((ref) => readOperation(ctx, ref)));
 }
-export async function operationByKey(ctx: QueryCtx, key: string) {
-	const ref = await ctx.db
+export async function periodOperations(ctx: QueryCtx, periodId: Id<"admissionPeriods">) {
+	const refs = await ctx.db
 		.query("admissionWorkflows")
-		.withIndex("by_idempotencyKey", (q) => q.eq("idempotencyKey", key))
-		.unique();
+		.withIndex("by_periodId", (q) => q.eq("periodId", periodId))
+		.collect();
+	return await Promise.all(refs.map((ref) => readOperation(ctx, ref)));
+}
+export async function operationByKey(ctx: QueryCtx, key: string) {
+	const ref = await workflowByKey(ctx, key);
 	return ref ? readOperation(ctx, ref) : null;
 }
 export async function firstOperation(
@@ -25,7 +29,9 @@ export async function firstOperation(
 	periodId: Id<"admissionPeriods">,
 	kind: Operation["kind"],
 ) {
-	return (await listOperations(ctx, periodId)).find((operation) => operation.kind === kind) ?? null;
+	return (
+		(await periodOperations(ctx, periodId)).find((operation) => operation.kind === kind) ?? null
+	);
 }
 export async function stageOperation(
 	ctx: MutationCtx,
@@ -67,10 +73,7 @@ export async function finishOperation(t: TestBackend, key: string, failure?: str
 	const operation = await operationArgs(t, key);
 	if (!failure) await t.mutation(internal.admissions.internal.completeDelivery, { operation });
 	await t.run(async (ctx) => {
-		const ref = await ctx.db
-			.query("admissionWorkflows")
-			.withIndex("by_idempotencyKey", (q) => q.eq("idempotencyKey", key))
-			.unique();
+		const ref = await workflowByKey(ctx, key);
 		if (!ref) return;
 		const { workflow } = await ctx.runQuery(components.workflow.workflow.getStatus, {
 			workflowId: ref.workflowId,

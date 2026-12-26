@@ -4,14 +4,13 @@ import {
 	studentCapIssue,
 } from "@workspace/shared/semester/application";
 import { ESCAPE_ANSWERS, FOOD_PURCHASERS, VENUES } from "@workspace/shared/semester/labels";
+import { ORG_NUMBER_PATTERN } from "@workspace/shared/semester/org-number";
 import { hasDeadlinePassed } from "@workspace/shared/time";
 import { z } from "zod";
 import { COMPANY_APPLICATION_COPY } from "./company-application-questions";
 
-const ORG_NUMBER = /^\d{9}$/;
-
 const chosenCompanySchema = z.object({
-	orgNumber: z.string().regex(ORG_NUMBER),
+	orgNumber: z.string().regex(ORG_NUMBER_PATTERN),
 	name: z.string(),
 	organizationForm: z.string().optional(),
 	city: z.string().optional(),

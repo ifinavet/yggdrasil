@@ -1,4 +1,4 @@
-import { formatOrgNumber } from "@workspace/shared/semester/orgNumber";
+import { formatOrgNumber } from "@workspace/shared/semester/org-number";
 import { CompanyLogo } from "@workspace/ui/components/company-logo";
 import { cn } from "@workspace/ui/lib/utils";
 import { Lock } from "lucide-react";
@@ -9,8 +9,8 @@ import {
 	DateTile,
 	EventKind,
 	EventTitle,
-	Person,
 	PlanStatus,
+	PlanTeam,
 	RemovePlanEventButton,
 } from "./plan-parts";
 
@@ -24,8 +24,6 @@ export function PlanCards({
 			{days.map((day) => {
 				if (day.kind === "event") {
 					const { event } = day;
-					const team =
-						event.responsibleName || event.orgResponsibleName || event.helpers.length > 0;
 					return (
 						<li key={event._id} className="relative flex gap-3 px-4 py-3">
 							<DateTile date={day.date} />
@@ -40,15 +38,7 @@ export function PlanCards({
 								<div className="mt-1.5">
 									<EventKind extraDay={day.extraDay} />
 								</div>
-								{team && (
-									<div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 border-t pt-2.5">
-										{event.responsibleName && <Person name={event.responsibleName} small />}
-										{event.helpers.map((helper) => (
-											<Person key={helper.userId} name={helper.name} small />
-										))}
-										{event.orgResponsibleName && <Person name={event.orgResponsibleName} small />}
-									</div>
-								)}
+								<PlanTeam team={event} />
 							</div>
 							{canEdit && <RemovePlanEventButton event={event} />}
 						</li>
@@ -72,7 +62,6 @@ export function PlanCards({
 				}
 
 				const { row, details } = day;
-				const team = row.responsibleName || row.orgResponsibleName || row.helpers.length > 0;
 				return (
 					<li
 						key={day.date}
@@ -100,15 +89,7 @@ export function PlanCards({
 									<span className="text-muted-foreground"> · {details.contact.email}</span>
 								</div>
 							)}
-							{team && (
-								<div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 border-t pt-2.5">
-									{row.responsibleName && <Person name={row.responsibleName} small />}
-									{row.helpers.map((helper) => (
-										<Person key={helper.userId} name={helper.name} small />
-									))}
-									{row.orgResponsibleName && <Person name={row.orgResponsibleName} small />}
-								</div>
-							)}
+							<PlanTeam team={row} />
 						</div>
 					</li>
 				);
