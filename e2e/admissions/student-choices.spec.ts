@@ -34,7 +34,7 @@ test("a new applicant can follow the invitation at phone width", async ({ page }
 	await expect(page.getByText("Bli med i Navet!", { exact: true })).toBeVisible();
 	const apply = await admissionsLink(page, "Søk nå");
 	await apply.click();
-	await expect(page).toHaveURL(huginUrl + "/admissions");
+	await expect(page).toHaveURL(`${huginUrl}/admissions`);
 	await clearCookieNotice(page);
 	await expect(
 		page.getByText("Bare administratorer i Navet kan lese søknaden din.", { exact: true }),
@@ -46,7 +46,7 @@ test("a new applicant can follow the invitation at phone width", async ({ page }
 });
 test("different days and split shifts survive saving a draft", async ({ page }) => {
 	await resetAdmissions("open");
-	await page.goto(huginUrl + "/admissions");
+	await page.goto(`${huginUrl}/admissions`);
 	await clearCookieNotice(page);
 	await page.getByRole("button", { name: "Ja", exact: true }).click();
 	await page
@@ -97,7 +97,7 @@ test("a morning can be added after first selecting an afternoon through closing"
 	page,
 }) => {
 	await resetAdmissions("open");
-	await page.goto(huginUrl + "/admissions");
+	await page.goto(`${huginUrl}/admissions`);
 	await clearCookieNotice(page);
 	const starts = page.getByLabel("Fra", { exact: true });
 	await starts.first().fill("13:00");
