@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 
 type SitemapSources = {
-	events: Array<{ _id: string; slug?: string }>;
+	events: Array<{ _id: string }>;
 	jobListings: Array<{ _id: string }>;
 	pages: Array<{ identifier: string; updatedAt: number }>;
 };
@@ -16,8 +16,8 @@ const staticPaths = [
 	"/contact",
 ];
 
-export function eventPath(event: { _id: string; slug?: string }) {
-	return `/events/${encodeURIComponent(event.slug ?? event._id)}`;
+export function eventPath(event: { _id: string }) {
+	return `/events/${event._id}`;
 }
 
 export function infoPagePath(identifier: string) {

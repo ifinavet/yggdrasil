@@ -260,6 +260,18 @@ describe("stored duplicates before any repair", () => {
 		expect(await opened(TBD_SLUG)).toBe(first);
 	});
 
+	it("opens each listed event by its id when they share a slug", async () => {
+		const { t, insert, opened } = await fixture();
+		const ids = [
+			await insert({ slug: TBD_SLUG, published: true }),
+			await insert({ slug: TBD_SLUG, published: true }),
+		];
+
+		const listed = await t.query(api.events.queries.getUpcoming, { n: 5 });
+
+		expect(await Promise.all(listed.map(({ _id }) => opened(_id)))).toEqual(ids);
+	});
+
 	it("opens the published event when an older draft shares its slug", async () => {
 		const { insert, opened } = await fixture();
 		await insert({ slug: TBD_SLUG, title: "TBD" });

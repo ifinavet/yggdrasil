@@ -69,10 +69,9 @@ describe("eventJsonLd", () => {
 		});
 	});
 
-	it("links to the slug when the event has one", () => {
-		expect(eventJsonLd({ ...event, slug: "sky workshop" }).url).toBe(
-			"https://ifinavet.no/events/sky%20workshop",
-		);
+	it("links to the id when the event shares its slug", () => {
+		const shared = { ...event, slug: "v27-tbd-1RX2" };
+		expect(eventJsonLd(shared).url).toBe(`https://ifinavet.no/events/${event._id}`);
 	});
 
 	it("leaves the image out when the company has no logo", () => {
