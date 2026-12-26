@@ -1,3 +1,4 @@
+import { defaultFeedbackFields } from "@workspace/shared/feedback";
 import {
 	addResponseToReport,
 	createReportQuestions,
@@ -7,7 +8,6 @@ import {
 } from "@workspace/shared/feedback/report";
 import { feedbackReportCsv } from "@workspace/shared/feedback/report-csv";
 import { describe, expect, it } from "vitest";
-import { defaultFeedbackFields } from "../defaultFields";
 
 function emptyReport(): FeedbackReport {
 	return {

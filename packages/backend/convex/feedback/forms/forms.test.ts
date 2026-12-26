@@ -1,3 +1,4 @@
+import { defaultFeedbackFields } from "@workspace/shared/feedback";
 import { describe, expect, it } from "vitest";
 import {
 	asUser,
@@ -9,7 +10,6 @@ import {
 } from "../../../test/fixtures";
 import { api } from "../../_generated/api";
 import type { AccessRole } from "../../auth/accessRights";
-import { defaultFeedbackFields } from "../defaultFields";
 
 const feedbackMutations = api.feedback.forms.mutations;
 const feedbackQueries = api.feedback.forms.queries;

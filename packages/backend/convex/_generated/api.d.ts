@@ -79,7 +79,6 @@ import type * as events_slack_reminders from "../events/slack/reminders.js";
 import type * as events_slack_state from "../events/slack/state.js";
 import type * as events_waitlist_mutations from "../events/waitlist/mutations.js";
 import type * as events_waitlist_offer from "../events/waitlist/offer.js";
-import type * as feedback_defaultFields from "../feedback/defaultFields.js";
 import type * as feedback_delivery_campaigns from "../feedback/delivery/campaigns.js";
 import type * as feedback_delivery_content from "../feedback/delivery/content.js";
 import type * as feedback_delivery_emailContext from "../feedback/delivery/emailContext.js";
@@ -282,7 +281,6 @@ declare const fullApi: ApiFromModules<{
   "events/slack/state": typeof events_slack_state;
   "events/waitlist/mutations": typeof events_waitlist_mutations;
   "events/waitlist/offer": typeof events_waitlist_offer;
-  "feedback/defaultFields": typeof feedback_defaultFields;
   "feedback/delivery/campaigns": typeof feedback_delivery_campaigns;
   "feedback/delivery/content": typeof feedback_delivery_content;
   "feedback/delivery/emailContext": typeof feedback_delivery_emailContext;

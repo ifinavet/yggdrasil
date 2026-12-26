@@ -1,6 +1,7 @@
 import type { EmailEvent, EmailId, SendEmailOptions } from "@convex-dev/resend";
 import { NAVET_LOGO_URL } from "@workspace/emails/constants";
 import { BIFROST_LOCAL_URL, DEGREES, HUGIN_LOCAL_URL } from "@workspace/shared/constants";
+import { defaultFeedbackFields } from "@workspace/shared/feedback";
 import { reportAccessDeniedMessage, reportHighlights } from "@workspace/shared/feedback/report";
 import { feedbackReportCsv } from "@workspace/shared/feedback/report-csv";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
@@ -23,8 +24,7 @@ import {
 import { api, internal } from "../../_generated/api";
 import { recoverableNotices } from "../../events/slack/recovery";
 import { hashLinkToken } from "../../lib/tokens";
-import { defaultFeedbackFields } from "../defaultFields";
-import { feedbackResend } from "../delivery/messages";
+import { trackedEmail } from "../../lib/trackedEmail";
 import { followupFinishedAt } from "./lifecycle";
 
 const reports = api.feedback.reports;
@@ -92,7 +92,7 @@ async function queued(f: Awaited<ReturnType<typeof fixture>>) {
 	});
 	return reportId;
 }
-const resendApiKey = feedbackResend.config.apiKey;
+const resendApiKey = trackedEmail.config.apiKey;
 beforeEach(() => {
 	vi.useFakeTimers();
 	vi.setSystemTime(now);
@@ -102,7 +102,7 @@ beforeEach(() => {
 afterEach(() => {
 	vi.useRealTimers();
 	vi.unstubAllEnvs();
-	feedbackResend.config.apiKey = resendApiKey;
+	trackedEmail.config.apiKey = resendApiKey;
 });
 
 describe("company feedback reports", () => {
@@ -698,7 +698,7 @@ describe("report boundary cases", () => {
 			recipientEmail: "contact@example.test",
 		});
 		vi.stubEnv("APP_ENV", "test");
-		feedbackResend.config.apiKey = "";
+		trackedEmail.config.apiKey = "";
 		await f.t.action(jobs.mail.sendReportEmail, { reportId });
 		expect(await f.t.run((ctx) => ctx.db.get(reportId))).toMatchObject({
 			status: "approved",
@@ -731,9 +731,9 @@ describe("report boundary cases", () => {
 				role: "hovedansvarlig",
 			}),
 		);
-		const sendEmail = vi.spyOn(feedbackResend, "sendEmail");
+		const sendEmail = vi.spyOn(trackedEmail, "sendEmail");
 		vi.stubEnv("APP_ENV", "test");
-		feedbackResend.config.apiKey = "re_test";
+		trackedEmail.config.apiKey = "re_test";
 		await f.t.action(jobs.mail.sendReportEmail, { reportId });
 		const report = await f.t.run((ctx) => ctx.db.get(reportId));
 		const emailId = report?.emailId as EmailId;
@@ -743,7 +743,7 @@ describe("report boundary cases", () => {
 		expect(sent.bcc).toEqual(["lead@example.test"]);
 		expect(sent.html).toContain("Ola Nordmann");
 		expect(sent.html).toContain("mailto:lead@example.test");
-		expect(await f.t.run((ctx) => feedbackResend.status(ctx, emailId))).toMatchObject({
+		expect(await f.t.run((ctx) => trackedEmail.status(ctx, emailId))).toMatchObject({
 			status: "waiting",
 		});
 		expect(await f.t.run((ctx) => ctx.db.query("feedbackReportLocalEmails").collect())).toEqual([]);

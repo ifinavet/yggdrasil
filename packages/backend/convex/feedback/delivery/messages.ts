@@ -13,11 +13,9 @@ import {
 import { recordReminderSent } from "../../events/reminders/delivery";
 import { feedbackSentText, reportSentText } from "../../events/slack/messages";
 import { queueEventNotification } from "../../events/slack/state";
-import { trackedEmail as feedbackResend } from "../../lib/trackedEmail";
+import { trackedEmail } from "../../lib/trackedEmail";
 import { feedbackEmailContext } from "./emailContext";
 import { queueFeedbackEmail } from "./queue";
-
-export { feedbackResend };
 
 export const deliveryArgs = {
 	inviteId: v.id("feedbackInvites"),
@@ -115,9 +113,9 @@ export async function cancelInvitationEmails(ctx: MutationCtx, inviteId: Id<"fee
 	for (const delivery of deliveries) {
 		if (delivery.emailId.startsWith("local:")) continue;
 		const emailId = delivery.emailId as EmailId;
-		const status = await feedbackResend.status(ctx, emailId);
+		const status = await trackedEmail.status(ctx, emailId);
 		if (status && (status.status === "waiting" || status.status === "queued"))
-			await feedbackResend.cancelEmail(ctx, emailId);
+			await trackedEmail.cancelEmail(ctx, emailId);
 	}
 }
 
