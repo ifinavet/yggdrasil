@@ -9,6 +9,7 @@ import {
 	earlierPrikkSplit,
 	FIRST_INSIGHT_START,
 	firstTimersByEvent,
+	getFirstPurchase,
 	INVOICES_FROM,
 	type InsightEvent,
 	type InsightSemester,
@@ -17,17 +18,20 @@ import {
 	isPrikkSemesterMeasured,
 	nextSemester,
 	offerValueRange,
+	type Purchase,
 	parseSemesterCode,
 	prikkerBySemester,
 	type ReachGroup,
 	repeatNoShows,
 	sameDateLastYear,
 	semesterCode,
+	summarizeCompanyOffers,
 } from "@workspace/shared/insight";
 import { datedListingSales, type Sale } from "@workspace/shared/products";
 import {
 	eventSemesterRange,
 	hourStart,
+	isSemesterRunning,
 	latestSemester,
 	osloToday,
 	TERM_BY_SEMESTER,
@@ -729,11 +733,15 @@ export const companies = query({
 				...listings.map((listing) => listing.company),
 			]),
 		];
-		const companyNames = await companyInfo(ctx, companyIds);
+		const [companyNames, firstStarts] = await Promise.all([
+			companyInfo(ctx, companyIds),
+			companyFirstStarts(ctx, companyIds),
+		]);
+		const purchases = new Map<string, Purchase[]>();
 		const sales = new Map<string, Map<string, CompanySales>>();
 		for (const sale of [
 			...eventSales(held, companyNames),
-			...(await listingSales(ctx, listings, companyNames)),
+			...(await listingSales(ctx, listings, companyNames, datedListingSales)),
 		]) {
 			const semester = insightSemester(sale.soldAt);
 			if (sale.excluded || !semester) continue;
@@ -744,8 +752,13 @@ export const companies = query({
 			if (sale.category === "job_listing") entry.listings += sale.quantity;
 			perCode.set(code, entry);
 			sales.set(sale.companyId, perCode);
+			purchases.set(sale.companyId, [
+				...(purchases.get(sale.companyId) ?? []),
+				{ product: sale.productName, soldAt: sale.soldAt },
+			]);
 		}
 
+		const unfinished = isSemesterRunning(now) ? open : target;
 		const companies = companyIds.map((companyId) => {
 			const info = companyNames.get(companyId);
 			return {
@@ -755,6 +768,12 @@ export const companies = query({
 				status: status.get(companyId) ?? "none",
 				reach: [...(programReach.get(companyId) ?? [])],
 				sales: [...(sales.get(companyId)?.values() ?? [])],
+				firstPurchase: info?.mainSponsor
+					? null
+					: getFirstPurchase(purchases.get(companyId) ?? [], {
+							unfinished,
+							knownSince: firstStarts.get(companyId),
+						}),
 				feedback: [...(feedback.get(companyId)?.values() ?? [])],
 			};
 		});
@@ -829,10 +848,19 @@ async function semesterPlanDemand(ctx: QueryCtx, now: number) {
 					applicationsFor(ctx, found._id),
 				]);
 				if (dates.length === 0) return null;
+				const offers = await Promise.all(
+					applications.map((application) =>
+						ctx.db
+							.query("companyApplicationOffers")
+							.withIndex("by_applicationId", (q) => q.eq("applicationId", application._id))
+							.take(MAX_OFFERS),
+					),
+				);
 				return {
 					code: semesterCode(semester),
 					applications: applications.length,
 					dates: dates.filter((date) => !date.closedLabel).length,
+					offers: summarizeCompanyOffers(offers.flat()),
 				};
 			}),
 	);

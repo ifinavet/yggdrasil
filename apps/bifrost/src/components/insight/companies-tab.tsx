@@ -32,6 +32,7 @@ import {
 	PRIMARY_SERIES_COLOR,
 } from "@/components/common/chart-colors";
 import { CompanyMap, CompanyTenure, OutboundTargets, RevenueByCompany } from "./company-portfolio";
+import { CompanyOffers, FirstProductReturns, TopCompanies } from "./company-purchases";
 import { FilterSelect } from "./filter-select";
 import { formatRating, formatShare, niceCeiling, wholePercent } from "./format";
 import { scopeCode, trendColumns, useInsight } from "./insight-context";
@@ -359,7 +360,7 @@ export function CompaniesTab({
 			},
 			{
 				key: "year",
-				name: "Innen ett år",
+				name: "Neste to semestre",
 				color: INSIGHT_ACCENT_COLOR,
 				values: comebacks.map((entry) =>
 					entry?.returnedWithinYear == null
@@ -371,7 +372,9 @@ export function CompaniesTab({
 		bases: comebacks.map((entry) => {
 			if (entry === null) return null;
 			const withinYear =
-				entry.returnedWithinYear === null ? "" : `, ${entry.returnedWithinYear} innen ett år`;
+				entry.returnedWithinYear === null
+					? ""
+					: `, ${entry.returnedWithinYear} i løpet av de neste to semestrene`;
 			return `${entry.returned} av ${entry.companies} bedrifter neste semester${withinYear}`;
 		}),
 	};
@@ -651,7 +654,7 @@ export function CompaniesTab({
 					half
 					legend={[
 						{ name: "Neste semester", color: PRIMARY_SERIES_COLOR, mark: "line" },
-						{ name: "Innen ett år", color: INSIGHT_ACCENT_COLOR, mark: "line" },
+						{ name: "Neste to semestre", color: INSIGHT_ACCENT_COLOR, mark: "line" },
 					]}
 				/>
 				<TrendPanel
@@ -665,6 +668,7 @@ export function CompaniesTab({
 					half
 				/>
 			</div>
+			<CompanyOffers plan={data.plan} columns={planColumns} />
 			<CompanyMap
 				stats={stats}
 				averageDemand={averageDemand}
@@ -674,6 +678,8 @@ export function CompaniesTab({
 			<div className="grid gap-4 max-md:gap-3 md:grid-cols-2">
 				<RevenueByCompany stats={stats} />
 				<CompanyTenure stats={stats} />
+				<TopCompanies companies={data.companies} columns={columns} />
+				<FirstProductReturns companies={data.companies} />
 			</div>
 			{stats.length > 0 && (
 				<InsightPanel
