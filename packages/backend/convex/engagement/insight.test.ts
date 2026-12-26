@@ -339,6 +339,8 @@ describe("insight queries", () => {
 				registered: 1,
 				population: 1,
 				withPrikk: 0,
+				attended: 1,
+				missed: 0,
 			},
 			{
 				cohort: "Master 4. år",
@@ -346,6 +348,8 @@ describe("insight queries", () => {
 				registered: 1,
 				population: 1,
 				withPrikk: 0,
+				attended: 0,
+				missed: 1,
 			},
 		]);
 		expect(data.feedback[0]).toMatchObject({
@@ -355,6 +359,41 @@ describe("insight queries", () => {
 			answered: 3,
 		});
 		expect(data.feedback[0]?.channels).toEqual([["Venner", 2]]);
+	});
+
+	it("leaves students undecided in reach until attendance is recorded", async () => {
+		const { t, companyId, admin, eventId, ada, bo } = await world();
+		const upcoming = await insertEvent(t, companyId, {
+			registrationOpens: OPENS,
+			eventStart: NOW + DAY_MS,
+			participationLimit: 2,
+		});
+		const cy = await insertUser(t, "cy@example.test");
+		await insertStudent(t, cy._id, { degree: "Master", year: 4, studyProgram: "Data science" });
+		await t.run(async (ctx) => {
+			for (const user of [ada, bo, cy]) {
+				await ctx.db.insert("registrations", {
+					eventId: upcoming,
+					userId: user._id,
+					status: "registered",
+					registrationTime: OPENS,
+				});
+			}
+			await refreshEventStats(ctx, eventId);
+			await refreshEventStats(ctx, upcoming);
+		});
+		const data = await admin.query(api.engagement.insight.students, { now: NOW });
+		expect(
+			data.reach.map(({ program, registered, attended, missed }) => ({
+				program,
+				registered,
+				attended,
+				missed,
+			})),
+		).toEqual([
+			{ program: "Informatikk", registered: 1, attended: 1, missed: 0 },
+			{ program: "Data science", registered: 2, attended: 0, missed: 1 },
+		]);
 	});
 
 	it("counts prikker per semester, the share of registered students and earlier prikker", async () => {

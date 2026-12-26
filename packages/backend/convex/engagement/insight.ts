@@ -18,8 +18,10 @@ import {
 	offerValueRange,
 	parseSemesterCode,
 	prikkerBySemester,
+	type ReachGroup,
 	repeatNoShows,
 	sameDateLastYear,
+	sameSemester,
 	semesterCode,
 } from "@workspace/shared/insight";
 import { datedListingSales, type Sale } from "@workspace/shared/products";
@@ -495,17 +497,16 @@ export const students = query({
 				.filter((row) => row.at >= openRange.start && row.at < openRange.end)
 				.map((row) => row.userId),
 		);
-		const reach = new Map<
-			string,
-			{
-				cohort: string;
-				program: string;
-				rank: number;
-				registered: number;
-				population: number;
-				withPrikk: number;
-			}
-		>();
+		const attended = new Set<string>();
+		const expected = new Set<string>();
+		for (const event of held) {
+			const stats = stored.get(event._id);
+			const semester = insightSemester(event.eventStart);
+			if (!stats || !isIdentified(stats) || !semester || !sameSemester(semester, open)) continue;
+			for (const userId of stats.registrants) expected.add(userId);
+			for (const userId of attendedUsers(stats)) attended.add(userId);
+		}
+		const reach = new Map<string, ReachGroup & { rank: number }>();
 		const touch = (student: Doc<"students">, isRegistered: boolean) => {
 			const label = getCohortLabel(student);
 			const group = getCohortGroup(student);
@@ -518,10 +519,14 @@ export const students = query({
 				registered: 0,
 				population: 0,
 				withPrikk: 0,
+				attended: 0,
+				missed: 0,
 			};
 			entry.population += 1;
 			if (isRegistered) {
 				entry.registered += 1;
+				if (attended.has(student.userId)) entry.attended += 1;
+				else if (expected.has(student.userId)) entry.missed += 1;
 				if (prikkUsers.has(student.userId)) entry.withPrikk += 1;
 			}
 			reach.set(key, entry);

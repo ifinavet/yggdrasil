@@ -10,10 +10,10 @@ import {
 	SelectValue,
 } from "@workspace/ui/components/select";
 import type { CSSProperties, ReactNode } from "react";
-import { INSIGHT_ACCENT_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
+import { PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
 import { formatShare } from "./format";
 import { InsightPanel, InsightTable, type Legend } from "./insight-panel";
-import { TipMuted, TipSwatch, useTip } from "./tooltip";
+import { useTip } from "./tooltip";
 import { useIsPhone } from "./use-insight-params";
 
 export type Breakdown = {
@@ -26,39 +26,30 @@ export type Breakdown = {
 	legend?: readonly Legend[];
 };
 
-const THICKNESS_MIN = 5;
-const THICKNESS_RANGE = 13;
-
-function barThickness(size: number, biggest: number) {
-	return Math.round(THICKNESS_MIN + THICKNESS_RANGE * Math.sqrt(size / Math.max(1, biggest)));
-}
+export type BreakdownControls = Pick<Breakdown, "controls" | "alwaysShowControls">;
 
 export function Track({
 	width,
 	height,
 	color = PRIMARY_SERIES_COLOR,
-	average,
-	children,
+	marker,
 }: Readonly<{
 	width: number;
 	height: number;
 	color?: string;
-	average?: number | null;
-	children?: ReactNode;
+	marker?: number;
 }>) {
 	const style: CSSProperties = { height };
 	return (
 		<div className="bg-muted relative rounded-[3px]" style={style}>
-			{children ?? (
-				<i
-					className="absolute inset-y-0 left-0 rounded-r-[3px]"
-					style={{ width: `${Math.min(100, Math.max(0, width * 100))}%`, background: color }}
-				/>
-			)}
-			{average !== null && average !== undefined && (
+			<i
+				className="absolute inset-y-0 left-0 rounded-r-[3px]"
+				style={{ width: `${Math.min(100, Math.max(0, width * 100))}%`, background: color }}
+			/>
+			{marker !== undefined && (
 				<b
 					className="border-foreground absolute -top-1 -bottom-1 w-0 border-l-[1.5px] border-dashed"
-					style={{ left: `${Math.min(100, average * 100)}%` }}
+					style={{ left: `${Math.min(100, marker * 100)}%` }}
 				/>
 			)}
 		</div>
@@ -92,64 +83,6 @@ export function Rows({ children }: Readonly<{ children: ReactNode }>) {
 	);
 }
 
-function BarRows({
-	rows,
-	average,
-	max = 1,
-	what,
-	format = formatShare,
-	color,
-	averageName = "Snitt",
-}: Readonly<{
-	rows: readonly BarRow[];
-	average?: number | null;
-	averageName?: string;
-	max?: number;
-	what: string;
-	format?: (value: number) => string;
-	color?: string;
-}>) {
-	const sizes = rows.map((row) => row.seats ?? row.events);
-	const biggest = Math.max(...sizes);
-	return (
-		<Rows>
-			{rows.map((row, index) => (
-				<RowShell
-					key={row.label}
-					label={row.label}
-					value={row.value === null ? "Ikke målt" : format(row.value)}
-					tip={
-						<div>
-							<b className="font-semibold">{row.label}</b>
-							<div>
-								{row.value === null ? "Ikke målt" : format(row.value)} {what}
-							</div>
-							<TipMuted>
-								{row.seats === null ? "" : `${formatCount(row.seats)} plasser, `}
-								{row.events} arrangementer
-							</TipMuted>
-							{average !== null && average !== undefined && (
-								<div>
-									<TipMuted>
-										{averageName} {format(average)}
-									</TipMuted>
-								</div>
-							)}
-						</div>
-					}
-				>
-					<Track
-						width={(row.value ?? 0) / max}
-						color={color}
-						height={barThickness(sizes[index] ?? 0, biggest)}
-						average={average === null || average === undefined ? null : average / max}
-					/>
-				</RowShell>
-			))}
-		</Rows>
-	);
-}
-
 export function BarTable({
 	title,
 	rows,
@@ -180,131 +113,14 @@ export function BarTable({
 	);
 }
 
-export function thicknessLegend(unit: "plasser" | "arrangementer"): Legend {
-	return { name: `Tykkelse: antall ${unit}`, mark: "thickness" };
-}
-
-export function barBreakdown(
-	key: string,
-	title: string,
-	rows: readonly BarRow[],
-	options: {
-		average?: number | null;
-		max?: number;
-		what: string;
-		controls?: ReactNode;
-		alwaysShowControls?: boolean;
-		format?: (value: number) => string;
-		valueLabel?: string;
-		averageName?: string;
-		color?: string;
-	},
-): Breakdown | null {
-	const filtered = options.alwaysShowControls === true && options.controls !== undefined;
-	if (rows.length === 0 && !filtered) return null;
+export function rowsBreakdown(rows: readonly unknown[], breakdown: Breakdown): Breakdown | null {
+	if (rows.length > 0) return breakdown;
+	if (!breakdown.alwaysShowControls || breakdown.controls === undefined) return null;
 	return {
-		key,
-		title,
-		body:
-			rows.length === 0 ? (
-				<p className="text-muted-foreground px-4 py-3 text-sm">Ingen arrangementer for valget</p>
-			) : (
-				<BarRows
-					rows={rows}
-					average={options.average}
-					averageName={options.averageName}
-					max={options.max}
-					what={options.what}
-					format={options.format}
-					color={options.color}
-				/>
-			),
-		table: (
-			<BarTable title={title} rows={rows} format={options.format} valueLabel={options.valueLabel} />
-		),
-		controls: options.controls,
-		alwaysShowControls: options.alwaysShowControls,
-		legend: [
-			...(options.average === null || options.average === undefined
-				? []
-				: [{ name: options.averageName ?? "Snitt", mark: "average" } satisfies Legend]),
-			thicknessLegend(rows.some((row) => row.seats !== null) ? "plasser" : "arrangementer"),
-		],
+		...breakdown,
+		body: <p className="text-muted-foreground px-4 py-3 text-sm">Ingen arrangementer for valget</p>,
+		legend: undefined,
 	};
-}
-
-export function ReminderRows({ rows }: Readonly<{ rows: readonly BarRow[] }>) {
-	const biggest = Math.max(...rows.map((row) => row.seats ?? 0));
-	return (
-		<Rows>
-			{rows.map((row) => {
-				const attended = row.value ?? 0;
-				const left = row.cancelled ?? 0;
-				return (
-					<RowShell
-						key={row.label}
-						label={row.label}
-						value={formatShare(attended)}
-						tip={
-							<div>
-								<b className="font-semibold">{row.label}</b>
-								<div>
-									<TipSwatch color={PRIMARY_SERIES_COLOR} />
-									{formatShare(attended)} møtte opp av dem som beholdt plassen
-								</div>
-								<div>
-									{row.cancelled === null ? (
-										"Avmeldinger ikke målt"
-									) : (
-										<>
-											<TipSwatch color={INSIGHT_ACCENT_COLOR} />
-											{formatShare(left)} meldte seg av etterpå
-										</>
-									)}
-								</div>
-								<TipMuted>{formatCount(row.seats ?? 0)} hadde plass 2 dager før</TipMuted>
-							</div>
-						}
-					>
-						<Track width={0} height={barThickness(row.seats ?? 0, biggest)}>
-							<div className="absolute inset-0 flex overflow-hidden rounded-[3px]">
-								<i
-									style={{
-										width: `${attended * (1 - left) * 100}%`,
-										background: PRIMARY_SERIES_COLOR,
-									}}
-								/>
-								<i style={{ width: `${left * 100}%`, background: INSIGHT_ACCENT_COLOR }} />
-							</div>
-						</Track>
-					</RowShell>
-				);
-			})}
-		</Rows>
-	);
-}
-
-export function ReminderTable({ rows }: Readonly<{ rows: readonly BarRow[] }>) {
-	return (
-		<InsightTable
-			head={[
-				{ label: "Påminnelse" },
-				{ label: "Møtte opp", right: true },
-				{ label: "Meldte seg av etterpå", right: true },
-				{ label: "Hadde plass 2 dager før", right: true },
-				{ label: "Arrangementer", right: true },
-			]}
-			rows={rows.map((row) => [
-				row.label,
-				row.value === null ? "Ikke målt" : formatShare(row.value),
-				row.cancelled === null || row.cancelled === undefined
-					? "Ikke målt"
-					: formatShare(row.cancelled),
-				formatCount(row.seats ?? 0),
-				row.events,
-			])}
-		/>
-	);
 }
 
 export function Breakdowns({

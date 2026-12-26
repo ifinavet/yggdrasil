@@ -1,0 +1,106 @@
+"use client";
+
+import { type DemandRow, ratio } from "@workspace/shared/insight";
+import { formatCount } from "@workspace/shared/products";
+import { INSIGHT_ACCENT_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
+import { type Breakdown, type BreakdownControls, RowShell, Rows, rowsBreakdown } from "./bars";
+import { formatPerTenSeats, isUnknownLabel } from "./format";
+import { InsightTable, type Legend } from "./insight-panel";
+import { TipMuted } from "./tooltip";
+
+const UNUSED_COLOR = "var(--border)";
+
+const LEGEND: readonly Legend[] = [
+	{ name: "Ville ha plass", color: PRIMARY_SERIES_COLOR },
+	{ name: "Ledig", color: UNUSED_COLOR },
+	{ name: "Flere enn det var plass til", color: INSIGHT_ACCENT_COLOR },
+];
+
+export function mostWantedFirst(rows: readonly DemandRow[]) {
+	const demand = (row: DemandRow) => ratio(row.wanted, row.seats) ?? 0;
+	return [...rows].sort(
+		(a, b) => Number(isUnknownLabel(a)) - Number(isUnknownLabel(b)) || demand(b) - demand(a),
+	);
+}
+
+export function demandSegments(demand: number, scale: number) {
+	return {
+		wanted: Math.min(demand, 1) / scale,
+		unused: Math.max(0, 1 - demand) / scale,
+		over: Math.max(0, demand - 1) / scale,
+	};
+}
+
+function DemandBar({ demand, scale }: Readonly<{ demand: number; scale: number }>) {
+	const { wanted, unused, over } = demandSegments(demand, scale);
+	return (
+		<div className="flex h-4 overflow-hidden rounded-r-[3px]">
+			<i style={{ width: `${wanted * 100}%`, background: PRIMARY_SERIES_COLOR }} />
+			<i style={{ width: `${unused * 100}%`, background: UNUSED_COLOR }} />
+			<i
+				className={over > 0 ? "border-card border-l-2" : undefined}
+				style={{ width: `${over * 100}%`, background: INSIGHT_ACCENT_COLOR }}
+			/>
+		</div>
+	);
+}
+
+function DemandRows({ rows }: Readonly<{ rows: readonly DemandRow[] }>) {
+	const scale = Math.max(1, ...rows.map((row) => ratio(row.wanted, row.seats) ?? 0));
+	return (
+		<Rows>
+			{rows.map((row) => {
+				const demand = ratio(row.wanted, row.seats) ?? 0;
+				return (
+					<RowShell
+						key={row.label}
+						label={row.label}
+						value={<span className="font-semibold">{formatPerTenSeats(demand)}</span>}
+						tip={
+							<div>
+								<b className="font-semibold">{row.label}</b>
+								<div>
+									{formatCount(row.wanted)} ville ha {formatCount(row.seats)} plasser
+								</div>
+								<TipMuted>{row.events} arrangementer</TipMuted>
+							</div>
+						}
+					>
+						<DemandBar demand={demand} scale={scale} />
+					</RowShell>
+				);
+			})}
+		</Rows>
+	);
+}
+
+export function demandBreakdown(
+	key: string,
+	{ title, column }: { title: string; column: string },
+	rows: readonly DemandRow[],
+	controls: BreakdownControls = {},
+): Breakdown | null {
+	return rowsBreakdown(rows, {
+		key,
+		title,
+		body: <DemandRows rows={rows} />,
+		table: (
+			<InsightTable
+				head={[
+					{ label: column },
+					{ label: "Ville ha plass", right: true },
+					{ label: "Plasser", right: true },
+					{ label: "Arrangementer", right: true },
+				]}
+				rows={rows.map((row) => [
+					row.label,
+					formatCount(row.wanted),
+					formatCount(row.seats),
+					row.events,
+				])}
+			/>
+		),
+		legend: LEGEND,
+		...controls,
+	});
+}

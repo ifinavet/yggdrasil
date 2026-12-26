@@ -1,0 +1,96 @@
+import type { AttendanceRow } from "@workspace/shared/insight";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { countDots, dotBreakdown, dotStep, mostMissedFirst } from "./attendance-dots";
+
+function row(overrides: Partial<AttendanceRow> = {}): AttendanceRow {
+	return { label: "2 til 6 dager før", seats: 41, attended: 31, events: 3, ...overrides };
+}
+
+const title = { title: "Tittel", column: "Gruppe" };
+
+describe("dotStep", () => {
+	it.each([
+		[1, 1],
+		[150, 1],
+		[151, 2],
+		[300, 2],
+		[750, 5],
+		[751, 10],
+		[4200, 50],
+	])("lets %i registrations fit with %i per dot", (biggest, step) => {
+		expect(dotStep(biggest, 150)).toBe(step);
+	});
+});
+
+describe("countDots", () => {
+	it("draws one dot per registration at step 1", () => {
+		expect(countDots(row(), 1)).toEqual({ missed: 10, attended: 31, cancelled: 0 });
+	});
+
+	it("keeps cancelled apart from missed", () => {
+		expect(countDots(row({ seats: 20, attended: 12, cancelled: 5 }), 1)).toEqual({
+			missed: 3,
+			attended: 12,
+			cancelled: 5,
+		});
+	});
+
+	it("never draws more dots than the total when shares round up", () => {
+		expect(countDots(row({ seats: 10, attended: 0, cancelled: 5 }), 10)).toEqual({
+			missed: 1,
+			attended: 0,
+			cancelled: 0,
+		});
+	});
+
+	it("still draws a dot for a group smaller than the step", () => {
+		expect(countDots(row({ seats: 3, attended: 3 }), 10)).toEqual({
+			missed: 0,
+			attended: 1,
+			cancelled: 0,
+		});
+	});
+});
+
+describe("mostMissedFirst", () => {
+	const rows = [
+		row({ label: "Ukjent mat", seats: 10, attended: 0 }),
+		row({ label: "Taco", seats: 100, attended: 90 }),
+		row({ label: "Pizza", seats: 10, attended: 8 }),
+	];
+
+	it("ranks by share that did not come and keeps unknown last", () => {
+		expect(mostMissedFirst(rows).map(({ label }) => label)).toEqual([
+			"Pizza",
+			"Taco",
+			"Ukjent mat",
+		]);
+	});
+
+	it("lets the caller decide which rows go last", () => {
+		const labels = mostMissedFirst(rows, ({ seats }) => seats < 20).map(({ label }) => label);
+		expect(labels).toEqual(["Taco", "Ukjent mat", "Pizza"]);
+	});
+});
+
+describe("dotBreakdown", () => {
+	it("shows the share that did not come and how many had registered", () => {
+		const html = renderToStaticMarkup(dotBreakdown("k", title, [row()])?.body);
+		expect(html).toMatch(/24\s%/);
+		expect(html).toContain("41 påmeldte");
+	});
+
+	it("explains the scale only when a dot is more than one registration", () => {
+		const names = (seats: number) =>
+			dotBreakdown("k", title, [row({ seats, attended: seats })])?.legend?.map(({ name }) => name);
+		expect(names(41)).toEqual(["Kom ikke", "Kom"]);
+		expect(names(1500)).toEqual(["Kom ikke", "Kom", "Én prikk er 10 påmeldte"]);
+	});
+
+	it("hides an empty panel unless its filter emptied it", () => {
+		expect(dotBreakdown("k", title, [])).toBeNull();
+		const filtered = dotBreakdown("k", title, [], { controls: "filter", alwaysShowControls: true });
+		expect(renderToStaticMarkup(filtered?.body)).toContain("Ingen arrangementer for valget");
+	});
+});

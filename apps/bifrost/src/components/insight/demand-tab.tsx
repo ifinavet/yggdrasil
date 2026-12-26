@@ -1,6 +1,7 @@
 "use client";
 
 import {
+	type BarRow,
 	COMPANY_KIND_LABELS,
 	companyKind,
 	demandByEventBucket,
@@ -33,13 +34,20 @@ import {
 	INSIGHT_NEUTRAL_COLOR,
 	PRIMARY_SERIES_COLOR,
 } from "@/components/common/chart-colors";
-import { type Breakdown, Breakdowns, barBreakdown, RowShell, Rows, Track } from "./bars";
+import { BarTable, type Breakdown, Breakdowns, RowShell, Rows, rowsBreakdown, Track } from "./bars";
+import { demandBreakdown, mostWantedFirst } from "./demand-bars";
 import { FilterSelect } from "./filter-select";
-import { axisRange, niceCeiling, percentValues, wholePercent } from "./format";
+import {
+	axisRange,
+	formatPerTenSeats,
+	formatShortDecimal,
+	niceCeiling,
+	percentValues,
+} from "./format";
 import { scopeCode, trendColumns, useInsight } from "./insight-context";
 import { InsightTable } from "./insight-panel";
 import { useSeasonFilter } from "./season-filter";
-import { TipSwatch } from "./tooltip";
+import { TipMuted, TipSwatch } from "./tooltip";
 import { TrendPanel } from "./trend-chart";
 
 type CapacityRow = { label: string; unused: number; queue: number };
@@ -75,7 +83,7 @@ function CapacityRows({ rows }: Readonly<{ rows: readonly CapacityRow[] }>) {
 							</div>
 							<div>
 								<TipSwatch color={INSIGHT_ACCENT_COLOR} />
-								{formatCount(row.queue)} på venteliste eller med ubesvart tilbud
+								{formatCount(row.queue)} på venteliste, også de som ikke har svart på tilbud
 							</div>
 						</div>
 					}
@@ -88,6 +96,54 @@ function CapacityRows({ rows }: Readonly<{ rows: readonly CapacityRow[] }>) {
 			))}
 		</Rows>
 	);
+}
+
+function formatHours(hours: number) {
+	return formatDistanceStrict(0, hours * HOUR_MS, { locale: nb });
+}
+
+function fillTimeBreakdown(rows: readonly BarRow[], median: number | null): Breakdown | null {
+	const scale = Math.max(1, median ?? 0, ...rows.map((row) => row.value ?? 0)) * 1.05;
+	return rowsBreakdown(rows, {
+		key: "tidTilFullt",
+		title: "Hvor fort blir det fullt?",
+		body: (
+			<Rows>
+				{rows.map((row) => (
+					<RowShell
+						key={row.label}
+						label={row.label}
+						value={<span className="font-semibold">{formatHours(row.value ?? 0)}</span>}
+						tip={
+							<div>
+								<b className="font-semibold">{row.label}</b>
+								<div>Halvparten ble fulle innen {formatHours(row.value ?? 0)}</div>
+								<TipMuted>{row.events} arrangementer</TipMuted>
+							</div>
+						}
+					>
+						<Track
+							width={(row.value ?? 0) / scale}
+							height={16}
+							marker={median === null ? undefined : median / scale}
+						/>
+					</RowShell>
+				))}
+			</Rows>
+		),
+		table: (
+			<BarTable
+				title="Produkt"
+				rows={rows}
+				format={formatHours}
+				valueLabel="Halvparten ble fulle innen"
+			/>
+		),
+		legend:
+			median === null
+				? []
+				: [{ name: "Halvparten av alle blir fulle raskere enn dette", mark: "average" }],
+	});
 }
 
 export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[] }>) {
@@ -143,8 +199,6 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 
 	const scoped = eventsInScope(events, scope);
 	const starts = semesterStarts(events);
-	const rowMax = 1.4;
-	const common = { average: 1, max: rowMax, what: "etterspørsel", valueLabel: "Etterspørsel" };
 	const products = productBuckets(scoped);
 	const foodEvents = filterProduct(scoped, product);
 	const foods = foodBuckets(foodEvents);
@@ -158,53 +212,46 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 	const fillMedian = getFillTime(scoped).median;
 
 	const items: (Breakdown | null)[] = [
-		barBreakdown("tidTilFullt", "Tid til fullt per produkt", fillBars, {
-			average: fillMedian,
-			averageName: "Median",
-			max: Math.max(1, ...fillBars.map((row) => row.value ?? 0)) * 1.15,
-			what: "til fullt",
-			format: (hours) => formatDistanceStrict(0, hours * HOUR_MS, { locale: nb }),
-			valueLabel: "Median",
-		}),
-		barBreakdown(
+		fillTimeBreakdown(fillBars, fillMedian),
+		demandBreakdown(
 			"storrelse",
-			"Størrelse",
+			{ title: "Er store arrangementer vanskeligere å fylle?", column: "Størrelse" },
 			demandByEventBucket(scoped, SIZE_LABELS, (event) => sizeBucket(event.limit)),
-			common,
 		),
-		barBreakdown(
+		demandBreakdown(
 			"uke",
-			"Uke i semesteret",
+			{ title: "Når i semesteret vil flest være med?", column: "Uke i semesteret" },
 			demandByEventBucket(scoped, WEEK_LABELS, (event) => weekBucket(event, starts)),
-			common,
 		),
-		barBreakdown(
+		demandBreakdown(
 			"produkt",
-			"Produkt",
-			demandByEventBucket(scoped, products.labels, products.bucketIndex),
-			common,
+			{ title: "Hvilke arrangementer vil flest på?", column: "Produkt" },
+			mostWantedFirst(demandByEventBucket(scoped, products.labels, products.bucketIndex)),
 		),
-		barBreakdown(
+		demandBreakdown(
 			"bedriften",
-			"Bedriften",
+			{ title: "Er nye bedrifter like populære?", column: "Bedriften" },
 			demandByEventBucket(scoped, COMPANY_KIND_LABELS, companyKind),
-			common,
 		),
-		barBreakdown("mat", "Mat", demandByEventBucket(foodEvents, foods.labels, foods.bucketIndex), {
-			...common,
-			controls: (
-				<FilterSelect
-					label="Produkt"
-					value={product}
-					options={[
-						{ value: null, label: "Alle produkter" },
-						...products.labels.map((label) => ({ value: label, label })),
-					]}
-					onChange={(value) => params.update({ foodProduct: value })}
-				/>
-			),
-			alwaysShowControls: product !== null,
-		}),
+		demandBreakdown(
+			"mat",
+			{ title: "Hvilken mat trekker flest?", column: "Mat" },
+			mostWantedFirst(demandByEventBucket(foodEvents, foods.labels, foods.bucketIndex)),
+			{
+				controls: (
+					<FilterSelect
+						label="Produkt"
+						value={product}
+						options={[
+							{ value: null, label: "Alle produkter" },
+							...products.labels.map((label) => ({ value: label, label })),
+						]}
+						onChange={(value) => params.update({ foodProduct: value })}
+					/>
+				),
+				alwaysShowControls: product !== null,
+			},
+		),
 		capacityBy.length === 0
 			? null
 			: {
@@ -250,19 +297,19 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 	return (
 		<>
 			<TrendPanel
-				title="Etterspørsel og fylte plasser per semester"
+				title="Hvor mange ville være med per 10 plasser, og hvor mange fikk plass?"
 				data={{
 					columns,
 					series: [
 						{
 							key: "demand",
-							name: "Etterspørsel",
+							name: "Ville være med",
 							color: PRIMARY_SERIES_COLOR,
 							values: percentValues(demand),
 						},
 						{
 							key: "fill",
-							name: "Fylte plasser",
+							name: "Fikk plass",
 							color: INSIGHT_ACCENT_COLOR,
 							values: percentValues(fill),
 						},
@@ -271,18 +318,19 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 					lastYear:
 						lastYear?.value.demand === null || lastYear === null
 							? null
-							: { value: lastYear.value.demand * 100, name: "Etterspørsel" },
+							: { value: lastYear.value.demand * 100, name: "Ville være med" },
 				}}
 				min={range.min}
 				max={range.max}
-				format={wholePercent}
+				format={(value) => formatPerTenSeats(value / 100)}
+				tickFormat={(value) => formatShortDecimal(value / 10)}
 				selectedCode={scopeCode(scope)}
 				season={season}
 				legend={[
-					{ name: "Etterspørsel", color: PRIMARY_SERIES_COLOR, mark: "line" },
-					{ name: "Fylte plasser", color: INSIGHT_ACCENT_COLOR, mark: "line" },
+					{ name: "Ville være med", color: PRIMARY_SERIES_COLOR, mark: "line" },
+					{ name: "Fikk plass", color: INSIGHT_ACCENT_COLOR, mark: "line" },
 				]}
-				lastYearLabel="Etterspørsel samme dato i fjor"
+				lastYearLabel="Ville være med, samme dato i fjor"
 				{...seasonFilter}
 			/>
 			<TrendPanel
@@ -313,18 +361,18 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 				height={190}
 				legend={[
 					{ name: "Ledige plasser", color: INSIGHT_LIGHT_COLOR },
-					{ name: "Venteliste og ubesvart tilbud om plass", color: INSIGHT_ACCENT_COLOR },
+					{ name: "Venteliste, også de som ikke har svart på tilbud", color: INSIGHT_ACCENT_COLOR },
 				]}
 			/>
 			<div className="grid gap-4 max-md:gap-3 md:grid-cols-2">
 				<TrendPanel
-					title="Tid til fullt per semester"
+					title="Blir det fullt raskere enn før?"
 					data={{
 						columns,
 						series: [
 							{
 								key: "fillTime",
-								name: "Median tid til fullt",
+								name: "Halvparten ble fulle innen",
 								color: PRIMARY_SERIES_COLOR,
 								values: fillTimes.map(({ value }) => value.median),
 							},
@@ -337,10 +385,10 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 						lastYear:
 							lastYearFill?.value.median == null
 								? null
-								: { value: lastYearFill.value.median, name: "Tid til fullt" },
+								: { value: lastYearFill.value.median, name: "Halvparten ble fulle innen" },
 					}}
 					max={fillMax}
-					format={(hours) => formatDistanceStrict(0, hours * HOUR_MS, { locale: nb })}
+					format={formatHours}
 					tickFormat={(hours) => `${formatCount(hours / 24)} d`}
 					selectedCode={scopeCode(scope)}
 					season={season}
@@ -348,7 +396,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 					lastYearLabel="Samme dato i fjor"
 				/>
 				<TrendPanel
-					title="Tilbud om plass fra venteliste per semester"
+					title="Hva svarer de som får tilbud om plass fra ventelisten?"
 					kind="bar"
 					stacked
 					data={{
