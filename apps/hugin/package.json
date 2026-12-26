@@ -19,35 +19,25 @@
 		"@workspace/next-config": "workspace:*",
 		"@workspace/shared": "workspace:*",
 		"@workspace/ui": "workspace:*",
-		"class-variance-authority": "catalog:",
-		"clsx": "catalog:",
 		"convex": "catalog:",
 		"date-fns": "catalog:",
 		"lucide-react": "catalog:",
 		"next": "catalog:",
 		"posthog-js": "catalog:",
-		"radix-ui": "catalog:",
 		"react": "catalog:",
 		"react-dom": "catalog:",
 		"sonner": "catalog:",
-		"tailwind-merge": "catalog:",
 		"zod": "catalog:"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "catalog:",
 		"@tailwindcss/postcss": "catalog:",
-		"@tailwindcss/typography": "catalog:",
 		"@types/node": "catalog:",
 		"@types/react": "catalog:",
 		"@types/react-dom": "catalog:",
 		"@workspace/typescript-config": "workspace:*",
 		"jsdom": "31.3.0",
 		"tailwindcss": "catalog:",
-		"tw-animate-css": "catalog:",
 		"typescript": "catalog:",
 		"vitest": "catalog:"
-	},
-	"overrides": {
-		"react-is": "^19.0.0-rc-69d4b800-20241021"
 	}
 }
