@@ -130,9 +130,13 @@ describe("eventStats write-through", () => {
 	});
 
 	it("tracks a cleared waitlist", async () => {
+		const now = new Date().setHours(12, 0, 0, 0);
+		vi.useFakeTimers({ toFake: ["Date"], now });
 		const { t, companyId } = await setup();
-		const now = Date.now();
-		const eventId = await insertEvent(t, companyId, { participationLimit: 10, eventStart: now });
+		const eventId = await insertEvent(t, companyId, {
+			participationLimit: 10,
+			eventStart: now + HOUR_MS,
+		});
 		const seated = await insertUser(t, "sitter@example.com");
 		await insertRegistration(t, eventId, seated._id, "registered", now);
 		const offered = await insertUser(t, "tilbudt@example.com");

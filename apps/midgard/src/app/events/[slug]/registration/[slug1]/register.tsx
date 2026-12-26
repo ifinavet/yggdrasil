@@ -8,14 +8,18 @@ import { useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
 import { usePostHog } from "posthog-js/react";
 import { toast } from "sonner";
+import { useHasPassed } from "@/hooks/use-has-passed";
 
 export default function Register({
 	registrationId,
 	eventId,
+	eventStart,
 }: Readonly<{
 	registrationId: Id<"registrations">;
 	eventId: Id<"events">;
+	eventStart: number;
 }>) {
+	const hasStarted = useHasPassed(eventStart);
 	const router = useRouter();
 	const posthog = usePostHog();
 
@@ -38,12 +42,12 @@ export default function Register({
 	const undoableDelete = useUndoableDelete();
 	const handleUnregister = () =>
 		undoableDelete("Du er meldt av arrangementet", () => unregister({ id: registrationId }))
-			.then(({ deletedRegistration, event, person }) => {
+			.then((removed) => {
 				posthog.capture("midgard-student_unregister", {
 					unregistration_type: "Waitlist unregistration",
-					deletedRegistration,
-					event,
-					person,
+					eventId: removed.eventId,
+					registrationId: removed.registrationId,
+					status: removed.status,
 				});
 
 				router.push(`/events/${eventId}`);
@@ -53,6 +57,14 @@ export default function Register({
 					"Oi! Det oppsto en feil! Prøv igjen senere eller kontakt ansvarlige for arrangementet",
 				);
 			});
+
+	if (hasStarted) {
+		return (
+			<p className="text-center">
+				Arrangementet har startet, så du kan ikke lenger svare på tilbudet.
+			</p>
+		);
+	}
 
 	return (
 		<div className="mx-auto flex w-3/4 flex-col gap-4">

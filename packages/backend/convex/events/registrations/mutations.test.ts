@@ -235,6 +235,31 @@ describe("register", () => {
 		expect(message).toContain(expectedMessage);
 	});
 
+	it.each([
+		{
+			kind: "an unpublished event",
+			overrides: { published: false },
+			expectedMessage: "Arrangementet er ikke publisert, så du kan ikke melde deg på.",
+		},
+		{
+			kind: "an event with external registration",
+			overrides: { externalEvent: true, externalUrl: "https://example.com/pamelding" },
+			expectedMessage:
+				"Påmeldingen til dette arrangementet skjer utenfor Navet, så du kan ikke melde deg på her.",
+		},
+	])("refuses a registration for $kind", async ({ overrides, expectedMessage }) => {
+		const { t, companyId } = await setup();
+		const eventId = await insertEvent(t, companyId, overrides);
+		const student = await insertUser(t, "student@example.com");
+
+		const message = await refusalMessageFrom(
+			asUser(t, student).mutation(mutations.register, { eventId }),
+		);
+
+		expect(message).toBe(expectedMessage);
+		expect(await countRegistrationsForEvent(t, eventId)).toBe(0);
+	});
+
 	it("returns null instead of refusing when an existing registrant calls after the event started", async () => {
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId, {
@@ -362,6 +387,49 @@ describe("unregister", () => {
 
 		expect(message).toContain("ikke tilgang");
 		expect(await getRegistrationStatus(t, registrationId)).toBe("registered");
+	});
+
+	it.each(["registered", "pending", "waitlist"] as const)(
+		"refuses the owner of a %s registration from the moment the event starts",
+		async (status) => {
+			const { t, companyId } = await setup();
+			const eventStart = Date.now() + HOUR_IN_MS;
+			const eventId = await insertEvent(t, companyId, { eventStart });
+			const owner = await insertUser(t, "eier@example.com");
+			const studentId = await insertStudent(t, owner._id);
+			const registrationId = await insertRegistration(t, eventId, owner._id, status);
+
+			vi.setSystemTime(eventStart);
+			const message = await refusalMessageFrom(
+				asUser(t, owner).mutation(mutations.unregister, { id: registrationId }),
+			);
+			await endUndoWindow(t);
+
+			expect(message).toBe("Arrangementet har startet, så du kan ikke melde deg av.");
+			expect(await getRegistrationStatus(t, registrationId)).toBe(status);
+			expect(await totalPointsFor(t, studentId)).toBe(0);
+		},
+	);
+
+	it("lets an organizer remove somebody after the start without offering the seat", async () => {
+		const { t, companyId } = await setup();
+		const eventId = await insertEvent(t, companyId, {
+			participationLimit: 1,
+			eventStart: Date.now() - HOUR_IN_MS,
+		});
+		const attendee = await insertUser(t, "deltaker@example.com");
+		const registrationId = await insertRegistration(t, eventId, attendee._id, "registered");
+		const waiting = await insertUser(t, "venter@example.com");
+		const waitingId = await insertRegistration(t, eventId, waiting._id, "waitlist");
+		const organizer = await insertUser(t, "arrangor@example.com");
+		await insertOrganizer(t, eventId, organizer._id);
+
+		await asUser(t, organizer).mutation(mutations.unregister, { id: registrationId });
+		await endUndoWindow(t);
+
+		expect(await getRegistrationStatus(t, registrationId)).toBeNull();
+		expect(await getRegistrationStatus(t, waitingId)).toBe("waitlist");
+		expect(await listScheduledRecipients(t, "sendAvailableSeatEmail")).toEqual([]);
 	});
 
 	it("offers the freed seat to the longest waiting registrant and emails them", async () => {
@@ -504,17 +572,27 @@ describe("unregister", () => {
 		expect(await getRegistrationStatus(t, registrationId)).toBeNull();
 	});
 
-	it("reports the removed registration, the event and the caller", async () => {
+	it("returns only the receipt, the ids and the status, never the note", async () => {
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId);
 		const owner = await insertUser(t, "eier@example.com");
 		const registrationId = await insertRegistration(t, eventId, owner._id, "registered");
 
+		await asUser(t, owner).mutation(mutations.updateNote, {
+			id: registrationId,
+			note: "Alvorlig nøtteallergi",
+		});
+
 		const result = await asUser(t, owner).mutation(mutations.unregister, { id: registrationId });
 
-		expect(result.deletedRegistration._id).toBe(registrationId);
-		expect(result.event._id).toBe(eventId);
-		expect(result.person._id).toBe(owner._id);
+		expect(result).toStrictEqual({
+			deletionId: expect.any(String),
+			undoUntil: expect.any(Number),
+			registrationId,
+			eventId,
+			status: "registered",
+		});
+		expect(JSON.stringify(result)).not.toContain("nøtteallergi");
 	});
 
 	it("refuses a registration that no longer exists", async () => {

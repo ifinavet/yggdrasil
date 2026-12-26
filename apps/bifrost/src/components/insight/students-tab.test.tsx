@@ -44,6 +44,7 @@ function render(scope: SemesterScope, kull: string | null = null) {
 		minute: Date.UTC(2026, 10, 10),
 		semesters,
 		open: semesters[1],
+		running: true,
 		scope,
 		season: "all",
 		params: {

@@ -1,0 +1,114 @@
+import { insightSemesters } from "@workspace/shared/insight";
+import { isSemesterRunning, latestSemester } from "@workspace/shared/time";
+import type { ComponentProps } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { INSIGHT_NEUTRAL_COLOR } from "@/components/common/chart-colors";
+import { InsightContext, type InsightContextValue } from "./insight-context";
+import { RevenueTab } from "./revenue-tab";
+
+vi.mock("next/navigation", () => ({}));
+
+type RevenueData = ComponentProps<typeof RevenueTab>["data"];
+
+const budget = (overrides: Partial<RevenueData["budget"]>): RevenueData["budget"] => ({
+	target: { semester: "vår", year: 2027 },
+	applications: 0,
+	waiting: 0,
+	bookedOre: 0,
+	confirmedEvents: 0,
+	confirmedListings: 0,
+	confirmedOre: 0,
+	offers: 0,
+	offerLowOre: 0,
+	offerHighOre: 0,
+	competingDates: [],
+	...overrides,
+});
+
+function render(now: number, next: Partial<RevenueData["budget"]>) {
+	const context: InsightContextValue = {
+		now,
+		minute: now,
+		semesters: insightSemesters(now),
+		open: latestSemester(now),
+		running: isSemesterRunning(now),
+		scope: "all",
+		season: "all",
+		params: { get: () => null, update: vi.fn(), hrefWith: () => "/insight" },
+	};
+	const data: RevenueData = {
+		rows: [
+			{
+				soldAt: Date.UTC(2026, 9, 6),
+				code: "H26",
+				product: "Bedriftspresentasjon",
+				ore: 3_000_000,
+				quantity: 1,
+				kind: "event",
+				listingType: null,
+			},
+			...["Sommerjobb", "Fulltid", "Fulltid"].map((listingType) => ({
+				soldAt: Date.UTC(2026, 9, 6),
+				code: "H26",
+				product: "Stillingsannonse",
+				ore: 200_000,
+				quantity: 1,
+				kind: "listing" as const,
+				listingType,
+			})),
+		],
+		budget: budget(next),
+		openBudget: budget({ target: { semester: "høst", year: 2026 } }),
+		invoiced: { code: "H26", sentOre: 0, sent: 0, pendingOre: 0, pending: 0 },
+		declines: [],
+	};
+	return renderToStaticMarkup(
+		<InsightContext.Provider value={context}>
+			<RevenueTab data={data} />
+		</InsightContext.Provider>,
+	);
+}
+
+const AFTER_AUTUMN = Date.UTC(2026, 11, 26, 12);
+
+describe("RevenueTab", () => {
+	it("says so far only while the semester runs", () => {
+		expect(render(Date.UTC(2026, 11, 10, 12), {})).toContain("H26 hittil");
+		expect(render(AFTER_AUTUMN, {})).not.toContain("hittil");
+	});
+
+	it("adds the next semester once a company has applied", () => {
+		expect(render(AFTER_AUTUMN, {})).not.toContain("V27");
+		expect(render(AFTER_AUTUMN, { applications: 1, waiting: 1 })).toContain(">V27</text>");
+	});
+
+	it("splits sold listings by type and revenue by product", () => {
+		const html = render(AFTER_AUTUMN, {});
+		expect(html).toMatch(/Fulltid<\/div>.*?>2<\/div>/);
+		expect(html).toMatch(/Sommerjobb<\/div>.*?>1<\/div>/);
+		expect(html).toMatch(/Bedriftspresentasjon<\/div>.*?>30\s000\skr<\/div>/);
+		expect(html).toMatch(/Stillingsannonse<\/div>.*?>6\s000\skr<\/div>/);
+	});
+
+	it("shows confirmed revenue and unanswered offers for the next semester", () => {
+		const html = render(AFTER_AUTUMN, {
+			applications: 2,
+			confirmedEvents: 1,
+			bookedOre: 4_500_000,
+			confirmedOre: 4_500_000,
+			offers: 1,
+			offerLowOre: 2_500_000,
+			offerHighOre: 2_500_000,
+		});
+		const column = html.slice(0, html.indexOf('aria-label="Våren 2027"')).split("<g>").at(-1) ?? "";
+		const heights = [...column.matchAll(/<rect[^>]*height="([\d.]+)"[^>]*>/g)]
+			.filter(([rect]) => rect.includes(`="${INSIGHT_NEUTRAL_COLOR}"`))
+			.map(([rect, height]) => ({ height: Number(height), dashed: rect.includes("dasharray") }));
+		expect(heights.map((bar) => bar.dashed)).toEqual([false, true]);
+		expect(heights[0]?.height).toBeGreaterThan(heights[1]?.height ?? 0);
+		expect(html).not.toMatch(/>45\s000<\/text>/);
+		expect(html).toContain("Bekreftet, ikke holdt ennå");
+		expect(html).toContain("Tilbud uten svar");
+	});
+});

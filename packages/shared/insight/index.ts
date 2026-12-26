@@ -3,6 +3,7 @@ export * from "./companies";
 export * from "./declines";
 export * from "./paths";
 export * from "./prikker";
+export * from "./purchases";
 export * from "./reach";
 export * from "./seats";
 export * from "./semesters";

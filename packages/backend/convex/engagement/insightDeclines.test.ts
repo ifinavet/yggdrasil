@@ -127,6 +127,27 @@ describe("decline reasons per semester", () => {
 		},
 	);
 
+	it.each([19, 20, 21])(
+		"keeps the last recorded reason behind %i newer declines without one",
+		async (newer) => {
+			const { t, semesterId, addOffer, readDeclines } = await planSetup();
+			const applicationId = await insertApplication(t, semesterId);
+			await addOffer(applicationId, { reason: "date", at: NOW - 2 * DAY_MS });
+			await addOffer(applicationId, { reason: "price", at: NOW - DAY_MS });
+			for (let index = 0; index < newer; index += 1) {
+				await addOffer(applicationId, { at: NOW + index });
+			}
+			expect(await readDeclines()).toEqual([
+				{
+					code: "V27",
+					reasons: { ...NO_REASONS, price: 1 },
+					withoutReason: 0,
+					beforeReasons: 0,
+				},
+			]);
+		},
+	);
+
 	it("reports nothing for a semester where no offer was declined", async () => {
 		const { t, semesterId, addOffer, readDeclines } = await planSetup();
 		for (const status of ["pending", "accepted", "new_date_requested", "superseded"] as const) {
