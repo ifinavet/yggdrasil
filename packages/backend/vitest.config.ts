@@ -1,5 +1,8 @@
 import { defineConfig } from "vitest/config";
 
+const tests = "convex/**/*.test.ts";
+const isolatedTests = "convex/**/*.isolated.test.ts";
+
 export default defineConfig({
 	test: {
 		environment: "edge-runtime",
@@ -26,7 +29,19 @@ export default defineConfig({
 			thresholds: { 100: true },
 		},
 		server: { deps: { inline: ["convex-test", "@convex-dev/workflow"] } },
-		include: ["convex/**/*.test.ts"],
+		projects: [
+			{
+				extends: true,
+				test: {
+					name: "shared",
+					isolate: false,
+					include: [tests],
+					exclude: [isolatedTests],
+					setupFiles: ["test/restoreSharedState.ts"],
+				},
+			},
+			{ extends: true, test: { name: "isolated", include: [isolatedTests] } },
+		],
 		env: {
 			APP_ENV: "test",
 			CONVEX_CLOUD_URL: "https://test-placeholder.convex.cloud",
