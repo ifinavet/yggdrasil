@@ -11,7 +11,7 @@ const biome = createRequire(import.meta.url).resolve("@biomejs/biome/bin/biome")
 const workspace = mkdtempSync(join(tmpdir(), "lint-rules-"));
 after(() => rmSync(workspace, { recursive: true }));
 
-for (const path of ["biome.json", "lint"]) {
+for (const path of ["biome.json", "lint", "packages/ui/src/styles/globals.css"]) {
 	cpSync(join(root, path), join(workspace, path), { recursive: true });
 }
 
@@ -39,6 +39,8 @@ const rejected = [
 	[app, 'export { z } from "zod/v4";', 'Import from "zod"'],
 	[app, 'export { Button } from "@workspace/ui/components//button";', "extra slash"],
 	[app, 'console.log("here");', "console"],
+	[app, 'export const Label = () => <p className="p-4 flex" />;', "should be sorted"],
+	[app, 'export const label = cn("text-primary flex");', "should be sorted"],
 	["apps/bifrost/src/orgNumber.ts", "export default 1;", "kebab-case"],
 	[backend, 'export { z } from "zod/v4";', 'Import from "zod"'],
 	[backend, 'import { BIFROST_URL } from "@workspace/shared/constants";', "bifrostOrigin()"],

@@ -33,7 +33,7 @@ export function OrderReceipt({ token, receipt }: Readonly<{ token: string; recei
 			className="mx-auto w-full max-w-3xl pt-7 print:max-w-none print:pt-0"
 			onFocusCapture={() => setPaused(true)}
 		>
-			<div className="fade-in zoom-in-50 animate-in mb-5 grid size-16 place-items-center rounded-full bg-success text-white duration-500 motion-reduce:animate-none print:hidden">
+			<div className="mb-5 grid size-16 animate-in place-items-center rounded-full bg-success text-white duration-500 zoom-in-50 fade-in motion-reduce:animate-none print:hidden">
 				<Check className="size-9" strokeWidth={3} />
 			</div>
 			<h1 className="m-0 mb-2 text-[20px] leading-[1.22] font-bold text-primary dark:text-primary-foreground">
