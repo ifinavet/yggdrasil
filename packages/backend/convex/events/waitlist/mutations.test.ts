@@ -289,6 +289,7 @@ describe("clearWaitlistAndPending", () => {
 
 	it.each([
 		{ when: "the event started earlier the same day", startsIn: -HOUR_IN_MS, seated: 0 },
+		{ when: "the event starts at that moment", startsIn: 0, seated: 0 },
 		{ when: "the event is already full", startsIn: HOUR_IN_MS, seated: 1 },
 		{ when: "more people have a seat than the event allows", startsIn: HOUR_IN_MS, seated: 2 },
 		{ when: "the event is on another day", startsIn: DAY_IN_MS, seated: 0 },
