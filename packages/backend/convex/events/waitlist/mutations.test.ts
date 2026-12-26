@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	DAY_IN_MS,
 	type EventOverrides,
@@ -15,6 +15,8 @@ import {
 } from "../../../test/fixtures";
 import { internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
+
+afterEach(() => vi.useRealTimers());
 
 const waitlistMutations = internal.events.waitlist.mutations;
 
@@ -169,6 +171,24 @@ describe("checkPendingRegistrations", () => {
 			expect(await getRegistrationStatus(t, waitingId)).toBe("pending");
 		},
 	);
+
+	it("reaches an expired offer behind 200 other open events", async () => {
+		vi.useFakeTimers();
+		const { t, companyId } = await setup();
+		const now = Date.now();
+		await Promise.all(Array.from({ length: 200 }, () => insertEvent(t, companyId)));
+		const eventId = await insertEvent(t, companyId, {
+			participationLimit: 1,
+			eventStart: now + 30 * DAY_IN_MS,
+		});
+		const { expiredId, waitingId } = await insertExpiredQueue(t, eventId, now);
+
+		await t.mutation(waitlistMutations.checkPendingRegistrations, {});
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+		expect(await getRegistrationStatus(t, expiredId)).toBe("waitlist");
+		expect(await getRegistrationStatus(t, waitingId)).toBe("pending");
+	});
 
 	it("offers every seat freed by offers expiring in the same run", async () => {
 		const { t, companyId } = await setup();

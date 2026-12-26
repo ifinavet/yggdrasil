@@ -9,23 +9,20 @@ import { fillOpenSeats } from "../registrations/mutations";
 import { countHeldSeats } from "../registrations/seats";
 import { OFFER_ANSWER_WINDOW_MS } from "./offer";
 
-const MAX_OPEN_EVENTS = 200;
+const EVENTS_PER_BATCH = 50;
 
 export const checkPendingRegistrations = internalMutation({
-	handler: async (ctx) => {
-		const now = Date.now();
+	args: { cursor: v.optional(v.string()), now: v.optional(v.number()) },
+	handler: async (ctx, args) => {
+		const now = args.now ?? Date.now();
 
-		const eventsWithOpenRegistrations = await ctx.db
+		const page = await ctx.db
 			.query("events")
 			.withIndex("by_eventStart", (q) => q.gt("eventStart", now))
-			.filter((q) =>
-				q.and(
-					q.eq(q.field("published"), true),
-					q.lte(q.field("registrationOpens"), now),
-					q.or(q.eq(q.field("externalUrl"), undefined), q.eq(q.field("externalUrl"), "")),
-				),
-			)
-			.take(MAX_OPEN_EVENTS);
+			.paginate({ cursor: args.cursor ?? null, numItems: EVENTS_PER_BATCH });
+		const eventsWithOpenRegistrations = page.page.filter(
+			(event) => event.published && !event.externalUrl && event.registrationOpens <= now,
+		);
 
 		const touched: TouchedEvents = new Set();
 		for (const event of eventsWithOpenRegistrations) {
@@ -53,6 +50,14 @@ export const checkPendingRegistrations = internalMutation({
 			await fillOpenSeats(ctx, event, touched);
 		}
 		await refreshTouched(ctx, touched);
+
+		if (!page.isDone) {
+			await ctx.scheduler.runAfter(
+				0,
+				internal.events.waitlist.mutations.checkPendingRegistrations,
+				{ cursor: page.continueCursor, now },
+			);
+		}
 	},
 });
 
