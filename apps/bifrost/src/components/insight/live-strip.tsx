@@ -6,6 +6,7 @@ import { evenSamples, monotonePath } from "@workspace/shared/insight";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
 import { Skeleton } from "@workspace/ui/components/skeleton";
+import { cn } from "@workspace/ui/lib/utils";
 import { useMutation, useQuery } from "convex/react";
 import { useRef, useState } from "react";
 import { MUTED_SERIES_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
@@ -20,8 +21,9 @@ import { UnregisterLogDialog } from "./common/unregister-log-dialog";
 import { useInsight } from "./insight-context";
 import { InsightPanel } from "./insight-panel";
 import { TipMuted, TipSwatch, useTip } from "./tooltip";
-import { useIsPhone } from "./use-insight-params";
+import { useIsPhone, useMediaQuery } from "./use-insight-params";
 
+const NARROW_QUERY = "(max-width: 1099px)";
 const CURVE_WIDTH = 150;
 const CURVE_HEIGHT = 34;
 const CURVE_PAD = 4;
@@ -133,18 +135,28 @@ function Seats({ event }: Readonly<{ event: UpcomingEvent }>) {
 	);
 }
 
+type ShowLog = (target: { eventId: Id<"events">; title: string }) => void;
+
 function AlertActions({
 	alert,
 	event,
 	onShowLog,
+	hideUntilHover = false,
 }: Readonly<{
 	alert: EngagementAlert;
 	event: UpcomingEvent;
-	onShowLog?: (target: { eventId: Id<"events">; title: string }) => void;
+	onShowLog?: ShowLog;
+	hideUntilHover?: boolean;
 }>) {
 	const dismissAlert = useMutation(api.engagement.alerts.dismissAlert);
 	return (
-		<span className="inline-flex gap-3 group-focus-within/row:opacity-100 group-hover/row:opacity-100 [@media(hover:hover)]:opacity-0">
+		<span
+			className={cn(
+				"inline-flex gap-3",
+				hideUntilHover &&
+					"group-focus-within/row:opacity-100 group-hover/row:opacity-100 [@media(hover:hover)]:opacity-0",
+			)}
+		>
 			{alert.rule === "unregisterWave" && (
 				<button
 					type="button"
@@ -165,24 +177,54 @@ function AlertActions({
 	);
 }
 
-function EventTable({
-	data,
-	now,
-	curves,
-	actions,
-	onShowLog,
-}: Readonly<{
+function groupAlerts(alerts: readonly EngagementAlert[]) {
+	const byEvent = new Map<Id<"events">, EngagementAlert[]>();
+	for (const alert of alerts) {
+		byEvent.set(alert.eventId, [...(byEvent.get(alert.eventId) ?? []), alert]);
+	}
+	return byEvent;
+}
+
+type UpcomingEventsProps = Readonly<{
 	data: UpcomingData;
 	now: number;
-	curves: boolean;
 	actions: boolean;
-	onShowLog?: (target: { eventId: Id<"events">; title: string }) => void;
-}>) {
+	onShowLog?: ShowLog;
+}>;
+
+export function EventList({ data, actions, onShowLog }: Omit<UpcomingEventsProps, "now">) {
+	const alertsByEvent = groupAlerts(data.alerts);
+	return (
+		<ul>
+			{data.events.map((event) => (
+				<li key={event._id} className="border-b px-3 py-2.5 last:border-b-0">
+					<div className="wrap-break-word">{titleWithCompany(event)}</div>
+					<div className="flex flex-wrap justify-between gap-x-3">
+						<span className="text-muted-foreground">
+							{formatOsloDate(event.eventStart, DATE_PATTERNS.shortDate)}
+						</span>
+						<span className="tabular-nums">
+							<Seats event={event} />
+						</span>
+					</div>
+					{alertsByEvent.get(event._id)?.map((alert) => (
+						<div
+							key={alert._id}
+							className="text-warning-surface-foreground flex flex-wrap justify-between gap-x-3 text-[13px]"
+						>
+							{alertLabel(alert)}
+							{actions && <AlertActions alert={alert} event={event} onShowLog={onShowLog} />}
+						</div>
+					))}
+				</li>
+			))}
+		</ul>
+	);
+}
+
+function EventTable({ data, now, actions, onShowLog }: UpcomingEventsProps) {
 	const tip = useTip();
-	const alertsByEvent = new Map<Id<"events">, EngagementAlert[]>();
-	for (const alert of data.alerts) {
-		alertsByEvent.set(alert.eventId, [...(alertsByEvent.get(alert.eventId) ?? []), alert]);
-	}
+	const alertsByEvent = groupAlerts(data.alerts);
 	return (
 		<div className="overflow-x-auto">
 			<table className="w-full border-collapse">
@@ -191,55 +233,43 @@ function EventTable({
 						const eventAlerts = alertsByEvent.get(event._id) ?? [];
 						return (
 							<tr key={event._id} className="group/row hover:bg-muted border-b last:border-b-0">
-								<td className="text-muted-foreground w-20 px-4 py-2 whitespace-nowrap max-md:w-18 max-md:px-2">
+								<td className="text-muted-foreground w-20 px-4 py-2 whitespace-nowrap">
 									{formatOsloDate(event.eventStart, DATE_PATTERNS.shortDate)}
 								</td>
-								<td className="px-4 py-2 max-md:px-2">
-									{titleWithCompany(event)}
-									{!curves &&
-										eventAlerts.map((alert) => (
-											<div key={alert._id} className="text-warning-surface-foreground text-[13px]">
-												{alertLabel(alert)}
-												{actions && (
-													<span className="ml-3 inline-flex">
-														<AlertActions alert={alert} event={event} onShowLog={onShowLog} />
-													</span>
-												)}
-											</div>
-										))}
+								<td className="px-4 py-2">{titleWithCompany(event)}</td>
+								<td className="w-42.5 px-4 py-2">
+									<PaceCurve event={event} now={now} hoverable={actions} />
 								</td>
-								{curves && (
-									<td className="w-42.5 px-4 py-2">
-										<PaceCurve event={event} now={now} hoverable={actions} />
-									</td>
-								)}
-								<td className="w-24 px-4 py-2 text-right whitespace-nowrap tabular-nums max-md:w-24 max-md:px-2">
+								<td className="w-24 px-4 py-2 text-right whitespace-nowrap tabular-nums">
 									<Seats event={event} />
 								</td>
-								{curves && (
-									<td className="w-82.5 px-4 py-2">
-										{eventAlerts.map((alert) => (
-											<span key={alert._id} className="flex items-center gap-3">
-												<span
-													className="text-warning-surface-foreground outline-none"
-													{...(actions
-														? tip(
-																<div>
-																	<b className="font-semibold">{alertLabel(alert)}</b>
-																	<div>{alertDetail(alert, event)}</div>
-																</div>,
-															)
-														: {})}
-												>
-													{alertLabel(alert)}
-												</span>
-												{actions && (
-													<AlertActions alert={alert} event={event} onShowLog={onShowLog} />
-												)}
+								<td className={cn("px-4 py-2", actions && "w-82.5")}>
+									{eventAlerts.map((alert) => (
+										<span key={alert._id} className="flex items-center gap-3">
+											<span
+												className="text-warning-surface-foreground outline-none"
+												{...(actions
+													? tip(
+															<div>
+																<b className="font-semibold">{alertLabel(alert)}</b>
+																<div>{alertDetail(alert, event)}</div>
+															</div>,
+														)
+													: {})}
+											>
+												{alertLabel(alert)}
 											</span>
-										))}
-									</td>
-								)}
+											{actions && (
+												<AlertActions
+													alert={alert}
+													event={event}
+													onShowLog={onShowLog}
+													hideUntilHover
+												/>
+											)}
+										</span>
+									))}
+								</td>
 							</tr>
 						);
 					})}
@@ -256,12 +286,14 @@ function CollapsedStrip({
 	data,
 	now,
 	phone,
+	narrow,
 	showReveal,
 	onReveal,
 }: Readonly<{
 	data: UpcomingData;
 	now: number;
 	phone: boolean;
+	narrow: boolean;
 	showReveal: boolean;
 	onReveal: () => void;
 }>) {
@@ -330,7 +362,11 @@ function CollapsedStrip({
 				onPointerEnter={openNow}
 				onPointerLeave={closeSoon}
 			>
-				<EventTable data={data} now={now} curves={!phone} actions={false} />
+				{narrow ? (
+					<EventList data={data} actions={false} />
+				) : (
+					<EventTable data={data} now={now} actions={false} />
+				)}
 			</PopoverContent>
 		</Popover>
 	);
@@ -342,6 +378,7 @@ export function LiveStrip({
 }: Readonly<{ expanded: boolean; collapsible: boolean }>) {
 	const { minute: now, params } = useInsight();
 	const phone = useIsPhone();
+	const narrow = useMediaQuery(NARROW_QUERY);
 	const data = useStableQuery(api.engagement.queries.upcoming, { now });
 	const [logTarget, setLogTarget] = useState<{ eventId: Id<"events">; title: string } | null>(null);
 
@@ -360,6 +397,7 @@ export function LiveStrip({
 				data={data}
 				now={now}
 				phone={phone}
+				narrow={narrow}
 				showReveal={collapsible}
 				onReveal={() => params.update({ live: "1" })}
 			/>
@@ -372,7 +410,7 @@ export function LiveStrip({
 				title="Kommende arrangementer"
 				alwaysShowControls
 				legend={
-					phone
+					narrow
 						? undefined
 						: [
 								{ name: "Påmeldte", color: PRIMARY_SERIES_COLOR, mark: "line" },
@@ -389,7 +427,11 @@ export function LiveStrip({
 					</button>
 				}
 			>
-				<EventTable data={data} now={now} curves={!phone} actions onShowLog={setLogTarget} />
+				{narrow ? (
+					<EventList data={data} actions onShowLog={setLogTarget} />
+				) : (
+					<EventTable data={data} now={now} actions onShowLog={setLogTarget} />
+				)}
 			</InsightPanel>
 			{logTarget && (
 				<UnregisterLogDialog

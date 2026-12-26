@@ -65,11 +65,11 @@ export function RowShell({
 	const tipProps = useTip();
 	return (
 		<div
-			className="hover:bg-muted focus:bg-muted col-span-3 grid cursor-default grid-cols-subgrid items-center px-4 py-1.5 outline-none max-md:px-3"
+			className="hover:bg-muted focus:bg-muted col-span-3 grid cursor-default grid-cols-subgrid items-center px-4 py-1.5 outline-none max-md:col-span-2 max-md:gap-y-1 max-md:px-3"
 			{...tipProps(tip)}
 		>
-			<div>{label}</div>
-			{children}
+			<div className="min-w-0 wrap-break-word">{label}</div>
+			<div className="max-md:order-last max-md:col-span-2">{children}</div>
 			<div className="text-right whitespace-nowrap tabular-nums">{value}</div>
 		</div>
 	);
@@ -77,7 +77,7 @@ export function RowShell({
 
 export function Rows({ children }: Readonly<{ children: ReactNode }>) {
 	return (
-		<div className="grid grid-cols-[minmax(0,190px)_1fr_minmax(76px,auto)] gap-x-3 pt-1 pb-2.5 max-md:grid-cols-[minmax(0,1fr)_80px_minmax(60px,auto)] max-md:gap-x-2 [&:hover>div:not(:hover)]:opacity-45">
+		<div className="grid grid-cols-[minmax(0,190px)_1fr_minmax(76px,auto)] gap-x-3 pt-1 pb-2.5 max-md:grid-cols-[minmax(0,1fr)_auto] [&:hover>div:not(:hover)]:opacity-45">
 			{children}
 		</div>
 	);
@@ -167,7 +167,7 @@ export function Breakdowns({
 		);
 	}
 	return (
-		<div className="columns-2 gap-4 [&>*]:mb-4 [&>*]:break-inside-avoid">
+		<div className="gap-4 lg:columns-2 [&>*]:mb-4 [&>*]:break-inside-avoid">
 			{present.map((item) => (
 				<InsightPanel
 					key={item.key}

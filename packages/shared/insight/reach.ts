@@ -10,6 +10,22 @@ export type ReachGroup = {
 	missed: number;
 };
 
+export type RecordedAttendance = {
+	registrants: readonly string[];
+	attended: readonly string[] | null;
+};
+
+export function attendanceOutcomes(events: readonly RecordedAttendance[]) {
+	const attended = new Set(events.flatMap((event) => event.attended ?? []));
+	const unrecorded = new Set(
+		events.flatMap((event) => (event.attended === null ? event.registrants : [])),
+	);
+	return (userId: string) => {
+		if (attended.has(userId)) return "attended";
+		return unrecorded.has(userId) ? "undecided" : "missed";
+	};
+}
+
 export type ProgramReachRow = {
 	label: string;
 	attended: number;

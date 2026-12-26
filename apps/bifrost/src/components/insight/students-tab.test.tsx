@@ -38,7 +38,7 @@ const data: ComponentProps<typeof StudentsTab>["data"] = {
 	feedbackLastYear: null,
 };
 
-function render(scope: SemesterScope) {
+function render(scope: SemesterScope, kull: string | null = null) {
 	const context: InsightContextValue = {
 		now: Date.UTC(2026, 10, 10),
 		minute: Date.UTC(2026, 10, 10),
@@ -46,7 +46,11 @@ function render(scope: SemesterScope) {
 		open: semesters[1],
 		scope,
 		season: "all",
-		params: { get: () => null, update: vi.fn(), hrefWith: () => "/insight" },
+		params: {
+			get: (key) => (key === "kull" ? kull : null),
+			update: vi.fn(),
+			hrefWith: () => "/insight",
+		},
 	};
 	return renderToStaticMarkup(
 		<InsightContext.Provider value={context}>
@@ -62,6 +66,15 @@ describe("StudentsTab", () => {
 			const html = render(scope);
 			expect(html).toContain("Hvilke studieprogram har vi nådd høsten 2026?");
 			expect(html).toContain("6 av 60");
+		},
+	);
+
+	it.each(["Bachelor 1. år", "Et kull som ikke finnes lenger"])(
+		"keeps the programs and the cohort filter when the chosen cohort is %s",
+		(kull) => {
+			const html = render("all", kull);
+			expect(html).toContain("6 av 60");
+			expect(html).toContain('aria-label="Kull"');
 		},
 	);
 

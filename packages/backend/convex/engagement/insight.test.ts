@@ -392,9 +392,41 @@ describe("insight queries", () => {
 			})),
 		).toEqual([
 			{ program: "Informatikk", registered: 1, attended: 1, missed: 0 },
-			{ program: "Data science", registered: 2, attended: 0, missed: 1 },
+			{ program: "Data science", registered: 2, attended: 0, missed: 0 },
 		]);
 	});
+
+	it.each([
+		{ later: "has no recorded attendance", attendance: undefined, attended: 0, missed: 0 },
+		{ later: "was missed too", attendance: "no_show", attended: 0, missed: 1 },
+		{ later: "was attended", attendance: "confirmed", attended: 1, missed: 0 },
+	] as const)(
+		"counts a student who missed one event as missed=$missed when a later one $later",
+		async ({ attendance, attended, missed }) => {
+			const { t, companyId, admin, bo } = await world();
+			const later = await insertEvent(t, companyId, {
+				registrationOpens: OPENS,
+				eventStart: START + DAY_MS,
+				participationLimit: 2,
+			});
+			await t.run(async (ctx) => {
+				await ctx.db.insert("registrations", {
+					eventId: later,
+					userId: bo._id,
+					status: "registered",
+					registrationTime: OPENS,
+					attendanceStatus: attendance,
+				});
+				await refreshEventStats(ctx, later);
+			});
+			const data = await admin.query(api.engagement.insight.students, { now: NOW });
+			expect(data.reach.find(({ program }) => program === "Data science")).toMatchObject({
+				registered: 1,
+				attended,
+				missed,
+			});
+		},
+	);
 
 	it("counts prikker per semester, the share of registered students and earlier prikker", async () => {
 		vi.useFakeTimers({ toFake: ["Date"] });

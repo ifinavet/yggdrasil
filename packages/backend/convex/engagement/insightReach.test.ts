@@ -1,4 +1,9 @@
-import { programReach, type ReachGroup, shortProgramName } from "@workspace/shared/insight";
+import {
+	attendanceOutcomes,
+	programReach,
+	type ReachGroup,
+	shortProgramName,
+} from "@workspace/shared/insight";
 import { describe, expect, it } from "vitest";
 
 function group(overrides: Partial<ReachGroup> = {}): ReachGroup {
@@ -13,6 +18,29 @@ function group(overrides: Partial<ReachGroup> = {}): ReachGroup {
 		...overrides,
 	};
 }
+
+describe("attendance outcomes", () => {
+	const missed = { registrants: ["bo"], attended: [] };
+	const attended = { registrants: ["bo"], attended: ["bo"] };
+	const unrecorded = { registrants: ["bo"], attended: null };
+
+	it.each([
+		{ events: [missed], outcome: "missed" },
+		{ events: [missed, missed], outcome: "missed" },
+		{ events: [unrecorded], outcome: "undecided" },
+		{ events: [missed, unrecorded], outcome: "undecided" },
+		{ events: [unrecorded, missed], outcome: "undecided" },
+		{ events: [missed, attended], outcome: "attended" },
+		{ events: [attended, unrecorded], outcome: "attended" },
+	])("is $outcome for $events", ({ events, outcome }) => {
+		expect(attendanceOutcomes(events)("bo")).toBe(outcome);
+	});
+
+	it("ignores unrecorded events the student was not registered for", () => {
+		const other = { registrants: ["ada"], attended: null };
+		expect(attendanceOutcomes([missed, other])("bo")).toBe("missed");
+	});
+});
 
 describe("program reach", () => {
 	it("puts the program with the lowest share of attending students first", () => {

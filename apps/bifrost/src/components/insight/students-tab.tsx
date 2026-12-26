@@ -615,8 +615,9 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 	const hasSatisfaction = satisfaction.series[0]?.values.some((value) => value !== null);
 
 	const reachScope = scope !== "all" && sameSemester(scope, open);
-	const kull = params.get("kull");
 	const cohortRows = groupReachRows(data.reach, "cohort", reachMeasure, null);
+	const chosenKull = params.get("kull");
+	const kull = chosenKull !== null && cohortRows.has(chosenKull) ? chosenKull : null;
 	const kullSelect = (
 		<FilterSelect
 			label="Kull"
@@ -720,7 +721,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 
 	return (
 		<>
-			<div className="grid gap-4 md:grid-cols-2">
+			<div className="grid gap-4 lg:grid-cols-2">
 				<TrendPanel
 					title="Hvor mange har meldt seg på noe?"
 					kind="bar"

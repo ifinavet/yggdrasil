@@ -2,6 +2,7 @@ import { isRevokedPoint } from "@workspace/shared/constants";
 import {
 	APPLICATION_RANK,
 	type ApplicationState,
+	attendanceOutcomes,
 	type CompanyFeedback,
 	type CompanySales,
 	countStudents,
@@ -77,7 +78,9 @@ async function openSemesterRegistrants(
 		.filter((event) => isComparable(event) && event.registrationOpens <= now)
 		.flatMap((event) => {
 			const stats = stored.get(event._id);
-			return stats ? [{ event, registrants: stats.registrants }] : [];
+			if (!stats) return [];
+			const attended = isIdentified(stats) ? attendedUsers(stats) : null;
+			return [{ event, registrants: stats.registrants, attended }];
 		});
 }
 
@@ -400,6 +403,44 @@ async function toPrikkRows(ctx: QueryCtx, stored: readonly Doc<"points">[]) {
 	});
 }
 
+function groupReach(
+	population: Awaited<ReturnType<typeof studentDirectory>>["population"],
+	events: Awaited<ReturnType<typeof openSemesterRegistrants>>,
+	prikkUsers: ReadonlySet<string>,
+): ReachGroup[] {
+	const registered = new Set(events.flatMap(({ registrants }) => registrants));
+	const outcomeOf = attendanceOutcomes(events);
+	const groups = new Map<string, ReachGroup & { rank: number }>();
+	for (const student of population as readonly Doc<"students">[]) {
+		const cohort = getCohortLabel(student);
+		const cohortGroup = getCohortGroup(student);
+		if (!cohort || !cohortGroup) continue;
+		const program = student.studyProgram;
+		const key = `${cohort}|${program}`;
+		const group = groups.get(key) ?? {
+			cohort,
+			program,
+			rank: cohortGroup.rank,
+			registered: 0,
+			population: 0,
+			withPrikk: 0,
+			attended: 0,
+			missed: 0,
+		};
+		groups.set(key, group);
+		group.population += 1;
+		if (!registered.has(student.userId)) continue;
+		const outcome = outcomeOf(student.userId);
+		group.registered += 1;
+		group.attended += Number(outcome === "attended");
+		group.missed += Number(outcome === "missed");
+		group.withPrikk += Number(prikkUsers.has(student.userId));
+	}
+	return [...groups.values()]
+		.sort((a, b) => a.rank - b.rank)
+		.map(({ rank: _rank, ...group }) => group);
+}
+
 export const students = query({
 	args: { now: v.number() },
 	handler: async (ctx, { now: requested }) => {
@@ -466,7 +507,6 @@ export const students = query({
 				}
 			: null;
 
-		const registered = new Set(openEvents.flatMap(({ registrants: ids }) => ids));
 		const { measuredFrom, rows: prikkRows } = prikker;
 		const registrantSets = new Map(
 			[...registrants].map(([code, lists]) => [code, new Set<string>(lists.flat())]),
@@ -497,43 +537,6 @@ export const students = query({
 				.filter((row) => row.at >= openRange.start && row.at < openRange.end)
 				.map((row) => row.userId),
 		);
-		const attended = new Set<string>();
-		const expected = new Set<string>();
-		for (const event of held) {
-			const stats = stored.get(event._id);
-			const semester = insightSemester(event.eventStart);
-			if (!stats || !isIdentified(stats) || !semester || !sameSemester(semester, open)) continue;
-			for (const userId of stats.registrants) expected.add(userId);
-			for (const userId of attendedUsers(stats)) attended.add(userId);
-		}
-		const reach = new Map<string, ReachGroup & { rank: number }>();
-		const touch = (student: Doc<"students">, isRegistered: boolean) => {
-			const label = getCohortLabel(student);
-			const group = getCohortGroup(student);
-			if (!label || !group) return;
-			const key = `${label}|${student.studyProgram}`;
-			const entry = reach.get(key) ?? {
-				cohort: label,
-				program: student.studyProgram,
-				rank: group.rank,
-				registered: 0,
-				population: 0,
-				withPrikk: 0,
-				attended: 0,
-				missed: 0,
-			};
-			entry.population += 1;
-			if (isRegistered) {
-				entry.registered += 1;
-				if (attended.has(student.userId)) entry.attended += 1;
-				else if (expected.has(student.userId)) entry.missed += 1;
-				if (prikkUsers.has(student.userId)) entry.withPrikk += 1;
-			}
-			reach.set(key, entry);
-		};
-		for (const student of directory.population)
-			touch(student as Doc<"students">, registered.has(student.userId));
-
 		const lastYearReports = reports.filter((report) => report.eventStart <= lastYearCutoff);
 		const summarizeFeedback = (list: readonly Doc<"feedbackReports">[]) => {
 			const channels = new Map<string, number>();
@@ -598,9 +601,7 @@ export const students = query({
 					: null,
 			},
 			satisfactionByProduct: [...byProduct.values()],
-			reach: [...reach.values()]
-				.sort((a, b) => a.rank - b.rank)
-				.map(({ rank: _rank, ...entry }) => entry),
+			reach: groupReach(directory.population, openEvents, prikkUsers),
 			feedback: [...groupByCode([...reports].reverse())].map(([code, list]) => ({
 				code,
 				...summarizeFeedback(list),

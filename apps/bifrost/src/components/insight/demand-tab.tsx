@@ -142,7 +142,12 @@ function fillTimeBreakdown(rows: readonly BarRow[], median: number | null): Brea
 		legend:
 			median === null
 				? []
-				: [{ name: "Halvparten av alle blir fulle raskere enn dette", mark: "average" }],
+				: [
+						{
+							name: "Av arrangementene som ble fulle, ble halvparten fulle raskere enn dette",
+							mark: "average",
+						},
+					],
 	});
 }
 

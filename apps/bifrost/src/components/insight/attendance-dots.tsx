@@ -120,7 +120,7 @@ function DotRow({
 	return (
 		<div
 			className={cn(
-				"hover:bg-muted focus:bg-muted grid cursor-default items-center gap-x-4 px-4 outline-none max-md:grid-cols-1 max-md:gap-y-1.5 max-md:px-3 max-md:py-2",
+				"hover:bg-muted focus:bg-muted grid cursor-default items-center gap-x-4 px-4 outline-none max-md:px-3 @max-lg:grid-cols-1 @max-lg:gap-y-1.5 @max-lg:py-2",
 				compact ? "grid-cols-[240px_minmax(0,1fr)] py-1.5" : "grid-cols-[170px_minmax(0,1fr)] py-3",
 			)}
 			{...tip(
@@ -129,16 +129,14 @@ function DotRow({
 					<div>
 						{formatCount(missed)} av {formatCount(row.seats)} påmeldte kom ikke
 					</div>
-					{row.cancelled !== undefined && (
-						<div>{formatCount(row.cancelled)} meldte seg av i tide</div>
-					)}
+					{row.cancelled !== undefined && <div>{formatCount(row.cancelled)} meldte seg av</div>}
 					<TipMuted>{row.events} arrangementer</TipMuted>
 				</div>,
 			)}
 		>
 			<div
 				className={cn(
-					"max-md:flex max-md:items-baseline max-md:justify-between max-md:gap-3",
+					"@max-lg:flex @max-lg:items-baseline @max-lg:justify-between @max-lg:gap-3",
 					compact && "flex items-center justify-between gap-3",
 				)}
 			>
@@ -146,7 +144,7 @@ function DotRow({
 				<div
 					className={cn(
 						"font-semibold whitespace-nowrap tabular-nums",
-						compact ? "text-base" : "text-2xl leading-tight max-md:text-xl",
+						compact ? "text-base" : "text-2xl leading-tight @max-lg:text-xl",
 					)}
 				>
 					{formatShare(ratio(missed, row.seats) ?? 0)}
@@ -173,7 +171,7 @@ function DotRows({ rows }: Readonly<{ rows: readonly AttendanceRow[] }>) {
 		}),
 	);
 	return (
-		<div className="pb-2.5">
+		<div className="@container pb-2.5">
 			{rows.map((row) => (
 				<DotRow key={row.label} row={row} step={step} lanes={lanes} columns={columns} />
 			))}
