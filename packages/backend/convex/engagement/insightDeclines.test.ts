@@ -134,11 +134,11 @@ describe("decline reasons per semester", () => {
 		},
 	);
 
-	it("keeps a reason given before many declines without one", async () => {
+	it.each([19, 20, 21])("keeps a reason given before %i declines without one", async (newer) => {
 		const { t, semesterId, addOffer, readDeclines } = await planSetup();
 		const applicationId = await insertApplication(t, semesterId);
 		await addOffer(applicationId, { reason: "price", at: NOW - DAY_MS });
-		await addOffer(applicationId, {}, 30);
+		await addOffer(applicationId, {}, newer);
 		expect(sumDeclines(await readDeclines()).reasons).toEqual({ ...NO_REASONS, price: 1 });
 	});
 
