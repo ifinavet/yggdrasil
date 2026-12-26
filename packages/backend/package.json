@@ -6,14 +6,12 @@
 	"scripts": {
 		"check-types": "tsc --noEmit -p convex/tsconfig.json && tsc --noEmit -p tsconfig.json",
 		"test": "vitest run",
-		"test:feedback": "vitest run",
 		"test:watch": "vitest",
 		"dev": "convex dev --run auth/local:signIn",
 		"setup": "convex dev --until-success"
 	},
 	"keywords": [],
 	"author": "",
-	"packageManager": "pnpm@10.13.1",
 	"dependencies": {
 		"@clerk/backend": "^3.41.0",
 		"@convex-dev/migrations": "^0.3.9",
