@@ -269,6 +269,24 @@ describe("event queries hosting company data", () => {
 		expect(event.hostingCompanyLogoUrl).toMatch(/^http/);
 	});
 
+	it("keeps the event of a deleted company open, without the company", async () => {
+		const { t, companyId } = await setup();
+		const user = await insertUser(t, "admin@example.com");
+		await grantRole(t, user._id, "admin");
+		const eventId = await insertEvent(t, companyId, { eventStart: Date.now() + 60_000 });
+
+		await asUser(t, user).mutation(api.companies.mutations.remove, { id: companyId });
+
+		const [upcoming] = await t.query(api.events.queries.getUpcoming, { n: 3 });
+		expect(upcoming).toMatchObject({ _id: eventId, hostingCompanyName: "Ukjent" });
+		const event = await t.query(api.events.queries.getEvent, { identifier: eventId });
+		expect(event).toMatchObject({
+			hostingCompanyName: "Ukjent",
+			hostingCompanyDescription: "",
+			hostingCompanyLogoUrl: null,
+		});
+	});
+
 	it("getUpcoming returns a null logo url when the company has no stored logo", async () => {
 		const { t, companyId } = await setup();
 		await t.run(async (ctx) => {
