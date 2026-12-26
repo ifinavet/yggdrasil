@@ -48,9 +48,23 @@ export function mostMissedFirst(
 
 export function countDots(row: AttendanceRow, step: number) {
 	const total = Math.max(1, Math.round(row.seats / step));
-	const missed = Math.min(total, Math.round(countMissed(row) / step));
-	const cancelled = Math.min(total - missed, Math.round((row.cancelled ?? 0) / step));
-	return { missed, attended: total - missed - cancelled, cancelled };
+	const counts = {
+		missed: countMissed(row),
+		attended: row.attended,
+		cancelled: row.cancelled ?? 0,
+	};
+	const dots = { missed: 0, attended: 0, cancelled: 0 };
+	const shares = (["missed", "attended", "cancelled"] as const)
+		.filter((outcome) => counts[outcome] > 0)
+		.map((outcome) => {
+			const share = (counts[outcome] * total) / row.seats;
+			dots[outcome] = Math.floor(share);
+			return { outcome, remainder: share - dots[outcome] };
+		})
+		.sort((a, b) => b.remainder - a.remainder);
+	const left = total - dots.missed - dots.attended - dots.cancelled;
+	for (const { outcome } of shares.slice(0, left)) dots[outcome] += 1;
+	return dots;
 }
 
 function findStep(rows: readonly AttendanceRow[]) {
@@ -152,6 +166,7 @@ function DotRows({ rows }: Readonly<{ rows: readonly AttendanceRow[] }>) {
 	const { lanes } = pickLayout(rows);
 	const step = findStep(rows);
 	const columns = Math.max(
+		1,
 		...rows.map((row) => {
 			const { missed, attended, cancelled } = countDots(row, step);
 			return Math.ceil((missed + attended + cancelled) / lanes);

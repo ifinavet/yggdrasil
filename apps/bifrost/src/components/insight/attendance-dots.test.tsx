@@ -53,6 +53,27 @@ describe("countDots", () => {
 	});
 });
 
+describe("countDots rounding", () => {
+	it.each([
+		["nobody came", { seats: 3, attended: 0 }, { missed: 1, attended: 0, cancelled: 0 }],
+		["everybody came", { seats: 26, attended: 26 }, { missed: 0, attended: 3, cancelled: 0 }],
+		["one of three came", { seats: 3, attended: 1 }, { missed: 1, attended: 0, cancelled: 0 }],
+		[
+			"everybody cancelled",
+			{ seats: 4, attended: 0, cancelled: 4 },
+			{ missed: 0, attended: 0, cancelled: 1 },
+		],
+		[
+			"nobody came to a big group",
+			{ seats: 26, attended: 0, cancelled: 13 },
+			{ missed: 2, attended: 0, cancelled: 1 },
+		],
+		["empty group", { seats: 0, attended: 0 }, { missed: 0, attended: 0, cancelled: 0 }],
+	])("%s", (_name, group, dots) => {
+		expect(countDots(row(group), 10)).toEqual(dots);
+	});
+});
+
 describe("mostMissedFirst", () => {
 	const rows = [
 		row({ label: "Ukjent mat", seats: 10, attended: 0 }),
