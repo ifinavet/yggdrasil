@@ -1,13 +1,16 @@
 import { z } from "zod";
 
+export const MAX_FEEDBACK_QUESTIONS = 40;
+export const MAX_FEEDBACK_OPTIONS = 30;
+
 const fieldKeyMessage = "Spørsmålene må ha forskjellige, gyldige feltnavn.";
-const optionsMessage =
-	"Flervalgsspørsmål må ha 1 til 30 forskjellige, utfylte alternativer på maks 200 tegn.";
+const optionsMessage = `Flervalgsspørsmål må ha 1 til ${MAX_FEEDBACK_OPTIONS} forskjellige, utfylte alternativer på maks 200 tegn.`;
+const questionCountMessage = `Skjemaet må ha mellom 1 og ${MAX_FEEDBACK_QUESTIONS} spørsmål.`;
 const hint = z.string().max(500, "Hjelpetekster kan ha maks 500 tegn.").optional();
 const options = z
 	.array(z.string().max(200, optionsMessage).regex(/\S/, optionsMessage), { error: optionsMessage })
 	.min(1, optionsMessage)
-	.max(30, optionsMessage)
+	.max(MAX_FEEDBACK_OPTIONS, optionsMessage)
 	.refine((values) => new Set(values).size === values.length, optionsMessage);
 
 export const feedbackFieldSchema = z
@@ -35,8 +38,8 @@ export const feedbackFieldSchema = z
 
 export const feedbackFieldsSchema = z
 	.array(feedbackFieldSchema)
-	.min(1, "Skjemaet må ha mellom 1 og 40 spørsmål.")
-	.max(40, "Skjemaet må ha mellom 1 og 40 spørsmål.")
+	.min(1, questionCountMessage)
+	.max(MAX_FEEDBACK_QUESTIONS, questionCountMessage)
 	.refine(
 		(fields) => new Set(fields.map((field) => field.key)).size === fields.length,
 		fieldKeyMessage,
