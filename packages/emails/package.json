@@ -10,7 +10,6 @@
 	"keywords": [],
 	"author": "",
 	"dependencies": {
-		"@react-email/render": "catalog:",
 		"@workspace/shared": "workspace:*",
 		"react": "catalog:",
 		"react-dom": "catalog:",

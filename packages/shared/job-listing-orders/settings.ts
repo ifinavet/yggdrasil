@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { JOB_LISTING_ORDER_EMAIL } from "../constants/contact";
-import { JOB_TYPES } from "../constants/job_types";
+import { JOB_TYPES } from "../constants/job-types";
 
 export const JOB_LISTING_ORDER_PATH = "/bestill-stillingsannonse";
 export const JOB_LISTINGS_PATH = "/job-listings";
