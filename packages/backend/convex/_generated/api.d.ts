@@ -35,6 +35,7 @@ import type * as crons from "../crons.js";
 import type * as deletions_database from "../deletions/database.js";
 import type * as deletions_fields from "../deletions/fields.js";
 import type * as deletions_mutations from "../deletions/mutations.js";
+import type * as deletions_queries from "../deletions/queries.js";
 import type * as deletions_registry from "../deletions/registry.js";
 import type * as deletions_rules from "../deletions/rules.js";
 import type * as deletions_softDelete from "../deletions/softDelete.js";
@@ -249,6 +250,7 @@ declare const fullApi: ApiFromModules<{
   "deletions/database": typeof deletions_database;
   "deletions/fields": typeof deletions_fields;
   "deletions/mutations": typeof deletions_mutations;
+  "deletions/queries": typeof deletions_queries;
   "deletions/registry": typeof deletions_registry;
   "deletions/rules": typeof deletions_rules;
   "deletions/softDelete": typeof deletions_softDelete;
