@@ -8,8 +8,7 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import { internalMutation, mutation } from "../../_generated/server";
 import { adminRoles, userHasRole } from "../../auth/accessRights";
-import { getIdentity } from "../../auth/currentUser";
-import { getCurrentUserOrThrow } from "../clerk/queries";
+import { getCurrentUserOrThrow, getIdentity } from "../../auth/currentUser";
 import { studentForUser } from "./helper";
 import { studentDegree } from "./schema";
 

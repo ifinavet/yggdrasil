@@ -4,7 +4,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { query } from "../../_generated/server";
 import { adminRoles, requireRole } from "../../auth/accessRights";
-import { getCurrentUser, getCurrentUserOrThrow } from "../clerk/queries";
+import { getCurrentUser, getCurrentUserOrThrow } from "../../auth/currentUser";
 import { studentForUser } from "./helper";
 
 /**
