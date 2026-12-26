@@ -9,10 +9,10 @@ import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
+import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { useMutation, useQuery } from "convex/react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { useUndoableDelete } from "@/hooks/use-undoable-delete";
 
 type Group = Doc<"internalGroups">;
 

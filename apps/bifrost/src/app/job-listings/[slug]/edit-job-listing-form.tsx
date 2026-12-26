@@ -7,6 +7,7 @@ import {
 	jobListingLatestDeadline,
 	jobListingPublishedAt,
 } from "@workspace/shared/time";
+import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { useMutation, useQuery } from "convex/react";
 import { useRouter } from "next/navigation";
 import { usePostHog } from "posthog-js/react";
@@ -14,7 +15,6 @@ import { toast } from "sonner";
 import JobListingFormSkeleton from "@/components/job-listings/job-listing-form-skeleton";
 import JobListingForm from "@/components/job-listings/job-listings-form/job-listing-form";
 import type { JobListingFormValues } from "@/constants/schemas/job-listing-form-schema";
-import { useUndoableDelete } from "@/hooks/use-undoable-delete";
 
 export default function EditJobListingForm({
 	listingId,

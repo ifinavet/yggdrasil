@@ -6,10 +6,10 @@ import { semesterName } from "@workspace/shared/semester/labels";
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
+import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { useMutation } from "convex/react";
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
-import { useUndoableDelete } from "@/hooks/use-undoable-delete";
 
 /**
  * «Slett semester»: deletes the semester with its dates after a confirmation. An open semester must

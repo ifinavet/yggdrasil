@@ -5,11 +5,11 @@ import type { Id } from "@workspace/backend/convex/dataModel";
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@workspace/ui/components/tooltip";
+import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { cn } from "@workspace/ui/lib/utils";
 import { useMutation } from "convex/react";
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
-import { useUndoableDelete } from "@/hooks/use-undoable-delete";
 import { useRunMutation } from "./model";
 
 /**

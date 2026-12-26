@@ -2,13 +2,13 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
+import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { useMutation, useQuery } from "convex/react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import CompanyForm from "@/components/companies/companies-form/company-form";
 import { notifyCompanyMutation } from "@/components/companies/companies-form/company-mutation-feedback";
 import type { CompanyFormValues } from "@/constants/schemas/companies-form-schema";
-import { useUndoableDelete } from "@/hooks/use-undoable-delete";
 import { CompanyHistory } from "./company-history";
 
 export default function EditCompanyForm({

@@ -1,3 +1,4 @@
+import type { Id } from "@workspace/backend/convex/dataModel";
 import { UNDO_WINDOW_MS } from "@workspace/shared/constants";
 import { Toaster } from "@workspace/ui/components/sonner";
 import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
@@ -7,9 +8,13 @@ import { createRoot, type Root } from "react-dom/client";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const undo = vi.fn(async (_args: { deletionId: string }): Promise<unknown> => null);
+const undo = vi.hoisted(() =>
+	vi.fn(async (_args: { deletionId: string }): Promise<unknown> => null),
+);
+vi.mock("convex/react", () => ({ useMutation: () => undo }));
+
 const receipt = (clockOffset = 0) => ({
-	deletionId: "d1",
+	deletionId: "d1" as Id<"deletions">,
 	undoUntil: Date.now() + UNDO_WINDOW_MS + clockOffset,
 });
 const remove = vi.fn(async (): Promise<ReturnType<typeof receipt> | null> => receipt());
@@ -17,7 +22,7 @@ const remove = vi.fn(async (): Promise<ReturnType<typeof receipt> | null> => rec
 const after = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function DeletePage() {
-	const undoableDelete = useUndoableDelete(undo);
+	const undoableDelete = useUndoableDelete();
 	return (
 		<button type="button" onClick={() => void undoableDelete("Annonsen er slettet", remove)}>
 			Slett

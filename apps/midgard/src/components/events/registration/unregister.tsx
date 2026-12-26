@@ -14,10 +14,10 @@ import {
 	AlertDialogTrigger,
 } from "@workspace/ui/components/alert-dialog";
 import { Button } from "@workspace/ui/components/button";
+import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { useMutation } from "convex/react";
 import { usePostHog } from "posthog-js/react";
 import { toast } from "sonner";
-import { useUndoableDelete } from "@/hooks/use-undoable-delete";
 
 export default function Unregister({
 	eventId,

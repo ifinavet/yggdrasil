@@ -6,6 +6,7 @@ import { humanReadableFullDateTime } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
+import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { type Preloaded, useMutation, usePreloadedQuery } from "convex/react";
 import { Copy, Mails } from "lucide-react";
 import { usePostHog } from "posthog-js/react";
@@ -14,7 +15,6 @@ import { DataTable } from "@/components/common/tables/table";
 import { EventGuideHint } from "@/components/events/guide";
 import QRScannerDialog from "@/components/events/registration-scanner/qr-scanner-dialog";
 import { createColumns, type Registration } from "@/components/events/registrations/columns";
-import { useUndoableDelete } from "@/hooks/use-undoable-delete";
 
 export function Registrations({
 	preloadedRegistrations,

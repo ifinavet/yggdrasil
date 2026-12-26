@@ -2,11 +2,11 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
+import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { useMutation, useQuery } from "convex/react";
 import { usePostHog } from "posthog-js/react";
 import { toast } from "sonner";
 import BaseDataTable from "@/components/common/tables/data-table";
-import { useUndoableDelete } from "@/hooks/use-undoable-delete";
 import { createColumns } from "./columns";
 
 export default function StudentPoints({ student_id }: Readonly<{ student_id: Id<"students"> }>) {
