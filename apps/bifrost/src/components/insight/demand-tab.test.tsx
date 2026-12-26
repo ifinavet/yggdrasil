@@ -42,6 +42,7 @@ function render(scope: SemesterScope) {
 		minute: Date.UTC(2026, 1, 10),
 		semesters,
 		open: semesters[1],
+		running: true,
 		scope,
 		season: "all",
 		params: { get: () => null, update: vi.fn(), hrefWith: () => "/insight" },

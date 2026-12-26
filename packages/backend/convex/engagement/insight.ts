@@ -27,8 +27,9 @@ import {
 import { datedListingSales, type Sale } from "@workspace/shared/products";
 import {
 	eventSemesterRange,
-	getEventSemester,
 	hourStart,
+	latestSemester,
+	osloToday,
 	TERM_BY_SEMESTER,
 } from "@workspace/shared/time";
 import { v } from "convex/values";
@@ -72,7 +73,7 @@ async function hasRegistrations(ctx: QueryCtx, eventId: Id<"events">) {
 
 async function openSemesterRegistrants(
 	ctx: QueryCtx,
-	key: ReturnType<typeof getEventSemester>,
+	key: ReturnType<typeof latestSemester>,
 	now: number,
 ) {
 	const { start, end } = eventSemesterRange(key.semester, key.year);
@@ -290,7 +291,7 @@ export const attendanceDetail = query({
 			loadInsightEvents(ctx, now),
 			studentDirectory(ctx, now),
 		]);
-		const open = getEventSemester(now);
+		const open = latestSemester(now);
 		const bySemester = new Map<
 			string,
 			{ start: number; registrants: string[]; noShowUsers: string[] }[]
@@ -456,7 +457,7 @@ export const students = query({
 	handler: async (ctx, { now: requested }) => {
 		await requireRole(ctx, internalRoles);
 		const now = hourStart(requested);
-		const open = getEventSemester(now);
+		const open = latestSemester(now);
 		const [{ events: held, stored }, openEvents, directory, prikker, reports] = await Promise.all([
 			loadInsightEvents(ctx, now),
 			openSemesterRegistrants(ctx, open, now),
@@ -656,7 +657,7 @@ export const companies = query({
 	handler: async (ctx, { now: requested }) => {
 		await requireRole(ctx, internalRoles);
 		const now = hourStart(requested);
-		const open = getEventSemester(now);
+		const open = latestSemester(now);
 		const target = nextSemester(open);
 		const [
 			{ rows, events: held },
@@ -816,7 +817,7 @@ async function applicationStatuses(ctx: QueryCtx, target: InsightSemester) {
 async function semesterPlanDemand(ctx: QueryCtx, now: number) {
 	const plan = await Promise.all(
 		insightSemesters(now)
-			.concat(nextSemester(getEventSemester(now)))
+			.concat(nextSemester(latestSemester(now)))
 			.map(async (semester) => {
 				const found = await semesterByTerm(ctx, semester);
 				if (!found) return null;
@@ -845,6 +846,7 @@ export type RevenueRow = {
 	ore: number;
 	quantity: number;
 	kind: "event" | "listing";
+	listingType: string | null;
 };
 
 export const revenue = query({
@@ -852,7 +854,7 @@ export const revenue = query({
 	handler: async (ctx, { now: requested }) => {
 		await requireRole(ctx, internalRoles);
 		const now = hourStart(requested);
-		const [allEvents, listings, budget, invoiced] = await Promise.all([
+		const [allEvents, listings, budget, openBudget, invoiced] = await Promise.all([
 			ctx.db
 				.query("events")
 				.withIndex("by_eventStart", (q) =>
@@ -861,8 +863,9 @@ export const revenue = query({
 				.order("desc")
 				.take(MAX_EVENTS),
 			publishedListingsSince(ctx, now),
-			budgetFor(ctx, nextSemester(getEventSemester(now))),
-			invoicedIn(ctx, getEventSemester(now), now),
+			budgetFor(ctx, nextSemester(latestSemester(now)), now),
+			budgetFor(ctx, latestSemester(now), now),
+			invoicedIn(ctx, latestSemester(now), now),
 		]);
 		const events = allEvents.filter((event) => event.published);
 		const companies = await companyInfo(ctx, [
@@ -884,18 +887,15 @@ export const revenue = query({
 					ore: sale.revenueOre,
 					quantity: sale.quantity,
 					kind: sale.category === "job_listing" ? ("listing" as const) : ("event" as const),
+					listingType: sale.listingType ?? null,
 				},
 			];
 		});
-		return { rows, budget, invoiced };
+		return { rows, budget, openBudget, invoiced };
 	},
 });
 
-async function invoicedIn(
-	ctx: QueryCtx,
-	semester: ReturnType<typeof getEventSemester>,
-	now: number,
-) {
+async function invoicedIn(ctx: QueryCtx, semester: ReturnType<typeof latestSemester>, now: number) {
 	const { start, end } = eventSemesterRange(semester.semester, semester.year);
 	const totals = { code: semesterCode(semester), sentOre: 0, sent: 0, pendingOre: 0, pending: 0 };
 	await Promise.all(
@@ -930,12 +930,36 @@ function productPriceLookup(ctx: QueryCtx) {
 	};
 }
 
-async function budgetFor(ctx: QueryCtx, target: ReturnType<typeof nextSemester>) {
+async function bookedEvents(ctx: QueryCtx, target: InsightSemester, now: number) {
+	const { start, end } = eventSemesterRange(target.semester, target.year);
+	const events = await ctx.db
+		.query("events")
+		.withIndex("by_eventStart", (q) =>
+			q.gte("eventStart", Math.max(start, now + 1)).lt("eventStart", end),
+		)
+		.take(MAX_EVENTS);
+	const published = events.filter((event) => event.published);
+	const companies = await companyInfo(
+		ctx,
+		published.map((event) => event.hostingCompany),
+	);
+	return published.flatMap((event) => {
+		const [sale] = eventSales([event], companies);
+		return sale && !sale.excluded ? [{ priceOre: sale.revenueOre }] : [];
+	});
+}
+
+async function budgetFor(ctx: QueryCtx, target: InsightSemester, now: number) {
+	const published = await bookedEvents(ctx, target, now);
+	const publishedOre = published.reduce((total, event) => total + event.priceOre, 0);
 	const empty = {
 		target,
-		confirmedEvents: 0,
+		applications: 0,
+		waiting: 0,
+		bookedOre: publishedOre,
+		confirmedEvents: published.length,
 		confirmedListings: 0,
-		confirmedOre: 0,
+		confirmedOre: publishedOre,
 		offers: 0,
 		offerLowOre: 0,
 		offerHighOre: 0,
@@ -958,20 +982,28 @@ async function budgetFor(ctx: QueryCtx, target: ReturnType<typeof nextSemester>)
 	const openDates = new Set(dates.filter((date) => !date.closedLabel).map((date) => date.date));
 	const companyByOrg = companyByOrgLookup(ctx);
 	const productPrice = productPriceLookup(ctx);
+	const today = osloToday(now);
+	const count = (...statuses: Doc<"companyApplications">["status"][]) =>
+		applications.filter((application) => statuses.includes(application.status)).length;
+	const waiting = count("applied");
 	const confirmed = applications.filter((application) => application.status === "confirmed");
 	const taken = new Set(confirmed.flatMap((application) => application.assignedDate ?? []));
-	const confirmedPrices = await Promise.all(
+	const unpublished = await Promise.all(
 		confirmed.map(async (application) => {
 			const [company, event] = await Promise.all([
 				companyByOrg(application.orgNumber),
 				application.eventId ? ctx.db.get(application.eventId) : null,
 			]);
-			if (company?.mainSponsor) return 0;
-			return event?.product?.unitPriceOre ?? (await productPrice(application.productId));
+			const passed = event
+				? event.eventStart <= now
+				: application.assignedDate !== undefined && application.assignedDate < today;
+			if (event?.published || passed) return [];
+			if (company?.mainSponsor || company?.excludedFromRevenue) return [0];
+			return [event?.product?.unitPriceOre ?? (await productPrice(application.productId))];
 		}),
 	);
-	const confirmedOre = confirmedPrices.reduce((total, price) => total + price, 0);
-	const confirmedEvents = confirmed.length;
+	const prices = [...published.map((event) => event.priceOre), ...unpublished.flat()];
+	const bookedOre = prices.reduce((total, price) => total + price, 0);
 	const offerLists = await Promise.all(
 		applications
 			.filter(
@@ -986,7 +1018,10 @@ async function budgetFor(ctx: QueryCtx, target: ReturnType<typeof nextSemester>)
 						.withIndex("by_applicationId", (q) => q.eq("applicationId", application._id))
 						.take(MAX_OFFERS),
 				]);
-				return pending.map((offer) => ({ offer, sponsor: company?.mainSponsor === true }));
+				return pending.map((offer) => ({
+					offer,
+					free: Boolean(company?.mainSponsor || company?.excludedFromRevenue),
+				}));
 			}),
 	);
 	const offers = await Promise.all(
@@ -994,11 +1029,14 @@ async function budgetFor(ctx: QueryCtx, target: ReturnType<typeof nextSemester>)
 			.flat()
 			.filter(
 				({ offer }) =>
-					offer.status === "pending" && !taken.has(offer.date) && openDates.has(offer.date),
+					offer.status === "pending" &&
+					offer.date >= today &&
+					!taken.has(offer.date) &&
+					openDates.has(offer.date),
 			)
-			.map(async ({ offer, sponsor }) => ({
+			.map(async ({ offer, free }) => ({
 				date: offer.date,
-				priceOre: sponsor ? 0 : await productPrice(offer.productId),
+				priceOre: free ? 0 : await productPrice(offer.productId),
 			})),
 	);
 	const orders = publishedOrders.filter(
@@ -1007,9 +1045,12 @@ async function budgetFor(ctx: QueryCtx, target: ReturnType<typeof nextSemester>)
 	const range = offerValueRange(offers);
 	return {
 		target,
-		confirmedEvents,
+		applications: count("applied", "offer_sent", "new_date_requested", "confirmed"),
+		waiting,
+		bookedOre,
+		confirmedEvents: prices.length,
 		confirmedListings: orders.reduce((total, order) => total + order.quantity, 0),
-		confirmedOre: confirmedOre + orders.reduce((total, order) => total + order.priceOre, 0),
+		confirmedOre: bookedOre + orders.reduce((total, order) => total + order.priceOre, 0),
 		offers: offers.length,
 		offerLowOre: range.low,
 		offerHighOre: range.high,

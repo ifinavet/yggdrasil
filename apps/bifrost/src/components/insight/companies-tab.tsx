@@ -14,6 +14,7 @@ import {
 	getDemand,
 	type InsightEvent,
 	lastYearValue,
+	nextSemester,
 	ratio,
 	semesterCode,
 	semesterCodeAt,
@@ -298,9 +299,9 @@ export function CompaniesTab({
 	events,
 	data,
 }: Readonly<{ events: readonly InsightEvent[]; data: CompaniesData }>) {
-	const { now, semesters, scope, season, open, params } = useInsight();
+	const { now, semesters, scope, season, running, open, params } = useInsight();
 	const seasonFilter = useSeasonFilter();
-	const columns = trendColumns(semesters);
+	const columns = trendColumns(semesters, running);
 	const codes = columns.map((column) => column.code);
 	const selectedCode = scopeCode(scope);
 
@@ -343,7 +344,8 @@ export function CompaniesTab({
 			: null,
 	};
 
-	const comebacks = semesters.map((semester) => getComeback(events, semester, open));
+	const unfinished = running ? open : nextSemester(open);
+	const comebacks = semesters.map((semester) => getComeback(events, semester, unfinished));
 	const comebackTrend = {
 		columns,
 		series: [
