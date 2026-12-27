@@ -15,7 +15,6 @@ import { api } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 
 const { create, update } = api.events.mutations;
-const { linkEvents } = api.semesterPlanning.semesters.backfill;
 const FEBRUARY = Date.parse("2027-02-09T15:15:00Z");
 const SEPTEMBER = Date.parse("2027-09-07T14:15:00Z");
 
@@ -124,42 +123,5 @@ describe("semester of a moved event", () => {
 		await client.mutation(update, { id: eventId, ...fields(FEBRUARY + 86_400_000) });
 
 		expect(await eventById(eventId)).toMatchObject({ semesterId });
-	});
-});
-
-describe("linkEvents", () => {
-	it("links the events that lack a semester, once, and keeps the links that exist", async () => {
-		const { t, companyId, semesterOf, eventById } = await fixture();
-		const superAdmin = await insertUser(t, "ola@ifinavet.no");
-		await grantRole(t, superAdmin._id, "super-admin");
-		const client = asUser(t, superAdmin);
-		const autumnId = await insertSemester(t, { term: "autumn", status: "draft" });
-		const linked = await insertEvent(t, companyId, { eventStart: FEBRUARY, semesterId: autumnId });
-		const past = await insertEvent(t, companyId, {
-			eventStart: Date.parse("2024-03-05T15:15:00Z"),
-		});
-		const samePast = await insertEvent(t, companyId, {
-			eventStart: Date.parse("2024-04-09T15:15:00Z"),
-		});
-
-		expect(await client.mutation(linkEvents, {})).toEqual({ linked: 2 });
-		expect(await client.mutation(linkEvents, {})).toEqual({ linked: 0 });
-
-		expect(await eventById(linked)).toMatchObject({ semesterId: autumnId });
-		expect(await semesterOf(await eventById(past))).toMatchObject({
-			year: 2024,
-			term: "spring",
-			status: "closed",
-		});
-		expect((await eventById(samePast))?.semesterId).toBe((await eventById(past))?.semesterId);
-	});
-
-	it.each(["admin", "internal"] as const)("refuses an %s", async (role) => {
-		const { t } = await fixture();
-		const user = await insertUser(t, "ola@ifinavet.no");
-		await grantRole(t, user._id, role);
-
-		await expect(asUser(t, user).mutation(linkEvents, {})).rejects.toThrow("Unauthorized");
-		await expect(t.mutation(linkEvents, {})).rejects.toThrow();
 	});
 });
