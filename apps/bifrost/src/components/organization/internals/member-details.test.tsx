@@ -92,6 +92,13 @@ const labels = (prefix: string) =>
 const click = (label: string) =>
 	act(async () => document.querySelector<HTMLElement>(`button[aria-label="${label}"]`)?.click());
 
+const press = (text: string) =>
+	act(async () =>
+		[...document.querySelectorAll("button")]
+			.find(({ textContent }) => textContent === text)
+			?.click(),
+	);
+
 async function type(label: string, value: string) {
 	const input = document.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`);
 	if (!input) throw new Error(`Expected an input for ${label}.`);
@@ -177,11 +184,7 @@ describe("MemberDetails", () => {
 			},
 		]);
 		await open(ADMIN, { role: "internal" });
-		await act(async () =>
-			[...document.querySelectorAll("button")]
-				.find(({ textContent }) => textContent === "Endringer")
-				?.click(),
-		);
+		await press("Endringer");
 		await click("Hent tilbake telefon 900 00 000");
 		expect(mutate.mock.calls).toEqual([
 			[
@@ -332,6 +335,17 @@ describe("MemberDetails", () => {
 		expect(labels("Kopier")).toEqual([]);
 		await act(async () => toggle()?.click());
 		expect(onOpenChange).toHaveBeenLastCalledWith("internal1");
+	});
+
+	it.each([
+		["Overfør vervet", "Velg et medlem..."],
+		["Fjern fra styret", "Avbryt"],
+	])("moves focus into %s and back", async (trigger, first) => {
+		await open(SUPER_ADMIN, { role: "admin", position: "Leder", group: "Styret" });
+		await press(trigger);
+		expect(document.activeElement?.textContent).toBe(first);
+		await press("Avbryt");
+		expect(document.activeElement?.textContent).toBe(trigger);
 	});
 
 	it("keeps the editor open when saving fails", async () => {

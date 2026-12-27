@@ -102,14 +102,7 @@ function MemberRow({
 		<li>
 			{guided ? <GuideHint step="remove">{summary}</GuideHint> : summary}
 			<div id={detailsId} hidden={!open}>
-				{open && (
-					<MemberDetails
-						member={member}
-						viewer={viewer}
-						groups={groups}
-						onClose={() => onOpenChange(false)}
-					/>
-				)}
+				{open && <MemberDetails member={member} viewer={viewer} groups={groups} />}
 			</div>
 		</li>
 	);

@@ -16,25 +16,41 @@ const ACTIONS = {
 	vacate: { title: "Fjerne fra styret?", confirm: "Fjern", done: "er ledig" },
 } as const;
 
-export function PositionActions({
-	member,
-	onDone,
-}: Readonly<{ member: ActiveMember; onDone: () => void }>) {
+type Action = keyof typeof ACTIONS;
+
+function focusOnMount(element: HTMLElement | null) {
+	element?.focus();
+}
+
+function focusFirstButton(element: HTMLElement | null) {
+	element?.querySelector("button")?.focus();
+}
+
+export function PositionActions({ member }: Readonly<{ member: ActiveMember }>) {
 	const labelId = useId();
 	const saveBoardMember = useMutation(api.users.organization.mutations.upsertBoardMember);
 	const vacatePosition = useMutation(api.users.organization.mutations.vacatePosition);
-	const [action, setAction] = useState<keyof typeof ACTIONS>();
+	const [action, setAction] = useState<Action>();
+	const [cancelled, setCancelled] = useState<Action>();
 	const [successor, setSuccessor] = useState<Id<"users"> | null>(null);
 	const [saving, setSaving] = useState(false);
 
 	if (!action) {
 		return (
 			<div className="flex gap-2 max-sm:w-full [&>*]:h-10 max-sm:[&>*]:flex-1">
-				<Button variant="outline" onClick={() => setAction("transfer")}>
+				<Button
+					ref={cancelled === "transfer" ? focusOnMount : undefined}
+					variant="outline"
+					onClick={() => setAction("transfer")}
+				>
 					<ArrowRightLeft aria-hidden />
 					Overfør vervet
 				</Button>
-				<Button variant="outline" onClick={() => setAction("vacate")}>
+				<Button
+					ref={cancelled === "vacate" ? focusOnMount : undefined}
+					variant="outline"
+					onClick={() => setAction("vacate")}
+				>
 					<UserRoundMinus aria-hidden />
 					Fjern fra styret
 				</Button>
@@ -50,7 +66,6 @@ export function PositionActions({
 			else if (successor)
 				await saveBoardMember({ ...boardMemberFields(member), userId: successor });
 			toast.success(`${member.position} ${done}`);
-			onDone();
 		} catch (error) {
 			toast.error("Kunne ikke endre vervet", {
 				description: convexErrorMessage(error, "Prøv igjen om litt."),
@@ -71,19 +86,28 @@ export function PositionActions({
 				</p>
 			</div>
 			{action === "transfer" && (
-				<InternalMemberSelect
-					labelId={labelId}
-					value={successor}
-					onChange={setSuccessor}
-					exclude={new Set([member.userId])}
-					className="sm:w-full"
-				/>
+				<div ref={focusFirstButton}>
+					<InternalMemberSelect
+						labelId={labelId}
+						value={successor}
+						onChange={setSuccessor}
+						exclude={new Set([member.userId])}
+						className="sm:w-full"
+					/>
+				</div>
 			)}
 			<div className="flex gap-2 [&>*]:h-10 [&>*]:flex-1">
 				<Button disabled={saving || (action === "transfer" && !successor)} onClick={save}>
 					{confirm}
 				</Button>
-				<Button variant="ghost" onClick={() => setAction(undefined)}>
+				<Button
+					ref={action === "vacate" ? focusOnMount : undefined}
+					variant="ghost"
+					onClick={() => {
+						setCancelled(action);
+						setAction(undefined);
+					}}
+				>
 					Avbryt
 				</Button>
 			</div>

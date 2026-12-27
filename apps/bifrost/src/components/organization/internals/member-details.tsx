@@ -298,12 +298,10 @@ function DetailList({
 
 export function MemberDetails({
 	member,
-	onClose,
 	viewer,
 	groups,
 }: Readonly<{
 	member: Member;
-	onClose: () => void;
 	viewer: Viewer;
 	groups: readonly string[];
 }>) {
@@ -336,7 +334,7 @@ export function MemberDetails({
 			<div className="flex flex-wrap items-start justify-between gap-2 px-4 pb-4">
 				{canEditContact(member, viewer.isAdmin) && <ContactHistory memberId={member._id} />}
 				{viewer.isSuperAdmin && !member.pending && isBoardMember(member) && (
-					<PositionActions member={member} onDone={onClose} />
+					<PositionActions member={member} />
 				)}
 				{canRemove(member, viewer) && (
 					<Button
