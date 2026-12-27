@@ -902,6 +902,7 @@ describe("insight booked revenue", () => {
 					teaser: type,
 					description: type,
 					applicationUrl: "",
+					contactIds: [],
 					type,
 					company: companyId,
 					published: true,

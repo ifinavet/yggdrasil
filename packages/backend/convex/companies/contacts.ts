@@ -42,16 +42,6 @@ export async function upsertContact(
 	return known._id;
 }
 
-export async function findOrInsertContact(
-	ctx: MutationCtx,
-	companyId: Id<"companies">,
-	input: Contact,
-): Promise<Id<"companyContacts">> {
-	const contact = cleanContact(input);
-	const known = findKnown(await contactsOf(ctx, companyId), contact);
-	return known?._id ?? (await ctx.db.insert("companyContacts", { companyId, ...contact }));
-}
-
 export const list = query({
 	args: { companyId: v.id("companies") },
 	returns: v.array(

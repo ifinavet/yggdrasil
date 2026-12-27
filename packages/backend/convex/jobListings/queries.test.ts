@@ -44,6 +44,7 @@ async function insertListingWithProduct() {
 			teaser: "",
 			description: "",
 			applicationUrl: "https://example.test/apply",
+			contactIds: [],
 			published: true,
 			company: companyId,
 			deadline: Date.now() + 86_400_000,
