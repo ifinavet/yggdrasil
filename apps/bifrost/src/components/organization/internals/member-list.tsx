@@ -94,7 +94,10 @@ function MemberRow({
 			)}
 			<ChevronDown
 				aria-hidden
-				className={cn("size-4 flex-none text-muted-foreground", open && "rotate-180")}
+				className={cn(
+					"pointer-events-none size-4 flex-none text-muted-foreground",
+					open && "rotate-180",
+				)}
 			/>
 		</div>
 	);
