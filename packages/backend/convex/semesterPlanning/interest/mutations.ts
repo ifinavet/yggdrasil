@@ -3,10 +3,12 @@ import { companyInterestSchema } from "@workspace/shared/semester/interest";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import { isLocalDevelopment } from "../../auth/local";
+import { companyByName } from "../../companies/helper";
 import { internalMutation, internalQuery, mutation } from "../../functions";
 import { transactionalEmail } from "../../lib/transactionalEmail";
 import { parseOrThrow } from "../../lib/validators";
 import { rateLimiter } from "../rateLimits";
+import { MAX_INTERESTED } from "../rules";
 
 export const register = mutation({
 	args: { companyName: v.string(), email: v.string(), website: v.optional(v.string()) },
@@ -26,14 +28,16 @@ export const register = mutation({
 			);
 		}
 
-		await ctx.db.insert("companyInterestHistory", { companyName: interest.companyName });
+		const { companyName } = interest;
+		await ctx.db.insert("companyInterestHistory", { companyName });
+		const companyId = (await companyByName(ctx, companyName))?._id;
 		const email = interest.email.toLowerCase();
 		const existing = await ctx.db
 			.query("companyInterest")
 			.withIndex("by_email", (q) => q.eq("email", email))
 			.first();
-		if (existing) await ctx.db.patch(existing._id, { companyName: interest.companyName });
-		else await ctx.db.insert("companyInterest", { companyName: interest.companyName, email });
+		if (existing) await ctx.db.patch(existing._id, { companyName, companyId });
+		else await ctx.db.insert("companyInterest", { companyName, email, companyId });
 
 		await ctx.scheduler.runAfter(
 			0,
@@ -43,8 +47,6 @@ export const register = mutation({
 		return null;
 	},
 });
-
-const MAX_INTERESTED = 500;
 
 export const forOpening = internalQuery({
 	args: { semesterId: v.id("semesters") },

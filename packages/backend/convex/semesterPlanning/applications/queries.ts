@@ -9,6 +9,7 @@ import { findLatestOffer } from "../offers/helper";
 import { isActiveApplicationStatus } from "../rules";
 import { offerStatus } from "../schema";
 import {
+	applicationFoodItem,
 	applicationTeam,
 	findCompanyProfile,
 	listApplicationsInSemester,
@@ -118,9 +119,11 @@ export const get = query({
 			responsibleUserId: _responsible,
 			orgResponsibleUserId: _org,
 			helperUserIds: _helpers,
+			foodItem: _foodItem,
 			...rest
 		} = application;
 		const team = await applicationTeam(ctx, application);
+		const foodItem = await applicationFoodItem(ctx, application);
 
 		return {
 			application: {
@@ -128,6 +131,7 @@ export const get = query({
 				...(team.responsibleUserId ? { responsibleUserId: team.responsibleUserId } : {}),
 				...(team.orgResponsibleUserId ? { orgResponsibleUserId: team.orgResponsibleUserId } : {}),
 				...(team.helperUserIds.length ? { helperUserIds: team.helperUserIds } : {}),
+				...(foodItem ? { foodItem } : {}),
 			},
 			offers,
 			activity,

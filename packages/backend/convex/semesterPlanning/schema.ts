@@ -122,6 +122,7 @@ export const semesterPlanningSchema = {
 	companyInterest: defineTable({
 		companyName: v.string(),
 		email: v.string(),
+		companyId: v.optional(v.id("companies")),
 	}).index("by_email", ["email"]),
 
 	semesters: defineTable({
@@ -201,6 +202,7 @@ export const semesterPlanningSchema = {
 		orgResponsibleUserId: v.optional(v.id("users")),
 		internalNotes: v.optional(v.string()),
 		food: v.optional(v.string()),
+		foodItem: v.optional(v.id("foodItems")),
 		room: v.optional(v.string()),
 		eventId: v.optional(v.id("events")),
 		sheetRowAddedAt: v.optional(v.number()),

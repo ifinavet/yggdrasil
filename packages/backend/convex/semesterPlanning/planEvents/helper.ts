@@ -3,7 +3,8 @@ import { type Infer, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { companyWithLogo } from "../../events/queries";
 import type { MutationCtx, QueryCtx } from "../../functions";
-import { fullName, loadEventTeam } from "../applications/helper";
+import { fullName } from "../../users/names";
+import { loadEventTeam } from "../applications/helper";
 
 export const planEventRowValidator = v.object({
 	planEventId: v.optional(v.id("semesterPlanEvents")),

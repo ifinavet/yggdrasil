@@ -5,6 +5,7 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import { adminRoles, requireRole } from "../../auth/accessRights";
 import { getCurrentUser, getCurrentUserOrThrow } from "../../auth/currentUser";
 import { query } from "../../functions";
+import { fullName } from "../names";
 import { studentForUser } from "./helper";
 
 export const getAllPaged = query({
@@ -29,6 +30,7 @@ export const getAllPaged = query({
 
 				return {
 					...student,
+					name: (user && fullName(user)) || student.name,
 					status: user ? userLocked : "Ikke registrert",
 				};
 			}),
@@ -70,9 +72,10 @@ export const getAllWithPoints = query({
 				throw new ConvexError("Fant ikke studenten.");
 			}
 
+			const user = await ctx.db.get(student.userId);
 			studentsWithPoints.push({
 				id: student._id,
-				name: student.name,
+				name: (user && fullName(user)) || student.name,
 				points: totalPoints(points),
 			});
 		}
@@ -141,6 +144,6 @@ export const missingProfile = query({
 		const student = await studentForUser(ctx, user._id);
 
 		if (student) return null;
-		return { externalId: user.externalId, name: `${user.firstName} ${user.lastName}`.trim() };
+		return { externalId: user.externalId, name: fullName(user) };
 	},
 });

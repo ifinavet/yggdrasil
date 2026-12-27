@@ -6,6 +6,7 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import { internalRoles, userHasRole } from "../../auth/accessRights";
 import { companyByOrgNumber } from "../../companies/helper";
 import type { MutationCtx, QueryCtx } from "../../functions";
+import { fullName } from "../../users/names";
 import { applicationStatus } from "../schema";
 
 export async function requireApplication(
@@ -150,14 +151,20 @@ export async function applicationTeam(
 	};
 }
 
+export async function applicationFoodItem(
+	ctx: QueryCtx,
+	{ eventId, foodItem }: Doc<"companyApplications">,
+): Promise<Id<"foodItems"> | undefined> {
+	const event = eventId ? await ctx.db.get(eventId) : null;
+	return event?.foodItem ?? foodItem;
+}
+
 export async function loadNavetTeam(
 	ctx: QueryCtx,
 	application: Doc<"companyApplications">,
 ): Promise<NavetTeam> {
 	return loadTeam(ctx, await applicationTeam(ctx, application));
 }
-
-export const fullName = (user: Doc<"users">) => `${user.firstName} ${user.lastName}`;
 
 export function toPlanRow(
 	application: Doc<"companyApplications">,

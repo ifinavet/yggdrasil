@@ -634,7 +634,7 @@ describe("updatePlanningDetails", () => {
 		);
 	});
 
-	it("puts the org-ansvarlig on the event, and saves mat and rom", async () => {
+	it("puts the org-ansvarlig on the event, and saves the room", async () => {
 		const { t, semesterId, editor, companyId } = await planningSetup();
 		const lead = await insertUser(t, "emil@ifinavet.no");
 		const org = await insertUser(t, "ida@ifinavet.no");
@@ -646,8 +646,7 @@ describe("updatePlanningDetails", () => {
 			applicationId,
 			responsibleUserId: lead._id,
 			orgResponsibleUserId: org._id,
-			food: " Pizza fra Peppes ",
-			room: "Store auditorium",
+			room: " Store auditorium ",
 		});
 
 		const organizers = await t.run((ctx) =>
@@ -662,7 +661,6 @@ describe("updatePlanningDetails", () => {
 		]);
 		expect(await applicationById(t, applicationId)).toMatchObject({
 			orgResponsibleUserId: org._id,
-			food: "Pizza fra Peppes",
 			room: "Store auditorium",
 		});
 
@@ -674,7 +672,6 @@ describe("updatePlanningDetails", () => {
 		const cleared = await applicationById(t, applicationId);
 		expect(cleared.orgResponsibleUserId).toBeUndefined();
 		expect(cleared.room).toBeUndefined();
-		expect(cleared.food).toBe("Pizza fra Peppes");
 	});
 });
 

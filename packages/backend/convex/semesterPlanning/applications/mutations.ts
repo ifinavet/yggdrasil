@@ -17,6 +17,7 @@ import {
 	detachEvent,
 	ensureDraftEvent,
 	moveApplicationWithEvent,
+	setApplicationFood,
 	setApplicationTeam,
 } from "../events";
 import { supersedePendingOffers } from "../offers/helper";
@@ -205,13 +206,13 @@ export const updatePlanningDetails = mutation({
 		orgResponsibleUserId: v.optional(v.union(v.id("users"), v.null())),
 		helperUserIds: v.optional(v.array(v.id("users"))),
 		internalNotes: v.optional(v.string()),
-		food: v.optional(v.string()),
+		foodItem: v.optional(v.id("foodItems")),
 		room: v.optional(v.string()),
 	},
 	returns: v.null(),
 	handler: async (
 		ctx,
-		{ applicationId, responsibleUserId, orgResponsibleUserId, helperUserIds, ...notes },
+		{ applicationId, responsibleUserId, orgResponsibleUserId, helperUserIds, foodItem, ...notes },
 	) => {
 		await requireEditorActor(ctx);
 		const application = await requireApplication(ctx, applicationId);
@@ -231,6 +232,7 @@ export const updatePlanningDetails = mutation({
 				...(helperUserIds !== undefined ? { helperUserIds } : {}),
 			});
 		}
+		if (foodItem) await setApplicationFood(ctx, application, foodItem);
 		await ctx.db.patch(
 			applicationId,
 			Object.fromEntries(

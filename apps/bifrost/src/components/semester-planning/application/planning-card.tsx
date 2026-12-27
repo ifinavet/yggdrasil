@@ -4,22 +4,22 @@ import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { MAX_HELPERS, MAX_INTERNAL_NOTES_LENGTH } from "@workspace/shared/semester/limits";
-import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@workspace/ui/components/field";
 import { Panel, PanelBody } from "@workspace/ui/components/products/panel";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { useMutation } from "convex/react";
 import { z } from "zod";
 import InternalMemberSelect from "@/components/common/forms/internal-member-select";
+import { FoodItemSelect } from "@/components/events/food/food-item-select";
 import { type Application, useRunMutation } from "./model";
 
 const note = z
 	.string()
 	.max(MAX_INTERNAL_NOTES_LENGTH, `Notatene kan ha høyst ${MAX_INTERNAL_NOTES_LENGTH} tegn.`);
-const notesSchema = z.object({ food: note, room: note, internalNotes: note });
+const notesSchema = z.object({ room: note, internalNotes: note });
 type NoteField = keyof z.infer<typeof notesSchema>;
 
 const NOTE_FIELDS: { name: NoteField; label: string; rows: number }[] = [
-	{ name: "food", label: "Mat", rows: 2 },
 	{ name: "room", label: "Rom", rows: 2 },
 	{ name: "internalNotes", label: "Interne notater", rows: 3 },
 ];
@@ -35,7 +35,6 @@ export function PlanningCard({ application }: Readonly<{ application: Applicatio
 	const others = (userId: Id<"users"> | undefined) =>
 		new Set(team.filter((member): member is Id<"users"> => !!member && member !== userId));
 	const saved = {
-		food: application.food ?? "",
 		room: application.room ?? "",
 		internalNotes: application.internalNotes ?? "",
 	};
@@ -85,6 +84,20 @@ export function PlanningCard({ application }: Readonly<{ application: Applicatio
 						disabled={pending}
 						onChange={(orgResponsibleUserId) => save({ orgResponsibleUserId })}
 					/>
+					<Field className="gap-1.5">
+						<FieldLabel htmlFor="planning-food">Mat</FieldLabel>
+						<FoodItemSelect
+							id="planning-food"
+							value={application.foodItem}
+							onChange={(foodItem) => save({ foodItem })}
+							allowCreate
+						/>
+						{application.food && (
+							<FieldDescription className="break-words whitespace-pre-line">
+								{application.food}
+							</FieldDescription>
+						)}
+					</Field>
 					{NOTE_FIELDS.map(({ name, label, rows }) => (
 						<form.Field key={name} name={name}>
 							{(field) => {
