@@ -46,6 +46,7 @@ import { type QueryCtx, query } from "../functions";
 import { resolveInvoice } from "../invoicing/details";
 import { POINT_LIFETIME_MS } from "../points/lifetime";
 import { companyInfo, eventSales, listingSales } from "../products/stats";
+import { findCompanyProfile } from "../semesterPlanning/applications/helper";
 import { getCohortGroup, getCohortLabel } from "./audience";
 import { isComparable } from "./curves";
 import { studentDirectory } from "./queries";
@@ -662,20 +663,12 @@ async function applicationsFor(ctx: QueryCtx, semesterId: Id<"semesters">) {
 		.take(MAX_APPLICATIONS);
 }
 
-function companyByOrgLookup(ctx: QueryCtx) {
-	const cache = new Map<string, Promise<Doc<"companies"> | null>>();
-	return (orgNumber: string) => {
-		const cached =
-			cache.get(orgNumber) ??
-			(async () => {
-				const number = Number(orgNumber);
-				if (!Number.isFinite(number)) return null;
-				return await ctx.db
-					.query("companies")
-					.withIndex("by_orgNumber", (q) => q.eq("orgNumber", number))
-					.first();
-			})();
-		cache.set(orgNumber, cached);
+function applicationCompanyLookup(ctx: QueryCtx) {
+	const cache = new Map<string, ReturnType<typeof findCompanyProfile>>();
+	return (application: Doc<"companyApplications">) => {
+		const key = application.companyId ?? application.orgNumber;
+		const cached = cache.get(key) ?? findCompanyProfile(ctx, application);
+		cache.set(key, cached);
 		return cached;
 	};
 }
@@ -843,10 +836,8 @@ async function applicationStatuses(ctx: QueryCtx, target: InsightSemester) {
 	const semester = await semesterByTerm(ctx, target);
 	if (!semester) return status;
 	const applications = await applicationsFor(ctx, semester._id);
-	const companyByOrg = companyByOrgLookup(ctx);
-	const companies = await Promise.all(
-		applications.map((application) => companyByOrg(application.orgNumber)),
-	);
+	const companyFor = applicationCompanyLookup(ctx);
+	const companies = await Promise.all(applications.map((application) => companyFor(application)));
 	for (const [index, application] of applications.entries()) {
 		const company = companies[index];
 		if (!company) continue;
@@ -1073,7 +1064,7 @@ async function budgetFor(ctx: QueryCtx, target: InsightSemester, now: number) {
 			.take(MAX_ORDERS),
 	]);
 	const openDates = new Set(dates.filter((date) => !date.closedLabel).map((date) => date.date));
-	const companyByOrg = companyByOrgLookup(ctx);
+	const companyFor = applicationCompanyLookup(ctx);
 	const productPrice = productPriceLookup(ctx);
 	const today = osloToday(now);
 	const count = (...statuses: Doc<"companyApplications">["status"][]) =>
@@ -1084,7 +1075,7 @@ async function budgetFor(ctx: QueryCtx, target: InsightSemester, now: number) {
 	const unpublished = await Promise.all(
 		confirmed.map(async (application) => {
 			const [company, event] = await Promise.all([
-				companyByOrg(application.orgNumber),
+				companyFor(application),
 				application.eventId ? ctx.db.get(application.eventId) : null,
 			]);
 			const passed = event
@@ -1105,7 +1096,7 @@ async function budgetFor(ctx: QueryCtx, target: InsightSemester, now: number) {
 			)
 			.map(async (application) => {
 				const [company, pending] = await Promise.all([
-					companyByOrg(application.orgNumber),
+					companyFor(application),
 					ctx.db
 						.query("companyApplicationOffers")
 						.withIndex("by_applicationId", (q) => q.eq("applicationId", application._id))

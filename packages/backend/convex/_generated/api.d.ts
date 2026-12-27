@@ -29,6 +29,8 @@ import type * as admissions_rules from "../admissions/rules.js";
 import type * as auth_accessRights from "../auth/accessRights.js";
 import type * as auth_currentUser from "../auth/currentUser.js";
 import type * as auth_local from "../auth/local.js";
+import type * as companies_applications from "../companies/applications.js";
+import type * as companies_backfill from "../companies/backfill.js";
 import type * as companies_helper from "../companies/helper.js";
 import type * as companies_history from "../companies/history.js";
 import type * as companies_mutations from "../companies/mutations.js";
@@ -252,6 +254,8 @@ declare const fullApi: ApiFromModules<{
   "auth/accessRights": typeof auth_accessRights;
   "auth/currentUser": typeof auth_currentUser;
   "auth/local": typeof auth_local;
+  "companies/applications": typeof companies_applications;
+  "companies/backfill": typeof companies_backfill;
   "companies/helper": typeof companies_helper;
   "companies/history": typeof companies_history;
   "companies/mutations": typeof companies_mutations;

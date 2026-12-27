@@ -1,5 +1,6 @@
 import { ConvexError } from "convex/values";
 import { adminRoles, internalRoles, requireRole } from "../auth/accessRights";
+import { companyByOrgNumber } from "../companies/helper";
 import { ATTENDANCE_POINTS } from "../events/registrations/mutations";
 import { registrationRules } from "../events/registrations/undo";
 import type { MutationCtx } from "../functions";
@@ -29,10 +30,7 @@ async function requireOneMainSponsor(ctx: MutationCtx, deletion: Deletion) {
 
 async function requireFreeOrgNumber(ctx: MutationCtx, deletion: Deletion) {
 	const { orgNumber } = await requireDeletedRow(ctx, deletion, "companies");
-	const registered = await ctx.db
-		.query("companies")
-		.withIndex("by_orgNumber", (q) => q.eq("orgNumber", orgNumber))
-		.first();
+	const registered = await companyByOrgNumber(ctx, orgNumber);
 	if (registered) {
 		throw new ConvexError(
 			`${registered.name} er allerede registrert med samme organisasjonsnummer.`,

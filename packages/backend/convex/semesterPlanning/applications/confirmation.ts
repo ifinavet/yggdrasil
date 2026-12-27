@@ -34,6 +34,7 @@ import { logApplicationActivity } from "../applicationLifecycle";
 import { CONSENT_VERSION, FORM_VERSION } from "../rules";
 import { applicationForm, brregSnapshotAtSubmission, venue, wantsToUseEscape } from "../schema";
 import { acceptsApplications, listSemesterDates } from "../semesters/helper";
+import { findCompanyProfile } from "./helper";
 
 export function parseApplicationForm(form: unknown): ApplicationForm {
 	return parseOrThrow(applicationFormSchema, form, "Søknaden er ugyldig.");
@@ -289,8 +290,10 @@ async function receiveApplication(
 ): Promise<Id<"companyApplications">> {
 	const { consent: _consent, billing, ...answers } = pending.form;
 	const product = await getProductOrThrow(ctx, answers.productId);
+	const company = await findCompanyProfile(ctx, answers);
 	const applicationId = await ctx.db.insert("companyApplications", {
 		...answers,
+		companyId: company?._id,
 		semesterId: pending.semesterId,
 		submissionId: pending.submissionId,
 		formVersion: FORM_VERSION,
