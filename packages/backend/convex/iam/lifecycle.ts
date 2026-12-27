@@ -19,7 +19,6 @@ async function makeInternal(ctx: MutationCtx, account: Doc<"memberAccounts">, us
 		await ctx.db.insert("internals", {
 			userId,
 			groupId: account.groupId,
-			group: account.group,
 			position: NO_POSITION,
 			contact,
 			contactHistory: withChanges(contactHistory, {}, { joined: "true" }, account.invitedBy),
@@ -76,7 +75,6 @@ export async function startOffboarding(
 		firstName: user?.firstName ?? "",
 		lastName: user?.lastName ?? "",
 		groupId: internalMember.groupId,
-		group: internalMember.group,
 		stage: "offboarding",
 		google: "pending",
 		userId: internalMember.userId,

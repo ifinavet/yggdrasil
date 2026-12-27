@@ -491,7 +491,7 @@ describe("campaign lifecycle", () => {
 			});
 			const event = await f.t.run((ctx) => ctx.db.get(f.eventId));
 			if (!event) throw new Error("Expected event");
-			const { _id, _creationTime, slug, feedbackEnabled, ...eventFields } = event;
+			const { _id, _creationTime, slug, semesterId, feedbackEnabled, ...eventFields } = event;
 			await f.client.mutation(api.events.mutations.update, {
 				...eventFields,
 				id: f.eventId,

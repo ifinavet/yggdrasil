@@ -31,7 +31,7 @@ beforeEach(async () => {
 	await grantRole(t, superAdmin._id, "super-admin");
 	member = await insertUser(t, "per@ifinavet.no");
 	await grantRole(t, member._id, "internal");
-	memberId = await insertInternal(t, member._id, "Intern", { group: undefined });
+	memberId = await insertInternal(t, member._id, "Intern");
 	webId = await insertInternalGroup(t, "Webteamet");
 });
 
@@ -64,7 +64,6 @@ describe("choosing a group", () => {
 	it("stores a reference and shows its name", async () => {
 		await assign("Webteamet");
 		expect((await stored())?.groupId).toBe(webId);
-		expect(await stored()).not.toHaveProperty("group");
 		expect(await shownGroup()).toBe("Webteamet");
 	});
 
@@ -89,12 +88,6 @@ describe("choosing a group", () => {
 	it("refuses a deleted group", async () => {
 		await asUser(t, admin).mutation(groups.remove, { groupId: webId });
 		expect(await refusalMessageFrom(assign("Webteamet"))).toContain("finnes ikke");
-	});
-
-	it("keeps an old name when only the position changes", async () => {
-		await t.run((ctx) => ctx.db.patch(memberId, { group: "Ledergruppen" }));
-		await takePosition("Ledergruppen");
-		expect(await stored()).toMatchObject({ position: "Webansvarlig", group: "Ledergruppen" });
 	});
 
 	it("follows a new member until they sign in", async () => {
@@ -165,26 +158,5 @@ describe("deleting a group", () => {
 		expect(
 			await refusalMessageFrom(asUser(t, admin).mutation(deletions.mutations.undo, { deletionId })),
 		).toBe("Gruppen «Webteamet» er slettet i mellomtiden. Gjenopprett den først.");
-	});
-});
-
-describe("a group stored as text", () => {
-	beforeEach(() => t.run((ctx) => ctx.db.patch(memberId, { group: "Webteamet" })));
-
-	it("keeps showing", async () => {
-		expect(await shownGroup()).toBe("Webteamet");
-	});
-
-	it("becomes a reference when saved again", async () => {
-		await assign("Webteamet");
-		expect((await stored())?.groupId).toBe(webId);
-		expect(await stored()).not.toHaveProperty("group");
-	});
-
-	it("keeps the group from being renamed or deleted", async () => {
-		expect(await refusalMessageFrom(rename("Webgruppen"))).toContain("kan ikke endres");
-		expect(
-			await refusalMessageFrom(asUser(t, admin).mutation(groups.remove, { groupId: webId })),
-		).toContain("Flytt medlemmer");
 	});
 });

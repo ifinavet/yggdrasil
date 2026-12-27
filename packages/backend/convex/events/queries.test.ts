@@ -341,7 +341,6 @@ async function setupEventWithInternalFields() {
 			workspaceEmail: "ansvarlig@ifinavet.no",
 			firstName: "Test",
 			lastName: "Testesen",
-			group: "Bedrift",
 			stage: "active",
 			google: "created",
 			slackUserId: "U0123456",
@@ -457,7 +456,6 @@ describe("getLinks", () => {
 				await t.run((ctx) =>
 					ctx.db.insert("internals", {
 						userId: user._id,
-						group: "",
 						position: "Intern",
 						semesterPlanAccess: true,
 					}),

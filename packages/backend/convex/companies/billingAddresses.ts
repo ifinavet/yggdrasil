@@ -6,10 +6,11 @@ import { purge, withDeleted } from "../deletions/database";
 import { deletionReceipt, softDelete } from "../deletions/softDelete";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
 import { parseOrThrow } from "../lib/validators";
-import type { billingFields } from "./schema";
+import type { billingFields, savedBilling } from "./schema";
 
-export type Address = Pick<Doc<"billingAddresses">, "address" | "email">;
-type Billing = Infer<typeof billingFields>;
+type Address = Pick<Doc<"billingAddresses">, "address" | "email">;
+type Billing = Infer<typeof savedBilling>;
+type BillingInput = Infer<typeof billingFields>;
 
 const addressRow = v.object({
 	_id: v.id("billingAddresses"),
@@ -50,18 +51,14 @@ export async function requireBillingAddress(
 	return saved._id;
 }
 
-export function typedAddress({
-	address,
-	details,
-	email = "",
-}: Omit<Billing, "addressId">): Address {
-	return { address: (address ?? details ?? "").trim(), email: email.trim() };
+function typedAddress({ address = "", email = "" }: Omit<BillingInput, "addressId">): Address {
+	return { address: address.trim(), email: email.trim() };
 }
 
 export async function linkBilling(
 	ctx: MutationCtx,
 	companyId: Id<"companies"> | undefined,
-	{ addressId, ...typed }: Omit<Billing, "addressId"> & { addressId?: string },
+	{ addressId, ...typed }: Omit<BillingInput, "addressId"> & { addressId?: string },
 	linked?: Id<"billingAddresses">,
 ): Promise<Billing> {
 	const { reference, ehfInvoice } = typed;
@@ -101,14 +98,10 @@ export const resolvedBilling = v.object({
 	reference: v.optional(v.string()),
 });
 
-export async function resolveBilling(ctx: QueryCtx, billing: Billing | undefined) {
-	const { addressId, address, details, email, reference } = billing ?? {};
+export async function resolveBilling(ctx: QueryCtx, billing: BillingInput | undefined) {
+	const { addressId, address, email, reference } = billing ?? {};
 	const saved = addressId ? await withDeleted(ctx).get(addressId) : null;
-	return {
-		address: saved?.address ?? address ?? details,
-		email: saved?.email ?? email,
-		reference,
-	};
+	return { address: saved?.address ?? address, email: saved?.email ?? email, reference };
 }
 
 export const list = query({

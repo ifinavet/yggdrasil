@@ -20,7 +20,6 @@ async function insertAccount(t: TestBackend, userId: Id<"users">) {
 			lastName: "Gammel",
 			stage: "active",
 			google: "existing",
-			group: "",
 			userId,
 			updatedAt: 0,
 		}),

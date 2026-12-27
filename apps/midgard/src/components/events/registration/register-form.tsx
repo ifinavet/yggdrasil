@@ -2,7 +2,6 @@
 
 import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
-import type { Doc } from "@workspace/backend/convex/dataModel";
 import { Button } from "@workspace/ui/components/button";
 import {
 	Dialog,
@@ -26,6 +25,7 @@ import { useMutation } from "convex/react";
 import { usePostHog } from "posthog-js/react";
 import { useState } from "react";
 import { toast } from "sonner";
+import type { PublishedEvent } from "@/utils/published-event";
 import CalendarLinks from "./calendar-links";
 
 export default function RegisterForm({
@@ -34,7 +34,7 @@ export default function RegisterForm({
 	waitlist,
 }: Readonly<{
 	className?: string;
-	event: Doc<"events">;
+	event: PublishedEvent;
 	waitlist: boolean;
 }>) {
 	const [open, setOpen] = useState(false);

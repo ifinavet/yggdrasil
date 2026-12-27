@@ -105,7 +105,6 @@ it("keeps delivery history and account progress private to the board", async () 
 			userId: applicant._id,
 			firstName: "Test",
 			lastName: "Applicant",
-			group: "Web",
 			stage: "active",
 			workspaceEmail: "member@ifinavet.no",
 			google: "existing",
@@ -152,7 +151,6 @@ it("provisions one unassigned member without silently choosing an applicant pref
 	await t.run((ctx) => ctx.db.patch(applicationId, { group: offer.reviewedGroupId }));
 	await adminClient.mutation(decide, { ...offer, reviewedGroupId: undefined });
 	const app = await t.run((ctx) => ctx.db.get(applicationId));
-	expect(app?.reviewedGroup).toBeUndefined();
 	expect(app?.reviewedGroupId).toBeUndefined();
 	const preview = await adminClient.action(api.admissions.delivery.actions.preview, {
 		applicationId,

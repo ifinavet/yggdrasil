@@ -1,5 +1,9 @@
 import { expect, it, vi } from "vitest";
-import { admissionApplicationFixture, insertInterview } from "../../../../test/admissions-fixtures";
+import {
+	admissionApplicationFixture,
+	insertInternalGroup,
+	insertInterview,
+} from "../../../../test/admissions-fixtures";
 import { api } from "../../../_generated/api";
 import { trackedEmail } from "../../../lib/trackedEmail";
 
@@ -11,11 +15,12 @@ it("renders a personal offer and a masked welcome message without sending or gra
 		{},
 		{
 			decision: "accepted",
-			reviewedGroup: "Web",
 			reviewedWorkspaceEmail: "member@ifinavet.no",
 			offerDeadline,
 		},
 	);
+	const reviewedGroupId = await insertInternalGroup(t, "Web");
+	await t.run((ctx) => ctx.db.patch(applicationId, { reviewedGroupId }));
 	const args = { applicationId, expectedRevision: 1, kind: "decision" as const };
 	await expect(applicantClient.action(preview, args)).rejects.toThrow();
 	await expect(t.action(preview, args)).rejects.toThrow();

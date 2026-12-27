@@ -89,9 +89,7 @@ describe("nightly reconciliation", () => {
 		({ t } = await setup());
 		admin = await insertUser(t, "leder@ifinavet.no");
 		await grantRole(t, admin._id, "admin");
-		await t.run((ctx) =>
-			ctx.db.insert("internals", { userId: admin._id, group: "Styret", position: "Leder" }),
-		);
+		await t.run((ctx) => ctx.db.insert("internals", { userId: admin._id, position: "Leder" }));
 		await configureGoogle();
 		configureSlack();
 		directories = fakeDirectories();
@@ -154,7 +152,6 @@ describe("nightly reconciliation", () => {
 					workspaceEmail: email,
 					firstName: "Test",
 					lastName: "User",
-					group: "Web",
 					stage: "onboarding",
 					google: "pending",
 					lastError: message,
@@ -211,9 +208,7 @@ describe("nightly reconciliation", () => {
 
 	it("marks internals outside the workspace domain as not needing Google", async () => {
 		const guest = await insertUser(t, "ekstern@gmail.com");
-		await t.run((ctx) =>
-			ctx.db.insert("internals", { userId: guest._id, group: "Styret", position: "Ekstern" }),
-		);
+		await t.run((ctx) => ctx.db.insert("internals", { userId: guest._id, position: "Ekstern" }));
 
 		await t.action(internal.iam.actions.reconcile, {});
 
@@ -271,7 +266,6 @@ describe("nightly reconciliation", () => {
 				workspaceEmail: "leder@ifinavet.no",
 				firstName: "Leder",
 				lastName: "Nordmann",
-				group: "Styret",
 				stage: "active",
 				google: "existing",
 				userId: admin._id,
@@ -304,7 +298,6 @@ describe("nightly reconciliation", () => {
 				uioEmail: "borte@uio.no",
 				firstName: "Borte",
 				lastName: "Nordmann",
-				group: "Bedrift",
 				stage: "offboarding",
 				google: "created",
 				updatedAt: 0,
@@ -335,7 +328,6 @@ describe("nightly reconciliation", () => {
 				workspaceEmail: "snik@ifinavet.no",
 				firstName: "Snik",
 				lastName: "Snikesen",
-				group: "Styret",
 				stage: "onboarding",
 				google: "pending",
 				updatedAt: Date.now(),
@@ -351,7 +343,6 @@ describe("nightly reconciliation", () => {
 				workspaceEmail: "per@ifinavet.no",
 				firstName: "Per",
 				lastName: "Hansen",
-				group: "Bedrift",
 				stage: "offboarded",
 				google: "suspended",
 				slackUserId: "U5",
@@ -374,7 +365,6 @@ describe("nightly reconciliation", () => {
 					workspaceEmail,
 					firstName: "Kari",
 					lastName: "Nordmann",
-					group: "Bedrift",
 					stage: "active",
 					google: "not_applicable",
 					updatedAt: 0,
@@ -399,7 +389,6 @@ describe("nightly reconciliation", () => {
 				workspaceEmail: "per@ifinavet.no",
 				firstName: "Per",
 				lastName: "Hansen",
-				group: "Bedrift",
 				stage: "offboarded",
 				google: "suspended",
 				slackUserId: "U5",

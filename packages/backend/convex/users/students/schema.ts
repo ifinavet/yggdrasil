@@ -8,7 +8,6 @@ export const studentDegree = literalUnion(DEGREE_TYPES);
 export const studentsSchema = {
 	students: defineTable({
 		userId: v.id("users"),
-		name: v.optional(v.string()),
 		studyProgram: v.string(),
 		semester: v.optional(v.number()),
 		year: v.number(),

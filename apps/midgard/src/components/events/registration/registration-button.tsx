@@ -2,7 +2,6 @@
 
 import { useConvexAuth } from "@workspace/auth/convex";
 import { api } from "@workspace/backend/convex/api";
-import type { Doc } from "@workspace/backend/convex/dataModel";
 import { POINT_LIMIT, totalPoints } from "@workspace/shared/constants";
 import { Button } from "@workspace/ui/components/button";
 import { useQuery } from "convex/react";
@@ -10,6 +9,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { usePostHog } from "posthog-js/react";
 import { withRedirect } from "@/utils/auth-redirect";
+import type { PublishedEvent } from "@/utils/published-event";
 import EditRegistration from "./edit-registration";
 import RegisterForm from "./register-form";
 import type { EventRegistrationSummary } from "./registration-summary";
@@ -25,7 +25,7 @@ export default function RegistrationButton({
 	availableSpots: number;
 	canUnregister: boolean;
 	editingClosed: boolean;
-	event: Doc<"events">;
+	event: PublishedEvent;
 }>) {
 	const path = usePathname();
 	const postHog = usePostHog();

@@ -140,7 +140,6 @@ describe("student snapshot", () => {
 			for (let count = 0; count < 500; count++) {
 				await ctx.db.insert("students", {
 					userId: user._id,
-					name: `Student ${count}`,
 					studyProgram: "Informatikk",
 					year: 1,
 					degree: "Bachelor",

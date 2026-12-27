@@ -81,11 +81,6 @@ async function setupWithBilledSponsor() {
 			mainSponsor: true,
 			excludedFromRevenue: true,
 			registryName: "TESTBEDRIFT AS",
-			billing: {
-				address: "Fakturaveien 1, 0001 Oslo",
-				email: "faktura@example.test",
-				reference: "PO-1234",
-			},
 		}),
 	);
 	return { t, companyId };

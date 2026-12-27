@@ -40,7 +40,8 @@ beforeEach(async () => {
 	await insertInternalGroup(t, "Bedrift");
 	member = await insertUser(t, EMAIL, { firstName: "Per", lastName: "Hansen" });
 	await grantRole(t, member._id, "internal");
-	memberId = await insertInternal(t, member._id, "Intern", { group: "Web", contact: CONTACT });
+	const groupId = await insertInternalGroup(t, "Web");
+	memberId = await insertInternal(t, member._id, "Intern", { groupId, contact: CONTACT });
 	await configureGoogle();
 	configureSlack();
 	fakeDirectories().google.set(EMAIL, { name: "Per Hansen", suspended: false });

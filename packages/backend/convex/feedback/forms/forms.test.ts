@@ -473,6 +473,7 @@ describe("feedback form management", () => {
 			feedbackEnabled,
 			feedbackFormId,
 			slug,
+			semesterId,
 			formId: legacyFormId,
 			...eventDetails
 		} = event;

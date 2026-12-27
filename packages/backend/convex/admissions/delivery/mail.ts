@@ -17,8 +17,8 @@ type Message = {
 	applicantName: string;
 	application: Pick<
 		Doc<"admissionApplications">,
-		"decision" | "reviewedWorkspaceEmail" | "reviewedGroup" | "offerDeadline"
-	>;
+		"decision" | "reviewedWorkspaceEmail" | "offerDeadline"
+	> & { reviewedGroup?: string };
 	periodTitle: string;
 	interview?: { startAt: number; endAt: number; room: string } | null;
 };

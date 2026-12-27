@@ -1,5 +1,6 @@
 import { boardTermEnd } from "@workspace/shared/organization/term";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { insertInternalGroup } from "../../../test/admissions-fixtures";
 import {
 	asUser,
 	grantRole,
@@ -49,8 +50,9 @@ async function setupBoard() {
 	const successor = await insertUser(t, "successor@example.com");
 	await grantRole(t, caller._id, "super-admin");
 	await grantRole(t, holder._id, "admin");
-	const holderId = await insertInternal(t, holder._id, "Leder", { rank: 1 });
-	const successorId = await insertInternal(t, successor._id, "Intern");
+	const groupId = await insertInternalGroup(t, "Styret");
+	const holderId = await insertInternal(t, holder._id, "Leder", { rank: 1, groupId });
+	const successorId = await insertInternal(t, successor._id, "Intern", { groupId });
 	const save = (id: Id<"internals">, userId: Id<"users">, termEndsOn?: string) =>
 		asUser(t, caller).mutation(upsertBoardMember, {
 			id,

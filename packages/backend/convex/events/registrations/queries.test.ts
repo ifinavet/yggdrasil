@@ -26,7 +26,7 @@ describe("getByStudentId", () => {
 		const user = await insertUser(t, `${role}-${position}@example.com`);
 		await grantRole(t, user._id, role);
 		if (position) {
-			await t.run((ctx) => ctx.db.insert("internals", { userId: user._id, group: "", position }));
+			await t.run((ctx) => ctx.db.insert("internals", { userId: user._id, position }));
 		}
 		return asUser(t, user);
 	}

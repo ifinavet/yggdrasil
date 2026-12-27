@@ -98,7 +98,6 @@ export const admissionsSchema = {
 		userId: v.id("users"),
 		studentProfile: v.optional(
 			v.object({
-				name: v.optional(v.string()),
 				studyProgram: v.string(),
 				year: v.number(),
 				degree: v.string(),
@@ -115,7 +114,6 @@ export const admissionsSchema = {
 		decisionRevision: v.number(),
 		notes: v.optional(v.string()),
 		decision: decisionValue,
-		reviewedGroup: v.optional(v.string()),
 		reviewedGroupId: v.optional(v.id("internalGroups")),
 		reviewedWorkspaceEmail: v.optional(v.string()),
 		decisionAt: v.optional(v.number()),

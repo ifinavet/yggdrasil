@@ -52,7 +52,6 @@ export function activeAccountFields(
 	user: Doc<"users">,
 	{
 		groupId,
-		group,
 		uioEmail,
 		previous,
 		updatedAt,
@@ -70,7 +69,6 @@ export function activeAccountFields(
 		firstName: user.firstName,
 		lastName: user.lastName,
 		groupId,
-		group,
 		stage: "active" as const,
 		google:
 			emailDomain(workspaceEmail) === workspaceDomain()

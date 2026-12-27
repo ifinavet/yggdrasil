@@ -368,22 +368,6 @@ describe("submit", () => {
 		expect(await refusalMessageFrom(submitWith(t, { form: validForm({ billing }) }))).toBe(message);
 	});
 
-	it("keeps the billing text of a submission from the old form", async () => {
-		const { t } = await setup();
-		await withOpenSemester(t);
-		const { token = "" } = await submitWith(t, { confirm: false });
-		await t.run(async (ctx) => {
-			const pending = await ctx.db.query("pendingCompanyApplications").unique();
-			if (!pending) throw new Error("Expected the submission.");
-			const billing = { email: BILLING_ADDRESS.email, details: "Merk PO-1" };
-			await ctx.db.patch(pending._id, { form: { ...pending.form, billing } });
-		});
-		await t.mutation(confirmation.confirm, { token });
-		expect(await t.run((ctx) => ctx.db.query("billingAddresses").collect())).toMatchObject([
-			{ address: "Merk PO-1", email: BILLING_ADDRESS.email },
-		]);
-	});
-
 	it("saves one application when the same submission arrives twice", async () => {
 		const { t } = await setup();
 		await withOpenSemester(t);

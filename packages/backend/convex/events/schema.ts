@@ -51,7 +51,7 @@ export const eventsSchema = {
 		waitlistClearedAt: v.optional(v.number()),
 		completedChecklistSteps: v.optional(v.array(v.string())),
 		feedbackFormId: v.optional(v.id("feedbackForms")),
-		semesterId: v.optional(v.id("semesters")),
+		semesterId: v.id("semesters"),
 		slug: v.optional(v.string()),
 		formId: v.optional(v.string()),
 		...soldProductFields,

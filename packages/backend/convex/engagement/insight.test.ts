@@ -1283,8 +1283,8 @@ describe("insight query round trips", () => {
 	}
 
 	it("keeps the number of sequential database round trips independent of how many companies there are", async () => {
-		const few = await roundTripsWith(2);
-		const many = await roundTripsWith(12);
+		const few = await roundTripsWith(6);
+		const many = await roundTripsWith(24);
 		expect(many).toEqual(few);
 		for (const count of Object.values(many)) expect(count).toBeLessThanOrEqual(8);
 	});

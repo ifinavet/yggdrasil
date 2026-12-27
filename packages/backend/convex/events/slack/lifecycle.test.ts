@@ -166,7 +166,6 @@ async function organizer(
 			workspaceEmail: `${slackUserId}@ifinavet.no`,
 			firstName: "Test",
 			lastName: "Person",
-			group: "Bedrift",
 			stage: "active",
 			google: "created",
 			slackUserId,

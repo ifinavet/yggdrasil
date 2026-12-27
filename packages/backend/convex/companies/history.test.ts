@@ -10,6 +10,7 @@ import {
 	setup,
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
+import { semesterForEvent } from "../semesterPlanning/semesters/helper";
 
 describe("company history", () => {
 	it("combines company records in timestamp order with their saved statuses and links", async () => {
@@ -48,6 +49,7 @@ describe("company history", () => {
 
 		const eventId = await t.run(async (ctx) => {
 			const eventId = await ctx.db.insert("events", {
+				semesterId: await semesterForEvent(ctx, 8_000),
 				title: "Vårarrangement",
 				teaser: "",
 				description: "",
@@ -142,6 +144,7 @@ describe("company history", () => {
 				});
 			}
 			const unpublishedEventId = await ctx.db.insert("events", {
+				semesterId: await semesterForEvent(ctx, 8_000),
 				title: "Kladd uten dato",
 				teaser: "",
 				description: "",
@@ -178,6 +181,7 @@ describe("company history", () => {
 				approvedAt: 4_500,
 			});
 			const eventWithoutCampaignId = await ctx.db.insert("events", {
+				semesterId: await semesterForEvent(ctx, 8_000),
 				title: "Uten tilbakemelding",
 				teaser: "",
 				description: "",
@@ -213,6 +217,7 @@ describe("company history", () => {
 				retentionAt: 100_000,
 			});
 			await ctx.db.insert("events", {
+				semesterId: await semesterForEvent(ctx, 8_000),
 				title: "Uten kampanje",
 				teaser: "",
 				description: "",
