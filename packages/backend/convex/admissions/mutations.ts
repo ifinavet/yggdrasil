@@ -426,7 +426,7 @@ export const setDecision = mutation({
 			revision,
 			decisionBy: caller._id,
 			decisionAt: Date.now(),
-			reviewedGroup: reviewed?.group,
+			reviewedGroup: undefined,
 			reviewedGroupId: args.decision === "accepted" ? args.reviewedGroupId : undefined,
 			reviewedWorkspaceEmail: reviewed?.workspaceEmail,
 			decisionQueuedAt: undefined,
@@ -476,9 +476,7 @@ export const sendDecision = mutation({
 			offerDeadline =
 				app.offerDeadline ??
 				defaultOfferDeadline(app.decisionAt ?? app._creationTime, period.retentionAt);
-			const details = await checkOffer(ctx, app, { ...app, offerDeadline }, app.decisionBy, period);
-			if (details.group !== app.reviewedGroup)
-				throw new ConvexError("Arbeidsgruppen er endret. Godkjenn tilbudet på nytt.");
+			await checkOffer(ctx, app, { ...app, offerDeadline }, app.decisionBy, period);
 		}
 		const kind = "send_decision" as const;
 		await startDelivery(ctx, {

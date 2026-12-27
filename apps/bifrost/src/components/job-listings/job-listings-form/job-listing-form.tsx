@@ -2,6 +2,7 @@
 
 import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
+import type { Id } from "@workspace/backend/convex/dataModel";
 import { JOB_TYPES } from "@workspace/shared/constants";
 import {
 	Field,
@@ -198,7 +199,18 @@ export default function JobListingForm({
 
 				<FieldSeparator />
 
-				<form.Field name="contacts">{(field) => <ContactsSection field={field} />}</form.Field>
+				<form.Subscribe selector={({ values }) => values.company?.id}>
+					{(companyId) => (
+						<form.Field name="contacts">
+							{(field) => (
+								<ContactsSection
+									companyId={(companyId || undefined) as Id<"companies"> | undefined}
+									field={field}
+								/>
+							)}
+						</form.Field>
+					)}
+				</form.Subscribe>
 
 				<FieldSeparator />
 

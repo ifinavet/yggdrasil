@@ -7,6 +7,7 @@ import { getCurrentUserOrThrow } from "../auth/currentUser";
 import { type QueryCtx, query } from "../functions";
 import { EMAIL_DELIVERY_FAILURE_STATUSES } from "../lib/emailDelivery";
 import { MAX_INTERNAL_GROUPS } from "../users/organization/groups";
+import { offeredGroup } from "../users/organization/membership";
 import { listActiveOperations } from "./delivery/workflow";
 import { acceptsApplications, canWithdraw, MAX_APPLICATIONS } from "./rules";
 
@@ -133,7 +134,7 @@ async function applicantView(ctx: QueryCtx, application: Doc<"admissionApplicati
 		decisionSentAt: application.decisionSentAt,
 		offerGroup:
 			application.decisionSentAt && application.decision === "accepted"
-				? application.reviewedGroup
+				? await offeredGroup(ctx, application)
 				: undefined,
 		offerStatus: application.decisionSentAt ? application.offerStatus : "none",
 		offerDeadline: application.decisionSentAt ? application.offerDeadline : undefined,
@@ -260,6 +261,7 @@ export const adminOverview = query({
 					groupName = groupNames.get(application.group) ?? "Arbeidsgruppen finnes ikke lenger";
 				return {
 					...application,
+					reviewedGroup: await offeredGroup(ctx, application),
 					groupId: application.group === "unsure" ? undefined : application.group,
 					group: groupName,
 					name:

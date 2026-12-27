@@ -9,6 +9,7 @@ import {
 import { formatOsloDate, osloDateTimeToEpoch, osloToday } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
+import { contactsOf } from "../../companies/contacts";
 import { findCompanyLogoUrl } from "../../companies/helper";
 import type { MutationCtx, QueryCtx } from "../../functions";
 import { accountForUser } from "../../iam/accounts";
@@ -118,14 +119,16 @@ export async function sendEventEmail(
 	return trackedEmail.sendEmail(ctx, { ...email, to, cc, bcc });
 }
 export async function initialPlanning(ctx: QueryCtx, event: Doc<"events">) {
-	const [order, sender, food] = await Promise.all([
+	const [order, sender, food, contacts] = await Promise.all([
 		ctx.db
 			.query("companyApplications")
 			.withIndex("by_eventId", (q) => q.eq("eventId", event._id))
 			.first(),
 		senderFor(ctx, event._id),
 		event.foodItem ? ctx.db.get(event.foodItem) : null,
+		contactsOf(ctx, event.hostingCompany),
 	]);
+	const contact = order?.contact ?? (contacts.length === 1 ? contacts[0] : undefined);
 	const own =
 		event.product && !event.productGuessed ? await ctx.db.get(event.product.productId) : null;
 	const ownEvent = own?.category === "event" ? own : null;
@@ -157,8 +160,8 @@ export async function initialPlanning(ctx: QueryCtx, event: Doc<"events">) {
 	};
 	return {
 		answers,
-		contactName: order?.contact.name ?? "",
-		contactEmail: order?.contact.email ?? "",
+		contactName: contact?.name ?? "",
+		contactEmail: contact?.email ?? "",
 		signature: sender.signature,
 		productId: product?._id,
 	};

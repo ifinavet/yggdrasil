@@ -1,15 +1,18 @@
 "use client";
 
+import type { Id } from "@workspace/backend/convex/dataModel";
 import { Button } from "@workspace/ui/components/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@workspace/ui/components/field";
 import { Input } from "@workspace/ui/components/input";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 import BaseDataTable from "@/components/common/tables/data-table";
+import { ContactNameInput } from "@/components/companies/contact-name-input";
 import type { JobListingFormValues } from "@/constants/schemas/job-listing-form-schema";
 import { createColumns, type JobListingContact } from "../job-listing-contacts-table/columns";
 
 interface ContactsSectionProps {
+	readonly companyId: Id<"companies"> | undefined;
 	readonly field: {
 		name: string;
 		state: {
@@ -25,7 +28,7 @@ interface ContactsSectionProps {
 	};
 }
 
-export default function ContactsSection({ field }: Readonly<ContactsSectionProps>) {
+export default function ContactsSection({ companyId, field }: Readonly<ContactsSectionProps>) {
 	const [contactName, setContactName] = useState("");
 	const [contactEmail, setContactEmail] = useState("");
 	const [contactPhone, setContactPhone] = useState("");
@@ -88,10 +91,17 @@ export default function ContactsSection({ field }: Readonly<ContactsSectionProps
 			<FieldLabel htmlFor={field.name}>Kontakter</FieldLabel>
 			<div className="flex flex-col gap-4">
 				<div className="flex gap-4">
-					<Input
+					<ContactNameInput
+						label="Navn"
+						companyId={companyId}
 						placeholder="eks. Ole Hansen"
 						value={contactName}
-						onChange={(e) => setContactName(e.target.value)}
+						onChange={setContactName}
+						onPick={({ name, email, phone }) => {
+							setContactName(name);
+							setContactEmail(email ?? "");
+							setContactPhone(phone ?? "");
+						}}
 						onKeyDown={handleKeyDown}
 					/>
 					<Input
