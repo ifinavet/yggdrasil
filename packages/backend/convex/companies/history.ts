@@ -1,9 +1,12 @@
 import { STATUS_LABELS } from "@workspace/shared/semester/labels";
 import { v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import { internalRoles, requireRole } from "../auth/accessRights";
+import { adminRoles, internalRoles, requireRole, userHasRole } from "../auth/accessRights";
 import { reportForCampaign } from "../feedback/reports/helpers";
 import { type QueryCtx, query } from "../functions";
+import { resolveInvoice } from "../invoicing/details";
+import { invoiceFor } from "../invoicing/schedule";
+import type { InvoiceSource } from "../invoicing/schema";
 
 const LIMIT = 50;
 const changeFieldLabels = {
@@ -25,6 +28,11 @@ const orderStatusLabels = {
 	confirmed: "Bekreftet",
 	published: "Publisert",
 	rejected: "Avslått",
+};
+const invoiceStatusLabels: Record<Doc<"invoices">["status"], string> = {
+	pending: "Til fakturering",
+	sent: "Sendt",
+	cancelled: "Avbrutt",
 };
 const requestStatusLabels = {
 	pending: "Endring av bedriftsprofil sendt inn",
@@ -157,6 +165,27 @@ async function listingHistory(
 	return entries.flat();
 }
 
+async function invoiceHistory(ctx: QueryCtx, sources: InvoiceSource[]): Promise<TimelineItem[]> {
+	const entries = await Promise.all(
+		sources.map(async (source): Promise<TimelineItem[]> => {
+			const invoice = await invoiceFor(ctx, source);
+			if (!invoice) return [];
+			const resolution = await resolveInvoice(ctx, invoice);
+			const text = resolution.kind === "ready" ? `: ${resolution.details.invoiceText}` : "";
+			return [
+				{
+					id: `invoice-${invoice._id}`,
+					at: invoice.sentAt ?? invoice.serviceAt,
+					label: `Faktura${text}`,
+					detail: invoiceStatusLabels[invoice.status],
+					href: `/invoicing/${invoice._id}`,
+				},
+			];
+		}),
+	);
+	return entries.flat();
+}
+
 function requestHistory(requests: Doc<"companyUpdateRequests">[]): TimelineItem[] {
 	return requests.map((request) => ({
 		id: `request-${request._id}`,
@@ -172,7 +201,7 @@ function requestHistory(requests: Doc<"companyUpdateRequests">[]): TimelineItem[
 export const getHistory = query({
 	args: { companyId: v.id("companies") },
 	handler: async (ctx, { companyId }) => {
-		await requireRole(ctx, internalRoles);
+		const user = await requireRole(ctx, internalRoles);
 		const company = await ctx.db.get(companyId);
 		if (!company) return [];
 
@@ -209,11 +238,21 @@ export const getHistory = query({
 		]);
 
 		const requests = requestsByStatus.flat();
+		const invoiceSources: InvoiceSource[] = (await userHasRole(ctx, user._id, adminRoles))
+			? [
+					...orders.map(({ _id }) => ({ kind: "jobListingOrder" as const, orderId: _id })),
+					...applications.map(({ _id }) => ({
+						kind: "companyApplication" as const,
+						applicationId: _id,
+					})),
+				]
+			: [];
 		const timeline: TimelineItem[] = [
 			{ id: `company-${companyId}`, at: company._creationTime, label: "Bedrift registrert" },
 			...(await applicationHistory(ctx, applications)),
 			...(await eventHistory(ctx, events)),
 			...orderHistory(orders),
+			...(await invoiceHistory(ctx, invoiceSources)),
 			...(await listingHistory(ctx, listings, new Set(orders.map((order) => order._id)))),
 			...requestHistory(requests),
 		];

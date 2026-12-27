@@ -11,6 +11,7 @@ function render(
 	status: "pending" | "sent" | "cancelled",
 	preview: object,
 	cancelledForSponsor?: boolean,
+	companyId?: string,
 ) {
 	vi.mocked(useQuery).mockReturnValue({
 		invoice: {
@@ -23,6 +24,7 @@ function render(
 			sentAt: status === "sent" ? serviceAt : undefined,
 		},
 		preview,
+		companyId,
 	});
 	return renderToStaticMarkup(<InvoiceDetail id={"invoice" as never} />);
 }
@@ -33,6 +35,13 @@ describe("InvoiceDetail", () => {
 	beforeEach(() => {
 		vi.useFakeTimers({ now: new Date("2026-12-25T12:00:00Z") });
 		return () => vi.useRealTimers();
+	});
+
+	it("links the name to a company that still exists", () => {
+		expect(render("sent", { kind: "cancel" }, false, "company")).toContain(
+			'href="/companies/company"',
+		);
+		expect(render("sent", { kind: "cancel" })).not.toContain('href="/companies/');
 	});
 
 	it("labels only a cancelled invoice", () => {
