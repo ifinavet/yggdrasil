@@ -2,6 +2,8 @@ import type { ApplicationStatus } from "@workspace/shared/semester/labels";
 
 export const FORM_VERSION = 1;
 
+export const MAX_INTERESTED = 500;
+
 export const CONSENT_VERSION = "2026-10";
 
 export const TRANSITIONS: Record<ApplicationStatus, readonly ApplicationStatus[]> = {
