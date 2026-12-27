@@ -46,6 +46,7 @@
 		"./guides": "./guides/index.ts",
 		"./organization": "./organization/index.ts",
 		"./organization/contact": "./organization/contact.ts",
+		"./organization/history": "./organization/history.ts",
 		"./organization/sponsor-start": "./organization/sponsor-start.ts",
 		"./organization/term": "./organization/term.ts",
 		"./slack/channels": "./slack/channels.ts",

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
 	grantRole,
+	HOUR_IN_MS,
 	insertInternal,
 	insertUser,
 	refusalMessageFrom,
@@ -200,6 +201,8 @@ describe("reading contact details", () => {
 });
 
 describe("contact.history", () => {
+	beforeEach(() => vi.advanceTimersByTime(HOUR_IN_MS));
+
 	const history = (caller: TestUser) => asUser(t, caller).query(contact.history, { memberId });
 
 	it("lists who changed what, newest first", async () => {
@@ -214,6 +217,7 @@ describe("contact.history", () => {
 			["phone", "+4741234567", undefined],
 			["birthDate", undefined, "2002-02-28"],
 			["phone", undefined, "+4741234567"],
+			["joined", undefined, "true"],
 		]);
 		expect(changes[2]?.changedBy).toBe("Per Hansen");
 		expect(changes[0]?.changedBy).not.toBe("Per Hansen");
@@ -224,7 +228,8 @@ describe("contact.history", () => {
 			await save(member, "cardNumber", `UBO ${1000 + day}`);
 		}
 		const changes = await history(member);
-		expect(changes).toHaveLength(50);
+		expect(changes).toHaveLength(51);
+		expect(changes[50]?.field).toBe("joined");
 		expect(changes[0]).toMatchObject({ before: "UBO 1058", after: "UBO 1059" });
 	});
 

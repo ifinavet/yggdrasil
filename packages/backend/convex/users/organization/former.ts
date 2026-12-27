@@ -70,7 +70,7 @@ function latestContact(
 	account: Doc<"memberAccounts">,
 	removed: readonly Doc<"internals">[],
 ): Pick<Doc<"internals">, "contact" | "contactHistory"> {
-	const source = account.contact ? account : removed.find(({ contact }) => contact);
+	const source = account.contact ? account : (removed.find(({ contact }) => contact) ?? removed[0]);
 	return { contact: source?.contact, contactHistory: source?.contactHistory };
 }
 

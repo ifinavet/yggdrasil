@@ -12,6 +12,7 @@ import { type MutationCtx, mutation } from "../functions";
 import { parseOrThrow } from "../lib/validators";
 import { requireBoardGroupAccess } from "../semesterPlanning/access";
 import { internalForUser } from "../users/organization/helper";
+import { recordChange } from "../users/organization/history";
 import { chooseGroup } from "../users/organization/membership";
 import { accountForEmail, accountForUser, activeAccountFields, usersWithEmail } from "./accounts";
 import { workspaceDomain } from "./config";
@@ -175,7 +176,7 @@ export const startOnboarding = mutation({
 export const addUioEmail = mutation({
 	args: { internalId: v.id("internals"), uioEmail: v.string() },
 	handler: async (ctx, args) => {
-		await requireRole(ctx, adminRoles);
+		const caller = await requireRole(ctx, adminRoles);
 		const uioEmail = parseOrThrow(uioEmailSchema, args.uioEmail, "Ugyldig adresse.");
 
 		const internalMember = await ctx.db.get(args.internalId);
@@ -195,6 +196,7 @@ export const addUioEmail = mutation({
 		const updatedAt = Date.now();
 		if (taken && taken._id !== own?._id)
 			await ctx.db.patch(taken._id, { uioEmail: undefined, updatedAt });
+		await recordChange(ctx, user._id, { uioEmail: own?.uioEmail }, { uioEmail }, caller._id);
 
 		if (own && isCurrentStage(own.stage)) {
 			await ctx.db.patch(own._id, { uioEmail, userId: user._id, updatedAt });
