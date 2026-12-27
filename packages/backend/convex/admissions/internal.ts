@@ -116,7 +116,10 @@ export const deliveryContext = internalQuery({
 		return {
 			job,
 			period,
-			application,
+			application: application && {
+				...application,
+				reviewedGroup: await offeredGroup(ctx, application),
+			},
 			interview,
 			delivery,
 			selectedInterviewers: people.filter((person) => selectedIds.includes(person.userId)),

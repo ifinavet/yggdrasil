@@ -202,3 +202,24 @@ it("names the offered group from its reference", async () => {
 	});
 	expect(view?.application?.offerGroup).toBe(group?.name);
 });
+
+it("names the offered group in the sent email", async () => {
+	const { adminClient, t, applicationId, offer } = await offerFixture();
+	await adminClient.mutation(decide, offer);
+	await adminClient.mutation(send, { applicationId, expectedRevision: 2, recipient });
+	const operation = await operationArgs(t, `decision:${applicationId}:1`);
+	const group = await t.run((ctx) => ctx.db.get(offer.reviewedGroupId));
+	const mail = vi.spyOn(trackedEmail, "sendEmail").mockResolvedValue("mock" as never);
+	try {
+		await t.action(internal.admissions.delivery.actions.execute, { operation });
+		expect(mail).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({
+				to: recipient,
+				html: expect.stringContaining(`${group?.name} i Navet`),
+			}),
+		);
+	} finally {
+		mail.mockRestore();
+	}
+});
