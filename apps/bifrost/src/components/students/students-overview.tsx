@@ -43,8 +43,7 @@ const columns: ColumnDef<DataTableFeatures, StudentColumns>[] = [
 		header: "Status",
 		cell: ({ row }) => {
 			const status = row.original.status;
-			const color =
-				statusColors[status as keyof typeof statusColors] || "bg-muted text-muted-foreground";
+			const color = statusColors[status] || "bg-muted text-muted-foreground";
 			return (
 				<span className={`rounded-full px-2 py-1 text-xs font-medium ${color}`}>{status}</span>
 			);

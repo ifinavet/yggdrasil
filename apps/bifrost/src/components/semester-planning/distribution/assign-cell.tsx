@@ -202,7 +202,12 @@ export function AssignCell({
 					</p>
 				)}
 				<div className="mt-2.5 flex gap-2">
-					<Button size="sm" className="text-[13px]" disabled={pending} onClick={submit}>
+					<Button
+						size="sm"
+						className="text-[13px]"
+						disabled={pending}
+						onClick={() => void submit()}
+					>
 						{isOwn ? "Fjern" : "Velg"}
 					</Button>
 					<Button

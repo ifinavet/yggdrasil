@@ -130,6 +130,10 @@ export function AssignDateDialog({
 		onOpenChange(next);
 	};
 
+	const submit = async () => {
+		if (picked && (await assign(picked))) close(false);
+	};
+
 	return (
 		<Dialog open={open} onOpenChange={close}>
 			<DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
@@ -151,13 +155,7 @@ export function AssignDateDialog({
 					<Button type="button" variant="outline" onClick={() => close(false)}>
 						Avbryt
 					</Button>
-					<Button
-						type="button"
-						disabled={!picked || pending}
-						onClick={async () => {
-							if (picked && (await assign(picked))) close(false);
-						}}
-					>
+					<Button type="button" disabled={!picked || pending} onClick={() => void submit()}>
 						{assignLabel(pending, picked)}
 					</Button>
 				</DialogFooter>

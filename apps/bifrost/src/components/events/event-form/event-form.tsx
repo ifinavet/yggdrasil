@@ -307,7 +307,7 @@ export default function EventForm({
 								<Input
 									id={field.name}
 									name={field.name}
-									value={field.state.value || ""}
+									value={field.state.value ?? ""}
 									onChange={(e) => field.handleChange(e.target.value)}
 									onBlur={field.handleBlur}
 									aria-invalid={isInvalid}
@@ -324,7 +324,7 @@ export default function EventForm({
 			<FormSubmitActions
 				className="mb-4 flex-wrap"
 				isSubmitting={form.state.isSubmitting}
-				onSubmitAction={(submitAction) => form.handleSubmit({ submitAction })}
+				onSubmitAction={(submitAction) => void form.handleSubmit({ submitAction })}
 				primary={{ label: "Lagre og publiser", icon: <Send /> }}
 				secondary={{ label: "Lagre", icon: <Save /> }}
 				tertiary={onTertiarySubmitAction && { label: "Lagre og avpubliser", icon: <EyeOff /> }}

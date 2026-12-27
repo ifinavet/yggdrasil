@@ -43,7 +43,7 @@ export default async function MainSponsorCard({ className }: Readonly<{ classNam
 						{mainSponsor?.name}
 					</h1>
 					<SafeHtml
-						html={mainSponsor?.description || ""}
+						html={mainSponsor?.description ?? ""}
 						className="prose text-primary dark:text-primary-foreground"
 					/>
 					{mainSponsor && hasActiveJobListings && (

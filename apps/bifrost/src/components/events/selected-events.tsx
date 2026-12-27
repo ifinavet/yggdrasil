@@ -72,10 +72,10 @@ export default function SelectedEvents() {
 						</Button>
 					</DropdownMenuTrigger>
 					<DropdownMenuContent>
-						<DropdownMenuItem onClick={publishSelectedEvents}>
+						<DropdownMenuItem onClick={() => void publishSelectedEvents()}>
 							Publisher alle valgte
 						</DropdownMenuItem>
-						<DropdownMenuItem onClick={unpublishSelectedEvents}>
+						<DropdownMenuItem onClick={() => void unpublishSelectedEvents()}>
 							Avpublisher alle valgte
 						</DropdownMenuItem>
 					</DropdownMenuContent>

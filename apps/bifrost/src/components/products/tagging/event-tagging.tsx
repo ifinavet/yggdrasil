@@ -71,7 +71,7 @@ export function EventTagging() {
 				selectClassName="w-72"
 				assignLabel="Sett produkt"
 				selectedCount={selection.selected.size}
-				onAssign={assignSelected}
+				onAssign={() => void assignSelected()}
 			/>
 
 			<Table>

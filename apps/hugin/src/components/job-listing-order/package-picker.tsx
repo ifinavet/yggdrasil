@@ -1,6 +1,6 @@
 "use client";
 
-import { useStore } from "@tanstack/react-form";
+import { useSelector } from "@tanstack/react-form";
 import type { api } from "@workspace/backend/convex/api";
 import {
 	type JobListingOrderSettings,
@@ -38,8 +38,8 @@ export function PackagePicker({
 	settings: JobListingOrderSettings;
 	today: string;
 }>) {
-	const listings = useStore(form.store, (state) => state.values.listings);
-	const startup = useStore(form.store, (state) => state.values.startup);
+	const listings = useSelector(form.store, (state) => state.values.listings);
+	const startup = useSelector(form.store, (state) => state.values.startup);
 	const savedExtras = useRef<ListingValues[]>([]);
 	const addButton = useRef<HTMLButtonElement>(null);
 	const multiple = listings.length > 1;

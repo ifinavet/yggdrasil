@@ -65,7 +65,7 @@ export function FieldEditor({
 			onSubmit={(event) => {
 				event.preventDefault();
 				event.stopPropagation();
-				form.handleSubmit();
+				void form.handleSubmit();
 			}}
 		>
 			<form.Field name="value" validators={{ onSubmit: ({ value }) => validate?.(value) }}>

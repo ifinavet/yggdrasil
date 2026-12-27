@@ -46,7 +46,7 @@ export function CancelInvoiceButton({ invoiceId }: Readonly<{ invoiceId: Id<"inv
 				</AlertDialogHeader>
 				<AlertDialogFooter>
 					<AlertDialogCancel>Behold</AlertDialogCancel>
-					<AlertDialogAction onClick={cancelInvoice}>Avbryt faktura</AlertDialogAction>
+					<AlertDialogAction onClick={() => void cancelInvoice()}>Avbryt faktura</AlertDialogAction>
 				</AlertDialogFooter>
 			</AlertDialogContent>
 		</AlertDialog>

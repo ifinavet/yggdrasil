@@ -17,9 +17,9 @@ import {
 import { isHttpUrl } from "@workspace/shared/utils";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
-import type { Id } from "../../_generated/dataModel";
+import type { Doc, Id } from "../../_generated/dataModel";
 import { deletionReceipt, softDelete } from "../../deletions/softDelete";
-import { internalMutation, mutation } from "../../functions";
+import { internalMutation, type MutationCtx, mutation } from "../../functions";
 import { requireSemesterPlanner } from "../access";
 import { findActiveApplicationOnDate, requireEditorActor } from "../applicationLifecycle";
 import { listConfirmations } from "../applications/confirmation";
@@ -38,6 +38,21 @@ import {
 
 function requireIsoDate(value: string, label: string): void {
 	if (!isIsoDate(value)) throw new ConvexError(`${label} må være en gyldig dato (ÅÅÅÅ-MM-DD).`);
+}
+
+function requireMaxLength(value: string | undefined, label: string, limit: number): void {
+	if (value && value.trim().length > limit) {
+		throw new ConvexError(`${label} kan ha høyst ${limit} tegn.`);
+	}
+}
+
+function emptyToUndefined(value: string) {
+	return value === "" ? undefined : value;
+}
+
+async function lacksProfile(ctx: MutationCtx, application: Doc<"companyApplications">) {
+	if (application.eventId || application.newCompany) return false;
+	return !(await findCompanyProfile(ctx, application));
 }
 
 export const create = mutation({
@@ -94,27 +109,22 @@ export const updateSettings = mutation({
 		if (defaultEventStartTime && !isClockTime(defaultEventStartTime)) {
 			throw new ConvexError("Starttiden må være et gyldig klokkeslett (TT:MM).");
 		}
-		if (confirmEmailSubject && confirmEmailSubject.trim().length > CONFIRM_EMAIL_LIMITS.subject) {
-			throw new ConvexError(`Emnet kan ha høyst ${CONFIRM_EMAIL_LIMITS.subject} tegn.`);
-		}
-		if (confirmEmailText && confirmEmailText.trim().length > CONFIRM_EMAIL_LIMITS.text) {
-			throw new ConvexError(`Teksten kan ha høyst ${CONFIRM_EMAIL_LIMITS.text} tegn.`);
-		}
+		requireMaxLength(confirmEmailSubject, "Emnet", CONFIRM_EMAIL_LIMITS.subject);
+		requireMaxLength(confirmEmailText, "Teksten", CONFIRM_EMAIL_LIMITS.text);
 
-		const text = (value: string | undefined) => (value === "" ? undefined : value);
 		await ctx.db.patch(semesterId, {
 			...(applicationDeadline !== undefined ? { applicationDeadline } : {}),
 			...(hardDeadline !== undefined ? { hardDeadline } : {}),
-			...(infoText !== undefined ? { infoText: text(infoText) } : {}),
-			...(termsUrl !== undefined ? { termsUrl: text(termsUrl) } : {}),
+			...(infoText !== undefined ? { infoText: emptyToUndefined(infoText) } : {}),
+			...(termsUrl !== undefined ? { termsUrl: emptyToUndefined(termsUrl) } : {}),
 			...(defaultEventStartTime !== undefined
-				? { defaultEventStartTime: text(defaultEventStartTime) }
+				? { defaultEventStartTime: emptyToUndefined(defaultEventStartTime) }
 				: {}),
 			...(confirmEmailSubject !== undefined
-				? { confirmEmailSubject: text(confirmEmailSubject.trim()) }
+				? { confirmEmailSubject: emptyToUndefined(confirmEmailSubject.trim()) }
 				: {}),
 			...(confirmEmailText !== undefined
-				? { confirmEmailText: text(confirmEmailText.trim()) }
+				? { confirmEmailText: emptyToUndefined(confirmEmailText.trim()) }
 				: {}),
 		});
 
@@ -210,11 +220,7 @@ export const finalizePlan = mutation({
 		];
 		for (const application of newCompaniesFirst) {
 			const { name } = application.registry;
-			if (
-				!application.eventId &&
-				!application.newCompany &&
-				!(await findCompanyProfile(ctx, application))
-			) {
+			if (await lacksProfile(ctx, application)) {
 				missingProfile.push(name);
 				continue;
 			}

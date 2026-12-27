@@ -1,6 +1,6 @@
 "use client";
 
-import { useForm, useStore } from "@tanstack/react-form";
+import { useForm, useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import { Note } from "@workspace/ui/components/note";
 import { useMutation } from "convex/react";
@@ -49,7 +49,7 @@ export function AcceptOfferForm({
 		},
 	});
 
-	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
+	const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
 
 	return (
 		<form

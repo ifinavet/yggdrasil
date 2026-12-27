@@ -1,5 +1,4 @@
 import type { Id } from "@workspace/backend/convex/dataModel";
-import type { OrganizerRole } from "@workspace/shared/constants";
 import type { EventFormValues } from "@/constants/schemas/event-form-schema";
 
 export function toEventMutationArgs(values: EventFormValues, published: boolean) {
@@ -19,8 +18,8 @@ export function toEventMutationArgs(values: EventFormValues, published: boolean)
 		productId: values.productId as Id<"products"> | undefined,
 		hostingCompany: values.hostingCompany.id as Id<"companies">,
 		organizers: values.organizers.map((organizer) => ({
-			userId: organizer.userId as Id<"users">,
-			role: organizer.role as OrganizerRole,
+			userId: organizer.userId,
+			role: organizer.role,
 		})),
 		published,
 	};

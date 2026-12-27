@@ -36,7 +36,7 @@ export default function UpdateProfileForm({
 			firstname: student.firstName,
 			lastname: student.lastName,
 			studyProgram: student.studyProgram as ProfileFormSchema["studyProgram"],
-			degree: student.degree as ProfileFormSchema["degree"],
+			degree: student.degree,
 			year: student.year,
 		},
 		validators: {
@@ -60,7 +60,7 @@ export default function UpdateProfileForm({
 		<form
 			onSubmit={(e) => {
 				e.preventDefault();
-				form.handleSubmit();
+				void form.handleSubmit();
 			}}
 			className={cn(className, "space-y-8")}
 		>

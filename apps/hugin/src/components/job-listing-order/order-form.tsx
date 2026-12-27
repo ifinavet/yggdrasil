@@ -1,6 +1,6 @@
 "use client";
 
-import { useStore } from "@tanstack/react-form";
+import { useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import {
@@ -76,8 +76,8 @@ export function OrderForm({
 		},
 	});
 
-	const values = useStore(form.store, (state) => state.values);
-	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
+	const values = useSelector(form.store, (state) => state.values);
+	const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
 	const { company } = values;
 	const card = useQuery(
 		api.jobListingOrders.form.companyCard,
@@ -93,6 +93,12 @@ export function OrderForm({
 	}, [values]);
 
 	const today = osloToday(Date.now());
+	const submitForm = async () => {
+		await form.handleSubmit();
+		if (form.state.isValid) return;
+		setSubmitError(submitCopy.invalid);
+		formElement.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+	};
 
 	return (
 		<div className={`${styles.form} mx-auto w-full max-w-3xl`}>
@@ -106,13 +112,9 @@ export function OrderForm({
 			<form
 				ref={formElement}
 				noValidate
-				onSubmit={async (event) => {
+				onSubmit={(event) => {
 					event.preventDefault();
-					await form.handleSubmit();
-					if (!form.state.isValid) {
-						setSubmitError(submitCopy.invalid);
-						formElement.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-					}
+					void submitForm();
 				}}
 			>
 				<fieldset disabled={isSubmitting} className="relative flex min-w-0 flex-col gap-6">

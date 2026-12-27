@@ -107,13 +107,13 @@ export default async function BifrostSidebar() {
 								src={LogoBlue}
 								alt="Ifi-navet Logo"
 								className="group-data-[collapsible=icon]:hidden dark:brightness-0 dark:grayscale dark:invert"
-								priority
+								preload
 							/>
 							<Image
 								src={LogoNBlue}
 								alt="Ifi-navet Logo"
 								className="hidden h-8 object-contain group-data-[collapsible=icon]:block dark:brightness-0 dark:grayscale dark:invert"
-								priority
+								preload
 							/>
 						</Link>
 					</SidebarMenuItem>

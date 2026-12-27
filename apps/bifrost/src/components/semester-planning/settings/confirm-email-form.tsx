@@ -1,6 +1,6 @@
 "use client";
 
-import { useForm, useStore } from "@tanstack/react-form";
+import { useForm, useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
 import {
@@ -66,9 +66,9 @@ export function ConfirmEmailForm({ semester }: Readonly<{ semester: Doc<"semeste
 			}
 		},
 	});
-	const values = useStore(form.store, (state) => state.values);
-	const isDirty = useStore(form.store, (state) => state.isDirty);
-	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
+	const values = useSelector(form.store, (state) => state.values);
+	const isDirty = useSelector(form.store, (state) => state.isDirty);
+	const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
 	const preview = confirmEmailFor(
 		{ confirmEmailSubject: values.subject, confirmEmailText: values.text },
 		PREVIEW_COMPANY,

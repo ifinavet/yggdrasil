@@ -44,7 +44,7 @@ async function hasMembers(ctx: QueryCtx, { _id }: Doc<"internalGroups">) {
 			.filter((q) => q.eq(q.field("groupId"), _id))
 			.first(),
 	]);
-	return Boolean(member || invited);
+	return Boolean(member ?? invited);
 }
 
 async function hasReferences(ctx: QueryCtx | MutationCtx, group: Doc<"internalGroups">) {

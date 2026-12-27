@@ -167,7 +167,7 @@ export function FinalizePlanButton({
 					)}
 					<AlertDialogFooter>
 						<AlertDialogCancel disabled={saving}>Avbryt</AlertDialogCancel>
-						<Button disabled={saving} onClick={finalize}>
+						<Button disabled={saving} onClick={() => void finalize()}>
 							{count > 0 ? `Lag ${eventCountText(count)}` : "Ferdigstill plan"}
 						</Button>
 					</AlertDialogFooter>
@@ -256,7 +256,7 @@ export function UnfinalizePlanButton({ semester }: Readonly<{ semester: Doc<"sem
 	};
 
 	return (
-		<Button size="sm" variant="outline" disabled={saving} onClick={unfinalize}>
+		<Button size="sm" variant="outline" disabled={saving} onClick={() => void unfinalize()}>
 			Gjenåpne planen
 		</Button>
 	);

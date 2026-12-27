@@ -108,7 +108,7 @@ function ContactForm({
 				className="grid gap-4"
 				onSubmit={(event) => {
 					event.preventDefault();
-					form.handleSubmit();
+					void form.handleSubmit();
 				}}
 			>
 				<div className="grid gap-1">

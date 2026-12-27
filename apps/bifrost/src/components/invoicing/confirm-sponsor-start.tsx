@@ -1,6 +1,6 @@
 "use client";
 
-import { useForm, useStore } from "@tanstack/react-form";
+import { useForm, useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import {
@@ -37,7 +37,7 @@ export function ConfirmSponsorStart({ companyId }: Readonly<{ companyId: Id<"com
 		},
 	});
 
-	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
+	const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
 
 	return (
 		<Popover>

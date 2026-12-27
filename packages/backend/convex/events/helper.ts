@@ -85,9 +85,7 @@ export async function getEventByIdentifier(
 		event = await ctx.db.get(identifier as Id<"events">);
 	} catch {}
 
-	if (!event) {
-		event = await findEventBySlug(ctx, identifier);
-	}
+	event ??= await findEventBySlug(ctx, identifier);
 
 	if (!event) {
 		throw new ConvexError("Arrangementet ble ikke funnet.");

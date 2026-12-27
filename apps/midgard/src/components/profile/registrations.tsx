@@ -13,7 +13,22 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
 import { cn } from "@workspace/ui/lib/utils";
 import { fetchQuery } from "convex/nextjs";
+import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
+
+type Registration = FunctionReturnType<
+	typeof api.events.registrations.queries.getCurrentUser
+>[number];
+
+function attendanceSummary({
+	status,
+	attendanceStatus,
+}: Pick<Registration, "status" | "attendanceStatus">) {
+	if (status === "waitlist") return "Du var på venteliste";
+	if (attendanceStatus === "confirmed") return "Du møtte tidsnok til arrangementet";
+	if (attendanceStatus === "late") return "Du møtte sent til arrangementet";
+	return "Du møtte ikke til arrangementet";
+}
 
 export default async function Registrations({ className }: Readonly<{ className?: string }>) {
 	const token = await getAuthToken();
@@ -90,16 +105,7 @@ export default async function Registrations({ className }: Readonly<{ className?
 								<p className="text-balance">
 									Arragnementet startet {humanReadableDateTime(new Date(registration.eventStart))}
 								</p>
-								<p className="text-balance">
-									{registration.status === "waitlist"
-										? "Du var på venteliste"
-										: registration.attendanceStatus === "confirmed"
-											? "Du møtte tidsnok til arrangementet"
-											: registration.attendanceStatus === "late"
-												? "Du møtte sent til arrangementet"
-												: "Du møtte ikke til arrangementet"}
-									.
-								</p>
+								<p className="text-balance">{attendanceSummary(registration)}.</p>
 							</CardContent>
 							<CardFooter>
 								<Button asChild className="text-primary-foreground">

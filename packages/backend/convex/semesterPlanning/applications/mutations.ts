@@ -295,7 +295,7 @@ export const updateDetails = mutation({
 
 		const product = await ctx.db.get(details.productId ?? application.productId);
 		if (product?.category !== "event") throw new ConvexError(MISSING_PRODUCT);
-		const { consent: _, ...form } = parseOrThrow(
+		const { consent, ...form } = parseOrThrow(
 			applicationEditSchema,
 			{
 				...application,

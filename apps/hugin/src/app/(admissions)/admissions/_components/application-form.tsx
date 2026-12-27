@@ -58,9 +58,7 @@ export function ApplicationForm({
 		initialApplication?.availability ?? [],
 	);
 	const [studyProgram, setStudyProgram] = useState(profile.studyProgram);
-	const [degree, setDegree] = useState<(typeof DEGREE_TYPES)[number]>(
-		profile.degree as (typeof DEGREE_TYPES)[number],
-	);
+	const [degree, setDegree] = useState<(typeof DEGREE_TYPES)[number]>(profile.degree);
 	const [year, setYear] = useState(profile.year);
 	const [profileConfirmed, setProfileConfirmed] = useState(false);
 	const [editingProfile, setEditingProfile] = useState(false);

@@ -1,6 +1,6 @@
 "use client";
 
-import { type AnyFieldApi, useForm, useStore } from "@tanstack/react-form";
+import { type AnyFieldApi, useForm, useSelector } from "@tanstack/react-form";
 import {
 	formatNokFromOre,
 	PRODUCT_CATEGORIES,
@@ -131,14 +131,14 @@ export default function ProductForm({
 		validators: { onSubmit: ({ value }) => validateProductForm(value) },
 		onSubmit: ({ value }) => onSubmit(value),
 	});
-	const values = useStore(form.store, (state) => state.values);
+	const values = useSelector(form.store, (state) => state.values);
 
 	return (
 		<form
 			onSubmit={(event) => {
 				event.preventDefault();
 				event.stopPropagation();
-				form.handleSubmit();
+				void form.handleSubmit();
 			}}
 		>
 			<div className="mb-5 flex flex-wrap items-center gap-3">

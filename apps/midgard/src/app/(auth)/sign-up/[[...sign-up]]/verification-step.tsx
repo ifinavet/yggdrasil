@@ -48,7 +48,7 @@ export function VerificationStep({
 					<form
 						onSubmit={(e) => {
 							e.preventDefault();
-							verifyingForm.handleSubmit();
+							void verifyingForm.handleSubmit();
 						}}
 						className="w-full space-y-6"
 					>

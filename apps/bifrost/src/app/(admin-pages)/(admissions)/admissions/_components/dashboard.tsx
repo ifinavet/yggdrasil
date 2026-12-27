@@ -161,7 +161,7 @@ export default function AdmissionsDashboard() {
 			expectedRevision: entry.revision,
 			recipient: entry.email ?? "",
 		});
-	const saveRooms = (ids: string[], room: string) => {
+	const saveRooms = async (ids: string[], room: string) => {
 		const recipients = candidates.filter(
 			(row) =>
 				ids.includes(row._id) &&
@@ -432,7 +432,7 @@ export default function AdmissionsDashboard() {
 									candidates={filtered}
 									onSelect={openCandidate}
 									saving={saving}
-									onDecisionChange={decide}
+									onDecisionChange={(id, decision) => void decide(id, decision)}
 								/>
 							</>
 						) : (
@@ -450,7 +450,7 @@ export default function AdmissionsDashboard() {
 						error={failedDecisions[current._id] ?? error}
 						busy={busy}
 						onClose={() => setSelected(null)}
-						onDecisionChange={(decision) => decide(current._id, decision)}
+						onDecisionChange={(decision) => void decide(current._id, decision)}
 						onSaveRoom={(room) => void saveRooms([current._id], room)}
 						onSendReply={() => reviewReplies([current], true)}
 					/>

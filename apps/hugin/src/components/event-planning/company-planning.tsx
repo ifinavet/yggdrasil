@@ -222,23 +222,21 @@ export function ConfirmPlanning() {
 				body="Åpne skjemaet fra invitasjonen igjen. Send inn svarene, eller be om en ny bekreftelseslenke."
 			/>
 		);
+	const submit = async () => {
+		setState("pending");
+		try {
+			setState((await confirm({ token })).state);
+		} catch {
+			setState("error");
+		}
+	};
+
 	return (
 		<FormStatePanel
 			title="Bekreft opplysningene"
 			body="Klikk nedenfor for å bekrefte opplysningene dere sendte inn til Navet."
 			action={
-				<Button
-					size="lg"
-					disabled={state === "pending"}
-					onClick={async () => {
-						setState("pending");
-						try {
-							setState((await confirm({ token })).state);
-						} catch {
-							setState("error");
-						}
-					}}
-				>
+				<Button size="lg" disabled={state === "pending"} onClick={() => void submit()}>
 					{state === "pending" ? "Bekrefter …" : "Bekreft opplysningene"}
 				</Button>
 			}

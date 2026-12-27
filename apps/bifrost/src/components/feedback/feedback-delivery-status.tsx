@@ -36,7 +36,13 @@ function scheduleLine({ status, opensAt, closesAt }: DeliveryStatus) {
 	return null;
 }
 
-function RoundRow({ round, at, sent, delivered, failed }: DeliveryStatus["rounds"][number]) {
+function RoundRow({
+	round,
+	at,
+	sent,
+	delivered,
+	failed,
+}: Readonly<DeliveryStatus["rounds"][number]>) {
 	const pending = sent === 0 && at > Date.now();
 	return (
 		<TableRow className={cn(pending && "text-muted-foreground")}>

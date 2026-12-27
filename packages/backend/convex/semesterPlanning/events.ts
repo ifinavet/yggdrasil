@@ -316,6 +316,10 @@ export async function moveApplicationWithEvent(
 	await recordNewEventDate(ctx, application, event, eventStart, actor);
 }
 
+function chooseMember(change: Id<"users"> | null | undefined, current: Id<"users"> | undefined) {
+	return change === undefined ? current : (change ?? undefined);
+}
+
 export async function setApplicationTeam(
 	ctx: MutationCtx,
 	application: Doc<"companyApplications">,
@@ -327,14 +331,11 @@ export async function setApplicationTeam(
 ): Promise<void> {
 	const event = application.eventId ? await ctx.db.get(application.eventId) : null;
 	const current = await applicationTeam(ctx, application);
-	const responsibleUserId =
-		changes.responsibleUserId === undefined
-			? current.responsibleUserId
-			: (changes.responsibleUserId ?? undefined);
-	const orgResponsibleUserId =
-		changes.orgResponsibleUserId === undefined
-			? current.orgResponsibleUserId
-			: (changes.orgResponsibleUserId ?? undefined);
+	const responsibleUserId = chooseMember(changes.responsibleUserId, current.responsibleUserId);
+	const orgResponsibleUserId = chooseMember(
+		changes.orgResponsibleUserId,
+		current.orgResponsibleUserId,
+	);
 	const next = {
 		...(responsibleUserId ? { responsibleUserId } : {}),
 		...(orgResponsibleUserId ? { orgResponsibleUserId } : {}),

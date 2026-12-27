@@ -125,7 +125,7 @@ export const vacateEndedTerms = internalMutation({
 				q.gt("termEndsOn", "").lte("termEndsOn", osloToday(Date.now())),
 			)
 			.take(MAX_ENDED_TERMS);
-		const leaderLast = ended.sort((a, b) => (b.rank ?? UNRANKED) - (a.rank ?? UNRANKED));
+		const leaderLast = [...ended].sort((a, b) => (b.rank ?? UNRANKED) - (a.rank ?? UNRANKED));
 		for (const member of leaderLast) {
 			await vacate(ctx, member);
 			if (!(await isLastSuperAdmin(ctx, member.userId)))

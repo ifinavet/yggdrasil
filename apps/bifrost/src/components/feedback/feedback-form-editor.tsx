@@ -1,6 +1,6 @@
 "use client";
 
-import { useForm, useStore } from "@tanstack/react-form";
+import { useForm, useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import {
@@ -48,7 +48,7 @@ export function FeedbackFormEditor({
 	const autosaveTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
 	const nameInput = useRef<HTMLInputElement>(null);
 	const form = useForm({ defaultValues: initialValues });
-	const values = useStore(form.store, (state) => state.values);
+	const values = useSelector(form.store, (state) => state.values);
 	const validation = feedbackFormSchema.safeParse(values);
 	const serialized = JSON.stringify(values);
 	const isDirty = serialized !== lastSaved.current;

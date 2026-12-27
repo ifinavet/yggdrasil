@@ -102,14 +102,13 @@ export const runConsequences = internalMutation({
 	returns: v.null(),
 	handler: async (ctx, { deletionId }) => {
 		const deletion = await ctx.db.get(deletionId);
-		if (!deletion || deletion.undoneAt !== undefined) return null;
+		if (!deletion || deletion.undoneAt !== undefined) return;
 		if (Date.now() < deletion.undoUntil) {
 			await scheduleConsequences(ctx, deletionId, deletion.undoUntil);
-			return null;
+			return;
 		}
 		const { consequences, erasedFields } = DELETION_RULES[deletion.kind];
 		await consequences?.(ctx, deletion);
 		if (erasedFields) await eraseFields(ctx, deletion, erasedFields);
-		return null;
 	},
 });

@@ -43,7 +43,7 @@ export const notifyApplicationsOpen = internalAction({
 		const opening = await ctx.runQuery(internal.semesterPlanning.interest.mutations.forOpening, {
 			semesterId,
 		});
-		if (!opening || opening.companies.length === 0) return null;
+		if (!opening || opening.companies.length === 0) return;
 
 		const semester = semesterName(opening.term, opening.year, { inSentence: true });
 		const deadline = formatSemesterDay(opening.applicationDeadline, "long");
@@ -60,6 +60,5 @@ export const notifyApplicationsOpen = internalAction({
 				emails: emails.slice(start, start + BATCH),
 			});
 		}
-		return null;
 	},
 });

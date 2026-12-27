@@ -39,8 +39,8 @@ export default function ContactsSection({ companyId, field }: Readonly<ContactsS
 		() =>
 			field.state.value.map((contact) => ({
 				name: contact.name,
-				email: contact.email || "",
-				phone: contact.phone || "",
+				email: contact.email ?? "",
+				phone: contact.phone ?? "",
 			})),
 		[field.state.value],
 	);

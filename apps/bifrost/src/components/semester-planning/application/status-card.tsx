@@ -101,7 +101,7 @@ export function StatusCard({
 							act(
 								"Lag tilbud",
 								() =>
-									run(
+									void run(
 										() => sendOffer({ applicationId: application._id }),
 										() =>
 											toast.success(
@@ -111,7 +111,7 @@ export function StatusCard({
 								"default",
 								Link2,
 							),
-						!semesterClosed && act("Fjern dato", () => assign(null), "outline"),
+						!semesterClosed && act("Fjern dato", () => void assign(null), "outline"),
 						withdrawButton,
 					]
 				: [
@@ -148,7 +148,7 @@ export function StatusCard({
 				act(
 					"Gjenåpne",
 					() =>
-						run(
+						void run(
 							() => reopen({ applicationId: application._id }),
 							() => toast.success("Søknaden er gjenåpnet som «Søkt»."),
 						),
@@ -385,7 +385,12 @@ function StatusMessage({
 			const checked = application.availableDates.length;
 			const open = application.availableDates.filter((date) => free.has(date)).length;
 			const dates = checked === 1 ? "dato" : "datoer";
-			return `Ingen dato er valgt ennå. ${companyName} krysset av ${checked} ${dates}, og ${open} av dem er ledige.`;
+			return (
+				<>
+					Ingen dato er valgt ennå. {companyName} krysset av {checked} {dates}, og {open} av dem er
+					ledige.
+				</>
+			);
 		}
 		case "offer_sent":
 			return (

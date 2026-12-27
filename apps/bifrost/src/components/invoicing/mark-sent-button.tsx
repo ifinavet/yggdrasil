@@ -33,7 +33,7 @@ export function MarkSentButton({ invoiceId }: Readonly<{ invoiceId: Id<"invoices
 	}
 
 	return (
-		<Button size="sm" disabled={saving} onClick={send}>
+		<Button size="sm" disabled={saving} onClick={() => void send()}>
 			<Check className="size-4" />
 			{saving ? "Lagrer..." : "Marker som sendt"}
 		</Button>
@@ -57,7 +57,7 @@ export function MarkUnsentButton({ invoiceId }: Readonly<{ invoiceId: Id<"invoic
 	}
 
 	return (
-		<Button size="sm" variant="outline" disabled={saving} onClick={reopen}>
+		<Button size="sm" variant="outline" disabled={saving} onClick={() => void reopen()}>
 			Angre sendt
 		</Button>
 	);

@@ -188,7 +188,7 @@ function FieldError({
 }) {
   const content = useMemo(() => {
     if (children) {
-      return children
+      return <>{children}</>
     }
 
     if (!errors?.length) {
@@ -200,7 +200,8 @@ function FieldError({
     ]
 
     if (uniqueErrors?.length == 1) {
-      return uniqueErrors[0]?.message
+      const message = uniqueErrors[0]?.message
+      return message ? <>{message}</> : null
     }
 
     return (

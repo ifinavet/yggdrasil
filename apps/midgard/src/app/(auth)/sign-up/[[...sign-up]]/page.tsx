@@ -57,6 +57,11 @@ type PendingSignUp = {
 
 const AUTHENTICATION_TIMEOUT_MS = 15 * 1000;
 
+function displayErrors(error: unknown): SignUpError[] {
+	if (isClerkAPIResponseError(error)) return error.errors;
+	return [signUpError("request_failed", "Noe gikk galt. Sjekk nettforbindelsen og prøv igjen.")];
+}
+
 export default function SignUpPage() {
 	if (isLocalDevelopment) {
 		return <LocalAuthNotice />;
@@ -85,7 +90,7 @@ function ClerkSignUpPage() {
 			email: "",
 			password: "",
 			confirmPassword: "",
-			studyProgram: STUDY_PROGRAMS[0] as SignUpFormSchema["studyProgram"],
+			studyProgram: STUDY_PROGRAMS[0],
 			degree: DEGREE_TYPES[1] as SignUpFormSchema["degree"],
 			year: 1,
 		},
@@ -96,6 +101,7 @@ function ClerkSignUpPage() {
 			if (!isLoaded) return;
 
 			try {
+				setErrors([]);
 				setLoading(true);
 				await signUp.create({
 					firstName: value.firstName.trimEnd(),
@@ -110,7 +116,7 @@ function ClerkSignUpPage() {
 
 				setVerifying(true);
 			} catch (error) {
-				if (isClerkAPIResponseError(error)) setErrors(error.errors);
+				setErrors(displayErrors(error));
 			} finally {
 				setLoading(false);
 			}
@@ -184,6 +190,7 @@ function ClerkSignUpPage() {
 		if (!isLoaded) return;
 
 		try {
+			setErrors([]);
 			setLoading(true);
 			const signUpAttempt = await signUp.attemptEmailAddressVerification({
 				code,
@@ -223,7 +230,7 @@ function ClerkSignUpPage() {
 				session: signUpAttempt.createdSessionId,
 			});
 		} catch (error) {
-			if (isClerkAPIResponseError(error)) setErrors(error.errors);
+			setErrors(displayErrors(error));
 			setPendingSignUp(null);
 			setLoading(false);
 		}
@@ -252,7 +259,7 @@ function ClerkSignUpPage() {
 			<form
 				onSubmit={(e) => {
 					e.preventDefault();
-					signUpForm.handleSubmit();
+					void signUpForm.handleSubmit();
 				}}
 				className="mx-auto max-w-3xl! space-y-8"
 			>

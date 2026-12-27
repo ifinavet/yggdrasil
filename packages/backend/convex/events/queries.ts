@@ -213,9 +213,7 @@ export const getCurrentSemester = query({
 		eventsWithParticipationCount.forEach((event) => {
 			const monthName = osloMonthName(event.eventStart);
 
-			if (!eventsByMonth[monthName]) {
-				eventsByMonth[monthName] = [];
-			}
+			eventsByMonth[monthName] ??= [];
 			eventsByMonth[monthName].push(event);
 		});
 

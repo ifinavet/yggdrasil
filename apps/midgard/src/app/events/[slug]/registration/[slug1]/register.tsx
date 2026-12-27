@@ -78,8 +78,8 @@ export default function Register({
 			</p>
 
 			<div className="flex gap-4">
-				<Button onClick={handleAccept}>Godta tilbudet</Button>
-				<Button onClick={handleUnregister} variant={"destructive"}>
+				<Button onClick={() => void handleAccept()}>Godta tilbudet</Button>
+				<Button onClick={() => void handleUnregister()} variant={"destructive"}>
 					Avregistrer deg
 				</Button>
 			</div>

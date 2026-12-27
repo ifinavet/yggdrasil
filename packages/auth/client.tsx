@@ -17,7 +17,7 @@ function useLocalAuth(): { isLoaded: true; isSignedIn: true; userId: string } {
 export function LocalAuthNotice(_props: Record<string, unknown>) {
 	return <p>Local Developer (local development account)</p>;
 }
-function LocalSignOut({ children }: ComponentProps<typeof Clerk.SignOutButton>) {
+function LocalSignOut({ children }: Readonly<ComponentProps<typeof Clerk.SignOutButton>>) {
 	return <span>{children}</span>;
 }
 

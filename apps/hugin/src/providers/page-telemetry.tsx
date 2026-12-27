@@ -9,7 +9,7 @@ import PostHogProvider from "./posthog-provider";
 
 export default function PageTelemetry({ children }: Readonly<{ children: ReactNode }>) {
 	const pathname = usePathname();
-	if (isPrivatePath(pathname)) return children;
+	if (isPrivatePath(pathname)) return <>{children}</>;
 	return (
 		<PostHogProvider>
 			{children}

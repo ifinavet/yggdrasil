@@ -1,6 +1,6 @@
 "use client";
 
-import { useForm, useStore } from "@tanstack/react-form";
+import { useForm, useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import { ACCESS_RIGHTS } from "@workspace/shared/constants";
 import { isBoardMember } from "@workspace/shared/organization/position";
@@ -69,7 +69,7 @@ export function AddBoardMember({
 			}
 		},
 	});
-	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
+	const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
 
 	return (
 		<EntryForm

@@ -37,20 +37,20 @@ function getRegistrationStatus(event: EventWithParticipationCount) {
 		registrationOpensDate >= todayStart &&
 		registrationOpensDate < tomorrowStart;
 
-	const statusMessage = !registrationIsOpen
-		? `Påmeldingen åpner ${humanReadableDateTime(registrationOpensDate)}`
-		: participants >= participantsLimit
-			? "Påmeldingen er full, sett deg på venteliste!"
-			: registrationOpenToday
-				? "Påmeldingen er åpen"
-				: "Det er fortsatt ledige plasser";
+	let statusMessage = "Det er fortsatt ledige plasser";
+	if (!registrationIsOpen) {
+		statusMessage = `Påmeldingen åpner ${humanReadableDateTime(registrationOpensDate)}`;
+	} else if (participants >= participantsLimit) {
+		statusMessage = "Påmeldingen er full, sett deg på venteliste!";
+	} else if (registrationOpenToday) {
+		statusMessage = "Påmeldingen er åpen";
+	}
 
 	return {
 		showBanner,
 		statusMessage,
-		cardColor: isDayAfterEvent
-			? "border-zinc-400 bg-zinc-400"
-			: registrationIsOpen
+		cardColor:
+			registrationIsOpen && !isDayAfterEvent
 				? "border-emerald-700 bg-emerald-700"
 				: "border-zinc-400 bg-zinc-400",
 	};

@@ -4,7 +4,7 @@ import { Popover as PopoverPrimitive } from "radix-ui";
 import { cn } from "@workspace/ui/lib/utils";
 import type * as React from "react";
 
-function Popover({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Root>) {
+function Popover({ ...props }: Readonly<React.ComponentProps<typeof PopoverPrimitive.Root>>) {
 	return <PopoverPrimitive.Root data-slot='popover' {...props} />;
 }
 

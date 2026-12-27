@@ -34,7 +34,7 @@ export default function StudentPoints({ student_id }: Readonly<{ student_id: Id<
 				});
 			});
 
-	const columns = createColumns((pointsId) => handleDeletePoint(pointsId));
+	const columns = createColumns((pointsId) => void handleDeletePoint(pointsId));
 	const data = points.map((point) => ({
 		pointId: point._id,
 		severity: point.severity,

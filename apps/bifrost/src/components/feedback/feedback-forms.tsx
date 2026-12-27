@@ -35,7 +35,7 @@ const draftVersion = "draft";
 
 function formStatus(form: FeedbackFormSummary) {
 	const published = form.publishedVersion && !form.hasDraft;
-	if (!form.isDefault) return published ? "Publisert" : "Upublisert";
+	if (!form.isDefault) return <>{published ? "Publisert" : "Upublisert"}</>;
 	return (
 		<>
 			<span className="font-medium text-primary">Standard</span>,{" "}
@@ -309,23 +309,25 @@ function SetDefaultButton({ form }: Readonly<{ form: FeedbackFormSummary }>) {
 	const setDefault = useMutation(api.feedback.forms.mutations.setDefault);
 	const [saving, setSaving] = useState(false);
 	const blocker = setDefaultBlocker(form);
+	const saveDefault = async () => {
+		setSaving(true);
+		try {
+			await setDefault({ formId: form._id });
+			toast.success("Standardskjema oppdatert");
+		} catch (error) {
+			toast.error(convexErrorMessage(error, "Kunne ikke endre standardskjema."));
+		} finally {
+			setSaving(false);
+		}
+	};
+
 	return (
 		<Button
 			variant="outline"
 			className="shrink-0"
 			disabled={saving || blocker !== undefined}
 			title={blocker}
-			onClick={async () => {
-				setSaving(true);
-				try {
-					await setDefault({ formId: form._id });
-					toast.success("Standardskjema oppdatert");
-				} catch (error) {
-					toast.error(convexErrorMessage(error, "Kunne ikke endre standardskjema."));
-				} finally {
-					setSaving(false);
-				}
-			}}
+			onClick={() => void saveDefault()}
 		>
 			Sett som standard
 		</Button>

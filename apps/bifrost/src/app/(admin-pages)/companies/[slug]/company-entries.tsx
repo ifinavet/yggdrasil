@@ -75,7 +75,7 @@ export function CompanyEntries<Entry extends { _id: string }>({
 										variant="outline"
 										size="icon"
 										aria-label={`Slett ${nameOf(entry)}`}
-										onClick={() => handleRemove(entry)}
+										onClick={() => void handleRemove(entry)}
 									>
 										<Trash2 aria-hidden />
 									</Button>

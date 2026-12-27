@@ -84,7 +84,7 @@ export function ProductsTable() {
 									size="icon"
 									aria-label={`Flytt ${product.name} opp`}
 									disabled={reordering || index === 0}
-									onClick={() => move(index, -1)}
+									onClick={() => void move(index, -1)}
 								>
 									<ArrowUp />
 								</Button>
@@ -93,7 +93,7 @@ export function ProductsTable() {
 									size="icon"
 									aria-label={`Flytt ${product.name} ned`}
 									disabled={reordering || index === products.length - 1}
-									onClick={() => move(index, 1)}
+									onClick={() => void move(index, 1)}
 								>
 									<ArrowDown />
 								</Button>

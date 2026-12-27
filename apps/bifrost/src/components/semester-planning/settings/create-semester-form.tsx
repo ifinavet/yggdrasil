@@ -50,7 +50,7 @@ export function CreateSemesterForm({
 	const [suggested] = useState(() => firstMissingTerm(osloToday(Date.now()), existing));
 
 	const form = useForm({
-		defaultValues: { year: suggested.year, term: suggested.term } as z.input<typeof createSchema>,
+		defaultValues: { year: suggested.year, term: suggested.term },
 		validators: { onSubmit: createSchema },
 		onSubmit: async ({ value }) => {
 			setSaveError(undefined);

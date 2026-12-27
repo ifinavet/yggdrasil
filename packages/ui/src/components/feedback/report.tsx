@@ -97,7 +97,7 @@ export function FeedbackReportView({
 						variant="outline"
 						size="sm"
 						className={styles.csvButton}
-						onClick={downloadCsv}
+						onClick={() => void downloadCsv()}
 						disabled={exporting}
 					>
 						<Download aria-hidden="true" />

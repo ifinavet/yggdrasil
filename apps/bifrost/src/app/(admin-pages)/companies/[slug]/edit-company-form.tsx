@@ -56,7 +56,7 @@ export default function EditCompanyForm({
 		name: company.name,
 		description: company.description,
 		orgNumber: company.orgNumber.toString(),
-		image: company.logo as Id<"companyLogos">,
+		image: company.logo,
 	};
 
 	return (

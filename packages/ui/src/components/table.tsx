@@ -43,7 +43,7 @@ type TableRowMarker = { label: string; className: string };
 
 type CellProps = { className?: string; children?: React.ReactNode };
 
-function TableRowMarkerLabel({ marker }: { marker: TableRowMarker }) {
+function TableRowMarkerLabel({ marker }: Readonly<{ marker: TableRowMarker }>) {
 	return (
 		<span
 			data-slot='table-row-marker'
@@ -61,20 +61,21 @@ function TableRowMarkerLabel({ marker }: { marker: TableRowMarker }) {
 
 function withMarker(children: React.ReactNode, marker: TableRowMarker) {
 	const [first, ...rest] = React.Children.toArray(children);
-	if (!React.isValidElement<CellProps>(first)) return children;
-	return [
-		React.cloneElement(first, {
-			key: first.key,
-			className: cn("relative", first.props.className),
-			children: (
-				<>
-					<TableRowMarkerLabel marker={marker} />
-					{first.props.children}
-				</>
-			),
-		}),
-		...rest,
-	];
+	if (!React.isValidElement<CellProps>(first)) return <>{children}</>;
+	return (
+		<>
+			{React.cloneElement(first, {
+				className: cn("relative", first.props.className),
+				children: (
+					<>
+						<TableRowMarkerLabel marker={marker} />
+						{first.props.children}
+					</>
+				),
+			})}
+			{rest}
+		</>
+	);
 }
 
 function TableRow({

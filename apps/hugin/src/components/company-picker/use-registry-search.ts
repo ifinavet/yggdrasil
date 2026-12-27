@@ -33,7 +33,7 @@ export function useRegistrySearch(query: string): { search: SearchState; retry: 
 		}
 
 		setSearch({ status: "searching" });
-		const timer = window.setTimeout(async () => {
+		const runSearch = async () => {
 			try {
 				const hits = await searchCompanies({ query });
 				if (request === latest.current) setSearch({ status: "done", hits });
@@ -42,7 +42,9 @@ export function useRegistrySearch(query: string): { search: SearchState; retry: 
 					setSearch({ status: "error", message: companyErrorMessage(error) });
 				}
 			}
-		}, DEBOUNCE_MS);
+		};
+
+		const timer = window.setTimeout(() => void runSearch(), DEBOUNCE_MS);
 
 		return () => window.clearTimeout(timer);
 	}, [query, searchCompanies, attempt]);

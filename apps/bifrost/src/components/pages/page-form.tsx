@@ -53,7 +53,10 @@ export default function PageForm({
 	});
 
 	return (
-		<form onSubmit={(event) => handleFormSubmit(event, form.handleSubmit)} className="space-y-2">
+		<form
+			onSubmit={(event) => void handleFormSubmit(event, form.handleSubmit)}
+			className="space-y-2"
+		>
 			<FieldSet>
 				<form.Field name="title">
 					{(field) => {
@@ -101,7 +104,7 @@ export default function PageForm({
 			<FormSubmitActions
 				className="flex-wrap"
 				isSubmitting={form.state.isSubmitting}
-				onSubmitAction={(submitAction) => form.handleSubmit({ submitAction })}
+				onSubmitAction={(submitAction) => void form.handleSubmit({ submitAction })}
 				primary={{ label: "Lagre og publiser", icon: <Send /> }}
 				secondary={{ label: "Lagre", icon: <Save /> }}
 				tertiary={onTertiarySubmitAction && { label: "Lagre og avpubliser", icon: <EyeOff /> }}

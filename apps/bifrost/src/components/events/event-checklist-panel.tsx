@@ -4,6 +4,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import {
 	type ChecklistPhase,
+	type ChecklistStep,
 	eventTextComplete,
 	helperConfirmation,
 } from "@workspace/shared/events/checklist";
@@ -124,6 +125,17 @@ function EventChecklistFor({ event }: Readonly<{ event: ChecklistEvent }>) {
 			automation: feedback,
 		},
 	];
+	const toggleStep = async (stepId: ChecklistStep, checked: boolean) => {
+		setSaving(true);
+		try {
+			await setStep({ eventId: event._id, stepId, completed: checked });
+		} catch (error) {
+			toast.error(convexErrorMessage(error, "Kunne ikke lagre sjekklisten."));
+		} finally {
+			setSaving(false);
+		}
+	};
+
 	return (
 		<EventChecklist
 			currentPhase={currentPhase}
@@ -135,16 +147,7 @@ function EventChecklistFor({ event }: Readonly<{ event: ChecklistEvent }>) {
 			milestones={milestones}
 			completed={completed}
 			saving={saving}
-			onToggle={async (stepId, checked) => {
-				setSaving(true);
-				try {
-					await setStep({ eventId: event._id, stepId, completed: checked });
-				} catch (error) {
-					toast.error(convexErrorMessage(error, "Kunne ikke lagre sjekklisten."));
-				} finally {
-					setSaving(false);
-				}
-			}}
+			onToggle={(stepId, checked) => void toggleStep(stepId, checked)}
 		/>
 	);
 }

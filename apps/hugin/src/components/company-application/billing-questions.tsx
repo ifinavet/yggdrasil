@@ -1,4 +1,4 @@
-import { useStore } from "@tanstack/react-form";
+import { useSelector } from "@tanstack/react-form";
 import { MIDGARD_URL } from "@workspace/shared/constants";
 import { BillingAddressPicker, useSavedBilling } from "@/components/billing-address-picker";
 import { CheckboxLine, linkClass } from "@/components/form-controls";
@@ -19,7 +19,7 @@ export function BillingQuestions({
 	form,
 	termsUrl,
 }: Readonly<{ form: ApplicationFormApi; termsUrl?: string }>) {
-	const companyId = useStore(form.store, ({ values }) => values.company?.companyId);
+	const companyId = useSelector(form.store, ({ values }) => values.company?.companyId);
 	const saved = useSavedBilling(companyId);
 	return (
 		<>

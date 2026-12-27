@@ -327,7 +327,7 @@ async function receiveApplication(
 	pending: Doc<"pendingCompanyApplications">,
 	now: number,
 ): Promise<Id<"companyApplications">> {
-	const { consent: _consent, billing, companyChanges, ...answers } = pending.form;
+	const { consent, billing, companyChanges, ...answers } = pending.form;
 	const product = await getProductOrThrow(ctx, answers.productId);
 	const company = await findCompanyProfile(ctx, answers);
 	const applicationId = await ctx.db.insert("companyApplications", {

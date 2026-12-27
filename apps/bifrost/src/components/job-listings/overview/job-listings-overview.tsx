@@ -54,7 +54,7 @@ function PublishToggle({ listing }: Readonly<{ listing: OverviewListing }>) {
 			size="sm"
 			variant={listing.published ? "outline" : "default"}
 			disabled={pending}
-			onClick={toggle}
+			onClick={() => void toggle()}
 		>
 			{listing.published ? "Avpubliser" : "Publiser"}
 		</Button>

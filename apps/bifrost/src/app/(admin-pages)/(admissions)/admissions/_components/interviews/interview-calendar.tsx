@@ -87,6 +87,13 @@ export function InterviewCalendar({
 			ids.includes(id) ? ids.filter((entry) => entry !== id) : [...ids, id],
 		);
 	};
+	const assignRoom = async () => {
+		if (!bulkRoom.trim() || !roomSelection.length) return;
+		const saved = await onAssignRoom(roomSelection, bulkRoom);
+		if (saved === false) return;
+		setRoomSelection([]);
+		setSelectingRooms(false);
+	};
 
 	return (
 		<>
@@ -196,13 +203,9 @@ export function InterviewCalendar({
 			{selectingRooms && (
 				<form
 					className="admissions-toolbar flex flex-wrap items-center justify-between gap-4"
-					onSubmit={async (event) => {
+					onSubmit={(event) => {
 						event.preventDefault();
-						if (!bulkRoom.trim() || !roomSelection.length) return;
-						const saved = await onAssignRoom(roomSelection, bulkRoom);
-						if (saved === false) return;
-						setRoomSelection([]);
-						setSelectingRooms(false);
+						void assignRoom();
 					}}
 				>
 					<div className="admissions-actions flex flex-wrap items-center gap-3">

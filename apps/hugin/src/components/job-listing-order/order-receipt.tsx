@@ -13,7 +13,7 @@ import type { FunctionReturnType } from "convex/server";
 import { Check, Printer } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, type ReactNode, useCallback, useState } from "react";
+import { type ReactNode, type SubmitEvent, useCallback, useState } from "react";
 import { receiptCopy } from "@/lib/job-listing-order/copy";
 import { useRedirectCountdown } from "@/lib/use-redirect-countdown";
 
@@ -110,7 +110,7 @@ function ReceiptFeedback({ token }: Readonly<{ token: string }>) {
 		);
 	}
 
-	const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
+	const onSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		if (!feedback.trim()) return;
 		setState({ status: "sending" });
@@ -126,7 +126,10 @@ function ReceiptFeedback({ token }: Readonly<{ token: string }>) {
 	};
 
 	return (
-		<form onSubmit={onSubmit} className="mt-10 flex flex-col gap-3 border-t pt-6 print:hidden">
+		<form
+			onSubmit={(event) => void onSubmit(event)}
+			className="mt-10 flex flex-col gap-3 border-t pt-6 print:hidden"
+		>
 			<FieldLabel htmlFor="order-feedback">{receiptCopy.feedback}</FieldLabel>
 			<Textarea
 				id="order-feedback"

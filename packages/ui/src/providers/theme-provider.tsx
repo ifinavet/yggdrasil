@@ -6,7 +6,7 @@ import type * as React from "react";
 export function ThemeProvider({
 	children,
 	...props
-}: React.ComponentProps<typeof NextThemesProvider>) {
+}: Readonly<React.ComponentProps<typeof NextThemesProvider>>) {
 	return (
 		<NextThemesProvider
 			attribute="class"

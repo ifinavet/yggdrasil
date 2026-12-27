@@ -1,6 +1,6 @@
 "use client";
 
-import { useForm, useStore } from "@tanstack/react-form";
+import { useForm, useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import { MAX_REQUESTED_DATES } from "@workspace/shared/semester/limits";
 import { Note } from "@workspace/ui/components/note";
@@ -46,7 +46,7 @@ export function RequestNewDateForm({
 		},
 	});
 
-	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
+	const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
 
 	return (
 		<form

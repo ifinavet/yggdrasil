@@ -169,7 +169,7 @@ export default function SelectImage({ field }: Readonly<{ field: ImageField }>) 
 						width={400}
 						height={400}
 						className="h-[200px] justify-center rounded-md bg-white object-contain p-6"
-						priority
+						preload
 					/>
 				)}
 			</div>

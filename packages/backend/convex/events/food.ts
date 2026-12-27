@@ -36,7 +36,7 @@ export const listFoodItems = query({
 	handler: async (ctx) => {
 		await requireRole(ctx, internalRoles);
 		const foodItems = await ctx.db.query("foodItems").take(MAX_FOOD_ITEMS);
-		return foodItems
+		return [...foodItems]
 			.sort((a, b) => a.nameKey.localeCompare(b.nameKey, "nb"))
 			.map(({ _id, name }) => ({ _id, name }));
 	},

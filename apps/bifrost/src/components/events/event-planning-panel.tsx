@@ -252,21 +252,19 @@ function ActionButton({
 	variant?: "default" | "outline";
 }>) {
 	const [pending, setPending] = useState(false);
+	const perform = async () => {
+		setPending(true);
+		try {
+			await action();
+		} catch (error) {
+			toast.error(convexErrorMessage(error, "Handlingen feilet. Prøv igjen."));
+		} finally {
+			setPending(false);
+		}
+	};
+
 	return (
-		<Button
-			variant={variant}
-			disabled={disabled || pending}
-			onClick={async () => {
-				setPending(true);
-				try {
-					await action();
-				} catch (error) {
-					toast.error(convexErrorMessage(error, "Handlingen feilet. Prøv igjen."));
-				} finally {
-					setPending(false);
-				}
-			}}
-		>
+		<Button variant={variant} disabled={disabled || pending} onClick={() => void perform()}>
 			{pending ? "Arbeider …" : children}
 		</Button>
 	);

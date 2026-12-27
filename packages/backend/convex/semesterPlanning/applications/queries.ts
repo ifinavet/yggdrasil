@@ -125,15 +125,10 @@ export const get = query({
 			.query("companyUpdateRequests")
 			.withIndex("by_applicationId", (q) => q.eq("applicationId", applicationId))
 			.first();
-		const {
-			responsibleUserId: _responsible,
-			orgResponsibleUserId: _org,
-			helperUserIds: _helpers,
-			foodItem: _foodItem,
-			...rest
-		} = application;
+		const { responsibleUserId, orgResponsibleUserId, helperUserIds, foodItem, ...rest } =
+			application;
 		const team = await applicationTeam(ctx, application);
-		const foodItem = await applicationFoodItem(ctx, application);
+		const plannedFood = await applicationFoodItem(ctx, application);
 
 		return {
 			application: {
@@ -141,7 +136,7 @@ export const get = query({
 				...(team.responsibleUserId ? { responsibleUserId: team.responsibleUserId } : {}),
 				...(team.orgResponsibleUserId ? { orgResponsibleUserId: team.orgResponsibleUserId } : {}),
 				...(team.helperUserIds.length ? { helperUserIds: team.helperUserIds } : {}),
-				...(foodItem ? { foodItem } : {}),
+				...(plannedFood ? { foodItem: plannedFood } : {}),
 			},
 			offers,
 			activity,

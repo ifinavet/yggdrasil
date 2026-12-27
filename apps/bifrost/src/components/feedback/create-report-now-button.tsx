@@ -52,7 +52,7 @@ export function CreateReportNowButton({ eventId }: Readonly<{ eventId: Id<"event
 				</AlertDialogHeader>
 				<AlertDialogFooter>
 					<AlertDialogCancel>Vent</AlertDialogCancel>
-					<AlertDialogAction disabled={pending} onClick={createReport}>
+					<AlertDialogAction disabled={pending} onClick={() => void createReport()}>
 						Lag rapport nå
 					</AlertDialogAction>
 				</AlertDialogFooter>

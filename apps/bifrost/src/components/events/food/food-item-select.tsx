@@ -47,7 +47,7 @@ export function FoodItemSelect({
 			onChange={(next) => {
 				if (next) onChange(next as Id<"foodItems">);
 			}}
-			onCreate={allowCreate ? create : undefined}
+			onCreate={allowCreate ? (name) => void create(name) : undefined}
 			placeholder="Velg mat"
 			searchPlaceholder="Søk etter mat..."
 			emptyText="Fant ingen mat."
