@@ -168,7 +168,7 @@ function EventButton({ details }: Readonly<{ details: ApplicationDetails }>) {
 			<Button
 				disabled={pending}
 				onClick={() =>
-					run(
+					void run(
 						() => createEvent({ applicationId: application._id }),
 						(eventId) => router.push(`/events/${eventId}`),
 					)

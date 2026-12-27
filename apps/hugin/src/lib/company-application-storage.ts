@@ -64,7 +64,8 @@ export function saveDraft(draft: StoredDraft): void {
 
 export function clearDraft(semesterId: string): void {
 	const stored = readStoredDrafts();
-	const { [semesterId]: _sent, ...drafts } = stored?.drafts ?? {};
+	const drafts = { ...stored?.drafts };
+	delete drafts[semesterId];
 	const remaining = Object.keys(drafts);
 	removeItem(local, LEGACY_DRAFT_KEY);
 	if (!stored || remaining.length === 0) {

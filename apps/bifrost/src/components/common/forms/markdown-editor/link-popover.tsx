@@ -30,7 +30,7 @@ export const useLinkHandler = (props: Readonly<LinkHandlerProps>) => {
 		const { href } = editor.getAttributes("link");
 
 		if (editor.isActive("link") && !url) {
-			setUrl(href || "");
+			setUrl(href ?? "");
 			onLinkActive?.();
 		}
 	}, [editor, onLinkActive, url]);
@@ -38,7 +38,7 @@ export const useLinkHandler = (props: Readonly<LinkHandlerProps>) => {
 	React.useEffect(() => {
 		const updateLinkState = () => {
 			const { href } = editor.getAttributes("link");
-			setUrl(href || "");
+			setUrl(href ?? "");
 
 			if (editor.isActive("link") && !url) {
 				onLinkActive?.();

@@ -92,7 +92,7 @@ export function TermsFileField({
 						size="sm"
 						disabled={locked || pending}
 						onClick={() =>
-							run(
+							void run(
 								() => setTermsFile({ semesterId: semester._id, fileId: null }),
 								() => toast.success("Standardvilkårene er fjernet."),
 							)

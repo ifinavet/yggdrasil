@@ -103,7 +103,7 @@ function StudyForm({
 		<form
 			onSubmit={(e) => {
 				e.preventDefault();
-				form.handleSubmit();
+				void form.handleSubmit();
 			}}
 			className="min-w-0 space-y-6"
 		>

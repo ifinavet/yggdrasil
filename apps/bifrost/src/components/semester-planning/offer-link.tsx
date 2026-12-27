@@ -54,10 +54,10 @@ export function OfferLink({
 	return (
 		<div className={cn("grid gap-2", className)}>
 			<div className="flex flex-wrap gap-2">
-				<Button size="sm" variant="outline" onClick={() => copy(url, "Lenken")}>
+				<Button size="sm" variant="outline" onClick={() => void copy(url, "Lenken")}>
 					<Link2 /> Kopier lenke
 				</Button>
-				<Button size="sm" variant="outline" onClick={() => copy(email.body, "E-postteksten")}>
+				<Button size="sm" variant="outline" onClick={() => void copy(email.body, "E-postteksten")}>
 					<Copy /> Kopier e-posttekst
 				</Button>
 				<Button size="sm" asChild>

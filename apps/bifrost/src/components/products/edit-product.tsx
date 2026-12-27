@@ -60,7 +60,7 @@ export function EditProduct({ id }: Readonly<{ id: Id<"products"> }>) {
 				title={product.name}
 				badge={<ProductStatusBadge active={product.active} />}
 				actions={
-					<Button type="button" variant="outline" onClick={toggleActive}>
+					<Button type="button" variant="outline" onClick={() => void toggleActive()}>
 						{product.active ? "Arkiver" : "Gjenopprett"}
 					</Button>
 				}
@@ -72,7 +72,11 @@ export function EditProduct({ id }: Readonly<{ id: Id<"products"> }>) {
 				statusPanel={
 					<Panel>
 						<PanelBody className="flex items-center gap-3">
-							<Switch id="product-active" checked={product.active} onCheckedChange={toggleActive} />
+							<Switch
+								id="product-active"
+								checked={product.active}
+								onCheckedChange={() => void toggleActive()}
+							/>
 							<label htmlFor="product-active">
 								<div className="font-medium">Aktiv</div>
 								<div className="text-[13px] text-muted-foreground">

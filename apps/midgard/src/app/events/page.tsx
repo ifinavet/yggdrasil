@@ -64,11 +64,9 @@ async function Events() {
 	const selectedMonth = searchParams?.get("month")?.toLowerCase();
 
 	const activeMonth =
-		selectedMonth && months.includes(selectedMonth)
-			? selectedMonth
-			: months.includes(currentMonth)
-				? currentMonth
-				: (months[0] ?? currentMonth);
+		[selectedMonth, currentMonth].find((month) => month && months.includes(month)) ??
+		months[0] ??
+		currentMonth;
 
 	const { upcoming, past } = splitUpcomingPast(events[activeMonth] ?? [], now);
 

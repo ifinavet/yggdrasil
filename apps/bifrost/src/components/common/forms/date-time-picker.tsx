@@ -35,7 +35,7 @@ export default function DateTimePicker({
 
 	const handleDateChange = (date: Date | undefined) => {
 		if (date) {
-			const currentDateTime = field.state.value || new Date();
+			const currentDateTime = field.state.value ?? new Date();
 			const newDateTime = new Date(date);
 			newDateTime.setHours(currentDateTime.getHours());
 			newDateTime.setMinutes(currentDateTime.getMinutes());
@@ -49,7 +49,7 @@ export default function DateTimePicker({
 		if (timeValue) {
 			const [hours, minutes] = timeValue.split(":").map(Number);
 			if (hours !== undefined && minutes !== undefined) {
-				const currentDateTime = field.state.value || new Date();
+				const currentDateTime = field.state.value ?? new Date();
 				const newDateTime = new Date(currentDateTime);
 				newDateTime.setHours(hours);
 				newDateTime.setMinutes(minutes);

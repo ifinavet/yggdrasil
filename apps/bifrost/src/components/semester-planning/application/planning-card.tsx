@@ -56,7 +56,7 @@ export function PlanningCard({ application }: Readonly<{ application: Applicatio
 						value={application.responsibleUserId}
 						exclude={others(application.responsibleUserId)}
 						disabled={pending}
-						onChange={(responsibleUserId) => save({ responsibleUserId })}
+						onChange={(responsibleUserId) => void save({ responsibleUserId })}
 					/>
 					{Array.from({ length: Math.max(MAX_HELPERS, helpers.length) }, (_, slot) => (
 						<TeamMember
@@ -82,14 +82,14 @@ export function PlanningCard({ application }: Readonly<{ application: Applicatio
 						value={application.orgResponsibleUserId}
 						exclude={others(application.orgResponsibleUserId)}
 						disabled={pending}
-						onChange={(orgResponsibleUserId) => save({ orgResponsibleUserId })}
+						onChange={(orgResponsibleUserId) => void save({ orgResponsibleUserId })}
 					/>
 					<Field className="gap-1.5">
 						<FieldLabel htmlFor="planning-food">Mat</FieldLabel>
 						<FoodItemSelect
 							id="planning-food"
 							value={application.foodItem}
-							onChange={(foodItem) => save({ foodItem })}
+							onChange={(foodItem) => void save({ foodItem })}
 							allowCreate
 						/>
 					</Field>

@@ -103,7 +103,7 @@ export function SendOffersButton({
 					</ul>
 					<AlertDialogFooter>
 						<AlertDialogCancel>Avbryt</AlertDialogCancel>
-						<Button onClick={makeAll}>
+						<Button onClick={() => void makeAll()}>
 							<Link2 aria-hidden />
 							Lag {count} tilbud
 						</Button>

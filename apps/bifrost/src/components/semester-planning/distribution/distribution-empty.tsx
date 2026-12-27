@@ -58,7 +58,7 @@ export function DistributionEmpty({
 			</p>
 			<div className="flex flex-wrap justify-center gap-2">
 				{semester.status === "open" && (
-					<Button variant="outline" onClick={copyFormLink}>
+					<Button variant="outline" onClick={() => void copyFormLink()}>
 						<Link2 aria-hidden />
 						Kopier lenke til skjemaet
 					</Button>

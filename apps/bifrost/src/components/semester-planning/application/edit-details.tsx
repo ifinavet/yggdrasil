@@ -2,7 +2,6 @@
 
 import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
-import type { Id } from "@workspace/backend/convex/dataModel";
 import { DEGREE_TYPES, STUDY_PROGRAMS } from "@workspace/shared/constants";
 import { productOfRow } from "@workspace/shared/products";
 import { applicationEditSchema } from "@workspace/shared/semester/application";
@@ -243,7 +242,7 @@ export function EditEventInfo({ application }: Readonly<{ application: Applicati
 							value={value ?? ""}
 							options={offered.map((product) => product._id)}
 							labels={Object.fromEntries(offered.map((product) => [product._id, product.name]))}
-							onChange={(next) => field.handleChange(next as Id<"products">)}
+							onChange={(next) => field.handleChange(next)}
 						/>
 					);
 				}}
@@ -350,7 +349,7 @@ export function EditEventInfo({ application }: Readonly<{ application: Applicati
 							className="w-full"
 							placeholder="Alle"
 							value={field.state.value}
-							onChange={(ids) => field.handleChange(ids as typeof field.state.value)}
+							onChange={(ids) => field.handleChange(ids)}
 							items={STUDY_PROGRAMS.map((program) => ({ id: program, label: program }))}
 						/>
 					</Field>

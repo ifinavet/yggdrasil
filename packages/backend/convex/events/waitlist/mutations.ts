@@ -88,11 +88,10 @@ export const clearEventWaitlist = internalMutation({
 	returns: v.null(),
 	handler: async (ctx, { eventId }) => {
 		const event = await ctx.db.get(eventId);
-		if (!event) return null;
+		if (!event) return;
 		const touched: TouchedEvents = new Set();
 		await clearEvent(ctx, event, Date.now(), touched);
 		await refreshTouched(ctx, touched);
-		return null;
 	},
 });
 

@@ -116,7 +116,7 @@ function DeletedCompanyRow({ company }: Readonly<{ company: DeletedCompany }>) {
 				className="justify-self-start aria-disabled:opacity-50"
 				aria-label={`Gjenopprett ${company.name}`}
 				onClick={() =>
-					run(
+					void run(
 						() => restore({ deletionId: company.deletionId }),
 						() => toast.success(`${company.name} er gjenopprettet`),
 						"Kunne ikke gjenopprette bedriften.",

@@ -69,7 +69,7 @@ export function FoodTagging() {
 				onlyUnconfirmed={onlyMissing}
 				onOnlyUnconfirmedChange={setOnlyMissing}
 				unconfirmedLabel="Bare umerkede"
-				options={foodOptions.map(({ id, label }) => ({ value: id as Id<"foodItems">, label }))}
+				options={foodOptions.map(({ id, label }) => ({ value: id, label }))}
 				value={foodItem}
 				onValueChange={setFoodItem}
 				selectLabel="Mat"
@@ -77,7 +77,7 @@ export function FoodTagging() {
 				selectClassName="w-60"
 				assignLabel="Sett mat"
 				selectedCount={selection.selected.size}
-				onAssign={assignSelected}
+				onAssign={() => void assignSelected()}
 			/>
 
 			<Table>
@@ -112,7 +112,7 @@ export function FoodTagging() {
 								<FoodItemSelect
 									allowCreate
 									value={event.foodItem ?? undefined}
-									onChange={(next) => assignOne(event._id, next)}
+									onChange={(next) => void assignOne(event._id, next)}
 									className="w-56"
 								/>
 							</TableCell>

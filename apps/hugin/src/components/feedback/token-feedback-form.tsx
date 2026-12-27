@@ -1,6 +1,6 @@
 "use client";
 
-import { useForm, useStore } from "@tanstack/react-form";
+import { useForm, useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import { emptyFeedbackAnswers } from "@workspace/shared/feedback";
 import { humanReadableDate } from "@workspace/shared/time";
@@ -58,9 +58,13 @@ export function TokenFeedbackForm({
 			}
 		},
 	});
-	const values = useStore(form.store, (state) => state.values);
-	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
+	const values = useSelector(form.store, (state) => state.values);
+	const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
 	const progress = feedbackProgress(fields, values);
+	const submitForm = async () => {
+		await form.handleSubmit();
+		formElement.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+	};
 	return (
 		<div className="mx-auto w-full max-w-3xl">
 			<h1 className="mb-1.5 text-[21px] font-bold text-primary">{feedback.event.title}</h1>
@@ -71,10 +75,9 @@ export function TokenFeedbackForm({
 			<form
 				ref={formElement}
 				noValidate
-				onSubmit={async (event) => {
+				onSubmit={(event) => {
 					event.preventDefault();
-					await form.handleSubmit();
-					formElement.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+					void submitForm();
 				}}
 			>
 				<output

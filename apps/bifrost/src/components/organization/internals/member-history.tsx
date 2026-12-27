@@ -134,7 +134,7 @@ function ChangeList({ member, canEditGroup }: HistoryProps) {
 								size="icon-lg"
 								className="text-muted-foreground"
 								aria-label={`Hent tilbake ${MEMBER_LABELS[change.field].toLowerCase()} ${formatValue(change.field, change.before)}`}
-								onClick={() => restore(change.field, save)}
+								onClick={() => void restore(change.field, save)}
 							>
 								<Undo2 aria-hidden />
 							</ActionButton>

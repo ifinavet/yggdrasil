@@ -511,7 +511,7 @@ function formValues(board: { userId: Id<"users"> }[] | undefined, overview?: Ove
 		breakEvery: period?.breakEvery ?? defaults.breakEvery,
 		breakMinutes: period?.breakMinutes ?? defaults.breakMinutes,
 		lunch: period?.lunch ?? defaults.lunch,
-		room: period?.room ?? (defaults.room as string),
+		room: period?.room ?? defaults.room,
 		additionalRooms: period?.additionalRooms?.join(", ") ?? "",
 	};
 }

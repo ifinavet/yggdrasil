@@ -44,7 +44,7 @@ export default function UpdateStudentForm({
 			year: student.year,
 			email: student.email,
 			studyProgram: student.studyProgram as (typeof STUDY_PROGRAMS)[number],
-			degree: student.degree as (typeof DEGREE_TYPES)[number],
+			degree: student.degree,
 		},
 		validators: {
 			onSubmit: formSchema,
@@ -53,8 +53,8 @@ export default function UpdateStudentForm({
 			return updateStudent({
 				id: student.id,
 				year: value.year,
-				studyProgram: value.studyProgram as (typeof STUDY_PROGRAMS)[number],
-				degree: value.degree as (typeof DEGREE_TYPES)[number],
+				studyProgram: value.studyProgram,
+				degree: value.degree,
 			})
 				.then(() => {
 					toast.success("Student updated successfully");
@@ -71,7 +71,7 @@ export default function UpdateStudentForm({
 			onSubmit={(e) => {
 				e.preventDefault();
 				e.stopPropagation();
-				form.handleSubmit();
+				void form.handleSubmit();
 			}}
 		>
 			<FieldSet>

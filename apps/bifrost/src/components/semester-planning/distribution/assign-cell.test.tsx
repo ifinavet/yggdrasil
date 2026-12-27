@@ -8,7 +8,7 @@ import { AssignCell } from "./assign-cell";
 
 const { assignDate, buttons } = vi.hoisted(() => ({
 	assignDate: vi.fn(),
-	buttons: new Map<string, () => Promise<void>>(),
+	buttons: new Map<string, () => void>(),
 }));
 
 vi.mock("convex/react", () => ({ useMutation: () => assignDate }));
@@ -20,7 +20,7 @@ vi.mock("@workspace/ui/components/popover", () => {
 });
 vi.mock("@workspace/ui/components/button", () => ({
 	Button: ({ children, onClick }: ButtonHTMLAttributes<HTMLButtonElement>) => {
-		buttons.set(String(children), onClick as unknown as () => Promise<void>);
+		buttons.set(String(children), onClick as unknown as () => void);
 		return children;
 	},
 }));
@@ -49,7 +49,8 @@ async function submit(kind: "got" | "can") {
 			onDragChange={vi.fn()}
 		/>,
 	);
-	await buttons.get(kind === "got" ? "Fjern" : "Velg")?.();
+	buttons.get(kind === "got" ? "Fjern" : "Velg")?.();
+	await new Promise((resolve) => setImmediate(resolve));
 	return onOpenChange;
 }
 

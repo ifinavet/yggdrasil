@@ -49,7 +49,7 @@ export default function DegreeTables({ data, onExport }: Readonly<DegreeTablesPr
 							</TableRow>
 						</TableHeader>
 						<TableBody>
-							{Object.entries(data[selectedDegree] || {}).map(([program, semesters]) => (
+							{Object.entries(data[selectedDegree] ?? {}).map(([program, semesters]) => (
 								<React.Fragment key={program}>
 									<TableRow>
 										<TableCell colSpan={3}>{fromBase64(program)}</TableCell>

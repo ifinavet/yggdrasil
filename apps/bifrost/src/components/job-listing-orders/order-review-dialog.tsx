@@ -164,7 +164,7 @@ function OrderItemReview({
 	editable: boolean;
 }>) {
 	const [editing, setEditing] = useState(false);
-	const { _id, position: _position, ...listing } = item;
+	const { _id, position, ...listing } = item;
 
 	if (editing) {
 		return (

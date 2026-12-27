@@ -69,7 +69,7 @@ export function EventReminderBanner({ eventId }: Readonly<{ eventId: Id<"events"
 					<p className="text-sm">{statusText(reminder)}</p>
 					<div className="flex flex-wrap gap-2">
 						{sent && !reminder.delivered && reminder.sendable ? (
-							<Button type="button" size="sm" disabled={retrying} onClick={onRetry}>
+							<Button type="button" size="sm" disabled={retrying} onClick={() => void onRetry()}>
 								Prøv igjen
 							</Button>
 						) : null}
@@ -176,7 +176,11 @@ function ReminderDialogBody({
 					<Button type="button" variant="outline" disabled={busy} onClick={() => setPreview(null)}>
 						Tilbake
 					</Button>
-					<Button type="button" disabled={busy || preview.recipients === 0} onClick={onSend}>
+					<Button
+						type="button"
+						disabled={busy || preview.recipients === 0}
+						onClick={() => void onSend()}
+					>
 						Send til {preview.recipients} påmeldte
 					</Button>
 				</DialogFooter>
@@ -209,12 +213,12 @@ function ReminderDialogBody({
 					type="button"
 					variant={sent ? "default" : "outline"}
 					disabled={busy || tooLong || info.trim() === savedInfo}
-					onClick={onSave}
+					onClick={() => void onSave()}
 				>
 					Lagre
 				</Button>
 				{sent ? null : (
-					<Button type="button" disabled={busy || tooLong} onClick={onReview}>
+					<Button type="button" disabled={busy || tooLong} onClick={() => void onReview()}>
 						Se over og send
 					</Button>
 				)}

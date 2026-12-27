@@ -20,6 +20,11 @@ import { type TrendColumn, TrendPanel } from "./trend-chart";
 type CompaniesData = FunctionReturnType<typeof api.engagement.insight.companies>;
 type Offers = CompaniesData["plan"][number]["offers"];
 
+function payingLabel(paying: number) {
+	if (paying === 0) return null;
+	return `${paying} ${paying === 1 ? "bedrift" : "bedrifter"} betalte`;
+}
+
 function countOffers({ accepted, newDate, declined, pending }: Offers) {
 	return accepted + newDate + declined + pending;
 }
@@ -118,9 +123,7 @@ export function TopCompanies({
 						values: shares.map(({ share }) => (share === null ? null : share * 100)),
 					},
 				],
-				bases: shares.map(({ paying }) =>
-					paying === 0 ? null : `${paying} ${paying === 1 ? "bedrift" : "bedrifter"} betalte`,
-				),
+				bases: shares.map(({ paying }) => payingLabel(paying)),
 			}}
 			min={0}
 			max={100}

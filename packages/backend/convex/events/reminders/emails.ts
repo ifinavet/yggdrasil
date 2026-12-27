@@ -64,7 +64,7 @@ export const previewEventReminder = action({
 			{ eventId },
 		);
 		if (!context) return null;
-		const { recipients, eventStart: _, ...content } = context;
+		const { recipients, eventStart, ...content } = context;
 		const preview = { ...content, info: info.trim() };
 		return {
 			subject: reminderSubject(preview),

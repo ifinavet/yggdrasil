@@ -83,7 +83,7 @@ export async function settingsFromLatestSemester(
 		.withIndex("by_year_and_term")
 		.order("desc")
 		.take(3);
-	const latest = newest.sort((a, b) => semesterSortKey(b) - semesterSortKey(a))[0];
+	const latest = [...newest].sort((a, b) => semesterSortKey(b) - semesterSortKey(a))[0];
 	if (!latest) return {};
 
 	return {

@@ -93,7 +93,7 @@ export function EventPlanningForm<ProductId extends string>({
 						{copy.hint && (
 							<FieldDescription id={`${prefix}-${name}-hint`}>{copy.hint}</FieldDescription>
 						)}
-						{name === "description" ? (
+						{name === "description" && (
 							<RichTextEditor
 								id={`${prefix}-${name}`}
 								value={field.state.value}
@@ -101,7 +101,8 @@ export function EventPlanningForm<ProductId extends string>({
 								onBlur={field.handleBlur}
 								invalid={field.state.meta.errors.length > 0}
 							/>
-						) : name === "title" ? (
+						)}
+						{name === "title" && (
 							<Input
 								id={`${prefix}-${name}`}
 								aria-describedby={copy.hint ? `${prefix}-${name}-hint` : undefined}
@@ -110,7 +111,8 @@ export function EventPlanningForm<ProductId extends string>({
 								onChange={(e) => field.handleChange(e.target.value)}
 								onBlur={field.handleBlur}
 							/>
-						) : (
+						)}
+						{name !== "description" && name !== "title" && (
 							<Textarea
 								id={`${prefix}-${name}`}
 								aria-describedby={copy.hint ? `${prefix}-${name}-hint` : undefined}

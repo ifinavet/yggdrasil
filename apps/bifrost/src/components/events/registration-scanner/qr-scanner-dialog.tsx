@@ -29,7 +29,7 @@ export default function QRScannerDialog() {
 
 	const registrant = useQuery(
 		api.events.registrations.queries.getUserByRegistrationId,
-		registrationId ? { id: registrationId as Id<"registrations"> } : "skip",
+		registrationId ? { id: registrationId } : "skip",
 	);
 
 	const postHog = usePostHog();
@@ -83,7 +83,11 @@ export default function QRScannerDialog() {
 					<strong>Student: </strong>
 					{registrant ? `${registrant?.firstName} ${registrant?.lastName}` : "venter..."}
 				</p>
-				{registrationId ? <RegisterAttendanceByQr onRegisterAction={handleRegister} /> : null}
+				{registrationId ? (
+					<RegisterAttendanceByQr
+						onRegisterAction={(newStatus) => void handleRegister(newStatus)}
+					/>
+				) : null}
 			</DialogContent>
 		</Dialog>
 	);

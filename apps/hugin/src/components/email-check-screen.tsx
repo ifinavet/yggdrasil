@@ -37,7 +37,7 @@ export function EmailCheckScreen({
 			title={copy.title}
 			body={body}
 			action={
-				<Button type="button" variant="outline" disabled={pending} onClick={resend}>
+				<Button type="button" variant="outline" disabled={pending} onClick={() => void resend()}>
 					{pending ? copy.resending : copy.resend}
 				</Button>
 			}

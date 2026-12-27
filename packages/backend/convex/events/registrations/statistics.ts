@@ -33,10 +33,8 @@ export async function getRegistrantStatistics(ctx: QueryCtx, eventId: Id<"events
 	for (const info of studentsInfo) {
 		const { degree, program, aar } = info;
 		const programBase = toBase64(program);
-		if (!result[degree]) result[degree] = {};
-
-		if (!result[degree][programBase]) result[degree][programBase] = {};
-
+		result[degree] ??= {};
+		result[degree][programBase] ??= {};
 		result[degree][programBase][aar] ??= 0;
 
 		result[degree][programBase][aar]++;

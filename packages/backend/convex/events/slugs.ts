@@ -9,7 +9,7 @@ type SlugSource = Pick<Doc<"events">, "title" | "eventStart">;
 const PLACEHOLDER_SLUG = /-tbd-/;
 
 function simpleHash(str: string): string {
-	const hash = Math.abs(str.split("").reduce((a, b) => (a << 5) - a + (b.codePointAt(0) || 0), 0));
+	const hash = Math.abs(str.split("").reduce((a, b) => (a << 5) - a + (b.codePointAt(0) ?? 0), 0));
 	const result = hash.toString(36).toUpperCase();
 	return result.length < 4 ? result.padStart(4, "0").substring(0, 4) : result.substring(0, 4);
 }

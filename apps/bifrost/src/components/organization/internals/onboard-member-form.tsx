@@ -1,6 +1,6 @@
 "use client";
 
-import { useForm, useStore } from "@tanstack/react-form";
+import { useForm, useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import { onboardingSchema, suggestWorkspaceEmail } from "@workspace/shared/iam";
 import { convexErrorMessage } from "@workspace/shared/utils";
@@ -55,7 +55,7 @@ export function OnboardMemberForm({
 			}
 		},
 	});
-	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
+	const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
 
 	const suggestWorkspace = () => {
 		if (!domain || prefill?.workspaceEmail || form.getFieldMeta("workspaceEmail")?.isDirty) return;

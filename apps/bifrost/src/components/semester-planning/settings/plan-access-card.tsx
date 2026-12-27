@@ -37,7 +37,7 @@ export function PlanAccessCard({ className }: Readonly<{ className?: string }>) 
 					value={others
 						.filter((internal) => internal.semesterPlanAccess)
 						.map((internal) => internal._id)}
-					onChange={(ids) => run(() => setPlanners({ internalIds: ids as Id<"internals">[] }))}
+					onChange={(ids) => void run(() => setPlanners({ internalIds: ids as Id<"internals">[] }))}
 					items={others.map((internal) => ({ id: internal._id, label: internal.fullName }))}
 				/>
 			</CardContent>

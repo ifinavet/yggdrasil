@@ -81,7 +81,7 @@ export default function EditRegistration({
 					id="update-registration-form"
 					onSubmit={(e) => {
 						e.preventDefault();
-						form.handleSubmit();
+						void form.handleSubmit();
 					}}
 				>
 					<FieldGroup>

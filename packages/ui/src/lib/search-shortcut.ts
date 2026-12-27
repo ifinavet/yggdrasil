@@ -8,5 +8,8 @@ export function currentPlatform() {
 	const navigatorWithUserAgentData = navigator as Navigator & {
 		userAgentData?: { platform: string };
 	};
-	return navigatorWithUserAgentData.userAgentData?.platform ?? navigator.platform;
+	return (
+		navigatorWithUserAgentData.userAgentData?.platform ??
+		(navigator.userAgent.includes("Macintosh") ? "macOS" : "")
+	);
 }

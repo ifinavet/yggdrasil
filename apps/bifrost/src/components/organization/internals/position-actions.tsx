@@ -101,7 +101,10 @@ export function PositionActions({ member }: Readonly<{ member: ActiveMember }>) 
 				</div>
 			)}
 			<div className="flex gap-2 [&>*]:h-10 [&>*]:flex-1">
-				<Button disabled={saving || (action === "transfer" && !successor)} onClick={save}>
+				<Button
+					disabled={saving || (action === "transfer" && !successor)}
+					onClick={() => void save()}
+				>
 					{confirm}
 				</Button>
 				<Button

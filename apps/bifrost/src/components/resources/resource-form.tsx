@@ -63,7 +63,10 @@ export default function ResourceForm({
 	});
 
 	return (
-		<form onSubmit={(event) => handleFormSubmit(event, form.handleSubmit)} className="space-y-4">
+		<form
+			onSubmit={(event) => void handleFormSubmit(event, form.handleSubmit)}
+			className="space-y-4"
+		>
 			<FieldSet>
 				<FieldGroup className="flex flex-col gap-4 md:flex-row">
 					<form.Field name="title">
@@ -193,7 +196,7 @@ export default function ResourceForm({
 				<FormSubmitActions
 					className="flex-row gap-2"
 					isSubmitting={form.state.isSubmitting}
-					onSubmitAction={(submitAction) => form.handleSubmit({ submitAction })}
+					onSubmitAction={(submitAction) => void form.handleSubmit({ submitAction })}
 					primary={{ label: "Lagre og publiser", icon: <Send /> }}
 					secondary={{ label: "Lagre", icon: <Save /> }}
 					tertiary={onTertiarySubmitAction && { label: "Lagre og avpubliser", icon: <EyeOff /> }}

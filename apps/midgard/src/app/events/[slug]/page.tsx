@@ -142,7 +142,7 @@ async function Event({ params }: Props) {
 						</div>
 					</div>
 					<div className="grid grid-cols-1 gap-4">
-						{event.organizers
+						{[...event.organizers]
 							.sort((a, b) => {
 								if (a.role === "hovedansvarlig" && b.role !== "hovedansvarlig") return -1;
 								if (a.role !== "hovedansvarlig" && b.role === "hovedansvarlig") return 1;

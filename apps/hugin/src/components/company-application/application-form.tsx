@@ -1,6 +1,6 @@
 "use client";
 
-import { useStore } from "@tanstack/react-form";
+import { useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { semesterName } from "@workspace/shared/semester/labels";
@@ -120,9 +120,9 @@ export function ApplicationForm({
 		},
 	});
 
-	const values = useStore(form.store, (state) => state.values);
-	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
-	const attempted = useStore(form.store, (state) => state.submissionAttempts > 0);
+	const values = useSelector(form.store, (state) => state.values);
+	const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
+	const attempted = useSelector(form.store, (state) => state.submissionAttempts > 0);
 
 	const companyId = values.company?.companyId;
 	const card = useQuery(

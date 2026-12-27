@@ -103,8 +103,8 @@ async function addConfirmation(ctx: MutationCtx, orderId: Id<"jobListingOrders">
 
 type OrderCompany = {
 	companyId?: Id<"companies">;
-	newCompany?: Doc<"jobListingOrders">["newCompany"];
-	companyChanges?: Doc<"jobListingOrders">["companyChanges"];
+	newCompany?: NonNullable<Doc<"jobListingOrders">["newCompany"]>;
+	companyChanges?: NonNullable<Doc<"jobListingOrders">["companyChanges"]>;
 	companyName: string;
 };
 

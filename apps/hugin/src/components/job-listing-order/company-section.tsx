@@ -1,6 +1,6 @@
 "use client";
 
-import { useStore } from "@tanstack/react-form";
+import { useSelector } from "@tanstack/react-form";
 import {
 	type CompanyOption,
 	CompanyPicker,
@@ -37,7 +37,7 @@ export function CompanySection({
 	companies: readonly CompanyOption[];
 	card: CompanyCard | null | undefined;
 }>) {
-	const company = useStore(form.store, (state) => state.values.company);
+	const company = useSelector(form.store, (state) => state.values.company);
 
 	const selectCompany = (next: CompanyValues) => {
 		form.setFieldValue("company", next);

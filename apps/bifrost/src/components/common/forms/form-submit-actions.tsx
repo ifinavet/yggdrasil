@@ -1,6 +1,6 @@
 import { Button } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
-import type { FormEvent, ReactNode } from "react";
+import type { ReactNode, SubmitEvent } from "react";
 
 export type SubmitAction = "primary" | "secondary" | "tertiary";
 
@@ -14,7 +14,7 @@ export function formSubmitOptions<T>(
 	};
 }
 
-export function handleFormSubmit(event: FormEvent, submit: () => void | Promise<void>) {
+export function handleFormSubmit(event: SubmitEvent, submit: () => void | Promise<void>) {
 	event.preventDefault();
 	event.stopPropagation();
 	return submit();

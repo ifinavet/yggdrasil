@@ -1,6 +1,6 @@
 "use client";
 
-import { useStore } from "@tanstack/react-form";
+import { useSelector } from "@tanstack/react-form";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { FieldLabel } from "@workspace/ui/components/field";
 import { Input } from "@workspace/ui/components/input";
@@ -70,7 +70,7 @@ export function ContactFieldset({ form }: Readonly<{ form: OrderFormApi }>) {
 }
 
 export function BillingFieldset({ form }: Readonly<{ form: OrderFormApi }>) {
-	const companyId = useStore(form.store, ({ values }) => values.company.companyId);
+	const companyId = useSelector(form.store, ({ values }) => values.company.companyId);
 	const saved = useSavedBilling(companyId);
 	const [inputId, setInputId] = useState<string>();
 	return (

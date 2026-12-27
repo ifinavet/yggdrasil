@@ -130,7 +130,7 @@ function ConfirmLink<Query extends LinkQuery>({
 			<FormStatePanel
 				{...copy.error}
 				action={
-					<Button type="button" onClick={onConfirm}>
+					<Button type="button" onClick={() => void onConfirm()}>
 						{copy.retry}
 					</Button>
 				}
@@ -146,7 +146,7 @@ function ConfirmLink<Query extends LinkQuery>({
 				<Button
 					type="button"
 					disabled={result.state === "confirming"}
-					onClick={onConfirm}
+					onClick={() => void onConfirm()}
 					className="h-[52px] w-full rounded-[13px] font-semibold"
 				>
 					{result.state === "confirming" ? copy.confirming : copy.button}

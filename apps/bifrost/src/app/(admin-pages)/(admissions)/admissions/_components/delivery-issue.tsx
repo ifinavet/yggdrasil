@@ -53,7 +53,7 @@ export function DeliveryIssue({
 							className="w-fit"
 							variant="outline"
 							hint="Kopierer en lenke uten personopplysninger. Ingen e-post sendes."
-							onClick={copyLink}
+							onClick={() => void copyLink()}
 						>
 							Kopier lenke til Hugin
 						</ActionButton>

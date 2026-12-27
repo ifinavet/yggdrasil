@@ -675,6 +675,14 @@ function applicationCompanyLookup(ctx: QueryCtx) {
 	};
 }
 
+function countPrograms(students: readonly { studyProgram: string }[]) {
+	const counts = new Map<string, number>();
+	for (const { studyProgram } of students) {
+		counts.set(studyProgram, (counts.get(studyProgram) ?? 0) + 1);
+	}
+	return counts;
+}
+
 export const companies = query({
 	args: { now: v.number() },
 	handler: async (ctx, { now: requested }) => {
@@ -719,13 +727,7 @@ export const companies = query({
 			feedback.set(companyId, perCode);
 		}
 
-		const programPopulation = new Map<string, number>();
-		for (const student of directory.population) {
-			programPopulation.set(
-				student.studyProgram,
-				(programPopulation.get(student.studyProgram) ?? 0) + 1,
-			);
-		}
+		const programPopulation = countPrograms(directory.population);
 		const programReach = new Map<string, Map<string, number>>();
 		const studentsByEvent = await Promise.all(
 			openEvents.map(({ registrants }) =>

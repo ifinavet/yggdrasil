@@ -49,7 +49,7 @@ export function FeedbackManualSend({ eventId }: Readonly<{ eventId: Id<"events">
 					searchPlaceholder="Søk etter deltaker"
 					emptyText="Fant ingen deltakere."
 				/>
-				<Button disabled={!selectedUserId || sending} onClick={sendToSelected}>
+				<Button disabled={!selectedUserId || sending} onClick={() => void sendToSelected()}>
 					Send skjema
 				</Button>
 			</CardContent>

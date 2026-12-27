@@ -75,7 +75,7 @@ export default function JobListingForm({
 	return (
 		<form
 			onSubmit={(event) =>
-				handleFormSubmit(event, () => {
+				void handleFormSubmit(event, () => {
 					publishing.current = true;
 					return form.handleSubmit({ submitAction: "primary" });
 				})
@@ -252,7 +252,7 @@ export default function JobListingForm({
 								return;
 							}
 							publishing.current = submitAction === "primary";
-							return form.handleSubmit({ submitAction });
+							void form.handleSubmit({ submitAction });
 						}}
 						primary={{ label: "Lagre og publiser", icon: <Send /> }}
 						secondary={{ label: "Lagre og avpubliser", icon: <Save /> }}

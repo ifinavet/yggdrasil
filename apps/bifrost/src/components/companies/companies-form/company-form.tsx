@@ -37,7 +37,10 @@ export default function CompanyForm({
 	});
 
 	return (
-		<form onSubmit={(event) => handleFormSubmit(event, form.handleSubmit)} className="space-y-8">
+		<form
+			onSubmit={(event) => void handleFormSubmit(event, form.handleSubmit)}
+			className="space-y-8"
+		>
 			<FieldSet>
 				<form.Field name="name">
 					{(field) => {
@@ -110,7 +113,7 @@ export default function CompanyForm({
 				<Button
 					type="button"
 					disabled={form.state.isSubmitting}
-					onClick={() => form.handleSubmit({ submitAction: "primary" })}
+					onClick={() => void form.handleSubmit({ submitAction: "primary" })}
 				>
 					<Send /> {form.state.isSubmitting ? "Jobber..." : "Lagre og publiser"}
 				</Button>
@@ -119,7 +122,7 @@ export default function CompanyForm({
 						type="button"
 						disabled={form.state.isSubmitting}
 						variant="destructive"
-						onClick={() => form.handleSubmit({ submitAction: "secondary" })}
+						onClick={() => void form.handleSubmit({ submitAction: "secondary" })}
 					>
 						<Trash /> {form.state.isSubmitting ? "Jobber..." : "Slett Bedrift"}
 					</Button>
