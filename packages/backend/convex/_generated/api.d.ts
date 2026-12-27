@@ -219,6 +219,7 @@ import type * as users_names from "../users/names.js";
 import type * as users_organization_contact from "../users/organization/contact.js";
 import type * as users_organization_contactPrompt from "../users/organization/contactPrompt.js";
 import type * as users_organization_former from "../users/organization/former.js";
+import type * as users_organization_groupText from "../users/organization/groupText.js";
 import type * as users_organization_groups from "../users/organization/groups.js";
 import type * as users_organization_helper from "../users/organization/helper.js";
 import type * as users_organization_history from "../users/organization/history.js";
@@ -448,6 +449,7 @@ declare const fullApi: ApiFromModules<{
   "users/organization/contact": typeof users_organization_contact;
   "users/organization/contactPrompt": typeof users_organization_contactPrompt;
   "users/organization/former": typeof users_organization_former;
+  "users/organization/groupText": typeof users_organization_groupText;
   "users/organization/groups": typeof users_organization_groups;
   "users/organization/helper": typeof users_organization_helper;
   "users/organization/history": typeof users_organization_history;

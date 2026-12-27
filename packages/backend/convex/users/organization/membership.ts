@@ -10,6 +10,13 @@ export async function groupName(ctx: QueryCtx, { groupId, group = "" }: Membersh
 	return groupId ? ((await ctx.db.get(groupId))?.name ?? "") : group;
 }
 
+export function offeredGroup(
+	ctx: QueryCtx,
+	{ reviewedGroupId, reviewedGroup }: Doc<"admissionApplications">,
+) {
+	return groupName(ctx, { groupId: reviewedGroupId, group: reviewedGroup });
+}
+
 export async function chooseGroup(
 	ctx: QueryCtx,
 	name: string,
