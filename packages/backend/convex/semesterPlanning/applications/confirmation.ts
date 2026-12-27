@@ -12,7 +12,12 @@ import { osloToday } from "@workspace/shared/time";
 import { ConvexError, type Infer, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { resolveBilling } from "../../companies/billingAddresses";
+import {
+	linkBilling,
+	requireBillingAddress,
+	resolveBilling,
+	resolvedBilling,
+} from "../../companies/billingAddresses";
 import { purge, withDeleted } from "../../deletions/database";
 import {
 	type DatabaseReader,
@@ -36,7 +41,7 @@ import { logApplicationActivity } from "../applicationLifecycle";
 import { CONSENT_VERSION, FORM_VERSION } from "../rules";
 import { applicationForm, brregSnapshotAtSubmission, venue, wantsToUseEscape } from "../schema";
 import { acceptsApplications, listSemesterDates } from "../semesters/helper";
-import { findCompanyProfile, parseBilling } from "./helper";
+import { findCompanyProfile } from "./helper";
 
 export function parseApplicationForm(form: unknown): ApplicationForm {
 	return parseOrThrow(applicationFormSchema, form, "Søknaden er ugyldig.");
@@ -134,13 +139,16 @@ export const savePending = internalMutation({
 		const capIssue = studentCapIssue(product, parsed.maxStudents);
 		if (capIssue) throw new ConvexError(capIssue);
 
-		const company = await findCompanyProfile(ctx, parsed);
+		const { addressId } = form.billing;
+		if (addressId) {
+			await requireBillingAddress(ctx, (await findCompanyProfile(ctx, parsed))?._id, addressId);
+		}
 		const answers = {
 			semesterId,
 			form: {
 				...parsed,
 				productId: product._id,
-				billing: await parseBilling(ctx, company?._id, parsed.billing),
+				billing: { ...parsed.billing, addressId },
 			},
 			registry,
 			submittedAt: now,
@@ -223,11 +231,7 @@ const receipt = v.object({
 	availableDates: v.array(v.string()),
 	venue,
 	wantsToUseEscape,
-	billing: v.object({
-		address: v.optional(v.string()),
-		email: v.optional(v.string()),
-		reference: v.optional(v.string()),
-	}),
+	billing: resolvedBilling,
 	applicationDeadline: v.optional(v.string()),
 	late: v.boolean(),
 });
@@ -313,7 +317,7 @@ async function receiveApplication(
 		submissionId: pending.submissionId,
 		formVersion: FORM_VERSION,
 		registry: pending.registry,
-		billing,
+		billing: await linkBilling(ctx, company?._id, billing, billing.addressId),
 		consent: { version: CONSENT_VERSION, consentedAt: now },
 		submittedAt: pending.submittedAt,
 		productPriceOre: pending.productPriceOre,

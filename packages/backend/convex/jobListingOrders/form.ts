@@ -25,7 +25,6 @@ export const companyCard = query({
 			orgNumber: v.number(),
 			description: v.string(),
 			logoUrl: v.union(v.string(), v.null()),
-			hasBilling: v.boolean(),
 		}),
 	),
 	handler: async (ctx, { companyId }) => {
@@ -37,7 +36,6 @@ export const companyCard = query({
 			orgNumber: company.orgNumber,
 			description: company.description,
 			logoUrl: await findCompanyLogoUrl(ctx, company._id),
-			hasBilling: company.billing !== undefined,
 		};
 	},
 });

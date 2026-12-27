@@ -3,6 +3,7 @@ import {
 	activityFor,
 	applicationById,
 	asUser,
+	BILLING_ADDRESS,
 	DAY_IN_MS,
 	getProductId,
 	grantRole,
@@ -790,7 +791,7 @@ describe("updateDetails", () => {
 				contact: { name: "Ola Nordmann", email: "ola@fjordkode.no", phone: "+47 987 65 432" },
 				productId,
 				maxStudents: 120,
-				billing: { email: "faktura@fjordkode.no", ehfInvoice: true },
+				billing: { ...BILLING_ADDRESS, ehfInvoice: true },
 			},
 		});
 
@@ -800,8 +801,9 @@ describe("updateDetails", () => {
 			minStudents: 25,
 			maxStudents: 120,
 			description: "Presentasjon og kodeoppgave.",
-			billing: { email: "faktura@fjordkode.no", ehfInvoice: true },
+			billing: { addressId: expect.any(String), ehfInvoice: true },
 		});
+		expect(await t.run((ctx) => ctx.db.query("billingAddresses").collect())).toHaveLength(1);
 		expect((await activityFor(t, applicationId)).map((entry) => entry.type)).toContain(
 			"details_changed",
 		);
@@ -844,7 +846,7 @@ describe("updateDetails", () => {
 					details: { billing: { ehfInvoice: false } },
 				}),
 			),
-		).toBe("Fyll inn fakturainformasjon.");
+		).toBe("Skriv fakturaadressen.");
 		expect((await applicationById(t, applicationId)).maxStudents).toBe(40);
 	});
 

@@ -1,9 +1,6 @@
 import { useStore } from "@tanstack/react-form";
-import { api } from "@workspace/backend/convex/api";
-import type { Id } from "@workspace/backend/convex/dataModel";
 import { MIDGARD_URL } from "@workspace/shared/constants";
-import { useQuery } from "convex/react";
-import { BillingAddressPicker } from "@/components/billing-address-picker";
+import { BillingAddressPicker, useSavedBilling } from "@/components/billing-address-picker";
 import { CheckboxLine, linkClass } from "@/components/form-controls";
 import { fieldErrorText, questionIds } from "@/components/input-cards/question-block";
 import { questionNumber, TEXT_LIMITS } from "@/lib/company-application";
@@ -23,10 +20,7 @@ export function BillingQuestions({
 	termsUrl,
 }: Readonly<{ form: ApplicationFormApi; termsUrl?: string }>) {
 	const companyId = useStore(form.store, ({ values }) => values.company?.companyId);
-	const saved = useQuery(
-		api.companies.billingAddresses.listMasked,
-		companyId ? { companyId: companyId as Id<"companies"> } : "skip",
-	);
+	const saved = useSavedBilling(companyId);
 	return (
 		<>
 			<FormSection>{COPY.sections.billing}</FormSection>

@@ -1,7 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
 	asUser,
-	getProductId,
 	grantRole,
 	insertApplication,
 	insertSemester,
@@ -45,7 +44,13 @@ async function billingSetup() {
 			const { _id, _creationTime, ...fields } = company;
 			return await ctx.db.insert("companies", { ...fields, orgNumber: 987654321 });
 		});
-	const apply = async (billing: Doc<"companyApplications">["billing"]) => {
+	type Billing = Doc<"companyApplications">["billing"];
+	const typed = async ({ address, email, ...rest }: Billing): Promise<Billing> => {
+		if (!address || !email) return rest;
+		const addressId = await t.run((ctx) => ctx.db.insert("billingAddresses", { address, email }));
+		return { ...rest, addressId };
+	};
+	const apply = async (billing: Billing) => {
 		const existing = await t.run((ctx) => ctx.db.query("semesters").first());
 		const semesterId =
 			existing?._id ?? (await insertSemester(t, { defaultEventStartTime: "16:15" }));
@@ -56,7 +61,7 @@ async function billingSetup() {
 			companyId,
 			status: "confirmed",
 			assignedDate: DATE,
-			billing,
+			billing: await typed(billing),
 		});
 	};
 	const billingOf = (applicationId: Id<"companyApplications">) =>
@@ -116,18 +121,6 @@ describe("billing of an event", () => {
 		expect(await invoiceOf(second)).toEqual({ ...BERGEN, reference: "Ola" });
 	});
 
-	it("keeps an older free text as it is", async () => {
-		const { apply, createEvent, list, invoiceOf } = await billingSetup();
-		const applicationId = await apply({ email: OSLO.email, details: "Merk PO-1" });
-		await createEvent(applicationId);
-		expect(await list()).toEqual([]);
-		expect(await invoiceOf(applicationId)).toEqual({
-			address: "Merk PO-1",
-			email: OSLO.email,
-			reference: undefined,
-		});
-	});
-
 	it("follows a corrected address, and keeps a deleted one", async () => {
 		const { admin, companyId, add, apply, createEvent, invoiceOf } = await billingSetup();
 		const addressId = await add(OSLO);
@@ -171,7 +164,8 @@ describe("choosing an address", () => {
 		const foreign = await t.run((ctx) =>
 			ctx.db.insert("billingAddresses", { companyId, ...BERGEN }),
 		);
-		const applicationId = await apply({ email: OSLO.email });
+		const applicationId = await apply(OSLO);
+		const before = await billingOf(applicationId);
 		for (const addressId of [deleted, foreign]) {
 			expect(
 				await refusalMessageFrom(
@@ -182,12 +176,15 @@ describe("choosing an address", () => {
 				),
 			).toBe("Fakturaadressen finnes ikke lenger. Velg en annen.");
 		}
-		expect(await billingOf(applicationId)).toEqual({ email: OSLO.email });
+		expect(await billingOf(applicationId)).toEqual(before);
 	});
 
 	it("shows everyone the addresses with a hidden email name", async () => {
 		const { t, companyId, add, otherCompany } = await billingSetup();
 		await add(OSLO);
+		await t.run((ctx) =>
+			ctx.db.insert("billingAddresses", { companyId, address: "Merk PO-1", email: "" }),
+		);
 		expect(await t.query(billingAddresses.listMasked, { companyId })).toEqual([
 			{ _id: expect.any(String), address: OSLO.address, email: "f•••@fjordkode.no" },
 		]);
@@ -243,7 +240,6 @@ describe("save and remove", () => {
 			).rejects.toThrow();
 			await expect(reader.mutation(billingAddresses.remove, { addressId })).rejects.toThrow();
 		}
-		await expect(admin.mutation(billingAddresses.copyAll, {})).rejects.toThrow();
 		await admin.mutation(billingAddresses.remove, { addressId });
 		expect(await internal.query(billingAddresses.list, { companyId })).toEqual([]);
 	});
@@ -263,41 +259,5 @@ describe("save and remove", () => {
 		expect(await list()).toEqual([BERGEN]);
 		await admin.mutation(undo, { deletionId: removal.deletionId });
 		expect(await list()).toEqual([OSLO, BERGEN]);
-	});
-});
-
-describe("copyAll", () => {
-	beforeEach(() => vi.useFakeTimers());
-	afterEach(() => vi.useRealTimers());
-
-	it("collects the company's billing and published orders once", async () => {
-		const { t, companyId, admin, list } = await billingSetup();
-		const productId = await getProductId(t, "jobListing");
-		await t.run(async (ctx) => {
-			await ctx.db.patch(companyId, { billing: { ...OSLO, reference: "Kari" } });
-			const order = (status: Doc<"jobListingOrders">["status"], billing?: typeof OSLO) =>
-				ctx.db.insert("jobListingOrders", {
-					reference: "1",
-					submissionId: "1",
-					status,
-					companyId,
-					productId,
-					productName: "Annonse",
-					startup: false,
-					quantity: 1,
-					priceOre: 100,
-					contact: { name: "Kari", email: OSLO.email },
-					...(billing ? { billing: { ...billing, reference: "Ola" } } : {}),
-				});
-			await order("published", BERGEN);
-			await order("published", OSLO);
-			await order("published");
-			await order("rejected", { address: "Avslått 1", email: "nei@example.test" });
-		});
-		for (let run = 0; run < 2; run++) {
-			await admin.mutation(billingAddresses.copyAll, {});
-			await t.finishAllScheduledFunctions(vi.runAllTimers, 1000);
-			expect(await list()).toEqual([OSLO, BERGEN]);
-		}
 	});
 });

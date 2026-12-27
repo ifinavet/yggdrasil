@@ -1,6 +1,27 @@
-import { orderBillingSchema } from "../job-listing-orders";
+import { z } from "zod";
+import { email, text } from "../validation";
 
-export const billingAddressSchema = orderBillingSchema.omit({ reference: true });
+export const billingAddressSchema = z.object({
+	address: text(300, "Skriv fakturaadressen."),
+	email: email("Skriv en gyldig fakturaepost."),
+});
+
+export const billingAddressChoice = {
+	addressId: z.string().optional(),
+	address: z.string().optional(),
+	email: z.string().optional(),
+};
+
+export function requireBillingAddress(
+	{ addressId, address = "", email = "" }: z.infer<z.ZodObject<typeof billingAddressChoice>>,
+	ctx: z.RefinementCtx,
+) {
+	if (addressId) return;
+	const typed = billingAddressSchema.safeParse({ address, email });
+	for (const { path, message } of typed.error?.issues ?? []) {
+		ctx.addIssue({ code: "custom", path, message });
+	}
+}
 
 export type SavedBillingAddress = Readonly<{ _id: string; address: string; email: string }>;
 

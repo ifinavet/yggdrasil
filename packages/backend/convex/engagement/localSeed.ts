@@ -346,7 +346,12 @@ async function insertOpenSemesterInvoices(ctx: MutationCtx, now: number) {
 				wantsToUseEscape: "unsure",
 				foodAndDrinks: true,
 				foodPurchasedBy: "company",
-				billing: { email: "faktura@example.test", details: "Lokale testdata" },
+				billing: {
+					addressId: await ctx.db.insert("billingAddresses", {
+						address: "Testveien 1, 0155 Oslo",
+						email: "faktura@example.test",
+					}),
+				},
 				targetDegrees: [],
 				targetStudyPrograms: [],
 				consent: { version: CONSENT_VERSION, consentedAt: now },
@@ -448,7 +453,12 @@ export const insertNextSemesterPlan = internalMutation({
 				wantsToUseEscape: "unsure",
 				foodAndDrinks: true,
 				foodPurchasedBy: "company",
-				billing: { email: "faktura@example.test", details: "Lokale testdata" },
+				billing: {
+					addressId: await ctx.db.insert("billingAddresses", {
+						address: "Testveien 1, 0155 Oslo",
+						email: "faktura@example.test",
+					}),
+				},
 				targetDegrees: [],
 				targetStudyPrograms: [],
 				consent: { version: CONSENT_VERSION, consentedAt: now },

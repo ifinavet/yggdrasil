@@ -1,16 +1,15 @@
 import { billingAddressSchema, maskEmail } from "@workspace/shared/companies/billing-address";
-import { ConvexError, v } from "convex/values";
-import { internal } from "../_generated/api";
+import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import { adminRoles, internalRoles, requireRole, superAdminRoles } from "../auth/accessRights";
-import { hideDeletedFromWriter, withDeleted } from "../deletions/database";
+import { adminRoles, internalRoles, requireRole } from "../auth/accessRights";
+import { purge, withDeleted } from "../deletions/database";
 import { deletionReceipt, softDelete } from "../deletions/softDelete";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
 import { parseOrThrow } from "../lib/validators";
-import { migrations } from "../migrations";
+import type { billingFields } from "./schema";
 
 type Address = Pick<Doc<"billingAddresses">, "address" | "email">;
-type Billing = Doc<"companyApplications">["billing"];
+type Billing = Infer<typeof billingFields>;
 
 const addressRow = v.object({
 	_id: v.id("billingAddresses"),
@@ -28,7 +27,7 @@ export function billingAddressesOf(ctx: QueryCtx, companyId: Id<"companies">) {
 		.collect();
 }
 
-async function findOrInsertAddress(
+export async function findOrInsertAddress(
 	ctx: MutationCtx,
 	companyId: Id<"companies">,
 	{ address, email }: Address,
@@ -45,28 +44,6 @@ async function findOrInsertAddress(
 	);
 }
 
-export async function linkBilling(
-	ctx: MutationCtx,
-	companyId: Id<"companies">,
-	billing: Billing,
-): Promise<Billing> {
-	const { address, email, ...rest } = billing;
-	if (rest.addressId || !address || !email) return billing;
-	return { ...rest, addressId: await findOrInsertAddress(ctx, companyId, { address, email }) };
-}
-
-export async function resolveBilling(
-	ctx: QueryCtx,
-	{ addressId, address, email, reference, details }: Billing,
-) {
-	const saved = addressId ? await withDeleted(ctx).get(addressId) : null;
-	return {
-		address: saved?.address ?? address ?? details,
-		email: saved?.email ?? email,
-		reference,
-	};
-}
-
 export async function requireBillingAddress(
 	ctx: QueryCtx,
 	companyId: Id<"companies"> | undefined,
@@ -74,10 +51,68 @@ export async function requireBillingAddress(
 ): Promise<Id<"billingAddresses">> {
 	const id = ctx.db.normalizeId("billingAddresses", addressId);
 	const saved = id ? await ctx.db.get(id) : null;
-	if (!saved || saved.companyId !== companyId) {
+	if (!companyId || saved?.companyId !== companyId) {
 		throw new ConvexError("Fakturaadressen finnes ikke lenger. Velg en annen.");
 	}
 	return saved._id;
+}
+
+export async function linkBilling(
+	ctx: MutationCtx,
+	companyId: Id<"companies"> | undefined,
+	{
+		addressId,
+		address = "",
+		email = "",
+		reference,
+		ehfInvoice,
+	}: Omit<Billing, "addressId"> & { addressId?: string },
+	linked?: Id<"billingAddresses">,
+): Promise<Billing> {
+	if (addressId && addressId === linked) return { addressId: linked, reference, ehfInvoice };
+	return {
+		addressId: addressId
+			? await requireBillingAddress(ctx, companyId, addressId)
+			: await ctx.db.insert("billingAddresses", { address: address.trim(), email }),
+		reference,
+		ehfInvoice,
+	};
+}
+
+export async function dropUnclaimed(
+	ctx: MutationCtx,
+	addressId: Id<"billingAddresses"> | undefined,
+): Promise<Address | null> {
+	const saved = addressId ? await ctx.db.get(addressId) : null;
+	if (!saved || saved.companyId) return null;
+	await purge(ctx, saved._id);
+	return saved;
+}
+
+export async function claimBilling(
+	ctx: MutationCtx,
+	companyId: Id<"companies">,
+	billing: Billing,
+): Promise<Billing> {
+	const unclaimed = await dropUnclaimed(ctx, billing.addressId);
+	if (!unclaimed) return billing;
+	return { ...billing, addressId: await findOrInsertAddress(ctx, companyId, unclaimed) };
+}
+
+export const resolvedBilling = v.object({
+	address: v.optional(v.string()),
+	email: v.optional(v.string()),
+	reference: v.optional(v.string()),
+});
+
+export async function resolveBilling(ctx: QueryCtx, billing: Billing | undefined) {
+	const { addressId, address, details, email, reference } = billing ?? {};
+	const saved = addressId ? await withDeleted(ctx).get(addressId) : null;
+	return {
+		address: saved?.address ?? address ?? details,
+		email: saved?.email ?? email,
+		reference,
+	};
 }
 
 export const list = query({
@@ -97,11 +132,9 @@ export const listMasked = query({
 	args: { companyId: v.id("companies") },
 	returns: v.array(addressRow),
 	handler: async (ctx, { companyId }) =>
-		(await billingAddressesOf(ctx, companyId)).map(({ _id, address, email }) => ({
-			_id,
-			address,
-			email: maskEmail(email),
-		})),
+		(await billingAddressesOf(ctx, companyId))
+			.filter(({ address, email }) => address && email)
+			.map(({ _id, address, email }) => ({ _id, address, email: maskEmail(email) })),
 });
 
 export const save = mutation({
@@ -142,34 +175,5 @@ export const remove = mutation({
 			actor: user._id,
 			rows: { billingAddresses: [address] },
 		});
-	},
-});
-
-export const copyBilling = migrations.define({
-	table: "companies",
-	batchSize: 10,
-	migrateOne: async (ctx, { _id, billing, deletedAt }) => {
-		if (deletedAt !== undefined) return;
-		const visible = { ...ctx, db: hideDeletedFromWriter(ctx.db) };
-		const orders = await visible.db
-			.query("jobListingOrders")
-			.withIndex("by_companyId", (q) => q.eq("companyId", _id))
-			.collect();
-		const used = orders
-			.filter(({ status }) => status === "published")
-			.map((order) => order.billing);
-		for (const known of [billing, ...used]) {
-			if (known) await findOrInsertAddress(visible, _id, known);
-		}
-	},
-});
-
-export const copyAll = mutation({
-	args: {},
-	returns: v.null(),
-	handler: async (ctx) => {
-		await requireRole(ctx, superAdminRoles);
-		await migrations.runOne(ctx, internal.companies.billingAddresses.copyBilling);
-		return null;
 	},
 });

@@ -36,6 +36,7 @@ async function resolveJobListingInvoice(
 	const company = await ctx.db.get(order.companyId);
 	if (!company) return { kind: "fail", error: "Fant ikke bedriften til bestillingen." };
 	const product = await ctx.db.get(order.productId);
+	const billing = await resolveBilling(ctx, order.billing);
 	return {
 		kind: "ready",
 		serviceAt: invoice.serviceAt,
@@ -43,12 +44,12 @@ async function resolveJobListingInvoice(
 			customer: {
 				name: company.registryName ?? company.name,
 				organizationNumber: String(company.orgNumber),
-				email: order.billing?.email ?? company.billing?.email,
-				billingDetails: order.billing?.address ?? company.billing?.address,
+				email: billing.email,
+				billingDetails: billing.address,
 				ehfInvoice: order.ehfInvoice,
 			},
 			invoiceText: `${order.productName}, bestilling ${order.reference}`,
-			yourReference: order.billing?.reference || company.billing?.reference,
+			yourReference: billing.reference,
 			comment: order.note?.trim() || undefined,
 			line: {
 				description: `${order.productName} (${order.quantity} stk.)`,

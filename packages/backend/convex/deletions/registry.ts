@@ -41,7 +41,7 @@ async function requireFreeOrgNumber(ctx: MutationCtx, deletion: Deletion) {
 function requireCompanyOf(table: "billingAddresses" | "companyContacts", label: string) {
 	return async (ctx: MutationCtx, deletion: Deletion) => {
 		const { companyId } = await requireDeletedRow(ctx, deletion, table);
-		if (!(await ctx.db.get(companyId))) {
+		if (!companyId || !(await ctx.db.get(companyId))) {
 			throw new ConvexError(`Bedriften til ${label} er slettet. Gjenopprett den først.`);
 		}
 	};

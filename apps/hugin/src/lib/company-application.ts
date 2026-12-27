@@ -1,3 +1,4 @@
+import { billingAddressSchema } from "@workspace/shared/companies/billing-address";
 import { orderBillingSchema } from "@workspace/shared/job-listing-orders";
 import {
 	applicationFormSchema,
@@ -163,7 +164,7 @@ const { shape } = applicationFormSchema;
 export const TEXT_LIMITS = {
 	description: requireMaxLength(shape.description),
 	datePreferences: requireMaxLength(shape.datePreferences.unwrap()),
-	billingAddress: requireMaxLength(orderBillingSchema.shape.address),
+	billingAddress: requireMaxLength(billingAddressSchema.shape.address),
 	additionalInfo: requireMaxLength(shape.additionalInfo.unwrap()),
 };
 
@@ -213,10 +214,7 @@ export function draftErrors(
 		errors.productId ??= MISSING_PRODUCT;
 	const studentIssue = studentCountIssue(draft, products ?? []);
 	if (studentIssue) errors.students = studentIssue;
-	const billingSchema = draft.billing.addressId
-		? orderBillingSchema.pick({ reference: true })
-		: orderBillingSchema;
-	const billing = billingSchema.safeParse(toSubmission(draft).billing);
+	const billing = orderBillingSchema.safeParse(toSubmission(draft).billing);
 	if (!billing.success) errors.billing = billing.error.issues[0]?.message;
 
 	return errors;

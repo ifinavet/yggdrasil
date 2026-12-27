@@ -1,10 +1,8 @@
-import type { ApplicationForm } from "@workspace/shared/semester/application";
 import { MAX_HELPERS } from "@workspace/shared/semester/limits";
 import { toCompanyProfileOrgNumber } from "@workspace/shared/semester/org-number";
 import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { internalRoles, userHasRole } from "../../auth/accessRights";
-import { requireBillingAddress } from "../../companies/billingAddresses";
 import { companyByOrgNumber } from "../../companies/helper";
 import type { MutationCtx, QueryCtx } from "../../functions";
 import { fullName } from "../../users/names";
@@ -197,23 +195,6 @@ export async function findCompanyProfile(
 	return companyId
 		? await ctx.db.get(companyId)
 		: await companyByOrgNumber(ctx, toCompanyProfileOrgNumber(orgNumber));
-}
-
-export async function parseBilling(
-	ctx: QueryCtx,
-	companyId: Id<"companies"> | undefined,
-	billing: ApplicationForm["billing"],
-	linked?: Id<"billingAddresses">,
-): Promise<Doc<"companyApplications">["billing"]> {
-	const { addressId, ...typed } = billing;
-	if (!addressId) return typed;
-	const { reference, ehfInvoice } = typed;
-	return {
-		reference,
-		ehfInvoice,
-		addressId:
-			addressId === linked ? linked : await requireBillingAddress(ctx, companyId, addressId),
-	};
 }
 
 export async function requireValidHelpers(

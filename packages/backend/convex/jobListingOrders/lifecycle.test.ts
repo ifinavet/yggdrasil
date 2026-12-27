@@ -80,34 +80,38 @@ describe("order lifecycle regressions", () => {
 		expect((await f.t.run((ctx) => ctx.db.get(result.orderId)))?.priceOre).toBe(0);
 	});
 
-	it("rejecting a billing update restores approved billing in the invoice preview", async () => {
-		const f = await fixture(osloToday(Date.now() + 86400000 * 30));
-		const oldBilling = { address: "Old address", email: "old@example.com", reference: "Old" };
-		await f.t.run((ctx) => ctx.db.patch(f.companyId, { billing: oldBilling }));
+	it("bills the address of the order and adds it to the company", async () => {
+		const f = await fixture();
+		const { billingAddresses } = api.companies;
+		const { reference, ...address } = f.form.billing;
+		const old = { address: "Old address", email: "old@example.com" };
+		await f.admin.mutation(billingAddresses.save, { companyId: f.companyId, ...old });
 		const inserted = await f.t.mutation(internal.jobListingOrders.orders.insertOrder, {
 			form: f.form,
 			submissionId: "review-billing",
 			token: "review-billing-token",
 		});
 		await f.t.mutation(api.jobListingOrders.orders.confirm, { token: "review-billing-token" });
-		const request = await f.t.run((ctx) => ctx.db.query("companyUpdateRequests").first());
-		if (!request) throw new Error("Missing request");
-		await f.admin.mutation(api.jobListingOrders.admin.decideUpdate, {
-			requestId: request._id,
-			approve: false,
-		});
+		const list = async () =>
+			(await f.admin.query(billingAddresses.list, { companyId: f.companyId })).map(
+				({ _id, ...saved }) => saved,
+			);
+		expect(await list()).toEqual([old]);
 		await f.admin.mutation(api.jobListingOrders.admin.approve, { orderId: inserted.orderId });
+		expect(await list()).toEqual([old, address]);
 		const order = await f.admin.query(api.jobListingOrders.admin.getOrder, {
 			orderId: inserted.orderId,
 		});
-		expect(order?.billing).toEqual(oldBilling);
-		expect(order?.company?.billing).toEqual(oldBilling);
+		expect(order?.billing).toEqual({ ...address, reference });
 		const invoice = await f.t.run((ctx) => ctx.db.query("invoices").first());
 		if (!invoice) throw new Error("Missing invoice");
 		const detail = await f.admin.query(api.invoicing.admin.get, { invoiceId: invoice._id });
 		expect(detail?.preview).toMatchObject({
 			kind: "ready",
-			details: { customer: { email: oldBilling.email } },
+			details: {
+				customer: { email: address.email, billingDetails: address.address },
+				yourReference: reference,
+			},
 		});
 	});
 

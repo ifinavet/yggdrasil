@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { billingAddressChoice, requireBillingAddress } from "../companies/billing-address";
 import { DEGREE_TYPES } from "../constants/degrees";
 import { STUDY_PROGRAMS } from "../constants/programs";
 import { isIsoDate } from "../time";
@@ -56,14 +57,13 @@ export const applicationFormSchema = z
 		foodPurchasedBy: z.enum(FOOD_PURCHASERS, {
 			error: "Velg hvem som kjøper inn mat og drikke.",
 		}),
-		billing: z.object({
-			addressId: z.string().optional(),
-			address: optionalText(300, "Fakturaadressen kan ha høyst 300 tegn."),
-			email: email("Skriv en gyldig e-postadresse for faktura.").optional(),
-			reference: optionalText(100, "Referansen kan ha høyst 100 tegn."),
-			details: optionalText(500, "Fakturainformasjonen kan ha høyst 500 tegn."),
-			ehfInvoice: z.boolean().default(false),
-		}),
+		billing: z
+			.object({
+				...billingAddressChoice,
+				reference: optionalText(100, "Referansen kan ha høyst 100 tegn."),
+				ehfInvoice: z.boolean().default(false),
+			})
+			.superRefine(requireBillingAddress),
 		targetDegrees: z
 			.array(z.enum(DEGREE_TYPES, { error: "Ugyldig grad." }))
 			.max(DEGREE_TYPES.length),
@@ -74,15 +74,6 @@ export const applicationFormSchema = z
 		consent: z.literal(true, { error: "Kryss av her, så vi kan ta vare på søknaden deres." }),
 	})
 	.superRefine((form, ctx) => {
-		const { addressId, address, email: billingEmail, details } = form.billing;
-		if (!addressId && !address && !billingEmail && !details) {
-			ctx.addIssue({
-				code: "custom",
-				path: ["billing"],
-				message: "Fyll inn fakturainformasjon.",
-			});
-		}
-
 		if (form.minStudents > form.maxStudents) {
 			ctx.addIssue({
 				code: "custom",

@@ -6,7 +6,7 @@ import {
 import { MAX_INTERNAL_NOTES_LENGTH } from "@workspace/shared/semester/limits";
 import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { linkBilling } from "../../companies/billingAddresses";
+import { claimBilling, dropUnclaimed, linkBilling } from "../../companies/billingAddresses";
 import { upsertContact } from "../../companies/contacts";
 import { type DeletionReceipt, deletionReceipt, softDelete } from "../../deletions/softDelete";
 import { type MutationCtx, mutation } from "../../functions";
@@ -31,7 +31,7 @@ import { isActiveApplicationStatus } from "../rules";
 import { applicationForm, rejectionReason } from "../schema";
 import { requireSemester } from "../semesters/helper";
 import { parseApplicationForm } from "./confirmation";
-import { findCompanyProfile, parseBilling, requireApplication } from "./helper";
+import { findCompanyProfile, requireApplication } from "./helper";
 
 function refuseIfApplicationInactive(application: Doc<"companyApplications">): void {
 	if (!isActiveApplicationStatus(application.status)) {
@@ -262,8 +262,10 @@ async function editedBilling(
 	hostId?: Id<"companies">,
 ) {
 	const companyId = hostId ?? (await findCompanyProfile(ctx, application))?._id;
-	const billing = await parseBilling(ctx, companyId, input, application.billing.addressId);
-	return hostId ? await linkBilling(ctx, hostId, billing) : billing;
+	const { addressId } = application.billing;
+	const billing = await linkBilling(ctx, companyId, input, addressId);
+	if (billing.addressId !== addressId) await dropUnclaimed(ctx, addressId);
+	return hostId ? await claimBilling(ctx, hostId, billing) : billing;
 }
 
 export const updateDetails = mutation({

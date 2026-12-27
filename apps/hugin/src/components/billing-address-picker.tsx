@@ -1,9 +1,19 @@
+import { api } from "@workspace/backend/convex/api";
+import type { Id } from "@workspace/backend/convex/dataModel";
 import type { SavedBillingAddress } from "@workspace/shared/companies/billing-address";
 import { RadioGroup, RadioGroupItem } from "@workspace/ui/components/radio-group";
+import { useQuery } from "convex/react";
 import { useId } from "react";
 import { billingCopy } from "@/lib/job-listing-order/copy";
 
 const NEW_ADDRESS = "new";
+
+export function useSavedBilling(companyId: string | undefined) {
+	return useQuery(
+		api.companies.billingAddresses.listMasked,
+		companyId ? { companyId: companyId as Id<"companies"> } : "skip",
+	);
+}
 
 export function BillingAddressPicker({
 	saved = [],

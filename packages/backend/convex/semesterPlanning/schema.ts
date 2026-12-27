@@ -9,6 +9,7 @@ import {
 import { SEMESTER_TERMS } from "@workspace/shared/time";
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
+import { billingFields } from "../companies/schema";
 import { softDeleteFields } from "../deletions/fields";
 import { literalUnion } from "../lib/validators";
 import { studentDegree } from "../users/students/schema";
@@ -90,15 +91,6 @@ export const applicationContact = v.object({
 	phone: v.string(),
 });
 
-export const applicationBilling = v.object({
-	addressId: v.optional(v.id("billingAddresses")),
-	address: v.optional(v.string()),
-	reference: v.optional(v.string()),
-	email: v.optional(v.string()),
-	details: v.optional(v.string()),
-	ehfInvoice: v.optional(v.boolean()),
-});
-
 export const applicationForm = v.object({
 	orgNumber: v.string(),
 	contact: applicationContact,
@@ -112,7 +104,7 @@ export const applicationForm = v.object({
 	wantsToUseEscape,
 	foodAndDrinks: v.boolean(),
 	foodPurchasedBy: foodPurchaser,
-	billing: applicationBilling,
+	billing: billingFields,
 	targetDegrees: v.array(studentDegree),
 	targetStudyPrograms: v.array(v.string()),
 	additionalInfo: v.optional(v.string()),
@@ -184,7 +176,7 @@ export const semesterPlanningSchema = {
 		wantsToUseEscape: wantsToUseEscape,
 		foodAndDrinks: v.boolean(),
 		foodPurchasedBy: foodPurchaser,
-		billing: applicationBilling,
+		billing: billingFields,
 		targetDegrees: v.array(studentDegree),
 		targetStudyPrograms: v.array(v.string()),
 		additionalInfo: v.optional(v.string()),
