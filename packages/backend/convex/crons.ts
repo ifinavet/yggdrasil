@@ -95,6 +95,13 @@ crons.cron(
 );
 
 crons.cron(
+	"Vacate board positions whose term has ended",
+	"0 4 * * *",
+	internal.users.organization.mutations.vacateEndedTerms,
+	{},
+);
+
+crons.cron(
 	"Erase former members after the retention period",
 	"45 3 * * *",
 	internal.users.organization.former.purgeExpired,

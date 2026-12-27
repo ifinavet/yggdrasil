@@ -32,6 +32,7 @@ export const organizationSchema = {
 		group: v.string(),
 		positionEmail: v.optional(v.string()),
 		rank: v.optional(v.number()),
+		termEndsOn: v.optional(v.string()),
 		semesterPlanAccess: v.optional(v.boolean()),
 		...contactFields,
 		...softDeleteFields,
@@ -39,6 +40,7 @@ export const organizationSchema = {
 		.index("by_position", ["position"])
 		.index("by_userId", ["userId"])
 		.index("by_group", ["group"])
+		.index("by_termEndsOn", ["termEndsOn"])
 		.index("by_deletedAt", ["deletedAt"]),
 
 	internalGroups: defineTable({

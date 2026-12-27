@@ -11,6 +11,7 @@ const member = (fullName: string, fields: Partial<ActiveMember> = {}): ActiveMem
 	group: "Web",
 	positionEmail: undefined,
 	rank: undefined,
+	termEndsOn: undefined,
 	contact: {},
 	fullName,
 	email: "navn@ifinavet.no",

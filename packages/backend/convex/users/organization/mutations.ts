@@ -1,3 +1,5 @@
+import { boardTermEnd, termEndSchema } from "@workspace/shared/organization/term";
+import { osloToday } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "../../_generated/dataModel";
 import {
@@ -5,22 +7,32 @@ import {
 	adminRoles,
 	assignAccessRole,
 	findRevocableAccessRight,
+	isLastSuperAdmin,
 	requireRightToManageRole,
 	requireRole,
 	superAdminRoles,
 } from "../../auth/accessRights";
 import { deletionReceipt, softDelete } from "../../deletions/softDelete";
-import { type MutationCtx, mutation } from "../../functions";
+import { internalMutation, type MutationCtx, mutation } from "../../functions";
+import { parseOrThrow } from "../../lib/validators";
 import { requireBoardGroupAccess } from "../../semesterPlanning/access";
 import { internalForUser } from "./helper";
 
-async function stepDown(ctx: MutationCtx, caller: Doc<"users">, member: Doc<"internals">) {
+const MAX_ENDED_TERMS = 200;
+const UNRANKED = Number.MAX_SAFE_INTEGER;
+
+async function vacate(ctx: MutationCtx, member: Doc<"internals">) {
 	await ctx.db.patch(member._id, {
 		group: "",
 		positionEmail: "",
 		position: "Intern",
 		rank: undefined,
+		termEndsOn: undefined,
 	});
+}
+
+async function stepDown(ctx: MutationCtx, caller: Doc<"users">, member: Doc<"internals">) {
+	await vacate(ctx, member);
 	if (member.userId !== caller._id) await assignAccessRole(ctx, member.userId, "internal");
 }
 
@@ -44,8 +56,9 @@ export const upsertBoardMember = mutation({
 		group: v.string(),
 		positionEmail: v.optional(v.string()),
 		role: accessRoles,
+		termEndsOn: v.optional(v.string()),
 	},
-	handler: async (ctx, { id, userId, position, group, positionEmail, role }) => {
+	handler: async (ctx, { id, userId, position, group, positionEmail, role, termEndsOn }) => {
 		const caller = await requireRole(ctx, superAdminRoles);
 
 		const currentBoardMember = await ctx.db.get(id);
@@ -53,11 +66,20 @@ export const upsertBoardMember = mutation({
 
 		await assignAccessRole(ctx, userId, role);
 
+		const keepsPosition =
+			currentBoardMember.userId === userId && currentBoardMember.position !== "Intern";
+		const term =
+			termEndsOn === undefined && keepsPosition
+				? currentBoardMember.termEndsOn
+				: parseOrThrow(termEndSchema, termEndsOn ?? boardTermEnd(Date.now()), "Ugyldig dato.") ||
+					undefined;
+
 		if (currentBoardMember.userId === userId) {
 			await ctx.db.patch(id, {
 				position,
 				group,
 				positionEmail,
+				termEndsOn: term,
 			});
 		} else {
 			await stepDown(ctx, caller, currentBoardMember);
@@ -71,8 +93,29 @@ export const upsertBoardMember = mutation({
 				positionEmail,
 				position,
 				rank: currentBoardMember.rank,
+				termEndsOn: term,
 			});
 		}
+	},
+});
+
+export const vacateEndedTerms = internalMutation({
+	args: {},
+	returns: v.null(),
+	handler: async (ctx) => {
+		const ended = await ctx.db
+			.query("internals")
+			.withIndex("by_termEndsOn", (q) =>
+				q.gt("termEndsOn", "").lte("termEndsOn", osloToday(Date.now())),
+			)
+			.take(MAX_ENDED_TERMS);
+		const leaderLast = ended.sort((a, b) => (b.rank ?? UNRANKED) - (a.rank ?? UNRANKED));
+		for (const member of leaderLast) {
+			await vacate(ctx, member);
+			if (!(await isLastSuperAdmin(ctx, member.userId)))
+				await assignAccessRole(ctx, member.userId, "internal");
+		}
+		return null;
 	},
 });
 

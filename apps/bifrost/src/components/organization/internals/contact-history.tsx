@@ -1,12 +1,8 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import {
-	type ContactField,
-	formatBirthDate,
-	formatPhone,
-} from "@workspace/shared/organization/contact";
-import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
+import { type ContactField, formatPhone } from "@workspace/shared/organization/contact";
+import { DATE_PATTERNS, formatIsoDate, formatOsloDate } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Button } from "@workspace/ui/components/button";
@@ -22,7 +18,7 @@ type HistoryProps = Readonly<{ memberId: Member["_id"] }>;
 function formatContact(field: ContactField, value: string | undefined) {
 	if (!value) return "Mangler";
 	if (field === "phone") return formatPhone(value);
-	return field === "birthDate" ? formatBirthDate(value) : value;
+	return field === "birthDate" ? formatIsoDate(value) : value;
 }
 
 export function ContactHistory({ memberId }: HistoryProps) {

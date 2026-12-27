@@ -3,6 +3,7 @@
 import { useForm, useStore } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import { ACCESS_RIGHTS } from "@workspace/shared/constants";
+import { boardTermEnd } from "@workspace/shared/organization/term";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field";
 import {
@@ -24,7 +25,7 @@ import { EntryForm } from "../entry-form";
 import { groupNames, isBoardMember, type Member } from "../internals/members";
 import { TextField } from "../internals/text-field";
 
-const EMPTY: BoardMemberFormValues = {
+const EMPTY: Omit<BoardMemberFormValues, "termEndsOn"> = {
 	userId: "",
 	position: "",
 	group: "",
@@ -44,7 +45,7 @@ export function AddBoardMember({
 	const boardUserIds = new Set<string>(active.filter(isBoardMember).map(({ userId }) => userId));
 
 	const form = useForm({
-		defaultValues: EMPTY,
+		defaultValues: { ...EMPTY, termEndsOn: boardTermEnd(Date.now()) },
 		validators: { onSubmit: boardMemberSchema },
 		onSubmit: async ({ value }) => {
 			const member = active.find(({ userId }) => userId === value.userId);
@@ -117,6 +118,9 @@ export function AddBoardMember({
 							placeholder="f.eks. leder@ifinavet.no"
 						/>
 					)}
+				</form.Field>
+				<form.Field name="termEndsOn">
+					{(field) => <TextField field={field} label="Verv til" type="date" />}
 				</form.Field>
 				<form.Field name="role">
 					{(field) => (
