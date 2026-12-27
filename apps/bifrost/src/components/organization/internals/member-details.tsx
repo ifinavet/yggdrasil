@@ -2,11 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import { ACCESS_RIGHTS } from "@workspace/shared/constants";
-import {
-	type ContactField,
-	contactSchemas,
-	formatPhone,
-} from "@workspace/shared/organization/contact";
+import { type ContactField, formatPhone } from "@workspace/shared/organization/contact";
 import { formatIsoDate } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
@@ -29,20 +25,15 @@ import {
 	type ActiveMember,
 	BOARD_SECTION,
 	boardMemberFields,
+	CONTACT_INPUTS,
 	CONTACT_LABELS,
+	contactIssue,
 	isBoardMember,
 	type Member,
 } from "./members";
 import { PositionActions } from "./position-actions";
 
 export type Viewer = Readonly<{ isAdmin: boolean; isSuperAdmin: boolean }>;
-
-const CONTACT_INPUTS: Record<ContactField, FieldEditorProps["input"]> = {
-	phone: { type: "tel", autoComplete: "off", placeholder: "412 34 567" },
-	birthDate: { type: "date", autoComplete: "off" },
-	privateEmail: { type: "email", autoComplete: "off", placeholder: "navn@eksempel.no" },
-	cardNumber: { autoComplete: "off" },
-};
 
 function ContactRow({
 	member,
@@ -75,9 +66,7 @@ function ContactRow({
 								label={label}
 								initialValue={field === "phone" ? formatPhone(saved) : saved}
 								input={CONTACT_INPUTS[field]}
-								validate={(input) =>
-									input.trim() ? contactSchemas[field].safeParse(input).error?.issues[0] : undefined
-								}
+								validate={(input) => contactIssue(field, input)}
 								onSave={(input) => save({ memberId: member._id, field, value: input })}
 								onClose={close}
 							/>

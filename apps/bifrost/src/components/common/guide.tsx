@@ -91,6 +91,7 @@ export function createGuide<Step extends string>({ steps, storageKey, hints }: G
 					{children}
 				</PopoverAnchor>
 				<PopoverContent
+					data-guide-hint
 					aria-labelledby={textId}
 					collisionPadding={16}
 					className="w-64 border-transparent bg-primary text-sm text-primary-foreground"
