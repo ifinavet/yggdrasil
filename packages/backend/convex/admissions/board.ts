@@ -21,6 +21,7 @@ import {
 	validateSettings,
 } from "./rules";
 import { interviewerSelection } from "./schema";
+import { semesterChoice, semesterFields } from "./semester";
 
 const settings = schema
 	.doc("admissionPeriods")
@@ -120,6 +121,7 @@ export const updateSettings = mutation({
 		periodId: v.id("admissionPeriods"),
 		expectedRevision: v.number(),
 		settings,
+		semester: v.optional(semesterChoice),
 		interviewers: v.optional(v.array(interviewerSelection)),
 	},
 	handler: async (ctx, args) => {
@@ -155,6 +157,7 @@ export const updateSettings = mutation({
 		const changes = {
 			...args.settings,
 			room: next.room.trim(),
+			...(args.semester && (await semesterFields(ctx, args.semester))),
 			...(interviewers && { interviewers }),
 		};
 		if (

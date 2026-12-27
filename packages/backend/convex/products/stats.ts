@@ -2,12 +2,13 @@ import { jobListingSales, type Sale } from "@workspace/shared/products";
 import { getEventSemester } from "@workspace/shared/time";
 import type { Doc, Id } from "../_generated/dataModel";
 import { adminRoles, requireRole } from "../auth/accessRights";
+import { isSponsoredAt, type Sponsorship } from "../companies/sponsorship";
 import { type QueryCtx, query } from "../functions";
 import { getProductOrThrow } from "./helpers";
 
 export const MAX_SOLD_ITEMS = 4000;
 
-type CompanyInfo = { name: string; mainSponsor: boolean; excluded: boolean };
+type CompanyInfo = { name: string; sponsorship: Sponsorship | null; excluded: boolean };
 
 export async function companyInfo(ctx: QueryCtx, ids: Iterable<Id<"companies">>) {
 	const unique = [...new Set(ids)];
@@ -19,7 +20,7 @@ export async function companyInfo(ctx: QueryCtx, ids: Iterable<Id<"companies">>)
 				id,
 				{
 					name: company?.name ?? "Ukjent bedrift",
-					mainSponsor: company?.mainSponsor ?? false,
+					sponsorship: company ?? null,
 					excluded: company?.excludedFromRevenue ?? false,
 				},
 			];
@@ -45,7 +46,9 @@ export function eventSales(
 			companyName: company.name,
 			excluded: company.excluded,
 			quantity: 1,
-			revenueOre: company.mainSponsor ? 0 : (product.unitPriceOre ?? 0),
+			revenueOre: isSponsoredAt(company.sponsorship, event.eventStart)
+				? 0
+				: (product.unitPriceOre ?? 0),
 			guessed: event.productGuessed ?? false,
 			soldAt: event.eventStart,
 		};
@@ -77,12 +80,14 @@ export async function listingSales(
 			...split(
 				productListings.map((listing) => {
 					const company = companies.get(listing.company) as CompanyInfo;
+					const soldAt = listing.publishedAt ?? listing._creationTime;
 					return {
-						...getEventSemester(listing.publishedAt ?? listing._creationTime),
+						...getEventSemester(soldAt),
 						companyId: listing.company,
 						companyName: company.name,
 						excluded: company.excluded,
-						soldAt: listing.publishedAt ?? listing._creationTime,
+						sponsored: isSponsoredAt(company.sponsorship, soldAt),
+						soldAt,
 						guessed: listing.productGuessed ?? false,
 						listingType: listing.type,
 					};
@@ -93,10 +98,7 @@ export async function listingSales(
 					category: "job_listing",
 					volumeTiers: product.volumeTiers ?? [],
 				},
-			).map((sale) => ({
-				...sale,
-				revenueOre: companies.get(sale.companyId)?.mainSponsor ? 0 : sale.revenueOre,
-			})),
+			),
 		);
 	}
 	return sales;

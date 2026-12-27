@@ -1,14 +1,23 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import type { Doc, Id } from "@workspace/backend/convex/dataModel";
+import type { Id } from "@workspace/backend/convex/dataModel";
 import {
 	ADMISSION_PERIOD_TIMES,
 	closeCounts,
 	isPrivateDraft,
 	unansweredOffer,
 } from "@workspace/shared/admissions";
-import { formatOsloDate, osloDateTimeToEpoch } from "@workspace/shared/time";
+import { semesterName } from "@workspace/shared/semester/labels";
+import {
+	currentAndNextTerm,
+	formatOsloDate,
+	hasSemesterEnded,
+	isSameSemester,
+	osloDateTimeToEpoch,
+	osloToday,
+	type SemesterRef,
+} from "@workspace/shared/time";
 import { ActionButton } from "@workspace/ui/components/action-button";
 
 import { Checkbox } from "@workspace/ui/components/checkbox";
@@ -19,6 +28,13 @@ import { Field, FieldLabel } from "@workspace/ui/components/field";
 import { Fold } from "@workspace/ui/components/fold";
 import { useAppForm } from "@workspace/ui/components/form";
 import { SearchSelect } from "@workspace/ui/components/search-select";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@workspace/ui/components/select";
 import { Switch } from "@workspace/ui/components/switch";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation, useQuery } from "convex/react";
@@ -47,6 +63,7 @@ export function SettingsDialog({
 }>) {
 	const board = useQuery(api.users.organization.queries.getTheBoard, {});
 	const period = overview?.period;
+	const semesters = semesterChoices(overview?.semester);
 	const create = useMutation(api.admissions.mutations.createPeriod);
 	const update = useMutation(api.admissions.board.updateSettings);
 	const { error, run } = useAsyncAction();
@@ -54,7 +71,7 @@ export function SettingsDialog({
 	const [draftRevision, setDraftRevision] = useState<number>();
 	const [closeOpen, setCloseOpen] = useState(false);
 	const form = useAppForm({
-		defaultValues: formValues(board, period),
+		defaultValues: formValues(board, overview),
 		onSubmit: ({ value }) =>
 			run(
 				async () => {
@@ -71,10 +88,13 @@ export function SettingsDialog({
 							.filter(Boolean),
 					};
 					if (period) {
-						const saved = formValues(board, period);
+						const saved = formValues(board, overview);
 						await update({
 							periodId: period._id,
 							expectedRevision: period.revision,
+							...(!isSameSemester(value.semester, saved.semester) && {
+								semester: value.semester,
+							}),
 							settings: {
 								...settings,
 								...((value.applicationStart !== saved.applicationStart ||
@@ -96,6 +116,7 @@ export function SettingsDialog({
 					} else {
 						await create({
 							...settings,
+							semester: value.semester,
 							applicationStartAt: osloDateTimeToEpoch(value.applicationStart, value.opensAt),
 							applicationEndAt: osloDateTimeToEpoch(value.applicationEnd, value.closesAt),
 							interviewStartAt: osloDateTimeToEpoch(
@@ -121,8 +142,8 @@ export function SettingsDialog({
 			),
 	});
 	useEffect(() => {
-		if (open) form.reset(formValues(board, period));
-	}, [open, board, period, form]);
+		if (open) form.reset(formValues(board, overview));
+	}, [open, board, overview, form]);
 	const [, refreshCounts] = useReducer((value) => value + 1, 0);
 	const now = Date.now();
 	const counts = closeCounts(overview?.candidates ?? [], overview?.interviews ?? [], now);
@@ -214,6 +235,33 @@ export function SettingsDialog({
 							{error}
 						</p>
 					)}
+					<form.Field name="semester">
+						{(field) => (
+							<Field>
+								<FieldLabel htmlFor="admission-semester">Semester</FieldLabel>
+								<Select
+									value={semesterName(field.state.value.term, field.state.value.year)}
+									onValueChange={(name) => {
+										const semester = semesters.find(
+											({ term, year }) => semesterName(term, year) === name,
+										);
+										if (semester) field.handleChange(semester);
+									}}
+								>
+									<SelectTrigger id="admission-semester" className="w-full">
+										<SelectValue />
+									</SelectTrigger>
+									<SelectContent>
+										{semesters.map(({ term, year }) => (
+											<SelectItem key={semesterName(term, year)} value={semesterName(term, year)}>
+												{semesterName(term, year)}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+							</Field>
+						)}
+					</form.Field>
 					<form.Subscribe selector={(state) => state.values}>
 						{(values) => {
 							const firstDay = firstSelectableDays(values, new Date());
@@ -426,11 +474,23 @@ export function SettingsDialog({
 	);
 }
 
-function formValues(
-	board: { userId: Id<"users"> }[] | undefined,
-	period?: Doc<"admissionPeriods">,
-) {
+function semesterChoices(saved?: SemesterRef | null): SemesterRef[] {
+	const choices = currentAndNextTerm(osloToday(Date.now()));
+	return !saved || choices.some((choice) => isSameSemester(choice, saved))
+		? choices
+		: [{ year: saved.year, term: saved.term }, ...choices];
+}
+
+function defaultSemester(): SemesterRef {
+	const now = Date.now();
+	const [current, next] = currentAndNextTerm(osloToday(now));
+	return hasSemesterEnded(current, now) ? next : current;
+}
+
+function formValues(board: { userId: Id<"users"> }[] | undefined, overview?: Overview) {
+	const period = overview?.period;
 	return {
+		semester: overview?.semester ?? defaultSemester(),
 		applicationStart: period ? formatOsloDate(period.applicationStartAt, "yyyy-MM-dd") : "",
 		applicationEnd: period ? formatOsloDate(period.applicationEndAt, "yyyy-MM-dd") : "",
 		opensAt: period

@@ -17,6 +17,63 @@ import { OFFER_ANSWER_WINDOW_MS } from "../waitlist/offer";
 
 const queries = api.events.registrations.queries;
 
+describe("getByStudentId", () => {
+	async function viewerWith(
+		t: Awaited<ReturnType<typeof setup>>["t"],
+		role: "super-admin" | "admin" | "editor",
+		position?: string,
+	) {
+		const user = await insertUser(t, `${role}-${position}@example.com`);
+		await grantRole(t, user._id, role);
+		if (position) {
+			await t.run((ctx) => ctx.db.insert("internals", { userId: user._id, group: "", position }));
+		}
+		return asUser(t, user);
+	}
+
+	it("lists a student's events for the board, newest first", async () => {
+		const { t, companyId } = await setup();
+		const student = await insertUser(t, "student@example.com");
+		const studentId = await insertStudent(t, student._id);
+		const old = await insertEvent(t, companyId, { title: "Kurs", eventStart: 1_000 });
+		const recent = await insertEvent(t, companyId, { title: "Casekveld", eventStart: 2_000 });
+		const removed = await insertEvent(t, companyId, { eventStart: 3_000 });
+		const attended = await insertRegistration(t, old, student._id, "registered");
+		await insertRegistration(t, recent, student._id, "waitlist");
+		await insertRegistration(t, removed, student._id, "registered");
+		await t.run(async (ctx) => {
+			await ctx.db.patch(attended, { attendanceStatus: "late" });
+			await ctx.db.patch(removed, { deletedAt: 1 });
+		});
+		const board = await viewerWith(t, "admin", "Leder");
+
+		expect(await board.query(queries.getByStudentId, { studentId })).toEqual([
+			{ eventId: recent, title: "Casekveld", eventStart: 2_000, status: "waitlist" },
+			{
+				eventId: old,
+				title: "Kurs",
+				eventStart: 1_000,
+				status: "registered",
+				attendanceStatus: "late",
+			},
+		]);
+
+		for (const [role, position] of [
+			["admin", "Intern"],
+			["admin", undefined],
+			["super-admin", undefined],
+		] as const) {
+			const viewer = await viewerWith(t, role, position);
+			expect(await viewer.query(queries.getByStudentId, { studentId })).toBeNull();
+		}
+
+		const editor = await viewerWith(t, "editor", "Leder");
+		expect(await refusalMessageFrom(editor.query(queries.getByStudentId, { studentId }))).toContain(
+			"Unauthorized",
+		);
+	});
+});
+
 describe("getByEventId", () => {
 	it("groups outstanding offers together with the seated registrants", async () => {
 		const { t, eventId } = await setupEventWithStatuses();

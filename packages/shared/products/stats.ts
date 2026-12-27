@@ -72,6 +72,7 @@ export type SoldListing = SemesterRef & {
 	companyId: string;
 	companyName: string;
 	excluded: boolean;
+	sponsored: boolean;
 	soldAt: number;
 	guessed: boolean;
 	listingType?: string;
@@ -105,8 +106,9 @@ export function datedListingSales(
 				companyName: listing.companyName,
 				excluded: listing.excluded,
 				quantity: 1,
-				revenueOre:
-					tierTotalOre(product.volumeTiers, sold + 1) - tierTotalOre(product.volumeTiers, sold),
+				revenueOre: listing.sponsored
+					? 0
+					: tierTotalOre(product.volumeTiers, sold + 1) - tierTotalOre(product.volumeTiers, sold),
 				guessed: listing.guessed,
 				soldAt: listing.soldAt,
 				listingType: listing.listingType,

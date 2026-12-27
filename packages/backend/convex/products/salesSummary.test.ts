@@ -99,6 +99,7 @@ describe("jobListingSales", () => {
 		companyId: "c1",
 		companyName: "Bedrift",
 		excluded: false,
+		sponsored: false,
 		guessed: false,
 	};
 
@@ -155,6 +156,17 @@ describe("jobListingSales", () => {
 			{ soldAt: 1000, quantity: 1, revenueOre: 300_000 },
 			{ soldAt: 2000, quantity: 1, revenueOre: 250_000 },
 		]);
+	});
+
+	it("prices only the listings sold outside a sponsorship", () => {
+		const [total] = jobListingSales(
+			[
+				{ ...listing, soldAt: 1000 },
+				{ ...listing, soldAt: 2000, sponsored: true },
+			],
+			product,
+		);
+		expect(total).toMatchObject({ quantity: 2, revenueOre: 300_000 });
 	});
 
 	it("prices at zero without any volume tiers", () => {

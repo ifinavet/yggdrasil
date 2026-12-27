@@ -1,3 +1,4 @@
+import { isBoardMember } from "@workspace/shared/organization/position";
 import { ConvexError, v } from "convex/values";
 import {
 	adminRoles,
@@ -10,8 +11,10 @@ import {
 	getCurrentUserOrThrow,
 } from "../../auth/currentUser";
 import { query } from "../../functions";
+import { internalForCaller } from "../../users/organization/helper";
 import { studentForUser } from "../../users/students/helper";
 import { getEventByIdentifier, isEventOrganizerOrAdmin } from "../helper";
+import { attendanceStatusValidator, registrationStatusValidator } from "../schema";
 import { OFFER_ANSWER_WINDOW_MS } from "../waitlist/offer";
 import { getRegistrantStatistics } from "./statistics";
 
@@ -55,6 +58,44 @@ export const getByEventId = query({
 			registered: registeredPending,
 			waitlist: waitlist,
 		};
+	},
+});
+
+export const getByStudentId = query({
+	args: { studentId: v.id("students") },
+	returns: v.union(
+		v.null(),
+		v.array(
+			v.object({
+				eventId: v.id("events"),
+				title: v.string(),
+				eventStart: v.number(),
+				status: registrationStatusValidator,
+				attendanceStatus: v.optional(attendanceStatusValidator),
+			}),
+		),
+	),
+	handler: async (ctx, { studentId }) => {
+		const viewer = await requireRole(ctx, adminRoles);
+		const internal = await internalForCaller(ctx, viewer._id);
+		if (!internal || !isBoardMember(internal)) return null;
+
+		const student = await ctx.db.get(studentId);
+		if (!student) return null;
+
+		const registrations = await ctx.db
+			.query("registrations")
+			.withIndex("by_userId", (q) => q.eq("userId", student.userId))
+			.collect();
+		const events = await Promise.all(
+			registrations.map(async ({ eventId, status, attendanceStatus }) => {
+				const event = await ctx.db.get(eventId);
+				if (!event) return [];
+				const { title, eventStart } = event;
+				return [{ eventId, title, eventStart, status, attendanceStatus }];
+			}),
+		);
+		return events.flat().sort((a, b) => b.eventStart - a.eventStart);
 	},
 });
 
