@@ -193,23 +193,23 @@ function studentCountIssue(
 
 export type DraftErrors = Partial<Record<DraftField, string>>;
 
+function schemaErrors(draft: ApplicationDraft): DraftErrors {
+	const errors: DraftErrors = {};
+	const result = applicationSubmissionSchema.safeParse(draft);
+	for (const { path, message } of result.error?.issues ?? []) {
+		const [key] = path;
+		if (key === undefined) continue;
+		const field = FIELD_OF_SUBMISSION_KEY[key] ?? key;
+		if (field in draft) errors[field as DraftField] ??= message;
+	}
+	return errors;
+}
+
 export function draftErrors(
 	draft: ApplicationDraft,
 	products?: readonly OfferedProduct[],
 ): DraftErrors {
-	const errors: DraftErrors = {};
-	const result = applicationSubmissionSchema.safeParse(draft);
-
-	if (!result.success) {
-		for (const issue of result.error.issues) {
-			const key = issue.path[0];
-			if (key === undefined) continue;
-			const field = FIELD_OF_SUBMISSION_KEY[key] ?? key;
-			if (field in draft && errors[field as DraftField] === undefined) {
-				errors[field as DraftField] = issue.message;
-			}
-		}
-	}
+	const errors = schemaErrors(draft);
 
 	if (products && !products.some(({ _id }) => _id === draft.productId))
 		errors.productId ??= MISSING_PRODUCT;
