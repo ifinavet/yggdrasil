@@ -9,7 +9,7 @@ import {
 	semesterCode,
 	semesterName,
 } from "@workspace/shared/insight";
-import { formatCount, formatNokFromOre } from "@workspace/shared/products";
+import { formatCount, formatNokFromOre, kronerToOre } from "@workspace/shared/products";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import {
@@ -79,6 +79,10 @@ function productChanges(currentRows: readonly SaleRow[], previousRows: readonly 
 		}))
 		.filter((row) => row.change !== 0 || row.current !== row.earlier)
 		.sort((a, b) => b.change - a.change);
+}
+
+function formatKroner(kroner: number) {
+	return formatNokFromOre(kronerToOre(kroner));
 }
 
 function formatSignedNok(ore: number) {
@@ -256,7 +260,7 @@ function revenueTrend(
 			color: PRODUCT_COLORS[index % PRODUCT_COLORS.length] as string,
 			values: columns.map((column) => (perProduct.get(`${column.code}|${name}`) ?? 0) / 100),
 		})),
-		topLabels: totals.map((total) => (total === 0 ? null : formatCount(total))),
+		topLabels: totals.map((total) => (total === 0 ? null : formatKroner(total))),
 		lastYear: lastYear && { value: lastYear.ore / 100, name: lastYear.code },
 	};
 	return { trend, ceiling };
@@ -562,8 +566,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 				stacked
 				data={trend}
 				max={niceCeiling(Math.max(ceiling, trend.lastYear?.value ?? 0) * 1.15, 50_000)}
-				format={(value) => `${formatCount(value)} kr`}
-				tickFormat={(value) => (value === 0 ? "0" : `${formatCount(value / 1000)} 000`)}
+				format={formatKroner}
 				selectedCode={scopeCode(scope)}
 				season={season}
 				height={220}
@@ -590,8 +593,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 						) * 1.15,
 						10_000,
 					)}
-					format={(value) => `${formatCount(value)} kr`}
-					tickFormat={(value) => (value === 0 ? "0" : `${formatCount(value / 1000)} 000`)}
+					format={formatKroner}
 					selectedCode={scopeCode(scope)}
 					season={season}
 					half

@@ -91,6 +91,15 @@ describe("RevenueTab", () => {
 		expect(html).toMatch(/Stillingsannonse<\/div>.*?>6\s000\skr<\/div>/);
 	});
 
+	it("shows kroner on every chart amount", () => {
+		const labels = [...render(AFTER_AUTUMN, {}).matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map(
+			([, label]) => (label ?? "").replace(/\s/g, " "),
+		);
+		expect(labels).toContain("36 000 kr");
+		expect(labels).toContain("0 kr");
+		expect(labels.filter((label) => /\d 000$/.test(label))).toEqual([]);
+	});
+
 	it("shows confirmed revenue and unanswered offers for the next semester", () => {
 		const html = render(AFTER_AUTUMN, {
 			applications: 2,
@@ -107,7 +116,7 @@ describe("RevenueTab", () => {
 			.map(([rect, height]) => ({ height: Number(height), dashed: rect.includes("dasharray") }));
 		expect(heights.map((bar) => bar.dashed)).toEqual([false, true]);
 		expect(heights[0]?.height).toBeGreaterThan(heights[1]?.height ?? 0);
-		expect(html).not.toMatch(/>45\s000<\/text>/);
+		expect(html).not.toMatch(/>45\s000\skr<\/text>/);
 		expect(html).toContain("Bekreftet, ikke holdt ennå");
 		expect(html).toContain("Tilbud uten svar");
 	});

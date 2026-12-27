@@ -150,7 +150,6 @@ export function CompanyMap({
 	}
 	const xTicks = [0, xMax / 2, xMax];
 	const yTicks = [0, yMax / 2, yMax];
-	const shortKroner = (ore: number) => `${formatCount(ore / 100_000)} k`;
 
 	return (
 		<InsightPanel
@@ -213,7 +212,7 @@ export function CompanyMap({
 							textAnchor={tickAnchor(tick, xMax)}
 							className="fill-muted-foreground text-[11.5px]"
 						>
-							{phone ? shortKroner(tick) : formatNokFromOre(tick)}
+							{formatNokFromOre(tick)}
 						</text>
 					))}
 					<text x={left + 4} y={MAP_TOP + 10} className="fill-muted-foreground text-[11.5px]">
