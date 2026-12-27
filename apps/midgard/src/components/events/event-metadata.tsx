@@ -56,8 +56,7 @@ export function EventMetadata({
 					<MapPin className="size-6 min-w-6 md:size-8" /> {event.location}
 				</p>
 				<p className="flex items-center gap-2 font-semibold md:text-lg">
-					<Utensils className="size-6 min-w-6 md:size-8" />{" "}
-					{event.foodName ?? (event.food || "Mer info kommer")}
+					<Utensils className="size-6 min-w-6 md:size-8" /> {event.foodName ?? "Mer info kommer"}
 				</p>
 				<p className="flex items-center gap-2 font-semibold md:text-lg">
 					<Users className="size-6 min-w-6 md:size-8" /> {spotsLabel(availableSpots)}
