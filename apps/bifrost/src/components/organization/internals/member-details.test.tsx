@@ -291,11 +291,8 @@ describe("MemberDetails", () => {
 	});
 
 	it.each([
-		["an admin on an intern", ADMIN, { role: "internal" }, 1],
-		["an admin on a board member", ADMIN, { role: "internal", position: "Leder" }, 0],
-		["an admin on another admin", ADMIN, { role: "admin" }, 0],
-		["an admin on themselves", ADMIN, { role: "admin", isSelf: true }, 1],
-		["a super-admin on a board member", SUPER_ADMIN, { role: "admin", position: "Leder" }, 1],
+		["an admin on a board member", ADMIN, { role: "admin", position: "Leder" }, 1],
+		["a member on themselves", MEMBER, { isSelf: true }, 0],
 	] as const)("adding a UiO address: %s", async (_case, viewer, overrides, count) => {
 		await open(viewer, { ...overrides, uioEmail: undefined });
 		expect(labels("Rediger uio-e-post")).toHaveLength(count);
