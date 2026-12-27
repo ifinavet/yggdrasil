@@ -5,6 +5,7 @@ import {
 	grantRole,
 	HOUR_IN_MS,
 	insertInternal,
+	insertPosition,
 	insertUser,
 	refusalMessageFrom,
 	runLive,
@@ -187,7 +188,8 @@ describe("reading contact details", () => {
 
 	it("keeps them out of the public board and the member pickers", async () => {
 		await save(member, "phone", "41234567");
-		await t.run((ctx) => ctx.db.patch(memberId, { position: "Leder" }));
+		const positionId = await insertPosition(t, "Leder");
+		await t.run((ctx) => ctx.db.patch(memberId, { positionId }));
 		const results = await Promise.all([
 			t.query(queries.getTheBoard, {}),
 			t.query(queries.getBoardMemberByPosition, { position: "Leder" }),

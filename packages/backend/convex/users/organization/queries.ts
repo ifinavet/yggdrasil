@@ -26,19 +26,12 @@ export const getBoardMemberByPosition = query({
 		position: v.string(),
 	},
 	handler: async (ctx, { position }) => {
-		const linked = await positionByName(ctx, position);
-		const holder =
-			linked &&
-			(await ctx.db
-				.query("internals")
-				.withIndex("by_positionId", (q) => q.eq("positionId", linked._id))
-				.first());
-		const member =
-			holder ??
-			(await ctx.db
-				.query("internals")
-				.withIndex("by_position", (q) => q.eq("position", position))
-				.first());
+		const held = await positionByName(ctx, position);
+		if (!held) return null;
+		const member = await ctx.db
+			.query("internals")
+			.withIndex("by_positionId", (q) => q.eq("positionId", held._id))
+			.first();
 
 		if (!member) {
 			return null;
@@ -49,10 +42,9 @@ export const getBoardMemberByPosition = query({
 			throw new Error(`User not found for board member with ID: ${member._id}`);
 		}
 
-		const { name, email } = await heldPosition(ctx, member);
 		return {
-			position: name,
-			positionEmail: email,
+			position: held.name,
+			positionEmail: held.email,
 			firstName: user.firstName,
 			lastName: user.lastName,
 			email: user.email,

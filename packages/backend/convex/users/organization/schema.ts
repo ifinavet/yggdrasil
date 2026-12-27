@@ -33,11 +33,8 @@ export const membershipFields = {
 export const organizationSchema = {
 	internals: defineTable({
 		userId: v.id("users"),
-		position: v.optional(v.string()),
 		positionId: v.optional(v.id("boardPositions")),
 		...membershipFields,
-		positionEmail: v.optional(v.string()),
-		rank: v.optional(v.number()),
 		termStartsOn: v.optional(v.string()),
 		termEndsOn: v.optional(v.string()),
 		semesterPlanAccess: v.optional(v.boolean()),
@@ -45,7 +42,6 @@ export const organizationSchema = {
 		contactSkippedAt: v.optional(v.number()),
 		...softDeleteFields,
 	})
-		.index("by_position", ["position"])
 		.index("by_positionId", ["positionId"])
 		.index("by_userId", ["userId"])
 		.index("by_groupId", ["groupId"])

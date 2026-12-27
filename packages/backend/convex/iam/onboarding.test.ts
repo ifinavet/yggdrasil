@@ -8,6 +8,7 @@ import {
 import {
 	asUser,
 	grantRole,
+	insertInternal,
 	insertStudent,
 	insertUser,
 	refusalMessageFrom,
@@ -431,7 +432,7 @@ describe("starting onboarding", () => {
 		).toBe("kari.nordmann@ifinavet.no er allerede lagt til.");
 
 		const existing = await insertUser(t, "ola@uio.no");
-		await t.run((ctx) => ctx.db.insert("internals", { userId: existing._id, position: "Leder" }));
+		await insertInternal(t, existing._id, "Leder");
 		expect(
 			await refusalMessageFrom(
 				client.mutation(api.iam.mutations.startOnboarding, {
@@ -506,7 +507,7 @@ describe("starting onboarding", () => {
 	it("lists each internal with the connections of their account", async () => {
 		const existing = await insertUser(t, newMember.uioEmail);
 		const legacy = await insertUser(t, "gammel@ifinavet.no");
-		await t.run((ctx) => ctx.db.insert("internals", { userId: legacy._id, position: "Intern" }));
+		await insertInternal(t, legacy._id, "Intern");
 		await onboard();
 
 		const internals = await asUser(t, admin).query(
