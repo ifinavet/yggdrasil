@@ -2,6 +2,7 @@ import { MISSING_PRODUCT, studentCapIssue } from "@workspace/shared/semester/app
 import { MAX_INTERNAL_NOTES_LENGTH } from "@workspace/shared/semester/limits";
 import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
+import { upsertContact } from "../../companies/contacts";
 import { type DeletionReceipt, deletionReceipt, softDelete } from "../../deletions/softDelete";
 import { type MutationCtx, mutation } from "../../functions";
 import { invoiceFor } from "../../invoicing/schedule";
@@ -301,7 +302,10 @@ export const updateDetails = mutation({
 			additionalInfo: form.additionalInfo,
 		});
 		const event = application.eventId ? await ctx.db.get(application.eventId) : null;
-		if (event) await ctx.db.patch(event._id, await eventProductFields(ctx, product._id, event));
+		if (event) {
+			await ctx.db.patch(event._id, await eventProductFields(ctx, product._id, event));
+			if (details.contact) await upsertContact(ctx, event.hostingCompany, form.contact);
+		}
 		await logApplicationActivity(ctx, applicationId, "details_changed", actor);
 		return null;
 	},

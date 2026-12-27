@@ -5,6 +5,7 @@ export const HIDDEN_WHEN_DELETED = [
 	"companyApplicationConfirmations",
 	"companyApplicationOffers",
 	"companyApplications",
+	"companyContacts",
 	"eventOrganizers",
 	"events",
 	"internalGroups",
@@ -28,6 +29,7 @@ export type GuardedTable = (typeof NEVER_HARD_DELETED)[number];
 export const DELETION_KINDS = [
 	"company",
 	"companyApplication",
+	"companyContact",
 	"draftEvent",
 	"internalGroup",
 	"internalMember",

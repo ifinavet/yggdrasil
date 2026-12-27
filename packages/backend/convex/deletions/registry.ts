@@ -38,6 +38,13 @@ async function requireFreeOrgNumber(ctx: MutationCtx, deletion: Deletion) {
 	}
 }
 
+async function requireContactCompany(ctx: MutationCtx, deletion: Deletion) {
+	const { companyId } = await requireDeletedRow(ctx, deletion, "companyContacts");
+	if (!(await ctx.db.get(companyId))) {
+		throw new ConvexError("Bedriften til kontaktpersonen er slettet. Gjenopprett den først.");
+	}
+}
+
 async function requireListingCompany(ctx: MutationCtx, deletion: Deletion) {
 	const [listing] = await deletedRows(ctx, deletion, "jobListings");
 	if (listing && !(await ctx.db.get(listing.company))) {
@@ -71,6 +78,10 @@ export const DELETION_RULES: Record<DeletionKind, KindRules> = {
 		requireRestorableLate: requireFreeOrgNumber,
 	},
 	companyApplication: companyApplicationRules,
+	companyContact: {
+		requireRightToUndo: (ctx) => requireRole(ctx, adminRoles),
+		requireRestorable: requireContactCompany,
+	},
 	draftEvent: draftEventRules,
 	internalGroup: internalGroupRules,
 	internalMember: internalMemberRules,

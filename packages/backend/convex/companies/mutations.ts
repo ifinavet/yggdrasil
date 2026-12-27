@@ -13,6 +13,7 @@ import schema from "../schema";
 import { syncEventInvoice } from "../semesterPlanning/events";
 import { findApplicationForEvent } from "../semesterPlanning/planEvents/helper";
 import { linkApplications } from "./applications";
+import { contactsOf } from "./contacts";
 import { requireLogo } from "./helper";
 import { confirmSponsorPeriod, endSponsorPeriod, startSponsorPeriod } from "./sponsorship";
 
@@ -207,7 +208,7 @@ export const remove = mutation({
 		return await softDelete(ctx, {
 			kind: "company",
 			actor: user._id,
-			rows: { companies: [company] },
+			rows: { companies: [company], companyContacts: await contactsOf(ctx, id) },
 		});
 	},
 });
