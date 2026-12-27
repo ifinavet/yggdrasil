@@ -20,7 +20,10 @@ const columns: ColumnDef<DataTableFeatures, StudentEvent>[] = [
 		accessorKey: "title",
 		header: "Arrangement",
 		cell: ({ row: { original } }) => (
-			<Link className="text-primary hover:underline" href={`/events/${original.eventId}`}>
+			<Link
+				className="block min-w-36 whitespace-normal text-primary hover:underline"
+				href={`/events/${original.eventId}`}
+			>
 				{original.title}
 			</Link>
 		),
