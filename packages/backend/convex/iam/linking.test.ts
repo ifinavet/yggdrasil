@@ -242,6 +242,9 @@ describe("adding a UiO address to an existing internal member", () => {
 
 		expect(await rights("super-admin")).toBe(false);
 		expect(await rights("admin")).toBe(true);
+		expect(await asUser(t, workspaceLogin).query(api.auth.accessRights.currentRole, {})).toBe(
+			"admin",
+		);
 	});
 
 	it.each([

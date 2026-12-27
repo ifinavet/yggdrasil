@@ -7,29 +7,31 @@ import { getAuthToken } from "./auth-token";
 vi.mock("convex/nextjs", () => ({ fetchQuery: vi.fn() }));
 vi.mock("./auth-token", () => ({ getAuthToken: vi.fn() }));
 
+const ROLES = ["super-admin", "admin", "editor", "internal", null] as const;
+
 describe.each([
-	["hasBasicRights", hasBasicRights, ["admin", "editor", "internal", "super-admin"]],
-	["hasEditRights", hasEditRights, ["admin", "editor", "super-admin"]],
-	["hasAdminRights", hasAdminRights, ["admin", "super-admin"]],
-	["hasAllRights", hasAllRights, ["super-admin"]],
-])("%s", (_name, hasRights, roles) => {
+	["hasBasicRights", hasBasicRights, [true, true, true, true, false]],
+	["hasEditRights", hasEditRights, [true, true, true, false, false]],
+	["hasAdminRights", hasAdminRights, [true, true, false, false, false]],
+	["hasAllRights", hasAllRights, [true, false, false, false, false]],
+])("%s", (_name, hasRights, expected) => {
 	beforeEach(() => vi.resetAllMocks());
 
-	it(`asks as the caller whether they are ${roles.join(", ")}`, async () => {
+	it.each(ROLES.map((role, index) => [role, expected[index]]))("%s: %s", async (role, allowed) => {
 		vi.mocked(getAuthToken).mockResolvedValue("token");
-		vi.mocked(fetchQuery).mockResolvedValue(true);
+		vi.mocked(fetchQuery).mockResolvedValue(role);
 
-		expect(await hasRights()).toBe(true);
+		expect(await hasRights()).toBe(allowed);
 		expect(fetchQuery).toHaveBeenCalledOnce();
 		const [query, args, options] = vi.mocked(fetchQuery).mock.calls[0] ?? [];
-		expect(query && getFunctionName(query)).toBe("auth/accessRights:checkRights");
-		expect([...(args?.right ?? [])].sort()).toEqual(roles);
+		expect(query && getFunctionName(query)).toBe("auth/accessRights:currentRole");
+		expect(args).toEqual({});
 		expect(options).toEqual({ token: "token" });
 	});
 
-	it("passes a refusal and a missing token through", async () => {
+	it("missing token", async () => {
 		vi.mocked(getAuthToken).mockResolvedValue(undefined);
-		vi.mocked(fetchQuery).mockResolvedValue(false);
+		vi.mocked(fetchQuery).mockResolvedValue(null);
 
 		expect(await hasRights()).toBe(false);
 		expect(vi.mocked(fetchQuery).mock.calls[0]?.[2]).toEqual({ token: undefined });

@@ -87,11 +87,12 @@ const externalServices = [
 ];
 
 export default async function BifrostSidebar() {
-	const user = await currentUser();
-
-	const adminRights = await hasAdminRights();
-	const editRights = await hasEditRights();
-	const superAdminRights = await hasAllRights();
+	const [user, adminRights, editRights, superAdminRights] = await Promise.all([
+		currentUser(),
+		hasAdminRights(),
+		hasEditRights(),
+		hasAllRights(),
+	]);
 
 	if (!user) {
 		throw new Error("User not found");

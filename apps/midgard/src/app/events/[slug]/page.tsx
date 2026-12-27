@@ -23,10 +23,8 @@ const bifrostOrigin = isLocalConvexUrl(process.env.NEXT_PUBLIC_CONVEX_URL)
 	? BIFROST_LOCAL_URL
 	: BIFROST_URL;
 
-const loadAuthToken = cache(getAuthToken);
-
 const preloadEvent = cache(async (identifier: string) => {
-	const token = await loadAuthToken();
+	const token = await getAuthToken();
 	return preloadQuery(api.events.queries.getEvent, { identifier }, { token });
 });
 
@@ -83,7 +81,7 @@ export default function EventPage(props: Props) {
 async function Event({ params }: Props) {
 	const { slug: identifier } = await params;
 
-	const token = await loadAuthToken();
+	const token = await getAuthToken();
 	const [hasAdminAccess, preloadedEvent, preloadedRegistrationSummary] = await Promise.all([
 		fetchQuery(
 			api.auth.accessRights.checkRights,
