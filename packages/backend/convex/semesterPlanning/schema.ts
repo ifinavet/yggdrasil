@@ -199,6 +199,7 @@ export const semesterPlanningSchema = {
 		orgResponsibleUserId: v.optional(v.id("users")),
 		internalNotes: v.optional(v.string()),
 		food: v.optional(v.string()),
+		foodItem: v.optional(v.id("foodItems")),
 		room: v.optional(v.string()),
 		eventId: v.optional(v.id("events")),
 		sheetRowAddedAt: v.optional(v.number()),

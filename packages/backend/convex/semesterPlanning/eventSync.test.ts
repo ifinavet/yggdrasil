@@ -435,6 +435,80 @@ describe("changing the team", () => {
 	});
 });
 
+describe("food", () => {
+	const { createEvent, updatePlanningDetails } = api.semesterPlanning.applications.mutations;
+	const { get } = api.semesterPlanning.applications.queries;
+
+	async function unbookedSetup() {
+		const booked = await bookedSetup();
+		await booked.t.run(async (ctx) => {
+			await ctx.db.patch(booked.applicationId, {
+				companyId: booked.companyId,
+				eventId: undefined,
+			});
+			await ctx.db.patch(booked.semesterId, { defaultEventStartTime: "16:15" });
+		});
+		return booked;
+	}
+
+	it("carries the choice to the draft event and its planning form", async () => {
+		const { t, applicationId, editor } = await unbookedSetup();
+		const foodItem = await insertFoodItem(t, "sushi");
+
+		await editor.mutation(updatePlanningDetails, { applicationId, foodItem });
+		await editor.mutation(createEvent, { applicationId });
+
+		const { eventId } = await applicationById(t, applicationId);
+		if (!eventId) throw new Error("Expected the event.");
+		const { event, initial } = await editor.query(api.events.planning.admin.get, { eventId });
+		expect(event.foodItem).toBe(foodItem);
+		expect(initial.answers.food).toBe("🍣 Sushi");
+	});
+
+	it("creates the event without a choice", async () => {
+		const { t, applicationId, editor } = await unbookedSetup();
+		await editor.mutation(createEvent, { applicationId });
+
+		const { eventId } = await applicationById(t, applicationId);
+		if (!eventId) throw new Error("Expected the event.");
+		const event = await t.run((ctx) => ctx.db.get(eventId));
+		expect(event).not.toBeNull();
+		expect(event).not.toHaveProperty("foodItem");
+	});
+
+	it("follows the event in both directions", async () => {
+		const booked = await bookedSetup();
+		const { t, applicationId, eventId, editor } = booked;
+		const sushi = await insertFoodItem(t, "sushi");
+		const taco = await insertFoodItem(t, "taco");
+		await t.run((ctx) => ctx.db.patch(eventId, { foodGuessed: true }));
+
+		await editor.mutation(updatePlanningDetails, { applicationId, foodItem: sushi });
+		const event = await t.run((ctx) => ctx.db.get(eventId));
+		expect(event).toMatchObject({ foodItem: sushi });
+		expect(event).not.toHaveProperty("foodGuessed");
+
+		await t.run((ctx) => ctx.db.patch(eventId, { foodItem: taco }));
+		expect((await editor.query(get, { applicationId })).application.foodItem).toBe(taco);
+	});
+
+	it("refuses an unknown choice and a member without planner access", async () => {
+		const { t, applicationId, editor, lead } = await bookedSetup();
+		const foodItem = await insertFoodItem(t);
+		const member = await t.run((ctx) => ctx.db.get(lead));
+		if (!member) throw new Error("Expected the member.");
+		await expect(
+			asUser(t, member).mutation(updatePlanningDetails, { applicationId, foodItem }),
+		).rejects.toThrow();
+
+		await t.run((ctx) => ctx.db.delete(foodItem));
+		expect(
+			await refusalMessageFrom(editor.mutation(updatePlanningDetails, { applicationId, foodItem })),
+		).toBe("Fant ikke matvalget.");
+		expect(await applicationById(t, applicationId)).not.toHaveProperty("foodItem");
+	});
+});
+
 describe("changing the product", () => {
 	it("in the plan gives the event a snapshot of the new product", async () => {
 		const { t, eventId, applicationId, editor } = await bookedSetup();
