@@ -211,7 +211,6 @@ describe("missingProfile", () => {
 
 		expect(await student.query(api.users.students.queries.missingProfile, {})).toEqual({
 			externalId: user.externalId,
-			name: "Test Testesen",
 		});
 
 		await student.mutation(api.users.students.mutations.createByExternalId, {
@@ -219,7 +218,6 @@ describe("missingProfile", () => {
 			studyProgram: PROGRAMMING,
 			degree: "Bachelor",
 			year: 2,
-			name: "Test Testesen",
 		});
 
 		expect(await student.query(api.users.students.queries.missingProfile, {})).toBeNull();
