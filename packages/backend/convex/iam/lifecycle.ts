@@ -1,5 +1,4 @@
 import { normalizeEmail } from "@workspace/shared/iam";
-import { NO_POSITION } from "@workspace/shared/organization/position";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { assignAccessRole, getAssignedAccessRole } from "../auth/accessRights";
@@ -20,7 +19,6 @@ async function makeInternal(ctx: MutationCtx, account: Doc<"memberAccounts">, us
 		await ctx.db.insert("internals", {
 			userId,
 			groupId: account.groupId,
-			position: NO_POSITION,
 			contact,
 			contactHistory: withChanges(contactHistory, {}, { joined: "true" }, account.invitedBy),
 		});

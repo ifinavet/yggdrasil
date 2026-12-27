@@ -3,6 +3,7 @@ import {
 	asUser,
 	grantRole,
 	insertInternal,
+	insertPosition,
 	insertUser,
 	refusalMessageFrom,
 	setup,
@@ -96,6 +97,7 @@ describe("semester plan access", () => {
 		const admin = await internal(t, "admin@ifinavet.no", "Intern", "admin");
 		const superAdmin = await insertUser(t, "web@ifinavet.no");
 		await grantRole(t, superAdmin._id, "super-admin");
+		await insertPosition(t, "Leder");
 		const { upsertBoardMember, vacatePosition } = api.users.organization.mutations;
 		const appointment = {
 			id: admin.internalId,

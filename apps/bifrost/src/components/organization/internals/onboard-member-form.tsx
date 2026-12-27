@@ -10,7 +10,7 @@ import { useId, useMemo } from "react";
 import { toast } from "sonner";
 import { EntryForm } from "../entry-form";
 import type { OnboardingPrefill } from "./access/access-status";
-import { GroupField } from "./group-field";
+import { NameField } from "./name-choice";
 import { TextField } from "./text-field";
 import { type UioUser, UioUserSearch } from "./uio-user-search";
 
@@ -119,7 +119,7 @@ export function OnboardMemberForm({
 						/>
 					)}
 				</form.Field>
-				<form.Field name="group">{(field) => <GroupField field={field} />}</form.Field>
+				<form.Field name="group">{(field) => <NameField list="group" field={field} />}</form.Field>
 			</div>
 		</EntryForm>
 	);

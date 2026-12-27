@@ -56,8 +56,8 @@ export function memberTitle(member: Pick<Member, "position" | "group">) {
 }
 
 export function boardMemberFields(member: ActiveMember) {
-	const { _id, userId, position, group, positionEmail, role } = member;
-	return { id: _id, userId, position, group, positionEmail, role: role ?? "internal" };
+	const { _id, userId, position, group, role } = member;
+	return { id: _id, userId, position, group, role: role ?? "internal" };
 }
 
 export function filterMembers(members: readonly Member[], query: string) {

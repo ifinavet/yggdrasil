@@ -1,5 +1,6 @@
 import { api } from "@workspace/backend/convex/api";
 import { BOARD_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
+import { WEBSITE_POSITIONS } from "@workspace/shared/organization/position";
 import { Button } from "@workspace/ui/components/button";
 import ResponsiveCenterContainer from "@workspace/ui/components/responsive-center-container";
 import { Title } from "@workspace/ui/components/title";
@@ -45,7 +46,7 @@ async function CompaniesContent({ applyCard }: Readonly<{ applyCard: ReactNode }
 	cacheLife("hours");
 
 	const companyContact = await fetchQuery(api.users.organization.queries.getBoardMemberByPosition, {
-		position: "Bedriftskontakt",
+		position: WEBSITE_POSITIONS.companies,
 	});
 
 	return (

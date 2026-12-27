@@ -10,9 +10,10 @@ import {
 } from "@workspace/ui/components/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
 import { type Preloaded, usePreloadedQuery } from "convex/react";
-import { Award, Plus, UserPlus, Users } from "lucide-react";
+import { Award, BadgeCheck, Plus, UserPlus, Users } from "lucide-react";
 import { useRef, useState } from "react";
 import { AddBoardMember } from "./board-members/add-boardmember";
+import { BoardPositions } from "./board-positions";
 import { GuideHint, GuideReplay, OrganizationGuide } from "./guide";
 import { InternalGroups } from "./internal-groups";
 import { AccessList, CheckNowButton } from "./internals/access/access-list";
@@ -23,15 +24,16 @@ import { type PreloadedMembers, useMembers } from "./internals/use-members";
 import UpdateMainSponsor from "./main-sponsor/update-main-sponsor";
 import { PageTitle } from "./page-title";
 
-type Entry = "member" | "boardMember" | "group";
+type Entry = "member" | "boardMember" | "position" | "group";
 
 const ENTRY_CARD = "rounded-lg border bg-card p-4";
 
-const TABS = [
-	{ value: "members", label: "Medlemmer" },
-	{ value: "groups", label: "Grupper" },
-	{ value: "sponsor", label: "Partner" },
-] as const;
+const ENTRY_TABS: Record<Entry, string> = {
+	member: "members",
+	boardMember: "members",
+	position: "positions",
+	group: "groups",
+};
 
 export function OrganizationAdmin({
 	preloadedMembers,
@@ -51,7 +53,7 @@ export function OrganizationAdmin({
 	const chosen = useRef<Entry>(undefined);
 	const addButton = useRef<HTMLButtonElement>(null);
 	const add = (next: Entry) => {
-		setTab(next === "group" ? "groups" : "members");
+		setTab(ENTRY_TABS[next]);
 		setEntry(next);
 	};
 	const choose = (next: Entry) => {
@@ -61,6 +63,13 @@ export function OrganizationAdmin({
 		setEntry(undefined);
 		addButton.current?.focus();
 	};
+
+	const tabs = [
+		{ value: "members", label: "Medlemmer" },
+		...(isSuperAdmin ? [{ value: "positions", label: "Verv" }] : []),
+		{ value: "groups", label: "Grupper" },
+		{ value: "sponsor", label: "Partner" },
+	];
 
 	return (
 		<OrganizationGuide
@@ -100,10 +109,16 @@ export function OrganizationAdmin({
 							Nytt medlem
 						</DropdownMenuItem>
 						{isSuperAdmin && (
-							<DropdownMenuItem onSelect={() => choose("boardMember")}>
-								<Award aria-hidden />
-								Nytt styremedlem
-							</DropdownMenuItem>
+							<>
+								<DropdownMenuItem onSelect={() => choose("boardMember")}>
+									<Award aria-hidden />
+									Nytt styremedlem
+								</DropdownMenuItem>
+								<DropdownMenuItem onSelect={() => choose("position")}>
+									<BadgeCheck aria-hidden />
+									Nytt verv
+								</DropdownMenuItem>
+							</>
 						)}
 						<DropdownMenuItem onSelect={() => choose("group")}>
 							<Users aria-hidden />
@@ -113,8 +128,11 @@ export function OrganizationAdmin({
 				</DropdownMenu>
 			</PageTitle>
 			<Tabs value={tab} onValueChange={setTab} className="gap-4">
-				<TabsList variant="underline" className="w-full max-sm:grid max-sm:grid-cols-3">
-					{TABS.map(({ value, label }) => (
+				<TabsList
+					variant="underline"
+					className="w-full max-sm:grid max-sm:auto-cols-fr max-sm:grid-flow-col"
+				>
+					{tabs.map(({ value, label }) => (
 						<TabsTrigger key={value} value={value} className="max-sm:min-h-11 max-sm:px-1">
 							{label}
 						</TabsTrigger>
@@ -141,6 +159,15 @@ export function OrganizationAdmin({
 						footer={<FormerMembers domain={access.domain} />}
 					/>
 				</TabsContent>
+				{isSuperAdmin && (
+					<TabsContent value="positions">
+						<BoardPositions
+							members={members}
+							adding={entry === "position"}
+							onAddingChange={(adding) => (adding ? add("position") : closeEntry())}
+						/>
+					</TabsContent>
+				)}
 				<TabsContent value="groups">
 					<InternalGroups
 						members={members}

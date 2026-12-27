@@ -17,6 +17,7 @@ import {
 import type { MutationCtx } from "../../functions";
 import { startOffboarding } from "../../iam/lifecycle";
 import { requireUniqueName } from "./groups";
+import { requireUniquePosition } from "./positions";
 
 async function requireRightToGrantRole(ctx: MutationCtx, deletion: Deletion) {
 	const rights = await deletedRows(ctx, deletion, "accessRights");
@@ -33,12 +34,22 @@ async function requireGroup(ctx: MutationCtx, groupId: Id<"internalGroups"> | un
 	}
 }
 
+async function requirePosition(ctx: MutationCtx, positionId: Id<"boardPositions"> | undefined) {
+	const position = positionId ? await withDeleted(ctx).get(positionId) : null;
+	if (position?.deletedAt !== undefined) {
+		throw new ConvexError(
+			`Vervet «${position.name}» er slettet i mellomtiden. Gjenopprett det først.`,
+		);
+	}
+}
+
 async function requireRoomForMember(ctx: MutationCtx, deletion: Deletion) {
-	const { userId, groupId } = await requireDeletedRow(ctx, deletion, "internals");
+	const { userId, groupId, positionId } = await requireDeletedRow(ctx, deletion, "internals");
 	if ((await getAssignedAccessRole(ctx, userId)) !== null) {
 		throw new ConvexError("Personen har fått tilgang på nytt i mellomtiden.");
 	}
 	await requireGroup(ctx, groupId);
+	await requirePosition(ctx, positionId);
 }
 
 async function offboard(ctx: MutationCtx, internal: Doc<"internals"> | undefined) {
@@ -72,5 +83,13 @@ export const internalGroupRules: KindRules = {
 	requireRestorable: async (ctx, deletion) => {
 		const { name } = await requireDeletedRow(ctx, deletion, "internalGroups");
 		await requireUniqueName(ctx, name);
+	},
+};
+
+export const boardPositionRules: KindRules = {
+	requireRightToUndo: (ctx) => requireRole(ctx, superAdminRoles),
+	requireRestorable: async (ctx, deletion) => {
+		const { name } = await requireDeletedRow(ctx, deletion, "boardPositions");
+		await requireUniquePosition(ctx, name);
 	},
 };

@@ -8,6 +8,7 @@ import workflowTest from "@convex-dev/workflow/test";
 import workpoolTest from "@convex-dev/workpool/test";
 import { UNDO_WINDOW_MS } from "@workspace/shared/constants";
 import type { FoodItem } from "@workspace/shared/events/food";
+import { NO_POSITION } from "@workspace/shared/organization/position";
 import { DAY_MS, HOUR_MS } from "@workspace/shared/time";
 import type { WithoutSystemFields } from "convex/server";
 import { ConvexError } from "convex/values";
@@ -122,19 +123,25 @@ export async function insertStudent(
 	);
 }
 
+export async function insertPosition(
+	t: TestBackend,
+	name: string,
+	overrides: Partial<WithoutSystemFields<Doc<"boardPositions">>> = {},
+): Promise<Id<"boardPositions">> {
+	return await t.run((ctx) => ctx.db.insert("boardPositions", { name, rank: 1, ...overrides }));
+}
+
 export async function insertInternal(
 	t: TestBackend,
 	userId: Id<"users">,
 	position: string,
 	overrides: Partial<WithoutSystemFields<Doc<"internals">>> = {},
 ): Promise<Id<"internals">> {
-	return await t.run((ctx) =>
-		ctx.db.insert("internals", {
-			userId,
-			position,
-			...overrides,
-		}),
-	);
+	const positionId =
+		position === NO_POSITION
+			? undefined
+			: (overrides.positionId ?? (await insertPosition(t, position)));
+	return await t.run((ctx) => ctx.db.insert("internals", { userId, positionId, ...overrides }));
 }
 
 export async function givePointsTo(

@@ -10,6 +10,7 @@ import {
 	insertEvent,
 	insertInternal,
 	insertOrganizer,
+	insertPosition,
 	insertRegistration,
 	insertUser,
 	refusalMessageFrom,
@@ -315,7 +316,7 @@ describe("emailContext", () => {
 			lastName: "Nordmann",
 		});
 		await insertInternal(t, lead._id, "Bedriftskontakt", {
-			positionEmail: "bedrift@ifinavet.no",
+			positionId: await insertPosition(t, "Bedriftskontakt", { email: "bedrift@ifinavet.no" }),
 		});
 		await insertOrganizer(t, eventId, lead._id);
 

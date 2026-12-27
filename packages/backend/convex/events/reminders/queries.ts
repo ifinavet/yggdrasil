@@ -6,6 +6,7 @@ import { internalRoles, requireRole } from "../../auth/accessRights";
 import { getCurrentUser } from "../../auth/currentUser";
 import { internalQuery, type QueryCtx, query } from "../../functions";
 import { midgardOrigin } from "../../lib/origins";
+import { heldPosition } from "../../users/organization/heldPosition";
 import { internalForUser } from "../../users/organization/helper";
 import { getEventByIdentifier } from "../helper";
 import { REVIEWED_REMINDER_KIND } from "./schedule";
@@ -134,9 +135,10 @@ async function reminderSignature(ctx: QueryCtx, eventId: Id<"events">): Promise<
 	const user = lead && (await ctx.db.get(lead.userId));
 	if (!user || user.deleted) return FALLBACK_SIGNATURE;
 	const internal = await internalForUser(ctx, user._id);
+	const position = internal && (await heldPosition(ctx, internal));
 	return {
 		name: `${user.firstName} ${user.lastName}`,
-		position: internal?.position,
-		email: internal?.positionEmail ?? user.email,
+		position: position?.name,
+		email: position?.email ?? user.email,
 	};
 }

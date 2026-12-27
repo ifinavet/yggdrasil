@@ -20,6 +20,7 @@ import { hashLinkToken } from "../../lib/tokens";
 import { trackedEmail } from "../../lib/trackedEmail";
 import { parseOrThrow } from "../../lib/validators";
 import { findProduct } from "../../products/helpers";
+import { heldPosition } from "../../users/organization/heldPosition";
 import { internalForUser } from "../../users/organization/helper";
 import { getOrganizerEmails, getOrganizers } from "../queries";
 
@@ -91,7 +92,8 @@ export async function senderFor(ctx: QueryCtx, eventId: Id<"events">) {
 		}),
 	);
 	const main = contacts.find((o) => o.role === "hovedansvarlig");
-	const position = main ? await internalForUser(ctx, main.userId) : null;
+	const internal = main ? await internalForUser(ctx, main.userId) : null;
+	const position = internal && (await heldPosition(ctx, internal));
 	const verifiedDomain = process.env.PLANNING_VERIFIED_SENDER_DOMAIN?.trim().toLowerCase();
 	const canSendAs =
 		main && verifiedDomain && main.email.split("@")[1]?.toLowerCase() === verifiedDomain;
@@ -102,7 +104,7 @@ export async function senderFor(ctx: QueryCtx, eventId: Id<"events">) {
 		cc: [...new Set(contacts.map((o) => o.email).filter(Boolean))],
 		replyTo: main?.email ? [main.email] : [],
 		signature: main
-			? `${main.name}\n${position?.position ?? "Kontaktperson"} - Navet\n${main.email}`
+			? `${main.name}\n${position?.name ?? "Kontaktperson"} - Navet\n${main.email}`
 			: "",
 		complete: !!main && contacts.length >= 2 && contacts.every((o) => validContactEmail(o.email)),
 		mainName: main?.name ?? "",

@@ -2,6 +2,7 @@ import { normalizeEmail } from "@workspace/shared/iam";
 import { v } from "convex/values";
 import { finishAccountNotice } from "../admissions/notices";
 import { internalMutation, internalQuery } from "../functions";
+import { heldPosition } from "../users/organization/heldPosition";
 import { accountForUser, activeAccountFields } from "./accounts";
 import { isWorkspaceEmail, workspaceDomain } from "./config";
 import { accountName, linkedTo } from "./names";
@@ -132,7 +133,11 @@ export const directory = internalQuery({
 	args: {},
 	handler: async (ctx) => {
 		const internals = await ctx.db.query("internals").take(MAX_DIRECTORY_ROWS);
-		const users = await Promise.all(internals.map((member) => ctx.db.get(member.userId)));
+		const [users, held, positions] = await Promise.all([
+			Promise.all(internals.map((member) => ctx.db.get(member.userId))),
+			Promise.all(internals.map((member) => heldPosition(ctx, member))),
+			ctx.db.query("boardPositions").take(MAX_DIRECTORY_ROWS),
+		]);
 		const accounts = await ctx.db.query("memberAccounts").take(MAX_DIRECTORY_ROWS);
 		const ignored = await ctx.db.query("accessDriftIgnores").take(MAX_DIRECTORY_ROWS);
 
@@ -146,8 +151,8 @@ export const directory = internalQuery({
 				a.workspaceEmail,
 				...(a.uioEmail ? [a.uioEmail] : []),
 			]),
-			positionEmails: internals.flatMap((m) =>
-				m.positionEmail ? [normalizeEmail(m.positionEmail)] : [],
+			positionEmails: [...held, ...positions].flatMap(({ email }) =>
+				email ? [normalizeEmail(email)] : [],
 			),
 			ignoredEmails: ignored.map((row) => row.email),
 			googleCandidates: accounts

@@ -142,7 +142,6 @@ describe("MemberDetails", () => {
 			[
 				"Rediger telefon",
 				"Rediger fødselsdato",
-				"Rediger verv-e-post",
 				"Rediger privat e-post",
 				"Rediger uio-kortnummer",
 				"Rediger verv",
@@ -356,15 +355,22 @@ describe("MemberDetails", () => {
 		expect(mutate.mock.calls[0]?.[1]).toMatchObject({ field: "birthDate", value: "" });
 	});
 
+	it.each([
+		["an address", "leder@ifinavet.no", ["Kopier verv-e-post"]],
+		["no address", undefined, []],
+	])("shows a position with %s and leaves editing to Verv", async (_what, positionEmail, copy) => {
+		await open(SUPER_ADMIN, { position: "Leder", positionEmail });
+		expect(labels("Kopier verv-e-post")).toEqual(copy);
+		expect(labels("Rediger verv-e-post")).toEqual([]);
+	});
+
 	it("edits one part of a position and keeps the rest", async () => {
+		Element.prototype.scrollIntoView = vi.fn();
+		vi.mocked(useQuery).mockReturnValue([{ name: "Leder" }, { name: "Nestleder" }]);
 		await open(SUPER_ADMIN, { role: "editor", position: "Leder", group: "Styret" });
 		await click("Rediger verv");
-		await type("Verv", " ");
-		await click("Lagre verv");
-		expect(document.querySelector('[role="alert"]')?.textContent).toBe("Skriv hva vervet heter.");
-		expect(mutate).not.toHaveBeenCalled();
-
-		await type("Verv", "Nestleder");
+		expect(document.querySelector('input[aria-label="Verv"]')).toBeNull();
+		expect(await choose("Verv", "Nestleder")).toEqual(["Leder", "Nestleder"]);
 		await click("Lagre verv");
 		expect(mutate.mock.calls).toEqual([
 			[
@@ -374,7 +380,6 @@ describe("MemberDetails", () => {
 					userId: "user1",
 					position: "Nestleder",
 					group: "Styret",
-					positionEmail: undefined,
 					role: "editor",
 				},
 			],

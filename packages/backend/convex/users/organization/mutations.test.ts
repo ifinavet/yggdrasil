@@ -4,6 +4,7 @@ import {
 	asUser,
 	grantRole,
 	insertInternal,
+	insertPosition,
 	insertUser,
 	refusalMessageFrom,
 	setup,
@@ -20,25 +21,23 @@ async function setupHandover() {
 	await grantRole(t, caller._id, "super-admin");
 	await grantRole(t, outgoing._id, "admin");
 	const groupId = await insertInternalGroup(t, "Styret");
-	const outgoingId = await insertInternal(t, outgoing._id, "Leder", {
-		positionEmail: "leder@example.test",
-		rank: 1,
-	});
+	const positionId = await insertPosition(t, "Leder", { email: "leder@example.test" });
+	const outgoingId = await insertInternal(t, outgoing._id, "Leder", { positionId });
 	const handOver = () =>
 		asUser(t, caller).mutation(upsertBoardMember, {
 			id: outgoingId,
 			userId: incoming._id,
 			position: "Leder",
 			group: "Styret",
-			positionEmail: "leder@example.test",
 			role: "admin",
 		});
-	return { t, groupId, caller, outgoing, outgoingId, incoming, handOver };
+	return { t, groupId, positionId, caller, outgoing, outgoingId, incoming, handOver };
 }
 
 describe("upsertBoardMember", () => {
 	it("hands the position over to another internal member", async () => {
-		const { t, groupId, outgoing, outgoingId, incoming, handOver } = await setupHandover();
+		const { t, groupId, positionId, outgoing, outgoingId, incoming, handOver } =
+			await setupHandover();
 		const incomingId = await insertInternal(t, incoming._id, "Intern");
 
 		await handOver();
@@ -48,15 +47,12 @@ describe("upsertBoardMember", () => {
 			current: await ctx.db.get(incomingId),
 			roles: await ctx.db.query("accessRights").collect(),
 		}));
-		expect(previous).toMatchObject({ position: "Intern", positionEmail: "" });
+		expect(previous).not.toHaveProperty("positionId");
 		expect(previous).not.toHaveProperty("group");
 		expect(previous).not.toHaveProperty("groupId");
-		expect(previous).not.toHaveProperty("rank");
 		expect(current).toMatchObject({
-			position: "Leder",
+			positionId,
 			groupId,
-			positionEmail: "leder@example.test",
-			rank: 1,
 		});
 		expect(roles).toEqual(
 			expect.arrayContaining([
@@ -67,15 +63,12 @@ describe("upsertBoardMember", () => {
 	});
 
 	it("changes nothing when the new holder is not an internal member", async () => {
-		const { t, outgoingId, incoming, handOver } = await setupHandover();
+		const { t, positionId, outgoingId, incoming, handOver } = await setupHandover();
 
 		expect(await refusalMessageFrom(handOver())).toBe(
 			`Fant ikke det nye styremedlemmet for bruker-ID: ${incoming._id}.`,
 		);
-		expect(await t.run((ctx) => ctx.db.get(outgoingId))).toMatchObject({
-			position: "Leder",
-			rank: 1,
-		});
+		expect(await t.run((ctx) => ctx.db.get(outgoingId))).toMatchObject({ positionId });
 	});
 });
 
@@ -91,18 +84,17 @@ describe("vacatePosition", () => {
 				.withIndex("by_userId", (q) => q.eq("userId", outgoing._id))
 				.unique(),
 		}));
-		expect(member).toMatchObject({ position: "Intern", positionEmail: "" });
+		expect(member).not.toHaveProperty("positionId");
 		expect(member).not.toHaveProperty("group");
 		expect(member).not.toHaveProperty("groupId");
-		expect(member).not.toHaveProperty("rank");
 		expect(role?.role).toBe("internal");
 	});
 
 	it("is closed to admins", async () => {
-		const { t, outgoing, outgoingId } = await setupHandover();
+		const { t, positionId, outgoing, outgoingId } = await setupHandover();
 		await expect(asUser(t, outgoing).mutation(vacatePosition, { id: outgoingId })).rejects.toThrow(
 			"Unauthorized",
 		);
-		expect(await t.run((ctx) => ctx.db.get(outgoingId))).toMatchObject({ position: "Leder" });
+		expect(await t.run((ctx) => ctx.db.get(outgoingId))).toMatchObject({ positionId });
 	});
 });

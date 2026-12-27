@@ -4,6 +4,7 @@ import {
 	COORDINATOR_CONTACT_EMAIL,
 	WEB_CONTACT_EMAIL,
 } from "@workspace/shared/constants/contact";
+import { WEBSITE_POSITIONS } from "@workspace/shared/organization/position";
 import ResponsiveCenterContainer from "@workspace/ui/components/responsive-center-container";
 import { Title } from "@workspace/ui/components/title";
 import { fetchQuery } from "convex/nextjs";
@@ -23,7 +24,7 @@ export default async function StudentsPage() {
 	cacheLife("max");
 
 	const coordinator = await fetchQuery(api.users.organization.queries.getBoardMemberByPosition, {
-		position: "Koordinator",
+		position: WEBSITE_POSITIONS.students,
 	});
 
 	return (
