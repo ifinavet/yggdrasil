@@ -9,6 +9,7 @@ import { internalForUser } from "../users/organization/helper";
 import { withChanges } from "../users/organization/history";
 import { accountForEmail, accountForUser } from "./accounts";
 import { runJob } from "./jobs";
+import { fillUserName, linkedTo } from "./names";
 
 async function makeInternal(ctx: MutationCtx, account: Doc<"memberAccounts">, userId: Id<"users">) {
 	if ((await getAssignedAccessRole(ctx, userId)) === null)
@@ -33,9 +34,10 @@ export async function activate(
 	userId: Id<"users">,
 ) {
 	await makeInternal(ctx, account, userId);
+	await fillUserName(ctx.db, userId, account);
 	await ctx.db.patch(account._id, {
 		stage: "active",
-		userId,
+		...linkedTo(userId),
 		contact: undefined,
 		contactHistory: undefined,
 		updatedAt: Date.now(),
@@ -62,7 +64,7 @@ export async function startOffboarding(
 	if (existing) {
 		await ctx.db.patch(existing._id, {
 			stage: "offboarding",
-			userId: internalMember.userId,
+			...linkedTo(internalMember.userId),
 			lastError: undefined,
 			updatedAt: now,
 		});
@@ -73,8 +75,6 @@ export async function startOffboarding(
 	if (!email) return;
 	const accountId = await ctx.db.insert("memberAccounts", {
 		workspaceEmail: email,
-		firstName: user?.firstName ?? "",
-		lastName: user?.lastName ?? "",
 		groupId: internalMember.groupId,
 		group: internalMember.group,
 		stage: "offboarding",

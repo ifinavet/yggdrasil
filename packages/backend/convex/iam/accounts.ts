@@ -67,8 +67,6 @@ export function activeAccountFields(
 	return {
 		workspaceEmail,
 		uioEmail,
-		firstName: user.firstName,
-		lastName: user.lastName,
 		groupId,
 		group,
 		stage: "active" as const,

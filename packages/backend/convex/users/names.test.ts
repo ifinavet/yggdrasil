@@ -10,22 +10,6 @@ import {
 	type TestBackend,
 } from "../../test/fixtures";
 import { api, internal } from "../_generated/api";
-import type { Id } from "../_generated/dataModel";
-
-async function insertAccount(t: TestBackend, userId: Id<"users">) {
-	return await t.run((ctx) =>
-		ctx.db.insert("memberAccounts", {
-			workspaceEmail: "kari@ifinavet.no",
-			firstName: "Kari",
-			lastName: "Gammel",
-			stage: "active",
-			google: "existing",
-			group: "",
-			userId,
-			updatedAt: 0,
-		}),
-	);
-}
 
 function rename(t: TestBackend, firstName: string | null, lastName: string | null) {
 	return t.mutation(internal.users.clerk.mutations.upsertFromClerk, {
@@ -49,15 +33,14 @@ async function namedPerson() {
 		lastName: "Gammel",
 	});
 	const studentId = await insertStudent(t, user._id);
-	const accountId = await insertAccount(t, user._id);
 	const admin = await insertUser(t, "admin@example.com");
 	await grantRole(t, admin._id, "super-admin");
-	return { t, user, studentId, accountId, admin: asUser(t, admin) };
+	return { t, studentId, admin: asUser(t, admin) };
 }
 
 describe("a changed name", () => {
-	it("reaches the student list, the search and the member account", async () => {
-		const { t, studentId, accountId, admin } = await namedPerson();
+	it("reaches the student list and the search", async () => {
+		const { t, studentId, admin } = await namedPerson();
 		await givePointsTo(t, studentId, 1);
 
 		await rename(t, " Kari ", "Ny ");
@@ -72,14 +55,10 @@ describe("a changed name", () => {
 		expect(await admin.query(api.users.students.queries.getAllWithPoints, {})).toMatchObject([
 			{ name: "Kari Ny" },
 		]);
-		expect(await t.run((ctx) => ctx.db.get(accountId))).toMatchObject({
-			firstName: "Kari",
-			lastName: "Ny",
-		});
 	});
 
 	it("keeps the known name when Clerk has none", async () => {
-		const { t, accountId, admin } = await namedPerson();
+		const { t, admin } = await namedPerson();
 
 		await rename(t, null, null);
 
@@ -87,7 +66,6 @@ describe("a changed name", () => {
 			paginationOpts: { numItems: 10, cursor: null },
 		});
 		expect(page.map(({ name }) => name)).toEqual(["Kari Gammel"]);
-		expect(await t.run((ctx) => ctx.db.get(accountId))).toMatchObject({ lastName: "Gammel" });
 	});
 });
 

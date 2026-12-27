@@ -33,8 +33,8 @@ export const iamSchema = {
 	memberAccounts: defineTable({
 		workspaceEmail: v.string(),
 		uioEmail: v.optional(v.string()),
-		firstName: v.string(),
-		lastName: v.string(),
+		firstName: v.optional(v.string()),
+		lastName: v.optional(v.string()),
 		...membershipFields,
 		stage: accountStages,
 		google: googleStates,
