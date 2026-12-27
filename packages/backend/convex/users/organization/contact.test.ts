@@ -52,6 +52,7 @@ describe("contact.save", () => {
 		["birthDate", "2002-02-28", "2002-02-28"],
 		["privateEmail", " Per@Privat.Example ", "per@privat.example"],
 		["cardNumber", " UBO 0000013 ", "UBO 0000013"],
+		["cardNumber", "000000.01.0000013", "000000.01.0000013"],
 	] as const)("stores %s %j as %j", async (field, value, expected) => {
 		await save(member, field, value);
 		expect(await saved()).toEqual({ [field]: expected });
