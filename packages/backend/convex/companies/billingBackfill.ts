@@ -6,10 +6,17 @@ import { hideDeletedFromWriter } from "../deletions/database";
 import { type MutationCtx, mutation } from "../functions";
 import type { CompanyChangesDoc } from "../jobListingOrders/schema";
 import { migrations } from "../migrations";
-import { findOrInsertAddress, typedAddress } from "./billingAddresses";
+import { type Address, findOrInsertAddress, typedAddress } from "./billingAddresses";
 import type { billingFields } from "./schema";
 
 const BATCH = 10;
+
+async function saveTyped(ctx: MutationCtx, companyId: Id<"companies"> | undefined, typed: Address) {
+	if (!typed.address && !typed.email) return;
+	return companyId
+		? await findOrInsertAddress(ctx, companyId, typed)
+		: await ctx.db.insert("billingAddresses", typed);
+}
 
 async function moveBilling(
 	db: MutationCtx["db"],
@@ -17,11 +24,9 @@ async function moveBilling(
 	companyId: Id<"companies"> | undefined,
 	{ addressId: linked, reference, ehfInvoice, ...text }: Infer<typeof billingFields>,
 ) {
+	if (Object.values(text).every((value) => value === undefined)) return;
 	const typed = typedAddress(text);
-	if (linked || !(typed.address || typed.email)) return;
-	const addressId = companyId
-		? await findOrInsertAddress({ ...ctx, db }, companyId, typed)
-		: await db.insert("billingAddresses", typed);
+	const addressId = linked ?? (await saveTyped({ ...ctx, db }, companyId, typed));
 	return { billing: { addressId, reference, ehfInvoice } };
 }
 

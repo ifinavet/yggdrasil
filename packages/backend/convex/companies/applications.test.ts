@@ -52,7 +52,12 @@ describe("company links", () => {
 
 	it("keeps the link when the company changes organisation number", async () => {
 		const { admin, companyId, fields, profile } = await applicationSetup(ORG_NUMBER);
-		await admin.mutation(api.companies.backfill.linkAll, {});
+		await admin.mutation(api.companies.mutations.update, {
+			...fields,
+			id: companyId,
+			orgNumber: ORG_NUMBER,
+		});
+		expect(await profile()).toBe(companyId);
 		await admin.mutation(api.companies.mutations.update, {
 			...fields,
 			id: companyId,
@@ -66,7 +71,12 @@ describe("company links", () => {
 
 	it("moves the link from a deleted company to its replacement", async () => {
 		const { admin, companyId, fields, profile } = await applicationSetup(ORG_NUMBER);
-		await admin.mutation(api.companies.backfill.linkAll, {});
+		await admin.mutation(api.companies.mutations.update, {
+			...fields,
+			id: companyId,
+			orgNumber: ORG_NUMBER,
+		});
+		expect(await profile()).toBe(companyId);
 		await admin.mutation(api.companies.mutations.remove, { id: companyId });
 		expect(await profile()).toBeNull();
 
@@ -74,19 +84,5 @@ describe("company links", () => {
 		const replacement = await profile();
 		expect(replacement).not.toBeNull();
 		expect(replacement).not.toBe(companyId);
-	});
-
-	it("links existing applications once", async () => {
-		const { admin, companyId, linkedCompany } = await applicationSetup(ORG_NUMBER);
-		expect(await admin.mutation(api.companies.backfill.linkAll, {})).toEqual({ linked: 1 });
-		expect(await linkedCompany()).toBe(companyId);
-		expect(await admin.mutation(api.companies.backfill.linkAll, {})).toEqual({ linked: 0 });
-	});
-
-	it("refuses the job for an admin", async () => {
-		const { t } = await applicationSetup(ORG_NUMBER);
-		const user = await insertUser(t, "vanlig@ifinavet.no");
-		await grantRole(t, user._id, "admin");
-		await expect(asUser(t, user).mutation(api.companies.backfill.linkAll, {})).rejects.toThrow();
 	});
 });

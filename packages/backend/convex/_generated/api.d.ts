@@ -9,7 +9,6 @@
  */
 
 import type * as admissions_access from "../admissions/access.js";
-import type * as admissions_backfill from "../admissions/backfill.js";
 import type * as admissions_board from "../admissions/board.js";
 import type * as admissions_counts from "../admissions/counts.js";
 import type * as admissions_delivery_actions from "../admissions/delivery/actions.js";
@@ -31,8 +30,8 @@ import type * as admissions_semester from "../admissions/semester.js";
 import type * as auth_accessRights from "../auth/accessRights.js";
 import type * as auth_currentUser from "../auth/currentUser.js";
 import type * as auth_local from "../auth/local.js";
+import type * as cleanup from "../cleanup.js";
 import type * as companies_applications from "../companies/applications.js";
-import type * as companies_backfill from "../companies/backfill.js";
 import type * as companies_billingAddresses from "../companies/billingAddresses.js";
 import type * as companies_billingBackfill from "../companies/billingBackfill.js";
 import type * as companies_contacts from "../companies/contacts.js";
@@ -209,7 +208,6 @@ import type * as semesterPlanning_registry_actions from "../semesterPlanning/reg
 import type * as semesterPlanning_registry_client from "../semesterPlanning/registry/client.js";
 import type * as semesterPlanning_registry_messages from "../semesterPlanning/registry/messages.js";
 import type * as semesterPlanning_rules from "../semesterPlanning/rules.js";
-import type * as semesterPlanning_semesters_backfill from "../semesterPlanning/semesters/backfill.js";
 import type * as semesterPlanning_semesters_helper from "../semesterPlanning/semesters/helper.js";
 import type * as semesterPlanning_semesters_mutations from "../semesterPlanning/semesters/mutations.js";
 import type * as semesterPlanning_semesters_queries from "../semesterPlanning/semesters/queries.js";
@@ -223,7 +221,6 @@ import type * as users_names from "../users/names.js";
 import type * as users_organization_contact from "../users/organization/contact.js";
 import type * as users_organization_contactPrompt from "../users/organization/contactPrompt.js";
 import type * as users_organization_former from "../users/organization/former.js";
-import type * as users_organization_groupText from "../users/organization/groupText.js";
 import type * as users_organization_groups from "../users/organization/groups.js";
 import type * as users_organization_helper from "../users/organization/helper.js";
 import type * as users_organization_history from "../users/organization/history.js";
@@ -244,7 +241,6 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   "admissions/access": typeof admissions_access;
-  "admissions/backfill": typeof admissions_backfill;
   "admissions/board": typeof admissions_board;
   "admissions/counts": typeof admissions_counts;
   "admissions/delivery/actions": typeof admissions_delivery_actions;
@@ -266,8 +262,8 @@ declare const fullApi: ApiFromModules<{
   "auth/accessRights": typeof auth_accessRights;
   "auth/currentUser": typeof auth_currentUser;
   "auth/local": typeof auth_local;
+  cleanup: typeof cleanup;
   "companies/applications": typeof companies_applications;
-  "companies/backfill": typeof companies_backfill;
   "companies/billingAddresses": typeof companies_billingAddresses;
   "companies/billingBackfill": typeof companies_billingBackfill;
   "companies/contacts": typeof companies_contacts;
@@ -444,7 +440,6 @@ declare const fullApi: ApiFromModules<{
   "semesterPlanning/registry/client": typeof semesterPlanning_registry_client;
   "semesterPlanning/registry/messages": typeof semesterPlanning_registry_messages;
   "semesterPlanning/rules": typeof semesterPlanning_rules;
-  "semesterPlanning/semesters/backfill": typeof semesterPlanning_semesters_backfill;
   "semesterPlanning/semesters/helper": typeof semesterPlanning_semesters_helper;
   "semesterPlanning/semesters/mutations": typeof semesterPlanning_semesters_mutations;
   "semesterPlanning/semesters/queries": typeof semesterPlanning_semesters_queries;
@@ -458,7 +453,6 @@ declare const fullApi: ApiFromModules<{
   "users/organization/contact": typeof users_organization_contact;
   "users/organization/contactPrompt": typeof users_organization_contactPrompt;
   "users/organization/former": typeof users_organization_former;
-  "users/organization/groupText": typeof users_organization_groupText;
   "users/organization/groups": typeof users_organization_groups;
   "users/organization/helper": typeof users_organization_helper;
   "users/organization/history": typeof users_organization_history;

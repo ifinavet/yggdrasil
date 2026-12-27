@@ -1,13 +1,10 @@
 import { companyContactSchema } from "@workspace/shared/companies/contact";
 import { nameKey } from "@workspace/shared/utils";
 import { ConvexError, v } from "convex/values";
-import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import { adminRoles, internalRoles, requireRole, superAdminRoles } from "../auth/accessRights";
-import { hideDeletedFromWriter } from "../deletions/database";
+import { adminRoles, internalRoles, requireRole } from "../auth/accessRights";
 import { deletionReceipt, softDelete } from "../deletions/softDelete";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
-import { migrations } from "../migrations";
 
 type Contact = { name: string; email?: string; phone?: string };
 
@@ -107,84 +104,5 @@ export const remove = mutation({
 			actor: user._id,
 			rows: { companyContacts: [contact] },
 		});
-	},
-});
-
-async function usedContacts(ctx: QueryCtx, companyId: Id<"companies">) {
-	const [events, orders, listings] = await Promise.all([
-		ctx.db
-			.query("events")
-			.withIndex("by_hostingCompany_and_eventStart", (q) => q.eq("hostingCompany", companyId))
-			.collect(),
-		ctx.db
-			.query("jobListingOrders")
-			.withIndex("by_companyId", (q) => q.eq("companyId", companyId))
-			.collect(),
-		ctx.db
-			.query("jobListings")
-			.withIndex("by_company", (q) => q.eq("company", companyId))
-			.collect(),
-	]);
-	const fromEvents = events.map(async ({ _id }) => {
-		const [application, planning] = await Promise.all([
-			ctx.db
-				.query("companyApplications")
-				.withIndex("by_eventId", (q) => q.eq("eventId", _id))
-				.first(),
-			ctx.db
-				.query("eventPlanning")
-				.withIndex("by_eventId", (q) => q.eq("eventId", _id))
-				.first(),
-		]);
-		return [
-			...(application ? [{ at: application._creationTime, contact: application.contact }] : []),
-			...(planning
-				? [
-						{
-							at: planning._creationTime,
-							contact: { name: planning.contactName, email: planning.contactEmail },
-						},
-					]
-				: []),
-		];
-	});
-	const fromListings = listings.map(async ({ _id }) =>
-		(
-			await ctx.db
-				.query("jobListingContacts")
-				.withIndex("by_listingId", (q) => q.eq("listingId", _id))
-				.collect()
-		).map(({ _creationTime, name, email, phone }) => ({
-			at: _creationTime,
-			contact: { name, email, phone },
-		})),
-	);
-	const fromOrders = orders
-		.filter(({ status }) => status === "published")
-		.map(({ _creationTime, contact }) => ({ at: _creationTime, contact }));
-	return [...(await Promise.all([...fromEvents, ...fromListings])).flat(), ...fromOrders]
-		.sort((a, b) => a.at - b.at)
-		.map(({ contact }) => contact);
-}
-
-export const copyContacts = migrations.define({
-	table: "companies",
-	batchSize: 1,
-	migrateOne: async (ctx, { _id, deletedAt }) => {
-		if (deletedAt !== undefined) return;
-		const visible = { ...ctx, db: hideDeletedFromWriter(ctx.db) };
-		for (const contact of await usedContacts(visible, _id)) {
-			await upsertContact(visible, _id, contact);
-		}
-	},
-});
-
-export const copyAll = mutation({
-	args: {},
-	returns: v.null(),
-	handler: async (ctx) => {
-		await requireRole(ctx, superAdminRoles);
-		await migrations.runOne(ctx, internal.companies.contacts.copyContacts);
-		return null;
 	},
 });

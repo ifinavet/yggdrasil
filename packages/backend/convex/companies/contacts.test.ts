@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
 	asUser,
 	DAY_IN_MS,
@@ -254,7 +254,6 @@ describe("save and remove", () => {
 		await expect(t.query(contacts.list, { companyId })).rejects.toThrow();
 		await expect(internal.mutation(contacts.save, { companyId, ...KARI })).rejects.toThrow();
 		await expect(internal.mutation(contacts.remove, { contactId: saved._id })).rejects.toThrow();
-		await expect(internal.mutation(contacts.copyAll, {})).rejects.toThrow();
 	});
 
 	it("brings a deleted contact back, alone or with its company", async () => {
@@ -279,37 +278,6 @@ describe("save and remove", () => {
 		expect(await list()).toEqual([]);
 		await admin.mutation(undo, { deletionId: later.deletionId });
 		expect(await list()).toEqual([KARI]);
-	});
-});
-
-describe("copyAll", () => {
-	beforeEach(() => vi.useFakeTimers());
-	afterEach(() => vi.useRealTimers());
-
-	it("collects each person once, with the newest details", async () => {
-		const { t, companyId } = await setup({ transactionLimits: true });
-		const user = await insertUser(t, "super@example.test");
-		await grantRole(t, user._id, "super-admin");
-		const admin = asUser(t, user);
-		const semesterId = await insertSemester(t);
-		const eventId = await insertEvent(t, companyId);
-		await insertApplication(t, semesterId, { eventId, contact: { ...KARI, phone: "41111111" } });
-		await insertApplication(t, semesterId, {
-			companyId,
-			contact: { ...KARI, email: "uten@example.test" },
-		});
-		await t.run(async (ctx) => {
-			for (let index = 0; index < 200; index++) {
-				const listingId = await ctx.db.insert("jobListings", listing(companyId));
-				await ctx.db.insert("jobListingContacts", { listingId, ...KARI });
-			}
-		});
-
-		await admin.mutation(contacts.copyAll, {});
-		await t.finishAllScheduledFunctions(vi.runAllTimers, 1000);
-
-		const copied = await admin.query(contacts.list, { companyId });
-		expect(copied).toEqual([{ _id: expect.any(String), ...KARI }]);
 	});
 });
 
