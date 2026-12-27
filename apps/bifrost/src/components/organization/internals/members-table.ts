@@ -36,7 +36,9 @@ function memberCells({ fullName, studyProgram, uioEmail, email, contact }: Membe
 
 export function membersTable(members: readonly Member[]) {
 	const sections = groupMembers(members);
-	const board = sections.filter((section) => section.members.some(isBoardMember));
+	const board = sections.filter((section) =>
+		section.members.some((member) => isBoardMember(member)),
+	);
 	const groups = sections.filter((section) => !board.includes(section));
 	const blocks = [
 		...board.map((section) => [

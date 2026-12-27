@@ -44,7 +44,9 @@ export function AddBoardMember({
 	const roleId = useId();
 	const saveBoardMember = useMutation(api.users.organization.mutations.upsertBoardMember);
 	const active = members.filter((member) => !member.pending);
-	const boardUserIds = new Set<string>(active.filter(isBoardMember).map(({ userId }) => userId));
+	const boardUserIds = new Set<string>(
+		active.filter((member) => isBoardMember(member)).map(({ userId }) => userId),
+	);
 
 	const form = useForm({
 		defaultValues: { ...EMPTY, termEndsOn: boardTermEnd(Date.now()) },
