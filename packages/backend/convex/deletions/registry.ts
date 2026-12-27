@@ -94,7 +94,6 @@ export const DELETION_RULES: Record<DeletionKind, KindRules> = {
 	jobListing: {
 		requireRightToUndo: (ctx) => requireRole(ctx, internalRoles),
 		requireRestorable: requireListingCompany,
-		restorableWithout: ["jobListingContacts"],
 	},
 	planEvent: planEventRules,
 	point: {
