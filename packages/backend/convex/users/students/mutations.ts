@@ -9,6 +9,7 @@ import { internal } from "../../_generated/api";
 import { adminRoles, userHasRole } from "../../auth/accessRights";
 import { getCurrentUserOrThrow, getIdentity } from "../../auth/currentUser";
 import { internalMutation, mutation } from "../../functions";
+import { PENDING_NAME } from "../names";
 import { studentForUser } from "./helper";
 import { studentDegree } from "./schema";
 
@@ -37,8 +38,8 @@ export const createByExternalId = mutation({
 
 		const userId = await ctx.runMutation(internal.users.clerk.mutations.createIfNotExists, {
 			externalId,
-			firstName: identity?.givenName?.trimEnd() ?? "Pending...",
-			lastName: identity?.familyName?.trimEnd() ?? "Pending...",
+			firstName: identity?.givenName?.trimEnd() ?? PENDING_NAME,
+			lastName: identity?.familyName?.trimEnd() ?? PENDING_NAME,
 			email: identity?.email ?? "Pending...",
 			image: identity?.profileUrl ?? "Pending...",
 		});

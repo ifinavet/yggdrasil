@@ -84,7 +84,6 @@ it("keeps published slots pinned and does not rebook cancelled interviews automa
 				"admissionApplications",
 				applicationFields(periodId, userId, {
 					studentProfile: {
-						name: "Applicant",
 						studyProgram: "Informatikk",
 						year: 1,
 						degree: "Bachelor",

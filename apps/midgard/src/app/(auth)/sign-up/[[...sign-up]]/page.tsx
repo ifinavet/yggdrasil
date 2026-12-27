@@ -49,7 +49,6 @@ type PendingStudent = {
 	studyProgram: SignUpFormSchema["studyProgram"];
 	degree: SignUpFormSchema["degree"];
 	year: number;
-	name: string;
 };
 
 type PendingSignUp = {

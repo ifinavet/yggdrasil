@@ -164,7 +164,6 @@ describe("deleting a user from Clerk", () => {
 		await expect(
 			asUser(t, user).mutation(api.users.students.mutations.createByExternalId, {
 				externalId: user.externalId,
-				name: "Old name",
 				degree: "Bachelor",
 				year: 1,
 				studyProgram: "Informatikk: programmering og systemarkitektur",

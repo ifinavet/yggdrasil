@@ -1,6 +1,8 @@
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../functions";
 
+export const PENDING_NAME = "Pending...";
+
 export const fullName = ({ firstName, lastName }: Pick<Doc<"users">, "firstName" | "lastName">) =>
 	`${firstName.trim()} ${lastName.trim()}`.trim();
 
