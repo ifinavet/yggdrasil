@@ -106,6 +106,11 @@ export function nextTermAfter(today: string): SemesterRef {
 	return termAfter(termOfDay(today));
 }
 
+export function currentAndNextTerm(today: string): [SemesterRef, SemesterRef] {
+	const current = termOfDay(today);
+	return [current, termAfter(current)];
+}
+
 export function semesterSortKey({ year, term }: SemesterRef): number {
 	return year * 2 + (term === "autumn" ? 1 : 0);
 }

@@ -1,4 +1,5 @@
 import { ADMISSION_CONSENT } from "@workspace/shared/admissions";
+import { osloToday, termOfDay } from "@workspace/shared/time";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { insertInternalGroup, interviewForApplication } from "../../../test/admissions-fixtures";
 import {
@@ -53,6 +54,7 @@ async function openPeriod(
 ) {
 	const now = Date.now();
 	return await admin.mutation(api.admissions.mutations.createPeriod, {
+		semester: termOfDay(osloToday(Date.now())),
 		applicationStartAt: now - DAY,
 		applicationEndAt: now + DAY,
 		interviewStartAt: now + 2 * DAY,
@@ -287,6 +289,7 @@ it("validates independent period windows, the 14-day cap, selected interviewers,
 	const now = Date.now();
 	await expect(
 		admin.mutation(api.admissions.mutations.createPeriod, {
+			semester: termOfDay(osloToday(Date.now())),
 			applicationStartAt: now,
 			applicationEndAt: now + 15 * DAY,
 			interviewStartAt: now + 16 * DAY,

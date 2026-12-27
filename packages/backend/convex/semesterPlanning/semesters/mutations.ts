@@ -320,6 +320,11 @@ export const deleteSemester = mutation({
 		if ((await eventsInSemester(ctx, semesterId)).length > 0) {
 			throw new ConvexError("Semesteret har arrangementer og kan ikke slettes.");
 		}
+		const admission = await ctx.db
+			.query("admissionPeriods")
+			.withIndex("by_semesterId", (q) => q.eq("semesterId", semesterId))
+			.first();
+		if (admission) throw new ConvexError("Semesteret har opptak og kan ikke slettes.");
 
 		const pending = await takeAll(
 			ctx.db
