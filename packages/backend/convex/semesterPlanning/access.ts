@@ -7,7 +7,7 @@ import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
 import { internalForCaller } from "../users/organization/helper";
 import { updateMember } from "../users/organization/history";
 
-async function getPlanRights(ctx: QueryCtx | MutationCtx, userId: Id<"users">) {
+export async function getPlanRights(ctx: QueryCtx | MutationCtx, userId: Id<"users">) {
 	if (await userHasRole(ctx, userId, superAdminRoles))
 		return { canPlan: true, canManageAccess: true };
 	if (!(await userHasRole(ctx, userId, internalRoles)))

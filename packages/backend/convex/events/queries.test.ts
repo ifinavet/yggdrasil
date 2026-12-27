@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
 	grantRole,
+	insertApplication,
 	insertEvent,
 	insertRegistration,
+	insertSemester,
 	insertUser,
 	refusalMessageFrom,
 	setup,
@@ -428,5 +430,67 @@ describe("event queries withhold internal fields", () => {
 		for (const organizer of latest[0].organizers) {
 			expect(organizer).not.toHaveProperty("slackUserId");
 		}
+	});
+});
+
+describe("getLinks", () => {
+	it("gives the company to admins and the application to planners", async () => {
+		const { t, companyId } = await setup();
+		const eventId = await insertEvent(t, companyId);
+		const semesterId = await insertSemester(t);
+		const productId = await t.run((ctx) =>
+			ctx.db.insert("products", {
+				name: "Bedriftspresentasjon",
+				shortDescription: "",
+				longDescription: "",
+				category: "event",
+				vatRate: 25,
+				sortOrder: 0,
+				active: true,
+			}),
+		);
+		const applicationId = await insertApplication(t, semesterId, { eventId, productId });
+		const linksFor = async (role: "super-admin" | "admin" | "internal", planner = false) => {
+			const user = await insertUser(t, `${role}-${planner}@example.com`);
+			await grantRole(t, user._id, role);
+			if (planner) {
+				await t.run((ctx) =>
+					ctx.db.insert("internals", {
+						userId: user._id,
+						group: "",
+						position: "Intern",
+						semesterPlanAccess: true,
+					}),
+				);
+			}
+			return asUser(t, user).query(api.events.queries.getLinks, { identifier: eventId });
+		};
+
+		expect(await linksFor("super-admin")).toEqual({ companyId, applicationId });
+		expect(await linksFor("admin")).toEqual({ companyId });
+		expect(await linksFor("internal", true)).toEqual({ applicationId });
+		expect(await linksFor("internal")).toEqual({});
+
+		await t.run(async (ctx) => {
+			await ctx.db.patch(companyId, { deletedAt: 1 });
+			await ctx.db.patch(applicationId, { deletedAt: 1 });
+		});
+		const user = await insertUser(t, "later@example.com");
+		await grantRole(t, user._id, "super-admin");
+		expect(
+			await asUser(t, user).query(api.events.queries.getLinks, { identifier: eventId }),
+		).toEqual({});
+	});
+
+	it("refuses students", async () => {
+		const { t, companyId } = await setup();
+		const eventId = await insertEvent(t, companyId);
+		const student = await insertUser(t, "student@example.com");
+
+		expect(
+			await refusalMessageFrom(
+				asUser(t, student).query(api.events.queries.getLinks, { identifier: eventId }),
+			),
+		).toContain("Unauthorized");
 	});
 });

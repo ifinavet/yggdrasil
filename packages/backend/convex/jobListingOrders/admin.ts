@@ -9,6 +9,7 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalRoles, requireRole } from "../auth/accessRights";
 import { linkApplications } from "../companies/applications";
+import { upsertContact } from "../companies/contacts";
 import { companyByOrgNumber, findCompanyLogoUrl } from "../companies/helper";
 import { companyBilling } from "../companies/schema";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
@@ -287,6 +288,7 @@ export const approve = mutation({
 			throw new ConvexError("Godkjenn eller avvis endringen i bedriftsinformasjonen først.");
 		}
 		const companyId = await companyForPublishing(ctx, order);
+		await upsertContact(ctx, companyId, order.contact);
 		const orderedProduct = await ctx.db.get(order.productId);
 		const productFields = orderedProduct
 			? { product: toProductSnapshot(orderedProduct) }

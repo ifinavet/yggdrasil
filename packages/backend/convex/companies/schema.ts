@@ -42,6 +42,14 @@ export const companiesSchema = {
 			searchField: "name",
 		}),
 
+	companyContacts: defineTable({
+		companyId: v.id("companies"),
+		name: v.string(),
+		email: v.optional(v.string()),
+		phone: v.optional(v.string()),
+		...softDeleteFields,
+	}).index("by_companyId", ["companyId"]),
+
 	companyLogos: defineTable({
 		name: v.string(),
 		image: v.id("_storage"),
