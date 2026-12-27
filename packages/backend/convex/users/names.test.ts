@@ -93,6 +93,41 @@ describe("a changed name", () => {
 	});
 });
 
+describe("listOutdated", () => {
+	const all = { paginationOpts: { numItems: 10, cursor: null } };
+
+	it("returns the stored names that differ from the account", async () => {
+		const { t, user, studentId, accountId, admin } = await namedPerson();
+		const outdated = async () => (await admin.query(api.users.names.listOutdated, all)).page;
+		expect(await outdated()).toEqual([]);
+
+		await t.run((ctx) => ctx.db.patch(user._id, { lastName: "Ny" }));
+		expect(await outdated()).toEqual([
+			{
+				student: { id: studentId, name: "Kari Gammel" },
+				account: { id: accountId, name: "Kari Gammel" },
+			},
+		]);
+
+		await t.run((ctx) => ctx.db.patch(accountId, { lastName: "Ny" }));
+		expect(await outdated()).toEqual([
+			{ student: { id: studentId, name: "Kari Gammel" }, account: null },
+		]);
+
+		await t.run((ctx) => ctx.db.patch(user._id, { firstName: "", lastName: "" }));
+		expect(await outdated()).toEqual([]);
+	});
+
+	it.each(["admin", "internal"] as const)("refuses %s", async (role) => {
+		const { t } = await namedPerson();
+		const ordinary = await insertUser(t, "vanlig@example.com");
+		await grantRole(t, ordinary._id, role);
+		await expect(asUser(t, ordinary).query(api.users.names.listOutdated, all)).rejects.toThrow(
+			"Unauthorized",
+		);
+	});
+});
+
 describe("copyAll", () => {
 	beforeEach(() => vi.useFakeTimers());
 	afterEach(() => vi.useRealTimers());
