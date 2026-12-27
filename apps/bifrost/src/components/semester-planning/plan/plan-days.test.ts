@@ -28,7 +28,7 @@ const kari = "kari" as Id<"users">;
 
 function planEvent(id: string, date: string, overrides: Partial<PlanEventRow> = {}): PlanEventRow {
 	return {
-		_id: id as Id<"semesterPlanEvents">,
+		planEventId: id as Id<"semesterPlanEvents">,
 		eventId: `event-${id}` as Id<"events">,
 		date,
 		eventStart: Date.parse(`${date}T14:15:00Z`),
@@ -96,6 +96,12 @@ describe("buildPlanDays with events in the plan", () => {
 			["2027-02-11", "free"],
 		]);
 		expect(days[0]).toMatchObject({ extraDay: false });
+	});
+
+	it("calls no day extra in a semester without dates", () => {
+		expect(buildPlanDays([], [], undefined, [planEvent("w", "2025-10-08")])).toMatchObject([
+			{ kind: "event", date: "2025-10-08", extraDay: false },
+		]);
 	});
 
 	it("adds an extra day for an event on a weekday without a semester date, in calendar order", () => {

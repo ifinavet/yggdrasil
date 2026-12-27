@@ -98,6 +98,65 @@ describe("register", () => {
 	});
 });
 
+describe("list", () => {
+	const list = api.semesterPlanning.interest.queries.list;
+
+	async function planner(t: TestBackend, position: string, role: "admin" | "internal") {
+		const user = await insertUser(t, `${position}-${role}@ifinavet.no`);
+		await grantRole(t, user._id, role);
+		await insertInternal(t, user._id, position);
+		return asUser(t, user);
+	}
+
+	it.each([
+		["same name", "Fjordkode AS", true],
+		["other casing and no company form", " fjordkode ", true],
+		["longer name", "Fjordkode Norge AS", false],
+	])("company with %s", async (_case, companyName, matched) => {
+		const { t, companyId } = await setup();
+		await t.run((ctx) => ctx.db.patch(companyId, { name: "Fjordkode AS" }));
+		await t.mutation(register, { companyName, email: "ingrid@fjordkode.no" });
+
+		const [row] = await (await planner(t, "Leder", "admin")).query(list, {});
+		expect(row).toMatchObject({
+			companyName: companyName.trim(),
+			email: "ingrid@fjordkode.no",
+			companyId: matched ? companyId : null,
+		});
+	});
+
+	it("leaves two companies with the same name unmatched", async () => {
+		const { t, companyId } = await setup();
+		await t.run(async (ctx) => {
+			const company = await ctx.db.get(companyId);
+			if (!company) throw new Error("Missing company");
+			const { _id, _creationTime, ...fields } = company;
+			await ctx.db.patch(companyId, { name: "Fjordkode" });
+			await ctx.db.insert("companies", { ...fields, name: "Fjordkode AS", orgNumber: 1 });
+		});
+		await t.mutation(register, { companyName: "Fjordkode", email: "ingrid@fjordkode.no" });
+
+		const [row] = await (await planner(t, "Leder", "admin")).query(list, {});
+		expect(row?.companyId).toBeNull();
+	});
+
+	it("keeps the company link for admins", async () => {
+		const { t, companyId } = await setup();
+		await t.run((ctx) => ctx.db.patch(companyId, { name: "Fjordkode" }));
+		await t.mutation(register, { companyName: "Fjordkode", email: "ingrid@fjordkode.no" });
+
+		const [row] = await (await planner(t, "Leder", "internal")).query(list, {});
+		expect(row).toMatchObject({ companyName: "Fjordkode", companyId: null });
+	});
+
+	it("refuses internals who do not plan", async () => {
+		const { t } = await setup();
+		await expect((await planner(t, "Intern", "internal")).query(list, {})).rejects.toThrow(
+			"Unauthorized",
+		);
+	});
+});
+
 describe("telling companies when applications open", () => {
 	async function interested(t: TestBackend) {
 		return await t.run((ctx) => ctx.db.query("companyInterest").collect());
@@ -119,7 +178,7 @@ describe("telling companies when applications open", () => {
 		const editor = await insertUser(t, "kari@ifinavet.no");
 		await grantRole(t, editor._id, "editor");
 		await insertInternal(t, editor._id, "Bedriftskontakt");
-		const semesterId = await insertSemester(t, { status: "draft", lastDate: "2099-05-13" });
+		const semesterId = await insertSemester(t, { year: 2099, status: "draft" });
 		await t.run((ctx) => ctx.db.insert("semesterDates", { semesterId, date: "2027-01-21" }));
 		const setStatus = api.semesterPlanning.semesters.mutations.setStatus;
 

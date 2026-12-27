@@ -1,9 +1,10 @@
 import { termsPath } from "@workspace/shared/semester/application";
 import {
 	hasSemesterEnded,
-	osloDateTimeToEpoch,
 	osloToday,
+	presentationDaysBetween,
 	type SemesterRef,
+	semesterPeriod,
 	semesterSortKey,
 	termOfDay,
 } from "@workspace/shared/time";
@@ -102,22 +103,6 @@ export async function settingsFromLatestSemester(
 
 export const SEMESTER_EVENTS_LIMIT = 500;
 
-export async function eventsInSemesterRange(
-	ctx: QueryCtx | MutationCtx,
-	semester: Pick<Doc<"semesters">, "firstDate" | "lastDate">,
-): Promise<Doc<"events">[]> {
-	const { firstDate, lastDate } = semester;
-	if (!firstDate || !lastDate) return [];
-	return ctx.db
-		.query("events")
-		.withIndex("by_eventStart", (q) =>
-			q
-				.gte("eventStart", osloDateTimeToEpoch(firstDate, "00:00"))
-				.lte("eventStart", osloDateTimeToEpoch(lastDate, "23:59")),
-		)
-		.take(SEMESTER_EVENTS_LIMIT);
-}
-
 export async function eventsInSemester(
 	ctx: QueryCtx | MutationCtx,
 	semesterId: Id<"semesters">,
@@ -128,23 +113,44 @@ export async function eventsInSemester(
 		.take(SEMESTER_EVENTS_LIMIT);
 }
 
+export async function insertSemesterDates(
+	ctx: MutationCtx,
+	semesterId: Id<"semesters">,
+	ref: SemesterRef,
+): Promise<void> {
+	const { firstDate, lastDate } = semesterPeriod(ref);
+	await Promise.all(
+		presentationDaysBetween(firstDate, lastDate).map((date) =>
+			ctx.db.insert("semesterDates", { semesterId, date }),
+		),
+	);
+}
+
 export async function insertDraftSemester(
 	ctx: MutationCtx,
 	{ year, term }: SemesterRef,
 ): Promise<Id<"semesters">> {
-	return ctx.db.insert("semesters", {
+	const semesterId = await ctx.db.insert("semesters", {
 		year,
 		term,
 		status: "draft",
 		...(await settingsFromLatestSemester(ctx)),
 	});
+	await insertSemesterDates(ctx, semesterId, { year, term });
+	return semesterId;
 }
 
 export async function semesterForEvent(
 	ctx: MutationCtx,
 	eventStart: number,
 ): Promise<Id<"semesters">> {
-	const ref = termOfDay(osloToday(eventStart));
+	return await findOrInsertSemester(ctx, termOfDay(osloToday(eventStart)));
+}
+
+export async function findOrInsertSemester(
+	ctx: MutationCtx,
+	ref: SemesterRef,
+): Promise<Id<"semesters">> {
 	const existing = await findSemester(ctx, ref.year, ref.term);
 	if (existing) return existing._id;
 	if (hasSemesterEnded(ref, Date.now())) {

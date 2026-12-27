@@ -120,6 +120,7 @@ export const semesterPlanningSchema = {
 	companyInterest: defineTable({
 		companyName: v.string(),
 		email: v.string(),
+		companyId: v.optional(v.id("companies")),
 	}).index("by_email", ["email"]),
 
 	semesters: defineTable({
@@ -167,6 +168,7 @@ export const semesterPlanningSchema = {
 		submissionId: v.optional(v.string()),
 		formVersion: v.number(),
 		orgNumber: v.string(),
+		companyId: v.optional(v.id("companies")),
 		registry: brregSnapshotAtSubmission,
 		contact: applicationContact,
 		productId: v.id("products"),
@@ -198,6 +200,7 @@ export const semesterPlanningSchema = {
 		orgResponsibleUserId: v.optional(v.id("users")),
 		internalNotes: v.optional(v.string()),
 		food: v.optional(v.string()),
+		foodItem: v.optional(v.id("foodItems")),
 		room: v.optional(v.string()),
 		eventId: v.optional(v.id("events")),
 		sheetRowAddedAt: v.optional(v.number()),
@@ -207,6 +210,7 @@ export const semesterPlanningSchema = {
 		.index("by_semesterId_and_assignedDate", ["semesterId", "assignedDate"])
 		.index("by_semesterId_and_orgNumber", ["semesterId", "orgNumber"])
 		.index("by_orgNumber", ["orgNumber"])
+		.index("by_companyId", ["companyId"])
 		.index("by_eventId", ["eventId"])
 		.index("by_submissionId", ["submissionId"]),
 

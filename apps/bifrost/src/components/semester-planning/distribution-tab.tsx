@@ -88,7 +88,7 @@ export function DistributionTab({ semester }: Readonly<{ semester: Doc<"semester
 						/>
 					) : (
 						<p className="border-t px-4 py-10 text-center text-sm text-muted-foreground">
-							Semesteret har ingen datoer ennå. Sett første og siste dato under Innstillinger.
+							Semesteret har ingen datoer ennå.
 						</p>
 					)}
 				</Panel>

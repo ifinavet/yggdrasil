@@ -39,6 +39,7 @@ export default function StudentPoints({ student_id }: Readonly<{ student_id: Id<
 		pointId: point._id,
 		severity: point.severity,
 		reason: point.reason,
+		eventId: point.eventId,
 		awardedTime: new Date(point._creationTime),
 	}));
 

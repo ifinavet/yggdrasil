@@ -9,6 +9,7 @@
  */
 
 import type * as admissions_access from "../admissions/access.js";
+import type * as admissions_backfill from "../admissions/backfill.js";
 import type * as admissions_board from "../admissions/board.js";
 import type * as admissions_counts from "../admissions/counts.js";
 import type * as admissions_delivery_actions from "../admissions/delivery/actions.js";
@@ -26,9 +27,12 @@ import type * as admissions_mutations from "../admissions/mutations.js";
 import type * as admissions_notices from "../admissions/notices.js";
 import type * as admissions_queries from "../admissions/queries.js";
 import type * as admissions_rules from "../admissions/rules.js";
+import type * as admissions_semester from "../admissions/semester.js";
 import type * as auth_accessRights from "../auth/accessRights.js";
 import type * as auth_currentUser from "../auth/currentUser.js";
 import type * as auth_local from "../auth/local.js";
+import type * as companies_applications from "../companies/applications.js";
+import type * as companies_backfill from "../companies/backfill.js";
 import type * as companies_helper from "../companies/helper.js";
 import type * as companies_history from "../companies/history.js";
 import type * as companies_mutations from "../companies/mutations.js";
@@ -189,6 +193,7 @@ import type * as semesterPlanning_applications_submit from "../semesterPlanning/
 import type * as semesterPlanning_events from "../semesterPlanning/events.js";
 import type * as semesterPlanning_interest_emails from "../semesterPlanning/interest/emails.js";
 import type * as semesterPlanning_interest_mutations from "../semesterPlanning/interest/mutations.js";
+import type * as semesterPlanning_interest_queries from "../semesterPlanning/interest/queries.js";
 import type * as semesterPlanning_offers_helper from "../semesterPlanning/offers/helper.js";
 import type * as semesterPlanning_offers_mutations from "../semesterPlanning/offers/mutations.js";
 import type * as semesterPlanning_offers_queries from "../semesterPlanning/offers/queries.js";
@@ -210,6 +215,7 @@ import type * as users_clerk_http from "../users/clerk/http.js";
 import type * as users_clerk_mutations from "../users/clerk/mutations.js";
 import type * as users_guides_mutations from "../users/guides/mutations.js";
 import type * as users_guides_queries from "../users/guides/queries.js";
+import type * as users_names from "../users/names.js";
 import type * as users_organization_contact from "../users/organization/contact.js";
 import type * as users_organization_contactPrompt from "../users/organization/contactPrompt.js";
 import type * as users_organization_former from "../users/organization/former.js";
@@ -232,6 +238,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   "admissions/access": typeof admissions_access;
+  "admissions/backfill": typeof admissions_backfill;
   "admissions/board": typeof admissions_board;
   "admissions/counts": typeof admissions_counts;
   "admissions/delivery/actions": typeof admissions_delivery_actions;
@@ -249,9 +256,12 @@ declare const fullApi: ApiFromModules<{
   "admissions/notices": typeof admissions_notices;
   "admissions/queries": typeof admissions_queries;
   "admissions/rules": typeof admissions_rules;
+  "admissions/semester": typeof admissions_semester;
   "auth/accessRights": typeof auth_accessRights;
   "auth/currentUser": typeof auth_currentUser;
   "auth/local": typeof auth_local;
+  "companies/applications": typeof companies_applications;
+  "companies/backfill": typeof companies_backfill;
   "companies/helper": typeof companies_helper;
   "companies/history": typeof companies_history;
   "companies/mutations": typeof companies_mutations;
@@ -412,6 +422,7 @@ declare const fullApi: ApiFromModules<{
   "semesterPlanning/events": typeof semesterPlanning_events;
   "semesterPlanning/interest/emails": typeof semesterPlanning_interest_emails;
   "semesterPlanning/interest/mutations": typeof semesterPlanning_interest_mutations;
+  "semesterPlanning/interest/queries": typeof semesterPlanning_interest_queries;
   "semesterPlanning/offers/helper": typeof semesterPlanning_offers_helper;
   "semesterPlanning/offers/mutations": typeof semesterPlanning_offers_mutations;
   "semesterPlanning/offers/queries": typeof semesterPlanning_offers_queries;
@@ -433,6 +444,7 @@ declare const fullApi: ApiFromModules<{
   "users/clerk/mutations": typeof users_clerk_mutations;
   "users/guides/mutations": typeof users_guides_mutations;
   "users/guides/queries": typeof users_guides_queries;
+  "users/names": typeof users_names;
   "users/organization/contact": typeof users_organization_contact;
   "users/organization/contactPrompt": typeof users_organization_contactPrompt;
   "users/organization/former": typeof users_organization_former;

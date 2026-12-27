@@ -223,9 +223,11 @@ export const adminOverview = query({
 				status,
 				error,
 			}));
+		const semester = period.semesterId ? await ctx.db.get(period.semesterId) : null;
 		if (period.status === "closing")
 			return {
 				period,
+				semester,
 				closeReview: closeReview([], [], new Map()),
 				candidates: [],
 				interviews: [],
@@ -288,6 +290,7 @@ export const adminOverview = query({
 		const interviews = allInterviews.filter((row) => row.status === "scheduled");
 		return {
 			period,
+			semester,
 			closeReview: closeReview(
 				applications,
 				interviews,

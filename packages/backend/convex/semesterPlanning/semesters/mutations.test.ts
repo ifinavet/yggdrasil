@@ -75,10 +75,24 @@ describe("create", () => {
 			termsUrl: `${MIDGARD_URL}/vilkar`,
 			defaultEventStartTime: "16:15",
 		});
-		expect(semester.firstDate).toBeUndefined();
-		expect(semester.lastDate).toBeUndefined();
 		expect(semester.applicationDeadline).toBeUndefined();
-		expect(await listDates(t, semesterId)).toHaveLength(0);
+	});
+
+	it.each([
+		["spring", "2027-01-19", "2027-06-15", 43],
+		["autumn", "2027-08-10", "2027-12-14", 37],
+	] as const)("adds every Tuesday and Thursday of the %s", async (term, first, last, count) => {
+		const { t } = await setup();
+
+		const semesterId = await (await createEditor(t)).mutation(mutations.create, {
+			year: 2027,
+			term,
+		});
+
+		const dates = await listDates(t, semesterId);
+		expect(dates).toHaveLength(count);
+		expect([dates[0]?.date, dates.at(-1)?.date]).toEqual([first, last]);
+		expect(new Set(dates.map(({ date }) => new Date(date).getUTCDay()))).toEqual(new Set([2, 4]));
 	});
 
 	it("refuses a semester that already exists", async () => {
@@ -100,120 +114,6 @@ describe("create", () => {
 			asUser(t, member).mutation(mutations.create, { year: 2027, term: "spring" }),
 		);
 		expect(message).toContain("Unauthorized");
-	});
-});
-
-describe("setRange", () => {
-	it("generates the Tuesdays and Thursdays in the range", async () => {
-		const { t } = await setup();
-		const semesterId = await insertSemester(t, {
-			status: "draft",
-			firstDate: undefined,
-			lastDate: undefined,
-		});
-
-		await (await createEditor(t)).mutation(mutations.setRange, {
-			semesterId,
-			firstDate: "2027-01-19",
-			lastDate: "2027-05-06",
-		});
-
-		expect(await listDates(t, semesterId)).toHaveLength(32);
-		expect(await semesterById(t, semesterId)).toMatchObject({
-			firstDate: "2027-01-19",
-			lastDate: "2027-05-06",
-		});
-	});
-
-	it("keeps closed labels on dates that stay in the range", async () => {
-		const { t } = await setup();
-		const semesterId = await insertSemester(t, { status: "draft" });
-		const editor = await createEditor(t);
-		await editor.mutation(mutations.setRange, {
-			semesterId,
-			firstDate: "2027-01-19",
-			lastDate: "2027-02-11",
-		});
-		const kickoff = (await listDates(t, semesterId)).find((date) => date.date === "2027-01-19");
-		if (!kickoff) throw new Error("missing");
-		await editor.mutation(mutations.setDateClosed, { dateId: kickoff._id, label: "Kickoff" });
-
-		await editor.mutation(mutations.setRange, {
-			semesterId,
-			firstDate: "2027-01-19",
-			lastDate: "2027-01-28",
-		});
-
-		const dates = await listDates(t, semesterId);
-		expect(dates.map((date) => [date.date, date.closedLabel])).toEqual([
-			["2027-01-19", "Kickoff"],
-			["2027-01-21", undefined],
-			["2027-01-26", undefined],
-			["2027-01-28", undefined],
-		]);
-	});
-
-	it("refuses to remove a date that a company has been given", async () => {
-		const { t } = await setup();
-		const semesterId = await insertSemester(t, { status: "open" });
-		const editor = await createEditor(t);
-		await editor.mutation(mutations.setRange, {
-			semesterId,
-			firstDate: "2027-01-19",
-			lastDate: "2027-02-11",
-		});
-		await insertApplication(t, semesterId, { status: "offer_sent", assignedDate: "2027-02-09" });
-
-		const message = await refusalMessageFrom(
-			editor.mutation(mutations.setRange, {
-				semesterId,
-				firstDate: "2027-01-19",
-				lastDate: "2027-01-31",
-			}),
-		);
-
-		expect(message).toBe(
-			"2027-02-09 er gitt til FJORDKODE AS. Flytt søknaden før du endrer perioden.",
-		);
-		expect(await listDates(t, semesterId)).toHaveLength(8);
-	});
-
-	it.each([
-		[
-			"an invalid date",
-			"2027-02-30",
-			"2027-05-06",
-			"Første dato må være en gyldig dato (ÅÅÅÅ-MM-DD).",
-		],
-		["a reversed range", "2027-05-06", "2027-01-19", "Første dato må være før siste dato."],
-		[
-			"a range without Tuesdays or Thursdays",
-			"2027-01-22",
-			"2027-01-24",
-			"Perioden har ingen tirsdager eller torsdager.",
-		],
-	])("refuses %s", async (_case, firstDate, lastDate, expected) => {
-		const { t } = await setup();
-		const semesterId = await insertSemester(t, { status: "draft" });
-
-		const message = await refusalMessageFrom(
-			(await createEditor(t)).mutation(mutations.setRange, { semesterId, firstDate, lastDate }),
-		);
-		expect(message).toBe(expected);
-	});
-
-	it("refuses changes to a closed semester", async () => {
-		const { t } = await setup();
-		const semesterId = await insertSemester(t, { status: "closed" });
-
-		const message = await refusalMessageFrom(
-			(await createEditor(t)).mutation(mutations.setRange, {
-				semesterId,
-				firstDate: "2027-01-19",
-				lastDate: "2027-05-06",
-			}),
-		);
-		expect(message).toBe("Semesteret er stengt og kan ikke endres.");
 	});
 });
 
@@ -367,7 +267,7 @@ describe("updateSettings", () => {
 });
 
 describe("setStatus", () => {
-	it("refuses to open a semester without dates and a deadline", async () => {
+	it("refuses to open a semester without a deadline", async () => {
 		const { t } = await setup();
 		const semesterId = await t.run((ctx) =>
 			ctx.db.insert("semesters", { year: 2027, term: "spring", status: "draft" }),
@@ -376,7 +276,7 @@ describe("setStatus", () => {
 		const message = await refusalMessageFrom(
 			(await createEditor(t)).mutation(mutations.setStatus, { semesterId, status: "open" }),
 		);
-		expect(message).toBe("Sett første dato, siste dato og søknadsfrist før du åpner semesteret.");
+		expect(message).toBe("Sett søknadsfrist før du åpner semesteret.");
 	});
 
 	it("refuses to open a semester where every date is closed", async () => {
@@ -398,9 +298,8 @@ describe("setStatus", () => {
 			year: 2026,
 			term: "autumn",
 			status: "open",
-			lastDate: "2099-11-26",
 		});
-		const semesterId = await insertSemester(t, { status: "draft", lastDate: "2099-05-13" });
+		const semesterId = await insertSemester(t, { year: 2099, status: "draft" });
 		await t.run((ctx) => ctx.db.insert("semesterDates", { semesterId, date: "2027-01-21" }));
 
 		await (await createEditor(t)).mutation(mutations.setStatus, { semesterId, status: "open" });
@@ -413,8 +312,6 @@ describe("setStatus", () => {
 		const { t } = await setup();
 		const semesterId = await insertSemester(t, {
 			year: 2020,
-			firstDate: "2020-01-14",
-			lastDate: "2020-05-14",
 			status: "closed",
 		});
 		await t.run((ctx) => ctx.db.insert("semesterDates", { semesterId, date: "2020-01-14" }));
@@ -427,7 +324,7 @@ describe("setStatus", () => {
 
 	it("opens a ready semester", async () => {
 		const { t } = await setup();
-		const semesterId = await insertSemester(t, { status: "draft", lastDate: "2099-12-31" });
+		const semesterId = await insertSemester(t, { year: 2099, status: "draft" });
 		await t.run((ctx) => ctx.db.insert("semesterDates", { semesterId, date: "2027-01-21" }));
 
 		await (await createEditor(t)).mutation(mutations.setStatus, { semesterId, status: "open" });
@@ -683,9 +580,8 @@ describe("rolloverSemesters (rollover cron)", () => {
 			status: "draft",
 			termsUrl: `${MIDGARD_URL}/vilkar`,
 		});
-		expect(created.firstDate).toBeUndefined();
 		expect(created.applicationDeadline).toBeUndefined();
-		expect(await listDates(t, created._id)).toHaveLength(0);
+		expect(await listDates(t, created._id)).toHaveLength(43);
 	});
 
 	it("also creates the running semester when it is missing", async () => {
@@ -738,34 +634,19 @@ describe("rolloverSemesters (rollover cron)", () => {
 		]);
 	});
 
-	it("closes open semesters whose last date has passed, and nothing else", async () => {
+	it.each([
+		["2027-06-15T21:30:00Z", "open"],
+		["2027-06-15T22:30:00Z", "closed"],
+	])("closes an open spring semester after 15 June: %s", async (now, status) => {
 		const { t } = await setup();
-		const finishedId = await insertSemester(t, {
-			year: 2026,
-			term: "spring",
-			status: "open",
-			lastDate: "2026-05-14",
-		});
-		const runningId = await insertSemester(t, {
-			year: 2026,
-			term: "autumn",
-			status: "open",
-			lastDate: "2026-11-26",
-		});
-		const draftId = await insertSemester(t, {
-			year: 2025,
-			term: "autumn",
-			status: "draft",
-			lastDate: "2025-11-27",
-		});
+		const springId = await insertSemester(t, { status: "open" });
+		const autumnId = await insertSemester(t, { term: "autumn", status: "open" });
+		const draftId = await insertSemester(t, { year: 2026, status: "draft" });
 
-		const result = await t.mutation(rolloverSemesters, {
-			now: Date.parse("2026-09-23T10:00:00Z"),
-		});
+		await t.mutation(rolloverSemesters, { now: Date.parse(now) });
 
-		expect(result.closedSemesters).toBe(1);
-		expect((await semesterById(t, finishedId)).status).toBe("closed");
-		expect((await semesterById(t, runningId)).status).toBe("open");
+		expect((await semesterById(t, springId)).status).toBe(status);
+		expect((await semesterById(t, autumnId)).status).toBe("open");
 		expect((await semesterById(t, draftId)).status).toBe("draft");
 	});
 
@@ -976,6 +857,42 @@ describe("deleteSemester", () => {
 			asUser(t, member).mutation(mutations.deleteSemester, { semesterId }),
 		).rejects.toThrow();
 		expect(await semesterById(t, semesterId)).toBeTruthy();
+	});
+});
+
+describe("dropStoredPeriods", () => {
+	const { dropStoredPeriods } = api.semesterPlanning.semesters.backfill;
+
+	it("clears the period, and adds dates only to an unfinished semester without any", async () => {
+		const { t } = await setup();
+		const kept = await insertSemester(t, {
+			year: 2099,
+			firstDate: "2099-01-20",
+			lastDate: "2099-05-05",
+		});
+		await t.run((ctx) => ctx.db.insert("semesterDates", { semesterId: kept, date: "2099-01-20" }));
+		const empty = await insertSemester(t, { year: 2099, term: "autumn", status: "draft" });
+		const ended = await insertSemester(t, { year: 2020, status: "closed" });
+		const superAdmin = await insertUser(t, "leder@ifinavet.no");
+		await grantRole(t, superAdmin._id, "super-admin");
+		const run = () => asUser(t, superAdmin).mutation(dropStoredPeriods, {});
+
+		expect(await run()).toEqual({ cleared: 1, dated: 1 });
+		expect(await run()).toEqual({ cleared: 0, dated: 0 });
+
+		expect(await semesterById(t, kept)).not.toHaveProperty("firstDate");
+		expect(await listDates(t, kept)).toHaveLength(1);
+		expect((await listDates(t, empty)).length).toBeGreaterThan(30);
+		expect(await listDates(t, ended)).toEqual([]);
+	});
+
+	it("refuses anyone but a super-admin", async () => {
+		const { t } = await setup();
+		const admin = await insertUser(t, "admin@ifinavet.no");
+		await grantRole(t, admin._id, "admin");
+
+		await expect(asUser(t, admin).mutation(dropStoredPeriods, {})).rejects.toThrow("Unauthorized");
+		await expect(t.mutation(dropStoredPeriods, {})).rejects.toThrow();
 	});
 });
 

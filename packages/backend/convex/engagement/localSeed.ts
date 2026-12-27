@@ -35,7 +35,7 @@ import { logoSvg, randomTools, requireLocal, seededRandom } from "../products/lo
 import { toProductSnapshot } from "../products/sales";
 import { SEED_PRODUCT_NAMES, seedProductsIfEmpty } from "../products/seed";
 import { CONSENT_VERSION, FORM_VERSION } from "../semesterPlanning/rules";
-import { semesterForEvent } from "../semesterPlanning/semesters/helper";
+import { listSemesterDates, semesterForEvent } from "../semesterPlanning/semesters/helper";
 import { studentForUser } from "../users/students/helper";
 import { markAttendance } from "./attendance";
 import { refreshEventStats } from "./stats";
@@ -418,15 +418,9 @@ export const insertNextSemesterPlan = internalMutation({
 
 		const semesterId = await semesterForEvent(ctx, range.start);
 		await ctx.db.patch(semesterId, {
-			firstDate: formatOsloDate(range.start + 14 * DAY_MS, "yyyy-MM-dd"),
-			lastDate: formatOsloDate(range.end - 14 * DAY_MS, "yyyy-MM-dd"),
 			status: "open",
 		});
-		const dates = Array.from({ length: 28 }, (_, offset) => range.start + (21 + offset) * DAY_MS)
-			.filter((day) => Number(formatOsloDate(day, "i")) <= 4)
-			.slice(0, 12)
-			.map((day) => formatOsloDate(day, "yyyy-MM-dd"));
-		await Promise.all(dates.map((date) => ctx.db.insert("semesterDates", { semesterId, date })));
+		const dates = (await listSemesterDates(ctx, semesterId)).map(({ date }) => date);
 
 		const application = async (
 			companyIndex: number,

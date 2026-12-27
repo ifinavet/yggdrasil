@@ -21,8 +21,6 @@ const optionalDay = z.string().refine((value) => value === "" || isIsoDate(value
 function settingsSchema(semester: Doc<"semesters">) {
 	return z
 		.object({
-			firstDate: optionalDay,
-			lastDate: optionalDay,
 			applicationDeadline: optionalDay,
 			hardDeadline: z.boolean(),
 			defaultEventStartTime: z
@@ -30,20 +28,6 @@ function settingsSchema(semester: Doc<"semesters">) {
 				.refine((value) => value === "" || isClockTime(value), "Skriv et klokkeslett, som 16:15."),
 		})
 		.superRefine((value, ctx) => {
-			const hasRange = semester.firstDate !== undefined || semester.lastDate !== undefined;
-			if (value.firstDate === "" && (value.lastDate !== "" || hasRange)) {
-				ctx.addIssue({ code: "custom", path: ["firstDate"], message: "Velg første dato." });
-			}
-			if (value.lastDate === "" && (value.firstDate !== "" || hasRange)) {
-				ctx.addIssue({ code: "custom", path: ["lastDate"], message: "Velg siste dato." });
-			}
-			if (value.firstDate && value.lastDate && value.firstDate > value.lastDate) {
-				ctx.addIssue({
-					code: "custom",
-					path: ["lastDate"],
-					message: "Siste dato må være etter første dato.",
-				});
-			}
 			if (value.applicationDeadline === "" && semester.applicationDeadline !== undefined) {
 				ctx.addIssue({
 					code: "custom",
@@ -55,15 +39,12 @@ function settingsSchema(semester: Doc<"semesters">) {
 }
 
 export function SemesterSettingsForm({ semester }: Readonly<{ semester: Doc<"semesters"> }>) {
-	const setRange = useMutation(api.semesterPlanning.semesters.mutations.setRange);
 	const updateSettings = useMutation(api.semesterPlanning.semesters.mutations.updateSettings);
 	const [saveError, setSaveError] = useState<string>();
 	const locked = semester.status === "closed";
 
 	const form = useForm({
 		defaultValues: {
-			firstDate: semester.firstDate ?? "",
-			lastDate: semester.lastDate ?? "",
 			applicationDeadline: semester.applicationDeadline ?? "",
 			hardDeadline: semester.hardDeadline ?? false,
 			defaultEventStartTime: semester.defaultEventStartTime ?? "",
@@ -71,19 +52,7 @@ export function SemesterSettingsForm({ semester }: Readonly<{ semester: Doc<"sem
 		validators: { onSubmit: settingsSchema(semester) },
 		onSubmit: async ({ value, formApi }) => {
 			setSaveError(undefined);
-			const rangeChanged =
-				value.firstDate !== (semester.firstDate ?? "") ||
-				value.lastDate !== (semester.lastDate ?? "");
-			let rangeSaved = false;
 			try {
-				if (rangeChanged && value.firstDate && value.lastDate) {
-					await setRange({
-						semesterId: semester._id,
-						firstDate: value.firstDate,
-						lastDate: value.lastDate,
-					});
-					rangeSaved = true;
-				}
 				await updateSettings({
 					semesterId: semester._id,
 					...(value.applicationDeadline ? { applicationDeadline: value.applicationDeadline } : {}),
@@ -91,14 +60,9 @@ export function SemesterSettingsForm({ semester }: Readonly<{ semester: Doc<"sem
 					defaultEventStartTime: value.defaultEventStartTime,
 				});
 				formApi.reset(value);
-				toast.success(
-					rangeChanged ? "Innstillingene og datoene er lagret." : "Innstillingene er lagret.",
-				);
+				toast.success("Innstillingene er lagret.");
 			} catch (error) {
-				const message = convexErrorMessage(error, "Kunne ikke lagre innstillingene. Prøv igjen.");
-				setSaveError(
-					rangeSaved ? `Datoene er lagret, men ikke resten av innstillingene. ${message}` : message,
-				);
+				setSaveError(convexErrorMessage(error, "Kunne ikke lagre innstillingene. Prøv igjen."));
 			}
 		},
 	});
@@ -112,47 +76,6 @@ export function SemesterSettingsForm({ semester }: Readonly<{ semester: Doc<"sem
 			}}
 		>
 			<fieldset disabled={locked} className="grid min-w-0 gap-3.5">
-				<div className="grid gap-3 min-[400px]:grid-cols-2">
-					<form.Field name="firstDate">
-						{(field) => {
-							const isInvalid = !field.state.meta.isValid;
-							return (
-								<Field data-invalid={isInvalid}>
-									<FieldLabel htmlFor="semester-first-date">Første dato</FieldLabel>
-									<DatePicker
-										id="semester-first-date"
-										value={field.state.value}
-										onChange={field.handleChange}
-										onBlur={field.handleBlur}
-										disabled={locked}
-										invalid={isInvalid}
-									/>
-									{isInvalid && <FieldError errors={field.state.meta.errors} />}
-								</Field>
-							);
-						}}
-					</form.Field>
-					<form.Field name="lastDate">
-						{(field) => {
-							const isInvalid = !field.state.meta.isValid;
-							return (
-								<Field data-invalid={isInvalid}>
-									<FieldLabel htmlFor="semester-last-date">Siste dato</FieldLabel>
-									<DatePicker
-										id="semester-last-date"
-										value={field.state.value}
-										onChange={field.handleChange}
-										onBlur={field.handleBlur}
-										disabled={locked}
-										invalid={isInvalid}
-									/>
-									{isInvalid && <FieldError errors={field.state.meta.errors} />}
-								</Field>
-							);
-						}}
-					</form.Field>
-				</div>
-
 				<form.Field name="applicationDeadline">
 					{(field) => {
 						const isInvalid = !field.state.meta.isValid;

@@ -8,6 +8,7 @@ import { internalRoles, userHasRole } from "../auth/accessRights";
 import { sponsorStatus } from "../companies/sponsorship";
 import { type Deletion, requireDeletedRow } from "../deletions/rules";
 import { type DeletionReceipt, softDelete } from "../deletions/softDelete";
+import { requireFoodItem } from "../events/food";
 import { insertEventWithOrganizers, setEventOrganizers } from "../events/helper";
 import { patchEventTrackingChanges } from "../events/history";
 import { syncFeedbackCampaign } from "../feedback/delivery/campaigns";
@@ -32,7 +33,7 @@ import {
 } from "./applications/helper";
 import { eventDate, findApplicationForEvent } from "./planEvents/helper";
 import { isActiveApplicationStatus, isUnsettledApplicationStatus } from "./rules";
-import { eventsInSemesterRange, requireSemester } from "./semesters/helper";
+import { eventsInSemester, requireSemester } from "./semesters/helper";
 
 const PLACEHOLDER = EVENT_TEXT_PLACEHOLDER;
 
@@ -80,7 +81,7 @@ export async function proposeNavetTeams(
 	);
 
 	const load = new Map<Id<"users">, number>();
-	for (const event of await eventsInSemesterRange(ctx, semester)) {
+	for (const event of await eventsInSemester(ctx, semester._id)) {
 		const organizers = await ctx.db
 			.query("eventOrganizers")
 			.withIndex("by_eventId", (q) => q.eq("eventId", event._id))
@@ -149,6 +150,7 @@ export async function ensureDraftEvent(
 			registrationOpens: eventStart,
 			participationLimit: application.maxStudents,
 			location: PLACEHOLDER,
+			...(application.foodItem ? { foodItem: application.foodItem } : {}),
 			language: "Norsk",
 			ageRestriction: PLACEHOLDER,
 			externalEvent: false,
@@ -355,6 +357,17 @@ export async function setApplicationTeam(
 		orgResponsibleUserId: next.orgResponsibleUserId,
 		helperUserIds: next.helperUserIds.length ? next.helperUserIds : undefined,
 	});
+}
+
+export async function setApplicationFood(
+	ctx: MutationCtx,
+	{ _id, eventId }: Doc<"companyApplications">,
+	foodItem: Id<"foodItems">,
+): Promise<void> {
+	await requireFoodItem(ctx, foodItem);
+	const event = eventId ? await ctx.db.get(eventId) : null;
+	if (event) await ctx.db.patch(event._id, { foodItem, foodGuessed: undefined });
+	await ctx.db.patch(_id, { foodItem });
 }
 
 export async function syncApplicationWithEvent(

@@ -35,7 +35,6 @@ const PURGES: Record<string, string> = {
 	"jobListings/mutations.ts": "contacts replaced by an edit",
 	"semesterPlanning/applications/confirmation.ts":
 		"privacy: applications with an email address nobody confirmed",
-	"semesterPlanning/semesters/mutations.ts": "dates replaced by an edit",
 	"users/clerk/mutations.ts": "privacy: account deletion",
 	"users/organization/former.ts":
 		"privacy: former members after two years, and the old row of a member who came back",

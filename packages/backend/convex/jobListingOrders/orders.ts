@@ -10,7 +10,7 @@ import { osloToday } from "@workspace/shared/time";
 import { ConvexError, type Infer, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import { requireLogo } from "../companies/helper";
+import { companyByOrgNumber, requireLogo } from "../companies/helper";
 import { companyBilling } from "../companies/schema";
 import {
 	internalMutation,
@@ -141,12 +141,7 @@ async function resolveOrderCompany(
 	}
 
 	if (!registryName) throw new ConvexError("Fant ikke bedriften i Enhetsregisteret.");
-	const orgNumber = Number(parsed.company.orgNumber);
-	const registered = await ctx.db
-		.query("companies")
-		.withIndex("by_orgNumber", (q) => q.eq("orgNumber", orgNumber))
-		.first();
-	if (registered) {
+	if (await companyByOrgNumber(ctx, Number(parsed.company.orgNumber))) {
 		throw new ConvexError("Bedriften er allerede registrert. Velg den fra listen.");
 	}
 	return {

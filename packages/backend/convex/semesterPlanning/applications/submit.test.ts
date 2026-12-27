@@ -168,6 +168,14 @@ describe("submit", () => {
 		expect(alerts[0]?.args[0].text).toContain(`/semesterplan/soknad/${application?._id}`);
 	});
 
+	it("links the application to the company registered with its organisation number", async () => {
+		const { t, companyId } = await setup();
+		await t.run((ctx) => ctx.db.patch(companyId, { orgNumber: Number(VALID_ORG_NUMBER) }));
+		await withOpenSemester(t);
+		await submitWith(t);
+		expect((await applications(t))[0]?.companyId).toBe(companyId);
+	});
+
 	it("saves the application with the brreg snapshot, billing and consent version", async () => {
 		const { t } = await setup();
 		const semesterId = await withOpenSemester(t);
@@ -485,8 +493,6 @@ describe("submit", () => {
 		const autumn = await insertSemester(t, {
 			year: 2026,
 			term: "autumn",
-			firstDate: "2026-08-18",
-			lastDate: "2026-11-26",
 			applicationDeadline: "2026-06-01",
 			status: "open",
 		});

@@ -27,7 +27,12 @@ export const getByStudentId = query({
 			.query("points")
 			.withIndex("by_studentId_removedAt", (q) => q.eq("studentId", id).eq("removedAt", undefined))
 			.collect();
-		return points;
+		return await Promise.all(
+			points.map(async (point) => {
+				const registration = point.registrationId ? await ctx.db.get(point.registrationId) : null;
+				return { ...point, eventId: registration?.eventId };
+			}),
+		);
 	},
 });
 
