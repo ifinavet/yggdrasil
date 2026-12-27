@@ -49,6 +49,7 @@ export function PlanTab({
 	const dates = details?.dates ?? [];
 	const days = loading ? [] : buildPlanDays(dates, rows ?? [], applications, events);
 	const shown = filterPlanDays(past ? days.filter((day) => day.kind !== "free") : days, filter);
+	const hasApplications = !past || !!rows?.length;
 	const editable = canEdit && !past && semester !== undefined && semester.status !== "closed";
 
 	return (
@@ -58,7 +59,7 @@ export function PlanTab({
 					rows={[...(rows ?? []), ...(events ?? [])]}
 					filter={filter}
 					onFilterChange={setFilter}
-					hasStatuses={!past || !!rows?.length}
+					hasStatuses={hasApplications}
 				/>
 				{editable && <AddPlanEventButton semester={semester} />}
 			</SemesterActions>
@@ -72,7 +73,7 @@ export function PlanTab({
 					hasEntries={!!rows?.length || events.length > 0}
 					deadline={semester?.applicationDeadline}
 					days={shown}
-					canEdit={canEdit}
+					showContactDetails={canEdit && hasApplications}
 					editable={editable}
 				/>
 			)}
@@ -95,7 +96,7 @@ function PlanBody({
 	hasEntries,
 	deadline,
 	days,
-	canEdit,
+	showContactDetails,
 	editable,
 }: Readonly<{
 	past: boolean;
@@ -103,7 +104,7 @@ function PlanBody({
 	hasEntries: boolean;
 	deadline: string | undefined;
 	days: PlanDay[];
-	canEdit: boolean;
+	showContactDetails: boolean;
 	editable: boolean;
 }>) {
 	if (past && !hasEntries) {
@@ -140,11 +141,11 @@ function PlanBody({
 						</p>
 					) : (
 						<>
-							<div className="hidden md:block">
-								<PlanTable days={days} showContactDetails={canEdit} canEdit={editable} />
+							<div className="hidden overflow-x-auto md:block">
+								<PlanTable days={days} showContactDetails={showContactDetails} canEdit={editable} />
 							</div>
 							<div className="md:hidden">
-								<PlanCards days={days} showContactDetails={canEdit} canEdit={editable} />
+								<PlanCards days={days} showContactDetails={showContactDetails} canEdit={editable} />
 							</div>
 						</>
 					)}
