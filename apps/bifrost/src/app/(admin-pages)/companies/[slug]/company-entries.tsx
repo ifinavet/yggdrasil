@@ -1,0 +1,90 @@
+"use client";
+
+import type { Id } from "@workspace/backend/convex/dataModel";
+import { convexErrorMessage } from "@workspace/shared/utils";
+import { Button } from "@workspace/ui/components/button";
+import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
+import { Pencil, Plus, Trash2 } from "lucide-react";
+import { type ReactNode, useId, useState } from "react";
+import { toast } from "sonner";
+
+export const ENTRY_LINK = "block w-fit max-w-full wrap-anywhere text-primary hover:underline";
+
+export function CompanyEntries<Entry extends { _id: string }>({
+	title,
+	entries = [],
+	nameOf,
+	renderEntry,
+	renderForm,
+	remove,
+	removeFailed,
+}: Readonly<{
+	title: string;
+	entries?: readonly Entry[];
+	nameOf: (entry: Entry) => string;
+	renderEntry: (entry: Entry) => ReactNode;
+	renderForm: (onClose: () => void, entry?: Entry) => ReactNode;
+	remove: (entry: Entry) => Promise<{ deletionId: Id<"deletions"> }>;
+	removeFailed: string;
+}>) {
+	const headingId = useId();
+	const undoableDelete = useUndoableDelete();
+	const [editing, setEditing] = useState<string | null>(null);
+	const isAdding = editing === "new";
+	const close = () => setEditing(null);
+
+	const handleRemove = (entry: Entry) =>
+		undoableDelete(`${nameOf(entry)} er slettet`, () => remove(entry)).catch((error) =>
+			toast.error(convexErrorMessage(error, removeFailed)),
+		);
+
+	return (
+		<section aria-labelledby={headingId} className="mt-8 grid grid-cols-1 gap-3">
+			<div className="flex flex-wrap items-center justify-between gap-3">
+				<h2 id={headingId} className="text-xl font-semibold">
+					{title}
+				</h2>
+				<Button type="button" variant="outline" onClick={() => setEditing("new")}>
+					<Plus aria-hidden />
+					Legg til
+				</Button>
+			</div>
+			{(isAdding || entries.length > 0) && (
+				<ul className="divide-y rounded-lg border bg-card">
+					{isAdding && <li className="p-4">{renderForm(close)}</li>}
+					{entries.map((entry) =>
+						entry._id === editing ? (
+							<li key={entry._id} className="p-4">
+								{renderForm(close, entry)}
+							</li>
+						) : (
+							<li key={entry._id} className="flex items-start justify-between gap-4 p-4">
+								<div className="min-w-0 text-sm">{renderEntry(entry)}</div>
+								<div className="flex shrink-0 gap-2">
+									<Button
+										type="button"
+										variant="outline"
+										size="icon"
+										aria-label={`Rediger ${nameOf(entry)}`}
+										onClick={() => setEditing(entry._id)}
+									>
+										<Pencil aria-hidden />
+									</Button>
+									<Button
+										type="button"
+										variant="outline"
+										size="icon"
+										aria-label={`Slett ${nameOf(entry)}`}
+										onClick={() => handleRemove(entry)}
+									>
+										<Trash2 aria-hidden />
+									</Button>
+								</div>
+							</li>
+						),
+					)}
+				</ul>
+			)}
+		</section>
+	);
+}

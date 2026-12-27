@@ -5,7 +5,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { DEGREE_TYPES, STUDY_PROGRAMS } from "@workspace/shared/constants";
 import { productOfRow } from "@workspace/shared/products";
-import { applicationFormSchema } from "@workspace/shared/semester/application";
+import { applicationEditSchema } from "@workspace/shared/semester/application";
 import {
 	APPLICATION_VENUES,
 	ESCAPE_ANSWERS,
@@ -41,7 +41,7 @@ import { Pencil } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { useEventProducts } from "@/components/products/product-name";
-import type { Application } from "./model";
+import type { Application, ApplicationDetails } from "./model";
 
 type Details = FunctionArgs<
 	typeof api.semesterPlanning.applications.mutations.updateDetails
@@ -69,9 +69,10 @@ function EditDialog({
 	const save = async () => {
 		setError(undefined);
 		const details = toDetails();
-		const checked = applicationFormSchema.safeParse({
+		const checked = applicationEditSchema.safeParse({
 			...application,
 			...details,
+			billing: details.billing,
 			productId: details.productId ?? productOfRow(products, application)?._id,
 			consent: true,
 		});
@@ -427,19 +428,27 @@ export function EditContact({ application }: Readonly<{ application: Application
 	);
 }
 
-export function EditBilling({ application }: Readonly<{ application: Application }>) {
+export function EditBilling({
+	application,
+	billing,
+}: Readonly<{ application: Application; billing: ApplicationDetails["billing"] }>) {
 	const defaultValues = {
-		email: application.billing.email ?? "",
-		details: application.billing.details ?? "",
+		email: billing.email ?? "",
+		address: billing.address ?? "",
+		reference: billing.reference ?? "",
 		ehfInvoice: application.billing.ehfInvoice ?? false,
 	};
 	const form = useForm({ defaultValues });
 	const toDetails = (): Details => {
-		const { email, details, ehfInvoice } = form.state.values;
+		const { email, address, reference, ehfInvoice } = form.state.values;
+		const { addressId } = application.billing;
+		const kept = email === defaultValues.email && address === defaultValues.address;
 		return {
 			billing: {
-				email: email.trim() || undefined,
-				details: details.trim() || undefined,
+				...(kept && addressId
+					? { addressId }
+					: { email: email.trim() || undefined, address: address.trim() || undefined }),
+				reference: reference.trim() || undefined,
 				ehfInvoice,
 			},
 		};
@@ -463,12 +472,22 @@ export function EditBilling({ application }: Readonly<{ application: Application
 					/>
 				)}
 			</form.Field>
-			<form.Field name="details">
+			<form.Field name="address">
 				{(field) => (
 					<TextField
-						id="edit-billing-details"
+						id="edit-billing-address"
 						label="Info"
 						multiline
+						value={field.state.value}
+						onChange={field.handleChange}
+					/>
+				)}
+			</form.Field>
+			<form.Field name="reference">
+				{(field) => (
+					<TextField
+						id="edit-billing-reference"
+						label="Referanse"
 						value={field.state.value}
 						onChange={field.handleChange}
 					/>

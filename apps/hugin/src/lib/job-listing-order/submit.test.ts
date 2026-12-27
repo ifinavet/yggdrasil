@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { companyCopy } from "./copy";
 import { emptyOrderForm, type OrderFormValues } from "./form-values";
 import {
-	billingRequired,
 	companyChangeErrors,
 	fieldPath,
 	type OrderContext,
@@ -14,9 +13,10 @@ import {
 
 const today = "2026-09-25";
 const settings = JOB_LISTING_ORDER_DEFAULTS;
-const companyOnFile = { name: "Acme", description: "<p>Om Acme</p>", hasBilling: true };
+const companyOnFile = { name: "Acme", description: "<p>Om Acme</p>" };
 const context: OrderContext = { productId: "product-1", companyOnFile };
-const billing = { address: "Gate 1", email: "faktura@acme.no", reference: "Ola" };
+const typed = { address: "Gate 1", email: "faktura@acme.no", reference: "Ola" };
+const billing = { addressId: "", ...typed };
 
 const listing = {
 	title: "Utvikler",
@@ -35,6 +35,7 @@ function validValues(overrides: Partial<OrderFormValues> = {}): OrderFormValues 
 		companyCorrect: "yes",
 		listings: [listing],
 		contact: { name: "Kari", email: "kari@acme.no", phone: "" },
+		billing,
 		confirmAmount: true,
 		...overrides,
 	};
@@ -48,15 +49,10 @@ describe("toOrderForm", () => {
 			startup: false,
 			listings: [listing],
 			contact: { name: "Kari", email: "kari@acme.no" },
+			billing: typed,
 			ehfInvoice: false,
 			confirmAmount: true,
 		});
-	});
-
-	it("sends EHF even when the billing on file is kept", () => {
-		const form = toOrderForm(validValues({ ehfInvoice: true }), context);
-		expect(form.ehfInvoice).toBe(true);
-		expect(form).not.toHaveProperty("billing");
 	});
 
 	it("keeps the phone and a trimmed note when given", () => {
@@ -128,23 +124,13 @@ describe("toOrderForm", () => {
 		expect(form).not.toHaveProperty("companyChanges");
 	});
 
-	it("sends billing only when required or when the user chose to change it", () => {
-		const values = validValues({ billing });
-		const withoutBilling = { ...context, companyOnFile: { ...companyOnFile, hasBilling: false } };
-		expect(toOrderForm(values, withoutBilling).billing).toEqual(billing);
-		expect(toOrderForm(values, context)).not.toHaveProperty("billing");
-		expect(toOrderForm({ ...values, changeBilling: true }, context).billing).toEqual(billing);
-	});
-});
-
-describe("billingRequired", () => {
-	it("requires billing for new companies and companies without billing on file", () => {
-		const values = validValues();
-		const newCompany = { ...values, company: { ...values.company, kind: "new" as const } };
-		expect(billingRequired(values, companyOnFile)).toBe(false);
-		expect(billingRequired(values, { ...companyOnFile, hasBilling: false })).toBe(true);
-		expect(billingRequired(values, null)).toBe(true);
-		expect(billingRequired(newCompany, companyOnFile)).toBe(true);
+	it("sends the picked billing address in place of the typed one", () => {
+		const values = validValues({ billing: { ...billing, addressId: "saved" }, ehfInvoice: true });
+		expect(toOrderForm(values, context)).toMatchObject({
+			billing: { addressId: "saved", reference: "Ola" },
+			ehfInvoice: true,
+		});
+		expect(toOrderForm(values, context).billing).not.toHaveProperty("address");
 	});
 });
 
@@ -192,14 +178,20 @@ describe("orderFormErrors", () => {
 		expect(errors).not.toHaveProperty("listings[0].title");
 	});
 
-	it("requires billing fields when billing is required", () => {
-		const errors = orderFormErrors(
-			validValues(),
-			{ ...context, companyOnFile: { ...companyOnFile, hasBilling: false } },
-			settings,
-			today,
-		);
-		expect(errors["billing.address"]).toBe("Skriv fakturaadressen.");
+	it("requires a typed or picked billing address, and a reference", () => {
+		const errorsOf = (given: Partial<OrderFormValues["billing"]>) =>
+			orderFormErrors(
+				validValues({ billing: { ...emptyOrderForm().billing, ...given } }),
+				context,
+				settings,
+				today,
+			);
+		expect(errorsOf({})).toEqual({
+			"billing.address": "Skriv fakturaadressen.",
+			"billing.email": "Skriv en gyldig fakturaepost.",
+			"billing.reference": "Skriv en referanseperson.",
+		});
+		expect(errorsOf({ addressId: "saved", reference: "Ola" })).toEqual({});
 	});
 
 	it("rejects a no answer without any change", () => {

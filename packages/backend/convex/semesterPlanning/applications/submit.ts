@@ -92,7 +92,11 @@ export const submit = action({
 			internal.semesterPlanning.applications.confirmation.savePending,
 			{
 				semesterId,
-				form: { ...parsed, productId: form.productId },
+				form: {
+					...parsed,
+					productId: form.productId,
+					billing: { ...parsed.billing, addressId: form.billing.addressId },
+				},
 				submissionId,
 				registry,
 				token,

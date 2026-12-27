@@ -8,6 +8,15 @@ export const companyBilling = v.object({
 	reference: v.string(),
 });
 
+export const billingFields = v.object({
+	addressId: v.optional(v.id("billingAddresses")),
+	address: v.optional(v.string()),
+	email: v.optional(v.string()),
+	details: v.optional(v.string()),
+	reference: v.optional(v.string()),
+	ehfInvoice: v.optional(v.boolean()),
+});
+
 export const companiesSchema = {
 	companies: defineTable({
 		orgNumber: v.number(),
@@ -47,6 +56,13 @@ export const companiesSchema = {
 		name: v.string(),
 		email: v.optional(v.string()),
 		phone: v.optional(v.string()),
+		...softDeleteFields,
+	}).index("by_companyId", ["companyId"]),
+
+	billingAddresses: defineTable({
+		companyId: v.optional(v.id("companies")),
+		address: v.string(),
+		email: v.string(),
 		...softDeleteFields,
 	}).index("by_companyId", ["companyId"]),
 

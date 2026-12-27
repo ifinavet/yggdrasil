@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	asUser,
+	BILLING_ADDRESS,
 	grantRole,
 	insertApplication,
 	insertEvent,
@@ -28,7 +29,7 @@ async function fixture(serviceAt = Date.now() - 86_400_000) {
 			active: true,
 		}),
 	);
-	const orderId = await t.run((ctx) =>
+	const orderId = await t.run(async (ctx) =>
 		ctx.db.insert("jobListingOrders", {
 			reference: "2026-42",
 			submissionId: "submission-42",
@@ -40,7 +41,14 @@ async function fixture(serviceAt = Date.now() - 86_400_000) {
 			quantity: 2,
 			priceOre: 550_000,
 			contact: { name: "Kari", email: "kari@example.com" },
-			billing: { address: "Fakturaveien 1", email: "faktura@example.com", reference: "PO-42" },
+			billing: {
+				addressId: await ctx.db.insert("billingAddresses", {
+					companyId,
+					address: "Fakturaveien 1",
+					email: "faktura@example.com",
+				}),
+				reference: "PO-42",
+			},
 			ehfInvoice: true,
 			note: "Faktura merkes med prosjekt 7781",
 		}),
@@ -207,7 +215,8 @@ describe("manual invoice queue", () => {
 			kind: "ready",
 			details: {
 				line: { unitPrice: 3_000_000 },
-				customer: { billingDetails: "Referanse: PO-2027-014" },
+				customer: { billingDetails: BILLING_ADDRESS.address },
+				yourReference: "PO-2027-014",
 			},
 		});
 
@@ -220,30 +229,13 @@ describe("manual invoice queue", () => {
 		expect((await list(f.admin, "cancelled")).page).toHaveLength(1);
 	});
 
-	it("uses the company billing fallback and keeps invalid sources visible for review", async () => {
+	it("keeps invalid sources visible for review", async () => {
 		const f = await fixture();
-		await f.t.run((ctx) =>
-			ctx.db.patch(f.companyId, {
-				registryName: "TESTBEDRIFT AS",
-				billing: {
-					address: "Selskapsgata 2",
-					email: "okonomi@example.com",
-					reference: "PO-COMPANY",
-				},
-			}),
-		);
-		await f.t.run((ctx) => ctx.db.patch(f.orderId, { billing: undefined }));
-		const fallback = await f.admin.query(api.invoicing.admin.get, { invoiceId: f.invoice._id });
-		expect(fallback?.preview).toMatchObject({
+		await f.t.run((ctx) => ctx.db.patch(f.companyId, { registryName: "TESTBEDRIFT AS" }));
+		const renamed = await f.admin.query(api.invoicing.admin.get, { invoiceId: f.invoice._id });
+		expect(renamed?.preview).toMatchObject({
 			kind: "ready",
-			details: {
-				customer: {
-					name: "TESTBEDRIFT AS",
-					email: "okonomi@example.com",
-					billingDetails: "Selskapsgata 2",
-				},
-				yourReference: "PO-COMPANY",
-			},
+			details: { customer: { name: "TESTBEDRIFT AS", billingDetails: "Fakturaveien 1" } },
 		});
 
 		await f.t.run((ctx) => ctx.db.delete(f.productId));

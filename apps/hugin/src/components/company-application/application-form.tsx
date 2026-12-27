@@ -83,7 +83,14 @@ export function ApplicationForm({
 			try {
 				await submit({
 					semesterId: semester._id,
-					form: { ...application, productId: application.productId as Id<"products"> },
+					form: {
+						...application,
+						productId: application.productId as Id<"products">,
+						billing: {
+							...application.billing,
+							addressId: application.billing.addressId as Id<"billingAddresses"> | undefined,
+						},
+					},
 					submissionId: initial.submissionId,
 					website: honeypot.current?.value || undefined,
 				});

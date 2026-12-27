@@ -10,8 +10,9 @@ import { osloToday } from "@workspace/shared/time";
 import { ConvexError, type Infer, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
+import { dropUnclaimed, linkBilling } from "../companies/billingAddresses";
 import { companyByOrgNumber, requireLogo } from "../companies/helper";
-import { companyBilling } from "../companies/schema";
+import { billingFields } from "../companies/schema";
 import {
 	internalMutation,
 	internalQuery,
@@ -54,7 +55,7 @@ export const orderFormArgs = v.object({
 	startup: v.boolean(),
 	listings: v.array(v.object(orderItemFields)),
 	contact: orderContact,
-	billing: v.optional(companyBilling),
+	billing: billingFields,
 	ehfInvoice: v.optional(v.boolean()),
 	note: v.optional(v.string()),
 	confirmAmount: v.boolean(),
@@ -100,7 +101,6 @@ async function addConfirmation(ctx: MutationCtx, orderId: Id<"jobListingOrders">
 
 async function companyChangesFor(
 	ctx: MutationCtx,
-	company: Doc<"companies">,
 	parsed: JobListingOrderForm,
 ): Promise<CompanyChangesDoc | undefined> {
 	const requested = parsed.companyChanges;
@@ -109,7 +109,6 @@ async function companyChangesFor(
 		description:
 			requested?.description === undefined ? undefined : sanitizeRichText(requested.description),
 		logo: requested?.logo === undefined ? undefined : await requireLogo(ctx, requested.logo),
-		billing: company.billing && parsed.billing ? parsed.billing : undefined,
 	};
 	const hasChanges = Object.values(changes).some((value) => value !== undefined);
 	return hasChanges ? changes : undefined;
@@ -120,7 +119,6 @@ type OrderCompany = {
 	newCompany?: Doc<"jobListingOrders">["newCompany"];
 	companyChanges?: CompanyChangesDoc;
 	companyName: string;
-	companyBillingOnFile?: Doc<"companies">["billing"];
 };
 
 async function resolveOrderCompany(
@@ -134,9 +132,8 @@ async function resolveOrderCompany(
 		if (!company) throw new ConvexError("Fant ikke bedriften. Last inn siden på nytt.");
 		return {
 			companyId: company._id,
-			companyChanges: await companyChangesFor(ctx, company, parsed),
+			companyChanges: await companyChangesFor(ctx, parsed),
 			companyName: company.name,
-			companyBillingOnFile: company.billing,
 		};
 	}
 
@@ -200,12 +197,11 @@ export const insertOrder = internalMutation({
 			throw new ConvexError("Pakken finnes ikke lenger. Last inn siden på nytt.");
 		}
 
-		const { companyId, newCompany, companyChanges, companyName, companyBillingOnFile } =
-			await resolveOrderCompany(ctx, parsed, registryName);
-
-		const billing = parsed.billing ?? companyBillingOnFile;
-		if (!billing) throw new ConvexError("Fyll inn fakturainformasjon.");
-
+		const { companyId, newCompany, companyChanges, companyName } = await resolveOrderCompany(
+			ctx,
+			parsed,
+			registryName,
+		);
 		const reference = await nextReference(ctx, now);
 		const orderId = await ctx.db.insert("jobListingOrders", {
 			reference,
@@ -221,7 +217,7 @@ export const insertOrder = internalMutation({
 			priceOre: orderPriceOre(product, parsed.listings.length, parsed.startup),
 			vatRate: product.vatRate,
 			contact: parsed.contact,
-			billing,
+			billing: await linkBilling(ctx, companyId, parsed.billing),
 			ehfInvoice: parsed.ehfInvoice,
 			note: parsed.note || undefined,
 		});
@@ -396,7 +392,6 @@ async function openUpdateRequest(
 			displayName: changes.displayName === undefined ? undefined : company.name,
 			description: changes.description === undefined ? undefined : company.description,
 			logo: changes.logo === undefined ? undefined : logo?.image,
-			billing: changes.billing === undefined ? undefined : company.billing,
 		},
 		status: "pending",
 	});
@@ -440,6 +435,7 @@ export const purgeUnconfirmed = internalMutation({
 		for (const confirmation of confirmations) await ctx.db.delete(confirmation._id);
 		for (const item of await listOrderItems(ctx, orderId)) await ctx.db.delete(item._id);
 		await ctx.db.delete(orderId);
+		await dropUnclaimed(ctx, order.billing?.addressId);
 		const storageIds = new Set(
 			[order.newCompany?.logo, order.companyChanges?.logo].filter(
 				(storageId): storageId is Id<"_storage"> => storageId !== undefined,

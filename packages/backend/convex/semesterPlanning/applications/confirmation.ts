@@ -1,3 +1,4 @@
+import { maskEmail } from "@workspace/shared/companies/billing-address";
 import {
 	type ApplicationForm,
 	applicationFormSchema,
@@ -11,6 +12,12 @@ import { osloToday } from "@workspace/shared/time";
 import { ConvexError, type Infer, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
+import {
+	linkBilling,
+	requireBillingAddress,
+	resolveBilling,
+	resolvedBilling,
+} from "../../companies/billingAddresses";
 import { purge, withDeleted } from "../../deletions/database";
 import {
 	type DatabaseReader,
@@ -132,9 +139,17 @@ export const savePending = internalMutation({
 		const capIssue = studentCapIssue(product, parsed.maxStudents);
 		if (capIssue) throw new ConvexError(capIssue);
 
+		const { addressId } = form.billing;
+		if (addressId) {
+			await requireBillingAddress(ctx, (await findCompanyProfile(ctx, parsed))?._id, addressId);
+		}
 		const answers = {
 			semesterId,
-			form: { ...parsed, productId: product._id },
+			form: {
+				...parsed,
+				productId: product._id,
+				billing: { ...parsed.billing, addressId },
+			},
 			registry,
 			submittedAt: now,
 			productPriceOre: product.unitPriceOre,
@@ -216,7 +231,7 @@ const receipt = v.object({
 	availableDates: v.array(v.string()),
 	venue,
 	wantsToUseEscape,
-	billing: v.object({ email: v.optional(v.string()), details: v.optional(v.string()) }),
+	billing: resolvedBilling,
 	applicationDeadline: v.optional(v.string()),
 	late: v.boolean(),
 });
@@ -230,6 +245,7 @@ async function receiptFor(
 	const { form } = pending;
 	const semester = await ctx.db.get(pending.semesterId);
 	const deadline = semester?.applicationDeadline;
+	const billing = await resolveBilling(ctx, form.billing);
 	return {
 		company: { name: pending.registry.name, orgNumber: form.orgNumber },
 		productId: form.productId,
@@ -238,7 +254,10 @@ async function receiptFor(
 		availableDates: form.availableDates,
 		venue: form.venue,
 		wantsToUseEscape: form.wantsToUseEscape,
-		billing: { email: form.billing.email, details: form.billing.details },
+		billing:
+			form.billing.addressId && billing.email
+				? { ...billing, email: maskEmail(billing.email) }
+				: billing,
 		applicationDeadline: deadline,
 		late: deadline !== undefined && osloToday(pending.submittedAt) > deadline,
 	};
@@ -298,7 +317,7 @@ async function receiveApplication(
 		submissionId: pending.submissionId,
 		formVersion: FORM_VERSION,
 		registry: pending.registry,
-		billing,
+		billing: await linkBilling(ctx, company?._id, billing, billing.addressId),
 		consent: { version: CONSENT_VERSION, consentedAt: now },
 		submittedAt: pending.submittedAt,
 		productPriceOre: pending.productPriceOre,

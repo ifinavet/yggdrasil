@@ -28,6 +28,7 @@ const HARD_DELETES: Record<string, string> = {
 };
 
 const PURGES: Record<string, string> = {
+	"companies/billingAddresses.ts": "typed addresses no company took over",
 	"events/helper.ts": "organizers replaced by an edit",
 	"events/registrations/mutations.ts": "waitlist rows of deleted users",
 	"events/waitlist/mutations.ts": "waitlist cleared by a cron on the event day",

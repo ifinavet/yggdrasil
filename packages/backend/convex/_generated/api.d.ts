@@ -32,6 +32,8 @@ import type * as auth_currentUser from "../auth/currentUser.js";
 import type * as auth_local from "../auth/local.js";
 import type * as cleanup from "../cleanup.js";
 import type * as companies_applications from "../companies/applications.js";
+import type * as companies_billingAddresses from "../companies/billingAddresses.js";
+import type * as companies_billingBackfill from "../companies/billingBackfill.js";
 import type * as companies_contacts from "../companies/contacts.js";
 import type * as companies_helper from "../companies/helper.js";
 import type * as companies_history from "../companies/history.js";
@@ -260,6 +262,8 @@ declare const fullApi: ApiFromModules<{
   "auth/local": typeof auth_local;
   cleanup: typeof cleanup;
   "companies/applications": typeof companies_applications;
+  "companies/billingAddresses": typeof companies_billingAddresses;
+  "companies/billingBackfill": typeof companies_billingBackfill;
   "companies/contacts": typeof companies_contacts;
   "companies/helper": typeof companies_helper;
   "companies/history": typeof companies_history;
