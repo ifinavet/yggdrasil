@@ -27,6 +27,7 @@ describe("run", () => {
 		const autumn = await insertSemester(t, { year: 2099, term: "autumn", ...PERIOD });
 		const removed = await insertSemester(t, { year: 2024, ...PERIOD });
 		await t.run((ctx) => ctx.db.patch(removed, { deletedAt: 1 }));
+		const spring = await insertSemester(t, { year: 2024, ...PERIOD });
 		const linked = await insertEvent(t, companyId, { eventStart: MARCH, semesterId: autumn });
 		const live = await insertEvent(t, companyId, { eventStart: MARCH, semesterId: undefined });
 		const deleted = await insertEvent(t, companyId, { eventStart: MARCH, semesterId: undefined });
@@ -39,11 +40,32 @@ describe("run", () => {
 			await ctx.db.query("semesters").collect(),
 			await Promise.all([linked, live, deleted].map((id) => ctx.db.get(id))),
 		]);
-		const spring = semesters.find(({ year, deletedAt }) => year === 2024 && !deletedAt);
-		expect(spring).toMatchObject({ term: "spring", status: "closed" });
-		expect(events.map((event) => event?.semesterId)).toEqual([autumn, spring?._id, spring?._id]);
+		expect(events.map((event) => event?.semesterId)).toEqual([autumn, spring, spring]);
 		expect(semesters).toHaveLength(3);
 		expect(semesters.filter((semester) => "firstDate" in semester)).toEqual([]);
+	});
+
+	it.each([
+		["none", undefined],
+		["only a deleted one", 1],
+	])("creates no semester for a deleted event when its term has %s", async (_, deletedAt) => {
+		const { t, companyId } = await setup();
+		const user = await insertUser(t, "leder@ifinavet.no");
+		await grantRole(t, user._id, "super-admin");
+		if (deletedAt) {
+			const removed = await insertSemester(t, { year: 2024 });
+			await t.run((ctx) => ctx.db.patch(removed, { deletedAt }));
+		}
+		const eventId = await insertEvent(t, companyId, { eventStart: MARCH, semesterId: undefined });
+		await t.run((ctx) => ctx.db.patch(eventId, { deletedAt: 1 }));
+		const semesters = () => t.run((ctx) => ctx.db.query("semesters").collect());
+		const before = await semesters();
+
+		expect(await refusalMessageFrom(asUser(t, user).mutation(run, {}))).toBe(
+			"Arrangementer uten semester: Våren 2024",
+		);
+		await t.finishAllScheduledFunctions(vi.runAllTimers, 1000);
+		expect(await semesters()).toEqual(before);
 	});
 
 	it("clears the old group names, and stops on one without a link", async () => {
