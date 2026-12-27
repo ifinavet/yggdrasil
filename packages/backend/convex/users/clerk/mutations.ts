@@ -11,6 +11,7 @@ import { internalMutation, type MutationCtx } from "../../functions";
 import { activateOnSignIn } from "../../iam/lifecycle";
 import { sha256 } from "../../lib/tokens";
 import { removeSeenGuideSteps } from "../guides/mutations";
+import { copyName } from "../names";
 import { offboardIfJustRemoved } from "../organization/undo";
 
 const ANONYMIZED_USER = {
@@ -42,8 +43,8 @@ export const upsertFromClerk = internalMutation({
 		)?.email_address;
 		const userAttributes = {
 			email: normalizeEmail(email ?? data.email_addresses[0]?.email_address ?? ""),
-			firstName: data.first_name ?? "",
-			lastName: data.last_name ?? "",
+			firstName: data.first_name?.trim() ?? "",
+			lastName: data.last_name?.trim() ?? "",
 			image: data.image_url ?? "",
 			externalId: data.id,
 			locked: data.locked,
@@ -54,7 +55,9 @@ export const upsertFromClerk = internalMutation({
 		if (user) await ctx.db.patch(user._id, userAttributes);
 
 		const current = await ctx.db.get(userId);
-		if (current) await activateOnSignIn(ctx, current);
+		if (!current) return;
+		await activateOnSignIn(ctx, current);
+		await copyName(ctx, current);
 	},
 });
 

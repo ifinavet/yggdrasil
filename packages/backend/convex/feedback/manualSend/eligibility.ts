@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { internalRoles, requireRole } from "../../auth/accessRights";
 import { internalMutation, internalQuery, type QueryCtx, query } from "../../functions";
+import { fullName } from "../../users/names";
 import { FRESH_INVITE_FLAGS, latestCampaign, selectedVersion } from "../delivery/campaigns";
 import { feedbackEmailContext } from "../delivery/emailContext";
 import { queueFeedbackEmail } from "../delivery/queue";
@@ -9,8 +10,6 @@ import { queueFeedbackEmail } from "../delivery/queue";
 const maxRegistrants = 500;
 const invitationRound = 0;
 const recipientArgs = { eventId: v.id("events"), userId: v.id("users") };
-
-const fullName = (user: Doc<"users">) => `${user.firstName} ${user.lastName}`;
 
 function isCollectingFeedback(event: Doc<"events">, campaign: Doc<"feedbackCampaigns">) {
 	return (

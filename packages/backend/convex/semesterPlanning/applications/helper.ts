@@ -4,6 +4,7 @@ import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { internalRoles, userHasRole } from "../../auth/accessRights";
 import type { MutationCtx, QueryCtx } from "../../functions";
+import { fullName } from "../../users/names";
 import { applicationStatus } from "../schema";
 
 export async function requireApplication(
@@ -154,8 +155,6 @@ export async function loadNavetTeam(
 ): Promise<NavetTeam> {
 	return loadTeam(ctx, await applicationTeam(ctx, application));
 }
-
-export const fullName = (user: Doc<"users">) => `${user.firstName} ${user.lastName}`;
 
 export function toPlanRow(
 	application: Doc<"companyApplications">,
