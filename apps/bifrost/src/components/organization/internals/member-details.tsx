@@ -230,18 +230,27 @@ function canEditContact(member: Member, isAdmin: boolean) {
 	return isAdmin || (!member.pending && member.isSelf);
 }
 
-function canRemove(member: Member, { isAdmin, isSuperAdmin }: Viewer) {
-	if (member.pending || !isAdmin || isBoardMember(member) || member.isSelf) return false;
-	return isSuperAdmin || member.role === "internal" || !member.role;
+function canManage(member: ActiveMember, { isAdmin, isSuperAdmin }: Viewer) {
+	if (isSuperAdmin) return true;
+	return isAdmin && !isBoardMember(member) && (member.role === "internal" || !member.role);
+}
+
+function canRemove(member: Member, viewer: Viewer) {
+	return !member.pending && !isBoardMember(member) && !member.isSelf && canManage(member, viewer);
+}
+
+function canAddUioEmail(member: ActiveMember, viewer: Viewer) {
+	return !member.uioEmail && viewer.isAdmin && (member.isSelf || canManage(member, viewer));
 }
 
 function DetailList({
 	member,
-	viewer: { isAdmin, isSuperAdmin },
+	viewer,
 }: Readonly<{
 	member: Member;
 	viewer: Viewer;
 }>) {
+	const { isAdmin, isSuperAdmin } = viewer;
 	const { contact } = member;
 	const phone = contact.phone && formatPhone(contact.phone);
 	const editable = { member, canEdit: canEditContact(member, isAdmin) };
@@ -286,7 +295,7 @@ function DetailList({
 				copy={member.uioEmail}
 				href={`mailto:${member.uioEmail}`}
 				renderEditor={
-					isAdmin && !member.pending && !member.uioEmail
+					!member.pending && canAddUioEmail(member, viewer)
 						? (close) => <AddUioEmail internalId={member._id} onClose={close} />
 						: undefined
 				}
