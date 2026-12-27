@@ -80,7 +80,12 @@ export function buildPlanDays(
 		return [
 			...(day ? [day] : []),
 			...dayEvents.map(
-				(event): PlanDay => ({ kind: "event", date, event, extraDay: !semesterDate }),
+				(event): PlanDay => ({
+					kind: "event",
+					date,
+					event,
+					extraDay: dates.length > 0 && !semesterDate,
+				}),
 			),
 		];
 	});

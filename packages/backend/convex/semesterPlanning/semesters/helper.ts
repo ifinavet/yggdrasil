@@ -1,7 +1,6 @@
 import { termsPath } from "@workspace/shared/semester/application";
 import {
 	hasSemesterEnded,
-	osloDateTimeToEpoch,
 	osloToday,
 	type SemesterRef,
 	semesterSortKey,
@@ -101,22 +100,6 @@ export async function settingsFromLatestSemester(
 }
 
 export const SEMESTER_EVENTS_LIMIT = 500;
-
-export async function eventsInSemesterRange(
-	ctx: QueryCtx | MutationCtx,
-	semester: Pick<Doc<"semesters">, "firstDate" | "lastDate">,
-): Promise<Doc<"events">[]> {
-	const { firstDate, lastDate } = semester;
-	if (!firstDate || !lastDate) return [];
-	return ctx.db
-		.query("events")
-		.withIndex("by_eventStart", (q) =>
-			q
-				.gte("eventStart", osloDateTimeToEpoch(firstDate, "00:00"))
-				.lte("eventStart", osloDateTimeToEpoch(lastDate, "23:59")),
-		)
-		.take(SEMESTER_EVENTS_LIMIT);
-}
 
 export async function eventsInSemester(
 	ctx: QueryCtx | MutationCtx,

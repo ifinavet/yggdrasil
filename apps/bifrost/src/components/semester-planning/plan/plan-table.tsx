@@ -60,7 +60,7 @@ export function PlanTable({
 					if (day.kind === "event") {
 						const { event } = day;
 						return (
-							<Fragment key={event._id}>
+							<Fragment key={event.eventId}>
 								{monthRow}
 								<tr>
 									<td className="border-t py-3 pl-4">
@@ -98,7 +98,12 @@ export function PlanTable({
 											) : (
 												<span />
 											)}
-											{canEdit && <RemovePlanEventButton event={event} />}
+											{canEdit && event.planEventId && (
+												<RemovePlanEventButton
+													planEventId={event.planEventId}
+													title={event.title}
+												/>
+											)}
 										</div>
 									</td>
 								</tr>

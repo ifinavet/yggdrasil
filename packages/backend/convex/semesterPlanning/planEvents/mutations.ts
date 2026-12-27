@@ -1,23 +1,10 @@
 import { ConvexError, v } from "convex/values";
-import type { Doc } from "../../_generated/dataModel";
 import { deletionReceipt, softDelete } from "../../deletions/softDelete";
 import { mutation } from "../../functions";
 import { requireSemesterPlanner } from "../access";
 import { requireEditorActor } from "../applicationLifecycle";
-import {
-	eventsInSemesterRange,
-	refuseIfSemesterClosed,
-	requireSemester,
-} from "../semesters/helper";
-import { eventDate, isEventPlanned } from "./helper";
-
-function requireRange(
-	semester: Doc<"semesters">,
-): asserts semester is Doc<"semesters"> & { firstDate: string; lastDate: string } {
-	if (!semester.firstDate || !semester.lastDate) {
-		throw new ConvexError("Sett første og siste dato under Innstillinger først.");
-	}
-}
+import { eventsInSemester, refuseIfSemesterClosed, requireSemester } from "../semesters/helper";
+import { isEventPlanned } from "./helper";
 
 export const addEvent = mutation({
 	args: { semesterId: v.id("semesters"), eventId: v.id("events") },
@@ -27,13 +14,11 @@ export const addEvent = mutation({
 
 		const semester = await requireSemester(ctx, semesterId);
 		refuseIfSemesterClosed(semester);
-		requireRange(semester);
 
 		const event = await ctx.db.get(eventId);
 		if (!event) throw new ConvexError("Arrangementet ble ikke funnet.");
-		const date = eventDate(event);
-		if (date < semester.firstDate || date > semester.lastDate) {
-			throw new ConvexError("Arrangementet er ikke i semesterets periode.");
+		if (event.semesterId !== semesterId) {
+			throw new ConvexError("Arrangementet hører til et annet semester.");
 		}
 		if (await isEventPlanned(ctx, eventId)) {
 			throw new ConvexError("Arrangementet er allerede i en semesterplan.");
@@ -70,11 +55,10 @@ export const importFromCalendar = mutation({
 
 		const semester = await requireSemester(ctx, semesterId);
 		refuseIfSemesterClosed(semester);
-		requireRange(semester);
 
 		let added = 0;
 		let skipped = 0;
-		for (const event of await eventsInSemesterRange(ctx, semester)) {
+		for (const event of await eventsInSemester(ctx, semesterId)) {
 			if (await isEventPlanned(ctx, event._id)) {
 				skipped++;
 				continue;

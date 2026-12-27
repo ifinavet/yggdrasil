@@ -25,7 +25,7 @@ export function PlanCards({
 				if (day.kind === "event") {
 					const { event } = day;
 					return (
-						<li key={event._id} className="relative flex gap-3 px-4 py-3">
+						<li key={event.eventId} className="relative flex gap-3 px-4 py-3">
 							<DateTile date={day.date} />
 							<div className="min-w-0 flex-1">
 								<div className="flex items-center gap-2">
@@ -40,7 +40,9 @@ export function PlanCards({
 								</div>
 								<PlanTeam team={event} />
 							</div>
-							{canEdit && <RemovePlanEventButton event={event} />}
+							{canEdit && event.planEventId && (
+								<RemovePlanEventButton planEventId={event.planEventId} title={event.title} />
+							)}
 						</li>
 					);
 				}

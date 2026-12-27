@@ -1,11 +1,16 @@
+import { hasSemesterEnded } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internalRoles, requireRole } from "../../auth/accessRights";
-import { companyWithLogo } from "../../events/queries";
 import { query } from "../../functions";
 import { requireSemesterPlanner } from "../access";
-import { fullName, loadEventTeam } from "../applications/helper";
-import { eventsInSemesterRange, requireSemester } from "../semesters/helper";
-import { eventDate, isEventPlanned, listPlanEvents, planEventRowValidator } from "./helper";
+import { eventsInSemester, requireSemester } from "../semesters/helper";
+import {
+	eventDate,
+	isEventPlanned,
+	listPlanEvents,
+	planEventRowValidator,
+	toEventRow,
+} from "./helper";
 
 export const listForSemester = query({
 	args: { semesterId: v.id("semesters") },
@@ -13,35 +18,19 @@ export const listForSemester = query({
 	handler: async (ctx, { semesterId }) => {
 		await requireRole(ctx, internalRoles);
 
-		const rows = await Promise.all(
-			(await listPlanEvents(ctx, semesterId)).map(async (planEvent) => {
-				const event = await ctx.db.get(planEvent.eventId);
-				if (!event) return null;
-				const [company, { responsible, org, helpers }] = await Promise.all([
-					companyWithLogo(ctx, event.hostingCompany),
-					loadEventTeam(ctx, event._id),
-				]);
-				return {
-					_id: planEvent._id,
-					eventId: event._id,
-					date: eventDate(event),
-					eventStart: event.eventStart,
-					title: event.title,
-					companyName: company.name,
-					...(company.logoUrl ? { logoUrl: company.logoUrl } : {}),
-					published: event.published,
-					participationLimit: event.participationLimit,
-					...(responsible
-						? { responsibleUserId: responsible._id, responsibleName: fullName(responsible) }
-						: {}),
-					...(org ? { orgResponsibleName: fullName(org) } : {}),
-					helpers: helpers.map((helper) => ({ userId: helper._id, name: fullName(helper) })),
-				};
-			}),
+		const semester = await requireSemester(ctx, semesterId);
+		const planned = new Map(
+			(await listPlanEvents(ctx, semesterId)).map((row) => [row.eventId, row._id]),
 		);
-		return rows
-			.filter((row) => row !== null)
-			.sort((a, b) => a.eventStart - b.eventStart || a.title.localeCompare(b.title, "nb"));
+		const events = hasSemesterEnded(semester, Date.now())
+			? await eventsInSemester(ctx, semesterId)
+			: await Promise.all([...planned.keys()].map((eventId) => ctx.db.get(eventId)));
+		const rows = await Promise.all(
+			events
+				.filter((event) => event !== null)
+				.map((event) => toEventRow(ctx, event, planned.get(event._id))),
+		);
+		return rows.sort((a, b) => a.eventStart - b.eventStart || a.title.localeCompare(b.title, "nb"));
 	},
 });
 
@@ -60,8 +49,8 @@ export const candidates = query({
 	handler: async (ctx, { semesterId }) => {
 		await requireSemesterPlanner(ctx);
 
-		const semester = await requireSemester(ctx, semesterId);
-		const events = await eventsInSemesterRange(ctx, semester);
+		await requireSemester(ctx, semesterId);
+		const events = await eventsInSemester(ctx, semesterId);
 		const rows = await Promise.all(
 			events.map(async (event) => {
 				if (await isEventPlanned(ctx, event._id)) return null;

@@ -150,7 +150,7 @@ describe("undoing the removal of an event from the plan", () => {
 		await add();
 		const [row] = await listed();
 		const { deletionId } = await world.editor.mutation(planEvents.mutations.removeEvent, {
-			planEventId: row?._id as Id<"semesterPlanEvents">,
+			planEventId: row?.planEventId as Id<"semesterPlanEvents">,
 		});
 		return { ...world, eventId, add, listed, deletionId };
 	}
