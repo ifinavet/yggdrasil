@@ -41,13 +41,6 @@ async function requireTermWithoutSemester(ctx: MutationCtx, deletion: Deletion) 
 			`Det er opprettet et nytt semester for ${semesterName(term, year, { inSentence: true })} i mellomtiden.`,
 		);
 	}
-	const planEvents = await deletedRows(ctx, deletion, "semesterPlanEvents");
-	const planned = await Promise.all(planEvents.map(({ eventId }) => isEventPlanned(ctx, eventId)));
-	if (planned.includes(true)) {
-		throw new ConvexError(
-			"Et arrangement fra semesteret er lagt i en annen semesterplan i mellomtiden.",
-		);
-	}
 }
 
 export const companyApplicationRules: KindRules = {

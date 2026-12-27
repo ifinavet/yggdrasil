@@ -51,6 +51,7 @@ export const eventsSchema = {
 		waitlistClearedAt: v.optional(v.number()),
 		completedChecklistSteps: v.optional(v.array(v.string())),
 		feedbackFormId: v.optional(v.id("feedbackForms")),
+		semesterId: v.optional(v.id("semesters")),
 		slug: v.optional(v.string()),
 		formId: v.optional(v.string()),
 		...soldProductFields,
@@ -58,6 +59,7 @@ export const eventsSchema = {
 	})
 		.index("by_eventStart", ["eventStart"])
 		.index("by_slug", ["slug"])
+		.index("by_semesterId_and_eventStart", ["semesterId", "eventStart"])
 		.index("by_hostingCompany_and_eventStart", ["hostingCompany", "eventStart"]),
 	eventFieldChanges: defineTable({
 		eventId: v.id("events"),

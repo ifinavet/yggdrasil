@@ -1,5 +1,12 @@
 import { termsPath } from "@workspace/shared/semester/application";
-import { osloDateTimeToEpoch, semesterSortKey } from "@workspace/shared/time";
+import {
+	hasSemesterEnded,
+	osloDateTimeToEpoch,
+	osloToday,
+	type SemesterRef,
+	semesterSortKey,
+	termOfDay,
+} from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../functions";
@@ -109,4 +116,39 @@ export async function eventsInSemesterRange(
 				.lte("eventStart", osloDateTimeToEpoch(lastDate, "23:59")),
 		)
 		.take(SEMESTER_EVENTS_LIMIT);
+}
+
+export async function eventsInSemester(
+	ctx: QueryCtx | MutationCtx,
+	semesterId: Id<"semesters">,
+): Promise<Doc<"events">[]> {
+	return ctx.db
+		.query("events")
+		.withIndex("by_semesterId_and_eventStart", (q) => q.eq("semesterId", semesterId))
+		.take(SEMESTER_EVENTS_LIMIT);
+}
+
+export async function insertDraftSemester(
+	ctx: MutationCtx,
+	{ year, term }: SemesterRef,
+): Promise<Id<"semesters">> {
+	return ctx.db.insert("semesters", {
+		year,
+		term,
+		status: "draft",
+		...(await settingsFromLatestSemester(ctx)),
+	});
+}
+
+export async function semesterForEvent(
+	ctx: MutationCtx,
+	eventStart: number,
+): Promise<Id<"semesters">> {
+	const ref = termOfDay(osloToday(eventStart));
+	const existing = await findSemester(ctx, ref.year, ref.term);
+	if (existing) return existing._id;
+	if (hasSemesterEnded(ref, Date.now())) {
+		return ctx.db.insert("semesters", { ...ref, status: "closed" });
+	}
+	return insertDraftSemester(ctx, ref);
 }

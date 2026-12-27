@@ -8,7 +8,7 @@ import workflowTest from "@convex-dev/workflow/test";
 import workpoolTest from "@convex-dev/workpool/test";
 import { UNDO_WINDOW_MS } from "@workspace/shared/constants";
 import type { FoodItem } from "@workspace/shared/events/food";
-import { DAY_MS, HOUR_MS } from "@workspace/shared/time";
+import { DAY_MS, HOUR_MS, osloToday, termOfDay } from "@workspace/shared/time";
 import type { WithoutSystemFields } from "convex/server";
 import { ConvexError } from "convex/values";
 import { convexTest } from "convex-test";
@@ -22,6 +22,7 @@ import type { MutationCtx as LiveMutationCtx } from "../convex/functions";
 import { SEED_PRODUCT_NAMES, seedProductsIfEmpty } from "../convex/products/seed";
 import schema from "../convex/schema";
 import { CONSENT_VERSION, FORM_VERSION } from "../convex/semesterPlanning/rules";
+import { findSemester } from "../convex/semesterPlanning/semesters/helper";
 
 const convexModules = {
 	...import.meta.glob(["../convex/**/*.*s", "!../convex/**/*.test.ts"]),
@@ -165,12 +166,15 @@ export async function insertEvent(
 	companyId: Id<"companies">,
 	overrides: EventOverrides = {},
 ): Promise<Id<"events">> {
-	return await t.run((ctx) =>
+	const eventStart = overrides.eventStart ?? Date.now() + 2 * DAY_IN_MS;
+	const { year, term } = termOfDay(osloToday(eventStart));
+	return await t.run(async (ctx) =>
 		ctx.db.insert("events", {
 			title: "Testarrangement",
 			teaser: "",
 			description: "",
-			eventStart: Date.now() + 2 * DAY_IN_MS,
+			eventStart,
+			semesterId: (await findSemester(ctx, year, term))?._id,
 			registrationOpens: Date.now() - DAY_IN_MS,
 			participationLimit: 10,
 			location: "Ole-Johan Dahls hus",

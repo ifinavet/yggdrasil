@@ -6,6 +6,7 @@ import { internalRoles, userHasRole } from "../auth/accessRights";
 import { purge } from "../deletions/database";
 import type { MutationCtx, QueryCtx } from "../functions";
 import { hasTooManyPoints } from "../points/queries";
+import { semesterForEvent } from "../semesterPlanning/semesters/helper";
 import { findEventBySlug, newSlug } from "./slugs";
 
 export function leadingRole(roles: readonly OrganizerRole[]): OrganizerRole | null {
@@ -166,6 +167,7 @@ export async function insertEventWithOrganizers(
 ): Promise<Id<"events">> {
 	const eventId = await ctx.db.insert("events", {
 		...event,
+		semesterId: event.semesterId ?? (await semesterForEvent(ctx, event.eventStart)),
 		feedbackEnabled: event.feedbackEnabled ?? true,
 		remindersEnabled: event.remindersEnabled ?? true,
 	});
