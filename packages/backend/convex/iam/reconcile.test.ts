@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
 	grantRole,
+	insertInternal,
 	insertUser,
 	setup,
 	type TestBackend,
@@ -89,7 +90,7 @@ describe("nightly reconciliation", () => {
 		({ t } = await setup());
 		admin = await insertUser(t, "leder@ifinavet.no");
 		await grantRole(t, admin._id, "admin");
-		await t.run((ctx) => ctx.db.insert("internals", { userId: admin._id, position: "Leder" }));
+		await insertInternal(t, admin._id, "Leder");
 		await configureGoogle();
 		configureSlack();
 		directories = fakeDirectories();
@@ -208,7 +209,7 @@ describe("nightly reconciliation", () => {
 
 	it("marks internals outside the workspace domain as not needing Google", async () => {
 		const guest = await insertUser(t, "ekstern@gmail.com");
-		await t.run((ctx) => ctx.db.insert("internals", { userId: guest._id, position: "Ekstern" }));
+		await insertInternal(t, guest._id, "Ekstern");
 
 		await t.action(internal.iam.actions.reconcile, {});
 

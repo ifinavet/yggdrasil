@@ -4,6 +4,7 @@ import {
 	grantRole,
 	insertApplication,
 	insertEvent,
+	insertInternal,
 	insertRegistration,
 	insertSemester,
 	insertUser,
@@ -451,13 +452,7 @@ describe("getLinks", () => {
 			const user = await insertUser(t, `${role}-${planner}@example.com`);
 			await grantRole(t, user._id, role);
 			if (planner) {
-				await t.run((ctx) =>
-					ctx.db.insert("internals", {
-						userId: user._id,
-						position: "Intern",
-						semesterPlanAccess: true,
-					}),
-				);
+				await insertInternal(t, user._id, "Intern", { semesterPlanAccess: true });
 			}
 			return asUser(t, user).query(api.events.queries.getLinks, { identifier: eventId });
 		};

@@ -15,13 +15,7 @@ import {
 import { deletionReceipt, softDelete } from "../../deletions/softDelete";
 import { internalMutation, type MutationCtx, mutation } from "../../functions";
 import { parseOrThrow } from "../../lib/validators";
-import {
-	choosePosition,
-	heldPosition,
-	isOnBoard,
-	NO_POSITION_TEXT,
-	UNRANKED,
-} from "./heldPosition";
+import { choosePosition, heldPosition, isOnBoard, UNRANKED } from "./heldPosition";
 import { internalForUser } from "./helper";
 import { updateMember } from "./history";
 import { chooseGroup } from "./membership";
@@ -33,7 +27,6 @@ async function vacate(ctx: MutationCtx, member: Doc<"internals">, changedBy?: Id
 		ctx,
 		member._id,
 		{
-			...NO_POSITION_TEXT,
 			positionId: undefined,
 			groupId: undefined,
 			termStartsOn: undefined,
@@ -67,7 +60,6 @@ export const upsertBoardMember = mutation({
 		userId: v.id("users"),
 		position: v.string(),
 		group: v.string(),
-		positionEmail: v.optional(v.string()),
 		role: accessRoles,
 		termEndsOn: v.optional(v.string()),
 	},

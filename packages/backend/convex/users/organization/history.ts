@@ -18,10 +18,7 @@ type Untracked =
 	| "contactHistory"
 	| "contactSkippedAt";
 type Fields = Omit<Member, Untracked>;
-type Tracked = Exclude<
-	keyof Fields,
-	"groupId" | "positionId" | "position" | "positionEmail" | "rank" | "termStartsOn"
->;
+type Tracked = Exclude<keyof Fields, "groupId" | "positionId" | "termStartsOn">;
 type History = NonNullable<Member["contactHistory"]>;
 type Values = Partial<Record<MemberField, string>>;
 type Editor = Id<"users"> | undefined;
