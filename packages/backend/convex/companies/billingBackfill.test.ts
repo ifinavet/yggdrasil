@@ -176,11 +176,41 @@ it("moves every stored address to the list once", async () => {
 	}
 });
 
-it("refuses everyone but super-admins", async () => {
+it("clears old text that a finished move left behind", async () => {
+	const { t, orders, applications } = await fixture();
+	const admin = await insertUser(t, "admin@example.test");
+	await grantRole(t, admin._id, "super-admin");
+	const run = async (job: "runAll" | "moveAgain") => {
+		await asUser(t, admin).mutation(api.companies.billingBackfill[job], {});
+		await t.finishAllScheduledFunctions(vi.runAllTimers, 1000);
+	};
+	const billing = () =>
+		t.run(async (ctx) => [
+			(await ctx.db.get(orders.own))?.billing,
+			(await ctx.db.get(applications.deleted))?.billing,
+		]);
+	await run("runAll");
+	const moved = await billing();
+	const leftovers = [
+		{ ...moved[0], address: "", email: "" },
+		{ ...moved[1], details: DETAILS },
+	];
+	await t.run(async (ctx) => {
+		await ctx.db.patch(orders.own, { billing: leftovers[0] });
+		await ctx.db.patch(applications.deleted, { billing: leftovers[1] });
+	});
+
+	await run("runAll");
+	expect(await billing()).toEqual(leftovers);
+	await run("moveAgain");
+	expect(await billing()).toEqual(moved);
+});
+
+it.each(["runAll", "moveAgain"] as const)("refuses %s to all but super-admins", async (job) => {
 	const { t } = await setup();
 	const user = await insertUser(t, "admin@example.test");
 	await grantRole(t, user._id, "admin");
 	for (const client of [t, asUser(t, user)]) {
-		await expect(client.mutation(api.companies.billingBackfill.runAll, {})).rejects.toThrow();
+		await expect(client.mutation(api.companies.billingBackfill[job], {})).rejects.toThrow();
 	}
 });
