@@ -10,7 +10,6 @@ import {
 } from "../auth/accessRights";
 import { type MutationCtx, mutation } from "../functions";
 import { parseOrThrow } from "../lib/validators";
-import { requireBoardGroupAccess } from "../semesterPlanning/access";
 import { internalForUser } from "../users/organization/helper";
 import { recordChange } from "../users/organization/history";
 import { chooseGroup } from "../users/organization/membership";
@@ -64,7 +63,6 @@ async function startOnboardingForCaller(
 	},
 ) {
 	const { group, ...details } = input;
-	await requireBoardGroupAccess(ctx, caller._id, [group]);
 	const membership = await chooseGroup(ctx, group);
 	const emails = [input.workspaceEmail, input.uioEmail];
 	const previous = await refuseDuplicates(ctx, emails);
@@ -113,7 +111,6 @@ export async function validateAdmissionOffer(
 	);
 	if (!(await userHasRole(ctx, approvedBy, adminRoles)))
 		throw new ConvexError("Administratorgodkjenningen er ikke lenger gyldig.");
-	if (details.group) await requireBoardGroupAccess(ctx, approvedBy, [details.group]);
 	const emails = [details.workspaceEmail, details.uioEmail];
 	const previous = await refuseDuplicates(ctx, emails);
 	const users = await usersWithEmail(ctx, emails);

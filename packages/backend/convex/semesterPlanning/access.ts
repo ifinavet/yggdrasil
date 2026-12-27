@@ -1,3 +1,4 @@
+import { isBoardMember } from "@workspace/shared/organization/position";
 import { ConvexError, v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
 import { internalRoles, superAdminRoles, userHasRole } from "../auth/accessRights";
@@ -5,9 +6,6 @@ import { getCurrentUser, getCurrentUserOrThrow } from "../auth/currentUser";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
 import { internalForCaller } from "../users/organization/helper";
 import { updateMember } from "../users/organization/history";
-import { groupName } from "../users/organization/membership";
-
-const BOARD_GROUP = "Styret";
 
 async function getPlanRights(ctx: QueryCtx | MutationCtx, userId: Id<"users">) {
 	if (await userHasRole(ctx, userId, superAdminRoles))
@@ -15,7 +13,7 @@ async function getPlanRights(ctx: QueryCtx | MutationCtx, userId: Id<"users">) {
 	if (!(await userHasRole(ctx, userId, internalRoles)))
 		return { canPlan: false, canManageAccess: false };
 	const internal = await internalForCaller(ctx, userId);
-	const onBoard = internal !== null && (await groupName(ctx, internal)) === BOARD_GROUP;
+	const onBoard = internal !== null && isBoardMember(internal);
 	return { canPlan: onBoard || internal?.semesterPlanAccess === true, canManageAccess: onBoard };
 }
 
@@ -28,18 +26,6 @@ export async function requireSemesterPlanner(
 		throw new ConvexError("Unauthorized: Du har ikke tilgang til dette i semesterplanen.");
 	}
 	return user;
-}
-
-export async function requireBoardGroupAccess(
-	ctx: MutationCtx,
-	callerId: Id<"users">,
-	groups: (string | undefined)[],
-) {
-	if (groups.includes(BOARD_GROUP) && !(await userHasRole(ctx, callerId, superAdminRoles))) {
-		throw new ConvexError(
-			"Unauthorized: Bare super-admin kan legge til eller fjerne noen i Styret.",
-		);
-	}
 }
 
 export const myRights = query({

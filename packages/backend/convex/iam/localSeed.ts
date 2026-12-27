@@ -103,7 +103,7 @@ function seedContact(index: number): Doc<"internals">["contact"] {
 async function insertMembers(ctx: MutationCtx, updatedAt: number) {
 	for (let index = 0; index < MEMBERS; index++) {
 		const position = BOARD_POSITIONS[index];
-		const group = position ? "Styret" : (GROUPS[index % GROUPS.length] ?? "");
+		const group = GROUPS[index % GROUPS.length] ?? "";
 		const person = {
 			firstName: FIRST_NAMES[index % FIRST_NAMES.length] ?? "",
 			lastName: LAST_NAMES[index % LAST_NAMES.length] ?? "",
@@ -149,7 +149,7 @@ async function insertMembers(ctx: MutationCtx, updatedAt: number) {
 async function insertGroups(ctx: MutationCtx) {
 	const existing = await ctx.db.query("internalGroups").take(MAX_ROWS);
 	const names = new Set(existing.map(({ name }) => name));
-	for (const name of ["Styret", ...GROUPS]) {
+	for (const name of GROUPS) {
 		if (!names.has(name)) await ctx.db.insert("internalGroups", { name, description: "" });
 	}
 }
@@ -185,20 +185,15 @@ export const seed = internalMutation({
 		const now = Date.now();
 		const welcomed = now - 30 * 24 * HOUR_MS;
 
-		const active = async (
-			person: Person,
-			group: string,
-			fields: Account,
-			role: AccessRole = "internal",
-		) => {
+		const active = async (person: Person, group: string, fields: Account, position?: string) => {
 			const userId = await insertInternal(
 				ctx,
 				person,
 				group,
-				role,
-				group === "Styret"
+				position ? "admin" : "internal",
+				position
 					? {
-							position: "Leder",
+							position,
 							rank: 1,
 							positionEmail: "leder@ifinavet.no",
 							termStartsOn: "2026-01-15",
@@ -211,7 +206,7 @@ export const seed = internalMutation({
 
 		await active(
 			{ firstName: "Ingrid", lastName: "Berg", workspace: "ingrid.berg", uio: "ingberg@uio.no" },
-			"Styret",
+			"Bedrift",
 			{
 				stage: "active",
 				google: "existing",
@@ -219,7 +214,7 @@ export const seed = internalMutation({
 				slackUserId: "U002",
 				welcomeSentAt: welcomed,
 			},
-			"admin",
+			"Leder",
 		);
 		await active(
 			{ firstName: "Jonas", lastName: "Lie", workspace: "jonas.lie", uio: "jonasli@uio.no" },

@@ -120,15 +120,13 @@ describe("renaming a group", () => {
 		expect(removed?.group).toBe("Webgruppen");
 	});
 
-	it("lets only a super-admin rename to or from the board", async () => {
+	it("gives nobody plan access, whatever the name", async () => {
 		await assign("Webteamet");
-		expect(await refusalMessageFrom(rename("Styret"))).toContain("Bare super-admin");
-		await rename("Styret", superAdmin);
+		await rename("Styret");
 		expect(await asUser(t, member).query(semesterPlanning.access.myRights, {})).toEqual({
-			canPlan: true,
-			canManageAccess: true,
+			canPlan: false,
+			canManageAccess: false,
 		});
-		expect(await refusalMessageFrom(rename("Webteamet"))).toContain("Bare super-admin");
 	});
 });
 

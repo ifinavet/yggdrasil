@@ -4,7 +4,6 @@ import { adminRoles, internalRoles, requireRole, userHasRole } from "../../auth/
 import { deletionReceipt, softDelete } from "../../deletions/softDelete";
 import type { MutationCtx, QueryCtx } from "../../functions";
 import { mutation, query } from "../../functions";
-import { requireBoardGroupAccess } from "../../semesterPlanning/access";
 
 export const MAX_INTERNAL_GROUPS = 100;
 
@@ -66,17 +65,6 @@ async function hasReferences(ctx: QueryCtx | MutationCtx, group: Doc<"internalGr
 	return Boolean(members.length || applications.length || reviewedApplications.length);
 }
 
-async function requireRenamable(
-	ctx: MutationCtx,
-	callerId: Id<"users">,
-	group: Doc<"internalGroups">,
-	name: string,
-) {
-	await requireBoardGroupAccess(ctx, callerId, [name, group.name]);
-	if (await hasReferences(ctx, group))
-		throw new ConvexError("Gruppenavnet kan ikke endres mens søkere bruker gruppen.");
-}
-
 export const list = query({
 	args: {},
 	handler: async (ctx) => {
@@ -93,14 +81,15 @@ export const save = mutation({
 		leader: v.optional(v.union(v.id("users"), v.null())),
 	},
 	handler: async (ctx, args) => {
-		const caller = await requireRole(ctx, adminRoles);
+		await requireRole(ctx, adminRoles);
 		const group = args.groupId ? await ctx.db.get(args.groupId) : null;
 		if (args.groupId && !group) throw new ConvexError("Fant ikke arbeidsgruppen.");
 		const name = groupName(args.name);
 		const description = groupDescription(args.description);
 		await requireUniqueName(ctx, name, group?._id);
 		if (group) {
-			if (name !== group.name) await requireRenamable(ctx, caller._id, group, name);
+			if (name !== group.name && (await hasReferences(ctx, group)))
+				throw new ConvexError("Gruppenavnet kan ikke endres mens søkere bruker gruppen.");
 		} else {
 			const count = await ctx.db
 				.query("internalGroups")

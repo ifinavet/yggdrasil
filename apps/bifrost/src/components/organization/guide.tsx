@@ -6,11 +6,11 @@ import {
 	ORGANIZATION_GUIDE_STORAGE_KEY,
 	type OrganizationGuideStep,
 } from "@workspace/shared/organization";
+import { isBoardMember } from "@workspace/shared/organization/position";
 import { type Preloaded, usePreloadedQuery } from "convex/react";
 import type { ReactNode } from "react";
 import { createGuide } from "@/components/common/guide";
 import { accountStatus } from "./internals/access/access-status";
-import { isBoardMember } from "./internals/members";
 
 const hints: Record<OrganizationGuideStep, string> = {
 	board:
