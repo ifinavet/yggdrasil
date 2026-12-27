@@ -122,7 +122,6 @@ async function insertMembers(ctx: MutationCtx, updatedAt: number) {
 		if (index % 5 !== 2) {
 			await ctx.db.insert("students", {
 				userId,
-				name: `${person.firstName} ${person.lastName}`,
 				studyProgram: STUDY_PROGRAMS[index % STUDY_PROGRAMS.length] ?? "",
 				year: 1 + (index % 5),
 				degree: "Bachelor",

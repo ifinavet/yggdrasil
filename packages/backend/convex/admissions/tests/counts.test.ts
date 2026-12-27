@@ -144,7 +144,6 @@ async function closedPeriod(applicants: readonly Partial<Doc<"admissionApplicati
 
 const consentVersion = ADMISSION_CONSENT.version;
 const studentProfile = {
-	name: "Kari Nordmann",
 	studyProgram: "Informatikk",
 	degree: "Bachelor",
 	year: 1,

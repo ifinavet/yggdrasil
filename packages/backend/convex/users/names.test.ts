@@ -1,5 +1,5 @@
 import type { UserJSON } from "@clerk/backend";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
 	asUser,
 	givePointsTo,
@@ -41,14 +41,14 @@ function rename(t: TestBackend, firstName: string | null, lastName: string | nul
 	});
 }
 
-async function namedPerson(options?: Parameters<typeof setup>[0]) {
-	const { t } = await setup(options);
+async function namedPerson() {
+	const { t } = await setup();
 	const user = await insertUser(t, "kari@example.com", {
 		externalId: "kari",
 		firstName: "Kari",
 		lastName: "Gammel",
 	});
-	const studentId = await insertStudent(t, user._id, { name: "Kari Gammel" });
+	const studentId = await insertStudent(t, user._id);
 	const accountId = await insertAccount(t, user._id);
 	const admin = await insertUser(t, "admin@example.com");
 	await grantRole(t, admin._id, "super-admin");
@@ -79,7 +79,7 @@ describe("a changed name", () => {
 	});
 
 	it("keeps the known name when Clerk has none", async () => {
-		const { t, studentId, accountId, admin } = await namedPerson();
+		const { t, accountId, admin } = await namedPerson();
 
 		await rename(t, null, null);
 
@@ -87,72 +87,29 @@ describe("a changed name", () => {
 			paginationOpts: { numItems: 10, cursor: null },
 		});
 		expect(page.map(({ name }) => name)).toEqual(["Kari Gammel"]);
-
-		expect(await t.run((ctx) => ctx.db.get(studentId))).toMatchObject({ name: "Kari Gammel" });
 		expect(await t.run((ctx) => ctx.db.get(accountId))).toMatchObject({ lastName: "Gammel" });
 	});
 });
 
-describe("copyAll", () => {
-	beforeEach(() => vi.useFakeTimers());
-	afterEach(() => vi.useRealTimers());
+describe("student search", () => {
+	it.each([
+		["first name", "Kari", ["Kari Gammel"]],
+		["last name", "Gammel", ["Kari Gammel", "Ola Gammel"]],
+		["full name", "Kari Gammel", ["Kari Gammel", "Ola Gammel"]],
+		["start of a name", "Kar", ["Kari Gammel"]],
+		["user without a student profile", "Uten", []],
+		["unknown name", "Finnesikke", []],
+	])("finds by %s", async (_case, search, expected) => {
+		const { t, admin } = await namedPerson();
+		const other = await insertUser(t, "ola@example.com", { firstName: "Ola", lastName: "Gammel" });
+		await insertStudent(t, other._id);
+		await insertUser(t, "uten@example.com", { firstName: "Uten", lastName: "Profil" });
 
-	const finish = (t: TestBackend) => t.finishAllScheduledFunctions(vi.runAllTimers, 1000);
-
-	it("repairs old copies", async () => {
-		const { t, user, studentId, accountId, admin } = await namedPerson();
-		await t.run((ctx) => ctx.db.patch(user._id, { lastName: "Ny" }));
-
-		await admin.mutation(api.users.names.copyAll, {});
-		await finish(t);
-
-		expect(await t.run((ctx) => ctx.db.get(studentId))).toMatchObject({ name: "Kari Ny" });
-		expect(await t.run((ctx) => ctx.db.get(accountId))).toMatchObject({ lastName: "Ny" });
-	});
-
-	it("handles more people than one transaction can read", { timeout: 60_000 }, async () => {
-		const { t, admin } = await namedPerson({ transactionLimits: true });
-		const people = 1500;
-		for (let start = 0; start < people; start += 500) {
-			await t.run(async (ctx) => {
-				for (let index = start; index < Math.min(start + 500, people); index++) {
-					const userId = await ctx.db.insert("users", {
-						email: `${index}@example.com`,
-						externalId: `${index}`,
-						firstName: "Ny",
-						lastName: `${index}`,
-						image: "",
-						locked: false,
-					});
-					await ctx.db.insert("students", {
-						userId,
-						name: `Gammel ${index}`,
-						studyProgram: "Informatikk",
-						degree: "Bachelor",
-						year: 1,
-					});
-				}
-			});
-		}
-
-		await admin.mutation(api.users.names.copyAll, {});
-		await finish(t);
-
-		const old = await t.run((ctx) =>
-			ctx.db
-				.query("students")
-				.withSearchIndex("search_name", (q) => q.search("name", "Gammel"))
-				.take(10),
-		);
-		expect(old.map(({ name }) => name)).toEqual(["Kari Gammel"]);
-	});
-
-	it("refuses an admin", async () => {
-		const { t } = await namedPerson();
-		const ordinary = await insertUser(t, "vanlig@example.com");
-		await grantRole(t, ordinary._id, "admin");
-		await expect(asUser(t, ordinary).mutation(api.users.names.copyAll, {})).rejects.toThrow(
-			"Unauthorized",
-		);
+		const result = await admin.query(api.users.students.queries.getAllPaged, {
+			search,
+			paginationOpts: { numItems: 10, cursor: null },
+		});
+		expect(result.page.map(({ name }) => name)).toEqual(expected);
+		expect(result.isDone).toBe(true);
 	});
 });

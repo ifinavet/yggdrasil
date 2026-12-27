@@ -120,7 +120,6 @@ describe("starting onboarding", () => {
 					reviewedGroupId: groupId,
 					reviewedWorkspaceEmail: newMember.workspaceEmail,
 					studentProfile: {
-						name: "Kari Nordmann",
 						studyProgram: "Informatikk",
 						year: 2,
 						degree: "Bachelor",
