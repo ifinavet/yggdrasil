@@ -13,6 +13,7 @@ import {
 	refusalMessageFrom,
 	setup,
 	type TestBackend,
+	uploadLogo,
 } from "../../test/fixtures";
 import { brregUnit, stubRegistries, VALID_ORG_NUMBER } from "../../test/registryFetch";
 import { api } from "../_generated/api";
@@ -79,15 +80,6 @@ function existingCompanyForm(f: Fixture, overrides: Record<string, unknown> = {}
 		confirmAmount: true as const,
 		...overrides,
 	};
-}
-
-async function uploadLogo(t: TestBackend, contentType = "image/png") {
-	return t.run(async (ctx) => {
-		const storageId = await ctx.storage.store(new Blob(["logo"]));
-		// biome-ignore lint/suspicious/noExplicitAny: convex-test drops the upload content type, which Convex records on real uploads.
-		await (ctx.db as any).patch(storageId, { contentType });
-		return storageId;
-	});
 }
 
 async function submitOrder(

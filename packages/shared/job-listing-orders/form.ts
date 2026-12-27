@@ -53,14 +53,19 @@ export const companyChangesSchema = z
 
 export type CompanyChanges = z.infer<typeof companyChangesSchema>;
 
+export const newCompanySchema = z.object({
+	displayName: text(100, "Skriv bedriftens navn."),
+	description: richText("Skriv en beskrivelse av bedriften."),
+	logo: z.string({ error: "Last opp en logo." }).min(1, "Last opp en logo."),
+});
+
+export type NewCompany = z.infer<typeof newCompanySchema>;
+
 const orderCompanySchema = z.discriminatedUnion("kind", [
 	z.object({ kind: z.literal("existing"), companyId: z.string().min(1, "Velg bedriften.") }),
-	z.object({
+	newCompanySchema.extend({
 		kind: z.literal("new"),
 		orgNumber: orgNumber("Velg bedriften."),
-		displayName: text(100, "Skriv bedriftens navn."),
-		description: richText("Skriv en beskrivelse av bedriften."),
-		logo: z.string({ error: "Last opp en logo." }).min(1, "Last opp en logo."),
 	}),
 ]);
 

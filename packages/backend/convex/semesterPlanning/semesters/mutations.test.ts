@@ -19,6 +19,7 @@ import {
 	seededProductId,
 	setup,
 	type TestBackend,
+	uploadLogo,
 } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
@@ -449,6 +450,20 @@ describe("finalizePlan", () => {
 			type: "event_linked",
 			actorUserId: (await semesterById(t, semesterId)).planFinalizedBy,
 		});
+	});
+
+	it("registers a new company from its application", async () => {
+		const { t, semesterId, editor } = await withConfirmedApplications();
+		const newCompany = { displayName: "Fjordkode", description: "", logo: await uploadLogo(t) };
+		await t.run(async (ctx) => {
+			for await (const { _id, orgNumber } of ctx.db.query("companyApplications")) {
+				if (orgNumber === "924773189") await ctx.db.patch(_id, { newCompany });
+			}
+		});
+
+		const result = await editor.mutation(mutations.finalizePlan, { semesterId });
+
+		expect(result).toEqual({ created: 2, missingProfile: [], waiting: 0 });
 	});
 
 	it("creates the events while applications wait for an offer or an answer, and keeps the plan open", async () => {

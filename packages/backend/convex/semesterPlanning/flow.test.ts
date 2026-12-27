@@ -12,6 +12,7 @@ import {
 	insertUser,
 	refusalMessageFrom,
 	setup,
+	uploadLogo,
 } from "../../test/fixtures";
 import { stubRegistries, VALID_ORG_NUMBER } from "../../test/registryFetch";
 import { api } from "../_generated/api";
@@ -51,6 +52,11 @@ describe("the whole journey", () => {
 			submissionId: "journey-submission-1",
 			form: {
 				orgNumber: VALID_ORG_NUMBER,
+				newCompany: {
+					displayName: "Fjordkode",
+					description: "<p>Betaling</p>",
+					logo: await uploadLogo(t),
+				},
 				contact: { name: "Ingrid Solberg", email: "ingrid@fjordkode.no", phone: "+47 412 34 567" },
 				productId: await getProductId(t, "regularEvent"),
 				minStudents: 25,

@@ -85,6 +85,10 @@ export function ApplicationForm({
 					semesterId: semester._id,
 					form: {
 						...application,
+						newCompany: application.newCompany && {
+							...application.newCompany,
+							logo: application.newCompany.logo as Id<"_storage">,
+						},
 						productId: application.productId as Id<"products">,
 						billing: {
 							...application.billing,

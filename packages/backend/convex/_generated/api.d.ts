@@ -35,7 +35,9 @@ import type * as companies_billingAddresses from "../companies/billingAddresses.
 import type * as companies_contacts from "../companies/contacts.js";
 import type * as companies_helper from "../companies/helper.js";
 import type * as companies_history from "../companies/history.js";
+import type * as companies_logos from "../companies/logos.js";
 import type * as companies_mutations from "../companies/mutations.js";
+import type * as companies_newCompany from "../companies/newCompany.js";
 import type * as companies_queries from "../companies/queries.js";
 import type * as companies_sponsorship from "../companies/sponsorship.js";
 import type * as crons from "../crons.js";
@@ -150,7 +152,6 @@ import type * as jobListingOrders_addressSearch from "../jobListingOrders/addres
 import type * as jobListingOrders_admin from "../jobListingOrders/admin.js";
 import type * as jobListingOrders_emails from "../jobListingOrders/emails.js";
 import type * as jobListingOrders_form from "../jobListingOrders/form.js";
-import type * as jobListingOrders_logos from "../jobListingOrders/logos.js";
 import type * as jobListingOrders_orders from "../jobListingOrders/orders.js";
 import type * as jobListingOrders_rateLimits from "../jobListingOrders/rateLimits.js";
 import type * as jobListingOrders_sanitize from "../jobListingOrders/sanitize.js";
@@ -264,7 +265,9 @@ declare const fullApi: ApiFromModules<{
   "companies/contacts": typeof companies_contacts;
   "companies/helper": typeof companies_helper;
   "companies/history": typeof companies_history;
+  "companies/logos": typeof companies_logos;
   "companies/mutations": typeof companies_mutations;
+  "companies/newCompany": typeof companies_newCompany;
   "companies/queries": typeof companies_queries;
   "companies/sponsorship": typeof companies_sponsorship;
   crons: typeof crons;
@@ -379,7 +382,6 @@ declare const fullApi: ApiFromModules<{
   "jobListingOrders/admin": typeof jobListingOrders_admin;
   "jobListingOrders/emails": typeof jobListingOrders_emails;
   "jobListingOrders/form": typeof jobListingOrders_form;
-  "jobListingOrders/logos": typeof jobListingOrders_logos;
   "jobListingOrders/orders": typeof jobListingOrders_orders;
   "jobListingOrders/rateLimits": typeof jobListingOrders_rateLimits;
   "jobListingOrders/sanitize": typeof jobListingOrders_sanitize;

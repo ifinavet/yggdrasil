@@ -25,6 +25,7 @@ function completeDraft(overrides: Partial<ApplicationDraft> = {}): ApplicationDr
 	return {
 		...emptyDraft(),
 		company: { orgNumber: "924773189", name: "FJORDKODE AS", organizationForm: "AS" },
+		newCompany: { displayName: "Fjordkode", description: "<p>Betaling</p>", logo: "storage-1" },
 		contact: { name: "Ingrid Solberg", email: "ingrid@fjordkode.no", phone: "+47 412 34 567" },
 		productId: "product-1",
 		students: "25–40",
@@ -73,6 +74,32 @@ describe("company application draft", () => {
 		const errors = draftErrors(completeDraft({ company: null }));
 		expect(errors.company).toBe("Velg bedriften.");
 		expect(firstInvalidQuestion(errors)).toBe("company");
+	});
+
+	it.each([
+		["displayName", " ", "Skriv bedriftens navn."],
+		["description", "<p></p>", "Skriv en beskrivelse av bedriften."],
+		["logo", "", "Last opp en logo."],
+	])("needs %s for a new company", (part, value, message) => {
+		const { newCompany } = completeDraft();
+		const errors = draftErrors(completeDraft({ newCompany: { ...newCompany, [part]: value } }));
+		expect(errors).toEqual({ [`newCompany.${part}`]: message });
+		expect(firstInvalidQuestion(errors)).toBe("company");
+		expect(answeredCount(errors)).toBe(REQUIRED_QUESTIONS.length - 1);
+	});
+
+	it("sends no company profile for a registered company", () => {
+		const draft = completeDraft({
+			company: { orgNumber: "924773189", name: "Fjordkode", companyId: "company-1" },
+			newCompany: emptyDraft().newCompany,
+		});
+		expect(draftErrors(draft)).toEqual({});
+		expect(applicationSubmissionSchema.parse(draft).newCompany).toBeUndefined();
+	});
+
+	it("reads a stored draft saved before the company profile existed", () => {
+		const { newCompany: _, ...stored } = completeDraft();
+		expect(applicationDraftSchema.parse(stored).newCompany).toEqual(emptyDraft().newCompany);
 	});
 
 	it("shows the student cap straight away, even while other answers are missing", () => {

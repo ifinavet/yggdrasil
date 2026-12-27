@@ -18,6 +18,8 @@ import {
 	resolveBilling,
 	resolvedBilling,
 } from "../../companies/billingAddresses";
+import { deleteUnreferencedLogo } from "../../companies/logos";
+import { requireCompanyProfile } from "../../companies/newCompany";
 import { purge, withDeleted } from "../../deletions/database";
 import {
 	type DatabaseReader,
@@ -42,6 +44,9 @@ import { CONSENT_VERSION, FORM_VERSION } from "../rules";
 import { applicationForm, brregSnapshotAtSubmission, venue, wantsToUseEscape } from "../schema";
 import { acceptsApplications, listSemesterDates } from "../semesters/helper";
 import { findCompanyProfile } from "./helper";
+
+const MISSING_COMPANY_PROFILE =
+	"Bedriften mangler visningsnavn, beskrivelse eller logo. Last inn siden på nytt, og velg bedriften igjen.";
 
 export function parseApplicationForm(form: unknown): ApplicationForm {
 	return parseOrThrow(applicationFormSchema, form, "Søknaden er ugyldig.");
@@ -139,14 +144,20 @@ export const savePending = internalMutation({
 		const capIssue = studentCapIssue(product, parsed.maxStudents);
 		if (capIssue) throw new ConvexError(capIssue);
 
+		const company = await findCompanyProfile(ctx, parsed);
+		if (!company && !parsed.newCompany) throw new ConvexError(MISSING_COMPANY_PROFILE);
+		const newCompany =
+			!company && parsed.newCompany
+				? await requireCompanyProfile(ctx, parsed.newCompany)
+				: undefined;
+
 		const { addressId } = form.billing;
-		if (addressId) {
-			await requireBillingAddress(ctx, (await findCompanyProfile(ctx, parsed))?._id, addressId);
-		}
+		if (addressId) await requireBillingAddress(ctx, company?._id, addressId);
 		const answers = {
 			semesterId,
 			form: {
 				...parsed,
+				newCompany,
 				productId: product._id,
 				billing: { ...parsed.billing, addressId },
 			},
@@ -160,6 +171,7 @@ export const savePending = internalMutation({
 				await eraseConfirmations(ctx, already._id);
 			}
 			await ctx.db.patch(already._id, answers);
+			await deleteUnreferencedLogo(ctx, already.form.newCompany?.logo);
 			pendingId = already._id;
 		} else {
 			pendingId = await ctx.db.insert("pendingCompanyApplications", { submissionId, ...answers });
@@ -312,6 +324,7 @@ async function receiveApplication(
 	const company = await findCompanyProfile(ctx, answers);
 	const applicationId = await ctx.db.insert("companyApplications", {
 		...answers,
+		newCompany: company ? undefined : answers.newCompany,
 		companyId: company?._id,
 		semesterId: pending.semesterId,
 		submissionId: pending.submissionId,
@@ -360,6 +373,7 @@ export const purgeExpired = internalMutation({
 		if (pending) {
 			if (!pending.applicationId) await countUnconfirmedApplication(ctx, pending.semesterId);
 			await purge(ctx, pendingId);
+			await deleteUnreferencedLogo(ctx, pending.form.newCompany?.logo);
 		}
 		return null;
 	},

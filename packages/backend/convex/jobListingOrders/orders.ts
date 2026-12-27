@@ -12,6 +12,8 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { dropUnclaimed, linkBilling } from "../companies/billingAddresses";
 import { companyByOrgNumber, requireLogo } from "../companies/helper";
+import { deleteUnreferencedLogo } from "../companies/logos";
+import { requireCompanyProfile } from "../companies/newCompany";
 import { billingFields } from "../companies/schema";
 import {
 	internalMutation,
@@ -25,7 +27,6 @@ import { closedLinkStates, confirmationFields, confirmationState } from "../lib/
 import { bifrostOrigin } from "../lib/origins";
 import { hashLinkToken } from "../lib/tokens";
 import { parseOrThrow } from "../lib/validators";
-import { deleteUnreferencedOrderLogo } from "./logos";
 import { orderRateLimiter } from "./rateLimits";
 import { sanitizeRichText } from "./sanitize";
 import { type CompanyChangesDoc, orderContact, orderItemFields } from "./schema";
@@ -145,9 +146,7 @@ async function resolveOrderCompany(
 		newCompany: {
 			orgNumber: parsed.company.orgNumber,
 			registryName,
-			displayName: parsed.company.displayName,
-			description: sanitizeRichText(parsed.company.description),
-			logo: await requireLogo(ctx, parsed.company.logo),
+			...(await requireCompanyProfile(ctx, parsed.company)),
 		},
 		companyName: parsed.company.displayName,
 	};
@@ -436,14 +435,8 @@ export const purgeUnconfirmed = internalMutation({
 		for (const item of await listOrderItems(ctx, orderId)) await ctx.db.delete(item._id);
 		await ctx.db.delete(orderId);
 		await dropUnclaimed(ctx, order.billing?.addressId);
-		const storageIds = new Set(
-			[order.newCompany?.logo, order.companyChanges?.logo].filter(
-				(storageId): storageId is Id<"_storage"> => storageId !== undefined,
-			),
-		);
-		await Promise.all(
-			[...storageIds].map((storageId) => deleteUnreferencedOrderLogo(ctx, storageId)),
-		);
+		await deleteUnreferencedLogo(ctx, order.newCompany?.logo);
+		await deleteUnreferencedLogo(ctx, order.companyChanges?.logo);
 	},
 });
 

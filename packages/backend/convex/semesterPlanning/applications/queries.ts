@@ -1,7 +1,6 @@
 import { v } from "convex/values";
 import { internalRoles, requireRole } from "../../auth/accessRights";
 import { resolveBilling } from "../../companies/billingAddresses";
-import { findCompanyLogoUrl } from "../../companies/helper";
 import { query } from "../../functions";
 import schema from "../../schema";
 import { requireSemesterPlanner } from "../access";
@@ -10,6 +9,7 @@ import { isActiveApplicationStatus } from "../rules";
 import { offerStatus } from "../schema";
 import {
 	applicationFoodItem,
+	applicationLogoUrl,
 	applicationTeam,
 	findCompanyProfile,
 	listApplicationsInSemester,
@@ -34,7 +34,7 @@ export const getPlan = query({
 					return toPlanRow(
 						application,
 						await loadNavetTeam(ctx, application),
-						company ? await findCompanyLogoUrl(ctx, company._id) : null,
+						await applicationLogoUrl(ctx, application, company),
 					);
 				}),
 		);
@@ -142,7 +142,7 @@ export const get = query({
 			companyId: company?._id ?? null,
 			companyName: company?.name ?? null,
 			billing: await resolveBilling(ctx, application.billing),
-			logoUrl: company ? await findCompanyLogoUrl(ctx, company._id) : null,
+			logoUrl: await applicationLogoUrl(ctx, application, company),
 		};
 	},
 });

@@ -1,6 +1,6 @@
 import { defineTable } from "convex/server";
 import { type Infer, v } from "convex/values";
-import { savedBilling } from "../companies/schema";
+import { newCompany, savedBilling } from "../companies/schema";
 
 export const orderStatus = v.union(
 	v.literal("awaiting_email"),
@@ -13,14 +13,6 @@ export const orderContact = v.object({
 	name: v.string(),
 	email: v.string(),
 	phone: v.optional(v.string()),
-});
-
-export const newCompany = v.object({
-	orgNumber: v.string(),
-	registryName: v.string(),
-	displayName: v.string(),
-	description: v.string(),
-	logo: v.id("_storage"),
 });
 
 export const companyChanges = v.object({

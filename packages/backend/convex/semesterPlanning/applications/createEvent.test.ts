@@ -11,6 +11,7 @@ import {
 	refusalMessageFrom,
 	setup,
 	type TestBackend,
+	uploadLogo,
 } from "../../../test/fixtures";
 import { api } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
@@ -125,6 +126,50 @@ describe("createEvent", () => {
 			"Fant ingen bedriftsprofil med samme organisasjonsnummer. Opprett bedriften først.",
 		);
 		expect((await applicationById(t, applicationId)).eventId).toBeUndefined();
+	});
+
+	it("registers the new company from the application and links its other applications", async () => {
+		const { t, semesterId, applicationId, editor } = await eventSetup();
+		const image = await uploadLogo(t);
+		const newCompany = { displayName: "Fjordkode", description: "<p>Betaling</p>", logo: image };
+		await t.run((ctx) => ctx.db.patch(applicationId, { orgNumber: "924773189", newCompany }));
+		const otherId = await insertApplication(t, semesterId, { newCompany });
+
+		const eventId = await editor.mutation(createEvent, { applicationId });
+
+		const { hostingCompany } = (await eventById(t, eventId)) ?? {};
+		const companies = await t.run((ctx) =>
+			ctx.db
+				.query("companies")
+				.withIndex("by_orgNumber", (q) => q.eq("orgNumber", 924773189))
+				.collect(),
+		);
+		expect(companies).toMatchObject([
+			{
+				_id: hostingCompany,
+				name: "Fjordkode",
+				registryName: "FJORDKODE AS",
+				description: "<p>Betaling</p>",
+				mainSponsor: false,
+			},
+		]);
+		const logo = await t.run((ctx) => ctx.db.query("companyLogos").order("desc").first());
+		expect(logo).toMatchObject({ _id: companies[0]?.logo, image });
+		for (const id of [applicationId, otherId]) {
+			expect((await applicationById(t, id)).companyId).toBe(hostingCompany);
+		}
+	});
+
+	it("refuses to register a company for an unauthorized user", async () => {
+		const { t, applicationId } = await eventSetup();
+		const newCompany = { displayName: "Fjordkode", description: "", logo: await uploadLogo(t) };
+		await t.run((ctx) => ctx.db.patch(applicationId, { orgNumber: "924773189", newCompany }));
+		const student = asUser(t, await insertUser(t, "student@example.test"));
+
+		for (const caller of [t, student]) {
+			await expect(caller.mutation(createEvent, { applicationId })).rejects.toThrow();
+		}
+		expect(await t.run((ctx) => ctx.db.query("companies").collect())).toHaveLength(1);
 	});
 
 	it("refuses an application that is not confirmed", async () => {

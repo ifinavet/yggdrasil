@@ -27,8 +27,13 @@ function choice<const T extends readonly [string, ...string[]]>(options: T) {
 	return z.union([z.enum(options), z.literal("")]).catch("");
 }
 
+export const emptyNewCompany = { displayName: "", description: "", logo: "" };
+
 export const applicationDraftSchema = z.object({
 	company: chosenCompanySchema.nullable().catch(null),
+	newCompany: z
+		.object({ displayName: answer, description: answer, logo: answer })
+		.catch(() => ({ ...emptyNewCompany })),
 	contact: z
 		.object({ name: answer, email: answer, phone: answer })
 		.catch(() => ({ name: "", email: "", phone: "" })),
@@ -55,7 +60,14 @@ export const applicationDraftSchema = z.object({
 });
 
 export type ApplicationDraft = z.infer<typeof applicationDraftSchema>;
-export type DraftField = keyof ApplicationDraft;
+
+const NEW_COMPANY_FIELDS = [
+	"newCompany.displayName",
+	"newCompany.description",
+	"newCompany.logo",
+] as const;
+
+export type DraftField = keyof ApplicationDraft | (typeof NEW_COMPANY_FIELDS)[number];
 
 export function emptyDraft(): ApplicationDraft {
 	return applicationDraftSchema.parse({});
@@ -91,6 +103,7 @@ export function questionNumber(key: QuestionKey): number {
 }
 
 const QUESTION_FIELDS: Partial<Record<QuestionKey, DraftField[]>> = {
+	company: ["company", ...NEW_COMPANY_FIELDS],
 	foodAndDrinks: ["foodAndDrinks", "foodPurchasedBy"],
 };
 
@@ -118,6 +131,7 @@ export function toSubmission(draft: ApplicationDraft): SubmissionCandidate {
 	const students = parseStudentCount(draft.students);
 	return {
 		orgNumber: draft.company?.orgNumber ?? "",
+		newCompany: draft.company && !draft.company.companyId ? draft.newCompany : undefined,
 		contact: {
 			name: draft.contact.name,
 			email: draft.contact.email.trim(),
@@ -196,8 +210,12 @@ function schemaErrors(draft: ApplicationDraft): DraftErrors {
 	const errors: DraftErrors = {};
 	const result = applicationSubmissionSchema.safeParse(draft);
 	for (const { path, message } of result.error?.issues ?? []) {
-		const [key] = path;
+		const [key, part] = path;
 		if (key === undefined) continue;
+		if (key === "newCompany") {
+			errors[`newCompany.${String(part)}` as DraftField] ??= message;
+			continue;
+		}
 		const field = FIELD_OF_SUBMISSION_KEY[key] ?? key;
 		if (field in draft) errors[field as DraftField] ??= message;
 	}
