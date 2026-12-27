@@ -16,13 +16,14 @@ export function TextField({
 	field,
 	label,
 	onValueChange,
+	autoComplete = "off",
 	...input
 }: Readonly<{
 	field: TextFieldApi;
 	label: string;
 	onValueChange?: (value: string) => void;
 }> &
-	Pick<ComponentProps<typeof Input>, "type" | "placeholder" | "maxLength">) {
+	Pick<ComponentProps<typeof Input>, "type" | "placeholder" | "maxLength" | "autoComplete">) {
 	const id = useId();
 	const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
 	return (
@@ -34,7 +35,7 @@ export function TextField({
 				name={field.name}
 				className="max-sm:h-11"
 				value={field.state.value}
-				autoComplete="off"
+				autoComplete={autoComplete}
 				spellCheck={false}
 				aria-invalid={isInvalid}
 				onBlur={field.handleBlur}
