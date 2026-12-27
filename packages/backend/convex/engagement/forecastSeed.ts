@@ -156,7 +156,6 @@ export const insert = internalMutation({
 				});
 				await ctx.db.insert("students", {
 					userId,
-					name: `Student ${index} Eksempel`,
 					studyProgram: "Informatikk: programmering og systemarkitektur",
 					year: (index % 3) + 1,
 					degree: "Bachelor",

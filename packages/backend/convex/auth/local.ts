@@ -32,7 +32,6 @@ export const signIn = mutation({
 		if (!student) {
 			await ctx.db.insert("students", {
 				userId,
-				name: "Local Developer",
 				studyProgram: "Informatikk: programmering og systemarkitektur",
 				year: 1,
 				degree: "Bachelor",

@@ -16,14 +16,14 @@ describe("studentDirectory", () => {
 			expect(directory.population.some((student) => student.userId === userId)).toBe(false);
 			await ctx.db.insert("students", {
 				userId,
-				name: "Sen Student",
 				studyProgram: "Informatikk",
 				year: 1,
 				degree: "Bachelor",
 			});
 			return await directory.findStudents([{ userId }, { userId }]);
 		});
-		expect(found.map((student) => student.name)).toEqual(["Sen Student", "Sen Student"]);
+		const userId = present(world.u.u13);
+		expect(found.map((student) => student.userId)).toEqual([userId, userId]);
 	});
 });
 
@@ -55,16 +55,14 @@ describe("studentDirectory population", () => {
 			for (let i = 0; i < 5001; i++) {
 				await ctx.db.insert("students", {
 					userId,
-					name: `Alumn ${i}`,
 					studyProgram: "Informatikk",
 					year: 5,
 					degree: "Master",
 					graduatedAt: NOW - 3000 * 24 * 60 * 60 * 1000,
 				});
 			}
-			await ctx.db.insert("students", {
+			const newerId = await ctx.db.insert("students", {
 				userId: present(world.u.u1),
-				name: "Nyere Student",
 				studyProgram: "Informatikk",
 				year: 2,
 				degree: "Bachelor",
@@ -72,12 +70,13 @@ describe("studentDirectory population", () => {
 			const directory = await studentDirectory(ctx, NOW);
 			const old = await directory.findStudents([{ userId }]);
 			return {
-				names: directory.population.map((student) => student.name),
+				alumni: directory.population.filter((student) => student.userId === userId),
+				newer: directory.population.some((student) => student._id === newerId),
 				old: old.length,
 			};
 		});
-		expect(result.names).toContain("Nyere Student");
-		expect(result.names).not.toContain("Alumn 0");
+		expect(result.newer).toBe(true);
+		expect(result.alumni).toEqual([]);
 		expect(result.old).toBe(1);
 	});
 });

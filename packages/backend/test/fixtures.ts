@@ -114,7 +114,6 @@ export async function insertStudent(
 	return await t.run((ctx) =>
 		ctx.db.insert("students", {
 			userId,
-			name: "Test Testesen",
 			studyProgram: "Informatikk",
 			year: 2,
 			degree: "Bachelor" as const,

@@ -160,7 +160,6 @@ it("rechecks the application cap when submitting an existing draft", async () =>
 			motivation: "My motivation",
 			group: "unsure",
 			studentProfile: {
-				name: "Candidate",
 				studyProgram: "Informatics",
 				year: 2,
 				degree: "Bachelor",

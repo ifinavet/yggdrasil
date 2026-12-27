@@ -251,7 +251,7 @@ export const saveApplication = mutation({
 		const motivation = applicationAnswer(args.motivation);
 		await validateGroupChoice(ctx, args.group);
 		validateAvailability(args.availability, period);
-		const profile = pick(student, ["name", "studyProgram", "year", "degree"]);
+		const profile = pick(student, ["studyProgram", "year", "degree"]);
 		const existing = await applicationFor(ctx, args.periodId, user._id);
 		requireEditableDraft(existing, args.expectedRevision);
 		if (args.submit && !args.consent)

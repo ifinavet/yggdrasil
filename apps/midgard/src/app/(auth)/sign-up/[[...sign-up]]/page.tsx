@@ -49,7 +49,6 @@ type PendingStudent = {
 	studyProgram: SignUpFormSchema["studyProgram"];
 	degree: SignUpFormSchema["degree"];
 	year: number;
-	name: string;
 };
 
 type PendingSignUp = {
@@ -217,7 +216,6 @@ function ClerkSignUpPage() {
 					studyProgram: signUpFormValues.studyProgram,
 					degree: signUpFormValues.degree,
 					year: signUpFormValues.year,
-					name: `${signUpFormValues.firstName} ${signUpFormValues.lastName}`,
 				},
 			});
 

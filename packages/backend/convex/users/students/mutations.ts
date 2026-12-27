@@ -9,6 +9,7 @@ import { internal } from "../../_generated/api";
 import { adminRoles, userHasRole } from "../../auth/accessRights";
 import { getCurrentUserOrThrow, getIdentity } from "../../auth/currentUser";
 import { internalMutation, mutation } from "../../functions";
+import { PENDING_NAME } from "../names";
 import { studentForUser } from "./helper";
 import { studentDegree } from "./schema";
 
@@ -23,9 +24,9 @@ export const createByExternalId = mutation({
 		degree: studentDegree,
 		year: v.number(),
 		studyProgram: v.string(),
-		name: v.string(),
+		name: v.optional(v.string()),
 	},
-	handler: async (ctx, { externalId, degree, year, studyProgram, name }) => {
+	handler: async (ctx, { externalId, degree, year, studyProgram }) => {
 		assertValidProfile({ studyProgram: studyProgram.trim(), degree, year });
 		const identity = await getIdentity(ctx);
 		if (identity === null) {
@@ -37,8 +38,8 @@ export const createByExternalId = mutation({
 
 		const userId = await ctx.runMutation(internal.users.clerk.mutations.createIfNotExists, {
 			externalId,
-			firstName: identity?.givenName?.trimEnd() ?? "Pending...",
-			lastName: identity?.familyName?.trimEnd() ?? "Pending...",
+			firstName: identity?.givenName?.trimEnd() ?? PENDING_NAME,
+			lastName: identity?.familyName?.trimEnd() ?? PENDING_NAME,
 			email: identity?.email ?? "Pending...",
 			image: identity?.profileUrl ?? "Pending...",
 		});
@@ -47,7 +48,6 @@ export const createByExternalId = mutation({
 			degree,
 			year,
 			studyProgram: studyProgram.trim(),
-			name: name.trim(),
 			graduatedAt: undefined,
 		};
 

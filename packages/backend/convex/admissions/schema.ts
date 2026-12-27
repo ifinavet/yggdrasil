@@ -98,7 +98,7 @@ export const admissionsSchema = {
 		userId: v.id("users"),
 		studentProfile: v.optional(
 			v.object({
-				name: v.string(),
+				name: v.optional(v.string()),
 				studyProgram: v.string(),
 				year: v.number(),
 				degree: v.string(),
