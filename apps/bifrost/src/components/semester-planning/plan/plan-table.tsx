@@ -98,8 +98,11 @@ export function PlanTable({
 											) : (
 												<span />
 											)}
-											{canEdit && event._id && (
-												<RemovePlanEventButton planEventId={event._id} title={event.title} />
+											{canEdit && event.planEventId && (
+												<RemovePlanEventButton
+													planEventId={event.planEventId}
+													title={event.title}
+												/>
 											)}
 										</div>
 									</td>

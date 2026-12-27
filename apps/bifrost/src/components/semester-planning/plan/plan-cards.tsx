@@ -40,8 +40,8 @@ export function PlanCards({
 								</div>
 								<PlanTeam team={event} />
 							</div>
-							{canEdit && event._id && (
-								<RemovePlanEventButton planEventId={event._id} title={event.title} />
+							{canEdit && event.planEventId && (
+								<RemovePlanEventButton planEventId={event.planEventId} title={event.title} />
 							)}
 						</li>
 					);

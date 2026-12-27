@@ -2,6 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import { SEMESTER_LABEL, semesterName } from "@workspace/shared/semester/labels";
+import { hasSemesterEnded } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import {
 	Select,
@@ -19,7 +20,6 @@ import { ApplicationsTab } from "./applications-tab";
 import { DistributionTab } from "./distribution-tab";
 import { PlanTab } from "./plan-tab";
 import { SemesterActionsSlot } from "./semester-actions";
-import { type SemesterOption, semesterOptions } from "./semester-options";
 import { FirstSemester, SettingsTab } from "./settings-tab";
 
 const TABS = [
@@ -30,18 +30,11 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]["value"];
 
-function defaultOption(options: SemesterOption[]) {
-	const planned = options.filter((option) => option.semester);
-	return planned.find((option) => option.semester?.status === "open") ?? planned[0];
-}
-
 export function SemesterPlanner({
 	preloadedSemesters,
-	preloadedPast,
 	canEdit,
 }: Readonly<{
 	preloadedSemesters: Preloaded<typeof api.semesterPlanning.semesters.queries.list>;
-	preloadedPast: Preloaded<typeof api.semesterPlanning.semesters.queries.listPast>;
 	canEdit: boolean;
 }>) {
 	const router = useRouter();
@@ -50,19 +43,20 @@ export function SemesterPlanner({
 	const [actionsSlot, setActionsSlot] = useState<HTMLDivElement | null>(null);
 
 	const semesters = usePreloadedQuery(preloadedSemesters);
-	const options = semesterOptions(semesters, usePreloadedQuery(preloadedPast));
-	const selected =
-		options.find((option) => option.key === searchParams.get("semester")) ?? defaultOption(options);
-	const semester = selected?.semester;
-
-	const tabs = TABS.filter((tab) => (canEdit && semester) || !tab.editorOnly);
-	const requestedTab = searchParams.get("tab");
-	const tab = tabs.find((item) => item.value === requestedTab)?.value ?? tabs[0]?.value;
+	const semester =
+		semesters.find(({ _id }) => _id === searchParams.get("semester")) ??
+		semesters.find(({ status }) => status === "open") ??
+		semesters[0];
 
 	const applicationCount = useQuery(
 		api.semesterPlanning.applications.queries.listForSemester,
 		canEdit && semester ? { semesterId: semester._id } : "skip",
 	)?.length;
+	const hasPlanning =
+		canEdit && !!semester && (!hasSemesterEnded(semester, Date.now()) || !!applicationCount);
+	const tabs = TABS.filter((tab) => hasPlanning || !tab.editorOnly);
+	const requestedTab = searchParams.get("tab");
+	const tab = tabs.find((item) => item.value === requestedTab)?.value ?? tabs[0]?.value;
 
 	const navigate = useCallback(
 		(changes: { semester?: string; tab?: Tab }) => {
@@ -74,7 +68,7 @@ export function SemesterPlanner({
 		[pathname, router, searchParams],
 	);
 
-	if (!selected) {
+	if (!semester) {
 		return canEdit ? (
 			<FirstSemester
 				existing={semesters}
@@ -90,9 +84,9 @@ export function SemesterPlanner({
 		);
 	}
 
-	const index = options.indexOf(selected);
-	const previous = options[index + 1];
-	const next = options[index - 1];
+	const index = semesters.indexOf(semester);
+	const previous = semesters[index + 1];
+	const next = semesters[index - 1];
 
 	return (
 		<SemesterActionsSlot.Provider value={actionsSlot}>
@@ -104,17 +98,17 @@ export function SemesterPlanner({
 						size="icon"
 						aria-label="Forrige semester"
 						disabled={!previous}
-						onClick={() => previous && navigate({ semester: previous.key })}
+						onClick={() => previous && navigate({ semester: previous._id })}
 					>
 						<ChevronLeft aria-hidden />
 					</Button>
-					<Select value={selected.key} onValueChange={(value) => navigate({ semester: value })}>
+					<Select value={semester._id} onValueChange={(value) => navigate({ semester: value })}>
 						<SelectTrigger className="min-w-[150px]" aria-label={SEMESTER_LABEL}>
 							<SelectValue />
 						</SelectTrigger>
 						<SelectContent>
-							{options.map(({ key, term, year }) => (
-								<SelectItem key={key} value={key}>
+							{semesters.map(({ _id, term, year }) => (
+								<SelectItem key={_id} value={_id}>
 									{semesterName(term, year)}
 								</SelectItem>
 							))}
@@ -126,7 +120,7 @@ export function SemesterPlanner({
 						size="icon"
 						aria-label="Neste semester"
 						disabled={!next}
-						onClick={() => next && navigate({ semester: next.key })}
+						onClick={() => next && navigate({ semester: next._id })}
 					>
 						<ChevronRight aria-hidden />
 					</Button>
@@ -163,10 +157,10 @@ export function SemesterPlanner({
 				/>
 			</div>
 
-			{tab === "plan" && <PlanTab key={selected.key} option={selected} canEdit={canEdit} />}
-			{tab === "fordeling" && semester && <DistributionTab semester={semester} />}
-			{tab === "soknader" && semester && <ApplicationsTab semester={semester} />}
-			{tab === "innstillinger" && semester && (
+			{tab === "plan" && <PlanTab key={semester._id} semester={semester} canEdit={canEdit} />}
+			{tab === "fordeling" && <DistributionTab semester={semester} />}
+			{tab === "soknader" && <ApplicationsTab semester={semester} />}
+			{tab === "innstillinger" && (
 				<SettingsTab
 					semester={semester}
 					existing={semesters}

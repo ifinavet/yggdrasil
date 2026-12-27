@@ -35,6 +35,7 @@ import { logoSvg, randomTools, requireLocal, seededRandom } from "../products/lo
 import { toProductSnapshot } from "../products/sales";
 import { SEED_PRODUCT_NAMES, seedProductsIfEmpty } from "../products/seed";
 import { CONSENT_VERSION, FORM_VERSION } from "../semesterPlanning/rules";
+import { semesterForEvent } from "../semesterPlanning/semesters/helper";
 import { studentForUser } from "../users/students/helper";
 import { markAttendance } from "./attendance";
 import { refreshEventStats } from "./stats";
@@ -309,14 +310,7 @@ async function insertSeedPrikker(ctx: MutationCtx) {
 async function insertOpenSemesterInvoices(ctx: MutationCtx, now: number) {
 	const open = latestSemester(now);
 	const { start } = eventSemesterRange(open.semester, open.year);
-	const term = TERM_BY_SEMESTER[open.semester];
-	const semesterId =
-		(
-			await ctx.db
-				.query("semesters")
-				.withIndex("by_year_and_term", (q) => q.eq("year", open.year).eq("term", term))
-				.first()
-		)?._id ?? (await ctx.db.insert("semesters", { year: open.year, term, status: "closed" }));
+	const semesterId = await semesterForEvent(ctx, start);
 	const events = await ctx.db
 		.query("events")
 		.withIndex("by_eventStart", (q) =>
@@ -415,16 +409,15 @@ export const insertNextSemesterPlan = internalMutation({
 			.query("semesters")
 			.withIndex("by_year_and_term", (q) => q.eq("year", target.year).eq("term", term))
 			.first();
-		if (existing) return 0;
+		if (existing?.status === "open") return 0;
 		const regular = (await findSeedProduct(ctx, SEED_PRODUCT_NAMES.regularEvent))._id;
 		const large = (await findSeedProduct(ctx, SEED_PRODUCT_NAMES.largeEvent))._id;
 		const sender = await ctx.db.query("users").first();
 		if (!sender) return 0;
 		const sentBy = sender._id;
 
-		const semesterId = await ctx.db.insert("semesters", {
-			year: target.year,
-			term,
+		const semesterId = await semesterForEvent(ctx, range.start);
+		await ctx.db.patch(semesterId, {
 			firstDate: formatOsloDate(range.start + 14 * DAY_MS, "yyyy-MM-dd"),
 			lastDate: formatOsloDate(range.end - 14 * DAY_MS, "yyyy-MM-dd"),
 			status: "open",
@@ -750,6 +743,7 @@ async function insertEvent(ctx: MutationCtx, companyIds: Id<"companies">[], plan
 		teaser: `Bli kjent med ${company.name}.`,
 		description: `Lokale testdata for ${company.name}.`,
 		eventStart: plan.eventStart,
+		semesterId: await semesterForEvent(ctx, plan.eventStart),
 		registrationOpens: plan.registrationOpens,
 		participationLimit: plan.participationLimit,
 		location: plan.location ?? "Store auditorium, IFI",

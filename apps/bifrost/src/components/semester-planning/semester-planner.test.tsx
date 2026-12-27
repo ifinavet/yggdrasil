@@ -39,12 +39,9 @@ const spring27 = {
 	lastDate: "2027-05-04",
 };
 const autumn26 = { _id: "autumn26", year: 2026, term: "autumn", status: "draft" };
-const past = [
-	{ year: 2026, term: "autumn" },
-	{ year: 2025, term: "autumn" },
-];
+const autumn25 = { _id: "autumn25", year: 2025, term: "autumn", status: "closed" };
 const event = {
-	_id: "planned",
+	planEventId: "planned",
 	eventId: "event",
 	date: "2025-10-08",
 	eventStart: Date.parse("2025-10-08T14:15:00Z"),
@@ -65,8 +62,7 @@ function render(params: string, canEdit = true) {
 	act(() =>
 		root.render(
 			<SemesterPlanner
-				preloadedSemesters={[spring27, autumn26] as unknown as Preloaded<Queries["list"]>}
-				preloadedPast={past as unknown as Preloaded<Queries["listPast"]>}
+				preloadedSemesters={[spring27, autumn26, autumn25] as unknown as Preloaded<Queries["list"]>}
 				canEdit={canEdit}
 			/>,
 		),
@@ -87,7 +83,7 @@ beforeEach(() => {
 		"semesterPlanning/semesters/queries:get": { semester: spring27, dates: [] },
 		"semesterPlanning/applications/queries:getPlan": [],
 		"semesterPlanning/applications/queries:listForSemester": [],
-		"semesterPlanning/planEvents/queries:listPast": [event],
+		"semesterPlanning/planEvents/queries:listForSemester": [event],
 	};
 	container = document.body.appendChild(document.createElement("div"));
 	root = createRoot(container);
@@ -106,7 +102,7 @@ describe("SemesterPlanner", () => {
 		expect(container.querySelector('[role="combobox"]')?.textContent).toBe("Våren 2027");
 	});
 
-	it("steps back from planned to past semesters without repeating one", () => {
+	it("steps back to earlier semesters", () => {
 		render("semester=spring27");
 		act(() => button("Forrige semester")?.click());
 		expect(state.replace).toHaveBeenLastCalledWith("/semesterplan?semester=autumn26", {
@@ -115,23 +111,25 @@ describe("SemesterPlanner", () => {
 
 		render("semester=autumn26");
 		act(() => button("Forrige semester")?.click());
-		expect(state.replace).toHaveBeenLastCalledWith("/semesterplan?semester=2025-autumn", {
+		expect(state.replace).toHaveBeenLastCalledWith("/semesterplan?semester=autumn25", {
 			scroll: false,
 		});
 
-		render("semester=2025-autumn");
+		render("semester=autumn25");
 		expect(button("Forrige semester")?.disabled).toBe(true);
 		expect(button("Neste semester")?.disabled).toBe(false);
 	});
 
 	it.each([
-		["a semester that was never planned", "semester=2025-autumn&tab=innstillinger", []],
+		["an earlier semester without applications", "semester=autumn25&tab=innstillinger", [], []],
 		[
-			"a planned semester that has ended",
+			"a semester that has ended",
 			"semester=autumn26",
-			["Plan", "Fordeling", "Søknader", "Innstillinger"],
+			["Plan", "Fordeling", "Søknader1", "Innstillinger"],
+			[{ _id: "application" }],
 		],
-	])("shows %s read-only", (_name, params, expectedTabs) => {
+	])("shows %s read-only", (_name, params, expectedTabs, applications) => {
+		state.results["semesterPlanning/applications/queries:listForSemester"] = applications;
 		render(params);
 		expect(tabs()).toEqual(expectedTabs);
 		expect(container.textContent).toContain("Kurs i fjor");
@@ -141,7 +139,6 @@ describe("SemesterPlanner", () => {
 	});
 
 	it("keeps the edit controls in a semester that has not ended", () => {
-		state.results["semesterPlanning/planEvents/queries:listForSemester"] = [event];
 		state.results["semesterPlanning/semesters/queries:get"] = {
 			semester: spring27,
 			dates: [{ _id: "date", date: "2027-02-09" }],

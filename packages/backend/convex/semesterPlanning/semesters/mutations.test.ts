@@ -792,13 +792,19 @@ describe("deleteSemester", () => {
 		const semesterId = await insertSemester(t, { status: "draft" });
 		const otherId = await insertSemester(t, { year: 2027, term: "autumn", status: "draft" });
 		const otherApplicationId = await insertApplication(t, otherId);
-		const eventId = await insertEvent(t, companyId);
+		const eventId = await insertEvent(t, companyId, {
+			eventStart: Date.parse("2027-09-07T14:15:00Z"),
+		});
 		const editor = await insertUser(t, "ola@ifinavet.no");
 		const studentId = await insertStudent(t, editor._id);
 		await t.run(async (ctx) => {
 			await ctx.db.insert("semesterDates", { semesterId, date: "2027-02-09" });
 			await ctx.db.insert("semesterDates", { semesterId: otherId, date: "2027-09-07" });
-			await ctx.db.insert("semesterPlanEvents", { semesterId, eventId, addedBy: editor._id });
+			await ctx.db.insert("semesterPlanEvents", {
+				semesterId: otherId,
+				eventId,
+				addedBy: editor._id,
+			});
 			await ctx.db.insert("semesterStudentSnapshots", {
 				semesterId,
 				studentId,
@@ -867,7 +873,7 @@ describe("deleteSemester", () => {
 		expect(await rowsFor(t)).toEqual({
 			semesters: 1,
 			dates: 1,
-			planEvents: 0,
+			planEvents: 1,
 			snapshots: 0,
 			applications: 1,
 			pending: 0,
@@ -928,6 +934,19 @@ describe("deleteSemester", () => {
 		expect(message).toBe("Semesteret har søknader og kan ikke slettes.");
 		expect((await rowsFor(t)).applications).toBe(1);
 		expect((await rowsFor(t)).semesters).toBe(1);
+	});
+
+	it("refuses a semester that has events", async () => {
+		const { t, companyId } = await setup();
+		const semesterId = await insertSemester(t, { status: "draft" });
+		await insertEvent(t, companyId, { semesterId, published: false });
+
+		const message = await refusalMessageFrom(
+			(await createEditor(t)).mutation(mutations.deleteSemester, { semesterId }),
+		);
+
+		expect(message).toBe("Semesteret har arrangementer og kan ikke slettes.");
+		expect(await semesterById(t, semesterId)).toBeTruthy();
 	});
 
 	it("refuses a semester too big to delete in one go, and keeps all of it", async () => {

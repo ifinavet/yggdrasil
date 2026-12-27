@@ -9,8 +9,8 @@ export type PlanRow = FunctionReturnType<
 >[number];
 
 export type PlanEventRow = FunctionReturnType<
-	typeof api.semesterPlanning.planEvents.queries.listPast
->[number] & { _id?: Id<"semesterPlanEvents"> };
+	typeof api.semesterPlanning.planEvents.queries.listForSemester
+>[number];
 
 export type EditorDetails = Pick<Doc<"companyApplications">, "orgNumber" | "contact">;
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
+import type { Doc } from "@workspace/backend/convex/dataModel";
 import { formatSemesterDay, hasSemesterEnded } from "@workspace/shared/time";
 import { Panel } from "@workspace/ui/components/products/panel";
 import { Skeleton } from "@workspace/ui/components/skeleton";
@@ -13,44 +14,33 @@ import {
 	filterPlanDays,
 	NO_FILTER,
 	type PlanDay,
-	type PlanEventRow,
 	type PlanFilter,
 } from "./plan/plan-days";
 import { PlanTable } from "./plan/plan-table";
 import { PlanToolbar } from "./plan/plan-toolbar";
 import { SemesterActions } from "./semester-actions";
-import type { SemesterOption } from "./semester-options";
 
 export function PlanTab({
-	option: { year, term, semester },
+	semester,
 	canEdit,
-}: Readonly<{ option: SemesterOption; canEdit: boolean }>) {
-	const past = hasSemesterEnded({ year, term }, Date.now());
-	const ofSemester = semester ? { semesterId: semester._id } : "skip";
+}: Readonly<{ semester: Doc<"semesters">; canEdit: boolean }>) {
+	const past = hasSemesterEnded(semester, Date.now());
+	const ofSemester = { semesterId: semester._id };
 	const [filter, setFilter] = useState<PlanFilter>(NO_FILTER);
 	const details = useQuery(api.semesterPlanning.semesters.queries.get, ofSemester);
 	const rows = useQuery(api.semesterPlanning.applications.queries.getPlan, ofSemester);
-	const plannedEvents = useQuery(
-		api.semesterPlanning.planEvents.queries.listForSemester,
-		past ? "skip" : ofSemester,
-	);
-	const pastEvents = useQuery(
-		api.semesterPlanning.planEvents.queries.listPast,
-		past ? { year, term } : "skip",
-	);
-	const events: PlanEventRow[] | undefined = past ? pastEvents : plannedEvents;
+	const events = useQuery(api.semesterPlanning.planEvents.queries.listForSemester, ofSemester);
 	const applications = useQuery(
 		api.semesterPlanning.applications.queries.listForSemester,
 		canEdit ? ofSemester : "skip",
 	);
 
-	const loading =
-		!events || (semester !== undefined && (!details || !rows || (canEdit && !applications)));
+	const loading = !events || !details || !rows || (canEdit && !applications);
 	const dates = details?.dates ?? [];
-	const days = loading ? [] : buildPlanDays(dates, rows ?? [], applications, events);
+	const days = loading ? [] : buildPlanDays(dates, rows, applications, events);
 	const shown = filterPlanDays(past ? days.filter((day) => day.kind !== "free") : days, filter);
 	const hasApplications = !past || !!rows?.length;
-	const editable = canEdit && !past && semester !== undefined && semester.status !== "closed";
+	const editable = canEdit && !past && semester.status !== "closed";
 
 	return (
 		<div className="grid min-w-0 gap-4">
@@ -71,7 +61,7 @@ export function PlanTab({
 					past={past}
 					hasDates={dates.length > 0}
 					hasEntries={!!rows?.length || events.length > 0}
-					deadline={semester?.applicationDeadline}
+					deadline={semester.applicationDeadline}
 					days={shown}
 					showContactDetails={canEdit && hasApplications}
 					editable={editable}
@@ -110,7 +100,7 @@ function PlanBody({
 	if (past && !hasEntries) {
 		return (
 			<EmptyState title="Ingen arrangementer dette semesteret">
-				Kalenderen har ingen arrangementer i denne perioden.
+				Ingen arrangementer i kalenderen hører til semesteret.
 			</EmptyState>
 		);
 	}

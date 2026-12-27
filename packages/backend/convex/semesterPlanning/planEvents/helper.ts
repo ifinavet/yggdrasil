@@ -5,7 +5,8 @@ import { companyWithLogo } from "../../events/queries";
 import type { MutationCtx, QueryCtx } from "../../functions";
 import { fullName, loadEventTeam } from "../applications/helper";
 
-const eventRow = v.object({
+export const planEventRowValidator = v.object({
+	planEventId: v.optional(v.id("semesterPlanEvents")),
 	eventId: v.id("events"),
 	date: v.string(),
 	eventStart: v.number(),
@@ -20,17 +21,19 @@ const eventRow = v.object({
 	helpers: v.array(v.object({ userId: v.id("users"), name: v.string() })),
 });
 
-export const planEventRowValidator = eventRow.extend({ _id: v.id("semesterPlanEvents") });
-export const pastEventRowValidator = eventRow;
+type PlanEventRow = Infer<typeof planEventRowValidator>;
 
-type EventRow = Infer<typeof eventRow>;
-
-export async function toEventRow(ctx: QueryCtx, event: Doc<"events">): Promise<EventRow> {
+export async function toEventRow(
+	ctx: QueryCtx,
+	event: Doc<"events">,
+	planEventId?: Id<"semesterPlanEvents">,
+): Promise<PlanEventRow> {
 	const [company, { responsible, org, helpers }] = await Promise.all([
 		companyWithLogo(ctx, event.hostingCompany),
 		loadEventTeam(ctx, event._id),
 	]);
 	return {
+		...(planEventId ? { planEventId } : {}),
 		eventId: event._id,
 		date: eventDate(event),
 		eventStart: event.eventStart,

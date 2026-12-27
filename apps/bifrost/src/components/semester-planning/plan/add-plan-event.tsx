@@ -36,7 +36,6 @@ export function AddPlanEventButton({ semester }: Readonly<{ semester: Doc<"semes
 	const importFromCalendar = useMutation(
 		api.semesterPlanning.planEvents.mutations.importFromCalendar,
 	);
-	const hasRange = Boolean(semester.firstDate && semester.lastDate);
 
 	const add = async (eventId: Id<"events">, title: string) => {
 		setPending(true);
@@ -76,50 +75,44 @@ export function AddPlanEventButton({ semester }: Readonly<{ semester: Doc<"semes
 				<DialogHeader>
 					<DialogTitle>Legg til arrangement i planen</DialogTitle>
 					<DialogDescription>
-						Arrangementer i semesterets periode som ikke er i en plan ennå. Arrangementet beholdes
-						som det er; det vises bare i planen på dagen det starter.
+						Arrangementer i semesteret som ikke er i en plan ennå. Arrangementet beholdes som det
+						er; det vises bare i planen på dagen det starter.
 					</DialogDescription>
 				</DialogHeader>
 
-				{hasRange ? (
-					<Command className="rounded-md border">
-						<CommandInput placeholder="Søk etter arrangement eller bedrift" />
-						<CommandList className="max-h-72">
-							<CommandEmpty>
-								{candidates === undefined
-									? "Henter arrangementer …"
-									: "Ingen arrangementer i perioden som ikke allerede er i planen."}
-							</CommandEmpty>
-							{(candidates ?? []).map((event) => (
-								<CommandItem
-									key={event._id}
-									value={`${event.title} ${event.companyName} ${event.date}`}
-									disabled={pending}
-									onSelect={() => void add(event._id, event.title)}
-									className="flex items-center justify-between gap-3"
-								>
-									<span className="min-w-0">
-										<span className="block truncate font-medium">{event.title}</span>
-										<span className="block truncate text-xs text-muted-foreground">
-											{event.companyName}
-											{!event.published && " · Ikke publisert"}
-										</span>
+				<Command className="rounded-md border">
+					<CommandInput placeholder="Søk etter arrangement eller bedrift" />
+					<CommandList className="max-h-72">
+						<CommandEmpty>
+							{candidates === undefined
+								? "Henter arrangementer …"
+								: "Ingen arrangementer i semesteret som ikke allerede er i planen."}
+						</CommandEmpty>
+						{(candidates ?? []).map((event) => (
+							<CommandItem
+								key={event._id}
+								value={`${event.title} ${event.companyName} ${event.date}`}
+								disabled={pending}
+								onSelect={() => void add(event._id, event.title)}
+								className="flex items-center justify-between gap-3"
+							>
+								<span className="min-w-0">
+									<span className="block truncate font-medium">{event.title}</span>
+									<span className="block truncate text-xs text-muted-foreground">
+										{event.companyName}
+										{!event.published && " · Ikke publisert"}
 									</span>
-									<span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-										{shortDayTitle(event.date)}
-									</span>
-								</CommandItem>
-							))}
-						</CommandList>
-					</Command>
-				) : (
-					<p className="rounded-md border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
-						Sett første og siste dato under Innstillinger først.
-					</p>
-				)}
+								</span>
+								<span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+									{shortDayTitle(event.date)}
+								</span>
+							</CommandItem>
+						))}
+					</CommandList>
+				</Command>
 
 				<DialogFooter className="sm:justify-between">
-					{hasRange && candidates && candidates.length > 0 ? (
+					{candidates && candidates.length > 0 ? (
 						<Button variant="outline" disabled={pending} onClick={() => void importAll()}>
 							<Download aria-hidden />
 							Importer alle {candidates.length}

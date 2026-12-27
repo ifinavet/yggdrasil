@@ -28,7 +28,7 @@ const kari = "kari" as Id<"users">;
 
 function planEvent(id: string, date: string, overrides: Partial<PlanEventRow> = {}): PlanEventRow {
 	return {
-		_id: id as Id<"semesterPlanEvents">,
+		planEventId: id as Id<"semesterPlanEvents">,
 		eventId: `event-${id}` as Id<"events">,
 		date,
 		eventStart: Date.parse(`${date}T14:15:00Z`),

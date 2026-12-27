@@ -32,7 +32,7 @@ import {
 } from "./applications/helper";
 import { eventDate, findApplicationForEvent } from "./planEvents/helper";
 import { isActiveApplicationStatus, isUnsettledApplicationStatus } from "./rules";
-import { eventsInSemesterRange, requireSemester } from "./semesters/helper";
+import { eventsInSemester, requireSemester } from "./semesters/helper";
 
 const PLACEHOLDER = EVENT_TEXT_PLACEHOLDER;
 
@@ -80,7 +80,7 @@ export async function proposeNavetTeams(
 	);
 
 	const load = new Map<Id<"users">, number>();
-	for (const event of await eventsInSemesterRange(ctx, semester)) {
+	for (const event of await eventsInSemester(ctx, semester._id)) {
 		const organizers = await ctx.db
 			.query("eventOrganizers")
 			.withIndex("by_eventId", (q) => q.eq("eventId", event._id))
@@ -153,6 +153,7 @@ export async function ensureDraftEvent(
 			ageRestriction: PLACEHOLDER,
 			externalEvent: false,
 			hostingCompany: company._id,
+			semesterId: application.semesterId,
 			published: false,
 		},
 		[
