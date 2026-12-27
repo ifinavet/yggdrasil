@@ -9,8 +9,8 @@ export type PlanRow = FunctionReturnType<
 >[number];
 
 export type PlanEventRow = FunctionReturnType<
-	typeof api.semesterPlanning.planEvents.queries.listForSemester
->[number];
+	typeof api.semesterPlanning.planEvents.queries.listPast
+>[number] & { _id?: Id<"semesterPlanEvents"> };
 
 export type EditorDetails = Pick<Doc<"companyApplications">, "orgNumber" | "contact">;
 
@@ -80,7 +80,12 @@ export function buildPlanDays(
 		return [
 			...(day ? [day] : []),
 			...dayEvents.map(
-				(event): PlanDay => ({ kind: "event", date, event, extraDay: !semesterDate }),
+				(event): PlanDay => ({
+					kind: "event",
+					date,
+					event,
+					extraDay: dates.length > 0 && !semesterDate,
+				}),
 			),
 		];
 	});

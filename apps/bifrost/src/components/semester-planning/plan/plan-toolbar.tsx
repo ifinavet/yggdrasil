@@ -22,10 +22,12 @@ export function PlanToolbar({
 	rows,
 	filter,
 	onFilterChange,
+	hasStatuses,
 }: Readonly<{
 	rows: readonly Pick<PlanRow | PlanEventRow, "responsibleUserId" | "responsibleName">[];
 	filter: PlanFilter;
 	onFilterChange: (filter: PlanFilter) => void;
+	hasStatuses: boolean;
 }>) {
 	const responsibles = new Map<string, string>();
 	for (const row of rows) {
@@ -37,24 +39,26 @@ export function PlanToolbar({
 
 	return (
 		<div className="flex flex-wrap items-center gap-3 sm:me-auto">
-			<Select
-				value={filter.status}
-				onValueChange={(status) =>
-					onFilterChange({ ...filter, status: status as PlanFilter["status"] })
-				}
-			>
-				<SelectTrigger className="min-w-[140px]" aria-label="Filtrer på status">
-					<SelectValue />
-				</SelectTrigger>
-				<SelectContent>
-					<SelectItem value="all">Alle statuser</SelectItem>
-					{FILTER_STATUSES.map((status) => (
-						<SelectItem key={status} value={status}>
-							{planStatusLabel(status)}
-						</SelectItem>
-					))}
-				</SelectContent>
-			</Select>
+			{hasStatuses && (
+				<Select
+					value={filter.status}
+					onValueChange={(status) =>
+						onFilterChange({ ...filter, status: status as PlanFilter["status"] })
+					}
+				>
+					<SelectTrigger className="min-w-[140px]" aria-label="Filtrer på status">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="all">Alle statuser</SelectItem>
+						{FILTER_STATUSES.map((status) => (
+							<SelectItem key={status} value={status}>
+								{planStatusLabel(status)}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
+			)}
 			<Select
 				value={filter.responsible}
 				onValueChange={(responsible) => onFilterChange({ ...filter, responsible })}

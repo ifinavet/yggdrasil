@@ -22,12 +22,19 @@ export default function SemesterPlanPage() {
 
 async function LoadedSemesterPlanner() {
 	const token = await getAuthToken();
-	const [rights, preloadedSemesters] = await Promise.all([
+	const [rights, preloadedSemesters, preloadedPast] = await Promise.all([
 		fetchQuery(api.semesterPlanning.access.myRights, {}, { token }),
 		preloadQuery(api.semesterPlanning.semesters.queries.list, {}, { token }),
+		preloadQuery(api.semesterPlanning.semesters.queries.listPast, {}, { token }),
 	]);
 
-	return <SemesterPlanner preloadedSemesters={preloadedSemesters} canEdit={rights.canPlan} />;
+	return (
+		<SemesterPlanner
+			preloadedSemesters={preloadedSemesters}
+			preloadedPast={preloadedPast}
+			canEdit={rights.canPlan}
+		/>
+	);
 }
 
 function SemesterPlannerSkeleton() {

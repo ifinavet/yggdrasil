@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
 	grantRole,
@@ -354,5 +354,90 @@ describe("queries", () => {
 			semesterId,
 		});
 		expect(withoutCompany).toMatchObject({ eventId, companyName: "Ukjent" });
+	});
+});
+
+describe("past semesters", () => {
+	const listPastSemesters = api.semesterPlanning.semesters.queries.listPast;
+
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(Date.parse("2026-12-15T22:30:00Z"));
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	async function pastSetup() {
+		const { t, companyId, member } = await planSetup();
+		for (const [title, eventStart] of [
+			["Vår 2024", "2024-03-05T15:15:00Z"],
+			["Siste kveld i juli", "2025-07-31T21:30:00Z"],
+			["Første natt i august", "2025-07-31T22:30:00Z"],
+			["Høst 2026", "2026-09-29T14:15:00Z"],
+			["Vår 2027", "2027-02-09T15:15:00Z"],
+		] as const) {
+			await insertEvent(t, companyId, { title, eventStart: Date.parse(eventStart) });
+		}
+		return { t, companyId, member, viewer: asUser(t, member) };
+	}
+
+	it("lists only ended semesters that had events, newest first", async () => {
+		const { viewer } = await pastSetup();
+		const ended = [
+			{ year: 2025, term: "autumn" },
+			{ year: 2025, term: "spring" },
+			{ year: 2024, term: "spring" },
+		];
+
+		expect(await viewer.query(listPastSemesters, {})).toEqual(ended);
+
+		vi.setSystemTime(Date.parse("2026-12-15T23:30:00Z"));
+		expect(await viewer.query(listPastSemesters, {})).toEqual([
+			{ year: 2026, term: "autumn" },
+			...ended,
+		]);
+	});
+
+	it.each([
+		[2025, "spring", ["Siste kveld i juli"]],
+		[2025, "autumn", ["Første natt i august"]],
+		[2024, "autumn", []],
+		[2026, "autumn", []],
+		[2027, "spring", []],
+	] as const)("shows the calendar of %i %s when it has ended", async (year, term, titles) => {
+		const { viewer } = await pastSetup();
+
+		const rows = await viewer.query(queries.listPast, { year, term });
+		expect(rows.map((row) => row.title)).toEqual(titles);
+	});
+
+	it("shows the team and drafts, but no deleted events", async () => {
+		const { t, companyId, member, viewer } = await pastSetup();
+		const eventStart = Date.parse("2025-10-07T14:15:00Z");
+		const draft = await insertEvent(t, companyId, {
+			title: "Utkast",
+			eventStart,
+			published: false,
+		});
+		await insertOrganizer(t, draft, member._id);
+		await insertEvent(t, companyId, { title: "Slettet", eventStart, deletedAt: eventStart });
+
+		const rows = await viewer.query(queries.listPast, { year: 2025, term: "autumn" });
+		expect(rows.map((row) => row.title)).toEqual(["Første natt i august", "Utkast"]);
+		expect(rows[1]).toMatchObject({ published: false, responsibleName: "Ola Hansen" });
+	});
+
+	it("refuses students and visitors", async () => {
+		const { t } = await pastSetup();
+		const student = asUser(t, await insertUser(t, "student@example.com"));
+
+		for (const caller of [t, student]) {
+			await expect(caller.query(listPastSemesters, {})).rejects.toThrow();
+			await expect(
+				caller.query(queries.listPast, { year: 2025, term: "autumn" }),
+			).rejects.toThrow();
+		}
 	});
 });

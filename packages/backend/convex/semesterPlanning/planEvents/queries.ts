@@ -1,11 +1,19 @@
+import { hasSemesterEnded, SEMESTER_BY_TERM } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internalRoles, requireRole } from "../../auth/accessRights";
-import { companyWithLogo } from "../../events/queries";
+import { eventsInSemester } from "../../events/helper";
 import { query } from "../../functions";
 import { requireSemesterPlanner } from "../access";
-import { fullName, loadEventTeam } from "../applications/helper";
+import { semesterTerm } from "../schema";
 import { eventsInSemesterRange, requireSemester } from "../semesters/helper";
-import { eventDate, isEventPlanned, listPlanEvents, planEventRowValidator } from "./helper";
+import {
+	eventDate,
+	isEventPlanned,
+	listPlanEvents,
+	pastEventRowValidator,
+	planEventRowValidator,
+	toEventRow,
+} from "./helper";
 
 export const listForSemester = query({
 	args: { semesterId: v.id("semesters") },
@@ -17,31 +25,24 @@ export const listForSemester = query({
 			(await listPlanEvents(ctx, semesterId)).map(async (planEvent) => {
 				const event = await ctx.db.get(planEvent.eventId);
 				if (!event) return null;
-				const [company, { responsible, org, helpers }] = await Promise.all([
-					companyWithLogo(ctx, event.hostingCompany),
-					loadEventTeam(ctx, event._id),
-				]);
-				return {
-					_id: planEvent._id,
-					eventId: event._id,
-					date: eventDate(event),
-					eventStart: event.eventStart,
-					title: event.title,
-					companyName: company.name,
-					...(company.logoUrl ? { logoUrl: company.logoUrl } : {}),
-					published: event.published,
-					participationLimit: event.participationLimit,
-					...(responsible
-						? { responsibleUserId: responsible._id, responsibleName: fullName(responsible) }
-						: {}),
-					...(org ? { orgResponsibleName: fullName(org) } : {}),
-					helpers: helpers.map((helper) => ({ userId: helper._id, name: fullName(helper) })),
-				};
+				return { _id: planEvent._id, ...(await toEventRow(ctx, event)) };
 			}),
 		);
 		return rows
 			.filter((row) => row !== null)
 			.sort((a, b) => a.eventStart - b.eventStart || a.title.localeCompare(b.title, "nb"));
+	},
+});
+
+export const listPast = query({
+	args: { year: v.number(), term: semesterTerm },
+	returns: v.array(pastEventRowValidator),
+	handler: async (ctx, { year, term }) => {
+		await requireRole(ctx, internalRoles);
+
+		if (!hasSemesterEnded({ year, term }, Date.now())) return [];
+		const events = await eventsInSemester(ctx, SEMESTER_BY_TERM[term], year);
+		return Promise.all(events.map((event) => toEventRow(ctx, event)));
 	},
 });
 

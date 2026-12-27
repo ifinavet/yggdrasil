@@ -1,6 +1,7 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
+import type { Id } from "@workspace/backend/convex/dataModel";
 import type { ApplicationStatus } from "@workspace/shared/semester/labels";
 import { formatSemesterDay } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
@@ -147,7 +148,10 @@ export function EventKind({ extraDay }: Readonly<{ extraDay: boolean }>) {
 	);
 }
 
-export function RemovePlanEventButton({ event }: Readonly<{ event: PlanEventRow }>) {
+export function RemovePlanEventButton({
+	planEventId,
+	title,
+}: Readonly<{ planEventId: Id<"semesterPlanEvents">; title: string }>) {
 	const removeEvent = useMutation(api.semesterPlanning.planEvents.mutations.removeEvent);
 	const undoableDelete = useUndoableDelete();
 	const [pending, setPending] = useState(false);
@@ -155,9 +159,7 @@ export function RemovePlanEventButton({ event }: Readonly<{ event: PlanEventRow 
 	const remove = async () => {
 		setPending(true);
 		try {
-			await undoableDelete(`«${event.title}» er tatt ut av planen`, () =>
-				removeEvent({ planEventId: event._id }),
-			);
+			await undoableDelete(`«${title}» er tatt ut av planen`, () => removeEvent({ planEventId }));
 		} catch (error) {
 			toast.error(convexErrorMessage(error, "Kunne ikke ta arrangementet ut av planen."));
 		} finally {
@@ -172,7 +174,7 @@ export function RemovePlanEventButton({ event }: Readonly<{ event: PlanEventRow 
 			size="icon-sm"
 			disabled={pending}
 			onClick={() => void remove()}
-			aria-label={`Ta «${event.title}» ut av planen`}
+			aria-label={`Ta «${title}» ut av planen`}
 			title="Ta ut av planen"
 			className="text-muted-foreground hover:text-foreground"
 		>

@@ -1,8 +1,7 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import type { Doc } from "@workspace/backend/convex/dataModel";
-import { formatSemesterDay } from "@workspace/shared/time";
+import { formatSemesterDay, hasSemesterEnded } from "@workspace/shared/time";
 import { Panel } from "@workspace/ui/components/products/panel";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useQuery } from "convex/react";
@@ -14,36 +13,43 @@ import {
 	filterPlanDays,
 	NO_FILTER,
 	type PlanDay,
+	type PlanEventRow,
 	type PlanFilter,
 } from "./plan/plan-days";
 import { PlanTable } from "./plan/plan-table";
 import { PlanToolbar } from "./plan/plan-toolbar";
 import { SemesterActions } from "./semester-actions";
+import type { SemesterOption } from "./semester-options";
 
 export function PlanTab({
-	semester,
+	option: { year, term, semester },
 	canEdit,
-}: Readonly<{ semester: Doc<"semesters">; canEdit: boolean }>) {
+}: Readonly<{ option: SemesterOption; canEdit: boolean }>) {
+	const past = hasSemesterEnded({ year, term }, Date.now());
+	const ofSemester = semester ? { semesterId: semester._id } : "skip";
 	const [filter, setFilter] = useState<PlanFilter>(NO_FILTER);
-	const details = useQuery(api.semesterPlanning.semesters.queries.get, {
-		semesterId: semester._id,
-	});
-	const rows = useQuery(api.semesterPlanning.applications.queries.getPlan, {
-		semesterId: semester._id,
-	});
-	const events = useQuery(api.semesterPlanning.planEvents.queries.listForSemester, {
-		semesterId: semester._id,
-	});
+	const details = useQuery(api.semesterPlanning.semesters.queries.get, ofSemester);
+	const rows = useQuery(api.semesterPlanning.applications.queries.getPlan, ofSemester);
+	const plannedEvents = useQuery(
+		api.semesterPlanning.planEvents.queries.listForSemester,
+		past ? "skip" : ofSemester,
+	);
+	const pastEvents = useQuery(
+		api.semesterPlanning.planEvents.queries.listPast,
+		past ? { year, term } : "skip",
+	);
+	const events: PlanEventRow[] | undefined = past ? pastEvents : plannedEvents;
 	const applications = useQuery(
 		api.semesterPlanning.applications.queries.listForSemester,
-		canEdit ? { semesterId: semester._id } : "skip",
+		canEdit ? ofSemester : "skip",
 	);
 
-	const loading = !details || !rows || !events || (canEdit && !applications);
-	const days = loading ? [] : buildPlanDays(details.dates, rows, applications, events);
-	const shown = filterPlanDays(days, filter);
-	const deadline = details?.semester.applicationDeadline;
-	const editable = canEdit && semester.status !== "closed";
+	const loading =
+		!events || (semester !== undefined && (!details || !rows || (canEdit && !applications)));
+	const dates = details?.dates ?? [];
+	const days = loading ? [] : buildPlanDays(dates, rows ?? [], applications, events);
+	const shown = filterPlanDays(past ? days.filter((day) => day.kind !== "free") : days, filter);
+	const editable = canEdit && !past && semester !== undefined && semester.status !== "closed";
 
 	return (
 		<div className="grid min-w-0 gap-4">
@@ -52,6 +58,7 @@ export function PlanTab({
 					rows={[...(rows ?? []), ...(events ?? [])]}
 					filter={filter}
 					onFilterChange={setFilter}
+					hasStatuses={!past || !!rows?.length}
 				/>
 				{editable && <AddPlanEventButton semester={semester} />}
 			</SemesterActions>
@@ -60,9 +67,10 @@ export function PlanTab({
 				<Skeleton className="h-96 w-full rounded-lg" />
 			) : (
 				<PlanBody
-					hasDates={details.dates.length > 0}
-					hasEntries={rows.length > 0 || events.length > 0}
-					deadline={deadline}
+					past={past}
+					hasDates={dates.length > 0}
+					hasEntries={!!rows?.length || events.length > 0}
+					deadline={semester?.applicationDeadline}
 					days={shown}
 					canEdit={canEdit}
 					editable={editable}
@@ -82,6 +90,7 @@ function EmptyState({ title, children }: Readonly<{ title: string; children: Rea
 }
 
 function PlanBody({
+	past,
 	hasDates,
 	hasEntries,
 	deadline,
@@ -89,6 +98,7 @@ function PlanBody({
 	canEdit,
 	editable,
 }: Readonly<{
+	past: boolean;
 	hasDates: boolean;
 	hasEntries: boolean;
 	deadline: string | undefined;
@@ -96,7 +106,15 @@ function PlanBody({
 	canEdit: boolean;
 	editable: boolean;
 }>) {
-	if (!hasDates) {
+	if (past && !hasEntries) {
+		return (
+			<EmptyState title="Ingen arrangementer dette semesteret">
+				Kalenderen har ingen arrangementer i denne perioden.
+			</EmptyState>
+		);
+	}
+
+	if (!past && !hasDates) {
 		return (
 			<EmptyState title="Ingen datoer ennå">
 				Planen fylles ut når semesteret har fått første og siste dato.

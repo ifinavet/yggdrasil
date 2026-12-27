@@ -1,5 +1,13 @@
 import { semesterName } from "@workspace/shared/semester/labels";
-import { compareSemesters, osloToday } from "@workspace/shared/time";
+import {
+	compareSemesters,
+	eventSemesterRange,
+	getEventSemester,
+	hasSemesterEnded,
+	osloToday,
+	type SemesterRef,
+	TERM_BY_SEMESTER,
+} from "@workspace/shared/time";
 import { v } from "convex/values";
 import type { Doc } from "../../_generated/dataModel";
 import { internalRoles, requireRole } from "../../auth/accessRights";
@@ -65,6 +73,31 @@ export const list = query({
 			.order("desc")
 			.take(MAX_SEMESTERS);
 		return semesters.sort((a, b) => compareSemesters(b, a));
+	},
+});
+
+export const listPast = query({
+	args: {},
+	returns: v.array(v.object({ year: v.number(), term: semesterTerm })),
+	handler: async (ctx) => {
+		await requireRole(ctx, internalRoles);
+
+		const now = Date.now();
+		const past: SemesterRef[] = [];
+		let before = now;
+		while (past.length < MAX_SEMESTERS) {
+			const event = await ctx.db
+				.query("events")
+				.withIndex("by_eventStart", (q) => q.lt("eventStart", before))
+				.order("desc")
+				.first();
+			if (!event) break;
+			const { semester, year } = getEventSemester(event.eventStart);
+			const ref = { year, term: TERM_BY_SEMESTER[semester] };
+			if (hasSemesterEnded(ref, now)) past.push(ref);
+			before = eventSemesterRange(semester, year).start;
+		}
+		return past;
 	},
 });
 

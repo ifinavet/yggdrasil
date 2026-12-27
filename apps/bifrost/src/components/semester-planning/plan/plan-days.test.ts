@@ -98,6 +98,12 @@ describe("buildPlanDays with events in the plan", () => {
 		expect(days[0]).toMatchObject({ extraDay: false });
 	});
 
+	it("calls no day extra in a semester without dates", () => {
+		expect(buildPlanDays([], [], undefined, [planEvent("w", "2025-10-08")])).toMatchObject([
+			{ kind: "event", date: "2025-10-08", extraDay: false },
+		]);
+	});
+
 	it("adds an extra day for an event on a weekday without a semester date, in calendar order", () => {
 		const days = buildPlanDays(
 			[semesterDate("2027-02-09"), semesterDate("2027-02-11")],
