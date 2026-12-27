@@ -35,13 +35,13 @@ export const save = mutation({
 		const after = value.trim()
 			? parseOrThrow(contactSchemas[field], value, "Ugyldig verdi.")
 			: undefined;
-		if (before === after) return null;
-
-		const change = { field, before, changedBy: caller._id, changedAt: Date.now() };
-		await ctx.db.patch(memberId, {
-			contact: { ...contact, [field]: after },
-			contactHistory: [...contactHistory, change].slice(-MAX_CHANGES),
-		});
+		if (before !== after) {
+			const change = { field, before, changedBy: caller._id, changedAt: Date.now() };
+			await ctx.db.patch(memberId, {
+				contact: { ...contact, [field]: after },
+				contactHistory: [...contactHistory, change].slice(-MAX_CHANGES),
+			});
+		}
 		return null;
 	},
 });

@@ -84,7 +84,7 @@ export function groupMembers(members: readonly Member[]) {
 	return [...sections]
 		.map(([name, people]) => ({
 			name,
-			members: people.sort(
+			members: [...people].sort(
 				(a, b) =>
 					Number(isBoardMember(b)) - Number(isBoardMember(a)) ||
 					Math.sign(rank(a) - rank(b)) ||
