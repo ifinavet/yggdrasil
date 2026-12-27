@@ -5,10 +5,17 @@ import { EVENT_SEMESTERS, getEventSemester, osloMonthName } from "@workspace/sha
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import { currentUserHasRole, internalRoles, requireRole } from "../auth/accessRights";
+import {
+	adminRoles,
+	currentUserHasRole,
+	internalRoles,
+	requireRole,
+	userHasRole,
+} from "../auth/accessRights";
 import { eventFeedbackStatus } from "../feedback/eventStatus";
 import { internalQuery, type QueryCtx, query } from "../functions";
 import { accountForUser } from "../iam/accounts";
+import { getPlanRights } from "../semesterPlanning/access";
 import {
 	countRegistrationsWithStatus,
 	eventsInSemester,
@@ -245,6 +252,32 @@ export const getEvent = query({
 			hostingCompanyLogoUrl: logo ? await ctx.storage.getUrl(logo.image) : null,
 			organizers: organizers.map(publicOrganizer),
 		};
+	},
+});
+
+export const getLinks = query({
+	args: { identifier: v.string() },
+	returns: v.object({
+		companyId: v.optional(v.id("companies")),
+		applicationId: v.optional(v.id("companyApplications")),
+	}),
+	handler: async (ctx, { identifier }) => {
+		const user = await requireRole(ctx, internalRoles);
+		const event = await getEventByIdentifier(ctx, identifier);
+		const [isAdmin, { canPlan }] = await Promise.all([
+			userHasRole(ctx, user._id, adminRoles),
+			getPlanRights(ctx, user._id),
+		]);
+		const [company, application] = await Promise.all([
+			isAdmin ? ctx.db.get(event.hostingCompany) : null,
+			canPlan
+				? ctx.db
+						.query("companyApplications")
+						.withIndex("by_eventId", (q) => q.eq("eventId", event._id))
+						.first()
+				: null,
+		]);
+		return { companyId: company?._id, applicationId: application?._id };
 	},
 });
 

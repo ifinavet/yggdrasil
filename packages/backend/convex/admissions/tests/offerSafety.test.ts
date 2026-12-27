@@ -184,3 +184,42 @@ it("rejects stale group IDs even when the field is optional", async () => {
 	await t.run((ctx) => ctx.db.delete(offer.reviewedGroupId));
 	await expect(adminClient.mutation(decide, offer)).rejects.toThrow("arbeidsgruppen");
 });
+
+it("names the offered group from its reference", async () => {
+	const { adminClient, applicantClient, t, periodId, applicationId, offer } = await offerFixture();
+	await adminClient.mutation(decide, offer);
+	const stored = await t.run((ctx) => ctx.db.get(applicationId));
+	expect(stored).toMatchObject({ reviewedGroupId: offer.reviewedGroupId });
+	expect(stored).not.toHaveProperty("reviewedGroup");
+	const group = await t.run((ctx) => ctx.db.get(offer.reviewedGroupId));
+
+	const overview = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
+	expect(overview?.candidates[0]?.reviewedGroup).toBe(group?.name);
+
+	await t.run((ctx) => ctx.db.patch(applicationId, { decisionSentAt: Date.now() }));
+	const view = await applicantClient.query(api.admissions.queries.applicationContext, {
+		now: Date.now(),
+	});
+	expect(view?.application?.offerGroup).toBe(group?.name);
+});
+
+it("names the offered group in the sent email", async () => {
+	const { adminClient, t, applicationId, offer } = await offerFixture();
+	await adminClient.mutation(decide, offer);
+	await adminClient.mutation(send, { applicationId, expectedRevision: 2, recipient });
+	const operation = await operationArgs(t, `decision:${applicationId}:1`);
+	const group = await t.run((ctx) => ctx.db.get(offer.reviewedGroupId));
+	const mail = vi.spyOn(trackedEmail, "sendEmail").mockResolvedValue("mock" as never);
+	try {
+		await t.action(internal.admissions.delivery.actions.execute, { operation });
+		expect(mail).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({
+				to: recipient,
+				html: expect.stringContaining(`${group?.name} i Navet`),
+			}),
+		);
+	} finally {
+		mail.mockRestore();
+	}
+});

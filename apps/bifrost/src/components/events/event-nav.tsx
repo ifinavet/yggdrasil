@@ -1,9 +1,15 @@
+"use client";
+
+import { api } from "@workspace/backend/convex/api";
 import { Button } from "@workspace/ui/components/button";
-import { ChartPie, Pencil, Users } from "lucide-react";
+import { useQuery } from "convex/react";
+import { Building, ChartPie, FileText, Pencil, Users } from "lucide-react";
 import Link from "next/link";
 import { EventGuideHint } from "./guide";
 
 export function EventNav({ identifier }: Readonly<{ identifier: string }>) {
+	const links = useQuery(api.events.queries.getLinks, { identifier });
+
 	return (
 		<div className="flex flex-wrap items-center gap-4">
 			<Button asChild variant="link" className="text-foreground">
@@ -25,6 +31,20 @@ export function EventNav({ identifier }: Readonly<{ identifier: string }>) {
 					</Link>
 				</Button>
 			</EventGuideHint>
+			{links?.applicationId && (
+				<Button asChild variant="link" className="text-foreground">
+					<Link href={`/semesterplan/soknad/${links.applicationId}`}>
+						<FileText className="size-4" /> Søknad
+					</Link>
+				</Button>
+			)}
+			{links?.companyId && (
+				<Button asChild variant="link" className="text-foreground">
+					<Link href={`/companies/${links.companyId}`}>
+						<Building className="size-4" /> Bedriftsprofil
+					</Link>
+				</Button>
+			)}
 		</div>
 	);
 }

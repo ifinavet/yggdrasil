@@ -9,6 +9,7 @@ import { workspaceEmail } from "../iam/accounts";
 import { enqueueSystemMessage } from "../iam/notifications";
 import { isEmailDeliveryFailure } from "../lib/emailDelivery";
 import { bifrostOrigin } from "../lib/origins";
+import { offeredGroup } from "../users/organization/membership";
 import { type Operation, startDelivery } from "./delivery/workflow";
 import { beginClose, finishClose, purgeBatch as purgeRecordsBatch } from "./lifecycle";
 import { notifyApplicationDeadline } from "./notices";
@@ -115,7 +116,10 @@ export const deliveryContext = internalQuery({
 		return {
 			job,
 			period,
-			application,
+			application: application && {
+				...application,
+				reviewedGroup: await offeredGroup(ctx, application),
+			},
 			interview,
 			delivery,
 			selectedInterviewers: people.filter((person) => selectedIds.includes(person.userId)),
@@ -396,7 +400,7 @@ export const previewContext = internalQuery({
 			application: {
 				decision: application.decision,
 				reviewedWorkspaceEmail: application.reviewedWorkspaceEmail,
-				reviewedGroup: application.reviewedGroup,
+				reviewedGroup: await offeredGroup(ctx, application),
 				offerDeadline:
 					application.offerDeadline ??
 					defaultOfferDeadline(
