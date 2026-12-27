@@ -15,7 +15,7 @@ const chosenCompanySchema = z.object({
 	name: z.string(),
 	organizationForm: z.string().optional(),
 	city: z.string().optional(),
-	hasBilling: z.boolean().optional(),
+	companyId: z.string().optional(),
 });
 
 export type ChosenCompany = z.infer<typeof chosenCompanySchema>;
@@ -42,13 +42,13 @@ export const applicationDraftSchema = z.object({
 	wantsToUseEscape: choice(ESCAPE_ANSWERS),
 	billing: z
 		.object({
+			addressId: answer,
 			address: answer,
 			email: answer,
 			reference: answer,
 			ehfInvoice: z.boolean().catch(false),
 		})
-		.catch(() => ({ address: "", email: "", reference: "", ehfInvoice: false })),
-	changeBilling: z.boolean().catch(false),
+		.catch(() => ({ addressId: "", address: "", email: "", reference: "", ehfInvoice: false })),
 	additionalInfo: answer,
 	consent: z.boolean().catch(false),
 });
@@ -113,10 +113,6 @@ function answered<T extends string>(value: T | ""): T | undefined {
 
 export type SubmissionCandidate = { [K in keyof z.input<typeof applicationFormSchema>]: unknown };
 
-export function needsBilling({ company, changeBilling }: ApplicationDraft): boolean {
-	return !company?.hasBilling || changeBilling;
-}
-
 export function toSubmission(draft: ApplicationDraft): SubmissionCandidate {
 	const students = parseStudentCount(draft.students);
 	return {
@@ -137,11 +133,13 @@ export function toSubmission(draft: ApplicationDraft): SubmissionCandidate {
 		foodAndDrinks: draft.foodAndDrinks ?? undefined,
 		foodPurchasedBy: draft.foodAndDrinks === false ? "undecided" : answered(draft.foodPurchasedBy),
 		billing: {
-			...(needsBilling(draft) && {
-				address: optional(draft.billing.address),
-				email: optional(draft.billing.email),
-				reference: optional(draft.billing.reference),
-			}),
+			...(draft.billing.addressId
+				? { addressId: draft.billing.addressId }
+				: {
+						address: optional(draft.billing.address),
+						email: optional(draft.billing.email),
+					}),
+			reference: optional(draft.billing.reference),
 			ehfInvoice: draft.billing.ehfInvoice,
 		},
 		targetDegrees: [],
@@ -215,10 +213,11 @@ export function draftErrors(
 		errors.productId ??= MISSING_PRODUCT;
 	const studentIssue = studentCountIssue(draft, products ?? []);
 	if (studentIssue) errors.students = studentIssue;
-	if (needsBilling(draft)) {
-		const billing = orderBillingSchema.safeParse(toSubmission(draft).billing);
-		if (!billing.success) errors.billing = billing.error.issues[0]?.message;
-	}
+	const billingSchema = draft.billing.addressId
+		? orderBillingSchema.pick({ reference: true })
+		: orderBillingSchema;
+	const billing = billingSchema.safeParse(toSubmission(draft).billing);
+	if (!billing.success) errors.billing = billing.error.issues[0]?.message;
 
 	return errors;
 }

@@ -57,6 +57,7 @@ export const applicationFormSchema = z
 			error: "Velg hvem som kjøper inn mat og drikke.",
 		}),
 		billing: z.object({
+			addressId: z.string().optional(),
 			address: optionalText(300, "Fakturaadressen kan ha høyst 300 tegn."),
 			email: email("Skriv en gyldig e-postadresse for faktura.").optional(),
 			reference: optionalText(100, "Referansen kan ha høyst 100 tegn."),
@@ -73,6 +74,15 @@ export const applicationFormSchema = z
 		consent: z.literal(true, { error: "Kryss av her, så vi kan ta vare på søknaden deres." }),
 	})
 	.superRefine((form, ctx) => {
+		const { addressId, address, email: billingEmail, details } = form.billing;
+		if (!addressId && !address && !billingEmail && !details) {
+			ctx.addIssue({
+				code: "custom",
+				path: ["billing"],
+				message: "Fyll inn fakturainformasjon.",
+			});
+		}
+
 		if (form.minStudents > form.maxStudents) {
 			ctx.addIssue({
 				code: "custom",

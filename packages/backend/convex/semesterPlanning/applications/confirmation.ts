@@ -1,10 +1,10 @@
+import { maskEmail } from "@workspace/shared/companies/billing-address";
 import {
 	type ApplicationForm,
 	applicationFormSchema,
 	MISSING_PRODUCT,
 	studentCapIssue,
 } from "@workspace/shared/semester/application";
-import { invoiceBilling } from "@workspace/shared/semester/billing";
 import { confirmEmailFor } from "@workspace/shared/semester/confirm-email";
 import { formatOrderAlert } from "@workspace/shared/slack/alerts";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
@@ -12,6 +12,7 @@ import { osloToday } from "@workspace/shared/time";
 import { ConvexError, type Infer, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
+import { resolveBilling } from "../../companies/billingAddresses";
 import { purge, withDeleted } from "../../deletions/database";
 import {
 	type DatabaseReader,
@@ -35,7 +36,7 @@ import { logApplicationActivity } from "../applicationLifecycle";
 import { CONSENT_VERSION, FORM_VERSION } from "../rules";
 import { applicationForm, brregSnapshotAtSubmission, venue, wantsToUseEscape } from "../schema";
 import { acceptsApplications, listSemesterDates } from "../semesters/helper";
-import { findCompanyProfile, requireBilling } from "./helper";
+import { findCompanyProfile, parseBilling } from "./helper";
 
 export function parseApplicationForm(form: unknown): ApplicationForm {
 	return parseOrThrow(applicationFormSchema, form, "Søknaden er ugyldig.");
@@ -133,11 +134,14 @@ export const savePending = internalMutation({
 		const capIssue = studentCapIssue(product, parsed.maxStudents);
 		if (capIssue) throw new ConvexError(capIssue);
 
-		requireBilling(parsed.billing, await findCompanyProfile(ctx, parsed));
-
+		const company = await findCompanyProfile(ctx, parsed);
 		const answers = {
 			semesterId,
-			form: { ...parsed, productId: product._id },
+			form: {
+				...parsed,
+				productId: product._id,
+				billing: await parseBilling(ctx, company?._id, parsed.billing),
+			},
 			registry,
 			submittedAt: now,
 			productPriceOre: product.unitPriceOre,
@@ -237,6 +241,7 @@ async function receiptFor(
 	const { form } = pending;
 	const semester = await ctx.db.get(pending.semesterId);
 	const deadline = semester?.applicationDeadline;
+	const billing = await resolveBilling(ctx, form.billing);
 	return {
 		company: { name: pending.registry.name, orgNumber: form.orgNumber },
 		productId: form.productId,
@@ -245,7 +250,10 @@ async function receiptFor(
 		availableDates: form.availableDates,
 		venue: form.venue,
 		wantsToUseEscape: form.wantsToUseEscape,
-		billing: invoiceBilling(form.billing) ?? {},
+		billing:
+			form.billing.addressId && billing.email
+				? { ...billing, email: maskEmail(billing.email) }
+				: billing,
 		applicationDeadline: deadline,
 		late: deadline !== undefined && osloToday(pending.submittedAt) > deadline,
 	};

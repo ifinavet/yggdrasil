@@ -24,8 +24,8 @@ const NO_COMPANIES: readonly CompanyOption[] = [];
 
 function chosenFrom(picked: PickedCompany): ChosenCompany {
 	if (picked.kind === "existing") {
-		const { orgNumber, name, hasBilling } = picked.company;
-		return { orgNumber: String(orgNumber), name, hasBilling };
+		const { _id, orgNumber, name } = picked.company;
+		return { orgNumber: String(orgNumber), name, companyId: _id };
 	}
 	const { orgNumber, name, organizationForm, city } = picked.hit;
 	return { orgNumber, name, organizationForm, ...(city ? { city } : {}) };
@@ -62,7 +62,10 @@ export function CompanyQuestions({ form }: Readonly<{ form: ApplicationFormApi }
 								companies={companies}
 								invalid={Boolean(error)}
 								describedBy={answerAria("company", error)["aria-describedby"]}
-								onChange={(picked) => field.handleChange(chosenFrom(picked))}
+								onChange={(picked) => {
+									field.handleChange(chosenFrom(picked));
+									form.setFieldValue("billing.addressId", "");
+								}}
 							/>
 							{company && (
 								<p className="m-0 mt-2 text-[13px] text-muted-foreground tabular-nums">

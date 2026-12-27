@@ -38,11 +38,13 @@ async function requireFreeOrgNumber(ctx: MutationCtx, deletion: Deletion) {
 	}
 }
 
-async function requireContactCompany(ctx: MutationCtx, deletion: Deletion) {
-	const { companyId } = await requireDeletedRow(ctx, deletion, "companyContacts");
-	if (!(await ctx.db.get(companyId))) {
-		throw new ConvexError("Bedriften til kontaktpersonen er slettet. Gjenopprett den først.");
-	}
+function requireCompanyOf(table: "billingAddresses" | "companyContacts", label: string) {
+	return async (ctx: MutationCtx, deletion: Deletion) => {
+		const { companyId } = await requireDeletedRow(ctx, deletion, table);
+		if (!(await ctx.db.get(companyId))) {
+			throw new ConvexError(`Bedriften til ${label} er slettet. Gjenopprett den først.`);
+		}
+	};
 }
 
 async function requireListingCompany(ctx: MutationCtx, deletion: Deletion) {
@@ -72,6 +74,10 @@ async function requirePointStillDeserved(ctx: MutationCtx, deletion: Deletion) {
 }
 
 export const DELETION_RULES: Record<DeletionKind, KindRules> = {
+	billingAddress: {
+		requireRightToUndo: (ctx) => requireRole(ctx, adminRoles),
+		requireRestorable: requireCompanyOf("billingAddresses", "fakturaadressen"),
+	},
 	company: {
 		requireRightToUndo: (ctx) => requireRole(ctx, adminRoles),
 		requireRestorable: requireOneMainSponsor,
@@ -80,7 +86,7 @@ export const DELETION_RULES: Record<DeletionKind, KindRules> = {
 	companyApplication: companyApplicationRules,
 	companyContact: {
 		requireRightToUndo: (ctx) => requireRole(ctx, adminRoles),
-		requireRestorable: requireContactCompany,
+		requireRestorable: requireCompanyOf("companyContacts", "kontaktpersonen"),
 	},
 	draftEvent: draftEventRules,
 	internalGroup: internalGroupRules,

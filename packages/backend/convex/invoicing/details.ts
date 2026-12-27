@@ -1,11 +1,10 @@
 import { DEFAULT_VAT_RATE } from "@workspace/shared/products";
-import { invoiceBilling } from "@workspace/shared/semester/billing";
 import { osloToday } from "@workspace/shared/time";
 import type { Doc, Id } from "../_generated/dataModel";
+import { resolveBilling } from "../companies/billingAddresses";
 import { sponsorStatus } from "../companies/sponsorship";
 import type { QueryCtx } from "../functions";
 import { findProduct } from "../products/helpers";
-import { findCompanyProfile } from "../semesterPlanning/applications/helper";
 import type { InvoiceDetails } from "./schema";
 
 export type InvoiceResolution =
@@ -91,8 +90,7 @@ async function resolveEventInvoice(
 	if (!product || unitPrice === undefined) {
 		return { kind: "fail", error: "Arrangementet mangler et produkt med pris." };
 	}
-	const company = await findCompanyProfile(ctx, application);
-	const billing = invoiceBilling(application.billing, company?.billing);
+	const billing = await resolveBilling(ctx, application.billing);
 	return {
 		kind: "ready",
 		serviceAt: event.eventStart,
@@ -100,12 +98,12 @@ async function resolveEventInvoice(
 			customer: {
 				name: application.registry.name,
 				organizationNumber: application.orgNumber,
-				email: billing?.email,
-				billingDetails: billing?.address,
+				email: billing.email,
+				billingDetails: billing.address,
 				ehfInvoice: application.billing.ehfInvoice,
 			},
 			invoiceText: `${event.title}, ${osloToday(event.eventStart)}`,
-			yourReference: billing?.reference || undefined,
+			yourReference: billing.reference,
 			line: {
 				description: event.product?.name ?? product.name,
 				unitPrice,

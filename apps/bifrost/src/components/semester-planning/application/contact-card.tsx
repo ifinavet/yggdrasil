@@ -1,6 +1,5 @@
 "use client";
 
-import { invoiceBilling } from "@workspace/shared/semester/billing";
 import type { ReactNode } from "react";
 import { EditBilling, EditContact } from "./edit-details";
 import type { Application, ApplicationDetails } from "./model";
@@ -32,12 +31,11 @@ export function ContactCard({ application }: Readonly<{ application: Application
 
 export function BillingCard({
 	application,
-	companyBilling,
+	billing,
 }: Readonly<{
 	application: Application;
-	companyBilling: ApplicationDetails["companyBilling"];
+	billing: ApplicationDetails["billing"];
 }>) {
-	const billing = invoiceBilling(application.billing, companyBilling) ?? {};
 	const items: [string, ReactNode][] = [];
 	if (billing.email) {
 		items.push([

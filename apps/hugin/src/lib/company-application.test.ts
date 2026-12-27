@@ -35,6 +35,7 @@ function completeDraft(overrides: Partial<ApplicationDraft> = {}): ApplicationDr
 		foodPurchasedBy: "company",
 		wantsToUseEscape: "unsure",
 		billing: {
+			addressId: "",
 			address: " Storgata 1, 0155 Oslo ",
 			email: " faktura@fjordkode.no ",
 			reference: " PO-2027-014 ",
@@ -126,6 +127,7 @@ describe("company application draft", () => {
 
 describe("company application billing", () => {
 	const billing = {
+		addressId: "",
 		address: "Storgata 1, 0155 Oslo",
 		email: "faktura@fjordkode.no",
 		reference: "PO-2027-014",
@@ -141,19 +143,19 @@ describe("company application billing", () => {
 		expect(draftErrors(draft).billing).toBe(message);
 	});
 
-	it("uses the billing on file unless the company updates it", () => {
-		const company = { orgNumber: "924773189", name: "Fjordkode AS", hasBilling: true };
-		const onFile = completeDraft({ company });
-		expect(draftErrors({ ...onFile, billing: emptyDraft().billing })).toEqual({});
-		expect(applicationSubmissionSchema.parse(onFile).billing).toEqual({ ehfInvoice: true });
-
-		const updated = { ...onFile, changeBilling: true };
-		expect(applicationSubmissionSchema.parse(updated).billing).toMatchObject({
-			email: "faktura@fjordkode.no",
+	it("sends the chosen address instead of the typed one", () => {
+		const draft = completeDraft({ billing: { ...billing, addressId: "saved" } });
+		expect(draftErrors(draft)).toEqual({});
+		expect(applicationSubmissionSchema.parse(draft).billing).toEqual({
+			addressId: "saved",
+			reference: "PO-2027-014",
+			ehfInvoice: false,
 		});
-		expect(draftErrors({ ...updated, billing: emptyDraft().billing }).billing).toBe(
-			"Skriv fakturaadressen.",
-		);
+	});
+
+	it("needs a reference with a chosen address", () => {
+		const draft = completeDraft({ billing: { ...emptyDraft().billing, addressId: "saved" } });
+		expect(draftErrors(draft).billing).toBe("Skriv en referanseperson.");
 	});
 
 	it("keeps EHF off for a stored draft saved before the checkbox existed", () => {

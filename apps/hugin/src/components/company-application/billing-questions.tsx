@@ -1,8 +1,12 @@
 import { useStore } from "@tanstack/react-form";
+import { api } from "@workspace/backend/convex/api";
+import type { Id } from "@workspace/backend/convex/dataModel";
 import { MIDGARD_URL } from "@workspace/shared/constants";
+import { useQuery } from "convex/react";
+import { BillingAddressPicker } from "@/components/billing-address-picker";
 import { CheckboxLine, linkClass } from "@/components/form-controls";
 import { fieldErrorText, questionIds } from "@/components/input-cards/question-block";
-import { needsBilling, questionNumber, TEXT_LIMITS } from "@/lib/company-application";
+import { questionNumber, TEXT_LIMITS } from "@/lib/company-application";
 import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-questions";
 import {
 	ApplicationQuestion,
@@ -18,8 +22,11 @@ export function BillingQuestions({
 	form,
 	termsUrl,
 }: Readonly<{ form: ApplicationFormApi; termsUrl?: string }>) {
-	const hasBilling = useStore(form.store, ({ values }) => values.company?.hasBilling === true);
-	const showFields = useStore(form.store, ({ values }) => needsBilling(values));
+	const companyId = useStore(form.store, ({ values }) => values.company?.companyId);
+	const saved = useQuery(
+		api.companies.billingAddresses.listMasked,
+		companyId ? { companyId: companyId as Id<"companies"> } : "skip",
+	);
 	return (
 		<>
 			<FormSection>{COPY.sections.billing}</FormSection>
@@ -32,22 +39,12 @@ export function BillingQuestions({
 					return (
 						<ApplicationQuestion name="billing" label={COPY.billing.label} error={error}>
 							<div className="grid gap-3">
-								{hasBilling && (
-									<form.Field name="changeBilling">
-										{(change) => (
-											<CheckboxLine
-												id="billing-change"
-												checked={change.state.value}
-												onChange={change.handleChange}
-											>
-												<label htmlFor="billing-change" className="cursor-pointer">
-													{COPY.billing.change}
-												</label>
-											</CheckboxLine>
-										)}
-									</form.Field>
-								)}
-								{showFields && (
+								<BillingAddressPicker
+									saved={saved}
+									value={billing.addressId}
+									onChange={(addressId) => field.handleChange({ ...billing, addressId })}
+								/>
+								{!billing.addressId && (
 									<>
 										<FieldLabel htmlFor="billing-address" label={COPY.billing.address}>
 											<LongTextAnswer
@@ -73,17 +70,17 @@ export function BillingQuestions({
 												{...aria}
 											/>
 										</FieldLabel>
-										<FieldLabel htmlFor="billing-reference" label={COPY.billing.reference}>
-											<TextAnswer
-												id="billing-reference"
-												value={billing.reference}
-												onValueChange={(reference) => field.handleChange({ ...billing, reference })}
-												invalid={Boolean(error)}
-												{...aria}
-											/>
-										</FieldLabel>
 									</>
 								)}
+								<FieldLabel htmlFor="billing-reference" label={COPY.billing.reference}>
+									<TextAnswer
+										id="billing-reference"
+										value={billing.reference}
+										onValueChange={(reference) => field.handleChange({ ...billing, reference })}
+										invalid={Boolean(error)}
+										{...aria}
+									/>
+								</FieldLabel>
 								<CheckboxLine
 									id="billing-ehf"
 									checked={billing.ehfInvoice}

@@ -73,6 +73,7 @@ export const contactCopy = {
 export const billingCopy = {
 	legend: "Faktura",
 	address: "Fakturaadresse",
+	newAddress: "Ny fakturaadresse",
 	email: "Fakturaepost",
 	reference: "Referanse",
 	change: "Oppdater fakturainformasjonen",

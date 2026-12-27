@@ -345,13 +345,30 @@ describe("submit", () => {
 		});
 	});
 
-	it("accepts missing billing from a company with billing on file", async () => {
+	it("links a saved billing address and hides its email in the receipt", async () => {
 		const { t, companyId } = await setup();
-		const billing = { address: "Storgata 1", email: "faktura@fjordkode.no", reference: "Kari" };
-		await t.run((ctx) => ctx.db.patch(companyId, { orgNumber: Number(VALID_ORG_NUMBER), billing }));
 		await withOpenSemester(t);
-		await submitWith(t, { form: validForm({ billing: { ehfInvoice: true } }) });
-		expect((await applications(t))[0]?.billing).toEqual({ ehfInvoice: true });
+		const address = "Storgata 1, 0155 Oslo";
+		const addressId = await t.run((ctx) =>
+			ctx.db.insert("billingAddresses", { companyId, address, email: "faktura@fjordkode.no" }),
+		);
+		const form = validForm({
+			billing: { addressId, address: "Annen 1", email: "annen@example.test", reference: "Kari" },
+		});
+		expect(await refusalMessageFrom(submitWith(t, { form }))).toBe(
+			"Fakturaadressen finnes ikke lenger. Velg en annen.",
+		);
+
+		await t.run((ctx) => ctx.db.patch(companyId, { orgNumber: Number(VALID_ORG_NUMBER) }));
+		const { token = "" } = await submitWith(t, { form });
+		expect((await applications(t))[0]?.billing).toEqual({
+			addressId,
+			reference: "Kari",
+			ehfInvoice: false,
+		});
+		expect(await t.query(confirmation.link, { token })).toMatchObject({
+			receipt: { billing: { address, email: "f•••@fjordkode.no", reference: "Kari" } },
+		});
 	});
 
 	it("refuses missing billing", async () => {

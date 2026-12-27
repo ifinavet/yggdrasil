@@ -91,6 +91,7 @@ export const applicationContact = v.object({
 });
 
 export const applicationBilling = v.object({
+	addressId: v.optional(v.id("billingAddresses")),
 	address: v.optional(v.string()),
 	reference: v.optional(v.string()),
 	email: v.optional(v.string()),

@@ -54,8 +54,8 @@ describe("company list queries", () => {
 
 		expect(options).toEqual(
 			[
-				{ _id: companyId, name: before.name, orgNumber: before.orgNumber, hasBilling: false },
-				{ _id: orphanId, name: "Uten logo", orgNumber: 987654321, hasBilling: false },
+				{ _id: companyId, name: before.name, orgNumber: before.orgNumber },
+				{ _id: orphanId, name: "Uten logo", orgNumber: 987654321 },
 			].sort((a, b) => a.name.localeCompare(b.name, "nb")),
 		);
 	});

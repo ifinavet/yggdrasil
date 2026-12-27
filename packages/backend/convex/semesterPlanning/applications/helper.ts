@@ -1,9 +1,10 @@
-import { invoiceBilling, isCompleteBilling } from "@workspace/shared/semester/billing";
+import type { ApplicationForm } from "@workspace/shared/semester/application";
 import { MAX_HELPERS } from "@workspace/shared/semester/limits";
 import { toCompanyProfileOrgNumber } from "@workspace/shared/semester/org-number";
 import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { internalRoles, userHasRole } from "../../auth/accessRights";
+import { requireBillingAddress } from "../../companies/billingAddresses";
 import { companyByOrgNumber } from "../../companies/helper";
 import type { MutationCtx, QueryCtx } from "../../functions";
 import { fullName } from "../../users/names";
@@ -198,23 +199,21 @@ export async function findCompanyProfile(
 		: await companyByOrgNumber(ctx, toCompanyProfileOrgNumber(orgNumber));
 }
 
-export function requireBilling(
-	billing: Doc<"companyApplications">["billing"],
-	company: Doc<"companies"> | null,
-): void {
-	if (!invoiceBilling(billing, company?.billing)) {
-		throw new ConvexError("Fyll inn fakturainformasjon.");
-	}
-}
-
-export async function saveCompanyBilling(
-	ctx: MutationCtx,
-	company: Doc<"companies">,
-	billing: Doc<"companyApplications">["billing"],
-): Promise<void> {
-	if (!isCompleteBilling(billing)) return;
-	const { address, email, reference } = billing;
-	await ctx.db.patch(company._id, { billing: { address, email, reference } });
+export async function parseBilling(
+	ctx: QueryCtx,
+	companyId: Id<"companies"> | undefined,
+	billing: ApplicationForm["billing"],
+	linked?: Id<"billingAddresses">,
+): Promise<Doc<"companyApplications">["billing"]> {
+	const { addressId, ...typed } = billing;
+	if (!addressId) return typed;
+	const { reference, ehfInvoice } = typed;
+	return {
+		reference,
+		ehfInvoice,
+		addressId:
+			addressId === linked ? linked : await requireBillingAddress(ctx, companyId, addressId),
+	};
 }
 
 export async function requireValidHelpers(

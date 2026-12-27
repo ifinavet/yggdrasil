@@ -1,7 +1,12 @@
-import { MISSING_PRODUCT, studentCapIssue } from "@workspace/shared/semester/application";
+import {
+	type ApplicationForm,
+	MISSING_PRODUCT,
+	studentCapIssue,
+} from "@workspace/shared/semester/application";
 import { MAX_INTERNAL_NOTES_LENGTH } from "@workspace/shared/semester/limits";
 import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
+import { linkBilling } from "../../companies/billingAddresses";
 import { upsertContact } from "../../companies/contacts";
 import { type DeletionReceipt, deletionReceipt, softDelete } from "../../deletions/softDelete";
 import { type MutationCtx, mutation } from "../../functions";
@@ -26,12 +31,7 @@ import { isActiveApplicationStatus } from "../rules";
 import { applicationForm, rejectionReason } from "../schema";
 import { requireSemester } from "../semesters/helper";
 import { parseApplicationForm } from "./confirmation";
-import {
-	findCompanyProfile,
-	requireApplication,
-	requireBilling,
-	saveCompanyBilling,
-} from "./helper";
+import { findCompanyProfile, parseBilling, requireApplication } from "./helper";
 
 function refuseIfApplicationInactive(application: Doc<"companyApplications">): void {
 	if (!isActiveApplicationStatus(application.status)) {
@@ -255,6 +255,17 @@ export const createEvent = mutation({
 
 const { fields } = applicationForm;
 
+async function editedBilling(
+	ctx: MutationCtx,
+	application: Doc<"companyApplications">,
+	input: ApplicationForm["billing"],
+	hostId?: Id<"companies">,
+) {
+	const companyId = hostId ?? (await findCompanyProfile(ctx, application))?._id;
+	const billing = await parseBilling(ctx, companyId, input, application.billing.addressId);
+	return hostId ? await linkBilling(ctx, hostId, billing) : billing;
+}
+
 export const updateDetails = mutation({
 	args: {
 		applicationId: v.id("companyApplications"),
@@ -293,8 +304,10 @@ export const updateDetails = mutation({
 		});
 		const capIssue = studentCapIssue(product, form.maxStudents);
 		if (capIssue) throw new ConvexError(capIssue);
-		const company = details.billing ? await findCompanyProfile(ctx, application) : null;
-		if (details.billing) requireBilling(form.billing, company);
+		const event = application.eventId ? await ctx.db.get(application.eventId) : null;
+		const billing = details.billing
+			? await editedBilling(ctx, application, form.billing, event?.hostingCompany)
+			: application.billing;
 		await ctx.db.patch(applicationId, {
 			contact: form.contact,
 			productId: product._id,
@@ -305,15 +318,13 @@ export const updateDetails = mutation({
 			wantsToUseEscape: form.wantsToUseEscape,
 			foodAndDrinks: form.foodAndDrinks,
 			foodPurchasedBy: form.foodPurchasedBy,
-			billing: form.billing,
+			billing,
 			targetDegrees: form.targetDegrees,
 			targetStudyPrograms: form.targetStudyPrograms,
 			additionalInfo: form.additionalInfo,
 		});
-		const event = application.eventId ? await ctx.db.get(application.eventId) : null;
 		if (event) {
 			await ctx.db.patch(event._id, await eventProductFields(ctx, product._id, event));
-			if (company) await saveCompanyBilling(ctx, company, form.billing);
 			if (details.contact) await upsertContact(ctx, event.hostingCompany, form.contact);
 		}
 		await logApplicationActivity(ctx, applicationId, "details_changed", actor);

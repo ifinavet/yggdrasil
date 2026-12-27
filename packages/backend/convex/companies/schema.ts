@@ -50,6 +50,13 @@ export const companiesSchema = {
 		...softDeleteFields,
 	}).index("by_companyId", ["companyId"]),
 
+	billingAddresses: defineTable({
+		companyId: v.id("companies"),
+		address: v.string(),
+		email: v.string(),
+		...softDeleteFields,
+	}).index("by_companyId", ["companyId"]),
+
 	companyLogos: defineTable({
 		name: v.string(),
 		image: v.id("_storage"),

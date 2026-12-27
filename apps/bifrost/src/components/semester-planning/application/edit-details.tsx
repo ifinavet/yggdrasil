@@ -6,7 +6,6 @@ import type { Id } from "@workspace/backend/convex/dataModel";
 import { DEGREE_TYPES, STUDY_PROGRAMS } from "@workspace/shared/constants";
 import { productOfRow } from "@workspace/shared/products";
 import { applicationFormSchema } from "@workspace/shared/semester/application";
-import type { CompanyBilling } from "@workspace/shared/semester/billing";
 import {
 	APPLICATION_VENUES,
 	ESCAPE_ANSWERS,
@@ -42,7 +41,7 @@ import { Pencil } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { useEventProducts } from "@/components/products/product-name";
-import type { Application } from "./model";
+import type { Application, ApplicationDetails } from "./model";
 
 type Details = FunctionArgs<
 	typeof api.semesterPlanning.applications.mutations.updateDetails
@@ -431,7 +430,7 @@ export function EditContact({ application }: Readonly<{ application: Application
 export function EditBilling({
 	application,
 	billing,
-}: Readonly<{ application: Application; billing: Partial<CompanyBilling> }>) {
+}: Readonly<{ application: Application; billing: ApplicationDetails["billing"] }>) {
 	const defaultValues = {
 		email: billing.email ?? "",
 		address: billing.address ?? "",
@@ -441,19 +440,15 @@ export function EditBilling({
 	const form = useForm({ defaultValues });
 	const toDetails = (): Details => {
 		const { email, address, reference, ehfInvoice } = form.state.values;
-		const changed =
-			email !== defaultValues.email ||
-			address !== defaultValues.address ||
-			reference !== defaultValues.reference;
+		const kept = email === defaultValues.email && address === defaultValues.address;
 		return {
-			billing: changed
-				? {
-						email: email.trim() || undefined,
-						address: address.trim() || undefined,
-						reference: reference.trim() || undefined,
-						ehfInvoice,
-					}
-				: { ...application.billing, ehfInvoice },
+			billing: {
+				...(kept
+					? application.billing
+					: { email: email.trim() || undefined, address: address.trim() || undefined }),
+				reference: reference.trim() || undefined,
+				ehfInvoice,
+			},
 		};
 	};
 

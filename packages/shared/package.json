@@ -18,6 +18,7 @@
 	},
 	"exports": {
 		"./admissions": "./admissions/index.ts",
+		"./companies/billing-address": "./companies/billing-address.ts",
 		"./companies/contact": "./companies/contact.ts",
 		"./constants": "./constants/index.ts",
 		"./constants/contact": "./constants/contact.ts",
@@ -41,7 +42,6 @@
 		"./semester/interest": "./semester/interest.ts",
 		"./semester/application": "./semester/application.ts",
 		"./semester/labels": "./semester/labels.ts",
-		"./semester/billing": "./semester/billing.ts",
 		"./semester/confirm-email": "./semester/confirm-email.ts",
 		"./semester/team": "./semester/team.ts",
 		"./iam": "./iam/index.ts",

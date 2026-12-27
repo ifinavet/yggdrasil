@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import CompanyForm from "@/components/companies/companies-form/company-form";
 import { notifyCompanyMutation } from "@/components/companies/companies-form/company-mutation-feedback";
 import type { CompanyFormValues } from "@/constants/schemas/companies-form-schema";
+import { CompanyBilling } from "./company-billing";
 import { CompanyContacts } from "./company-contacts";
 import { CompanyHistory } from "./company-history";
 
@@ -66,6 +67,7 @@ export default function EditCompanyForm({
 				onSecondarySubmitAction={handleDelete}
 			/>
 			<CompanyContacts companyId={company_id} />
+			<CompanyBilling companyId={company_id} />
 			<CompanyHistory companyId={company_id} />
 		</>
 	);
