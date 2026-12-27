@@ -53,6 +53,7 @@ describe("contact.save", () => {
 		["privateEmail", " Per@Privat.Example ", "per@privat.example"],
 		["cardNumber", " UBO 0000013 ", "UBO 0000013"],
 		["cardNumber", "000000.01.0000013", "000000010000013"],
+		["cardNumber", ". UBO 0000013 .", "UBO 0000013"],
 	] as const)("stores %s %j as %j", async (field, value, expected) => {
 		await save(member, field, value);
 		expect(await saved()).toEqual({ [field]: expected });
@@ -69,6 +70,7 @@ describe("contact.save", () => {
 		["privateEmail", "per@"],
 		["cardNumber", "12"],
 		["cardNumber", "1.2.3."],
+		["cardNumber", ".    ."],
 		["cardNumber", "<script>"],
 	] as const)("refuses %s %j", async (field, value) => {
 		await expect(save(member, field, value)).rejects.toThrow();
