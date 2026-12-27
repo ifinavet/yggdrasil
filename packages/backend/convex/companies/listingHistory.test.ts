@@ -14,6 +14,7 @@ async function setupHistory() {
 		teaser: "Bli med",
 		description: "Jobb hos oss",
 		applicationUrl: "https://example.test/apply",
+		contactIds: [],
 		published: true,
 		company: companyId,
 		deadline: 1,
@@ -49,8 +50,8 @@ async function orderFixture(
 }
 
 function orderItem(listing: Awaited<ReturnType<typeof setupHistory>>["listing"]) {
-	const { published: _published, company: _company, deadline: _deadline, ...fields } = listing;
-	return { ...fields, deadline: "2020-01-01" };
+	const { teaser, title, type, description, applicationUrl } = listing;
+	return { teaser, title, type, description, applicationUrl, deadline: "2020-01-01" };
 }
 
 describe("company listing history", () => {

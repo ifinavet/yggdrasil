@@ -5,6 +5,8 @@ import { currentUserHasRole, internalRoles } from "../auth/accessRights";
 import { type QueryCtx, query } from "../functions";
 import { listingContacts } from "./contacts";
 
+type VisibleListing = Omit<Doc<"jobListings">, "contactIds">;
+
 export const getAll = query({
 	args: {
 		n: v.optional(v.number()),
@@ -17,7 +19,7 @@ export const getAll = query({
 			: publishedListingsByDeadline(ctx, type);
 
 		const listings = n ? await listingsQuery.take(n) : await listingsQuery.collect();
-		const visibleListings: Doc<"jobListings">[] = maySeeUnpublished
+		const visibleListings: VisibleListing[] = maySeeUnpublished
 			? listings
 			: listings.map(publicJobListing);
 
@@ -173,7 +175,7 @@ export const getById = query({
 		if (!isPublic && !mayViewInternalFields) {
 			throw new ConvexError("Stillingsannonsen ble ikke funnet.");
 		}
-		const visibleListing: Doc<"jobListings"> = mayViewInternalFields
+		const visibleListing: VisibleListing = mayViewInternalFields
 			? listing
 			: publicJobListing(listing);
 
