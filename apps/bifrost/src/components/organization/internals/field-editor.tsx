@@ -13,7 +13,7 @@ import {
 	SelectValue,
 } from "@workspace/ui/components/select";
 import { Check, X } from "lucide-react";
-import { type ComponentProps, useEffect, useId, useRef } from "react";
+import { type ComponentProps, type KeyboardEvent, useEffect, useId, useRef } from "react";
 import { toast } from "sonner";
 
 export type FieldEditorProps = Readonly<{
@@ -44,6 +44,10 @@ export function FieldEditor({
 		formRef.current?.querySelector<HTMLElement>("input, [role=combobox]")?.focus();
 	}, []);
 
+	const closeOnEscape = (event: KeyboardEvent) => {
+		if (event.key === "Escape") onClose();
+	};
+
 	const form = useForm({
 		defaultValues: { value: initialValue },
 		onSubmit: async ({ value: { value } }) => {
@@ -70,9 +74,6 @@ export function FieldEditor({
 				event.stopPropagation();
 				form.handleSubmit();
 			}}
-			onKeyDown={(event) => {
-				if (event.key === "Escape") onClose();
-			}}
 		>
 			<form.Field name="value" validators={{ onSubmit: ({ value }) => validate?.(value) }}>
 				{(field) => {
@@ -81,7 +82,11 @@ export function FieldEditor({
 						<Field data-invalid={isInvalid} className="min-w-0 flex-1 gap-1">
 							{choices ? (
 								<Select value={field.state.value} onValueChange={field.handleChange}>
-									<SelectTrigger aria-label={label} className="h-10 w-full capitalize">
+									<SelectTrigger
+										aria-label={label}
+										className="h-10 w-full capitalize"
+										onKeyDown={closeOnEscape}
+									>
 										<SelectValue placeholder="Velg" />
 									</SelectTrigger>
 									<SelectContent>
@@ -102,6 +107,7 @@ export function FieldEditor({
 									list={suggestions && suggestionsId}
 									value={field.state.value}
 									onBlur={field.handleBlur}
+									onKeyDown={closeOnEscape}
 									onChange={(event) => field.handleChange(event.target.value)}
 								/>
 							)}
@@ -123,13 +129,21 @@ export function FieldEditor({
 						type="submit"
 						size="icon-lg"
 						disabled={isSubmitting}
+						onKeyDown={closeOnEscape}
 						aria-label={`Lagre ${label.toLowerCase()}`}
 					>
 						<Check aria-hidden />
 					</Button>
 				)}
 			</form.Subscribe>
-			<Button type="button" size="icon-lg" variant="ghost" aria-label="Avbryt" onClick={onClose}>
+			<Button
+				type="button"
+				size="icon-lg"
+				variant="ghost"
+				aria-label="Avbryt"
+				onClick={onClose}
+				onKeyDown={closeOnEscape}
+			>
 				<X aria-hidden />
 			</Button>
 		</form>

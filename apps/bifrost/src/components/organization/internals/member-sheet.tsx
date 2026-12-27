@@ -80,7 +80,7 @@ function ContactRow({
 			value={value}
 			copy={value}
 			{...row}
-			editor={
+			renderEditor={
 				canEdit
 					? (close) => (
 							<FieldEditor
@@ -124,7 +124,7 @@ function PositionRow({
 			label={label}
 			value={value}
 			{...row}
-			editor={
+			renderEditor={
 				canEdit
 					? (close) => (
 							<FieldEditor
@@ -162,7 +162,7 @@ function ManagementRows({
 				<DetailRow
 					label="Gruppe"
 					value={member.group}
-					editor={(close) => (
+					renderEditor={(close) => (
 						<FieldEditor
 							label="Gruppe"
 							initialValue={member.group}
@@ -183,7 +183,7 @@ function ManagementRows({
 						value={member.role ?? "Ingen"}
 						icon={<LockKeyhole aria-hidden className="size-4 flex-none text-muted-foreground" />}
 						className="capitalize"
-						editor={
+						renderEditor={
 							isSuperAdmin
 								? (close) => (
 										<FieldEditor
@@ -289,7 +289,7 @@ function MemberDetails({
 				value={member.uioEmail}
 				copy={member.uioEmail}
 				href={`mailto:${member.uioEmail}`}
-				editor={
+				renderEditor={
 					isAdmin && !member.pending && !member.uioEmail
 						? (close) => <AddUioEmail internalId={member._id} onClose={close} />
 						: undefined

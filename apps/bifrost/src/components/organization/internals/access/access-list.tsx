@@ -301,7 +301,7 @@ export function AccessList({
 			{rows.length > 0 && (
 				<section className="grid gap-2">
 					<h3 id="access-followup" className="flex gap-2 text-sm font-medium">
-						Trenger oppfølging
+						<span>Trenger oppfølging</span>
 						<span className="font-normal text-muted-foreground tabular-nums">{rows.length}</span>
 					</h3>
 					<ul aria-labelledby="access-followup" className="divide-y rounded-lg border bg-card">

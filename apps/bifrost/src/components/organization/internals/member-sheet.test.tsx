@@ -292,6 +292,24 @@ describe("MemberSheet", () => {
 		expect(labels("Overfør vervet").length > 0).toBe(expected);
 	});
 
+	it.each([
+		["the field", 'input[aria-label="Telefon"]'],
+		["the save button", 'button[aria-label="Lagre telefon"]'],
+		["the cancel button", 'button[aria-label="Avbryt"]'],
+	])("closes only the editor on Escape in %s", async (_where, selector) => {
+		await open(ADMIN, { role: "internal" });
+		await click("Rediger telefon");
+		await act(async () => {
+			document
+				.querySelector(selector)
+				?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+		});
+
+		expect(document.querySelector('input[aria-label="Telefon"]')).toBeNull();
+		expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+		expect(mutate).not.toHaveBeenCalled();
+	});
+
 	it("keeps the editor open when saving fails", async () => {
 		mutate.mockRejectedValueOnce(new ConvexError("Fant ikke det interne medlemmet."));
 		await open(ADMIN, { role: "internal" });

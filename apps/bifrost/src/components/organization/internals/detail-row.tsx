@@ -24,7 +24,7 @@ export function DetailRow({
 	icon,
 	muted = false,
 	className,
-	editor,
+	renderEditor,
 }: Readonly<{
 	label: string;
 	value?: string;
@@ -33,10 +33,10 @@ export function DetailRow({
 	icon?: ReactNode;
 	muted?: boolean;
 	className?: string;
-	editor?: (close: () => void) => ReactNode;
+	renderEditor?: (close: () => void) => ReactNode;
 }>) {
 	const [editRequested, setEditRequested] = useState(false);
-	const editing = editRequested && editor !== undefined;
+	const editing = editRequested && renderEditor !== undefined;
 	const editButton = useRef<HTMLButtonElement>(null);
 	const wasEditing = useRef(false);
 
@@ -53,7 +53,7 @@ export function DetailRow({
 				<dt className="text-xs text-muted-foreground">{label}</dt>
 				<dd className="flex min-w-0 items-center gap-2">
 					{editing ? (
-						editor(() => setEditRequested(false))
+						renderEditor(() => setEditRequested(false))
 					) : (
 						<>
 							{icon}
@@ -89,7 +89,7 @@ export function DetailRow({
 					<Copy aria-hidden />
 				</ActionButton>
 			)}
-			{!editing && editor && (
+			{!editing && renderEditor && (
 				<ActionButton
 					ref={editButton}
 					hint="Rediger"
