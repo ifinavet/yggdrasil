@@ -6,6 +6,7 @@ import {
 	insertEvent,
 	insertSemester,
 	insertUser,
+	refusalMessageFrom,
 	setup,
 } from "../test/fixtures";
 import { api } from "./_generated/api";
@@ -45,7 +46,7 @@ describe("run", () => {
 		expect(semesters.filter((semester) => "firstDate" in semester)).toEqual([]);
 	});
 
-	it("clears the old group names and keeps the links", async () => {
+	it("clears the old group names, and stops on one without a link", async () => {
 		const { t, applicationId } = await admissionApplicationFixture();
 		const user = await insertUser(t, "super@example.test");
 		await grantRole(t, user._id, "super-admin");
@@ -72,7 +73,19 @@ describe("run", () => {
 				}),
 			] as const;
 		});
-		await asUser(t, user).mutation(run, {});
+		const client = asUser(t, user);
+		await t.run(async (ctx) => {
+			for (const id of ids) await ctx.db.patch(id, { group: "Ukjent", groupId: undefined });
+			await ctx.db.patch(applicationId, { reviewedGroup: "Gammel", reviewedGroupId: undefined });
+		});
+		expect(await refusalMessageFrom(client.mutation(run, {}))).toBe(
+			"3 uten gruppe: Ukjent, Ukjent, Gammel",
+		);
+		await t.run(async (ctx) => {
+			for (const id of ids) await ctx.db.patch(id, { groupId });
+			await ctx.db.patch(applicationId, { reviewedGroupId: groupId });
+		});
+		await client.mutation(run, {});
 		await t.finishAllScheduledFunctions(vi.runAllTimers, 1000);
 		const rows = await t.run((ctx) => Promise.all(ids.map((id) => ctx.db.get(id))));
 		for (const row of rows) {

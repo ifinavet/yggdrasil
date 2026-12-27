@@ -1,8 +1,8 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { requireRole, superAdminRoles } from "./auth/accessRights";
-import { hideDeletedFromWriter } from "./deletions/database";
-import { mutation } from "./functions";
+import { hideDeletedFromWriter, withDeleted } from "./deletions/database";
+import { mutation, type QueryCtx } from "./functions";
 import { migrations } from "./migrations";
 import { semesterForEvent } from "./semesterPlanning/semesters/helper";
 
@@ -35,11 +35,30 @@ export const dropOfferedGroups = migrations.define({
 	migrateOne: () => ({ reviewedGroup: undefined }),
 });
 
+async function unlinkedGroups(ctx: QueryCtx) {
+	const db = withDeleted(ctx);
+	const [members, accounts, offers] = await Promise.all([
+		db.query("internals").collect(),
+		db.query("memberAccounts").collect(),
+		db.query("admissionApplications").collect(),
+	]);
+	return [
+		...[...members, ...accounts].filter(({ groupId }) => !groupId).map(({ group }) => group),
+		...offers
+			.filter(({ reviewedGroupId }) => !reviewedGroupId)
+			.map(({ reviewedGroup }) => reviewedGroup),
+	].filter((name) => name?.trim());
+}
+
 export const run = mutation({
-	args: {},
+	args: { dropUnlinkedGroups: v.optional(v.boolean()) },
 	returns: v.null(),
-	handler: async (ctx) => {
+	handler: async (ctx, { dropUnlinkedGroups }) => {
 		await requireRole(ctx, superAdminRoles);
+		const unlinked = dropUnlinkedGroups ? [] : await unlinkedGroups(ctx);
+		if (unlinked.length > 0) {
+			throw new ConvexError(`${unlinked.length} uten gruppe: ${unlinked.join(", ")}`);
+		}
 		const { cleanup } = internal;
 		await migrations.runSerially(ctx, [
 			cleanup.linkEvents,
