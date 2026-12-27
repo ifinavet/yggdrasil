@@ -3,6 +3,7 @@
 import { useForm, useStore } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import { ACCESS_RIGHTS } from "@workspace/shared/constants";
+import { isBoardMember } from "@workspace/shared/organization/position";
 import { boardTermEnd } from "@workspace/shared/organization/term";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field";
@@ -23,7 +24,7 @@ import {
 } from "@/constants/schemas/boardmember-form-schema";
 import { EntryForm } from "../entry-form";
 import { GroupField } from "../internals/group-field";
-import { isBoardMember, type Member } from "../internals/members";
+import type { Member } from "../internals/members";
 import { TextField } from "../internals/text-field";
 
 const EMPTY: Omit<BoardMemberFormValues, "termEndsOn"> = {
@@ -43,7 +44,9 @@ export function AddBoardMember({
 	const roleId = useId();
 	const saveBoardMember = useMutation(api.users.organization.mutations.upsertBoardMember);
 	const active = members.filter((member) => !member.pending);
-	const boardUserIds = new Set<string>(active.filter(isBoardMember).map(({ userId }) => userId));
+	const boardUserIds = new Set<string>(
+		active.filter((member) => isBoardMember(member)).map(({ userId }) => userId),
+	);
 
 	const form = useForm({
 		defaultValues: { ...EMPTY, termEndsOn: boardTermEnd(Date.now()) },

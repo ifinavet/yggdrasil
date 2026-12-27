@@ -2,6 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
+import { isBoardMember } from "@workspace/shared/organization/position";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { SearchSelect } from "@workspace/ui/components/search-select";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
@@ -15,7 +16,7 @@ export function PlanAccessCard({ className }: Readonly<{ className?: string }>) 
 	const { run } = useAsyncAction((message) => toast.error(message));
 
 	if (!rights || !internals) return null;
-	const others = internals.filter((internal) => internal.group !== "Styret");
+	const others = internals.filter((internal) => !isBoardMember(internal));
 
 	return (
 		<Card className={className}>

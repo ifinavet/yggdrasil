@@ -1,4 +1,5 @@
 import { BOARD_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
+import { NO_POSITION } from "@workspace/shared/organization/position";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import {
@@ -51,7 +52,7 @@ export const getTheBoard = query({
 	handler: async (ctx) => {
 		const members = await ctx.db
 			.query("internals")
-			.filter((q) => q.neq(q.field("position"), "Intern"))
+			.filter((q) => q.neq(q.field("position"), NO_POSITION))
 			.collect();
 
 		const boardMembers = await Promise.all(
@@ -232,7 +233,7 @@ export const getPendingMembers = query({
 			accounts.map(async (account) => ({
 				_id: account._id,
 				pending: true as const,
-				position: "Intern",
+				position: NO_POSITION,
 				group: await groupName(ctx, account),
 				contact: (await onboardingContact(ctx, account)).contact ?? {},
 				fullName: `${account.firstName} ${account.lastName}`,
