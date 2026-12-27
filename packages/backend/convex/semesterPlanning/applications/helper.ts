@@ -5,6 +5,7 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import { internalRoles, userHasRole } from "../../auth/accessRights";
 import { companyByOrgNumber } from "../../companies/helper";
 import type { MutationCtx, QueryCtx } from "../../functions";
+import { fullName } from "../../users/names";
 import { applicationStatus } from "../schema";
 
 export async function requireApplication(
@@ -155,8 +156,6 @@ export async function loadNavetTeam(
 ): Promise<NavetTeam> {
 	return loadTeam(ctx, await applicationTeam(ctx, application));
 }
-
-export const fullName = (user: Doc<"users">) => `${user.firstName} ${user.lastName}`;
 
 export function toPlanRow(
 	application: Doc<"companyApplications">,

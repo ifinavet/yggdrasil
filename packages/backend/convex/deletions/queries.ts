@@ -1,7 +1,7 @@
 import { paginationOptsValidator } from "convex/server";
 import { adminRoles, requireRole } from "../auth/accessRights";
 import { query } from "../functions";
-import { fullName } from "../semesterPlanning/applications/helper";
+import { fullName } from "../users/names";
 import { deletedRows } from "./rules";
 
 export const deletedCompanies = query({
