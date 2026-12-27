@@ -17,10 +17,10 @@ import {
 import { isHttpUrl } from "@workspace/shared/utils";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
-import type { Doc, Id } from "../../_generated/dataModel";
+import type { Id } from "../../_generated/dataModel";
 import { purge } from "../../deletions/database";
 import { deletionReceipt, softDelete } from "../../deletions/softDelete";
-import { internalMutation, type MutationCtx, mutation } from "../../functions";
+import { internalMutation, mutation } from "../../functions";
 import { requireSemesterPlanner } from "../access";
 import { findActiveApplicationOnDate, requireEditorActor } from "../applicationLifecycle";
 import { listConfirmations } from "../applications/confirmation";
@@ -29,28 +29,16 @@ import { ensureDraftEvent, proposeNavetTeams } from "../events";
 import { isUnsettledApplicationStatus } from "../rules";
 import { applicationPeriodStatus, semesterTerm } from "../schema";
 import {
+	eventsInSemester,
 	findSemester,
+	insertDraftSemester,
 	listSemesterDates,
 	refuseIfSemesterClosed,
 	requireSemester,
-	settingsFromLatestSemester,
 } from "./helper";
 
 function requireIsoDate(value: string, label: string): void {
 	if (!isIsoDate(value)) throw new ConvexError(`${label} må være en gyldig dato (ÅÅÅÅ-MM-DD).`);
-}
-
-async function insertDraftSemester(
-	ctx: MutationCtx,
-	year: number,
-	term: Doc<"semesters">["term"],
-): Promise<Id<"semesters">> {
-	return ctx.db.insert("semesters", {
-		year,
-		term,
-		status: "draft",
-		...(await settingsFromLatestSemester(ctx)),
-	});
 }
 
 export const create = mutation({
@@ -66,7 +54,7 @@ export const create = mutation({
 			throw new ConvexError(`${semesterName(term, year)} finnes allerede.`);
 		}
 
-		return insertDraftSemester(ctx, year, term);
+		return insertDraftSemester(ctx, { year, term });
 	},
 });
 
@@ -329,6 +317,9 @@ export const deleteSemester = mutation({
 		if (application) {
 			throw new ConvexError("Semesteret har søknader og kan ikke slettes.");
 		}
+		if ((await eventsInSemester(ctx, semesterId)).length > 0) {
+			throw new ConvexError("Semesteret har arrangementer og kan ikke slettes.");
+		}
 
 		const pending = await takeAll(
 			ctx.db
@@ -339,18 +330,11 @@ export const deleteSemester = mutation({
 			pending.map((row) => listConfirmations(ctx.db, row._id)),
 		);
 
-		const [dates, planEvents] = await Promise.all([
-			takeAll(
-				ctx.db
-					.query("semesterDates")
-					.withIndex("by_semesterId_and_date", (q) => q.eq("semesterId", semesterId)),
-			),
-			takeAll(
-				ctx.db
-					.query("semesterPlanEvents")
-					.withIndex("by_semesterId", (q) => q.eq("semesterId", semesterId)),
-			),
-		]);
+		const dates = await takeAll(
+			ctx.db
+				.query("semesterDates")
+				.withIndex("by_semesterId_and_date", (q) => q.eq("semesterId", semesterId)),
+		);
 
 		return await softDelete(ctx, {
 			kind: "semester",
@@ -358,7 +342,6 @@ export const deleteSemester = mutation({
 			rows: {
 				semesters: [semester],
 				semesterDates: dates,
-				semesterPlanEvents: planEvents,
 				pendingCompanyApplications: pending,
 				companyApplicationConfirmations: confirmations.flat(),
 			},
@@ -379,7 +362,7 @@ export const rolloverSemesters = internalMutation({
 		const createdSemesterIds: Id<"semesters">[] = [];
 		for (const { year, term } of wanted) {
 			if (await findSemester(ctx, year, term)) continue;
-			createdSemesterIds.push(await insertDraftSemester(ctx, year, term));
+			createdSemesterIds.push(await insertDraftSemester(ctx, { year, term }));
 		}
 
 		const open = await ctx.db

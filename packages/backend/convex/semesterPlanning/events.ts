@@ -153,6 +153,7 @@ export async function ensureDraftEvent(
 			ageRestriction: PLACEHOLDER,
 			externalEvent: false,
 			hostingCompany: company._id,
+			semesterId: application.semesterId,
 			published: false,
 		},
 		[

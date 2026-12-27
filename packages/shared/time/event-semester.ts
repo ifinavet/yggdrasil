@@ -8,7 +8,7 @@ import {
 	OSLO_TIME_ZONE,
 	SPRING_SEMESTER_FIRST_DAY,
 } from "./constants";
-import { osloToday, type SemesterTerm } from "./semester";
+import { compareSemesters, osloToday, type SemesterRef, type SemesterTerm } from "./semester";
 
 export const EVENT_SEMESTERS = ["vår", "høst"] as const;
 export type EventSemester = (typeof EVENT_SEMESTERS)[number];
@@ -60,6 +60,15 @@ export function latestSemester(now: number): { semester: EventSemester; year: nu
 	return semester === "vår" && !isSemesterRunning(now)
 		? { semester: "høst", year: year - 1 }
 		: { semester, year };
+}
+
+export function hasSemesterEnded(semester: SemesterRef, now: number): boolean {
+	const current = getEventSemester(now);
+	const order = compareSemesters(semester, {
+		year: current.year,
+		term: TERM_BY_SEMESTER[current.semester],
+	});
+	return order < 0 || (order === 0 && osloToday(now).slice(5) > AUTUMN_SEMESTER_LAST_DAY);
 }
 
 export function eventSemesterRange(

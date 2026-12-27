@@ -4,6 +4,7 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalAction, internalMutation, type MutationCtx } from "../functions";
 import { logoSvg, requireLocal } from "../products/localSeed";
+import { semesterForEvent } from "../semesterPlanning/semesters/helper";
 
 const SCENARIOS = [
 	{
@@ -39,6 +40,7 @@ async function seedEvent(
 		teaser: "Lokale eksempeldata",
 		description: "Lokale eksempeldata for påmeldingsprognosen.",
 		eventStart,
+		semesterId: await semesterForEvent(ctx, eventStart),
 		registrationOpens: eventStart - 14 * DAY_MS,
 		participationLimit: 80,
 		location: "IFI",

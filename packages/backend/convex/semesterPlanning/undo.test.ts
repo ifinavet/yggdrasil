@@ -183,14 +183,10 @@ describe("undoing the removal of an event from the plan", () => {
 describe("undoing the deletion of a semester", () => {
 	async function deleted() {
 		const world = await plan();
-		const { t, companyId, semesterId, editor, editorUser } = world;
-		const eventId = await insertEvent(t, companyId, {
-			eventStart: osloDateTimeToEpoch(DAY, "16:15"),
-		});
+		const { t, semesterId, editor, editorUser } = world;
 		const studentId = await insertStudent(t, editorUser._id);
 		const productId = await getProductId(t, "regularEvent");
 		const pendingId = await t.run(async (ctx) => {
-			await ctx.db.insert("semesterPlanEvents", { semesterId, eventId, addedBy: editorUser._id });
 			await ctx.db.insert("semesterStudentSnapshots", {
 				semesterId,
 				studentId,
@@ -235,14 +231,13 @@ describe("undoing the deletion of a semester", () => {
 		const { deletionId } = await editor.mutation(semesters.mutations.deleteSemester, {
 			semesterId,
 		});
-		return { ...world, eventId, pendingId, deletionId };
+		return { ...world, pendingId, deletionId };
 	}
 
 	const liveRows = (t: TestBackend) =>
 		runLive(t, async (ctx) => [
 			(await ctx.db.query("semesters").collect()).length,
 			(await ctx.db.query("semesterDates").collect()).length,
-			(await ctx.db.query("semesterPlanEvents").collect()).length,
 			(await ctx.db.query("pendingCompanyApplications").collect()).length,
 			(await ctx.db.query("companyApplicationConfirmations").collect()).length,
 			(await ctx.db.query("semesterStudentSnapshots").collect()).length,
@@ -250,7 +245,7 @@ describe("undoing the deletion of a semester", () => {
 
 	it("brings back everything in it, and the student snapshot stays", async () => {
 		const { t, editor, member, deletionId } = await deleted();
-		expect(await liveRows(t)).toEqual([0, 0, 0, 0, 0, 1]);
+		expect(await liveRows(t)).toEqual([0, 0, 0, 0, 1]);
 		expect(await editor.query(semesters.queries.list, {})).toEqual([]);
 		expect(await refusalMessageFrom(member.mutation(undo, { deletionId }))).toContain(
 			"Unauthorized",
@@ -259,7 +254,7 @@ describe("undoing the deletion of a semester", () => {
 		await editor.mutation(undo, { deletionId });
 		await endUndoWindow(t);
 
-		expect(await liveRows(t)).toEqual([1, 1, 1, 1, 1, 1]);
+		expect(await liveRows(t)).toEqual([1, 1, 1, 1, 1]);
 	});
 
 	it("counts the students again when it comes back after the snapshot is cleared", async () => {
@@ -293,59 +288,38 @@ describe("undoing the deletion of a semester", () => {
 
 		await editor.mutation(undo, { deletionId });
 
-		expect(await liveRows(t)).toEqual([1, 1, 1, 0, 0, 1]);
+		expect(await liveRows(t)).toEqual([1, 1, 0, 0, 1]);
 	});
 
 	it("can be undone at the size that can be deleted, within the limits of a transaction", async () => {
-		const { t, companyId, semesterId, editor, editorUser } = await plan({
-			transactionLimits: true,
-		});
-		const eventId = await insertEvent(t, companyId);
+		const { t, semesterId, editor } = await plan({ transactionLimits: true });
 		const add = (count: number) =>
 			t.run(async (ctx) => {
 				for (let i = 0; i < count; i++) {
-					await ctx.db.insert("semesterPlanEvents", {
-						semesterId,
-						eventId,
-						addedBy: editorUser._id,
-					});
+					await ctx.db.insert("semesterDates", { semesterId, date: `2027-${i}` });
 				}
 			});
 		const remove = () => editor.mutation(semesters.mutations.deleteSemester, { semesterId });
 
-		await add(501);
+		await add(500);
 		expect(await refusalMessageFrom(remove())).toBe(
 			"Semesteret er for stort til å slettes herfra.",
 		);
 		await t.run(async (ctx) => {
-			const extra = await ctx.db.query("semesterPlanEvents").first();
+			const extra = await ctx.db.query("semesterDates").first();
 			if (extra) await ctx.db.delete(extra._id);
-			for (let i = 1; i < 500; i++) {
-				await ctx.db.insert("semesterDates", { semesterId, date: `2027-${i}` });
-			}
 		});
 		const { deletionId } = await remove();
 		await editor.mutation(undo, { deletionId });
 
-		expect((await liveRows(t)).slice(0, 3)).toEqual([1, 500, 500]);
+		expect((await liveRows(t)).slice(0, 2)).toEqual([1, 500]);
 	}, 20_000);
 
-	it("refuses when the term has a new semester, or its events are in another plan", async () => {
-		const { t, editor, eventId, editorUser, deletionId } = await deleted();
-		const newId = await editor.mutation(semesters.mutations.create, { year: 2027, term: "spring" });
+	it("refuses when the term has a new semester", async () => {
+		const { editor, deletionId } = await deleted();
+		await editor.mutation(semesters.mutations.create, { year: 2027, term: "spring" });
 		expect(await refusalMessageFrom(editor.mutation(undo, { deletionId }))).toBe(
 			"Det er opprettet et nytt semester for våren 2027 i mellomtiden.",
-		);
-		await t.run(async (ctx) => {
-			await ctx.db.patch(newId, { term: "autumn" });
-			await ctx.db.insert("semesterPlanEvents", {
-				semesterId: newId,
-				eventId,
-				addedBy: editorUser._id,
-			});
-		});
-		expect(await refusalMessageFrom(editor.mutation(undo, { deletionId }))).toBe(
-			"Et arrangement fra semesteret er lagt i en annen semesterplan i mellomtiden.",
 		);
 	});
 });
