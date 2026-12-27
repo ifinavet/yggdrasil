@@ -7,6 +7,7 @@ import {
 	contactSchemas,
 	formatPhone,
 } from "@workspace/shared/organization/contact";
+import { isBoardMember } from "@workspace/shared/organization/position";
 import { formatIsoDate } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
@@ -30,7 +31,6 @@ import {
 	BOARD_SECTION,
 	boardMemberFields,
 	CONTACT_LABELS,
-	isBoardMember,
 	type Member,
 } from "./members";
 import { PositionActions } from "./position-actions";

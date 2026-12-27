@@ -3,6 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import { CONTACT_FIELDS, formatPhone } from "@workspace/shared/organization/contact";
 import { MEMBER_FIELDS, type MemberField } from "@workspace/shared/organization/history";
+import { NO_POSITION } from "@workspace/shared/organization/position";
 import { DATE_PATTERNS, formatIsoDate, formatOsloDate } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { ActionButton } from "@workspace/ui/components/action-button";
@@ -13,7 +14,7 @@ import type { FunctionReturnType } from "convex/server";
 import { ChevronDown, History, Undo2 } from "lucide-react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
-import { MEMBER_LABELS, type Member, NO_POSITION } from "./members";
+import { MEMBER_LABELS, type Member } from "./members";
 
 type HistoryProps = Readonly<{ member: Member; canEditGroup: boolean }>;
 type Change = FunctionReturnType<typeof api.users.organization.contact.history>[number];

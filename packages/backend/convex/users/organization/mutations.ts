@@ -1,3 +1,4 @@
+import { isBoardMember, NO_POSITION } from "@workspace/shared/organization/position";
 import { boardTermEnd, termEndSchema } from "@workspace/shared/organization/term";
 import { osloToday } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
@@ -15,10 +16,9 @@ import {
 import { deletionReceipt, softDelete } from "../../deletions/softDelete";
 import { internalMutation, type MutationCtx, mutation } from "../../functions";
 import { parseOrThrow } from "../../lib/validators";
-import { requireBoardGroupAccess } from "../../semesterPlanning/access";
 import { internalForUser } from "./helper";
 import { updateMember } from "./history";
-import { chooseGroup, groupName } from "./membership";
+import { chooseGroup } from "./membership";
 
 const MAX_ENDED_TERMS = 200;
 const UNRANKED = Number.MAX_SAFE_INTEGER;
@@ -31,7 +31,7 @@ async function vacate(ctx: MutationCtx, member: Doc<"internals">, changedBy?: Id
 			groupId: undefined,
 			group: undefined,
 			positionEmail: "",
-			position: "Intern",
+			position: NO_POSITION,
 			rank: undefined,
 			termStartsOn: undefined,
 			termEndsOn: undefined,
@@ -77,8 +77,7 @@ export const upsertBoardMember = mutation({
 		const membership = await chooseGroup(ctx, group, currentBoardMember);
 		await assignAccessRole(ctx, userId, role, caller._id);
 
-		const keepsPosition =
-			currentBoardMember.userId === userId && currentBoardMember.position !== "Intern";
+		const keepsPosition = currentBoardMember.userId === userId && isBoardMember(currentBoardMember);
 		const start = keepsPosition ? currentBoardMember.termStartsOn : osloToday(Date.now());
 		const term =
 			termEndsOn === undefined && keepsPosition
@@ -174,7 +173,6 @@ export const updateInternal = mutation({
 		const caller = await requireRole(ctx, adminRoles);
 		const member = await ctx.db.get(id);
 		if (!member) throw new ConvexError(`Fant ikke det interne medlemmet med ID: ${id}.`);
-		await requireBoardGroupAccess(ctx, caller._id, [group, await groupName(ctx, member)]);
 
 		await updateMember(ctx, id, await chooseGroup(ctx, group, member), caller._id);
 	},
