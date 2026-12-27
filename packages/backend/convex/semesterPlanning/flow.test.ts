@@ -35,11 +35,6 @@ describe("the whole journey", () => {
 		const offers = api.semesterPlanning.offers.mutations;
 
 		const semesterId = await editor.mutation(semesters.create, { year: 2027, term: "spring" });
-		await editor.mutation(semesters.setRange, {
-			semesterId,
-			firstDate: "2027-02-01",
-			lastDate: "2027-02-28",
-		});
 		await editor.mutation(semesters.updateSettings, {
 			semesterId,
 			applicationDeadline: "2026-12-04",

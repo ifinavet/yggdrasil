@@ -118,12 +118,12 @@ describe("student snapshot", () => {
 
 	it("waits until the semester has started, and skips semesters that are not open", async () => {
 		const { t } = await setup();
-		const upcoming = await insertSemester(t, { status: "open", firstDate: "2027-01-19" });
+		const upcoming = await insertSemester(t, { status: "open" });
 		const draft = await insertSemester(t, { year: 2027, term: "autumn", status: "draft" });
 		const closed = await insertSemester(t, { year: 2026, term: "autumn", status: "closed" });
 		await studentWith(t, "a@ifinavet.no", { year: 2 });
 
-		const early = await snapshot(t, Date.parse("2027-01-18T10:00:00Z"));
+		const early = await snapshot(t, Date.parse("2027-01-14T22:30:00Z"));
 		expect(early.started).toEqual([]);
 
 		const started = await snapshot(t, SEMESTER_START);

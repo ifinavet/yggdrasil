@@ -87,6 +87,16 @@ describe("eventsForTagging", () => {
 			year: 2027,
 		});
 		expect(events).toEqual([expect.objectContaining({ mainSponsor: true })]);
+
+		await t.run((ctx) =>
+			ctx.db.patch(companyId, {
+				mainSponsor: true,
+				sponsorPeriods: [{ from: springEvent + 1 }],
+			}),
+		);
+		expect(
+			await admin.query(api.products.tagging.eventsForTagging, { semester: "vår", year: 2027 }),
+		).toEqual([expect.objectContaining({ mainSponsor: false })]);
 	});
 });
 

@@ -167,6 +167,7 @@ export const semesterPlanningSchema = {
 		submissionId: v.optional(v.string()),
 		formVersion: v.number(),
 		orgNumber: v.string(),
+		companyId: v.optional(v.id("companies")),
 		registry: brregSnapshotAtSubmission,
 		contact: applicationContact,
 		productId: v.id("products"),
@@ -207,6 +208,7 @@ export const semesterPlanningSchema = {
 		.index("by_semesterId_and_assignedDate", ["semesterId", "assignedDate"])
 		.index("by_semesterId_and_orgNumber", ["semesterId", "orgNumber"])
 		.index("by_orgNumber", ["orgNumber"])
+		.index("by_companyId", ["companyId"])
 		.index("by_eventId", ["eventId"])
 		.index("by_submissionId", ["submissionId"]),
 

@@ -19,27 +19,16 @@ function doneMessage(from: Status, to: Status): string {
 		: "Semesteret tar ikke lenger imot søknader.";
 }
 
-const listFormat = new Intl.ListFormat("nb", { type: "conjunction" });
-
-function missingForOpen(semester: Doc<"semesters">): string[] {
-	return [
-		!semester.firstDate && "første dato",
-		!semester.lastDate && "siste dato",
-		!semester.applicationDeadline && "søknadsfrist",
-	].filter((item): item is string => typeof item === "string");
-}
-
-function statusHelp(semester: Doc<"semesters">, missing: string[]) {
+function statusHelp(semester: Doc<"semesters">) {
 	if (semester.status === "open") return "Skjemaet på Hugin tar imot søknader";
 	if (semester.status === "closed") return "Semesteret er over og låst";
-	if (missing.length > 0) return `Sett ${listFormat.format(missing)} først`;
+	if (!semester.applicationDeadline) return "Sett søknadsfrist først";
 	return "Ikke åpnet for søknader ennå";
 }
 
 export function StatusControl({ semester }: Readonly<{ semester: Doc<"semesters"> }>) {
 	const setStatus = useMutation(api.semesterPlanning.semesters.mutations.setStatus);
 	const [pending, setPending] = useState(false);
-	const missing = missingForOpen(semester);
 	const isOpen = semester.status === "open";
 
 	async function change(status: Status) {
@@ -63,7 +52,7 @@ export function StatusControl({ semester }: Readonly<{ semester: Doc<"semesters"
 				<p id="semester-status-label" className="text-sm font-medium">
 					Åpne for søknader
 				</p>
-				<p className="text-xs text-muted-foreground">{statusHelp(semester, missing)}</p>
+				<p className="text-xs text-muted-foreground">{statusHelp(semester)}</p>
 			</div>
 			{semester.status === "closed" ? (
 				<Button
@@ -79,7 +68,7 @@ export function StatusControl({ semester }: Readonly<{ semester: Doc<"semesters"
 				<Switch
 					checked={isOpen}
 					aria-labelledby="semester-status-label"
-					disabled={pending || (!isOpen && missing.length > 0)}
+					disabled={pending || (!isOpen && !semester.applicationDeadline)}
 					onCheckedChange={(open) => void change(open ? "open" : "draft")}
 				/>
 			)}

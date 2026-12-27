@@ -3,6 +3,7 @@ import { toCompanyProfileOrgNumber } from "@workspace/shared/semester/org-number
 import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { internalRoles, userHasRole } from "../../auth/accessRights";
+import { companyByOrgNumber } from "../../companies/helper";
 import type { MutationCtx, QueryCtx } from "../../functions";
 import { fullName } from "../../users/names";
 import { applicationStatus } from "../schema";
@@ -181,14 +182,11 @@ export function toPlanRow(
 
 export async function findCompanyProfile(
 	ctx: QueryCtx | MutationCtx,
-	application: Doc<"companyApplications">,
+	{ companyId, orgNumber }: Pick<Doc<"companyApplications">, "companyId" | "orgNumber">,
 ): Promise<Doc<"companies"> | null> {
-	return await ctx.db
-		.query("companies")
-		.withIndex("by_orgNumber", (q) =>
-			q.eq("orgNumber", toCompanyProfileOrgNumber(application.orgNumber)),
-		)
-		.first();
+	return companyId
+		? await ctx.db.get(companyId)
+		: await companyByOrgNumber(ctx, toCompanyProfileOrgNumber(orgNumber));
 }
 
 export async function requireValidHelpers(

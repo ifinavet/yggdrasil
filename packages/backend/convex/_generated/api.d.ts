@@ -9,6 +9,7 @@
  */
 
 import type * as admissions_access from "../admissions/access.js";
+import type * as admissions_backfill from "../admissions/backfill.js";
 import type * as admissions_board from "../admissions/board.js";
 import type * as admissions_counts from "../admissions/counts.js";
 import type * as admissions_delivery_actions from "../admissions/delivery/actions.js";
@@ -26,9 +27,12 @@ import type * as admissions_mutations from "../admissions/mutations.js";
 import type * as admissions_notices from "../admissions/notices.js";
 import type * as admissions_queries from "../admissions/queries.js";
 import type * as admissions_rules from "../admissions/rules.js";
+import type * as admissions_semester from "../admissions/semester.js";
 import type * as auth_accessRights from "../auth/accessRights.js";
 import type * as auth_currentUser from "../auth/currentUser.js";
 import type * as auth_local from "../auth/local.js";
+import type * as companies_applications from "../companies/applications.js";
+import type * as companies_backfill from "../companies/backfill.js";
 import type * as companies_helper from "../companies/helper.js";
 import type * as companies_history from "../companies/history.js";
 import type * as companies_mutations from "../companies/mutations.js";
@@ -233,6 +237,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   "admissions/access": typeof admissions_access;
+  "admissions/backfill": typeof admissions_backfill;
   "admissions/board": typeof admissions_board;
   "admissions/counts": typeof admissions_counts;
   "admissions/delivery/actions": typeof admissions_delivery_actions;
@@ -250,9 +255,12 @@ declare const fullApi: ApiFromModules<{
   "admissions/notices": typeof admissions_notices;
   "admissions/queries": typeof admissions_queries;
   "admissions/rules": typeof admissions_rules;
+  "admissions/semester": typeof admissions_semester;
   "auth/accessRights": typeof auth_accessRights;
   "auth/currentUser": typeof auth_currentUser;
   "auth/local": typeof auth_local;
+  "companies/applications": typeof companies_applications;
+  "companies/backfill": typeof companies_backfill;
   "companies/helper": typeof companies_helper;
   "companies/history": typeof companies_history;
   "companies/mutations": typeof companies_mutations;

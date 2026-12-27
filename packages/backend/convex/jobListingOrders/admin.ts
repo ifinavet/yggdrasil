@@ -8,7 +8,8 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalRoles, requireRole } from "../auth/accessRights";
-import { findCompanyLogoUrl } from "../companies/helper";
+import { linkApplications } from "../companies/applications";
+import { companyByOrgNumber, findCompanyLogoUrl } from "../companies/helper";
 import { companyBilling } from "../companies/schema";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
 import { scheduleInvoice } from "../invoicing/schedule";
@@ -257,16 +258,13 @@ async function companyForPublishing(ctx: MutationCtx, order: Doc<"jobListingOrde
 	const draft = order.newCompany;
 	if (!draft) throw new ConvexError("Bestillingen mangler bedrift.");
 	const orgNumber = Number(draft.orgNumber);
-	const registered = await ctx.db
-		.query("companies")
-		.withIndex("by_orgNumber", (q) => q.eq("orgNumber", orgNumber))
-		.first();
+	const registered = await companyByOrgNumber(ctx, orgNumber);
 	if (registered) return registered._id;
 	const logo = await ctx.db.insert("companyLogos", {
 		name: `${draft.displayName} logo`,
 		image: draft.logo,
 	});
-	return await ctx.db.insert("companies", {
+	const companyId = await ctx.db.insert("companies", {
 		orgNumber,
 		name: draft.displayName,
 		registryName: draft.registryName,
@@ -275,6 +273,8 @@ async function companyForPublishing(ctx: MutationCtx, order: Doc<"jobListingOrde
 		logo,
 		billing: order.billing,
 	});
+	await linkApplications(ctx, { _id: companyId, orgNumber });
+	return companyId;
 }
 
 export const approve = mutation({

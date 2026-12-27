@@ -2,7 +2,7 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { REGISTRATION_STATUS_LABELS, type RegistrationStatus } from "@workspace/shared/constants";
+import { ATTENDANCE_STATUS_LABELS, type RegistrationStatus } from "@workspace/shared/constants";
 import { humanReadableFullDateTime } from "@workspace/shared/time";
 import {
 	AlertDialog,
@@ -14,7 +14,6 @@ import {
 	AlertDialogTitle,
 	AlertDialogTrigger,
 } from "@workspace/ui/components/alert-dialog";
-import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import {
 	Select,
@@ -26,6 +25,7 @@ import {
 import { Trash } from "lucide-react";
 import Link from "next/link";
 import type { DataTableFeatures } from "@/components/common/tables/data-table";
+import { RegistrationStatusBadge } from "./registration-status-badge";
 
 export type Registration = {
 	registrationId: Id<"registrations">;
@@ -63,24 +63,7 @@ export const createColumns = (
 	{
 		accessorKey: "status",
 		header: "Status",
-		cell: ({ row }) => {
-			if (row.original.status === "pending") {
-				return (
-					<Badge variant="secondary" className="bg-status-offer text-status-offer-foreground">
-						{REGISTRATION_STATUS_LABELS.pending}
-					</Badge>
-				);
-			}
-			if (row.original.status === "waitlist") {
-				return (
-					<Badge variant="default" className="bg-status-waitlist text-status-waitlist-foreground">
-						{REGISTRATION_STATUS_LABELS[row.original.status]}
-					</Badge>
-				);
-			}
-
-			return <Badge variant="default">{REGISTRATION_STATUS_LABELS[row.original.status]}</Badge>;
-		},
+		cell: ({ row }) => <RegistrationStatusBadge status={row.original.status} />,
 	},
 	{
 		accessorKey: "note",
@@ -106,9 +89,11 @@ export const createColumns = (
 						<SelectValue placeholder="Registrer påmeldte" />
 					</SelectTrigger>
 					<SelectContent>
-						<SelectItem value="confirmed">Oppmøtt</SelectItem>
-						<SelectItem value="late">Møtt sent</SelectItem>
-						<SelectItem value="no_show">Ikke møtt</SelectItem>
+						{Object.entries(ATTENDANCE_STATUS_LABELS).map(([value, label]) => (
+							<SelectItem key={value} value={value}>
+								{label}
+							</SelectItem>
+						))}
 					</SelectContent>
 				</Select>
 			);

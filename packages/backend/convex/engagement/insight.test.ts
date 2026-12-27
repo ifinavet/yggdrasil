@@ -1041,6 +1041,20 @@ describe("insight sponsors and repeat reach", () => {
 		);
 		const { budget } = await admin.query(api.engagement.insight.revenue, { now: NOW });
 		expect(budget).toMatchObject({ offers: 1, offerLowOre: 0, offerHighOre: 0 });
+
+		await t.run(async (ctx) => {
+			const sponsor = await ctx.db
+				.query("companies")
+				.withIndex("by_orgNumber", (q) => q.eq("orgNumber", 1))
+				.unique();
+			if (!sponsor) throw new Error("missing sponsor");
+			await ctx.db.patch(sponsor._id, {
+				mainSponsor: false,
+				sponsorPeriods: [{ from: 0, until: NOW }],
+			});
+		});
+		const ended = await admin.query(api.engagement.insight.revenue, { now: NOW });
+		expect(ended.budget.offerLowOre).toBeGreaterThan(0);
 	});
 
 	it("counts a student once per company across its events", async () => {

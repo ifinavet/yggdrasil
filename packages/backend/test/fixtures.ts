@@ -390,8 +390,6 @@ export async function insertSemester(
 		ctx.db.insert("semesters", {
 			year: 2027,
 			term: "spring",
-			firstDate: "2027-01-19",
-			lastDate: "2027-05-13",
 			applicationDeadline: "2026-12-04",
 			status: "open",
 			...overrides,
