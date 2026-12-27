@@ -1,14 +1,24 @@
 import { CONTACT_FIELDS, contactSchemas } from "@workspace/shared/organization/contact";
+import type { MemberField } from "@workspace/shared/organization/history";
 import { ConvexError, v } from "convex/values";
-import type { Id } from "../../_generated/dataModel";
-import { adminRoles, internalRoles, requireRole } from "../../auth/accessRights";
+import type { Doc, Id } from "../../_generated/dataModel";
+import { adminRoles, internalRoles, requireRole, userHasRole } from "../../auth/accessRights";
 import { mutation, type QueryCtx, query } from "../../functions";
 import { literalUnion, parseOrThrow } from "../../lib/validators";
 import { onboardingContact } from "./former";
 import { internalForCaller } from "./helper";
+import { withChanges } from "./history";
 
-const MAX_CHANGES = 50;
+const ADMIN_FIELDS: readonly MemberField[] = ["termEndsOn", "role", "semesterPlanAccess"];
 const memberIds = v.union(v.id("internals"), v.id("memberAccounts"));
+
+async function joinedChange(ctx: QueryCtx, { userId, _creationTime }: Doc<"internals">) {
+	const account = await ctx.db
+		.query("memberAccounts")
+		.withIndex("by_userId", (q) => q.eq("userId", userId))
+		.first();
+	return { changedBy: account?.invitedBy, changedAt: _creationTime };
+}
 
 async function editableContact(ctx: QueryCtx, memberId: Id<"internals"> | Id<"memberAccounts">) {
 	const caller = await requireRole(ctx, internalRoles);
@@ -17,12 +27,18 @@ async function editableContact(ctx: QueryCtx, memberId: Id<"internals"> | Id<"me
 
 	const internalId = ctx.db.normalizeId("internals", memberId);
 	const internalMember = internalId && (await ctx.db.get(internalId));
-	if (internalMember) return { caller, member: internalMember };
+	if (internalMember) {
+		return { caller, member: internalMember, joined: await joinedChange(ctx, internalMember) };
+	}
 
 	const accountId = ctx.db.normalizeId("memberAccounts", memberId);
 	const account = accountId && (await ctx.db.get(accountId));
 	if (account?.stage !== "onboarding") throw new ConvexError("Fant ikke det interne medlemmet.");
-	return { caller, member: await onboardingContact(ctx, account) };
+	return {
+		caller,
+		member: await onboardingContact(ctx, account),
+		joined: { changedBy: account.invitedBy, changedAt: account._creationTime },
+	};
 }
 
 export const save = mutation({
@@ -30,16 +46,20 @@ export const save = mutation({
 	returns: v.null(),
 	handler: async (ctx, { memberId, field, value }) => {
 		const { caller, member } = await editableContact(ctx, memberId);
-		const { contact = {}, contactHistory = [] } = member;
+		const { contact = {}, contactHistory } = member;
 		const before = contact[field];
 		const after = value.trim()
 			? parseOrThrow(contactSchemas[field], value, "Ugyldig verdi.")
 			: undefined;
 		if (before !== after) {
-			const change = { field, before, changedBy: caller._id, changedAt: Date.now() };
 			await ctx.db.patch(memberId, {
 				contact: { ...contact, [field]: after },
-				contactHistory: [...contactHistory, change].slice(-MAX_CHANGES),
+				contactHistory: withChanges(
+					contactHistory,
+					{ [field]: before },
+					{ [field]: after },
+					caller._id,
+				),
 			});
 		}
 		return null;
@@ -49,25 +69,42 @@ export const save = mutation({
 export const history = query({
 	args: { memberId: memberIds },
 	handler: async (ctx, { memberId }) => {
-		const { member } = await editableContact(ctx, memberId);
+		const { caller, member, joined } = await editableContact(ctx, memberId);
 		const { contact = {}, contactHistory = [] } = member;
-		const editorIds = [...new Set(contactHistory.map(({ changedBy }) => changedBy))];
+		const recorded = contactHistory.some(({ field }) => field === "joined")
+			? contactHistory
+			: [
+					{ field: "joined" as const, before: undefined, after: "true", ...joined },
+					...contactHistory,
+				];
+		const isAdmin = await userHasRole(ctx, caller._id, adminRoles);
+		const editorIds = [
+			...new Set(recorded.flatMap(({ changedBy }) => (changedBy ? [changedBy] : []))),
+		];
 		const editors = new Map(
 			await Promise.all(editorIds.map(async (id) => [id, await ctx.db.get(id)] as const)),
 		);
 
-		const current = { ...contact };
-		return [...contactHistory].reverse().map(({ field, before, changedBy, changedAt }) => {
-			const editor = editors.get(changedBy);
-			const after = current[field];
-			current[field] = before;
-			return {
-				field,
-				before,
-				after,
-				changedBy: editor ? `${editor.firstName} ${editor.lastName}` : "Slettet bruker",
-				changedAt,
-			};
-		});
+		const editorName = (field: MemberField, id: Id<"users"> | undefined) => {
+			if (!id) return field === "joined" ? undefined : "Automatisk";
+			const editor = editors.get(id);
+			return editor ? `${editor.firstName} ${editor.lastName}` : "Slettet bruker";
+		};
+
+		const current: Partial<Record<MemberField, string>> = { ...contact };
+		return [...recorded]
+			.reverse()
+			.map(({ field, before, after = current[field], changedBy, changedAt }) => {
+				current[field] = before;
+				return {
+					field,
+					before: before || undefined,
+					after: after || undefined,
+					changedBy: editorName(field, changedBy),
+					changedAt,
+				};
+			})
+			.filter(({ field }) => isAdmin || !ADMIN_FIELDS.includes(field))
+			.sort((a, b) => b.changedAt - a.changedAt);
 	},
 });

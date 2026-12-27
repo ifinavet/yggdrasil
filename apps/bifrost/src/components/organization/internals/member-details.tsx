@@ -21,10 +21,10 @@ import { boardMemberSchema } from "@/constants/schemas/boardmember-form-schema";
 import { AddUioEmail } from "./add-uio-email";
 import { GoogleMark, SlackMark } from "./brand-marks";
 import { googleConnection, slackConnection } from "./connections";
-import { ContactHistory } from "./contact-history";
 import { DetailRow } from "./detail-row";
 import { FieldEditor, type FieldEditorProps } from "./field-editor";
 import { GroupEditor } from "./group-field";
+import { MemberHistory } from "./member-history";
 import {
 	type ActiveMember,
 	BOARD_SECTION,
@@ -342,7 +342,12 @@ export function MemberDetails({
 		<>
 			<DetailList member={member} viewer={viewer} />
 			<div className="flex flex-wrap items-start justify-between gap-2 px-4 pb-4">
-				{canEditContact(member, viewer.isAdmin) && <ContactHistory memberId={member._id} />}
+				{canEditContact(member, viewer.isAdmin) && (
+					<MemberHistory
+						member={member}
+						canEditGroup={isBoardMember(member) ? viewer.isSuperAdmin : viewer.isAdmin}
+					/>
+				)}
 				{viewer.isSuperAdmin && !member.pending && isBoardMember(member) && (
 					<PositionActions member={member} />
 				)}

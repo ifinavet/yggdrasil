@@ -4,6 +4,7 @@ import { internalRoles, superAdminRoles, userHasRole } from "../auth/accessRight
 import { getCurrentUser, getCurrentUserOrThrow } from "../auth/currentUser";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
 import { internalForCaller } from "../users/organization/helper";
+import { updateMember } from "../users/organization/history";
 import { groupName } from "../users/organization/membership";
 
 const BOARD_GROUP = "Styret";
@@ -55,11 +56,16 @@ export const setPlanners = mutation({
 	args: { internalIds: v.array(v.id("internals")) },
 	returns: v.null(),
 	handler: async (ctx, { internalIds }) => {
-		await requireSemesterPlanner(ctx, "canManageAccess");
+		const caller = await requireSemesterPlanner(ctx, "canManageAccess");
 		for (const internal of await ctx.db.query("internals").take(1000)) {
 			const granted = internalIds.includes(internal._id);
 			if ((internal.semesterPlanAccess === true) !== granted) {
-				await ctx.db.patch(internal._id, { semesterPlanAccess: granted || undefined });
+				await updateMember(
+					ctx,
+					internal._id,
+					{ semesterPlanAccess: granted || undefined },
+					caller._id,
+				);
 			}
 		}
 		return null;

@@ -210,6 +210,68 @@ describe("MemberDetails", () => {
 	});
 
 	it.each([
+		["joined", undefined, "true", "Lagt til i Bifrost"],
+		["group", "Web", undefined, "Gruppe: Web Uten gruppe"],
+		["position", "Intern", "Leder", "Fikk vervet Leder"],
+		["position", "Leder", "Intern", "Er ikke lenger Leder"],
+		["position", "Leder", "Nestleder", "Verv: Leder Nestleder"],
+		["termEndsOn", undefined, "2028-01-15", "Verv til: Uten sluttdato 15.01.2028"],
+		["positionEmail", undefined, "leder@ifinavet.no", "Verv-e-post: Mangler leder@ifinavet.no"],
+		["role", undefined, "admin", "Tilgangsrolle: Ingen admin"],
+		["semesterPlanAccess", undefined, "true", "Tilgang til semesterplanen: Nei Ja"],
+		["uioEmail", undefined, "perha@uio.no", "UiO-e-post: Mangler perha@uio.no"],
+	] as const)("describes a %s change", async (field, before, after, expected) => {
+		vi.mocked(useQuery).mockReturnValue([{ field, before, after, changedBy: "Ada", changedAt: 0 }]);
+		await open(ADMIN, { role: "internal" });
+		await press("Endringer");
+		expect(container.querySelector("ul ul li p, ul div ul li p")?.textContent).toBe(expected);
+	});
+
+	it("shows one entry for changes made together", async () => {
+		const together = { changedBy: "Ada", changedAt: 0 };
+		vi.mocked(useQuery).mockReturnValue([
+			{ ...together, field: "role", before: "internal", after: "admin" },
+			{ ...together, field: "group", before: "Web", after: "Styret" },
+			{ ...together, field: "position", before: "Intern", after: "Leder" },
+			{ field: "joined", after: "true", changedAt: -1 },
+		]);
+		await open(SUPER_ADMIN, { position: "Leder" });
+		await press("Endringer");
+		const entries = [...container.querySelectorAll("ul ul li, ul div ul li")].map((entry) =>
+			[...entry.querySelectorAll("p")].map(({ textContent }) => textContent),
+		);
+		expect(entries).toEqual([
+			[
+				"Fikk vervet Leder",
+				"Gruppe: Web Styret",
+				"Tilgangsrolle: internal admin",
+				"Ada, 1. jan. 1970",
+			],
+			["Lagt til i Bifrost", "1. jan. 1970"],
+		]);
+		expect(labels("Hent tilbake")).toEqual([]);
+	});
+
+	it.each([
+		["an admin", ADMIN, {}, true],
+		["an admin on the board", ADMIN, { position: "Leder" }, false],
+		["a super-admin on the board", SUPER_ADMIN, { position: "Leder" }, true],
+		["a member on themselves", MEMBER, { isSelf: true }, false],
+	] as const)("lets %s put an old group back: %#", async (_who, viewer, overrides, expected) => {
+		vi.mocked(useQuery).mockReturnValue([
+			{ field: "group", before: "Bedrift", after: "Web", changedBy: "Ada", changedAt: 0 },
+		]);
+		await open(viewer, overrides);
+		await press("Endringer");
+		await click("Hent tilbake gruppe Bedrift");
+		expect(mutate.mock.calls).toEqual(
+			expected
+				? [["users/organization/mutations:updateInternal", { id: "internal1", group: "Bedrift" }]]
+				: [],
+		);
+	});
+
+	it.each([
 		["a member on others", MEMBER, {}, false],
 		["a member on themselves", MEMBER, { isSelf: true }, true],
 		["an admin on others", ADMIN, {}, true],

@@ -1,7 +1,7 @@
 import { boardTermEnd, termEndSchema } from "@workspace/shared/organization/term";
 import { osloToday } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
-import type { Doc } from "../../_generated/dataModel";
+import type { Doc, Id } from "../../_generated/dataModel";
 import {
 	accessRoles,
 	adminRoles,
@@ -17,25 +17,32 @@ import { internalMutation, type MutationCtx, mutation } from "../../functions";
 import { parseOrThrow } from "../../lib/validators";
 import { requireBoardGroupAccess } from "../../semesterPlanning/access";
 import { internalForUser } from "./helper";
+import { updateMember } from "./history";
 import { chooseGroup, groupName } from "./membership";
 
 const MAX_ENDED_TERMS = 200;
 const UNRANKED = Number.MAX_SAFE_INTEGER;
 
-async function vacate(ctx: MutationCtx, member: Doc<"internals">) {
-	await ctx.db.patch(member._id, {
-		groupId: undefined,
-		group: undefined,
-		positionEmail: "",
-		position: "Intern",
-		rank: undefined,
-		termEndsOn: undefined,
-	});
+async function vacate(ctx: MutationCtx, member: Doc<"internals">, changedBy?: Id<"users">) {
+	await updateMember(
+		ctx,
+		member._id,
+		{
+			groupId: undefined,
+			group: undefined,
+			positionEmail: "",
+			position: "Intern",
+			rank: undefined,
+			termEndsOn: undefined,
+		},
+		changedBy,
+	);
 }
 
 async function stepDown(ctx: MutationCtx, caller: Doc<"users">, member: Doc<"internals">) {
-	await vacate(ctx, member);
-	if (member.userId !== caller._id) await assignAccessRole(ctx, member.userId, "internal");
+	await vacate(ctx, member, caller._id);
+	if (member.userId !== caller._id)
+		await assignAccessRole(ctx, member.userId, "internal", caller._id);
 }
 
 export const vacatePosition = mutation({
@@ -67,7 +74,7 @@ export const upsertBoardMember = mutation({
 		if (!currentBoardMember) throw new ConvexError(`Fant ikke styremedlemmet med ID: ${id}.`);
 
 		const membership = await chooseGroup(ctx, group, currentBoardMember);
-		await assignAccessRole(ctx, userId, role);
+		await assignAccessRole(ctx, userId, role, caller._id);
 
 		const keepsPosition =
 			currentBoardMember.userId === userId && currentBoardMember.position !== "Intern";
@@ -78,12 +85,12 @@ export const upsertBoardMember = mutation({
 					undefined;
 
 		if (currentBoardMember.userId === userId) {
-			await ctx.db.patch(id, {
-				position,
-				...membership,
-				positionEmail,
-				termEndsOn: term,
-			});
+			await updateMember(
+				ctx,
+				id,
+				{ position, ...membership, positionEmail, termEndsOn: term },
+				caller._id,
+			);
 		} else {
 			await stepDown(ctx, caller, currentBoardMember);
 
@@ -91,13 +98,18 @@ export const upsertBoardMember = mutation({
 			if (!newBoardMember)
 				throw new ConvexError(`Fant ikke det nye styremedlemmet for bruker-ID: ${userId}.`);
 
-			await ctx.db.patch(newBoardMember._id, {
-				...membership,
-				positionEmail,
-				position,
-				rank: currentBoardMember.rank,
-				termEndsOn: term,
-			});
+			await updateMember(
+				ctx,
+				newBoardMember._id,
+				{
+					...membership,
+					positionEmail,
+					position,
+					rank: currentBoardMember.rank,
+					termEndsOn: term,
+				},
+				caller._id,
+			);
 		}
 	},
 });
@@ -116,7 +128,7 @@ export const vacateEndedTerms = internalMutation({
 		for (const member of leaderLast) {
 			await vacate(ctx, member);
 			if (!(await isLastSuperAdmin(ctx, member.userId)))
-				await assignAccessRole(ctx, member.userId, "internal");
+				await assignAccessRole(ctx, member.userId, "internal", undefined);
 		}
 		return null;
 	},
@@ -161,6 +173,6 @@ export const updateInternal = mutation({
 		if (!member) throw new ConvexError(`Fant ikke det interne medlemmet med ID: ${id}.`);
 		await requireBoardGroupAccess(ctx, caller._id, [group, await groupName(ctx, member)]);
 
-		await ctx.db.patch(id, await chooseGroup(ctx, group, member));
+		await updateMember(ctx, id, await chooseGroup(ctx, group, member), caller._id);
 	},
 });

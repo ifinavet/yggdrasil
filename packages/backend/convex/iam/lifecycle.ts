@@ -5,22 +5,25 @@ import { assignAccessRole, getAssignedAccessRole } from "../auth/accessRights";
 import type { MutationCtx } from "../functions";
 import { claimContact } from "../users/organization/former";
 import { internalForUser } from "../users/organization/helper";
+import { withChanges } from "../users/organization/history";
 import { accountForEmail, accountForUser } from "./accounts";
 import { runJob } from "./jobs";
 
 async function makeInternal(ctx: MutationCtx, account: Doc<"memberAccounts">, userId: Id<"users">) {
+	if ((await getAssignedAccessRole(ctx, userId)) === null)
+		await assignAccessRole(ctx, userId, "internal", account.invitedBy);
 	const existing = await internalForUser(ctx, userId);
 	if (!existing) {
+		const { contact, contactHistory } = await claimContact(ctx, account, userId);
 		await ctx.db.insert("internals", {
 			userId,
 			groupId: account.groupId,
 			group: account.group,
 			position: "Intern",
-			...(await claimContact(ctx, account, userId)),
+			contact,
+			contactHistory: withChanges(contactHistory, {}, { joined: "true" }, account.invitedBy),
 		});
 	}
-	if ((await getAssignedAccessRole(ctx, userId)) === null)
-		await assignAccessRole(ctx, userId, "internal");
 }
 
 export async function activate(
