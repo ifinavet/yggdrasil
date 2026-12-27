@@ -1,19 +1,15 @@
 import {
 	FOOD_ITEM_LABELS,
-	FOOD_ITEMS,
 	type FoodItem,
-	guessFoodItem,
 	MAX_FOOD_NAME_LENGTH,
 } from "@workspace/shared/events/food";
 import { EVENT_SEMESTERS } from "@workspace/shared/time";
 import { nameKey } from "@workspace/shared/utils";
 import { ConvexError, v } from "convex/values";
-import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { adminRoles, internalRoles, requireRole } from "../auth/accessRights";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
 import { literalUnion } from "../lib/validators";
-import { migrations } from "../migrations";
 import { eventsInSemester } from "./helper";
 
 export const MAX_FOOD_TAGGED_PER_BATCH = 200;
@@ -34,35 +30,6 @@ export async function requireFoodItem(ctx: QueryCtx, foodItemId: Id<"foodItems">
 	if (!foodItem) throw new ConvexError("Fant ikke matvalget.");
 	return foodItem;
 }
-
-export const backfillEventFood = migrations.define({
-	table: "events",
-	migrateOne: async (ctx, event) => {
-		if (event.foodItem) return;
-		const guess = guessFoodItem(event.food);
-		if (guess) return { foodItem: await builtInFoodItemId(ctx, guess), foodGuessed: true };
-	},
-});
-
-const BACKFILL = internal.events.food.backfillEventFood;
-
-export const backfillPending = query({
-	args: {},
-	handler: async (ctx) => {
-		await requireRole(ctx, internalRoles);
-		const [status] = await migrations.getStatus(ctx, { migrations: [BACKFILL] });
-		return status?.state !== "success";
-	},
-});
-
-export const setupBackfill = mutation({
-	args: {},
-	handler: async (ctx) => {
-		await requireRole(ctx, internalRoles);
-		for (const slug of FOOD_ITEMS) await builtInFoodItemId(ctx, slug);
-		await migrations.runOne(ctx, BACKFILL);
-	},
-});
 
 export const listFoodItems = query({
 	args: {},
@@ -109,9 +76,7 @@ export const eventsForFoodTagging = query({
 					eventStart: event.eventStart,
 					published: event.published,
 					companyName: company?.name ?? null,
-					food: event.food ?? null,
 					foodItem: event.foodItem ?? null,
-					foodGuessed: event.foodGuessed ?? false,
 				};
 			}),
 		);
@@ -130,7 +95,7 @@ export const bulkAssignFoodItem = mutation({
 		for (const eventId of eventIds) {
 			const event = await ctx.db.get(eventId);
 			if (!event) throw new ConvexError("Arrangementet ble ikke funnet.");
-			await ctx.db.patch(eventId, { foodItem, foodGuessed: undefined });
+			await ctx.db.patch(eventId, { foodItem });
 		}
 		return eventIds.length;
 	},

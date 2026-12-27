@@ -148,7 +148,7 @@ export async function initialPlanning(ctx: QueryCtx, event: Doc<"events">) {
 		startTime: "16:15",
 		venue,
 		location: known(event.location),
-		food: food?.name ?? event.food ?? "",
+		food: food?.name ?? "",
 		foodAndDrinks,
 		foodPurchasedBy: order?.foodPurchasedBy ?? "undecided",
 		alcohol: "unsure",

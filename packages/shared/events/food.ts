@@ -37,31 +37,4 @@ export const FOOD_ITEM_LABELS: Record<FoodItem, string> = {
 	other: "🍽️ Annet",
 };
 
-const FOOD_KEYWORDS: Record<Exclude<FoodItem, "other">, readonly string[]> = {
-	pizza: ["pizza"],
-	sushi: ["sushi"],
-	burritos: ["burrito"],
-	taco: ["taco"],
-	wraps: ["wrap"],
-	burger: ["burger"],
-	baguettes: ["baguett", "bagett"],
-	asian: ["asiatisk", "thai", "wok", "nudler", "ramen", "dumpling"],
-	salad: ["salat"],
-	cake: ["kake"],
-	coffee_snacks: ["kaffe", "snacks"],
-	banh_mi: ["bánh mì", "banh mi"],
-	bagels: ["bagel"],
-	poke_bowls: ["poke", "poké"],
-	tapas: ["tapas"],
-};
-
-export function guessFoodItem(text: string | undefined): FoodItem | null {
-	const normalized = text?.trim().toLocaleLowerCase("nb") ?? "";
-	if (!normalized) return null;
-	const matches = Object.entries(FOOD_KEYWORDS)
-		.filter(([, keywords]) => keywords.some((keyword) => normalized.includes(keyword)))
-		.map(([item]) => item as FoodItem);
-	return matches.length === 1 ? (matches[0] ?? null) : null;
-}
-
 export const MAX_FOOD_NAME_LENGTH = 40;

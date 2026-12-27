@@ -34,8 +34,6 @@ describe("activeAccountFields", () => {
 		expect(activeAccountFields(user, details)).toEqual({
 			workspaceEmail: "kari@ifinavet.no",
 			uioEmail: "kari@uio.no",
-			firstName: "Kari",
-			lastName: "Nordmann",
 			groupId: "group1",
 			stage: "active",
 			google: "existing",

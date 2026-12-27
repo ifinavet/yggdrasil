@@ -10,6 +10,7 @@ import {
 } from "../auth/accessRights";
 import { type MutationCtx, mutation } from "../functions";
 import { parseOrThrow } from "../lib/validators";
+import { fullName } from "../users/names";
 import { internalForUser } from "../users/organization/helper";
 import { recordChange } from "../users/organization/history";
 import { chooseGroup } from "../users/organization/membership";
@@ -17,6 +18,7 @@ import { accountForEmail, accountForUser, activeAccountFields, usersWithEmail } 
 import { workspaceDomain } from "./config";
 import { runJob } from "./jobs";
 import { activate } from "./lifecycle";
+import { accountName, linkedTo } from "./names";
 import { isCurrentStage } from "./schema";
 
 async function requireAccount(ctx: MutationCtx, accountId: Doc<"memberAccounts">["_id"]) {
@@ -33,7 +35,8 @@ async function refuseDuplicates(ctx: MutationCtx, emails: readonly string[]) {
 	const accounts = await Promise.all(emails.map((email) => accountForEmail(ctx, email)));
 	const current = accounts.find((account) => account && isCurrentStage(account.stage));
 	if (current?.stage === "offboarding") {
-		throw new ConvexError(`${current.firstName} blir fjernet akkurat nå. Prøv igjen om litt.`);
+		const { firstName } = await accountName(ctx, current);
+		throw new ConvexError(`${firstName} blir fjernet akkurat nå. Prøv igjen om litt.`);
 	}
 	if (current) throw new ConvexError(`${current.workspaceEmail} er allerede lagt til.`);
 
@@ -183,7 +186,9 @@ export const addUioEmail = mutation({
 		const own = await accountForUser(ctx, user._id, user.email);
 		const taken = await accountForEmail(ctx, uioEmail);
 		if (taken && taken._id !== own?._id && isCurrentStage(taken.stage))
-			throw new ConvexError(`${uioEmail} hører allerede til ${taken.firstName} ${taken.lastName}.`);
+			throw new ConvexError(
+				`${uioEmail} hører allerede til ${fullName(await accountName(ctx, taken))}.`,
+			);
 		for (const other of await usersWithEmail(ctx, [uioEmail])) {
 			const otherInternal = await internalForUser(ctx, other._id);
 			if (otherInternal) throw new ConvexError(`${uioEmail} er allerede internt medlem.`);
@@ -195,7 +200,7 @@ export const addUioEmail = mutation({
 		await recordChange(ctx, user._id, { uioEmail: own?.uioEmail }, { uioEmail }, caller._id);
 
 		if (own && isCurrentStage(own.stage)) {
-			await ctx.db.patch(own._id, { uioEmail, userId: user._id, updatedAt });
+			await ctx.db.patch(own._id, { uioEmail, ...linkedTo(user._id), updatedAt });
 			await ctx.scheduler.runAfter(0, internal.iam.actions.linkSlack, { accountId: own._id });
 			return;
 		}

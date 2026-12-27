@@ -481,12 +481,10 @@ describe("food", () => {
 		const { t, applicationId, eventId, editor } = booked;
 		const sushi = await insertFoodItem(t, "sushi");
 		const taco = await insertFoodItem(t, "taco");
-		await t.run((ctx) => ctx.db.patch(eventId, { foodGuessed: true }));
 
 		await editor.mutation(updatePlanningDetails, { applicationId, foodItem: sushi });
 		const event = await t.run((ctx) => ctx.db.get(eventId));
 		expect(event).toMatchObject({ foodItem: sushi });
-		expect(event).not.toHaveProperty("foodGuessed");
 
 		await t.run((ctx) => ctx.db.patch(eventId, { foodItem: taco }));
 		expect((await editor.query(get, { applicationId })).application.foodItem).toBe(taco);

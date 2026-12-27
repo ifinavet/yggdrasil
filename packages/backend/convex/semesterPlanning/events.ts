@@ -372,7 +372,7 @@ export async function setApplicationFood(
 ): Promise<void> {
 	await requireFoodItem(ctx, foodItem);
 	const event = eventId ? await ctx.db.get(eventId) : null;
-	if (event) await ctx.db.patch(event._id, { foodItem, foodGuessed: undefined });
+	if (event) await ctx.db.patch(event._id, { foodItem });
 	await ctx.db.patch(_id, { foodItem });
 }
 

@@ -329,13 +329,11 @@ describe("event food", () => {
 		expect(event?.foodItem).toBe(burritos);
 	});
 
-	it("confirms a guessed food item on update and keeps the legacy text", async () => {
+	it("replaces the food item on update", async () => {
 		const { t, companyId, client } = await fixture();
 		const sushi = await insertFoodItem(t, "sushi");
 		const eventId = await insertEvent(t, companyId, {
-			food: "Sushi fra Sticks",
-			foodItem: sushi,
-			foodGuessed: true,
+			foodItem: await insertFoodItem(t, "taco"),
 		});
 
 		await client.mutation(api.events.mutations.update, {
@@ -347,8 +345,6 @@ describe("event food", () => {
 
 		const event = await t.run((ctx) => ctx.db.get(eventId));
 		expect(event?.foodItem).toBe(sushi);
-		expect(event?.foodGuessed).toBeUndefined();
-		expect(event?.food).toBe("Sushi fra Sticks");
 	});
 });
 

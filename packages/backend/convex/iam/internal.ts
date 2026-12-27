@@ -4,6 +4,7 @@ import { finishAccountNotice } from "../admissions/notices";
 import { internalMutation, internalQuery } from "../functions";
 import { accountForUser, activeAccountFields } from "./accounts";
 import { isWorkspaceEmail, workspaceDomain } from "./config";
+import { accountName, linkedTo } from "./names";
 import { driftKinds, googleStates, isCurrentStage } from "./schema";
 
 const MAX_DIRECTORY_ROWS = 2000;
@@ -14,7 +15,7 @@ export const account = internalQuery({
 		const account = await ctx.db.get(accountId);
 		if (!account) return null;
 		const inviter = account.invitedBy ? await ctx.db.get(account.invitedBy) : null;
-		return { ...account, inviterEmail: inviter?.email };
+		return { ...account, ...(await accountName(ctx, account)), inviterEmail: inviter?.email };
 	},
 });
 
@@ -110,7 +111,7 @@ export const ensureAccounts = internalMutation({
 			if (!user?.email) continue;
 			const own = await accountForUser(ctx, user._id, user.email);
 			if (own && isCurrentStage(own.stage)) {
-				if (own.userId !== user._id) await ctx.db.patch(own._id, { userId: user._id });
+				if (own.userId !== user._id) await ctx.db.patch(own._id, linkedTo(user._id));
 				continue;
 			}
 			const fields = activeAccountFields(user, {

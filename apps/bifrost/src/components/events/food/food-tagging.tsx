@@ -27,21 +27,17 @@ import { LIST_CELL, LIST_HEAD } from "@/components/common/table-classes";
 import { notifyProductMutation } from "@/components/products/notify-product-mutation";
 import { currentSemesterKey } from "@/components/products/semester-select";
 import { FoodItemSelect, useFoodItemOptions } from "./food-item-select";
-import { useFoodBackfill } from "./use-food-backfill";
 
 export function FoodTagging() {
 	const [semester, setSemester] = useState(currentSemesterKey);
-	const [onlyUnconfirmed, setOnlyUnconfirmed] = useState(true);
+	const [onlyMissing, setOnlyMissing] = useState(true);
 	const [foodItem, setFoodItem] = useState<Id<"foodItems">>();
 	const foodOptions = useFoodItemOptions() ?? [];
-	useFoodBackfill();
 
 	const events = useQuery(api.events.food.eventsForFoodTagging, semesterFromKey(semester));
 	const assign = useMutation(api.events.food.bulkAssignFoodItem);
 
-	const visible = (events ?? []).filter(
-		(event) => !onlyUnconfirmed || event.foodItem === null || event.foodGuessed,
-	);
+	const visible = (events ?? []).filter((event) => !onlyMissing || event.foodItem === null);
 	const selection = useBulkSelection<Id<"events">>(visible.map((event) => event._id));
 
 	const assignSelected = async () => {
@@ -70,8 +66,9 @@ export function FoodTagging() {
 					setSemester(key);
 					selection.clear();
 				}}
-				onlyUnconfirmed={onlyUnconfirmed}
-				onOnlyUnconfirmedChange={setOnlyUnconfirmed}
+				onlyUnconfirmed={onlyMissing}
+				onOnlyUnconfirmedChange={setOnlyMissing}
+				unconfirmedLabel="Bare umerkede"
 				options={foodOptions.map(({ id, label }) => ({ value: id as Id<"foodItems">, label }))}
 				value={foodItem}
 				onValueChange={setFoodItem}
@@ -90,7 +87,6 @@ export function FoodTagging() {
 						<TableHead className={LIST_HEAD}>Arrangement</TableHead>
 						<TableHead className={LIST_HEAD}>Dato</TableHead>
 						<TableHead className={LIST_HEAD}>Bedrift</TableHead>
-						<TableHead className={LIST_HEAD}>Oppgitt mat</TableHead>
 						<TableHead className={LIST_HEAD}>Mat</TableHead>
 					</TableRow>
 				</TableHeader>
@@ -112,19 +108,13 @@ export function FoodTagging() {
 								{formatOsloDate(event.eventStart, DATE_PATTERNS.numericDate)}
 							</TableCell>
 							<TableCell className={LIST_CELL}>{event.companyName ?? "Ukjent bedrift"}</TableCell>
-							<TableCell className={`${LIST_CELL} text-muted-foreground`}>
-								{event.food ?? ""}
-							</TableCell>
 							<TableCell className={LIST_CELL}>
-								<span className="flex items-center gap-2">
-									<FoodItemSelect
-										allowCreate
-										value={event.foodItem ?? undefined}
-										onChange={(next) => assignOne(event._id, next)}
-										className="w-56"
-									/>
-									{event.foodGuessed && <Badge variant="outline">Gjettet</Badge>}
-								</span>
+								<FoodItemSelect
+									allowCreate
+									value={event.foodItem ?? undefined}
+									onChange={(next) => assignOne(event._id, next)}
+									className="w-56"
+								/>
 							</TableCell>
 						</TableRow>
 					))}

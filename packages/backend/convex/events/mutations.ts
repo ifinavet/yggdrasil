@@ -104,7 +104,6 @@ export const update = mutation({
 				participationLimit,
 				location,
 				foodItem,
-				foodGuessed: undefined,
 				language,
 				ageRestriction,
 				externalEvent,

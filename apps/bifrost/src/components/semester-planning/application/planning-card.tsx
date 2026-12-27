@@ -4,7 +4,7 @@ import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { MAX_HELPERS, MAX_INTERNAL_NOTES_LENGTH } from "@workspace/shared/semester/limits";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@workspace/ui/components/field";
+import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field";
 import { Panel, PanelBody } from "@workspace/ui/components/products/panel";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { useMutation } from "convex/react";
@@ -92,11 +92,6 @@ export function PlanningCard({ application }: Readonly<{ application: Applicatio
 							onChange={(foodItem) => save({ foodItem })}
 							allowCreate
 						/>
-						{application.food && (
-							<FieldDescription className="break-words whitespace-pre-line">
-								{application.food}
-							</FieldDescription>
-						)}
 					</Field>
 					{NOTE_FIELDS.map(({ name, label, rows }) => (
 						<form.Field key={name} name={name}>

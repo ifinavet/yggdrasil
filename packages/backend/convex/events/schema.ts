@@ -43,8 +43,6 @@ export const TRACKED_EVENT_FIELDS = [
 export const eventsSchema = {
 	events: defineTable({
 		...editableEventFields,
-		food: v.optional(v.string()),
-		foodGuessed: v.optional(v.boolean()),
 		feedbackEnabled: v.optional(v.boolean()),
 		remindersEnabled: v.optional(v.boolean()),
 		wasPublished: v.optional(v.boolean()),
