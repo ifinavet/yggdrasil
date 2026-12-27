@@ -86,7 +86,7 @@ export function PositionActions({ member }: Readonly<{ member: ActiveMember }>) 
 				<p className="text-sm text-pretty text-muted-foreground">
 					{member.fullName} blir vanlig medlem uten gruppe.
 					{action === "transfer" &&
-						` Den nye har vervet til ${formatIsoDate(boardTermEnd(Date.now()))}. Dette er bare standardperioden (2 semestre). Den kan gjøres kortere eller lengre under «Verv til» etterpå.`}
+						` Den nye har vervet til ${formatIsoDate(boardTermEnd(Date.now()))}. Dette er bare standardperioden, omtrent ett år (2 semestre). Den kan gjøres kortere eller lengre under «Verv til» etterpå.`}
 				</p>
 			</div>
 			{action === "transfer" && (

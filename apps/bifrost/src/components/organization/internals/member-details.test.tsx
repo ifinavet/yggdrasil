@@ -514,7 +514,7 @@ describe("MemberDetails", () => {
 		expect(container.textContent).toContain("Per Hansen blir vanlig medlem uten gruppe.");
 		expect(
 			container.textContent?.includes(
-				"Dette er bare standardperioden (2 semestre). Den kan gjøres kortere eller lengre under «Verv til» etterpå.",
+				"Dette er bare standardperioden, omtrent ett år (2 semestre). Den kan gjøres kortere eller lengre under «Verv til» etterpå.",
 			),
 		).toBe(expected);
 	});
