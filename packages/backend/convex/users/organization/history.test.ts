@@ -1,0 +1,240 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { insertInternalGroup } from "../../../test/admissions-fixtures";
+import {
+	asUser,
+	grantRole,
+	HOUR_IN_MS,
+	insertInternal,
+	insertUser,
+	setup,
+	type TestBackend,
+	type TestUser,
+} from "../../../test/fixtures";
+import {
+	configureGoogle,
+	configureSlack,
+	fakeDirectories,
+	spyOnWelcomeEmails,
+} from "../../../test/iamFakes";
+import { api, internal } from "../../_generated/api";
+import type { Id } from "../../_generated/dataModel";
+
+const { auth, iam, semesterPlanning } = api;
+const { contact, mutations, queries } = api.users.organization;
+const NOW = "2027-02-01T12:00:00Z";
+const TERM_END = "2028-01-15";
+
+let t: TestBackend;
+let leader: TestUser;
+let admin: TestUser;
+let member: TestUser;
+let memberId: Id<"internals">;
+
+beforeEach(async () => {
+	vi.useFakeTimers({ now: new Date(NOW) });
+	({ t } = await setup());
+	leader = await insertUser(t, "leder@ifinavet.no", { firstName: "Ada", lastName: "Leder" });
+	await grantRole(t, leader._id, "super-admin");
+	admin = await insertUser(t, "admin@ifinavet.no");
+	await grantRole(t, admin._id, "admin");
+	member = await insertUser(t, "per@ifinavet.no", { firstName: "Per", lastName: "Hansen" });
+	await grantRole(t, member._id, "internal");
+	memberId = await insertInternal(t, member._id, "Intern", { group: "Web" });
+	await insertInternalGroup(t, "Web");
+	await insertInternalGroup(t, "Bedrift");
+	await configureGoogle();
+	configureSlack();
+	fakeDirectories();
+	spyOnWelcomeEmails();
+	vi.advanceTimersByTime(HOUR_IN_MS);
+});
+
+afterEach(() => {
+	vi.useRealTimers();
+	vi.unstubAllEnvs();
+	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
+});
+
+const history = async (caller = admin, id: Id<"internals"> | Id<"memberAccounts"> = memberId) =>
+	await asUser(t, caller).query(contact.history, { memberId: id });
+const JOINED = ["joined", undefined, "true"];
+const changes = async (caller = admin, id = memberId) => {
+	const all = (await history(caller, id)).map(({ field, before, after }) => [field, before, after]);
+	expect(all.pop()).toEqual(JOINED);
+	return all;
+};
+const setGroup = (group: string) =>
+	asUser(t, leader).mutation(mutations.updateInternal, { id: memberId, group });
+const takePosition = (overrides: { id?: Id<"internals">; userId?: Id<"users"> } = {}) =>
+	asUser(t, leader).mutation(mutations.upsertBoardMember, {
+		id: memberId,
+		userId: member._id,
+		position: "Webansvarlig",
+		group: "Bedrift",
+		positionEmail: "web@ifinavet.no",
+		role: "editor",
+		...overrides,
+	});
+
+const TAKEN = [
+	["positionEmail", undefined, "web@ifinavet.no"],
+	["termEndsOn", undefined, TERM_END],
+	["group", "Web", "Bedrift"],
+	["position", "Intern", "Webansvarlig"],
+	["role", "internal", "editor"],
+];
+const VACATED = [
+	["positionEmail", "web@ifinavet.no", undefined],
+	["termEndsOn", TERM_END, undefined],
+	["group", "Bedrift", undefined],
+	["position", "Webansvarlig", "Intern"],
+];
+
+describe("member history", () => {
+	it("records a group change with its editor", async () => {
+		await setGroup("Bedrift");
+		await setGroup("");
+		expect(await changes()).toEqual([
+			["group", "Bedrift", undefined],
+			["group", "Web", "Bedrift"],
+		]);
+		const editors = (await history()).map(({ changedBy }) => changedBy);
+		expect(editors).toEqual(["Ada Leder", "Ada Leder", undefined]);
+	});
+
+	it("skips a save without a change", async () => {
+		await setGroup("Web");
+		await asUser(t, leader).mutation(auth.accessRights.upsertAccessRights, {
+			userId: member._id,
+			role: "internal",
+		});
+		expect(await changes()).toEqual([]);
+	});
+
+	it("records a new position", async () => {
+		await takePosition();
+		expect(await changes()).toEqual(TAKEN);
+	});
+
+	it("records a vacated position", async () => {
+		await takePosition();
+		await asUser(t, leader).mutation(mutations.vacatePosition, { id: memberId });
+		expect(await changes()).toEqual([["role", "editor", "internal"], ...VACATED, ...TAKEN]);
+	});
+
+	it("records a transfer on both members", async () => {
+		const successor = await insertUser(t, "kari@ifinavet.no");
+		await grantRole(t, successor._id, "internal");
+		const successorId = await insertInternal(t, successor._id, "Intern", { group: "Web" });
+		await takePosition();
+		await takePosition({ userId: successor._id });
+		expect(await changes(admin, successorId)).toEqual(TAKEN);
+		expect(await changes()).toEqual([["role", "editor", "internal"], ...VACATED, ...TAKEN]);
+	});
+
+	it("marks an ended term as automatic", async () => {
+		await takePosition();
+		vi.setSystemTime(new Date(`${TERM_END}T12:00:00Z`));
+		await t.mutation(internal.users.organization.mutations.vacateEndedTerms, {});
+		const ended = (await history()).slice(0, 5);
+		expect(ended.map(({ field }) => field)).toEqual([
+			"role",
+			"positionEmail",
+			"termEndsOn",
+			"group",
+			"position",
+		]);
+		expect(new Set(ended.map(({ changedBy }) => changedBy))).toEqual(new Set(["Automatisk"]));
+	});
+
+	it("records a role, planner access and a UiO address", async () => {
+		await asUser(t, leader).mutation(auth.accessRights.upsertAccessRights, {
+			userId: member._id,
+			role: "admin",
+		});
+		await asUser(t, leader).mutation(semesterPlanning.access.setPlanners, {
+			internalIds: [memberId],
+		});
+		await asUser(t, leader).mutation(semesterPlanning.access.setPlanners, { internalIds: [] });
+		await asUser(t, leader).mutation(iam.mutations.addUioEmail, {
+			internalId: memberId,
+			uioEmail: "perha@uio.no",
+		});
+		expect(await changes()).toEqual([
+			["uioEmail", undefined, "perha@uio.no"],
+			["semesterPlanAccess", "true", undefined],
+			["semesterPlanAccess", undefined, "true"],
+			["role", "internal", "admin"],
+		]);
+	});
+
+	it("keeps earlier changes when a member comes back", async () => {
+		await setGroup("Bedrift");
+		await asUser(t, admin).mutation(mutations.removeInternal, { id: memberId });
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		await asUser(t, admin).mutation(iam.mutations.startOnboarding, {
+			firstName: "Per",
+			lastName: "Hansen",
+			uioEmail: "perha@uio.no",
+			workspaceEmail: "per@ifinavet.no",
+			group: "Web",
+		});
+		const members = await asUser(t, admin).query(queries.getAllInternals, {});
+		const back = members.find(({ userId }) => userId === member._id);
+		if (!back) throw new Error("Expected the member to be back.");
+		const kept = (await history(admin, back._id)).map(({ field, after }) => [field, after]);
+		expect(kept).toEqual([
+			["joined", "true"],
+			["group", "Bedrift"],
+		]);
+	});
+
+	it("starts with the invitation before the first sign-in", async () => {
+		await asUser(t, leader).mutation(iam.mutations.startOnboarding, {
+			firstName: "Kari",
+			lastName: "Ny",
+			uioEmail: "karin@uio.no",
+			workspaceEmail: "kari.ny@ifinavet.no",
+			group: "Web",
+		});
+		const [invited] = await asUser(t, admin).query(queries.getPendingMembers, {});
+		if (!invited) throw new Error("Expected a pending member.");
+		expect(await history(admin, invited._id)).toMatchObject([
+			{ field: "joined", changedBy: "Ada Leder" },
+		]);
+	});
+
+	it("reads changes stored without a new value", async () => {
+		const older = { changedBy: admin._id, changedAt: Date.now() - 1 };
+		await t.run((ctx) =>
+			ctx.db.patch(memberId, {
+				contact: { phone: "+4741234567" },
+				contactHistory: [
+					{ ...older, field: "phone" },
+					{ ...older, field: "phone", before: "+4790000000" },
+				],
+			}),
+		);
+		await setGroup("Bedrift");
+		await asUser(t, member).mutation(contact.save, { memberId, field: "phone", value: "" });
+		expect(await changes()).toEqual([
+			["phone", "+4741234567", undefined],
+			["group", "Web", "Bedrift"],
+			["phone", "+4790000000", "+4741234567"],
+			["phone", undefined, "+4790000000"],
+		]);
+	});
+
+	it("hides access details from the member", async () => {
+		await takePosition();
+		await asUser(t, leader).mutation(semesterPlanning.access.setPlanners, {
+			internalIds: [memberId],
+		});
+		expect((await changes(member)).map(([field]) => field)).toEqual([
+			"positionEmail",
+			"group",
+			"position",
+		]);
+	});
+});

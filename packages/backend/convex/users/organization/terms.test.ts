@@ -121,6 +121,39 @@ describe("termEndsOn", () => {
 	});
 });
 
+describe("termStartsOn", () => {
+	it("is the day someone gets a position, and survives other edits", async () => {
+		const { t, successor, successorId, save } = await setupBoard();
+		await save(successorId, successor._id);
+		vi.setSystemTime(new Date("2026-03-01T12:00:00Z"));
+		await save(successorId, successor._id, "2027-06-15");
+		expect(await read(t, successorId)).toMatchObject({ termStartsOn: "2026-01-23" });
+	});
+
+	it("restarts for a successor and clears for the previous holder", async () => {
+		const { t, successor, successorId, holder, holderId, save } = await setupBoard();
+		await save(successorId, successor._id);
+		vi.setSystemTime(new Date("2026-03-01T12:00:00Z"));
+		await save(successorId, holder._id);
+		expect(await read(t, holderId)).toMatchObject({ termStartsOn: "2026-03-01" });
+		expect(await read(t, successorId)).not.toHaveProperty("termStartsOn");
+	});
+
+	it("stays unknown for a position from before the date existed", async () => {
+		const { t, holder, holderId, save } = await setupBoard();
+		await save(holderId, holder._id);
+		expect(await read(t, holderId)).not.toHaveProperty("termStartsOn");
+	});
+
+	it("clears when the term ends", async () => {
+		const { t, successor, successorId, save } = await setupBoard();
+		await save(successorId, successor._id, DEFAULT_END);
+		vi.setSystemTime(new Date("2027-01-15T04:00:00Z"));
+		await t.mutation(vacateEndedTerms, {});
+		expect(await read(t, successorId)).not.toHaveProperty("termStartsOn");
+	});
+});
+
 describe("vacateEndedTerms", () => {
 	it.each([
 		["the day before", "2027-01-14T22:30:00Z", "Leder", "admin"],
