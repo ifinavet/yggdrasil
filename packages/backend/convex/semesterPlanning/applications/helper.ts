@@ -150,6 +150,14 @@ export async function applicationTeam(
 	};
 }
 
+export async function applicationFoodItem(
+	ctx: QueryCtx,
+	{ eventId, foodItem }: Doc<"companyApplications">,
+): Promise<Id<"foodItems"> | undefined> {
+	const event = eventId ? await ctx.db.get(eventId) : null;
+	return event?.foodItem ?? foodItem;
+}
+
 export async function loadNavetTeam(
 	ctx: QueryCtx,
 	application: Doc<"companyApplications">,

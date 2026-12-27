@@ -9,6 +9,7 @@ import { upsertContact } from "../companies/contacts";
 import { sponsorStatus } from "../companies/sponsorship";
 import { type Deletion, requireDeletedRow } from "../deletions/rules";
 import { type DeletionReceipt, softDelete } from "../deletions/softDelete";
+import { requireFoodItem } from "../events/food";
 import { insertEventWithOrganizers, setEventOrganizers } from "../events/helper";
 import { patchEventTrackingChanges } from "../events/history";
 import { syncFeedbackCampaign } from "../feedback/delivery/campaigns";
@@ -150,6 +151,7 @@ export async function ensureDraftEvent(
 			registrationOpens: eventStart,
 			participationLimit: application.maxStudents,
 			location: PLACEHOLDER,
+			...(application.foodItem ? { foodItem: application.foodItem } : {}),
 			language: "Norsk",
 			ageRestriction: PLACEHOLDER,
 			externalEvent: false,
@@ -357,6 +359,17 @@ export async function setApplicationTeam(
 		orgResponsibleUserId: next.orgResponsibleUserId,
 		helperUserIds: next.helperUserIds.length ? next.helperUserIds : undefined,
 	});
+}
+
+export async function setApplicationFood(
+	ctx: MutationCtx,
+	{ _id, eventId }: Doc<"companyApplications">,
+	foodItem: Id<"foodItems">,
+): Promise<void> {
+	await requireFoodItem(ctx, foodItem);
+	const event = eventId ? await ctx.db.get(eventId) : null;
+	if (event) await ctx.db.patch(event._id, { foodItem, foodGuessed: undefined });
+	await ctx.db.patch(_id, { foodItem });
 }
 
 export async function syncApplicationWithEvent(
