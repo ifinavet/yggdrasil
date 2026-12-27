@@ -62,13 +62,15 @@ export function studentRange(min: number, max: number): string {
 }
 
 export function billingLines(billing: {
+	address?: string;
 	email?: string;
-	details?: string;
+	reference?: string;
 	ehfInvoice?: boolean;
 }): string[] {
 	return [
+		billing.address,
 		billing.email,
-		billing.details,
+		billing.reference,
 		billing.ehfInvoice ? "Faktura som EHF" : undefined,
 	].filter((line): line is string => Boolean(line));
 }

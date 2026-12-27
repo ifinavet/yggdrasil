@@ -1,4 +1,5 @@
 import type { api } from "@workspace/backend/convex/api";
+import type { Id } from "@workspace/backend/convex/dataModel";
 import {
 	companyChangesSchema,
 	type JobListingOrderSettings,
@@ -11,7 +12,7 @@ import type { OrderFormValues } from "./form-values";
 
 export type OrderFormArgs = FunctionArgs<typeof api.jobListingOrders.submit.submit>["form"];
 
-export type CompanyOnFile = Readonly<{ name: string; description: string; hasBilling: boolean }>;
+export type CompanyOnFile = Readonly<{ name: string; description: string }>;
 
 export type OrderContext = Readonly<{ productId: string; companyOnFile: CompanyOnFile | null }>;
 
@@ -19,10 +20,6 @@ function withoutEmpty<T extends Record<string, string | undefined>>(record: T): 
 	return Object.fromEntries(
 		Object.entries(record).filter(([, value]) => value !== undefined && value !== ""),
 	) as Partial<T>;
-}
-
-export function billingRequired(values: OrderFormValues, companyOnFile: CompanyOnFile | null) {
-	return values.company.kind === "new" || !companyOnFile?.hasBilling;
 }
 
 function companyChanges(values: OrderFormValues, companyOnFile: CompanyOnFile | null) {
@@ -62,9 +59,16 @@ function orderCompany({ company }: OrderFormValues): OrderFormArgs["company"] {
 	};
 }
 
+function orderBilling({
+	billing: { addressId, address, email, reference },
+}: OrderFormValues): OrderFormArgs["billing"] {
+	return addressId
+		? { addressId: addressId as Id<"billingAddresses">, reference }
+		: { address, email, reference };
+}
+
 export function toOrderForm(values: OrderFormValues, context: OrderContext): OrderFormArgs {
 	const changes = companyChanges(values, context.companyOnFile);
-	const sendBilling = billingRequired(values, context.companyOnFile) || values.changeBilling;
 	const note = values.note.trim();
 	const { name, email, phone } = values.contact;
 	return {
@@ -74,7 +78,7 @@ export function toOrderForm(values: OrderFormValues, context: OrderContext): Ord
 		startup: values.startup,
 		listings: values.listings,
 		contact: { name, email, ...(phone.trim() ? { phone } : {}) },
-		...(sendBilling ? { billing: values.billing } : {}),
+		billing: orderBilling(values),
 		ehfInvoice: values.ehfInvoice,
 		...(note ? { note } : {}),
 		confirmAmount: values.confirmAmount,

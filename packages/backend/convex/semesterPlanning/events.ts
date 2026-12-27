@@ -5,6 +5,7 @@ import { formatOsloDate, osloDateTimeToEpoch, osloToday } from "@workspace/share
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalRoles, userHasRole } from "../auth/accessRights";
+import { claimBilling } from "../companies/billingAddresses";
 import { upsertContact } from "../companies/contacts";
 import { sponsorStatus } from "../companies/sponsorship";
 import { type Deletion, requireDeletedRow } from "../deletions/rules";
@@ -170,7 +171,10 @@ export async function ensureDraftEvent(
 		],
 	);
 
-	await ctx.db.patch(application._id, { eventId });
+	await ctx.db.patch(application._id, {
+		eventId,
+		billing: await claimBilling(ctx, company._id, application.billing),
+	});
 	await upsertContact(ctx, company._id, application.contact);
 	await syncEventInvoice(ctx, application, company._id, eventStart, { newEvent: true });
 	await logApplicationActivity(ctx, application._id, "event_linked", actor);

@@ -87,7 +87,7 @@ function OrderReview({
 	onClose,
 }: Readonly<{ order: Order; settings: JobListingOrderSettings; onClose: () => void }>) {
 	const companyName = order.company?.name ?? order.reference;
-	const billing = order.billing ?? order.company?.billing;
+	const billing = formatBilling(order.billing);
 
 	return (
 		<>
@@ -107,7 +107,7 @@ function OrderReview({
 						.filter(Boolean)
 						.join(", ")}
 				</Detail>
-				{billing && <Detail label="Faktura">{formatBilling(billing)}</Detail>}
+				{billing && <Detail label="Faktura">{billing}</Detail>}
 				{order.ehfInvoice && <Detail label="EHF-faktura">Ja</Detail>}
 				{order.company && order.isNewCompany && (
 					<Detail label="Organisasjonsnummer">
@@ -224,7 +224,6 @@ function ChangeValue({
 	value,
 }: Readonly<{ row: CompanyChangeRow; value: CompanyChangeRow["after"] }>) {
 	if (value === undefined || value === null) return <span>Ikke satt</span>;
-	if (typeof value === "object") return <span>{formatBilling(value)}</span>;
 	if (row.key === "logoUrl") return <CompanyLogo name={row.label} url={value} size="lg" />;
 	if (row.key === "description")
 		return <SafeHtml html={value} className="prose prose-sm dark:prose-invert" />;

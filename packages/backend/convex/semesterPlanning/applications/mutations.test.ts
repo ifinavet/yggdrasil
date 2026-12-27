@@ -3,6 +3,7 @@ import {
 	activityFor,
 	applicationById,
 	asUser,
+	BILLING_ADDRESS,
 	DAY_IN_MS,
 	getProductId,
 	grantRole,
@@ -790,7 +791,7 @@ describe("updateDetails", () => {
 				contact: { name: "Ola Nordmann", email: "ola@fjordkode.no", phone: "+47 987 65 432" },
 				productId,
 				maxStudents: 120,
-				billing: { email: "faktura@fjordkode.no", ehfInvoice: true },
+				billing: { ...BILLING_ADDRESS, ehfInvoice: true },
 			},
 		});
 
@@ -800,12 +801,26 @@ describe("updateDetails", () => {
 			minStudents: 25,
 			maxStudents: 120,
 			description: "Presentasjon og kodeoppgave.",
-			billing: { email: "faktura@fjordkode.no", ehfInvoice: true },
+			billing: { addressId: expect.any(String), ehfInvoice: true },
 		});
+		expect(await t.run((ctx) => ctx.db.query("billingAddresses").collect())).toHaveLength(1);
 		expect((await activityFor(t, applicationId)).map((entry) => entry.type)).toContain(
 			"details_changed",
 		);
 	});
+
+	it.each([{}, { email: "faktura@fjordkode.no", details: "Merk PO-1" }])(
+		"edits an older application with billing %o",
+		async (billing) => {
+			const { t, semesterId, editor } = await planningSetup();
+			const applicationId = await insertApplication(t, semesterId, { billing });
+			await editor.mutation(mutations.updateDetails, {
+				applicationId,
+				details: { maxStudents: 30 },
+			});
+			expect(await applicationById(t, applicationId)).toMatchObject({ maxStudents: 30, billing });
+		},
+	);
 
 	it("lets Navet set Escape as the venue, which Hugin does not offer", async () => {
 		const { t, semesterId, editor } = await planningSetup();
@@ -844,7 +859,7 @@ describe("updateDetails", () => {
 					details: { billing: { ehfInvoice: false } },
 				}),
 			),
-		).toBe("Skriv en e-post for faktura, eller hvordan dere vil ha fakturaen.");
+		).toBe("Skriv fakturaadressen.");
 		expect((await applicationById(t, applicationId)).maxStudents).toBe(40);
 	});
 

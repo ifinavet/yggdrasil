@@ -22,7 +22,6 @@ import { errorText } from "@/components/input-cards/question-block";
 import { orderPageCopy, submitCopy } from "@/lib/job-listing-order/copy";
 import { clearDraft, saveDraft } from "@/lib/job-listing-order/draft";
 import {
-	billingRequired,
 	type CompanyOnFile,
 	type OrderContext,
 	type SubmissionAttempt,
@@ -120,7 +119,7 @@ export function OrderForm({
 					<CompanySection form={form} companies={companies} card={card} />
 					<PackagePicker form={form} product={product} settings={settings} today={today} />
 					<ContactFieldset form={form} />
-					<BillingFieldset form={form} required={billingRequired(values, companyOnFile)} />
+					<BillingFieldset form={form} />
 					<SubmitSection
 						form={form}
 						price={formatNokFromOre(orderPriceOre(product, values.listings.length, values.startup))}

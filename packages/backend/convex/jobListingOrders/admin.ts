@@ -9,9 +9,9 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalRoles, requireRole } from "../auth/accessRights";
 import { linkApplications } from "../companies/applications";
+import { claimBilling, resolveBilling, resolvedBilling } from "../companies/billingAddresses";
 import { upsertContact } from "../companies/contacts";
 import { companyByOrgNumber, findCompanyLogoUrl } from "../companies/helper";
-import { companyBilling } from "../companies/schema";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
 import { scheduleInvoice } from "../invoicing/schedule";
 import { parseOrThrow } from "../lib/validators";
@@ -71,14 +71,12 @@ const companyView = v.object({
 	orgNumber: v.string(),
 	description: v.string(),
 	logoUrl: v.union(v.string(), v.null()),
-	billing: v.optional(companyBilling),
 });
 
 const changesView = v.object({
 	displayName: v.optional(v.string()),
 	description: v.optional(v.string()),
 	logoUrl: v.optional(v.union(v.string(), v.null())),
-	billing: v.optional(companyBilling),
 });
 
 async function viewChanges(ctx: QueryCtx, changes: Doc<"companyUpdateRequests">["changes"]) {
@@ -86,7 +84,6 @@ async function viewChanges(ctx: QueryCtx, changes: Doc<"companyUpdateRequests">[
 		displayName: changes.displayName,
 		description: changes.description,
 		logoUrl: changes.logo ? await ctx.storage.getUrl(changes.logo) : undefined,
-		billing: changes.billing,
 	};
 }
 
@@ -98,7 +95,6 @@ async function viewCompany(ctx: QueryCtx, order: Doc<"jobListingOrders">) {
 			orgNumber: order.newCompany.orgNumber,
 			description: order.newCompany.description,
 			logoUrl: await ctx.storage.getUrl(order.newCompany.logo),
-			billing: order.billing,
 		};
 	}
 	const company = order.companyId ? await ctx.db.get(order.companyId) : null;
@@ -109,7 +105,6 @@ async function viewCompany(ctx: QueryCtx, order: Doc<"jobListingOrders">) {
 		orgNumber: String(company.orgNumber),
 		description: company.description,
 		logoUrl: await findCompanyLogoUrl(ctx, company._id),
-		billing: company.billing,
 	};
 }
 
@@ -126,7 +121,7 @@ export const getOrder = query({
 			quantity: v.number(),
 			priceOre: v.number(),
 			contact: orderContact,
-			billing: v.optional(companyBilling),
+			billing: resolvedBilling,
 			ehfInvoice: v.boolean(),
 			note: v.optional(v.string()),
 			feedback: v.optional(v.string()),
@@ -170,7 +165,7 @@ export const getOrder = query({
 			quantity: order.quantity,
 			priceOre: order.priceOre,
 			contact: order.contact,
-			billing: order.billing,
+			billing: await resolveBilling(ctx, order.billing),
 			ehfInvoice: order.ehfInvoice ?? false,
 			note: order.note,
 			feedback: order.feedback,
@@ -212,7 +207,7 @@ async function requireConfirmedOrder(ctx: MutationCtx, orderId: Id<"jobListingOr
 async function applyCompanyChanges(ctx: MutationCtx, request: Doc<"companyUpdateRequests">) {
 	const company = await ctx.db.get(request.companyId);
 	if (!company) throw new ConvexError("Fant ikke bedriften.");
-	const { displayName, description, logo, billing } = request.changes;
+	const { displayName, description, logo } = request.changes;
 	const logoId = logo
 		? await ctx.db.insert("companyLogos", { name: `${company.name} logo`, image: logo })
 		: undefined;
@@ -220,7 +215,6 @@ async function applyCompanyChanges(ctx: MutationCtx, request: Doc<"companyUpdate
 		...(displayName === undefined ? {} : { name: displayName }),
 		...(description === undefined ? {} : { description }),
 		...(logoId === undefined ? {} : { logo: logoId }),
-		...(billing === undefined ? {} : { billing }),
 	});
 }
 
@@ -232,12 +226,6 @@ export const decideUpdate = mutation({
 		const request = await ctx.db.get(requestId);
 		if (request?.status !== "pending") throw new ConvexError("Endringen er allerede behandlet.");
 		if (approve) await applyCompanyChanges(ctx, request);
-		else if (request.changes.billing) {
-			const company = await ctx.db.get(request.companyId);
-			await ctx.db.patch(request.orderId, {
-				billing: company?.billing ?? request.previous.billing,
-			});
-		}
 		await ctx.db.patch(requestId, {
 			status: approve ? "approved" : "rejected",
 			decidedAt: Date.now(),
@@ -251,9 +239,6 @@ async function companyForPublishing(ctx: MutationCtx, order: Doc<"jobListingOrde
 	if (order.companyId) {
 		const company = await ctx.db.get(order.companyId);
 		if (!company) throw new ConvexError("Fant ikke bedriften.");
-		if (!company.billing && order.billing) {
-			await ctx.db.patch(company._id, { billing: order.billing });
-		}
 		return company._id;
 	}
 	const draft = order.newCompany;
@@ -272,7 +257,6 @@ async function companyForPublishing(ctx: MutationCtx, order: Doc<"jobListingOrde
 		description: draft.description,
 		mainSponsor: false,
 		logo,
-		billing: order.billing,
 	});
 	await linkApplications(ctx, { _id: companyId, orgNumber });
 	return companyId;
@@ -323,6 +307,7 @@ export const approve = mutation({
 		await ctx.db.patch(orderId, {
 			status: "published",
 			companyId,
+			...(order.billing ? { billing: await claimBilling(ctx, companyId, order.billing) } : {}),
 			decidedAt,
 			decidedBy: user._id,
 		});

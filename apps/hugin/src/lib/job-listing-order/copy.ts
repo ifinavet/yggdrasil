@@ -36,8 +36,6 @@ export const companyCopy = {
 	changesSaved: "Endringsforslaget er lagt ved bestillingen.",
 	changesSavedHint: "Navet godkjenner det før det vises. Fortsett med bestillingen under.",
 	editChanges: "Rediger",
-	billingOnFile: "Fakturainformasjon er registrert.",
-	billingMissing: "Fakturainformasjon mangler.",
 } as const;
 
 export const packageCopy = {
@@ -73,9 +71,9 @@ export const contactCopy = {
 export const billingCopy = {
 	legend: "Faktura",
 	address: "Fakturaadresse",
+	newAddress: "Ny fakturaadresse",
 	email: "Fakturaepost",
 	reference: "Referanse",
-	change: "Oppdater fakturainformasjonen",
 	ehfInvoice: "Send fakturaen som EHF",
 } as const;
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { billingAddressChoice, requireBillingAddress } from "../companies/billing-address";
 import { JOB_LISTING_MAX_ACTIVE_MONTHS, jobListingLatestDeadline } from "../time/job-listing";
 import { isIsoDate, osloDateTimeToEpoch, osloToday } from "../time/semester";
 import { email, optionalText, orgNumber, text } from "../validation";
@@ -35,13 +36,9 @@ export const orderContactSchema = z.object({
 		.optional(),
 });
 
-export const orderBillingSchema = z.object({
-	address: text(300, "Skriv fakturaadressen."),
-	email: email("Skriv en gyldig fakturaepost."),
-	reference: text(100, "Skriv en referanseperson."),
-});
-
-export type OrderBilling = z.infer<typeof orderBillingSchema>;
+export const orderBillingSchema = z
+	.object({ ...billingAddressChoice, reference: text(100, "Skriv en referanseperson.") })
+	.superRefine(requireBillingAddress);
 
 export const companyChangesSchema = z
 	.object({
@@ -118,7 +115,7 @@ export function jobListingOrderSchema(settings: JobListingOrderSettings, today: 
 			.min(1, "Legg til minst én annonse.")
 			.max(MAX_LISTINGS_PER_ORDER, `Bestill høyst ${MAX_LISTINGS_PER_ORDER} annonser om gangen.`),
 		contact: orderContactSchema,
-		billing: orderBillingSchema.optional(),
+		billing: orderBillingSchema,
 		ehfInvoice: z.boolean().default(false),
 		note: optionalText(1000, "Tilleggsinformasjonen kan ha høyst 1000 tegn."),
 		confirmAmount: z.literal(true, { error: "Bekreft bestillingen og beløpet." }),

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { emailsFrom, sentEmails, tokenFrom } from "../../../test/confirmationEmails";
 import {
 	activityFor,
+	BILLING_ADDRESS,
 	DAY_IN_MS,
 	getProductId,
 	insertSemester,
@@ -44,11 +45,7 @@ function validForm(overrides: Record<string, unknown> = {}) {
 		wantsToUseEscape: "unsure" as const,
 		foodAndDrinks: true,
 		foodPurchasedBy: "company" as const,
-		billing: {
-			email: "faktura@fjordkode.no",
-			details: "Referanse: PO-2027-014",
-			ehfInvoice: false,
-		},
+		billing: { ...BILLING_ADDRESS, reference: "PO-2027-014", ehfInvoice: false },
 		targetDegrees: ["Bachelor" as const],
 		targetStudyPrograms: [],
 		consent: true,
@@ -204,8 +201,8 @@ describe("submit", () => {
 				employeeCount: 48,
 			},
 			billing: {
-				email: "faktura@fjordkode.no",
-				details: "Referanse: PO-2027-014",
+				addressId: expect.any(String),
+				reference: "PO-2027-014",
 				ehfInvoice: false,
 			},
 			consent: { version: "2026-10" },
@@ -321,39 +318,70 @@ describe("submit", () => {
 		expect(await applications(t)).toHaveLength(1);
 	});
 
-	it.each([
-		["only an email", { email: "faktura@fjordkode.no", ehfInvoice: false }],
-		["only a text and EHF", { details: "EHF til 982463718", ehfInvoice: true }],
-	])("accepts billing with %s", async (_case, billing) => {
-		const { t } = await setup();
+	it("keeps a typed billing address off the company until it is approved", async () => {
+		const { t, companyId } = await setup();
 		await withOpenSemester(t);
+		await t.run((ctx) => ctx.db.patch(companyId, { orgNumber: Number(VALID_ORG_NUMBER) }));
+		await submitWith(t, { form: validForm({ billing: BILLING_ADDRESS }) });
 
-		await submitWith(t, { form: validForm({ billing }) });
-
-		expect((await applications(t))[0]?.billing).toEqual(billing);
+		const billing = (await applications(t))[0]?.billing;
+		expect(billing).toEqual({ addressId: expect.any(String), ehfInvoice: false });
+		expect(await t.run((ctx) => ctx.db.query("billingAddresses").collect())).toEqual([
+			{ _id: billing?.addressId, _creationTime: expect.any(Number), ...BILLING_ADDRESS },
+		]);
+		expect(await t.query(api.companies.billingAddresses.listMasked, { companyId })).toEqual([]);
 	});
 
-	it("treats billing without an EHF answer as no EHF", async () => {
-		const { t } = await setup();
+	it("links a saved billing address and hides its email in the receipt", async () => {
+		const { t, companyId } = await setup();
 		await withOpenSemester(t);
+		const address = "Storgata 1, 0155 Oslo";
+		const addressId = await t.run((ctx) =>
+			ctx.db.insert("billingAddresses", { companyId, address, email: "faktura@fjordkode.no" }),
+		);
+		const form = validForm({
+			billing: { addressId, address: "Annen 1", email: "annen@example.test", reference: "Kari" },
+		});
+		expect(await refusalMessageFrom(submitWith(t, { form }))).toBe(
+			"Fakturaadressen finnes ikke lenger. Velg en annen.",
+		);
 
-		await submitWith(t, { form: validForm({ billing: { email: "faktura@fjordkode.no" } }) });
-
+		await t.run((ctx) => ctx.db.patch(companyId, { orgNumber: Number(VALID_ORG_NUMBER) }));
+		const { token = "" } = await submitWith(t, { form });
 		expect((await applications(t))[0]?.billing).toEqual({
-			email: "faktura@fjordkode.no",
+			addressId,
+			reference: "Kari",
 			ehfInvoice: false,
+		});
+		expect(await t.query(confirmation.link, { token })).toMatchObject({
+			receipt: { billing: { address, email: "f•••@fjordkode.no", reference: "Kari" } },
 		});
 	});
 
-	it("refuses billing with neither an email nor a text", async () => {
+	it.each([
+		[{ ehfInvoice: false }, "Skriv fakturaadressen."],
+		[{ email: BILLING_ADDRESS.email }, "Skriv fakturaadressen."],
+		[{ address: BILLING_ADDRESS.address }, "Skriv en gyldig fakturaepost."],
+	])("refuses billing with only %o", async (billing, message) => {
 		const { t } = await setup();
 		await withOpenSemester(t);
+		expect(await refusalMessageFrom(submitWith(t, { form: validForm({ billing }) }))).toBe(message);
+	});
 
-		expect(
-			await refusalMessageFrom(
-				submitWith(t, { form: validForm({ billing: { ehfInvoice: false } }) }),
-			),
-		).toBe("Skriv en e-post for faktura, eller hvordan dere vil ha fakturaen.");
+	it("keeps the billing text of a submission from the old form", async () => {
+		const { t } = await setup();
+		await withOpenSemester(t);
+		const { token = "" } = await submitWith(t, { confirm: false });
+		await t.run(async (ctx) => {
+			const pending = await ctx.db.query("pendingCompanyApplications").unique();
+			if (!pending) throw new Error("Expected the submission.");
+			const billing = { email: BILLING_ADDRESS.email, details: "Merk PO-1" };
+			await ctx.db.patch(pending._id, { form: { ...pending.form, billing } });
+		});
+		await t.mutation(confirmation.confirm, { token });
+		expect(await t.run((ctx) => ctx.db.query("billingAddresses").collect())).toMatchObject([
+			{ address: "Merk PO-1", email: BILLING_ADDRESS.email },
+		]);
 	});
 
 	it("saves one application when the same submission arrives twice", async () => {
@@ -614,7 +642,7 @@ describe("confirmation by email", () => {
 				availableDates: ["2027-02-09", "2027-02-16"],
 				venue: "campus",
 				wantsToUseEscape: "unsure",
-				billing: { email: "faktura@fjordkode.no", details: "Referanse: PO-2027-014" },
+				billing: { ...BILLING_ADDRESS, reference: "PO-2027-014" },
 				applicationDeadline: "2026-12-04",
 				late: false,
 			},

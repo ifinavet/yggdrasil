@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emailsFrom, sentEmails, tokenFrom } from "../../test/confirmationEmails";
 import {
 	asUser,
+	BILLING_ADDRESS,
 	DAY_IN_MS,
 	grantRole,
 	insertUser,
@@ -33,11 +34,7 @@ const LISTING_PRODUCT = {
 	active: true,
 };
 
-const billing = {
-	address: "Storgata 12, 0155 Oslo",
-	email: "faktura@fjordkode.no",
-	reference: "Ingrid",
-};
+const billing = { ...BILLING_ADDRESS, reference: "Ingrid" };
 
 function futureDate(days: number) {
 	return osloToday(Date.now() + days * DAY_IN_MS);
@@ -116,6 +113,13 @@ async function onlyOrder(t: TestBackend) {
 	return order;
 }
 
+async function addressesOf(t: TestBackend, companyId?: Id<"companies">) {
+	const rows = await t.run((ctx) => ctx.db.query("billingAddresses").collect());
+	return rows
+		.filter((row) => row.companyId === companyId)
+		.map(({ address, email }) => ({ address, email }));
+}
+
 beforeEach(() => {
 	stubRegistries({ unit: brregUnit() });
 });
@@ -138,8 +142,9 @@ describe("submit", () => {
 			quantity: 2,
 			priceOre: 550_000,
 			productName: "Stillingsannonse",
-			billing,
+			billing: { addressId: expect.any(String), reference: billing.reference },
 		});
+		expect(await addressesOf(f.t)).toEqual([BILLING_ADDRESS]);
 		expect(order.reference).toMatch(/^JL-\d{4}-0001$/);
 		expect(emails).toHaveLength(1);
 		expect(emails[0]?.to).toBe("ingrid@fjordkode.no");
@@ -154,14 +159,10 @@ describe("submit", () => {
 		expect((await onlyOrder(f.t)).ehfInvoice).toBe(false);
 	});
 
-	it("stores EHF on the order without touching the company billing", async () => {
+	it("stores EHF on the order", async () => {
 		const f = await fixture();
-		const before = await f.t.run((ctx) => ctx.db.get(f.companyId));
 		await submitOrder(f.t, existingCompanyForm(f, { ehfInvoice: true }));
-
 		expect((await onlyOrder(f.t)).ehfInvoice).toBe(true);
-		const after = await f.t.run((ctx) => ctx.db.get(f.companyId));
-		expect(after?.billing).toEqual(before?.billing);
 	});
 
 	it("prices a startup order per listing", async () => {
@@ -199,12 +200,56 @@ describe("submit", () => {
 		expect(await orders(f.t)).toHaveLength(0);
 	});
 
-	it("requires billing when the company has none on file", async () => {
+	it.each([
+		[{ reference: "Ingrid" }, "Skriv fakturaadressen."],
+		[{ ...BILLING_ADDRESS, reference: "" }, "Skriv en referanseperson."],
+	])("refuses billing with only %o", async (given, message) => {
 		const f = await fixture();
-		const message = await refusalMessageFrom(
-			submitOrder(f.t, existingCompanyForm(f, { billing: undefined })),
-		);
-		expect(message).toBe("Fyll inn fakturainformasjon.");
+		expect(
+			await refusalMessageFrom(submitOrder(f.t, existingCompanyForm(f, { billing: given }))),
+		).toBe(message);
+	});
+
+	it("links a picked address, and refuses one of another company or a new company", async () => {
+		const f = await fixture();
+		const { ownId, otherId } = await f.t.run(async (ctx) => {
+			const company = await ctx.db.get(f.companyId);
+			if (!company) throw new Error("Expected the company.");
+			const { _id, _creationTime, ...fields } = company;
+			const companyId = await ctx.db.insert("companies", { ...fields, orgNumber: 987654321 });
+			return {
+				ownId: await ctx.db.insert("billingAddresses", {
+					companyId: f.companyId,
+					...BILLING_ADDRESS,
+				}),
+				otherId: await ctx.db.insert("billingAddresses", { companyId, ...BILLING_ADDRESS }),
+			};
+		});
+		const unclaimedId = await f.t.run((ctx) => ctx.db.insert("billingAddresses", BILLING_ADDRESS));
+		const newCompany = {
+			kind: "new" as const,
+			orgNumber: VALID_ORG_NUMBER,
+			displayName: "Fjordkode",
+			description: "<p>Vi lager programvare.</p>",
+			logo: await uploadLogo(f.t),
+		};
+		const pick = (addressId: string, overrides = {}) =>
+			submitOrder(
+				f.t,
+				existingCompanyForm(f, { billing: { addressId, reference: "Ingrid" }, ...overrides }),
+			);
+		for (const refused of [
+			pick(otherId),
+			pick(unclaimedId),
+			pick(ownId, { company: newCompany }),
+			pick(unclaimedId, { company: newCompany }),
+		]) {
+			expect(await refusalMessageFrom(refused)).toBe(
+				"Fakturaadressen finnes ikke lenger. Velg en annen.",
+			);
+		}
+		await pick(ownId);
+		expect((await onlyOrder(f.t)).billing).toEqual({ addressId: ownId, reference: "Ingrid" });
 	});
 
 	it("refuses orders while the form is closed", async () => {
@@ -369,6 +414,7 @@ describe("confirm", () => {
 		expect(await orders(f.t)).toHaveLength(0);
 		const items = await f.t.run((ctx) => ctx.db.query("jobListingOrderItems").collect());
 		expect(items).toHaveLength(0);
+		expect(await addressesOf(f.t)).toEqual([]);
 	});
 
 	it("opens an update request when the company asked for changes", async () => {
@@ -441,8 +487,7 @@ describe("admin review", () => {
 			["Backendutvikler", true, f.companyId],
 			["Frontendutvikler", true, f.companyId],
 		]);
-		const company = await f.t.run((ctx) => ctx.db.get(f.companyId));
-		expect(company?.billing).toEqual(billing);
+		expect(await addressesOf(f.t, f.companyId)).toEqual([BILLING_ADDRESS]);
 		expect((await onlyOrder(f.t)).status).toBe("published");
 		const [published] = emailsFrom(spy);
 		expect(published?.html).toContain(`/job-listings/${listings[0]?._id}`);
@@ -546,8 +591,8 @@ describe("admin review", () => {
 			name: "Fjordkode",
 			registryName: "FJORDKODE AS",
 			description: "<p>Vi lager programvare.</p>",
-			billing,
 		});
+		expect(await addressesOf(f.t, created?._id)).toEqual([BILLING_ADDRESS]);
 	});
 
 	it("rejects with a reason, closes the update request and emails the contact", async () => {

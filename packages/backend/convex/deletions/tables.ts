@@ -1,5 +1,6 @@
 export const HIDDEN_WHEN_DELETED = [
 	"accessRights",
+	"billingAddresses",
 	"companies",
 	"companyApplicationActivity",
 	"companyApplicationConfirmations",
@@ -27,6 +28,7 @@ export const NEVER_HARD_DELETED = [...HIDDEN_WHEN_DELETED, "points"] as const;
 export type GuardedTable = (typeof NEVER_HARD_DELETED)[number];
 
 export const DELETION_KINDS = [
+	"billingAddress",
 	"company",
 	"companyApplication",
 	"companyContact",

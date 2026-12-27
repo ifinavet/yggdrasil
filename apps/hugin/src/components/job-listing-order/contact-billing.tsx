@@ -5,6 +5,7 @@ import { Checkbox } from "@workspace/ui/components/checkbox";
 import { FieldLabel } from "@workspace/ui/components/field";
 import { Input } from "@workspace/ui/components/input";
 import { type ComponentProps, useState } from "react";
+import { BillingAddressPicker, useSavedBilling } from "@/components/billing-address-picker";
 import { billingCopy, contactCopy } from "@/lib/job-listing-order/copy";
 import { AddressInput } from "./address-input";
 import { FormRow } from "./form-row";
@@ -68,54 +69,48 @@ export function ContactFieldset({ form }: Readonly<{ form: OrderFormApi }>) {
 	);
 }
 
-export function BillingFieldset({
-	form,
-	required,
-}: Readonly<{ form: OrderFormApi; required: boolean }>) {
-	const changeBilling = useStore(form.store, (state) => state.values.changeBilling);
-	const [addressId, setAddressId] = useState<string>();
+export function BillingFieldset({ form }: Readonly<{ form: OrderFormApi }>) {
+	const companyId = useStore(form.store, ({ values }) => values.company.companyId);
+	const saved = useSavedBilling(companyId);
+	const [inputId, setInputId] = useState<string>();
 	return (
 		<OrderSection legend={billingCopy.legend}>
-			{!required && (
-				<form.Field name="changeBilling">
-					{(field) => (
-						<div className="flex items-center gap-3">
-							<Checkbox
-								id="order-change-billing"
-								checked={field.state.value}
-								onCheckedChange={(checked) => field.handleChange(checked === true)}
-							/>
-							<FieldLabel htmlFor="order-change-billing">{billingCopy.change}</FieldLabel>
-						</div>
-					)}
-				</form.Field>
-			)}
-			{(required || changeBilling) && (
-				<>
-					<form.Field name="billing.address">
-						{(field) => (
-							<FormRow
-								label={billingCopy.address}
-								htmlFor={addressId}
-								errors={field.state.meta.errors}
-							>
-								<AddressInput
-									label={billingCopy.address}
-									value={field.state.value}
-									invalid={field.state.meta.errors.length > 0}
-									onBlur={field.handleBlur}
-									onChange={field.handleChange}
-									onInputId={setAddressId}
+			<form.Field name="billing.addressId">
+				{({ state, handleChange }) => (
+					<>
+						<BillingAddressPicker saved={saved} value={state.value} onChange={handleChange} />
+						{!state.value && (
+							<>
+								<form.Field name="billing.address">
+									{(field) => (
+										<FormRow
+											label={billingCopy.address}
+											htmlFor={inputId}
+											errors={field.state.meta.errors}
+										>
+											<AddressInput
+												label={billingCopy.address}
+												value={field.state.value}
+												invalid={field.state.meta.errors.length > 0}
+												onBlur={field.handleBlur}
+												onChange={field.handleChange}
+												onInputId={setInputId}
+											/>
+										</FormRow>
+									)}
+								</form.Field>
+								<TextField
+									form={form}
+									name="billing.email"
+									label={billingCopy.email}
+									type="email"
 								/>
-							</FormRow>
+							</>
 						)}
-					</form.Field>
-					<div className="grid gap-5 sm:grid-cols-2">
-						<TextField form={form} name="billing.email" label={billingCopy.email} type="email" />
-						<TextField form={form} name="billing.reference" label={billingCopy.reference} />
-					</div>
-				</>
-			)}
+					</>
+				)}
+			</form.Field>
+			<TextField form={form} name="billing.reference" label={billingCopy.reference} />
 			<form.Field name="ehfInvoice">
 				{(field) => (
 					<div className="flex items-center gap-3">
