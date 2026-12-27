@@ -2,6 +2,7 @@ import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
 import { accountForEmail } from "../iam/accounts";
+import { recordChange } from "../users/organization/history";
 import { getCurrentUser, getCurrentUserOrThrow } from "./currentUser";
 
 export const accessRoles = v.union(
@@ -132,6 +133,7 @@ export async function assignAccessRole(
 	ctx: MutationCtx,
 	userId: Id<"users">,
 	role: AccessRole,
+	changedBy: Id<"users"> | undefined,
 ): Promise<void> {
 	await requireRemainingSuperAdmin(ctx, userId, role);
 
@@ -145,6 +147,7 @@ export async function assignAccessRole(
 	} else {
 		await ctx.db.insert("accessRights", { userId, role });
 	}
+	await recordChange(ctx, userId, { role: usersRights?.role }, { role }, changedBy);
 }
 
 export async function findRevocableAccessRight(
@@ -173,8 +176,8 @@ export const upsertAccessRights = mutation({
 		role: accessRoles,
 	},
 	handler: async (ctx, { userId, role }) => {
-		await requireRole(ctx, superAdminRoles);
+		const caller = await requireRole(ctx, superAdminRoles);
 
-		await assignAccessRole(ctx, userId, role);
+		await assignAccessRole(ctx, userId, role, caller._id);
 	},
 });

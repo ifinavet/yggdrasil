@@ -1,5 +1,6 @@
 import type { api } from "@workspace/backend/convex/api";
 import { type ContactField, formatPhone } from "@workspace/shared/organization/contact";
+import type { MemberField } from "@workspace/shared/organization/history";
 import { hasSearchWords, matchesSearch } from "@workspace/shared/utils";
 import type { FunctionReturnType } from "convex/server";
 
@@ -16,13 +17,26 @@ export const CONTACT_LABELS: Record<ContactField, string> = {
 	cardNumber: "UiO-kortnummer",
 };
 
+export const MEMBER_LABELS: Record<MemberField, string> = {
+	...CONTACT_LABELS,
+	joined: "Lagt til i Bifrost",
+	position: "Verv",
+	group: "Gruppe",
+	termEndsOn: "Verv til",
+	positionEmail: "Verv-e-post",
+	role: "Tilgangsrolle",
+	uioEmail: "UiO-e-post",
+	semesterPlanAccess: "Tilgang til semesterplanen",
+};
+
 export const BOARD_SECTION = "Styret";
+export const NO_POSITION = "Intern";
 export const PENDING_TEXT = "Har ikke logget inn ennå";
 const NO_GROUP_SECTION = "Uten gruppe";
 const UNRANKED = Number.POSITIVE_INFINITY;
 
 export function isBoardMember(member: Pick<Member, "position">) {
-	return member.position !== "Intern";
+	return member.position !== NO_POSITION;
 }
 
 export function memberTitle(member: Pick<Member, "position" | "group">) {
