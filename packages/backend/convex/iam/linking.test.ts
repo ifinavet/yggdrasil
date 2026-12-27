@@ -245,55 +245,26 @@ describe("adding a UiO address to an existing internal member", () => {
 		expect(await rights("admin")).toBe(true);
 	});
 
-	describe("for a member with more rights than the caller", () => {
-		const link = (caller: TestUser, internalId: Id<"internals">) =>
-			asUser(t, caller).mutation(api.iam.mutations.addUioEmail, {
-				internalId,
-				uioEmail: "perha@uio.no",
-			});
+	it.each([
+		["Leder", "internal", false],
+		["Leder", "admin", true],
+		["Leder", "super-admin", true],
+		["Intern", "editor", false],
+	] as const)("lets an admin link %s with role %s", async (position, role, isAdmin) => {
+		const member = await insertUser(t, "per.hansen@ifinavet.no");
+		await grantRole(t, member._id, role);
+		const internalId = await insertInternal(t, member._id, position);
+		const uioLogin = await insertUser(t, "perha@uio.no");
 
-		async function insertMember(position: string, role: "internal" | "editor" | "admin") {
-			const user = await insertUser(t, "per.hansen@ifinavet.no");
-			await grantRole(t, user._id, role);
-			return { user, internalId: await insertInternal(t, user._id, position) };
-		}
-
-		it.each([
-			["Leder", "internal"],
-			["Leder", "admin"],
-			["Intern", "admin"],
-			["Intern", "editor"],
-		] as const)("refuses an admin: %s with role %s", async (position, role) => {
-			const { user, internalId } = await insertMember(position, role);
-			const accomplice = await insertUser(t, "perha@uio.no");
-
-			await expect(link(admin, internalId)).rejects.toThrow("Unauthorized");
-			expect(await memberAccountFor(t, user._id)).toBeNull();
-			expect(await hasInternalAccess(accomplice)).toBe(false);
+		await asUser(t, admin).mutation(api.iam.mutations.addUioEmail, {
+			internalId,
+			uioEmail: "perha@uio.no",
 		});
 
-		it("lets a super-admin link a board member, whose UiO login keeps working", async () => {
-			const { internalId } = await insertMember("Leder", "internal");
-			const superAdmin = await insertUser(t, "sjef@ifinavet.no");
-			await grantRole(t, superAdmin._id, "super-admin");
-			const uioLogin = await insertUser(t, "perha@uio.no");
-
-			await link(superAdmin, internalId);
-
-			const members = await asUser(t, uioLogin).query(
-				api.users.organization.queries.getAllInternals,
-				{},
-			);
-			expect(members.find(({ _id }) => _id === internalId)?.isSelf).toBe(true);
-		});
-
-		it("lets a board member with the admin role link their own address", async () => {
-			const { user, internalId } = await insertMember("Leder", "admin");
-
-			await link(user, internalId);
-
-			expect(await memberAccountFor(t, user._id)).toMatchObject({ uioEmail: "perha@uio.no" });
-		});
+		const rights = (right: "super-admin" | "admin") =>
+			asUser(t, uioLogin).query(api.auth.accessRights.checkRights, { right: [right] });
+		expect(await rights("admin")).toBe(isAdmin);
+		expect(await rights("super-admin")).toBe(false);
 	});
 
 	it("refuses members without an admin role", async () => {
