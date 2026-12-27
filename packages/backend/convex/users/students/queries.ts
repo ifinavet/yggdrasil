@@ -6,7 +6,7 @@ import { adminRoles, requireRole } from "../../auth/accessRights";
 import { getCurrentUser, getCurrentUserOrThrow } from "../../auth/currentUser";
 import { query } from "../../functions";
 import { fullName } from "../names";
-import { studentForUser } from "./helper";
+import { searchStudents, studentForUser } from "./helper";
 
 export const getAllPaged = query({
 	args: {
@@ -16,12 +16,9 @@ export const getAllPaged = query({
 	handler: async (ctx, { search, paginationOpts }) => {
 		await requireRole(ctx, adminRoles);
 
-		const students = await (search && search.length > 0
-			? ctx.db
-					.query("students")
-					.withSearchIndex("search_name", (q) => q.search("name", search))
-					.paginate(paginationOpts)
-			: ctx.db.query("students").paginate(paginationOpts));
+		const students = search?.trim()
+			? { page: await searchStudents(ctx, search), isDone: true, continueCursor: "" }
+			: await ctx.db.query("students").paginate(paginationOpts);
 
 		const studentsWithLockedStatus = await Promise.all(
 			students.page.map(async (student) => {
@@ -30,7 +27,7 @@ export const getAllPaged = query({
 
 				return {
 					...student,
-					name: (user && fullName(user)) || student.name,
+					name: user ? fullName(user) : "",
 					status: user ? userLocked : "Ikke registrert",
 				};
 			}),
@@ -75,7 +72,7 @@ export const getAllWithPoints = query({
 			const user = await ctx.db.get(student.userId);
 			studentsWithPoints.push({
 				id: student._id,
-				name: (user && fullName(user)) || student.name,
+				name: user ? fullName(user) : "",
 				points: totalPoints(points),
 			});
 		}
@@ -144,6 +141,6 @@ export const missingProfile = query({
 		const student = await studentForUser(ctx, user._id);
 
 		if (student) return null;
-		return { externalId: user.externalId, name: fullName(user) };
+		return { externalId: user.externalId };
 	},
 });

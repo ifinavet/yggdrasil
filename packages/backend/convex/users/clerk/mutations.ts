@@ -11,7 +11,7 @@ import { internalMutation, type MutationCtx } from "../../functions";
 import { activateOnSignIn } from "../../iam/lifecycle";
 import { sha256 } from "../../lib/tokens";
 import { removeSeenGuideSteps } from "../guides/mutations";
-import { copyName } from "../names";
+import { fullName, nameAccount } from "../names";
 import { offboardIfJustRemoved } from "../organization/undo";
 
 const ANONYMIZED_USER = {
@@ -52,12 +52,15 @@ export const upsertFromClerk = internalMutation({
 
 		const user = await userByExternalId(ctx, data.id);
 		const userId = user?._id ?? (await ctx.db.insert("users", userAttributes));
-		if (user) await ctx.db.patch(user._id, userAttributes);
+		if (user) {
+			const { firstName, lastName } = fullName(userAttributes) ? userAttributes : user;
+			await ctx.db.patch(user._id, { ...userAttributes, firstName, lastName });
+		}
 
 		const current = await ctx.db.get(userId);
 		if (!current) return;
 		await activateOnSignIn(ctx, current);
-		await copyName(ctx, current);
+		await nameAccount(ctx, current);
 	},
 });
 

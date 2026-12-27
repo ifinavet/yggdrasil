@@ -8,7 +8,7 @@ export const studentDegree = literalUnion(DEGREE_TYPES);
 export const studentsSchema = {
 	students: defineTable({
 		userId: v.id("users"),
-		name: v.string(),
+		name: v.optional(v.string()),
 		studyProgram: v.string(),
 		semester: v.optional(v.number()),
 		year: v.number(),
@@ -17,8 +17,5 @@ export const studentsSchema = {
 	})
 		.index("by_studyProgram", ["studyProgram"])
 		.index("by_userId", ["userId"])
-		.index("by_graduatedAt", ["graduatedAt"])
-		.searchIndex("search_name", {
-			searchField: "name",
-		}),
+		.index("by_graduatedAt", ["graduatedAt"]),
 };
