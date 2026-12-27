@@ -5,7 +5,9 @@ import { asyncMap } from "convex-helpers";
 import type { Doc } from "../_generated/dataModel";
 import { adminRoles, requireRole } from "../auth/accessRights";
 import { query } from "../functions";
+import { fullName } from "../users/names";
 import { googleConfig, slackConfig, slackInviteLink, workspaceDomain } from "./config";
+import { accountName } from "./names";
 import { isCurrentStage } from "./schema";
 
 const MAX_ROWS = 200;
@@ -34,15 +36,16 @@ export const overview = query({
 			latest("cancelled"),
 		]);
 
-		const accounts = [
+		const shown = [
 			...onboarding,
 			...active.filter((account) => !account.welcomeSentAt && account.lastError),
 			...offboarding,
 			...offboarded.filter((account) => account.slackUserId && !account.slackDeactivatedAt),
 			...cancelled.filter((account) => account.lastError),
-		].map((account) => ({
+		];
+		const accounts = await asyncMap(shown, async (account) => ({
 			_id: account._id,
-			name: `${account.firstName} ${account.lastName}`.trim() || account.workspaceEmail,
+			name: fullName(await accountName(ctx, account)) || account.workspaceEmail,
 			workspaceEmail: account.workspaceEmail,
 			uioEmail: account.uioEmail,
 			stage: account.stage,

@@ -63,8 +63,7 @@ async function insertAccount(
 	return await ctx.db.insert("memberAccounts", {
 		workspaceEmail: workspaceEmail(person),
 		uioEmail: person.uio,
-		firstName: person.firstName,
-		lastName: person.lastName,
+		...(!fields.userId && { firstName: person.firstName, lastName: person.lastName }),
 		...(await chooseGroup(ctx, group)),
 		updatedAt,
 		...fields,

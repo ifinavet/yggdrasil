@@ -186,7 +186,7 @@ export async function loadInsightEvents(ctx: QueryCtx, now: number) {
 			companyId: event.hostingCompany,
 			companyName: companies.get(event.hostingCompany) ?? "Ukjent bedrift",
 			companyFirstStart: firstStarts.get(event.hostingCompany) ?? event.eventStart,
-			food: (event.foodItem ? foods.get(event.foodItem) : null) ?? event.food ?? null,
+			food: (event.foodItem && foods.get(event.foodItem)) ?? null,
 			lead: stats.leadTimeBuckets ?? [],
 			gotSeat: stats.seatPathBuckets ?? [],
 			reminder: stats.reminderTally ?? null,

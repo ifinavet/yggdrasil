@@ -36,6 +36,7 @@ export function BulkTaggingToolbar<T extends string>({
 	onSemesterChange,
 	onlyUnconfirmed,
 	onOnlyUnconfirmedChange,
+	unconfirmedLabel = "Bare gjettede og umerkede",
 	options,
 	value,
 	onValueChange,
@@ -50,6 +51,7 @@ export function BulkTaggingToolbar<T extends string>({
 	onSemesterChange: (key: string) => void;
 	onlyUnconfirmed: boolean;
 	onOnlyUnconfirmedChange: (checked: boolean) => void;
+	unconfirmedLabel?: string;
 	options: readonly { value: T; label: string }[];
 	value: T | undefined;
 	onValueChange: (value: T) => void;
@@ -73,7 +75,7 @@ export function BulkTaggingToolbar<T extends string>({
 					checked={onlyUnconfirmed}
 					onCheckedChange={onOnlyUnconfirmedChange}
 				/>
-				<Label htmlFor="only-unconfirmed">Bare gjettede og umerkede</Label>
+				<Label htmlFor="only-unconfirmed">{unconfirmedLabel}</Label>
 			</div>
 			<div className="ml-auto flex items-center gap-2">
 				<Select value={value ?? ""} onValueChange={(next) => onValueChange(next as T)}>
