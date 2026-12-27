@@ -1,9 +1,8 @@
 import { hasEventText } from "@workspace/shared/events/checklist";
 import { osloToday, termOfDay } from "@workspace/shared/time";
 import type { Doc, Id } from "../_generated/dataModel";
-import { hideDeletedFromWriter, withDeleted } from "../deletions/database";
+import { withDeleted } from "../deletions/database";
 import type { MutationCtx, QueryCtx } from "../functions";
-import { migrations } from "../migrations";
 
 type SlugSource = Pick<Doc<"events">, "title" | "eventStart">;
 
@@ -97,12 +96,3 @@ export async function ownSlug(
 	if (event.slug && (await keepsSlug(ctx, event, event.slug))) return event.slug;
 	return await newSlug(ctx, event._id, source);
 }
-
-export const repairSlugs = migrations.define({
-	table: "events",
-	batchSize: 20,
-	migrateOne: async (ctx, event) => {
-		const slug = await ownSlug({ ...ctx, db: hideDeletedFromWriter(ctx.db) }, event);
-		if (slug !== event.slug) return { slug };
-	},
-});
