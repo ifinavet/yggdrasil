@@ -52,6 +52,27 @@ describe("getByEventId", () => {
 		expect(lists.registered[0].userName).toBe("Kari Nordmann");
 	});
 
+	it("gives the student profile to admins only", async () => {
+		const { t, companyId } = await setup();
+		const eventId = await insertEvent(t, companyId);
+		const withProfile = await insertUser(t, "sitter@example.com");
+		const studentId = await insertStudent(t, withProfile._id);
+		const withoutProfile = await insertUser(t, "uten@example.com");
+		await insertRegistration(t, eventId, withProfile._id, "registered", 1);
+		await insertRegistration(t, eventId, withoutProfile._id, "registered", 2);
+		const admin = await insertUser(t, "admin@example.com");
+		await grantRole(t, admin._id, "admin");
+		const internal = await insertUser(t, "intern@example.com");
+		await grantRole(t, internal._id, "internal");
+		const profiles = async (user: typeof admin) =>
+			(
+				await asUser(t, user).query(queries.getByEventId, { eventIdentifier: eventId })
+			).registered.map((entry) => entry.studentId);
+
+		expect(await profiles(admin)).toEqual([studentId, undefined]);
+		expect(await profiles(internal)).toEqual([undefined, undefined]);
+	});
+
 	it("falls back to placeholders when the registrant is gone", async () => {
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId);

@@ -1,10 +1,16 @@
 import { ConvexError, v } from "convex/values";
-import { currentUserHasRole, internalRoles, requireRole } from "../../auth/accessRights";
+import {
+	adminRoles,
+	currentUserHasRole,
+	internalRoles,
+	requireRole,
+} from "../../auth/accessRights";
 import {
 	getCurrentUser as getCurrentUserOrNull,
 	getCurrentUserOrThrow,
 } from "../../auth/currentUser";
 import { query } from "../../functions";
+import { studentForUser } from "../../users/students/helper";
 import { getEventByIdentifier, isEventOrganizerOrAdmin } from "../helper";
 import { OFFER_ANSWER_WINDOW_MS } from "../waitlist/offer";
 import { getRegistrantStatistics } from "./statistics";
@@ -26,11 +32,14 @@ export const getByEventId = query({
 			.withIndex("by_eventIdAndRegistrationTime", (q) => q.eq("eventId", event._id))
 			.collect();
 
+		const canOpenStudents = await currentUserHasRole(ctx, adminRoles);
 		const registrationsWithUsers = await Promise.all(
 			registrations.map(async (registration) => {
 				const user = await ctx.db.get(registration.userId);
+				const student = canOpenStudents ? await studentForUser(ctx, registration.userId) : null;
 				return {
 					...registration,
+					studentId: student?._id,
 					userName: user ? `${user.firstName} ${user.lastName}` : "Ukjent bruker",
 					userEmail: user ? user.email : "Ukjent e-post",
 				};

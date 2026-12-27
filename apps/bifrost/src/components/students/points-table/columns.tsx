@@ -15,12 +15,14 @@ import {
 } from "@workspace/ui/components/alert-dialog";
 import { Button } from "@workspace/ui/components/button";
 import { Trash } from "lucide-react";
+import Link from "next/link";
 import type { DataTableFeatures } from "@/components/common/tables/data-table";
 
 export type Point = {
 	pointId: Id<"points">;
 	severity: number;
 	reason: string;
+	eventId?: Id<"events">;
 	awardedTime: Date;
 };
 
@@ -44,6 +46,14 @@ export const createColumns = (
 	{
 		accessorKey: "reason",
 		header: "Årsak",
+		cell: ({ row: { original } }) =>
+			original.eventId ? (
+				<Link className="text-primary hover:underline" href={`/events/${original.eventId}`}>
+					{original.reason}
+				</Link>
+			) : (
+				original.reason
+			),
 	},
 	{
 		accessorKey: "severity",
