@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { insertInternalGroup } from "../../test/admissions-fixtures";
 import {
 	asUser,
 	grantRole,
@@ -95,6 +96,8 @@ describe("semester plan access", () => {
 		const leader = await internal(t, "leder@ifinavet.no", "Styret");
 		const superAdmin = await insertUser(t, "web@ifinavet.no");
 		await grantRole(t, superAdmin._id, "super-admin");
+		await insertInternalGroup(t, "Bedrift");
+		await insertInternalGroup(t, "Styret");
 		const updateInternal = api.users.organization.mutations.updateInternal;
 
 		for (const change of [

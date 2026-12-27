@@ -13,7 +13,7 @@ import { useId, useState } from "react";
 import { OnboardMemberForm } from "./onboard-member-form";
 
 type FormerMember = FunctionReturnType<typeof api.users.organization.former.list>[number];
-type EntryProps = Readonly<{ domain: string | null; groups: readonly string[] }>;
+type EntryProps = Readonly<{ domain: string | null }>;
 
 export function FormerMembers(entry: EntryProps) {
 	const [open, setOpen] = useState(false);

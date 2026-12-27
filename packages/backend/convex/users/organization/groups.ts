@@ -4,6 +4,7 @@ import { adminRoles, internalRoles, requireRole, userHasRole } from "../../auth/
 import { deletionReceipt, softDelete } from "../../deletions/softDelete";
 import type { MutationCtx, QueryCtx } from "../../functions";
 import { mutation, query } from "../../functions";
+import { requireBoardGroupAccess } from "../../semesterPlanning/access";
 
 export const MAX_INTERNAL_GROUPS = 100;
 
@@ -30,6 +31,21 @@ export async function requireUniqueName(
 		.take(2);
 	if (existing.some((group) => group._id !== except))
 		throw new ConvexError("Gruppenavnet er allerede i bruk.");
+}
+
+async function hasMembers(ctx: QueryCtx, { _id }: Doc<"internalGroups">) {
+	const [member, invited] = await Promise.all([
+		ctx.db
+			.query("internals")
+			.withIndex("by_groupId", (q) => q.eq("groupId", _id))
+			.first(),
+		ctx.db
+			.query("memberAccounts")
+			.withIndex("by_stage", (q) => q.eq("stage", "onboarding"))
+			.filter((q) => q.eq(q.field("groupId"), _id))
+			.first(),
+	]);
+	return Boolean(member || invited);
 }
 
 async function hasReferences(ctx: QueryCtx | MutationCtx, group: Doc<"internalGroups">) {
@@ -66,17 +82,18 @@ export const save = mutation({
 		leader: v.optional(v.union(v.id("users"), v.null())),
 	},
 	handler: async (ctx, args) => {
-		await requireRole(ctx, adminRoles);
+		const caller = await requireRole(ctx, adminRoles);
 		const group = args.groupId ? await ctx.db.get(args.groupId) : null;
 		if (args.groupId && !group) throw new ConvexError("Fant ikke arbeidsgruppen.");
 		const name = groupName(args.name);
 		const description = groupDescription(args.description);
 		await requireUniqueName(ctx, name, group?._id);
 		if (group) {
-			if (name !== group.name && (await hasReferences(ctx, group)))
-				throw new ConvexError(
-					"Gruppenavnet kan ikke endres mens medlemmer eller søkere bruker gruppen.",
-				);
+			if (name !== group.name) {
+				await requireBoardGroupAccess(ctx, caller._id, [name, group.name]);
+				if (await hasReferences(ctx, group))
+					throw new ConvexError("Gruppenavnet kan ikke endres mens søkere bruker gruppen.");
+			}
 		} else {
 			const count = await ctx.db
 				.query("internalGroups")
@@ -105,7 +122,7 @@ export const remove = mutation({
 		const user = await requireRole(ctx, adminRoles);
 		const group = await ctx.db.get(groupId);
 		if (!group) return null;
-		if (group.leader || (await hasReferences(ctx, group)))
+		if (group.leader || (await hasMembers(ctx, group)) || (await hasReferences(ctx, group)))
 			throw new ConvexError("Flytt medlemmer og søkere til en annen gruppe før du sletter den.");
 		return await softDelete(ctx, {
 			kind: "internalGroup",

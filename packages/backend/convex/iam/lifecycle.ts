@@ -13,6 +13,7 @@ async function makeInternal(ctx: MutationCtx, account: Doc<"memberAccounts">, us
 	if (!existing) {
 		await ctx.db.insert("internals", {
 			userId,
+			groupId: account.groupId,
 			group: account.group,
 			position: "Intern",
 			...(await claimContact(ctx, account, userId)),
@@ -70,6 +71,7 @@ export async function startOffboarding(
 		workspaceEmail: email,
 		firstName: user?.firstName ?? "",
 		lastName: user?.lastName ?? "",
+		groupId: internalMember.groupId,
 		group: internalMember.group,
 		stage: "offboarding",
 		google: "pending",

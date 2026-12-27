@@ -13,6 +13,7 @@ import { usersWithEmail } from "../../iam/accounts";
 import { studentForUser } from "../students/helper";
 import { onboardingContact } from "./former";
 import { internalForCaller } from "./helper";
+import { groupName } from "./membership";
 
 const MAX_PENDING = 200;
 
@@ -60,7 +61,7 @@ export const getTheBoard = query({
 					_id: member._id,
 					userId: member.userId,
 					position: member.position,
-					group: member.group,
+					group: await groupName(ctx, member),
 					positionEmail: member.positionEmail,
 					rank: member.rank,
 					fullName: (user && `${user.firstName} ${user.lastName}`) ?? "Styremedlem",
@@ -114,6 +115,7 @@ export const getById = query({
 
 		return {
 			...internal,
+			group: await groupName(ctx, internal),
 			fullName: `${user.firstName} ${user.lastName}`,
 			email: user.email,
 			image: user.image,
@@ -129,13 +131,14 @@ export const getAll = query({
 		const internals = await ctx.db.query("internals").collect();
 
 		return await Promise.all(
-			internals.map(async ({ _id, userId, position, group, semesterPlanAccess }) => {
+			internals.map(async (member) => {
+				const { _id, userId, position, semesterPlanAccess } = member;
 				const user = await ctx.db.get(userId);
 				return {
 					_id,
 					userId,
 					position,
-					group,
+					group: await groupName(ctx, member),
 					semesterPlanAccess,
 					fullName: user ? `${user.firstName} ${user.lastName}` : "Ukjent, Error",
 				};
@@ -182,36 +185,35 @@ export const getAllInternals = query({
 		]);
 
 		return await Promise.all(
-			internals.map(
-				async ({ _id, userId, position, group, positionEmail, rank, termEndsOn, contact }) => {
-					const [user, account] = await Promise.all([
-						ctx.db.get(userId),
-						ctx.db
-							.query("memberAccounts")
-							.withIndex("by_userId", (q) => q.eq("userId", userId))
-							.first(),
-					]);
+			internals.map(async (member) => {
+				const { _id, userId, position, positionEmail, rank, termEndsOn, contact } = member;
+				const [user, account] = await Promise.all([
+					ctx.db.get(userId),
+					ctx.db
+						.query("memberAccounts")
+						.withIndex("by_userId", (q) => q.eq("userId", userId))
+						.first(),
+				]);
 
-					return {
-						_id,
-						userId,
-						position,
-						group,
-						positionEmail,
-						rank,
-						termEndsOn,
-						pending: false as const,
-						contact: contact ?? {},
-						fullName: user ? `${user.firstName} ${user.lastName}` : "Ukjent, Error",
-						email: account?.workspaceEmail ?? user?.email ?? "Ukjent, Error",
-						uioEmail: account?.uioEmail,
-						studyProgram: await studyProgramFor(ctx, userId, account?.uioEmail),
-						image: user?.image,
-						isSelf: _id === own?._id,
-						...(isAdmin ? await managementDetails(ctx, userId, account) : {}),
-					};
-				},
-			),
+				return {
+					_id,
+					userId,
+					position,
+					group: await groupName(ctx, member),
+					positionEmail,
+					rank,
+					termEndsOn,
+					pending: false as const,
+					contact: contact ?? {},
+					fullName: user ? `${user.firstName} ${user.lastName}` : "Ukjent, Error",
+					email: account?.workspaceEmail ?? user?.email ?? "Ukjent, Error",
+					uioEmail: account?.uioEmail,
+					studyProgram: await studyProgramFor(ctx, userId, account?.uioEmail),
+					image: user?.image,
+					isSelf: _id === own?._id,
+					...(isAdmin ? await managementDetails(ctx, userId, account) : {}),
+				};
+			}),
 		);
 	},
 });
@@ -229,7 +231,7 @@ export const getPendingMembers = query({
 				_id: account._id,
 				pending: true as const,
 				position: "Intern",
-				group: account.group,
+				group: await groupName(ctx, account),
 				contact: (await onboardingContact(ctx, account)).contact ?? {},
 				fullName: `${account.firstName} ${account.lastName}`,
 				email: account.workspaceEmail,

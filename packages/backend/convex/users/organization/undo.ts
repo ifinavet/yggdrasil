@@ -24,22 +24,21 @@ async function requireRightToGrantRole(ctx: MutationCtx, deletion: Deletion) {
 	await requireRole(ctx, onlyInternal ? adminRoles : superAdminRoles);
 }
 
-async function requireGroup(ctx: MutationCtx, name: string) {
-	const groups = await withDeleted(ctx)
-		.query("internalGroups")
-		.withIndex("by_name", (q) => q.eq("name", name))
-		.collect();
-	if (groups.length > 0 && groups.every(({ deletedAt }) => deletedAt !== undefined)) {
-		throw new ConvexError(`Gruppen «${name}» er slettet i mellomtiden. Gjenopprett den først.`);
+async function requireGroup(ctx: MutationCtx, groupId: Id<"internalGroups"> | undefined) {
+	const group = groupId && (await withDeleted(ctx).get(groupId));
+	if (group && group.deletedAt !== undefined) {
+		throw new ConvexError(
+			`Gruppen «${group.name}» er slettet i mellomtiden. Gjenopprett den først.`,
+		);
 	}
 }
 
 async function requireRoomForMember(ctx: MutationCtx, deletion: Deletion) {
-	const { userId, group } = await requireDeletedRow(ctx, deletion, "internals");
+	const { userId, groupId } = await requireDeletedRow(ctx, deletion, "internals");
 	if ((await getAssignedAccessRole(ctx, userId)) !== null) {
 		throw new ConvexError("Personen har fått tilgang på nytt i mellomtiden.");
 	}
-	await requireGroup(ctx, group);
+	await requireGroup(ctx, groupId);
 }
 
 async function offboard(ctx: MutationCtx, internal: Doc<"internals"> | undefined) {

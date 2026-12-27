@@ -7,6 +7,7 @@ import { userByExternalId } from "../auth/currentUser";
 import { purge, withDeleted } from "../deletions/database";
 import { internalMutation, type MutationCtx } from "../functions";
 import { requireLocal } from "../products/localSeed";
+import { chooseGroup } from "../users/organization/membership";
 import { studentForUser } from "../users/students/helper";
 import { runJob, STALLED_MESSAGE } from "./jobs";
 
@@ -64,7 +65,7 @@ async function insertAccount(
 		uioEmail: person.uio,
 		firstName: person.firstName,
 		lastName: person.lastName,
-		group,
+		...(await chooseGroup(ctx, group)),
 		updatedAt,
 		...fields,
 	});
@@ -78,7 +79,12 @@ async function insertInternal(
 	internal: Partial<Doc<"internals">> = {},
 ) {
 	const userId = await insertUser(ctx, person, workspaceEmail(person));
-	await ctx.db.insert("internals", { userId, group, position: "Intern", ...internal });
+	await ctx.db.insert("internals", {
+		userId,
+		position: "Intern",
+		...(await chooseGroup(ctx, group)),
+		...internal,
+	});
 	await ctx.db.insert("accessRights", { userId, role });
 	return userId;
 }
@@ -133,9 +139,17 @@ async function insertMembers(ctx: MutationCtx, updatedAt: number) {
 	if (developer) {
 		await ctx.db.insert("internals", {
 			userId: developer._id,
-			group: "Webgruppen",
+			...(await chooseGroup(ctx, "Webgruppen")),
 			position: "Intern",
 		});
+	}
+}
+
+async function insertGroups(ctx: MutationCtx) {
+	const existing = await ctx.db.query("internalGroups").take(MAX_ROWS);
+	const names = new Set(existing.map(({ name }) => name));
+	for (const name of ["Styret", ...GROUPS]) {
+		if (!names.has(name)) await ctx.db.insert("internalGroups", { name, description: "" });
 	}
 }
 
@@ -166,6 +180,7 @@ export const seed = internalMutation({
 	handler: async (ctx) => {
 		requireLocal();
 		await clear(ctx);
+		await insertGroups(ctx);
 		const now = Date.now();
 		const welcomed = now - 30 * 24 * HOUR_MS;
 

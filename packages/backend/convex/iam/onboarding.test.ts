@@ -42,6 +42,7 @@ beforeEach(async () => {
 	({ t } = await setup());
 	admin = await insertUser(t, "leder@ifinavet.no");
 	await grantRole(t, admin._id, "admin");
+	await insertInternalGroup(t, newMember.group);
 	await configureGoogle();
 	configureSlack();
 	directories = fakeDirectories();
@@ -156,9 +157,9 @@ describe("starting onboarding", () => {
 			stage: "active",
 			userId: applicant._id,
 			workspaceEmail: newMember.workspaceEmail,
-			group: newMember.group,
+			groupId,
 		});
-		expect(internalMember).toMatchObject({ group: newMember.group, position: "Intern" });
+		expect(internalMember).toMatchObject({ groupId, position: "Intern" });
 		expect(role).toMatchObject({ role: "internal" });
 		expect(googleWrites()).toMatchObject([
 			{
@@ -472,7 +473,10 @@ describe("starting onboarding", () => {
 				.withIndex("by_userId", (q) => q.eq("userId", existing._id))
 				.first(),
 		]);
-		expect(internalMember).toMatchObject({ group: "Bedrift", position: "Intern" });
+		expect(internalMember).toMatchObject({
+			groupId: await insertInternalGroup(t, "Bedrift"),
+			position: "Intern",
+		});
 		expect(role).toMatchObject({ role: "internal" });
 	});
 
@@ -555,10 +559,11 @@ describe("starting onboarding", () => {
 		const { accountId } = await onboard();
 		await t.run((ctx) => ctx.db.patch(accountId, { stage: "offboarded", google: "suspended" }));
 
+		const groupId = await insertInternalGroup(t, "Arrangement");
 		const again = await onboard({ group: "Arrangement" });
 
 		expect(again.accountId).toBe(accountId);
-		expect(await account(accountId)).toMatchObject({ stage: "onboarding", group: "Arrangement" });
+		expect(await account(accountId)).toMatchObject({ stage: "onboarding", groupId });
 		expect(directories.google.get(newMember.workspaceEmail)?.suspended).toBe(false);
 	});
 

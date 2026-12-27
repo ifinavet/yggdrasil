@@ -6,6 +6,7 @@ import { purge, withDeleted } from "../../deletions/database";
 import { internalMutation, type MutationCtx, type QueryCtx, query } from "../../functions";
 import { accountForUser, usersWithEmail } from "../../iam/accounts";
 import { internalForUser } from "./helper";
+import { groupName } from "./membership";
 
 const MAX_LISTED = 200;
 const PURGE_BATCH = 200;
@@ -22,7 +23,8 @@ export const list = query({
 		const latest = new Map([...removed].reverse().map((row) => [row.userId, row]));
 
 		const members = await Promise.all(
-			[...latest.values()].reverse().map(async ({ _id, userId, group, deletedAt }) => {
+			[...latest.values()].reverse().map(async (row) => {
+				const { _id, userId, deletedAt } = row;
 				const [user, current] = await Promise.all([
 					ctx.db.get(userId),
 					internalForUser(ctx, userId),
@@ -35,7 +37,7 @@ export const list = query({
 					lastName: user.lastName,
 					workspaceEmail: account?.workspaceEmail ?? user.email,
 					uioEmail: account?.uioEmail,
-					group,
+					group: await groupName(ctx, row),
 					removedAt: deletedAt,
 				};
 			}),

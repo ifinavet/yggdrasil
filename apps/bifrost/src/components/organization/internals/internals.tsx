@@ -1,19 +1,13 @@
 "use client";
 
-import { Button } from "@workspace/ui/components/button";
-import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuTrigger,
-} from "@workspace/ui/components/dropdown-menu";
+import { ActionButton } from "@workspace/ui/components/action-button";
 import { SearchField } from "@workspace/ui/components/search-field";
-import { Copy, Ellipsis } from "lucide-react";
+import { Copy } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { copyText } from "./detail-row";
 import type { Viewer } from "./member-details";
 import { MemberList } from "./member-list";
-import { filterMembers, groupNames } from "./members";
+import { filterMembers } from "./members";
 import { membersTable } from "./members-table";
 import { type PreloadedMembers, useMembers } from "./use-members";
 
@@ -41,6 +35,8 @@ export default function Internals({
 	const matches = new Set(filterMembers(members, search));
 	const found = members.filter((member) => matches.has(member) || member._id === openId);
 
+	const copyLabel = `Kopier ${found.length} som tabell`;
+
 	return (
 		<div id="interne" className="ph-no-capture flex scroll-m-20 flex-col gap-4">
 			<div className="flex flex-wrap items-center justify-between gap-3 max-sm:contents">
@@ -54,40 +50,24 @@ export default function Internals({
 						placeholder="Søk etter navn eller gruppe"
 						className="max-sm:h-11 max-sm:flex-1 sm:w-96 max-sm:[&_input]:text-base max-sm:[&_kbd]:hidden"
 					/>
-					<DropdownMenu>
-						<DropdownMenuTrigger asChild>
-							<Button
-								variant="ghost"
-								size="icon"
-								aria-label="Flere valg"
-								className="text-muted-foreground max-sm:size-11"
-							>
-								<Ellipsis aria-hidden />
-							</Button>
-						</DropdownMenuTrigger>
-						<DropdownMenuContent align="start" className="[&>*]:min-h-10">
-							<DropdownMenuItem
-								disabled={found.length === 0}
-								onSelect={() => copyText("Tabellen", membersTable(found))}
-							>
-								<Copy aria-hidden />
-								Kopier {found.length} som tabell
-							</DropdownMenuItem>
-						</DropdownMenuContent>
-					</DropdownMenu>
+					<ActionButton
+						hint={copyLabel}
+						aria-label={copyLabel}
+						variant="ghost"
+						size="icon"
+						className="text-muted-foreground max-sm:size-11"
+						disabled={found.length === 0}
+						onClick={() => copyText("Tabellen", membersTable(found))}
+					>
+						<Copy aria-hidden />
+					</ActionButton>
 				</div>
 				{action && <div className="max-sm:order-1 max-sm:grid">{action}</div>}
 			</div>
 			{!search.trim() && notices}
 			<div className="grid grid-cols-1 gap-5 max-sm:order-2">
 				{entry}
-				<MemberList
-					members={found}
-					viewer={viewer}
-					groups={groupNames(members)}
-					openId={openId}
-					onOpenChange={setOpenId}
-				/>
+				<MemberList members={found} viewer={viewer} openId={openId} onOpenChange={setOpenId} />
 				{found.length === 0 && (
 					<p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
 						Fant ingen medlemmer som passer søket.

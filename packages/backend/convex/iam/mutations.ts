@@ -12,6 +12,7 @@ import { type MutationCtx, mutation } from "../functions";
 import { parseOrThrow } from "../lib/validators";
 import { requireBoardGroupAccess } from "../semesterPlanning/access";
 import { internalForUser } from "../users/organization/helper";
+import { chooseGroup } from "../users/organization/membership";
 import { accountForEmail, accountForUser, activeAccountFields, usersWithEmail } from "./accounts";
 import { workspaceDomain } from "./config";
 import { runJob } from "./jobs";
@@ -61,14 +62,17 @@ async function startOnboardingForCaller(
 		group: string;
 	},
 ) {
-	await requireBoardGroupAccess(ctx, caller._id, [input.group]);
+	const { group, ...details } = input;
+	await requireBoardGroupAccess(ctx, caller._id, [group]);
+	const membership = await chooseGroup(ctx, group);
 	const emails = [input.workspaceEmail, input.uioEmail];
 	const previous = await refuseDuplicates(ctx, emails);
 	const [existingUser] = await usersWithEmail(ctx, emails);
 	if (existingUser) await requireRightToManageRole(ctx, existingUser._id);
 	const sameAddress = previous?.workspaceEmail === input.workspaceEmail;
 	const fields = {
-		...input,
+		...details,
+		...membership,
 		...(sameAddress && { googleUserId: previous.googleUserId, slackUserId: previous.slackUserId }),
 		stage: "onboarding" as const,
 		google: "pending" as const,
@@ -198,6 +202,7 @@ export const addUioEmail = mutation({
 			return;
 		}
 		const fields = activeAccountFields(user, {
+			groupId: internalMember.groupId,
 			group: internalMember.group,
 			uioEmail,
 			previous: own,

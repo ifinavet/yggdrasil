@@ -1,5 +1,6 @@
 import type { UserJSON } from "@clerk/backend";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { insertInternalGroup } from "../../../test/admissions-fixtures";
 import {
 	asUser,
 	DAY_IN_MS,
@@ -36,6 +37,7 @@ beforeEach(async () => {
 	({ t } = await setup());
 	admin = await insertUser(t, "leder@ifinavet.no");
 	await grantRole(t, admin._id, "admin");
+	await insertInternalGroup(t, "Bedrift");
 	member = await insertUser(t, EMAIL, { firstName: "Per", lastName: "Hansen" });
 	await grantRole(t, member._id, "internal");
 	memberId = await insertInternal(t, member._id, "Intern", { group: "Web", contact: CONTACT });

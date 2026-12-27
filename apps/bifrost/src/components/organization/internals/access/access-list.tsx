@@ -161,11 +161,7 @@ function AccountRow({ account, guided }: Readonly<{ account: AccessAccount; guid
 	);
 }
 
-function DriftRow({
-	drift,
-	domain,
-	groups,
-}: Readonly<{ drift: AccessDrift; domain: string | null; groups: readonly string[] }>) {
+function DriftRow({ drift, domain }: Readonly<{ drift: AccessDrift; domain: string | null }>) {
 	const ignore = useMutation(api.iam.mutations.ignoreDrift);
 	const [ignoring, setIgnoring] = useState(false);
 	const [adding, setAdding] = useState(false);
@@ -174,12 +170,7 @@ function DriftRow({
 	if (adding && prefill) {
 		return (
 			<li className="p-4">
-				<OnboardMemberForm
-					prefill={prefill}
-					domain={domain}
-					groups={groups}
-					onClose={() => setAdding(false)}
-				/>
+				<OnboardMemberForm prefill={prefill} domain={domain} onClose={() => setAdding(false)} />
 			</li>
 		);
 	}
@@ -248,10 +239,7 @@ export function CheckNowButton({ disabled }: Readonly<{ disabled: boolean }>) {
 	);
 }
 
-export function AccessList({
-	overview,
-	groups,
-}: Readonly<{ overview: AccessOverview; groups: readonly string[] }>) {
+export function AccessList({ overview }: Readonly<{ overview: AccessOverview }>) {
 	const missing = missingIntegrations(overview);
 	const [expanded, setExpanded] = useState(false);
 	const guidedAccountId = overview.accounts.find((account) =>
@@ -271,7 +259,7 @@ export function AccessList({
 	const rows = [
 		...accounts.filter(({ urgent }) => urgent).map(({ row }) => row),
 		...overview.drift.map((drift) => (
-			<DriftRow key={drift._id} drift={drift} domain={overview.domain} groups={groups} />
+			<DriftRow key={drift._id} drift={drift} domain={overview.domain} />
 		)),
 		...accounts.filter(({ urgent }) => !urgent).map(({ row }) => row),
 	];

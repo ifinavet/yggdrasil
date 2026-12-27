@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { insertInternalGroup } from "../../test/admissions-fixtures";
 import {
 	asUser,
 	grantRole,
@@ -225,6 +226,7 @@ describe("adding a UiO address to an existing internal member", () => {
 	it("never passes super-admin on to a linked login", async () => {
 		const superAdmin = await insertUser(t, "sjef@uio.no");
 		await grantRole(t, superAdmin._id, "super-admin");
+		await insertInternalGroup(t, "Styret");
 
 		await asUser(t, superAdmin).mutation(api.iam.mutations.startOnboarding, {
 			firstName: "Sjef",

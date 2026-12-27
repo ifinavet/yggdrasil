@@ -29,12 +29,6 @@ export function memberTitle(member: Pick<Member, "position" | "group">) {
 	return isBoardMember(member) ? member.position : member.group;
 }
 
-export function groupNames(members: readonly Member[]) {
-	return [
-		...new Set(members.filter((member) => !isBoardMember(member)).map(({ group }) => group)),
-	].filter(Boolean);
-}
-
 export function boardMemberFields(member: ActiveMember) {
 	const { _id, userId, position, group, positionEmail, role } = member;
 	return { id: _id, userId, position, group, positionEmail, role: role ?? "internal" };
