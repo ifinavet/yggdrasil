@@ -29,7 +29,7 @@ export function ContactHistory({ memberId }: HistoryProps) {
 	const [open, setOpen] = useState(false);
 	const listId = useId();
 	return (
-		<div className="border-t px-4 py-2">
+		<div className={cn(open && "w-full")}>
 			<Button
 				variant="ghost"
 				className="-ml-3 h-10 text-muted-foreground"

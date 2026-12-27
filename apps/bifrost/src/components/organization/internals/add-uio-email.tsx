@@ -40,7 +40,6 @@ export function AddUioEmail({
 	return (
 		<form
 			noValidate
-			data-field-editor
 			className="flex min-w-0 flex-1 items-start gap-1"
 			onSubmit={(event) => {
 				event.preventDefault();

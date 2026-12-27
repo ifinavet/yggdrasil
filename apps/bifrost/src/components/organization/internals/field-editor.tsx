@@ -67,7 +67,6 @@ export function FieldEditor({
 		<form
 			ref={formRef}
 			noValidate
-			data-field-editor
 			className="flex min-w-0 flex-1 items-start gap-1"
 			onSubmit={(event) => {
 				event.preventDefault();

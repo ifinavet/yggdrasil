@@ -11,17 +11,7 @@ import {
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
-import {
-	Sheet,
-	SheetContent,
-	SheetDescription,
-	SheetFooter,
-	SheetHeader,
-	SheetTitle,
-} from "@workspace/ui/components/sheet";
-import { useIsMobile } from "@workspace/ui/hooks/use-mobile";
 import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
-import { cn } from "@workspace/ui/lib/utils";
 import { useMutation } from "convex/react";
 import { LockKeyhole, Trash2 } from "lucide-react";
 import { usePostHog } from "posthog-js/react";
@@ -34,7 +24,6 @@ import { googleConnection, slackConnection } from "./connections";
 import { ContactHistory } from "./contact-history";
 import { DetailRow } from "./detail-row";
 import { FieldEditor, type FieldEditorProps } from "./field-editor";
-import { MemberAvatar } from "./member-avatar";
 import {
 	type ActiveMember,
 	BOARD_SECTION,
@@ -42,8 +31,6 @@ import {
 	CONTACT_LABELS,
 	isBoardMember,
 	type Member,
-	memberTitle,
-	PENDING_TEXT,
 } from "./members";
 import { PositionActions } from "./position-actions";
 
@@ -218,7 +205,7 @@ function ManagementRows({
 							/>
 						</>
 					) : (
-						<p className="py-3 text-sm text-pretty text-muted-foreground">
+						<p className="col-span-full py-3 text-sm text-pretty text-muted-foreground">
 							Lagt til før Bifrost opprettet kontoer, så koblingene er ukjente.
 						</p>
 					)}
@@ -237,7 +224,7 @@ function canRemove(member: Member, { isAdmin, isSuperAdmin }: Viewer) {
 	return isSuperAdmin || member.role === "internal" || !member.role;
 }
 
-function MemberDetails({
+function DetailList({
 	member,
 	viewer: { isAdmin, isSuperAdmin },
 	groups,
@@ -251,14 +238,14 @@ function MemberDetails({
 	const editable = { member, canEdit: canEditContact(member, isAdmin) };
 
 	return (
-		<dl className="px-4">
+		<dl className="grid grid-cols-1 px-4 pb-2 sm:grid-cols-2 sm:gap-x-8 xl:grid-cols-3">
 			<ContactRow
 				{...editable}
 				field="phone"
 				value={phone}
 				copy={phone?.replaceAll(" ", "")}
 				href={`tel:${contact.phone}`}
-				className="text-lg tabular-nums sm:text-base"
+				className="text-lg tabular-nums"
 			/>
 			<ContactRow
 				{...editable}
@@ -309,28 +296,21 @@ function MemberDetails({
 	);
 }
 
-export function MemberSheet({
+export function MemberDetails({
 	member,
-	open,
 	onClose,
 	viewer,
 	groups,
 }: Readonly<{
-	member: Member | undefined;
-	open: boolean;
+	member: Member;
 	onClose: () => void;
 	viewer: Viewer;
 	groups: readonly string[];
 }>) {
-	const isMobile = useIsMobile();
 	const [removing, setRemoving] = useState(false);
 	const removeInternal = useMutation(api.users.organization.mutations.removeInternal);
 	const undoableDelete = useUndoableDelete();
 	const postHog = usePostHog();
-
-	if (!member) return null;
-
-	const onBoard = !member.pending && isBoardMember(member);
 
 	const remove = async () => {
 		if (member.pending) return false;
@@ -340,7 +320,6 @@ export function MemberSheet({
 				() => removeInternal({ id: member._id }),
 			);
 			postHog.capture("delete-internal-member", { internalId: member._id });
-			onClose();
 			return true;
 		} catch (error) {
 			toast.error("Kunne ikke fjerne personen", {
@@ -353,55 +332,23 @@ export function MemberSheet({
 
 	return (
 		<>
-			<Sheet open={open} onOpenChange={(next) => !next && onClose()}>
-				<SheetContent
-					side={isMobile ? "bottom" : "right"}
-					closeLabel="Lukk"
-					className={cn(
-						"ph-no-capture gap-0",
-						isMobile ? "max-h-[88dvh] rounded-t-2xl" : "sm:max-w-md",
-					)}
-					onEscapeKeyDown={(event) => {
-						if ((event.target as Element).closest("[data-field-editor]")) event.preventDefault();
-					}}
-				>
-					<SheetHeader className="flex-row items-center gap-3 border-b pr-14">
-						<MemberAvatar member={member} className="size-12 text-base" />
-						<div className="min-w-0">
-							<SheetTitle className="text-lg leading-tight wrap-anywhere">
-								{member.fullName}
-							</SheetTitle>
-							<SheetDescription>
-								{memberTitle(member)}
-								{member.pending && `, ${PENDING_TEXT.toLowerCase()}`}
-							</SheetDescription>
-						</div>
-					</SheetHeader>
-					<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-						<MemberDetails key={member._id} member={member} viewer={viewer} groups={groups} />
-						{canEditContact(member, viewer.isAdmin) && (
-							<ContactHistory key={`changes-${member._id}`} memberId={member._id} />
-						)}
-					</div>
-					{viewer.isSuperAdmin && onBoard && (
-						<SheetFooter className="border-t pb-[max(1rem,env(safe-area-inset-bottom))]">
-							<PositionActions key={member._id} member={member} onDone={onClose} />
-						</SheetFooter>
-					)}
-					{canRemove(member, viewer) && (
-						<SheetFooter className="border-t pb-[max(1rem,env(safe-area-inset-bottom))]">
-							<Button
-								variant="outline"
-								className="h-10 text-destructive hover:text-destructive"
-								onClick={() => setRemoving(true)}
-							>
-								<Trash2 aria-hidden />
-								Fjern medlem
-							</Button>
-						</SheetFooter>
-					)}
-				</SheetContent>
-			</Sheet>
+			<DetailList member={member} viewer={viewer} groups={groups} />
+			<div className="flex flex-wrap items-start justify-between gap-2 px-4 pb-4">
+				{canEditContact(member, viewer.isAdmin) && <ContactHistory memberId={member._id} />}
+				{viewer.isSuperAdmin && !member.pending && isBoardMember(member) && (
+					<PositionActions member={member} onDone={onClose} />
+				)}
+				{canRemove(member, viewer) && (
+					<Button
+						variant="outline"
+						className="h-10 text-destructive hover:text-destructive max-sm:w-full"
+						onClick={() => setRemoving(true)}
+					>
+						<Trash2 aria-hidden />
+						Fjern medlem
+					</Button>
+				)}
+			</div>
 			<ConfirmDialog
 				open={removing}
 				onOpenChange={setRemoving}

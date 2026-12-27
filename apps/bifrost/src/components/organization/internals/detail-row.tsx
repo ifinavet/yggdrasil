@@ -45,10 +45,10 @@ export function DetailRow({
 		wasEditing.current = editing;
 	}, [editing]);
 
-	const text = "min-w-0 text-base wrap-anywhere sm:text-sm";
+	const text = "min-w-0 py-0.5 text-base wrap-anywhere sm:text-sm";
 
 	return (
-		<div className="group/detail flex min-h-16 items-center gap-1 border-b py-2 last:border-b-0">
+		<div className="group/detail flex min-h-14 items-center gap-1 py-2 max-sm:border-b max-sm:last:border-b-0 sm:items-start">
 			<div className="grid min-w-0 flex-1 gap-0.5">
 				<dt className="text-xs text-muted-foreground">{label}</dt>
 				<dd className="flex min-w-0 items-center gap-2">
@@ -62,7 +62,7 @@ export function DetailRow({
 									href={href}
 									className={cn(
 										text,
-										"py-0.5 text-primary hover:underline dark:text-primary-text",
+										"text-primary hover:underline dark:text-primary-text",
 										className,
 									)}
 								>

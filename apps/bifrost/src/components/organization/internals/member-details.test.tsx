@@ -7,7 +7,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MemberSheet, type Viewer } from "./member-sheet";
+import type { Viewer } from "./member-details";
+import { MemberList } from "./member-list";
 import type { ActiveMember, Member } from "./members";
 
 vi.mock("convex/react", () => ({ useMutation: vi.fn(), useQuery: vi.fn() }));
@@ -35,6 +36,7 @@ const per: ActiveMember = {
 	isSelf: false,
 };
 
+const onOpenChange = vi.fn();
 const mutate = vi.fn(async (_name: string, _args: unknown): Promise<unknown> => null);
 const writeText = vi.fn(async (_text: string) => undefined);
 
@@ -69,10 +71,10 @@ afterEach(() => {
 const show = (viewer: Viewer, member: Member) =>
 	act(async () =>
 		root.render(
-			<MemberSheet
-				member={member}
-				open
-				onClose={vi.fn()}
+			<MemberList
+				members={[member]}
+				openId={member._id}
+				onOpenChange={onOpenChange}
 				viewer={viewer}
 				groups={["Web", "Bedrift"]}
 			/>,
@@ -106,7 +108,7 @@ const CONTACT_EDITS = [
 	"Rediger uio-kortnummer",
 ];
 
-describe("MemberSheet", () => {
+describe("MemberDetails", () => {
 	it.each([
 		["a member on others", MEMBER, {}, []],
 		["a member on themselves", MEMBER, { isSelf: true }, CONTACT_EDITS],
@@ -158,9 +160,7 @@ describe("MemberSheet", () => {
 		await show(SUPER_ADMIN, pending);
 		expect(labels("Rediger")).toEqual(CONTACT_EDITS);
 		expect(labels("Fjern medlem")).toEqual([]);
-		expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
-			"har ikke logget inn ennå",
-		);
+		expect(container.textContent).toContain("Har ikke logget inn ennå");
 
 		await show(MEMBER, pending);
 		expect(labels("Rediger")).toEqual([]);
@@ -202,7 +202,7 @@ describe("MemberSheet", () => {
 
 	it("hides roles and account status from members", async () => {
 		await open(MEMBER);
-		const text = document.querySelector('[role="dialog"]')?.textContent;
+		const text = container.textContent;
 		expect(text).not.toContain("Tilgangsrolle");
 		expect(text).not.toContain("Google Workspace");
 	});
@@ -306,8 +306,32 @@ describe("MemberSheet", () => {
 		});
 
 		expect(document.querySelector('input[aria-label="Telefon"]')).toBeNull();
-		expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+		expect(onOpenChange).not.toHaveBeenCalled();
 		expect(mutate).not.toHaveBeenCalled();
+	});
+
+	it("opens and closes from the row", async () => {
+		await open(MEMBER);
+		const toggle = () => document.querySelector<HTMLButtonElement>("button[aria-expanded]");
+		expect(toggle()?.getAttribute("aria-expanded")).toBe("true");
+		await act(async () => toggle()?.click());
+		expect(onOpenChange).toHaveBeenLastCalledWith(undefined);
+
+		await act(async () =>
+			root.render(
+				<MemberList
+					members={[per]}
+					openId={undefined}
+					onOpenChange={onOpenChange}
+					viewer={MEMBER}
+					groups={[]}
+				/>,
+			),
+		);
+		expect(toggle()?.getAttribute("aria-expanded")).toBe("false");
+		expect(labels("Kopier")).toEqual([]);
+		await act(async () => toggle()?.click());
+		expect(onOpenChange).toHaveBeenLastCalledWith("internal1");
 	});
 
 	it("keeps the editor open when saving fails", async () => {

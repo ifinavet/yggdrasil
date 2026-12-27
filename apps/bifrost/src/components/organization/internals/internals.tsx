@@ -11,8 +11,8 @@ import { SearchField } from "@workspace/ui/components/search-field";
 import { Copy, Ellipsis } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { copyText } from "./detail-row";
+import type { Viewer } from "./member-details";
 import { MemberList } from "./member-list";
-import { MemberSheet, type Viewer } from "./member-sheet";
 import { filterMembers, groupNames } from "./members";
 import { membersTable } from "./members-table";
 import { type PreloadedMembers, useMembers } from "./use-members";
@@ -37,9 +37,9 @@ export default function Internals({
 	const members = useMembers(preloadedMembers);
 	const [search, setSearch] = useState("");
 	const [openId, setOpenId] = useState<string>();
-	const [sheetOpen, setSheetOpen] = useState(false);
 
-	const found = filterMembers(members, search);
+	const matches = new Set(filterMembers(members, search));
+	const found = members.filter((member) => matches.has(member) || member._id === openId);
 
 	return (
 		<div id="interne" className="ph-no-capture flex scroll-m-20 flex-col gap-4">
@@ -47,7 +47,10 @@ export default function Internals({
 				<div className="flex items-center gap-1 max-sm:w-full">
 					<SearchField
 						value={search}
-						onChange={setSearch}
+						onChange={(next) => {
+							setSearch(next);
+							setOpenId(undefined);
+						}}
 						placeholder="Søk etter navn eller gruppe"
 						className="max-sm:h-11 max-sm:flex-1 sm:w-96 max-sm:[&_input]:text-base max-sm:[&_kbd]:hidden"
 					/>
@@ -76,15 +79,14 @@ export default function Internals({
 				{action && <div className="max-sm:order-1 max-sm:grid">{action}</div>}
 			</div>
 			{!search.trim() && notices}
-			<div className="grid gap-5 max-sm:order-2">
+			<div className="grid grid-cols-1 gap-5 max-sm:order-2">
 				{entry}
 				<MemberList
 					members={found}
-					isAdmin={viewer.isAdmin}
-					onOpen={(member) => {
-						setOpenId(member._id);
-						setSheetOpen(true);
-					}}
+					viewer={viewer}
+					groups={groupNames(members)}
+					openId={openId}
+					onOpenChange={setOpenId}
 				/>
 				{found.length === 0 && (
 					<p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
@@ -93,13 +95,6 @@ export default function Internals({
 				)}
 				{footer}
 			</div>
-			<MemberSheet
-				member={members.find(({ _id }) => _id === openId)}
-				open={sheetOpen}
-				onClose={() => setSheetOpen(false)}
-				viewer={viewer}
-				groups={groupNames(members)}
-			/>
 		</div>
 	);
 }

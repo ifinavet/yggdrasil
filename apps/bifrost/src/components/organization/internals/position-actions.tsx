@@ -29,7 +29,7 @@ export function PositionActions({
 
 	if (!action) {
 		return (
-			<div className="flex gap-2 [&>*]:h-10 [&>*]:flex-1">
+			<div className="flex gap-2 max-sm:w-full [&>*]:h-10 max-sm:[&>*]:flex-1">
 				<Button variant="outline" onClick={() => setAction("transfer")}>
 					<ArrowRightLeft aria-hidden />
 					Overfør vervet
@@ -61,7 +61,7 @@ export function PositionActions({
 	};
 
 	return (
-		<div className="grid gap-3">
+		<div className="grid w-full gap-3 sm:max-w-sm">
 			<div className="grid gap-1">
 				<p id={labelId} className="text-sm font-medium">
 					{title}
