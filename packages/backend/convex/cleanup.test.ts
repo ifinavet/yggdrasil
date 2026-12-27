@@ -3,6 +3,7 @@ import { admissionApplicationFixture, insertInternalGroup } from "../test/admiss
 import {
 	asUser,
 	grantRole,
+	insertApplication,
 	insertEvent,
 	insertSemester,
 	insertUser,
@@ -66,6 +67,22 @@ describe("run", () => {
 		);
 		await t.finishAllScheduledFunctions(vi.runAllTimers, 1000);
 		expect(await semesters()).toEqual(before);
+	});
+
+	it("clears the sheet mark on applications, deleted ones included", async () => {
+		const { t } = await setup();
+		const user = await insertUser(t, "leder@ifinavet.no");
+		await grantRole(t, user._id, "super-admin");
+		const semesterId = await insertSemester(t);
+		const marked = await insertApplication(t, semesterId, { sheetRowAddedAt: 1 });
+		const deleted = await insertApplication(t, semesterId, { sheetRowAddedAt: 1, deletedAt: 1 });
+
+		await asUser(t, user).mutation(run, {});
+		await t.finishAllScheduledFunctions(vi.runAllTimers, 1000);
+
+		const rows = await t.run((ctx) => Promise.all([marked, deleted].map((id) => ctx.db.get(id))));
+		for (const row of rows) expect(row).not.toHaveProperty("sheetRowAddedAt");
+		expect(rows.map((row) => row?.contact.name)).toEqual(["Ingrid Solberg", "Ingrid Solberg"]);
 	});
 
 	it("clears the old group names, and stops on one without a link", async () => {

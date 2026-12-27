@@ -39,6 +39,11 @@ export const dropOfferedGroups = migrations.define({
 	migrateOne: () => ({ reviewedGroup: undefined }),
 });
 
+export const dropSheetRows = migrations.define({
+	table: "companyApplications",
+	migrateOne: () => ({ sheetRowAddedAt: undefined }),
+});
+
 async function unlinkedGroups(ctx: QueryCtx) {
 	const db = withDeleted(ctx);
 	const [members, accounts, offers] = await Promise.all([
@@ -88,6 +93,7 @@ export const run = mutation({
 			cleanup.dropMemberGroups,
 			cleanup.dropAccountGroups,
 			cleanup.dropOfferedGroups,
+			cleanup.dropSheetRows,
 		]);
 		return null;
 	},
