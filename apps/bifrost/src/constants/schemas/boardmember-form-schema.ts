@@ -2,12 +2,17 @@ import { ACCESS_RIGHTS } from "@workspace/shared/constants";
 import z from "zod";
 
 export const boardMemberSchema = z.object({
-	internalId: z.string(),
-	userId: z.string(),
-	role: z.string().min(2).max(100),
-	group: z.string().min(2).max(100),
-	positionEmail: z.optional(z.email()),
-	accessRole: z.enum(ACCESS_RIGHTS).optional(),
+	userId: z.string().min(1, "Velg et medlem."),
+	position: z.string().trim().min(2, "Skriv hva vervet heter.").max(100, "Høyst 100 tegn."),
+	group: z.string().trim().min(2, "Skriv hvilken gruppe.").max(100, "Høyst 100 tegn."),
+	positionEmail: z
+		.string()
+		.trim()
+		.refine(
+			(email) => !email || z.email().safeParse(email).success,
+			"Skriv en gyldig e-postadresse.",
+		),
+	role: z.enum(ACCESS_RIGHTS),
 });
 
 export type BoardMemberFormValues = z.infer<typeof boardMemberSchema>;

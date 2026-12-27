@@ -10,13 +10,14 @@ import { type Preloaded, usePreloadedQuery } from "convex/react";
 import type { ReactNode } from "react";
 import { createGuide } from "@/components/common/guide";
 import { accountStatus } from "./internals/access/access-status";
+import { isBoardMember } from "./internals/members";
 
 const hints: Record<OrganizationGuideStep, string> = {
 	board:
-		"Velg hvem som har vervet, skriv inn rollen i styret og velg tilgangsrolle. Personen må være intern fra før.",
-	add: "Skriv inn navn, UiO-e-post og Navet-e-post. Bifrost lager Google-kontoen og sender innlogging og Slack-invitasjon til UiO-adressen.",
+		"Trykk her og velg «Nytt styremedlem». Velg hvem som har vervet, skriv inn rollen i styret og velg tilgangsrolle. Personen må være intern fra før.",
+	add: "Trykk her og velg «Nytt medlem». Skriv inn navn, UiO-e-post og Navet-e-post. Bifrost lager Google-kontoen og sender innlogging og Slack-invitasjon til UiO-adressen.",
 	remove:
-		"Trykk her for å fjerne en intern. Google-kontoen suspenderes og tilgangen til Bifrost forsvinner med en gang.",
+		"Trykk på en person for å se og endre detaljene, eller for å fjerne medlemmet. Google-kontoen suspenderes og tilgangen til Bifrost forsvinner med en gang.",
 	slack:
 		"Slack-kontoen deaktiverer du selv i Slack-admin. Trykk her når det er gjort, så forsvinner raden.",
 };
@@ -44,7 +45,7 @@ export function OrganizationGuide({
 	const access = usePreloadedQuery(preloadedAccess);
 	const available = new Set<OrganizationGuideStep>(["add"]);
 	if (isSuperAdmin) available.add("board");
-	if (internals.length > 0) available.add("remove");
+	if (internals.some((member) => !isBoardMember(member))) available.add("remove");
 	if (
 		access.accounts.some((account) => accountStatus(account).actions.includes("slackDeactivated"))
 	)

@@ -18,7 +18,7 @@ describe("visibleSections", () => {
 		const sections = visibleSections("admin", flags({ food: true }));
 
 		expect(titles(sections)).toEqual([
-			["Personer", ["Opptak", "Studenter", "Organisasjon"]],
+			["Personer", ["Opptak", "Studenter"]],
 			["Bedrifter og økonomi", ["Bedrifter", "Produkter", "Fakturaer"]],
 			["Planlegging", ["Semesterplan", "Mat", "Skjemaer"]],
 		]);
@@ -28,7 +28,7 @@ describe("visibleSections", () => {
 		const sections = visibleSections("admin", flags());
 
 		expect(titles(sections)).toEqual([
-			["Personer", ["Opptak", "Studenter", "Organisasjon"]],
+			["Personer", ["Opptak", "Studenter"]],
 			["Bedrifter og økonomi", ["Bedrifter", "Produkter", "Fakturaer"]],
 			["Planlegging", ["Semesterplan", "Skjemaer"]],
 		]);
@@ -44,12 +44,12 @@ describe("visibleSections", () => {
 		expect(items(true)).toContain("Mat");
 	});
 
-	it("always shows Innsikt", () => {
+	it("shows Innsikt and Organisasjon to everyone", () => {
 		const titles = visibleSections("main", flags()).flatMap((section) =>
 			section.items.map((item) => item.title),
 		);
 
-		expect(titles).toContain("Innsikt");
+		expect(titles).toEqual(expect.arrayContaining(["Innsikt", "Organisasjon"]));
 	});
 });
 

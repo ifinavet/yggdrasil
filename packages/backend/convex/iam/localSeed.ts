@@ -1,13 +1,37 @@
+import { localIdentity } from "@workspace/shared/local";
 import { HOUR_MS } from "@workspace/shared/time";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { AccessRole } from "../auth/accessRights";
+import { userByExternalId } from "../auth/currentUser";
 import { purge, withDeleted } from "../deletions/database";
 import { internalMutation, type MutationCtx } from "../functions";
 import { requireLocal } from "../products/localSeed";
+import { studentForUser } from "../users/students/helper";
 import { runJob, STALLED_MESSAGE } from "./jobs";
 
 const SEED_PREFIX = "seed-iam-";
 const MAX_ROWS = 500;
+
+const BOARD_POSITIONS = [
+	"Nestleder",
+	"Arrangementsansvarlig",
+	"Promoteringsansvarlig",
+	"Bedriftskontakt",
+	"Studentkontakt",
+	"Økonomiansvarlig",
+	"Organiseringsansvarlig",
+	"Webansvarlig",
+	"Internansvarlig",
+];
+const GROUPS = ["Bedrift", "Arrangement", "Kommunikasjon", "Webgruppen", "Økonomi"];
+const FIRST_NAMES = ["Ada", "Birk", "Åse", "David", "Eline", "Filip", "Guro", "Hedda", "Iver"];
+const LAST_NAMES = ["Lund", "Solheim", "Ødegård", "Eik", "Christoffersen Lindqvist"];
+const STUDY_PROGRAMS = [
+	"Informatikk: programmering og systemarkitektur",
+	"Informatikk: design, bruk, interaksjon",
+	"Digital økonomi og ledelse",
+];
+const MEMBERS = 26;
 
 type Person = Readonly<{ firstName: string; lastName: string; workspace: string; uio?: string }>;
 type Account = Partial<Doc<"memberAccounts">> & Pick<Doc<"memberAccounts">, "stage" | "google">;
@@ -58,6 +82,58 @@ async function insertInternal(
 	return userId;
 }
 
+function seedContact(index: number): Doc<"internals">["contact"] {
+	if (index % 9 === 8) return undefined;
+	return {
+		phone: index % 7 === 3 ? undefined : `+47000${String(index).padStart(5, "0")}`,
+		birthDate: `${1998 + (index % 8)}-${String(1 + (index % 12)).padStart(2, "0")}-15`,
+		privateEmail:
+			index === 4 ? `${"langt.navn.".repeat(5)}@privat.example` : `p${index}@privat.example`,
+		cardNumber: index % 4 === 1 ? undefined : `UBO ${String(index).padStart(7, "0")}`,
+	};
+}
+
+async function insertMembers(ctx: MutationCtx, updatedAt: number) {
+	for (let index = 0; index < MEMBERS; index++) {
+		const position = BOARD_POSITIONS[index];
+		const group = position ? "Styret" : (GROUPS[index % GROUPS.length] ?? "");
+		const person = {
+			firstName: FIRST_NAMES[index % FIRST_NAMES.length] ?? "",
+			lastName: LAST_NAMES[index % LAST_NAMES.length] ?? "",
+			workspace: `medlem.${index}`,
+			uio: `medlem${index}@uio.no`,
+		};
+		const userId = await insertInternal(ctx, person, group, position ? "admin" : "internal", {
+			contact: seedContact(index),
+			...(position && { position, rank: index + 2 }),
+		});
+		if (index % 5 !== 2) {
+			await ctx.db.insert("students", {
+				userId,
+				name: `${person.firstName} ${person.lastName}`,
+				studyProgram: STUDY_PROGRAMS[index % STUDY_PROGRAMS.length] ?? "",
+				year: 1 + (index % 5),
+				degree: "Bachelor",
+			});
+		}
+		await insertAccount(
+			ctx,
+			person,
+			group,
+			{ userId, stage: "active", google: "created", welcomeSentAt: updatedAt },
+			updatedAt,
+		);
+	}
+	const developer = await userByExternalId(ctx, localIdentity.subject);
+	if (developer) {
+		await ctx.db.insert("internals", {
+			userId: developer._id,
+			group: "Webgruppen",
+			position: "Intern",
+		});
+	}
+}
+
 async function clear(ctx: MutationCtx) {
 	const tables = ["memberAccounts", "accessDrift", "accessDriftIgnores"] as const;
 	for (const table of tables) {
@@ -74,6 +150,8 @@ async function clear(ctx: MutationCtx) {
 			.withIndex("by_userId", (q) => q.eq("userId", user._id))
 			.take(10);
 		await Promise.all(rights.map((row) => purge(ctx, row._id)));
+		const student = await studentForUser(ctx, user._id);
+		if (student) await ctx.db.delete(student._id);
 		await ctx.db.delete(user._id);
 	}
 }
@@ -97,7 +175,9 @@ export const seed = internalMutation({
 				person,
 				group,
 				role,
-				group === "Styret" ? { position: "Leder", positionEmail: "leder@ifinavet.no" } : {},
+				group === "Styret"
+					? { position: "Leder", rank: 1, positionEmail: "leder@ifinavet.no" }
+					: {},
 			);
 			return insertAccount(ctx, person, group, { userId, ...fields }, welcomed);
 		};
@@ -135,6 +215,14 @@ export const seed = internalMutation({
 			"Webgruppen",
 			"internal",
 		);
+
+		await ctx.db.insert("accessDrift", {
+			kind: "google_without_member",
+			email: "tuva.berge@ifinavet.no",
+			name: "Tuva Berge",
+			detectedAt: now,
+		});
+		await insertMembers(ctx, welcomed);
 
 		const provisionNow: Id<"memberAccounts">[] = [
 			await insertAccount(

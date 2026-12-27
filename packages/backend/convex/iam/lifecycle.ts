@@ -2,28 +2,22 @@ import { normalizeEmail } from "@workspace/shared/iam";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { assignAccessRole, getAssignedAccessRole } from "../auth/accessRights";
-import type { MutationCtx, QueryCtx } from "../functions";
+import type { MutationCtx } from "../functions";
+import { claimContact } from "../users/organization/former";
 import { internalForUser } from "../users/organization/helper";
 import { accountForEmail, accountForUser } from "./accounts";
 import { runJob } from "./jobs";
 
-const MAX_USERS_PER_EMAIL = 10;
-
-export async function usersWithEmail(ctx: QueryCtx, emails: readonly string[]) {
-	const users = await Promise.all(
-		emails.map((email) =>
-			ctx.db
-				.query("users")
-				.withIndex("by_email", (q) => q.eq("email", normalizeEmail(email)))
-				.take(MAX_USERS_PER_EMAIL),
-		),
-	);
-	return users.flat();
-}
-
-async function makeInternal(ctx: MutationCtx, userId: Id<"users">, group: string) {
+async function makeInternal(ctx: MutationCtx, account: Doc<"memberAccounts">, userId: Id<"users">) {
 	const existing = await internalForUser(ctx, userId);
-	if (!existing) await ctx.db.insert("internals", { userId, group, position: "Intern" });
+	if (!existing) {
+		await ctx.db.insert("internals", {
+			userId,
+			group: account.group,
+			position: "Intern",
+			...(await claimContact(ctx, account, userId)),
+		});
+	}
 	if ((await getAssignedAccessRole(ctx, userId)) === null)
 		await assignAccessRole(ctx, userId, "internal");
 }
@@ -33,8 +27,14 @@ export async function activate(
 	account: Doc<"memberAccounts">,
 	userId: Id<"users">,
 ) {
-	await makeInternal(ctx, userId, account.group);
-	await ctx.db.patch(account._id, { stage: "active", userId, updatedAt: Date.now() });
+	await makeInternal(ctx, account, userId);
+	await ctx.db.patch(account._id, {
+		stage: "active",
+		userId,
+		contact: undefined,
+		contactHistory: undefined,
+		updatedAt: Date.now(),
+	});
 	await ctx.scheduler.runAfter(0, internal.iam.actions.linkSlack, { accountId: account._id });
 }
 

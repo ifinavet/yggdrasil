@@ -12,10 +12,10 @@ import { type MutationCtx, mutation } from "../functions";
 import { parseOrThrow } from "../lib/validators";
 import { requireBoardGroupAccess } from "../semesterPlanning/access";
 import { internalForUser } from "../users/organization/helper";
-import { accountForEmail, accountForUser, activeAccountFields } from "./accounts";
+import { accountForEmail, accountForUser, activeAccountFields, usersWithEmail } from "./accounts";
 import { workspaceDomain } from "./config";
 import { runJob } from "./jobs";
-import { activate, usersWithEmail } from "./lifecycle";
+import { activate } from "./lifecycle";
 import { isCurrentStage } from "./schema";
 
 async function requireAccount(ctx: MutationCtx, accountId: Doc<"memberAccounts">["_id"]) {
@@ -254,6 +254,8 @@ export const cancelOnboarding = mutation({
 		}
 		await ctx.db.patch(accountId, {
 			stage: "cancelled",
+			contact: undefined,
+			contactHistory: undefined,
 			lastError: undefined,
 			updatedAt: Date.now(),
 		});

@@ -3,6 +3,20 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../functions";
 import { workspaceDomain } from "./config";
 
+const MAX_USERS_PER_EMAIL = 10;
+
+export async function usersWithEmail(ctx: QueryCtx, emails: readonly string[]) {
+	const users = await Promise.all(
+		emails.map((email) =>
+			ctx.db
+				.query("users")
+				.withIndex("by_email", (q) => q.eq("email", normalizeEmail(email)))
+				.take(MAX_USERS_PER_EMAIL),
+		),
+	);
+	return users.flat();
+}
+
 export async function accountForEmail(ctx: QueryCtx, email: string) {
 	const normalized = normalizeEmail(email);
 	return (

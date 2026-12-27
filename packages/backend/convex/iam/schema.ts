@@ -1,5 +1,6 @@
 import { defineTable } from "convex/server";
 import { type Infer, v } from "convex/values";
+import { contactFields } from "../users/organization/schema";
 
 export const accountStages = v.union(
 	v.literal("onboarding"),
@@ -48,6 +49,7 @@ export const iamSchema = {
 		userId: v.optional(v.id("users")),
 		invitedBy: v.optional(v.id("users")),
 		lastError: v.optional(v.string()),
+		...contactFields,
 		updatedAt: v.number(),
 	})
 		.index("by_workspaceEmail", ["workspaceEmail"])
