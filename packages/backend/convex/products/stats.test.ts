@@ -113,6 +113,27 @@ describe("products stats sales", () => {
 		expect(sales).toEqual([expect.objectContaining({ revenueOre: 0 })]);
 	});
 
+	it("counts a former sponsor's events outside the sponsor period", async () => {
+		const { t, companyId, admin } = await fixture();
+		const productId = await t.run((ctx) => ctx.db.insert("products", eventProduct));
+		for (const eventStart of [1_000, 2_000, 3_000]) {
+			await insertEvent(t, companyId, {
+				eventStart,
+				product: { productId, name: eventProduct.name, unitPriceOre: eventProduct.unitPriceOre },
+			});
+		}
+		await t.run((ctx) =>
+			ctx.db.patch(companyId, { sponsorPeriods: [{ from: 2_000, until: 3_000 }] }),
+		);
+
+		const sales = await admin.query(api.products.stats.sales, {});
+		expect(sales.map(({ soldAt, revenueOre }) => [soldAt, revenueOre])).toEqual([
+			[3_000, eventProduct.unitPriceOre],
+			[2_000, 0],
+			[1_000, eventProduct.unitPriceOre],
+		]);
+	});
+
 	it("marks sales from a company excluded from revenue", async () => {
 		const { t, companyId, admin } = await fixture();
 		const productId = await t.run((ctx) => ctx.db.insert("products", eventProduct));

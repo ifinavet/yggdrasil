@@ -34,6 +34,7 @@ import {
 	hourStart,
 	isSemesterRunning,
 	latestSemester,
+	osloDateTimeToEpoch,
 	osloToday,
 	SEMESTER_BY_TERM,
 	TERM_BY_SEMESTER,
@@ -42,6 +43,7 @@ import { v } from "convex/values";
 import { getAll } from "convex-helpers/server/relationships";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalRoles, requireRole } from "../auth/accessRights";
+import { isSponsoredAt } from "../companies/sponsorship";
 import { type QueryCtx, query } from "../functions";
 import { resolveInvoice } from "../invoicing/details";
 import { POINT_LIFETIME_MS } from "../points/lifetime";
@@ -788,11 +790,11 @@ export const companies = query({
 			return {
 				companyId,
 				name: info?.name ?? "Ukjent bedrift",
-				mainSponsor: info?.mainSponsor ?? false,
+				mainSponsor: info?.sponsorship?.mainSponsor ?? false,
 				status: status.get(companyId) ?? "none",
 				reach: [...(programReach.get(companyId) ?? [])],
 				sales: [...(sales.get(companyId)?.values() ?? [])],
-				firstPurchase: info?.mainSponsor
+				firstPurchase: info?.sponsorship?.mainSponsor
 					? null
 					: getFirstPurchase(purchases.get(companyId) ?? [], {
 							unfinished,
@@ -1091,7 +1093,10 @@ async function budgetFor(ctx: QueryCtx, target: InsightSemester, now: number) {
 				? event.eventStart <= now
 				: application.assignedDate !== undefined && application.assignedDate < today;
 			if (event?.published || passed) return [];
-			if (company?.mainSponsor || company?.excludedFromRevenue) return [0];
+			const heldAt =
+				event?.eventStart ??
+				(application.assignedDate ? osloDateTimeToEpoch(application.assignedDate, "12:00") : now);
+			if (isSponsoredAt(company, heldAt) || company?.excludedFromRevenue) return [0];
 			return [event?.product?.unitPriceOre ?? (await productPrice(application.productId))];
 		}),
 	);
@@ -1113,7 +1118,9 @@ async function budgetFor(ctx: QueryCtx, target: InsightSemester, now: number) {
 				]);
 				return pending.map((offer) => ({
 					offer,
-					free: Boolean(company?.mainSponsor || company?.excludedFromRevenue),
+					free:
+						isSponsoredAt(company, osloDateTimeToEpoch(offer.date, "12:00")) ||
+						company?.excludedFromRevenue === true,
 				}));
 			}),
 	);
