@@ -1,6 +1,5 @@
 "use client";
 
-import type { Doc } from "@workspace/backend/convex/dataModel";
 import { MIDGARD_URL } from "@workspace/shared/constants/urls";
 import { Button } from "@workspace/ui/components/button";
 import Image from "next/image";
@@ -8,6 +7,7 @@ import { usePostHog } from "posthog-js/react";
 import { eventPath } from "@/lib/sitemap";
 import { type CalendarEvent, googleCalendarUrl, outlookCalendarUrl } from "@/utils/calendar-links";
 import createCalendarEventIcs from "@/utils/ics-calendar-event";
+import type { PublishedEvent } from "@/utils/published-event";
 
 type Provider = "google" | "apple" | "outlook";
 
@@ -15,7 +15,7 @@ export default function CalendarLinks({
 	event,
 	source,
 }: Readonly<{
-	event: Doc<"events">;
+	event: PublishedEvent;
 	source: "registration-toast" | "edit-registration";
 }>) {
 	const postHog = usePostHog();

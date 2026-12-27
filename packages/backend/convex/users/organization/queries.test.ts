@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { insertInternalGroup } from "../../../test/admissions-fixtures";
 import { insertInternal, insertUser, setup } from "../../../test/fixtures";
 import { api } from "../../_generated/api";
 
@@ -11,6 +12,7 @@ async function setupWithBoardLeader() {
 		externalId: "clerk_user_kari",
 	});
 	const internalId = await insertInternal(t, leader._id, "Leder", {
+		groupId: await insertInternalGroup(t, "Styret"),
 		positionEmail: "leder@example.test",
 		rank: 1,
 		semesterPlanAccess: true,

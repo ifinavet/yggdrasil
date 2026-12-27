@@ -225,7 +225,6 @@ it("uses the interviewer's managed Workspace address for calendar delegation", a
 			uioEmail: "board@uio.no",
 			firstName: "Board",
 			lastName: "Member",
-			group: "Web",
 			stage: "active",
 			google: "existing",
 			updatedAt: now,

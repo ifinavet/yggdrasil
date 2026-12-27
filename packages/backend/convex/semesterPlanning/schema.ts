@@ -9,7 +9,7 @@ import {
 import { SEMESTER_TERMS } from "@workspace/shared/time";
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
-import { billingFields } from "../companies/schema";
+import { billingFields, savedBilling } from "../companies/schema";
 import { softDeleteFields } from "../deletions/fields";
 import { literalUnion } from "../lib/validators";
 import { studentDegree } from "../users/students/schema";
@@ -121,8 +121,6 @@ export const semesterPlanningSchema = {
 	semesters: defineTable({
 		year: v.number(),
 		term: semesterTerm,
-		firstDate: v.optional(v.string()),
-		lastDate: v.optional(v.string()),
 		applicationDeadline: v.optional(v.string()),
 		hardDeadline: v.optional(v.boolean()),
 		status: applicationPeriodStatus,
@@ -176,7 +174,7 @@ export const semesterPlanningSchema = {
 		wantsToUseEscape: wantsToUseEscape,
 		foodAndDrinks: v.boolean(),
 		foodPurchasedBy: foodPurchaser,
-		billing: billingFields,
+		billing: savedBilling,
 		targetDegrees: v.array(studentDegree),
 		targetStudyPrograms: v.array(v.string()),
 		additionalInfo: v.optional(v.string()),
@@ -194,11 +192,9 @@ export const semesterPlanningSchema = {
 		helperUserIds: v.optional(v.array(v.id("users"))),
 		orgResponsibleUserId: v.optional(v.id("users")),
 		internalNotes: v.optional(v.string()),
-		food: v.optional(v.string()),
 		foodItem: v.optional(v.id("foodItems")),
 		room: v.optional(v.string()),
 		eventId: v.optional(v.id("events")),
-		sheetRowAddedAt: v.optional(v.number()),
 		...softDeleteFields,
 	})
 		.index("by_semesterId_and_status", ["semesterId", "status"])

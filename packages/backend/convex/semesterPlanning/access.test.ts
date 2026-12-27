@@ -22,7 +22,7 @@ async function internal(
 ) {
 	const user = await insertUser(t, email);
 	await grantRole(t, user._id, role);
-	const internalId = await insertInternal(t, user._id, position, { group: "Web" });
+	const internalId = await insertInternal(t, user._id, position);
 	return { ...user, internalId };
 }
 
@@ -52,7 +52,6 @@ describe("semester plan access", () => {
 				uioEmail: "kari.nordmann@uio.no",
 				firstName: "Kari",
 				lastName: "Nordmann",
-				group: "Web",
 				stage: "active",
 				google: "existing",
 				userId: leader._id,
@@ -68,7 +67,7 @@ describe("semester plan access", () => {
 		await insertInternal(t, roleless._id, "Leder");
 		const oldGroup = await insertUser(t, "gruppe@ifinavet.no");
 		await grantRole(t, oldGroup._id, "internal");
-		await insertInternal(t, oldGroup._id, "Intern", { group: "Styret" });
+		await insertInternal(t, oldGroup._id, "Intern");
 
 		for (const user of [editor, admin, roleless, oldGroup]) {
 			expect(await fetchRights(t, user)).toEqual({ canPlan: false, canManageAccess: false });

@@ -104,20 +104,16 @@ describe("addEvent", () => {
 			eventStart: TUESDAY_START,
 			semesterId: springId,
 		});
-		const unlinked = await insertEvent(t, companyId, {
-			eventStart: TUESDAY_START,
-			semesterId: undefined,
-		});
 
 		expect(await editor.query(queries.candidates, { semesterId })).toMatchObject([
 			{ _id: lateStart },
 		]);
 		await editor.mutation(mutations.addEvent, { semesterId, eventId: lateStart });
-		for (const eventId of [elsewhere, unlinked]) {
-			expect(
-				await refusalMessageFrom(editor.mutation(mutations.addEvent, { semesterId, eventId })),
-			).toBe("Arrangementet hører til et annet semester.");
-		}
+		expect(
+			await refusalMessageFrom(
+				editor.mutation(mutations.addEvent, { semesterId, eventId: elsewhere }),
+			),
+		).toBe("Arrangementet hører til et annet semester.");
 	});
 
 	it("refuses an event that is already in a plan, by hand or through an application", async () => {

@@ -28,7 +28,6 @@ export const contactFields = {
 
 export const membershipFields = {
 	groupId: v.optional(v.id("internalGroups")),
-	group: v.optional(v.string()),
 };
 
 export const organizationSchema = {
@@ -47,7 +46,6 @@ export const organizationSchema = {
 	})
 		.index("by_position", ["position"])
 		.index("by_userId", ["userId"])
-		.index("by_group", ["group"])
 		.index("by_groupId", ["groupId"])
 		.index("by_termEndsOn", ["termEndsOn"])
 		.index("by_deletedAt", ["deletedAt"]),

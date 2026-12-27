@@ -56,7 +56,6 @@ async function closedIntake(ready: boolean, second = false) {
 				lastName: "Member",
 				userId: user._id,
 				workspaceEmail: `${name}-renamed@ifinavet.no`,
-				group: "",
 				stage: "active",
 				google: provisioned ? "created" : "pending",
 				welcomeSentAt: provisioned ? 1 : undefined,

@@ -33,6 +33,7 @@ const eventFields: Doc<"events"> = {
 	externalEvent: false,
 	externalUrl: "",
 	hostingCompany: "company" as Id<"companies">,
+	semesterId: "semester" as Id<"semesters">,
 	published: true,
 };
 
@@ -211,7 +212,6 @@ describe("detectAlerts", () => {
 					workspaceEmail: `${slackUserId}@ifinavet.no`,
 					firstName: "",
 					lastName: "",
-					group: "styret",
 					stage: "active",
 					google: "created",
 					slackUserId,

@@ -28,7 +28,7 @@ beforeEach(async () => {
 	({ t } = await setup());
 	member = await insertUser(t, "per@ifinavet.no", { firstName: "Per", lastName: "Hansen" });
 	await grantRole(t, member._id, "internal");
-	memberId = await insertInternal(t, member._id, "Intern", { group: "Web" });
+	memberId = await insertInternal(t, member._id, "Intern");
 });
 
 afterEach(() => vi.useRealTimers());
@@ -114,7 +114,6 @@ describe("contact.save", () => {
 				uioEmail: "perha@uio.no",
 				firstName: "Per",
 				lastName: "Hansen",
-				group: "Web",
 				stage: "active",
 				google: "existing",
 				userId: member._id,
@@ -166,7 +165,6 @@ describe("reading contact details", () => {
 					uioEmail: "perha@uio.no",
 					firstName: "Per",
 					lastName: "Hansen",
-					group: "Web",
 					stage: "active",
 					google: "existing",
 					userId: member._id,
@@ -177,7 +175,6 @@ describe("reading contact details", () => {
 			await t.run((ctx) =>
 				ctx.db.insert("students", {
 					userId: owner._id,
-					name: "Per Hansen",
 					studyProgram: "Digital økonomi og ledelse",
 					year: 2,
 					degree: "Bachelor",

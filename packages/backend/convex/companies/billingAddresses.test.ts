@@ -45,12 +45,13 @@ async function billingSetup() {
 			return await ctx.db.insert("companies", { ...fields, orgNumber: 987654321 });
 		});
 	type Billing = Doc<"companyApplications">["billing"];
-	const typed = async ({ address, email, ...rest }: Billing): Promise<Billing> => {
+	type Typed = Doc<"pendingCompanyApplications">["form"]["billing"];
+	const typed = async ({ address, email, ...rest }: Typed): Promise<Billing> => {
 		if (!address || !email) return rest;
 		const addressId = await t.run((ctx) => ctx.db.insert("billingAddresses", { address, email }));
 		return { ...rest, addressId };
 	};
-	const apply = async (billing: Billing) => {
+	const apply = async (billing: Typed) => {
 		const existing = await t.run((ctx) => ctx.db.query("semesters").first());
 		const semesterId =
 			existing?._id ?? (await insertSemester(t, { defaultEventStartTime: "16:15" }));

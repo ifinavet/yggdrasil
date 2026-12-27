@@ -6,12 +6,10 @@ import {
 import { EVENT_SEMESTERS } from "@workspace/shared/time";
 import { nameKey } from "@workspace/shared/utils";
 import { ConvexError, v } from "convex/values";
-import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
-import { adminRoles, internalRoles, requireRole, superAdminRoles } from "../auth/accessRights";
+import { adminRoles, internalRoles, requireRole } from "../auth/accessRights";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
 import { literalUnion } from "../lib/validators";
-import { migrations } from "../migrations";
 import { eventsInSemester } from "./helper";
 
 export const MAX_FOOD_TAGGED_PER_BATCH = 200;
@@ -32,33 +30,6 @@ export async function requireFoodItem(ctx: QueryCtx, foodItemId: Id<"foodItems">
 	if (!foodItem) throw new ConvexError("Fant ikke matvalget.");
 	return foodItem;
 }
-
-export const clearEventText = migrations.define({
-	table: "events",
-	migrateOne: () => ({ food: undefined, foodGuessed: undefined }),
-});
-
-export const clearApplicationText = migrations.define({
-	table: "companyApplications",
-	migrateOne: () => ({ food: undefined }),
-});
-
-export const clearText = mutation({
-	args: {},
-	returns: v.null(),
-	handler: async (ctx) => {
-		await requireRole(ctx, superAdminRoles);
-		const { food } = internal.events;
-		await migrations.runSerially(ctx, [food.clearEventText, food.clearApplicationText]);
-		return null;
-	},
-});
-
-export const backfillPending = query({
-	args: {},
-	returns: v.boolean(),
-	handler: async () => false,
-});
 
 export const listFoodItems = query({
 	args: {},

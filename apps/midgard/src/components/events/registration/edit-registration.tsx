@@ -24,6 +24,7 @@ import { Input } from "@workspace/ui/components/input";
 import { useMutation } from "convex/react";
 import { useState } from "react";
 import { toast } from "sonner";
+import type { PublishedEvent } from "@/utils/published-event";
 import CalendarLinks from "./calendar-links";
 import Unregister from "./unregister";
 
@@ -36,7 +37,7 @@ export default function EditRegistration({
 	registration: Doc<"registrations">;
 	canUnregister: boolean;
 	disabled: boolean;
-	event: Doc<"events">;
+	event: PublishedEvent;
 }>) {
 	const [open, setOpen] = useState(false);
 
