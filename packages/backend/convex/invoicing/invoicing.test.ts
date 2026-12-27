@@ -104,6 +104,50 @@ describe("manual invoice queue", () => {
 		expect((await f.t.run((ctx) => ctx.db.get(f.invoice._id)))?.everSentAt).toBe(firstSent);
 	});
 
+	it("names the company until it is removed", async () => {
+		const f = await fixture();
+		const companyOf = async () =>
+			(await f.admin.query(api.invoicing.admin.get, { invoiceId: f.invoice._id }))?.companyId;
+		expect(await companyOf()).toBe(f.companyId);
+
+		await f.t.run((ctx) => ctx.db.patch(f.companyId, { deletedAt: Date.now() }));
+		expect(await companyOf()).toBeUndefined();
+	});
+
+	it("lists every invoice in the company history for admins only", async () => {
+		const f = await fixture();
+		const semesterId = await insertSemester(f.t);
+		const applicationId = await insertApplication(f.t, semesterId, {
+			orgNumber: "123456789",
+			productId: f.productId,
+		});
+		await f.t.run((ctx) =>
+			scheduleInvoice(ctx, { kind: "companyApplication", applicationId }, f.serviceAt),
+		);
+		await f.admin.mutation(api.invoicing.admin.markSent, { invoiceId: f.invoice._id });
+		const invoicesFor = async (viewer: typeof f.admin) =>
+			(await viewer.query(api.companies.history.getHistory, { companyId: f.companyId }))
+				.filter(({ id }) => id.startsWith("invoice-"))
+				.map(({ label, detail, href }) => ({ label, detail, href }));
+
+		expect(await invoicesFor(f.admin)).toEqual([
+			{
+				label: "Faktura: Stillingsannonse, bestilling 2026-42",
+				detail: "Sendt",
+				href: `/invoicing/${f.invoice._id}`,
+			},
+			{
+				label: "Faktura",
+				detail: "Til fakturering",
+				href: expect.stringMatching(/^\/invoicing\//),
+			},
+		]);
+
+		const editor = await insertUser(f.t, "editor@example.com");
+		await grantRole(f.t, editor._id, "editor");
+		expect(await invoicesFor(asUser(f.t, editor))).toEqual([]);
+	});
+
 	it("does not allow marking a future event or an incomplete invoice as sent", async () => {
 		const f = await fixture(Date.now() + 86_400_000);
 		await expect(
@@ -158,6 +202,7 @@ describe("manual invoice queue", () => {
 		const eventInvoiceId = (await f.t.run((ctx) => ctx.db.query("invoices").order("desc").first()))
 			?._id as Id<"invoices">;
 		const detail = await f.admin.query(api.invoicing.admin.get, { invoiceId: eventInvoiceId });
+		expect(detail?.companyId).toBe(f.companyId);
 		expect(detail?.preview).toMatchObject({
 			kind: "ready",
 			details: {

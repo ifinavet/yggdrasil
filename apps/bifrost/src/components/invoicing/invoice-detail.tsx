@@ -10,6 +10,7 @@ import { Panel, PanelBody } from "@workspace/ui/components/products/panel";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Copy, ExternalLink } from "lucide-react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { CancelInvoiceButton } from "./cancel-invoice-button";
 import { ConfirmSponsorStart } from "./confirm-sponsor-start";
@@ -194,7 +195,7 @@ export function InvoiceDetail({ id }: Readonly<{ id: Id<"invoices"> }>) {
 	if (data === undefined)
 		return <p className="text-sm text-muted-foreground">Laster fakturagrunnlag...</p>;
 	if (data === null) return <p className="text-muted-foreground">Fant ikke fakturaen.</p>;
-	const { invoice, preview } = data;
+	const { invoice, preview, companyId } = data;
 	const ready = preview.kind === "ready";
 	const delivered = invoice.serviceAt <= Date.now();
 
@@ -204,7 +205,15 @@ export function InvoiceDetail({ id }: Readonly<{ id: Id<"invoices"> }>) {
 			<div className="flex flex-wrap items-start justify-between gap-4">
 				<div>
 					<div className="flex flex-wrap items-center gap-3">
-						<h1 className="text-2xl font-semibold tracking-tight">{invoice.companyName}</h1>
+						<h1 className="text-2xl font-semibold tracking-tight">
+							{companyId ? (
+								<Link className="text-primary hover:underline" href={`/companies/${companyId}`}>
+									{invoice.companyName}
+								</Link>
+							) : (
+								invoice.companyName
+							)}
+						</h1>
 						{invoice.status === "cancelled" && <Badge variant="outline">Avbrutt</Badge>}
 					</div>
 					<p className="mt-1 text-sm text-muted-foreground">
