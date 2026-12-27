@@ -8,11 +8,11 @@ import { useQuery } from "convex/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
-import { LIST_HEAD } from "@/components/common/table-classes";
 import BaseDataTable, { type DataTableFeatures } from "@/components/common/tables/data-table";
 import { ProductName } from "@/components/products/product-name";
 import { RemoveApplicationButton } from "./application/remove-application-button";
 import { shortDayTitle, studentRange } from "./format";
+import { InterestTable, TABLE_STYLES } from "./interest-table";
 import { isActiveStatus } from "./status";
 import { StatusBadge } from "./status-badge";
 
@@ -98,17 +98,15 @@ export function ApplicationsTab({ semester }: Readonly<{ semester: Doc<"semester
 	}
 
 	return (
-		<BaseDataTable
-			columns={columns}
-			data={rows}
-			emptyMessage={<span className="text-muted-foreground">Ingen søknader ennå.</span>}
-			onRowClick={(row) => router.push(`/semesterplan/soknad/${row.original._id}`)}
-			styles={{
-				container: "overflow-x-auto rounded-lg border bg-card",
-				head: `${LIST_HEAD} whitespace-nowrap`,
-				row: "hover:bg-muted/50 [&>td]:whitespace-nowrap [&>td]:px-3 [&>td]:py-2.5",
-				emptyCell: "py-10",
-			}}
-		/>
+		<div className="space-y-8">
+			<BaseDataTable
+				columns={columns}
+				data={rows}
+				emptyMessage={<span className="text-muted-foreground">Ingen søknader ennå.</span>}
+				onRowClick={(row) => router.push(`/semesterplan/soknad/${row.original._id}`)}
+				styles={TABLE_STYLES}
+			/>
+			{semester.status !== "closed" && <InterestTable />}
+		</div>
 	);
 }

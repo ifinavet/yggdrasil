@@ -12,6 +12,25 @@ export async function requireLogo(ctx: QueryCtx, id: string): Promise<Id<"_stora
 	return storageId;
 }
 
+function plainName(name: string): string {
+	return name
+		.trim()
+		.toLowerCase()
+		.replace(/\s+asa?$/, "");
+}
+
+export async function companyByName(
+	ctx: QueryCtx,
+	name: string,
+): Promise<Doc<"companies"> | undefined> {
+	const candidates = await ctx.db
+		.query("companies")
+		.withSearchIndex("search_name", (q) => q.search("name", name))
+		.take(20);
+	const matches = candidates.filter((company) => plainName(company.name) === plainName(name));
+	return matches.length === 1 ? matches[0] : undefined;
+}
+
 export async function findCompanyLogoUrl(
 	ctx: QueryCtx,
 	companyId: Id<"companies">,

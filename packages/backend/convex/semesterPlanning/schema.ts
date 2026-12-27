@@ -120,6 +120,7 @@ export const semesterPlanningSchema = {
 	companyInterest: defineTable({
 		companyName: v.string(),
 		email: v.string(),
+		companyId: v.optional(v.id("companies")),
 	}).index("by_email", ["email"]),
 
 	semesters: defineTable({
