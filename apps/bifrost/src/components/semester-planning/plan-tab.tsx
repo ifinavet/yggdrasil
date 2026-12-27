@@ -59,7 +59,6 @@ export function PlanTab({
 			) : (
 				<PlanBody
 					past={past}
-					hasDates={dates.length > 0}
 					hasEntries={!!rows?.length || events.length > 0}
 					deadline={semester.applicationDeadline}
 					days={shown}
@@ -82,7 +81,6 @@ function EmptyState({ title, children }: Readonly<{ title: string; children?: Re
 
 function PlanBody({
 	past,
-	hasDates,
 	hasEntries,
 	deadline,
 	days,
@@ -90,7 +88,6 @@ function PlanBody({
 	editable,
 }: Readonly<{
 	past: boolean;
-	hasDates: boolean;
 	hasEntries: boolean;
 	deadline: string | undefined;
 	days: PlanDay[];
@@ -99,14 +96,6 @@ function PlanBody({
 }>) {
 	if (past && !hasEntries) {
 		return <EmptyState title="Ingen søknader eller arrangementer ennå" />;
-	}
-
-	if (!past && !hasDates) {
-		return (
-			<EmptyState title="Ingen datoer ennå">
-				Planen fylles ut når semesteret har fått første og siste dato.
-			</EmptyState>
-		);
 	}
 
 	return (

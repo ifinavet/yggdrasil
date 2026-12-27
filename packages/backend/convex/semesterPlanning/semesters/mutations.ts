@@ -10,15 +10,14 @@ import {
 	isIsoDate,
 	nextTermAfter,
 	osloToday,
-	presentationDaysBetween,
 	type SemesterRef,
+	semesterPeriod,
 	termOfDay,
 } from "@workspace/shared/time";
 import { isHttpUrl } from "@workspace/shared/utils";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
-import { purge } from "../../deletions/database";
 import { deletionReceipt, softDelete } from "../../deletions/softDelete";
 import { internalMutation, mutation } from "../../functions";
 import { requireSemesterPlanner } from "../access";
@@ -55,49 +54,6 @@ export const create = mutation({
 		}
 
 		return insertDraftSemester(ctx, { year, term });
-	},
-});
-
-export const setRange = mutation({
-	args: { semesterId: v.id("semesters"), firstDate: v.string(), lastDate: v.string() },
-	returns: v.null(),
-	handler: async (ctx, { semesterId, firstDate, lastDate }) => {
-		await requireSemesterPlanner(ctx);
-
-		const semester = await requireSemester(ctx, semesterId);
-		refuseIfSemesterClosed(semester);
-		requireIsoDate(firstDate, "Første dato");
-		requireIsoDate(lastDate, "Siste dato");
-		if (firstDate > lastDate) {
-			throw new ConvexError("Første dato må være før siste dato.");
-		}
-
-		const wanted = new Set(presentationDaysBetween(firstDate, lastDate));
-		if (wanted.size === 0) {
-			throw new ConvexError("Perioden har ingen tirsdager eller torsdager.");
-		}
-
-		const existing = await listSemesterDates(ctx, semesterId);
-		const removed = existing.filter((date) => !wanted.has(date.date));
-		for (const date of removed) {
-			const holder = await findActiveApplicationOnDate(ctx, semesterId, date.date);
-			if (holder) {
-				throw new ConvexError(
-					`${date.date} er gitt til ${holder.registry.name}. Flytt søknaden før du endrer perioden.`,
-				);
-			}
-		}
-
-		const kept = new Set(existing.map((date) => date.date));
-		await Promise.all(removed.map((date) => purge(ctx, date._id)));
-		await Promise.all(
-			[...wanted]
-				.filter((date) => !kept.has(date))
-				.map((date) => ctx.db.insert("semesterDates", { semesterId, date })),
-		);
-		await ctx.db.patch(semesterId, { firstDate, lastDate });
-
-		return null;
 	},
 });
 
@@ -199,10 +155,8 @@ export const setStatus = mutation({
 
 		const semester = await requireSemester(ctx, semesterId);
 		if (status === "open") {
-			if (!semester.firstDate || !semester.lastDate || !semester.applicationDeadline) {
-				throw new ConvexError(
-					"Sett første dato, siste dato og søknadsfrist før du åpner semesteret.",
-				);
+			if (!semester.applicationDeadline) {
+				throw new ConvexError("Sett søknadsfrist før du åpner semesteret.");
 			}
 			const openDates = (await listSemesterDates(ctx, semesterId)).filter(
 				(date) => date.closedLabel === undefined,
@@ -210,7 +164,7 @@ export const setStatus = mutation({
 			if (openDates.length === 0) {
 				throw new ConvexError("Semesteret har ingen åpne datoer.");
 			}
-			if (semester.lastDate < osloToday(Date.now())) {
+			if (semesterPeriod(semester).lastDate < osloToday(Date.now())) {
 				throw new ConvexError("Semesteret er over og kan ikke åpnes.");
 			}
 		}
@@ -369,7 +323,7 @@ export const rolloverSemesters = internalMutation({
 			.query("semesters")
 			.withIndex("by_status", (q) => q.eq("status", "open"))
 			.collect();
-		const finished = open.filter((semester) => semester.lastDate && semester.lastDate < today);
+		const finished = open.filter((semester) => semesterPeriod(semester).lastDate < today);
 		await Promise.all(finished.map((semester) => ctx.db.patch(semester._id, { status: "closed" })));
 
 		return { createdSemesterIds, closedSemesters: finished.length };

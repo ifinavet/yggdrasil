@@ -119,7 +119,7 @@ describe("telling companies when applications open", () => {
 		const editor = await insertUser(t, "kari@ifinavet.no");
 		await grantRole(t, editor._id, "editor");
 		await insertInternal(t, editor._id, "Bedriftskontakt");
-		const semesterId = await insertSemester(t, { status: "draft", lastDate: "2099-05-13" });
+		const semesterId = await insertSemester(t, { year: 2099, status: "draft" });
 		await t.run((ctx) => ctx.db.insert("semesterDates", { semesterId, date: "2027-01-21" }));
 		const setStatus = api.semesterPlanning.semesters.mutations.setStatus;
 

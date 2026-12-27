@@ -35,8 +35,6 @@ const spring27 = {
 	year: 2027,
 	term: "spring",
 	status: "open",
-	firstDate: "2027-01-19",
-	lastDate: "2027-05-04",
 };
 const autumn26 = { _id: "autumn26", year: 2026, term: "autumn", status: "draft" };
 const autumn25 = { _id: "autumn25", year: 2025, term: "autumn", status: "closed" };

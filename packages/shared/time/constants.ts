@@ -2,6 +2,8 @@ export const OSLO_TIME_ZONE = "Europe/Oslo";
 
 export const AUTUMN_FIRST_MONTH = 7;
 export const SPRING_SEMESTER_FIRST_DAY = "01-15";
+export const SPRING_SEMESTER_LAST_DAY = "06-15";
+export const AUTUMN_SEMESTER_FIRST_DAY = "08-10";
 export const AUTUMN_SEMESTER_LAST_DAY = "12-15";
 
 export const MINUTE_MS = 60_000;
