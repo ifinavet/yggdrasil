@@ -3,6 +3,7 @@ import { ConvexError, v } from "convex/values";
 import type { DataModel, Doc } from "../_generated/dataModel";
 import { currentUserHasRole, internalRoles } from "../auth/accessRights";
 import { type QueryCtx, query } from "../functions";
+import { listingContacts } from "./contacts";
 
 export const getAll = query({
 	args: {
@@ -176,10 +177,7 @@ export const getById = query({
 			? listing
 			: publicJobListing(listing);
 
-		const contacts = await ctx.db
-			.query("jobListingContacts")
-			.withIndex("by_listingId", (q) => q.eq("listingId", id))
-			.collect();
+		const contacts = await listingContacts(ctx, listing);
 
 		return {
 			...visibleListing,

@@ -47,7 +47,10 @@ async function world() {
 		published: true,
 		deadline: NOW.getTime() + 10 * DAY_IN_MS,
 		company: companyId,
-		contacts: [{ name: "Kari" }, { name: "Ola" }],
+		contacts: [
+			{ name: "Kari", phone: "40000000" },
+			{ name: "Ola", phone: "41111111" },
+		],
 	})) as Id<"jobListings">;
 	return {
 		t,
@@ -65,7 +68,7 @@ function deletionById(t: TestBackend, deletionId: Id<"deletions">) {
 
 describe("deleting a job listing", () => {
 	it("hides the listing everywhere and brings it back with its contacts", async () => {
-		const { t, listingId, companyId, admin, internal, student } = await world();
+		const { listingId, companyId, admin, internal, student } = await world();
 		const publicList = () =>
 			student.query(listings.queries.getAllPublishedAndActive, { company: companyId });
 		const before = await internal.query(listings.queries.getById, { id: listingId });
@@ -85,8 +88,6 @@ describe("deleting a job listing", () => {
 
 		expect(await publicList()).toHaveLength(1);
 		expect(await internal.query(listings.queries.getById, { id: listingId })).toEqual(before);
-		const rows = await t.run((ctx) => ctx.db.query("jobListingContacts").collect());
-		expect(rows.map((row) => row.deletedAt)).toEqual([undefined, undefined]);
 	});
 
 	it("records who deleted what, and cancels the job when it is undone", async () => {
@@ -96,11 +97,7 @@ describe("deleting a job listing", () => {
 		});
 		const deletion = await deletionById(t, deletionId);
 		expect(undoUntil).toBe((deletion?.deletedAt ?? 0) + UNDO_WINDOW_MS);
-		expect(deletion?.rows.map((row) => row.table)).toEqual([
-			"jobListings",
-			"jobListingContacts",
-			"jobListingContacts",
-		]);
+		expect(deletion?.rows.map((row) => row.table)).toEqual(["jobListings"]);
 
 		await admin.mutation(undo, { deletionId });
 

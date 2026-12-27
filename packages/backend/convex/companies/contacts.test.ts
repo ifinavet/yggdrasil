@@ -139,7 +139,7 @@ describe("contacts from other features", () => {
 		expect(await list()).toEqual([KARI]);
 	});
 
-	it("come from new contacts on a job listing, not from unchanged ones", async () => {
+	it("come from new contacts on a job listing, not from removed ones", async () => {
 		const { companyId, admin, list } = await contactSetup();
 		const { create, update } = api.jobListings.mutations;
 		const id = await admin.mutation(create, { ...listing(companyId), contacts: [KARI] });
@@ -149,7 +149,11 @@ describe("contacts from other features", () => {
 		if (!saved) throw new Error("Expected the contact.");
 		await admin.mutation(contacts.remove, { contactId: saved._id });
 		const ola = { name: "Ola", phone: "41111111" };
-		await admin.mutation(update, { ...listing(companyId), id, contacts: [KARI, ola] });
+		await admin.mutation(update, {
+			...listing(companyId),
+			id,
+			contacts: [{ ...KARI, contactId: saved._id }, ola],
+		});
 		expect(await list()).toEqual([ola]);
 	});
 

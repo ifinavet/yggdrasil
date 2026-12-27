@@ -272,7 +272,7 @@ export const approve = mutation({
 			throw new ConvexError("Godkjenn eller avvis endringen i bedriftsinformasjonen først.");
 		}
 		const companyId = await companyForPublishing(ctx, order);
-		await upsertContact(ctx, companyId, order.contact);
+		const contactId = await upsertContact(ctx, companyId, order.contact);
 		const orderedProduct = await ctx.db.get(order.productId);
 		const productFields = orderedProduct
 			? { product: toProductSnapshot(orderedProduct) }
@@ -292,14 +292,9 @@ export const approve = mutation({
 				publishedAt,
 				orderId,
 				orderTotalOre: order.priceOre,
+				contactIds: contactId ? [contactId] : [],
 				company: companyId,
 				deadline: osloDateTimeToEpoch(item.deadline, DEADLINE_CLOCK),
-			});
-			await ctx.db.insert("jobListingContacts", {
-				listingId,
-				name: order.contact.name,
-				email: order.contact.email,
-				phone: order.contact.phone,
 			});
 			await ctx.db.patch(item._id, { jobListingId: listingId });
 		}

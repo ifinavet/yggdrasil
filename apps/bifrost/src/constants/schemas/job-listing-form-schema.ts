@@ -14,6 +14,7 @@ const formSchema = z.object({
 	contacts: z
 		.array(
 			z.object({
+				id: z.string().optional(),
 				name: z.string().min(1, "Navn er påkrevd"),
 				email: z.string().optional(),
 				phone: z.string().optional(),
