@@ -13,6 +13,7 @@ import {
 import { preloadQuery } from "convex/nextjs";
 import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
 import StudentPoints from "@/components/students/points-table/student-points";
+import { StudentEvents } from "@/components/students/student-events";
 import StudentPointsForm from "@/components/students/student-points-form";
 import UpdateStudentForm from "@/components/students/update-student-form";
 
@@ -68,6 +69,8 @@ export default async function StudentPage({
 
 				<StudentPoints student_id={id} />
 			</div>
+
+			<StudentEvents studentId={id} />
 		</>
 	);
 }

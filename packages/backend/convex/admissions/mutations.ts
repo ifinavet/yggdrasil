@@ -9,13 +9,7 @@ import {
 	MAX_NOTE_LENGTH,
 	validHours,
 } from "@workspace/shared/admissions";
-import { semesterLabel } from "@workspace/shared/products";
-import {
-	getEventSemester,
-	HOUR_MS,
-	localDateAndMinute,
-	OSLO_TIME_ZONE,
-} from "@workspace/shared/time";
+import { HOUR_MS, localDateAndMinute, OSLO_TIME_ZONE } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { pick } from "convex-helpers";
 import { internal } from "../_generated/api";
@@ -54,6 +48,7 @@ import {
 	decisionValue,
 	interviewerSelection,
 } from "./schema";
+import { semesterChoice, semesterFields } from "./semester";
 
 function applicationAnswer(value: string) {
 	const answer = value.trim();
@@ -155,6 +150,7 @@ export async function validateInterviewers(
 
 export const createPeriod = mutation({
 	args: {
+		semester: semesterChoice,
 		applicationStartAt: v.number(),
 		applicationEndAt: v.number(),
 		interviewStartAt: v.number(),
@@ -173,12 +169,11 @@ export const createPeriod = mutation({
 		breaks: v.optional(v.array(availabilityWindow)),
 		timezone: v.optional(v.string()),
 	},
-	handler: async (ctx, args) => {
+	handler: async (ctx, { semester, ...args }) => {
 		const creator = await requireRole(ctx, adminRoles);
 		const fields = {
 			...ADMISSION_SCHEDULING_DEFAULTS,
 			...args,
-			title: `Opptak - ${semesterLabel(getEventSemester(args.applicationStartAt))}`,
 			retentionAt: periodRetentionAt(args.interviewEndAt),
 			timezone: args.timezone ?? OSLO_TIME_ZONE,
 		};
@@ -190,6 +185,7 @@ export const createPeriod = mutation({
 		if (await currentPeriod(ctx)) throw new ConvexError("En annen opptaksperiode pågår allerede.");
 		const periodId = await ctx.db.insert("admissionPeriods", {
 			...fields,
+			...(await semesterFields(ctx, semester)),
 			status: "open",
 			hidden: args.hidden ?? true,
 			revision: 1,

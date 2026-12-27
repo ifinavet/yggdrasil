@@ -63,6 +63,7 @@ export const admissionsSchema = {
 			v.object({ accepted: v.number(), ready: v.number(), unanswered: v.number() }),
 		),
 		title: v.string(),
+		semesterId: v.optional(v.id("semesters")),
 		applicationStartAt: v.number(),
 		applicationEndAt: v.number(),
 		interviewStartAt: v.number(),
@@ -90,7 +91,8 @@ export const admissionsSchema = {
 	})
 		.index("by_deletedAt", ["deletedAt"])
 		.index("by_status", ["status"])
-		.index("by_retentionAt", ["retentionAt"]),
+		.index("by_retentionAt", ["retentionAt"])
+		.index("by_semesterId", ["semesterId"]),
 	admissionApplications: defineTable({
 		periodId: v.id("admissionPeriods"),
 		userId: v.id("users"),

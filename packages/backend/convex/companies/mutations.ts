@@ -12,6 +12,7 @@ import { bifrostOrigin } from "../lib/origins";
 import schema from "../schema";
 import { syncEventInvoice } from "../semesterPlanning/events";
 import { findApplicationForEvent } from "../semesterPlanning/planEvents/helper";
+import { linkApplications } from "./applications";
 import { requireLogo } from "./helper";
 import { confirmSponsorPeriod, endSponsorPeriod, startSponsorPeriod } from "./sponsorship";
 
@@ -52,13 +53,14 @@ export const create = mutation({
 	handler: async (ctx, { orgNumber, name, description, logo }) => {
 		await requireRole(ctx, adminRoles);
 
-		await ctx.db.insert("companies", {
+		const companyId = await ctx.db.insert("companies", {
 			orgNumber,
 			name,
 			description,
 			logo,
 			mainSponsor: false,
 		});
+		await linkApplications(ctx, { _id: companyId, orgNumber });
 	},
 });
 
@@ -79,6 +81,7 @@ export const update = mutation({
 			description,
 			logo,
 		});
+		await linkApplications(ctx, { _id: id, orgNumber });
 	},
 });
 
