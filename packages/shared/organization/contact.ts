@@ -33,7 +33,10 @@ const privateEmail = z.string().trim().toLowerCase().pipe(email("Skriv en gyldig
 const cardNumber = z
 	.string()
 	.trim()
-	.regex(/^[A-Za-z0-9 .]{4,30}$/, "Skriv kortnummeret slik det står på studentkortet.");
+	.transform((value) => value.replaceAll(".", ""))
+	.pipe(
+		z.string().regex(/^[A-Za-z0-9 ]{4,30}$/, "Skriv kortnummeret slik det står på studentkortet."),
+	);
 
 export const contactSchemas = {
 	phone,
