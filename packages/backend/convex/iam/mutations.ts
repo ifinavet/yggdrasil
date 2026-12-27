@@ -1,5 +1,4 @@
 import { normalizeEmail, onboardingSchema, uioEmailSchema } from "@workspace/shared/iam";
-import { isBoardMember } from "@workspace/shared/organization/position";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
@@ -7,12 +6,11 @@ import {
 	adminRoles,
 	requireRightToManageRole,
 	requireRole,
-	superAdminRoles,
 	userHasRole,
 } from "../auth/accessRights";
 import { type MutationCtx, mutation } from "../functions";
 import { parseOrThrow } from "../lib/validators";
-import { internalForCaller, internalForUser } from "../users/organization/helper";
+import { internalForUser } from "../users/organization/helper";
 import { recordChange } from "../users/organization/history";
 import { chooseGroup } from "../users/organization/membership";
 import { accountForEmail, accountForUser, activeAccountFields, usersWithEmail } from "./accounts";
@@ -180,10 +178,6 @@ export const addUioEmail = mutation({
 
 		const internalMember = await ctx.db.get(args.internalId);
 		if (!internalMember) throw new ConvexError("Fant ikke det interne medlemmet.");
-		if ((await internalForCaller(ctx, caller._id))?._id !== internalMember._id) {
-			if (isBoardMember(internalMember)) await requireRole(ctx, superAdminRoles);
-			await requireRightToManageRole(ctx, internalMember.userId);
-		}
 		const user = await ctx.db.get(internalMember.userId);
 		if (!user?.email) throw new ConvexError("Medlemmet har ingen e-postadresse i Bifrost.");
 
