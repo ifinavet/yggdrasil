@@ -27,6 +27,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useEventProducts } from "@/components/products/product-name";
+import { ContactNameInput } from "../companies/contact-name-input";
 import { FoodItemSelect } from "./food/food-item-select";
 
 type PlanningData = FunctionReturnType<typeof api.events.planning.admin.get>;
@@ -140,6 +141,7 @@ export function EventPlanningPanel({ eventId }: Readonly<{ eventId: Id<"events">
 function Preparation({ data, onSaved }: Readonly<{ data: PlanningData; onSaved: () => void }>) {
 	const searchAddresses = useAction(api.jobListingOrders.addressSearch.searchAddresses);
 	const save = useMutation(api.events.planning.admin.savePreparation);
+	const [contactNameId, setContactNameId] = useState<string>();
 	const [contactName, setContactName] = useState(data.initial.contactName);
 	const [contactEmail, setContactEmail] = useState(data.initial.contactEmail);
 	const [signature, setSignature] = useState(data.initial.signature);
@@ -178,12 +180,18 @@ function Preparation({ data, onSaved }: Readonly<{ data: PlanningData; onSaved: 
 						</a>
 					)}
 					<Field>
-						<FieldLabel htmlFor="planning-contact-name">Bedriftens kontaktperson</FieldLabel>
-						<Input
-							id="planning-contact-name"
+						<FieldLabel htmlFor={contactNameId}>Bedriftens kontaktperson</FieldLabel>
+						<ContactNameInput
+							label="Bedriftens kontaktperson"
+							companyId={data.event.hostingCompany}
 							value={contactName}
 							maxLength={150}
-							onChange={(e) => setContactName(e.target.value)}
+							onInputId={setContactNameId}
+							onChange={setContactName}
+							onPick={({ name, email }) => {
+								setContactName(name);
+								setContactEmail(email ?? "");
+							}}
 						/>
 					</Field>
 					<Field>

@@ -173,6 +173,31 @@ describe("contacts from other features", () => {
 	});
 });
 
+describe("the planning form", () => {
+	const OLA = { name: "Ola", email: "ola@example.test" };
+	it.each([
+		["no contact", [], undefined, { name: "", email: "" }],
+		["the only contact", [KARI], undefined, KARI],
+		["neither of two", [KARI, OLA], undefined, { name: "", email: "" }],
+		["the application first", [KARI], { ...OLA, phone: "41111111" }, OLA],
+	])("starts with %s", async (_, known, applicant, expected) => {
+		const { t, companyId, admin } = await contactSetup();
+		const eventStart = Date.now() + 40 * DAY_IN_MS;
+		const eventId = await insertEvent(t, companyId, { eventStart, published: false });
+		for (const contact of known) {
+			await runLive(t, (ctx) => upsertContact(ctx, companyId, contact));
+		}
+		if (applicant) {
+			await insertApplication(t, await insertSemester(t), { eventId, contact: applicant });
+		}
+		const { initial } = await admin.query(api.events.planning.admin.get, { eventId });
+		expect({ name: initial.contactName, email: initial.contactEmail }).toEqual({
+			name: expected.name,
+			email: expected.email,
+		});
+	});
+});
+
 describe("save and remove", () => {
 	it("adds, edits and empties a field", async () => {
 		const { companyId, admin, list } = await contactSetup();

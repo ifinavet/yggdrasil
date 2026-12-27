@@ -141,6 +141,21 @@ describe("deleting a group", () => {
 		).toContain("Flytt medlemmer");
 	});
 
+	it("leaves its name on removed members", async () => {
+		await assign("Webteamet");
+		await asUser(t, admin).mutation(mutations.removeInternal, { id: memberId });
+		await asUser(t, admin).mutation(groups.remove, { groupId: webId });
+		const [removed] = await asUser(t, admin).query(former.list, {});
+		expect(removed?.group).toBe("Webteamet");
+	});
+
+	it("lets a member linked to it take a position", async () => {
+		await asUser(t, admin).mutation(groups.remove, { groupId: webId });
+		await t.run((ctx) => ctx.db.patch(memberId, { groupId: webId }));
+		await takePosition("Webteamet");
+		expect(await stored()).toMatchObject({ position: "Webansvarlig", groupId: webId });
+	});
+
 	it("has to be undone before its removed member comes back", async () => {
 		await assign("Webteamet");
 		const { deletionId } = await asUser(t, admin).mutation(mutations.removeInternal, {
