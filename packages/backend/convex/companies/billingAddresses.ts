@@ -8,7 +8,7 @@ import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
 import { parseOrThrow } from "../lib/validators";
 import type { billingFields } from "./schema";
 
-type Address = Pick<Doc<"billingAddresses">, "address" | "email">;
+export type Address = Pick<Doc<"billingAddresses">, "address" | "email">;
 type Billing = Infer<typeof billingFields>;
 
 const addressRow = v.object({

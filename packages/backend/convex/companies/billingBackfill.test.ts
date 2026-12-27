@@ -56,6 +56,9 @@ async function fixture() {
 		without: await insertApplication(t, semesterId, { billing: legacy }),
 		deleted: await insertApplication(t, semesterId, { billing: legacy, deletedAt: 1 }),
 		empty: await insertApplication(t, semesterId, { billing: {} }),
+		blank: await insertApplication(t, semesterId, {
+			billing: { address: " ", email: "", details: "", reference: "PO-1" },
+		}),
 		linked: await insertApplication(t, semesterId),
 	};
 	const requestId = await t.run(async (ctx) => {
@@ -139,6 +142,7 @@ it("moves every stored address to the list once", async () => {
 				without: await shown(applications.without),
 				deleted: await shown(applications.deleted),
 				empty: await shown(applications.empty),
+				blank: await shown(applications.blank),
 				linked: await shown(applications.linked),
 				pending: (await ctx.db.get(pendingId))?.form.billing,
 				request: [request?.changes, request?.previous],
@@ -161,6 +165,7 @@ it("moves every stored address to the list once", async () => {
 			without: { ehfInvoice: true, saved: [...typed, false] },
 			deleted: { ehfInvoice: true, saved: [...typed, false] },
 			empty: {},
+			blank: { reference: "PO-1" },
 			linked: {
 				reference: "PO-2027-014",
 				saved: [BILLING_ADDRESS.address, BILLING_ADDRESS.email, false],
