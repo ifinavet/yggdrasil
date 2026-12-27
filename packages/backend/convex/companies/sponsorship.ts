@@ -1,6 +1,6 @@
 import type { Doc } from "../_generated/dataModel";
 
-type Sponsorship = Pick<Doc<"companies">, "mainSponsor" | "sponsorPeriods">;
+export type Sponsorship = Pick<Doc<"companies">, "mainSponsor" | "sponsorPeriods">;
 type SponsorPeriod = NonNullable<Sponsorship["sponsorPeriods"]>[number];
 
 export type SponsorStatus = "exempt" | "billable" | "reconcile";
@@ -25,6 +25,10 @@ export function sponsorStatus(company: Sponsorship | null, eventStart: number): 
 	return periods.some(({ from, startUnknown }) => startUnknown && eventStart < from)
 		? "reconcile"
 		: "billable";
+}
+
+export function isSponsoredAt(company: Sponsorship | null | undefined, at: number): boolean {
+	return !!company && sponsorStatus(company, at) !== "billable";
 }
 
 export function startSponsorPeriod(company: Sponsorship, now: number) {
