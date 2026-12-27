@@ -847,7 +847,7 @@ describe("updateDetails", () => {
 					details: { billing: { ehfInvoice: false } },
 				}),
 			),
-		).toBe("Skriv en e-post for faktura, eller hvordan dere vil ha fakturaen.");
+		).toBe("Fyll inn fakturainformasjon.");
 		expect((await applicationById(t, applicationId)).maxStudents).toBe(40);
 	});
 

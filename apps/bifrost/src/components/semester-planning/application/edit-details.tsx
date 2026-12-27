@@ -6,6 +6,7 @@ import type { Id } from "@workspace/backend/convex/dataModel";
 import { DEGREE_TYPES, STUDY_PROGRAMS } from "@workspace/shared/constants";
 import { productOfRow } from "@workspace/shared/products";
 import { applicationFormSchema } from "@workspace/shared/semester/application";
+import type { CompanyBilling } from "@workspace/shared/semester/billing";
 import {
 	APPLICATION_VENUES,
 	ESCAPE_ANSWERS,
@@ -427,21 +428,32 @@ export function EditContact({ application }: Readonly<{ application: Application
 	);
 }
 
-export function EditBilling({ application }: Readonly<{ application: Application }>) {
+export function EditBilling({
+	application,
+	billing,
+}: Readonly<{ application: Application; billing: Partial<CompanyBilling> }>) {
 	const defaultValues = {
-		email: application.billing.email ?? "",
-		details: application.billing.details ?? "",
+		email: billing.email ?? "",
+		address: billing.address ?? "",
+		reference: billing.reference ?? "",
 		ehfInvoice: application.billing.ehfInvoice ?? false,
 	};
 	const form = useForm({ defaultValues });
 	const toDetails = (): Details => {
-		const { email, details, ehfInvoice } = form.state.values;
+		const { email, address, reference, ehfInvoice } = form.state.values;
+		const changed =
+			email !== defaultValues.email ||
+			address !== defaultValues.address ||
+			reference !== defaultValues.reference;
 		return {
-			billing: {
-				email: email.trim() || undefined,
-				details: details.trim() || undefined,
-				ehfInvoice,
-			},
+			billing: changed
+				? {
+						email: email.trim() || undefined,
+						address: address.trim() || undefined,
+						reference: reference.trim() || undefined,
+						ehfInvoice,
+					}
+				: { ...application.billing, ehfInvoice },
 		};
 	};
 
@@ -463,12 +475,22 @@ export function EditBilling({ application }: Readonly<{ application: Application
 					/>
 				)}
 			</form.Field>
-			<form.Field name="details">
+			<form.Field name="address">
 				{(field) => (
 					<TextField
-						id="edit-billing-details"
+						id="edit-billing-address"
 						label="Info"
 						multiline
+						value={field.state.value}
+						onChange={field.handleChange}
+					/>
+				)}
+			</form.Field>
+			<form.Field name="reference">
+				{(field) => (
+					<TextField
+						id="edit-billing-reference"
+						label="Referanse"
 						value={field.state.value}
 						onChange={field.handleChange}
 					/>

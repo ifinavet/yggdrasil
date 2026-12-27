@@ -1,3 +1,5 @@
+import { billingCopy } from "./job-listing-order/copy";
+
 export const COMPANY_APPLICATION_COPY = {
 	title: "Søk om bedriftsarrangement",
 	lede: "Så hyggelig at dere vil besøke studentene våre! Det tar rundt fem minutter, og det dere skriver lagres underveis, så dere kan ta en pause og komme tilbake senere.",
@@ -65,9 +67,7 @@ export const COMPANY_APPLICATION_COPY = {
 	},
 	billing: {
 		label: "Hvordan vil dere få fakturaen?",
-		emailLabel: "E-post for faktura",
-		detailsLabel: "Annen fakturainformasjon",
-		ehfLabel: "Send fakturaen som EHF",
+		...billingCopy,
 	},
 	additionalInfo: {
 		label: "Noe dere vil legge til?",

@@ -4,6 +4,7 @@ import {
 	MISSING_PRODUCT,
 	studentCapIssue,
 } from "@workspace/shared/semester/application";
+import { invoiceBilling } from "@workspace/shared/semester/billing";
 import { confirmEmailFor } from "@workspace/shared/semester/confirm-email";
 import { formatOrderAlert } from "@workspace/shared/slack/alerts";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
@@ -34,7 +35,7 @@ import { logApplicationActivity } from "../applicationLifecycle";
 import { CONSENT_VERSION, FORM_VERSION } from "../rules";
 import { applicationForm, brregSnapshotAtSubmission, venue, wantsToUseEscape } from "../schema";
 import { acceptsApplications, listSemesterDates } from "../semesters/helper";
-import { findCompanyProfile } from "./helper";
+import { findCompanyProfile, requireBilling } from "./helper";
 
 export function parseApplicationForm(form: unknown): ApplicationForm {
 	return parseOrThrow(applicationFormSchema, form, "Søknaden er ugyldig.");
@@ -132,6 +133,8 @@ export const savePending = internalMutation({
 		const capIssue = studentCapIssue(product, parsed.maxStudents);
 		if (capIssue) throw new ConvexError(capIssue);
 
+		requireBilling(parsed.billing, await findCompanyProfile(ctx, parsed));
+
 		const answers = {
 			semesterId,
 			form: { ...parsed, productId: product._id },
@@ -216,7 +219,11 @@ const receipt = v.object({
 	availableDates: v.array(v.string()),
 	venue,
 	wantsToUseEscape,
-	billing: v.object({ email: v.optional(v.string()), details: v.optional(v.string()) }),
+	billing: v.object({
+		address: v.optional(v.string()),
+		email: v.optional(v.string()),
+		reference: v.optional(v.string()),
+	}),
 	applicationDeadline: v.optional(v.string()),
 	late: v.boolean(),
 });
@@ -238,7 +245,7 @@ async function receiptFor(
 		availableDates: form.availableDates,
 		venue: form.venue,
 		wantsToUseEscape: form.wantsToUseEscape,
-		billing: { email: form.billing.email, details: form.billing.details },
+		billing: invoiceBilling(form.billing) ?? {},
 		applicationDeadline: deadline,
 		late: deadline !== undefined && osloToday(pending.submittedAt) > deadline,
 	};

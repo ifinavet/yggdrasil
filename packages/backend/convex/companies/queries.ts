@@ -30,11 +30,18 @@ const PICKER_LIMIT = 500;
 
 export const pickerOptions = query({
 	args: {},
-	returns: v.array(v.object({ _id: v.id("companies"), name: v.string(), orgNumber: v.number() })),
+	returns: v.array(
+		v.object({
+			_id: v.id("companies"),
+			name: v.string(),
+			orgNumber: v.number(),
+			hasBilling: v.boolean(),
+		}),
+	),
 	handler: async (ctx) => {
 		const rows = await ctx.db.query("companies").withIndex("by_name").take(PICKER_LIMIT);
 		return rows
-			.map(({ _id, name, orgNumber }) => ({ _id, name, orgNumber }))
+			.map(({ _id, name, orgNumber, billing }) => ({ _id, name, orgNumber, hasBilling: !!billing }))
 			.sort((a, b) => a.name.localeCompare(b.name, "nb"));
 	},
 });

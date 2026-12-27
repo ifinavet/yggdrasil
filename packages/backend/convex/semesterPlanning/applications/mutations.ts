@@ -24,7 +24,12 @@ import { isActiveApplicationStatus } from "../rules";
 import { applicationForm, rejectionReason } from "../schema";
 import { requireSemester } from "../semesters/helper";
 import { parseApplicationForm } from "./confirmation";
-import { requireApplication } from "./helper";
+import {
+	findCompanyProfile,
+	requireApplication,
+	requireBilling,
+	saveCompanyBilling,
+} from "./helper";
 
 function refuseIfApplicationInactive(application: Doc<"companyApplications">): void {
 	if (!isActiveApplicationStatus(application.status)) {
@@ -285,6 +290,8 @@ export const updateDetails = mutation({
 		});
 		const capIssue = studentCapIssue(product, form.maxStudents);
 		if (capIssue) throw new ConvexError(capIssue);
+		const company = details.billing ? await findCompanyProfile(ctx, application) : null;
+		if (details.billing) requireBilling(form.billing, company);
 		await ctx.db.patch(applicationId, {
 			contact: form.contact,
 			productId: product._id,
@@ -301,7 +308,10 @@ export const updateDetails = mutation({
 			additionalInfo: form.additionalInfo,
 		});
 		const event = application.eventId ? await ctx.db.get(application.eventId) : null;
-		if (event) await ctx.db.patch(event._id, await eventProductFields(ctx, product._id, event));
+		if (event) {
+			await ctx.db.patch(event._id, await eventProductFields(ctx, product._id, event));
+			if (company) await saveCompanyBilling(ctx, company, form.billing);
+		}
 		await logApplicationActivity(ctx, applicationId, "details_changed", actor);
 		return null;
 	},

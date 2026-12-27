@@ -1,3 +1,4 @@
+import { orderBillingSchema } from "@workspace/shared/job-listing-orders";
 import {
 	applicationFormSchema,
 	MISSING_PRODUCT,
@@ -14,6 +15,7 @@ const chosenCompanySchema = z.object({
 	name: z.string(),
 	organizationForm: z.string().optional(),
 	city: z.string().optional(),
+	hasBilling: z.boolean().optional(),
 });
 
 export type ChosenCompany = z.infer<typeof chosenCompanySchema>;
@@ -39,8 +41,14 @@ export const applicationDraftSchema = z.object({
 	foodPurchasedBy: choice(FOOD_PURCHASERS),
 	wantsToUseEscape: choice(ESCAPE_ANSWERS),
 	billing: z
-		.object({ email: answer, details: answer, ehfInvoice: z.boolean().catch(false) })
-		.catch(() => ({ email: "", details: "", ehfInvoice: false })),
+		.object({
+			address: answer,
+			email: answer,
+			reference: answer,
+			ehfInvoice: z.boolean().catch(false),
+		})
+		.catch(() => ({ address: "", email: "", reference: "", ehfInvoice: false })),
+	changeBilling: z.boolean().catch(false),
 	additionalInfo: answer,
 	consent: z.boolean().catch(false),
 });
@@ -105,6 +113,10 @@ function answered<T extends string>(value: T | ""): T | undefined {
 
 export type SubmissionCandidate = { [K in keyof z.input<typeof applicationFormSchema>]: unknown };
 
+export function needsBilling({ company, changeBilling }: ApplicationDraft): boolean {
+	return !company?.hasBilling || changeBilling;
+}
+
 export function toSubmission(draft: ApplicationDraft): SubmissionCandidate {
 	const students = parseStudentCount(draft.students);
 	return {
@@ -125,8 +137,11 @@ export function toSubmission(draft: ApplicationDraft): SubmissionCandidate {
 		foodAndDrinks: draft.foodAndDrinks ?? undefined,
 		foodPurchasedBy: draft.foodAndDrinks === false ? "undecided" : answered(draft.foodPurchasedBy),
 		billing: {
-			email: optional(draft.billing.email),
-			details: optional(draft.billing.details),
+			...(needsBilling(draft) && {
+				address: optional(draft.billing.address),
+				email: optional(draft.billing.email),
+				reference: optional(draft.billing.reference),
+			}),
 			ehfInvoice: draft.billing.ehfInvoice,
 		},
 		targetDegrees: [],
@@ -150,7 +165,7 @@ const { shape } = applicationFormSchema;
 export const TEXT_LIMITS = {
 	description: requireMaxLength(shape.description),
 	datePreferences: requireMaxLength(shape.datePreferences.unwrap()),
-	billingDetails: requireMaxLength(shape.billing.shape.details.unwrap()),
+	billingAddress: requireMaxLength(orderBillingSchema.shape.address),
 	additionalInfo: requireMaxLength(shape.additionalInfo.unwrap()),
 };
 
@@ -176,8 +191,6 @@ function studentCountIssue(
 	return product && studentCapIssue(product, max);
 }
 
-const MISSING_BILLING = "Skriv en e-post for faktura, eller hvordan dere vil ha fakturaen.";
-
 export type DraftErrors = Partial<Record<DraftField, string>>;
 
 export function draftErrors(
@@ -202,8 +215,9 @@ export function draftErrors(
 		errors.productId ??= MISSING_PRODUCT;
 	const studentIssue = studentCountIssue(draft, products ?? []);
 	if (studentIssue) errors.students = studentIssue;
-	if (!optional(draft.billing.email) && !optional(draft.billing.details)) {
-		errors.billing ??= MISSING_BILLING;
+	if (needsBilling(draft)) {
+		const billing = orderBillingSchema.safeParse(toSubmission(draft).billing);
+		if (!billing.success) errors.billing = billing.error.issues[0]?.message;
 	}
 
 	return errors;

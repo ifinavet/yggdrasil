@@ -345,7 +345,16 @@ describe("submit", () => {
 		});
 	});
 
-	it("refuses billing with neither an email nor a text", async () => {
+	it("accepts missing billing from a company with billing on file", async () => {
+		const { t, companyId } = await setup();
+		const billing = { address: "Storgata 1", email: "faktura@fjordkode.no", reference: "Kari" };
+		await t.run((ctx) => ctx.db.patch(companyId, { orgNumber: Number(VALID_ORG_NUMBER), billing }));
+		await withOpenSemester(t);
+		await submitWith(t, { form: validForm({ billing: { ehfInvoice: true } }) });
+		expect((await applications(t))[0]?.billing).toEqual({ ehfInvoice: true });
+	});
+
+	it("refuses missing billing", async () => {
 		const { t } = await setup();
 		await withOpenSemester(t);
 
@@ -353,7 +362,7 @@ describe("submit", () => {
 			await refusalMessageFrom(
 				submitWith(t, { form: validForm({ billing: { ehfInvoice: false } }) }),
 			),
-		).toBe("Skriv en e-post for faktura, eller hvordan dere vil ha fakturaen.");
+		).toBe("Fyll inn fakturainformasjon.");
 	});
 
 	it("saves one application when the same submission arrives twice", async () => {
@@ -614,7 +623,7 @@ describe("confirmation by email", () => {
 				availableDates: ["2027-02-09", "2027-02-16"],
 				venue: "campus",
 				wantsToUseEscape: "unsure",
-				billing: { email: "faktura@fjordkode.no", details: "Referanse: PO-2027-014" },
+				billing: { email: "faktura@fjordkode.no", address: "Referanse: PO-2027-014" },
 				applicationDeadline: "2026-12-04",
 				late: false,
 			},

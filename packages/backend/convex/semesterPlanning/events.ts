@@ -28,6 +28,7 @@ import {
 	listEventOrganizers,
 	organizersForTeam,
 	requireValidHelpers,
+	saveCompanyBilling,
 	teamOfOrganizers,
 } from "./applications/helper";
 import { eventDate, findApplicationForEvent } from "./planEvents/helper";
@@ -136,6 +137,7 @@ export async function ensureDraftEvent(
 	}
 	const helperUserIds = application.helperUserIds ?? [];
 	await requireValidHelpers(ctx, helperUserIds);
+	await saveCompanyBilling(ctx, company, application.billing);
 
 	const product = await findProduct(ctx, application);
 	const eventId = await insertEventWithOrganizers(

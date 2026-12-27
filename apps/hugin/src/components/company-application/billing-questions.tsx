@@ -1,7 +1,8 @@
+import { useStore } from "@tanstack/react-form";
 import { MIDGARD_URL } from "@workspace/shared/constants";
 import { CheckboxLine, linkClass } from "@/components/form-controls";
 import { fieldErrorText, questionIds } from "@/components/input-cards/question-block";
-import { questionNumber, TEXT_LIMITS } from "@/lib/company-application";
+import { needsBilling, questionNumber, TEXT_LIMITS } from "@/lib/company-application";
 import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-questions";
 import {
 	ApplicationQuestion,
@@ -17,6 +18,8 @@ export function BillingQuestions({
 	form,
 	termsUrl,
 }: Readonly<{ form: ApplicationFormApi; termsUrl?: string }>) {
+	const hasBilling = useStore(form.store, ({ values }) => values.company?.hasBilling === true);
+	const showFields = useStore(form.store, ({ values }) => needsBilling(values));
 	return (
 		<>
 			<FormSection>{COPY.sections.billing}</FormSection>
@@ -29,37 +32,65 @@ export function BillingQuestions({
 					return (
 						<ApplicationQuestion name="billing" label={COPY.billing.label} error={error}>
 							<div className="grid gap-3">
-								<FieldLabel htmlFor="billing-email" label={COPY.billing.emailLabel}>
-									<TextAnswer
-										id="billing-email"
-										type="email"
-										inputMode="email"
-										value={billing.email}
-										onValueChange={(email) => field.handleChange({ ...billing, email })}
-										invalid={Boolean(error)}
-										autoComplete="email"
-										{...aria}
-									/>
-								</FieldLabel>
-								<FieldLabel htmlFor="billing-details" label={COPY.billing.detailsLabel}>
-									<LongTextAnswer
-										id="billing-details"
-										value={billing.details}
-										onValueChange={(details) => field.handleChange({ ...billing, details })}
-										invalid={Boolean(error)}
-										maxLength={TEXT_LIMITS.billingDetails}
-										rows={2}
-										className="min-h-[72px]"
-										{...aria}
-									/>
-								</FieldLabel>
+								{hasBilling && (
+									<form.Field name="changeBilling">
+										{(change) => (
+											<CheckboxLine
+												id="billing-change"
+												checked={change.state.value}
+												onChange={change.handleChange}
+											>
+												<label htmlFor="billing-change" className="cursor-pointer">
+													{COPY.billing.change}
+												</label>
+											</CheckboxLine>
+										)}
+									</form.Field>
+								)}
+								{showFields && (
+									<>
+										<FieldLabel htmlFor="billing-address" label={COPY.billing.address}>
+											<LongTextAnswer
+												id="billing-address"
+												value={billing.address}
+												onValueChange={(address) => field.handleChange({ ...billing, address })}
+												invalid={Boolean(error)}
+												maxLength={TEXT_LIMITS.billingAddress}
+												rows={2}
+												className="min-h-[72px]"
+												{...aria}
+											/>
+										</FieldLabel>
+										<FieldLabel htmlFor="billing-email" label={COPY.billing.email}>
+											<TextAnswer
+												id="billing-email"
+												type="email"
+												inputMode="email"
+												value={billing.email}
+												onValueChange={(email) => field.handleChange({ ...billing, email })}
+												invalid={Boolean(error)}
+												autoComplete="email"
+												{...aria}
+											/>
+										</FieldLabel>
+										<FieldLabel htmlFor="billing-reference" label={COPY.billing.reference}>
+											<TextAnswer
+												id="billing-reference"
+												value={billing.reference}
+												onValueChange={(reference) => field.handleChange({ ...billing, reference })}
+												invalid={Boolean(error)}
+												{...aria}
+											/>
+										</FieldLabel>
+									</>
+								)}
 								<CheckboxLine
 									id="billing-ehf"
 									checked={billing.ehfInvoice}
 									onChange={(ehfInvoice) => field.handleChange({ ...billing, ehfInvoice })}
 								>
 									<label htmlFor="billing-ehf" className="cursor-pointer">
-										{COPY.billing.ehfLabel}
+										{COPY.billing.ehfInvoice}
 									</label>
 								</CheckboxLine>
 							</div>

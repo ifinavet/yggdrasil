@@ -24,7 +24,8 @@ const NO_COMPANIES: readonly CompanyOption[] = [];
 
 function chosenFrom(picked: PickedCompany): ChosenCompany {
 	if (picked.kind === "existing") {
-		return { orgNumber: String(picked.company.orgNumber), name: picked.company.name };
+		const { orgNumber, name, hasBilling } = picked.company;
+		return { orgNumber: String(orgNumber), name, hasBilling };
 	}
 	const { orgNumber, name, organizationForm, city } = picked.hit;
 	return { orgNumber, name, organizationForm, ...(city ? { city } : {}) };

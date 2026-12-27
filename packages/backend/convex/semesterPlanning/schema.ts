@@ -91,6 +91,8 @@ export const applicationContact = v.object({
 });
 
 export const applicationBilling = v.object({
+	address: v.optional(v.string()),
+	reference: v.optional(v.string()),
 	email: v.optional(v.string()),
 	details: v.optional(v.string()),
 	ehfInvoice: v.optional(v.boolean()),

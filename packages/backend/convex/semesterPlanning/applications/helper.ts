@@ -1,3 +1,4 @@
+import { invoiceBilling, isCompleteBilling } from "@workspace/shared/semester/billing";
 import { MAX_HELPERS } from "@workspace/shared/semester/limits";
 import { toCompanyProfileOrgNumber } from "@workspace/shared/semester/org-number";
 import { ConvexError, type Infer, v } from "convex/values";
@@ -188,6 +189,25 @@ export async function findCompanyProfile(
 	return companyId
 		? await ctx.db.get(companyId)
 		: await companyByOrgNumber(ctx, toCompanyProfileOrgNumber(orgNumber));
+}
+
+export function requireBilling(
+	billing: Doc<"companyApplications">["billing"],
+	company: Doc<"companies"> | null,
+): void {
+	if (!invoiceBilling(billing, company?.billing)) {
+		throw new ConvexError("Fyll inn fakturainformasjon.");
+	}
+}
+
+export async function saveCompanyBilling(
+	ctx: MutationCtx,
+	company: Doc<"companies">,
+	billing: Doc<"companyApplications">["billing"],
+): Promise<void> {
+	if (!isCompleteBilling(billing)) return;
+	const { address, email, reference } = billing;
+	await ctx.db.patch(company._id, { billing: { address, email, reference } });
 }
 
 export async function requireValidHelpers(
