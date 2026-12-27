@@ -107,7 +107,7 @@ export async function eventsInSemester(
 	ctx: QueryCtx | MutationCtx,
 	semesterId: Id<"semesters">,
 ): Promise<Doc<"events">[]> {
-	return ctx.db
+	return await ctx.db
 		.query("events")
 		.withIndex("by_semesterId_and_eventStart", (q) => q.eq("semesterId", semesterId))
 		.take(SEMESTER_EVENTS_LIMIT);
