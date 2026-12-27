@@ -47,6 +47,7 @@
 		"./organization": "./organization/index.ts",
 		"./organization/contact": "./organization/contact.ts",
 		"./organization/sponsor-start": "./organization/sponsor-start.ts",
+		"./organization/term": "./organization/term.ts",
 		"./slack/channels": "./slack/channels.ts",
 		"./slack/alerts": "./slack/alerts.ts",
 		"./feedback/report": "./feedback/report.ts",

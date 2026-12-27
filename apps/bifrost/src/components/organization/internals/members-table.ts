@@ -1,4 +1,5 @@
-import { formatBirthDate, formatPhone } from "@workspace/shared/organization/contact";
+import { formatPhone } from "@workspace/shared/organization/contact";
+import { formatIsoDate } from "@workspace/shared/time";
 import { groupMembers, isBoardMember, type Member } from "./members";
 
 const HEADINGS = [
@@ -27,7 +28,7 @@ function memberCells({ fullName, studyProgram, uioEmail, email, contact }: Membe
 		uioEmail,
 		privateEmail,
 		email,
-		birthDate && formatBirthDate(birthDate),
+		birthDate && formatIsoDate(birthDate),
 		cardNumber,
 	];
 }

@@ -11,6 +11,7 @@ function member(fullName: string, overrides: Partial<ActiveMember> = {}): Active
 		group: "Web",
 		positionEmail: undefined,
 		rank: undefined,
+		termEndsOn: undefined,
 		contact: {},
 		fullName,
 		email: `${fullName.toLowerCase().replaceAll(" ", ".")}@ifinavet.no`,

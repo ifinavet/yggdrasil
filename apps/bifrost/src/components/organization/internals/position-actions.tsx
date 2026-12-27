@@ -2,6 +2,8 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
+import { boardTermEnd } from "@workspace/shared/organization/term";
+import { formatIsoDate } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { useMutation } from "convex/react";
@@ -83,6 +85,8 @@ export function PositionActions({ member }: Readonly<{ member: ActiveMember }>) 
 				</p>
 				<p className="text-sm text-pretty text-muted-foreground">
 					{member.fullName} blir vanlig medlem uten gruppe.
+					{action === "transfer" &&
+						` Den nye har vervet til ${formatIsoDate(boardTermEnd(Date.now()))}.`}
 				</p>
 			</div>
 			{action === "transfer" && (

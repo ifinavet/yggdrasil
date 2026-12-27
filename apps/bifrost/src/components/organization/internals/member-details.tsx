@@ -5,9 +5,9 @@ import { ACCESS_RIGHTS } from "@workspace/shared/constants";
 import {
 	type ContactField,
 	contactSchemas,
-	formatBirthDate,
 	formatPhone,
 } from "@workspace/shared/organization/contact";
+import { formatIsoDate } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
@@ -97,26 +97,28 @@ function PositionRow({
 	...row
 }: Readonly<{
 	member: ActiveMember;
-	field: "position" | "group" | "positionEmail";
+	field: "position" | "group" | "positionEmail" | "termEndsOn";
 	label: string;
 	canEdit: boolean;
+	value?: string;
+	muted?: boolean;
 	href?: string;
 	copy?: string;
 }> &
 	Pick<FieldEditorProps, "suggestions" | "input">) {
 	const save = useMutation(api.users.organization.mutations.upsertBoardMember);
-	const value = member[field] ?? "";
+	const saved = member[field] ?? "";
 	return (
 		<DetailRow
 			label={label}
-			value={value}
+			value={saved}
 			{...row}
 			renderEditor={
 				canEdit
 					? (close) => (
 							<FieldEditor
 								label={label}
-								initialValue={value}
+								initialValue={saved}
 								suggestions={suggestions}
 								input={input}
 								validate={(next) => boardMemberSchema.shape[field].safeParse(next).error?.issues[0]}
@@ -144,7 +146,19 @@ function ManagementRows({
 
 	return (
 		<>
-			{isAdmin && onBoard && <PositionRow {...positionRow} field="position" label="Verv" />}
+			{isAdmin && onBoard && (
+				<>
+					<PositionRow {...positionRow} field="position" label="Verv" />
+					<PositionRow
+						{...positionRow}
+						field="termEndsOn"
+						label="Verv til"
+						value={member.termEndsOn ? formatIsoDate(member.termEndsOn) : "Uten sluttdato"}
+						muted={!member.termEndsOn}
+						input={{ type: "date", autoComplete: "off" }}
+					/>
+				</>
+			)}
 			{isAdmin && !onBoard && (
 				<DetailRow
 					label="Gruppe"
@@ -250,7 +264,7 @@ function DetailList({
 			<ContactRow
 				{...editable}
 				field="birthDate"
-				value={contact.birthDate && formatBirthDate(contact.birthDate)}
+				value={contact.birthDate && formatIsoDate(contact.birthDate)}
 				className="tabular-nums"
 			/>
 			<DetailRow
