@@ -136,6 +136,7 @@ export function Registrations({
 				({
 					registrationId: registration._id,
 					userName: registration.userName,
+					studentId: registration.studentId,
 					note: registration.note,
 					status: registration.status,
 					registrationTime: new Date(registration.registrationTime),
@@ -149,6 +150,7 @@ export function Registrations({
 				({
 					registrationId: registration._id,
 					userName: registration.userName,
+					studentId: registration.studentId,
 					note: registration.note,
 					status: registration.status,
 					registrationTime: new Date(registration.registrationTime),

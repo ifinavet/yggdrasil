@@ -24,11 +24,13 @@ import {
 	SelectValue,
 } from "@workspace/ui/components/select";
 import { Trash } from "lucide-react";
+import Link from "next/link";
 import type { DataTableFeatures } from "@/components/common/tables/data-table";
 
 export type Registration = {
 	registrationId: Id<"registrations">;
 	userName: string;
+	studentId?: Id<"students">;
 	note: string;
 	status: RegistrationStatus;
 	registrationTime: Date;
@@ -49,6 +51,14 @@ export const createColumns = (
 	{
 		accessorKey: "userName",
 		header: "Navn",
+		cell: ({ row: { original } }) =>
+			original.studentId ? (
+				<Link className="text-primary hover:underline" href={`/students/${original.studentId}`}>
+					{original.userName}
+				</Link>
+			) : (
+				original.userName
+			),
 	},
 	{
 		accessorKey: "status",

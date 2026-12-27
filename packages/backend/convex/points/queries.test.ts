@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
 	asUser,
 	givePointsTo,
+	insertEvent,
+	insertRegistration,
 	insertStudent,
 	insertUser,
 	refusalMessageFrom,
@@ -58,6 +60,33 @@ describe("getCurrentStudentsPoints", () => {
 			.query(queries.getCurrentStudentsPoints, {});
 
 		expect(points).toBeNull();
+	});
+});
+
+describe("getByStudentId", () => {
+	it("names the event a point comes from, while the registration exists", async () => {
+		const { t, admin } = await setupAdminAndEditor();
+		const { companyId } = await setup();
+		const student = await insertUser(t, "student@example.com");
+		const studentId = await insertStudent(t, student._id);
+		const eventId = await insertEvent(t, companyId);
+		const kept = await insertRegistration(t, eventId, student._id, "registered");
+		const gone = await insertRegistration(t, eventId, student._id, "registered");
+		await t.run(async (ctx) => {
+			for (const registrationId of [kept, gone, undefined]) {
+				await ctx.db.insert("points", {
+					studentId,
+					reason: "Ikke møtt",
+					severity: 1,
+					registrationId,
+				});
+			}
+			await ctx.db.delete(gone);
+		});
+
+		const points = await admin.query(queries.getByStudentId, { id: studentId });
+
+		expect(points.map((point) => point.eventId)).toEqual([eventId, undefined, undefined]);
 	});
 });
 
