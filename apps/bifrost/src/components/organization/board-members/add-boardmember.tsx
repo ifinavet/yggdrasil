@@ -23,15 +23,14 @@ import {
 	boardMemberSchema,
 } from "@/constants/schemas/boardmember-form-schema";
 import { EntryForm } from "../entry-form";
-import { GroupField } from "../internals/group-field";
 import type { Member } from "../internals/members";
+import { NameField } from "../internals/name-choice";
 import { TextField } from "../internals/text-field";
 
 const EMPTY: Omit<BoardMemberFormValues, "termEndsOn"> = {
 	userId: "",
 	position: "",
 	group: "",
-	positionEmail: "",
 	role: "admin",
 };
 
@@ -101,19 +100,9 @@ export function AddBoardMember({
 					}}
 				</form.Field>
 				<form.Field name="position">
-					{(field) => <TextField field={field} label="Verv" placeholder="f.eks. Leder" />}
+					{(field) => <NameField list="position" field={field} />}
 				</form.Field>
-				<form.Field name="group">{(field) => <GroupField field={field} />}</form.Field>
-				<form.Field name="positionEmail">
-					{(field) => (
-						<TextField
-							field={field}
-							label="Verv-e-post (valgfri)"
-							type="email"
-							placeholder="f.eks. leder@ifinavet.no"
-						/>
-					)}
-				</form.Field>
+				<form.Field name="group">{(field) => <NameField list="group" field={field} />}</form.Field>
 				<form.Field name="termEndsOn">
 					{(field) => <TextField field={field} label="Verv til" type="date" />}
 				</form.Field>

@@ -4,6 +4,7 @@ import {
 	asUser,
 	grantRole,
 	insertInternal,
+	insertPosition,
 	insertUser,
 	refusalMessageFrom,
 	setup,
@@ -22,6 +23,7 @@ let superAdmin: TestUser;
 let member: TestUser;
 let memberId: Id<"internals">;
 let webId: Id<"internalGroups">;
+let webLeadId: Id<"boardPositions">;
 
 beforeEach(async () => {
 	({ t } = await setup());
@@ -33,6 +35,7 @@ beforeEach(async () => {
 	await grantRole(t, member._id, "internal");
 	memberId = await insertInternal(t, member._id, "Intern");
 	webId = await insertInternalGroup(t, "Webteamet");
+	webLeadId = await insertPosition(t, "Webansvarlig");
 });
 
 const assign = (group: string, caller = admin) =>
@@ -146,7 +149,7 @@ describe("deleting a group", () => {
 		await asUser(t, admin).mutation(groups.remove, { groupId: webId });
 		await t.run((ctx) => ctx.db.patch(memberId, { groupId: webId }));
 		await takePosition("Webteamet");
-		expect(await stored()).toMatchObject({ position: "Webansvarlig", groupId: webId });
+		expect(await stored()).toMatchObject({ positionId: webLeadId, groupId: webId });
 	});
 
 	it("has to be undone before its removed member comes back", async () => {

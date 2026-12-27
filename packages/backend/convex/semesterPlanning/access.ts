@@ -1,9 +1,9 @@
-import { isBoardMember } from "@workspace/shared/organization/position";
 import { ConvexError, v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
 import { internalRoles, superAdminRoles, userHasRole } from "../auth/accessRights";
 import { getCurrentUser, getCurrentUserOrThrow } from "../auth/currentUser";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
+import { isOnBoard } from "../users/organization/heldPosition";
 import { internalForCaller } from "../users/organization/helper";
 import { updateMember } from "../users/organization/history";
 
@@ -13,7 +13,7 @@ export async function getPlanRights(ctx: QueryCtx | MutationCtx, userId: Id<"use
 	if (!(await userHasRole(ctx, userId, internalRoles)))
 		return { canPlan: false, canManageAccess: false };
 	const internal = await internalForCaller(ctx, userId);
-	const onBoard = internal !== null && isBoardMember(internal);
+	const onBoard = internal !== null && isOnBoard(internal);
 	return { canPlan: onBoard || internal?.semesterPlanAccess === true, canManageAccess: onBoard };
 }
 

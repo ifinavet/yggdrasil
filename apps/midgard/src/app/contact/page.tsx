@@ -1,5 +1,6 @@
 import { api } from "@workspace/backend/convex/api";
 import { BOARD_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
+import { WEBSITE_POSITIONS } from "@workspace/shared/organization/position";
 import ResponsiveCenterContainer from "@workspace/ui/components/responsive-center-container";
 import { Title } from "@workspace/ui/components/title";
 import { fetchQuery } from "convex/nextjs";
@@ -18,7 +19,7 @@ export default async function ContactPage() {
 	cacheLife("max");
 
 	const studentContact = await fetchQuery(api.users.organization.queries.getBoardMemberByPosition, {
-		position: "Studentkontakt",
+		position: WEBSITE_POSITIONS.contact,
 	});
 
 	return (

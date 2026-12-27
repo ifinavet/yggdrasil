@@ -5,6 +5,7 @@ import {
 	grantRole,
 	HOUR_IN_MS,
 	insertInternal,
+	insertPosition,
 	insertUser,
 	setup,
 	type TestBackend,
@@ -43,6 +44,7 @@ beforeEach(async () => {
 	webId = await insertInternalGroup(t, "Web");
 	memberId = await insertInternal(t, member._id, "Intern", { groupId: webId });
 	await insertInternalGroup(t, "Bedrift");
+	await insertPosition(t, "Webansvarlig");
 	await configureGoogle();
 	configureSlack();
 	fakeDirectories();
@@ -73,20 +75,17 @@ const takePosition = (overrides: { id?: Id<"internals">; userId?: Id<"users"> } 
 		userId: member._id,
 		position: "Webansvarlig",
 		group: "Bedrift",
-		positionEmail: "web@ifinavet.no",
 		role: "editor",
 		...overrides,
 	});
 
 const TAKEN = [
-	["positionEmail", undefined, "web@ifinavet.no"],
 	["termEndsOn", undefined, TERM_END],
 	["group", "Web", "Bedrift"],
 	["position", "Intern", "Webansvarlig"],
 	["role", "internal", "editor"],
 ];
 const VACATED = [
-	["positionEmail", "web@ifinavet.no", undefined],
 	["termEndsOn", TERM_END, undefined],
 	["group", "Bedrift", undefined],
 	["position", "Webansvarlig", "Intern"],
@@ -138,14 +137,8 @@ describe("member history", () => {
 		await takePosition();
 		vi.setSystemTime(new Date(`${TERM_END}T12:00:00Z`));
 		await t.mutation(internal.users.organization.mutations.vacateEndedTerms, {});
-		const ended = (await history()).slice(0, 5);
-		expect(ended.map(({ field }) => field)).toEqual([
-			"role",
-			"positionEmail",
-			"termEndsOn",
-			"group",
-			"position",
-		]);
+		const ended = (await history()).slice(0, 4);
+		expect(ended.map(({ field }) => field)).toEqual(["role", "termEndsOn", "group", "position"]);
 		expect(new Set(ended.map(({ changedBy }) => changedBy))).toEqual(new Set(["Automatisk"]));
 	});
 
@@ -232,10 +225,6 @@ describe("member history", () => {
 		await asUser(t, leader).mutation(semesterPlanning.access.setPlanners, {
 			internalIds: [memberId],
 		});
-		expect((await changes(member)).map(([field]) => field)).toEqual([
-			"positionEmail",
-			"group",
-			"position",
-		]);
+		expect((await changes(member)).map(([field]) => field)).toEqual(["group", "position"]);
 	});
 });

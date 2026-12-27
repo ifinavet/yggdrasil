@@ -2,6 +2,7 @@ import { MEMBER_FIELDS, type MemberField } from "@workspace/shared/organization/
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../functions";
+import { heldPosition } from "./heldPosition";
 import { internalForUser } from "./helper";
 import { groupName } from "./membership";
 
@@ -17,7 +18,10 @@ type Untracked =
 	| "contactHistory"
 	| "contactSkippedAt";
 type Fields = Omit<Member, Untracked>;
-type Tracked = Exclude<keyof Fields, "groupId" | "rank" | "termStartsOn">;
+type Tracked = Exclude<
+	keyof Fields,
+	"groupId" | "positionId" | "position" | "positionEmail" | "rank" | "termStartsOn"
+>;
 type History = NonNullable<Member["contactHistory"]>;
 type Values = Partial<Record<MemberField, string>>;
 type Editor = Id<"users"> | undefined;
@@ -58,12 +62,11 @@ export async function recordChange(
 async function memberValues(
 	ctx: QueryCtx,
 	member: Member,
-): Promise<Record<Tracked, string | undefined> & { group: string }> {
-	const { position, positionEmail, termEndsOn, semesterPlanAccess } = member;
+): Promise<Record<Tracked, string | undefined> & { position: string; group: string }> {
+	const { termEndsOn, semesterPlanAccess } = member;
 	return {
-		position,
+		position: (await heldPosition(ctx, member)).name,
 		group: await groupName(ctx, member),
-		positionEmail,
 		termEndsOn,
 		semesterPlanAccess: semesterPlanAccess ? "true" : "",
 	};

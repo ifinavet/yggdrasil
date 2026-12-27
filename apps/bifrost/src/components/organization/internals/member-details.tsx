@@ -20,7 +20,6 @@ import { GoogleMark, SlackMark } from "./brand-marks";
 import { googleConnection, slackConnection } from "./connections";
 import { DetailRow } from "./detail-row";
 import { FieldEditor, type FieldEditorProps } from "./field-editor";
-import { GroupEditor } from "./group-field";
 import { MemberHistory } from "./member-history";
 import {
 	type ActiveMember,
@@ -31,6 +30,7 @@ import {
 	contactIssue,
 	type Member,
 } from "./members";
+import { NameEditor } from "./name-choice";
 import { PositionActions } from "./position-actions";
 
 export type Viewer = Readonly<{ isAdmin: boolean; isSuperAdmin: boolean }>;
@@ -86,13 +86,11 @@ function PositionRow({
 	...row
 }: Readonly<{
 	member: ActiveMember;
-	field: "position" | "group" | "positionEmail" | "termEndsOn";
+	field: "position" | "group" | "termEndsOn";
 	label: string;
 	canEdit: boolean;
 	value?: string;
 	muted?: boolean;
-	href?: string;
-	copy?: string;
 }> &
 	Pick<FieldEditorProps, "input">) {
 	const saveBoardMember = useMutation(api.users.organization.mutations.upsertBoardMember);
@@ -107,8 +105,8 @@ function PositionRow({
 			renderEditor={
 				canEdit
 					? (close) =>
-							field === "group" ? (
-								<GroupEditor initialValue={saved} onSave={save} onClose={close} />
+							field !== "termEndsOn" ? (
+								<NameEditor list={field} initialValue={saved} onSave={save} onClose={close} />
 							) : (
 								<FieldEditor
 									label={label}
@@ -161,7 +159,8 @@ function ManagementRows({
 					label="Gruppe"
 					value={member.group}
 					renderEditor={(close) => (
-						<GroupEditor
+						<NameEditor
+							list="group"
 							initialValue={member.group}
 							clearLabel="Uten gruppe"
 							onSave={(group) => updateGroup({ id: member._id, group })}
@@ -268,15 +267,12 @@ function DetailList({
 				copy={member.email}
 				href={`mailto:${member.email}`}
 			/>
-			{!member.pending && isBoardMember(member) && (member.positionEmail || isSuperAdmin) && (
-				<PositionRow
-					member={member}
-					canEdit={isSuperAdmin}
-					field="positionEmail"
+			{!member.pending && member.positionEmail && (
+				<DetailRow
 					label="Verv-e-post"
+					value={member.positionEmail}
 					copy={member.positionEmail}
 					href={`mailto:${member.positionEmail}`}
-					input={{ type: "email", autoComplete: "off", placeholder: "leder@ifinavet.no" }}
 				/>
 			)}
 			<ContactRow {...editable} field="privateEmail" href={`mailto:${contact.privateEmail}`} />

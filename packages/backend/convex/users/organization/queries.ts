@@ -15,6 +15,7 @@ import { accountName } from "../../iam/names";
 import { fullName } from "../names";
 import { studentForUser } from "../students/helper";
 import { onboardingContact } from "./former";
+import { heldPosition, isOnBoard, positionByName, UNRANKED } from "./heldPosition";
 import { internalForCaller } from "./helper";
 import { groupName } from "./membership";
 
@@ -25,10 +26,19 @@ export const getBoardMemberByPosition = query({
 		position: v.string(),
 	},
 	handler: async (ctx, { position }) => {
-		const member = await ctx.db
-			.query("internals")
-			.withIndex("by_position", (q) => q.eq("position", position))
-			.first();
+		const linked = await positionByName(ctx, position);
+		const holder =
+			linked &&
+			(await ctx.db
+				.query("internals")
+				.withIndex("by_positionId", (q) => q.eq("positionId", linked._id))
+				.first());
+		const member =
+			holder ??
+			(await ctx.db
+				.query("internals")
+				.withIndex("by_position", (q) => q.eq("position", position))
+				.first());
 
 		if (!member) {
 			return null;
@@ -39,9 +49,10 @@ export const getBoardMemberByPosition = query({
 			throw new Error(`User not found for board member with ID: ${member._id}`);
 		}
 
+		const { name, email } = await heldPosition(ctx, member);
 		return {
-			position: member.position,
-			positionEmail: member.positionEmail,
+			position: name,
+			positionEmail: email,
 			firstName: user.firstName,
 			lastName: user.lastName,
 			email: user.email,
@@ -52,21 +63,21 @@ export const getBoardMemberByPosition = query({
 
 export const getTheBoard = query({
 	handler: async (ctx) => {
-		const members = await ctx.db
-			.query("internals")
-			.filter((q) => q.neq(q.field("position"), NO_POSITION))
-			.collect();
+		const members = (await ctx.db.query("internals").collect()).filter(isOnBoard);
 
 		const boardMembers = await Promise.all(
 			members.map(async (member) => {
-				const user = await ctx.db.get(member.userId);
+				const [user, position] = await Promise.all([
+					ctx.db.get(member.userId),
+					heldPosition(ctx, member),
+				]);
 				return {
 					_id: member._id,
 					userId: member.userId,
-					position: member.position,
+					position: position.name,
 					group: await groupName(ctx, member),
-					positionEmail: member.positionEmail,
-					rank: member.rank,
+					positionEmail: position.email,
+					rank: position.rank,
 					fullName: (user && `${user.firstName} ${user.lastName}`) ?? "Styremedlem",
 					email: user?.email ?? BOARD_CONTACT_EMAIL,
 					image: user?.image,
@@ -74,23 +85,7 @@ export const getTheBoard = query({
 			}),
 		);
 
-		boardMembers.sort((a, b) => {
-			if (a.rank !== undefined && b.rank !== undefined) {
-				return a.rank - b.rank;
-			}
-
-			if (a.rank !== undefined && b.rank === undefined) {
-				return -1;
-			}
-
-			if (a.rank === undefined && b.rank !== undefined) {
-				return 1;
-			}
-
-			return 0;
-		});
-
-		return boardMembers;
+		return boardMembers.sort((a, b) => (a.rank ?? UNRANKED) - (b.rank ?? UNRANKED));
 	},
 });
 
@@ -135,12 +130,12 @@ export const getAll = query({
 
 		return await Promise.all(
 			internals.map(async (member) => {
-				const { _id, userId, position, semesterPlanAccess } = member;
+				const { _id, userId, semesterPlanAccess } = member;
 				const user = await ctx.db.get(userId);
 				return {
 					_id,
 					userId,
-					position,
+					position: (await heldPosition(ctx, member)).name,
 					group: await groupName(ctx, member),
 					semesterPlanAccess,
 					fullName: user ? `${user.firstName} ${user.lastName}` : "Ukjent, Error",
@@ -189,9 +184,9 @@ export const getAllInternals = query({
 
 		return await Promise.all(
 			internals.map(async (member) => {
-				const { _id, userId, position, positionEmail, rank, termStartsOn, termEndsOn, contact } =
-					member;
-				const [user, account] = await Promise.all([
+				const { _id, userId, termStartsOn, termEndsOn, contact } = member;
+				const [position, user, account] = await Promise.all([
+					heldPosition(ctx, member),
 					ctx.db.get(userId),
 					ctx.db
 						.query("memberAccounts")
@@ -202,10 +197,10 @@ export const getAllInternals = query({
 				return {
 					_id,
 					userId,
-					position,
+					position: position.name,
 					group: await groupName(ctx, member),
-					positionEmail,
-					rank,
+					positionEmail: position.email,
+					rank: position.rank,
 					termStartsOn,
 					termEndsOn,
 					pending: false as const,

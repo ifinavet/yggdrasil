@@ -1,4 +1,3 @@
-import { isBoardMember, NO_POSITION } from "@workspace/shared/organization/position";
 import { boardTermEnd, termEndSchema } from "@workspace/shared/organization/term";
 import { osloToday } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
@@ -16,22 +15,27 @@ import {
 import { deletionReceipt, softDelete } from "../../deletions/softDelete";
 import { internalMutation, type MutationCtx, mutation } from "../../functions";
 import { parseOrThrow } from "../../lib/validators";
+import {
+	choosePosition,
+	heldPosition,
+	isOnBoard,
+	NO_POSITION_TEXT,
+	UNRANKED,
+} from "./heldPosition";
 import { internalForUser } from "./helper";
 import { updateMember } from "./history";
 import { chooseGroup } from "./membership";
 
 const MAX_ENDED_TERMS = 200;
-const UNRANKED = Number.MAX_SAFE_INTEGER;
 
 async function vacate(ctx: MutationCtx, member: Doc<"internals">, changedBy?: Id<"users">) {
 	await updateMember(
 		ctx,
 		member._id,
 		{
+			...NO_POSITION_TEXT,
+			positionId: undefined,
 			groupId: undefined,
-			positionEmail: "",
-			position: NO_POSITION,
-			rank: undefined,
 			termStartsOn: undefined,
 			termEndsOn: undefined,
 		},
@@ -67,16 +71,19 @@ export const upsertBoardMember = mutation({
 		role: accessRoles,
 		termEndsOn: v.optional(v.string()),
 	},
-	handler: async (ctx, { id, userId, position, group, positionEmail, role, termEndsOn }) => {
+	handler: async (ctx, { id, userId, position, group, role, termEndsOn }) => {
 		const caller = await requireRole(ctx, superAdminRoles);
 
 		const currentBoardMember = await ctx.db.get(id);
 		if (!currentBoardMember) throw new ConvexError(`Fant ikke styremedlemmet med ID: ${id}.`);
 
-		const membership = await chooseGroup(ctx, group, currentBoardMember);
+		const held = {
+			...(await choosePosition(ctx, position)),
+			...(await chooseGroup(ctx, group, currentBoardMember)),
+		};
 		await assignAccessRole(ctx, userId, role, caller._id);
 
-		const keepsPosition = currentBoardMember.userId === userId && isBoardMember(currentBoardMember);
+		const keepsPosition = currentBoardMember.userId === userId && isOnBoard(currentBoardMember);
 		const start = keepsPosition ? currentBoardMember.termStartsOn : osloToday(Date.now());
 		const term =
 			termEndsOn === undefined && keepsPosition
@@ -85,12 +92,7 @@ export const upsertBoardMember = mutation({
 					undefined;
 
 		if (currentBoardMember.userId === userId) {
-			await updateMember(
-				ctx,
-				id,
-				{ position, ...membership, positionEmail, termStartsOn: start, termEndsOn: term },
-				caller._id,
-			);
+			await updateMember(ctx, id, { ...held, termStartsOn: start, termEndsOn: term }, caller._id);
 		} else {
 			await stepDown(ctx, caller, currentBoardMember);
 
@@ -101,14 +103,7 @@ export const upsertBoardMember = mutation({
 			await updateMember(
 				ctx,
 				newBoardMember._id,
-				{
-					...membership,
-					positionEmail,
-					position,
-					rank: currentBoardMember.rank,
-					termStartsOn: start,
-					termEndsOn: term,
-				},
+				{ ...held, termStartsOn: start, termEndsOn: term },
 				caller._id,
 			);
 		}
@@ -125,8 +120,14 @@ export const vacateEndedTerms = internalMutation({
 				q.gt("termEndsOn", "").lte("termEndsOn", osloToday(Date.now())),
 			)
 			.take(MAX_ENDED_TERMS);
-		const leaderLast = [...ended].sort((a, b) => (b.rank ?? UNRANKED) - (a.rank ?? UNRANKED));
-		for (const member of leaderLast) {
+		const ranked = await Promise.all(
+			ended.map(async (member) => ({
+				member,
+				rank: (await heldPosition(ctx, member)).rank ?? UNRANKED,
+			})),
+		);
+		ranked.sort((a, b) => b.rank - a.rank);
+		for (const { member } of ranked) {
 			await vacate(ctx, member);
 			if (!(await isLastSuperAdmin(ctx, member.userId)))
 				await assignAccessRole(ctx, member.userId, "internal", undefined);

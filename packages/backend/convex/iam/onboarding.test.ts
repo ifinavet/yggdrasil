@@ -157,7 +157,8 @@ describe("starting onboarding", () => {
 			workspaceEmail: newMember.workspaceEmail,
 			groupId,
 		});
-		expect(internalMember).toMatchObject({ groupId, position: "Intern" });
+		expect(internalMember).toMatchObject({ groupId });
+		expect(internalMember).not.toHaveProperty("positionId");
 		expect(role).toMatchObject({ role: "internal" });
 		expect(googleWrites()).toMatchObject([
 			{
@@ -469,10 +470,8 @@ describe("starting onboarding", () => {
 				.withIndex("by_userId", (q) => q.eq("userId", existing._id))
 				.first(),
 		]);
-		expect(internalMember).toMatchObject({
-			groupId: await insertInternalGroup(t, "Bedrift"),
-			position: "Intern",
-		});
+		expect(internalMember).toMatchObject({ groupId: await insertInternalGroup(t, "Bedrift") });
+		expect(internalMember).not.toHaveProperty("positionId");
 		expect(role).toMatchObject({ role: "internal" });
 	});
 

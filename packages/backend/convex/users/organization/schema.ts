@@ -33,7 +33,8 @@ export const membershipFields = {
 export const organizationSchema = {
 	internals: defineTable({
 		userId: v.id("users"),
-		position: v.string(),
+		position: v.optional(v.string()),
+		positionId: v.optional(v.id("boardPositions")),
 		...membershipFields,
 		positionEmail: v.optional(v.string()),
 		rank: v.optional(v.number()),
@@ -45,10 +46,20 @@ export const organizationSchema = {
 		...softDeleteFields,
 	})
 		.index("by_position", ["position"])
+		.index("by_positionId", ["positionId"])
 		.index("by_userId", ["userId"])
 		.index("by_groupId", ["groupId"])
 		.index("by_termEndsOn", ["termEndsOn"])
 		.index("by_deletedAt", ["deletedAt"]),
+
+	boardPositions: defineTable({
+		name: v.string(),
+		email: v.optional(v.string()),
+		rank: v.number(),
+		...softDeleteFields,
+	})
+		.index("by_name", ["name"])
+		.index("by_rank", ["rank"]),
 
 	internalGroups: defineTable({
 		name: v.string(),

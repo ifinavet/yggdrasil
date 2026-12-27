@@ -4,7 +4,6 @@ import {
 	changeInitials,
 	changeTimestamp,
 	formatChangeValue,
-	moveProductId,
 	productChangeEntries,
 } from "./product-history-format";
 
@@ -102,12 +101,5 @@ describe("product history format", () => {
 
 	it("formats the timestamp in Oslo time", () => {
 		expect(changeTimestamp(Date.UTC(2026, 7, 12, 12, 2))).toBe("12.08.2026 kl. 14:02");
-	});
-
-	it("moves an id up or down without touching the input", () => {
-		const ids = ["a", "b", "c"];
-		expect(moveProductId(ids, 1, -1)).toEqual(["b", "a", "c"]);
-		expect(moveProductId(ids, 1, 1)).toEqual(["a", "c", "b"]);
-		expect(ids).toEqual(["a", "b", "c"]);
 	});
 });

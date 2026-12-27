@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { adminRoles, requireRole } from "../auth/accessRights";
 import { mutation } from "../functions";
+import { coversOnce } from "../lib/ordering";
 import {
 	diffProduct,
 	getProductOrThrow,
@@ -85,12 +86,7 @@ export const reorder = mutation({
 	handler: async (ctx, { ids }) => {
 		const admin = await requireRole(ctx, adminRoles);
 		const products = await ctx.db.query("products").withIndex("by_sortOrder").take(MAX_PRODUCTS);
-		const byId = (a: string, b: string) => a.localeCompare(b);
-		const knownIds = products.map((product) => product._id).sort(byId);
-		const givenIds = [...ids].sort(byId);
-		const coversAllProducts =
-			givenIds.length === knownIds.length && givenIds.every((id, index) => id === knownIds[index]);
-		if (!coversAllProducts) {
+		if (!coversOnce(ids, products)) {
 			throw new ConvexError("Rekkefølgen må inneholde alle produktene nøyaktig én gang.");
 		}
 

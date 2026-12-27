@@ -5,6 +5,7 @@ import {
 	asUser,
 	grantRole,
 	insertInternal,
+	insertPosition,
 	insertUser,
 	refusalMessageFrom,
 	setup,
@@ -51,7 +52,8 @@ async function setupBoard() {
 	await grantRole(t, caller._id, "super-admin");
 	await grantRole(t, holder._id, "admin");
 	const groupId = await insertInternalGroup(t, "Styret");
-	const holderId = await insertInternal(t, holder._id, "Leder", { rank: 1, groupId });
+	const positionId = await insertPosition(t, "Leder");
+	const holderId = await insertInternal(t, holder._id, "Leder", { positionId, groupId });
 	const successorId = await insertInternal(t, successor._id, "Intern", { groupId });
 	const save = (id: Id<"internals">, userId: Id<"users">, termEndsOn?: string) =>
 		asUser(t, caller).mutation(upsertBoardMember, {
@@ -62,7 +64,7 @@ async function setupBoard() {
 			role: "admin",
 			termEndsOn,
 		});
-	return { t, caller, holder, holderId, successor, successorId, save };
+	return { t, caller, positionId, holder, holderId, successor, successorId, save };
 }
 
 const read = (t: TestBackend, id: Id<"internals">) => t.run((ctx) => ctx.db.get(id));
@@ -84,10 +86,10 @@ describe("termEndsOn", () => {
 	});
 
 	it("restarts for a successor and clears for the previous holder", async () => {
-		const { t, holder, holderId, successor, successorId, save } = await setupBoard();
+		const { t, positionId, holder, holderId, successor, successorId, save } = await setupBoard();
 		await save(holderId, holder._id, "2026-03-01");
 		await save(holderId, successor._id);
-		expect(await read(t, successorId)).toMatchObject({ termEndsOn: DEFAULT_END, rank: 1 });
+		expect(await read(t, successorId)).toMatchObject({ termEndsOn: DEFAULT_END, positionId });
 		expect(await read(t, holderId)).not.toHaveProperty("termEndsOn");
 	});
 
@@ -158,23 +160,23 @@ describe("termStartsOn", () => {
 
 describe("vacateEndedTerms", () => {
 	it.each([
-		["the day before", "2027-01-14T22:30:00Z", "Leder", "admin"],
-		["the end date in Oslo", "2027-01-14T23:30:00Z", "Intern", "internal"],
-		["a missed run", "2027-02-01T04:00:00Z", "Intern", "internal"],
-	])("handles %s", async (_when, now, position, role) => {
-		const { t, holder, holderId, save } = await setupBoard();
+		["the day before", "2027-01-14T22:30:00Z", true, "admin"],
+		["the end date in Oslo", "2027-01-14T23:30:00Z", false, "internal"],
+		["a missed run", "2027-02-01T04:00:00Z", false, "internal"],
+	])("handles %s", async (_when, now, holds, role) => {
+		const { t, positionId, holder, holderId, save } = await setupBoard();
 		await save(holderId, holder._id, DEFAULT_END);
 		vi.setSystemTime(new Date(now));
 		await t.mutation(vacateEndedTerms, {});
-		expect(await read(t, holderId)).toMatchObject({ position });
+		expect((await read(t, holderId))?.positionId).toBe(holds ? positionId : undefined);
 		expect(await readRole(t, holder._id)).toBe(role);
 	});
 
 	it("leaves positions without an end date", async () => {
-		const { t, holderId } = await setupBoard();
+		const { t, positionId, holderId } = await setupBoard();
 		vi.setSystemTime(new Date("2099-01-01T12:00:00Z"));
 		await t.mutation(vacateEndedTerms, {});
-		expect(await read(t, holderId)).toMatchObject({ position: "Leder" });
+		expect(await read(t, holderId)).toMatchObject({ positionId });
 	});
 
 	it("keeps access for the leader when every super-admin's term ends", async () => {
@@ -184,14 +186,20 @@ describe("vacateEndedTerms", () => {
 		const deputy = await insertUser(t, "deputy@example.com");
 		await grantRole(t, leader._id, "super-admin");
 		await grantRole(t, deputy._id, "super-admin");
-		const leaderId = await insertInternal(t, leader._id, "Leder", { ...term, rank: 1 });
-		const deputyId = await insertInternal(t, deputy._id, "Nestleder", { ...term, rank: 2 });
+		const leaderId = await insertInternal(t, leader._id, "Leder", {
+			...term,
+			positionId: await insertPosition(t, "Leder", { rank: 1 }),
+		});
+		const deputyId = await insertInternal(t, deputy._id, "Nestleder", {
+			...term,
+			positionId: await insertPosition(t, "Nestleder", { rank: 2 }),
+		});
 
 		vi.setSystemTime(new Date("2027-01-15T04:00:00Z"));
 		await t.mutation(vacateEndedTerms, {});
 
-		expect(await read(t, leaderId)).toMatchObject({ position: "Intern" });
-		expect(await read(t, deputyId)).toMatchObject({ position: "Intern" });
+		expect(await read(t, leaderId)).not.toHaveProperty("positionId");
+		expect(await read(t, deputyId)).not.toHaveProperty("positionId");
 		expect(await readRole(t, leader._id)).toBe("super-admin");
 		expect(await readRole(t, deputy._id)).toBe("internal");
 	});

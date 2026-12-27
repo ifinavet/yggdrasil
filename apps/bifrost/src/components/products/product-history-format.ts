@@ -131,10 +131,3 @@ export function changeInitials(name: string | null) {
 export function changeTimestamp(time: number) {
 	return `${formatOsloDate(time, DATE_PATTERNS.numericDate)} kl. ${formatOsloDate(time, DATE_PATTERNS.time)}`;
 }
-
-export function moveProductId<T>(ids: readonly T[], index: number, offset: number) {
-	const next = [...ids];
-	const [id] = next.splice(index, 1);
-	if (id !== undefined) next.splice(index + offset, 0, id);
-	return next;
-}

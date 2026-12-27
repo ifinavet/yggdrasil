@@ -14,7 +14,7 @@ import { accountStatus } from "./internals/access/access-status";
 
 const hints: Record<OrganizationGuideStep, string> = {
 	board:
-		"Trykk her og velg «Nytt styremedlem». Velg hvem som har vervet, skriv inn rollen i styret og velg tilgangsrolle. Personen må være intern fra før.",
+		"Trykk her og velg «Nytt styremedlem». Velg hvem det er, hvilket verv de har, og tilgangsrolle. Vervene ligger under «Verv». Personen må være intern fra før.",
 	add: "Trykk her og velg «Nytt medlem». Skriv inn navn, UiO-e-post og Navet-e-post. Bifrost lager Google-kontoen og sender innlogging og Slack-invitasjon til UiO-adressen.",
 	remove:
 		"Trykk på en person for å se og endre detaljene, eller for å fjerne medlemmet. Google-kontoen suspenderes og tilgangen til Bifrost forsvinner med en gang.",

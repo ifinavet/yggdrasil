@@ -7,6 +7,7 @@ import { userByExternalId } from "../auth/currentUser";
 import { purge, withDeleted } from "../deletions/database";
 import { internalMutation, type MutationCtx } from "../functions";
 import { requireLocal } from "../products/localSeed";
+import { choosePosition } from "../users/organization/heldPosition";
 import { chooseGroup } from "../users/organization/membership";
 import { studentForUser } from "../users/students/helper";
 import { runJob, STALLED_MESSAGE } from "./jobs";
@@ -14,6 +15,7 @@ import { runJob, STALLED_MESSAGE } from "./jobs";
 const SEED_PREFIX = "seed-iam-";
 const MAX_ROWS = 500;
 
+const LEADER = "Leder";
 const BOARD_POSITIONS = [
 	"Nestleder",
 	"Arrangementsansvarlig",
@@ -23,7 +25,7 @@ const BOARD_POSITIONS = [
 	"Økonomiansvarlig",
 	"Organiseringsansvarlig",
 	"Webansvarlig",
-	"Internansvarlig",
+	"Koordinator",
 ];
 const GROUPS = ["Bedrift", "Arrangement", "Kommunikasjon", "Webgruppen", "Økonomi"];
 const FIRST_NAMES = ["Ada", "Birk", "Åse", "David", "Eline", "Filip", "Guro", "Hedda", "Iver"];
@@ -80,7 +82,6 @@ async function insertInternal(
 	const userId = await insertUser(ctx, person, workspaceEmail(person));
 	await ctx.db.insert("internals", {
 		userId,
-		position: "Intern",
 		...(await chooseGroup(ctx, group)),
 		...internal,
 	});
@@ -112,8 +113,7 @@ async function insertMembers(ctx: MutationCtx, updatedAt: number) {
 		const userId = await insertInternal(ctx, person, group, position ? "admin" : "internal", {
 			contact: seedContact(index),
 			...(position && {
-				position,
-				rank: index + 2,
+				...(await choosePosition(ctx, position)),
 				termStartsOn: index % 4 === 3 ? undefined : "2026-01-15",
 				termEndsOn: index % 4 === 3 ? undefined : boardTermEnd(Date.now()),
 			}),
@@ -139,7 +139,6 @@ async function insertMembers(ctx: MutationCtx, updatedAt: number) {
 		await ctx.db.insert("internals", {
 			userId: developer._id,
 			...(await chooseGroup(ctx, "Webgruppen")),
-			position: "Intern",
 		});
 	}
 }
@@ -149,6 +148,19 @@ async function insertGroups(ctx: MutationCtx) {
 	const names = new Set(existing.map(({ name }) => name));
 	for (const name of GROUPS) {
 		if (!names.has(name)) await ctx.db.insert("internalGroups", { name, description: "" });
+	}
+}
+
+async function insertPositions(ctx: MutationCtx) {
+	const existing = await ctx.db.query("boardPositions").take(MAX_ROWS);
+	const names = new Set(existing.map(({ name }) => name));
+	for (const [index, name] of [LEADER, ...BOARD_POSITIONS].entries()) {
+		if (names.has(name)) continue;
+		await ctx.db.insert("boardPositions", {
+			name,
+			email: name === LEADER ? "leder@ifinavet.no" : undefined,
+			rank: index + 1,
+		});
 	}
 }
 
@@ -180,6 +192,7 @@ export const seed = internalMutation({
 		requireLocal();
 		await clear(ctx);
 		await insertGroups(ctx);
+		await insertPositions(ctx);
 		const now = Date.now();
 		const welcomed = now - 30 * 24 * HOUR_MS;
 
@@ -191,9 +204,7 @@ export const seed = internalMutation({
 				position ? "admin" : "internal",
 				position
 					? {
-							position,
-							rank: 1,
-							positionEmail: "leder@ifinavet.no",
+							...(await choosePosition(ctx, position)),
 							termStartsOn: "2026-01-15",
 							termEndsOn: boardTermEnd(now),
 						}
@@ -212,7 +223,7 @@ export const seed = internalMutation({
 				slackUserId: "U002",
 				welcomeSentAt: welcomed,
 			},
-			"Leder",
+			LEADER,
 		);
 		await active(
 			{ firstName: "Jonas", lastName: "Lie", workspace: "jonas.lie", uio: "jonasli@uio.no" },

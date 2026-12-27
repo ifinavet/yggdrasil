@@ -1,4 +1,3 @@
-import { isBoardMember } from "@workspace/shared/organization/position";
 import { ConvexError, v } from "convex/values";
 import {
 	adminRoles,
@@ -11,6 +10,7 @@ import {
 	getCurrentUserOrThrow,
 } from "../../auth/currentUser";
 import { query } from "../../functions";
+import { isOnBoard } from "../../users/organization/heldPosition";
 import { internalForCaller } from "../../users/organization/helper";
 import { studentForUser } from "../../users/students/helper";
 import { getEventByIdentifier, isEventOrganizerOrAdmin } from "../helper";
@@ -78,7 +78,7 @@ export const getByStudentId = query({
 	handler: async (ctx, { studentId }) => {
 		const viewer = await requireRole(ctx, adminRoles);
 		const internal = await internalForCaller(ctx, viewer._id);
-		if (!internal || !isBoardMember(internal)) return null;
+		if (!internal || !isOnBoard(internal)) return null;
 
 		const student = await ctx.db.get(studentId);
 		if (!student) return null;

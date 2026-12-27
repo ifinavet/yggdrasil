@@ -10,7 +10,11 @@ import {
 	planEventRules,
 	semesterRules,
 } from "../semesterPlanning/undo";
-import { internalGroupRules, internalMemberRules } from "../users/organization/undo";
+import {
+	boardPositionRules,
+	internalGroupRules,
+	internalMemberRules,
+} from "../users/organization/undo";
 import { type Deletion, deletedRows, type KindRules, requireDeletedRow } from "./rules";
 import type { DeletionKind } from "./tables";
 
@@ -78,6 +82,7 @@ export const DELETION_RULES: Record<DeletionKind, KindRules> = {
 		requireRightToUndo: (ctx) => requireRole(ctx, adminRoles),
 		requireRestorable: requireCompanyOf("billingAddresses", "fakturaadressen"),
 	},
+	boardPosition: boardPositionRules,
 	company: {
 		requireRightToUndo: (ctx) => requireRole(ctx, adminRoles),
 		requireRestorable: requireOneMainSponsor,
