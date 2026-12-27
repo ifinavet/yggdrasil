@@ -205,7 +205,11 @@ export const finalizePlan = mutation({
 		const confirmed = applications.filter(({ status }) => status === "confirmed");
 		for (const application of await proposeNavetTeams(ctx, semester, confirmed)) {
 			const { name } = application.registry;
-			if (!application.eventId && !(await findCompanyProfile(ctx, application))) {
+			if (
+				!application.eventId &&
+				!application.newCompany &&
+				!(await findCompanyProfile(ctx, application))
+			) {
 				missingProfile.push(name);
 				continue;
 			}

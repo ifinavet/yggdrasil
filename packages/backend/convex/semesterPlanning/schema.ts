@@ -9,7 +9,7 @@ import {
 import { SEMESTER_TERMS } from "@workspace/shared/time";
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
-import { billingFields, savedBilling } from "../companies/schema";
+import { billingFields, companyProfile, savedBilling } from "../companies/schema";
 import { softDeleteFields } from "../deletions/fields";
 import { literalUnion } from "../lib/validators";
 import { studentDegree } from "../users/students/schema";
@@ -93,6 +93,7 @@ export const applicationContact = v.object({
 
 export const applicationForm = v.object({
 	orgNumber: v.string(),
+	newCompany: v.optional(companyProfile),
 	contact: applicationContact,
 	productId: v.id("products"),
 	minStudents: v.number(),
@@ -162,6 +163,7 @@ export const semesterPlanningSchema = {
 		formVersion: v.number(),
 		orgNumber: v.string(),
 		companyId: v.optional(v.id("companies")),
+		newCompany: v.optional(companyProfile),
 		registry: brregSnapshotAtSubmission,
 		contact: applicationContact,
 		productId: v.id("products"),
@@ -203,7 +205,8 @@ export const semesterPlanningSchema = {
 		.index("by_orgNumber", ["orgNumber"])
 		.index("by_companyId", ["companyId"])
 		.index("by_eventId", ["eventId"])
-		.index("by_submissionId", ["submissionId"]),
+		.index("by_submissionId", ["submissionId"])
+		.index("by_newCompany_logo", ["newCompany.logo"]),
 
 	companyApplicationOffers: defineTable({
 		applicationId: v.id("companyApplications"),
@@ -251,7 +254,8 @@ export const semesterPlanningSchema = {
 		...softDeleteFields,
 	})
 		.index("by_submissionId", ["submissionId"])
-		.index("by_semesterId", ["semesterId"]),
+		.index("by_semesterId", ["semesterId"])
+		.index("by_form_newCompany_logo", ["form.newCompany.logo"]),
 
 	semesterStudentSnapshots: defineTable({
 		semesterId: v.id("semesters"),

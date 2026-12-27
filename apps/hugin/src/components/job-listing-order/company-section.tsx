@@ -2,7 +2,6 @@
 
 import { useStore } from "@tanstack/react-form";
 import type { api } from "@workspace/backend/convex/api";
-import { formatOrgNumber } from "@workspace/shared/semester/org-number";
 import { Button } from "@workspace/ui/components/button";
 import { CompanyLogo } from "@workspace/ui/components/company-logo";
 import { FieldError, FieldLabel } from "@workspace/ui/components/field";
@@ -25,7 +24,8 @@ import { companyCopy } from "@/lib/job-listing-order/copy";
 import { type CompanyValues, emptyCompany } from "@/lib/job-listing-order/form-values";
 import { companyChangeErrors } from "@/lib/job-listing-order/submit";
 import { FormRow } from "./form-row";
-import { LogoPreview, LogoUploadField, useLogoUpload } from "./logo-upload";
+import { LogoPreview, useLogoUpload } from "./logo-upload";
+import { NewCompanyFields } from "./new-company-fields";
 import { OrderSection } from "./order-section";
 import { PACKAGE_SECTION_ID } from "./package-picker";
 import type { OrderFormApi } from "./use-order-form";
@@ -86,7 +86,15 @@ export function CompanySection({
 			{company.kind === "existing" && company.companyId && card && (
 				<CompanyConfirmCard key={card._id} form={form} card={card} />
 			)}
-			{company.kind === "new" && <NewCompanyFields key={company.orgNumber} form={form} />}
+			{company.kind === "new" && (
+				<NewCompanyFields
+					key={company.orgNumber}
+					id="order-company"
+					orgNumber={company.orgNumber}
+					registryName={company.registryName}
+					renderField={(name, render) => <form.Field name={`company.${name}`}>{render}</form.Field>}
+				/>
+			)}
 		</OrderSection>
 	);
 }
@@ -283,84 +291,6 @@ function CompanyChangeFields({
 			<Button type="button" className="w-fit" onClick={save}>
 				{companyCopy.saveChanges}
 			</Button>
-		</div>
-	);
-}
-
-function NewCompanyFields({ form }: Readonly<{ form: OrderFormApi }>) {
-	const [logoPreview, setLogoPreview] = useState<string>();
-	const company = useStore(form.store, (state) => state.values.company);
-
-	return (
-		<div className="flex flex-col gap-5 rounded-xl border bg-card p-5">
-			<div className="grid gap-5 sm:grid-cols-2">
-				<ReadOnlyValue label={companyCopy.registryName} value={company.registryName} />
-				<ReadOnlyValue label={companyCopy.orgNumber} value={formatOrgNumber(company.orgNumber)} />
-			</div>
-			<form.Field name="company.displayName">
-				{(field) => (
-					<FormRow
-						label={companyCopy.displayName}
-						htmlFor="order-company-name"
-						errors={field.state.meta.errors}
-					>
-						<Input
-							id="order-company-name"
-							value={field.state.value}
-							aria-invalid={field.state.meta.errors.length > 0}
-							onBlur={field.handleBlur}
-							onChange={(event) => field.handleChange(event.target.value)}
-						/>
-					</FormRow>
-				)}
-			</form.Field>
-			<form.Field name="company.description">
-				{(field) => (
-					<FormRow
-						label={companyCopy.description}
-						htmlFor="order-company-description"
-						errors={field.state.meta.errors}
-					>
-						<RichTextEditor
-							id="order-company-description"
-							value={field.state.value}
-							invalid={field.state.meta.errors.length > 0}
-							onBlur={field.handleBlur}
-							onChange={field.handleChange}
-						/>
-					</FormRow>
-				)}
-			</form.Field>
-			<form.Field name="company.logo">
-				{(field) => (
-					<FormRow
-						label={companyCopy.logo}
-						htmlFor="order-company-logo"
-						errors={field.state.meta.errors}
-					>
-						<LogoUploadField
-							id="order-company-logo"
-							previewUrl={logoPreview}
-							name={company.displayName}
-							hasLogo={field.state.value !== ""}
-							invalid={field.state.meta.errors.length > 0}
-							onUploaded={(uploaded) => {
-								field.handleChange(uploaded.storageId);
-								setLogoPreview(uploaded.previewUrl);
-							}}
-						/>
-					</FormRow>
-				)}
-			</form.Field>
-		</div>
-	);
-}
-
-function ReadOnlyValue({ label, value }: Readonly<{ label: string; value: string }>) {
-	return (
-		<div className="flex flex-col gap-1">
-			<span className="text-sm text-muted-foreground">{label}</span>
-			<span className="font-medium">{value}</span>
 		</div>
 	);
 }

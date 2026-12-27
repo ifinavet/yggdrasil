@@ -1,4 +1,6 @@
 import { formatOrgNumber, normalizeOrgNumber } from "@workspace/shared/semester/org-number";
+import { Badge } from "@workspace/ui/components/badge";
+import { SafeHtml } from "@workspace/ui/components/safe-html";
 import { Building2, ExternalLink, Plus } from "lucide-react";
 import Link from "next/link";
 import { createCompanyHref } from "@/components/companies/company-draft";
@@ -9,7 +11,8 @@ const LINK = "inline-flex items-center gap-1 underline underline-offset-3 hover:
 
 export function CompanyCard({ details }: Readonly<{ details: ApplicationDetails }>) {
 	const { application, companyId, companyName } = details;
-	const { registry } = application;
+	const { newCompany, registry } = application;
+	const applicant = companyId ? undefined : newCompany;
 	const orgNumber = normalizeOrgNumber(application.orgNumber);
 
 	const address = registry.businessAddress;
@@ -27,7 +30,10 @@ export function CompanyCard({ details }: Readonly<{ details: ApplicationDetails 
 	].filter(Boolean);
 
 	return (
-		<CardSection title="Bedriften">
+		<CardSection
+			title="Bedriften"
+			aside={applicant && <Badge variant="secondary">Ny bedrift</Badge>}
+		>
 			<p className="text-[15px] font-semibold">{registry.name}</p>
 			<p className="mt-0.5 text-[13px] text-muted-foreground tabular-nums">
 				{formatOrgNumber(application.orgNumber)} · {registry.organizationForm.description}
@@ -35,13 +41,27 @@ export function CompanyCard({ details }: Readonly<{ details: ApplicationDetails 
 			{facts.length > 0 && <p className="mt-2 text-[13px]">{facts.join(" · ")}</p>}
 			{addressText && <p className="mt-0.5 text-[13px]">{addressText}</p>}
 
+			{applicant && (
+				<div className="mt-3 grid gap-2 rounded-md border p-3">
+					<p className="font-medium">{applicant.displayName}</p>
+					<SafeHtml
+						html={applicant.description}
+						className="prose prose-sm dark:prose-invert max-w-none"
+					/>
+					<p className="text-[12.5px] text-muted-foreground">
+						Profilen opprettes når arrangementet lages.
+					</p>
+				</div>
+			)}
+
 			<div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12.5px] text-muted-foreground">
-				{companyId ? (
+				{companyId && (
 					<Link href={`/companies/${companyId}`} className={LINK}>
 						<Building2 aria-hidden className="size-3.5" />
 						{companyName ? `Profil: ${companyName}` : "Bedriftsprofil"}
 					</Link>
-				) : (
+				)}
+				{!companyId && !newCompany && (
 					<Link href={createCompanyHref({ orgNumber, name: registry.name })} className={LINK}>
 						<Plus aria-hidden className="size-3.5" />
 						Opprett profil i Bifrost

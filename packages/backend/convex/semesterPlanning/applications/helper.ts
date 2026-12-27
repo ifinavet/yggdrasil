@@ -3,7 +3,7 @@ import { toCompanyProfileOrgNumber } from "@workspace/shared/semester/org-number
 import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { internalRoles, userHasRole } from "../../auth/accessRights";
-import { companyByOrgNumber } from "../../companies/helper";
+import { companyByOrgNumber, companyLogoUrl } from "../../companies/helper";
 import type { MutationCtx, QueryCtx } from "../../functions";
 import { fullName } from "../../users/names";
 import { applicationStatus } from "../schema";
@@ -195,6 +195,15 @@ export async function findCompanyProfile(
 	return companyId
 		? await ctx.db.get(companyId)
 		: await companyByOrgNumber(ctx, toCompanyProfileOrgNumber(orgNumber));
+}
+
+export async function applicationLogoUrl(
+	ctx: QueryCtx,
+	{ newCompany }: Pick<Doc<"companyApplications">, "newCompany">,
+	company: Doc<"companies"> | null,
+): Promise<string | null> {
+	if (company) return await companyLogoUrl(ctx, company);
+	return newCompany ? await ctx.storage.getUrl(newCompany.logo) : null;
 }
 
 export async function requireValidHelpers(

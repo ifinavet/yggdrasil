@@ -1,4 +1,5 @@
 import { HUGIN_URL } from "@workspace/shared/constants";
+import { LOGO_MESSAGES } from "@workspace/shared/logo";
 import { formatNokFromOre } from "@workspace/shared/products";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import { osloToday } from "@workspace/shared/time";
@@ -13,6 +14,7 @@ import {
 	refusalMessageFrom,
 	setup,
 	type TestBackend,
+	uploadLogo,
 } from "../../../test/fixtures";
 import {
 	brregUnit,
@@ -49,6 +51,15 @@ function validForm(overrides: Record<string, unknown> = {}) {
 		targetDegrees: ["Bachelor" as const],
 		targetStudyPrograms: [],
 		consent: true,
+		...overrides,
+	};
+}
+
+async function newCompany(t: TestBackend, overrides: Record<string, unknown> = {}) {
+	return {
+		displayName: "Fjordkode",
+		description: "<p>Vi bygger betaling.</p>",
+		logo: await uploadLogo(t),
 		...overrides,
 	};
 }
@@ -109,7 +120,7 @@ async function submitWith(
 ) {
 	stubRegistries(stubs);
 	const spy = sentEmails();
-	const { product, ...answers } = form;
+	const { product, ...answers }: Form = { newCompany: await newCompany(t), ...form };
 	const result = await t.action(submit, {
 		semesterId: semesterId ?? (await chosenSemesterId(t)),
 		// biome-ignore lint/suspicious/noExplicitAny: the refusal cases deliberately send invalid forms.
@@ -553,6 +564,119 @@ describe("submit", () => {
 			"Det har kommet mange søknader på kort tid. Vent litt, og prøv igjen om en stund.",
 		);
 		expect(await applications(t)).toHaveLength(5);
+	});
+});
+
+describe("new company", () => {
+	const storedLogo = (t: TestBackend, logo: Id<"_storage">) =>
+		t.run((ctx) => ctx.db.system.get("_storage", logo));
+
+	it("keeps the sanitized profile on the application and registers no company", async () => {
+		const { t, companyId } = await setup();
+		await withOpenSemester(t);
+		const profile = await newCompany(t, {
+			displayName: " Fjordkode ",
+			description: "<p>Betaling</p><script>alert(1)</script>",
+		});
+
+		await submitWith(t, { form: validForm({ newCompany: profile }) });
+
+		const [application] = await applications(t);
+		expect(application?.companyId).toBeUndefined();
+		expect(application?.newCompany).toEqual({
+			displayName: "Fjordkode",
+			description: "<p>Betaling</p>",
+			logo: profile.logo,
+		});
+		expect(await t.run((ctx) => ctx.db.query("companies").collect())).toMatchObject([
+			{ _id: companyId },
+		]);
+	});
+
+	it("drops the profile when the company is already registered", async () => {
+		const { t, companyId } = await setup();
+		await t.run((ctx) => ctx.db.patch(companyId, { orgNumber: Number(VALID_ORG_NUMBER) }));
+		await withOpenSemester(t);
+		await submitWith(t);
+		const [application] = await applications(t);
+		expect([application?.companyId, application?.newCompany]).toEqual([companyId, undefined]);
+	});
+
+	it("links a company registered between submission and confirmation", async () => {
+		vi.useFakeTimers();
+		const { t, companyId } = await setup();
+		await withOpenSemester(t);
+		const profile = await newCompany(t);
+		const { token = "" } = await submitWith(t, {
+			form: validForm({ newCompany: profile }),
+			confirm: false,
+		});
+		await t.run((ctx) => ctx.db.patch(companyId, { orgNumber: Number(VALID_ORG_NUMBER) }));
+		await t.mutation(confirmation.confirm, { token });
+
+		const [application] = await applications(t);
+		expect([application?.companyId, application?.newCompany]).toEqual([companyId, undefined]);
+
+		vi.advanceTimersByTime(DAY_IN_MS + 1);
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		expect(await storedLogo(t, profile.logo)).toBeNull();
+	});
+
+	it.each([
+		["no profile", undefined, /^Bedriften mangler visningsnavn, beskrivelse eller logo\./],
+		["blank name", { displayName: " " }, "Skriv bedriftens navn."],
+		["empty description", { description: "<p> </p>" }, "Skriv en beskrivelse av bedriften."],
+	])("refuses %s", async (_case, overrides, message) => {
+		const { t } = await setup();
+		await withOpenSemester(t);
+		const profile = overrides && (await newCompany(t, overrides));
+		const refusal = await refusalMessageFrom(
+			submitWith(t, { form: validForm({ newCompany: profile }) }),
+		);
+		expect(refusal).toMatch(message);
+		expect(await applications(t)).toHaveLength(0);
+	});
+
+	it("refuses a file that is not an allowed logo", async () => {
+		const { t } = await setup();
+		await withOpenSemester(t);
+		const profile = await newCompany(t, { logo: await uploadLogo(t, "image/gif") });
+		expect(
+			await refusalMessageFrom(submitWith(t, { form: validForm({ newCompany: profile }) })),
+		).toBe(LOGO_MESSAGES.wrongType);
+	});
+
+	it.each([
+		{ confirm: false, kept: false },
+		{ confirm: true, kept: true },
+	])("logo after the link expires, confirmed: $confirm", async ({ confirm, kept }) => {
+		vi.useFakeTimers();
+		const { t } = await setup();
+		await withOpenSemester(t);
+		const profile = await newCompany(t);
+		await submitWith(t, { form: validForm({ newCompany: profile }), confirm });
+
+		vi.advanceTimersByTime(DAY_IN_MS + 1);
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+		expect((await storedLogo(t, profile.logo)) !== null).toBe(kept);
+	});
+
+	it("deletes a logo replaced on resubmission and keeps a reused one", async () => {
+		const { t } = await setup();
+		await withOpenSemester(t);
+		const submissionId = "replaced-logo-abcdef";
+		const first = await newCompany(t);
+		const second = await newCompany(t);
+		for (const profile of [first, first, second]) {
+			await submitWith(t, {
+				submissionId,
+				form: validForm({ newCompany: profile }),
+				confirm: false,
+			});
+		}
+		expect(await storedLogo(t, first.logo)).toBeNull();
+		expect(await storedLogo(t, second.logo)).not.toBeNull();
 	});
 });
 

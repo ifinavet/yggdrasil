@@ -410,6 +410,15 @@ export async function getProductId(t: TestBackend, key: SeedProductKey) {
 	return await t.run((ctx) => seededProductId(ctx, key));
 }
 
+export async function uploadLogo(t: TestBackend, contentType = "image/png") {
+	return await t.run(async (ctx) => {
+		const storageId = await ctx.storage.store(new Blob(["logo"]));
+		// biome-ignore lint/suspicious/noExplicitAny: convex-test drops the upload content type, which Convex records on real uploads.
+		await (ctx.db as any).patch(storageId, { contentType });
+		return storageId;
+	});
+}
+
 export const BILLING_ADDRESS = {
 	address: "Storgata 12, 0155 Oslo",
 	email: "faktura@fjordkode.no",

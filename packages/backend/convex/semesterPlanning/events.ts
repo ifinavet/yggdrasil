@@ -7,6 +7,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { internalRoles, userHasRole } from "../auth/accessRights";
 import { claimBilling } from "../companies/billingAddresses";
 import { upsertContact } from "../companies/contacts";
+import { registerCompany } from "../companies/newCompany";
 import { sponsorStatus } from "../companies/sponsorship";
 import { type Deletion, requireDeletedRow } from "../deletions/rules";
 import { type DeletionReceipt, softDelete } from "../deletions/softDelete";
@@ -108,6 +109,21 @@ export async function proposeNavetTeams(
 	return applications.map((application) => ({ ...application, ...byId.get(application._id) }));
 }
 
+async function ensureHostingCompany(
+	ctx: MutationCtx,
+	application: Doc<"companyApplications">,
+): Promise<Id<"companies">> {
+	const company = await findCompanyProfile(ctx, application);
+	if (company) return company._id;
+	const { newCompany, orgNumber, registry } = application;
+	if (!newCompany) {
+		throw new ConvexError(
+			"Fant ingen bedriftsprofil med samme organisasjonsnummer. Opprett bedriften først.",
+		);
+	}
+	return await registerCompany(ctx, { ...newCompany, orgNumber, registryName: registry.name });
+}
+
 export async function ensureDraftEvent(
 	ctx: MutationCtx,
 	application: Doc<"companyApplications">,
@@ -131,12 +147,7 @@ export async function ensureDraftEvent(
 		return existing._id;
 	}
 
-	const company = await findCompanyProfile(ctx, application);
-	if (!company) {
-		throw new ConvexError(
-			"Fant ingen bedriftsprofil med samme organisasjonsnummer. Opprett bedriften først.",
-		);
-	}
+	const companyId = await ensureHostingCompany(ctx, application);
 	const helperUserIds = application.helperUserIds ?? [];
 	await requireValidHelpers(ctx, helperUserIds);
 
@@ -156,7 +167,7 @@ export async function ensureDraftEvent(
 			language: "Norsk",
 			ageRestriction: PLACEHOLDER,
 			externalEvent: false,
-			hostingCompany: company._id,
+			hostingCompany: companyId,
 			semesterId: application.semesterId,
 			published: false,
 		},
@@ -173,10 +184,10 @@ export async function ensureDraftEvent(
 
 	await ctx.db.patch(application._id, {
 		eventId,
-		billing: await claimBilling(ctx, company._id, application.billing),
+		billing: await claimBilling(ctx, companyId, application.billing),
 	});
-	await upsertContact(ctx, company._id, application.contact);
-	await syncEventInvoice(ctx, application, company._id, eventStart, { newEvent: true });
+	await upsertContact(ctx, companyId, application.contact);
+	await syncEventInvoice(ctx, application, companyId, eventStart, { newEvent: true });
 	await logApplicationActivity(ctx, application._id, "event_linked", actor);
 	return eventId;
 }

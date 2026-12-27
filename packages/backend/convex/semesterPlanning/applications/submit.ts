@@ -94,6 +94,7 @@ export const submit = action({
 				semesterId,
 				form: {
 					...parsed,
+					newCompany: form.newCompany,
 					productId: form.productId,
 					billing: { ...parsed.billing, addressId: form.billing.addressId },
 				},

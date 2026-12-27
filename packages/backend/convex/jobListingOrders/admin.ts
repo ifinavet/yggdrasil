@@ -8,10 +8,10 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalRoles, requireRole } from "../auth/accessRights";
-import { linkApplications } from "../companies/applications";
 import { claimBilling, resolveBilling, resolvedBilling } from "../companies/billingAddresses";
 import { upsertContact } from "../companies/contacts";
-import { companyByOrgNumber, findCompanyLogoUrl } from "../companies/helper";
+import { findCompanyLogoUrl } from "../companies/helper";
+import { registerCompany } from "../companies/newCompany";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
 import { scheduleInvoice } from "../invoicing/schedule";
 import { parseOrThrow } from "../lib/validators";
@@ -243,23 +243,7 @@ async function companyForPublishing(ctx: MutationCtx, order: Doc<"jobListingOrde
 	}
 	const draft = order.newCompany;
 	if (!draft) throw new ConvexError("Bestillingen mangler bedrift.");
-	const orgNumber = Number(draft.orgNumber);
-	const registered = await companyByOrgNumber(ctx, orgNumber);
-	if (registered) return registered._id;
-	const logo = await ctx.db.insert("companyLogos", {
-		name: `${draft.displayName} logo`,
-		image: draft.logo,
-	});
-	const companyId = await ctx.db.insert("companies", {
-		orgNumber,
-		name: draft.displayName,
-		registryName: draft.registryName,
-		description: draft.description,
-		mainSponsor: false,
-		logo,
-	});
-	await linkApplications(ctx, { _id: companyId, orgNumber });
-	return companyId;
+	return await registerCompany(ctx, draft);
 }
 
 export const approve = mutation({

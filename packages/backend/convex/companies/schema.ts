@@ -13,6 +13,17 @@ export const billingFields = savedBilling.extend({
 	email: v.optional(v.string()),
 });
 
+export const companyProfile = v.object({
+	displayName: v.string(),
+	description: v.string(),
+	logo: v.id("_storage"),
+});
+
+export const newCompany = companyProfile.extend({
+	orgNumber: v.string(),
+	registryName: v.string(),
+});
+
 export const companiesSchema = {
 	companies: defineTable({
 		orgNumber: v.number(),

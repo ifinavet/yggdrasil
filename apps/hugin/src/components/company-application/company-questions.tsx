@@ -9,7 +9,8 @@ import {
 	type PickedCompany,
 } from "@/components/company-picker/company-picker";
 import { fieldErrorText } from "@/components/input-cards/question-block";
-import type { ChosenCompany } from "@/lib/company-application";
+import { NewCompanyFields } from "@/components/job-listing-order/new-company-fields";
+import { type ChosenCompany, emptyNewCompany } from "@/lib/company-application";
 import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-questions";
 import {
 	ApplicationQuestion,
@@ -63,14 +64,32 @@ export function CompanyQuestions({ form }: Readonly<{ form: ApplicationFormApi }
 								invalid={Boolean(error)}
 								describedBy={answerAria("company", error)["aria-describedby"]}
 								onChange={(picked) => {
-									field.handleChange(chosenFrom(picked));
+									const chosen = chosenFrom(picked);
+									field.handleChange(chosen);
+									form.setFieldValue("newCompany", {
+										...emptyNewCompany,
+										displayName: chosen.companyId ? "" : chosen.name,
+									});
 									form.setFieldValue("billing.addressId", "");
 								}}
 							/>
-							{company && (
+							{company?.companyId && (
 								<p className="m-0 mt-2 text-[13px] text-muted-foreground tabular-nums">
 									{hitMeta(company)}
 								</p>
+							)}
+							{company && !company.companyId && (
+								<div className="mt-3">
+									<NewCompanyFields
+										key={company.orgNumber}
+										id="new-company"
+										orgNumber={company.orgNumber}
+										registryName={company.name}
+										renderField={(name, render) => (
+											<form.Field name={`newCompany.${name}`}>{render}</form.Field>
+										)}
+									/>
+								</div>
 							)}
 						</ApplicationQuestion>
 					);
