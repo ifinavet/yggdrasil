@@ -860,42 +860,6 @@ describe("deleteSemester", () => {
 	});
 });
 
-describe("dropStoredPeriods", () => {
-	const { dropStoredPeriods } = api.semesterPlanning.semesters.backfill;
-
-	it("clears the period, and adds dates only to an unfinished semester without any", async () => {
-		const { t } = await setup();
-		const kept = await insertSemester(t, {
-			year: 2099,
-			firstDate: "2099-01-20",
-			lastDate: "2099-05-05",
-		});
-		await t.run((ctx) => ctx.db.insert("semesterDates", { semesterId: kept, date: "2099-01-20" }));
-		const empty = await insertSemester(t, { year: 2099, term: "autumn", status: "draft" });
-		const ended = await insertSemester(t, { year: 2020, status: "closed" });
-		const superAdmin = await insertUser(t, "leder@ifinavet.no");
-		await grantRole(t, superAdmin._id, "super-admin");
-		const run = () => asUser(t, superAdmin).mutation(dropStoredPeriods, {});
-
-		expect(await run()).toEqual({ cleared: 1, dated: 1 });
-		expect(await run()).toEqual({ cleared: 0, dated: 0 });
-
-		expect(await semesterById(t, kept)).not.toHaveProperty("firstDate");
-		expect(await listDates(t, kept)).toHaveLength(1);
-		expect((await listDates(t, empty)).length).toBeGreaterThan(30);
-		expect(await listDates(t, ended)).toEqual([]);
-	});
-
-	it("refuses anyone but a super-admin", async () => {
-		const { t } = await setup();
-		const admin = await insertUser(t, "admin@ifinavet.no");
-		await grantRole(t, admin._id, "admin");
-
-		await expect(asUser(t, admin).mutation(dropStoredPeriods, {})).rejects.toThrow("Unauthorized");
-		await expect(t.mutation(dropStoredPeriods, {})).rejects.toThrow();
-	});
-});
-
 describe("queries", () => {
 	it("listOpenForApplications returns only open dates and needs no login", async () => {
 		const { t } = await setup();

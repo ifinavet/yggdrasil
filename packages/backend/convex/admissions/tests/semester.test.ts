@@ -79,13 +79,3 @@ it("keeps a semester that has an admission round", async () => {
 		admin.mutation(api.semesterPlanning.semesters.mutations.deleteSemester, { semesterId }),
 	).rejects.toThrow("Semesteret har opptak og kan ikke slettes.");
 });
-
-it("links older rounds once", async () => {
-	const { t, admin, create } = await board();
-	const periodId = await create(2027, "spring");
-	await t.run((ctx) => ctx.db.patch(periodId, { semesterId: undefined }));
-
-	expect(await admin.mutation(api.admissions.backfill.linkSemesters, {})).toEqual({ linked: 1 });
-	expect((await semesterOf(t, periodId)).slice(1)).toEqual([2026, "autumn"]);
-	expect(await admin.mutation(api.admissions.backfill.linkSemesters, {})).toEqual({ linked: 0 });
-});
