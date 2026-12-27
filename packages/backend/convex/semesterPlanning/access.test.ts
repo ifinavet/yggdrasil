@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { insertInternalGroup } from "../../test/admissions-fixtures";
 import {
 	asUser,
 	grantRole,
@@ -18,12 +17,12 @@ const access = api.semesterPlanning.access;
 async function internal(
 	t: TestBackend,
 	email: string,
-	group: string,
+	position: string,
 	role: AccessRole = "internal",
 ) {
 	const user = await insertUser(t, email);
 	await grantRole(t, user._id, role);
-	const internalId = await insertInternal(t, user._id, "Intern", { group });
+	const internalId = await insertInternal(t, user._id, position, { group: "Web" });
 	return { ...user, internalId };
 }
 
@@ -41,9 +40,9 @@ function tryToPlan(t: TestBackend, user: TestUser) {
 describe("semester plan access", () => {
 	it("lets the board, its linked logins and super-admins plan, and refuses editors and admins", async () => {
 		const { t } = await setup();
-		const leader = await internal(t, "leder@ifinavet.no", "Styret");
-		const editor = await internal(t, "editor@ifinavet.no", "Arrangement", "editor");
-		const admin = await internal(t, "admin@ifinavet.no", "Web", "admin");
+		const leader = await internal(t, "leder@ifinavet.no", "Leder");
+		const editor = await internal(t, "editor@ifinavet.no", "Intern", "editor");
+		const admin = await internal(t, "admin@ifinavet.no", "Intern", "admin");
 		const superAdmin = await insertUser(t, "web@ifinavet.no");
 		await grantRole(t, superAdmin._id, "super-admin");
 		const personal = await insertUser(t, "kari.nordmann@uio.no");
@@ -53,7 +52,7 @@ describe("semester plan access", () => {
 				uioEmail: "kari.nordmann@uio.no",
 				firstName: "Kari",
 				lastName: "Nordmann",
-				group: "Styret",
+				group: "Web",
 				stage: "active",
 				google: "existing",
 				userId: leader._id,
@@ -66,9 +65,12 @@ describe("semester plan access", () => {
 		}
 		await expect(tryToPlan(t, leader)).resolves.toBeDefined();
 		const roleless = await insertUser(t, "uten-rolle@ifinavet.no");
-		await insertInternal(t, roleless._id, "Intern");
+		await insertInternal(t, roleless._id, "Leder");
+		const oldGroup = await insertUser(t, "gruppe@ifinavet.no");
+		await grantRole(t, oldGroup._id, "internal");
+		await insertInternal(t, oldGroup._id, "Intern", { group: "Styret" });
 
-		for (const user of [editor, admin, roleless]) {
+		for (const user of [editor, admin, roleless, oldGroup]) {
 			expect(await fetchRights(t, user)).toEqual({ canPlan: false, canManageAccess: false });
 			expect(await refusalMessageFrom(tryToPlan(t, user))).toContain("Unauthorized");
 		}
@@ -76,8 +78,8 @@ describe("semester plan access", () => {
 
 	it("lets the board give and take away access to plan, but not to manage access", async () => {
 		const { t } = await setup();
-		const leader = await internal(t, "leder@ifinavet.no", "Styret");
-		const member = await internal(t, "kari@ifinavet.no", "Bedrift");
+		const leader = await internal(t, "leder@ifinavet.no", "Leder");
+		const member = await internal(t, "kari@ifinavet.no", "Intern");
 
 		await asUser(t, leader).mutation(access.setPlanners, { internalIds: [member.internalId] });
 		expect(await fetchRights(t, member)).toEqual({ canPlan: true, canManageAccess: false });
@@ -90,38 +92,29 @@ describe("semester plan access", () => {
 		expect(await fetchRights(t, member)).toEqual({ canPlan: false, canManageAccess: false });
 	});
 
-	it("lets only a super-admin move someone into or out of the board", async () => {
+	it("follows the board position when someone is appointed and steps down", async () => {
 		const { t } = await setup();
-		const admin = await internal(t, "admin@ifinavet.no", "Web", "admin");
-		const leader = await internal(t, "leder@ifinavet.no", "Styret");
+		const admin = await internal(t, "admin@ifinavet.no", "Intern", "admin");
 		const superAdmin = await insertUser(t, "web@ifinavet.no");
 		await grantRole(t, superAdmin._id, "super-admin");
-		await insertInternalGroup(t, "Bedrift");
-		await insertInternalGroup(t, "Styret");
-		const updateInternal = api.users.organization.mutations.updateInternal;
+		const { upsertBoardMember, vacatePosition } = api.users.organization.mutations;
+		const appointment = {
+			id: admin.internalId,
+			userId: admin._id,
+			position: "Leder",
+			group: "",
+			role: "admin",
+		} as const;
 
-		for (const change of [
-			{ id: admin.internalId, group: "Styret" },
-			{ id: leader.internalId, group: "Web" },
-		]) {
-			expect(await refusalMessageFrom(asUser(t, admin).mutation(updateInternal, change))).toContain(
-				"Bare super-admin",
-			);
-		}
 		expect(
-			await refusalMessageFrom(
-				asUser(t, admin).mutation(api.iam.mutations.startOnboarding, {
-					firstName: "Kari",
-					lastName: "Nordmann",
-					uioEmail: "kari@uio.no",
-					workspaceEmail: "kari@ifinavet.no",
-					group: "Styret",
-				}),
-			),
-		).toContain("Bare super-admin");
+			await refusalMessageFrom(asUser(t, admin).mutation(upsertBoardMember, appointment)),
+		).toContain("Unauthorized");
+		expect(await fetchRights(t, admin)).toEqual({ canPlan: false, canManageAccess: false });
 
-		await asUser(t, admin).mutation(updateInternal, { id: admin.internalId, group: "Bedrift" });
-		await asUser(t, superAdmin).mutation(updateInternal, { id: admin.internalId, group: "Styret" });
+		await asUser(t, superAdmin).mutation(upsertBoardMember, appointment);
 		expect(await fetchRights(t, admin)).toEqual({ canPlan: true, canManageAccess: true });
+
+		await asUser(t, superAdmin).mutation(vacatePosition, { id: admin.internalId });
+		expect(await fetchRights(t, admin)).toEqual({ canPlan: false, canManageAccess: false });
 	});
 });

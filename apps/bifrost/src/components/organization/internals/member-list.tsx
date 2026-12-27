@@ -1,13 +1,14 @@
 "use client";
 
 import { formatPhone } from "@workspace/shared/organization/contact";
+import { isBoardMember } from "@workspace/shared/organization/position";
 import { cn } from "@workspace/ui/lib/utils";
 import { ChevronDown, LockKeyhole } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
 import { GuideHint } from "../guide";
 import { MemberAvatar } from "./member-avatar";
 import { MemberDetails, type Viewer } from "./member-details";
-import { groupMembers, isBoardMember, type Member, PENDING_TEXT } from "./members";
+import { groupMembers, type Member, PENDING_TEXT } from "./members";
 
 function MemberRow({
 	member,

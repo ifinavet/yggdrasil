@@ -5,6 +5,7 @@ import {
 	formatPhone,
 } from "@workspace/shared/organization/contact";
 import type { MemberField } from "@workspace/shared/organization/history";
+import { isBoardMember } from "@workspace/shared/organization/position";
 import { hasSearchWords, matchesSearch } from "@workspace/shared/utils";
 import type { FunctionReturnType } from "convex/server";
 import type { FieldEditorProps } from "./field-editor";
@@ -42,17 +43,12 @@ export const MEMBER_LABELS: Record<MemberField, string> = {
 };
 
 export const BOARD_SECTION = "Styret";
-export const NO_POSITION = "Intern";
 export const PENDING_TEXT = "Har ikke logget inn ennå";
 const NO_GROUP_SECTION = "Uten gruppe";
 const UNRANKED = Number.POSITIVE_INFINITY;
 
 export function contactIssue(field: ContactField, input: string) {
 	return input.trim() ? contactSchemas[field].safeParse(input).error?.issues[0] : undefined;
-}
-
-export function isBoardMember(member: Pick<Member, "position">) {
-	return member.position !== NO_POSITION;
 }
 
 export function memberTitle(member: Pick<Member, "position" | "group">) {

@@ -3,6 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import { ACCESS_RIGHTS } from "@workspace/shared/constants";
 import { type ContactField, formatPhone } from "@workspace/shared/organization/contact";
+import { isBoardMember } from "@workspace/shared/organization/position";
 import { formatIsoDate } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
@@ -28,7 +29,6 @@ import {
 	CONTACT_INPUTS,
 	CONTACT_LABELS,
 	contactIssue,
-	isBoardMember,
 	type Member,
 } from "./members";
 import { PositionActions } from "./position-actions";
