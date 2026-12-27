@@ -12,6 +12,16 @@ export async function requireLogo(ctx: QueryCtx, id: string): Promise<Id<"_stora
 	return storageId;
 }
 
+export async function companyByOrgNumber(
+	ctx: QueryCtx,
+	orgNumber: number,
+): Promise<Doc<"companies"> | null> {
+	return await ctx.db
+		.query("companies")
+		.withIndex("by_orgNumber", (q) => q.eq("orgNumber", orgNumber))
+		.first();
+}
+
 export async function findCompanyLogoUrl(
 	ctx: QueryCtx,
 	companyId: Id<"companies">,
