@@ -38,8 +38,8 @@ export function LiveOrganization({
 
 	useLingeringQueries(isAdmin ? ADMIN_QUERIES : MEMBER_QUERIES);
 	useEffect(() => {
-		if (roleChanged) router.refresh();
-	}, [roleChanged, router]);
+		if (liveRole !== undefined && liveRole !== role) router.refresh();
+	}, [role, liveRole, router]);
 
 	return roleChanged ? <OrganizationSkeleton /> : children;
 }

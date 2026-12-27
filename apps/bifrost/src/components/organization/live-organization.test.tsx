@@ -63,6 +63,16 @@ describe("LiveOrganization", () => {
 		expect(refresh).toHaveBeenCalledOnce();
 	});
 
+	it("refreshes again when role changes during refresh", async () => {
+		await show("internal", "admin");
+		await show("internal", "super-admin");
+		await show("admin", "super-admin");
+		expect(refresh).toHaveBeenCalledTimes(3);
+		await show("super-admin", "super-admin", true);
+		expect(refresh).toHaveBeenCalledTimes(3);
+		expect(container.textContent).toBe("members");
+	});
+
 	it("skips role check until signed in", async () => {
 		auth.isAuthenticated = false;
 		await show("admin", undefined);
