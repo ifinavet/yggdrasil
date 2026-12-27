@@ -40,6 +40,7 @@ export const organizationSchema = {
 		termEndsOn: v.optional(v.string()),
 		semesterPlanAccess: v.optional(v.boolean()),
 		...contactFields,
+		contactSkippedAt: v.optional(v.number()),
 		...softDeleteFields,
 	})
 		.index("by_position", ["position"])
