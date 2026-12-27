@@ -1,5 +1,6 @@
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../functions";
+import { deleteUnreferencedLogo } from "./logos";
 
 export async function linkApplications(
 	ctx: MutationCtx,
@@ -9,8 +10,9 @@ export async function linkApplications(
 		.query("companyApplications")
 		.withIndex("by_orgNumber", (q) => q.eq("orgNumber", String(orgNumber)))
 		.collect();
-	for (const { _id: applicationId, companyId } of applications) {
+	for (const { _id: applicationId, companyId, newCompany } of applications) {
 		if (companyId && (await ctx.db.get(companyId))) continue;
-		await ctx.db.patch(applicationId, { companyId: _id });
+		await ctx.db.patch(applicationId, { companyId: _id, newCompany: undefined });
+		await deleteUnreferencedLogo(ctx, newCompany?.logo);
 	}
 }

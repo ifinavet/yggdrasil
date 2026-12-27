@@ -11,10 +11,11 @@ import { ConvexError, type Infer, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { dropUnclaimed, linkBilling } from "../companies/billingAddresses";
-import { companyByOrgNumber, requireLogo } from "../companies/helper";
+import { companyByOrgNumber } from "../companies/helper";
 import { deleteUnreferencedLogo } from "../companies/logos";
 import { requireCompanyProfile } from "../companies/newCompany";
 import { billingFields } from "../companies/schema";
+import { openUpdateRequest, requestedChanges } from "../companies/updateRequests";
 import {
 	internalMutation,
 	internalQuery,
@@ -29,7 +30,7 @@ import { hashLinkToken } from "../lib/tokens";
 import { parseOrThrow } from "../lib/validators";
 import { orderRateLimiter } from "./rateLimits";
 import { sanitizeRichText } from "./sanitize";
-import { type CompanyChangesDoc, orderContact, orderItemFields } from "./schema";
+import { orderContact, orderItemFields } from "./schema";
 import { loadOrderSettings } from "./settings";
 
 export const FEEDBACK_MAX_LENGTH = 1000;
@@ -100,25 +101,10 @@ async function addConfirmation(ctx: MutationCtx, orderId: Id<"jobListingOrders">
 	});
 }
 
-async function companyChangesFor(
-	ctx: MutationCtx,
-	parsed: JobListingOrderForm,
-): Promise<CompanyChangesDoc | undefined> {
-	const requested = parsed.companyChanges;
-	const changes: CompanyChangesDoc = {
-		displayName: requested?.displayName,
-		description:
-			requested?.description === undefined ? undefined : sanitizeRichText(requested.description),
-		logo: requested?.logo === undefined ? undefined : await requireLogo(ctx, requested.logo),
-	};
-	const hasChanges = Object.values(changes).some((value) => value !== undefined);
-	return hasChanges ? changes : undefined;
-}
-
 type OrderCompany = {
 	companyId?: Id<"companies">;
 	newCompany?: Doc<"jobListingOrders">["newCompany"];
-	companyChanges?: CompanyChangesDoc;
+	companyChanges?: Doc<"jobListingOrders">["companyChanges"];
 	companyName: string;
 };
 
@@ -133,7 +119,7 @@ async function resolveOrderCompany(
 		if (!company) throw new ConvexError("Fant ikke bedriften. Last inn siden på nytt.");
 		return {
 			companyId: company._id,
-			companyChanges: await companyChangesFor(ctx, parsed),
+			companyChanges: await requestedChanges(ctx, parsed.companyChanges),
 			companyName: company.name,
 		};
 	}
@@ -348,7 +334,7 @@ export const confirm = mutation({
 			await ctx.db.patch(confirmation._id, { usedAt: now });
 			await ctx.db.patch(order._id, { status: "confirmed", confirmedAt: now });
 			if (order.companyId && order.companyChanges) {
-				await openUpdateRequest(ctx, order._id, order.companyId, order.companyChanges);
+				await openUpdateRequest(ctx, { orderId: order._id }, order.companyId, order.companyChanges);
 			}
 			await ctx.scheduler.runAfter(0, internal.jobListingOrders.emails.sendReceipt, {
 				orderId: order._id,
@@ -373,28 +359,6 @@ export const confirm = mutation({
 		return { state: "confirmed" as const, receipt: await receiptFor(ctx, order) };
 	},
 });
-
-async function openUpdateRequest(
-	ctx: MutationCtx,
-	orderId: Id<"jobListingOrders">,
-	companyId: Id<"companies">,
-	changes: CompanyChangesDoc,
-) {
-	const company = await ctx.db.get(companyId);
-	if (!company) return;
-	const logo = await ctx.db.get(company.logo);
-	await ctx.db.insert("companyUpdateRequests", {
-		companyId,
-		orderId,
-		changes,
-		previous: {
-			displayName: changes.displayName === undefined ? undefined : company.name,
-			description: changes.description === undefined ? undefined : company.description,
-			logo: changes.logo === undefined ? undefined : logo?.image,
-		},
-		status: "pending",
-	});
-}
 
 export const saveFeedback = mutation({
 	args: { token: v.string(), feedback: v.string() },

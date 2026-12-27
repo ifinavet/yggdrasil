@@ -15,7 +15,7 @@ import { findApplicationForEvent } from "../semesterPlanning/planEvents/helper";
 import { linkApplications } from "./applications";
 import { billingAddressesOf } from "./billingAddresses";
 import { contactsOf } from "./contacts";
-import { requireLogo } from "./helper";
+import { companyByOrgNumber, requireLogo } from "./helper";
 import { confirmSponsorPeriod, endSponsorPeriod, startSponsorPeriod } from "./sponsorship";
 
 export const generateUploadUrl = mutation({
@@ -54,6 +54,12 @@ export const create = mutation({
 	},
 	handler: async (ctx, { orgNumber, name, description, logo }) => {
 		await requireRole(ctx, adminRoles);
+		const registered = await companyByOrgNumber(ctx, orgNumber);
+		if (registered) {
+			throw new ConvexError(
+				`${registered.name} er allerede registrert med samme organisasjonsnummer.`,
+			);
+		}
 
 		const companyId = await ctx.db.insert("companies", {
 			orgNumber,

@@ -5,7 +5,9 @@ import {
 	insertApplication,
 	insertSemester,
 	insertUser,
+	refusalMessageFrom,
 	setup,
+	uploadLogo,
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
@@ -26,7 +28,7 @@ async function applicationSetup(orgNumber?: number) {
 	const profile = async () =>
 		(await admin.query(api.semesterPlanning.applications.queries.get, { applicationId })).companyId;
 	const fields = { name: "Bekk", description: "", logo };
-	return { t, companyId, admin, fields, linkedCompany, profile };
+	return { t, companyId, applicationId, admin, fields, linkedCompany, profile };
 }
 
 describe("company links", () => {
@@ -41,6 +43,32 @@ describe("company links", () => {
 		expect(linked).not.toBe(companyId);
 		const company = await t.run((ctx) => ctx.db.get(linked as Id<"companies">));
 		expect(company?.orgNumber).toBe(ORG_NUMBER);
+	});
+
+	it("drops the profile and logo from the application when the company is created", async () => {
+		const { t, admin, applicationId, fields } = await applicationSetup();
+		const logo = await uploadLogo(t);
+		await t.run((ctx) =>
+			ctx.db.patch(applicationId, {
+				newCompany: { displayName: "Bekk", description: "", logo },
+			}),
+		);
+
+		await admin.mutation(api.companies.mutations.create, { ...fields, orgNumber: ORG_NUMBER });
+
+		const [application, file] = await t.run((ctx) =>
+			Promise.all([ctx.db.get(applicationId), ctx.db.system.get("_storage", logo)]),
+		);
+		expect([application?.newCompany, file]).toEqual([undefined, null]);
+	});
+
+	it("refuses a second company with the same organisation number", async () => {
+		const { t, admin, fields } = await applicationSetup(ORG_NUMBER);
+		const refusal = await refusalMessageFrom(
+			admin.mutation(api.companies.mutations.create, { ...fields, orgNumber: ORG_NUMBER }),
+		);
+		expect(refusal).toBe("Testbedrift er allerede registrert med samme organisasjonsnummer.");
+		expect(await t.run((ctx) => ctx.db.query("companies").collect())).toHaveLength(1);
 	});
 
 	it("links when a company gets the right organisation number", async () => {

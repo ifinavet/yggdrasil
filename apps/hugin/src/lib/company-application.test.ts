@@ -1,9 +1,9 @@
+import { applicationFormSchema } from "@workspace/shared/semester/application";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	type ApplicationDraft,
 	answeredCount,
 	applicationDraftSchema,
-	applicationSubmissionSchema,
 	draftErrors,
 	draftSemesterId,
 	emptyDraft,
@@ -20,6 +20,7 @@ import {
 	productDescription,
 } from "./company-application-format";
 import { loadDraft, saveDraft, storedDraftSemesterId } from "./company-application-storage";
+import type { CompanyReview } from "./company-changes";
 
 function completeDraft(overrides: Partial<ApplicationDraft> = {}): ApplicationDraft {
 	return {
@@ -47,6 +48,16 @@ function completeDraft(overrides: Partial<ApplicationDraft> = {}): ApplicationDr
 	};
 }
 
+const onFile = { displayName: "Fjordkode", description: "<p>Betaling</p>" };
+const companyOnFile = { name: onFile.displayName, description: onFile.description };
+
+function registeredDraft(review: Partial<CompanyReview>): ApplicationDraft {
+	return completeDraft({
+		company: { orgNumber: "924773189", name: "Fjordkode", companyId: "company-1" },
+		...review,
+	});
+}
+
 describe("company application draft", () => {
 	it("reports every required question as unanswered on an empty draft", () => {
 		const errors = draftErrors(emptyDraft());
@@ -58,7 +69,7 @@ describe("company application draft", () => {
 
 	it("accepts a complete draft and trims optional text to what the backend takes", () => {
 		expect(draftErrors(completeDraft())).toEqual({});
-		const form = applicationSubmissionSchema.parse(completeDraft());
+		const form = applicationFormSchema.parse(toSubmission(completeDraft()));
 		expect(form.orgNumber).toBe("924773189");
 		expect(form.minStudents).toBe(25);
 		expect(form.billing).toEqual({
@@ -94,7 +105,37 @@ describe("company application draft", () => {
 			newCompany: emptyDraft().newCompany,
 		});
 		expect(draftErrors(draft)).toEqual({});
-		expect(applicationSubmissionSchema.parse(draft).newCompany).toBeUndefined();
+		expect(applicationFormSchema.parse(toSubmission(draft)).newCompany).toBeUndefined();
+	});
+
+	it.each([
+		["no answer", { companyCorrect: "" }, { companyCorrect: "Svar ja eller nei." }],
+		[
+			"a no without changes",
+			{ companyCorrect: "no", companyChanges: { ...onFile, logo: "" } },
+			{ companyChanges: "Endre minst ett felt, eller svar ja." },
+		],
+		["a yes", { companyCorrect: "yes" }, {}],
+	] as const)("checks a registered company with %s", (_case, review, expected) => {
+		const draft = registeredDraft(review);
+		const errors = draftErrors(draft, undefined, companyOnFile);
+		expect(errors).toEqual(expected);
+		expect(answeredCount(errors)).toBe(
+			REQUIRED_QUESTIONS.length - (Object.keys(expected).length > 0 ? 1 : 0),
+		);
+	});
+
+	it("sends only the fields a registered company changed", () => {
+		const draft = registeredDraft({
+			companyCorrect: "no",
+			companyChanges: { ...onFile, displayName: "Fjordkode Norge", logo: "" },
+		});
+		expect(toSubmission(draft, companyOnFile).companyChanges).toEqual({
+			displayName: "Fjordkode Norge",
+		});
+		expect(
+			toSubmission({ ...draft, companyCorrect: "yes" }, companyOnFile).companyChanges,
+		).toBeUndefined();
 	});
 
 	it("reads a stored draft saved before the company profile existed", () => {
@@ -173,7 +214,7 @@ describe("company application billing", () => {
 	it("sends the chosen address instead of the typed one", () => {
 		const draft = completeDraft({ billing: { ...billing, addressId: "saved" } });
 		expect(draftErrors(draft)).toEqual({});
-		expect(applicationSubmissionSchema.parse(draft).billing).toEqual({
+		expect(applicationFormSchema.parse(toSubmission(draft)).billing).toEqual({
 			addressId: "saved",
 			reference: "PO-2027-014",
 			ehfInvoice: false,

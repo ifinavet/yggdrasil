@@ -19,6 +19,8 @@ export const companyProfile = v.object({
 	logo: v.id("_storage"),
 });
 
+export const companyChanges = companyProfile.partial();
+
 export const newCompany = companyProfile.extend({
 	orgNumber: v.string(),
 	registryName: v.string(),

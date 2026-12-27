@@ -105,12 +105,13 @@ export function CompanyPicker({
 				{registryMode ? (
 					<RegistrySearch
 						onBack={() => setRegistryMode(false)}
-						onSelect={(hit) => {
-							const company = companies.find(
-								({ orgNumber }) => String(orgNumber) === hit.orgNumber,
-							);
-							choose(company ? { kind: "existing", company } : { kind: "registry", hit });
-						}}
+						onSelect={(hit) =>
+							choose(
+								hit.company
+									? { kind: "existing", company: hit.company }
+									: { kind: "registry", hit },
+							)
+						}
 					/>
 				) : (
 					<Command>

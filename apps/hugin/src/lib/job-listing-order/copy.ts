@@ -33,8 +33,8 @@ export const companyCopy = {
 	changesLegend: "Endringsforslag",
 	changesHint: "Endringene sendes til Navet for godkjenning.",
 	saveChanges: "Lagre endringsforslag",
-	changesSaved: "Endringsforslaget er lagt ved bestillingen.",
-	changesSavedHint: "Navet godkjenner det før det vises. Fortsett med bestillingen under.",
+	changesSaved: "Endringsforslaget er lagt ved.",
+	changesSavedHint: "Navet godkjenner det før det vises. Fortsett med skjemaet under.",
 	editChanges: "Rediger",
 } as const;
 

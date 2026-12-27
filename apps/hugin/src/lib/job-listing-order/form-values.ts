@@ -1,5 +1,6 @@
 import { MAX_LISTINGS_PER_ORDER } from "@workspace/shared/job-listing-orders";
 import { z } from "zod";
+import { emptyCompanyReview } from "@/lib/company-changes";
 
 const listingValuesSchema = z.object({
 	title: z.string(),
@@ -62,8 +63,7 @@ export const emptyCompany: CompanyValues = {
 export function emptyOrderForm(): OrderFormValues {
 	return {
 		company: emptyCompany,
-		companyCorrect: "",
-		companyChanges: { displayName: "", description: "", logo: "" },
+		...emptyCompanyReview,
 		startup: false,
 		listings: [emptyListing()],
 		contact: { name: "", email: "", phone: "" },

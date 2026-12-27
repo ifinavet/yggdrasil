@@ -9,9 +9,14 @@ import {
 	type PickedCompany,
 } from "@/components/company-picker/company-picker";
 import { fieldErrorText } from "@/components/input-cards/question-block";
+import {
+	type CompanyCard,
+	CompanyConfirmCard,
+} from "@/components/job-listing-order/company-confirm-card";
 import { NewCompanyFields } from "@/components/job-listing-order/new-company-fields";
 import { type ChosenCompany, emptyNewCompany } from "@/lib/company-application";
 import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-questions";
+import { emptyCompanyReview } from "@/lib/company-changes";
 import {
 	ApplicationQuestion,
 	answerAria,
@@ -32,7 +37,10 @@ function chosenFrom(picked: PickedCompany): ChosenCompany {
 	return { orgNumber, name, organizationForm, ...(city ? { city } : {}) };
 }
 
-export function CompanyQuestions({ form }: Readonly<{ form: ApplicationFormApi }>) {
+export function CompanyQuestions({
+	form,
+	card,
+}: Readonly<{ form: ApplicationFormApi; card: CompanyCard | null | undefined }>) {
 	const all = useQuery(api.companies.queries.pickerOptions);
 	const companies = useMemo(
 		() => all?.filter((company) => isValidOrgNumber(String(company.orgNumber))) ?? NO_COMPANIES,
@@ -70,6 +78,8 @@ export function CompanyQuestions({ form }: Readonly<{ form: ApplicationFormApi }
 										...emptyNewCompany,
 										displayName: chosen.companyId ? "" : chosen.name,
 									});
+									form.setFieldValue("companyCorrect", emptyCompanyReview.companyCorrect);
+									form.setFieldValue("companyChanges", emptyCompanyReview.companyChanges);
 									form.setFieldValue("billing.addressId", "");
 								}}
 							/>
@@ -77,6 +87,33 @@ export function CompanyQuestions({ form }: Readonly<{ form: ApplicationFormApi }
 								<p className="m-0 mt-2 text-[13px] text-muted-foreground tabular-nums">
 									{hitMeta(company)}
 								</p>
+							)}
+							{company?.companyId && card && (
+								<div className="mt-3">
+									<form.Field name="companyCorrect">
+										{(answer) => (
+											<form.Field name="companyChanges">
+												{(changes) => (
+													<CompanyConfirmCard
+														key={card._id}
+														id="company"
+														card={card}
+														answer={answer}
+														changes={changes}
+														renderField={(name, render) => (
+															<form.Field name={`companyChanges.${name}`}>{render}</form.Field>
+														)}
+														onSaved={() =>
+															document
+																.querySelector('[data-question="contact"]')
+																?.scrollIntoView({ behavior: "smooth", block: "nearest" })
+														}
+													/>
+												)}
+											</form.Field>
+										)}
+									</form.Field>
+								</div>
 							)}
 							{company && !company.companyId && (
 								<div className="mt-3">

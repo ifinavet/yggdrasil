@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { internalRoles, requireRole } from "../../auth/accessRights";
 import { resolveBilling } from "../../companies/billingAddresses";
+import { updateRequestView, viewUpdateRequest } from "../../companies/updateRequests";
 import { query } from "../../functions";
 import schema from "../../schema";
 import { requireSemesterPlanner } from "../access";
@@ -99,6 +100,7 @@ export const get = query({
 		activity: v.array(schema.doc("companyApplicationActivity")),
 		companyId: v.union(v.id("companies"), v.null()),
 		companyName: v.union(v.string(), v.null()),
+		companyUpdate: v.union(v.null(), updateRequestView),
 		billing: v.object({
 			address: v.optional(v.string()),
 			email: v.optional(v.string()),
@@ -119,6 +121,10 @@ export const get = query({
 			.withIndex("by_applicationId", (q) => q.eq("applicationId", applicationId))
 			.collect();
 		const company = await findCompanyProfile(ctx, application);
+		const updateRequest = await ctx.db
+			.query("companyUpdateRequests")
+			.withIndex("by_applicationId", (q) => q.eq("applicationId", applicationId))
+			.first();
 		const {
 			responsibleUserId: _responsible,
 			orgResponsibleUserId: _org,
@@ -141,6 +147,7 @@ export const get = query({
 			activity,
 			companyId: company?._id ?? null,
 			companyName: company?.name ?? null,
+			companyUpdate: await viewUpdateRequest(ctx, updateRequest),
 			billing: await resolveBilling(ctx, application.billing),
 			logoUrl: await applicationLogoUrl(ctx, application, company),
 		};

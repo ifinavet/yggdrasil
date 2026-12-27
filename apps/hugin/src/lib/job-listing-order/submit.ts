@@ -1,52 +1,17 @@
 import type { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import {
-	companyChangesSchema,
 	type JobListingOrderSettings,
 	jobListingOrderSchema,
-	richTextIsEmpty,
 } from "@workspace/shared/job-listing-orders";
 import type { FunctionArgs } from "convex/server";
+import { type CompanyOnFile, changesToSend } from "@/lib/company-changes";
 import { companyCopy } from "./copy";
 import type { OrderFormValues } from "./form-values";
 
 export type OrderFormArgs = FunctionArgs<typeof api.jobListingOrders.submit.submit>["form"];
 
-export type CompanyOnFile = Readonly<{ name: string; description: string }>;
-
 export type OrderContext = Readonly<{ productId: string; companyOnFile: CompanyOnFile | null }>;
-
-function withoutEmpty<T extends Record<string, string | undefined>>(record: T): Partial<T> {
-	return Object.fromEntries(
-		Object.entries(record).filter(([, value]) => value !== undefined && value !== ""),
-	) as Partial<T>;
-}
-
-function companyChanges(values: OrderFormValues, companyOnFile: CompanyOnFile | null) {
-	if (values.company.kind !== "existing" || values.companyCorrect !== "no") return undefined;
-	const displayName = values.companyChanges.displayName.trim();
-	const { description, logo } = values.companyChanges;
-	return withoutEmpty({
-		displayName: displayName === companyOnFile?.name ? undefined : displayName,
-		description:
-			richTextIsEmpty(description) || description === companyOnFile?.description
-				? undefined
-				: description,
-		logo,
-	});
-}
-
-export function companyChangeErrors(
-	values: OrderFormValues,
-	companyOnFile: CompanyOnFile | null,
-): Record<string, string> {
-	const result = companyChangesSchema.safeParse(companyChanges(values, companyOnFile) ?? {});
-	const errors: Record<string, string> = {};
-	for (const issue of result.success ? [] : result.error.issues) {
-		errors[fieldPath(["companyChanges", ...issue.path])] ??= issue.message;
-	}
-	return errors;
-}
 
 function orderCompany({ company }: OrderFormValues): OrderFormArgs["company"] {
 	if (company.kind === "existing") return { kind: "existing", companyId: company.companyId };
@@ -68,7 +33,8 @@ function orderBilling({
 }
 
 export function toOrderForm(values: OrderFormValues, context: OrderContext): OrderFormArgs {
-	const changes = companyChanges(values, context.companyOnFile);
+	const changes =
+		values.company.kind === "existing" ? changesToSend(values, context.companyOnFile) : undefined;
 	const note = values.note.trim();
 	const { name, email, phone } = values.contact;
 	return {
