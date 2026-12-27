@@ -40,6 +40,7 @@ export default function EditJobListingForm({
 			type: values.type,
 			company: values.company.id as Id<"companies">,
 			contacts: values.contacts.map((contact) => ({
+				contactId: contact.id,
 				name: contact.name,
 				email: contact.email ?? undefined,
 				phone: contact.phone ?? undefined,

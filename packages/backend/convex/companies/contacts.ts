@@ -8,6 +8,12 @@ import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
 
 type Contact = { name: string; email?: string; phone?: string };
 
+function cleanContact({ name, ...input }: Contact): Contact {
+	const email = input.email?.trim().toLowerCase();
+	const phone = input.phone?.trim();
+	return { name: name.trim(), ...(email ? { email } : {}), ...(phone ? { phone } : {}) };
+}
+
 export function contactsOf(ctx: QueryCtx, companyId: Id<"companies">) {
 	return ctx.db
 		.query("companyContacts")
@@ -26,16 +32,24 @@ export async function upsertContact(
 	ctx: MutationCtx,
 	companyId: Id<"companies">,
 	input: Contact,
-): Promise<void> {
-	const name = input.name.trim();
-	const email = input.email?.trim().toLowerCase();
-	const phone = input.phone?.trim();
-	if (!name || !(email || phone)) return;
+): Promise<Id<"companyContacts"> | null> {
+	const contact = cleanContact(input);
+	if (!contact.name || !(contact.email || contact.phone)) return null;
 
-	const contact = { name, ...(email ? { email } : {}), ...(phone ? { phone } : {}) };
 	const known = findKnown(await contactsOf(ctx, companyId), contact);
-	if (known) await ctx.db.patch(known._id, contact);
-	else await ctx.db.insert("companyContacts", { companyId, ...contact });
+	if (!known) return await ctx.db.insert("companyContacts", { companyId, ...contact });
+	await ctx.db.patch(known._id, contact);
+	return known._id;
+}
+
+export async function findOrInsertContact(
+	ctx: MutationCtx,
+	companyId: Id<"companies">,
+	input: Contact,
+): Promise<Id<"companyContacts">> {
+	const contact = cleanContact(input);
+	const known = findKnown(await contactsOf(ctx, companyId), contact);
+	return known?._id ?? (await ctx.db.insert("companyContacts", { companyId, ...contact }));
 }
 
 export const list = query({

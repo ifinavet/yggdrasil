@@ -16,6 +16,7 @@ export const jobListingsSchema = {
 		publishedAt: v.optional(v.number()),
 		orderId: v.optional(v.id("jobListingOrders")),
 		orderTotalOre: v.optional(v.number()),
+		contactIds: v.optional(v.array(v.id("companyContacts"))),
 		...soldProductFields,
 		...softDeleteFields,
 	})

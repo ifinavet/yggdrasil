@@ -6,16 +6,10 @@ import {
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import { internalRoles, requireRole } from "../auth/accessRights";
-import { upsertContact } from "../companies/contacts";
-import { purge } from "../deletions/database";
 import { softDelete } from "../deletions/softDelete";
 import { mutation } from "../functions";
 import { jobListingProductFields } from "../products/sales";
-
-type Contact = Pick<Doc<"jobListingContacts">, "name" | "email" | "phone">;
-
-const sameContact = (a: Contact, b: Contact) =>
-	a.name === b.name && (a.email ?? "") === (b.email ?? "") && (a.phone ?? "") === (b.phone ?? "");
+import { linkContacts, listingContact } from "./contacts";
 
 function resolvePublishedAt(
 	existing: Doc<"jobListings"> | null,
@@ -42,20 +36,14 @@ export const create = mutation({
 		published: v.boolean(),
 		company: v.id("companies"),
 		deadline: v.number(),
-		contacts: v.array(
-			v.object({
-				name: v.string(),
-				email: v.optional(v.string()),
-				phone: v.optional(v.string()),
-			}),
-		),
+		contacts: v.array(listingContact),
 	},
 	handler: async (ctx, args) => {
 		await requireRole(ctx, internalRoles);
 
 		const publishedAt = resolvePublishedAt(null, args.published, args.deadline);
 
-		const listing = await ctx.db.insert("jobListings", {
+		return await ctx.db.insert("jobListings", {
 			title: args.title,
 			type: args.type,
 			teaser: args.teaser,
@@ -65,18 +53,9 @@ export const create = mutation({
 			company: args.company,
 			deadline: args.deadline,
 			publishedAt,
+			contactIds: await linkContacts(ctx, args.company, args.contacts),
 			...(await jobListingProductFields(ctx)),
 		});
-
-		for (const contact of args.contacts) {
-			await ctx.db.insert("jobListingContacts", {
-				...contact,
-				listingId: listing,
-			});
-			await upsertContact(ctx, args.company, contact);
-		}
-
-		return listing;
 	},
 });
 
@@ -91,13 +70,7 @@ export const update = mutation({
 		published: v.boolean(),
 		company: v.id("companies"),
 		deadline: v.number(),
-		contacts: v.array(
-			v.object({
-				name: v.string(),
-				email: v.optional(v.string()),
-				phone: v.optional(v.string()),
-			}),
-		),
+		contacts: v.array(listingContact),
 	},
 	handler: async (ctx, args) => {
 		await requireRole(ctx, internalRoles);
@@ -109,7 +82,7 @@ export const update = mutation({
 
 		const publishedAt = resolvePublishedAt(existing, args.published, args.deadline);
 
-		const listing = await ctx.db.patch(args.id, {
+		return await ctx.db.patch(args.id, {
 			title: args.title,
 			type: args.type,
 			teaser: args.teaser,
@@ -119,28 +92,8 @@ export const update = mutation({
 			company: args.company,
 			deadline: args.deadline,
 			publishedAt,
+			contactIds: await linkContacts(ctx, args.company, args.contacts),
 		});
-
-		const contacts = await ctx.db
-			.query("jobListingContacts")
-			.withIndex("by_listingId", (q) => q.eq("listingId", args.id))
-			.collect();
-
-		for (const contact of contacts) {
-			await purge(ctx, contact._id);
-		}
-
-		for (const contact of args.contacts) {
-			await ctx.db.insert("jobListingContacts", {
-				...contact,
-				listingId: args.id,
-			});
-			if (!contacts.some((known) => sameContact(known, contact))) {
-				await upsertContact(ctx, args.company, contact);
-			}
-		}
-
-		return listing;
 	},
 });
 
@@ -173,15 +126,10 @@ export const remove = mutation({
 		const listing = await ctx.db.get(id);
 		if (!listing) throw new ConvexError("Stillingsannonsen ble ikke funnet.");
 
-		const contacts = await ctx.db
-			.query("jobListingContacts")
-			.withIndex("by_listingId", (q) => q.eq("listingId", id))
-			.collect();
-
 		return await softDelete(ctx, {
 			kind: "jobListing",
 			actor: user._id,
-			rows: { jobListings: [listing], jobListingContacts: contacts },
+			rows: { jobListings: [listing] },
 		});
 	},
 });
