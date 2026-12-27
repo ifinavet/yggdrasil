@@ -31,7 +31,7 @@ export const MIN_FORECAST_EVENTS = 3;
 // Three events leave room below the 32,000-document transaction ceiling.
 export const STATS_SWEEP_BATCH = 3;
 export const STATS_REPAIR_BATCH = STATS_SWEEP_BATCH;
-export const STATS_REPAIR_PAST_MS = DAY_MS;
+export { DAY_MS as STATS_REPAIR_PAST_MS } from "@workspace/shared/time";
 export const STATS_REPAIR_AHEAD_MS = 14 * DAY_MS;
 
 export async function registrationLogSince(ctx: QueryCtx, eventId: Id<"events">, since: number) {

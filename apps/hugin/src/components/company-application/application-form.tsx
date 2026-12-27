@@ -43,11 +43,11 @@ export type SentApplication = { email: string; submissionId: string };
 
 export function ApplicationForm({
 	semester,
-	semesterPicker,
+	renderSemesterPicker,
 	onSubmitted,
 }: Readonly<{
 	semester: OpenSemester;
-	semesterPicker?: (saveDraftNow: () => void) => ReactNode;
+	renderSemesterPicker?: (saveDraftNow: () => void) => ReactNode;
 	onSubmitted: (sent: SentApplication) => void;
 }>) {
 	const submit = useAction(api.semesterPlanning.applications.submit.submit);
@@ -154,7 +154,7 @@ export function ApplicationForm({
 	return (
 		<>
 			<div className="pt-1.5">
-				{semesterPicker?.(saveDraftNow) ?? (
+				{renderSemesterPicker?.(saveDraftNow) ?? (
 					<p className="m-0 text-[13.5px] font-semibold text-muted-foreground">{semesterLabel}</p>
 				)}
 				<h1 className="m-0 mt-0.5 text-[21px] leading-[1.22] font-bold tracking-[-0.015em] text-primary dark:text-primary-foreground">

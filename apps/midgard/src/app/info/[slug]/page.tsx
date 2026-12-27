@@ -12,7 +12,7 @@ type Props = Readonly<{
 	params: Promise<{ slug: string }>;
 }>;
 
-async function loadPage(identifier: string) {
+function loadPage(identifier: string) {
 	return fetchQuery(api.pages.queries.getByIdentifier, { identifier }).catch(notFoundOnConvexError);
 }
 

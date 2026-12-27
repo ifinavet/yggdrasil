@@ -12,9 +12,9 @@ function htmlToPlainText(html: string): string {
 function escapeICSText(text: string): string {
 	return text
 		.replaceAll("\\", "\\\\")
-		.replaceAll(/\r\n|\n|\r/g, "\\n")
-		.replaceAll(",", "\\,")
-		.replaceAll(";", "\\;");
+		.replaceAll(/\r\n|\n|\r/g, String.raw`\n`)
+		.replaceAll(",", String.raw`\,`)
+		.replaceAll(";", String.raw`\;`);
 }
 
 export default function createCalendarEventIcs(
@@ -56,6 +56,6 @@ END:VCALENDAR`;
 	link.download = filename;
 	document.body.appendChild(link);
 	link.click();
-	document.body.removeChild(link);
+	link.remove();
 	URL.revokeObjectURL(url);
 }

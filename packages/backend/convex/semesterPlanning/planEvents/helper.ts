@@ -55,7 +55,7 @@ export function eventDate(event: Pick<Doc<"events">, "eventStart">): string {
 	return osloToday(event.eventStart);
 }
 
-export async function listPlanEvents(
+export function listPlanEvents(
 	ctx: QueryCtx | MutationCtx,
 	semesterId: Id<"semesters">,
 ): Promise<Doc<"semesterPlanEvents">[]> {
@@ -65,7 +65,7 @@ export async function listPlanEvents(
 		.collect();
 }
 
-export async function findPlanEvent(
+export function findPlanEvent(
 	ctx: QueryCtx | MutationCtx,
 	eventId: Id<"events">,
 ): Promise<Doc<"semesterPlanEvents"> | null> {
@@ -75,7 +75,7 @@ export async function findPlanEvent(
 		.first();
 }
 
-export async function findApplicationForEvent(
+export function findApplicationForEvent(
 	ctx: QueryCtx | MutationCtx,
 	eventId: Id<"events">,
 ): Promise<Doc<"companyApplications"> | null> {

@@ -8,7 +8,7 @@ import workflowTest from "@convex-dev/workflow/test";
 import workpoolTest from "@convex-dev/workpool/test";
 import { UNDO_WINDOW_MS } from "@workspace/shared/constants";
 import type { FoodItem } from "@workspace/shared/events/food";
-import { DAY_MS, HOUR_MS } from "@workspace/shared/time";
+import { DAY_MS } from "@workspace/shared/time";
 import type { WithoutSystemFields } from "convex/server";
 import { ConvexError } from "convex/values";
 import { convexTest } from "convex-test";
@@ -29,8 +29,7 @@ const convexModules = {
 	"../convex/emails.ts": () => import("./deliveredNothingEmails"),
 };
 
-export const HOUR_IN_MS = HOUR_MS;
-export const DAY_IN_MS = DAY_MS;
+export { DAY_MS as DAY_IN_MS, HOUR_MS as HOUR_IN_MS } from "@workspace/shared/time";
 
 export type TestBackend = ReturnType<typeof convexTest<(typeof schema)["tables"]>>;
 
@@ -164,7 +163,7 @@ export async function insertEvent(
 	companyId: Id<"companies">,
 	overrides: EventOverrides = {},
 ): Promise<Id<"events">> {
-	const eventStart = overrides.eventStart ?? Date.now() + 2 * DAY_IN_MS;
+	const eventStart = overrides.eventStart ?? Date.now() + 2 * DAY_MS;
 	return await t.run(async (ctx) =>
 		ctx.db.insert("events", {
 			title: "Testarrangement",
@@ -172,7 +171,7 @@ export async function insertEvent(
 			description: "",
 			eventStart,
 			semesterId: await semesterForEvent(ctx, eventStart),
-			registrationOpens: Date.now() - DAY_IN_MS,
+			registrationOpens: Date.now() - DAY_MS,
 			participationLimit: 10,
 			location: "Ole-Johan Dahls hus",
 			language: "norsk",
