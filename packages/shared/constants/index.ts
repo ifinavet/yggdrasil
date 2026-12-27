@@ -21,6 +21,7 @@ export {
 } from "./points";
 export { STUDY_PROGRAMS, type StudyProgram } from "./programs";
 export {
+	ATTENDANCE_STATUS_LABELS,
 	REGISTRATION_STATUS_LABELS,
 	REGISTRATION_STATUSES,
 	type RegistrationStatus,
