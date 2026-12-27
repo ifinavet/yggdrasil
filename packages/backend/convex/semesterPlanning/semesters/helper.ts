@@ -144,7 +144,13 @@ export async function semesterForEvent(
 	ctx: MutationCtx,
 	eventStart: number,
 ): Promise<Id<"semesters">> {
-	const ref = termOfDay(osloToday(eventStart));
+	return await findOrInsertSemester(ctx, termOfDay(osloToday(eventStart)));
+}
+
+export async function findOrInsertSemester(
+	ctx: MutationCtx,
+	ref: SemesterRef,
+): Promise<Id<"semesters">> {
 	const existing = await findSemester(ctx, ref.year, ref.term);
 	if (existing) return existing._id;
 	if (hasSemesterEnded(ref, Date.now())) {

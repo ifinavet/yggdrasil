@@ -1,4 +1,4 @@
-import { localWindow } from "@workspace/shared/time";
+import { localWindow, osloToday, termOfDay } from "@workspace/shared/time";
 import { afterEach, expect, it, vi } from "vitest";
 import {
 	applicationFields,
@@ -157,6 +157,7 @@ async function createPeriod(
 	otherInterviewer: Awaited<ReturnType<typeof fixture>>["otherInterviewer"],
 ) {
 	return await admin.mutation(api.admissions.mutations.createPeriod, {
+		semester: termOfDay(osloToday(Date.now())),
 		applicationStartAt: start,
 		applicationEndAt: start + DAY + 60 * 60 * 1000,
 		interviewStartAt: start + 2 * DAY,
