@@ -104,3 +104,16 @@ export const runAll = mutation({
 		return null;
 	},
 });
+
+export const moveAgain = mutation({
+	args: {},
+	returns: v.null(),
+	handler: async (ctx) => {
+		await requireRole(ctx, superAdminRoles);
+		const { billingBackfill } = internal.companies;
+		for (const migration of [billingBackfill.moveOrders, billingBackfill.moveApplications]) {
+			await migrations.runOne(ctx, migration, { reset: true });
+		}
+		return null;
+	},
+});
