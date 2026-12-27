@@ -32,7 +32,7 @@ const interestColumns: ColumnDef<DataTableFeatures, Interest>[] = [
 	{
 		header: "E-post",
 		cell: ({ row: { original } }) => (
-			<a href={`mailto:${original.email}`} className="hover:underline">
+			<a href={`mailto:${original.email}`} className="break-all hover:underline">
 				{original.email}
 			</a>
 		),
@@ -51,7 +51,10 @@ export function InterestTable() {
 				columns={interestColumns}
 				data={interested}
 				emptyMessage={null}
-				styles={TABLE_STYLES}
+				styles={{
+					...TABLE_STYLES,
+					row: "hover:bg-muted/50 [&>td]:px-3 [&>td]:py-2.5 [&>td]:whitespace-normal",
+				}}
 			/>
 		</section>
 	);
