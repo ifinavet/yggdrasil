@@ -168,7 +168,7 @@ export default function AdmissionsDashboard() {
 				row.interview?.publishedAt !== undefined &&
 				row.interview.room !== room.trim(),
 		);
-		if (!recipients.length) return assign(ids, room, recipients);
+		if (!recipients.length) return await assign(ids, room, recipients);
 		setReview({
 			kind: "room",
 			room,

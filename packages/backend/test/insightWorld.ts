@@ -16,6 +16,12 @@ export const NOW = at("2026-10-20T10:00:00Z");
 
 type Attendance = NonNullable<Doc<"registrations">["attendanceStatus"]>;
 
+const CHANGED_STATUS = {
+	offered: "pending",
+	accepted: "registered",
+	expired: "waitlist",
+} as const;
+
 async function act(
 	t: TestBackend,
 	eventId: Id<"events">,
@@ -48,9 +54,7 @@ async function act(
 		if (change === "unregistered" || change === "cleared") {
 			await ctx.db.delete(row._id);
 		} else {
-			const status =
-				change === "offered" ? "pending" : change === "accepted" ? "registered" : "waitlist";
-			await ctx.db.patch(row._id, { status, registrationTime: when });
+			await ctx.db.patch(row._id, { status: CHANGED_STATUS[change], registrationTime: when });
 		}
 		await log(row.status);
 	});
