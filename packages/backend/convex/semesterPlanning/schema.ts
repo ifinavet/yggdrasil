@@ -9,7 +9,7 @@ import {
 import { SEMESTER_TERMS } from "@workspace/shared/time";
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
-import { billingFields } from "../companies/schema";
+import { billingFields, billingInput } from "../companies/schema";
 import { softDeleteFields } from "../deletions/fields";
 import { literalUnion } from "../lib/validators";
 import { studentDegree } from "../users/students/schema";
@@ -104,7 +104,7 @@ export const applicationForm = v.object({
 	wantsToUseEscape,
 	foodAndDrinks: v.boolean(),
 	foodPurchasedBy: foodPurchaser,
-	billing: billingFields,
+	billing: billingInput,
 	targetDegrees: v.array(studentDegree),
 	targetStudyPrograms: v.array(v.string()),
 	additionalInfo: v.optional(v.string()),

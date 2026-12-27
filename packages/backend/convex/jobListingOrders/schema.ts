@@ -1,6 +1,6 @@
 import { defineTable } from "convex/server";
 import { type Infer, v } from "convex/values";
-import { billingFields, companyBilling } from "../companies/schema";
+import { billingFields } from "../companies/schema";
 
 export const orderStatus = v.union(
 	v.literal("awaiting_email"),
@@ -27,7 +27,6 @@ export const companyChanges = v.object({
 	displayName: v.optional(v.string()),
 	description: v.optional(v.string()),
 	logo: v.optional(v.id("_storage")),
-	billing: v.optional(companyBilling),
 });
 
 export type CompanyChangesDoc = Infer<typeof companyChanges>;

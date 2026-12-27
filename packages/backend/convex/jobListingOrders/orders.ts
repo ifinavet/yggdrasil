@@ -12,7 +12,7 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { dropUnclaimed, linkBilling } from "../companies/billingAddresses";
 import { companyByOrgNumber, requireLogo } from "../companies/helper";
-import { billingFields } from "../companies/schema";
+import { billingInput } from "../companies/schema";
 import {
 	internalMutation,
 	internalQuery,
@@ -55,7 +55,7 @@ export const orderFormArgs = v.object({
 	startup: v.boolean(),
 	listings: v.array(v.object(orderItemFields)),
 	contact: orderContact,
-	billing: billingFields,
+	billing: billingInput,
 	ehfInvoice: v.optional(v.boolean()),
 	note: v.optional(v.string()),
 	confirmAmount: v.boolean(),

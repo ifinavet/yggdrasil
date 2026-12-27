@@ -6,10 +6,11 @@ import { purge, withDeleted } from "../deletions/database";
 import { deletionReceipt, softDelete } from "../deletions/softDelete";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
 import { parseOrThrow } from "../lib/validators";
-import type { billingFields } from "./schema";
+import type { billingFields, billingInput } from "./schema";
 
 type Address = Pick<Doc<"billingAddresses">, "address" | "email">;
 type Billing = Infer<typeof billingFields>;
+type BillingInput = Infer<typeof billingInput>;
 
 const addressRow = v.object({
 	_id: v.id("billingAddresses"),
@@ -50,26 +51,23 @@ export async function requireBillingAddress(
 	return saved._id;
 }
 
-export function typedAddress({
-	address,
-	details,
-	email = "",
-}: Omit<Billing, "addressId">): Address {
-	return { address: (address ?? details ?? "").trim(), email: email.trim() };
-}
-
 export async function linkBilling(
 	ctx: MutationCtx,
 	companyId: Id<"companies"> | undefined,
-	{ addressId, ...typed }: Omit<Billing, "addressId"> & { addressId?: string },
+	{
+		addressId,
+		address = "",
+		email = "",
+		reference,
+		ehfInvoice,
+	}: Omit<BillingInput, "addressId"> & { addressId?: string },
 	linked?: Id<"billingAddresses">,
 ): Promise<Billing> {
-	const { reference, ehfInvoice } = typed;
 	if (addressId && addressId === linked) return { addressId: linked, reference, ehfInvoice };
 	return {
 		addressId: addressId
 			? await requireBillingAddress(ctx, companyId, addressId)
-			: await ctx.db.insert("billingAddresses", typedAddress(typed)),
+			: await ctx.db.insert("billingAddresses", { address: address.trim(), email: email.trim() }),
 		reference,
 		ehfInvoice,
 	};
@@ -101,11 +99,13 @@ export const resolvedBilling = v.object({
 	reference: v.optional(v.string()),
 });
 
-export async function resolveBilling(ctx: QueryCtx, billing: Billing | undefined) {
-	const { addressId, address, details, email, reference } = billing ?? {};
+export async function resolveBilling(
+	ctx: QueryCtx,
+	{ addressId, address, email, reference }: BillingInput = {},
+) {
 	const saved = addressId ? await withDeleted(ctx).get(addressId) : null;
 	return {
-		address: saved?.address ?? address ?? details,
+		address: saved?.address ?? address,
 		email: saved?.email ?? email,
 		reference,
 	};

@@ -2,19 +2,15 @@ import { defineTable } from "convex/server";
 import { v } from "convex/values";
 import { softDeleteFields } from "../deletions/fields";
 
-export const companyBilling = v.object({
-	address: v.string(),
-	email: v.string(),
-	reference: v.string(),
-});
-
 export const billingFields = v.object({
 	addressId: v.optional(v.id("billingAddresses")),
-	address: v.optional(v.string()),
-	email: v.optional(v.string()),
-	details: v.optional(v.string()),
 	reference: v.optional(v.string()),
 	ehfInvoice: v.optional(v.boolean()),
+});
+
+export const billingInput = billingFields.extend({
+	address: v.optional(v.string()),
+	email: v.optional(v.string()),
 });
 
 export const companiesSchema = {
@@ -42,7 +38,6 @@ export const companiesSchema = {
 		excludedFromRevenue: v.optional(v.boolean()),
 		logo: v.id("companyLogos"),
 		registryName: v.optional(v.string()),
-		billing: v.optional(companyBilling),
 		...softDeleteFields,
 	})
 		.index("by_orgNumber", ["orgNumber"])

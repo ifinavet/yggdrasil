@@ -1,3 +1,4 @@
+import type { Infer } from "convex/values";
 import { describe, expect, it } from "vitest";
 import {
 	asUser,
@@ -10,9 +11,10 @@ import {
 	setup,
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
-import type { Doc, Id } from "../_generated/dataModel";
+import type { Id } from "../_generated/dataModel";
 import { resolveInvoice } from "../invoicing/details";
 import { invoiceFor } from "../invoicing/schedule";
+import type { billingInput } from "./schema";
 
 const { billingAddresses } = api.companies;
 const { applications } = api.semesterPlanning;
@@ -44,8 +46,8 @@ async function billingSetup() {
 			const { _id, _creationTime, ...fields } = company;
 			return await ctx.db.insert("companies", { ...fields, orgNumber: 987654321 });
 		});
-	type Billing = Doc<"companyApplications">["billing"];
-	const typed = async ({ address, email, ...rest }: Billing): Promise<Billing> => {
+	type Billing = Infer<typeof billingInput>;
+	const typed = async ({ address, email, ...rest }: Billing) => {
 		if (!address || !email) return rest;
 		const addressId = await t.run((ctx) => ctx.db.insert("billingAddresses", { address, email }));
 		return { ...rest, addressId };
