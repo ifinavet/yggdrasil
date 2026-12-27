@@ -34,14 +34,7 @@ export async function findOrInsertAddress(
 ): Promise<Id<"billingAddresses">> {
 	const key = addressKey({ address, email });
 	const known = (await billingAddressesOf(ctx, companyId)).find((row) => addressKey(row) === key);
-	return (
-		known?._id ??
-		(await ctx.db.insert("billingAddresses", {
-			companyId,
-			address: address.trim(),
-			email: email.trim(),
-		}))
-	);
+	return known?._id ?? (await ctx.db.insert("billingAddresses", { companyId, address, email }));
 }
 
 export async function requireBillingAddress(
@@ -57,23 +50,26 @@ export async function requireBillingAddress(
 	return saved._id;
 }
 
+export function typedAddress({
+	address,
+	details,
+	email = "",
+}: Omit<Billing, "addressId">): Address {
+	return { address: (address ?? details ?? "").trim(), email: email.trim() };
+}
+
 export async function linkBilling(
 	ctx: MutationCtx,
 	companyId: Id<"companies"> | undefined,
-	{
-		addressId,
-		address = "",
-		email = "",
-		reference,
-		ehfInvoice,
-	}: Omit<Billing, "addressId"> & { addressId?: string },
+	{ addressId, ...typed }: Omit<Billing, "addressId"> & { addressId?: string },
 	linked?: Id<"billingAddresses">,
 ): Promise<Billing> {
+	const { reference, ehfInvoice } = typed;
 	if (addressId && addressId === linked) return { addressId: linked, reference, ehfInvoice };
 	return {
 		addressId: addressId
 			? await requireBillingAddress(ctx, companyId, addressId)
-			: await ctx.db.insert("billingAddresses", { address: address.trim(), email }),
+			: await ctx.db.insert("billingAddresses", typedAddress(typed)),
 		reference,
 		ehfInvoice,
 	};

@@ -5,7 +5,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { DEGREE_TYPES, STUDY_PROGRAMS } from "@workspace/shared/constants";
 import { productOfRow } from "@workspace/shared/products";
-import { applicationFormSchema } from "@workspace/shared/semester/application";
+import { applicationEditSchema } from "@workspace/shared/semester/application";
 import {
 	APPLICATION_VENUES,
 	ESCAPE_ANSWERS,
@@ -69,9 +69,10 @@ function EditDialog({
 	const save = async () => {
 		setError(undefined);
 		const details = toDetails();
-		const checked = applicationFormSchema.safeParse({
+		const checked = applicationEditSchema.safeParse({
 			...application,
 			...details,
+			billing: details.billing,
 			productId: details.productId ?? productOfRow(products, application)?._id,
 			consent: true,
 		});
@@ -440,11 +441,12 @@ export function EditBilling({
 	const form = useForm({ defaultValues });
 	const toDetails = (): Details => {
 		const { email, address, reference, ehfInvoice } = form.state.values;
+		const { addressId } = application.billing;
 		const kept = email === defaultValues.email && address === defaultValues.address;
 		return {
 			billing: {
-				...(kept
-					? application.billing
+				...(kept && addressId
+					? { addressId }
 					: { email: email.trim() || undefined, address: address.trim() || undefined }),
 				reference: reference.trim() || undefined,
 				ehfInvoice,

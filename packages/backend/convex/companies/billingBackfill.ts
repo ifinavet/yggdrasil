@@ -6,7 +6,7 @@ import { hideDeletedFromWriter } from "../deletions/database";
 import { type MutationCtx, mutation } from "../functions";
 import type { CompanyChangesDoc } from "../jobListingOrders/schema";
 import { migrations } from "../migrations";
-import { findOrInsertAddress } from "./billingAddresses";
+import { findOrInsertAddress, typedAddress } from "./billingAddresses";
 import type { billingFields } from "./schema";
 
 const BATCH = 10;
@@ -15,14 +15,14 @@ async function moveBilling(
 	db: MutationCtx["db"],
 	ctx: Omit<MutationCtx, "db">,
 	companyId: Id<"companies"> | undefined,
-	{ address, details, email, ...rest }: Infer<typeof billingFields>,
+	{ addressId: linked, reference, ehfInvoice, ...text }: Infer<typeof billingFields>,
 ) {
-	const typed = { address: address ?? details ?? "", email: email ?? "" };
-	if (rest.addressId || !(typed.address || typed.email)) return;
+	const typed = typedAddress(text);
+	if (linked || !(typed.address || typed.email)) return;
 	const addressId = companyId
 		? await findOrInsertAddress({ ...ctx, db }, companyId, typed)
 		: await db.insert("billingAddresses", typed);
-	return { billing: { ...rest, addressId } };
+	return { billing: { addressId, reference, ehfInvoice } };
 }
 
 export const moveOrders = migrations.define({
@@ -49,6 +49,15 @@ export const moveApplications = migrations.define({
 	migrateOne: async (ctx, { eventId, billing }) => {
 		const event = eventId ? await ctx.db.get(eventId) : null;
 		return await moveBilling(hideDeletedFromWriter(ctx.db), ctx, event?.hostingCompany, billing);
+	},
+});
+
+export const movePending = migrations.define({
+	table: "pendingCompanyApplications",
+	migrateOne: (_ctx, { form }) => {
+		const { details, ...billing } = form.billing;
+		if (details === undefined) return;
+		return { form: { ...form, billing: { ...billing, address: billing.address ?? details } } };
 	},
 });
 
@@ -83,6 +92,7 @@ export const runAll = mutation({
 		await migrations.runSerially(ctx, [
 			billingBackfill.moveOrders,
 			billingBackfill.moveApplications,
+			billingBackfill.movePending,
 			billingBackfill.moveCompanies,
 			billingBackfill.dropRequests,
 		]);

@@ -1,5 +1,6 @@
 import {
 	type ApplicationForm,
+	applicationEditSchema,
 	MISSING_PRODUCT,
 	studentCapIssue,
 } from "@workspace/shared/semester/application";
@@ -11,6 +12,7 @@ import { upsertContact } from "../../companies/contacts";
 import { type DeletionReceipt, deletionReceipt, softDelete } from "../../deletions/softDelete";
 import { type MutationCtx, mutation } from "../../functions";
 import { invoiceFor } from "../../invoicing/schedule";
+import { parseOrThrow } from "../../lib/validators";
 import { eventProductFields } from "../../products/sales";
 import {
 	type InternalActor,
@@ -30,7 +32,6 @@ import { supersedePendingOffers } from "../offers/helper";
 import { isActiveApplicationStatus } from "../rules";
 import { applicationForm, rejectionReason } from "../schema";
 import { requireSemester } from "../semesters/helper";
-import { parseApplicationForm } from "./confirmation";
 import { findCompanyProfile, requireApplication } from "./helper";
 
 function refuseIfApplicationInactive(application: Doc<"companyApplications">): void {
@@ -294,20 +295,25 @@ export const updateDetails = mutation({
 
 		const product = await ctx.db.get(details.productId ?? application.productId);
 		if (product?.category !== "event") throw new ConvexError(MISSING_PRODUCT);
-		const { consent: _, ...form } = parseApplicationForm({
-			...application,
-			...details,
-			productId: product._id,
-			additionalInfo:
-				details.additionalInfo === null
-					? undefined
-					: (details.additionalInfo ?? application.additionalInfo),
-			consent: true,
-		});
+		const { consent: _, ...form } = parseOrThrow(
+			applicationEditSchema,
+			{
+				...application,
+				...details,
+				billing: details.billing,
+				productId: product._id,
+				additionalInfo:
+					details.additionalInfo === null
+						? undefined
+						: (details.additionalInfo ?? application.additionalInfo),
+				consent: true,
+			},
+			"Søknaden er ugyldig.",
+		);
 		const capIssue = studentCapIssue(product, form.maxStudents);
 		if (capIssue) throw new ConvexError(capIssue);
 		const event = application.eventId ? await ctx.db.get(application.eventId) : null;
-		const billing = details.billing
+		const billing = form.billing
 			? await editedBilling(ctx, application, form.billing, event?.hostingCompany)
 			: application.billing;
 		await ctx.db.patch(applicationId, {

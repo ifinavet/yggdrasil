@@ -32,56 +32,59 @@ export const applicationContactSchema = z.object({
 		.regex(/^\+?[\d ]{8,20}$/, "Skriv et gyldig telefonnummer."),
 });
 
-export const applicationFormSchema = z
-	.object({
-		orgNumber: orgNumber("Velg bedriften."),
-		contact: applicationContactSchema,
-		productId: z.string({ error: MISSING_PRODUCT }).min(1, MISSING_PRODUCT),
-		minStudents: students,
-		maxStudents: students,
-		description: text(2000, "Beskriv arrangementet med høyst 2000 tegn."),
-		availableDates: z
-			.array(z.string().refine(isIsoDate, "Ugyldig dato."), { error: "Velg minst én dato." })
-			.min(1, "Velg minst én dato.")
-			.max(60, "Velg høyst 60 datoer.")
-			.refine(
-				(dates) => new Set(dates).size === dates.length,
-				"Hver dato kan bare velges én gang.",
-			),
-		datePreferences: optionalText(500, "Datopreferanser kan ha høyst 500 tegn."),
-		venue: z.enum(APPLICATION_VENUES, { error: "Velg sted." }),
-		wantsToUseEscape: z.enum(ESCAPE_ANSWERS, {
-			error: "Svar på om dere vil bruke Escape.",
-		}),
-		foodAndDrinks: z.boolean({ error: "Svar på om studentene får mat og drikke." }),
-		foodPurchasedBy: z.enum(FOOD_PURCHASERS, {
-			error: "Velg hvem som kjøper inn mat og drikke.",
-		}),
-		billing: z
-			.object({
-				...billingAddressChoice,
-				reference: optionalText(100, "Referansen kan ha høyst 100 tegn."),
-				ehfInvoice: z.boolean().default(false),
-			})
-			.superRefine(requireBillingAddress),
-		targetDegrees: z
-			.array(z.enum(DEGREE_TYPES, { error: "Ugyldig grad." }))
-			.max(DEGREE_TYPES.length),
-		targetStudyPrograms: z
-			.array(z.enum(STUDY_PROGRAMS, { error: "Ugyldig studieprogram." }))
-			.max(STUDY_PROGRAMS.length),
-		additionalInfo: optionalText(2000, "«Noe dere vil legge til?» kan ha høyst 2000 tegn."),
-		consent: z.literal(true, { error: "Kryss av her, så vi kan ta vare på søknaden deres." }),
-	})
-	.superRefine((form, ctx) => {
-		if (form.minStudents > form.maxStudents) {
-			ctx.addIssue({
-				code: "custom",
-				path: ["minStudents"],
-				message: "Minste antall kan ikke være større enn høyeste antall.",
-			});
-		}
+const applicationFields = z.object({
+	orgNumber: orgNumber("Velg bedriften."),
+	contact: applicationContactSchema,
+	productId: z.string({ error: MISSING_PRODUCT }).min(1, MISSING_PRODUCT),
+	minStudents: students,
+	maxStudents: students,
+	description: text(2000, "Beskriv arrangementet med høyst 2000 tegn."),
+	availableDates: z
+		.array(z.string().refine(isIsoDate, "Ugyldig dato."), { error: "Velg minst én dato." })
+		.min(1, "Velg minst én dato.")
+		.max(60, "Velg høyst 60 datoer.")
+		.refine((dates) => new Set(dates).size === dates.length, "Hver dato kan bare velges én gang."),
+	datePreferences: optionalText(500, "Datopreferanser kan ha høyst 500 tegn."),
+	venue: z.enum(APPLICATION_VENUES, { error: "Velg sted." }),
+	wantsToUseEscape: z.enum(ESCAPE_ANSWERS, {
+		error: "Svar på om dere vil bruke Escape.",
+	}),
+	foodAndDrinks: z.boolean({ error: "Svar på om studentene får mat og drikke." }),
+	foodPurchasedBy: z.enum(FOOD_PURCHASERS, {
+		error: "Velg hvem som kjøper inn mat og drikke.",
+	}),
+	billing: z
+		.object({
+			...billingAddressChoice,
+			reference: optionalText(100, "Referansen kan ha høyst 100 tegn."),
+			ehfInvoice: z.boolean().default(false),
+		})
+		.superRefine(requireBillingAddress),
+	targetDegrees: z.array(z.enum(DEGREE_TYPES, { error: "Ugyldig grad." })).max(DEGREE_TYPES.length),
+	targetStudyPrograms: z
+		.array(z.enum(STUDY_PROGRAMS, { error: "Ugyldig studieprogram." }))
+		.max(STUDY_PROGRAMS.length),
+	additionalInfo: optionalText(2000, "«Noe dere vil legge til?» kan ha høyst 2000 tegn."),
+	consent: z.literal(true, { error: "Kryss av her, så vi kan ta vare på søknaden deres." }),
+});
+
+function requireStudentRange(
+	form: Readonly<{ minStudents: number; maxStudents: number }>,
+	ctx: z.RefinementCtx,
+) {
+	if (form.minStudents <= form.maxStudents) return;
+	ctx.addIssue({
+		code: "custom",
+		path: ["minStudents"],
+		message: "Minste antall kan ikke være større enn høyeste antall.",
 	});
+}
+
+export const applicationFormSchema = applicationFields.superRefine(requireStudentRange);
+
+export const applicationEditSchema = applicationFields
+	.partial({ billing: true })
+	.superRefine(requireStudentRange);
 
 export type ApplicationForm = z.infer<typeof applicationFormSchema>;
 

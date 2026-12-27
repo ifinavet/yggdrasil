@@ -68,11 +68,40 @@ async function fixture() {
 			status: "approved",
 		});
 	});
-	return { t, companyId, orders, applications, requestId };
+	const pendingId = await t.run(async (ctx) => {
+		const application = await ctx.db.get(applications.empty);
+		if (!application) throw new Error("Expected the application.");
+		const { orgNumber, contact, description, availableDates, venue, wantsToUseEscape } =
+			application;
+		return await ctx.db.insert("pendingCompanyApplications", {
+			semesterId,
+			submissionId: "waiting",
+			registry: application.registry,
+			submittedAt: 1,
+			form: {
+				orgNumber,
+				contact,
+				description,
+				availableDates,
+				venue,
+				wantsToUseEscape,
+				productId: application.productId,
+				minStudents: 1,
+				maxStudents: 2,
+				foodAndDrinks: false,
+				foodPurchasedBy: "undecided",
+				targetDegrees: [],
+				targetStudyPrograms: [],
+				consent: true,
+				billing: legacy,
+			},
+		});
+	});
+	return { t, companyId, orders, applications, requestId, pendingId };
 }
 
 it("moves every stored address to the list once", async () => {
-	const { t, companyId, orders, applications, requestId } = await fixture();
+	const { t, companyId, orders, applications, requestId, pendingId } = await fixture();
 	const admin = await insertUser(t, "admin@example.test");
 	await grantRole(t, admin._id, "super-admin");
 
@@ -111,6 +140,7 @@ it("moves every stored address to the list once", async () => {
 				deleted: await shown(applications.deleted),
 				empty: await shown(applications.empty),
 				linked: await shown(applications.linked),
+				pending: (await ctx.db.get(pendingId))?.form.billing,
 				request: [request?.changes, request?.previous],
 			};
 		});
@@ -135,6 +165,7 @@ it("moves every stored address to the list once", async () => {
 				reference: "PO-2027-014",
 				saved: [BILLING_ADDRESS.address, BILLING_ADDRESS.email, false],
 			},
+			pending: { address: DETAILS, email: COMPANY.email, ehfInvoice: true },
 			request: [{ displayName: "Ny" }, { displayName: "Gammel" }],
 		});
 	}
