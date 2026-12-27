@@ -412,6 +412,11 @@ export async function getProductId(t: TestBackend, key: SeedProductKey) {
 	return await t.run((ctx) => seededProductId(ctx, key));
 }
 
+export const BILLING_ADDRESS = {
+	address: "Storgata 12, 0155 Oslo",
+	email: "faktura@fjordkode.no",
+};
+
 export async function insertApplication(
 	t: TestBackend,
 	semesterId: Id<"semesters">,
@@ -437,7 +442,10 @@ export async function insertApplication(
 			wantsToUseEscape: "unsure",
 			foodAndDrinks: true,
 			foodPurchasedBy: "company",
-			billing: { email: "faktura@fjordkode.no", details: "Referanse: PO-2027-014" },
+			billing: overrides.billing ?? {
+				addressId: await ctx.db.insert("billingAddresses", BILLING_ADDRESS),
+				reference: "PO-2027-014",
+			},
 			targetDegrees: [],
 			targetStudyPrograms: [],
 			consent: { version: CONSENT_VERSION, consentedAt: Date.now() },

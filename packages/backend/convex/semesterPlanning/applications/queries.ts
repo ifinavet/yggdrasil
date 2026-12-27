@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { internalRoles, requireRole } from "../../auth/accessRights";
+import { resolveBilling } from "../../companies/billingAddresses";
 import { findCompanyLogoUrl } from "../../companies/helper";
 import { query } from "../../functions";
 import schema from "../../schema";
@@ -98,6 +99,11 @@ export const get = query({
 		activity: v.array(schema.doc("companyApplicationActivity")),
 		companyId: v.union(v.id("companies"), v.null()),
 		companyName: v.union(v.string(), v.null()),
+		billing: v.object({
+			address: v.optional(v.string()),
+			email: v.optional(v.string()),
+			reference: v.optional(v.string()),
+		}),
 		logoUrl: v.union(v.string(), v.null()),
 	}),
 	handler: async (ctx, { applicationId }) => {
@@ -135,6 +141,7 @@ export const get = query({
 			activity,
 			companyId: company?._id ?? null,
 			companyName: company?.name ?? null,
+			billing: await resolveBilling(ctx, application.billing),
 			logoUrl: company ? await findCompanyLogoUrl(ctx, company._id) : null,
 		};
 	},

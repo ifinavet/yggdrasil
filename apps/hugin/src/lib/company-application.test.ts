@@ -34,7 +34,13 @@ function completeDraft(overrides: Partial<ApplicationDraft> = {}): ApplicationDr
 		foodAndDrinks: true,
 		foodPurchasedBy: "company",
 		wantsToUseEscape: "unsure",
-		billing: { email: " faktura@fjordkode.no ", details: " PO-2027-014 ", ehfInvoice: true },
+		billing: {
+			addressId: "",
+			address: " Storgata 1, 0155 Oslo ",
+			email: " faktura@fjordkode.no ",
+			reference: " PO-2027-014 ",
+			ehfInvoice: true,
+		},
 		consent: true,
 		...overrides,
 	};
@@ -55,8 +61,9 @@ describe("company application draft", () => {
 		expect(form.orgNumber).toBe("924773189");
 		expect(form.minStudents).toBe(25);
 		expect(form.billing).toEqual({
+			address: "Storgata 1, 0155 Oslo",
 			email: "faktura@fjordkode.no",
-			details: "PO-2027-014",
+			reference: "PO-2027-014",
 			ehfInvoice: true,
 		});
 		expect(answeredCount({})).toBe(REQUIRED_QUESTIONS.length);
@@ -119,27 +126,36 @@ describe("company application draft", () => {
 });
 
 describe("company application billing", () => {
-	it("needs an invoice email or other invoice details", () => {
-		const errors = draftErrors(
-			completeDraft({ billing: { email: " ", details: "", ehfInvoice: false } }),
-		);
-		expect(errors.billing).toBe(
-			"Skriv en e-post for faktura, eller hvordan dere vil ha fakturaen.",
-		);
+	const billing = {
+		addressId: "",
+		address: "Storgata 1, 0155 Oslo",
+		email: "faktura@fjordkode.no",
+		reference: "PO-2027-014",
+		ehfInvoice: false,
+	};
+
+	it.each([
+		["address", "Skriv fakturaadressen."],
+		["email", "Skriv en gyldig fakturaepost."],
+		["reference", "Skriv en referanseperson."],
+	])("needs the %s", (field, message) => {
+		const draft = completeDraft({ billing: { ...billing, [field]: " " } });
+		expect(draftErrors(draft).billing).toBe(message);
 	});
 
-	it("accepts only an email, or only other details", () => {
-		const emailOnly = completeDraft({
-			billing: { email: "faktura@fjordkode.no", details: "", ehfInvoice: false },
+	it("sends the chosen address instead of the typed one", () => {
+		const draft = completeDraft({ billing: { ...billing, addressId: "saved" } });
+		expect(draftErrors(draft)).toEqual({});
+		expect(applicationSubmissionSchema.parse(draft).billing).toEqual({
+			addressId: "saved",
+			reference: "PO-2027-014",
+			ehfInvoice: false,
 		});
-		expect(draftErrors(emailOnly)).toEqual({});
-		expect(applicationSubmissionSchema.parse(emailOnly).billing.details).toBeUndefined();
+	});
 
-		const detailsOnly = completeDraft({
-			billing: { email: "", details: "EHF 924773189", ehfInvoice: false },
-		});
-		expect(draftErrors(detailsOnly)).toEqual({});
-		expect(applicationSubmissionSchema.parse(detailsOnly).billing.email).toBeUndefined();
+	it("needs a reference with a chosen address", () => {
+		const draft = completeDraft({ billing: { ...emptyDraft().billing, addressId: "saved" } });
+		expect(draftErrors(draft).billing).toBe("Skriv en referanseperson.");
 	});
 
 	it("keeps EHF off for a stored draft saved before the checkbox existed", () => {
@@ -148,22 +164,18 @@ describe("company application billing", () => {
 	});
 
 	it("reports an invalid invoice email under the billing question", () => {
-		const errors = draftErrors(
-			completeDraft({ billing: { email: "faktura", details: "", ehfInvoice: false } }),
-		);
-		expect(errors.billing).toBe("Skriv en gyldig e-postadresse for faktura.");
+		const errors = draftErrors(completeDraft({ billing: { ...billing, email: "faktura" } }));
+		expect(errors.billing).toBe("Skriv en gyldig fakturaepost.");
 	});
 
-	it("shows the email and the other details as separate receipt lines", () => {
-		expect(billingLines({ email: "faktura@fjordkode.no", details: "PO-1" })).toEqual([
-			"faktura@fjordkode.no",
-			"PO-1",
-		]);
-		expect(billingLines({ details: "PO-1" })).toEqual(["PO-1"]);
-		expect(billingLines({ details: "PO-1", ehfInvoice: true })).toEqual([
-			"PO-1",
+	it("shows each billing field as its own receipt line", () => {
+		expect(billingLines({ ...billing, ehfInvoice: true })).toEqual([
+			billing.address,
+			billing.email,
+			billing.reference,
 			"Faktura som EHF",
 		]);
+		expect(billingLines({})).toEqual([]);
 	});
 });
 

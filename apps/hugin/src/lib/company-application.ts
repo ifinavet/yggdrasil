@@ -1,3 +1,5 @@
+import { billingAddressSchema } from "@workspace/shared/companies/billing-address";
+import { orderBillingSchema } from "@workspace/shared/job-listing-orders";
 import {
 	applicationFormSchema,
 	MISSING_PRODUCT,
@@ -14,6 +16,7 @@ const chosenCompanySchema = z.object({
 	name: z.string(),
 	organizationForm: z.string().optional(),
 	city: z.string().optional(),
+	companyId: z.string().optional(),
 });
 
 export type ChosenCompany = z.infer<typeof chosenCompanySchema>;
@@ -39,8 +42,14 @@ export const applicationDraftSchema = z.object({
 	foodPurchasedBy: choice(FOOD_PURCHASERS),
 	wantsToUseEscape: choice(ESCAPE_ANSWERS),
 	billing: z
-		.object({ email: answer, details: answer, ehfInvoice: z.boolean().catch(false) })
-		.catch(() => ({ email: "", details: "", ehfInvoice: false })),
+		.object({
+			addressId: answer,
+			address: answer,
+			email: answer,
+			reference: answer,
+			ehfInvoice: z.boolean().catch(false),
+		})
+		.catch(() => ({ addressId: "", address: "", email: "", reference: "", ehfInvoice: false })),
 	additionalInfo: answer,
 	consent: z.boolean().catch(false),
 });
@@ -125,8 +134,13 @@ export function toSubmission(draft: ApplicationDraft): SubmissionCandidate {
 		foodAndDrinks: draft.foodAndDrinks ?? undefined,
 		foodPurchasedBy: draft.foodAndDrinks === false ? "undecided" : answered(draft.foodPurchasedBy),
 		billing: {
-			email: optional(draft.billing.email),
-			details: optional(draft.billing.details),
+			...(draft.billing.addressId
+				? { addressId: draft.billing.addressId }
+				: {
+						address: optional(draft.billing.address),
+						email: optional(draft.billing.email),
+					}),
+			reference: optional(draft.billing.reference),
 			ehfInvoice: draft.billing.ehfInvoice,
 		},
 		targetDegrees: [],
@@ -150,7 +164,7 @@ const { shape } = applicationFormSchema;
 export const TEXT_LIMITS = {
 	description: requireMaxLength(shape.description),
 	datePreferences: requireMaxLength(shape.datePreferences.unwrap()),
-	billingDetails: requireMaxLength(shape.billing.shape.details.unwrap()),
+	billingAddress: requireMaxLength(billingAddressSchema.shape.address),
 	additionalInfo: requireMaxLength(shape.additionalInfo.unwrap()),
 };
 
@@ -176,35 +190,32 @@ function studentCountIssue(
 	return product && studentCapIssue(product, max);
 }
 
-const MISSING_BILLING = "Skriv en e-post for faktura, eller hvordan dere vil ha fakturaen.";
-
 export type DraftErrors = Partial<Record<DraftField, string>>;
+
+function schemaErrors(draft: ApplicationDraft): DraftErrors {
+	const errors: DraftErrors = {};
+	const result = applicationSubmissionSchema.safeParse(draft);
+	for (const { path, message } of result.error?.issues ?? []) {
+		const [key] = path;
+		if (key === undefined) continue;
+		const field = FIELD_OF_SUBMISSION_KEY[key] ?? key;
+		if (field in draft) errors[field as DraftField] ??= message;
+	}
+	return errors;
+}
 
 export function draftErrors(
 	draft: ApplicationDraft,
 	products?: readonly OfferedProduct[],
 ): DraftErrors {
-	const errors: DraftErrors = {};
-	const result = applicationSubmissionSchema.safeParse(draft);
-
-	if (!result.success) {
-		for (const issue of result.error.issues) {
-			const key = issue.path[0];
-			if (key === undefined) continue;
-			const field = FIELD_OF_SUBMISSION_KEY[key] ?? key;
-			if (field in draft && errors[field as DraftField] === undefined) {
-				errors[field as DraftField] = issue.message;
-			}
-		}
-	}
+	const errors = schemaErrors(draft);
 
 	if (products && !products.some(({ _id }) => _id === draft.productId))
 		errors.productId ??= MISSING_PRODUCT;
 	const studentIssue = studentCountIssue(draft, products ?? []);
 	if (studentIssue) errors.students = studentIssue;
-	if (!optional(draft.billing.email) && !optional(draft.billing.details)) {
-		errors.billing ??= MISSING_BILLING;
-	}
+	const billing = orderBillingSchema.safeParse(toSubmission(draft).billing);
+	if (!billing.success) errors.billing = billing.error.issues[0]?.message;
 
 	return errors;
 }

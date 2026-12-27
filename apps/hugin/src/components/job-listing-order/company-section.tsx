@@ -60,7 +60,7 @@ export function CompanySection({
 		form.setFieldValue("company", next);
 		form.setFieldValue("companyCorrect", "");
 		form.setFieldValue("companyChanges", { displayName: "", description: "", logo: "" });
-		form.setFieldValue("changeBilling", false);
+		form.setFieldValue("billing.addressId", "");
 	};
 
 	return (
@@ -141,12 +141,7 @@ function CompanyConfirmCard({ form, card }: Readonly<{ form: OrderFormApi; card:
 					</Button>
 					{logo.fileInput}
 				</div>
-				<div className="flex min-w-0 flex-col gap-1">
-					<span className="text-lg font-semibold">{card.name}</span>
-					<span className="text-sm text-muted-foreground">
-						{card.hasBilling ? companyCopy.billingOnFile : companyCopy.billingMissing}
-					</span>
-				</div>
+				<span className="min-w-0 text-lg font-semibold">{card.name}</span>
 			</div>
 			{logo.uploading && (
 				<span className="text-sm text-muted-foreground">{companyCopy.logoUploading}</span>

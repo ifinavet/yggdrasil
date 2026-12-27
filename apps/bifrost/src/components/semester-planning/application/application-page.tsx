@@ -109,7 +109,7 @@ export function ApplicationPage({
 						<Panel className="divide-y">
 							<CompanyCard details={details} />
 							<ContactCard application={application} />
-							<BillingCard application={application} />
+							<BillingCard application={application} billing={details.billing} />
 						</Panel>
 						<PlanningCard application={application} />
 						<HistoryCard details={details} memberNames={context.memberNames} />

@@ -23,19 +23,14 @@ describe("companyChangeRows", () => {
 	it("lists only changed fields in a fixed order with the previous value", () => {
 		const rows = companyChangeRows({
 			changes: {
-				billing: { address: "Gate 1", email: "a@b.no", reference: "R1" },
+				description: "<p>Ny</p>",
 				displayName: "Nytt navn",
 			},
 			previous: { displayName: "Gammelt navn" },
 		});
 		expect(rows).toEqual([
 			{ key: "displayName", label: "Visningsnavn", before: "Gammelt navn", after: "Nytt navn" },
-			{
-				key: "billing",
-				label: "Fakturainformasjon",
-				before: undefined,
-				after: { address: "Gate 1", email: "a@b.no", reference: "R1" },
-			},
+			{ key: "description", label: "Beskrivelse", before: undefined, after: "<p>Ny</p>" },
 		]);
 	});
 
@@ -60,7 +55,7 @@ describe("formatBilling", () => {
 	});
 
 	it("is empty without billing", () => {
-		expect(formatBilling(undefined)).toBe("");
+		expect(formatBilling({ address: undefined, email: undefined, reference: undefined })).toBe("");
 	});
 });
 
