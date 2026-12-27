@@ -186,7 +186,8 @@ export const getAllInternals = query({
 
 		return await Promise.all(
 			internals.map(async (member) => {
-				const { _id, userId, position, positionEmail, rank, termEndsOn, contact } = member;
+				const { _id, userId, position, positionEmail, rank, termStartsOn, termEndsOn, contact } =
+					member;
 				const [user, account] = await Promise.all([
 					ctx.db.get(userId),
 					ctx.db
@@ -202,6 +203,7 @@ export const getAllInternals = query({
 					group: await groupName(ctx, member),
 					positionEmail,
 					rank,
+					termStartsOn,
 					termEndsOn,
 					pending: false as const,
 					contact: contact ?? {},
