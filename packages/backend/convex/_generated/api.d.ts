@@ -230,6 +230,7 @@ import type * as users_organization_queries from "../users/organization/queries.
 import type * as users_organization_undo from "../users/organization/undo.js";
 import type * as users_students_helper from "../users/students/helper.js";
 import type * as users_students_mutations from "../users/students/mutations.js";
+import type * as users_students_names from "../users/students/names.js";
 import type * as users_students_queries from "../users/students/queries.js";
 
 import type {
@@ -461,6 +462,7 @@ declare const fullApi: ApiFromModules<{
   "users/organization/undo": typeof users_organization_undo;
   "users/students/helper": typeof users_students_helper;
   "users/students/mutations": typeof users_students_mutations;
+  "users/students/names": typeof users_students_names;
   "users/students/queries": typeof users_students_queries;
 }>;
 

@@ -217,7 +217,6 @@ function ClerkSignUpPage() {
 					studyProgram: signUpFormValues.studyProgram,
 					degree: signUpFormValues.degree,
 					year: signUpFormValues.year,
-					name: `${signUpFormValues.firstName} ${signUpFormValues.lastName}`,
 				},
 			});
 

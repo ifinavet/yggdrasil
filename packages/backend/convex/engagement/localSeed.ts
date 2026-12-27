@@ -661,7 +661,6 @@ export const insertFoundation = internalMutation({
 			const staleYears = random.next() < STALE_SHARE ? 1 + Math.floor(random.next() * 4) : 0;
 			await ctx.db.insert("students", {
 				userId,
-				name: `${firstName} ${lastName}`,
 				studyProgram: STUDY_PROGRAMS[programIndex] as string,
 				degree,
 				year: (isMasterEntrant ? year - 3 : year) + staleYears,

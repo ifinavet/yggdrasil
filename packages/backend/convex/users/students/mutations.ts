@@ -23,9 +23,9 @@ export const createByExternalId = mutation({
 		degree: studentDegree,
 		year: v.number(),
 		studyProgram: v.string(),
-		name: v.string(),
+		name: v.optional(v.string()),
 	},
-	handler: async (ctx, { externalId, degree, year, studyProgram, name }) => {
+	handler: async (ctx, { externalId, degree, year, studyProgram }) => {
 		assertValidProfile({ studyProgram: studyProgram.trim(), degree, year });
 		const identity = await getIdentity(ctx);
 		if (identity === null) {
@@ -47,7 +47,6 @@ export const createByExternalId = mutation({
 			degree,
 			year,
 			studyProgram: studyProgram.trim(),
-			name: name.trim(),
 			graduatedAt: undefined,
 		};
 
