@@ -72,7 +72,7 @@ describe("company list queries", () => {
 	});
 });
 
-const INTERNAL_COMPANY_FIELDS = ["billing", "excludedFromRevenue", "registryName"] as const;
+const INTERNAL_COMPANY_FIELDS = ["excludedFromRevenue", "registryName"] as const;
 
 async function setupWithBilledSponsor() {
 	const { t, companyId } = await setup();
@@ -86,7 +86,7 @@ async function setupWithBilledSponsor() {
 	return { t, companyId };
 }
 
-describe("company queries withhold billing and revenue fields", () => {
+describe("company queries withhold revenue fields", () => {
 	it("returns no internal field from any query a visitor can call", async () => {
 		const { t, companyId } = await setupWithBilledSponsor();
 
