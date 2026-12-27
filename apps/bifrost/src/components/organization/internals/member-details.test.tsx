@@ -506,6 +506,20 @@ describe("MemberDetails", () => {
 	});
 
 	it.each([
+		["Overfør vervet", true],
+		["Fjern fra styret", false],
+	])("explains the default term in %s", async (trigger, expected) => {
+		await open(SUPER_ADMIN, { role: "admin", position: "Leder", group: "Styret" });
+		await press(trigger);
+		expect(container.textContent).toContain("Per Hansen blir vanlig medlem uten gruppe.");
+		expect(
+			container.textContent?.includes(
+				"Dette er bare standardperioden (2 semestre). Den kan gjøres kortere eller lengre under «Verv til» etterpå.",
+			),
+		).toBe(expected);
+	});
+
+	it.each([
 		["Overfør vervet", "Velg et medlem..."],
 		["Fjern fra styret", "Avbryt"],
 	])("moves focus into %s and back", async (trigger, first) => {
