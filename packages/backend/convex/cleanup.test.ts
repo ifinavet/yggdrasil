@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { admissionApplicationFixture, insertInternalGroup } from "../test/admissions-fixtures";
 import {
 	asUser,
 	grantRole,
@@ -6,14 +7,14 @@ import {
 	insertSemester,
 	insertUser,
 	setup,
-} from "../../../test/fixtures";
-import { api } from "../../_generated/api";
+} from "../test/fixtures";
+import { api } from "./_generated/api";
 
-const { pending, runAll } = api.semesterPlanning.semesters.backfill;
+const { run } = api.cleanup;
 const MARCH = Date.parse("2024-03-05T15:15:00Z");
 const PERIOD = { firstDate: "2099-01-20", lastDate: "2099-05-05" };
 
-describe("runAll", () => {
+describe("run", () => {
 	beforeEach(() => vi.useFakeTimers());
 	afterEach(() => vi.useRealTimers());
 
@@ -30,10 +31,8 @@ describe("runAll", () => {
 		const deleted = await insertEvent(t, companyId, { eventStart: MARCH, semesterId: undefined });
 		await t.run((ctx) => ctx.db.patch(deleted, { deletedAt: 1 }));
 
-		expect(await client.query(pending, {})).toEqual({ events: 2, semesters: 2 });
-		await client.mutation(runAll, {});
+		await client.mutation(run, {});
 		await t.finishAllScheduledFunctions(vi.runAllTimers, 1000);
-		expect(await client.query(pending, {})).toEqual({ events: 0, semesters: 0 });
 
 		const [semesters, events] = await t.run(async (ctx) => [
 			await ctx.db.query("semesters").collect(),
@@ -45,6 +44,45 @@ describe("runAll", () => {
 		expect(semesters).toHaveLength(3);
 		expect(semesters.filter((semester) => "firstDate" in semester)).toEqual([]);
 	});
+
+	it("clears the old group names and keeps the links", async () => {
+		const { t, applicationId } = await admissionApplicationFixture();
+		const user = await insertUser(t, "super@example.test");
+		await grantRole(t, user._id, "super-admin");
+		const groupId = await insertInternalGroup(t, "Web");
+		const text = { group: "Web", groupId };
+		const ids = await t.run(async (ctx) => {
+			await ctx.db.patch(applicationId, { reviewedGroup: "Web", reviewedGroupId: groupId });
+			return [
+				await ctx.db.insert("internals", {
+					userId: user._id,
+					position: "Intern",
+					...text,
+					deletedAt: 1,
+				}),
+				await ctx.db.insert("memberAccounts", {
+					firstName: "Kari",
+					lastName: "Eksempel",
+					uioEmail: "kari@example.test",
+					workspaceEmail: "kari@ifinavet.no",
+					stage: "active",
+					google: "existing",
+					updatedAt: 1,
+					...text,
+				}),
+			] as const;
+		});
+		await asUser(t, user).mutation(run, {});
+		await t.finishAllScheduledFunctions(vi.runAllTimers, 1000);
+		const rows = await t.run((ctx) => Promise.all(ids.map((id) => ctx.db.get(id))));
+		for (const row of rows) {
+			expect(row).toMatchObject({ groupId });
+			expect(row).not.toHaveProperty("group");
+		}
+		const offer = await t.run((ctx) => ctx.db.get(applicationId));
+		expect(offer?.reviewedGroupId).toBe(groupId);
+		expect(offer).not.toHaveProperty("reviewedGroup");
+	});
 });
 
 it.each(["admin", "internal"] as const)("refuses %s", async (role) => {
@@ -52,7 +90,6 @@ it.each(["admin", "internal"] as const)("refuses %s", async (role) => {
 	const user = await insertUser(t, "ola@ifinavet.no");
 	await grantRole(t, user._id, role);
 
-	await expect(asUser(t, user).mutation(runAll, {})).rejects.toThrow("Unauthorized");
-	await expect(asUser(t, user).query(pending, {})).rejects.toThrow("Unauthorized");
-	await expect(t.mutation(runAll, {})).rejects.toThrow();
+	await expect(asUser(t, user).mutation(run, {})).rejects.toThrow("Unauthorized");
+	await expect(t.mutation(run, {})).rejects.toThrow();
 });
