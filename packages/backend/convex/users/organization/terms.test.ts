@@ -65,7 +65,7 @@ async function setupBoard() {
 
 const read = (t: TestBackend, id: Id<"internals">) => t.run((ctx) => ctx.db.get(id));
 
-const roleOf = (t: TestBackend, userId: Id<"users">) =>
+const readRole = (t: TestBackend, userId: Id<"users">) =>
 	t.run(async (ctx) => {
 		const right = await ctx.db
 			.query("accessRights")
@@ -132,7 +132,7 @@ describe("vacateEndedTerms", () => {
 		vi.setSystemTime(new Date(now));
 		await t.mutation(vacateEndedTerms, {});
 		expect(await read(t, holderId)).toMatchObject({ position });
-		expect(await roleOf(t, holder._id)).toBe(role);
+		expect(await readRole(t, holder._id)).toBe(role);
 	});
 
 	it("leaves positions without an end date", async () => {
@@ -157,7 +157,7 @@ describe("vacateEndedTerms", () => {
 
 		expect(await read(t, leaderId)).toMatchObject({ position: "Intern" });
 		expect(await read(t, deputyId)).toMatchObject({ position: "Intern" });
-		expect(await roleOf(t, leader._id)).toBe("super-admin");
-		expect(await roleOf(t, deputy._id)).toBe("internal");
+		expect(await readRole(t, leader._id)).toBe("super-admin");
+		expect(await readRole(t, deputy._id)).toBe("internal");
 	});
 });
