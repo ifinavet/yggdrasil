@@ -79,7 +79,7 @@ function OpenSemesters({
 			key={semester._id}
 			semester={semester}
 			onSubmitted={onSubmitted}
-			semesterPicker={
+			renderSemesterPicker={
 				semesters.length > 1
 					? (saveDraftNow) => (
 							<SemesterPicker

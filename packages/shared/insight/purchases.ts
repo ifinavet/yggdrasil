@@ -63,7 +63,7 @@ export function returnsByFirstProduct(
 ) {
 	const products = new Map<string, { product: string; companies: number; returned: number }>();
 	for (const { firstPurchase } of companies) {
-		if (!firstPurchase || firstPurchase.returned === null) continue;
+		if (typeof firstPurchase?.returned !== "boolean") continue;
 		if (scopeCode !== null && firstPurchase.code !== scopeCode) continue;
 		const { product } = firstPurchase;
 		const entry = products.get(product) ?? { product, companies: 0, returned: 0 };

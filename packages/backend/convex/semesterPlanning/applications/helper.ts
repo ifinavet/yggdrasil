@@ -105,7 +105,7 @@ export function organizersForTeam(
 	];
 }
 
-export async function listEventOrganizers(
+export function listEventOrganizers(
 	ctx: QueryCtx,
 	eventId: Id<"events">,
 ): Promise<Doc<"eventOrganizers">[]> {
