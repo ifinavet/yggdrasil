@@ -1,10 +1,7 @@
 import { v } from "convex/values";
-import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import { requireRole, superAdminRoles } from "../auth/accessRights";
 import { upsertContact } from "../companies/contacts";
-import { type MutationCtx, mutation, type QueryCtx } from "../functions";
-import { migrations } from "../migrations";
+import type { MutationCtx, QueryCtx } from "../functions";
 
 export const listingContact = v.object({
 	contactId: v.optional(v.string()),
@@ -34,21 +31,3 @@ export async function linkContacts(
 	}
 	return [...ids];
 }
-
-export const dropDeletedRows = migrations.define({
-	table: "deletions",
-	migrateOne: (_ctx, { rows }) => {
-		const kept = rows.filter(({ table }) => table !== "jobListingContacts");
-		if (kept.length < rows.length) return { rows: kept };
-	},
-});
-
-export const dropAll = mutation({
-	args: {},
-	returns: v.null(),
-	handler: async (ctx) => {
-		await requireRole(ctx, superAdminRoles);
-		await migrations.runOne(ctx, internal.jobListings.contacts.dropDeletedRows);
-		return null;
-	},
-});

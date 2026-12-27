@@ -24,12 +24,4 @@ export const jobListingsSchema = {
 		.index("by_deadline", ["deadline"])
 		.index("by_deadlineAndType", ["type", "deadline"])
 		.index("by_deadlineAndPublished", ["published", "deadline"]),
-
-	jobListingContacts: defineTable({
-		listingId: v.id("jobListings"),
-		name: v.string(),
-		email: v.optional(v.string()),
-		phone: v.optional(v.string()),
-		...softDeleteFields,
-	}).index("by_listingId", ["listingId"]),
 };

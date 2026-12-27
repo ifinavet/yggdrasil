@@ -12,7 +12,6 @@ export const HIDDEN_WHEN_DELETED = [
 	"internalGroups",
 	"internals",
 	"invoices",
-	"jobListingContacts",
 	"jobListings",
 	"pendingCompanyApplications",
 	"registrations",

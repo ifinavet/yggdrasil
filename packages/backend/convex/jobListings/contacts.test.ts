@@ -1,14 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-	asUser,
-	DAY_IN_MS,
-	grantRole,
-	insertUser,
-	present,
-	refusalMessageFrom,
-	setup,
-} from "../../test/fixtures";
-import { api, internal } from "../_generated/api";
+import { describe, expect, it } from "vitest";
+import { asUser, DAY_IN_MS, grantRole, insertUser, present, setup } from "../../test/fixtures";
+import { api } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 
 const { mutations, queries } = api.jobListings;
@@ -106,40 +98,5 @@ describe("contacts on a listing", () => {
 	it("are listed once each", async () => {
 		const { create, shown } = await fixture();
 		expect(await shown(await create([KARI, KARI]))).toEqual([KARI]);
-	});
-});
-
-describe("dropAll", () => {
-	beforeEach(() => vi.useFakeTimers());
-	afterEach(() => vi.useRealTimers());
-
-	it("removes old contact rows from deletions and keeps the rest", async () => {
-		const { t, admin, create, shown } = await fixture();
-		const id = await create([OLA]);
-		const { deletionId } = await admin.mutation(mutations.remove, { id });
-		const rows = () => t.run(async (ctx) => present(await ctx.db.get(deletionId)).rows);
-		const before = await rows();
-		await t.run(async (ctx) => {
-			const contactId = await ctx.db.insert("jobListingContacts", { name: "Ola", listingId: id });
-			await ctx.db.delete(contactId);
-			await ctx.db.patch(deletionId, {
-				rows: [...before, { table: "jobListingContacts", id: contactId }],
-			});
-		});
-
-		await admin.mutation(api.jobListings.contacts.dropAll, {});
-		await t.finishAllScheduledFunctions(vi.runAllTimers, 1000);
-		expect(await rows()).toEqual(before);
-
-		await t.mutation(internal.deletions.mutations.restore, { deletionId });
-		expect(await shown(id)).toEqual([OLA]);
-	});
-
-	it("is only for super-admins", async () => {
-		const { t } = await fixture();
-		const user = await insertUser(t, "other@example.test");
-		await grantRole(t, user._id, "admin");
-		const call = asUser(t, user).mutation(api.jobListings.contacts.dropAll, {});
-		expect(await refusalMessageFrom(call)).toContain("Unauthorized");
 	});
 });
