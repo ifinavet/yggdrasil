@@ -65,8 +65,7 @@ describe("getCurrentStudentsPoints", () => {
 
 describe("getByStudentId", () => {
 	it("names the event a point comes from, while the registration exists", async () => {
-		const { t, admin } = await setupAdminAndEditor();
-		const { companyId } = await setup();
+		const { t, admin, companyId } = await setupAdminAndEditor();
 		const student = await insertUser(t, "student@example.com");
 		const studentId = await insertStudent(t, student._id);
 		const eventId = await insertEvent(t, companyId);
