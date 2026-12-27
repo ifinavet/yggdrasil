@@ -17,7 +17,7 @@ type Untracked =
 	| "contactHistory"
 	| "contactSkippedAt";
 type Fields = Omit<Member, Untracked>;
-type Tracked = Exclude<keyof Fields, "groupId" | "rank" | "termStartsOn"> | "group";
+type Tracked = Exclude<keyof Fields, "groupId" | "rank" | "termStartsOn">;
 type History = NonNullable<Member["contactHistory"]>;
 type Values = Partial<Record<MemberField, string>>;
 type Editor = Id<"users"> | undefined;
@@ -58,7 +58,7 @@ export async function recordChange(
 async function memberValues(
 	ctx: QueryCtx,
 	member: Member,
-): Promise<Record<Tracked, string | undefined>> {
+): Promise<Record<Tracked, string | undefined> & { group: string }> {
 	const { position, positionEmail, termEndsOn, semesterPlanAccess } = member;
 	return {
 		position,
