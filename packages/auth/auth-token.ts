@@ -1,5 +1,6 @@
+import { cache } from "react";
 import { auth } from "./server";
 
-export async function getAuthToken() {
-	return (await (await auth()).getToken({ template: "convex" })) ?? undefined;
-}
+export const getAuthToken = cache(
+	async () => (await (await auth()).getToken({ template: "convex" })) ?? undefined,
+);

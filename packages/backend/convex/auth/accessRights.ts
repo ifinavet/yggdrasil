@@ -97,6 +97,15 @@ export async function requireRole(
 	return currentUser;
 }
 
+export const currentRole = query({
+	args: {},
+	returns: v.union(accessRoles, v.null()),
+	handler: async (ctx) => {
+		const currentUser = await getCurrentUser(ctx);
+		return currentUser && (await getAccessRole(ctx, currentUser._id));
+	},
+});
+
 export const checkRights = query({
 	args: {
 		right: v.array(accessRoles),
