@@ -1,0 +1,297 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	asUser,
+	DAY_IN_MS,
+	getProductId,
+	grantRole,
+	insertApplication,
+	insertEvent,
+	insertSemester,
+	insertUser,
+	refusalMessageFrom,
+	runLive,
+	setup,
+	setupAdminAndEditor,
+} from "../../test/fixtures";
+import { api } from "../_generated/api";
+import type { Id } from "../_generated/dataModel";
+import { upsertContact } from "./contacts";
+
+const { contacts } = api.companies;
+const KARI = { name: "Kari Eksempel", email: "kari@example.test", phone: "40000000" };
+
+async function contactSetup() {
+	const { t, companyId } = await setup();
+	const people = await Promise.all(
+		(["super-admin", "internal", null] as const).map(async (role) => {
+			const user = await insertUser(t, `${role}@example.test`);
+			if (role) await grantRole(t, user._id, role);
+			return asUser(t, user);
+		}),
+	);
+	const [admin, internal, student] = people as [
+		(typeof people)[number],
+		(typeof people)[number],
+		(typeof people)[number],
+	];
+	const list = async () =>
+		(await admin.query(contacts.list, { companyId })).map(({ _id, ...contact }) => contact);
+	return { t, companyId, admin, internal, student, list };
+}
+
+const listing = (company: Id<"companies">) => ({
+	title: "Sommerjobb",
+	type: "Sommerjobb",
+	teaser: "",
+	description: "",
+	applicationUrl: "",
+	published: true,
+	deadline: Date.now() + 10 * DAY_IN_MS,
+	company,
+});
+
+describe("upsertContact", () => {
+	const cases = [
+		[
+			"the same address",
+			{ ...KARI, name: "Kari E.", email: " KARI@example.test " },
+			[{ ...KARI, name: "Kari E." }],
+		],
+		["a missing phone", { name: KARI.name, email: KARI.email }, [KARI]],
+		[
+			"the same name without an address",
+			{ name: "kari eksempel", phone: "41111111" },
+			[{ ...KARI, name: "kari eksempel", phone: "41111111" }],
+		],
+		[
+			"the same name with another address",
+			{ ...KARI, email: "ny@example.test" },
+			[KARI, { ...KARI, email: "ny@example.test" }],
+		],
+		["no way to reach the person", { name: "Ola", email: " " }, [KARI]],
+		["no name", { name: " ", email: "ola@example.test" }, [KARI]],
+	] as const;
+
+	it.each(cases)("%s", async (_, contact, expected) => {
+		const { t, companyId, list } = await contactSetup();
+		await runLive(t, (ctx) => upsertContact(ctx, companyId, KARI));
+		await runLive(t, (ctx) => upsertContact(ctx, companyId, contact));
+		expect(await list()).toEqual(expected);
+	});
+
+	it("prefers the address over the name", async () => {
+		const { t, companyId, list } = await contactSetup();
+		await runLive(t, async (ctx) => {
+			await upsertContact(ctx, companyId, { name: "Kari Eksempel", phone: "41111111" });
+			await upsertContact(ctx, companyId, { name: "Ola", email: KARI.email });
+			await upsertContact(ctx, companyId, KARI);
+		});
+		expect(await list()).toEqual([{ name: "Kari Eksempel", phone: "41111111" }, KARI]);
+	});
+});
+
+describe("contacts from other features", () => {
+	it("come from the application when its event is created or its contact is changed", async () => {
+		const { t, companyId, admin, list } = await contactSetup();
+		await t.run((ctx) => ctx.db.patch(companyId, { orgNumber: 924773189 }));
+		const semesterId = await insertSemester(t, { defaultEventStartTime: "16:15" });
+		await t.run((ctx) => ctx.db.insert("semesterDates", { semesterId, date: "2027-02-09" }));
+		const { mutations } = api.semesterPlanning.applications;
+		const applicationId = await insertApplication(t, semesterId, {
+			companyId,
+			contact: KARI,
+			status: "confirmed",
+			assignedDate: "2027-02-09",
+		});
+		const change = (name: string) =>
+			admin.mutation(mutations.updateDetails, {
+				applicationId,
+				details: { contact: { ...KARI, name } },
+			});
+
+		await change("Kari Før");
+		expect(await list()).toEqual([]);
+		await admin.mutation(mutations.createEvent, { applicationId });
+		expect(await list()).toEqual([{ ...KARI, name: "Kari Før" }]);
+		await change("Kari Etter");
+		expect(await list()).toEqual([{ ...KARI, name: "Kari Etter" }]);
+	});
+
+	it("come from an approved job listing order", async () => {
+		const { t, companyId, admin, list } = await contactSetup();
+		const productId = await getProductId(t, "jobListing");
+		const orderId = await t.run((ctx) =>
+			ctx.db.insert("jobListingOrders", {
+				reference: "1",
+				submissionId: "1",
+				status: "confirmed",
+				companyId,
+				productId,
+				productName: "Annonse",
+				startup: false,
+				quantity: 1,
+				priceOre: 100,
+				contact: KARI,
+			}),
+		);
+		expect(await list()).toEqual([]);
+		await admin.mutation(api.jobListingOrders.admin.approve, { orderId });
+		expect(await list()).toEqual([KARI]);
+	});
+
+	it("come from new contacts on a job listing, not from unchanged ones", async () => {
+		const { companyId, admin, list } = await contactSetup();
+		const { create, update } = api.jobListings.mutations;
+		const id = await admin.mutation(create, { ...listing(companyId), contacts: [KARI] });
+		expect(await list()).toEqual([KARI]);
+
+		const [saved] = await admin.query(contacts.list, { companyId });
+		if (!saved) throw new Error("Expected the contact.");
+		await admin.mutation(contacts.remove, { contactId: saved._id });
+		const ola = { name: "Ola", phone: "41111111" };
+		await admin.mutation(update, { ...listing(companyId), id, contacts: [KARI, ola] });
+		expect(await list()).toEqual([ola]);
+	});
+
+	it("come from the planning form when the contact is changed", async () => {
+		const { t, companyId, admin, list } = await contactSetup();
+		const eventStart = Date.now() + 40 * DAY_IN_MS;
+		const eventId = await insertEvent(t, companyId, { eventStart, published: false });
+		const { initial } = await admin.query(api.events.planning.admin.get, { eventId });
+		const save = (revision: number, contactName: string) =>
+			admin.mutation(api.events.planning.admin.savePreparation, {
+				...initial,
+				eventId,
+				revision,
+				contactName,
+				contactEmail: contactName && KARI.email,
+			});
+		await save(0, "");
+		expect(await list()).toEqual([]);
+		await save(1, KARI.name);
+		expect(await list()).toEqual([{ name: KARI.name, email: KARI.email }]);
+	});
+});
+
+describe("save and remove", () => {
+	it("adds, edits and empties a field", async () => {
+		const { companyId, admin, list } = await contactSetup();
+		await admin.mutation(contacts.save, { companyId, ...KARI, email: " KARI@example.test" });
+		expect(await list()).toEqual([KARI]);
+		const [saved] = await admin.query(contacts.list, { companyId });
+		await admin.mutation(contacts.save, {
+			companyId,
+			contactId: saved?._id,
+			...KARI,
+			phone: "",
+		});
+		expect(await list()).toEqual([{ name: KARI.name, email: KARI.email }]);
+	});
+
+	it.each([
+		[{ name: " " }, "Skriv navnet til kontaktpersonen."],
+		[{ email: "kari" }, "Skriv en gyldig e-postadresse."],
+		[{ phone: "123" }, "Skriv et gyldig telefonnummer."],
+		[{ email: "", phone: "" }, "Fyll ut e-post eller telefon."],
+		[{}, "E-postadressen tilhører en annen kontaktperson."],
+	])("refuses %o", async (input, message) => {
+		const { companyId, admin } = await contactSetup();
+		await admin.mutation(contacts.save, { companyId, ...KARI });
+		expect(
+			await refusalMessageFrom(admin.mutation(contacts.save, { companyId, ...KARI, ...input })),
+		).toBe(message);
+	});
+
+	it("refuses a contact of another company", async () => {
+		const { t, companyId, admin } = await contactSetup();
+		const other = await t.run(async (ctx) => {
+			const company = await ctx.db.get(companyId);
+			if (!company) throw new Error("Expected the company.");
+			const { _id, _creationTime, ...fields } = company;
+			return await ctx.db.insert("companies", { ...fields, orgNumber: 987654321 });
+		});
+		await admin.mutation(contacts.save, { companyId: other, ...KARI });
+		const [foreign] = await admin.query(contacts.list, { companyId: other });
+		expect(
+			await refusalMessageFrom(
+				admin.mutation(contacts.save, { companyId, contactId: foreign?._id, ...KARI }),
+			),
+		).toBe("Fant ikke kontaktpersonen.");
+	});
+
+	it("lets internals read and only admins change", async () => {
+		const { t, companyId, admin, internal, student } = await contactSetup();
+		await admin.mutation(contacts.save, { companyId, ...KARI });
+		const [saved] = await internal.query(contacts.list, { companyId });
+		if (!saved) throw new Error("Expected the contact.");
+
+		await expect(student.query(contacts.list, { companyId })).rejects.toThrow();
+		await expect(t.query(contacts.list, { companyId })).rejects.toThrow();
+		await expect(internal.mutation(contacts.save, { companyId, ...KARI })).rejects.toThrow();
+		await expect(internal.mutation(contacts.remove, { contactId: saved._id })).rejects.toThrow();
+		await expect(internal.mutation(contacts.copyAll, {})).rejects.toThrow();
+	});
+
+	it("brings a deleted contact back, alone or with its company", async () => {
+		const { companyId, admin, internal, list } = await contactSetup();
+		const { undo } = api.deletions.mutations;
+		await admin.mutation(contacts.save, { companyId, ...KARI });
+		const [saved] = await admin.query(contacts.list, { companyId });
+		if (!saved) throw new Error("Expected the contact.");
+
+		const removal = await admin.mutation(contacts.remove, { contactId: saved._id });
+		expect(await list()).toEqual([]);
+		await expect(internal.mutation(undo, { deletionId: removal.deletionId })).rejects.toThrow();
+		await admin.mutation(undo, { deletionId: removal.deletionId });
+		expect(await list()).toEqual([KARI]);
+
+		const later = await admin.mutation(contacts.remove, { contactId: saved._id });
+		const company = await admin.mutation(api.companies.mutations.remove, { id: companyId });
+		expect(await refusalMessageFrom(admin.mutation(undo, { deletionId: later.deletionId }))).toBe(
+			"Bedriften til kontaktpersonen er slettet. Gjenopprett den først.",
+		);
+		await admin.mutation(undo, { deletionId: company.deletionId });
+		expect(await list()).toEqual([]);
+		await admin.mutation(undo, { deletionId: later.deletionId });
+		expect(await list()).toEqual([KARI]);
+	});
+});
+
+describe("copyAll", () => {
+	beforeEach(() => vi.useFakeTimers());
+	afterEach(() => vi.useRealTimers());
+
+	it("collects each person once, with the newest details", async () => {
+		const { t, companyId } = await setup({ transactionLimits: true });
+		const user = await insertUser(t, "super@example.test");
+		await grantRole(t, user._id, "super-admin");
+		const admin = asUser(t, user);
+		const semesterId = await insertSemester(t);
+		const eventId = await insertEvent(t, companyId);
+		await insertApplication(t, semesterId, { eventId, contact: { ...KARI, phone: "41111111" } });
+		await insertApplication(t, semesterId, {
+			companyId,
+			contact: { ...KARI, email: "uten@example.test" },
+		});
+		await t.run(async (ctx) => {
+			for (let index = 0; index < 200; index++) {
+				const listingId = await ctx.db.insert("jobListings", listing(companyId));
+				await ctx.db.insert("jobListingContacts", { listingId, ...KARI });
+			}
+		});
+
+		await admin.mutation(contacts.copyAll, {});
+		await t.finishAllScheduledFunctions(vi.runAllTimers, 1000);
+
+		const copied = await admin.query(contacts.list, { companyId });
+		expect(copied).toEqual([{ _id: expect.any(String), ...KARI }]);
+	});
+});
+
+describe("access of an editor", () => {
+	it("is limited to reading", async () => {
+		const { companyId, editor } = await setupAdminAndEditor();
+		expect(await editor.query(contacts.list, { companyId })).toEqual([]);
+		await expect(editor.mutation(contacts.save, { companyId, ...KARI })).rejects.toThrow();
+	});
+});

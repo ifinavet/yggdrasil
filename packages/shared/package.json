@@ -18,6 +18,7 @@
 	},
 	"exports": {
 		"./admissions": "./admissions/index.ts",
+		"./companies/contact": "./companies/contact.ts",
 		"./constants": "./constants/index.ts",
 		"./constants/contact": "./constants/contact.ts",
 		"./constants/urls": "./constants/urls.ts",

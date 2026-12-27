@@ -6,10 +6,16 @@ import {
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import { internalRoles, requireRole } from "../auth/accessRights";
+import { upsertContact } from "../companies/contacts";
 import { purge } from "../deletions/database";
 import { softDelete } from "../deletions/softDelete";
 import { mutation } from "../functions";
 import { jobListingProductFields } from "../products/sales";
+
+type Contact = Pick<Doc<"jobListingContacts">, "name" | "email" | "phone">;
+
+const sameContact = (a: Contact, b: Contact) =>
+	a.name === b.name && (a.email ?? "") === (b.email ?? "") && (a.phone ?? "") === (b.phone ?? "");
 
 function resolvePublishedAt(
 	existing: Doc<"jobListings"> | null,
@@ -67,6 +73,7 @@ export const create = mutation({
 				...contact,
 				listingId: listing,
 			});
+			await upsertContact(ctx, args.company, contact);
 		}
 
 		return listing;
@@ -128,6 +135,9 @@ export const update = mutation({
 				...contact,
 				listingId: args.id,
 			});
+			if (!contacts.some((known) => sameContact(known, contact))) {
+				await upsertContact(ctx, args.company, contact);
+			}
 		}
 
 		return listing;

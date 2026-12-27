@@ -11,6 +11,7 @@ import { ConvexError, v } from "convex/values";
 import { api } from "../../_generated/api";
 import { internalRoles, requireRole } from "../../auth/accessRights";
 import { isLocalDevelopment } from "../../auth/local";
+import { upsertContact } from "../../companies/contacts";
 import { previousCompanyReport } from "../../companies/history";
 import { mutation, query } from "../../functions";
 import { generateLinkToken, hashLinkToken } from "../../lib/tokens";
@@ -143,14 +144,21 @@ export const savePreparation = mutation({
 		)
 			throw new ConvexError("Kontaktinformasjonen er for lang.");
 		const parsed = await parseAnswers(ctx, fields, event, fields.answers);
+		const contact = {
+			name: fields.contactName.trim(),
+			email: fields.contactEmail.trim().toLowerCase(),
+		};
 		const changedContact =
-			planning.contactEmail !== fields.contactEmail.trim().toLowerCase() ||
+			planning.contactEmail !== contact.email ||
 			planning.companyId !== event.hostingCompany ||
 			planning.productId !== fields.productId;
+		if (contact.name !== planning.contactName || contact.email !== planning.contactEmail) {
+			await upsertContact(ctx, event.hostingCompany, contact);
+		}
 		await ctx.db.patch(planning._id, {
 			...fields,
-			contactName: fields.contactName.trim(),
-			contactEmail: fields.contactEmail.trim().toLowerCase(),
+			contactName: contact.name,
+			contactEmail: contact.email,
 			answers: parsed,
 			revision: revision + 1,
 			companyId: event.hostingCompany,
