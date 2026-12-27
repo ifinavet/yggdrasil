@@ -108,20 +108,22 @@ export const checkRights = query({
 	},
 });
 
-async function requireRemainingSuperAdmin(
-	ctx: MutationCtx,
-	userId: Id<"users">,
-	newRole: AccessRole | null,
-): Promise<void> {
-	if (newRole === "super-admin") return;
-	if ((await getAssignedAccessRole(ctx, userId)) !== "super-admin") return;
+export async function isLastSuperAdmin(ctx: QueryCtx, userId: Id<"users">): Promise<boolean> {
+	if ((await getAssignedAccessRole(ctx, userId)) !== "super-admin") return false;
 
 	const superAdmins = await ctx.db
 		.query("accessRights")
 		.withIndex("by_role", (q) => q.eq("role", "super-admin"))
 		.take(2);
+	return superAdmins.length <= 1;
+}
 
-	if (superAdmins.length <= 1) {
+async function requireRemainingSuperAdmin(
+	ctx: MutationCtx,
+	userId: Id<"users">,
+	newRole: AccessRole | null,
+): Promise<void> {
+	if (newRole !== "super-admin" && (await isLastSuperAdmin(ctx, userId))) {
 		throw new ConvexError("Kan ikke fjerne den siste super-administratoren.");
 	}
 }

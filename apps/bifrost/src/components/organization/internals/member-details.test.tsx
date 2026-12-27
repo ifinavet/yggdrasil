@@ -27,6 +27,7 @@ const per: ActiveMember = {
 	group: "Web",
 	positionEmail: undefined,
 	rank: undefined,
+	termEndsOn: undefined,
 	contact: { phone: "+4741234567", birthDate: "2002-02-28" },
 	fullName: "Per Hansen",
 	email: "per@ifinavet.no",
@@ -131,6 +132,7 @@ describe("MemberDetails", () => {
 				"Rediger privat e-post",
 				"Rediger uio-kortnummer",
 				"Rediger verv",
+				"Rediger verv til",
 				"Rediger gruppe",
 				"Rediger tilgangsrolle",
 			],
@@ -284,6 +286,40 @@ describe("MemberDetails", () => {
 				},
 			],
 		]);
+	});
+
+	it("extends a term and refuses a past date", async () => {
+		await open(SUPER_ADMIN, {
+			role: "admin",
+			position: "Leder",
+			group: "Styret",
+			termEndsOn: "2999-01-15",
+		});
+		expect(container.textContent).toContain("15.01.2999");
+		await click("Rediger verv til");
+		await type("Verv til", "2020-01-15");
+		await click("Lagre verv til");
+		expect(document.querySelector('[role="alert"]')?.textContent).toBe("Velg en dato frem i tid.");
+		expect(mutate).not.toHaveBeenCalled();
+
+		await type("Verv til", "2999-06-15");
+		await click("Lagre verv til");
+		expect(mutate.mock.calls[0]?.[1]).toMatchObject({
+			id: "internal1",
+			userId: "user1",
+			position: "Leder",
+			termEndsOn: "2999-06-15",
+		});
+	});
+
+	it.each([
+		["an admin on the board", ADMIN, "Leder", true],
+		["an admin on others", ADMIN, "Intern", false],
+		["a member on the board", MEMBER, "Leder", false],
+	] as const)("shows %s the end date: %#", async (_who, viewer, position, expected) => {
+		await open(viewer, { position });
+		expect(container.textContent?.includes("Uten sluttdato")).toBe(expected);
+		expect(labels("Rediger verv til")).toEqual([]);
 	});
 
 	it.each([

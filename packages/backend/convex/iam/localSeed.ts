@@ -1,4 +1,5 @@
 import { localIdentity } from "@workspace/shared/local";
+import { boardTermEnd } from "@workspace/shared/organization/term";
 import { HOUR_MS } from "@workspace/shared/time";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { AccessRole } from "../auth/accessRights";
@@ -105,7 +106,11 @@ async function insertMembers(ctx: MutationCtx, updatedAt: number) {
 		};
 		const userId = await insertInternal(ctx, person, group, position ? "admin" : "internal", {
 			contact: seedContact(index),
-			...(position && { position, rank: index + 2 }),
+			...(position && {
+				position,
+				rank: index + 2,
+				termEndsOn: index % 4 === 3 ? undefined : boardTermEnd(Date.now()),
+			}),
 		});
 		if (index % 5 !== 2) {
 			await ctx.db.insert("students", {
@@ -176,7 +181,12 @@ export const seed = internalMutation({
 				group,
 				role,
 				group === "Styret"
-					? { position: "Leder", rank: 1, positionEmail: "leder@ifinavet.no" }
+					? {
+							position: "Leder",
+							rank: 1,
+							positionEmail: "leder@ifinavet.no",
+							termEndsOn: boardTermEnd(now),
+						}
 					: {},
 			);
 			return insertAccount(ctx, person, group, { userId, ...fields }, welcomed);

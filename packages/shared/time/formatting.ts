@@ -53,6 +53,10 @@ export function formatOsloDate(timestamp: number, pattern: string): string {
 	return formatLocalDate(timestamp, OSLO_TIME_ZONE, pattern);
 }
 
+export function formatIsoDate(date: string): string {
+	return date.split("-").reverse().join(".");
+}
+
 export function formatOsloToday(): string {
 	return formatOsloDate(Date.now(), DATE_PATTERNS.numericDate);
 }

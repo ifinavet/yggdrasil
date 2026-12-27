@@ -48,7 +48,3 @@ export const contactSchemas = {
 export function formatPhone(value: string) {
 	return value.replace(NORWEGIAN_NUMBER, "$1 $2 $3");
 }
-
-export function formatBirthDate(value: string) {
-	return value.split("-").reverse().join(".");
-}

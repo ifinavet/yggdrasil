@@ -182,33 +182,36 @@ export const getAllInternals = query({
 		]);
 
 		return await Promise.all(
-			internals.map(async ({ _id, userId, position, group, positionEmail, rank, contact }) => {
-				const [user, account] = await Promise.all([
-					ctx.db.get(userId),
-					ctx.db
-						.query("memberAccounts")
-						.withIndex("by_userId", (q) => q.eq("userId", userId))
-						.first(),
-				]);
+			internals.map(
+				async ({ _id, userId, position, group, positionEmail, rank, termEndsOn, contact }) => {
+					const [user, account] = await Promise.all([
+						ctx.db.get(userId),
+						ctx.db
+							.query("memberAccounts")
+							.withIndex("by_userId", (q) => q.eq("userId", userId))
+							.first(),
+					]);
 
-				return {
-					_id,
-					userId,
-					position,
-					group,
-					positionEmail,
-					rank,
-					pending: false as const,
-					contact: contact ?? {},
-					fullName: user ? `${user.firstName} ${user.lastName}` : "Ukjent, Error",
-					email: account?.workspaceEmail ?? user?.email ?? "Ukjent, Error",
-					uioEmail: account?.uioEmail,
-					studyProgram: await studyProgramFor(ctx, userId, account?.uioEmail),
-					image: user?.image,
-					isSelf: _id === own?._id,
-					...(isAdmin ? await managementDetails(ctx, userId, account) : {}),
-				};
-			}),
+					return {
+						_id,
+						userId,
+						position,
+						group,
+						positionEmail,
+						rank,
+						termEndsOn,
+						pending: false as const,
+						contact: contact ?? {},
+						fullName: user ? `${user.firstName} ${user.lastName}` : "Ukjent, Error",
+						email: account?.workspaceEmail ?? user?.email ?? "Ukjent, Error",
+						uioEmail: account?.uioEmail,
+						studyProgram: await studyProgramFor(ctx, userId, account?.uioEmail),
+						image: user?.image,
+						isSelf: _id === own?._id,
+						...(isAdmin ? await managementDetails(ctx, userId, account) : {}),
+					};
+				},
+			),
 		);
 	},
 });
