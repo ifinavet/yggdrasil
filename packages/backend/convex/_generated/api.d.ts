@@ -209,6 +209,8 @@ import type * as users_clerk_http from "../users/clerk/http.js";
 import type * as users_clerk_mutations from "../users/clerk/mutations.js";
 import type * as users_guides_mutations from "../users/guides/mutations.js";
 import type * as users_guides_queries from "../users/guides/queries.js";
+import type * as users_organization_contact from "../users/organization/contact.js";
+import type * as users_organization_former from "../users/organization/former.js";
 import type * as users_organization_groups from "../users/organization/groups.js";
 import type * as users_organization_helper from "../users/organization/helper.js";
 import type * as users_organization_mutations from "../users/organization/mutations.js";
@@ -426,6 +428,8 @@ declare const fullApi: ApiFromModules<{
   "users/clerk/mutations": typeof users_clerk_mutations;
   "users/guides/mutations": typeof users_guides_mutations;
   "users/guides/queries": typeof users_guides_queries;
+  "users/organization/contact": typeof users_organization_contact;
+  "users/organization/former": typeof users_organization_former;
   "users/organization/groups": typeof users_organization_groups;
   "users/organization/helper": typeof users_organization_helper;
   "users/organization/mutations": typeof users_organization_mutations;

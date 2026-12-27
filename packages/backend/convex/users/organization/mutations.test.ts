@@ -9,7 +9,7 @@ import {
 } from "../../../test/fixtures";
 import { api } from "../../_generated/api";
 
-const upsertBoardMember = api.users.organization.mutations.upsertBoardMember;
+const { upsertBoardMember, vacatePosition } = api.users.organization.mutations;
 
 async function setupHandover() {
 	const { t } = await setup();
@@ -31,7 +31,7 @@ async function setupHandover() {
 			positionEmail: "leder@example.test",
 			role: "admin",
 		});
-	return { t, outgoing, outgoingId, incoming, handOver };
+	return { t, caller, outgoing, outgoingId, incoming, handOver };
 }
 
 describe("upsertBoardMember", () => {
@@ -72,5 +72,31 @@ describe("upsertBoardMember", () => {
 			position: "Leder",
 			rank: 1,
 		});
+	});
+});
+
+describe("vacatePosition", () => {
+	it("makes the holder an ordinary member and leaves the rest of the board", async () => {
+		const { t, caller, outgoing, outgoingId } = await setupHandover();
+		await asUser(t, caller).mutation(vacatePosition, { id: outgoingId });
+
+		const { member, role } = await t.run(async (ctx) => ({
+			member: await ctx.db.get(outgoingId),
+			role: await ctx.db
+				.query("accessRights")
+				.withIndex("by_userId", (q) => q.eq("userId", outgoing._id))
+				.unique(),
+		}));
+		expect(member).toMatchObject({ position: "Intern", group: "", positionEmail: "" });
+		expect(member).not.toHaveProperty("rank");
+		expect(role?.role).toBe("internal");
+	});
+
+	it("is closed to admins", async () => {
+		const { t, outgoing, outgoingId } = await setupHandover();
+		await expect(asUser(t, outgoing).mutation(vacatePosition, { id: outgoingId })).rejects.toThrow(
+			"Unauthorized",
+		);
+		expect(await t.run((ctx) => ctx.db.get(outgoingId))).toMatchObject({ position: "Leder" });
 	});
 });

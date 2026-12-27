@@ -1,9 +1,9 @@
 import { ConvexError, v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
-import { internalRoles, linkedUserId, superAdminRoles, userHasRole } from "../auth/accessRights";
+import { internalRoles, superAdminRoles, userHasRole } from "../auth/accessRights";
 import { getCurrentUser, getCurrentUserOrThrow } from "../auth/currentUser";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
-import { internalForUser } from "../users/organization/helper";
+import { internalForCaller } from "../users/organization/helper";
 
 const BOARD_GROUP = "Styret";
 
@@ -12,8 +12,7 @@ async function getPlanRights(ctx: QueryCtx | MutationCtx, userId: Id<"users">) {
 		return { canPlan: true, canManageAccess: true };
 	if (!(await userHasRole(ctx, userId, internalRoles)))
 		return { canPlan: false, canManageAccess: false };
-	const memberId = (await linkedUserId(ctx, userId)) ?? userId;
-	const internal = await internalForUser(ctx, memberId);
+	const internal = await internalForCaller(ctx, userId);
 	const onBoard = internal?.group === BOARD_GROUP;
 	return { canPlan: onBoard || internal?.semesterPlanAccess === true, canManageAccess: onBoard };
 }

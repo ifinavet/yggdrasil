@@ -94,6 +94,13 @@ crons.cron(
 	{},
 );
 
+crons.cron(
+	"Erase former members after the retention period",
+	"45 3 * * *",
+	internal.users.organization.former.purgeExpired,
+	{},
+);
+
 crons.cron("Reconcile workspace accounts", "30 3 * * *", internal.iam.actions.reconcile, {});
 
 crons.interval(

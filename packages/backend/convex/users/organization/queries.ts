@@ -1,7 +1,20 @@
 import { BOARD_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
 import { ConvexError, v } from "convex/values";
-import { adminRoles, internalRoles, requireRole } from "../../auth/accessRights";
-import { query } from "../../functions";
+import type { Doc, Id } from "../../_generated/dataModel";
+import {
+	adminRoles,
+	getAssignedAccessRole,
+	internalRoles,
+	requireRole,
+	userHasRole,
+} from "../../auth/accessRights";
+import { type QueryCtx, query } from "../../functions";
+import { usersWithEmail } from "../../iam/accounts";
+import { studentForUser } from "../students/helper";
+import { onboardingContact } from "./former";
+import { internalForCaller } from "./helper";
+
+const MAX_PENDING = 200;
 
 export const getBoardMemberByPosition = query({
 	args: {
@@ -116,71 +129,110 @@ export const getAll = query({
 		const internals = await ctx.db.query("internals").collect();
 
 		return await Promise.all(
-			internals.map(async (internal) => {
-				const user = await ctx.db.get(internal.userId);
-				if (!user)
-					return {
-						...internal,
-						fullName: "Ukjent, Error",
-					};
-
+			internals.map(async ({ _id, userId, position, group, semesterPlanAccess }) => {
+				const user = await ctx.db.get(userId);
 				return {
-					...internal,
-					fullName: `${user.firstName} ${user.lastName}`,
+					_id,
+					userId,
+					position,
+					group,
+					semesterPlanAccess,
+					fullName: user ? `${user.firstName} ${user.lastName}` : "Ukjent, Error",
 				};
 			}),
 		);
 	},
 });
 
+async function studyProgramFor(
+	ctx: QueryCtx,
+	userId: Id<"users"> | undefined,
+	uioEmail: string | undefined,
+) {
+	const own = userId ? await studentForUser(ctx, userId) : null;
+	if (own || !uioEmail) return own?.studyProgram;
+	const users = await usersWithEmail(ctx, [uioEmail]);
+	const students = await Promise.all(users.map(({ _id }) => studentForUser(ctx, _id)));
+	return students.find((student) => student !== null)?.studyProgram;
+}
+
+async function managementDetails(
+	ctx: QueryCtx,
+	userId: Id<"users">,
+	account: Doc<"memberAccounts"> | null,
+) {
+	return {
+		role: await getAssignedAccessRole(ctx, userId),
+		connections: account && {
+			uioEmail: account.uioEmail,
+			google: account.google,
+			welcomeSent: account.welcomeSentAt !== undefined,
+			slackLinked: account.slackUserId !== undefined,
+		},
+	};
+}
+
 export const getAllInternals = query({
 	handler: async (ctx) => {
-		await requireRole(ctx, adminRoles);
-
-		const internals = await ctx.db
-			.query("internals")
-			.withIndex("by_position", (q) => q.eq("position", "Intern"))
-			.collect();
+		const caller = await requireRole(ctx, internalRoles);
+		const [isAdmin, own, internals] = await Promise.all([
+			userHasRole(ctx, caller._id, adminRoles),
+			internalForCaller(ctx, caller._id),
+			ctx.db.query("internals").collect(),
+		]);
 
 		return await Promise.all(
-			internals.map(async (internal) => {
-				const user = await ctx.db.get(internal.userId);
-
-				const rights = await ctx.db
-					.query("accessRights")
-					.withIndex("by_userId", (q) => q.eq("userId", internal.userId))
-					.first();
-
-				const account = await ctx.db
-					.query("memberAccounts")
-					.withIndex("by_userId", (q) => q.eq("userId", internal.userId))
-					.first();
-				const connections = account && {
-					uioEmail: account.uioEmail,
-					google: account.google,
-					welcomeSent: account.welcomeSentAt !== undefined,
-					slackLinked: account.slackUserId !== undefined,
-				};
-
-				if (!user)
-					return {
-						...internal,
-						fullName: "Ukjent, Error",
-						email: "Ukjent, Error",
-						image: null,
-						role: rights?.role,
-						connections,
-					};
+			internals.map(async ({ _id, userId, position, group, positionEmail, rank, contact }) => {
+				const [user, account] = await Promise.all([
+					ctx.db.get(userId),
+					ctx.db
+						.query("memberAccounts")
+						.withIndex("by_userId", (q) => q.eq("userId", userId))
+						.first(),
+				]);
 
 				return {
-					...internal,
-					fullName: `${user.firstName} ${user.lastName}`,
-					email: user.email,
-					image: user.image,
-					role: rights?.role,
-					connections,
+					_id,
+					userId,
+					position,
+					group,
+					positionEmail,
+					rank,
+					pending: false as const,
+					contact: contact ?? {},
+					fullName: user ? `${user.firstName} ${user.lastName}` : "Ukjent, Error",
+					email: account?.workspaceEmail ?? user?.email ?? "Ukjent, Error",
+					uioEmail: account?.uioEmail,
+					studyProgram: await studyProgramFor(ctx, userId, account?.uioEmail),
+					image: user?.image,
+					isSelf: _id === own?._id,
+					...(isAdmin ? await managementDetails(ctx, userId, account) : {}),
 				};
 			}),
+		);
+	},
+});
+
+export const getPendingMembers = query({
+	args: {},
+	handler: async (ctx) => {
+		await requireRole(ctx, internalRoles);
+		const accounts = await ctx.db
+			.query("memberAccounts")
+			.withIndex("by_stage", (q) => q.eq("stage", "onboarding"))
+			.take(MAX_PENDING);
+		return await Promise.all(
+			accounts.map(async (account) => ({
+				_id: account._id,
+				pending: true as const,
+				position: "Intern",
+				group: account.group,
+				contact: (await onboardingContact(ctx, account)).contact ?? {},
+				fullName: `${account.firstName} ${account.lastName}`,
+				email: account.workspaceEmail,
+				uioEmail: account.uioEmail,
+				studyProgram: await studyProgramFor(ctx, undefined, account.uioEmail),
+			})),
 		);
 	},
 });

@@ -1,6 +1,29 @@
+import { CONTACT_FIELDS } from "@workspace/shared/organization/contact";
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
 import { softDeleteFields } from "../../deletions/fields";
+import { literalUnion } from "../../lib/validators";
+
+export const contactFields = {
+	contact: v.optional(
+		v.object({
+			phone: v.optional(v.string()),
+			birthDate: v.optional(v.string()),
+			privateEmail: v.optional(v.string()),
+			cardNumber: v.optional(v.string()),
+		}),
+	),
+	contactHistory: v.optional(
+		v.array(
+			v.object({
+				field: literalUnion(CONTACT_FIELDS),
+				before: v.optional(v.string()),
+				changedBy: v.id("users"),
+				changedAt: v.number(),
+			}),
+		),
+	),
+};
 
 export const organizationSchema = {
 	internals: defineTable({
@@ -10,11 +33,13 @@ export const organizationSchema = {
 		positionEmail: v.optional(v.string()),
 		rank: v.optional(v.number()),
 		semesterPlanAccess: v.optional(v.boolean()),
+		...contactFields,
 		...softDeleteFields,
 	})
 		.index("by_position", ["position"])
 		.index("by_userId", ["userId"])
-		.index("by_group", ["group"]),
+		.index("by_group", ["group"])
+		.index("by_deletedAt", ["deletedAt"]),
 
 	internalGroups: defineTable({
 		name: v.string(),

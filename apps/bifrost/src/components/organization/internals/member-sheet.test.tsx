@@ -1,0 +1,307 @@
+// @vitest-environment jsdom
+import type { Id } from "@workspace/backend/convex/dataModel";
+import { useMutation, useQuery } from "convex/react";
+import { getFunctionName } from "convex/server";
+import { ConvexError } from "convex/values";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { toast } from "sonner";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MemberSheet, type Viewer } from "./member-sheet";
+import type { ActiveMember, Member } from "./members";
+
+vi.mock("convex/react", () => ({ useMutation: vi.fn(), useQuery: vi.fn() }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("posthog-js/react", () => ({ usePostHog: () => ({ capture: vi.fn() }) }));
+
+const MEMBER: Viewer = { isAdmin: false, isSuperAdmin: false };
+const ADMIN: Viewer = { isAdmin: true, isSuperAdmin: false };
+const SUPER_ADMIN: Viewer = { isAdmin: true, isSuperAdmin: true };
+
+const per: ActiveMember = {
+	_id: "internal1" as Id<"internals">,
+	userId: "user1" as Id<"users">,
+	pending: false,
+	position: "Intern",
+	group: "Web",
+	positionEmail: undefined,
+	rank: undefined,
+	contact: { phone: "+4741234567", birthDate: "2002-02-28" },
+	fullName: "Per Hansen",
+	email: "per@ifinavet.no",
+	uioEmail: "perha@uio.no",
+	studyProgram: undefined,
+	image: undefined,
+	isSelf: false,
+};
+
+const mutate = vi.fn(async (_name: string, _args: unknown): Promise<unknown> => null);
+const writeText = vi.fn(async (_text: string) => undefined);
+
+let container: HTMLDivElement;
+let root: Root;
+
+beforeEach(() => {
+	Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+	vi.clearAllMocks();
+	globalThis.ResizeObserver = class {
+		observe() {}
+		unobserve() {}
+		disconnect() {}
+	};
+	window.matchMedia = vi.fn(() => ({
+		addEventListener: vi.fn(),
+		removeEventListener: vi.fn(),
+	})) as never;
+	Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+	vi.mocked(useMutation).mockImplementation(
+		((reference: never) => (args: unknown) => mutate(getFunctionName(reference), args)) as never,
+	);
+	container = document.body.appendChild(document.createElement("div"));
+	root = createRoot(container);
+});
+
+afterEach(() => {
+	act(() => root.unmount());
+	container.remove();
+});
+
+const show = (viewer: Viewer, member: Member) =>
+	act(async () =>
+		root.render(
+			<MemberSheet
+				member={member}
+				open
+				onClose={vi.fn()}
+				viewer={viewer}
+				groups={["Web", "Bedrift"]}
+			/>,
+		),
+	);
+
+const open = (viewer: Viewer, overrides: Partial<ActiveMember> = {}) =>
+	show(viewer, { ...per, ...overrides });
+
+const labels = (prefix: string) =>
+	[...document.querySelectorAll("button")]
+		.map(({ ariaLabel, textContent }) => ariaLabel ?? textContent ?? "")
+		.filter((label) => label.startsWith(prefix));
+
+const click = (label: string) =>
+	act(async () => document.querySelector<HTMLElement>(`button[aria-label="${label}"]`)?.click());
+
+async function type(label: string, value: string) {
+	const input = document.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`);
+	if (!input) throw new Error(`Expected an input for ${label}.`);
+	await act(async () => {
+		Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
+		input.dispatchEvent(new Event("input", { bubbles: true }));
+	});
+}
+
+const CONTACT_EDITS = [
+	"Rediger telefon",
+	"Rediger fødselsdato",
+	"Rediger privat e-post",
+	"Rediger uio-kortnummer",
+];
+
+describe("MemberSheet", () => {
+	it.each([
+		["a member on others", MEMBER, {}, []],
+		["a member on themselves", MEMBER, { isSelf: true }, CONTACT_EDITS],
+		["an admin on others", ADMIN, { role: "internal" }, [...CONTACT_EDITS, "Rediger gruppe"]],
+		[
+			"a super-admin on the board",
+			SUPER_ADMIN,
+			{ role: "admin", position: "Leder", group: "Styret" },
+			[
+				"Rediger telefon",
+				"Rediger fødselsdato",
+				"Rediger verv-e-post",
+				"Rediger privat e-post",
+				"Rediger uio-kortnummer",
+				"Rediger verv",
+				"Rediger gruppe",
+				"Rediger tilgangsrolle",
+			],
+		],
+	] as const)("offers the right edits to %s", async (_who, viewer, overrides, expected) => {
+		await open(viewer, overrides);
+		expect(labels("Rediger")).toEqual(expected);
+	});
+
+	it.each([
+		["a member", MEMBER, {}, false],
+		["an admin", ADMIN, { role: "internal" }, true],
+		["an admin on another admin", ADMIN, { role: "admin" }, false],
+		["a super-admin on an admin", SUPER_ADMIN, { role: "admin" }, true],
+		["a super-admin on the board", SUPER_ADMIN, { role: "admin", position: "Leder" }, false],
+		["a super-admin on themselves", SUPER_ADMIN, { role: "super-admin", isSelf: true }, false],
+	] as const)("lets %s remove: %#", async (_who, viewer, overrides, expected) => {
+		await open(viewer, overrides);
+		expect(labels("Fjern medlem").length > 0).toBe(expected);
+	});
+
+	it("only edits contact details before the first sign-in", async () => {
+		const pending: Member = {
+			_id: "account1" as Id<"memberAccounts">,
+			pending: true,
+			position: "Intern",
+			group: "Web",
+			contact: {},
+			fullName: "Kari Ny",
+			email: "kari@ifinavet.no",
+			uioEmail: undefined,
+			studyProgram: undefined,
+		};
+		await show(SUPER_ADMIN, pending);
+		expect(labels("Rediger")).toEqual(CONTACT_EDITS);
+		expect(labels("Fjern medlem")).toEqual([]);
+		expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+			"har ikke logget inn ennå",
+		);
+
+		await show(MEMBER, pending);
+		expect(labels("Rediger")).toEqual([]);
+	});
+
+	it("shows changes and puts an old value back", async () => {
+		vi.mocked(useQuery).mockReturnValue([
+			{
+				field: "phone",
+				before: "+4790000000",
+				after: "+4741234567",
+				changedBy: "Ada",
+				changedAt: 0,
+			},
+		]);
+		await open(ADMIN, { role: "internal" });
+		await act(async () =>
+			[...document.querySelectorAll("button")]
+				.find(({ textContent }) => textContent === "Endringer")
+				?.click(),
+		);
+		await click("Hent tilbake telefon 900 00 000");
+		expect(mutate.mock.calls).toEqual([
+			[
+				"users/organization/contact:save",
+				{ memberId: "internal1", field: "phone", value: "+4790000000" },
+			],
+		]);
+	});
+
+	it.each([
+		["a member on others", MEMBER, {}, false],
+		["a member on themselves", MEMBER, { isSelf: true }, true],
+		["an admin on others", ADMIN, {}, true],
+	] as const)("lets %s see changes: %#", async (_who, viewer, overrides, expected) => {
+		await open(viewer, overrides);
+		expect(labels("Endringer").length > 0).toBe(expected);
+	});
+
+	it("hides roles and account status from members", async () => {
+		await open(MEMBER);
+		const text = document.querySelector('[role="dialog"]')?.textContent;
+		expect(text).not.toContain("Tilgangsrolle");
+		expect(text).not.toContain("Google Workspace");
+	});
+
+	it("copies a value and links the number", async () => {
+		await open(MEMBER);
+		await click("Kopier telefon");
+		await click("Kopier fødselsdato");
+		expect(writeText.mock.calls).toEqual([["41234567"], ["28.02.2002"]]);
+		expect(document.querySelector('a[href="tel:+4741234567"]')?.textContent).toBe("412 34 567");
+	});
+
+	it("offers no copy for a missing value", async () => {
+		await open(MEMBER);
+		expect(labels("Kopier privat e-post")).toEqual([]);
+	});
+
+	it("edits in place and saves one field", async () => {
+		await open(ADMIN, { role: "internal" });
+		await click("Rediger telefon");
+		expect(document.querySelector<HTMLInputElement>('input[aria-label="Telefon"]')?.value).toBe(
+			"412 34 567",
+		);
+		await type("Telefon", "900 00 000");
+		await click("Lagre telefon");
+
+		expect(mutate.mock.calls).toEqual([
+			[
+				"users/organization/contact:save",
+				{ memberId: "internal1", field: "phone", value: "900 00 000" },
+			],
+		]);
+		expect(document.querySelector('input[aria-label="Telefon"]')).toBeNull();
+	});
+
+	it("explains a bad value and sends nothing", async () => {
+		await open(ADMIN, { role: "internal" });
+		await click("Rediger telefon");
+		await type("Telefon", "123");
+		await click("Lagre telefon");
+
+		expect(document.querySelector('[role="alert"]')?.textContent).toBe(
+			"Skriv åtte siffer, eller begynn med + og landkode.",
+		);
+		expect(mutate).not.toHaveBeenCalled();
+	});
+
+	it("clears a field with a blank value", async () => {
+		await open(ADMIN, { role: "internal" });
+		await click("Rediger fødselsdato");
+		await type("Fødselsdato", "");
+		await click("Lagre fødselsdato");
+		expect(mutate.mock.calls[0]?.[1]).toMatchObject({ field: "birthDate", value: "" });
+	});
+
+	it("edits one part of a position and keeps the rest", async () => {
+		await open(SUPER_ADMIN, { role: "editor", position: "Leder", group: "Styret" });
+		await click("Rediger verv");
+		await type("Verv", " ");
+		await click("Lagre verv");
+		expect(document.querySelector('[role="alert"]')?.textContent).toBe("Skriv hva vervet heter.");
+		expect(mutate).not.toHaveBeenCalled();
+
+		await type("Verv", "Nestleder");
+		await click("Lagre verv");
+		expect(mutate.mock.calls).toEqual([
+			[
+				"users/organization/mutations:upsertBoardMember",
+				{
+					id: "internal1",
+					userId: "user1",
+					position: "Nestleder",
+					group: "Styret",
+					positionEmail: undefined,
+					role: "editor",
+				},
+			],
+		]);
+	});
+
+	it.each([
+		["a super-admin on the board", SUPER_ADMIN, "Leder", true],
+		["a super-admin on others", SUPER_ADMIN, "Intern", false],
+		["an admin on the board", ADMIN, "Leder", false],
+	] as const)("lets %s transfer a position: %#", async (_who, viewer, position, expected) => {
+		await open(viewer, { role: "admin", position });
+		expect(labels("Overfør vervet").length > 0).toBe(expected);
+	});
+
+	it("keeps the editor open when saving fails", async () => {
+		mutate.mockRejectedValueOnce(new ConvexError("Fant ikke det interne medlemmet."));
+		await open(ADMIN, { role: "internal" });
+		await click("Rediger telefon");
+		await type("Telefon", "900 00 000");
+		await click("Lagre telefon");
+
+		expect(toast.error).toHaveBeenCalledWith("Kunne ikke lagre telefon", {
+			description: "Fant ikke det interne medlemmet.",
+		});
+		expect(document.querySelector('input[aria-label="Telefon"]')).not.toBeNull();
+	});
+});

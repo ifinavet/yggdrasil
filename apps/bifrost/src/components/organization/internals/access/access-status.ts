@@ -67,6 +67,7 @@ export type OnboardingPrefill = Readonly<{
 	lastName: string;
 	uioEmail: string;
 	workspaceEmail: string;
+	group?: string;
 }>;
 
 export function prefillFromDrift(drift: AccessDrift): OnboardingPrefill | null {

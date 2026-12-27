@@ -56,6 +56,11 @@ export const sidebarNavigation = {
 					path: "/leaderboard",
 				},
 				{
+					title: "Organisasjon",
+					icon: GitForkIcon,
+					path: "/organization",
+				},
+				{
 					title: "Resurser",
 					icon: BookOpenIcon,
 					path: "/resources",
@@ -83,11 +88,6 @@ export const sidebarNavigation = {
 					title: "Studenter",
 					icon: UsersIcon,
 					path: "/students",
-				},
-				{
-					title: "Organisasjon",
-					icon: GitForkIcon,
-					path: "/organization",
 				},
 			],
 		},

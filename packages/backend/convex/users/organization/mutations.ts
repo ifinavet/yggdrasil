@@ -1,4 +1,5 @@
 import { ConvexError, v } from "convex/values";
+import type { Doc } from "../../_generated/dataModel";
 import {
 	accessRoles,
 	adminRoles,
@@ -9,9 +10,31 @@ import {
 	superAdminRoles,
 } from "../../auth/accessRights";
 import { deletionReceipt, softDelete } from "../../deletions/softDelete";
-import { mutation } from "../../functions";
+import { type MutationCtx, mutation } from "../../functions";
 import { requireBoardGroupAccess } from "../../semesterPlanning/access";
 import { internalForUser } from "./helper";
+
+async function stepDown(ctx: MutationCtx, caller: Doc<"users">, member: Doc<"internals">) {
+	await ctx.db.patch(member._id, {
+		group: "",
+		positionEmail: "",
+		position: "Intern",
+		rank: undefined,
+	});
+	if (member.userId !== caller._id) await assignAccessRole(ctx, member.userId, "internal");
+}
+
+export const vacatePosition = mutation({
+	args: { id: v.id("internals") },
+	returns: v.null(),
+	handler: async (ctx, { id }) => {
+		const caller = await requireRole(ctx, superAdminRoles);
+		const member = await ctx.db.get(id);
+		if (!member) throw new ConvexError("Fant ikke styremedlemmet.");
+		await stepDown(ctx, caller, member);
+		return null;
+	},
+});
 
 export const upsertBoardMember = mutation({
 	args: {
@@ -37,16 +60,7 @@ export const upsertBoardMember = mutation({
 				positionEmail,
 			});
 		} else {
-			await ctx.db.patch(id, {
-				group: "",
-				positionEmail: "",
-				position: "Intern",
-				rank: undefined,
-			});
-
-			if (currentBoardMember.userId !== caller._id) {
-				await assignAccessRole(ctx, currentBoardMember.userId, "internal");
-			}
+			await stepDown(ctx, caller, currentBoardMember);
 
 			const newBoardMember = await internalForUser(ctx, userId);
 			if (!newBoardMember)
