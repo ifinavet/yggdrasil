@@ -32,7 +32,8 @@ function connectedGoogle(ctx: ActionCtx, config: Parameters<typeof googleClient>
 const PASSWORD_ALPHABET = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const PASSWORD_LENGTH = 16;
 
-type Account = Doc<"memberAccounts"> & { inviterEmail?: string };
+type Account = Doc<"memberAccounts"> &
+	Pick<Doc<"users">, "firstName" | "lastName"> & { inviterEmail?: string };
 
 export function temporaryPassword() {
 	return Array.from(

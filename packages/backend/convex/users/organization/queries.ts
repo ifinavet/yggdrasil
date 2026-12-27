@@ -11,6 +11,8 @@ import {
 } from "../../auth/accessRights";
 import { type QueryCtx, query } from "../../functions";
 import { usersWithEmail } from "../../iam/accounts";
+import { accountName } from "../../iam/names";
+import { fullName } from "../names";
 import { studentForUser } from "../students/helper";
 import { onboardingContact } from "./former";
 import { internalForCaller } from "./helper";
@@ -236,7 +238,7 @@ export const getPendingMembers = query({
 				position: NO_POSITION,
 				group: await groupName(ctx, account),
 				contact: (await onboardingContact(ctx, account)).contact ?? {},
-				fullName: `${account.firstName} ${account.lastName}`,
+				fullName: fullName(await accountName(ctx, account)),
 				email: account.workspaceEmail,
 				uioEmail: account.uioEmail,
 				studyProgram: await studyProgramFor(ctx, undefined, account.uioEmail),
