@@ -156,7 +156,10 @@ export async function isEventOrganizerOrAdmin(
 	return organizer !== null;
 }
 
-export type NewEvent = Omit<Doc<"events">, "_id" | "_creationTime" | "slug" | "formId">;
+export type NewEvent = Omit<
+	Doc<"events">,
+	"_id" | "_creationTime" | "slug" | "formId" | "semesterId"
+> & { semesterId?: Id<"semesters"> };
 
 export async function insertEventWithOrganizers(
 	ctx: MutationCtx,

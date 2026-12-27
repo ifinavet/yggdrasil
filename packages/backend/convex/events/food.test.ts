@@ -1,13 +1,10 @@
 import { nameKey } from "@workspace/shared/utils";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
 	asUser,
 	setupAdminAndEditor as fixture,
-	grantRole,
-	insertApplication,
 	insertEvent,
 	insertFoodItem,
-	insertSemester,
 	insertUser,
 	refusalMessageFrom,
 	setup,
@@ -15,40 +12,6 @@ import {
 import { api } from "../_generated/api";
 
 const springEvent = new Date("2027-02-10T10:00:00Z").getTime();
-
-const { clearText } = api.events.food;
-
-describe("clearText", () => {
-	it("removes the old text and keeps the choice, deleted rows included", async () => {
-		vi.useFakeTimers();
-		const { t, companyId, admin } = await fixture();
-		const user = await insertUser(t, "leder@example.test");
-		await grantRole(t, user._id, "super-admin");
-		const sushi = await insertFoodItem(t, "sushi");
-		const semesterId = await insertSemester(t);
-		const [chosen, textOnly, deleted, application] = [
-			await insertEvent(t, companyId, { food: "Sushi", foodItem: sushi, foodGuessed: true }),
-			await insertEvent(t, companyId, { food: "Mer info kommer" }),
-			await insertEvent(t, companyId, { food: "Pizza", deletedAt: 1 }),
-			await insertApplication(t, semesterId, { food: "Pizza", foodItem: sushi }),
-		];
-
-		expect(await refusalMessageFrom(admin.mutation(clearText, {}))).toContain("Unauthorized");
-		await asUser(t, user).mutation(clearText, {});
-		await t.finishAllScheduledFunctions(vi.runAllTimers);
-		vi.useRealTimers();
-
-		for (const id of [chosen, textOnly, deleted, application]) {
-			const row = await t.run((ctx) => ctx.db.get(id));
-			expect(row).not.toBeNull();
-			expect(row).not.toHaveProperty("food");
-			expect(row).not.toHaveProperty("foodGuessed");
-		}
-		for (const id of [chosen, application]) {
-			expect((await t.run((ctx) => ctx.db.get(id)))?.foodItem).toBe(sushi);
-		}
-	});
-});
 
 describe("eventsForFoodTagging", () => {
 	it("refuses callers below admin", async () => {
@@ -231,11 +194,6 @@ describe("createFoodItem", () => {
 			refusalMessageFrom(admin.mutation(api.events.food.createFoodItem, { name: "a".repeat(41) })),
 		).resolves.toContain("maks 40 tegn");
 	});
-});
-
-it("tells open tabs that the old job is done", async () => {
-	const { editor } = await fixture();
-	expect(await editor.query(api.events.food.backfillPending, {})).toBe(false);
 });
 
 describe("listFoodItems", () => {

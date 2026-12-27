@@ -48,11 +48,7 @@ async function hasMembers(ctx: QueryCtx, { _id }: Doc<"internalGroups">) {
 }
 
 async function hasReferences(ctx: QueryCtx | MutationCtx, group: Doc<"internalGroups">) {
-	const [members, applications, reviewedApplications] = await Promise.all([
-		ctx.db
-			.query("internals")
-			.withIndex("by_group", (q) => q.eq("group", group.name))
-			.take(1),
+	const [applications, reviewedApplications] = await Promise.all([
 		ctx.db
 			.query("admissionApplications")
 			.withIndex("by_group", (q) => q.eq("group", group._id))
@@ -62,7 +58,7 @@ async function hasReferences(ctx: QueryCtx | MutationCtx, group: Doc<"internalGr
 			.withIndex("by_reviewedGroupId", (q) => q.eq("reviewedGroupId", group._id))
 			.take(1),
 	]);
-	return Boolean(members.length || applications.length || reviewedApplications.length);
+	return Boolean(applications.length || reviewedApplications.length);
 }
 
 export const list = query({

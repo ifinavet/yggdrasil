@@ -134,7 +134,6 @@ export async function startAcceptedAdmissionOnboarding(
 	if (
 		application?.decision !== "accepted" ||
 		application.offerStatus !== "accepted" ||
-		(application.reviewedGroup && !application.reviewedGroupId) ||
 		!application.reviewedWorkspaceEmail ||
 		!application.decisionBy
 	) {
@@ -207,7 +206,6 @@ export const addUioEmail = mutation({
 		}
 		const fields = activeAccountFields(user, {
 			groupId: internalMember.groupId,
-			group: internalMember.group,
 			uioEmail,
 			previous: own,
 			updatedAt,

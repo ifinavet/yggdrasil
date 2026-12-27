@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { asUser, grantRole, insertUser, setup, type TestBackend } from "../../test/fixtures";
 import { api, internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import { PENDING_NAME } from "../users/names";
 
 const TYPED = { firstName: "Kari", lastName: "Skrevet" };
 
@@ -12,7 +11,6 @@ const insertAccount = (t: TestBackend, fields: Partial<Doc<"memberAccounts">> = 
 		ctx.db.insert("memberAccounts", {
 			workspaceEmail: "kari@ifinavet.no",
 			...TYPED,
-			group: "Bedrift",
 			stage: "onboarding",
 			google: "pending",
 			updatedAt: 0,
@@ -30,9 +28,9 @@ const shown = async (t: TestBackend, accountId: Id<"memberAccounts">) => {
 	return `${account?.firstName} ${account?.lastName}`;
 };
 
-async function admin(t: TestBackend, role: "admin" | "super-admin" = "super-admin") {
+async function admin(t: TestBackend) {
 	const user = await insertUser(t, "leder@example.test");
-	await grantRole(t, user._id, role);
+	await grantRole(t, user._id, "admin");
 	return asUser(t, user);
 }
 
@@ -66,49 +64,12 @@ describe("account name", () => {
 		await signIn(t, "Ny");
 		expect(await shown(t, accountId)).toBe("Kari Ny");
 	});
-});
 
-describe("dropAll", () => {
-	it.each([
-		["keeps the user's name", { firstName: "Kari", lastName: "Egen" }, "Kari Egen"],
-		["fills an empty user", { firstName: "", lastName: "" }, "Kari Skrevet"],
-		[
-			"fills an unfinished user",
-			{ firstName: PENDING_NAME, lastName: PENDING_NAME },
-			"Kari Skrevet",
-		],
-	])("%s", async (_case, name, expected) => {
+	it("stays the typed one when the user is gone", async () => {
 		const { t } = await setup();
-		const client = await admin(t);
-		const { _id: userId } = await insertUser(t, "kari@ifinavet.no", name);
-		const accountId = await insertAccount(t, { userId, stage: "active" });
-
-		await client.mutation(api.iam.names.dropAll, {});
-		await t.finishAllScheduledFunctions(vi.runAllTimers);
-
-		expect(await stored(t, accountId)).toEqual([undefined, undefined]);
-		expect(await shown(t, accountId)).toBe(expected);
-	});
-
-	it("keeps the typed name without a user", async () => {
-		const { t } = await setup();
-		const client = await admin(t);
 		const { _id: userId } = await insertUser(t, "borte@ifinavet.no");
 		await t.run((ctx) => ctx.db.delete(userId));
-		const ids = [await insertAccount(t), await insertAccount(t, { userId, stage: "offboarded" })];
-
-		await client.mutation(api.iam.names.dropAll, {});
-		await t.finishAllScheduledFunctions(vi.runAllTimers);
-
-		for (const id of ids) {
-			expect(await stored(t, id)).toEqual(["Kari", "Skrevet"]);
-			expect(await shown(t, id)).toBe("Kari Skrevet");
-		}
-	});
-
-	it("refuses an admin", async () => {
-		const { t } = await setup();
-		const client = await admin(t, "admin");
-		await expect(client.mutation(api.iam.names.dropAll, {})).rejects.toThrow("Unauthorized");
+		const accountId = await insertAccount(t, { userId, stage: "offboarded" });
+		expect(await shown(t, accountId)).toBe("Kari Skrevet");
 	});
 });

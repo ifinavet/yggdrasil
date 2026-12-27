@@ -46,7 +46,6 @@ function onboardingAccount() {
 			uioEmail: "karinor@uio.no",
 			firstName: "Kari",
 			lastName: "Nordmann",
-			group: "Bedrift",
 			stage: "onboarding",
 			google: "pending",
 			updatedAt: 0,

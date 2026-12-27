@@ -1,7 +1,6 @@
 "use client";
 
 import type { api } from "@workspace/backend/convex/api";
-import type { Doc } from "@workspace/backend/convex/dataModel";
 import { humanReadableDateTime, MINUTE_MS } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { type Preloaded, usePreloadedQuery } from "convex/react";
@@ -9,6 +8,7 @@ import { CalendarDays, Globe, IdCard, MapPin, Users, Utensils } from "lucide-rea
 import { useEffect, useState } from "react";
 import { useHasPassed } from "@/hooks/use-has-passed";
 import { countdownLabel, spotsLabel } from "@/utils/event-availability";
+import type { PublishedEvent } from "@/utils/published-event";
 import { registrationClosedLabel } from "@/utils/registration-closed";
 import QRCode from "./registration/qr-code";
 import RegistrationButton from "./registration/registration-button";
@@ -90,7 +90,7 @@ export function EventActionButton({
 	event,
 	registrationSummary,
 }: Readonly<{
-	event: Doc<"events">;
+	event: PublishedEvent;
 	registrationSummary: EventRegistrationSummary;
 }>) {
 	const hasMounted = useHasMounted();

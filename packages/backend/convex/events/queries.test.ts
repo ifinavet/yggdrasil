@@ -308,7 +308,6 @@ const INTERNAL_EVENT_FIELDS = [
 	"product",
 	"productGuessed",
 	"completedChecklistSteps",
-	"foodGuessed",
 	"feedbackEnabled",
 	"remindersEnabled",
 	"feedbackFormId",
@@ -328,7 +327,6 @@ async function setupEventWithInternalFields() {
 		},
 		productGuessed: true,
 		completedChecklistSteps: ["invoice-sent"],
-		foodGuessed: true,
 		feedbackEnabled: true,
 		remindersEnabled: true,
 		formId: "form-1",
@@ -341,7 +339,6 @@ async function setupEventWithInternalFields() {
 			workspaceEmail: "ansvarlig@ifinavet.no",
 			firstName: "Test",
 			lastName: "Testesen",
-			group: "Bedrift",
 			stage: "active",
 			google: "created",
 			slackUserId: "U0123456",
@@ -457,7 +454,6 @@ describe("getLinks", () => {
 				await t.run((ctx) =>
 					ctx.db.insert("internals", {
 						userId: user._id,
-						group: "",
 						position: "Intern",
 						semesterPlanAccess: true,
 					}),

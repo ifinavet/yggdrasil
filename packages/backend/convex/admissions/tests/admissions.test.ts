@@ -483,7 +483,6 @@ it("hides conflicting member identities when accepted-offer onboarding fails", a
 			uioEmail: "former-member@uio.no",
 			firstName: "Privat navn",
 			lastName: "Medlem",
-			group: "Bedrift",
 			stage: "active",
 			google: "existing",
 			updatedAt: Date.now(),

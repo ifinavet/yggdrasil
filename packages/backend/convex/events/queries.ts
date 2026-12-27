@@ -242,7 +242,9 @@ export const getEvent = query({
 			company ? ctx.db.get(company.logo) : null,
 		]);
 
-		const visibleEvent: Doc<"events"> = mayViewInternalFields ? event : publicEvent(event);
+		const visibleEvent: Omit<Doc<"events">, "semesterId"> = mayViewInternalFields
+			? event
+			: publicEvent(event);
 
 		return {
 			...visibleEvent,

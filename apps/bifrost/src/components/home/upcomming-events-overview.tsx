@@ -1,7 +1,6 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import type { Doc } from "@workspace/backend/convex/dataModel";
 import { humanReadableFullDateTime } from "@workspace/shared/time";
 import { Badge } from "@workspace/ui/components/badge";
 import {
@@ -14,7 +13,10 @@ import {
 	CardTitle,
 } from "@workspace/ui/components/card";
 import { type Preloaded, usePreloadedQuery, useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
+
+type UpcomingEvent = FunctionReturnType<typeof api.events.queries.getLatest>[number];
 
 export default function UpcomingEventsOverview({
 	preloadedEvents,
@@ -28,8 +30,8 @@ export default function UpcomingEventsOverview({
 	const endOfWeek = new Date(startOfWeek);
 	endOfWeek.setDate(endOfWeek.getDate() + 7);
 
-	const thisWeek: Doc<"events">[] = [];
-	const upcoming: Doc<"events">[] = [];
+	const thisWeek: UpcomingEvent[] = [];
+	const upcoming: UpcomingEvent[] = [];
 
 	for (const ev of events) {
 		const start = new Date(ev.eventStart);
@@ -82,7 +84,7 @@ function startOfCurrentWeek(date: Date): Date {
 export function EventCard({
 	event,
 	className,
-}: Readonly<{ event: Doc<"events">; className?: string }>) {
+}: Readonly<{ event: UpcomingEvent; className?: string }>) {
 	const mainOrganizer = useQuery(api.events.queries.getOrganizersByEventId, {
 		id: event._id,
 	});

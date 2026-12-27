@@ -29,7 +29,6 @@ async function vacate(ctx: MutationCtx, member: Doc<"internals">, changedBy?: Id
 		member._id,
 		{
 			groupId: undefined,
-			group: undefined,
 			positionEmail: "",
 			position: NO_POSITION,
 			rank: undefined,

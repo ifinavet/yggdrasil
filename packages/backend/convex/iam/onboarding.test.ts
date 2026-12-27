@@ -116,7 +116,6 @@ describe("starting onboarding", () => {
 					decisionSentAt: Date.now(),
 					offerStatus: "pending",
 					offerDeadline: Date.now() + 24 * 60 * 60 * 1000,
-					reviewedGroup: newMember.group,
 					reviewedGroupId: groupId,
 					reviewedWorkspaceEmail: newMember.workspaceEmail,
 					studentProfile: {
@@ -431,9 +430,7 @@ describe("starting onboarding", () => {
 		).toBe("kari.nordmann@ifinavet.no er allerede lagt til.");
 
 		const existing = await insertUser(t, "ola@uio.no");
-		await t.run((ctx) =>
-			ctx.db.insert("internals", { userId: existing._id, group: "Styret", position: "Leder" }),
-		);
+		await t.run((ctx) => ctx.db.insert("internals", { userId: existing._id, position: "Leder" }));
 		expect(
 			await refusalMessageFrom(
 				client.mutation(api.iam.mutations.startOnboarding, {
@@ -510,9 +507,7 @@ describe("starting onboarding", () => {
 	it("lists each internal with the connections of their account", async () => {
 		const existing = await insertUser(t, newMember.uioEmail);
 		const legacy = await insertUser(t, "gammel@ifinavet.no");
-		await t.run((ctx) =>
-			ctx.db.insert("internals", { userId: legacy._id, group: "Styret", position: "Intern" }),
-		);
+		await t.run((ctx) => ctx.db.insert("internals", { userId: legacy._id, position: "Intern" }));
 		await onboard();
 
 		const internals = await asUser(t, admin).query(

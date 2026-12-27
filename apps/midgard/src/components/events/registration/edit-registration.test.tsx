@@ -2,6 +2,7 @@ import type { Doc } from "@workspace/backend/convex/dataModel";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
+import type { PublishedEvent } from "@/utils/published-event";
 import EditRegistration from "./edit-registration";
 
 const { passThrough } = vi.hoisted(() => ({
@@ -25,7 +26,7 @@ it.each([true, false])("shows the unregister button only while it works (%s)", (
 			registration={{ _id: "registration", note: "" } as Doc<"registrations">}
 			canUnregister={canUnregister}
 			disabled={false}
-			event={{ _id: "event", title: "Kodekveld", eventStart: 0 } as Doc<"events">}
+			event={{ _id: "event", title: "Kodekveld", eventStart: 0 } as PublishedEvent}
 		/>,
 	);
 

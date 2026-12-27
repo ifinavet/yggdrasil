@@ -30,10 +30,8 @@ import type * as admissions_semester from "../admissions/semester.js";
 import type * as auth_accessRights from "../auth/accessRights.js";
 import type * as auth_currentUser from "../auth/currentUser.js";
 import type * as auth_local from "../auth/local.js";
-import type * as cleanup from "../cleanup.js";
 import type * as companies_applications from "../companies/applications.js";
 import type * as companies_billingAddresses from "../companies/billingAddresses.js";
-import type * as companies_billingBackfill from "../companies/billingBackfill.js";
 import type * as companies_contacts from "../companies/contacts.js";
 import type * as companies_helper from "../companies/helper.js";
 import type * as companies_history from "../companies/history.js";
@@ -54,7 +52,6 @@ import type * as emails from "../emails.js";
 import type * as engagement_alerts from "../engagement/alerts.js";
 import type * as engagement_attendance from "../engagement/attendance.js";
 import type * as engagement_audience from "../engagement/audience.js";
-import type * as engagement_backfill from "../engagement/backfill.js";
 import type * as engagement_curves from "../engagement/curves.js";
 import type * as engagement_forecastSeed from "../engagement/forecastSeed.js";
 import type * as engagement_history from "../engagement/history.js";
@@ -231,7 +228,6 @@ import type * as users_organization_queries from "../users/organization/queries.
 import type * as users_organization_undo from "../users/organization/undo.js";
 import type * as users_students_helper from "../users/students/helper.js";
 import type * as users_students_mutations from "../users/students/mutations.js";
-import type * as users_students_names from "../users/students/names.js";
 import type * as users_students_queries from "../users/students/queries.js";
 
 import type {
@@ -263,10 +259,8 @@ declare const fullApi: ApiFromModules<{
   "auth/accessRights": typeof auth_accessRights;
   "auth/currentUser": typeof auth_currentUser;
   "auth/local": typeof auth_local;
-  cleanup: typeof cleanup;
   "companies/applications": typeof companies_applications;
   "companies/billingAddresses": typeof companies_billingAddresses;
-  "companies/billingBackfill": typeof companies_billingBackfill;
   "companies/contacts": typeof companies_contacts;
   "companies/helper": typeof companies_helper;
   "companies/history": typeof companies_history;
@@ -287,7 +281,6 @@ declare const fullApi: ApiFromModules<{
   "engagement/alerts": typeof engagement_alerts;
   "engagement/attendance": typeof engagement_attendance;
   "engagement/audience": typeof engagement_audience;
-  "engagement/backfill": typeof engagement_backfill;
   "engagement/curves": typeof engagement_curves;
   "engagement/forecastSeed": typeof engagement_forecastSeed;
   "engagement/history": typeof engagement_history;
@@ -464,7 +457,6 @@ declare const fullApi: ApiFromModules<{
   "users/organization/undo": typeof users_organization_undo;
   "users/students/helper": typeof users_students_helper;
   "users/students/mutations": typeof users_students_mutations;
-  "users/students/names": typeof users_students_names;
   "users/students/queries": typeof users_students_queries;
 }>;
 

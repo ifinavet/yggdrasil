@@ -13,7 +13,6 @@ const changeFieldLabels = {
 	displayName: "Navn",
 	description: "beskrivelse",
 	logo: "logo",
-	billing: "fakturainfo",
 } as const;
 const activityLabels: Record<Doc<"companyApplicationActivity">["type"], string> = {
 	submitted: "Søknad sendt",

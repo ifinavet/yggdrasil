@@ -58,7 +58,7 @@ export async function recordChange(
 async function memberValues(
 	ctx: QueryCtx,
 	member: Member,
-): Promise<Record<Tracked, string | undefined>> {
+): Promise<Record<Tracked, string | undefined> & { group: string }> {
 	const { position, positionEmail, termEndsOn, semesterPlanAccess } = member;
 	return {
 		position,

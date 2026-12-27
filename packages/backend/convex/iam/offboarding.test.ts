@@ -157,7 +157,6 @@ describe("the Slack deactivation checklist", () => {
 				workspaceEmail: "ny@ifinavet.no",
 				firstName: "Ny",
 				lastName: "Person",
-				group: "Bedrift",
 				stage: "active",
 				google: "created",
 				updatedAt: 0,

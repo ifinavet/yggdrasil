@@ -55,7 +55,6 @@ function formerAccount(fields: { workspaceEmail: string }) {
 			uioEmail: "perha@uio.no",
 			firstName: "Per",
 			lastName: "Hansen",
-			group: "Webgruppen",
 			stage: "offboarded",
 			google: "suspended",
 			googleUserId: "G-OLD",
@@ -71,7 +70,7 @@ function hasInternalAccess(user: TestUser) {
 
 describe("adding a UiO address to an existing internal member", () => {
 	it("links the address to their ifinavet user without touching Google", async () => {
-		const { user, internalId } = await insertInternalMember(t, "per.hansen@ifinavet.no");
+		const { user, internalId, groupId } = await insertInternalMember(t, "per.hansen@ifinavet.no");
 		directories.slackUsers.push({ id: "U1", email: "per.hansen@ifinavet.no", name: "Per Hansen" });
 
 		await addUioEmail(internalId, " PerHa@UiO.no ");
@@ -81,7 +80,7 @@ describe("adding a UiO address to an existing internal member", () => {
 			uioEmail: "perha@uio.no",
 			stage: "active",
 			google: "existing",
-			group: "Bedrift",
+			groupId,
 			slackUserId: "U1",
 		});
 		expect(directories.calls.filter((call) => call.url.includes("googleapis.com"))).toEqual([]);

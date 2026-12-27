@@ -29,6 +29,7 @@ let leader: TestUser;
 let admin: TestUser;
 let member: TestUser;
 let memberId: Id<"internals">;
+let webId: Id<"internalGroups">;
 
 beforeEach(async () => {
 	vi.useFakeTimers({ now: new Date(NOW) });
@@ -39,8 +40,8 @@ beforeEach(async () => {
 	await grantRole(t, admin._id, "admin");
 	member = await insertUser(t, "per@ifinavet.no", { firstName: "Per", lastName: "Hansen" });
 	await grantRole(t, member._id, "internal");
-	memberId = await insertInternal(t, member._id, "Intern", { group: "Web" });
-	await insertInternalGroup(t, "Web");
+	webId = await insertInternalGroup(t, "Web");
+	memberId = await insertInternal(t, member._id, "Intern", { groupId: webId });
 	await insertInternalGroup(t, "Bedrift");
 	await configureGoogle();
 	configureSlack();
@@ -126,7 +127,7 @@ describe("member history", () => {
 	it("records a transfer on both members", async () => {
 		const successor = await insertUser(t, "kari@ifinavet.no");
 		await grantRole(t, successor._id, "internal");
-		const successorId = await insertInternal(t, successor._id, "Intern", { group: "Web" });
+		const successorId = await insertInternal(t, successor._id, "Intern", { groupId: webId });
 		await takePosition();
 		await takePosition({ userId: successor._id });
 		expect(await changes(admin, successorId)).toEqual(TAKEN);

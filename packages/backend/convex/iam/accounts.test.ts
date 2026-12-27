@@ -14,7 +14,12 @@ const user = {
 	locked: false,
 } satisfies Doc<"users">;
 
-const details = { group: "Web", uioEmail: "kari@uio.no", previous: null, updatedAt: 1000 };
+const details = {
+	groupId: "group1" as Id<"internalGroups">,
+	uioEmail: "kari@uio.no",
+	previous: null,
+	updatedAt: 1000,
+};
 
 beforeEach(() => {
 	vi.stubEnv("GOOGLE_WORKSPACE_ADMIN_EMAIL", "admin@ifinavet.no");
@@ -29,7 +34,7 @@ describe("activeAccountFields", () => {
 		expect(activeAccountFields(user, details)).toEqual({
 			workspaceEmail: "kari@ifinavet.no",
 			uioEmail: "kari@uio.no",
-			group: "Web",
+			groupId: "group1",
 			stage: "active",
 			google: "existing",
 			userId: "user1",

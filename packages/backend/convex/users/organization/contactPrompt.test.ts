@@ -51,7 +51,6 @@ async function linkUioLogin(stage: Doc<"memberAccounts">["stage"]) {
 			uioEmail: "perha@uio.no",
 			firstName: "Per",
 			lastName: "Hansen",
-			group: "Web",
 			stage,
 			google: "existing",
 			userId: member._id,

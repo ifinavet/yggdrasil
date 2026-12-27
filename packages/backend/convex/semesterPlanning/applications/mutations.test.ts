@@ -558,6 +558,7 @@ describe("updatePlanningDetails", () => {
 		const eventId = await t.run((ctx) =>
 			ctx.db.insert("events", {
 				title: "Fjordkode",
+				semesterId,
 				teaser: "",
 				description: "",
 				eventStart: Date.parse("2027-02-09T15:15:00Z"),
@@ -809,18 +810,12 @@ describe("updateDetails", () => {
 		);
 	});
 
-	it.each([{}, { email: "faktura@fjordkode.no", details: "Merk PO-1" }])(
-		"edits an older application with billing %o",
-		async (billing) => {
-			const { t, semesterId, editor } = await planningSetup();
-			const applicationId = await insertApplication(t, semesterId, { billing });
-			await editor.mutation(mutations.updateDetails, {
-				applicationId,
-				details: { maxStudents: 30 },
-			});
-			expect(await applicationById(t, applicationId)).toMatchObject({ maxStudents: 30, billing });
-		},
-	);
+	it("edits an application without billing", async () => {
+		const { t, semesterId, editor } = await planningSetup();
+		const applicationId = await insertApplication(t, semesterId, { billing: {} });
+		await editor.mutation(mutations.updateDetails, { applicationId, details: { maxStudents: 30 } });
+		expect(await applicationById(t, applicationId)).toMatchObject({ maxStudents: 30, billing: {} });
+	});
 
 	it("lets Navet set Escape as the venue, which Hugin does not offer", async () => {
 		const { t, semesterId, editor } = await planningSetup();
