@@ -165,7 +165,7 @@ describe("jobListings.mutations", () => {
 		const { t, companyId, client } = await fixture();
 		const { contacts: _contacts, ...listingFields } = listingArgs;
 		const listingId = await t.run((ctx) =>
-			ctx.db.insert("jobListings", { ...listingFields, company: companyId }),
+			ctx.db.insert("jobListings", { ...listingFields, contactIds: [], company: companyId }),
 		);
 		const creationTime = (await t.run((ctx) => ctx.db.get(listingId)))?._creationTime ?? 0;
 
@@ -245,7 +245,7 @@ describe("jobListings.mutations", () => {
 			const { contacts: _contacts, ...fields } = listingArgs;
 			const deadline = jobListingLatestDeadline(Date.now()) + DAY_IN_MS;
 			const id = await t.run((ctx) =>
-				ctx.db.insert("jobListings", { ...fields, company: companyId, deadline }),
+				ctx.db.insert("jobListings", { ...fields, contactIds: [], company: companyId, deadline }),
 			);
 			const original = await t.run((ctx) => ctx.db.get(id));
 			if (method === "update") {

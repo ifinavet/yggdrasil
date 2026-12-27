@@ -116,6 +116,7 @@ describe("analytics history regressions", () => {
 				teaser: "Ad",
 				description: "Ad",
 				applicationUrl: "",
+				contactIds: [],
 				type: "Fulltid",
 				company: companyId,
 				published: true,

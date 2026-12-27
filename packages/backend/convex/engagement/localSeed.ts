@@ -281,6 +281,7 @@ async function insertSoldListings(ctx: MutationCtx, now: number) {
 				teaser: `${company.name} ser etter nye utviklere.`,
 				description: `Lokale testdata for ${company.name}.`,
 				applicationUrl: "https://example.com/soknad",
+				contactIds: [],
 				published: true,
 				company: company._id,
 				deadline: publishedAt + 30 * DAY_MS,

@@ -9,7 +9,7 @@ import {
 	setup,
 } from "../../test/fixtures";
 import { api, internal } from "../_generated/api";
-import type { Doc, Id } from "../_generated/dataModel";
+import type { Id } from "../_generated/dataModel";
 
 const { mutations, queries } = api.jobListings;
 const KARI = { name: "Kari Eksempel", email: "kari@example.test", phone: "40000000" };
@@ -109,61 +109,27 @@ describe("contacts on a listing", () => {
 	});
 });
 
-describe("moveAll", () => {
+describe("dropAll", () => {
 	beforeEach(() => vi.useFakeTimers());
 	afterEach(() => vi.useRealTimers());
 
-	async function storedFixture(
-		rows: Pick<Doc<"jobListingContacts">, "name" | "email" | "phone">[],
-	) {
-		const world = await fixture();
-		const id = await world.create([]);
-		await world.t.run(async (ctx) => {
-			await ctx.db.patch(id, { contactIds: undefined });
-			for (const row of rows) {
-				await ctx.db.insert("jobListingContacts", { ...row, listingId: id });
-			}
-		});
-		const move = async () => {
-			await world.admin.mutation(api.jobListings.contacts.moveAll, {});
-			await world.t.finishAllScheduledFunctions(vi.runAllTimers, 1000);
-		};
-		const stored = () => world.t.run((ctx) => ctx.db.query("jobListingContacts").collect());
-		return { ...world, id, move, stored };
-	}
-
-	it("links known contacts with the company's details and adds the others", async () => {
-		const { create, shown, known, id, move, stored } = await storedFixture([
-			{ ...KARI, email: "KARI@example.test ", phone: "49999999" },
-			OLA,
-			{ name: "Per" },
-		]);
-		await create([KARI]);
-		const per = { name: "Per", email: undefined, phone: undefined };
-		expect(await shown(id)).toHaveLength(3);
-
-		await move();
-
-		expect(await shown(id)).toEqual([KARI, OLA, per]);
-		expect(await known()).toEqual([KARI, OLA, per]);
-		expect(await stored()).toEqual([]);
-	});
-
-	it("moves deleted listings, so that they come back with their contacts", async () => {
-		const { t, admin, shown, id, move, stored } = await storedFixture([OLA]);
+	it("removes old contact rows from deletions and keeps the rest", async () => {
+		const { t, admin, create, shown } = await fixture();
+		const id = await create([OLA]);
 		const { deletionId } = await admin.mutation(mutations.remove, { id });
+		const rows = () => t.run(async (ctx) => present(await ctx.db.get(deletionId)).rows);
+		const before = await rows();
 		await t.run(async (ctx) => {
-			const deletion = present(await ctx.db.get(deletionId));
-			const [row] = await ctx.db.query("jobListingContacts").collect();
-			const contact = present(row);
-			await ctx.db.patch(contact._id, { deletedAt: deletion.deletedAt });
+			const contactId = await ctx.db.insert("jobListingContacts", { name: "Ola", listingId: id });
+			await ctx.db.delete(contactId);
 			await ctx.db.patch(deletionId, {
-				rows: [...deletion.rows, { table: "jobListingContacts", id: contact._id }],
+				rows: [...before, { table: "jobListingContacts", id: contactId }],
 			});
 		});
 
-		await move();
-		expect(await stored()).toEqual([]);
+		await admin.mutation(api.jobListings.contacts.dropAll, {});
+		await t.finishAllScheduledFunctions(vi.runAllTimers, 1000);
+		expect(await rows()).toEqual(before);
 
 		await t.mutation(internal.deletions.mutations.restore, { deletionId });
 		expect(await shown(id)).toEqual([OLA]);
@@ -173,7 +139,7 @@ describe("moveAll", () => {
 		const { t } = await fixture();
 		const user = await insertUser(t, "other@example.test");
 		await grantRole(t, user._id, "admin");
-		const call = asUser(t, user).mutation(api.jobListings.contacts.moveAll, {});
+		const call = asUser(t, user).mutation(api.jobListings.contacts.dropAll, {});
 		expect(await refusalMessageFrom(call)).toContain("Unauthorized");
 	});
 });
