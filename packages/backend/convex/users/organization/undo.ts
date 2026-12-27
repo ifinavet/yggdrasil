@@ -25,8 +25,8 @@ async function requireRightToGrantRole(ctx: MutationCtx, deletion: Deletion) {
 }
 
 async function requireGroup(ctx: MutationCtx, groupId: Id<"internalGroups"> | undefined) {
-	const group = groupId && (await withDeleted(ctx).get(groupId));
-	if (group && group.deletedAt !== undefined) {
+	const group = groupId ? await withDeleted(ctx).get(groupId) : null;
+	if (group?.deletedAt !== undefined) {
 		throw new ConvexError(
 			`Gruppen «${group.name}» er slettet i mellomtiden. Gjenopprett den først.`,
 		);
