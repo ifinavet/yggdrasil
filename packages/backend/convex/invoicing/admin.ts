@@ -1,6 +1,6 @@
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
-import type { Doc } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import { adminRoles, requireRole } from "../auth/accessRights";
 import { mutation, type QueryCtx, query } from "../functions";
 import { orderCompanyName } from "../jobListingOrders/orders";
@@ -38,6 +38,18 @@ async function getCompanyName(ctx: QueryCtx, invoice: Doc<"invoices">): Promise<
 	}
 	const application = await ctx.db.get(invoice.source.applicationId);
 	return application?.registry.name ?? "";
+}
+
+async function getCompanyId(
+	ctx: QueryCtx,
+	invoice: Doc<"invoices">,
+): Promise<Id<"companies"> | undefined> {
+	if (invoice.source.kind === "jobListingOrder") {
+		return (await ctx.db.get(invoice.source.orderId))?.companyId;
+	}
+	const application = await ctx.db.get(invoice.source.applicationId);
+	const event = application?.eventId ? await ctx.db.get(application.eventId) : null;
+	return event?.hostingCompany;
 }
 
 async function summarize(ctx: QueryCtx, invoice: Doc<"invoices">, preview: InvoiceResolution) {
@@ -93,13 +105,26 @@ export const list = query({
 
 export const get = query({
 	args: { invoiceId: v.id("invoices") },
-	returns: v.union(v.null(), v.object({ invoice: invoiceSummary, preview: invoicePreview })),
+	returns: v.union(
+		v.null(),
+		v.object({
+			invoice: invoiceSummary,
+			preview: invoicePreview,
+			companyId: v.optional(v.id("companies")),
+		}),
+	),
 	handler: async (ctx, { invoiceId }) => {
 		await requireRole(ctx, adminRoles);
 		const invoice = await ctx.db.get(invoiceId);
 		if (!invoice) return null;
 		const preview = await resolveInvoice(ctx, invoice);
-		return { invoice: await summarize(ctx, invoice, preview), preview };
+		const companyId = await getCompanyId(ctx, invoice);
+		const company = companyId && (await ctx.db.get(companyId));
+		return {
+			invoice: await summarize(ctx, invoice, preview),
+			preview,
+			companyId: company?._id,
+		};
 	},
 });
 
