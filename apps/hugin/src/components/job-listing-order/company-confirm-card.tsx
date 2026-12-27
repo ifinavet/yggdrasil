@@ -1,0 +1,206 @@
+import type { api } from "@workspace/backend/convex/api";
+import { Button } from "@workspace/ui/components/button";
+import { CompanyLogo } from "@workspace/ui/components/company-logo";
+import { FieldError, FieldLabel } from "@workspace/ui/components/field";
+import { Input } from "@workspace/ui/components/input";
+import { Note } from "@workspace/ui/components/note";
+import { RadioGroup, RadioGroupItem } from "@workspace/ui/components/radio-group";
+import { RichTextEditor } from "@workspace/ui/components/rich-text-editor";
+import { SafeHtml } from "@workspace/ui/components/safe-html";
+import type { FunctionReturnType } from "convex/server";
+import { CircleCheck, Pencil } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { errorText } from "@/components/input-cards/question-block";
+import { type CompanyReview, companyChangeErrors } from "@/lib/company-changes";
+import { companyCopy } from "@/lib/job-listing-order/copy";
+import type { FormField } from "./form-field";
+import { FormRow } from "./form-row";
+import { LogoPreview, useLogoUpload } from "./logo-upload";
+
+export type CompanyCard = NonNullable<
+	FunctionReturnType<typeof api.jobListingOrders.form.companyCard>
+>;
+
+type ReviewFields = Readonly<{
+	id: string;
+	card: CompanyCard;
+	answer: FormField<CompanyReview["companyCorrect"]>;
+	changes: FormField<CompanyReview["companyChanges"]>;
+	renderField: (
+		name: "displayName" | "description",
+		render: (field: FormField<string>) => ReactNode,
+	) => ReactNode;
+	onSaved: () => void;
+}>;
+
+export function CompanyConfirmCard(props: ReviewFields) {
+	const { id, card, answer, changes, onSaved } = props;
+	const [changesSaved, setChangesSaved] = useState(false);
+
+	const answerNo = () => {
+		setChangesSaved(false);
+		if (answer.state.value !== "no") {
+			changes.handleChange((current) =>
+				current.displayName || current.description
+					? current
+					: { ...current, displayName: card.name, description: card.description },
+			);
+		}
+		answer.handleChange("no");
+	};
+
+	const logo = useLogoUpload((uploaded) => {
+		answerNo();
+		changes.handleChange((current) => ({ ...current, logo: uploaded }));
+	});
+
+	return (
+		<div className="flex flex-col gap-5 rounded-xl border bg-card p-5">
+			<div className="flex items-start gap-4">
+				<div className="relative flex-none">
+					{changes.state.value.logo ? (
+						<LogoPreview logo={changes.state.value.logo} name={card.name} />
+					) : (
+						<CompanyLogo name={card.name} url={card.logoUrl} size="lg" />
+					)}
+					<Button
+						type="button"
+						size="icon"
+						variant="outline"
+						aria-label={companyCopy.editLogo}
+						disabled={logo.uploading}
+						onClick={logo.open}
+						className="absolute -right-2 -bottom-2 size-7 rounded-full"
+					>
+						<Pencil className="size-3.5" />
+					</Button>
+					{logo.fileInput}
+				</div>
+				<span className="min-w-0 text-lg font-semibold">{card.name}</span>
+			</div>
+			{logo.uploading && (
+				<span className="text-sm text-muted-foreground">{companyCopy.logoUploading}</span>
+			)}
+			{logo.error && <FieldError>{logo.error}</FieldError>}
+			<SafeHtml html={card.description} className="prose prose-sm dark:prose-invert max-w-none" />
+			<div className="flex flex-col gap-2">
+				<FieldLabel id={`${id}-correct`}>{companyCopy.correctQuestion}</FieldLabel>
+				<RadioGroup
+					aria-labelledby={`${id}-correct`}
+					aria-invalid={answer.state.meta.errors.length > 0}
+					value={answer.state.value}
+					onValueChange={(value) => {
+						if (value === "no") answerNo();
+						else answer.handleChange("yes");
+					}}
+					className="flex gap-6"
+				>
+					{(["yes", "no"] as const).map((option) => (
+						<label
+							key={option}
+							className="flex items-center gap-2 text-sm"
+							htmlFor={`${id}-${option}`}
+						>
+							<RadioGroupItem id={`${id}-${option}`} value={option} />
+							{companyCopy[option]}
+						</label>
+					))}
+				</RadioGroup>
+				<FieldError>{errorText(answer.state.meta.errors)}</FieldError>
+			</div>
+			{answer.state.value === "no" &&
+				(changesSaved ? (
+					<SavedChanges onEdit={() => setChangesSaved(false)} />
+				) : (
+					<CompanyChangeFields
+						{...props}
+						onSaved={() => {
+							setChangesSaved(true);
+							requestAnimationFrame(onSaved);
+						}}
+					/>
+				))}
+		</div>
+	);
+}
+
+function SavedChanges({ onEdit }: Readonly<{ onEdit: () => void }>) {
+	return (
+		<Note role="status" icon={CircleCheck}>
+			<div className="flex items-start gap-3">
+				<div className="flex min-w-0 flex-1 flex-col gap-1">
+					<span className="font-medium">{companyCopy.changesSaved}</span>
+					<span>{companyCopy.changesSavedHint}</span>
+				</div>
+				<Button type="button" variant="outline" size="sm" onClick={onEdit}>
+					{companyCopy.editChanges}
+				</Button>
+			</div>
+		</Note>
+	);
+}
+
+function CompanyChangeFields({ id, card, changes, renderField, onSaved }: ReviewFields) {
+	const [saveErrors, setSaveErrors] = useState<Record<string, string>>({});
+
+	const save = () => {
+		const errors = companyChangeErrors(
+			{ companyCorrect: "no", companyChanges: changes.state.value },
+			card,
+		);
+		setSaveErrors(errors);
+		if (Object.keys(errors).length === 0) onSaved();
+	};
+
+	const errorsFor = ({ name, state }: Pick<FormField<unknown>, "name" | "state">) =>
+		saveErrors[name] ? [saveErrors[name]] : state.meta.errors;
+
+	return (
+		<div className="flex flex-col gap-5 rounded-lg border p-4">
+			<div className="flex flex-col gap-1">
+				<span className="font-semibold">{companyCopy.changesLegend}</span>
+				<span className="text-sm text-muted-foreground">{companyCopy.changesHint}</span>
+			</div>
+			{renderField("displayName", (field) => (
+				<FormRow
+					label={companyCopy.displayName}
+					htmlFor={`${id}-changes-name`}
+					errors={errorsFor(field)}
+				>
+					<Input
+						id={`${id}-changes-name`}
+						value={field.state.value}
+						aria-invalid={errorsFor(field).length > 0}
+						onBlur={field.handleBlur}
+						onChange={(event) => {
+							setSaveErrors({});
+							field.handleChange(event.target.value);
+						}}
+					/>
+				</FormRow>
+			))}
+			{renderField("description", (field) => (
+				<FormRow
+					label={companyCopy.description}
+					htmlFor={`${id}-changes-description`}
+					errors={errorsFor(field)}
+				>
+					<RichTextEditor
+						id={`${id}-changes-description`}
+						value={field.state.value}
+						invalid={errorsFor(field).length > 0}
+						onBlur={field.handleBlur}
+						onChange={(value) => {
+							setSaveErrors({});
+							field.handleChange(value);
+						}}
+					/>
+				</FormRow>
+			))}
+			<FieldError>{errorText(errorsFor(changes))}</FieldError>
+			<Button type="button" className="w-fit" onClick={save}>
+				{companyCopy.saveChanges}
+			</Button>
+		</div>
+	);
+}

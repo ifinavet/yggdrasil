@@ -215,7 +215,8 @@ describe("restoring a company after the undo window", () => {
 
 	it("lets a deleted duplicate be undone, since that breaks nothing new", async () => {
 		const { t, admin, solvik, addCompany, removeCompany } = await world();
-		await addCompany("Solvik kopi", ORG_NUMBER);
+		const kopi = await addCompany("Solvik kopi", 987654321);
+		await t.run((ctx) => ctx.db.patch(kopi, { orgNumber: ORG_NUMBER }));
 
 		await admin.mutation(undo, { deletionId: await removeCompany(solvik) });
 

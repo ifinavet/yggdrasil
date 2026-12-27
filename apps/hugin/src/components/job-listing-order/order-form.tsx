@@ -19,10 +19,10 @@ import { useAction, useQuery } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 import type { CompanyOption } from "@/components/company-picker/company-picker";
 import { errorText } from "@/components/input-cards/question-block";
+import type { CompanyOnFile } from "@/lib/company-changes";
 import { orderPageCopy, submitCopy } from "@/lib/job-listing-order/copy";
 import { clearDraft, saveDraft } from "@/lib/job-listing-order/draft";
 import {
-	type CompanyOnFile,
 	type OrderContext,
 	type SubmissionAttempt,
 	submissionAttempt,

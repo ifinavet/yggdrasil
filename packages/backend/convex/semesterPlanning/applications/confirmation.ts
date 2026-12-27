@@ -20,6 +20,7 @@ import {
 } from "../../companies/billingAddresses";
 import { deleteUnreferencedLogo } from "../../companies/logos";
 import { requireCompanyProfile } from "../../companies/newCompany";
+import { openUpdateRequest, requestedChanges } from "../../companies/updateRequests";
 import { purge, withDeleted } from "../../deletions/database";
 import {
 	type DatabaseReader,
@@ -105,6 +106,14 @@ async function buildConfirmEmail(
 	return { email, companyName, ...confirmEmailFor(semester, companyName) };
 }
 
+async function deleteFormLogos(
+	ctx: MutationCtx,
+	{ form }: Pick<Doc<"pendingCompanyApplications">, "form">,
+) {
+	await deleteUnreferencedLogo(ctx, form.newCompany?.logo);
+	await deleteUnreferencedLogo(ctx, form.companyChanges?.logo);
+}
+
 export const savePending = internalMutation({
 	args: {
 		semesterId: v.id("semesters"),
@@ -146,10 +155,8 @@ export const savePending = internalMutation({
 
 		const company = await findCompanyProfile(ctx, parsed);
 		if (!company && !parsed.newCompany) throw new ConvexError(MISSING_COMPANY_PROFILE);
-		const newCompany =
-			!company && parsed.newCompany
-				? await requireCompanyProfile(ctx, parsed.newCompany)
-				: undefined;
+		const newCompany = parsed.newCompany && (await requireCompanyProfile(ctx, parsed.newCompany));
+		const companyChanges = await requestedChanges(ctx, parsed.companyChanges);
 
 		const { addressId } = form.billing;
 		if (addressId) await requireBillingAddress(ctx, company?._id, addressId);
@@ -158,6 +165,7 @@ export const savePending = internalMutation({
 			form: {
 				...parsed,
 				newCompany,
+				companyChanges,
 				productId: product._id,
 				billing: { ...parsed.billing, addressId },
 			},
@@ -171,7 +179,7 @@ export const savePending = internalMutation({
 				await eraseConfirmations(ctx, already._id);
 			}
 			await ctx.db.patch(already._id, answers);
-			await deleteUnreferencedLogo(ctx, already.form.newCompany?.logo);
+			await deleteFormLogos(ctx, already);
 			pendingId = already._id;
 		} else {
 			pendingId = await ctx.db.insert("pendingCompanyApplications", { submissionId, ...answers });
@@ -319,7 +327,7 @@ async function receiveApplication(
 	pending: Doc<"pendingCompanyApplications">,
 	now: number,
 ): Promise<Id<"companyApplications">> {
-	const { consent: _consent, billing, ...answers } = pending.form;
+	const { consent: _consent, billing, companyChanges, ...answers } = pending.form;
 	const product = await getProductOrThrow(ctx, answers.productId);
 	const company = await findCompanyProfile(ctx, answers);
 	const applicationId = await ctx.db.insert("companyApplications", {
@@ -337,6 +345,9 @@ async function receiveApplication(
 		status: "applied",
 	});
 
+	if (company && companyChanges) {
+		await openUpdateRequest(ctx, { applicationId }, company._id, companyChanges);
+	}
 	await logApplicationActivity(ctx, applicationId, "submitted", { type: "company" });
 	const companyName = pending.registry.name;
 	await ctx.scheduler.runAfter(0, internal.iam.notifications.sendMessage, {
@@ -373,7 +384,7 @@ export const purgeExpired = internalMutation({
 		if (pending) {
 			if (!pending.applicationId) await countUnconfirmedApplication(ctx, pending.semesterId);
 			await purge(ctx, pendingId);
-			await deleteUnreferencedLogo(ctx, pending.form.newCompany?.logo);
+			await deleteFormLogos(ctx, pending);
 		}
 		return null;
 	},

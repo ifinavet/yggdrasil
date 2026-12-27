@@ -40,6 +40,7 @@ import type * as companies_mutations from "../companies/mutations.js";
 import type * as companies_newCompany from "../companies/newCompany.js";
 import type * as companies_queries from "../companies/queries.js";
 import type * as companies_sponsorship from "../companies/sponsorship.js";
+import type * as companies_updateRequests from "../companies/updateRequests.js";
 import type * as crons from "../crons.js";
 import type * as deletions_database from "../deletions/database.js";
 import type * as deletions_fields from "../deletions/fields.js";
@@ -270,6 +271,7 @@ declare const fullApi: ApiFromModules<{
   "companies/newCompany": typeof companies_newCompany;
   "companies/queries": typeof companies_queries;
   "companies/sponsorship": typeof companies_sponsorship;
+  "companies/updateRequests": typeof companies_updateRequests;
   crons: typeof crons;
   "deletions/database": typeof deletions_database;
   "deletions/fields": typeof deletions_fields;

@@ -4,13 +4,14 @@ import { SafeHtml } from "@workspace/ui/components/safe-html";
 import { Building2, ExternalLink, Plus } from "lucide-react";
 import Link from "next/link";
 import { createCompanyHref } from "@/components/companies/company-draft";
+import { CompanyUpdateReview } from "@/components/job-listing-orders/company-update-review";
 import type { ApplicationDetails } from "./model";
 import { CardSection } from "./section";
 
 const LINK = "inline-flex items-center gap-1 underline underline-offset-3 hover:text-foreground";
 
 export function CompanyCard({ details }: Readonly<{ details: ApplicationDetails }>) {
-	const { application, companyId, companyName } = details;
+	const { application, companyId, companyName, companyUpdate } = details;
 	const { newCompany, registry } = application;
 	const applicant = companyId ? undefined : newCompany;
 	const orgNumber = normalizeOrgNumber(application.orgNumber);
@@ -51,6 +52,12 @@ export function CompanyCard({ details }: Readonly<{ details: ApplicationDetails 
 					<p className="text-[12.5px] text-muted-foreground">
 						Profilen opprettes når arrangementet lages.
 					</p>
+				</div>
+			)}
+
+			{companyUpdate && (
+				<div className="mt-3">
+					<CompanyUpdateReview update={companyUpdate} />
 				</div>
 			)}
 

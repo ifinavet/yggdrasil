@@ -466,6 +466,20 @@ describe("finalizePlan", () => {
 		expect(result).toEqual({ created: 2, missingProfile: [], waiting: 0 });
 	});
 
+	it("registers a new company before an older application from it", async () => {
+		const { t, semesterId, editor } = await withConfirmedApplications();
+		const logo = await uploadLogo(t);
+		await insertApplication(t, semesterId, {
+			status: "confirmed",
+			assignedDate: "2027-02-16",
+			newCompany: { displayName: "Fjordkode", description: "", logo },
+		});
+
+		const result = await editor.mutation(mutations.finalizePlan, { semesterId });
+
+		expect(result).toEqual({ created: 3, missingProfile: [], waiting: 0 });
+	});
+
 	it("creates the events while applications wait for an offer or an answer, and keeps the plan open", async () => {
 		const { t, semesterId, applicationId, editor } = await withConfirmedApplications();
 		for (const status of ["applied", "offer_sent", "new_date_requested"] as const) {

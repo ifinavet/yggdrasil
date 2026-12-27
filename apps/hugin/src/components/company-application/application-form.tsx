@@ -24,6 +24,7 @@ import {
 import { fullDate } from "@/lib/company-application-format";
 import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-questions";
 import { clearDraft, loadDraft, newSubmissionId } from "@/lib/company-application-storage";
+import type { CompanyOnFile } from "@/lib/company-changes";
 import { companyErrorMessage, UNEXPECTED_COMPANY_ERROR } from "@/lib/company-error-message";
 import { focusQuestion } from "@/lib/focus-question";
 import { BillingQuestions } from "./billing-questions";
@@ -69,7 +70,9 @@ export function ApplicationForm({
 		() => eventProducts?.filter((product) => product.active && product.unitPriceOre !== undefined),
 		[eventProducts],
 	);
+	const companyOnFile = useRef<CompanyOnFile | null>(null);
 	const form = useApplicationForm({
+		companyOnFile,
 		defaultValues: initial.values,
 		products,
 		onSubmit: async (application, draft) => {
@@ -88,6 +91,10 @@ export function ApplicationForm({
 						newCompany: application.newCompany && {
 							...application.newCompany,
 							logo: application.newCompany.logo as Id<"_storage">,
+						},
+						companyChanges: application.companyChanges && {
+							...application.companyChanges,
+							logo: application.companyChanges.logo as Id<"_storage"> | undefined,
 						},
 						productId: application.productId as Id<"products">,
 						billing: {
@@ -108,7 +115,7 @@ export function ApplicationForm({
 		},
 		onSubmitInvalid: (draft) => {
 			setSubmitError(null);
-			const first = firstInvalidQuestion(draftErrors(draft, products));
+			const first = firstInvalidQuestion(draftErrors(draft, products, companyOnFile.current));
 			if (first) focusQuestion(formElement.current, first);
 		},
 	});
@@ -117,7 +124,17 @@ export function ApplicationForm({
 	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
 	const attempted = useStore(form.store, (state) => state.submissionAttempts > 0);
 
-	const answered = useMemo(() => answeredCount(draftErrors(values, products)), [values, products]);
+	const companyId = values.company?.companyId;
+	const card = useQuery(
+		api.jobListingOrders.form.companyCard,
+		companyId ? { companyId: companyId as Id<"companies"> } : "skip",
+	);
+	companyOnFile.current = card ?? null;
+
+	const answered = useMemo(
+		() => answeredCount(draftErrors(values, products, card)),
+		[values, products, card],
+	);
 	const missing = REQUIRED_QUESTIONS.length - answered;
 	const showMissing = attempted && missing > 0;
 
@@ -183,7 +200,7 @@ export function ApplicationForm({
 						</label>
 					</div>
 
-					<CompanyQuestions form={form} />
+					<CompanyQuestions form={form} card={card} />
 					<EventQuestions form={form} products={products ?? []} />
 					<DateQuestions form={form} dates={semester.dates} />
 					<PracticalQuestions form={form} />

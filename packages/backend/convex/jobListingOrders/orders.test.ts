@@ -632,3 +632,15 @@ describe("admin review", () => {
 		expect(updated?.items[0]?.title).toBe("Backendutvikler i Oslo");
 	});
 });
+
+describe("uploadedLogoUrl", () => {
+	const logoUrl = api.jobListingOrders.form.uploadedLogoUrl;
+
+	it("returns a link to a logo, and nothing for other files", async () => {
+		const { t } = await setup();
+		const [logo, pdf] = [await uploadLogo(t), await uploadLogo(t, "application/pdf")];
+		expect(await t.query(logoUrl, { logo })).toMatch(/^https?:/);
+		for (const other of [pdf, "unknown"])
+			expect(await t.query(logoUrl, { logo: other })).toBeNull();
+	});
+});

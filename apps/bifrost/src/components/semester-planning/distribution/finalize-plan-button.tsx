@@ -149,7 +149,7 @@ export function FinalizePlanButton({
 						</AlertDialogTitle>
 						<AlertDialogDescription>
 							{count > 0
-								? `Hver bedrift under får et upublisert arrangement på datoen sin. Mangler den kontaktperson eller medhjelpere fra Navet, foreslås de. Nye bedrifter får profil i Bifrost med informasjonen fra søknaden. Mangler den, hoppes bedriften over, og du får se hvilke etterpå. Fakturaene legges klar til å sendes etter arrangementet. Ingenting publiseres eller sendes nå. ${planConsequence}`
+								? `Hver bedrift under får et upublisert arrangement på datoen sin. Mangler den kontaktperson eller medhjelpere fra Navet, foreslås de. Nye bedrifter får profil i Bifrost med informasjonen fra søknaden. Mangler den, hoppes bedriften over, og du får se hvilke etterpå. Fakturaene legges klar til å sendes etter arrangementet. Arrangementene publiseres ikke, og ingenting sendes nå. ${planConsequence}`
 								: "Alle bekreftede søknader har allerede et arrangement. Planen markeres som ferdigstilt, og den kan gjenåpnes senere."}
 						</AlertDialogDescription>
 					</AlertDialogHeader>

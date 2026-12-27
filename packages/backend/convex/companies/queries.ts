@@ -1,7 +1,7 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
-import { query } from "../functions";
-import { publicCompany, withLogoUrl } from "./helper";
+import { internalQuery, query } from "../functions";
+import { companyByOrgNumber, publicCompany, withLogoUrl } from "./helper";
 
 export const getAllPaged = query({
 	args: { paginationOpts: paginationOptsValidator },
@@ -28,14 +28,33 @@ export const getAllWithLogoUrl = query({
 
 const PICKER_LIMIT = 500;
 
+export const pickerOption = v.object({
+	_id: v.id("companies"),
+	name: v.string(),
+	orgNumber: v.number(),
+});
+
 export const pickerOptions = query({
 	args: {},
-	returns: v.array(v.object({ _id: v.id("companies"), name: v.string(), orgNumber: v.number() })),
+	returns: v.array(pickerOption),
 	handler: async (ctx) => {
 		const rows = await ctx.db.query("companies").withIndex("by_name").take(PICKER_LIMIT);
 		return rows
 			.map(({ _id, name, orgNumber }) => ({ _id, name, orgNumber }))
 			.sort((a, b) => a.name.localeCompare(b.name, "nb"));
+	},
+});
+
+export const registeredOptions = internalQuery({
+	args: { orgNumbers: v.array(v.string()) },
+	returns: v.array(pickerOption),
+	handler: async (ctx, { orgNumbers }) => {
+		const companies = await Promise.all(
+			orgNumbers.map((orgNumber) => companyByOrgNumber(ctx, Number(orgNumber))),
+		);
+		return companies
+			.filter((company) => company !== null)
+			.map(({ _id, name, orgNumber }) => ({ _id, name, orgNumber }));
 	},
 });
 

@@ -1,6 +1,6 @@
 import { defineTable } from "convex/server";
-import { type Infer, v } from "convex/values";
-import { newCompany, savedBilling } from "../companies/schema";
+import { v } from "convex/values";
+import { companyChanges, newCompany, savedBilling } from "../companies/schema";
 
 export const orderStatus = v.union(
 	v.literal("awaiting_email"),
@@ -14,14 +14,6 @@ export const orderContact = v.object({
 	email: v.string(),
 	phone: v.optional(v.string()),
 });
-
-export const companyChanges = v.object({
-	displayName: v.optional(v.string()),
-	description: v.optional(v.string()),
-	logo: v.optional(v.id("_storage")),
-});
-
-export type CompanyChangesDoc = Infer<typeof companyChanges>;
 
 export const orderItemFields = {
 	title: v.string(),
@@ -90,7 +82,8 @@ export const jobListingOrdersSchema = {
 
 	companyUpdateRequests: defineTable({
 		companyId: v.id("companies"),
-		orderId: v.id("jobListingOrders"),
+		orderId: v.optional(v.id("jobListingOrders")),
+		applicationId: v.optional(v.id("companyApplications")),
 		changes: companyChanges,
 		previous: companyChanges,
 		status: v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected")),
@@ -98,6 +91,8 @@ export const jobListingOrdersSchema = {
 		decidedBy: v.optional(v.id("users")),
 	})
 		.index("by_orderId", ["orderId"])
+		.index("by_applicationId", ["applicationId"])
+		.index("by_changes_logo", ["changes.logo"])
 		.index("by_companyId_and_status", ["companyId", "status"]),
 
 	jobListingOrderCounters: defineTable({

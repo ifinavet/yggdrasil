@@ -1,3 +1,4 @@
+import type { DeepKeys } from "@tanstack/react-form";
 import { billingAddressSchema } from "@workspace/shared/companies/billing-address";
 import { orderBillingSchema } from "@workspace/shared/job-listing-orders";
 import {
@@ -10,6 +11,8 @@ import { ORG_NUMBER_PATTERN } from "@workspace/shared/semester/org-number";
 import { hasDeadlinePassed } from "@workspace/shared/time";
 import { z } from "zod";
 import { COMPANY_APPLICATION_COPY } from "./company-application-questions";
+import { type CompanyOnFile, changesToSend } from "./company-changes";
+import { companyCopy } from "./job-listing-order/copy";
 
 const chosenCompanySchema = z.object({
 	orgNumber: z.string().regex(ORG_NUMBER_PATTERN),
@@ -29,11 +32,15 @@ function choice<const T extends readonly [string, ...string[]]>(options: T) {
 
 export const emptyNewCompany = { displayName: "", description: "", logo: "" };
 
+const companyProfileDraft = z
+	.object({ displayName: answer, description: answer, logo: answer })
+	.catch(() => ({ ...emptyNewCompany }));
+
 export const applicationDraftSchema = z.object({
 	company: chosenCompanySchema.nullable().catch(null),
-	newCompany: z
-		.object({ displayName: answer, description: answer, logo: answer })
-		.catch(() => ({ ...emptyNewCompany })),
+	newCompany: companyProfileDraft,
+	companyCorrect: choice(["yes", "no"]),
+	companyChanges: companyProfileDraft,
 	contact: z
 		.object({ name: answer, email: answer, phone: answer })
 		.catch(() => ({ name: "", email: "", phone: "" })),
@@ -61,13 +68,18 @@ export const applicationDraftSchema = z.object({
 
 export type ApplicationDraft = z.infer<typeof applicationDraftSchema>;
 
-const NEW_COMPANY_FIELDS = [
+export type DraftField = DeepKeys<ApplicationDraft>;
+
+const COMPANY_FIELDS = [
 	"newCompany.displayName",
 	"newCompany.description",
 	"newCompany.logo",
-] as const;
-
-export type DraftField = keyof ApplicationDraft | (typeof NEW_COMPANY_FIELDS)[number];
+	"companyCorrect",
+	"companyChanges",
+	"companyChanges.displayName",
+	"companyChanges.description",
+	"companyChanges.logo",
+] as const satisfies readonly DraftField[];
 
 export function emptyDraft(): ApplicationDraft {
 	return applicationDraftSchema.parse({});
@@ -103,7 +115,7 @@ export function questionNumber(key: QuestionKey): number {
 }
 
 const QUESTION_FIELDS: Partial<Record<QuestionKey, DraftField[]>> = {
-	company: ["company", ...NEW_COMPANY_FIELDS],
+	company: ["company", ...COMPANY_FIELDS],
 	foodAndDrinks: ["foodAndDrinks", "foodPurchasedBy"],
 };
 
@@ -127,11 +139,15 @@ function answered<T extends string>(value: T | ""): T | undefined {
 
 export type SubmissionCandidate = { [K in keyof z.input<typeof applicationFormSchema>]: unknown };
 
-export function toSubmission(draft: ApplicationDraft): SubmissionCandidate {
+export function toSubmission(
+	draft: ApplicationDraft,
+	companyOnFile: CompanyOnFile | null = null,
+): SubmissionCandidate {
 	const students = parseStudentCount(draft.students);
 	return {
 		orgNumber: draft.company?.orgNumber ?? "",
 		newCompany: draft.company && !draft.company.companyId ? draft.newCompany : undefined,
+		companyChanges: draft.company?.companyId ? changesToSend(draft, companyOnFile) : undefined,
 		contact: {
 			name: draft.contact.name,
 			email: draft.contact.email.trim(),
@@ -163,10 +179,6 @@ export function toSubmission(draft: ApplicationDraft): SubmissionCandidate {
 		consent: draft.consent,
 	};
 }
-
-export const applicationSubmissionSchema = applicationDraftSchema
-	.transform(toSubmission)
-	.pipe(applicationFormSchema);
 
 function requireMaxLength(schema: { maxLength: number | null }): number {
 	if (schema.maxLength === null) throw new Error("The shared schema sets no maximum length.");
@@ -206,14 +218,14 @@ function studentCountIssue(
 
 export type DraftErrors = Partial<Record<DraftField, string>>;
 
-function schemaErrors(draft: ApplicationDraft): DraftErrors {
+function schemaErrors(draft: ApplicationDraft, companyOnFile: CompanyOnFile | null): DraftErrors {
 	const errors: DraftErrors = {};
-	const result = applicationSubmissionSchema.safeParse(draft);
+	const result = applicationFormSchema.safeParse(toSubmission(draft, companyOnFile));
 	for (const { path, message } of result.error?.issues ?? []) {
-		const [key, part] = path;
+		const [key] = path;
 		if (key === undefined) continue;
-		if (key === "newCompany") {
-			errors[`newCompany.${String(part)}` as DraftField] ??= message;
+		if (key === "newCompany" || key === "companyChanges") {
+			errors[path.join(".") as DraftField] ??= message;
 			continue;
 		}
 		const field = FIELD_OF_SUBMISSION_KEY[key] ?? key;
@@ -225,8 +237,12 @@ function schemaErrors(draft: ApplicationDraft): DraftErrors {
 export function draftErrors(
 	draft: ApplicationDraft,
 	products?: readonly OfferedProduct[],
+	companyOnFile: CompanyOnFile | null = null,
 ): DraftErrors {
-	const errors = schemaErrors(draft);
+	const errors = schemaErrors(draft, companyOnFile);
+
+	if (draft.company?.companyId && companyOnFile && !draft.companyCorrect)
+		errors.companyCorrect = companyCopy.answerRequired;
 
 	if (products && !products.some(({ _id }) => _id === draft.productId))
 		errors.productId ??= MISSING_PRODUCT;
@@ -253,8 +269,9 @@ export function answeredCount(errors: DraftErrors): number {
 export function validateApplicationDraft(
 	{ value }: { value: ApplicationDraft },
 	products?: readonly OfferedProduct[],
+	companyOnFile?: CompanyOnFile | null,
 ) {
-	const errors = draftErrors(value, products);
+	const errors = draftErrors(value, products, companyOnFile);
 	return Object.keys(errors).length > 0 ? { fields: errors } : undefined;
 }
 

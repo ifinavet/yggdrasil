@@ -53,7 +53,7 @@ export default function CompanyImageUploader({
 			}
 
 			try {
-				const { storageId } = await uploadLogo(value.image, generateUploadUrl);
+				const storageId = await uploadLogo(value.image, generateUploadUrl);
 
 				const logoId = await storeCompanyImage({
 					id: storageId as Id<"_storage">,

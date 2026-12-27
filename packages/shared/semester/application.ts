@@ -2,7 +2,7 @@ import { z } from "zod";
 import { billingAddressChoice, requireBillingAddress } from "../companies/billing-address";
 import { DEGREE_TYPES } from "../constants/degrees";
 import { STUDY_PROGRAMS } from "../constants/programs";
-import { newCompanySchema } from "../job-listing-orders/form";
+import { companyChangesSchema, newCompanySchema } from "../job-listing-orders/form";
 import { isIsoDate } from "../time";
 import { email, optionalText, orgNumber, text } from "../validation";
 import { APPLICATION_VENUES, ESCAPE_ANSWERS, FOOD_PURCHASERS } from "./labels";
@@ -36,6 +36,7 @@ export const applicationContactSchema = z.object({
 const applicationFields = z.object({
 	orgNumber: orgNumber("Velg bedriften."),
 	newCompany: newCompanySchema.optional(),
+	companyChanges: companyChangesSchema.optional(),
 	contact: applicationContactSchema,
 	productId: z.string({ error: MISSING_PRODUCT }).min(1, MISSING_PRODUCT),
 	minStudents: students,
@@ -85,7 +86,7 @@ function requireStudentRange(
 export const applicationFormSchema = applicationFields.superRefine(requireStudentRange);
 
 export const applicationEditSchema = applicationFields
-	.omit({ newCompany: true })
+	.omit({ newCompany: true, companyChanges: true })
 	.partial({ billing: true })
 	.superRefine(requireStudentRange);
 

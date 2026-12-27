@@ -203,7 +203,12 @@ export const finalizePlan = mutation({
 		let created = 0;
 		const missingProfile: string[] = [];
 		const confirmed = applications.filter(({ status }) => status === "confirmed");
-		for (const application of await proposeNavetTeams(ctx, semester, confirmed)) {
+		const staffed = await proposeNavetTeams(ctx, semester, confirmed);
+		const newCompaniesFirst = [
+			...staffed.filter(({ newCompany }) => newCompany),
+			...staffed.filter(({ newCompany }) => !newCompany),
+		];
+		for (const application of newCompaniesFirst) {
 			const { name } = application.registry;
 			if (
 				!application.eventId &&

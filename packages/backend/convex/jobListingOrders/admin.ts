@@ -12,6 +12,7 @@ import { claimBilling, resolveBilling, resolvedBilling } from "../companies/bill
 import { upsertContact } from "../companies/contacts";
 import { findCompanyLogoUrl } from "../companies/helper";
 import { registerCompany } from "../companies/newCompany";
+import { updateRequestView, viewUpdateRequest } from "../companies/updateRequests";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
 import { scheduleInvoice } from "../invoicing/schedule";
 import { parseOrThrow } from "../lib/validators";
@@ -73,20 +74,6 @@ const companyView = v.object({
 	logoUrl: v.union(v.string(), v.null()),
 });
 
-const changesView = v.object({
-	displayName: v.optional(v.string()),
-	description: v.optional(v.string()),
-	logoUrl: v.optional(v.union(v.string(), v.null())),
-});
-
-async function viewChanges(ctx: QueryCtx, changes: Doc<"companyUpdateRequests">["changes"]) {
-	return {
-		displayName: changes.displayName,
-		description: changes.description,
-		logoUrl: changes.logo ? await ctx.storage.getUrl(changes.logo) : undefined,
-	};
-}
-
 async function viewCompany(ctx: QueryCtx, order: Doc<"jobListingOrders">) {
 	if (order.newCompany) {
 		return {
@@ -128,15 +115,7 @@ export const getOrder = query({
 			confirmedAt: v.optional(v.number()),
 			isNewCompany: v.boolean(),
 			company: v.union(v.null(), companyView),
-			update: v.union(
-				v.null(),
-				v.object({
-					_id: v.id("companyUpdateRequests"),
-					status: v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected")),
-					changes: changesView,
-					previous: changesView,
-				}),
-			),
+			update: v.union(v.null(), updateRequestView),
 			items: v.array(
 				v.object({
 					_id: v.id("jobListingOrderItems"),
@@ -172,14 +151,7 @@ export const getOrder = query({
 			confirmedAt: order.confirmedAt,
 			isNewCompany: order.newCompany !== undefined,
 			company: await viewCompany(ctx, order),
-			update: request
-				? {
-						_id: request._id,
-						status: request.status,
-						changes: await viewChanges(ctx, request.changes),
-						previous: await viewChanges(ctx, request.previous),
-					}
-				: null,
+			update: await viewUpdateRequest(ctx, request),
 			items: items.map(
 				({ _id, position, title, teaser, description, applicationUrl, deadline, type }) => ({
 					_id,

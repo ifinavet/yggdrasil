@@ -7,10 +7,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { emailsFrom, sentEmails, tokenFrom } from "../../../test/confirmationEmails";
 import {
 	activityFor,
+	asUser,
 	BILLING_ADDRESS,
 	DAY_IN_MS,
 	getProductId,
+	grantRole,
 	insertSemester,
+	insertUser,
+	present,
 	refusalMessageFrom,
 	setup,
 	type TestBackend,
@@ -593,13 +597,19 @@ describe("new company", () => {
 		]);
 	});
 
-	it("drops the profile when the company is already registered", async () => {
+	it("drops the profile and logo when the company is already registered", async () => {
+		vi.useFakeTimers();
 		const { t, companyId } = await setup();
 		await t.run((ctx) => ctx.db.patch(companyId, { orgNumber: Number(VALID_ORG_NUMBER) }));
 		await withOpenSemester(t);
-		await submitWith(t);
+		const profile = await newCompany(t);
+		await submitWith(t, { form: validForm({ newCompany: profile }) });
 		const [application] = await applications(t);
 		expect([application?.companyId, application?.newCompany]).toEqual([companyId, undefined]);
+
+		vi.advanceTimersByTime(DAY_IN_MS + 1);
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		expect(await storedLogo(t, profile.logo)).toBeNull();
 	});
 
 	it("links a company registered between submission and confirmation", async () => {
@@ -677,6 +687,120 @@ describe("new company", () => {
 		}
 		expect(await storedLogo(t, first.logo)).toBeNull();
 		expect(await storedLogo(t, second.logo)).not.toBeNull();
+	});
+});
+
+describe("company changes", () => {
+	const decideUpdate = api.jobListingOrders.admin.decideUpdate;
+
+	async function registeredCompany(t: TestBackend, companyId: Id<"companies">) {
+		await t.run((ctx) => ctx.db.patch(companyId, { orgNumber: Number(VALID_ORG_NUMBER) }));
+		await withOpenSemester(t);
+	}
+
+	const updateRequests = (t: TestBackend) =>
+		t.run((ctx) => ctx.db.query("companyUpdateRequests").collect());
+
+	const storedLogo = (t: TestBackend, logo: Id<"_storage">) =>
+		t.run((ctx) => ctx.db.system.get("_storage", logo));
+
+	it("waits for the emailed link, then asks Navet to review the sanitized changes", async () => {
+		const { t, companyId } = await setup();
+		await registeredCompany(t, companyId);
+		const { token = "" } = await submitWith(t, {
+			form: validForm({
+				companyChanges: {
+					displayName: " Fjordkode Norge ",
+					description: "<p>Ny</p><script>alert(1)</script>",
+				},
+			}),
+			confirm: false,
+		});
+		expect(await updateRequests(t)).toEqual([]);
+
+		await t.mutation(confirmation.confirm, { token });
+		await t.mutation(confirmation.confirm, { token });
+
+		const [application] = await applications(t);
+		expect(await updateRequests(t)).toMatchObject([
+			{
+				companyId,
+				applicationId: application?._id,
+				status: "pending",
+				changes: { displayName: "Fjordkode Norge", description: "<p>Ny</p>" },
+				previous: { displayName: "Testbedrift", description: "" },
+			},
+		]);
+		expect(await t.run((ctx) => ctx.db.get(companyId))).toMatchObject({ name: "Testbedrift" });
+	});
+
+	it.each([
+		{ approve: true, name: "Fjordkode Norge", status: "approved" },
+		{ approve: false, name: "Testbedrift", status: "rejected" },
+	])("decision on the application, approved: $approve", async ({ approve, name, status }) => {
+		const { t, companyId } = await setup();
+		await registeredCompany(t, companyId);
+		await submitWith(t, {
+			form: validForm({ companyChanges: { displayName: "Fjordkode Norge" } }),
+		});
+		const [application] = await applications(t);
+		const [planner, student] = await Promise.all(
+			["planner@example.test", "student@example.test"].map((email) => insertUser(t, email)),
+		);
+		await grantRole(t, present(planner)._id, "super-admin");
+		const asPlanner = asUser(t, present(planner));
+		const details = () =>
+			asPlanner.query(api.semesterPlanning.applications.queries.get, {
+				applicationId: present(application)._id,
+			});
+		const requestId = present((await details()).companyUpdate)._id;
+
+		for (const caller of [t, asUser(t, present(student))]) {
+			await expect(caller.mutation(decideUpdate, { requestId, approve })).rejects.toThrow();
+		}
+
+		await asPlanner.mutation(decideUpdate, { requestId, approve });
+
+		expect((await details()).companyUpdate).toMatchObject({ status });
+		expect(await t.run((ctx) => ctx.db.get(companyId))).toMatchObject({ name });
+	});
+
+	it("opens no request without changes or for an unregistered company", async () => {
+		const { t, companyId } = await setup();
+		await withOpenSemester(t);
+		await submitWith(t, { form: validForm({ companyChanges: { displayName: "Annet" } }) });
+		await t.run((ctx) => ctx.db.patch(companyId, { orgNumber: Number(VALID_ORG_NUMBER) }));
+		await submitWith(t);
+		expect(await applications(t)).toHaveLength(2);
+		expect(await updateRequests(t)).toEqual([]);
+	});
+
+	it.each([
+		["no field", {}, "Endre minst ett felt, eller svar ja."],
+		["empty description", { description: "<p> </p>" }, "Skriv en beskrivelse av bedriften."],
+		["long name", { displayName: "A".repeat(101) }, "Skriv bedriftens navn."],
+	])("refuses %s", async (_case, companyChanges, message) => {
+		const { t, companyId } = await setup();
+		await registeredCompany(t, companyId);
+		expect(await refusalMessageFrom(submitWith(t, { form: validForm({ companyChanges }) }))).toBe(
+			message,
+		);
+	});
+
+	it.each([
+		{ confirm: false, kept: false },
+		{ confirm: true, kept: true },
+	])("logo after the link expires, confirmed: $confirm", async ({ confirm, kept }) => {
+		vi.useFakeTimers();
+		const { t, companyId } = await setup();
+		await registeredCompany(t, companyId);
+		const logo = await uploadLogo(t);
+		await submitWith(t, { form: validForm({ companyChanges: { logo } }), confirm });
+
+		vi.advanceTimersByTime(DAY_IN_MS + 1);
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+		expect((await storedLogo(t, logo)) !== null).toBe(kept);
 	});
 });
 
