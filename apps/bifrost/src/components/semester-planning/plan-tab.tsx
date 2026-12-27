@@ -71,11 +71,11 @@ export function PlanTab({
 	);
 }
 
-function EmptyState({ title, children }: Readonly<{ title: string; children: ReactNode }>) {
+function EmptyState({ title, children }: Readonly<{ title: string; children?: ReactNode }>) {
 	return (
 		<Panel className="px-4 py-14 text-center">
 			<p className="text-base font-semibold">{title}</p>
-			<p className="mt-1.5 mb-4 text-[13.5px] text-muted-foreground">{children}</p>
+			{children && <p className="mt-1.5 mb-4 text-[13.5px] text-muted-foreground">{children}</p>}
 		</Panel>
 	);
 }
@@ -98,11 +98,7 @@ function PlanBody({
 	editable: boolean;
 }>) {
 	if (past && !hasEntries) {
-		return (
-			<EmptyState title="Ingen arrangementer dette semesteret">
-				Ingen arrangementer i kalenderen hører til semesteret.
-			</EmptyState>
-		);
+		return <EmptyState title="Ingen søknader eller arrangementer ennå" />;
 	}
 
 	if (!past && !hasDates) {

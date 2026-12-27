@@ -75,8 +75,8 @@ export function AddPlanEventButton({ semester }: Readonly<{ semester: Doc<"semes
 				<DialogHeader>
 					<DialogTitle>Legg til arrangement i planen</DialogTitle>
 					<DialogDescription>
-						Arrangementer i semesteret som ikke er i en plan ennå. Arrangementet beholdes som det
-						er; det vises bare i planen på dagen det starter.
+						Arrangementer i semesterets periode som ikke er i en plan ennå. Arrangementet beholdes
+						som det er; det vises bare i planen på dagen det starter.
 					</DialogDescription>
 				</DialogHeader>
 
@@ -86,7 +86,7 @@ export function AddPlanEventButton({ semester }: Readonly<{ semester: Doc<"semes
 						<CommandEmpty>
 							{candidates === undefined
 								? "Henter arrangementer …"
-								: "Ingen arrangementer i semesteret som ikke allerede er i planen."}
+								: "Ingen arrangementer i perioden som ikke allerede er i planen."}
 						</CommandEmpty>
 						{(candidates ?? []).map((event) => (
 							<CommandItem

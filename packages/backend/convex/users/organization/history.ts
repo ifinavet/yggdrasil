@@ -8,7 +8,14 @@ import { groupName } from "./membership";
 const MAX_CHANGES = 50;
 
 type Member = Doc<"internals">;
-type Untracked = "_id" | "_creationTime" | "userId" | "deletedAt" | "contact" | "contactHistory";
+type Untracked =
+	| "_id"
+	| "_creationTime"
+	| "userId"
+	| "deletedAt"
+	| "contact"
+	| "contactHistory"
+	| "contactSkippedAt";
 type Fields = Omit<Member, Untracked>;
 type Tracked = Exclude<keyof Fields, "groupId" | "rank" | "termStartsOn">;
 type History = NonNullable<Member["contactHistory"]>;
