@@ -40,7 +40,9 @@ function groupActions(changes: readonly Change[]) {
 	return [...actions].map(([changedAt, parts]) => ({
 		changedAt,
 		changedBy: parts[0]?.changedBy,
-		parts: parts.sort((a, b) => MEMBER_FIELDS.indexOf(a.field) - MEMBER_FIELDS.indexOf(b.field)),
+		parts: [...parts].sort(
+			(a, b) => MEMBER_FIELDS.indexOf(a.field) - MEMBER_FIELDS.indexOf(b.field),
+		),
 	}));
 }
 

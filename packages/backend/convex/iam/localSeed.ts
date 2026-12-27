@@ -115,6 +115,7 @@ async function insertMembers(ctx: MutationCtx, updatedAt: number) {
 			...(position && {
 				position,
 				rank: index + 2,
+				termStartsOn: index % 4 === 3 ? undefined : "2026-01-15",
 				termEndsOn: index % 4 === 3 ? undefined : boardTermEnd(Date.now()),
 			}),
 		});
@@ -200,6 +201,7 @@ export const seed = internalMutation({
 							position: "Leder",
 							rank: 1,
 							positionEmail: "leder@ifinavet.no",
+							termStartsOn: "2026-01-15",
 							termEndsOn: boardTermEnd(now),
 						}
 					: {},

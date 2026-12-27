@@ -154,6 +154,9 @@ function ManagementRows({
 			{isAdmin && onBoard && (
 				<>
 					<PositionRow {...positionRow} field="position" label="Verv" />
+					{member.termStartsOn && (
+						<DetailRow label="Verv fra" value={formatIsoDate(member.termStartsOn)} />
+					)}
 					<PositionRow
 						{...positionRow}
 						field="termEndsOn"

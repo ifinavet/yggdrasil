@@ -38,6 +38,7 @@ export const organizationSchema = {
 		...membershipFields,
 		positionEmail: v.optional(v.string()),
 		rank: v.optional(v.number()),
+		termStartsOn: v.optional(v.string()),
 		termEndsOn: v.optional(v.string()),
 		semesterPlanAccess: v.optional(v.boolean()),
 		...contactFields,

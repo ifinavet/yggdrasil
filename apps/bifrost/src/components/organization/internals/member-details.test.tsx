@@ -27,6 +27,7 @@ const per: ActiveMember = {
 	group: "Web",
 	positionEmail: undefined,
 	rank: undefined,
+	termStartsOn: undefined,
 	termEndsOn: undefined,
 	contact: { phone: "+4741234567", birthDate: "2002-02-28" },
 	fullName: "Per Hansen",
@@ -225,6 +226,15 @@ describe("MemberDetails", () => {
 		await open(ADMIN, { role: "internal" });
 		await press("Endringer");
 		expect(container.querySelector("ul ul li p, ul div ul li p")?.textContent).toBe(expected);
+	});
+
+	it.each([
+		["a known", "2027-01-15", true],
+		["an unknown", undefined, false],
+	] as const)("handles %s start date", async (_which, termStartsOn, expected) => {
+		await open(SUPER_ADMIN, { position: "Leder", termStartsOn });
+		expect(container.textContent?.includes("Verv fra15.01.2027")).toBe(expected);
+		expect(labels("Rediger verv fra")).toEqual([]);
 	});
 
 	it("shows one entry for changes made together", async () => {

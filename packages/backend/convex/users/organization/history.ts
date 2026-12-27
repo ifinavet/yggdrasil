@@ -8,8 +8,9 @@ import { groupName } from "./membership";
 const MAX_CHANGES = 50;
 
 type Member = Doc<"internals">;
-type Bookkeeping = "_id" | "_creationTime" | "userId" | "rank" | "deletedAt" | "contactHistory";
-type Tracked = Exclude<keyof Member, Bookkeeping | "contact" | "groupId">;
+type Untracked = "_id" | "_creationTime" | "userId" | "deletedAt" | "contact" | "contactHistory";
+type Fields = Omit<Member, Untracked>;
+type Tracked = Exclude<keyof Fields, "groupId" | "rank" | "termStartsOn">;
 type History = NonNullable<Member["contactHistory"]>;
 type Values = Partial<Record<MemberField, string>>;
 type Editor = Id<"users"> | undefined;
@@ -64,7 +65,7 @@ async function memberValues(
 export async function updateMember(
 	ctx: MutationCtx,
 	id: Id<"internals">,
-	fields: Partial<Pick<Member, Tracked | "groupId" | "rank">>,
+	fields: Partial<Fields>,
 	changedBy: Editor,
 ) {
 	const member = await ctx.db.get(id);

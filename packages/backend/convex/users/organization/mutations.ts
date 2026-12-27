@@ -33,6 +33,7 @@ async function vacate(ctx: MutationCtx, member: Doc<"internals">, changedBy?: Id
 			positionEmail: "",
 			position: "Intern",
 			rank: undefined,
+			termStartsOn: undefined,
 			termEndsOn: undefined,
 		},
 		changedBy,
@@ -78,6 +79,7 @@ export const upsertBoardMember = mutation({
 
 		const keepsPosition =
 			currentBoardMember.userId === userId && currentBoardMember.position !== "Intern";
+		const start = keepsPosition ? currentBoardMember.termStartsOn : osloToday(Date.now());
 		const term =
 			termEndsOn === undefined && keepsPosition
 				? currentBoardMember.termEndsOn
@@ -88,7 +90,7 @@ export const upsertBoardMember = mutation({
 			await updateMember(
 				ctx,
 				id,
-				{ position, ...membership, positionEmail, termEndsOn: term },
+				{ position, ...membership, positionEmail, termStartsOn: start, termEndsOn: term },
 				caller._id,
 			);
 		} else {
@@ -106,6 +108,7 @@ export const upsertBoardMember = mutation({
 					positionEmail,
 					position,
 					rank: currentBoardMember.rank,
+					termStartsOn: start,
 					termEndsOn: term,
 				},
 				caller._id,

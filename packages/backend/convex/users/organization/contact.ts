@@ -9,7 +9,7 @@ import { onboardingContact } from "./former";
 import { internalForCaller } from "./helper";
 import { withChanges } from "./history";
 
-const ADMIN_FIELDS: readonly MemberField[] = ["termEndsOn", "role", "semesterPlanAccess"];
+const ADMIN_FIELDS = new Set<MemberField>(["termEndsOn", "role", "semesterPlanAccess"]);
 const memberIds = v.union(v.id("internals"), v.id("memberAccounts"));
 
 async function joinedChange(ctx: QueryCtx, { userId, _creationTime }: Doc<"internals">) {
@@ -104,7 +104,7 @@ export const history = query({
 					changedAt,
 				};
 			})
-			.filter(({ field }) => isAdmin || !ADMIN_FIELDS.includes(field))
+			.filter(({ field }) => isAdmin || !ADMIN_FIELDS.has(field))
 			.sort((a, b) => b.changedAt - a.changedAt);
 	},
 });
