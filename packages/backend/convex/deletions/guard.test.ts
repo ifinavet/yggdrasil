@@ -20,6 +20,7 @@ const HARD_DELETES: Record<string, string> = {
 	"iam/internal.ts": "derived",
 	"iam/localSeed.ts": "local seed",
 	"iam/mutations.ts": "derived",
+	"jobListings/contacts.ts": "copies of company contacts",
 	"jobListingOrders/orders.ts": "privacy: orders with an email address nobody confirmed",
 	"semesterPlanning/interest/mutations.ts": "privacy: interest list after the email is sent",
 	"semesterPlanning/semesters/studentSnapshots.ts": "derived",
@@ -33,7 +34,6 @@ const PURGES: Record<string, string> = {
 	"events/registrations/mutations.ts": "waitlist rows of deleted users",
 	"events/waitlist/mutations.ts": "waitlist cleared by a cron on the event day",
 	"iam/localSeed.ts": "local seed",
-	"jobListings/mutations.ts": "contacts replaced by an edit",
 	"semesterPlanning/applications/confirmation.ts":
 		"privacy: applications with an email address nobody confirmed",
 	"users/clerk/mutations.ts": "privacy: account deletion",

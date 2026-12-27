@@ -160,6 +160,7 @@ import type * as jobListingOrders_rateLimits from "../jobListingOrders/rateLimit
 import type * as jobListingOrders_sanitize from "../jobListingOrders/sanitize.js";
 import type * as jobListingOrders_settings from "../jobListingOrders/settings.js";
 import type * as jobListingOrders_submit from "../jobListingOrders/submit.js";
+import type * as jobListings_contacts from "../jobListings/contacts.js";
 import type * as jobListings_mutations from "../jobListings/mutations.js";
 import type * as jobListings_queries from "../jobListings/queries.js";
 import type * as leaderboard_queries from "../leaderboard/queries.js";
@@ -395,6 +396,7 @@ declare const fullApi: ApiFromModules<{
   "jobListingOrders/sanitize": typeof jobListingOrders_sanitize;
   "jobListingOrders/settings": typeof jobListingOrders_settings;
   "jobListingOrders/submit": typeof jobListingOrders_submit;
+  "jobListings/contacts": typeof jobListings_contacts;
   "jobListings/mutations": typeof jobListings_mutations;
   "jobListings/queries": typeof jobListings_queries;
   "leaderboard/queries": typeof leaderboard_queries;
