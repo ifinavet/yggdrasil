@@ -1,7 +1,15 @@
 import { TZDate, tz } from "@date-fns/tz";
 import { eachDayOfInterval, format, isThursday, isTuesday, isValid, parse } from "date-fns";
 import { nb } from "date-fns/locale";
-import { AUTUMN_FIRST_MONTH, DAY_MS, OSLO_TIME_ZONE } from "./constants";
+import {
+	AUTUMN_FIRST_MONTH,
+	AUTUMN_SEMESTER_FIRST_DAY,
+	AUTUMN_SEMESTER_LAST_DAY,
+	DAY_MS,
+	OSLO_TIME_ZONE,
+	SPRING_SEMESTER_FIRST_DAY,
+	SPRING_SEMESTER_LAST_DAY,
+} from "./constants";
 import { formatLocalDate } from "./formatting";
 
 const IN_OSLO = { in: tz(OSLO_TIME_ZONE) };
@@ -96,6 +104,14 @@ export function termOfDay(date: string): SemesterRef {
 		year: day.getFullYear(),
 		term: day.getMonth() < AUTUMN_FIRST_MONTH ? "spring" : "autumn",
 	};
+}
+
+export function semesterPeriod({ year, term }: SemesterRef) {
+	const [first, last] =
+		term === "spring"
+			? [SPRING_SEMESTER_FIRST_DAY, SPRING_SEMESTER_LAST_DAY]
+			: [AUTUMN_SEMESTER_FIRST_DAY, AUTUMN_SEMESTER_LAST_DAY];
+	return { firstDate: `${year}-${first}`, lastDate: `${year}-${last}` };
 }
 
 export function termAfter({ year, term }: SemesterRef): SemesterRef {

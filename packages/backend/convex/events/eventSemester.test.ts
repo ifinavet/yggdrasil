@@ -5,6 +5,7 @@ import {
 	eventSemesterRange,
 	formatOsloDate,
 	formatOsloToday,
+	hasSemesterEnded,
 	isEventSemester,
 	isSemesterRunning,
 	latestSemester,
@@ -42,6 +43,18 @@ describe("isSemesterRunning", () => {
 		expect(isSemesterRunning(Date.parse("2026-12-15T23:30:00Z"))).toBe(false);
 		expect(isSemesterRunning(Date.parse("2027-01-14T22:30:00Z"))).toBe(false);
 		expect(isSemesterRunning(Date.parse("2027-01-14T23:30:00Z"))).toBe(true);
+	});
+});
+
+describe("hasSemesterEnded", () => {
+	it.each([
+		["spring", "2026-06-15T21:59:00Z", false],
+		["spring", "2026-06-15T22:00:00Z", true],
+		["autumn", "2026-06-30T12:00:00Z", false],
+		["autumn", "2026-12-15T22:59:00Z", false],
+		["autumn", "2026-12-15T23:00:00Z", true],
+	] as const)("%s at %s: %s", (term, now, ended) => {
+		expect(hasSemesterEnded({ year: 2026, term }, Date.parse(now))).toBe(ended);
 	});
 });
 

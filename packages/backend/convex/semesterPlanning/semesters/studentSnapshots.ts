@@ -1,5 +1,5 @@
 import { MAX_SEMESTER_YEAR, MIN_SEMESTER_YEAR } from "@workspace/shared/semester/limits";
-import { osloToday } from "@workspace/shared/time";
+import { osloToday, semesterPeriod } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
@@ -22,8 +22,8 @@ export const startSnapshots = internalMutation({
 			.take(2 * (MAX_SEMESTER_YEAR - MIN_SEMESTER_YEAR + 1));
 		const started = open
 			.filter(
-				({ studentSnapshotAt, firstDate }) =>
-					studentSnapshotAt === undefined && firstDate !== undefined && firstDate <= today,
+				(semester) =>
+					semester.studentSnapshotAt === undefined && semesterPeriod(semester).firstDate <= today,
 			)
 			.map(({ _id }) => _id);
 		await Promise.all(

@@ -22,8 +22,6 @@ const queries = api.semesterPlanning.planEvents.queries;
 const AUTUMN = {
 	year: 2026,
 	term: "autumn",
-	firstDate: "2026-08-18",
-	lastDate: "2026-11-26",
 	applicationDeadline: "2026-06-01",
 	status: "draft",
 } as const;

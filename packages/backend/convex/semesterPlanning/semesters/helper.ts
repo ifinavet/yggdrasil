@@ -2,7 +2,9 @@ import { termsPath } from "@workspace/shared/semester/application";
 import {
 	hasSemesterEnded,
 	osloToday,
+	presentationDaysBetween,
 	type SemesterRef,
+	semesterPeriod,
 	semesterSortKey,
 	termOfDay,
 } from "@workspace/shared/time";
@@ -111,16 +113,31 @@ export async function eventsInSemester(
 		.take(SEMESTER_EVENTS_LIMIT);
 }
 
+export async function insertSemesterDates(
+	ctx: MutationCtx,
+	semesterId: Id<"semesters">,
+	ref: SemesterRef,
+): Promise<void> {
+	const { firstDate, lastDate } = semesterPeriod(ref);
+	await Promise.all(
+		presentationDaysBetween(firstDate, lastDate).map((date) =>
+			ctx.db.insert("semesterDates", { semesterId, date }),
+		),
+	);
+}
+
 export async function insertDraftSemester(
 	ctx: MutationCtx,
 	{ year, term }: SemesterRef,
 ): Promise<Id<"semesters">> {
-	return ctx.db.insert("semesters", {
+	const semesterId = await ctx.db.insert("semesters", {
 		year,
 		term,
 		status: "draft",
 		...(await settingsFromLatestSemester(ctx)),
 	});
+	await insertSemesterDates(ctx, semesterId, { year, term });
+	return semesterId;
 }
 
 export async function semesterForEvent(

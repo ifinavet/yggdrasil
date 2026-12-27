@@ -83,16 +83,6 @@ function DatesCardBody({
 	if (dates === undefined) {
 		return <output className="text-sm text-muted-foreground">Henter datoer …</output>;
 	}
-	if (dates.length === 0) {
-		return (
-			<div className="rounded-lg border border-dashed px-4 py-10 text-center">
-				<p className="text-sm font-medium">Ingen datoer ennå</p>
-				<p className="mt-1 text-sm text-muted-foreground">
-					Velg første og siste dato og lagre, så lages tirsdagene og torsdagene her.
-				</p>
-			</div>
-		);
-	}
 	return <SemesterDates dates={dates} locked={locked} />;
 }
 
