@@ -172,13 +172,12 @@ it("provisions one unassigned member without silently choosing an applicant pref
 	expect(accounts).toHaveLength(1);
 	expect(accounts[0]).toMatchObject({
 		workspaceEmail: offer.reviewedWorkspaceEmail,
-		group: "",
 		stage: "active",
 	});
-	expect(await t.run((ctx) => ctx.db.query("internals").first())).toMatchObject({
-		userId: sent.userId,
-		group: "",
-	});
+	expect(accounts[0]).not.toHaveProperty("groupId");
+	const member = await t.run((ctx) => ctx.db.query("internals").first());
+	expect(member).toMatchObject({ userId: sent.userId });
+	expect(member).not.toHaveProperty("groupId");
 });
 it("rejects stale group IDs even when the field is optional", async () => {
 	const { adminClient, t, offer } = await offerFixture();

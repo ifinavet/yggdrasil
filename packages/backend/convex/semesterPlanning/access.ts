@@ -4,6 +4,7 @@ import { internalRoles, superAdminRoles, userHasRole } from "../auth/accessRight
 import { getCurrentUser, getCurrentUserOrThrow } from "../auth/currentUser";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
 import { internalForCaller } from "../users/organization/helper";
+import { groupName } from "../users/organization/membership";
 
 const BOARD_GROUP = "Styret";
 
@@ -13,7 +14,7 @@ async function getPlanRights(ctx: QueryCtx | MutationCtx, userId: Id<"users">) {
 	if (!(await userHasRole(ctx, userId, internalRoles)))
 		return { canPlan: false, canManageAccess: false };
 	const internal = await internalForCaller(ctx, userId);
-	const onBoard = internal?.group === BOARD_GROUP;
+	const onBoard = internal !== null && (await groupName(ctx, internal)) === BOARD_GROUP;
 	return { canPlan: onBoard || internal?.semesterPlanAccess === true, canManageAccess: onBoard };
 }
 

@@ -115,7 +115,7 @@ describe("undoing the removal of an internal member", () => {
 			description: "",
 		});
 		const { internalId } = await member();
-		await t.run((ctx) => ctx.db.patch(internalId, { group: "Web" }));
+		await t.run((ctx) => ctx.db.patch(internalId, { groupId }));
 		const { deletionId } = await asUser(t, admin).mutation(organization.mutations.removeInternal, {
 			id: internalId,
 		});
@@ -127,7 +127,7 @@ describe("undoing the removal of an internal member", () => {
 		);
 		await asUser(t, admin).mutation(undo, { deletionId: group.deletionId });
 		await asUser(t, admin).mutation(undo, { deletionId });
-		expect(await runLive(t, (ctx) => ctx.db.get(internalId))).toMatchObject({ group: "Web" });
+		expect(await runLive(t, (ctx) => ctx.db.get(internalId))).toMatchObject({ groupId });
 	});
 
 	it("leaves someone who got access again in the window alone", async () => {

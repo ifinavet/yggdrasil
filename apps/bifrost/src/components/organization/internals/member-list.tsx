@@ -12,14 +12,12 @@ import { groupMembers, isBoardMember, type Member, PENDING_TEXT } from "./member
 function MemberRow({
 	member,
 	viewer,
-	groups,
 	guided,
 	open,
 	onOpenChange,
 }: Readonly<{
 	member: Member;
 	viewer: Viewer;
-	groups: readonly string[];
 	guided: boolean;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
@@ -105,7 +103,7 @@ function MemberRow({
 		<li>
 			{guided ? <GuideHint step="remove">{summary}</GuideHint> : summary}
 			<div id={detailsId} hidden={!open}>
-				{open && <MemberDetails member={member} viewer={viewer} groups={groups} />}
+				{open && <MemberDetails member={member} viewer={viewer} />}
 			</div>
 		</li>
 	);
@@ -114,13 +112,11 @@ function MemberRow({
 export function MemberList({
 	members,
 	viewer,
-	groups,
 	openId,
 	onOpenChange,
 }: Readonly<{
 	members: readonly Member[];
 	viewer: Viewer;
-	groups: readonly string[];
 	openId: string | undefined;
 	onOpenChange: (id: string | undefined) => void;
 }>) {
@@ -145,7 +141,6 @@ export function MemberList({
 						key={member._id}
 						member={member}
 						viewer={viewer}
-						groups={groups}
 						guided={member._id === guided?._id}
 						open={member._id === openId}
 						onOpenChange={(open) => onOpenChange(open ? member._id : undefined)}

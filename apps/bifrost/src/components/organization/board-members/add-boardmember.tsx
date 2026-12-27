@@ -22,7 +22,8 @@ import {
 	boardMemberSchema,
 } from "@/constants/schemas/boardmember-form-schema";
 import { EntryForm } from "../entry-form";
-import { groupNames, isBoardMember, type Member } from "../internals/members";
+import { GroupField } from "../internals/group-field";
+import { isBoardMember, type Member } from "../internals/members";
 import { TextField } from "../internals/text-field";
 
 const EMPTY: Omit<BoardMemberFormValues, "termEndsOn"> = {
@@ -99,16 +100,7 @@ export function AddBoardMember({
 				<form.Field name="position">
 					{(field) => <TextField field={field} label="Verv" placeholder="f.eks. Leder" />}
 				</form.Field>
-				<form.Field name="group">
-					{(field) => (
-						<TextField
-							field={field}
-							label="Gruppe"
-							suggestions={groupNames(members)}
-							placeholder="f.eks. Webgruppen"
-						/>
-					)}
-				</form.Field>
+				<form.Field name="group">{(field) => <GroupField field={field} />}</form.Field>
 				<form.Field name="positionEmail">
 					{(field) => (
 						<TextField

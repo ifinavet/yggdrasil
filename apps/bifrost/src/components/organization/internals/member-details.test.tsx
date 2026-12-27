@@ -77,7 +77,6 @@ const show = (viewer: Viewer, member: Member) =>
 				openId={member._id}
 				onOpenChange={onOpenChange}
 				viewer={viewer}
-				groups={["Web", "Bedrift"]}
 			/>,
 		),
 	);
@@ -99,6 +98,20 @@ const press = (text: string) =>
 			.find(({ textContent }) => textContent === text)
 			?.click(),
 	);
+
+async function choose(label: string, option?: string) {
+	const trigger = document.querySelector(`button[role="combobox"][aria-label="${label}"]`);
+	await act(async () => {
+		trigger?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+	});
+	const options = [...document.querySelectorAll<HTMLElement>('[role="option"]')];
+	const chosen = options.find(({ textContent }) => textContent === option);
+	await act(async () => {
+		chosen?.focus();
+		chosen?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+	});
+	return options.map(({ textContent }) => textContent);
+}
 
 async function type(label: string, value: string) {
 	const input = document.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`);
@@ -288,6 +301,43 @@ describe("MemberDetails", () => {
 		]);
 	});
 
+	describe("choosing a group", () => {
+		beforeEach(() => {
+			Element.prototype.scrollIntoView = vi.fn();
+			vi.mocked(useQuery).mockReturnValue([{ name: "Bedrift" }, { name: "Web" }]);
+		});
+
+		it.each([
+			["another group", "Bedrift", "Bedrift"],
+			["no group", "Uten gruppe", ""],
+		])("saves %s for a member", async (_what, option, group) => {
+			await open(ADMIN, { role: "internal" });
+			await click("Rediger gruppe");
+			expect(document.querySelector('input[aria-label="Gruppe"]')).toBeNull();
+			expect(await choose("Gruppe", option)).toEqual(["Uten gruppe", "Bedrift", "Web"]);
+			await click("Lagre gruppe");
+			expect(mutate.mock.calls).toEqual([
+				["users/organization/mutations:updateInternal", { id: "internal1", group }],
+			]);
+		});
+
+		it("keeps the position when a board member changes group", async () => {
+			await open(SUPER_ADMIN, { role: "admin", position: "Leder", group: "Ledergruppen" });
+			await click("Rediger gruppe");
+			expect(await choose("Gruppe", "Web")).toEqual(["Bedrift", "Web"]);
+			await click("Lagre gruppe");
+			expect(mutate.mock.calls[0]?.[1]).toMatchObject({ position: "Leder", group: "Web" });
+		});
+
+		it("says where to add the first group", async () => {
+			vi.mocked(useQuery).mockReturnValue([]);
+			await open(SUPER_ADMIN, { role: "admin", position: "Leder" });
+			await click("Rediger gruppe");
+			await choose("Gruppe");
+			expect(document.body.textContent).toContain("Legg til en arbeidsgruppe under Grupper først.");
+		});
+	});
+
 	it("extends a term and refuses a past date", async () => {
 		await open(SUPER_ADMIN, {
 			role: "admin",
@@ -363,7 +413,6 @@ describe("MemberDetails", () => {
 					openId={undefined}
 					onOpenChange={onOpenChange}
 					viewer={MEMBER}
-					groups={[]}
 				/>,
 			),
 		);

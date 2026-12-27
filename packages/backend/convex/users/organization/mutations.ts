@@ -17,13 +17,15 @@ import { internalMutation, type MutationCtx, mutation } from "../../functions";
 import { parseOrThrow } from "../../lib/validators";
 import { requireBoardGroupAccess } from "../../semesterPlanning/access";
 import { internalForUser } from "./helper";
+import { chooseGroup, groupName } from "./membership";
 
 const MAX_ENDED_TERMS = 200;
 const UNRANKED = Number.MAX_SAFE_INTEGER;
 
 async function vacate(ctx: MutationCtx, member: Doc<"internals">) {
 	await ctx.db.patch(member._id, {
-		group: "",
+		groupId: undefined,
+		group: undefined,
 		positionEmail: "",
 		position: "Intern",
 		rank: undefined,
@@ -64,6 +66,7 @@ export const upsertBoardMember = mutation({
 		const currentBoardMember = await ctx.db.get(id);
 		if (!currentBoardMember) throw new ConvexError(`Fant ikke styremedlemmet med ID: ${id}.`);
 
+		const membership = await chooseGroup(ctx, group, currentBoardMember);
 		await assignAccessRole(ctx, userId, role);
 
 		const keepsPosition =
@@ -77,7 +80,7 @@ export const upsertBoardMember = mutation({
 		if (currentBoardMember.userId === userId) {
 			await ctx.db.patch(id, {
 				position,
-				group,
+				...membership,
 				positionEmail,
 				termEndsOn: term,
 			});
@@ -89,7 +92,7 @@ export const upsertBoardMember = mutation({
 				throw new ConvexError(`Fant ikke det nye styremedlemmet for bruker-ID: ${userId}.`);
 
 			await ctx.db.patch(newBoardMember._id, {
-				group,
+				...membership,
 				positionEmail,
 				position,
 				rank: currentBoardMember.rank,
@@ -154,8 +157,10 @@ export const updateInternal = mutation({
 	},
 	handler: async (ctx, { id, group }) => {
 		const caller = await requireRole(ctx, adminRoles);
-		await requireBoardGroupAccess(ctx, caller._id, [group, (await ctx.db.get(id))?.group]);
+		const member = await ctx.db.get(id);
+		if (!member) throw new ConvexError(`Fant ikke det interne medlemmet med ID: ${id}.`);
+		await requireBoardGroupAccess(ctx, caller._id, [group, await groupName(ctx, member)]);
 
-		await ctx.db.patch(id, { group });
+		await ctx.db.patch(id, await chooseGroup(ctx, group, member));
 	},
 });

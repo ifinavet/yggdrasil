@@ -24,6 +24,7 @@ import { googleConnection, slackConnection } from "./connections";
 import { ContactHistory } from "./contact-history";
 import { DetailRow } from "./detail-row";
 import { FieldEditor, type FieldEditorProps } from "./field-editor";
+import { GroupEditor } from "./group-field";
 import {
 	type ActiveMember,
 	BOARD_SECTION,
@@ -92,7 +93,6 @@ function PositionRow({
 	field,
 	label,
 	canEdit,
-	suggestions,
 	input,
 	...row
 }: Readonly<{
@@ -105,9 +105,11 @@ function PositionRow({
 	href?: string;
 	copy?: string;
 }> &
-	Pick<FieldEditorProps, "suggestions" | "input">) {
-	const save = useMutation(api.users.organization.mutations.upsertBoardMember);
+	Pick<FieldEditorProps, "input">) {
+	const saveBoardMember = useMutation(api.users.organization.mutations.upsertBoardMember);
 	const saved = member[field] ?? "";
+	const save = (next: string) =>
+		saveBoardMember({ ...boardMemberFields(member), [field]: next.trim() });
 	return (
 		<DetailRow
 			label={label}
@@ -115,17 +117,21 @@ function PositionRow({
 			{...row}
 			renderEditor={
 				canEdit
-					? (close) => (
-							<FieldEditor
-								label={label}
-								initialValue={saved}
-								suggestions={suggestions}
-								input={input}
-								validate={(next) => boardMemberSchema.shape[field].safeParse(next).error?.issues[0]}
-								onSave={(next) => save({ ...boardMemberFields(member), [field]: next.trim() })}
-								onClose={close}
-							/>
-						)
+					? (close) =>
+							field === "group" ? (
+								<GroupEditor initialValue={saved} onSave={save} onClose={close} />
+							) : (
+								<FieldEditor
+									label={label}
+									initialValue={saved}
+									input={input}
+									validate={(next) =>
+										boardMemberSchema.shape[field].safeParse(next).error?.issues[0]
+									}
+									onSave={save}
+									onClose={close}
+								/>
+							)
 					: undefined
 			}
 		/>
@@ -136,8 +142,7 @@ function ManagementRows({
 	member,
 	isAdmin,
 	isSuperAdmin,
-	groups,
-}: Readonly<{ member: ActiveMember; groups: readonly string[] }> & Viewer) {
+}: Readonly<{ member: ActiveMember }> & Viewer) {
 	const updateGroup = useMutation(api.users.organization.mutations.updateInternal);
 	const updateRole = useMutation(api.auth.accessRights.upsertAccessRights);
 	const { connections } = member;
@@ -164,18 +169,17 @@ function ManagementRows({
 					label="Gruppe"
 					value={member.group}
 					renderEditor={(close) => (
-						<FieldEditor
-							label="Gruppe"
+						<GroupEditor
 							initialValue={member.group}
-							suggestions={groups}
-							onSave={(group) => updateGroup({ id: member._id, group: group.trim() })}
+							clearLabel="Uten gruppe"
+							onSave={(group) => updateGroup({ id: member._id, group })}
 							onClose={close}
 						/>
 					)}
 				/>
 			)}
 			{onBoard && (isSuperAdmin || member.group !== BOARD_SECTION) && (
-				<PositionRow {...positionRow} field="group" label="Gruppe" suggestions={groups} />
+				<PositionRow {...positionRow} field="group" label="Gruppe" />
 			)}
 			{isAdmin && (
 				<>
@@ -191,6 +195,7 @@ function ManagementRows({
 											label="Tilgangsrolle"
 											initialValue={member.role ?? ""}
 											choices={ACCESS_RIGHTS}
+											choiceClassName="capitalize"
 											onSave={(role) =>
 												updateRole({
 													userId: member.userId,
@@ -241,11 +246,9 @@ function canRemove(member: Member, { isAdmin, isSuperAdmin }: Viewer) {
 function DetailList({
 	member,
 	viewer: { isAdmin, isSuperAdmin },
-	groups,
 }: Readonly<{
 	member: Member;
 	viewer: Viewer;
-	groups: readonly string[];
 }>) {
 	const { contact } = member;
 	const phone = contact.phone && formatPhone(contact.phone);
@@ -299,12 +302,7 @@ function DetailList({
 			<DetailRow label="Linje" value={member.studyProgram} copy={member.studyProgram} />
 			<ContactRow {...editable} field="cardNumber" />
 			{!member.pending && (
-				<ManagementRows
-					member={member}
-					isAdmin={isAdmin}
-					isSuperAdmin={isSuperAdmin}
-					groups={groups}
-				/>
+				<ManagementRows member={member} isAdmin={isAdmin} isSuperAdmin={isSuperAdmin} />
 			)}
 		</dl>
 	);
@@ -313,11 +311,9 @@ function DetailList({
 export function MemberDetails({
 	member,
 	viewer,
-	groups,
 }: Readonly<{
 	member: Member;
 	viewer: Viewer;
-	groups: readonly string[];
 }>) {
 	const [removing, setRemoving] = useState(false);
 	const removeInternal = useMutation(api.users.organization.mutations.removeInternal);
@@ -344,7 +340,7 @@ export function MemberDetails({
 
 	return (
 		<>
-			<DetailList member={member} viewer={viewer} groups={groups} />
+			<DetailList member={member} viewer={viewer} />
 			<div className="flex flex-wrap items-start justify-between gap-2 px-4 pb-4">
 				{canEditContact(member, viewer.isAdmin) && <ContactHistory memberId={member._id} />}
 				{viewer.isSuperAdmin && !member.pending && isBoardMember(member) && (

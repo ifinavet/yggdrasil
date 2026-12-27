@@ -7,7 +7,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 const ACTION =
-	"text-muted-foreground transition-opacity group-focus-within/detail:opacity-100 group-hover/detail:opacity-100 [@media(hover:hover)]:opacity-0";
+	"text-muted-foreground transition-opacity group-has-focus-visible/detail:opacity-100 group-hover/detail:opacity-100 [@media(hover:hover)]:opacity-0";
 
 export function copyText(label: string, text: string) {
 	navigator.clipboard.writeText(text).then(

@@ -18,7 +18,6 @@ import { InternalGroups } from "./internal-groups";
 import { AccessList, CheckNowButton } from "./internals/access/access-list";
 import { FormerMembers } from "./internals/former-members";
 import Internals from "./internals/internals";
-import { groupNames } from "./internals/members";
 import { OnboardMemberForm } from "./internals/onboard-member-form";
 import { type PreloadedMembers, useMembers } from "./internals/use-members";
 import UpdateMainSponsor from "./main-sponsor/update-main-sponsor";
@@ -51,7 +50,6 @@ export function OrganizationAdmin({
 	const [entry, setEntry] = useState<Entry>();
 	const chosen = useRef<Entry>(undefined);
 	const addButton = useRef<HTMLButtonElement>(null);
-	const groups = groupNames(members);
 	const add = (next: Entry) => {
 		setTab(next === "group" ? "groups" : "members");
 		setEntry(next);
@@ -127,12 +125,11 @@ export function OrganizationAdmin({
 						preloadedMembers={preloadedMembers}
 						viewer={{ isAdmin: true, isSuperAdmin }}
 						action={<CheckNowButton disabled={!access.google && !access.slack} />}
-						notices={<AccessList overview={access} groups={groups} />}
+						notices={<AccessList overview={access} />}
 						entry={
 							(entry === "member" && (
 								<OnboardMemberForm
 									domain={access.domain}
-									groups={groups}
 									onClose={closeEntry}
 									className={ENTRY_CARD}
 								/>
@@ -141,11 +138,12 @@ export function OrganizationAdmin({
 								<AddBoardMember members={members} onClose={closeEntry} className={ENTRY_CARD} />
 							))
 						}
-						footer={<FormerMembers domain={access.domain} groups={groups} />}
+						footer={<FormerMembers domain={access.domain} />}
 					/>
 				</TabsContent>
 				<TabsContent value="groups">
 					<InternalGroups
+						members={members}
 						adding={entry === "group"}
 						onAddingChange={(adding) => (adding ? add("group") : closeEntry())}
 					/>

@@ -114,6 +114,7 @@ export const ensureAccounts = internalMutation({
 				continue;
 			}
 			const fields = activeAccountFields(user, {
+				groupId: member.groupId,
 				group: member.group,
 				uioEmail: own?.uioEmail,
 				previous: own,

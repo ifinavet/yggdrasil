@@ -5,16 +5,10 @@ import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Field, FieldError } from "@workspace/ui/components/field";
 import { Input } from "@workspace/ui/components/input";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
 import { Check, X } from "lucide-react";
-import { type ComponentProps, type KeyboardEvent, useEffect, useId, useRef } from "react";
+import { type ComponentProps, type KeyboardEvent, useEffect, useRef } from "react";
 import { toast } from "sonner";
+import { ChoiceSelect, type Choices } from "./choice-select";
 
 export type FieldEditorProps = Readonly<{
 	label: string;
@@ -22,10 +16,9 @@ export type FieldEditorProps = Readonly<{
 	validate?: (value: string) => { message: string } | undefined;
 	onSave: (value: string) => Promise<unknown>;
 	onClose: () => void;
-	choices?: readonly string[];
-	suggestions?: readonly string[];
 	input?: Pick<ComponentProps<typeof Input>, "type" | "inputMode" | "autoComplete" | "placeholder">;
-}>;
+}> &
+	Partial<Choices>;
 
 export function FieldEditor({
 	label,
@@ -34,10 +27,11 @@ export function FieldEditor({
 	onSave,
 	onClose,
 	choices,
-	suggestions,
+	clearLabel,
+	emptyText,
+	choiceClassName,
 	input,
 }: FieldEditorProps) {
-	const suggestionsId = useId();
 	const formRef = useRef<HTMLFormElement>(null);
 
 	useEffect(() => {
@@ -80,22 +74,17 @@ export function FieldEditor({
 					return (
 						<Field data-invalid={isInvalid} className="min-w-0 flex-1 gap-1">
 							{choices ? (
-								<Select value={field.state.value} onValueChange={field.handleChange}>
-									<SelectTrigger
-										aria-label={label}
-										className="h-10 w-full capitalize"
-										onKeyDown={closeOnEscape}
-									>
-										<SelectValue placeholder="Velg" />
-									</SelectTrigger>
-									<SelectContent>
-										{choices.map((choice) => (
-											<SelectItem key={choice} value={choice} className="capitalize">
-												{choice}
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
+								<ChoiceSelect
+									value={field.state.value}
+									onChange={field.handleChange}
+									choices={choices}
+									clearLabel={clearLabel}
+									emptyText={emptyText}
+									choiceClassName={choiceClassName}
+									aria-label={label}
+									className="data-[size=default]:h-10"
+									onKeyDown={closeOnEscape}
+								/>
 							) : (
 								<Input
 									{...input}
@@ -103,19 +92,11 @@ export function FieldEditor({
 									aria-label={label}
 									aria-invalid={isInvalid}
 									spellCheck={false}
-									list={suggestions && suggestionsId}
 									value={field.state.value}
 									onBlur={field.handleBlur}
 									onKeyDown={closeOnEscape}
 									onChange={(event) => field.handleChange(event.target.value)}
 								/>
-							)}
-							{suggestions && (
-								<datalist id={suggestionsId}>
-									{suggestions.map((suggestion) => (
-										<option key={suggestion} value={suggestion} />
-									))}
-								</datalist>
 							)}
 							{isInvalid && <FieldError errors={field.state.meta.errors} />}
 						</Field>

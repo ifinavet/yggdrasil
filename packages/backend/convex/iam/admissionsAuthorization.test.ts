@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { insertInternalGroup } from "../../test/admissions-fixtures";
 import { asUser, grantRole, insertStudent, insertUser, setup } from "../../test/fixtures";
 import { api } from "../_generated/api";
 
@@ -12,6 +13,7 @@ const application = {
 
 it("keeps onboarding admin-only for unauthenticated, student, and internal callers", async () => {
 	const { t } = await setup();
+	await insertInternalGroup(t, application.group);
 	const student = await insertUser(t, "student@uio.no");
 	await insertStudent(t, student._id);
 	const internal = await insertUser(t, "internal@ifinavet.no");

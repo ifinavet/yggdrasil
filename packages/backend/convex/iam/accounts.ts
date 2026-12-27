@@ -1,6 +1,7 @@
 import { emailDomain, normalizeEmail } from "@workspace/shared/iam";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../functions";
+import type { Membership } from "../users/organization/membership";
 import { workspaceDomain } from "./config";
 
 const MAX_USERS_PER_EMAIL = 10;
@@ -50,16 +51,17 @@ export async function workspaceEmail(
 export function activeAccountFields(
 	user: Doc<"users">,
 	{
+		groupId,
 		group,
 		uioEmail,
 		previous,
 		updatedAt,
 	}: Readonly<{
-		group: string;
 		uioEmail: string | undefined;
 		previous: Doc<"memberAccounts"> | null;
 		updatedAt: number;
-	}>,
+	}> &
+		Membership,
 ) {
 	const workspaceEmail = normalizeEmail(user.email);
 	return {
@@ -67,6 +69,7 @@ export function activeAccountFields(
 		uioEmail,
 		firstName: user.firstName,
 		lastName: user.lastName,
+		groupId,
 		group,
 		stage: "active" as const,
 		google:

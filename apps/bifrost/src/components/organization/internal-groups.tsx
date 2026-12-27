@@ -13,13 +13,24 @@ import { useMutation, useQuery } from "convex/react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
 import { EntryForm } from "./entry-form";
+import type { Member } from "./internals/members";
 
 type Group = Doc<"internalGroups">;
 
+function countMembers(members: readonly Member[], { name }: Group) {
+	const count = members.filter(({ group }) => group === name).length;
+	return count === 1 ? "1 medlem" : `${count} medlemmer`;
+}
+
 export function InternalGroups({
+	members,
 	adding,
 	onAddingChange,
-}: Readonly<{ adding: boolean; onAddingChange: (adding: boolean) => void }>) {
+}: Readonly<{
+	members: readonly Member[];
+	adding: boolean;
+	onAddingChange: (adding: boolean) => void;
+}>) {
 	const groups = useQuery(api.users.organization.groups.list, {});
 	const removeGroup = useMutation(api.users.organization.groups.remove);
 	const undoableDelete = useUndoableDelete();
@@ -34,7 +45,9 @@ export function InternalGroups({
 					<h2 id="internal-groups-heading" className="text-2xl font-semibold tracking-tight">
 						Arbeidsgrupper
 					</h2>
-					<p className="mt-1 text-sm text-muted-foreground">Gruppene vises i opptakssøknaden.</p>
+					<p className="mt-1 text-sm text-muted-foreground">
+						Medlemmer og søkere velger blant disse.
+					</p>
 				</div>
 				<Button onClick={() => onAddingChange(true)}>
 					<Plus aria-hidden />
@@ -61,6 +74,7 @@ export function InternalGroups({
 							>
 								<div className="min-w-0">
 									<h3 className="font-medium">{group.name}</h3>
+									<p className="text-sm text-muted-foreground">{countMembers(members, group)}</p>
 									{group.description && (
 										<p className="mt-1 text-sm whitespace-pre-wrap text-muted-foreground">
 											{group.description}

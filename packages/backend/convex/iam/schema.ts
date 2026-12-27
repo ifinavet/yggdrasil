@@ -1,6 +1,6 @@
 import { defineTable } from "convex/server";
 import { type Infer, v } from "convex/values";
-import { contactFields } from "../users/organization/schema";
+import { contactFields, membershipFields } from "../users/organization/schema";
 
 export const accountStages = v.union(
 	v.literal("onboarding"),
@@ -35,7 +35,7 @@ export const iamSchema = {
 		uioEmail: v.optional(v.string()),
 		firstName: v.string(),
 		lastName: v.string(),
-		group: v.string(),
+		...membershipFields,
 		stage: accountStages,
 		google: googleStates,
 		googleUserId: v.optional(v.string()),

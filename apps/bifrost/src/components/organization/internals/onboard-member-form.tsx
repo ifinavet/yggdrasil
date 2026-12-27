@@ -10,19 +10,18 @@ import { useId, useMemo } from "react";
 import { toast } from "sonner";
 import { EntryForm } from "../entry-form";
 import type { OnboardingPrefill } from "./access/access-status";
+import { GroupField } from "./group-field";
 import { TextField } from "./text-field";
 import { type UioUser, UioUserSearch } from "./uio-user-search";
 
 export function OnboardMemberForm({
 	prefill,
 	domain,
-	groups,
 	onClose,
 	className,
 }: Readonly<{
 	prefill?: OnboardingPrefill;
 	domain: string | null;
-	groups: readonly string[];
 	onClose: () => void;
 	className?: string;
 }>) {
@@ -120,16 +119,7 @@ export function OnboardMemberForm({
 						/>
 					)}
 				</form.Field>
-				<form.Field name="group">
-					{(field) => (
-						<TextField
-							field={field}
-							label="Gruppe"
-							suggestions={groups}
-							placeholder="f.eks. Webgruppen"
-						/>
-					)}
-				</form.Field>
+				<form.Field name="group">{(field) => <GroupField field={field} />}</form.Field>
 			</div>
 		</EntryForm>
 	);
