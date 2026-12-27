@@ -64,15 +64,15 @@ describe("getCurrentStudentsPoints", () => {
 });
 
 describe("getByStudentId", () => {
-	it("names the event a point comes from, while the registration exists", async () => {
+	it("names the event a point comes from, also after the student left it", async () => {
 		const { t, admin, companyId } = await setupAdminAndEditor();
 		const student = await insertUser(t, "student@example.com");
 		const studentId = await insertStudent(t, student._id);
 		const eventId = await insertEvent(t, companyId);
 		const kept = await insertRegistration(t, eventId, student._id, "registered");
-		const gone = await insertRegistration(t, eventId, student._id, "registered");
+		const left = await insertRegistration(t, eventId, student._id, "registered");
 		await t.run(async (ctx) => {
-			for (const registrationId of [kept, gone, undefined]) {
+			for (const registrationId of [kept, left, undefined]) {
 				await ctx.db.insert("points", {
 					studentId,
 					reason: "Ikke møtt",
@@ -80,12 +80,28 @@ describe("getByStudentId", () => {
 					registrationId,
 				});
 			}
-			await ctx.db.delete(gone);
+			await ctx.db.patch(left, { deletedAt: Date.now() });
 		});
 
 		const points = await admin.query(queries.getByStudentId, { id: studentId });
 
-		expect(points.map((point) => point.eventId)).toEqual([eventId, undefined, undefined]);
+		expect(points.map((point) => point.eventId)).toEqual([eventId, eventId, undefined]);
+	});
+
+	it("leaves out an event that is deleted", async () => {
+		const { t, admin, companyId } = await setupAdminAndEditor();
+		const student = await insertUser(t, "student@example.com");
+		const studentId = await insertStudent(t, student._id);
+		const eventId = await insertEvent(t, companyId);
+		const registrationId = await insertRegistration(t, eventId, student._id, "registered");
+		await t.run(async (ctx) => {
+			await ctx.db.insert("points", { studentId, reason: "Sen", severity: 1, registrationId });
+			await ctx.db.patch(eventId, { deletedAt: Date.now() });
+		});
+
+		const [point] = await admin.query(queries.getByStudentId, { id: studentId });
+
+		expect(point?.eventId).toBeUndefined();
 	});
 });
 

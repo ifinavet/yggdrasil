@@ -79,6 +79,7 @@ async function givePointForLeavingLate(
 		studentId: student._id,
 		severity: 1,
 		reason: `Avregistrering fra arrangementet ${event.title} mindre enn 24 timer før start.`,
+		registrationId: registration._id,
 	});
 }
 

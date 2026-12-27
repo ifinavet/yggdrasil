@@ -515,7 +515,7 @@ describe("unregister", () => {
 		await asUser(t, owner).mutation(mutations.unregister, { id: registrationId });
 		await endUndoWindow(t);
 
-		expect(await totalPointsFor(t, studentId)).toBe(1);
+		expect(await pointsFor(t, studentId)).toMatchObject([{ severity: 1, registrationId }]);
 		expect(await pointEmailsAfterDelay(t)).toEqual(["eier@example.com"]);
 	});
 

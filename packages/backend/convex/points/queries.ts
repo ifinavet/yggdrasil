@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
 import { adminRoles, requireRole } from "../auth/accessRights";
 import { getCurrentUser } from "../auth/currentUser";
+import { withDeleted } from "../deletions/database";
 import { type QueryCtx, query } from "../functions";
 import { studentForUser } from "../users/students/helper";
 import { POINT_LIFETIME_MS } from "./lifetime";
@@ -29,8 +30,10 @@ export const getByStudentId = query({
 			.collect();
 		return await Promise.all(
 			points.map(async (point) => {
-				const registration = point.registrationId ? await ctx.db.get(point.registrationId) : null;
-				return { ...point, eventId: registration?.eventId };
+				const registration =
+					point.registrationId && (await withDeleted(ctx).get(point.registrationId));
+				const event = registration && (await ctx.db.get(registration.eventId));
+				return { ...point, eventId: event?._id };
 			}),
 		);
 	},
