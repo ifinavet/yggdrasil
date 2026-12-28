@@ -1,6 +1,17 @@
 import { ConvexError, v } from "convex/values";
 import { currentUserHasRole, editorRoles, internalRoles, requireRole } from "../auth/accessRights";
-import { query } from "../functions";
+import { type QueryCtx, query } from "../functions";
+
+async function requireVisible<Page extends { published: boolean }>(
+	ctx: QueryCtx,
+	page: Page | null,
+	missing: string,
+): Promise<Page> {
+	if (!page || (!page.published && !(await currentUserHasRole(ctx, editorRoles)))) {
+		throw new ConvexError(missing);
+	}
+	return page;
+}
 
 /**
  * Fetches all resources grouped by tag alongside unpublished resources.
@@ -42,15 +53,7 @@ export const getResourceById = query({
 	handler: async (ctx, args) => {
 		await requireRole(ctx, internalRoles);
 		const resource = await ctx.db.get(args.id);
-		if (!resource) {
-			throw new ConvexError("Ressursen ble ikke funnet.");
-		}
-
-		if (!resource.published && !(await currentUserHasRole(ctx, editorRoles))) {
-			throw new ConvexError("Ressursen ble ikke funnet.");
-		}
-
-		return resource;
+		return await requireVisible(ctx, resource, "Ressursen ble ikke funnet.");
 	},
 });
 
@@ -60,15 +63,7 @@ export const getExternalPageById = query({
 	},
 	handler: async (ctx, { id }) => {
 		const page = await ctx.db.get(id);
-		if (!page) {
-			throw new ConvexError("Siden ble ikke funnet.");
-		}
-
-		if (!page.published && !(await currentUserHasRole(ctx, editorRoles))) {
-			throw new ConvexError("Siden ble ikke funnet.");
-		}
-
-		return page;
+		return await requireVisible(ctx, page, "Siden ble ikke funnet.");
 	},
 });
 
@@ -107,14 +102,6 @@ export const getByIdentifier = query({
 			.withIndex("by_identifier", (q) => q.eq("identifier", identifier))
 			.first();
 
-		if (!page) {
-			throw new ConvexError("Siden ble ikke funnet.");
-		}
-
-		if (!page.published && !(await currentUserHasRole(ctx, editorRoles))) {
-			throw new ConvexError("Siden ble ikke funnet.");
-		}
-
-		return page;
+		return await requireVisible(ctx, page, "Siden ble ikke funnet.");
 	},
 });

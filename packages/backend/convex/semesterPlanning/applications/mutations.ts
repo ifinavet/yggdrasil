@@ -4,6 +4,7 @@ import {
 	MISSING_PRODUCT,
 	studentCapIssue,
 } from "@workspace/shared/semester/application";
+import { isActiveStatus } from "@workspace/shared/semester/labels";
 import { MAX_INTERNAL_NOTES_LENGTH } from "@workspace/shared/semester/limits";
 import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
@@ -29,13 +30,12 @@ import {
 	setApplicationTeam,
 } from "../events";
 import { supersedePendingOffers } from "../offers/helper";
-import { isActiveApplicationStatus } from "../rules";
 import { applicationForm, rejectionReason } from "../schema";
 import { requireSemester } from "../semesters/helper";
 import { findCompanyProfile, requireApplication } from "./helper";
 
 function refuseIfApplicationInactive(application: Doc<"companyApplications">): void {
-	if (!isActiveApplicationStatus(application.status)) {
+	if (!isActiveStatus(application.status)) {
 		throw new ConvexError("Søknaden er arkivert eller avslått.");
 	}
 }
@@ -147,7 +147,7 @@ export const reopen = mutation({
 	handler: async (ctx, { applicationId }) => {
 		const actor = await requireEditorActor(ctx);
 		const application = await requireApplication(ctx, applicationId);
-		if (isActiveApplicationStatus(application.status)) {
+		if (isActiveStatus(application.status)) {
 			throw new ConvexError("Bare avslåtte og trukne søknader kan gjenåpnes.");
 		}
 		const eventGone = application.eventId && !(await ctx.db.get(application.eventId));

@@ -1,5 +1,5 @@
 import { EVENT_SEMESTER_LABELS, EVENT_SEMESTERS, type EventSemester } from "../time/event-semester";
-import type { ProductCategory } from "./categories";
+import { PRODUCT_CATEGORIES, type ProductCategory } from "./categories";
 import { tierTotalOre, type VolumeTier } from "./money";
 
 export type SemesterRef = { semester: EventSemester; year: number };
@@ -265,14 +265,11 @@ export function salesOverview(
 	};
 }
 
-export const REVENUE_SERIES = ["event", "external_event", "job_listing", "other"] as const;
-export type RevenueSeries = (typeof REVENUE_SERIES)[number];
-
 export type SemesterRevenue = SemesterRef & {
 	key: string;
 	label: string;
 	revenueOre: number;
-	bySeries: Record<RevenueSeries, number>;
+	bySeries: Record<ProductCategory, number>;
 	rollingAverageOre: number | null;
 };
 
@@ -283,11 +280,11 @@ export function revenuePerSemester(
 	const rows = window.map((semester) => {
 		const semesterSales = salesInSemester(sales, semesterKey(semester));
 		const bySeries = Object.fromEntries(
-			REVENUE_SERIES.map((series) => [
+			PRODUCT_CATEGORIES.map((series) => [
 				series,
 				sumRevenue(semesterSales.filter((sale) => sale.category === series)),
 			]),
-		) as Record<RevenueSeries, number>;
+		) as Record<ProductCategory, number>;
 		return {
 			...semester,
 			key: semesterKey(semester),

@@ -64,6 +64,10 @@ export const DECLINE_REASON_LABELS: Record<DeclineReason, string> = {
 	other: "Annet",
 };
 
+export function isActiveStatus(status: ApplicationStatus): boolean {
+	return status !== "declined" && status !== "rejected" && status !== "withdrawn";
+}
+
 export const SEMESTER_LABEL = "Semester";
 
 export const TERM_LABELS: Record<SemesterTerm, string> = { spring: "Våren", autumn: "Høsten" };

@@ -20,10 +20,6 @@ export function canTransition(from: ApplicationStatus, to: ApplicationStatus): b
 	return TRANSITIONS[from].includes(to);
 }
 
-export function isActiveApplicationStatus(status: ApplicationStatus): boolean {
-	return status !== "declined" && status !== "rejected" && status !== "withdrawn";
-}
-
 export function isUnsettledApplicationStatus(status: ApplicationStatus): boolean {
 	return status === "applied" || status === "offer_sent" || status === "new_date_requested";
 }

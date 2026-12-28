@@ -1,5 +1,5 @@
 import { BOARD_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
-import { NO_POSITION } from "@workspace/shared/organization/position";
+import { NO_POSITION, UNRANKED } from "@workspace/shared/organization/position";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import {
@@ -15,7 +15,7 @@ import { accountName } from "../../iam/names";
 import { fullName } from "../names";
 import { studentForUser } from "../students/helper";
 import { onboardingContact } from "./former";
-import { heldPosition, isOnBoard, positionByName, UNRANKED } from "./heldPosition";
+import { heldPosition, isOnBoard, positionByName } from "./heldPosition";
 import { internalForCaller } from "./helper";
 import { groupName } from "./membership";
 

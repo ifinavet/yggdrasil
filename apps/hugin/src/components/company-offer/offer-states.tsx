@@ -1,3 +1,4 @@
+import { orParts } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { NOTE_TONES, Note } from "@workspace/ui/components/note";
 import { cn } from "@workspace/ui/lib/utils";
@@ -35,18 +36,10 @@ function StateHeading({
 	);
 }
 
-function separatorBefore(index: number, count: number): string {
-	if (index === 0) return "";
-	return index === count - 1 ? COPY.or : ", ";
-}
-
 function orList(labels: string[]): ReactNode {
-	return labels.map((label, index) => (
-		<span key={label}>
-			{separatorBefore(index, labels.length)}
-			<b>{label}</b>
-		</span>
-	));
+	return orParts(labels).map(({ type, value }) =>
+		type === "element" ? <b key={value}>{value}</b> : value,
+	);
 }
 
 export function UnknownOffer() {

@@ -26,73 +26,50 @@ function resolvePublishedAt(
 	return publishedAt;
 }
 
+const listingArgs = {
+	title: v.string(),
+	type: v.string(),
+	teaser: v.string(),
+	description: v.string(),
+	applicationUrl: v.string(),
+	published: v.boolean(),
+	company: v.id("companies"),
+	deadline: v.number(),
+	contacts: v.array(listingContact),
+};
+
 export const create = mutation({
-	args: {
-		title: v.string(),
-		type: v.string(),
-		teaser: v.string(),
-		description: v.string(),
-		applicationUrl: v.string(),
-		published: v.boolean(),
-		company: v.id("companies"),
-		deadline: v.number(),
-		contacts: v.array(listingContact),
-	},
-	handler: async (ctx, args) => {
+	args: listingArgs,
+	handler: async (ctx, { contacts, ...fields }) => {
 		await requireRole(ctx, internalRoles);
 
-		const publishedAt = resolvePublishedAt(null, args.published, args.deadline);
+		const publishedAt = resolvePublishedAt(null, fields.published, fields.deadline);
 
 		return await ctx.db.insert("jobListings", {
-			title: args.title,
-			type: args.type,
-			teaser: args.teaser,
-			description: args.description,
-			applicationUrl: args.applicationUrl,
-			published: args.published,
-			company: args.company,
-			deadline: args.deadline,
+			...fields,
 			publishedAt,
-			contactIds: await linkContacts(ctx, args.company, args.contacts),
+			contactIds: await linkContacts(ctx, fields.company, contacts),
 			...(await jobListingProductFields(ctx)),
 		});
 	},
 });
 
 export const update = mutation({
-	args: {
-		id: v.id("jobListings"),
-		title: v.string(),
-		type: v.string(),
-		teaser: v.string(),
-		description: v.string(),
-		applicationUrl: v.string(),
-		published: v.boolean(),
-		company: v.id("companies"),
-		deadline: v.number(),
-		contacts: v.array(listingContact),
-	},
-	handler: async (ctx, args) => {
+	args: { id: v.id("jobListings"), ...listingArgs },
+	handler: async (ctx, { id, contacts, ...fields }) => {
 		await requireRole(ctx, internalRoles);
 
-		const existing = await ctx.db.get(args.id);
+		const existing = await ctx.db.get(id);
 		if (!existing) {
 			throw new ConvexError("Stillingsannonsen ble ikke funnet.");
 		}
 
-		const publishedAt = resolvePublishedAt(existing, args.published, args.deadline);
+		const publishedAt = resolvePublishedAt(existing, fields.published, fields.deadline);
 
-		return await ctx.db.patch(args.id, {
-			title: args.title,
-			type: args.type,
-			teaser: args.teaser,
-			description: args.description,
-			applicationUrl: args.applicationUrl,
-			published: args.published,
-			company: args.company,
-			deadline: args.deadline,
+		return await ctx.db.patch(id, {
+			...fields,
 			publishedAt,
-			contactIds: await linkContacts(ctx, args.company, args.contacts),
+			contactIds: await linkContacts(ctx, fields.company, contacts),
 		});
 	},
 });

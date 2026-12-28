@@ -2,10 +2,10 @@
 
 import type { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
+import { isActiveStatus } from "@workspace/shared/semester/labels";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import type { FunctionReturnType } from "convex/server";
 import { toast } from "sonner";
-import { isActiveStatus } from "../status";
 
 export type ApplicationDetails = FunctionReturnType<
 	typeof api.semesterPlanning.applications.queries.get

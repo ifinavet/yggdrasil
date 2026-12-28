@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { semesterName } from "@workspace/shared/semester/labels";
+import { isActiveStatus, semesterName } from "@workspace/shared/semester/labels";
 import { Button } from "@workspace/ui/components/button";
 import { CompanyLogo } from "@workspace/ui/components/company-logo";
 import { Panel } from "@workspace/ui/components/panel";
@@ -15,7 +15,6 @@ import { useMemo, useState } from "react";
 import { EventChecklistById } from "@/components/events/event-checklist-panel";
 import { formatMoment } from "../format";
 import { SemesterplanBreadcrumb } from "../semesterplan-breadcrumb";
-import { isActiveStatus } from "../status";
 import { AssignDateDialog } from "./assign-date-dialog";
 import { CompanyCard } from "./company-card";
 import { BillingCard, ContactCard } from "./contact-card";

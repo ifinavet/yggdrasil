@@ -6,8 +6,6 @@ import type { QueryCtx } from "../../functions";
 
 type Holder = Pick<Doc<"internals">, "positionId">;
 
-export const UNRANKED = Number.MAX_SAFE_INTEGER;
-
 export function isOnBoard({ positionId }: Holder) {
 	return positionId !== undefined;
 }

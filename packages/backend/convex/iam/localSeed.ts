@@ -1,3 +1,4 @@
+import { STUDY_PROGRAMS } from "@workspace/shared/constants";
 import { localIdentity } from "@workspace/shared/local";
 import { DEPUTY_LEADER, LEADER } from "@workspace/shared/organization/position";
 import { boardTermEnd } from "@workspace/shared/organization/term";
@@ -30,11 +31,6 @@ const BOARD_POSITIONS = [
 const GROUPS = ["Bedrift", "Arrangement", "Kommunikasjon", "Webgruppen", "Økonomi"];
 const FIRST_NAMES = ["Ada", "Birk", "Åse", "David", "Eline", "Filip", "Guro", "Hedda", "Iver"];
 const LAST_NAMES = ["Lund", "Solheim", "Ødegård", "Eik", "Christoffersen Lindqvist"];
-const STUDY_PROGRAMS = [
-	"Informatikk: programmering og systemarkitektur",
-	"Informatikk: design, bruk, interaksjon",
-	"Digital økonomi og ledelse",
-];
 const MEMBERS = 26;
 
 type Person = Readonly<{ firstName: string; lastName: string; workspace: string; uio?: string }>;

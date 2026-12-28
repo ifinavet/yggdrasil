@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { applicationDraftSchema } from "./company-application";
-import { readJson, removeItem, writeJson } from "./guarded-storage";
+import { local, readJson, removeItem, writeJson } from "./guarded-storage";
 
 const DRAFT_KEY = "hugin.company-application.drafts.v2";
 const LEGACY_DRAFT_KEY = "hugin.company-application.draft.v1";
@@ -21,8 +21,6 @@ const storedDraftsSchema = z.object({
 export function newSubmissionId(): string {
 	return crypto.randomUUID();
 }
-
-const local = () => window.localStorage;
 
 function readStoredDrafts(): z.infer<typeof storedDraftsSchema> | null {
 	const stored = storedDraftsSchema.safeParse(readJson(local, DRAFT_KEY));

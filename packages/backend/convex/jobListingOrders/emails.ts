@@ -13,6 +13,7 @@ import {
 	JOB_LISTINGS_PATH,
 } from "@workspace/shared/job-listing-orders";
 import { formatNokFromOre } from "@workspace/shared/products";
+import type { FunctionReturnType } from "convex/server";
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import { isLocalDevelopment } from "../auth/local";
@@ -53,91 +54,79 @@ export async function sendConfirmationEmail(
 
 const orderArgs = { orderId: v.id("jobListingOrders") };
 
-export const sendReceipt = internalAction({
-	args: orderArgs,
-	returns: v.null(),
-	handler: async (ctx, { orderId }) => {
-		const order = await ctx.runQuery(internal.jobListingOrders.orders.emailContext, { orderId });
-		if (!order) return;
-		const html = await render(
-			JobListingOrderReceiptEmail({
-				companyName: order.companyName,
-				reference: order.reference,
-				productName: order.productName,
-				quantity: order.quantity,
-				price: formatNokFromOre(order.priceOre),
-				titles: order.listings.map((listing) => listing.title),
-				updateRequested: order.updateRequested,
-			}),
-		);
-		await deliver(ctx, order.contact.email, `Kvittering for bestilling ${order.reference}`, html);
-	},
+type OrderContext = NonNullable<
+	FunctionReturnType<typeof internal.jobListingOrders.orders.emailContext>
+>;
+
+function orderEmail(send: (ctx: ActionCtx, order: OrderContext) => Promise<void>) {
+	return internalAction({
+		args: orderArgs,
+		returns: v.null(),
+		handler: async (ctx, { orderId }) => {
+			const order = await ctx.runQuery(internal.jobListingOrders.orders.emailContext, { orderId });
+			if (order) await send(ctx, order);
+			return null;
+		},
+	});
+}
+
+export const sendReceipt = orderEmail(async (ctx, order) => {
+	const html = await render(
+		JobListingOrderReceiptEmail({
+			companyName: order.companyName,
+			reference: order.reference,
+			productName: order.productName,
+			quantity: order.quantity,
+			price: formatNokFromOre(order.priceOre),
+			titles: order.listings.map((listing) => listing.title),
+			updateRequested: order.updateRequested,
+		}),
+	);
+	await deliver(ctx, order.contact.email, `Kvittering for bestilling ${order.reference}`, html);
 });
 
-export const sendAdminNotice = internalAction({
-	args: orderArgs,
-	returns: v.null(),
-	handler: async (ctx, { orderId }) => {
-		const order = await ctx.runQuery(internal.jobListingOrders.orders.emailContext, { orderId });
-		if (!order) return;
-		const html = await render(
-			JobListingOrderAdminEmail({
-				companyName: order.companyName,
-				reference: order.reference,
-				quantity: order.quantity,
-				price: formatNokFromOre(order.priceOre),
-				updateRequested: order.updateRequested,
-				reviewUrl: `${bifrostOrigin()}${JOB_LISTINGS_PATH}`,
-			}),
-		);
-		await deliver(
-			ctx,
-			JOB_LISTING_ORDER_EMAIL,
-			`Ny bestilling ${order.reference}: ${order.companyName}`,
-			html,
-		);
-	},
+export const sendAdminNotice = orderEmail(async (ctx, order) => {
+	const html = await render(
+		JobListingOrderAdminEmail({
+			companyName: order.companyName,
+			reference: order.reference,
+			quantity: order.quantity,
+			price: formatNokFromOre(order.priceOre),
+			updateRequested: order.updateRequested,
+			reviewUrl: `${bifrostOrigin()}${JOB_LISTINGS_PATH}`,
+		}),
+	);
+	await deliver(
+		ctx,
+		JOB_LISTING_ORDER_EMAIL,
+		`Ny bestilling ${order.reference}: ${order.companyName}`,
+		html,
+	);
 });
 
-export const sendPublished = internalAction({
-	args: orderArgs,
-	returns: v.null(),
-	handler: async (ctx, { orderId }) => {
-		const order = await ctx.runQuery(internal.jobListingOrders.orders.emailContext, { orderId });
-		if (!order) return;
-		const midgard = midgardOrigin();
-		const html = await render(
-			JobListingOrderPublishedEmail({
-				companyName: order.companyName,
-				reference: order.reference,
-				listings: order.listings.map((listing) => ({
-					title: listing.title,
-					url: `${midgard}${JOB_LISTINGS_PATH}/${listing.jobListingId ?? ""}`,
-				})),
-			}),
-		);
-		await deliver(ctx, order.contact.email, "Stillingsannonsene er publisert", html);
-	},
+export const sendPublished = orderEmail(async (ctx, order) => {
+	const midgard = midgardOrigin();
+	const html = await render(
+		JobListingOrderPublishedEmail({
+			companyName: order.companyName,
+			reference: order.reference,
+			listings: order.listings.map((listing) => ({
+				title: listing.title,
+				url: `${midgard}${JOB_LISTINGS_PATH}/${listing.jobListingId ?? ""}`,
+			})),
+		}),
+	);
+	await deliver(ctx, order.contact.email, "Stillingsannonsene er publisert", html);
 });
 
-export const sendRejected = internalAction({
-	args: orderArgs,
-	returns: v.null(),
-	handler: async (ctx, { orderId }) => {
-		const order = await ctx.runQuery(internal.jobListingOrders.orders.emailContext, { orderId });
-		if (!order?.rejectionReason) return;
-		const html = await render(
-			JobListingOrderRejectedEmail({
-				companyName: order.companyName,
-				reference: order.reference,
-				reason: order.rejectionReason,
-			}),
-		);
-		await deliver(
-			ctx,
-			order.contact.email,
-			`Bestilling ${order.reference} ble ikke publisert`,
-			html,
-		);
-	},
+export const sendRejected = orderEmail(async (ctx, order) => {
+	if (!order.rejectionReason) return;
+	const html = await render(
+		JobListingOrderRejectedEmail({
+			companyName: order.companyName,
+			reference: order.reference,
+			reason: order.rejectionReason,
+		}),
+	);
+	await deliver(ctx, order.contact.email, `Bestilling ${order.reference} ble ikke publisert`, html);
 });

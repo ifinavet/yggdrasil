@@ -9,6 +9,7 @@ import {
 import { ESCAPE_ANSWERS, FOOD_PURCHASERS, VENUES } from "@workspace/shared/semester/labels";
 import { ORG_NUMBER_PATTERN } from "@workspace/shared/semester/org-number";
 import { hasDeadlinePassed } from "@workspace/shared/time";
+import { emptyToUndefined } from "@workspace/shared/utils";
 import { z } from "zod";
 import { COMPANY_APPLICATION_COPY } from "./company-application-questions";
 import { type CompanyOnFile, changesToSend } from "./company-changes";
@@ -128,15 +129,6 @@ export function parseStudentCount(value: string): { min: number; max: number } |
 	return { min, max: match[2] ? Number(match[2]) : min };
 }
 
-function optional(value: string): string | undefined {
-	const trimmed = value.trim();
-	return trimmed === "" ? undefined : trimmed;
-}
-
-function answered<T extends string>(value: T | ""): T | undefined {
-	return value === "" ? undefined : value;
-}
-
 export type SubmissionCandidate = { [K in keyof z.input<typeof applicationFormSchema>]: unknown };
 
 export function toSubmission(
@@ -158,24 +150,25 @@ export function toSubmission(
 		maxStudents: students?.max,
 		description: draft.description,
 		availableDates: draft.availableDates,
-		datePreferences: optional(draft.datePreferences),
-		venue: answered(draft.venue),
-		wantsToUseEscape: answered(draft.wantsToUseEscape),
+		datePreferences: emptyToUndefined(draft.datePreferences.trim()),
+		venue: emptyToUndefined(draft.venue),
+		wantsToUseEscape: emptyToUndefined(draft.wantsToUseEscape),
 		foodAndDrinks: draft.foodAndDrinks ?? undefined,
-		foodPurchasedBy: draft.foodAndDrinks === false ? "undecided" : answered(draft.foodPurchasedBy),
+		foodPurchasedBy:
+			draft.foodAndDrinks === false ? "undecided" : emptyToUndefined(draft.foodPurchasedBy),
 		billing: {
 			...(draft.billing.addressId
 				? { addressId: draft.billing.addressId }
 				: {
-						address: optional(draft.billing.address),
-						email: optional(draft.billing.email),
+						address: emptyToUndefined(draft.billing.address.trim()),
+						email: emptyToUndefined(draft.billing.email.trim()),
 					}),
-			reference: optional(draft.billing.reference),
+			reference: emptyToUndefined(draft.billing.reference.trim()),
 			ehfInvoice: draft.billing.ehfInvoice,
 		},
 		targetDegrees: [],
 		targetStudyPrograms: [],
-		additionalInfo: optional(draft.additionalInfo),
+		additionalInfo: emptyToUndefined(draft.additionalInfo.trim()),
 		consent: draft.consent,
 	};
 }

@@ -1,4 +1,5 @@
 import { TZDate } from "@date-fns/tz";
+import { semesterName as termName } from "../semester/labels";
 import {
 	DAY_MS,
 	type EventSemester,
@@ -8,6 +9,7 @@ import {
 	OSLO_TIME_ZONE,
 	osloDateTimeToEpoch,
 } from "../time";
+import { TERM_BY_SEMESTER } from "../time/event-semester";
 
 export type InsightSemester = { semester: EventSemester; year: number };
 export type SemesterScope = InsightSemester | "all";
@@ -23,14 +25,13 @@ export const INVOICES_FROM = osloDateTimeToEpoch("2026-09-27", "00:00");
 export const DECLINE_REASONS_FROM = osloDateTimeToEpoch("2026-12-19", "00:00");
 
 const SEASON_LETTERS: Record<EventSemester, string> = { vår: "V", høst: "H" };
-const SEASON_NAMES: Record<EventSemester, string> = { vår: "Våren", høst: "Høsten" };
 
 export function semesterCode({ semester, year }: InsightSemester) {
 	return `${SEASON_LETTERS[semester]}${String(year).slice(-2)}`;
 }
 
 export function semesterName({ semester, year }: InsightSemester) {
-	return `${SEASON_NAMES[semester]} ${year}`;
+	return termName(TERM_BY_SEMESTER[semester], year);
 }
 
 export function parseSemesterCode(code: string | null | undefined): InsightSemester | null {

@@ -1,3 +1,4 @@
+import { escapeSlack } from "@workspace/shared/slack/alerts";
 import {
 	DAY_MS,
 	EVENT_PLANNING,
@@ -19,13 +20,7 @@ import { countRegistrationsWithStatus } from "../helper";
 import { planningFollowup, stalePlanningNotice } from "../planning/lifecycle";
 import { getOrganizers } from "../queries";
 import { lifecycleEnabled } from "./config";
-import {
-	asksOrganizersToAct,
-	escapeSlack,
-	eventMessage,
-	eventUrl,
-	welcomeMessage,
-} from "./messages";
+import { asksOrganizersToAct, eventMessage, eventUrl, welcomeMessage } from "./messages";
 import { recoverableNotices } from "./recovery";
 import { dueOrganizerReminders, type Reminder } from "./reminders";
 

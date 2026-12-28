@@ -28,10 +28,6 @@ export function semesterValue({ semester, year }: SemesterOption) {
 	return `${year}-${semester}`;
 }
 
-export function semesterLabel({ semester, year }: SemesterOption) {
-	return `${EVENT_SEMESTER_LABELS[semester]} ${year}`;
-}
-
 export function startedSemesters(semesters: readonly SemesterOption[], now: number) {
 	return semesters
 		.filter(({ semester, year }) => eventSemesterRange(semester, year).start <= now)

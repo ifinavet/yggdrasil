@@ -39,3 +39,5 @@ export const positionSchema = z.object({
 });
 
 export type PositionValues = z.infer<typeof positionSchema>;
+
+export const UNRANKED = Number.MAX_SAFE_INTEGER;

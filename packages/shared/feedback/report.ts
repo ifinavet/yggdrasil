@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { fromBase64, toVariableName } from "../utils";
+import { sum } from "../utils/list";
 
 export const reportAccessDeniedMessage = "Du må være intern for å se rapporten.";
 
@@ -25,10 +26,6 @@ export interface ReportTextAnswer {
 	visible: boolean;
 }
 export type RegistrantStatistics = Record<string, Record<string, Record<string, number>>>;
-
-function sum(counts: number[]): number {
-	return counts.reduce((total, count) => total + count, 0);
-}
 
 export function registrantTotals(registrants: RegistrantStatistics) {
 	const byProgram = new Map<string, number>();

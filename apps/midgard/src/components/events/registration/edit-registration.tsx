@@ -13,14 +13,8 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "@workspace/ui/components/dialog";
-import {
-	Field,
-	FieldContent,
-	FieldDescription,
-	FieldGroup,
-	FieldLabel,
-} from "@workspace/ui/components/field";
-import { Input } from "@workspace/ui/components/input";
+import { FieldGroup } from "@workspace/ui/components/field";
+import { TextField } from "@workspace/ui/components/form-fields";
 import { useMutation } from "convex/react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -87,27 +81,15 @@ export default function EditRegistration({
 				>
 					<FieldGroup>
 						<form.Field name="notes">
-							{(field) => {
-								return (
-									<Field>
-										<FieldContent>
-											<FieldLabel>Allergier eller andre merknader</FieldLabel>
-											<FieldDescription>
-												Har du noen allergier, eller andre merknader?
-											</FieldDescription>
-										</FieldContent>
-										<Input
-											id={field.name}
-											name={field.name}
-											value={field.state.value}
-											onBlur={field.handleBlur}
-											onChange={(e) => field.handleChange(e.target.value)}
-											placeholder="eks. Nøtter"
-											autoComplete="off"
-										/>
-									</Field>
-								);
-							}}
+							{(field) => (
+								<TextField
+									field={field}
+									label="Allergier eller andre merknader"
+									description="Har du noen allergier, eller andre merknader?"
+									placeholder="eks. Nøtter"
+									autoComplete="off"
+								/>
+							)}
 						</form.Field>
 					</FieldGroup>
 				</form>

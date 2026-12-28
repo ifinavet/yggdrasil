@@ -1,4 +1,5 @@
 import { TOP_COMPANIES } from "../products/stats";
+import { sum } from "../utils/list";
 import { computeMedian, ratio } from "./calculations";
 import type { InsightCompany } from "./companies";
 import {
@@ -86,7 +87,6 @@ export function topCompanyShare(companies: readonly Pick<InsightCompany, "sales"
 		)
 		.filter((ore) => ore > 0)
 		.sort((a, b) => b - a);
-	const sum = (values: readonly number[]) => values.reduce((total, ore) => total + ore, 0);
 	const topOre = sum(amounts.slice(0, TOP_COMPANIES));
 	return { share: ratio(topOre, sum(amounts)), topOre, paying: amounts.length };
 }
