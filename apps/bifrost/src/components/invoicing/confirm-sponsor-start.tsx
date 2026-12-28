@@ -11,9 +11,8 @@ import { formatDay, toIsoDay } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Calendar } from "@workspace/ui/components/calendar";
-import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field";
+import { TextareaField } from "@workspace/ui/components/form-fields";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
-import { Textarea } from "@workspace/ui/components/textarea";
 import { useMutation } from "convex/react";
 import { parseISO } from "date-fns";
 import { nb } from "date-fns/locale";
@@ -73,25 +72,15 @@ export function ConfirmSponsorStart({ companyId }: Readonly<{ companyId: Id<"com
 					</form.Field>
 					<div className="grid w-0 min-w-full gap-3 border-t p-3">
 						<form.Field name="basis">
-							{(field) => {
-								const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-								return (
-									<Field data-invalid={isInvalid}>
-										<FieldLabel htmlFor="sponsor-start-basis">Grunnlag</FieldLabel>
-										<Textarea
-											id="sponsor-start-basis"
-											rows={2}
-											maxLength={SPONSOR_BASIS_MAX_LENGTH}
-											placeholder="Avtale signert 12.08.2026"
-											aria-invalid={isInvalid}
-											value={field.state.value}
-											onBlur={field.handleBlur}
-											onChange={(event) => field.handleChange(event.target.value)}
-										/>
-										{isInvalid && <FieldError errors={field.state.meta.errors} />}
-									</Field>
-								);
-							}}
+							{(field) => (
+								<TextareaField
+									field={field}
+									label="Grunnlag"
+									rows={2}
+									maxLength={SPONSOR_BASIS_MAX_LENGTH}
+									placeholder="Avtale signert 12.08.2026"
+								/>
+							)}
 						</form.Field>
 						<form.Subscribe selector={({ values }) => values.startDate}>
 							{(startDate) => (

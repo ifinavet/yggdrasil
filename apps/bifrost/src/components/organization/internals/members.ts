@@ -7,8 +7,8 @@ import {
 import type { MemberField } from "@workspace/shared/organization/history";
 import { isBoardMember } from "@workspace/shared/organization/position";
 import { hasSearchWords, matchesSearch } from "@workspace/shared/utils";
+import type { FieldEditorProps } from "@workspace/ui/components/field-editor";
 import type { FunctionReturnType } from "convex/server";
-import type { FieldEditorProps } from "./field-editor";
 
 type Queries = typeof api.users.organization.queries;
 

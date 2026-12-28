@@ -2,37 +2,38 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { SearchSelect } from "@workspace/ui/components/search-select";
+import { SearchSelect, type SearchSelectProps } from "@workspace/ui/components/search-select";
 import { cn } from "@workspace/ui/lib/utils";
 import { useQuery } from "convex/react";
 
 export default function InternalMemberSelect({
-	labelId,
 	value,
 	onChange,
-	invalid,
 	exclude,
-	clearLabel,
 	onClear,
-	disabled,
 	className,
+	...select
 }: Readonly<{
-	labelId: string;
 	value: string | null;
 	onChange: (userId: Id<"users">) => void;
-	invalid?: boolean;
 	exclude?: ReadonlySet<string>;
-	clearLabel?: string;
 	onClear?: () => void;
-	disabled?: boolean;
-	className?: string;
-}>) {
+}> &
+	Pick<
+		SearchSelectProps,
+		| "id"
+		| "aria-labelledby"
+		| "aria-describedby"
+		| "aria-invalid"
+		| "clearLabel"
+		| "disabled"
+		| "className"
+	>) {
 	const internalMembers = useQuery(api.users.organization.queries.getAll);
 
 	return (
 		<SearchSelect
-			aria-labelledby={labelId}
-			aria-invalid={invalid}
+			{...select}
 			className={cn("w-full sm:w-[200px]", className)}
 			items={internalMembers
 				?.filter((member) => !exclude?.has(member.userId))
@@ -42,8 +43,6 @@ export default function InternalMemberSelect({
 				if (userId) onChange(userId as Id<"users">);
 				else onClear?.();
 			}}
-			clearLabel={clearLabel}
-			disabled={disabled}
 			placeholder="Velg et medlem..."
 			searchPlaceholder="Søk etter en ansvarlig..."
 			emptyText="Fant ingen ansvarlige(er)."

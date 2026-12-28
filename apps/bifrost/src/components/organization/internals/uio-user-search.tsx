@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import { isUioEmail, normalizeEmail, uioEmailSchema } from "@workspace/shared/iam";
-import { SearchSelect } from "@workspace/ui/components/search-select";
+import { SearchSelect, type SearchSelectProps } from "@workspace/ui/components/search-select";
 import { useConvex } from "convex/react";
 import { useRef } from "react";
 
@@ -11,14 +11,12 @@ export type UioUser = { email: string; firstName: string; lastName: string };
 export function UioUserSearch({
 	value,
 	onChange,
-	"aria-labelledby": labelledBy,
-	"aria-invalid": invalid,
+	...select
 }: Readonly<{
 	value: string;
 	onChange: (user: UioUser) => void;
-	"aria-labelledby"?: string;
-	"aria-invalid"?: boolean;
-}>) {
+}> &
+	Pick<SearchSelectProps, "id" | "aria-labelledby" | "aria-describedby" | "aria-invalid">) {
 	const convex = useConvex();
 	const found = useRef(new Map<string, UioUser>()).current;
 
@@ -42,8 +40,7 @@ export function UioUserSearch({
 
 	return (
 		<SearchSelect
-			aria-labelledby={labelledBy}
-			aria-invalid={invalid}
+			{...select}
 			className="w-full"
 			search={search}
 			minQueryLength={2}

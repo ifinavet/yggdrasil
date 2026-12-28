@@ -1,8 +1,9 @@
 import type { AnyFieldApi } from "@tanstack/react-form";
+import { isFieldInvalid } from "@workspace/ui/components/form-fields";
 import { Label } from "@workspace/ui/components/label";
 import { RadioGroup, RadioGroupItem } from "@workspace/ui/components/radio-group";
 import { cn } from "@workspace/ui/lib/utils";
-import { fieldErrorText, isFieldInvalid, QuestionBlock, questionIds } from "./question-block";
+import { fieldErrorText, QuestionBlock, questionIds } from "./question-block";
 
 const CELL_CLASS =
 	"relative grid h-[54px] cursor-pointer place-items-center rounded-xl border bg-card font-semibold text-[15px] transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[color-mix(in_oklab,var(--ring)_55%,transparent)]";

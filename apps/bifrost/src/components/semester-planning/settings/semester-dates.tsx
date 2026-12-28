@@ -7,6 +7,7 @@ import { formatDay, toIsoDay } from "@workspace/shared/time";
 import { capitalize, convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Calendar } from "@workspace/ui/components/calendar";
+import { FieldError } from "@workspace/ui/components/field";
 import { Input } from "@workspace/ui/components/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
 import { cn } from "@workspace/ui/lib/utils";
@@ -214,11 +215,7 @@ function DateCell({
 							aria-invalid={error !== undefined}
 						/>
 					</div>
-					{error && (
-						<p role="alert" className="text-sm font-medium text-destructive">
-							{error}
-						</p>
-					)}
+					<FieldError>{error}</FieldError>
 					{isClosed ? (
 						<div className="flex justify-between gap-2">
 							<Button

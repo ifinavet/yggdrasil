@@ -2,9 +2,9 @@
 
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { SearchField } from "@workspace/ui/components/search-field";
+import { copyText } from "@workspace/ui/lib/copy-text";
 import { Copy } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { copyText } from "./detail-row";
 import type { Viewer } from "./member-details";
 import { MemberList } from "./member-list";
 import { filterMembers } from "./members";

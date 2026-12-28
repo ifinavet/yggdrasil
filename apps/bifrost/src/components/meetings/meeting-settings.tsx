@@ -15,18 +15,16 @@ import { formatDay, isIsoDate } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
-import { DatePicker } from "@workspace/ui/components/date-picker";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@workspace/ui/components/field";
-import { Input } from "@workspace/ui/components/input";
+import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field";
+import {
+	DateField,
+	type FormField,
+	LabeledField,
+	SelectField,
+	TextField,
+} from "@workspace/ui/components/form-fields";
 import { Note } from "@workspace/ui/components/note";
 import { SearchSelect } from "@workspace/ui/components/search-select";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useAction, useMutation, useQuery } from "convex/react";
@@ -53,35 +51,6 @@ const DEFAULTS: Values = {
 	template: { id: "", name: "" },
 };
 
-type FieldState<Value> = {
-	state: { value: Value; meta: { isValid: boolean; errors: unknown[] } };
-	handleChange: (value: Value) => void;
-};
-
-function SettingsField<Value>({
-	id,
-	label,
-	hint,
-	field,
-	children,
-}: Readonly<{
-	id: string;
-	label: string;
-	hint?: string;
-	field: FieldState<Value>;
-	children: React.ReactNode;
-}>) {
-	const { isValid, errors } = field.state.meta;
-	return (
-		<Field data-invalid={!isValid}>
-			<FieldLabel htmlFor={id}>{label}</FieldLabel>
-			{children}
-			{hint && <FieldDescription>{hint}</FieldDescription>}
-			{!isValid && <FieldError errors={errors as { message?: string }[]} />}
-		</Field>
-	);
-}
-
 function SettingsGroup({
 	title,
 	children,
@@ -97,107 +66,35 @@ function SettingsGroup({
 	);
 }
 
-function DateField({
-	id,
-	label,
-	hint,
-	field,
-}: Readonly<{ id: string; label: string; hint?: string; field: FieldState<string> }>) {
-	return (
-		<SettingsField id={id} label={label} hint={hint} field={field}>
-			<DatePicker
-				id={id}
-				value={field.state.value}
-				onChange={field.handleChange}
-				invalid={!field.state.meta.isValid}
-			/>
-		</SettingsField>
-	);
-}
-
-function InputField({
-	id,
-	label,
-	type,
-	field,
-}: Readonly<{ id: string; label: string; type?: "time"; field: FieldState<string> }>) {
-	return (
-		<SettingsField id={id} label={label} field={field}>
-			<Input
-				id={id}
-				type={type}
-				value={field.state.value}
-				onChange={(event) => field.handleChange(event.target.value)}
-				aria-invalid={!field.state.meta.isValid}
-			/>
-		</SettingsField>
-	);
-}
-
-function NumberSelectField<Value extends number>({
-	id,
-	label,
-	options,
-	optionLabel,
-	field,
-}: Readonly<{
-	id: string;
-	label: string;
-	options: readonly Value[];
-	optionLabel: (option: Value) => string;
-	field: FieldState<Value>;
-}>) {
-	return (
-		<SettingsField id={id} label={label} field={field}>
-			<Select
-				value={String(field.state.value)}
-				onValueChange={(value) => field.handleChange(Number(value) as Value)}
-			>
-				<SelectTrigger id={id} className="w-full">
-					<SelectValue />
-				</SelectTrigger>
-				<SelectContent>
-					{options.map((option) => (
-						<SelectItem key={option} value={String(option)}>
-							{optionLabel(option)}
-						</SelectItem>
-					))}
-				</SelectContent>
-			</Select>
-		</SettingsField>
-	);
-}
-
 function LinkedField({
-	id,
 	label,
 	hint,
 	prefix = "",
 	items,
 	field,
 }: Readonly<{
-	id: string;
 	label: string;
 	hint: string;
 	prefix?: string;
 	items: readonly LinkedItem[] | undefined;
-	field: FieldState<LinkedItem>;
+	field: FormField<LinkedItem>;
 }>) {
 	const { value } = field.state;
 	return (
-		<SettingsField id={id} label={label} hint={hint} field={field}>
-			<SearchSelect
-				id={id}
-				value={value.id || null}
-				valueLabel={value.id ? `${prefix}${value.name}` : undefined}
-				items={items?.map((item) => ({ id: item.id, label: `${prefix}${item.name}` }))}
-				onChange={(itemId) =>
-					field.handleChange(items?.find((item) => item.id === itemId) ?? { id: "", name: "" })
-				}
-				placeholder="Velg"
-				aria-invalid={!field.state.meta.isValid}
-			/>
-		</SettingsField>
+		<LabeledField field={field} label={label} description={hint}>
+			{(control) => (
+				<SearchSelect
+					{...control}
+					value={value.id || null}
+					valueLabel={value.id ? `${prefix}${value.name}` : undefined}
+					items={items?.map((item) => ({ id: item.id, label: `${prefix}${item.name}` }))}
+					onChange={(itemId) =>
+						field.handleChange(items?.find((item) => item.id === itemId) ?? { id: "", name: "" })
+					}
+					placeholder="Velg"
+				/>
+			)}
+		</LabeledField>
 	);
 }
 
@@ -293,9 +190,8 @@ function SettingsForm({
 					<form.Field name="firstDate">
 						{(field) => (
 							<DateField
-								id="first-date"
 								label="Første møte"
-								hint={
+								description={
 									hasFirstDate
 										? `Møtene holdes på ${formatDay(values.firstDate, "longNoYear").split(" ")[0]}er.`
 										: "Ukedagen gjelder for alle møtene."
@@ -305,14 +201,13 @@ function SettingsForm({
 						)}
 					</form.Field>
 					<form.Field name="lastDate">
-						{(field) => <DateField id="last-date" label="Siste møte" field={field} />}
+						{(field) => <DateField label="Siste møte" field={field} />}
 					</form.Field>
 				</div>
 				<div className="grid gap-x-4 gap-y-5 sm:grid-cols-3">
 					<form.Field name="intervalWeeks">
 						{(field) => (
-							<NumberSelectField
-								id="interval"
+							<SelectField
 								label="Hvor ofte"
 								options={MEETING_INTERVALS}
 								optionLabel={(weeks) => INTERVAL_LABELS[weeks]}
@@ -321,11 +216,9 @@ function SettingsForm({
 						)}
 					</form.Field>
 					<form.Field name="time">
-						{(field) => <InputField id="time" label="Klokkeslett" type="time" field={field} />}
+						{(field) => <TextField label="Klokkeslett" type="time" field={field} />}
 					</form.Field>
-					<form.Field name="room">
-						{(field) => <InputField id="room" label="Rom" field={field} />}
-					</form.Field>
+					<form.Field name="room">{(field) => <TextField label="Rom" field={field} />}</form.Field>
 				</div>
 			</SettingsGroup>
 			<SettingsGroup title="Hvem kan være referent?">
@@ -335,8 +228,7 @@ function SettingsForm({
 				<div className="grid gap-x-4 gap-y-5 sm:grid-cols-3">
 					<form.Field name="noticeDays">
 						{(field) => (
-							<NumberSelectField
-								id="notice-days"
+							<SelectField
 								label="Send innkalling"
 								options={NOTICE_DAYS}
 								optionLabel={(days) => `${days} dager før`}
@@ -347,7 +239,6 @@ function SettingsForm({
 					<form.Field name="channel">
 						{(field) => (
 							<LinkedField
-								id="channel"
 								label="Slack-kanal"
 								hint="Kanaler der Navet Bot er medlem"
 								prefix="#"
@@ -359,7 +250,6 @@ function SettingsForm({
 					<form.Field name="template">
 						{(field) => (
 							<LinkedField
-								id="template"
 								label="Mal i Google Docs"
 								hint="Dokumenter i Navet / Møter / Styremøter"
 								items={options?.templates ?? noItems}
@@ -382,11 +272,7 @@ function SettingsForm({
 				</div>
 			</SettingsGroup>
 
-			{saveError && (
-				<p role="alert" className="text-sm font-medium text-destructive">
-					{saveError}
-				</p>
-			)}
+			<FieldError>{saveError}</FieldError>
 			<div className="flex gap-2">
 				<form.Subscribe selector={(state) => state.isSubmitting}>
 					{(isSubmitting) => (

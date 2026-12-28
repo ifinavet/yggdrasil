@@ -5,10 +5,10 @@ import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Field, FieldError } from "@workspace/ui/components/field";
 import { Input } from "@workspace/ui/components/input";
+import { OptionSelect, type OptionSelectProps } from "@workspace/ui/components/option-select";
 import { Check, X } from "lucide-react";
 import { type ComponentProps, type KeyboardEvent, useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { ChoiceSelect, type Choices } from "./choice-select";
 
 export type FieldEditorProps = Readonly<{
 	label: string;
@@ -18,7 +18,9 @@ export type FieldEditorProps = Readonly<{
 	onClose: () => void;
 	input?: Pick<ComponentProps<typeof Input>, "type" | "inputMode" | "autoComplete" | "placeholder">;
 }> &
-	Partial<Choices>;
+	Partial<
+		Pick<OptionSelectProps<string>, "options" | "clearLabel" | "emptyText" | "optionClassName">
+	>;
 
 export function FieldEditor({
 	label,
@@ -26,10 +28,10 @@ export function FieldEditor({
 	validate,
 	onSave,
 	onClose,
-	choices,
+	options,
 	clearLabel,
 	emptyText,
-	choiceClassName,
+	optionClassName,
 	input,
 }: FieldEditorProps) {
 	const formRef = useRef<HTMLFormElement>(null);
@@ -73,14 +75,15 @@ export function FieldEditor({
 					const isInvalid = !field.state.meta.isValid;
 					return (
 						<Field data-invalid={isInvalid} className="min-w-0 flex-1 gap-1">
-							{choices ? (
-								<ChoiceSelect
+							{options ? (
+								<OptionSelect
 									value={field.state.value}
 									onChange={field.handleChange}
-									choices={choices}
+									onClear={() => field.handleChange("")}
+									options={options}
 									clearLabel={clearLabel}
 									emptyText={emptyText}
-									choiceClassName={choiceClassName}
+									optionClassName={optionClassName}
 									aria-label={label}
 									className="data-[size=default]:h-10"
 									onKeyDown={closeOnEscape}

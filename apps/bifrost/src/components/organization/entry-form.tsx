@@ -34,8 +34,10 @@ export function EntryForm({
 		<form
 			ref={formRef}
 			noValidate
+			autoComplete="off"
+			spellCheck={false}
 			aria-labelledby={titleId}
-			className={cn("grid scroll-m-20 gap-4", className)}
+			className={cn("grid scroll-m-20 gap-4 max-sm:[&_[data-slot=input]]:h-11", className)}
 			onSubmit={(event) => {
 				event.preventDefault();
 				event.stopPropagation();

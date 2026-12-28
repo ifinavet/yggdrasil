@@ -8,6 +8,8 @@ import { formatDay } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
+import { DetailRow } from "@workspace/ui/components/detail-row";
+import { FieldEditor, type FieldEditorProps } from "@workspace/ui/components/field-editor";
 import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { useMutation } from "convex/react";
 import { LockKeyhole, Trash2 } from "lucide-react";
@@ -18,8 +20,6 @@ import { boardMemberSchema } from "@/constants/schemas/boardmember-form-schema";
 import { AddUioEmail } from "./add-uio-email";
 import { GoogleMark, SlackMark } from "./brand-marks";
 import { googleConnection, slackConnection } from "./connections";
-import { DetailRow } from "./detail-row";
-import { FieldEditor, type FieldEditorProps } from "./field-editor";
 import { MemberHistory } from "./member-history";
 import {
 	type ActiveMember,
@@ -185,8 +185,8 @@ function ManagementRows({
 										<FieldEditor
 											label="Tilgangsrolle"
 											initialValue={member.role ?? ""}
-											choices={ACCESS_RIGHTS}
-											choiceClassName="capitalize"
+											options={ACCESS_RIGHTS}
+											optionClassName="capitalize"
 											onSave={(role) =>
 												updateRole({
 													userId: member.userId,

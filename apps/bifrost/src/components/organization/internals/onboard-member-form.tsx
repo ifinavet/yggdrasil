@@ -4,14 +4,13 @@ import { useForm, useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import { onboardingSchema, suggestWorkspaceEmail } from "@workspace/shared/iam";
 import { convexErrorMessage } from "@workspace/shared/utils";
-import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field";
+import { LabeledField, TextField } from "@workspace/ui/components/form-fields";
 import { useMutation } from "convex/react";
-import { useId, useMemo } from "react";
+import { useMemo } from "react";
 import { toast } from "sonner";
 import { EntryForm } from "../entry-form";
 import type { OnboardingPrefill } from "./access/access-status";
 import { NameField } from "./name-choice";
-import { TextField } from "./text-field";
 import { type UioUser, UioUserSearch } from "./uio-user-search";
 
 export function OnboardMemberForm({
@@ -25,7 +24,6 @@ export function OnboardMemberForm({
 	onClose: () => void;
 	className?: string;
 }>) {
-	const uioLabelId = useId();
 	const startOnboarding = useMutation(api.iam.mutations.startOnboarding);
 	const schema = useMemo(() => onboardingSchema(domain), [domain]);
 
@@ -85,29 +83,19 @@ export function OnboardMemberForm({
 		>
 			<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
 				<form.Field name="uioEmail">
-					{(field) => {
-						const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-						return (
-							<Field data-invalid={isInvalid} className="gap-2">
-								<FieldLabel id={uioLabelId}>UiO-e-post</FieldLabel>
-								<UioUserSearch
-									aria-labelledby={uioLabelId}
-									aria-invalid={isInvalid}
-									value={field.state.value}
-									onChange={pickUioUser}
-								/>
-								{isInvalid && <FieldError errors={field.state.meta.errors} />}
-							</Field>
-						);
-					}}
-				</form.Field>
-				<form.Field name="firstName">
-					{(field) => <TextField field={field} label="Fornavn" onValueChange={suggestWorkspace} />}
-				</form.Field>
-				<form.Field name="lastName">
 					{(field) => (
-						<TextField field={field} label="Etternavn" onValueChange={suggestWorkspace} />
+						<LabeledField field={field} label="UiO-e-post">
+							{(control) => (
+								<UioUserSearch {...control} value={field.state.value} onChange={pickUioUser} />
+							)}
+						</LabeledField>
 					)}
+				</form.Field>
+				<form.Field name="firstName" listeners={{ onChange: suggestWorkspace }}>
+					{(field) => <TextField field={field} label="Fornavn" />}
+				</form.Field>
+				<form.Field name="lastName" listeners={{ onChange: suggestWorkspace }}>
+					{(field) => <TextField field={field} label="Etternavn" />}
 				</form.Field>
 				<form.Field name="workspaceEmail">
 					{(field) => (

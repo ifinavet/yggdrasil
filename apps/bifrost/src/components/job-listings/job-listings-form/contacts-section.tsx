@@ -2,7 +2,12 @@
 
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { Button } from "@workspace/ui/components/button";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@workspace/ui/components/field";
+import { Field, FieldDescription, FieldLabel } from "@workspace/ui/components/field";
+import {
+	type FormField,
+	FormFieldError,
+	isFieldInvalid,
+} from "@workspace/ui/components/form-fields";
 import { Input } from "@workspace/ui/components/input";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -13,19 +18,7 @@ import { createColumns, type JobListingContact } from "../job-listing-contacts-t
 
 interface ContactsSectionProps {
 	readonly companyId: Id<"companies"> | undefined;
-	readonly field: {
-		name: string;
-		state: {
-			value: JobListingFormValues["contacts"];
-			meta: {
-				isTouched: boolean;
-				isValid: boolean;
-				errors: Array<{ message?: string } | undefined>;
-			};
-		};
-		handleChange: (value: JobListingFormValues["contacts"]) => void;
-		handleBlur: () => void;
-	};
+	readonly field: FormField<JobListingFormValues["contacts"]>;
 }
 
 export default function ContactsSection({ companyId, field }: Readonly<ContactsSectionProps>) {
@@ -33,7 +26,7 @@ export default function ContactsSection({ companyId, field }: Readonly<ContactsS
 	const [contactEmail, setContactEmail] = useState("");
 	const [contactPhone, setContactPhone] = useState("");
 
-	const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
+	const isInvalid = isFieldInvalid(field);
 
 	const contactsData: JobListingContact[] = useMemo(
 		() =>
@@ -130,7 +123,7 @@ export default function ContactsSection({ companyId, field }: Readonly<ContactsS
 				/>
 			</div>
 			<FieldDescription>Dette er en liste over kontakter for stillingsannonsen.</FieldDescription>
-			{isInvalid && <FieldError errors={field.state.meta.errors} />}
+			<FormFieldError field={field} />
 		</Field>
 	);
 }

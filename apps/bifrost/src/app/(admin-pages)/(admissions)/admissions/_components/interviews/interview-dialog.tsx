@@ -1,4 +1,5 @@
 "use client";
+import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
 import {
@@ -11,8 +12,7 @@ import {
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog";
-import { Field, FieldLabel } from "@workspace/ui/components/field";
-import { useAppForm } from "@workspace/ui/components/form";
+import { LabeledField, TextField } from "@workspace/ui/components/form-fields";
 import { Callout } from "@workspace/ui/components/products/callout";
 import { SearchSelect } from "@workspace/ui/components/search-select";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
@@ -57,7 +57,7 @@ export function InterviewDialog({
 			return true;
 		}
 	}
-	const form = useAppForm({
+	const form = useForm({
 		defaultValues: {
 			start: preset ? formatOsloDate(preset.startAt, DATE_PATTERNS.inputDateTime) : "",
 			room: preset?.room ?? period.room,
@@ -144,12 +144,13 @@ export function InterviewDialog({
 							<Callout tone="danger">{error}</Callout>
 						</div>
 					)}
-					<form.AppField
+					<form.Field
 						name="start"
 						listeners={{ onChange: () => form.setFieldValue("confirmed", false) }}
 					>
 						{(field) => (
-							<field.Input
+							<TextField
+								field={field}
 								label="Tidspunkt"
 								id="interview-time"
 								type="datetime-local"
@@ -158,29 +159,30 @@ export function InterviewDialog({
 								max={formatOsloDate(period.interviewEndAt, DATE_PATTERNS.inputDateTime)}
 							/>
 						)}
-					</form.AppField>
-					<form.AppField name="room">
-						{(field) => <field.Input label="Rom" id="interview-room" required />}
-					</form.AppField>
+					</form.Field>
+					<form.Field name="room">
+						{(field) => <TextField field={field} label="Rom" id="interview-room" required />}
+					</form.Field>
 					<form.Field name="interviewerIds">
 						{(field) => (
-							<Field>
-								<FieldLabel id="manual-interviewers-label">To intervjuere</FieldLabel>
-								<SearchSelect
-									multiple
-									max={2}
-									aria-labelledby="manual-interviewers-label"
-									items={people.map((person) => ({
-										id: person.id,
-										label: person.name,
-										image: person.image,
-									}))}
-									value={field.state.value}
-									onChange={(ids) => field.handleChange(ids as Id<"users">[])}
-									placeholder="Velg to intervjuere"
-									searchPlaceholder="Søk etter intervjuer"
-								/>
-							</Field>
+							<LabeledField field={field} label="To intervjuere">
+								{(control) => (
+									<SearchSelect
+										{...control}
+										multiple
+										max={2}
+										items={people.map((person) => ({
+											id: person.id,
+											label: person.name,
+											image: person.image,
+										}))}
+										value={field.state.value}
+										onChange={(ids) => field.handleChange(ids as Id<"users">[])}
+										placeholder="Velg to intervjuere"
+										searchPlaceholder="Søk etter intervjuer"
+									/>
+								)}
+							</LabeledField>
 						)}
 					</form.Field>
 					<form.Subscribe selector={(state) => needsConfirmation(state.values.start)}>

@@ -11,6 +11,7 @@ import {
 	CommandItem,
 	CommandList,
 } from "@workspace/ui/components/command";
+import { FieldError } from "@workspace/ui/components/field";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
 import type { FunctionReturnType } from "convex/server";
 import { Check, ChevronsUpDown, Search } from "lucide-react";
@@ -178,9 +179,7 @@ function RegistrySearch({
 				)}
 				{state.status === "error" && (
 					<div className="flex flex-col items-start gap-2 px-3 py-4">
-						<p role="alert" className="text-sm text-destructive">
-							{state.message}
-						</p>
+						<FieldError>{state.message}</FieldError>
 						<Button type="button" variant="outline" size="sm" onClick={retry}>
 							{companyPickerCopy.registryRetry}
 						</Button>

@@ -2,14 +2,8 @@
 
 import { useForm } from "@tanstack/react-form";
 import { EditorContent } from "@tiptap/react";
-import {
-	Field,
-	FieldDescription,
-	FieldError,
-	FieldLabel,
-	FieldSet,
-} from "@workspace/ui/components/field";
-import { Input } from "@workspace/ui/components/input";
+import { FieldSet } from "@workspace/ui/components/field";
+import { LabeledField, TextField } from "@workspace/ui/components/form-fields";
 import { Separator } from "@workspace/ui/components/separator";
 import { EyeOff, Save, Send } from "lucide-react";
 import { useCallback } from "react";
@@ -59,45 +53,30 @@ export default function PageForm({
 		>
 			<FieldSet>
 				<form.Field name="title">
-					{(field) => {
-						const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-						return (
-							<Field data-invalid={isInvalid} className="min-w-0 md:w-full">
-								<FieldLabel htmlFor={field.name}>Tittel</FieldLabel>
-								<Input
-									id={field.name}
-									name={field.name}
-									value={field.state.value}
-									onChange={(e) => field.handleChange(e.target.value)}
-									onBlur={field.handleBlur}
-									aria-invalid={isInvalid}
-									placeholder="Tittel"
-									className="truncate"
-								/>
-								{isInvalid && <FieldError errors={field.state.meta.errors} />}
-								<FieldDescription>En kort informativ tittel som beskriver siden.</FieldDescription>
-							</Field>
-						);
-					}}
+					{(field) => (
+						<TextField
+							field={field}
+							label="Tittel"
+							description="En kort informativ tittel som beskriver siden."
+							placeholder="Tittel"
+							className="truncate"
+						/>
+					)}
 				</form.Field>
 
 				<Separator className="my-4" />
 
 				<form.Field name="content">
-					{(field) => {
-						const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-						return (
-							<Field data-invalid={isInvalid} className="min-w-0 md:w-full">
-								<FieldLabel htmlFor={field.name}>Innhold</FieldLabel>
+					{(field) => (
+						<LabeledField field={field} label="Innhold" description="Innholdet på siden.">
+							{() => (
 								<div className="min-h-[60vh] overflow-clip rounded-md border">
 									<EditorMenu editor={editor} />
 									<EditorContent editor={editor} />
 								</div>
-								{isInvalid && <FieldError errors={field.state.meta.errors} />}
-								<FieldDescription>Innholdet på siden.</FieldDescription>
-							</Field>
-						);
-					}}
+							)}
+						</LabeledField>
+					)}
 				</form.Field>
 			</FieldSet>
 
