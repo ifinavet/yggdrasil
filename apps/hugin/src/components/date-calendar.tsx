@@ -18,7 +18,7 @@ type DayButtonProps = ComponentProps<
 >;
 
 function dayTone(modifiers: DayButtonProps["modifiers"]): string {
-	if (modifiers.disabled) return "cursor-default border-transparent text-muted-foreground/60";
+	if (modifiers.disabled) return "border-transparent text-muted-foreground/60 disabled:opacity-100";
 	if (modifiers.selected) return "border-primary bg-primary font-semibold text-primary-foreground";
 	return cn(
 		"cursor-pointer font-semibold group-data-[invalid=true]/dates:border-destructive",
