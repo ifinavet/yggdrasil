@@ -2,8 +2,11 @@ import { holidayName } from "@workspace/shared/board-meetings";
 import { currentAndNextTerm, osloToday } from "@workspace/shared/time";
 import type { QueryCtx } from "../functions";
 import { findSemester, listSemesterDates } from "../semesterPlanning/semesters/helper";
+import type { Meeting } from "./rules";
+import { assignSecretaries, boardMembers } from "./secretaries";
 
 const MAX_UPCOMING = 120;
+const MAX_PAST = 30;
 
 export type Collision = (date: string) => string | undefined;
 
@@ -36,3 +39,27 @@ export async function loadCollisions(ctx: QueryCtx, now: number): Promise<Collis
 	);
 	return (date) => holidayName(date) ?? closed.get(date);
 }
+
+export async function loadSeries(ctx: QueryCtx, now: number) {
+	const today = osloToday(now);
+	const [settings, upcoming, past, collision] = await Promise.all([
+		currentSettings(ctx),
+		upcomingMeetings(ctx, today),
+		ctx.db
+			.query("boardMeetings")
+			.withIndex("by_date", (q) => q.lt("date", today))
+			.order("desc")
+			.take(MAX_PAST),
+		loadCollisions(ctx, now),
+	]);
+	const board = await boardMembers(ctx, settings?.secretaryOverrides);
+	const assigned = assignSecretaries(
+		[...[...past].reverse(), ...upcoming],
+		board,
+		({ date }) => date < today || collision(date) !== undefined,
+	);
+	const findSecretary = ({ _id, secretary }: Meeting) => assigned.get(_id) ?? secretary;
+	return { today, settings, upcoming, past, collision, board, findSecretary };
+}
+
+export type Series = Awaited<ReturnType<typeof loadSeries>>;

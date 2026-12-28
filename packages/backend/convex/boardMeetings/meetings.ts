@@ -4,10 +4,10 @@ import { osloToday } from "@workspace/shared/time";
 import { ConvexError, type Infer, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
-import { type MutationCtx, mutation, query } from "../functions";
+import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
 import { literalUnion, parseOrThrow } from "../lib/validators";
 import { requireBoard } from "./access";
-import { type Collision, currentSettings, loadCollisions, upcomingMeetings } from "./helper";
+import { type Collision, loadCollisions, loadSeries, type Series } from "./helper";
 import {
 	isSamePlan,
 	type Meeting,
@@ -17,8 +17,8 @@ import {
 	startEpoch,
 	toPlan,
 } from "./rules";
+import { boardMembers, chairName, secretaryNames } from "./secretaries";
 
-const MAX_PAST = 30;
 const ANNOUNCE_DELAY_MS = UNDO_WINDOW_MS + 5000;
 
 const planArgs = { date: v.string(), time: v.string(), room: v.string() };
@@ -39,9 +39,13 @@ const meetingRow = v.object({
 	collision: v.optional(v.string()),
 	noticeOn: v.optional(v.string()),
 	error: v.optional(v.string()),
+	secretary: v.optional(v.string()),
+	secretaryId: v.optional(v.id("users")),
 	docUrl: v.optional(v.string()),
 	suggestions: v.array(v.string()),
 });
+
+const boardMember = v.object({ userId: v.id("users"), name: v.string() });
 
 type MeetingRow = Infer<typeof meetingRow>;
 
@@ -59,9 +63,41 @@ function noticeOn(meeting: Meeting, settings: Settings | null, today: string) {
 	return due < today ? today : due;
 }
 
-function baseRow(meeting: Meeting) {
-	const { _id, date, time, room, docId } = meeting;
-	return { _id, date, time, room, ...(docId && { docUrl: docUrl(docId) }) };
+async function rowBuilder(ctx: QueryCtx, series: Series, meetings: readonly Meeting[]) {
+	const { today, settings, upcoming, collision, board, findSecretary } = series;
+	const names = await secretaryNames(
+		ctx,
+		board,
+		meetings.flatMap((meeting) => findSecretary(meeting) ?? []),
+	);
+	const taken = upcoming.filter(({ cancelled }) => !cancelled);
+
+	return (meeting: Meeting): MeetingRow => {
+		const { _id, date, time, room, docId, cancelled, lastError } = meeting;
+		const secretary = findSecretary(meeting);
+		const row = {
+			_id,
+			date,
+			time,
+			room,
+			secretary: secretary && names.get(secretary),
+			secretaryId: secretary,
+			docUrl: docId && docUrl(docId),
+		};
+		if (date < today) return { ...row, status: cancelled ? "cancelled" : "held", suggestions: [] };
+		return {
+			...row,
+			status: noticeStatus(meeting, collision(date)),
+			collision: collision(date),
+			noticeOn: noticeOn(meeting, settings, today),
+			error: lastError,
+			suggestions: suggestDates(date, {
+				today,
+				collision,
+				taken: taken.filter((other) => other._id !== _id).map((other) => other.date),
+			}),
+		};
+	};
 }
 
 export const list = query({
@@ -70,45 +106,43 @@ export const list = query({
 		configured: v.boolean(),
 		upcoming: v.array(meetingRow),
 		past: v.array(meetingRow),
+		board: v.array(boardMember),
 	}),
 	handler: async (ctx) => {
 		await requireBoard(ctx);
-		const now = Date.now();
-		const today = osloToday(now);
-		const [settings, meetings, collision, past] = await Promise.all([
-			currentSettings(ctx),
-			upcomingMeetings(ctx, today),
-			loadCollisions(ctx, now),
-			ctx.db
-				.query("boardMeetings")
-				.withIndex("by_date", (q) => q.lt("date", today))
-				.order("desc")
-				.take(MAX_PAST),
-		]);
-		const taken = meetings.filter(({ cancelled }) => !cancelled);
+		const series = await loadSeries(ctx, Date.now());
+		const { settings, upcoming, past } = series;
+		const toRow = await rowBuilder(ctx, series, [...upcoming, ...past]);
 		return {
 			configured: settings !== null,
-			upcoming: meetings.map(
-				(meeting): MeetingRow => ({
-					...baseRow(meeting),
-					status: noticeStatus(meeting, collision(meeting.date)),
-					collision: collision(meeting.date),
-					noticeOn: noticeOn(meeting, settings, today),
-					error: meeting.lastError,
-					suggestions: suggestDates(meeting.date, {
-						today,
-						collision,
-						taken: taken.filter(({ _id }) => _id !== meeting._id).map(({ date }) => date),
-					}),
-				}),
-			),
-			past: past.map(
-				(meeting): MeetingRow => ({
-					...baseRow(meeting),
-					status: meeting.cancelled ? "cancelled" : "held",
-					suggestions: [],
-				}),
-			),
+			upcoming: upcoming.map(toRow),
+			past: past.map(toRow),
+			board: series.board.map(({ userId, name }) => ({ userId, name })),
+		};
+	},
+});
+
+export const get = query({
+	args: { meetingId: v.string() },
+	returns: v.union(
+		v.null(),
+		v.object({
+			meeting: meetingRow,
+			chair: v.optional(v.string()),
+			board: v.array(boardMember),
+		}),
+	),
+	handler: async (ctx, args) => {
+		await requireBoard(ctx);
+		const meetingId = ctx.db.normalizeId("boardMeetings", args.meetingId);
+		const meeting = meetingId && (await ctx.db.get(meetingId));
+		if (!meeting) return null;
+		const series = await loadSeries(ctx, Date.now());
+		const { board } = series;
+		return {
+			meeting: (await rowBuilder(ctx, series, [meeting]))(meeting),
+			chair: chairName(board),
+			board: board.map(({ userId, name }) => ({ userId, name })),
 		};
 	},
 });
@@ -143,6 +177,7 @@ async function scheduleNotice(ctx: MutationCtx, meetingId: Id<"boardMeetings">) 
 async function changePlan(ctx: MutationCtx, meeting: Meeting, plan: Plan) {
 	await ctx.db.patch(meeting._id, {
 		cancelled: undefined,
+		secretary: undefined,
 		...plan,
 		lastError: undefined,
 		previous: toPlan(meeting),
@@ -169,12 +204,28 @@ export const reschedule = mutation({
 	returns: v.null(),
 	handler: async (ctx, { meetingId, ...args }) => {
 		const meeting = await requireUpcoming(ctx, meetingId);
-		const plan = parseOrThrow(meetingPlanSchema, args, "Møtet er ugyldig.");
+		const plan = {
+			...toPlan(meeting),
+			...parseOrThrow(meetingPlanSchema, args, "Møtet er ugyldig."),
+		};
 		if (isSamePlan(meeting, plan)) return null;
 		if (plan.date !== meeting.date)
 			await requireFreeDate(ctx, plan, await loadCollisions(ctx, Date.now()));
 		else if (startEpoch(plan) <= Date.now()) throw new ConvexError("Velg et tidspunkt frem i tid.");
 		await changePlan(ctx, meeting, plan);
+		return null;
+	},
+});
+
+export const setSecretary = mutation({
+	args: { meetingId: v.id("boardMeetings"), userId: v.id("users") },
+	returns: v.null(),
+	handler: async (ctx, { meetingId, userId }) => {
+		const meeting = await requireUpcoming(ctx, meetingId);
+		if (!(await boardMembers(ctx)).some((member) => member.userId === userId))
+			throw new ConvexError("Referenten må sitte i styret.");
+		if (meeting.secretary === userId) return null;
+		await changePlan(ctx, meeting, { ...toPlan(meeting), secretary: userId });
 		return null;
 	},
 });
@@ -199,6 +250,7 @@ export const undo = mutation({
 			throw new ConvexError("Det er for sent å angre. Flytt møtet på nytt.");
 		await ctx.db.patch(meetingId, {
 			cancelled: undefined,
+			secretary: meeting.announced?.secretary,
 			...meeting.previous,
 			previous: undefined,
 			announceAfter: undefined,

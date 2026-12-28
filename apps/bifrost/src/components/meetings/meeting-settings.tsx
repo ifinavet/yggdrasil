@@ -14,6 +14,7 @@ import {
 import { formatSemesterDay, isIsoDate } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
+import { Checkbox } from "@workspace/ui/components/checkbox";
 import { DatePicker } from "@workspace/ui/components/date-picker";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@workspace/ui/components/field";
 import { Input } from "@workspace/ui/components/input";
@@ -35,6 +36,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+type Member = FunctionReturnType<typeof api.boardMeetings.settings.secretaries>[number];
 type Options = FunctionReturnType<typeof api.boardMeetings.actions.listOptions>;
 type LinkedItem = Values["channel"];
 
@@ -199,11 +201,53 @@ function LinkedField({
 	);
 }
 
-function SettingsForm({ saved }: Readonly<{ saved: Values | null }>) {
+function SecretaryField({
+	members,
+	value,
+	onChange,
+}: Readonly<{
+	members: readonly Member[];
+	value: readonly Member["userId"][];
+	onChange: (value: Member["userId"][]) => void;
+}>) {
+	return (
+		<div className="grid gap-4">
+			<p className="text-sm text-muted-foreground">
+				Rollen går på rundgang mellom dem som er krysset av.
+			</p>
+			<div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
+				{members.map(({ userId, name, position }) => (
+					<Field key={userId} orientation="horizontal">
+						<Checkbox
+							id={`secretary-${userId}`}
+							checked={value.includes(userId)}
+							onCheckedChange={(checked) =>
+								onChange(
+									checked === true ? [...value, userId] : value.filter((other) => other !== userId),
+								)
+							}
+						/>
+						<FieldLabel htmlFor={`secretary-${userId}`} className="font-normal">
+							{name} <span className="text-muted-foreground">{position}</span>
+						</FieldLabel>
+					</Field>
+				))}
+			</div>
+		</div>
+	);
+}
+
+function SettingsForm({
+	saved,
+	members,
+}: Readonly<{ saved: Values | null; members: readonly Member[] }>) {
 	const router = useRouter();
 	const save = useMutation(api.boardMeetings.settings.save);
 	const loadOptions = useAction(api.boardMeetings.actions.listOptions);
 	const [options, setOptions] = useState<Options>();
+	const [secretaries, setSecretaries] = useState(() =>
+		members.filter(({ included }) => included).map(({ userId }) => userId),
+	);
 	const [saveError, setSaveError] = useState<string>();
 	const { error: optionsError, run } = useAsyncAction();
 
@@ -217,7 +261,7 @@ function SettingsForm({ saved }: Readonly<{ saved: Values | null }>) {
 		onSubmit: async ({ value }) => {
 			setSaveError(undefined);
 			try {
-				await save(value);
+				await save({ ...value, secretaries });
 				toast.success("Innstillingene er lagret.");
 				router.push("/meetings");
 			} catch (error) {
@@ -226,6 +270,7 @@ function SettingsForm({ saved }: Readonly<{ saved: Values | null }>) {
 		},
 	});
 	const values = useSelector(form.store, (state) => state.values);
+	const secretary = members.find(({ userId }) => secretaries.includes(userId))?.name;
 	const hasFirstDate = isIsoDate(values.firstDate);
 	const noItems = optionsError ? [] : undefined;
 	const problems = optionsError ? [optionsError] : (options?.problems ?? []);
@@ -283,6 +328,9 @@ function SettingsForm({ saved }: Readonly<{ saved: Values | null }>) {
 					</form.Field>
 				</div>
 			</SettingsGroup>
+			<SettingsGroup title="Hvem kan være referent?">
+				<SecretaryField members={members} value={secretaries} onChange={setSecretaries} />
+			</SettingsGroup>
 			<SettingsGroup title="Innkalling">
 				<div className="grid gap-x-4 gap-y-5 sm:grid-cols-3">
 					<form.Field name="noticeDays">
@@ -326,7 +374,7 @@ function SettingsForm({ saved }: Readonly<{ saved: Values | null }>) {
 						<p className="font-semibold">Navet Bot</p>
 						<p className="font-semibold">Neste styremøte</p>
 						{hasFirstDate &&
-							meetingLines({ ...values, date: values.firstDate }).map((line) => (
+							meetingLines({ ...values, date: values.firstDate, secretary }).map((line) => (
 								<p key={line}>{line}</p>
 							))}
 						<p className="text-primary">Åpne saksliste</p>
@@ -357,10 +405,15 @@ function SettingsForm({ saved }: Readonly<{ saved: Values | null }>) {
 
 export function MeetingSettings() {
 	const saved = useQuery(api.boardMeetings.settings.get, {});
+	const members = useQuery(api.boardMeetings.settings.secretaries, {});
 	return (
 		<div className="grid gap-6">
 			<h2 className="text-2xl font-semibold tracking-tight">Innstillinger for styremøter</h2>
-			{saved === undefined ? <Skeleton className="h-96 w-full" /> : <SettingsForm saved={saved} />}
+			{saved === undefined || members === undefined ? (
+				<Skeleton className="h-96 w-full" />
+			) : (
+				<SettingsForm saved={saved} members={members} />
+			)}
 		</div>
 	);
 }

@@ -14,17 +14,23 @@ export const settingsFields = {
 	template: linkedItem,
 };
 
+const secretaryOverride = v.object({ userId: v.id("users"), included: v.boolean() });
+
 export const planFields = {
 	date: v.string(),
 	time: v.string(),
 	room: v.string(),
 	cancelled: v.optional(v.boolean()),
+	secretary: v.optional(v.id("users")),
 };
 
 export const planValidator = v.object(planFields);
 
 export const boardMeetingsSchema = {
-	boardMeetingSettings: defineTable(settingsFields),
+	boardMeetingSettings: defineTable({
+		...settingsFields,
+		secretaryOverrides: v.optional(v.array(secretaryOverride)),
+	}),
 
 	boardMeetings: defineTable({
 		...planFields,

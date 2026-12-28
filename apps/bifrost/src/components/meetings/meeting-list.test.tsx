@@ -10,6 +10,7 @@ import type { Meeting } from "./meeting-overview";
 const calls = vi.hoisted(() => ({
 	reschedule: vi.fn(),
 	cancel: vi.fn(),
+	setSecretary: vi.fn(),
 	undo: vi.fn(),
 	showUndoToast: vi.fn(),
 }));
@@ -34,7 +35,7 @@ let container: HTMLDivElement;
 let root: Root;
 
 const render = (...meetings: Meeting[]) =>
-	act(() => root.render(<MeetingList title="Kommende møter" meetings={meetings} />));
+	act(() => root.render(<MeetingList title="Kommende møter" meetings={meetings} board={[]} />));
 const button = (label: string) =>
 	[...container.querySelectorAll("button")].find((node) => node.textContent === label);
 const click = (label: string) => act(async () => button(label)?.click());
@@ -64,9 +65,72 @@ describe("notice status", () => {
 		expect(container.textContent).toContain(text);
 	});
 
+	it("links to the meeting and shows the referent", () => {
+		render({ ...planned, status: "held", secretary: "Åse" });
+		expect(container.textContent).toContain("Referent:Åse");
+		expect(container.querySelector("a")?.getAttribute("href")).toBe("/meetings/planned");
+	});
+
 	it.each(["cancelled", "held"] as const)("offers no move for a %s meeting", (status) => {
 		render({ ...planned, status });
 		expect(button("Flytt")).toBeUndefined();
+	});
+});
+
+describe("inline fields", () => {
+	const field = (label: string) =>
+		container.querySelector<HTMLInputElement>(`input[aria-label="${label}, tirsdag 26. januar"]`);
+	const type = (input: HTMLInputElement | null, value: string) =>
+		act(() => {
+			const { set } = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value") ?? {};
+			input?.focus();
+			set?.call(input, value);
+			input?.dispatchEvent(new Event("input", { bubbles: true }));
+		});
+	const press = (input: HTMLInputElement | null, key: string) =>
+		act(async () => input?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })));
+
+	it.each([
+		["Klokkeslett", "08:15", { time: "08:15", room: "Awk" }],
+		["Rom", "Python", { time: "07:30", room: "Python" }],
+	])("saves %s on Enter with undo", async (label, value, changes) => {
+		render(planned);
+		await type(field(label), value);
+		await press(field(label), "Enter");
+		expect(calls.reschedule.mock.calls).toEqual([
+			[{ meetingId: "planned", date: "2027-01-26", ...changes }],
+		]);
+		expect(calls.showUndoToast.mock.calls[0]?.[0]).toMatchObject({
+			id: "planned",
+			message: "Møtet er endret.",
+		});
+	});
+
+	it("restores the value on Escape and saves nothing", async () => {
+		render(planned);
+		await type(field("Rom"), "Python");
+		await press(field("Rom"), "Escape");
+		await act(async () => field("Rom")?.blur());
+		expect(field("Rom")?.value).toBe("Awk");
+		expect(calls.reschedule).not.toHaveBeenCalled();
+	});
+
+	it("shows why a value was refused and keeps it for correction", async () => {
+		calls.reschedule.mockRejectedValue(new ConvexError("Skriv hvilket rom møtet er i."));
+		render(planned);
+		await type(field("Rom"), "");
+		await press(field("Rom"), "Enter");
+		expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+			"Skriv hvilket rom møtet er i.",
+		);
+		expect(calls.showUndoToast).not.toHaveBeenCalled();
+	});
+
+	it.each(["cancelled", "held"] as const)("shows plain text for a %s meeting", (status) => {
+		render({ ...planned, status, secretary: "Åse" });
+		expect(container.querySelector("input, [role=combobox]")).toBeNull();
+		expect(container.textContent).toContain("Awk");
+		expect(container.textContent).toContain("Referent:Åse");
 	});
 });
 

@@ -59,6 +59,11 @@ export function meetingLines({
 	date,
 	time,
 	room,
-}: Readonly<{ date: string; time: string; room: string }>): string[] {
-	return [`📍 ${room}`, `🕢 Kl. ${time}, ${formatSemesterDay(date, "longNoYear")}`];
+	secretary,
+}: Readonly<{ date: string; time: string; room: string; secretary?: string }>): string[] {
+	return [
+		`📍 ${room}`,
+		`🕢 Kl. ${time}, ${formatSemesterDay(date, "longNoYear")}`,
+		...(secretary ? [`Referent: ${secretary}`] : []),
+	];
 }

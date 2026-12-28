@@ -11,6 +11,7 @@ import {
 	setup,
 } from "../../test/fixtures";
 import { api, internal } from "../_generated/api";
+import type { Id } from "../_generated/dataModel";
 
 const { meetings, settings } = api.boardMeetings;
 
@@ -23,6 +24,7 @@ const SETTINGS = {
 	noticeDays: 7 as const,
 	channel: { id: "C1", name: "styret" },
 	template: { id: "template", name: "Mal-styremøte" },
+	secretaries: [],
 };
 
 type Call = { method: string; url: URL; body: Record<string, unknown> };
@@ -45,7 +47,10 @@ function fakeServices() {
 	const files: File[] = [];
 	const calls: Call[] = [];
 	const slack: { channel: string; text: string }[] = [];
-	const state = { googleStatus: 200, text: "Dato:\nOrdstyrer:\n{{styret}}\n{{forrige møte}}\n" };
+	const state = {
+		googleStatus: 200,
+		text: "Dato:\nOrdstyrer:\nReferent:\n{{styret}}\n{{forrige møte}}\n",
+	};
 
 	function google({ method, url, body }: Call) {
 		if (url.pathname.endsWith("/token"))
@@ -144,7 +149,8 @@ async function setupNotices(now: string) {
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 	};
 	const upcoming = async () => (await board.query(meetings.list, {})).upcoming;
-	return { t, board, run, upcoming, ...services };
+	const [chair, deputy] = users.map(({ _id }) => _id) as [Id<"users">, Id<"users">];
+	return { t, board, chair, deputy, run, upcoming, ...services };
 }
 
 beforeEach(() => {
@@ -184,6 +190,7 @@ describe("board meeting invitations", () => {
 		expect(replacements().map(({ replaceAllText }) => replaceAllText?.replaceText)).toEqual([
 			"Dato: 12.01",
 			"Ordstyrer: Åse",
+			"Referent:",
 			"Åse:\n\nBirk:",
 			"",
 		]);
@@ -338,6 +345,72 @@ describe("changes after the invitation", () => {
 		await board.mutation(meetings.undo, { meetingId });
 		await run();
 		expect(slack).toEqual([]);
+	});
+});
+
+describe("referent", () => {
+	async function setupReferent() {
+		const context = await setupNotices("2027-01-04T10:00:00Z");
+		const { board, chair, deputy, run, t } = context;
+		await board.mutation(settings.save, { ...SETTINGS, secretaries: [chair, deputy] });
+		vi.setSystemTime("2027-01-05T10:00:00Z");
+		await run();
+		const [first] = await context.upcoming();
+		if (!first) throw new Error("Expected a meeting.");
+		const choose = async (userId: Id<"users">) => {
+			await board.mutation(meetings.setSecretary, { meetingId: first._id, userId });
+		};
+		const settle = () => t.finishAllScheduledFunctions(vi.runAllTimers);
+		return { ...context, first, choose, settle };
+	}
+
+	it("is written in the notice and the document", async () => {
+		const { slack, replacements, first } = await setupReferent();
+		expect(first.secretary).toBe("Åse");
+		expect(slack[0]?.text).toContain("\nReferent: Åse\n");
+		expect(replacements().map(({ replaceAllText }) => replaceAllText)).toContainEqual({
+			containsText: { text: "Referent:", matchCase: true },
+			replaceText: "Referent: Åse",
+		});
+	});
+
+	it("posts a new referent once and updates the document", async () => {
+		const { slack, replacements, choose, settle, run, deputy } = await setupReferent();
+		slack.length = 0;
+		await choose(deputy);
+		await settle();
+		await run();
+		expect(slack.map(({ text }) => text)).toEqual([
+			[
+				"*Styremøtet tirsdag 12. januar har fått ny referent*",
+				"📍 R&amp;D &lt;Awk&gt;",
+				"🕢 Kl. 07:30, tirsdag 12. januar",
+				"Referent: Birk",
+				"<https://docs.google.com/document/d/file-3/edit|Åpne saksliste>",
+			].join("\n"),
+		]);
+		expect(replacements().at(-1)?.replaceAllText).toEqual({
+			containsText: { text: "Referent: Åse", matchCase: true },
+			replaceText: "Referent: Birk",
+		});
+	});
+
+	it("posts nothing when the choice is undone", async () => {
+		const { board, slack, choose, settle, run, deputy, first, upcoming } = await setupReferent();
+		slack.length = 0;
+		await choose(deputy);
+		await board.mutation(meetings.undo, { meetingId: first._id });
+		await settle();
+		await run();
+		expect(slack).toEqual([]);
+		expect((await upcoming())[0]?.secretary).toBe("Åse");
+	});
+
+	it("passes the turn on after the first meeting", async () => {
+		const { slack, run } = await setupReferent();
+		vi.setSystemTime("2027-01-19T10:00:00Z");
+		await run();
+		expect(slack.at(-1)?.text).toContain("Referent: Birk");
 	});
 });
 

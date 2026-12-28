@@ -4,11 +4,11 @@ import type { Doc } from "../_generated/dataModel";
 
 export type Meeting = Doc<"boardMeetings">;
 export type Settings = Doc<"boardMeetingSettings">;
-export type Plan = Pick<Meeting, "date" | "time" | "room" | "cancelled">;
+export type Plan = Pick<Meeting, "date" | "time" | "room" | "cancelled" | "secretary">;
 export type NoticeKind = "invitation" | "change" | "cancellation";
 
-export function toPlan({ date, time, room, cancelled }: Plan): Plan {
-	return { date, time, room, ...(cancelled && { cancelled }) };
+export function toPlan({ date, time, room, cancelled, secretary }: Plan): Plan {
+	return { date, time, room, ...(cancelled && { cancelled }), ...(secretary && { secretary }) };
 }
 
 export function isSamePlan(a: Plan, b: Plan) {
@@ -16,6 +16,7 @@ export function isSamePlan(a: Plan, b: Plan) {
 		a.date === b.date &&
 		a.time === b.time &&
 		a.room === b.room &&
+		a.secretary === b.secretary &&
 		Boolean(a.cancelled) === Boolean(b.cancelled)
 	);
 }

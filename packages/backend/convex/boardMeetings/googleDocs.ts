@@ -166,9 +166,9 @@ export function googleDocsClient(config: GoogleConfig) {
 			return file.id;
 		},
 
-		async renameMinutes(docId: string, title: string, replacement: Replacement) {
+		async updateMinutes(docId: string, title: string, replacements: readonly Replacement[]) {
 			await updateFile(docId, { name: title });
-			await replaceText(docId, [replacement]);
+			await replaceText(docId, replacements);
 		},
 	};
 }
