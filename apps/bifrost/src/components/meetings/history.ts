@@ -27,6 +27,7 @@ export function mergeMeetings(
 	meetings: readonly Meeting[],
 	archive: readonly ArchivedMeeting[],
 ): MeetingEntry[] {
+	const docUrls = new Set(meetings.map(({ docUrl }) => docUrl));
 	return [
 		...meetings.map(({ _id, date, secretary, status }) => ({
 			href: `/meetings/${_id}`,
@@ -34,13 +35,15 @@ export function mergeMeetings(
 			secretary,
 			name: status === "cancelled" ? "Avlyst" : undefined,
 		})),
-		...archive.map(({ _id, date, secretary, chair, name }) => ({
-			href: `/meetings/archive/${_id}`,
-			date,
-			secretary,
-			chair,
-			name,
-		})),
+		...archive
+			.filter(({ docUrl }) => !docUrls.has(docUrl))
+			.map(({ _id, date, secretary, chair, name }) => ({
+				href: `/meetings/archive/${_id}`,
+				date,
+				secretary,
+				chair,
+				name,
+			})),
 	].sort((a, b) => b.date.localeCompare(a.date));
 }
 

@@ -75,6 +75,11 @@ describe("pasted rows", () => {
 			`24.11.2026\t\t\t${link(1)}\t${"a".repeat(121)}`,
 			"Teksten kan ha høyst 120 tegn.",
 		],
+		[
+			"an open quote",
+			`24.11.2026\t\t\t${link(1)}\t"FU\n10.11.2026\t\t\t${link(2)}`,
+			"Anførselstegnene går ikke opp.",
+		],
 	])("names the row with %s", (_, row, problem) => {
 		expect(parseArchivedMeetings(`2026-01-22\t\t\t${link(9)}\n${row}`).problems).toEqual([
 			`Rad 2: ${problem}`,

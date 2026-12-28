@@ -16,7 +16,9 @@ const loaded = {
 		upcoming: [{ _id: "u", date: "2027-01-12", status: "planned" }],
 		past: [{ _id: "p", date: "2026-12-08", status: "held" }],
 	},
-	"boardMeetings/archive:list": [{ _id: "a", date: "2026-11-24" }],
+	"boardMeetings/archive:list": [
+		{ _id: "a", date: "2026-11-24", docUrl: "https://docs.google.com/a" },
+	],
 };
 
 function steps(href: string, date: string) {

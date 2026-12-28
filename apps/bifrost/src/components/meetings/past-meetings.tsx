@@ -15,7 +15,7 @@ import { useBrowserOptIn } from "@workspace/ui/hooks/use-browser-opt-in";
 import { cn } from "@workspace/ui/lib/utils";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AddPastMeetingsButton } from "./add-past-meetings-button";
 import {
 	type ArchivedMeeting,
@@ -86,10 +86,13 @@ function Semester({
 	);
 }
 
+const searchIn = (params: Pick<URLSearchParams, "get">) => params.get("search") ?? "";
+
 function MeetingHistory({ meetings }: Readonly<{ meetings: readonly MeetingEntry[] }>) {
 	const params = useSearchParams();
 	const pathname = usePathname();
-	const [search, setSearch] = useState(params.get("search") ?? "");
+	const urlSearch = searchIn(params);
+	const [search, setSearch] = useState(urlSearch);
 	const years = [...new Set(meetings.map(({ date }) => meetingYear(date)))];
 	const year = years.find((option) => option === params.get("year")) ?? years[0] ?? "";
 	const older = years.slice(RECENT_YEARS);
@@ -102,6 +105,11 @@ function MeetingHistory({ meetings }: Readonly<{ meetings: readonly MeetingEntry
 				: meetings.filter(({ date }) => meetingYear(date) === year),
 		[meetings, search, searching, year],
 	);
+
+	useEffect(() => {
+		const settled = urlSearch === searchIn(new URLSearchParams(window.location.search));
+		if (settled) setSearch(urlSearch);
+	}, [urlSearch]);
 
 	const show = (view: Readonly<{ year: string; search: string }>) => {
 		setSearch(view.search);

@@ -38,7 +38,8 @@ export function parseArchivedMeetings(text: string): {
 	meetings: ArchivedMeeting[];
 	problems: string[];
 } {
-	const { data } = Papa.parse<string[]>(text.trim(), { skipEmptyLines: "greedy" });
+	const { data, errors } = Papa.parse<string[]>(text.trim(), { skipEmptyLines: "greedy" });
+	const unquoted = new Set(errors.filter(({ type }) => type === "Quotes").map(({ row }) => row));
 	const rows = data.map(([date = "", secretary, chair, link = "", name]) =>
 		archivedMeetingSchema.safeParse({
 			date: isoDate(date.trim()),
@@ -50,8 +51,11 @@ export function parseArchivedMeetings(text: string): {
 	);
 	return {
 		meetings: rows.flatMap(({ data: meeting }) => meeting ?? []),
-		problems: rows.flatMap(({ error }, index) =>
-			error ? [`Rad ${index + 1}: ${error.issues[0]?.message}`] : [],
-		),
+		problems: rows.flatMap(({ error }, index) => {
+			const problem = unquoted.has(index)
+				? "Anførselstegnene går ikke opp."
+				: error?.issues[0]?.message;
+			return problem ? [`Rad ${index + 1}: ${problem}`] : [];
+		}),
 	};
 }

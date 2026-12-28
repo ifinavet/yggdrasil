@@ -63,6 +63,7 @@ export function AddPastMeetingsButton() {
 							<Textarea
 								id="past-meetings"
 								value={text}
+								disabled={pending}
 								onChange={(event) => setText(event.target.value)}
 								aria-invalid={problems.length > 0}
 								className="field-sizing-fixed h-48 font-mono whitespace-pre"

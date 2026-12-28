@@ -140,6 +140,22 @@ describe("past meetings", () => {
 		expect(container.querySelector("input")?.value).toBe("");
 	});
 
+	it("shows a document once", () => {
+		const meeting = { _id: "m", date: "2026-11-24", status: "held", docUrl: link } as Meeting;
+		render([meeting], [archived({ date: "2026-11-25" })]);
+		expect(groups()).toEqual([["Høsten 2026", "/meetings/m"]]);
+	});
+
+	it("clears the search when the URL loses it", async () => {
+		render(past, archive);
+		search("eline");
+		render(past, archive);
+		history.replaceState(null, "", "/meetings");
+		await act(async () => render(past, archive));
+		expect(container.querySelector("input")?.value).toBe("");
+		expect(groups()).toEqual(year2027);
+	});
+
 	it("shows nothing without past meetings", () => {
 		render([], []);
 		expect(container.textContent).toBe("");
@@ -166,6 +182,15 @@ describe("pasting meetings", () => {
 		});
 		expect(calls.success).toHaveBeenCalledWith("1 møte er lagt til, og 0 er oppdatert.");
 		expect(document.querySelector("textarea")).toBeNull();
+	});
+
+	it("locks the rows while they are saved", async () => {
+		calls.add.mockReturnValue(new Promise(() => {}));
+		render([], []);
+		await click("Legg til tidligere møter");
+		await paste(`24.11.2026\t\t\t${link}`);
+		await click("Legg til 1 møte");
+		expect(document.querySelector("textarea")?.disabled).toBe(true);
 	});
 
 	it("stops at a row it cannot read", async () => {
