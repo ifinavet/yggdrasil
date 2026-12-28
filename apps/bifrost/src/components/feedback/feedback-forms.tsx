@@ -21,6 +21,7 @@ import { EyeIcon, EyeOffIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { FeedbackFormEditor } from "./feedback-form-editor";
+import { GiftCardDraw } from "./gift-card-draw";
 import { JobListingOrderSettingsPanel } from "./job-listing-order-settings";
 import { QuestionCard } from "./question-card";
 
@@ -28,7 +29,7 @@ type FeedbackFormSummary = FunctionReturnType<
 	typeof api.feedback.forms.queries.getFeedbackForms
 >["page"][number];
 
-type FormsTab = "feedback" | "jobListing";
+type FormsTab = "feedback" | "jobListing" | "draw";
 
 const newFormName = "Nytt skjema";
 const draftVersion = "draft";
@@ -92,6 +93,7 @@ export function FeedbackForms({ intro }: Readonly<{ intro: ReactNode }>) {
 						<TabsList variant="underline" className="border-b-0">
 							<TabsTrigger value="feedback">Tilbakemeldinger</TabsTrigger>
 							<TabsTrigger value="jobListing">Stillingsannonse</TabsTrigger>
+							<TabsTrigger value="draw">Trekning</TabsTrigger>
 						</TabsList>
 						{tab === "feedback" && (
 							<Button className="mb-2" disabled={creating} onClick={() => void createForm()}>
@@ -101,9 +103,9 @@ export function FeedbackForms({ intro }: Readonly<{ intro: ReactNode }>) {
 						)}
 					</div>
 				</Tabs>
-				{tab === "jobListing" ? (
-					<JobListingOrderSettingsPanel />
-				) : (
+				{tab === "jobListing" && <JobListingOrderSettingsPanel />}
+				{tab === "draw" && <GiftCardDraw />}
+				{tab === "feedback" && (
 					<FeedbackFormList
 						forms={feedbackForms}
 						status={status}

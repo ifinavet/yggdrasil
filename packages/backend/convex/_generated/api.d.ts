@@ -119,6 +119,7 @@ import type * as feedback_delivery_messages from "../feedback/delivery/messages.
 import type * as feedback_delivery_queue from "../feedback/delivery/queue.js";
 import type * as feedback_delivery_status from "../feedback/delivery/status.js";
 import type * as feedback_delivery_workflows from "../feedback/delivery/workflows.js";
+import type * as feedback_draw from "../feedback/draw.js";
 import type * as feedback_eventStatus from "../feedback/eventStatus.js";
 import type * as feedback_events from "../feedback/events.js";
 import type * as feedback_forms_helpers from "../feedback/forms/helpers.js";
@@ -364,6 +365,7 @@ declare const fullApi: ApiFromModules<{
   "feedback/delivery/queue": typeof feedback_delivery_queue;
   "feedback/delivery/status": typeof feedback_delivery_status;
   "feedback/delivery/workflows": typeof feedback_delivery_workflows;
+  "feedback/draw": typeof feedback_draw;
   "feedback/eventStatus": typeof feedback_eventStatus;
   "feedback/events": typeof feedback_events;
   "feedback/forms/helpers": typeof feedback_forms_helpers;

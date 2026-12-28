@@ -2,18 +2,13 @@
 
 import { api } from "@workspace/backend/convex/api";
 import { formatOsloToday } from "@workspace/shared/time";
+import { randomIndexBelow } from "@workspace/shared/utils";
 import { useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import ResourceForm from "@/components/resources/resource-form";
 import { cardColors } from "@/constants/resource-constants";
 import type { ResourceFormValues } from "@/constants/schemas/resource-form-schema";
-
-function randomIndexBelow(count: number): number {
-	const drawnValues = new Uint32Array(1);
-	crypto.getRandomValues(drawnValues);
-	return (drawnValues[0] ?? 0) % count;
-}
 
 export default function NewResourceForm() {
 	const router = useRouter();

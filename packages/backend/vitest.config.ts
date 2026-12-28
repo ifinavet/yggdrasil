@@ -14,7 +14,7 @@ export default defineConfig({
 				"convex/events/food.ts",
 				"convex/feedback/forms/{helpers,mutations,queries}.ts",
 				"convex/feedback/responses/{access,actions,mutations,queries}.ts",
-				"convex/feedback/events.ts",
+				"convex/feedback/{draw,events}.ts",
 				"convex/feedback/reports/{access,build,helpers,queries,mutations,public,messages,mail,live}.ts",
 				"convex/feedback/delivery/{campaigns,messages,mail,queue,workflows,http}.ts",
 				"convex/emailAnalytics/capture.ts",
