@@ -92,7 +92,7 @@ export function PositionActions({ member }: Readonly<{ member: ActiveMember }>) 
 			{action === "transfer" && (
 				<div ref={focusFirstButton}>
 					<InternalMemberSelect
-						labelId={labelId}
+						aria-labelledby={labelId}
 						value={successor}
 						onChange={setSuccessor}
 						exclude={new Set([member.userId])}

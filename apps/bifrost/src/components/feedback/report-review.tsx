@@ -7,7 +7,7 @@ import { convexErrorMessage } from "@workspace/shared/utils";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { FeedbackReportView } from "@workspace/ui/components/feedback/report";
-import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field";
+import { LabeledField } from "@workspace/ui/components/form-fields";
 import { Input } from "@workspace/ui/components/input";
 import {
 	Sheet,
@@ -77,19 +77,23 @@ export function ReportReview({ report, answers }: Readonly<{ report: Report; ans
 					<div className="flex flex-wrap items-end gap-4">
 						<form.Field name="recipientEmail">
 							{(field) => (
-								<Field className="w-full min-w-0 sm:w-auto sm:min-w-64 sm:flex-1">
-									<FieldLabel htmlFor="report-recipient">Send rapporten til</FieldLabel>
-									<Input
-										id="report-recipient"
-										type="email"
-										required
-										disabled={shared}
-										value={shared ? report.recipientEmail : field.state.value}
-										onBlur={field.handleBlur}
-										onChange={(event) => field.handleChange(event.target.value)}
-									/>
-									<FieldError errors={field.state.meta.errors} />
-								</Field>
+								<LabeledField
+									field={field}
+									label="Send rapporten til"
+									fieldClassName="min-w-0 sm:w-auto sm:min-w-64 sm:flex-1"
+								>
+									{(control) => (
+										<Input
+											{...control}
+											type="email"
+											required
+											disabled={shared}
+											value={shared ? report.recipientEmail : field.state.value}
+											onBlur={field.handleBlur}
+											onChange={(event) => field.handleChange(event.target.value)}
+										/>
+									)}
+								</LabeledField>
 							)}
 						</form.Field>
 						<div className="flex flex-wrap items-center gap-3">

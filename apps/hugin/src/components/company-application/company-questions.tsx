@@ -119,7 +119,6 @@ export function CompanyQuestions({
 								<div className="mt-3">
 									<NewCompanyFields
 										key={company.orgNumber}
-										id="new-company"
 										orgNumber={company.orgNumber}
 										registryName={company.name}
 										renderField={(name, render) => (

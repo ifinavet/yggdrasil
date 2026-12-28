@@ -2,6 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
+import { FieldError } from "@workspace/ui/components/field";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import { Textarea } from "@workspace/ui/components/textarea";
@@ -107,11 +108,7 @@ function GroupForm({ group, onClose }: Readonly<{ group: Group | null; onClose: 
 					maxLength={2000}
 				/>
 			</div>
-			{error && (
-				<p role="alert" className="text-sm text-destructive">
-					{error}
-				</p>
-			)}
+			<FieldError>{error}</FieldError>
 		</EntryForm>
 	);
 }

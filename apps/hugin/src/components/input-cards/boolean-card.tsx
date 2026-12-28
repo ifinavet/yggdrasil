@@ -1,6 +1,7 @@
 import type { AnyFieldApi } from "@tanstack/react-form";
 import { ChoiceGroup } from "@workspace/ui/components/choice-group";
-import { fieldErrorText, isFieldInvalid, QuestionBlock, questionIds } from "./question-block";
+import { isFieldInvalid } from "@workspace/ui/components/form-fields";
+import { fieldErrorText, QuestionBlock, questionIds } from "./question-block";
 
 const CHOICES = [
 	{ value: "ja", label: "Ja" },

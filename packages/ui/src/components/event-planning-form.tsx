@@ -365,9 +365,9 @@ export function EventPlanningForm<ProductId extends string>({
 					{([pending, valid]) => (
 						<>
 							{!valid && (
-								<p role="alert" className="text-sm text-destructive">
+								<FieldError>
 									Kontroller de markerte feltene før du fortsetter.
-								</p>
+								</FieldError>
 							)}
 							<Button
 								type="submit"

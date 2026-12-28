@@ -8,6 +8,7 @@ import { DAY_MS } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { FieldError } from "@workspace/ui/components/field";
+import { TextField } from "@workspace/ui/components/form-fields";
 import { cn } from "@workspace/ui/lib/utils";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -16,7 +17,6 @@ import { type MouseEvent, useId, useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { CONTACT_INPUTS, CONTACT_LABELS, contactIssue } from "./internals/members";
-import { TextField } from "./internals/text-field";
 
 type MissingContact = FunctionReturnType<typeof api.users.organization.contactPrompt.missing>;
 
@@ -141,6 +141,8 @@ function ContactForm({
 									label={CONTACT_LABELS[name]}
 									{...CONTACT_INPUTS[name]}
 									autoComplete={AUTOFILL[name]}
+									spellCheck={false}
+									className="max-sm:h-11"
 								/>
 							)}
 						</form.Field>

@@ -20,7 +20,8 @@ export function DatePicker({
 	onChange,
 	onBlur,
 	disabled,
-	invalid,
+	"aria-invalid": invalid,
+	"aria-describedby": describedBy,
 	disabledDays,
 	yearsAhead = YEARS_AHEAD,
 }: Readonly<{
@@ -29,7 +30,8 @@ export function DatePicker({
 	onChange: (value: string) => void;
 	onBlur?: () => void;
 	disabled?: boolean;
-	invalid?: boolean;
+	"aria-invalid"?: boolean;
+	"aria-describedby"?: string;
 	disabledDays?: Matcher | Matcher[];
 	yearsAhead?: number;
 }>) {
@@ -54,6 +56,7 @@ export function DatePicker({
 					variant="outline"
 					disabled={disabled}
 					aria-invalid={invalid}
+					aria-describedby={describedBy}
 					className={cn(
 						"w-full justify-start gap-2 px-3 font-normal tabular-nums",
 						!selected && "text-muted-foreground",

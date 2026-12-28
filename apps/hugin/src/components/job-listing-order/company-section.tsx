@@ -1,6 +1,7 @@
 "use client";
 
 import { useSelector } from "@tanstack/react-form";
+import { LabeledField } from "@workspace/ui/components/form-fields";
 import {
 	type CompanyOption,
 	CompanyPicker,
@@ -11,7 +12,6 @@ import { emptyCompanyReview } from "@/lib/company-changes";
 import { companyCopy } from "@/lib/job-listing-order/copy";
 import { type CompanyValues, emptyCompany } from "@/lib/job-listing-order/form-values";
 import { type CompanyCard, CompanyConfirmCard } from "./company-confirm-card";
-import { FormRow } from "./form-row";
 import { NewCompanyFields } from "./new-company-fields";
 import { OrderSection } from "./order-section";
 import { PACKAGE_SECTION_ID } from "./package-picker";
@@ -50,20 +50,18 @@ export function CompanySection({
 		<OrderSection legend={companyCopy.legend}>
 			<form.Field name="company.companyId">
 				{(field) => (
-					<FormRow
-						label={companyPickerCopy.placeholder}
-						htmlFor="order-company"
-						errors={field.state.meta.errors}
-					>
-						<CompanyPicker
-							id="order-company"
-							selectedName={selectedName(company, companies)}
-							selectedId={company.kind === "existing" ? company.companyId : undefined}
-							companies={companies}
-							invalid={field.state.meta.errors.length > 0}
-							onChange={(picked) => selectCompany(toCompanyValues(picked))}
-						/>
-					</FormRow>
+					<LabeledField field={field} label={companyPickerCopy.placeholder}>
+						{({ id, "aria-invalid": invalid }) => (
+							<CompanyPicker
+								id={id}
+								selectedName={selectedName(company, companies)}
+								selectedId={company.kind === "existing" ? company.companyId : undefined}
+								companies={companies}
+								invalid={invalid}
+								onChange={(picked) => selectCompany(toCompanyValues(picked))}
+							/>
+						)}
+					</LabeledField>
 				)}
 			</form.Field>
 			{company.kind === "existing" && company.companyId && card && (
@@ -94,7 +92,6 @@ export function CompanySection({
 			{company.kind === "new" && (
 				<NewCompanyFields
 					key={company.orgNumber}
-					id="order-company"
 					orgNumber={company.orgNumber}
 					registryName={company.registryName}
 					renderField={(name, render) => <form.Field name={`company.${name}`}>{render}</form.Field>}

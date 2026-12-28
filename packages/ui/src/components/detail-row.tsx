@@ -1,20 +1,13 @@
 "use client";
 
 import { ActionButton } from "@workspace/ui/components/action-button";
+import { copyText } from "@workspace/ui/lib/copy-text";
 import { cn } from "@workspace/ui/lib/utils";
 import { Copy, Pencil } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 
 const ACTION =
 	"text-muted-foreground transition-opacity group-has-focus-visible/detail:opacity-100 group-hover/detail:opacity-100 [@media(hover:hover)]:opacity-0";
-
-export function copyText(label: string, text: string) {
-	navigator.clipboard.writeText(text).then(
-		() => toast.success(`${label} er kopiert`),
-		() => toast.error("Kunne ikke kopiere"),
-	);
-}
 
 export function DetailRow({
 	label,

@@ -4,9 +4,9 @@ import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { MAX_HELPERS, MAX_INTERNAL_NOTES_LENGTH } from "@workspace/shared/semester/limits";
-import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field";
+import { Field, FieldLabel } from "@workspace/ui/components/field";
+import { TextareaField } from "@workspace/ui/components/form-fields";
 import { Panel, PanelBody } from "@workspace/ui/components/products/panel";
-import { Textarea } from "@workspace/ui/components/textarea";
 import { useMutation } from "convex/react";
 import { z } from "zod";
 import InternalMemberSelect from "@/components/common/forms/internal-member-select";
@@ -84,7 +84,7 @@ export function PlanningCard({ application }: Readonly<{ application: Applicatio
 						disabled={pending}
 						onChange={(orgResponsibleUserId) => void save({ orgResponsibleUserId })}
 					/>
-					<Field className="gap-1.5">
+					<Field>
 						<FieldLabel htmlFor="planning-food">Mat</FieldLabel>
 						<FoodItemSelect
 							id="planning-food"
@@ -94,29 +94,8 @@ export function PlanningCard({ application }: Readonly<{ application: Applicatio
 						/>
 					</Field>
 					{NOTE_FIELDS.map(({ name, label, rows }) => (
-						<form.Field key={name} name={name}>
-							{(field) => {
-								const isInvalid = !field.state.meta.isValid;
-								return (
-									<Field data-invalid={isInvalid} className="gap-1.5">
-										<FieldLabel htmlFor={`planning-${name}`}>{label}</FieldLabel>
-										<Textarea
-											id={`planning-${name}`}
-											value={field.state.value}
-											rows={rows}
-											onChange={(event) => field.handleChange(event.target.value)}
-											onBlur={() => {
-												field.handleBlur();
-												saveNote(name);
-											}}
-											aria-invalid={isInvalid}
-										/>
-										{isInvalid && (
-											<FieldError className="font-medium" errors={field.state.meta.errors} />
-										)}
-									</Field>
-								);
-							}}
+						<form.Field key={name} name={name} listeners={{ onBlur: () => saveNote(name) }}>
+							{(field) => <TextareaField field={field} label={label} rows={rows} />}
 						</form.Field>
 					))}
 				</div>
@@ -143,10 +122,10 @@ function TeamMember({
 	onChange: (userId: Id<"users"> | null) => void;
 }>) {
 	return (
-		<Field className="gap-1.5">
+		<Field>
 			<FieldLabel id={`${id}-label`}>{label}</FieldLabel>
 			<InternalMemberSelect
-				labelId={`${id}-label`}
+				aria-labelledby={`${id}-label`}
 				value={value ?? null}
 				exclude={exclude}
 				clearLabel={clearLabel}

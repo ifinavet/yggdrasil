@@ -1,10 +1,11 @@
 import type { AnyFieldApi } from "@tanstack/react-form";
 import { Checkbox } from "@workspace/ui/components/checkbox";
+import { isFieldInvalid } from "@workspace/ui/components/form-fields";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { cn } from "@workspace/ui/lib/utils";
 import { Check } from "lucide-react";
 import { useState } from "react";
-import { fieldErrorText, isFieldInvalid, QuestionBlock, questionIds } from "./question-block";
+import { fieldErrorText, QuestionBlock, questionIds } from "./question-block";
 
 const ROW_CLASS =
 	"relative flex cursor-pointer items-center gap-3 rounded-xl border px-[14px] py-[13px] transition-[background-color,border-color] duration-150";

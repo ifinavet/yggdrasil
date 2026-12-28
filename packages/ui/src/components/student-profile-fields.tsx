@@ -1,5 +1,7 @@
 "use client";
 
+import { type FormField, LabeledField } from "@workspace/ui/components/form-fields";
+import { OptionSelect } from "@workspace/ui/components/option-select";
 import {
 	type Degree,
 	degreesFor,
@@ -8,24 +10,17 @@ import {
 	STUDY_PROGRAMS,
 	yearsFor,
 } from "@workspace/shared/constants";
-import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
-import { useId } from "react";
 
 type ProfileField<T> = {
 	state: {
 		value: T;
-		meta?: { isTouched: boolean; errors: Array<{ message?: string } | undefined> };
+		meta?: FormField<T>["state"]["meta"];
 	};
 	handleChange: (value: T) => void;
 	handleBlur?: () => void;
 };
+
+const PRISTINE = { isTouched: false, isValid: true, errors: [] };
 
 export function StudentProfileFields<T extends string>({
 	studyProgram,
@@ -36,7 +31,6 @@ export function StudentProfileFields<T extends string>({
 	degree: ProfileField<Degree>;
 	year: ProfileField<number>;
 }>) {
-	const id = useId();
 	const fields = [
 		{
 			key: "program",
@@ -72,35 +66,25 @@ export function StudentProfileFields<T extends string>({
 	return (
 		<div className="grid min-w-0 grid-cols-1 gap-5 sm:grid-cols-2">
 			{fields.map(({ key, label, field, options, change }) => {
-				const errors = field.state.meta?.isTouched ? field.state.meta.errors : [];
-				const invalid = Boolean(errors?.length);
+				const { value, meta = PRISTINE } = field.state;
 				return (
-					<Field
+					<LabeledField
 						key={key}
-						data-invalid={invalid}
-						className={key === "program" ? "sm:col-span-2" : undefined}
+						field={{ state: { meta } }}
+						label={label}
+						fieldClassName={key === "program" ? "sm:col-span-2" : undefined}
 					>
-						<FieldLabel htmlFor={`${id}-${key}`}>{label}</FieldLabel>
-						<Select key={options.join()} value={String(field.state.value)} onValueChange={change}>
-							<SelectTrigger
-								id={`${id}-${key}`}
-								className="w-full"
-								aria-invalid={invalid}
+						{(control) => (
+							<OptionSelect
+								{...control}
+								key={options.join()}
+								value={String(value)}
+								options={options.map(String)}
 								onBlur={field.handleBlur}
-								aria-describedby={invalid ? `${id}-${key}-error` : undefined}
-							>
-								<SelectValue placeholder="Velg" />
-							</SelectTrigger>
-							<SelectContent className="max-w-(--radix-select-trigger-width)">
-								{options.map((option) => (
-									<SelectItem key={option} value={String(option)}>
-										{option}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-						{invalid && <FieldError id={`${id}-${key}-error`} errors={errors} />}
-					</Field>
+								onChange={change}
+							/>
+						)}
+					</LabeledField>
 				);
 			})}
 		</div>

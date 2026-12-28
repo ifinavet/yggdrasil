@@ -1,20 +1,16 @@
 import type { NewCompany } from "@workspace/shared/job-listing-orders";
 import { formatOrgNumber } from "@workspace/shared/semester/org-number";
-import { Input } from "@workspace/ui/components/input";
+import { type FormField, LabeledField, TextField } from "@workspace/ui/components/form-fields";
 import { RichTextEditor } from "@workspace/ui/components/rich-text-editor";
 import type { ReactNode } from "react";
 import { companyCopy } from "@/lib/job-listing-order/copy";
-import type { FormField } from "./form-field";
-import { FormRow } from "./form-row";
 import { LogoUploadField } from "./logo-upload";
 
 export function NewCompanyFields({
-	id,
 	orgNumber,
 	registryName,
 	renderField,
 }: Readonly<{
-	id: string;
 	orgNumber: string;
 	registryName: string;
 	renderField: (
@@ -29,45 +25,33 @@ export function NewCompanyFields({
 				<ReadOnlyValue label={companyCopy.orgNumber} value={formatOrgNumber(orgNumber)} />
 			</div>
 			{renderField("displayName", (field) => (
-				<FormRow
-					label={companyCopy.displayName}
-					htmlFor={`${id}-name`}
-					errors={field.state.meta.errors}
-				>
-					<Input
-						id={`${id}-name`}
-						value={field.state.value}
-						aria-invalid={field.state.meta.errors.length > 0}
-						onBlur={field.handleBlur}
-						onChange={(event) => field.handleChange(event.target.value)}
-					/>
-				</FormRow>
+				<TextField field={field} label={companyCopy.displayName} />
 			))}
 			{renderField("description", (field) => (
-				<FormRow
-					label={companyCopy.description}
-					htmlFor={`${id}-description`}
-					errors={field.state.meta.errors}
-				>
-					<RichTextEditor
-						id={`${id}-description`}
-						value={field.state.value}
-						invalid={field.state.meta.errors.length > 0}
-						onBlur={field.handleBlur}
-						onChange={field.handleChange}
-					/>
-				</FormRow>
+				<LabeledField field={field} label={companyCopy.description}>
+					{({ id, "aria-invalid": invalid }) => (
+						<RichTextEditor
+							id={id}
+							value={field.state.value}
+							invalid={invalid}
+							onBlur={field.handleBlur}
+							onChange={field.handleChange}
+						/>
+					)}
+				</LabeledField>
 			))}
 			{renderField("logo", (field) => (
-				<FormRow label={companyCopy.logo} htmlFor={`${id}-logo`} errors={field.state.meta.errors}>
-					<LogoUploadField
-						id={`${id}-logo`}
-						logo={field.state.value}
-						name={registryName}
-						invalid={field.state.meta.errors.length > 0}
-						onUploaded={field.handleChange}
-					/>
-				</FormRow>
+				<LabeledField field={field} label={companyCopy.logo}>
+					{({ id, "aria-invalid": invalid }) => (
+						<LogoUploadField
+							id={id}
+							logo={field.state.value}
+							name={registryName}
+							invalid={invalid}
+							onUploaded={field.handleChange}
+						/>
+					)}
+				</LabeledField>
 			))}
 		</div>
 	);

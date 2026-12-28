@@ -117,13 +117,11 @@ it.each([["Trainee"], ["Trainee", "Legacy"]])(
 		});
 		const typeField = descendants(element).find((node) => node.props.name === "type");
 		const renderField = typeField?.props.children as (field: unknown) => ReactNode;
-		const options = descendants(
-			renderField({
-				state: { value: "Legacy", meta: { isTouched: false, isValid: true } },
-				handleChange: vi.fn(),
-			}),
-		).filter((node) => node.props.textValue);
-		expect(options.map((node) => node.props.value)).toEqual(["Trainee", "Legacy"]);
+		const select = renderField({
+			state: { value: "Legacy", meta: { isTouched: false, isValid: true } },
+			handleChange: vi.fn(),
+		}) as ReactElement<{ options: string[] }>;
+		expect(select.props.options).toEqual(["Trainee", "Legacy"]);
 	},
 );
 

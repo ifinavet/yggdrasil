@@ -2,14 +2,8 @@
 
 import { useForm } from "@tanstack/react-form";
 import { Button } from "@workspace/ui/components/button";
-import {
-	Field,
-	FieldDescription,
-	FieldError,
-	FieldLabel,
-	FieldSet,
-} from "@workspace/ui/components/field";
-import { Input } from "@workspace/ui/components/input";
+import { FieldSet } from "@workspace/ui/components/field";
+import { LabeledField, TextField } from "@workspace/ui/components/form-fields";
 import { Send, Trash } from "lucide-react";
 import { formSubmitOptions, handleFormSubmit } from "@/components/common/forms/form-submit-actions";
 import DescriptionEditor from "@/components/common/forms/markdown-editor/editor";
@@ -43,59 +37,35 @@ export default function CompanyForm({
 		>
 			<FieldSet>
 				<form.Field name="name">
-					{(field) => {
-						const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-						return (
-							<Field>
-								<FieldLabel htmlFor={field.name}>Bedrifts navn</FieldLabel>
-								<Input
-									id={field.name}
-									name={field.name}
-									value={field.state.value}
-									onChange={(e) => field.handleChange(e.target.value)}
-									onBlur={field.handleBlur}
-									aria-invalid={isInvalid}
-								/>
-								<FieldDescription>Skriv inn bedriftens navn her.</FieldDescription>
-								{isInvalid && <FieldError errors={field.state.meta.errors} />}
-							</Field>
-						);
-					}}
+					{(field) => (
+						<TextField
+							field={field}
+							label="Bedrifts navn"
+							description="Skriv inn bedriftens navn her."
+						/>
+					)}
 				</form.Field>
 
 				<form.Field name="orgNumber">
-					{(field) => {
-						const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-						return (
-							<Field>
-								<FieldLabel htmlFor={field.name}>Org. nr.</FieldLabel>
-								<Input
-									id={field.name}
-									name={field.name}
-									value={field.state.value}
-									onChange={(e) => field.handleChange(e.target.value)}
-									onBlur={field.handleBlur}
-									aria-invalid={isInvalid}
-								/>
-								<FieldDescription>Skriv inn bedriftens organisasjonsnummer her.</FieldDescription>
-								{isInvalid && <FieldError errors={field.state.meta.errors} />}
-							</Field>
-						);
-					}}
+					{(field) => (
+						<TextField
+							field={field}
+							label="Org. nr."
+							description="Skriv inn bedriftens organisasjonsnummer her."
+						/>
+					)}
 				</form.Field>
 
 				<form.Field name="image">
-					{(field) => {
-						const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-						return (
-							<Field>
-								<FieldLabel>Bedrifts bilde</FieldLabel>
-								<SelectImage field={field} />
-								<FieldDescription>Velg et bilde for bedriften her.</FieldDescription>
-								{isInvalid && <FieldError errors={field.state.meta.errors} />}
-							</Field>
-						);
-					}}
+					{(field) => (
+						<LabeledField
+							field={field}
+							label="Bedrifts bilde"
+							description="Velg et bilde for bedriften her."
+						>
+							{() => <SelectImage field={field} />}
+						</LabeledField>
+					)}
 				</form.Field>
 
 				<form.Field name="description">

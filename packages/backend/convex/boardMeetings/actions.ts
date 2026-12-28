@@ -1,6 +1,6 @@
 "use node";
 
-import { formatDay, osloDateTimeToEpoch } from "@workspace/shared/time";
+import { formatDay } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import { action, internalAction } from "../functions";

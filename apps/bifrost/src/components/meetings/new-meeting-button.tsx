@@ -37,7 +37,6 @@ export function NewMeetingButton() {
 							</DialogDescription>
 						</DialogHeader>
 						<PlanForm
-							id="new-meeting"
 							plan={{ date: "", time: settings.time, room: settings.room }}
 							submitLabel="Opprett møtet"
 							onSubmit={async (plan) => {

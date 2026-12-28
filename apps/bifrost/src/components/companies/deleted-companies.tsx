@@ -12,6 +12,7 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "@workspace/ui/components/dialog";
+import { FieldError } from "@workspace/ui/components/field";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation, usePaginatedQuery } from "convex/react";
@@ -125,11 +126,7 @@ function DeletedCompanyRow({ company }: Readonly<{ company: DeletedCompany }>) {
 			>
 				Gjenopprett
 			</Button>
-			{error && (
-				<p role="alert" className="text-sm text-destructive sm:col-span-2">
-					{error}
-				</p>
-			)}
+			{error && <FieldError className="sm:col-span-2">{error}</FieldError>}
 		</li>
 	);
 }

@@ -6,16 +6,8 @@ import { ACCESS_RIGHTS } from "@workspace/shared/constants";
 import { isBoardMember } from "@workspace/shared/organization/position";
 import { boardTermEnd } from "@workspace/shared/organization/term";
 import { convexErrorMessage } from "@workspace/shared/utils";
-import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
+import { LabeledField, SelectField, TextField } from "@workspace/ui/components/form-fields";
 import { useMutation } from "convex/react";
-import { useId } from "react";
 import { toast } from "sonner";
 import InternalMemberSelect from "@/components/common/forms/internal-member-select";
 import {
@@ -25,7 +17,6 @@ import {
 import { EntryForm } from "../entry-form";
 import type { Member } from "../internals/members";
 import { NameField } from "../internals/name-choice";
-import { TextField } from "../internals/text-field";
 
 const EMPTY: Omit<BoardMemberFormValues, "termEndsOn"> = {
 	userId: "",
@@ -39,8 +30,6 @@ export function AddBoardMember({
 	onClose,
 	className,
 }: Readonly<{ members: readonly Member[]; onClose: () => void; className?: string }>) {
-	const memberLabelId = useId();
-	const roleId = useId();
 	const saveBoardMember = useMutation(api.users.organization.mutations.upsertBoardMember);
 	const active = members.filter((member) => !member.pending);
 	const boardUserIds = new Set<string>(
@@ -81,23 +70,19 @@ export function AddBoardMember({
 		>
 			<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
 				<form.Field name="userId">
-					{(field) => {
-						const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-						return (
-							<Field data-invalid={isInvalid} className="gap-2">
-								<FieldLabel id={memberLabelId}>Medlem</FieldLabel>
+					{(field) => (
+						<LabeledField field={field} label="Medlem">
+							{(control) => (
 								<InternalMemberSelect
-									labelId={memberLabelId}
+									{...control}
 									value={field.state.value}
 									onChange={field.handleChange}
 									exclude={boardUserIds}
-									invalid={isInvalid}
 									className="sm:w-full"
 								/>
-								{isInvalid && <FieldError errors={field.state.meta.errors} />}
-							</Field>
-						);
-					}}
+							)}
+						</LabeledField>
+					)}
 				</form.Field>
 				<form.Field name="position">
 					{(field) => <NameField list="position" field={field} />}
@@ -108,24 +93,12 @@ export function AddBoardMember({
 				</form.Field>
 				<form.Field name="role">
 					{(field) => (
-						<Field className="gap-2">
-							<FieldLabel htmlFor={roleId}>Tilgangsrolle</FieldLabel>
-							<Select
-								value={field.state.value}
-								onValueChange={(role) => field.handleChange(role as (typeof ACCESS_RIGHTS)[number])}
-							>
-								<SelectTrigger id={roleId} className="w-full capitalize">
-									<SelectValue />
-								</SelectTrigger>
-								<SelectContent>
-									{ACCESS_RIGHTS.map((accessRight) => (
-										<SelectItem key={accessRight} value={accessRight} className="capitalize">
-											{accessRight}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-						</Field>
+						<SelectField
+							field={field}
+							label="Tilgangsrolle"
+							options={ACCESS_RIGHTS}
+							optionClassName="capitalize"
+						/>
 					)}
 				</form.Field>
 			</div>

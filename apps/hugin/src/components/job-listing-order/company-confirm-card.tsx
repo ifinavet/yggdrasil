@@ -2,7 +2,7 @@ import type { api } from "@workspace/backend/convex/api";
 import { Button } from "@workspace/ui/components/button";
 import { CompanyLogo } from "@workspace/ui/components/company-logo";
 import { FieldError, FieldLabel } from "@workspace/ui/components/field";
-import { Input } from "@workspace/ui/components/input";
+import { type FormField, LabeledField, TextField } from "@workspace/ui/components/form-fields";
 import { Note } from "@workspace/ui/components/note";
 import { RadioGroup, RadioGroupItem } from "@workspace/ui/components/radio-group";
 import { RichTextEditor } from "@workspace/ui/components/rich-text-editor";
@@ -13,8 +13,6 @@ import { type ReactNode, useState } from "react";
 import { errorText } from "@/components/input-cards/question-block";
 import { type CompanyReview, companyChangeErrors } from "@/lib/company-changes";
 import { companyCopy } from "@/lib/job-listing-order/copy";
-import type { FormField } from "./form-field";
-import { FormRow } from "./form-row";
 import { LogoPreview, useLogoUpload } from "./logo-upload";
 
 export type CompanyCard = NonNullable<
@@ -25,7 +23,10 @@ type ReviewFields = Readonly<{
 	id: string;
 	card: CompanyCard;
 	answer: FormField<CompanyReview["companyCorrect"]>;
-	changes: FormField<CompanyReview["companyChanges"]>;
+	changes: FormField<
+		CompanyReview["companyChanges"],
+		(current: CompanyReview["companyChanges"]) => CompanyReview["companyChanges"]
+	>;
 	renderField: (
 		name: "displayName" | "description",
 		render: (field: FormField<string>) => ReactNode,
@@ -140,7 +141,7 @@ function SavedChanges({ onEdit }: Readonly<{ onEdit: () => void }>) {
 	);
 }
 
-function CompanyChangeFields({ id, card, changes, renderField, onSaved }: ReviewFields) {
+function CompanyChangeFields({ card, changes, renderField, onSaved }: ReviewFields) {
 	const [saveErrors, setSaveErrors] = useState<Record<string, string>>({});
 
 	const save = () => {
@@ -152,8 +153,24 @@ function CompanyChangeFields({ id, card, changes, renderField, onSaved }: Review
 		if (Object.keys(errors).length === 0) onSaved();
 	};
 
-	const errorsFor = ({ name, state }: Pick<FormField<unknown>, "name" | "state">) =>
-		saveErrors[name] ? [saveErrors[name]] : state.meta.errors;
+	const checkedField = (field: FormField<string>): FormField<string> => {
+		const saveError = saveErrors[field.name];
+		return {
+			name: field.name,
+			state: saveError
+				? {
+						value: field.state.value,
+						meta: { isTouched: true, isValid: false, errors: [saveError] },
+					}
+				: field.state,
+			handleBlur: field.handleBlur,
+			handleChange: (value) => {
+				setSaveErrors({});
+				field.handleChange(value);
+			},
+		};
+	};
+	const changesError = saveErrors[changes.name];
 
 	return (
 		<div className="flex flex-col gap-5 rounded-lg border p-4">
@@ -162,42 +179,25 @@ function CompanyChangeFields({ id, card, changes, renderField, onSaved }: Review
 				<span className="text-sm text-muted-foreground">{companyCopy.changesHint}</span>
 			</div>
 			{renderField("displayName", (field) => (
-				<FormRow
-					label={companyCopy.displayName}
-					htmlFor={`${id}-changes-name`}
-					errors={errorsFor(field)}
-				>
-					<Input
-						id={`${id}-changes-name`}
-						value={field.state.value}
-						aria-invalid={errorsFor(field).length > 0}
-						onBlur={field.handleBlur}
-						onChange={(event) => {
-							setSaveErrors({});
-							field.handleChange(event.target.value);
-						}}
-					/>
-				</FormRow>
+				<TextField field={checkedField(field)} label={companyCopy.displayName} />
 			))}
-			{renderField("description", (field) => (
-				<FormRow
-					label={companyCopy.description}
-					htmlFor={`${id}-changes-description`}
-					errors={errorsFor(field)}
-				>
-					<RichTextEditor
-						id={`${id}-changes-description`}
-						value={field.state.value}
-						invalid={errorsFor(field).length > 0}
-						onBlur={field.handleBlur}
-						onChange={(value) => {
-							setSaveErrors({});
-							field.handleChange(value);
-						}}
-					/>
-				</FormRow>
-			))}
-			<FieldError>{errorText(errorsFor(changes))}</FieldError>
+			{renderField("description", (field) => {
+				const checked = checkedField(field);
+				return (
+					<LabeledField field={checked} label={companyCopy.description}>
+						{({ id, "aria-invalid": invalid }) => (
+							<RichTextEditor
+								id={id}
+								value={checked.state.value}
+								invalid={invalid}
+								onBlur={checked.handleBlur}
+								onChange={checked.handleChange}
+							/>
+						)}
+					</LabeledField>
+				);
+			})}
+			<FieldError>{changesError ?? errorText(changes.state.meta.errors)}</FieldError>
 			<Button type="button" className="w-fit" onClick={save}>
 				{companyCopy.saveChanges}
 			</Button>

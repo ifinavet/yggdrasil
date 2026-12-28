@@ -14,7 +14,7 @@ import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { FieldError, FieldLabel } from "@workspace/ui/components/field";
-import { Textarea } from "@workspace/ui/components/textarea";
+import { TextareaField } from "@workspace/ui/components/form-fields";
 import { useAction, useQuery } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 import type { CompanyOption } from "@/components/company-picker/company-picker";
@@ -30,7 +30,6 @@ import {
 } from "@/lib/job-listing-order/submit";
 import { CompanySection } from "./company-section";
 import { BillingFieldset, ContactFieldset } from "./contact-billing";
-import { FormRow } from "./form-row";
 import styles from "./order-form.module.css";
 import { type ListingProduct, PackagePicker } from "./package-picker";
 import { type OrderFormApi, useOrderForm } from "./use-order-form";
@@ -144,18 +143,7 @@ function SubmitSection({ form, price }: Readonly<{ form: OrderFormApi; price: st
 	return (
 		<div className="flex flex-col gap-5 border-t pt-8">
 			<form.Field name="note">
-				{(field) => (
-					<FormRow label={submitCopy.note} htmlFor="order-note" errors={field.state.meta.errors}>
-						<Textarea
-							id="order-note"
-							rows={3}
-							value={field.state.value}
-							aria-invalid={field.state.meta.errors.length > 0}
-							onBlur={field.handleBlur}
-							onChange={(event) => field.handleChange(event.target.value)}
-						/>
-					</FormRow>
-				)}
+				{(field) => <TextareaField field={field} label={submitCopy.note} rows={3} />}
 			</form.Field>
 			<form.Field name="website">
 				{(field) => (
