@@ -3,7 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
 import { closedDateLabel } from "@workspace/shared/semester/labels";
-import { formatSemesterDay } from "@workspace/shared/time";
+import { formatLongDay, formatSemesterDay } from "@workspace/shared/time";
 import { capitalize, convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Calendar } from "@workspace/ui/components/calendar";
@@ -15,7 +15,7 @@ import { format } from "date-fns";
 import { createContext, useContext, useMemo, useState } from "react";
 import type { DayButtonProps, MonthProps } from "react-day-picker";
 import { toast } from "sonner";
-import { longDay, shortDay } from "../format";
+import { shortDay } from "../format";
 import {
 	CALENDAR_CELL,
 	semesterCalendarProps,
@@ -149,7 +149,7 @@ function DateCell({
 	const [saving, setSaving] = useState<"close" | "open">();
 	const open = openDate === day.date;
 	const isClosed = day.closedLabel !== undefined;
-	const fullDay = capitalize(longDay(day.date));
+	const fullDay = capitalize(formatLongDay(day.date));
 	const reasonText = day.closedLabel?.trim();
 	const state = dateState(isClosed, reasonText);
 

@@ -1,9 +1,9 @@
+import { formatLongDay } from "@workspace/shared/time";
 import { describe, expect, it } from "vitest";
 import {
 	daysList,
 	formatMoment,
 	initials,
-	longDay,
 	monthLabel,
 	shortDay,
 	shortDayTitle,
@@ -14,7 +14,7 @@ describe("semester days", () => {
 	it("writes a day short in a sentence, on its own, and in full without the year", () => {
 		expect(shortDay("2027-02-09")).toBe("tir 9. feb");
 		expect(shortDayTitle("2027-02-09")).toBe("Tir 9. feb");
-		expect(longDay("2027-02-09")).toBe("tirsdag 9. februar");
+		expect(formatLongDay("2027-02-09")).toBe("tirsdag 9. februar");
 		expect(monthLabel("2027-02-09")).toBe("Februar");
 		expect(daysList(["2027-03-02", "2027-03-04"])).toBe("tir 2. mars eller tor 4. mars");
 	});

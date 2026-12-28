@@ -98,11 +98,15 @@ export function formatSemesterDay(date: string, style: keyof typeof DAY_STYLES =
 	});
 }
 
-export function termOfDay(date: string): SemesterRef {
+export function formatLongDay(date: string): string {
+	return formatSemesterDay(date, "longNoYear");
+}
+
+export function termOfDay(date: string, autumnFirstMonth = AUTUMN_FIRST_MONTH): SemesterRef {
 	const day = parseStrictOrThrow(date, DAY_FORMAT);
 	return {
 		year: day.getFullYear(),
-		term: day.getMonth() < AUTUMN_FIRST_MONTH ? "spring" : "autumn",
+		term: day.getMonth() < autumnFirstMonth ? "spring" : "autumn",
 	};
 }
 

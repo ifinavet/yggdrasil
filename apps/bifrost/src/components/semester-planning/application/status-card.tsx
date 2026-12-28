@@ -7,6 +7,7 @@ import {
 	REJECTION_REASON_LABELS,
 	type RejectionReason,
 } from "@workspace/shared/semester/labels";
+import { formatLongDay } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
@@ -18,7 +19,7 @@ import { useMutation } from "convex/react";
 import { Archive, Link2, type LucideIcon } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 import { toast } from "sonner";
-import { formatMoment, longDay, shortDay, shortDayTitle } from "../format";
+import { formatMoment, shortDay, shortDayTitle } from "../format";
 import { OfferLink, offerEmail, offerUrl } from "../offer-link";
 import { isActiveStatus } from "../status";
 import { StatusIcon } from "../status-badge";
@@ -229,7 +230,7 @@ export function StatusCard({
 					title="Marker som bekreftet"
 					description={[
 						"Bruk dette når bedriften har svart ja utenfor lenken, for eksempel på e-post.",
-						assigned && `${capitalize(longDay(assigned))} blir bekreftet og låst.`,
+						assigned && `${capitalize(formatLongDay(assigned))} blir bekreftet og låst.`,
 					]
 						.filter(Boolean)
 						.join(" ")}
@@ -280,7 +281,7 @@ function DeclineDialog({
 			title="Bedriften takket nei"
 			description={[
 				"Bruk dette når bedriften har takket nei utenfor lenken, for eksempel på e-post.",
-				assigned && `${capitalize(longDay(assigned))} blir ledig igjen.`,
+				assigned && `${capitalize(formatLongDay(assigned))} blir ledig igjen.`,
 				"Du kan gjenåpne søknaden senere.",
 			]
 				.filter(Boolean)
@@ -320,7 +321,7 @@ function ConfirmedMessage({
 	const assigned = details.application.assignedDate;
 	const date = assigned ? (
 		<>
-			Bekreftet <b>{longDay(assigned)}</b>
+			Bekreftet <b>{formatLongDay(assigned)}</b>
 		</>
 	) : (
 		"Bekreftet"
@@ -376,7 +377,7 @@ function StatusMessage({
 			if (assigned) {
 				return (
 					<>
-						Datoen er <b>{longDay(assigned)}</b>. Lag tilbudet, så får du en lenke å sende til
+						Datoen er <b>{formatLongDay(assigned)}</b>. Lag tilbudet, så får du en lenke å sende til
 						bedriften.
 					</>
 				);
@@ -395,8 +396,8 @@ function StatusMessage({
 		case "offer_sent":
 			return (
 				<>
-					Tilbudet gjelder <b>{assigned ? longDay(assigned) : "datoen"}</b>. Bifrost sender det
-					ikke, så send lenken under til {application.contact.name} fra e-posten din. Bedriften
+					Tilbudet gjelder <b>{assigned ? formatLongDay(assigned) : "datoen"}</b>. Bifrost sender
+					det ikke, så send lenken under til {application.contact.name} fra e-posten din. Bedriften
 					svarer i lenken.
 				</>
 			);

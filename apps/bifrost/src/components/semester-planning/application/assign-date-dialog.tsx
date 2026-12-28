@@ -2,6 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import { closedDateLabel } from "@workspace/shared/semester/labels";
+import { formatLongDay } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Calendar } from "@workspace/ui/components/calendar";
@@ -19,7 +20,7 @@ import { useMutation } from "convex/react";
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import type { DayButtonProps } from "react-day-picker";
 import { toast } from "sonner";
-import { longDay, shortDay } from "../format";
+import { shortDay } from "../format";
 import {
 	CALENDAR_CELL,
 	semesterCalendarProps,
@@ -275,7 +276,7 @@ function DateCalendarDay({
 			type="button"
 			disabled={option.blocked !== undefined}
 			aria-pressed={isPicked}
-			aria-label={`${capitalize(longDay(option.date))}, ${dayState(option)}`}
+			aria-label={`${capitalize(formatLongDay(option.date))}, ${dayState(option)}`}
 			title={
 				option.blocked
 					? `${capitalize(option.blocked.reason)}: ${option.blocked.detail}`

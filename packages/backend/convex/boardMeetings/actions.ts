@@ -8,8 +8,9 @@ import { directoriesDisabled, googleConfig, slackConfig } from "../iam/config";
 import { slackClient } from "../iam/slack";
 import { googleDocsClient } from "./googleDocs";
 import type { NoticeJob } from "./notices";
+import { linkedItem } from "./schema";
 
-const linkedItems = v.array(v.object({ id: v.string(), name: v.string() }));
+const linkedItems = v.array(linkedItem);
 
 const shortDay = (date: string) => formatOsloDate(osloDateTimeToEpoch(date, "12:00"), "dd.MM");
 const minutesTitle = (date: string) => `Styremøte ${shortDay(date)}`;

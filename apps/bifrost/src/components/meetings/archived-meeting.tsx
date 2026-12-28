@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { formatSemesterDay } from "@workspace/shared/time";
+import { formatLongDay } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useQuery } from "convex/react";
@@ -16,7 +16,7 @@ function Details({ meeting }: Readonly<{ meeting: ArchivedMeeting }>) {
 		<>
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<h2 className="text-2xl font-semibold tracking-tight">
-					{capitalize(formatSemesterDay(date, "longNoYear"))} {date.slice(0, 4)}
+					{capitalize(formatLongDay(date))} {date.slice(0, 4)}
 				</h2>
 				<DocButton docUrl={docUrl} />
 			</div>

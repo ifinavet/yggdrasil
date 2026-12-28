@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { formatSemesterDay } from "@workspace/shared/time";
+import { formatLongDay } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import {
 	Dialog,
@@ -42,7 +42,7 @@ export function NewMeetingButton() {
 							submitLabel="Opprett møtet"
 							onSubmit={async (plan) => {
 								await create(plan);
-								toast.success(`Møtet ${formatSemesterDay(plan.date, "longNoYear")} er opprettet.`);
+								toast.success(`Møtet ${formatLongDay(plan.date)} er opprettet.`);
 								setOpen(false);
 							}}
 						/>

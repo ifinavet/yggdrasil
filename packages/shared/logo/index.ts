@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { orList } from "../utils/list";
 
 export const LOGO_FORMAT_LABELS = {
 	"image/png": "PNG",
@@ -19,17 +20,15 @@ export const LOGO_SOURCE_MAX_BYTES = 20_000_000;
 export const LOGO_MAX_EDGE_PX = 1024;
 
 const BYTES_PER_MB = 1_000_000;
-const formatList = new Intl.ListFormat("nb", { type: "disjunction" }).format(
-	Object.values(LOGO_FORMAT_LABELS),
-);
+const formatNames = orList(Object.values(LOGO_FORMAT_LABELS));
 
 export const LOGO_MESSAGES = {
-	wrongType: `Logoen må være ${formatList}.`,
+	wrongType: `Logoen må være ${formatNames}.`,
 	tooLarge: `Logoen kan være høyst ${LOGO_MAX_BYTES / BYTES_PER_MB} MB.`,
 	sourceTooLarge: `Filen kan være høyst ${LOGO_SOURCE_MAX_BYTES / BYTES_PER_MB} MB.`,
 	notCompressible: "Vi klarte ikke å gjøre logoen liten nok. Prøv en enklere fil.",
 	uploadFailed: "Opplastingen feilet. Prøv igjen.",
-	hint: `${formatList}, høyst ${LOGO_SOURCE_MAX_BYTES / BYTES_PER_MB} MB.`,
+	hint: `${formatNames}, høyst ${LOGO_SOURCE_MAX_BYTES / BYTES_PER_MB} MB.`,
 } as const;
 
 function logoFileSchema(maxBytes: number, tooLarge: string) {

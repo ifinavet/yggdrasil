@@ -1,6 +1,6 @@
 "use client";
 
-import { formatSemesterDay } from "@workspace/shared/time";
+import { formatLongDay } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
@@ -11,8 +11,7 @@ import { isEditable, RoomField, SecretaryField, TimeField } from "./inline-field
 import type { BoardMember, Meeting } from "./meeting-overview";
 import { MovePanel } from "./move-panel";
 
-const longDay = (date: string) => formatSemesterDay(date, "longNoYear");
-const dayAndMonth = (date: string) => longDay(date).split(" ").slice(1).join(" ");
+const dayAndMonth = (date: string) => formatLongDay(date).split(" ").slice(1).join(" ");
 
 function Alert({ className, children }: Readonly<{ className: string; children: string }>) {
 	return (
@@ -55,7 +54,7 @@ export function MoveButton({
 			size="sm"
 			className="relative"
 			aria-expanded={open}
-			aria-label={`Flytt møtet ${longDay(meeting.date)}`}
+			aria-label={`Flytt møtet ${formatLongDay(meeting.date)}`}
 			onClick={onToggle}
 		>
 			Flytt
@@ -86,7 +85,9 @@ export function NextMeeting({ meeting, board }: MeetingProps) {
 			<div className="overflow-hidden rounded-lg border bg-card">
 				<div className="flex flex-wrap items-center justify-between gap-4 p-4">
 					<div className="grid gap-1 text-sm">
-						<p className="text-2xl font-semibold tracking-tight">{capitalize(longDay(date))}</p>
+						<p className="text-2xl font-semibold tracking-tight">
+							{capitalize(formatLongDay(date))}
+						</p>
 						<div className="flex flex-wrap items-center gap-x-4">
 							<TimeField meeting={meeting} />
 							<RoomField meeting={meeting} />
@@ -128,7 +129,7 @@ function MeetingItem({ meeting, board }: MeetingProps) {
 				>
 					<p className={cn("font-medium tabular-nums", cancelled && "line-through")}>
 						<Link href={`/meetings/${_id}`} className="outline-none after:absolute after:inset-0">
-							{capitalize(longDay(date))}
+							{capitalize(formatLongDay(date))}
 						</Link>
 					</p>
 					<div className="flex flex-wrap items-center gap-x-4 text-muted-foreground tabular-nums lg:contents">

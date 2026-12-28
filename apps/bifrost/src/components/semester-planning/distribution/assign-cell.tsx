@@ -4,7 +4,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
 import { productOfRow } from "@workspace/shared/products";
 import { STATUS_LABELS } from "@workspace/shared/semester/labels";
-import { formatSemesterDay } from "@workspace/shared/time";
+import { formatLongDay, formatSemesterDay } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
@@ -16,7 +16,7 @@ import { toast } from "sonner";
 import { useEventProducts } from "@/components/products/product-name";
 import { useAssignDate } from "../application/assign-date-dialog";
 import { clearConsequence, moveConsequence } from "../application/model";
-import { dayOfMonth, longDay, shortDay, studentRange } from "../format";
+import { dayOfMonth, shortDay, studentRange } from "../format";
 import { STATUS_CHIP_CLASSES } from "../status";
 import type { CellKind } from "./cell-kind";
 import { CELL_KIND_CLASSES, CHIP_BASE, DROP_TARGET } from "./cell-styles";
@@ -98,7 +98,7 @@ export function AssignCell({
 
 	const isOwn = kind === "got";
 	const fullDay = formatSemesterDay(date, "long");
-	const day = longDay(date);
+	const day = formatLongDay(date);
 	const ticked = application.availableDates.includes(date);
 	const consequence = moveConsequence(application);
 

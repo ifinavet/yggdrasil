@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { formatSemesterDay } from "@workspace/shared/time";
+import { formatLongDay } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Skeleton } from "@workspace/ui/components/skeleton";
@@ -44,9 +44,7 @@ function Details({ meeting, chair, board }: Readonly<MeetingDetails>) {
 	return (
 		<>
 			<div className="flex flex-wrap items-center justify-between gap-2">
-				<h2 className="text-2xl font-semibold tracking-tight">
-					{capitalize(formatSemesterDay(date, "longNoYear"))}
-				</h2>
+				<h2 className="text-2xl font-semibold tracking-tight">{capitalize(formatLongDay(date))}</h2>
 				<div className="flex gap-2">
 					<MoveButton meeting={meeting} open={moving} onToggle={toggle} />
 					{docUrl && <DocButton docUrl={docUrl} />}
