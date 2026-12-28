@@ -30,16 +30,14 @@ const person = v.union(v.object({ userId: v.id("users") }), v.object({ name: v.s
 
 export type Person = Infer<typeof person>;
 
-export const archiveFields = {
-	date: v.string(),
-	docId: v.string(),
-	secretaries: v.optional(v.array(person)),
-	chairs: v.optional(v.array(person)),
-	name: v.optional(v.string()),
-};
-
 export const boardMeetingsSchema = {
-	boardMeetingArchive: defineTable(archiveFields).index("by_date", ["date"]),
+	boardMeetingArchive: defineTable({
+		date: v.string(),
+		docId: v.string(),
+		secretaries: v.optional(v.array(person)),
+		chairs: v.optional(v.array(person)),
+		name: v.optional(v.string()),
+	}).index("by_date", ["date"]),
 
 	boardMeetingSettings: defineTable({
 		...settingsFields,
