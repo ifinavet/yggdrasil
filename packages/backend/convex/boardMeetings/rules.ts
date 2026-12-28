@@ -7,7 +7,7 @@ export type Settings = Doc<"boardMeetingSettings">;
 export type Plan = Pick<Meeting, "date" | "time" | "room" | "cancelled" | "secretary">;
 export type NoticeKind = "invitation" | "change" | "cancellation";
 
-export function planOf({ date, time, room, cancelled, secretary }: Plan): Plan {
+export function toPlan({ date, time, room, cancelled, secretary }: Plan): Plan {
 	return { date, time, room, ...(cancelled && { cancelled }), ...(secretary && { secretary }) };
 }
 
@@ -21,7 +21,7 @@ export function isSamePlan(a: Plan, b: Plan) {
 	);
 }
 
-export function startOf({ date, time }: Plan) {
+export function startEpoch({ date, time }: Plan) {
 	return osloDateTimeToEpoch(date, time);
 }
 
@@ -38,11 +38,11 @@ export function pendingNotice(
 	if ((meeting.announceAfter ?? 0) > now) return null;
 	const { announced } = meeting;
 	if (announced) {
-		if (Math.max(startOf(announced), startOf(meeting)) <= now) return null;
+		if (Math.max(startEpoch(announced), startEpoch(meeting)) <= now) return null;
 		if (isSamePlan(announced, meeting)) return null;
 		return meeting.cancelled ? "cancellation" : "change";
 	}
-	if (meeting.cancelled || collision || startOf(meeting) <= now) return null;
+	if (meeting.cancelled || collision || startEpoch(meeting) <= now) return null;
 	const dueAt = osloDateTimeToEpoch(noticeDate(meeting, settings), NOTICE_TIME);
 	return dueAt <= now ? "invitation" : null;
 }

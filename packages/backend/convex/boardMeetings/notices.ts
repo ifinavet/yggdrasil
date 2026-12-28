@@ -21,7 +21,7 @@ import {
 	upcomingMeetings,
 } from "./helper";
 import { noticeText } from "./messages";
-import { type Meeting, pendingNotice, planOf } from "./rules";
+import { type Meeting, pendingNotice, toPlan } from "./rules";
 import { planValidator } from "./schema";
 import { chairName, secretaryNames } from "./secretaries";
 
@@ -84,13 +84,13 @@ export const claim = internalMutation({
 	handler: async (ctx, { meetingId }): Promise<NoticeJob | null> => {
 		const now = Date.now();
 		const [meeting, series] = await Promise.all([ctx.db.get(meetingId), loadSeries(ctx, now)]);
-		const { settings, collision, board, secretaryOf } = series;
+		const { settings, collision, board, findSecretary } = series;
 		if (!meeting || !settings || (meeting.leaseUntil ?? 0) > now) return null;
 		const kind = pendingNotice(meeting, settings, collision(meeting.date), now);
 		if (!kind) return null;
 		await ctx.db.patch(meetingId, { leaseUntil: now + LEASE_MS });
 		const { announced } = meeting;
-		const secretary = secretaryOf(meeting);
+		const secretary = findSecretary(meeting);
 		const names = await secretaryNames(
 			ctx,
 			board,
@@ -99,7 +99,7 @@ export const claim = internalMutation({
 		return {
 			meetingId,
 			kind,
-			plan: planOf({ ...meeting, secretary }),
+			plan: toPlan({ ...meeting, secretary }),
 			announced,
 			docId: meeting.docId,
 			channelId: meeting.channelId ?? settings.channel.id,

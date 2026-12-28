@@ -66,13 +66,13 @@ export function assignSecretaries(
 	const lastTurn = new Map<Id<"users">, number>();
 	const assigned = new Map<Id<"boardMeetings">, Id<"users">>();
 	const pool = board.filter(({ included }) => included).map(({ userId }) => userId);
-	const turnOf = (userId: Id<"users">) => lastTurn.get(userId) ?? -1;
+	const previousTurn = (userId: Id<"users">) => lastTurn.get(userId) ?? -1;
 
 	for (const [turn, meeting] of meetings.entries()) {
 		if (meeting.cancelled) continue;
 		const secretary =
 			meeting.secretary ??
-			(skips(meeting) ? undefined : [...pool].sort((a, b) => turnOf(a) - turnOf(b))[0]);
+			(skips(meeting) ? undefined : [...pool].sort((a, b) => previousTurn(a) - previousTurn(b))[0]);
 		if (!secretary) continue;
 		lastTurn.set(secretary, turn);
 		assigned.set(meeting._id, secretary);

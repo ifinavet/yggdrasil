@@ -58,8 +58,8 @@ export async function loadSeries(ctx: QueryCtx, now: number) {
 		board,
 		({ date }) => date < today || collision(date) !== undefined,
 	);
-	const secretaryOf = ({ _id, secretary }: Meeting) => assigned.get(_id) ?? secretary;
-	return { today, settings, upcoming, past, collision, board, secretaryOf };
+	const findSecretary = ({ _id, secretary }: Meeting) => assigned.get(_id) ?? secretary;
+	return { today, settings, upcoming, past, collision, board, findSecretary };
 }
 
 export type Series = Awaited<ReturnType<typeof loadSeries>>;
