@@ -230,6 +230,20 @@ describe("board meeting invitations", () => {
 		});
 	});
 
+	it("names the latest archived meeting before the first one in Bifrost", async () => {
+		const { board, run, replacements } = await setupNotices("2027-01-05T10:00:00Z");
+		await board.mutation(api.boardMeetings.archive.add, {
+			meetings: [
+				{ date: "2026-11-10", docId: "document-00000000000000000001" },
+				{ date: "2026-11-24", docId: "document-00000000000000000002" },
+			],
+		});
+		await run();
+		expect(replacements().map(({ replaceAllText }) => replaceAllText?.replaceText)).toContain(
+			"Styremøte 24.11",
+		);
+	});
+
 	it("does not send for a cancelled meeting or a day in Easter week", async () => {
 		const { board, run, slack, upcoming } = await setupNotices("2027-01-04T10:00:00Z");
 		const [first] = await upcoming();

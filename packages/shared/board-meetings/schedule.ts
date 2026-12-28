@@ -1,12 +1,20 @@
 import { getISODay, parseISO } from "date-fns";
-import { formatSemesterDay } from "../time";
+import { formatSemesterDay, type SemesterRef } from "../time";
 import { addIsoDays } from "./holidays";
 
+const AUTUMN_START = "07-01";
 const DAYS_PER_WEEK = 7;
 const FRIDAY = 5;
 const MIN_DAYS_BETWEEN = 3;
 const SUGGESTED_OFFSETS = [-7, 7, 1, 2, -1, 8, -6, 14];
 const MAX_SUGGESTIONS = 3;
+
+export function meetingSemester(date: string): SemesterRef {
+	return {
+		year: Number(date.slice(0, 4)),
+		term: date.slice(5) < AUTUMN_START ? "spring" : "autumn",
+	};
+}
 
 export function meetingDates({
 	firstDate,

@@ -9,12 +9,13 @@ import { Settings } from "lucide-react";
 import Link from "next/link";
 import { MeetingList, NextMeeting } from "./meeting-list";
 import { NewMeetingButton } from "./new-meeting-button";
+import { PastMeetings } from "./past-meetings";
 
 type Meetings = FunctionReturnType<typeof api.boardMeetings.meetings.list>;
 export type Meeting = Meetings["upcoming"][number];
 export type BoardMember = Meetings["board"][number];
 
-function MeetingLists({ configured, upcoming, past, board }: Readonly<Meetings>) {
+function UpcomingMeetings({ configured, upcoming, board }: Readonly<Meetings>) {
 	const next = upcoming.find(({ status }) => status !== "cancelled" && status !== "collides");
 
 	if (!configured) {
@@ -35,13 +36,13 @@ function MeetingLists({ configured, upcoming, past, board }: Readonly<Meetings>)
 				board={board}
 				meetings={upcoming.filter((meeting) => meeting !== next)}
 			/>
-			{past.length > 0 && <MeetingList title="Tidligere møter" board={board} meetings={past} />}
 		</>
 	);
 }
 
 export function MeetingOverview() {
 	const meetings = useQuery(api.boardMeetings.meetings.list, {});
+	const archive = useQuery(api.boardMeetings.archive.list, {});
 
 	return (
 		<div className="grid gap-6">
@@ -58,7 +59,14 @@ export function MeetingOverview() {
 					</div>
 				)}
 			</div>
-			{meetings ? <MeetingLists {...meetings} /> : <Skeleton className="h-96 w-full" />}
+			{meetings && archive ? (
+				<>
+					<UpcomingMeetings {...meetings} />
+					<PastMeetings past={meetings.past} archive={archive} />
+				</>
+			) : (
+				<Skeleton className="h-96 w-full" />
+			)}
 		</div>
 	);
 }

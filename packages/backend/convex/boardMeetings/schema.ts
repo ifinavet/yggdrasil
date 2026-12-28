@@ -26,7 +26,17 @@ export const planFields = {
 
 export const planValidator = v.object(planFields);
 
+export const archiveFields = {
+	date: v.string(),
+	docId: v.string(),
+	secretary: v.optional(v.string()),
+	chair: v.optional(v.string()),
+	name: v.optional(v.string()),
+};
+
 export const boardMeetingsSchema = {
+	boardMeetingArchive: defineTable(archiveFields).index("by_date", ["date"]),
+
 	boardMeetingSettings: defineTable({
 		...settingsFields,
 		secretaryOverrides: v.optional(v.array(secretaryOverride)),

@@ -6,7 +6,7 @@ import type { Meeting } from "./rules";
 import { assignSecretaries, boardMembers } from "./secretaries";
 
 const MAX_UPCOMING = 120;
-const MAX_PAST = 30;
+const MAX_PAST = 500;
 
 export type Collision = (date: string) => string | undefined;
 
