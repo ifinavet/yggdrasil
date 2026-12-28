@@ -33,7 +33,7 @@ export default async function StudentsPage() {
 			<TwoColumns
 				main={
 					<div className="grid gap-6">
-						<ContainerCard className="bg-primary text-primary-foreground dark:bg-primary">
+						<ContainerCard className="bg-primary text-primary-foreground">
 							<h2 className="scroll-m-20 pb-2 text-3xl font-semibold tracking-tight first:mt-0">
 								Hei IFI-Student! 👋
 							</h2>
@@ -73,8 +73,8 @@ export default async function StudentsPage() {
 							imageUrl={coordinator?.image}
 							initials="KO"
 						/>
-						<ContainerCard className="bg-primary-light">
-							<h3 className="scroll-m-20 text-center text-4xl font-semibold tracking-tight text-primary dark:text-primary-foreground">
+						<ContainerCard className="bg-primary-light dark:bg-muted">
+							<h3 className="scroll-m-20 text-center text-4xl font-semibold tracking-tight text-primary">
 								Ny student?
 							</h3>
 							<p className="leading-7 not-first:mt-6">

@@ -55,7 +55,7 @@ async function CompaniesContent({ applyCard }: Readonly<{ applyCard: ReactNode }
 				<Title>For bedrifter</Title>
 				<div className="grid grid-cols-1 gap-6 md:grid-cols-5">
 					<div className="grid gap-6 md:col-span-3">
-						<ContainerCard className="bg-primary dark:bg-primary">
+						<ContainerCard className="bg-primary">
 							<h2 className="scroll-m-10 pb-2 text-3xl font-semibold tracking-tight hyphens-auto text-primary-foreground first:mt-0">
 								Navets formål
 							</h2>
@@ -104,7 +104,7 @@ async function CompaniesContent({ applyCard }: Readonly<{ applyCard: ReactNode }
 							imageUrl={companyContact?.image}
 							initials="BK"
 						/>
-						<ContainerCard className="h-fit bg-primary-light">
+						<ContainerCard className="h-fit bg-primary-light dark:bg-muted">
 							<h2 className="scroll-m-10 pb-2 text-3xl font-semibold tracking-tight first:mt-0">
 								Stillingsannonser
 							</h2>
@@ -138,7 +138,7 @@ async function CompaniesContent({ applyCard }: Readonly<{ applyCard: ReactNode }
 							<Button
 								variant="default"
 								size="lg"
-								className="bg-primary py-6 text-base text-primary-foreground dark:bg-primary-light dark:text-primary"
+								className="bg-primary py-6 text-base text-primary-foreground dark:bg-primary-light dark:text-(--primary)"
 								asChild
 							>
 								<JobListingOrderLink>Skjema for stillingsannonser</JobListingOrderLink>

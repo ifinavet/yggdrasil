@@ -157,7 +157,7 @@ export function ApplicationForm({
 				{renderSemesterPicker?.(saveDraftNow) ?? (
 					<p className="m-0 text-[13.5px] font-semibold text-muted-foreground">{semesterLabel}</p>
 				)}
-				<h1 className="m-0 mt-0.5 text-[21px] leading-[1.22] font-bold tracking-[-0.015em] text-primary dark:text-primary-foreground">
+				<h1 className="m-0 mt-0.5 text-[21px] leading-[1.22] font-bold tracking-[-0.015em] text-primary">
 					{COPY.title}
 				</h1>
 				<Deadline date={semester.applicationDeadline} late={late} />
@@ -245,16 +245,11 @@ function Deadline({ date, late }: Readonly<{ date: string; late: boolean }>) {
 					"border-[color-mix(in_oklab,var(--warning)_45%,var(--border))] bg-[color-mix(in_oklab,var(--warning)_10%,var(--card))]",
 			)}
 		>
-			<CalendarClock
-				aria-hidden
-				className="mt-0.5 size-[18px] flex-none text-primary dark:text-primary-foreground"
-			/>
+			<CalendarClock aria-hidden className="mt-0.5 size-[18px] flex-none text-primary" />
 			<div className="min-w-0">
 				<p className="m-0 text-[15px] leading-[1.35] tabular-nums">
 					{late ? COPY.deadlinePassed : COPY.deadline}{" "}
-					<b className="font-bold text-primary dark:text-primary-foreground">
-						{formatDay(date, "dayMonthYear")}
-					</b>
+					<b className="font-bold text-primary">{formatDay(date, "dayMonthYear")}</b>
 				</p>
 				{late && <p className="m-0 mt-1 text-[13.5px] leading-[1.45]">{COPY.lateNotice}</p>}
 			</div>

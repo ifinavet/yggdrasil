@@ -118,8 +118,8 @@ async function Event({ params }: Props) {
 					<div>
 						<div className="relative aspect-square w-full">
 							<div className="absolute top-0 left-0 h-1/2 w-full bg-transparent"></div>
-							<div className="absolute bottom-0 left-0 h-1/2 w-full rounded-t-xl bg-zinc-100 dark:bg-zinc-800"></div>
-							<div className="absolute inset-12 grid place-content-center rounded-full border-2 border-neutral-300 bg-white dark:bg-white/90">
+							<div className="absolute bottom-0 left-0 h-1/2 w-full rounded-t-xl bg-muted"></div>
+							<div className="border-logo-border bg-logo absolute inset-12 grid place-content-center rounded-full border-2">
 								{event.hostingCompanyLogoUrl && (
 									<Image
 										src={event.hostingCompanyLogoUrl}
@@ -132,7 +132,7 @@ async function Event({ params }: Props) {
 								)}
 							</div>
 						</div>
-						<div className="rounded-b-xl bg-zinc-100 px-8 pb-8 dark:bg-zinc-800">
+						<div className="rounded-b-xl bg-muted px-8 pb-8">
 							<SafeHtml
 								html={event.hostingCompanyDescription}
 								className="prose-lg dark:prose-invert"
@@ -158,7 +158,7 @@ async function Event({ params }: Props) {
 								) : (
 									<div
 										key={organizer.id}
-										className="flex flex-wrap items-center gap-4 rounded-xl bg-zinc-100 px-6 py-4 dark:bg-zinc-800"
+										className="flex flex-wrap items-center gap-4 rounded-xl bg-muted px-6 py-4"
 									>
 										<Image
 											src={organizer.imageUrl}
@@ -175,7 +175,7 @@ async function Event({ params }: Props) {
 											</div>
 											<Button
 												asChild
-												className="text-primary-foreground dark:bg-primary-light dark:text-primary"
+												className="text-primary-foreground dark:bg-primary-light dark:text-(--primary)"
 											>
 												<a href={`mailto:${organizer.email}`} rel="noopener" target="_blank">
 													Ta kontakt
@@ -190,7 +190,7 @@ async function Event({ params }: Props) {
 						<Button
 							variant={"outline"}
 							type="button"
-							className="h-18 rounded-xl border-primary text-lg font-semibold text-primary dark:text-primary-foreground"
+							className="h-18 rounded-xl border-primary text-lg font-semibold text-primary"
 							asChild
 						>
 							<a

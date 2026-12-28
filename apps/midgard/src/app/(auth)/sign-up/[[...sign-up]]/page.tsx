@@ -408,10 +408,7 @@ function ClerkSignUpPage() {
 
 				<small className="block text-sm leading-none font-medium">
 					Når du registrerer en bruker på ifinavet.no så godtar du IFI-Navets{" "}
-					<a
-						href="/info/personvernerklaering"
-						className="text-primary underline dark:text-primary-foreground"
-					>
+					<a href="/info/personvernerklaering" className="text-primary underline">
 						personvernerklæring.
 					</a>
 				</small>

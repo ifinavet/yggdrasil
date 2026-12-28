@@ -43,7 +43,7 @@ export function EventMetadata({
 
 	return (
 		<div>
-			<div className="grid h-80 grid-cols-2 grid-rows-3 items-center justify-start gap-4 rounded-xl bg-primary px-10 py-6 hyphens-auto text-primary-foreground md:px-16 md:py-8 dark:text-primary-foreground">
+			<div className="grid h-80 grid-cols-2 grid-rows-3 items-center justify-start gap-4 rounded-xl bg-primary px-10 py-6 hyphens-auto text-primary-foreground md:px-16 md:py-8">
 				<p className="flex items-center gap-2 font-semibold text-pretty md:text-lg">
 					<CalendarDays className="size-6 min-w-6 md:size-8" />{" "}
 					<span suppressHydrationWarning>
@@ -105,7 +105,7 @@ export function EventActionButton({
 		return (
 			<Button
 				type="button"
-				className="min-h-fit w-4/5 rounded-xl bg-orange-500 py-4 text-center text-lg text-balance whitespace-normal text-primary-foreground hover:cursor-pointer hover:bg-orange-600 sm:w-3/5 sm:py-6 dark:bg-orange-400"
+				className="bg-external hover:bg-external min-h-fit w-4/5 rounded-xl py-4 text-center text-lg text-balance whitespace-normal text-primary-foreground hover:cursor-pointer hover:brightness-90 sm:w-3/5 sm:py-6"
 				asChild
 			>
 				<a href={event.externalUrl} target="_blank" rel="noopener noreferrer">
@@ -125,7 +125,7 @@ export function EventActionButton({
 			<Button
 				type="button"
 				disabled
-				className="min-h-fit w-3/4 rounded-xl bg-zinc-500 text-lg text-balance whitespace-normal text-primary-foreground disabled:opacity-100 sm:py-6 md:py-8 dark:bg-zinc-700"
+				className="bg-idle min-h-fit w-3/4 rounded-xl text-lg text-balance whitespace-normal text-primary-foreground disabled:opacity-100 sm:py-6 md:py-8"
 			>
 				{closedLabel}
 			</Button>
@@ -136,7 +136,7 @@ export function EventActionButton({
 		return (
 			<Button
 				type="button"
-				className="min-h-fit w-3/4 rounded-xl bg-zinc-500 text-lg text-balance whitespace-normal text-primary-foreground hover:cursor-pointer hover:bg-zinc-500 sm:py-6 md:py-8 dark:bg-zinc-700"
+				className="bg-idle hover:bg-idle min-h-fit w-3/4 rounded-xl text-lg text-balance whitespace-normal text-primary-foreground hover:cursor-pointer sm:py-6 md:py-8"
 			>
 				Påmelding åpner {formatOsloDate(event.registrationOpens, DATE_PATTERNS.weekdayDateTime)}
 			</Button>

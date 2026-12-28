@@ -47,6 +47,7 @@
 	--info-surface: var(--primary-light);
 	--info-surface-foreground: var(--primary-text);
 	--series-external: oklch(0.68 0.09 264);
+	--raised: white;
 	--series-jobs: oklch(0.6 0.118 184.704);
 	--sidebar: oklch(0.985 0 0);
 	--sidebar-foreground: oklch(0.141 0.005 285.823);
@@ -108,6 +109,7 @@
 	--info-surface: var(--accent);
 	--info-surface-foreground: var(--accent-foreground);
 	--series-external: oklch(0.62 0.1 264);
+	--raised: var(--color-zinc-800);
 	--series-jobs: oklch(0.65 0.118 184.704);
 	--sidebar: oklch(0.21 0.006 285.885);
 	--sidebar-foreground: oklch(0.985 0 0);
@@ -172,6 +174,11 @@
 	--color-danger-surface-foreground: var(--danger-surface-foreground);
 	--color-info-surface: var(--info-surface);
 	--color-info-surface-foreground: var(--info-surface-foreground);
+	--color-raised: var(--raised);
+	--color-listing-summer: var(--color-orange-400);
+	--color-listing-full-time: var(--color-indigo-400);
+	--color-listing-part-time: var(--color-emerald-400);
+	--color-listing-internship: var(--color-fuchsia-400);
 	--color-series-external: var(--series-external);
 	--color-series-jobs: var(--series-jobs);
 	--radius-sm: calc(var(--radius) - 4px);

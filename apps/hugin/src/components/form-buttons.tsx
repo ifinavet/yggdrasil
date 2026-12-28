@@ -13,7 +13,7 @@ export const primaryButtonClass = cn(
 export const secondaryButtonClass = cn(
 	BUTTON,
 	FOCUS_RING,
-	"w-full border border-input bg-card text-primary dark:text-primary-foreground",
+	"w-full border border-input bg-card text-primary",
 );
 
 export const declineButtonClass = cn(

@@ -25,7 +25,7 @@ export default function ReminderInfo({
 	return (
 		<Note
 			icon={<Info aria-hidden className="mt-1 size-5 shrink-0" />}
-			className={cn("rounded-xl p-6 text-base dark:bg-blue-950/60 dark:text-blue-50", className)}
+			className={cn("rounded-xl p-6 text-base", className)}
 		>
 			<div className="flex flex-col gap-2">
 				<p className="text-lg font-semibold">Viktig info</p>

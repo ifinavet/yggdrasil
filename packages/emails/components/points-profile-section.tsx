@@ -4,7 +4,7 @@ import { Section, Text } from "react-email";
 export function PointsProfileSection() {
 	return (
 		<Section>
-			<Text className="text-gray-800">
+			<Text className="text-foreground">
 				Du kan se dine prikkene på{" "}
 				<a
 					href={`${MIDGARD_URL}/profile`}

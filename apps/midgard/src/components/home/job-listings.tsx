@@ -29,9 +29,7 @@ export default async function JobListings() {
 				/>
 				<div className="relative z-10">
 					<ResponsiveCenterContainer className="space-y-6">
-						<h1 className="text-4xl font-bold text-primary dark:text-primary-foreground">
-							Stillingsannonser
-						</h1>
+						<h1 className="text-4xl font-bold text-primary">Stillingsannonser</h1>
 						<JobListingsCarousel className="mx-12">
 							<CarouselContent>
 								{jobListings.map((listing) => (
@@ -60,7 +58,7 @@ export default async function JobListings() {
 						<div className="flex justify-center">
 							<Button
 								asChild
-								className="mx-8 bg-emerald-600 py-6 font-semibold text-primary-foreground hover:bg-emerald-700 md:w-1/3"
+								className="bg-go hover:bg-go-strong mx-8 py-6 font-semibold text-primary-foreground md:w-1/3"
 							>
 								<Link href={"/job-listings"}>Se alle stillingsannonser</Link>
 							</Button>

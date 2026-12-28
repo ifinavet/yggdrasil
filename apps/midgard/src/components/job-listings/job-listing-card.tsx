@@ -22,26 +22,26 @@ export default function JobListingCard({
 	return (
 		<div
 			key={listingId}
-			className="flex h-[450px] w-full max-w-80 flex-col overflow-clip rounded-lg bg-white shadow-md dark:bg-zinc-800"
+			className="flex h-[450px] w-full max-w-80 flex-col overflow-clip rounded-lg bg-raised shadow-md"
 		>
 			<div
-				className={`py-4 text-center ${LISTING_COLORS[type] ?? "bg-gray-400"} text-lg font-semibold text-primary dark:text-primary-foreground`}
+				className={`py-4 text-center ${LISTING_COLORS[type] ?? "bg-idle-surface"} text-lg font-semibold text-primary`}
 			>
 				{type}
 			</div>
-			<div className="relative h-32 min-h-32 px-10 pt-4 dark:bg-zinc-100/95">
+			<div className="dark:bg-logo relative h-32 min-h-32 px-10 pt-4">
 				<Image src={image} alt={companyName} fill className="object-contain px-4 py-2" />
 			</div>
 			<div className="flex flex-1 flex-col justify-between gap-6 px-8 pb-6">
 				<div className="pt-4">
-					<h4 className="line-clamp-2 scroll-m-20 text-xl font-semibold tracking-tight text-primary dark:text-primary-foreground">
+					<h4 className="line-clamp-2 scroll-m-20 text-xl font-semibold tracking-tight text-primary">
 						{title}
 					</h4>
 					<p className="mt-2 line-clamp-3">{teaser}</p>
 				</div>
 				<Button
 					asChild
-					className="mt-4 text-primary-foreground dark:bg-primary-light dark:text-primary"
+					className="mt-4 text-primary-foreground dark:bg-primary-light dark:text-(--primary)"
 				>
 					<Link href={`/job-listings/${listingId}`}>Les mer</Link>
 				</Button>

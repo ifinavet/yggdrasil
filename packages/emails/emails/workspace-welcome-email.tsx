@@ -28,16 +28,16 @@ export default function WorkspaceWelcomeEmail({
 			<Heading as="h2" className="text-xl text-primary">
 				1. Logg inn på Google
 			</Heading>
-			<Section className="rounded-md bg-gray-100 px-4 py-2">
-				<Text className="m-0 text-sm text-gray-600">E-post</Text>
+			<Section className="rounded-md bg-muted px-4 py-2">
+				<Text className="m-0 text-sm text-muted-foreground">E-post</Text>
 				<Text className="mt-0 text-lg font-bold">{workspaceEmail}</Text>
 				{temporaryPassword ? (
 					<>
-						<Text className="m-0 text-sm text-gray-600">Midlertidig passord</Text>
+						<Text className="m-0 text-sm text-muted-foreground">Midlertidig passord</Text>
 						<Text className="mt-0 font-mono text-lg font-bold">{temporaryPassword}</Text>
 					</>
 				) : (
-					<Text className="text-gray-700">
+					<Text className="text-muted-foreground">
 						Du har allerede en konto med denne adressen, så passordet ditt er det samme som før.
 					</Text>
 				)}
@@ -83,7 +83,7 @@ export default function WorkspaceWelcomeEmail({
 				Åpne Bifrost
 			</Button>
 
-			<Text className="py-4 text-sm text-gray-700">
+			<Text className="py-4 text-sm text-muted-foreground">
 				Har du spørsmål, kan du svare på denne e-posten.
 			</Text>
 		</TailwindEmailLayout>

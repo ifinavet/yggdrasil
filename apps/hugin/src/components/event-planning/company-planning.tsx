@@ -71,12 +71,12 @@ function Planning({ token }: Readonly<{ token: string }>) {
 				</div>
 				{!sent && <h1 className="text-3xl font-bold">Planlegg bedriftspresentasjon</h1>}
 				<div className="flex flex-wrap gap-3">
-					<div className="rounded-lg bg-blue-50 px-4 py-3 text-blue-950 dark:bg-blue-950 dark:text-blue-100">
+					<div className="rounded-lg bg-info-surface px-4 py-3 text-info-surface-foreground">
 						<p className="font-semibold">
 							<time dateTime={data.eventDate}>{formatDay(data.eventDate, "long")}</time>
 						</p>
 					</div>
-					<div className="rounded-lg bg-blue-50 px-4 py-3 text-blue-950 dark:bg-blue-950 dark:text-blue-100">
+					<div className="rounded-lg bg-info-surface px-4 py-3 text-info-surface-foreground">
 						<p className="font-semibold">
 							{EVENT_SEMESTER_LABELS[semester]} {year}
 						</p>

@@ -37,7 +37,7 @@ export function OrderReceipt({ token, receipt }: Readonly<{ token: string; recei
 			<div className="mb-5 grid size-16 animate-in place-items-center rounded-full bg-success text-white duration-500 zoom-in-50 fade-in motion-reduce:animate-none print:hidden">
 				<Check className="size-9" strokeWidth={3} />
 			</div>
-			<h1 className="m-0 mb-2 text-[20px] leading-[1.22] font-bold text-primary dark:text-primary-foreground">
+			<h1 className="m-0 mb-2 text-[20px] leading-[1.22] font-bold text-primary">
 				{receiptCopy.title}
 			</h1>
 			<p className="m-0 mb-6 text-[14.5px]">{receiptCopy.body}</p>

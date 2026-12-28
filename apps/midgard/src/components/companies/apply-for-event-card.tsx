@@ -15,7 +15,7 @@ import { ArrowRight } from "lucide-react";
 import { cacheLife } from "next/cache";
 import ContainerCard from "@/components/cards/container-card";
 
-const CARD = "gap-3 bg-primary-light dark:bg-zinc-800";
+const CARD = "gap-3 bg-primary-light dark:bg-muted";
 
 export default async function ApplyForEventCard() {
 	"use cache";
@@ -29,7 +29,7 @@ export default async function ApplyForEventCard() {
 	if (!semester) {
 		return (
 			<ContainerCard className={CARD}>
-				<h2 className="text-2xl font-semibold tracking-tight text-primary dark:text-primary-foreground">
+				<h2 className="text-2xl font-semibold tracking-tight text-primary">
 					Søknadene er stengt akkurat nå
 				</h2>
 				<p className="text-base">
@@ -37,7 +37,7 @@ export default async function ApplyForEventCard() {
 				</p>
 				<Button
 					size="lg"
-					className="w-full sm:w-fit dark:bg-primary-light dark:text-primary"
+					className="w-full sm:w-fit dark:bg-primary-light dark:text-(--primary)"
 					asChild
 				>
 					<a href={`${huginUrl()}/bestill-bedpres`}>
@@ -67,13 +67,13 @@ export function ApplyForEventCardContent({
 
 	return (
 		<ContainerCard className={cn(CARD, className)}>
-			<h2 className="text-2xl font-semibold tracking-tight text-primary dark:text-primary-foreground">
+			<h2 className="text-2xl font-semibold tracking-tight text-primary">
 				Søk om bedriftsarrangement{" "}
 				{semesterName(semester.term, semester.year, { inSentence: true })}
 			</h2>
 			<p className="text-base">
 				{deadlinePassed ? "Søknadsfristen var" : "Søknadsfrist"}
-				<b className="block text-xl font-semibold text-primary first-letter:uppercase dark:text-primary-foreground">
+				<b className="block text-xl font-semibold text-primary first-letter:uppercase">
 					{deadline}
 				</b>
 				{deadlinePassed && (
@@ -82,7 +82,11 @@ export function ApplyForEventCardContent({
 					</span>
 				)}
 			</p>
-			<Button size="lg" className="w-full sm:w-fit dark:bg-primary-light dark:text-primary" asChild>
+			<Button
+				size="lg"
+				className="w-full sm:w-fit dark:bg-primary-light dark:text-(--primary)"
+				asChild
+			>
 				<a href={href}>
 					Søk her <ArrowRight aria-hidden />
 				</a>

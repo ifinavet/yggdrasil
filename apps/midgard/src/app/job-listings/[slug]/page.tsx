@@ -64,7 +64,7 @@ export default async function JobListingPage({ params }: JobListingParams) {
 						<div className="-mt-8 mb-8 flex justify-center">
 							<Button
 								type="button"
-								className={`w-3/4 rounded-xl bg-emerald-600 py-8 text-center text-lg font-semibold text-primary-foreground hover:cursor-pointer hover:bg-emerald-700`}
+								className={`bg-go hover:bg-go-strong w-3/4 rounded-xl py-8 text-center text-lg font-semibold text-primary-foreground hover:cursor-pointer`}
 								asChild
 							>
 								<a href={listing.applicationUrl} target="_blank" rel="noopener noreferrer">
@@ -73,7 +73,7 @@ export default async function JobListingPage({ params }: JobListingParams) {
 							</Button>
 						</div>
 					</div>
-					<div className="flex flex-col gap-4 rounded-xl bg-zinc-100 px-10 py-8 md:px-12 dark:bg-zinc-800">
+					<div className="flex flex-col gap-4 rounded-xl bg-muted px-10 py-8 md:px-12">
 						<h1 className="scroll-m-20 pb-2 text-3xl font-bold tracking-normal text-balance">
 							{listing.teaser}
 						</h1>
@@ -84,8 +84,8 @@ export default async function JobListingPage({ params }: JobListingParams) {
 					<div>
 						<div className="relative aspect-square w-full">
 							<div className="absolute top-0 left-0 h-1/2 w-full bg-transparent"></div>
-							<div className="absolute bottom-0 left-0 h-1/2 w-full rounded-t-xl bg-zinc-100 dark:bg-zinc-800"></div>
-							<div className="absolute inset-12 grid place-content-center rounded-full border-2 border-neutral-300 bg-white dark:bg-zinc-100/95">
+							<div className="absolute bottom-0 left-0 h-1/2 w-full rounded-t-xl bg-muted"></div>
+							<div className="border-logo-border bg-logo absolute inset-12 grid place-content-center rounded-full border-2">
 								<Image
 									src={company.imageUrl}
 									alt={company.name}
@@ -96,36 +96,25 @@ export default async function JobListingPage({ params }: JobListingParams) {
 								/>
 							</div>
 						</div>
-						<div className="rounded-b-xl bg-zinc-100 px-8 pb-8 dark:bg-zinc-800">
+						<div className="rounded-b-xl bg-muted px-8 pb-8">
 							<SafeHtml html={company.description} className="prose-lg dark:prose-invert" />
 						</div>
 					</div>
 					<div className="grid grid-cols-1 gap-4">
 						{listing.contacts.map((contact) => (
-							<div
-								key={contact.id}
-								className="flex flex-wrap gap-4 rounded-xl bg-zinc-100 px-6 py-4 dark:bg-zinc-800"
-							>
+							<div key={contact.id} className="flex flex-wrap gap-4 rounded-xl bg-muted px-6 py-4">
 								<div className="flex flex-col justify-between">
 									<div>
 										<p className="text-lg font-semibold">Har du spørsmål?</p>
 										<p>Kontakt: {contact.name}</p>
 									</div>
 									{contact.email && (
-										<Button
-											variant="link"
-											className="justify-start px-0 dark:text-primary-foreground"
-											asChild
-										>
+										<Button variant="link" className="justify-start px-0" asChild>
 											<a href={`mailto:${contact.email}`}>Send epost til {contact.email}</a>
 										</Button>
 									)}
 									{contact.phone && (
-										<Button
-											variant="link"
-											className="justify-start px-0 dark:text-primary-foreground"
-											asChild
-										>
+										<Button variant="link" className="justify-start px-0" asChild>
 											<a href={`tel:${contact.phone}`}>Ring {contact.phone}</a>
 										</Button>
 									)}

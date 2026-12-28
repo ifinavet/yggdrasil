@@ -28,10 +28,7 @@ export default async function Points({ className }: Readonly<{ className?: strin
 	return (
 		<Box
 			tone="plain"
-			className={cn(
-				"grid gap-4 border-primary/20 px-8 py-10 shadow-sm dark:bg-zinc-800",
-				className,
-			)}
+			className={cn("grid gap-4 border-primary/20 px-8 py-10 shadow-sm dark:bg-muted", className)}
 		>
 			<div className="grid gap-6">
 				<div className="flex w-full justify-center gap-4">
@@ -40,12 +37,12 @@ export default async function Points({ className }: Readonly<{ className?: strin
 						return (
 							<div
 								key={`point-${idx}`}
-								className={`aspect-square h-full min-h-16 w-full max-w-16 rounded-full ${idx <= numberOfPoints ? "bg-primary dark:bg-primary-light" : "bg-zinc-300/50 dark:bg-zinc-700/50"}`}
+								className={`aspect-square h-full min-h-16 w-full max-w-16 rounded-full ${idx <= numberOfPoints ? "bg-primary dark:bg-primary-light" : "bg-border"}`}
 							/>
 						);
 					})}
 				</div>
-				<p className="text-sm tracking-normal text-zinc-600 dark:text-muted-foreground">
+				<p className="text-sm tracking-normal text-muted-foreground">
 					{getPointsText(numberOfPoints)}
 				</p>
 				{points && points.length > 0 && (
@@ -58,7 +55,7 @@ export default async function Points({ className }: Readonly<{ className?: strin
 								className="grid gap-1 border-primary/20 px-4 py-3 text-sm"
 							>
 								<span>{point.reason}</span>
-								<span className="text-zinc-600 dark:text-muted-foreground">
+								<span className="text-muted-foreground">
 									{`Forsvinner ${formatOsloDate(point.expiresAt, DATE_PATTERNS.shortDateWithYear)}`}
 								</span>
 							</Box>
@@ -66,18 +63,16 @@ export default async function Points({ className }: Readonly<{ className?: strin
 					</ul>
 				)}
 			</div>
-			<p className="text-lg font-semibold tracking-tight text-balance text-primary dark:text-primary-foreground">
+			<p className="text-lg font-semibold tracking-tight text-balance text-primary">
 				Ved tre prikker får du ikke mulighet til å melde deg på bedriftspresentasjoner, hver prikk
 				varer 6 måneder.
 			</p>
-			<p className="text-lg font-semibold tracking-tight text-balance text-primary dark:text-primary-foreground">
+			<p className="text-lg font-semibold tracking-tight text-balance text-primary">
 				Navet har innført et prikksystem, der sen eller manglende avmelding kan hindre andre
 				studenter i å delta på bedriftspresentasjoner.
 			</p>
 			<div className="grid gap-4">
-				<p className="font-semibold text-pretty text-primary dark:text-primary-foreground">
-					Slik fungerer systemet:
-				</p>
+				<p className="font-semibold text-pretty text-primary">Slik fungerer systemet:</p>
 				<p>Avmeldingsfrist er 24 timer før arrangementet starter.</p>
 
 				<div>
@@ -100,7 +95,7 @@ export default async function Points({ className }: Readonly<{ className?: strin
 					</ul>
 				</div>
 			</div>
-			<p className="text-lg font-semibold tracking-tight text-balance text-primary dark:text-primary-foreground">
+			<p className="text-lg font-semibold tracking-tight text-balance text-primary">
 				Du er selv ansvarlig for å forsikre deg om at oppmøtet ditt blir registrert på
 				arrangementene til Navet.
 			</p>
@@ -109,7 +104,7 @@ export default async function Points({ className }: Readonly<{ className?: strin
 				Ved spørsmål kan du sende en epost til:{" "}
 				<a
 					href={`mailto:${EVENT_CONTACT_EMAIL}`}
-					className="cursor-pointer text-primary hover:underline dark:text-primary-foreground"
+					className="cursor-pointer text-primary hover:underline"
 				>
 					{EVENT_CONTACT_EMAIL}
 				</a>

@@ -4,10 +4,46 @@
 	--navet-blue: oklch(0.3667 0.0606 264.93);
 	--primary: var(--navet-blue);
 	--primary-light: oklch(0.9445 0.0206 274.04);
+	--go: var(--color-emerald-600);
+	--go-strong: var(--color-emerald-700);
+	--caution: var(--color-amber-600);
+	--external: var(--color-orange-500);
+	--edit: var(--color-violet-400);
+	--edit-foreground: var(--primary-foreground);
+	--idle: var(--color-zinc-500);
+	--idle-surface: var(--color-zinc-400);
+	--inverse: var(--color-zinc-800);
+	--highlight: var(--color-sky-500);
+	--logo: white;
+	--logo-border: var(--color-neutral-300);
 }
 
 .dark {
 	--primary-foreground: var(--color-slate-100);
 	--primary: var(--color-gray-800);
 	--background: oklch(0.2169 0 0);
+	--primary-text: var(--primary-foreground);
+	--external: var(--color-orange-400);
+	--edit: var(--color-violet-300);
+	--edit-foreground: var(--color-zinc-800);
+	--idle: var(--color-zinc-700);
+	--logo: var(--color-zinc-100);
+	--info-surface: color-mix(in oklab, var(--color-blue-950) 60%, transparent);
+	--info-surface-foreground: var(--color-blue-50);
+}
+
+@theme inline {
+	--border-color-primary: var(--primary);
+	--color-go: var(--go);
+	--color-go-strong: var(--go-strong);
+	--color-caution: var(--caution);
+	--color-external: var(--external);
+	--color-edit: var(--edit);
+	--color-edit-foreground: var(--edit-foreground);
+	--color-idle: var(--idle);
+	--color-idle-surface: var(--idle-surface);
+	--color-inverse: var(--inverse);
+	--color-highlight: var(--highlight);
+	--color-logo: var(--logo);
+	--color-logo-border: var(--logo-border);
 }

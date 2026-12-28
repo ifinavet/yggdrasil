@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@workspace/ui/components/button";
+import { cn } from "@workspace/ui/lib/utils";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback } from "react";
 
@@ -32,7 +33,10 @@ export default function MonthSelector({
 						type="button"
 						variant="link"
 						key={month}
-						className={`${activeMonth === month ? "dark:text-primary-foreground" : "text-zinc-400 dark:text-gray-500"} scroll-m-20 text-3xl font-semibold tracking-tight capitalize hover:cursor-pointer hover:text-zinc-600 hover:no-underline`}
+						className={cn(
+							"scroll-m-20 text-3xl font-semibold tracking-tight capitalize hover:cursor-pointer hover:text-muted-foreground hover:no-underline",
+							activeMonth !== month && "text-muted-foreground/70",
+						)}
 						onClick={() => router.push(`${path}?${updateSemester(month)}`)}
 					>
 						{month}
