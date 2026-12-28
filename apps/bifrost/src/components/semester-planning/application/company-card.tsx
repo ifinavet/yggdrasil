@@ -36,12 +36,12 @@ export function CompanyCard({ details }: Readonly<{ details: ApplicationDetails 
 			title="Bedriften"
 			aside={applicant && <Badge variant="secondary">Ny bedrift</Badge>}
 		>
-			<p className="text-[15px] font-semibold">{registry.name}</p>
-			<p className="mt-0.5 text-[13px] text-muted-foreground tabular-nums">
+			<p className="text-base font-semibold">{registry.name}</p>
+			<p className="mt-0.5 text-caption text-muted-foreground tabular-nums">
 				{formatOrgNumber(application.orgNumber)} · {registry.organizationForm.description}
 			</p>
-			{facts.length > 0 && <p className="mt-2 text-[13px]">{facts.join(" · ")}</p>}
-			{addressText && <p className="mt-0.5 text-[13px]">{addressText}</p>}
+			{facts.length > 0 && <p className="mt-2 text-caption">{facts.join(" · ")}</p>}
+			{addressText && <p className="mt-0.5 text-caption">{addressText}</p>}
 
 			{applicant && (
 				<Box tone="plain" className="mt-3 grid gap-2 p-3">
@@ -50,7 +50,7 @@ export function CompanyCard({ details }: Readonly<{ details: ApplicationDetails 
 						html={applicant.description}
 						className="prose prose-sm dark:prose-invert max-w-none"
 					/>
-					<p className="text-[12.5px] text-muted-foreground">
+					<p className="text-caption text-muted-foreground">
 						Profilen opprettes når arrangementet lages.
 					</p>
 				</Box>
@@ -62,7 +62,7 @@ export function CompanyCard({ details }: Readonly<{ details: ApplicationDetails 
 				</div>
 			)}
 
-			<div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12.5px] text-muted-foreground">
+			<div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-caption text-muted-foreground">
 				{companyId && (
 					<Link href={`/companies/${companyId}`} className={LINK}>
 						<Building2 aria-hidden className="size-3.5" />

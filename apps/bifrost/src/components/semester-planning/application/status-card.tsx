@@ -167,7 +167,7 @@ export function StatusCard({
 					tone={status === "new_date_requested" ? "warn" : "info"}
 					icon={<StatusIcon status={status} />}
 					action={actions}
-					className="text-[13.5px]"
+					className="text-caption"
 				>
 					<StatusMessage
 						details={details}

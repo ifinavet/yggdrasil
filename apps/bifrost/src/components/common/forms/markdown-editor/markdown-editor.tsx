@@ -99,7 +99,7 @@ export const EditorMenu = memo(function EditorMenu({
 
 	return (
 		<div className="flex flex-wrap gap-4 bg-card p-2">
-			<div className="flex gap-2">
+			<div className="flex flex-wrap gap-2">
 				<ToolButton
 					editor={editor}
 					onButtonClick={toggleHeading1}
@@ -123,7 +123,7 @@ export const EditorMenu = memo(function EditorMenu({
 				</ToolButton>
 			</div>
 			<Separator orientation="vertical" className="data-[orientation=vertical]:h-8" />
-			<div className="flex gap-2">
+			<div className="flex flex-wrap gap-2">
 				<ToolButton editor={editor} onButtonClick={toggleBold} isActive={editor.isActive("bold")}>
 					<Bold size={18} />
 				</ToolButton>
@@ -162,7 +162,7 @@ export const EditorMenu = memo(function EditorMenu({
 				)}
 			</div>
 			<Separator orientation="vertical" className="data-[orientation=vertical]:h-8" />
-			<div className="flex gap-2">
+			<div className="flex flex-wrap gap-2">
 				<ToolButton
 					editor={editor}
 					onButtonClick={toggleBulletList}

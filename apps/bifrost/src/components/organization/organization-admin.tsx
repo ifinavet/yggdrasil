@@ -10,6 +10,7 @@ import {
 	DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
+import { Heading } from "@workspace/ui/components/title";
 import { type Preloaded, usePreloadedQuery } from "convex/react";
 import { Award, BadgeCheck, Plus, UserPlus, Users } from "lucide-react";
 import { useRef, useState } from "react";
@@ -174,7 +175,9 @@ export function OrganizationAdmin({
 					/>
 				</TabsContent>
 				<TabsContent value="sponsor" className="grid gap-4">
-					<h3 className="text-xl font-semibold tracking-tight">Hovedsamarbeidspartner</h3>
+					<Heading as="h3" size="xl">
+						Hovedsamarbeidspartner
+					</Heading>
 					<UpdateMainSponsor preloadedMainSponsor={preloadedMainSponsor} />
 				</TabsContent>
 			</Tabs>

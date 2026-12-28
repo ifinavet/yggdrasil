@@ -20,6 +20,7 @@ import { Input } from "@workspace/ui/components/input";
 import { Note } from "@workspace/ui/components/note";
 import { Panel, PanelBody } from "@workspace/ui/components/panel";
 import { AffixInput } from "@workspace/ui/components/products/affix-input";
+import { Heading } from "@workspace/ui/components/title";
 import { Plus, X } from "lucide-react";
 import type { ReactNode } from "react";
 import {
@@ -31,7 +32,7 @@ import {
 } from "./product-form-values";
 import { OfferPreviewPanel } from "./product-panels";
 
-const TIER_HEAD = "pb-1.5 text-left font-medium text-[13px] text-muted-foreground";
+const TIER_HEAD = "pb-1.5 text-left font-medium text-caption text-muted-foreground";
 
 function boundInput(field: FormField<string>) {
 	return {
@@ -105,7 +106,7 @@ export default function ProductForm({
 			}}
 		>
 			<div className="mb-5 flex flex-wrap items-center gap-3">
-				<h1 className="text-[22px] font-semibold">{title}</h1>
+				<Heading as="h1">{title}</Heading>
 				{badge}
 				<div className="ml-auto flex gap-2">
 					{actions}

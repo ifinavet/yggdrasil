@@ -143,7 +143,7 @@ export function TrendSvg({
 							x={left - 8}
 							y={y(tick) + 4}
 							textAnchor="end"
-							className="fill-muted-foreground text-[11.5px]"
+							className="fill-muted-foreground text-xs"
 						>
 							{tickFormat(tick)}
 						</text>
@@ -334,7 +334,7 @@ export function TrendSvg({
 								x={x(position)}
 								y={top - 8}
 								textAnchor="middle"
-								className="fill-foreground text-[11.5px] font-medium"
+								className="fill-foreground text-xs font-medium"
 								pointerEvents="none"
 							>
 								{label}
@@ -361,8 +361,8 @@ export function TrendSvg({
 						textAnchor="middle"
 						className={
 							position === selectedPosition
-								? "fill-foreground text-[11.5px] font-medium"
-								: "fill-muted-foreground text-[11.5px]"
+								? "fill-foreground text-xs font-medium"
+								: "fill-muted-foreground text-xs"
 						}
 					>
 						{column.code}
@@ -405,7 +405,7 @@ function FocusValue({
 			x={x(position)}
 			y={top}
 			textAnchor="middle"
-			className="fill-foreground text-[11.5px] font-medium"
+			className="fill-foreground text-xs font-medium"
 			pointerEvents="none"
 		>
 			{format(value)}

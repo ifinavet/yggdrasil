@@ -497,7 +497,7 @@ export function CompaniesTab({
 		return (
 			<tr>
 				<td colSpan={columnCount} className="bg-muted/60 pt-1.5 pb-2">
-					<div className="flex items-center gap-4 px-4 text-[12.5px] text-muted-foreground">
+					<div className="flex items-center gap-4 px-4 text-caption text-muted-foreground">
 						<span className="inline-flex items-center gap-1.5">
 							<i
 								className="inline-block w-3.5 border-t-2"
@@ -568,7 +568,7 @@ export function CompaniesTab({
 					>
 						{entry.company.name}
 					</Button>
-					<div className="text-[13px] text-muted-foreground md:hidden">
+					<div className="text-caption text-muted-foreground md:hidden">
 						{statusLabel(entry.company)}
 					</div>
 				</td>
@@ -720,7 +720,7 @@ export function CompaniesTab({
 					}
 				>
 					<Table className="border-collapse tabular-nums">
-						<thead className="text-left text-[13px] text-muted-foreground max-md:hidden">
+						<thead className="text-left text-caption text-muted-foreground max-md:hidden">
 							<tr>
 								<th className="border-b px-4 py-2 font-normal">Bedrift</th>
 								<th className="border-b px-3 py-2 font-normal">

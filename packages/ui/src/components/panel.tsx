@@ -23,7 +23,7 @@ export function Panel({
 						{title}
 						{aside}
 					</div>
-					{description && <p className="mt-1 text-[13px] text-muted-foreground">{description}</p>}
+					{description && <p className="mt-1 text-caption text-muted-foreground">{description}</p>}
 				</div>
 			)}
 			{children}
@@ -39,5 +39,5 @@ export function PanelBody({
 }
 
 export function PanelNote({ children }: Readonly<{ children: ReactNode }>) {
-	return <span className="font-normal text-[13px] text-muted-foreground">{children}</span>;
+	return <span className="font-normal text-caption text-muted-foreground">{children}</span>;
 }

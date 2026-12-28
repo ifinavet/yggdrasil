@@ -6,6 +6,7 @@ import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
+import { Heading } from "@workspace/ui/components/title";
 import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { copyText } from "@workspace/ui/lib/copy-text";
 import { type Preloaded, useMutation, usePreloadedQuery } from "convex/react";
@@ -170,7 +171,7 @@ export function Registrations({
 			</div>
 			<TabsContent value="registered">
 				<div className="my-2 flex flex-wrap items-center justify-between border-b">
-					<h2 className="scroll-m-20 text-2xl font-semibold tracking-tight first:mt-0">Påmeldte</h2>
+					<Heading>Påmeldte</Heading>
 
 					<div className="flex flex-wrap gap-2 md:gap-4">
 						<EventGuideHint step="email">
@@ -208,9 +209,7 @@ export function Registrations({
 
 			<TabsContent value="waitlist">
 				<div className="mt-4 mb-2">
-					<h2 className="scroll-m-20 border-b pb-2 text-2xl font-semibold tracking-tight first:mt-0">
-						Venteliste
-					</h2>
+					<Heading underline>Venteliste</Heading>
 				</div>
 				<DataTable columns={columns} data={waitlistData} empty_message="Ingen på venteliste" />
 			</TabsContent>

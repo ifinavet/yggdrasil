@@ -6,7 +6,7 @@ import {
 } from "@workspace/shared/constants/contact";
 import { WEBSITE_POSITIONS } from "@workspace/shared/organization/position";
 import ResponsiveCenterContainer from "@workspace/ui/components/responsive-center-container";
-import { Title } from "@workspace/ui/components/title";
+import { Heading, Title } from "@workspace/ui/components/title";
 import { fetchQuery } from "convex/nextjs";
 import type { Metadata } from "next";
 import { cacheLife } from "next/cache";
@@ -34,9 +34,9 @@ export default async function StudentsPage() {
 				main={
 					<div className="grid gap-6">
 						<ContainerCard className="bg-primary text-primary-foreground">
-							<h2 className="scroll-m-20 pb-2 text-3xl font-semibold tracking-tight first:mt-0">
+							<Heading size="3xl" className="pb-2">
 								Hei IFI-Student! 👋
-							</h2>
+							</Heading>
 							<p className="leading-7 not-first:mt-6">
 								Her har vi forsøkt å samle de mest vanlige spørsmålene om Navet. Hvis du har et
 								spørsmål du ikke finner svar på her, kontakt oss gjerne på våre SoMe-kanaler eller
@@ -74,9 +74,9 @@ export default async function StudentsPage() {
 							initials="KO"
 						/>
 						<ContainerCard className="bg-primary-light dark:bg-muted">
-							<h3 className="scroll-m-20 text-center text-4xl font-semibold tracking-tight text-primary">
+							<Heading as="h3" size="4xl" className="text-center text-primary">
 								Ny student?
-							</h3>
+							</Heading>
 							<p className="leading-7 not-first:mt-6">
 								For deg som ny student er det bare å opprette en ny bruker.
 								<br />

@@ -4,7 +4,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import ResponsiveCenterContainer from "@workspace/ui/components/responsive-center-container";
-import { Title } from "@workspace/ui/components/title";
+import { Heading, Title } from "@workspace/ui/components/title";
 import { fetchQuery } from "convex/nextjs";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -44,9 +44,9 @@ async function Registration({ params }: Props) {
 	return (
 		<ResponsiveCenterContainer>
 			<Title>Det har blitt en ledig plass til deg!</Title>
-			<h2 className="mb-4 scroll-m-20 pb-2 text-center text-3xl font-semibold tracking-tight first:mt-0">
+			<Heading size="3xl" className="mb-4 pb-2 text-center">
 				Arrangement: {event.title} den {formatOsloDate(event.eventStart, DATE_PATTERNS.weekdayDate)}
-			</h2>
+			</Heading>
 
 			<Suspense fallback={null}>
 				<RegistrationStatusHandler

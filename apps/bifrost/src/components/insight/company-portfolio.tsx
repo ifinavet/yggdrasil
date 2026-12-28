@@ -81,7 +81,7 @@ function CompanyDot({
 					x={anchorEnd ? cx - 9 : cx + 9}
 					y={cy + 4}
 					textAnchor={anchorEnd ? "end" : "start"}
-					className="fill-foreground text-[11.5px]"
+					className="fill-foreground text-xs"
 				>
 					{stats.company.name}
 				</text>
@@ -200,7 +200,7 @@ export function CompanyMap({
 								x={left - 8}
 								y={y(tick / 100) + 4}
 								textAnchor="end"
-								className="fill-muted-foreground text-[11.5px]"
+								className="fill-muted-foreground text-xs"
 							>
 								{wholePercent(tick)}
 							</text>
@@ -212,19 +212,19 @@ export function CompanyMap({
 							x={x(tick)}
 							y={height - MAP_BOTTOM + 18}
 							textAnchor={tickAnchor(tick, xMax)}
-							className="fill-muted-foreground text-[11.5px]"
+							className="fill-muted-foreground text-xs"
 						>
 							{formatNokFromOre(tick)}
 						</text>
 					))}
-					<text x={left + 4} y={MAP_TOP + 10} className="fill-muted-foreground text-[11.5px]">
+					<text x={left + 4} y={MAP_TOP + 10} className="fill-muted-foreground text-xs">
 						Etterspørsel
 					</text>
 					<text
 						x={width - MAP_RIGHT}
 						y={height - MAP_BOTTOM - 6}
 						textAnchor="end"
-						className="fill-muted-foreground text-[11.5px]"
+						className="fill-muted-foreground text-xs"
 					>
 						Inntekt
 					</text>
@@ -416,7 +416,7 @@ export function OutboundTargets({
 			}
 		>
 			<Table className="border-collapse tabular-nums">
-				<thead className="text-left text-[13px] text-muted-foreground max-md:hidden">
+				<thead className="text-left text-caption text-muted-foreground max-md:hidden">
 					<tr>
 						<th className="border-b px-4 py-2 font-normal">Bedrift</th>
 						<th className="border-b px-3 py-2 font-normal">Hvorfor</th>
@@ -437,7 +437,7 @@ export function OutboundTargets({
 								>
 									{stats.company.name}
 								</Link>
-								<div className="text-[13px] text-muted-foreground md:hidden">
+								<div className="text-caption text-muted-foreground md:hidden">
 									{reasons.join(", ")}
 								</div>
 							</td>

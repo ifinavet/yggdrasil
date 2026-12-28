@@ -2,6 +2,7 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import { api } from "@workspace/backend/convex/api";
+import { Heading } from "@workspace/ui/components/title";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
@@ -44,9 +45,9 @@ export function InterestTable() {
 	if (!interested?.length) return null;
 	return (
 		<section aria-labelledby="interest-heading">
-			<h2 id="interest-heading" className="mb-3 text-xl font-semibold">
+			<Heading size="xl" id="interest-heading" className="mb-3">
 				Interesse
-			</h2>
+			</Heading>
 			<BaseDataTable
 				columns={interestColumns}
 				data={interested}

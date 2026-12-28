@@ -9,6 +9,7 @@ import { Button } from "@workspace/ui/components/button";
 import { FieldError, FieldLabel } from "@workspace/ui/components/field";
 import { Note } from "@workspace/ui/components/note";
 import { Textarea } from "@workspace/ui/components/textarea";
+import { Heading } from "@workspace/ui/components/title";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Check, Printer } from "lucide-react";
@@ -37,10 +38,10 @@ export function OrderReceipt({ token, receipt }: Readonly<{ token: string; recei
 			<div className="mb-5 grid size-16 animate-in place-items-center rounded-full bg-success text-white duration-500 zoom-in-50 fade-in motion-reduce:animate-none print:hidden">
 				<Check className="size-9" strokeWidth={3} />
 			</div>
-			<h1 className="m-0 mb-2 text-[20px] leading-[1.22] font-bold text-primary">
+			<Heading as="h1" size="xl" className="mb-2 text-primary">
 				{receiptCopy.title}
-			</h1>
-			<p className="m-0 mb-6 text-[14.5px]">{receiptCopy.body}</p>
+			</Heading>
+			<p className="m-0 mb-6 text-sm">{receiptCopy.body}</p>
 			<Box
 				as="dl"
 				tone="plain"

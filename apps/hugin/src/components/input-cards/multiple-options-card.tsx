@@ -119,9 +119,7 @@ export function MultipleOptionsCard({
 							>
 								<Check className="size-3.5" strokeWidth={3.2} />
 							</span>
-							<span className={cn("text-[15px] leading-[1.3]", checked && "font-semibold")}>
-								{option}
-							</span>
+							<span className={cn("text-base", checked && "font-semibold")}>{option}</span>
 						</label>
 					);
 				})}
@@ -152,9 +150,7 @@ export function MultipleOptionsCard({
 						>
 							<Check className="size-3.5" strokeWidth={3.2} />
 						</span>
-						<span className={cn("text-[15px] leading-[1.3]", otherChecked && "font-semibold")}>
-							Annet
-						</span>
+						<span className={cn("text-base", otherChecked && "font-semibold")}>Annet</span>
 					</label>
 				)}
 				{allowOther && otherChecked && (
@@ -165,7 +161,7 @@ export function MultipleOptionsCard({
 							placeholder="Hva da?"
 							aria-label={`Annet: ${label}`}
 							onChange={(event) => changeOtherText(event.target.value)}
-							className="block min-h-[56px] w-full resize-none rounded-xl border-input bg-card px-[14px] py-[13px] text-[15px] leading-[1.45] transition-[border-color,box-shadow] contain-inline-size placeholder:text-[color-mix(in_oklab,var(--muted-foreground)_78%,var(--card))] focus:border-ring focus:shadow-[0_0_0_3px_color-mix(in_oklab,var(--ring)_32%,transparent)] focus:outline-none"
+							className="block min-h-[56px] w-full resize-none rounded-xl border-input bg-card px-[14px] py-[13px] text-base transition-[border-color,box-shadow] contain-inline-size placeholder:text-[color-mix(in_oklab,var(--muted-foreground)_78%,var(--card))] focus:border-ring focus:shadow-[0_0_0_3px_color-mix(in_oklab,var(--ring)_32%,transparent)] focus:outline-none"
 						/>
 					</div>
 				)}

@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { COMPANY_OFFER_COPY } from "@/lib/company-offer-copy";
 import { dayInSentence, offerSemesterName, osloDayAndTime } from "@/lib/company-offer-format";
 import type { KnownOffer } from "./company-offer";
-import { ContactLink, OFFER_TITLE_CLASS, OfferDayCard, OfferFacts } from "./offer-parts";
+import { ContactLink, OfferDayCard, OfferFacts, OfferTitle } from "./offer-parts";
 
 const COPY = COMPANY_OFFER_COPY.states;
 
@@ -29,8 +29,8 @@ function StateHeading({
 			>
 				{icon}
 			</div>
-			<h1 className={cn(OFFER_TITLE_CLASS, "mt-[22px]")}>{title}</h1>
-			<p className="m-0 mt-2.5 text-[14.5px] leading-normal">{children}</p>
+			<OfferTitle className="mt-[22px]">{title}</OfferTitle>
+			<p className="m-0 mt-2.5 text-sm leading-normal">{children}</p>
 		</>
 	);
 }
@@ -76,7 +76,7 @@ export function AcceptedOffer({ offer }: Readonly<{ offer: KnownOffer }>) {
 				}
 			/>
 			<OfferFacts offer={offer} />
-			<p className="m-0 mt-4 text-[13.5px] text-muted-foreground">{COPY.acceptedNext}</p>
+			<p className="m-0 mt-4 text-caption text-muted-foreground">{COPY.acceptedNext}</p>
 		</>
 	);
 }

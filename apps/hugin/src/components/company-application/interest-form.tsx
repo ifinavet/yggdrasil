@@ -61,8 +61,8 @@ export function InterestForm() {
 			className="mt-7 grid gap-3.5 border-t border-border pt-6"
 		>
 			<div>
-				<h2 className="m-0 text-[16px] font-semibold text-foreground">{COPY.title}</h2>
-				<p className="m-0 mt-1 text-[14px] text-muted-foreground">{COPY.lede}</p>
+				<h2 className="m-0 text-base font-semibold text-foreground">{COPY.title}</h2>
+				<p className="m-0 mt-1 text-sm text-muted-foreground">{COPY.lede}</p>
 			</div>
 
 			<div aria-hidden className="absolute -left-[10000px] h-px w-px overflow-hidden">
@@ -83,7 +83,7 @@ export function InterestForm() {
 					const error = fieldErrorText(field);
 					return (
 						<div>
-							<label htmlFor={`${id}-company`} className="mb-1.5 block text-[14px] font-semibold">
+							<label htmlFor={`${id}-company`} className="mb-1.5 block text-sm font-semibold">
 								{COPY.companyName}
 							</label>
 							<Input
@@ -108,7 +108,7 @@ export function InterestForm() {
 					const error = fieldErrorText(field);
 					return (
 						<div>
-							<label htmlFor={`${id}-email`} className="mb-1.5 block text-[14px] font-semibold">
+							<label htmlFor={`${id}-email`} className="mb-1.5 block text-sm font-semibold">
 								{COPY.email}
 							</label>
 							<Input

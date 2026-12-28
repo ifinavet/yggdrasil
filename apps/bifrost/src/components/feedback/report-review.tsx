@@ -17,6 +17,7 @@ import {
 	SheetTitle,
 	SheetTrigger,
 } from "@workspace/ui/components/sheet";
+import { Heading } from "@workspace/ui/components/title";
 import { cn } from "@workspace/ui/lib/utils";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -155,7 +156,7 @@ export function ReportReview({ report, answers }: Readonly<{ report: Report; ans
 						</SheetHeader>
 						<div className="p-4">
 							<div className="flex items-center justify-between gap-3">
-								<h2 className="text-xl font-semibold">Tekstsvar</h2>
+								<Heading size="xl">Tekstsvar</Heading>
 								<Badge variant="secondary">
 									{answers.filter((answer) => !answer.visible).length} skjult
 								</Badge>

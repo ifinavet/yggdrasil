@@ -7,9 +7,9 @@ export function CardSection({
 	children,
 }: Readonly<{ title: string; aside?: ReactNode; children: ReactNode }>) {
 	return (
-		<section className="min-w-0 p-4 text-sm leading-[normal]">
+		<section className="min-w-0 p-4 text-sm">
 			<div className="mb-3.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-				<h2 className="text-[13px] font-semibold tracking-wide text-muted-foreground uppercase">
+				<h2 className="text-caption font-semibold tracking-wide text-muted-foreground uppercase">
 					{title}
 				</h2>
 				{aside}
@@ -26,7 +26,7 @@ export function DetailList({
 	return (
 		<dl
 			className={cn(
-				"grid gap-x-4 gap-y-2.5 text-[13.5px] tabular-nums",
+				"grid gap-x-4 gap-y-2.5 text-caption tabular-nums",
 				columns === 2
 					? "grid-cols-[110px_minmax(0,1fr)] sm:grid-cols-[120px_minmax(0,1fr)_120px_minmax(0,1fr)]"
 					: "grid-cols-[90px_minmax(0,1fr)]",

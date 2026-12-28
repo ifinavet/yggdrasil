@@ -96,7 +96,7 @@ export function QuestionCard({
 					</span>
 					<span
 						className={cn(
-							"min-w-0 flex-1 text-[.9rem] @max-4xl:line-clamp-2 @4xl:truncate",
+							"min-w-0 flex-1 text-sm @max-4xl:line-clamp-2 @4xl:truncate",
 							!question.label && "text-muted-foreground",
 						)}
 					>

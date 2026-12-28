@@ -2,7 +2,7 @@ import { getAuthToken } from "@workspace/auth";
 import { auth } from "@workspace/auth/server";
 import { api } from "@workspace/backend/convex/api";
 import ResponsiveCenterContainer from "@workspace/ui/components/responsive-center-container";
-import { Title } from "@workspace/ui/components/title";
+import { Heading, Title } from "@workspace/ui/components/title";
 import { preloadQuery } from "convex/nextjs";
 import { ConvexError } from "convex/values";
 import type { Metadata } from "next";
@@ -59,15 +59,15 @@ async function Profile() {
 					</Suspense>
 				</div>
 				<div id="prikker" className="row-span-2 scroll-mt-24">
-					<h2 className="scroll-m-20 border-b pb-2 text-3xl font-semibold tracking-tight text-primary first:mt-0">
+					<Heading size="3xl" underline className="text-primary">
 						Dine prikker
-					</h2>
+					</Heading>
 					<Points className="mt-4" />
 				</div>
 				<div className="h-full">
-					<h2 className="scroll-m-20 border-b pb-2 text-3xl font-semibold tracking-tight text-primary first:mt-0">
+					<Heading size="3xl" underline className="text-primary">
 						Dine kommende bedriftspresentasjoner
-					</h2>
+					</Heading>
 					<Registrations className="mt-4" />
 				</div>
 			</div>

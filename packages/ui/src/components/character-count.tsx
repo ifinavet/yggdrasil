@@ -10,7 +10,7 @@ export function CharacterCount({
 			id={id}
 			role="status"
 			aria-live={length >= max * ANNOUNCE_FROM_SHARE ? "polite" : "off"}
-			className="mt-1.5 block text-right text-[12px] text-muted-foreground tabular-nums"
+			className="mt-1.5 block text-right text-xs text-muted-foreground tabular-nums"
 		>
 			{length} / {max}
 		</span>

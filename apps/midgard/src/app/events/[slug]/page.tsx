@@ -5,7 +5,7 @@ import { isLocalConvexUrl } from "@workspace/shared/local";
 import { Button } from "@workspace/ui/components/button";
 import ResponsiveCenterContainer from "@workspace/ui/components/responsive-center-container";
 import { SafeHtml } from "@workspace/ui/components/safe-html";
-import { Title } from "@workspace/ui/components/title";
+import { Heading, Title } from "@workspace/ui/components/title";
 import { fetchQuery, preloadedQueryResult, preloadQuery } from "convex/nextjs";
 import type { Metadata } from "next";
 import Image from "next/image";
@@ -108,9 +108,9 @@ async function Event({ params }: Props) {
 						preloadedRegistrationSummary={preloadedRegistrationSummary}
 					/>
 					<ContainerCard>
-						<h1 className="scroll-m-20 pb-2 text-3xl font-bold tracking-normal text-balance">
+						<Heading as="h1" size="3xl" className="pb-2">
 							{event.teaser}
-						</h1>
+						</Heading>
 						<SafeHtml html={event.description} className="prose dark:prose-invert" />
 					</ContainerCard>
 				</main>

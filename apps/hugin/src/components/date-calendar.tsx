@@ -73,7 +73,7 @@ export function DateCalendar({
 			onBlur={onBlur}
 			className="m-0 min-w-0 border-0 p-0"
 		>
-			<div className="-mt-2 flex items-center justify-between gap-3 text-[13px] tabular-nums">
+			<div className="-mt-2 flex items-center justify-between gap-3 text-caption tabular-nums">
 				<div className="-ml-2 flex">
 					{max === undefined && (
 						<DateAction
@@ -124,10 +124,10 @@ export function DateCalendar({
 							months: "grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-4",
 							month: "flex flex-col gap-2 rounded-xl border border-border bg-card p-3",
 							month_caption: "mb-1",
-							caption_label: "font-semibold text-[13.5px] text-muted-foreground",
+							caption_label: "font-semibold text-caption text-muted-foreground",
 							weekdays: "grid grid-cols-7 gap-1",
 							weekday:
-								"text-center font-normal text-[12px] text-muted-foreground [&:nth-child(2)]:font-semibold [&:nth-child(2)]:text-primary [&:nth-child(4)]:font-semibold [&:nth-child(4)]:text-primary",
+								"text-center font-normal text-xs text-muted-foreground [&:nth-child(2)]:font-semibold [&:nth-child(2)]:text-primary [&:nth-child(4)]:font-semibold [&:nth-child(4)]:text-primary",
 							week: "mt-1 grid grid-cols-7 gap-1",
 							day: "p-0",
 						}}
@@ -151,7 +151,7 @@ function DateAction({
 			aria-disabled={disabled || undefined}
 			onClick={disabled ? undefined : onClick}
 			className={cn(
-				"min-h-11 px-2 text-[13px] font-semibold underline",
+				"min-h-11 px-2 text-caption font-semibold underline",
 				disabled && "cursor-default text-muted-foreground no-underline",
 			)}
 		>

@@ -30,14 +30,14 @@ export function EventInfoCard({ application }: Readonly<{ application: Applicati
 	return (
 		<Panel title="Søknaden" aside={<EditEventInfo application={application} />}>
 			<PanelBody>
-				<p className="text-[15px] leading-relaxed break-words whitespace-pre-line">
+				<p className="text-base leading-relaxed break-words whitespace-pre-line">
 					{application.description}
 				</p>
 				<div className="mt-4 border-t pt-4">
 					<DetailList columns={2} items={items} />
 				</div>
 				{application.additionalInfo && (
-					<div className="mt-3 text-[13.5px]">
+					<div className="mt-3 text-caption">
 						<p className="font-medium">Annet fra bedriften</p>
 						<p className="mt-1 break-words whitespace-pre-line text-muted-foreground">
 							{application.additionalInfo}

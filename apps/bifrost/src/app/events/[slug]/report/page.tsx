@@ -3,6 +3,7 @@ import { api } from "@workspace/backend/convex/api";
 import { registrantTotals } from "@workspace/shared/feedback/report";
 import DegreeChart from "@workspace/ui/components/feedback/degree-chart";
 import ProgramsChart from "@workspace/ui/components/feedback/programs-chart";
+import { Heading } from "@workspace/ui/components/title";
 import { fetchQuery, preloadQuery } from "convex/nextjs";
 import { Suspense } from "react";
 import DegreeTables from "@/components/events/report/table";
@@ -35,18 +36,20 @@ async function Report({ params }: Readonly<{ params: Promise<{ slug: string }> }
 
 	return (
 		<div className="space-y-4">
-			<h3 className="border-b pb-2 text-3xl font-semibold tracking-tight">
+			<Heading as="h3" size="3xl" underline>
 				Bedriftspresentasjons rapport
-			</h3>
-			<h4 className="scroll-m-20 text-xl font-semibold tracking-tight">
+			</Heading>
+			<Heading as="h4" size="xl">
 				Grader- og Studieretninger
-			</h4>
+			</Heading>
 			<div className="grid gap-4 md:grid-cols-2">
 				<DegreeChart chartData={degreeTotals} />
 				<ProgramsChart chartData={programTotals} />
 			</div>
 			<DegreeTables data={registrantsInfo} />
-			<h4 className="scroll-m-20 text-xl font-semibold tracking-tight">Tilbakemeldinger</h4>
+			<Heading as="h4" size="xl">
+				Tilbakemeldinger
+			</Heading>
 			<EventFeedbackPanel preloadedEvent={preloadedEvent} />
 		</div>
 	);

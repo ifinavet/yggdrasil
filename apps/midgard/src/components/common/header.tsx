@@ -19,6 +19,16 @@ import { Menu } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
+const MENU_LINKS = [
+	["/events", "Arrangementer"],
+	["/job-listings", "Stillingsannonser"],
+	["/events?external=true", "Eksterne Arrangementer"],
+	["/students", "For studenter"],
+	["/contact", "Si Ifra"],
+	["/companies", "For bedrifter"],
+	["/organization", "Om oss"],
+] as const;
+
 export default function NavetHeader() {
 	return (
 		<Header
@@ -63,32 +73,12 @@ function DropdownNavigation({ className }: Readonly<{ className?: string }>) {
 				</Button>
 			</PopoverTrigger>
 			<PopoverContent className={cn("z-120", className)} align="end">
-				<div className="grid gap-4">
-					<Link href="/events" className="hover:underline" onClick={() => setOpen(false)}>
-						Arrangementer
-					</Link>
-					<Link href="/job-listings" className="hover:underline" onClick={() => setOpen(false)}>
-						Stillingsannonser
-					</Link>
-					<Link
-						href="/events?external=true"
-						className="hover:underline"
-						onClick={() => setOpen(false)}
-					>
-						Eksterne Arrangementer
-					</Link>
-					<Link href="/students" className="hover:underline" onClick={() => setOpen(false)}>
-						For studenter
-					</Link>
-					<Link href="/contact" className="hover:underline" onClick={() => setOpen(false)}>
-						Si Ifra
-					</Link>
-					<Link href="/companies" className="hover:underline" onClick={() => setOpen(false)}>
-						For bedrifter
-					</Link>
-					<Link href="/organization" className="hover:underline" onClick={() => setOpen(false)}>
-						Om oss
-					</Link>
+				<div className="grid [&_a,&_button]:flex [&_a,&_button]:min-h-11 [&_a,&_button]:items-center">
+					{MENU_LINKS.map(([href, label]) => (
+						<Link key={href} href={href} className="hover:underline" onClick={() => setOpen(false)}>
+							{label}
+						</Link>
+					))}
 					<Separator />
 					<AuthLoading>
 						<Link href="/profile">Profil</Link>
@@ -97,7 +87,7 @@ function DropdownNavigation({ className }: Readonly<{ className?: string }>) {
 						<Link href="/profile" onClick={() => setOpen(false)}>
 							{user?.firstName?.split(" ")[0] ?? "profil"}
 						</Link>
-						<div className="text-left">
+						<div className="flex min-h-11 items-center">
 							<SignOutButton>Logg ut</SignOutButton>
 						</div>
 					</Authenticated>
@@ -130,20 +120,12 @@ function LargeNavigation({ className }: Readonly<{ className?: string }>) {
 							<NavigationTrigger href="/students">For studenter</NavigationTrigger>
 							<NavigationMenuContent className="z-10">
 								<div className="grid w-[300px] gap-4">
-									<NavigationMenuLink asChild>
-										<Link href="/students">
-											<div className="font-medium">For studenter</div>
-											<div className="text-muted-foreground">Nyttig informasjon for studenter!</div>
-										</Link>
-									</NavigationMenuLink>
-									<NavigationMenuLink asChild>
-										<Link href="/contact">
-											<div className="font-medium">Si Ifra</div>
-											<div className="text-muted-foreground">
-												Har det skjedd noe ubehalig på et av våre arrangementer? Si ifra!
-											</div>
-										</Link>
-									</NavigationMenuLink>
+									<MenuEntry href="/students" title="For studenter">
+										Nyttig informasjon for studenter!
+									</MenuEntry>
+									<MenuEntry href="/contact" title="Si Ifra">
+										Har det skjedd noe ubehalig på et av våre arrangementer? Si ifra!
+									</MenuEntry>
 								</div>
 							</NavigationMenuContent>
 						</NavigationMenuItem>
@@ -191,25 +173,30 @@ function EventsMenuItem() {
 			<NavigationTrigger href="/events">Arrangementer</NavigationTrigger>
 			<NavigationMenuContent className="z-10">
 				<div className="grid w-[300px] gap-4">
-					<NavigationMenuLink asChild>
-						<Link href="/events">
-							<div className="font-medium">Arrangementer</div>
-							<div className="text-muted-foreground">
-								Se alle bedriftspresentasjonene og faglige arrangementene for semesteret.
-							</div>
-						</Link>
-					</NavigationMenuLink>
-					<NavigationMenuLink asChild>
-						<Link href="/events?external=true">
-							<div className="font-medium">Externe Arrangementer</div>
-							<div className="text-muted-foreground">
-								Arrangementer som ikke er i regi av Navet.
-							</div>
-						</Link>
-					</NavigationMenuLink>
+					<MenuEntry href="/events" title="Arrangementer">
+						Se alle bedriftspresentasjonene og faglige arrangementene for semesteret.
+					</MenuEntry>
+					<MenuEntry href="/events?external=true" title="Externe Arrangementer">
+						Arrangementer som ikke er i regi av Navet.
+					</MenuEntry>
 				</div>
 			</NavigationMenuContent>
 		</NavigationMenuItem>
+	);
+}
+
+function MenuEntry({
+	href,
+	title,
+	children,
+}: Readonly<{ href: string; title: string; children: string }>) {
+	return (
+		<NavigationMenuLink asChild>
+			<Link href={href}>
+				<div className="font-medium">{title}</div>
+				<div className="text-muted-foreground">{children}</div>
+			</Link>
+		</NavigationMenuLink>
 	);
 }
 

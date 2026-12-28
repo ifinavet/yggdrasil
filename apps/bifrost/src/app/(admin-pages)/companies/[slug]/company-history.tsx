@@ -4,6 +4,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { Box } from "@workspace/ui/components/box";
 import { Skeleton } from "@workspace/ui/components/skeleton";
+import { Heading } from "@workspace/ui/components/title";
 import { useQuery } from "convex/react";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -69,9 +70,9 @@ export function CompanyHistory({ companyId }: Readonly<{ companyId: Id<"companie
 
 	return (
 		<section aria-labelledby="company-history-heading" className="mt-8">
-			<h2 id="company-history-heading" className="mb-3 text-xl font-semibold">
+			<Heading size="xl" id="company-history-heading" className="mb-3">
 				Historikk
-			</h2>
+			</Heading>
 			<p className="mb-3 text-sm text-muted-foreground">Viser inntil 200 registrerte hendelser.</p>
 			{body}
 		</section>

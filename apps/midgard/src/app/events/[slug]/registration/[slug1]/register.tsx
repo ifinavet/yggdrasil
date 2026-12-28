@@ -3,6 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { Button } from "@workspace/ui/components/button";
+import { Heading } from "@workspace/ui/components/title";
 import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
@@ -68,9 +69,7 @@ export default function Register({
 
 	return (
 		<div className="mx-auto flex w-3/4 flex-col gap-4">
-			<h3 className="scroll-m-10 text-2xl font-semibold tracking-tight">
-				Du har fått tilbud om plass til arrangementet
-			</h3>
+			<Heading as="h3">Du har fått tilbud om plass til arrangementet</Heading>
 
 			<p className="leading-7 not-first:mt-2">
 				Du har fått muligheten til å delta på arrangementet. Hvis du godtar, vil du bli registrert

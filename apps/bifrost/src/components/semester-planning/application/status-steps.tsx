@@ -51,7 +51,7 @@ export function StatusSteps({ details }: Readonly<{ details: ApplicationDetails 
 					<li
 						key={label}
 						aria-current={index === current ? "step" : undefined}
-						className="relative flex flex-col items-center text-center text-[13px]"
+						className="relative flex flex-col items-center text-center text-caption"
 					>
 						{index < STEPS.length - 1 && (
 							<span
@@ -65,7 +65,7 @@ export function StatusSteps({ details }: Readonly<{ details: ApplicationDetails 
 						<span
 							aria-hidden
 							className={cn(
-								"relative z-10 grid size-8 place-items-center rounded-full border-2 bg-card text-[13px] font-semibold text-muted-foreground",
+								"relative z-10 grid size-8 place-items-center rounded-full border-2 bg-card text-caption font-semibold text-muted-foreground",
 								reached &&
 									(closed
 										? "border-muted-foreground bg-muted-foreground text-background"
@@ -85,7 +85,7 @@ export function StatusSteps({ details }: Readonly<{ details: ApplicationDetails 
 						</b>
 						<span
 							className={cn(
-								"text-[12.5px] text-muted-foreground tabular-nums",
+								"text-caption text-muted-foreground tabular-nums",
 								closed && "line-through",
 							)}
 						>

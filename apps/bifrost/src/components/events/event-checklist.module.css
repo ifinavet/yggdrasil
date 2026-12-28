@@ -17,7 +17,7 @@
 	padding: 10px 14px;
 	border-bottom: 2px solid transparent;
 	white-space: nowrap;
-	font-size: 14px;
+	font-size: 0.875rem;
 	color: var(--muted-foreground);
 	cursor: pointer;
 }
@@ -43,7 +43,7 @@
 	outline-offset: -2px;
 }
 .count {
-	font-size: 12px;
+	font-size: 0.75rem;
 	font-weight: 400;
 	border-radius: 4px;
 	padding: 1px 5px;
@@ -52,7 +52,7 @@
 }
 .title {
 	letter-spacing: -0.025em;
-	font-size: 18px;
+	font-size: 1.125rem;
 	font-weight: 600;
 	line-height: 1.4;
 }
@@ -66,12 +66,12 @@
 .context h3 {
 	margin: 0;
 	line-height: 1.4;
-	font-size: 14px;
+	font-size: 0.875rem;
 	font-weight: 600;
 	color: var(--foreground);
 }
 .context > span {
-	font-size: 12px;
+	font-size: 0.75rem;
 	color: var(--muted-foreground);
 }
 .tasks {
@@ -89,7 +89,7 @@
 .taskLabel {
 	cursor: pointer;
 	padding-block: 4px;
-	font-size: 16px;
+	font-size: 1rem;
 	font-weight: 400;
 	line-height: 1.5;
 }
@@ -100,7 +100,7 @@
 	flex-wrap: wrap;
 	gap: 6px;
 	margin-top: 14px;
-	font-size: 13px;
+	font-size: 0.8125rem;
 	line-height: 1.5;
 	color: var(--muted-foreground);
 }

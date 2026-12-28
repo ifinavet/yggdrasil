@@ -41,7 +41,7 @@ export function Note({
 			id={id}
 			role={role}
 			className={cn(
-				"flex flex-wrap items-center gap-2.5 rounded-lg px-3 py-2.5 text-[13px] leading-[1.45]",
+				"flex flex-wrap items-center gap-2.5 rounded-lg px-3 py-2.5 text-caption",
 				NOTE_TONES[tone],
 				className,
 			)}

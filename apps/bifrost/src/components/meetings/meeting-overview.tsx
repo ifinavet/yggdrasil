@@ -4,6 +4,7 @@ import { api } from "@workspace/backend/convex/api";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { Skeleton } from "@workspace/ui/components/skeleton";
+import { Heading } from "@workspace/ui/components/title";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Settings } from "lucide-react";
@@ -48,7 +49,7 @@ export function MeetingOverview() {
 	return (
 		<div className="grid gap-6">
 			<div className="flex flex-wrap items-center justify-between gap-2">
-				<h2 className="text-2xl font-semibold tracking-tight">Møter</h2>
+				<Heading>Møter</Heading>
 				{meetings?.configured && (
 					<div className="flex gap-2">
 						<Button variant="outline" asChild>

@@ -136,6 +136,8 @@
 }
 
 @theme inline {
+	--text-caption: 0.8125rem;
+	--text-caption--line-height: 1.45;
 	--color-background: var(--background);
 	--color-foreground: var(--foreground);
 	--color-card: var(--card);

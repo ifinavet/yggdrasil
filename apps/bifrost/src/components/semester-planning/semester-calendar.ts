@@ -3,7 +3,7 @@ import { differenceInCalendarMonths, format, parseISO } from "date-fns";
 import { nb } from "date-fns/locale";
 
 export const CALENDAR_CELL =
-	"grid h-9 w-full place-items-center rounded-md text-[13px] tabular-nums";
+	"grid h-9 max-sm:h-11 w-full place-items-center rounded-md text-caption tabular-nums";
 
 export function semesterCalendarProps(first: string, last: string, monthsClassName: string) {
 	const firstDay = parseISO(first);

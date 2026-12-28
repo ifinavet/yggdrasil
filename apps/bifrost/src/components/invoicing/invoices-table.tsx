@@ -15,6 +15,7 @@ import {
 	TableRow,
 } from "@workspace/ui/components/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
+import { Heading } from "@workspace/ui/components/title";
 import { usePaginatedQuery } from "convex/react";
 import Link from "next/link";
 import { LIST_CELL, LIST_HEAD } from "@/components/common/table-classes";
@@ -64,7 +65,7 @@ export function InvoicesTable() {
 	return (
 		<div className="flex flex-col gap-5">
 			<div>
-				<h1 className="text-2xl font-semibold tracking-tight">Fakturaer</h1>
+				<Heading as="h1">Fakturaer</Heading>
 			</div>
 			{process.env.NEXT_PUBLIC_LOCAL_DEV === "true" && (
 				<p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">

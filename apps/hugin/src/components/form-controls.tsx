@@ -8,7 +8,7 @@ export function ErrorLine({ id, children }: Readonly<{ id?: string; children: Re
 	return (
 		<p
 			id={id}
-			className={cn("m-0 mt-2 flex items-start gap-1.5 text-[13px] font-semibold", ERROR_TEXT)}
+			className={cn("m-0 mt-2 flex items-start gap-1.5 text-caption font-semibold", ERROR_TEXT)}
 		>
 			<CircleAlert aria-hidden className="mt-px size-3.5 flex-none" strokeWidth={2.4} />
 			<span>{children}</span>
@@ -45,7 +45,7 @@ export function CheckboxLine({
 					aria-describedby={error ? errorId : undefined}
 					className="mt-px size-5 rounded-md border-[1.5px] border-ring bg-card"
 				/>
-				<p className="m-0 text-[14px] leading-[1.45]">{children}</p>
+				<p className="m-0 text-sm">{children}</p>
 			</div>
 			{error && <ErrorLine id={errorId}>{error}</ErrorLine>}
 		</>

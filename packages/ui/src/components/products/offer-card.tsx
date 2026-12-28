@@ -1,3 +1,4 @@
+import { Heading } from "@workspace/ui/components/title";
 import { formatOfferCost, productParagraphs } from "@workspace/shared/products";
 import type { ReactNode } from "react";
 
@@ -13,7 +14,7 @@ export function OfferCard({
 	return (
 		<div className="overflow-clip rounded-lg bg-raised shadow-md">
 			<div className="flex h-48 flex-col justify-between bg-primary p-8 text-primary-foreground">
-				<h3 className="max-w-3/4 font-semibold text-2xl">{title}</h3>
+				<Heading as="h3" className="max-w-3/4">{title}</Heading>
 				{cost && <p className="">Kostnad: {cost} NOK eks. mva.</p>}
 			</div>
 			<div className="max-w-[80ch] p-6">

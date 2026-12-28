@@ -3,7 +3,7 @@ import type { CellKind } from "./cell-kind";
 export const CLOSED_COLUMN = "bg-muted/60 dark:bg-muted/40";
 
 export const CHIP_BASE =
-	"mx-auto my-2 grid h-8 w-10 place-items-center rounded-lg font-semibold text-[13px] tabular-nums transition-colors";
+	"mx-auto my-2 grid h-8 w-10 place-items-center rounded-lg font-semibold text-caption tabular-nums transition-colors";
 
 export const CELL_KIND_CLASSES: Record<Exclude<CellKind, "got">, string> = {
 	can: "border border-border bg-background text-foreground group-hover:border-foreground/40 group-hover:bg-muted",

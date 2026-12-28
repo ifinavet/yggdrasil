@@ -35,7 +35,7 @@ export default function EventReminderEmail({
 
 			{info ? (
 				<div
-					className="text-[14px] leading-[24px]"
+					className="text-sm leading-[24px]"
 					dangerouslySetInnerHTML={{ __html: renderMarkdown(info) }}
 				/>
 			) : null}

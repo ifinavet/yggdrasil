@@ -25,6 +25,7 @@ import { Note } from "@workspace/ui/components/note";
 import { OptionSelect } from "@workspace/ui/components/option-select";
 import { SafeHtml } from "@workspace/ui/components/safe-html";
 import { Textarea } from "@workspace/ui/components/textarea";
+import { Heading } from "@workspace/ui/components/title";
 import { useAction, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -381,7 +382,7 @@ function Review({ data, onDone }: Readonly<{ data: PlanningData; onDone: () => v
 			) : (
 				<>
 					<Box as="article" tone="plain" className="space-y-4 p-5">
-						<h2 className="text-2xl font-bold">{submission.draft.title}</h2>
+						<Heading>{submission.draft.title}</Heading>
 						<p className="font-medium">{submission.draft.teaser}</p>
 						<SafeHtml
 							html={submission.draft.description}

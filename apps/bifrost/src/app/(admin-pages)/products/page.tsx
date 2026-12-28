@@ -9,7 +9,7 @@ export default function Products() {
 	return (
 		<>
 			<ProductsBreadcrumb />
-			<div className="mb-4 flex justify-end gap-2">
+			<div className="mb-4 flex flex-wrap justify-end gap-2">
 				<Button asChild variant="outline">
 					<Link href={PRODUCT_ROUTES.tag}>
 						<Tags className="size-4" /> Merk arrangementer

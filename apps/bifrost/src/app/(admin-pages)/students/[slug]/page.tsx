@@ -10,6 +10,7 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "@workspace/ui/components/dialog";
+import { Heading } from "@workspace/ui/components/title";
 import { preloadQuery } from "convex/nextjs";
 import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
 import StudentPoints from "@/components/students/points-table/student-points";
@@ -37,7 +38,7 @@ export default async function StudentPage({
 				trail={[{ label: "Studenter", href: "/students" }, { label: "Administer student" }]}
 			/>
 
-			<h3 className="scroll-m-20 text-2xl font-semibold tracking-tight">Administer student</h3>
+			<Heading as="h3">Administer student</Heading>
 
 			<UpdateStudentForm preloadedStudent={preloadedStudent} />
 
@@ -46,7 +47,7 @@ export default async function StudentPage({
 				til clerk dashboardet.
 			</p>
 
-			<h3 className="scroll-m-20 text-2xl font-semibold tracking-tight">Prikker</h3>
+			<Heading as="h3">Prikker</Heading>
 			<div className="flex flex-col gap-4">
 				<Dialog>
 					<DialogTrigger asChild>

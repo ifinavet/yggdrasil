@@ -58,7 +58,7 @@ export function SearchField({
 				{shortcutKeys.map((key) => (
 					<kbd
 						key={key}
-						className="rounded-[4px] border bg-muted px-[5px] font-medium font-sans text-[11px] text-muted-foreground leading-[18px]"
+						className="rounded-[4px] border bg-muted px-[5px] font-medium font-sans text-xs text-muted-foreground leading-4.5"
 					>
 						{key}
 					</kbd>

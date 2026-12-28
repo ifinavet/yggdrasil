@@ -1,5 +1,6 @@
 import { Input } from "@workspace/ui/components/input";
 import { Textarea } from "@workspace/ui/components/textarea";
+import { Heading } from "@workspace/ui/components/title";
 import type { ComponentProps, ReactNode } from "react";
 import { getQuestionDescriptionIds, QuestionBlock } from "@/components/input-cards/question-block";
 import { isOptionalQuestion, type QuestionKey, questionNumber } from "@/lib/company-application";
@@ -7,9 +8,9 @@ import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-ques
 
 export function FormSection({ children }: Readonly<{ children: ReactNode }>) {
 	return (
-		<h2 className="m-0 mt-[26px] text-[17px] leading-tight font-bold tracking-[-0.01em] text-primary">
+		<Heading size="lg" className="mt-[26px] text-primary">
 			{children}
-		</h2>
+		</Heading>
 	);
 }
 
@@ -103,7 +104,7 @@ export function FieldLabel({
 }: Readonly<{ htmlFor: string; label: string; children: ReactNode }>) {
 	return (
 		<div className="grid gap-1">
-			<label htmlFor={htmlFor} className="text-[12.5px] font-semibold text-muted-foreground">
+			<label htmlFor={htmlFor} className="text-caption font-semibold text-muted-foreground">
 				{label}
 			</label>
 			{children}

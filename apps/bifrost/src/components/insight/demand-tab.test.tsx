@@ -61,7 +61,7 @@ function render(
 	);
 }
 
-const SELECTED_COLUMN = /class="fill-foreground text-\[11\.5px\] font-medium">([VH]\d{2})/g;
+const SELECTED_COLUMN = /class="fill-foreground text-xs font-medium">([VH]\d{2})/g;
 const selectedColumns = (html: string) =>
 	[...html.matchAll(SELECTED_COLUMN)].map(([, code]) => code);
 

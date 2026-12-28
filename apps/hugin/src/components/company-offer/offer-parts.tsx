@@ -7,18 +7,22 @@ import { MAX_OFFER_COMMENT_LENGTH } from "@workspace/shared/semester/limits";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { Textarea } from "@workspace/ui/components/textarea";
+import { Heading } from "@workspace/ui/components/title";
 import { cn } from "@workspace/ui/lib/utils";
 import { useQuery } from "convex/react";
 import { ChevronLeft } from "lucide-react";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useRef } from "react";
 import { ErrorLine, linkClass } from "@/components/form-controls";
 import { fieldErrorText } from "@/components/input-cards/question-block";
 import { COMPANY_OFFER_COPY as COPY } from "@/lib/company-offer-copy";
 import { offerDayHeading } from "@/lib/company-offer-format";
 import type { KnownOffer } from "./company-offer";
 
-export const OFFER_TITLE_CLASS =
-	"m-0 font-bold text-[21px] text-primary leading-[1.22] tracking-[-0.015em] outline-none";
+export function OfferTitle({ className, ...props }: ComponentProps<typeof Heading>) {
+	return (
+		<Heading as="h1" size="xl" className={cn("text-primary outline-none", className)} {...props} />
+	);
+}
 
 export function OfferDayCard({
 	date,
@@ -37,7 +41,7 @@ export function OfferDayCard({
 		>
 			<p
 				className={cn(
-					"m-0 text-[22px] leading-tight font-bold tracking-[-0.015em] tabular-nums",
+					"m-0 text-xl leading-tight font-bold tabular-nums",
 					tone === "replaced" && "line-through",
 				)}
 			>
@@ -45,7 +49,7 @@ export function OfferDayCard({
 			</p>
 			<p
 				className={cn(
-					"m-0 mt-[3px] text-[13.5px]",
+					"m-0 mt-[3px] text-caption",
 					tone === "open" ? "text-[oklch(0.88_0.02_274)]" : "text-muted-foreground",
 				)}
 			>
@@ -70,7 +74,7 @@ export function OfferFacts({ offer }: Readonly<{ offer: KnownOffer }>) {
 						href={offer.termsUrl}
 						target="_blank"
 						rel="noreferrer"
-						className={cn(linkClass, "text-[13.5px] font-semibold whitespace-nowrap")}
+						className={cn(linkClass, "text-caption font-semibold whitespace-nowrap")}
 					>
 						{facts.termsLink}
 					</a>
@@ -82,7 +86,7 @@ export function OfferFacts({ offer }: Readonly<{ offer: KnownOffer }>) {
 
 function Fact({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
 	return (
-		<div className="flex justify-between gap-3 border-t border-border py-[11px] text-[14px] first:border-t-0">
+		<div className="flex justify-between gap-3 border-t border-border py-[11px] text-sm first:border-t-0">
 			<dt className="text-muted-foreground">{label}</dt>
 			<dd className="m-0 min-w-0 text-right">{children}</dd>
 		</div>
@@ -120,10 +124,10 @@ export function StepHeader({
 				<ChevronLeft className="size-4" aria-hidden />
 				{COPY.back}
 			</Button>
-			<h1 ref={heading} tabIndex={-1} className={cn(OFFER_TITLE_CLASS, "mt-2")}>
+			<OfferTitle ref={heading} tabIndex={-1} className="mt-2">
 				{title}
-			</h1>
-			<p className="m-0 mt-2 text-[14.5px] leading-normal">{children}</p>
+			</OfferTitle>
+			<p className="m-0 mt-2 text-sm leading-normal">{children}</p>
 		</>
 	);
 }
@@ -138,9 +142,9 @@ export function CommentField({
 
 	return (
 		<div className="mt-[22px]">
-			<label htmlFor={id} className="mb-2.5 block text-[15px] leading-[1.35] font-semibold">
+			<label htmlFor={id} className="mb-2.5 block text-base font-semibold">
 				{label}{" "}
-				<span className="text-[13px] font-normal text-muted-foreground">{COPY.optional}</span>
+				<span className="text-caption font-normal text-muted-foreground">{COPY.optional}</span>
 			</label>
 			<Textarea
 				inputSize="lg"

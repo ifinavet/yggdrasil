@@ -21,7 +21,7 @@ export function MiniBars({ bars }: Readonly<{ bars: readonly MiniBar[] }>) {
 				))}
 			</div>
 			<div
-				className="mt-1.5 grid gap-1.5 text-center text-[10.5px] text-muted-foreground"
+				className="mt-1.5 grid gap-1.5 text-center text-xs text-muted-foreground"
 				style={columns}
 			>
 				{bars.map((bar) => (

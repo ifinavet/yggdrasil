@@ -1,7 +1,7 @@
 export function FormProgress({ answered, total }: Readonly<{ answered: number; total: number }>) {
 	return (
 		<div className="sticky top-0 z-4 flex items-center gap-2.5 bg-background py-3">
-			<span className="text-[12.5px] font-semibold whitespace-nowrap text-muted-foreground tabular-nums">
+			<span className="text-caption font-semibold whitespace-nowrap text-muted-foreground tabular-nums">
 				{answered} av {total} besvart
 			</span>
 			<span className="h-1 flex-1 overflow-hidden rounded-full bg-secondary">

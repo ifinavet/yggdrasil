@@ -2,6 +2,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { isMissingDocumentError } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
+import { Heading } from "@workspace/ui/components/title";
 import { fetchQuery } from "convex/nextjs";
 import { Download } from "lucide-react";
 import type { Metadata } from "next";
@@ -38,7 +39,7 @@ async function LoadedTerms({ params }: Readonly<{ params: Promise<{ semesterId: 
 	return (
 		<>
 			<div className="flex flex-wrap items-center justify-between gap-3">
-				<h1 className="text-2xl font-semibold">Standardvilkår for {terms.name.toLowerCase()}</h1>
+				<Heading as="h1">Standardvilkår for {terms.name.toLowerCase()}</Heading>
 				<Button asChild variant="outline">
 					<a href={terms.url} download>
 						<Download /> Last ned PDF

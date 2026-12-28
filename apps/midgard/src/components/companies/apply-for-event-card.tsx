@@ -9,6 +9,7 @@ import {
 } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { Skeleton } from "@workspace/ui/components/skeleton";
+import { Heading } from "@workspace/ui/components/title";
 import { cn } from "@workspace/ui/lib/utils";
 import { fetchQuery } from "convex/nextjs";
 import { ArrowRight } from "lucide-react";
@@ -29,9 +30,7 @@ export default async function ApplyForEventCard() {
 	if (!semester) {
 		return (
 			<ContainerCard className={CARD}>
-				<h2 className="text-2xl font-semibold tracking-tight text-primary">
-					Søknadene er stengt akkurat nå
-				</h2>
+				<Heading className="text-primary">Søknadene er stengt akkurat nå</Heading>
 				<p className="text-base">
 					Legg igjen e-posten deres, så sier vi ifra så fort dere kan søke om bedriftsarrangement.
 				</p>
@@ -63,10 +62,10 @@ export function ApplyForEventCardContent({
 
 	return (
 		<ContainerCard className={cn(CARD, className)}>
-			<h2 className="text-2xl font-semibold tracking-tight text-primary">
+			<Heading className="text-primary">
 				Søk om bedriftsarrangement{" "}
 				{semesterName(semester.term, semester.year, { inSentence: true })}
-			</h2>
+			</Heading>
 			<p className="text-base">
 				{deadlinePassed ? "Søknadsfristen var" : "Søknadsfrist"}
 				<b className="block text-xl font-semibold text-primary first-letter:uppercase">

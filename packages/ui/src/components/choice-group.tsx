@@ -55,7 +55,7 @@ export function ChoiceGroup<T extends string>({
 						<label
 							htmlFor={id}
 							className={cn(
-								"relative flex min-h-[54px] cursor-pointer items-center gap-3 rounded-xl border px-[14px] py-2.5 font-semibold text-[15px] leading-[1.3] transition-[background-color,border-color,color] duration-150 active:scale-[0.99]",
+								"relative flex min-h-[54px] cursor-pointer items-center gap-3 rounded-xl border px-[14px] py-2.5 font-semibold text-base transition-[background-color,border-color,color] duration-150 active:scale-[0.99]",
 								PEER_FOCUS,
 								layout === "row" && "h-full justify-center text-center",
 								cardTone(selected, invalid),
@@ -77,7 +77,7 @@ export function ChoiceGroup<T extends string>({
 								{option.description && (
 									<small
 										className={cn(
-											"mt-0.5 block font-normal text-[13px]",
+											"mt-0.5 block font-normal text-caption",
 											selected ? "bg-primary text-[oklch(0.88_0.02_274)]" : "text-muted-foreground",
 										)}
 									>
