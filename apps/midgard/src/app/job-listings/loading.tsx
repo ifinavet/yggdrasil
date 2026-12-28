@@ -1,4 +1,5 @@
 import { placeholderKeys } from "@workspace/shared/utils";
+import { Box } from "@workspace/ui/components/box";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Title } from "@workspace/ui/components/title";
 import JobListingBanner from "@/components/job-listings/job-listing-banner";
@@ -13,7 +14,10 @@ export default function JobListingsLoading() {
 			</Title>
 
 			<div className="flex w-full max-w-[1300px] flex-col gap-4 sm:mx-auto md:flex-row">
-				<div className="hidden h-fit w-fit space-y-6 rounded-lg border px-4 py-6 shadow-xs md:inline-block">
+				<Box
+					tone="plain"
+					className="hidden h-fit w-fit space-y-6 px-4 py-6 shadow-xs md:inline-block"
+				>
 					<div>
 						<Skeleton className="h-10 w-[220px]" />
 					</div>
@@ -45,7 +49,7 @@ export default function JobListingsLoading() {
 					<div>
 						<Skeleton className="h-9 w-full rounded-md" />
 					</div>
-				</div>
+				</Box>
 
 				<div className="mx-6 inline-block w-fit md:hidden">
 					<Skeleton className="h-12 w-40 rounded-md" />

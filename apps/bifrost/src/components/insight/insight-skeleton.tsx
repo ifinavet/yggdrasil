@@ -1,10 +1,11 @@
+import { Box } from "@workspace/ui/components/box";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 
 const ROW_WIDTHS = [72, 55, 90, 63, 80];
 
 function BarsSkeleton({ rows }: Readonly<{ rows: number }>) {
 	return (
-		<section className="min-w-0 rounded-lg border bg-card">
+		<Box as="section" className="min-w-0">
 			<div className="px-4 pt-3.5 pb-2">
 				<Skeleton className="h-3.5 w-[45%]" />
 			</div>
@@ -20,21 +21,21 @@ function BarsSkeleton({ rows }: Readonly<{ rows: number }>) {
 					</div>
 				))}
 			</div>
-		</section>
+		</Box>
 	);
 }
 
 export function InsightSkeleton() {
 	return (
 		<div className="grid gap-4 max-md:gap-3" aria-busy>
-			<section className="rounded-lg border bg-card">
+			<Box as="section">
 				<div className="px-4 pt-3.5 pb-2">
 					<Skeleton className="h-3.5 w-[22%]" />
 				</div>
 				<div className="p-3">
 					<Skeleton className="h-50 max-md:h-35" />
 				</div>
-			</section>
+			</Box>
 			<div className="grid gap-4 max-md:gap-3 md:grid-cols-2">
 				<BarsSkeleton rows={5} />
 				<BarsSkeleton rows={3} />

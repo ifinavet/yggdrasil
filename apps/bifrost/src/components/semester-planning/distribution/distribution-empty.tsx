@@ -4,7 +4,7 @@ import type { Doc } from "@workspace/backend/convex/dataModel";
 import { huginUrl } from "@workspace/shared/constants/hugin-url";
 import { formatDay } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
-import { Panel } from "@workspace/ui/components/products/panel";
+import { EmptyState } from "@workspace/ui/components/empty-state";
 import { Link2 } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
@@ -51,22 +51,23 @@ export function DistributionEmpty({
 	};
 
 	return (
-		<Panel className="px-4 py-14 text-center">
-			<p className="text-base font-semibold">Ingen søknader ennå</p>
-			<p className="mx-auto mt-1.5 mb-4 max-w-prose text-[13.5px] text-muted-foreground">
-				{formStatus(semester, dates)}
-			</p>
-			<div className="flex flex-wrap justify-center gap-2">
-				{semester.status === "open" && (
-					<Button variant="outline" onClick={() => void copyFormLink()}>
-						<Link2 aria-hidden />
-						Kopier lenke til skjemaet
+		<EmptyState
+			title="Ingen søknader ennå"
+			action={
+				<>
+					{semester.status === "open" && (
+						<Button variant="outline" onClick={() => void copyFormLink()}>
+							<Link2 aria-hidden />
+							Kopier lenke til skjemaet
+						</Button>
+					)}
+					<Button variant="outline" onClick={openSettings}>
+						Innstillinger
 					</Button>
-				)}
-				<Button variant="outline" onClick={openSettings}>
-					Innstillinger
-				</Button>
-			</div>
-		</Panel>
+				</>
+			}
+		>
+			{formStatus(semester, dates)}
+		</EmptyState>
 	);
 }

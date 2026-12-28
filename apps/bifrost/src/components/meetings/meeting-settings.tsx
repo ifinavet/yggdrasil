@@ -13,6 +13,7 @@ import {
 } from "@workspace/shared/board-meetings";
 import { formatDay, isIsoDate } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field";
@@ -56,13 +57,13 @@ function SettingsGroup({
 	children,
 }: Readonly<{ title: string; children: React.ReactNode }>) {
 	return (
-		<fieldset className="rounded-lg border bg-card">
+		<Box as="fieldset">
 			<legend className="sr-only">{title}</legend>
 			<p aria-hidden className="border-b px-4 py-3 text-sm font-medium">
 				{title}
 			</p>
 			<div className="grid gap-5 p-4">{children}</div>
-		</fieldset>
+		</Box>
 	);
 }
 
@@ -260,7 +261,7 @@ function SettingsForm({
 				</div>
 				<div className="grid gap-2 text-sm">
 					<p className="font-medium">Slik blir innkallingen i Slack</p>
-					<div className="rounded-lg border bg-muted/40 p-4 text-sm">
+					<Box tone="muted" className="p-4 text-sm">
 						<p className="font-semibold">Navet Bot</p>
 						<p className="font-semibold">Neste styremøte</p>
 						{hasFirstDate &&
@@ -268,7 +269,7 @@ function SettingsForm({
 								<p key={line}>{line}</p>
 							))}
 						<p className="text-primary">Åpne saksliste</p>
-					</div>
+					</Box>
 				</div>
 			</SettingsGroup>
 

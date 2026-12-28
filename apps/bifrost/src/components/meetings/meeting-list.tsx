@@ -2,6 +2,7 @@
 
 import { formatDay } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
 import { CircleAlert, FileText } from "lucide-react";
@@ -80,7 +81,7 @@ export function NextMeeting({ meeting, board }: MeetingProps) {
 	return (
 		<section className="grid gap-2">
 			<h3 className="text-sm font-medium">Neste styremøte</h3>
-			<div className="overflow-hidden rounded-lg border bg-card">
+			<Box className="overflow-hidden">
 				<div className="flex flex-wrap items-center justify-between gap-4 p-4">
 					<div className="grid gap-1 text-sm">
 						<p className="text-2xl font-semibold tracking-tight">
@@ -105,7 +106,7 @@ export function NextMeeting({ meeting, board }: MeetingProps) {
 					</div>
 				</div>
 				{open && <MovePanel meeting={meeting} onClose={toggle} />}
-			</div>
+			</Box>
 		</section>
 	);
 }
@@ -159,7 +160,7 @@ export function MeetingList({
 				{title}
 				<span className="font-normal text-muted-foreground tabular-nums">{meetings.length}</span>
 			</h3>
-			<ul className="overflow-hidden rounded-lg border">
+			<Box as="ul" tone="plain" className="overflow-hidden">
 				{meetings.map((meeting) => (
 					<MeetingItem key={meeting._id} meeting={meeting} board={board} />
 				))}
@@ -168,7 +169,7 @@ export function MeetingList({
 						Ingen flere møter er planlagt.
 					</li>
 				)}
-			</ul>
+			</Box>
 		</section>
 	);
 }

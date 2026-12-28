@@ -5,6 +5,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { semesterName } from "@workspace/shared/semester/labels";
 import { formatDay, isSameSemester, osloToday, termOfDay } from "@workspace/shared/time";
+import { Box } from "@workspace/ui/components/box";
 import { Note } from "@workspace/ui/components/note";
 import { cn } from "@workspace/ui/lib/utils";
 import { useAction, useQuery } from "convex/react";
@@ -237,12 +238,11 @@ export function ApplicationForm({
 
 function Deadline({ date, late }: Readonly<{ date: string; late: boolean }>) {
 	return (
-		<div
+		<Box
 			className={cn(
-				"mt-3.5 flex gap-2.5 rounded-xl border px-[14px] py-3",
-				late
-					? "border-[color-mix(in_oklab,var(--warning)_45%,var(--border))] bg-[color-mix(in_oklab,var(--warning)_10%,var(--card))]"
-					: "border-border bg-card",
+				"mt-3.5 flex gap-2.5 rounded-xl px-[14px] py-3",
+				late &&
+					"border-[color-mix(in_oklab,var(--warning)_45%,var(--border))] bg-[color-mix(in_oklab,var(--warning)_10%,var(--card))]",
 			)}
 		>
 			<CalendarClock
@@ -258,6 +258,6 @@ function Deadline({ date, late }: Readonly<{ date: string; late: boolean }>) {
 				</p>
 				{late && <p className="m-0 mt-1 text-[13.5px] leading-[1.45]">{COPY.lateNotice}</p>}
 			</div>
-		</div>
+		</Box>
 	);
 }

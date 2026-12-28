@@ -1,6 +1,7 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import type { SavedBillingAddress } from "@workspace/shared/companies/billing-address";
+import { Box } from "@workspace/ui/components/box";
 import { RadioGroup, RadioGroupItem } from "@workspace/ui/components/radio-group";
 import { useQuery } from "convex/react";
 import { useId } from "react";
@@ -27,11 +28,13 @@ export function BillingAddressPicker({
 	const id = useId();
 	if (saved.length === 0) return null;
 	return (
-		<RadioGroup
+		<Box
+			as={RadioGroup}
+			divided
 			aria-label={billingCopy.address}
 			value={value || NEW_ADDRESS}
 			onValueChange={(next) => onChange(next === NEW_ADDRESS ? "" : next)}
-			className="gap-0 divide-y rounded-xl border bg-card"
+			className="gap-0 rounded-xl"
 		>
 			{saved.map(({ _id, address, email }) => (
 				<label key={_id} htmlFor={`${id}-${_id}`} className="flex cursor-pointer gap-3 p-4 text-sm">
@@ -46,6 +49,6 @@ export function BillingAddressPicker({
 				<RadioGroupItem id={`${id}-new`} value={NEW_ADDRESS} className="mt-0.5" />
 				{billingCopy.newAddress}
 			</label>
-		</RadioGroup>
+		</Box>
 	);
 }

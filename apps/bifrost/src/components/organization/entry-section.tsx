@@ -1,6 +1,7 @@
 "use client";
 
 import type { Id } from "@workspace/backend/convex/dataModel";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
@@ -67,19 +68,21 @@ export function EntrySection<T extends Entry>({
 			{(adding || (entries && entries.length > 0)) && (
 				<ul className={cn("grid items-start gap-3", className)}>
 					{adding && (
-						<li className="rounded-lg border bg-card p-4">
+						<Box as="li" className="p-4">
 							{renderForm(null, () => onAddingChange(false))}
-						</li>
+						</Box>
 					)}
 					{entries?.map((entry, index) =>
 						entry._id === editingId ? (
-							<li key={entry._id} className="rounded-lg border bg-card p-4">
+							<Box as="li" key={entry._id} className="p-4">
 								{renderForm(entry, () => setEditingId(undefined))}
-							</li>
+							</Box>
 						) : (
-							<li
+							<Box
+								as="li"
+								tone="plain"
 								key={entry._id}
-								className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 rounded-lg border p-4"
+								className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 p-4"
 							>
 								<div className="min-w-0 flex-1 basis-44">
 									<h3 className="font-medium wrap-anywhere">{entry.name}</h3>
@@ -107,7 +110,7 @@ export function EntrySection<T extends Entry>({
 										<Trash2 aria-hidden />
 									</Button>
 								</div>
-							</li>
+							</Box>
 						),
 					)}
 				</ul>

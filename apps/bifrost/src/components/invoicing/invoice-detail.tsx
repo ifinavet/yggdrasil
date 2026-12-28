@@ -6,8 +6,8 @@ import { formatNokFromOre } from "@workspace/shared/products";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
-import { Callout } from "@workspace/ui/components/products/callout";
-import { Panel, PanelBody } from "@workspace/ui/components/products/panel";
+import { Note } from "@workspace/ui/components/note";
+import { Panel, PanelBody } from "@workspace/ui/components/panel";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Copy, ExternalLink } from "lucide-react";
@@ -141,55 +141,51 @@ function InvoiceGuidance({
 }>) {
 	if (invoice.status === "sent") {
 		return (
-			<Callout tone="neutral">
+			<Note tone="neutral">
 				Merket som sendt{" "}
 				{invoice.sentAt && formatOsloDate(invoice.sentAt, DATE_PATTERNS.numericDate)}. Opplysningene
 				nedenfor viser grunnlaget som ble brukt da fakturaen ble merket som sendt.
-			</Callout>
+			</Note>
 		);
 	}
 	const sponsorStartUnsettled = preview.kind === "reconcile" && invoice.cancelledForSponsor;
 	if (invoice.status === "cancelled" && !sponsorStartUnsettled) {
 		return (
-			<Callout tone="neutral">
+			<Note tone="neutral">
 				Dette grunnlaget er avbrutt og skal ikke faktureres.
 				{preview.kind === "ready" &&
 					delivered &&
 					" Er fakturaen allerede sendt i Fiken, marker den som sendt her."}
 				{preview.kind === "reconcile" &&
 					` Er fakturaen allerede sendt i Fiken, velg først datoen ${preview.company.name} ble hovedsponsor. ${START_DATE_CONSEQUENCE}`}
-			</Callout>
+			</Note>
 		);
 	}
 	if (preview.kind === "reconcile") {
 		return (
-			<Callout tone="danger">
+			<Note tone="bad">
 				{preview.error} Velg datoen {preview.company.name} ble hovedsponsor.{" "}
 				{START_DATE_CONSEQUENCE}
-			</Callout>
+			</Note>
 		);
 	}
 	if (preview.kind !== "ready") {
 		return (
-			<Callout tone="danger">
+			<Note tone="bad">
 				{preview.kind === "fail" ? preview.error : "Grunnlaget er ikke lenger aktivt."} Kontroller
 				grunnlaget før fakturering.
-			</Callout>
+			</Note>
 		);
 	}
 	if (!delivered) {
 		return (
-			<Callout tone="neutral">
+			<Note tone="neutral">
 				Leveransen er planlagt {formatOsloDate(invoice.serviceAt, DATE_PATTERNS.numericDate)}. Den
 				kan merkes som sendt etter at den er gjennomført.
-			</Callout>
+			</Note>
 		);
 	}
-	return (
-		<Callout tone="info">
-			Opprett og send fakturaen i Fiken. Marker den som sendt her når du er ferdig.
-		</Callout>
-	);
+	return <Note>Opprett og send fakturaen i Fiken. Marker den som sendt her når du er ferdig.</Note>;
 }
 
 export function InvoiceDetail({ id }: Readonly<{ id: Id<"invoices"> }>) {

@@ -4,6 +4,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { evenSamples, monotonePath } from "@workspace/shared/insight";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
+import { Box } from "@workspace/ui/components/box";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { cn } from "@workspace/ui/lib/utils";
@@ -328,7 +329,7 @@ function CollapsedStrip({
 				setOpen(value);
 			}}
 		>
-			<section className="flex items-center gap-3 rounded-lg border bg-card px-4 py-2.5 max-md:px-3">
+			<Box as="section" className="flex items-center gap-3 px-4 py-2.5 max-md:px-3">
 				<PopoverTrigger asChild>
 					<button
 						type="button"
@@ -357,7 +358,7 @@ function CollapsedStrip({
 						Vis
 					</button>
 				)}
-			</section>
+			</Box>
 			<PopoverContent
 				align="start"
 				sideOffset={6}
@@ -389,9 +390,9 @@ export function LiveStrip({
 
 	if (!data) {
 		return (
-			<div className="rounded-lg border p-4" aria-busy>
+			<Box tone="plain" className="p-4" aria-busy>
 				<Skeleton className="h-4 w-48" />
-			</div>
+			</Box>
 		);
 	}
 	if (data.events.length === 0) return null;

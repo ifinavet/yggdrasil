@@ -4,6 +4,7 @@ import { COMPANY_CONTACT_EMAIL } from "@workspace/shared/constants";
 import { productOfRow } from "@workspace/shared/products";
 import { VENUE_LABELS } from "@workspace/shared/semester/labels";
 import { MAX_OFFER_COMMENT_LENGTH } from "@workspace/shared/semester/limits";
+import { Box } from "@workspace/ui/components/box";
 import { cn } from "@workspace/ui/lib/utils";
 import { useQuery } from "convex/react";
 import { ChevronLeft } from "lucide-react";
@@ -55,7 +56,7 @@ export function OfferDayCard({
 export function OfferFacts({ offer }: Readonly<{ offer: KnownOffer }>) {
 	const { facts } = COPY;
 	return (
-		<dl className="m-0 mt-3 rounded-[14px] border border-border bg-card px-4 py-1">
+		<Box as="dl" className="m-0 mt-3 rounded-xl px-4 py-1">
 			<Fact label={facts.type}>
 				{productOfRow(useQuery(api.products.queries.listEvent) ?? [], offer)?.name}
 			</Fact>
@@ -73,7 +74,7 @@ export function OfferFacts({ offer }: Readonly<{ offer: KnownOffer }>) {
 					</a>
 				</Fact>
 			)}
-		</dl>
+		</Box>
 	);
 }
 

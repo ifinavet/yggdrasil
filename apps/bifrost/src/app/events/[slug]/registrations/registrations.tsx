@@ -208,12 +208,7 @@ export function Registrations({
 						</Button>
 					</div>
 				</div>
-				<DataTable
-					columns={columns}
-					data={registeredData}
-					empty_message="Fant ingen påmeldte"
-					className="overflow-clip rounded-lg"
-				/>
+				<DataTable columns={columns} data={registeredData} empty_message="Fant ingen påmeldte" />
 			</TabsContent>
 
 			<TabsContent value="waitlist">
@@ -222,12 +217,7 @@ export function Registrations({
 						Venteliste
 					</h2>
 				</div>
-				<DataTable
-					columns={columns}
-					data={waitlistData}
-					empty_message="Ingen på venteliste"
-					className="overflow-clip rounded-lg"
-				/>
+				<DataTable columns={columns} data={waitlistData} empty_message="Ingen på venteliste" />
 			</TabsContent>
 		</Tabs>
 	);

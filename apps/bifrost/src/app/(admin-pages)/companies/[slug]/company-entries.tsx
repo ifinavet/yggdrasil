@@ -2,6 +2,7 @@
 
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { convexErrorMessage } from "@workspace/shared/utils";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { Pencil, Plus, Trash2 } from "lucide-react";
@@ -50,7 +51,7 @@ export function CompanyEntries<Entry extends { _id: string }>({
 				</Button>
 			</div>
 			{(isAdding || entries.length > 0) && (
-				<ul className="divide-y rounded-lg border bg-card">
+				<Box as="ul" divided>
 					{isAdding && <li className="p-4">{renderForm(close)}</li>}
 					{entries.map((entry) =>
 						entry._id === editing ? (
@@ -83,7 +84,7 @@ export function CompanyEntries<Entry extends { _id: string }>({
 							</li>
 						),
 					)}
-				</ul>
+				</Box>
 			)}
 		</section>
 	);

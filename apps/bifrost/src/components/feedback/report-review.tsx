@@ -5,6 +5,7 @@ import { api } from "@workspace/backend/convex/api";
 import { reportRecipientSchema } from "@workspace/shared/feedback/report";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Badge } from "@workspace/ui/components/badge";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { FeedbackReportView } from "@workspace/ui/components/feedback/report";
 import { LabeledField } from "@workspace/ui/components/form-fields";
@@ -65,8 +66,10 @@ export function ReportReview({ report, answers }: Readonly<{ report: Report; ans
 	const status = reportStatusLabel(report);
 	return (
 		<div className="w-full space-y-6">
-			<form
-				className="rounded-lg border bg-muted/40 p-5"
+			<Box
+				as="form"
+				tone="muted"
+				className="p-5"
 				onSubmit={(event) => {
 					event.preventDefault();
 					void form.handleSubmit();
@@ -137,7 +140,7 @@ export function ReportReview({ report, answers }: Readonly<{ report: Report; ans
 						</div>
 					</div>
 				</fieldset>
-			</form>
+			</Box>
 			<div className="flex justify-end">
 				<Sheet>
 					<SheetTrigger asChild>
@@ -219,9 +222,9 @@ export function ReportReview({ report, answers }: Readonly<{ report: Report; ans
 					</SheetContent>
 				</Sheet>
 			</div>
-			<div className="mx-auto max-w-[800px] overflow-hidden rounded-[10px] border bg-card">
+			<Box className="mx-auto max-w-[800px] overflow-hidden">
 				<FeedbackReportView report={report} answers={answers} allowExport={false} />
-			</div>
+			</Box>
 		</div>
 	);
 }

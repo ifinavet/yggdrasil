@@ -2,6 +2,7 @@
 
 import { type FeedbackField, MAX_FEEDBACK_OPTIONS } from "@workspace/shared/feedback";
 import { Badge } from "@workspace/ui/components/badge";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { Field, FieldLabel } from "@workspace/ui/components/field";
@@ -72,12 +73,13 @@ export function QuestionCard({
 	const idPrefix = `${readOnly ? "version" : "draft"}-${question.key}`;
 	const ChevronIcon = isOpen ? ChevronUpIcon : ChevronDownIcon;
 	return (
-		<li
+		<Box
+			as="li"
 			data-question-card
 			onDragOver={onDragOver}
 			onDrop={onDrop}
 			className={cn(
-				"group rounded-lg border bg-card transition-colors",
+				"group transition-colors",
 				isOpen ? "border-primary" : "hover:border-primary/35",
 				isDragging && "opacity-50",
 			)}
@@ -208,7 +210,7 @@ export function QuestionCard({
 					)}
 				</fieldset>
 			)}
-		</li>
+		</Box>
 	);
 }
 

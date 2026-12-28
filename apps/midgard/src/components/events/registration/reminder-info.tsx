@@ -7,6 +7,7 @@ import { Note } from "@workspace/ui/components/note";
 import { SafeHtml } from "@workspace/ui/components/safe-html";
 import { cn } from "@workspace/ui/lib/utils";
 import { useQuery } from "convex/react";
+import { Info } from "lucide-react";
 
 export default function ReminderInfo({
 	className,
@@ -23,11 +24,8 @@ export default function ReminderInfo({
 
 	return (
 		<Note
-			tone="info"
-			className={cn(
-				"rounded-xl p-6 text-base dark:bg-blue-950/60 dark:text-blue-50 [&>svg]:mt-1 [&>svg]:size-5",
-				className,
-			)}
+			icon={<Info aria-hidden className="mt-1 size-5 shrink-0" />}
+			className={cn("rounded-xl p-6 text-base dark:bg-blue-950/60 dark:text-blue-50", className)}
 		>
 			<div className="flex flex-col gap-2">
 				<p className="text-lg font-semibold">Viktig info</p>

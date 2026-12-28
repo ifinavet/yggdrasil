@@ -50,9 +50,5 @@ export default function StudentsWithPointsOverview() {
 		[router],
 	);
 
-	return (
-		<div className="overflow-clip rounded-md border">
-			<DataTable columns={columns} data={students ?? NO_STUDENTS} onRowClick={handleRowClick} />
-		</div>
-	);
+	return <DataTable columns={columns} data={students ?? NO_STUDENTS} onRowClick={handleRowClick} />;
 }

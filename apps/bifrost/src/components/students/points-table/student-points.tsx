@@ -43,12 +43,5 @@ export default function StudentPoints({ student_id }: Readonly<{ student_id: Id<
 		awardedTime: new Date(point._creationTime),
 	}));
 
-	return (
-		<BaseDataTable
-			columns={columns}
-			data={data}
-			emptyMessage="Ingen prikker funnet"
-			styles={{ container: "overflow-clip rounded-md border" }}
-		/>
-	);
+	return <BaseDataTable columns={columns} data={data} emptyMessage="Ingen prikker funnet" />;
 }

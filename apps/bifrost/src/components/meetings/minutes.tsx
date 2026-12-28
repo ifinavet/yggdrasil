@@ -2,6 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import { renderMarkdown } from "@workspace/shared/markdown";
+import { Box } from "@workspace/ui/components/box";
 import { SafeHtml } from "@workspace/ui/components/safe-html";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
@@ -23,15 +24,16 @@ function MinutesText({ id }: Readonly<{ id: string }>) {
 
 	if (error)
 		return (
-			<p className="rounded-lg border bg-card p-4 text-sm">
+			<Box as="p" className="p-4 text-sm">
 				Dokumentet kan ikke vises her. Åpne det i Google Docs.
-			</p>
+			</Box>
 		);
 	if (text === undefined) return <Skeleton className="h-96 w-full" />;
 	return (
-		<SafeHtml
+		<Box
+			as={SafeHtml}
 			html={renderMarkdown(text)}
-			className="prose dark:prose-invert max-w-none rounded-lg border bg-card p-4 wrap-anywhere sm:p-6"
+			className="prose dark:prose-invert max-w-none p-4 wrap-anywhere sm:p-6"
 		/>
 	);
 }
@@ -43,11 +45,11 @@ export function Minutes({
 }: Readonly<{ id: string } & Pick<MeetingDetails["meeting"], "docUrl" | "status">>) {
 	if (!docUrl)
 		return (
-			<p className="rounded-lg border bg-card p-4 text-sm">
+			<Box as="p" className="p-4 text-sm">
 				{isEditable({ status })
 					? "Navet Bot lager sakslisten når innkallingen sendes."
 					: "Møtet har ikke noe dokument."}
-			</p>
+			</Box>
 		);
 	if (!isChromium()) return <MinutesText key={id} id={id} />;
 	return (

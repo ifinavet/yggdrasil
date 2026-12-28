@@ -1,6 +1,7 @@
 "use client";
 
 import { ActionButton } from "@workspace/ui/components/action-button";
+import { EmptyState } from "@workspace/ui/components/empty-state";
 import { SearchField } from "@workspace/ui/components/search-field";
 import { copyText } from "@workspace/ui/lib/copy-text";
 import { Copy } from "lucide-react";
@@ -68,11 +69,7 @@ export default function Internals({
 			<div className="grid grid-cols-1 gap-5 max-sm:order-2">
 				{entry}
 				<MemberList members={found} viewer={viewer} openId={openId} onOpenChange={setOpenId} />
-				{found.length === 0 && (
-					<p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-						Fant ingen medlemmer som passer søket.
-					</p>
-				)}
+				{found.length === 0 && <EmptyState>Fant ingen medlemmer som passer søket.</EmptyState>}
 				{footer}
 			</div>
 		</div>

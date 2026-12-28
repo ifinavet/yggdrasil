@@ -3,9 +3,8 @@ import { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Avatar, AvatarFallback, AvatarImage } from "@workspace/ui/components/avatar";
-
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog";
-import { Callout } from "@workspace/ui/components/products/callout";
+import { Note } from "@workspace/ui/components/note";
 import { SearchSelect, type SearchSelectItem } from "@workspace/ui/components/search-select";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useAction, useMutation } from "convex/react";
@@ -86,7 +85,7 @@ export function CalendarDialog({
 				<DialogHeader>
 					<DialogTitle>Kalendere</DialogTitle>
 				</DialogHeader>
-				<Callout>
+				<Note>
 					<strong>Viktig før dere finner intervjutider</strong>
 					<p>
 						Be hver intervjuer gå grundig gjennom alle intervjudagene i Google Kalender på
@@ -98,7 +97,7 @@ export function CalendarDialog({
 						kalendere hvis de er lagt til. Planleggeren regner tid som ikke er blokkert i de valgte
 						kalenderne som ledig.
 					</p>
-				</Callout>
+				</Note>
 				<a
 					href="https://calendar.google.com/"
 					target="_blank"

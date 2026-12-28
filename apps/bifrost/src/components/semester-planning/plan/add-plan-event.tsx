@@ -3,6 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
 import { convexErrorMessage } from "@workspace/shared/utils";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import {
 	Command,
@@ -80,7 +81,7 @@ export function AddPlanEventButton({ semester }: Readonly<{ semester: Doc<"semes
 					</DialogDescription>
 				</DialogHeader>
 
-				<Command className="rounded-md border">
+				<Box as={Command} tone="plain">
 					<CommandInput placeholder="Søk etter arrangement eller bedrift" />
 					<CommandList className="max-h-72">
 						<CommandEmpty>
@@ -109,7 +110,7 @@ export function AddPlanEventButton({ semester }: Readonly<{ semester: Doc<"semes
 							</CommandItem>
 						))}
 					</CommandList>
-				</Command>
+				</Box>
 
 				<DialogFooter className="sm:justify-between">
 					{candidates && candidates.length > 0 ? (

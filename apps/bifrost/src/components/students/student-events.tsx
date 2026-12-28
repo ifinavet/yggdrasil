@@ -53,12 +53,7 @@ export function StudentEvents({ studentId }: Readonly<{ studentId: Id<"students"
 	return (
 		<>
 			<h3 className="scroll-m-20 text-2xl font-semibold tracking-tight">Arrangementer</h3>
-			<BaseDataTable
-				columns={columns}
-				data={events}
-				emptyMessage={null}
-				styles={{ container: "overflow-clip rounded-md border" }}
-			/>
+			<BaseDataTable columns={columns} data={events} emptyMessage={null} />
 		</>
 	);
 }

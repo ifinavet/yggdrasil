@@ -1,6 +1,7 @@
 "use client";
 
 import { WEB_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
+import { Box } from "@workspace/ui/components/box";
 
 import { Button } from "@workspace/ui/components/button";
 import ResponsiveCenterContainer from "@workspace/ui/components/responsive-center-container";
@@ -74,19 +75,19 @@ export default function GlobalError({
 				</div>
 
 				<div className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-3">
-					<div className="rounded-lg border p-4 text-left">
+					<Box tone="plain" className="p-4 text-left">
 						<h3 className="mb-1 font-semibold">Hva skjedde?</h3>
 						<p className="text-sm text-muted-foreground">
 							En intern serverfeil oppstod under lasting av siden.
 						</p>
-					</div>
-					<div className="rounded-lg border p-4 text-left">
+					</Box>
+					<Box tone="plain" className="p-4 text-left">
 						<h3 className="mb-1 font-semibold">Prøv på nytt</h3>
 						<p className="text-sm text-muted-foreground">
 							Last siden på nytt, eller kom tilbake senere.
 						</p>
-					</div>
-					<div className="rounded-lg border p-4 text-left">
+					</Box>
+					<Box tone="plain" className="p-4 text-left">
 						<h3 className="mb-1 font-semibold">Kontakt oss</h3>
 						<p className="text-sm text-muted-foreground">
 							Trenger du hjelp? Ta kontakt med support hvis problemet vedvarer.
@@ -97,7 +98,7 @@ export default function GlobalError({
 						>
 							Send oss en mail!
 						</a>
-					</div>
+					</Box>
 				</div>
 			</div>
 		</ResponsiveCenterContainer>

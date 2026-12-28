@@ -1,6 +1,6 @@
 import type { Doc } from "@workspace/backend/convex/dataModel";
 import { STATUS_LABELS } from "@workspace/shared/semester/labels";
-import { Panel, PanelBody } from "@workspace/ui/components/products/panel";
+import { Panel, PanelBody } from "@workspace/ui/components/panel";
 import { Timeline, TimelineItem } from "@workspace/ui/components/products/timeline";
 import { changeInitials } from "@/components/products/product-history-format";
 import { formatMoment, shortDay } from "../format";

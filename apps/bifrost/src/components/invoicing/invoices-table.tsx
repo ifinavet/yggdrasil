@@ -3,7 +3,9 @@
 import { api } from "@workspace/backend/convex/api";
 import { formatNokFromOre } from "@workspace/shared/products";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
+import { EmptyState } from "@workspace/ui/components/empty-state";
 import {
 	Table,
 	TableBody,
@@ -22,14 +24,6 @@ import { MarkSentButton } from "./mark-sent-button";
 
 type InvoicePage = ReturnType<typeof usePaginatedQuery<typeof api.invoicing.admin.list>>;
 
-function EmptyList({ children }: Readonly<{ children: React.ReactNode }>) {
-	return (
-		<p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-			{children}
-		</p>
-	);
-}
-
 function LoadMore({ page }: Readonly<{ page: InvoicePage }>) {
 	if (page.status === "Exhausted" || page.isLoading) return null;
 	return (
@@ -45,7 +39,7 @@ function InvoicePageRows({
 	emptyMessage,
 }: Readonly<{ page: InvoicePage; loadingMessage: string; emptyMessage: string }>) {
 	if (page.isLoading) return <p className="text-sm text-muted-foreground">{loadingMessage}</p>;
-	if (page.results.length === 0) return <EmptyList>{emptyMessage}</EmptyList>;
+	if (page.results.length === 0) return <EmptyState>{emptyMessage}</EmptyState>;
 	return <InvoiceRows invoices={page.results} />;
 }
 
@@ -98,7 +92,7 @@ export function InvoicesTable() {
 								{groups.ready.length ? (
 									<InvoiceRows invoices={groups.ready} />
 								) : (
-									<EmptyList>Ingen leveranser klare til fakturering.</EmptyList>
+									<EmptyState>Ingen leveranser klare til fakturering.</EmptyState>
 								)}
 							</section>
 							{groups.blocked.length > 0 && (
@@ -125,7 +119,7 @@ export function InvoicesTable() {
 								{groups.upcoming.length ? (
 									<InvoiceRows invoices={groups.upcoming} />
 								) : (
-									<EmptyList>Ingen kommende leveranser.</EmptyList>
+									<EmptyState>Ingen kommende leveranser.</EmptyState>
 								)}
 							</section>
 							<LoadMore page={pending} />
@@ -157,7 +151,7 @@ function InvoiceRows({ invoices }: Readonly<{ invoices: InvoiceSummary[] }>) {
 	const showSentDate = invoices[0]?.status === "sent";
 	return (
 		<>
-			<div className="divide-y rounded-lg border md:hidden">
+			<Box tone="plain" divided className="md:hidden">
 				{invoices.map((invoice) => (
 					<div key={invoice._id} className="space-y-3 p-4">
 						<div className="flex items-start justify-between gap-3">
@@ -189,7 +183,7 @@ function InvoiceRows({ invoices }: Readonly<{ invoices: InvoiceSummary[] }>) {
 						{invoice.issue && <p className="text-xs text-destructive">{invoice.issue}</p>}
 					</div>
 				))}
-			</div>
+			</Box>
 			<div className="hidden md:block">
 				<Table>
 					<TableHeader>

@@ -6,6 +6,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { ContactField } from "@workspace/shared/organization/contact";
 import { DAY_MS } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { FieldError } from "@workspace/ui/components/field";
 import { TextField } from "@workspace/ui/components/form-fields";
@@ -99,9 +100,10 @@ function ContactForm({
 	};
 
 	return (
-		<section
+		<Box
+			as="section"
 			aria-labelledby={headingId}
-			className="rounded-xl border bg-card p-4 shadow-sm max-sm:in-[body:has([data-guide-hint])]:hidden"
+			className="p-4 shadow-sm max-sm:in-[body:has([data-guide-hint])]:hidden"
 		>
 			<form
 				noValidate
@@ -181,6 +183,6 @@ function ContactForm({
 					</Button>
 				</div>
 			</form>
-		</section>
+		</Box>
 	);
 }

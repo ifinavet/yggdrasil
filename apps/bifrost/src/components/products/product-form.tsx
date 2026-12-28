@@ -17,9 +17,9 @@ import {
 	TextField,
 } from "@workspace/ui/components/form-fields";
 import { Input } from "@workspace/ui/components/input";
+import { Note } from "@workspace/ui/components/note";
+import { Panel, PanelBody } from "@workspace/ui/components/panel";
 import { AffixInput } from "@workspace/ui/components/products/affix-input";
-import { Callout } from "@workspace/ui/components/products/callout";
-import { Panel, PanelBody } from "@workspace/ui/components/products/panel";
 import { Plus, X } from "lucide-react";
 import type { ReactNode } from "react";
 import {
@@ -252,7 +252,7 @@ export default function ProductForm({
 														)}
 													</form.Field>
 												</div>
-												<Callout>Trinnene regnes per bedrift per semester.</Callout>
+												<Note>Trinnene regnes per bedrift per semester.</Note>
 											</PanelBody>
 										</Panel>
 									)}
@@ -283,11 +283,11 @@ export default function ProductForm({
 										<form.Subscribe selector={(state) => priceWithVatOre(state.values)}>
 											{(withVat) =>
 												withVat !== undefined && (
-													<Callout>
+													<Note>
 														Bedriften betaler{" "}
 														<strong className="tabular-nums">{formatNokFromOre(withVat)}</strong>{" "}
 														inkl. mva.{priceNote && ` ${priceNote}`}
-													</Callout>
+													</Note>
 												)
 											}
 										</form.Subscribe>

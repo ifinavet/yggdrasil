@@ -6,6 +6,7 @@ import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
+import { Note } from "@workspace/ui/components/note";
 import {
 	Table,
 	TableBody,
@@ -24,9 +25,6 @@ import { CAMPAIGN_STATUS_BADGES } from "./status-labels";
 type DeliveryStatus = NonNullable<
 	FunctionReturnType<typeof api.feedback.delivery.status.getEventFeedbackDelivery>
 >;
-
-const alertClassName =
-	"rounded-md border border-destructive/30 bg-danger-surface px-3 py-2 text-danger-surface-foreground text-sm";
 
 function scheduleLine({ status, opensAt, closesAt }: DeliveryStatus) {
 	const at = (timestamp: number) => formatOsloDate(timestamp, "d. MMM 'kl.' HH:mm");
@@ -119,20 +117,22 @@ export function FeedbackDeliveryStatus({ eventId }: Readonly<{ eventId: Id<"even
 					<CreateReportNowButton eventId={eventId} />
 				)}
 				{delivery.failed > 0 && (
-					<p role="alert" className={alertClassName}>
+					<Note tone="bad" role="alert">
 						{delivery.failed} utsendelser feilet.
-					</p>
+					</Note>
 				)}
 				{delivery.failure && (
-					<div
+					<Note
+						tone="bad"
 						role="alert"
-						className={cn(alertClassName, "flex flex-wrap items-center justify-between gap-3")}
+						action={
+							<Button asChild size="sm" variant="outline">
+								<Link href="/feedback-forms">Publiser skjemaet</Link>
+							</Button>
+						}
 					>
-						<span>{delivery.failure}</span>
-						<Button asChild size="sm" variant="outline">
-							<Link href="/feedback-forms">Publiser skjemaet</Link>
-						</Button>
-					</div>
+						{delivery.failure}
+					</Note>
 				)}
 			</CardContent>
 		</Card>

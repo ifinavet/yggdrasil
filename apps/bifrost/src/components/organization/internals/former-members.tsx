@@ -3,7 +3,9 @@
 import { api } from "@workspace/backend/convex/api";
 import { FORMER_MEMBER_RETENTION_YEARS } from "@workspace/shared/organization";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
+import { EmptyState } from "@workspace/ui/components/empty-state";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { cn } from "@workspace/ui/lib/utils";
 import { useQuery } from "convex/react";
@@ -43,11 +45,7 @@ function FormerMemberList(entry: EntryProps) {
 
 	if (!members) return <Skeleton className="h-32" />;
 	if (members.length === 0) {
-		return (
-			<p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-				Ingen tidligere medlemmer.
-			</p>
-		);
+		return <EmptyState>Ingen tidligere medlemmer.</EmptyState>;
 	}
 
 	return (
@@ -56,11 +54,11 @@ function FormerMemberList(entry: EntryProps) {
 				Den som legges til igjen, får tilbake kontaktinfoen sin. Den slettes{" "}
 				{FORMER_MEMBER_RETENTION_YEARS} år etter at personen ble fjernet.
 			</p>
-			<ul className="divide-y rounded-lg border bg-card">
+			<Box as="ul" divided>
 				{members.map((member) => (
 					<FormerMemberRow key={member._id} member={member} {...entry} />
 				))}
-			</ul>
+			</Box>
 		</>
 	);
 }

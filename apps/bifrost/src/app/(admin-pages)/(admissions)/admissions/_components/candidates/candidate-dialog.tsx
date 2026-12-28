@@ -3,11 +3,10 @@ import { api } from "@workspace/backend/convex/api";
 import { MAX_NOTE_LENGTH } from "@workspace/shared/admissions";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { ActionButton } from "@workspace/ui/components/action-button";
-
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
-import { Callout } from "@workspace/ui/components/products/callout";
+import { Note } from "@workspace/ui/components/note";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation } from "convex/react";
@@ -109,8 +108,7 @@ export function CandidateDialog({
 					{candidate.decision === "accepted" &&
 						candidate.offerStatus !== "expired" &&
 						!candidate.decisionSentAt && (
-							<Callout
-								tone="info"
+							<Note
 								action={
 									delivery === "draft" && (
 										<ActionButton
@@ -128,7 +126,7 @@ export function CandidateDialog({
 								}
 							>
 								{offerMessages[delivery]}
-							</Callout>
+							</Note>
 						)}
 					<div className="admissions-profile-meta mb-4 flex flex-wrap gap-x-6 gap-y-2 text-base">
 						<span>{candidate.program}</span>
@@ -186,7 +184,7 @@ export function CandidateDialog({
 								/>
 							</div>
 							{noteConflict && (
-								<Callout tone="danger">
+								<Note tone="bad">
 									En annen intervjuer har lagret endringer. Utkastet ditt står over. Siste lagrede
 									notat:
 									<p className="whitespace-pre-wrap">{savedNote || "Notatet er slettet."}</p>
@@ -223,14 +221,12 @@ export function CandidateDialog({
 									>
 										Forkast mitt utkast
 									</ActionButton>
-								</Callout>
+								</Note>
 							)}
 							{noteTooLong && (
-								<Callout tone="danger">
-									Kort ned notatet til {MAX_NOTE_LENGTH} tegn før du lagrer.
-								</Callout>
+								<Note tone="bad">Kort ned notatet til {MAX_NOTE_LENGTH} tegn før du lagrer.</Note>
 							)}
-							{noteError && <Callout tone="danger">{noteError}</Callout>}
+							{noteError && <Note tone="bad">{noteError}</Note>}
 							<ActionButton
 								hint="Lagre for styret. Søkeren får verken varsel eller innsyn."
 								disabled={busy || savingNotes || noteConflict || noteTooLong || !noteEdit}
@@ -319,7 +315,7 @@ export function CandidateDialog({
 								</details>
 							</section>
 							<div className="grid gap-3">
-								{error && <Callout tone="danger">{error}</Callout>}
+								{error && <Note tone="bad">{error}</Note>}
 								{!interview && (
 									<ActionButton
 										hint="Velg tid, rom og to intervjuere manuelt."

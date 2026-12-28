@@ -14,6 +14,7 @@ import {
 	AlertDialogTitle,
 	AlertDialogTrigger,
 } from "@workspace/ui/components/alert-dialog";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import {
 	Dialog,
@@ -25,7 +26,7 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "@workspace/ui/components/dialog";
-import { Callout } from "@workspace/ui/components/products/callout";
+import { Note } from "@workspace/ui/components/note";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Plus } from "lucide-react";
@@ -66,7 +67,7 @@ function WaitingApplicationsButton({
 						Planen ferdigstilles når alle søknadene under har fått dato og svart på tilbudet.
 					</DialogDescription>
 				</DialogHeader>
-				<ul className="max-h-60 divide-y overflow-y-auto rounded-md border text-sm">
+				<Box as="ul" tone="plain" divided className="max-h-60 overflow-y-auto text-sm">
 					{applications.map((application) => (
 						<li key={application._id} className="flex items-center justify-between gap-3 px-3 py-2">
 							<Link
@@ -85,7 +86,7 @@ function WaitingApplicationsButton({
 							</span>
 						</li>
 					))}
-				</ul>
+				</Box>
 				<DialogFooter>
 					<DialogClose asChild>
 						<Button variant="outline">Lukk</Button>
@@ -154,7 +155,7 @@ export function FinalizePlanButton({
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					{count > 0 && (
-						<ul className="max-h-60 divide-y overflow-y-auto rounded-md border text-sm">
+						<Box as="ul" tone="plain" divided className="max-h-60 overflow-y-auto text-sm">
 							{needingEvent.map((application) => (
 								<li key={application._id} className="flex justify-between gap-3 px-3 py-2">
 									<span className="truncate font-medium">{application.registry.name}</span>
@@ -163,7 +164,7 @@ export function FinalizePlanButton({
 									</span>
 								</li>
 							))}
-						</ul>
+						</Box>
 					)}
 					<AlertDialogFooter>
 						<AlertDialogCancel disabled={saving}>Avbryt</AlertDialogCancel>
@@ -209,7 +210,7 @@ function FinalizeResultDialog({
 				</DialogHeader>
 
 				{missing.length > 0 && (
-					<Callout tone="warning">
+					<Note tone="warn">
 						<p className="font-medium">
 							{missing.length === 1
 								? "Denne bedriften har ingen profil i Bifrost, så arrangementet er ikke laget:"
@@ -221,7 +222,7 @@ function FinalizeResultDialog({
 							))}
 						</ul>
 						<p className="mt-1.5">Opprett profilen, og så arrangementet fra søknaden.</p>
-					</Callout>
+					</Note>
 				)}
 
 				<DialogFooter>

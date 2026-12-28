@@ -3,6 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { convexErrorMessage } from "@workspace/shared/utils";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { Note } from "@workspace/ui/components/note";
 import { useIsMobile } from "@workspace/ui/hooks/use-mobile";
@@ -269,10 +270,10 @@ export function AccessList({ overview }: Readonly<{ overview: AccessOverview }>)
 			{overview.googleConnectionError && (
 				<Note tone="bad" role="alert">
 					<p>Google Workspace kan ikke kobles til</p>
-					<p className="mt-1 max-w-prose font-normal">
+					<p className="mt-1 max-w-prose">
 						Kontroller Google-oppsettet og bruk «Sjekk Google og Slack nå» for å teste igjen.
 					</p>
-					<details className="mt-2 font-normal">
+					<details className="mt-2">
 						<summary className="cursor-pointer">Tekniske detaljer</summary>
 						<p className="mt-2 max-w-prose break-words whitespace-pre-wrap">
 							{overview.googleConnectionError}
@@ -292,9 +293,9 @@ export function AccessList({ overview }: Readonly<{ overview: AccessOverview }>)
 						<span>Trenger oppfølging</span>
 						<span className="font-normal text-muted-foreground tabular-nums">{rows.length}</span>
 					</h3>
-					<ul aria-labelledby="access-followup" className="divide-y rounded-lg border bg-card">
+					<Box as="ul" divided aria-labelledby="access-followup">
 						{expanded ? rows : rows.slice(0, shown)}
-					</ul>
+					</Box>
 					{rows.length > shown && (
 						<Button
 							variant="ghost"

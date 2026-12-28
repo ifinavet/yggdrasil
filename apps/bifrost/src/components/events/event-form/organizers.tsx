@@ -99,7 +99,7 @@ export default function Organizers({
 						columns={columns}
 						data={selectedOrganizers}
 						emptyMessage="Ingen ansvarlige er lagt til."
-						styles={{ container: "rounded-md border", emptyCell: "h-24" }}
+						styles={{ emptyCell: "h-24" }}
 					/>
 				</div>
 			)}

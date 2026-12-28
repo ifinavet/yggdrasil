@@ -1,5 +1,6 @@
 import { formatOrgNumber, normalizeOrgNumber } from "@workspace/shared/semester/org-number";
 import { Badge } from "@workspace/ui/components/badge";
+import { Box } from "@workspace/ui/components/box";
 import { SafeHtml } from "@workspace/ui/components/safe-html";
 import { Building2, ExternalLink, Plus } from "lucide-react";
 import Link from "next/link";
@@ -43,7 +44,7 @@ export function CompanyCard({ details }: Readonly<{ details: ApplicationDetails 
 			{addressText && <p className="mt-0.5 text-[13px]">{addressText}</p>}
 
 			{applicant && (
-				<div className="mt-3 grid gap-2 rounded-md border p-3">
+				<Box tone="plain" className="mt-3 grid gap-2 p-3">
 					<p className="font-medium">{applicant.displayName}</p>
 					<SafeHtml
 						html={applicant.description}
@@ -52,7 +53,7 @@ export function CompanyCard({ details }: Readonly<{ details: ApplicationDetails 
 					<p className="text-[12.5px] text-muted-foreground">
 						Profilen opprettes når arrangementet lages.
 					</p>
-				</div>
+				</Box>
 			)}
 
 			{companyUpdate && (

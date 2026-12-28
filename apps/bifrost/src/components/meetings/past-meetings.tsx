@@ -2,6 +2,7 @@
 
 import { formatDay } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
+import { Box } from "@workspace/ui/components/box";
 import { SearchField } from "@workspace/ui/components/search-field";
 import { SegmentedControl, SegmentedControlItem } from "@workspace/ui/components/segmented-control";
 import {
@@ -122,7 +123,7 @@ function MeetingHistory({ meetings }: Readonly<{ meetings: readonly MeetingEntry
 	};
 
 	return (
-		<div className="overflow-hidden rounded-lg border bg-card">
+		<Box className="overflow-hidden">
 			<div className="flex flex-col gap-2 border-b bg-muted p-2 md:flex-row md:items-center md:justify-between">
 				<div className="flex items-center gap-1">
 					<SegmentedControl aria-label="År" value={chosen} onValueChange={pick} className="p-0">
@@ -170,7 +171,7 @@ function MeetingHistory({ meetings }: Readonly<{ meetings: readonly MeetingEntry
 			) : (
 				<p className="p-4 text-sm text-muted-foreground">Ingen møter passer til søket.</p>
 			)}
-		</div>
+		</Box>
 	);
 }
 

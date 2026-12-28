@@ -2,6 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { FeedbackReport, ReportTextAnswer } from "@workspace/shared/feedback/report";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { FeedbackReportView } from "@workspace/ui/components/feedback/report";
 import { useAction } from "convex/react";
@@ -90,7 +91,7 @@ function CompanyReport({
 		};
 	}, [token, resolve]);
 	return (
-		<div className="mx-auto my-6 w-full max-w-5xl overflow-hidden rounded-[10px] border bg-card text-left lg:w-5xl">
+		<Box className="mx-auto my-6 w-full max-w-5xl overflow-hidden text-left lg:w-5xl">
 			{state === "ready" && result ? (
 				<>
 					<p className="border-b bg-muted/40 px-[22px] py-3 text-sm text-muted-foreground min-[521px]:px-[34px]">
@@ -116,6 +117,6 @@ function CompanyReport({
 					) : null}
 				</div>
 			)}
-		</div>
+		</Box>
 	);
 }

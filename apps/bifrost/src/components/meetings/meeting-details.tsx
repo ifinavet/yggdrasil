@@ -3,6 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import { formatDay } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useQuery } from "convex/react";
@@ -52,7 +53,7 @@ function Details({ meeting, chair, board }: Readonly<MeetingDetails>) {
 					{docUrl && <DocButton docUrl={docUrl} />}
 				</div>
 			</div>
-			<div className="overflow-hidden rounded-lg border bg-card">
+			<Box className="overflow-hidden">
 				<dl className="flex flex-wrap gap-x-10 gap-y-4 p-4 text-sm">
 					<Fact label="Tid">
 						<TimeField meeting={meeting} />
@@ -71,7 +72,7 @@ function Details({ meeting, chair, board }: Readonly<MeetingDetails>) {
 					)}
 				</dl>
 				{moving && <MovePanel meeting={meeting} onClose={toggle} />}
-			</div>
+			</Box>
 			<Minutes id={meeting._id} docUrl={docUrl} status={status} />
 		</>
 	);

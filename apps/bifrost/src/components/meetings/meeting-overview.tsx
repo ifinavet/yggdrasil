@@ -1,6 +1,7 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useQuery } from "convex/react";
@@ -20,12 +21,12 @@ function UpcomingMeetings({ configured, upcoming, board }: Readonly<Meetings>) {
 
 	if (!configured) {
 		return (
-			<div className="grid justify-items-start gap-4 rounded-lg border bg-card p-4 text-sm">
+			<Box className="grid justify-items-start gap-4 p-4 text-sm">
 				<p>Velg når styret møtes, så lager Bifrost møtene, dokumentene og innkallingene.</p>
 				<Button asChild>
 					<Link href="/meetings/settings">Sett opp styremøter</Link>
 				</Button>
-			</div>
+			</Box>
 		);
 	}
 	return (

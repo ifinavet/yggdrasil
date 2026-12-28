@@ -6,7 +6,7 @@ import type { Id } from "@workspace/backend/convex/dataModel";
 import { MAX_HELPERS, MAX_INTERNAL_NOTES_LENGTH } from "@workspace/shared/semester/limits";
 import { Field, FieldLabel } from "@workspace/ui/components/field";
 import { TextareaField } from "@workspace/ui/components/form-fields";
-import { Panel, PanelBody } from "@workspace/ui/components/products/panel";
+import { Panel, PanelBody } from "@workspace/ui/components/panel";
 import { useMutation } from "convex/react";
 import { z } from "zod";
 import InternalMemberSelect from "@/components/common/forms/internal-member-select";

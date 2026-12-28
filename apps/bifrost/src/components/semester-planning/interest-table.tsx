@@ -9,7 +9,7 @@ import { LIST_HEAD } from "@/components/common/table-classes";
 import BaseDataTable, { type DataTableFeatures } from "@/components/common/tables/data-table";
 
 export const TABLE_STYLES = {
-	container: "overflow-x-auto rounded-lg border bg-card",
+	container: "bg-card",
 	head: `${LIST_HEAD} whitespace-nowrap`,
 	row: "hover:bg-muted/50 [&>td]:whitespace-nowrap [&>td]:px-3 [&>td]:py-2.5",
 	emptyCell: "py-10",

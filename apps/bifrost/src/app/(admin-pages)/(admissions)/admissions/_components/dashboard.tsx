@@ -7,9 +7,8 @@ import { type AdmissionsGuideStep, makeSchedulingDays } from "@workspace/shared/
 import { localDateAndMinute } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { ActionButton } from "@workspace/ui/components/action-button";
-
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
-import { Callout } from "@workspace/ui/components/products/callout";
+import { Note } from "@workspace/ui/components/note";
 import { Switch } from "@workspace/ui/components/switch";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 
@@ -295,19 +294,19 @@ export default function AdmissionsDashboard() {
 					</div>
 				</div>
 				{period.hidden && (
-					<Callout>
+					<Note>
 						Opptaket er skjult på ifinavet.no. Søknadsskjemaet i Hugin virker for alle som har
 						lenken.
-					</Callout>
+					</Note>
 				)}
 				{error && (
 					<div role="alert">
-						<Callout tone="danger">{error}</Callout>
+						<Note tone="bad">{error}</Note>
 					</div>
 				)}
 				{failures.map(({ _id }) => (
 					<div key={_id} role="alert">
-						<Callout tone="danger">{failedDecisions[_id]}</Callout>
+						<Note tone="bad">{failedDecisions[_id]}</Note>
 					</div>
 				))}
 				{overview.deliveryIssues.map((delivery) => (
@@ -319,8 +318,8 @@ export default function AdmissionsDashboard() {
 					/>
 				))}
 				{overview.candidates.some((row) => row.offerStatus === "declined") && (
-					<Callout
-						tone="warning"
+					<Note
+						tone="warn"
 						action={
 							<ActionButton
 								hint="Åpne kandidatlisten og velg hvem som skal få et nytt tilbud."
@@ -336,7 +335,7 @@ export default function AdmissionsDashboard() {
 							.map((row) => row.name)
 							.join(", ")}{" "}
 						har takket nei.
-					</Callout>
+					</Note>
 				)}
 				<DeliveryStatus
 					candidates={candidates}
@@ -421,13 +420,13 @@ export default function AdmissionsDashboard() {
 						</div>
 						{view === "selection" ? (
 							<>
-								<Callout>
+								<Note>
 									Hvert vedtak lagres automatisk. Vent til «Alle endringer er lagret» før du lukker
 									nettleseren. Dra kandidatene dere vil vurdere videre til «Videre». Ved neste runde
 									flyttes resten til «Avslått». Dere kan hente dem tilbake. Bruk «Send svar» for å
 									se gjennom alle tilbud og avslag. Et enkelt tilbud kan også sendes fra kandidatens
 									søknad.
-								</Callout>
+								</Note>
 								<SelectionBoard
 									candidates={filtered}
 									onSelect={openCandidate}

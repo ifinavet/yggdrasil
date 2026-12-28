@@ -13,7 +13,7 @@ import { ActionButton } from "@workspace/ui/components/action-button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog";
 import { LabeledField, TextField } from "@workspace/ui/components/form-fields";
-import { Callout } from "@workspace/ui/components/products/callout";
+import { Note } from "@workspace/ui/components/note";
 import { SearchSelect } from "@workspace/ui/components/search-select";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation } from "convex/react";
@@ -122,15 +122,15 @@ export function InterviewDialog({
 				<p className="font-medium">{candidate.name}</p>
 				<Availability candidate={candidate} />
 				{!published && (
-					<Callout>
+					<Note>
 						Intervjuet lagres som utkast. Velg «Godkjenn forslag» i kalenderen for å se gjennom og
 						sende invitasjonene.
-					</Callout>
+					</Note>
 				)}
 				{published && (
-					<Callout tone="info">
+					<Note>
 						Intervjuet er publisert. Kandidaten og intervjuerne får beskjed om den nye tiden.
-					</Callout>
+					</Note>
 				)}
 				<form
 					className="grid gap-6"
@@ -141,7 +141,7 @@ export function InterviewDialog({
 				>
 					{error && (
 						<div role="alert">
-							<Callout tone="danger">{error}</Callout>
+							<Note tone="bad">{error}</Note>
 						</div>
 					)}
 					<form.Field

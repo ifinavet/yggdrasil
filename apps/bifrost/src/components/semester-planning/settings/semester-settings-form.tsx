@@ -5,6 +5,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
 import { isClockTime, isIsoDate } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { FieldError } from "@workspace/ui/components/field";
 import { DateField, TextField } from "@workspace/ui/components/form-fields";
@@ -81,7 +82,7 @@ export function SemesterSettingsForm({ semester }: Readonly<{ semester: Doc<"sem
 
 				<form.Field name="hardDeadline">
 					{(field) => (
-						<div className="flex items-center justify-between gap-3 rounded-lg border p-3">
+						<Box tone="plain" className="flex items-center justify-between gap-3 p-3">
 							<div className="min-w-0">
 								<p id="semester-hard-deadline-label" className="text-sm font-medium">
 									Absolutt frist
@@ -98,7 +99,7 @@ export function SemesterSettingsForm({ semester }: Readonly<{ semester: Doc<"sem
 								disabled={locked}
 								onCheckedChange={field.handleChange}
 							/>
-						</div>
+						</Box>
 					)}
 				</form.Field>
 

@@ -5,9 +5,9 @@ import { ActionButton } from "@workspace/ui/components/action-button";
 import { Avatar, AvatarFallback, AvatarImage } from "@workspace/ui/components/avatar";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
+import { Note } from "@workspace/ui/components/note";
 import { format, parseISO } from "date-fns";
 import {
-	AlertTriangle,
 	CalendarDays,
 	Check,
 	ChevronLeft,
@@ -249,20 +249,24 @@ export function InterviewCalendar({
 				</form>
 			)}
 			{unmatched.length > 0 && (
-				<div className="admissions-attention flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg bg-warning-surface px-4 py-3 text-sm text-warning-surface-foreground">
-					<AlertTriangle size={18} />
+				<Note
+					tone="warn"
+					className="admissions-attention"
+					action={
+						settings && (
+							<UnmatchedCandidates
+								candidates={unmatched}
+								settings={settings}
+								team={team}
+								onOpenCandidate={onOpenCandidate}
+							/>
+						)
+					}
+				>
 					<strong>
 						{unmatched.length - cancelled} trenger en tid{cancelled > 0 && `, ${cancelled} avlyst`}
 					</strong>
-					{settings && (
-						<UnmatchedCandidates
-							candidates={unmatched}
-							settings={settings}
-							team={team}
-							onOpenCandidate={onOpenCandidate}
-						/>
-					)}
-				</div>
+				</Note>
 			)}
 			<div
 				className="admissions-calendar grid min-w-0 items-start gap-3 overflow-x-auto pb-3"

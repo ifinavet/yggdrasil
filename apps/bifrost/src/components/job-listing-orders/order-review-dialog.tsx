@@ -12,6 +12,7 @@ import { formatOrgNumber } from "@workspace/shared/semester/org-number";
 import { formatDay } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Badge } from "@workspace/ui/components/badge";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { CompanyLogo } from "@workspace/ui/components/company-logo";
 import {
@@ -164,19 +165,19 @@ function OrderItemReview({
 
 	if (editing) {
 		return (
-			<div className="rounded-lg border p-4">
+			<Box tone="plain" className="p-4">
 				<OrderItemEditor
 					itemId={_id}
 					listing={listing}
 					settings={settings}
 					onDone={() => setEditing(false)}
 				/>
-			</div>
+			</Box>
 		);
 	}
 
 	return (
-		<article className="overflow-hidden rounded-lg border">
+		<Box as="article" tone="plain" className="overflow-hidden">
 			<div
 				className={cn(
 					"bg-white px-4 py-2 text-sm font-semibold text-black",
@@ -215,7 +216,7 @@ function OrderItemReview({
 					{item.applicationUrl}
 				</a>
 			</div>
-		</article>
+		</Box>
 	);
 }
 

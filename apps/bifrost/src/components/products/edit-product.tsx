@@ -10,7 +10,7 @@ import {
 	statsWindow,
 } from "@workspace/shared/products";
 import { Button } from "@workspace/ui/components/button";
-import { Panel, PanelBody } from "@workspace/ui/components/products/panel";
+import { Panel, PanelBody } from "@workspace/ui/components/panel";
 import { ProductStatusBadge } from "@workspace/ui/components/products/product-badges";
 import { Switch } from "@workspace/ui/components/switch";
 import { useMutation, useQuery } from "convex/react";

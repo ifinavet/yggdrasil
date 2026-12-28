@@ -1,5 +1,6 @@
 "use client";
 import { ActionButton, ActionHint } from "@workspace/ui/components/action-button";
+import { Box } from "@workspace/ui/components/box";
 import {
 	Select,
 	SelectContent,
@@ -44,8 +45,10 @@ export function SelectionBoard({
 					{candidates
 						.filter((c) => c.decision === status)
 						.map((c) => (
-							<article
-								className="admissions-candidate rounded-lg border bg-background p-3"
+							<Box
+								as="article"
+								tone="plain"
+								className="admissions-candidate bg-background p-3"
 								key={c._id}
 								aria-busy={saving.includes(c._id)}
 								draggable={!decisionLocked(c) && !saving.includes(c._id)}
@@ -77,7 +80,7 @@ export function SelectionBoard({
 									aria-label={`Flytt ${c.name}`}
 									className="mt-3 w-full"
 								/>
-							</article>
+							</Box>
 						))}
 				</section>
 			))}

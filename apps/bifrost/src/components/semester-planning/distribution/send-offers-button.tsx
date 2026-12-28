@@ -13,6 +13,7 @@ import {
 	AlertDialogTitle,
 	AlertDialogTrigger,
 } from "@workspace/ui/components/alert-dialog";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import {
 	Dialog,
@@ -91,7 +92,7 @@ export function SendOffersButton({
 							sender lenkene selv på e-post. Et tidligere tilbud slutter å virke.
 						</AlertDialogDescription>
 					</AlertDialogHeader>
-					<ul className="max-h-60 divide-y overflow-y-auto rounded-md border text-sm">
+					<Box as="ul" tone="plain" divided className="max-h-60 overflow-y-auto text-sm">
 						{applications.map((application) => (
 							<li key={application._id} className="flex justify-between gap-3 px-3 py-2">
 								<span className="truncate font-medium">{application.registry.name}</span>
@@ -100,7 +101,7 @@ export function SendOffersButton({
 								</span>
 							</li>
 						))}
-					</ul>
+					</Box>
 					<AlertDialogFooter>
 						<AlertDialogCancel>Avbryt</AlertDialogCancel>
 						<Button onClick={() => void makeAll()}>
@@ -122,7 +123,7 @@ export function SendOffersButton({
 							dem også på hver søknad.
 						</DialogDescription>
 					</DialogHeader>
-					<ul className="max-h-[60vh] divide-y overflow-y-auto rounded-md border">
+					<Box as="ul" tone="plain" divided className="max-h-[60vh] overflow-y-auto">
 						{made.map(({ application, date, url }) => (
 							<li key={application._id} className="grid gap-2 px-3 py-3 text-sm">
 								<div className="flex justify-between gap-3">
@@ -145,7 +146,7 @@ export function SendOffersButton({
 								/>
 							</li>
 						))}
-					</ul>
+					</Box>
 					<DialogFooter>
 						<Button variant="outline" onClick={() => setMade([])}>
 							Lukk
