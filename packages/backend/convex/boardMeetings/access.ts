@@ -15,6 +15,19 @@ export async function requireBoard(ctx: QueryCtx) {
 
 export const canManage = query({ args: {}, returns: v.boolean(), handler: isBoardCaller });
 
+export const findMinutes = internalQuery({
+	args: { id: v.string() },
+	returns: v.union(v.null(), v.string()),
+	handler: async (ctx, { id }) => {
+		await requireBoard(ctx);
+		const meetingId = ctx.db.normalizeId("boardMeetings", id);
+		const archiveId = ctx.db.normalizeId("boardMeetingArchive", id);
+		const meeting =
+			(meetingId && (await ctx.db.get(meetingId))) || (archiveId && (await ctx.db.get(archiveId)));
+		return meeting?.docId ?? null;
+	},
+});
+
 export const requireAccess = internalQuery({
 	args: {},
 	returns: v.null(),

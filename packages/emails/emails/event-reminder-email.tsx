@@ -1,5 +1,5 @@
 import { MIDGARD_URL } from "@workspace/shared/constants/urls";
-import { renderReminderInfo } from "@workspace/shared/events/reminder";
+import { renderMarkdown } from "@workspace/shared/markdown";
 import { Text } from "react-email";
 import { EmailSignature, type Signature } from "../components/email-signature.js";
 import { TailwindEmailLayout } from "../components/tailwind-email-layout.js";
@@ -36,7 +36,7 @@ export default function EventReminderEmail({
 			{info ? (
 				<div
 					className="text-[14px] leading-[24px]"
-					dangerouslySetInnerHTML={{ __html: renderReminderInfo(info) }}
+					dangerouslySetInnerHTML={{ __html: renderMarkdown(info) }}
 				/>
 			) : null}
 
