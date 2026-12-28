@@ -71,7 +71,7 @@ export function BulkTaggingToolbar<T extends string>({
 				/>
 				<Label htmlFor="only-unconfirmed">{unconfirmedLabel}</Label>
 			</div>
-			<div className="ml-auto flex items-center gap-2">
+			<div className="ml-auto flex flex-wrap items-center gap-2">
 				<OptionSelect
 					value={value}
 					onChange={onValueChange}

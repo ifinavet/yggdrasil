@@ -23,6 +23,7 @@ import {
 } from "@workspace/shared/insight";
 import { formatCount, formatNokFromOre } from "@workspace/shared/products";
 import { Button } from "@workspace/ui/components/button";
+import { Table } from "@workspace/ui/components/table";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import { Fragment } from "react";
@@ -716,37 +717,35 @@ export function CompaniesTab({
 						</>
 					}
 				>
-					<div className="overflow-x-auto">
-						<table className="w-full border-collapse tabular-nums">
-							<thead className="text-left text-[13px] text-muted-foreground max-md:hidden">
+					<Table className="border-collapse tabular-nums">
+						<thead className="text-left text-[13px] text-muted-foreground max-md:hidden">
+							<tr>
+								<th className="border-b px-4 py-2 font-normal">Bedrift</th>
+								<th className="border-b px-3 py-2 font-normal">
+									Status {semesterCode(data.target)}
+								</th>
+								{header("demand", "Etterspørsel", false)}
+								{program && header("reach", `Nådd på ${program}`)}
+								{header("events", "Arrangementer")}
+								{header("attendance", "Oppmøte")}
+								{header("revenue", "Inntekt")}
+								{header("listings", "Annonser")}
+								{header("satisfaction", "Fornøydhet")}
+								{header("work", "Vil jobbe der")}
+								{header("last", "Sist", false)}
+							</tr>
+						</thead>
+						<tbody>
+							{rows.map(row)}
+							{rows.length === 0 && (
 								<tr>
-									<th className="border-b px-4 py-2 font-normal">Bedrift</th>
-									<th className="border-b px-3 py-2 font-normal">
-										Status {semesterCode(data.target)}
-									</th>
-									{header("demand", "Etterspørsel", false)}
-									{program && header("reach", `Nådd på ${program}`)}
-									{header("events", "Arrangementer")}
-									{header("attendance", "Oppmøte")}
-									{header("revenue", "Inntekt")}
-									{header("listings", "Annonser")}
-									{header("satisfaction", "Fornøydhet")}
-									{header("work", "Vil jobbe der")}
-									{header("last", "Sist", false)}
+									<td colSpan={columnCount} className="px-4 py-3 text-muted-foreground">
+										Ingen bedrifter med denne statusen
+									</td>
 								</tr>
-							</thead>
-							<tbody>
-								{rows.map(row)}
-								{rows.length === 0 && (
-									<tr>
-										<td colSpan={columnCount} className="px-4 py-3 text-muted-foreground">
-											Ingen bedrifter med denne statusen
-										</td>
-									</tr>
-								)}
-							</tbody>
-						</table>
-					</div>
+							)}
+						</tbody>
+					</Table>
 				</InsightPanel>
 			)}
 		</>

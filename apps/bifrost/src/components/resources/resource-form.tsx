@@ -131,7 +131,7 @@ export default function ResourceForm({
 				</FieldGroup>
 
 				<FormSubmitActions
-					className="flex-row gap-2"
+					className="gap-2"
 					isSubmitting={form.state.isSubmitting}
 					onSubmitAction={(submitAction) => void form.handleSubmit({ submitAction })}
 					primary={{ label: "Lagre og publiser", icon: <Send /> }}

@@ -8,6 +8,7 @@ import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
 import { Skeleton } from "@workspace/ui/components/skeleton";
+import { Table } from "@workspace/ui/components/table";
 import { cn } from "@workspace/ui/lib/utils";
 import { useMutation, useQuery } from "convex/react";
 import { useRef, useState } from "react";
@@ -235,56 +236,54 @@ function EventTable({ data, now, actions, onShowLog }: UpcomingEventsProps) {
 	const tip = useTip();
 	const alertsByEvent = groupAlerts(data.alerts);
 	return (
-		<div className="overflow-x-auto">
-			<table className="w-full border-collapse">
-				<tbody>
-					{data.events.map((event) => {
-						const eventAlerts = alertsByEvent.get(event._id) ?? [];
-						return (
-							<tr key={event._id} className="group/row border-b last:border-b-0 hover:bg-muted">
-								<td className="w-20 px-4 py-2 whitespace-nowrap text-muted-foreground">
-									{formatOsloDate(event.eventStart, DATE_PATTERNS.shortDate)}
-								</td>
-								<td className="px-4 py-2">{titleWithCompany(event)}</td>
-								<td className="w-42.5 px-4 py-2">
-									<PaceCurve event={event} now={now} hoverable={actions} />
-								</td>
-								<td className="w-24 px-4 py-2 text-right whitespace-nowrap tabular-nums">
-									<Seats event={event} />
-								</td>
-								<td className={cn("px-4 py-2", actions && "w-82.5")}>
-									{eventAlerts.map((alert) => (
-										<span key={alert._id} className="flex items-center gap-3">
-											<span
-												className="text-warning-surface-foreground outline-none"
-												{...(actions
-													? tip(
-															<div>
-																<b className="font-semibold">{alertLabel(alert)}</b>
-																<div>{alertDetail(alert, event)}</div>
-															</div>,
-														)
-													: {})}
-											>
-												{alertLabel(alert)}
-											</span>
-											{actions && (
-												<AlertActions
-													alert={alert}
-													event={event}
-													onShowLog={onShowLog}
-													hideUntilHover
-												/>
-											)}
+		<Table className="border-collapse">
+			<tbody>
+				{data.events.map((event) => {
+					const eventAlerts = alertsByEvent.get(event._id) ?? [];
+					return (
+						<tr key={event._id} className="group/row border-b last:border-b-0 hover:bg-muted">
+							<td className="w-20 px-4 py-2 whitespace-nowrap text-muted-foreground">
+								{formatOsloDate(event.eventStart, DATE_PATTERNS.shortDate)}
+							</td>
+							<td className="px-4 py-2">{titleWithCompany(event)}</td>
+							<td className="w-42.5 px-4 py-2">
+								<PaceCurve event={event} now={now} hoverable={actions} />
+							</td>
+							<td className="w-24 px-4 py-2 text-right whitespace-nowrap tabular-nums">
+								<Seats event={event} />
+							</td>
+							<td className={cn("px-4 py-2", actions && "w-82.5")}>
+								{eventAlerts.map((alert) => (
+									<span key={alert._id} className="flex items-center gap-3">
+										<span
+											className="text-warning-surface-foreground outline-none"
+											{...(actions
+												? tip(
+														<div>
+															<b className="font-semibold">{alertLabel(alert)}</b>
+															<div>{alertDetail(alert, event)}</div>
+														</div>,
+													)
+												: {})}
+										>
+											{alertLabel(alert)}
 										</span>
-									))}
-								</td>
-							</tr>
-						);
-					})}
-				</tbody>
-			</table>
-		</div>
+										{actions && (
+											<AlertActions
+												alert={alert}
+												event={event}
+												onShowLog={onShowLog}
+												hideUntilHover
+											/>
+										)}
+									</span>
+								))}
+							</td>
+						</tr>
+					);
+				})}
+			</tbody>
+		</Table>
 	);
 }
 

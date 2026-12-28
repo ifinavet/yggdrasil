@@ -8,6 +8,7 @@ import {
 } from "@workspace/shared/insight";
 import { formatCount, formatNokFromOre } from "@workspace/shared/products";
 import { Button } from "@workspace/ui/components/button";
+import { Table } from "@workspace/ui/components/table";
 import Link from "next/link";
 import { useState } from "react";
 import { MUTED_SERIES_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
@@ -414,49 +415,47 @@ export function OutboundTargets({
 				)
 			}
 		>
-			<div className="overflow-x-auto">
-				<table className="w-full border-collapse tabular-nums">
-					<thead className="text-left text-[13px] text-muted-foreground max-md:hidden">
-						<tr>
-							<th className="border-b px-4 py-2 font-normal">Bedrift</th>
-							<th className="border-b px-3 py-2 font-normal">Hvorfor</th>
-							<th className="border-b px-3 py-2 text-right font-normal">Etterspørsel</th>
-							<th className="border-b px-3 py-2 text-right font-normal">Inntekt</th>
+			<Table className="border-collapse tabular-nums">
+				<thead className="text-left text-[13px] text-muted-foreground max-md:hidden">
+					<tr>
+						<th className="border-b px-4 py-2 font-normal">Bedrift</th>
+						<th className="border-b px-3 py-2 font-normal">Hvorfor</th>
+						<th className="border-b px-3 py-2 text-right font-normal">Etterspørsel</th>
+						<th className="border-b px-3 py-2 text-right font-normal">Inntekt</th>
+					</tr>
+				</thead>
+				<tbody>
+					{shown.map(({ stats, reasons }) => (
+						<tr
+							key={stats.company.companyId}
+							className="border-b last:border-b-0 hover:bg-muted/60"
+						>
+							<td className="min-w-36 px-4 py-2 align-top">
+								<Link
+									className="font-medium text-primary hover:underline"
+									href={`/companies/${stats.company.companyId}`}
+								>
+									{stats.company.name}
+								</Link>
+								<div className="text-[13px] text-muted-foreground md:hidden">
+									{reasons.join(", ")}
+								</div>
+							</td>
+							<td className="px-3 py-2 align-top max-md:hidden">{reasons.join(", ")}</td>
+							<td className="px-3 py-2 text-right align-top whitespace-nowrap max-md:hidden">
+								{stats.demand === null ? (
+									<span className="text-muted-foreground">Ikke målt</span>
+								) : (
+									formatShare(stats.demand)
+								)}
+							</td>
+							<td className="px-3 py-2 text-right align-top whitespace-nowrap max-md:hidden">
+								{formatNokFromOre(stats.revenueOre)}
+							</td>
 						</tr>
-					</thead>
-					<tbody>
-						{shown.map(({ stats, reasons }) => (
-							<tr
-								key={stats.company.companyId}
-								className="border-b last:border-b-0 hover:bg-muted/60"
-							>
-								<td className="min-w-36 px-4 py-2 align-top">
-									<Link
-										className="font-medium text-primary hover:underline"
-										href={`/companies/${stats.company.companyId}`}
-									>
-										{stats.company.name}
-									</Link>
-									<div className="text-[13px] text-muted-foreground md:hidden">
-										{reasons.join(", ")}
-									</div>
-								</td>
-								<td className="px-3 py-2 align-top max-md:hidden">{reasons.join(", ")}</td>
-								<td className="px-3 py-2 text-right align-top whitespace-nowrap max-md:hidden">
-									{stats.demand === null ? (
-										<span className="text-muted-foreground">Ikke målt</span>
-									) : (
-										formatShare(stats.demand)
-									)}
-								</td>
-								<td className="px-3 py-2 text-right align-top whitespace-nowrap max-md:hidden">
-									{formatNokFromOre(stats.revenueOre)}
-								</td>
-							</tr>
-						))}
-					</tbody>
-				</table>
-			</div>
+					))}
+				</tbody>
+			</Table>
 		</InsightPanel>
 	);
 }

@@ -21,6 +21,11 @@
 	color: var(--muted-foreground);
 	cursor: pointer;
 }
+@media (max-width: 639px) {
+	.phase {
+		min-height: 44px;
+	}
+}
 .phase:first-child {
 	padding-left: 0;
 }

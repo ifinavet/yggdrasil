@@ -79,7 +79,7 @@ export default function CompanyForm({
 				</form.Field>
 			</FieldSet>
 
-			<div className="mb-4 flex gap-4">
+			<div className="mb-4 flex flex-wrap gap-4">
 				<Button
 					type="button"
 					disabled={form.state.isSubmitting}

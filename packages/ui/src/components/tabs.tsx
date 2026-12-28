@@ -8,7 +8,7 @@ import * as React from "react";
 const tabsListVariants = cva("flex w-fit items-center text-muted-foreground", {
 	variants: {
 		variant: {
-			pill: "inline-flex h-9 justify-center max-sm:h-auto rounded-lg bg-muted p-[3px]",
+			pill: "inline-flex h-9 justify-center max-sm:h-auto max-sm:max-w-full max-sm:flex-wrap rounded-lg bg-muted p-[3px]",
 			underline: "items-end gap-1 border-b",
 		},
 	},

@@ -2,6 +2,7 @@
 
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
+import { Table } from "@workspace/ui/components/table";
 import { cn } from "@workspace/ui/lib/utils";
 import { type ReactNode, useState } from "react";
 import { useIsPhone } from "./use-insight-params";
@@ -161,7 +162,7 @@ export function InsightTable({
 	rows: readonly (readonly ReactNode[])[];
 }>) {
 	return (
-		<table className="w-full border-collapse tabular-nums">
+		<Table className="border-collapse tabular-nums">
 			<thead>
 				<tr>
 					{head.map((cell) => (
@@ -191,6 +192,6 @@ export function InsightTable({
 					</tr>
 				))}
 			</tbody>
-		</table>
+		</Table>
 	);
 }
