@@ -445,6 +445,28 @@ describe("settings options", () => {
 	});
 });
 
+describe("chair", () => {
+	it("keeps the leader who held the meeting", async () => {
+		const { t, board, chair, deputy, run, upcoming } = await setupNotices("2027-01-05T10:00:00Z");
+		const [first] = await upcoming();
+		const meetingId = String(first?._id);
+		await run();
+		await t.run(async (ctx) => {
+			const members = await ctx.db.query("internals").collect();
+			const [leader, second] = [chair, deputy].map((id) =>
+				members.find((row) => row.userId === id),
+			);
+			if (!leader || !second) throw new Error("missing member");
+			await ctx.db.patch(leader._id, { positionId: second.positionId });
+			await ctx.db.patch(second._id, { positionId: leader.positionId });
+		});
+		const shown = async () => (await board.query(meetings.get, { meetingId }))?.chair;
+		expect(await shown()).toBe("Birk");
+		vi.setSystemTime("2027-01-13T10:00:00Z");
+		expect(await shown()).toBe("Åse");
+	});
+});
+
 describe("reading minutes", () => {
 	const DOC_ID = "document-0000000000000001";
 
