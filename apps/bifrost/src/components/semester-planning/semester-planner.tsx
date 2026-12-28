@@ -5,13 +5,7 @@ import { SEMESTER_LABEL, semesterName } from "@workspace/shared/semester/labels"
 import { hasSemesterEnded } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { EmptyState } from "@workspace/ui/components/empty-state";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
+import { OptionSelect } from "@workspace/ui/components/option-select";
 import { Tabs, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
 import { type Preloaded, usePreloadedQuery, useQuery } from "convex/react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -100,18 +94,17 @@ export function SemesterPlanner({
 					>
 						<ChevronLeft aria-hidden />
 					</Button>
-					<Select value={semester._id} onValueChange={(value) => navigate({ semester: value })}>
-						<SelectTrigger className="min-w-[150px]" aria-label={SEMESTER_LABEL}>
-							<SelectValue />
-						</SelectTrigger>
-						<SelectContent>
-							{semesters.map(({ _id, term, year }) => (
-								<SelectItem key={_id} value={_id}>
-									{semesterName(term, year)}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
+					<OptionSelect
+						value={semester._id}
+						onChange={(value) => navigate({ semester: value })}
+						options={semesters.map(({ _id }) => _id)}
+						optionLabel={(id) => {
+							const found = semesters.find(({ _id }) => _id === id);
+							return found && semesterName(found.term, found.year);
+						}}
+						aria-label={SEMESTER_LABEL}
+						className="w-fit min-w-[150px]"
+					/>
 					<Button
 						type="button"
 						variant="outline"

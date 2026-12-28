@@ -2,6 +2,7 @@
 import { api } from "@workspace/backend/convex/api";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
+import { OptionSelect } from "@workspace/ui/components/option-select";
 import { useAction } from "convex/react";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { useEffect, useState } from "react";
@@ -87,36 +88,38 @@ export function MailReview({
 				{review.candidates.length > 1 && (
 					<label className="grid gap-1">
 						<span>Mottaker</span>
-						<select
-							className="w-full min-w-0 rounded-md border bg-background p-2"
+						<OptionSelect
 							value={selected}
-							onChange={(event) => {
-								setSelected(Number(event.target.value));
+							onChange={(index) => {
+								setSelected(index);
 								setKind(review.kind);
 							}}
-						>
-							{review.candidates.map((row, index) => (
-								<option key={row._id} value={index}>
-									{row.name}
-									{review.kind === "decision" &&
-										(row.decision === "accepted" ? " (tilbud)" : " (avslag)")}
-								</option>
-							))}
-						</select>
+							options={review.candidates.map((_, index) => index)}
+							optionLabel={(index) => {
+								const row = review.candidates[index];
+								if (review.kind !== "decision") return row?.name;
+								return `${row?.name} (${row?.decision === "accepted" ? "tilbud" : "avslag"})`;
+							}}
+						/>
 					</label>
 				)}
 				{(welcome || reminder) && (
 					<label className="grid gap-1">
 						<span>E-posttype</span>
-						<select
-							className="rounded-md border bg-background p-2"
+						<OptionSelect
 							value={kind}
-							onChange={(event) => setKind(event.target.value as Kind)}
-						>
-							<option value={review.kind}>{welcome ? "Tilbud" : "Intervju"}</option>
-							{welcome && <option value="welcome">Velkomstmelding ved opprettelse av konto</option>}
-							{reminder && <option value="reminder">Automatisk påminnelse</option>}
-						</select>
+							onChange={setKind}
+							options={[
+								review.kind,
+								...(welcome ? ["welcome" as const] : []),
+								...(reminder ? ["reminder" as const] : []),
+							]}
+							optionLabel={(option) => {
+								if (option === "welcome") return "Velkomstmelding ved opprettelse av konto";
+								if (option === "reminder") return "Automatisk påminnelse";
+								return welcome ? "Tilbud" : "Intervju";
+							}}
+						/>
 					</label>
 				)}
 				{kind === "welcome" && (

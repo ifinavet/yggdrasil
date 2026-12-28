@@ -2,13 +2,7 @@
 
 import type { BarRow } from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
+import { OptionSelect } from "@workspace/ui/components/option-select";
 import type { CSSProperties, ReactNode } from "react";
 import { PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
 import { formatShare } from "./format";
@@ -140,22 +134,15 @@ export function Breakdowns({
 		return (
 			<InsightPanel
 				title={
-					<Select value={chosen.key} onValueChange={onBy}>
-						<SelectTrigger
-							size="sm"
-							aria-label="Fordel etter"
-							className="h-auto max-w-full min-w-0 justify-start border-0 px-0 py-1 text-left font-semibold whitespace-normal shadow-none"
-						>
-							<SelectValue />
-						</SelectTrigger>
-						<SelectContent>
-							{present.map((item) => (
-								<SelectItem key={item.key} value={item.key}>
-									{item.title}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
+					<OptionSelect
+						value={chosen.key}
+						onChange={onBy}
+						options={present.map((item) => item.key)}
+						optionLabel={(key) => present.find((item) => item.key === key)?.title}
+						size="sm"
+						aria-label="Fordel etter"
+						className="h-auto w-fit max-w-full min-w-0 justify-start border-0 px-0 py-1 text-left font-semibold whitespace-normal shadow-none"
+					/>
 				}
 				controls={chosen.controls}
 				alwaysShowControls={chosen.alwaysShowControls}

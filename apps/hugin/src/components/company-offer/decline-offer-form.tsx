@@ -4,6 +4,8 @@ import { useForm, useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import { DECLINE_REASON_LABELS, DECLINE_REASONS } from "@workspace/shared/semester/labels";
 import { Note } from "@workspace/ui/components/note";
+import { OptionSelect } from "@workspace/ui/components/option-select";
+import { cn } from "@workspace/ui/lib/utils";
 import { useMutation } from "convex/react";
 import { useState } from "react";
 import { BusyLabel, declineButtonClass, secondaryButtonClass } from "@/components/form-buttons";
@@ -82,19 +84,16 @@ export function DeclineOfferForm({
 								{COMPANY_OFFER_COPY.optional}
 							</span>
 						</label>
-						<select
+						<OptionSelect
 							id="decline-reason"
-							value={field.state.value}
-							onChange={(event) => field.handleChange(event.target.value)}
-							className={inputClass()}
-						>
-							<option value="">{COPY.reasonPlaceholder}</option>
-							{DECLINE_REASONS.map((reason) => (
-								<option key={reason} value={reason}>
-									{DECLINE_REASON_LABELS[reason]}
-								</option>
-							))}
-						</select>
+							value={field.state.value as (typeof DECLINE_REASONS)[number] | ""}
+							clearLabel={COPY.reasonPlaceholder}
+							onClear={() => field.handleChange("")}
+							onChange={field.handleChange}
+							options={DECLINE_REASONS}
+							optionLabel={(reason) => DECLINE_REASON_LABELS[reason]}
+							className={cn(inputClass(), "max-sm:min-h-[50px]")}
+						/>
 					</div>
 				)}
 			</form.Field>

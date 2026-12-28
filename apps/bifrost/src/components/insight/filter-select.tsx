@@ -1,12 +1,6 @@
 "use client";
 
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
+import { OptionSelect } from "@workspace/ui/components/option-select";
 
 const NONE = "__none__";
 
@@ -22,21 +16,14 @@ export function FilterSelect({
 	onChange: (value: string | null) => void;
 }>) {
 	return (
-		<Select value={value ?? NONE} onValueChange={(next) => onChange(next === NONE ? null : next)}>
-			<SelectTrigger
-				size="sm"
-				aria-label={label}
-				className="h-7 max-w-full gap-1.5 px-2 text-[13px]"
-			>
-				<SelectValue />
-			</SelectTrigger>
-			<SelectContent>
-				{options.map((option) => (
-					<SelectItem key={option.value ?? NONE} value={option.value ?? NONE}>
-						{option.label}
-					</SelectItem>
-				))}
-			</SelectContent>
-		</Select>
+		<OptionSelect
+			value={value ?? NONE}
+			onChange={(next) => onChange(next === NONE ? null : next)}
+			options={options.map((option) => option.value ?? NONE)}
+			optionLabel={(next) => options.find((option) => (option.value ?? NONE) === next)?.label}
+			size="sm"
+			aria-label={label}
+			className="h-7 w-fit max-w-full gap-1.5 px-2 text-[13px]"
+		/>
 	);
 }

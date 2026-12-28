@@ -3,15 +3,9 @@
 import { formatDay } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
+import { OptionSelect } from "@workspace/ui/components/option-select";
 import { SearchField } from "@workspace/ui/components/search-field";
 import { SegmentedControl, SegmentedControlItem } from "@workspace/ui/components/segmented-control";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
 import { cn } from "@workspace/ui/lib/utils";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -134,25 +128,19 @@ function MeetingHistory({ meetings }: Readonly<{ meetings: readonly MeetingEntry
 						))}
 					</SegmentedControl>
 					{older.length > 0 && (
-						<Select value={older.includes(chosen) ? chosen : ""} onValueChange={pick}>
-							<SelectTrigger
-								size="sm"
-								aria-label="Eldre år"
-								className={cn(
-									"w-20 border-transparent px-3 text-xs font-medium tabular-nums shadow-none dark:bg-transparent",
-									older.includes(chosen) && "bg-card shadow-xs dark:bg-card",
-								)}
-							>
-								<SelectValue placeholder="Eldre" />
-							</SelectTrigger>
-							<SelectContent>
-								{older.map((option) => (
-									<SelectItem key={option} value={option} className="tabular-nums">
-										{option}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
+						<OptionSelect
+							value={older.includes(chosen) ? chosen : ""}
+							onChange={pick}
+							options={older}
+							placeholder="Eldre"
+							optionClassName="tabular-nums"
+							size="sm"
+							aria-label="Eldre år"
+							className={cn(
+								"w-20 border-transparent px-3 text-xs font-medium shadow-none dark:bg-transparent",
+								older.includes(chosen) && "bg-card shadow-xs dark:bg-card",
+							)}
+						/>
 					)}
 				</div>
 				<SearchField

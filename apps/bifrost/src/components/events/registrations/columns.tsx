@@ -15,13 +15,7 @@ import {
 	AlertDialogTrigger,
 } from "@workspace/ui/components/alert-dialog";
 import { Button } from "@workspace/ui/components/button";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
+import { OptionSelect } from "@workspace/ui/components/option-select";
 import { Trash } from "lucide-react";
 import Link from "next/link";
 import type { DataTableFeatures } from "@/components/common/tables/data-table";
@@ -83,21 +77,16 @@ export const createColumns = (
 		header: "Status",
 		cell: ({ row }) => {
 			return (
-				<Select
-					defaultValue={row.original.attendanceStatus ?? ""}
-					onValueChange={(value) => onRegister(row.original.registrationId, value)}
-				>
-					<SelectTrigger className="w-[180px]">
-						<SelectValue placeholder="Registrer påmeldte" />
-					</SelectTrigger>
-					<SelectContent>
-						{Object.entries(ATTENDANCE_STATUS_LABELS).map(([value, label]) => (
-							<SelectItem key={value} value={value}>
-								{label}
-							</SelectItem>
-						))}
-					</SelectContent>
-				</Select>
+				<OptionSelect
+					value={row.original.attendanceStatus as keyof typeof ATTENDANCE_STATUS_LABELS}
+					onChange={(value) => onRegister(row.original.registrationId, value)}
+					options={
+						Object.keys(ATTENDANCE_STATUS_LABELS) as (keyof typeof ATTENDANCE_STATUS_LABELS)[]
+					}
+					optionLabel={(status) => ATTENDANCE_STATUS_LABELS[status]}
+					placeholder="Registrer påmeldte"
+					className="w-[180px]"
+				/>
 			);
 		},
 	},

@@ -24,6 +24,7 @@ export type OptionSelectProps<Option extends SelectOption> = Readonly<{
 	clearLabel?: string;
 	onClear?: () => void;
 	emptyText?: string;
+	align?: ComponentProps<typeof SelectContent>["align"];
 }> &
 	Omit<ComponentProps<typeof SelectTrigger>, "value" | "onChange" | "children">;
 
@@ -37,6 +38,7 @@ export function OptionSelect<Option extends SelectOption>({
 	clearLabel,
 	onClear,
 	emptyText,
+	align,
 	className,
 	...trigger
 }: OptionSelectProps<Option>) {
@@ -53,7 +55,7 @@ export function OptionSelect<Option extends SelectOption>({
 			<SelectTrigger {...trigger} className={cn("w-full", optionClassName, className)}>
 				<SelectValue placeholder={placeholder} />
 			</SelectTrigger>
-			<SelectContent>
+			<SelectContent align={align}>
 				{clearLabel && <SelectItem value={CLEARED}>{clearLabel}</SelectItem>}
 				{options.map((option) => (
 					<SelectItem key={String(option)} value={String(option)} className={optionClassName}>

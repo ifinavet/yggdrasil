@@ -3,15 +3,9 @@
 import { api } from "@workspace/backend/convex/api";
 import { getEventSemester } from "@workspace/shared/time";
 import { Avatar, AvatarFallback, AvatarImage } from "@workspace/ui/components/avatar";
+import { OptionSelect } from "@workspace/ui/components/option-select";
 import { Panel, PanelBody, PanelNote } from "@workspace/ui/components/panel";
 import { ShareBar } from "@workspace/ui/components/products/share-bar";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -50,24 +44,21 @@ function ScopeSelect({
 	];
 
 	return (
-		<Select
+		<OptionSelect
 			value={scopeValue(scope)}
-			onValueChange={(value) => {
+			onChange={(value) => {
 				const option = options.find((candidate) => scopeValue(candidate) === value);
 				if (option) onChange(option);
 			}}
-		>
-			<SelectTrigger size="sm" aria-label="Periode">
-				<SelectValue />
-			</SelectTrigger>
-			<SelectContent>
-				{options.map((option) => (
-					<SelectItem key={scopeValue(option)} value={scopeValue(option)}>
-						{scopeLabel(option)}
-					</SelectItem>
-				))}
-			</SelectContent>
-		</Select>
+			options={options.map(scopeValue)}
+			optionLabel={(value) => {
+				const option = options.find((candidate) => scopeValue(candidate) === value);
+				return option && scopeLabel(option);
+			}}
+			size="sm"
+			aria-label="Periode"
+			className="w-fit"
+		/>
 	);
 }
 

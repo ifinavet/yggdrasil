@@ -21,6 +21,7 @@ import { EventPlanningForm } from "@workspace/ui/components/event-planning-form"
 import { Field, FieldLabel } from "@workspace/ui/components/field";
 import { Input } from "@workspace/ui/components/input";
 import { Note } from "@workspace/ui/components/note";
+import { OptionSelect } from "@workspace/ui/components/option-select";
 import { SafeHtml } from "@workspace/ui/components/safe-html";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { useAction, useMutation, useQuery } from "convex/react";
@@ -205,23 +206,18 @@ function Preparation({ data, onSaved }: Readonly<{ data: PlanningData; onSaved: 
 					</Field>
 					<Field>
 						<FieldLabel htmlFor="planning-package">Avtalt arrangementstype</FieldLabel>
-						<select
+						<OptionSelect
 							id="planning-package"
-							className="h-10 rounded-md border bg-background px-3"
-							value={productId ?? ""}
-							onChange={(e) =>
-								setProductId(products.find((product) => product._id === e.target.value)?._id)
-							}
-						>
-							<option value="">Velg arrangementstype</option>
-							{products
+							value={productId}
+							placeholder="Velg arrangementstype"
+							clearLabel="Velg arrangementstype"
+							onClear={() => setProductId(undefined)}
+							onChange={setProductId}
+							options={products
 								.filter((product) => product.active || product._id === productId)
-								.map((product) => (
-									<option key={product._id} value={product._id}>
-										{product.name}
-									</option>
-								))}
-						</select>
+								.map((product) => product._id)}
+							optionLabel={(id) => products.find((product) => product._id === id)?.name}
+						/>
 					</Field>
 					<Field>
 						<FieldLabel htmlFor="planning-signature">Arrangørens signatur</FieldLabel>

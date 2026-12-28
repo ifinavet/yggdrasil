@@ -1,13 +1,7 @@
 "use client";
 
 import type { ApplicationStatus } from "@workspace/shared/semester/labels";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
+import { OptionSelect } from "@workspace/ui/components/option-select";
 import type { PlanEventRow, PlanFilter, PlanRow } from "./plan-days";
 import { planStatusLabel } from "./plan-parts";
 
@@ -40,42 +34,27 @@ export function PlanToolbar({
 	return (
 		<div className="flex flex-wrap items-center gap-3 sm:me-auto">
 			{hasStatuses && (
-				<Select
+				<OptionSelect
 					value={filter.status}
-					onValueChange={(status) =>
-						onFilterChange({ ...filter, status: status as PlanFilter["status"] })
-					}
-				>
-					<SelectTrigger className="min-w-[140px]" aria-label="Filtrer på status">
-						<SelectValue />
-					</SelectTrigger>
-					<SelectContent>
-						<SelectItem value="all">Alle statuser</SelectItem>
-						{FILTER_STATUSES.map((status) => (
-							<SelectItem key={status} value={status}>
-								{planStatusLabel(status)}
-							</SelectItem>
-						))}
-					</SelectContent>
-				</Select>
+					onChange={(status) => onFilterChange({ ...filter, status })}
+					options={["all" as const, ...FILTER_STATUSES]}
+					optionLabel={(status) => (status === "all" ? "Alle statuser" : planStatusLabel(status))}
+					aria-label="Filtrer på status"
+					className="w-fit min-w-[140px]"
+				/>
 			)}
-			<Select
+			<OptionSelect
 				value={filter.responsible}
-				onValueChange={(responsible) => onFilterChange({ ...filter, responsible })}
-			>
-				<SelectTrigger className="min-w-40" aria-label="Filtrer på kontaktperson fra Navet">
-					<SelectValue />
-				</SelectTrigger>
-				<SelectContent>
-					<SelectItem value="all">Alle kontaktpersoner</SelectItem>
-					<SelectItem value="none">Uten kontaktperson</SelectItem>
-					{sortedResponsibles.map(([userId, name]) => (
-						<SelectItem key={userId} value={userId}>
-							{name}
-						</SelectItem>
-					))}
-				</SelectContent>
-			</Select>
+				onChange={(responsible) => onFilterChange({ ...filter, responsible })}
+				options={["all", "none", ...sortedResponsibles.map(([userId]) => userId)]}
+				optionLabel={(id) => {
+					if (id === "all") return "Alle kontaktpersoner";
+					if (id === "none") return "Uten kontaktperson";
+					return sortedResponsibles.find(([userId]) => userId === id)?.[1];
+				}}
+				aria-label="Filtrer på kontaktperson fra Navet"
+				className="w-fit min-w-40"
+			/>
 		</div>
 	);
 }
