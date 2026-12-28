@@ -167,7 +167,7 @@ function unreadableClassLists(path: string) {
 
 const sources = globSync(["apps/bifrost/src/**/*.{ts,tsx}", "packages/ui/src/**/*.{ts,tsx}"], {
 	cwd: root,
-	exclude: ["**/*.test.*", "packages/ui/src/components/{header,footer}.tsx"],
+	exclude: ["**/*.test.*"],
 }).map((path) => join(root, path));
 
 describe("class lists", () => {

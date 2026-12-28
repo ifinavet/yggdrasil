@@ -26,7 +26,7 @@ export default function Footer() {
 					<Button
 						type="button"
 						variant="link"
-						className="text-base text-primary-foreground"
+						className="text-base text-inherit"
 						asChild
 					>
 						<Link href="/info/personvernerklaering">Personvernerklæring</Link>
@@ -34,7 +34,7 @@ export default function Footer() {
 					<Button
 						type="button"
 						variant="link"
-						className="text-base text-primary-foreground"
+						className="text-base text-inherit"
 						asChild
 					>
 						<Link href="/info/retningslinjer">Retningslinjer</Link>
@@ -42,7 +42,7 @@ export default function Footer() {
 					<Button
 						type="button"
 						variant="link"
-						className="text-base text-primary-foreground"
+						className="text-base text-inherit"
 						asChild
 					>
 						<Link href="/info/vedtekter">Vedtekter</Link>

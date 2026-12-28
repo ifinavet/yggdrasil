@@ -16,7 +16,7 @@ export default function Header({
 				sticky && "sticky top-0 z-40",
 			)}
 		>
-			<div className="my-6 flex h-20 w-full items-center justify-between rounded-xl bg-primary px-8 py-6 shadow-xl">
+			<div className="my-6 flex h-20 w-full items-center justify-between rounded-xl bg-primary px-8 py-6 text-primary-foreground shadow-xl">
 				<Link href={homeHref} className="flex h-full justify-center">
 					<div className="h-full">
 						<Image
