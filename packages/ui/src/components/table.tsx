@@ -46,14 +46,13 @@ type CellProps = { className?: string; children?: React.ReactNode };
 function TableRowMarkerLabel({ marker }: Readonly<{ marker: TableRowMarker }>) {
 	return (
 		<span
-			tabIndex={0}
 			data-slot='table-row-marker'
 			className={cn(
-				"group/marker absolute inset-y-0 left-0 z-10 flex w-max max-w-1.5 items-center overflow-hidden p-0 transition-[max-width] duration-150 ease-out hover:max-w-56 focus:max-w-56 pointer-coarse:max-w-11 pointer-coarse:border-transparent pointer-coarse:border-r-[38px] pointer-coarse:bg-clip-padding pointer-coarse:focus:max-w-56 pointer-coarse:focus:border-r-0",
+				"group/marker absolute inset-y-0 left-0 z-10 flex w-max max-w-1.5 items-center overflow-hidden p-0 transition-[max-width] duration-150 ease-out hover:max-w-56",
 				marker.className,
 			)}
 		>
-			<span className='whitespace-nowrap px-3 font-medium text-xs opacity-0 transition-opacity group-hover/marker:opacity-100 group-focus/marker:opacity-100'>
+			<span className='whitespace-nowrap px-3 font-medium text-xs opacity-0 transition-opacity group-hover/marker:opacity-100'>
 				{marker.label}
 			</span>
 		</span>
