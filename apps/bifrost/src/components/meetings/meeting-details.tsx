@@ -16,7 +16,7 @@ import { MovePanel } from "./move-panel";
 
 export type MeetingDetails = NonNullable<FunctionReturnType<typeof api.boardMeetings.meetings.get>>;
 
-function Fact({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
+export function Fact({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
 	return (
 		<div className="grid content-start gap-1">
 			<dt className="text-muted-foreground">{label}</dt>
@@ -25,7 +25,17 @@ function Fact({ label, children }: Readonly<{ label: string; children: ReactNode
 	);
 }
 
-function Minutes({
+export function DocButton({ docUrl }: Readonly<{ docUrl: string }>) {
+	return (
+		<Button size="sm" asChild>
+			<a href={docUrl} target="_blank" rel="noopener noreferrer">
+				<ExternalLink aria-hidden /> Åpne i Google Docs
+			</a>
+		</Button>
+	);
+}
+
+export function Minutes({
 	docUrl,
 	status,
 }: Readonly<Pick<MeetingDetails["meeting"], "docUrl" | "status">>) {
@@ -65,13 +75,7 @@ function Details({ meeting, chair, board }: Readonly<MeetingDetails>) {
 				</h2>
 				<div className="flex gap-2">
 					<MoveButton meeting={meeting} open={moving} onToggle={toggle} />
-					{docUrl && (
-						<Button size="sm" asChild>
-							<a href={docUrl} target="_blank" rel="noopener noreferrer">
-								<ExternalLink aria-hidden /> Åpne i Google Docs
-							</a>
-						</Button>
-					)}
+					{docUrl && <DocButton docUrl={docUrl} />}
 				</div>
 			</div>
 			<div className="overflow-hidden rounded-lg border bg-card">

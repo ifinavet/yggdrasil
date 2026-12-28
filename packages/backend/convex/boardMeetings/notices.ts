@@ -1,11 +1,6 @@
+import { meetingSemester } from "@workspace/shared/board-meetings";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
-import {
-	formatSemesterDay,
-	MINUTE_MS,
-	osloToday,
-	type SemesterRef,
-	termOfDay,
-} from "@workspace/shared/time";
+import { formatSemesterDay, MINUTE_MS, osloToday, type SemesterRef } from "@workspace/shared/time";
 import { type Infer, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
@@ -13,6 +8,7 @@ import { internalMutation, type MutationCtx, type QueryCtx } from "../functions"
 import { enqueueSystemMessage } from "../iam/notifications";
 import { bifrostOrigin } from "../lib/origins";
 import { literalUnion } from "../lib/validators";
+import { latestArchived } from "./archive";
 import {
 	currentSettings,
 	loadCollisions,
@@ -49,10 +45,11 @@ function folderNames({ year, term }: SemesterRef) {
 	return [String(year), `${term === "autumn" ? "H" : "V"}${String(year).slice(-2)}`];
 }
 
-function previousMinutes({ past, upcoming }: Series, { date }: Meeting) {
-	const meeting = [...[...upcoming].reverse(), ...past].find(
-		(earlier) => earlier.date < date && earlier.docId && !earlier.cancelled,
-	);
+async function previousMinutes(ctx: QueryCtx, { past, upcoming }: Series, { date }: Meeting) {
+	const meeting =
+		[...[...upcoming].reverse(), ...past].find(
+			(earlier) => earlier.date < date && earlier.docId && !earlier.cancelled,
+		) ?? (await latestArchived(ctx));
 	return meeting?.docId ? { date: meeting.date, docId: meeting.docId } : undefined;
 }
 
@@ -104,12 +101,12 @@ export const claim = internalMutation({
 			docId: meeting.docId,
 			channelId: meeting.channelId ?? settings.channel.id,
 			templateId: settings.template.id,
-			folders: folderNames(termOfDay(meeting.date)),
+			folders: folderNames(meetingSemester(meeting.date)),
 			chair: chairName(board) ?? "",
 			secretary: secretary && names.get(secretary),
 			announcedSecretary: announced?.secretary && names.get(announced.secretary),
 			board: board.map(({ name }) => name),
-			previousMinutes: previousMinutes(series, meeting),
+			previousMinutes: await previousMinutes(ctx, series, meeting),
 		};
 	},
 });

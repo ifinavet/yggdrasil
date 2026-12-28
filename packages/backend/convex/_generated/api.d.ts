@@ -32,6 +32,7 @@ import type * as auth_currentUser from "../auth/currentUser.js";
 import type * as auth_local from "../auth/local.js";
 import type * as boardMeetings_access from "../boardMeetings/access.js";
 import type * as boardMeetings_actions from "../boardMeetings/actions.js";
+import type * as boardMeetings_archive from "../boardMeetings/archive.js";
 import type * as boardMeetings_googleDocs from "../boardMeetings/googleDocs.js";
 import type * as boardMeetings_helper from "../boardMeetings/helper.js";
 import type * as boardMeetings_meetings from "../boardMeetings/meetings.js";
@@ -276,6 +277,7 @@ declare const fullApi: ApiFromModules<{
   "auth/local": typeof auth_local;
   "boardMeetings/access": typeof boardMeetings_access;
   "boardMeetings/actions": typeof boardMeetings_actions;
+  "boardMeetings/archive": typeof boardMeetings_archive;
   "boardMeetings/googleDocs": typeof boardMeetings_googleDocs;
   "boardMeetings/helper": typeof boardMeetings_helper;
   "boardMeetings/meetings": typeof boardMeetings_meetings;

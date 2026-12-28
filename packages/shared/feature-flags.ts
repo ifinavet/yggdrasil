@@ -6,6 +6,7 @@ export const featureFlags = {
 
 export const browserOptInKeys = {
 	foodPreview: "food-preview",
+	meetingImport: "meeting-import",
 } as const;
 
 export type BrowserOptIn = keyof typeof browserOptInKeys;
