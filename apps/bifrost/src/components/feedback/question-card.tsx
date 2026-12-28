@@ -169,7 +169,7 @@ export function QuestionCard({
 					/>
 					{!readOnly && (
 						<div className="flex flex-wrap items-center justify-end gap-1 border-t pt-3">
-							<div className="mr-auto hidden gap-1 pointer-coarse:flex">
+							<div className="mr-auto hidden gap-1 any-pointer-coarse:flex">
 								<Button
 									type="button"
 									variant="ghost"
