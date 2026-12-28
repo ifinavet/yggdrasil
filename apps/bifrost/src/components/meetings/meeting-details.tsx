@@ -9,8 +9,8 @@ import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { ExternalLink } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
 import { isEditable, RoomField, SecretaryField, TimeField } from "./inline-fields";
+import { MeetingHeader } from "./meeting-header";
 import { MoveButton, NoticeStatus } from "./meeting-list";
 import { MovePanel } from "./move-panel";
 
@@ -105,11 +105,10 @@ function Details({ meeting, chair, board }: Readonly<MeetingDetails>) {
 
 export function MeetingView({ meetingId }: Readonly<{ meetingId: string }>) {
 	const details = useQuery(api.boardMeetings.meetings.get, { meetingId });
-	const title = details ? `Styremøte ${formatSemesterDay(details.meeting.date)}` : "Styremøte";
 
 	return (
 		<div className="grid gap-6">
-			<PageBreadcrumb trail={[{ label: "Møter", href: "/meetings" }, { label: title }]} />
+			<MeetingHeader href={`/meetings/${meetingId}`} date={details?.meeting.date} />
 			{details === undefined && <Skeleton className="h-96 w-full" />}
 			{details === null && <p>Møtet finnes ikke lenger.</p>}
 			{details && <Details {...details} />}

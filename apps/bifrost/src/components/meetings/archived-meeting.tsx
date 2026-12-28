@@ -5,9 +5,9 @@ import { formatSemesterDay } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useQuery } from "convex/react";
-import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
+import type { ArchivedMeeting } from "./history";
 import { DocButton, Fact, Minutes } from "./meeting-details";
-import type { ArchivedMeeting } from "./past-meetings";
+import { MeetingHeader } from "./meeting-header";
 
 function Details({ meeting }: Readonly<{ meeting: ArchivedMeeting }>) {
 	const { date, name, chair, secretary, docUrl } = meeting;
@@ -33,13 +33,10 @@ function Details({ meeting }: Readonly<{ meeting: ArchivedMeeting }>) {
 
 export function ArchivedMeetingView({ archiveId }: Readonly<{ archiveId: string }>) {
 	const meeting = useQuery(api.boardMeetings.archive.get, { archiveId });
-	const title = meeting
-		? `Styremøte ${formatSemesterDay(meeting.date)} ${meeting.date.slice(0, 4)}`
-		: "Styremøte";
 
 	return (
 		<div className="grid gap-6">
-			<PageBreadcrumb trail={[{ label: "Møter", href: "/meetings" }, { label: title }]} />
+			<MeetingHeader href={`/meetings/archive/${archiveId}`} date={meeting?.date} />
 			{meeting === undefined && <Skeleton className="h-96 w-full" />}
 			{meeting === null && <p>Møtet finnes ikke lenger.</p>}
 			{meeting && <Details meeting={meeting} />}

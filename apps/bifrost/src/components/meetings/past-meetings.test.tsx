@@ -3,12 +3,17 @@ import { browserOptInKeys } from "@workspace/shared/feature-flags";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ArchivedMeeting } from "./history";
 import type { Meeting } from "./meeting-overview";
-import { type ArchivedMeeting, PastMeetings } from "./past-meetings";
+import { PastMeetings } from "./past-meetings";
 
 const calls = vi.hoisted(() => ({ add: vi.fn(), success: vi.fn() }));
 
 vi.mock("convex/react", () => ({ useMutation: () => calls.add }));
+vi.mock("next/navigation", () => ({
+	useSearchParams: () => new URLSearchParams(location.search),
+	usePathname: () => "/meetings",
+}));
 vi.mock("sonner", () => ({ toast: { success: calls.success } }));
 
 const link = "https://docs.google.com/document/d/document-0000000000000001/edit";
@@ -22,13 +27,14 @@ const render = (past: Meeting[], archive: ArchivedMeeting[]) =>
 const button = (label: string) =>
 	[...document.querySelectorAll("button")].find(({ textContent }) => textContent === label);
 const click = (label: string) => act(async () => button(label)?.click());
-const paste = (text: string) =>
+const type = (field: HTMLInputElement | HTMLTextAreaElement | null, text: string) =>
 	act(() => {
-		const { set } = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value") ?? {};
-		const field = document.querySelector("textarea");
+		if (!field) return;
+		const { set } = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value") ?? {};
 		set?.call(field, text);
-		field?.dispatchEvent(new Event("input", { bubbles: true }));
+		field.dispatchEvent(new Event("input", { bubbles: true }));
 	});
+const paste = (text: string) => type(document.querySelector("textarea"), text);
 
 beforeEach(() => {
 	vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -41,36 +47,76 @@ afterEach(() => {
 	act(() => root.unmount());
 	container.remove();
 	localStorage.clear();
+	history.replaceState(null, "", "/meetings");
 	vi.unstubAllGlobals();
 });
 
 describe("past meetings", () => {
-	it("groups both kinds by semester, newest first", () => {
-		render(
-			[{ _id: "p", date: "2027-01-12", status: "cancelled" } as Meeting],
-			[
-				archived({ _id: "a1", date: "2026-05-20" }),
-				archived({ _id: "a2", date: "2026-07-27", secretary: "Åse", name: "Hastemøte" }),
-				archived({ _id: "a3", date: "2026-11-24" }),
-			],
-		);
-		const groups = [...container.querySelectorAll("details")].map((group) => ({
-			title: group.querySelector("summary")?.textContent,
-			open: group.open,
-			links: [...group.querySelectorAll("a")].map((node) => node.getAttribute("href")),
-		}));
-		expect(groups).toEqual([
-			{ title: "Våren 20271", open: true, links: ["/meetings/p"] },
-			{
-				title: "Høsten 20262",
-				open: false,
-				links: ["/meetings/archive/a3", "/meetings/archive/a2"],
-			},
-			{ title: "Våren 20261", open: false, links: ["/meetings/archive/a1"] },
+	const past = [{ _id: "p", date: "2027-01-12", status: "cancelled" } as Meeting];
+	const archive = [
+		archived({ _id: "a1", date: "2026-05-20", chair: "Eline" }),
+		archived({ _id: "a2", date: "2026-07-27", secretary: "Åse", name: "Hastemøte" }),
+		archived({ _id: "a3", date: "2026-11-24" }),
+	];
+	const year2027 = [["Våren 2027", "/meetings/p"]];
+	const year2026 = [
+		["Høsten 2026", "/meetings/archive/a3", "/meetings/archive/a2"],
+		["Våren 2026", "/meetings/archive/a1"],
+	];
+	const groups = () =>
+		[...container.querySelectorAll("section[aria-label]")].map((group) => [
+			group.getAttribute("aria-label"),
+			...[...group.querySelectorAll("a")].map((node) => node.getAttribute("href")),
 		]);
-		expect(container.textContent).toContain("Mandag 27. juliReferent: ÅseHastemøte");
+	const search = (text: string) => type(container.querySelector("input"), text);
+
+	it("shows one year by semester, newest first", async () => {
+		render(past, archive);
+		expect(groups()).toEqual(year2027);
 		expect(container.textContent).toContain("Avlyst");
+		await click("2026");
+		render(past, archive);
+		expect(location.search).toBe("?year=2026");
+		expect(groups()).toEqual(year2026);
+		expect(container.textContent).toContain("Juli27.mandagÅseHastemøte");
 		expect(button("Legg til tidligere møter")).toBeUndefined();
+	});
+
+	it.each([
+		["?year=2026", year2026],
+		["?year=1999", year2027],
+		["?year=2027&search=24.11", [["Høsten 2026", "/meetings/archive/a3"]]],
+	])("opens %s", (query, expected) => {
+		history.replaceState(null, "", query);
+		render(past, archive);
+		expect(groups()).toEqual(expected);
+	});
+
+	it.each([
+		["november 2026", [["Høsten 2026", "/meetings/archive/a3"]]],
+		["åSE juli", [["Høsten 2026", "/meetings/archive/a2"]]],
+		["eline", [["Våren 2026", "/meetings/archive/a1"]]],
+		["hastemøte", [["Høsten 2026", "/meetings/archive/a2"]]],
+		["avlyst", year2027],
+		["høsten 2026", [year2026[0]]],
+		["  ", year2027],
+		["åse mai", []],
+	])("finds %j", (text, expected) => {
+		render(past, archive);
+		search(text);
+		expect(groups()).toEqual(expected);
+		expect(container.textContent?.includes("Ingen møter passer til søket.")).toBe(
+			expected.length === 0,
+		);
+	});
+
+	it("clears the search when a year is chosen", async () => {
+		render(past, archive);
+		search("eline");
+		expect(location.search).toBe("?year=2027&search=eline");
+		await click("2026");
+		expect(location.search).toBe("?year=2026");
+		expect(container.querySelector("input")?.value).toBe("");
 	});
 
 	it("shows nothing without past meetings", () => {
