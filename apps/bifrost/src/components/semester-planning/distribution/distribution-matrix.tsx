@@ -1,7 +1,7 @@
 "use client";
 
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
-import { closedDateLabel, studentRange } from "@workspace/shared/semester/labels";
+import { closedDateLabel, isActiveStatus, studentRange } from "@workspace/shared/semester/labels";
 import { formatDay } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
 import { cn } from "@workspace/ui/lib/utils";
@@ -11,7 +11,6 @@ import { type CSSProperties, memo, useMemo, useState } from "react";
 import { ProductName } from "@/components/products/product-name";
 import { RemoveApplicationButton } from "../application/remove-application-button";
 import { dayOfMonth, monthLabel, shortDayTitle } from "../format";
-import { isActiveStatus } from "../status";
 import { StatusBadge } from "../status-badge";
 import { AssignCell, type DragState, StaticCell } from "./assign-cell";
 import { cellKind } from "./cell-kind";

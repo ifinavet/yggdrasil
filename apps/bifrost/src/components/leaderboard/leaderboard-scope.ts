@@ -1,8 +1,5 @@
-import {
-	type SemesterOption,
-	semesterLabel,
-	semesterValue,
-} from "@/components/insight/common/engagement-format";
+import { semesterLabel } from "@workspace/shared/products";
+import { type SemesterOption, semesterValue } from "@/components/insight/common/engagement-format";
 
 export const LIFETIME = "totalt";
 

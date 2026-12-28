@@ -1,5 +1,5 @@
 import type { Doc } from "@workspace/backend/convex/dataModel";
-import { isActiveStatus } from "../status";
+import { isActiveStatus } from "@workspace/shared/semester/labels";
 
 type Application = Doc<"companyApplications">;
 

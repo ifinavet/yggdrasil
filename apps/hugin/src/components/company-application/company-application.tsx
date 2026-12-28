@@ -7,22 +7,31 @@ import { defaultApplicationSemester, formatDay, osloToday } from "@workspace/sha
 import { Note } from "@workspace/ui/components/note";
 import { OptionSelect } from "@workspace/ui/components/option-select";
 import { Skeleton } from "@workspace/ui/components/skeleton";
-import { useQuery } from "convex/react";
+import { useAction, useQuery } from "convex/react";
 import { CalendarDays } from "lucide-react";
 import { useState } from "react";
+import { EmailCheckScreen } from "@/components/email-check-screen";
 import { FormStatePanel } from "@/components/form-state-panel";
 import { draftSemesterId } from "@/lib/company-application";
 import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-questions";
 import { storedDraftSemesterId } from "@/lib/company-application-storage";
 import { ApplicationForm, type OpenSemester, type SentApplication } from "./application-form";
-import { CheckEmailScreen } from "./check-email-screen";
 import { InterestForm } from "./interest-form";
 
 export function CompanyApplication() {
 	const semesters = useQuery(api.semesterPlanning.semesters.queries.listOpenForApplications);
 	const [sent, setSent] = useState<SentApplication | null>(null);
+	const resend = useAction(api.semesterPlanning.applications.submit.resendConfirmation);
 
-	if (sent) return <CheckEmailScreen {...sent} />;
+	if (sent) {
+		const { email, submissionId } = sent;
+		return (
+			<EmailCheckScreen
+				body={COPY.checkEmail.body(email)}
+				onResend={() => resend({ submissionId })}
+			/>
+		);
+	}
 	if (semesters === undefined) return <FormSkeleton />;
 
 	if (semesters.length === 0) {

@@ -1,10 +1,6 @@
 import type { ApplicationStatus } from "@workspace/shared/semester/labels";
 import { CalendarSync, CircleCheck, CircleX, Clock, type LucideIcon, Send } from "lucide-react";
 
-export function isActiveStatus(status: ApplicationStatus): boolean {
-	return status !== "declined" && status !== "rejected" && status !== "withdrawn";
-}
-
 export const STATUS_DOT_CLASSES: Record<ApplicationStatus, string> = {
 	applied: "bg-status-applied",
 	offer_sent: "bg-status-offer",

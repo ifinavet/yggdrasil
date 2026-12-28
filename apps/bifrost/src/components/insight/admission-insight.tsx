@@ -11,7 +11,7 @@ import {
 import { formatCount } from "@workspace/shared/products";
 import type { FunctionReturnType } from "convex/server";
 import { INSIGHT_LIGHT_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
-import { type Breakdown, RowShell, Rows, Track } from "./bars";
+import { BarList, type Breakdown } from "./bars";
 import { formatShare, niceCeiling } from "./format";
 import { scopeCode, useInsight } from "./insight-context";
 import { InsightTable } from "./insight-panel";
@@ -87,25 +87,18 @@ export function applicantBreakdowns(admissions: Admissions, scope: SemesterScope
 				key: `applicants-${field}`,
 				title,
 				body: (
-					<Rows>
-						{rows.map((row) => (
-							<RowShell
-								key={row.label}
-								label={row.label}
-								value={formatShare(row.count / total)}
-								tip={
-									<div>
-										<b className="font-semibold">{row.label}</b>
-										<div>
-											{formatCount(row.count)} av {formatCount(total)} søkere
-										</div>
-									</div>
-								}
-							>
-								<Track width={row.count / total} height={12} />
-							</RowShell>
-						))}
-					</Rows>
+					<BarList
+						rows={rows.map((row) => ({
+							label: row.label,
+							value: formatShare(row.count / total),
+							width: row.count / total,
+							detail: (
+								<div>
+									{formatCount(row.count)} av {formatCount(total)} søkere
+								</div>
+							),
+						}))}
+					/>
 				),
 				table: (
 					<InsightTable

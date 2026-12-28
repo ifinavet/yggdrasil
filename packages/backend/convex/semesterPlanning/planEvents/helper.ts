@@ -3,8 +3,7 @@ import { type Infer, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { companyWithLogo } from "../../events/queries";
 import type { MutationCtx, QueryCtx } from "../../functions";
-import { fullName } from "../../users/names";
-import { loadEventTeam } from "../applications/helper";
+import { loadEventTeam, teamFields } from "../applications/helper";
 
 export const planEventRowValidator = v.object({
 	planEventId: v.optional(v.id("semesterPlanEvents")),
@@ -29,7 +28,7 @@ export async function toEventRow(
 	event: Doc<"events">,
 	planEventId?: Id<"semesterPlanEvents">,
 ): Promise<PlanEventRow> {
-	const [company, { responsible, org, helpers }] = await Promise.all([
+	const [company, team] = await Promise.all([
 		companyWithLogo(ctx, event.hostingCompany),
 		loadEventTeam(ctx, event._id),
 	]);
@@ -43,11 +42,7 @@ export async function toEventRow(
 		...(company.logoUrl ? { logoUrl: company.logoUrl } : {}),
 		published: event.published,
 		participationLimit: event.participationLimit,
-		...(responsible
-			? { responsibleUserId: responsible._id, responsibleName: fullName(responsible) }
-			: {}),
-		...(org ? { orgResponsibleName: fullName(org) } : {}),
-		helpers: helpers.map((helper) => ({ userId: helper._id, name: fullName(helper) })),
+		...teamFields(team),
 	};
 }
 

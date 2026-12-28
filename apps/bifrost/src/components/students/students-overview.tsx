@@ -1,15 +1,14 @@
 "use client";
 
-import type { ColumnDef, Row } from "@tanstack/react-table";
+import type { ColumnDef } from "@tanstack/react-table";
 import { api } from "@workspace/backend/convex/api";
 import { Button } from "@workspace/ui/components/button";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import { usePaginatedQuery } from "convex/react";
-import { useRouter } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import type { DataTableFeatures } from "@/components/common/tables/data-table";
-import { DataTable } from "../common/tables/table";
+import { StudentTable } from "./student-table";
 
 type StudentColumns = {
 	id: string;
@@ -26,18 +25,6 @@ const statusColors = {
 } as const;
 
 const columns: ColumnDef<DataTableFeatures, StudentColumns>[] = [
-	{
-		id: "index",
-		header: "#",
-		cell: ({ row }) => {
-			return <span>{row.index + 1}</span>;
-		},
-	},
-	{
-		id: "name",
-		accessorKey: "name",
-		header: "Navn",
-	},
 	{
 		id: "status",
 		header: "Status",
@@ -72,8 +59,6 @@ export default function StudentsOverview() {
 		{ initialNumItems: 25 },
 	);
 
-	const router = useRouter();
-
 	const data = students.map((student) => ({
 		id: student._id,
 		name: student.name,
@@ -81,15 +66,6 @@ export default function StudentsOverview() {
 		program: student.studyProgram,
 		year: student.year,
 	})) as StudentColumns[];
-
-	const handleRowClick = useCallback(
-		(row: Row<DataTableFeatures, StudentColumns>) => {
-			if (row.original.id) {
-				router.push(`/students/${row.original.id}`);
-			}
-		},
-		[router],
-	);
 
 	return (
 		<div className="flex flex-col gap-4">
@@ -104,7 +80,7 @@ export default function StudentsOverview() {
 					className="max-w-[80ch]"
 				/>
 			</div>
-			<DataTable columns={columns} data={data} onRowClick={handleRowClick} />
+			<StudentTable columns={columns} data={data} />
 			<Button
 				onClick={() => loadMore(25)}
 				disabled={status !== "CanLoadMore"}

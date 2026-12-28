@@ -1,6 +1,7 @@
 import { TZDate } from "@date-fns/tz";
 import { getISODay } from "date-fns";
 import { DAY_MS, eventSemesterRange, hoursBetween, OSLO_TIME_ZONE } from "../time";
+import { sum } from "../utils/list";
 import { GOT_SEAT_LABELS, LEAD_LABELS, REMINDER_LABELS, type ReminderFacts } from "./seats";
 import {
 	type InsightSemester,
@@ -84,10 +85,6 @@ export const UNKNOWN_FOOD = "Ukjent mat";
 
 export function ratio(part: number, whole: number) {
 	return whole > 0 ? part / whole : null;
-}
-
-function sum<T>(items: readonly T[], pick: (item: T) => number) {
-	return items.reduce((total, item) => total + pick(item), 0);
 }
 
 export function eventSemester(event: Pick<InsightEvent, "start">) {

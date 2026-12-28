@@ -165,12 +165,21 @@ export async function loadNavetTeam(
 	return loadTeam(ctx, await applicationTeam(ctx, application));
 }
 
+export function teamFields({ responsible, org, helpers }: NavetTeam) {
+	return {
+		...(responsible
+			? { responsibleUserId: responsible._id, responsibleName: fullName(responsible) }
+			: {}),
+		...(org ? { orgResponsibleName: fullName(org) } : {}),
+		helpers: helpers.map((helper) => ({ userId: helper._id, name: fullName(helper) })),
+	};
+}
+
 export function toPlanRow(
 	application: Doc<"companyApplications">,
 	team: NavetTeam,
 	logoUrl: string | null,
 ): PlanRow {
-	const { responsible, org, helpers } = team;
 	return {
 		_id: application._id,
 		status: application.status,
@@ -179,11 +188,7 @@ export function toPlanRow(
 		...(logoUrl ? { logoUrl } : {}),
 		productId: application.productId,
 		maxStudents: application.maxStudents,
-		...(responsible
-			? { responsibleUserId: responsible._id, responsibleName: fullName(responsible) }
-			: {}),
-		...(org ? { orgResponsibleName: fullName(org) } : {}),
-		helpers: helpers.map((helper) => ({ userId: helper._id, name: fullName(helper) })),
+		...teamFields(team),
 		...(application.eventId ? { eventId: application.eventId } : {}),
 	};
 }

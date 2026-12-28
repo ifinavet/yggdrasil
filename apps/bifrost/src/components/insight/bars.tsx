@@ -77,6 +77,40 @@ export function Rows({ children }: Readonly<{ children: ReactNode }>) {
 	);
 }
 
+type ListedBar = Readonly<{
+	id?: string;
+	label: string;
+	value: ReactNode;
+	width: number;
+	detail: ReactNode;
+}>;
+
+export function BarList({
+	rows,
+	height = 12,
+	marker,
+}: Readonly<{ rows: readonly ListedBar[]; height?: number; marker?: number }>) {
+	return (
+		<Rows>
+			{rows.map((row) => (
+				<RowShell
+					key={row.id ?? row.label}
+					label={row.label}
+					value={row.value}
+					tip={
+						<div className="max-w-72">
+							<b className="font-semibold">{row.label}</b>
+							{row.detail}
+						</div>
+					}
+				>
+					<Track width={row.width} height={height} marker={marker} />
+				</RowShell>
+			))}
+		</Rows>
+	);
+}
+
 export function BarTable({
 	title,
 	rows,

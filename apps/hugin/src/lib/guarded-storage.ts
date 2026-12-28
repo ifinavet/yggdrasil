@@ -1,3 +1,5 @@
+export const local = () => window.localStorage;
+
 export function readJson(storage: () => Storage, key: string): unknown {
 	try {
 		const raw = storage().getItem(key);

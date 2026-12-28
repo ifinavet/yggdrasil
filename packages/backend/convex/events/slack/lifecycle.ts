@@ -1,4 +1,5 @@
 import { SLACK_CHANNEL_URL } from "@workspace/shared/constants";
+import { escapeSlack } from "@workspace/shared/slack/alerts";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import { getEventSemester } from "@workspace/shared/time";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
@@ -8,7 +9,6 @@ import { type ActionCtx, internalAction } from "../../functions";
 import { slackConfig } from "../../iam/config";
 import { postSlackNotice, slackClient } from "../../iam/slack";
 import { lifecycleEnabled } from "./config";
-import { escapeSlack } from "./messages";
 
 type Channel = Doc<"companySemesterSlackChannels">;
 type Slack = ReturnType<typeof slackClient>;

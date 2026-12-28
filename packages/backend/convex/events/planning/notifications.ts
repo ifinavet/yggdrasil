@@ -6,12 +6,12 @@ import {
 	VENUE_CHOICES,
 } from "@workspace/shared/events/planning";
 import { FOOD_PURCHASER_LABELS } from "@workspace/shared/semester/labels";
+import { escapeSlack } from "@workspace/shared/slack/alerts";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../functions";
 import { enqueueSystemMessage } from "../../iam/notifications";
 import { bifrostOrigin } from "../../lib/origins";
-import { escapeSlack } from "../slack/messages";
 import { queueEventNotification } from "../slack/state";
 
 export function planningUrl(event: Doc<"events">, modal = "prepare") {

@@ -1,3 +1,4 @@
+import { UNRANKED } from "@workspace/shared/organization/position";
 import { boardTermEnd, termEndSchema } from "@workspace/shared/organization/term";
 import { osloToday } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
@@ -15,7 +16,7 @@ import {
 import { deletionReceipt, softDelete } from "../../deletions/softDelete";
 import { internalMutation, type MutationCtx, mutation } from "../../functions";
 import { parseOrThrow } from "../../lib/validators";
-import { choosePosition, heldPosition, isOnBoard, UNRANKED } from "./heldPosition";
+import { choosePosition, heldPosition, isOnBoard } from "./heldPosition";
 import { internalForUser } from "./helper";
 import { updateMember } from "./history";
 import { chooseGroup } from "./membership";

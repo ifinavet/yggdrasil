@@ -1,3 +1,4 @@
+import { isActiveStatus } from "@workspace/shared/semester/labels";
 import { v } from "convex/values";
 import { internalRoles, requireRole } from "../../auth/accessRights";
 import { resolveBilling } from "../../companies/billingAddresses";
@@ -6,7 +7,6 @@ import { query } from "../../functions";
 import schema from "../../schema";
 import { requireSemesterPlanner } from "../access";
 import { findLatestOffer } from "../offers/helper";
-import { isActiveApplicationStatus } from "../rules";
 import { offerStatus } from "../schema";
 import {
 	applicationFoodItem,
@@ -29,7 +29,7 @@ export const getPlan = query({
 		const applications = await listApplicationsInSemester(ctx, semesterId);
 		return Promise.all(
 			applications
-				.filter((application) => isActiveApplicationStatus(application.status))
+				.filter((application) => isActiveStatus(application.status))
 				.map(async (application) => {
 					const company = await findCompanyProfile(ctx, application);
 					return toPlanRow(

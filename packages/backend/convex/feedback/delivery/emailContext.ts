@@ -1,16 +1,11 @@
 import type { Doc, Id } from "../../_generated/dataModel";
+import { leadOrganizer } from "../../events/helper";
 import type { QueryCtx } from "../../functions";
 import { FEEDBACK_REPLY_TO } from "./queue";
 
 export async function feedbackSignature(ctx: QueryCtx, eventId: Id<"events">) {
-	const organizers = await ctx.db
-		.query("eventOrganizers")
-		.withIndex("by_eventId", (index) => index.eq("eventId", eventId))
-		.take(20);
-	const lead = organizers.find(({ role }) => role === "hovedansvarlig");
-	const user = lead && (await ctx.db.get(lead.userId));
-	if (user && !user.deleted)
-		return { name: `${user.firstName} ${user.lastName}`, email: user.email };
+	const user = await leadOrganizer(ctx, eventId);
+	if (user) return { name: `${user.firstName} ${user.lastName}`, email: user.email };
 	return { name: "Navet", email: FEEDBACK_REPLY_TO };
 }
 

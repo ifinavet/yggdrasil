@@ -5,7 +5,7 @@ import {
 	formatPhone,
 } from "@workspace/shared/organization/contact";
 import type { MemberField } from "@workspace/shared/organization/history";
-import { isBoardMember } from "@workspace/shared/organization/position";
+import { isBoardMember, UNRANKED } from "@workspace/shared/organization/position";
 import { hasSearchWords, matchesSearch } from "@workspace/shared/utils";
 import type { FieldEditorProps } from "@workspace/ui/components/field-editor";
 import type { FunctionReturnType } from "convex/server";
@@ -45,7 +45,6 @@ export const MEMBER_LABELS: Record<MemberField, string> = {
 export const BOARD_SECTION = "Styret";
 export const PENDING_TEXT = "Har ikke logget inn ennå";
 const NO_GROUP_SECTION = "Uten gruppe";
-const UNRANKED = Number.POSITIVE_INFINITY;
 
 export function contactIssue(field: ContactField, input: string) {
 	return input.trim() ? contactSchemas[field].safeParse(input).error?.issues[0] : undefined;

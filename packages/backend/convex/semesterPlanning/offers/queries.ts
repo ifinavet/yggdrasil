@@ -1,6 +1,6 @@
+import { isActiveStatus } from "@workspace/shared/semester/labels";
 import { v } from "convex/values";
 import { query } from "../../functions";
-import { isActiveApplicationStatus } from "../rules";
 import { semesterTerm, venue } from "../schema";
 import { requireSemester, termsLink } from "../semesters/helper";
 import { findOfferByToken, requestableDates } from "./helper";
@@ -39,7 +39,7 @@ export const getByToken = query({
 		const current =
 			offer.status === "accepted"
 				? application.status === "confirmed"
-				: isActiveApplicationStatus(application.status);
+				: isActiveStatus(application.status);
 		const state = offer.status === "declined" || current ? offer.status : ("inactive" as const);
 		const openDates =
 			state === "pending"

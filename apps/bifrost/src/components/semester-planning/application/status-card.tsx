@@ -4,6 +4,7 @@ import { api } from "@workspace/backend/convex/api";
 import {
 	DECLINE_REASON_LABELS,
 	type DeclineReason,
+	isActiveStatus,
 	REJECTION_REASON_LABELS,
 	type RejectionReason,
 } from "@workspace/shared/semester/labels";
@@ -21,7 +22,6 @@ import { Fragment, type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { formatMoment, shortDay, shortDayTitle } from "../format";
 import { OfferLink, offerEmail, offerUrl } from "../offer-link";
-import { isActiveStatus } from "../status";
 import { StatusIcon } from "../status-badge";
 import { AssignDateDialog, useAssignDate } from "./assign-date-dialog";
 import { actorName } from "./history-card";

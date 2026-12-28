@@ -1,4 +1,5 @@
 import { REMINDER_INFO_MAX_LENGTH } from "@workspace/shared/events/reminder";
+import { escapeSlack } from "@workspace/shared/slack/alerts";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import { DAY_MS } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
@@ -7,7 +8,7 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import { internalRoles, requireRole } from "../../auth/accessRights";
 import { internalMutation, type MutationCtx, mutation } from "../../functions";
 import { enqueueSystemMessage } from "../../iam/notifications";
-import { escapeSlack, eventUrl } from "../slack/messages";
+import { eventUrl } from "../slack/messages";
 import { reminderRecipients, reviewedReminder, reviewedReminderDelivered } from "./queries";
 import { REVIEWED_REMINDER_KIND } from "./schedule";
 

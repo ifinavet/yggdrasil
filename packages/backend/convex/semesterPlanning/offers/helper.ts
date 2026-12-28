@@ -1,8 +1,8 @@
+import { isActiveStatus } from "@workspace/shared/semester/labels";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../functions";
 import { LINK_TOKEN_LENGTH } from "../../lib/tokens";
-import { isActiveApplicationStatus } from "../rules";
 import { listSemesterDates } from "../semesters/helper";
 
 export async function findOfferByToken(
@@ -47,7 +47,7 @@ export async function requireAnswerableOffer(
 	if (
 		offer.status === "superseded" ||
 		latest?._id !== offer._id ||
-		!isActiveApplicationStatus(application.status)
+		!isActiveStatus(application.status)
 	) {
 		throw new ConvexError("Tilbudet gjelder ikke lenger.");
 	}

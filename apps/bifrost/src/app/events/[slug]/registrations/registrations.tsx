@@ -130,8 +130,8 @@ export function Registrations({
 		(registrationId, newStatus) => void handleUpdateRegistration(registrationId, newStatus),
 	);
 
-	const registeredData =
-		registrations?.registered?.map(
+	const toRows = (list: NonNullable<typeof registrations>["registered"] = []) =>
+		list.map(
 			(registration) =>
 				({
 					registrationId: registration._id,
@@ -142,21 +142,9 @@ export function Registrations({
 					registrationTime: new Date(registration.registrationTime),
 					attendanceStatus: registration.attendanceStatus,
 				}) as Registration,
-		) ?? [];
-
-	const waitlistData =
-		registrations.waitlist?.map(
-			(registration) =>
-				({
-					registrationId: registration._id,
-					userName: registration.userName,
-					studentId: registration.studentId,
-					note: registration.note,
-					status: registration.status,
-					registrationTime: new Date(registration.registrationTime),
-					attendanceStatus: registration.attendanceStatus,
-				}) as Registration,
-		) ?? [];
+		);
+	const registeredData = toRows(registrations?.registered);
+	const waitlistData = toRows(registrations.waitlist);
 
 	return (
 		<Tabs defaultValue="registered">

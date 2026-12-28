@@ -1,4 +1,5 @@
 import type { ApplicationStatus } from "@workspace/shared/semester/labels";
+import { isActiveStatus } from "@workspace/shared/semester/labels";
 import {
 	formatOrgNumber,
 	isValidOrgNumber,
@@ -19,7 +20,7 @@ import {
 } from "@workspace/shared/time";
 import { describe, expect, it } from "vitest";
 import { generateLinkToken, LINK_TOKEN_LENGTH } from "../lib/tokens";
-import { canTransition, isActiveApplicationStatus, TRANSITIONS } from "./rules";
+import { canTransition, TRANSITIONS } from "./rules";
 
 const STATUSES = Object.keys(TRANSITIONS) as ApplicationStatus[];
 
@@ -66,7 +67,7 @@ describe("status transitions", () => {
 	});
 
 	it("treats declined, rejected and withdrawn as the only closed statuses", () => {
-		expect(STATUSES.filter((status) => !isActiveApplicationStatus(status))).toEqual([
+		expect(STATUSES.filter((status) => !isActiveStatus(status))).toEqual([
 			"declined",
 			"rejected",
 			"withdrawn",

@@ -1,13 +1,11 @@
 "use client";
 
-import type { ColumnDef, Row } from "@tanstack/react-table";
+import type { ColumnDef } from "@tanstack/react-table";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { useQuery } from "convex/react";
-import { useRouter } from "next/navigation";
-import { useCallback } from "react";
 import type { DataTableFeatures } from "@/components/common/tables/data-table";
-import { DataTable } from "../common/tables/table";
+import { StudentTable } from "./student-table";
 
 type StudentColumns = {
 	id: Id<"students">;
@@ -19,18 +17,6 @@ const NO_STUDENTS: StudentColumns[] = [];
 
 const columns: ColumnDef<DataTableFeatures, StudentColumns>[] = [
 	{
-		id: "index",
-		header: "#",
-		cell: ({ row }) => {
-			return <span>{row.index + 1}</span>;
-		},
-	},
-	{
-		id: "name",
-		accessorKey: "name",
-		header: "Navn",
-	},
-	{
 		accessorKey: "points",
 		header: "# Prikker",
 	},
@@ -39,16 +25,5 @@ const columns: ColumnDef<DataTableFeatures, StudentColumns>[] = [
 export default function StudentsWithPointsOverview() {
 	const students = useQuery(api.users.students.queries.getAllWithPoints);
 
-	const router = useRouter();
-
-	const handleRowClick = useCallback(
-		(row: Row<DataTableFeatures, StudentColumns>) => {
-			if (row.original.id) {
-				router.push(`/students/${row.original.id}`);
-			}
-		},
-		[router],
-	);
-
-	return <DataTable columns={columns} data={students ?? NO_STUDENTS} onRowClick={handleRowClick} />;
+	return <StudentTable columns={columns} data={students ?? NO_STUDENTS} />;
 }

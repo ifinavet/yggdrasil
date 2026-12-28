@@ -2,11 +2,11 @@
 
 import { api } from "@workspace/backend/convex/api";
 import { Spinner } from "@workspace/ui/components/spinner";
-import { useQuery } from "convex/react";
+import { useAction, useQuery } from "convex/react";
 import { useState } from "react";
+import { EmailCheckScreen } from "@/components/email-check-screen";
 import { FormStatePanel } from "@/components/form-state-panel";
-import { orderPageCopy } from "@/lib/job-listing-order/copy";
-import { CheckEmailScreen } from "./check-email-screen";
+import { checkEmailCopy, orderPageCopy } from "@/lib/job-listing-order/copy";
 import { OrderForm, type SubmittedOrder } from "./order-form";
 
 export function OrderPage() {
@@ -14,8 +14,19 @@ export function OrderPage() {
 	const product = useQuery(api.jobListingOrders.form.product);
 	const companies = useQuery(api.companies.queries.pickerOptions);
 	const [submitted, setSubmitted] = useState<SubmittedOrder>();
+	const resend = useAction(api.jobListingOrders.submit.resendConfirmation);
 
-	if (submitted) return <CheckEmailScreen {...submitted} />;
+	if (submitted) {
+		const { email, submissionId } = submitted;
+		return (
+			<div className="mx-auto w-full max-w-3xl">
+				<EmailCheckScreen
+					body={checkEmailCopy.body(email)}
+					onResend={() => resend({ submissionId })}
+				/>
+			</div>
+		);
+	}
 	if (settings === undefined || product === undefined || companies === undefined) {
 		return (
 			<div className="grid place-items-center pt-16">

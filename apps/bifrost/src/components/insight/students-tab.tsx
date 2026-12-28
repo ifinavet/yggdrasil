@@ -18,7 +18,7 @@ import {
 	RATING_SHADES,
 } from "@/components/common/chart-colors";
 import { AdmissionTrend, applicantBreakdowns } from "./admission-insight";
-import { type Breakdown, Breakdowns, RowShell, Rows, Track } from "./bars";
+import { BarList, type Breakdown, Breakdowns, RowShell, Rows, Track } from "./bars";
 import { FilterSelect } from "./filter-select";
 import {
 	formatRating,
@@ -306,26 +306,21 @@ function shareBreakdown(
 		controls,
 		alwaysShowControls,
 		body: (
-			<Rows>
-				{list.map(([label, { count, base }]) => (
-					<RowShell
-						key={label}
-						label={label}
-						value={formatShare(ratio(count, base) ?? 0)}
-						tip={
+			<BarList
+				rows={list.map(([label, { count, base }]) => ({
+					label,
+					value: formatShare(ratio(count, base) ?? 0),
+					width: ratio(count, base) ?? 0,
+					detail: (
+						<>
 							<div>
-								<b className="font-semibold">{label}</b>
-								<div>
-									{count} av {base} studenter {measure.verb}
-								</div>
-								<TipMuted>Av studenter med profil hos oss</TipMuted>
+								{count} av {base} studenter {measure.verb}
 							</div>
-						}
-					>
-						<Track width={ratio(count, base) ?? 0} height={12} />
-					</RowShell>
-				))}
-			</Rows>
+							<TipMuted>Av studenter med profil hos oss</TipMuted>
+						</>
+					),
+				}))}
+			/>
 		),
 		table: (
 			<InsightTable
@@ -398,29 +393,23 @@ function earlierPrikkBreakdown(earlierPrikk: StudentData["prikker"]["earlier"]):
 		key: "prikkFor",
 		title: "Har de fått prikk før?",
 		body: (
-			<Rows>
-				{rows.map(([label, count]) => (
-					<RowShell
-						key={label}
-						label={label}
-						value={formatShare(count / total)}
-						tip={
+			<BarList
+				rows={rows.map(([label, count]) => ({
+					label,
+					value: formatShare(count / total),
+					width: count / total,
+					detail: (
+						<>
 							<div>
-								<b className="font-semibold">{label}</b>
-								<div>
-									{count} av {total} studenter med prikk
-								</div>
-								<TipMuted>
-									Prikker siden{" "}
-									{formatOsloDate(earlierPrikk.measuredFrom, DATE_PATTERNS.numericDate)}
-								</TipMuted>
+								{count} av {total} studenter med prikk
 							</div>
-						}
-					>
-						<Track width={count / total} height={12} />
-					</RowShell>
-				))}
-			</Rows>
+							<TipMuted>
+								Prikker siden {formatOsloDate(earlierPrikk.measuredFrom, DATE_PATTERNS.numericDate)}
+							</TipMuted>
+						</>
+					),
+				}))}
+			/>
 		),
 		table: (
 			<InsightTable
@@ -555,24 +544,19 @@ function buildSatisfactionBreakdown(
 		key: "fornoydhetProdukt",
 		title: "Hvilke arrangementer er de mest fornøyd med, fra 1 til 5?",
 		body: (
-			<Rows>
-				{productSatisfaction.map((row) => (
-					<RowShell
-						key={row.product}
-						label={row.product}
-						value={formatRating(row.average)}
-						tip={
-							<div>
-								<b className="font-semibold">{row.product}</b>
-								<div>{formatRating(row.average)} av 5</div>
-								<TipMuted>{formatCount(row.answers)} svar</TipMuted>
-							</div>
-						}
-					>
-						<Track width={(row.average - 1) / 4} height={12} />
-					</RowShell>
-				))}
-			</Rows>
+			<BarList
+				rows={productSatisfaction.map((row) => ({
+					label: row.product,
+					value: formatRating(row.average),
+					width: (row.average - 1) / 4,
+					detail: (
+						<>
+							<div>{formatRating(row.average)} av 5</div>
+							<TipMuted>{formatCount(row.answers)} svar</TipMuted>
+						</>
+					),
+				}))}
+			/>
 		),
 		table: (
 			<InsightTable

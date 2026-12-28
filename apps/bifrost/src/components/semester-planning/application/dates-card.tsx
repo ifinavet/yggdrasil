@@ -1,13 +1,13 @@
 "use client";
 
-import { closedDateLabel } from "@workspace/shared/semester/labels";
+import { closedDateLabel, isActiveStatus } from "@workspace/shared/semester/labels";
 import { Button } from "@workspace/ui/components/button";
 import { Panel, PanelBody, PanelNote } from "@workspace/ui/components/panel";
 import { cn } from "@workspace/ui/lib/utils";
 import { Check, MessageCircle } from "lucide-react";
 import { useState } from "react";
 import { shortDayTitle } from "../format";
-import { isActiveStatus, STATUS_CHIP_CLASSES } from "../status";
+import { STATUS_CHIP_CLASSES } from "../status";
 import { AssignDateDialog, replacesOffer, useAssignDate } from "./assign-date-dialog";
 import {
 	type ApplicationDetails,

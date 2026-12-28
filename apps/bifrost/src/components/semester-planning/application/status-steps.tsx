@@ -1,8 +1,9 @@
 import type { ApplicationStatus } from "@workspace/shared/semester/labels";
+import { isActiveStatus } from "@workspace/shared/semester/labels";
 import { cn } from "@workspace/ui/lib/utils";
 import { Check } from "lucide-react";
 import { formatMoment } from "../format";
-import { isActiveStatus, STATUS_RING_CLASSES } from "../status";
+import { STATUS_RING_CLASSES } from "../status";
 import { type ApplicationDetails, findLastStatusChange, latestOffer } from "./model";
 
 const STEPS = ["Søkt", "Tilbud opprettet", "Bekreftet"] as const;

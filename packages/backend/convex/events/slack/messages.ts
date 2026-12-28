@@ -1,3 +1,4 @@
+import { escapeSlack } from "@workspace/shared/slack/alerts";
 import {
 	DATE_PATTERNS,
 	EVENT_PLANNING,
@@ -12,9 +13,6 @@ import { bifrostOrigin } from "../../lib/origins";
 import type { getOrganizers } from "../queries";
 import { REVIEWED_REMINDER_KIND } from "../reminders/schedule";
 
-export function escapeSlack(text: string) {
-	return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-}
 export function eventUrl(event: Pick<Doc<"events">, "_id">) {
 	return `${bifrostOrigin()}/events/${event._id}`;
 }

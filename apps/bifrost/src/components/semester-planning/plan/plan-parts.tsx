@@ -4,7 +4,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import type { ApplicationStatus } from "@workspace/shared/semester/labels";
 import { formatDay } from "@workspace/shared/time";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { convexErrorMessage, initials } from "@workspace/shared/utils";
 import { Avatar, AvatarFallback } from "@workspace/ui/components/avatar";
 import { Button } from "@workspace/ui/components/button";
 import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
@@ -15,7 +15,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type MouseEvent, useState } from "react";
 import { toast } from "sonner";
-import { dayOfMonth, initials } from "../format";
+import { dayOfMonth } from "../format";
 import { StatusIcon } from "../status-badge";
 import type { PlanEventRow, PlanRow } from "./plan-days";
 

@@ -1,7 +1,6 @@
 import type { api } from "@workspace/backend/convex/api";
 import {
 	DATE_PATTERNS,
-	EVENT_SEMESTER_LABELS,
 	type EventSemester,
 	eventSemesterRange,
 	formatOsloDate,
@@ -26,10 +25,6 @@ export type SemesterOption = { semester: EventSemester; year: number };
 
 export function semesterValue({ semester, year }: SemesterOption) {
 	return `${year}-${semester}`;
-}
-
-export function semesterLabel({ semester, year }: SemesterOption) {
-	return `${EVENT_SEMESTER_LABELS[semester]} ${year}`;
 }
 
 export function startedSemesters(semesters: readonly SemesterOption[], now: number) {

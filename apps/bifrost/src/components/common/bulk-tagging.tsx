@@ -1,14 +1,23 @@
 "use client";
 
+import type { Id } from "@workspace/backend/convex/dataModel";
 import { previousSemesters, STATS_WINDOW_SIZE } from "@workspace/shared/products";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { Label } from "@workspace/ui/components/label";
 import { OptionSelect } from "@workspace/ui/components/option-select";
 import { Switch } from "@workspace/ui/components/switch";
-import { TableCell, TableHead } from "@workspace/ui/components/table";
-import { useState } from "react";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@workspace/ui/components/table";
+import { type ReactNode, useState } from "react";
 import { includesAll, withToggled } from "@/components/common/bulk-selection";
 import { LIST_CELL, LIST_HEAD } from "@/components/common/table-classes";
 import { currentSemester, SemesterSelect } from "@/components/products/semester-select";
@@ -89,7 +98,7 @@ export function BulkTaggingToolbar<T extends string>({
 	);
 }
 
-export function SelectAllHead({
+function SelectAllHead({
 	checked,
 	onCheckedChange,
 }: Readonly<{ checked: boolean; onCheckedChange: (checked: boolean) => void }>) {
@@ -101,6 +110,51 @@ export function SelectAllHead({
 				onCheckedChange={(next) => onCheckedChange(next === true)}
 			/>
 		</TableHead>
+	);
+}
+
+export function TaggingTable<
+	T extends Readonly<{ _id: Id<"events">; title: string; eventStart: number }>,
+>({
+	events,
+	selection,
+	heads,
+	renderTitle = (event) => event.title,
+	renderCells,
+}: Readonly<{
+	events: readonly T[];
+	selection: ReturnType<typeof useBulkSelection<Id<"events">>>;
+	heads: ReactNode;
+	renderTitle?: (event: T) => ReactNode;
+	renderCells: (event: T) => ReactNode;
+}>) {
+	return (
+		<Table>
+			<TableHeader>
+				<TableRow>
+					<SelectAllHead checked={selection.allSelected} onCheckedChange={selection.selectAll} />
+					<TableHead className={LIST_HEAD}>Arrangement</TableHead>
+					<TableHead className={LIST_HEAD}>Dato</TableHead>
+					{heads}
+				</TableRow>
+			</TableHeader>
+			<TableBody>
+				{events.map((event) => (
+					<TableRow key={event._id}>
+						<SelectRowCell
+							title={event.title}
+							checked={selection.selected.has(event._id)}
+							onCheckedChange={(checked) => selection.toggle(event._id, checked)}
+						/>
+						<TableCell className={`${LIST_CELL} font-medium`}>{renderTitle(event)}</TableCell>
+						<TableCell className={`${LIST_CELL} tabular-nums`}>
+							{formatOsloDate(event.eventStart, DATE_PATTERNS.numericDate)}
+						</TableCell>
+						{renderCells(event)}
+					</TableRow>
+				))}
+			</TableBody>
+		</Table>
 	);
 }
 
@@ -122,7 +176,7 @@ export function TaggedValueCell({
 	);
 }
 
-export function SelectRowCell({
+function SelectRowCell({
 	title,
 	checked,
 	onCheckedChange,

@@ -1,8 +1,11 @@
 import type { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
-import { type ApplicationStatus, closedDateLabel } from "@workspace/shared/semester/labels";
+import {
+	type ApplicationStatus,
+	closedDateLabel,
+	isActiveStatus,
+} from "@workspace/shared/semester/labels";
 import type { FunctionReturnType } from "convex/server";
-import { isActiveStatus } from "../status";
 
 export type PlanRow = FunctionReturnType<
 	typeof api.semesterPlanning.applications.queries.getPlan

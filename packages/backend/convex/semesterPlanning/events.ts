@@ -1,4 +1,5 @@
 import { EVENT_TEXT_PLACEHOLDER } from "@workspace/shared/events/checklist";
+import { isActiveStatus } from "@workspace/shared/semester/labels";
 import { MAX_HELPERS } from "@workspace/shared/semester/limits";
 import { proposeTeams } from "@workspace/shared/semester/team";
 import {
@@ -40,7 +41,7 @@ import {
 	teamOfOrganizers,
 } from "./applications/helper";
 import { eventDate, findApplicationForEvent } from "./planEvents/helper";
-import { isActiveApplicationStatus, isUnsettledApplicationStatus } from "./rules";
+import { isUnsettledApplicationStatus } from "./rules";
 import { eventsInSemester, requireSemester } from "./semesters/helper";
 
 const PLACEHOLDER = EVENT_TEXT_PLACEHOLDER;
@@ -404,7 +405,7 @@ export async function syncApplicationWithEvent(
 	const eventId = previous._id;
 	const application = await findApplicationForEvent(ctx, eventId);
 	const event = await ctx.db.get(eventId);
-	if (!application || !event || !isActiveApplicationStatus(application.status)) return;
+	if (!application || !event || !isActiveStatus(application.status)) return;
 
 	const date = osloToday(event.eventStart);
 	if (date !== application.assignedDate) {

@@ -15,6 +15,7 @@ import { cn } from "@workspace/ui/lib/utils";
 import { fetchQuery } from "convex/nextjs";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 type Registration = FunctionReturnType<
 	typeof api.events.registrations.queries.getCurrentUser
@@ -28,6 +29,35 @@ function attendanceSummary({
 	if (attendanceStatus === "confirmed") return "Du møtte tidsnok til arrangementet";
 	if (attendanceStatus === "late") return "Du møtte sent til arrangementet";
 	return "Du møtte ikke til arrangementet";
+}
+
+function registrationText({ status }: Pick<Registration, "status">) {
+	return status === "registered"
+		? "påmeldt dette arrangementet"
+		: "på venteliste til dette arrangementet";
+}
+
+function RegistrationCard({
+	registration,
+	children,
+}: Readonly<{ registration: Registration; children: ReactNode }>) {
+	return (
+		<Card>
+			<CardHeader>
+				<CardTitle>{registration.eventTitle}</CardTitle>
+				<CardDescription>
+					Du registrerte deg til arrangementet{" "}
+					{formatOsloDate(registration.registrationTime, DATE_PATTERNS.weekdayDateTime)}.
+				</CardDescription>
+			</CardHeader>
+			{children}
+			<CardFooter>
+				<Button asChild className="text-primary-foreground">
+					<Link href={`/events/${registration.eventId}`}>Gå til arrangementet</Link>
+				</Button>
+			</CardFooter>
+		</Card>
+	);
 }
 
 export default async function Registrations({ className }: Readonly<{ className?: string }>) {
@@ -54,54 +84,27 @@ export default async function Registrations({ className }: Readonly<{ className?
 			<TabsContent value="upcoming">
 				<div className="grid gap-4">
 					{upcomingEvents.map((registration) => (
-						<Card key={registration._id}>
-							<CardHeader>
-								<CardTitle>{registration.eventTitle}</CardTitle>
-								<CardDescription>
-									Du registrerte deg til arrangementet{" "}
-									{formatOsloDate(registration.registrationTime, DATE_PATTERNS.weekdayDateTime)}.
-								</CardDescription>
-							</CardHeader>
+						<RegistrationCard key={registration._id} registration={registration}>
 							<CardContent>
 								<p className="font-semibold tracking-normal text-balance">
-									Du er{" "}
-									{registration.status === "registered"
-										? "påmeldt dette arrangementet"
-										: "på venteliste til dette arrangementet"}
-									.
+									Du er {registrationText(registration)}.
 								</p>
 								<p className="text-balance">
 									Arragnementet starter{" "}
 									{formatOsloDate(registration.eventStart, DATE_PATTERNS.weekdayDateTime)}
 								</p>
 							</CardContent>
-							<CardFooter>
-								<Button asChild className="text-primary-foreground">
-									<Link href={`/events/${registration.eventId}`}>Gå til arrangementet</Link>
-								</Button>
-							</CardFooter>
-						</Card>
+						</RegistrationCard>
 					))}
 				</div>
 			</TabsContent>
 			<TabsContent value="previous">
 				<div className="grid grid-cols-1 gap-4">
 					{previousEvents.map((registration) => (
-						<Card key={registration._id}>
-							<CardHeader>
-								<CardTitle>{registration.eventTitle}</CardTitle>
-								<CardDescription>
-									Du registrerte deg til arrangementet{" "}
-									{formatOsloDate(registration.registrationTime, DATE_PATTERNS.weekdayDateTime)}.
-								</CardDescription>
-							</CardHeader>
+						<RegistrationCard key={registration._id} registration={registration}>
 							<CardContent className="grid gap-2">
 								<p className="font-semibold tracking-normal text-balance">
-									Du var{" "}
-									{registration.status === "registered"
-										? "påmeldt dette arrangementet"
-										: "på venteliste til dette arrangementet"}
-									.
+									Du var {registrationText(registration)}.
 								</p>
 								<p className="text-balance">
 									Arragnementet startet{" "}
@@ -109,12 +112,7 @@ export default async function Registrations({ className }: Readonly<{ className?
 								</p>
 								<p className="text-balance">{attendanceSummary(registration)}.</p>
 							</CardContent>
-							<CardFooter>
-								<Button asChild className="text-primary-foreground">
-									<Link href={`/events/${registration.eventId}`}>Gå til arrangementet</Link>
-								</Button>
-							</CardFooter>
-						</Card>
+						</RegistrationCard>
 					))}
 				</div>
 			</TabsContent>

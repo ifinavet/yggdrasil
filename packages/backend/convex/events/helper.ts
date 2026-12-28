@@ -25,6 +25,16 @@ export async function findOrganizerRole(
 	return leadingRole(assignments.map(({ role }) => role));
 }
 
+export async function leadOrganizer(ctx: QueryCtx, eventId: Id<"events">) {
+	const organizers = await ctx.db
+		.query("eventOrganizers")
+		.withIndex("by_eventId", (index) => index.eq("eventId", eventId))
+		.take(20);
+	const lead = organizers.find(({ role }) => role === "hovedansvarlig");
+	const user = lead && (await ctx.db.get(lead.userId));
+	return user && !user.deleted ? user : null;
+}
+
 export function organizerRoleLoader(ctx: QueryCtx, userId: Id<"users">) {
 	const roles = new Map<Id<"events">, Promise<OrganizerRole | null>>();
 	return (eventId: Id<"events">) => {

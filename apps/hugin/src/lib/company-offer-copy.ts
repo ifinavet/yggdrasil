@@ -60,7 +60,6 @@ export const COMPANY_OFFER_COPY = {
 		newDateBody: "Bedriftskontakten ser ønsket og kommer tilbake med et nytt tilbud.",
 		newDateCard: "Dere har bedt om en annen dato",
 		newDateDecline: "Vil dere heller takke nei?",
-		or: " eller ",
 		supersededTitle: "Dere har fått et nyere tilbud",
 		supersededBody:
 			"Dette tilbudet gjelder ikke lenger. Bruk den nyeste lenken dere har fått fra Navet.",

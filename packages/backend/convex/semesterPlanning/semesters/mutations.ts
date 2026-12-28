@@ -14,7 +14,7 @@ import {
 	semesterPeriod,
 	termOfDay,
 } from "@workspace/shared/time";
-import { isHttpUrl } from "@workspace/shared/utils";
+import { emptyToUndefined, isHttpUrl } from "@workspace/shared/utils";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
@@ -44,10 +44,6 @@ function requireMaxLength(value: string | undefined, label: string, limit: numbe
 	if (value && value.trim().length > limit) {
 		throw new ConvexError(`${label} kan ha høyst ${limit} tegn.`);
 	}
-}
-
-function emptyToUndefined(value: string) {
-	return value === "" ? undefined : value;
 }
 
 async function lacksProfile(ctx: MutationCtx, application: Doc<"companyApplications">) {

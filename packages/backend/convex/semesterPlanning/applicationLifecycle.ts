@@ -1,6 +1,7 @@
 import {
 	type ApplicationStatus,
 	closedDateLabel,
+	isActiveStatus,
 	STATUS_LABELS,
 } from "@workspace/shared/semester/labels";
 import { isIsoDate } from "@workspace/shared/time";
@@ -8,7 +9,7 @@ import { ConvexError, type Infer } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../functions";
 import { requireSemesterPlanner } from "./access";
-import { canTransition, isActiveApplicationStatus, isUnsettledApplicationStatus } from "./rules";
+import { canTransition, isUnsettledApplicationStatus } from "./rules";
 import type { activityActor, applicationActivityType } from "./schema";
 import { requireSemester } from "./semesters/helper";
 
@@ -103,8 +104,7 @@ export async function findActiveApplicationOnDate(
 
 	return (
 		onDate.find(
-			(application) =>
-				application._id !== exceptId && isActiveApplicationStatus(application.status),
+			(application) => application._id !== exceptId && isActiveStatus(application.status),
 		) ?? null
 	);
 }
