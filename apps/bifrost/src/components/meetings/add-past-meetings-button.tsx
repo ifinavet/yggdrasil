@@ -40,7 +40,8 @@ export function AddPastMeetingsButton() {
 						<DialogTitle>Legg til tidligere møter</DialogTitle>
 						<DialogDescription>
 							Lim inn rader fra et regneark med dato, referent, ordstyrer, lenke til dokumentet og
-							navn på møtet. Bare dato og lenke må være fylt ut.
+							navn på møtet. Skriv e-posten til den som har bruker, og navnet til andre. Skill flere
+							med komma.
 						</DialogDescription>
 					</DialogHeader>
 					<form

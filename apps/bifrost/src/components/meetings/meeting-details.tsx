@@ -9,7 +9,7 @@ import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { ExternalLink } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { isEditable, RoomField, SecretaryField, TimeField } from "./inline-fields";
+import { RoomField, SecretaryField, TimeField } from "./inline-fields";
 import { MeetingHeader } from "./meeting-header";
 import { MoveButton, NoticeStatus } from "./meeting-list";
 import { Minutes } from "./minutes";
@@ -60,7 +60,7 @@ function Details({ meeting, chair, board }: Readonly<MeetingDetails>) {
 					<Fact label="Rom">
 						<RoomField meeting={meeting} />
 					</Fact>
-					{isEditable(meeting) && chair && <Fact label="Ordstyrer">{chair}</Fact>}
+					{chair && <Fact label="Ordstyrer">{chair}</Fact>}
 					<Fact label="Referent">
 						<SecretaryField meeting={meeting} board={board} />
 					</Fact>

@@ -40,8 +40,8 @@ export async function boardMembers(
 	}));
 }
 
-export function chairName(board: readonly BoardMember[]) {
-	return board.find(({ position }) => position === CHAIR)?.name;
+export function boardChair(board: readonly BoardMember[]) {
+	return board.find(({ position }) => position === CHAIR);
 }
 
 export function secretaryOverrides(

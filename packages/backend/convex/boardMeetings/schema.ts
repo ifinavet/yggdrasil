@@ -1,5 +1,5 @@
 import { defineTable } from "convex/server";
-import { v } from "convex/values";
+import { type Infer, v } from "convex/values";
 
 const linkedItem = v.object({ id: v.string(), name: v.string() });
 
@@ -26,16 +26,24 @@ export const planFields = {
 
 export const planValidator = v.object(planFields);
 
+const person = v.union(v.object({ userId: v.id("users") }), v.object({ name: v.string() }));
+
+export type Person = Infer<typeof person>;
+
 export const archiveFields = {
 	date: v.string(),
 	docId: v.string(),
-	secretary: v.optional(v.string()),
-	chair: v.optional(v.string()),
+	secretaries: v.optional(v.array(person)),
+	chairs: v.optional(v.array(person)),
 	name: v.optional(v.string()),
 };
 
 export const boardMeetingsSchema = {
-	boardMeetingArchive: defineTable(archiveFields).index("by_date", ["date"]),
+	boardMeetingArchive: defineTable({
+		...archiveFields,
+		secretary: v.optional(v.string()),
+		chair: v.optional(v.string()),
+	}).index("by_date", ["date"]),
 
 	boardMeetingSettings: defineTable({
 		...settingsFields,
@@ -51,6 +59,7 @@ export const boardMeetingsSchema = {
 		announcedAt: v.optional(v.number()),
 		channelId: v.optional(v.string()),
 		docId: v.optional(v.string()),
+		chair: v.optional(v.id("users")),
 		revision: v.optional(v.number()),
 		leaseUntil: v.optional(v.number()),
 		lastError: v.optional(v.string()),

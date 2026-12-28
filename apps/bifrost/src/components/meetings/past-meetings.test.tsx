@@ -174,8 +174,8 @@ describe("pasting meetings", () => {
 			meetings: [
 				{
 					date: "2026-11-24",
-					secretary: "Åse",
-					chair: "Eline",
+					secretaries: ["Åse"],
+					chairs: ["Eline"],
 					docId: "document-0000000000000001",
 				},
 			],
