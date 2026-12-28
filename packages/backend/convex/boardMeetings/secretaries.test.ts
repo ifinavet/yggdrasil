@@ -146,9 +146,8 @@ describe("meeting page", () => {
 		const [first] = await upcoming();
 		const details = await board.query(meetings.get, { meetingId: String(first?._id) });
 		expect(details).toMatchObject({
-			meeting: { date: "2027-01-12", secretary: "Oskar" },
+			meeting: { date: "2027-01-12", secretary: "Oskar", secretaryId: contact._id },
 			chair: "Åse",
-			secretaryId: contact._id,
 		});
 		expect(details?.board).toHaveLength(5);
 	});

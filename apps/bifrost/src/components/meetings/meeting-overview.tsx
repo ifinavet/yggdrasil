@@ -12,8 +12,9 @@ import { NewMeetingButton } from "./new-meeting-button";
 
 type Meetings = FunctionReturnType<typeof api.boardMeetings.meetings.list>;
 export type Meeting = Meetings["upcoming"][number];
+export type BoardMember = Meetings["board"][number];
 
-function MeetingLists({ configured, upcoming, past }: Readonly<Meetings>) {
+function MeetingLists({ configured, upcoming, past, board }: Readonly<Meetings>) {
 	const next = upcoming.find(({ status }) => status !== "cancelled" && status !== "collides");
 
 	if (!configured) {
@@ -28,12 +29,13 @@ function MeetingLists({ configured, upcoming, past }: Readonly<Meetings>) {
 	}
 	return (
 		<>
-			{next && <NextMeeting meeting={next} />}
+			{next && <NextMeeting meeting={next} board={board} />}
 			<MeetingList
 				title="Kommende møter"
+				board={board}
 				meetings={upcoming.filter((meeting) => meeting !== next)}
 			/>
-			{past.length > 0 && <MeetingList title="Tidligere møter" meetings={past} />}
+			{past.length > 0 && <MeetingList title="Tidligere møter" board={board} meetings={past} />}
 		</>
 	);
 }

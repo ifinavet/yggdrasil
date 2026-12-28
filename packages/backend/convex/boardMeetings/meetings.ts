@@ -40,9 +40,12 @@ const meetingRow = v.object({
 	noticeOn: v.optional(v.string()),
 	error: v.optional(v.string()),
 	secretary: v.optional(v.string()),
+	secretaryId: v.optional(v.id("users")),
 	docUrl: v.optional(v.string()),
 	suggestions: v.array(v.string()),
 });
+
+const boardMember = v.object({ userId: v.id("users"), name: v.string() });
 
 type MeetingRow = Infer<typeof meetingRow>;
 
@@ -78,6 +81,7 @@ async function rowBuilder(ctx: QueryCtx, series: Series, meetings: readonly Meet
 			time,
 			room,
 			secretary: secretary && names.get(secretary),
+			secretaryId: secretary,
 			docUrl: docId && docUrl(docId),
 		};
 		if (date < today) return { ...row, status: cancelled ? "cancelled" : "held", suggestions: [] };
@@ -102,6 +106,7 @@ export const list = query({
 		configured: v.boolean(),
 		upcoming: v.array(meetingRow),
 		past: v.array(meetingRow),
+		board: v.array(boardMember),
 	}),
 	handler: async (ctx) => {
 		await requireBoard(ctx);
@@ -112,6 +117,7 @@ export const list = query({
 			configured: settings !== null,
 			upcoming: upcoming.map(toRow),
 			past: past.map(toRow),
+			board: series.board.map(({ userId, name }) => ({ userId, name })),
 		};
 	},
 });
@@ -123,8 +129,7 @@ export const get = query({
 		v.object({
 			meeting: meetingRow,
 			chair: v.optional(v.string()),
-			secretaryId: v.optional(v.id("users")),
-			board: v.array(v.object({ userId: v.id("users"), name: v.string() })),
+			board: v.array(boardMember),
 		}),
 	),
 	handler: async (ctx, args) => {
@@ -133,11 +138,10 @@ export const get = query({
 		const meeting = meetingId && (await ctx.db.get(meetingId));
 		if (!meeting) return null;
 		const series = await loadSeries(ctx, Date.now());
-		const { board, findSecretary } = series;
+		const { board } = series;
 		return {
 			meeting: (await rowBuilder(ctx, series, [meeting]))(meeting),
 			chair: chairName(board),
-			secretaryId: findSecretary(meeting),
 			board: board.map(({ userId, name }) => ({ userId, name })),
 		};
 	},

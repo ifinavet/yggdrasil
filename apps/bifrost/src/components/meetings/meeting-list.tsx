@@ -7,7 +7,8 @@ import { cn } from "@workspace/ui/lib/utils";
 import { CircleAlert, FileText } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import type { Meeting } from "./meeting-overview";
+import { isEditable, RoomField, SecretaryField, TimeField } from "./inline-fields";
+import type { BoardMember, Meeting } from "./meeting-overview";
 import { MovePanel } from "./move-panel";
 
 const longDay = (date: string) => formatSemesterDay(date, "longNoYear");
@@ -47,14 +48,14 @@ export function MoveButton({
 	open,
 	onToggle,
 }: Readonly<{ meeting: Meeting; open: boolean; onToggle: () => void }>) {
-	const { date, status } = meeting;
-	if (status === "cancelled" || status === "held") return null;
+	if (!isEditable(meeting)) return null;
 	return (
 		<Button
 			variant="outline"
 			size="sm"
+			className="relative"
 			aria-expanded={open}
-			aria-label={`Flytt møtet ${longDay(date)}`}
+			aria-label={`Flytt møtet ${longDay(meeting.date)}`}
 			onClick={onToggle}
 		>
 			Flytt
@@ -62,9 +63,21 @@ export function MoveButton({
 	);
 }
 
-export function NextMeeting({ meeting }: Readonly<{ meeting: Meeting }>) {
+type MeetingProps = Readonly<{ meeting: Meeting; board: readonly BoardMember[] }>;
+
+function LabelledSecretary({ meeting, board }: MeetingProps) {
+	if (!isEditable(meeting) && !meeting.secretary) return <span />;
+	return (
+		<div className="flex items-center gap-3">
+			Referent:
+			<SecretaryField meeting={meeting} board={board} />
+		</div>
+	);
+}
+
+export function NextMeeting({ meeting, board }: MeetingProps) {
 	const [open, setOpen] = useState(false);
-	const { _id, date, time, room, secretary, docUrl } = meeting;
+	const { _id, date, docUrl } = meeting;
 	const toggle = () => setOpen(!open);
 
 	return (
@@ -74,10 +87,11 @@ export function NextMeeting({ meeting }: Readonly<{ meeting: Meeting }>) {
 				<div className="flex flex-wrap items-center justify-between gap-4 p-4">
 					<div className="grid gap-1 text-sm">
 						<p className="text-2xl font-semibold tracking-tight">{capitalize(longDay(date))}</p>
-						<p>
-							Kl. {time} i {room}
-							{secretary && `, ${secretary} er referent`}
-						</p>
+						<div className="flex flex-wrap items-center gap-x-4">
+							<TimeField meeting={meeting} />
+							<RoomField meeting={meeting} />
+							<LabelledSecretary meeting={meeting} board={board} />
+						</div>
 						<NoticeStatus meeting={meeting} />
 					</div>
 					<div className="flex items-center gap-2">
@@ -97,31 +111,31 @@ export function NextMeeting({ meeting }: Readonly<{ meeting: Meeting }>) {
 	);
 }
 
-function MeetingItem({ meeting }: Readonly<{ meeting: Meeting }>) {
+function MeetingItem({ meeting, board }: MeetingProps) {
 	const [open, setOpen] = useState(false);
-	const { _id, date, time, room, secretary, status } = meeting;
+	const { _id, date, status } = meeting;
 	const cancelled = status === "cancelled";
 	const toggle = () => setOpen(!open);
 
 	return (
 		<li className="border-b last:border-b-0">
-			<div className="flex min-h-13 items-center justify-between gap-4 px-4 py-2 text-sm">
+			<div className="relative flex min-h-13 items-center justify-between gap-4 px-4 py-2 text-sm hover:bg-muted/40 has-[a:focus-visible]:ring-[3px] has-[a:focus-visible]:ring-ring/50 has-[a:focus-visible]:ring-inset">
 				<div
 					className={cn(
-						"grid flex-1 gap-x-4 gap-y-0.5 sm:grid-cols-[10.5rem_4rem_5rem_9.5rem_1fr] sm:items-center",
+						"grid flex-1 gap-x-4 gap-y-0.5 lg:grid-cols-[10.5rem_3.5rem_6rem_13rem_1fr] lg:items-center",
 						cancelled && "text-muted-foreground",
 					)}
 				>
 					<p className={cn("font-medium tabular-nums", cancelled && "line-through")}>
-						<Link href={`/meetings/${_id}`} className="underline-offset-4 hover:underline">
+						<Link href={`/meetings/${_id}`} className="outline-none after:absolute after:inset-0">
 							{capitalize(longDay(date))}
 						</Link>
 					</p>
-					<p className="flex flex-wrap gap-3 text-muted-foreground tabular-nums sm:contents">
-						<span>kl. {time}</span>
-						<span>{room}</span>
-						<span>{secretary && `Referent: ${secretary}`}</span>
-					</p>
+					<div className="flex flex-wrap items-center gap-x-4 text-muted-foreground tabular-nums lg:contents">
+						<TimeField meeting={meeting} />
+						<RoomField meeting={meeting} />
+						<LabelledSecretary meeting={meeting} board={board} />
+					</div>
 					<NoticeStatus meeting={meeting} />
 				</div>
 				<MoveButton meeting={meeting} open={open} onToggle={toggle} />
@@ -134,7 +148,12 @@ function MeetingItem({ meeting }: Readonly<{ meeting: Meeting }>) {
 export function MeetingList({
 	title,
 	meetings,
-}: Readonly<{ title: string; meetings: readonly Meeting[] }>) {
+	board,
+}: Readonly<{
+	title: string;
+	meetings: readonly Meeting[];
+	board: readonly BoardMember[];
+}>) {
 	return (
 		<section className="grid gap-2">
 			<h3 className="flex items-baseline gap-2 text-sm font-medium">
@@ -143,7 +162,7 @@ export function MeetingList({
 			</h3>
 			<ul className="overflow-hidden rounded-lg border">
 				{meetings.map((meeting) => (
-					<MeetingItem key={meeting._id} meeting={meeting} />
+					<MeetingItem key={meeting._id} meeting={meeting} board={board} />
 				))}
 				{meetings.length === 0 && (
 					<li className="px-4 py-3 text-sm text-muted-foreground">

@@ -5,7 +5,7 @@ import { loadBoard } from "../users/organization/queries";
 import type { Meeting, Settings } from "./rules";
 
 const CHAIR = "Leder";
-const EXCLUDED_POSITIONS: readonly string[] = [CHAIR, "Nestleder"];
+const EXCLUDED_POSITIONS = new Set([CHAIR, "Nestleder"]);
 
 export type BoardMember = Readonly<{
 	userId: Id<"users">;
@@ -36,7 +36,7 @@ export async function boardMembers(
 		userId: user._id,
 		name: shortName(user, users),
 		position,
-		included: chosen.get(user._id) ?? !EXCLUDED_POSITIONS.includes(position),
+		included: chosen.get(user._id) ?? !EXCLUDED_POSITIONS.has(position),
 	}));
 }
 
@@ -52,7 +52,7 @@ export function secretaryOverrides(
 		.map(({ userId, position }) => ({
 			userId,
 			included: secretaries.includes(userId),
-			byDefault: !EXCLUDED_POSITIONS.includes(position),
+			byDefault: !EXCLUDED_POSITIONS.has(position),
 		}))
 		.filter(({ included, byDefault }) => included !== byDefault)
 		.map(({ userId, included }) => ({ userId, included }));

@@ -10,9 +10,9 @@ import type { FunctionReturnType } from "convex/server";
 import { ExternalLink } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
+import { isEditable, RoomField, SecretaryField, TimeField } from "./inline-fields";
 import { MoveButton, NoticeStatus } from "./meeting-list";
 import { MovePanel } from "./move-panel";
-import { SecretarySelect } from "./secretary-select";
 
 export type MeetingDetails = NonNullable<FunctionReturnType<typeof api.boardMeetings.meetings.get>>;
 
@@ -43,20 +43,18 @@ function Minutes({
 			</div>
 		);
 	}
-	const upcoming = status !== "held" && status !== "cancelled";
 	return (
 		<p className="rounded-lg border bg-card p-4 text-sm">
-			{upcoming
+			{isEditable({ status })
 				? "Navet Bot lager sakslisten når innkallingen sendes."
 				: "Møtet har ikke noe dokument."}
 		</p>
 	);
 }
 
-function Details({ meeting, chair, secretaryId, board }: Readonly<MeetingDetails>) {
+function Details({ meeting, chair, board }: Readonly<MeetingDetails>) {
 	const [moving, setMoving] = useState(false);
-	const { date, time, room, status, docUrl, secretary } = meeting;
-	const editable = status !== "held" && status !== "cancelled";
+	const { date, status, docUrl } = meeting;
 	const toggle = () => setMoving(!moving);
 
 	return (
@@ -78,15 +76,15 @@ function Details({ meeting, chair, secretaryId, board }: Readonly<MeetingDetails
 			</div>
 			<div className="overflow-hidden rounded-lg border bg-card">
 				<dl className="flex flex-wrap gap-x-10 gap-y-4 p-4 text-sm">
-					<Fact label="Tid">Kl. {time}</Fact>
-					<Fact label="Rom">{room}</Fact>
-					{editable && chair && <Fact label="Ordstyrer">{chair}</Fact>}
+					<Fact label="Tid">
+						<TimeField meeting={meeting} />
+					</Fact>
+					<Fact label="Rom">
+						<RoomField meeting={meeting} />
+					</Fact>
+					{isEditable(meeting) && chair && <Fact label="Ordstyrer">{chair}</Fact>}
 					<Fact label="Referent">
-						{editable ? (
-							<SecretarySelect meeting={meeting} secretaryId={secretaryId} board={board} />
-						) : (
-							(secretary ?? "Ikke valgt")
-						)}
+						<SecretaryField meeting={meeting} board={board} />
 					</Fact>
 					{status !== "held" && (
 						<Fact label="Status">

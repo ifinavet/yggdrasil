@@ -7,7 +7,7 @@ import { Button } from "@workspace/ui/components/button";
 import { DatePicker } from "@workspace/ui/components/date-picker";
 import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field";
 import { Input } from "@workspace/ui/components/input";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 
 export type Plan = { date: string; time: string; room: string };
 
@@ -15,16 +15,12 @@ export function PlanForm({
 	id,
 	plan,
 	submitLabel,
-	submitVariant,
 	onSubmit,
-	children,
 }: Readonly<{
 	id: string;
 	plan: Plan;
 	submitLabel: string;
-	submitVariant?: "outline";
 	onSubmit: (plan: Plan) => Promise<unknown>;
-	children?: ReactNode;
 }>) {
 	const [saveError, setSaveError] = useState<string>();
 	const form = useForm({
@@ -99,15 +95,14 @@ export function PlanForm({
 					{saveError}
 				</p>
 			)}
-			<div className="flex flex-wrap gap-2">
+			<div>
 				<form.Subscribe selector={(state) => state.isSubmitting}>
 					{(isSubmitting) => (
-						<Button type="submit" variant={submitVariant} disabled={isSubmitting}>
+						<Button type="submit" disabled={isSubmitting}>
 							{isSubmitting ? "Lagrer …" : submitLabel}
 						</Button>
 					)}
 				</form.Subscribe>
-				{children}
 			</div>
 		</form>
 	);

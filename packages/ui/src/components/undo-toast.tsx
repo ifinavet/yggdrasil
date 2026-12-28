@@ -90,11 +90,13 @@ export function UndoToast({
 }
 
 export function showUndoToast({
+	id,
 	message,
 	latestExpiry,
 	closerExpiry,
 	undo,
 }: Readonly<{
+	id?: string;
 	message: string;
 	latestExpiry: number;
 	closerExpiry?: Promise<number>;
@@ -103,6 +105,7 @@ export function showUndoToast({
 	toast.custom(
 		(toastId) => (
 			<UndoToast
+				key={latestExpiry}
 				message={message}
 				latestExpiry={latestExpiry}
 				closerExpiry={closerExpiry}
@@ -120,6 +123,6 @@ export function showUndoToast({
 				}}
 			/>
 		),
-		{ position: POSITION, duration: Number.POSITIVE_INFINITY },
+		{ id, position: POSITION, duration: Number.POSITIVE_INFINITY },
 	);
 }
