@@ -104,3 +104,15 @@ export const listOptions = action({
 		};
 	},
 });
+
+export const readMinutes = action({
+	args: { id: v.string() },
+	returns: v.string(),
+	handler: async (ctx, { id }): Promise<string> => {
+		const docId: string | null = await ctx.runQuery(internal.boardMeetings.access.findMinutes, {
+			id,
+		});
+		if (!docId) throw new ConvexError("Møtet har ikke noe dokument.");
+		return await requireDocs().readMinutes(docId);
+	},
+});

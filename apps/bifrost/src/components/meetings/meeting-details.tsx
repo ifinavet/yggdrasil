@@ -12,6 +12,7 @@ import { type ReactNode, useState } from "react";
 import { isEditable, RoomField, SecretaryField, TimeField } from "./inline-fields";
 import { MeetingHeader } from "./meeting-header";
 import { MoveButton, NoticeStatus } from "./meeting-list";
+import { Minutes } from "./minutes";
 import { MovePanel } from "./move-panel";
 
 export type MeetingDetails = NonNullable<FunctionReturnType<typeof api.boardMeetings.meetings.get>>;
@@ -32,33 +33,6 @@ export function DocButton({ docUrl }: Readonly<{ docUrl: string }>) {
 				<ExternalLink aria-hidden /> Åpne i Google Docs
 			</a>
 		</Button>
-	);
-}
-
-export function Minutes({
-	docUrl,
-	status,
-}: Readonly<Pick<MeetingDetails["meeting"], "docUrl" | "status">>) {
-	if (docUrl) {
-		return (
-			<div className="grid gap-2">
-				<iframe
-					src={docUrl}
-					title="Saksliste og referat"
-					className="h-[calc(100svh-12rem)] min-h-120 w-full rounded-lg border"
-				/>
-				<p className="text-sm text-muted-foreground">
-					Får du ikke redigert her? Åpne dokumentet i Google Docs.
-				</p>
-			</div>
-		);
-	}
-	return (
-		<p className="rounded-lg border bg-card p-4 text-sm">
-			{isEditable({ status })
-				? "Navet Bot lager sakslisten når innkallingen sendes."
-				: "Møtet har ikke noe dokument."}
-		</p>
 	);
 }
 
@@ -98,7 +72,7 @@ function Details({ meeting, chair, board }: Readonly<MeetingDetails>) {
 				</dl>
 				{moving && <MovePanel meeting={meeting} onClose={toggle} />}
 			</div>
-			<Minutes docUrl={docUrl} status={status} />
+			<Minutes id={meeting._id} docUrl={docUrl} status={status} />
 		</>
 	);
 }

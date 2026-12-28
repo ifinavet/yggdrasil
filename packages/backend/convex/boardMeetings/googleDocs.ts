@@ -14,12 +14,18 @@ import { statusCode } from "../iam/googleCalendar";
 
 const DOCUMENT = "application/vnd.google-apps.document";
 const FOLDER = "application/vnd.google-apps.folder";
+const IMAGE = /!\[[^\]]*\]\[[^\]]*\]|^\[[^\]]+\]: <data:.*$/gm;
 const SHARED_DRIVES = { supportsAllDrives: true };
 
 type File = { id: string; name: string; appProperties?: { filled?: string } };
 type TextElement = { startIndex?: number; textRun?: { content?: string } };
 type Document = { body?: { content?: { paragraph?: { elements?: TextElement[] } }[] } };
-type Request = { method?: "GET" | "POST" | "PATCH"; params?: object; data?: object };
+type Request = {
+	method?: "GET" | "POST" | "PATCH";
+	params?: object;
+	data?: object;
+	responseType?: "text";
+};
 
 export type Replacement = Readonly<{ find: string; replace: string }>;
 export type Link = Readonly<{ text: string; docId: string }>;
@@ -127,6 +133,15 @@ export function googleDocsClient(config: GoogleConfig) {
 				`mimeType = ${quoted(DOCUMENT)}`,
 			]);
 			return files.map(({ id, name }) => ({ id, name }));
+		},
+
+		async readMinutes(docId: string) {
+			const markdown = await call<string>(
+				"lese referatet",
+				`${GOOGLE_DRIVE_API_URL}/${docId}/export`,
+				{ params: { mimeType: "text/markdown" }, responseType: "text" },
+			);
+			return markdown.replaceAll(IMAGE, "").trim();
 		},
 
 		async createMinutes({
