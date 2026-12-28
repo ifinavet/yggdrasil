@@ -33,7 +33,7 @@ async function board() {
 	return { t, admin, create };
 }
 
-async function semesterOf(t: TestBackend, periodId: Id<"admissionPeriods">) {
+async function getPeriodSemester(t: TestBackend, periodId: Id<"admissionPeriods">) {
 	return await t.run(async (ctx) => {
 		const period = await ctx.db.get(periodId);
 		const semester = period?.semesterId ? await ctx.db.get(period.semesterId) : null;
@@ -45,7 +45,7 @@ it("links the round to the chosen semester, whatever its dates", async () => {
 	const { t, admin, create } = await board();
 
 	const periodId = await create(2027, "spring");
-	expect(await semesterOf(t, periodId)).toEqual(["Opptak - Vår 2027", 2027, "spring"]);
+	expect(await getPeriodSemester(t, periodId)).toEqual(["Opptak - Vår 2027", 2027, "spring"]);
 	expect(await admin.query(api.admissions.queries.adminOverview, { periodId })).toMatchObject({
 		semester: { year: 2027, term: "spring" },
 	});
@@ -56,7 +56,7 @@ it("links the round to the chosen semester, whatever its dates", async () => {
 		settings: {},
 		semester: { year: 2026, term: "autumn" },
 	});
-	expect(await semesterOf(t, periodId)).toEqual(["Opptak - Høst 2026", 2026, "autumn"]);
+	expect(await getPeriodSemester(t, periodId)).toEqual(["Opptak - Høst 2026", 2026, "autumn"]);
 });
 
 it.each([

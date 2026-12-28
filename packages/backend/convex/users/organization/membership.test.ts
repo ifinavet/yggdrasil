@@ -2,11 +2,11 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { insertInternalGroup } from "../../../test/admissions-fixtures";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertInternal,
 	insertPosition,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 	type TestBackend,
 	type TestUser,
@@ -82,7 +82,7 @@ describe("choosing a group", () => {
 		["a board member", () => takePosition("webteamet")],
 		["a new member", () => invite("webteamet")],
 	])("refuses an unknown group for %s", async (_who, choose) => {
-		expect(await refusalMessageFrom(choose())).toBe(
+		expect(await getRefusalMessage(choose())).toBe(
 			"Gruppen «webteamet» finnes ikke. Legg den til under Grupper først.",
 		);
 		expect(await stored()).not.toHaveProperty("groupId");
@@ -90,7 +90,7 @@ describe("choosing a group", () => {
 
 	it("refuses a deleted group", async () => {
 		await asUser(t, admin).mutation(groups.remove, { groupId: webId });
-		expect(await refusalMessageFrom(assign("Webteamet"))).toContain("finnes ikke");
+		expect(await getRefusalMessage(assign("Webteamet"))).toContain("finnes ikke");
 	});
 
 	it("follows a new member until they sign in", async () => {
@@ -133,7 +133,7 @@ describe("deleting a group", () => {
 	])("is refused while %s is in it", async (_who, join) => {
 		await join();
 		expect(
-			await refusalMessageFrom(asUser(t, admin).mutation(groups.remove, { groupId: webId })),
+			await getRefusalMessage(asUser(t, admin).mutation(groups.remove, { groupId: webId })),
 		).toContain("Flytt medlemmer");
 	});
 
@@ -159,7 +159,7 @@ describe("deleting a group", () => {
 		});
 		await asUser(t, admin).mutation(groups.remove, { groupId: webId });
 		expect(
-			await refusalMessageFrom(asUser(t, admin).mutation(deletions.mutations.undo, { deletionId })),
+			await getRefusalMessage(asUser(t, admin).mutation(deletions.mutations.undo, { deletionId })),
 		).toBe("Gruppen «Webteamet» er slettet i mellomtiden. Gjenopprett den først.");
 	});
 });

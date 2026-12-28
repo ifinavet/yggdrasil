@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { refusalMessageFrom, setup } from "../../test/fixtures";
+import { getRefusalMessage, setup } from "../../test/fixtures";
 import { eventProduct } from "../../test/products";
 import type { Id } from "../_generated/dataModel";
 import {
-	activeProductIn,
 	eventProductFields,
+	findActiveProduct,
 	jobListingProductFields,
 	toProductSnapshot,
 } from "./sales";
@@ -63,7 +63,7 @@ describe("eventProductFields", () => {
 			ctx.db.insert("products", { ...eventProduct, active: false }),
 		);
 		await expect(
-			refusalMessageFrom(t.run((ctx) => eventProductFields(ctx, productId))),
+			getRefusalMessage(t.run((ctx) => eventProductFields(ctx, productId))),
 		).resolves.toBe("Velg et aktivt produkt for arrangementer.");
 	});
 
@@ -73,26 +73,26 @@ describe("eventProductFields", () => {
 			ctx.db.insert("products", { ...eventProduct, category: "job_listing" }),
 		);
 		await expect(
-			refusalMessageFrom(t.run((ctx) => eventProductFields(ctx, productId))),
+			getRefusalMessage(t.run((ctx) => eventProductFields(ctx, productId))),
 		).resolves.toBe("Velg et aktivt produkt for arrangementer.");
 	});
 });
 
-describe("activeProductIn", () => {
+describe("findActiveProduct", () => {
 	it("returns the first active product in a category", async () => {
 		const { t } = await setup();
 		await t.run((ctx) => ctx.db.insert("products", { ...eventProduct, active: false }));
 		const activeId = await t.run((ctx) =>
 			ctx.db.insert("products", { ...eventProduct, name: "Aktivt", sortOrder: 1 }),
 		);
-		const found = await t.run((ctx) => activeProductIn(ctx, "event"));
+		const found = await t.run((ctx) => findActiveProduct(ctx, "event"));
 		expect(found?._id).toBe(activeId);
 	});
 
 	it("returns null without an active product in the category", async () => {
 		const { t } = await setup();
 		await t.run((ctx) => ctx.db.insert("products", { ...eventProduct, active: false }));
-		const found = await t.run((ctx) => activeProductIn(ctx, "event"));
+		const found = await t.run((ctx) => findActiveProduct(ctx, "event"));
 		expect(found).toBeNull();
 	});
 });

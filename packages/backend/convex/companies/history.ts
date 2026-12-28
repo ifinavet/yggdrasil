@@ -5,7 +5,7 @@ import { adminRoles, internalRoles, requireRole, userHasRole } from "../auth/acc
 import { reportForCampaign } from "../feedback/reports/helpers";
 import { type QueryCtx, query } from "../functions";
 import { resolveInvoice } from "../invoicing/details";
-import { invoiceFor } from "../invoicing/schedule";
+import { findInvoice } from "../invoicing/schedule";
 import type { InvoiceSource } from "../invoicing/schema";
 
 const LIMIT = 50;
@@ -167,7 +167,7 @@ async function listingHistory(
 async function invoiceHistory(ctx: QueryCtx, sources: InvoiceSource[]): Promise<TimelineItem[]> {
 	const entries = await Promise.all(
 		sources.map(async (source): Promise<TimelineItem[]> => {
-			const invoice = await invoiceFor(ctx, source);
+			const invoice = await findInvoice(ctx, source);
 			if (!invoice) return [];
 			const resolution = await resolveInvoice(ctx, invoice);
 			const text = resolution.kind === "ready" ? `: ${resolution.details.invoiceText}` : "";

@@ -2,7 +2,7 @@ import type { UserJSON } from "@clerk/backend";
 import { describe, expect, it } from "vitest";
 import {
 	asUser,
-	givePointsTo,
+	givePoints,
 	grantRole,
 	insertStudent,
 	insertUser,
@@ -41,7 +41,7 @@ async function namedPerson() {
 describe("a changed name", () => {
 	it("reaches the student list and the search", async () => {
 		const { t, studentId, admin } = await namedPerson();
-		await givePointsTo(t, studentId, 1);
+		await givePoints(t, studentId, 1);
 
 		await rename(t, " Kari ", "Ny ");
 

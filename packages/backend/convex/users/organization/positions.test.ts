@@ -2,11 +2,11 @@ import { WEBSITE_POSITIONS } from "@workspace/shared/organization/position";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertInternal,
 	insertPosition,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 	type TestBackend,
 	type TestUser,
@@ -69,7 +69,7 @@ describe("access", () => {
 			client.mutation(positions.reorder, { positionIds: [positionId] }),
 			client.mutation(positions.remove, { positionId }),
 		];
-		for (const call of calls) expect(await refusalMessageFrom(call)).toContain("Unauthorized");
+		for (const call of calls) expect(await getRefusalMessage(call)).toContain("Unauthorized");
 		expect(await names()).toEqual(["Leder"]);
 	});
 
@@ -97,7 +97,7 @@ describe("save", () => {
 		["a taken name", "Nestleder", "", "Vervet «Nestleder» finnes allerede."],
 	])("refuses %s", async (_what, name, email, message) => {
 		await insertPosition(t, "Nestleder");
-		expect(await refusalMessageFrom(save(name, email))).toBe(message);
+		expect(await getRefusalMessage(save(name, email))).toBe(message);
 		expect(await names()).toEqual(["Nestleder"]);
 	});
 
@@ -106,7 +106,7 @@ describe("save", () => {
 			for (let rank = 1; rank <= MAX_BOARD_POSITIONS; rank++)
 				await ctx.db.insert("boardPositions", { name: `Verv ${rank}`, rank });
 		});
-		expect(await refusalMessageFrom(save("Leder"))).toBe("Maksimalt antall verv er nådd.");
+		expect(await getRefusalMessage(save("Leder"))).toBe("Maksimalt antall verv er nådd.");
 	});
 
 	it("follows the holder", async () => {
@@ -119,15 +119,15 @@ describe("save", () => {
 	it("refuses a deleted position", async () => {
 		const positionId = await save("Leder");
 		await remove(positionId);
-		expect(await refusalMessageFrom(save("Sjef", "", positionId))).toBe("Fant ikke vervet.");
+		expect(await getRefusalMessage(save("Sjef", "", positionId))).toBe("Fant ikke vervet.");
 	});
 });
 
 describe("website positions", () => {
 	it.each(Object.values(WEBSITE_POSITIONS))("keeps the name of %s", async (name) => {
 		const positionId = await save(name);
-		expect(await refusalMessageFrom(save("Noe annet", "", positionId))).toContain("ifinavet.no");
-		expect(await refusalMessageFrom(remove(positionId))).toContain("ifinavet.no");
+		expect(await getRefusalMessage(save("Noe annet", "", positionId))).toContain("ifinavet.no");
+		expect(await getRefusalMessage(remove(positionId))).toContain("ifinavet.no");
 		await save(name, "ny@ifinavet.no", positionId);
 		await appoint(name);
 		expect(await t.query(queries.getBoardMemberByPosition, { position: name })).toMatchObject({
@@ -154,7 +154,7 @@ describe("reorder", () => {
 		const leader = await save("Leder");
 		await save("Nestleder");
 		for (const ids of [[], [leader], [leader, leader]])
-			expect(await refusalMessageFrom(reorder(ids))).toContain("nøyaktig én gang");
+			expect(await getRefusalMessage(reorder(ids))).toContain("nøyaktig én gang");
 		expect(await names()).toEqual(["Leder", "Nestleder"]);
 	});
 });
@@ -163,7 +163,7 @@ describe("remove", () => {
 	it("is refused while someone holds it", async () => {
 		const positionId = await save("Leder");
 		await appoint("Leder");
-		expect(await refusalMessageFrom(remove(positionId))).toContain("Fjern eller overfør");
+		expect(await getRefusalMessage(remove(positionId))).toContain("Fjern eller overfør");
 		await asUser(t, superAdmin).mutation(mutations.vacatePosition, { id: memberId });
 		await remove(positionId);
 		expect(await names()).toEqual([]);
@@ -174,7 +174,7 @@ describe("remove", () => {
 		const receipt = await remove(await save("Leder"));
 		if (!receipt) throw new Error("Expected the position to be deleted.");
 		const newId = await save("Leder");
-		expect(await refusalMessageFrom(undo(receipt.deletionId))).toBe(
+		expect(await getRefusalMessage(undo(receipt.deletionId))).toBe(
 			"Vervet «Leder» finnes allerede.",
 		);
 		await save("Sjef", "", newId);
@@ -190,7 +190,7 @@ describe("remove", () => {
 		});
 		const receipt = await remove(positionId);
 		if (!receipt) throw new Error("Expected the position to be deleted.");
-		expect(await refusalMessageFrom(undo(removed.deletionId))).toBe(
+		expect(await getRefusalMessage(undo(removed.deletionId))).toBe(
 			"Vervet «Leder» er slettet i mellomtiden. Gjenopprett det først.",
 		);
 		await undo(receipt.deletionId);
@@ -203,7 +203,7 @@ describe("remove", () => {
 describe("choosing a position", () => {
 	it.each(["leder", "Intern", ""])("refuses «%s»", async (name) => {
 		await save("Leder");
-		expect(await refusalMessageFrom(appoint(name))).toBe(
+		expect(await getRefusalMessage(appoint(name))).toBe(
 			`Vervet «${name}» finnes ikke. Legg det til under Verv først.`,
 		);
 		expect(await board()).toEqual([]);

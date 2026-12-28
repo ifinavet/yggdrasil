@@ -11,7 +11,7 @@ import { claimBilling, dropUnclaimed, linkBilling } from "../../companies/billin
 import { upsertContact } from "../../companies/contacts";
 import { type DeletionReceipt, deletionReceipt, softDelete } from "../../deletions/softDelete";
 import { type MutationCtx, mutation } from "../../functions";
-import { invoiceFor } from "../../invoicing/schedule";
+import { findInvoice } from "../../invoicing/schedule";
 import { parseOrThrow } from "../../lib/validators";
 import { eventProductFields } from "../../products/sales";
 import {
@@ -175,7 +175,7 @@ export const remove = mutation({
 		if (application.eventId && (await ctx.db.get(application.eventId))) {
 			throw new ConvexError("Søknaden har fortsatt et arrangement. Slett arrangementet først.");
 		}
-		const invoice = await invoiceFor(ctx, { kind: "companyApplication", applicationId });
+		const invoice = await findInvoice(ctx, { kind: "companyApplication", applicationId });
 		if (invoice?.status === "sent" || invoice?.everSentAt !== undefined) {
 			throw new ConvexError("Søknaden er fakturert, så den kan ikke fjernes.");
 		}

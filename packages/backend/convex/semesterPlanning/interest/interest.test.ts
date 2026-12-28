@@ -3,11 +3,11 @@ import { HUGIN_URL } from "@workspace/shared/constants";
 import { describe, expect, it, vi } from "vitest";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertInternal,
 	insertSemester,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 	type TestBackend,
 } from "../../../test/fixtures";
@@ -51,10 +51,10 @@ describe("register", () => {
 		const { t } = await setup();
 
 		expect(
-			await refusalMessageFrom(t.mutation(register, { companyName: " ", email: "a@b.no" })),
+			await getRefusalMessage(t.mutation(register, { companyName: " ", email: "a@b.no" })),
 		).toBe("Skriv navnet på bedriften.");
 		expect(
-			await refusalMessageFrom(t.mutation(register, { companyName: "Fjordkode", email: "ingrid" })),
+			await getRefusalMessage(t.mutation(register, { companyName: "Fjordkode", email: "ingrid" })),
 		).toBe("Skriv en gyldig e-postadresse.");
 		expect(await scheduledEmails(t)).toEqual([]);
 		expect(await t.run((ctx) => ctx.db.query("companyInterestHistory").collect())).toEqual([]);
@@ -79,7 +79,7 @@ describe("register", () => {
 		for (let sent = 0; sent < 3; sent++) await t.mutation(register, answers);
 
 		expect(
-			await refusalMessageFrom(t.mutation(register, { ...answers, email: "ingrid@fjordkode.no" })),
+			await getRefusalMessage(t.mutation(register, { ...answers, email: "ingrid@fjordkode.no" })),
 		).toBe("Det har kommet mange henvendelser på kort tid. Vent litt, og prøv igjen om en stund.");
 		expect(await scheduledEmails(t)).toHaveLength(3);
 	});
@@ -91,7 +91,7 @@ describe("register", () => {
 		}
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				t.mutation(register, { companyName: "Fjordkode", email: "ola@fjordkode.no" }),
 			),
 		).toBe("Det har kommet mange henvendelser på kort tid. Vent litt, og prøv igjen om en stund.");

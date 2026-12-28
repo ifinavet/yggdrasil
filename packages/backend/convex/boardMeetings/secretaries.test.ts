@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertInternal,
 	insertPosition,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
@@ -135,7 +135,7 @@ describe("rotation", () => {
 		if (!first) throw new Error("Expected a meeting.");
 		const { _id: userId } = await insertUser(t, "student@uio.no");
 		const call = board.mutation(meetings.setSecretary, { meetingId: first._id, userId });
-		expect(await refusalMessageFrom(call)).toBe("Referenten må sitte i styret.");
+		expect(await getRefusalMessage(call)).toBe("Referenten må sitte i styret.");
 	});
 });
 

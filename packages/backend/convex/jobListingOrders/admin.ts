@@ -25,7 +25,7 @@ import { loadOrderSettings } from "./settings";
 const PENDING_LIMIT = 50;
 const DEADLINE_CLOCK = "23:59";
 
-async function pendingUpdateFor(ctx: QueryCtx, orderId: Id<"jobListingOrders">) {
+async function findPendingUpdate(ctx: QueryCtx, orderId: Id<"jobListingOrders">) {
 	const requests = await ctx.db
 		.query("companyUpdateRequests")
 		.withIndex("by_orderId", (q) => q.eq("orderId", orderId))
@@ -59,7 +59,7 @@ export const listPending = query({
 				companyName: await orderCompanyName(ctx, order),
 				quantity: order.quantity,
 				confirmedAt: order.confirmedAt,
-				updatePending: (await pendingUpdateFor(ctx, order._id)) !== null,
+				updatePending: (await findPendingUpdate(ctx, order._id)) !== null,
 				newCompany: order.newCompany !== undefined,
 			})),
 		);
@@ -224,7 +224,7 @@ export const approve = mutation({
 	handler: async (ctx, { orderId }) => {
 		const user = await requireRole(ctx, internalRoles);
 		const order = await requireConfirmedOrder(ctx, orderId);
-		if (await pendingUpdateFor(ctx, orderId)) {
+		if (await findPendingUpdate(ctx, orderId)) {
 			throw new ConvexError("Godkjenn eller avvis endringen i bedriftsinformasjonen først.");
 		}
 		const companyId = await companyForPublishing(ctx, order);
@@ -280,7 +280,7 @@ export const reject = mutation({
 			throw new ConvexError(`Begrunnelsen kan ha høyst ${REJECTION_MAX_LENGTH} tegn.`);
 		}
 		const now = Date.now();
-		const pending = await pendingUpdateFor(ctx, orderId);
+		const pending = await findPendingUpdate(ctx, orderId);
 		if (pending) {
 			await ctx.db.patch(pending._id, { status: "rejected", decidedAt: now, decidedBy: user._id });
 		}

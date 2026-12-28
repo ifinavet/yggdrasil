@@ -19,10 +19,10 @@ import {
 	capacityLimit,
 	companyView,
 	eventSnapshot,
+	getSender,
 	parseAnswers,
 	planningByToken,
 	publicUrl,
-	senderFor,
 } from "./helpers";
 import { notifyPlanning, planningResponseSummary } from "./notifications";
 import { answers } from "./schema";
@@ -37,7 +37,7 @@ export const get = mutation({
 		const context = await planningByToken(ctx, token);
 		if (!context || context.event.eventStart <= Date.now()) return null;
 		const { planning, event } = context;
-		const sender = await senderFor(ctx, event._id);
+		const sender = await getSender(ctx, event._id);
 		const latest = planning.latestSubmissionId
 			? await ctx.db.get(planning.latestSubmissionId)
 			: null;

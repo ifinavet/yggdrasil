@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 	type TestBackend,
 	type TestUser,
@@ -14,7 +14,7 @@ import {
 	fakeDirectories,
 	spyOnWelcomeEmails,
 } from "../../test/iamFakes";
-import { insertInternalMember, memberAccountFor } from "../../test/iamMembers";
+import { findMemberAccount, insertInternalMember } from "../../test/iamMembers";
 import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 
@@ -56,7 +56,7 @@ describe("removing an internal member", () => {
 		await remove(internalId);
 
 		expect(directories.google.get("per.hansen@ifinavet.no")?.suspended).toBe(true);
-		const account = await memberAccountFor(t, user._id);
+		const account = await findMemberAccount(t, user._id);
 		expect(account).toMatchObject({
 			stage: "offboarded",
 			google: "suspended",
@@ -71,7 +71,7 @@ describe("removing an internal member", () => {
 
 		await remove(internalId);
 
-		const account = await memberAccountFor(t, user._id);
+		const account = await findMemberAccount(t, user._id);
 		expect(account).toMatchObject({ stage: "offboarded", google: "not_applicable" });
 		expect(account?.slackUserId).toBeUndefined();
 		expect(directories.calls.some((call) => call.url.includes("admin.googleapis.com"))).toBe(false);
@@ -83,7 +83,7 @@ describe("removing an internal member", () => {
 		directories.google.set("per.hansen@ifinavet.no", { name: "Per Hansen", suspended: false });
 
 		await remove(internalId);
-		const account = await memberAccountFor(t, user._id);
+		const account = await findMemberAccount(t, user._id);
 		expect(account).toMatchObject({ stage: "offboarded", google: "suspended" });
 		expect(account?.lastError).toBeUndefined();
 
@@ -104,7 +104,7 @@ describe("removing an internal member", () => {
 
 		await remove(internalId);
 
-		expect(await memberAccountFor(t, user._id)).toMatchObject({
+		expect(await findMemberAccount(t, user._id)).toMatchObject({
 			stage: "offboarding",
 			google: "pending",
 			slackUserId: "U1",
@@ -116,7 +116,7 @@ describe("removing an internal member", () => {
 		const { user, internalId } = await insertInternalMember(t, "per.hansen@ifinavet.no");
 		directories.failures.google = true;
 		await remove(internalId);
-		const before = await memberAccountFor(t, user._id);
+		const before = await findMemberAccount(t, user._id);
 		if (!before) throw new Error("missing account");
 
 		await t.mutation(internal.iam.internal.recordProvisioned, {
@@ -125,7 +125,7 @@ describe("removing an internal member", () => {
 			welcomeSent: true,
 		});
 
-		expect(await memberAccountFor(t, user._id)).toEqual(before);
+		expect(await findMemberAccount(t, user._id)).toEqual(before);
 	});
 });
 
@@ -142,7 +142,7 @@ describe("the Slack deactivation checklist", () => {
 			"per.hansen@ifinavet.no",
 		]);
 
-		const account = await memberAccountFor(t, user._id);
+		const account = await findMemberAccount(t, user._id);
 		await client.mutation(api.iam.mutations.markSlackDeactivated, {
 			accountId: account?._id as Id<"memberAccounts">,
 		});
@@ -164,7 +164,7 @@ describe("the Slack deactivation checklist", () => {
 		);
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				asUser(t, admin).mutation(api.iam.mutations.markSlackDeactivated, { accountId }),
 			),
 		).toBe("Personen er ikke under fjerning.");

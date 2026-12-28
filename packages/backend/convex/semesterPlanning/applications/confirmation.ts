@@ -5,7 +5,7 @@ import {
 	MISSING_PRODUCT,
 	studentCapIssue,
 } from "@workspace/shared/semester/application";
-import { confirmEmailFor } from "@workspace/shared/semester/confirm-email";
+import { createConfirmEmail } from "@workspace/shared/semester/confirm-email";
 import { formatOrderAlert } from "@workspace/shared/slack/alerts";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import { osloToday } from "@workspace/shared/time";
@@ -103,7 +103,7 @@ async function buildConfirmEmail(
 	companyName: string,
 ) {
 	const semester = await ctx.db.get(semesterId);
-	return { email, companyName, ...confirmEmailFor(semester, companyName) };
+	return { email, companyName, ...createConfirmEmail(semester, companyName) };
 }
 
 async function deleteFormLogos(
@@ -258,7 +258,7 @@ const receipt = v.object({
 
 export type ApplicationReceipt = Infer<typeof receipt>;
 
-async function receiptFor(
+async function buildReceipt(
 	ctx: QueryCtx,
 	pending: Doc<"pendingCompanyApplications">,
 ): Promise<ApplicationReceipt> {
@@ -291,7 +291,7 @@ export const link = query({
 	handler: async (ctx, { token }) => {
 		const link = await openLink(ctx, token, Date.now());
 		if (link.state === "confirmed") {
-			return { state: link.state, receipt: await receiptFor(ctx, link.pending) };
+			return { state: link.state, receipt: await buildReceipt(ctx, link.pending) };
 		}
 		return { state: link.state };
 	},
@@ -318,7 +318,7 @@ export const confirm = mutation({
 			await ctx.db.patch(confirmation._id, { usedAt: now });
 			await ctx.db.patch(pending._id, { applicationId });
 		}
-		return { state: "confirmed" as const, receipt: await receiptFor(ctx, link.pending) };
+		return { state: "confirmed" as const, receipt: await buildReceipt(ctx, link.pending) };
 	},
 });
 

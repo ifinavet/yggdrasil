@@ -8,8 +8,8 @@ import {
 	insertEvent,
 	insertRegistration,
 	insertUser,
+	listRegistrationLog,
 	listScheduledRecipients,
-	registrationLogFor,
 	setup,
 	type TestBackend,
 } from "../../../test/fixtures";
@@ -392,7 +392,7 @@ describe("engagement logging", () => {
 
 		await t.mutation(waitlistMutations.checkPendingRegistrations, {});
 
-		const log = await registrationLogFor(t, eventId);
+		const log = await listRegistrationLog(t, eventId);
 		expect(log).toEqual(
 			expect.arrayContaining([
 				expect.objectContaining({
@@ -417,7 +417,7 @@ describe("engagement logging", () => {
 
 		await t.mutation(waitlistMutations.clearWaitlistAndPending, {});
 
-		const log = await registrationLogFor(t, eventId);
+		const log = await listRegistrationLog(t, eventId);
 		expect(log).toEqual([
 			expect.objectContaining({
 				userId: departedUser._id,
@@ -441,7 +441,7 @@ describe("engagement logging", () => {
 
 		await t.mutation(waitlistMutations.clearWaitlistAndPending, {});
 
-		const log = await registrationLogFor(t, eventId);
+		const log = await listRegistrationLog(t, eventId);
 		expect(log).toEqual(
 			expect.arrayContaining([
 				expect.objectContaining({

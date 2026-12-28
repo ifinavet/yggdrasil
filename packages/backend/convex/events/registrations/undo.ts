@@ -24,7 +24,7 @@ async function requireOwnerOrOrganizer(ctx: MutationCtx, deletion: Deletion) {
 	}
 }
 
-async function requireSeatToReturnTo(ctx: MutationCtx, deletion: Deletion) {
+async function requireReturnSeat(ctx: MutationCtx, deletion: Deletion) {
 	const { eventId, userId, status } = await requireDeletedRow(ctx, deletion, "registrations");
 	const event = await ctx.db.get(eventId);
 	if (!event) throw new ConvexError("Arrangementet finnes ikke lenger.");
@@ -94,7 +94,7 @@ async function passSeatOn(ctx: MutationCtx, deletion: Deletion) {
 
 export const registrationRules: KindRules = {
 	requireRightToUndo: requireOwnerOrOrganizer,
-	requireRestorable: requireSeatToReturnTo,
+	requireRestorable: requireReturnSeat,
 	afterRestore: restoreRegistration,
 	consequences: passSeatOn,
 	erasedFields: { note: undefined },

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	asUser,
 	getProductId,
+	getRefusalMessage,
 	grantRole,
 	insertApplication,
 	insertEvent,
@@ -9,7 +10,6 @@ import {
 	insertInternal,
 	insertSemester,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 	type TestBackend,
 } from "../../test/fixtures";
@@ -111,7 +111,7 @@ describe("event change history from the event editor", () => {
 		const f = await fixture();
 		const outsider = await insertUser(f.t, "outsider@uio.no");
 
-		await refusalMessageFrom(updateEvent(f, { participationLimit: 5 }, asUser(f.t, outsider)));
+		await getRefusalMessage(updateEvent(f, { participationLimit: 5 }, asUser(f.t, outsider)));
 
 		expect(await listChanges(f.t, f.eventId)).toEqual([]);
 		expect((await f.t.run((ctx) => ctx.db.get(f.eventId)))?.participationLimit).toBe(20);

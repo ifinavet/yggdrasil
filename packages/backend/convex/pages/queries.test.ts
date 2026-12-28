@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 	type TestBackend,
 } from "../../test/fixtures";
@@ -84,9 +84,9 @@ describe("internal resources", () => {
 		const student = asUser(t, await insertUser(t, "student@example.com"));
 
 		const refusals = await Promise.all([
-			refusalMessageFrom(student.query(api.pages.queries.getAllGroupedByTag)),
-			refusalMessageFrom(student.query(api.pages.queries.getResourceById, { id })),
-			refusalMessageFrom(student.query(api.pages.queries.getFavorites)),
+			getRefusalMessage(student.query(api.pages.queries.getAllGroupedByTag)),
+			getRefusalMessage(student.query(api.pages.queries.getResourceById, { id })),
+			getRefusalMessage(student.query(api.pages.queries.getFavorites)),
 		]);
 
 		for (const refusal of refusals) {

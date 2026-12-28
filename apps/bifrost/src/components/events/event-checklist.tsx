@@ -44,7 +44,7 @@ export function EventChecklist({
 	const allSteps = EVENT_CHECKLIST.flatMap((item) => [...item.steps]);
 	const completedCount = allSteps.filter((step) => completed.has(step.id)).length;
 
-	const countFor = (id: ChecklistPhase) => {
+	const formatPhaseProgress = (id: ChecklistPhase) => {
 		const steps = EVENT_CHECKLIST.find((entry) => entry.id === id)?.steps ?? [];
 		return `${steps.filter((step) => completed.has(step.id)).length}/${steps.length}`;
 	};
@@ -90,7 +90,7 @@ export function EventChecklist({
 										styles.overdue,
 								)}
 							>
-								{countFor(item.id)}
+								{formatPhaseProgress(item.id)}
 							</span>
 						</button>
 					))}

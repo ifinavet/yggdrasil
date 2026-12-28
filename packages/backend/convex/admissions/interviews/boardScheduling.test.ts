@@ -11,7 +11,7 @@ import {
 	insertInterview,
 } from "../../../test/admissions-fixtures";
 import { operationArgs, stageOperation } from "../../../test/admissions-workflow";
-import { asUser, grantRole, insertUser, refusalMessageFrom } from "../../../test/fixtures";
+import { asUser, getRefusalMessage, grantRole, insertUser } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
 
 async function mixedSchedule() {
@@ -132,7 +132,7 @@ it("refuses publication by members who are not admins, also of an unknown period
 	const member = await insertUser(t, "editor@ifinavet.no");
 	await grantRole(t, member._id, "editor");
 	const publish = () =>
-		refusalMessageFrom(
+		getRefusalMessage(
 			asUser(t, member).mutation(api.admissions.mutations.publish, {
 				periodId,
 				expectedRevision: 1,

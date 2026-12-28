@@ -18,7 +18,7 @@ import { accountForEmail, accountForUser, activeAccountFields, usersWithEmail } 
 import { workspaceDomain } from "./config";
 import { runJob } from "./jobs";
 import { activate } from "./lifecycle";
-import { accountName, linkedTo } from "./names";
+import { accountName, createUserLink } from "./names";
 import { isCurrentStage } from "./schema";
 
 async function requireAccount(ctx: MutationCtx, accountId: Doc<"memberAccounts">["_id"]) {
@@ -200,7 +200,7 @@ export const addUioEmail = mutation({
 		await recordChange(ctx, user._id, { uioEmail: own?.uioEmail }, { uioEmail }, caller._id);
 
 		if (own && isCurrentStage(own.stage)) {
-			await ctx.db.patch(own._id, { uioEmail, ...linkedTo(user._id), updatedAt });
+			await ctx.db.patch(own._id, { uioEmail, ...createUserLink(user._id), updatedAt });
 			await ctx.scheduler.runAfter(0, internal.iam.actions.linkSlack, { accountId: own._id });
 			return;
 		}

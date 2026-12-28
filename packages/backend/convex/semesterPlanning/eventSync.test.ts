@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-	activityFor,
 	applicationById,
 	asUser,
 	getProductId,
+	getRefusalMessage,
 	grantRole,
 	insertApplication,
 	insertEvent,
@@ -12,13 +12,13 @@ import {
 	insertOrganizer,
 	insertSemester,
 	insertUser,
-	refusalMessageFrom,
+	listActivity,
 	setup,
 	type TestBackend,
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import { cancelInvoice, invoiceFor, scheduleInvoice } from "../invoicing/schedule";
+import { cancelInvoice, findInvoice, scheduleInvoice } from "../invoicing/schedule";
 
 const FEB_9 = Date.parse("2027-02-09T15:15:00Z");
 const FEB_11 = Date.parse("2027-02-11T15:15:00Z");
@@ -86,7 +86,7 @@ async function listOrganizers(t: TestBackend, eventId: Id<"events">) {
 
 async function invoiceServiceAt(t: TestBackend, applicationId: Id<"companyApplications">) {
 	const invoice = await t.run((ctx) =>
-		invoiceFor(ctx, { kind: "companyApplication", applicationId }),
+		findInvoice(ctx, { kind: "companyApplication", applicationId }),
 	);
 	return invoice?.serviceAt;
 }
@@ -148,7 +148,7 @@ async function invoicedSetup() {
 	await t.run((ctx) => scheduleInvoice(ctx, source, FEB_9));
 	return {
 		...booked,
-		lookup: () => t.run((ctx) => invoiceFor(ctx, source)),
+		lookup: () => t.run((ctx) => findInvoice(ctx, source)),
 		cancelManually: () => t.run((ctx) => cancelInvoice(ctx, source)),
 		setPeriods: (mainSponsor: boolean, sponsorPeriods: Doc<"companies">["sponsorPeriods"]) =>
 			t.run((ctx) => ctx.db.patch(companyId, { mainSponsor, sponsorPeriods })),
@@ -273,7 +273,7 @@ describe("syncApplicationWithEvent", () => {
 		expect(await invoiceServiceAt(t, applicationId)).toBe(FEB_9);
 		await save(sponsor);
 		expect(
-			(await t.run((ctx) => invoiceFor(ctx, { kind: "companyApplication", applicationId })))
+			(await t.run((ctx) => findInvoice(ctx, { kind: "companyApplication", applicationId })))
 				?.status,
 		).toBe("cancelled");
 	});
@@ -298,7 +298,7 @@ describe("moving the date", () => {
 		const moved = Date.parse("2027-02-16T15:15:00Z");
 		expect((await t.run((ctx) => ctx.db.get(eventId)))?.eventStart).toBe(moved);
 		expect(await invoiceServiceAt(t, applicationId)).toBe(moved);
-		expect(await activityFor(t, applicationId)).toMatchObject([
+		expect(await listActivity(t, applicationId)).toMatchObject([
 			{ type: "date_assigned", date: "2027-02-16" },
 		]);
 	});
@@ -341,7 +341,7 @@ describe("moving the date", () => {
 			["2027-02-10", "Datoen finnes ikke i semesteret."],
 		] as const) {
 			expect(
-				await refusalMessageFrom(
+				await getRefusalMessage(
 					saveEvent(booked, { eventStart: Date.parse(`${day}T15:15:00Z`), organizers }),
 				),
 			).toBe(
@@ -362,7 +362,7 @@ describe("moving the date", () => {
 		});
 
 		expect((await applicationById(t, applicationId)).assignedDate).toBe("2027-02-09");
-		expect(await activityFor(t, applicationId)).toEqual([]);
+		expect(await listActivity(t, applicationId)).toEqual([]);
 	});
 });
 
@@ -425,7 +425,7 @@ describe("changing the team", () => {
 		const outsider = await insertUser(t, "ute@example.com");
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				editor.mutation(api.semesterPlanning.applications.mutations.updatePlanningDetails, {
 					applicationId,
 					responsibleUserId: outsider._id,
@@ -501,7 +501,7 @@ describe("food", () => {
 
 		await t.run((ctx) => ctx.db.delete(foodItem));
 		expect(
-			await refusalMessageFrom(editor.mutation(updatePlanningDetails, { applicationId, foodItem })),
+			await getRefusalMessage(editor.mutation(updatePlanningDetails, { applicationId, foodItem })),
 		).toBe("Fant ikke matvalget.");
 		expect(await applicationById(t, applicationId)).not.toHaveProperty("foodItem");
 	});

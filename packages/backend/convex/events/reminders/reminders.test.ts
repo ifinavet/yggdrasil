@@ -5,6 +5,7 @@ import {
 	asUser,
 	DAY_IN_MS,
 	type EventOverrides,
+	getRefusalMessage,
 	grantRole,
 	HOUR_IN_MS,
 	insertEvent,
@@ -13,7 +14,6 @@ import {
 	insertPosition,
 	insertRegistration,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 	type TestBackend,
 } from "../../../test/fixtures";
@@ -76,7 +76,7 @@ describe("approveEventReminder", () => {
 		const { approveEventReminder } = api.events.reminders.mutations;
 
 		await client.mutation(approveEventReminder, { eventId, text: "  Ta med PC.  " });
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			client.mutation(approveEventReminder, { eventId, text: "" }),
 		);
 
@@ -98,7 +98,7 @@ describe("approveEventReminder", () => {
 	it("refuses users without an internal role", async () => {
 		const { t, eventId } = await setupEvent({ eventStart: Date.now() + 2 * DAY_IN_MS });
 		const student = asUser(t, await insertUser(t, "student@example.test"));
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			student.mutation(api.events.reminders.mutations.approveEventReminder, {
 				eventId,
 				text: "",
@@ -142,7 +142,7 @@ describe("approveEventReminder", () => {
 	it("refuses an event nobody is registered for", async () => {
 		const { t, eventId } = await setupEvent({ eventStart: Date.now() + DAY_IN_MS });
 		const { client } = await internalClient(t);
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			client.mutation(api.events.reminders.mutations.approveEventReminder, { eventId, text: "" }),
 		);
 		expect(message).toContain("Ingen er påmeldt");
@@ -175,7 +175,7 @@ describe("retryEventReminder", () => {
 		const { client } = await internalClient(t);
 		await registerStudent(t, eventId);
 		const { retryEventReminder } = api.events.reminders.mutations;
-		expect(await refusalMessageFrom(client.mutation(retryEventReminder, { eventId }))).toContain(
+		expect(await getRefusalMessage(client.mutation(retryEventReminder, { eventId }))).toContain(
 			"ikke godkjent",
 		);
 		const delivered = await insertEvent(t, companyId, {
@@ -184,7 +184,7 @@ describe("retryEventReminder", () => {
 		});
 		await insertDelivery(t, delivered, true);
 		expect(
-			await refusalMessageFrom(client.mutation(retryEventReminder, { eventId: delivered })),
+			await getRefusalMessage(client.mutation(retryEventReminder, { eventId: delivered })),
 		).toContain("allerede sendt");
 		expect(await queuedReminders(t)).toEqual([]);
 	});

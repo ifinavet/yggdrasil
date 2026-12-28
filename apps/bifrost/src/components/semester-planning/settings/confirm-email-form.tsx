@@ -7,7 +7,7 @@ import {
 	CONFIRM_EMAIL_COMPANY,
 	CONFIRM_EMAIL_DEFAULTS,
 	CONFIRM_EMAIL_LIMITS,
-	confirmEmailFor,
+	createConfirmEmail,
 } from "@workspace/shared/semester/confirm-email";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Badge } from "@workspace/ui/components/badge";
@@ -69,7 +69,7 @@ export function ConfirmEmailForm({ semester }: Readonly<{ semester: Doc<"semeste
 	const values = useSelector(form.store, (state) => state.values);
 	const isDirty = useSelector(form.store, (state) => state.isDirty);
 	const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
-	const preview = confirmEmailFor(
+	const preview = createConfirmEmail(
 		{ confirmEmailSubject: values.subject, confirmEmailText: values.text },
 		PREVIEW_COMPANY,
 	);

@@ -2,10 +2,10 @@ import { CONTACT_FIELDS } from "@workspace/shared/organization/contact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertInternal,
 	insertUser,
-	refusalMessageFrom,
 	runLive,
 	setup,
 	type TestBackend,
@@ -152,10 +152,10 @@ describe("contactPrompt.skip", () => {
 	it("refuses outsiders", async () => {
 		const memberId = await addMember();
 		const student = await insertUser(t, "student@uio.no");
-		expect(await refusalMessageFrom(asUser(t, student).mutation(skip, {}))).toContain(
+		expect(await getRefusalMessage(asUser(t, student).mutation(skip, {}))).toContain(
 			"Unauthorized",
 		);
-		expect(await refusalMessageFrom(t.mutation(skip, {}))).toContain("Unauthorized");
+		expect(await getRefusalMessage(t.mutation(skip, {}))).toContain("Unauthorized");
 		expect(await skippedAt(memberId)).toBeUndefined();
 	});
 });

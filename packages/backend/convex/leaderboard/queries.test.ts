@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertEvent,
 	insertInternal,
 	insertOrganizer,
 	insertRegistration,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
@@ -134,7 +134,7 @@ describe("internals leaderboard", () => {
 		const outsider = await insertUser(t, "outsider@example.com");
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				asUser(t, outsider).query(api.leaderboard.queries.internals, { now }),
 			),
 		).toBeTruthy();

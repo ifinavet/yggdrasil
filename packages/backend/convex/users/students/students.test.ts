@@ -1,19 +1,19 @@
 import {
-	degreesFor,
 	fittingDegree,
 	fittingYear,
+	listDegrees,
+	listYears,
 	nextStudy,
 	studentProfileIssue,
-	yearsFor,
 } from "@workspace/shared/constants";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	HOUR_IN_MS,
 	insertStudent,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 	type TestBackend,
 } from "../../../test/fixtures";
@@ -74,9 +74,9 @@ describe("studentProfileIssue", () => {
 	});
 
 	it("offers every degree for unknown programs and the years of each degree", () => {
-		expect(degreesFor("Ukjent")).toHaveLength(4);
-		expect(yearsFor("Master")).toEqual([4, 5]);
-		expect(yearsFor("Årsstudium")).toEqual([1]);
+		expect(listDegrees("Ukjent")).toHaveLength(4);
+		expect(listYears("Master")).toEqual([4, 5]);
+		expect(listYears("Årsstudium")).toEqual([1]);
 	});
 
 	it("suggests a master after a bachelor and the last year of other degrees", () => {
@@ -128,7 +128,7 @@ describe("profile updates", () => {
 		await insertStudent(t, user._id);
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				asUser(t, user).mutation(api.users.students.mutations.updateCurrent, {
 					studyProgram: HEALTH,
 					degree: "Bachelor",

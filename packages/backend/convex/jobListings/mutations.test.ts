@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
 	asUser,
 	DAY_IN_MS,
+	getRefusalMessage,
 	grantRole,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
@@ -84,7 +84,7 @@ describe("jobListings.mutations", () => {
 		const publishedAt = (await t.run((ctx) => ctx.db.get(listingId)))?.publishedAt ?? 0;
 		expect(publishedAt).toBeGreaterThanOrEqual(before);
 
-		const refusal = await refusalMessageFrom(
+		const refusal = await getRefusalMessage(
 			client.mutation(api.jobListings.mutations.create, {
 				...listingArgs,
 				company: companyId,
@@ -111,7 +111,7 @@ describe("jobListings.mutations", () => {
 		});
 		expect((await t.run((ctx) => ctx.db.get(listingId)))?.deadline).toBe(latest);
 
-		const refusal = await refusalMessageFrom(
+		const refusal = await getRefusalMessage(
 			client.mutation(api.jobListings.mutations.update, {
 				...listingArgs,
 				id: listingId,
@@ -169,7 +169,7 @@ describe("jobListings.mutations", () => {
 		);
 		const creationTime = (await t.run((ctx) => ctx.db.get(listingId)))?._creationTime ?? 0;
 
-		const refusal = await refusalMessageFrom(
+		const refusal = await getRefusalMessage(
 			client.mutation(api.jobListings.mutations.update, {
 				...listingArgs,
 				id: listingId,
@@ -209,7 +209,7 @@ describe("jobListings.mutations", () => {
 			deadline: jobListingLatestDeadline(Date.now()) + 30 * DAY_IN_MS,
 		});
 
-		const refusal = await refusalMessageFrom(
+		const refusal = await getRefusalMessage(
 			client.mutation(api.jobListings.mutations.setPublished, {
 				id: listingId,
 				published: true,

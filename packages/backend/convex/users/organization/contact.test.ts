@@ -2,12 +2,12 @@ import { CONTACT_FIELDS, type ContactField } from "@workspace/shared/organizatio
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	HOUR_IN_MS,
 	insertInternal,
 	insertPosition,
 	insertUser,
-	refusalMessageFrom,
 	runLive,
 	setup,
 	type TestBackend,
@@ -94,13 +94,13 @@ describe("contact.save", () => {
 	it.each(["internal", "editor"] as const)("stops %s from editing others", async (role) => {
 		const caller = await colleague(role);
 		for (const field of CONTACT_FIELDS) {
-			expect(await refusalMessageFrom(save(caller, field, ""))).toContain("Unauthorized");
+			expect(await getRefusalMessage(save(caller, field, ""))).toContain("Unauthorized");
 		}
 	});
 
 	it("stops outsiders", async () => {
 		const student = await insertUser(t, "student@uio.no");
-		expect(await refusalMessageFrom(save(student, "phone", "41234567"))).toContain("Unauthorized");
+		expect(await getRefusalMessage(save(student, "phone", "41234567"))).toContain("Unauthorized");
 		await expect(
 			t.mutation(contact.save, { memberId, field: "phone", value: "41234567" }),
 		).rejects.toThrow();

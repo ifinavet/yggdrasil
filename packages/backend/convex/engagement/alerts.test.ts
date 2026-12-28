@@ -3,11 +3,11 @@ import { DAY_MS, HOUR_MS, MINUTE_MS } from "@workspace/shared/time";
 import { describe, expect, it, vi } from "vitest";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertEvent,
 	insertOrganizer,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 	type TestBackend,
 } from "../../test/fixtures";
@@ -53,7 +53,7 @@ function unregisteredAt(at: number) {
 	return { change: "unregistered" as const, fromStatus: "registered" as const, at };
 }
 
-async function alertsFor(t: TestBackend, eventId: Id<"events">) {
+async function listAlerts(t: TestBackend, eventId: Id<"events">) {
 	return t.run((ctx) =>
 		ctx.db
 			.query("engagementAlerts")
@@ -166,7 +166,7 @@ describe("detectAlerts", () => {
 		const triggered = await t.mutation(internal.engagement.alerts.detectAlerts, {});
 		expect(triggered).toBe(1);
 
-		const alerts = await alertsFor(t, eventId);
+		const alerts = await listAlerts(t, eventId);
 		expect(alerts).toHaveLength(1);
 		expect(alerts[0]?.rule).toBe("noRegistrations");
 		expect(alerts[0]?.dismissedAt).toBeUndefined();
@@ -262,7 +262,7 @@ describe("detectAlerts", () => {
 
 		const triggered = await t.mutation(internal.engagement.alerts.detectAlerts, {});
 		expect(triggered).toBe(0);
-		expect(await alertsFor(t, eventId)).toHaveLength(0);
+		expect(await listAlerts(t, eventId)).toHaveLength(0);
 
 		vi.useRealTimers();
 	});
@@ -296,7 +296,7 @@ describe("detectAlerts", () => {
 		const triggered = await t.mutation(internal.engagement.alerts.detectAlerts, {});
 
 		expect(triggered).toBe(1);
-		expect(await alertsFor(t, eventId)).toHaveLength(2);
+		expect(await listAlerts(t, eventId)).toHaveLength(2);
 
 		vi.useRealTimers();
 	});
@@ -318,7 +318,7 @@ describe("dismissAlert", () => {
 		const stranger = await insertUser(t, "utenrolle@example.com");
 
 		await expect(
-			refusalMessageFrom(
+			getRefusalMessage(
 				asUser(t, stranger).mutation(api.engagement.alerts.dismissAlert, { alertId }),
 			),
 		).resolves.toContain("Unauthorized");

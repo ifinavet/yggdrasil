@@ -6,6 +6,7 @@ import {
 	DAY_IN_MS,
 	type EventOverrides,
 	endUndoWindow,
+	getRefusalMessage,
 	getRegistrationStatus,
 	HOUR_IN_MS,
 	insertEvent,
@@ -14,11 +15,10 @@ import {
 	insertStudent,
 	insertUser,
 	listScheduledRecipients,
-	refusalMessageFrom,
 	registrationsForEvent,
 	setup,
+	sumPoints,
 	type TestUser,
-	totalPointsFor,
 } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
@@ -63,7 +63,7 @@ type World = Awaited<ReturnType<typeof fullEvent>>;
 const leave = ({ t, leavingId }: World, as: TestUser) =>
 	asUser(t, as).mutation(unregister, { id: leavingId });
 
-function logFor({ t, eventId }: World) {
+function listRegistrationLog({ t, eventId }: World) {
 	return t.run((ctx) =>
 		ctx.db
 			.query("registrationLog")
@@ -72,7 +72,7 @@ function logFor({ t, eventId }: World) {
 	);
 }
 
-function statsFor({ t, eventId }: World) {
+function getEventStats({ t, eventId }: World) {
 	return t.run((ctx) =>
 		ctx.db
 			.query("eventStats")
@@ -152,7 +152,7 @@ describe("undoing an unregistration", () => {
 		await t.mutation(internal.deletions.mutations.runConsequences, { deletionId });
 
 		expect(await getRegistrationStatus(t, waitingId)).toBe("waitlist");
-		expect(await totalPointsFor(t, studentId)).toBe(0);
+		expect(await sumPoints(t, studentId)).toBe(0);
 	});
 
 	it("puts someone who registers in the window on the waitlist, and offers them the seat after it", async () => {
@@ -202,7 +202,7 @@ describe("undoing an unregistration", () => {
 		const { deletionId } = await leave(world, leaving);
 
 		expect(await asUser(t, leaving).mutation(register, { eventId })).toBe("registered");
-		expect(await refusalMessageFrom(asUser(t, leaving).mutation(undo, { deletionId }))).toBe(
+		expect(await getRefusalMessage(asUser(t, leaving).mutation(undo, { deletionId }))).toBe(
 			"Påmeldingen kan ikke gjenopprettes, for det finnes allerede en ny.",
 		);
 		await endUndoWindow(t);
@@ -250,7 +250,7 @@ describe("undoing an unregistration", () => {
 		const { t, leaving, leavingId, waiting, organizer } = world;
 		const { deletionId } = await leave(world, organizer);
 
-		expect(await refusalMessageFrom(asUser(t, waiting).mutation(undo, { deletionId }))).toContain(
+		expect(await getRefusalMessage(asUser(t, waiting).mutation(undo, { deletionId }))).toContain(
 			"Unauthorized",
 		);
 		expect(await getRegistrationStatus(t, leavingId)).toBeNull();
@@ -264,7 +264,7 @@ describe("undoing an unregistration", () => {
 		const { deletionId } = await leave(world, leaving);
 		await t.run((ctx) => ctx.db.delete(eventId));
 
-		expect(await refusalMessageFrom(asUser(t, leaving).mutation(undo, { deletionId }))).toBe(
+		expect(await getRefusalMessage(asUser(t, leaving).mutation(undo, { deletionId }))).toBe(
 			"Arrangementet finnes ikke lenger.",
 		);
 	});
@@ -276,7 +276,7 @@ describe("undoing an unregistration", () => {
 		const { deletionId } = await leave(world, leaving);
 		await endUndoWindow(t);
 
-		expect(await refusalMessageFrom(t.mutation(restore, { deletionId }))).toBe(
+		expect(await getRefusalMessage(t.mutation(restore, { deletionId }))).toBe(
 			"Arrangementet er fullt, så påmeldingen kan ikke gjenopprettes.",
 		);
 		await t.run((ctx) => ctx.db.delete(waitingId));
@@ -305,7 +305,7 @@ describe("seats that change hands in the window", () => {
 		await asUser(t, leaving).mutation(unregister, { id: again?._id as Id<"registrations"> });
 
 		expect(
-			await refusalMessageFrom(asUser(t, leaving).mutation(undo, { deletionId: first.deletionId })),
+			await getRefusalMessage(asUser(t, leaving).mutation(undo, { deletionId: first.deletionId })),
 		).toBe("Arrangementet er fullt, så påmeldingen kan ikke gjenopprettes.");
 		expect((await registrationsForEvent(t, eventId)).map(({ status }) => status)).toEqual([
 			"pending",
@@ -379,7 +379,7 @@ describe("seats that change hands in the window", () => {
 
 		expect(await getRegistrationStatus(t, waitingId)).toBe("waitlist");
 		expect(await listScheduledRecipients(t, "sendAvailableSeatEmail")).toEqual([]);
-		expect(await totalPointsFor(t, studentId)).toBe(1);
+		expect(await sumPoints(t, studentId)).toBe(1);
 	});
 });
 
@@ -443,7 +443,7 @@ describe("when the waitlist is cleared on the day of the event", () => {
 
 			await clearWaitlists(world);
 
-			expect(await refusalMessageFrom(asUser(t, leaving).mutation(undo, { deletionId }))).toBe(
+			expect(await getRefusalMessage(asUser(t, leaving).mutation(undo, { deletionId }))).toBe(
 				"Ventelisten er tømt i mellomtiden, så påmeldingen kan ikke gjenopprettes.",
 			);
 			expect(await asUser(t, waiting).mutation(register, { eventId })).toBe("registered");
@@ -460,14 +460,14 @@ describe("the point for leaving less than 24 hours before the start", () => {
 		const { t, leaving, studentId } = world;
 
 		const first = await leave(world, leaving);
-		expect(await totalPointsFor(t, studentId)).toBe(0);
+		expect(await sumPoints(t, studentId)).toBe(0);
 		await asUser(t, leaving).mutation(undo, { deletionId: first.deletionId });
 		await endUndoWindow(t);
-		expect(await totalPointsFor(t, studentId)).toBe(0);
+		expect(await sumPoints(t, studentId)).toBe(0);
 
 		await leave(world, leaving);
 		await endUndoWindow(t);
-		expect(await totalPointsFor(t, studentId)).toBe(1);
+		expect(await sumPoints(t, studentId)).toBe(1);
 	});
 
 	it("is not given to someone who takes the seat back by registering again", async () => {
@@ -478,7 +478,7 @@ describe("the point for leaving less than 24 hours before the start", () => {
 		await endUndoWindow(t);
 
 		expect(await countRegistrationsForEvent(t, eventId)).toBe(1);
-		expect(await totalPointsFor(t, studentId)).toBe(0);
+		expect(await sumPoints(t, studentId)).toBe(0);
 	});
 
 	it("is given to someone who only comes back to the waitlist", async () => {
@@ -489,26 +489,26 @@ describe("the point for leaving less than 24 hours before the start", () => {
 		expect(await asUser(t, leaving).mutation(register, { eventId })).toBe("waitlist");
 		await endUndoWindow(t);
 
-		expect(await totalPointsFor(t, studentId)).toBe(1);
+		expect(await sumPoints(t, studentId)).toBe(1);
 	});
 
 	it("is not given for turning down an offered seat", async () => {
 		const world = await fullEvent({ status: "pending", eventStart: Date.now() + HOUR_IN_MS });
 		await leave(world, world.leaving);
 		await endUndoWindow(world.t);
-		expect(await totalPointsFor(world.t, world.studentId)).toBe(0);
+		expect(await sumPoints(world.t, world.studentId)).toBe(0);
 	});
 
 	it("goes by when the student left, not by when the job runs", async () => {
 		const world = await fullEvent({ eventStart: Date.now() + DAY_IN_MS + UNDO_WINDOW_MS / 2 });
 		await leave(world, world.leaving);
 		await endUndoWindow(world.t);
-		expect(await totalPointsFor(world.t, world.studentId)).toBe(0);
+		expect(await sumPoints(world.t, world.studentId)).toBe(0);
 
 		const late = await fullEvent({ eventStart: Date.now() + START_SOON });
 		await leave(late, late.leaving);
 		await endUndoWindow(late.t);
-		expect(await totalPointsFor(late.t, late.studentId)).toBe(1);
+		expect(await sumPoints(late.t, late.studentId)).toBe(1);
 	});
 });
 
@@ -518,14 +518,14 @@ describe("the registration log", () => {
 		const { t, leaving } = world;
 
 		const { deletionId } = await leave(world, leaving);
-		expect(await logFor(world)).toMatchObject([
+		expect(await listRegistrationLog(world)).toMatchObject([
 			{ userId: leaving._id, change: "unregistered", fromStatus: "registered" },
 		]);
-		expect(await statsFor(world)).toMatchObject({ registered: 0, lateUnregistrations: 1 });
+		expect(await getEventStats(world)).toMatchObject({ registered: 0, lateUnregistrations: 1 });
 
 		await asUser(t, leaving).mutation(undo, { deletionId });
-		expect(await logFor(world)).toEqual([]);
-		expect(await statsFor(world)).toMatchObject({ registered: 1, lateUnregistrations: 0 });
+		expect(await listRegistrationLog(world)).toEqual([]);
+		expect(await getEventStats(world)).toMatchObject({ registered: 1, lateUnregistrations: 0 });
 	});
 
 	it("keeps earlier unregistrations", async () => {
@@ -541,7 +541,7 @@ describe("the registration log", () => {
 
 		await asUser(t, leaving).mutation(undo, { deletionId });
 
-		expect((await logFor(world)).map(({ change }) => change)).toEqual([
+		expect((await listRegistrationLog(world)).map(({ change }) => change)).toEqual([
 			"unregistered",
 			"registered",
 		]);

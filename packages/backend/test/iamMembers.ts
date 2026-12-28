@@ -10,7 +10,7 @@ export async function insertInternalMember(t: TestBackend, email: string) {
 	return { user, internalId, groupId };
 }
 
-export function memberAccountFor(t: TestBackend, userId: Id<"users">) {
+export function findMemberAccount(t: TestBackend, userId: Id<"users">) {
 	return t.run((ctx) =>
 		ctx.db
 			.query("memberAccounts")

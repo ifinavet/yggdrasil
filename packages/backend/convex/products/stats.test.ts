@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
 	setupAdminAndEditor as fixture,
+	getRefusalMessage,
 	insertEvent,
-	refusalMessageFrom,
 } from "../../test/fixtures";
 import { eventProduct } from "../../test/products";
 import { api } from "../_generated/api";
@@ -24,7 +24,7 @@ const jobListingProduct = {
 describe("products stats sales", () => {
 	it("refuses callers below admin", async () => {
 		const { editor } = await fixture();
-		await expect(refusalMessageFrom(editor.query(api.products.stats.sales, {}))).resolves.toContain(
+		await expect(getRefusalMessage(editor.query(api.products.stats.sales, {}))).resolves.toContain(
 			"Unauthorized",
 		);
 	});

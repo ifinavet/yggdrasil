@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertApplication,
 	insertEvent,
@@ -8,7 +9,6 @@ import {
 	insertOrganizer,
 	insertSemester,
 	insertUser,
-	refusalMessageFrom,
 	seededProductId,
 	setup,
 } from "../../../test/fixtures";
@@ -117,7 +117,7 @@ describe("getPlan", () => {
 
 	it("requires login", async () => {
 		const { t, semesterId } = await withPeople();
-		expect(await refusalMessageFrom(t.query(queries.getPlan, { semesterId }))).toContain(
+		expect(await getRefusalMessage(t.query(queries.getPlan, { semesterId }))).toContain(
 			"innlogget",
 		);
 	});
@@ -129,10 +129,10 @@ describe("editor queries", () => {
 		const applicationId = await insertApplication(t, semesterId);
 
 		expect(
-			await refusalMessageFrom(asUser(t, member).query(queries.listForSemester, { semesterId })),
+			await getRefusalMessage(asUser(t, member).query(queries.listForSemester, { semesterId })),
 		).toContain("Unauthorized");
 		expect(
-			await refusalMessageFrom(asUser(t, member).query(queries.get, { applicationId })),
+			await getRefusalMessage(asUser(t, member).query(queries.get, { applicationId })),
 		).toContain("Unauthorized");
 	});
 

@@ -913,10 +913,10 @@ describe("insight booked revenue", () => {
 			}
 		});
 		const { rows } = await admin.query(api.engagement.insight.revenue, { now: NOW });
-		const typesOf = (kind: string) =>
+		const collectListingTypes = (kind: string) =>
 			rows.filter((row) => row.kind === kind).map((row) => row.listingType);
-		expect(typesOf("listing").sort()).toEqual(["Fulltid", "Internship"]);
-		expect(typesOf("event")).toEqual([null]);
+		expect(collectListingTypes("listing").sort()).toEqual(["Fulltid", "Internship"]);
+		expect(collectListingTypes("event")).toEqual([null]);
 	});
 
 	async function plannedSpring() {
@@ -1241,7 +1241,7 @@ describe("insight query round trips", () => {
 	};
 	type Handler = (ctx: unknown, args: { now: number }) => Promise<unknown>;
 
-	async function roundTripsWith(companyCount: number) {
+	async function measureRoundTrips(companyCount: number) {
 		const { t, companyId, admin } = await world();
 		const productId = await getProductId(t, "regularEvent");
 		const product = { productId, name: "Bedpres", unitPriceOre: 3_000_000 };
@@ -1284,8 +1284,8 @@ describe("insight query round trips", () => {
 	}
 
 	it("keeps the number of sequential database round trips independent of how many companies there are", async () => {
-		const few = await roundTripsWith(6);
-		const many = await roundTripsWith(24);
+		const few = await measureRoundTrips(6);
+		const many = await measureRoundTrips(24);
 		expect(many).toEqual(few);
 		for (const count of Object.values(many)) expect(count).toBeLessThanOrEqual(8);
 	});

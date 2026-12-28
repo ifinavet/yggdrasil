@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
 	asUser,
 	setupAdminAndEditor as fixture,
+	getRefusalMessage,
 	insertEvent,
 	insertFoodItem,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
@@ -17,7 +17,7 @@ describe("eventsForFoodTagging", () => {
 	it("refuses callers below admin", async () => {
 		const { editor } = await fixture();
 		await expect(
-			refusalMessageFrom(
+			getRefusalMessage(
 				editor.query(api.events.food.eventsForFoodTagging, { semester: "vår", year: 2027 }),
 			),
 		).resolves.toContain("Unauthorized");
@@ -69,7 +69,7 @@ describe("bulkAssignFoodItem", () => {
 		const eventId = await insertEvent(t, companyId);
 		const foodItem = await insertFoodItem(t);
 		await expect(
-			refusalMessageFrom(
+			getRefusalMessage(
 				editor.mutation(api.events.food.bulkAssignFoodItem, {
 					eventIds: [eventId],
 					foodItem,
@@ -83,12 +83,12 @@ describe("bulkAssignFoodItem", () => {
 		const eventId = await insertEvent(t, companyId);
 		const foodItem = await insertFoodItem(t);
 		await expect(
-			refusalMessageFrom(
+			getRefusalMessage(
 				admin.mutation(api.events.food.bulkAssignFoodItem, { eventIds: [], foodItem }),
 			),
 		).resolves.toContain("Velg mellom 1 og 200");
 		await expect(
-			refusalMessageFrom(
+			getRefusalMessage(
 				admin.mutation(api.events.food.bulkAssignFoodItem, {
 					eventIds: Array.from({ length: 201 }, () => eventId),
 					foodItem,
@@ -103,7 +103,7 @@ describe("bulkAssignFoodItem", () => {
 		const foodItem = await insertFoodItem(t);
 		await t.run((ctx) => ctx.db.delete(eventId));
 		await expect(
-			refusalMessageFrom(
+			getRefusalMessage(
 				admin.mutation(api.events.food.bulkAssignFoodItem, { eventIds: [eventId], foodItem }),
 			),
 		).resolves.toContain("ble ikke funnet");
@@ -115,7 +115,7 @@ describe("bulkAssignFoodItem", () => {
 		const foodItem = await insertFoodItem(t);
 		await t.run((ctx) => ctx.db.delete(foodItem));
 		await expect(
-			refusalMessageFrom(
+			getRefusalMessage(
 				admin.mutation(api.events.food.bulkAssignFoodItem, { eventIds: [eventId], foodItem }),
 			),
 		).resolves.toContain("Fant ikke matvalget");
@@ -161,7 +161,7 @@ describe("createFoodItem", () => {
 		const created = await editor.mutation(api.events.food.createFoodItem, { name: "Middag" });
 		expect(await t.run((ctx) => ctx.db.get(created))).toMatchObject({ name: "Middag" });
 		await expect(
-			refusalMessageFrom(student.mutation(api.events.food.createFoodItem, { name: "Lunsj" })),
+			getRefusalMessage(student.mutation(api.events.food.createFoodItem, { name: "Lunsj" })),
 		).resolves.toBeTruthy();
 	});
 
@@ -188,10 +188,10 @@ describe("createFoodItem", () => {
 	it("refuses an empty name and one that is too long", async () => {
 		const { admin } = await fixture();
 		await expect(
-			refusalMessageFrom(admin.mutation(api.events.food.createFoodItem, { name: " 🍕 " })),
+			getRefusalMessage(admin.mutation(api.events.food.createFoodItem, { name: " 🍕 " })),
 		).resolves.toContain("må ha et navn");
 		await expect(
-			refusalMessageFrom(admin.mutation(api.events.food.createFoodItem, { name: "a".repeat(41) })),
+			getRefusalMessage(admin.mutation(api.events.food.createFoodItem, { name: "a".repeat(41) })),
 		).resolves.toContain("maks 40 tegn");
 	});
 });
@@ -209,6 +209,6 @@ describe("listFoodItems", () => {
 	it("refuses students", async () => {
 		const { t } = await setup();
 		const student = asUser(t, await insertUser(t, "student@example.test"));
-		expect(await refusalMessageFrom(student.query(api.events.food.listFoodItems, {}))).toBeTruthy();
+		expect(await getRefusalMessage(student.query(api.events.food.listFoodItems, {}))).toBeTruthy();
 	});
 });

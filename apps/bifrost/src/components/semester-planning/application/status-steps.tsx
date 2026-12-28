@@ -3,7 +3,7 @@ import { cn } from "@workspace/ui/lib/utils";
 import { Check } from "lucide-react";
 import { formatMoment } from "../format";
 import { isActiveStatus, STATUS_RING_CLASSES } from "../status";
-import { type ApplicationDetails, lastChangeTo, latestOffer } from "./model";
+import { type ApplicationDetails, findLastStatusChange, latestOffer } from "./model";
 
 const STEPS = ["Søkt", "Tilbud opprettet", "Bekreftet"] as const;
 const STEP_INDEX: Record<ApplicationStatus, number> = {
@@ -31,10 +31,10 @@ export function StatusSteps({ details }: Readonly<{ details: ApplicationDetails 
 	const { status } = application;
 	const closed = !isActiveStatus(status);
 	const offer = latestOffer(offers);
-	const confirmedChange = lastChangeTo(activity, "confirmed");
+	const confirmedChange = findLastStatusChange(activity, "confirmed");
 
 	const current = closed
-		? STEP_INDEX[lastChangeTo(activity, status)?.fromStatus ?? "applied"]
+		? STEP_INDEX[findLastStatusChange(activity, status)?.fromStatus ?? "applied"]
 		: STEP_INDEX[status];
 	const stamps = [
 		formatMoment(application._creationTime, "day"),

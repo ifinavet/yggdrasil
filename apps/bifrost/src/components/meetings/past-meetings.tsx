@@ -85,12 +85,12 @@ function Semester({
 	);
 }
 
-const searchIn = (params: Pick<URLSearchParams, "get">) => params.get("search") ?? "";
+const readSearch = (params: Pick<URLSearchParams, "get">) => params.get("search") ?? "";
 
 function MeetingHistory({ meetings }: Readonly<{ meetings: readonly MeetingEntry[] }>) {
 	const params = useSearchParams();
 	const pathname = usePathname();
-	const urlSearch = searchIn(params);
+	const urlSearch = readSearch(params);
 	const [search, setSearch] = useState(urlSearch);
 	const years = [...new Set(meetings.map(({ date }) => meetingYear(date)))];
 	const year = years.find((option) => option === params.get("year")) ?? years[0] ?? "";
@@ -106,7 +106,7 @@ function MeetingHistory({ meetings }: Readonly<{ meetings: readonly MeetingEntry
 	);
 
 	useEffect(() => {
-		const settled = urlSearch === searchIn(new URLSearchParams(window.location.search));
+		const settled = urlSearch === readSearch(new URLSearchParams(window.location.search));
 		if (settled) setSearch(urlSearch);
 	}, [urlSearch]);
 

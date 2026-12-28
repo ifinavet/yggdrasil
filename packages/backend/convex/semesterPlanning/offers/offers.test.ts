@@ -2,16 +2,16 @@ import { MIDGARD_URL } from "@workspace/shared/constants";
 import { MAX_OFFER_COMMENT_LENGTH } from "@workspace/shared/semester/limits";
 import { describe, expect, it } from "vitest";
 import {
-	activityFor,
 	applicationById,
 	asUser,
 	getProductId,
+	getRefusalMessage,
 	grantRole,
 	insertApplication,
 	insertInternal,
 	insertSemester,
 	insertUser,
-	refusalMessageFrom,
+	listActivity,
 	setup,
 	type TestBackend,
 } from "../../../test/fixtures";
@@ -75,7 +75,7 @@ describe("send", () => {
 		});
 
 		expect(
-			await refusalMessageFrom(editor.mutation(offers.mutations.sendOffer, { applicationId })),
+			await getRefusalMessage(editor.mutation(offers.mutations.sendOffer, { applicationId })),
 		).toBe("Velg hva slags arrangement dere ønsker.");
 		expect(await listOffers(t, applicationId)).toEqual([]);
 	});
@@ -103,7 +103,7 @@ describe("send", () => {
 		expect(before.filter((job) => job.name.includes("offers"))).toEqual([]);
 		const application = await applicationById(t, applicationId);
 		expect(application.status).toBe("offer_sent");
-		expect((await activityFor(t, applicationId)).at(-1)).toMatchObject({
+		expect((await listActivity(t, applicationId)).at(-1)).toMatchObject({
 			type: "status_changed",
 			toStatus: "offer_sent",
 			offerId: offer?._id,
@@ -125,12 +125,12 @@ describe("send", () => {
 		const { t, applicationId, editor } = await offerSetup();
 
 		const first = await editor.mutation(offers.mutations.sendOffer, { applicationId });
-		const historyAfterFirst = (await activityFor(t, applicationId)).length;
+		const historyAfterFirst = (await listActivity(t, applicationId)).length;
 		const second = await editor.mutation(offers.mutations.sendOffer, { applicationId });
 
 		expect(second).toEqual(first);
 		expect(await listOffers(t, applicationId)).toHaveLength(1);
-		expect(await activityFor(t, applicationId)).toHaveLength(historyAfterFirst);
+		expect(await listActivity(t, applicationId)).toHaveLength(historyAfterFirst);
 		expect(await t.query(offers.queries.getByToken, { token: first.linkToken })).toMatchObject({
 			state: "pending",
 		});
@@ -156,7 +156,7 @@ describe("send", () => {
 		});
 
 		expect(
-			await refusalMessageFrom(editor.mutation(offers.mutations.sendOffer, { applicationId })),
+			await getRefusalMessage(editor.mutation(offers.mutations.sendOffer, { applicationId })),
 		).toBe(expected);
 		expect(await listOffers(t, applicationId)).toHaveLength(0);
 	});
@@ -167,7 +167,7 @@ describe("send", () => {
 		await grantRole(t, member._id, "internal");
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				asUser(t, member).mutation(offers.mutations.sendOffer, { applicationId }),
 			),
 		).toContain("Unauthorized");
@@ -203,7 +203,7 @@ describe("getByToken", () => {
 			openDates: ["2027-02-16"],
 		});
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				t.mutation(offers.mutations.requestNewDate, { token, dates: ["2027-02-11"] }),
 			),
 		).toBe("Velg blant datoene i semesteret.");
@@ -256,7 +256,7 @@ describe("accept", () => {
 			status: "accepted",
 			acceptedTermsUrl: `${MIDGARD_URL}/vilkar-v27`,
 		});
-		expect((await activityFor(t, applicationId)).at(-1)).toMatchObject({
+		expect((await listActivity(t, applicationId)).at(-1)).toMatchObject({
 			type: "status_changed",
 			actor: "company",
 			toStatus: "confirmed",
@@ -268,10 +268,10 @@ describe("accept", () => {
 		const token = await sendAndGetToken(editor, applicationId);
 
 		await t.mutation(offers.mutations.accept, { token, acceptTerms: true });
-		const historyAfterFirst = (await activityFor(t, applicationId)).length;
+		const historyAfterFirst = (await listActivity(t, applicationId)).length;
 		await t.mutation(offers.mutations.accept, { token, acceptTerms: true });
 
-		expect(await activityFor(t, applicationId)).toHaveLength(historyAfterFirst);
+		expect(await listActivity(t, applicationId)).toHaveLength(historyAfterFirst);
 	});
 
 	it("requires the terms to be accepted", async () => {
@@ -279,7 +279,7 @@ describe("accept", () => {
 		const token = await sendAndGetToken(editor, applicationId);
 
 		expect(
-			await refusalMessageFrom(t.mutation(offers.mutations.accept, { token, acceptTerms: false })),
+			await getRefusalMessage(t.mutation(offers.mutations.accept, { token, acceptTerms: false })),
 		).toBe("Du må godta standardvilkårene for å godta datoen.");
 	});
 
@@ -293,19 +293,19 @@ describe("accept", () => {
 		const newToken = await sendAndGetToken(editor, applicationId);
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				t.mutation(offers.mutations.accept, { token: "y".repeat(43), acceptTerms: true }),
 			),
 		).toBe("Fant ikke tilbudet.");
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				t.mutation(offers.mutations.accept, { token: oldToken, acceptTerms: true }),
 			),
 		).toBe("Tilbudet gjelder ikke lenger.");
 
 		await t.run((ctx) => ctx.db.patch(applicationId, { status: "withdrawn" }));
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				t.mutation(offers.mutations.accept, { token: newToken, acceptTerms: true }),
 			),
 		).toBe("Tilbudet gjelder ikke lenger.");
@@ -332,7 +332,7 @@ describe("requestNewDate", () => {
 			status: "new_date_requested",
 			requestedDates: ["2027-02-16", "2027-02-11"],
 		});
-		expect((await activityFor(t, applicationId)).at(-1)?.comment).toBe("Maks 30 går også fint.");
+		expect((await listActivity(t, applicationId)).at(-1)?.comment).toBe("Maks 30 går også fint.");
 	});
 
 	it.each([
@@ -344,7 +344,7 @@ describe("requestNewDate", () => {
 		const token = await sendAndGetToken(editor, applicationId);
 
 		expect(
-			await refusalMessageFrom(t.mutation(offers.mutations.requestNewDate, { token, dates })),
+			await getRefusalMessage(t.mutation(offers.mutations.requestNewDate, { token, dates })),
 		).toBe(expected);
 	});
 
@@ -354,7 +354,7 @@ describe("requestNewDate", () => {
 		await t.mutation(offers.mutations.accept, { token, acceptTerms: true });
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				t.mutation(offers.mutations.requestNewDate, { token, dates: ["2027-02-16"] }),
 			),
 		).toBe("Dere har allerede godtatt tilbudet.");
@@ -377,7 +377,7 @@ describe("confirmManually", () => {
 			assignedDate: "2027-02-09",
 		});
 		expect((await listOffers(t, applicationId))[0]?.status).toBe("accepted");
-		expect(await refusalMessageFrom(t.mutation(offers.mutations.decline, { token }))).toBe(
+		expect(await getRefusalMessage(t.mutation(offers.mutations.decline, { token }))).toBe(
 			"Dere har allerede godtatt tilbudet. Ta kontakt med bedriftskontakten for å avlyse.",
 		);
 	});
@@ -401,7 +401,7 @@ describe("confirmManually", () => {
 		await grantRole(t, member._id, "internal");
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				asUser(t, member).mutation(offers.mutations.confirmManually, {
 					applicationId,
 					comment: "Ja",
@@ -424,7 +424,7 @@ describe("confirmManually", () => {
 		const [offer] = await listOffers(t, applicationId);
 		expect(offer?.status).toBe("accepted");
 		expect(offer?.acceptedTermsUrl).toBeUndefined();
-		expect((await activityFor(t, applicationId)).at(-1)).toMatchObject({
+		expect((await listActivity(t, applicationId)).at(-1)).toMatchObject({
 			actor: "internal",
 			actorUserId: editorUser._id,
 			toStatus: "confirmed",
@@ -436,12 +436,12 @@ describe("confirmManually", () => {
 		const { applicationId, editor } = await offerSetup();
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				editor.mutation(offers.mutations.confirmManually, { applicationId, comment: " " }),
 			),
 		).toBe("Skriv hvordan bedriften bekreftet.");
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				editor.mutation(offers.mutations.confirmManually, { applicationId, comment: "Ja" }),
 			),
 		).toBe("Kan ikke gå fra «Søkt» til «Bekreftet».");
@@ -460,7 +460,7 @@ describe("declineManually", () => {
 
 		expect((await applicationById(t, applicationId)).status).toBe("declined");
 		expect((await listOffers(t, applicationId))[0]?.status).toBe("declined");
-		expect((await activityFor(t, applicationId)).at(-1)).toMatchObject({
+		expect((await listActivity(t, applicationId)).at(-1)).toMatchObject({
 			actor: "internal",
 			actorUserId: editorUser._id,
 			toStatus: "declined",
@@ -501,7 +501,7 @@ describe("declineManually", () => {
 				reason: "cheaper" as any,
 			}),
 		).rejects.toThrow();
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			asUser(t, member).mutation(offers.mutations.declineManually, {
 				applicationId,
 				comment: "På e-post.",
@@ -539,12 +539,12 @@ describe("declineManually", () => {
 		const { applicationId, editor } = await offerSetup();
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				editor.mutation(offers.mutations.declineManually, { applicationId, comment: " " }),
 			),
 		).toBe("Skriv hvordan bedriften takket nei.");
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				editor.mutation(offers.mutations.declineManually, { applicationId, comment: "Nei" }),
 			),
 		).toBe("Kan ikke gå fra «Søkt» til «Avslått av bedriften».");
@@ -557,7 +557,7 @@ describe("declineManually", () => {
 		await grantRole(t, member._id, "internal");
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				asUser(t, member).mutation(offers.mutations.declineManually, {
 					applicationId,
 					comment: "Nei",
@@ -577,7 +577,7 @@ describe("decline", () => {
 
 		expect((await applicationById(t, applicationId)).status).toBe("declined");
 		expect((await listOffers(t, applicationId))[0]?.status).toBe("declined");
-		expect((await activityFor(t, applicationId)).at(-1)).toMatchObject({
+		expect((await listActivity(t, applicationId)).at(-1)).toMatchObject({
 			type: "status_changed",
 			actor: "company",
 			toStatus: "declined",
@@ -619,11 +619,11 @@ describe("decline", () => {
 		await t.mutation(offers.mutations.requestNewDate, { token, dates: ["2027-02-16"] });
 
 		await t.mutation(offers.mutations.decline, { token });
-		const historyAfterFirst = (await activityFor(t, applicationId)).length;
+		const historyAfterFirst = (await listActivity(t, applicationId)).length;
 		await t.mutation(offers.mutations.decline, { token });
 
 		expect((await applicationById(t, applicationId)).status).toBe("declined");
-		expect(await activityFor(t, applicationId)).toHaveLength(historyAfterFirst);
+		expect(await listActivity(t, applicationId)).toHaveLength(historyAfterFirst);
 	});
 
 	it("refuses an offer that is already accepted", async () => {
@@ -631,7 +631,7 @@ describe("decline", () => {
 		const token = await sendAndGetToken(editor, applicationId);
 		await t.mutation(offers.mutations.accept, { token, acceptTerms: true });
 
-		expect(await refusalMessageFrom(t.mutation(offers.mutations.decline, { token }))).toBe(
+		expect(await getRefusalMessage(t.mutation(offers.mutations.decline, { token }))).toBe(
 			"Dere har allerede godtatt tilbudet. Ta kontakt med bedriftskontakten for å avlyse.",
 		);
 		expect((await applicationById(t, applicationId)).status).toBe("confirmed");
@@ -651,13 +651,13 @@ describe("a comment from the company", () => {
 		const { t, applicationId, editor } = await offerSetup();
 		const token = await sendAndGetToken(editor, applicationId);
 
-		expect(await refusalMessageFrom(answers[answer](t, token, `${longest}a`))).toBe(
+		expect(await getRefusalMessage(answers[answer](t, token, `${longest}a`))).toBe(
 			"Kommentaren kan ha høyst 1000 tegn.",
 		);
 		expect((await listOffers(t, applicationId))[0]?.status).toBe("pending");
 
 		await answers[answer](t, token, ` ${longest} `);
-		expect((await activityFor(t, applicationId)).at(-1)?.comment).toBe(longest);
+		expect((await listActivity(t, applicationId)).at(-1)?.comment).toBe(longest);
 	});
 
 	it.each(["requestNewDate", "decline"] as const)(
@@ -667,7 +667,7 @@ describe("a comment from the company", () => {
 			const token = await sendAndGetToken(editor, applicationId);
 
 			await answers[answer](t, token, "  ");
-			expect((await activityFor(t, applicationId)).at(-1)).not.toHaveProperty("comment");
+			expect((await listActivity(t, applicationId)).at(-1)).not.toHaveProperty("comment");
 		},
 	);
 });
@@ -689,18 +689,18 @@ describe("an old link", () => {
 		const newToken = await sendAndGetToken(editor, applicationId);
 		await t.mutation(offers.mutations.accept, { token: newToken, acceptTerms: true });
 
-		expect(
-			await refusalMessageFrom(t.mutation(offers.mutations.decline, { token: oldToken })),
-		).toBe("Tilbudet gjelder ikke lenger.");
+		expect(await getRefusalMessage(t.mutation(offers.mutations.decline, { token: oldToken }))).toBe(
+			"Tilbudet gjelder ikke lenger.",
+		);
 		expect((await applicationById(t, applicationId)).status).toBe("confirmed");
 	});
 
 	it("cannot decline once the editor has moved the application to another date", async () => {
 		const { t, applicationId, oldToken } = await afterNewDateRequest();
 
-		expect(
-			await refusalMessageFrom(t.mutation(offers.mutations.decline, { token: oldToken })),
-		).toBe("Tilbudet gjelder ikke lenger.");
+		expect(await getRefusalMessage(t.mutation(offers.mutations.decline, { token: oldToken }))).toBe(
+			"Tilbudet gjelder ikke lenger.",
+		);
 		expect((await applicationById(t, applicationId)).status).toBe("applied");
 	});
 
@@ -709,12 +709,12 @@ describe("an old link", () => {
 		await sendAndGetToken(editor, applicationId);
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				t.mutation(offers.mutations.accept, { token: oldToken, acceptTerms: true }),
 			),
 		).toBe("Tilbudet gjelder ikke lenger.");
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				t.mutation(offers.mutations.requestNewDate, { token: oldToken, dates: ["2027-02-11"] }),
 			),
 		).toBe("Tilbudet gjelder ikke lenger.");

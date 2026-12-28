@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { insertInternalGroup } from "../../test/admissions-fixtures";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertInternal,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 	type TestBackend,
 	type TestUser,
@@ -16,7 +16,7 @@ import {
 	fakeDirectories,
 	spyOnWelcomeEmails,
 } from "../../test/iamFakes";
-import { insertInternalMember, memberAccountFor } from "../../test/iamMembers";
+import { findMemberAccount, insertInternalMember } from "../../test/iamMembers";
 import { api } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 
@@ -75,7 +75,7 @@ describe("adding a UiO address to an existing internal member", () => {
 
 		await addUioEmail(internalId, " PerHa@UiO.no ");
 
-		expect(await memberAccountFor(t, user._id)).toMatchObject({
+		expect(await findMemberAccount(t, user._id)).toMatchObject({
 			workspaceEmail: "per.hansen@ifinavet.no",
 			uioEmail: "perha@uio.no",
 			stage: "active",
@@ -93,7 +93,7 @@ describe("adding a UiO address to an existing internal member", () => {
 
 		await addUioEmail(internalId, "perha@uio.no");
 
-		expect((await memberAccountFor(t, user._id))?.slackUserId).toBeUndefined();
+		expect((await findMemberAccount(t, user._id))?.slackUserId).toBeUndefined();
 	});
 
 	it("gives their UiO login the same access, and removing the member takes it from both", async () => {
@@ -120,7 +120,7 @@ describe("adding a UiO address to an existing internal member", () => {
 
 		const accounts = await t.run((ctx) => ctx.db.query("memberAccounts").collect());
 		expect(accounts).toHaveLength(1);
-		expect(await memberAccountFor(t, user._id)).toMatchObject({ uioEmail: "perhan@uio.no" });
+		expect(await findMemberAccount(t, user._id)).toMatchObject({ uioEmail: "perhan@uio.no" });
 	});
 
 	it("marks Google as not applicable for members whose address is outside the domain", async () => {
@@ -128,7 +128,7 @@ describe("adding a UiO address to an existing internal member", () => {
 
 		await addUioEmail(internalId, "perha@uio.no");
 
-		expect(await memberAccountFor(t, user._id)).toMatchObject({ google: "not_applicable" });
+		expect(await findMemberAccount(t, user._id)).toMatchObject({ google: "not_applicable" });
 	});
 
 	it("leaves a former account with the same UiO address intact and gives the member their own", async () => {
@@ -137,7 +137,7 @@ describe("adding a UiO address to an existing internal member", () => {
 
 		await addUioEmail(internalId, "perha@uio.no");
 
-		expect(await memberAccountFor(t, user._id)).toMatchObject({
+		expect(await findMemberAccount(t, user._id)).toMatchObject({
 			workspaceEmail: "per.hansen@ifinavet.no",
 			uioEmail: "perha@uio.no",
 			stage: "active",
@@ -160,7 +160,7 @@ describe("adding a UiO address to an existing internal member", () => {
 
 		await addUioEmail(internalId, "perha@uio.no");
 
-		expect(await memberAccountFor(t, user._id)).toMatchObject({
+		expect(await findMemberAccount(t, user._id)).toMatchObject({
 			uioEmail: "perha@uio.no",
 			stage: "active",
 		});
@@ -173,7 +173,7 @@ describe("adding a UiO address to an existing internal member", () => {
 
 		await addUioEmail(internalId, "perha@uio.no");
 
-		expect(await memberAccountFor(t, user._id)).toMatchObject({
+		expect(await findMemberAccount(t, user._id)).toMatchObject({
 			_id: formerId,
 			stage: "active",
 			googleUserId: "G-OLD",
@@ -185,7 +185,7 @@ describe("adding a UiO address to an existing internal member", () => {
 		const { internalId } = await insertInternalMember(t, "per.hansen@ifinavet.no");
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				asUser(t, admin).mutation(api.iam.mutations.addUioEmail, {
 					internalId,
 					uioEmail: "per@gmail.com",
@@ -200,7 +200,7 @@ describe("adding a UiO address to an existing internal member", () => {
 		await addUioEmail(other.internalId, "perha@uio.no");
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				asUser(t, admin).mutation(api.iam.mutations.addUioEmail, {
 					internalId,
 					uioEmail: "perha@uio.no",
@@ -214,7 +214,7 @@ describe("adding a UiO address to an existing internal member", () => {
 		await insertInternalMember(t, "perha@uio.no");
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				asUser(t, admin).mutation(api.iam.mutations.addUioEmail, {
 					internalId,
 					uioEmail: "perha@uio.no",

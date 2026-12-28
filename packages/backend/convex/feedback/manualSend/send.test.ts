@@ -4,12 +4,12 @@ import { defaultFeedbackFields } from "@workspace/shared/feedback";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertEvent,
 	insertOrganizer,
 	insertRegistration,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
@@ -80,7 +80,7 @@ function spySentEmails() {
 		sendEmail.mock.calls.map((call) => (call as unknown as [unknown, SendEmailOptions])[1]);
 }
 
-function feedbackTokenFrom(html: string | undefined) {
+function extractFeedbackToken(html: string | undefined) {
 	const token = html?.match(/\/feedback\?[^#"]*#token=([\w-]+)/)?.[1];
 	if (!token) throw new Error("No feedback link in the email");
 	return token;
@@ -89,7 +89,7 @@ function feedbackTokenFrom(html: string | undefined) {
 async function sendAndReadToken(f: Fixture) {
 	const sentEmails = spySentEmails();
 	await f.client.action(sendForm, f.args);
-	return feedbackTokenFrom(sentEmails()[0]?.html);
+	return extractFeedbackToken(sentEmails()[0]?.html);
 }
 
 async function listInvites(f: Fixture) {
@@ -133,14 +133,14 @@ describe("manual feedback form send", () => {
 			`${HUGIN_URL}/feedback?utm_source=email&amp;utm_medium=email&amp;utm_campaign=feedback_reminder&amp;utm_content=round_0#token=`,
 		);
 		expect(f.campaign.status).toBe("scheduled");
-		expect(await f.t.action(resolveToken, { token: feedbackTokenFrom(email?.html) })).toMatchObject(
-			{
-				status: "open",
-				event: { title: "Bedpres med Testbedrift" },
-				form: { name: "Feedback" },
-				closesAt: f.campaign.closesAt,
-			},
-		);
+		expect(
+			await f.t.action(resolveToken, { token: extractFeedbackToken(email?.html) }),
+		).toMatchObject({
+			status: "open",
+			event: { title: "Bedpres med Testbedrift" },
+			form: { name: "Feedback" },
+			closesAt: f.campaign.closesAt,
+		});
 	});
 
 	it("stores the answers on the event's campaign so they reach its report", async () => {
@@ -203,7 +203,7 @@ describe("manual feedback form send", () => {
 		const token = await sendAndReadToken(f);
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				f.client.mutation(api.feedback.events.updateEventFeedbackSettings, {
 					eventId: f.eventId,
 					enabled: false,
@@ -283,7 +283,7 @@ describe("manual feedback form send", () => {
 			{ to: "student@example.test", subject: "Tilbakemelding: Bedpres med Testbedrift" },
 		]);
 		expect(
-			await f.t.action(resolveToken, { token: feedbackTokenFrom(captured[0]?.url) }),
+			await f.t.action(resolveToken, { token: extractFeedbackToken(captured[0]?.url) }),
 		).toMatchObject({ status: "open" });
 	});
 
@@ -302,7 +302,7 @@ describe("manual feedback form send", () => {
 			{ userId: f.participant._id, name: "Kari Nordmann", email: "student@example.test" },
 		]);
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				asUser(f.t, f.participant).query(listRegistrants, { eventId: f.eventId }),
 			),
 		).toContain("Unauthorized");
@@ -371,7 +371,7 @@ describe("manual feedback form send", () => {
 			const client = name.startsWith("for callers") ? asUser(f.t, f.participant) : f.client;
 			const sentEmails = spySentEmails();
 
-			expect(await refusalMessageFrom(client.action(sendForm, f.args))).toContain(message);
+			expect(await getRefusalMessage(client.action(sendForm, f.args))).toContain(message);
 			expect(sentEmails()).toEqual([]);
 		});
 	});

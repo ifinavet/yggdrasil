@@ -2,11 +2,11 @@ import { UNDO_WINDOW_MS } from "@workspace/shared/constants";
 import { osloDateTimeToEpoch } from "@workspace/shared/time";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-	activityFor,
 	applicationById,
 	asUser,
 	endUndoWindow,
 	getProductId,
+	getRefusalMessage,
 	grantRole,
 	insertApplication,
 	insertEvent,
@@ -15,7 +15,7 @@ import {
 	insertSemester,
 	insertStudent,
 	insertUser,
-	refusalMessageFrom,
+	listActivity,
 	runLive,
 	setup,
 	type TestBackend,
@@ -105,27 +105,27 @@ describe("undoing the deletion of an application", () => {
 		expect(await listed()).toEqual([]);
 		expect(await invoiceStatus(t, invoiceId)).toBeNull();
 		await expect(editor.query(applications.queries.get, { applicationId })).rejects.toThrow();
-		expect(await refusalMessageFrom(member.mutation(undo, { deletionId }))).toContain(
+		expect(await getRefusalMessage(member.mutation(undo, { deletionId }))).toContain(
 			"Unauthorized",
 		);
 
 		await editor.mutation(undo, { deletionId });
 
 		expect(await listed()).toHaveLength(1);
-		expect(await activityFor(t, applicationId)).toHaveLength(1);
+		expect(await listActivity(t, applicationId)).toHaveLength(1);
 		expect(await invoiceStatus(t, invoiceId)).toBe("cancelled");
 	});
 
 	it("refuses when the company has sent it again, or the semester is gone", async () => {
 		const { t, semesterId, editor, deletionId } = await archived();
 		const againId = await insertApplication(t, semesterId, { submissionId: "sendt-en-gang" });
-		expect(await refusalMessageFrom(editor.mutation(undo, { deletionId }))).toBe(
+		expect(await getRefusalMessage(editor.mutation(undo, { deletionId }))).toBe(
 			"Bedriften har sendt søknaden på nytt i mellomtiden.",
 		);
 
 		await t.run((ctx) => ctx.db.delete(againId));
 		const semester = await editor.mutation(semesters.mutations.deleteSemester, { semesterId });
-		expect(await refusalMessageFrom(editor.mutation(undo, { deletionId }))).toBe(
+		expect(await getRefusalMessage(editor.mutation(undo, { deletionId }))).toBe(
 			"Semesteret ble ikke funnet.",
 		);
 
@@ -158,7 +158,7 @@ describe("undoing the removal of an event from the plan", () => {
 	it("puts it back", async () => {
 		const { editor, member, listed, deletionId } = await removed();
 		expect(await listed()).toEqual([]);
-		expect(await refusalMessageFrom(member.mutation(undo, { deletionId }))).toContain(
+		expect(await getRefusalMessage(member.mutation(undo, { deletionId }))).toContain(
 			"Unauthorized",
 		);
 		await editor.mutation(undo, { deletionId });
@@ -167,7 +167,7 @@ describe("undoing the removal of an event from the plan", () => {
 
 	it("does not put it in twice, or in a closed semester, or after the event is gone", async () => {
 		const { t, editor, semesterId, eventId, add, listed, deletionId } = await removed();
-		const refusal = () => refusalMessageFrom(editor.mutation(undo, { deletionId }));
+		const refusal = () => getRefusalMessage(editor.mutation(undo, { deletionId }));
 
 		await t.run((ctx) => ctx.db.patch(semesterId, { status: "closed" }));
 		expect(await refusal()).toBe("Semesteret er stengt og kan ikke endres.");
@@ -247,7 +247,7 @@ describe("undoing the deletion of a semester", () => {
 		const { t, editor, member, deletionId } = await deleted();
 		expect(await liveRows(t)).toEqual([0, 0, 0, 0, 1]);
 		expect(await editor.query(semesters.queries.list, {})).toEqual([]);
-		expect(await refusalMessageFrom(member.mutation(undo, { deletionId }))).toContain(
+		expect(await getRefusalMessage(member.mutation(undo, { deletionId }))).toContain(
 			"Unauthorized",
 		);
 
@@ -302,9 +302,7 @@ describe("undoing the deletion of a semester", () => {
 		const remove = () => editor.mutation(semesters.mutations.deleteSemester, { semesterId });
 
 		await add(500);
-		expect(await refusalMessageFrom(remove())).toBe(
-			"Semesteret er for stort til å slettes herfra.",
-		);
+		expect(await getRefusalMessage(remove())).toBe("Semesteret er for stort til å slettes herfra.");
 		await t.run(async (ctx) => {
 			const extra = await ctx.db.query("semesterDates").first();
 			if (extra) await ctx.db.delete(extra._id);
@@ -318,7 +316,7 @@ describe("undoing the deletion of a semester", () => {
 	it("refuses when the term has a new semester", async () => {
 		const { editor, deletionId } = await deleted();
 		await editor.mutation(semesters.mutations.create, { year: 2027, term: "spring" });
-		expect(await refusalMessageFrom(editor.mutation(undo, { deletionId }))).toBe(
+		expect(await getRefusalMessage(editor.mutation(undo, { deletionId }))).toBe(
 			"Det er opprettet et nytt semester for våren 2027 i mellomtiden.",
 		);
 	});
@@ -373,7 +371,7 @@ describe("undoing what deleted a draft event", () => {
 		expect(await runLive(t, (ctx) => ctx.db.get(eventId))).toBeNull();
 		expect(await organizers()).toEqual([]);
 		expect(await invoiceStatus(t, invoiceId)).toBe("cancelled");
-		expect(await refusalMessageFrom(member.mutation(undo, { deletionId }))).toContain(
+		expect(await getRefusalMessage(member.mutation(undo, { deletionId }))).toContain(
 			"Unauthorized",
 		);
 
@@ -384,7 +382,7 @@ describe("undoing what deleted a draft event", () => {
 		expect(await organizers()).toHaveLength(1);
 		expect(await invoiceStatus(t, invoiceId)).toBe("pending");
 		expect(await t.run((ctx) => ctx.db.get(semesterId))).toMatchObject({ planFinalizedAt: 1 });
-		expect((await activityFor(t, applicationId)).at(-1)).toMatchObject({
+		expect((await listActivity(t, applicationId)).at(-1)).toMatchObject({
 			type: "status_changed",
 			toStatus: "confirmed",
 		});
@@ -415,12 +413,12 @@ describe("undoing what deleted a draft event", () => {
 			status: "offer_sent",
 			assignedDate: DAY,
 		});
-		expect(await refusalMessageFrom(editor.mutation(undo, { deletionId }))).toBe(
+		expect(await getRefusalMessage(editor.mutation(undo, { deletionId }))).toBe(
 			"Datoen er allerede gitt til FJORDKODE AS.",
 		);
 		await t.run((ctx) => ctx.db.delete(otherId));
 		await editor.mutation(applications.mutations.assignDate, { applicationId, date: DAY });
-		expect(await refusalMessageFrom(editor.mutation(undo, { deletionId }))).toBe(
+		expect(await getRefusalMessage(editor.mutation(undo, { deletionId }))).toBe(
 			"Søknaden er endret i mellomtiden, så arrangementet kan ikke gjenopprettes.",
 		);
 	});
@@ -437,7 +435,7 @@ describe("undoing what deleted a draft event", () => {
 		});
 		const company = await editor.mutation(api.companies.mutations.remove, { id: companyId });
 
-		expect(await refusalMessageFrom(editor.mutation(undo, { deletionId }))).toBe(
+		expect(await getRefusalMessage(editor.mutation(undo, { deletionId }))).toBe(
 			"Bedriften til arrangementet er slettet. Gjenopprett den først.",
 		);
 		await editor.mutation(undo, { deletionId: company.deletionId });

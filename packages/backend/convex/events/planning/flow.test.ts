@@ -4,13 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
 	getProductId,
+	getRefusalMessage,
 	grantRole,
 	insertEvent,
 	insertFoodItem,
 	insertOrganizer,
 	insertUser,
 	present,
-	refusalMessageFrom,
 	setup,
 } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
@@ -21,7 +21,7 @@ import { planningResponseSummary } from "./notifications";
 
 const NOW = Date.parse("2026-10-01T10:00:00Z");
 const START = NOW + 30 * DAY_MS;
-const tokenFrom = (url: string) =>
+const extractToken = (url: string) =>
 	present(new URLSearchParams(new URL(url).hash.slice(1)).get("token"));
 async function fixture() {
 	const { t, companyId } = await setup();
@@ -66,7 +66,7 @@ async function invited() {
 		fingerprint: present(f.data.preview).fingerprint,
 	});
 	const mail = present((await f.t.run((ctx) => ctx.db.query("eventPlanningEmails").collect()))[0]);
-	const token = tokenFrom(present(mail.url));
+	const token = extractToken(present(mail.url));
 	const form = present(await f.t.mutation(api.events.planning.public.get, { token }));
 	return { ...f, mail, token, form };
 }
@@ -82,7 +82,7 @@ async function submitted() {
 	await f.t.mutation(api.events.planning.public.submit, input);
 	const emails = await f.t.run((ctx) => ctx.db.query("eventPlanningEmails").collect());
 	const confirmation = present(emails.find((e) => e.kind === "confirmation"));
-	return { ...f, input, confirmation, confirmationToken: tokenFrom(present(confirmation.url)) };
+	return { ...f, input, confirmation, confirmationToken: extractToken(present(confirmation.url)) };
 }
 beforeEach(() => {
 	vi.useFakeTimers();
@@ -462,14 +462,14 @@ describe("company event planning", () => {
 		const foodItem = await insertFoodItem(f.t);
 		const refusals = (revision: number) =>
 			Promise.all([
-				refusalMessageFrom(
+				getRefusalMessage(
 					f.editor.mutation(api.events.planning.admin.saveReview, {
 						submissionId: submission._id,
 						revision,
 						answers: submission.draft,
 					}),
 				),
-				refusalMessageFrom(
+				getRefusalMessage(
 					f.editor.mutation(api.events.planning.admin.approve, {
 						submissionId: submission._id,
 						revision,
@@ -719,7 +719,7 @@ describe("company event planning", () => {
 		const emails = await f.t.run((ctx) => ctx.db.query("eventPlanningEmails").collect());
 		const newest = present(emails.filter((e) => e.kind === "confirmation").at(-1));
 		await f.t.mutation(api.events.planning.public.confirm, {
-			token: tokenFrom(present(newest.url)),
+			token: extractToken(present(newest.url)),
 		});
 		const review = await f.editor.query(api.events.planning.admin.get, { eventId: f.eventId });
 		await f.t.run((ctx) => ctx.db.patch(f.eventId, { title: "Endret av en annen arrangør" }));
@@ -770,7 +770,7 @@ describe("company event planning", () => {
 		expect(await f.t.mutation(api.events.planning.public.get, { token: f.token })).toBeNull();
 		expect(
 			await f.t.mutation(api.events.planning.public.get, {
-				token: tokenFrom(present(replacement.url)),
+				token: extractToken(present(replacement.url)),
 			}),
 		).not.toBeNull();
 	});

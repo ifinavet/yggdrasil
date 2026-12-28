@@ -7,7 +7,7 @@ import { useDraftAutosave } from "./use-draft-autosave";
 
 let startedWith: string | undefined;
 let type: (description: string) => void = () => {};
-let switchTo: (semesterId: string, saveFirst: boolean) => void = () => {};
+let switchSemester: (semesterId: string, saveFirst: boolean) => void = () => {};
 
 function Form({
 	semesterId,
@@ -24,7 +24,7 @@ function Form({
 	);
 	startedWith = initial.values.description;
 	type = (description) => setValues((current) => ({ ...current, description }));
-	switchTo = (id, saveFirst) => onSwitch(id, saveFirst ? saveDraftNow : undefined);
+	switchSemester = (id, saveFirst) => onSwitch(id, saveFirst ? saveDraftNow : undefined);
 	return null;
 }
 
@@ -66,14 +66,14 @@ describe("useDraftAutosave", () => {
 
 	it("carries the latest answers to the next semester when saved before switching", () => {
 		act(() => type("Skrevet rett før byttet"));
-		act(() => switchTo("autumn", true));
+		act(() => switchSemester("autumn", true));
 
 		expect(startedWith).toBe("Skrevet rett før byttet");
 	});
 
 	it("would start the next semester from older answers without saving first", () => {
 		act(() => type("Skrevet rett før byttet"));
-		act(() => switchTo("autumn", false));
+		act(() => switchSemester("autumn", false));
 
 		expect(startedWith).not.toBe("Skrevet rett før byttet");
 	});

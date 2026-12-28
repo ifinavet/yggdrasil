@@ -25,9 +25,9 @@ import { requireRecipient } from "./internal";
 import { commitSchedule } from "./interviews/schedule";
 import { activePublishInterviewIds, beginClose } from "./lifecycle";
 import {
-	applicationFor,
 	currentInterview,
 	currentPeriod,
+	findApplication,
 	scheduledInterviews,
 	submittedApplications,
 } from "./queries";
@@ -252,7 +252,7 @@ export const saveApplication = mutation({
 		await validateGroupChoice(ctx, args.group);
 		validateAvailability(args.availability, period);
 		const profile = pick(student, ["studyProgram", "year", "degree"]);
-		const existing = await applicationFor(ctx, args.periodId, user._id);
+		const existing = await findApplication(ctx, args.periodId, user._id);
 		requireEditableDraft(existing, args.expectedRevision);
 		if (args.submit && !args.consent)
 			throw new ConvexError("Bekreft samtykke før du sender søknaden.");
@@ -333,7 +333,7 @@ export const reopenApplication = mutation({
 	handler: async (ctx, { periodId, expectedRevision }) => {
 		const user = await getCurrentUserOrThrow(ctx);
 		const period = await requireOpenApplications(ctx, periodId);
-		const application = await applicationFor(ctx, periodId, user._id);
+		const application = await findApplication(ctx, periodId, user._id);
 		if (!application || application.revision !== expectedRevision)
 			throw new ConvexError("Søknaden er endret. Last den inn på nytt.");
 		if (!canWithdraw(application)) throw new ConvexError("Søknaden kan ikke åpnes for endring.");
@@ -495,7 +495,7 @@ export const respondToOffer = mutation({
 	args: { periodId: v.id("admissionPeriods"), accept: v.boolean(), expectedRevision: v.number() },
 	handler: async (ctx, { periodId, accept, expectedRevision }) => {
 		const user = await getCurrentUserOrThrow(ctx);
-		const app = await applicationFor(ctx, periodId, user._id);
+		const app = await findApplication(ctx, periodId, user._id);
 		if (app?.decision !== "accepted" || !app.decisionSentAt)
 			throw new ConvexError("Fant ikke et aktivt tilbud.");
 		if (app.offerStatus === "accepted") {

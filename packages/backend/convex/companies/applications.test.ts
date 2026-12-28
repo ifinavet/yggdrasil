@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertApplication,
 	insertSemester,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 	uploadLogo,
 } from "../../test/fixtures";
@@ -64,7 +64,7 @@ describe("company links", () => {
 
 	it("refuses a second company with the same organisation number", async () => {
 		const { t, admin, fields } = await applicationSetup(ORG_NUMBER);
-		const refusal = await refusalMessageFrom(
+		const refusal = await getRefusalMessage(
 			admin.mutation(api.companies.mutations.create, { ...fields, orgNumber: ORG_NUMBER }),
 		);
 		expect(refusal).toBe("Testbedrift er allerede registrert med samme organisasjonsnummer.");

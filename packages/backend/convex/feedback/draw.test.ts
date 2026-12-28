@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertEvent,
 	insertInternal,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
@@ -164,8 +164,8 @@ describe("draw candidates", () => {
 		const user = await insertUser(t, "user@example.test");
 		if (role) await grantRole(t, user._id, role);
 		const client = asUser(t, user);
-		expect(await refusalMessageFrom(client.query(overview, autumn))).toContain("Unauthorized");
-		expect(await refusalMessageFrom(client.mutation(drawWinner, autumn))).toContain("Unauthorized");
+		expect(await getRefusalMessage(client.query(overview, autumn))).toContain("Unauthorized");
+		expect(await getRefusalMessage(client.mutation(drawWinner, autumn))).toContain("Unauthorized");
 	});
 
 	it("refuses a signed-out caller", async () => {
@@ -219,7 +219,7 @@ describe("winner draw", () => {
 		const other = await insertUser(t, "other@example.test");
 		await grantRole(t, other._id, "super-admin");
 		for (const caller of [client, asUser(t, other)])
-			expect(await refusalMessageFrom(caller.mutation(drawWinner, autumn))).toContain(
+			expect(await getRefusalMessage(caller.mutation(drawWinner, autumn))).toContain(
 				"allerede trukket",
 			);
 		expect((await client.query(overview, autumn)).winner).toEqual(winner);
@@ -250,7 +250,7 @@ describe("winner draw", () => {
 
 	it("saves nothing without candidates", async () => {
 		const { t, admin } = await drawTester();
-		expect(await refusalMessageFrom(asUser(t, admin).mutation(drawWinner, autumn))).toContain(
+		expect(await getRefusalMessage(asUser(t, admin).mutation(drawWinner, autumn))).toContain(
 			"Ingen kan trekkes",
 		);
 		expect(await t.run((ctx) => ctx.db.query("giftCardDraws").collect())).toEqual([]);
@@ -272,7 +272,7 @@ describe("winner draw", () => {
 			name: "Slettet Testesen",
 			drawnBy: null,
 		});
-		expect(await refusalMessageFrom(client.mutation(drawWinner, autumn))).toContain(
+		expect(await getRefusalMessage(client.mutation(drawWinner, autumn))).toContain(
 			"allerede trukket",
 		);
 	});

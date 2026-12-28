@@ -33,7 +33,7 @@ function calendarClient() {
 	return client;
 }
 
-function calendarFor(email: string) {
+function getCalendar(email: string) {
 	const existing = calendars.get(email);
 	if (existing) return existing;
 	const client = calendarClient();
@@ -55,7 +55,7 @@ beforeEach(() => {
 	vi.stubEnv("SLACK_BOT_TOKEN", "test-token");
 	vi.spyOn(config, "googleConfig").mockReturnValue(GOOGLE_CONFIG);
 	vi.spyOn(google, "googleCalendarClient").mockImplementation((_config, email) =>
-		calendarFor(email),
+		getCalendar(email),
 	);
 	vi.spyOn(trackedEmail, "sendEmail").mockImplementation(async (_ctx, email) => {
 		if (!isSendEmailOptions(email)) throw new Error("Unexpected email");
@@ -221,8 +221,8 @@ it("republishes a moved interview at once and keeps the calendar event with the 
 		startAt: osloDateTimeToEpoch(day, "13:00"),
 	});
 	expect(interview?.publishedAt).toBe(await context.t.run(async () => Date.now()));
-	expect(calendarFor(first.email).cancelEvent).not.toHaveBeenCalled();
-	expect(calendarFor(first.email).upsertEvent).toHaveBeenLastCalledWith(
+	expect(getCalendar(first.email).cancelEvent).not.toHaveBeenCalled();
+	expect(getCalendar(first.email).upsertEvent).toHaveBeenLastCalledWith(
 		"primary",
 		context.interview.calendarEventId,
 		expect.objectContaining({
@@ -261,7 +261,7 @@ it("moves the calendar event to a new owner when the old owner leaves the interv
 	const oldOwner = context.interviewers.find(({ _id }) => _id === owner);
 	if (!oldOwner) throw new Error("Missing owner");
 	const remaining = context.interviewers.filter(({ _id }) => _id !== owner).map(({ _id }) => _id);
-	calendarFor(oldOwner.email).getEvent.mockResolvedValue({
+	getCalendar(oldOwner.email).getEvent.mockResolvedValue({
 		extendedProperties: {
 			shared: {
 				navetAdmissionsPeriodId: context.periodId,
@@ -275,7 +275,7 @@ it("moves the calendar event to a new owner when the old owner leaves the interv
 	const interview = await context.t.run((ctx) => ctx.db.get(context.interview._id));
 	const newOwner = context.interviewers.find(({ _id }) => _id === remaining[0]);
 	if (!newOwner || !interview?.calendarEventId) throw new Error("Missing new owner");
-	expect(calendarFor(oldOwner.email).cancelEvent).toHaveBeenCalledWith(
+	expect(getCalendar(oldOwner.email).cancelEvent).toHaveBeenCalledWith(
 		"primary",
 		context.interview.calendarEventId,
 		"all",
@@ -285,7 +285,7 @@ it("moves the calendar event to a new owner when the old owner leaves the interv
 		await sha256(`navet-admissions:${interview._id}:${interview.revision}`),
 	);
 	expect(interview.calendarOwnerId).toBe(newOwner._id);
-	expect(calendarFor(newOwner.email).upsertEvent).toHaveBeenCalledWith(
+	expect(getCalendar(newOwner.email).upsertEvent).toHaveBeenCalledWith(
 		"primary",
 		interview.calendarEventId,
 		expect.anything(),

@@ -35,7 +35,7 @@ async function snapshot(t: TestBackend, now: number) {
 	return result;
 }
 
-async function studentWith(
+async function createStudent(
 	t: TestBackend,
 	email: string,
 	overrides: Parameters<typeof insertStudent>[2],
@@ -48,12 +48,12 @@ describe("student snapshot", () => {
 	it("freezes programme, degree and study year of each student for the open semester", async () => {
 		const { t } = await setup();
 		const semesterId = await insertSemester(t, { status: "open" });
-		const bachelor = await studentWith(t, "a@ifinavet.no", {
+		const bachelor = await createStudent(t, "a@ifinavet.no", {
 			studyProgram: "Informatikk",
 			degree: "Bachelor",
 			year: 2,
 		});
-		const master = await studentWith(t, "b@ifinavet.no", {
+		const master = await createStudent(t, "b@ifinavet.no", {
 			studyProgram: "Robotikk",
 			degree: "Master",
 			year: 1,
@@ -82,12 +82,12 @@ describe("student snapshot", () => {
 	it("keeps students who graduated within a year with a study year after the degree, and leaves out older graduates", async () => {
 		const { t } = await setup();
 		const semesterId = await insertSemester(t, { status: "open" });
-		const recent = await studentWith(t, "a@ifinavet.no", {
+		const recent = await createStudent(t, "a@ifinavet.no", {
 			degree: "Bachelor",
 			year: 3,
 			graduatedAt: SEMESTER_START - 30 * DAY_MS,
 		});
-		await studentWith(t, "b@ifinavet.no", {
+		await createStudent(t, "b@ifinavet.no", {
 			degree: "Bachelor",
 			year: 3,
 			graduatedAt: SEMESTER_START - 400 * DAY_MS,
@@ -102,10 +102,10 @@ describe("student snapshot", () => {
 	it("writes the snapshot once, and a later run changes nothing", async () => {
 		const { t } = await setup();
 		const semesterId = await insertSemester(t, { status: "open" });
-		const studentId = await studentWith(t, "a@ifinavet.no", { year: 2 });
+		const studentId = await createStudent(t, "a@ifinavet.no", { year: 2 });
 		await snapshot(t, SEMESTER_START);
 		await t.run((ctx) => ctx.db.patch(studentId, { year: 3, studyProgram: "Fysikk" }));
-		await studentWith(t, "b@ifinavet.no", { year: 1 });
+		await createStudent(t, "b@ifinavet.no", { year: 1 });
 
 		const second = await snapshot(t, SEMESTER_START + DAY_MS);
 
@@ -121,7 +121,7 @@ describe("student snapshot", () => {
 		const upcoming = await insertSemester(t, { status: "open" });
 		const draft = await insertSemester(t, { year: 2027, term: "autumn", status: "draft" });
 		const closed = await insertSemester(t, { year: 2026, term: "autumn", status: "closed" });
-		await studentWith(t, "a@ifinavet.no", { year: 2 });
+		await createStudent(t, "a@ifinavet.no", { year: 2 });
 
 		const early = await snapshot(t, Date.parse("2027-01-14T22:30:00Z"));
 		expect(early.started).toEqual([]);
@@ -147,7 +147,7 @@ describe("student snapshot", () => {
 			}
 		});
 
-		const graduate = await studentWith(t, "b@ifinavet.no", {
+		const graduate = await createStudent(t, "b@ifinavet.no", {
 			graduatedAt: SEMESTER_START - 364 * DAY_MS,
 			year: 3,
 		});

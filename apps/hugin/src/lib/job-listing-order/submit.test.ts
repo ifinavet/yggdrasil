@@ -178,19 +178,19 @@ describe("orderFormErrors", () => {
 	});
 
 	it("requires a typed or picked billing address, and a reference", () => {
-		const errorsOf = (given: Partial<OrderFormValues["billing"]>) =>
+		const collectBillingErrors = (given: Partial<OrderFormValues["billing"]>) =>
 			orderFormErrors(
 				validValues({ billing: { ...emptyOrderForm().billing, ...given } }),
 				context,
 				settings,
 				today,
 			);
-		expect(errorsOf({})).toEqual({
+		expect(collectBillingErrors({})).toEqual({
 			"billing.address": "Skriv fakturaadressen.",
 			"billing.email": "Skriv en gyldig fakturaepost.",
 			"billing.reference": "Skriv en referanseperson.",
 		});
-		expect(errorsOf({ addressId: "saved", reference: "Ola" })).toEqual({});
+		expect(collectBillingErrors({ addressId: "saved", reference: "Ola" })).toEqual({});
 	});
 
 	it("rejects a no answer without any change", () => {

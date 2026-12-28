@@ -3,9 +3,9 @@ import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import { describe, expect, it } from "vitest";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 	type TestBackend,
 } from "../../test/fixtures";
@@ -73,7 +73,7 @@ describe("uploadCompanyLogo", () => {
 	it("refuses a file type the shared rules do not allow", async () => {
 		const { t, admin } = await fixture();
 		const id = await storeFile(t, "image/gif");
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			admin.mutation(api.companies.mutations.uploadCompanyLogo, { id, name: "Acme" }),
 		);
 		expect(message).toBe(LOGO_MESSAGES.wrongType);
@@ -82,7 +82,7 @@ describe("uploadCompanyLogo", () => {
 	it("refuses a logo above the stored size limit", async () => {
 		const { t, admin } = await fixture();
 		const id = await storeFile(t, "image/png", LOGO_MAX_BYTES + 1);
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			admin.mutation(api.companies.mutations.uploadCompanyLogo, { id, name: "Acme" }),
 		);
 		expect(message).toBe(LOGO_MESSAGES.tooLarge);

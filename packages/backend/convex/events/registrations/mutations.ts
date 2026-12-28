@@ -23,7 +23,7 @@ import {
 	isEventOrganizerOrAdmin,
 	validateRegistrationTime,
 } from "../helper";
-import { sendEventEmail, senderFor } from "../planning/helpers";
+import { getSender, sendEventEmail } from "../planning/helpers";
 import { countHeldSeats, countTakenSeats } from "./seats";
 
 export const acceptPendingRegistration = mutation({
@@ -94,7 +94,7 @@ async function sendRemovedPointEmail(
 ) {
 	if (isLocalDevelopment()) return;
 	try {
-		const { from, replyTo, signature } = await senderFor(ctx, eventId);
+		const { from, replyTo, signature } = await getSender(ctx, eventId);
 		await sendEventEmail(ctx, eventId, {
 			sendToOrganizers: false,
 			from,

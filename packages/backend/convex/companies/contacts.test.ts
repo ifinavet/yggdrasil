@@ -3,12 +3,12 @@ import {
 	asUser,
 	DAY_IN_MS,
 	getProductId,
+	getRefusalMessage,
 	grantRole,
 	insertApplication,
 	insertEvent,
 	insertSemester,
 	insertUser,
-	refusalMessageFrom,
 	runLive,
 	setup,
 	setupAdminAndEditor,
@@ -227,7 +227,7 @@ describe("save and remove", () => {
 		const { companyId, admin } = await contactSetup();
 		await admin.mutation(contacts.save, { companyId, ...KARI });
 		expect(
-			await refusalMessageFrom(admin.mutation(contacts.save, { companyId, ...KARI, ...input })),
+			await getRefusalMessage(admin.mutation(contacts.save, { companyId, ...KARI, ...input })),
 		).toBe(message);
 	});
 
@@ -242,7 +242,7 @@ describe("save and remove", () => {
 		await admin.mutation(contacts.save, { companyId: other, ...KARI });
 		const [foreign] = await admin.query(contacts.list, { companyId: other });
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				admin.mutation(contacts.save, { companyId, contactId: foreign?._id, ...KARI }),
 			),
 		).toBe("Fant ikke kontaktpersonen.");
@@ -275,7 +275,7 @@ describe("save and remove", () => {
 
 		const later = await admin.mutation(contacts.remove, { contactId: saved._id });
 		const company = await admin.mutation(api.companies.mutations.remove, { id: companyId });
-		expect(await refusalMessageFrom(admin.mutation(undo, { deletionId: later.deletionId }))).toBe(
+		expect(await getRefusalMessage(admin.mutation(undo, { deletionId: later.deletionId }))).toBe(
 			"Bedriften til kontaktpersonen er slettet. Gjenopprett den først.",
 		);
 		await admin.mutation(undo, { deletionId: company.deletionId });

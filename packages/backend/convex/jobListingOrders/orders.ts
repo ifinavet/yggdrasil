@@ -274,7 +274,7 @@ const receipt = v.object({
 	feedbackGiven: v.boolean(),
 });
 
-async function receiptFor(ctx: QueryCtx, order: Doc<"jobListingOrders">) {
+async function buildReceipt(ctx: QueryCtx, order: Doc<"jobListingOrders">) {
 	const items = await listOrderItems(ctx, order._id);
 	return {
 		reference: order.reference,
@@ -315,7 +315,7 @@ export const link = query({
 	handler: async (ctx, { token }) => {
 		const link = await openLink(ctx, token, Date.now());
 		if (link.state === "confirmed") {
-			return { state: link.state, receipt: await receiptFor(ctx, link.order) };
+			return { state: link.state, receipt: await buildReceipt(ctx, link.order) };
 		}
 		return { state: link.state };
 	},
@@ -356,7 +356,7 @@ export const confirm = mutation({
 			});
 		}
 
-		return { state: "confirmed" as const, receipt: await receiptFor(ctx, order) };
+		return { state: "confirmed" as const, receipt: await buildReceipt(ctx, order) };
 	},
 });
 

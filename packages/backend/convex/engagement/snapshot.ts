@@ -74,7 +74,7 @@ export async function companyCurvesBefore(
 	return await loadCurves(ctx, comparable);
 }
 
-export function baselineFor(
+export function createBaseline(
 	pastCurves: readonly PastCurve[],
 	limit: number,
 	companyCurves: readonly PastCurve[] = [],
@@ -139,7 +139,7 @@ export async function buildSnapshot(
 		event.hostingCompany,
 		Math.min(now, event.eventStart),
 	);
-	const baseline = baselineFor(
+	const baseline = createBaseline(
 		pastCurves,
 		event.participationLimit,
 		companyCurves,

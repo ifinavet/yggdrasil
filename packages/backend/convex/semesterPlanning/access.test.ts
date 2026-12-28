@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertInternal,
 	insertPosition,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 	type TestBackend,
 	type TestUser,
@@ -72,7 +72,7 @@ describe("semester plan access", () => {
 
 		for (const user of [editor, admin, roleless, oldGroup]) {
 			expect(await fetchRights(t, user)).toEqual({ canPlan: false, canManageAccess: false });
-			expect(await refusalMessageFrom(tryToPlan(t, user))).toContain("Unauthorized");
+			expect(await getRefusalMessage(tryToPlan(t, user))).toContain("Unauthorized");
 		}
 	});
 
@@ -85,7 +85,7 @@ describe("semester plan access", () => {
 		expect(await fetchRights(t, member)).toEqual({ canPlan: true, canManageAccess: false });
 		await expect(tryToPlan(t, member)).resolves.toBeDefined();
 		expect(
-			await refusalMessageFrom(asUser(t, member).mutation(access.setPlanners, { internalIds: [] })),
+			await getRefusalMessage(asUser(t, member).mutation(access.setPlanners, { internalIds: [] })),
 		).toContain("Unauthorized");
 
 		await asUser(t, leader).mutation(access.setPlanners, { internalIds: [] });
@@ -108,7 +108,7 @@ describe("semester plan access", () => {
 		} as const;
 
 		expect(
-			await refusalMessageFrom(asUser(t, admin).mutation(upsertBoardMember, appointment)),
+			await getRefusalMessage(asUser(t, admin).mutation(upsertBoardMember, appointment)),
 		).toContain("Unauthorized");
 		expect(await fetchRights(t, admin)).toEqual({ canPlan: false, canManageAccess: false });
 

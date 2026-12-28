@@ -3,11 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { insertInternalGroup } from "../../../test/admissions-fixtures";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertInternal,
 	insertPosition,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 	type TestBackend,
 } from "../../../test/fixtures";
@@ -110,7 +110,7 @@ describe("termEndsOn", () => {
 		"refuses %s",
 		async (termEndsOn) => {
 			const { t, holder, holderId, save } = await setupBoard();
-			expect(await refusalMessageFrom(save(holderId, holder._id, termEndsOn))).toBe(
+			expect(await getRefusalMessage(save(holderId, holder._id, termEndsOn))).toBe(
 				"Velg en dato frem i tid.",
 			);
 			expect(await read(t, holderId)).not.toHaveProperty("termEndsOn");

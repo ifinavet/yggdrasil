@@ -3,10 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
 	DAY_IN_MS,
+	getRefusalMessage,
 	grantRole,
 	insertUser,
 	present,
-	refusalMessageFrom,
 	setup,
 	type TestBackend,
 } from "../../test/fixtures";
@@ -134,7 +134,7 @@ describe("deleting a job listing", () => {
 		expect(await admin.mutation(timeLeftToUndo, { deletionId })).toBe(7000);
 		vi.setSystemTime(undoUntil + 1);
 		expect(await admin.mutation(timeLeftToUndo, { deletionId })).toBe(0);
-		expect(await refusalMessageFrom(student.mutation(timeLeftToUndo, { deletionId }))).toContain(
+		expect(await getRefusalMessage(student.mutation(timeLeftToUndo, { deletionId }))).toContain(
 			"Unauthorized",
 		);
 	});
@@ -143,7 +143,7 @@ describe("deleting a job listing", () => {
 		const { t, listingId, admin, internal, student } = await world();
 		const { deletionId } = await admin.mutation(listings.mutations.remove, { id: listingId });
 
-		expect(await refusalMessageFrom(student.mutation(undo, { deletionId }))).toContain(
+		expect(await getRefusalMessage(student.mutation(undo, { deletionId }))).toContain(
 			"Unauthorized",
 		);
 		await expect(t.mutation(undo, { deletionId })).rejects.toThrow();
@@ -169,7 +169,7 @@ describe("deleting a job listing", () => {
 		vi.advanceTimersByTime(UNDO_WINDOW_MS + 1000);
 		await t.finishInProgressScheduledFunctions();
 
-		expect(await refusalMessageFrom(admin.mutation(undo, { deletionId }))).toBe(
+		expect(await getRefusalMessage(admin.mutation(undo, { deletionId }))).toBe(
 			"Det er for sent å angre.",
 		);
 		expect(await admin.query(listings.queries.getAll, {})).toEqual([]);
@@ -184,7 +184,7 @@ describe("deleting a job listing", () => {
 		const { deletionId } = await admin.mutation(listings.mutations.remove, { id: listingId });
 		await t.run((ctx) => ctx.db.delete(listingId));
 
-		expect(await refusalMessageFrom(admin.mutation(undo, { deletionId }))).toBe(
+		expect(await getRefusalMessage(admin.mutation(undo, { deletionId }))).toBe(
 			"Dataene er slettet for godt og kan ikke gjenopprettes.",
 		);
 	});
@@ -194,7 +194,7 @@ describe("deleting a job listing", () => {
 		const { deletionId } = await admin.mutation(listings.mutations.remove, { id: listingId });
 		await t.run((ctx) => ctx.db.delete(deletionId));
 
-		expect(await refusalMessageFrom(admin.mutation(undo, { deletionId }))).toBe(
+		expect(await getRefusalMessage(admin.mutation(undo, { deletionId }))).toBe(
 			"Fant ikke slettingen.",
 		);
 		await t.mutation(internal.deletions.mutations.runConsequences, { deletionId });
@@ -206,7 +206,7 @@ describe("deleting a job listing", () => {
 		const listing = await admin.mutation(listings.mutations.remove, { id: listingId });
 		const company = await admin.mutation(companies.mutations.remove, { id: companyId });
 
-		expect(await refusalMessageFrom(admin.mutation(undo, { deletionId: listing.deletionId }))).toBe(
+		expect(await getRefusalMessage(admin.mutation(undo, { deletionId: listing.deletionId }))).toBe(
 			"Bedriften til stillingsannonsen er slettet. Gjenopprett den først.",
 		);
 		await admin.mutation(undo, { deletionId: company.deletionId });
@@ -234,7 +234,7 @@ describe("deleting a company", () => {
 
 		expect(await everywhere()).toEqual([[], [], [], [], []]);
 		await expect(admin.query(companies.queries.getById, { id: companyId })).rejects.toThrow();
-		expect(await refusalMessageFrom(internal.mutation(undo, { deletionId }))).toContain(
+		expect(await getRefusalMessage(internal.mutation(undo, { deletionId }))).toContain(
 			"Unauthorized",
 		);
 
@@ -254,7 +254,7 @@ describe("deleting a company", () => {
 			return await ctx.db.insert("companies", { ...fields, name: "Ny sponsor", mainSponsor: true });
 		});
 
-		expect(await refusalMessageFrom(admin.mutation(undo, { deletionId }))).toBe(
+		expect(await getRefusalMessage(admin.mutation(undo, { deletionId }))).toBe(
 			"Ny sponsor er blitt hovedsponsor i mellomtiden, så Testbedrift kan ikke gjenopprettes.",
 		);
 		await t.run((ctx) => ctx.db.patch(nextId, { mainSponsor: false }));

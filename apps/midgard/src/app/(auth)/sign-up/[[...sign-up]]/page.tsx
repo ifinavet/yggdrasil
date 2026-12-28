@@ -12,9 +12,9 @@ import { api } from "@workspace/backend/convex/api";
 import {
 	DEGREE_TYPES,
 	DEGREE_YEARS,
-	degreesFor,
 	fittingDegree,
 	fittingYear,
+	listDegrees,
 	STUDY_PROGRAMS,
 } from "@workspace/shared/constants";
 import { convexErrorMessage } from "@workspace/shared/utils";
@@ -372,7 +372,7 @@ function ClerkSignUpPage() {
 											id={field.name}
 											label="Grad"
 											description="Oppgi hvilken grad du studerer (f.eks. Bachelor, Master, etc.)."
-											options={degreesFor(program)}
+											options={listDegrees(program)}
 											placeholder="Velg en grad"
 										/>
 									)}

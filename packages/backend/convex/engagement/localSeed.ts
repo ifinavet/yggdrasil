@@ -187,7 +187,7 @@ function weightedSample<T>(
 		.map(({ item }) => item);
 }
 
-function degreeFor(random: Random, year: number) {
+function pickDegree(random: Random, year: number) {
 	const mix: readonly { degree: Doc<"students">["degree"]; share: number }[] =
 		year <= 3 ? DEGREE_MIX.early : DEGREE_MIX.late;
 	return weightedSample(random, mix, ({ share }) => share, 1)[0]?.degree ?? "Bachelor";
@@ -666,7 +666,7 @@ export const insertFoundation = internalMutation({
 				STUDY_PROGRAMS.length - 1,
 				Math.floor(random.next() ** programSkew * STUDY_PROGRAMS.length),
 			);
-			const degree = degreeFor(random, year);
+			const degree = pickDegree(random, year);
 			const isMasterEntrant =
 				degree === "Master" && year >= 4 && random.next() < MASTER_YEAR_TYPO_SHARE;
 			const staleYears = random.next() < STALE_SHARE ? 1 + Math.floor(random.next() * 4) : 0;
@@ -728,7 +728,7 @@ const EVENT_PRODUCT_ROTATION = [
 	SEED_PRODUCT_NAMES.socialEvent,
 ] as const;
 
-async function eventProductFor(ctx: MutationCtx, plan: EventPlan) {
+async function getEventProduct(ctx: MutationCtx, plan: EventPlan) {
 	const name =
 		plan.participationLimit > 40
 			? SEED_PRODUCT_NAMES.largeEvent
@@ -742,7 +742,7 @@ async function eventProductFor(ctx: MutationCtx, plan: EventPlan) {
 async function insertEvent(ctx: MutationCtx, companyIds: Id<"companies">[], plan: EventPlan) {
 	const company = COMPANIES[plan.companyIndex] as (typeof COMPANIES)[number];
 	return await ctx.db.insert("events", {
-		product: await eventProductFor(ctx, plan),
+		product: await getEventProduct(ctx, plan),
 		title: plan.title,
 		teaser: `Bli kjent med ${company.name}.`,
 		description: `Lokale testdata for ${company.name}.`,
@@ -796,7 +796,7 @@ function frontLoadedTimes(
 	).sort((a, b) => a - b);
 }
 
-function attendanceStatusFor(roll: number, attendanceRate: number) {
+function pickAttendanceStatus(roll: number, attendanceRate: number) {
 	if (roll < attendanceRate) return "confirmed";
 	if (roll < attendanceRate + 0.06) return "late";
 	return "no_show";
@@ -816,7 +816,7 @@ async function registerPeople(
 	await Promise.all(
 		people.map(async ({ userId, at }, index) => {
 			const status = index < event.registeredCount ? "registered" : "waitlist";
-			const attendance = attendanceStatusFor(random.next(), event.attendanceRate);
+			const attendance = pickAttendanceStatus(random.next(), event.attendanceRate);
 			const markedAt = event.eventStart + Math.floor(random.next() * 20) * MINUTE_MS;
 			const registrationId = await insertSeedRegistration(
 				ctx,

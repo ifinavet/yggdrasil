@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertApplication,
 	insertEvent,
@@ -8,7 +9,6 @@ import {
 	insertRegistration,
 	insertSemester,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 	type TestBackend,
 	type TestUser,
@@ -75,7 +75,7 @@ async function internalUser(t: TestBackend, email: string) {
 	return user;
 }
 
-function overviewFor(t: TestBackend, user: TestUser) {
+function fetchOverview(t: TestBackend, user: TestUser) {
 	return asUser(t, user).query(api.events.queries.getAll, { semester: "høst", year: 2026 });
 }
 
@@ -92,7 +92,7 @@ describe("getAll", () => {
 		const { t } = await setup();
 		const student = await insertUser(t, "student@example.com");
 
-		expect(await refusalMessageFrom(overviewFor(t, student))).toContain("Unauthorized");
+		expect(await getRefusalMessage(fetchOverview(t, student))).toContain("Unauthorized");
 	});
 
 	it("returns only events in the requested semester, sorted by start", async () => {
@@ -102,7 +102,7 @@ describe("getAll", () => {
 		await insertEvent(t, companyId, { title: "Først", eventStart: FALL_EVENT_START });
 		await insertEvent(t, companyId, { title: "Vår", eventStart: new Date(2026, 2, 1).getTime() });
 
-		const overview = await overviewFor(t, viewer);
+		const overview = await fetchOverview(t, viewer);
 
 		expect(overview.map((event) => event.title)).toEqual(["Først", "Senere"]);
 	});
@@ -127,7 +127,7 @@ describe("getAll", () => {
 			eventStart: Date.parse("2026-12-31T23:30:00Z"),
 		});
 
-		const autumn = await overviewFor(t, viewer);
+		const autumn = await fetchOverview(t, viewer);
 		const spring = await asUser(t, viewer).query(api.events.queries.getAll, {
 			semester: "vår",
 			year: 2026,
@@ -142,7 +142,7 @@ describe("getAll", () => {
 		const viewer = await internalUser(t, "intern@example.com");
 		await insertEvent(t, companyId, { eventStart: FALL_EVENT_START, published: false });
 
-		const [event] = await overviewFor(t, viewer);
+		const [event] = await fetchOverview(t, viewer);
 
 		expect(event?.published).toBe(false);
 		expect(event?.companyName).toBe("Testbedrift");
@@ -159,7 +159,7 @@ describe("getAll", () => {
 			await insertRegistration(t, eventId, student._id, status);
 		}
 
-		const [event] = await overviewFor(t, viewer);
+		const [event] = await fetchOverview(t, viewer);
 
 		expect(event?.registeredCount).toBe(2);
 		expect(event?.waitlistCount).toBe(2);
@@ -179,7 +179,7 @@ describe("getAll", () => {
 		await insertOrganizerWithRole(t, helped, viewer._id, "medhjelper");
 		await insertOrganizerWithRole(t, led, viewer._id, "hovedansvarlig");
 
-		const overview = await overviewFor(t, viewer);
+		const overview = await fetchOverview(t, viewer);
 		const byId = new Map(overview.map((event) => [event._id, event]));
 
 		expect(byId.get(helped)).toMatchObject({ leadName: "Daniel Brunvoll", myRole: "medhjelper" });
@@ -197,7 +197,7 @@ describe("getAll", () => {
 		await insertCampaign(t, scheduled, "scheduled");
 		await insertCampaign(t, closed, "closed");
 
-		const overview = await overviewFor(t, viewer);
+		const overview = await fetchOverview(t, viewer);
 
 		expect(overview.map((event) => event.feedbackStatus)).toEqual(["open", "scheduled", null]);
 	});
@@ -216,7 +216,7 @@ describe("getAll", () => {
 			deliveryStatus: "delivered",
 		});
 
-		const overview = await overviewFor(t, viewer);
+		const overview = await fetchOverview(t, viewer);
 
 		expect(overview.map((event) => event.feedbackStatus)).toEqual(["draft", "delivered"]);
 	});
@@ -227,7 +227,7 @@ describe("getAll", () => {
 		const eventId = await insertEvent(t, companyId, { eventStart: FALL_EVENT_START });
 		await insertReport(t, eventId, await insertCampaign(t, eventId, "closed"), { status: "draft" });
 
-		const [event] = await overviewFor(t, viewer);
+		const [event] = await fetchOverview(t, viewer);
 
 		expect(event?.feedbackStatus).toBe("draft");
 	});
@@ -448,7 +448,7 @@ describe("getLinks", () => {
 			}),
 		);
 		const applicationId = await insertApplication(t, semesterId, { eventId, productId });
-		const linksFor = async (role: "super-admin" | "admin" | "internal", planner = false) => {
+		const fetchLinks = async (role: "super-admin" | "admin" | "internal", planner = false) => {
 			const user = await insertUser(t, `${role}-${planner}@example.com`);
 			await grantRole(t, user._id, role);
 			if (planner) {
@@ -457,10 +457,10 @@ describe("getLinks", () => {
 			return asUser(t, user).query(api.events.queries.getLinks, { identifier: eventId });
 		};
 
-		expect(await linksFor("super-admin")).toEqual({ companyId, applicationId });
-		expect(await linksFor("admin")).toEqual({ companyId });
-		expect(await linksFor("internal", true)).toEqual({ applicationId });
-		expect(await linksFor("internal")).toEqual({});
+		expect(await fetchLinks("super-admin")).toEqual({ companyId, applicationId });
+		expect(await fetchLinks("admin")).toEqual({ companyId });
+		expect(await fetchLinks("internal", true)).toEqual({ applicationId });
+		expect(await fetchLinks("internal")).toEqual({});
 
 		await t.run(async (ctx) => {
 			await ctx.db.patch(companyId, { deletedAt: 1 });
@@ -479,7 +479,7 @@ describe("getLinks", () => {
 		const student = await insertUser(t, "student@example.com");
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				asUser(t, student).query(api.events.queries.getLinks, { identifier: eventId }),
 			),
 		).toContain("Unauthorized");

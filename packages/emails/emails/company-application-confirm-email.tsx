@@ -1,5 +1,8 @@
 import { COMPANY_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
-import { CONFIRM_EMAIL_DEFAULTS, confirmEmailFor } from "@workspace/shared/semester/confirm-email";
+import {
+	CONFIRM_EMAIL_DEFAULTS,
+	createConfirmEmail,
+} from "@workspace/shared/semester/confirm-email";
 import { Link, Section, Text } from "react-email";
 import { EmailButton, EmailLayout } from "../components/email-layout.js";
 
@@ -28,6 +31,6 @@ export default function CompanyApplicationConfirmEmail({
 
 CompanyApplicationConfirmEmail.PreviewProps = {
 	subject: CONFIRM_EMAIL_DEFAULTS.subject,
-	paragraphs: confirmEmailFor(null, "FJORDKODE AS").paragraphs,
+	paragraphs: createConfirmEmail(null, "FJORDKODE AS").paragraphs,
 	url: "https://hugin.ifinavet.no/bestill-bedpres/bekreft#token=example",
 };
