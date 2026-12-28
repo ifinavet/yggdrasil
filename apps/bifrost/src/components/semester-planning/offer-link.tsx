@@ -4,9 +4,9 @@ import { huginUrl } from "@workspace/shared/constants/hugin-url";
 import { offerPath } from "@workspace/shared/semester/application";
 import { formatDay } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
+import { copyText } from "@workspace/ui/lib/copy-text";
 import { cn } from "@workspace/ui/lib/utils";
 import { Copy, Link2, Mail } from "lucide-react";
-import { toast } from "sonner";
 
 export function offerUrl(token: string): string {
 	return `${huginUrl()}${offerPath(token)}`;
@@ -35,13 +35,8 @@ export function offerEmail({
 	};
 }
 
-async function copy(text: string, what: string) {
-	try {
-		await navigator.clipboard.writeText(text);
-		toast.success(`${what} er kopiert.`);
-	} catch {
-		toast.error("Kunne ikke kopiere. Marker teksten og kopier den selv.");
-	}
+function copy(text: string, what: string) {
+	copyText(text, `${what} er kopiert.`, "Kunne ikke kopiere. Marker teksten og kopier den selv.");
 }
 
 export function OfferLink({
@@ -54,10 +49,10 @@ export function OfferLink({
 	return (
 		<div className={cn("grid gap-2", className)}>
 			<div className="flex flex-wrap gap-2">
-				<Button size="sm" variant="outline" onClick={() => void copy(url, "Lenken")}>
+				<Button size="sm" variant="outline" onClick={() => copy(url, "Lenken")}>
 					<Link2 /> Kopier lenke
 				</Button>
-				<Button size="sm" variant="outline" onClick={() => void copy(email.body, "E-postteksten")}>
+				<Button size="sm" variant="outline" onClick={() => copy(email.body, "E-postteksten")}>
 					<Copy /> Kopier e-posttekst
 				</Button>
 				<Button size="sm" asChild>

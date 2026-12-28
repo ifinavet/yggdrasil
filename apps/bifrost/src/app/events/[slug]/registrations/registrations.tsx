@@ -7,6 +7,7 @@ import { Button } from "@workspace/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
 import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
+import { copyText } from "@workspace/ui/lib/copy-text";
 import { type Preloaded, useMutation, usePreloadedQuery } from "convex/react";
 import { Copy, Mails } from "lucide-react";
 import { usePostHog } from "posthog-js/react";
@@ -85,19 +86,18 @@ export function Registrations({
 			});
 	};
 
-	const handleSendEmail = async (registered: boolean, copy: boolean) => {
+	const handleSendEmail = (registered: boolean, copy: boolean) => {
 		const registrationsToUse = registered ? registrations.registered : registrations.waitlist;
 		const emails = registrationsToUse
 			.filter((reg) => reg.status !== "pending" && reg.userEmail !== "")
 			.map((reg) => reg.userEmail);
 
 		if (copy) {
-			try {
-				await navigator.clipboard.writeText(emails.join("\n"));
-				toast.success("E-postlisten er kopiert til utklippstavlen");
-			} catch {
-				toast.error("Kunne ikke kopiere e-postlisten. Prøv igjen.");
-			}
+			copyText(
+				emails.join("\n"),
+				"E-postlisten er kopiert til utklippstavlen",
+				"Kunne ikke kopiere e-postlisten. Prøv igjen.",
+			);
 			return;
 		}
 
@@ -110,19 +110,18 @@ export function Registrations({
 		window.open(mailto, "_blank", "noopener,noreferrer");
 	};
 
-	const handleCopyParticipantList = async () => {
+	const handleCopyParticipantList = () => {
 		const participantList = registrations.registered
 			.map((registration) => {
 				return `${registration.userName}\t${registration.userEmail.split("@")[0]}`;
 			})
 			.join("\n");
 
-		try {
-			await navigator.clipboard.writeText(participantList);
-			toast.success("Deltaker liste kopiert");
-		} catch {
-			toast.error("Kunne ikke kopiere deltakerlisten. Prøv igjen.");
-		}
+		copyText(
+			participantList,
+			"Deltaker liste kopiert",
+			"Kunne ikke kopiere deltakerlisten. Prøv igjen.",
+		);
 	};
 
 	const columns = createColumns(

@@ -8,11 +8,11 @@ import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Note } from "@workspace/ui/components/note";
 import { Panel, PanelBody } from "@workspace/ui/components/panel";
+import { copyText } from "@workspace/ui/lib/copy-text";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Copy, ExternalLink } from "lucide-react";
 import Link from "next/link";
-import { toast } from "sonner";
 import { CancelInvoiceButton } from "./cancel-invoice-button";
 import { ConfirmSponsorStart } from "./confirm-sponsor-start";
 import { KIND_LABELS } from "./invoice-labels";
@@ -22,13 +22,8 @@ import { MarkSentButton, MarkUnsentButton } from "./mark-sent-button";
 type InvoiceDetails = NonNullable<FunctionReturnType<typeof api.invoicing.admin.get>>;
 type ReadyPreview = Extract<InvoiceDetails["preview"], { kind: "ready" }>;
 
-async function copy(text: string) {
-	try {
-		await navigator.clipboard.writeText(text);
-		toast.success("Kopiert");
-	} catch {
-		toast.error("Kunne ikke kopiere. Merk og kopier teksten manuelt.");
-	}
+function copy(text: string) {
+	copyText(text, "Kopiert", "Kunne ikke kopiere. Merk og kopier teksten manuelt.");
 }
 
 function CopyField({
@@ -48,7 +43,7 @@ function CopyField({
 				variant="ghost"
 				aria-label={`Kopier ${label.toLowerCase()}`}
 				title={`Kopier ${label.toLowerCase()}`}
-				onClick={() => void copy(copyValue)}
+				onClick={() => copy(copyValue)}
 			>
 				<Copy className="size-4" />
 			</Button>
@@ -79,7 +74,7 @@ function InvoiceFields({ preview }: Readonly<{ preview: ReadyPreview }>) {
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<h2 className="text-base font-semibold">Opplysninger til Fiken</h2>
 				<div className="flex flex-wrap gap-2">
-					<Button size="sm" variant="outline" onClick={() => void copy(allFields)}>
+					<Button size="sm" variant="outline" onClick={() => copy(allFields)}>
 						<Copy className="size-4" />
 						Kopier alt
 					</Button>

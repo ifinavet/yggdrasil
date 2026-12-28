@@ -77,7 +77,7 @@ export function DetailRow({
 					size="icon-lg"
 					className={ACTION}
 					aria-label={`Kopier ${label.toLowerCase()}`}
-					onClick={() => copyText(label, copy)}
+					onClick={() => copyText(copy, `${label} er kopiert`)}
 				>
 					<Copy aria-hidden />
 				</ActionButton>

@@ -5,9 +5,9 @@ import { huginUrl } from "@workspace/shared/constants/hugin-url";
 import { formatDay } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { EmptyState } from "@workspace/ui/components/empty-state";
+import { copyText } from "@workspace/ui/lib/copy-text";
 import { Link2 } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { toast } from "sonner";
 
 const FORM_URL = `${huginUrl()}/bestill-bedpres`;
 
@@ -41,13 +41,12 @@ export function DistributionEmpty({
 		router.replace(`${pathname}?${params.toString()}`, { scroll: false });
 	};
 
-	const copyFormLink = async () => {
-		try {
-			await navigator.clipboard.writeText(FORM_URL);
-			toast.success("Lenken til skjemaet er kopiert.");
-		} catch {
-			toast.error(`Kunne ikke kopiere lenken. Den er ${FORM_URL}`);
-		}
+	const copyFormLink = () => {
+		copyText(
+			FORM_URL,
+			"Lenken til skjemaet er kopiert.",
+			`Kunne ikke kopiere lenken. Den er ${FORM_URL}`,
+		);
 	};
 
 	return (
@@ -56,7 +55,7 @@ export function DistributionEmpty({
 			action={
 				<>
 					{semester.status === "open" && (
-						<Button variant="outline" onClick={() => void copyFormLink()}>
+						<Button variant="outline" onClick={() => copyFormLink()}>
 							<Link2 aria-hidden />
 							Kopier lenke til skjemaet
 						</Button>
