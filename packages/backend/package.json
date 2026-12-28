@@ -41,7 +41,7 @@
 		"@vitest/coverage-v8": "5.1.2",
 		"convex-test": "0.0.76",
 		"typescript": "catalog:",
-		"vite": "8.4.5",
+		"vite": "8.4.6",
 		"vitest": "catalog:"
 	},
 	"exports": {
