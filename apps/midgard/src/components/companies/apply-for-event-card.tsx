@@ -15,7 +15,7 @@ import { ArrowRight } from "lucide-react";
 import { cacheLife } from "next/cache";
 import ContainerCard from "@/components/cards/container-card";
 
-const CARD = "gap-3 bg-primary-light dark:bg-zinc-800";
+const CARD = "gap-3 bg-primary-light dark:bg-muted";
 
 export default async function ApplyForEventCard() {
 	"use cache";

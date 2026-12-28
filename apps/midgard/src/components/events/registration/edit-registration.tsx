@@ -66,7 +66,7 @@ export default function EditRegistration({
 			<DialogTrigger asChild>
 				<Button
 					type="button"
-					className="w-3/4 rounded-xl bg-violet-400 py-8 text-lg text-balance whitespace-normal text-primary-foreground opacity-100! hover:cursor-pointer hover:bg-violet-500 md:w-1/2 dark:bg-violet-300 dark:text-zinc-800"
+					className="bg-edit text-edit-foreground hover:bg-edit w-3/4 rounded-xl py-8 text-lg text-balance whitespace-normal opacity-100! hover:cursor-pointer hover:brightness-90 md:w-1/2"
 					onClick={() => setOpen(true)}
 					disabled={disabled}
 				>

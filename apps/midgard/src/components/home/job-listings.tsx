@@ -60,7 +60,7 @@ export default async function JobListings() {
 						<div className="flex justify-center">
 							<Button
 								asChild
-								className="mx-8 bg-emerald-600 py-6 font-semibold text-primary-foreground hover:bg-emerald-700 md:w-1/3"
+								className="bg-go hover:bg-go-strong mx-8 py-6 font-semibold text-primary-foreground md:w-1/3"
 							>
 								<Link href={"/job-listings"}>Se alle stillingsannonser</Link>
 							</Button>

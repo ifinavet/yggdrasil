@@ -16,7 +16,7 @@ export default function JobListingDetailSkeleton() {
 					</div>
 				</div>
 
-				<div className="flex flex-col gap-4 rounded-xl bg-zinc-100 px-10 py-8 md:px-12 dark:bg-zinc-800">
+				<div className="flex flex-col gap-4 rounded-xl bg-muted px-10 py-8 md:px-12">
 					<Skeleton className="h-9 w-3/4 rounded-md" />
 
 					<div className="space-y-6">
@@ -38,12 +38,12 @@ export default function JobListingDetailSkeleton() {
 				<div>
 					<div className="relative aspect-square w-full">
 						<div className="absolute top-0 left-0 h-1/2 w-full bg-transparent"></div>
-						<div className="absolute bottom-0 left-0 h-1/2 w-full rounded-t-xl bg-zinc-100 dark:bg-zinc-800"></div>
-						<div className="absolute inset-12 grid place-content-center rounded-full border-2 border-neutral-300 bg-white dark:bg-zinc-100/80">
+						<div className="absolute bottom-0 left-0 h-1/2 w-full rounded-t-xl bg-muted"></div>
+						<div className="border-logo-border bg-logo absolute inset-12 grid place-content-center rounded-full border-2">
 							<Skeleton className="h-32 w-32 rounded-full" />
 						</div>
 					</div>
-					<div className="rounded-b-xl bg-zinc-100 px-8 pb-8 dark:bg-zinc-800">
+					<div className="rounded-b-xl bg-muted px-8 pb-8">
 						<div className="pt-4">
 							<ParagraphSkeleton lines={3} />
 						</div>
@@ -51,7 +51,7 @@ export default function JobListingDetailSkeleton() {
 				</div>
 
 				<div className="grid grid-cols-1 gap-4">
-					<div className="flex flex-wrap gap-4 rounded-xl bg-zinc-100 px-6 py-4 dark:bg-zinc-800">
+					<div className="flex flex-wrap gap-4 rounded-xl bg-muted px-6 py-4">
 						<div className="flex w-full flex-col justify-between">
 							<div className="space-y-2">
 								<Skeleton className="h-6 w-32 rounded-md" />
@@ -63,7 +63,7 @@ export default function JobListingDetailSkeleton() {
 							</div>
 						</div>
 					</div>
-					<div className="flex flex-wrap gap-4 rounded-xl bg-zinc-100 px-6 py-4 dark:bg-zinc-800">
+					<div className="flex flex-wrap gap-4 rounded-xl bg-muted px-6 py-4">
 						<div className="flex w-full flex-col justify-between">
 							<div className="space-y-2">
 								<Skeleton className="h-6 w-32 rounded-md" />

@@ -25,8 +25,8 @@ export default async function MainSponsorCard({ className }: Readonly<{ classNam
 			<h1 className="text-4xl font-bold tracking-tight text-balance hyphens-manual text-primary dark:text-primary-foreground">
 				Hoved&shy;samarbeids&shy;partner
 			</h1>
-			<div className="flex flex-col items-center gap-6 rounded-xl bg-primary-light px-4 py-16 md:px-8 lg:flex-row dark:bg-gray-800">
-				<div className="grid aspect-square size-32 place-content-center rounded-full border-2 border-neutral-300 bg-white">
+			<div className="flex flex-col items-center gap-6 rounded-xl bg-primary-light px-4 py-16 md:px-8 lg:flex-row dark:bg-primary">
+				<div className="border-logo-border bg-logo grid aspect-square size-32 place-content-center rounded-full border-2">
 					{mainSponsor?.imageUrl && (
 						<Image
 							src={mainSponsor.imageUrl}

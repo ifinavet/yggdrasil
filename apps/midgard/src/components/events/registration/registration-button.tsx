@@ -43,7 +43,7 @@ export default function RegistrationButton({
 		return (
 			<Button
 				type="button"
-				className="w-3/4 rounded-xl bg-zinc-800 py-8 text-center text-lg text-balance whitespace-normal text-primary-foreground hover:cursor-pointer hover:bg-zinc-700"
+				className="bg-inverse hover:bg-inverse/90 w-3/4 rounded-xl py-8 text-center text-lg text-balance whitespace-normal text-primary-foreground hover:cursor-pointer"
 				asChild
 			>
 				<Link
@@ -65,7 +65,7 @@ export default function RegistrationButton({
 		return (
 			<Button
 				asChild
-				className="h-auto w-3/4 rounded-xl bg-amber-600 py-8 text-lg text-balance whitespace-normal text-primary-foreground hover:cursor-pointer hover:bg-amber-700"
+				className="bg-caution hover:bg-caution h-auto w-3/4 rounded-xl py-8 text-lg text-balance whitespace-normal text-primary-foreground hover:cursor-pointer hover:brightness-90"
 			>
 				<Link href="/profile#prikker">For mange prikker til å kunne melde deg på.</Link>
 			</Button>
@@ -76,7 +76,7 @@ export default function RegistrationButton({
 		return (
 			<RegisterForm
 				event={event}
-				className={`w-3/4 rounded-xl bg-emerald-600 px-6 py-8 text-center text-lg font-semibold text-balance whitespace-normal text-primary-foreground hover:cursor-pointer hover:bg-emerald-700 md:w-1/2`}
+				className={`bg-go hover:bg-go-strong w-3/4 rounded-xl px-6 py-8 text-center text-lg font-semibold text-balance whitespace-normal text-primary-foreground hover:cursor-pointer md:w-1/2`}
 				waitlist={availableSpots <= 0 || registrationSummary.waitlistCount > 0}
 			/>
 		);
@@ -86,7 +86,7 @@ export default function RegistrationButton({
 		return (
 			<Button
 				asChild
-				className="w-3/4 rounded-xl bg-emerald-600 px-6 py-8 text-center text-lg font-semibold text-balance whitespace-normal text-primary-foreground hover:bg-emerald-700 md:w-1/2"
+				className="bg-go hover:bg-go-strong w-3/4 rounded-xl px-6 py-8 text-center text-lg font-semibold text-balance whitespace-normal text-primary-foreground md:w-1/2"
 			>
 				<Link href={`/events/${event._id}/registration/${ownRegistration._id}`}>
 					Svar på tilbudet

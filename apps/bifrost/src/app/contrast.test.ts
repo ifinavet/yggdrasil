@@ -17,6 +17,8 @@ const MIN_TEXT = 4.5;
 const MIN_GRAPHIC = 3;
 const MIN_SERIES_DISTANCE = 0.15;
 const RUNTIME_COLOR = "(--color-bg)";
+const PALETTE_CLASS =
+	/(?:bg|text|border|ring|fill|stroke|outline|decoration|divide|shadow|from|via|to)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}/g;
 const NOT_COLOR = /^(?:[\d.]|repeating-linear-gradient)/;
 const UTILITY =
 	/^((?:\S+:)*)(!?)(bg|text)-([a-z][\w-]*|\[[^\]]+\]|\(--[\w-]+\))(?:\/([\d.]+|\[[\d.]+%?\]))?(!?)$/;
@@ -212,6 +214,23 @@ describe("class lists", () => {
 	])("%s", (classes, readable) => {
 		const ratios = MODES.map((mode) => lowestContrast({ classes, holdsText: true }, mode));
 		expect(Math.min(...ratios) >= MIN_TEXT).toBe(readable);
+	});
+});
+
+describe("palette classes", () => {
+	it("stay out of apps and shared components", () => {
+		const files = globSync(["apps/*/src/**/*.{ts,tsx}", "packages/ui/src/**/*.{ts,tsx}"], {
+			cwd: root,
+			exclude: ["**/*.test.*", "apps/bifrost/src/constants/resource-constants.ts"],
+		});
+		expect(files.length).toBeGreaterThan(500);
+		const found = files.flatMap((file) =>
+			Array.from(
+				readFileSync(join(root, file), "utf8").matchAll(PALETTE_CLASS),
+				([name]) => `${file} ${name}`,
+			),
+		);
+		expect(found).toEqual([]);
 	});
 });
 

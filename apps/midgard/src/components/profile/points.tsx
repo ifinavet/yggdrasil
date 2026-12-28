@@ -28,10 +28,7 @@ export default async function Points({ className }: Readonly<{ className?: strin
 	return (
 		<Box
 			tone="plain"
-			className={cn(
-				"grid gap-4 border-primary/20 px-8 py-10 shadow-sm dark:bg-zinc-800",
-				className,
-			)}
+			className={cn("grid gap-4 border-primary/20 px-8 py-10 shadow-sm dark:bg-muted", className)}
 		>
 			<div className="grid gap-6">
 				<div className="flex w-full justify-center gap-4">
@@ -40,12 +37,12 @@ export default async function Points({ className }: Readonly<{ className?: strin
 						return (
 							<div
 								key={`point-${idx}`}
-								className={`aspect-square h-full min-h-16 w-full max-w-16 rounded-full ${idx <= numberOfPoints ? "bg-primary dark:bg-primary-light" : "bg-zinc-300/50 dark:bg-zinc-700/50"}`}
+								className={`aspect-square h-full min-h-16 w-full max-w-16 rounded-full ${idx <= numberOfPoints ? "bg-primary dark:bg-primary-light" : "bg-border"}`}
 							/>
 						);
 					})}
 				</div>
-				<p className="text-sm tracking-normal text-zinc-600 dark:text-muted-foreground">
+				<p className="text-sm tracking-normal text-muted-foreground">
 					{getPointsText(numberOfPoints)}
 				</p>
 				{points && points.length > 0 && (
@@ -58,7 +55,7 @@ export default async function Points({ className }: Readonly<{ className?: strin
 								className="grid gap-1 border-primary/20 px-4 py-3 text-sm"
 							>
 								<span>{point.reason}</span>
-								<span className="text-zinc-600 dark:text-muted-foreground">
+								<span className="text-muted-foreground">
 									{`Forsvinner ${formatOsloDate(point.expiresAt, DATE_PATTERNS.shortDateWithYear)}`}
 								</span>
 							</Box>

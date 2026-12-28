@@ -48,8 +48,8 @@ function getRegistrationStatus(event: EventWithParticipationCount) {
 		statusMessage,
 		cardColor:
 			registrationIsOpen && !isDayAfterEvent
-				? "border-emerald-700 bg-emerald-700"
-				: "border-zinc-400 bg-zinc-400",
+				? "border-go-strong bg-go-strong"
+				: "border-idle-surface bg-idle-surface",
 	};
 }
 
@@ -79,7 +79,7 @@ function EventDetails({ event }: Readonly<{ event: EventWithParticipationCount }
 	const participantsLimit = event.participationLimit;
 
 	return (
-		<div className="flex w-full flex-col justify-between gap-6 px-4 py-4 text-zinc-100 sm:pr-4 md:col-span-5 md:px-0 lg:pr-32">
+		<div className="flex w-full flex-col justify-between gap-6 px-4 py-4 text-primary-foreground sm:pr-4 md:col-span-5 md:px-0 lg:pr-32">
 			<EventHeader title={event.title} teaser={event.teaser} />
 			<EventMetadata eventStart={event.eventStart} participantsLimit={participantsLimit} />
 		</div>
@@ -134,7 +134,7 @@ function CompanyImage({
 	title: string;
 }>) {
 	return (
-		<div className="relative col-span-2 grid h-full min-h-32 place-content-center rounded-r-md bg-white px-6 py-4 dark:bg-zinc-100/95">
+		<div className="bg-logo relative col-span-2 grid h-full min-h-32 place-content-center rounded-r-md px-6 py-4">
 			{imageUrl && (
 				<Image
 					src={imageUrl}

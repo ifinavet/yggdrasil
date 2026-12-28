@@ -80,7 +80,7 @@ async function Events() {
 				<h1 className="scroll-m-20 text-center text-5xl font-extrabold tracking-tight text-balance text-primary dark:text-primary-foreground">
 					Arrangementer
 				</h1>
-				<h3 className="scroll-m-20 text-center text-2xl font-semibold tracking-tight text-zinc-700 dark:text-zinc-300">
+				<h3 className="scroll-m-20 text-center text-2xl font-semibold tracking-tight text-foreground/80">
 					{EVENT_SEMESTER_LABELS[semester]} {year}
 				</h3>
 			</div>
