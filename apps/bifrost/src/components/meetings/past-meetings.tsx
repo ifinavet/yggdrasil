@@ -4,6 +4,13 @@ import { formatSemesterDay } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
 import { SearchField } from "@workspace/ui/components/search-field";
 import { SegmentedControl, SegmentedControlItem } from "@workspace/ui/components/segmented-control";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@workspace/ui/components/select";
 import { useBrowserOptIn } from "@workspace/ui/hooks/use-browser-opt-in";
 import { cn } from "@workspace/ui/lib/utils";
 import Link from "next/link";
@@ -20,6 +27,7 @@ import {
 } from "./history";
 import type { Meeting } from "./meeting-overview";
 
+const RECENT_YEARS = 3;
 const columns = "grid grid-cols-[5.5rem_1.75rem_minmax(0,1fr)_minmax(0,1.8fr)] gap-x-2 px-4";
 
 function MeetingRow({ meeting, newMonth }: Readonly<{ meeting: MeetingEntry; newMonth: boolean }>) {
@@ -84,7 +92,9 @@ function MeetingHistory({ meetings }: Readonly<{ meetings: readonly MeetingEntry
 	const [search, setSearch] = useState(params.get("search") ?? "");
 	const years = [...new Set(meetings.map(({ date }) => meetingYear(date)))];
 	const year = years.find((option) => option === params.get("year")) ?? years[0] ?? "";
+	const older = years.slice(RECENT_YEARS);
 	const searching = search.trim() !== "";
+	const chosen = searching ? "" : year;
 	const shown = useMemo(
 		() =>
 			searching
@@ -101,27 +111,48 @@ function MeetingHistory({ meetings }: Readonly<{ meetings: readonly MeetingEntry
 		else next.delete("search");
 		window.history.replaceState(null, "", `${pathname}?${next}`);
 	};
+	const pick = (option: string) => {
+		if (option) show({ year: option, search: "" });
+	};
 
 	return (
 		<div className="overflow-hidden rounded-lg border bg-card">
-			<div className="flex flex-col gap-2 border-b bg-muted p-2 xl:flex-row xl:items-center xl:justify-between">
-				<SegmentedControl
-					aria-label="År"
-					value={searching ? "" : year}
-					onValueChange={(option) => show({ year: option, search: "" })}
-					className="grid grid-flow-row grid-cols-[repeat(auto-fill,minmax(3.25rem,1fr))] p-0 sm:flex sm:flex-wrap"
-				>
-					{years.map((option) => (
-						<SegmentedControlItem key={option} value={option} className="px-2.5 tabular-nums">
-							{option}
-						</SegmentedControlItem>
-					))}
-				</SegmentedControl>
+			<div className="flex flex-col gap-2 border-b bg-muted p-2 md:flex-row md:items-center md:justify-between">
+				<div className="flex items-center gap-1">
+					<SegmentedControl aria-label="År" value={chosen} onValueChange={pick} className="p-0">
+						{years.slice(0, RECENT_YEARS).map((option) => (
+							<SegmentedControlItem key={option} value={option} className="tabular-nums">
+								{option}
+							</SegmentedControlItem>
+						))}
+					</SegmentedControl>
+					{older.length > 0 && (
+						<Select value={older.includes(chosen) ? chosen : ""} onValueChange={pick}>
+							<SelectTrigger
+								size="sm"
+								aria-label="Eldre år"
+								className={cn(
+									"w-20 border-transparent px-3 text-xs font-medium tabular-nums shadow-none dark:bg-transparent",
+									older.includes(chosen) && "bg-card shadow-xs dark:bg-card",
+								)}
+							>
+								<SelectValue placeholder="Eldre" />
+							</SelectTrigger>
+							<SelectContent>
+								{older.map((option) => (
+									<SelectItem key={option} value={option} className="tabular-nums">
+										{option}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					)}
+				</div>
 				<SearchField
 					value={search}
 					onChange={(text) => show({ year, search: text })}
 					placeholder="Søk på dato eller person"
-					className="bg-card xl:w-72"
+					className="bg-card md:w-72"
 				/>
 			</div>
 			{shown.length > 0 ? (

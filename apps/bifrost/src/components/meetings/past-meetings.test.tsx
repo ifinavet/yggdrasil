@@ -110,6 +110,27 @@ describe("past meetings", () => {
 		);
 	});
 
+	it.each([
+		["?year=2027", "2027", "Eldre"],
+		["?year=2019", undefined, "2019"],
+		["?year=2019&search=eline", undefined, "Eldre"],
+	])("marks the year for %s", (query, recent, earlier) => {
+		history.replaceState(null, "", query);
+		const dates = ["2024-02-01", "2019-02-01"];
+		render(past, [...archive, ...dates.map((date) => archived({ _id: date, date }))]);
+		const years = [...container.querySelectorAll('[role="radio"]')];
+		expect(years.map(({ textContent }) => textContent)).toEqual(["2027", "2026", "2024"]);
+		expect(years.find((node) => node.getAttribute("aria-checked") === "true")?.textContent).toBe(
+			recent,
+		);
+		expect(container.querySelector('[aria-label="Eldre år"]')?.textContent).toBe(earlier);
+	});
+
+	it("has no older years to choose with three or fewer", () => {
+		render(past, archive);
+		expect(container.querySelector('[aria-label="Eldre år"]')).toBeNull();
+	});
+
 	it("clears the search when a year is chosen", async () => {
 		render(past, archive);
 		search("eline");
