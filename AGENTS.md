@@ -7,6 +7,8 @@ This file is the project's committed home for project-intrinsic agent knowledge:
 ## Implementation conventions
 
 - One copy of each component, helper, constant and validator, across all apps. Before writing one, grep `packages/ui`, `packages/shared` and the other apps for what it does, not only its name, and check the installed libraries. At the second use, move it in the same PR: components and hooks to `packages/ui`, helpers, constants and rules to `packages/shared`, both without feature or app names, and point every use at it. Code with one use stays in its feature folder.
+- Build screens only from the components in `packages/ui/src/components`, headings, boxes, notes and empty states included. Make your own only when the interface demands something the library cannot do, and put it in the library if another screen could use it.
+- Every library component works on phones: at 320 and 390 px nothing scrolls sideways or is cut off on either side, touch targets are at least 44 px and inputs use 16 px text. Fix a phone problem in the component, not on the page.
 - Forms use the fields in `packages/ui/src/components/form-fields.tsx`: `TextField`, `SelectField` and the others, and `LabeledField` around any other control. Values edited in place use `inline-fields.tsx`, `field-editor.tsx` and `detail-row.tsx` beside it.
 - Use the supported APIs of installed libraries: Zod for validation, TanStack React Form for frontend form state, and date-fns with explicit timezone support for calendar calculations. Date and semester helpers live in `packages/shared/time`.
 - Use bounded queries and batches as data grows. Prefer small, clear modules over speculative abstractions.
@@ -17,9 +19,9 @@ This file is the project's committed home for project-intrinsic agent knowledge:
 
 An override in `biome.json` replaces a rule's options instead of adding to them.
 
-## Colors
+## Colors and text sizes
 
-The apps and packages only use color tokens from `packages/ui/src/styles/globals.css` or the app's own `globals.css`, never fixed palette classes such as `bg-zinc-100`. `apps/bifrost/src/app/contrast.test.ts` fails on a palette class in any app or package, or an unreadable Bifrost or shared class list, so put the text color in the same class list as a colored background.
+The apps and packages only use color tokens from `packages/ui/src/styles/globals.css` or the app's own `globals.css`, never fixed palette classes such as `bg-zinc-100`. Text sizes come from the Tailwind scale and `text-caption`, never `text-[13px]`. `apps/bifrost/src/app/contrast.test.ts` fails on either in any app or package, or on an unreadable Bifrost or shared class list. Fix the class instead of adding an exception, and put the text color in the same class list as a colored background.
 
 ## Dependency updates
 
