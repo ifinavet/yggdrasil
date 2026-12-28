@@ -314,6 +314,7 @@ export function RevenueByCompany({ stats }: Readonly<{ stats: readonly CompanySt
 			<BarList
 				height={10}
 				rows={rows.map((row) => ({
+					id: row.key,
 					label: row.name,
 					value: formatNokFromOre(row.ore),
 					width: row.ore / biggest,

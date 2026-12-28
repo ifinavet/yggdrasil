@@ -2,7 +2,6 @@ import { meetingLines } from "@workspace/shared/board-meetings";
 import { docUrl } from "@workspace/shared/constants";
 import { escapeSlack } from "@workspace/shared/slack/alerts";
 import { formatDay } from "@workspace/shared/time";
-
 import type { NoticeKind, Plan } from "./rules";
 
 function heading(kind: NoticeKind, plan: Plan, announced: Plan | undefined) {

@@ -77,7 +77,13 @@ export function Rows({ children }: Readonly<{ children: ReactNode }>) {
 	);
 }
 
-type ListedBar = Readonly<{ label: string; value: ReactNode; width: number; detail: ReactNode }>;
+type ListedBar = Readonly<{
+	id?: string;
+	label: string;
+	value: ReactNode;
+	width: number;
+	detail: ReactNode;
+}>;
 
 export function BarList({
 	rows,
@@ -88,7 +94,7 @@ export function BarList({
 		<Rows>
 			{rows.map((row) => (
 				<RowShell
-					key={row.label}
+					key={row.id ?? row.label}
 					label={row.label}
 					value={row.value}
 					tip={

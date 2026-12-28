@@ -12,7 +12,6 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../functions";
 import { enqueueSystemMessage } from "../../iam/notifications";
 import { bifrostOrigin } from "../../lib/origins";
-
 import { queueEventNotification } from "../slack/state";
 
 export function planningUrl(event: Doc<"events">, modal = "prepare") {
