@@ -63,7 +63,7 @@ function DropdownNavigation({ className }: Readonly<{ className?: string }>) {
 				</Button>
 			</PopoverTrigger>
 			<PopoverContent className={cn("z-120", className)} align="end">
-				<div className="grid gap-4">
+				<div className="grid [&_a,&_button]:flex [&_a,&_button]:min-h-11 [&_a,&_button]:items-center">
 					<Link href="/events" className="hover:underline" onClick={() => setOpen(false)}>
 						Arrangementer
 					</Link>
