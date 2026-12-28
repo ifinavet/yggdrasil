@@ -25,7 +25,7 @@ export type Replacement = Readonly<{ find: string; replace: string }>;
 export type Link = Readonly<{ text: string; docId: string }>;
 
 function quoted(value: string) {
-	return `'${value.replaceAll("\\", "\\\\").replaceAll("'", String.raw`\'`)}'`;
+	return `'${value.replaceAll(/[\\']/g, "\\$&")}'`;
 }
 
 export function googleDocsClient(config: GoogleConfig) {

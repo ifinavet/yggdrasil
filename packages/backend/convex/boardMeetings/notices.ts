@@ -58,7 +58,7 @@ export const startDue = internalMutation({
 	returns: v.null(),
 	handler: async (ctx) => {
 		const settings = await currentSettings(ctx);
-		if (!settings) return null;
+		if (!settings) return;
 		const now = Date.now();
 		const [meetings, collision] = await Promise.all([
 			upcomingMeetings(ctx, osloToday(now)),
@@ -72,7 +72,6 @@ export const startDue = internalMutation({
 				ctx.scheduler.runAfter(0, internal.boardMeetings.actions.sendNotice, { meetingId: _id }),
 			),
 		);
-		return null;
 	},
 });
 
@@ -114,7 +113,7 @@ export const complete = internalMutation({
 	returns: v.null(),
 	handler: async (ctx, { job, docId }) => {
 		const meeting = await ctx.db.get(job.meetingId);
-		if (!meeting) return null;
+		if (!meeting) return;
 		const revision = (meeting.revision ?? 0) + 1;
 		await ctx.db.patch(meeting._id, {
 			docId,
@@ -130,7 +129,6 @@ export const complete = internalMutation({
 			text: noticeText(job.kind, job.plan, job.announced, docId),
 			clientMsgId: `board-meeting:${meeting._id}:${revision}`,
 		});
-		return null;
 	},
 });
 
@@ -151,10 +149,9 @@ export const fail = internalMutation({
 	returns: v.null(),
 	handler: async (ctx, { meetingId, error }) => {
 		const meeting = await ctx.db.get(meetingId);
-		if (!meeting) return null;
+		if (!meeting) return;
 		await ctx.db.patch(meetingId, { leaseUntil: undefined, lastError: error });
 		await alertFailure(ctx, meeting);
-		return null;
 	},
 });
 
@@ -164,5 +161,5 @@ export async function isObsoleteNotice(
 	revision: number,
 ) {
 	const meeting = meetingId && (await ctx.db.get(meetingId));
-	return !meeting || meeting.revision !== revision || meeting.date < osloToday(Date.now());
+	return meeting?.revision !== revision || meeting.date < osloToday(Date.now());
 }

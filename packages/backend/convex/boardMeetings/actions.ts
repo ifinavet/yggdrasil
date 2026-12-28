@@ -61,11 +61,11 @@ async function prepareMinutes(job: NoticeJob): Promise<string> {
 export const sendNotice = internalAction({
 	args: { meetingId: v.id("boardMeetings") },
 	returns: v.null(),
-	handler: async (ctx, { meetingId }): Promise<null> => {
+	handler: async (ctx, { meetingId }): Promise<void> => {
 		const job: NoticeJob | null = await ctx.runMutation(internal.boardMeetings.notices.claim, {
 			meetingId,
 		});
-		if (!job) return null;
+		if (!job) return;
 		try {
 			const docId = await prepareMinutes(job);
 			await ctx.runMutation(internal.boardMeetings.notices.complete, { job, docId });
@@ -75,7 +75,6 @@ export const sendNotice = internalAction({
 				error: errorMessage(error),
 			});
 		}
-		return null;
 	},
 });
 
