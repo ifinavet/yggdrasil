@@ -140,7 +140,7 @@ export const getAll = query({
 	},
 });
 
-async function studyProgramFor(
+async function getStudyProgram(
 	ctx: QueryCtx,
 	userId: Id<"users"> | undefined,
 	uioEmail: string | undefined,
@@ -203,7 +203,7 @@ export const getAllInternals = query({
 					fullName: user ? `${user.firstName} ${user.lastName}` : "Ukjent, Error",
 					email: account?.workspaceEmail ?? user?.email ?? "Ukjent, Error",
 					uioEmail: account?.uioEmail,
-					studyProgram: await studyProgramFor(ctx, userId, account?.uioEmail),
+					studyProgram: await getStudyProgram(ctx, userId, account?.uioEmail),
 					image: user?.image,
 					isSelf: _id === own?._id,
 					...(isAdmin ? await managementDetails(ctx, userId, account) : {}),
@@ -231,7 +231,7 @@ export const getPendingMembers = query({
 				fullName: fullName(await accountName(ctx, account)),
 				email: account.workspaceEmail,
 				uioEmail: account.uioEmail,
-				studyProgram: await studyProgramFor(ctx, undefined, account.uioEmail),
+				studyProgram: await getStudyProgram(ctx, undefined, account.uioEmail),
 			})),
 		);
 	},

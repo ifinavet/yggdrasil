@@ -14,7 +14,7 @@ import { orderRateLimiter } from "./rateLimits";
 const OUTDATED_FORM_MESSAGE = "Skjemaet er utdatert. Last inn siden på nytt.";
 const TOO_MANY_MESSAGE = "Det er sendt mange bestillinger på kort tid. Prøv igjen senere.";
 
-async function registryNameFor(orgNumber: string, now: number): Promise<string> {
+async function getRegistryName(orgNumber: string, now: number): Promise<string> {
 	if (!isValidOrgNumber(orgNumber)) throw new ConvexError("Organisasjonsnummeret er ugyldig.");
 	return (await requireActiveBrregUnit(orgNumber, now)).name;
 }
@@ -46,7 +46,7 @@ export const submit = action({
 
 		const registryName =
 			parsed.company.kind === "new"
-				? await registryNameFor(parsed.company.orgNumber, now)
+				? await getRegistryName(parsed.company.orgNumber, now)
 				: undefined;
 
 		const token = generateLinkToken();

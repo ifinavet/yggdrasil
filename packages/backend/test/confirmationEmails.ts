@@ -6,11 +6,11 @@ export function sentEmails() {
 	return vi.spyOn(transactionalEmail, "sendEmail").mockResolvedValue("email-id" as EmailId);
 }
 
-export function emailsFrom(spy: ReturnType<typeof sentEmails>) {
+export function collectEmails(spy: ReturnType<typeof sentEmails>) {
 	return spy.mock.calls.map((call) => (call as unknown as [unknown, SendEmailOptions])[1]);
 }
 
-export function tokenFrom(html: string | undefined) {
+export function extractToken(html: string | undefined) {
 	const token = html?.match(/bekreft#token=([\w-]+)/)?.[1];
 	if (!token) throw new Error("No confirmation link in the email");
 	return token;

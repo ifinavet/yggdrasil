@@ -1,7 +1,7 @@
 import { cn } from "@workspace/ui/lib/utils";
 import type { ComponentProps, ReactNode } from "react";
 import { inputClass, textareaClass } from "@/components/form-controls";
-import { QuestionBlock, questionDescribedBy } from "@/components/input-cards/question-block";
+import { getQuestionDescriptionIds, QuestionBlock } from "@/components/input-cards/question-block";
 import { isOptionalQuestion, type QuestionKey, questionNumber } from "@/lib/company-application";
 import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-questions";
 
@@ -48,7 +48,7 @@ export function ApplicationQuestion({
 export function answerAria(name: QuestionKey, error: string | undefined, { hint = false } = {}) {
 	return {
 		"aria-invalid": error ? true : undefined,
-		"aria-describedby": questionDescribedBy(name, { hint, invalid: Boolean(error) }),
+		"aria-describedby": getQuestionDescriptionIds(name, { hint, invalid: Boolean(error) }),
 	};
 }
 

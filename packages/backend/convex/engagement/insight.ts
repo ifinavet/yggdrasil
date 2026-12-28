@@ -392,14 +392,14 @@ function summarizeRatings(reports: readonly Doc<"feedbackReports">[]) {
 
 export const MAX_PRIKKER = 5000;
 
-async function prikkerMeasuredFrom(ctx: QueryCtx, now: number) {
+async function getPrikkerStart(ctx: QueryCtx, now: number) {
 	const earliest = await ctx.db.query("points").withIndex("by_creation_time").first();
 	const retained = now - POINT_LIFETIME_MS;
 	return Math.max(FIRST_INSIGHT_START, Math.min(earliest?._creationTime ?? retained, retained));
 }
 
 async function prikkerSince(ctx: QueryCtx, now: number) {
-	const from = await prikkerMeasuredFrom(ctx, now);
+	const from = await getPrikkerStart(ctx, now);
 	const recent = await ctx.db
 		.query("points")
 		.withIndex("by_creation_time", (q) => q.gte("_creationTime", from))
@@ -658,7 +658,7 @@ export const students = query({
 	},
 });
 
-async function applicationsFor(ctx: QueryCtx, semesterId: Id<"semesters">) {
+async function listApplications(ctx: QueryCtx, semesterId: Id<"semesters">) {
 	return await ctx.db
 		.query("companyApplications")
 		.withIndex("by_semesterId_and_status", (q) => q.eq("semesterId", semesterId))
@@ -839,7 +839,7 @@ async function applicationStatuses(ctx: QueryCtx, target: InsightSemester) {
 	const status = new Map<Id<"companies">, ApplicationState>();
 	const semester = await semesterByTerm(ctx, target);
 	if (!semester) return status;
-	const applications = await applicationsFor(ctx, semester._id);
+	const applications = await listApplications(ctx, semester._id);
 	const companyFor = applicationCompanyLookup(ctx);
 	const companies = await Promise.all(applications.map((application) => companyFor(application)));
 	for (const [index, application] of applications.entries()) {
@@ -864,7 +864,7 @@ async function semesterPlanDemand(ctx: QueryCtx, now: number) {
 						.query("semesterDates")
 						.withIndex("by_semesterId_and_date", (q) => q.eq("semesterId", found._id))
 						.take(MAX_APPLICATIONS),
-					applicationsFor(ctx, found._id),
+					listApplications(ctx, found._id),
 				]);
 				if (dates.length === 0) return null;
 				const offers = await Promise.all(
@@ -910,9 +910,9 @@ export const revenue = query({
 				.order("desc")
 				.take(MAX_EVENTS),
 			publishedListingsSince(ctx, now),
-			budgetFor(ctx, nextSemester(latestSemester(now)), now),
-			budgetFor(ctx, latestSemester(now), now),
-			invoicedIn(ctx, latestSemester(now), now),
+			buildBudget(ctx, nextSemester(latestSemester(now)), now),
+			buildBudget(ctx, latestSemester(now), now),
+			sumInvoices(ctx, latestSemester(now), now),
 			declinesBySemester(ctx),
 		]);
 		const events = allEvents.filter((event) => event.published);
@@ -983,7 +983,11 @@ async function docsById<Table extends "companyApplications" | "semesters">(
 	return new Map(unique.flatMap((id, index) => (docs[index] ? [[id, docs[index]]] : [])));
 }
 
-async function invoicedIn(ctx: QueryCtx, semester: ReturnType<typeof latestSemester>, now: number) {
+async function sumInvoices(
+	ctx: QueryCtx,
+	semester: ReturnType<typeof latestSemester>,
+	now: number,
+) {
 	const { start, end } = eventSemesterRange(semester.semester, semester.year);
 	const totals = { code: semesterCode(semester), sentOre: 0, sent: 0, pendingOre: 0, pending: 0 };
 	await Promise.all(
@@ -1037,7 +1041,7 @@ async function bookedEvents(ctx: QueryCtx, target: InsightSemester, now: number)
 	});
 }
 
-async function budgetFor(ctx: QueryCtx, target: InsightSemester, now: number) {
+async function buildBudget(ctx: QueryCtx, target: InsightSemester, now: number) {
 	const published = await bookedEvents(ctx, target, now);
 	const publishedOre = published.reduce((total, event) => total + event.priceOre, 0);
 	const empty = {
@@ -1057,7 +1061,7 @@ async function budgetFor(ctx: QueryCtx, target: InsightSemester, now: number) {
 	if (!semester) return empty;
 	const { start, end } = eventSemesterRange(target.semester, target.year);
 	const [applications, dates, publishedOrders] = await Promise.all([
-		applicationsFor(ctx, semester._id),
+		listApplications(ctx, semester._id),
 		ctx.db
 			.query("semesterDates")
 			.withIndex("by_semesterId_and_date", (q) => q.eq("semesterId", semester._id))

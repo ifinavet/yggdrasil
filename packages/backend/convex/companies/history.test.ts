@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertApplication,
 	insertEvent,
 	insertSemester,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
@@ -335,7 +335,7 @@ describe("company history", () => {
 		await grantRole(t, admin._id, "admin");
 		const student = await insertUser(t, "student@example.test");
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				asUser(t, student).query(api.companies.history.getHistory, { companyId }),
 			),
 		).toContain("Unauthorized");

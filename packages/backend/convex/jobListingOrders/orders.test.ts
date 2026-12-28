@@ -3,14 +3,14 @@ import { LOGO_MESSAGES } from "@workspace/shared/logo";
 import { formatNokFromOre } from "@workspace/shared/products";
 import { osloToday } from "@workspace/shared/time";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { emailsFrom, sentEmails, tokenFrom } from "../../test/confirmationEmails";
+import { collectEmails, extractToken, sentEmails } from "../../test/confirmationEmails";
 import {
 	asUser,
 	BILLING_ADDRESS,
 	DAY_IN_MS,
+	getRefusalMessage,
 	grantRole,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 	type TestBackend,
 	uploadLogo,
@@ -90,9 +90,9 @@ async function submitOrder(
 	const spy = sentEmails();
 	// biome-ignore lint/suspicious/noExplicitAny: tests send deliberately partial forms.
 	await t.action(api.jobListingOrders.submit.submit, { form: form as any, submissionId });
-	const emails = emailsFrom(spy);
+	const emails = collectEmails(spy);
 	spy.mockClear();
-	return { emails, token: emails.length ? tokenFrom(emails[0]?.html) : undefined, submissionId };
+	return { emails, token: emails.length ? extractToken(emails[0]?.html) : undefined, submissionId };
 }
 
 async function orders(t: TestBackend) {
@@ -105,7 +105,7 @@ async function onlyOrder(t: TestBackend) {
 	return order;
 }
 
-async function addressesOf(t: TestBackend, companyId?: Id<"companies">) {
+async function listAddresses(t: TestBackend, companyId?: Id<"companies">) {
 	const rows = await t.run((ctx) => ctx.db.query("billingAddresses").collect());
 	return rows
 		.filter((row) => row.companyId === companyId)
@@ -136,7 +136,7 @@ describe("submit", () => {
 			productName: "Stillingsannonse",
 			billing: { addressId: expect.any(String), reference: billing.reference },
 		});
-		expect(await addressesOf(f.t)).toEqual([BILLING_ADDRESS]);
+		expect(await listAddresses(f.t)).toEqual([BILLING_ADDRESS]);
 		expect(order.reference).toMatch(/^JL-\d{4}-0001$/);
 		expect(emails).toHaveLength(1);
 		expect(emails[0]?.to).toBe("ingrid@fjordkode.no");
@@ -198,7 +198,7 @@ describe("submit", () => {
 	])("refuses billing with only %o", async (given, message) => {
 		const f = await fixture();
 		expect(
-			await refusalMessageFrom(submitOrder(f.t, existingCompanyForm(f, { billing: given }))),
+			await getRefusalMessage(submitOrder(f.t, existingCompanyForm(f, { billing: given }))),
 		).toBe(message);
 	});
 
@@ -236,7 +236,7 @@ describe("submit", () => {
 			pick(ownId, { company: newCompany }),
 			pick(unclaimedId, { company: newCompany }),
 		]) {
-			expect(await refusalMessageFrom(refused)).toBe(
+			expect(await getRefusalMessage(refused)).toBe(
 				"Fakturaadressen finnes ikke lenger. Velg en annen.",
 			);
 		}
@@ -256,7 +256,7 @@ describe("submit", () => {
 				createdBy: f.adminId,
 			}),
 		);
-		const message = await refusalMessageFrom(submitOrder(f.t, existingCompanyForm(f)));
+		const message = await getRefusalMessage(submitOrder(f.t, existingCompanyForm(f)));
 		expect(message).toBe("Bestillingsskjemaet er stengt.");
 	});
 
@@ -264,7 +264,7 @@ describe("submit", () => {
 		const f = await fixture();
 		await f.t.run((ctx) => ctx.db.patch(f.companyId, { orgNumber: Number(VALID_ORG_NUMBER) }));
 		const logo = await uploadLogo(f.t);
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			submitOrder(
 				f.t,
 				existingCompanyForm(f, {
@@ -284,7 +284,7 @@ describe("submit", () => {
 	it("refuses a logo type the shared rules do not allow", async () => {
 		const f = await fixture();
 		const logo = await uploadLogo(f.t, "image/gif");
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			submitOrder(f.t, existingCompanyForm(f, { companyChanges: { logo } })),
 		);
 		expect(message).toBe(LOGO_MESSAGES.wrongType);
@@ -335,7 +335,7 @@ describe("confirm", () => {
 			},
 		});
 		expect((await onlyOrder(f.t)).status).toBe("confirmed");
-		expect(emailsFrom(spy).map((email) => email.to)).toEqual([
+		expect(collectEmails(spy).map((email) => email.to)).toEqual([
 			"ingrid@fjordkode.no",
 			"annonse@ifinavet.no",
 		]);
@@ -377,7 +377,7 @@ describe("confirm", () => {
 		expect(await f.t.mutation(api.jobListingOrders.orders.confirm, { token })).toEqual({
 			state: "expired",
 		});
-		const late = await refusalMessageFrom(
+		const late = await getRefusalMessage(
 			f.t.mutation(api.jobListingOrders.orders.saveFeedback, { token, feedback: "Fint" }),
 		);
 		expect(late).toBeTruthy();
@@ -406,7 +406,7 @@ describe("confirm", () => {
 		expect(await orders(f.t)).toHaveLength(0);
 		const items = await f.t.run((ctx) => ctx.db.query("jobListingOrderItems").collect());
 		expect(items).toHaveLength(0);
-		expect(await addressesOf(f.t)).toEqual([]);
+		expect(await listAddresses(f.t)).toEqual([]);
 	});
 
 	it("opens an update request when the company asked for changes", async () => {
@@ -430,7 +430,7 @@ describe("confirm", () => {
 	it("saves feedback on the receipt only after confirming", async () => {
 		const f = await fixture();
 		const { token = "" } = await submitOrder(f.t, existingCompanyForm(f));
-		const early = await refusalMessageFrom(
+		const early = await getRefusalMessage(
 			f.t.mutation(api.jobListingOrders.orders.saveFeedback, { token, feedback: "Fint" }),
 		);
 		expect(early).toBeTruthy();
@@ -461,7 +461,7 @@ describe("admin review", () => {
 			{ companyName: "Testbedrift", quantity: 2, updatePending: false },
 		]);
 		expect(
-			await refusalMessageFrom(f.t.query(api.jobListingOrders.admin.listPending, {})),
+			await getRefusalMessage(f.t.query(api.jobListingOrders.admin.listPending, {})),
 		).toBeTruthy();
 	});
 
@@ -479,9 +479,9 @@ describe("admin review", () => {
 			["Backendutvikler", true, f.companyId],
 			["Frontendutvikler", true, f.companyId],
 		]);
-		expect(await addressesOf(f.t, f.companyId)).toEqual([BILLING_ADDRESS]);
+		expect(await listAddresses(f.t, f.companyId)).toEqual([BILLING_ADDRESS]);
 		expect((await onlyOrder(f.t)).status).toBe("published");
-		const [published] = emailsFrom(spy);
+		const [published] = collectEmails(spy);
 		expect(published?.html).toContain(`/job-listings/${listings[0]?._id}`);
 	});
 
@@ -539,7 +539,7 @@ describe("admin review", () => {
 			existingCompanyForm(f, { companyChanges: { displayName: "Testbedrift Norge" } }),
 		);
 
-		const blocked = await refusalMessageFrom(
+		const blocked = await getRefusalMessage(
 			f.adminClient.mutation(api.jobListingOrders.admin.approve, { orderId }),
 		);
 		expect(blocked).toContain("endringen");
@@ -584,7 +584,7 @@ describe("admin review", () => {
 			registryName: "FJORDKODE AS",
 			description: "<p>Vi lager programvare.</p>",
 		});
-		expect(await addressesOf(f.t, created?._id)).toEqual([BILLING_ADDRESS]);
+		expect(await listAddresses(f.t, created?._id)).toEqual([BILLING_ADDRESS]);
 	});
 
 	it("rejects with a reason, closes the update request and emails the contact", async () => {
@@ -608,7 +608,7 @@ describe("admin review", () => {
 		});
 		const requests = await f.t.run((ctx) => ctx.db.query("companyUpdateRequests").collect());
 		expect(requests.map((request) => request.status)).toEqual(["rejected"]);
-		expect(emailsFrom(spy)[0]?.html).toContain("Lenken virker ikke.");
+		expect(collectEmails(spy)[0]?.html).toContain("Lenken virker ikke.");
 	});
 
 	it("lets an admin fix a listing before publishing", async () => {

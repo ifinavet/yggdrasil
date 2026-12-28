@@ -5,7 +5,7 @@ import { internalMutation, internalQuery } from "../functions";
 import { heldPosition } from "../users/organization/heldPosition";
 import { accountForUser, activeAccountFields } from "./accounts";
 import { isWorkspaceEmail, workspaceDomain } from "./config";
-import { accountName, linkedTo } from "./names";
+import { accountName, createUserLink } from "./names";
 import { driftKinds, googleStates, isCurrentStage } from "./schema";
 
 const MAX_DIRECTORY_ROWS = 2000;
@@ -112,7 +112,7 @@ export const ensureAccounts = internalMutation({
 			if (!user?.email) continue;
 			const own = await accountForUser(ctx, user._id, user.email);
 			if (own && isCurrentStage(own.stage)) {
-				if (own.userId !== user._id) await ctx.db.patch(own._id, linkedTo(user._id));
+				if (own.userId !== user._id) await ctx.db.patch(own._id, createUserLink(user._id));
 				continue;
 			}
 			const fields = activeAccountFields(user, {

@@ -33,15 +33,15 @@ type ChecklistEvent = FunctionReturnType<typeof api.events.queries.getEvent>;
 export function EventChecklistPanel({
 	preloadedEvent,
 }: Readonly<{ preloadedEvent: Preloaded<typeof api.events.queries.getEvent> }>) {
-	return <EventChecklistFor event={usePreloadedQuery(preloadedEvent)} />;
+	return <EventChecklistContent event={usePreloadedQuery(preloadedEvent)} />;
 }
 
 export function EventChecklistById({ eventId }: Readonly<{ eventId: Id<"events"> }>) {
 	const event = useQuery(api.events.queries.getEvent, { identifier: eventId });
-	return event ? <EventChecklistFor event={event} /> : <Skeleton className="h-64 rounded-lg" />;
+	return event ? <EventChecklistContent event={event} /> : <Skeleton className="h-64 rounded-lg" />;
 }
 
-function EventChecklistFor({ event }: Readonly<{ event: ChecklistEvent }>) {
+function EventChecklistContent({ event }: Readonly<{ event: ChecklistEvent }>) {
 	const now = useMinute();
 	const campaign = useQuery(api.feedback.delivery.status.getEventFeedbackDelivery, {
 		eventId: event._id,

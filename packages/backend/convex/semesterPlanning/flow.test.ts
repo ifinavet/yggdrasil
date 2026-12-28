@@ -1,16 +1,16 @@
 import { MIDGARD_URL } from "@workspace/shared/constants";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { emailsFrom, sentEmails, tokenFrom } from "../../test/confirmationEmails";
+import { collectEmails, extractToken, sentEmails } from "../../test/confirmationEmails";
 import {
-	activityFor,
 	applicationById,
 	asUser,
 	BILLING_ADDRESS,
 	getProductId,
+	getRefusalMessage,
 	grantRole,
 	insertInternal,
 	insertUser,
-	refusalMessageFrom,
+	listActivity,
 	setup,
 	uploadLogo,
 } from "../../test/fixtures";
@@ -73,7 +73,7 @@ describe("the whole journey", () => {
 				consent: true,
 			},
 		});
-		const token = tokenFrom(emailsFrom(sendEmail)[0]?.html);
+		const token = extractToken(collectEmails(sendEmail)[0]?.html);
 		await t.mutation(api.semesterPlanning.applications.confirmation.confirm, { token });
 		const [application] = await t.run((ctx) => ctx.db.query("companyApplications").collect());
 		const applicationId = application?._id;
@@ -90,7 +90,7 @@ describe("the whole journey", () => {
 		const secondOffer = await editor.mutation(offers.sendOffer, { applicationId });
 		await t.mutation(offers.accept, { token: secondOffer.linkToken, acceptTerms: true });
 		expect(
-			await refusalMessageFrom(t.mutation(offers.decline, { token: firstOffer.linkToken })),
+			await getRefusalMessage(t.mutation(offers.decline, { token: firstOffer.linkToken })),
 		).toBe("Tilbudet gjelder ikke lenger.");
 
 		await t.run((ctx) => ctx.db.patch(companyId, { orgNumber: Number(VALID_ORG_NUMBER) }));
@@ -112,7 +112,7 @@ describe("the whole journey", () => {
 			"iam/notifications:sendMessage",
 		]);
 
-		const history = (await activityFor(t, applicationId)).map((row) =>
+		const history = (await listActivity(t, applicationId)).map((row) =>
 			[row.type, row.actor, row.toStatus ?? row.date ?? ""].join(" "),
 		);
 		expect(history).toEqual([

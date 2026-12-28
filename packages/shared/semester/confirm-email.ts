@@ -16,7 +16,7 @@ export type ConfirmEmailText = Readonly<{
 	confirmEmailText?: string;
 }>;
 
-export function confirmEmailFor(
+export function createConfirmEmail(
 	semester: ConfirmEmailText | null | undefined,
 	companyName: string,
 ): { subject: string; paragraphs: string[] } {

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertUser,
 	present,
-	refusalMessageFrom,
 	setup,
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
@@ -13,10 +13,10 @@ describe("jobListings.queries.getById", () => {
 	it("refuses an id that is not a job listing id", async () => {
 		const { t, companyId } = await setup();
 
-		const malformed = await refusalMessageFrom(
+		const malformed = await getRefusalMessage(
 			t.query(api.jobListings.queries.getById, { id: "x" }),
 		);
-		const otherTable = await refusalMessageFrom(
+		const otherTable = await getRefusalMessage(
 			t.query(api.jobListings.queries.getById, { id: companyId }),
 		);
 
@@ -130,7 +130,7 @@ describe("job listings of a deleted company", () => {
 			expect(list.map(({ _id }) => _id)).toEqual([otherId]);
 		}
 		expect(
-			await refusalMessageFrom(t.query(api.jobListings.queries.getById, { id: listingId })),
+			await getRefusalMessage(t.query(api.jobListings.queries.getById, { id: listingId })),
 		).toBe("Stillingsannonsen ble ikke funnet.");
 		const listing = await admin.query(api.jobListings.queries.getById, { id: listingId });
 		expect(listing.title).toBe("Slettes");

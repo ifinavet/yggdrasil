@@ -10,7 +10,7 @@ import {
 	setup,
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
-import { cancelInvoice, invoiceFor } from "../invoicing/schedule";
+import { cancelInvoice, findInvoice } from "../invoicing/schedule";
 import { syncEventInvoice } from "./events";
 
 async function confirmedApplicationSetup({ mainSponsor }: { mainSponsor: boolean }) {
@@ -66,7 +66,7 @@ describe("invoices for planned events", () => {
 		await editor.mutation(createEvent, { applicationId });
 
 		const invoice = await t.run((ctx) =>
-			invoiceFor(ctx, { kind: "companyApplication", applicationId }),
+			findInvoice(ctx, { kind: "companyApplication", applicationId }),
 		);
 		expect(invoice).toMatchObject({
 			status: "pending",
@@ -119,7 +119,7 @@ describe("invoices for planned events", () => {
 
 			await editor.mutation(createEvent, { applicationId });
 
-			expect(await t.run((ctx) => invoiceFor(ctx, source))).toMatchObject(expected);
+			expect(await t.run((ctx) => findInvoice(ctx, source))).toMatchObject(expected);
 		},
 	);
 
@@ -133,7 +133,7 @@ describe("invoices for planned events", () => {
 		await editor.mutation(assignDate, { applicationId, date: "2027-02-16" });
 
 		const invoice = await t.run((ctx) =>
-			invoiceFor(ctx, { kind: "companyApplication", applicationId }),
+			findInvoice(ctx, { kind: "companyApplication", applicationId }),
 		);
 		expect(invoice?.status).toBe("cancelled");
 		expect(
@@ -156,7 +156,7 @@ describe("invoices for planned events", () => {
 		await editor.mutation(createEvent, { applicationId });
 		await t.run((ctx) => ctx.db.patch(companyId, { mainSponsor: true }));
 		const invoice = await t.run((ctx) =>
-			invoiceFor(ctx, { kind: "companyApplication", applicationId }),
+			findInvoice(ctx, { kind: "companyApplication", applicationId }),
 		);
 		if (!invoice) throw new Error("Expected invoice");
 
@@ -179,7 +179,7 @@ describe("updateMainSponsor", () => {
 			});
 			await editor.mutation(createEvent, { applicationId });
 			const invoice = await t.run((ctx) =>
-				invoiceFor(ctx, { kind: "companyApplication", applicationId }),
+				findInvoice(ctx, { kind: "companyApplication", applicationId }),
 			);
 			if (!invoice) throw new Error("Missing invoice");
 			const args = { invoiceId: invoice._id };
@@ -208,7 +208,7 @@ describe("updateMainSponsor", () => {
 			await admin.mutation(api.companies.mutations.updateMainSponsor, { companyId });
 			await t.finishAllScheduledFunctions(vi.runAllTimers);
 			const invoice = await t.run((ctx) =>
-				invoiceFor(ctx, { kind: "companyApplication", applicationId }),
+				findInvoice(ctx, { kind: "companyApplication", applicationId }),
 			);
 			expect(invoice?.status).toBe("cancelled");
 		} finally {
@@ -225,7 +225,7 @@ describe("updateMainSponsor", () => {
 			for (let i = 0; i < 50; i++) await insertEvent(t, companyId);
 			await admin.mutation(api.companies.mutations.updateMainSponsor, { companyId });
 			const source = { kind: "companyApplication", applicationId } as const;
-			const lookup = () => t.run((ctx) => invoiceFor(ctx, source));
+			const lookup = () => t.run((ctx) => findInvoice(ctx, source));
 			expect((await lookup())?.status).toBe("pending");
 			return { ...setup, lookup };
 		}
@@ -297,7 +297,7 @@ describe("updateMainSponsor", () => {
 			await t.run((ctx) => ctx.db.patch(companyId, { mainSponsor: true }));
 			const lookup = async () => {
 				const invoice = await t.run((ctx) =>
-					invoiceFor(ctx, { kind: "companyApplication", applicationId }),
+					findInvoice(ctx, { kind: "companyApplication", applicationId }),
 				);
 				if (!invoice) throw new Error("Expected invoice");
 				return invoice;
@@ -419,7 +419,7 @@ describe("updateMainSponsor", () => {
 				vi.setSystemTime(AFTER_START);
 				await admin.mutation(confirm, { companyId, startDate: "2027-02-10", basis });
 				await t.finishAllScheduledFunctions(vi.runAllTimers);
-				const invoice = await t.run((ctx) => invoiceFor(ctx, source));
+				const invoice = await t.run((ctx) => findInvoice(ctx, source));
 				expect(invoice).toMatchObject({ status: "pending" });
 				expect(invoice?.cancelledForSponsor).toBeUndefined();
 			},
@@ -481,7 +481,7 @@ describe("updateMainSponsor", () => {
 				await syncEventInvoice(ctx, application, companyId, AFTER_START.getTime() - 86_400_000);
 			});
 			const invoice = await t.run((ctx) =>
-				invoiceFor(ctx, { kind: "companyApplication", applicationId }),
+				findInvoice(ctx, { kind: "companyApplication", applicationId }),
 			);
 			if (!invoice) throw new Error("Expected invoice");
 			await expect(
@@ -527,7 +527,7 @@ describe("updateMainSponsor", () => {
 		await t.run((ctx) => ctx.db.patch(companyId, { mainSponsor: true }));
 		await admin.mutation(api.companies.mutations.updateMainSponsor, { companyId });
 		const invoice = await t.run((ctx) =>
-			invoiceFor(ctx, { kind: "companyApplication", applicationId }),
+			findInvoice(ctx, { kind: "companyApplication", applicationId }),
 		);
 		expect(invoice).toMatchObject({ status: "cancelled", cancelledForSponsor: true });
 	});
@@ -541,7 +541,7 @@ describe("updateMainSponsor", () => {
 			});
 			await editor.mutation(createEvent, { applicationId });
 			const source = { kind: "companyApplication", applicationId } as const;
-			const lookup = () => t.run((ctx) => invoiceFor(ctx, source));
+			const lookup = () => t.run((ctx) => findInvoice(ctx, source));
 			const nextCompanyId = await insertNextSponsor(t, companyId);
 			const invoice = await lookup();
 			if (state === "past") vi.setSystemTime(new Date("2027-02-10T00:00:00Z"));

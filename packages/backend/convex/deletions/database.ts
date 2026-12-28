@@ -28,7 +28,7 @@ function isHiddenWhenDeleted(table: string): table is SoftDeletedTable {
 	return (HIDDEN_WHEN_DELETED as readonly string[]).includes(table);
 }
 
-function tableOf<Table extends TableNames>(
+function findTable<Table extends TableNames>(
 	db: DatabaseReader,
 	id: string,
 	tables: readonly Table[],
@@ -78,7 +78,7 @@ function liveReader(db: DatabaseReader): DatabaseReader {
 				row !== null &&
 				"deletedAt" in row &&
 				row.deletedAt !== undefined &&
-				tableOf(db, id, HIDDEN_WHEN_DELETED) !== undefined;
+				findTable(db, id, HIDDEN_WHEN_DELETED) !== undefined;
 			return hidden ? null : row;
 		},
 	};
@@ -95,7 +95,7 @@ export function hideDeletedFromWriter(db: DatabaseWriter): GuardedDatabaseWriter
 	const reader = liveReader(db);
 
 	async function requireLive(id: string) {
-		if (tableOf(db, id, HIDDEN_WHEN_DELETED) === undefined) return;
+		if (findTable(db, id, HIDDEN_WHEN_DELETED) === undefined) return;
 		if ((await reader.get(id as Id<SoftDeletedTable>)) === null) {
 			throw new Error(`Update on nonexistent document ID ${id}`);
 		}
@@ -115,7 +115,7 @@ export function hideDeletedFromWriter(db: DatabaseWriter): GuardedDatabaseWriter
 		},
 		async delete(...args: [string] | [string, string]) {
 			const id = args.length === 2 ? args[1] : args[0];
-			const table = tableOf(db, id, NEVER_HARD_DELETED);
+			const table = findTable(db, id, NEVER_HARD_DELETED);
 			if (table !== undefined) {
 				throw new Error(
 					`Rows in ${table} must be deleted with softDelete() from deletions/softDelete.ts, or with purge() from deletions/database.ts for privacy and housekeeping.`,

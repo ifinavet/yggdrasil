@@ -3,11 +3,11 @@ import {
 	asUser,
 	DAY_IN_MS,
 	endUndoWindow,
+	getRefusalMessage,
 	grantRole,
 	insertEvent,
 	insertUser,
 	present,
-	refusalMessageFrom,
 	setup,
 	type TestBackend,
 } from "../../test/fixtures";
@@ -187,7 +187,7 @@ describe("restoring a company after the undo window", () => {
 		const deletionId = await removeCompany(solvik);
 		await endUndoWindow(t);
 		vi.setSystemTime(NOW.getTime() + 30 * DAY_IN_MS);
-		expect(await refusalMessageFrom(admin.mutation(undo, { deletionId }))).toBe(
+		expect(await getRefusalMessage(admin.mutation(undo, { deletionId }))).toBe(
 			"Det er for sent å angre.",
 		);
 
@@ -203,7 +203,7 @@ describe("restoring a company after the undo window", () => {
 		await endUndoWindow(t);
 		const replacement = await addCompany("Solvik Norge AS", ORG_NUMBER);
 
-		expect(await refusalMessageFrom(admin.mutation(restoreLate, { deletionId }))).toBe(
+		expect(await getRefusalMessage(admin.mutation(restoreLate, { deletionId }))).toBe(
 			"Solvik Norge AS er allerede registrert med samme organisasjonsnummer.",
 		);
 		expect((await admin.query(deletedCompanies, firstPage)).page).toHaveLength(1);
@@ -231,7 +231,7 @@ describe("restoring a company after the undo window", () => {
 		const nordlys = await addCompany("Nordlys AS", 987654321);
 		await admin.mutation(companies.mutations.updateMainSponsor, { companyId: nordlys });
 
-		expect(await refusalMessageFrom(admin.mutation(restoreLate, { deletionId }))).toBe(
+		expect(await getRefusalMessage(admin.mutation(restoreLate, { deletionId }))).toBe(
 			"Nordlys AS er blitt hovedsponsor i mellomtiden, så Solvik AS kan ikke gjenopprettes.",
 		);
 		expect((await t.query(companies.queries.getMainSponsor, {}))?.name).toBe("Nordlys AS");
@@ -253,7 +253,7 @@ describe("restoring anything else after the undo window", () => {
 		const { deletionId } = await admin.mutation(jobListings.mutations.remove, { id: listingId });
 		await endUndoWindow(t);
 
-		expect(await refusalMessageFrom(admin.mutation(restoreLate, { deletionId }))).toBe(
+		expect(await getRefusalMessage(admin.mutation(restoreLate, { deletionId }))).toBe(
 			"Dette kan bare angres de første sekundene etter slettingen.",
 		);
 		expect(await publicTitles(t)).toEqual([]);

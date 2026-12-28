@@ -4,7 +4,7 @@ import {
 	asUser,
 	endUndoWindow,
 	getRegistrationStatus,
-	givePointsTo,
+	givePoints,
 	grantRole,
 	insertEvent,
 	insertInternal,
@@ -24,7 +24,7 @@ async function seedUserWithEveryReference() {
 	const user = await insertUser(t, "sletta@example.com");
 	const accessRightsId = await grantRole(t, user._id, "admin");
 	const studentId = await insertStudent(t, user._id);
-	const pointsId = await givePointsTo(t, studentId, 2);
+	const pointsId = await givePoints(t, studentId, 2);
 	const internalId = await insertInternal(t, user._id, "Leder");
 	const eventId = await insertEvent(t, companyId, { eventStart: Date.now() - 1 });
 	const registrationId = await insertRegistration(t, eventId, user._id, "registered");
@@ -324,7 +324,7 @@ describe("reading records that belong to a deleted user", () => {
 		await grantRole(t, admin._id, "admin");
 		const deleted = await insertUser(t, "sletta@example.com");
 		const studentId = await insertStudent(t, deleted._id);
-		await givePointsTo(t, studentId, 2);
+		await givePoints(t, studentId, 2);
 
 		await t.mutation(deleteFromClerk, { clerkUserId: deleted.externalId });
 

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-	activityFor,
 	applicationById,
 	asUser,
 	BILLING_ADDRESS,
 	DAY_IN_MS,
 	getProductId,
+	getRefusalMessage,
 	grantRole,
 	insertApplication,
 	insertEvent,
@@ -14,7 +14,7 @@ import {
 	insertRegistration,
 	insertSemester,
 	insertUser,
-	refusalMessageFrom,
+	listActivity,
 	runLive,
 	seededProductId,
 	setup,
@@ -84,7 +84,7 @@ describe("assignDate", () => {
 		});
 		expect(unticked).toEqual({ outsideAvailable: true, deletion: null });
 
-		const history = await activityFor(t, applicationId);
+		const history = await listActivity(t, applicationId);
 		expect(history.map((row) => [row.type, row.date, row.actorUserId])).toEqual([
 			["date_assigned", "2027-02-09", editorUser._id],
 			["date_assigned", "2027-02-11", editorUser._id],
@@ -97,7 +97,7 @@ describe("assignDate", () => {
 
 		await editor.mutation(mutations.assignDate, { applicationId, date: "2027-02-09" });
 
-		expect(await activityFor(t, applicationId)).toHaveLength(0);
+		expect(await listActivity(t, applicationId)).toHaveLength(0);
 	});
 
 	it("refuses a date another live company holds, and names it", async () => {
@@ -113,7 +113,7 @@ describe("assignDate", () => {
 		});
 		const applicationId = await insertApplication(t, semesterId);
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			editor.mutation(mutations.assignDate, { applicationId, date: "2027-02-09" }),
 		);
 		expect(message).toBe("Datoen er allerede gitt til HAVBRIS AS.");
@@ -159,7 +159,7 @@ describe("assignDate", () => {
 		const applicationId = await insertApplication(t, semesterId);
 
 		expect(
-			await refusalMessageFrom(editor.mutation(mutations.assignDate, { applicationId, date })),
+			await getRefusalMessage(editor.mutation(mutations.assignDate, { applicationId, date })),
 		).toBe(expected);
 	});
 
@@ -209,7 +209,7 @@ describe("assignDate", () => {
 		const { t, semesterId, editor } = await planningSetup();
 		const withdrawn = await insertApplication(t, semesterId, { status: "withdrawn" });
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				editor.mutation(mutations.assignDate, { applicationId: withdrawn, date: "2027-02-09" }),
 			),
 		).toBe("Søknaden er arkivert eller avslått.");
@@ -221,7 +221,7 @@ describe("assignDate", () => {
 		});
 		const old = await insertApplication(t, closedSemesterId);
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				editor.mutation(mutations.assignDate, { applicationId: old, date: "2027-02-09" }),
 			),
 		).toBe("Semesteret er stengt.");
@@ -240,7 +240,7 @@ describe("assignDate", () => {
 		const application = await applicationById(t, applicationId);
 		expect([application.status, application.assignedDate]).toEqual(["applied", "2027-02-16"]);
 		expect((await t.run((ctx) => ctx.db.get(offerId)))?.status).toBe("superseded");
-		const history = await activityFor(t, applicationId);
+		const history = await listActivity(t, applicationId);
 		expect(history.map((row) => [row.type, row.fromStatus, row.toStatus])).toEqual([
 			["status_changed", "offer_sent", "applied"],
 			["date_assigned", undefined, undefined],
@@ -259,7 +259,7 @@ describe("assignDate", () => {
 
 		const application = await applicationById(t, applicationId);
 		expect([application.status, application.assignedDate]).toEqual(["applied", undefined]);
-		const history = await activityFor(t, applicationId);
+		const history = await listActivity(t, applicationId);
 		expect(history.at(-1)).toMatchObject({ type: "date_cleared", date: "2027-02-09" });
 	});
 
@@ -269,7 +269,7 @@ describe("assignDate", () => {
 		await grantRole(t, member._id, "internal");
 		const applicationId = await insertApplication(t, semesterId);
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			asUser(t, member).mutation(mutations.assignDate, { applicationId, date: "2027-02-09" }),
 		);
 		expect(message).toContain("Unauthorized");
@@ -286,7 +286,7 @@ describe("reject, withdraw and reopen", () => {
 
 		expect((await applicationById(t, applicationId)).status).toBe("rejected");
 		expect((await t.run((ctx) => ctx.db.get(offerId)))?.status).toBe("superseded");
-		expect((await activityFor(t, applicationId)).at(-1)?.comment).toBe("Ingen ledige datoer.");
+		expect((await listActivity(t, applicationId)).at(-1)?.comment).toBe("Ingen ledige datoer.");
 	});
 
 	it("keeps the reason code on the rejected application, and clears it on reopening", async () => {
@@ -322,7 +322,7 @@ describe("reject, withdraw and reopen", () => {
 			// biome-ignore lint/suspicious/noExplicitAny: an unknown code is the case under test.
 			editor.mutation(mutations.reject, { applicationId, reason: "dislike" as any }),
 		).rejects.toThrow();
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			asUser(t, member).mutation(mutations.reject, { applicationId, reason: "no_date" }),
 		);
 		expect(message).toContain("Unauthorized");
@@ -334,7 +334,7 @@ describe("reject, withdraw and reopen", () => {
 		const { t, semesterId, editor } = await planningSetup();
 		const applicationId = await insertApplication(t, semesterId, { status: "confirmed" });
 
-		expect(await refusalMessageFrom(editor.mutation(mutations.reject, { applicationId }))).toBe(
+		expect(await getRefusalMessage(editor.mutation(mutations.reject, { applicationId }))).toBe(
 			"Kan ikke gå fra «Bekreftet» til «Avslått av Navet».",
 		);
 	});
@@ -362,7 +362,7 @@ describe("reject, withdraw and reopen", () => {
 				assignedDate: "2027-02-16",
 				eventId,
 			});
-			expect(await refusalMessageFrom(editor.mutation(mutations.withdraw, { applicationId }))).toBe(
+			expect(await getRefusalMessage(editor.mutation(mutations.withdraw, { applicationId }))).toBe(
 				"Arrangementet «Testarrangement» er publisert eller har påmeldte. Avpubliser arrangementet og fjern påmeldingene først.",
 			);
 			expect(await applicationById(t, applicationId)).toMatchObject({
@@ -454,7 +454,7 @@ describe("reject, withdraw and reopen", () => {
 		for (const status of ["applied", "confirmed"] as const) {
 			const applicationId = await insertApplication(t, semesterId, { status });
 
-			expect(await refusalMessageFrom(editor.mutation(mutations.reopen, { applicationId }))).toBe(
+			expect(await getRefusalMessage(editor.mutation(mutations.reopen, { applicationId }))).toBe(
 				"Bare avslåtte og trukne søknader kan gjenåpnes.",
 			);
 		}
@@ -480,7 +480,7 @@ describe("updatePlanningDetails", () => {
 
 		await editor.mutation(mutations.updatePlanningDetails, { applicationId, internalNotes: "" });
 		expect((await applicationById(t, applicationId)).internalNotes).toBeUndefined();
-		expect(await activityFor(t, applicationId)).toHaveLength(0);
+		expect(await listActivity(t, applicationId)).toHaveLength(0);
 	});
 
 	it("refuses an org-ansvarlig who is not an internal member", async () => {
@@ -489,7 +489,7 @@ describe("updatePlanningDetails", () => {
 		const applicationId = await insertApplication(t, semesterId);
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				editor.mutation(mutations.updatePlanningDetails, {
 					applicationId,
 					responsibleUserId: student._id,
@@ -516,7 +516,7 @@ describe("updatePlanningDetails", () => {
 		expect((await applicationById(t, applicationId)).helperUserIds).toEqual([first, second]);
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				editor.mutation(mutations.updatePlanningDetails, {
 					applicationId,
 					helperUserIds: [first, second, third],
@@ -524,7 +524,7 @@ describe("updatePlanningDetails", () => {
 			),
 		).toBe("Et arrangement kan ha høyst 2 medhjelpere.");
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				editor.mutation(mutations.updatePlanningDetails, {
 					applicationId,
 					helperUserIds: [first, first],
@@ -542,7 +542,7 @@ describe("updatePlanningDetails", () => {
 		const applicationId = await insertApplication(t, semesterId);
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				editor.mutation(mutations.updatePlanningDetails, {
 					applicationId,
 					helperUserIds: [student._id],
@@ -601,7 +601,7 @@ describe("updatePlanningDetails", () => {
 			{ orgResponsibleUserId: member._id, helperUserIds: [member._id] },
 		]) {
 			expect(
-				await refusalMessageFrom(
+				await getRefusalMessage(
 					editor.mutation(mutations.updatePlanningDetails, { applicationId, ...changes }),
 				),
 			).toBe("Samme person kan ikke ha flere roller i teamet.");
@@ -697,7 +697,7 @@ describe("remove", () => {
 		expect(await runLive(t, (ctx) => ctx.db.get(applicationId))).toBeNull();
 		expect(await runLive(t, (ctx) => ctx.db.get(offerId))).toBeNull();
 		expect(await runLive(t, (ctx) => ctx.db.get(invoiceId))).toBeNull();
-		expect(await activityFor(t, applicationId)).toEqual([]);
+		expect(await listActivity(t, applicationId)).toEqual([]);
 	});
 
 	it("refuses an application that is not deleted", async () => {
@@ -705,7 +705,7 @@ describe("remove", () => {
 
 		for (const status of ["applied", "confirmed", "rejected", "declined"] as const) {
 			const applicationId = await insertApplication(t, semesterId, { status });
-			expect(await refusalMessageFrom(editor.mutation(mutations.remove, { applicationId }))).toBe(
+			expect(await getRefusalMessage(editor.mutation(mutations.remove, { applicationId }))).toBe(
 				"Bare arkiverte søknader kan fjernes.",
 			);
 		}
@@ -726,10 +726,10 @@ describe("remove", () => {
 		);
 
 		expect(
-			await refusalMessageFrom(editor.mutation(mutations.remove, { applicationId: withEvent })),
+			await getRefusalMessage(editor.mutation(mutations.remove, { applicationId: withEvent })),
 		).toBe("Søknaden har fortsatt et arrangement. Slett arrangementet først.");
 		expect(
-			await refusalMessageFrom(editor.mutation(mutations.remove, { applicationId: invoiced })),
+			await getRefusalMessage(editor.mutation(mutations.remove, { applicationId: invoiced })),
 		).toBe("Søknaden er fakturert, så den kan ikke fjernes.");
 		expect(await t.run((ctx) => ctx.db.get(invoiced))).not.toBeNull();
 	});
@@ -747,7 +747,7 @@ describe("remove", () => {
 			}),
 		);
 
-		expect(await refusalMessageFrom(editor.mutation(mutations.remove, { applicationId }))).toBe(
+		expect(await getRefusalMessage(editor.mutation(mutations.remove, { applicationId }))).toBe(
 			"Søknaden er fakturert, så den kan ikke fjernes.",
 		);
 		expect(await t.run((ctx) => ctx.db.get(applicationId))).not.toBeNull();
@@ -760,7 +760,7 @@ describe("remove", () => {
 		const applicationId = await insertApplication(t, semesterId, { status: "withdrawn" });
 
 		expect(
-			await refusalMessageFrom(asUser(t, member).mutation(mutations.remove, { applicationId })),
+			await getRefusalMessage(asUser(t, member).mutation(mutations.remove, { applicationId })),
 		).toContain("Unauthorized");
 	});
 });
@@ -775,7 +775,7 @@ describe("updateDetails", () => {
 		});
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				editor.mutation(mutations.updateDetails, { applicationId, details: { productId } }),
 			),
 		).toBe("Velg hva slags arrangement dere ønsker.");
@@ -805,7 +805,7 @@ describe("updateDetails", () => {
 			billing: { addressId: expect.any(String), ehfInvoice: true },
 		});
 		expect(await t.run((ctx) => ctx.db.query("billingAddresses").collect())).toHaveLength(1);
-		expect((await activityFor(t, applicationId)).map((entry) => entry.type)).toContain(
+		expect((await listActivity(t, applicationId)).map((entry) => entry.type)).toContain(
 			"details_changed",
 		);
 	});
@@ -843,12 +843,12 @@ describe("updateDetails", () => {
 		const applicationId = await insertApplication(t, semesterId);
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				editor.mutation(mutations.updateDetails, { applicationId, details: { maxStudents: 80 } }),
 			),
 		).toContain("har plass til 40");
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				editor.mutation(mutations.updateDetails, {
 					applicationId,
 					details: { billing: { ehfInvoice: false } },
@@ -865,7 +865,7 @@ describe("updateDetails", () => {
 		await grantRole(t, member._id, "internal");
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				asUser(t, member).mutation(mutations.updateDetails, {
 					applicationId,
 					details: { description: "Noe annet." },

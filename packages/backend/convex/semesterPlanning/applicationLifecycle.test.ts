@@ -1,11 +1,11 @@
 import { ConvexError } from "convex/values";
 import { describe, expect, it } from "vitest";
 import {
-	activityFor,
 	applicationById,
 	insertApplication,
 	insertSemester,
 	insertUser,
+	listActivity,
 	setup,
 } from "../../test/fixtures";
 import {
@@ -36,7 +36,7 @@ describe("transitionApplicationStatus", () => {
 		});
 
 		expect((await applicationById(t, applicationId)).status).toBe("rejected");
-		const history = await activityFor(t, applicationId);
+		const history = await listActivity(t, applicationId);
 		expect(history).toHaveLength(1);
 		expect(history[0]).toMatchObject({
 			type: "status_changed",
@@ -93,7 +93,7 @@ describe("transitionApplicationStatus", () => {
 			"Kan ikke gå fra «Søkt» til «Bekreftet».",
 		);
 		expect((await applicationById(t, applicationId)).status).toBe("applied");
-		expect(await activityFor(t, applicationId)).toHaveLength(0);
+		expect(await listActivity(t, applicationId)).toHaveLength(0);
 	});
 });
 
@@ -114,7 +114,7 @@ describe("logApplicationActivity", () => {
 			);
 		});
 
-		const history = await activityFor(t, applicationId);
+		const history = await listActivity(t, applicationId);
 		expect(history.map((row) => [row.type, row.actor, row.actorUserId, row.date])).toEqual([
 			["submitted", "company", undefined, undefined],
 			["date_assigned", "system", undefined, "2027-02-09"],

@@ -141,7 +141,7 @@ export async function insertInternal(
 	return await t.run((ctx) => ctx.db.insert("internals", { userId, positionId, ...overrides }));
 }
 
-export async function givePointsTo(
+export async function givePoints(
 	t: TestBackend,
 	studentId: Id<"students">,
 	severity: number,
@@ -264,7 +264,7 @@ export async function registrationsForEvent(
 	);
 }
 
-export async function registrationLogFor(
+export async function listRegistrationLog(
 	t: TestBackend,
 	eventId: Id<"events">,
 ): Promise<Doc<"registrationLog">[]> {
@@ -307,7 +307,7 @@ export async function emailsWithStatus(
 	return emails.sort();
 }
 
-export async function pointsFor(
+export async function listPoints(
 	t: TestBackend,
 	studentId: Id<"students">,
 ): Promise<Doc<"points">[]> {
@@ -321,7 +321,7 @@ export async function pointsFor(
 	);
 }
 
-export async function removedPointsFor(
+export async function listRemovedPoints(
 	t: TestBackend,
 	studentId: Id<"students">,
 ): Promise<Doc<"points">[]> {
@@ -334,8 +334,8 @@ export async function removedPointsFor(
 	return points.filter((point) => point.removedAt !== undefined);
 }
 
-export async function totalPointsFor(t: TestBackend, studentId: Id<"students">): Promise<number> {
-	const points = await pointsFor(t, studentId);
+export async function sumPoints(t: TestBackend, studentId: Id<"students">): Promise<number> {
+	const points = await listPoints(t, studentId);
 	return points.reduce((total, point) => total + point.severity, 0);
 }
 
@@ -369,7 +369,7 @@ export async function setupAdminAndEditor() {
 	return { t, companyId, admin: asUser(t, admin), editor: asUser(t, editor) };
 }
 
-export async function refusalMessageFrom(call: Promise<unknown>): Promise<string> {
+export async function getRefusalMessage(call: Promise<unknown>): Promise<string> {
 	try {
 		await call;
 	} catch (error) {
@@ -472,7 +472,7 @@ export async function applicationById(t: TestBackend, applicationId: Id<"company
 	return application;
 }
 
-export async function activityFor(t: TestBackend, applicationId: Id<"companyApplications">) {
+export async function listActivity(t: TestBackend, applicationId: Id<"companyApplications">) {
 	return await runLive(t, (ctx) =>
 		ctx.db
 			.query("companyApplicationActivity")

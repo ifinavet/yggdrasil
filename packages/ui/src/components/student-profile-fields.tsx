@@ -4,11 +4,11 @@ import { type FormField, LabeledField } from "@workspace/ui/components/form-fiel
 import { OptionSelect } from "@workspace/ui/components/option-select";
 import {
 	type Degree,
-	degreesFor,
+	listDegrees,
 	fittingDegree,
 	fittingYear,
 	STUDY_PROGRAMS,
-	yearsFor,
+	listYears,
 } from "@workspace/shared/constants";
 
 type ProfileField<T> = {
@@ -48,7 +48,7 @@ export function StudentProfileFields<T extends string>({
 			key: "degree",
 			label: "Grad",
 			field: degree,
-			options: degreesFor(studyProgram.state.value),
+			options: listDegrees(studyProgram.state.value),
 			change: (value: string) => {
 				const nextDegree = value as Degree;
 				degree.handleChange(nextDegree);
@@ -59,7 +59,7 @@ export function StudentProfileFields<T extends string>({
 			key: "year",
 			label: "Studieår",
 			field: year,
-			options: yearsFor(degree.state.value),
+			options: listYears(degree.state.value),
 			change: (value: string) => year.handleChange(Number(value)),
 		},
 	];

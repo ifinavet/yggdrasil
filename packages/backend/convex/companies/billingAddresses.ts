@@ -21,7 +21,7 @@ const addressRow = v.object({
 const addressKey = ({ address, email }: Address) =>
 	`${address.trim().replaceAll(/\s+/g, " ")}\n${email.trim()}`.toLowerCase();
 
-export function billingAddressesOf(ctx: QueryCtx, companyId: Id<"companies">) {
+export function listBillingAddresses(ctx: QueryCtx, companyId: Id<"companies">) {
 	return ctx.db
 		.query("billingAddresses")
 		.withIndex("by_companyId", (q) => q.eq("companyId", companyId))
@@ -34,7 +34,7 @@ export async function findOrInsertAddress(
 	{ address, email }: Address,
 ): Promise<Id<"billingAddresses">> {
 	const key = addressKey({ address, email });
-	const known = (await billingAddressesOf(ctx, companyId)).find((row) => addressKey(row) === key);
+	const known = (await listBillingAddresses(ctx, companyId)).find((row) => addressKey(row) === key);
 	return known?._id ?? (await ctx.db.insert("billingAddresses", { companyId, address, email }));
 }
 
@@ -109,7 +109,7 @@ export const list = query({
 	returns: v.array(addressRow),
 	handler: async (ctx, { companyId }) => {
 		await requireRole(ctx, internalRoles);
-		return (await billingAddressesOf(ctx, companyId)).map(({ _id, address, email }) => ({
+		return (await listBillingAddresses(ctx, companyId)).map(({ _id, address, email }) => ({
 			_id,
 			address,
 			email,
@@ -121,7 +121,7 @@ export const listMasked = query({
 	args: { companyId: v.id("companies") },
 	returns: v.array(addressRow),
 	handler: async (ctx, { companyId }) =>
-		(await billingAddressesOf(ctx, companyId))
+		(await listBillingAddresses(ctx, companyId))
 			.filter(({ address, email }) => address && email)
 			.map(({ _id, address, email }) => ({ _id, address, email: maskEmail(email) })),
 });
@@ -138,7 +138,7 @@ export const save = mutation({
 		await requireRole(ctx, adminRoles);
 		if (!(await ctx.db.get(companyId))) throw new ConvexError("Fant ikke bedriften.");
 		const fields = parseOrThrow(billingAddressSchema, input, "Ugyldig fakturaadresse.");
-		const addresses = await billingAddressesOf(ctx, companyId);
+		const addresses = await listBillingAddresses(ctx, companyId);
 		if (addressId && !addresses.some(({ _id }) => _id === addressId)) {
 			throw new ConvexError("Fant ikke fakturaadressen.");
 		}

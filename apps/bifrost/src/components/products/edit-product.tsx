@@ -22,7 +22,7 @@ import { ChangesPanel, SalesPanel } from "./product-panels";
 import { ProductsBreadcrumb } from "./products-breadcrumb";
 import { currentSemester } from "./semester-select";
 
-function priceNoteFor(product: Doc<"products">, soldThisSemester: number) {
+function createPriceNote(product: Doc<"products">, soldThisSemester: number) {
 	if (product.category === "job_listing" || product.unitPriceOre === undefined) return null;
 	return existingSalesNote(
 		soldThisSemester,
@@ -67,7 +67,7 @@ export function EditProduct({ id }: Readonly<{ id: Id<"products"> }>) {
 				defaultValues={toProductFormValues(product)}
 				submitLabel="Lagre endringer"
 				priceNote={
-					summary && priceNoteFor(product, summary.quantityBySemester.at(-1)?.quantity ?? 0)
+					summary && createPriceNote(product, summary.quantityBySemester.at(-1)?.quantity ?? 0)
 				}
 				statusPanel={
 					<Panel>

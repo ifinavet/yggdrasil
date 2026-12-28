@@ -4,11 +4,11 @@ import { exportPKCS8, generateKeyPair } from "jose";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertInternal,
 	insertPosition,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 } from "../../test/fixtures";
 import { api, internal } from "../_generated/api";
@@ -503,7 +503,7 @@ describe("reading minutes", () => {
 		const { board, upcoming } = await setupMinutes();
 		const [meeting] = await upcoming();
 		for (const id of [String(meeting?._id), DOC_ID, ""])
-			expect(await refusalMessageFrom(board.action(actions.readMinutes, { id }))).toBe(
+			expect(await getRefusalMessage(board.action(actions.readMinutes, { id }))).toBe(
 				"Møtet har ikke noe dokument.",
 			);
 	});
@@ -520,7 +520,7 @@ describe("reading minutes", () => {
 		calls.length = 0;
 		for (const caller of outsiders)
 			expect(
-				await refusalMessageFrom(caller.action(actions.readMinutes, { id: archived._id })),
+				await getRefusalMessage(caller.action(actions.readMinutes, { id: archived._id })),
 			).toContain("Bare styret");
 		expect(calls).toEqual([]);
 	});
@@ -528,7 +528,7 @@ describe("reading minutes", () => {
 	it("tells when Google refuses the file", async () => {
 		const { board, archived, state } = await setupMinutes();
 		state.googleStatus = 403;
-		expect(await refusalMessageFrom(board.action(actions.readMinutes, { id: archived._id }))).toBe(
+		expect(await getRefusalMessage(board.action(actions.readMinutes, { id: archived._id }))).toBe(
 			"Google svarte 403 da vi skulle lese referatet.",
 		);
 	});

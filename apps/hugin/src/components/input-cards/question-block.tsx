@@ -20,7 +20,7 @@ export function questionIds(name: string) {
 	return { promptId: `${name}-prompt`, hintId: `${name}-hint`, errorId: `${name}-error` };
 }
 
-export function questionDescribedBy(
+export function getQuestionDescriptionIds(
 	name: string,
 	{ hint = false, invalid = false }: { hint?: boolean; invalid?: boolean },
 ): string | undefined {

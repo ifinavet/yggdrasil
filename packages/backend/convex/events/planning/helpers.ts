@@ -14,7 +14,7 @@ import {
 } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { contactsOf } from "../../companies/contacts";
+import { listContacts } from "../../companies/contacts";
 import { findCompanyLogoUrl } from "../../companies/helper";
 import type { MutationCtx, QueryCtx } from "../../functions";
 import { accountForUser } from "../../iam/accounts";
@@ -85,7 +85,7 @@ export function publicUrl(path: string, token: string) {
 	url.hash = new URLSearchParams({ token }).toString();
 	return url.toString();
 }
-export async function senderFor(ctx: QueryCtx, eventId: Id<"events">) {
+export async function getSender(ctx: QueryCtx, eventId: Id<"events">) {
 	const organizers = await getOrganizers(ctx, eventId);
 	const contacts = await Promise.all(
 		organizers.map(async (organizer) => {
@@ -131,9 +131,9 @@ export async function initialPlanning(ctx: QueryCtx, event: Doc<"events">) {
 			.query("companyApplications")
 			.withIndex("by_eventId", (q) => q.eq("eventId", event._id))
 			.first(),
-		senderFor(ctx, event._id),
+		getSender(ctx, event._id),
 		event.foodItem ? ctx.db.get(event.foodItem) : null,
-		contactsOf(ctx, event.hostingCompany),
+		listContacts(ctx, event.hostingCompany),
 	]);
 	const contact = order?.contact ?? (contacts.length === 1 ? contacts[0] : undefined);
 	const own =
@@ -233,7 +233,7 @@ export async function invitationPreview(
 	planning: Doc<"eventPlanning">,
 	event: Doc<"events">,
 ) {
-	const sender = await senderFor(ctx, event._id);
+	const sender = await getSender(ctx, event._id);
 	const blockers = [
 		...(!validContactEmail(planning.contactEmail) || !planning.contactName.trim()
 			? ["Fyll inn navn og e-post til bedriftens kontaktperson."]

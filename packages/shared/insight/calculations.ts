@@ -394,13 +394,14 @@ export function getComeback(
 ) {
 	const following = nextSemester(semester);
 	if (semesterOrder(following) >= semesterOrder(open)) return null;
-	const companiesIn = (target: InsightSemester) =>
+	const collectCompanies = (target: InsightSemester) =>
 		new Set(events.filter((event) => inSemester(event, target)).map((event) => event.companyId));
-	const own = companiesIn(semester);
+	const own = collectCompanies(semester);
 	if (own.size === 0) return null;
-	const next = companiesIn(following);
+	const next = collectCompanies(following);
 	const afterNext = nextSemester(following);
-	const yearLater = semesterOrder(afterNext) >= semesterOrder(open) ? null : companiesIn(afterNext);
+	const yearLater =
+		semesterOrder(afterNext) >= semesterOrder(open) ? null : collectCompanies(afterNext);
 	return {
 		companies: own.size,
 		returned: [...own].filter((companyId) => next.has(companyId)).length,

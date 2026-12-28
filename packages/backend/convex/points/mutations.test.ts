@@ -2,17 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
 	DAY_IN_MS,
-	givePointsTo,
+	getRefusalMessage,
+	givePoints,
 	HOUR_IN_MS,
 	insertEvent,
 	insertRegistration,
 	insertStudent,
 	insertUser,
+	listPoints,
+	listRemovedPoints,
 	listScheduledRecipients,
 	pointEmailsAfterDelay,
-	pointsFor,
-	refusalMessageFrom,
-	removedPointsFor,
 	setupAdminAndEditor,
 } from "../../test/fixtures";
 import { api, internal } from "../_generated/api";
@@ -40,7 +40,7 @@ describe("giveManualPoints", () => {
 
 		await admin.mutation(mutations.giveManualPoints, { id: studentId, ...manualPoint });
 
-		expect(await pointsFor(t, studentId)).toMatchObject([manualPoint]);
+		expect(await listPoints(t, studentId)).toMatchObject([manualPoint]);
 		vi.advanceTimersByTime(DAY_IN_MS - 1);
 		await t.finishInProgressScheduledFunctions();
 		expect(await listScheduledRecipients(t, "sendGottenPointsEmail")).toEqual([]);
@@ -51,7 +51,7 @@ describe("giveManualPoints", () => {
 
 	it("also sends the lockout email when the points reach the limit", async () => {
 		const { t, admin, studentId } = await scenario();
-		await givePointsTo(t, studentId, 2);
+		await givePoints(t, studentId, 2);
 
 		await admin.mutation(mutations.giveManualPoints, { id: studentId, ...manualPoint });
 
@@ -65,23 +65,23 @@ describe("giveManualPoints", () => {
 		const { t, admin, studentId } = await scenario();
 		await t.run((ctx) => ctx.db.delete(studentId));
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			admin.mutation(mutations.giveManualPoints, { id: studentId, ...manualPoint }),
 		);
 
 		expect(message).toContain("ikke funnet");
-		expect(await pointsFor(t, studentId)).toEqual([]);
+		expect(await listPoints(t, studentId)).toEqual([]);
 	});
 
 	it("refuses a caller without an internal role", async () => {
 		const { t, student, studentId } = await scenario();
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			student.mutation(mutations.giveManualPoints, { id: studentId, ...manualPoint }),
 		);
 
 		expect(message).toContain("Unauthorized");
-		expect(await pointsFor(t, studentId)).toEqual([]);
+		expect(await listPoints(t, studentId)).toEqual([]);
 	});
 });
 
@@ -94,18 +94,18 @@ describe("remove", () => {
 			severity: 3,
 		});
 
-		for (const { _id } of await pointsFor(t, studentId)) {
+		for (const { _id } of await listPoints(t, studentId)) {
 			await admin.mutation(mutations.remove, { id: _id });
 		}
 
-		expect(await pointsFor(t, studentId)).toEqual([]);
+		expect(await listPoints(t, studentId)).toEqual([]);
 		expect(await pointEmailsAfterDelay(t)).toEqual([]);
 		expect(await listScheduledRecipients(t, "sendTooManyPointsEmail")).toEqual([]);
 	});
 
 	it("keeps the row with who removed it, when and why", async () => {
 		const { t, admin, studentId } = await scenario();
-		const pointId = await givePointsTo(t, studentId, 2);
+		const pointId = await givePoints(t, studentId, 2);
 		const adminUser = await t.run((ctx) =>
 			ctx.db
 				.query("users")
@@ -115,8 +115,8 @@ describe("remove", () => {
 
 		await admin.mutation(mutations.remove, { id: pointId });
 
-		expect(await pointsFor(t, studentId)).toEqual([]);
-		expect(await removedPointsFor(t, studentId)).toMatchObject([
+		expect(await listPoints(t, studentId)).toEqual([]);
+		expect(await listRemovedPoints(t, studentId)).toMatchObject([
 			{
 				_id: pointId,
 				severity: 2,
@@ -129,35 +129,35 @@ describe("remove", () => {
 
 	it("leaves the first removal untouched when the point is removed again", async () => {
 		const { t, admin, studentId } = await scenario();
-		const pointId = await givePointsTo(t, studentId, 2);
+		const pointId = await givePoints(t, studentId, 2);
 		await admin.mutation(mutations.remove, { id: pointId });
-		const [first] = await removedPointsFor(t, studentId);
+		const [first] = await listRemovedPoints(t, studentId);
 
 		vi.advanceTimersByTime(HOUR_IN_MS);
 		await admin.mutation(mutations.remove, { id: pointId });
 
-		expect(await removedPointsFor(t, studentId)).toEqual([first]);
+		expect(await listRemovedPoints(t, studentId)).toEqual([first]);
 	});
 
 	it("refuses a caller who is not an admin", async () => {
 		const { t, editor, studentId } = await scenario();
-		const pointId = await givePointsTo(t, studentId, 1);
+		const pointId = await givePoints(t, studentId, 1);
 
-		const message = await refusalMessageFrom(editor.mutation(mutations.remove, { id: pointId }));
+		const message = await getRefusalMessage(editor.mutation(mutations.remove, { id: pointId }));
 
 		expect(message).toContain("Unauthorized");
-		expect(await pointsFor(t, studentId)).toHaveLength(1);
-		expect(await removedPointsFor(t, studentId)).toEqual([]);
+		expect(await listPoints(t, studentId)).toHaveLength(1);
+		expect(await listRemovedPoints(t, studentId)).toEqual([]);
 	});
 
 	it("refuses a student removing their own point", async () => {
 		const { t, student, studentId } = await scenario();
-		const pointId = await givePointsTo(t, studentId, 1);
+		const pointId = await givePoints(t, studentId, 1);
 
-		const message = await refusalMessageFrom(student.mutation(mutations.remove, { id: pointId }));
+		const message = await getRefusalMessage(student.mutation(mutations.remove, { id: pointId }));
 
 		expect(message).toContain("Unauthorized");
-		expect(await removedPointsFor(t, studentId)).toEqual([]);
+		expect(await listRemovedPoints(t, studentId)).toEqual([]);
 	});
 });
 
@@ -166,7 +166,7 @@ describe("undoing a removal", () => {
 
 	async function removed() {
 		const world = await scenario();
-		const pointId = await givePointsTo(world.t, world.studentId, 2);
+		const pointId = await givePoints(world.t, world.studentId, 2);
 		const receipt = await world.admin.mutation(mutations.remove, { id: pointId });
 		if (!receipt) throw new Error("Expected the point to be removed.");
 		return { ...world, pointId, deletionId: receipt.deletionId };
@@ -177,10 +177,10 @@ describe("undoing a removal", () => {
 
 		await admin.mutation(undo, { deletionId });
 
-		const [point] = await pointsFor(t, studentId);
+		const [point] = await listPoints(t, studentId);
 		expect(Object.keys(point ?? {})).not.toContain("removedBy");
 		expect(point).toMatchObject({ _id: pointId, severity: 2 });
-		expect(await removedPointsFor(t, studentId)).toEqual([]);
+		expect(await listRemovedPoints(t, studentId)).toEqual([]);
 		expect(await admin.mutation(mutations.remove, { id: pointId })).not.toBeNull();
 		expect(await admin.mutation(mutations.remove, { id: pointId })).toBeNull();
 	});
@@ -188,11 +188,11 @@ describe("undoing a removal", () => {
 	it("is for admins only", async () => {
 		const { t, student, editor, studentId, deletionId } = await removed();
 		for (const caller of [student, editor]) {
-			expect(await refusalMessageFrom(caller.mutation(undo, { deletionId }))).toContain(
+			expect(await getRefusalMessage(caller.mutation(undo, { deletionId }))).toContain(
 				"Unauthorized",
 			);
 		}
-		expect(await pointsFor(t, studentId)).toEqual([]);
+		expect(await listPoints(t, studentId)).toEqual([]);
 	});
 
 	it("does not bring back a point for attendance that was corrected since", async () => {
@@ -201,20 +201,20 @@ describe("undoing a removal", () => {
 		const id = await insertRegistration(t, eventId, userId, "registered");
 		const { updateAttendance } = api.events.registrations.mutations;
 		await admin.mutation(updateAttendance, { id, newStatus: "no_show" });
-		const [point] = await pointsFor(t, studentId);
+		const [point] = await listPoints(t, studentId);
 		const receipt = await admin.mutation(mutations.remove, { id: point?._id as Id<"points"> });
 		if (!receipt) throw new Error("Expected the point to be removed.");
 		const { deletionId } = receipt;
 
 		await admin.mutation(updateAttendance, { id, newStatus: "confirmed" });
-		expect(await refusalMessageFrom(admin.mutation(undo, { deletionId }))).toBe(
+		expect(await getRefusalMessage(admin.mutation(undo, { deletionId }))).toBe(
 			"Oppmøtet er rettet i mellomtiden, så prikken gjelder ikke lenger.",
 		);
-		expect(await pointsFor(t, studentId)).toEqual([]);
+		expect(await listPoints(t, studentId)).toEqual([]);
 
 		await t.run((ctx) => ctx.db.patch(id, { attendanceStatus: "no_show" }));
 		await admin.mutation(undo, { deletionId });
-		expect(await pointsFor(t, studentId)).toHaveLength(1);
+		expect(await listPoints(t, studentId)).toHaveLength(1);
 	});
 
 	it("does not give two points for the same registration", async () => {
@@ -226,7 +226,7 @@ describe("undoing a removal", () => {
 			await ctx.db.insert("points", { studentId, severity: 1, reason: "Sen", registrationId });
 		});
 
-		expect(await refusalMessageFrom(admin.mutation(undo, { deletionId }))).toBe(
+		expect(await getRefusalMessage(admin.mutation(undo, { deletionId }))).toBe(
 			"Studenten har fått en ny prikk for det samme arrangementet.",
 		);
 	});
@@ -235,7 +235,7 @@ describe("undoing a removal", () => {
 describe("sendPointEmails", () => {
 	it("sends nothing for a point that was removed", async () => {
 		const { t, admin, studentId } = await scenario();
-		const pointId = await givePointsTo(t, studentId, 3);
+		const pointId = await givePoints(t, studentId, 3);
 		await admin.mutation(mutations.remove, { id: pointId });
 
 		await t.mutation(internal.points.mutations.sendPointEmails, { pointId });
@@ -246,9 +246,9 @@ describe("sendPointEmails", () => {
 
 	it("leaves removed points out of the strike limit", async () => {
 		const { t, admin, studentId } = await scenario();
-		const removedId = await givePointsTo(t, studentId, 3);
+		const removedId = await givePoints(t, studentId, 3);
 		await admin.mutation(mutations.remove, { id: removedId });
-		const activeId = await givePointsTo(t, studentId, 1);
+		const activeId = await givePoints(t, studentId, 1);
 
 		await t.mutation(internal.points.mutations.sendPointEmails, { pointId: activeId });
 
@@ -272,22 +272,22 @@ describe("removeExpiredPoints", () => {
 		await t.mutation(internal.points.mutations.removeExpiredPoints, {});
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 
-		expect(await pointsFor(t, studentId)).toEqual([]);
-		expect(await removedPointsFor(t, studentId)).toHaveLength(501);
+		expect(await listPoints(t, studentId)).toEqual([]);
+		expect(await listRemovedPoints(t, studentId)).toHaveLength(501);
 	});
 	it("soft deletes expired points once and leaves fresh ones active", async () => {
 		const { t, studentId } = await scenario();
-		const expiredId = await givePointsTo(t, studentId, 1);
+		const expiredId = await givePoints(t, studentId, 1);
 		vi.advanceTimersByTime(POINT_LIFETIME_MS + HOUR_IN_MS);
-		const freshId = await givePointsTo(t, studentId, 1);
+		const freshId = await givePoints(t, studentId, 1);
 
 		await t.mutation(internal.points.mutations.removeExpiredPoints, {});
-		const [removed] = await removedPointsFor(t, studentId);
+		const [removed] = await listRemovedPoints(t, studentId);
 		vi.advanceTimersByTime(HOUR_IN_MS);
 		await t.mutation(internal.points.mutations.removeExpiredPoints, {});
 
-		expect((await pointsFor(t, studentId)).map(({ _id }) => _id)).toEqual([freshId]);
-		expect(await removedPointsFor(t, studentId)).toEqual([removed]);
+		expect((await listPoints(t, studentId)).map(({ _id }) => _id)).toEqual([freshId]);
+		expect(await listRemovedPoints(t, studentId)).toEqual([removed]);
 		expect(removed).toMatchObject({
 			_id: expiredId,
 			removalReason: "expired",

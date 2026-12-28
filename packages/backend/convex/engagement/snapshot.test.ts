@@ -12,9 +12,9 @@ import { UNREGISTRATION_HISTORY_START } from "./curves";
 import { logRegistrationChange } from "./log";
 import { PACE_GRID } from "./metrics";
 import {
-	baselineFor,
 	buildSnapshot,
 	companyCurvesBefore,
+	createBaseline,
 	loadLiveState,
 	pastCurvesBefore,
 	registrationLogSince,
@@ -218,7 +218,7 @@ describe("companyCurvesBefore", () => {
 	});
 });
 
-describe("baselineFor", () => {
+describe("createBaseline", () => {
 	let next = 0;
 	const past = (limit: number, curve: number[], eventId = `event${next++}`) => ({
 		eventId: eventId as Id<"events">,
@@ -227,7 +227,7 @@ describe("baselineFor", () => {
 	});
 
 	it("returns null when there are no past curves", () => {
-		expect(baselineFor([], 10)).toBeNull();
+		expect(createBaseline([], 10)).toBeNull();
 	});
 
 	it("excludes explicitly different reminder settings but retains unknown legacy settings", () => {
@@ -237,19 +237,19 @@ describe("baselineFor", () => {
 			timeline: { ...timeline, remindersEnabled: undefined },
 		};
 		const disabled = { ...past(10, PACE_GRID), timeline: { ...timeline, remindersEnabled: false } };
-		expect(baselineFor([disabled], 10, [], timeline)).toBeNull();
-		expect(baselineFor([legacy, disabled], 10, [], timeline)?.size).toBe(1);
+		expect(createBaseline([disabled], 10, [], timeline)).toBeNull();
+		expect(createBaseline([legacy, disabled], 10, [], timeline)?.size).toBe(1);
 	});
 
 	it("caps the sample size", () => {
 		const curves = Array.from({ length: 20 }, () => past(10, [0, 0.5, 1]));
-		const baseline = baselineFor(curves, 10);
+		const baseline = createBaseline(curves, 10);
 		expect(baseline?.size).toBe(12);
 		expect(baseline?.curve.slice(0, 3)).toEqual([0, 0.5, 1]);
 	});
 
 	it("compares with past events of any size", () => {
-		const baseline = baselineFor(
+		const baseline = createBaseline(
 			[past(20, [0, 1]), past(200, [0, 0.1]), past(1000, [0, 0.03])],
 			80,
 		);
@@ -259,42 +259,42 @@ describe("baselineFor", () => {
 
 	it("weighs the company's own events against the pool by how many there are", () => {
 		const pool = Array.from({ length: 5 }, () => past(10, [0, 0.2]));
-		const baseline = baselineFor(pool, 10, [past(10, [0, 0.9]), past(10, [0, 1])]);
+		const baseline = createBaseline(pool, 10, [past(10, [0, 0.9]), past(10, [0, 1])]);
 		expect(baseline?.size).toBe(7);
 		expect(baseline?.curve[1]).toBeCloseTo(0.5 * 0.95 + 0.5 * 0.2);
 	});
 
 	it("expects the headcount of past events rather than their fill", () => {
 		const soldOut = Array.from({ length: 3 }, () => past(40, [0, 0.5, 1]));
-		expect(baselineFor(soldOut, 80)?.curve.slice(0, 3)).toEqual([0, 0.25, 0.5]);
+		expect(createBaseline(soldOut, 80)?.curve.slice(0, 3)).toEqual([0, 0.25, 0.5]);
 	});
 
 	it("counts students who waited for a seat at a sold out event", () => {
 		const oversubscribed = Array.from({ length: 3 }, () => past(40, [0, 1, 1.5]));
-		expect(baselineFor(oversubscribed, 80)?.curve.slice(0, 3)).toEqual([0, 0.5, 0.75]);
+		expect(createBaseline(oversubscribed, 80)?.curve.slice(0, 3)).toEqual([0, 0.5, 0.75]);
 	});
 
 	it("caps the expected headcount at the seats of the event", () => {
 		const larger = Array.from({ length: 3 }, () => past(60, [0, 0.5, 1]));
-		expect(baselineFor(larger, 40)?.curve.slice(0, 3)).toEqual([0, 0.75, 1]);
+		expect(createBaseline(larger, 40)?.curve.slice(0, 3)).toEqual([0, 0.75, 1]);
 	});
 
 	it("lets a single earlier company event move the baseline", () => {
 		const pool = Array.from({ length: 5 }, () => past(10, [0, 0.2]));
-		const baseline = baselineFor(pool, 10, [past(10, [0, 1])]);
+		const baseline = createBaseline(pool, 10, [past(10, [0, 1])]);
 		expect(baseline?.size).toBe(6);
 		expect(baseline?.curve[1]).toBeCloseTo(1 / 3 + (2 / 3) * 0.2);
 	});
 
 	it("keeps the company's own events out of the pool", () => {
 		const own = past(10, [0, 1]);
-		const baseline = baselineFor([own, past(10, [0, 0.2])], 10, [own]);
+		const baseline = createBaseline([own, past(10, [0, 0.2])], 10, [own]);
 		expect(baseline?.size).toBe(2);
 		expect(baseline?.curve[1]).toBeCloseTo(1 / 3 + (2 / 3) * 0.2);
 	});
 
 	it("uses the company alone when no other event exists", () => {
-		const baseline = baselineFor([], 10, [past(10, [0, 1])]);
+		const baseline = createBaseline([], 10, [past(10, [0, 1])]);
 		expect(baseline?.size).toBe(1);
 		expect(baseline?.curve.slice(0, 2)).toEqual([0, 1]);
 	});

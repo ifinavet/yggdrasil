@@ -33,7 +33,7 @@ export async function eventProductFields(
 	return { product: toProductSnapshot(product), productGuessed: undefined };
 }
 
-export async function activeProductIn(ctx: MutationCtx, category: ProductCategory) {
+export async function findActiveProduct(ctx: MutationCtx, category: ProductCategory) {
 	const candidates = await ctx.db
 		.query("products")
 		.withIndex("by_category", (q) => q.eq("category", category))
@@ -42,6 +42,6 @@ export async function activeProductIn(ctx: MutationCtx, category: ProductCategor
 }
 
 export async function jobListingProductFields(ctx: MutationCtx): Promise<SoldProduct> {
-	const product = await activeProductIn(ctx, "job_listing");
+	const product = await findActiveProduct(ctx, "job_listing");
 	return product ? { product: toProductSnapshot(product) } : {};
 }

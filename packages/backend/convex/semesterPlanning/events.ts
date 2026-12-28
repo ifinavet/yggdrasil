@@ -21,7 +21,7 @@ import { insertEventWithOrganizers, setEventOrganizers } from "../events/helper"
 import { patchEventTrackingChanges } from "../events/history";
 import { syncFeedbackCampaign } from "../feedback/delivery/campaigns";
 import type { MutationCtx } from "../functions";
-import { cancelInvoice, exemptInvoice, invoiceFor, scheduleInvoice } from "../invoicing/schedule";
+import { cancelInvoice, exemptInvoice, findInvoice, scheduleInvoice } from "../invoicing/schedule";
 import { findProduct } from "../products/helpers";
 import { toProductSnapshot } from "../products/sales";
 import {
@@ -219,7 +219,7 @@ export async function detachEvent(
 		.query("feedbackCampaigns")
 		.withIndex("by_eventId", (q) => q.eq("eventId", event._id))
 		.first();
-	const invoice = await invoiceFor(ctx, invoiceSource(application));
+	const invoice = await findInvoice(ctx, invoiceSource(application));
 	await cancelInvoice(ctx, invoiceSource(application));
 	if (campaign) return null;
 

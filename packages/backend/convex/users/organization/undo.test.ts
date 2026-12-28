@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
 	endUndoWindow,
+	getRefusalMessage,
 	grantRole,
 	insertInternal,
 	insertUser,
-	refusalMessageFrom,
 	runLive,
 	setup,
 	type TestBackend,
@@ -101,7 +101,7 @@ describe("undoing the removal of an internal member", () => {
 		);
 
 		for (const caller of [user, admin]) {
-			expect(await refusalMessageFrom(asUser(t, caller).mutation(undo, { deletionId }))).toContain(
+			expect(await getRefusalMessage(asUser(t, caller).mutation(undo, { deletionId }))).toContain(
 				"Unauthorized",
 			);
 		}
@@ -122,7 +122,7 @@ describe("undoing the removal of an internal member", () => {
 		const group = await asUser(t, admin).mutation(organization.groups.remove, { groupId });
 		if (!group) throw new Error("Expected the group to be deleted.");
 
-		expect(await refusalMessageFrom(asUser(t, admin).mutation(undo, { deletionId }))).toBe(
+		expect(await getRefusalMessage(asUser(t, admin).mutation(undo, { deletionId }))).toBe(
 			"Gruppen «Web» er slettet i mellomtiden. Gjenopprett den først.",
 		);
 		await asUser(t, admin).mutation(undo, { deletionId: group.deletionId });
@@ -140,7 +140,7 @@ describe("undoing the removal of an internal member", () => {
 			role: "internal",
 		});
 
-		expect(await refusalMessageFrom(asUser(t, admin).mutation(undo, { deletionId }))).toBe(
+		expect(await getRefusalMessage(asUser(t, admin).mutation(undo, { deletionId }))).toBe(
 			"Personen har fått tilgang på nytt i mellomtiden.",
 		);
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
@@ -161,7 +161,7 @@ describe("deleting an account with deleted rows", () => {
 
 		expect(await t.run((ctx) => ctx.db.get(internalId))).toBeNull();
 		expect(await t.run((ctx) => ctx.db.query("accessRights").collect())).toHaveLength(2);
-		expect(await refusalMessageFrom(asUser(t, superAdmin).mutation(undo, { deletionId }))).toBe(
+		expect(await getRefusalMessage(asUser(t, superAdmin).mutation(undo, { deletionId }))).toBe(
 			"Dataene er slettet for godt og kan ikke gjenopprettes.",
 		);
 		await endUndoWindow(t);
@@ -225,7 +225,7 @@ describe("undoing the deletion of an arbeidsgruppe", () => {
 		expect(await asUser(t, admin).mutation(organization.groups.remove, { groupId })).toBeNull();
 
 		const newId = await save("Web");
-		expect(await refusalMessageFrom(asUser(t, admin).mutation(undo, { deletionId }))).toBe(
+		expect(await getRefusalMessage(asUser(t, admin).mutation(undo, { deletionId }))).toBe(
 			"Gruppenavnet er allerede i bruk.",
 		);
 		await asUser(t, admin).mutation(organization.groups.save, {

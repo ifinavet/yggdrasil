@@ -19,7 +19,7 @@ export function currentPeriod(ctx: QueryCtx) {
 		.unique();
 }
 
-export function applicationFor(
+export function findApplication(
 	ctx: QueryCtx,
 	periodId: Id<"admissionPeriods">,
 	userId: Id<"users">,
@@ -154,7 +154,7 @@ export const applicationContext = query({
 		const user = await getCurrentUserOrThrow(ctx);
 		const period = await currentPeriod(ctx);
 		if (!period || period.status === "closing") return null;
-		const application = await applicationFor(ctx, period._id, user._id);
+		const application = await findApplication(ctx, period._id, user._id);
 		return {
 			period: pick(period, [
 				"_id",

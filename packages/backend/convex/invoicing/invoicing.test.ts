@@ -114,12 +114,12 @@ describe("manual invoice queue", () => {
 
 	it("names the company until it is removed", async () => {
 		const f = await fixture();
-		const companyOf = async () =>
+		const getInvoiceCompany = async () =>
 			(await f.admin.query(api.invoicing.admin.get, { invoiceId: f.invoice._id }))?.companyId;
-		expect(await companyOf()).toBe(f.companyId);
+		expect(await getInvoiceCompany()).toBe(f.companyId);
 
 		await f.t.run((ctx) => ctx.db.patch(f.companyId, { deletedAt: Date.now() }));
-		expect(await companyOf()).toBeUndefined();
+		expect(await getInvoiceCompany()).toBeUndefined();
 	});
 
 	it("lists every invoice in the company history for admins only", async () => {
@@ -133,12 +133,12 @@ describe("manual invoice queue", () => {
 			scheduleInvoice(ctx, { kind: "companyApplication", applicationId }, f.serviceAt),
 		);
 		await f.admin.mutation(api.invoicing.admin.markSent, { invoiceId: f.invoice._id });
-		const invoicesFor = async (viewer: typeof f.admin) =>
+		const listInvoiceHistory = async (viewer: typeof f.admin) =>
 			(await viewer.query(api.companies.history.getHistory, { companyId: f.companyId }))
 				.filter(({ id }) => id.startsWith("invoice-"))
 				.map(({ label, detail, href }) => ({ label, detail, href }));
 
-		expect(await invoicesFor(f.admin)).toEqual([
+		expect(await listInvoiceHistory(f.admin)).toEqual([
 			{
 				label: "Faktura: Stillingsannonse, bestilling 2026-42",
 				detail: "Sendt",
@@ -153,7 +153,7 @@ describe("manual invoice queue", () => {
 
 		const editor = await insertUser(f.t, "editor@example.com");
 		await grantRole(f.t, editor._id, "editor");
-		expect(await invoicesFor(asUser(f.t, editor))).toEqual([]);
+		expect(await listInvoiceHistory(asUser(f.t, editor))).toEqual([]);
 	});
 
 	it("does not allow marking a future event or an incomplete invoice as sent", async () => {

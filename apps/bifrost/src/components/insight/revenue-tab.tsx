@@ -199,7 +199,7 @@ function Invoiced({ invoiced }: Readonly<{ invoiced: RevenueData["invoiced"] }>)
 	);
 }
 
-function rowsSoldBy(rows: readonly SaleRow[], code: string, until: number) {
+function selectSoldRows(rows: readonly SaleRow[], code: string, until: number) {
 	return rows.filter((row) => row.code === code && row.soldAt <= until);
 }
 
@@ -473,7 +473,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 	const lastYearCutoff = sameDateLastYear(now);
 	const lastYearSemester = insightSemester(lastYearCutoff);
 	const lastYearRows = lastYearSemester
-		? rowsSoldBy(data.rows, semesterCode(lastYearSemester), lastYearCutoff)
+		? selectSoldRows(data.rows, semesterCode(lastYearSemester), lastYearCutoff)
 		: [];
 	const { trend, ceiling } = revenueTrend(
 		data.rows,
@@ -483,8 +483,8 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 			: null,
 		[data.openBudget, data.budget],
 	);
-	const rowsIn = (code: string) => data.rows.filter((row) => row.code === code);
-	const averages = columns.map((column) => averagePrice(rowsIn(column.code)));
+	const selectSemesterRows = (code: string) => data.rows.filter((row) => row.code === code);
+	const averages = columns.map((column) => averagePrice(selectSemesterRows(column.code)));
 	const lastYearAverage = averagePrice(lastYearRows);
 	const averageTrend = {
 		columns,
@@ -499,7 +499,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 		bases: averages.map((entry) => (entry ? `${entry.count} arrangementer` : null)),
 		lastYear: lastYearAverage ? { value: lastYearAverage.value, name: "Snittpris" } : null,
 	};
-	const listings = columns.map((column) => countListings(rowsIn(column.code)));
+	const listings = columns.map((column) => countListings(selectSemesterRows(column.code)));
 	const lastYearListings = countListings(lastYearRows);
 	const listingTrend = {
 		columns,
@@ -508,7 +508,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 			name: type,
 			color: PRODUCT_COLORS[index % PRODUCT_COLORS.length] as string,
 			values: columns.map((column) =>
-				countListings(rowsIn(column.code).filter((row) => row.listingType === type)),
+				countListings(selectSemesterRows(column.code).filter((row) => row.listingType === type)),
 			),
 		})),
 		topLabels: listings.map((count) => (count === 0 ? null : formatCount(count))),
@@ -518,12 +518,12 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 	const compared = scope === "all" ? open : scope;
 	const comparedIsOpen = running && sameSemester(compared, open);
 	const previous = { semester: compared.semester, year: compared.year - 1 };
-	const currentRows = rowsSoldBy(
+	const currentRows = selectSoldRows(
 		data.rows,
 		semesterCode(compared),
 		comparedIsOpen ? now : Number.POSITIVE_INFINITY,
 	);
-	const previousRows = rowsSoldBy(
+	const previousRows = selectSoldRows(
 		data.rows,
 		semesterCode(previous),
 		comparedIsOpen ? lastYearCutoff : Number.POSITIVE_INFINITY,
@@ -537,7 +537,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 		sumRevenueOre(currentRows) - sumRevenueOre(previousRows),
 	);
 
-	const scopedRows = scope === "all" ? data.rows : rowsIn(semesterCode(scope));
+	const scopedRows = scope === "all" ? data.rows : selectSemesterRows(semesterCode(scope));
 	const byProduct = shareBreakdown(
 		[...sumSalesByProduct(scopedRows)].map(([label, { ore, quantity }]) => ({
 			label,

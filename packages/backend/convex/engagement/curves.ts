@@ -80,7 +80,7 @@ function matchesEvent(row: CurveInputs, event: CurveInputs) {
 	);
 }
 
-function pastCurveFrom(row: CurveRow): PastCurve | null {
+function toPastCurve(row: CurveRow): PastCurve | null {
 	if (!row.curve) return null;
 	return {
 		eventId: row.eventId,
@@ -116,9 +116,9 @@ export async function loadCurves(
 	const curves = await Promise.all(
 		events.map(async (event, index) => {
 			const stored = rows[index];
-			if (stored && matchesEvent(stored, event)) return pastCurveFrom(stored);
+			if (stored && matchesEvent(stored, event)) return toPastCurve(stored);
 			if (cold++ >= MAX_COLD_CURVES) return null;
-			return pastCurveFrom(await computeCurve(ctx, event));
+			return toPastCurve(await computeCurve(ctx, event));
 		}),
 	);
 	return curves.filter((curve) => curve !== null);

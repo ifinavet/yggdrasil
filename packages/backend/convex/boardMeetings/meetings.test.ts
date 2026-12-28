@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertInternal,
 	insertSemester,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 	type TestBackend,
 } from "../../test/fixtures";
@@ -87,7 +87,7 @@ describe("access", () => {
 				caller.mutation(meetings.undo, { meetingId }),
 				caller.action(api.boardMeetings.actions.listOptions, {}),
 			];
-			const refusals = await Promise.all(calls.map(refusalMessageFrom));
+			const refusals = await Promise.all(calls.map(getRefusalMessage));
 			expect(refusals.every((message) => message.startsWith("Unauthorized"))).toBe(true);
 		}
 	});
@@ -186,7 +186,7 @@ describe("series", () => {
 	it("refuses invalid settings and stores nothing", async () => {
 		const { board } = await setupBoard();
 		const refused = board.mutation(settings.save, { ...SETTINGS, lastDate: "2027-01-01" });
-		expect(await refusalMessageFrom(refused)).toBe("Siste møte må være etter det første.");
+		expect(await getRefusalMessage(refused)).toBe("Siste møte må være etter det første.");
 		expect(await board.query(settings.get, {})).toBeNull();
 	});
 
@@ -210,7 +210,7 @@ describe("changes to one meeting", () => {
 		const { board, row } = await setupSeries();
 		const { _id: meetingId } = await row("2027-01-26");
 		const call = board.mutation(meetings.reschedule, { meetingId, date, ...plan });
-		expect(await refusalMessageFrom(call)).toBe(message);
+		expect(await getRefusalMessage(call)).toBe(message);
 	});
 
 	it("changes only the room without checking the date again", async () => {
@@ -235,7 +235,7 @@ describe("changes to one meeting", () => {
 		expect(await row("2027-03-23")).toMatchObject({ _id: meetingId });
 		await move();
 		vi.setSystemTime(Date.now() + 20_000);
-		expect(await refusalMessageFrom(board.mutation(meetings.undo, { meetingId }))).toContain(
+		expect(await getRefusalMessage(board.mutation(meetings.undo, { meetingId }))).toContain(
 			"for sent å angre",
 		);
 	});
@@ -246,10 +246,10 @@ describe("changes to one meeting", () => {
 		await board.mutation(meetings.cancel, { meetingId });
 		const move = () =>
 			board.mutation(meetings.reschedule, { meetingId, date: "2027-01-13", ...plan });
-		expect(await refusalMessageFrom(move())).toBe("Møtet er avlyst.");
+		expect(await getRefusalMessage(move())).toBe("Møtet er avlyst.");
 		await board.mutation(meetings.undo, { meetingId });
 		vi.setSystemTime(Date.parse("2027-01-12T06:30:00Z") + HOUR);
-		expect(await refusalMessageFrom(move())).toBe("Møtet er allerede holdt.");
+		expect(await getRefusalMessage(move())).toBe("Møtet er allerede holdt.");
 	});
 
 	it("frees the day of a cancelled meeting for a new one", async () => {

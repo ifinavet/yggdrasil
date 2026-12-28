@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { refusalMessageFrom, setup } from "../../../test/fixtures";
+import { getRefusalMessage, setup } from "../../../test/fixtures";
 import { brregUnit, stubRegistries, VALID_ORG_NUMBER } from "../../../test/registryFetch";
 import { api } from "../../_generated/api";
 
@@ -110,7 +110,7 @@ describe("searchCompanies", () => {
 		const { t } = await setup();
 		stubRegistries({ brregDown: true });
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			t.action(actions.searchCompanies, { query: "fjordkode" }),
 		);
 		expect(message).toBe(
@@ -122,7 +122,7 @@ describe("searchCompanies", () => {
 		const { t } = await setup();
 		stubRegistries();
 
-		expect(await refusalMessageFrom(t.action(actions.searchCompanies, { query: " f " }))).toBe(
+		expect(await getRefusalMessage(t.action(actions.searchCompanies, { query: " f " }))).toBe(
 			"Skriv minst to tegn.",
 		);
 	});

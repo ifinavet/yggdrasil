@@ -73,7 +73,7 @@ export function getRequestedDates(
 	return waiting ? (offer.requestedDates ?? []) : [];
 }
 
-export function lastChangeTo(
+export function findLastStatusChange(
 	activity: Doc<"companyApplicationActivity">[],
 	status: Application["status"],
 ) {

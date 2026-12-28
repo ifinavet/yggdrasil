@@ -3,10 +3,10 @@ import type { WithoutSystemFields } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertInternal,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 	type TestBackend,
 } from "../../test/fixtures";
@@ -62,7 +62,7 @@ describe("archive access", () => {
 		for (const caller of outsiders) {
 			const refusals = await Promise.all(
 				[caller.query(archive.list, {}), caller.query(archive.get, { archiveId })].map(
-					refusalMessageFrom,
+					getRefusalMessage,
 				),
 			);
 			expect(refusals.every((message) => message.startsWith("Unauthorized"))).toBe(true);

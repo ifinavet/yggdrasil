@@ -13,7 +13,7 @@ export async function accountName(
 	return user ? pick(user, ["firstName", "lastName"]) : { firstName, lastName };
 }
 
-export const linkedTo = (userId: Id<"users">) => ({
+export const createUserLink = (userId: Id<"users">) => ({
 	userId,
 	firstName: undefined,
 	lastName: undefined,

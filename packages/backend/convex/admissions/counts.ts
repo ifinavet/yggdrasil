@@ -8,7 +8,7 @@ import { MAX_INTERNAL_GROUPS } from "../users/organization/groups";
 
 const UNKNOWN = "Ukjent";
 
-function cohortOf({ studentProfile }: Doc<"admissionApplications">) {
+function getCohort({ studentProfile }: Doc<"admissionApplications">) {
 	const degree = DEGREE_TYPES.find((name) => name === studentProfile?.degree);
 	if (!studentProfile || !degree) return UNKNOWN;
 	return getCohortLabel({ degree, year: studentProfile.year }) ?? UNKNOWN;
@@ -33,7 +33,7 @@ export async function saveAdmissionCounts(
 			applications.length,
 			applications.filter((app) => app.offerStatus === "accepted").length,
 		),
-		cohorts: countApplicants(applications.map(cohortOf)),
+		cohorts: countApplicants(applications.map(getCohort)),
 		programs: countApplicants(
 			applications.map((app) => app.studentProfile?.studyProgram || UNKNOWN),
 		),

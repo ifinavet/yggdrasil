@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
-	activityFor,
 	applicationById,
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertApplication,
 	insertInternal,
 	insertSemester,
 	insertUser,
-	refusalMessageFrom,
+	listActivity,
 	setup,
 	type TestBackend,
 	uploadLogo,
@@ -87,7 +87,7 @@ describe("createEvent", () => {
 			[helper._id, "medhjelper"],
 		]);
 		expect((await applicationById(t, applicationId)).eventId).toBe(eventId);
-		expect((await activityFor(t, applicationId)).map((row) => row.type)).toEqual(["event_linked"]);
+		expect((await listActivity(t, applicationId)).map((row) => row.type)).toEqual(["event_linked"]);
 	});
 
 	it("is safe to run again, and moves its event to the application's date", async () => {
@@ -95,7 +95,7 @@ describe("createEvent", () => {
 		const eventId = await editor.mutation(createEvent, { applicationId });
 
 		expect(await editor.mutation(createEvent, { applicationId })).toBe(eventId);
-		expect(await activityFor(t, applicationId)).toHaveLength(1);
+		expect(await listActivity(t, applicationId)).toHaveLength(1);
 
 		await t.run((ctx) => ctx.db.patch(applicationId, { assignedDate: "2027-02-11" }));
 		await editor.mutation(createEvent, { applicationId });
@@ -113,7 +113,7 @@ describe("createEvent", () => {
 		const { t, semesterId, applicationId, editor } = await eventSetup();
 		await t.run((ctx) => ctx.db.patch(semesterId, { defaultEventStartTime: undefined }));
 
-		expect(await refusalMessageFrom(editor.mutation(createEvent, { applicationId }))).toBe(
+		expect(await getRefusalMessage(editor.mutation(createEvent, { applicationId }))).toBe(
 			"Sett starttid for arrangementer i innstillingene først.",
 		);
 	});
@@ -122,7 +122,7 @@ describe("createEvent", () => {
 		const { t, applicationId, editor } = await eventSetup();
 		await t.run((ctx) => ctx.db.patch(applicationId, { orgNumber: "924773189" }));
 
-		expect(await refusalMessageFrom(editor.mutation(createEvent, { applicationId }))).toBe(
+		expect(await getRefusalMessage(editor.mutation(createEvent, { applicationId }))).toBe(
 			"Fant ingen bedriftsprofil med samme organisasjonsnummer. Opprett bedriften først.",
 		);
 		expect((await applicationById(t, applicationId)).eventId).toBeUndefined();
@@ -176,7 +176,7 @@ describe("createEvent", () => {
 		const { t, applicationId, editor } = await eventSetup();
 		await t.run((ctx) => ctx.db.patch(applicationId, { status: "offer_sent" }));
 
-		expect(await refusalMessageFrom(editor.mutation(createEvent, { applicationId }))).toBe(
+		expect(await getRefusalMessage(editor.mutation(createEvent, { applicationId }))).toBe(
 			"Bare bekreftede søknader kan få et arrangement.",
 		);
 	});

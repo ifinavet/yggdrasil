@@ -49,10 +49,10 @@ async function fixture() {
 		foodItem,
 		organizers: [],
 	});
-	const semesterOf = (event: Doc<"events"> | null) =>
+	const getEventSemester = (event: Doc<"events"> | null) =>
 		t.run(async (ctx) => (event?.semesterId ? await ctx.db.get(event.semesterId) : null));
 	const eventById = (id: Id<"events">) => t.run((ctx) => ctx.db.get(id));
-	return { t, companyId, editor, client: asUser(t, editor), fields, semesterOf, eventById };
+	return { t, companyId, editor, client: asUser(t, editor), fields, getEventSemester, eventById };
 }
 
 describe("semester of a new event", () => {
@@ -72,12 +72,12 @@ describe("semester of a new event", () => {
 		["2026-12-31T22:30:00Z", { year: 2026, term: "autumn", status: "closed" }],
 		["2026-12-31T23:30:00Z", { year: 2027, term: "spring", status: "draft" }],
 	])("creates the semester for %s", async (eventStart, semester) => {
-		const { t, client, fields, semesterOf } = await fixture();
+		const { t, client, fields, getEventSemester } = await fixture();
 
 		await client.mutation(create, fields(Date.parse(eventStart)));
 
 		const event = await t.run((ctx) => ctx.db.query("events").first());
-		expect(await semesterOf(event)).toMatchObject(semester);
+		expect(await getEventSemester(event)).toMatchObject(semester);
 	});
 
 	it("takes the semester of the application", async () => {

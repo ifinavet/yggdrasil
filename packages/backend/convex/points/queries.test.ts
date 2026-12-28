@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
 	asUser,
-	givePointsTo,
+	getRefusalMessage,
+	givePoints,
 	insertEvent,
 	insertRegistration,
 	insertStudent,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 	setupAdminAndEditor,
 } from "../../test/fixtures";
@@ -116,8 +116,8 @@ describe("removed points", () => {
 		const { t } = await setup();
 		const student = await insertUser(t, "student@example.com");
 		const studentId = await insertStudent(t, student._id);
-		const removedId = await givePointsTo(t, studentId, 2);
-		const activeId = await givePointsTo(t, studentId, 1);
+		const removedId = await givePoints(t, studentId, 2);
+		const activeId = await givePoints(t, studentId, 1);
 		await removePoint(t, removedId);
 
 		const points = await asUser(t, student).query(queries.getCurrentStudentsPoints, {});
@@ -129,8 +129,8 @@ describe("removed points", () => {
 		const { t, admin } = await setupAdminAndEditor();
 		const student = await insertUser(t, "student@example.com");
 		const studentId = await insertStudent(t, student._id);
-		const removedId = await givePointsTo(t, studentId, 2);
-		const activeId = await givePointsTo(t, studentId, 1);
+		const removedId = await givePoints(t, studentId, 2);
+		const activeId = await givePoints(t, studentId, 1);
 		await removePoint(t, removedId);
 
 		const points = await admin.query(queries.getByStudentId, { id: studentId });
@@ -142,9 +142,9 @@ describe("removed points", () => {
 		const { t, admin } = await setupAdminAndEditor();
 		const kept = await insertStudent(t, (await insertUser(t, "a@example.com"))._id);
 		const cleared = await insertStudent(t, (await insertUser(t, "b@example.com"))._id);
-		await givePointsTo(t, kept, 1);
-		await removePoint(t, await givePointsTo(t, kept, 2));
-		await removePoint(t, await givePointsTo(t, cleared, 3));
+		await givePoints(t, kept, 1);
+		await removePoint(t, await givePoints(t, kept, 2));
+		await removePoint(t, await givePoints(t, cleared, 3));
 
 		const overview = await admin.query(api.users.students.queries.getAllWithPoints, {});
 
@@ -155,7 +155,7 @@ describe("removed points", () => {
 		const { t, editor } = await setupAdminAndEditor();
 		const studentId = await insertStudent(t, (await insertUser(t, "a@example.com"))._id);
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			editor.query(queries.getByStudentId, { id: studentId }),
 		);
 

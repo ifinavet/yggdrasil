@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertApplication,
 	insertSemester,
 	insertUser,
-	refusalMessageFrom,
 	runLive,
 	setup,
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { resolveInvoice } from "../invoicing/details";
-import { invoiceFor } from "../invoicing/schedule";
+import { findInvoice } from "../invoicing/schedule";
 
 const { billingAddresses } = api.companies;
 const { applications } = api.semesterPlanning;
@@ -65,11 +65,11 @@ async function billingSetup() {
 			billing: await typed(billing),
 		});
 	};
-	const billingOf = (applicationId: Id<"companyApplications">) =>
+	const getBilling = (applicationId: Id<"companyApplications">) =>
 		t.run(async (ctx) => (await ctx.db.get(applicationId))?.billing);
-	const invoiceOf = (applicationId: Id<"companyApplications">) =>
+	const getInvoiceRecipient = (applicationId: Id<"companyApplications">) =>
 		runLive(t, async (ctx) => {
-			const invoice = await invoiceFor(ctx, { kind: "companyApplication", applicationId });
+			const invoice = await findInvoice(ctx, { kind: "companyApplication", applicationId });
 			const resolved = invoice && (await resolveInvoice(ctx, invoice));
 			if (resolved?.kind !== "ready") return null;
 			const { customer, yourReference } = resolved.details;
@@ -90,26 +90,26 @@ async function billingSetup() {
 		add,
 		otherCompany,
 		apply,
-		billingOf,
-		invoiceOf,
+		getBilling,
+		getInvoiceRecipient,
 		createEvent,
 	};
 }
 
 describe("billing of an event", () => {
 	it("joins the list once, beside the other addresses", async () => {
-		const { apply, createEvent, list, add, billingOf, invoiceOf } = await billingSetup();
+		const { apply, createEvent, list, add, getBilling, getInvoiceRecipient } = await billingSetup();
 		await add(OSLO);
 		const first = await apply({ ...BERGEN, reference: "Kari", ehfInvoice: true });
 		expect(await list()).toEqual([OSLO]);
 		await createEvent(first);
 		expect(await list()).toEqual([OSLO, BERGEN]);
-		expect(await billingOf(first)).toEqual({
+		expect(await getBilling(first)).toEqual({
 			addressId: expect.any(String),
 			reference: "Kari",
 			ehfInvoice: true,
 		});
-		expect(await invoiceOf(first)).toEqual({ ...BERGEN, reference: "Kari" });
+		expect(await getInvoiceRecipient(first)).toEqual({ ...BERGEN, reference: "Kari" });
 
 		const second = await apply({
 			address: ` ${BERGEN.address.toUpperCase()} `,
@@ -118,30 +118,30 @@ describe("billing of an event", () => {
 		});
 		await createEvent(second);
 		expect(await list()).toEqual([OSLO, BERGEN]);
-		expect((await billingOf(second))?.addressId).toBe((await billingOf(first))?.addressId);
-		expect(await invoiceOf(second)).toEqual({ ...BERGEN, reference: "Ola" });
+		expect((await getBilling(second))?.addressId).toBe((await getBilling(first))?.addressId);
+		expect(await getInvoiceRecipient(second)).toEqual({ ...BERGEN, reference: "Ola" });
 	});
 
 	it("follows a corrected address, and keeps a deleted one", async () => {
-		const { admin, companyId, add, apply, createEvent, invoiceOf } = await billingSetup();
+		const { admin, companyId, add, apply, createEvent, getInvoiceRecipient } = await billingSetup();
 		const addressId = await add(OSLO);
 		const applicationId = await apply({ addressId, reference: "Kari" });
 		await createEvent(applicationId);
 		const corrected = { ...OSLO, address: "Storgata 11, 0155 Oslo" };
 		await admin.mutation(billingAddresses.save, { companyId, addressId, ...corrected });
-		expect(await invoiceOf(applicationId)).toEqual({ ...corrected, reference: "Kari" });
+		expect(await getInvoiceRecipient(applicationId)).toEqual({ ...corrected, reference: "Kari" });
 
 		await admin.mutation(billingAddresses.remove, { addressId });
-		expect(await invoiceOf(applicationId)).toEqual({ ...corrected, reference: "Kari" });
+		expect(await getInvoiceRecipient(applicationId)).toEqual({ ...corrected, reference: "Kari" });
 		await admin.mutation(applications.mutations.updateDetails, {
 			applicationId,
 			details: { billing: { addressId, reference: "Ola" } },
 		});
-		expect(await invoiceOf(applicationId)).toEqual({ ...corrected, reference: "Ola" });
+		expect(await getInvoiceRecipient(applicationId)).toEqual({ ...corrected, reference: "Ola" });
 	});
 
 	it("gets another address without touching the first one", async () => {
-		const { admin, add, apply, createEvent, list, invoiceOf } = await billingSetup();
+		const { admin, add, apply, createEvent, list, getInvoiceRecipient } = await billingSetup();
 		const addressId = await add(OSLO);
 		const [first, second] = [await apply({ addressId }), await apply({ addressId })];
 		await createEvent(first);
@@ -151,14 +151,14 @@ describe("billing of an event", () => {
 			details: { billing: { ...BERGEN, reference: "Ola" } },
 		});
 		expect(await list()).toEqual([OSLO, BERGEN]);
-		expect(await invoiceOf(first)).toEqual({ ...OSLO, reference: undefined });
-		expect(await invoiceOf(second)).toEqual({ ...BERGEN, reference: "Ola" });
+		expect(await getInvoiceRecipient(first)).toEqual({ ...OSLO, reference: undefined });
+		expect(await getInvoiceRecipient(second)).toEqual({ ...BERGEN, reference: "Ola" });
 	});
 });
 
 describe("choosing an address", () => {
 	it("refuses a deleted one and one of another company", async () => {
-		const { t, admin, add, apply, otherCompany, billingOf } = await billingSetup();
+		const { t, admin, add, apply, otherCompany, getBilling } = await billingSetup();
 		const deleted = await add(OSLO);
 		await admin.mutation(billingAddresses.remove, { addressId: deleted });
 		const companyId = await otherCompany();
@@ -166,10 +166,10 @@ describe("choosing an address", () => {
 			ctx.db.insert("billingAddresses", { companyId, ...BERGEN }),
 		);
 		const applicationId = await apply(OSLO);
-		const before = await billingOf(applicationId);
+		const before = await getBilling(applicationId);
 		for (const addressId of [deleted, foreign]) {
 			expect(
-				await refusalMessageFrom(
+				await getRefusalMessage(
 					admin.mutation(applications.mutations.updateDetails, {
 						applicationId,
 						details: { billing: { addressId, reference: "Kari" } },
@@ -177,7 +177,7 @@ describe("choosing an address", () => {
 				),
 			).toBe("Fakturaadressen finnes ikke lenger. Velg en annen.");
 		}
-		expect(await billingOf(applicationId)).toEqual(before);
+		expect(await getBilling(applicationId)).toEqual(before);
 	});
 
 	it("shows everyone the addresses with a hidden email name", async () => {
@@ -204,7 +204,7 @@ describe("save and remove", () => {
 		const { companyId, admin, add, list } = await billingSetup();
 		await add(OSLO);
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				admin.mutation(billingAddresses.save, { companyId, ...OSLO, ...input }),
 			),
 		).toBe(message);
@@ -216,7 +216,7 @@ describe("save and remove", () => {
 		const addressId = await add(OSLO);
 		const companyId = await otherCompany();
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				admin.mutation(billingAddresses.save, { companyId, addressId, ...BERGEN }),
 			),
 		).toBe("Fant ikke fakturaadressen.");
@@ -253,7 +253,7 @@ describe("save and remove", () => {
 		const removal = await admin.mutation(billingAddresses.remove, { addressId });
 		const company = await admin.mutation(api.companies.mutations.remove, { id: companyId });
 		expect(await list()).toEqual([]);
-		expect(await refusalMessageFrom(admin.mutation(undo, { deletionId: removal.deletionId }))).toBe(
+		expect(await getRefusalMessage(admin.mutation(undo, { deletionId: removal.deletionId }))).toBe(
 			"Bedriften til fakturaadressen er slettet. Gjenopprett den først.",
 		);
 		await admin.mutation(undo, { deletionId: company.deletionId });

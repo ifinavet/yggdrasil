@@ -7,11 +7,11 @@ import {
 } from "../../test/admissions-fixtures";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertInternal,
 	insertStudent,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 	type TestBackend,
 	type TestUser,
@@ -207,7 +207,7 @@ describe("starting onboarding", () => {
 		const client = asUser(t, admin);
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				client.mutation(api.iam.mutations.startOnboarding, {
 					...newMember,
 					uioEmail: "kari@gmail.com",
@@ -215,7 +215,7 @@ describe("starting onboarding", () => {
 			),
 		).toBe("Bruk UiO-adressen, den som slutter på uio.no.");
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				client.mutation(api.iam.mutations.startOnboarding, {
 					...newMember,
 					workspaceEmail: "kari@gmail.com",
@@ -360,7 +360,7 @@ describe("starting onboarding", () => {
 		const { accountId } = await onboard();
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				asUser(t, admin).mutation(api.iam.mutations.confirmGoogleAccount, { accountId }),
 			),
 		).toBe("Det er ingen eksisterende Google-konto å bekrefte.");
@@ -373,7 +373,7 @@ describe("starting onboarding", () => {
 		);
 
 		expect(
-			await refusalMessageFrom(asUser(t, admin).mutation(api.iam.mutations.retry, { accountId })),
+			await getRefusalMessage(asUser(t, admin).mutation(api.iam.mutations.retry, { accountId })),
 		).toBe("Dette kjører allerede. Vent litt.");
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 	});
@@ -423,7 +423,7 @@ describe("starting onboarding", () => {
 		await onboard();
 		const client = asUser(t, admin);
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				client.mutation(api.iam.mutations.startOnboarding, {
 					...newMember,
 					workspaceEmail: "kari@ifinavet.no",
@@ -434,7 +434,7 @@ describe("starting onboarding", () => {
 		const existing = await insertUser(t, "ola@uio.no");
 		await insertInternal(t, existing._id, "Leder");
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				client.mutation(api.iam.mutations.startOnboarding, {
 					...newMember,
 					uioEmail: "ola@uio.no",
@@ -538,7 +538,7 @@ describe("starting onboarding", () => {
 		);
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				asUser(t, admin).mutation(api.iam.mutations.startOnboarding, {
 					...newMember,
 					uioEmail: "olanor@uio.no",

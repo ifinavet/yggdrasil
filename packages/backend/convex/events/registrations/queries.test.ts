@@ -2,6 +2,7 @@ import { toBase64 } from "@workspace/shared/utils";
 import { describe, expect, it } from "vitest";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertEvent,
 	insertInternal,
@@ -9,7 +10,6 @@ import {
 	insertRegistration,
 	insertStudent,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 	setupEventWithStatuses,
 } from "../../../test/fixtures";
@@ -19,7 +19,7 @@ import { OFFER_ANSWER_WINDOW_MS } from "../waitlist/offer";
 const queries = api.events.registrations.queries;
 
 describe("getByStudentId", () => {
-	async function viewerWith(
+	async function createViewer(
 		t: Awaited<ReturnType<typeof setup>>["t"],
 		role: "super-admin" | "admin" | "editor",
 		position?: string,
@@ -46,7 +46,7 @@ describe("getByStudentId", () => {
 			await ctx.db.patch(attended, { attendanceStatus: "late" });
 			await ctx.db.patch(removed, { deletedAt: 1 });
 		});
-		const board = await viewerWith(t, "admin", "Leder");
+		const board = await createViewer(t, "admin", "Leder");
 
 		expect(await board.query(queries.getByStudentId, { studentId })).toEqual([
 			{ eventId: recent, title: "Casekveld", eventStart: 2_000, status: "waitlist" },
@@ -64,12 +64,12 @@ describe("getByStudentId", () => {
 			["admin", undefined],
 			["super-admin", undefined],
 		] as const) {
-			const viewer = await viewerWith(t, role, position);
+			const viewer = await createViewer(t, role, position);
 			expect(await viewer.query(queries.getByStudentId, { studentId })).toBeNull();
 		}
 
-		const editor = await viewerWith(t, "editor", "Leder");
-		expect(await refusalMessageFrom(editor.query(queries.getByStudentId, { studentId }))).toContain(
+		const editor = await createViewer(t, "editor", "Leder");
+		expect(await getRefusalMessage(editor.query(queries.getByStudentId, { studentId }))).toContain(
 			"Unauthorized",
 		);
 	});
@@ -180,7 +180,7 @@ describe("getByEventId", () => {
 		const eventId = await insertEvent(t, companyId);
 		const student = await insertUser(t, "student@example.com");
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			asUser(t, student).query(queries.getByEventId, { eventIdentifier: eventId }),
 		);
 
@@ -191,7 +191,7 @@ describe("getByEventId", () => {
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId);
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			t.query(queries.getByEventId, { eventIdentifier: eventId }),
 		);
 
@@ -203,7 +203,7 @@ describe("getByEventId", () => {
 		await insertEvent(t, companyId);
 		const organizer = await insertUser(t, "arrangor@example.com");
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			asUser(t, organizer).query(queries.getByEventId, { eventIdentifier: "finnes-ikke" }),
 		);
 
@@ -278,7 +278,7 @@ describe("getEventRegistrationSummary", () => {
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId, { published: false });
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			t.query(queries.getEventRegistrationSummary, { eventIdentifier: eventId }),
 		);
 
@@ -344,7 +344,7 @@ describe("getById", () => {
 		const registrationId = await insertRegistration(t, eventId, owner._id, "registered");
 		const stranger = await insertUser(t, "fremmed@example.com");
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			asUser(t, stranger).query(queries.getById, { id: registrationId }),
 		);
 
@@ -358,7 +358,7 @@ describe("getById", () => {
 		const registrationId = await insertRegistration(t, eventId, owner._id, "registered");
 		await t.run((ctx) => ctx.db.delete(registrationId));
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			asUser(t, owner).query(queries.getById, { id: registrationId }),
 		);
 
@@ -369,7 +369,7 @@ describe("getById", () => {
 		const { t } = await setup();
 		const owner = await insertUser(t, "eier@example.com");
 
-		const message = await refusalMessageFrom(asUser(t, owner).query(queries.getById, { id: "x" }));
+		const message = await getRefusalMessage(asUser(t, owner).query(queries.getById, { id: "x" }));
 
 		expect(message).toContain("ikke funnet");
 	});
@@ -396,7 +396,7 @@ describe("getCurrentUser", () => {
 	it("refuses an unauthenticated caller", async () => {
 		const { t } = await setup();
 
-		const message = await refusalMessageFrom(t.query(queries.getCurrentUser, {}));
+		const message = await getRefusalMessage(t.query(queries.getCurrentUser, {}));
 
 		expect(message).toContain("innlogget");
 	});
@@ -408,7 +408,7 @@ describe("getCurrentUser", () => {
 		await insertRegistration(t, eventId, student._id, "registered");
 		await t.run((ctx) => ctx.db.delete(eventId));
 
-		const message = await refusalMessageFrom(asUser(t, student).query(queries.getCurrentUser, {}));
+		const message = await getRefusalMessage(asUser(t, student).query(queries.getCurrentUser, {}));
 
 		expect(message).toContain("ble ikke funnet");
 	});
@@ -439,7 +439,7 @@ describe("getUserByRegistrationId", () => {
 		const attendee = await insertUser(t, "deltaker@example.com");
 		const registrationId = await insertRegistration(t, eventId, attendee._id, "registered");
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			asUser(t, attendee).query(queries.getUserByRegistrationId, { id: registrationId }),
 		);
 
@@ -534,7 +534,7 @@ describe("getRegistrantsInfo", () => {
 		const eventId = await insertEvent(t, companyId);
 		const student = await insertUser(t, "student@example.com");
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			asUser(t, student).query(queries.getRegistrantsInfo, { eventIdentifier: eventId }),
 		);
 
@@ -547,7 +547,7 @@ describe("getRegistrantsInfo", () => {
 		const organizer = await insertUser(t, "arrangor@example.com");
 		await insertOrganizer(t, eventId, organizer._id);
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			asUser(t, organizer).query(queries.getRegistrantsInfo, { eventIdentifier: eventId }),
 		);
 

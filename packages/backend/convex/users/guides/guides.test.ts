@@ -1,7 +1,7 @@
 import { EVENT_GUIDE_STORAGE_KEY } from "@workspace/shared/events/guide";
 import { ORGANIZATION_GUIDE_STORAGE_KEY } from "@workspace/shared/organization";
 import { describe, expect, it } from "vitest";
-import { asUser, insertUser, refusalMessageFrom, setup } from "../../../test/fixtures";
+import { asUser, getRefusalMessage, insertUser, setup } from "../../../test/fixtures";
 import { api } from "../../_generated/api";
 
 const { seen } = api.users.guides.queries;
@@ -35,14 +35,14 @@ describe("seen guide steps", () => {
 
 	it("refuses a step that is not part of the guide", async () => {
 		const { as } = await setupUser();
-		const message = await refusalMessageFrom(as.mutation(markSeen, { guide, step: "board" }));
+		const message = await getRefusalMessage(as.mutation(markSeen, { guide, step: "board" }));
 		expect(message).toBe("Ukjent steg i veiledningen.");
 		expect(await as.query(seen, { guide })).toEqual([]);
 	});
 
 	it("refuses to store steps for a signed out visitor", async () => {
 		const { t } = await setup();
-		const message = await refusalMessageFrom(t.mutation(markSeen, { guide, step: "checklist" }));
+		const message = await getRefusalMessage(t.mutation(markSeen, { guide, step: "checklist" }));
 		expect(message).toContain("Unauthorized");
 	});
 

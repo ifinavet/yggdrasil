@@ -6,12 +6,12 @@ export function isStudyProgram(program: string): program is StudyProgram {
 	return (STUDY_PROGRAMS as readonly string[]).includes(program);
 }
 
-export function degreesFor(program: string): readonly Degree[] {
+export function listDegrees(program: string): readonly Degree[] {
 	return isStudyProgram(program) ? PROGRAM_DEGREES[program] : DEGREE_TYPES;
 }
 
 export function fittingDegree(program: string, degree: Degree) {
-	const allowed = degreesFor(program);
+	const allowed = listDegrees(program);
 	return allowed.includes(degree) ? degree : (allowed[0] as Degree);
 }
 
@@ -20,7 +20,7 @@ export function fittingYear(degree: Degree, year: number) {
 	return Math.min(Math.max(year, first), last);
 }
 
-export function yearsFor(degree: Degree) {
+export function listYears(degree: Degree) {
 	const { first, last } = DEGREE_YEARS[degree];
 	return Array.from({ length: last - first + 1 }, (_, index) => first + index);
 }
@@ -36,10 +36,10 @@ export function studentProfileIssue({ studyProgram, degree, year }: StudentProfi
 	if (!isStudyProgram(studyProgram)) {
 		return { field: "studyProgram", message: "Velg et studieprogram fra listen." } as const;
 	}
-	if (!degreesFor(studyProgram).includes(degree)) {
+	if (!listDegrees(studyProgram).includes(degree)) {
 		return { field: "degree", message: `${studyProgram} tilbys ikke som ${degree}.` } as const;
 	}
-	if (!yearsFor(degree).includes(year)) {
+	if (!listYears(degree).includes(year)) {
 		const { first, last } = DEGREE_YEARS[degree];
 		return {
 			field: "year",

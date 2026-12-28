@@ -8,7 +8,7 @@ export function getSourceKey(source: InvoiceSource): string {
 		: `companyApplication:${source.applicationId}`;
 }
 
-export function invoiceFor(
+export function findInvoice(
 	ctx: QueryCtx | MutationCtx,
 	source: InvoiceSource,
 ): Promise<Doc<"invoices"> | null> {
@@ -26,7 +26,7 @@ export async function scheduleInvoice(
 	serviceAt: number,
 	options?: ScheduleOptions,
 ): Promise<void> {
-	const existing = await invoiceFor(ctx, source);
+	const existing = await findInvoice(ctx, source);
 	if (!existing) {
 		await ctx.db.insert("invoices", {
 			source,
@@ -52,7 +52,7 @@ export async function scheduleInvoice(
 }
 
 export async function cancelInvoice(ctx: MutationCtx, source: InvoiceSource): Promise<void> {
-	const existing = await invoiceFor(ctx, source);
+	const existing = await findInvoice(ctx, source);
 	if (existing?.status === "pending") await ctx.db.patch(existing._id, { status: "cancelled" });
 }
 
@@ -62,7 +62,7 @@ export async function exemptInvoice(
 	serviceAt: number,
 	options?: { newEvent: true },
 ): Promise<void> {
-	const existing = await invoiceFor(ctx, source);
+	const existing = await findInvoice(ctx, source);
 	if (!existing || existing.status === "sent") return;
 	const exempts = existing.status === "pending" || options?.newEvent;
 	await ctx.db.patch(existing._id, {

@@ -27,14 +27,14 @@ export {
 	type RegistrationStatus,
 } from "./registration-statuses";
 export {
-	degreesFor,
 	fittingDegree,
 	fittingYear,
+	listDegrees,
+	listYears,
 	nextStudy,
 	refineStudentProfile,
 	type StudentProfile,
 	studentProfileIssue,
-	yearsFor,
 } from "./students";
 export { UNDO_WINDOW_MS } from "./undo";
 export {

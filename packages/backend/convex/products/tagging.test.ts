@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
 	setupAdminAndEditor as fixture,
+	getRefusalMessage,
 	insertEvent,
-	refusalMessageFrom,
 } from "../../test/fixtures";
 import { eventProduct } from "../../test/products";
 import { api } from "../_generated/api";
@@ -13,7 +13,7 @@ describe("eventsForTagging", () => {
 	it("refuses callers below admin", async () => {
 		const { editor } = await fixture();
 		await expect(
-			refusalMessageFrom(
+			getRefusalMessage(
 				editor.query(api.products.tagging.eventsForTagging, { semester: "vår", year: 2027 }),
 			),
 		).resolves.toContain("Unauthorized");
@@ -105,7 +105,7 @@ describe("bulkAssignEventProduct", () => {
 		const { t, admin } = await fixture();
 		const productId = await t.run((ctx) => ctx.db.insert("products", eventProduct));
 		await expect(
-			refusalMessageFrom(
+			getRefusalMessage(
 				admin.mutation(api.products.tagging.bulkAssignEventProduct, {
 					eventIds: [],
 					productId,
@@ -122,7 +122,7 @@ describe("bulkAssignEventProduct", () => {
 		);
 
 		await expect(
-			refusalMessageFrom(
+			getRefusalMessage(
 				admin.mutation(api.products.tagging.bulkAssignEventProduct, { eventIds, productId }),
 			),
 		).resolves.toBe("Velg mellom 1 og 200 arrangementer.");
@@ -135,7 +135,7 @@ describe("bulkAssignEventProduct", () => {
 		await t.run((ctx) => ctx.db.delete(eventId));
 
 		await expect(
-			refusalMessageFrom(
+			getRefusalMessage(
 				admin.mutation(api.products.tagging.bulkAssignEventProduct, {
 					eventIds: [eventId],
 					productId,
@@ -150,7 +150,7 @@ describe("bulkAssignEventProduct", () => {
 		const eventId = await insertEvent(t, companyId);
 
 		await expect(
-			refusalMessageFrom(
+			getRefusalMessage(
 				editor.mutation(api.products.tagging.bulkAssignEventProduct, {
 					eventIds: [eventId],
 					productId,

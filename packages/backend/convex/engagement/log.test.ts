@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { insertEvent, insertUser, registrationLogFor, setup } from "../../test/fixtures";
+import { insertEvent, insertUser, listRegistrationLog, setup } from "../../test/fixtures";
 import { logRegistrationChange } from "./log";
 
 describe("logRegistrationChange", () => {
@@ -18,7 +18,7 @@ describe("logRegistrationChange", () => {
 			),
 		);
 
-		const logs = await registrationLogFor(t, eventId);
+		const logs = await listRegistrationLog(t, eventId);
 		expect(logs).toHaveLength(1);
 		expect(logs[0]).toMatchObject({
 			eventId,
@@ -37,7 +37,7 @@ describe("logRegistrationChange", () => {
 
 		await t.run((ctx) => logRegistrationChange(ctx, { eventId, userId: user._id }, "registered"));
 
-		const [entry] = await registrationLogFor(t, eventId);
+		const [entry] = await listRegistrationLog(t, eventId);
 		expect(entry?.fromStatus).toBeUndefined();
 		expect(entry?.at).toBeGreaterThanOrEqual(before);
 		expect(entry?.change).toBe("registered");

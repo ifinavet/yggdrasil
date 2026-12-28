@@ -228,7 +228,7 @@ function purchaseSemesterCounts(sales: readonly Sale[]): Map<string, Set<string>
 	return semesters;
 }
 
-function returningIn(sales: readonly Sale[], key: string): number {
+function countReturningCompanies(sales: readonly Sale[], key: string): number {
 	const first = firstPurchaseKeys(sales);
 	return [...payingCompanyIds(salesInSemester(sales, key))].filter(
 		(companyId) => (first.get(companyId) as string) < key,
@@ -261,7 +261,7 @@ export function salesOverview(
 		totals: salesTotals(salesInSemester(sales, selectedKey)),
 		previous: hasComparison ? salesTotals(lastYearSales) : null,
 		comparedWith: hasComparison ? lastYear : null,
-		returningCompanies: returningIn(sales, selectedKey),
+		returningCompanies: countReturningCompanies(sales, selectedKey),
 	};
 }
 

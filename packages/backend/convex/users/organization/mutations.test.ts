@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { insertInternalGroup } from "../../../test/admissions-fixtures";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertInternal,
 	insertPosition,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 } from "../../../test/fixtures";
 import { api } from "../../_generated/api";
@@ -65,7 +65,7 @@ describe("upsertBoardMember", () => {
 	it("changes nothing when the new holder is not an internal member", async () => {
 		const { t, positionId, outgoingId, incoming, handOver } = await setupHandover();
 
-		expect(await refusalMessageFrom(handOver())).toBe(
+		expect(await getRefusalMessage(handOver())).toBe(
 			`Fant ikke det nye styremedlemmet for bruker-ID: ${incoming._id}.`,
 		);
 		expect(await t.run((ctx) => ctx.db.get(outgoingId))).toMatchObject({ positionId });

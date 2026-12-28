@@ -5,24 +5,24 @@ import {
 	DAY_IN_MS,
 	emailsWithStatus,
 	endUndoWindow,
+	getRefusalMessage,
 	getRegistrationStatus,
-	givePointsTo,
+	givePoints,
 	HOUR_IN_MS,
 	insertEvent,
 	insertOrganizer,
 	insertRegistration,
 	insertStudent,
 	insertUser,
+	listPoints,
+	listRemovedPoints,
 	listScheduledRecipients,
 	pointEmailsAfterDelay,
-	pointsFor,
-	refusalMessageFrom,
 	registrationById,
-	removedPointsFor,
 	setup,
+	sumPoints,
 	type TestBackend,
 	type TestUser,
-	totalPointsFor,
 } from "../../../test/fixtures";
 import { api } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
@@ -35,7 +35,7 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-async function registrationLogFor(t: TestBackend, eventId: Id<"events">) {
+async function listRegistrationLog(t: TestBackend, eventId: Id<"events">) {
 	return t.run((ctx) =>
 		ctx.db
 			.query("registrationLog")
@@ -81,7 +81,7 @@ const OFFERS_THAT_CANNOT_BE_ACCEPTED: {
 			const owner = await insertUser(t, "prikket-eier@example.com");
 			const studentId = await insertStudent(t, owner._id);
 			const registrationId = await insertRegistration(t, eventId, owner._id, "pending");
-			await givePointsTo(t, studentId, 3);
+			await givePoints(t, studentId, 3);
 			return { owner, registrationId };
 		},
 		expectedMessage: "3 eller flere prikker",
@@ -163,7 +163,7 @@ describe("register", () => {
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId);
 
-		const message = await refusalMessageFrom(t.mutation(mutations.register, { eventId }));
+		const message = await getRefusalMessage(t.mutation(mutations.register, { eventId }));
 
 		expect(message).toContain("innlogget");
 		expect(await countRegistrationsForEvent(t, eventId)).toBe(0);
@@ -174,7 +174,7 @@ describe("register", () => {
 		const eventId = await insertEvent(t, companyId);
 		const lockedUser = await insertUser(t, "laast@example.com", { locked: true });
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			asUser(t, lockedUser).mutation(mutations.register, { eventId }),
 		);
 
@@ -187,9 +187,9 @@ describe("register", () => {
 		const eventId = await insertEvent(t, companyId);
 		const student = await insertUser(t, "prikket@example.com");
 		const studentId = await insertStudent(t, student._id);
-		await givePointsTo(t, studentId, 3);
+		await givePoints(t, studentId, 3);
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			asUser(t, student).mutation(mutations.register, { eventId }),
 		);
 
@@ -202,7 +202,7 @@ describe("register", () => {
 		const eventId = await insertEvent(t, companyId);
 		const student = await insertUser(t, "toprikker@example.com");
 		const studentId = await insertStudent(t, student._id);
-		await givePointsTo(t, studentId, 2);
+		await givePoints(t, studentId, 2);
 
 		const status = await asUser(t, student).mutation(mutations.register, { eventId });
 
@@ -228,7 +228,7 @@ describe("register", () => {
 		const eventId = await insertEvent(t, companyId, overridesAt(Date.now()));
 		const student = await insertUser(t, "student@example.com");
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			asUser(t, student).mutation(mutations.register, { eventId }),
 		);
 
@@ -252,7 +252,7 @@ describe("register", () => {
 		const eventId = await insertEvent(t, companyId, overrides);
 		const student = await insertUser(t, "student@example.com");
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			asUser(t, student).mutation(mutations.register, { eventId }),
 		);
 
@@ -280,7 +280,7 @@ describe("register", () => {
 		await t.run((ctx) => ctx.db.delete(eventId));
 		const student = await insertUser(t, "student@example.com");
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			asUser(t, student).mutation(mutations.register, { eventId }),
 		);
 
@@ -307,7 +307,7 @@ describe("acceptPendingRegistration", () => {
 		const registrationId = await insertRegistration(t, eventId, owner._id, "pending");
 		const stranger = await insertUser(t, "fremmed@example.com");
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			asUser(t, stranger).mutation(mutations.acceptPendingRegistration, { id: registrationId }),
 		);
 
@@ -321,7 +321,7 @@ describe("acceptPendingRegistration", () => {
 		const owner = await insertUser(t, "eier@example.com");
 		const registrationId = await insertRegistration(t, eventId, owner._id, status);
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			asUser(t, owner).mutation(mutations.acceptPendingRegistration, { id: registrationId }),
 		);
 
@@ -335,7 +335,7 @@ describe("acceptPendingRegistration", () => {
 			const { t, companyId } = await setup();
 			const { owner, registrationId } = await arrange(t, companyId);
 
-			const message = await refusalMessageFrom(
+			const message = await getRefusalMessage(
 				asUser(t, owner).mutation(mutations.acceptPendingRegistration, { id: registrationId }),
 			);
 
@@ -381,7 +381,7 @@ describe("unregister", () => {
 		const registrationId = await insertRegistration(t, eventId, owner._id, "registered");
 		const stranger = await insertUser(t, "fremmed@example.com");
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			asUser(t, stranger).mutation(mutations.unregister, { id: registrationId }),
 		);
 
@@ -400,14 +400,14 @@ describe("unregister", () => {
 			const registrationId = await insertRegistration(t, eventId, owner._id, status);
 
 			vi.setSystemTime(eventStart);
-			const message = await refusalMessageFrom(
+			const message = await getRefusalMessage(
 				asUser(t, owner).mutation(mutations.unregister, { id: registrationId }),
 			);
 			await endUndoWindow(t);
 
 			expect(message).toBe("Arrangementet har startet, så du kan ikke melde deg av.");
 			expect(await getRegistrationStatus(t, registrationId)).toBe(status);
-			expect(await totalPointsFor(t, studentId)).toBe(0);
+			expect(await sumPoints(t, studentId)).toBe(0);
 		},
 	);
 
@@ -515,7 +515,7 @@ describe("unregister", () => {
 		await asUser(t, owner).mutation(mutations.unregister, { id: registrationId });
 		await endUndoWindow(t);
 
-		expect(await pointsFor(t, studentId)).toMatchObject([{ severity: 1, registrationId }]);
+		expect(await listPoints(t, studentId)).toMatchObject([{ severity: 1, registrationId }]);
 		expect(await pointEmailsAfterDelay(t)).toEqual(["eier@example.com"]);
 	});
 
@@ -529,7 +529,7 @@ describe("unregister", () => {
 		await asUser(t, owner).mutation(mutations.unregister, { id: registrationId });
 		await endUndoWindow(t);
 
-		expect(await pointsFor(t, studentId)).toHaveLength(0);
+		expect(await listPoints(t, studentId)).toHaveLength(0);
 	});
 
 	it("gives no point when an organizer removes someone late", async () => {
@@ -544,7 +544,7 @@ describe("unregister", () => {
 		await asUser(t, organizer).mutation(mutations.unregister, { id: registrationId });
 		await endUndoWindow(t);
 
-		expect(await pointsFor(t, studentId)).toHaveLength(0);
+		expect(await listPoints(t, studentId)).toHaveLength(0);
 	});
 
 	it("gives no point when a waitlisted registrant leaves late", async () => {
@@ -557,7 +557,7 @@ describe("unregister", () => {
 		await asUser(t, owner).mutation(mutations.unregister, { id: registrationId });
 		await endUndoWindow(t);
 
-		expect(await pointsFor(t, studentId)).toHaveLength(0);
+		expect(await listPoints(t, studentId)).toHaveLength(0);
 	});
 
 	it("gives no point when the leaving owner is not a student", async () => {
@@ -602,7 +602,7 @@ describe("unregister", () => {
 		const registrationId = await insertRegistration(t, eventId, owner._id, "registered");
 		await t.run((ctx) => ctx.db.delete(registrationId));
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			asUser(t, owner).mutation(mutations.unregister, { id: registrationId }),
 		);
 
@@ -648,7 +648,7 @@ describe("updateNote", () => {
 		const registrationId = await insertRegistration(t, eventId, owner._id, "registered");
 		const otherStudent = await insertUser(t, "annen@example.com");
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			asUser(t, otherStudent).mutation(mutations.updateNote, {
 				id: registrationId,
 				note: "Allergisk mot alt",
@@ -668,7 +668,7 @@ describe("updateAttendance", () => {
 		const registrationId = await insertRegistration(t, eventId, attendee._id, "registered");
 		const bystander = await insertUser(t, "tilskuer@example.com");
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			asUser(t, bystander).mutation(mutations.updateAttendance, {
 				id: registrationId,
 				newStatus: "confirmed",
@@ -696,7 +696,7 @@ describe("updateAttendance", () => {
 			newStatus,
 		});
 
-		expect(await totalPointsFor(t, studentId)).toBe(expectedPoints);
+		expect(await sumPoints(t, studentId)).toBe(expectedPoints);
 		expect((await registrationById(t, registrationId))?.attendanceStatus).toBe(newStatus);
 	});
 
@@ -715,7 +715,7 @@ describe("updateAttendance", () => {
 		});
 
 		expect((await registrationById(t, registrationId))?.attendanceStatus).toBe("no_show");
-		expect(await pointsFor(t, studentId)).toHaveLength(0);
+		expect(await listPoints(t, studentId)).toHaveLength(0);
 	});
 
 	it("refuses a registered attendee who has no student record and records no attendance", async () => {
@@ -726,7 +726,7 @@ describe("updateAttendance", () => {
 		const organizer = await insertUser(t, "arrangor@example.com");
 		await insertOrganizer(t, eventId, organizer._id);
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			asUser(t, organizer).mutation(mutations.updateAttendance, {
 				id: registrationId,
 				newStatus: "confirmed",
@@ -747,7 +747,7 @@ describe("updateAttendance", () => {
 
 	it("holds the point and lockout emails until the delay has passed", async () => {
 		const { t, studentId, mark } = await attendanceScenario();
-		await givePointsTo(t, studentId, 1);
+		await givePoints(t, studentId, 1);
 
 		await mark("no_show");
 		vi.advanceTimersByTime(DAY_IN_MS - 1);
@@ -765,7 +765,7 @@ describe("updateAttendance", () => {
 	it("sends no point or lockout email when the penalty is corrected within the delay", async () => {
 		const { t, studentId, mark } = await attendanceScenario();
 		const sendEmail = vi.spyOn(trackedEmail, "sendEmail");
-		await givePointsTo(t, studentId, 1);
+		await givePoints(t, studentId, 1);
 
 		await mark("no_show");
 		await mark("confirmed");
@@ -804,13 +804,13 @@ describe("updateAttendance", () => {
 		await t.finishInProgressScheduledFunctions();
 		await mark("confirmed");
 
-		expect(await totalPointsFor(t, studentId)).toBe(0);
+		expect(await sumPoints(t, studentId)).toBe(0);
 		expect((await registrationById(t, registrationId))?.attendanceStatus).toBe("confirmed");
 	});
 
 	it("sends no lockout email when an older point is removed within the delay", async () => {
 		const { t, studentId, mark } = await attendanceScenario();
-		const olderPointId = await givePointsTo(t, studentId, 1);
+		const olderPointId = await givePoints(t, studentId, 1);
 
 		await mark("no_show");
 		await t.run((ctx) => ctx.db.delete(olderPointId));
@@ -855,7 +855,7 @@ describe("updateAttendance", () => {
 
 		await scenario.mark("confirmed");
 
-		expect(await totalPointsFor(scenario.t, scenario.studentId)).toBe(1);
+		expect(await sumPoints(scenario.t, scenario.studentId)).toBe(1);
 	});
 
 	it("replaces an unlinked no-show penalty when corrected to late", async () => {
@@ -864,7 +864,7 @@ describe("updateAttendance", () => {
 
 		await scenario.mark("late");
 
-		expect(await totalPointsFor(scenario.t, scenario.studentId)).toBe(2);
+		expect(await sumPoints(scenario.t, scenario.studentId)).toBe(2);
 	});
 
 	it("does not recreate an expired penalty when the same status is set again", async () => {
@@ -877,18 +877,18 @@ describe("updateAttendance", () => {
 		});
 		await mark("no_show");
 
-		expect(await totalPointsFor(t, studentId)).toBe(0);
+		expect(await sumPoints(t, studentId)).toBe(0);
 		expect(await pointEmailsAfterDelay(t)).toEqual([]);
 	});
 
 	it("soft deletes the old point with the organizer and reason when the status changes", async () => {
 		const { t, studentId, registrationId, mark } = await attendanceScenario();
 		await mark("no_show");
-		const [original] = await pointsFor(t, studentId);
+		const [original] = await listPoints(t, studentId);
 
 		await mark("late");
 
-		expect(await removedPointsFor(t, studentId)).toMatchObject([
+		expect(await listRemovedPoints(t, studentId)).toMatchObject([
 			{
 				_id: original?._id,
 				registrationId,
@@ -898,13 +898,13 @@ describe("updateAttendance", () => {
 				removedAt: expect.any(Number),
 			},
 		]);
-		expect(await pointsFor(t, studentId)).toMatchObject([{ severity: 1, registrationId }]);
+		expect(await listPoints(t, studentId)).toMatchObject([{ severity: 1, registrationId }]);
 	});
 
 	it("marks an expired penalty as corrected without restoring it", async () => {
 		const { t, studentId, mark } = await attendanceScenario();
 		await mark("no_show");
-		const [original] = await pointsFor(t, studentId);
+		const [original] = await listPoints(t, studentId);
 		if (!original) throw new Error("no-show gave no point");
 		const expiredAt = Date.now();
 		await t.run((ctx) =>
@@ -913,10 +913,10 @@ describe("updateAttendance", () => {
 
 		await mark("confirmed");
 
-		expect(await removedPointsFor(t, studentId)).toMatchObject([
+		expect(await listRemovedPoints(t, studentId)).toMatchObject([
 			{ _id: original._id, removalReason: "attendance_corrected", removedAt: expiredAt },
 		]);
-		expect(await totalPointsFor(t, studentId)).toBe(0);
+		expect(await sumPoints(t, studentId)).toBe(0);
 	});
 
 	it("does not count points removed by an earlier correction again", async () => {
@@ -926,8 +926,8 @@ describe("updateAttendance", () => {
 		await mark("no_show");
 		await mark("confirmed");
 
-		expect(await removedPointsFor(t, studentId)).toHaveLength(2);
-		expect(await totalPointsFor(t, studentId)).toBe(0);
+		expect(await listRemovedPoints(t, studentId)).toHaveLength(2);
+		expect(await sumPoints(t, studentId)).toBe(0);
 	});
 
 	it("refunds the points when a no-show is corrected to confirmed", async () => {
@@ -936,7 +936,7 @@ describe("updateAttendance", () => {
 		await mark("no_show");
 		await mark("confirmed");
 
-		expect(await totalPointsFor(t, studentId)).toBe(0);
+		expect(await sumPoints(t, studentId)).toBe(0);
 	});
 
 	it("replaces the no-show points when corrected to late", async () => {
@@ -945,7 +945,7 @@ describe("updateAttendance", () => {
 		await mark("no_show");
 		await mark("late");
 
-		expect(await totalPointsFor(t, studentId)).toBe(1);
+		expect(await sumPoints(t, studentId)).toBe(1);
 	});
 
 	it("does not stack points or emails when the same status is set twice", async () => {
@@ -954,7 +954,7 @@ describe("updateAttendance", () => {
 		await mark("no_show");
 		await mark("no_show");
 
-		expect(await totalPointsFor(t, studentId)).toBe(2);
+		expect(await sumPoints(t, studentId)).toBe(2);
 		expect(await pointEmailsAfterDelay(t)).toHaveLength(1);
 	});
 
@@ -967,7 +967,7 @@ describe("updateAttendance", () => {
 		await mark("no_show");
 		await mark("confirmed");
 
-		expect(await totalPointsFor(t, studentId)).toBe(1);
+		expect(await sumPoints(t, studentId)).toBe(1);
 	});
 });
 
@@ -1015,7 +1015,7 @@ describe("engagement logging", () => {
 
 		await asUser(t, student).mutation(mutations.register, { eventId });
 
-		const log = await registrationLogFor(t, eventId);
+		const log = await listRegistrationLog(t, eventId);
 		expect(log).toHaveLength(1);
 		expect(log[0]).toMatchObject({ userId: student._id, change: "registered" });
 	});
@@ -1029,7 +1029,7 @@ describe("engagement logging", () => {
 
 		await asUser(t, latecomer).mutation(mutations.register, { eventId });
 
-		const log = await registrationLogFor(t, eventId);
+		const log = await listRegistrationLog(t, eventId);
 		expect(log).toEqual([expect.objectContaining({ userId: latecomer._id, change: "waitlisted" })]);
 	});
 
@@ -1041,7 +1041,7 @@ describe("engagement logging", () => {
 
 		await asUser(t, owner).mutation(mutations.acceptPendingRegistration, { id: registrationId });
 
-		const log = await registrationLogFor(t, eventId);
+		const log = await listRegistrationLog(t, eventId);
 		expect(log).toEqual([
 			expect.objectContaining({ userId: owner._id, change: "accepted", fromStatus: "pending" }),
 		]);
@@ -1055,7 +1055,7 @@ describe("engagement logging", () => {
 
 		await asUser(t, owner).mutation(mutations.unregister, { id: registrationId });
 
-		const log = await registrationLogFor(t, eventId);
+		const log = await listRegistrationLog(t, eventId);
 		expect(log).toEqual([
 			expect.objectContaining({
 				userId: owner._id,
@@ -1078,7 +1078,7 @@ describe("engagement logging", () => {
 		await asUser(t, owner).mutation(mutations.unregister, { id: registrationId });
 		await endUndoWindow(t);
 
-		const log = await registrationLogFor(t, eventId);
+		const log = await listRegistrationLog(t, eventId);
 		expect(log).toEqual(
 			expect.arrayContaining([
 				expect.objectContaining({
@@ -1104,7 +1104,7 @@ describe("engagement logging", () => {
 		await asUser(t, owner).mutation(mutations.unregister, { id: registrationId });
 		await endUndoWindow(t);
 
-		const log = await registrationLogFor(t, eventId);
+		const log = await listRegistrationLog(t, eventId);
 		expect(log).toEqual(
 			expect.arrayContaining([
 				expect.objectContaining({ userId: ghost._id, change: "cleared", fromStatus: "waitlist" }),
@@ -1114,7 +1114,7 @@ describe("engagement logging", () => {
 });
 
 describe("attendance history", () => {
-	async function attendanceLogFor(t: TestBackend, registrationId: Id<"registrations">) {
+	async function listAttendanceLog(t: TestBackend, registrationId: Id<"registrations">) {
 		return t.run((ctx) =>
 			ctx.db
 				.query("attendanceLog")
@@ -1142,7 +1142,7 @@ describe("attendance history", () => {
 			newStatus: "late",
 		});
 
-		const [entry, ...rest] = await attendanceLogFor(t, registrationId);
+		const [entry, ...rest] = await listAttendanceLog(t, registrationId);
 		expect(rest).toHaveLength(0);
 		expect(entry).toMatchObject({
 			eventId,
@@ -1162,7 +1162,7 @@ describe("attendance history", () => {
 		await call.mutation(mutations.updateAttendance, { id: registrationId, newStatus: "no_show" });
 		await call.mutation(mutations.updateAttendance, { id: registrationId, newStatus: "confirmed" });
 
-		const entries = await attendanceLogFor(t, registrationId);
+		const entries = await listAttendanceLog(t, registrationId);
 		expect(entries.map(({ fromStatus, toStatus }) => [fromStatus, toStatus])).toEqual([
 			[undefined, "no_show"],
 			["no_show", "confirmed"],
@@ -1176,20 +1176,20 @@ describe("attendance history", () => {
 		await call.mutation(mutations.updateAttendance, { id: registrationId, newStatus: "confirmed" });
 		await call.mutation(mutations.updateAttendance, { id: registrationId, newStatus: "confirmed" });
 
-		expect(await attendanceLogFor(t, registrationId)).toHaveLength(1);
+		expect(await listAttendanceLog(t, registrationId)).toHaveLength(1);
 	});
 
 	it("records nothing when a plain student is refused", async () => {
 		const { t, registrationId } = await arrange();
 		const bystander = await insertUser(t, "tilskuer@example.com");
 
-		await refusalMessageFrom(
+		await getRefusalMessage(
 			asUser(t, bystander).mutation(mutations.updateAttendance, {
 				id: registrationId,
 				newStatus: "confirmed",
 			}),
 		);
 
-		expect(await attendanceLogFor(t, registrationId)).toHaveLength(0);
+		expect(await listAttendanceLog(t, registrationId)).toHaveLength(0);
 	});
 });

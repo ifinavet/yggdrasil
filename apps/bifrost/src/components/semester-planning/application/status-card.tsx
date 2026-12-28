@@ -28,9 +28,9 @@ import { actorName } from "./history-card";
 import {
 	type ApplicationDetails,
 	canAssignDate,
+	findLastStatusChange,
 	freeDates,
 	getRequestedDates,
-	lastChangeTo,
 	latestOffer,
 	type SemesterContext,
 	useRunMutation,
@@ -316,7 +316,7 @@ function ConfirmedMessage({
 	confirmedChange,
 }: Readonly<{
 	details: ApplicationDetails;
-	confirmedChange: ReturnType<typeof lastChangeTo>;
+	confirmedChange: ReturnType<typeof findLastStatusChange>;
 }>) {
 	const assigned = details.application.assignedDate;
 	const date = assigned ? (
@@ -402,7 +402,7 @@ function StatusMessage({
 				</>
 			);
 		case "new_date_requested": {
-			const comment = lastChangeTo(activity, "new_date_requested")?.comment;
+			const comment = findLastStatusChange(activity, "new_date_requested")?.comment;
 			return (
 				<>
 					Bedriften ber om en annen dato
@@ -423,7 +423,10 @@ function StatusMessage({
 		}
 		case "confirmed":
 			return (
-				<ConfirmedMessage details={details} confirmedChange={lastChangeTo(activity, "confirmed")} />
+				<ConfirmedMessage
+					details={details}
+					confirmedChange={findLastStatusChange(activity, "confirmed")}
+				/>
 			);
 		default:
 			return <ClosedMessage details={details} context={context} />;
@@ -440,7 +443,7 @@ function ClosedMessage({
 }: Readonly<{ details: ApplicationDetails; context: SemesterContext }>) {
 	const { application, activity } = details;
 	const { status, assignedDate } = application;
-	const closingChange = lastChangeTo(activity, status);
+	const closingChange = findLastStatusChange(activity, status);
 	const dateIsFree =
 		status !== "rejected" && assignedDate && !context.takenBy.has(assignedDate)
 			? assignedDate

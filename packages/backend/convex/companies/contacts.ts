@@ -14,7 +14,7 @@ function cleanContact({ name, ...input }: Contact): Contact {
 	return { name: name.trim(), ...(email ? { email } : {}), ...(phone ? { phone } : {}) };
 }
 
-export function contactsOf(ctx: QueryCtx, companyId: Id<"companies">) {
+export function listContacts(ctx: QueryCtx, companyId: Id<"companies">) {
 	return ctx.db
 		.query("companyContacts")
 		.withIndex("by_companyId", (q) => q.eq("companyId", companyId))
@@ -36,7 +36,7 @@ export async function upsertContact(
 	const contact = cleanContact(input);
 	if (!contact.name || !(contact.email || contact.phone)) return null;
 
-	const known = findKnown(await contactsOf(ctx, companyId), contact);
+	const known = findKnown(await listContacts(ctx, companyId), contact);
 	if (!known) return await ctx.db.insert("companyContacts", { companyId, ...contact });
 	await ctx.db.patch(known._id, contact);
 	return known._id;
@@ -54,7 +54,7 @@ export const list = query({
 	),
 	handler: async (ctx, { companyId }) => {
 		await requireRole(ctx, internalRoles);
-		return (await contactsOf(ctx, companyId))
+		return (await listContacts(ctx, companyId))
 			.sort((a, b) => a.name.localeCompare(b.name, "nb"))
 			.map(({ _id, name, email, phone }) => ({ _id, name, email, phone }));
 	},
@@ -80,7 +80,7 @@ export const save = mutation({
 			email: data.email || undefined,
 			phone: data.phone || undefined,
 		};
-		const contacts = await contactsOf(ctx, companyId);
+		const contacts = await listContacts(ctx, companyId);
 		if (contactId && !contacts.some(({ _id }) => _id === contactId)) {
 			throw new ConvexError("Fant ikke kontaktpersonen.");
 		}

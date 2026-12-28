@@ -42,7 +42,7 @@ async function requireFreeOrgNumber(ctx: MutationCtx, deletion: Deletion) {
 	}
 }
 
-function requireCompanyOf(table: "billingAddresses" | "companyContacts", label: string) {
+function createCompanyGuard(table: "billingAddresses" | "companyContacts", label: string) {
 	return async (ctx: MutationCtx, deletion: Deletion) => {
 		const { companyId } = await requireDeletedRow(ctx, deletion, table);
 		if (!companyId || !(await ctx.db.get(companyId))) {
@@ -80,7 +80,7 @@ async function requirePointStillDeserved(ctx: MutationCtx, deletion: Deletion) {
 export const DELETION_RULES: Record<DeletionKind, KindRules> = {
 	billingAddress: {
 		requireRightToUndo: (ctx) => requireRole(ctx, adminRoles),
-		requireRestorable: requireCompanyOf("billingAddresses", "fakturaadressen"),
+		requireRestorable: createCompanyGuard("billingAddresses", "fakturaadressen"),
 	},
 	boardPosition: boardPositionRules,
 	company: {
@@ -91,7 +91,7 @@ export const DELETION_RULES: Record<DeletionKind, KindRules> = {
 	companyApplication: companyApplicationRules,
 	companyContact: {
 		requireRightToUndo: (ctx) => requireRole(ctx, adminRoles),
-		requireRestorable: requireCompanyOf("companyContacts", "kontaktpersonen"),
+		requireRestorable: createCompanyGuard("companyContacts", "kontaktpersonen"),
 	},
 	draftEvent: draftEventRules,
 	internalGroup: internalGroupRules,

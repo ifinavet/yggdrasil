@@ -13,8 +13,8 @@ import schema from "../schema";
 import { syncEventInvoice } from "../semesterPlanning/events";
 import { findApplicationForEvent } from "../semesterPlanning/planEvents/helper";
 import { linkApplications } from "./applications";
-import { billingAddressesOf } from "./billingAddresses";
-import { contactsOf } from "./contacts";
+import { listBillingAddresses } from "./billingAddresses";
+import { listContacts } from "./contacts";
 import { companyByOrgNumber, requireLogo } from "./helper";
 import { confirmSponsorPeriod, endSponsorPeriod, startSponsorPeriod } from "./sponsorship";
 
@@ -217,8 +217,8 @@ export const remove = mutation({
 			actor: user._id,
 			rows: {
 				companies: [company],
-				companyContacts: await contactsOf(ctx, id),
-				billingAddresses: await billingAddressesOf(ctx, id),
+				companyContacts: await listContacts(ctx, id),
+				billingAddresses: await listBillingAddresses(ctx, id),
 			},
 		});
 	},

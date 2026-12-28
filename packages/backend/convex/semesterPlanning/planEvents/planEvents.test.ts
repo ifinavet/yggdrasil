@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertApplication,
 	insertEvent,
@@ -8,7 +9,6 @@ import {
 	insertOrganizer,
 	insertSemester,
 	insertUser,
-	refusalMessageFrom,
 	runLive,
 	setup,
 	type TestBackend,
@@ -110,7 +110,7 @@ describe("addEvent", () => {
 		]);
 		await editor.mutation(mutations.addEvent, { semesterId, eventId: lateStart });
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				editor.mutation(mutations.addEvent, { semesterId, eventId: elsewhere }),
 			),
 		).toBe("Arrangementet hører til et annet semester.");
@@ -121,9 +121,7 @@ describe("addEvent", () => {
 		const byHand = await insertEvent(t, companyId, { eventStart: TUESDAY_START });
 		await editor.mutation(mutations.addEvent, { semesterId, eventId: byHand });
 		expect(
-			await refusalMessageFrom(
-				editor.mutation(mutations.addEvent, { semesterId, eventId: byHand }),
-			),
+			await getRefusalMessage(editor.mutation(mutations.addEvent, { semesterId, eventId: byHand })),
 		).toBe("Arrangementet er allerede i en semesterplan.");
 
 		const fromApplication = await insertEvent(t, companyId, { eventStart: WEDNESDAY_START });
@@ -133,7 +131,7 @@ describe("addEvent", () => {
 			eventId: fromApplication,
 		});
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				editor.mutation(mutations.addEvent, { semesterId, eventId: fromApplication }),
 			),
 		).toBe("Arrangementet er allerede i en semesterplan.");
@@ -145,9 +143,7 @@ describe("addEvent", () => {
 
 		const closed = await insertSemester(t, { ...AUTUMN, status: "closed" });
 		expect(
-			await refusalMessageFrom(
-				editor.mutation(mutations.addEvent, { semesterId: closed, eventId }),
-			),
+			await getRefusalMessage(editor.mutation(mutations.addEvent, { semesterId: closed, eventId })),
 		).toBe("Semesteret er stengt og kan ikke endres.");
 	});
 
@@ -156,7 +152,7 @@ describe("addEvent", () => {
 		const eventId = await insertEvent(t, companyId, { eventStart: TUESDAY_START });
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				asUser(t, member).mutation(mutations.addEvent, { semesterId, eventId }),
 			),
 		).toContain("Unauthorized");
@@ -186,7 +182,7 @@ describe("removeEvent", () => {
 		const planEventId = planEvent?._id as Id<"semesterPlanEvents">;
 
 		await editor.mutation(mutations.removeEvent, { planEventId });
-		expect(await refusalMessageFrom(editor.mutation(mutations.removeEvent, { planEventId }))).toBe(
+		expect(await getRefusalMessage(editor.mutation(mutations.removeEvent, { planEventId }))).toBe(
 			"Arrangementet er ikke i planen.",
 		);
 
@@ -194,7 +190,7 @@ describe("removeEvent", () => {
 		const [again] = await fetchPlanEvents(t, semesterId);
 		await t.run((ctx) => ctx.db.patch(semesterId, { status: "closed" }));
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				editor.mutation(mutations.removeEvent, {
 					planEventId: again?._id as Id<"semesterPlanEvents">,
 				}),
@@ -245,7 +241,7 @@ describe("importFromCalendar", () => {
 		const { t, semesterId, member } = await planSetup();
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				asUser(t, member).mutation(mutations.importFromCalendar, { semesterId }),
 			),
 		).toContain("Unauthorized");
@@ -291,11 +287,11 @@ describe("queries", () => {
 
 		expect(rows[1]).not.toHaveProperty("responsibleUserId");
 
-		expect(await refusalMessageFrom(t.query(queries.listForSemester, { semesterId }))).toContain(
+		expect(await getRefusalMessage(t.query(queries.listForSemester, { semesterId }))).toContain(
 			"innlogget",
 		);
 		expect(
-			await refusalMessageFrom(asUser(t, member).query(queries.candidates, { semesterId })),
+			await getRefusalMessage(asUser(t, member).query(queries.candidates, { semesterId })),
 		).toContain("Unauthorized");
 	});
 

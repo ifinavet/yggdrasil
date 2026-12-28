@@ -28,7 +28,7 @@ import type { ApplicationFormApi } from "./use-application-form";
 
 const NO_COMPANIES: readonly CompanyOption[] = [];
 
-function chosenFrom(picked: PickedCompany): ChosenCompany {
+function toChosenCompany(picked: PickedCompany): ChosenCompany {
 	if (picked.kind === "existing") {
 		const { _id, orgNumber, name } = picked.company;
 		return { orgNumber: String(orgNumber), name, companyId: _id };
@@ -72,7 +72,7 @@ export function CompanyQuestions({
 								invalid={Boolean(error)}
 								describedBy={answerAria("company", error)["aria-describedby"]}
 								onChange={(picked) => {
-									const chosen = chosenFrom(picked);
+									const chosen = toChosenCompany(picked);
 									field.handleChange(chosen);
 									form.setFieldValue("newCompany", {
 										...emptyNewCompany,

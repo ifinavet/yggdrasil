@@ -1,11 +1,11 @@
 import { MIDGARD_URL } from "@workspace/shared/constants";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-	activityFor,
 	applicationById,
 	asUser,
 	DAY_IN_MS,
 	endUndoWindow,
+	getRefusalMessage,
 	grantRole,
 	insertApplication,
 	insertEvent,
@@ -14,7 +14,7 @@ import {
 	insertSemester,
 	insertStudent,
 	insertUser,
-	refusalMessageFrom,
+	listActivity,
 	runLive,
 	seededProductId,
 	setup,
@@ -100,7 +100,7 @@ describe("create", () => {
 		const { t } = await setup();
 		await insertSemester(t, { year: 2027, term: "spring" });
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			(await createEditor(t)).mutation(mutations.create, { year: 2027, term: "spring" }),
 		);
 		expect(message).toBe("Våren 2027 finnes allerede.");
@@ -111,7 +111,7 @@ describe("create", () => {
 		const member = await insertUser(t, "medlem@ifinavet.no");
 		await grantRole(t, member._id, "internal");
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			asUser(t, member).mutation(mutations.create, { year: 2027, term: "spring" }),
 		);
 		expect(message).toContain("Unauthorized");
@@ -142,7 +142,7 @@ describe("setDateClosed", () => {
 		const { t, semesterId, dateId, editor } = await withOneDate();
 		await insertApplication(t, semesterId, { status: "confirmed", assignedDate: "2027-02-09" });
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			editor.mutation(mutations.setDateClosed, { dateId, label: "Påske" }),
 		);
 		expect(message).toBe("Datoen er gitt til FJORDKODE AS. Flytt søknaden først.");
@@ -178,7 +178,7 @@ describe("setDateClosed", () => {
 		const { t, semesterId, dateId, editor } = await withOneDate();
 		await insertApplication(t, semesterId, { status: "confirmed", assignedDate: "2027-02-09" });
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			editor.mutation(mutations.setDateClosed, { dateId, label: "" }),
 		);
 		expect(message).toBe("Datoen er gitt til FJORDKODE AS. Flytt søknaden først.");
@@ -260,7 +260,7 @@ describe("updateSettings", () => {
 		const { t } = await setup();
 		const semesterId = await insertSemester(t, { status: "draft" });
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			(await createEditor(t)).mutation(mutations.updateSettings, { semesterId, ...settings }),
 		);
 		expect(message).toBe(expected);
@@ -274,7 +274,7 @@ describe("setStatus", () => {
 			ctx.db.insert("semesters", { year: 2027, term: "spring", status: "draft" }),
 		);
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			(await createEditor(t)).mutation(mutations.setStatus, { semesterId, status: "open" }),
 		);
 		expect(message).toBe("Sett søknadsfrist før du åpner semesteret.");
@@ -287,7 +287,7 @@ describe("setStatus", () => {
 			ctx.db.insert("semesterDates", { semesterId, date: "2027-01-19", closedLabel: "Kickoff" }),
 		);
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			(await createEditor(t)).mutation(mutations.setStatus, { semesterId, status: "open" }),
 		);
 		expect(message).toBe("Semesteret har ingen åpne datoer.");
@@ -317,7 +317,7 @@ describe("setStatus", () => {
 		});
 		await t.run((ctx) => ctx.db.insert("semesterDates", { semesterId, date: "2020-01-14" }));
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			(await createEditor(t)).mutation(mutations.setStatus, { semesterId, status: "open" }),
 		);
 		expect(message).toBe("Semesteret er over og kan ikke åpnes.");
@@ -354,7 +354,7 @@ describe("finalizePlan", () => {
 		const member = await insertUser(t, "ola@ifinavet.no");
 		await grantRole(t, member._id, "internal");
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			asUser(t, member).mutation(mutations.finalizePlan, { semesterId }),
 		);
 		expect(message).toContain("Unauthorized");
@@ -445,7 +445,7 @@ describe("finalizePlan", () => {
 			[helper._id, "medhjelper"],
 		]);
 		expect(organizers).toHaveLength(3);
-		const [linked] = await activityFor(t, applicationId);
+		const [linked] = await listActivity(t, applicationId);
 		expect(linked).toMatchObject({
 			type: "event_linked",
 			actorUserId: (await semesterById(t, semesterId)).planFinalizedBy,
@@ -558,7 +558,7 @@ describe("finalizePlan", () => {
 		const { t, semesterId, editor } = await withConfirmedApplications();
 		await t.run((ctx) => ctx.db.patch(semesterId, { defaultEventStartTime: undefined }));
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			editor.mutation(mutations.finalizePlan, { semesterId }),
 		);
 		expect(message).toBe("Sett starttid for arrangementer i innstillingene først.");
@@ -571,7 +571,7 @@ describe("finalizePlan", () => {
 			ctx.db.patch(applicationId, { helperUserIds: [responsible._id, responsible._id] }),
 		);
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			editor.mutation(mutations.finalizePlan, { semesterId }),
 		);
 		expect(message).toBe("TESTBEDRIFT AS: Samme person er valgt som medhjelper to ganger.");
@@ -758,7 +758,7 @@ describe("deleteSemester", () => {
 		return { semesterId, otherId, otherApplicationId, eventId };
 	}
 
-	async function rowsFor(t: TestBackend) {
+	async function countRows(t: TestBackend) {
 		return runLive(t, async (ctx) => ({
 			semesters: (await ctx.db.query("semesters").take(10)).length,
 			dates: (await ctx.db.query("semesterDates").take(10)).length,
@@ -777,10 +777,10 @@ describe("deleteSemester", () => {
 		const { semesterId } = await semesterWithEverything(t, companyId);
 
 		await (await createEditor(t)).mutation(mutations.deleteSemester, { semesterId });
-		expect((await rowsFor(t)).snapshots).toBe(1);
+		expect((await countRows(t)).snapshots).toBe(1);
 		await endUndoWindow(t);
 
-		expect(await rowsFor(t)).toEqual({
+		expect(await countRows(t)).toEqual({
 			semesters: 1,
 			dates: 1,
 			planEvents: 1,
@@ -814,7 +814,7 @@ describe("deleteSemester", () => {
 			await editor.mutation(mutations.deleteSemester, { semesterId });
 			await t.finishAllScheduledFunctions(vi.runAllTimers);
 			expect(await runLive(t, (ctx) => ctx.db.get(semesterId))).toBeNull();
-			expect((await rowsFor(t)).snapshots).toBe(0);
+			expect((await countRows(t)).snapshots).toBe(0);
 		} finally {
 			vi.useRealTimers();
 		}
@@ -824,7 +824,7 @@ describe("deleteSemester", () => {
 		const { t } = await setup();
 		const semesterId = await insertSemester(t, { status: "open" });
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			(await createEditor(t)).mutation(mutations.deleteSemester, { semesterId }),
 		);
 
@@ -837,13 +837,13 @@ describe("deleteSemester", () => {
 		const semesterId = await insertSemester(t, { status: "closed" });
 		await insertApplication(t, semesterId, { status: "withdrawn" });
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			(await createEditor(t)).mutation(mutations.deleteSemester, { semesterId }),
 		);
 
 		expect(message).toBe("Semesteret har søknader og kan ikke slettes.");
-		expect((await rowsFor(t)).applications).toBe(1);
-		expect((await rowsFor(t)).semesters).toBe(1);
+		expect((await countRows(t)).applications).toBe(1);
+		expect((await countRows(t)).semesters).toBe(1);
 	});
 
 	it("refuses a semester that has events", async () => {
@@ -851,7 +851,7 @@ describe("deleteSemester", () => {
 		const semesterId = await insertSemester(t, { status: "draft" });
 		await insertEvent(t, companyId, { semesterId, published: false });
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			(await createEditor(t)).mutation(mutations.deleteSemester, { semesterId }),
 		);
 
@@ -868,7 +868,7 @@ describe("deleteSemester", () => {
 			}
 		});
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			(await createEditor(t)).mutation(mutations.deleteSemester, { semesterId }),
 		);
 
@@ -970,8 +970,8 @@ describe("queries", () => {
 		const { t } = await setup();
 		const semesterId = await insertSemester(t);
 
-		expect(await refusalMessageFrom(t.query(queries.list, {}))).toContain("innlogget");
-		expect(await refusalMessageFrom(t.query(queries.get, { semesterId }))).toContain("innlogget");
+		expect(await getRefusalMessage(t.query(queries.list, {}))).toContain("innlogget");
+		expect(await getRefusalMessage(t.query(queries.get, { semesterId }))).toContain("innlogget");
 
 		const member = await insertUser(t, "medlem@ifinavet.no");
 		await grantRole(t, member._id, "internal");
@@ -1058,7 +1058,7 @@ describe("setTermsFile", () => {
 		);
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				(await createEditor(t)).mutation(mutations.setTermsFile, { semesterId, fileId }),
 			),
 		).toBe("Standardvilkårene må være en PDF på høyst 10 MB.");
