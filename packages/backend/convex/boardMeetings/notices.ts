@@ -19,7 +19,7 @@ import {
 import { noticeText } from "./messages";
 import { type Meeting, pendingNotice, toPlan } from "./rules";
 import { planValidator } from "./schema";
-import { chairName, secretaryNames } from "./secretaries";
+import { boardChair, secretaryNames } from "./secretaries";
 
 const LEASE_MS = 5 * MINUTE_MS;
 
@@ -33,6 +33,7 @@ export const noticeJob = v.object({
 	templateId: v.string(),
 	folders: v.array(v.string()),
 	chair: v.string(),
+	chairId: v.optional(v.id("users")),
 	secretary: v.optional(v.string()),
 	announcedSecretary: v.optional(v.string()),
 	board: v.array(v.string()),
@@ -88,6 +89,7 @@ export const claim = internalMutation({
 		await ctx.db.patch(meetingId, { leaseUntil: now + LEASE_MS });
 		const { announced } = meeting;
 		const secretary = findSecretary(meeting);
+		const chair = boardChair(board);
 		const names = await secretaryNames(
 			ctx,
 			board,
@@ -102,7 +104,8 @@ export const claim = internalMutation({
 			channelId: meeting.channelId ?? settings.channel.id,
 			templateId: settings.template.id,
 			folders: folderNames(meetingSemester(meeting.date)),
-			chair: chairName(board) ?? "",
+			chair: chair?.name ?? "",
+			chairId: chair?.userId,
 			secretary: secretary && names.get(secretary),
 			announcedSecretary: announced?.secretary && names.get(announced.secretary),
 			board: board.map(({ name }) => name),
@@ -123,6 +126,7 @@ export const complete = internalMutation({
 			channelId: job.channelId,
 			announced: job.plan,
 			secretary: meeting.secretary ?? job.plan.secretary,
+			chair: job.chairId ?? meeting.chair,
 			announcedAt: meeting.announcedAt ?? Date.now(),
 			revision,
 			leaseUntil: undefined,

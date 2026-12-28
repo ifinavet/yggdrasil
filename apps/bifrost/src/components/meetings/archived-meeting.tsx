@@ -6,8 +6,9 @@ import { capitalize } from "@workspace/shared/utils";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useQuery } from "convex/react";
 import type { ArchivedMeeting } from "./history";
-import { DocButton, Fact, Minutes } from "./meeting-details";
+import { DocButton, Fact } from "./meeting-details";
 import { MeetingHeader } from "./meeting-header";
+import { Minutes } from "./minutes";
 
 function Details({ meeting }: Readonly<{ meeting: ArchivedMeeting }>) {
 	const { date, name, chair, secretary, docUrl } = meeting;
@@ -26,7 +27,7 @@ function Details({ meeting }: Readonly<{ meeting: ArchivedMeeting }>) {
 					{secretary && <Fact label="Referent">{secretary}</Fact>}
 				</dl>
 			)}
-			<Minutes docUrl={docUrl} status="held" />
+			<Minutes id={meeting._id} docUrl={docUrl} status="held" />
 		</>
 	);
 }

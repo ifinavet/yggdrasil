@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { renderReminderInfo } from "@workspace/shared/events/reminder";
+import { renderMarkdown } from "@workspace/shared/markdown";
 import { Note } from "@workspace/ui/components/note";
 import { SafeHtml } from "@workspace/ui/components/safe-html";
 import { cn } from "@workspace/ui/lib/utils";
@@ -32,7 +32,7 @@ export default function ReminderInfo({
 			<div className="flex flex-col gap-2">
 				<p className="text-lg font-semibold">Viktig info</p>
 				<SafeHtml
-					html={renderReminderInfo(info)}
+					html={renderMarkdown(info)}
 					className="prose max-w-none text-inherit [&_*]:text-inherit"
 				/>
 			</div>

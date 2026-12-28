@@ -8,12 +8,13 @@ import {
 	insertInternal,
 	insertPosition,
 	insertUser,
+	refusalMessageFrom,
 	setup,
 } from "../../test/fixtures";
 import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 
-const { meetings, settings } = api.boardMeetings;
+const { actions, archive, meetings, settings } = api.boardMeetings;
 
 const SETTINGS = {
 	firstDate: "2027-01-12",
@@ -49,6 +50,7 @@ function fakeServices() {
 	const slack: { channel: string; text: string }[] = [];
 	const state = {
 		googleStatus: 200,
+		markdown: "**Referat**\n\n![][image1]\n\nSlutt\n\n[image1]: <data:image/png;base64,AAAA>\n",
 		text: "Dato:\nOrdstyrer:\nReferent:\n{{styret}}\n{{forrige møte}}\n",
 	};
 
@@ -57,6 +59,8 @@ function fakeServices() {
 			return Response.json({ access_token: "token", expires_in: 3600 });
 		if (state.googleStatus !== 200)
 			return Response.json({ error: { message: "nei" } }, { status: state.googleStatus });
+		if (url.pathname.endsWith("/export"))
+			return new Response(state.markdown, { headers: { "Content-Type": "text/x-markdown" } });
 		if (url.pathname.startsWith("/v1/documents"))
 			return Response.json({
 				body: {
@@ -438,5 +442,93 @@ describe("settings options", () => {
 			templates: [],
 			problems: ["Slack er ikke koblet til Bifrost her.", "Google er ikke koblet til Bifrost her."],
 		});
+	});
+});
+
+describe("chair", () => {
+	it("keeps the leader who held the meeting", async () => {
+		const { t, board, chair, deputy, run, upcoming } = await setupNotices("2027-01-05T10:00:00Z");
+		const [first] = await upcoming();
+		const meetingId = String(first?._id);
+		await run();
+		await t.run(async (ctx) => {
+			const members = await ctx.db.query("internals").collect();
+			const [leader, second] = [chair, deputy].map((id) =>
+				members.find((row) => row.userId === id),
+			);
+			if (!leader || !second) throw new Error("missing member");
+			await ctx.db.patch(leader._id, { positionId: second.positionId });
+			await ctx.db.patch(second._id, { positionId: leader.positionId });
+		});
+		const shown = async () => (await board.query(meetings.get, { meetingId }))?.chair;
+		expect(await shown()).toBe("Birk");
+		vi.setSystemTime("2027-01-13T10:00:00Z");
+		expect(await shown()).toBe("Åse");
+	});
+});
+
+describe("reading minutes", () => {
+	const DOC_ID = "document-0000000000000001";
+
+	async function setupMinutes() {
+		const context = await setupNotices("2027-01-05T10:00:00Z");
+		await context.board.mutation(archive.add, {
+			meetings: [{ date: "2026-11-24", docId: DOC_ID }],
+		});
+		const [archived] = await context.board.query(archive.list, {});
+		if (!archived) throw new Error("missing meeting");
+		return { ...context, archived };
+	}
+
+	it("exports an archived document without its images", async () => {
+		const { board, archived, calls } = await setupMinutes();
+		expect(await board.action(actions.readMinutes, { id: archived._id })).toBe(
+			"**Referat**\n\n\n\nSlutt",
+		);
+		const { url } = calls.at(-1) as Call;
+		expect(url.pathname).toBe(`/drive/v3/files/${DOC_ID}/export`);
+		expect(url.searchParams.get("mimeType")).toBe("text/markdown");
+	});
+
+	it("exports the document of a planned meeting", async () => {
+		const { board, run, upcoming, calls } = await setupNotices("2027-01-05T10:00:00Z");
+		await run();
+		const [meeting] = await upcoming();
+		await board.action(actions.readMinutes, { id: String(meeting?._id) });
+		expect(calls.at(-1)?.url.pathname).toBe("/drive/v3/files/file-3/export");
+	});
+
+	it("refuses a meeting without a document and an unknown id", async () => {
+		const { board, upcoming } = await setupMinutes();
+		const [meeting] = await upcoming();
+		for (const id of [String(meeting?._id), DOC_ID, ""])
+			expect(await refusalMessageFrom(board.action(actions.readMinutes, { id }))).toBe(
+				"Møtet har ikke noe dokument.",
+			);
+	});
+
+	it("refuses people outside the board before asking Google", async () => {
+		const { t, archived, calls } = await setupMinutes();
+		const outsiders = [t, asUser(t, await insertUser(t, "student@uio.no"))];
+		for (const role of ["internal", "admin"] as const) {
+			const user = await insertUser(t, `${role}@ifinavet.no`);
+			await grantRole(t, user._id, role);
+			await insertInternal(t, user._id, "Intern");
+			outsiders.push(asUser(t, user));
+		}
+		calls.length = 0;
+		for (const caller of outsiders)
+			expect(
+				await refusalMessageFrom(caller.action(actions.readMinutes, { id: archived._id })),
+			).toContain("Bare styret");
+		expect(calls).toEqual([]);
+	});
+
+	it("tells when Google refuses the file", async () => {
+		const { board, archived, state } = await setupMinutes();
+		state.googleStatus = 403;
+		expect(await refusalMessageFrom(board.action(actions.readMinutes, { id: archived._id }))).toBe(
+			"Google svarte 403 da vi skulle lese referatet.",
+		);
 	});
 });

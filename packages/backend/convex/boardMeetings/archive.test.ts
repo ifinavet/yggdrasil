@@ -40,13 +40,13 @@ describe("pasted rows", () => {
 		["Norwegian date", "24.11.2026"],
 	])("reads a %s", (_, date) => {
 		expect(
-			parseArchivedMeetings(`${date}\tÅse og Birk\tEline\t${link(1)}\tHastemøte, "FU"`),
+			parseArchivedMeetings(`${date}\tÅse, birk@ifinavet.no\tEline\t${link(1)}\tHastemøte, "FU"`),
 		).toEqual({
 			meetings: [
 				{
 					date: "2026-11-24",
-					secretary: "Åse og Birk",
-					chair: "Eline",
+					secretaries: ["Åse", "birk@ifinavet.no"],
+					chairs: ["Eline"],
 					docId: docId(1),
 					name: 'Hastemøte, "FU"',
 				},
@@ -130,7 +130,7 @@ describe("archive", () => {
 		const rows = Array.from({ length: 200 }, (_, index) => ({
 			date: new Date(Date.UTC(2013, 0, 16) + index * 25 * 86_400_000).toISOString().slice(0, 10),
 			docId: docId(index),
-			...(index % 3 !== 0 && { secretary: "Bo Kåre" }),
+			...(index % 3 !== 0 && { secretaries: ["Bo Kåre"] }),
 		}));
 		expect(await board.mutation(archive.add, { meetings: rows })).toEqual({
 			added: 200,
@@ -143,10 +143,10 @@ describe("archive", () => {
 
 	it("updates a meeting that is pasted again", async () => {
 		const { board } = await setupArchive();
-		const row = { date: "2026-11-24", docId: docId(1), secretary: "Åse" };
+		const row = { date: "2026-11-24", docId: docId(1), secretaries: ["Åse"] };
 		await board.mutation(archive.add, { meetings: [row] });
 		const again = [
-			{ date: "2026-11-24", docId: docId(1), chair: "Eline" },
+			{ date: "2026-11-24", docId: docId(1), chairs: ["Eline"] },
 			{ date: "2026-11-10", docId: docId(2) },
 		];
 		expect(await board.mutation(archive.add, { meetings: again })).toEqual({
@@ -164,6 +164,21 @@ describe("archive", () => {
 		expect(await board.query(archive.get, { archiveId: "unknown" })).toBeNull();
 	});
 
+	it("refers to users by email and keeps other names", async () => {
+		const { t, board } = await setupArchive();
+		const user = await insertUser(t, "birk@ifinavet.no", { firstName: "Birk", lastName: "Dahl" });
+		const secretaries = ["Åse", "Birk@ifinavet.no"];
+		await board.mutation(archive.add, {
+			meetings: [
+				{ date: "2026-11-24", docId: docId(1), secretaries, chairs: ["birk@ifinavet.no"] },
+			],
+		});
+		const latest = async () => (await board.query(archive.list, {}))[0];
+		expect(await latest()).toMatchObject({ secretary: "Åse og Birk Dahl", chair: "Birk Dahl" });
+		await t.run((ctx) => ctx.db.patch(user._id, { lastName: "Lund" }));
+		expect(await latest()).toMatchObject({ secretary: "Åse og Birk Lund", chair: "Birk Lund" });
+	});
+
 	it.each([
 		["nothing", [], "Lim inn minst ett møte."],
 		[
@@ -176,6 +191,11 @@ describe("archive", () => {
 			"a bad document",
 			[{ date: "2026-01-22", docId: "../x" }],
 			"Lenken må gå til et dokument i Google Docs.",
+		],
+		[
+			"an unknown email",
+			[{ date: "2026-01-22", docId: docId(1), chairs: ["borte@ifinavet.no"] }],
+			"Fant ingen bruker med e-posten borte@ifinavet.no.",
 		],
 		[
 			"501 meetings",

@@ -1,0 +1,65 @@
+"use client";
+
+import { api } from "@workspace/backend/convex/api";
+import { renderMarkdown } from "@workspace/shared/markdown";
+import { SafeHtml } from "@workspace/ui/components/safe-html";
+import { Skeleton } from "@workspace/ui/components/skeleton";
+import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
+import { useAction } from "convex/react";
+import { useEffect, useState } from "react";
+import { isEditable } from "./inline-fields";
+import type { MeetingDetails } from "./meeting-details";
+
+const isChromium = () => "userAgentData" in navigator;
+
+function MinutesText({ id }: Readonly<{ id: string }>) {
+	const read = useAction(api.boardMeetings.actions.readMinutes);
+	const [text, setText] = useState<string>();
+	const { error, run } = useAsyncAction();
+
+	useEffect(() => {
+		void run(() => read({ id }), setText);
+	}, [run, read, id]);
+
+	if (error)
+		return (
+			<p className="rounded-lg border bg-card p-4 text-sm">
+				Dokumentet kan ikke vises her. Åpne det i Google Docs.
+			</p>
+		);
+	if (text === undefined) return <Skeleton className="h-96 w-full" />;
+	return (
+		<SafeHtml
+			html={renderMarkdown(text)}
+			className="prose dark:prose-invert max-w-none rounded-lg border bg-card p-4 wrap-anywhere sm:p-6"
+		/>
+	);
+}
+
+export function Minutes({
+	id,
+	docUrl,
+	status,
+}: Readonly<{ id: string } & Pick<MeetingDetails["meeting"], "docUrl" | "status">>) {
+	if (!docUrl)
+		return (
+			<p className="rounded-lg border bg-card p-4 text-sm">
+				{isEditable({ status })
+					? "Navet Bot lager sakslisten når innkallingen sendes."
+					: "Møtet har ikke noe dokument."}
+			</p>
+		);
+	if (!isChromium()) return <MinutesText key={id} id={id} />;
+	return (
+		<div className="grid gap-2">
+			<iframe
+				src={docUrl}
+				title="Saksliste og referat"
+				className="h-[calc(100svh-12rem)] min-h-120 w-full rounded-lg border"
+			/>
+			<p className="text-sm text-muted-foreground">
+				Får du ikke redigert her? Åpne dokumentet i Google Docs.
+			</p>
+		</div>
+	);
+}

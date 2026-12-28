@@ -1,6 +1,6 @@
 import { flattenExtensions } from "@tiptap/core";
 import { MarkdownManager } from "@tiptap/markdown";
-import { renderReminderInfo } from "@workspace/shared/events/reminder";
+import { renderMarkdown } from "@workspace/shared/markdown";
 import { describe, expect, it } from "vitest";
 import { contentExtensions } from "./use-content-editor";
 
@@ -27,7 +27,7 @@ describe("markdown content editor", () => {
 	});
 
 	it("produces markdown the reminder renderer turns into links and lists", () => {
-		const html = renderReminderInfo(roundtrip("- [Last ned](https://ifinavet.no)\n- **PC**"));
+		const html = renderMarkdown(roundtrip("- [Last ned](https://ifinavet.no)\n- **PC**"));
 		expect(html).toContain('<a href="https://ifinavet.no" target="_blank"');
 		expect(html).toContain("<li><strong>PC</strong></li>");
 	});
