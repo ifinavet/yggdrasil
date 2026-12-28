@@ -20,8 +20,8 @@ export default function PointsEmail({
 
 			<Text className="text-lg">Årsak til hvorfor du har fått {pointsPlural}:</Text>
 
-			<Section className="min-h-[100px] rounded-lg bg-gray-200 px-6 py-4">
-				<Text className="text-center text-lg text-pretty text-gray-900">{reason}</Text>
+			<Section className="min-h-[100px] rounded-lg bg-muted px-6 py-4">
+				<Text className="text-center text-lg text-pretty text-foreground">{reason}</Text>
 			</Section>
 
 			<PointsProfileSection />

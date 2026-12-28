@@ -19,7 +19,7 @@ An override in `biome.json` replaces a rule's options instead of adding to them.
 
 ## Colors
 
-The apps and `packages/ui` only use color tokens from `packages/ui/src/styles/globals.css` or the app's own `globals.css`, never fixed palette classes such as `bg-zinc-100`. `apps/bifrost/src/app/contrast.test.ts` fails on a palette class in any app, or an unreadable Bifrost or shared class list, so put the text color in the same class list as a colored background.
+The apps and packages only use color tokens from `packages/ui/src/styles/globals.css` or the app's own `globals.css`, never fixed palette classes such as `bg-zinc-100`. `apps/bifrost/src/app/contrast.test.ts` fails on a palette class in any app or package, or an unreadable Bifrost or shared class list, so put the text color in the same class list as a colored background.
 
 ## Dependency updates
 

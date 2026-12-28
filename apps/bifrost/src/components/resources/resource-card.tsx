@@ -31,7 +31,7 @@ export default function ResourceCard({
 					"overflow-hidden border-0 py-0 pb-6 shadow-sm transition-shadow hover:shadow-md",
 				)}
 			>
-				<div className={cn(`relative h-28 bg-gradient-to-r`, cardColors[gradientKey])}>
+				<div className={cn("relative h-28", cardColors[gradientKey])}>
 					<div className="absolute -bottom-4 left-6">
 						<div className="flex size-12 items-center justify-center rounded-xl bg-muted-foreground text-background shadow-lg">
 							<IconComponent className="size-6" />

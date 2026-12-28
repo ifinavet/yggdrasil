@@ -18,7 +18,15 @@ export function TailwindEmailLayout({
 			<Tailwind
 				config={{
 					presets: [pixelBasedPreset],
-					theme: { extend: { colors: { primary: BRAND_PRIMARY_COLOR } } },
+					theme: {
+						extend: {
+							colors: {
+								primary: BRAND_PRIMARY_COLOR,
+								foreground: "#111827",
+								muted: { DEFAULT: "#f3f4f6", foreground: "#374151" },
+							},
+						},
+					},
 				}}
 			>
 				<Container

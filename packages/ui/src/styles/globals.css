@@ -175,6 +175,10 @@
 	--color-info-surface: var(--info-surface);
 	--color-info-surface-foreground: var(--info-surface-foreground);
 	--color-raised: var(--raised);
+	--color-listing-summer: var(--color-orange-400);
+	--color-listing-full-time: var(--color-indigo-400);
+	--color-listing-part-time: var(--color-emerald-400);
+	--color-listing-internship: var(--color-fuchsia-400);
 	--color-series-external: var(--series-external);
 	--color-series-jobs: var(--series-jobs);
 	--radius-sm: calc(var(--radius) - 4px);

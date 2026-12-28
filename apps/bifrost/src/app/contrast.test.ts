@@ -218,11 +218,14 @@ describe("class lists", () => {
 });
 
 describe("palette classes", () => {
-	it("stay out of apps and shared components", () => {
-		const files = globSync(["apps/*/src/**/*.{ts,tsx}", "packages/ui/src/**/*.{ts,tsx}"], {
-			cwd: root,
-			exclude: ["**/*.test.*", "apps/bifrost/src/constants/resource-constants.ts"],
-		});
+	it("stay out of apps and packages", () => {
+		const files = globSync(
+			["apps/*/src/**/*.{ts,tsx}", "packages/{ui,shared,emails}/**/*.{ts,tsx}"],
+			{
+				cwd: root,
+				exclude: ["**/*.test.*", "**/node_modules/**"],
+			},
+		);
 		expect(files.length).toBeGreaterThan(500);
 		const found = files.flatMap((file) =>
 			Array.from(
