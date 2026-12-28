@@ -20,6 +20,7 @@
 	--primary-foreground: oklch(0.985 0 0);
 	--primary-light: oklch(0.9445 0.0206 274.04);
 	--primary-text: var(--primary);
+	--primary-light-foreground: var(--color-gray-800);
 	--secondary: oklch(0.967 0.001 286.375);
 	--secondary-foreground: oklch(0.21 0.006 285.885);
 	--muted: oklch(0.967 0.001 286.375);
@@ -144,6 +145,7 @@
 	--color-primary: var(--primary);
 	--color-primary-foreground: var(--primary-foreground);
 	--color-primary-light: var(--primary-light);
+	--color-primary-light-foreground: var(--primary-light-foreground);
 	--color-primary-text: var(--primary-text);
 	--text-color-primary: var(--primary-text);
 	--border-color-primary: var(--primary-text);

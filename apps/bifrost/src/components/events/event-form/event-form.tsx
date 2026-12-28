@@ -192,7 +192,7 @@ export default function EventForm({
 			</FieldSet>
 
 			<FormSubmitActions
-				className="mb-4 flex-wrap"
+				className="mb-4"
 				isSubmitting={form.state.isSubmitting}
 				onSubmitAction={(submitAction) => void form.handleSubmit({ submitAction })}
 				primary={{ label: "Lagre og publiser", icon: <Send /> }}

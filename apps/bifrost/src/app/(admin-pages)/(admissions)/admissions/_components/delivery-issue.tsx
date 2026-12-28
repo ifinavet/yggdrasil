@@ -1,17 +1,16 @@
 import { huginUrl } from "@workspace/shared/constants/hugin-url";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Note } from "@workspace/ui/components/note";
-import { toast } from "sonner";
+import { copyText } from "@workspace/ui/lib/copy-text";
 import { type Candidate, mailSubjects, type Overview } from "./model";
 
-async function copyLink() {
+function copyLink() {
 	const url = `${huginUrl()}/admissions`;
-	try {
-		await navigator.clipboard.writeText(url);
-		toast.success("Lenken er kopiert. Søkeren må logge inn for å se søknaden.");
-	} catch {
-		toast.error(`Kopier lenken manuelt: ${url}`);
-	}
+	copyText(
+		url,
+		"Lenken er kopiert. Søkeren må logge inn for å se søknaden.",
+		`Kopier lenken manuelt: ${url}`,
+	);
 }
 
 export function DeliveryIssue({
@@ -53,7 +52,7 @@ export function DeliveryIssue({
 							className="w-fit"
 							variant="outline"
 							hint="Kopierer en lenke uten personopplysninger. Ingen e-post sendes."
-							onClick={() => void copyLink()}
+							onClick={() => copyLink()}
 						>
 							Kopier lenke til Hugin
 						</ActionButton>

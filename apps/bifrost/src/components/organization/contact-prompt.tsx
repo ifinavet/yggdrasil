@@ -144,7 +144,6 @@ function ContactForm({
 									{...CONTACT_INPUTS[name]}
 									autoComplete={AUTOFILL[name]}
 									spellCheck={false}
-									className="max-sm:h-11"
 								/>
 							)}
 						</form.Field>
@@ -163,7 +162,7 @@ function ContactForm({
 						{(isSubmitting) => (
 							<Button
 								type="submit"
-								className={cn("max-sm:h-11 max-sm:flex-1", !expanded && "max-sm:hidden")}
+								className={cn("max-sm:flex-1", !expanded && "max-sm:hidden")}
 								disabled={isSubmitting}
 							>
 								Lagre
@@ -173,7 +172,7 @@ function ContactForm({
 					<Button
 						type="button"
 						variant="outline"
-						className="max-sm:h-11 max-sm:flex-1"
+						className="max-sm:flex-1"
 						onClick={() => {
 							void skip({});
 							toast("Greit. Bifrost spør igjen om en uke.");

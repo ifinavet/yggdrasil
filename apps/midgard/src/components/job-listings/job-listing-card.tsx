@@ -39,10 +39,7 @@ export default function JobListingCard({
 					</h4>
 					<p className="mt-2 line-clamp-3">{teaser}</p>
 				</div>
-				<Button
-					asChild
-					className="mt-4 text-primary-foreground dark:bg-primary-light dark:text-(--primary)"
-				>
+				<Button asChild variant="contrast" className="mt-4">
 					<Link href={`/job-listings/${listingId}`}>Les mer</Link>
 				</Button>
 			</div>

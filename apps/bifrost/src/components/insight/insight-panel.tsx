@@ -1,6 +1,8 @@
 "use client";
 
 import { Box } from "@workspace/ui/components/box";
+import { Button } from "@workspace/ui/components/button";
+import { Table } from "@workspace/ui/components/table";
 import { cn } from "@workspace/ui/lib/utils";
 import { type ReactNode, useState } from "react";
 import { useIsPhone } from "./use-insight-params";
@@ -128,13 +130,15 @@ export function InsightPanel({
 						</div>
 					)}
 					{table && (
-						<button
+						<Button
 							type="button"
-							className={cn("text-primary hover:underline", fade)}
+							variant="link"
+							size="inline"
+							className={fade}
 							onClick={() => setShowTable((value) => !value)}
 						>
 							{VIEW_TOGGLE_LABELS[showTable ? "chart" : "table"][phone ? "short" : "long"]}
-						</button>
+						</Button>
 					)}
 				</div>
 			</div>
@@ -158,7 +162,7 @@ export function InsightTable({
 	rows: readonly (readonly ReactNode[])[];
 }>) {
 	return (
-		<table className="w-full border-collapse tabular-nums">
+		<Table className="border-collapse tabular-nums">
 			<thead>
 				<tr>
 					{head.map((cell) => (
@@ -188,6 +192,6 @@ export function InsightTable({
 					</tr>
 				))}
 			</tbody>
-		</table>
+		</Table>
 	);
 }

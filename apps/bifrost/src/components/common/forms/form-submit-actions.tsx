@@ -41,7 +41,7 @@ export default function FormSubmitActions({
 	className?: string;
 }>) {
 	return (
-		<div className={cn("flex gap-4", className)}>
+		<div className={cn("flex flex-wrap gap-4", className)}>
 			<Button type="button" disabled={isSubmitting} onClick={() => onSubmitAction("primary")}>
 				{primary.icon} {isSubmitting ? "Jobber..." : primary.label}
 			</Button>

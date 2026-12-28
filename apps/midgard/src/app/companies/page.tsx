@@ -135,12 +135,7 @@ async function CompaniesContent({ applyCard }: Readonly<{ applyCard: ReactNode }
 								informatikk. Nye annonser publiseres ukentlig. Følg linken for å opprette
 								stillingsannonse:
 							</p>
-							<Button
-								variant="default"
-								size="lg"
-								className="bg-primary py-6 text-base text-primary-foreground dark:bg-primary-light dark:text-(--primary)"
-								asChild
-							>
+							<Button variant="contrast" size="lg" className="py-6 text-base" asChild>
 								<JobListingOrderLink>Skjema for stillingsannonser</JobListingOrderLink>
 							</Button>
 						</ContainerCard>

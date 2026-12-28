@@ -3,13 +3,7 @@
 import { type SemesterRef, semesterKey, semesterLabel } from "@workspace/shared/products";
 import { SEMESTER_LABEL } from "@workspace/shared/semester/labels";
 import { getEventSemester, isSemesterRunning } from "@workspace/shared/time";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
+import { OptionSelect } from "@workspace/ui/components/option-select";
 
 export function currentSemester(): SemesterRef {
 	return getEventSemester(Date.now());
@@ -37,17 +31,17 @@ export function SemesterSelect({
 	const currentKey = currentSemesterKey();
 
 	return (
-		<Select value={value} onValueChange={onChange}>
-			<SelectTrigger className="w-[200px]" aria-label={SEMESTER_LABEL}>
-				<SelectValue placeholder="Velg et semester" />
-			</SelectTrigger>
-			<SelectContent>
-				{semesters.map((semester) => (
-					<SelectItem key={semesterKey(semester)} value={semesterKey(semester)}>
-						{optionLabel(semester, currentKey)}
-					</SelectItem>
-				))}
-			</SelectContent>
-		</Select>
+		<OptionSelect
+			value={value}
+			onChange={onChange}
+			options={semesters.map((semester) => semesterKey(semester))}
+			optionLabel={(key) => {
+				const semester = semesters.find((candidate) => semesterKey(candidate) === key);
+				return semester && optionLabel(semester, currentKey);
+			}}
+			placeholder="Velg et semester"
+			aria-label={SEMESTER_LABEL}
+			className="w-[200px]"
+		/>
 	);
 }

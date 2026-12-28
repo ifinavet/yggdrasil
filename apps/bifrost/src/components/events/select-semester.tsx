@@ -2,13 +2,7 @@
 
 import type { api } from "@workspace/backend/convex/api";
 import { getEventSemester, isEventSemester } from "@workspace/shared/time";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
+import { OptionSelect } from "@workspace/ui/components/option-select";
 import { type Preloaded, usePreloadedQuery } from "convex/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback } from "react";
@@ -43,9 +37,9 @@ export default function SelectSemester(
 	const semester = isEventSemester(selectedSemester) ? selectedSemester : current.semester;
 
 	return (
-		<Select
-			defaultValue={`${year} ${semester}`}
-			onValueChange={(value) => {
+		<OptionSelect
+			value={`${year} ${semester}`}
+			onChange={(value) => {
 				const parts = value.split(" ");
 				const semesterPart = parts[1];
 				const yearPart = parts[0];
@@ -56,17 +50,9 @@ export default function SelectSemester(
 					router.push(`${path}?${updateSemester(semesterPart, Number.parseInt(yearPart, 10))}`);
 				}
 			}}
-		>
-			<SelectTrigger>
-				<SelectValue placeholder="Velg et semester" />
-			</SelectTrigger>
-			<SelectContent>
-				{semesters?.map(({ year, semester }) => (
-					<SelectItem key={year + semester} value={`${year} ${semester}`}>
-						{year} {semester}
-					</SelectItem>
-				))}
-			</SelectContent>
-		</Select>
+			options={semesters?.map(({ year, semester }) => `${year} ${semester}`) ?? []}
+			placeholder="Velg et semester"
+			className="w-fit"
+		/>
 	);
 }

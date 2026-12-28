@@ -47,7 +47,7 @@ export default function DateTimePicker({
 	return (
 		<LabeledField field={field} label={label} description={description}>
 			{(control) => (
-				<div className="flex gap-6">
+				<div className="flex flex-wrap gap-6">
 					<Popover>
 						<PopoverTrigger asChild>
 							<Button

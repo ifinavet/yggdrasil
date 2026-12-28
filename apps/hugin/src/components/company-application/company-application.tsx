@@ -5,13 +5,7 @@ import { COMPANY_CONTACT_EMAIL } from "@workspace/shared/constants";
 import { semesterName } from "@workspace/shared/semester/labels";
 import { defaultApplicationSemester, formatDay, osloToday } from "@workspace/shared/time";
 import { Note } from "@workspace/ui/components/note";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
+import { OptionSelect } from "@workspace/ui/components/option-select";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useQuery } from "convex/react";
 import { CalendarDays } from "lucide-react";
@@ -96,6 +90,18 @@ function OpenSemesters({
 	);
 }
 
+function semesterOption(semester: OpenSemester | undefined) {
+	if (!semester) return null;
+	return (
+		<span className="flex flex-col items-start gap-0">
+			<span className="font-semibold">{semesterName(semester.term, semester.year)}</span>
+			<span className="text-xs text-muted-foreground">
+				{COPY.semester.deadline(formatDay(semester.applicationDeadline, "dayMonthYear"))}
+			</span>
+		</span>
+	);
+}
+
 function SemesterPicker({
 	semesters,
 	value,
@@ -106,27 +112,16 @@ function SemesterPicker({
 	onChange: (id: string) => void;
 }>) {
 	return (
-		<Select value={value} onValueChange={onChange}>
-			<SelectTrigger
-				size="sm"
-				aria-label={COPY.semester.label}
-				className="h-auto gap-1 border-0 bg-transparent px-0 py-0 text-[13.5px] font-semibold text-muted-foreground shadow-none hover:text-foreground dark:bg-transparent dark:hover:bg-transparent"
-			>
-				<SelectValue />
-			</SelectTrigger>
-			<SelectContent align="start">
-				{semesters.map((candidate) => (
-					<SelectItem key={candidate._id} value={candidate._id}>
-						<span className="flex flex-col items-start gap-0">
-							<span className="font-semibold">{semesterName(candidate.term, candidate.year)}</span>
-							<span className="text-xs text-muted-foreground">
-								{COPY.semester.deadline(formatDay(candidate.applicationDeadline, "dayMonthYear"))}
-							</span>
-						</span>
-					</SelectItem>
-				))}
-			</SelectContent>
-		</Select>
+		<OptionSelect
+			value={value}
+			onChange={onChange}
+			options={semesters.map((candidate) => candidate._id)}
+			optionLabel={(id) => semesterOption(semesters.find(({ _id }) => _id === id))}
+			size="sm"
+			aria-label={COPY.semester.label}
+			align="start"
+			className="h-auto w-fit gap-1 border-0 bg-transparent px-0 py-0 text-[13.5px] font-semibold text-muted-foreground shadow-none hover:text-foreground dark:bg-transparent dark:hover:bg-transparent"
+		/>
 	);
 }
 

@@ -218,7 +218,6 @@ export function CheckNowButton({ disabled }: Readonly<{ disabled: boolean }>) {
 	return (
 		<Button
 			variant="outline"
-			className="max-sm:h-11"
 			disabled={disabled || checking}
 			onClick={() => {
 				setChecking(true);
@@ -300,7 +299,7 @@ export function AccessList({ overview }: Readonly<{ overview: AccessOverview }>)
 						<Button
 							variant="ghost"
 							size="sm"
-							className="w-fit text-muted-foreground max-sm:h-10"
+							className="w-fit text-muted-foreground"
 							aria-expanded={expanded}
 							onClick={() => setExpanded(!expanded)}
 						>

@@ -22,6 +22,8 @@ import {
 	valuesPerSemester,
 } from "@workspace/shared/insight";
 import { formatCount, formatNokFromOre } from "@workspace/shared/products";
+import { Button } from "@workspace/ui/components/button";
+import { Table } from "@workspace/ui/components/table";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import { Fragment } from "react";
@@ -82,14 +84,16 @@ function SortHeader({
 			className={`border-b px-3 py-2 font-normal whitespace-nowrap ${right ? "text-right" : ""}`}
 			aria-sort={active ? direction : "none"}
 		>
-			<button
+			<Button
 				type="button"
-				className={`hover:text-foreground ${active ? "font-medium text-foreground" : ""}`}
+				variant={null}
+				size="inline"
+				className={`hover:text-foreground ${active ? "text-foreground" : "font-normal"}`}
 				onClick={onSort}
 			>
 				{label}
 				{active && arrow}
-			</button>
+			</Button>
 		</th>
 	);
 }
@@ -554,14 +558,16 @@ export function CompaniesTab({
 				data-open={expanded === entry.company.companyId}
 			>
 				<td className="min-w-36 px-4 py-2">
-					<button
+					<Button
 						type="button"
-						className="text-left font-medium text-primary hover:underline"
+						variant="link"
+						size="inline"
+						className="text-left font-medium"
 						aria-expanded={expanded === entry.company.companyId}
 						onClick={() => pick(entry.company.companyId)}
 					>
 						{entry.company.name}
-					</button>
+					</Button>
 					<div className="text-[13px] text-muted-foreground md:hidden">
 						{statusLabel(entry.company)}
 					</div>
@@ -713,37 +719,35 @@ export function CompaniesTab({
 						</>
 					}
 				>
-					<div className="overflow-x-auto">
-						<table className="w-full border-collapse tabular-nums">
-							<thead className="text-left text-[13px] text-muted-foreground max-md:hidden">
+					<Table className="border-collapse tabular-nums">
+						<thead className="text-left text-[13px] text-muted-foreground max-md:hidden">
+							<tr>
+								<th className="border-b px-4 py-2 font-normal">Bedrift</th>
+								<th className="border-b px-3 py-2 font-normal">
+									Status {semesterCode(data.target)}
+								</th>
+								{header("demand", "Etterspørsel", false)}
+								{program && header("reach", `Nådd på ${program}`)}
+								{header("events", "Arrangementer")}
+								{header("attendance", "Oppmøte")}
+								{header("revenue", "Inntekt")}
+								{header("listings", "Annonser")}
+								{header("satisfaction", "Fornøydhet")}
+								{header("work", "Vil jobbe der")}
+								{header("last", "Sist", false)}
+							</tr>
+						</thead>
+						<tbody>
+							{rows.map(row)}
+							{rows.length === 0 && (
 								<tr>
-									<th className="border-b px-4 py-2 font-normal">Bedrift</th>
-									<th className="border-b px-3 py-2 font-normal">
-										Status {semesterCode(data.target)}
-									</th>
-									{header("demand", "Etterspørsel", false)}
-									{program && header("reach", `Nådd på ${program}`)}
-									{header("events", "Arrangementer")}
-									{header("attendance", "Oppmøte")}
-									{header("revenue", "Inntekt")}
-									{header("listings", "Annonser")}
-									{header("satisfaction", "Fornøydhet")}
-									{header("work", "Vil jobbe der")}
-									{header("last", "Sist", false)}
+									<td colSpan={columnCount} className="px-4 py-3 text-muted-foreground">
+										Ingen bedrifter med denne statusen
+									</td>
 								</tr>
-							</thead>
-							<tbody>
-								{rows.map(row)}
-								{rows.length === 0 && (
-									<tr>
-										<td colSpan={columnCount} className="px-4 py-3 text-muted-foreground">
-											Ingen bedrifter med denne statusen
-										</td>
-									</tr>
-								)}
-							</tbody>
-						</table>
-					</div>
+							)}
+						</tbody>
+					</Table>
 				</InsightPanel>
 			)}
 		</>

@@ -29,7 +29,6 @@ import type { FunctionReturnType } from "convex/server";
 import { CalendarDays, Check, LoaderCircle, ShieldCheck, UserRound } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
-import { textareaClass } from "@/components/form-controls";
 import type { InitialApplication, Period } from "./application";
 import { AvailabilityFields } from "./availability-fields";
 
@@ -217,7 +216,7 @@ export function ApplicationForm({
 								field={field}
 								label={label}
 								description={hint}
-								className={textareaClass()}
+								inputSize="lg"
 								required
 								minLength={10}
 								maxLength={3000}

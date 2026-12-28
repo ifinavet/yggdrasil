@@ -4,14 +4,8 @@ import type { Id } from "@workspace/backend/convex/dataModel";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { Label } from "@workspace/ui/components/label";
+import { OptionSelect } from "@workspace/ui/components/option-select";
 import { RadioGroup, RadioGroupItem } from "@workspace/ui/components/radio-group";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
 import {
 	Sheet,
 	SheetContent,
@@ -52,6 +46,12 @@ function ResponsiveFilter({ children }: Readonly<{ children: React.ReactNode }>)
 	);
 }
 
+const SORT_LABELS = {
+	title: "Tittel",
+	deadline_desc: "Søknadsfrist (synkende)",
+	deadline_asc: "Søknadsfrist (stigende)",
+};
+
 export default function FilterJobListings({
 	companies,
 }: Readonly<{
@@ -89,16 +89,14 @@ export default function FilterJobListings({
 	return (
 		<ResponsiveFilter>
 			<div className="space-y-2">
-				<Select value={currentSort || undefined} onValueChange={(v) => setQueryParams({ sort: v })}>
-					<SelectTrigger className="w-[220px]">
-						<SelectValue placeholder="Sorter etter..." />
-					</SelectTrigger>
-					<SelectContent>
-						<SelectItem value="title">Tittel</SelectItem>
-						<SelectItem value="deadline_desc">Søknadsfrist (synkende)</SelectItem>
-						<SelectItem value="deadline_asc">Søknadsfrist (stigende)</SelectItem>
-					</SelectContent>
-				</Select>
+				<OptionSelect
+					value={currentSort as keyof typeof SORT_LABELS}
+					onChange={(sort) => setQueryParams({ sort })}
+					options={Object.keys(SORT_LABELS) as (keyof typeof SORT_LABELS)[]}
+					optionLabel={(sort) => SORT_LABELS[sort]}
+					placeholder="Sorter etter..."
+					className="w-[220px]"
+				/>
 			</div>
 
 			<div className="space-y-2">

@@ -15,10 +15,18 @@ import { useId, useState, type ReactNode } from "react";
 import { AddressInput } from "./address-input";
 import type { AddressSearch } from "../hooks/use-address-suggestions";
 import { Button } from "./button";
-import { Field, FieldDescription, FieldError, FieldLabel } from "./field";
-import { Input } from "./input";
+import { FieldDescription, FieldError } from "./field";
+import {
+	type FormField,
+	LabeledField,
+	NumberField,
+	SelectField,
+	TextareaField,
+	TextField,
+} from "./form-fields";
 import { RichTextEditor } from "./rich-text-editor";
-import { Textarea } from "./textarea";
+
+const PLAIN_LABEL = "[&>[data-slot=field-label]]:font-normal";
 
 type ChoiceKey =
 	| "venue"
@@ -26,8 +34,6 @@ type ChoiceKey =
 	| "foodPurchasedBy"
 	| "alcohol"
 	| "stand";
-const selectClass =
-	"h-11 w-full rounded-md border border-input bg-background px-3 text-base shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 export function EventPlanningForm<ProductId extends string>({
 	initial,
 	searchAddresses,
@@ -85,47 +91,33 @@ export function EventPlanningForm<ProductId extends string>({
 		const copy = PLANNING_FIELDS[name];
 		return (
 			<form.Field key={name} name={name}>
-				{(field) => (
-					<Field>
-						<FieldLabel htmlFor={`${prefix}-${name}`} className="text-base font-normal leading-6">
-							{copy.label}
-						</FieldLabel>
-						{copy.hint && (
-							<FieldDescription id={`${prefix}-${name}-hint`}>{copy.hint}</FieldDescription>
-						)}
-						{name === "description" && (
-							<RichTextEditor
-								id={`${prefix}-${name}`}
-								value={field.state.value}
-								onChange={field.handleChange}
-								onBlur={field.handleBlur}
-								invalid={field.state.meta.errors.length > 0}
-							/>
-						)}
-						{name === "title" && (
-							<Input
-								id={`${prefix}-${name}`}
-								aria-describedby={copy.hint ? `${prefix}-${name}-hint` : undefined}
-								value={field.state.value}
-								maxLength={copy.max}
-								onChange={(e) => field.handleChange(e.target.value)}
-								onBlur={field.handleBlur}
-							/>
-						)}
-						{name !== "description" && name !== "title" && (
-							<Textarea
-								id={`${prefix}-${name}`}
-								aria-describedby={copy.hint ? `${prefix}-${name}-hint` : undefined}
-								value={field.state.value}
-								maxLength={copy.max}
-								rows={name === "teaser" ? 3 : 4}
-								onChange={(e) => field.handleChange(e.target.value)}
-								onBlur={field.handleBlur}
-							/>
-						)}
-						<FieldError errors={field.state.meta.errors} />
-					</Field>
-				)}
+				{(field) => {
+					const props = {
+						field,
+						id: `${prefix}-${name}`,
+						label: copy.label,
+						description: copy.hint || undefined,
+						fieldClassName: PLAIN_LABEL,
+						maxLength: copy.max,
+					};
+					if (name === "title") return <TextField {...props} />;
+					if (name !== "description") {
+						return <TextareaField {...props} rows={name === "teaser" ? 3 : 4} />;
+					}
+					return (
+						<LabeledField {...props}>
+							{(control) => (
+								<RichTextEditor
+									id={control.id}
+									value={field.state.value}
+									onChange={field.handleChange}
+									onBlur={field.handleBlur}
+									invalid={control["aria-invalid"]}
+								/>
+							)}
+						</LabeledField>
+					);
+				}}
 			</form.Field>
 		);
 	}
@@ -133,37 +125,21 @@ export function EventPlanningForm<ProductId extends string>({
 		return (
 			<form.Field name={name}>
 				{(field) => (
-					<Field>
-						<FieldLabel htmlFor={`${prefix}-${name}`} className="text-base font-semibold leading-6">
-							{label}
-						</FieldLabel>
-						{hint && <FieldDescription id={`${prefix}-${name}-hint`}>{hint}</FieldDescription>}
-						<select
-							id={`${prefix}-${name}`}
-							className={selectClass}
-							aria-describedby={hint ? `${prefix}-${name}-hint` : undefined}
-							value={field.state.value}
-							onBlur={field.handleBlur}
-							onChange={(e) => {
-								field.handleChange(e.target.value as PlanningAnswers[ChoiceKey]);
-							}}
-						>
-							{Object.entries(options).map(([value, label]) => (
-								<option key={value} value={value}>
-									{label}
-								</option>
-							))}
-						</select>
-
-						<FieldError errors={field.state.meta.errors} />
-					</Field>
+					<SelectField
+						field={field as unknown as FormField<string>}
+						id={`${prefix}-${name}`}
+						label={label}
+						description={hint}
+						options={Object.keys(options)}
+						optionLabel={(value) => options[value]}
+					/>
 				)}
 			</form.Field>
 		);
 	}
 	return (
 		<form
-			className="max-w-[65ch] space-y-12 text-left [&_[data-slot=field-description]]:max-w-[65ch] [&_[data-slot=field-description]]:whitespace-pre-line [&_[data-slot=field-description]]:text-base [&_[data-slot=field-description]]:leading-7 [&_[data-slot=field-description]]:text-wrap [&_[data-slot=field-description]]:text-foreground/80"
+			className="max-w-[65ch] space-y-12 text-left [&_[data-slot=field-label]]:-order-2 [&_[data-slot=field-label]]:text-base [&_[data-slot=field-label]]:font-semibold [&_[data-slot=field-label]]:leading-6 [&_[data-slot=field-description]]:-order-1 [&_[data-slot=field-description]]:max-w-[65ch] [&_[data-slot=field-description]]:whitespace-pre-line [&_[data-slot=field-description]]:text-base [&_[data-slot=field-description]]:leading-7 [&_[data-slot=field-description]]:text-wrap [&_[data-slot=field-description]]:text-foreground/80"
 			onSubmit={(e) => {
 				e.preventDefault();
 				e.stopPropagation();
@@ -173,38 +149,32 @@ export function EventPlanningForm<ProductId extends string>({
 			{before}
 			<form.Field name="requestedProductId">
 				{(field) => (
-					<Field>
-						<FieldLabel
-							htmlFor={`${prefix}-event-type`}
-							className="text-base font-semibold leading-6"
-						>
-							{agreed
+					<SelectField
+						field={field}
+						id={`${prefix}-event-type`}
+						label={
+							agreed
 								? `Dere har søkt om ${agreed.name.toLowerCase()}, stemmer det eller ønsker dere noe annet?`
-								: "Hvilken type arrangement ønsker dere?"}
-						</FieldLabel>
-						<select
-							id={`${prefix}-event-type`}
-							className={selectClass}
-							value={field.state.value ?? ""}
-							onBlur={field.handleBlur}
-							onChange={(e) => field.handleChange(e.target.value || undefined)}
-						>
-							<option value="">Ikke avklart</option>
-							{products
-								.filter((product) => product.active || product._id === field.state.value)
-								.map((product) => (
-									<option key={product._id} value={product._id}>
-										{product.name}
-									</option>
-								))}
-						</select>
-						<FieldDescription>
-							<a href="https://ifinavet.no/companies" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
+								: "Hvilken type arrangement ønsker dere?"
+						}
+						description={
+							<a
+								href="https://ifinavet.no/companies"
+								target="_blank"
+								rel="noopener noreferrer"
+								className="underline underline-offset-4"
+							>
 								Se arrangementstyper og priser
 							</a>
-						</FieldDescription>
-						<FieldError errors={field.state.meta.errors} />
-					</Field>
+						}
+						fieldClassName="[&>[data-slot=field-description]]:order-none"
+						clearLabel="Ikke avklart"
+						onClear={() => field.handleChange(undefined)}
+						options={products
+							.filter((product) => product.active || product._id === field.state.value)
+							.map((product) => product._id as string)}
+						optionLabel={(id) => products.find((product) => product._id === id)?.name}
+					/>
 				)}
 			</form.Field>
 			<section className="space-y-6">
@@ -216,73 +186,50 @@ export function EventPlanningForm<ProductId extends string>({
 				)}
 				<form.Field name="location">
 					{(field) => (
-						<Field>
-							<FieldLabel htmlFor={locationInputId} className="text-base font-normal leading-6">
-								Adresse
-							</FieldLabel>
-							<AddressInput
-								onInputId={setLocationInputId}
-								label="Adresse"
-								value={field.state.value}
-								invalid={field.state.meta.errors.length > 0}
-								onChange={field.handleChange}
-								onBlur={field.handleBlur}
-								searchAddresses={searchAddresses}
-								pinnedSuggestions={["IFI"]}
-							/>
-							<FieldError errors={field.state.meta.errors} />
-						</Field>
+						<LabeledField
+							field={field}
+							id={locationInputId}
+							label="Adresse"
+							fieldClassName={PLAIN_LABEL}
+						>
+							{(control) => (
+								<AddressInput
+									onInputId={setLocationInputId}
+									label="Adresse"
+									value={field.state.value}
+									invalid={control["aria-invalid"]}
+									onChange={field.handleChange}
+									onBlur={field.handleBlur}
+									searchAddresses={searchAddresses}
+									pinnedSuggestions={["IFI"]}
+								/>
+							)}
+						</LabeledField>
 					)}
 				</form.Field>
 			</section>
 			<form.Field name="capacity">
 				{(field) => (
-					<Field>
-						<FieldLabel
-							htmlFor={`${prefix}-capacity`}
-							className="text-base font-semibold leading-6"
-						>
-							{PLANNING_QUESTIONS.capacity.label}
-						</FieldLabel>
-						<FieldDescription id={`${prefix}-capacity-hint`}>
-							{PLANNING_QUESTIONS.capacity.hint}
-						</FieldDescription>
-						<Input
-							aria-describedby={`${prefix}-capacity-hint`}
-							id={`${prefix}-capacity`}
-							type="number"
-							min={1}
-							max={capacityLimit}
-							step={1}
-							value={Number.isNaN(field.state.value) ? "" : field.state.value}
-							onChange={(e) => field.handleChange(e.target.valueAsNumber)}
-							onBlur={field.handleBlur}
-						/>
-
-						<FieldError errors={field.state.meta.errors} />
-					</Field>
+					<NumberField
+						field={field}
+						id={`${prefix}-capacity`}
+						label={PLANNING_QUESTIONS.capacity.label}
+						description={PLANNING_QUESTIONS.capacity.hint}
+						min={1}
+						max={capacityLimit}
+						step={1}
+					/>
 				)}
 			</form.Field>
 			<form.Field name="startTime">
 				{(field) => (
-					<Field>
-						<FieldLabel htmlFor={`${prefix}-time`} className="text-base font-semibold leading-6">
-							{PLANNING_QUESTIONS.startTime.label}
-						</FieldLabel>
-						<FieldDescription id={`${prefix}-startTime-hint`}>
-							{PLANNING_QUESTIONS.startTime.hint}
-						</FieldDescription>
-						<Input
-							aria-describedby={`${prefix}-startTime-hint`}
-							id={`${prefix}-time`}
-							type="time"
-							value={field.state.value}
-							onChange={(e) => field.handleChange(e.target.value)}
-							onBlur={field.handleBlur}
-						/>
-
-						<FieldError errors={field.state.meta.errors} />
-					</Field>
+					<TextField
+						field={field}
+						id={`${prefix}-time`}
+						label={PLANNING_QUESTIONS.startTime.label}
+						description={PLANNING_QUESTIONS.startTime.hint}
+						type="time"
+					/>
 				)}
 			</form.Field>
 			<form.Subscribe selector={(state) => state.values}>
@@ -328,19 +275,12 @@ export function EventPlanningForm<ProductId extends string>({
 			</form.Subscribe>
 			<form.Field name="language">
 				{(field) => (
-					<Field>
-						<FieldLabel
-							htmlFor={`${prefix}-language`}
-							className="text-base font-semibold leading-6"
-						>
-							Hvilket språk skal arrangementet holdes på?
-						</FieldLabel>
-						<Input
+					<>
+						<TextField
+							field={field}
 							id={`${prefix}-language`}
+							label="Hvilket språk skal arrangementet holdes på?"
 							list={`${prefix}-languages`}
-							value={field.state.value}
-							onChange={(e) => field.handleChange(e.target.value)}
-							onBlur={field.handleBlur}
 							placeholder="Norsk, engelsk eller et annet språk"
 							maxLength={100}
 						/>
@@ -348,8 +288,7 @@ export function EventPlanningForm<ProductId extends string>({
 							<option value="Norsk" />
 							<option value="Engelsk" />
 						</datalist>
-						<FieldError errors={field.state.meta.errors} />
-					</Field>
+					</>
 				)}
 			</form.Field>
 			{text("notes")}
@@ -373,7 +312,7 @@ export function EventPlanningForm<ProductId extends string>({
 								type="submit"
 								size="lg"
 								disabled={pending}
-								className="min-h-12 w-full sm:w-auto"
+								className="h-12 w-full sm:w-auto"
 							>
 								{pending ? "Lagrer …" : submitLabel}
 							</Button>

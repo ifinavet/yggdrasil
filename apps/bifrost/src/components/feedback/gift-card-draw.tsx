@@ -22,6 +22,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@workspace/ui/components/table";
+import { copyText } from "@workspace/ui/lib/copy-text";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { CopyIcon, GiftIcon } from "lucide-react";
@@ -78,13 +79,12 @@ function SemesterDraw({
 		return true;
 	}
 
-	async function copyUsernames() {
-		try {
-			await navigator.clipboard.writeText(candidates.map(({ username }) => username).join("\n"));
-			toast.success("Brukernavnene er kopiert");
-		} catch {
-			toast.error("Kunne ikke kopiere brukernavnene. Prøv igjen.");
-		}
+	function copyUsernames() {
+		copyText(
+			candidates.map(({ username }) => username).join("\n"),
+			"Brukernavnene er kopiert",
+			"Kunne ikke kopiere brukernavnene. Prøv igjen.",
+		);
 	}
 
 	return (
@@ -100,7 +100,7 @@ function SemesterDraw({
 							{counted(answeredEvents, "arrangement", "arrangementer")}
 						</p>
 						<div className="flex gap-2">
-							<Button variant="outline" onClick={() => void copyUsernames()}>
+							<Button variant="outline" onClick={() => copyUsernames()}>
 								<CopyIcon />
 								Kopier brukernavn
 							</Button>

@@ -41,10 +41,7 @@ export default function LargeUserCard({
 						<p className="text-lg font-semibold">{title}</p>
 						<p>{fullName}</p>
 					</div>
-					<Button
-						asChild
-						className="w-1/2 text-primary-foreground dark:bg-primary-light dark:text-(--primary)"
-					>
+					<Button asChild variant="contrast" className="w-1/2">
 						<a href={`mailto:${email}`}>Ta kontakt</a>
 					</Button>
 				</div>

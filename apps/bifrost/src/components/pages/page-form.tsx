@@ -81,7 +81,6 @@ export default function PageForm({
 			</FieldSet>
 
 			<FormSubmitActions
-				className="flex-wrap"
 				isSubmitting={form.state.isSubmitting}
 				onSubmitAction={(submitAction) => void form.handleSubmit({ submitAction })}
 				primary={{ label: "Lagre og publiser", icon: <Send /> }}

@@ -7,11 +7,13 @@ import {
 	companyInterestSchema,
 	MAX_COMPANY_NAME_LENGTH,
 } from "@workspace/shared/semester/interest";
+import { Button } from "@workspace/ui/components/button";
+import { Input } from "@workspace/ui/components/input";
 import { Note } from "@workspace/ui/components/note";
 import { useMutation } from "convex/react";
 import { useId, useRef, useState } from "react";
-import { BusyLabel, primaryButtonClass } from "@/components/form-buttons";
-import { ErrorLine, inputClass } from "@/components/form-controls";
+import { BusyLabel } from "@/components/form-buttons";
+import { ErrorLine } from "@/components/form-controls";
 import { fieldErrorText } from "@/components/input-cards/question-block";
 import { COMPANY_APPLICATION_COPY } from "@/lib/company-application-questions";
 import { companyErrorMessage } from "@/lib/company-error-message";
@@ -84,9 +86,9 @@ export function InterestForm() {
 							<label htmlFor={`${id}-company`} className="mb-1.5 block text-[14px] font-semibold">
 								{COPY.companyName}
 							</label>
-							<input
+							<Input
 								id={`${id}-company`}
-								className={inputClass(Boolean(error))}
+								inputSize="lg"
 								autoComplete="organization"
 								maxLength={MAX_COMPANY_NAME_LENGTH}
 								value={field.state.value}
@@ -109,12 +111,12 @@ export function InterestForm() {
 							<label htmlFor={`${id}-email`} className="mb-1.5 block text-[14px] font-semibold">
 								{COPY.email}
 							</label>
-							<input
+							<Input
 								id={`${id}-email`}
 								type="email"
 								inputMode="email"
 								autoComplete="email"
-								className={inputClass(Boolean(error))}
+								inputSize="lg"
 								value={field.state.value}
 								onChange={(event) => field.handleChange(event.target.value)}
 								onBlur={field.handleBlur}
@@ -133,9 +135,9 @@ export function InterestForm() {
 				</Note>
 			)}
 
-			<button type="submit" disabled={isSubmitting} className={primaryButtonClass}>
+			<Button type="submit" disabled={isSubmitting} size="xl" className="w-full">
 				<BusyLabel busy={isSubmitting} idle={COPY.send} busyText={COPY.busy} />
-			</button>
+			</Button>
 		</form>
 	);
 }

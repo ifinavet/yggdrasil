@@ -5,13 +5,7 @@ import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { Label } from "@workspace/ui/components/label";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
+import { OptionSelect } from "@workspace/ui/components/option-select";
 import { Switch } from "@workspace/ui/components/switch";
 import { TableCell, TableHead } from "@workspace/ui/components/table";
 import { useState } from "react";
@@ -77,19 +71,16 @@ export function BulkTaggingToolbar<T extends string>({
 				/>
 				<Label htmlFor="only-unconfirmed">{unconfirmedLabel}</Label>
 			</div>
-			<div className="ml-auto flex items-center gap-2">
-				<Select value={value ?? ""} onValueChange={(next) => onValueChange(next as T)}>
-					<SelectTrigger className={selectClassName} aria-label={selectLabel}>
-						<SelectValue placeholder={placeholder} />
-					</SelectTrigger>
-					<SelectContent>
-						{options.map((option) => (
-							<SelectItem key={option.value} value={option.value}>
-								{option.label}
-							</SelectItem>
-						))}
-					</SelectContent>
-				</Select>
+			<div className="ml-auto flex flex-wrap items-center gap-2">
+				<OptionSelect
+					value={value}
+					onChange={onValueChange}
+					options={options.map((option) => option.value)}
+					optionLabel={(value) => options.find((option) => option.value === value)?.label}
+					placeholder={placeholder}
+					aria-label={selectLabel}
+					className={selectClassName}
+				/>
 				<Button disabled={!value || selectedCount === 0} onClick={onAssign}>
 					{assignLabel} ({selectedCount})
 				</Button>

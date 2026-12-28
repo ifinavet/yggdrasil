@@ -1,5 +1,6 @@
+import { Button } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
-import { BusyLabel, primaryButtonClass } from "./form-buttons";
+import { BusyLabel } from "@/components/form-buttons";
 import { ERROR_TEXT } from "./form-controls";
 
 export function SubmitDock({
@@ -39,13 +40,9 @@ export function SubmitDock({
 						{status}
 					</span>
 				)}
-				<button
-					type="submit"
-					disabled={isSubmitting || disabled}
-					className={cn(primaryButtonClass, "flex-1")}
-				>
+				<Button type="submit" disabled={isSubmitting || disabled} size="xl" className="flex-1">
 					<BusyLabel busy={isSubmitting} idle={label} busyText={busyLabel} />
-				</button>
+				</Button>
 			</div>
 		</div>
 	);

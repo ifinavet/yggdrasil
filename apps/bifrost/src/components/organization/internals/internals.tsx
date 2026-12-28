@@ -49,16 +49,16 @@ export default function Internals({
 							setOpenId(undefined);
 						}}
 						placeholder="Søk etter navn eller gruppe"
-						className="max-sm:h-11 max-sm:flex-1 sm:w-96 max-sm:[&_input]:text-base max-sm:[&_kbd]:hidden"
+						className="max-sm:flex-1 sm:w-96 max-sm:[&_kbd]:hidden"
 					/>
 					<ActionButton
 						hint={copyLabel}
 						aria-label={copyLabel}
 						variant="ghost"
 						size="icon"
-						className="text-muted-foreground max-sm:size-11"
+						className="text-muted-foreground"
 						disabled={found.length === 0}
-						onClick={() => copyText("Tabellen", membersTable(found))}
+						onClick={() => copyText(membersTable(found), "Tabellen er kopiert")}
 					>
 						<Copy aria-hidden />
 					</ActionButton>

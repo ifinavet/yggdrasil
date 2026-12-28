@@ -5,6 +5,7 @@ import {
 	type ChecklistStep,
 	EVENT_CHECKLIST,
 } from "@workspace/shared/events/checklist";
+import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { cn } from "@workspace/ui/lib/utils";
 import { ChevronDown, ChevronUp } from "lucide-react";
@@ -59,16 +60,18 @@ export function EventChecklist({
 						</span>
 					</div>
 				</EventGuideHint>
-				<button
+				<Button
 					type="button"
+					variant="link"
+					size="inline"
 					aria-expanded={expanded}
 					aria-controls={panelId}
 					onClick={() => setExpanded(!expanded)}
-					className="inline-flex items-center gap-1 rounded-sm text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+					className="gap-1 text-xs text-muted-foreground hover:text-foreground"
 				>
 					{expanded ? "Skjul" : "Vis"}
 					{expanded ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
-				</button>
+				</Button>
 			</div>
 
 			<div id={panelId} hidden={!expanded}>

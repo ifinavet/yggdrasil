@@ -11,13 +11,7 @@ import {
 	semesterName,
 } from "@workspace/shared/insight";
 import { hourStart, isSemesterRunning, latestSemester } from "@workspace/shared/time";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
+import { OptionSelect } from "@workspace/ui/components/option-select";
 import { cn } from "@workspace/ui/lib/utils";
 import { useQuery } from "convex/react";
 import Link from "next/link";
@@ -103,23 +97,19 @@ export function InsightPage() {
 						<EngagementBreadcrumb />
 					</div>
 					<div className="ml-auto max-md:w-full">
-						<Select
+						<OptionSelect
 							value={scope === ALL ? ALL : semesterCode(scope)}
-							onValueChange={(value) => params.update({ semester: value === ALL ? null : value })}
-						>
-							<SelectTrigger size="sm" aria-label="Semester" className="max-md:w-full">
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{[...semesters].reverse().map((semester) => (
-									<SelectItem key={semesterCode(semester)} value={semesterCode(semester)}>
-										{semesterName(semester)}
-										{running && sameSemester(semester, open) ? " (pågår)" : ""}
-									</SelectItem>
-								))}
-								<SelectItem value={ALL}>Alle semestre</SelectItem>
-							</SelectContent>
-						</Select>
+							onChange={(value) => params.update({ semester: value === ALL ? null : value })}
+							options={[...[...semesters].reverse().map((semester) => semesterCode(semester)), ALL]}
+							optionLabel={(code) => {
+								const semester = semesters.find((candidate) => semesterCode(candidate) === code);
+								if (!semester) return "Alle semestre";
+								return `${semesterName(semester)}${running && sameSemester(semester, open) ? " (pågår)" : ""}`;
+							}}
+							size="sm"
+							aria-label="Semester"
+							className="w-fit max-md:w-full"
+						/>
 					</div>
 				</div>
 				<nav

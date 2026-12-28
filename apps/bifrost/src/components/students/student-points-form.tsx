@@ -23,6 +23,16 @@ const pointsSchema = z.object({
 		),
 });
 
+const SEVERITIES = [
+	{
+		value: "1",
+		title: "1 prikk",
+		description: "Mindre forseelser, gis automatisk ved sen avmelding.",
+	},
+	{ value: "2", title: "2 prikker", description: "Større brudd på retningslinjer" },
+	{ value: "3", title: "3 prikker", description: "Alvorlige brudd, vil medføre påmeldingsnekt." },
+];
+
 export default function StudentPointsForm({
 	student_id,
 }: Readonly<{
@@ -92,60 +102,25 @@ export default function StudentPointsForm({
 								defaultValue="1"
 								className="grid grid-cols-1 gap-4 md:grid-cols-3"
 							>
-								<div className="flex h-full items-center space-x-2">
+								{SEVERITIES.map(({ value, title, description }) => (
 									<Label
+										key={value}
+										htmlFor={value}
 										className="flex h-full cursor-pointer items-start gap-3 rounded-lg border p-3 has-data-[state=checked]:border-ring has-data-[state=checked]:bg-primary/5"
-										htmlFor="1"
 									>
 										<RadioGroupItem
-											value="1"
-											id="1"
+											value={value}
+											id={value}
 											className="data-[state=checked]:border-primary"
 										/>
 										<div className="grid gap-1 font-normal">
-											<div className="font-medium">1 prikk</div>
+											<div className="font-medium">{title}</div>
 											<div className="pr-2 text-xs leading-snug text-balance text-muted-foreground">
-												Mindre forseelser, gis automatisk ved sen avmelding.
+												{description}
 											</div>
 										</div>
 									</Label>
-								</div>
-								<div className="flex h-full items-center space-x-2">
-									<Label
-										className="flex h-full cursor-pointer items-start gap-3 rounded-lg border p-3 has-data-[state=checked]:border-ring has-data-[state=checked]:bg-primary/5"
-										htmlFor="2"
-									>
-										<RadioGroupItem
-											value="2"
-											id="2"
-											className="data-[state=checked]:border-primary"
-										/>
-										<div className="grid gap-1 font-normal">
-											<div className="font-medium">2 prikker</div>
-											<div className="pr-2 text-xs leading-snug text-balance text-muted-foreground">
-												Større brudd på retningslinjer
-											</div>
-										</div>
-									</Label>
-								</div>
-								<div className="flex h-full items-center space-x-2">
-									<Label
-										className="flex h-full cursor-pointer items-start gap-3 rounded-lg border p-3 has-data-[state=checked]:border-ring has-data-[state=checked]:bg-primary/5"
-										htmlFor="3"
-									>
-										<RadioGroupItem
-											value="3"
-											id="3"
-											className="data-[state=checked]:border-primary"
-										/>
-										<div className="grid gap-1 font-normal">
-											<div className="font-medium">3 prikker</div>
-											<div className="pr-2 text-xs leading-snug text-balance text-muted-foreground">
-												Alvorlige brudd, vil medføre påmeldingsnekt.
-											</div>
-										</div>
-									</Label>
-								</div>
+								))}
 							</RadioGroup>
 							<FormFieldError field={field} />
 						</Field>

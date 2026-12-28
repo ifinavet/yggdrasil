@@ -186,7 +186,7 @@ function ManagementRows({
 											label="Tilgangsrolle"
 											initialValue={member.role ?? ""}
 											options={ACCESS_RIGHTS}
-											optionClassName="capitalize max-sm:min-h-11"
+											optionClassName="capitalize"
 											onSave={(role) =>
 												updateRole({
 													userId: member.userId,

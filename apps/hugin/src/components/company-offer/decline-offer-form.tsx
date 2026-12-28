@@ -3,11 +3,13 @@
 import { useForm, useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import { DECLINE_REASON_LABELS, DECLINE_REASONS } from "@workspace/shared/semester/labels";
+import { Button } from "@workspace/ui/components/button";
+import { largeControl } from "@workspace/ui/components/input";
 import { Note } from "@workspace/ui/components/note";
+import { OptionSelect } from "@workspace/ui/components/option-select";
 import { useMutation } from "convex/react";
 import { useState } from "react";
-import { BusyLabel, declineButtonClass, secondaryButtonClass } from "@/components/form-buttons";
-import { inputClass } from "@/components/form-controls";
+import { BusyLabel } from "@/components/form-buttons";
 import { companyErrorMessage } from "@/lib/company-error-message";
 import { COMPANY_OFFER_COPY } from "@/lib/company-offer-copy";
 import { dayInSentence, offerSemesterName } from "@/lib/company-offer-format";
@@ -82,19 +84,16 @@ export function DeclineOfferForm({
 								{COMPANY_OFFER_COPY.optional}
 							</span>
 						</label>
-						<select
+						<OptionSelect
 							id="decline-reason"
-							value={field.state.value}
-							onChange={(event) => field.handleChange(event.target.value)}
-							className={inputClass()}
-						>
-							<option value="">{COPY.reasonPlaceholder}</option>
-							{DECLINE_REASONS.map((reason) => (
-								<option key={reason} value={reason}>
-									{DECLINE_REASON_LABELS[reason]}
-								</option>
-							))}
-						</select>
+							value={field.state.value as (typeof DECLINE_REASONS)[number] | ""}
+							clearLabel={COPY.reasonPlaceholder}
+							onClear={() => field.handleChange("")}
+							onChange={field.handleChange}
+							options={DECLINE_REASONS}
+							optionLabel={(reason) => DECLINE_REASON_LABELS[reason]}
+							className={largeControl}
+						/>
 					</div>
 				)}
 			</form.Field>
@@ -110,17 +109,25 @@ export function DeclineOfferForm({
 			)}
 
 			<div className="mt-5 grid gap-2.5">
-				<button type="submit" disabled={isSubmitting} className={declineButtonClass}>
+				<Button
+					type="submit"
+					disabled={isSubmitting}
+					variant="outline"
+					size="xl"
+					className="w-full border-destructive/45 bg-card text-destructive"
+				>
 					<BusyLabel busy={isSubmitting} idle={COPY.send} busyText={COMPANY_OFFER_COPY.busy} />
-				</button>
-				<button
+				</Button>
+				<Button
 					type="button"
 					disabled={isSubmitting}
 					onClick={onBack}
-					className={secondaryButtonClass}
+					variant="outline"
+					size="xl"
+					className="w-full bg-card text-primary"
 				>
 					{COMPANY_OFFER_COPY.back}
-				</button>
+				</Button>
 			</div>
 		</form>
 	);

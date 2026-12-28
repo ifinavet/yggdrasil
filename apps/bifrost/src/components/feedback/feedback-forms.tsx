@@ -7,13 +7,7 @@ import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
+import { OptionSelect } from "@workspace/ui/components/option-select";
 import { Tabs, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
 import { cn } from "@workspace/ui/lib/utils";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
@@ -332,20 +326,19 @@ function FormPanelHeader({
 				{nameInput}
 				{!form.isDefault && <SetDefaultButton form={form} />}
 			</div>
-			<Select value={versionId} onValueChange={onVersionChange}>
-				<SelectTrigger aria-label="Versjon" className="shrink-0 bg-card @max-4xl:ml-auto">
-					<SelectValue />
-				</SelectTrigger>
-				<SelectContent align="end">
-					<SelectItem value={draftVersion}>Utkast</SelectItem>
-					{versions.map((version) => (
-						<SelectItem key={version._id} value={version._id}>
-							Versjon {version.number},{" "}
-							{formatOsloDate(version.publishedAt, DATE_PATTERNS.shortDateWithYear)}
-						</SelectItem>
-					))}
-				</SelectContent>
-			</Select>
+			<OptionSelect
+				value={versionId}
+				onChange={onVersionChange}
+				options={[draftVersion, ...versions.map((version) => version._id)]}
+				optionLabel={(id) => {
+					const version = versions.find((candidate) => candidate._id === id);
+					if (!version) return "Utkast";
+					return `Versjon ${version.number}, ${formatOsloDate(version.publishedAt, DATE_PATTERNS.shortDateWithYear)}`;
+				}}
+				aria-label="Versjon"
+				align="end"
+				className="w-fit shrink-0 bg-card @max-4xl:ml-auto"
+			/>
 		</header>
 	);
 }

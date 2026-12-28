@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionHint } from "@workspace/ui/components/action-button";
 import {
 	Select,
 	SelectContent,
@@ -24,6 +25,8 @@ export type OptionSelectProps<Option extends SelectOption> = Readonly<{
 	clearLabel?: string;
 	onClear?: () => void;
 	emptyText?: string;
+	hint?: string;
+	align?: ComponentProps<typeof SelectContent>["align"];
 }> &
 	Omit<ComponentProps<typeof SelectTrigger>, "value" | "onChange" | "children">;
 
@@ -37,10 +40,17 @@ export function OptionSelect<Option extends SelectOption>({
 	clearLabel,
 	onClear,
 	emptyText,
+	hint,
+	align,
 	className,
 	...trigger
 }: OptionSelectProps<Option>) {
 	const selected = value === undefined ? "" : String(value);
+	const control = (
+		<SelectTrigger {...trigger} className={cn("w-full", optionClassName, className)}>
+			<SelectValue placeholder={placeholder} />
+		</SelectTrigger>
+	);
 	return (
 		<Select
 			value={clearLabel && !selected ? CLEARED : selected}
@@ -50,10 +60,8 @@ export function OptionSelect<Option extends SelectOption>({
 				if (option !== undefined) onChange(option);
 			}}
 		>
-			<SelectTrigger {...trigger} className={cn("w-full", optionClassName, className)}>
-				<SelectValue placeholder={placeholder} />
-			</SelectTrigger>
-			<SelectContent>
+			{hint ? <ActionHint hint={hint}>{control}</ActionHint> : control}
+			<SelectContent align={align}>
 				{clearLabel && <SelectItem value={CLEARED}>{clearLabel}</SelectItem>}
 				{options.map((option) => (
 					<SelectItem key={String(option)} value={String(option)} className={optionClassName}>

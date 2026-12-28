@@ -1,13 +1,7 @@
 "use client";
 
 import { Field, FieldLabel } from "@workspace/ui/components/field";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
+import { OptionSelect } from "@workspace/ui/components/option-select";
 
 const NO_REASON = "none";
 
@@ -27,22 +21,14 @@ export function ReasonSelect<Reason extends string>({
 	return (
 		<Field>
 			<FieldLabel htmlFor={id}>{label}</FieldLabel>
-			<Select
-				value={value ?? ""}
-				onValueChange={(next) => onChange(next === NO_REASON ? undefined : (next as Reason))}
-			>
-				<SelectTrigger id={id} className="w-full">
-					<SelectValue placeholder="Velg årsak" />
-				</SelectTrigger>
-				<SelectContent>
-					<SelectItem value={NO_REASON}>Ingen årsak</SelectItem>
-					{(Object.keys(labels) as Reason[]).map((reason) => (
-						<SelectItem key={reason} value={reason}>
-							{labels[reason]}
-						</SelectItem>
-					))}
-				</SelectContent>
-			</Select>
+			<OptionSelect
+				id={id}
+				value={value}
+				placeholder="Velg årsak"
+				onChange={(next) => onChange(next === NO_REASON ? undefined : next)}
+				options={[NO_REASON, ...(Object.keys(labels) as Reason[])]}
+				optionLabel={(reason) => (reason === NO_REASON ? "Ingen årsak" : labels[reason])}
+			/>
 		</Field>
 	);
 }
