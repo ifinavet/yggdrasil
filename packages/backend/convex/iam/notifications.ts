@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { dueBoardReminder } from "../admissions/rules";
+import { isObsoleteNotice } from "../boardMeetings/notices";
 import { stalePlanningNotice } from "../events/planning/lifecycle";
 import {
 	type ActionCtx,
@@ -73,6 +74,11 @@ async function obsolete(ctx: MutationCtx, item: Doc<"slackSystemDeliveries">) {
 		const [, rawId, ...key] = item.clientMsgId.split(":");
 		const id = ctx.db.normalizeId("events", rawId ?? "");
 		return !id || (await stalePlanningNotice(ctx, id, `planning:${key.join(":")}`));
+	}
+	const boardMeeting = /^board-meeting:([^:]+):(\d+)$/.exec(item.clientMsgId);
+	if (boardMeeting) {
+		const meetingId = ctx.db.normalizeId("boardMeetings", boardMeeting[1] ?? "");
+		return isObsoleteNotice(ctx, meetingId, Number(boardMeeting[2]));
 	}
 	const opening = /^registration-open-([^-]+)-(\d+)$/.exec(item.clientMsgId);
 	if (opening) {

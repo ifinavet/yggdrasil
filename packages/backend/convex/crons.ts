@@ -137,4 +137,12 @@ crons.interval(
 	internal.admissions.internal.notifyDeadline,
 	{},
 );
+
+crons.interval(
+	"Send board meeting notices",
+	{ minutes: 15 },
+	internal.boardMeetings.notices.startDue,
+	{},
+);
+
 export default crons;

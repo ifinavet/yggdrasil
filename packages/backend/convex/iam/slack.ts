@@ -5,6 +5,8 @@ import { directoryUrl, type SlackConfig } from "./config";
 const TIMEOUT_MS = 15_000;
 const MAX_PAGES = 20;
 
+export type SlackChannel = Readonly<{ id: string; name: string }>;
+
 export type SlackMember = Readonly<{
 	id: string;
 	email: string;
@@ -145,6 +147,14 @@ export function slackClient(config: SlackConfig) {
 			if (!body.ok || !body.channel)
 				throw new SlackError(`Slack avviste kanaloppslaget: ${body.error}.`);
 			return body.channel;
+		},
+		async listJoinedChannels(): Promise<SlackChannel[]> {
+			const channels = await paginate<SlackChannel>(
+				"users.conversations",
+				{ types: "public_channel,private_channel", exclude_archived: "true" },
+				"channels",
+			);
+			return channels.map(({ id, name }) => ({ id, name }));
 		},
 		async archiveChannel(channel: string) {
 			const body = await call("conversations.archive", { channel });

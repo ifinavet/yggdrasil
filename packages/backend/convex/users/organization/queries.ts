@@ -53,32 +53,35 @@ export const getBoardMemberByPosition = query({
 	},
 });
 
+export async function loadBoard(ctx: QueryCtx) {
+	const members = (await ctx.db.query("internals").collect()).filter(isOnBoard);
+	const board = await Promise.all(
+		members.map(async (member) => {
+			const [user, position] = await Promise.all([
+				ctx.db.get(member.userId),
+				heldPosition(ctx, member),
+			]);
+			return { member, user, position };
+		}),
+	);
+	return board.sort((a, b) => (a.position.rank ?? UNRANKED) - (b.position.rank ?? UNRANKED));
+}
+
 export const getTheBoard = query({
-	handler: async (ctx) => {
-		const members = (await ctx.db.query("internals").collect()).filter(isOnBoard);
-
-		const boardMembers = await Promise.all(
-			members.map(async (member) => {
-				const [user, position] = await Promise.all([
-					ctx.db.get(member.userId),
-					heldPosition(ctx, member),
-				]);
-				return {
-					_id: member._id,
-					userId: member.userId,
-					position: position.name,
-					group: await groupName(ctx, member),
-					positionEmail: position.email,
-					rank: position.rank,
-					fullName: (user && `${user.firstName} ${user.lastName}`) ?? "Styremedlem",
-					email: user?.email ?? BOARD_CONTACT_EMAIL,
-					image: user?.image,
-				};
-			}),
-		);
-
-		return boardMembers.sort((a, b) => (a.rank ?? UNRANKED) - (b.rank ?? UNRANKED));
-	},
+	handler: async (ctx) =>
+		Promise.all(
+			(await loadBoard(ctx)).map(async ({ member, user, position }) => ({
+				_id: member._id,
+				userId: member.userId,
+				position: position.name,
+				group: await groupName(ctx, member),
+				positionEmail: position.email,
+				rank: position.rank,
+				fullName: (user && `${user.firstName} ${user.lastName}`) ?? "Styremedlem",
+				email: user?.email ?? BOARD_CONTACT_EMAIL,
+				image: user?.image,
+			})),
+		),
 });
 
 export const getById = query({

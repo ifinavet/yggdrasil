@@ -6,6 +6,7 @@
 	"dependencies": {
 		"@date-fns/tz": "^1.5.0",
 		"convex": "catalog:",
+		"date-easter": "1.1.0",
 		"date-fns": "catalog:",
 		"marked": "catalog:",
 		"papaparse": "5.7.2",
@@ -18,6 +19,7 @@
 	},
 	"exports": {
 		"./admissions": "./admissions/index.ts",
+		"./board-meetings": "./board-meetings/index.ts",
 		"./companies/billing-address": "./companies/billing-address.ts",
 		"./companies/contact": "./companies/contact.ts",
 		"./constants": "./constants/index.ts",

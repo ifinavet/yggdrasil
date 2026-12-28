@@ -1,0 +1,62 @@
+"use client";
+
+import { api } from "@workspace/backend/convex/api";
+import { Button } from "@workspace/ui/components/button";
+import { Skeleton } from "@workspace/ui/components/skeleton";
+import { useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
+import { Settings } from "lucide-react";
+import Link from "next/link";
+import { MeetingList, NextMeeting } from "./meeting-list";
+import { NewMeetingButton } from "./new-meeting-button";
+
+type Meetings = FunctionReturnType<typeof api.boardMeetings.meetings.list>;
+export type Meeting = Meetings["upcoming"][number];
+
+function MeetingLists({ configured, upcoming, past }: Readonly<Meetings>) {
+	const next = upcoming.find(({ status }) => status !== "cancelled" && status !== "collides");
+
+	if (!configured) {
+		return (
+			<div className="grid justify-items-start gap-4 rounded-lg border bg-card p-4 text-sm">
+				<p>Velg når styret møtes, så lager Bifrost møtene, dokumentene og innkallingene.</p>
+				<Button asChild>
+					<Link href="/meetings/settings">Sett opp styremøter</Link>
+				</Button>
+			</div>
+		);
+	}
+	return (
+		<>
+			{next && <NextMeeting meeting={next} />}
+			<MeetingList
+				title="Kommende møter"
+				meetings={upcoming.filter((meeting) => meeting !== next)}
+			/>
+			{past.length > 0 && <MeetingList title="Tidligere møter" meetings={past} />}
+		</>
+	);
+}
+
+export function MeetingOverview() {
+	const meetings = useQuery(api.boardMeetings.meetings.list, {});
+
+	return (
+		<div className="grid gap-6">
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<h2 className="text-2xl font-semibold tracking-tight">Møter</h2>
+				{meetings?.configured && (
+					<div className="flex gap-2">
+						<Button variant="outline" asChild>
+							<Link href="/meetings/settings">
+								<Settings aria-hidden /> Innstillinger
+							</Link>
+						</Button>
+						<NewMeetingButton />
+					</div>
+				)}
+			</div>
+			{meetings ? <MeetingLists {...meetings} /> : <Skeleton className="h-96 w-full" />}
+		</div>
+	);
+}

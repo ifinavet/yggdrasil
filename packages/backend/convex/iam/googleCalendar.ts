@@ -126,7 +126,7 @@ export function overlapsBusy(interval: BusyInterval, start: number, end: number)
 	return interval.start < end && start < interval.end;
 }
 
-function statusCode(error: unknown): number | undefined {
+export function statusCode(error: unknown): number | undefined {
 	if (!error || typeof error !== "object") return;
 	const candidate = error as { code?: unknown; response?: { status?: unknown } };
 	if (typeof candidate.response?.status === "number") return candidate.response.status;
