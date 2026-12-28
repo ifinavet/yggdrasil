@@ -14,6 +14,7 @@ import { midgardUrl } from "@workspace/shared/constants/hugin-url";
 import {
 	calendarDaysBetween,
 	DATE_PATTERNS,
+	formatDay,
 	formatOsloDate,
 	localDateAndMinute,
 } from "@workspace/shared/time";
@@ -356,9 +357,8 @@ export function ApplicationForm({
 function interviewDays(startAt: number, endAt: number, timeZone: string) {
 	const first = localDateAndMinute(startAt, timeZone).day;
 	const last = localDateAndMinute(endAt, timeZone).day;
-	return calendarDaysBetween(first, last, timeZone).map((day) => ({ day, label: formatDay(day) }));
-}
-
-function formatDay(day: string) {
-	return formatOsloDate(Date.parse(`${day}T12:00:00Z`), DATE_PATTERNS.shortDate);
+	return calendarDaysBetween(first, last, timeZone).map((day) => ({
+		day,
+		label: formatDay(day, "dayMonthShort"),
+	}));
 }

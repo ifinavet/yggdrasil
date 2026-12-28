@@ -3,6 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { formatNokFromOre } from "@workspace/shared/products";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Callout } from "@workspace/ui/components/products/callout";
@@ -14,7 +15,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { CancelInvoiceButton } from "./cancel-invoice-button";
 import { ConfirmSponsorStart } from "./confirm-sponsor-start";
-import { formatInvoiceDate, KIND_LABELS } from "./invoice-labels";
+import { KIND_LABELS } from "./invoice-labels";
 import { InvoicingBreadcrumb } from "./invoicing-breadcrumb";
 import { MarkSentButton, MarkUnsentButton } from "./mark-sent-button";
 
@@ -141,7 +142,8 @@ function InvoiceGuidance({
 	if (invoice.status === "sent") {
 		return (
 			<Callout tone="neutral">
-				Merket som sendt {invoice.sentAt && formatInvoiceDate(invoice.sentAt)}. Opplysningene
+				Merket som sendt{" "}
+				{invoice.sentAt && formatOsloDate(invoice.sentAt, DATE_PATTERNS.numericDate)}. Opplysningene
 				nedenfor viser grunnlaget som ble brukt da fakturaen ble merket som sendt.
 			</Callout>
 		);
@@ -178,8 +180,8 @@ function InvoiceGuidance({
 	if (!delivered) {
 		return (
 			<Callout tone="neutral">
-				Leveransen er planlagt {formatInvoiceDate(invoice.serviceAt)}. Den kan merkes som sendt
-				etter at den er gjennomført.
+				Leveransen er planlagt {formatOsloDate(invoice.serviceAt, DATE_PATTERNS.numericDate)}. Den
+				kan merkes som sendt etter at den er gjennomført.
 			</Callout>
 		);
 	}
@@ -218,7 +220,7 @@ export function InvoiceDetail({ id }: Readonly<{ id: Id<"invoices"> }>) {
 					</div>
 					<p className="mt-1 text-sm text-muted-foreground">
 						{invoice.invoiceText ?? KIND_LABELS[invoice.kind]}, {delivered ? "levert" : "planlagt"}{" "}
-						{formatInvoiceDate(invoice.serviceAt)}
+						{formatOsloDate(invoice.serviceAt, DATE_PATTERNS.numericDate)}
 					</p>
 				</div>
 				{invoice.status !== "sent" && ready && delivered && (

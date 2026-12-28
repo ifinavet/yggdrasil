@@ -3,7 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
 import { closedDateLabel } from "@workspace/shared/semester/labels";
-import { formatSemesterDay } from "@workspace/shared/time";
+import { formatDay, toIsoDay } from "@workspace/shared/time";
 import { capitalize, convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Calendar } from "@workspace/ui/components/calendar";
@@ -11,17 +11,12 @@ import { Input } from "@workspace/ui/components/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
 import { cn } from "@workspace/ui/lib/utils";
 import { useMutation } from "convex/react";
-import { format } from "date-fns";
+import { format, parseISO } from "date-fns";
 import { createContext, useContext, useMemo, useState } from "react";
 import type { DayButtonProps, MonthProps } from "react-day-picker";
 import { toast } from "sonner";
-import { longDay, shortDay } from "../format";
-import {
-	CALENDAR_CELL,
-	semesterCalendarProps,
-	toCalendarDay,
-	toSemesterDay,
-} from "../semester-calendar";
+import { shortDay } from "../format";
+import { CALENDAR_CELL, semesterCalendarProps } from "../semester-calendar";
 
 type SemesterDate = Doc<"semesterDates">;
 
@@ -62,9 +57,9 @@ export function SemesterDates({
 					"grid grid-cols-[repeat(auto-fill,minmax(15.5rem,1fr))] gap-4",
 				)}
 				mode="single"
-				selected={openDate ? toCalendarDay(openDate) : undefined}
-				onSelect={(day) => setOpenDate(day ? toSemesterDay(day) : null)}
-				disabled={(day) => locked || !byDate.has(toSemesterDay(day))}
+				selected={openDate ? parseISO(openDate) : undefined}
+				onSelect={(day) => setOpenDate(day ? toIsoDay(day) : null)}
+				disabled={(day) => locked || !byDate.has(toIsoDay(day))}
 				components={{ DayButton: DateButton, Month: MonthWithClosedDates }}
 			/>
 		</SemesterDatesContext.Provider>
@@ -91,7 +86,7 @@ function MonthWithClosedDates({
 					{closed.map((day) => (
 						<li key={day._id} className="flex gap-1.5">
 							<span className="shrink-0 tabular-nums">
-								{capitalize(formatSemesterDay(day.date, "weekdayDay"))}
+								{capitalize(formatDay(day.date, "weekdayDay"))}
 							</span>
 							<span className="min-w-0 truncate text-foreground/80">
 								{closedDateLabel(day.closedLabel ?? "")}
@@ -149,7 +144,7 @@ function DateCell({
 	const [saving, setSaving] = useState<"close" | "open">();
 	const open = openDate === day.date;
 	const isClosed = day.closedLabel !== undefined;
-	const fullDay = capitalize(longDay(day.date));
+	const fullDay = capitalize(formatDay(day.date, "longNoYear"));
 	const reasonText = day.closedLabel?.trim();
 	const state = dateState(isClosed, reasonText);
 

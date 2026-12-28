@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { humanReadableFullDateTime, jobListingLatestDeadline } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate, jobListingLatestDeadline } from "@workspace/shared/time";
 import { useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
 import { usePostHog } from "posthog-js/react";
@@ -50,7 +50,7 @@ export default function NewJobListingForm() {
 		})
 			.then(() => {
 				toast.success("Stillingsannonse opprettet!", {
-					description: `Annonse opprettet ${humanReadableFullDateTime(new Date())}`,
+					description: `Annonse opprettet ${formatOsloDate(Date.now(), DATE_PATTERNS.fullDateTime)}`,
 				});
 				router.push("/job-listings");
 			})

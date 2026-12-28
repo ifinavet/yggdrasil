@@ -2,6 +2,9 @@ import { z } from "zod";
 
 export const NO_POSITION = "Intern";
 
+export const LEADER = "Leder";
+export const DEPUTY_LEADER = "Nestleder";
+
 export const WEBSITE_POSITIONS = {
 	companies: "Bedriftskontakt",
 	contact: "Studentkontakt",

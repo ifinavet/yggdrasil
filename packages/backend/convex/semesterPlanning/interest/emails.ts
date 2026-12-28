@@ -5,7 +5,7 @@ import ApplicationsOpenEmail from "@workspace/emails/applications-open-email";
 import CompanyInterestEmail from "@workspace/emails/company-interest-email";
 import { COMPANY_CONTACT_EMAIL, INFO_EMAIL } from "@workspace/shared/constants/contact";
 import { semesterName } from "@workspace/shared/semester/labels";
-import { formatSemesterDay } from "@workspace/shared/time";
+import { formatDay } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internal } from "../../_generated/api";
 import { isLocalDevelopment } from "../../auth/local";
@@ -46,7 +46,7 @@ export const notifyApplicationsOpen = internalAction({
 		if (!opening || opening.companies.length === 0) return;
 
 		const semester = semesterName(opening.term, opening.year, { inSentence: true });
-		const deadline = formatSemesterDay(opening.applicationDeadline, "long");
+		const deadline = formatDay(opening.applicationDeadline, "long");
 		const url = new URL("/bestill-bedpres", huginOrigin()).toString();
 		const emails = [];
 		for (const { _id, companyName, email } of opening.companies) {

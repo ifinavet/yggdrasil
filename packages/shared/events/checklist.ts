@@ -1,3 +1,5 @@
+import { andList } from "../utils/list";
+
 /** Array order controls the checklist; IDs keep completion stable when steps move. */
 export const EVENT_CHECKLIST = [
 	{
@@ -53,7 +55,7 @@ export type ChecklistStep = (typeof EVENT_CHECKLIST)[number]["steps"][number]["i
 
 export function helperConfirmation(names: readonly string[]): string {
 	if (names.length === 0) return "Velg medhjelpere";
-	return `Bekreft at ${new Intl.ListFormat("nb", { type: "conjunction" }).format(names)} ${names.length === 1 ? "skal være medhjelper" : "skal være medhjelpere"}`;
+	return `Bekreft at ${andList(names)} ${names.length === 1 ? "skal være medhjelper" : "skal være medhjelpere"}`;
 }
 
 export const EVENT_TEXT_PLACEHOLDER = "TBD";

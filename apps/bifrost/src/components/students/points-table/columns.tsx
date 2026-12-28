@@ -2,7 +2,7 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { humanReadableFullDateTime } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -40,7 +40,7 @@ export const createColumns = (
 		accessorKey: "awardedTime",
 		header: "Tildelt tidspunkt",
 		cell: ({ row }) => {
-			return <>{humanReadableFullDateTime(row.original.awardedTime)}</>;
+			return <>{formatOsloDate(row.original.awardedTime.getTime(), DATE_PATTERNS.fullDateTime)}</>;
 		},
 	},
 	{

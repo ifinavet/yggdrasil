@@ -2,7 +2,7 @@
 
 import { huginUrl } from "@workspace/shared/constants/hugin-url";
 import { offerPath } from "@workspace/shared/semester/application";
-import { formatSemesterDay } from "@workspace/shared/time";
+import { formatDay } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
 import { Copy, Link2, Mail } from "lucide-react";
@@ -25,7 +25,7 @@ export function offerEmail({
 	date: string;
 	url: string;
 }>): OfferEmail {
-	const day = formatSemesterDay(date, "long");
+	const day = formatDay(date, "long");
 	const firstName = contactName.split(/\s+/)[0] ?? contactName;
 
 	return {

@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
-import { formatSemesterDay, hasSemesterEnded } from "@workspace/shared/time";
+import { formatDay, hasSemesterEnded } from "@workspace/shared/time";
 import { Panel } from "@workspace/ui/components/products/panel";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useQuery } from "convex/react";
@@ -103,7 +103,7 @@ function PlanBody({
 			{!hasEntries && (
 				<EmptyState title="Ingen søknader eller arrangementer ennå">
 					Alle datoene under er ledige.
-					{deadline && ` Søknadsfrist ${formatSemesterDay(deadline, "long")}.`}
+					{deadline && ` Søknadsfrist ${formatDay(deadline, "long")}.`}
 					{editable && " Arrangementer som allerede er i kalenderen kan legges til i planen."}
 				</EmptyState>
 			)}

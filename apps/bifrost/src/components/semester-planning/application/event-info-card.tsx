@@ -1,12 +1,12 @@
 import {
 	ESCAPE_LABELS,
 	FOOD_PURCHASER_LABELS,
+	studentRange,
 	VENUE_LABELS,
 } from "@workspace/shared/semester/labels";
 import { Panel, PanelBody } from "@workspace/ui/components/products/panel";
 import type { ReactNode } from "react";
 import { ProductName } from "@/components/products/product-name";
-import { studentRange } from "../format";
 import { EditEventInfo } from "./edit-details";
 import type { Application } from "./model";
 import { DetailList } from "./section";

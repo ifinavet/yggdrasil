@@ -4,7 +4,6 @@ import {
 	approveBlocker,
 	companyChangeRows,
 	formatBilling,
-	formatDeadline,
 } from "./order-review";
 
 describe("approveBlocker", () => {
@@ -56,15 +55,5 @@ describe("formatBilling", () => {
 
 	it("is empty without billing", () => {
 		expect(formatBilling({ address: undefined, email: undefined, reference: undefined })).toBe("");
-	});
-});
-
-describe("formatDeadline", () => {
-	it("formats the date in Oslo time", () => {
-		expect(formatDeadline("2026-10-01")).toBe("1. oktober 2026");
-	});
-
-	it("keeps the date across the daylight saving change", () => {
-		expect(formatDeadline("2026-10-25")).toBe("25. oktober 2026");
 	});
 });

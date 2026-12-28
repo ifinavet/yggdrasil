@@ -1,4 +1,5 @@
 import { localIdentity } from "@workspace/shared/local";
+import { DEPUTY_LEADER, LEADER } from "@workspace/shared/organization/position";
 import { boardTermEnd } from "@workspace/shared/organization/term";
 import { HOUR_MS } from "@workspace/shared/time";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -15,9 +16,8 @@ import { runJob, STALLED_MESSAGE } from "./jobs";
 const SEED_PREFIX = "seed-iam-";
 const MAX_ROWS = 500;
 
-const LEADER = "Leder";
 const BOARD_POSITIONS = [
-	"Nestleder",
+	DEPUTY_LEADER,
 	"Arrangementsansvarlig",
 	"Promoteringsansvarlig",
 	"Bedriftskontakt",

@@ -2,6 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import { formatNokFromOre } from "@workspace/shared/products";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import {
 	Table,
@@ -15,12 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/componen
 import { usePaginatedQuery } from "convex/react";
 import Link from "next/link";
 import { LIST_CELL, LIST_HEAD } from "@/components/common/table-classes";
-import {
-	formatInvoiceDate,
-	groupPending,
-	type InvoiceSummary,
-	KIND_LABELS,
-} from "./invoice-labels";
+import { groupPending, type InvoiceSummary, KIND_LABELS } from "./invoice-labels";
 import { INVOICE_ROUTES } from "./invoice-routes";
 import { MarkSentButton } from "./mark-sent-button";
 
@@ -184,7 +180,7 @@ function InvoiceRows({ invoices }: Readonly<{ invoices: InvoiceSummary[] }>) {
 						</div>
 						<div className="flex flex-wrap items-center justify-between gap-2">
 							<span className="text-xs text-muted-foreground">
-								{formatInvoiceDate(invoice.sentAt ?? invoice.serviceAt)}
+								{formatOsloDate(invoice.sentAt ?? invoice.serviceAt, DATE_PATTERNS.numericDate)}
 							</span>
 							{invoice.status === "pending" &&
 								invoice.serviceAt <= Date.now() &&
@@ -226,7 +222,7 @@ function InvoiceRows({ invoices }: Readonly<{ invoices: InvoiceSummary[] }>) {
 									)}
 								</TableCell>
 								<TableCell className={`${LIST_CELL} whitespace-nowrap tabular-nums`}>
-									{formatInvoiceDate(invoice.serviceAt)}
+									{formatOsloDate(invoice.serviceAt, DATE_PATTERNS.numericDate)}
 								</TableCell>
 								<TableCell className={`${LIST_CELL} whitespace-nowrap tabular-nums`}>
 									{invoice.amountOre === undefined
@@ -235,7 +231,7 @@ function InvoiceRows({ invoices }: Readonly<{ invoices: InvoiceSummary[] }>) {
 								</TableCell>
 								{showSentDate && (
 									<TableCell className={`${LIST_CELL} whitespace-nowrap tabular-nums`}>
-										{invoice.sentAt && formatInvoiceDate(invoice.sentAt)}
+										{invoice.sentAt && formatOsloDate(invoice.sentAt, DATE_PATTERNS.numericDate)}
 									</TableCell>
 								)}
 								<TableCell className={`${LIST_CELL} text-right`}>

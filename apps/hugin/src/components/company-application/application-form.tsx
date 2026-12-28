@@ -4,7 +4,7 @@ import { useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { semesterName } from "@workspace/shared/semester/labels";
-import { isSameSemester, osloToday, termOfDay } from "@workspace/shared/time";
+import { formatDay, isSameSemester, osloToday, termOfDay } from "@workspace/shared/time";
 import { Note } from "@workspace/ui/components/note";
 import { cn } from "@workspace/ui/lib/utils";
 import { useAction, useQuery } from "convex/react";
@@ -21,7 +21,6 @@ import {
 	firstInvalidQuestion,
 	REQUIRED_QUESTIONS,
 } from "@/lib/company-application";
-import { fullDate } from "@/lib/company-application-format";
 import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-questions";
 import { clearDraft, loadDraft, newSubmissionId } from "@/lib/company-application-storage";
 import type { CompanyOnFile } from "@/lib/company-changes";
@@ -253,7 +252,9 @@ function Deadline({ date, late }: Readonly<{ date: string; late: boolean }>) {
 			<div className="min-w-0">
 				<p className="m-0 text-[15px] leading-[1.35] tabular-nums">
 					{late ? COPY.deadlinePassed : COPY.deadline}{" "}
-					<b className="font-bold text-primary dark:text-primary-foreground">{fullDate(date)}</b>
+					<b className="font-bold text-primary dark:text-primary-foreground">
+						{formatDay(date, "dayMonthYear")}
+					</b>
 				</p>
 				{late && <p className="m-0 mt-1 text-[13.5px] leading-[1.45]">{COPY.lateNotice}</p>}
 			</div>

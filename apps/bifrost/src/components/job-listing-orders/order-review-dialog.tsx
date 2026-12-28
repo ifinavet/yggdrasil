@@ -9,6 +9,7 @@ import {
 } from "@workspace/shared/job-listing-orders";
 import { formatNokFromOre } from "@workspace/shared/products";
 import { formatOrgNumber } from "@workspace/shared/semester/org-number";
+import { formatDay } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
@@ -31,12 +32,7 @@ import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { CompanyUpdateReview } from "./company-update-review";
 import { OrderItemEditor } from "./order-item-editor";
-import {
-	approveBlocker,
-	formatBilling,
-	formatDeadline,
-	type ReviewOrder as Order,
-} from "./order-review";
+import { approveBlocker, formatBilling, type ReviewOrder as Order } from "./order-review";
 
 type OrderItem = Order["items"][number];
 
@@ -207,7 +203,7 @@ function OrderItemReview({
 				<p>{item.teaser}</p>
 				<p className="text-sm">
 					<span className="text-muted-foreground">Søknadsfrist: </span>
-					{formatDeadline(item.deadline)}
+					{formatDay(item.deadline, "dayMonthYear")}
 				</p>
 				<SafeHtml html={item.description} className="prose prose-sm dark:prose-invert max-w-none" />
 				<a

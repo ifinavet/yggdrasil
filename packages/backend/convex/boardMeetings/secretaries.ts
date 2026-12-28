@@ -1,11 +1,11 @@
+import { DEPUTY_LEADER, LEADER } from "@workspace/shared/organization/position";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../functions";
 import { fullName } from "../users/names";
 import { loadBoard } from "../users/organization/queries";
 import type { Meeting, Settings } from "./rules";
 
-const CHAIR = "Leder";
-const EXCLUDED_POSITIONS = new Set([CHAIR, "Nestleder"]);
+const EXCLUDED_POSITIONS = new Set([LEADER, DEPUTY_LEADER]);
 
 export type BoardMember = Readonly<{
 	userId: Id<"users">;
@@ -41,7 +41,7 @@ export async function boardMembers(
 }
 
 export function boardChair(board: readonly BoardMember[]) {
-	return board.find(({ position }) => position === CHAIR);
+	return board.find(({ position }) => position === LEADER);
 }
 
 export function secretaryOverrides(

@@ -5,7 +5,7 @@ import type { Id } from "@workspace/backend/convex/dataModel";
 import { AGE_CHOICES, DELIVERY_LABELS } from "@workspace/shared/events/planning";
 import { splitPlanningEmail } from "@workspace/shared/events/planning-email";
 import { productOfRow } from "@workspace/shared/products";
-import { formatOsloDate, osloDateTimeToEpoch } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate, osloDateTimeToEpoch } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
@@ -117,7 +117,7 @@ export function EventPlanningPanel({ eventId }: Readonly<{ eventId: Id<"events">
 						<DialogTitle>{mode ? titles[mode] : "Planlegging"}</DialogTitle>
 						<DialogDescription className="flex flex-wrap gap-x-4 gap-y-1">
 							<span>{data.company.companyName}</span>
-							<span>{formatOsloDate(data.event.eventStart, "d. MMMM yyyy")}</span>
+							<span>{formatOsloDate(data.event.eventStart, DATE_PATTERNS.dayMonthYear)}</span>
 						</DialogDescription>
 					</DialogHeader>
 					{mode === "prepare" && (
@@ -338,7 +338,7 @@ function Review({ data, onDone }: Readonly<{ data: PlanningData; onDone: () => v
 	const [preview, setPreview] = useState(false);
 	const [foodItem, setFoodItem] = useState(data.event.foodItem);
 	const [registration, setRegistration] = useState(
-		formatOsloDate(data.event.registrationOpens, "yyyy-MM-dd'T'HH:mm"),
+		formatOsloDate(data.event.registrationOpens, DATE_PATTERNS.inputDateTime),
 	);
 	const [acknowledged, setAcknowledged] = useState(false);
 	const [expectedEvent] = useState(data.snapshot);

@@ -16,7 +16,6 @@ import {
 	billingLines,
 	calendarMonths,
 	compactDateList,
-	fullDate,
 	productDescription,
 } from "./company-application-format";
 import { loadDraft, saveDraft, storedDraftSemesterId } from "./company-application-storage";
@@ -400,10 +399,6 @@ describe("company application dates", () => {
 			"28. jan, 2., 4. og 9. feb",
 		);
 		expect(compactDateList(["2027-01-28"])).toBe("28. jan");
-	});
-
-	it("writes the deadline with its year", () => {
-		expect(fullDate("2026-10-15")).toBe("15. oktober 2026");
 	});
 });
 

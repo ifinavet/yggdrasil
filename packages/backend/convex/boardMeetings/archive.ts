@@ -1,4 +1,5 @@
 import { docUrl } from "@workspace/shared/constants";
+import { andList } from "@workspace/shared/utils";
 import { v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import { type QueryCtx, query } from "../functions";
@@ -17,8 +18,6 @@ const archivedRow = v.object({
 	docUrl: v.string(),
 });
 
-const listPeople = new Intl.ListFormat("nb", { type: "conjunction" });
-
 async function toRows(ctx: QueryCtx, meetings: readonly Doc<"boardMeetingArchive">[]) {
 	const people = meetings.flatMap(({ secretaries = [], chairs = [] }) => [
 		...secretaries,
@@ -30,7 +29,7 @@ async function toRows(ctx: QueryCtx, meetings: readonly Doc<"boardMeetingArchive
 		people.flatMap((person) => ("userId" in person ? person.userId : [])),
 	);
 	const label = (group: readonly Person[] = []) =>
-		listPeople.format(
+		andList(
 			group.flatMap((person) =>
 				"userId" in person ? (names.get(person.userId) ?? []) : person.name,
 			),

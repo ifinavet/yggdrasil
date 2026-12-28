@@ -6,8 +6,9 @@ This file is the project's committed home for project-intrinsic agent knowledge:
 
 ## Implementation conventions
 
-- Check existing workspace packages and installed libraries before adding code. Use their supported APIs for solved problems rather than hand-rolled alternatives: Zod for validation, TanStack React Form for frontend form state, and date-fns with explicit timezone support for calendar calculations.
-- Keep related code in feature folders, share reusable contracts and rules through workspace packages, and use bounded queries and batches as data grows. Prefer small, clear modules over speculative abstractions.
+- One copy of each component, helper, constant and validator, across all apps. Before writing one, grep `packages/ui`, `packages/shared` and the other apps for what it does, not only its name, and check the installed libraries. At the second use, move it in the same PR: components and hooks to `packages/ui`, helpers, constants and rules to `packages/shared`, both without feature or app names, and point every use at it. Code with one use stays in its feature folder.
+- Use the supported APIs of installed libraries: Zod for validation, TanStack React Form for frontend form state, and date-fns with explicit timezone support for calendar calculations. Date and semester helpers live in `packages/shared/time`.
+- Use bounded queries and batches as data grows. Prefer small, clear modules over speculative abstractions.
 - Backend functions import `query`, `mutation` and ctx types from `convex/functions.ts`, which hides deleted rows. Delete with `softDelete()` plus a rule in `convex/deletions/registry.ts` so the user can undo it; `deletions/guard.test.ts` lists the hard deletes that are allowed.
 - Verify behavior through executable tests, including relevant edge cases and integration boundaries, before pushing changes.
 

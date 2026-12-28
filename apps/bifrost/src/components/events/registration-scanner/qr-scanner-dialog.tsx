@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { humanReadableFullDateTime } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import {
 	Dialog,
@@ -42,7 +42,7 @@ export default function QRScannerDialog() {
 		})
 			.then(() => {
 				toast.success("Registration successful", {
-					description: humanReadableFullDateTime(new Date()),
+					description: formatOsloDate(Date.now(), DATE_PATTERNS.fullDateTime),
 				});
 
 				postHog.capture("bifrost-attendance_updated", {

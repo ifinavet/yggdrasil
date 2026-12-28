@@ -1,7 +1,7 @@
 "use client";
 import { api } from "@workspace/backend/convex/api";
 import { defaultOfferDeadline } from "@workspace/shared/admissions";
-import { formatOsloDate, osloDateTimeToEpoch } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate, osloDateTimeToEpoch } from "@workspace/shared/time";
 import { ActionButton } from "@workspace/ui/components/action-button";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog";
@@ -34,7 +34,7 @@ export function OfferDialog({
 			: defaultOfferDeadline(Date.now(), retentionAt);
 	const form = useAppForm({
 		defaultValues: {
-			deadline: formatOsloDate(deadline, "yyyy-MM-dd'T'HH:mm"),
+			deadline: formatOsloDate(deadline, DATE_PATTERNS.inputDateTime),
 			group: candidate.reviewedGroupId ?? "",
 			email: candidate.reviewedWorkspaceEmail ?? "",
 		},
@@ -127,7 +127,7 @@ export function OfferDialog({
 								label="Svarfrist (norsk tid)"
 								id="offer-deadline"
 								type="datetime-local"
-								max={formatOsloDate(retentionAt, "yyyy-MM-dd'T'HH:mm")}
+								max={formatOsloDate(retentionAt, DATE_PATTERNS.inputDateTime)}
 								required
 							/>
 						)}

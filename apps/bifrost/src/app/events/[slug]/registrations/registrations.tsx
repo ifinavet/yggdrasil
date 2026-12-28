@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { humanReadableFullDateTime } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
@@ -68,7 +68,7 @@ export function Registrations({
 				});
 
 				toast.success("Registreringen ble oppdatert", {
-					description: humanReadableFullDateTime(new Date()),
+					description: formatOsloDate(Date.now(), DATE_PATTERNS.fullDateTime),
 				});
 			})
 			.catch((error) => {

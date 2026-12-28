@@ -2,6 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import { closedDateLabel } from "@workspace/shared/semester/labels";
+import { formatDay, toIsoDay } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Calendar } from "@workspace/ui/components/calendar";
@@ -16,16 +17,12 @@ import {
 import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { cn } from "@workspace/ui/lib/utils";
 import { useMutation } from "convex/react";
+import { parseISO } from "date-fns";
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import type { DayButtonProps } from "react-day-picker";
 import { toast } from "sonner";
-import { longDay, shortDay } from "../format";
-import {
-	CALENDAR_CELL,
-	semesterCalendarProps,
-	toCalendarDay,
-	toSemesterDay,
-} from "../semester-calendar";
+import { shortDay } from "../format";
+import { CALENDAR_CELL, semesterCalendarProps } from "../semester-calendar";
 import { type Application, moveConsequence, type SemesterContext, useRunMutation } from "./model";
 
 const OFFER_STATUSES: ReadonlySet<Application["status"]> = new Set([
@@ -240,10 +237,10 @@ function DateCalendar({
 					"grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3",
 				)}
 				mode="single"
-				selected={picked ? toCalendarDay(picked) : undefined}
-				onSelect={(day) => day && onPick(toSemesterDay(day))}
+				selected={picked ? parseISO(picked) : undefined}
+				onSelect={(day) => day && onPick(toIsoDay(day))}
 				disabled={(day) => {
-					const option = byDate.get(toSemesterDay(day));
+					const option = byDate.get(toIsoDay(day));
 					return !option || option.blocked !== undefined;
 				}}
 				components={{ DayButton: DateCalendarDay }}
@@ -275,7 +272,7 @@ function DateCalendarDay({
 			type="button"
 			disabled={option.blocked !== undefined}
 			aria-pressed={isPicked}
-			aria-label={`${capitalize(longDay(option.date))}, ${dayState(option)}`}
+			aria-label={`${capitalize(formatDay(option.date, "longNoYear"))}, ${dayState(option)}`}
 			title={
 				option.blocked
 					? `${capitalize(option.blocked.reason)}: ${option.blocked.detail}`

@@ -1,6 +1,6 @@
 "use client";
 
-import { formatSemesterDay } from "@workspace/shared/time";
+import { formatDay } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
@@ -10,9 +10,6 @@ import { useState } from "react";
 import { isEditable, RoomField, SecretaryField, TimeField } from "./inline-fields";
 import type { BoardMember, Meeting } from "./meeting-overview";
 import { MovePanel } from "./move-panel";
-
-const longDay = (date: string) => formatSemesterDay(date, "longNoYear");
-const dayAndMonth = (date: string) => longDay(date).split(" ").slice(1).join(" ");
 
 function Alert({ className, children }: Readonly<{ className: string; children: string }>) {
 	return (
@@ -25,7 +22,7 @@ function Alert({ className, children }: Readonly<{ className: string; children: 
 
 export function NoticeStatus({ meeting }: Readonly<{ meeting: Meeting }>) {
 	const { status, collision, noticeOn, error } = meeting;
-	const day = noticeOn && dayAndMonth(noticeOn);
+	const day = noticeOn && formatDay(noticeOn, "dayMonth");
 	if (status === "held") return null;
 	if (status === "cancelled") return <span>Avlyst</span>;
 	if (status === "failed")
@@ -55,7 +52,7 @@ export function MoveButton({
 			size="sm"
 			className="relative"
 			aria-expanded={open}
-			aria-label={`Flytt møtet ${longDay(meeting.date)}`}
+			aria-label={`Flytt møtet ${formatDay(meeting.date, "longNoYear")}`}
 			onClick={onToggle}
 		>
 			Flytt
@@ -86,7 +83,9 @@ export function NextMeeting({ meeting, board }: MeetingProps) {
 			<div className="overflow-hidden rounded-lg border bg-card">
 				<div className="flex flex-wrap items-center justify-between gap-4 p-4">
 					<div className="grid gap-1 text-sm">
-						<p className="text-2xl font-semibold tracking-tight">{capitalize(longDay(date))}</p>
+						<p className="text-2xl font-semibold tracking-tight">
+							{capitalize(formatDay(date, "longNoYear"))}
+						</p>
 						<div className="flex flex-wrap items-center gap-x-4">
 							<TimeField meeting={meeting} />
 							<RoomField meeting={meeting} />
@@ -128,7 +127,7 @@ function MeetingItem({ meeting, board }: MeetingProps) {
 				>
 					<p className={cn("font-medium tabular-nums", cancelled && "line-through")}>
 						<Link href={`/meetings/${_id}`} className="outline-none after:absolute after:inset-0">
-							{capitalize(longDay(date))}
+							{capitalize(formatDay(date, "longNoYear"))}
 						</Link>
 					</p>
 					<div className="flex flex-wrap items-center gap-x-4 text-muted-foreground tabular-nums lg:contents">

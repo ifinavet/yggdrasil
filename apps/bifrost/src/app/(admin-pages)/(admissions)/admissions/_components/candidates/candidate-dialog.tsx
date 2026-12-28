@@ -1,7 +1,7 @@
 "use client";
 import { api } from "@workspace/backend/convex/api";
 import { MAX_NOTE_LENGTH } from "@workspace/shared/admissions";
-import { formatOsloDate } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { ActionButton } from "@workspace/ui/components/action-button";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog";
@@ -278,7 +278,7 @@ export function CandidateDialog({
 									<>
 										<p>
 											{formatOsloDate(interview.startAt, "EEE d. MMM HH:mm")}–
-											{formatOsloDate(interview.endAt, "HH:mm")}
+											{formatOsloDate(interview.endAt, DATE_PATTERNS.time)}
 										</p>
 										<Label htmlFor="candidate-room">
 											Rom

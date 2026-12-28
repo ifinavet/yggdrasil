@@ -4,7 +4,7 @@ import { api } from "@workspace/backend/convex/api";
 import { CONTACT_FIELDS, formatPhone } from "@workspace/shared/organization/contact";
 import { MEMBER_FIELDS, type MemberField } from "@workspace/shared/organization/history";
 import { NO_POSITION } from "@workspace/shared/organization/position";
-import { DATE_PATTERNS, formatIsoDate, formatOsloDate } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatDay, formatOsloDate } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Button } from "@workspace/ui/components/button";
@@ -30,7 +30,7 @@ function formatValue(field: MemberField, value: string | undefined) {
 	if (!value) return EMPTY_LABELS[field] ?? "Mangler";
 	if (field === "phone") return formatPhone(value);
 	if (field === "semesterPlanAccess") return "Ja";
-	return field === "birthDate" || field === "termEndsOn" ? formatIsoDate(value) : value;
+	return field === "birthDate" || field === "termEndsOn" ? formatDay(value, "numeric") : value;
 }
 
 function groupActions(changes: readonly Change[]) {

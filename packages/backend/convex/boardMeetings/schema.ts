@@ -1,7 +1,7 @@
 import { defineTable } from "convex/server";
 import { type Infer, v } from "convex/values";
 
-const linkedItem = v.object({ id: v.string(), name: v.string() });
+export const linkedItem = v.object({ id: v.string(), name: v.string() });
 
 export const settingsFields = {
 	firstDate: v.string(),

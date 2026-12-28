@@ -1,5 +1,6 @@
 import { TZDate } from "@date-fns/tz";
 import { addMonths } from "date-fns";
+import { DATE_PATTERNS } from "./constants";
 import { formatOsloDate } from "./formatting";
 import { osloDateTimeToEpoch, osloDayAfter } from "./semester";
 
@@ -15,7 +16,7 @@ export function feedbackRetentionAt(closedAt: number): number {
 
 export function feedbackRoundAt(opensAt: number, days: number): number {
 	return (
-		osloDateTimeToEpoch(osloDayAfter(opensAt, days), formatOsloDate(opensAt, "HH:mm")) +
+		osloDateTimeToEpoch(osloDayAfter(opensAt, days), formatOsloDate(opensAt, DATE_PATTERNS.time)) +
 		(opensAt % 60_000)
 	);
 }

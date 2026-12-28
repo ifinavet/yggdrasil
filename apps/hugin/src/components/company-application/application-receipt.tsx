@@ -1,19 +1,15 @@
 import { api } from "@workspace/backend/convex/api";
 import { COMPANY_CONTACT_EMAIL } from "@workspace/shared/constants";
 import { productOfRow } from "@workspace/shared/products";
-import { ESCAPE_LABELS, VENUE_LABELS } from "@workspace/shared/semester/labels";
+import { ESCAPE_LABELS, studentRange, VENUE_LABELS } from "@workspace/shared/semester/labels";
 import { formatOrgNumber } from "@workspace/shared/semester/org-number";
+import { formatDay } from "@workspace/shared/time";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { linkClass } from "@/components/form-controls";
-import {
-	billingLines,
-	compactDateList,
-	dayAndMonth,
-	studentRange,
-} from "@/lib/company-application-format";
+import { billingLines, compactDateList } from "@/lib/company-application-format";
 import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-questions";
 
 const ROWS = COPY.receipt.rows;
@@ -37,7 +33,7 @@ export function ApplicationReceipt({ receipt }: Readonly<{ receipt: Receipt }>) 
 			<p className="m-0 mt-2 text-[14.5px] leading-normal">
 				{receipt.late || !receipt.applicationDeadline
 					? COPY.receipt.lateBody
-					: COPY.receipt.body(dayAndMonth(receipt.applicationDeadline))}
+					: COPY.receipt.body(formatDay(receipt.applicationDeadline, "dayMonth"))}
 			</p>
 			<p className="m-0 mt-2 text-[13.5px] text-muted-foreground">{COPY.receipt.keep}</p>
 

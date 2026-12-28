@@ -1,21 +1,20 @@
 import { semesterName } from "@workspace/shared/semester/labels";
 import {
 	DATE_PATTERNS,
+	formatDay,
 	formatOsloDate,
-	formatSemesterDay,
-	osloToday,
 	type SemesterRef,
 	termOfDay,
 } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
-import { dateCellParts, dayAndMonth } from "./company-application-format";
+import { dateCellParts } from "./company-application-format";
 
 export function offerDayHeading(date: string): string {
-	return capitalize(formatSemesterDay(date, "long"));
+	return capitalize(formatDay(date, "long"));
 }
 
 export function pickableDayLabel(date: string): string {
-	return `${dateCellParts(date).weekday} ${dayAndMonth(date)}`;
+	return `${dateCellParts(date).weekday} ${formatDay(date, "dayMonth")}`;
 }
 
 export function dayInSentence(date: string): string {
@@ -23,7 +22,7 @@ export function dayInSentence(date: string): string {
 }
 
 export function osloDayMonth(epoch: number): string {
-	return dayAndMonth(osloToday(epoch));
+	return formatOsloDate(epoch, DATE_PATTERNS.dayMonth);
 }
 
 export function osloDayAndTime(epoch: number): string {
