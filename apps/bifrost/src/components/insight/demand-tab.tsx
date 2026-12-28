@@ -34,6 +34,7 @@ import {
 	PRIMARY_SERIES_COLOR,
 } from "@/components/common/chart-colors";
 import {
+	BarList,
 	BarTable,
 	type Breakdown,
 	type BreakdownControls,
@@ -124,28 +125,21 @@ function fillTimeBreakdown(
 		key: "tidTilFullt",
 		title: "Hvor fort blir det fullt?",
 		body: (
-			<Rows>
-				{rows.map((row) => (
-					<RowShell
-						key={row.label}
-						label={row.label}
-						value={<span className="font-semibold">{formatHours(row.value ?? 0)}</span>}
-						tip={
-							<div>
-								<b className="font-semibold">{row.label}</b>
-								<div>Halvparten ble fulle innen {formatHours(row.value ?? 0)}</div>
-								<TipMuted>{row.events} arrangementer</TipMuted>
-							</div>
-						}
-					>
-						<Track
-							width={(row.value ?? 0) / scale}
-							height={16}
-							marker={median === null ? undefined : median / scale}
-						/>
-					</RowShell>
-				))}
-			</Rows>
+			<BarList
+				height={16}
+				marker={median === null ? undefined : median / scale}
+				rows={rows.map((row) => ({
+					label: row.label,
+					value: <span className="font-semibold">{formatHours(row.value ?? 0)}</span>,
+					width: (row.value ?? 0) / scale,
+					detail: (
+						<>
+							<div>Halvparten ble fulle innen {formatHours(row.value ?? 0)}</div>
+							<TipMuted>{row.events} arrangementer</TipMuted>
+						</>
+					),
+				}))}
+			/>
 		),
 		table: (
 			<BarTable

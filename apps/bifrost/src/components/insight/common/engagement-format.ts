@@ -1,7 +1,6 @@
 import type { api } from "@workspace/backend/convex/api";
 import {
 	DATE_PATTERNS,
-	EVENT_SEMESTER_LABELS,
 	type EventSemester,
 	eventSemesterRange,
 	formatOsloDate,

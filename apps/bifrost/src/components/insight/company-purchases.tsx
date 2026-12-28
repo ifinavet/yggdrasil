@@ -11,7 +11,7 @@ import {
 	INSIGHT_NEUTRAL_COLOR,
 	PRIMARY_SERIES_COLOR,
 } from "@/components/common/chart-colors";
-import { RowShell, Rows, Track } from "./bars";
+import { BarList } from "./bars";
 import { formatHours, formatShare, niceCeiling, wholePercent } from "./format";
 import { scopeCode, useInsight } from "./insight-context";
 import { InsightPanel, InsightTable } from "./insight-panel";
@@ -161,23 +161,14 @@ export function FirstProductReturns({
 				/>
 			}
 		>
-			<Rows>
-				{rows.map((row) => (
-					<RowShell
-						key={row.product}
-						label={row.product}
-						value={`${row.returned} av ${row.companies}`}
-						tip={
-							<div>
-								<b className="font-semibold">{row.product}</b>
-								<div>{formatShare(row.returned / row.companies)} kjøpte noe igjen</div>
-							</div>
-						}
-					>
-						<Track width={row.returned / row.companies} height={12} />
-					</RowShell>
-				))}
-			</Rows>
+			<BarList
+				rows={rows.map((row) => ({
+					label: row.product,
+					value: `${row.returned} av ${row.companies}`,
+					width: row.returned / row.companies,
+					detail: <div>{formatShare(row.returned / row.companies)} kjøpte noe igjen</div>,
+				}))}
+			/>
 		</InsightPanel>
 	);
 }

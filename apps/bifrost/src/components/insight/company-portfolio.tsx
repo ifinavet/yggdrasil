@@ -12,7 +12,7 @@ import { Table } from "@workspace/ui/components/table";
 import Link from "next/link";
 import { useState } from "react";
 import { MUTED_SERIES_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
-import { RowShell, Rows, Track } from "./bars";
+import { BarList } from "./bars";
 import { formatShare, niceCeiling, wholePercent } from "./format";
 import { InsightPanel, InsightTable } from "./insight-panel";
 import { TipMuted, useTip } from "./tooltip";
@@ -311,26 +311,22 @@ export function RevenueByCompany({ stats }: Readonly<{ stats: readonly CompanySt
 				/>
 			}
 		>
-			<Rows>
-				{rows.map((row) => (
-					<RowShell
-						key={row.key}
-						label={row.name}
-						value={formatNokFromOre(row.ore)}
-						tip={
-							<div className="max-w-72">
-								<b className="font-semibold">{row.name}</b>
-								<div>
-									{formatNokFromOre(row.ore)}, {formatShare(row.ore / total)} av all inntekt
-								</div>
-								<TipMuted>{row.detail}</TipMuted>
+			<BarList
+				height={10}
+				rows={rows.map((row) => ({
+					label: row.name,
+					value: formatNokFromOre(row.ore),
+					width: row.ore / biggest,
+					detail: (
+						<>
+							<div>
+								{formatNokFromOre(row.ore)}, {formatShare(row.ore / total)} av all inntekt
 							</div>
-						}
-					>
-						<Track width={row.ore / biggest} height={10} />
-					</RowShell>
-				))}
-			</Rows>
+							<TipMuted>{row.detail}</TipMuted>
+						</>
+					),
+				}))}
+			/>
 		</InsightPanel>
 	);
 }
@@ -361,27 +357,23 @@ export function CompanyTenure({ stats }: Readonly<{ stats: readonly CompanyStats
 				/>
 			}
 		>
-			<Rows>
-				{buckets.map((bucket) => (
-					<RowShell
-						key={bucket.label}
-						label={bucket.label}
-						value={formatCount(bucket.names.length)}
-						tip={
-							<div className="max-w-72">
-								<b className="font-semibold">{bucket.label}</b>
-								<div>
-									{formatCount(bucket.names.length)} bedrifter,{" "}
-									{formatShare(bucket.names.length / hosting.length)}
-								</div>
-								{bucket.names.length > 0 && <TipMuted>{bucket.names.join(", ")}</TipMuted>}
+			<BarList
+				height={10}
+				rows={buckets.map((bucket) => ({
+					label: bucket.label,
+					value: formatCount(bucket.names.length),
+					width: bucket.names.length / biggest,
+					detail: (
+						<>
+							<div>
+								{formatCount(bucket.names.length)} bedrifter,{" "}
+								{formatShare(bucket.names.length / hosting.length)}
 							</div>
-						}
-					>
-						<Track width={bucket.names.length / biggest} height={10} />
-					</RowShell>
-				))}
-			</Rows>
+							{bucket.names.length > 0 && <TipMuted>{bucket.names.join(", ")}</TipMuted>}
+						</>
+					),
+				}))}
+			/>
 		</InsightPanel>
 	);
 }

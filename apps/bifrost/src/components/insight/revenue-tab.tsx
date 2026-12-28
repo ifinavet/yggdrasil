@@ -19,7 +19,7 @@ import {
 	PRIMARY_SERIES_COLOR,
 	PRODUCT_COLORS,
 } from "@/components/common/chart-colors";
-import { type Breakdown, Breakdowns, RowShell, Rows, Track } from "./bars";
+import { BarList, type Breakdown, Breakdowns, RowShell, Rows } from "./bars";
 import { declineBreakdown } from "./decline-reasons";
 import { formatShare, niceCeiling } from "./format";
 import { scopeCode, trendColumns, useInsight } from "./insight-context";
@@ -338,25 +338,19 @@ function shareBreakdown(
 		key,
 		title,
 		body: (
-			<Rows>
-				{rows.map((row) => (
-					<RowShell
-						key={row.label}
-						label={row.label}
-						value={row.value}
-						tip={
-							<div>
-								<b className="font-semibold">{row.label}</b>
-								<TipMuted>
-									{formatShare(row.amount / total)} av totalen, {row.quantity} solgt
-								</TipMuted>
-							</div>
-						}
-					>
-						<Track width={row.amount / total} height={14} />
-					</RowShell>
-				))}
-			</Rows>
+			<BarList
+				height={14}
+				rows={rows.map((row) => ({
+					label: row.label,
+					value: row.value,
+					width: row.amount / total,
+					detail: (
+						<TipMuted>
+							{formatShare(row.amount / total)} av totalen, {row.quantity} solgt
+						</TipMuted>
+					),
+				}))}
+			/>
 		),
 		table: (
 			<InsightTable
