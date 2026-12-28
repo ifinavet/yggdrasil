@@ -10,6 +10,7 @@ import { convexErrorMessage } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
+import { Checkbox } from "@workspace/ui/components/checkbox";
 import {
 	Dialog,
 	DialogContent,
@@ -424,11 +425,10 @@ function Review({ data, onDone }: Readonly<{ data: PlanningData; onDone: () => v
 					</Field>
 					{conflict && (
 						<Box as="label" tone="plain" className="flex items-start gap-3 p-3 text-sm">
-							<input
-								type="checkbox"
+							<Checkbox
 								checked={acknowledged}
-								onChange={(e) => setAcknowledged(e.target.checked)}
-								className="mt-1"
+								onCheckedChange={(next) => setAcknowledged(next === true)}
+								className="mt-0.5"
 							/>
 							<span>Jeg har sammenlignet endringene og vil publisere dette utkastet.</span>
 						</Box>
