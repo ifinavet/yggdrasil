@@ -30,6 +30,7 @@ const buttonVariants = cva(
         "icon-sm": "size-8",
         "icon-lg": "size-10",
         inline: "h-auto p-0 has-[>svg]:px-0",
+        xl: "h-[52px] rounded-[13px] px-4 font-semibold text-[15.5px]",
       },
     },
     defaultVariants: {

@@ -106,11 +106,7 @@ export function TokenFeedbackForm({
 					</p>
 				)}
 				<div className="sticky bottom-0 border-t bg-background py-3">
-					<Button
-						type="submit"
-						disabled={isSubmitting}
-						className="h-[52px] w-full rounded-[13px] font-semibold"
-					>
+					<Button type="submit" disabled={isSubmitting} size="xl" className="w-full">
 						{isSubmitting ? feedbackCopy.submitting : feedbackCopy.submit}
 					</Button>
 				</div>

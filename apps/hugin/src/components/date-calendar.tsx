@@ -2,12 +2,12 @@
 
 import { toIsoDay } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
+import { Button } from "@workspace/ui/components/button";
 import { Calendar } from "@workspace/ui/components/calendar";
 import { cn } from "@workspace/ui/lib/utils";
 import { format, parseISO } from "date-fns";
 import { nb } from "date-fns/locale";
 import { type ComponentProps, useMemo } from "react";
-import { FOCUS_RING, linkClass } from "@/components/form-controls";
 import { calendarMonths } from "@/lib/company-application-format";
 import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-questions";
 
@@ -30,11 +30,11 @@ function dayTone(modifiers: DayButtonProps["modifiers"]): string {
 
 function DayButton({ day, modifiers, className, ...props }: DayButtonProps) {
 	return (
-		<button
+		<Button
+			variant={null}
 			{...props}
 			className={cn(
-				"grid h-10 w-full place-items-center rounded-lg border text-[14px] tabular-nums transition-[background-color,border-color,color] duration-150",
-				FOCUS_RING,
+				"grid h-10 w-full place-items-center rounded-lg border font-normal tabular-nums max-sm:min-w-0",
 				dayTone(modifiers),
 				className,
 			)}
@@ -144,18 +144,18 @@ function DateAction({
 	children,
 }: Readonly<{ disabled: boolean; onClick: () => void; children: string }>) {
 	return (
-		<button
+		<Button
+			variant="link"
+			size="inline"
 			type="button"
 			aria-disabled={disabled || undefined}
 			onClick={disabled ? undefined : onClick}
 			className={cn(
-				linkClass,
-				FOCUS_RING,
-				"min-h-11 rounded-lg px-2 text-[13px] font-semibold whitespace-nowrap",
-				disabled && "cursor-default text-muted-foreground no-underline dark:text-muted-foreground",
+				"min-h-11 px-2 text-[13px] font-semibold underline",
+				disabled && "cursor-default text-muted-foreground no-underline",
 			)}
 		>
 			{children}
-		</button>
+		</Button>
 	);
 }

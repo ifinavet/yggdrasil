@@ -129,7 +129,7 @@ export function OrderForm({
 						{submitError}
 					</p>
 				)}
-				<Button type="submit" disabled={isSubmitting} className="mt-6 h-12 w-full font-semibold">
+				<Button type="submit" disabled={isSubmitting} size="xl" className="mt-6 w-full">
 					{isSubmitting ? submitCopy.submitting : submitCopy.submit}
 				</Button>
 			</form>

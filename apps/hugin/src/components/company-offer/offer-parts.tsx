@@ -5,11 +5,13 @@ import { productOfRow } from "@workspace/shared/products";
 import { VENUE_LABELS } from "@workspace/shared/semester/labels";
 import { MAX_OFFER_COMMENT_LENGTH } from "@workspace/shared/semester/limits";
 import { Box } from "@workspace/ui/components/box";
+import { Button } from "@workspace/ui/components/button";
+import { Textarea } from "@workspace/ui/components/textarea";
 import { cn } from "@workspace/ui/lib/utils";
 import { useQuery } from "convex/react";
 import { ChevronLeft } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
-import { ErrorLine, FOCUS_RING, linkClass, textareaClass } from "@/components/form-controls";
+import { ErrorLine, linkClass } from "@/components/form-controls";
 import { fieldErrorText } from "@/components/input-cards/question-block";
 import { COMPANY_OFFER_COPY as COPY } from "@/lib/company-offer-copy";
 import { offerDayHeading } from "@/lib/company-offer-format";
@@ -108,18 +110,16 @@ export function StepHeader({
 
 	return (
 		<>
-			<button
+			<Button
+				variant="link"
+				size="inline"
 				type="button"
 				onClick={onBack}
-				className={cn(
-					"mt-3 -ml-1 inline-flex items-center gap-1 rounded-md px-1 py-1 text-[14px] font-semibold text-primary",
-					FOCUS_RING,
-					"focus-visible:outline-offset-0",
-				)}
+				className="mt-3 -ml-1 px-1 font-semibold"
 			>
 				<ChevronLeft className="size-4" aria-hidden />
 				{COPY.back}
-			</button>
+			</Button>
 			<h1 ref={heading} tabIndex={-1} className={cn(OFFER_TITLE_CLASS, "mt-2")}>
 				{title}
 			</h1>
@@ -142,7 +142,8 @@ export function CommentField({
 				{label}{" "}
 				<span className="text-[13px] font-normal text-muted-foreground">{COPY.optional}</span>
 			</label>
-			<textarea
+			<Textarea
+				inputSize="lg"
 				id={id}
 				value={field.state.value}
 				onBlur={field.handleBlur}
@@ -150,7 +151,7 @@ export function CommentField({
 				maxLength={MAX_OFFER_COMMENT_LENGTH}
 				aria-invalid={Boolean(error) || undefined}
 				aria-describedby={error ? errorId : undefined}
-				className={cn(textareaClass(Boolean(error)), "min-h-[96px]")}
+				className="min-h-[96px] max-sm:min-h-[96px]"
 			/>
 			{error && <ErrorLine id={errorId}>{error}</ErrorLine>}
 		</div>

@@ -2,15 +2,11 @@
 
 import { useForm, useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
+import { Button } from "@workspace/ui/components/button";
 import { Note } from "@workspace/ui/components/note";
 import { useMutation } from "convex/react";
 import { useState } from "react";
-import {
-	BusyLabel,
-	primaryButtonClass,
-	quietLinkButtonClass,
-	secondaryButtonClass,
-} from "@/components/form-buttons";
+import { BusyLabel } from "@/components/form-buttons";
 import { CheckboxLine, linkClass } from "@/components/form-controls";
 import { fieldErrorText } from "@/components/input-cards/question-block";
 import { companyErrorMessage } from "@/lib/company-error-message";
@@ -104,25 +100,28 @@ export function AcceptOfferForm({
 			)}
 
 			<div className="mt-5 grid gap-2.5">
-				<button type="submit" disabled={isSubmitting} className={primaryButtonClass}>
+				<Button type="submit" disabled={isSubmitting} size="xl" className="w-full">
 					<BusyLabel busy={isSubmitting} idle={COPY.accept} busyText={COPY.accepting} />
-				</button>
-				<button
+				</Button>
+				<Button
 					type="button"
 					disabled={isSubmitting}
 					onClick={onAskForNewDate}
-					className={secondaryButtonClass}
+					variant="outline"
+					size="xl"
+					className="w-full bg-card text-primary"
 				>
 					{COPY.askForNewDate}
-				</button>
-				<button
+				</Button>
+				<Button
 					type="button"
 					disabled={isSubmitting}
 					onClick={onDecline}
-					className={quietLinkButtonClass}
+					variant="link"
+					className="mx-auto px-2 text-muted-foreground underline hover:text-foreground"
 				>
 					{COPY.decline}
-				</button>
+				</Button>
 			</div>
 		</form>
 	);

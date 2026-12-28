@@ -1,29 +1,4 @@
 import { cn } from "@workspace/ui/lib/utils";
-import { FOCUS_RING } from "./form-controls";
-
-const BUTTON =
-	"grid h-[52px] place-items-center rounded-[13px] px-4 font-semibold text-[15.5px] transition-transform duration-100 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-55";
-
-export const primaryButtonClass = cn(
-	BUTTON,
-	FOCUS_RING,
-	"w-full bg-primary text-primary-foreground shadow-[0_12px_20px_-14px_rgba(31,40,71,0.95)]",
-);
-
-export const secondaryButtonClass = cn(
-	BUTTON,
-	FOCUS_RING,
-	"w-full border border-input bg-card text-primary",
-);
-
-export const declineButtonClass = cn(
-	BUTTON,
-	FOCUS_RING,
-	"w-full border border-[color-mix(in_oklab,var(--destructive)_45%,transparent)] bg-card text-destructive",
-);
-
-export const quietLinkButtonClass =
-	"mx-auto inline-flex min-h-11 items-center rounded-md px-2 font-medium text-[14px] text-muted-foreground underline underline-offset-[3px] hover:text-foreground focus-visible:outline-3 focus-visible:outline-[color-mix(in_oklab,var(--ring)_55%,transparent)] disabled:cursor-not-allowed disabled:opacity-55";
 
 export function Spinner({ className }: Readonly<{ className?: string }>) {
 	return (

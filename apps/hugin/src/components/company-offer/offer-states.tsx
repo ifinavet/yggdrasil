@@ -1,8 +1,8 @@
+import { Button } from "@workspace/ui/components/button";
 import { NOTE_TONES, Note } from "@workspace/ui/components/note";
 import { cn } from "@workspace/ui/lib/utils";
 import { CalendarClock, Check, CircleAlert, Mail, Undo2 } from "lucide-react";
 import type { ReactNode } from "react";
-import { quietLinkButtonClass } from "@/components/form-buttons";
 import { COMPANY_OFFER_COPY } from "@/lib/company-offer-copy";
 import { dayInSentence, offerSemesterName, osloDayAndTime } from "@/lib/company-offer-format";
 import type { KnownOffer } from "./company-offer";
@@ -99,9 +99,14 @@ export function NewDateRequested({
 			</StateHeading>
 			<OfferDayCard tone="replaced" date={offer.date} note={COPY.newDateCard} />
 			<div className="mt-4 flex">
-				<button type="button" onClick={onDecline} className={quietLinkButtonClass}>
+				<Button
+					type="button"
+					onClick={onDecline}
+					variant="link"
+					className="mx-auto px-2 text-muted-foreground underline hover:text-foreground"
+				>
 					{COPY.newDateDecline}
-				</button>
+				</Button>
 			</div>
 		</>
 	);

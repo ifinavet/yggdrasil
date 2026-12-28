@@ -1,6 +1,7 @@
 "use client";
 
 import { closedDateLabel } from "@workspace/shared/semester/labels";
+import { Button } from "@workspace/ui/components/button";
 import { Panel, PanelBody, PanelNote } from "@workspace/ui/components/panel";
 import { cn } from "@workspace/ui/lib/utils";
 import { Check, MessageCircle } from "lucide-react";
@@ -99,18 +100,17 @@ export function DatesCard({
 							isRequested && "border-dashed border-foreground/40",
 						);
 						return clickable ? (
-							<button
+							<Button
 								key={date}
+								variant={null}
+								size="inline"
 								type="button"
 								disabled={pending}
 								onClick={() => pick(date)}
-								className={cn(
-									style,
-									"transition-colors hover:border-foreground/40 hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
-								)}
+								className={cn(style, "hover:border-foreground/40 hover:bg-muted")}
 							>
 								{label}
-							</button>
+							</Button>
 						) : (
 							<span key={date} className={style}>
 								{label}

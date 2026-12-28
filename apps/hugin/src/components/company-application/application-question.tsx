@@ -1,6 +1,6 @@
-import { cn } from "@workspace/ui/lib/utils";
+import { Input } from "@workspace/ui/components/input";
+import { Textarea } from "@workspace/ui/components/textarea";
 import type { ComponentProps, ReactNode } from "react";
-import { inputClass, textareaClass } from "@/components/form-controls";
 import { getQuestionDescriptionIds, QuestionBlock } from "@/components/input-cards/question-block";
 import { isOptionalQuestion, type QuestionKey, questionNumber } from "@/lib/company-application";
 import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-questions";
@@ -64,11 +64,12 @@ export function TextAnswer({
 	}
 >) {
 	return (
-		<input
-			type="text"
+		<Input
+			inputSize="lg"
+			aria-invalid={invalid || undefined}
 			{...props}
 			onChange={(event) => onValueChange(event.target.value)}
-			className={cn(inputClass(invalid), className)}
+			className={className}
 		/>
 	);
 }
@@ -85,10 +86,12 @@ export function LongTextAnswer({
 	}
 >) {
 	return (
-		<textarea
+		<Textarea
+			inputSize="lg"
+			aria-invalid={invalid || undefined}
 			{...props}
 			onChange={(event) => onValueChange(event.target.value)}
-			className={cn(textareaClass(invalid), className)}
+			className={className}
 		/>
 	);
 }

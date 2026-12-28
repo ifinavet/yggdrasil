@@ -84,14 +84,16 @@ function SortHeader({
 			className={`border-b px-3 py-2 font-normal whitespace-nowrap ${right ? "text-right" : ""}`}
 			aria-sort={active ? direction : "none"}
 		>
-			<button
+			<Button
 				type="button"
-				className={`hover:text-foreground ${active ? "font-medium text-foreground" : ""}`}
+				variant={null}
+				size="inline"
+				className={`hover:text-foreground ${active ? "text-foreground" : "font-normal"}`}
 				onClick={onSort}
 			>
 				{label}
 				{active && arrow}
-			</button>
+			</Button>
 		</th>
 	);
 }
