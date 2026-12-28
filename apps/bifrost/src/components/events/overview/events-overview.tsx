@@ -2,6 +2,7 @@
 
 import type { api } from "@workspace/backend/convex/api";
 import type { EventsListGuideStep } from "@workspace/shared/events/guide";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { Fold } from "@workspace/ui/components/fold";
 import { SearchField } from "@workspace/ui/components/search-field";
@@ -92,9 +93,9 @@ export function EventsOverview({
 			{upcoming.length > 0 ? (
 				<>
 					<SectionTitle>Andre bedriftspresentasjoner</SectionTitle>
-					<div className="overflow-hidden rounded-lg border bg-card">
+					<Box className="overflow-hidden">
 						<EventsTable events={upcoming} now={now} />
-					</div>
+					</Box>
 				</>
 			) : null}
 

@@ -3,10 +3,11 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
 import { formatDay, hasSemesterEnded } from "@workspace/shared/time";
-import { Panel } from "@workspace/ui/components/products/panel";
+import { EmptyState } from "@workspace/ui/components/empty-state";
+import { Panel } from "@workspace/ui/components/panel";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useQuery } from "convex/react";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { AddPlanEventButton } from "./plan/add-plan-event";
 import { PlanCards } from "./plan/plan-cards";
 import {
@@ -67,15 +68,6 @@ export function PlanTab({
 				/>
 			)}
 		</div>
-	);
-}
-
-function EmptyState({ title, children }: Readonly<{ title: string; children?: ReactNode }>) {
-	return (
-		<Panel className="px-4 py-14 text-center">
-			<p className="text-base font-semibold">{title}</p>
-			{children && <p className="mt-1.5 mb-4 text-[13.5px] text-muted-foreground">{children}</p>}
-		</Panel>
 	);
 }
 

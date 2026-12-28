@@ -11,8 +11,8 @@ import { formatDay } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
-import { Callout } from "@workspace/ui/components/products/callout";
-import { Panel, PanelBody } from "@workspace/ui/components/products/panel";
+import { Note } from "@workspace/ui/components/note";
+import { Panel, PanelBody } from "@workspace/ui/components/panel";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@workspace/ui/components/tooltip";
 import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { useMutation } from "convex/react";
@@ -163,8 +163,8 @@ export function StatusCard({
 			<PanelBody className="grid gap-4">
 				<StatusSteps details={details} />
 
-				<Callout
-					tone={status === "new_date_requested" ? "warning" : "info"}
+				<Note
+					tone={status === "new_date_requested" ? "warn" : "info"}
 					icon={<StatusIcon status={status} />}
 					action={actions}
 					className="text-[13.5px]"
@@ -178,7 +178,7 @@ export function StatusCard({
 					{semesterClosed &&
 						(status === "applied" || status === "new_date_requested") &&
 						" Semesteret er stengt, så datoer og tilbud kan ikke endres."}
-				</Callout>
+				</Note>
 
 				{status === "offer_sent" && offer?.status === "pending" && (
 					<PendingOfferLink application={application} offer={offer} />

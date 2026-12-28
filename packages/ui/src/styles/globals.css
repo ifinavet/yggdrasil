@@ -44,6 +44,8 @@
 	--success-surface-foreground: oklch(0.4 0.09 155);
 	--danger-surface: oklch(0.95 0.03 20);
 	--danger-surface-foreground: oklch(0.45 0.15 25);
+	--info-surface: var(--primary-light);
+	--info-surface-foreground: var(--primary-text);
 	--series-external: oklch(0.68 0.09 264);
 	--series-jobs: oklch(0.6 0.118 184.704);
 	--sidebar: oklch(0.985 0 0);
@@ -103,6 +105,8 @@
 	--success-surface-foreground: oklch(0.9 0.07 155);
 	--danger-surface: oklch(0.29 0.07 22);
 	--danger-surface-foreground: oklch(0.9 0.05 20);
+	--info-surface: var(--accent);
+	--info-surface-foreground: var(--accent-foreground);
 	--series-external: oklch(0.62 0.1 264);
 	--series-jobs: oklch(0.65 0.118 184.704);
 	--sidebar: oklch(0.21 0.006 285.885);
@@ -166,6 +170,8 @@
 	--color-success-surface-foreground: var(--success-surface-foreground);
 	--color-danger-surface: var(--danger-surface);
 	--color-danger-surface-foreground: var(--danger-surface-foreground);
+	--color-info-surface: var(--info-surface);
+	--color-info-surface-foreground: var(--info-surface-foreground);
 	--color-series-external: var(--series-external);
 	--color-series-jobs: var(--series-jobs);
 	--radius-sm: calc(var(--radius) - 4px);

@@ -2,6 +2,7 @@
 
 import { formatPhone } from "@workspace/shared/organization/contact";
 import { isBoardMember } from "@workspace/shared/organization/position";
+import { Box } from "@workspace/ui/components/box";
 import { cn } from "@workspace/ui/lib/utils";
 import { ChevronDown, LockKeyhole } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
@@ -136,7 +137,7 @@ export function MemberList({
 					{section.members.length}
 				</span>
 			</h3>
-			<ul className="divide-y overflow-clip rounded-lg border bg-card">
+			<Box as="ul" divided className="overflow-clip">
 				{section.members.map((member) => (
 					<MemberRow
 						key={member._id}
@@ -147,7 +148,7 @@ export function MemberList({
 						onOpenChange={(open) => onOpenChange(open ? member._id : undefined)}
 					/>
 				))}
-			</ul>
+			</Box>
 		</section>
 	));
 }

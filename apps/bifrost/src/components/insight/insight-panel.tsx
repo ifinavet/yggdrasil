@@ -1,5 +1,6 @@
 "use client";
 
+import { Box } from "@workspace/ui/components/box";
 import { cn } from "@workspace/ui/lib/utils";
 import { type ReactNode, useState } from "react";
 import { useIsPhone } from "./use-insight-params";
@@ -112,7 +113,7 @@ export function InsightPanel({
 	const fade =
 		"[@media(hover:hover)]:group-[:not(:hover,:focus-within)]/panel:opacity-0 transition-opacity";
 	return (
-		<section className="group/panel min-w-0 rounded-lg border bg-card text-card-foreground">
+		<Box as="section" className="group/panel min-w-0">
 			<div className="flex min-h-11 items-center gap-3 px-4 pt-3 pb-1 font-semibold max-md:min-h-10 max-md:flex-wrap max-md:gap-y-1.5 max-md:px-3">
 				<h2 className="min-w-0 flex-1 text-sm font-semibold max-md:min-w-36">{title}</h2>
 				<div className="ml-auto flex shrink-0 items-center gap-3.5 text-[13px] font-normal whitespace-nowrap max-md:min-w-0 max-md:shrink">
@@ -145,7 +146,7 @@ export function InsightPanel({
 					{children}
 				</>
 			)}
-		</section>
+		</Box>
 	);
 }
 

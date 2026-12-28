@@ -1,4 +1,5 @@
 import type { api } from "@workspace/backend/convex/api";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { CompanyLogo } from "@workspace/ui/components/company-logo";
 import { FieldError, FieldLabel } from "@workspace/ui/components/field";
@@ -56,7 +57,7 @@ export function CompanyConfirmCard(props: ReviewFields) {
 	});
 
 	return (
-		<div className="flex flex-col gap-5 rounded-xl border bg-card p-5">
+		<Box className="flex flex-col gap-5 rounded-xl p-5">
 			<div className="flex items-start gap-4">
 				<div className="relative flex-none">
 					{changes.state.value.logo ? (
@@ -121,13 +122,13 @@ export function CompanyConfirmCard(props: ReviewFields) {
 						}}
 					/>
 				))}
-		</div>
+		</Box>
 	);
 }
 
 function SavedChanges({ onEdit }: Readonly<{ onEdit: () => void }>) {
 	return (
-		<Note role="status" icon={CircleCheck}>
+		<Note role="status" icon={<CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0" />}>
 			<div className="flex items-start gap-3">
 				<div className="flex min-w-0 flex-1 flex-col gap-1">
 					<span className="font-medium">{companyCopy.changesSaved}</span>
@@ -173,7 +174,7 @@ function CompanyChangeFields({ card, changes, renderField, onSaved }: ReviewFiel
 	const changesError = saveErrors[changes.name];
 
 	return (
-		<div className="flex flex-col gap-5 rounded-lg border p-4">
+		<Box tone="plain" className="flex flex-col gap-5 p-4">
 			<div className="flex flex-col gap-1">
 				<span className="font-semibold">{companyCopy.changesLegend}</span>
 				<span className="text-sm text-muted-foreground">{companyCopy.changesHint}</span>
@@ -201,6 +202,6 @@ function CompanyChangeFields({ card, changes, renderField, onSaved }: ReviewFiel
 			<Button type="button" className="w-fit" onClick={save}>
 				{companyCopy.saveChanges}
 			</Button>
-		</div>
+		</Box>
 	);
 }

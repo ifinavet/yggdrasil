@@ -3,6 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import { formatDay } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
+import { Box } from "@workspace/ui/components/box";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useQuery } from "convex/react";
 import type { ArchivedMeeting } from "./history";
@@ -21,11 +22,11 @@ function Details({ meeting }: Readonly<{ meeting: ArchivedMeeting }>) {
 				<DocButton docUrl={docUrl} />
 			</div>
 			{(name || chair || secretary) && (
-				<dl className="flex flex-wrap gap-x-10 gap-y-4 rounded-lg border bg-card p-4 text-sm">
+				<Box as="dl" className="flex flex-wrap gap-x-10 gap-y-4 p-4 text-sm">
 					{name && <Fact label="Møte">{name}</Fact>}
 					{chair && <Fact label="Ordstyrer">{chair}</Fact>}
 					{secretary && <Fact label="Referent">{secretary}</Fact>}
-				</dl>
+				</Box>
 			)}
 			<Minutes id={meeting._id} docUrl={docUrl} status="held" />
 		</>

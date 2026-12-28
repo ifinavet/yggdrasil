@@ -11,9 +11,9 @@ import {
 	semesterLabel,
 } from "@workspace/shared/products";
 import { Badge } from "@workspace/ui/components/badge";
+import { Panel, PanelBody, PanelNote } from "@workspace/ui/components/panel";
 import { MiniBars } from "@workspace/ui/components/products/mini-bars";
 import { ProductOfferCard } from "@workspace/ui/components/products/offer-card";
-import { Panel, PanelBody, PanelNote } from "@workspace/ui/components/products/panel";
 import { Timeline, TimelineItem } from "@workspace/ui/components/products/timeline";
 import type { FunctionReturnType } from "convex/server";
 import { type ProductFormValues, toProductInput } from "./product-form-values";

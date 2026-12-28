@@ -1,6 +1,7 @@
 "use client";
 
 import type { Id } from "@workspace/backend/convex/dataModel";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { Label } from "@workspace/ui/components/label";
 import { RadioGroup, RadioGroupItem } from "@workspace/ui/components/radio-group";
@@ -26,9 +27,12 @@ import { useCallback } from "react";
 function ResponsiveFilter({ children }: Readonly<{ children: React.ReactNode }>) {
 	return (
 		<>
-			<div className="hidden h-fit w-fit space-y-6 rounded-lg border px-4 py-6 shadow-xs md:inline-block">
+			<Box
+				tone="plain"
+				className="hidden h-fit w-fit space-y-6 px-4 py-6 shadow-xs md:inline-block"
+			>
 				{children}
-			</div>
+			</Box>
 			<div className="mx-6 inline-block w-fit md:hidden">
 				<Sheet>
 					<SheetTrigger asChild>

@@ -1,5 +1,6 @@
 import type { NewCompany } from "@workspace/shared/job-listing-orders";
 import { formatOrgNumber } from "@workspace/shared/semester/org-number";
+import { Box } from "@workspace/ui/components/box";
 import { type FormField, LabeledField, TextField } from "@workspace/ui/components/form-fields";
 import { RichTextEditor } from "@workspace/ui/components/rich-text-editor";
 import type { ReactNode } from "react";
@@ -19,7 +20,7 @@ export function NewCompanyFields({
 	) => ReactNode;
 }>) {
 	return (
-		<div className="flex flex-col gap-5 rounded-xl border bg-card p-5">
+		<Box className="flex flex-col gap-5 rounded-xl p-5">
 			<div className="grid gap-5 sm:grid-cols-2">
 				<ReadOnlyValue label={companyCopy.registryName} value={registryName} />
 				<ReadOnlyValue label={companyCopy.orgNumber} value={formatOrgNumber(orgNumber)} />
@@ -53,7 +54,7 @@ export function NewCompanyFields({
 					)}
 				</LabeledField>
 			))}
-		</div>
+		</Box>
 	);
 }
 

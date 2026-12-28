@@ -2,8 +2,9 @@
 import { MIN_INTERVIEW_NOTICE_MS } from "@workspace/shared/admissions";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { ActionButton } from "@workspace/ui/components/action-button";
+import { Box } from "@workspace/ui/components/box";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog";
-import { Callout } from "@workspace/ui/components/products/callout";
+import { Note } from "@workspace/ui/components/note";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { type TimeSuggestion, TimeSuggestions } from "../candidates/time-suggestions";
 import {
@@ -83,7 +84,7 @@ export function UnmatchedCandidates({
 						invitasjonene.
 					</p>
 					{demand && (
-						<Callout tone="info">
+						<Note>
 							<div className="grid gap-2 wrap-anywhere">
 								<strong>
 									{single ? "Mulig intervjutid" : "Flest kan"}{" "}
@@ -108,13 +109,15 @@ export function UnmatchedCandidates({
 									{filtered ? "Vis alle søkerne" : filterLabel}
 								</ActionButton>
 							</div>
-						</Callout>
+						</Note>
 					)}
 					<ul className="grid min-w-0 gap-3">
 						{(filtered?.candidates ?? candidates).map((candidate) => (
-							<li
+							<Box
+								as="li"
+								tone="plain"
 								key={candidate._id}
-								className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 rounded-lg border p-4 wrap-anywhere"
+								className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 p-4 wrap-anywhere"
 							>
 								<div className="flex flex-wrap items-center justify-between gap-2">
 									<ActionButton
@@ -163,7 +166,7 @@ export function UnmatchedCandidates({
 										onPick={(initial) => setEditing({ id: candidate._id, initial })}
 									/>
 								</div>
-							</li>
+							</Box>
 						))}
 					</ul>
 				</DialogContent>

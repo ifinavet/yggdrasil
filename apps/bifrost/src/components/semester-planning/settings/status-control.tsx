@@ -3,6 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
 import { convexErrorMessage } from "@workspace/shared/utils";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { Switch } from "@workspace/ui/components/switch";
 import { useMutation } from "convex/react";
@@ -47,7 +48,7 @@ export function StatusControl({ semester }: Readonly<{ semester: Doc<"semesters"
 	}
 
 	return (
-		<div className="flex items-center justify-between gap-3 rounded-lg border p-3">
+		<Box tone="plain" className="flex items-center justify-between gap-3 p-3">
 			<div className="min-w-0">
 				<p id="semester-status-label" className="text-sm font-medium">
 					Åpne for søknader
@@ -72,6 +73,6 @@ export function StatusControl({ semester }: Readonly<{ semester: Doc<"semesters"
 					onCheckedChange={(open) => void change(open ? "open" : "draft")}
 				/>
 			)}
-		</div>
+		</Box>
 	);
 }

@@ -4,6 +4,7 @@ import { productOfRow } from "@workspace/shared/products";
 import { ESCAPE_LABELS, studentRange, VENUE_LABELS } from "@workspace/shared/semester/labels";
 import { formatOrgNumber } from "@workspace/shared/semester/org-number";
 import { formatDay } from "@workspace/shared/time";
+import { Box } from "@workspace/ui/components/box";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Check } from "lucide-react";
@@ -37,9 +38,10 @@ export function ApplicationReceipt({ receipt }: Readonly<{ receipt: Receipt }>) 
 			</p>
 			<p className="m-0 mt-2 text-[13.5px] text-muted-foreground">{COPY.receipt.keep}</p>
 
-			<section
+			<Box
+				as="section"
 				aria-labelledby="receipt-summary"
-				className="mt-[18px] rounded-[14px] border border-border bg-card px-4 py-3.5"
+				className="mt-[18px] rounded-xl px-4 py-3.5"
 			>
 				<h2
 					id="receipt-summary"
@@ -68,7 +70,7 @@ export function ApplicationReceipt({ receipt }: Readonly<{ receipt: Receipt }>) 
 						))}
 					</Row>
 				</dl>
-			</section>
+			</Box>
 
 			<p className="m-0 mt-[18px] text-center text-[13.5px] text-muted-foreground">
 				{COPY.receipt.wrong}{" "}

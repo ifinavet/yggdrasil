@@ -4,6 +4,7 @@ import { api } from "@workspace/backend/convex/api";
 import { ORDER_RECEIPT_REDIRECT_SECONDS } from "@workspace/shared/job-listing-orders";
 import { formatNokFromOre } from "@workspace/shared/products";
 import { convexErrorMessage } from "@workspace/shared/utils";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { FieldError, FieldLabel } from "@workspace/ui/components/field";
 import { Note } from "@workspace/ui/components/note";
@@ -40,7 +41,11 @@ export function OrderReceipt({ token, receipt }: Readonly<{ token: string; recei
 				{receiptCopy.title}
 			</h1>
 			<p className="m-0 mb-6 text-[14.5px]">{receiptCopy.body}</p>
-			<dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-3 rounded-xl border p-5 text-sm print:border-black">
+			<Box
+				as="dl"
+				tone="plain"
+				className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-3 rounded-xl p-5 text-sm print:border-black"
+			>
 				<ReceiptRow label={receiptCopy.reference}>
 					<span className="font-mono font-semibold">{receipt.reference}</span>
 				</ReceiptRow>
@@ -58,7 +63,7 @@ export function OrderReceipt({ token, receipt }: Readonly<{ token: string; recei
 						))}
 					</ul>
 				</ReceiptRow>
-			</dl>
+			</Box>
 			{receipt.updateRequested && (
 				<Note className="mt-4 print:bg-transparent print:px-0 print:text-foreground">
 					{receiptCopy.updateRequested}

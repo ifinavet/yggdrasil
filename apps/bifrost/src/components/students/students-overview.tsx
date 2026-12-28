@@ -104,9 +104,7 @@ export default function StudentsOverview() {
 					className="max-w-[80ch]"
 				/>
 			</div>
-			<div className="overflow-clip rounded-md border">
-				<DataTable columns={columns} data={data} onRowClick={handleRowClick} />
-			</div>
+			<DataTable columns={columns} data={data} onRowClick={handleRowClick} />
 			<Button
 				onClick={() => loadMore(25)}
 				disabled={status !== "CanLoadMore"}

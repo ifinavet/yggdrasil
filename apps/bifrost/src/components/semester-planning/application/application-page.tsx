@@ -4,7 +4,7 @@ import { api } from "@workspace/backend/convex/api";
 import { semesterName } from "@workspace/shared/semester/labels";
 import { Button } from "@workspace/ui/components/button";
 import { CompanyLogo } from "@workspace/ui/components/company-logo";
-import { Panel } from "@workspace/ui/components/products/panel";
+import { Panel } from "@workspace/ui/components/panel";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { type Preloaded, useMutation, usePreloadedQuery, useQuery } from "convex/react";
 import { CalendarDays, ExternalLink, Plus } from "lucide-react";

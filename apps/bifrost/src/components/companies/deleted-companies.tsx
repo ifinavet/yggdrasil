@@ -3,6 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import { formatOrgNumber } from "@workspace/shared/semester/org-number";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import {
 	Dialog,
@@ -12,6 +13,7 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "@workspace/ui/components/dialog";
+import { EmptyState } from "@workspace/ui/components/empty-state";
 import { FieldError } from "@workspace/ui/components/field";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
@@ -70,20 +72,16 @@ function DeletedCompaniesList() {
 	}
 
 	if (status === "Exhausted" && results.length === 0) {
-		return (
-			<p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-				Ingen slettede bedrifter.
-			</p>
-		);
+		return <EmptyState>Ingen slettede bedrifter.</EmptyState>;
 	}
 
 	return (
 		<>
-			<ul className="divide-y rounded-lg border">
+			<Box as="ul" tone="plain" divided>
 				{results.map((company) => (
 					<DeletedCompanyRow key={company.deletionId} company={company} />
 				))}
-			</ul>
+			</Box>
 			{status === "Exhausted" ? null : (
 				<Button
 					variant="outline"

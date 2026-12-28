@@ -5,6 +5,7 @@ import type { Id } from "@workspace/backend/convex/dataModel";
 import { defaultFeedbackFields } from "@workspace/shared/feedback";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import {
 	Select,
@@ -199,7 +200,7 @@ function FeedbackFormList({
 
 	return (
 		<>
-			<div className="overflow-hidden rounded-lg border bg-card">
+			<Box className="overflow-hidden">
 				{status === "LoadingFirstPage" && (
 					<output className="block px-5 py-4 text-sm text-muted-foreground">
 						Henter skjemaer …
@@ -245,7 +246,7 @@ function FeedbackFormList({
 						</span>
 					</div>
 				))}
-			</div>
+			</Box>
 			{status === "CanLoadMore" && (
 				<Button variant="outline" className="self-start" onClick={onLoadMore}>
 					Hent flere skjemaer

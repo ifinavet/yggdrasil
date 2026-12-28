@@ -1,4 +1,5 @@
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
+import { Box } from "@workspace/ui/components/box";
 import { CalendarDays, Users } from "lucide-react";
 import Image from "next/image";
 
@@ -13,7 +14,7 @@ export type EventCardType = {
 
 export default function EventCard({ event }: Readonly<{ event: EventCardType }>) {
 	return (
-		<div className="flex h-100 flex-col overflow-clip rounded-lg border border-primary/10 shadow-md">
+		<Box tone="plain" className="flex h-100 flex-col overflow-clip border-primary/10 shadow-md">
 			<div className="relative grid h-32 place-content-center px-8 py-6 md:h-48 lg:h-52 dark:bg-white/95">
 				{event.companyImage && (
 					<Image
@@ -42,6 +43,6 @@ export default function EventCard({ event }: Readonly<{ event: EventCardType }>)
 					</div>
 				)}
 			</div>
-		</div>
+		</Box>
 	);
 }

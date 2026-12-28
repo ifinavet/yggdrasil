@@ -4,7 +4,7 @@ import {
 	studentRange,
 	VENUE_LABELS,
 } from "@workspace/shared/semester/labels";
-import { Panel, PanelBody } from "@workspace/ui/components/products/panel";
+import { Panel, PanelBody } from "@workspace/ui/components/panel";
 import type { ReactNode } from "react";
 import { ProductName } from "@/components/products/product-name";
 import { EditEventInfo } from "./edit-details";

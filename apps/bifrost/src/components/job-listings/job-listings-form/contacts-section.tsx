@@ -119,7 +119,6 @@ export default function ContactsSection({ companyId, field }: Readonly<ContactsS
 					columns={columns}
 					data={contactsData}
 					emptyMessage="Ingen kontakter lagt til."
-					styles={{ container: "rounded-md border" }}
 				/>
 			</div>
 			<FieldDescription>Dette er en liste over kontakter for stillingsannonsen.</FieldDescription>

@@ -1,7 +1,7 @@
 "use client";
 
 import { closedDateLabel } from "@workspace/shared/semester/labels";
-import { Panel, PanelBody, PanelNote } from "@workspace/ui/components/products/panel";
+import { Panel, PanelBody, PanelNote } from "@workspace/ui/components/panel";
 import { cn } from "@workspace/ui/lib/utils";
 import { Check, MessageCircle } from "lucide-react";
 import { useState } from "react";

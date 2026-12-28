@@ -1,6 +1,7 @@
 "use client";
 
 import type { api } from "@workspace/backend/convex/api";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import {
 	DropdownMenu,
@@ -25,8 +26,6 @@ import UpdateMainSponsor from "./main-sponsor/update-main-sponsor";
 import { PageTitle } from "./page-title";
 
 type Entry = "member" | "boardMember" | "position" | "group";
-
-const ENTRY_CARD = "rounded-lg border bg-card p-4";
 
 const ENTRY_TABS: Record<Entry, string> = {
 	member: "members",
@@ -145,16 +144,15 @@ export function OrganizationAdmin({
 						action={<CheckNowButton disabled={!access.google && !access.slack} />}
 						notices={<AccessList overview={access} />}
 						entry={
-							(entry === "member" && (
-								<OnboardMemberForm
-									domain={access.domain}
-									onClose={closeEntry}
-									className={ENTRY_CARD}
-								/>
-							)) ||
-							(entry === "boardMember" && (
-								<AddBoardMember members={members} onClose={closeEntry} className={ENTRY_CARD} />
-							))
+							(entry === "member" || entry === "boardMember") && (
+								<Box className="p-4">
+									{entry === "member" ? (
+										<OnboardMemberForm domain={access.domain} onClose={closeEntry} />
+									) : (
+										<AddBoardMember members={members} onClose={closeEntry} />
+									)}
+								</Box>
+							)
 						}
 						footer={<FormerMembers domain={access.domain} />}
 					/>

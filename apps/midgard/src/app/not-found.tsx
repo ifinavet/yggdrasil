@@ -1,4 +1,5 @@
 import { WEB_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import ResponsiveCenterContainer from "@workspace/ui/components/responsive-center-container";
 import { Home } from "lucide-react";
@@ -31,19 +32,19 @@ export default function NotFound() {
 				</div>
 
 				<div className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-3">
-					<div className="rounded-lg border p-4 text-left">
+					<Box tone="plain" className="p-4 text-left">
 						<h3 className="mb-1 font-semibold">Sjekk URL</h3>
 						<p className="text-sm text-muted-foreground">
 							Vennligst kontroller at nettadressen er skrevet riktig.
 						</p>
-					</div>
-					<div className="rounded-lg border p-4 text-left">
+					</Box>
+					<Box tone="plain" className="p-4 text-left">
 						<h3 className="mb-1 font-semibold">Gå til forsiden</h3>
 						<p className="text-sm text-muted-foreground">
 							Finn det du trenger fra forsiden eller toppmenyen.
 						</p>
-					</div>
-					<div className="rounded-lg border p-4 text-left">
+					</Box>
+					<Box tone="plain" className="p-4 text-left">
 						<h3 className="mb-1 font-semibold">Kontakt oss</h3>
 						<p className="text-sm text-muted-foreground">
 							Trenger du hjelp? Ta kontakt med support hvis problemet vedvarer.
@@ -54,7 +55,7 @@ export default function NotFound() {
 						>
 							Send oss en mail
 						</a>
-					</div>
+					</Box>
 				</div>
 			</div>
 		</ResponsiveCenterContainer>

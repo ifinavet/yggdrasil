@@ -4,6 +4,7 @@ import { api } from "@workspace/backend/convex/api";
 import { SEMESTER_LABEL, semesterName } from "@workspace/shared/semester/labels";
 import { hasSemesterEnded } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
+import { EmptyState } from "@workspace/ui/components/empty-state";
 import {
 	Select,
 	SelectContent,
@@ -75,12 +76,9 @@ export function SemesterPlanner({
 				onCreated={(semester) => navigate({ semester, tab: "innstillinger" })}
 			/>
 		) : (
-			<div className="rounded-lg border bg-card px-4 py-14 text-center">
-				<p className="font-semibold">Ingen semestre ennå</p>
-				<p className="mt-1 text-sm text-muted-foreground">
-					Bedriftskontakten oppretter semesteret i Bifrost.
-				</p>
-			</div>
+			<EmptyState title="Ingen semestre ennå">
+				Bedriftskontakten oppretter semesteret i Bifrost.
+			</EmptyState>
 		);
 	}
 

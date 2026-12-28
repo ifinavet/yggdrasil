@@ -3,6 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
 import { semesterName } from "@workspace/shared/semester/labels";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
@@ -20,7 +21,7 @@ export function DeleteSemesterButton({ semester }: Readonly<{ semester: Doc<"sem
 	const isOpen = semester.status === "open";
 
 	return (
-		<div className="flex items-center justify-between gap-3 rounded-lg border border-destructive/30 p-3">
+		<Box tone="plain" className="flex items-center justify-between gap-3 border-destructive/30 p-3">
 			<div className="min-w-0">
 				<p className="text-sm font-medium">Slett semester</p>
 				<p className="text-xs text-muted-foreground">
@@ -60,6 +61,6 @@ export function DeleteSemesterButton({ semester }: Readonly<{ semester: Doc<"sem
 					)
 				}
 			/>
-		</div>
+		</Box>
 	);
 }

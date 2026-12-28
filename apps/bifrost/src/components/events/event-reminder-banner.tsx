@@ -63,11 +63,9 @@ export function EventReminderBanner({ eventId }: Readonly<{ eventId: Id<"events"
 			<Note
 				tone={reminder.delivered ? "ok" : "warn"}
 				role="status"
-				className="max-w-3xl items-center"
-			>
-				<div className="flex flex-wrap items-center justify-between gap-3">
-					<p className="text-sm">{statusText(reminder)}</p>
-					<div className="flex flex-wrap gap-2">
+				className="max-w-3xl"
+				action={
+					<>
 						{sent && !reminder.delivered && reminder.sendable ? (
 							<Button type="button" size="sm" disabled={retrying} onClick={() => void onRetry()}>
 								Prøv igjen
@@ -81,8 +79,10 @@ export function EventReminderBanner({ eventId }: Readonly<{ eventId: Id<"events"
 						>
 							{sent ? "Endre informasjonen" : "Send påminnelsen"}
 						</Button>
-					</div>
-				</div>
+					</>
+				}
+			>
+				{statusText(reminder)}
 			</Note>
 			<Dialog open={open} onOpenChange={setOpen}>
 				<DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">

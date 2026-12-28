@@ -1,6 +1,7 @@
 import { api } from "@workspace/backend/convex/api";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Badge } from "@workspace/ui/components/badge";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { CompanyLogo } from "@workspace/ui/components/company-logo";
 import { SafeHtml } from "@workspace/ui/components/safe-html";
@@ -31,7 +32,7 @@ export function CompanyUpdateReview({ update }: Readonly<{ update: CompanyUpdate
 	}
 
 	return (
-		<div className="flex flex-col gap-4 rounded-lg border p-4">
+		<Box tone="plain" className="flex flex-col gap-4 p-4">
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<p className="text-sm font-medium">Endring i bedriftsinformasjonen</p>
 				{update.status === "pending" ? (
@@ -58,7 +59,7 @@ export function CompanyUpdateReview({ update }: Readonly<{ update: CompanyUpdate
 					</Button>
 				</div>
 			)}
-		</div>
+		</Box>
 	);
 }
 

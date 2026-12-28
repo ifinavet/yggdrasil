@@ -7,6 +7,7 @@ import {
 } from "@workspace/shared/admissions";
 import { minutesToClock as clock, MINUTE_MS } from "@workspace/shared/time";
 import { ActionButton } from "@workspace/ui/components/action-button";
+import { Box } from "@workspace/ui/components/box";
 
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { Input } from "@workspace/ui/components/input";
@@ -43,7 +44,7 @@ export function AvailabilityFields({
 					if (next) updateDay(day, [...times, { day, ...next }]);
 				};
 				return (
-					<fieldset key={day} className="min-w-0 rounded-xl border px-4 py-3">
+					<Box as="fieldset" tone="plain" key={day} className="min-w-0 rounded-xl px-4 py-3">
 						<legend className="sr-only">{label}</legend>
 						<label
 							className="flex cursor-pointer items-center gap-3 text-sm font-medium"
@@ -125,7 +126,7 @@ export function AvailabilityFields({
 								Legg til tidsrom
 							</ActionButton>
 						)}
-					</fieldset>
+					</Box>
 				);
 			})}
 		</div>

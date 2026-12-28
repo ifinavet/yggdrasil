@@ -3,6 +3,7 @@ import { api } from "@workspace/backend/convex/api";
 import { POINT_LIMIT, totalPoints } from "@workspace/shared/constants";
 import { EVENT_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
+import { Box } from "@workspace/ui/components/box";
 import { cn } from "@workspace/ui/lib/utils";
 import { fetchQuery } from "convex/nextjs";
 
@@ -25,9 +26,10 @@ export default async function Points({ className }: Readonly<{ className?: strin
 	const numberOfPoints = totalPoints(points ?? []);
 
 	return (
-		<div
+		<Box
+			tone="plain"
 			className={cn(
-				"grid gap-4 rounded-lg border border-primary/20 px-8 py-10 shadow-sm dark:bg-zinc-800",
+				"grid gap-4 border-primary/20 px-8 py-10 shadow-sm dark:bg-zinc-800",
 				className,
 			)}
 		>
@@ -49,15 +51,17 @@ export default async function Points({ className }: Readonly<{ className?: strin
 				{points && points.length > 0 && (
 					<ul className="grid gap-3">
 						{points.map((point) => (
-							<li
+							<Box
+								as="li"
+								tone="plain"
 								key={point._id}
-								className="grid gap-1 rounded-md border border-primary/20 px-4 py-3 text-sm"
+								className="grid gap-1 border-primary/20 px-4 py-3 text-sm"
 							>
 								<span>{point.reason}</span>
 								<span className="text-zinc-600 dark:text-muted-foreground">
 									{`Forsvinner ${formatOsloDate(point.expiresAt, DATE_PATTERNS.shortDateWithYear)}`}
 								</span>
-							</li>
+							</Box>
 						))}
 					</ul>
 				)}
@@ -110,6 +114,6 @@ export default async function Points({ className }: Readonly<{ className?: strin
 					{EVENT_CONTACT_EMAIL}
 				</a>
 			</p>
-		</div>
+		</Box>
 	);
 }

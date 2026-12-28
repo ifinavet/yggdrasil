@@ -8,6 +8,7 @@ import {
 	tableFeatures,
 	useTable,
 } from "@tanstack/react-table";
+import { Box } from "@workspace/ui/components/box";
 import {
 	Table,
 	TableBody,
@@ -55,57 +56,55 @@ export default function BaseDataTable<TData extends RowData>({
 	const rows = table.getRowModel().rows;
 	const clickRow = (row: Row<DataTableFeatures, TData>) => onRowClick && (() => onRowClick(row));
 
-	const rendered = (
-		<Table className={styles.table}>
-			<TableHeader className={styles.header}>
-				{table.getHeaderGroups().map((headerGroup) => (
-					<TableRow key={headerGroup.id}>
-						{headerGroup.headers.map((header) => (
-							<TableHead key={header.id} className={styles.head}>
-								{header.isPlaceholder
-									? null
-									: flexRender(header.column.columnDef.header, header.getContext())}
-							</TableHead>
-						))}
-					</TableRow>
-				))}
-			</TableHeader>
-			<TableBody>
-				{rows.length ? (
-					rows.map((row) => {
-						const onClick = clickRow(row);
-						return (
-							<TableRow
-								key={row.id}
-								className={cn(onClick && "cursor-pointer", styles.row)}
-								onClick={
-									onClick
-										? (event) => {
-												if (isRowClick(event.currentTarget, event.target as Element)) onClick();
-											}
-										: undefined
-								}
-							>
-								{row.getAllCells().map((cell) => (
-									<TableCell key={cell.id}>
-										{flexRender(cell.column.columnDef.cell, cell.getContext())}
-									</TableCell>
-								))}
-							</TableRow>
-						);
-					})
-				) : (
-					<TableRow>
-						<TableCell colSpan={columns.length} className={cn("text-center", styles.emptyCell)}>
-							{emptyMessage}
-						</TableCell>
-					</TableRow>
-				)}
-			</TableBody>
-		</Table>
+	return (
+		<Box tone="plain" className={cn("overflow-clip", styles.container)}>
+			<Table className={styles.table}>
+				<TableHeader className={styles.header}>
+					{table.getHeaderGroups().map((headerGroup) => (
+						<TableRow key={headerGroup.id}>
+							{headerGroup.headers.map((header) => (
+								<TableHead key={header.id} className={styles.head}>
+									{header.isPlaceholder
+										? null
+										: flexRender(header.column.columnDef.header, header.getContext())}
+								</TableHead>
+							))}
+						</TableRow>
+					))}
+				</TableHeader>
+				<TableBody>
+					{rows.length ? (
+						rows.map((row) => {
+							const onClick = clickRow(row);
+							return (
+								<TableRow
+									key={row.id}
+									className={cn(onClick && "cursor-pointer", styles.row)}
+									onClick={
+										onClick
+											? (event) => {
+													if (isRowClick(event.currentTarget, event.target as Element)) onClick();
+												}
+											: undefined
+									}
+								>
+									{row.getAllCells().map((cell) => (
+										<TableCell key={cell.id}>
+											{flexRender(cell.column.columnDef.cell, cell.getContext())}
+										</TableCell>
+									))}
+								</TableRow>
+							);
+						})
+					) : (
+						<TableRow>
+							<TableCell colSpan={columns.length} className={cn("text-center", styles.emptyCell)}>
+								{emptyMessage}
+							</TableCell>
+						</TableRow>
+					)}
+				</TableBody>
+			</Table>
+		</Box>
 	);
-
-	if (!styles.container) return rendered;
-
-	return <div className={styles.container}>{rendered}</div>;
 }

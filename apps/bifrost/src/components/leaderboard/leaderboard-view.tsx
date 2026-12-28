@@ -3,7 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import { getEventSemester } from "@workspace/shared/time";
 import { Avatar, AvatarFallback, AvatarImage } from "@workspace/ui/components/avatar";
-import { Panel, PanelBody, PanelNote } from "@workspace/ui/components/products/panel";
+import { Panel, PanelBody, PanelNote } from "@workspace/ui/components/panel";
 import { ShareBar } from "@workspace/ui/components/products/share-bar";
 import {
 	Select,

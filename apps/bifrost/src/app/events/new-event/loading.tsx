@@ -1,4 +1,5 @@
 import { placeholderKeys } from "@workspace/shared/utils";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { Separator } from "@workspace/ui/components/separator";
 import { Skeleton } from "@workspace/ui/components/skeleton";
@@ -58,11 +59,11 @@ export default function NewEventLoading() {
 					<Skeleton className="h-10 w-44" />
 					<Skeleton className="h-10 w-32" />
 				</div>
-				<div className="rounded-md border">
+				<Box tone="plain">
 					<div className="p-4">
 						<Skeleton className="h-12 w-full" />
 					</div>
-				</div>
+				</Box>
 				<Skeleton className="mt-2 h-4 w-72" />
 			</div>
 			<Separator />

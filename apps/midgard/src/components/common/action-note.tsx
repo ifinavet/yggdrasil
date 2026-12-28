@@ -10,16 +10,15 @@ export function ActionNote({
 	return (
 		<Note
 			tone="warn"
-			icon={Info}
+			icon={<Info aria-hidden className="size-4 shrink-0" />}
 			role="status"
-			className="bg-warning-surface text-warning-surface-foreground sm:items-center sm:[&>svg]:mt-0"
-		>
-			<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-				<p>{message}</p>
-				<Button size="sm" asChild className="self-start sm:self-auto">
+			action={
+				<Button size="sm" asChild>
 					{children}
 				</Button>
-			</div>
+			}
+		>
+			{message}
 		</Note>
 	);
 }

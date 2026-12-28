@@ -7,6 +7,7 @@ import { splitPlanningEmail } from "@workspace/shared/events/planning-email";
 import { productOfRow } from "@workspace/shared/products";
 import { DATE_PATTERNS, formatOsloDate, osloDateTimeToEpoch } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import {
@@ -19,6 +20,7 @@ import {
 import { EventPlanningForm } from "@workspace/ui/components/event-planning-form";
 import { Field, FieldLabel } from "@workspace/ui/components/field";
 import { Input } from "@workspace/ui/components/input";
+import { Note } from "@workspace/ui/components/note";
 import { SafeHtml } from "@workspace/ui/components/safe-html";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { useAction, useMutation, useQuery } from "convex/react";
@@ -83,17 +85,14 @@ export function EventPlanningPanel({ eventId }: Readonly<{ eventId: Id<"events">
 				<CardContent className="space-y-4">
 					<p className="text-sm text-muted-foreground">{planningStatus(data)}</p>
 					{errors.length > 0 && (
-						<div
-							role="alert"
-							className="rounded-md border border-destructive p-3 text-sm text-destructive"
-						>
+						<Note tone="bad" role="alert">
 							<p className="font-semibold">Oppfølging nødvendig</p>
 							<ul className="list-inside list-disc">
 								{[...new Set(errors)].map((error) => (
 									<li key={error}>{error}</li>
 								))}
 							</ul>
-						</div>
+						</Note>
 					)}
 					<div className="flex flex-wrap gap-2">
 						{ready && <Button onClick={() => open("review")}>Gjennomgå og publiser</Button>}
@@ -295,7 +294,7 @@ function Invitation({
 					</div>
 				))}
 			</dl>
-			<div className="rounded-lg border p-5">
+			<Box tone="plain" className="p-5">
 				<p className="text-sm leading-relaxed whitespace-pre-line">{body}</p>
 				<div className="mt-5 inline-block rounded-md bg-primary px-4 py-2 text-primary-foreground">
 					Planlegg bedriftspresentasjon
@@ -303,7 +302,7 @@ function Invitation({
 				{signature && (
 					<p className="mt-5 text-sm leading-relaxed whitespace-pre-line">{signature}</p>
 				)}
-			</div>
+			</Box>
 			{blockers.length > 0 && (
 				<ul role="alert" className="list-inside list-disc text-sm text-destructive">
 					{blockers.map((blocker) => (
@@ -349,7 +348,7 @@ function Review({ data, onDone }: Readonly<{ data: PlanningData; onDone: () => v
 	return (
 		<div className="space-y-5">
 			{conflict && (
-				<details className="space-y-3 rounded-md border p-4" open>
+				<Box as="details" tone="plain" className="space-y-3 p-4" open>
 					<summary className="cursor-pointer font-medium">
 						Arrangementet er endret. Se gjeldende innhold
 					</summary>
@@ -366,7 +365,7 @@ function Review({ data, onDone }: Readonly<{ data: PlanningData; onDone: () => v
 						<span>{data.event.language}</span>
 						<span>{data.event.ageRestriction}</span>
 					</div>
-				</details>
+				</Box>
 			)}
 			{!preview ? (
 				<EventPlanningForm
@@ -384,7 +383,7 @@ function Review({ data, onDone }: Readonly<{ data: PlanningData; onDone: () => v
 				/>
 			) : (
 				<>
-					<article className="space-y-4 rounded-lg border p-5">
+					<Box as="article" tone="plain" className="space-y-4 p-5">
 						<h2 className="text-2xl font-bold">{submission.draft.title}</h2>
 						<p className="font-medium">{submission.draft.teaser}</p>
 						<SafeHtml
@@ -398,7 +397,7 @@ function Review({ data, onDone }: Readonly<{ data: PlanningData; onDone: () => v
 							<span>{submission.draft.language}</span>
 							<span>{AGE_CHOICES[submission.draft.ageRestriction]}</span>
 						</div>
-					</article>
+					</Box>
 					{submission.draft.requestedProductId &&
 						submission.draft.requestedProductId !== data.initial.productId && (
 							<p className="text-sm">
@@ -428,7 +427,7 @@ function Review({ data, onDone }: Readonly<{ data: PlanningData; onDone: () => v
 						/>
 					</Field>
 					{conflict && (
-						<label className="flex items-start gap-3 rounded-md border p-3 text-sm">
+						<Box as="label" tone="plain" className="flex items-start gap-3 p-3 text-sm">
 							<input
 								type="checkbox"
 								checked={acknowledged}
@@ -436,7 +435,7 @@ function Review({ data, onDone }: Readonly<{ data: PlanningData; onDone: () => v
 								className="mt-1"
 							/>
 							<span>Jeg har sammenlignet endringene og vil publisere dette utkastet.</span>
-						</label>
+						</Box>
 					)}
 					<div className="flex flex-wrap gap-2">
 						<Button variant="outline" onClick={() => setPreview(false)}>

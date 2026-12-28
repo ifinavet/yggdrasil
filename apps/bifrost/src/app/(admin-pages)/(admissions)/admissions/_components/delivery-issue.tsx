@@ -1,6 +1,6 @@
 import { huginUrl } from "@workspace/shared/constants/hugin-url";
 import { ActionButton } from "@workspace/ui/components/action-button";
-import { Callout } from "@workspace/ui/components/products/callout";
+import { Note } from "@workspace/ui/components/note";
 import { toast } from "sonner";
 import { type Candidate, mailSubjects, type Overview } from "./model";
 
@@ -25,7 +25,7 @@ export function DeliveryIssue({
 }>) {
 	const delayed = delivery.status === "delayed";
 	return (
-		<Callout tone={delayed ? "warning" : "danger"}>
+		<Note tone={delayed ? "warn" : "bad"}>
 			<div className="grid gap-1">
 				<div>
 					<strong>{mailSubjects[delivery.kind]}</strong>{" "}
@@ -60,6 +60,6 @@ export function DeliveryIssue({
 					</>
 				)}
 			</div>
-		</Callout>
+		</Note>
 	);
 }

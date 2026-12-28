@@ -1,4 +1,4 @@
-import { Card, CardContent, CardHeader } from "@workspace/ui/components/card";
+import { Box } from "@workspace/ui/components/box";
 import { cn } from "@workspace/ui/lib/utils";
 import type { ReactNode } from "react";
 
@@ -16,18 +16,18 @@ export function Panel({
 	children: ReactNode;
 }>) {
 	return (
-		<Card className={cn("min-w-0 gap-0 rounded-lg py-0 shadow-none", className)}>
+		<Box className={cn("flex min-w-0 flex-col", className)}>
 			{title && (
-				<CardHeader className="block border-b px-4 py-3.5 [.border-b]:pb-3.5">
-					<div className="flex items-center justify-between gap-3 font-semibold">
+				<div className="wrap-anywhere border-b px-4 py-3.5">
+					<div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 font-semibold">
 						{title}
 						{aside}
 					</div>
 					{description && <p className="mt-1 text-[13px] text-muted-foreground">{description}</p>}
-				</CardHeader>
+				</div>
 			)}
 			{children}
-		</Card>
+		</Box>
 	);
 }
 
@@ -35,7 +35,7 @@ export function PanelBody({
 	className,
 	children,
 }: Readonly<{ className?: string; children: ReactNode }>) {
-	return <CardContent className={cn("p-4", className)}>{children}</CardContent>;
+	return <div className={cn("p-4", className)}>{children}</div>;
 }
 
 export function PanelNote({ children }: Readonly<{ children: ReactNode }>) {

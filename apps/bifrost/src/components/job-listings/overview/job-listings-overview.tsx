@@ -4,6 +4,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { JobListingsGuideStep } from "@workspace/shared/job-listings";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { CompanyLogo } from "@workspace/ui/components/company-logo";
 import { Fold } from "@workspace/ui/components/fold";
@@ -238,14 +239,14 @@ export function JobListingsOverview({
 				) : null}
 
 				{activeGroups.length > 0 ? (
-					<div className="overflow-hidden rounded-lg border bg-card">
+					<Box className="overflow-hidden">
 						<ListingsTable
 							groups={activeGroups}
 							now={now}
 							archived={false}
 							guidedId={unpublished[0]?._id}
 						/>
-					</div>
+					</Box>
 				) : null}
 
 				{expired.length > 0 ? (

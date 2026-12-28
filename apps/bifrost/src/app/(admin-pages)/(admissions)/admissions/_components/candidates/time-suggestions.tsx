@@ -3,8 +3,8 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { formatOsloDate } from "@workspace/shared/time";
 import { ActionButton } from "@workspace/ui/components/action-button";
+import { Note } from "@workspace/ui/components/note";
 
-import { Callout } from "@workspace/ui/components/products/callout";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useAction } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -38,7 +38,7 @@ export function TimeSuggestions({
 	if (!suggestions)
 		return (
 			<div className="grid gap-3">
-				{error && <Callout tone="danger">{error}</Callout>}
+				{error && <Note tone="bad">{error}</Note>}
 				<ActionButton
 					hint="Finn tider med to ledige intervjuere. Ingenting lagres."
 					variant="outline"

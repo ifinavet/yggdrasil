@@ -11,6 +11,7 @@ import {
 } from "@workspace/shared/products";
 import { DATE_PATTERNS, formatOsloDate, latestSemester } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
 import {
@@ -143,7 +144,7 @@ function Winner({ winner }: Readonly<{ winner: NonNullable<Draw["winner"]> }>) {
 
 function CandidateTable({ candidates }: Readonly<{ candidates: Draw["candidates"] }>) {
 	return (
-		<div className="overflow-hidden rounded-lg border bg-card">
+		<Box className="overflow-hidden">
 			<Table>
 				<TableHeader>
 					<TableRow>
@@ -160,6 +161,6 @@ function CandidateTable({ candidates }: Readonly<{ candidates: Draw["candidates"
 					))}
 				</TableBody>
 			</Table>
-		</div>
+		</Box>
 	);
 }

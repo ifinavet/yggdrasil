@@ -11,6 +11,7 @@ import {
 } from "@workspace/shared/semester/confirm-email";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Badge } from "@workspace/ui/components/badge";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { FieldError } from "@workspace/ui/components/field";
 import { TextareaField, TextField } from "@workspace/ui/components/form-fields";
@@ -120,7 +121,7 @@ export function ConfirmEmailForm({ semester }: Readonly<{ semester: Doc<"semeste
 				</div>
 			</fieldset>
 
-			<section aria-label="Forhåndsvisning" className="min-w-0 rounded-lg border bg-muted/40 p-4">
+			<Box as="section" tone="muted" aria-label="Forhåndsvisning" className="min-w-0 p-4">
 				<p className="text-xs text-muted-foreground">Forhåndsvisning for {PREVIEW_COMPANY}</p>
 				<p className="mt-1 text-sm font-semibold">{preview.subject}</p>
 				<div className="mt-3 grid gap-3 rounded-md bg-background p-4 text-sm">
@@ -137,7 +138,7 @@ export function ConfirmEmailForm({ semester }: Readonly<{ semester: Doc<"semeste
 						nettleseren: …
 					</p>
 				</div>
-			</section>
+			</Box>
 		</form>
 	);
 }

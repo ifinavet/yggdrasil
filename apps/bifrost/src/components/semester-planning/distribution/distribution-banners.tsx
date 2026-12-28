@@ -1,5 +1,5 @@
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
-import { Callout } from "@workspace/ui/components/products/callout";
+import { Note } from "@workspace/ui/components/note";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { daysList, formatMoment } from "../format";
@@ -17,14 +17,14 @@ function Banner({
 }>) {
 	return (
 		<output className="block">
-			<Callout
-				tone={status === "new_date_requested" ? "warning" : "info"}
+			<Note
+				tone={status === "new_date_requested" ? "warn" : "info"}
 				icon={<StatusIcon status={status} />}
 				action={action}
 				className="text-[13.5px]"
 			>
 				{children}
-			</Callout>
+			</Note>
 		</output>
 	);
 }

@@ -24,7 +24,6 @@ function StateHeading({
 				className={cn(
 					"mt-[26px] grid size-[52px] place-items-center rounded-[14px] [&_svg]:size-[26px]",
 					NOTE_TONES[tone],
-					"border-0",
 				)}
 				aria-hidden
 			>

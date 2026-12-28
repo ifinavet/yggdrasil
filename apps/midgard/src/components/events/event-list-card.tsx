@@ -1,4 +1,5 @@
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
+import { Box } from "@workspace/ui/components/box";
 import { CalendarDays, Clock, Users } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -163,12 +164,13 @@ export default function EventCard({
 					cardColor={cardColor}
 				/>
 			)}
-			<div
-				className={`overflow-hidden rounded-lg border-3 md:h-56 ${cardColor} grid gap-4 md:grid-cols-7`}
+			<Box
+				tone="plain"
+				className={`overflow-hidden border-3 md:h-56 ${cardColor} grid gap-4 md:grid-cols-7`}
 			>
 				<CompanyImage imageUrl={event.hostingCompanyLogoUrl} title={event.title} />
 				<EventDetails event={event} />
-			</div>
+			</Box>
 		</Link>
 	);
 }

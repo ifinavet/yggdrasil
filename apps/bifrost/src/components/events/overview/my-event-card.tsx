@@ -1,4 +1,5 @@
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { CompanyLogo } from "@workspace/ui/components/company-logo";
 import { cn } from "@workspace/ui/lib/utils";
@@ -11,7 +12,10 @@ export function MyEventCard({ event }: Readonly<{ event: OverviewEvent }>) {
 	const roleClasses = ORGANIZER_ROLE_CLASSES[isLead ? "hovedansvarlig" : "medhjelper"];
 
 	return (
-		<article className="relative flex flex-col overflow-hidden rounded-[12px] border bg-card shadow-xs transition-[border-color,box-shadow] duration-150 ease-out hover:border-ring hover:shadow-[0_2px_6px_rgb(0_0_0/0.07)]">
+		<Box
+			as="article"
+			className="relative flex flex-col overflow-hidden shadow-xs transition-[border-color,box-shadow] duration-150 ease-out hover:border-ring hover:shadow-[0_2px_6px_rgb(0_0_0/0.07)]"
+		>
 			<div className={cn("px-4 py-1.5 text-xs font-medium", roleClasses)}>
 				{isLead ? "Du er ansvarlig" : "Du er medansvarlig"}
 			</div>
@@ -35,6 +39,6 @@ export function MyEventCard({ event }: Readonly<{ event: OverviewEvent }>) {
 					</Button>
 				</div>
 			) : null}
-		</article>
+		</Box>
 	);
 }
