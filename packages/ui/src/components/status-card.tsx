@@ -25,7 +25,7 @@ export function StatusCard({
 					<div
 						className={cn(
 							"mx-auto mb-4 flex size-16 items-center justify-center rounded-full",
-							destructive ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground",
+							destructive ? "bg-danger-surface text-danger-surface-foreground" : "bg-muted text-muted-foreground",
 						)}
 					>
 						<Icon className="size-8" />
