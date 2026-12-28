@@ -17,8 +17,9 @@ import { Tabs, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
 import { cn } from "@workspace/ui/lib/utils";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { EyeIcon, EyeOffIcon, PlusIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { ArrowLeftIcon, EyeIcon, EyeOffIcon, PlusIcon } from "lucide-react";
+import { type ReactNode, type Ref, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { FeedbackFormEditor } from "./feedback-form-editor";
 import { GiftCardDraw } from "./gift-card-draw";
@@ -63,6 +64,9 @@ export function FeedbackForms({ intro }: Readonly<{ intro: ReactNode }>) {
 	const [selectedFormId, setSelectedFormId] = useState<Id<"feedbackForms">>();
 	const [createdFormId, setCreatedFormId] = useState<Id<"feedbackForms">>();
 	const [creating, setCreating] = useState(false);
+	const [showsEditor, setShowsEditor] = useState(false);
+	const backButton = useRef<HTMLButtonElement>(null);
+	const openRow = useRef<HTMLButtonElement>(null);
 	const saveDraft = useMutation(api.feedback.forms.mutations.saveDraft);
 	const [tab, setTab] = useState<FormsTab>("feedback");
 	const openFormId =
@@ -71,12 +75,25 @@ export function FeedbackForms({ intro }: Readonly<{ intro: ReactNode }>) {
 		feedbackForms[0]?._id;
 	const openForm = feedbackForms.find((feedbackForm) => feedbackForm._id === openFormId);
 
+	function openEditor(formId: Id<"feedbackForms">) {
+		flushSync(() => {
+			setSelectedFormId(formId);
+			setShowsEditor(true);
+		});
+		backButton.current?.focus();
+	}
+
+	function closeEditor() {
+		flushSync(() => setShowsEditor(false));
+		openRow.current?.focus();
+	}
+
 	async function createForm() {
 		setCreating(true);
 		try {
 			const formId = await saveDraft({ name: newFormName, fields: defaultFeedbackFields });
-			setSelectedFormId(formId);
 			setCreatedFormId(formId);
+			openEditor(formId);
 		} catch (error) {
 			toast.error(convexErrorMessage(error, "Kunne ikke opprette skjemaet."));
 		} finally {
@@ -85,47 +102,72 @@ export function FeedbackForms({ intro }: Readonly<{ intro: ReactNode }>) {
 	}
 
 	return (
-		<div className="-m-4 flex min-h-[calc(100svh-4.5rem)]">
-			<div className="flex min-w-0 flex-1 flex-col gap-8 px-10 py-10">
-				{intro}
-				<Tabs value={tab} onValueChange={(value) => setTab(value as FormsTab)}>
-					<div className="flex items-end justify-between border-b">
-						<TabsList variant="underline" className="border-b-0">
-							<TabsTrigger value="feedback">Tilbakemeldinger</TabsTrigger>
-							<TabsTrigger value="jobListing">Stillingsannonse</TabsTrigger>
-							<TabsTrigger value="draw">Trekning</TabsTrigger>
-						</TabsList>
-						{tab === "feedback" && (
-							<Button className="mb-2" disabled={creating} onClick={() => void createForm()}>
-								<PlusIcon />
-								Nytt skjema
-							</Button>
-						)}
-					</div>
-				</Tabs>
-				{tab === "jobListing" && <JobListingOrderSettingsPanel />}
-				{tab === "draw" && <GiftCardDraw />}
-				{tab === "feedback" && (
-					<FeedbackFormList
-						forms={feedbackForms}
-						status={status}
-						openFormId={openFormId}
-						onSelect={setSelectedFormId}
-						onLoadMore={() => loadMore(20)}
-					/>
-				)}
-			</div>
-			{tab === "feedback" && (
-				<aside className="sticky top-0 flex h-[calc(100svh-4.5rem)] shrink-0 basis-[min(620px,46vw)] flex-col overflow-hidden border-l bg-background">
-					{openForm && (
-						<FormPanel
-							key={openForm._id}
-							form={openForm}
-							focusName={openForm._id === createdFormId}
+		<div className="@container -m-4">
+			<div className="flex min-h-[calc(100svh-4.5rem)]">
+				<div
+					className={cn(
+						"flex min-w-0 flex-1 flex-col gap-8 px-4 py-6 @4xl:flex @4xl:px-10 @4xl:py-10",
+						tab === "feedback" && showsEditor && "hidden",
+					)}
+				>
+					{intro}
+					<Tabs value={tab} onValueChange={(value) => setTab(value as FormsTab)}>
+						<div className="flex flex-wrap-reverse items-end justify-between gap-y-4 border-b">
+							<TabsList
+								variant="underline"
+								className="-mb-px max-w-full [scrollbar-width:none] overflow-x-auto border-b-0 pb-px @max-md:gap-0 @max-md:*:px-2"
+							>
+								<TabsTrigger value="feedback">Tilbakemeldinger</TabsTrigger>
+								<TabsTrigger value="jobListing">Stillingsannonse</TabsTrigger>
+								<TabsTrigger value="draw">Trekning</TabsTrigger>
+							</TabsList>
+							{tab === "feedback" && (
+								<Button className="mb-2" disabled={creating} onClick={() => void createForm()}>
+									<PlusIcon />
+									Nytt skjema
+								</Button>
+							)}
+						</div>
+					</Tabs>
+					{tab === "jobListing" && <JobListingOrderSettingsPanel />}
+					{tab === "draw" && <GiftCardDraw />}
+					{tab === "feedback" && (
+						<FeedbackFormList
+							forms={feedbackForms}
+							status={status}
+							openFormId={openFormId}
+							openRow={openRow}
+							onSelect={openEditor}
+							onLoadMore={() => loadMore(20)}
 						/>
 					)}
-				</aside>
-			)}
+				</div>
+				{tab === "feedback" && (
+					<aside
+						className={cn(
+							"min-w-0 flex-1 flex-col bg-background @4xl:sticky @4xl:top-0 @4xl:flex @4xl:h-[calc(100svh-4.5rem)] @4xl:flex-none @4xl:basis-[min(620px,46vw)] @4xl:overflow-hidden @4xl:border-l",
+							showsEditor ? "flex" : "hidden",
+						)}
+					>
+						<Button
+							ref={backButton}
+							variant="ghost"
+							className="mt-3 ml-1 self-start @4xl:hidden"
+							onClick={closeEditor}
+						>
+							<ArrowLeftIcon />
+							Alle skjemaer
+						</Button>
+						{openForm && (
+							<FormPanel
+								key={openForm._id}
+								form={openForm}
+								focusName={openForm._id === createdFormId}
+							/>
+						)}
+					</aside>
+				)}
+			</div>
 		</div>
 	);
 }
@@ -134,12 +176,14 @@ function FeedbackFormList({
 	forms: feedbackForms,
 	status,
 	openFormId,
+	openRow,
 	onSelect,
 	onLoadMore,
 }: Readonly<{
 	forms: FeedbackFormSummary[];
 	status: ReturnType<typeof usePaginatedQuery>["status"];
 	openFormId: Id<"feedbackForms"> | undefined;
+	openRow: Ref<HTMLButtonElement>;
 	onSelect: (formId: Id<"feedbackForms">) => void;
 	onLoadMore: () => void;
 }>) {
@@ -168,6 +212,7 @@ function FeedbackFormList({
 						className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-t pr-5 first:border-t-0 hover:bg-accent/50 data-[open=true]:bg-accent data-[open=true]:shadow-[inset_2px_0_0_var(--primary)]"
 					>
 						<button
+							ref={feedbackForm._id === openFormId ? openRow : undefined}
 							type="button"
 							aria-pressed={feedbackForm._id === openFormId}
 							onClick={() => onSelect(feedbackForm._id)}
@@ -222,7 +267,9 @@ function FormPanel({
 		form.publishedVersion ? { versionId: form.publishedVersion._id } : "skip",
 	);
 	if (!draft || !versions || (form.publishedVersion && !latestVersion))
-		return <output className="px-8 py-7 text-sm text-muted-foreground">Henter skjema …</output>;
+		return (
+			<output className="px-4 py-7 text-sm text-muted-foreground @4xl:px-8">Henter skjema …</output>
+		);
 	const fields =
 		draft.draftFields ??
 		latestVersion?.fields.map(
@@ -279,13 +326,13 @@ function FormPanelHeader({
 	onVersionChange: (versionId: string) => void;
 }>) {
 	return (
-		<header className="flex items-center justify-between gap-6 border-b px-8 pt-7 pb-5">
-			<div className="flex min-w-0 flex-1 items-center gap-2.5">
+		<header className="flex items-center justify-between gap-x-6 gap-y-3 border-b px-4 pt-3 pb-4 @max-4xl:flex-wrap @4xl:px-8 @4xl:pt-7 @4xl:pb-5">
+			<div className="flex min-w-0 flex-1 items-center gap-2.5 @max-4xl:contents">
 				{nameInput}
 				{!form.isDefault && <SetDefaultButton form={form} />}
 			</div>
 			<Select value={versionId} onValueChange={onVersionChange}>
-				<SelectTrigger aria-label="Versjon" className="shrink-0 bg-card">
+				<SelectTrigger aria-label="Versjon" className="shrink-0 bg-card @max-4xl:ml-auto">
 					<SelectValue />
 				</SelectTrigger>
 				<SelectContent align="end">
@@ -343,7 +390,7 @@ function VersionView({
 	const version = useQuery(api.feedback.forms.queries.getVersion, { versionId });
 	const [openKey, setOpenKey] = useState<string>();
 	return (
-		<section className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-8 py-6">
+		<section className="flex min-h-0 flex-1 flex-col gap-2 px-4 py-5 @4xl:overflow-y-auto @4xl:px-8 @4xl:py-6">
 			<p className="mb-2 text-sm text-muted-foreground">
 				Skrivebeskyttet. Slik så skjemaet ut for dem som fikk versjon {number}.
 			</p>
