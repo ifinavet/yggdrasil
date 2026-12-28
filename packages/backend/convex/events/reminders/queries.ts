@@ -8,7 +8,7 @@ import { internalQuery, type QueryCtx, query } from "../../functions";
 import { midgardOrigin } from "../../lib/origins";
 import { heldPosition } from "../../users/organization/heldPosition";
 import { internalForUser } from "../../users/organization/helper";
-import { getEventByIdentifier } from "../helper";
+import { getEventByIdentifier, leadOrganizer } from "../helper";
 import { REVIEWED_REMINDER_KIND } from "./schedule";
 
 type Signature = { name: string; position?: string; email: string };
@@ -127,13 +127,8 @@ async function loadEmailContext(ctx: QueryCtx, eventId: Id<"events">) {
 }
 
 async function reminderSignature(ctx: QueryCtx, eventId: Id<"events">): Promise<Signature> {
-	const organizers = await ctx.db
-		.query("eventOrganizers")
-		.withIndex("by_eventId", (index) => index.eq("eventId", eventId))
-		.take(20);
-	const lead = organizers.find(({ role }) => role === "hovedansvarlig");
-	const user = lead && (await ctx.db.get(lead.userId));
-	if (!user || user.deleted) return FALLBACK_SIGNATURE;
+	const user = await leadOrganizer(ctx, eventId);
+	if (!user) return FALLBACK_SIGNATURE;
 	const internal = await internalForUser(ctx, user._id);
 	const position = internal && (await heldPosition(ctx, internal));
 	return {

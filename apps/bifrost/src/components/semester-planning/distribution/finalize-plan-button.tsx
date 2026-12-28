@@ -35,6 +35,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { shortDayTitle } from "../format";
 import { StatusBadge } from "../status-badge";
+import { ApplicationDates } from "./application-dates";
 
 type FinalizeResult = FunctionReturnType<
 	typeof api.semesterPlanning.semesters.mutations.finalizePlan
@@ -154,18 +155,7 @@ export function FinalizePlanButton({
 								: "Alle bekreftede søknader har allerede et arrangement. Planen markeres som ferdigstilt, og den kan gjenåpnes senere."}
 						</AlertDialogDescription>
 					</AlertDialogHeader>
-					{count > 0 && (
-						<Box as="ul" tone="plain" divided className="max-h-60 overflow-y-auto text-sm">
-							{needingEvent.map((application) => (
-								<li key={application._id} className="flex justify-between gap-3 px-3 py-2">
-									<span className="truncate font-medium">{application.registry.name}</span>
-									<span className="shrink-0 text-muted-foreground tabular-nums">
-										{application.assignedDate && shortDayTitle(application.assignedDate)}
-									</span>
-								</li>
-							))}
-						</Box>
-					)}
+					{count > 0 && <ApplicationDates applications={needingEvent} />}
 					<AlertDialogFooter>
 						<AlertDialogCancel disabled={saving}>Avbryt</AlertDialogCancel>
 						<Button disabled={saving} onClick={() => void finalize()}>

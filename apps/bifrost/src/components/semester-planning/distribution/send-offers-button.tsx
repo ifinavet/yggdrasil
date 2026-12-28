@@ -29,6 +29,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { shortDayTitle } from "../format";
 import { OfferLink, offerEmail, offerUrl } from "../offer-link";
+import { ApplicationDates } from "./application-dates";
 
 type MadeOffer = {
 	application: Doc<"companyApplications">;
@@ -92,16 +93,7 @@ export function SendOffersButton({
 							sender lenkene selv på e-post. Et tidligere tilbud slutter å virke.
 						</AlertDialogDescription>
 					</AlertDialogHeader>
-					<Box as="ul" tone="plain" divided className="max-h-60 overflow-y-auto text-sm">
-						{applications.map((application) => (
-							<li key={application._id} className="flex justify-between gap-3 px-3 py-2">
-								<span className="truncate font-medium">{application.registry.name}</span>
-								<span className="shrink-0 text-muted-foreground tabular-nums">
-									{application.assignedDate && shortDayTitle(application.assignedDate)}
-								</span>
-							</li>
-						))}
-					</Box>
+					<ApplicationDates applications={applications} />
 					<AlertDialogFooter>
 						<AlertDialogCancel>Avbryt</AlertDialogCancel>
 						<Button onClick={() => void makeAll()}>

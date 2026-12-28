@@ -10,6 +10,7 @@ import { softDelete } from "../deletions/softDelete";
 import { mutation } from "../functions";
 import { jobListingProductFields } from "../products/sales";
 import { linkContacts, listingContact } from "./contacts";
+import { listingFields } from "./schema";
 
 function resolvePublishedAt(
 	existing: Doc<"jobListings"> | null,
@@ -27,14 +28,7 @@ function resolvePublishedAt(
 }
 
 const listingArgs = {
-	title: v.string(),
-	type: v.string(),
-	teaser: v.string(),
-	description: v.string(),
-	applicationUrl: v.string(),
-	published: v.boolean(),
-	company: v.id("companies"),
-	deadline: v.number(),
+	...listingFields,
 	contacts: v.array(listingContact),
 };
 

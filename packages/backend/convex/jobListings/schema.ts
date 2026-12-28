@@ -3,16 +3,20 @@ import { v } from "convex/values";
 import { softDeleteFields } from "../deletions/fields";
 import { soldProductFields } from "../products/schema";
 
+export const listingFields = {
+	title: v.string(),
+	type: v.string(),
+	teaser: v.string(),
+	description: v.string(),
+	applicationUrl: v.string(),
+	published: v.boolean(),
+	company: v.id("companies"),
+	deadline: v.number(),
+};
+
 export const jobListingsSchema = {
 	jobListings: defineTable({
-		title: v.string(),
-		type: v.string(),
-		teaser: v.string(),
-		description: v.string(),
-		applicationUrl: v.string(),
-		published: v.boolean(),
-		company: v.id("companies"),
-		deadline: v.number(),
+		...listingFields,
 		publishedAt: v.optional(v.number()),
 		orderId: v.optional(v.id("jobListingOrders")),
 		orderTotalOre: v.optional(v.number()),
