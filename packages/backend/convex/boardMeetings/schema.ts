@@ -39,11 +39,7 @@ export const archiveFields = {
 };
 
 export const boardMeetingsSchema = {
-	boardMeetingArchive: defineTable({
-		...archiveFields,
-		secretary: v.optional(v.string()),
-		chair: v.optional(v.string()),
-	}).index("by_date", ["date"]),
+	boardMeetingArchive: defineTable(archiveFields).index("by_date", ["date"]),
 
 	boardMeetingSettings: defineTable({
 		...settingsFields,
