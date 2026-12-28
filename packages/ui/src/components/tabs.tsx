@@ -20,7 +20,7 @@ const tabsTriggerVariants = cva(
 	{
 		variants: {
 			variant: {
-				pill: "h-[calc(100%-1px)] flex-1 rounded-md border border-transparent px-2 py-1 text-foreground focus-visible:border-ring data-[state=active]:bg-background data-[state=active]:shadow-sm dark:text-muted-foreground dark:data-[state=active]:border-input dark:data-[state=active]:bg-input/30 dark:data-[state=active]:text-foreground",
+				pill: "h-[calc(100%-1px)] max-sm:h-auto flex-1 rounded-md border border-transparent px-2 py-1 text-foreground focus-visible:border-ring data-[state=active]:bg-background data-[state=active]:shadow-sm dark:text-muted-foreground dark:data-[state=active]:border-input dark:data-[state=active]:bg-input/30 dark:data-[state=active]:text-foreground",
 				underline:
 					"-mb-px border-transparent border-b-2 px-4 py-2.5 hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-foreground",
 			},
