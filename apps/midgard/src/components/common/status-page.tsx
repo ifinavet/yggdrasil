@@ -2,7 +2,7 @@ import { WEB_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import ResponsiveCenterContainer from "@workspace/ui/components/responsive-center-container";
-import { Heading } from "@workspace/ui/components/title";
+import { Title } from "@workspace/ui/components/title";
 import { Home } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -36,9 +36,9 @@ export default function StatusPage({
 					<span className="mr-2 inline-flex h-2 w-2 rounded-full bg-destructive" /> Feil {code}
 				</div>
 
-				<Heading as="h1" size="4xl" className="mb-3 sm:text-5xl">
+				<Title underline={false} className="text-foreground">
 					{title}
-				</Heading>
+				</Title>
 
 				<p className="mb-8 text-balance text-muted-foreground">{description}</p>
 

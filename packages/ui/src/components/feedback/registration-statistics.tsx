@@ -1,6 +1,7 @@
 "use client";
-import { Heading } from "@workspace/ui/components/title";
+
 import { type RegistrantStatistics, registrantTotals } from "@workspace/shared/feedback/report";
+import { Heading } from "@workspace/ui/components/title";
 import DegreeChart from "./degree-chart";
 import ProgramsChart from "./programs-chart";
 import DegreeTable from "./degree-table";

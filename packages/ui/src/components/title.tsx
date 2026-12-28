@@ -1,21 +1,6 @@
 import { cn } from "@workspace/ui/lib/utils";
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps } from "react";
 
-export function Title({
-	children,
-	className,
-}: Readonly<{ children: ReactNode; className?: string }>) {
-	return (
-		<h1
-			className={cn(
-				className,
-				"mb-4 scroll-m-20 text-balance border-primary border-b-2 pb-2 text-center font-extrabold text-4xl text-primary tracking-tight md:text-5xl dark:border-primary-foreground",
-			)}
-		>
-			{children}
-		</h1>
-	);
-}
 const HEADING_SIZES = {
 	lg: "text-lg",
 	xl: "text-xl",
@@ -41,6 +26,26 @@ export function Heading({
 				"scroll-m-20 text-balance font-semibold tracking-tight",
 				HEADING_SIZES[size],
 				underline && "border-b pb-2",
+				className,
+			)}
+			{...props}
+		/>
+	);
+}
+
+export function Title({
+	underline = true,
+	className,
+	...props
+}: Readonly<Omit<ComponentProps<typeof Heading>, "as" | "size">>) {
+	return (
+		<Heading
+			as="h1"
+			size="4xl"
+			underline={underline}
+			className={cn(
+				"mb-4 text-center font-extrabold text-primary md:text-5xl",
+				underline && "border-primary border-b-2 dark:border-primary-foreground",
 				className,
 			)}
 			{...props}

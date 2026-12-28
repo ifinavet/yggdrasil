@@ -55,7 +55,7 @@ export function SemesterDates({
 				{...semesterCalendarProps(
 					first,
 					last,
-					"grid grid-cols-[repeat(auto-fill,minmax(15.5rem,1fr))] gap-4",
+					"grid grid-cols-[repeat(auto-fill,minmax(min(15.5rem,100%),1fr))] gap-4",
 				)}
 				mode="single"
 				selected={openDate ? parseISO(openDate) : undefined}

@@ -6,7 +6,7 @@ import {
 	osloMonthName,
 } from "@workspace/shared/time";
 import { placeholderKeys } from "@workspace/shared/utils";
-import { Heading } from "@workspace/ui/components/title";
+import { Heading, Title } from "@workspace/ui/components/title";
 import { fetchQuery } from "convex/nextjs";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
@@ -78,9 +78,9 @@ async function Events() {
 				aria-hidden="true"
 			/>
 			<div className="relative z-10 grid gap-4">
-				<Heading as="h1" size="4xl" className="text-center text-primary sm:text-5xl">
+				<Title underline={false} className="mb-0">
 					Arrangementer
-				</Heading>
+				</Title>
 				<Heading as="h3" className="text-center text-foreground/80">
 					{EVENT_SEMESTER_LABELS[semester]} {year}
 				</Heading>

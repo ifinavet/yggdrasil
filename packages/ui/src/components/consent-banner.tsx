@@ -35,7 +35,7 @@ export function ConsentBanner({
 			<Card className="wrap-break-word max-h-[60svh] w-full max-w-xl gap-0 overflow-y-auto text-pretty border-primary p-4 shadow-lg md:p-6">
 				<h2
 					id="consent-banner-title"
-					className="m-0 font-semibold text-base leading-snug md:text-base"
+					className="m-0 font-semibold text-base leading-snug"
 				>
 					Hjelp oss med å gjøre ifinavet.no best mulig
 				</h2>
