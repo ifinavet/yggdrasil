@@ -1,5 +1,5 @@
 "use client";
-import { ActionButton, ActionHint } from "@workspace/ui/components/action-button";
+import { ActionButton } from "@workspace/ui/components/action-button";
 import { Box } from "@workspace/ui/components/box";
 import { OptionSelect } from "@workspace/ui/components/option-select";
 import type { SelectTrigger } from "@workspace/ui/components/select";
