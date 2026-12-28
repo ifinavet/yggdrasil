@@ -37,7 +37,7 @@ export function SearchField({
 	return (
 		<label
 			className={cn(
-				"flex h-9 w-full items-center gap-2 rounded-md border border-input px-3 text-muted-foreground shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 dark:bg-input/30",
+				"flex h-9 max-sm:min-h-11 w-full items-center gap-2 rounded-md border border-input px-3 text-muted-foreground shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 dark:bg-input/30",
 				className,
 			)}
 		>
@@ -52,7 +52,7 @@ export function SearchField({
 				}}
 				placeholder={placeholder}
 				aria-label={placeholder}
-				className="min-w-0 flex-1 bg-transparent text-foreground text-sm outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+				className="min-w-0 flex-1 bg-transparent text-base text-foreground outline-none md:text-sm placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
 			/>
 			<span className="ml-auto inline-flex gap-0.5">
 				{shortcutKeys.map((key) => (

@@ -84,7 +84,7 @@ export function OrganizationAdmin({
 							<GuideHint step="add">
 								<span>
 									<DropdownMenuTrigger asChild>
-										<Button ref={addButton} className="max-sm:h-10">
+										<Button ref={addButton}>
 											<Plus aria-hidden />
 											Legg til
 										</Button>
@@ -132,7 +132,7 @@ export function OrganizationAdmin({
 					className="w-full max-sm:grid max-sm:auto-cols-fr max-sm:grid-flow-col"
 				>
 					{tabs.map(({ value, label }) => (
-						<TabsTrigger key={value} value={value} className="max-sm:min-h-11 max-sm:px-1">
+						<TabsTrigger key={value} value={value} className="max-sm:px-1">
 							{label}
 						</TabsTrigger>
 					))}

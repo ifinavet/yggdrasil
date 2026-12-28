@@ -39,7 +39,6 @@ export function NameField({
 			options={names ?? []}
 			emptyText={emptyText}
 			disabled={!names}
-			optionClassName="max-sm:min-h-11"
 		/>
 	);
 }
@@ -52,13 +51,5 @@ export function NameEditor({
 	const names = useNames(list);
 	const { label, emptyText } = LISTS[list];
 	if (!names) return <Skeleton className="h-10 flex-1" />;
-	return (
-		<FieldEditor
-			label={label}
-			options={names}
-			emptyText={emptyText}
-			optionClassName="max-sm:min-h-11"
-			{...props}
-		/>
-	);
+	return <FieldEditor label={label} options={names} emptyText={emptyText} {...props} />;
 }

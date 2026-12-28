@@ -24,7 +24,7 @@ export function FormerMembers(entry: EntryProps) {
 		<section className="grid gap-2">
 			<Button
 				variant="ghost"
-				className="w-fit text-muted-foreground max-sm:h-11"
+				className="w-fit text-muted-foreground"
 				aria-expanded={open}
 				aria-controls={listId}
 				onClick={() => setOpen(!open)}
@@ -92,7 +92,6 @@ function FormerMemberRow({ member, ...entry }: Readonly<{ member: FormerMember }
 			<Button
 				variant="outline"
 				size="sm"
-				className="max-sm:h-10"
 				aria-label={`Legg til ${name} igjen`}
 				onClick={() => setAdding(true)}
 			>
