@@ -2,24 +2,13 @@
 
 import { useForm } from "@tanstack/react-form";
 import { EditorContent } from "@tiptap/react";
+import { FieldGroup, FieldSeparator, FieldSet } from "@workspace/ui/components/field";
 import {
-	Field,
-	FieldDescription,
-	FieldError,
-	FieldGroup,
-	FieldLabel,
-	FieldSeparator,
-	FieldSet,
-} from "@workspace/ui/components/field";
-import { Input } from "@workspace/ui/components/input";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
-import { Textarea } from "@workspace/ui/components/textarea";
+	LabeledField,
+	SelectField,
+	TextareaField,
+	TextField,
+} from "@workspace/ui/components/form-fields";
 import { EyeOff, Save, Send } from "lucide-react";
 import { useCallback } from "react";
 import FormSubmitActions, {
@@ -70,126 +59,75 @@ export default function ResourceForm({
 			<FieldSet>
 				<FieldGroup className="flex flex-col gap-4 md:flex-row">
 					<form.Field name="title">
-						{(field) => {
-							const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-							return (
-								<Field data-invalid={isInvalid} className="min-w-0 md:w-full">
-									<FieldLabel htmlFor={field.name}>Tittel</FieldLabel>
-									<Input
-										id={field.name}
-										name={field.name}
-										value={field.state.value}
-										onChange={(e) => field.handleChange(e.target.value)}
-										onBlur={field.handleBlur}
-										aria-invalid={isInvalid}
-										placeholder="Tittel"
-										className="truncate"
-									/>
-									{isInvalid && <FieldError errors={field.state.meta.errors} />}
-									<FieldDescription>
-										En kort informativ tittel som beskriver ressursen.
-									</FieldDescription>
-								</Field>
-							);
-						}}
+						{(field) => (
+							<TextField
+								field={field}
+								label="Tittel"
+								description="En kort informativ tittel som beskriver ressursen."
+								placeholder="Tittel"
+								className="truncate"
+							/>
+						)}
 					</form.Field>
 
 					<form.Field name="tag">
-						{(field) => {
-							const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-							return (
-								<Field data-invalid={isInvalid} className="min-w-0 md:w-full">
-									<FieldLabel htmlFor={field.name}>Tag</FieldLabel>
-									<Input
-										id={field.name}
-										name={field.name}
-										value={field.state.value}
-										onChange={(e) => field.handleChange(e.target.value)}
-										onBlur={field.handleBlur}
-										aria-invalid={isInvalid}
-										placeholder="f.eks how-to-bedpress"
-										className="truncate"
-									/>
-									{isInvalid && <FieldError errors={field.state.meta.errors} />}
-									<FieldDescription>
-										En tag for å grupere ressurser med samme tema eller fokus
-									</FieldDescription>
-								</Field>
-							);
-						}}
+						{(field) => (
+							<TextField
+								field={field}
+								label="Tag"
+								description="En tag for å grupere ressurser med samme tema eller fokus"
+								placeholder="f.eks how-to-bedpress"
+								className="truncate"
+							/>
+						)}
 					</form.Field>
 
 					<form.Field name="icon">
-						{(field) => {
-							const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-							return (
-								<Field data-invalid={isInvalid} className="min-w-0 md:w-full">
-									<FieldLabel htmlFor={field.name}>Icon</FieldLabel>
-									<div className="flex items-center gap-2">
-										<Select onValueChange={field.handleChange} value={field.state.value}>
-											<SelectTrigger className="w-40">
-												<SelectValue placeholder="Velg ikon" />
-											</SelectTrigger>
-											<SelectContent>
-												{Object.entries(cardIcons).map(([key, Icon]) => (
-													<SelectItem key={key} value={key}>
-														<Icon className="h-4 w-4" />
-														<span className="capitalize">{key}</span>
-													</SelectItem>
-												))}
-											</SelectContent>
-										</Select>
-									</div>
-									{isInvalid && <FieldError errors={field.state.meta.errors} />}
-									<FieldDescription>Velg et icon.</FieldDescription>
-								</Field>
-							);
-						}}
+						{(field) => (
+							<SelectField
+								field={field}
+								label="Icon"
+								description="Velg et icon."
+								options={Object.keys(cardIcons)}
+								optionLabel={(name) => {
+									const Icon = cardIcons[name as keyof typeof cardIcons];
+									return (
+										<>
+											<Icon className="h-4 w-4" />
+											<span className="capitalize">{name}</span>
+										</>
+									);
+								}}
+								placeholder="Velg ikon"
+								className="w-40"
+							/>
+						)}
 					</form.Field>
 				</FieldGroup>
 
 				<FieldGroup>
 					<form.Field name="excerpt">
-						{(field) => {
-							const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-
-							return (
-								<Field>
-									<FieldLabel htmlFor={field.name}>Sammendrag</FieldLabel>
-									<FieldDescription>Et kort beskrivende sammendrag av ressursen</FieldDescription>
-									<Textarea
-										id={field.name}
-										name={field.name}
-										value={field.state.value}
-										onBlur={field.handleBlur}
-										onChange={(e) => field.handleChange(e.target.value)}
-										aria-invalid={isInvalid}
-										placeholder="Et kort beskrivende sammendrag av ressursen"
-									/>
-									{isInvalid && <FieldError errors={field.state.meta.errors} />}
-									<FieldDescription>En kort beskrivelse/sammendrag av ressursen</FieldDescription>
-								</Field>
-							);
-						}}
+						{(field) => (
+							<TextareaField
+								field={field}
+								label="Sammendrag"
+								description="En kort beskrivelse/sammendrag av ressursen"
+								placeholder="Et kort beskrivende sammendrag av ressursen"
+							/>
+						)}
 					</form.Field>
 					<FieldSeparator />
 					<form.Field name="content">
-						{(field) => {
-							const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-
-							return (
-								<Field>
-									<FieldLabel htmlFor={field.name}>Innhold</FieldLabel>
-									<FieldDescription>Innholdet til ressursen</FieldDescription>
+						{(field) => (
+							<LabeledField field={field} label="Innhold" description="Innholdet til ressursen">
+								{() => (
 									<div className="min-h-[50vh] overflow-clip rounded-md border">
 										<EditorMenu editor={editor} />
 										<EditorContent editor={editor} />
 									</div>
-									{isInvalid && <FieldError errors={field.state.meta.errors} />}
-									<FieldDescription>Innholdet til ressursen</FieldDescription>
-								</Field>
-							);
-						}}
+								)}
+							</LabeledField>
+						)}
 					</form.Field>
 				</FieldGroup>
 

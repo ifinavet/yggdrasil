@@ -4,14 +4,8 @@ import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { Button } from "@workspace/ui/components/button";
-import {
-	Field,
-	FieldDescription,
-	FieldError,
-	FieldLabel,
-	FieldSet,
-} from "@workspace/ui/components/field";
-import { Input } from "@workspace/ui/components/input";
+import { Field, FieldLabel, FieldSet } from "@workspace/ui/components/field";
+import { FormFieldError, TextField } from "@workspace/ui/components/form-fields";
 import { Label } from "@workspace/ui/components/label";
 import { RadioGroup, RadioGroupItem } from "@workspace/ui/components/radio-group";
 import { useMutation } from "convex/react";
@@ -79,100 +73,83 @@ export default function StudentPointsForm({
 		>
 			<FieldSet>
 				<form.Field name="reason">
-					{(field) => {
-						const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-						return (
-							<Field>
-								<FieldLabel htmlFor={field.name}>Begrunnelse</FieldLabel>
-								<Input
-									id={field.name}
-									name={field.name}
-									value={field.state.value}
-									onChange={(e) => field.handleChange(e.target.value)}
-									onBlur={field.handleBlur}
-									aria-invalid={isInvalid}
-								/>
-								<FieldDescription>
-									Beskriv hvorfor studenten har fått prikken(e). Denne beskrivelsen vil være synlig
-									for studenten.
-								</FieldDescription>
-								{isInvalid && <FieldError errors={field.state.meta.errors} />}
-							</Field>
-						);
-					}}
+					{(field) => (
+						<TextField
+							field={field}
+							label="Begrunnelse"
+							description="Beskriv hvorfor studenten har fått prikken(e). Denne beskrivelsen vil være synlig for studenten."
+						/>
+					)}
 				</form.Field>
 
 				<form.Field name="severity">
-					{(field) => {
-						const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-						return (
-							<Field>
-								<FieldLabel>Velg antall runder</FieldLabel>
-								<RadioGroup
-									value={field.state.value.toString()}
-									onValueChange={(e) => field.handleChange(Number.parseInt(e, 10))}
-									defaultValue="1"
-									className="grid grid-cols-1 gap-4 md:grid-cols-3"
-								>
-									<div className="flex h-full items-center space-x-2">
-										<Label
-											className="flex h-full cursor-pointer items-start gap-3 rounded-lg border p-3 has-data-[state=checked]:border-ring has-data-[state=checked]:bg-primary/5"
-											htmlFor="1"
-										>
-											<RadioGroupItem
-												value="1"
-												id="1"
-												className="data-[state=checked]:border-primary"
-											/>
-											<div className="grid gap-1 font-normal">
-												<div className="font-medium">1 prikk</div>
-												<div className="pr-2 text-xs leading-snug text-balance text-muted-foreground">
-													Mindre forseelser, gis automatisk ved sen avmelding.
-												</div>
+					{(field) => (
+						<Field>
+							<FieldLabel>Velg antall runder</FieldLabel>
+							<RadioGroup
+								value={field.state.value.toString()}
+								onValueChange={(e) => field.handleChange(Number.parseInt(e, 10))}
+								defaultValue="1"
+								className="grid grid-cols-1 gap-4 md:grid-cols-3"
+							>
+								<div className="flex h-full items-center space-x-2">
+									<Label
+										className="flex h-full cursor-pointer items-start gap-3 rounded-lg border p-3 has-data-[state=checked]:border-ring has-data-[state=checked]:bg-primary/5"
+										htmlFor="1"
+									>
+										<RadioGroupItem
+											value="1"
+											id="1"
+											className="data-[state=checked]:border-primary"
+										/>
+										<div className="grid gap-1 font-normal">
+											<div className="font-medium">1 prikk</div>
+											<div className="pr-2 text-xs leading-snug text-balance text-muted-foreground">
+												Mindre forseelser, gis automatisk ved sen avmelding.
 											</div>
-										</Label>
-									</div>
-									<div className="flex h-full items-center space-x-2">
-										<Label
-											className="flex h-full cursor-pointer items-start gap-3 rounded-lg border p-3 has-data-[state=checked]:border-ring has-data-[state=checked]:bg-primary/5"
-											htmlFor="2"
-										>
-											<RadioGroupItem
-												value="2"
-												id="2"
-												className="data-[state=checked]:border-primary"
-											/>
-											<div className="grid gap-1 font-normal">
-												<div className="font-medium">2 prikker</div>
-												<div className="pr-2 text-xs leading-snug text-balance text-muted-foreground">
-													Større brudd på retningslinjer
-												</div>
+										</div>
+									</Label>
+								</div>
+								<div className="flex h-full items-center space-x-2">
+									<Label
+										className="flex h-full cursor-pointer items-start gap-3 rounded-lg border p-3 has-data-[state=checked]:border-ring has-data-[state=checked]:bg-primary/5"
+										htmlFor="2"
+									>
+										<RadioGroupItem
+											value="2"
+											id="2"
+											className="data-[state=checked]:border-primary"
+										/>
+										<div className="grid gap-1 font-normal">
+											<div className="font-medium">2 prikker</div>
+											<div className="pr-2 text-xs leading-snug text-balance text-muted-foreground">
+												Større brudd på retningslinjer
 											</div>
-										</Label>
-									</div>
-									<div className="flex h-full items-center space-x-2">
-										<Label
-											className="flex h-full cursor-pointer items-start gap-3 rounded-lg border p-3 has-data-[state=checked]:border-ring has-data-[state=checked]:bg-primary/5"
-											htmlFor="3"
-										>
-											<RadioGroupItem
-												value="3"
-												id="3"
-												className="data-[state=checked]:border-primary"
-											/>
-											<div className="grid gap-1 font-normal">
-												<div className="font-medium">3 prikker</div>
-												<div className="pr-2 text-xs leading-snug text-balance text-muted-foreground">
-													Alvorlige brudd, vil medføre påmeldingsnekt.
-												</div>
+										</div>
+									</Label>
+								</div>
+								<div className="flex h-full items-center space-x-2">
+									<Label
+										className="flex h-full cursor-pointer items-start gap-3 rounded-lg border p-3 has-data-[state=checked]:border-ring has-data-[state=checked]:bg-primary/5"
+										htmlFor="3"
+									>
+										<RadioGroupItem
+											value="3"
+											id="3"
+											className="data-[state=checked]:border-primary"
+										/>
+										<div className="grid gap-1 font-normal">
+											<div className="font-medium">3 prikker</div>
+											<div className="pr-2 text-xs leading-snug text-balance text-muted-foreground">
+												Alvorlige brudd, vil medføre påmeldingsnekt.
 											</div>
-										</Label>
-									</div>
-								</RadioGroup>
-								{isInvalid && <FieldError errors={field.state.meta.errors} />}
-							</Field>
-						);
-					}}
+										</div>
+									</Label>
+								</div>
+							</RadioGroup>
+							<FormFieldError field={field} />
+						</Field>
+					)}
 				</form.Field>
 			</FieldSet>
 

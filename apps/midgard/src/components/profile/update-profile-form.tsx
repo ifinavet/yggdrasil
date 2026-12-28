@@ -3,9 +3,9 @@
 import { api } from "@workspace/backend/convex/api";
 import { refineStudentProfile } from "@workspace/shared/constants";
 import { Button } from "@workspace/ui/components/button";
-import { Field, FieldGroup, FieldLabel, FieldSet } from "@workspace/ui/components/field";
+import { FieldGroup, FieldSet } from "@workspace/ui/components/field";
 import { useAppForm } from "@workspace/ui/components/form";
-import { Input } from "@workspace/ui/components/input";
+import { TextField } from "@workspace/ui/components/form-fields";
 import { cn } from "@workspace/ui/lib/utils";
 import { type Preloaded, useMutation, usePreloadedQuery } from "convex/react";
 import { toast } from "sonner";
@@ -67,42 +67,28 @@ export default function UpdateProfileForm({
 			<FieldSet>
 				<FieldGroup className="flex flex-col gap-4 md:flex-row">
 					<form.Field name="firstname">
-						{(field) => {
-							return (
-								<Field className="min-w-0 md:w-full">
-									<FieldLabel htmlFor={field.name}>Fornavn</FieldLabel>
-									<Input
-										id={field.name}
-										name={field.name}
-										value={field.state.value}
-										onBlur={field.handleBlur}
-										placeholder="Ola"
-										disabled
-										className="truncate"
-										autoComplete="off"
-									/>
-								</Field>
-							);
-						}}
+						{(field) => (
+							<TextField
+								field={field}
+								label="Fornavn"
+								placeholder="Ola"
+								disabled
+								className="truncate"
+								autoComplete="off"
+							/>
+						)}
 					</form.Field>
 					<form.Field name="lastname">
-						{(field) => {
-							return (
-								<Field className="min-w-0 md:w-full">
-									<FieldLabel htmlFor={field.name}>Etternavn</FieldLabel>
-									<Input
-										id={field.name}
-										name={field.name}
-										value={field.state.value}
-										onBlur={field.handleBlur}
-										placeholder="Nordmann"
-										disabled
-										className="truncate"
-										autoComplete="off"
-									/>
-								</Field>
-							);
-						}}
+						{(field) => (
+							<TextField
+								field={field}
+								label="Etternavn"
+								placeholder="Nordmann"
+								disabled
+								className="truncate"
+								autoComplete="off"
+							/>
+						)}
 					</form.Field>
 				</FieldGroup>
 

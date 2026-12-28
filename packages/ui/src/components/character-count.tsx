@@ -4,7 +4,7 @@ export function CharacterCount({
 	id,
 	length,
 	max,
-}: Readonly<{ id: string; length: number; max: number }>) {
+}: Readonly<{ id?: string; length: number; max: number }>) {
 	return (
 		<span
 			id={id}

@@ -12,9 +12,8 @@ import {
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@workspace/ui/components/field";
-import { Input } from "@workspace/ui/components/input";
-import { Textarea } from "@workspace/ui/components/textarea";
+import { FieldError } from "@workspace/ui/components/field";
+import { TextareaField, TextField } from "@workspace/ui/components/form-fields";
 import { useMutation } from "convex/react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -91,48 +90,19 @@ export function ConfirmEmailForm({ semester }: Readonly<{ semester: Doc<"semeste
 					</p>
 				</div>
 				<form.Field name="subject">
-					{(field) => {
-						const isInvalid = !field.state.meta.isValid;
-						return (
-							<Field data-invalid={isInvalid}>
-								<FieldLabel htmlFor="confirm-email-subject">Emne</FieldLabel>
-								<Input
-									id="confirm-email-subject"
-									value={field.state.value}
-									aria-invalid={isInvalid}
-									onBlur={field.handleBlur}
-									onChange={(event) => field.handleChange(event.target.value)}
-								/>
-								{isInvalid && <FieldError errors={field.state.meta.errors} />}
-							</Field>
-						);
-					}}
+					{(field) => <TextField field={field} label="Emne" />}
 				</form.Field>
 				<form.Field name="text">
-					{(field) => {
-						const isInvalid = !field.state.meta.isValid;
-						return (
-							<Field data-invalid={isInvalid}>
-								<FieldLabel htmlFor="confirm-email-text">Tekst</FieldLabel>
-								<Textarea
-									id="confirm-email-text"
-									rows={9}
-									value={field.state.value}
-									aria-invalid={isInvalid}
-									onBlur={field.handleBlur}
-									onChange={(event) => field.handleChange(event.target.value)}
-								/>
-								<FieldDescription>Tom linje gir nytt avsnitt.</FieldDescription>
-								{isInvalid && <FieldError errors={field.state.meta.errors} />}
-							</Field>
-						);
-					}}
+					{(field) => (
+						<TextareaField
+							field={field}
+							label="Tekst"
+							description="Tom linje gir nytt avsnitt."
+							rows={9}
+						/>
+					)}
 				</form.Field>
-				{saveError && (
-					<p role="alert" className="text-sm text-destructive">
-						{saveError}
-					</p>
-				)}
+				<FieldError>{saveError}</FieldError>
 				<div className="flex flex-wrap gap-2">
 					<Button type="submit" disabled={!isDirty || isSubmitting}>
 						{isSubmitting ? "Lagrer …" : "Lagre e-posten"}

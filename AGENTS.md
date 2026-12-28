@@ -7,6 +7,7 @@ This file is the project's committed home for project-intrinsic agent knowledge:
 ## Implementation conventions
 
 - One copy of each component, helper, constant and validator, across all apps. Before writing one, grep `packages/ui`, `packages/shared` and the other apps for what it does, not only its name, and check the installed libraries. At the second use, move it in the same PR: components and hooks to `packages/ui`, helpers, constants and rules to `packages/shared`, both without feature or app names, and point every use at it. Code with one use stays in its feature folder.
+- Forms use the fields in `packages/ui/src/components/form-fields.tsx`: `TextField`, `SelectField` and the others, and `LabeledField` around any other control. Values edited in place use `inline-fields.tsx`, `field-editor.tsx` and `detail-row.tsx` beside it.
 - Use the supported APIs of installed libraries: Zod for validation, TanStack React Form for frontend form state, and date-fns with explicit timezone support for calendar calculations. Date and semester helpers live in `packages/shared/time`.
 - Use bounded queries and batches as data grows. Prefer small, clear modules over speculative abstractions.
 - Backend functions import `query`, `mutation` and ctx types from `convex/functions.ts`, which hides deleted rows. Delete with `softDelete()` plus a rule in `convex/deletions/registry.ts` so the user can undo it; `deletions/guard.test.ts` lists the hard deletes that are allowed.

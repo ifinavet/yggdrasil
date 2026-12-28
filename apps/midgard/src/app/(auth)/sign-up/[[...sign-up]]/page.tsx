@@ -20,15 +20,8 @@ import {
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { FieldGroup, FieldSet } from "@workspace/ui/components/field";
-import { Input } from "@workspace/ui/components/input";
+import { NumberField, SelectField, TextField } from "@workspace/ui/components/form-fields";
 import ResponsiveCenterContainer from "@workspace/ui/components/responsive-center-container";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
 import { Title } from "@workspace/ui/components/title";
 import { useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
@@ -36,7 +29,6 @@ import { usePostHog } from "posthog-js/react";
 import { useEffect, useRef, useState } from "react";
 import { redirectFromSearch } from "@/utils/auth-redirect";
 import { type SignUpError, SignUpErrors, signUpError } from "./sign-up-errors";
-import { SignUpField, TextField } from "./sign-up-field";
 import { type SignUpFormSchema, signUpFormSchema } from "./sign-up-schema";
 import { VerificationStep } from "./verification-step";
 
@@ -267,7 +259,13 @@ function ClerkSignUpPage() {
 					<FieldGroup className="grid gap-4 md:grid-cols-2">
 						<signUpForm.Field name="firstName">
 							{(field) => (
-								<TextField field={field} label="Fornavn" placeholder="Ola" autoComplete="off" />
+								<TextField
+									field={field}
+									id={field.name}
+									label="Fornavn"
+									placeholder="Ola"
+									autoComplete="off"
+								/>
 							)}
 						</signUpForm.Field>
 
@@ -275,6 +273,7 @@ function ClerkSignUpPage() {
 							{(field) => (
 								<TextField
 									field={field}
+									id={field.name}
 									label="Etternavn"
 									placeholder="Nordmann"
 									autoComplete="off"
@@ -288,6 +287,7 @@ function ClerkSignUpPage() {
 							{(field) => (
 								<TextField
 									field={field}
+									id={field.name}
 									label="Epost"
 									description="Oppgi din UIO e-post adresse. Denne må være en gyldig (ifi.)uio.no e-post."
 									placeholder="eks. olanor@uio.no"
@@ -302,6 +302,7 @@ function ClerkSignUpPage() {
 							{(field) => (
 								<TextField
 									field={field}
+									id={field.name}
 									label="Passord"
 									description="Passordet må være minst 8 tegn langt."
 									type="password"
@@ -315,6 +316,7 @@ function ClerkSignUpPage() {
 							{(field) => (
 								<TextField
 									field={field}
+									id={field.name}
 									label="Bekreft passord"
 									description="Bekreft passordet ditt."
 									type="password"
@@ -340,27 +342,14 @@ function ClerkSignUpPage() {
 							}}
 						>
 							{(field) => (
-								<SignUpField
+								<SelectField
 									field={field}
+									id={field.name}
 									label="Studiegrad"
 									description="Oppgi hvilket studieprogram du studerer."
-								>
-									<Select
-										onValueChange={(v) => field.handleChange(v as SignUpFormSchema["studyProgram"])}
-										value={field.state.value}
-									>
-										<SelectTrigger className="w-full">
-											<SelectValue placeholder="Velg et studieprogram" />
-										</SelectTrigger>
-										<SelectContent>
-											{STUDY_PROGRAMS.map((program) => (
-												<SelectItem key={program} value={program}>
-													{program}
-												</SelectItem>
-											))}
-										</SelectContent>
-									</Select>
-								</SignUpField>
+									options={STUDY_PROGRAMS}
+									placeholder="Velg et studieprogram"
+								/>
 							)}
 						</signUpForm.Field>
 					</FieldGroup>
@@ -376,31 +365,18 @@ function ClerkSignUpPage() {
 							}}
 						>
 							{(field) => (
-								<SignUpField
-									field={field}
-									label="Grad"
-									description="Oppgi hvilken grad du studerer (f.eks. Bachelor, Master, etc.)."
-								>
-									<Select
-										onValueChange={(v) => field.handleChange(v as SignUpFormSchema["degree"])}
-										value={field.state.value}
-									>
-										<SelectTrigger className="w-full">
-											<SelectValue placeholder="Velg en grad" />
-										</SelectTrigger>
-										<SelectContent>
-											<signUpForm.Subscribe selector={(state) => state.values.studyProgram}>
-												{(program) =>
-													degreesFor(program).map((degree) => (
-														<SelectItem key={degree} value={degree}>
-															{degree}
-														</SelectItem>
-													))
-												}
-											</signUpForm.Subscribe>
-										</SelectContent>
-									</Select>
-								</SignUpField>
+								<signUpForm.Subscribe selector={(state) => state.values.studyProgram}>
+									{(program) => (
+										<SelectField
+											field={field}
+											id={field.name}
+											label="Grad"
+											description="Oppgi hvilken grad du studerer (f.eks. Bachelor, Master, etc.)."
+											options={degreesFor(program)}
+											placeholder="Velg en grad"
+										/>
+									)}
+								</signUpForm.Subscribe>
 							)}
 						</signUpForm.Field>
 					</FieldGroup>
@@ -408,27 +384,19 @@ function ClerkSignUpPage() {
 					<FieldGroup>
 						<signUpForm.Field name="year">
 							{(field) => (
-								<SignUpField
-									field={field}
-									label="År"
-									description="Oppgi hvilket år du er på. (4. året er 1. året på master)"
-								>
-									<signUpForm.Subscribe selector={(state) => DEGREE_YEARS[state.values.degree]}>
-										{({ first, last }) => (
-											<Input
-												id={field.name}
-												name={field.name}
-												value={field.state.value}
-												onBlur={field.handleBlur}
-												onChange={(e) => field.handleChange(Number.parseInt(e.target.value, 10))}
-												type="number"
-												min={first}
-												max={last}
-												autoComplete="off"
-											/>
-										)}
-									</signUpForm.Subscribe>
-								</SignUpField>
+								<signUpForm.Subscribe selector={(state) => DEGREE_YEARS[state.values.degree]}>
+									{({ first, last }) => (
+										<NumberField
+											field={field}
+											id={field.name}
+											label="År"
+											description="Oppgi hvilket år du er på. (4. året er 1. året på master)"
+											min={first}
+											max={last}
+											autoComplete="off"
+										/>
+									)}
+								</signUpForm.Subscribe>
 							)}
 						</signUpForm.Field>
 					</FieldGroup>

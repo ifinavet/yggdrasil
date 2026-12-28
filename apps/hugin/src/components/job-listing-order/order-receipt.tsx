@@ -5,7 +5,7 @@ import { ORDER_RECEIPT_REDIRECT_SECONDS } from "@workspace/shared/job-listing-or
 import { formatNokFromOre } from "@workspace/shared/products";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
-import { FieldLabel } from "@workspace/ui/components/field";
+import { FieldError, FieldLabel } from "@workspace/ui/components/field";
 import { Note } from "@workspace/ui/components/note";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { useMutation } from "convex/react";
@@ -137,11 +137,7 @@ function ReceiptFeedback({ token }: Readonly<{ token: string }>) {
 				value={feedback}
 				onChange={(event) => setFeedback(event.target.value)}
 			/>
-			{state.status === "failed" && (
-				<p role="alert" className="text-sm text-destructive">
-					{state.message}
-				</p>
-			)}
+			{state.status === "failed" && <FieldError>{state.message}</FieldError>}
 			<Button
 				type="submit"
 				variant="outline"

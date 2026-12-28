@@ -13,15 +13,8 @@ import {
 } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
-import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field";
-import { Input } from "@workspace/ui/components/input";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
+import { FieldError } from "@workspace/ui/components/field";
+import { NumberField, SelectField } from "@workspace/ui/components/form-fields";
 import { useMutation } from "convex/react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -75,48 +68,25 @@ export function CreateSemesterForm({
 			<div className="grid grid-cols-2 gap-3">
 				<form.Field name="term">
 					{(field) => (
-						<Field>
-							<FieldLabel htmlFor="new-semester-term">Semester</FieldLabel>
-							<Select
-								value={field.state.value}
-								onValueChange={(value) => field.handleChange(value as typeof field.state.value)}
-							>
-								<SelectTrigger id="new-semester-term" className="w-full">
-									<SelectValue />
-								</SelectTrigger>
-								<SelectContent>
-									{SEMESTER_TERMS.map((term) => (
-										<SelectItem key={term} value={term}>
-											{TERM_LABELS[term]}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-						</Field>
+						<SelectField
+							field={field}
+							label="Semester"
+							options={SEMESTER_TERMS}
+							optionLabel={(term) => TERM_LABELS[term]}
+						/>
 					)}
 				</form.Field>
 				<form.Field name="year">
-					{(field) => {
-						const isInvalid = !field.state.meta.isValid;
-						return (
-							<Field data-invalid={isInvalid}>
-								<FieldLabel htmlFor="new-semester-year">År</FieldLabel>
-								<Input
-									id="new-semester-year"
-									type="number"
-									inputMode="numeric"
-									min={MIN_SEMESTER_YEAR}
-									max={MAX_SEMESTER_YEAR}
-									className="tabular-nums"
-									value={Number.isNaN(field.state.value) ? "" : field.state.value}
-									onChange={(event) => field.handleChange(event.target.valueAsNumber)}
-									onBlur={field.handleBlur}
-									aria-invalid={isInvalid}
-								/>
-								{isInvalid && <FieldError errors={field.state.meta.errors} />}
-							</Field>
-						);
-					}}
+					{(field) => (
+						<NumberField
+							field={field}
+							label="År"
+							inputMode="numeric"
+							min={MIN_SEMESTER_YEAR}
+							max={MAX_SEMESTER_YEAR}
+							className="tabular-nums"
+						/>
+					)}
 				</form.Field>
 			</div>
 
@@ -125,11 +95,7 @@ export function CreateSemesterForm({
 				fra forrige semester.
 			</p>
 
-			{saveError && (
-				<p role="alert" className="text-sm font-medium text-destructive">
-					{saveError}
-				</p>
-			)}
+			<FieldError>{saveError}</FieldError>
 
 			<div className="flex flex-wrap justify-end gap-2">
 				{onCancel && (

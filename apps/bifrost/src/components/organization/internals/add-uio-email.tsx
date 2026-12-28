@@ -6,7 +6,8 @@ import type { Id } from "@workspace/backend/convex/dataModel";
 import { uioEmailSchema } from "@workspace/shared/iam";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
-import { Field, FieldError } from "@workspace/ui/components/field";
+import { Field } from "@workspace/ui/components/field";
+import { FormFieldError, isFieldInvalid } from "@workspace/ui/components/form-fields";
 import { useMutation } from "convex/react";
 import { Check, X } from "lucide-react";
 import { useId } from "react";
@@ -49,7 +50,7 @@ export function AddUioEmail({
 		>
 			<form.Field name="uioEmail">
 				{(field) => {
-					const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
+					const isInvalid = isFieldInvalid(field);
 					return (
 						<Field data-invalid={isInvalid} className="min-w-0 flex-1 gap-1">
 							<span id={labelId} className="sr-only">
@@ -61,7 +62,7 @@ export function AddUioEmail({
 								value={field.state.value}
 								onChange={(user) => field.handleChange(user.email)}
 							/>
-							{isInvalid && <FieldError errors={field.state.meta.errors} />}
+							<FormFieldError field={field} />
 						</Field>
 					);
 				}}

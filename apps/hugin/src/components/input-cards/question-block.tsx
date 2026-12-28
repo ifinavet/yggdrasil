@@ -28,10 +28,6 @@ export function questionDescribedBy(
 	return cn(hint && hintId, invalid && errorId) || undefined;
 }
 
-export function isFieldInvalid(field: AnyFieldApi): boolean {
-	return field.state.meta.isTouched && !field.state.meta.isValid;
-}
-
 export function QuestionBlock({
 	name,
 	number,

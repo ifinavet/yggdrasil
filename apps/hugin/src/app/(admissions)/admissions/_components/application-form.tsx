@@ -19,11 +19,10 @@ import {
 	localDateAndMinute,
 } from "@workspace/shared/time";
 import { ActionButton } from "@workspace/ui/components/action-button";
-
 import { Checkbox } from "@workspace/ui/components/checkbox";
+import { LabeledField, TextareaField } from "@workspace/ui/components/form-fields";
 import { SearchSelect } from "@workspace/ui/components/search-select";
 import { StudentProfileFields } from "@workspace/ui/components/student-profile-fields";
-import { Textarea } from "@workspace/ui/components/textarea";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -31,7 +30,6 @@ import { CalendarDays, Check, LoaderCircle, ShieldCheck, UserRound } from "lucid
 import { useState } from "react";
 import { z } from "zod";
 import { textareaClass } from "@/components/form-controls";
-import { FormRow } from "@/components/job-listing-order/form-row";
 import type { InitialApplication, Period } from "./application";
 import { AvailabilityFields } from "./availability-fields";
 
@@ -215,61 +213,59 @@ export function ApplicationForm({
 				).map(([name, label, hint]) => (
 					<form.Field key={name} name={name}>
 						{(field) => (
-							<FormRow htmlFor={name} label={label} hint={hint}>
-								<Textarea
-									className={textareaClass()}
-									id={name}
-									required
-									minLength={10}
-									maxLength={3000}
-									rows={4}
-									value={field.state.value}
-									onBlur={field.handleBlur}
-									onChange={(event) => field.handleChange(event.target.value)}
-								/>
-							</FormRow>
+							<TextareaField
+								field={field}
+								label={label}
+								description={hint}
+								className={textareaClass()}
+								required
+								minLength={10}
+								maxLength={3000}
+								rows={4}
+							/>
 						)}
 					</form.Field>
 				))}
 
-				<FormRow
-					htmlFor="admission-group"
-					label="Hvilken arbeidsgruppe vil du være med i?"
-					hint={
-						<span id="group-hint">
-							<a
-								href={`${midgardUrl()}/organization`}
-								target="_blank"
-								rel="noopener noreferrer"
-								className="text-primary underline underline-offset-4"
-							>
-								Les om arbeidsgruppene <span className="sr-only">(åpnes i ny fane)</span>
-							</a>{" "}
-							Usikker? Det går helt fint, vi kan finne ut av det sammen på intervjuet.
-						</span>
-					}
-				>
-					<form.Field name="group">
-						{(field) => (
-							<SearchSelect
-								id="admission-group"
-								aria-describedby="group-hint"
-								className="w-full"
-								disabled={groups === undefined}
-								value={field.state.value}
-								onChange={(value) => field.handleChange(value ?? "")}
-								placeholder="Velg arbeidsgruppe"
-								searchPlaceholder="Søk etter arbeidsgruppe"
-								items={
-									groups && [
-										...groups.map(({ _id, name }) => ({ id: _id, label: name })),
-										{ id: ADMISSION_UNSURE_GROUP, label: "Usikker ennå" },
-									]
-								}
-							/>
-						)}
-					</form.Field>
-				</FormRow>
+				<form.Field name="group">
+					{(field) => (
+						<LabeledField
+							field={field}
+							label="Hvilken arbeidsgruppe vil du være med i?"
+							description={
+								<>
+									<a
+										href={`${midgardUrl()}/organization`}
+										target="_blank"
+										rel="noopener noreferrer"
+										className="text-primary underline underline-offset-4"
+									>
+										Les om arbeidsgruppene <span className="sr-only">(åpnes i ny fane)</span>
+									</a>{" "}
+									Usikker? Det går helt fint, vi kan finne ut av det sammen på intervjuet.
+								</>
+							}
+						>
+							{(control) => (
+								<SearchSelect
+									{...control}
+									className="w-full"
+									disabled={groups === undefined}
+									value={field.state.value}
+									onChange={(value) => field.handleChange(value ?? "")}
+									placeholder="Velg arbeidsgruppe"
+									searchPlaceholder="Søk etter arbeidsgruppe"
+									items={
+										groups && [
+											...groups.map(({ _id, name }) => ({ id: _id, label: name })),
+											{ id: ADMISSION_UNSURE_GROUP, label: "Usikker ennå" },
+										]
+									}
+								/>
+							)}
+						</LabeledField>
+					)}
+				</form.Field>
 				<section>
 					<h2 className="text-lg font-semibold">Når kan du komme på intervju?</h2>
 					<p className="mt-2 mb-4 max-w-prose text-sm text-muted-foreground">

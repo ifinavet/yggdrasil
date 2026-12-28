@@ -5,11 +5,11 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { billingAddressSchema } from "@workspace/shared/companies/billing-address";
 import { convexErrorMessage } from "@workspace/shared/utils";
+import { TextField } from "@workspace/ui/components/form-fields";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { toast } from "sonner";
 import { EntryForm } from "@/components/organization/entry-form";
-import { TextField } from "@/components/organization/internals/text-field";
 import { CompanyEntries, ENTRY_LINK } from "./company-entries";
 
 type BillingAddress = FunctionReturnType<typeof api.companies.billingAddresses.list>[number];

@@ -1,5 +1,6 @@
 "use client";
 
+import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import {
@@ -20,22 +21,18 @@ import {
 	type SemesterRef,
 } from "@workspace/shared/time";
 import { ActionButton } from "@workspace/ui/components/action-button";
-
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
-import { DatePicker } from "@workspace/ui/components/date-picker";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog";
-import { Field, FieldLabel } from "@workspace/ui/components/field";
 import { Fold } from "@workspace/ui/components/fold";
-import { useAppForm } from "@workspace/ui/components/form";
-import { SearchSelect } from "@workspace/ui/components/search-select";
 import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
+	DateField,
+	LabeledField,
+	NumberField,
+	TextField,
+} from "@workspace/ui/components/form-fields";
+import { OptionSelect } from "@workspace/ui/components/option-select";
+import { SearchSelect } from "@workspace/ui/components/search-select";
 import { Switch } from "@workspace/ui/components/switch";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation, useQuery } from "convex/react";
@@ -71,7 +68,7 @@ export function SettingsDialog({
 	const discard = useMutation(api.admissions.board.discardDrafts);
 	const [draftRevision, setDraftRevision] = useState<number>();
 	const [closeOpen, setCloseOpen] = useState(false);
-	const form = useAppForm({
+	const form = useForm({
 		defaultValues: formValues(board, overview),
 		onSubmit: ({ value }) =>
 			run(
@@ -163,17 +160,17 @@ export function SettingsDialog({
 						["breakMinutes", "Pause (min)", 0, 60],
 					] as const
 				).map(([key, label, min, max]) => (
-					<form.AppField key={key} name={key}>
+					<form.Field key={key} name={key}>
 						{(field) => (
-							<field.Input label={label} id={key} type="number" min={min} max={max} required />
+							<NumberField field={field} label={label} id={key} min={min} max={max} required />
 						)}
-					</form.AppField>
+					</form.Field>
 				))}
 			</div>
-			<form.AppField name="room">
+			<form.Field name="room">
 				{(field) => (
 					<div className="grid gap-1.5">
-						<field.Input label="Standardrom" id="default-room" required />
+						<TextField field={field} label="Standardrom" id="default-room" required />
 						{field.state.value.trim() && (
 							<a
 								href={roomUrl(field.state.value)}
@@ -186,12 +183,17 @@ export function SettingsDialog({
 						)}
 					</div>
 				)}
-			</form.AppField>
-			<form.AppField name="additionalRooms">
+			</form.Field>
+			<form.Field name="additionalRooms">
 				{(field) => (
-					<field.Input id="additional-rooms" label="Ekstra rom" placeholder="Java, Ada" />
+					<TextField
+						field={field}
+						id="additional-rooms"
+						label="Ekstra rom"
+						placeholder="Java, Ada"
+					/>
 				)}
-			</form.AppField>
+			</form.Field>
 			<p className="text-sm text-muted-foreground">
 				Skill rom med komma. Hvert samtidig intervju trenger to egne intervjuere. Rom må reserveres
 				separat.
@@ -238,29 +240,21 @@ export function SettingsDialog({
 					)}
 					<form.Field name="semester">
 						{(field) => (
-							<Field>
-								<FieldLabel htmlFor="admission-semester">Semester</FieldLabel>
-								<Select
-									value={semesterName(field.state.value.term, field.state.value.year)}
-									onValueChange={(name) => {
-										const semester = semesters.find(
-											({ term, year }) => semesterName(term, year) === name,
-										);
-										if (semester) field.handleChange(semester);
-									}}
-								>
-									<SelectTrigger id="admission-semester" className="w-full">
-										<SelectValue />
-									</SelectTrigger>
-									<SelectContent>
-										{semesters.map(({ term, year }) => (
-											<SelectItem key={semesterName(term, year)} value={semesterName(term, year)}>
-												{semesterName(term, year)}
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
-							</Field>
+							<LabeledField field={field} label="Semester">
+								{(control) => (
+									<OptionSelect
+										{...control}
+										value={semesterName(field.state.value.term, field.state.value.year)}
+										options={semesters.map(({ term, year }) => semesterName(term, year))}
+										onChange={(name) => {
+											const semester = semesters.find(
+												({ term, year }) => semesterName(term, year) === name,
+											);
+											if (semester) field.handleChange(semester);
+										}}
+									/>
+								)}
+							</LabeledField>
 						)}
 					</form.Field>
 					<form.Subscribe selector={(state) => state.values}>
@@ -282,10 +276,11 @@ export function SettingsDialog({
 											([key]) => !period || (key !== "interviewStart" && key !== "interviewEnd"),
 										)
 										.map(([key, label]) => (
-											<form.AppField key={key} name={key}>
+											<form.Field key={key} name={key}>
 												{(field) =>
 													key === "opensAt" || key === "closesAt" ? (
-														<field.Input
+														<TextField
+															field={field}
 															label={label}
 															id={key}
 															type="time"
@@ -298,24 +293,20 @@ export function SettingsDialog({
 															required
 														/>
 													) : (
-														<Field>
-															<FieldLabel htmlFor={key}>{label}</FieldLabel>
-															<DatePicker
-																id={key}
-																value={field.state.value}
-																onChange={field.handleChange}
-																disabled={
-																	period &&
-																	(key === "applicationStart"
-																		? period.applicationStartAt
-																		: period.applicationEndAt) <= now
-																}
-																disabledDays={{ before: firstDay[key] }}
-															/>
-														</Field>
+														<DateField
+															field={field}
+															label={label}
+															disabled={
+																period &&
+																(key === "applicationStart"
+																	? period.applicationStartAt
+																	: period.applicationEndAt) <= now
+															}
+															disabledDays={{ before: firstDay[key] }}
+														/>
 													)
 												}
-											</form.AppField>
+											</form.Field>
 										))}
 								</div>
 							);
@@ -323,18 +314,19 @@ export function SettingsDialog({
 					</form.Subscribe>
 					<form.Field name="interviewerIds">
 						{(field) => (
-							<Field>
-								<FieldLabel id="interviewers-label">Intervjuere</FieldLabel>
-								<SearchSelect
-									multiple
-									aria-labelledby="interviewers-label"
-									items={board?.map((person) => ({ id: person.userId, label: person.fullName }))}
-									value={field.state.value}
-									onChange={(ids) => field.handleChange(ids as Id<"users">[])}
-									placeholder="Velg intervjuere"
-									searchPlaceholder="Søk etter intervjuer"
-								/>
-							</Field>
+							<LabeledField field={field} label="Intervjuere">
+								{(control) => (
+									<SearchSelect
+										{...control}
+										multiple
+										items={board?.map((person) => ({ id: person.userId, label: person.fullName }))}
+										value={field.state.value}
+										onChange={(ids) => field.handleChange(ids as Id<"users">[])}
+										placeholder="Velg intervjuere"
+										searchPlaceholder="Søk etter intervjuer"
+									/>
+								)}
+							</LabeledField>
 						)}
 					</form.Field>
 					{period ? (

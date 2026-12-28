@@ -1,6 +1,6 @@
 "use client";
 
-import { type AnyFieldApi, useForm } from "@tanstack/react-form";
+import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import {
 	type JobListingOrderSettings,
@@ -8,24 +8,18 @@ import {
 } from "@workspace/shared/job-listing-orders";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
+import { Field, FieldGroup, FieldLabel } from "@workspace/ui/components/field";
 import {
-	Field,
-	FieldContent,
-	FieldDescription,
-	FieldError,
-	FieldGroup,
-	FieldLabel,
-} from "@workspace/ui/components/field";
+	FormFieldError,
+	isFieldInvalid,
+	NumberField,
+	SwitchField,
+	TextareaField,
+} from "@workspace/ui/components/form-fields";
 import { Input } from "@workspace/ui/components/input";
-import { Switch } from "@workspace/ui/components/switch";
-import { Textarea } from "@workspace/ui/components/textarea";
 import { useMutation, useQuery } from "convex/react";
 import { PlusIcon, TrashIcon } from "lucide-react";
 import { toast } from "sonner";
-
-function isInvalid(field: AnyFieldApi) {
-	return field.state.meta.errors.length > 0;
-}
 
 export function JobListingOrderSettingsPanel() {
 	const settings = useQuery(api.jobListingOrders.settings.current, {});
@@ -64,77 +58,30 @@ function JobListingOrderSettingsForm({
 			<FieldGroup>
 				<form.Field name="open">
 					{(field) => (
-						<Field orientation="horizontal">
-							<Switch
-								id={field.name}
-								checked={field.state.value}
-								onCheckedChange={field.handleChange}
-							/>
-							<FieldContent>
-								<FieldLabel htmlFor={field.name}>Ta imot bestillinger</FieldLabel>
-								<FieldDescription>
-									Når skjemaet er stengt, kan bedrifter ikke sende inn nye bestillinger.
-								</FieldDescription>
-							</FieldContent>
-						</Field>
+						<SwitchField
+							field={field}
+							label="Ta imot bestillinger"
+							description="Når skjemaet er stengt, kan bedrifter ikke sende inn nye bestillinger."
+						/>
 					)}
 				</form.Field>
 
 				<form.Field name="intro">
-					{(field) => (
-						<Field data-invalid={isInvalid(field)}>
-							<FieldLabel htmlFor={field.name}>Tekst øverst i skjemaet</FieldLabel>
-							<Textarea
-								id={field.name}
-								rows={4}
-								value={field.state.value}
-								onChange={(event) => field.handleChange(event.target.value)}
-								onBlur={field.handleBlur}
-								aria-invalid={isInvalid(field)}
-							/>
-							<FieldError errors={field.state.meta.errors} />
-						</Field>
-					)}
+					{(field) => <TextareaField field={field} label="Tekst øverst i skjemaet" rows={4} />}
 				</form.Field>
 
 				<div className="grid gap-6 sm:grid-cols-2">
 					<form.Field name="titleMaxLength">
-						{(field) => (
-							<Field data-invalid={isInvalid(field)}>
-								<FieldLabel htmlFor={field.name}>Maks tegn i tittelen</FieldLabel>
-								<Input
-									id={field.name}
-									type="number"
-									value={field.state.value}
-									onChange={(event) => field.handleChange(event.target.valueAsNumber)}
-									onBlur={field.handleBlur}
-									aria-invalid={isInvalid(field)}
-								/>
-								<FieldError errors={field.state.meta.errors} />
-							</Field>
-						)}
+						{(field) => <NumberField field={field} label="Maks tegn i tittelen" />}
 					</form.Field>
 					<form.Field name="teaserMaxLength">
-						{(field) => (
-							<Field data-invalid={isInvalid(field)}>
-								<FieldLabel htmlFor={field.name}>Maks tegn i introen</FieldLabel>
-								<Input
-									id={field.name}
-									type="number"
-									value={field.state.value}
-									onChange={(event) => field.handleChange(event.target.valueAsNumber)}
-									onBlur={field.handleBlur}
-									aria-invalid={isInvalid(field)}
-								/>
-								<FieldError errors={field.state.meta.errors} />
-							</Field>
-						)}
+						{(field) => <NumberField field={field} label="Maks tegn i introen" />}
 					</form.Field>
 				</div>
 
 				<form.Field name="jobTypes" mode="array">
 					{(typesField) => (
-						<Field data-invalid={isInvalid(typesField)}>
+						<Field data-invalid={isFieldInvalid(typesField)}>
 							<FieldLabel>Ansettelsesformer</FieldLabel>
 							<ul className="flex flex-col gap-2">
 								{typesField.state.value.map((_, index) => (
@@ -147,7 +94,7 @@ function JobListingOrderSettingsForm({
 														value={field.state.value}
 														onChange={(event) => field.handleChange(event.target.value)}
 														onBlur={field.handleBlur}
-														aria-invalid={isInvalid(field)}
+														aria-invalid={isFieldInvalid(field)}
 													/>
 													<Button
 														type="button"
@@ -159,7 +106,7 @@ function JobListingOrderSettingsForm({
 														<TrashIcon />
 													</Button>
 												</div>
-												<FieldError errors={field.state.meta.errors} />
+												<FormFieldError field={field} />
 											</li>
 										)}
 									</form.Field>
@@ -174,7 +121,7 @@ function JobListingOrderSettingsForm({
 								<PlusIcon />
 								Legg til ansettelsesform
 							</Button>
-							<FieldError errors={typesField.state.meta.errors} />
+							<FormFieldError field={typesField} />
 						</Field>
 					)}
 				</form.Field>

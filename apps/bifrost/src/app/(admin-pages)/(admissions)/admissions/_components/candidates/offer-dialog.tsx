@@ -1,12 +1,12 @@
 "use client";
+import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import { defaultOfferDeadline } from "@workspace/shared/admissions";
 import { DATE_PATTERNS, formatOsloDate, osloDateTimeToEpoch } from "@workspace/shared/time";
 import { ActionButton } from "@workspace/ui/components/action-button";
-
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog";
 import { Field, FieldLabel } from "@workspace/ui/components/field";
-import { useAppForm } from "@workspace/ui/components/form";
+import { TextField } from "@workspace/ui/components/form-fields";
 import { SearchSelect } from "@workspace/ui/components/search-select";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation, useQuery } from "convex/react";
@@ -32,7 +32,7 @@ export function OfferDialog({
 		candidate.offerDeadline && candidate.offerStatus !== "expired"
 			? candidate.offerDeadline
 			: defaultOfferDeadline(Date.now(), retentionAt);
-	const form = useAppForm({
+	const form = useForm({
 		defaultValues: {
 			deadline: formatOsloDate(deadline, DATE_PATTERNS.inputDateTime),
 			group: candidate.reviewedGroupId ?? "",
@@ -116,14 +116,21 @@ export function OfferDialog({
 						)}
 					</form.Field>
 
-					<form.AppField name="email">
+					<form.Field name="email">
 						{(field) => (
-							<field.Input label="Navet-adresse" id="offer-email" type="email" required />
+							<TextField
+								field={field}
+								label="Navet-adresse"
+								id="offer-email"
+								type="email"
+								required
+							/>
 						)}
-					</form.AppField>
-					<form.AppField name="deadline">
+					</form.Field>
+					<form.Field name="deadline">
 						{(field) => (
-							<field.Input
+							<TextField
+								field={field}
 								label="Svarfrist (norsk tid)"
 								id="offer-deadline"
 								type="datetime-local"
@@ -131,7 +138,7 @@ export function OfferDialog({
 								required
 							/>
 						)}
-					</form.AppField>
+					</form.Field>
 					<p className="text-sm text-muted-foreground">
 						Utkastet lagres uten å sende e-post. Velg «Se gjennom og send tilbud» etterpå, eller
 						send tilbud og avslag samlet med «Send svar».

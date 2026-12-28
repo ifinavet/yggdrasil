@@ -9,6 +9,7 @@ import {
 	FieldGroup,
 	FieldLabel,
 } from "@workspace/ui/components/field";
+import { isFieldInvalid } from "@workspace/ui/components/form-fields";
 import {
 	InputOTP,
 	InputOTPGroup,
@@ -18,7 +19,6 @@ import {
 import ResponsiveCenterContainer from "@workspace/ui/components/responsive-center-container";
 import { Title } from "@workspace/ui/components/title";
 import { type SignUpError, SignUpErrors } from "./sign-up-errors";
-import { isFieldInvalid } from "./sign-up-field";
 import { verifyingSchema } from "./sign-up-schema";
 
 export function VerificationStep({

@@ -7,7 +7,13 @@ import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { Checkbox } from "@workspace/ui/components/checkbox";
-import { Field, FieldContent, FieldDescription, FieldLabel } from "@workspace/ui/components/field";
+import {
+	Field,
+	FieldContent,
+	FieldDescription,
+	FieldError,
+	FieldLabel,
+} from "@workspace/ui/components/field";
 import {
 	Select,
 	SelectContent,
@@ -142,11 +148,7 @@ function SettingsForm({
 							Hent flere skjemaer
 						</Button>
 					)}
-					{saveError && (
-						<p role="alert" className="text-sm text-destructive">
-							{saveError}
-						</p>
-					)}
+					<FieldError>{saveError}</FieldError>
 					<form.Subscribe selector={(state) => state.isSubmitting}>
 						{(isSubmitting) => (
 							<Button type="submit" disabled={isSubmitting}>

@@ -1,25 +1,25 @@
 "use client";
 
-import { type AnyFieldApi, useForm, useSelector } from "@tanstack/react-form";
+import { useForm, useSelector } from "@tanstack/react-form";
 import {
 	formatNokFromOre,
 	PRODUCT_CATEGORIES,
 	PRODUCT_CATEGORY_LABELS,
 } from "@workspace/shared/products";
 import { Button } from "@workspace/ui/components/button";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@workspace/ui/components/field";
+import {
+	type FormField,
+	FormFieldError,
+	isFieldInvalid,
+	LabeledField,
+	SelectField,
+	TextareaField,
+	TextField,
+} from "@workspace/ui/components/form-fields";
 import { Input } from "@workspace/ui/components/input";
 import { AffixInput } from "@workspace/ui/components/products/affix-input";
 import { Callout } from "@workspace/ui/components/products/callout";
 import { Panel, PanelBody } from "@workspace/ui/components/products/panel";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
-import { Textarea } from "@workspace/ui/components/textarea";
 import { Plus, X } from "lucide-react";
 import type { ReactNode } from "react";
 import {
@@ -33,72 +33,35 @@ import { OfferPreviewPanel } from "./product-panels";
 
 const TIER_HEAD = "pb-1.5 text-left font-medium text-[13px] text-muted-foreground";
 
-function fieldErrors(field: AnyFieldApi) {
-	return field.state.meta.errors.map((message) => ({ message: String(message) }));
-}
-
-function errorId(field: AnyFieldApi) {
-	return `${field.name}-error`;
-}
-
-function errorAttributes(field: AnyFieldApi) {
-	const invalid = field.state.meta.errors.length > 0;
-	return { "aria-invalid": invalid, "aria-describedby": invalid ? errorId(field) : undefined };
-}
-
-function inputAttributes(field: AnyFieldApi) {
+function boundInput(field: FormField<string>) {
 	return {
-		id: field.name,
 		name: field.name,
 		value: field.state.value,
 		onChange: (event: { target: { value: string } }) => field.handleChange(event.target.value),
 		onBlur: field.handleBlur,
-		...errorAttributes(field),
 	};
 }
 
-function LabeledField({
+function AmountField({
 	field,
 	label,
 	description,
-	className,
-	children,
-}: Readonly<{
-	field: AnyFieldApi;
-	label: string;
-	description?: string;
-	className?: string;
-	children: ReactNode;
-}>) {
-	return (
-		<Field className={className}>
-			<FieldLabel htmlFor={field.name}>{label}</FieldLabel>
-			{children}
-			{description && <FieldDescription>{description}</FieldDescription>}
-			<FieldError id={errorId(field)} errors={fieldErrors(field)} />
-		</Field>
-	);
-}
-
-function TextInput({
-	field,
-	inputMode,
-}: Readonly<{ field: AnyFieldApi; inputMode?: "decimal" | "numeric" }>) {
-	return (
-		<Input
-			inputMode={inputMode}
-			className={inputMode && "tabular-nums"}
-			{...inputAttributes(field)}
-		/>
-	);
-}
-
-function AmountInput({
-	field,
 	affix,
 	inputMode = "decimal",
-}: Readonly<{ field: AnyFieldApi; affix: string; inputMode?: "decimal" | "numeric" }>) {
-	return <AffixInput affix={affix} inputMode={inputMode} {...inputAttributes(field)} />;
+}: Readonly<{
+	field: FormField<string>;
+	label: string;
+	description?: string;
+	affix: string;
+	inputMode?: "decimal" | "numeric";
+}>) {
+	return (
+		<LabeledField field={field} label={label} description={description}>
+			{(control) => (
+				<AffixInput affix={affix} inputMode={inputMode} {...boundInput(field)} {...control} />
+			)}
+		</LabeledField>
+	);
 }
 
 function formatOptionalNok(ore: number | undefined) {
@@ -162,52 +125,30 @@ export default function ProductForm({
 						<PanelBody className="flex flex-col gap-4">
 							<div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
 								<form.Field name="name">
-									{(field) => (
-										<LabeledField field={field} label="Navn">
-											<TextInput field={field} />
-										</LabeledField>
-									)}
+									{(field) => <TextField field={field} label="Navn" />}
 								</form.Field>
 								<form.Field name="category">
 									{(field) => (
-										<LabeledField field={field} label="Kategori">
-											<Select
-												value={field.state.value}
-												onValueChange={(value) =>
-													field.handleChange(value as ProductFormValues["category"])
-												}
-											>
-												<SelectTrigger id={field.name} className="w-full">
-													<SelectValue />
-												</SelectTrigger>
-												<SelectContent>
-													{PRODUCT_CATEGORIES.map((category) => (
-														<SelectItem key={category} value={category}>
-															{PRODUCT_CATEGORY_LABELS[category]}
-														</SelectItem>
-													))}
-												</SelectContent>
-											</Select>
-										</LabeledField>
+										<SelectField
+											field={field}
+											label="Kategori"
+											options={PRODUCT_CATEGORIES}
+											optionLabel={(category) => PRODUCT_CATEGORY_LABELS[category]}
+										/>
 									)}
 								</form.Field>
 							</div>
 							<form.Field name="shortDescription">
-								{(field) => (
-									<LabeledField field={field} label="Kort beskrivelse">
-										<TextInput field={field} />
-									</LabeledField>
-								)}
+								{(field) => <TextField field={field} label="Kort beskrivelse" />}
 							</form.Field>
 							<form.Field name="longDescription">
 								{(field) => (
-									<LabeledField
+									<TextareaField
 										field={field}
 										label="Lang beskrivelse"
 										description="Vises på ifinavet.no/bedrifter. Tom linje gir nytt avsnitt."
-									>
-										<Textarea rows={5} {...inputAttributes(field)} />
-									</LabeledField>
+										rows={5}
+									/>
 								)}
 							</form.Field>
 						</PanelBody>
@@ -251,7 +192,8 @@ export default function ProductForm({
 																				inputMode="numeric"
 																				className="tabular-nums"
 																				aria-label="Antall annonser"
-																				{...inputAttributes(field)}
+																				aria-invalid={isFieldInvalid(field)}
+																				{...boundInput(field)}
 																			/>
 																		)}
 																	</form.Field>
@@ -263,7 +205,8 @@ export default function ProductForm({
 																				affix="kr"
 																				inputMode="decimal"
 																				aria-label="Totalpris eks. mva."
-																				{...inputAttributes(field)}
+																				aria-invalid={isFieldInvalid(field)}
+																				{...boundInput(field)}
 																			/>
 																		)}
 																	</form.Field>
@@ -286,24 +229,26 @@ export default function ProductForm({
 														))}
 													</tbody>
 												</table>
-												<FieldError id={errorId(tiersField)} errors={fieldErrors(tiersField)} />
+												<FormFieldError field={tiersField} />
 												<div className="grid gap-4 sm:grid-cols-2">
 													<form.Field name="startupPrice">
 														{(field) => (
-															<LabeledField
+															<AmountField
 																field={field}
 																label="Pris for oppstartsbedrifter"
 																description="Per annonse, uansett antall."
-															>
-																<AmountInput field={field} affix="kr" />
-															</LabeledField>
+																affix="kr"
+															/>
 														)}
 													</form.Field>
 													<form.Field name="vatRate">
 														{(field) => (
-															<LabeledField field={field} label="Mva">
-																<AmountInput field={field} affix="%" inputMode="numeric" />
-															</LabeledField>
+															<AmountField
+																field={field}
+																label="Mva"
+																affix="%"
+																inputMode="numeric"
+															/>
 														)}
 													</form.Field>
 												</div>
@@ -317,24 +262,21 @@ export default function ProductForm({
 									<PanelBody className="flex flex-col gap-4">
 										<div className="grid gap-4 sm:grid-cols-3">
 											<form.Field name="unitPrice">
-												{(field) => (
-													<LabeledField field={field} label="Pris eks. mva.">
-														<AmountInput field={field} affix="kr" />
-													</LabeledField>
-												)}
+												{(field) => <AmountField field={field} label="Pris eks. mva." affix="kr" />}
 											</form.Field>
 											<form.Field name="vatRate">
 												{(field) => (
-													<LabeledField field={field} label="Mva">
-														<AmountInput field={field} affix="%" inputMode="numeric" />
-													</LabeledField>
+													<AmountField field={field} label="Mva" affix="%" inputMode="numeric" />
 												)}
 											</form.Field>
 											<form.Field name="maxStudents">
 												{(field) => (
-													<LabeledField field={field} label="Maks studenter">
-														<TextInput field={field} inputMode="numeric" />
-													</LabeledField>
+													<TextField
+														field={field}
+														label="Maks studenter"
+														inputMode="numeric"
+														className="tabular-nums"
+													/>
 												)}
 											</form.Field>
 										</div>

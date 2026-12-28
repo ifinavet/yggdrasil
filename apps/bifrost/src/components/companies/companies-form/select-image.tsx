@@ -11,27 +11,14 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "@workspace/ui/components/dialog";
+import type { FormField } from "@workspace/ui/components/form-fields";
 import { usePaginatedQuery, useQuery } from "convex/react";
 import { Check, Image as LImage, Upload, X } from "lucide-react";
 import Image from "next/image";
 import { useCallback, useRef, useState } from "react";
 import CompanyImageUploader from "./company-image-uploader";
 
-type ImageField = {
-	name: string;
-	state: {
-		value: string;
-		meta: {
-			isTouched: boolean;
-			isValid: boolean;
-			errors: Array<{ message?: string } | undefined>;
-		};
-	};
-	handleChange: (value: string) => void;
-	handleBlur: () => void;
-};
-
-export default function SelectImage({ field }: Readonly<{ field: ImageField }>) {
+export default function SelectImage({ field }: Readonly<{ field: FormField<string> }>) {
 	const { results, isLoading, status, loadMore } = usePaginatedQuery(
 		api.companies.queries.getCompanyLogosPaged,
 		{},

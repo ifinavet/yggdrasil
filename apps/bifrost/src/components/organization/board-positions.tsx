@@ -5,6 +5,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
 import { type PositionValues, positionSchema } from "@workspace/shared/organization/position";
 import { convexErrorMessage } from "@workspace/shared/utils";
+import { TextField } from "@workspace/ui/components/form-fields";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation, useQuery } from "convex/react";
 import { toast } from "sonner";
@@ -13,7 +14,6 @@ import { moveItem } from "@/lib/move-item";
 import { EntryForm } from "./entry-form";
 import { EntrySection } from "./entry-section";
 import type { Member } from "./internals/members";
-import { TextField } from "./internals/text-field";
 
 type Position = Doc<"boardPositions">;
 

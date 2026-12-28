@@ -6,9 +6,8 @@ import type { Doc } from "@workspace/backend/convex/dataModel";
 import { isClockTime, isIsoDate } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
-import { DatePicker } from "@workspace/ui/components/date-picker";
-import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field";
-import { Input } from "@workspace/ui/components/input";
+import { FieldError } from "@workspace/ui/components/field";
+import { DateField, TextField } from "@workspace/ui/components/form-fields";
 import { Switch } from "@workspace/ui/components/switch";
 import { useMutation } from "convex/react";
 import { useState } from "react";
@@ -77,23 +76,7 @@ export function SemesterSettingsForm({ semester }: Readonly<{ semester: Doc<"sem
 		>
 			<fieldset disabled={locked} className="grid min-w-0 gap-3.5">
 				<form.Field name="applicationDeadline">
-					{(field) => {
-						const isInvalid = !field.state.meta.isValid;
-						return (
-							<Field data-invalid={isInvalid}>
-								<FieldLabel htmlFor="semester-deadline">Søknadsfrist</FieldLabel>
-								<DatePicker
-									id="semester-deadline"
-									value={field.state.value}
-									onChange={field.handleChange}
-									onBlur={field.handleBlur}
-									disabled={locked}
-									invalid={isInvalid}
-								/>
-								{isInvalid && <FieldError errors={field.state.meta.errors} />}
-							</Field>
-						);
-					}}
+					{(field) => <DateField field={field} label="Søknadsfrist" disabled={locked} />}
 				</form.Field>
 
 				<form.Field name="hardDeadline">
@@ -120,35 +103,21 @@ export function SemesterSettingsForm({ semester }: Readonly<{ semester: Doc<"sem
 				</form.Field>
 
 				<form.Field name="defaultEventStartTime">
-					{(field) => {
-						const isInvalid = !field.state.meta.isValid;
-						return (
-							<Field data-invalid={isInvalid}>
-								<FieldLabel htmlFor="semester-start-time">Starttid for arrangementer</FieldLabel>
-								<Input
-									id="semester-start-time"
-									type="time"
-									lang="nb"
-									className="w-fit appearance-none bg-background tabular-nums [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none"
-									value={field.state.value}
-									onChange={(event) => field.handleChange(event.target.value)}
-									onBlur={field.handleBlur}
-									aria-invalid={isInvalid}
-								/>
-								{isInvalid && <FieldError errors={field.state.meta.errors} />}
-							</Field>
-						);
-					}}
+					{(field) => (
+						<TextField
+							field={field}
+							label="Starttid for arrangementer"
+							type="time"
+							lang="nb"
+							className="w-fit appearance-none bg-background tabular-nums [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none"
+						/>
+					)}
 				</form.Field>
 
 				<TermsFileField semester={semester} locked={locked} />
 			</fieldset>
 
-			{saveError && (
-				<p role="alert" className="text-sm font-medium text-destructive">
-					{saveError}
-				</p>
-			)}
+			<FieldError>{saveError}</FieldError>
 
 			{locked ? (
 				<p className="text-sm text-muted-foreground">
