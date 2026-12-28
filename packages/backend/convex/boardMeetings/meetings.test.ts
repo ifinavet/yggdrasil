@@ -26,6 +26,7 @@ const SETTINGS = {
 	noticeDays: 7 as const,
 	channel: { id: "C1", name: "styret" },
 	template: { id: "D1", name: "Mal-styremøte" },
+	secretaries: [],
 };
 
 beforeEach(() => {
@@ -64,10 +65,11 @@ describe("access", () => {
 		const { t, row } = await setupSeries();
 		const { _id: meetingId } = await row("2027-01-26");
 		const plan = { date: "2027-02-01", time: "08:00", room: "Awk" };
+		const outsider = await insertUser(t, "student@uio.no");
 		const outsiders = [
 			await member(t, "intern@ifinavet.no", "Intern", "internal"),
 			await member(t, "admin@ifinavet.no", "Intern", "admin"),
-			asUser(t, await insertUser(t, "student@uio.no")),
+			asUser(t, outsider),
 			t,
 		];
 		for (const caller of outsiders) {
@@ -78,6 +80,9 @@ describe("access", () => {
 				caller.mutation(settings.save, SETTINGS),
 				caller.mutation(meetings.create, plan),
 				caller.mutation(meetings.reschedule, { meetingId, ...plan }),
+				caller.query(meetings.get, { meetingId }),
+				caller.query(settings.secretaries, {}),
+				caller.mutation(meetings.setSecretary, { meetingId, userId: outsider._id }),
 				caller.mutation(meetings.cancel, { meetingId }),
 				caller.mutation(meetings.undo, { meetingId }),
 				caller.action(api.boardMeetings.actions.listOptions, {}),

@@ -64,6 +64,12 @@ describe("notice status", () => {
 		expect(container.textContent).toContain(text);
 	});
 
+	it("shows the referent and links to the meeting", () => {
+		render({ ...planned, secretary: "Åse" });
+		expect(container.textContent).toContain("Referent: Åse");
+		expect(container.querySelector("a")?.getAttribute("href")).toBe("/meetings/planned");
+	});
+
 	it.each(["cancelled", "held"] as const)("offers no move for a %s meeting", (status) => {
 		render({ ...planned, status });
 		expect(button("Flytt")).toBeUndefined();

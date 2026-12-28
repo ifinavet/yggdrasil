@@ -14,6 +14,7 @@ const linkedItems = v.array(v.object({ id: v.string(), name: v.string() }));
 const shortDay = (date: string) => formatOsloDate(osloDateTimeToEpoch(date, "12:00"), "dd.MM");
 const minutesTitle = (date: string) => `Styremøte ${shortDay(date)}`;
 const dateLine = (date: string) => `Dato: ${shortDay(date)}`;
+const secretaryLine = (name = "") => `Referent: ${name}`.trim();
 
 function requireDocs() {
 	const config = directoriesDisabled() ? null : googleConfig();
@@ -33,13 +34,15 @@ function errorMessage(error: unknown) {
 }
 
 async function prepareMinutes(job: NoticeJob): Promise<string> {
-	const { plan, announced, docId, previousMinutes } = job;
+	const { plan, announced, docId, previousMinutes, secretary, announcedSecretary } = job;
 	if (docId) {
-		if (announced && !plan.cancelled && announced.date !== plan.date)
-			await requireDocs().renameMinutes(docId, minutesTitle(plan.date), {
-				find: dateLine(announced.date),
-				replace: dateLine(plan.date),
-			});
+		if (!announced || plan.cancelled) return docId;
+		const changes = [
+			{ find: dateLine(announced.date), replace: dateLine(plan.date) },
+			{ find: secretaryLine(announcedSecretary), replace: secretaryLine(secretary) },
+		].filter(({ find, replace }) => find !== replace);
+		if (changes.length > 0)
+			await requireDocs().updateMinutes(docId, minutesTitle(plan.date), changes);
 		return docId;
 	}
 	const previousTitle = previousMinutes ? minutesTitle(previousMinutes.date) : "";
@@ -51,6 +54,7 @@ async function prepareMinutes(job: NoticeJob): Promise<string> {
 		replacements: [
 			{ find: "Dato:", replace: dateLine(plan.date) },
 			{ find: "Ordstyrer:", replace: `Ordstyrer: ${job.chair}` },
+			{ find: "Referent:", replace: secretaryLine(secretary) },
 			{ find: "{{styret}}", replace: job.board.map((name) => `${name}:`).join("\n\n") },
 			{ find: "{{forrige møte}}", replace: previousTitle },
 		],

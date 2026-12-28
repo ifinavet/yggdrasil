@@ -1,15 +1,14 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { UNDO_WINDOW_MS } from "@workspace/shared/constants";
 import { formatSemesterDay } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
-import { showUndoToast } from "@workspace/ui/components/undo-toast";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation } from "convex/react";
 import type { Meeting } from "./meeting-overview";
 import { type Plan, PlanForm } from "./plan-form";
+import { useUndo } from "./use-undo";
 
 export function MovePanel({
 	meeting,
@@ -17,16 +16,12 @@ export function MovePanel({
 }: Readonly<{ meeting: Meeting; onClose: () => void }>) {
 	const reschedule = useMutation(api.boardMeetings.meetings.reschedule);
 	const cancel = useMutation(api.boardMeetings.meetings.cancel);
-	const undo = useMutation(api.boardMeetings.meetings.undo);
 	const { pending, error, run } = useAsyncAction();
 	const { _id: meetingId, date, time, room, status, suggestions } = meeting;
+	const showUndo = useUndo(meetingId);
 
 	function offerUndo(message: string) {
-		showUndoToast({
-			message,
-			latestExpiry: Date.now() + UNDO_WINDOW_MS,
-			undo: () => undo({ meetingId }),
-		});
+		showUndo(message);
 		onClose();
 	}
 

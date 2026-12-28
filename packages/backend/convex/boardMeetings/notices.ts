@@ -13,15 +13,19 @@ import { internalMutation, type MutationCtx, type QueryCtx } from "../functions"
 import { enqueueSystemMessage } from "../iam/notifications";
 import { bifrostOrigin } from "../lib/origins";
 import { literalUnion } from "../lib/validators";
-import { loadBoard } from "../users/organization/queries";
-import { currentSettings, loadCollisions, upcomingMeetings } from "./helper";
+import {
+	currentSettings,
+	loadCollisions,
+	loadSeries,
+	type Series,
+	upcomingMeetings,
+} from "./helper";
 import { noticeText } from "./messages";
 import { type Meeting, pendingNotice, planOf } from "./rules";
 import { planValidator } from "./schema";
+import { chairName, secretaryNames } from "./secretaries";
 
 const LEASE_MS = 5 * MINUTE_MS;
-const LEADER = "Leder";
-const PAST_CANDIDATES = 10;
 
 export const noticeJob = v.object({
 	meetingId: v.id("boardMeetings"),
@@ -33,6 +37,8 @@ export const noticeJob = v.object({
 	templateId: v.string(),
 	folders: v.array(v.string()),
 	chair: v.string(),
+	secretary: v.optional(v.string()),
+	announcedSecretary: v.optional(v.string()),
 	board: v.array(v.string()),
 	previousMinutes: v.optional(v.object({ date: v.string(), docId: v.string() })),
 });
@@ -43,13 +49,10 @@ function folderNames({ year, term }: SemesterRef) {
 	return [String(year), `${term === "autumn" ? "H" : "V"}${String(year).slice(-2)}`];
 }
 
-async function previousMinutes(ctx: QueryCtx, { date }: Meeting) {
-	const earlier = await ctx.db
-		.query("boardMeetings")
-		.withIndex("by_date", (q) => q.lt("date", date))
-		.order("desc")
-		.take(PAST_CANDIDATES);
-	const meeting = earlier.find(({ docId, cancelled }) => docId && !cancelled);
+function previousMinutes({ past, upcoming }: Series, { date }: Meeting) {
+	const meeting = [...[...upcoming].reverse(), ...past].find(
+		(earlier) => earlier.date < date && earlier.docId && !earlier.cancelled,
+	);
 	return meeting?.docId ? { date: meeting.date, docId: meeting.docId } : undefined;
 }
 
@@ -80,30 +83,33 @@ export const claim = internalMutation({
 	returns: v.union(noticeJob, v.null()),
 	handler: async (ctx, { meetingId }): Promise<NoticeJob | null> => {
 		const now = Date.now();
-		const [meeting, settings, collision] = await Promise.all([
-			ctx.db.get(meetingId),
-			currentSettings(ctx),
-			loadCollisions(ctx, now),
-		]);
+		const [meeting, series] = await Promise.all([ctx.db.get(meetingId), loadSeries(ctx, now)]);
+		const { settings, collision, board, secretaryOf } = series;
 		if (!meeting || !settings || (meeting.leaseUntil ?? 0) > now) return null;
 		const kind = pendingNotice(meeting, settings, collision(meeting.date), now);
 		if (!kind) return null;
 		await ctx.db.patch(meetingId, { leaseUntil: now + LEASE_MS });
-		const board = (await loadBoard(ctx)).flatMap(({ user, position }) =>
-			user ? [{ firstName: user.firstName, position: position.name }] : [],
+		const { announced } = meeting;
+		const secretary = secretaryOf(meeting);
+		const names = await secretaryNames(
+			ctx,
+			board,
+			[secretary, announced?.secretary].filter((userId) => userId !== undefined),
 		);
 		return {
 			meetingId,
 			kind,
-			plan: planOf(meeting),
-			announced: meeting.announced,
+			plan: planOf({ ...meeting, secretary }),
+			announced,
 			docId: meeting.docId,
 			channelId: meeting.channelId ?? settings.channel.id,
 			templateId: settings.template.id,
 			folders: folderNames(termOfDay(meeting.date)),
-			chair: board.find(({ position }) => position === LEADER)?.firstName ?? "",
-			board: board.map(({ firstName }) => firstName),
-			previousMinutes: await previousMinutes(ctx, meeting),
+			chair: chairName(board) ?? "",
+			secretary: secretary && names.get(secretary),
+			announcedSecretary: announced?.secretary && names.get(announced.secretary),
+			board: board.map(({ name }) => name),
+			previousMinutes: previousMinutes(series, meeting),
 		};
 	},
 });
@@ -119,6 +125,7 @@ export const complete = internalMutation({
 			docId,
 			channelId: job.channelId,
 			announced: job.plan,
+			secretary: meeting.secretary ?? job.plan.secretary,
 			announcedAt: meeting.announcedAt ?? Date.now(),
 			revision,
 			leaseUntil: undefined,
@@ -126,7 +133,7 @@ export const complete = internalMutation({
 		});
 		await enqueueSystemMessage(ctx, {
 			channel: job.channelId,
-			text: noticeText(job.kind, job.plan, job.announced, docId),
+			text: noticeText(job.kind, job.plan, job.announced, docId, job.secretary),
 			clientMsgId: `board-meeting:${meeting._id}:${revision}`,
 		});
 	},

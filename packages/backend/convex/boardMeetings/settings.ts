@@ -11,6 +11,7 @@ import { requireBoard } from "./access";
 import { currentSettings, upcomingMeetings } from "./helper";
 import type { Meeting } from "./rules";
 import { settingsFields } from "./schema";
+import { boardMembers, secretaryOverrides } from "./secretaries";
 
 export const get = query({
 	args: {},
@@ -19,14 +20,33 @@ export const get = query({
 		await requireBoard(ctx);
 		const settings = await currentSettings(ctx);
 		if (!settings) return null;
-		const { _id, _creationTime, ...fields } = settings;
+		const { _id, _creationTime, secretaryOverrides: _overrides, ...fields } = settings;
 		return fields;
 	},
 });
 
-function isUntouched({ date, time, room, slot, cancelled }: Meeting, settings: MeetingSettings) {
-	return slot === date && !cancelled && time === settings.time && room === settings.room;
+function isUntouched(meeting: Meeting, { time, room }: MeetingSettings) {
+	const { date, slot, cancelled, secretary } = meeting;
+	return (
+		slot === date && !cancelled && !secretary && meeting.time === time && meeting.room === room
+	);
 }
+
+export const secretaries = query({
+	args: {},
+	returns: v.array(
+		v.object({
+			userId: v.id("users"),
+			name: v.string(),
+			position: v.string(),
+			included: v.boolean(),
+		}),
+	),
+	handler: async (ctx) => {
+		await requireBoard(ctx);
+		return await boardMembers(ctx, (await currentSettings(ctx))?.secretaryOverrides);
+	},
+});
 
 async function rebuildSeries(
 	ctx: MutationCtx,
@@ -56,14 +76,18 @@ async function rebuildSeries(
 }
 
 export const save = mutation({
-	args: settingsFields,
+	args: { ...settingsFields, secretaries: v.array(v.id("users")) },
 	returns: v.null(),
-	handler: async (ctx, args) => {
+	handler: async (ctx, { secretaries, ...args }) => {
 		await requireBoard(ctx);
 		const settings = parseOrThrow(meetingSettingsSchema, args, "Innstillingene er ugyldige.");
+		const stored = {
+			...settings,
+			secretaryOverrides: secretaryOverrides(await boardMembers(ctx), secretaries),
+		};
 		const current = await currentSettings(ctx);
-		if (current) await ctx.db.replace(current._id, settings);
-		else await ctx.db.insert("boardMeetingSettings", settings);
+		if (current) await ctx.db.replace(current._id, stored);
+		else await ctx.db.insert("boardMeetingSettings", stored);
 		await rebuildSeries(ctx, settings, current);
 		return null;
 	},

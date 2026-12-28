@@ -4,7 +4,8 @@ import { formatSemesterDay } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
-import { CircleAlert, ExternalLink } from "lucide-react";
+import { CircleAlert, FileText } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import type { Meeting } from "./meeting-overview";
 import { MovePanel } from "./move-panel";
@@ -21,7 +22,7 @@ function Alert({ className, children }: Readonly<{ className: string; children: 
 	);
 }
 
-function NoticeStatus({ meeting }: Readonly<{ meeting: Meeting }>) {
+export function NoticeStatus({ meeting }: Readonly<{ meeting: Meeting }>) {
 	const { status, collision, noticeOn, error } = meeting;
 	const day = noticeOn && dayAndMonth(noticeOn);
 	if (status === "held") return null;
@@ -41,7 +42,7 @@ function NoticeStatus({ meeting }: Readonly<{ meeting: Meeting }>) {
 	);
 }
 
-function MoveButton({
+export function MoveButton({
 	meeting,
 	open,
 	onToggle,
@@ -63,7 +64,7 @@ function MoveButton({
 
 export function NextMeeting({ meeting }: Readonly<{ meeting: Meeting }>) {
 	const [open, setOpen] = useState(false);
-	const { date, time, room, docUrl } = meeting;
+	const { _id, date, time, room, secretary, docUrl } = meeting;
 	const toggle = () => setOpen(!open);
 
 	return (
@@ -75,6 +76,7 @@ export function NextMeeting({ meeting }: Readonly<{ meeting: Meeting }>) {
 						<p className="text-2xl font-semibold tracking-tight">{capitalize(longDay(date))}</p>
 						<p>
 							Kl. {time} i {room}
+							{secretary && `, ${secretary} er referent`}
 						</p>
 						<NoticeStatus meeting={meeting} />
 					</div>
@@ -82,9 +84,9 @@ export function NextMeeting({ meeting }: Readonly<{ meeting: Meeting }>) {
 						<MoveButton meeting={meeting} open={open} onToggle={toggle} />
 						{docUrl && (
 							<Button size="sm" asChild>
-								<a href={docUrl} target="_blank" rel="noopener noreferrer">
-									<ExternalLink aria-hidden /> Åpne saksliste
-								</a>
+								<Link href={`/meetings/${_id}`}>
+									<FileText aria-hidden /> Åpne saksliste
+								</Link>
 							</Button>
 						)}
 					</div>
@@ -97,7 +99,7 @@ export function NextMeeting({ meeting }: Readonly<{ meeting: Meeting }>) {
 
 function MeetingItem({ meeting }: Readonly<{ meeting: Meeting }>) {
 	const [open, setOpen] = useState(false);
-	const { date, time, room, status, docUrl } = meeting;
+	const { _id, date, time, room, secretary, status } = meeting;
 	const cancelled = status === "cancelled";
 	const toggle = () => setOpen(!open);
 
@@ -106,29 +108,23 @@ function MeetingItem({ meeting }: Readonly<{ meeting: Meeting }>) {
 			<div className="flex min-h-13 items-center justify-between gap-4 px-4 py-2 text-sm">
 				<div
 					className={cn(
-						"grid flex-1 gap-x-4 gap-y-0.5 sm:grid-cols-[11rem_4rem_7rem_1fr] sm:items-center",
+						"grid flex-1 gap-x-4 gap-y-0.5 sm:grid-cols-[10.5rem_4rem_5rem_9.5rem_1fr] sm:items-center",
 						cancelled && "text-muted-foreground",
 					)}
 				>
 					<p className={cn("font-medium tabular-nums", cancelled && "line-through")}>
-						{capitalize(longDay(date))}
+						<Link href={`/meetings/${_id}`} className="underline-offset-4 hover:underline">
+							{capitalize(longDay(date))}
+						</Link>
 					</p>
-					<p className="flex gap-3 text-muted-foreground tabular-nums sm:contents">
+					<p className="flex flex-wrap gap-3 text-muted-foreground tabular-nums sm:contents">
 						<span>kl. {time}</span>
 						<span>{room}</span>
+						<span>{secretary && `Referent: ${secretary}`}</span>
 					</p>
 					<NoticeStatus meeting={meeting} />
 				</div>
-				<div className="flex items-center gap-2 max-sm:flex-col max-sm:items-end">
-					{docUrl && (
-						<Button variant="ghost" size="sm" asChild>
-							<a href={docUrl} target="_blank" rel="noopener noreferrer">
-								{status === "held" ? "Åpne referat" : "Åpne saksliste"}
-							</a>
-						</Button>
-					)}
-					<MoveButton meeting={meeting} open={open} onToggle={toggle} />
-				</div>
+				<MoveButton meeting={meeting} open={open} onToggle={toggle} />
 			</div>
 			{open && <MovePanel meeting={meeting} onClose={toggle} />}
 		</li>
