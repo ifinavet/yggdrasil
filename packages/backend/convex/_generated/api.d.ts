@@ -185,7 +185,6 @@ import type * as lib_trackedEmail from "../lib/trackedEmail.js";
 import type * as lib_transactionalEmail from "../lib/transactionalEmail.js";
 import type * as lib_validators from "../lib/validators.js";
 import type * as lib_workflow from "../lib/workflow.js";
-import type * as migrations from "../migrations.js";
 import type * as pages_mutations from "../pages/mutations.js";
 import type * as pages_queries from "../pages/queries.js";
 import type * as points_lifetime from "../points/lifetime.js";
@@ -431,7 +430,6 @@ declare const fullApi: ApiFromModules<{
   "lib/transactionalEmail": typeof lib_transactionalEmail;
   "lib/validators": typeof lib_validators;
   "lib/workflow": typeof lib_workflow;
-  migrations: typeof migrations;
   "pages/mutations": typeof pages_mutations;
   "pages/queries": typeof pages_queries;
   "points/lifetime": typeof points_lifetime;
@@ -523,7 +521,6 @@ export declare const internal: FilterApi<
 export declare const components: {
   resend: import("@convex-dev/resend/_generated/component.js").ComponentApi<"resend">;
   feedbackResend: import("@convex-dev/resend/_generated/component.js").ComponentApi<"feedbackResend">;
-  migrations: import("@convex-dev/migrations/_generated/component.js").ComponentApi<"migrations">;
   rateLimiter: import("@convex-dev/rate-limiter/_generated/component.js").ComponentApi<"rateLimiter">;
   workflow: import("@convex-dev/workflow/_generated/component.js").ComponentApi<"workflow">;
 };

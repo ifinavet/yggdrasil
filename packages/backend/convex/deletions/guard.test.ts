@@ -43,7 +43,7 @@ const PURGES: Record<string, string> = {
 
 const OWN_DELETED_AT = ["admissionPeriods", "deletions"];
 
-const RAW_ACCESS = ["functions.ts", "migrations.ts", "deletions/database.ts"];
+const RAW_ACCESS = ["functions.ts", "deletions/database.ts"];
 
 function filesMatching(pattern: RegExp) {
 	return Object.entries(sources)
