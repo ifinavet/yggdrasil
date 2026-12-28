@@ -5,12 +5,10 @@ import { api } from "@workspace/backend/convex/api";
 import { DECLINE_REASON_LABELS, DECLINE_REASONS } from "@workspace/shared/semester/labels";
 import { Button } from "@workspace/ui/components/button";
 import { largeControl } from "@workspace/ui/components/input";
-import { Note } from "@workspace/ui/components/note";
 import { OptionSelect } from "@workspace/ui/components/option-select";
 import { useMutation } from "convex/react";
-import { useState } from "react";
+import { CompanyForm, ServerError, useCompanySubmit } from "@/components/company-form";
 import { BusyLabel } from "@/components/form-buttons";
-import { companyErrorMessage } from "@/lib/company-error-message";
 import { COMPANY_OFFER_COPY } from "@/lib/company-offer-copy";
 import { dayInSentence, offerSemesterName } from "@/lib/company-offer-format";
 import { declineOfferSchema } from "@/lib/schema/company-offer-schema";
@@ -29,37 +27,29 @@ export function DeclineOfferForm({
 	onBack,
 }: Readonly<{ token: string; offer: KnownOffer; onBack: () => void }>) {
 	const decline = useMutation(api.semesterPlanning.offers.mutations.decline);
-	const [serverError, setServerError] = useState<string>();
 	const semester = offerSemesterName(offer, { inSentence: true });
+
+	const { serverError, onSubmit } = useCompanySubmit(
+		(value: { comment: string; reason: string }) => {
+			const comment = value.comment.trim();
+			return decline({
+				token,
+				...(comment ? { comment } : {}),
+				...(isDeclineReason(value.reason) ? { reason: value.reason } : {}),
+			});
+		},
+	);
 
 	const form = useForm({
 		defaultValues: { comment: "", reason: "" },
 		validators: { onSubmit: declineOfferSchema },
-		onSubmit: async ({ value }) => {
-			setServerError(undefined);
-			const comment = value.comment.trim();
-			try {
-				await decline({
-					token,
-					...(comment ? { comment } : {}),
-					...(isDeclineReason(value.reason) ? { reason: value.reason } : {}),
-				});
-			} catch (error) {
-				setServerError(companyErrorMessage(error));
-			}
-		},
+		onSubmit,
 	});
 
 	const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
 
 	return (
-		<form
-			noValidate
-			onSubmit={(event) => {
-				event.preventDefault();
-				void form.handleSubmit();
-			}}
-		>
+		<CompanyForm submit={form.handleSubmit}>
 			<StepHeader title={COPY.title} onBack={onBack}>
 				{COPY.withdraws(semester)}
 				{offer.state === "pending" ? (
@@ -99,11 +89,7 @@ export function DeclineOfferForm({
 				{(field) => <CommentField field={field} id="decline-comment" label={COPY.commentLabel} />}
 			</form.Field>
 
-			{serverError && (
-				<Note tone="bad" role="alert" className="mt-4">
-					{serverError}
-				</Note>
-			)}
+			<ServerError message={serverError} className="mt-4" />
 
 			<div className="mt-5 grid gap-2.5">
 				<Button
@@ -126,6 +112,6 @@ export function DeclineOfferForm({
 					{COMPANY_OFFER_COPY.back}
 				</Button>
 			</div>
-		</form>
+		</CompanyForm>
 	);
 }

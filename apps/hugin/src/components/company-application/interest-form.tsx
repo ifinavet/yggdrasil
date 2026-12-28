@@ -12,34 +12,30 @@ import { Input } from "@workspace/ui/components/input";
 import { Note } from "@workspace/ui/components/note";
 import { useMutation } from "convex/react";
 import { useId, useRef, useState } from "react";
+import { CompanyForm, ServerError, useCompanySubmit } from "@/components/company-form";
 import { BusyLabel } from "@/components/form-buttons";
 import { ErrorLine } from "@/components/form-controls";
 import { fieldErrorText } from "@/components/input-cards/question-block";
 import { COMPANY_APPLICATION_COPY } from "@/lib/company-application-questions";
-import { companyErrorMessage } from "@/lib/company-error-message";
 
 const COPY = COMPANY_APPLICATION_COPY.closed.interest;
 
 export function InterestForm() {
 	const register = useMutation(api.semesterPlanning.interest.mutations.register);
 	const [sentTo, setSentTo] = useState<string>();
-	const [serverError, setServerError] = useState<string>();
 	const honeypot = useRef<HTMLInputElement>(null);
 	const id = useId();
+
+	const { serverError, onSubmit } = useCompanySubmit(async (value: CompanyInterest) => {
+		const answers = companyInterestSchema.parse(value);
+		await register({ ...answers, website: honeypot.current?.value || undefined });
+		setSentTo(answers.email);
+	});
 
 	const form = useForm({
 		defaultValues: { companyName: "", email: "" } satisfies CompanyInterest,
 		validators: { onSubmit: companyInterestSchema },
-		onSubmit: async ({ value }) => {
-			setServerError(undefined);
-			const answers = companyInterestSchema.parse(value);
-			try {
-				await register({ ...answers, website: honeypot.current?.value || undefined });
-				setSentTo(answers.email);
-			} catch (error) {
-				setServerError(companyErrorMessage(error));
-			}
-		},
+		onSubmit,
 	});
 	const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
 
@@ -52,12 +48,8 @@ export function InterestForm() {
 	}
 
 	return (
-		<form
-			noValidate
-			onSubmit={(event) => {
-				event.preventDefault();
-				void form.handleSubmit();
-			}}
+		<CompanyForm
+			submit={form.handleSubmit}
 			className="mt-7 grid gap-3.5 border-t border-border pt-6"
 		>
 			<div>
@@ -129,15 +121,11 @@ export function InterestForm() {
 				}}
 			</form.Field>
 
-			{serverError && (
-				<Note tone="bad" role="alert">
-					{serverError}
-				</Note>
-			)}
+			<ServerError message={serverError} />
 
 			<Button type="submit" disabled={isSubmitting} size="xl" className="w-full">
 				<BusyLabel busy={isSubmitting} idle={COPY.send} busyText={COPY.busy} />
 			</Button>
-		</form>
+		</CompanyForm>
 	);
 }

@@ -14,13 +14,13 @@ import {
 	DialogTrigger,
 } from "@workspace/ui/components/dialog";
 import { FieldGroup } from "@workspace/ui/components/field";
-import { TextField } from "@workspace/ui/components/form-fields";
 import { useMutation } from "convex/react";
 import { usePostHog } from "posthog-js/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import type { PublishedEvent } from "@/utils/published-event";
 import CalendarLinks from "./calendar-links";
+import { NotesField } from "./notes-field";
 
 export default function RegisterForm({
 	event,
@@ -103,17 +103,7 @@ export default function RegisterForm({
 					}}
 				>
 					<FieldGroup>
-						<form.Field name="notes">
-							{(field) => (
-								<TextField
-									field={field}
-									label="Allergier eller andre merknader"
-									description="Har du noen allergier, eller andre merknader?"
-									placeholder="eks. Nøtter"
-									autoComplete="off"
-								/>
-							)}
-						</form.Field>
+						<form.Field name="notes">{(field) => <NotesField field={field} />}</form.Field>
 					</FieldGroup>
 				</form>
 				<DialogFooter>

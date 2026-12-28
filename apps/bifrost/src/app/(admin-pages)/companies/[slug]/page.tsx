@@ -1,12 +1,6 @@
 import type { Id } from "@workspace/backend/convex/dataModel";
-import {
-	Breadcrumb,
-	BreadcrumbItem,
-	BreadcrumbList,
-	BreadcrumbSeparator,
-} from "@workspace/ui/components/breadcrumb";
-import Link from "next/link";
 import { Suspense } from "react";
+import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
 import EditCompanyForm from "./edit-company-form";
 
 type Props = Readonly<{
@@ -26,19 +20,9 @@ async function EditCompany({ params }: Props) {
 
 	return (
 		<>
-			<Breadcrumb>
-				<BreadcrumbList>
-					<BreadcrumbItem>
-						<Link href="/">Hjem</Link>
-					</BreadcrumbItem>
-					<BreadcrumbSeparator />
-					<BreadcrumbItem>
-						<Link href="/companies">Bedrifter</Link>
-					</BreadcrumbItem>
-					<BreadcrumbSeparator />
-					<BreadcrumbItem>Administrer bedrift</BreadcrumbItem>
-				</BreadcrumbList>
-			</Breadcrumb>
+			<PageBreadcrumb
+				trail={[{ label: "Bedrifter", href: "/companies" }, { label: "Administrer bedrift" }]}
+			/>
 			<EditCompanyForm company_id={id} />
 		</>
 	);
