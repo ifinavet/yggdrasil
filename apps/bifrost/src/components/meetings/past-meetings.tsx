@@ -11,12 +11,10 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@workspace/ui/components/select";
-import { useBrowserOptIn } from "@workspace/ui/hooks/use-browser-opt-in";
 import { cn } from "@workspace/ui/lib/utils";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { AddPastMeetingsButton } from "./add-past-meetings-button";
 import {
 	type ArchivedMeeting,
 	groupBySemester,
@@ -180,16 +178,12 @@ export function PastMeetings({
 	past,
 	archive,
 }: Readonly<{ past: readonly Meeting[]; archive: readonly ArchivedMeeting[] }>) {
-	const canImport = useBrowserOptIn("meetingImport");
 	const meetings = useMemo(() => mergeMeetings(past, archive), [past, archive]);
-	if (meetings.length === 0 && !canImport) return null;
+	if (meetings.length === 0) return null;
 	return (
 		<section className="grid gap-2">
-			<div className="flex items-center justify-between gap-2">
-				<h3 className="text-sm font-medium">Tidligere møter</h3>
-				{canImport && <AddPastMeetingsButton />}
-			</div>
-			{meetings.length > 0 && <MeetingHistory meetings={meetings} />}
+			<h3 className="text-sm font-medium">Tidligere møter</h3>
+			<MeetingHistory meetings={meetings} />
 		</section>
 	);
 }

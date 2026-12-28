@@ -235,12 +235,13 @@ describe("board meeting invitations", () => {
 	});
 
 	it("names the latest archived meeting before the first one in Bifrost", async () => {
-		const { board, run, replacements } = await setupNotices("2027-01-05T10:00:00Z");
-		await board.mutation(api.boardMeetings.archive.add, {
-			meetings: [
-				{ date: "2026-11-10", docId: "document-00000000000000000001" },
-				{ date: "2026-11-24", docId: "document-00000000000000000002" },
-			],
+		const { t, run, replacements } = await setupNotices("2027-01-05T10:00:00Z");
+		await t.run(async (ctx) => {
+			for (const [date, docId] of [
+				["2026-11-10", "document-00000000000000000001"],
+				["2026-11-24", "document-00000000000000000002"],
+			] as const)
+				await ctx.db.insert("boardMeetingArchive", { date, docId });
 		});
 		await run();
 		expect(replacements().map(({ replaceAllText }) => replaceAllText?.replaceText)).toContain(
@@ -472,9 +473,9 @@ describe("reading minutes", () => {
 
 	async function setupMinutes() {
 		const context = await setupNotices("2027-01-05T10:00:00Z");
-		await context.board.mutation(archive.add, {
-			meetings: [{ date: "2026-11-24", docId: DOC_ID }],
-		});
+		await context.t.run((ctx) =>
+			ctx.db.insert("boardMeetingArchive", { date: "2026-11-24", docId: DOC_ID }),
+		);
 		const [archived] = await context.board.query(archive.list, {});
 		if (!archived) throw new Error("missing meeting");
 		return { ...context, archived };

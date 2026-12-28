@@ -14,7 +14,6 @@
 	"author": "",
 	"dependencies": {
 		"@clerk/backend": "^3.41.0",
-		"@convex-dev/migrations": "^0.3.9",
 		"@convex-dev/rate-limiter": "^0.5.0",
 		"@convex-dev/resend": "^0.2.10",
 		"@convex-dev/workflow": "^0.5.1",

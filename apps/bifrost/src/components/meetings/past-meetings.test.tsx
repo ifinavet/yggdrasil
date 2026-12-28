@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { browserOptInKeys } from "@workspace/shared/feature-flags";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,14 +6,10 @@ import type { ArchivedMeeting } from "./history";
 import type { Meeting } from "./meeting-overview";
 import { PastMeetings } from "./past-meetings";
 
-const calls = vi.hoisted(() => ({ add: vi.fn(), success: vi.fn() }));
-
-vi.mock("convex/react", () => ({ useMutation: () => calls.add }));
 vi.mock("next/navigation", () => ({
 	useSearchParams: () => new URLSearchParams(location.search),
 	usePathname: () => "/meetings",
 }));
-vi.mock("sonner", () => ({ toast: { success: calls.success } }));
 
 const link = "https://docs.google.com/document/d/document-0000000000000001/edit";
 const archived = (fields: object) => ({ _id: "a", docUrl: link, ...fields }) as ArchivedMeeting;
@@ -27,26 +22,22 @@ const render = (past: Meeting[], archive: ArchivedMeeting[]) =>
 const button = (label: string) =>
 	[...document.querySelectorAll("button")].find(({ textContent }) => textContent === label);
 const click = (label: string) => act(async () => button(label)?.click());
-const type = (field: HTMLInputElement | HTMLTextAreaElement | null, text: string) =>
+const type = (field: HTMLInputElement | null, text: string) =>
 	act(() => {
 		if (!field) return;
 		const { set } = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value") ?? {};
 		set?.call(field, text);
 		field.dispatchEvent(new Event("input", { bubbles: true }));
 	});
-const paste = (text: string) => type(document.querySelector("textarea"), text);
 
 beforeEach(() => {
 	vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-	calls.add.mockReset().mockResolvedValue({ added: 1, updated: 0 });
-	calls.success.mockReset();
 	container = document.body.appendChild(document.createElement("div"));
 	root = createRoot(container);
 });
 afterEach(() => {
 	act(() => root.unmount());
 	container.remove();
-	localStorage.clear();
 	history.replaceState(null, "", "/meetings");
 	vi.unstubAllGlobals();
 });
@@ -79,7 +70,6 @@ describe("past meetings", () => {
 		expect(location.search).toBe("?year=2026");
 		expect(groups()).toEqual(year2026);
 		expect(container.textContent).toContain("Juli27.mandagÅseHastemøte");
-		expect(button("Legg til tidligere møter")).toBeUndefined();
 	});
 
 	it.each([
@@ -159,45 +149,5 @@ describe("past meetings", () => {
 	it("shows nothing without past meetings", () => {
 		render([], []);
 		expect(container.textContent).toBe("");
-	});
-});
-
-describe("pasting meetings", () => {
-	beforeEach(() => localStorage.setItem(browserOptInKeys.meetingImport, "true"));
-
-	it("sends the rows and closes", async () => {
-		render([], []);
-		await click("Legg til tidligere møter");
-		await paste(`24.11.2026\tÅse\tEline\t${link}`);
-		await click("Legg til 1 møte");
-		expect(calls.add).toHaveBeenCalledWith({
-			meetings: [
-				{
-					date: "2026-11-24",
-					secretaries: ["Åse"],
-					chairs: ["Eline"],
-					docId: "document-0000000000000001",
-				},
-			],
-		});
-		expect(calls.success).toHaveBeenCalledWith("1 møte er lagt til, og 0 er oppdatert.");
-		expect(document.querySelector("textarea")).toBeNull();
-	});
-
-	it("locks the rows while they are saved", async () => {
-		calls.add.mockReturnValue(new Promise(() => {}));
-		render([], []);
-		await click("Legg til tidligere møter");
-		await paste(`24.11.2026\t\t\t${link}`);
-		await click("Legg til 1 møte");
-		expect(document.querySelector("textarea")?.disabled).toBe(true);
-	});
-
-	it("stops at a row it cannot read", async () => {
-		render([], []);
-		await click("Legg til tidligere møter");
-		await paste(`24.11.2026\t\t\t${link}\n99.11.2026\t\t\t${link}`);
-		expect(document.body.textContent).toContain("Rad 2: Datoen må være som 24.11.2026.");
-		expect(button("Legg til 1 møte")?.disabled).toBe(true);
 	});
 });
