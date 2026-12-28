@@ -3,7 +3,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@workspace/ui/components/av
 import { Button } from "@workspace/ui/components/button";
 import ResponsiveCenterContainer from "@workspace/ui/components/responsive-center-container";
 import { Separator } from "@workspace/ui/components/separator";
-import { Title } from "@workspace/ui/components/title";
+import { Heading, Title } from "@workspace/ui/components/title";
 import { cn } from "@workspace/ui/lib/utils";
 import { fetchQuery } from "convex/nextjs";
 import { cacheLife } from "next/cache";
@@ -11,6 +11,48 @@ import Image from "next/image";
 import NavetN from "@/assets/navet/logo_n_blaa.webp";
 import Navet from "@/assets/promo_images/navet.webp";
 import TwoColumns from "@/components/common/two-columns";
+
+const SOCIAL_LINKS = [
+	["https://www.instagram.com/ifinavet/", "Instagram"],
+	["https://www.facebook.com/share/1C1q1rEvmL/?mibextid=wwXIfr", "Facebook"],
+	["https://ie.linkedin.com/company/ifinavet", "Linkedin"],
+	["https://github.com/ifinavet", "Github"],
+] as const;
+
+const INTERN_GROUPS = [
+	[
+		"Interngruppen",
+		"I interngruppen så organiserer vi alle Navets interne arrangementer. Vi planlegger internkveldene og de større avsluttningene på slutten av hvert semester. Vi jobber på for at alle i Navet skal ha det så bra som mulig (og gøy som mulig).",
+	],
+	[
+		"Bedriftsgruppen",
+		"Vi i bedriftsgruppen gjør kanskje Navets viktigste jobb, vi finner bedriftene som skal ha bedriftspresentasjoner. Bedriftsgruppen jobber kontinuerlig med å finne bedrifter for studentene. Uten oss så får vi ingen bedrifter som kan lære og informere studente om arbeidslivet.",
+	],
+	[
+		"Organiseringsgruppen",
+		"Organiseringsteamet har ansvar for å sikre den praktiske gjennomføringen av Navets arrangementer. Vi tar oss av booking av rom, bestilling av mat og sørger for at alt er på plass før arrangementet starter. Vi gjør vårt beste for at alt det praktiske går sømløst.",
+	],
+	[
+		"Økonomigruppen",
+		"I økonomigruppen får du innsikt i hvordan Navets økonomi drives. Som intern bidrar du til både regnskapsføring og budsjettering for en større forening.",
+	],
+	[
+		"Promoteringsgruppen",
+		"Som del av promoteringsgruppen vil du hjelpe promoteringsansvarlig med synligheten og kommunikasjonen til Navet, slik at vi kan nå ut til studenter og bedrifter. Vi har ansvar for å formidle hva Navet driver med, skape engasjement rundt arrangementene våre og bygge et positivt inntrykk av foreningen.",
+	],
+	[
+		"Webteamet",
+		"Hjelp webansvarlig med å vedlikeholde, teste, og utvikle nye funksjoner for Navets webplatform. Dette er en unik mulighet til å jobbe med et større system som brukes av mange ifi-studenter daglig.",
+	],
+	[
+		"Arrangementsgruppen",
+		"I arrangementsgruppen så passer vi på at alle navets arrangementer går på skinner. Vi har ansvaret for prikke systemet og assisterer de andre gruppene i sine oppgaver, og samhandler med andre foreninger ved større arrangementer.",
+	],
+	[
+		"Koordineringsgruppen",
+		"Hjelp koordinator i sine oppgaver. Vi gjør et variert utvalg med oppgaver, men kjernen er stillingsannonser. Vi legger ut og passer på at alt er i orden med stillingsannonsene.",
+	],
+] as const;
 
 export default async function OrganizationPage() {
 	"use cache";
@@ -25,9 +67,9 @@ export default async function OrganizationPage() {
 				<TwoColumns
 					main={
 						<div>
-							<h3 className="scroll-m-20 text-4xl font-semibold tracking-tight text-primary">
+							<Heading as="h3" size="4xl" className="text-primary">
 								Hvem er vi?
-							</h3>
+							</Heading>
 							<p className="leading-7 not-first:mt-6">
 								Navet er bedriftskontakten ved Institutt for informatikk ved Universitetet i Oslo.
 								Hensikten med Navet er å gjøre det enkelt for bedrifter å komme i kontakt med
@@ -50,46 +92,18 @@ export default async function OrganizationPage() {
 								Følg oss på våre sosiale medier for å holde deg oppdatert på hva som skjer i Navet:
 							</p>
 							<ul className="my-6 ml-6 grid w-fit list-disc gap-2 md:grid-cols-2 [&>li]:mt-2 [&>li]:pr-8">
-								<li>
-									<a
-										href="https://www.instagram.com/ifinavet/"
-										rel="nofollow noopener noreferrer external"
-										target="_blank"
-										className="text-primary underline"
-									>
-										Instagram
-									</a>
-								</li>
-								<li>
-									<a
-										href="https://www.facebook.com/share/1C1q1rEvmL/?mibextid=wwXIfr"
-										rel="nofollow noopener noreferrer external"
-										target="_blank"
-										className="text-primary underline"
-									>
-										Facebook
-									</a>
-								</li>
-								<li>
-									<a
-										href="https://ie.linkedin.com/company/ifinavet"
-										rel="nofollow noopener noreferrer external"
-										target="_blank"
-										className="text-primary underline"
-									>
-										Linkedin
-									</a>
-								</li>
-								<li>
-									<a
-										href="https://github.com/ifinavet"
-										rel="nofollow noopener noreferrer external"
-										target="_blank"
-										className="text-primary underline"
-									>
-										Github
-									</a>
-								</li>
+								{SOCIAL_LINKS.map(([href, label]) => (
+									<li key={href}>
+										<a
+											href={href}
+											rel="nofollow noopener noreferrer external"
+											target="_blank"
+											className="text-primary underline"
+										>
+											{label}
+										</a>
+									</li>
+								))}
 							</ul>
 						</div>
 					}
@@ -97,9 +111,9 @@ export default async function OrganizationPage() {
 				/>
 				<FlowyLine className="w-full stroke-8 text-primary" curveHeight={-300} />
 				<div aria-description="Livet som intern">
-					<h3 className="scroll-m-20 text-4xl font-semibold tracking-tight text-primary">
+					<Heading as="h3" size="4xl" className="text-primary">
 						Livet som intern
-					</h3>
+					</Heading>
 					<div className="flex h-fit flex-wrap items-start gap-8">
 						<p className="mb-4 max-w-[80ch] leading-7 not-first:mt-6">
 							Som intern i Navet er du en viktig del av driften i foreningen. Gjennom et semester
@@ -121,71 +135,18 @@ export default async function OrganizationPage() {
 						</div>
 					</div>
 					<div className="grid justify-center gap-12 sm:grid-cols-2 lg:grid-cols-3">
-						<InternGroup name="Interngruppen">
-							<p className="leading-7 not-first:mt-4">
-								I interngruppen så organiserer vi alle Navets interne arrangementer. Vi planlegger
-								internkveldene og de større avsluttningene på slutten av hvert semester. Vi jobber
-								på for at alle i Navet skal ha det så bra som mulig (og gøy som mulig).
-							</p>
-						</InternGroup>
-						<InternGroup name="Bedriftsgruppen">
-							<p className="leading-7 not-first:mt-4">
-								Vi i bedriftsgruppen gjør kanskje Navets viktigste jobb, vi finner bedriftene som
-								skal ha bedriftspresentasjoner. Bedriftsgruppen jobber kontinuerlig med å finne
-								bedrifter for studentene. Uten oss så får vi ingen bedrifter som kan lære og
-								informere studente om arbeidslivet.
-							</p>
-						</InternGroup>
-						<InternGroup name="Organiseringsgruppen">
-							<p className="leading-7 not-first:mt-4">
-								Organiseringsteamet har ansvar for å sikre den praktiske gjennomføringen av Navets
-								arrangementer. Vi tar oss av booking av rom, bestilling av mat og sørger for at alt
-								er på plass før arrangementet starter. Vi gjør vårt beste for at alt det praktiske
-								går sømløst.
-							</p>
-						</InternGroup>
-						<InternGroup name="Økonomigruppen">
-							<p className="leading-7 not-first:mt-4">
-								I økonomigruppen får du innsikt i hvordan Navets økonomi drives. Som intern bidrar
-								du til både regnskapsføring og budsjettering for en større forening.
-							</p>
-						</InternGroup>
-						<InternGroup name="Promoteringsgruppen">
-							<p className="leading-7 not-first:mt-4">
-								Som del av promoteringsgruppen vil du hjelpe promoteringsansvarlig med synligheten
-								og kommunikasjonen til Navet, slik at vi kan nå ut til studenter og bedrifter. Vi
-								har ansvar for å formidle hva Navet driver med, skape engasjement rundt
-								arrangementene våre og bygge et positivt inntrykk av foreningen.
-							</p>
-						</InternGroup>
-						<InternGroup name="Webteamet">
-							<p className="leading-7 not-first:mt-4">
-								Hjelp webansvarlig med å vedlikeholde, teste, og utvikle nye funksjoner for Navets
-								webplatform. Dette er en unik mulighet til å jobbe med et større system som brukes
-								av mange ifi-studenter daglig.
-							</p>
-						</InternGroup>
-						<InternGroup name="Arrangementsgruppen">
-							<p className="leading-7 not-first:mt-4">
-								I arrangementsgruppen så passer vi på at alle navets arrangementer går på skinner.
-								Vi har ansvaret for prikke systemet og assisterer de andre gruppene i sine oppgaver,
-								og samhandler med andre foreninger ved større arrangementer.
-							</p>
-						</InternGroup>
-						<InternGroup name="Koordineringsgruppen">
-							<p className="leading-7 not-first:mt-4">
-								Hjelp koordinator i sine oppgaver. Vi gjør et variert utvalg med oppgaver, men
-								kjernen er stillingsannonser. Vi legger ut og passer på at alt er i orden med
-								stillingsannonsene.
-							</p>
-						</InternGroup>
+						{INTERN_GROUPS.map(([name, description]) => (
+							<InternGroup key={name} name={name}>
+								<p className="leading-7 not-first:mt-4">{description}</p>
+							</InternGroup>
+						))}
 					</div>
 				</div>
 				<FlowyLine className="w-full stroke-8 text-primary" curveHeight={250} />
 				<div aria-description="Styret">
-					<h3 className="mb-4 scroll-m-20 text-4xl font-semibold tracking-tight text-primary">
+					<Heading as="h3" size="4xl" className="mb-4 text-primary">
 						Styret
-					</h3>
+					</Heading>
 					<div className="flex flex-wrap justify-center gap-4">
 						{board.map((member) => (
 							<BoardMember
@@ -243,9 +204,12 @@ function InternGroup({
 }>) {
 	return (
 		<div className={cn("flex min-w-48 flex-col", className)}>
-			<h4 className="scroll-m-20 border-b-2 border-primary text-2xl font-semibold tracking-tight text-primary dark:border-primary-foreground">
+			<Heading
+				as="h4"
+				className="border-b-2 border-primary text-primary dark:border-primary-foreground"
+			>
 				{name}
-			</h4>
+			</Heading>
 			{children}
 		</div>
 	);
@@ -270,10 +234,12 @@ function BoardMember({
 				<AvatarImage src={image} />
 				<AvatarFallback>{position.slice(0, 1).toUpperCase()}</AvatarFallback>
 			</Avatar>
-			<h2 className="text-2xl font-semibold text-primary">{position}</h2>
+			<Heading className="text-primary">{position}</Heading>
 			<Separator className="rounded-lg border border-primary dark:border-primary-foreground" />
 			<div className="flex flex-col items-center">
-				<h3 className="text-center text-lg font-semibold text-pretty">{name}</h3>
+				<Heading as="h3" size="lg" className="text-center text-pretty">
+					{name}
+				</Heading>
 				<Button variant="link">
 					<a href={`mailto:${email}`} className="text-center text-balance">
 						{email}

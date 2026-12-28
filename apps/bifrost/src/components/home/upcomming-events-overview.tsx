@@ -12,6 +12,7 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@workspace/ui/components/card";
+import { Heading } from "@workspace/ui/components/title";
 import { type Preloaded, usePreloadedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
@@ -48,25 +49,23 @@ export default function UpcomingEventsOverview({
 
 	return (
 		<div className="flex flex-col gap-6">
-			{thisWeek.length > 0 && (
-				<section>
-					<h3 className="mb-2 text-lg font-semibold">Denne uken</h3>
-					<div>
-						{thisWeek.map((event) => (
-							<EventCard key={event._id} event={event} className="mb-4" />
-						))}
-					</div>
-				</section>
-			)}
-			{upcoming.length > 0 && (
-				<section>
-					<h3 className="mb-2 text-lg font-semibold">Kommende</h3>
-					<div>
-						{upcoming.map((event) => (
-							<EventCard key={event._id} event={event} className="mb-4" />
-						))}
-					</div>
-				</section>
+			{[
+				{ title: "Denne uken", items: thisWeek },
+				{ title: "Kommende", items: upcoming },
+			].map(
+				({ title, items }) =>
+					items.length > 0 && (
+						<section key={title}>
+							<Heading as="h3" size="lg" className="mb-2">
+								{title}
+							</Heading>
+							<div>
+								{items.map((event) => (
+									<EventCard key={event._id} event={event} className="mb-4" />
+								))}
+							</div>
+						</section>
+					),
 			)}
 		</div>
 	);
