@@ -20,6 +20,12 @@ export const DATE_PATTERNS = {
 	monthKey: "yyyy-MM",
 	numericDate: "dd.MM.yyyy",
 	longDate: "PPP",
+	dayMonth: "d. MMMM",
+	dayMonthYear: "d. MMMM yyyy",
+	weekdayDate: "EEEE d. MMM",
+	weekdayDateTime: "EEEE d. MMMM 'kl.' HH:mm",
+	fullDateTime: "dd. MMMM yyyy 'kl.' HH:mm",
+	inputDateTime: "yyyy-MM-dd'T'HH:mm",
 } as const;
 
 export const WORKDAY_LABELS = { 1: "Man", 2: "Tir", 3: "Ons", 4: "Tor", 5: "Fre" } as const;

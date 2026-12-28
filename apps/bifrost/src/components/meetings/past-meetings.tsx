@@ -1,6 +1,6 @@
 "use client";
 
-import { formatLongDay } from "@workspace/shared/time";
+import { formatDay } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
 import { SearchField } from "@workspace/ui/components/search-field";
 import { SegmentedControl, SegmentedControlItem } from "@workspace/ui/components/segmented-control";
@@ -30,7 +30,7 @@ const columns = "grid grid-cols-[5.5rem_1.75rem_minmax(0,1fr)_minmax(0,1.8fr)] g
 
 function MeetingRow({ meeting, newMonth }: Readonly<{ meeting: MeetingEntry; newMonth: boolean }>) {
 	const { href, date, secretary, name } = meeting;
-	const label = formatLongDay(date);
+	const label = formatDay(date, "longNoYear");
 	const [weekday, day, month] = label.split(" ");
 	const cancelled = name === "Avlyst";
 	return (

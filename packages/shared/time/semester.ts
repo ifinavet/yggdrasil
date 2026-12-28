@@ -5,6 +5,7 @@ import {
 	AUTUMN_FIRST_MONTH,
 	AUTUMN_SEMESTER_FIRST_DAY,
 	AUTUMN_SEMESTER_LAST_DAY,
+	DATE_PATTERNS,
 	DAY_MS,
 	OSLO_TIME_ZONE,
 	SPRING_SEMESTER_FIRST_DAY,
@@ -27,6 +28,10 @@ export function isIsoDate(value: string): boolean {
 
 export function isClockTime(value: string): boolean {
 	return parseStrict(value, TIME_FORMAT) !== null;
+}
+
+export function toIsoDay(day: Date): string {
+	return format(day, DAY_FORMAT);
 }
 
 export function osloToday(now: number): string {
@@ -89,17 +94,18 @@ const DAY_STYLES = {
 	weekdayMin: "EEEEEE",
 	month: "LLLL",
 	monthShort: "LLL",
+	dayMonth: DATE_PATTERNS.dayMonth,
+	dayMonthYear: DATE_PATTERNS.dayMonthYear,
+	dayMonthShort: DATE_PATTERNS.shortDate,
+	numeric: DATE_PATTERNS.numericDate,
+	numericNoYear: "dd.MM",
 } as const;
 
-export function formatSemesterDay(date: string, style: keyof typeof DAY_STYLES = "short"): string {
+export function formatDay(date: string, style: keyof typeof DAY_STYLES = "short"): string {
 	return format(parseStrictOrThrow(date, DAY_FORMAT), DAY_STYLES[style], {
 		...IN_OSLO,
 		locale: nb,
 	});
-}
-
-export function formatLongDay(date: string): string {
-	return formatSemesterDay(date, "longNoYear");
 }
 
 export function termOfDay(date: string, autumnFirstMonth = AUTUMN_FIRST_MONTH): SemesterRef {

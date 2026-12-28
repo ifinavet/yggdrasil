@@ -4,7 +4,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { ATTENDANCE_STATUS_LABELS } from "@workspace/shared/constants";
-import { humanReadableFullDateTime } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
@@ -31,7 +31,7 @@ const columns: ColumnDef<DataTableFeatures, StudentEvent>[] = [
 	{
 		accessorKey: "eventStart",
 		header: "Dato",
-		cell: ({ row }) => humanReadableFullDateTime(new Date(row.original.eventStart)),
+		cell: ({ row }) => formatOsloDate(row.original.eventStart, DATE_PATTERNS.fullDateTime),
 	},
 	{
 		accessorKey: "status",

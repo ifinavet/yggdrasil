@@ -11,7 +11,7 @@ import {
 	NOTICE_DAYS,
 	type MeetingSettings as Values,
 } from "@workspace/shared/board-meetings";
-import { formatLongDay, isIsoDate } from "@workspace/shared/time";
+import { formatDay, isIsoDate } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
@@ -297,7 +297,7 @@ function SettingsForm({
 								label="Første møte"
 								hint={
 									hasFirstDate
-										? `Møtene holdes på ${formatLongDay(values.firstDate).split(" ")[0]}er.`
+										? `Møtene holdes på ${formatDay(values.firstDate, "longNoYear").split(" ")[0]}er.`
 										: "Ukedagen gjelder for alle møtene."
 								}
 								field={field}

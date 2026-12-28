@@ -80,3 +80,7 @@ export function semesterName(
 export function closedDateLabel(closedLabel: string): string {
 	return closedLabel.trim() || "Stengt";
 }
+
+export function studentRange(min: number, max: number): string {
+	return min === max ? String(max) : `${min}–${max}`;
+}

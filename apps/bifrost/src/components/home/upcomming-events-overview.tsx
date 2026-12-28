@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { humanReadableFullDateTime } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Badge } from "@workspace/ui/components/badge";
 import {
 	Card,
@@ -95,7 +95,8 @@ export function EventCard({
 				<CardHeader>
 					<CardTitle>{event.title}</CardTitle>
 					<CardDescription>
-						Registrering åpner: {humanReadableFullDateTime(new Date(event.registrationOpens))}
+						Registrering åpner:{" "}
+						{formatOsloDate(event.registrationOpens, DATE_PATTERNS.fullDateTime)}
 					</CardDescription>
 					{event.registrationOpens < Date.now() &&
 						event.eventStart > Date.now() &&

@@ -1,13 +1,14 @@
 "use client";
 
+import { toIsoDay } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
 import { Calendar } from "@workspace/ui/components/calendar";
 import { cn } from "@workspace/ui/lib/utils";
-import { format } from "date-fns";
+import { format, parseISO } from "date-fns";
 import { nb } from "date-fns/locale";
 import { type ComponentProps, useMemo } from "react";
 import { FOCUS_RING, linkClass } from "@/components/form-controls";
-import { calendarDay, calendarMonths, semesterDay } from "@/lib/company-application-format";
+import { calendarMonths } from "@/lib/company-application-format";
 import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-questions";
 
 const HIGHLIGHTED_WEEKDAYS = [2, 4];
@@ -97,9 +98,9 @@ export function DateCalendar({
 				<div data-invalid={invalid || undefined} className="group/dates mt-2">
 					<Calendar
 						mode="multiple"
-						selected={value.map(calendarDay)}
+						selected={value.map((date) => parseISO(date))}
 						onSelect={(days) => {
-							const next = new Set((days ?? []).map(semesterDay));
+							const next = new Set((days ?? []).map(toIsoDay));
 							onChange(dates.filter((date) => next.has(date)));
 						}}
 						month={months.first}
@@ -110,7 +111,7 @@ export function DateCalendar({
 						ISOWeek
 						locale={nb}
 						disabled={(day) => {
-							const date = semesterDay(day);
+							const date = toIsoDay(day);
 							return !open.has(date) || (atLimit && !chosen.has(date));
 						}}
 						modifiers={{ highlighted: { dayOfWeek: HIGHLIGHTED_WEEKDAYS } }}

@@ -1,6 +1,6 @@
 import { getAuthToken } from "@workspace/auth";
 import { api } from "@workspace/backend/convex/api";
-import { humanReadableDateTime } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import {
 	Card,
@@ -59,7 +59,7 @@ export default async function Registrations({ className }: Readonly<{ className?
 								<CardTitle>{registration.eventTitle}</CardTitle>
 								<CardDescription>
 									Du registrerte deg til arrangementet{" "}
-									{humanReadableDateTime(new Date(registration.registrationTime))}.
+									{formatOsloDate(registration.registrationTime, DATE_PATTERNS.weekdayDateTime)}.
 								</CardDescription>
 							</CardHeader>
 							<CardContent>
@@ -71,7 +71,8 @@ export default async function Registrations({ className }: Readonly<{ className?
 									.
 								</p>
 								<p className="text-balance">
-									Arragnementet starter {humanReadableDateTime(new Date(registration.eventStart))}
+									Arragnementet starter{" "}
+									{formatOsloDate(registration.eventStart, DATE_PATTERNS.weekdayDateTime)}
 								</p>
 							</CardContent>
 							<CardFooter>
@@ -91,7 +92,7 @@ export default async function Registrations({ className }: Readonly<{ className?
 								<CardTitle>{registration.eventTitle}</CardTitle>
 								<CardDescription>
 									Du registrerte deg til arrangementet{" "}
-									{humanReadableDateTime(new Date(registration.registrationTime))}.
+									{formatOsloDate(registration.registrationTime, DATE_PATTERNS.weekdayDateTime)}.
 								</CardDescription>
 							</CardHeader>
 							<CardContent className="grid gap-2">
@@ -103,7 +104,8 @@ export default async function Registrations({ className }: Readonly<{ className?
 									.
 								</p>
 								<p className="text-balance">
-									Arragnementet startet {humanReadableDateTime(new Date(registration.eventStart))}
+									Arragnementet startet{" "}
+									{formatOsloDate(registration.eventStart, DATE_PATTERNS.weekdayDateTime)}
 								</p>
 								<p className="text-balance">{attendanceSummary(registration)}.</p>
 							</CardContent>

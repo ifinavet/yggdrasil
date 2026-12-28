@@ -1,7 +1,7 @@
 "use client";
 
 import type { api } from "@workspace/backend/convex/api";
-import { humanReadableDateTime, MINUTE_MS } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate, MINUTE_MS } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { type Preloaded, usePreloadedQuery } from "convex/react";
 import { CalendarDays, Globe, IdCard, MapPin, Users, Utensils } from "lucide-react";
@@ -47,7 +47,7 @@ export function EventMetadata({
 				<p className="flex items-center gap-2 font-semibold text-pretty md:text-lg">
 					<CalendarDays className="size-6 min-w-6 md:size-8" />{" "}
 					<span suppressHydrationWarning>
-						{[humanReadableDateTime(new Date(event.eventStart)), countdown]
+						{[formatOsloDate(event.eventStart, DATE_PATTERNS.weekdayDateTime), countdown]
 							.filter(Boolean)
 							.join(", ")}
 					</span>
@@ -138,7 +138,7 @@ export function EventActionButton({
 				type="button"
 				className="min-h-fit w-3/4 rounded-xl bg-zinc-500 text-lg text-balance whitespace-normal text-primary-foreground hover:cursor-pointer hover:bg-zinc-500 sm:py-6 md:py-8 dark:bg-zinc-700"
 			>
-				Påmelding åpner {humanReadableDateTime(new Date(event.registrationOpens))}
+				Påmelding åpner {formatOsloDate(event.registrationOpens, DATE_PATTERNS.weekdayDateTime)}
 			</Button>
 		);
 	}

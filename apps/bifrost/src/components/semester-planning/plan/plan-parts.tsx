@@ -3,7 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import type { ApplicationStatus } from "@workspace/shared/semester/labels";
-import { formatSemesterDay } from "@workspace/shared/time";
+import { formatDay } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Avatar, AvatarFallback } from "@workspace/ui/components/avatar";
 import { Button } from "@workspace/ui/components/button";
@@ -21,7 +21,7 @@ import type { PlanEventRow, PlanRow } from "./plan-days";
 
 export function DateTile({ date, muted = false }: Readonly<{ date: string; muted?: boolean }>) {
 	const day = dayOfMonth(date);
-	const weekday = formatSemesterDay(date, "weekdayMin");
+	const weekday = formatDay(date, "weekdayMin");
 	if (muted) {
 		return (
 			<span className="inline-flex w-12 items-baseline justify-center gap-1 rounded-md bg-muted/60 py-0.5 leading-none text-muted-foreground">
@@ -36,9 +36,7 @@ export function DateTile({ date, muted = false }: Readonly<{ date: string; muted
 				{weekday}
 			</span>
 			<span className="my-0.5 text-[18px] font-semibold tabular-nums">{day}</span>
-			<span className="text-[10.5px] text-muted-foreground">
-				{formatSemesterDay(date, "monthShort")}
-			</span>
+			<span className="text-[10.5px] text-muted-foreground">{formatDay(date, "monthShort")}</span>
 		</span>
 	);
 }

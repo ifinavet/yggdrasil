@@ -3,6 +3,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
+import { studentRange } from "@workspace/shared/semester/labels";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useQuery } from "convex/react";
 import Link from "next/link";
@@ -11,7 +12,7 @@ import { useMemo } from "react";
 import BaseDataTable, { type DataTableFeatures } from "@/components/common/tables/data-table";
 import { ProductName } from "@/components/products/product-name";
 import { RemoveApplicationButton } from "./application/remove-application-button";
-import { shortDayTitle, studentRange } from "./format";
+import { shortDayTitle } from "./format";
 import { InterestTable, TABLE_STYLES } from "./interest-table";
 import { isActiveStatus } from "./status";
 import { StatusBadge } from "./status-badge";

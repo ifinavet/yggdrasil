@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { formatSemesterDay } from "@workspace/shared/time";
+import { formatDay } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { useQuery } from "convex/react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -14,7 +14,7 @@ function StepButton({ meeting, label }: Readonly<{ meeting?: MeetingEntry; label
 	const content = (
 		<>
 			{older && <ChevronLeft aria-hidden />}
-			{meeting ? formatSemesterDay(meeting.date) : label}
+			{meeting ? formatDay(meeting.date) : label}
 			{!older && <ChevronRight aria-hidden />}
 		</>
 	);
@@ -28,7 +28,7 @@ function StepButton({ meeting, label }: Readonly<{ meeting?: MeetingEntry; label
 		<Button variant="outline" size="sm" asChild className="min-w-32">
 			<Link
 				href={meeting.href}
-				aria-label={`${label}, ${formatSemesterDay(meeting.date)} ${meetingYear(meeting.date)}`}
+				aria-label={`${label}, ${formatDay(meeting.date)} ${meetingYear(meeting.date)}`}
 			>
 				{content}
 			</Link>
@@ -42,7 +42,7 @@ export function MeetingHeader({ href, date }: Readonly<{ href: string; date?: st
 	const meetings =
 		lists && archive ? mergeMeetings([...lists.upcoming, ...lists.past], archive) : [];
 	const index = meetings.findIndex((meeting) => meeting.href === href);
-	const title = date ? `Styremøte ${formatSemesterDay(date)} ${meetingYear(date)}` : "Styremøte";
+	const title = date ? `Styremøte ${formatDay(date)} ${meetingYear(date)}` : "Styremøte";
 
 	return (
 		<div className="flex flex-wrap items-center justify-between gap-2">

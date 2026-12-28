@@ -3,7 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { defaultFeedbackFields } from "@workspace/shared/feedback";
-import { formatOsloDate } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import {
@@ -292,7 +292,8 @@ function FormPanelHeader({
 					<SelectItem value={draftVersion}>Utkast</SelectItem>
 					{versions.map((version) => (
 						<SelectItem key={version._id} value={version._id}>
-							Versjon {version.number}, {formatOsloDate(version.publishedAt, "d. MMM yyyy")}
+							Versjon {version.number},{" "}
+							{formatOsloDate(version.publishedAt, DATE_PATTERNS.shortDateWithYear)}
 						</SelectItem>
 					))}
 				</SelectContent>

@@ -4,7 +4,7 @@ import { render } from "@react-email/render";
 import FeedbackEmail from "@workspace/emails/feedback-email";
 import FeedbackReportEmail from "@workspace/emails/feedback-report-email";
 import { UTM_CAMPAIGN, UTM_MEDIUM, UTM_SOURCE, utmParams } from "@workspace/shared/constants";
-import { formatOsloDate } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import type { Infer } from "convex/values";
 import { huginOrigin } from "../../lib/origins";
 import { generateLinkToken } from "../../lib/tokens";
@@ -73,7 +73,7 @@ export async function reportEmailContent({
 		subject: reportEmailSubject(eventTitle),
 		html: await render(
 			FeedbackReportEmail({
-				eventDate: formatOsloDate(eventStart, "d. MMMM"),
+				eventDate: formatOsloDate(eventStart, DATE_PATTERNS.dayMonth),
 				url,
 				signature,
 			}),

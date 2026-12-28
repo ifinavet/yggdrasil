@@ -3,7 +3,7 @@
 import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
-import { humanReadableDateTime } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import {
 	Dialog,
@@ -50,7 +50,7 @@ export default function EditRegistration({
 			updateNote({ id: registration._id, note: value.notes })
 				.then(() => {
 					toast("Din endring ble lagret", {
-						description: humanReadableDateTime(new Date()),
+						description: formatOsloDate(Date.now(), DATE_PATTERNS.weekdayDateTime),
 						position: "top-center",
 					});
 					form.reset({ notes: value.notes });

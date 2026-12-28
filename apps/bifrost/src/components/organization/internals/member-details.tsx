@@ -4,7 +4,7 @@ import { api } from "@workspace/backend/convex/api";
 import { ACCESS_RIGHTS } from "@workspace/shared/constants";
 import { type ContactField, formatPhone } from "@workspace/shared/organization/contact";
 import { isBoardMember } from "@workspace/shared/organization/position";
-import { formatIsoDate } from "@workspace/shared/time";
+import { formatDay } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
@@ -142,13 +142,13 @@ function ManagementRows({
 				<>
 					<PositionRow {...positionRow} field="position" label="Verv" />
 					{member.termStartsOn && (
-						<DetailRow label="Verv fra" value={formatIsoDate(member.termStartsOn)} />
+						<DetailRow label="Verv fra" value={formatDay(member.termStartsOn, "numeric")} />
 					)}
 					<PositionRow
 						{...positionRow}
 						field="termEndsOn"
 						label="Verv til"
-						value={member.termEndsOn ? formatIsoDate(member.termEndsOn) : "Uten sluttdato"}
+						value={member.termEndsOn ? formatDay(member.termEndsOn, "numeric") : "Uten sluttdato"}
 						muted={!member.termEndsOn}
 						input={{ type: "date", autoComplete: "off" }}
 					/>
@@ -258,7 +258,7 @@ function DetailList({
 			<ContactRow
 				{...editable}
 				field="birthDate"
-				value={contact.birthDate && formatIsoDate(contact.birthDate)}
+				value={contact.birthDate && formatDay(contact.birthDate, "numeric")}
 				className="tabular-nums"
 			/>
 			<DetailRow

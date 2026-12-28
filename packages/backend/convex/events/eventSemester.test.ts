@@ -3,6 +3,7 @@ import {
 	EVENT_SEMESTER_LABELS,
 	getEventSemester as eventSemesterOf,
 	eventSemesterRange,
+	formatDay,
 	formatOsloDate,
 	formatOsloToday,
 	hasSemesterEnded,
@@ -13,6 +14,7 @@ import {
 	osloMonthName,
 	osloToday,
 	termOfDay,
+	toIsoDay,
 } from "@workspace/shared/time";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -166,5 +168,33 @@ describe("formatOsloDate", () => {
 	it("follows the spring daylight saving switch", () => {
 		expect(formatOsloDate(Date.parse("2026-03-29T00:59:00Z"), DATE_PATTERNS.time)).toBe("01:59");
 		expect(formatOsloDate(Date.parse("2026-03-29T01:00:00Z"), DATE_PATTERNS.time)).toBe("03:00");
+	});
+});
+
+describe("formatDay", () => {
+	it.each([
+		["2026-10-01", "short", "tor 1. okt."],
+		["2026-10-15", "dayMonth", "15. oktober"],
+		["2026-10-15", "dayMonthYear", "15. oktober 2026"],
+		["2026-10-15", "longNoYear", "torsdag 15. oktober"],
+		["2026-10-15", "numeric", "15.10.2026"],
+		["2026-10-05", "numericNoYear", "05.10"],
+		["2026-10-25", "dayMonthYear", "25. oktober 2026"],
+		["2026-03-29", "dayMonthYear", "29. mars 2026"],
+	] as const)("%s as %s", (date, style, text) => {
+		expect(formatDay(date, style)).toBe(text);
+	});
+
+	it("rejects a date outside the calendar", () => {
+		expect(() => formatDay("2026-02-30")).toThrow();
+	});
+});
+
+describe("toIsoDay", () => {
+	it.each([
+		[new Date(2026, 0, 1), "2026-01-01"],
+		[new Date(2026, 11, 31, 23, 59), "2026-12-31"],
+	])("%s", (day, iso) => {
+		expect(toIsoDay(day)).toBe(iso);
 	});
 });

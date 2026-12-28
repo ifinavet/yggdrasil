@@ -1,4 +1,4 @@
-import { formatOsloDate, formatSemesterDay } from "@workspace/shared/time";
+import { formatDay, formatOsloDate } from "@workspace/shared/time";
 import { capitalize, orList } from "@workspace/shared/utils";
 
 const MOMENT_STYLES = {
@@ -13,15 +13,11 @@ export function formatMoment(epoch: number, style: keyof typeof MOMENT_STYLES): 
 }
 
 export function shortDay(date: string): string {
-	return formatSemesterDay(date, "short").replace(/\.$/, "");
+	return formatDay(date, "short").replace(/\.$/, "");
 }
 
 export function shortDayTitle(date: string): string {
 	return capitalize(shortDay(date));
-}
-
-export function studentRange(min: number, max: number): string {
-	return min === max ? String(max) : `${min}–${max}`;
 }
 
 export function daysList(dates: readonly string[]): string {
@@ -33,7 +29,7 @@ export function dayOfMonth(date: string): number {
 }
 
 export function monthLabel(date: string): string {
-	return capitalize(formatSemesterDay(date, "month"));
+	return capitalize(formatDay(date, "month"));
 }
 
 export function initials(name: string): string {

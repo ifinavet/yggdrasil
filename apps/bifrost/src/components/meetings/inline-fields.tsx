@@ -1,6 +1,6 @@
 "use client";
 
-import { formatLongDay } from "@workspace/shared/time";
+import { formatDay } from "@workspace/shared/time";
 import { Input } from "@workspace/ui/components/input";
 import {
 	Select,
@@ -74,7 +74,7 @@ function InlineInput({
 
 type FieldProps = Readonly<{ meeting: Meeting }>;
 
-const fieldLabel = (name: string, { date }: Meeting) => `${name}, ${formatLongDay(date)}`;
+const fieldLabel = (name: string, { date }: Meeting) => `${name}, ${formatDay(date, "longNoYear")}`;
 
 export function TimeField({ meeting }: FieldProps) {
 	const { changePlan } = useMeetingEdits(meeting);

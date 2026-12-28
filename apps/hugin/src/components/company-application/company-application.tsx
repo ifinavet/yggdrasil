@@ -3,7 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import { COMPANY_CONTACT_EMAIL } from "@workspace/shared/constants";
 import { semesterName } from "@workspace/shared/semester/labels";
-import { defaultApplicationSemester, osloToday } from "@workspace/shared/time";
+import { defaultApplicationSemester, formatDay, osloToday } from "@workspace/shared/time";
 import { Note } from "@workspace/ui/components/note";
 import {
 	Select,
@@ -18,7 +18,6 @@ import { CalendarDays } from "lucide-react";
 import { useState } from "react";
 import { FormStatePanel } from "@/components/form-state-panel";
 import { draftSemesterId } from "@/lib/company-application";
-import { fullDate } from "@/lib/company-application-format";
 import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-questions";
 import { storedDraftSemesterId } from "@/lib/company-application-storage";
 import { ApplicationForm, type OpenSemester, type SentApplication } from "./application-form";
@@ -121,7 +120,7 @@ function SemesterPicker({
 						<span className="flex flex-col items-start gap-0">
 							<span className="font-semibold">{semesterName(candidate.term, candidate.year)}</span>
 							<span className="text-xs text-muted-foreground">
-								{COPY.semester.deadline(fullDate(candidate.applicationDeadline))}
+								{COPY.semester.deadline(formatDay(candidate.applicationDeadline, "dayMonthYear"))}
 							</span>
 						</span>
 					</SelectItem>

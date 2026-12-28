@@ -1,8 +1,8 @@
 "use client";
 
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
-import { closedDateLabel } from "@workspace/shared/semester/labels";
-import { formatSemesterDay } from "@workspace/shared/time";
+import { closedDateLabel, studentRange } from "@workspace/shared/semester/labels";
+import { formatDay } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
 import { cn } from "@workspace/ui/lib/utils";
 import { MessageCircle } from "lucide-react";
@@ -10,7 +10,7 @@ import Link from "next/link";
 import { type CSSProperties, memo, useMemo, useState } from "react";
 import { ProductName } from "@/components/products/product-name";
 import { RemoveApplicationButton } from "../application/remove-application-button";
-import { dayOfMonth, monthLabel, shortDayTitle, studentRange } from "../format";
+import { dayOfMonth, monthLabel, shortDayTitle } from "../format";
 import { isActiveStatus } from "../status";
 import { StatusBadge } from "../status-badge";
 import { AssignCell, type DragState, StaticCell } from "./assign-cell";
@@ -50,7 +50,7 @@ function groupMonths(dates: readonly SemesterDate[]) {
 			months.push({
 				key,
 				label: monthLabel(date),
-				shortLabel: capitalize(formatSemesterDay(date, "monthShort")),
+				shortLabel: capitalize(formatDay(date, "monthShort")),
 				span: 1,
 			});
 			starts.add(date);
@@ -123,7 +123,7 @@ export function DistributionMatrix({
 									starts.has(date) && "border-l",
 								)}
 							>
-								{formatSemesterDay(date, "weekdayMin")}
+								{formatDay(date, "weekdayMin")}
 								<b
 									className={cn(
 										"block text-[14px] font-semibold",

@@ -6,7 +6,12 @@ import {
 	planningFormSchema,
 	validContactEmail,
 } from "@workspace/shared/events/planning";
-import { formatOsloDate, osloDateTimeToEpoch, osloToday } from "@workspace/shared/time";
+import {
+	DATE_PATTERNS,
+	formatOsloDate,
+	osloDateTimeToEpoch,
+	osloToday,
+} from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { contactsOf } from "../../companies/contacts";
@@ -247,7 +252,7 @@ export async function invitationPreview(
 		to: planning.contactEmail,
 		cc: sender.cc.filter((email) => email !== planning.contactEmail),
 		replyTo: sender.replyTo,
-		subject: `Planlegg bedriftspresentasjon med Navet ${formatOsloDate(event.eventStart, "d. MMMM")}`,
+		subject: `Planlegg bedriftspresentasjon med Navet ${formatOsloDate(event.eventStart, DATE_PATTERNS.dayMonth)}`,
 		text: `Hei ${planning.contactName}!\n\nJeg er kontaktpersonen deres fra Navet for arrangementet ${formatOsloDate(event.eventStart, "EEEE d. MMMM yyyy")}. Vi gleder oss til å møte dere!\n\nVi har gjort klart et skjema med opplysningene vi allerede har. Se gjerne over og fyll inn det dere vet om innholdet og det praktiske. Dere kan bruke samme lenke for å oppdatere senere.\n\nVi trenger tittel, introduksjon og beskrivelse før påmeldingen åpner. Kontakt meg gjerne hvis dere har spørsmål eller ønsker å ha et møte. Velg gjerne «svar alle», så får medansvarlige også med seg samtalen.\n\nMed vennlig hilsen\n${planning.signature}`,
 	};
 	return {

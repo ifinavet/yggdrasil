@@ -1,6 +1,6 @@
 import { EVENT_CHECKLIST } from "@workspace/shared/events/checklist";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
-import { humanReadableFullDateTime } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
@@ -289,7 +289,7 @@ export const sendRegistrationOpenAlert = internalMutation({
 				text: [
 					"🔔 *Påmeldingen har åpnet*",
 					`*Arrangement:* ${title}`,
-					`*Tidspunkt:* ${humanReadableFullDateTime(new Date(registrationOpens))}`,
+					`*Tidspunkt:* ${formatOsloDate(registrationOpens, DATE_PATTERNS.fullDateTime)}`,
 					`<${origin}/events/${eventId}|Åpne arrangementet>`,
 				].join("\n"),
 			});

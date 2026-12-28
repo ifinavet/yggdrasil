@@ -1,6 +1,6 @@
 "use client";
 import { MIN_INTERVIEW_NOTICE_MS } from "@workspace/shared/admissions";
-import { formatOsloDate } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog";
 import { Callout } from "@workspace/ui/components/products/callout";
@@ -87,7 +87,7 @@ export function UnmatchedCandidates({
 							<div className="grid gap-2 wrap-anywhere">
 								<strong>
 									{single ? "Mulig intervjutid" : "Flest kan"}{" "}
-									{formatOsloDate(demand.startAt, "EEEE d. MMMM 'kl.' HH:mm")}
+									{formatOsloDate(demand.startAt, DATE_PATTERNS.weekdayDateTime)}
 								</strong>
 								<p>
 									{single

@@ -1,5 +1,5 @@
 import { isWeekend, parseISO } from "date-fns";
-import { formatLongDay, type SemesterRef, termOfDay } from "../time";
+import { formatDay, type SemesterRef, termOfDay } from "../time";
 import { addIsoDays } from "./holidays";
 
 const JULY = 6;
@@ -67,7 +67,7 @@ export function meetingLines({
 }: Readonly<{ date: string; time: string; room: string; secretary?: string }>): string[] {
 	return [
 		`📍 ${room}`,
-		`🕢 Kl. ${time}, ${formatLongDay(date)}`,
+		`🕢 Kl. ${time}, ${formatDay(date, "longNoYear")}`,
 		...(secretary ? [`Referent: ${secretary}`] : []),
 	];
 }
