@@ -15,10 +15,15 @@ const optionalText = z
 	.transform((text) => text || undefined)
 	.optional();
 
+const people = z
+	.array(z.string().trim().min(1).max(120, "Teksten kan ha høyst 120 tegn."))
+	.transform((names) => (names.length > 0 ? names : undefined))
+	.optional();
+
 const archivedMeetingSchema = z.object({
 	date: z.string().refine(isIsoDate, "Datoen må være som 24.11.2026."),
-	secretary: optionalText,
-	chair: optionalText,
+	secretaries: people,
+	chairs: people,
 	docId: z.string().regex(/^[\w-]{20,}$/, "Lenken må gå til et dokument i Google Docs."),
 	name: optionalText,
 });
@@ -34,17 +39,24 @@ function isoDate(text: string) {
 	return date ? format(date, "yyyy-MM-dd") : "";
 }
 
+function splitPeople(cell = "") {
+	return cell
+		.split(",")
+		.map((name) => name.trim())
+		.filter(Boolean);
+}
+
 export function parseArchivedMeetings(text: string): {
 	meetings: ArchivedMeeting[];
 	problems: string[];
 } {
 	const { data, errors } = Papa.parse<string[]>(text.trim(), { skipEmptyLines: "greedy" });
 	const unquoted = new Set(errors.filter(({ type }) => type === "Quotes").map(({ row }) => row));
-	const rows = data.map(([date = "", secretary, chair, link = "", name]) =>
+	const rows = data.map(([date = "", secretaries, chairs, link = "", name]) =>
 		archivedMeetingSchema.safeParse({
 			date: isoDate(date.trim()),
-			secretary,
-			chair,
+			secretaries: splitPeople(secretaries),
+			chairs: splitPeople(chairs),
 			docId: DOC_ID.exec(link)?.[1] ?? "",
 			name,
 		}),

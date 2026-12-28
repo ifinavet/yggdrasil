@@ -17,7 +17,7 @@ import {
 	startEpoch,
 	toPlan,
 } from "./rules";
-import { boardMembers, chairName, secretaryNames } from "./secretaries";
+import { boardChair, boardMembers, secretaryNames } from "./secretaries";
 
 const ANNOUNCE_DELAY_MS = UNDO_WINDOW_MS + 5000;
 
@@ -139,9 +139,12 @@ export const get = query({
 		if (!meeting) return null;
 		const series = await loadSeries(ctx, Date.now());
 		const { board } = series;
+		const row = (await rowBuilder(ctx, series, [meeting]))(meeting);
+		const chairId = row.status === "held" ? meeting.chair : boardChair(board)?.userId;
+		const names = await secretaryNames(ctx, board, chairId ? [chairId] : []);
 		return {
-			meeting: (await rowBuilder(ctx, series, [meeting]))(meeting),
-			chair: chairName(board),
+			meeting: row,
+			chair: chairId && names.get(chairId),
 			board: board.map(({ userId, name }) => ({ userId, name })),
 		};
 	},
