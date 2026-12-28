@@ -184,13 +184,13 @@ export function Registrations({
 									<PopoverContent>
 										<div className="flex flex-col gap-4">
 											<Button
-												onClick={() => void handleSendEmail(true, false)}
+												onClick={() => handleSendEmail(true, false)}
 												type="button"
 												variant="default"
 											>
 												Send epost til deltakerne
 											</Button>
-											<Button onClick={() => void handleSendEmail(true, true)}>
+											<Button onClick={() => handleSendEmail(true, true)}>
 												Kopier epost listen
 											</Button>
 										</div>
@@ -198,11 +198,7 @@ export function Registrations({
 								</Popover>
 							</div>
 						</EventGuideHint>
-						<Button
-							variant="outline"
-							className="mb-3"
-							onClick={() => void handleCopyParticipantList()}
-						>
+						<Button variant="outline" className="mb-3" onClick={handleCopyParticipantList}>
 							<Copy size={4} /> Kopier deltakerliste
 						</Button>
 					</div>

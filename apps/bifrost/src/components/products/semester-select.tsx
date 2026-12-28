@@ -34,7 +34,7 @@ export function SemesterSelect({
 		<OptionSelect
 			value={value}
 			onChange={onChange}
-			options={semesters.map(semesterKey)}
+			options={semesters.map((semester) => semesterKey(semester))}
 			optionLabel={(key) => {
 				const semester = semesters.find((candidate) => semesterKey(candidate) === key);
 				return semester && optionLabel(semester, currentKey);

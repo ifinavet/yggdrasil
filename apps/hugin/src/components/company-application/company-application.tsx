@@ -90,6 +90,18 @@ function OpenSemesters({
 	);
 }
 
+function semesterOption(semester: OpenSemester | undefined) {
+	if (!semester) return null;
+	return (
+		<span className="flex flex-col items-start gap-0">
+			<span className="font-semibold">{semesterName(semester.term, semester.year)}</span>
+			<span className="text-xs text-muted-foreground">
+				{COPY.semester.deadline(formatDay(semester.applicationDeadline, "dayMonthYear"))}
+			</span>
+		</span>
+	);
+}
+
 function SemesterPicker({
 	semesters,
 	value,
@@ -104,18 +116,7 @@ function SemesterPicker({
 			value={value}
 			onChange={onChange}
 			options={semesters.map((candidate) => candidate._id)}
-			optionLabel={(id) => {
-				const candidate = semesters.find(({ _id }) => _id === id);
-				if (!candidate) return null;
-				return (
-					<span className="flex flex-col items-start gap-0">
-						<span className="font-semibold">{semesterName(candidate.term, candidate.year)}</span>
-						<span className="text-xs text-muted-foreground">
-							{COPY.semester.deadline(formatDay(candidate.applicationDeadline, "dayMonthYear"))}
-						</span>
-					</span>
-				);
-			}}
+			optionLabel={(id) => semesterOption(semesters.find(({ _id }) => _id === id))}
 			size="sm"
 			aria-label={COPY.semester.label}
 			align="start"

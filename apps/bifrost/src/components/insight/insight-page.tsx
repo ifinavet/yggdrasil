@@ -100,7 +100,7 @@ export function InsightPage() {
 						<OptionSelect
 							value={scope === ALL ? ALL : semesterCode(scope)}
 							onChange={(value) => params.update({ semester: value === ALL ? null : value })}
-							options={[...[...semesters].reverse().map(semesterCode), ALL]}
+							options={[...[...semesters].reverse().map((semester) => semesterCode(semester)), ALL]}
 							optionLabel={(code) => {
 								const semester = semesters.find((candidate) => semesterCode(candidate) === code);
 								if (!semester) return "Alle semestre";
