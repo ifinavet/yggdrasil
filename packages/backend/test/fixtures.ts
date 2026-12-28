@@ -1,7 +1,6 @@
 /// <reference types="vite/client" />
 
 import batchWorkerTest from "@convex-dev/batch-worker/test";
-import migrationsTest from "@convex-dev/migrations/test";
 import rateLimiter from "@convex-dev/rate-limiter/test";
 import resendTest from "@convex-dev/resend/test";
 import workflowTest from "@convex-dev/workflow/test";
@@ -63,7 +62,6 @@ export function present<T>(value: T | null | undefined, what = "the value"): T {
 export async function setup(options: { transactionLimits?: boolean } = {}) {
 	const t = convexTest({ schema, modules: convexModules, ...options });
 	rateLimiter.register(t);
-	migrationsTest.register(t);
 	const [workflow, workpool, batchWorker] = await workflowModules;
 	t.registerComponent("workflow", workflowTest.schema, workflow);
 	t.registerComponent("workflow/workpool", workpoolTest.schema, workpool);
