@@ -33,7 +33,7 @@ export function SubmitDock({
 						role="status"
 						aria-live="polite"
 						className={cn(
-							"text-[12.5px] font-semibold whitespace-nowrap tabular-nums",
+							"text-caption font-semibold whitespace-nowrap tabular-nums",
 							statusIsError ? ERROR_TEXT : "text-muted-foreground",
 						)}
 					>

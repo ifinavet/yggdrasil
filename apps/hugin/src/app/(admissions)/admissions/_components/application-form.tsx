@@ -23,6 +23,7 @@ import { Checkbox } from "@workspace/ui/components/checkbox";
 import { LabeledField, TextareaField } from "@workspace/ui/components/form-fields";
 import { SearchSelect } from "@workspace/ui/components/search-select";
 import { StudentProfileFields } from "@workspace/ui/components/student-profile-fields";
+import { Heading } from "@workspace/ui/components/title";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -116,7 +117,9 @@ export function ApplicationForm({
 
 	return (
 		<div className="mx-auto max-w-2xl py-10 text-left">
-			<h1 className="text-3xl font-semibold tracking-tight">Bli med i Navet</h1>
+			<Heading as="h1" size="3xl">
+				Bli med i Navet
+			</Heading>
 			<p className="mt-3 max-w-prose text-base leading-relaxed">
 				Så hyggelig at du vil bli med! Skriv med dine egne ord. Det trenger ikke være en formell
 				søknad.
@@ -266,7 +269,7 @@ export function ApplicationForm({
 					)}
 				</form.Field>
 				<section>
-					<h2 className="text-lg font-semibold">Når kan du komme på intervju?</h2>
+					<Heading size="lg">Når kan du komme på intervju?</Heading>
 					<p className="mt-2 mb-4 max-w-prose text-sm text-muted-foreground">
 						Velg dagene du kan, og juster klokkeslettene for hver dag. Har du en forelesning midt på
 						dagen? Legg til ett tidsrom før og ett etter. Tidene gjelder norsk tid.

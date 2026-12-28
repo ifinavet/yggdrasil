@@ -114,7 +114,7 @@ export function InsightPage() {
 				</div>
 				<nav
 					aria-label="Innsikt"
-					className="mb-4 flex gap-6.5 overflow-x-auto border-b max-md:mb-3 max-md:justify-between max-md:gap-3 max-md:text-[13px] max-[23.75rem]:gap-2 max-[23.75rem]:text-xs max-[21rem]:gap-1 max-[21rem]:text-[11px]"
+					className="mb-4 flex gap-6.5 overflow-x-auto border-b max-md:mb-3 max-md:justify-between max-md:gap-3 max-md:text-caption max-[23.75rem]:gap-2 max-[23.75rem]:text-xs max-[21rem]:gap-1 max-[21rem]:text-xs"
 				>
 					{INSIGHT_TABS.map((item) => (
 						<Link

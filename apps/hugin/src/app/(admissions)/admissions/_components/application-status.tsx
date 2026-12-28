@@ -9,8 +9,8 @@ import {
 } from "@workspace/shared/admissions";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { ActionButton } from "@workspace/ui/components/action-button";
-
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
+import { Heading } from "@workspace/ui/components/title";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation } from "convex/react";
 import { Check } from "lucide-react";
@@ -279,7 +279,9 @@ export function ApplicationNotice({
 	return (
 		<section className="mx-auto max-w-xl py-16">
 			<Check className="mb-4 size-7 text-primary" aria-hidden />
-			<h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
+			<Heading as="h1" size="3xl">
+				{title}
+			</Heading>
 			<div className="mt-4 flex flex-col items-start gap-3 text-base leading-relaxed">
 				{children}
 			</div>

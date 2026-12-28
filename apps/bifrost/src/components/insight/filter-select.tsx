@@ -23,7 +23,7 @@ export function FilterSelect({
 			optionLabel={(next) => options.find((option) => (option.value ?? NONE) === next)?.label}
 			size="sm"
 			aria-label={label}
-			className="h-7 w-fit max-w-full gap-1.5 px-2 text-[13px]"
+			className="h-7 w-fit max-w-full gap-1.5 px-2 text-caption"
 		/>
 	);
 }

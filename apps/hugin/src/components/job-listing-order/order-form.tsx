@@ -15,6 +15,7 @@ import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { FieldError, FieldLabel } from "@workspace/ui/components/field";
 import { TextareaField } from "@workspace/ui/components/form-fields";
+import { Heading } from "@workspace/ui/components/title";
 import { useAction, useQuery } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 import type { CompanyOption } from "@/components/company-picker/company-picker";
@@ -101,7 +102,9 @@ export function OrderForm({
 
 	return (
 		<div className={`${styles.form} mx-auto w-full max-w-3xl`}>
-			<h1 className="mb-2 text-2xl font-bold text-primary">{orderPageCopy.title}</h1>
+			<Heading as="h1" className="mb-2 text-primary">
+				{orderPageCopy.title}
+			</Heading>
 			<p className="mb-8 text-muted-foreground">
 				{settings.intro === JOB_LISTING_ORDER_DEFAULTS.intro ? orderPageCopy.intro : settings.intro}
 			</p>

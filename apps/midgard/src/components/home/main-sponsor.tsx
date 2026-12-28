@@ -1,6 +1,7 @@
 import { api } from "@workspace/backend/convex/api";
 import { Button } from "@workspace/ui/components/button";
 import { SafeHtml } from "@workspace/ui/components/safe-html";
+import { Heading } from "@workspace/ui/components/title";
 import { cn } from "@workspace/ui/lib/utils";
 import { fetchQuery } from "convex/nextjs";
 import { cacheLife } from "next/cache";
@@ -22,9 +23,9 @@ export default async function MainSponsorCard({ className }: Readonly<{ classNam
 
 	return (
 		<div className={cn(className, "space-y-4")}>
-			<h1 className="text-4xl font-bold tracking-tight text-balance hyphens-manual text-primary">
+			<Heading as="h1" size="4xl" className="hyphens-manual text-primary">
 				Hoved&shy;samarbeids&shy;partner
-			</h1>
+			</Heading>
 			<div className="flex flex-col items-center gap-6 rounded-xl bg-primary-light px-4 py-16 md:px-8 lg:flex-row dark:bg-primary">
 				<div className="border-logo-border bg-logo grid aspect-square size-32 place-content-center rounded-full border-2">
 					{mainSponsor?.imageUrl && (
@@ -39,7 +40,9 @@ export default async function MainSponsorCard({ className }: Readonly<{ classNam
 					)}
 				</div>
 				<div className="flex h-full flex-col justify-start gap-2">
-					<h1 className="text-4xl font-bold text-primary">{mainSponsor?.name}</h1>
+					<Heading as="h1" size="4xl" className="text-primary">
+						{mainSponsor?.name}
+					</Heading>
 					<SafeHtml html={mainSponsor?.description ?? ""} className="prose text-primary" />
 					{mainSponsor && hasActiveJobListings && (
 						<Button variant="contrast" size="lg" className="mt-2 -mb-4 w-fit text-end" asChild>

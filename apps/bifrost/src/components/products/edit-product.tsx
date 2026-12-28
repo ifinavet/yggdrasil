@@ -79,7 +79,7 @@ export function EditProduct({ id }: Readonly<{ id: Id<"products"> }>) {
 							/>
 							<label htmlFor="product-active">
 								<div className="font-medium">Aktiv</div>
-								<div className="text-[13px] text-muted-foreground">
+								<div className="text-caption text-muted-foreground">
 									Arkiverte produkter vises ikke på ifinavet.no og kan ikke velges på nye
 									arrangementer.
 								</div>

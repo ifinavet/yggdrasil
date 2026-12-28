@@ -1,4 +1,5 @@
 import { Button } from "@workspace/ui/components/button";
+import { Heading } from "@workspace/ui/components/title";
 import { cn } from "@workspace/ui/lib/utils";
 import JobListingOrderLink from "./job-listing-order-link";
 
@@ -12,9 +13,9 @@ export default function JobListingBanner({ className }: Readonly<{ className?: s
 			<div className="relative z-10">
 				<div className="mx-auto flex max-w-6xl flex-col items-center justify-between px-8 py-12 md:gap-12 lg:flex-row">
 					<div className="flex max-w-[70ch] flex-col gap-4">
-						<h3 className="scroll-m-20 text-2xl font-semibold tracking-tight text-primary">
+						<Heading as="h3" className="text-primary">
 							Ønsker du å legge ut stillingsannonser på våre nettsider?
-						</h3>
+						</Heading>
 						<p className="text-primary">
 							Navet tilbyr publisering av stillingsannonser på våre hjemmesider. Dette gjelder både
 							internships, deltids- og fulltidsstillinger. Ved forespørsel om annonser for

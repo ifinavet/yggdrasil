@@ -4,6 +4,7 @@ import type { Id } from "@workspace/backend/convex/dataModel";
 import { Button } from "@workspace/ui/components/button";
 import { SafeHtml } from "@workspace/ui/components/safe-html";
 import { Separator } from "@workspace/ui/components/separator";
+import { Heading } from "@workspace/ui/components/title";
 import { fetchQuery } from "convex/nextjs";
 import Link from "next/link";
 import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
@@ -26,9 +27,9 @@ export default async function ResourcePage({
 			/>
 
 			<div className="flex flex-col-reverse gap-4 md:flex-row">
-				<h1 className="flex-1 scroll-m-20 text-center text-4xl font-extrabold tracking-tight text-balance">
+				<Heading as="h1" size="4xl" className="flex-1 text-center">
 					{resource.title}
-				</h1>
+				</Heading>
 				{hasEditRight && (
 					<Button variant="outline" asChild className="w-fit self-end md:self-auto">
 						<Link href={`/resources/${resource._id}/edit`}>Rediger</Link>

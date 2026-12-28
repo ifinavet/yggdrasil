@@ -7,6 +7,7 @@ import {
 	CarouselPrevious,
 } from "@workspace/ui/components/carousel";
 import ResponsiveCenterContainer from "@workspace/ui/components/responsive-center-container";
+import { Heading } from "@workspace/ui/components/title";
 import { fetchQuery } from "convex/nextjs";
 import { cacheLife } from "next/cache";
 import Link from "next/link";
@@ -29,7 +30,9 @@ export default async function JobListings() {
 				/>
 				<div className="relative z-10">
 					<ResponsiveCenterContainer className="space-y-6">
-						<h1 className="text-4xl font-bold text-primary">Stillingsannonser</h1>
+						<Heading as="h1" size="4xl" className="text-primary">
+							Stillingsannonser
+						</Heading>
 						<JobListingsCarousel className="mx-12">
 							<CarouselContent>
 								{jobListings.map((listing) => (

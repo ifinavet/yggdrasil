@@ -5,6 +5,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { ATTENDANCE_STATUS_LABELS } from "@workspace/shared/constants";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
+import { Heading } from "@workspace/ui/components/title";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
@@ -52,7 +53,7 @@ export function StudentEvents({ studentId }: Readonly<{ studentId: Id<"students"
 
 	return (
 		<>
-			<h3 className="scroll-m-20 text-2xl font-semibold tracking-tight">Arrangementer</h3>
+			<Heading as="h3">Arrangementer</Heading>
 			<BaseDataTable columns={columns} data={events} emptyMessage={null} />
 		</>
 	);

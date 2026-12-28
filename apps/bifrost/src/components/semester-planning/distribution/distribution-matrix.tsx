@@ -80,7 +80,7 @@ export function DistributionMatrix({
 		<div className="relative overflow-x-auto overscroll-x-contain">
 			<table
 				style={{ "--dates": dates.length } as CSSProperties}
-				className="w-[calc(var(--dates)*52px+22rem)] table-fixed border-separate border-spacing-0 text-[13px] leading-[normal] sm:w-[calc(var(--dates)*52px+456px)]"
+				className="w-[calc(var(--dates)*52px+22rem)] table-fixed border-separate border-spacing-0 text-caption sm:w-[calc(var(--dates)*52px+456px)]"
 			>
 				<colgroup>
 					<col className="w-44 sm:w-60" />
@@ -98,7 +98,7 @@ export function DistributionMatrix({
 								colSpan={month.span}
 								scope="colgroup"
 								title={month.label}
-								className="h-8 overflow-hidden border-l pl-2 text-left text-[13px] font-semibold text-ellipsis whitespace-nowrap text-foreground"
+								className="h-8 overflow-hidden border-l pl-2 text-left text-caption font-semibold text-ellipsis whitespace-nowrap text-foreground"
 							>
 								{month.span <= SHORT_MONTH_SPAN ? month.shortLabel : month.label}
 							</th>
@@ -118,7 +118,7 @@ export function DistributionMatrix({
 								scope="col"
 								title={closedLabel === undefined ? undefined : closedDateLabel(closedLabel)}
 								className={cn(
-									"h-12 border-b pb-2 text-center align-bottom text-[12px] leading-tight font-medium",
+									"h-12 border-b pb-2 text-center align-bottom text-xs leading-tight font-medium",
 									closedLabel !== undefined && CLOSED_COLUMN,
 									starts.has(date) && "border-l",
 								)}
@@ -126,7 +126,7 @@ export function DistributionMatrix({
 								{formatDay(date, "weekdayMin")}
 								<b
 									className={cn(
-										"block text-[14px] font-semibold",
+										"block text-sm font-semibold",
 										closedLabel !== undefined
 											? "text-muted-foreground line-through"
 											: "text-foreground",
@@ -214,18 +214,18 @@ const MatrixRow = memo(function MatrixRow({
 					<div className={cn("min-w-0 flex-1", !active && "opacity-55")}>
 						<Link
 							href={`/semesterplan/soknad/${application._id}`}
-							className="block truncate text-[13.5px] font-semibold hover:underline"
+							className="block truncate text-caption font-semibold hover:underline"
 						>
 							{application.registry.name}
 						</Link>
-						<div className="mt-0.5 truncate text-[12px] text-muted-foreground tabular-nums">
+						<div className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums">
 							<ProductName row={application} /> ·{" "}
 							{studentRange(application.minStudents, application.maxStudents)}
 							{industry && ` · ${industry}`}
 						</div>
 						{application.datePreferences && (
 							<div
-								className="mt-[3px] inline-flex max-w-full items-center gap-1 text-[12px] text-attention"
+								className="mt-[3px] inline-flex max-w-full items-center gap-1 text-xs text-attention"
 								title={application.datePreferences}
 							>
 								<MessageCircle className="size-[13px] shrink-0" aria-hidden />
@@ -280,8 +280,8 @@ const MatrixRow = memo(function MatrixRow({
 			})}
 			<td className={cn(STICKY_END, "border-b px-3 align-middle")}>
 				<div className={cn(!active && "opacity-55")}>
-					<StatusBadge status={application.status} className="gap-[7px] text-[13px]" />
-					<div className="mt-0.5 text-[12px] text-muted-foreground tabular-nums">
+					<StatusBadge status={application.status} className="gap-[7px] text-caption" />
+					<div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
 						{active && application.assignedDate
 							? shortDayTitle(application.assignedDate)
 							: "Ingen dato"}

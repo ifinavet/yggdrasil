@@ -6,6 +6,7 @@ import { emptyFeedbackAnswers } from "@workspace/shared/feedback";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { FieldError } from "@workspace/ui/components/field";
+import { Heading } from "@workspace/ui/components/title";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useRef, useState } from "react";
@@ -67,7 +68,9 @@ export function TokenFeedbackForm({
 	};
 	return (
 		<div className="mx-auto w-full max-w-3xl">
-			<h1 className="mb-1.5 text-[21px] font-bold text-primary">{feedback.event.title}</h1>
+			<Heading as="h1" size="xl" className="mb-1.5 text-primary">
+				{feedback.event.title}
+			</Heading>
 			<p className="mb-3 text-sm text-muted-foreground">
 				{formatOsloDate(feedback.event.eventStart, DATE_PATTERNS.weekdayDate)}
 			</p>

@@ -6,6 +6,7 @@ import { capitalize } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { Skeleton } from "@workspace/ui/components/skeleton";
+import { Heading } from "@workspace/ui/components/title";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { ExternalLink } from "lucide-react";
@@ -45,9 +46,7 @@ function Details({ meeting, chair, board }: Readonly<MeetingDetails>) {
 	return (
 		<>
 			<div className="flex flex-wrap items-center justify-between gap-2">
-				<h2 className="text-2xl font-semibold tracking-tight">
-					{capitalize(formatDay(date, "longNoYear"))}
-				</h2>
+				<Heading>{capitalize(formatDay(date, "longNoYear"))}</Heading>
 				<div className="flex gap-2">
 					<MoveButton meeting={meeting} open={moving} onToggle={toggle} />
 					{docUrl && <DocButton docUrl={docUrl} />}

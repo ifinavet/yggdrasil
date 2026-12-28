@@ -32,9 +32,7 @@ export function PlanCards({
 									<CompanyLogo name={event.companyName} url={event.logoUrl ?? null} />
 									<EventTitle event={event} />
 								</div>
-								<div className="mt-0.5 text-[12.5px] text-muted-foreground">
-									{event.companyName}
-								</div>
+								<div className="mt-0.5 text-caption text-muted-foreground">{event.companyName}</div>
 								<div className="mt-1.5">
 									<EventKind extraDay={day.extraDay} />
 								</div>
@@ -78,7 +76,7 @@ export function PlanCards({
 								<CompanyLogo name={row.companyName} url={row.logoUrl ?? null} />
 								<CompanyName row={row} linkApplication={showContactDetails} stretched />
 							</div>
-							<div className="mt-0.5 text-[12.5px] text-muted-foreground">
+							<div className="mt-0.5 text-caption text-muted-foreground">
 								<ProductName row={row} />
 								{details && ` · ${formatOrgNumber(details.orgNumber)}`}
 							</div>
@@ -86,7 +84,7 @@ export function PlanCards({
 								<PlanStatus status={row.status} />
 							</div>
 							{details && (
-								<div className="mt-2 truncate text-[13px]">
+								<div className="mt-2 truncate text-caption">
 									{details.contact.name}
 									<span className="text-muted-foreground"> · {details.contact.email}</span>
 								</div>

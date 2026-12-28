@@ -19,6 +19,7 @@ const MIN_SERIES_DISTANCE = 0.15;
 const RUNTIME_COLOR = "(--color-bg)";
 const PALETTE_CLASS =
 	/(?:bg|text|border|ring|fill|stroke|outline|decoration|divide|shadow|from|via|to)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}/g;
+const ARBITRARY_SIZE = /text-\[(?:length:)?[\d.]+(?:px|r?em)\]/g;
 const NOT_COLOR = /^(?:[\d.]|repeating-linear-gradient)/;
 const UTILITY =
 	/^((?:\S+:)*)(!?)(bg|text)-([a-z][\w-]*|\[[^\]]+\]|\(--[\w-]+\))(?:\/([\d.]+|\[[\d.]+%?\]))?(!?)$/;
@@ -217,7 +218,7 @@ describe("class lists", () => {
 	});
 });
 
-describe("palette classes", () => {
+describe("fixed classes", () => {
 	it("stay out of apps and packages", () => {
 		const files = globSync(
 			["apps/*/src/**/*.{ts,tsx}", "packages/{ui,shared,emails}/**/*.{ts,tsx}"],
@@ -227,12 +228,12 @@ describe("palette classes", () => {
 			},
 		);
 		expect(files.length).toBeGreaterThan(500);
-		const found = files.flatMap((file) =>
-			Array.from(
-				readFileSync(join(root, file), "utf8").matchAll(PALETTE_CLASS),
-				([name]) => `${file} ${name}`,
-			),
-		);
+		const found = files.flatMap((file) => {
+			const source = readFileSync(join(root, file), "utf8");
+			return [PALETTE_CLASS, ARBITRARY_SIZE].flatMap((pattern) =>
+				Array.from(source.matchAll(pattern), ([name]) => `${file} ${name}`),
+			);
+		});
 		expect(found).toEqual([]);
 	});
 });

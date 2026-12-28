@@ -75,12 +75,9 @@ export function DeclineOfferForm({
 			<form.Field name="reason">
 				{(field) => (
 					<div className="mt-[22px]">
-						<label
-							htmlFor="decline-reason"
-							className="mb-2.5 block text-[15px] leading-[1.35] font-semibold"
-						>
+						<label htmlFor="decline-reason" className="mb-2.5 block text-base font-semibold">
 							{COPY.reasonLabel}{" "}
-							<span className="text-[13px] font-normal text-muted-foreground">
+							<span className="text-caption font-normal text-muted-foreground">
 								{COMPANY_OFFER_COPY.optional}
 							</span>
 						</label>

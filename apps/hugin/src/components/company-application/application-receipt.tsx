@@ -5,6 +5,7 @@ import { ESCAPE_LABELS, studentRange, VENUE_LABELS } from "@workspace/shared/sem
 import { formatOrgNumber } from "@workspace/shared/semester/org-number";
 import { formatDay } from "@workspace/shared/time";
 import { Box } from "@workspace/ui/components/box";
+import { Heading } from "@workspace/ui/components/title";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Check } from "lucide-react";
@@ -28,15 +29,15 @@ export function ApplicationReceipt({ receipt }: Readonly<{ receipt: Receipt }>) 
 			<div className="mt-1 grid size-[46px] place-items-center rounded-xl bg-info-surface text-info-surface-foreground">
 				<Check aria-hidden className="size-6" strokeWidth={2.4} />
 			</div>
-			<h1 className="m-0 mt-4 text-[21px] leading-[1.22] font-bold tracking-[-0.015em] text-primary">
+			<Heading as="h1" size="xl" className="mt-4 text-primary">
 				{COPY.receipt.title}
-			</h1>
-			<p className="m-0 mt-2 text-[14.5px] leading-normal">
+			</Heading>
+			<p className="m-0 mt-2 text-sm leading-normal">
 				{receipt.late || !receipt.applicationDeadline
 					? COPY.receipt.lateBody
 					: COPY.receipt.body(formatDay(receipt.applicationDeadline, "dayMonth"))}
 			</p>
-			<p className="m-0 mt-2 text-[13.5px] text-muted-foreground">{COPY.receipt.keep}</p>
+			<p className="m-0 mt-2 text-caption text-muted-foreground">{COPY.receipt.keep}</p>
 
 			<Box
 				as="section"
@@ -45,11 +46,11 @@ export function ApplicationReceipt({ receipt }: Readonly<{ receipt: Receipt }>) 
 			>
 				<h2
 					id="receipt-summary"
-					className="m-0 mb-2.5 text-[13px] font-semibold text-muted-foreground"
+					className="m-0 mb-2.5 text-caption font-semibold text-muted-foreground"
 				>
 					{COPY.receipt.summary}
 				</h2>
-				<dl className="m-0 grid grid-cols-[92px_1fr] gap-y-[9px] text-[13.5px] leading-[1.4] tabular-nums">
+				<dl className="m-0 grid grid-cols-[92px_1fr] gap-y-[9px] text-caption tabular-nums">
 					<Row label={ROWS.company}>
 						{company.name}
 						<br />
@@ -72,7 +73,7 @@ export function ApplicationReceipt({ receipt }: Readonly<{ receipt: Receipt }>) 
 				</dl>
 			</Box>
 
-			<p className="m-0 mt-[18px] text-center text-[13.5px] text-muted-foreground">
+			<p className="m-0 mt-[18px] text-center text-caption text-muted-foreground">
 				{COPY.receipt.wrong}{" "}
 				<a href={`mailto:${COMPANY_CONTACT_EMAIL}`} className={linkClass}>
 					{COMPANY_CONTACT_EMAIL}

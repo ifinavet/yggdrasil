@@ -1,5 +1,6 @@
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Box } from "@workspace/ui/components/box";
+import { Heading } from "@workspace/ui/components/title";
 import { CalendarDays, Clock, Users } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -95,7 +96,7 @@ function EventHeader({
 }>) {
 	return (
 		<div className="grid w-full gap-2">
-			<h2 className="text-2xl font-bold tracking-tight">{title}</h2>
+			<Heading>{title}</Heading>
 			<p className="line-clamp-2 scroll-m-20 text-lg font-medium tracking-tight">{teaser}</p>
 		</div>
 	);

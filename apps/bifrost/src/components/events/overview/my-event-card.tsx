@@ -22,19 +22,19 @@ export function MyEventCard({ event }: Readonly<{ event: OverviewEvent }>) {
 			<div className="flex items-center gap-3 p-4">
 				<CompanyLogo name={event.companyName} url={event.companyLogoUrl} size="lg" />
 				<div className="min-w-0">
-					<h3 className="text-[15px] leading-[1.3] font-semibold">
+					<h3 className="text-base font-semibold">
 						<Link href={eventHref(event)} className="after:absolute after:inset-0">
 							{event.title}
 						</Link>
 					</h3>
-					<p className="mt-0.5 text-[13px] text-muted-foreground first-letter:uppercase">
+					<p className="mt-0.5 text-caption text-muted-foreground first-letter:uppercase">
 						{formatOsloDate(event.eventStart, DATE_PATTERNS.dateTime)}
 					</p>
 				</div>
 			</div>
 			{event.feedbackStatus === "draft" ? (
 				<div className="mt-auto flex items-center justify-end px-4 pb-4">
-					<Button asChild size="sm" className="relative z-10 text-[13px]">
+					<Button asChild size="sm" className="relative z-10 text-caption">
 						<Link href={`${eventHref(event)}/report`}>Se over rapport</Link>
 					</Button>
 				</div>

@@ -6,6 +6,7 @@ import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { Fold } from "@workspace/ui/components/fold";
 import { SearchField } from "@workspace/ui/components/search-field";
+import { Heading } from "@workspace/ui/components/title";
 import type { Preloaded } from "convex/react";
 import { Plus } from "lucide-react";
 import Link from "next/link";
@@ -48,7 +49,7 @@ export function EventsOverview({
 	return (
 		<EventsListGuideProvider available={available}>
 			<div className="flex flex-wrap items-center gap-2">
-				<h2 className="text-2xl font-semibold tracking-[-0.015em]">Arrangementer</h2>
+				<Heading>Arrangementer</Heading>
 				<EventsListGuideReplay />
 				<span className="flex-1" />
 				<EventsListGuideHint step="search">

@@ -4,7 +4,7 @@ import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import ResponsiveCenterContainer from "@workspace/ui/components/responsive-center-container";
 import { SafeHtml } from "@workspace/ui/components/safe-html";
-import { Title } from "@workspace/ui/components/title";
+import { Heading, Title } from "@workspace/ui/components/title";
 import { cn } from "@workspace/ui/lib/utils";
 import { fetchQuery } from "convex/nextjs";
 import { BriefcaseBusiness, CalendarDays } from "lucide-react";
@@ -72,9 +72,9 @@ export default async function JobListingPage({ params }: JobListingParams) {
 						</div>
 					</div>
 					<div className="flex flex-col gap-4 rounded-xl bg-muted px-10 py-8 md:px-12">
-						<h1 className="scroll-m-20 pb-2 text-3xl font-bold tracking-normal text-balance">
+						<Heading as="h1" size="3xl" className="pb-2">
 							{listing.teaser}
-						</h1>
+						</Heading>
 						<SafeHtml html={listing.description} className="prose dark:prose-invert" />
 					</div>
 				</main>

@@ -1,5 +1,6 @@
 import { Button } from "@workspace/ui/components/button";
 import ResponsiveCenterContainer from "@workspace/ui/components/responsive-center-container";
+import { Heading } from "@workspace/ui/components/title";
 import { Info } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -44,9 +45,9 @@ export default function HomePage() {
 					className="gap-2!"
 					main={
 						<div>
-							<h3 className="scroll-m-20 text-3xl font-semibold tracking-tight text-primary">
+							<Heading as="h3" size="3xl" className="text-primary">
 								Hvem er vi?
-							</h3>
+							</Heading>
 							<p className="leading-7 not-first:mt-6">
 								Navet er bedriftskontakten ved Institutt for informatikk ved Universitetet i Oslo.
 								Hensikten med Navet er å gjøre det enkelt for bedrifter å komme i kontakt med
@@ -65,9 +66,9 @@ export default function HomePage() {
 								<li>oversikt over bedriftsrelaterte aktiviteter for studenter.</li>
 							</ul>
 
-							<h4 className="scroll-m-20 text-xl font-semibold tracking-tight">
+							<Heading as="h4" size="xl">
 								Følg oss på sosiale medier!
-							</h4>
+							</Heading>
 							<div className="mt-4 flex gap-4">
 								<a
 									href="https://www.instagram.com/ifinavet/"

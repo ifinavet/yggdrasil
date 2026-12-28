@@ -84,7 +84,7 @@ export function CompanyQuestions({
 								}}
 							/>
 							{company?.companyId && (
-								<p className="m-0 mt-2 text-[13px] text-muted-foreground tabular-nums">
+								<p className="m-0 mt-2 text-caption text-muted-foreground tabular-nums">
 									{hitMeta(company)}
 								</p>
 							)}

@@ -72,7 +72,7 @@ export function DistributionTab({ semester }: Readonly<{ semester: Doc<"semester
 			<section aria-label="Fordeling av datoer" className="min-w-0">
 				<Panel className="pt-4 pb-1">
 					{!closed && (
-						<p className="flex items-center gap-2 px-4 pb-3.5 text-[12.5px] text-muted-foreground">
+						<p className="flex items-center gap-2 px-4 pb-3.5 text-caption text-muted-foreground">
 							<Hand className="size-3.5 shrink-0" aria-hidden />
 							Klikk en dato for å velge den for bedriften. Med mus kan du også dra den valgte datoen
 							til en annen.

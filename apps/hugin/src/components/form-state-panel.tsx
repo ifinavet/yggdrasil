@@ -1,3 +1,4 @@
+import { Heading } from "@workspace/ui/components/title";
 import type { ReactNode } from "react";
 
 export function FormStatePanel({
@@ -20,13 +21,13 @@ export function FormStatePanel({
 					{icon}
 				</div>
 			)}
-			<h1 className="m-0 mb-2 text-[20px] leading-[1.22] font-bold tracking-[-0.015em] text-primary">
+			<Heading as="h1" size="xl" className="mb-2 text-primary">
 				{title}
-			</h1>
-			<p className="m-0 mb-5 text-[14.5px] text-foreground">{body}</p>
+			</Heading>
+			<p className="m-0 mb-5 text-sm text-foreground">{body}</p>
 			{action}
 			{quiet && (
-				<span className="mt-4 block text-center text-[13.5px] text-muted-foreground">{quiet}</span>
+				<span className="mt-4 block text-center text-caption text-muted-foreground">{quiet}</span>
 			)}
 		</div>
 	);

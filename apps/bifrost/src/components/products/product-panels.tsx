@@ -73,7 +73,7 @@ export function SalesPanel({
 					<Fact label="Inntekt totalt" value={formatNokFromOre(summary.revenueOre)} />
 					<Fact label="Andel av inntekt" value={formatPercent(summary.shareOfRevenue ?? 0)} />
 				</dl>
-				<p className="mt-3 text-[12.5px] text-muted-foreground">{REVENUE_ESTIMATE_NOTE}</p>
+				<p className="mt-3 text-caption text-muted-foreground">{REVENUE_ESTIMATE_NOTE}</p>
 			</PanelBody>
 		</Panel>
 	);
@@ -82,7 +82,7 @@ export function SalesPanel({
 function Fact({ label, value }: Readonly<{ label: string; value: string }>) {
 	return (
 		<div>
-			<dt className="text-[12.5px] text-muted-foreground">{label}</dt>
+			<dt className="text-caption text-muted-foreground">{label}</dt>
 			<dd className="font-semibold tabular-nums">{value}</dd>
 		</div>
 	);

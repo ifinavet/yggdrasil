@@ -72,14 +72,14 @@ export function RequestNewDateForm({
 								<p
 									id={DATES_LABEL_ID}
 									className={cn(
-										"m-0 mb-2.5 text-[15px] leading-[1.35] font-semibold",
+										"m-0 mb-2.5 text-base font-semibold",
 										error ? ERROR_TEXT : "text-foreground",
 									)}
 								>
 									{COPY.datesLabel}
 								</p>
 								{atLimit && (
-									<p className="m-0 -mt-1 mb-2.5 text-[13px] leading-[1.4] text-muted-foreground">
+									<p className="m-0 -mt-1 mb-2.5 text-caption text-muted-foreground">
 										{COPY.atLimit(MAX_REQUESTED_DATES)}
 									</p>
 								)}

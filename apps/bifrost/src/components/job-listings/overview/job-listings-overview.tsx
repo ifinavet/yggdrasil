@@ -17,6 +17,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@workspace/ui/components/table";
+import { Heading } from "@workspace/ui/components/title";
 import { cn } from "@workspace/ui/lib/utils";
 import { type Preloaded, useMutation, usePreloadedQuery, useQuery } from "convex/react";
 import { Plus } from "lucide-react";
@@ -209,7 +210,7 @@ export function JobListingsOverview({
 		<GuideProvider available={guideSteps}>
 			<div className="flex flex-col gap-4">
 				<div className="flex flex-wrap items-center gap-2">
-					<h2 className="text-2xl font-semibold tracking-[-0.015em]">Stillingsannonser</h2>
+					<Heading>Stillingsannonser</Heading>
 					<span className="flex-1" />
 					<GuideReplay />
 					<GuideHint step="search">

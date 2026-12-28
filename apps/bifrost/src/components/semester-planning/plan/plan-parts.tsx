@@ -25,30 +25,30 @@ export function DateTile({ date, muted = false }: Readonly<{ date: string; muted
 	if (muted) {
 		return (
 			<span className="inline-flex w-12 items-baseline justify-center gap-1 rounded-md bg-muted/60 py-0.5 leading-none text-muted-foreground">
-				<span className="text-[10px] tracking-wide uppercase">{weekday}</span>
-				<span className="text-[13px] font-semibold tabular-nums">{day}</span>
+				<span className="text-xs tracking-wide uppercase">{weekday}</span>
+				<span className="text-caption font-semibold tabular-nums">{day}</span>
 			</span>
 		);
 	}
 	return (
 		<span className="inline-flex w-12 shrink-0 flex-col items-center self-start rounded-lg border bg-card py-1 leading-none shadow-xs">
-			<span className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
+			<span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
 				{weekday}
 			</span>
-			<span className="my-0.5 text-[18px] font-semibold tabular-nums">{day}</span>
-			<span className="text-[10.5px] text-muted-foreground">{formatDay(date, "monthShort")}</span>
+			<span className="my-0.5 text-lg font-semibold tabular-nums">{day}</span>
+			<span className="text-xs text-muted-foreground">{formatDay(date, "monthShort")}</span>
 		</span>
 	);
 }
 
 export function Person({ name, small = false }: Readonly<{ name: string; small?: boolean }>) {
 	return (
-		<span className={cn("inline-flex items-center gap-2", small && "text-[13px]")}>
+		<span className={cn("inline-flex items-center gap-2", small && "text-caption")}>
 			<Avatar aria-hidden className={small ? "size-6" : "size-8"}>
 				<AvatarFallback
 					className={cn(
 						"bg-primary-light font-semibold text-primary",
-						small ? "text-[10px]" : "text-[11.5px]",
+						small ? "text-xs" : "text-xs",
 					)}
 				>
 					{initials(name)}
@@ -95,14 +95,14 @@ export function CompanyName({
 				<Link
 					href={href}
 					className={cn(
-						"text-[15px] font-semibold hover:underline",
+						"text-base font-semibold hover:underline",
 						stretched && "after:absolute after:inset-0",
 					)}
 				>
 					{row.companyName}
 				</Link>
 			) : (
-				<span className="text-[15px] font-semibold">{row.companyName}</span>
+				<span className="text-base font-semibold">{row.companyName}</span>
 			)}
 			{row.eventId && (
 				<Link
@@ -121,11 +121,11 @@ export function CompanyName({
 export function EventTitle({ event }: Readonly<{ event: PlanEventRow }>) {
 	return (
 		<span className="inline-flex items-center gap-2">
-			<Link href={`/events/${event.eventId}`} className="text-[15px] font-semibold hover:underline">
+			<Link href={`/events/${event.eventId}`} className="text-base font-semibold hover:underline">
 				{event.title}
 			</Link>
 			{!event.published && (
-				<span className="rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+				<span className="rounded-full bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
 					Ikke publisert
 				</span>
 			)}
@@ -136,7 +136,7 @@ export function EventTitle({ event }: Readonly<{ event: PlanEventRow }>) {
 export function EventKind({ extraDay }: Readonly<{ extraDay: boolean }>) {
 	return (
 		<span
-			className="inline-flex items-center gap-2 text-[13px] whitespace-nowrap"
+			className="inline-flex items-center gap-2 text-caption whitespace-nowrap"
 			title={extraDay ? "Ikke en tirsdag eller torsdag" : undefined}
 		>
 			<CalendarDays className="size-4 text-muted-foreground" aria-hidden />
@@ -211,7 +211,7 @@ export function planStatusLabel(status: ApplicationStatus): string {
 export function PlanStatus({ status }: Readonly<{ status: ApplicationStatus }>) {
 	const label = PLAN_STATUS_LABELS[status];
 	return (
-		<span className="inline-flex items-center gap-2 text-[13px] whitespace-nowrap" title={label}>
+		<span className="inline-flex items-center gap-2 text-caption whitespace-nowrap" title={label}>
 			<StatusIcon status={status} />
 			{label}
 		</span>

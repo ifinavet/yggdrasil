@@ -5,6 +5,7 @@ import { formatDay } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Skeleton } from "@workspace/ui/components/skeleton";
+import { Heading } from "@workspace/ui/components/title";
 import { useQuery } from "convex/react";
 import type { ArchivedMeeting } from "./history";
 import { DocButton, Fact } from "./meeting-details";
@@ -16,9 +17,9 @@ function Details({ meeting }: Readonly<{ meeting: ArchivedMeeting }>) {
 	return (
 		<>
 			<div className="flex flex-wrap items-center justify-between gap-2">
-				<h2 className="text-2xl font-semibold tracking-tight">
+				<Heading>
 					{capitalize(formatDay(date, "longNoYear"))} {date.slice(0, 4)}
-				</h2>
+				</Heading>
 				<DocButton docUrl={docUrl} />
 			</div>
 			{(name || chair || secretary) && (

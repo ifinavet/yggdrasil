@@ -221,7 +221,7 @@ function FeedbackFormList({
 							>
 								{feedbackForm.name}
 							</span>
-							<span className="text-[13px] text-muted-foreground">{formStatus(feedbackForm)}</span>
+							<span className="text-caption text-muted-foreground">{formStatus(feedbackForm)}</span>
 						</button>
 						<Button
 							variant="ghost"

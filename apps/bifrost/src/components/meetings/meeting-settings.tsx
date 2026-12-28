@@ -27,6 +27,7 @@ import {
 import { Note } from "@workspace/ui/components/note";
 import { SearchSelect } from "@workspace/ui/components/search-select";
 import { Skeleton } from "@workspace/ui/components/skeleton";
+import { Heading } from "@workspace/ui/components/title";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useAction, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -295,7 +296,7 @@ export function MeetingSettings() {
 	const members = useQuery(api.boardMeetings.settings.secretaries, {});
 	return (
 		<div className="grid gap-6">
-			<h2 className="text-2xl font-semibold tracking-tight">Innstillinger for styremøter</h2>
+			<Heading>Innstillinger for styremøter</Heading>
 			{saved === undefined || members === undefined ? (
 				<Skeleton className="h-96 w-full" />
 			) : (

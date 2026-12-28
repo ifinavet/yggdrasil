@@ -4,6 +4,7 @@ import type { Id } from "@workspace/backend/convex/dataModel";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
+import { Heading } from "@workspace/ui/components/title";
 import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
@@ -42,9 +43,9 @@ export function CompanyEntries<Entry extends { _id: string }>({
 	return (
 		<section aria-labelledby={headingId} className="mt-8 grid grid-cols-1 gap-3">
 			<div className="flex flex-wrap items-center justify-between gap-3">
-				<h2 id={headingId} className="text-xl font-semibold">
+				<Heading size="xl" id={headingId}>
 					{title}
-				</h2>
+				</Heading>
 				<Button type="button" variant="outline" onClick={() => setEditing("new")}>
 					<Plus aria-hidden />
 					Legg til

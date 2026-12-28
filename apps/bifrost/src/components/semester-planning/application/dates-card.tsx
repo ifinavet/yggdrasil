@@ -18,7 +18,7 @@ import {
 } from "./model";
 
 const CHIP =
-	"inline-flex h-6 items-center gap-1 rounded-full border px-2.5 font-medium text-[12px] tabular-nums";
+	"inline-flex h-6 items-center gap-1 rounded-full border px-2.5 font-medium text-xs tabular-nums";
 const UNAVAILABLE = "border-transparent bg-muted/60 text-muted-foreground line-through";
 
 export function DatesCard({
@@ -120,7 +120,7 @@ export function DatesCard({
 				</div>
 
 				{application.datePreferences && (
-					<p className="mt-3 flex items-start gap-1.5 text-[12.5px] text-attention">
+					<p className="mt-3 flex items-start gap-1.5 text-caption text-attention">
 						<MessageCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
 						<span className="break-words">{application.datePreferences}</span>
 					</p>

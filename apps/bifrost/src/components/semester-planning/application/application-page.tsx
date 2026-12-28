@@ -6,6 +6,7 @@ import { Button } from "@workspace/ui/components/button";
 import { CompanyLogo } from "@workspace/ui/components/company-logo";
 import { Panel } from "@workspace/ui/components/panel";
 import { Skeleton } from "@workspace/ui/components/skeleton";
+import { Heading } from "@workspace/ui/components/title";
 import { type Preloaded, useMutation, usePreloadedQuery, useQuery } from "convex/react";
 import { CalendarDays, ExternalLink, Plus } from "lucide-react";
 import Link from "next/link";
@@ -75,8 +76,10 @@ export function ApplicationPage({
 			<div className="mb-5 flex flex-wrap items-center gap-3">
 				<CompanyLogo name={companyName} url={details.logoUrl} size="lg" />
 				<div className="min-w-0">
-					<h1 className="text-[22px] font-semibold break-words">{companyName}</h1>
-					<p className="mt-0.5 text-[13px] text-muted-foreground tabular-nums">
+					<Heading as="h1" className="break-words">
+						{companyName}
+					</Heading>
+					<p className="mt-0.5 text-caption text-muted-foreground tabular-nums">
 						{context && `${semesterName(context.semester.term, context.semester.year)} · `}
 						søkte {formatMoment(application._creationTime, "longDay")} via Hugin
 					</p>

@@ -5,6 +5,7 @@ import type { FeedbackReport, ReportTextAnswer } from "@workspace/shared/feedbac
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { FeedbackReportView } from "@workspace/ui/components/feedback/report";
+import { Heading } from "@workspace/ui/components/title";
 import { useAction } from "convex/react";
 import { useEffect, useState } from "react";
 import { readFeedbackToken } from "@/lib/feedback/form";
@@ -101,7 +102,7 @@ function CompanyReport({
 				</>
 			) : (
 				<div className="space-y-4 p-8">
-					<h1 className="text-2xl font-semibold">{stateHeadings[state]}</h1>
+					<Heading as="h1">{stateHeadings[state]}</Heading>
 					{state === "invalid" ? (
 						<p>Kontakt arrangøren dersom du trenger tilgang til rapporten.</p>
 					) : null}

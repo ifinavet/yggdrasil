@@ -7,6 +7,7 @@ import { EVENT_SEMESTER_LABELS, formatDay, getEventSemester } from "@workspace/s
 import { Button } from "@workspace/ui/components/button";
 import { CompanyLogo } from "@workspace/ui/components/company-logo";
 import { EventPlanningForm } from "@workspace/ui/components/event-planning-form";
+import { Heading } from "@workspace/ui/components/title";
 import { useAction, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useEffect, useState } from "react";
@@ -69,7 +70,11 @@ function Planning({ token }: Readonly<{ token: string }>) {
 					<CompanyLogo name={data.companyName} url={data.logoUrl} size="xl" />
 					<p className="min-w-0 text-xl font-semibold break-words">{data.companyName}</p>
 				</div>
-				{!sent && <h1 className="text-3xl font-bold">Planlegg bedriftspresentasjon</h1>}
+				{!sent && (
+					<Heading as="h1" size="3xl">
+						Planlegg bedriftspresentasjon
+					</Heading>
+				)}
 				<div className="flex flex-wrap gap-3">
 					<div className="rounded-lg bg-info-surface px-4 py-3 text-info-surface-foreground">
 						<p className="font-semibold">
@@ -122,9 +127,9 @@ function Planning({ token }: Readonly<{ token: string }>) {
 			)}
 			{data.organizers.length > 0 && (
 				<section className="mt-12 space-y-5" aria-labelledby="organizers-heading">
-					<h2 id="organizers-heading" className="text-lg font-semibold">
+					<Heading size="lg" id="organizers-heading">
 						Kontaktpersoner fra Navet
-					</h2>
+					</Heading>
 					<ul className="grid gap-6 sm:grid-cols-2">
 						{[...data.organizers]
 							.sort(

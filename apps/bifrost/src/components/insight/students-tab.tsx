@@ -48,7 +48,7 @@ function RatingDistribution({ ratings }: Readonly<{ ratings: readonly number[] }
 					<RatingSegment key={RATING_SHADES[index]} count={count} total={total} index={index} />
 				))}
 			</div>
-			<div className="mx-4 mt-1 flex gap-0.5 text-[11.5px] text-muted-foreground">
+			<div className="mx-4 mt-1 flex gap-0.5 text-xs text-muted-foreground">
 				{ratings.map((count, index) => (
 					<span key={RATING_SHADES[index]} className="text-center" style={{ flex: count }}>
 						{count / total > 0.05 ? index + 1 : ""}
@@ -67,7 +67,7 @@ function RatingSegment({
 	const tip = useTip();
 	return (
 		<i
-			className="flex items-center justify-center text-[11.5px] not-italic outline-none hover:brightness-110 focus:brightness-110"
+			className="flex items-center justify-center text-xs not-italic outline-none hover:brightness-110 focus:brightness-110"
 			style={{
 				flex: count,
 				background: RATING_SHADES[index],

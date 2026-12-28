@@ -2,7 +2,7 @@ import { cn } from "@workspace/ui/lib/utils";
 import type * as React from "react";
 
 const largeControl =
-	"h-auto min-h-[50px] rounded-xl bg-card px-[14px] max-sm:min-h-[50px] md:text-[15px] dark:bg-card";
+	"h-auto min-h-[50px] rounded-xl bg-card px-[14px] max-sm:min-h-[50px] md:text-base dark:bg-card";
 
 function Input({
 	className,

@@ -117,7 +117,7 @@ export function FeedbackFormEditor({
 					aria-label="Skjemanavn"
 					value={values.name}
 					onChange={(event) => form.setFieldValue("name", event.target.value)}
-					className="min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-lg font-semibold tracking-[-0.01em] outline-none hover:border-border focus:border-primary focus:ring-[3px] focus:ring-primary/15 @max-4xl:-mx-1.5 @max-4xl:basis-full"
+					className="min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-lg font-semibold outline-none hover:border-border focus:border-primary focus:ring-[3px] focus:ring-primary/15 @max-4xl:-mx-1.5 @max-4xl:basis-full"
 				/>,
 			)}
 			{readOnlyContent ?? (

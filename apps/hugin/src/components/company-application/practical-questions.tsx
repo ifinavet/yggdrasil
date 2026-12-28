@@ -75,7 +75,7 @@ export function PracticalQuestions({ form }: Readonly<{ form: ApplicationFormApi
 									/>
 									{food.state.value && (
 										<div className="mt-3.5">
-											<p id={PURCHASER_PROMPT_ID} className="m-0 mb-2 text-[14px] font-semibold">
+											<p id={PURCHASER_PROMPT_ID} className="m-0 mb-2 text-sm font-semibold">
 												{COPY.food.purchaser}
 											</p>
 											<ChoiceGroup

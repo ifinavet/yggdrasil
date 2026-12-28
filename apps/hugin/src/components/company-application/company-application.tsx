@@ -120,7 +120,7 @@ function SemesterPicker({
 			size="sm"
 			aria-label={COPY.semester.label}
 			align="start"
-			className="h-auto w-fit gap-1 border-0 bg-transparent px-0 py-0 text-[13.5px] font-semibold text-muted-foreground shadow-none hover:text-foreground dark:bg-transparent dark:hover:bg-transparent"
+			className="h-auto w-fit gap-1 border-0 bg-transparent px-0 py-0 text-caption font-semibold text-muted-foreground shadow-none hover:text-foreground dark:bg-transparent dark:hover:bg-transparent"
 		/>
 	);
 }

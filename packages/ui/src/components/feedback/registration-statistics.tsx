@@ -1,4 +1,5 @@
 "use client";
+import { Heading } from "@workspace/ui/components/title";
 import { type RegistrantStatistics, registrantTotals } from "@workspace/shared/feedback/report";
 import DegreeChart from "./degree-chart";
 import ProgramsChart from "./programs-chart";
@@ -9,7 +10,7 @@ export function RegistrationStatistics({ data }: Readonly<{ data: RegistrantStat
 
 	return (
 		<section className="space-y-4" aria-label="Grader og studieretninger">
-			<h3 className="font-semibold text-xl">Grader og studieretninger</h3>
+			<Heading as="h3" size="xl">Grader og studieretninger</Heading>
 			{degreeTotals.length === 0 ? (
 				<p>Ingen registrerte deltakere.</p>
 			) : (

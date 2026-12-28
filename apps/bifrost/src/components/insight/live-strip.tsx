@@ -215,7 +215,7 @@ export function EventList({ data, actions, onShowLog }: Omit<UpcomingEventsProps
 					{alertsByEvent.get(event._id)?.map((alert) => (
 						<div
 							key={alert._id}
-							className="flex flex-wrap justify-between gap-x-3 text-[13px] text-warning-surface-foreground"
+							className="flex flex-wrap items-center justify-between gap-x-3 text-caption text-warning-surface-foreground"
 						>
 							{alertLabel(alert)}
 							{actions && (

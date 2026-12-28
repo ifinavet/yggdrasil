@@ -7,6 +7,7 @@ import { semesterName } from "@workspace/shared/semester/labels";
 import { formatDay, isSameSemester, osloToday, termOfDay } from "@workspace/shared/time";
 import { Box } from "@workspace/ui/components/box";
 import { Note } from "@workspace/ui/components/note";
+import { Heading } from "@workspace/ui/components/title";
 import { cn } from "@workspace/ui/lib/utils";
 import { useAction, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -155,11 +156,11 @@ export function ApplicationForm({
 		<>
 			<div className="pt-1.5">
 				{renderSemesterPicker?.(saveDraftNow) ?? (
-					<p className="m-0 text-[13.5px] font-semibold text-muted-foreground">{semesterLabel}</p>
+					<p className="m-0 text-caption font-semibold text-muted-foreground">{semesterLabel}</p>
 				)}
-				<h1 className="m-0 mt-0.5 text-[21px] leading-[1.22] font-bold tracking-[-0.015em] text-primary">
+				<Heading as="h1" size="xl" className="mt-0.5 text-primary">
 					{COPY.title}
-				</h1>
+				</Heading>
 				<Deadline date={semester.applicationDeadline} late={late} />
 				{isRunningSemester && (
 					<Note tone="warn" className="mt-3.5">
@@ -168,7 +169,7 @@ export function ApplicationForm({
 						)}
 					</Note>
 				)}
-				<p className="m-0 mt-3.5 text-[14.5px] leading-normal">{COPY.lede}</p>
+				<p className="m-0 mt-3.5 text-sm leading-normal">{COPY.lede}</p>
 			</div>
 
 			<form
@@ -247,11 +248,11 @@ function Deadline({ date, late }: Readonly<{ date: string; late: boolean }>) {
 		>
 			<CalendarClock aria-hidden className="mt-0.5 size-[18px] flex-none text-primary" />
 			<div className="min-w-0">
-				<p className="m-0 text-[15px] leading-[1.35] tabular-nums">
+				<p className="m-0 text-base tabular-nums">
 					{late ? COPY.deadlinePassed : COPY.deadline}{" "}
 					<b className="font-bold text-primary">{formatDay(date, "dayMonthYear")}</b>
 				</p>
-				{late && <p className="m-0 mt-1 text-[13.5px] leading-[1.45]">{COPY.lateNotice}</p>}
+				{late && <p className="m-0 mt-1 text-caption">{COPY.lateNotice}</p>}
 			</div>
 		</Box>
 	);

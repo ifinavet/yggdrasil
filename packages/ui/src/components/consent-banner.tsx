@@ -35,11 +35,11 @@ export function ConsentBanner({
 			<Card className="wrap-break-word max-h-[60svh] w-full max-w-xl gap-0 overflow-y-auto text-pretty border-primary p-4 shadow-lg md:p-6">
 				<h2
 					id="consent-banner-title"
-					className="m-0 font-semibold text-[15px] leading-snug md:text-base"
+					className="m-0 font-semibold text-base leading-snug md:text-base"
 				>
 					Hjelp oss med å gjøre ifinavet.no best mulig
 				</h2>
-				<p className="m-0 mt-1 text-[13px] text-muted-foreground leading-normal md:mt-1.5 md:text-sm">
+				<p className="m-0 mt-1 text-caption text-muted-foreground leading-normal md:mt-1.5 md:text-sm">
 					Vi bruker informasjonskapsler (cookies) til å forbedre og forstå hvordan nettsiden vår
 					brukes.
 					<span className="hidden md:inline">

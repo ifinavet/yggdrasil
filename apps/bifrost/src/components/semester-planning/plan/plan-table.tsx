@@ -79,7 +79,7 @@ export function PlanTable({
 											<CompanyLogo name={event.companyName} url={event.logoUrl ?? null} />
 											<div className="min-w-0">
 												<EventTitle event={event} />
-												<div className="mt-0.5 text-[12.5px] text-muted-foreground">
+												<div className="mt-0.5 text-caption text-muted-foreground">
 													{event.companyName}
 												</div>
 											</div>
@@ -157,7 +157,7 @@ export function PlanTable({
 										<CompanyLogo name={row.companyName} url={row.logoUrl ?? null} />
 										<div className="min-w-0">
 											<CompanyName row={row} linkApplication={showContactDetails} />
-											<div className="mt-0.5 text-[12.5px] text-muted-foreground">
+											<div className="mt-0.5 text-caption text-muted-foreground">
 												<ProductName row={row} />
 												{details && ` · ${formatOrgNumber(details.orgNumber)}`}
 											</div>
@@ -172,7 +172,7 @@ export function PlanTable({
 										{details && (
 											<>
 												{details.contact.name}
-												<div className="text-[12.5px] text-muted-foreground">
+												<div className="text-caption text-muted-foreground">
 													{details.contact.email}
 												</div>
 											</>

@@ -4,6 +4,7 @@ import type { Id } from "@workspace/backend/convex/dataModel";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
+import { Heading } from "@workspace/ui/components/title";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { cn } from "@workspace/ui/lib/utils";
@@ -54,9 +55,7 @@ export function EntrySection<T extends Entry>({
 		<section className="grid gap-4" aria-labelledby={headingId}>
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<div>
-					<h2 id={headingId} className="text-2xl font-semibold tracking-tight">
-						{title}
-					</h2>
+					<Heading id={headingId}>{title}</Heading>
 					<p className="mt-1 text-sm text-muted-foreground">{description}</p>
 				</div>
 				<Button onClick={() => onAddingChange(true)}>

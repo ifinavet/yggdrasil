@@ -1,5 +1,6 @@
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Box } from "@workspace/ui/components/box";
+import { Heading } from "@workspace/ui/components/title";
 import { CalendarDays, Users } from "lucide-react";
 import Image from "next/image";
 
@@ -28,7 +29,7 @@ export default function EventCard({ event }: Readonly<{ event: EventCardType }>)
 			</div>
 			<div className="flex flex-1 flex-col justify-between gap-4 bg-primary p-6 text-primary-foreground">
 				<div className="flex flex-col gap-4">
-					<h2 className="text-xl font-bold tracking-tight">{event.title}</h2>
+					<Heading size="xl">{event.title}</Heading>
 					<p className="line-clamp-2 whitespace-normal">{event.teaser}</p>
 				</div>
 				{!!(event.eventDate && event.participationLimit) && (

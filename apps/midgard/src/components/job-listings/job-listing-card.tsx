@@ -1,6 +1,7 @@
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { LISTING_COLORS } from "@workspace/shared/constants";
 import { Button } from "@workspace/ui/components/button";
+import { Heading } from "@workspace/ui/components/title";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -34,9 +35,9 @@ export default function JobListingCard({
 			</div>
 			<div className="flex flex-1 flex-col justify-between gap-6 px-8 pb-6">
 				<div className="pt-4">
-					<h4 className="line-clamp-2 scroll-m-20 text-xl font-semibold tracking-tight text-primary">
+					<Heading as="h4" size="xl" className="line-clamp-2 text-primary">
 						{title}
-					</h4>
+					</Heading>
 					<p className="mt-2 line-clamp-3">{teaser}</p>
 				</div>
 				<Button asChild variant="contrast" className="mt-4">

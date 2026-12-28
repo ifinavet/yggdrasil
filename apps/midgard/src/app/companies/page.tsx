@@ -3,7 +3,7 @@ import { BOARD_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
 import { WEBSITE_POSITIONS } from "@workspace/shared/organization/position";
 import { Button } from "@workspace/ui/components/button";
 import ResponsiveCenterContainer from "@workspace/ui/components/responsive-center-container";
-import { Title } from "@workspace/ui/components/title";
+import { Heading, Title } from "@workspace/ui/components/title";
 import { fetchQuery } from "convex/nextjs";
 import type { Metadata } from "next";
 import { cacheLife } from "next/cache";
@@ -56,9 +56,9 @@ async function CompaniesContent({ applyCard }: Readonly<{ applyCard: ReactNode }
 				<div className="grid grid-cols-1 gap-6 md:grid-cols-5">
 					<div className="grid gap-6 md:col-span-3">
 						<ContainerCard className="bg-primary">
-							<h2 className="scroll-m-10 pb-2 text-3xl font-semibold tracking-tight hyphens-auto text-primary-foreground first:mt-0">
+							<Heading size="3xl" className="pb-2 hyphens-auto text-primary-foreground">
 								Navets formål
-							</h2>
+							</Heading>
 							<p className="leading-7 text-primary-foreground">
 								Navets formål er å gjøre det enklere for bedrifter å komme i kontakt med studentene
 								ved Institutt for informatikk, UiO. Vi fungerer derfor som instituttets
@@ -66,9 +66,9 @@ async function CompaniesContent({ applyCard }: Readonly<{ applyCard: ReactNode }
 								bedriftspresentasjoner og tilby en plattform for stillingsannonser.
 							</p>
 
-							<h2 className="scroll-m-20 pb-2 text-3xl font-semibold tracking-tight text-primary-foreground first:mt-0">
+							<Heading size="3xl" className="pb-2 text-primary-foreground">
 								Om instituttet
-							</h2>
+							</Heading>
 							<p className="leading-7 text-primary-foreground">
 								Institutt for Informatikk er det største instituttet ved Universitetet i Oslo målt i
 								antall studenter og inneholder mange ulike studieprogrammer og studentforeninger.
@@ -78,9 +78,9 @@ async function CompaniesContent({ applyCard }: Readonly<{ applyCard: ReactNode }
 							</p>
 						</ContainerCard>
 						<ContainerCard>
-							<h2 className="scroll-m-10 pb-2 text-3xl font-semibold tracking-tight hyphens-auto first:mt-0">
+							<Heading size="3xl" className="pb-2 hyphens-auto">
 								Bedriftspresentasjon, kurs og foredrag
-							</h2>
+							</Heading>
 							<p className="leading-7">
 								Mot slutten av hvert semester åpner Navet for søknader om bedriftspresentasjon og
 								andre arrangementer neste semester. Når søknadene er åpne, søker dere i skjemaet
@@ -105,9 +105,9 @@ async function CompaniesContent({ applyCard }: Readonly<{ applyCard: ReactNode }
 							initials="BK"
 						/>
 						<ContainerCard className="h-fit bg-primary-light dark:bg-muted">
-							<h2 className="scroll-m-10 pb-2 text-3xl font-semibold tracking-tight first:mt-0">
+							<Heading size="3xl" className="pb-2">
 								Stillingsannonser
-							</h2>
+							</Heading>
 							<p className="leading-7">
 								Navet tilbyr publisering av stillingsannonser på våre hjemmesider. Dette gjelder
 								både internships, deltids- og fulltidsstillinger. Ved forespørsel om annonser for
@@ -141,9 +141,9 @@ async function CompaniesContent({ applyCard }: Readonly<{ applyCard: ReactNode }
 						</ContainerCard>
 					</div>
 					<ContainerCard className="col-span-full">
-						<h2 className="scroll-m-10 pb-2 text-3xl font-semibold tracking-tight first:mt-0">
+						<Heading size="3xl" className="pb-2">
 							Felles informasjon om arrangementer
-						</h2>
+						</Heading>
 						<InformationGrid />
 					</ContainerCard>
 					<div className="col-span-full">

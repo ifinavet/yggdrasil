@@ -21,7 +21,7 @@ function Banner({
 				tone={status === "new_date_requested" ? "warn" : "info"}
 				icon={<StatusIcon status={status} />}
 				action={action}
-				className="text-[13.5px]"
+				className="text-caption"
 			>
 				{children}
 			</Note>

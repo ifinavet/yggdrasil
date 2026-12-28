@@ -8,6 +8,7 @@ import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Note } from "@workspace/ui/components/note";
 import { Panel, PanelBody } from "@workspace/ui/components/panel";
+import { Heading } from "@workspace/ui/components/title";
 import { copyText } from "@workspace/ui/lib/copy-text";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -198,7 +199,7 @@ export function InvoiceDetail({ id }: Readonly<{ id: Id<"invoices"> }>) {
 			<div className="flex flex-wrap items-start justify-between gap-4">
 				<div>
 					<div className="flex flex-wrap items-center gap-3">
-						<h1 className="text-2xl font-semibold tracking-tight">
+						<Heading as="h1">
 							{companyId ? (
 								<Link className="text-primary hover:underline" href={`/companies/${companyId}`}>
 									{invoice.companyName}
@@ -206,7 +207,7 @@ export function InvoiceDetail({ id }: Readonly<{ id: Id<"invoices"> }>) {
 							) : (
 								invoice.companyName
 							)}
-						</h1>
+						</Heading>
 						{invoice.status === "cancelled" && <Badge variant="outline">Avbrutt</Badge>}
 					</div>
 					<p className="mt-1 text-sm text-muted-foreground">

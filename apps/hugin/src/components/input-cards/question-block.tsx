@@ -64,17 +64,17 @@ export function QuestionBlock({
 				id={promptId}
 				htmlFor={labelFor}
 				className={cn(
-					"mb-3 block text-[15px] leading-[1.35] font-semibold",
+					"mb-3 block text-base font-semibold",
 					invalid ? ERROR_TEXT : "text-foreground",
 				)}
 			>
 				{number}. {label}
 				{optional && (
-					<span className="ml-1.5 text-[13px] font-normal text-muted-foreground">{optional}</span>
+					<span className="ml-1.5 text-caption font-normal text-muted-foreground">{optional}</span>
 				)}
 			</Prompt>
 			{hint && (
-				<p id={hintId} className="m-0 -mt-1.5 mb-3 text-[13px] leading-[1.4] text-muted-foreground">
+				<p id={hintId} className="m-0 -mt-1.5 mb-3 text-caption text-muted-foreground">
 					{hint}
 				</p>
 			)}

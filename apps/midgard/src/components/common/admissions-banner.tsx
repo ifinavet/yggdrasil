@@ -3,6 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import { huginUrl } from "@workspace/shared/constants/hugin-url";
 import { ActionButton } from "@workspace/ui/components/action-button";
+import { Heading } from "@workspace/ui/components/title";
 import { useQuery } from "convex/react";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
@@ -52,9 +53,9 @@ function AdmissionsNote({ submitted = false }: Readonly<{ submitted?: boolean }>
 				className="flex flex-col items-start gap-4 rounded-2xl bg-(--navet-blue) px-6 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8 sm:py-6"
 			>
 				<div className="grid gap-1 text-white">
-					<h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
+					<Heading size="xl" className="sm:text-2xl">
 						{submitted ? "Du har søkt om å bli med i Navet" : "Bli med i Navet!"}
-					</h2>
+					</Heading>
 					<p className="max-w-prose text-sm leading-relaxed text-pretty sm:text-base">
 						{submitted
 							? "Se status, finn intervjutiden din eller gjør endringer i søknaden."

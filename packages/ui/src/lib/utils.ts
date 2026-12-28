@@ -1,6 +1,8 @@
 import { type ClassValue, clsx } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
+
+const merge = extendTailwindMerge({ extend: { theme: { text: ["caption"] } } });
 
 export function cn(...inputs: ClassValue[]) {
-	return twMerge(clsx(inputs));
+	return merge(clsx(inputs));
 }

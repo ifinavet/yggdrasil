@@ -14,7 +14,7 @@ import { COMPANY_OFFER_COPY } from "@/lib/company-offer-copy";
 import { offerSemesterName } from "@/lib/company-offer-format";
 import { acceptOfferSchema } from "@/lib/schema/company-offer-schema";
 import type { KnownOffer } from "./company-offer";
-import { OFFER_TITLE_CLASS, OfferDayCard, OfferFacts } from "./offer-parts";
+import { OfferDayCard, OfferFacts, OfferTitle } from "./offer-parts";
 
 const COPY = COMPANY_OFFER_COPY.offer;
 
@@ -55,11 +55,11 @@ export function AcceptOfferForm({
 				void form.handleSubmit();
 			}}
 		>
-			<h1 className={`${OFFER_TITLE_CLASS} mt-[22px]`}>{COPY.title(offer.companyName)}</h1>
-			<p className="m-0 mt-[5px] text-[13.5px] text-muted-foreground">{offerSemesterName(offer)}</p>
+			<OfferTitle className="mt-[22px]">{COPY.title(offer.companyName)}</OfferTitle>
+			<p className="m-0 mt-[5px] text-caption text-muted-foreground">{offerSemesterName(offer)}</p>
 
 			<OfferDayCard date={offer.date} note={COPY.held} />
-			<p className="m-0 mt-2.5 text-[13.5px] text-muted-foreground">{COPY.confirmSoon}</p>
+			<p className="m-0 mt-2.5 text-caption text-muted-foreground">{COPY.confirmSoon}</p>
 			<OfferFacts offer={offer} />
 
 			<form.Field name="acceptTerms">
