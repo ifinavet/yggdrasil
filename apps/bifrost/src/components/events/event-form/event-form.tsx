@@ -10,12 +10,9 @@ import {
 	TextField,
 } from "@workspace/ui/components/form-fields";
 import { Input } from "@workspace/ui/components/input";
-import { EyeOff, Save, Send } from "lucide-react";
 import CompanySelectField from "@/components/common/forms/company-select-field";
 import DateTimePicker from "@/components/common/forms/date-time-picker";
-import FormSubmitActions, {
-	formSubmitOptions,
-} from "@/components/common/forms/form-submit-actions";
+import { formSubmitOptions, PublishActions } from "@/components/common/forms/form-submit-actions";
 import DescriptionEditor from "@/components/common/forms/markdown-editor/editor";
 import { FoodItemSelect } from "@/components/events/food/food-item-select";
 import { type EventFormValues, eventFormSchema } from "@/constants/schemas/event-form-schema";
@@ -191,13 +188,11 @@ export default function EventForm({
 				</form.Field>
 			</FieldSet>
 
-			<FormSubmitActions
+			<PublishActions
 				className="mb-4"
 				isSubmitting={form.state.isSubmitting}
 				onSubmitAction={(submitAction) => void form.handleSubmit({ submitAction })}
-				primary={{ label: "Lagre og publiser", icon: <Send /> }}
-				secondary={{ label: "Lagre", icon: <Save /> }}
-				tertiary={onTertiarySubmitAction && { label: "Lagre og avpubliser", icon: <EyeOff /> }}
+				canUnpublish={Boolean(onTertiarySubmitAction)}
 			/>
 		</form>
 	);

@@ -36,14 +36,14 @@ export default function NewResourceForm() {
 			published,
 		})
 			.then(() => {
-				toast.success("Resource created!", {
-					description: `Resource created, ${formatOsloToday()}`,
+				toast.success("Ressurs opprettet!", {
+					description: `Ressurs opprettet, ${formatOsloToday()}`,
 				});
 				router.push("/resources");
 			})
 			.catch((error) => {
 				console.error("Error creating resource:", error);
-				toast.error("Something went wrong!", {
+				toast.error("Noe gikk galt!", {
 					description: error.message,
 				});
 			});

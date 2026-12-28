@@ -1,8 +1,15 @@
 import { Button } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
+import { EyeOff, Save, Send } from "lucide-react";
 import type { ReactNode, SubmitEvent } from "react";
 
 export type SubmitAction = "primary" | "secondary" | "tertiary";
+
+export type SubmitCallbacks<T> = Readonly<{
+	onPrimarySubmitAction: (values: T) => void | Promise<void>;
+	onSecondarySubmitAction: (values: T) => void | Promise<void>;
+	onTertiarySubmitAction?: (values: T) => void | Promise<void>;
+}>;
 
 export function formSubmitOptions<T>(
 	actions: Partial<Record<SubmitAction, (value: T) => void | Promise<void>>>,
@@ -64,5 +71,24 @@ export default function FormSubmitActions({
 				</Button>
 			)}
 		</div>
+	);
+}
+
+export function PublishActions({
+	canUnpublish,
+	...actions
+}: Readonly<{
+	isSubmitting: boolean;
+	onSubmitAction: (action: SubmitAction) => void;
+	canUnpublish: boolean;
+	className?: string;
+}>) {
+	return (
+		<FormSubmitActions
+			{...actions}
+			primary={{ label: "Lagre og publiser", icon: <Send /> }}
+			secondary={{ label: "Lagre", icon: <Save /> }}
+			tertiary={canUnpublish ? { label: "Lagre og avpubliser", icon: <EyeOff /> } : undefined}
+		/>
 	);
 }

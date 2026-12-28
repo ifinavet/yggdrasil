@@ -42,8 +42,8 @@ export default function EditResourceForm({ id }: Readonly<{ id: Id<"resources"> 
 			published,
 		})
 			.then(() => {
-				toast.success("Ressurs opprettet!", {
-					description: `Ressurs opprettet, ${formatOsloToday()}`,
+				toast.success("Ressurs oppdatert!", {
+					description: `Ressurs oppdatert, ${formatOsloToday()}`,
 				});
 
 				posthog.capture("bifrost-resource_updated", {

@@ -2,8 +2,9 @@ import { WEB_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { StatusCard } from "@workspace/ui/components/status-card";
-import { ArrowLeft, FileQuestion, Home, Mail, Search } from "lucide-react";
+import { FileQuestion, Home, Mail, Search } from "lucide-react";
 import Link from "next/link";
+import { BackButton } from "@/components/common/back-button";
 
 export default function NotFound() {
 	return (
@@ -41,10 +42,7 @@ export default function NotFound() {
 						Tilbake til forsiden
 					</Link>
 				</Button>
-				<Button variant="outline" className="flex items-center gap-2">
-					<ArrowLeft className="h-4 w-4" />
-					Gå tilbake
-				</Button>
+				<BackButton />
 			</div>
 
 			<div className="border-t pt-4">

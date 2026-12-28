@@ -15,6 +15,7 @@ import { usePostHog } from "posthog-js/react";
 import { toast } from "sonner";
 import JobListingFormSkeleton from "@/components/job-listings/job-listing-form-skeleton";
 import JobListingForm from "@/components/job-listings/job-listings-form/job-listing-form";
+import { toJobListingMutationArgs } from "@/components/job-listings/job-listings-form/to-job-listing-mutation-args";
 import type { JobListingFormValues } from "@/constants/schemas/job-listing-form-schema";
 
 export default function EditJobListingForm({
@@ -32,26 +33,10 @@ export default function EditJobListingForm({
 
 	const updateJobListing = useMutation(api.jobListings.mutations.update);
 	const handleUpdate = (values: JobListingFormValues, published: boolean) =>
-		updateJobListing({
-			id: listingId,
-			title: values.title,
-			teaser: values.teaser,
-			description: values.description,
-			deadline: values.deadline.getTime(),
-			type: values.type,
-			company: values.company.id as Id<"companies">,
-			contacts: values.contacts.map((contact) => ({
-				contactId: contact.id,
-				name: contact.name,
-				email: contact.email ?? undefined,
-				phone: contact.phone ?? undefined,
-			})),
-			applicationUrl: values.applicationUrl,
-			published,
-		})
+		updateJobListing({ id: listingId, ...toJobListingMutationArgs(values, published) })
 			.then(() => {
-				toast.success("Stillingsannonse opprettet!", {
-					description: `Annonse opprettet ${formatOsloDate(Date.now(), DATE_PATTERNS.fullDateTime)}`,
+				toast.success("Stillingsannonse oppdatert!", {
+					description: `Annonse oppdatert ${formatOsloDate(Date.now(), DATE_PATTERNS.fullDateTime)}`,
 				});
 				router.push("/job-listings");
 			})

@@ -1,10 +1,4 @@
-import {
-	Breadcrumb,
-	BreadcrumbItem,
-	BreadcrumbList,
-	BreadcrumbSeparator,
-} from "@workspace/ui/components/breadcrumb";
-import Link from "next/link";
+import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
 import { parseCompanyDraft } from "@/components/companies/company-draft";
 import CreateCompanyForm from "./create-company-form";
 
@@ -15,19 +9,9 @@ export default async function CreateCompany({
 
 	return (
 		<>
-			<Breadcrumb>
-				<BreadcrumbList>
-					<BreadcrumbItem>
-						<Link href="/">Hjem</Link>
-					</BreadcrumbItem>
-					<BreadcrumbSeparator />
-					<BreadcrumbItem>
-						<Link href="/companies">Bedrifter</Link>
-					</BreadcrumbItem>
-					<BreadcrumbSeparator />
-					<BreadcrumbItem>Legg til en ny bedrift</BreadcrumbItem>
-				</BreadcrumbList>
-			</Breadcrumb>
+			<PageBreadcrumb
+				trail={[{ label: "Bedrifter", href: "/companies" }, { label: "Legg til en ny bedrift" }]}
+			/>
 			<CreateCompanyForm draft={draft} />
 		</>
 	);

@@ -1,22 +1,15 @@
 "use client";
 
 import { useForm } from "@tanstack/react-form";
-import { EditorContent } from "@tiptap/react";
 import { FieldGroup, FieldSeparator, FieldSet } from "@workspace/ui/components/field";
+import { SelectField, TextareaField, TextField } from "@workspace/ui/components/form-fields";
 import {
-	LabeledField,
-	SelectField,
-	TextareaField,
-	TextField,
-} from "@workspace/ui/components/form-fields";
-import { EyeOff, Save, Send } from "lucide-react";
-import { useCallback } from "react";
-import FormSubmitActions, {
 	formSubmitOptions,
 	handleFormSubmit,
+	PublishActions,
+	type SubmitCallbacks,
 } from "@/components/common/forms/form-submit-actions";
-import { EditorMenu } from "@/components/common/forms/markdown-editor/markdown-editor";
-import { useContentEditor } from "@/components/common/forms/markdown-editor/use-content-editor";
+import { ContentField } from "@/components/common/forms/markdown-editor/content-field";
 import { cardIcons } from "@/constants/resource-constants";
 import { type ResourceFormValues, resourceSchema } from "@/constants/schemas/resource-form-schema";
 
@@ -25,12 +18,7 @@ export default function ResourceForm({
 	onPrimarySubmitAction,
 	onSecondarySubmitAction,
 	onTertiarySubmitAction,
-}: Readonly<{
-	defaultValues: ResourceFormValues;
-	onPrimarySubmitAction: (values: ResourceFormValues) => void | Promise<void>;
-	onSecondarySubmitAction: (values: ResourceFormValues) => void | Promise<void>;
-	onTertiarySubmitAction?: (values: ResourceFormValues) => void | Promise<void>;
-}>) {
+}: Readonly<{ defaultValues: ResourceFormValues }> & SubmitCallbacks<ResourceFormValues>) {
 	const form = useForm({
 		defaultValues,
 		validators: {
@@ -41,14 +29,6 @@ export default function ResourceForm({
 			secondary: onSecondarySubmitAction,
 			tertiary: onTertiarySubmitAction,
 		}),
-	});
-
-	const setContent = useCallback((html: string) => form.setFieldValue("content", html), [form]);
-
-	const editor = useContentEditor({
-		placeholder: "Skriv en helt fantaskisk ressurs som alle i Navet kan ha glede av å lese!",
-		initialContent: form.state.values.content,
-		onContentChange: setContent,
 	});
 
 	return (
@@ -118,25 +98,21 @@ export default function ResourceForm({
 					<FieldSeparator />
 					<form.Field name="content">
 						{(field) => (
-							<LabeledField field={field} label="Innhold" description="Innholdet til ressursen">
-								{() => (
-									<div className="min-h-[50vh] overflow-clip rounded-md border">
-										<EditorMenu editor={editor} />
-										<EditorContent editor={editor} />
-									</div>
-								)}
-							</LabeledField>
+							<ContentField
+								field={field}
+								description="Innholdet til ressursen"
+								placeholder="Skriv en helt fantaskisk ressurs som alle i Navet kan ha glede av å lese!"
+								className="min-h-[50vh]"
+							/>
 						)}
 					</form.Field>
 				</FieldGroup>
 
-				<FormSubmitActions
+				<PublishActions
 					className="gap-2"
 					isSubmitting={form.state.isSubmitting}
 					onSubmitAction={(submitAction) => void form.handleSubmit({ submitAction })}
-					primary={{ label: "Lagre og publiser", icon: <Send /> }}
-					secondary={{ label: "Lagre", icon: <Save /> }}
-					tertiary={onTertiarySubmitAction && { label: "Lagre og avpubliser", icon: <EyeOff /> }}
+					canUnpublish={Boolean(onTertiarySubmitAction)}
 				/>
 			</FieldSet>
 		</form>

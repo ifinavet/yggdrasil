@@ -14,6 +14,7 @@ import DateTimePicker from "@/components/common/forms/date-time-picker";
 import FormSubmitActions, {
 	formSubmitOptions,
 	handleFormSubmit,
+	type SubmitCallbacks,
 } from "@/components/common/forms/form-submit-actions";
 import DescriptionEditor from "@/components/common/forms/markdown-editor/editor";
 import {
@@ -29,13 +30,8 @@ export default function JobListingForm({
 	onTertiarySubmitAction,
 	defaultValues,
 	latestDeadline,
-}: Readonly<{
-	onPrimarySubmitAction: (values: JobListingFormValues) => void | Promise<void>;
-	onSecondarySubmitAction: (values: JobListingFormValues) => void | Promise<void>;
-	onTertiarySubmitAction?: (values: JobListingFormValues) => void | Promise<void>;
-	defaultValues: JobListingFormValues;
-	latestDeadline: Date;
-}>) {
+}: Readonly<{ defaultValues: JobListingFormValues; latestDeadline: Date }> &
+	SubmitCallbacks<JobListingFormValues>) {
 	const settings = useQuery(api.jobListingOrders.settings.current);
 	const jobTypes = [...new Set([...(settings?.jobTypes ?? JOB_TYPES), defaultValues.type])].filter(
 		Boolean,

@@ -6,12 +6,11 @@ import { MAX_REQUESTED_DATES } from "@workspace/shared/semester/limits";
 import { Note } from "@workspace/ui/components/note";
 import { cn } from "@workspace/ui/lib/utils";
 import { useMutation } from "convex/react";
-import { useState } from "react";
+import { CompanyForm, ServerError, useCompanySubmit } from "@/components/company-form";
 import { DateCalendar } from "@/components/date-calendar";
 import { ERROR_TEXT, ErrorLine } from "@/components/form-controls";
 import { fieldErrorText } from "@/components/input-cards/question-block";
 import { SubmitDock } from "@/components/submit-dock";
-import { companyErrorMessage } from "@/lib/company-error-message";
 import { COMPANY_OFFER_COPY } from "@/lib/company-offer-copy";
 import { requestNewDateSchema } from "@/lib/schema/company-offer-schema";
 import { CommentField, ContactLink, StepHeader } from "./offer-parts";
@@ -26,36 +25,24 @@ export function RequestNewDateForm({
 	onBack,
 }: Readonly<{ token: string; openDates: string[]; onBack: () => void }>) {
 	const requestNewDate = useMutation(api.semesterPlanning.offers.mutations.requestNewDate);
-	const [serverError, setServerError] = useState<string>();
+
+	const { serverError, onSubmit } = useCompanySubmit(
+		(value: { dates: string[]; comment: string }) => {
+			const comment = value.comment.trim();
+			return requestNewDate({ token, dates: value.dates, ...(comment ? { comment } : {}) });
+		},
+	);
 
 	const form = useForm({
 		defaultValues: { dates: [] as string[], comment: "" },
 		validators: { onSubmit: requestNewDateSchema },
-		onSubmit: async ({ value }) => {
-			setServerError(undefined);
-			const comment = value.comment.trim();
-			try {
-				await requestNewDate({
-					token,
-					dates: value.dates,
-					...(comment ? { comment } : {}),
-				});
-			} catch (error) {
-				setServerError(companyErrorMessage(error));
-			}
-		},
+		onSubmit,
 	});
 
 	const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
 
 	return (
-		<form
-			noValidate
-			onSubmit={(event) => {
-				event.preventDefault();
-				void form.handleSubmit();
-			}}
-		>
+		<CompanyForm submit={form.handleSubmit}>
 			<div className="pb-6">
 				<StepHeader title={COPY.title} onBack={onBack}>
 					{COPY.lede}
@@ -111,11 +98,7 @@ export function RequestNewDateForm({
 					{(field) => <CommentField field={field} id="offer-comment" label={COPY.commentLabel} />}
 				</form.Field>
 
-				{serverError && (
-					<Note tone="bad" role="alert" className="mt-4">
-						{serverError}
-					</Note>
-				)}
+				<ServerError message={serverError} className="mt-4" />
 			</div>
 
 			<SubmitDock
@@ -125,6 +108,6 @@ export function RequestNewDateForm({
 				isSubmitting={isSubmitting}
 				disabled={openDates.length === 0}
 			/>
-		</form>
+		</CompanyForm>
 	);
 }

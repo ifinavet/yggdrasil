@@ -3,13 +3,11 @@
 import { useForm, useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import { Button } from "@workspace/ui/components/button";
-import { Note } from "@workspace/ui/components/note";
 import { useMutation } from "convex/react";
-import { useState } from "react";
+import { CompanyForm, ServerError, useCompanySubmit } from "@/components/company-form";
 import { BusyLabel } from "@/components/form-buttons";
 import { CheckboxLine, linkClass } from "@/components/form-controls";
 import { fieldErrorText } from "@/components/input-cards/question-block";
-import { companyErrorMessage } from "@/lib/company-error-message";
 import { COMPANY_OFFER_COPY } from "@/lib/company-offer-copy";
 import { offerSemesterName } from "@/lib/company-offer-format";
 import { acceptOfferSchema } from "@/lib/schema/company-offer-schema";
@@ -30,31 +28,21 @@ export function AcceptOfferForm({
 	onDecline: () => void;
 }>) {
 	const accept = useMutation(api.semesterPlanning.offers.mutations.accept);
-	const [serverError, setServerError] = useState<string>();
+
+	const { serverError, onSubmit, clearServerError } = useCompanySubmit(
+		({ acceptTerms }: { acceptTerms: boolean }) => accept({ token, acceptTerms }),
+	);
 
 	const form = useForm({
 		defaultValues: { acceptTerms: false },
 		validators: { onSubmit: acceptOfferSchema },
-		onSubmit: async ({ value }) => {
-			setServerError(undefined);
-			try {
-				await accept({ token, acceptTerms: value.acceptTerms });
-			} catch (error) {
-				setServerError(companyErrorMessage(error));
-			}
-		},
+		onSubmit,
 	});
 
 	const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
 
 	return (
-		<form
-			noValidate
-			onSubmit={(event) => {
-				event.preventDefault();
-				void form.handleSubmit();
-			}}
-		>
+		<CompanyForm submit={form.handleSubmit}>
 			<OfferTitle className="mt-[22px]">{COPY.title(offer.companyName)}</OfferTitle>
 			<p className="m-0 mt-[5px] text-caption text-muted-foreground">{offerSemesterName(offer)}</p>
 
@@ -70,7 +58,7 @@ export function AcceptOfferForm({
 							checked={field.state.value}
 							onChange={(checked) => {
 								field.handleChange(checked);
-								if (checked) setServerError(undefined);
+								if (checked) clearServerError();
 							}}
 							error={fieldErrorText(field)}
 							errorId="accept-terms-error"
@@ -93,11 +81,7 @@ export function AcceptOfferForm({
 				)}
 			</form.Field>
 
-			{serverError && (
-				<Note tone="bad" role="alert" className="mt-4">
-					{serverError}
-				</Note>
-			)}
+			<ServerError message={serverError} className="mt-4" />
 
 			<div className="mt-5 grid gap-2.5">
 				<Button type="submit" disabled={isSubmitting} size="xl" className="w-full">
@@ -123,6 +107,6 @@ export function AcceptOfferForm({
 					{COPY.decline}
 				</Button>
 			</div>
-		</form>
+		</CompanyForm>
 	);
 }
