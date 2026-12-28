@@ -114,7 +114,7 @@ export default function HomePage() {
 								<Image
 									src={Navet_Logo}
 									alt="Vi alle elsker Navet"
-									className="h-full w-full bg-muted object-contain p-8"
+									className="dark:bg-logo h-full w-full bg-muted object-contain p-8"
 									sizes="(min-width: 768px) 14rem, (min-width: 640px) 12rem, 10rem"
 								/>
 							</div>
