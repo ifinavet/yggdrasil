@@ -45,12 +45,7 @@ export function Person({ name, small = false }: Readonly<{ name: string; small?:
 	return (
 		<span className={cn("inline-flex items-center gap-2", small && "text-caption")}>
 			<Avatar aria-hidden className={small ? "size-6" : "size-8"}>
-				<AvatarFallback
-					className={cn(
-						"bg-primary-light font-semibold text-primary",
-						small ? "text-xs" : "text-xs",
-					)}
-				>
+				<AvatarFallback className="bg-primary-light text-xs font-semibold text-primary">
 					{initials(name)}
 				</AvatarFallback>
 			</Avatar>
