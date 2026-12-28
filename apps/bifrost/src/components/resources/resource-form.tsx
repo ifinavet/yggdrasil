@@ -99,7 +99,6 @@ export default function ResourceForm({
 									);
 								}}
 								placeholder="Velg ikon"
-								className="w-40"
 							/>
 						)}
 					</form.Field>

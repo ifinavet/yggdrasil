@@ -175,7 +175,6 @@ export default function EventForm({
 							label="Arrangementtype"
 							options={[false, true]}
 							optionLabel={(external) => (external ? "Eksternt" : "Internt")}
-							className="w-45"
 						/>
 					)}
 				</form.Field>
