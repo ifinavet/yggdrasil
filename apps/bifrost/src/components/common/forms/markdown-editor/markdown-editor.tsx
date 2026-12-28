@@ -1,5 +1,7 @@
 import { type Editor, EditorContent } from "@tiptap/react";
+import { Button } from "@workspace/ui/components/button";
 import { Separator } from "@workspace/ui/components/separator";
+import { cn } from "@workspace/ui/lib/utils";
 import {
 	Bold,
 	CodeXml,
@@ -38,13 +40,15 @@ const ToolButton = memo(function ToolButton({
 	);
 
 	return (
-		<button
+		<Button
 			{...buttonProps}
+			variant="ghost"
+			size="icon-sm"
 			onClick={handleClick}
-			className={`rounded-sm p-1 hover:bg-accent ${isActive ? "bg-accent" : ""} ${buttonProps.className}`}
+			className={cn(isActive && "bg-accent", buttonProps.className)}
 		>
 			{children}
-		</button>
+		</Button>
 	);
 });
 

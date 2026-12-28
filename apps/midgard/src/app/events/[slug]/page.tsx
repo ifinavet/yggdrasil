@@ -173,10 +173,7 @@ async function Event({ params }: Props) {
 												<p className="text-lg font-semibold">Medhjelper</p>
 												<p>{organizer.name}</p>
 											</div>
-											<Button
-												asChild
-												className="text-primary-foreground dark:bg-primary-light dark:text-(--primary)"
-											>
+											<Button asChild variant="contrast">
 												<a href={`mailto:${organizer.email}`} rel="noopener" target="_blank">
 													Ta kontakt
 												</a>

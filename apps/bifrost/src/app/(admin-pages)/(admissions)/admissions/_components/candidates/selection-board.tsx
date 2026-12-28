@@ -1,13 +1,8 @@
 "use client";
 import { ActionButton, ActionHint } from "@workspace/ui/components/action-button";
 import { Box } from "@workspace/ui/components/box";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
+import { OptionSelect } from "@workspace/ui/components/option-select";
+import type { SelectTrigger } from "@workspace/ui/components/select";
 import { type ComponentProps, useRef } from "react";
 import { type Candidate, type Decision, decisionLabels, decisionLocked, decisions } from "../model";
 export function SelectionBoard({
@@ -103,23 +98,14 @@ export function DecisionSelect({
 		"className" | "id" | "aria-label" | "aria-describedby"
 	>) {
 	return (
-		<Select
+		<OptionSelect
+			{...trigger}
+			hint="Vedtaket lagres med en gang. For «Tatt opp» må du først lagre et tilbud."
 			value={candidate.decision}
 			disabled={disabled || decisionLocked(candidate)}
-			onValueChange={onChange}
-		>
-			<ActionHint hint="Vedtaket lagres med en gang. For «Tatt opp» må du først lagre et tilbud.">
-				<SelectTrigger {...trigger}>
-					<SelectValue />
-				</SelectTrigger>
-			</ActionHint>
-			<SelectContent>
-				{decisions.map((decision) => (
-					<SelectItem key={decision} value={decision}>
-						{decisionLabels[decision]}
-					</SelectItem>
-				))}
-			</SelectContent>
-		</Select>
+			onChange={onChange}
+			options={decisions}
+			optionLabel={(decision) => decisionLabels[decision]}
+		/>
 	);
 }

@@ -6,6 +6,7 @@ import { Button } from "@workspace/ui/components/button";
 import { type Preloaded, usePreloadedQuery } from "convex/react";
 import { CalendarDays, Globe, IdCard, MapPin, Users, Utensils } from "lucide-react";
 import { useEffect, useState } from "react";
+import { actionClass } from "@/components/common/action-class";
 import { useHasPassed } from "@/hooks/use-has-passed";
 import { countdownLabel, spotsLabel } from "@/utils/event-availability";
 import type { PublishedEvent } from "@/utils/published-event";
@@ -103,11 +104,7 @@ export function EventActionButton({
 
 	if (event.externalUrl && event.externalUrl.length > 0) {
 		return (
-			<Button
-				type="button"
-				className="bg-external hover:bg-external min-h-fit w-4/5 rounded-xl py-4 text-center text-lg text-balance whitespace-normal text-primary-foreground hover:cursor-pointer hover:brightness-90 sm:w-3/5 sm:py-6"
-				asChild
-			>
+			<Button type="button" className={actionClass.external} asChild>
 				<a href={event.externalUrl} target="_blank" rel="noopener noreferrer">
 					Gå til arrangementets nettsted
 				</a>
@@ -122,11 +119,7 @@ export function EventActionButton({
 	);
 	if (closedLabel) {
 		return (
-			<Button
-				type="button"
-				disabled
-				className="bg-idle min-h-fit w-3/4 rounded-xl text-lg text-balance whitespace-normal text-primary-foreground disabled:opacity-100 sm:py-6 md:py-8"
-			>
+			<Button type="button" disabled className={actionClass.idle}>
 				{closedLabel}
 			</Button>
 		);
@@ -134,10 +127,7 @@ export function EventActionButton({
 
 	if (hasMounted && event.registrationOpens > Date.now()) {
 		return (
-			<Button
-				type="button"
-				className="bg-idle hover:bg-idle min-h-fit w-3/4 rounded-xl text-lg text-balance whitespace-normal text-primary-foreground hover:cursor-pointer sm:py-6 md:py-8"
-			>
+			<Button type="button" className={actionClass.idle}>
 				Påmelding åpner {formatOsloDate(event.registrationOpens, DATE_PATTERNS.weekdayDateTime)}
 			</Button>
 		);

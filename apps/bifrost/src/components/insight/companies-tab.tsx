@@ -22,6 +22,7 @@ import {
 	valuesPerSemester,
 } from "@workspace/shared/insight";
 import { formatCount, formatNokFromOre } from "@workspace/shared/products";
+import { Button } from "@workspace/ui/components/button";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import { Fragment } from "react";
@@ -554,14 +555,16 @@ export function CompaniesTab({
 				data-open={expanded === entry.company.companyId}
 			>
 				<td className="min-w-36 px-4 py-2">
-					<button
+					<Button
 						type="button"
-						className="text-left font-medium text-primary hover:underline"
+						variant="link"
+						size="inline"
+						className="text-left font-medium"
 						aria-expanded={expanded === entry.company.companyId}
 						onClick={() => pick(entry.company.companyId)}
 					>
 						{entry.company.name}
-					</button>
+					</Button>
 					<div className="text-[13px] text-muted-foreground md:hidden">
 						{statusLabel(entry.company)}
 					</div>

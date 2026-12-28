@@ -7,6 +7,7 @@ import {
 	tenureBucket,
 } from "@workspace/shared/insight";
 import { formatCount, formatNokFromOre } from "@workspace/shared/products";
+import { Button } from "@workspace/ui/components/button";
 import Link from "next/link";
 import { useState } from "react";
 import { MUTED_SERIES_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
@@ -402,13 +403,14 @@ export function OutboundTargets({
 			alwaysShowControls
 			controls={
 				targets.length > SHOWN_TARGETS && (
-					<button
+					<Button
 						type="button"
-						className="text-primary hover:underline"
+						variant="link"
+						size="inline"
 						onClick={() => setShowAll((value) => !value)}
 					>
 						{showAll ? "Vis færre" : `Vis alle ${targets.length}`}
-					</button>
+					</Button>
 				)
 			}
 		>

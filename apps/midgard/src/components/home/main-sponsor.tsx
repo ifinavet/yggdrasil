@@ -42,12 +42,7 @@ export default async function MainSponsorCard({ className }: Readonly<{ classNam
 					<h1 className="text-4xl font-bold text-primary">{mainSponsor?.name}</h1>
 					<SafeHtml html={mainSponsor?.description ?? ""} className="prose text-primary" />
 					{mainSponsor && hasActiveJobListings && (
-						<Button
-							variant="default"
-							size="lg"
-							className="mt-2 -mb-4 w-fit text-end dark:bg-primary-light dark:text-(--primary)"
-							asChild
-						>
+						<Button variant="contrast" size="lg" className="mt-2 -mb-4 w-fit text-end" asChild>
 							<Link href={`/job-listings?company=${mainSponsor._id}`}>
 								Se våre stillingsannonser
 							</Link>

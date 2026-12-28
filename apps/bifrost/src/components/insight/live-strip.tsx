@@ -5,6 +5,7 @@ import type { Id } from "@workspace/backend/convex/dataModel";
 import { evenSamples, monotonePath } from "@workspace/shared/insight";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Box } from "@workspace/ui/components/box";
+import { Button } from "@workspace/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { cn } from "@workspace/ui/lib/utils";
@@ -159,21 +160,23 @@ function AlertActions({
 			)}
 		>
 			{alert.rule === "unregisterWave" && (
-				<button
+				<Button
 					type="button"
-					className="text-primary hover:underline"
+					variant="link"
+					size="inline"
 					onClick={() => onShowLog?.({ eventId: event._id, title: titleWithCompany(event) })}
 				>
 					Se avmeldinger
-				</button>
+				</Button>
 			)}
-			<button
+			<Button
 				type="button"
-				className="text-primary hover:underline"
+				variant="link"
+				size="inline"
 				onClick={() => void dismissAlert({ alertId: alert._id })}
 			>
 				Avvis
-			</button>
+			</Button>
 		</span>
 	);
 }
@@ -354,9 +357,9 @@ function CollapsedStrip({
 					</button>
 				</PopoverTrigger>
 				{showReveal && (
-					<button type="button" className="ml-auto text-primary hover:underline" onClick={onReveal}>
+					<Button type="button" variant="link" size="inline" className="ml-auto" onClick={onReveal}>
 						Vis
-					</button>
+					</Button>
 				)}
 			</Box>
 			<PopoverContent
@@ -424,13 +427,14 @@ export function LiveStrip({
 							]
 				}
 				controls={
-					<button
+					<Button
 						type="button"
-						className="text-primary hover:underline"
+						variant="link"
+						size="inline"
 						onClick={() => params.update({ live: "0" })}
 					>
 						Skjul
-					</button>
+					</Button>
 				}
 			>
 				{narrow ? (

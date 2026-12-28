@@ -24,6 +24,7 @@ import { Input } from "@workspace/ui/components/input";
 import { useMutation } from "convex/react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { actionClass } from "@/components/common/action-class";
 import type { PublishedEvent } from "@/utils/published-event";
 import CalendarLinks from "./calendar-links";
 import Unregister from "./unregister";
@@ -66,7 +67,7 @@ export default function EditRegistration({
 			<DialogTrigger asChild>
 				<Button
 					type="button"
-					className="bg-edit text-edit-foreground hover:bg-edit w-3/4 rounded-xl py-8 text-lg text-balance whitespace-normal opacity-100! hover:cursor-pointer hover:brightness-90 md:w-1/2"
+					className={actionClass.edit}
 					onClick={() => setOpen(true)}
 					disabled={disabled}
 				>

@@ -8,6 +8,7 @@
 	--primary-foreground: var(--color-slate-100);
 	--primary-light: oklch(0.29 0.035 265);
 	--primary-text: oklch(0.8 0.07 265);
+	--primary-light-foreground: var(--primary-foreground);
 	--info-surface: var(--primary-light);
 	--info-surface-foreground: var(--primary-text);
 }

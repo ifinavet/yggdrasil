@@ -99,7 +99,7 @@ export function MultipleOptionsCard({
 							className={cn(
 								ROW_CLASS,
 								checked
-									? "border-[color-mix(in_oklab,var(--primary)_32%,var(--input))] bg-[color-mix(in_oklab,var(--primary-light)_62%,var(--card))]"
+									? "border-[color-mix(in_oklab,var(--primary)_32%,var(--input))] bg-[color-mix(in_oklab,var(--primary-light)_62%,var(--card))] dark:bg-accent"
 									: "border-input bg-card",
 							)}
 						>
@@ -132,7 +132,7 @@ export function MultipleOptionsCard({
 						className={cn(
 							ROW_CLASS,
 							otherChecked
-								? "border-[color-mix(in_oklab,var(--primary)_32%,var(--input))] bg-[color-mix(in_oklab,var(--primary-light)_62%,var(--card))]"
+								? "border-[color-mix(in_oklab,var(--primary)_32%,var(--input))] bg-[color-mix(in_oklab,var(--primary-light)_62%,var(--card))] dark:bg-accent"
 								: "border-input bg-card",
 						)}
 					>

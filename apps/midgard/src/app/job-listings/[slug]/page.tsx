@@ -5,11 +5,13 @@ import { Button } from "@workspace/ui/components/button";
 import ResponsiveCenterContainer from "@workspace/ui/components/responsive-center-container";
 import { SafeHtml } from "@workspace/ui/components/safe-html";
 import { Title } from "@workspace/ui/components/title";
+import { cn } from "@workspace/ui/lib/utils";
 import { fetchQuery } from "convex/nextjs";
 import { BriefcaseBusiness, CalendarDays } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import { cache } from "react";
+import { actionClass } from "@/components/common/action-class";
 import { JsonLd } from "@/components/common/json-ld";
 import { notFoundOnConvexError } from "@/lib/not-found-on-convex-error";
 import { jobPostingJsonLd } from "@/lib/structured-data";
@@ -62,11 +64,7 @@ export default async function JobListingPage({ params }: JobListingParams) {
 							</p>
 						</div>
 						<div className="-mt-8 mb-8 flex justify-center">
-							<Button
-								type="button"
-								className={`bg-go hover:bg-go-strong w-3/4 rounded-xl py-8 text-center text-lg font-semibold text-primary-foreground hover:cursor-pointer`}
-								asChild
-							>
+							<Button type="button" className={cn(actionClass.go, "px-4 md:w-3/4")} asChild>
 								<a href={listing.applicationUrl} target="_blank" rel="noopener noreferrer">
 									Søk her
 								</a>

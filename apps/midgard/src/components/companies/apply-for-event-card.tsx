@@ -35,11 +35,7 @@ export default async function ApplyForEventCard() {
 				<p className="text-base">
 					Legg igjen e-posten deres, så sier vi ifra så fort dere kan søke om bedriftsarrangement.
 				</p>
-				<Button
-					size="lg"
-					className="w-full sm:w-fit dark:bg-primary-light dark:text-(--primary)"
-					asChild
-				>
+				<Button size="lg" variant="contrast" className="w-full sm:w-fit" asChild>
 					<a href={`${huginUrl()}/bestill-bedpres`}>
 						Gi oss beskjed <ArrowRight aria-hidden />
 					</a>
@@ -82,11 +78,7 @@ export function ApplyForEventCardContent({
 					</span>
 				)}
 			</p>
-			<Button
-				size="lg"
-				className="w-full sm:w-fit dark:bg-primary-light dark:text-(--primary)"
-				asChild
-			>
+			<Button size="lg" variant="contrast" className="w-full sm:w-fit" asChild>
 				<a href={href}>
 					Søk her <ArrowRight aria-hidden />
 				</a>

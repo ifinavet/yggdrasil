@@ -86,9 +86,10 @@ export function MailReview({
 		>
 			<div className="grid max-h-[52dvh] min-w-0 gap-3 overflow-y-auto text-sm">
 				{review.candidates.length > 1 && (
-					<label className="grid gap-1">
-						<span>Mottaker</span>
+					<div className="grid gap-1">
+						<label htmlFor="mail-recipient">Mottaker</label>
 						<OptionSelect
+							id="mail-recipient"
 							value={selected}
 							onChange={(index) => {
 								setSelected(index);
@@ -101,12 +102,13 @@ export function MailReview({
 								return `${row?.name} (${row?.decision === "accepted" ? "tilbud" : "avslag"})`;
 							}}
 						/>
-					</label>
+					</div>
 				)}
 				{(welcome || reminder) && (
-					<label className="grid gap-1">
-						<span>E-posttype</span>
+					<div className="grid gap-1">
+						<label htmlFor="mail-kind">E-posttype</label>
 						<OptionSelect
+							id="mail-kind"
 							value={kind}
 							onChange={setKind}
 							options={[
@@ -120,7 +122,7 @@ export function MailReview({
 								return welcome ? "Tilbud" : "Intervju";
 							}}
 						/>
-					</label>
+					</div>
 				)}
 				{kind === "welcome" && (
 					<p>

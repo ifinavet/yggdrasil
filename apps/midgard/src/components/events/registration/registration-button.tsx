@@ -8,6 +8,7 @@ import { useQuery } from "convex/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { usePostHog } from "posthog-js/react";
+import { actionClass } from "@/components/common/action-class";
 import { withRedirect } from "@/utils/auth-redirect";
 import type { PublishedEvent } from "@/utils/published-event";
 import EditRegistration from "./edit-registration";
@@ -41,11 +42,7 @@ export default function RegistrationButton({
 
 	if (!isAuthenticated) {
 		return (
-			<Button
-				type="button"
-				className="bg-inverse hover:bg-inverse/90 w-3/4 rounded-xl py-8 text-center text-lg text-balance whitespace-normal text-primary-foreground hover:cursor-pointer"
-				asChild
-			>
+			<Button type="button" className={actionClass.inverse} asChild>
 				<Link
 					href={withRedirect("/sign-in", path)}
 					onClick={() =>
@@ -63,10 +60,7 @@ export default function RegistrationButton({
 
 	if (numberOfPoints >= POINT_LIMIT && !ownRegistration) {
 		return (
-			<Button
-				asChild
-				className="bg-caution hover:bg-caution h-auto w-3/4 rounded-xl py-8 text-lg text-balance whitespace-normal text-primary-foreground hover:cursor-pointer hover:brightness-90"
-			>
+			<Button asChild className={actionClass.caution}>
 				<Link href="/profile#prikker">For mange prikker til å kunne melde deg på.</Link>
 			</Button>
 		);
@@ -76,7 +70,7 @@ export default function RegistrationButton({
 		return (
 			<RegisterForm
 				event={event}
-				className={`bg-go hover:bg-go-strong w-3/4 rounded-xl px-6 py-8 text-center text-lg font-semibold text-balance whitespace-normal text-primary-foreground hover:cursor-pointer md:w-1/2`}
+				className={actionClass.go}
 				waitlist={availableSpots <= 0 || registrationSummary.waitlistCount > 0}
 			/>
 		);
@@ -84,10 +78,7 @@ export default function RegistrationButton({
 
 	if (ownRegistration.status === "pending") {
 		return (
-			<Button
-				asChild
-				className="bg-go hover:bg-go-strong w-3/4 rounded-xl px-6 py-8 text-center text-lg font-semibold text-balance whitespace-normal text-primary-foreground md:w-1/2"
-			>
+			<Button asChild className={actionClass.go}>
 				<Link href={`/events/${event._id}/registration/${ownRegistration._id}`}>
 					Svar på tilbudet
 				</Link>
