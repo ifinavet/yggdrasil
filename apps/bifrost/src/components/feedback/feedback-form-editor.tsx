@@ -117,12 +117,12 @@ export function FeedbackFormEditor({
 					aria-label="Skjemanavn"
 					value={values.name}
 					onChange={(event) => form.setFieldValue("name", event.target.value)}
-					className="min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-lg font-semibold tracking-[-0.01em] outline-none hover:border-border focus:border-primary focus:ring-[3px] focus:ring-primary/15"
+					className="min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-lg font-semibold tracking-[-0.01em] outline-none hover:border-border focus:border-primary focus:ring-[3px] focus:ring-primary/15 @max-4xl:-mx-1.5 @max-4xl:basis-full"
 				/>,
 			)}
 			{readOnlyContent ?? (
 				<>
-					<section className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-8 py-6">
+					<section className="flex min-h-0 flex-1 flex-col gap-2 px-4 py-5 @4xl:overflow-y-auto @4xl:px-8 @4xl:py-6">
 						<ol className="flex flex-col gap-2">
 							{fields.map((question, index) => (
 								<QuestionCard
@@ -132,6 +132,7 @@ export function FeedbackFormEditor({
 									readOnly={false}
 									isOpen={openKey === question.key}
 									isDragging={dragIndex === index}
+									isLast={index === fields.length - 1}
 									onToggle={() => setOpenKey(openKey === question.key ? undefined : question.key)}
 									onChange={(changed) =>
 										setFields(
@@ -184,7 +185,7 @@ export function FeedbackFormEditor({
 							Legg til spørsmål
 						</Button>
 					</section>
-					<footer className="flex items-center justify-end gap-4 border-t px-8 py-4">
+					<footer className="flex items-center justify-end gap-4 border-t bg-background px-4 py-3 @max-4xl:sticky @max-4xl:bottom-0 @4xl:px-8 @4xl:py-4">
 						<output className="mr-auto min-w-0 text-sm text-muted-foreground">
 							{validation.success ? (
 								saveStateLabel(saveState, isDirty)
