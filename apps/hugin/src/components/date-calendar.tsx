@@ -88,9 +88,7 @@ export function DateCalendar({
 					</DateAction>
 				</div>
 				<span aria-live="polite">
-					<b className="text-primary dark:text-primary-foreground">
-						{COPY.dates.chosen(value.length, dates.length)}
-					</b>
+					<b className="text-primary">{COPY.dates.chosen(value.length, dates.length)}</b>
 				</span>
 			</div>
 
@@ -129,7 +127,7 @@ export function DateCalendar({
 							caption_label: "font-semibold text-[13.5px] text-muted-foreground",
 							weekdays: "grid grid-cols-7 gap-1",
 							weekday:
-								"text-center font-normal text-[12px] text-muted-foreground [&:nth-child(2)]:font-semibold [&:nth-child(2)]:text-primary [&:nth-child(4)]:font-semibold [&:nth-child(4)]:text-primary dark:[&:nth-child(2)]:text-primary-foreground dark:[&:nth-child(4)]:text-primary-foreground",
+								"text-center font-normal text-[12px] text-muted-foreground [&:nth-child(2)]:font-semibold [&:nth-child(2)]:text-primary [&:nth-child(4)]:font-semibold [&:nth-child(4)]:text-primary",
 							week: "mt-1 grid grid-cols-7 gap-1",
 							day: "p-0",
 						}}

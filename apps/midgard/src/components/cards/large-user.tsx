@@ -43,7 +43,7 @@ export default function LargeUserCard({
 					</div>
 					<Button
 						asChild
-						className="w-1/2 text-primary-foreground dark:bg-primary-light dark:text-primary"
+						className="w-1/2 text-primary-foreground dark:bg-primary-light dark:text-(--primary)"
 					>
 						<a href={`mailto:${email}`}>Ta kontakt</a>
 					</Button>

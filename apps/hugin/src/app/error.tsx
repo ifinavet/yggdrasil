@@ -68,7 +68,7 @@ export default function ErrorPage({ error, reset }: Readonly<ErrorProps>) {
 								Trenger du hjelp?{" "}
 								<a
 									href={`mailto:${WEB_CONTACT_EMAIL}`}
-									className="inline-flex items-center gap-1 text-primary hover:underline dark:text-primary-light"
+									className="inline-flex items-center gap-1 text-primary hover:underline"
 								>
 									<Mail className="h-3 w-3" />
 									Kontakt webansvarlig

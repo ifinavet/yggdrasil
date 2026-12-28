@@ -74,7 +74,7 @@ export default async function StudentsPage() {
 							initials="KO"
 						/>
 						<ContainerCard className="bg-primary-light dark:bg-muted">
-							<h3 className="scroll-m-20 text-center text-4xl font-semibold tracking-tight text-primary dark:text-primary-foreground">
+							<h3 className="scroll-m-20 text-center text-4xl font-semibold tracking-tight text-primary">
 								Ny student?
 							</h3>
 							<p className="leading-7 not-first:mt-6">

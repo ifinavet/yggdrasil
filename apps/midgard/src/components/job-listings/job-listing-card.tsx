@@ -25,7 +25,7 @@ export default function JobListingCard({
 			className="flex h-[450px] w-full max-w-80 flex-col overflow-clip rounded-lg bg-raised shadow-md"
 		>
 			<div
-				className={`py-4 text-center ${LISTING_COLORS[type] ?? "bg-idle-surface"} text-lg font-semibold text-primary dark:text-primary-foreground`}
+				className={`py-4 text-center ${LISTING_COLORS[type] ?? "bg-idle-surface"} text-lg font-semibold text-primary`}
 			>
 				{type}
 			</div>
@@ -34,14 +34,14 @@ export default function JobListingCard({
 			</div>
 			<div className="flex flex-1 flex-col justify-between gap-6 px-8 pb-6">
 				<div className="pt-4">
-					<h4 className="line-clamp-2 scroll-m-20 text-xl font-semibold tracking-tight text-primary dark:text-primary-foreground">
+					<h4 className="line-clamp-2 scroll-m-20 text-xl font-semibold tracking-tight text-primary">
 						{title}
 					</h4>
 					<p className="mt-2 line-clamp-3">{teaser}</p>
 				</div>
 				<Button
 					asChild
-					className="mt-4 text-primary-foreground dark:bg-primary-light dark:text-primary"
+					className="mt-4 text-primary-foreground dark:bg-primary-light dark:text-(--primary)"
 				>
 					<Link href={`/job-listings/${listingId}`}>Les mer</Link>
 				</Button>

@@ -25,10 +25,10 @@ export function ApplicationReceipt({ receipt }: Readonly<{ receipt: Receipt }>) 
 
 	return (
 		<div className="pt-1.5">
-			<div className="mt-1 grid size-[46px] place-items-center rounded-xl bg-primary-light text-primary">
+			<div className="mt-1 grid size-[46px] place-items-center rounded-xl bg-info-surface text-info-surface-foreground">
 				<Check aria-hidden className="size-6" strokeWidth={2.4} />
 			</div>
-			<h1 className="m-0 mt-4 text-[21px] leading-[1.22] font-bold tracking-[-0.015em] text-primary dark:text-primary-foreground">
+			<h1 className="m-0 mt-4 text-[21px] leading-[1.22] font-bold tracking-[-0.015em] text-primary">
 				{COPY.receipt.title}
 			</h1>
 			<p className="m-0 mt-2 text-[14.5px] leading-normal">

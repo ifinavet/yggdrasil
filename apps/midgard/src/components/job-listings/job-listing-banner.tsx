@@ -12,10 +12,10 @@ export default function JobListingBanner({ className }: Readonly<{ className?: s
 			<div className="relative z-10">
 				<div className="mx-auto flex max-w-6xl flex-col items-center justify-between px-8 py-12 md:gap-12 lg:flex-row">
 					<div className="flex max-w-[70ch] flex-col gap-4">
-						<h3 className="scroll-m-20 text-2xl font-semibold tracking-tight text-primary dark:text-primary-foreground">
+						<h3 className="scroll-m-20 text-2xl font-semibold tracking-tight text-primary">
 							Ønsker du å legge ut stillingsannonser på våre nettsider?
 						</h3>
-						<p className="text-primary dark:text-primary-foreground">
+						<p className="text-primary">
 							Navet tilbyr publisering av stillingsannonser på våre hjemmesider. Dette gjelder både
 							internships, deltids- og fulltidsstillinger. Ved forespørsel om annonser for
 							sommerjobb er det viktig at de følger{" "}
@@ -44,7 +44,7 @@ export default function JobListingBanner({ className }: Readonly<{ className?: s
 						</p>
 					</div>
 					<Button
-						className="px-18 py-6 text-primary-foreground dark:bg-primary-light dark:text-primary"
+						className="px-18 py-6 text-primary-foreground dark:bg-primary-light dark:text-(--primary)"
 						asChild
 					>
 						<JobListingOrderLink>Skjema for stillingsannonse</JobListingOrderLink>

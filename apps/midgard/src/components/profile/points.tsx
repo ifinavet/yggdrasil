@@ -63,18 +63,16 @@ export default async function Points({ className }: Readonly<{ className?: strin
 					</ul>
 				)}
 			</div>
-			<p className="text-lg font-semibold tracking-tight text-balance text-primary dark:text-primary-foreground">
+			<p className="text-lg font-semibold tracking-tight text-balance text-primary">
 				Ved tre prikker får du ikke mulighet til å melde deg på bedriftspresentasjoner, hver prikk
 				varer 6 måneder.
 			</p>
-			<p className="text-lg font-semibold tracking-tight text-balance text-primary dark:text-primary-foreground">
+			<p className="text-lg font-semibold tracking-tight text-balance text-primary">
 				Navet har innført et prikksystem, der sen eller manglende avmelding kan hindre andre
 				studenter i å delta på bedriftspresentasjoner.
 			</p>
 			<div className="grid gap-4">
-				<p className="font-semibold text-pretty text-primary dark:text-primary-foreground">
-					Slik fungerer systemet:
-				</p>
+				<p className="font-semibold text-pretty text-primary">Slik fungerer systemet:</p>
 				<p>Avmeldingsfrist er 24 timer før arrangementet starter.</p>
 
 				<div>
@@ -97,7 +95,7 @@ export default async function Points({ className }: Readonly<{ className?: strin
 					</ul>
 				</div>
 			</div>
-			<p className="text-lg font-semibold tracking-tight text-balance text-primary dark:text-primary-foreground">
+			<p className="text-lg font-semibold tracking-tight text-balance text-primary">
 				Du er selv ansvarlig for å forsikre deg om at oppmøtet ditt blir registrert på
 				arrangementene til Navet.
 			</p>
@@ -106,7 +104,7 @@ export default async function Points({ className }: Readonly<{ className?: strin
 				Ved spørsmål kan du sende en epost til:{" "}
 				<a
 					href={`mailto:${EVENT_CONTACT_EMAIL}`}
-					className="cursor-pointer text-primary hover:underline dark:text-primary-foreground"
+					className="cursor-pointer text-primary hover:underline"
 				>
 					{EVENT_CONTACT_EMAIL}
 				</a>

@@ -55,7 +55,7 @@ export function DetailRow({
 									href={href}
 									className={cn(
 										text,
-										"text-primary hover:underline dark:text-primary-text",
+										"text-primary hover:underline",
 										className,
 									)}
 								>

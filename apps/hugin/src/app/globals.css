@@ -9,4 +9,9 @@
 	--primary-foreground: var(--color-slate-100);
 	--primary: var(--color-gray-800);
 	--background: oklch(0.2169 0 0);
+	--primary-text: var(--primary-foreground);
+}
+
+@theme inline {
+	--border-color-primary: var(--primary);
 }

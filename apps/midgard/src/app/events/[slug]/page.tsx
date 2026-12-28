@@ -175,7 +175,7 @@ async function Event({ params }: Props) {
 											</div>
 											<Button
 												asChild
-												className="text-primary-foreground dark:bg-primary-light dark:text-primary"
+												className="text-primary-foreground dark:bg-primary-light dark:text-(--primary)"
 											>
 												<a href={`mailto:${organizer.email}`} rel="noopener" target="_blank">
 													Ta kontakt
@@ -190,7 +190,7 @@ async function Event({ params }: Props) {
 						<Button
 							variant={"outline"}
 							type="button"
-							className="h-18 rounded-xl border-primary text-lg font-semibold text-primary dark:text-primary-foreground"
+							className="h-18 rounded-xl border-primary text-lg font-semibold text-primary"
 							asChild
 						>
 							<a

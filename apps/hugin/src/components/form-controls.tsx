@@ -35,18 +35,14 @@ export function ErrorLine({ id, children }: Readonly<{ id?: string; children: Re
 
 export function CheckMark({
 	checked,
-	inverted = false,
 	className,
-}: Readonly<{ checked: boolean; inverted?: boolean; className?: string }>) {
+}: Readonly<{ checked: boolean; className?: string }>) {
 	return (
 		<span
 			aria-hidden
 			className={cn(
 				"grid size-5 flex-none place-items-center rounded-md border-[1.5px]",
-				checked && !inverted && "border-primary bg-primary text-primary-foreground",
-				checked &&
-					inverted &&
-					"border-primary-foreground bg-primary-foreground text-primary dark:text-primary-foreground",
+				checked && "border-primary bg-primary text-primary-foreground",
 				!checked && "border-ring bg-card text-transparent",
 				className,
 			)}
@@ -96,5 +92,4 @@ export function CheckboxLine({
 	);
 }
 
-export const linkClass =
-	"text-primary underline underline-offset-[3px] dark:text-primary-foreground";
+export const linkClass = "text-primary underline underline-offset-[3px]";

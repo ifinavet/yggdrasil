@@ -25,7 +25,7 @@ export default async function OrganizationPage() {
 				<TwoColumns
 					main={
 						<div>
-							<h3 className="scroll-m-20 text-4xl font-semibold tracking-tight text-primary dark:text-primary-foreground">
+							<h3 className="scroll-m-20 text-4xl font-semibold tracking-tight text-primary">
 								Hvem er vi?
 							</h3>
 							<p className="leading-7 not-first:mt-6">
@@ -55,7 +55,7 @@ export default async function OrganizationPage() {
 										href="https://www.instagram.com/ifinavet/"
 										rel="nofollow noopener noreferrer external"
 										target="_blank"
-										className="text-primary underline dark:text-primary-foreground"
+										className="text-primary underline"
 									>
 										Instagram
 									</a>
@@ -65,7 +65,7 @@ export default async function OrganizationPage() {
 										href="https://www.facebook.com/share/1C1q1rEvmL/?mibextid=wwXIfr"
 										rel="nofollow noopener noreferrer external"
 										target="_blank"
-										className="text-primary underline dark:text-primary-foreground"
+										className="text-primary underline"
 									>
 										Facebook
 									</a>
@@ -75,7 +75,7 @@ export default async function OrganizationPage() {
 										href="https://ie.linkedin.com/company/ifinavet"
 										rel="nofollow noopener noreferrer external"
 										target="_blank"
-										className="text-primary underline dark:text-primary-foreground"
+										className="text-primary underline"
 									>
 										Linkedin
 									</a>
@@ -85,7 +85,7 @@ export default async function OrganizationPage() {
 										href="https://github.com/ifinavet"
 										rel="nofollow noopener noreferrer external"
 										target="_blank"
-										className="text-primary underline dark:text-primary-foreground"
+										className="text-primary underline"
 									>
 										Github
 									</a>
@@ -95,12 +95,9 @@ export default async function OrganizationPage() {
 					}
 					aside={<Image src={Navet} alt="Navet Logo" className="h-full rounded-lg object-cover" />}
 				/>
-				<FlowyLine
-					className="w-full stroke-8 text-primary dark:text-primary-foreground"
-					curveHeight={-300}
-				/>
+				<FlowyLine className="w-full stroke-8 text-primary" curveHeight={-300} />
 				<div aria-description="Livet som intern">
-					<h3 className="scroll-m-20 text-4xl font-semibold tracking-tight text-primary dark:text-primary-foreground">
+					<h3 className="scroll-m-20 text-4xl font-semibold tracking-tight text-primary">
 						Livet som intern
 					</h3>
 					<div className="flex h-fit flex-wrap items-start gap-8">
@@ -184,12 +181,9 @@ export default async function OrganizationPage() {
 						</InternGroup>
 					</div>
 				</div>
-				<FlowyLine
-					className="w-full stroke-8 text-primary dark:text-primary-foreground"
-					curveHeight={250}
-				/>
+				<FlowyLine className="w-full stroke-8 text-primary" curveHeight={250} />
 				<div aria-description="Styret">
-					<h3 className="mb-4 scroll-m-20 text-4xl font-semibold tracking-tight text-primary dark:text-primary-foreground">
+					<h3 className="mb-4 scroll-m-20 text-4xl font-semibold tracking-tight text-primary">
 						Styret
 					</h3>
 					<div className="flex flex-wrap justify-center gap-4">
@@ -249,7 +243,7 @@ function InternGroup({
 }>) {
 	return (
 		<div className={cn("flex min-w-48 flex-col", className)}>
-			<h4 className="scroll-m-20 border-b-2 border-primary text-2xl font-semibold tracking-tight text-primary dark:border-primary-foreground dark:text-primary-foreground">
+			<h4 className="scroll-m-20 border-b-2 border-primary text-2xl font-semibold tracking-tight text-primary dark:border-primary-foreground">
 				{name}
 			</h4>
 			{children}
@@ -276,17 +270,12 @@ function BoardMember({
 				<AvatarImage src={image} />
 				<AvatarFallback>{position.slice(0, 1).toUpperCase()}</AvatarFallback>
 			</Avatar>
-			<h2 className="text-2xl font-semibold text-primary dark:text-primary-foreground">
-				{position}
-			</h2>
+			<h2 className="text-2xl font-semibold text-primary">{position}</h2>
 			<Separator className="rounded-lg border border-primary dark:border-primary-foreground" />
 			<div className="flex flex-col items-center">
 				<h3 className="text-center text-lg font-semibold text-pretty">{name}</h3>
 				<Button variant="link">
-					<a
-						href={`mailto:${email}`}
-						className="text-center text-balance dark:text-primary-foreground"
-					>
+					<a href={`mailto:${email}`} className="text-center text-balance">
 						{email}
 					</a>
 				</Button>

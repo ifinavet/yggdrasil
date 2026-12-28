@@ -101,9 +101,7 @@ export function OrderForm({
 
 	return (
 		<div className={`${styles.form} mx-auto w-full max-w-3xl`}>
-			<h1 className="mb-2 text-2xl font-bold text-primary dark:text-primary-foreground">
-				{orderPageCopy.title}
-			</h1>
+			<h1 className="mb-2 text-2xl font-bold text-primary">{orderPageCopy.title}</h1>
 			<p className="mb-8 text-muted-foreground">
 				{settings.intro === JOB_LISTING_ORDER_DEFAULTS.intro ? orderPageCopy.intro : settings.intro}
 			</p>

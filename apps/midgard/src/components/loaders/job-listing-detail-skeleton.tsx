@@ -6,7 +6,7 @@ export default function JobListingDetailSkeleton() {
 		<div className="grid grid-cols-1 gap-6 md:grid-cols-5">
 			<main className="gap-4 md:col-span-3">
 				<div>
-					<div className="grid h-fit grid-cols-2 items-center justify-between gap-4 rounded-xl bg-primary px-10 pt-6 pb-12 text-primary md:px-16 md:pt-8 dark:text-primary-foreground">
+					<div className="grid h-fit grid-cols-2 items-center justify-between gap-4 rounded-xl bg-primary px-10 pt-6 pb-12 text-primary md:px-16 md:pt-8">
 						<Skeleton className="h-8 w-32 rounded-md bg-primary-foreground/20" />
 						<Skeleton className="h-8 w-32 rounded-md bg-primary-foreground/20" />
 					</div>

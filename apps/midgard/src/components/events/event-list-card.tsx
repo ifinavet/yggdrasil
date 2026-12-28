@@ -67,7 +67,7 @@ function RegistrationStatusBanner({
 	return (
 		<div className="flex justify-end">
 			<p
-				className={`w-fit ${cardColor} -mb-2 rounded-t-md px-4 pt-4 pb-4 text-primary-foreground md:pb-0 dark:text-primary-foreground`}
+				className={`w-fit ${cardColor} -mb-2 rounded-t-md px-4 pt-4 pb-4 text-primary-foreground md:pb-0`}
 			>
 				{statusMessage}
 			</p>

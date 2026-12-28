@@ -55,7 +55,7 @@ export default async function ContactPage() {
 									rel="noopener"
 									target="_blank"
 									title="Skjema"
-									className="text-primary underline dark:text-primary-foreground"
+									className="text-primary underline"
 								>
 									https://nettskjema.no/a/528318#/page/1
 								</a>

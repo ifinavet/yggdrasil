@@ -59,13 +59,13 @@ async function Profile() {
 					</Suspense>
 				</div>
 				<div id="prikker" className="row-span-2 scroll-mt-24">
-					<h2 className="scroll-m-20 border-b pb-2 text-3xl font-semibold tracking-tight text-primary first:mt-0 dark:text-primary-foreground">
+					<h2 className="scroll-m-20 border-b pb-2 text-3xl font-semibold tracking-tight text-primary first:mt-0">
 						Dine prikker
 					</h2>
 					<Points className="mt-4" />
 				</div>
 				<div className="h-full">
-					<h2 className="scroll-m-20 border-b pb-2 text-3xl font-semibold tracking-tight text-primary first:mt-0 dark:text-primary-foreground">
+					<h2 className="scroll-m-20 border-b pb-2 text-3xl font-semibold tracking-tight text-primary first:mt-0">
 						Dine kommende bedriftspresentasjoner
 					</h2>
 					<Registrations className="mt-4" />

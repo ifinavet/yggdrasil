@@ -77,7 +77,7 @@ async function Events() {
 				aria-hidden="true"
 			/>
 			<div className="relative z-10 grid gap-4">
-				<h1 className="scroll-m-20 text-center text-5xl font-extrabold tracking-tight text-balance text-primary dark:text-primary-foreground">
+				<h1 className="scroll-m-20 text-center text-5xl font-extrabold tracking-tight text-balance text-primary">
 					Arrangementer
 				</h1>
 				<h3 className="scroll-m-20 text-center text-2xl font-semibold tracking-tight text-foreground/80">

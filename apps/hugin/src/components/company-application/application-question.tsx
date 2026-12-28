@@ -7,7 +7,7 @@ import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-ques
 
 export function FormSection({ children }: Readonly<{ children: ReactNode }>) {
 	return (
-		<h2 className="m-0 mt-[26px] text-[17px] leading-tight font-bold tracking-[-0.01em] text-primary dark:text-primary-foreground">
+		<h2 className="m-0 mt-[26px] text-[17px] leading-tight font-bold tracking-[-0.01em] text-primary">
 			{children}
 		</h2>
 	);

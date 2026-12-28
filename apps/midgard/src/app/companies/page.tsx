@@ -138,7 +138,7 @@ async function CompaniesContent({ applyCard }: Readonly<{ applyCard: ReactNode }
 							<Button
 								variant="default"
 								size="lg"
-								className="bg-primary py-6 text-base text-primary-foreground dark:bg-primary-light dark:text-primary"
+								className="bg-primary py-6 text-base text-primary-foreground dark:bg-primary-light dark:text-(--primary)"
 								asChild
 							>
 								<JobListingOrderLink>Skjema for stillingsannonser</JobListingOrderLink>

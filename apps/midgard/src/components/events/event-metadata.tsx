@@ -43,7 +43,7 @@ export function EventMetadata({
 
 	return (
 		<div>
-			<div className="grid h-80 grid-cols-2 grid-rows-3 items-center justify-start gap-4 rounded-xl bg-primary px-10 py-6 hyphens-auto text-primary-foreground md:px-16 md:py-8 dark:text-primary-foreground">
+			<div className="grid h-80 grid-cols-2 grid-rows-3 items-center justify-start gap-4 rounded-xl bg-primary px-10 py-6 hyphens-auto text-primary-foreground md:px-16 md:py-8">
 				<p className="flex items-center gap-2 font-semibold text-pretty md:text-lg">
 					<CalendarDays className="size-6 min-w-6 md:size-8" />{" "}
 					<span suppressHydrationWarning>

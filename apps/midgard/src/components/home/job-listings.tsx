@@ -29,9 +29,7 @@ export default async function JobListings() {
 				/>
 				<div className="relative z-10">
 					<ResponsiveCenterContainer className="space-y-6">
-						<h1 className="text-4xl font-bold text-primary dark:text-primary-foreground">
-							Stillingsannonser
-						</h1>
+						<h1 className="text-4xl font-bold text-primary">Stillingsannonser</h1>
 						<JobListingsCarousel className="mx-12">
 							<CarouselContent>
 								{jobListings.map((listing) => (

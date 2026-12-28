@@ -16,7 +16,7 @@ import { offerDayHeading } from "@/lib/company-offer-format";
 import type { KnownOffer } from "./company-offer";
 
 export const OFFER_TITLE_CLASS =
-	"m-0 font-bold text-[21px] text-primary leading-[1.22] tracking-[-0.015em] outline-none dark:text-primary-foreground";
+	"m-0 font-bold text-[21px] text-primary leading-[1.22] tracking-[-0.015em] outline-none";
 
 export function OfferDayCard({
 	date,
@@ -112,7 +112,7 @@ export function StepHeader({
 				type="button"
 				onClick={onBack}
 				className={cn(
-					"mt-3 -ml-1 inline-flex items-center gap-1 rounded-md px-1 py-1 text-[14px] font-semibold text-primary dark:text-primary-foreground",
+					"mt-3 -ml-1 inline-flex items-center gap-1 rounded-md px-1 py-1 text-[14px] font-semibold text-primary",
 					FOCUS_RING,
 					"focus-visible:outline-offset-0",
 				)}
