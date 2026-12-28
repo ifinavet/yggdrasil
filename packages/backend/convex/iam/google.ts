@@ -63,11 +63,15 @@ async function fail(
 	throw new GoogleError([message, detail].filter(Boolean).join(" "));
 }
 
-export function googleAuth(config: GoogleConfig, subject = config.adminEmail, scopes = SCOPE) {
+export function googleAuth(
+	config: GoogleConfig,
+	subject: string | null = config.adminEmail,
+	scopes = SCOPE,
+) {
 	const auth = new JWT({
 		email: config.serviceAccountEmail,
 		key: config.privateKey,
-		subject,
+		subject: subject ?? undefined,
 		scopes,
 	});
 	auth.transporter.defaults.fetchImplementation = globalThis.fetch;

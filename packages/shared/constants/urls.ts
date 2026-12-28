@@ -14,6 +14,11 @@ export const GOOGLE_CALENDAR_DEFAULT_SCOPES = [
 	"https://www.googleapis.com/auth/calendar.freebusy",
 ].join(" ");
 
+export const GOOGLE_DRIVE_API_URL = "https://www.googleapis.com/drive/v3/files";
+export const GOOGLE_DOCS_API_URL = "https://docs.googleapis.com/v1/documents";
+export const GOOGLE_DRIVE_SCOPE = "https://www.googleapis.com/auth/drive";
+export const BOARD_MEETINGS_FOLDER_ID = "1LzhUSleaceYwF4rP8tYUskEL9FZrQH0F";
+
 export const SLACK_CHANNEL_URL = "https://slack.com/app_redirect?channel=";
 export const SLACK_API_URL = "https://slack.com/api";
 export const COMPANY_FIRST_CONTACT_TEMPLATE_URL =
@@ -21,6 +26,10 @@ export const COMPANY_FIRST_CONTACT_TEMPLATE_URL =
 
 export const EVENT_EXPENSE_TEMPLATE_URL =
 	"https://docs.google.com/document/d/145cmreHoMfoTP42c8-NKPad-QEshoL7JOMRHdUnBqnM/edit";
+
+export function docUrl(docId: string) {
+	return `https://docs.google.com/document/d/${docId}/edit`;
+}
 
 export function roomUrl(room: string) {
 	return `https://ifirom.no/${encodeURIComponent(room.trim().toLocaleLowerCase("nb"))}`;

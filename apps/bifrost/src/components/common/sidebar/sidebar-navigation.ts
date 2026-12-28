@@ -10,6 +10,7 @@ import {
 	FileIcon,
 	GitForkIcon,
 	type LucideIcon,
+	PresentationIcon,
 	ReceiptIcon,
 	TrendingUpIcon,
 	TrophyIcon,
@@ -118,6 +119,11 @@ export const sidebarNavigation = {
 					title: "Semesterplan",
 					icon: CalendarRangeIcon,
 					path: "/semesterplan",
+				},
+				{
+					title: "Møter",
+					icon: PresentationIcon,
+					path: "/meetings",
 				},
 				{
 					title: "Mat",

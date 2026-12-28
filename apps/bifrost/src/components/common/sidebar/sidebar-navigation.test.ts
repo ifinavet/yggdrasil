@@ -20,7 +20,7 @@ describe("visibleSections", () => {
 		expect(titles(sections)).toEqual([
 			["Personer", ["Opptak", "Studenter"]],
 			["Bedrifter og økonomi", ["Bedrifter", "Produkter", "Fakturaer"]],
-			["Planlegging", ["Semesterplan", "Mat", "Skjemaer"]],
+			["Planlegging", ["Semesterplan", "Møter", "Mat", "Skjemaer"]],
 		]);
 	});
 
@@ -30,7 +30,7 @@ describe("visibleSections", () => {
 		expect(titles(sections)).toEqual([
 			["Personer", ["Opptak", "Studenter"]],
 			["Bedrifter og økonomi", ["Bedrifter", "Produkter", "Fakturaer"]],
-			["Planlegging", ["Semesterplan", "Skjemaer"]],
+			["Planlegging", ["Semesterplan", "Møter", "Skjemaer"]],
 		]);
 	});
 

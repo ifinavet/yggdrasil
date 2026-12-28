@@ -1,0 +1,103 @@
+"use node";
+
+import { formatOsloDate, osloDateTimeToEpoch } from "@workspace/shared/time";
+import { ConvexError, v } from "convex/values";
+import { internal } from "../_generated/api";
+import { action, internalAction } from "../functions";
+import { directoriesDisabled, googleConfig, slackConfig } from "../iam/config";
+import { slackClient } from "../iam/slack";
+import { googleDocsClient } from "./googleDocs";
+import type { NoticeJob } from "./notices";
+
+const linkedItems = v.array(v.object({ id: v.string(), name: v.string() }));
+
+const shortDay = (date: string) => formatOsloDate(osloDateTimeToEpoch(date, "12:00"), "dd.MM");
+const minutesTitle = (date: string) => `Styremøte ${shortDay(date)}`;
+const dateLine = (date: string) => `Dato: ${shortDay(date)}`;
+
+function requireDocs() {
+	const config = directoriesDisabled() ? null : googleConfig();
+	if (!config) throw new ConvexError("Google er ikke koblet til Bifrost her.");
+	return googleDocsClient(config);
+}
+
+function requireSlack() {
+	const config = directoriesDisabled() ? null : slackConfig();
+	if (!config) throw new ConvexError("Slack er ikke koblet til Bifrost her.");
+	return slackClient(config);
+}
+
+function errorMessage(error: unknown) {
+	if (error instanceof ConvexError) return String(error.data);
+	return error instanceof Error ? error.message : "Ukjent feil.";
+}
+
+async function prepareMinutes(job: NoticeJob): Promise<string> {
+	const { plan, announced, docId, previousMinutes } = job;
+	if (docId) {
+		if (announced && !plan.cancelled && announced.date !== plan.date)
+			await requireDocs().renameMinutes(docId, minutesTitle(plan.date), {
+				find: dateLine(announced.date),
+				replace: dateLine(plan.date),
+			});
+		return docId;
+	}
+	const previousTitle = previousMinutes ? minutesTitle(previousMinutes.date) : "";
+	return await requireDocs().createMinutes({
+		meetingId: job.meetingId,
+		title: minutesTitle(plan.date),
+		folders: job.folders,
+		templateId: job.templateId,
+		replacements: [
+			{ find: "Dato:", replace: dateLine(plan.date) },
+			{ find: "Ordstyrer:", replace: `Ordstyrer: ${job.chair}` },
+			{ find: "{{styret}}", replace: job.board.map((name) => `${name}:`).join("\n\n") },
+			{ find: "{{forrige møte}}", replace: previousTitle },
+		],
+		...(previousMinutes && { link: { text: previousTitle, docId: previousMinutes.docId } }),
+	});
+}
+
+export const sendNotice = internalAction({
+	args: { meetingId: v.id("boardMeetings") },
+	returns: v.null(),
+	handler: async (ctx, { meetingId }): Promise<null> => {
+		const job: NoticeJob | null = await ctx.runMutation(internal.boardMeetings.notices.claim, {
+			meetingId,
+		});
+		if (!job) return null;
+		try {
+			const docId = await prepareMinutes(job);
+			await ctx.runMutation(internal.boardMeetings.notices.complete, { job, docId });
+		} catch (error) {
+			await ctx.runMutation(internal.boardMeetings.notices.fail, {
+				meetingId,
+				error: errorMessage(error),
+			});
+		}
+		return null;
+	},
+});
+
+export const listOptions = action({
+	args: {},
+	returns: v.object({
+		channels: linkedItems,
+		templates: linkedItems,
+		problems: v.array(v.string()),
+	}),
+	handler: async (ctx) => {
+		await ctx.runQuery(internal.boardMeetings.access.requireAccess, {});
+		const [channels, templates] = await Promise.allSettled([
+			(async () => requireSlack().listJoinedChannels())(),
+			(async () => requireDocs().listTemplates())(),
+		]);
+		return {
+			channels: channels.status === "fulfilled" ? [...channels.value] : [],
+			templates: templates.status === "fulfilled" ? templates.value : [],
+			problems: [channels, templates].flatMap((result) =>
+				result.status === "rejected" ? [errorMessage(result.reason)] : [],
+			),
+		};
+	},
+});
