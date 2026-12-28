@@ -1,47 +1,24 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { formatSemesterDay } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { ExternalLink, Settings } from "lucide-react";
+import { Settings } from "lucide-react";
 import Link from "next/link";
-import { MeetingTable } from "./meeting-table";
+import { MeetingList, NextMeeting } from "./meeting-list";
 import { NewMeetingButton } from "./new-meeting-button";
 
 type Meetings = FunctionReturnType<typeof api.boardMeetings.meetings.list>;
 export type Meeting = Meetings["upcoming"][number];
-
-function NextMeeting({ meeting }: Readonly<{ meeting: Meeting }>) {
-	return (
-		<section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4">
-			<div>
-				<h3 className="font-semibold">
-					Neste styremøte: {formatSemesterDay(meeting.date, "longNoYear")}
-				</h3>
-				<p className="text-sm text-muted-foreground">
-					Kl. {meeting.time} i {meeting.room}
-				</p>
-			</div>
-			{meeting.docUrl && (
-				<Button asChild>
-					<a href={meeting.docUrl} target="_blank" rel="noopener noreferrer">
-						<ExternalLink aria-hidden /> Åpne saksliste
-					</a>
-				</Button>
-			)}
-		</section>
-	);
-}
 
 function MeetingLists({ configured, upcoming, past }: Readonly<Meetings>) {
 	const next = upcoming.find(({ status }) => status !== "cancelled" && status !== "collides");
 
 	if (!configured) {
 		return (
-			<div className="grid justify-items-start gap-3 rounded-lg border border-dashed p-6">
+			<div className="grid justify-items-start gap-4 rounded-lg border bg-card p-4 text-sm">
 				<p>Velg når styret møtes, så lager Bifrost møtene, dokumentene og innkallingene.</p>
 				<Button asChild>
 					<Link href="/meetings/settings">Sett opp styremøter</Link>
@@ -52,8 +29,11 @@ function MeetingLists({ configured, upcoming, past }: Readonly<Meetings>) {
 	return (
 		<>
 			{next && <NextMeeting meeting={next} />}
-			<MeetingTable title="Kommende møter" meetings={upcoming} />
-			{past.length > 0 && <MeetingTable title="Tidligere møter" meetings={past} />}
+			<MeetingList
+				title="Kommende møter"
+				meetings={upcoming.filter((meeting) => meeting !== next)}
+			/>
+			{past.length > 0 && <MeetingList title="Tidligere møter" meetings={past} />}
 		</>
 	);
 }

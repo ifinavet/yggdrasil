@@ -41,7 +41,7 @@ export function MovePanel({
 	}
 
 	return (
-		<div className="grid gap-4">
+		<div className="grid gap-4 border-t bg-muted/40 p-4">
 			{suggestions.length > 0 && (
 				<div className="grid gap-2">
 					<p className="text-sm text-muted-foreground">
@@ -68,10 +68,20 @@ export function MovePanel({
 					{error}
 				</p>
 			)}
-			<PlanForm id={meetingId} plan={{ date, time, room }} submitLabel="Lagre" onSubmit={move}>
+			<PlanForm
+				id={meetingId}
+				plan={{ date, time, room }}
+				submitLabel="Lagre endringen"
+				submitVariant="outline"
+				onSubmit={move}
+			>
+				<Button type="button" variant="ghost" onClick={onClose}>
+					Lukk
+				</Button>
 				<Button
 					type="button"
-					variant="outline"
+					variant="ghost"
+					className="text-destructive hover:text-destructive sm:ml-auto"
 					disabled={pending}
 					onClick={() =>
 						void run(async () => {
@@ -81,9 +91,6 @@ export function MovePanel({
 					}
 				>
 					Avlys møtet
-				</Button>
-				<Button type="button" variant="ghost" onClick={onClose}>
-					Lukk
 				</Button>
 			</PlanForm>
 			{status === "sent" && (

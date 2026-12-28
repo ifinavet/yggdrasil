@@ -80,6 +80,21 @@ function SettingsField<Value>({
 	);
 }
 
+function SettingsGroup({
+	title,
+	children,
+}: Readonly<{ title: string; children: React.ReactNode }>) {
+	return (
+		<fieldset className="rounded-lg border bg-card">
+			<legend className="sr-only">{title}</legend>
+			<p aria-hidden className="border-b px-4 py-3 text-sm font-medium">
+				{title}
+			</p>
+			<div className="grid gap-5 p-4">{children}</div>
+		</fieldset>
+	);
+}
+
 function DateField({
 	id,
 	label,
@@ -228,89 +243,96 @@ function SettingsForm({ saved }: Readonly<{ saved: Values | null }>) {
 					{problem}
 				</Note>
 			))}
-			<div className="grid gap-4 sm:grid-cols-2">
-				<form.Field name="firstDate">
-					{(field) => (
-						<DateField
-							id="first-date"
-							label="Første møte"
-							hint={
-								hasFirstDate
-									? `Møtene holdes på ${formatSemesterDay(values.firstDate, "longNoYear").split(" ")[0]}er.`
-									: "Ukedagen gjelder for alle møtene."
-							}
-							field={field}
-						/>
-					)}
-				</form.Field>
-				<form.Field name="lastDate">
-					{(field) => <DateField id="last-date" label="Siste møte" field={field} />}
-				</form.Field>
-				<form.Field name="intervalWeeks">
-					{(field) => (
-						<NumberSelectField
-							id="interval"
-							label="Hvor ofte"
-							options={MEETING_INTERVALS}
-							optionLabel={(weeks) => INTERVAL_LABELS[weeks]}
-							field={field}
-						/>
-					)}
-				</form.Field>
-				<form.Field name="noticeDays">
-					{(field) => (
-						<NumberSelectField
-							id="notice-days"
-							label="Send innkalling"
-							options={NOTICE_DAYS}
-							optionLabel={(days) => `${days} dager før`}
-							field={field}
-						/>
-					)}
-				</form.Field>
-				<form.Field name="time">
-					{(field) => <InputField id="time" label="Klokkeslett" type="time" field={field} />}
-				</form.Field>
-				<form.Field name="room">
-					{(field) => <InputField id="room" label="Rom" field={field} />}
-				</form.Field>
-				<form.Field name="channel">
-					{(field) => (
-						<LinkedField
-							id="channel"
-							label="Slack-kanal"
-							hint="Kanaler der Navet Bot er medlem"
-							prefix="#"
-							items={options?.channels ?? noItems}
-							field={field}
-						/>
-					)}
-				</form.Field>
-				<form.Field name="template">
-					{(field) => (
-						<LinkedField
-							id="template"
-							label="Mal i Google Docs"
-							hint="Dokumenter i Navet / Møter / Styremøter"
-							items={options?.templates ?? noItems}
-							field={field}
-						/>
-					)}
-				</form.Field>
-			</div>
-
-			<section className="grid gap-2">
-				<h3 className="font-semibold">Slik blir innkallingen i Slack</h3>
-				<div className="rounded-lg border bg-muted/40 p-4 text-sm">
-					<p className="font-semibold">Navet Bot</p>
-					<p className="font-semibold">Neste styremøte</p>
-					{hasFirstDate &&
-						meetingLines({ ...values, date: values.firstDate }).map((line) => (
-							<p key={line}>{line}</p>
-						))}
-					<p className="text-primary">Åpne saksliste</p>
+			<SettingsGroup title="Møteplan">
+				<div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
+					<form.Field name="firstDate">
+						{(field) => (
+							<DateField
+								id="first-date"
+								label="Første møte"
+								hint={
+									hasFirstDate
+										? `Møtene holdes på ${formatSemesterDay(values.firstDate, "longNoYear").split(" ")[0]}er.`
+										: "Ukedagen gjelder for alle møtene."
+								}
+								field={field}
+							/>
+						)}
+					</form.Field>
+					<form.Field name="lastDate">
+						{(field) => <DateField id="last-date" label="Siste møte" field={field} />}
+					</form.Field>
 				</div>
-			</section>
+				<div className="grid gap-x-4 gap-y-5 sm:grid-cols-3">
+					<form.Field name="intervalWeeks">
+						{(field) => (
+							<NumberSelectField
+								id="interval"
+								label="Hvor ofte"
+								options={MEETING_INTERVALS}
+								optionLabel={(weeks) => INTERVAL_LABELS[weeks]}
+								field={field}
+							/>
+						)}
+					</form.Field>
+					<form.Field name="time">
+						{(field) => <InputField id="time" label="Klokkeslett" type="time" field={field} />}
+					</form.Field>
+					<form.Field name="room">
+						{(field) => <InputField id="room" label="Rom" field={field} />}
+					</form.Field>
+				</div>
+			</SettingsGroup>
+			<SettingsGroup title="Innkalling">
+				<div className="grid gap-x-4 gap-y-5 sm:grid-cols-3">
+					<form.Field name="noticeDays">
+						{(field) => (
+							<NumberSelectField
+								id="notice-days"
+								label="Send innkalling"
+								options={NOTICE_DAYS}
+								optionLabel={(days) => `${days} dager før`}
+								field={field}
+							/>
+						)}
+					</form.Field>
+					<form.Field name="channel">
+						{(field) => (
+							<LinkedField
+								id="channel"
+								label="Slack-kanal"
+								hint="Kanaler der Navet Bot er medlem"
+								prefix="#"
+								items={options?.channels ?? noItems}
+								field={field}
+							/>
+						)}
+					</form.Field>
+					<form.Field name="template">
+						{(field) => (
+							<LinkedField
+								id="template"
+								label="Mal i Google Docs"
+								hint="Dokumenter i Navet / Møter / Styremøter"
+								items={options?.templates ?? noItems}
+								field={field}
+							/>
+						)}
+					</form.Field>
+				</div>
+				<div className="grid gap-2 text-sm">
+					<p className="font-medium">Slik blir innkallingen i Slack</p>
+					<div className="rounded-lg border bg-muted/40 p-4 text-sm">
+						<p className="font-semibold">Navet Bot</p>
+						<p className="font-semibold">Neste styremøte</p>
+						{hasFirstDate &&
+							meetingLines({ ...values, date: values.firstDate }).map((line) => (
+								<p key={line}>{line}</p>
+							))}
+						<p className="text-primary">Åpne saksliste</p>
+					</div>
+				</div>
+			</SettingsGroup>
 
 			{saveError && (
 				<p role="alert" className="text-sm font-medium text-destructive">
@@ -321,7 +343,7 @@ function SettingsForm({ saved }: Readonly<{ saved: Values | null }>) {
 				<form.Subscribe selector={(state) => state.isSubmitting}>
 					{(isSubmitting) => (
 						<Button type="submit" disabled={isSubmitting}>
-							{isSubmitting ? "Lagrer …" : "Lagre"}
+							{isSubmitting ? "Lagrer …" : "Lagre innstillingene"}
 						</Button>
 					)}
 				</form.Subscribe>

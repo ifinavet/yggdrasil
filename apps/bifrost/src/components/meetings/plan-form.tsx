@@ -15,12 +15,14 @@ export function PlanForm({
 	id,
 	plan,
 	submitLabel,
+	submitVariant,
 	onSubmit,
 	children,
 }: Readonly<{
 	id: string;
 	plan: Plan;
 	submitLabel: string;
+	submitVariant?: "outline";
 	onSubmit: (plan: Plan) => Promise<unknown>;
 	children?: ReactNode;
 }>) {
@@ -100,7 +102,7 @@ export function PlanForm({
 			<div className="flex flex-wrap gap-2">
 				<form.Subscribe selector={(state) => state.isSubmitting}>
 					{(isSubmitting) => (
-						<Button type="submit" disabled={isSubmitting}>
+						<Button type="submit" variant={submitVariant} disabled={isSubmitting}>
 							{isSubmitting ? "Lagrer …" : submitLabel}
 						</Button>
 					)}

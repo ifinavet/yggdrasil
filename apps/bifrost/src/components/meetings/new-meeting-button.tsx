@@ -23,7 +23,7 @@ export function NewMeetingButton() {
 
 	return (
 		<>
-			<Button disabled={!settings} onClick={() => setOpen(true)}>
+			<Button variant="outline" disabled={!settings} onClick={() => setOpen(true)}>
 				<Plus aria-hidden /> Nytt møte
 			</Button>
 			{settings && (

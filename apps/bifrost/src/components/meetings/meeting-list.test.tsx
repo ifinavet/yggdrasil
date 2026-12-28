@@ -4,8 +4,8 @@ import { ConvexError } from "convex/values";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MeetingList } from "./meeting-list";
 import type { Meeting } from "./meeting-overview";
-import { MeetingTable } from "./meeting-table";
 
 const calls = vi.hoisted(() => ({
 	reschedule: vi.fn(),
@@ -34,7 +34,7 @@ let container: HTMLDivElement;
 let root: Root;
 
 const render = (...meetings: Meeting[]) =>
-	act(() => root.render(<MeetingTable title="Kommende møter" meetings={meetings} />));
+	act(() => root.render(<MeetingList title="Kommende møter" meetings={meetings} />));
 const button = (label: string) =>
 	[...container.querySelectorAll("button")].find((node) => node.textContent === label);
 const click = (label: string) => act(async () => button(label)?.click());
@@ -53,8 +53,8 @@ afterEach(() => {
 
 describe("notice status", () => {
 	it.each([
-		[{ status: "planned" }, "Sendes 19. januar"],
-		[{ status: "sent" }, "Sendt 19. januar"],
+		[{ status: "planned" }, "Innkalling sendes 19. januar"],
+		[{ status: "sent" }, "Innkalling sendt 19. januar"],
 		[{ status: "cancelled" }, "Avlyst"],
 		[{ status: "collides", collision: "påskeuken" }, "Kolliderer med påskeuken"],
 		[{ status: "sent", collision: "påskeuken" }, "Kolliderer med påskeuken"],
