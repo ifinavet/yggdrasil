@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
 	grantRole,
@@ -12,7 +12,7 @@ import { api } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { AccessRole } from "../auth/accessRights";
 
-const candidates = api.feedback.draw.candidates;
+const { overview, drawWinner } = api.feedback.draw;
 const autumn = { semester: "høst", year: 2026 } as const;
 
 async function drawTester() {
@@ -61,14 +61,14 @@ async function drawTester() {
 			}),
 		);
 	const usernames = async (semester: { semester: "vår" | "høst"; year: number } = autumn) =>
-		(await asUser(t, admin).query(candidates, semester)).candidates.map(({ username }) => username);
+		(await asUser(t, admin).query(overview, semester)).candidates.map(({ username }) => username);
 
-	return { t, admin, campaign, invite, account, usernames };
+	return { t, companyId, admin, campaign, invite, account, usernames };
 }
 
 describe("draw candidates", () => {
 	it("lists each respondent once per semester", async () => {
-		const { t, admin, campaign, invite, usernames } = await drawTester();
+		const { t, companyId, admin, campaign, invite, usernames } = await drawTester();
 		const ada = await insertUser(t, "adalov@uio.no", { firstName: "Ada", lastName: "Lov" });
 		const bo = await insertUser(t, "BoBerg@ifi.uio.no", { firstName: "Bo", lastName: "Berg" });
 		const silent = await insertUser(t, "silent@uio.no");
@@ -78,6 +78,7 @@ describe("draw candidates", () => {
 		const spring = await campaign("2026-07-31T21:59:00Z");
 		const next = await campaign("2026-12-31T23:00:00Z");
 		await campaign("2026-10-01T16:00:00Z");
+		await insertEvent(t, companyId, { eventStart: Date.parse("2026-10-02T16:00:00Z") });
 		await invite(first.campaignId, ada._id);
 		await invite(last.campaignId, ada._id);
 		await invite(last.campaignId, bo._id);
@@ -85,8 +86,9 @@ describe("draw candidates", () => {
 		await invite(spring.campaignId, late._id);
 		await invite(next.campaignId, late._id);
 
-		expect(await asUser(t, admin).query(candidates, autumn)).toEqual({
+		expect(await asUser(t, admin).query(overview, autumn)).toEqual({
 			answeredEvents: 2,
+			winner: null,
 			candidates: [
 				{ userId: ada._id, name: "Ada Lov", username: "adalov" },
 				{ userId: bo._id, name: "Bo Berg", username: "boberg" },
@@ -161,13 +163,117 @@ describe("draw candidates", () => {
 		const { t } = await drawTester();
 		const user = await insertUser(t, "user@example.test");
 		if (role) await grantRole(t, user._id, role);
-		expect(await refusalMessageFrom(asUser(t, user).query(candidates, autumn))).toContain(
-			"Unauthorized",
-		);
+		const client = asUser(t, user);
+		expect(await refusalMessageFrom(client.query(overview, autumn))).toContain("Unauthorized");
+		expect(await refusalMessageFrom(client.mutation(drawWinner, autumn))).toContain("Unauthorized");
 	});
 
 	it("refuses a signed-out caller", async () => {
 		const { t } = await drawTester();
-		await expect(t.query(candidates, autumn)).rejects.toThrow();
+		await expect(t.query(overview, autumn)).rejects.toThrow();
+		await expect(t.mutation(drawWinner, autumn)).rejects.toThrow();
+	});
+});
+
+describe("winner draw", () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	async function readyDraw() {
+		const tester = await drawTester();
+		const { t, admin, campaign, invite } = tester;
+		const students = [];
+		const { campaignId } = await campaign("2026-10-01T16:00:00Z");
+		for (const name of ["ada", "bo", "cato"]) {
+			const student = await insertUser(t, `${name}@uio.no`, { firstName: name });
+			await invite(campaignId, student._id);
+			students.push(student);
+		}
+		return { ...tester, students, client: asUser(t, admin) };
+	}
+	const stubRandom = (value: number) =>
+		vi.spyOn(crypto, "getRandomValues").mockImplementation((values) => {
+			(values as unknown as Uint32Array)[0] = value;
+			return values;
+		});
+
+	it.each([
+		[0, "ada"],
+		[4, "bo"],
+		[2, "cato"],
+	])("saves the candidate at random value %i", async (value, username) => {
+		const { client } = await readyDraw();
+		const before = Date.now();
+		stubRandom(value);
+		await client.mutation(drawWinner, autumn);
+		const { winner } = await client.query(overview, autumn);
+		expect(winner).toMatchObject({ username, drawnBy: "Test Testesen" });
+		expect(winner?.drawnAt).toBeGreaterThanOrEqual(before);
+	});
+
+	it("allows one draw per semester", async () => {
+		const { t, client, students } = await readyDraw();
+		await client.mutation(drawWinner, autumn);
+		const { winner } = await client.query(overview, autumn);
+		const other = await insertUser(t, "other@example.test");
+		await grantRole(t, other._id, "super-admin");
+		for (const caller of [client, asUser(t, other)])
+			expect(await refusalMessageFrom(caller.mutation(drawWinner, autumn))).toContain(
+				"allerede trukket",
+			);
+		expect((await client.query(overview, autumn)).winner).toEqual(winner);
+		expect(students.map(({ _id }) => _id)).toContain(winner?.userId);
+		expect(await t.run((ctx) => ctx.db.query("giftCardDraws").collect())).toHaveLength(1);
+	});
+
+	it("saves one winner when two draws race", async () => {
+		const { t, client } = await readyDraw();
+		const results = await Promise.allSettled([
+			client.mutation(drawWinner, autumn),
+			client.mutation(drawWinner, autumn),
+		]);
+		expect(results.map(({ status }) => status).sort()).toEqual(["fulfilled", "rejected"]);
+		expect(await t.run((ctx) => ctx.db.query("giftCardDraws").collect())).toHaveLength(1);
+	});
+
+	it("keeps semesters apart", async () => {
+		const { client, campaign, invite, students } = await readyDraw();
+		const { campaignId } = await campaign("2026-03-01T16:00:00Z");
+		await invite(campaignId, students[0]?._id);
+		await client.mutation(drawWinner, autumn);
+		const spring = { semester: "vår", year: 2026 } as const;
+		expect((await client.query(overview, spring)).winner).toBeNull();
+		await client.mutation(drawWinner, spring);
+		expect((await client.query(overview, spring)).winner?.username).toBe("ada");
+	});
+
+	it("saves nothing without candidates", async () => {
+		const { t, admin } = await drawTester();
+		expect(await refusalMessageFrom(asUser(t, admin).mutation(drawWinner, autumn))).toContain(
+			"Ingen kan trekkes",
+		);
+		expect(await t.run((ctx) => ctx.db.query("giftCardDraws").collect())).toEqual([]);
+	});
+
+	it("outlives the accounts involved", async () => {
+		const { t, client } = await readyDraw();
+		await client.mutation(drawWinner, autumn);
+		const { winner } = await client.query(overview, autumn);
+		const former = await insertUser(t, "former@example.test");
+		await t.run(async (ctx) => {
+			const draw = await ctx.db.query("giftCardDraws").first();
+			if (!winner || !draw) return;
+			await ctx.db.patch(draw._id, { drawnBy: former._id });
+			await ctx.db.delete(former._id);
+			await ctx.db.patch(winner.userId, { email: "", firstName: "Slettet", deleted: true });
+		});
+		expect((await client.query(overview, autumn)).winner).toMatchObject({
+			name: "Slettet Testesen",
+			drawnBy: null,
+		});
+		expect(await refusalMessageFrom(client.mutation(drawWinner, autumn))).toContain(
+			"allerede trukket",
+		);
 	});
 });

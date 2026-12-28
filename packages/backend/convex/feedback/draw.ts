@@ -1,15 +1,19 @@
 import { isUioEmail, normalizeEmail } from "@workspace/shared/iam";
-import { v } from "convex/values";
-import type { Id } from "../_generated/dataModel";
+import type { SemesterRef } from "@workspace/shared/products";
+import { randomIndexBelow } from "@workspace/shared/utils";
+import { ConvexError, v } from "convex/values";
+import type { Doc, Id } from "../_generated/dataModel";
 import { adminRoles, requireRole } from "../auth/accessRights";
 import { eventsInSemester } from "../events/helper";
 import { eventSemesterValidator } from "../events/queries";
-import { type QueryCtx, query } from "../functions";
+import { mutation, type QueryCtx, query } from "../functions";
 import { accountStages, isCurrentStage } from "../iam/schema";
 import { latestCampaign } from "./delivery/campaigns";
 
 const MAX_MEMBERS = 500;
 const CURRENT_STAGES = accountStages.members.map(({ value }) => value).filter(isCurrentStage);
+
+const semesterArgs = { semester: eventSemesterValidator, year: v.number() };
 
 function displayUsername(email: string) {
 	const normalized = normalizeEmail(email);
@@ -49,31 +53,80 @@ async function eventRespondents(ctx: QueryCtx, eventId: Id<"events">) {
 	return invites.flatMap(({ userId }) => userId ?? []);
 }
 
-export const candidates = query({
-	args: { semester: eventSemesterValidator, year: v.number() },
-	handler: async (ctx, { semester, year }) => {
+function person(user: Doc<"users">) {
+	return {
+		userId: user._id,
+		name: `${user.firstName} ${user.lastName}`,
+		username: displayUsername(user.email),
+	};
+}
+
+async function loadCandidates(ctx: QueryCtx, { semester, year }: SemesterRef) {
+	const [events, members] = await Promise.all([
+		eventsInSemester(ctx, semester, year),
+		loadMembers(ctx),
+	]);
+	const respondents = await Promise.all(events.map(({ _id }) => eventRespondents(ctx, _id)));
+	const userIds = [...new Set(respondents.flat())].filter((userId) => !members.userIds.has(userId));
+	const users = await Promise.all(userIds.map((userId) => ctx.db.get(userId)));
+	return {
+		answeredEvents: respondents.filter(({ length }) => length > 0).length,
+		candidates: users
+			.flatMap((user) =>
+				user && !user.deleted && !members.emails.has(normalizeEmail(user.email))
+					? person(user)
+					: [],
+			)
+			.sort((first, second) => first.name.localeCompare(second.name, "nb")),
+	};
+}
+
+async function findDraw(ctx: QueryCtx, { semester, year }: SemesterRef) {
+	return await ctx.db
+		.query("giftCardDraws")
+		.withIndex("by_year_and_semester", (index) => index.eq("year", year).eq("semester", semester))
+		.unique();
+}
+
+async function loadWinner(ctx: QueryCtx, semester: SemesterRef) {
+	const draw = await findDraw(ctx, semester);
+	if (!draw) return null;
+	const [winner, drawer] = await Promise.all([ctx.db.get(draw.winnerId), ctx.db.get(draw.drawnBy)]);
+	return (
+		winner && {
+			...person(winner),
+			drawnAt: draw.drawnAt,
+			drawnBy: drawer && person(drawer).name,
+		}
+	);
+}
+
+export const overview = query({
+	args: semesterArgs,
+	handler: async (ctx, semester) => {
 		await requireRole(ctx, adminRoles);
-		const [events, members] = await Promise.all([
-			eventsInSemester(ctx, semester, year),
-			loadMembers(ctx),
+		const [candidates, winner] = await Promise.all([
+			loadCandidates(ctx, semester),
+			loadWinner(ctx, semester),
 		]);
-		const respondents = await Promise.all(events.map(({ _id }) => eventRespondents(ctx, _id)));
-		const userIds = [...new Set(respondents.flat())].filter(
-			(userId) => !members.userIds.has(userId),
-		);
-		const users = await Promise.all(userIds.map((userId) => ctx.db.get(userId)));
-		return {
-			answeredEvents: respondents.filter(({ length }) => length > 0).length,
-			candidates: users
-				.flatMap((user) => {
-					if (!user || user.deleted || members.emails.has(normalizeEmail(user.email))) return [];
-					return {
-						userId: user._id,
-						name: `${user.firstName} ${user.lastName}`,
-						username: displayUsername(user.email),
-					};
-				})
-				.sort((first, second) => first.name.localeCompare(second.name, "nb")),
-		};
+		return { ...candidates, winner };
+	},
+});
+
+export const drawWinner = mutation({
+	args: semesterArgs,
+	handler: async (ctx, semester) => {
+		const admin = await requireRole(ctx, adminRoles);
+		if (await findDraw(ctx, semester))
+			throw new ConvexError("Vinneren for dette semesteret er allerede trukket.");
+		const { candidates } = await loadCandidates(ctx, semester);
+		const winner = candidates[randomIndexBelow(candidates.length)];
+		if (!winner) throw new ConvexError("Ingen kan trekkes for dette semesteret.");
+		await ctx.db.insert("giftCardDraws", {
+			...semester,
+			winnerId: winner.userId,
+			drawnBy: admin._id,
+			drawnAt: Date.now(),
+		});
 	},
 });

@@ -3,12 +3,16 @@
 import { api } from "@workspace/backend/convex/api";
 import {
 	previousSemesters,
+	type SemesterRef,
 	STATS_WINDOW_SIZE,
 	semesterFromKey,
 	semesterKey,
+	semesterLabel,
 } from "@workspace/shared/products";
-import { latestSemester } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate, latestSemester } from "@workspace/shared/time";
+import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
+import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
 import {
 	Table,
 	TableBody,
@@ -17,16 +21,14 @@ import {
 	TableHeader,
 	TableRow,
 } from "@workspace/ui/components/table";
-import { useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { CopyIcon, GiftIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { currentSemester, SemesterSelect } from "@/components/products/semester-select";
-import { randomIndexBelow } from "@/utils/random";
 
-type Draw = FunctionReturnType<typeof api.feedback.draw.candidates>;
-type Candidate = Draw["candidates"][number];
+type Draw = FunctionReturnType<typeof api.feedback.draw.overview>;
 
 function counted(count: number, singular: string, plural: string) {
 	return `${count} ${count === 1 ? singular : plural}`;
@@ -34,7 +36,8 @@ function counted(count: number, singular: string, plural: string) {
 
 export function GiftCardDraw() {
 	const [semester, setSemester] = useState(() => semesterKey(latestSemester(Date.now())));
-	const draw = useQuery(api.feedback.draw.candidates, semesterFromKey(semester));
+	const selected = semesterFromKey(semester);
+	const draw = useQuery(api.feedback.draw.overview, selected);
 
 	return (
 		<section className="flex max-w-2xl flex-col gap-6">
@@ -50,7 +53,7 @@ export function GiftCardDraw() {
 				/>
 			</div>
 			{draw ? (
-				<CandidateDraw key={semester} draw={draw} />
+				<SemesterDraw key={semester} semester={selected} draw={draw} />
 			) : (
 				<output className="text-sm text-muted-foreground">Henter deltakere …</output>
 			)}
@@ -58,11 +61,21 @@ export function GiftCardDraw() {
 	);
 }
 
-function CandidateDraw({ draw: { candidates, answeredEvents } }: Readonly<{ draw: Draw }>) {
-	const [winner, setWinner] = useState<Candidate>();
+function SemesterDraw({
+	semester,
+	draw: { candidates, answeredEvents, winner },
+}: Readonly<{ semester: SemesterRef; draw: Draw }>) {
+	const drawWinner = useMutation(api.feedback.draw.drawWinner);
+	const [confirming, setConfirming] = useState(false);
 
-	if (candidates.length === 0)
-		return <p className="text-sm">Ingen kan trekkes for dette semesteret.</p>;
+	async function confirmDraw() {
+		try {
+			await drawWinner(semester);
+		} catch (error) {
+			toast.error(convexErrorMessage(error, "Kunne ikke trekke en vinner. Prøv igjen."));
+		}
+		return true;
+	}
 
 	async function copyUsernames() {
 		try {
@@ -75,49 +88,78 @@ function CandidateDraw({ draw: { candidates, answeredEvents } }: Readonly<{ draw
 
 	return (
 		<>
-			<div className="flex flex-wrap items-center justify-between gap-4">
-				<p className="font-medium">
-					{counted(candidates.length, "person", "personer")} fra{" "}
-					{counted(answeredEvents, "arrangement", "arrangementer")}
-				</p>
-				<div className="flex gap-2">
-					<Button variant="outline" onClick={() => void copyUsernames()}>
-						<CopyIcon />
-						Kopier brukernavn
-					</Button>
-					<Button onClick={() => setWinner(candidates[randomIndexBelow(candidates.length)])}>
-						<GiftIcon />
-						{winner ? "Trekk på nytt" : "Trekk vinner"}
-					</Button>
-				</div>
-			</div>
-			<output className="block empty:hidden">
-				{winner && (
-					<span className="flex flex-col gap-1 rounded-lg bg-primary-light px-5 py-4">
-						<span className="text-sm">Vinner</span>
-						<span className="text-xl font-bold">{winner.name}</span>
-						<span>{winner.username}</span>
-					</span>
-				)}
-			</output>
-			<div className="overflow-hidden rounded-lg border bg-card">
-				<Table>
-					<TableHeader>
-						<TableRow>
-							<TableHead>Navn</TableHead>
-							<TableHead>Brukernavn</TableHead>
-						</TableRow>
-					</TableHeader>
-					<TableBody>
-						{candidates.map(({ userId, name, username }) => (
-							<TableRow key={userId}>
-								<TableCell>{name}</TableCell>
-								<TableCell>{username}</TableCell>
-							</TableRow>
-						))}
-					</TableBody>
-				</Table>
-			</div>
+			{winner && <Winner winner={winner} />}
+			{candidates.length === 0 ? (
+				<p className="text-sm">Ingen kan trekkes for dette semesteret.</p>
+			) : (
+				<>
+					<div className="flex flex-wrap items-center justify-between gap-4">
+						<p className="font-medium">
+							{counted(candidates.length, "person", "personer")} fra{" "}
+							{counted(answeredEvents, "arrangement", "arrangementer")}
+						</p>
+						<div className="flex gap-2">
+							<Button variant="outline" onClick={() => void copyUsernames()}>
+								<CopyIcon />
+								Kopier brukernavn
+							</Button>
+							{!winner && (
+								<Button onClick={() => setConfirming(true)}>
+									<GiftIcon />
+									Trekk vinner
+								</Button>
+							)}
+						</div>
+					</div>
+					<CandidateTable candidates={candidates} />
+				</>
+			)}
+			<ConfirmDialog
+				open={confirming}
+				onOpenChange={setConfirming}
+				title={`Trekke vinner for ${semesterLabel(semester)}?`}
+				description="Vinneren lagres, og det kan bare trekkes én gang per semester. Vent til alle skjemaene er stengt, så alle får være med."
+				confirmLabel="Trekk vinner"
+				onConfirm={confirmDraw}
+			/>
 		</>
+	);
+}
+
+function Winner({ winner }: Readonly<{ winner: NonNullable<Draw["winner"]> }>) {
+	const drawnOn = formatOsloDate(winner.drawnAt, DATE_PATTERNS.shortDateWithYear);
+	return (
+		<output className="flex flex-col gap-1 rounded-lg bg-primary-light px-5 py-4">
+			<span className="text-sm">Vinner</span>
+			<span className="text-xl font-bold">{winner.name}</span>
+			<span>{winner.username}</span>
+			<span className="text-sm">
+				Trukket {drawnOn}
+				{winner.drawnBy && ` av ${winner.drawnBy}`}
+			</span>
+		</output>
+	);
+}
+
+function CandidateTable({ candidates }: Readonly<{ candidates: Draw["candidates"] }>) {
+	return (
+		<div className="overflow-hidden rounded-lg border bg-card">
+			<Table>
+				<TableHeader>
+					<TableRow>
+						<TableHead>Navn</TableHead>
+						<TableHead>Brukernavn</TableHead>
+					</TableRow>
+				</TableHeader>
+				<TableBody>
+					{candidates.map(({ userId, name, username }) => (
+						<TableRow key={userId}>
+							<TableCell>{name}</TableCell>
+							<TableCell>{username}</TableCell>
+						</TableRow>
+					))}
+				</TableBody>
+			</Table>
+		</div>
 	);
 }
