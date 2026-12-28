@@ -1,16 +1,15 @@
 "use client";
 
+import { formatDay, toIsoDay } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { Calendar } from "@workspace/ui/components/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
 import { cn } from "@workspace/ui/lib/utils";
-import { format, parse } from "date-fns";
+import { parseISO } from "date-fns";
 import { nb } from "date-fns/locale";
 import { CalendarIcon } from "lucide-react";
 import { useState } from "react";
 import type { Matcher } from "react-day-picker";
-
-const ISO_DAY = "yyyy-MM-dd";
 
 const YEARS_BACK = 10;
 const YEARS_AHEAD = 5;
@@ -35,7 +34,7 @@ export function DatePicker({
 	yearsAhead?: number;
 }>) {
 	const [open, setOpen] = useState(false);
-	const selected = value ? parse(value, ISO_DAY, new Date()) : undefined;
+	const selected = value ? parseISO(value) : undefined;
 	const thisYear = new Date().getFullYear();
 	const startMonth = new Date(Math.min(thisYear - YEARS_BACK, selected?.getFullYear() ?? thisYear), 0);
 	const endMonth = new Date(Math.max(thisYear + yearsAhead, selected?.getFullYear() ?? thisYear), 11);
@@ -61,7 +60,7 @@ export function DatePicker({
 					)}
 				>
 					<CalendarIcon className="text-muted-foreground" />
-					{selected ? format(selected, "dd.MM.yyyy") : "Velg dato"}
+					{selected ? formatDay(value, "numeric") : "Velg dato"}
 				</Button>
 			</PopoverTrigger>
 			<PopoverContent className="w-auto p-0" align="start">
@@ -77,7 +76,7 @@ export function DatePicker({
 					disabled={disabledDays}
 					onSelect={(date) => {
 						if (!date) return;
-						onChange(format(date, ISO_DAY));
+						onChange(toIsoDay(date));
 						setOpen(false);
 					}}
 				/>

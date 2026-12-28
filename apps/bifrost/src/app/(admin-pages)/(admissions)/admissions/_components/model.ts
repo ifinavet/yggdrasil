@@ -1,6 +1,6 @@
 import type { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
-import { formatOsloDate, osloToday } from "@workspace/shared/time";
+import { osloToday } from "@workspace/shared/time";
 import type { FunctionReturnType } from "convex/server";
 import { addDays, parseISO } from "date-fns";
 
@@ -36,10 +36,6 @@ export const decisionLabels: Record<Decision, string> = {
 	rejected: "Avslått",
 };
 export { minutesToClock as clock } from "@workspace/shared/time";
-export function dateLabel(day: string) {
-	return formatOsloDate(new Date(`${day}T12:00:00Z`).getTime(), "EEE d. MMM");
-}
-
 export function firstSelectableDays(
 	dates: Readonly<{ applicationStart: string; applicationEnd: string; interviewStart: string }>,
 	today: Date,

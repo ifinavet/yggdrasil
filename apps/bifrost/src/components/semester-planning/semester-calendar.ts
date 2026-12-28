@@ -1,25 +1,15 @@
 import { capitalize } from "@workspace/shared/utils";
-import { differenceInCalendarMonths, format, parse } from "date-fns";
+import { differenceInCalendarMonths, format, parseISO } from "date-fns";
 import { nb } from "date-fns/locale";
-
-const ISO_DAY = "yyyy-MM-dd";
 
 export const CALENDAR_CELL =
 	"grid h-9 w-full place-items-center rounded-md text-[13px] tabular-nums";
 
-export function toCalendarDay(date: string): Date {
-	return parse(date, ISO_DAY, new Date());
-}
-
-export function toSemesterDay(day: Date): string {
-	return format(day, ISO_DAY);
-}
-
 export function semesterCalendarProps(first: string, last: string, monthsClassName: string) {
-	const firstDay = toCalendarDay(first);
+	const firstDay = parseISO(first);
 	return {
 		month: firstDay,
-		numberOfMonths: differenceInCalendarMonths(toCalendarDay(last), firstDay) + 1,
+		numberOfMonths: differenceInCalendarMonths(parseISO(last), firstDay) + 1,
 		hideNavigation: true,
 		disableNavigation: true,
 		showOutsideDays: false,

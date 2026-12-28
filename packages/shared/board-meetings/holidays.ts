@@ -1,5 +1,6 @@
 import { gregorianEaster } from "date-easter";
-import { addDays, differenceInCalendarDays, formatISO, parseISO } from "date-fns";
+import { addDays, differenceInCalendarDays, parseISO } from "date-fns";
+import { toIsoDay } from "../time";
 
 const FIXED_HOLIDAYS: Readonly<Record<string, string>> = {
 	"01-01": "1. nyttårsdag",
@@ -18,7 +19,7 @@ const EASTER_MONDAY = 1;
 const CHRISTMAS = { first: "12-23", last: "12-31" };
 
 export function addIsoDays(date: string, days: number): string {
-	return formatISO(addDays(parseISO(date), days), { representation: "date" });
+	return toIsoDay(addDays(parseISO(date), days));
 }
 
 export function holidayName(date: string): string | undefined {

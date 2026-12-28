@@ -1,6 +1,7 @@
 export { fromBase64, toBase64 } from "./base";
 export { capitalize } from "./capitalize";
 export { convexErrorMessage, isMissingDocumentError } from "./convex-error";
+export { andList, orList } from "./list";
 export { nameKey } from "./name-key";
 export { placeholderKeys } from "./placeholder-keys";
 export { randomIndexBelow } from "./random";

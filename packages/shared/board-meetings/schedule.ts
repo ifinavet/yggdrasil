@@ -1,19 +1,15 @@
-import { getISODay, parseISO } from "date-fns";
-import { formatSemesterDay, type SemesterRef } from "../time";
+import { isWeekend, parseISO } from "date-fns";
+import { formatDay, type SemesterRef, termOfDay } from "../time";
 import { addIsoDays } from "./holidays";
 
-const AUTUMN_START = "07-01";
+const JULY = 6;
 const DAYS_PER_WEEK = 7;
-const FRIDAY = 5;
 const MIN_DAYS_BETWEEN = 3;
 const SUGGESTED_OFFSETS = [-7, 7, 1, 2, -1, 8, -6, 14];
 const MAX_SUGGESTIONS = 3;
 
 export function meetingSemester(date: string): SemesterRef {
-	return {
-		year: Number(date.slice(0, 4)),
-		term: date.slice(5) < AUTUMN_START ? "spring" : "autumn",
-	};
+	return termOfDay(date, JULY);
 }
 
 export function meetingDates({
@@ -55,7 +51,7 @@ export function suggestDates(
 		.filter(
 			(option) =>
 				option > today &&
-				getISODay(parseISO(option)) <= FRIDAY &&
+				!isWeekend(parseISO(option)) &&
 				!crowded.has(option) &&
 				!collision(option),
 		)
@@ -71,7 +67,7 @@ export function meetingLines({
 }: Readonly<{ date: string; time: string; room: string; secretary?: string }>): string[] {
 	return [
 		`📍 ${room}`,
-		`🕢 Kl. ${time}, ${formatSemesterDay(date, "longNoYear")}`,
+		`🕢 Kl. ${time}, ${formatDay(date, "longNoYear")}`,
 		...(secretary ? [`Referent: ${secretary}`] : []),
 	];
 }

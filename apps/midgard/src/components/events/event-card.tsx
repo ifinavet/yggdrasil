@@ -1,4 +1,4 @@
-import { humanReadableDate } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { CalendarDays, Users } from "lucide-react";
 import Image from "next/image";
 
@@ -36,7 +36,8 @@ export default function EventCard({ event }: Readonly<{ event: EventCardType }>)
 							<Users /> {event.participationLimit}
 						</p>
 						<p className="flex gap-2">
-							<CalendarDays /> {humanReadableDate(event.eventDate)}
+							<CalendarDays />{" "}
+							{formatOsloDate(event.eventDate.getTime(), DATE_PATTERNS.weekdayDate)}
 						</p>
 					</div>
 				)}

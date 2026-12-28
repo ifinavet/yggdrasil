@@ -1,7 +1,7 @@
 import type { api } from "@workspace/backend/convex/api";
 import { meetingSemester } from "@workspace/shared/board-meetings";
 import { semesterName } from "@workspace/shared/semester/labels";
-import { formatSemesterDay } from "@workspace/shared/time";
+import { formatDay } from "@workspace/shared/time";
 import type { FunctionReturnType } from "convex/server";
 import { matchesAny } from "@/lib/search";
 import type { Meeting } from "./meeting-overview";
@@ -61,7 +61,7 @@ export function searchMeetings(meetings: readonly MeetingEntry[], search: string
 	return meetings.filter(({ date, secretary, chair, name }) => {
 		const [year, month, day] = date.split("-");
 		const texts = [
-			formatSemesterDay(date, "longNoYear"),
+			formatDay(date, "longNoYear"),
 			`${day}.${month}.${year}`,
 			`${Number(day)}.${Number(month)}.${year}`,
 			semesterOn(date),

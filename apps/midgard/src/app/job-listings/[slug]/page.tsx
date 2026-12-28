@@ -1,6 +1,6 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { humanReadableDateTime } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import ResponsiveCenterContainer from "@workspace/ui/components/responsive-center-container";
 import { SafeHtml } from "@workspace/ui/components/safe-html";
@@ -55,7 +55,7 @@ export default async function JobListingPage({ params }: JobListingParams) {
 						<div className="grid h-fit grid-cols-2 items-center justify-between gap-4 rounded-xl bg-primary px-10 pt-6 pb-12 text-primary-foreground md:px-16 md:pt-8">
 							<p className="flex items-center gap-2 font-semibold text-pretty md:text-lg">
 								<CalendarDays className="size-8" />{" "}
-								{humanReadableDateTime(new Date(listing.deadline))}
+								{formatOsloDate(listing.deadline, DATE_PATTERNS.weekdayDateTime)}
 							</p>
 							<p className="flex items-center gap-2 font-semibold md:text-lg">
 								<BriefcaseBusiness className="size-8" /> {listing.type}

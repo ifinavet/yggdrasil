@@ -1,8 +1,4 @@
-import {
-	humanReadableDate,
-	humanReadableDateTime,
-	humanReadableTime,
-} from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { CalendarDays, Clock, Users } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -39,7 +35,7 @@ function getRegistrationStatus(event: EventWithParticipationCount) {
 
 	let statusMessage = "Det er fortsatt ledige plasser";
 	if (!registrationIsOpen) {
-		statusMessage = `Påmeldingen åpner ${humanReadableDateTime(registrationOpensDate)}`;
+		statusMessage = `Påmeldingen åpner ${formatOsloDate(registrationOpensDate.getTime(), DATE_PATTERNS.weekdayDateTime)}`;
 	} else if (participants >= participantsLimit) {
 		statusMessage = "Påmeldingen er full, sett deg på venteliste!";
 	} else if (registrationOpenToday) {
@@ -115,11 +111,11 @@ function EventMetadata({
 		<div className="flex w-full flex-col justify-between gap-2 pb-2 text-lg font-semibold sm:flex-row">
 			<div className="flex items-center gap-2">
 				<CalendarDays className="size-6" />
-				{humanReadableDate(new Date(eventStart))}
+				{formatOsloDate(eventStart, DATE_PATTERNS.weekdayDate)}
 			</div>
 			<div className="flex items-center gap-2">
 				<Clock className="size-6" />
-				{humanReadableTime(new Date(eventStart))}
+				{formatOsloDate(eventStart, DATE_PATTERNS.time)}
 			</div>
 			<div className="flex items-center gap-2">
 				<Users className="size-6" />

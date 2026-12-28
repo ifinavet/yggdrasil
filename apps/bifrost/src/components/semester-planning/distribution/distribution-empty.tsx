@@ -2,7 +2,7 @@
 
 import type { Doc } from "@workspace/backend/convex/dataModel";
 import { huginUrl } from "@workspace/shared/constants/hugin-url";
-import { formatSemesterDay } from "@workspace/shared/time";
+import { formatDay } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { Panel } from "@workspace/ui/components/products/panel";
 import { Link2 } from "lucide-react";
@@ -19,7 +19,7 @@ function formStatus(semester: Doc<"semesters">, dates: readonly Doc<"semesterDat
 	const closed = dates.filter((date) => date.closedLabel !== undefined).length;
 	const details = [
 		...(semester.applicationDeadline
-			? [`Søknadsfrist ${formatSemesterDay(semester.applicationDeadline, "long")}`]
+			? [`Søknadsfrist ${formatDay(semester.applicationDeadline, "long")}`]
 			: []),
 		`${dates.length - closed} åpne datoer`,
 		`${closed} stengt`,

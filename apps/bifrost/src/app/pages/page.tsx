@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { humanReadableFullDateTime } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import {
 	Card,
@@ -39,7 +39,7 @@ export default function PagesPage() {
 								<CardDescription>{page.published ? "Publisert" : "Ikke publisert"}</CardDescription>
 							</CardHeader>
 							<CardContent>
-								<p>Sist oppdatert: {humanReadableFullDateTime(new Date(page.updatedAt))}</p>
+								<p>Sist oppdatert: {formatOsloDate(page.updatedAt, DATE_PATTERNS.fullDateTime)}</p>
 							</CardContent>
 						</Card>
 					</Link>

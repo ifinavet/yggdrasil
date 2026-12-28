@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { formatOsloDate } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
@@ -48,7 +48,9 @@ function RoundRow({
 		<TableRow className={cn(pending && "text-muted-foreground")}>
 			<TableCell>
 				{round === 0 ? "Skjema" : "Påminnelse"}
-				<span className="ml-2 text-muted-foreground">{formatOsloDate(at, "d. MMM")}</span>
+				<span className="ml-2 text-muted-foreground">
+					{formatOsloDate(at, DATE_PATTERNS.shortDate)}
+				</span>
 			</TableCell>
 			<TableCell className="text-right">{pending ? null : sent}</TableCell>
 			<TableCell className="text-right">{pending ? null : delivered}</TableCell>

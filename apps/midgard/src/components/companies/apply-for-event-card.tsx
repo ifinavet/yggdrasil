@@ -3,7 +3,7 @@ import { huginUrl } from "@workspace/shared/constants/hugin-url";
 import { semesterName } from "@workspace/shared/semester/labels";
 import {
 	defaultApplicationSemester,
-	formatSemesterDay,
+	formatDay,
 	osloToday,
 	type SemesterRef,
 } from "@workspace/shared/time";
@@ -62,7 +62,7 @@ export function ApplyForEventCardContent({
 	href?: string;
 	className?: string;
 }>) {
-	const deadline = formatSemesterDay(semester.applicationDeadline, "long");
+	const deadline = formatDay(semester.applicationDeadline, "long");
 	const deadlinePassed = semester.applicationDeadline < today;
 
 	return (

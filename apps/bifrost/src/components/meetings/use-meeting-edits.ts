@@ -1,6 +1,6 @@
 import { api } from "@workspace/backend/convex/api";
 import { UNDO_WINDOW_MS } from "@workspace/shared/constants";
-import { formatSemesterDay } from "@workspace/shared/time";
+import { formatDay } from "@workspace/shared/time";
 import { showUndoToast } from "@workspace/ui/components/undo-toast";
 import { useMutation } from "convex/react";
 import type { BoardMember, Meeting } from "./meeting-overview";
@@ -26,7 +26,7 @@ export function useMeetingEdits({ _id: meetingId, date, time, room }: Meeting) {
 			await reschedule({ meetingId, date, time, room, ...changes });
 			offerUndo(
 				changes.date
-					? `Møtet er flyttet til ${formatSemesterDay(changes.date, "longNoYear")}.`
+					? `Møtet er flyttet til ${formatDay(changes.date, "longNoYear")}.`
 					: "Møtet er endret.",
 			);
 		},

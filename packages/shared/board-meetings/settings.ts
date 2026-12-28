@@ -1,4 +1,4 @@
-import { differenceInCalendarDays, getISODay, parseISO } from "date-fns";
+import { differenceInCalendarDays, isWeekend, parseISO } from "date-fns";
 import { z } from "zod";
 import { isClockTime, isIsoDate } from "../time";
 
@@ -10,7 +10,6 @@ export const DEFAULT_MEETING_TIME = "07:30";
 export const DEFAULT_MEETING_ROOM = "Awk";
 
 const MAX_SERIES_DAYS = 366;
-const FRIDAY = 5;
 
 const meetingDateSchema = z.string().refine(isIsoDate, "Velg en dato.");
 const meetingTimeSchema = z.string().refine(isClockTime, "Skriv et klokkeslett, som 07:30.");
@@ -50,7 +49,7 @@ export const meetingSettingsSchema = z
 		if (!isIsoDate(firstDate) || !isIsoDate(lastDate)) return;
 		const refuse = (path: string, message: string) =>
 			context.addIssue({ code: "custom", path: [path], message });
-		if (getISODay(parseISO(firstDate)) > FRIDAY) refuse("firstDate", "Velg en ukedag.");
+		if (isWeekend(parseISO(firstDate))) refuse("firstDate", "Velg en ukedag.");
 		const days = differenceInCalendarDays(parseISO(lastDate), parseISO(firstDate));
 		if (days < 0) refuse("lastDate", "Siste møte må være etter det første.");
 		if (days > MAX_SERIES_DAYS) refuse("lastDate", "Planlegg høyst ett år om gangen.");

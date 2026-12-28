@@ -23,6 +23,7 @@ import {
 	latestSemester,
 	MINUTE_MS,
 	osloDateTimeToEpoch,
+	osloToday,
 	TERM_BY_SEMESTER,
 } from "@workspace/shared/time";
 import type { WithoutSystemFields } from "convex/server";
@@ -171,8 +172,7 @@ type Random = ReturnType<typeof randomTools>;
 type Foundation = { companyIds: Id<"companies">[]; userIds: Id<"users">[] };
 type Registrant = { userId: Id<"users">; at: number };
 
-const osloDay = (at: number) => formatOsloDate(at, "yyyy-MM-dd");
-const osloTime = (at: number, time: string) => osloDateTimeToEpoch(osloDay(at), time);
+const osloTime = (at: number, time: string) => osloDateTimeToEpoch(osloToday(at), time);
 
 function weightedSample<T>(
 	random: Random,
@@ -524,7 +524,7 @@ async function insertSeedDates(ctx: MutationCtx, semester: InsightSemester) {
 			Array.from({ length: 10 }, (_, week) =>
 				ctx.db.insert("semesterDates", {
 					semesterId,
-					date: formatOsloDate(start + (30 + week * 7) * DAY_MS, "yyyy-MM-dd"),
+					date: osloToday(start + (30 + week * 7) * DAY_MS),
 				}),
 			),
 		);
@@ -605,7 +605,7 @@ export const insertAnsweredOffers = internalMutation({
 					const sentAt = Math.min(start, now) - random.between({ min: 12, max: 40 }) * DAY_MS;
 					return ctx.db.insert("companyApplicationOffers", {
 						applicationId: application._id,
-						date: formatOsloDate(start + (30 + index) * DAY_MS, "yyyy-MM-dd"),
+						date: osloToday(start + (30 + index) * DAY_MS),
 						productId: application.productId,
 						maxStudents: application.maxStudents,
 						linkToken: `local-answered-${semesterId}-${index}`,

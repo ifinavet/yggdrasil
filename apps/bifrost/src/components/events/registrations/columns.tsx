@@ -3,7 +3,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { ATTENDANCE_STATUS_LABELS, type RegistrationStatus } from "@workspace/shared/constants";
-import { humanReadableFullDateTime } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -73,7 +73,9 @@ export const createColumns = (
 		accessorKey: "registrationTime",
 		header: "Påmeldings tidspunkt",
 		cell: ({ row }) => {
-			return <>{humanReadableFullDateTime(row.original.registrationTime)}</>;
+			return (
+				<>{formatOsloDate(row.original.registrationTime.getTime(), DATE_PATTERNS.fullDateTime)}</>
+			);
 		},
 	},
 	{

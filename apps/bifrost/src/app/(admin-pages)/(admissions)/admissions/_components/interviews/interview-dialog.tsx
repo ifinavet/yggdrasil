@@ -3,6 +3,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
 import {
 	coversWindow,
+	DATE_PATTERNS,
 	formatOsloDate,
 	localWindow,
 	osloDateTimeToEpoch,
@@ -58,7 +59,7 @@ export function InterviewDialog({
 	}
 	const form = useAppForm({
 		defaultValues: {
-			start: preset ? formatOsloDate(preset.startAt, "yyyy-MM-dd'T'HH:mm") : "",
+			start: preset ? formatOsloDate(preset.startAt, DATE_PATTERNS.inputDateTime) : "",
 			room: preset?.room ?? period.room,
 			interviewerIds: preset ? [...preset.interviewerIds] : ([] as Id<"users">[]),
 			confirmed: false,
@@ -153,8 +154,8 @@ export function InterviewDialog({
 								id="interview-time"
 								type="datetime-local"
 								required
-								min={formatOsloDate(period.interviewStartAt, "yyyy-MM-dd'T'HH:mm")}
-								max={formatOsloDate(period.interviewEndAt, "yyyy-MM-dd'T'HH:mm")}
+								min={formatOsloDate(period.interviewStartAt, DATE_PATTERNS.inputDateTime)}
+								max={formatOsloDate(period.interviewEndAt, DATE_PATTERNS.inputDateTime)}
 							/>
 						)}
 					</form.AppField>

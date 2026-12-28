@@ -1,6 +1,6 @@
 import { meetingSemester } from "@workspace/shared/board-meetings";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
-import { formatSemesterDay, MINUTE_MS, osloToday, type SemesterRef } from "@workspace/shared/time";
+import { formatDay, MINUTE_MS, osloToday, type SemesterRef } from "@workspace/shared/time";
 import { type Infer, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
@@ -144,7 +144,7 @@ async function alertFailure(ctx: MutationCtx, meeting: Meeting) {
 	await enqueueSystemMessage(ctx, {
 		channel: SYSTEM_ALERTS_CHANNEL,
 		text: [
-			`*Innkallingen til styremøtet ${formatSemesterDay(meeting.date, "longNoYear")} kunne ikke sendes*`,
+			`*Innkallingen til styremøtet ${formatDay(meeting.date, "longNoYear")} kunne ikke sendes*`,
 			"Bifrost prøver igjen hvert 15. minutt.",
 			`<${bifrostOrigin()}/meetings|Se feilen i Bifrost>`,
 		].join("\n"),

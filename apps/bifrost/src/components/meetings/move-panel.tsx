@@ -1,6 +1,6 @@
 "use client";
 
-import { formatSemesterDay } from "@workspace/shared/time";
+import { formatDay } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { DatePicker } from "@workspace/ui/components/date-picker";
@@ -38,7 +38,7 @@ export function MovePanel({
 								disabled={pending}
 								onClick={() => move(option)}
 							>
-								{capitalize(formatSemesterDay(option))}
+								{capitalize(formatDay(option))}
 							</Button>
 						))}
 					</div>

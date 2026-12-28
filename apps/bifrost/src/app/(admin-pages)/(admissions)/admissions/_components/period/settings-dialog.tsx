@@ -11,6 +11,7 @@ import {
 import { semesterName } from "@workspace/shared/semester/labels";
 import {
 	currentAndNextTerm,
+	DATE_PATTERNS,
 	formatOsloDate,
 	hasSemesterEnded,
 	isSameSemester,
@@ -491,13 +492,13 @@ function formValues(board: { userId: Id<"users"> }[] | undefined, overview?: Ove
 	const period = overview?.period;
 	return {
 		semester: overview?.semester ?? defaultSemester(),
-		applicationStart: period ? formatOsloDate(period.applicationStartAt, "yyyy-MM-dd") : "",
-		applicationEnd: period ? formatOsloDate(period.applicationEndAt, "yyyy-MM-dd") : "",
+		applicationStart: period ? osloToday(period.applicationStartAt) : "",
+		applicationEnd: period ? osloToday(period.applicationEndAt) : "",
 		opensAt: period
-			? formatOsloDate(period.applicationStartAt, "HH:mm")
+			? formatOsloDate(period.applicationStartAt, DATE_PATTERNS.time)
 			: ADMISSION_PERIOD_TIMES.applicationOpens,
 		closesAt: period
-			? formatOsloDate(period.applicationEndAt, "HH:mm")
+			? formatOsloDate(period.applicationEndAt, DATE_PATTERNS.time)
 			: ADMISSION_PERIOD_TIMES.applicationCloses,
 		interviewStart: "",
 		interviewEnd: "",

@@ -1,6 +1,6 @@
 "use client";
 import { awaitingInterview } from "@workspace/shared/admissions";
-import { localWindow, OSLO_TIME_ZONE } from "@workspace/shared/time";
+import { formatDay, localWindow, OSLO_TIME_ZONE } from "@workspace/shared/time";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Avatar, AvatarFallback, AvatarImage } from "@workspace/ui/components/avatar";
 import { Input } from "@workspace/ui/components/input";
@@ -18,14 +18,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { GuideHint } from "../guide/guide";
-import {
-	type Candidate,
-	clock,
-	dateLabel,
-	type Interview,
-	type Interviewer,
-	type Settings,
-} from "../model";
+import { type Candidate, clock, type Interview, type Interviewer, type Settings } from "../model";
 import { UnmatchedCandidates } from "./unmatched-candidates";
 export function InterviewCalendar({
 	candidates,
@@ -114,7 +107,7 @@ export function InterviewCalendar({
 					</ActionButton>
 					<strong>
 						{currentWeek.length > 0 &&
-							`${dateLabel(currentWeek[0] ?? "")}–${dateLabel(currentWeek.at(-1) ?? "")}`}
+							`${formatDay(currentWeek[0] ?? "")}–${formatDay(currentWeek.at(-1) ?? "")}`}
 					</strong>
 					<ActionButton
 						hint="Se neste intervjuuke."
@@ -290,7 +283,7 @@ export function InterviewCalendar({
 								className="admissions-day-title h-auto w-full justify-start p-3.5 capitalize"
 								onClick={() => setDay(day ? null : date)}
 							>
-								{dateLabel(date)}
+								{formatDay(date)}
 							</ActionButton>
 							<div className="admissions-day-content flex flex-col gap-2 px-2 pb-3">
 								{dayInterviews.map((i) => {

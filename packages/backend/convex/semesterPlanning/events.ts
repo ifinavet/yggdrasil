@@ -1,7 +1,12 @@
 import { EVENT_TEXT_PLACEHOLDER } from "@workspace/shared/events/checklist";
 import { MAX_HELPERS } from "@workspace/shared/semester/limits";
 import { proposeTeams } from "@workspace/shared/semester/team";
-import { formatOsloDate, osloDateTimeToEpoch, osloToday } from "@workspace/shared/time";
+import {
+	DATE_PATTERNS,
+	formatOsloDate,
+	osloDateTimeToEpoch,
+	osloToday,
+} from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalRoles, userHasRole } from "../auth/accessRights";
@@ -302,7 +307,10 @@ export async function moveApplicationWithEvent(
 	date: string,
 	actor: Actor,
 ): Promise<void> {
-	const eventStart = osloDateTimeToEpoch(date, formatOsloDate(event.eventStart, "HH:mm"));
+	const eventStart = osloDateTimeToEpoch(
+		date,
+		formatOsloDate(event.eventStart, DATE_PATTERNS.time),
+	);
 	await patchEventTrackingChanges(
 		ctx,
 		event,

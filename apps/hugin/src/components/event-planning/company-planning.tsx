@@ -3,7 +3,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { COMPANY_CONTACT_EMAIL } from "@workspace/shared/constants";
 import type { PlanningAnswers } from "@workspace/shared/events/planning";
-import { EVENT_SEMESTER_LABELS, formatSemesterDay, getEventSemester } from "@workspace/shared/time";
+import { EVENT_SEMESTER_LABELS, formatDay, getEventSemester } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { CompanyLogo } from "@workspace/ui/components/company-logo";
 import { EventPlanningForm } from "@workspace/ui/components/event-planning-form";
@@ -73,7 +73,7 @@ function Planning({ token }: Readonly<{ token: string }>) {
 				<div className="flex flex-wrap gap-3">
 					<div className="rounded-lg bg-blue-50 px-4 py-3 text-blue-950 dark:bg-blue-950 dark:text-blue-100">
 						<p className="font-semibold">
-							<time dateTime={data.eventDate}>{formatSemesterDay(data.eventDate, "long")}</time>
+							<time dateTime={data.eventDate}>{formatDay(data.eventDate, "long")}</time>
 						</p>
 					</div>
 					<div className="rounded-lg bg-blue-50 px-4 py-3 text-blue-950 dark:bg-blue-950 dark:text-blue-100">

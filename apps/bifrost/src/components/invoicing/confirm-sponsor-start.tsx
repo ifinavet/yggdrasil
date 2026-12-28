@@ -7,6 +7,7 @@ import {
 	SPONSOR_BASIS_MAX_LENGTH,
 	sponsorStartSchema,
 } from "@workspace/shared/organization/sponsor-start";
+import { formatDay, toIsoDay } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Calendar } from "@workspace/ui/components/calendar";
@@ -14,7 +15,7 @@ import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { useMutation } from "convex/react";
-import { format, parseISO } from "date-fns";
+import { parseISO } from "date-fns";
 import { nb } from "date-fns/locale";
 import { CalendarIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -65,7 +66,7 @@ export function ConfirmSponsorStart({ companyId }: Readonly<{ companyId: Id<"com
 								startMonth={new Date(today.getFullYear() - YEARS_BACK, 0)}
 								endMonth={today}
 								selected={field.state.value ? parseISO(field.state.value) : undefined}
-								onSelect={(date) => field.handleChange(date ? format(date, "yyyy-MM-dd") : "")}
+								onSelect={(date) => field.handleChange(date ? toIsoDay(date) : "")}
 								disabled={{ after: today }}
 							/>
 						)}
@@ -95,9 +96,7 @@ export function ConfirmSponsorStart({ companyId }: Readonly<{ companyId: Id<"com
 						<form.Subscribe selector={({ values }) => values.startDate}>
 							{(startDate) => (
 								<Button type="submit" size="sm" disabled={!startDate || isSubmitting}>
-									{startDate
-										? `Bekreft ${format(parseISO(startDate), "d. MMMM yyyy", { locale: nb })}`
-										: "Velg en dag"}
+									{startDate ? `Bekreft ${formatDay(startDate, "dayMonthYear")}` : "Velg en dag"}
 								</Button>
 							)}
 						</form.Subscribe>

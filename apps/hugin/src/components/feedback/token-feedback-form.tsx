@@ -3,7 +3,7 @@
 import { useForm, useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import { emptyFeedbackAnswers } from "@workspace/shared/feedback";
-import { humanReadableDate } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { FieldError } from "@workspace/ui/components/field";
 import { useMutation } from "convex/react";
@@ -69,7 +69,7 @@ export function TokenFeedbackForm({
 		<div className="mx-auto w-full max-w-3xl">
 			<h1 className="mb-1.5 text-[21px] font-bold text-primary">{feedback.event.title}</h1>
 			<p className="mb-3 text-sm text-muted-foreground">
-				{humanReadableDate(new Date(feedback.event.eventStart))}
+				{formatOsloDate(feedback.event.eventStart, DATE_PATTERNS.weekdayDate)}
 			</p>
 			<p className="mb-4 text-sm">{feedbackCopy.introduction}</p>
 			<form
