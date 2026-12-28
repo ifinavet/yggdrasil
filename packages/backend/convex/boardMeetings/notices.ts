@@ -16,7 +16,7 @@ import { literalUnion } from "../lib/validators";
 import { loadBoard } from "../users/organization/queries";
 import { currentSettings, loadCollisions, upcomingMeetings } from "./helper";
 import { noticeText } from "./messages";
-import { type Meeting, pendingNotice, planOf } from "./rules";
+import { type Meeting, pendingNotice, toPlan } from "./rules";
 import { planValidator } from "./schema";
 
 const LEASE_MS = 5 * MINUTE_MS;
@@ -95,7 +95,7 @@ export const claim = internalMutation({
 		return {
 			meetingId,
 			kind,
-			plan: planOf(meeting),
+			plan: toPlan(meeting),
 			announced: meeting.announced,
 			docId: meeting.docId,
 			channelId: meeting.channelId ?? settings.channel.id,

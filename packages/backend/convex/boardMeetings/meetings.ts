@@ -13,9 +13,9 @@ import {
 	type Meeting,
 	noticeDate,
 	type Plan,
-	planOf,
 	type Settings,
-	startOf,
+	startEpoch,
+	toPlan,
 } from "./rules";
 
 const MAX_PAST = 30;
@@ -114,7 +114,7 @@ export const list = query({
 });
 
 async function requireFreeDate(ctx: MutationCtx, plan: Plan, collision: Collision) {
-	if (startOf(plan) <= Date.now()) throw new ConvexError("Velg et tidspunkt frem i tid.");
+	if (startEpoch(plan) <= Date.now()) throw new ConvexError("Velg et tidspunkt frem i tid.");
 	const reason = collision(plan.date);
 	if (reason) throw new ConvexError(`Datoen kolliderer med ${reason}. Velg en annen dato.`);
 	const sameDay = await ctx.db
@@ -129,7 +129,7 @@ async function requireUpcoming(ctx: MutationCtx, meetingId: Id<"boardMeetings">)
 	await requireBoard(ctx);
 	const meeting = await ctx.db.get(meetingId);
 	if (!meeting) throw new ConvexError("Møtet ble ikke funnet.");
-	if (startOf(meeting) <= Date.now()) throw new ConvexError("Møtet er allerede holdt.");
+	if (startEpoch(meeting) <= Date.now()) throw new ConvexError("Møtet er allerede holdt.");
 	if (meeting.cancelled) throw new ConvexError("Møtet er avlyst.");
 	return meeting;
 }
@@ -145,7 +145,7 @@ async function changePlan(ctx: MutationCtx, meeting: Meeting, plan: Plan) {
 		cancelled: undefined,
 		...plan,
 		lastError: undefined,
-		previous: planOf(meeting),
+		previous: toPlan(meeting),
 		announceAfter: Date.now() + ANNOUNCE_DELAY_MS,
 	});
 	await scheduleNotice(ctx, meeting._id);
@@ -173,7 +173,7 @@ export const reschedule = mutation({
 		if (isSamePlan(meeting, plan)) return null;
 		if (plan.date !== meeting.date)
 			await requireFreeDate(ctx, plan, await loadCollisions(ctx, Date.now()));
-		else if (startOf(plan) <= Date.now()) throw new ConvexError("Velg et tidspunkt frem i tid.");
+		else if (startEpoch(plan) <= Date.now()) throw new ConvexError("Velg et tidspunkt frem i tid.");
 		await changePlan(ctx, meeting, plan);
 		return null;
 	},
@@ -184,7 +184,7 @@ export const cancel = mutation({
 	returns: v.null(),
 	handler: async (ctx, { meetingId }) => {
 		const meeting = await requireUpcoming(ctx, meetingId);
-		await changePlan(ctx, meeting, { ...planOf(meeting), cancelled: true });
+		await changePlan(ctx, meeting, { ...toPlan(meeting), cancelled: true });
 		return null;
 	},
 });
