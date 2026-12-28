@@ -22,12 +22,13 @@ import { ActionButton } from "@workspace/ui/components/action-button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { LabeledField, TextareaField } from "@workspace/ui/components/form-fields";
 import { SearchSelect } from "@workspace/ui/components/search-select";
+import { Spinner } from "@workspace/ui/components/spinner";
 import { StudentProfileFields } from "@workspace/ui/components/student-profile-fields";
 import { Heading } from "@workspace/ui/components/title";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { CalendarDays, Check, LoaderCircle, ShieldCheck, UserRound } from "lucide-react";
+import { CalendarDays, Check, ShieldCheck, UserRound } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import type { InitialApplication, Period } from "./application";
@@ -332,7 +333,7 @@ export function ApplicationForm({
 									disabled={busy || !canSave}
 									onClick={() => void persistApplication(values)}
 								>
-									{busy ? <LoaderCircle className="animate-spin" /> : null}Lagre utkast
+									{busy ? <Spinner aria-hidden /> : null}Lagre utkast
 								</ActionButton>
 								<ActionButton
 									hint="Send søknaden til styret i Navet."
@@ -340,7 +341,7 @@ export function ApplicationForm({
 									size="lg"
 									disabled={busy || !canSubmit}
 								>
-									{busy ? <LoaderCircle className="animate-spin" /> : null}Send søknad
+									{busy ? <Spinner aria-hidden /> : null}Send søknad
 								</ActionButton>
 							</div>
 						);

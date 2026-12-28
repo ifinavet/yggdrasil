@@ -3,10 +3,10 @@ import { api } from "@workspace/backend/convex/api";
 import { midgardUrl } from "@workspace/shared/constants/hugin-url";
 import { nextTermAfter, osloToday } from "@workspace/shared/time";
 import { ActionButton } from "@workspace/ui/components/action-button";
+import { Spinner } from "@workspace/ui/components/spinner";
 
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ApplicationForm } from "./application-form";
@@ -101,7 +101,7 @@ export default function AdmissionsApplication() {
 function ApplicationLoading() {
 	return (
 		<output className="mx-auto block max-w-2xl py-16" aria-label="Laster søknaden">
-			<LoaderCircle className="size-6 animate-spin" />
+			<Spinner aria-hidden className="size-6" />
 		</output>
 	);
 }
