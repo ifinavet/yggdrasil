@@ -8,12 +8,7 @@ import { toast } from "sonner";
 import ResourceForm from "@/components/resources/resource-form";
 import { cardColors } from "@/constants/resource-constants";
 import type { ResourceFormValues } from "@/constants/schemas/resource-form-schema";
-
-function randomIndexBelow(count: number): number {
-	const drawnValues = new Uint32Array(1);
-	crypto.getRandomValues(drawnValues);
-	return (drawnValues[0] ?? 0) % count;
-}
+import { randomIndexBelow } from "@/utils/random";
 
 export default function NewResourceForm() {
 	const router = useRouter();
