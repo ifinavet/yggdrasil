@@ -1,4 +1,4 @@
-import { getFolder } from "@workspace/shared/constants";
+import { getFolderName } from "@workspace/shared/constants";
 import { ConvexError, v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
 import { internalRoles, requireRole } from "../auth/accessRights";
@@ -18,11 +18,11 @@ export const mine = query({
 			(await queryFavorites(ctx, user._id).collect()).map((row) => [row.target, row.favorite]),
 		);
 		const resources = await getVisibleResources(ctx);
-		const topics = new Set(
-			resources.filter(({ published }) => published).map((resource) => getFolder(resource)),
+		const folders = new Set(
+			resources.filter(({ published }) => published).map((resource) => getFolderName(resource)),
 		);
 		return {
-			topics: [...topics].filter((topic) => choices.get(topic)),
+			folders: [...folders].filter((folder) => choices.get(folder)),
 			resources: resources.filter(({ _id, favorite }) => choices.get(_id) ?? favorite),
 		};
 	},
@@ -33,7 +33,9 @@ export const set = mutation({
 	handler: async (ctx, { target, favorite }) => {
 		const user = await requireRole(ctx, internalRoles);
 		const resources = await getVisibleResources(ctx);
-		if (!resources.some((resource) => resource._id === target || getFolder(resource) === target)) {
+		if (
+			!resources.some((resource) => resource._id === target || getFolderName(resource) === target)
+		) {
 			throw new ConvexError("Fant ikke ressursen eller mappen.");
 		}
 		const row = await ctx.db

@@ -82,9 +82,9 @@ export type CardIcon = keyof typeof cardIcons;
 export const isCardIcon = (name: string | undefined): name is CardIcon =>
 	name !== undefined && Object.hasOwn(cardIcons, name);
 
-type Topic = Readonly<{ description: string; background: StaticImageData; icon: CardIcon }>;
+type FolderDetails = Readonly<{ description: string; background: StaticImageData; icon: CardIcon }>;
 
-const TOPICS: Readonly<Record<string, Topic>> = {
+const FOLDERS: Readonly<Record<string, FolderDetails>> = {
 	Bedpres: {
 		description: "Fra første kontakt med bedriften til mat, rom, Escape og prikker.",
 		background: bedpres,
@@ -114,21 +114,21 @@ const TOPICS: Readonly<Record<string, Topic>> = {
 	Styret: { description: "Hva hvert verv gjør, og når.", background: board, icon: "board" },
 };
 
-const OTHER_TOPIC: Topic = {
+const OTHER_FOLDER: FolderDetails = {
 	description: "Ressurser om andre ting.",
 	background: other,
 	icon: "book",
 };
 
-export const getTopic = (tag = "") =>
-	Object.hasOwn(TOPICS, tag) ? (TOPICS[tag] ?? OTHER_TOPIC) : OTHER_TOPIC;
+export const getFolderDetails = (name = "") =>
+	Object.hasOwn(FOLDERS, name) ? (FOLDERS[name] ?? OTHER_FOLDER) : OTHER_FOLDER;
 
-export const topicNames = Object.keys(TOPICS);
+export const folderNames = Object.keys(FOLDERS);
 
-export function compareTopics(a: string, b: string) {
-	const place = (tag: string) =>
-		topicNames.includes(tag) ? topicNames.indexOf(tag) : topicNames.length;
-	return place(a) - place(b) || a.localeCompare(b, "nb");
+export function compareFolders(a: string, b: string) {
+	const getPlace = (name: string) =>
+		folderNames.includes(name) ? folderNames.indexOf(name) : folderNames.length;
+	return getPlace(a) - getPlace(b) || a.localeCompare(b, "nb");
 }
 
-export const getTopicPath = (tag: string) => `/resources?tema=${encodeURIComponent(tag)}`;
+export const getFolderPath = (name: string) => `/resources?mappe=${encodeURIComponent(name)}`;

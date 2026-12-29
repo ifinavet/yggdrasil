@@ -3,7 +3,7 @@
 import { useConvexAuth } from "@workspace/auth/convex";
 import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
-import { getFolder } from "@workspace/shared/constants";
+import { getFolderName } from "@workspace/shared/constants";
 import { hasSearchWords, matchesSearch } from "@workspace/shared/utils";
 import { EmptyState } from "@workspace/ui/components/empty-state";
 import { SearchField } from "@workspace/ui/components/search-field";
@@ -11,9 +11,9 @@ import { Spinner } from "@workspace/ui/components/spinner";
 import { Heading } from "@workspace/ui/components/title";
 import { useQuery } from "convex/react";
 import { type ReactNode, useState } from "react";
-import { compareTopics, getTopic } from "@/constants/resource-constants";
+import { compareFolders, getFolderDetails } from "@/constants/resource-constants";
+import { FolderCard } from "./folder-card";
 import ResourceCard from "./resource-card";
-import { TopicCard } from "./topic-card";
 
 const HTML_TAG = /<[^<>]*>/g;
 
@@ -37,7 +37,7 @@ function Section({
 	);
 }
 
-export default function ResourcesGrid({ topic }: Readonly<{ topic?: string }>) {
+export default function ResourcesGrid({ folder }: Readonly<{ folder?: string }>) {
 	const { isAuthenticated } = useConvexAuth();
 	const resources = useQuery(api.pages.queries.getAllGroupedByTag, isAuthenticated ? {} : "skip");
 	const favorites = useQuery(api.pages.favorites.mine, isAuthenticated ? {} : "skip");
@@ -47,16 +47,16 @@ export default function ResourcesGrid({ topic }: Readonly<{ topic?: string }>) {
 
 	const searching = hasSearchWords(search);
 	const isShown = (resource: Doc<"resources">) => {
-		if (!searching) return !topic || getFolder(resource) === topic;
+		if (!searching) return !folder || getFolderName(resource) === folder;
 		const { title, excerpt, tag = "", content } = resource;
 		return matchesSearch([title, excerpt, tag, content.replaceAll(HTML_TAG, " ")], search);
 	};
 	const showCards = (shown: Doc<"resources">[]) =>
 		shown.map((resource) => <ResourceCard key={resource._id} resource={resource} />);
 
-	const folders = [...resources.groupedByTag].sort((a, b) => compareTopics(a.tag, b.tag));
+	const folders = [...resources.groupedByTag].sort((a, b) => compareFolders(a.tag, b.tag));
 	const showFolder = ({ tag, resources }: (typeof folders)[number]) => (
-		<TopicCard key={tag} topic={tag} count={resources.length} />
+		<FolderCard key={tag} name={tag} count={resources.length} />
 	);
 	const favoriteIds = new Set(favorites.resources.map(({ _id }) => _id));
 	const putFavoritesFirst = (shown: Doc<"resources">[]) => [
@@ -64,13 +64,13 @@ export default function ResourcesGrid({ topic }: Readonly<{ topic?: string }>) {
 		...shown.filter(({ _id }) => !favoriteIds.has(_id)),
 	];
 	const groups = folders
-		.filter(({ tag }) => searching || tag === topic)
+		.filter(({ tag }) => searching || tag === folder)
 		.map(({ tag, resources }) => ({
 			tag,
 			shown: putFavoritesFirst(searching ? resources.filter(isShown) : resources),
 		}))
 		.filter(({ shown }) => shown.length > 0);
-	const showsFolders = !searching && !topic;
+	const showsFolders = !searching && !folder;
 	const unpublished = resources.unpublishedResources.filter(
 		(resource) => isShown(resource) && !(showsFolders && favoriteIds.has(resource._id)),
 	);
@@ -84,16 +84,16 @@ export default function ResourcesGrid({ topic }: Readonly<{ topic?: string }>) {
 				className="sm:w-96"
 			/>
 
-			{showsFolders && favorites.topics.length + favorites.resources.length > 0 && (
+			{showsFolders && favorites.folders.length + favorites.resources.length > 0 && (
 				<Section title="Favoritter">
-					{folders.filter(({ tag }) => favorites.topics.includes(tag)).map(showFolder)}
+					{folders.filter(({ tag }) => favorites.folders.includes(tag)).map(showFolder)}
 					{showCards(favorites.resources)}
 				</Section>
 			)}
 
-			{showsFolders && favorites.topics.length < folders.length && (
+			{showsFolders && favorites.folders.length < folders.length && (
 				<Section title="Mapper">
-					{folders.filter(({ tag }) => !favorites.topics.includes(tag)).map(showFolder)}
+					{folders.filter(({ tag }) => !favorites.folders.includes(tag)).map(showFolder)}
 				</Section>
 			)}
 
@@ -104,7 +104,7 @@ export default function ResourcesGrid({ topic }: Readonly<{ topic?: string }>) {
 			)}
 
 			{groups.map(({ tag, shown }) => (
-				<Section key={tag} title={tag} description={getTopic(tag).description}>
+				<Section key={tag} title={tag} description={getFolderDetails(tag).description}>
 					{showCards(shown)}
 				</Section>
 			))}

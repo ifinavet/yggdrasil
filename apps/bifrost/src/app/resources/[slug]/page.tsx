@@ -10,9 +10,9 @@ import { fetchQuery } from "convex/nextjs";
 import Link from "next/link";
 import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
 import { FavoriteButton } from "@/components/resources/favorite-button";
-import { getTopicPath } from "@/constants/resource-constants";
+import { getFolderPath } from "@/constants/resource-constants";
 
-const onDay = (timestamp: number) => formatOsloDate(timestamp, DATE_PATTERNS.longDate);
+const formatLongDate = (timestamp: number) => formatOsloDate(timestamp, DATE_PATTERNS.longDate);
 
 export default async function ResourcePage({
 	params,
@@ -30,7 +30,7 @@ export default async function ResourcePage({
 			<PageBreadcrumb
 				trail={[
 					{ label: "Ressurser", href: "/resources" },
-					...(resource.tag ? [{ label: resource.tag, href: getTopicPath(resource.tag) }] : []),
+					...(resource.tag ? [{ label: resource.tag, href: getFolderPath(resource.tag) }] : []),
 					{ label: resource.title },
 				]}
 			/>
@@ -52,8 +52,8 @@ export default async function ResourcePage({
 				{resource.owner && <span>Ansvarlig: {resource.owner}</span>}
 				<span>
 					{resource.reviewedAt
-						? `Gjennomgått ${onDay(resource.reviewedAt)}`
-						: `Sist endret ${onDay(resource.updatedAt)}`}
+						? `Gjennomgått ${formatLongDate(resource.reviewedAt)}`
+						: `Sist endret ${formatLongDate(resource.updatedAt)}`}
 				</span>
 			</div>
 			<Separator className="my-4" />
