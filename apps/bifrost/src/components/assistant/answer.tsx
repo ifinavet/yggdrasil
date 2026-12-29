@@ -68,7 +68,7 @@ export function Answer({
 					<SafeHtml
 						key={index}
 						html={renderAnswerText(part, sources)}
-						className="prose prose-sm dark:prose-invert prose-pre:whitespace-pre-wrap prose-pre:border prose-pre:bg-card prose-pre:font-sans prose-pre:text-card-foreground max-w-none wrap-anywhere empty:hidden [&_sup_a]:px-0.5 [&_sup_a]:font-normal [&_sup_a]:text-muted-foreground [&_sup_a]:no-underline [&_sup_a]:hover:underline"
+						className="prose prose-sm dark:prose-invert prose-pre:whitespace-pre-wrap prose-pre:border prose-pre:bg-card prose-pre:font-sans prose-pre:text-card-foreground max-w-none wrap-anywhere empty:hidden [&_sup_a]:px-0.5 [&_sup_a]:font-normal [&_sup_a]:text-muted-foreground [&_sup_a]:no-underline [&_sup_a]:hover:underline [&_table]:wrap-break-word"
 					/>
 				);
 			})}
