@@ -24,6 +24,7 @@ type DriveFile = {
 	parents: string[];
 	mimeType: string;
 	modifiedTime: string;
+	size?: string;
 	content?: string | Uint8Array;
 };
 
@@ -293,6 +294,25 @@ describe("reading Drive", () => {
 		expect(found?.text).toContain(
 			"Svar, antall: JA: 2, NEI: 1, tomt: 1\nAnsvarlig | Bedrift | Svar\nOla | Alfa | JA",
 		);
+	});
+
+	it("skips large files, but not Google documents, which are exported as text", async () => {
+		const limit = 20 * 1024 * 1024;
+		const large = { mimeType: READABLE_TYPES.word, size: String(limit + 1) };
+		const state = fakeDrive([
+			driveFile("large", "Stor.docx", BOARD_MEETINGS_FOLDER_ID, large),
+			driveFile("allowed", "Akkurat.docx", BOARD_MEETINGS_FOLDER_ID, {
+				mimeType: READABLE_TYPES.word,
+				size: String(limit),
+				content: word("Innenfor grensen"),
+			}),
+			driveFile("doc", "24.11", BOARD_MEETINGS_FOLDER_ID, { size: String(limit + 1) }),
+		]);
+		const { t } = await setup();
+		await runSync(t);
+		expect(state.reads.sort()).toEqual(["allowed", "doc"]);
+		expect((await titles(t, "boardMeetings")).sort()).toEqual(["24.11", "Akkurat.docx"]);
+		expect(console.warn).toHaveBeenCalledWith("Stor.docx is too large for the assistant");
 	});
 
 	it("only reads a file again when it has changed", async () => {

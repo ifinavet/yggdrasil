@@ -30,8 +30,10 @@ import {
 } from "./scope";
 import { spreadsheetText } from "./spreadsheets";
 
-const FILE_FIELDS = "id,name,mimeType,modifiedTime,webViewLink";
+const FILE_FIELDS = "id,name,mimeType,modifiedTime,webViewLink,size";
 const FILES_AT_ONCE = 5;
+const MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024;
+const GOOGLE_FILE = "application/vnd.google-apps.";
 
 type DriveFile = {
 	id: string;
@@ -39,6 +41,7 @@ type DriveFile = {
 	mimeType: string;
 	modifiedTime: string;
 	webViewLink?: string;
+	size?: string;
 };
 type LibraryFile = ObjectType<typeof fileFields>;
 
@@ -54,6 +57,14 @@ function toLibraryFile(root: Root, file: DriveFile, path: string): LibraryFile {
 	};
 }
 
+function isTooLarge({ name, mimeType, size }: DriveFile) {
+	const tooLarge = !mimeType.startsWith(GOOGLE_FILE) && Number(size) > MAX_DOWNLOAD_BYTES;
+	if (tooLarge) console.warn(`${withoutSecrets(name)} is too large for the assistant`);
+	return tooLarge;
+}
+
+const isWanted = (root: Root, file: DriveFile) => isInScope(root, file) && !isTooLarge(file);
+
 async function filesInFolder(call: DriveCall, root: Root, folderId: string, path: string) {
 	const children = await listFiles<DriveFile>(
 		call,
@@ -66,7 +77,7 @@ async function filesInFolder(call: DriveCall, root: Root, folderId: string, path
 		if (child.mimeType === DRIVE_FOLDER) {
 			if (shouldOpenFolder(child))
 				files.push(...(await filesInFolder(call, root, child.id, `${path}/${child.name}`)));
-		} else if (isInScope(root, child)) files.push(toLibraryFile(root, child, path));
+		} else if (isWanted(root, child)) files.push(toLibraryFile(root, child, path));
 	}
 	return files;
 }
@@ -77,7 +88,7 @@ async function singleFile(call: DriveCall, root: Root) {
 		`${GOOGLE_DRIVE_API_URL}/${root.id}`,
 		{ params: { ...SHARED_DRIVES, fields: FILE_FIELDS } },
 	);
-	return isInScope(root, file) ? [toLibraryFile(root, file, "")] : [];
+	return isWanted(root, file) ? [toLibraryFile(root, file, "")] : [];
 }
 
 const isNotShared = (error: unknown) => error instanceof DriveError && error.status === 404;
