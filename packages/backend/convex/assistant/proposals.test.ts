@@ -1,6 +1,7 @@
 import { DAY_MS } from "@workspace/shared/time";
 import type { Infer } from "convex/values";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { insertArticle } from "../../test/assistant";
 import {
 	asUser,
 	getRefusalMessage,
@@ -15,7 +16,7 @@ import {
 	type TestBackend,
 } from "../../test/fixtures";
 import { api, internal } from "../_generated/api";
-import type { Doc, Id } from "../_generated/dataModel";
+import type { Id } from "../_generated/dataModel";
 import type { AccessRole } from "../auth/accessRights";
 import type { actionInput } from "./schema";
 
@@ -57,21 +58,6 @@ const listMeetings = (t: TestBackend) => t.run((ctx) => ctx.db.query("boardMeeti
 const insertMeeting = (t: TestBackend, date = "2027-01-12") =>
 	t.run((ctx) => ctx.db.insert("boardMeetings", { date, time: "07:30", room: "Awk" }));
 
-const insertArticle = (t: TestBackend, overrides: Partial<Doc<"resources">> = {}) =>
-	t.run((ctx) =>
-		ctx.db.insert("resources", {
-			title: "Bedpres",
-			excerpt: "Slik gjør du",
-			content:
-				'<h2>Før</h2><p>Bestill mat til 40.</p><h2>Etter</h2><p>Se <a href="https://ifinavet.no/mat">listen</a>.</p>',
-			tag: "Guider",
-			icon: "book",
-			gradient: "blue",
-			published: true,
-			updatedAt: 1,
-			...overrides,
-		}),
-	);
 const getArticleText = async (t: TestBackend, id: Id<"resources">) =>
 	(await t.run((ctx) => ctx.db.get(id)))?.content;
 
