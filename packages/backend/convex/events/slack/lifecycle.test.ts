@@ -1,6 +1,6 @@
 import {
 	COMPANY_FIRST_CONTACT_TEMPLATE_URL,
-	EVENT_EXPENSE_TEMPLATE_URL,
+	EVENT_EXPENSE_GUIDE_URL,
 } from "@workspace/shared/constants";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import { DAY_MS, eventPlanningAt } from "@workspace/shared/time";
@@ -254,7 +254,7 @@ describe("company semester event lifecycle", () => {
 		expect(practical).toContain("laptop");
 		expect(practical).not.toContain("penn");
 		await run(t, eventPlanningAt(START, -1));
-		expect(slack.channels[0]?.messages.at(-1)?.text).toContain(EVENT_EXPENSE_TEMPLATE_URL);
+		expect(slack.channels[0]?.messages.at(-1)?.text).toContain(EVENT_EXPENSE_GUIDE_URL);
 		const count = slack.channels[0]?.messages.length;
 		await run(t);
 		expect(slack.channels[0]?.messages).toHaveLength(count as number);
