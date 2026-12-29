@@ -41,21 +41,21 @@ export function isWorkspaceEmail(email: string, domain: string | null) {
 	return domain !== null && getEmailDomain(email) === domain;
 }
 
-function fakeDirectoryUrl() {
+function getFakeDirectoryUrl() {
 	return isLocalDevelopment() ? process.env.IAM_FAKE_DIRECTORY_URL || null : null;
 }
 
 export function buildDirectoryUrl(url: string) {
-	const fake = fakeDirectoryUrl();
+	const fake = getFakeDirectoryUrl();
 	if (!fake) return url;
 	const { pathname, search } = new URL(url);
 	return `${fake}${pathname}${search}`;
 }
 
 export function isFakeDirectory() {
-	return fakeDirectoryUrl() !== null;
+	return getFakeDirectoryUrl() !== null;
 }
 
 export function isDirectoryDisabled() {
-	return isLocalDevelopment() && !fakeDirectoryUrl();
+	return isLocalDevelopment() && !getFakeDirectoryUrl();
 }

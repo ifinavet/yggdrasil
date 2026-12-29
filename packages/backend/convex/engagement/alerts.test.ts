@@ -39,7 +39,7 @@ const eventFields: Doc<"events"> = {
 
 type Snapshot = Parameters<typeof describeAlert>[3];
 
-function snapshotBase(): Snapshot {
+function createSnapshot(): Snapshot {
 	return {
 		registered: 4,
 		waitlist: 0,
@@ -65,7 +65,7 @@ async function listAlerts(t: TestBackend, eventId: Id<"events">) {
 describe("describeAlert", () => {
 	it("describes an unregister wave with the span between the first and last unregistration", () => {
 		const snapshot = {
-			...snapshotBase(),
+			...createSnapshot(),
 			unregistrations: [
 				buildUnregistration(OPENS + 10 * MINUTE_MS),
 				buildUnregistration(OPENS + 40 * MINUTE_MS),
@@ -78,7 +78,7 @@ describe("describeAlert", () => {
 
 	it("rounds a near-instant wave up to at least one minute", () => {
 		const snapshot = {
-			...snapshotBase(),
+			...createSnapshot(),
 			unregistrations: [buildUnregistration(OPENS), buildUnregistration(OPENS + 1)],
 		};
 		const result = describeAlert("unregisterWave", eventFields, "Bedrift AS", snapshot);
@@ -86,7 +86,7 @@ describe("describeAlert", () => {
 	});
 
 	it("describes no registrations with the formatted opening date", () => {
-		const snapshot = snapshotBase();
+		const snapshot = createSnapshot();
 		const result = describeAlert("noRegistrations", eventFields, "Bedrift AS", snapshot);
 		expect(result.summary).toBe("Ingen påmeldinger på Kodekveld, Bedrift AS");
 		expect(result.detail).toBe("Påmeldingen åpnet 1. sep.");

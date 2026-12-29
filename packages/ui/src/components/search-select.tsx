@@ -163,7 +163,7 @@ export function SearchSelect(props: Readonly<SearchSelectProps>) {
 			.join(", ") ||
 			null);
 
-	const changeOpen = (next: boolean) => {
+	const toggleOpen = (next: boolean) => {
 		setOpen(next);
 		if (!next) setQuery("");
 	};
@@ -178,19 +178,19 @@ export function SearchSelect(props: Readonly<SearchSelectProps>) {
 			return;
 		}
 		if (item.id !== props.value) props.onChange(item.id, item);
-		changeOpen(false);
+		toggleOpen(false);
 	};
 
 	const clear = () => {
 		if (props.multiple) props.onChange([]);
 		else props.onChange(null, null);
-		changeOpen(false);
+		toggleOpen(false);
 	};
 
 	const createName = onCreate && state.status === "done" ? getCreatableName(loadedItems, query) : null;
 	const create = (name: string) => {
 		onCreate?.(name);
-		changeOpen(false);
+		toggleOpen(false);
 	};
 
 	const message = formatStatusText(state, shown.length + (createName ? 1 : 0), {
@@ -200,7 +200,7 @@ export function SearchSelect(props: Readonly<SearchSelectProps>) {
 	});
 
 	return (
-		<Popover open={open} onOpenChange={changeOpen}>
+		<Popover open={open} onOpenChange={toggleOpen}>
 			<PopoverTrigger asChild>
 				<Button
 					id={id}

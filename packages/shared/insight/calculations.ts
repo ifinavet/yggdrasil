@@ -126,7 +126,7 @@ export function getWeekdayBucket(event: Pick<InsightEvent, "start">) {
 	return getISODay(new TZDate(event.start, OSLO_TIME_ZONE)) - 1;
 }
 
-export function sizeBucket(limit: number) {
+export function getSizeBucket(limit: number) {
 	if (limit <= 40) return 0;
 	return limit <= 70 ? 1 : 2;
 }

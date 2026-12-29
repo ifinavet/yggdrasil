@@ -56,7 +56,7 @@ function sumPopulation(groups: readonly ReachGroup[]) {
 	return sizes;
 }
 
-export function programReach(groups: readonly ReachGroup[], cohort: string | null = null) {
+export function calculateProgramReach(groups: readonly ReachGroup[], cohort: string | null = null) {
 	const sizes = sumPopulation(groups);
 	const rows = new Map<string, ProgramReachRow>();
 	for (const group of groups) {

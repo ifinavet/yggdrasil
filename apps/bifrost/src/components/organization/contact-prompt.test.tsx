@@ -47,11 +47,15 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-const prompt = (fields: ContactField[], skippedAt?: number) => ({ memberId, fields, skippedAt });
+const buildPrompt = (fields: ContactField[], skippedAt?: number) => ({
+	memberId,
+	fields,
+	skippedAt,
+});
 
 const show = (
-	initial: ReturnType<typeof prompt> | null,
-	live: ReturnType<typeof prompt> | null | undefined = initial,
+	initial: ReturnType<typeof buildPrompt> | null,
+	live: ReturnType<typeof buildPrompt> | null | undefined = initial,
 ) => {
 	vi.mocked(useQuery).mockReturnValue(live);
 	return act(async () => root.render(<ContactPrompt initial={initial} />));
@@ -92,16 +96,16 @@ describe("ContactPrompt", () => {
 		],
 		["two fields", ["birthDate", "cardNumber"], ["Fødselsdato", "UiO-kortnummer"]],
 	] as [string, ContactField[], string[]][])("asks for %s", async (_case, fields, expected) => {
-		await show(prompt(fields));
+		await show(buildPrompt(fields));
 		expect(listLabels()).toEqual(expected);
 	});
 
 	it.each([
 		["nothing missing", null, false],
-		["never skipped", prompt(["phone"]), true],
-		["just skipped", prompt(["phone"], NOW), false],
-		["skipped under a week ago", prompt(["phone"], NOW - 7 * DAY_MS + 1), false],
-		["skipped a week ago", prompt(["phone"], NOW - 7 * DAY_MS), true],
+		["never skipped", buildPrompt(["phone"]), true],
+		["just skipped", buildPrompt(["phone"], NOW), false],
+		["skipped under a week ago", buildPrompt(["phone"], NOW - 7 * DAY_MS + 1), false],
+		["skipped a week ago", buildPrompt(["phone"], NOW - 7 * DAY_MS), true],
 	])("visibility: %s", async (_case, missing, visible) => {
 		await show(missing);
 		expect(container.querySelector("form") !== null).toBe(visible);
@@ -109,19 +113,19 @@ describe("ContactPrompt", () => {
 
 	it("keeps server result until sign-in reaches Convex", async () => {
 		auth.isAuthenticated = false;
-		await show(prompt(["phone"]), undefined);
+		await show(buildPrompt(["phone"]), undefined);
 		expect(vi.mocked(useQuery).mock.lastCall?.[1]).toBe("skip");
 		expect(listLabels()).toEqual(["Telefon"]);
 	});
 
 	it("hides once live result is complete", async () => {
-		await show(prompt(["phone"]));
-		await show(prompt(["phone"]), null);
+		await show(buildPrompt(["phone"]));
+		await show(buildPrompt(["phone"]), null);
 		expect(container.innerHTML).toBe("");
 	});
 
 	it("saves only filled fields and skips the rest", async () => {
-		await show(prompt([...CONTACT_FIELDS]));
+		await show(buildPrompt([...CONTACT_FIELDS]));
 		await type("phone", "412 34 567");
 		await type("privateEmail", "   ");
 		await press("Lagre");
@@ -132,7 +136,7 @@ describe("ContactPrompt", () => {
 	});
 
 	it("saves every field without skipping", async () => {
-		await show(prompt(["phone", "birthDate"]));
+		await show(buildPrompt(["phone", "birthDate"]));
 		await type("phone", "41234567");
 		await type("birthDate", "2002-02-28");
 		await press("Lagre");
@@ -141,7 +145,7 @@ describe("ContactPrompt", () => {
 	});
 
 	it("explains a bad value, sends nothing, then accepts a correction", async () => {
-		await show(prompt(["phone", "privateEmail"]));
+		await show(buildPrompt(["phone", "privateEmail"]));
 		await type("phone", "123");
 		await type("privateEmail", "per@privat.example");
 		await press("Lagre");
@@ -154,7 +158,7 @@ describe("ContactPrompt", () => {
 	});
 
 	it("explains an empty submit, then accepts one field", async () => {
-		await show(prompt(["phone", "birthDate"]));
+		await show(buildPrompt(["phone", "birthDate"]));
 		await press("Lagre");
 		expect(listAlerts()).toEqual(["Fyll inn minst ett felt, eller velg «Ikke nå»."]);
 		expect(mutate).not.toHaveBeenCalled();
@@ -165,7 +169,7 @@ describe("ContactPrompt", () => {
 	});
 
 	it("opens folded fields and focuses the first", async () => {
-		await show(prompt(["birthDate", "cardNumber"]));
+		await show(buildPrompt(["birthDate", "cardNumber"]));
 		await press("Fyll inn");
 		expect(document.activeElement).toBe(findInput("birthDate"));
 		expect([...container.querySelectorAll("button")].map(({ textContent }) => textContent)).toEqual(
@@ -175,7 +179,7 @@ describe("ContactPrompt", () => {
 	});
 
 	it("skips without saving typed text", async () => {
-		await show(prompt(["phone"]));
+		await show(buildPrompt(["phone"]));
 		await type("phone", "41234567");
 		await press("Ikke nå");
 		expect(mutate.mock.calls).toEqual([[SKIP, {}]]);
@@ -183,7 +187,7 @@ describe("ContactPrompt", () => {
 
 	it("keeps text and does not skip when saving fails", async () => {
 		mutate.mockRejectedValueOnce(new ConvexError("Fant ikke det interne medlemmet."));
-		await show(prompt(["phone", "birthDate"]));
+		await show(buildPrompt(["phone", "birthDate"]));
 		await type("phone", "41234567");
 		await press("Lagre");
 		expect(toast.error).toHaveBeenCalledWith("Kunne ikke lagre alt", {

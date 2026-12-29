@@ -81,7 +81,7 @@ export function filterMembers(members: readonly Member[], query: string) {
 	});
 }
 
-function rank(member: Member) {
+function getMemberRank(member: Member) {
 	return (member.pending ? undefined : member.rank) ?? UNRANKED;
 }
 
@@ -106,7 +106,7 @@ export function groupMembers(members: readonly Member[]) {
 			members: [...people].sort(
 				(a, b) =>
 					Number(isBoardMember(b)) - Number(isBoardMember(a)) ||
-					Math.sign(rank(a) - rank(b)) ||
+					Math.sign(getMemberRank(a) - getMemberRank(b)) ||
 					a.fullName.localeCompare(b.fullName, "nb"),
 			),
 		}))

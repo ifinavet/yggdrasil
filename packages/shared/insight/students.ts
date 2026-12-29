@@ -2,7 +2,7 @@ import { FIRST_CLASSIFIED_START } from "./semesters";
 
 export type AttendanceEvent = { start: number; registrants: string[]; noShowUsers: string[] };
 
-export function repeatNoShows(events: readonly AttendanceEvent[]) {
+export function countRepeatNoShows(events: readonly AttendanceEvent[]) {
 	const earlier = new Map<string, number>();
 	let noShows = 0;
 	let repeats = 0;

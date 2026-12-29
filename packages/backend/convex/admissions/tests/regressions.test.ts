@@ -50,7 +50,7 @@ function parseOsloTime(day: string, hour: number, minute: number) {
 	return utcNoon + (hour * 60 + minute - 12 * 60 - offset) * MINUTE;
 }
 
-async function scheduleFixture(
+async function createScheduleFixture(
 	hour: number,
 	minute: number,
 	availability: { day: string; start: number; end: number }[],
@@ -80,7 +80,7 @@ async function setAvailability(
 	);
 }
 
-async function insertCancelledInterview(value: Awaited<ReturnType<typeof scheduleFixture>>) {
+async function insertCancelledInterview(value: Awaited<ReturnType<typeof createScheduleFixture>>) {
 	return await insertInterview(value.t, value.periodId, value.applicationId, {
 		startAt: value.startAt,
 		endAt: value.startAt + 15 * MINUTE,
@@ -91,7 +91,7 @@ async function insertCancelledInterview(value: Awaited<ReturnType<typeof schedul
 }
 
 async function addInterviewerPair(
-	value: Awaited<ReturnType<typeof scheduleFixture>>,
+	value: Awaited<ReturnType<typeof createScheduleFixture>>,
 	thirdEmail: string,
 	fourthEmail: string,
 ) {
@@ -484,7 +484,7 @@ it("waits for retention calendar cleanup before queueing the archive job", async
 });
 
 it("requires exactly two interviewers in both manual and generated schedules", async () => {
-	const value = await scheduleFixture(10, 0, [{ day: "2026-10-08", start: 590, end: 630 }]);
+	const value = await createScheduleFixture(10, 0, [{ day: "2026-10-08", start: 590, end: 630 }]);
 	const third = await insertUser(value.t, "third@ifinavet.no");
 	await grantRole(value.t, third._id, "internal");
 	await value.admin.mutation(api.admissions.board.updateSettings, {
@@ -522,7 +522,7 @@ it("requires exactly two interviewers in both manual and generated schedules", a
 });
 
 it("uses the same 12:00 to 12:30 lunch block as the shared scheduler", async () => {
-	const value = await scheduleFixture(12, 15, []);
+	const value = await createScheduleFixture(12, 15, []);
 	const day = value.day;
 	const startAt = parseOsloTime(day, 12, 15);
 	const availability = [
@@ -545,7 +545,7 @@ it("uses the same 12:00 to 12:30 lunch block as the shared scheduler", async () 
 });
 
 it("covers applicant availability across adjacent windows in manual and generated schedules", async () => {
-	const value = await scheduleFixture(10, 0, []);
+	const value = await createScheduleFixture(10, 0, []);
 	const day = value.day;
 	const availability = [
 		{ day, start: 600, end: 605 },
@@ -559,7 +559,7 @@ it("covers applicant availability across adjacent windows in manual and generate
 		}),
 	).resolves.toMatchObject({ revision: 2 });
 
-	const generated = await scheduleFixture(10, 0, availability);
+	const generated = await createScheduleFixture(10, 0, availability);
 	await expect(
 		generated.t.mutation(internal.admissions.interviews.schedule.saveSchedule, {
 			periodId: generated.periodId,
@@ -577,7 +577,7 @@ it("covers applicant availability across adjacent windows in manual and generate
 });
 
 it("requires explicit admin confirmation to manually schedule outside applicant availability", async () => {
-	const value = await scheduleFixture(10, 0, []);
+	const value = await createScheduleFixture(10, 0, []);
 	const args = value.scheduleArgs;
 	await expect(
 		value.admin.mutation(api.admissions.mutations.scheduleInterview, args),
@@ -591,7 +591,7 @@ it("requires explicit admin confirmation to manually schedule outside applicant 
 });
 
 it("derives manual interview calendars from the period's interviewer selections", async () => {
-	const value = await scheduleFixture(10, 0, []);
+	const value = await createScheduleFixture(10, 0, []);
 	await setAvailability(value.t, value.applicationId, value.day);
 	await value.admin.mutation(api.admissions.board.updateSettings, {
 		settings: {},
@@ -624,7 +624,7 @@ it("derives manual interview calendars from the period's interviewer selections"
 
 it("keeps a published interview unchanged during generated replanning", async () => {
 	await withFixedDate("2026-01-05T07:00:00.000Z", async () => {
-		const value = await scheduleFixture(10, 0, []);
+		const value = await createScheduleFixture(10, 0, []);
 		const nearDay = buildLocalWindow(Date.now() + DAY, 0, TIME_ZONE).day;
 		const startAt = parseOsloTime(nearDay, 10, 0);
 		await setAvailability(value.t, value.applicationId, nearDay);
@@ -662,7 +662,7 @@ it("keeps a published interview unchanged during generated replanning", async ()
 });
 
 it("allows admins to cancel published applicant interviews and preserves notice intent", async () => {
-	const value = await scheduleFixture(10, 0, []);
+	const value = await createScheduleFixture(10, 0, []);
 	const interviewId = await insertInterview(value.t, value.periodId, value.applicationId, {
 		startAt: value.startAt,
 		endAt: value.startAt + 15 * MINUTE,
@@ -689,7 +689,7 @@ it("allows admins to cancel published applicant interviews and preserves notice 
 });
 
 it("rejects overlapping interviews that use the same room even with different interviewers", async () => {
-	const value = await scheduleFixture(10, 0, []);
+	const value = await createScheduleFixture(10, 0, []);
 	const { third, fourth } = await addInterviewerPair(
 		value,
 		"third@ifinavet.no",
@@ -729,7 +729,7 @@ it("rejects overlapping interviews that use the same room even with different in
 });
 
 it("rejects generated assignments that double-book a room", async () => {
-	const value = await scheduleFixture(10, 0, []);
+	const value = await createScheduleFixture(10, 0, []);
 	const { third, fourth } = await addInterviewerPair(
 		value,
 		"third-plan@ifinavet.no",
@@ -770,7 +770,7 @@ it("rejects generated assignments that double-book a room", async () => {
 });
 
 it("requires explicit candidate agreement before manually rebooking a cancelled interview", async () => {
-	const value = await scheduleFixture(10, 0, []);
+	const value = await createScheduleFixture(10, 0, []);
 	await setAvailability(value.t, value.applicationId, value.day);
 	await insertCancelledInterview(value);
 	const args = value.scheduleArgs;
@@ -786,7 +786,7 @@ it("requires explicit candidate agreement before manually rebooking a cancelled 
 });
 
 it("does not let generated plans resurrect a cancelled interview", async () => {
-	const value = await scheduleFixture(10, 0, []);
+	const value = await createScheduleFixture(10, 0, []);
 	await setAvailability(value.t, value.applicationId, value.day);
 	await insertCancelledInterview(value);
 	await expect(
@@ -807,7 +807,7 @@ it("does not let generated plans resurrect a cancelled interview", async () => {
 
 it("requires two days of notice for a new manual interview", async () => {
 	await withFixedDate("2026-01-05T07:00:00.000Z", async () => {
-		const value = await scheduleFixture(10, 0, []);
+		const value = await createScheduleFixture(10, 0, []);
 		const nearDay = buildLocalWindow(Date.now() + DAY, 0, TIME_ZONE).day;
 		const startAt = parseOsloTime(nearDay, 10, 0);
 		await setAvailability(value.t, value.applicationId, nearDay);
@@ -821,7 +821,7 @@ it("requires two days of notice for a new manual interview", async () => {
 });
 
 it("requires two days of notice for generated assignments", async () => {
-	const value = await scheduleFixture(10, 0, []);
+	const value = await createScheduleFixture(10, 0, []);
 	const nearDay = buildLocalWindow(Date.now() + DAY, 0, TIME_ZONE).day;
 	const startAt = parseOsloTime(nearDay, 10, 0);
 	await setAvailability(value.t, value.applicationId, nearDay);
@@ -1019,7 +1019,7 @@ it("cleans a failed calendar publish before archiving even without a saved event
 });
 
 async function saveScheduleProposal(
-	value: Awaited<ReturnType<typeof scheduleFixture>>,
+	value: Awaited<ReturnType<typeof createScheduleFixture>>,
 	trigger: "manual" | "generated",
 	expectedPeriodRevision = 1,
 ) {
@@ -1045,7 +1045,7 @@ async function saveScheduleProposal(
 it.each(["manual", "generated"] as const)(
 	"%s scheduling preserves omitted drafts and rejects their conflicts",
 	async (trigger) => {
-		const value = await scheduleFixture(10, 0, []);
+		const value = await createScheduleFixture(10, 0, []);
 		await setAvailability(value.t, value.applicationId, value.day);
 		const omittedApplicant = await insertUser(value.t, "omitted@uio.no");
 		const otherId = await value.t.run((ctx) =>
@@ -1069,7 +1069,7 @@ it.each(["manual", "generated"] as const)(
 it.each(["manual", "generated"] as const)(
 	"%s scheduling rejects stale calendar selections even for unchanged interviews",
 	async (trigger) => {
-		const value = await scheduleFixture(10, 0, []);
+		const value = await createScheduleFixture(10, 0, []);
 		await value.t.run((ctx) =>
 			ctx.db.patch(value.periodId, {
 				revision: 2,
@@ -1099,7 +1099,7 @@ it.each([
 ] as const)(
 	"%s scheduling leaves unchanged %s interviews and applications intact",
 	async (trigger, state) => {
-		const value = await scheduleFixture(10, 0, []);
+		const value = await createScheduleFixture(10, 0, []);
 		const interviewId = await insertInterview(value.t, value.periodId, value.applicationId, {
 			startAt: value.startAt,
 			endAt: value.startAt + 15 * MINUTE,
@@ -1142,7 +1142,7 @@ it.each([
 it.each(["manual", "generated"] as const)(
 	"%s scheduling derives duration and calendars from the current period",
 	async (trigger) => {
-		const value = await scheduleFixture(10, 0, []);
+		const value = await createScheduleFixture(10, 0, []);
 		await value.t.run((ctx) =>
 			ctx.db.patch(value.applicationId, {
 				availability: [{ day: value.day, start: 600, end: 660 }],
@@ -1174,7 +1174,7 @@ it.each([
 	["manual", "selectedCalendarIds"],
 	["generated", "selectedCalendarIds"],
 ] as const)("%s scheduling rejects client-supplied %s", async (trigger, field) => {
-	const value = await scheduleFixture(10, 0, []);
+	const value = await createScheduleFixture(10, 0, []);
 	const assignment = {
 		applicationId: value.applicationId,
 		startAt: value.startAt,

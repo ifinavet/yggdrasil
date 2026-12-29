@@ -7,13 +7,13 @@ import { mutation, query } from "../../functions";
 
 export const MAX_INTERNAL_GROUPS = 100;
 
-function groupName(value: string) {
+function parseGroupName(value: string) {
 	const name = value.trim();
 	if (!name || name.length > 100) throw new ConvexError("Skriv et gyldig gruppenavn.");
 	return name;
 }
 
-function groupDescription(value: string) {
+function parseGroupDescription(value: string) {
 	const description = value.trim();
 	if (description.length > 2000) throw new ConvexError("Beskrivelsen er for lang.");
 	return description;
@@ -80,8 +80,8 @@ export const save = mutation({
 		await requireRole(ctx, adminRoles);
 		const group = args.groupId ? await ctx.db.get(args.groupId) : null;
 		if (args.groupId && !group) throw new ConvexError("Fant ikke arbeidsgruppen.");
-		const name = groupName(args.name);
-		const description = groupDescription(args.description);
+		const name = parseGroupName(args.name);
+		const description = parseGroupDescription(args.description);
 		await requireUniqueName(ctx, name, group?._id);
 		if (group) {
 			if (name !== group.name && (await hasReferences(ctx, group)))

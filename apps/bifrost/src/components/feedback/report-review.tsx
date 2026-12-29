@@ -32,7 +32,7 @@ type ReportResult = Extract<
 type Report = NonNullable<ReportResult["report"]>;
 type Answers = FunctionReturnType<typeof api.feedback.reports.queries.getReportAnswers>["page"];
 
-function reportStatusLabel(report: Report): string {
+function getReportLabel(report: Report): string {
 	if (report.status === "revoked" || report.status === "draft") {
 		return REPORT_STATUS_LABELS[report.status];
 	}
@@ -64,7 +64,7 @@ export function ReportReview({ report, answers }: Readonly<{ report: Report; ans
 		onSubmit: async ({ value }) =>
 			perform(() => approve({ reportId: report._id, revision: report.revision, ...value })),
 	});
-	const status = reportStatusLabel(report);
+	const status = getReportLabel(report);
 	return (
 		<div className="w-full space-y-6">
 			<Box

@@ -67,6 +67,6 @@ export function pickPublicFields(company: Doc<"companies">) {
 	return { _id, _creationTime, name, description, orgNumber, mainSponsor, logo };
 }
 
-export async function withLogoUrl(ctx: QueryCtx, company: Doc<"companies">) {
+export async function attachLogoUrl(ctx: QueryCtx, company: Doc<"companies">) {
 	return { ...pickPublicFields(company), logoUrl: await resolveLogoUrl(ctx, company) };
 }

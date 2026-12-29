@@ -12,7 +12,7 @@ import { trackedEmail } from "../../lib/trackedEmail";
 afterEach(() => {
 	vi.unstubAllEnvs();
 });
-async function offerFixture() {
+async function createOfferFixture() {
 	vi.stubEnv("GOOGLE_WORKSPACE_ADMIN_EMAIL", "admin@ifinavet.no");
 	const fixture = await createApplicationFixture();
 	const reviewedGroupId = await insertInternalGroup(fixture.t);
@@ -30,7 +30,7 @@ const send = api.admissions.mutations.sendDecision;
 const recipient = "applicant@uio.no";
 
 it("blocks another identity at review and rechecks before sending", async () => {
-	const { offer, t, adminClient, applicationId } = await offerFixture();
+	const { offer, t, adminClient, applicationId } = await createOfferFixture();
 	await insertUser(t, "unrelated@ifinavet.no");
 	await expect(
 		adminClient.mutation(decide, { ...offer, reviewedWorkspaceEmail: "unrelated@ifinavet.no" }),
@@ -44,7 +44,7 @@ it("blocks another identity at review and rechecks before sending", async () => 
 });
 
 it("reserves a normalized address until another candidate's offer is released", async () => {
-	const { offer, t, periodId, adminClient } = await offerFixture();
+	const { offer, t, periodId, adminClient } = await createOfferFixture();
 	const secondApplicant = await insertUser(t, "second@uio.no");
 	const applicationId = await t.run((ctx) =>
 		ctx.db.insert("admissionApplications", buildApplicationFields(periodId, secondApplicant._id)),
@@ -65,7 +65,7 @@ it("reserves a normalized address until another candidate's offer is released", 
 	await adminClient.mutation(decide, { ...offer, applicationId });
 });
 it("preserves the reviewed deadline through deferred delivery and rejects unsafe dates", async () => {
-	const { offer, t, applicationId, adminClient, now } = await offerFixture();
+	const { offer, t, applicationId, adminClient, now } = await createOfferFixture();
 	for (const offerDeadline of [now - 10, now + 30 * 86400000, Number.NaN]) {
 		await expect(adminClient.mutation(decide, { ...offer, offerDeadline })).rejects.toThrow(
 			"Svarfristen",
@@ -125,7 +125,7 @@ it("keeps delivery history and account progress private to the board", async () 
 	expect(JSON.stringify(progress)).not.toContain("private-provider-id");
 });
 it("expires a delayed offer before delivery and allows the board to correct it", async () => {
-	const { adminClient, t, offer, applicationId } = await offerFixture();
+	const { adminClient, t, offer, applicationId } = await createOfferFixture();
 	await adminClient.mutation(decide, offer);
 	expect((await t.run((ctx) => ctx.db.get(applicationId)))?.offerDeadline).toEqual(
 		expect.any(Number),
@@ -147,7 +147,8 @@ it("expires a delayed offer before delivery and allows the board to correct it",
 });
 
 it("provisions one unassigned member without silently choosing an applicant preference", async () => {
-	const { adminClient, applicantClient, t, applicationId, periodId, offer } = await offerFixture();
+	const { adminClient, applicantClient, t, applicationId, periodId, offer } =
+		await createOfferFixture();
 	await t.run((ctx) => ctx.db.patch(applicationId, { group: offer.reviewedGroupId }));
 	await adminClient.mutation(decide, { ...offer, reviewedGroupId: undefined });
 	const app = await t.run((ctx) => ctx.db.get(applicationId));
@@ -178,13 +179,14 @@ it("provisions one unassigned member without silently choosing an applicant pref
 	expect(member).not.toHaveProperty("groupId");
 });
 it("rejects stale group IDs even when the field is optional", async () => {
-	const { adminClient, t, offer } = await offerFixture();
+	const { adminClient, t, offer } = await createOfferFixture();
 	await t.run((ctx) => ctx.db.delete(offer.reviewedGroupId));
 	await expect(adminClient.mutation(decide, offer)).rejects.toThrow("arbeidsgruppen");
 });
 
 it("names the offered group from its reference", async () => {
-	const { adminClient, applicantClient, t, periodId, applicationId, offer } = await offerFixture();
+	const { adminClient, applicantClient, t, periodId, applicationId, offer } =
+		await createOfferFixture();
 	await adminClient.mutation(decide, offer);
 	const stored = await t.run((ctx) => ctx.db.get(applicationId));
 	expect(stored).toMatchObject({ reviewedGroupId: offer.reviewedGroupId });
@@ -202,7 +204,7 @@ it("names the offered group from its reference", async () => {
 });
 
 it("names the offered group in the sent email", async () => {
-	const { adminClient, t, applicationId, offer } = await offerFixture();
+	const { adminClient, t, applicationId, offer } = await createOfferFixture();
 	await adminClient.mutation(decide, offer);
 	await adminClient.mutation(send, { applicationId, expectedRevision: 2, recipient });
 	const operation = await loadOperationArgs(t, `decision:${applicationId}:1`);

@@ -62,7 +62,7 @@ export function createGoogleDocsClient(config: GoogleConfig) {
 		});
 	}
 
-	async function linkText(docId: string, link: Link) {
+	async function insertTextLink(docId: string, link: Link) {
 		const { body } = await call<Document>("lese dokumentet", `${GOOGLE_DOCS_API_URL}/${docId}`, {
 			params: { fields: "body.content.paragraph.elements(startIndex,textRun.content)" },
 		});
@@ -137,7 +137,7 @@ export function createGoogleDocsClient(config: GoogleConfig) {
 				}));
 			if (existing?.appProperties?.filled) return file.id;
 			await replaceText(file.id, replacements);
-			if (link) await linkText(file.id, link);
+			if (link) await insertTextLink(file.id, link);
 			await updateFile(file.id, { appProperties: { filled: "true" } });
 			return file.id;
 		},

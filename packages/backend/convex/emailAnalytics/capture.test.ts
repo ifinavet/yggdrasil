@@ -8,7 +8,7 @@ import { parseEmailEvent } from "./capture";
 
 const CREATED_AT = "2026-10-13T10:00:00.000Z";
 
-function resendPayload(type: string, to: unknown = ["Student@Example.com"]) {
+function buildResendPayload(type: string, to: unknown = ["Student@Example.com"]) {
 	return {
 		type,
 		created_at: CREATED_AT,
@@ -39,22 +39,24 @@ afterEach(() => {
 
 describe("parseEmailEvent", () => {
 	it("keeps delivered and opened events", () => {
-		expect(parseEmailEvent(resendPayload("email.opened"))).toEqual({
+		expect(parseEmailEvent(buildResendPayload("email.opened"))).toEqual({
 			type: "email.opened",
 			emailId: "re_123",
 			recipient: "Student@Example.com",
 			createdAt: CREATED_AT,
 		});
-		expect(parseEmailEvent(resendPayload("email.delivered", "a@b.no"))?.recipient).toBe("a@b.no");
+		expect(parseEmailEvent(buildResendPayload("email.delivered", "a@b.no"))?.recipient).toBe(
+			"a@b.no",
+		);
 	});
 
 	it.each([
-		["other event types", resendPayload("email.sent")],
-		["inherited keys", resendPayload("toString")],
-		["a missing recipient", resendPayload("email.opened", [])],
-		["a missing timestamp", { ...resendPayload("email.opened"), created_at: undefined }],
+		["other event types", buildResendPayload("email.sent")],
+		["inherited keys", buildResendPayload("toString")],
+		["a missing recipient", buildResendPayload("email.opened", [])],
+		["a missing timestamp", { ...buildResendPayload("email.opened"), created_at: undefined }],
 		["missing data", { type: "email.opened", created_at: CREATED_AT }],
-		["a missing email id", { ...resendPayload("email.opened"), data: { to: "a@b.no" } }],
+		["a missing email id", { ...buildResendPayload("email.opened"), data: { to: "a@b.no" } }],
 		["non-objects", null],
 	])("ignores %s", (_, payload) => {
 		expect(parseEmailEvent(payload)).toBeNull();
@@ -124,7 +126,7 @@ describe("Resend webhook", () => {
 		const { t } = await setup();
 		const secret = "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw";
 		trackedEmail.config.webhookSecret = secret;
-		const body = JSON.stringify(resendPayload("email.opened"));
+		const body = JSON.stringify(buildResendPayload("email.opened"));
 		const headers = {
 			"svix-id": "msg_open",
 			"svix-timestamp": String(Math.floor(Date.now() / 1000)),

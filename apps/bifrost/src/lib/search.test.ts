@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { buildSearchFolds, matchesAny } from "./search";
+import { buildSearchFolds, matchesSearchText } from "./search";
 
-describe("matchesAny", () => {
+describe("matchesSearchText", () => {
 	it("matches everything without a search", () => {
-		expect(matchesAny(["Bekk"], "  ")).toBe(true);
+		expect(matchesSearchText(["Bekk"], "  ")).toBe(true);
 	});
 
 	it("matches any text case-insensitively and ignores missing values", () => {
-		expect(matchesAny([null, "Sommerjobb i Bekk"], " bekk ")).toBe(true);
-		expect(matchesAny([undefined, "Bekk"], "Netcompany")).toBe(false);
+		expect(matchesSearchText([null, "Sommerjobb i Bekk"], " bekk ")).toBe(true);
+		expect(matchesSearchText([undefined, "Bekk"], "Netcompany")).toBe(false);
 	});
 
 	it("matches company organization numbers as text", () => {
-		expect(matchesAny(["Bekk", String(123456789)], "123456789")).toBe(true);
+		expect(matchesSearchText(["Bekk", String(123456789)], "123456789")).toBe(true);
 	});
 });
 

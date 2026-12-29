@@ -59,7 +59,7 @@ export const enqueue = internalMutation({
 	},
 });
 
-export async function recordReminderSent(ctx: MutationCtx, emailId: string, type: string) {
+export async function markReminderSent(ctx: MutationCtx, emailId: string, type: string) {
 	const delivery = await ctx.db
 		.query("eventReminderDeliveries")
 		.withIndex("by_emailId", (q) => q.eq("emailId", emailId))

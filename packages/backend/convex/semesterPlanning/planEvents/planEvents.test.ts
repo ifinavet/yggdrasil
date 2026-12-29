@@ -26,7 +26,7 @@ const AUTUMN = {
 	status: "draft",
 } as const;
 
-async function planSetup() {
+async function setupPlan() {
 	const { t, companyId } = await setup();
 	const editorUser = await insertUser(t, "kari@ifinavet.no", {
 		firstName: "Kari",
@@ -54,7 +54,7 @@ const WEDNESDAY_START = Date.parse("2026-09-30T14:15:00Z");
 
 describe("addEvent", () => {
 	it("puts an event in the plan on the Oslo day it starts", async () => {
-		const { t, companyId, semesterId, editor, editorUser, member } = await planSetup();
+		const { t, companyId, semesterId, editor, editorUser, member } = await setupPlan();
 		const eventId = await insertEvent(t, companyId, {
 			title: "Bedpres med Testbedrift",
 			eventStart: TUESDAY_START,
@@ -82,7 +82,7 @@ describe("addEvent", () => {
 	});
 
 	it("allows a date an application or another event already holds; the plan shows both", async () => {
-		const { t, companyId, semesterId, editor } = await planSetup();
+		const { t, companyId, semesterId, editor } = await setupPlan();
 		await insertApplication(t, semesterId, { status: "confirmed", assignedDate: "2026-09-29" });
 		const first = await insertEvent(t, companyId, { eventStart: TUESDAY_START });
 		const second = await insertEvent(t, companyId, { eventStart: TUESDAY_START + 3_600_000 });
@@ -94,7 +94,7 @@ describe("addEvent", () => {
 	});
 
 	it("follows the stored semester, whatever the date says", async () => {
-		const { t, companyId, semesterId, editor } = await planSetup();
+		const { t, companyId, semesterId, editor } = await setupPlan();
 		const springId = await insertSemester(t);
 		const lateStart = await insertEvent(t, companyId, {
 			eventStart: Date.parse("2027-01-05T15:15:00Z"),
@@ -117,7 +117,7 @@ describe("addEvent", () => {
 	});
 
 	it("refuses an event that is already in a plan, by hand or through an application", async () => {
-		const { t, companyId, semesterId, editor } = await planSetup();
+		const { t, companyId, semesterId, editor } = await setupPlan();
 		const manualEventId = await insertEvent(t, companyId, { eventStart: TUESDAY_START });
 		await editor.mutation(mutations.addEvent, { semesterId, eventId: manualEventId });
 		expect(
@@ -140,7 +140,7 @@ describe("addEvent", () => {
 	});
 
 	it("refuses a closed semester", async () => {
-		const { t, companyId, editor } = await planSetup();
+		const { t, companyId, editor } = await setupPlan();
 		const eventId = await insertEvent(t, companyId, { eventStart: TUESDAY_START });
 
 		const closed = await insertSemester(t, { ...AUTUMN, status: "closed" });
@@ -150,7 +150,7 @@ describe("addEvent", () => {
 	});
 
 	it("requires an editor", async () => {
-		const { t, companyId, semesterId, member } = await planSetup();
+		const { t, companyId, semesterId, member } = await setupPlan();
 		const eventId = await insertEvent(t, companyId, { eventStart: TUESDAY_START });
 
 		expect(
@@ -163,7 +163,7 @@ describe("addEvent", () => {
 
 describe("removeEvent", () => {
 	it("takes the event out of the plan and keeps the event", async () => {
-		const { t, companyId, semesterId, editor } = await planSetup();
+		const { t, companyId, semesterId, editor } = await setupPlan();
 		const eventId = await insertEvent(t, companyId, { eventStart: TUESDAY_START });
 		await editor.mutation(mutations.addEvent, { semesterId, eventId });
 		const [planEvent] = await fetchPlanEvents(t, semesterId);
@@ -177,7 +177,7 @@ describe("removeEvent", () => {
 	});
 
 	it("refuses a row that is gone, and a closed semester", async () => {
-		const { t, companyId, semesterId, editor } = await planSetup();
+		const { t, companyId, semesterId, editor } = await setupPlan();
 		const eventId = await insertEvent(t, companyId, { eventStart: TUESDAY_START });
 		await editor.mutation(mutations.addEvent, { semesterId, eventId });
 		const [planEvent] = await fetchPlanEvents(t, semesterId);
@@ -203,7 +203,7 @@ describe("removeEvent", () => {
 
 describe("importFromCalendar", () => {
 	it("links every event of the semester that is not in a plan yet, on any weekday, published or not", async () => {
-		const { t, companyId, semesterId, editor } = await planSetup();
+		const { t, companyId, semesterId, editor } = await setupPlan();
 		const tuesday = await insertEvent(t, companyId, { eventStart: TUESDAY_START });
 		const wednesday = await insertEvent(t, companyId, {
 			eventStart: WEDNESDAY_START,
@@ -229,7 +229,7 @@ describe("importFromCalendar", () => {
 	});
 
 	it("is idempotent", async () => {
-		const { t, companyId, semesterId, editor } = await planSetup();
+		const { t, companyId, semesterId, editor } = await setupPlan();
 		await insertEvent(t, companyId, { eventStart: TUESDAY_START });
 
 		await editor.mutation(mutations.importFromCalendar, { semesterId });
@@ -240,7 +240,7 @@ describe("importFromCalendar", () => {
 	});
 
 	it("requires an editor", async () => {
-		const { t, semesterId, member } = await planSetup();
+		const { t, semesterId, member } = await setupPlan();
 
 		expect(
 			await getRefusalMessage(
@@ -252,7 +252,7 @@ describe("importFromCalendar", () => {
 
 describe("queries", () => {
 	it("candidates lists events of the semester that are in no plan", async () => {
-		const { t, companyId, semesterId, editor } = await planSetup();
+		const { t, companyId, semesterId, editor } = await setupPlan();
 		const free = await insertEvent(t, companyId, { title: "Ledig", eventStart: WEDNESDAY_START });
 		const addedEventId = await insertEvent(t, companyId, { eventStart: TUESDAY_START });
 		await editor.mutation(mutations.addEvent, { semesterId, eventId: addedEventId });
@@ -273,7 +273,7 @@ describe("queries", () => {
 	});
 
 	it("listForSemester sorts by start, names the helpers, skips deleted events and needs an internal member", async () => {
-		const { t, companyId, semesterId, editor, member } = await planSetup();
+		const { t, companyId, semesterId, editor, member } = await setupPlan();
 		const later = await insertEvent(t, companyId, { title: "Senere", eventStart: WEDNESDAY_START });
 		const earlier = await insertEvent(t, companyId, { title: "Først", eventStart: TUESDAY_START });
 		const gone = await insertEvent(t, companyId, { eventStart: TUESDAY_START + 60_000 });
@@ -298,7 +298,7 @@ describe("queries", () => {
 	});
 
 	it("listForSemester returns a row, never null fields, when the company or its logo is gone", async () => {
-		const { t, companyId, semesterId, editor, member } = await planSetup();
+		const { t, companyId, semesterId, editor, member } = await setupPlan();
 		const eventId = await insertEvent(t, companyId, { eventStart: TUESDAY_START });
 		await editor.mutation(mutations.addEvent, { semesterId, eventId });
 		const logolessCompany = await t.run(async (ctx) => {
@@ -331,7 +331,7 @@ describe("ended semesters", () => {
 	});
 
 	it("shows every event that belongs to the semester, planned or not, but no deleted ones", async () => {
-		const { t, companyId, semesterId, editor, member } = await planSetup();
+		const { t, companyId, semesterId, editor, member } = await setupPlan();
 		const plannedEventId = await insertEvent(t, companyId, {
 			title: "I planen",
 			eventStart: TUESDAY_START,
@@ -357,7 +357,7 @@ describe("ended semesters", () => {
 	});
 
 	it("refuses students and visitors", async () => {
-		const { t, semesterId } = await planSetup();
+		const { t, semesterId } = await setupPlan();
 		const student = asUser(t, await insertUser(t, "student@example.com"));
 
 		for (const caller of [t, student]) {

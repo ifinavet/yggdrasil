@@ -440,7 +440,7 @@ describe("progress", () => {
 		fakeModel([buildToolCall("search_documents", { queries: ["stand"] })]);
 		const model = fetch;
 		const draftTexts: (string | undefined)[] = [];
-		const look = async () => {
+		const checkDraft = async () => {
 			vi.advanceTimersByTime(1000);
 			const row = await intern.query(current, { questionId });
 			if (row?.draft?.text) expect(row.draft.sources.map(({ title }) => title)).toEqual(["guide"]);
@@ -454,7 +454,7 @@ describe("progress", () => {
 				new ReadableStream(
 					{
 						async pull(controller) {
-							await look();
+							await checkDraft();
 							const content = left.shift();
 							const next = buildDelta(
 								content === undefined ? {} : { content },
@@ -782,7 +782,7 @@ describe("pages in Bifrost", () => {
 		return { t, companyId, intern };
 	}
 
-	const lookUp = async (
+	const runLookups = async (
 		intern: Awaited<ReturnType<typeof setupIntern>>["intern"],
 		...calls: { name: string; args: object }[]
 	) => {
@@ -795,7 +795,7 @@ describe("pages in Bifrost", () => {
 
 	it("gives statistics per semester", async () => {
 		const { intern } = await setupHistory();
-		const { results, sources } = await lookUp(intern, { name: "get_statistics", args: {} });
+		const { results, sources } = await runLookups(intern, { name: "get_statistics", args: {} });
 		expect(sources[0]?.url).toMatch(/\/insight$/);
 		expect(parseRows(normalizeSpaces(results[0]))[1]).toMatchObject({
 			semester: expect.stringMatching(/^høsten 2026$/i),
@@ -814,7 +814,7 @@ describe("pages in Bifrost", () => {
 		const { t, intern } = await setupHistory();
 		const semesterId = await insertSemester(t);
 		await insertApplication(t, semesterId, { orgNumber: "123456789" });
-		const { results } = await lookUp(
+		const { results } = await runLookups(
 			intern,
 			{ name: "get_events", args: autumn },
 			{ name: "get_companies", args: {} },
@@ -864,7 +864,7 @@ describe("pages in Bifrost", () => {
 			});
 			await ctx.db.insert("jobListings", { ...listing, title: "Sommerjobb", company: companyId });
 		});
-		const { results } = await lookUp(
+		const { results } = await runLookups(
 			intern,
 			{ name: "get_job_listings", args: {} },
 			{ name: "get_semester_plan", args: { semester: "vår", year: 2027 } },
@@ -897,7 +897,7 @@ describe("pages in Bifrost", () => {
 			if (company) await ctx.db.delete(company.logo);
 			await ctx.db.insert("jobListings", { ...listing, title: "Uten logo", company: companyId });
 		});
-		const { results } = await lookUp(
+		const { results } = await runLookups(
 			intern,
 			{ name: "get_job_listings", args: {} },
 			{ name: "get_products", args: {} },

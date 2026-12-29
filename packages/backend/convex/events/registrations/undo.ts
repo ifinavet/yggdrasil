@@ -61,7 +61,7 @@ async function restoreRegistration(ctx: MutationCtx, deletion: Deletion) {
 	if (event && status === "waitlist") await offerSeatsBeforeStart(ctx, event);
 }
 
-async function givePointForLeavingLate(
+async function addLateLeavePoint(
 	ctx: MutationCtx,
 	deletion: Deletion,
 	registration: Doc<"registrations">,
@@ -89,7 +89,7 @@ async function reassignSeat(ctx: MutationCtx, deletion: Deletion) {
 	const event = await ctx.db.get(registration.eventId);
 	if (!event) return;
 	await offerSeatsBeforeStart(ctx, event);
-	await givePointForLeavingLate(ctx, deletion, registration, event);
+	await addLateLeavePoint(ctx, deletion, registration, event);
 }
 
 export const registrationRules: KindRules = {

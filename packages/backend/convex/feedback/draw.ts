@@ -15,7 +15,7 @@ const CURRENT_STAGES = accountStages.members.map(({ value }) => value).filter(is
 
 const semesterArgs = { semester: eventSemesterValidator, year: v.number() };
 
-function displayUsername(email: string) {
+function formatUsername(email: string) {
 	const normalized = normalizeEmail(email);
 	return isUioEmail(normalized) ? normalized.slice(0, normalized.lastIndexOf("@")) : normalized;
 }
@@ -57,7 +57,7 @@ function buildDrawPerson(user: Doc<"users">) {
 	return {
 		userId: user._id,
 		name: `${user.firstName} ${user.lastName}`,
-		username: displayUsername(user.email),
+		username: formatUsername(user.email),
 	};
 }
 

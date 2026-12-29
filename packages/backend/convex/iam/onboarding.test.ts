@@ -749,7 +749,7 @@ describe("cancelling onboarding", () => {
 		expect(directories.google.get(newMember.workspaceEmail)?.suspended).toBe(false);
 	});
 
-	async function onboardWithSuspendedAccount() {
+	async function onboardSuspendedMember() {
 		directories.google.set(newMember.workspaceEmail, {
 			name: "Kari Nordmann",
 			suspended: true,
@@ -761,7 +761,7 @@ describe("cancelling onboarding", () => {
 	}
 
 	it("suspends a reactivated account again", async () => {
-		const accountId = await onboardWithSuspendedAccount();
+		const accountId = await onboardSuspendedMember();
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 		expect(directories.google.get(newMember.workspaceEmail)?.suspended).toBe(false);
 
@@ -773,7 +773,7 @@ describe("cancelling onboarding", () => {
 	});
 
 	it("suspends a reactivated account again when cancelled while it was being reactivated", async () => {
-		const accountId = await onboardWithSuspendedAccount();
+		const accountId = await onboardSuspendedMember();
 		const directoryFetch = globalThis.fetch;
 		vi.stubGlobal("fetch", async (input: string | URL | Request, init: RequestInit = {}) => {
 			const response = await directoryFetch(input, init);

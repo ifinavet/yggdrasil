@@ -2,7 +2,7 @@ import { calculateJobListingSales, type Sale } from "@workspace/shared/products"
 import { getEventSemester } from "@workspace/shared/time";
 import type { Doc, Id } from "../_generated/dataModel";
 import { adminRoles, requireRole } from "../auth/accessRights";
-import { isSponsoredTime, type Sponsorship } from "../companies/sponsorship";
+import { isActiveSponsor, type Sponsorship } from "../companies/sponsorship";
 import { type QueryCtx, query } from "../functions";
 import { getProductOrThrow } from "./helpers";
 
@@ -46,7 +46,7 @@ export function buildEventSales(
 			companyName: company.name,
 			excluded: company.excluded,
 			quantity: 1,
-			revenueOre: isSponsoredTime(company.sponsorship, event.eventStart)
+			revenueOre: isActiveSponsor(company.sponsorship, event.eventStart)
 				? 0
 				: (product.unitPriceOre ?? 0),
 			guessed: event.productGuessed ?? false,
@@ -86,7 +86,7 @@ export async function loadListingSales(
 						companyId: listing.company,
 						companyName: company.name,
 						excluded: company.excluded,
-						sponsored: isSponsoredTime(company.sponsorship, soldAt),
+						sponsored: isActiveSponsor(company.sponsorship, soldAt),
 						soldAt,
 						guessed: listing.productGuessed ?? false,
 						listingType: listing.type,

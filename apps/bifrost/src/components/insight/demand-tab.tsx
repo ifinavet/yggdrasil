@@ -16,13 +16,13 @@ import {
 	getCompanyKind,
 	getDemand,
 	getFillTime,
+	getSizeBucket,
 	getWeekBucket,
 	getWeekdayBucket,
 	type InsightEvent,
 	listOffers,
 	OFFER_LABELS,
 	SIZE_LABELS,
-	sizeBucket,
 	WEEK_LABELS,
 	WEEKDAY_LABELS,
 } from "@workspace/shared/insight";
@@ -114,7 +114,7 @@ const FILL_GROUPINGS = [
 	{ value: "uke", label: "Etter uke", column: "Uke i semesteret" },
 ] as const;
 
-function fillTimeBreakdown(
+function buildFillTimeBreakdown(
 	rows: readonly BarRow[],
 	median: number | null,
 	column: string,
@@ -202,15 +202,15 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 	);
 	const offers = calculateSemesterValues(events, semesters, listOffers);
 	const lastYearOffers = calculateLastYearValue(events, now, listOffers);
-	const offerTotal = (value: ReturnType<typeof listOffers>) =>
+	const sumOfferAnswers = (value: ReturnType<typeof listOffers>) =>
 		value.accepted + value.expired + value.declined;
-	const offerValues = (pick: (value: ReturnType<typeof listOffers>) => number) =>
+	const listOfferValues = (pick: (value: ReturnType<typeof listOffers>) => number) =>
 		offers.map(({ value }) => (value.events === 0 ? null : pick(value)));
 	const offersMax = calculateCeiling(
 		Math.max(
 			1,
-			...offers.map(({ value }) => offerTotal(value)),
-			lastYearOffers ? offerTotal(lastYearOffers.value) : 0,
+			...offers.map(({ value }) => sumOfferAnswers(value)),
+			lastYearOffers ? sumOfferAnswers(lastYearOffers.value) : 0,
 		) * 1.2,
 		10,
 	);
@@ -238,7 +238,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 	const fillMedian = getFillTime(scoped).median;
 
 	const items: (Breakdown | null)[] = [
-		fillTimeBreakdown(fillBars, fillMedian, fillGrouping.column, {
+		buildFillTimeBreakdown(fillBars, fillMedian, fillGrouping.column, {
 			controls: (
 				<FilterSelect
 					label="Fordel tiden til det blir fullt"
@@ -252,7 +252,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 		buildDemandBreakdown(
 			"storrelse",
 			{ title: "Er store arrangementer vanskeligere å fylle?", column: "Størrelse" },
-			calculateBucketDemand(scoped, SIZE_LABELS, (event) => sizeBucket(event.limit)),
+			calculateBucketDemand(scoped, SIZE_LABELS, (event) => getSizeBucket(event.limit)),
 		),
 		buildDemandBreakdown(
 			"uke",
@@ -447,26 +447,26 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 								key: "accepted",
 								name: OFFER_LABELS[0],
 								color: PRIMARY_SERIES_COLOR,
-								values: offerValues((value) => value.accepted),
+								values: listOfferValues((value) => value.accepted),
 							},
 							{
 								key: "expired",
 								name: OFFER_LABELS[1],
 								color: INSIGHT_NEUTRAL_COLOR,
-								values: offerValues((value) => value.expired),
+								values: listOfferValues((value) => value.expired),
 							},
 							{
 								key: "declined",
 								name: OFFER_LABELS[2],
 								color: INSIGHT_ACCENT_COLOR,
-								values: offerValues((value) => value.declined),
+								values: listOfferValues((value) => value.declined),
 							},
 						],
 						bases: offers.map(({ value }) =>
 							value.events === 0 ? null : `${value.events} arrangementer`,
 						),
 						lastYear: lastYearOffers?.value.events
-							? { value: offerTotal(lastYearOffers.value), name: "Tilbud om plass" }
+							? { value: sumOfferAnswers(lastYearOffers.value), name: "Tilbud om plass" }
 							: null,
 					}}
 					max={offersMax}

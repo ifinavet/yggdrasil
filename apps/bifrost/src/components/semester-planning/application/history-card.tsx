@@ -2,7 +2,7 @@ import type { Doc } from "@workspace/backend/convex/dataModel";
 import { isActiveStatus, STATUS_LABELS } from "@workspace/shared/semester/labels";
 import { Panel, PanelBody } from "@workspace/ui/components/panel";
 import { Timeline, TimelineItem } from "@workspace/ui/components/products/timeline";
-import { changeInitials } from "@/components/products/product-history-format";
+import { formatAuthorInitials } from "@/components/products/product-history-format";
 import { formatMoment, formatShortDay } from "../format";
 import type { ApplicationDetails, SemesterContext } from "./model";
 
@@ -82,7 +82,7 @@ export function HistoryCard({
 						return (
 							<TimelineItem
 								key={entry._id}
-								initials={changeInitials(actor)}
+								initials={formatAuthorInitials(actor)}
 								meta={formatMoment(entry._creationTime, "dayTime")}
 							>
 								<span className="break-words">{describe(entry, details.offers, actor)}</span>

@@ -2,7 +2,7 @@ export function normalizeSearch(search: string): string {
 	return search.trim().toLocaleLowerCase("nb");
 }
 
-export function matchesAny(texts: (string | null | undefined)[], search: string): boolean {
+export function matchesSearchText(texts: (string | null | undefined)[], search: string): boolean {
 	const needle = normalizeSearch(search);
 	if (!needle) return true;
 	return texts.some((text) => text?.toLocaleLowerCase("nb").includes(needle));

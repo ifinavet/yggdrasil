@@ -4,7 +4,7 @@ import { TrendSvg } from "./trend-chart";
 
 vi.mock("next/navigation", () => ({}));
 
-function labelAndDot(value: number) {
+function renderTrendPoint(value: number) {
 	const html = renderToStaticMarkup(
 		<TrendSvg
 			data={{
@@ -24,9 +24,9 @@ function labelAndDot(value: number) {
 
 describe("TrendSvg", () => {
 	it("puts the value above the dot, but below it at the top of the chart", () => {
-		const middle = labelAndDot(50);
+		const middle = renderTrendPoint(50);
 		expect(middle.label).toBeLessThan(middle.dot);
-		const highest = labelAndDot(100);
+		const highest = renderTrendPoint(100);
 		expect(highest.label).toBeGreaterThan(highest.dot);
 	});
 });

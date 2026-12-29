@@ -16,7 +16,7 @@ export function formatOpeningLabel(opensAt: number) {
 	return `Åpner ${formatOsloDate(opensAt, DATE_PATTERNS.shortDate)}`;
 }
 
-export function followUpNote({ entries, topDestination, followUpMinutes }: UnregisterLog) {
+export function formatFollowUpNote({ entries, topDestination, followUpMinutes }: UnregisterLog) {
 	if (!topDestination) return null;
 	return `${topDestination.count} av ${entries.length} meldte seg på ${topDestination.title} innen ${followUpMinutes} minutter etter avmeldingen.`;
 }

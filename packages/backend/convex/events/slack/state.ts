@@ -363,7 +363,7 @@ async function isStaleFeedbackNotification(
 	return !campaign || campaign.status === "cancelled";
 }
 
-async function reportNotificationText(
+async function buildReportNotification(
 	ctx: MutationCtx,
 	event: Doc<"events">,
 	notice: Doc<"eventSlackNotifications">,
@@ -447,7 +447,7 @@ async function renderNotification(
 		text = formatWelcomeMessage(event, now, active ? campaign.opensAt : undefined);
 	}
 	if (notice.key.startsWith("report-ready:") || notice.key.startsWith("report-sent:")) {
-		const report = await reportNotificationText(ctx, event, notice);
+		const report = await buildReportNotification(ctx, event, notice);
 		if (report === null) {
 			await ctx.db.patch(notice._id, { cancelledAt: now });
 			return null;

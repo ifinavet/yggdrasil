@@ -28,12 +28,12 @@ export function useCorner() {
 	const [corner, setCorner] = useState<Corner>(DEFAULT_CORNER);
 	useLayoutEffect(() => setCorner(readStoredCorner()), []);
 
-	function moveTo(next: Corner) {
+	function moveCorner(next: Corner) {
 		setCorner(next);
 		try {
 			localStorage.setItem(CORNER_KEY, next);
 		} catch {}
 	}
 
-	return [corner, moveTo] as const;
+	return [corner, moveCorner] as const;
 }

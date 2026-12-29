@@ -31,7 +31,7 @@ async function fetchRights(t: TestBackend, user: TestUser) {
 	return await asUser(t, user).query(access.getPlanningRights, {});
 }
 
-function tryToPlan(t: TestBackend, user: TestUser) {
+function createSemester(t: TestBackend, user: TestUser) {
 	return asUser(t, user).mutation(api.semesterPlanning.semesters.mutations.create, {
 		year: 2030,
 		term: "spring",
@@ -63,7 +63,7 @@ describe("semester plan access", () => {
 		for (const user of [leader, superAdmin, personal]) {
 			expect(await fetchRights(t, user)).toEqual({ canPlan: true, canManageAccess: true });
 		}
-		await expect(tryToPlan(t, leader)).resolves.toBeDefined();
+		await expect(createSemester(t, leader)).resolves.toBeDefined();
 		const roleless = await insertUser(t, "uten-rolle@ifinavet.no");
 		await insertInternal(t, roleless._id, "Leder");
 		const oldGroup = await insertUser(t, "gruppe@ifinavet.no");
@@ -72,7 +72,7 @@ describe("semester plan access", () => {
 
 		for (const user of [editor, admin, roleless, oldGroup]) {
 			expect(await fetchRights(t, user)).toEqual({ canPlan: false, canManageAccess: false });
-			expect(await getRefusalMessage(tryToPlan(t, user))).toContain("Unauthorized");
+			expect(await getRefusalMessage(createSemester(t, user))).toContain("Unauthorized");
 		}
 	});
 
@@ -83,7 +83,7 @@ describe("semester plan access", () => {
 
 		await asUser(t, leader).mutation(access.setPlanners, { internalIds: [member.internalId] });
 		expect(await fetchRights(t, member)).toEqual({ canPlan: true, canManageAccess: false });
-		await expect(tryToPlan(t, member)).resolves.toBeDefined();
+		await expect(createSemester(t, member)).resolves.toBeDefined();
 		expect(
 			await getRefusalMessage(asUser(t, member).mutation(access.setPlanners, { internalIds: [] })),
 		).toContain("Unauthorized");

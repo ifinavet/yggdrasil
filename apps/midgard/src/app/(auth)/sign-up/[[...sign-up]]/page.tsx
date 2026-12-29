@@ -49,7 +49,7 @@ type PendingSignUp = {
 
 const AUTHENTICATION_TIMEOUT_MS = 15 * 1000;
 
-function displayErrors(error: unknown): SignUpError[] {
+function parseSignUpErrors(error: unknown): SignUpError[] {
 	if (isClerkAPIResponseError(error)) return error.errors;
 	return [
 		createSignUpError("request_failed", "Noe gikk galt. Sjekk nettforbindelsen og prøv igjen."),
@@ -110,7 +110,7 @@ function ClerkSignUpPage() {
 
 				setVerifying(true);
 			} catch (error) {
-				setErrors(displayErrors(error));
+				setErrors(parseSignUpErrors(error));
 			} finally {
 				setLoading(false);
 			}
@@ -226,7 +226,7 @@ function ClerkSignUpPage() {
 				session: signUpAttempt.createdSessionId,
 			});
 		} catch (error) {
-			setErrors(displayErrors(error));
+			setErrors(parseSignUpErrors(error));
 			setPendingSignUp(null);
 			setLoading(false);
 		}

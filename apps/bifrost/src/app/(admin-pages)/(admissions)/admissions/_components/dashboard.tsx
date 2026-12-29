@@ -697,15 +697,15 @@ function buildCandidateColumns(
 			),
 		},
 		{
-			accessorFn: (row) => replyLabel(row, jobs),
+			accessorFn: (row) => getReplyLabel(row, jobs),
 			header: "Svar",
 			cell: ({ row: { original } }) => (
-				<StatusLabel status={original.offerStatus} text={replyLabel(original, jobs)} />
+				<StatusLabel status={original.offerStatus} text={getReplyLabel(original, jobs)} />
 			),
 		},
 	];
 }
-function replyLabel(candidate: Candidate, jobs: Overview["jobs"]) {
+function getReplyLabel(candidate: Candidate, jobs: Overview["jobs"]) {
 	if (candidate.offerStatus !== "none") return offerLabels[candidate.offerStatus];
 	if (candidate.decisionSentAt) return "";
 	const delivery = getDecisionDeliveryState(candidate, jobs);

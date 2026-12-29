@@ -10,11 +10,11 @@ import { requireBoard } from "./access";
 import { type Collision, loadCollisions, loadSeries, type Series } from "./helper";
 import {
 	calculateNoticeDate,
+	calculateStartTime,
 	isSamePlan,
 	type Meeting,
 	type Plan,
 	type Settings,
-	startEpoch,
 	toPlan,
 } from "./rules";
 import { findBoardChair, listBoardMembers, loadSecretaryNames } from "./secretaries";
@@ -154,7 +154,8 @@ export const get = query({
 });
 
 async function requireFreeDate(ctx: MutationCtx, plan: Plan, collision: Collision) {
-	if (startEpoch(plan) <= Date.now()) throw new ConvexError("Velg et tidspunkt frem i tid.");
+	if (calculateStartTime(plan) <= Date.now())
+		throw new ConvexError("Velg et tidspunkt frem i tid.");
 	const reason = collision(plan.date);
 	if (reason) throw new ConvexError(`Datoen kolliderer med ${reason}. Velg en annen dato.`);
 	const dayMeetings = await ctx.db
@@ -169,7 +170,7 @@ async function requireUpcoming(ctx: MutationCtx, meetingId: Id<"boardMeetings">)
 	await requireBoard(ctx);
 	const meeting = await ctx.db.get(meetingId);
 	if (!meeting) throw new ConvexError("Møtet ble ikke funnet.");
-	if (startEpoch(meeting) <= Date.now()) throw new ConvexError("Møtet er allerede holdt.");
+	if (calculateStartTime(meeting) <= Date.now()) throw new ConvexError("Møtet er allerede holdt.");
 	if (meeting.cancelled) throw new ConvexError("Møtet er avlyst.");
 	return meeting;
 }
@@ -217,7 +218,8 @@ export const reschedule = mutation({
 		if (isSamePlan(meeting, plan)) return null;
 		if (plan.date !== meeting.date)
 			await requireFreeDate(ctx, plan, await loadCollisions(ctx, Date.now()));
-		else if (startEpoch(plan) <= Date.now()) throw new ConvexError("Velg et tidspunkt frem i tid.");
+		else if (calculateStartTime(plan) <= Date.now())
+			throw new ConvexError("Velg et tidspunkt frem i tid.");
 		await changePlan(ctx, meeting, plan);
 		return null;
 	},

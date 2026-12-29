@@ -74,7 +74,7 @@ function insertInvoice(
 	);
 }
 
-const invoiceStatus = (t: TestBackend, id: Id<"invoices">) =>
+const getInvoiceStatus = (t: TestBackend, id: Id<"invoices">) =>
 	runLive(t, async (ctx) => (await ctx.db.get(id))?.status ?? null);
 
 describe("undoing the deletion of an application", () => {
@@ -104,7 +104,7 @@ describe("undoing the deletion of an application", () => {
 		const listApplications = () =>
 			editor.query(applications.queries.listForSemester, { semesterId });
 		expect(await listApplications()).toEqual([]);
-		expect(await invoiceStatus(t, invoiceId)).toBeNull();
+		expect(await getInvoiceStatus(t, invoiceId)).toBeNull();
 		await expect(editor.query(applications.queries.get, { applicationId })).rejects.toThrow();
 		expect(await getRefusalMessage(member.mutation(undo, { deletionId }))).toContain(
 			"Unauthorized",
@@ -114,7 +114,7 @@ describe("undoing the deletion of an application", () => {
 
 		expect(await listApplications()).toHaveLength(1);
 		expect(await listActivity(t, applicationId)).toHaveLength(1);
-		expect(await invoiceStatus(t, invoiceId)).toBe("cancelled");
+		expect(await getInvoiceStatus(t, invoiceId)).toBe("cancelled");
 	});
 
 	it("refuses when the company has sent it again, or the semester is gone", async () => {
@@ -376,7 +376,7 @@ describe("undoing what deleted a draft event", () => {
 		const { deletionId } = receipt;
 		expect(await runLive(t, (ctx) => ctx.db.get(eventId))).toBeNull();
 		expect(await loadOrganizers()).toEqual([]);
-		expect(await invoiceStatus(t, invoiceId)).toBe("cancelled");
+		expect(await getInvoiceStatus(t, invoiceId)).toBe("cancelled");
 		expect(await getRefusalMessage(member.mutation(undo, { deletionId }))).toContain(
 			"Unauthorized",
 		);
@@ -386,7 +386,7 @@ describe("undoing what deleted a draft event", () => {
 		expect(await loadApplication(t, applicationId)).toEqual(originalApplication);
 		expect(await runLive(t, (ctx) => ctx.db.get(eventId))).toMatchObject({ published: false });
 		expect(await loadOrganizers()).toHaveLength(1);
-		expect(await invoiceStatus(t, invoiceId)).toBe("pending");
+		expect(await getInvoiceStatus(t, invoiceId)).toBe("pending");
 		expect(await t.run((ctx) => ctx.db.get(semesterId))).toMatchObject({ planFinalizedAt: 1 });
 		expect((await listActivity(t, applicationId)).at(-1)).toMatchObject({
 			type: "status_changed",
@@ -398,7 +398,7 @@ describe("undoing what deleted a draft event", () => {
 		const world = await createBookedPlan("cancelled");
 		const receipt = await withdraw(world);
 		await world.editor.mutation(undo, { deletionId: receipt?.deletionId as Id<"deletions"> });
-		expect(await invoiceStatus(world.t, world.invoiceId)).toBe("cancelled");
+		expect(await getInvoiceStatus(world.t, world.invoiceId)).toBe("cancelled");
 	});
 
 	it("does not mark the plan as finished when another application waits by now", async () => {

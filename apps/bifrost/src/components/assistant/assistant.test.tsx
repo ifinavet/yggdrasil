@@ -389,9 +389,15 @@ describe("assistant", () => {
 });
 
 describe("moving the panel", () => {
-	const place = () => findDialog()?.className.match(/(?:top|left)-(?:4|\[calc\(100%-26rem\)\])/g);
+	const findDialogCorner = () =>
+		findDialog()?.className.match(/(?:top|left)-(?:4|\[calc\(100%-26rem\)\])/g);
 	const findHeader = () => findDialog()?.querySelector("header") as HTMLElement;
-	const point = (type: string, clientX: number, clientY: number, target: Element = findHeader()) =>
+	const dispatchPointer = (
+		type: string,
+		clientX: number,
+		clientY: number,
+		target: Element = findHeader(),
+	) =>
 		act(async () => {
 			target.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX, clientY }));
 		});
@@ -410,50 +416,50 @@ describe("moving the panel", () => {
 
 	it("follows the pointer inside the window, and lands in the nearest corner", async () => {
 		await render();
-		expect(place()).toEqual(["left-[calc(100%-26rem)]"]);
-		await point("pointerdown", 700, 110);
-		await point("pointermove", 100, -900);
+		expect(findDialogCorner()).toEqual(["left-[calc(100%-26rem)]"]);
+		await dispatchPointer("pointerdown", 700, 110);
+		await dispatchPointer("pointermove", 100, -900);
 		expect(findDialog()?.style.translate).toBe("-584px -104px");
-		await point("pointermove", 400, 10);
-		await point("pointerup", 400, 10);
-		expect(place()).toEqual(["top-4", "left-4"]);
+		await dispatchPointer("pointermove", 400, 10);
+		await dispatchPointer("pointerup", 400, 10);
+		expect(findDialogCorner()).toEqual(["top-4", "left-4"]);
 		expect(findDialog()?.style.translate).toBe("0px");
 		expect(localStorage.getItem(CORNER_KEY)).toBe("top-left");
 	});
 
 	it("does not move from a button in the header, or when the drag is cancelled", async () => {
 		await render();
-		await point("pointerdown", 700, 110, findButton("Lukk"));
-		await point("pointermove", 100, 10);
+		await dispatchPointer("pointerdown", 700, 110, findButton("Lukk"));
+		await dispatchPointer("pointermove", 100, 10);
 		expect(findDialog()?.style.translate).toBe("0px");
-		await point("pointerdown", 700, 110);
-		await point("pointermove", 100, 10);
-		await point("pointercancel", 100, 10);
-		expect(place()).toEqual(["left-[calc(100%-26rem)]"]);
+		await dispatchPointer("pointerdown", 700, 110);
+		await dispatchPointer("pointermove", 100, 10);
+		await dispatchPointer("pointercancel", 100, 10);
+		expect(findDialogCorner()).toEqual(["left-[calc(100%-26rem)]"]);
 	});
 
 	it("moves by dragging the button while it is closed, and still opens on a click", async () => {
 		await show();
 		const opener = findButton("Spør Navet");
-		await point("pointerdown", 700, 110, opener);
-		await point("pointermove", 400, 10, opener);
-		await point("pointerup", 400, 10, opener);
+		await dispatchPointer("pointerdown", 700, 110, opener);
+		await dispatchPointer("pointermove", 400, 10, opener);
+		await dispatchPointer("pointerup", 400, 10, opener);
 		await act(async () => opener.click());
 		expect(findDialog()).toBeNull();
 		expect(localStorage.getItem(CORNER_KEY)).toBe("top-left");
-		await point("pointerdown", 700, 110, opener);
-		await point("pointermove", 702, 111, opener);
-		await point("pointerup", 702, 111, opener);
+		await dispatchPointer("pointerdown", 700, 110, opener);
+		await dispatchPointer("pointermove", 702, 111, opener);
+		await dispatchPointer("pointerup", 702, 111, opener);
 		await act(async () => opener.click());
-		expect(place()).toEqual(["top-4", "left-4"]);
+		expect(findDialogCorner()).toEqual(["top-4", "left-4"]);
 	});
 
 	it("opens on the first click after a drag that was cancelled", async () => {
 		await show();
 		const opener = findButton("Spør Navet");
-		await point("pointerdown", 700, 110, opener);
-		await point("pointermove", 400, 10, opener);
-		await point("pointercancel", 400, 10, opener);
+		await dispatchPointer("pointerdown", 700, 110, opener);
+		await dispatchPointer("pointermove", 400, 10, opener);
+		await dispatchPointer("pointercancel", 400, 10, opener);
 		await act(async () => opener.click());
 		expect(findDialog()).not.toBeNull();
 	});
@@ -473,7 +479,7 @@ describe("moving the panel", () => {
 			["Nederst til høyre", "true"],
 		]);
 		await act(async () => choices[0]?.click());
-		expect(place()).toEqual(["top-4", "left-4"]);
+		expect(findDialogCorner()).toEqual(["top-4", "left-4"]);
 		expect(localStorage.getItem(CORNER_KEY)).toBe("top-left");
 	});
 
@@ -483,7 +489,7 @@ describe("moving the panel", () => {
 	])("remembers the corner, and handles %s in storage", async (stored, expected) => {
 		localStorage.setItem(CORNER_KEY, stored);
 		await render();
-		expect(place()).toEqual(expected);
+		expect(findDialogCorner()).toEqual(expected);
 	});
 });
 

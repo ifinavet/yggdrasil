@@ -97,7 +97,7 @@ export function buildDemandCurve(
 	});
 }
 
-export function medianCurve(curves: readonly (readonly number[])[]) {
+export function calculateMedianCurve(curves: readonly (readonly number[])[]) {
 	if (curves.length === 0) return null;
 	return PACE_GRID.map((_, step) => median(curves, (curve) => curve[step] ?? 0) as number);
 }

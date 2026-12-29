@@ -21,7 +21,7 @@ export function isSamePlan(a: Plan, b: Plan) {
 	);
 }
 
-export function startEpoch({ date, time }: Plan) {
+export function calculateStartTime({ date, time }: Plan) {
 	return convertOsloDateTime(date, time);
 }
 
@@ -38,11 +38,11 @@ export function findPendingNotice(
 	if ((meeting.announceAfter ?? 0) > now) return null;
 	const { announced } = meeting;
 	if (announced) {
-		if (Math.max(startEpoch(announced), startEpoch(meeting)) <= now) return null;
+		if (Math.max(calculateStartTime(announced), calculateStartTime(meeting)) <= now) return null;
 		if (isSamePlan(announced, meeting)) return null;
 		return meeting.cancelled ? "cancellation" : "change";
 	}
-	if (meeting.cancelled || collision || startEpoch(meeting) <= now) return null;
+	if (meeting.cancelled || collision || calculateStartTime(meeting) <= now) return null;
 	const dueAt = convertOsloDateTime(calculateNoticeDate(meeting, settings), NOTICE_TIME);
 	return dueAt <= now ? "invitation" : null;
 }

@@ -78,7 +78,7 @@ export function sumRatings(entries: readonly { ratings: readonly number[] }[]) {
 	);
 }
 
-export function averageRating(ratings: readonly number[]) {
+export function calculateAverageRating(ratings: readonly number[]) {
 	const answers = ratings.reduce((total, count) => total + count, 0);
 	if (answers === 0) return null;
 	return ratings.reduce((total, count, index) => total + count * (index + 1), 0) / answers;
@@ -139,7 +139,7 @@ function listOutboundReasons(entry: CompanyStats, recentCodes: ReadonlySet<strin
 	if (entry.answers >= MIN_ANSWERS && entry.yes / entry.answers >= EMPLOYMENT_INTEREST_SHARE) {
 		reasons.push(`${Math.round((entry.yes / entry.answers) * 100)} % vil jobbe der`);
 	}
-	const rating = averageRating(entry.ratings);
+	const rating = calculateAverageRating(entry.ratings);
 	if (rating !== null && rating >= HIGH_RATING) reasons.push("Høy fornøydhet");
 	const lastCode = entry.lastEvent === null ? null : getSemesterCodeByTime(entry.lastEvent);
 	if (lastCode && !recentCodes.has(lastCode))

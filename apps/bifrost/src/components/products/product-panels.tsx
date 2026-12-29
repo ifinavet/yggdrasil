@@ -19,9 +19,9 @@ import type { FunctionReturnType } from "convex/server";
 import { type ProductFormValues, toProductInput } from "./product-form-values";
 import {
 	buildProductChangeEntries,
-	changeAuthor,
-	changeInitials,
-	changeTimestamp,
+	formatAuthor,
+	formatAuthorInitials,
+	formatChangeTime,
 } from "./product-history-format";
 import { REVENUE_ESTIMATE_NOTE } from "./stats/sales-kpis";
 
@@ -97,8 +97,8 @@ export function ChangesPanel({ changes }: Readonly<{ changes: ProductChanges }>)
 						buildProductChangeEntries(change.action, change.changes).map((entry) => (
 							<TimelineItem
 								key={`${change._id}-${entry.key}`}
-								initials={changeInitials(change.changedByName)}
-								meta={changeTimestamp(change._creationTime)}
+								initials={formatAuthorInitials(change.changedByName)}
+								meta={formatChangeTime(change._creationTime)}
 								diff={
 									entry.diff && (
 										<>
@@ -113,7 +113,7 @@ export function ChangesPanel({ changes }: Readonly<{ changes: ProductChanges }>)
 									)
 								}
 							>
-								<strong>{changeAuthor(change.changedByName)}</strong> {entry.description}
+								<strong>{formatAuthor(change.changedByName)}</strong> {entry.description}
 							</TimelineItem>
 						)),
 					)}

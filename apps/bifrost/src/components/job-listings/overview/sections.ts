@@ -2,7 +2,7 @@ import type { api } from "@workspace/backend/convex/api";
 import { MIDGARD_URL } from "@workspace/shared/constants";
 import type { FunctionReturnType } from "convex/server";
 import { addDays } from "date-fns";
-import { matchesAny } from "@/lib/search";
+import { matchesSearchText } from "@/lib/search";
 
 export type OverviewListing = FunctionReturnType<typeof api.jobListings.queries.getAll>[number];
 
@@ -26,7 +26,7 @@ export function matchesSearch(
 	listing: Pick<OverviewListing, "title" | "companyName" | "type">,
 	search: string,
 ): boolean {
-	return matchesAny([listing.title, listing.companyName, listing.type], search);
+	return matchesSearchText([listing.title, listing.companyName, listing.type], search);
 }
 
 export function splitIntoSections(

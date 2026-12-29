@@ -20,7 +20,7 @@ import type { Id } from "../../_generated/dataModel";
 
 const offers = api.semesterPlanning.offers;
 
-async function offerSetup() {
+async function setupOffer() {
 	const { t } = await setup();
 	const editorUser = await insertUser(t, "kari@ifinavet.no");
 	await grantRole(t, editorUser._id, "editor");
@@ -67,7 +67,7 @@ async function listOffers(t: TestBackend, applicationId: Id<"companyApplications
 
 describe("send", () => {
 	it("refuses when the application's event type has no product", async () => {
-		const { t, applicationId, editor } = await offerSetup();
+		const { t, applicationId, editor } = await setupOffer();
 		await t.run(async (ctx) => {
 			for (const product of await ctx.db.query("products").collect()) {
 				await ctx.db.delete(product._id);
@@ -81,7 +81,7 @@ describe("send", () => {
 	});
 
 	it("makes an offer with a link for Navet to send, and emails nothing", async () => {
-		const { t, applicationId, editor, editorUser } = await offerSetup();
+		const { t, applicationId, editor, editorUser } = await setupOffer();
 		const productId = await getProductId(t, "regularEvent");
 
 		const { offerId, linkToken: token } = await editor.mutation(offers.mutations.sendOffer, {
@@ -111,7 +111,7 @@ describe("send", () => {
 	});
 
 	it("keeps the product price the offer was made at", async () => {
-		const { t, applicationId, editor } = await offerSetup();
+		const { t, applicationId, editor } = await setupOffer();
 		const productId = await getProductId(t, "regularEvent");
 		const product = await t.run((ctx) => ctx.db.get(productId));
 
@@ -122,7 +122,7 @@ describe("send", () => {
 	});
 
 	it("gives the same link again while the offer waits for an answer", async () => {
-		const { t, applicationId, editor } = await offerSetup();
+		const { t, applicationId, editor } = await setupOffer();
 
 		const first = await editor.mutation(offers.mutations.sendOffer, { applicationId });
 		const initialHistoryLength = (await listActivity(t, applicationId)).length;
@@ -149,7 +149,7 @@ describe("send", () => {
 			"Kan ikke gå fra «Arkivert» til «Tilbud opprettet».",
 		],
 	])("refuses %s", async (_case, overrides, expected) => {
-		const { t, semesterId, editor } = await offerSetup();
+		const { t, semesterId, editor } = await setupOffer();
 		const applicationId = await insertApplication(t, semesterId, {
 			assignedDate: "2027-02-11",
 			...overrides,
@@ -162,7 +162,7 @@ describe("send", () => {
 	});
 
 	it("is editor-only", async () => {
-		const { t, applicationId } = await offerSetup();
+		const { t, applicationId } = await setupOffer();
 		const member = await insertUser(t, "medlem@ifinavet.no");
 		await grantRole(t, member._id, "internal");
 
@@ -176,7 +176,7 @@ describe("send", () => {
 
 describe("getByToken", () => {
 	it("shows an open offer with the other open dates, and nothing private", async () => {
-		const { t, applicationId, editor } = await offerSetup();
+		const { t, applicationId, editor } = await setupOffer();
 		const token = await sendAndGetToken(editor, applicationId);
 
 		const offer = await t.query(offers.queries.getByToken, { token });
@@ -194,7 +194,7 @@ describe("getByToken", () => {
 	});
 
 	it("leaves out dates another company has confirmed, but keeps dates only offered", async () => {
-		const { t, semesterId, applicationId, editor } = await offerSetup();
+		const { t, semesterId, applicationId, editor } = await setupOffer();
 		await insertApplication(t, semesterId, { assignedDate: "2027-02-11", status: "confirmed" });
 		await insertApplication(t, semesterId, { assignedDate: "2027-02-16", status: "offer_sent" });
 		const token = await sendAndGetToken(editor, applicationId);
@@ -210,14 +210,14 @@ describe("getByToken", () => {
 	});
 
 	it("answers «unknown» for a made-up token", async () => {
-		const { t } = await offerSetup();
+		const { t } = await setupOffer();
 		expect(await t.query(offers.queries.getByToken, { token: "x".repeat(43) })).toEqual({
 			state: "unknown",
 		});
 	});
 
 	it("shows a withdrawn application's offer as inactive", async () => {
-		const { t, applicationId, editor } = await offerSetup();
+		const { t, applicationId, editor } = await setupOffer();
 		const token = await sendAndGetToken(editor, applicationId);
 		await t.run((ctx) => ctx.db.patch(applicationId, { status: "withdrawn" }));
 
@@ -227,7 +227,7 @@ describe("getByToken", () => {
 	});
 
 	it("shows an accepted offer as inactive once the application is withdrawn and reopened", async () => {
-		const { t, applicationId, editor } = await offerSetup();
+		const { t, applicationId, editor } = await setupOffer();
 		const token = await sendAndGetToken(editor, applicationId);
 		await t.mutation(offers.mutations.accept, { token, acceptTerms: true });
 		expect(await t.query(offers.queries.getByToken, { token })).toMatchObject({
@@ -246,7 +246,7 @@ describe("getByToken", () => {
 
 describe("accept", () => {
 	it("confirms the application and snapshots the terms", async () => {
-		const { t, applicationId, editor } = await offerSetup();
+		const { t, applicationId, editor } = await setupOffer();
 		const token = await sendAndGetToken(editor, applicationId);
 
 		await t.mutation(offers.mutations.accept, { token, acceptTerms: true });
@@ -264,7 +264,7 @@ describe("accept", () => {
 	});
 
 	it("accepting twice changes nothing the second time", async () => {
-		const { t, applicationId, editor } = await offerSetup();
+		const { t, applicationId, editor } = await setupOffer();
 		const token = await sendAndGetToken(editor, applicationId);
 
 		await t.mutation(offers.mutations.accept, { token, acceptTerms: true });
@@ -275,7 +275,7 @@ describe("accept", () => {
 	});
 
 	it("requires the terms to be accepted", async () => {
-		const { t, applicationId, editor } = await offerSetup();
+		const { t, applicationId, editor } = await setupOffer();
 		const token = await sendAndGetToken(editor, applicationId);
 
 		expect(
@@ -284,7 +284,7 @@ describe("accept", () => {
 	});
 
 	it("refuses unknown and replaced links, and withdrawn applications", async () => {
-		const { t, applicationId, editor } = await offerSetup();
+		const { t, applicationId, editor } = await setupOffer();
 		const oldToken = await sendAndGetToken(editor, applicationId);
 		await editor.mutation(api.semesterPlanning.applications.mutations.assignDate, {
 			applicationId,
@@ -314,7 +314,7 @@ describe("accept", () => {
 
 describe("requestNewDate", () => {
 	it("records the wish and its comment, and keeps the date held", async () => {
-		const { t, applicationId, editor } = await offerSetup();
+		const { t, applicationId, editor } = await setupOffer();
 		const token = await sendAndGetToken(editor, applicationId);
 
 		await t.mutation(offers.mutations.requestNewDate, {
@@ -340,7 +340,7 @@ describe("requestNewDate", () => {
 		["a closed date", ["2027-01-19"], "Velg blant datoene i semesteret."],
 		["a date outside the semester", ["2027-08-17"], "Velg blant datoene i semesteret."],
 	])("refuses %s", async (_case, dates, expected) => {
-		const { t, applicationId, editor } = await offerSetup();
+		const { t, applicationId, editor } = await setupOffer();
 		const token = await sendAndGetToken(editor, applicationId);
 
 		expect(
@@ -349,7 +349,7 @@ describe("requestNewDate", () => {
 	});
 
 	it("refuses a second answer on the same link", async () => {
-		const { t, applicationId, editor } = await offerSetup();
+		const { t, applicationId, editor } = await setupOffer();
 		const token = await sendAndGetToken(editor, applicationId);
 		await t.mutation(offers.mutations.accept, { token, acceptTerms: true });
 
@@ -363,7 +363,7 @@ describe("requestNewDate", () => {
 
 describe("confirmManually", () => {
 	it("confirms the offered date after the company asked for another one", async () => {
-		const { t, applicationId, editor } = await offerSetup();
+		const { t, applicationId, editor } = await setupOffer();
 		const token = await sendAndGetToken(editor, applicationId);
 		await t.mutation(offers.mutations.requestNewDate, { token, dates: ["2027-02-16"] });
 
@@ -383,7 +383,7 @@ describe("confirmManually", () => {
 	});
 
 	it("closes the newest offer, not an older one the company asked to change", async () => {
-		const { t, applicationId, editor } = await offerSetup();
+		const { t, applicationId, editor } = await setupOffer();
 		const token = await sendAndGetToken(editor, applicationId);
 		await t.mutation(offers.mutations.requestNewDate, { token, dates: ["2027-02-16"] });
 		await sendAndGetToken(editor, applicationId);
@@ -395,7 +395,7 @@ describe("confirmManually", () => {
 	});
 
 	it("refuses internal members who are not editors", async () => {
-		const { t, applicationId, editor } = await offerSetup();
+		const { t, applicationId, editor } = await setupOffer();
 		await sendAndGetToken(editor, applicationId);
 		const member = await insertUser(t, "ola@ifinavet.no");
 		await grantRole(t, member._id, "internal");
@@ -412,7 +412,7 @@ describe("confirmManually", () => {
 	});
 
 	it("confirms on the company's behalf and closes the offer without a terms snapshot", async () => {
-		const { t, applicationId, editor, editorUser } = await offerSetup();
+		const { t, applicationId, editor, editorUser } = await setupOffer();
 		await sendAndGetToken(editor, applicationId);
 
 		await editor.mutation(offers.mutations.confirmManually, {
@@ -433,7 +433,7 @@ describe("confirmManually", () => {
 	});
 
 	it("needs a comment and an open offer", async () => {
-		const { applicationId, editor } = await offerSetup();
+		const { applicationId, editor } = await setupOffer();
 
 		expect(
 			await getRefusalMessage(
@@ -450,7 +450,7 @@ describe("confirmManually", () => {
 
 describe("declineManually", () => {
 	it("declines on the company's behalf, closes the offer and frees the date", async () => {
-		const { t, semesterId, applicationId, editor, editorUser } = await offerSetup();
+		const { t, semesterId, applicationId, editor, editorUser } = await setupOffer();
 		await sendAndGetToken(editor, applicationId);
 
 		await editor.mutation(offers.mutations.declineManually, {
@@ -475,7 +475,7 @@ describe("declineManually", () => {
 	});
 
 	it("keeps the reason code on the offer, and works without one", async () => {
-		const { t, applicationId, editor } = await offerSetup();
+		const { t, applicationId, editor } = await setupOffer();
 		await sendAndGetToken(editor, applicationId);
 
 		await editor.mutation(offers.mutations.declineManually, {
@@ -488,7 +488,7 @@ describe("declineManually", () => {
 	});
 
 	it("refuses an unknown reason code, and a reason from a member who is not an editor", async () => {
-		const { t, applicationId, editor } = await offerSetup();
+		const { t, applicationId, editor } = await setupOffer();
 		await sendAndGetToken(editor, applicationId);
 		const member = await insertUser(t, "medlem@ifinavet.no");
 		await grantRole(t, member._id, "internal");
@@ -513,7 +513,7 @@ describe("declineManually", () => {
 	});
 
 	it("declines an application that has asked for another date", async () => {
-		const { t, applicationId, editor } = await offerSetup();
+		const { t, applicationId, editor } = await setupOffer();
 		const token = await sendAndGetToken(editor, applicationId);
 		await t.mutation(offers.mutations.requestNewDate, { token, dates: ["2027-02-16"] });
 
@@ -524,7 +524,7 @@ describe("declineManually", () => {
 	});
 
 	it("closes the newest offer, not an older one the company asked to change", async () => {
-		const { t, applicationId, editor } = await offerSetup();
+		const { t, applicationId, editor } = await setupOffer();
 		const token = await sendAndGetToken(editor, applicationId);
 		await t.mutation(offers.mutations.requestNewDate, { token, dates: ["2027-02-16"] });
 		await sendAndGetToken(editor, applicationId);
@@ -536,7 +536,7 @@ describe("declineManually", () => {
 	});
 
 	it("needs a comment and an application that waits for the company", async () => {
-		const { applicationId, editor } = await offerSetup();
+		const { applicationId, editor } = await setupOffer();
 
 		expect(
 			await getRefusalMessage(
@@ -551,7 +551,7 @@ describe("declineManually", () => {
 	});
 
 	it("refuses internal members who are not editors", async () => {
-		const { t, applicationId, editor } = await offerSetup();
+		const { t, applicationId, editor } = await setupOffer();
 		await sendAndGetToken(editor, applicationId);
 		const member = await insertUser(t, "ola@ifinavet.no");
 		await grantRole(t, member._id, "internal");
@@ -570,7 +570,7 @@ describe("declineManually", () => {
 
 describe("decline", () => {
 	it("declines the application for the company and frees the date", async () => {
-		const { t, semesterId, applicationId, editor } = await offerSetup();
+		const { t, semesterId, applicationId, editor } = await setupOffer();
 		const token = await sendAndGetToken(editor, applicationId);
 
 		await t.mutation(offers.mutations.decline, { token, comment: " Vi rekker det ikke i år. " });
@@ -595,7 +595,7 @@ describe("decline", () => {
 	});
 
 	it("keeps the reason code the company picked on the offer", async () => {
-		const { t, applicationId, editor } = await offerSetup();
+		const { t, applicationId, editor } = await setupOffer();
 		const token = await sendAndGetToken(editor, applicationId);
 
 		await t.mutation(offers.mutations.decline, { token, reason: "date" });
@@ -604,7 +604,7 @@ describe("decline", () => {
 	});
 
 	it("declines without a reason code", async () => {
-		const { t, applicationId, editor } = await offerSetup();
+		const { t, applicationId, editor } = await setupOffer();
 		const token = await sendAndGetToken(editor, applicationId);
 
 		await t.mutation(offers.mutations.decline, { token });
@@ -614,7 +614,7 @@ describe("decline", () => {
 	});
 
 	it("is harmless twice, and works after asking for another date", async () => {
-		const { t, applicationId, editor } = await offerSetup();
+		const { t, applicationId, editor } = await setupOffer();
 		const token = await sendAndGetToken(editor, applicationId);
 		await t.mutation(offers.mutations.requestNewDate, { token, dates: ["2027-02-16"] });
 
@@ -627,7 +627,7 @@ describe("decline", () => {
 	});
 
 	it("refuses an offer that is already accepted", async () => {
-		const { t, applicationId, editor } = await offerSetup();
+		const { t, applicationId, editor } = await setupOffer();
 		const token = await sendAndGetToken(editor, applicationId);
 		await t.mutation(offers.mutations.accept, { token, acceptTerms: true });
 
@@ -648,7 +648,7 @@ describe("a comment from the company", () => {
 	const longest = "a".repeat(MAX_OFFER_COMMENT_LENGTH);
 
 	it.each(["requestNewDate", "decline"] as const)("is limited in length on %s", async (answer) => {
-		const { t, applicationId, editor } = await offerSetup();
+		const { t, applicationId, editor } = await setupOffer();
 		const token = await sendAndGetToken(editor, applicationId);
 
 		expect(await getRefusalMessage(answers[answer](t, token, `${longest}a`))).toBe(
@@ -663,7 +663,7 @@ describe("a comment from the company", () => {
 	it.each(["requestNewDate", "decline"] as const)(
 		"is left out when blank on %s",
 		async (answer) => {
-			const { t, applicationId, editor } = await offerSetup();
+			const { t, applicationId, editor } = await setupOffer();
 			const token = await sendAndGetToken(editor, applicationId);
 
 			await answers[answer](t, token, "  ");
@@ -676,7 +676,7 @@ describe("an old link", () => {
 	const assignDate = api.semesterPlanning.applications.mutations.assignDate;
 
 	async function createReassignedFixture() {
-		const setup = await offerSetup();
+		const setup = await setupOffer();
 		const { t, applicationId, editor } = setup;
 		const oldToken = await sendAndGetToken(editor, applicationId);
 		await t.mutation(offers.mutations.requestNewDate, { token: oldToken, dates: ["2027-02-16"] });

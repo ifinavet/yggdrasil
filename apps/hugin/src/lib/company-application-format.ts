@@ -26,7 +26,7 @@ export function formatDateCell(date: string): { weekday: string; day: string } {
 	};
 }
 
-export function compactDateList(dates: readonly string[]): string {
+export function formatDateList(dates: readonly string[]): string {
 	const sorted = [...dates].sort((a, b) => a.localeCompare(b));
 	const parts = sorted.map((date, index) => {
 		const day = parseISO(date);

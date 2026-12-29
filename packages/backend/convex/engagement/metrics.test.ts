@@ -6,6 +6,7 @@ import {
 	buildActivityBuckets,
 	buildDemandCurve,
 	calculateActivityWindowMs,
+	calculateMedianCurve,
 	calculateSeatDelta,
 	classify,
 	computeProgress,
@@ -13,7 +14,6 @@ import {
 	interpolateCurve,
 	isWave,
 	type LogEntry,
-	medianCurve,
 	PACE_GRID,
 	projectFill,
 } from "./metrics";
@@ -83,13 +83,13 @@ describe("buildDemandCurve", () => {
 	});
 });
 
-describe("medianCurve", () => {
+describe("calculateMedianCurve", () => {
 	it("returns null without curves", () => {
-		expect(medianCurve([])).toBeNull();
+		expect(calculateMedianCurve([])).toBeNull();
 	});
 
 	it("takes the middle value for an odd count", () => {
-		const median = medianCurve([
+		const median = calculateMedianCurve([
 			buildLinearCurve(0.2),
 			buildLinearCurve(0.9),
 			buildLinearCurve(0.5),
@@ -98,9 +98,9 @@ describe("medianCurve", () => {
 	});
 
 	it("averages the two middle values for an even count and fills gaps with zero", () => {
-		const median = medianCurve([buildLinearCurve(0.4), buildLinearCurve(0.8), []]);
+		const median = calculateMedianCurve([buildLinearCurve(0.4), buildLinearCurve(0.8), []]);
 		expect(median?.at(-1)).toBeCloseTo(0.4);
-		const even = medianCurve([buildLinearCurve(0.4), buildLinearCurve(0.8)]);
+		const even = calculateMedianCurve([buildLinearCurve(0.4), buildLinearCurve(0.8)]);
 		expect(even?.at(-1)).toBeCloseTo(0.6);
 	});
 });

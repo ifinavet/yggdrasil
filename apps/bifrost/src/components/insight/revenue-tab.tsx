@@ -37,7 +37,7 @@ function sumRevenueOre(rows: readonly SaleRow[]) {
 	return rows.reduce((total, row) => total + row.ore, 0);
 }
 
-function averagePrice(rows: readonly SaleRow[]) {
+function calculateAveragePrice(rows: readonly SaleRow[]) {
 	const paid = rows.filter((row) => row.kind === "event" && row.ore > 0);
 	if (paid.length === 0) return null;
 	return { value: sumRevenueOre(paid) / paid.length / 100, count: paid.length };
@@ -51,10 +51,10 @@ function countListings(rows: readonly SaleRow[]) {
 
 function collectListingTypes(rows: readonly SaleRow[]) {
 	const knownTypes: readonly string[] = JOB_TYPES;
-	const rank = (type: string) =>
+	const getTypeRank = (type: string) =>
 		knownTypes.includes(type) ? knownTypes.indexOf(type) : knownTypes.length;
 	return [...new Set(rows.flatMap((row) => row.listingType ?? []))].sort(
-		(a, b) => rank(a) - rank(b) || a.localeCompare(b, "nb"),
+		(a, b) => getTypeRank(a) - getTypeRank(b) || a.localeCompare(b, "nb"),
 	);
 }
 
@@ -323,7 +323,7 @@ function buildProductChangeBreakdown(
 	};
 }
 
-function shareBreakdown(
+function buildRevenueBreakdown(
 	entries: readonly { label: string; amount: number; value: string; quantity: number }[],
 	{ key, title, head, valueHead }: { key: string; title: string; head: string; valueHead?: string },
 ): Breakdown | null {
@@ -474,8 +474,8 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 		[data.openBudget, data.budget],
 	);
 	const selectSemesterRows = (code: string) => data.rows.filter((row) => row.code === code);
-	const averages = columns.map((column) => averagePrice(selectSemesterRows(column.code)));
-	const lastYearAverage = averagePrice(lastYearRows);
+	const averages = columns.map((column) => calculateAveragePrice(selectSemesterRows(column.code)));
+	const lastYearAverage = calculateAveragePrice(lastYearRows);
 	const averageTrend = {
 		columns,
 		series: [
@@ -528,7 +528,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 	);
 
 	const scopedRows = scope === "all" ? data.rows : selectSemesterRows(formatSemesterCode(scope));
-	const productBreakdown = shareBreakdown(
+	const productBreakdown = buildRevenueBreakdown(
 		[...sumSalesByProduct(scopedRows)].map(([label, { ore, quantity }]) => ({
 			label,
 			amount: ore,
@@ -537,7 +537,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 		})),
 		{ key: "produkt", title: "Inntekt per produkt", head: "Produkt", valueHead: "Inntekt" },
 	);
-	const listingTypeBreakdown = shareBreakdown(
+	const listingTypeBreakdown = buildRevenueBreakdown(
 		collectListingTypes(scopedRows).map((label) => {
 			const quantity = countListings(scopedRows.filter((row) => row.listingType === label));
 			return { label, amount: quantity, value: formatCount(quantity), quantity };

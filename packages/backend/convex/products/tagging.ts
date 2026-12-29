@@ -1,7 +1,7 @@
 import { EVENT_SEMESTERS } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { adminRoles, requireRole } from "../auth/accessRights";
-import { isSponsoredTime } from "../companies/sponsorship";
+import { isActiveSponsor } from "../companies/sponsorship";
 import { loadSemesterEvents } from "../events/helper";
 import { mutation, query } from "../functions";
 import { buildLiteralUnion } from "../lib/validators";
@@ -26,7 +26,7 @@ export const eventsForTagging = query({
 						eventStart: event.eventStart,
 						participationLimit: event.participationLimit,
 						companyName: company?.name ?? null,
-						mainSponsor: isSponsoredTime(company, event.eventStart),
+						mainSponsor: isActiveSponsor(company, event.eventStart),
 						product: event.product ?? null,
 						productGuessed: event.productGuessed ?? false,
 					};

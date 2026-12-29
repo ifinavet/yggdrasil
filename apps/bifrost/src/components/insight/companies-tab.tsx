@@ -3,8 +3,8 @@
 import type { api } from "@workspace/backend/convex/api";
 import {
 	APPLICATION_STATE_LABELS,
-	averageRating,
 	type CompanyStats,
+	calculateAverageRating,
 	calculateLastYearValue,
 	calculateRatio,
 	calculateSemesterValues,
@@ -236,7 +236,7 @@ function WantToWork({ yes, answers }: Readonly<{ yes: number; answers: number }>
 
 function Satisfaction({ ratings }: Readonly<{ ratings: readonly number[] }>) {
 	const tip = useTip();
-	const average = averageRating(ratings);
+	const average = calculateAverageRating(ratings);
 	if (average === null) return <span className="text-muted-foreground">Ikke målt</span>;
 	const answers = ratings.reduce((total, count) => total + count, 0);
 	return (
@@ -462,19 +462,19 @@ export function CompaniesTab({
 					? (entry.company.reach.find(([name]) => name === program)?.[1] ?? 0)
 					: null,
 		}));
-	const sortKey = (row: (typeof rows)[number]): number => {
+	const getSortValue = (row: (typeof rows)[number]): number => {
 		const { stats: entry } = row;
 		if (sort === "events") return entry.events;
 		if (sort === "demand") return entry.demand ?? -1;
 		if (sort === "attendance") return entry.attendance ?? -1;
 		if (sort === "listings") return entry.listings;
-		if (sort === "satisfaction") return averageRating(entry.ratings) ?? -1;
+		if (sort === "satisfaction") return calculateAverageRating(entry.ratings) ?? -1;
 		if (sort === "work") return calculateRatio(entry.yes, entry.answers) ?? -1;
 		if (sort === "last") return entry.lastEvent ?? 0;
 		if (sort === "reach") return calculateRatio(row.reach ?? -1, population) ?? -1;
 		return entry.revenueOre;
 	};
-	rows.sort((a, b) => (sortKey(b) - sortKey(a)) * (ascending ? -1 : 1));
+	rows.sort((a, b) => (getSortValue(b) - getSortValue(a)) * (ascending ? -1 : 1));
 	const sparkMax = calculateSparklineCeiling(rows.flatMap((row) => row.series));
 	const tableLegend: Legend[] = [
 		{ name: "Etterspørsel per semester", color: PRIMARY_SERIES_COLOR, mark: "line" },

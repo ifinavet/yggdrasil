@@ -1,7 +1,7 @@
 import type { api } from "@workspace/backend/convex/api";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import type { FunctionReturnType } from "convex/server";
-import { matchesAny } from "@/lib/search";
+import { matchesSearchText } from "@/lib/search";
 
 export type OverviewEvent = Omit<
 	FunctionReturnType<typeof api.events.queries.getAll>[number],
@@ -24,7 +24,7 @@ export function matchesSearch(
 	event: Pick<OverviewEvent, "title" | "companyName" | "leadName">,
 	search: string,
 ): boolean {
-	return matchesAny([event.title, event.companyName, event.leadName], search);
+	return matchesSearchText([event.title, event.companyName, event.leadName], search);
 }
 
 export type EventSections = {

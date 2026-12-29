@@ -27,7 +27,7 @@ export function getSponsorStatus(company: Sponsorship | null, eventStart: number
 		: "billable";
 }
 
-export function isSponsoredTime(company: Sponsorship | null | undefined, at: number): boolean {
+export function isActiveSponsor(company: Sponsorship | null | undefined, at: number): boolean {
 	return !!company && getSponsorStatus(company, at) !== "billable";
 }
 
