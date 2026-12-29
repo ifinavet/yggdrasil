@@ -555,7 +555,7 @@ describe("getRegistrantsInfo", () => {
 	});
 });
 
-describe("myPendingOffers", () => {
+describe("listPendingOffers", () => {
 	it("lists the caller's open offers with the answer deadline", async () => {
 		const { t, companyId } = await setup();
 		const offeredAt = Date.now();
@@ -569,7 +569,7 @@ describe("myPendingOffers", () => {
 		const otherUser = await insertUser(t, "annen@example.com");
 		await insertRegistration(t, seatedEvent, otherUser._id, "pending");
 
-		const offers = await asUser(t, student).query(queries.myPendingOffers, {});
+		const offers = await asUser(t, student).query(queries.listPendingOffers, {});
 
 		expect(offers).toEqual([
 			{
@@ -587,7 +587,7 @@ describe("myPendingOffers", () => {
 		const student = await insertUser(t, "student@example.com");
 		await insertRegistration(t, eventId, student._id, "pending");
 
-		expect(await asUser(t, student).query(queries.myPendingOffers, {})).toEqual([]);
+		expect(await asUser(t, student).query(queries.listPendingOffers, {})).toEqual([]);
 	});
 
 	it("hides offers whose answer window has closed", async () => {
@@ -602,7 +602,7 @@ describe("myPendingOffers", () => {
 			Date.now() - OFFER_ANSWER_WINDOW_MS - 1,
 		);
 
-		expect(await asUser(t, student).query(queries.myPendingOffers, {})).toEqual([]);
+		expect(await asUser(t, student).query(queries.listPendingOffers, {})).toEqual([]);
 	});
 
 	it("hides offers for events that have already started", async () => {
@@ -611,12 +611,12 @@ describe("myPendingOffers", () => {
 		const student = await insertUser(t, "student@example.com");
 		await insertRegistration(t, eventId, student._id, "pending");
 
-		expect(await asUser(t, student).query(queries.myPendingOffers, {})).toEqual([]);
+		expect(await asUser(t, student).query(queries.listPendingOffers, {})).toEqual([]);
 	});
 
 	it("returns nothing for an anonymous visitor", async () => {
 		const { t } = await setup();
 
-		expect(await t.query(queries.myPendingOffers, {})).toEqual([]);
+		expect(await t.query(queries.listPendingOffers, {})).toEqual([]);
 	});
 });

@@ -283,9 +283,12 @@ describe("undoing the deletion of a semester", () => {
 	it("still erases an unconfirmed application when its link expires, and brings back the rest", async () => {
 		const { t, editor, pendingId, deletionId } = await createDeletedFixture();
 		vi.setSystemTime(Date.now() + UNDO_WINDOW_MS / 2 + 100);
-		await t.mutation(internal.semesterPlanning.applications.confirmation.purgeExpired, {
-			pendingId,
-		});
+		await t.mutation(
+			internal.semesterPlanning.applications.confirmation.purgeExpiredConfirmations,
+			{
+				pendingId,
+			},
+		);
 		expect(await t.run((ctx) => ctx.db.get(pendingId))).toBeNull();
 
 		await editor.mutation(undo, { deletionId });

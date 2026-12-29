@@ -108,7 +108,7 @@ describe("series", () => {
 		expect(upcoming).toHaveLength(10);
 		expect(await findRow("2027-01-26")).toMatchObject({
 			status: "planned",
-			noticeOn: "2027-01-19",
+			noticeDate: "2027-01-19",
 			time: "07:30",
 			room: "Awk",
 		});

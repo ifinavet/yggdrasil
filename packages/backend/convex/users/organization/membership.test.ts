@@ -119,7 +119,7 @@ describe("renaming a group", () => {
 	it("gives nobody plan access, whatever the name", async () => {
 		await assign("Webteamet");
 		await rename("Styret");
-		expect(await asUser(t, member).query(semesterPlanning.access.myRights, {})).toEqual({
+		expect(await asUser(t, member).query(semesterPlanning.access.getPlanningRights, {})).toEqual({
 			canPlan: false,
 			canManageAccess: false,
 		});

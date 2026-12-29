@@ -16,7 +16,7 @@ vi.mock("convex/react", () => ({
 
 const WINDOW = "admissions/queries:openApplicationWindow";
 const CONTEXT = "admissions/queries:applicationContext";
-const OFFERS = "events/registrations/queries:myPendingOffers";
+const OFFERS = "events/registrations/queries:listPendingOffers";
 const JOIN = "Bli med i Navet!";
 const MANAGE = "Du har søkt om å bli med i Navet";
 const period = { applicationStartAt: 0, applicationEndAt: 1, hidden: false };

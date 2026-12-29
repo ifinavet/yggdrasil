@@ -95,7 +95,7 @@ export async function claimContact(
 	return pickLatestContact(account, removed);
 }
 
-export const purgeExpired = internalMutation({
+export const purgeExpiredMembers = internalMutation({
 	args: {},
 	returns: v.null(),
 	handler: async (ctx) => {
@@ -109,3 +109,5 @@ export const purgeExpired = internalMutation({
 		return null;
 	},
 });
+
+export { purgeExpiredMembers as purgeExpired };

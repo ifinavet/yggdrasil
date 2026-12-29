@@ -121,7 +121,7 @@ export const list = query({
 	},
 });
 
-export const listMasked = query({
+export const listMaskedAddresses = query({
 	args: { companyId: v.id("companies") },
 	returns: v.array(addressRow),
 	handler: async (ctx, { companyId }) =>
@@ -170,3 +170,5 @@ export const remove = mutation({
 		});
 	},
 });
+
+export { listMaskedAddresses as listMasked };

@@ -208,7 +208,7 @@ it("keeps a published interview reminder current after unrelated period settings
 		settings: { room: "Alfa" },
 	});
 	await expect(
-		t.query(internal.admissions.internal.operationIsCurrent, {
+		t.query(internal.admissions.internal.isOperationCurrent, {
 			operation: await loadOperationArgs(t, "reminder-current"),
 		}),
 	).resolves.toBe(true);

@@ -22,8 +22,8 @@ function Alert({ className, children }: Readonly<{ className: string; children: 
 }
 
 export function NoticeStatus({ meeting }: Readonly<{ meeting: Meeting }>) {
-	const { status, collision, noticeOn, error } = meeting;
-	const day = noticeOn && formatDay(noticeOn, "dayMonth");
+	const { status, collision, noticeDate, error } = meeting;
+	const day = noticeDate && formatDay(noticeDate, "dayMonth");
 	if (status === "held") return null;
 	if (status === "cancelled") return <span>Avlyst</span>;
 	if (status === "failed")

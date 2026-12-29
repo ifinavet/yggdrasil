@@ -26,7 +26,7 @@ function createOverviewEvent(overrides: Partial<OverviewEvent> = {}): OverviewEv
 		companyName: "JetBrains",
 		companyLogoUrl: null,
 		leadName: "Victor Uhnger",
-		myRole: null,
+		viewerRole: null,
 		registeredCount: 12,
 		waitlistCount: 0,
 		feedbackStatus: null,
@@ -36,21 +36,21 @@ function createOverviewEvent(overrides: Partial<OverviewEvent> = {}): OverviewEv
 
 describe("splitIntoSections", () => {
 	it("shows my upcoming events and my past events with a report to review", () => {
-		const upcomingMine = createOverviewEvent({ title: "Kommende", myRole: "medhjelper" });
+		const upcomingMine = createOverviewEvent({ title: "Kommende", viewerRole: "medhjelper" });
 		const pastWithDraft = createOverviewEvent({
 			title: "Gjennomført med rapport",
 			eventStart: PAST_TIME,
-			myRole: "hovedansvarlig",
+			viewerRole: "hovedansvarlig",
 			feedbackStatus: "draft",
 		});
 		const pastDelivered = createOverviewEvent({
 			title: "Gjennomført levert",
 			eventStart: PAST_TIME,
-			myRole: "hovedansvarlig",
+			viewerRole: "hovedansvarlig",
 			feedbackStatus: "delivered",
 		});
 		const otherOwnerEvent = createOverviewEvent({ title: "Andres" });
-		const unpublishedMine = createOverviewEvent({ published: false, myRole: "hovedansvarlig" });
+		const unpublishedMine = createOverviewEvent({ published: false, viewerRole: "hovedansvarlig" });
 
 		const { mine } = splitIntoSections(
 			[pastWithDraft, pastDelivered, upcomingMine, otherOwnerEvent, unpublishedMine],
@@ -76,7 +76,7 @@ describe("splitIntoSections", () => {
 	it("keeps my events while the search filters the other sections", () => {
 		const mineUpcoming = createOverviewEvent({
 			title: "Workshop med JetBrains",
-			myRole: "medhjelper",
+			viewerRole: "medhjelper",
 		});
 		const kanbanEvent = createOverviewEvent({ title: "Kodekveld", companyName: "Kantega" });
 		const hidden = createOverviewEvent({ title: "Skjult", companyName: "Bekk", published: false });

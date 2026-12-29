@@ -753,7 +753,7 @@ describe("updateAttendance", () => {
 		vi.advanceTimersByTime(DAY_IN_MS - 1);
 		await t.finishInProgressScheduledFunctions();
 
-		expect(await listScheduledRecipients(t, "sendGottenPointsEmail")).toEqual([]);
+		expect(await listScheduledRecipients(t, "sendNewPointsEmail")).toEqual([]);
 		expect(await listScheduledRecipients(t, "sendTooManyPointsEmail")).toEqual([]);
 
 		expect(await listDelayedPointEmails(t)).toEqual(["deltaker@example.com"]);

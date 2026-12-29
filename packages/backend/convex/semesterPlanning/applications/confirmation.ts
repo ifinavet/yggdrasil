@@ -81,7 +81,7 @@ async function addConfirmation(
 	await ctx.db.insert("companyApplicationConfirmations", { pendingId, ...fields });
 	await ctx.scheduler.runAt(
 		fields.expiresAt,
-		internal.semesterPlanning.applications.confirmation.purgeExpired,
+		internal.semesterPlanning.applications.confirmation.purgeExpiredConfirmations,
 		{ pendingId },
 	);
 }
@@ -114,7 +114,7 @@ async function deleteFormLogos(
 	await deleteUnreferencedLogo(ctx, form.companyChanges?.logo);
 }
 
-export const savePending = internalMutation({
+export const savePendingApplication = internalMutation({
 	args: {
 		semesterId: v.id("semesters"),
 		form: applicationForm,
@@ -375,7 +375,7 @@ async function countUnconfirmedApplication(ctx: MutationCtx, semesterId: Id<"sem
 	});
 }
 
-export const purgeExpired = internalMutation({
+export const purgeExpiredConfirmations = internalMutation({
 	args: { pendingId: v.id("pendingCompanyApplications") },
 	returns: v.null(),
 	handler: async (ctx, { pendingId }) => {
@@ -389,3 +389,5 @@ export const purgeExpired = internalMutation({
 		return null;
 	},
 });
+
+export { purgeExpiredConfirmations as purgeExpired, savePendingApplication as savePending };

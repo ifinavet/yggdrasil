@@ -33,7 +33,7 @@ export const submit = action({
 		}
 
 		const now = Date.now();
-		const settings = await ctx.runQuery(internal.jobListingOrders.settings.internalCurrent, {});
+		const settings = await ctx.runQuery(internal.jobListingOrders.settings.getInternalSettings, {});
 		const parsed = parseOrderForm(form, settings, now);
 
 		const companyKey =

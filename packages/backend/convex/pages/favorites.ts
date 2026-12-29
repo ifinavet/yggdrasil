@@ -10,7 +10,7 @@ const queryFavorites = (ctx: QueryCtx | MutationCtx, userId: Id<"users">) =>
 		.query("resourceFavorites")
 		.withIndex("by_userId_and_target", (q) => q.eq("userId", userId));
 
-export const mine = query({
+export const listUserFavorites = query({
 	args: {},
 	handler: async (ctx) => {
 		const user = await requireRole(ctx, internalRoles);
@@ -51,3 +51,5 @@ export async function removeFavorites(ctx: MutationCtx, userId: Id<"users">): Pr
 	const rows = await queryFavorites(ctx, userId).collect();
 	await Promise.all(rows.map((row) => ctx.db.delete(row._id)));
 }
+
+export { listUserFavorites as mine };

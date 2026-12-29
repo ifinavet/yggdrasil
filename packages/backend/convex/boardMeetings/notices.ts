@@ -54,7 +54,7 @@ async function findPreviousMinutes(ctx: QueryCtx, { past, upcoming }: Series, { 
 	return meeting?.docId ? { date: meeting.date, docId: meeting.docId } : undefined;
 }
 
-export const startDue = internalMutation({
+export const startDueNotices = internalMutation({
 	args: {},
 	returns: v.null(),
 	handler: async (ctx) => {
@@ -171,3 +171,5 @@ export async function isObsoleteNotice(
 	const meeting = meetingId && (await ctx.db.get(meetingId));
 	return meeting?.revision !== revision || meeting.date < osloToday(Date.now());
 }
+
+export { startDueNotices as startDue };

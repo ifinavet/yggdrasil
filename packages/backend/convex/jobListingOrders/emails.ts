@@ -104,7 +104,7 @@ export const sendAdminNotice = createOrderEmail(async (ctx, order) => {
 	);
 });
 
-export const sendPublished = createOrderEmail(async (ctx, order) => {
+export const sendPublicationNotice = createOrderEmail(async (ctx, order) => {
 	const midgard = getMidgardOrigin();
 	const html = await render(
 		JobListingOrderPublishedEmail({
@@ -119,7 +119,7 @@ export const sendPublished = createOrderEmail(async (ctx, order) => {
 	await deliver(ctx, order.contact.email, "Stillingsannonsene er publisert", html);
 });
 
-export const sendRejected = createOrderEmail(async (ctx, order) => {
+export const sendRejectionNotice = createOrderEmail(async (ctx, order) => {
 	if (!order.rejectionReason) return;
 	const html = await render(
 		JobListingOrderRejectedEmail({
@@ -130,3 +130,5 @@ export const sendRejected = createOrderEmail(async (ctx, order) => {
 	);
 	await deliver(ctx, order.contact.email, `Bestilling ${order.reference} ble ikke publisert`, html);
 });
+
+export { sendPublicationNotice as sendPublished, sendRejectionNotice as sendRejected };

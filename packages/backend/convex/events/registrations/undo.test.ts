@@ -388,7 +388,7 @@ describe("seats that change hands in the window", () => {
 describe("when the waitlist is cleared on the day of the event", () => {
 	const buildSameDayStart = () => ({ eventStart: Date.now() + 4 * HOUR_IN_MS });
 	const clearWaitlists = ({ t }: World) =>
-		t.mutation(internal.events.waitlist.mutations.clearWaitlistAndPending, {});
+		t.mutation(internal.events.waitlist.mutations.clearUnseatedRegistrations, {});
 
 	it("does not announce a seat that can still go back to its owner", async () => {
 		const world = await createFullEvent(buildSameDayStart());
@@ -402,7 +402,7 @@ describe("when the waitlist is cleared on the day of the event", () => {
 
 		expect(await getRegistrationStatus(t, leavingId)).toBe("registered");
 		expect(await getRegistrationStatus(t, waitingId)).toBe("waitlist");
-		expect(await listScheduledRecipients(t, "sendFreeForAll")).toEqual([]);
+		expect(await listScheduledRecipients(t, "sendOpenSeatEmail")).toEqual([]);
 	});
 
 	it("clears the waitlist after the window when the seat was not taken back", async () => {
@@ -416,7 +416,7 @@ describe("when the waitlist is cleared on the day of the event", () => {
 		await endUndoWindow(t);
 
 		expect(await countRegistrationsForEvent(t, eventId)).toBe(0);
-		expect(await listScheduledRecipients(t, "sendFreeForAll")).toEqual(["venter@example.com"]);
+		expect(await listScheduledRecipients(t, "sendOpenSeatEmail")).toEqual(["venter@example.com"]);
 	});
 
 	it("announces only the seats nobody can take back", async () => {
@@ -429,7 +429,7 @@ describe("when the waitlist is cleared on the day of the event", () => {
 
 		const seats = await t.run(async (ctx) =>
 			(await ctx.db.system.query("_scheduled_functions").collect())
-				.filter(({ name }) => name.includes("sendFreeForAll"))
+				.filter(({ name }) => name.includes("sendOpenSeatEmail"))
 				.map(({ args }) => args[0].availableSeats),
 		);
 		expect(seats).toEqual([2]);

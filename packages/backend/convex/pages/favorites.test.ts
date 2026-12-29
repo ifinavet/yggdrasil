@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { asUser, getRefusalMessage, grantRole, insertUser, setup } from "../../test/fixtures";
 import { api } from "../_generated/api";
 
-const { mine, set } = api.pages.favorites;
+const { listUserFavorites, set } = api.pages.favorites;
 
 async function setupResources() {
 	const { t } = await setup();
@@ -27,7 +27,7 @@ async function setupResources() {
 		await grantRole(t, user._id, "internal");
 		const as = asUser(t, user);
 		const loadFavorites = async () => {
-			const { folders, resources } = await as.query(mine, {});
+			const { folders, resources } = await as.query(listUserFavorites, {});
 			return [...folders, ...resources.map(({ _id }) => _id)];
 		};
 		return { as, loadFavorites };
@@ -77,7 +77,7 @@ describe("favorite resources", () => {
 		const { t, bedpres } = await setupResources();
 		const student = asUser(t, await insertUser(t, "student@example.com"));
 		for (const refusal of await Promise.all([
-			getRefusalMessage(student.query(mine, {})),
+			getRefusalMessage(student.query(listUserFavorites, {})),
 			getRefusalMessage(student.mutation(set, { target: bedpres, favorite: true })),
 		])) {
 			expect(refusal).toContain("Unauthorized");

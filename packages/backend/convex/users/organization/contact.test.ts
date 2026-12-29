@@ -191,7 +191,7 @@ describe("reading contact details", () => {
 		const positionId = await insertPosition(t, "Leder");
 		await t.run((ctx) => ctx.db.patch(memberId, { positionId }));
 		const results = await Promise.all([
-			t.query(queries.getTheBoard, {}),
+			t.query(queries.getBoard, {}),
 			t.query(queries.getBoardMemberByPosition, { position: "Leder" }),
 			asUser(t, member).query(queries.getAll, {}),
 		]);

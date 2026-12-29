@@ -31,7 +31,7 @@ export function parseEmailEvent(payload: unknown): CapturedEmailEvent | null {
 	return { type: type as CapturedType, emailId, recipient, createdAt };
 }
 
-export const userIdFor = internalQuery({
+export const findUserId = internalQuery({
 	args: { email: v.string() },
 	handler: async (ctx, { email }): Promise<string | null> => {
 		const user = await ctx.db
@@ -53,7 +53,7 @@ export const capture = internalAction({
 		const token = process.env.POSTHOG_PROJECT_TOKEN;
 		if (!token) return;
 		const email = normalizeEmail(recipient);
-		const userId = await ctx.runQuery(internal.emailAnalytics.capture.userIdFor, { email });
+		const userId = await ctx.runQuery(internal.emailAnalytics.capture.findUserId, { email });
 		const response = await fetch(POSTHOG_CAPTURE_URL, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
@@ -72,3 +72,5 @@ export const capture = internalAction({
 		if (!response.ok) throw new Error(`PostHog responded with ${response.status}`);
 	},
 });
+
+export { findUserId as userIdFor };

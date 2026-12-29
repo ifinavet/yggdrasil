@@ -123,7 +123,7 @@ export const getAll = query({
 		return await Promise.all(
 			events.map(async (event) => {
 				const organizers = await getOrganizers(ctx, event._id);
-				const myRole = getLeadingRole(
+				const viewerRole = getLeadingRole(
 					organizers
 						.filter((organizer) => organizer.userId === user._id)
 						.map((organizer) => organizer.role),
@@ -150,7 +150,7 @@ export const getAll = query({
 					companyLogoUrl: company.logoUrl,
 					leadName:
 						organizers.find((organizer) => organizer.role === "hovedansvarlig")?.name ?? null,
-					myRole,
+					viewerRole,
 					registeredCount: registered + pending,
 					waitlistCount: waitlist,
 					feedbackStatus,

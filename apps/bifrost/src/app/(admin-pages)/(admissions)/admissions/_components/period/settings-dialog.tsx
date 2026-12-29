@@ -59,7 +59,7 @@ export function SettingsDialog({
 	onSaved: () => void;
 	onClosed?: () => void;
 }>) {
-	const board = useQuery(api.users.organization.queries.getTheBoard, {});
+	const board = useQuery(api.users.organization.queries.getBoard, {});
 	const period = overview?.period;
 	const semesters = listSemesterChoices(overview?.semester);
 	const create = useMutation(api.admissions.mutations.createPeriod);

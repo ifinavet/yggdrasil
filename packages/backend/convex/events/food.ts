@@ -62,7 +62,7 @@ export const createFoodItem = mutation({
 	},
 });
 
-export const eventsForFoodTagging = query({
+export const listFoodTaggingEvents = query({
 	args: { semester: literalUnion(EVENT_SEMESTERS), year: v.number() },
 	handler: async (ctx, { semester, year }) => {
 		await requireRole(ctx, adminRoles);
@@ -100,3 +100,5 @@ export const bulkAssignFoodItem = mutation({
 		return eventIds.length;
 	},
 });
+
+export { listFoodTaggingEvents as eventsForFoodTagging };

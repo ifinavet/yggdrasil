@@ -14,7 +14,7 @@ export function FavoriteButton({
 	className,
 }: Readonly<{ target: string; name: string; className?: string }>) {
 	const { isAuthenticated } = useConvexAuth();
-	const favorites = useQuery(api.pages.favorites.mine, isAuthenticated ? {} : "skip");
+	const favorites = useQuery(api.pages.favorites.listUserFavorites, isAuthenticated ? {} : "skip");
 	const setFavorite = useMutation(api.pages.favorites.set);
 	const isFavorite =
 		favorites?.folders.includes(target) || favorites?.resources.some(({ _id }) => _id === target);

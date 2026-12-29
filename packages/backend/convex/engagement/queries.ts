@@ -55,7 +55,7 @@ export const upcoming = query({
 					title: event.title,
 					companyName: company.name,
 					companyLogoUrl: company.logoUrl,
-					myRole: await findOrganizerRole(ctx, event._id, user._id),
+					viewerRole: await findOrganizerRole(ctx, event._id, user._id),
 					eventStart: event.eventStart,
 					registrationOpens: event.registrationOpens,
 					participationLimit: event.participationLimit,

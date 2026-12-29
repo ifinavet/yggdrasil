@@ -37,7 +37,7 @@ const meetingRow = v.object({
 	...planArgs,
 	status: meetingStatus,
 	collision: v.optional(v.string()),
-	noticeOn: v.optional(v.string()),
+	noticeDate: v.optional(v.string()),
 	error: v.optional(v.string()),
 	secretary: v.optional(v.string()),
 	secretaryId: v.optional(v.id("users")),
@@ -89,7 +89,7 @@ async function createRowBuilder(ctx: QueryCtx, series: Series, meetings: readonl
 			...row,
 			status: getNoticeStatus(meeting, collision(date)),
 			collision: collision(date),
-			noticeOn: resolveNoticeDate(meeting, settings, today),
+			noticeDate: resolveNoticeDate(meeting, settings, today),
 			error: lastError,
 			suggestions: suggestDates(date, {
 				today,

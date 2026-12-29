@@ -344,7 +344,7 @@ describe("public token feedback", () => {
 describe("signed-in invite feedback", () => {
 	const resolveInvite = api.feedback.responses.actions.resolveOwnFeedbackInvite;
 	const submitOwnResponse = api.feedback.responses.mutations.submitOwnFeedbackResponse;
-	const pending = api.feedback.responses.queries.myPendingFeedback;
+	const pending = api.feedback.responses.queries.listPendingFeedback;
 	beforeEach(() => {
 		vi.useFakeTimers();
 		vi.setSystemTime(now);

@@ -146,7 +146,7 @@ it("recover: unconfirmed delivery and late bounce", async () => {
 	if (!job) throw new Error("Missing delayed notice");
 	await t.mutation(tracking.recordProviderEvent, { emailId: "missing", type: "email.bounced" });
 	expect(
-		await t.query(internal.admissions.internal.operationIsCurrent, {
+		await t.query(internal.admissions.internal.isOperationCurrent, {
 			operation: {
 				kind: "delivery_failure",
 				periodId,

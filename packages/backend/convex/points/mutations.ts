@@ -79,7 +79,7 @@ export const sendPointEmails = internalMutation({
 			throw new Error(`No user found for point ${pointId}.`);
 		}
 
-		await ctx.scheduler.runAfter(0, internal.emails.sendGottenPointsEmail, {
+		await ctx.scheduler.runAfter(0, internal.emails.sendNewPointsEmail, {
 			participantEmail: user.email,
 			severity: point.severity,
 			reason: point.reason,

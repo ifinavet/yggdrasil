@@ -344,7 +344,9 @@ describe("submit", () => {
 		expect(await t.run((ctx) => ctx.db.query("billingAddresses").collect())).toEqual([
 			{ _id: billing?.addressId, _creationTime: expect.any(Number), ...BILLING_ADDRESS },
 		]);
-		expect(await t.query(api.companies.billingAddresses.listMasked, { companyId })).toEqual([]);
+		expect(
+			await t.query(api.companies.billingAddresses.listMaskedAddresses, { companyId }),
+		).toEqual([]);
 	});
 
 	it("links a saved billing address and hides its email in the receipt", async () => {

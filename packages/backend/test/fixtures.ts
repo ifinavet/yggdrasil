@@ -341,7 +341,7 @@ export async function sumPoints(t: TestBackend, studentId: Id<"students">): Prom
 
 export async function listDelayedPointEmails(t: TestBackend) {
 	await t.finishAllScheduledFunctions(vi.runAllTimers);
-	return listScheduledRecipients(t, "sendGottenPointsEmail");
+	return listScheduledRecipients(t, "sendNewPointsEmail");
 }
 
 export async function listScheduledRecipients(

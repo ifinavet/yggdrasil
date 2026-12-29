@@ -189,11 +189,13 @@ describe("choosing an address", () => {
 		await t.run((ctx) =>
 			ctx.db.insert("billingAddresses", { companyId, address: "Merk PO-1", email: "" }),
 		);
-		expect(await t.query(billingAddresses.listMasked, { companyId })).toEqual([
+		expect(await t.query(billingAddresses.listMaskedAddresses, { companyId })).toEqual([
 			{ _id: expect.any(String), address: OSLO.address, email: "f•••@fjordkode.no" },
 		]);
 		expect(
-			await t.query(billingAddresses.listMasked, { companyId: await insertSecondCompany() }),
+			await t.query(billingAddresses.listMaskedAddresses, {
+				companyId: await insertSecondCompany(),
+			}),
 		).toEqual([]);
 	});
 });

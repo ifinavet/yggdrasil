@@ -18,7 +18,7 @@ export const getOwnInviteForm = internalQuery({
 	handler: getOwnFeedbackInviteForm,
 });
 
-export const myPendingFeedback = query({
+export const listPendingFeedback = query({
 	args: { now: v.number() },
 	handler: async (ctx, { now }) => {
 		const user = await getCurrentUser(ctx);
@@ -45,3 +45,5 @@ export const myPendingFeedback = query({
 		};
 	},
 });
+
+export { listPendingFeedback as myPendingFeedback };

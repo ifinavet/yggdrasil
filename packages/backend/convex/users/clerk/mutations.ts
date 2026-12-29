@@ -65,7 +65,7 @@ export const upsertFromClerk = internalMutation({
 	},
 });
 
-export const createIfNotExists = internalMutation({
+export const createMissingUser = internalMutation({
 	args: {
 		externalId: v.string(),
 		firstName: v.string(),
@@ -222,3 +222,5 @@ export const deleteFromClerk = internalMutation({
 		await cleanRegistrations(ctx, user._id);
 	},
 });
+
+export { createMissingUser as createIfNotExists };

@@ -27,7 +27,7 @@ const plannedMeeting = {
 	time: "07:30",
 	room: "Awk",
 	status: "planned",
-	noticeOn: "2027-01-19",
+	noticeDate: "2027-01-19",
 	suggestions: ["2027-01-19", "2027-01-27"],
 } as unknown as Meeting;
 

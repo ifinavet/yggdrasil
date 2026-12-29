@@ -13,12 +13,12 @@ import { api } from "../_generated/api";
 
 const springEvent = new Date("2027-02-10T10:00:00Z").getTime();
 
-describe("eventsForFoodTagging", () => {
+describe("listFoodTaggingEvents", () => {
 	it("refuses callers below admin", async () => {
 		const { editor } = await fixture();
 		await expect(
 			getRefusalMessage(
-				editor.query(api.events.food.eventsForFoodTagging, { semester: "vår", year: 2027 }),
+				editor.query(api.events.food.listFoodTaggingEvents, { semester: "vår", year: 2027 }),
 			),
 		).resolves.toContain("Unauthorized");
 	});
@@ -33,7 +33,7 @@ describe("eventsForFoodTagging", () => {
 		const draft = await insertEvent(t, companyId, { eventStart: springEvent, published: false });
 		await t.run((ctx) => ctx.db.delete(companyId));
 
-		const events = await admin.query(api.events.food.eventsForFoodTagging, {
+		const events = await admin.query(api.events.food.listFoodTaggingEvents, {
 			semester: "vår",
 			year: 2027,
 		});
@@ -55,7 +55,7 @@ describe("eventsForFoodTagging", () => {
 		const { t, companyId, admin } = await fixture();
 		await insertEvent(t, companyId, { eventStart: springEvent });
 
-		const events = await admin.query(api.events.food.eventsForFoodTagging, {
+		const events = await admin.query(api.events.food.listFoodTaggingEvents, {
 			semester: "vår",
 			year: 2027,
 		});

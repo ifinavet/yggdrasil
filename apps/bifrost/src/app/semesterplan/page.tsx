@@ -23,7 +23,7 @@ export default function SemesterPlanPage() {
 async function LoadedSemesterPlanner() {
 	const token = await getAuthToken();
 	const [rights, preloadedSemesters] = await Promise.all([
-		fetchQuery(api.semesterPlanning.access.myRights, {}, { token }),
+		fetchQuery(api.semesterPlanning.access.getPlanningRights, {}, { token }),
 		preloadQuery(api.semesterPlanning.semesters.queries.list, {}, { token }),
 	]);
 

@@ -36,7 +36,7 @@ export const createByExternalId = mutation({
 			throw new ConvexError("Unauthorized: externalId stemmer ikke med innlogget bruker.");
 		}
 
-		const userId = await ctx.runMutation(internal.users.clerk.mutations.createIfNotExists, {
+		const userId = await ctx.runMutation(internal.users.clerk.mutations.createMissingUser, {
 			externalId,
 			firstName: identity?.givenName?.trimEnd() ?? PENDING_NAME,
 			lastName: identity?.familyName?.trimEnd() ?? PENDING_NAME,

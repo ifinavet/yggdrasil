@@ -43,7 +43,7 @@ describe("giveManualPoints", () => {
 		expect(await listPoints(t, studentId)).toMatchObject([manualPoint]);
 		vi.advanceTimersByTime(DAY_IN_MS - 1);
 		await t.finishInProgressScheduledFunctions();
-		expect(await listScheduledRecipients(t, "sendGottenPointsEmail")).toEqual([]);
+		expect(await listScheduledRecipients(t, "sendNewPointsEmail")).toEqual([]);
 
 		expect(await listDelayedPointEmails(t)).toEqual(["student@example.com"]);
 		expect(await listScheduledRecipients(t, "sendTooManyPointsEmail")).toEqual([]);
@@ -241,7 +241,7 @@ describe("sendPointEmails", () => {
 
 		await t.mutation(internal.points.mutations.sendPointEmails, { pointId });
 
-		expect(await listScheduledRecipients(t, "sendGottenPointsEmail")).toEqual([]);
+		expect(await listScheduledRecipients(t, "sendNewPointsEmail")).toEqual([]);
 		expect(await listScheduledRecipients(t, "sendTooManyPointsEmail")).toEqual([]);
 	});
 
@@ -253,9 +253,7 @@ describe("sendPointEmails", () => {
 
 		await t.mutation(internal.points.mutations.sendPointEmails, { pointId: activeId });
 
-		expect(await listScheduledRecipients(t, "sendGottenPointsEmail")).toEqual([
-			"student@example.com",
-		]);
+		expect(await listScheduledRecipients(t, "sendNewPointsEmail")).toEqual(["student@example.com"]);
 		expect(await listScheduledRecipients(t, "sendTooManyPointsEmail")).toEqual([]);
 	});
 });

@@ -18,7 +18,7 @@ export default function PendingFeedbackBanner() {
 
 function PendingFeedback() {
 	const [now] = useState(Date.now);
-	const pending = useQuery(api.feedback.responses.queries.myPendingFeedback, { now });
+	const pending = useQuery(api.feedback.responses.queries.listPendingFeedback, { now });
 	if (!pending) return null;
 	const greeting = pending.firstName ? `${pending.firstName}, vi` : "Vi";
 	const href = `${getHuginUrl()}/feedback?${new URLSearchParams({

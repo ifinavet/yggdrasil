@@ -190,12 +190,12 @@ export const applyReconcile = internalMutation({
 		),
 		slackLinks: v.array(v.object({ accountId: v.id("memberAccounts"), slackUserId: v.string() })),
 		slackDeactivated: v.array(v.id("memberAccounts")),
-		slackStillActive: v.array(v.id("memberAccounts")),
+		activeSlackAccountIds: v.array(v.id("memberAccounts")),
 		checkedKinds: v.array(driftKinds),
 	},
 	handler: async (
 		ctx,
-		{ drift, googleLinks, slackLinks, slackDeactivated, slackStillActive, checkedKinds },
+		{ drift, googleLinks, slackLinks, slackDeactivated, activeSlackAccountIds, checkedKinds },
 	) => {
 		const now = Date.now();
 		const stale = await ctx.db.query("accessDrift").take(MAX_DIRECTORY_ROWS);
@@ -221,7 +221,7 @@ export const applyReconcile = internalMutation({
 			),
 		);
 		await Promise.all(
-			slackStillActive.map((accountId) =>
+			activeSlackAccountIds.map((accountId) =>
 				ctx.db.patch(accountId, { slackDeactivatedAt: undefined, updatedAt: now }),
 			),
 		);

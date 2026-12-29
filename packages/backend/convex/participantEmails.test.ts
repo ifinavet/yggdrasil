@@ -4,8 +4,8 @@ import { EVENT_CONTACT_EMAIL, INFO_EMAIL, POINTS_EMAIL } from "@workspace/shared
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	sendAvailableSeatEmail,
-	sendFreeForAll,
-	sendGottenPointsEmail,
+	sendNewPointsEmail,
+	sendOpenSeatEmail,
 	sendTooManyPointsEmail,
 } from "./emails";
 
@@ -14,7 +14,7 @@ const event = { eventId: "event1", eventTitle: "Bedpres med Fjordkode" };
 
 const EMAILS = [
 	{
-		action: sendGottenPointsEmail,
+		action: sendNewPointsEmail,
 		args: { severity: 2, reason: "Møtte ikke opp" },
 		from: POINTS_EMAIL,
 		subject: "Du har fått prikk(er).",
@@ -35,7 +35,7 @@ const EMAILS = [
 		content: `${MIDGARD_URL}/events/event1/registration/registration1`,
 	},
 	{
-		action: sendFreeForAll,
+		action: sendOpenSeatEmail,
 		args: { ...event, availableSeats: 3 },
 		from: INFO_EMAIL,
 		subject: "Det er 3 ledige plasser, første mann til mølla!",

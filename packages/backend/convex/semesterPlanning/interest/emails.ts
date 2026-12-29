@@ -40,9 +40,12 @@ export const notifyApplicationsOpen = internalAction({
 	args: { semesterId: v.id("semesters") },
 	returns: v.null(),
 	handler: async (ctx, { semesterId }) => {
-		const opening = await ctx.runQuery(internal.semesterPlanning.interest.mutations.forOpening, {
-			semesterId,
-		});
+		const opening = await ctx.runQuery(
+			internal.semesterPlanning.interest.mutations.getOpeningNotice,
+			{
+				semesterId,
+			},
+		);
 		if (!opening || opening.companies.length === 0) return;
 
 		const semester = formatSemesterName(opening.term, opening.year, { inSentence: true });

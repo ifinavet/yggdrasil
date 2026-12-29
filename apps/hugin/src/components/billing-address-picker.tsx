@@ -11,7 +11,7 @@ const NEW_ADDRESS = "new";
 
 export function useSavedBilling(companyId: string | undefined) {
 	return useQuery(
-		api.companies.billingAddresses.listMasked,
+		api.companies.billingAddresses.listMaskedAddresses,
 		companyId ? { companyId: companyId as Id<"companies"> } : "skip",
 	);
 }

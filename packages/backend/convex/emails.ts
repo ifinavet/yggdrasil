@@ -12,7 +12,7 @@ import { internalAction } from "./functions";
 import { getMidgardOrigin } from "./lib/origins";
 import { transactionalEmail } from "./lib/transactionalEmail";
 
-export const sendGottenPointsEmail = internalAction({
+export const sendNewPointsEmail = internalAction({
 	args: {
 		participantEmail: v.string(),
 		severity: v.number(),
@@ -90,7 +90,7 @@ export const sendAvailableSeatEmail = internalAction({
 	},
 });
 
-export const sendFreeForAll = internalAction({
+export const sendOpenSeatEmail = internalAction({
 	args: {
 		participantEmail: v.string(),
 		eventId: v.id("events"),
@@ -121,3 +121,5 @@ export const sendFreeForAll = internalAction({
 		});
 	},
 });
+
+export { sendNewPointsEmail as sendGottenPointsEmail, sendOpenSeatEmail as sendFreeForAll };

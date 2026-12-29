@@ -213,7 +213,7 @@ function DriftRow({ drift, domain }: Readonly<{ drift: AccessDrift; domain: stri
 }
 
 export function CheckNowButton({ disabled }: Readonly<{ disabled: boolean }>) {
-	const accessCheckMutation = useMutation(api.iam.mutations.checkNow);
+	const accessCheckMutation = useMutation(api.iam.mutations.requestReconciliation);
 	const [checking, setChecking] = useState(false);
 
 	return (

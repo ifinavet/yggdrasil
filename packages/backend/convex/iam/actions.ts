@@ -337,7 +337,7 @@ export const reconcile = internalAction({
 			...(googleUsers ? (["google_without_member", "member_google_suspended"] as const) : []),
 			...(slackMembers ? (["slack_without_member"] as const) : []),
 		];
-		const { slackLinks, slackDeactivated, slackStillActive } = matchSlack(
+		const { slackLinks, slackDeactivated, activeSlackAccountIds } = matchSlack(
 			directory.slackCandidates,
 			slackMembers,
 		);
@@ -346,7 +346,7 @@ export const reconcile = internalAction({
 			googleLinks,
 			slackLinks,
 			slackDeactivated,
-			slackStillActive,
+			activeSlackAccountIds,
 			checkedKinds,
 		});
 	},
@@ -390,7 +390,7 @@ export function matchSlack(
 	const slackLinks: { accountId: Id<"memberAccounts">; slackUserId: string }[] = [];
 	const slackDeactivated: Id<"memberAccounts">[] = [];
 	const activeSlackAccountIds: Id<"memberAccounts">[] = [];
-	if (!members) return { slackLinks, slackDeactivated, slackStillActive: activeSlackAccountIds };
+	if (!members) return { slackLinks, slackDeactivated, activeSlackAccountIds };
 	const slackMemberById = new Map(members.map((member) => [member.id, member]));
 	const slackMemberByEmail = new Map(members.map((member) => [member.email, member]));
 	for (const candidate of candidates) {
@@ -407,5 +407,5 @@ export function matchSlack(
 			continue;
 		(member.deactivated ? slackDeactivated : activeSlackAccountIds).push(candidate.accountId);
 	}
-	return { slackLinks, slackDeactivated, slackStillActive: activeSlackAccountIds };
+	return { slackLinks, slackDeactivated, activeSlackAccountIds };
 }

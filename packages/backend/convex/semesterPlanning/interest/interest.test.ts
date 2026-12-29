@@ -198,8 +198,8 @@ describe("telling companies when applications open", () => {
 		const draftId = await insertSemester(t, { status: "draft", year: 2028 });
 		const interest = internal.semesterPlanning.interest.mutations;
 
-		expect(await t.query(interest.forOpening, { semesterId: draftId })).toBeNull();
-		const opening = await t.query(interest.forOpening, { semesterId: openId });
+		expect(await t.query(interest.getOpeningNotice, { semesterId: draftId })).toBeNull();
+		const opening = await t.query(interest.getOpeningNotice, { semesterId: openId });
 		expect(opening).toMatchObject({
 			term: "spring",
 			year: 2027,

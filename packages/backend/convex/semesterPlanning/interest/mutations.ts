@@ -48,7 +48,7 @@ export const register = mutation({
 	},
 });
 
-export const forOpening = internalQuery({
+export const getOpeningNotice = internalQuery({
 	args: { semesterId: v.id("semesters") },
 	returns: v.union(
 		v.null(),
@@ -102,3 +102,5 @@ export const notify = internalMutation({
 		return null;
 	},
 });
+
+export { getOpeningNotice as forOpening };

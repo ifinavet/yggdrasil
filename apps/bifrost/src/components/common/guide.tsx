@@ -35,16 +35,16 @@ type Guide<Step extends string> = {
 };
 
 function useSeenGuideSteps(guide: GuideKey) {
-	const seenSteps = useQuery(api.users.guides.queries.seen, { guide });
+	const seenSteps = useQuery(api.users.guides.queries.listSeenSteps, { guide });
 	const markSeenMutation = useMutation(api.users.guides.mutations.markSeen).withOptimisticUpdate(
 		(store, { step }) => {
-			const current = store.getQuery(api.users.guides.queries.seen, { guide });
+			const current = store.getQuery(api.users.guides.queries.listSeenSteps, { guide });
 			if (current && !current.includes(step))
-				store.setQuery(api.users.guides.queries.seen, { guide }, [...current, step]);
+				store.setQuery(api.users.guides.queries.listSeenSteps, { guide }, [...current, step]);
 		},
 	);
 	const resetMutation = useMutation(api.users.guides.mutations.reset).withOptimisticUpdate(
-		(store) => store.setQuery(api.users.guides.queries.seen, { guide }, []),
+		(store) => store.setQuery(api.users.guides.queries.listSeenSteps, { guide }, []),
 	);
 	const markSeen = useCallback(
 		(step: string) => {

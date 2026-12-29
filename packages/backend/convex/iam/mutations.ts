@@ -304,7 +304,7 @@ export const markSlackDeactivated = mutation({
 	},
 });
 
-export const checkNow = mutation({
+export const requestReconciliation = mutation({
 	args: {},
 	handler: async (ctx) => {
 		await requireRole(ctx, adminRoles);
@@ -331,3 +331,5 @@ export const ignoreDrift = mutation({
 		await Promise.all(rows.map((row) => ctx.db.delete(row._id)));
 	},
 });
+
+export { requestReconciliation as checkNow };

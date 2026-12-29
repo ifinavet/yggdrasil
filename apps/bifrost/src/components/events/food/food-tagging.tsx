@@ -25,7 +25,7 @@ export function FoodTagging() {
 	const [foodItem, setFoodItem] = useState<Id<"foodItems">>();
 	const foodOptions = useFoodItemOptions() ?? [];
 
-	const events = useQuery(api.events.food.eventsForFoodTagging, parseSemesterKey(semester));
+	const events = useQuery(api.events.food.listFoodTaggingEvents, parseSemesterKey(semester));
 	const assign = useMutation(api.events.food.bulkAssignFoodItem);
 
 	const visible = (events ?? []).filter((event) => !isMissingOnly || event.foodItem === null);

@@ -140,7 +140,7 @@ export const deliveryContext = internalQuery({
 	},
 });
 
-export const operationIsCurrent = internalQuery({
+export const isOperationCurrent = internalQuery({
 	args: { operation: operationValidator },
 	handler: async (ctx, { operation }) => {
 		const resources = await loadCurrentResources(ctx, operation);
@@ -419,3 +419,5 @@ export const previewContext = internalQuery({
 		};
 	},
 });
+
+export { isOperationCurrent as operationIsCurrent };

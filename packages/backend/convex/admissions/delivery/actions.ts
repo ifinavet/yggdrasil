@@ -31,7 +31,7 @@ import {
 import type { Operation } from "./workflow";
 
 function checkOperation(ctx: ActionCtx, operation: Operation) {
-	return ctx.runQuery(internal.admissions.internal.operationIsCurrent, { operation });
+	return ctx.runQuery(internal.admissions.internal.isOperationCurrent, { operation });
 }
 
 function holdChangedRecipient(ctx: ActionCtx, operation: Operation, emailKey: string) {

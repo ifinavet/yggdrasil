@@ -67,7 +67,7 @@ export async function loadBoard(ctx: QueryCtx) {
 	return board.sort((a, b) => (a.position.rank ?? UNRANKED) - (b.position.rank ?? UNRANKED));
 }
 
-export const getTheBoard = query({
+export const getBoard = query({
 	handler: async (ctx) =>
 		Promise.all(
 			(await loadBoard(ctx)).map(async ({ member, user, position }) => ({
@@ -236,3 +236,5 @@ export const getPendingMembers = query({
 		);
 	},
 });
+
+export { getBoard as getTheBoard };

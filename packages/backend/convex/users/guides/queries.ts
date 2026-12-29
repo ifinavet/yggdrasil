@@ -11,7 +11,7 @@ export function findSeenSteps(ctx: QueryCtx, userId: Id<"users">, guide: GuideKe
 		.unique();
 }
 
-export const seen = query({
+export const listSeenSteps = query({
 	args: { guide: guideKey },
 	handler: async (ctx, { guide }) => {
 		const user = await getCurrentUser(ctx);
@@ -20,3 +20,5 @@ export const seen = query({
 		return doc?.steps ?? [];
 	},
 });
+
+export { listSeenSteps as seen };

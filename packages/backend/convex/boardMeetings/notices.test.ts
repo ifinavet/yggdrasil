@@ -149,7 +149,7 @@ async function setupNotices(now: string) {
 	const board = asUser(t, users[0] as (typeof users)[number]);
 	await board.mutation(settings.save, SETTINGS);
 	const run = async () => {
-		await t.mutation(internal.boardMeetings.notices.startDue, {});
+		await t.mutation(internal.boardMeetings.notices.startDueNotices, {});
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 	};
 	const listUpcoming = async () => (await board.query(meetings.list, {})).upcoming;
@@ -211,7 +211,7 @@ describe("board meeting invitations", () => {
 		]);
 		expect((await listUpcoming())[0]).toMatchObject({
 			status: "sent",
-			noticeOn: "2027-01-05",
+			noticeDate: "2027-01-05",
 			docUrl: "https://docs.google.com/document/d/file-3/edit",
 		});
 	});
@@ -361,7 +361,7 @@ describe("changes after the invitation", () => {
 	it("posts nothing when the change is undone, even if the job runs in between", async () => {
 		const { t, board, run, slack, meetingId } = await setupSent();
 		await board.mutation(meetings.cancel, { meetingId });
-		await t.mutation(internal.boardMeetings.notices.startDue, {});
+		await t.mutation(internal.boardMeetings.notices.startDueNotices, {});
 		await board.mutation(meetings.undo, { meetingId });
 		await run();
 		expect(slack).toEqual([]);

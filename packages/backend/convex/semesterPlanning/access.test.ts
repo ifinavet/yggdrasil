@@ -28,7 +28,7 @@ async function insertInternalMember(
 }
 
 async function fetchRights(t: TestBackend, user: TestUser) {
-	return await asUser(t, user).query(access.myRights, {});
+	return await asUser(t, user).query(access.getPlanningRights, {});
 }
 
 function tryToPlan(t: TestBackend, user: TestUser) {

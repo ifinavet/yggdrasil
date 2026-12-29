@@ -17,7 +17,7 @@ import { DELETION_RULES } from "./registry";
 
 const NOW = new Date("2027-02-01T12:00:00Z");
 const ORG_NUMBER = 912345678;
-const { restoreLate, undo } = api.deletions.mutations;
+const { restoreExpiredDeletion, undo } = api.deletions.mutations;
 const { deletedCompanies } = api.deletions.queries;
 const { companies, events, jobListings } = api;
 const firstPage = { paginationOpts: { numItems: 10, cursor: null } };
@@ -135,7 +135,7 @@ describe("the list of deleted companies", () => {
 		await admin.mutation(undo, { deletionId: await removeCompany(solvik) });
 		const deletionId = await removeCompany(nordlys);
 		await endUndoWindow(t);
-		await admin.mutation(restoreLate, { deletionId });
+		await admin.mutation(restoreExpiredDeletion, { deletionId });
 
 		expect((await admin.query(deletedCompanies, firstPage)).page).toEqual([]);
 	});
@@ -160,7 +160,7 @@ describe("the list of deleted companies", () => {
 
 		for (const caller of [editor, t]) {
 			await expect(caller.query(deletedCompanies, firstPage)).rejects.toThrow();
-			await expect(caller.mutation(restoreLate, { deletionId })).rejects.toThrow();
+			await expect(caller.mutation(restoreExpiredDeletion, { deletionId })).rejects.toThrow();
 		}
 		await expect(t.query(companies.queries.getById, { id: solvik })).rejects.toThrow();
 	});
@@ -191,8 +191,8 @@ describe("restoring a company after the undo window", () => {
 			"Det er for sent å angre.",
 		);
 
-		await admin.mutation(restoreLate, { deletionId });
-		await admin.mutation(restoreLate, { deletionId });
+		await admin.mutation(restoreExpiredDeletion, { deletionId });
+		await admin.mutation(restoreExpiredDeletion, { deletionId });
 
 		expect(await loadPublicViews()).toEqual(originalViews);
 	});
@@ -203,13 +203,13 @@ describe("restoring a company after the undo window", () => {
 		await endUndoWindow(t);
 		const replacement = await addCompany("Solvik Norge AS", ORG_NUMBER);
 
-		expect(await getRefusalMessage(admin.mutation(restoreLate, { deletionId }))).toBe(
+		expect(await getRefusalMessage(admin.mutation(restoreExpiredDeletion, { deletionId }))).toBe(
 			"Solvik Norge AS er allerede registrert med samme organisasjonsnummer.",
 		);
 		expect((await admin.query(deletedCompanies, firstPage)).page).toHaveLength(1);
 
 		await removeCompany(replacement);
-		await admin.mutation(restoreLate, { deletionId });
+		await admin.mutation(restoreExpiredDeletion, { deletionId });
 		expect((await t.query(companies.queries.getById, { id: solvik })).name).toBe("Solvik AS");
 	});
 
@@ -231,7 +231,7 @@ describe("restoring a company after the undo window", () => {
 		const nordlys = await addCompany("Nordlys AS", 987654321);
 		await admin.mutation(companies.mutations.updateMainSponsor, { companyId: nordlys });
 
-		expect(await getRefusalMessage(admin.mutation(restoreLate, { deletionId }))).toBe(
+		expect(await getRefusalMessage(admin.mutation(restoreExpiredDeletion, { deletionId }))).toBe(
 			"Nordlys AS er blitt hovedsponsor i mellomtiden, så Solvik AS kan ikke gjenopprettes.",
 		);
 		expect((await t.query(companies.queries.getMainSponsor, {}))?.name).toBe("Nordlys AS");
@@ -253,7 +253,7 @@ describe("restoring anything else after the undo window", () => {
 		const { deletionId } = await admin.mutation(jobListings.mutations.remove, { id: listingId });
 		await endUndoWindow(t);
 
-		expect(await getRefusalMessage(admin.mutation(restoreLate, { deletionId }))).toBe(
+		expect(await getRefusalMessage(admin.mutation(restoreExpiredDeletion, { deletionId }))).toBe(
 			"Dette kan bare angres de første sekundene etter slettingen.",
 		);
 		expect(await listPublicTitles(t)).toEqual([]);

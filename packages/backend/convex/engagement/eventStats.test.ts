@@ -144,7 +144,7 @@ describe("eventStats write-through", () => {
 		const waiting = await insertUser(t, "venter@example.com");
 		await insertRegistration(t, eventId, waiting._id, "waitlist", now + 2);
 
-		await t.mutation(waitlistMutations.clearWaitlistAndPending, {});
+		await t.mutation(waitlistMutations.clearUnseatedRegistrations, {});
 
 		expect(await expectMatchingStats(t, eventId)).toMatchObject({
 			registered: 1,

@@ -40,7 +40,7 @@ function Section({
 export default function ResourcesGrid({ folder }: Readonly<{ folder?: string }>) {
 	const { isAuthenticated } = useConvexAuth();
 	const resources = useQuery(api.pages.queries.getAllGroupedByTag, isAuthenticated ? {} : "skip");
-	const favorites = useQuery(api.pages.favorites.mine, isAuthenticated ? {} : "skip");
+	const favorites = useQuery(api.pages.favorites.listUserFavorites, isAuthenticated ? {} : "skip");
 	const [search, setSearch] = useState("");
 
 	if (!resources || !favorites) return <Spinner className="size-8" />;

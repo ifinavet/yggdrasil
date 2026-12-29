@@ -227,7 +227,7 @@ export const getRegistrantsInfo = query({
 	},
 });
 
-export const myPendingOffers = query({
+export const listPendingOffers = query({
 	args: {},
 	handler: async (ctx) => {
 		const user = await getCurrentUserOrNull(ctx);
@@ -254,3 +254,5 @@ export const myPendingOffers = query({
 		return offers.filter((offer) => offer !== null);
 	},
 });
+
+export { listPendingOffers as myPendingOffers };

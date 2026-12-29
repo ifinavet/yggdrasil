@@ -21,7 +21,7 @@ import { api, internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
 
 const { contact, former, mutations, queries } = api.users.organization;
-const { purgeExpired } = internal.users.organization.former;
+const { purgeExpiredMembers } = internal.users.organization.former;
 const EMAIL = "per.hansen@ifinavet.no";
 const CONTACT = { phone: "+4741234567", birthDate: "2002-02-28" };
 const REMOVED = new Date("2027-02-01T12:00:00Z");
@@ -183,7 +183,7 @@ describe("former members", () => {
 	it("starts a returning member without details after they are erased", async () => {
 		await remove();
 		vi.setSystemTime(REMOVED.getTime() + 3 * 365 * DAY_IN_MS);
-		await t.mutation(purgeExpired, {});
+		await t.mutation(purgeExpiredMembers, {});
 		await restartOnboarding();
 
 		expect(await loadInternalContacts()).toEqual([{ group: "Bedrift", contact: {} }]);
@@ -194,11 +194,11 @@ describe("former members", () => {
 		await remove();
 
 		vi.setSystemTime(new Date("2029-02-01T11:59:00Z"));
-		await t.mutation(purgeExpired, {});
+		await t.mutation(purgeExpiredMembers, {});
 		expect(await loadInternals()).toHaveLength(2);
 
 		vi.setSystemTime(new Date("2029-02-01T12:05:00Z"));
-		await t.mutation(purgeExpired, {});
+		await t.mutation(purgeExpiredMembers, {});
 		expect((await loadInternals()).map(({ userId }) => userId)).toEqual([admin._id]);
 		expect(await list()).toEqual([]);
 	});

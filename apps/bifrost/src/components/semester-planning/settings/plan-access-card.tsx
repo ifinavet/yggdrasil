@@ -10,7 +10,7 @@ import { useMutation, useQuery } from "convex/react";
 import { toast } from "sonner";
 
 export function PlanAccessCard({ className }: Readonly<{ className?: string }>) {
-	const rights = useQuery(api.semesterPlanning.access.myRights, {});
+	const rights = useQuery(api.semesterPlanning.access.getPlanningRights, {});
 	const internals = useQuery(api.users.organization.queries.getAll);
 	const setPlanners = useMutation(api.semesterPlanning.access.setPlanners);
 	const { run } = useAsyncAction((message) => toast.error(message));

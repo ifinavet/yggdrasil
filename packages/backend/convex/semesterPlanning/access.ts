@@ -28,7 +28,7 @@ export async function requireSemesterPlanner(
 	return user;
 }
 
-export const myRights = query({
+export const getPlanningRights = query({
 	args: {},
 	returns: v.object({ canPlan: v.boolean(), canManageAccess: v.boolean() }),
 	handler: async (ctx) => {
@@ -57,3 +57,5 @@ export const setPlanners = mutation({
 		return null;
 	},
 });
+
+export { getPlanningRights as myRights };

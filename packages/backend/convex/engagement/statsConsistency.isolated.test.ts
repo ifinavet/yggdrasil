@@ -48,7 +48,7 @@ describe("refreshing once per touched event", () => {
 		}
 		vi.mocked(stats.refreshEventStats).mockClear();
 
-		await t.mutation(internal.events.waitlist.mutations.clearWaitlistAndPending, {});
+		await t.mutation(internal.events.waitlist.mutations.clearUnseatedRegistrations, {});
 
 		expect(vi.mocked(stats.refreshEventStats)).toHaveBeenCalledTimes(1);
 		expect(await getStatsRow(t, eventId)).toMatchObject({ pending: 0, waitlist: 0 });

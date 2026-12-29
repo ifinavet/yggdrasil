@@ -263,7 +263,9 @@ export const approve = mutation({
 			decidedBy: user._id,
 		});
 		await scheduleInvoice(ctx, { kind: "jobListingOrder", orderId }, decidedAt);
-		await ctx.scheduler.runAfter(0, internal.jobListingOrders.emails.sendPublished, { orderId });
+		await ctx.scheduler.runAfter(0, internal.jobListingOrders.emails.sendPublicationNotice, {
+			orderId,
+		});
 		return null;
 	},
 });
@@ -290,7 +292,9 @@ export const reject = mutation({
 			decidedAt: now,
 			decidedBy: user._id,
 		});
-		await ctx.scheduler.runAfter(0, internal.jobListingOrders.emails.sendRejected, { orderId });
+		await ctx.scheduler.runAfter(0, internal.jobListingOrders.emails.sendRejectionNotice, {
+			orderId,
+		});
 		return null;
 	},
 });

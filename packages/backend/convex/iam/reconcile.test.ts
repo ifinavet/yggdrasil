@@ -68,7 +68,7 @@ describe("matchSlack", () => {
 		).toEqual({
 			slackLinks: [{ accountId, slackUserId: "U1" }],
 			slackDeactivated: [accountId],
-			slackStillActive: [],
+			activeSlackAccountIds: [],
 		});
 	});
 
@@ -76,7 +76,7 @@ describe("matchSlack", () => {
 		expect(matchSlack([{ accountId, stage: "active", email: "kari@ifinavet.no" }], null)).toEqual({
 			slackLinks: [],
 			slackDeactivated: [],
-			slackStillActive: [],
+			activeSlackAccountIds: [],
 		});
 	});
 });
@@ -222,7 +222,7 @@ describe("nightly reconciliation", () => {
 
 	it("lets an admin run the check right away", async () => {
 		vi.useFakeTimers();
-		await asUser(t, admin).mutation(api.iam.mutations.checkNow, {});
+		await asUser(t, admin).mutation(api.iam.mutations.requestReconciliation, {});
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 		vi.useRealTimers();
 
@@ -232,7 +232,9 @@ describe("nightly reconciliation", () => {
 
 	it("refuses the check for members without admin rights", async () => {
 		const member = await insertUser(t, "medlem@ifinavet.no");
-		await expect(asUser(t, member).mutation(api.iam.mutations.checkNow, {})).rejects.toThrow();
+		await expect(
+			asUser(t, member).mutation(api.iam.mutations.requestReconciliation, {}),
+		).rejects.toThrow();
 	});
 
 	it("lists accounts created outside Bifrost and forgets the ones an admin ignores", async () => {

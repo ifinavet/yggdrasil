@@ -296,7 +296,7 @@ describe("checkPendingRegistrations", () => {
 	});
 });
 
-describe("clearWaitlistAndPending", () => {
+describe("clearUnseatedRegistrations", () => {
 	it("clears everyone who is not seated and tells them the seats are free for all", async () => {
 		const { t, companyId } = await setup();
 		const now = Date.now();
@@ -311,12 +311,12 @@ describe("clearWaitlistAndPending", () => {
 		const waitingUser = await insertUser(t, "venter@example.com");
 		const waitingId = await insertRegistration(t, eventId, waitingUser._id, "waitlist", now + 2);
 
-		await t.mutation(waitlistMutations.clearWaitlistAndPending, {});
+		await t.mutation(waitlistMutations.clearUnseatedRegistrations, {});
 
 		expect(await getRegistrationStatus(t, seatedId)).toBe("registered");
 		expect(await getRegistrationStatus(t, offeredId)).toBeNull();
 		expect(await getRegistrationStatus(t, waitingId)).toBeNull();
-		expect((await listScheduledRecipients(t, "sendFreeForAll")).sort()).toEqual([
+		expect((await listScheduledRecipients(t, "sendOpenSeatEmail")).sort()).toEqual([
 			"tilbudt@example.com",
 			"venter@example.com",
 		]);
@@ -344,10 +344,10 @@ describe("clearWaitlistAndPending", () => {
 			const waitingUser = await insertUser(t, "venter@example.com");
 			const waitingId = await insertRegistration(t, eventId, waitingUser._id, "waitlist", now + 1);
 
-			await t.mutation(waitlistMutations.clearWaitlistAndPending, {});
+			await t.mutation(waitlistMutations.clearUnseatedRegistrations, {});
 
 			expect(await getRegistrationStatus(t, waitingId)).toBe("waitlist");
-			expect(await listScheduledRecipients(t, "sendFreeForAll")).toEqual([]);
+			expect(await listScheduledRecipients(t, "sendOpenSeatEmail")).toEqual([]);
 		},
 	);
 
@@ -362,10 +362,10 @@ describe("clearWaitlistAndPending", () => {
 		const departedId = await insertRegistration(t, eventId, departedUser._id, "waitlist", now);
 		await t.run((ctx) => ctx.db.delete(departedUser._id));
 
-		await t.mutation(waitlistMutations.clearWaitlistAndPending, {});
+		await t.mutation(waitlistMutations.clearUnseatedRegistrations, {});
 
 		expect(await getRegistrationStatus(t, departedId)).toBeNull();
-		expect(await listScheduledRecipients(t, "sendFreeForAll")).toEqual([]);
+		expect(await listScheduledRecipients(t, "sendOpenSeatEmail")).toEqual([]);
 	});
 
 	it("clears an unpublished event too", async () => {
@@ -379,7 +379,7 @@ describe("clearWaitlistAndPending", () => {
 		const waitingUser = await insertUser(t, "venter@example.com");
 		const waitingId = await insertRegistration(t, eventId, waitingUser._id, "waitlist", now);
 
-		await t.mutation(waitlistMutations.clearWaitlistAndPending, {});
+		await t.mutation(waitlistMutations.clearUnseatedRegistrations, {});
 
 		expect(await getRegistrationStatus(t, waitingId)).toBeNull();
 	});
@@ -418,7 +418,7 @@ describe("engagement logging", () => {
 		await insertRegistration(t, eventId, departedUser._id, "waitlist", now);
 		await t.run((ctx) => ctx.db.delete(departedUser._id));
 
-		await t.mutation(waitlistMutations.clearWaitlistAndPending, {});
+		await t.mutation(waitlistMutations.clearUnseatedRegistrations, {});
 
 		const log = await listRegistrationLog(t, eventId);
 		expect(log).toEqual([
@@ -442,7 +442,7 @@ describe("engagement logging", () => {
 		const waitingUser = await insertUser(t, "logg-venter@example.com");
 		await insertRegistration(t, eventId, waitingUser._id, "waitlist", now + 2);
 
-		await t.mutation(waitlistMutations.clearWaitlistAndPending, {});
+		await t.mutation(waitlistMutations.clearUnseatedRegistrations, {});
 
 		const log = await listRegistrationLog(t, eventId);
 		expect(log).toEqual(

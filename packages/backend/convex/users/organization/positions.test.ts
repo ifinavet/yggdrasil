@@ -51,7 +51,7 @@ const appoint = (position: string) =>
 		role: "internal",
 	});
 const loadBoardEmails = async () =>
-	(await t.query(queries.getTheBoard, {})).map(({ position, positionEmail }) => [
+	(await t.query(queries.getBoard, {})).map(({ position, positionEmail }) => [
 		position,
 		positionEmail,
 	]);

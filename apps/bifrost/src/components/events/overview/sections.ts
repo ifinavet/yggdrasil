@@ -44,7 +44,7 @@ export function splitIntoSections(
 		mine: events.filter(
 			(event) =>
 				event.published &&
-				event.myRole !== null &&
+				event.viewerRole !== null &&
 				(!isPast(event) || event.feedbackStatus === "draft"),
 		),
 		upcoming: published.filter((event) => !isPast(event)),

@@ -74,7 +74,7 @@ export const timeLeftToUndo = mutation({
 	},
 });
 
-export const restoreLate = mutation({
+export const restoreExpiredDeletion = mutation({
 	args: { deletionId: v.id("deletions") },
 	returns: v.null(),
 	handler: async (ctx, { deletionId }) => {
@@ -112,3 +112,5 @@ export const runConsequences = internalMutation({
 		if (erasedFields) await eraseFields(ctx, deletion, erasedFields);
 	},
 });
+
+export { restoreExpiredDeletion as restoreLate };

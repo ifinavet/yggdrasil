@@ -108,7 +108,7 @@ describe("the whole journey", () => {
 			),
 		).toEqual([
 			"semesterPlanning/interest/emails:notifyApplicationsOpen",
-			"semesterPlanning/applications/confirmation:purgeExpired",
+			"semesterPlanning/applications/confirmation:purgeExpiredConfirmations",
 			"iam/notifications:sendMessage",
 		]);
 

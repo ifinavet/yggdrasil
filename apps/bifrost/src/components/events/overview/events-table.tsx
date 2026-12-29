@@ -79,7 +79,7 @@ function SelectableRow({
 	return (
 		<TableRow
 			data-state={selected ? "selected" : undefined}
-			marker={buildOrganizerMarker(event.myRole, event.eventStart < now)}
+			marker={buildOrganizerMarker(event.viewerRole, event.eventStart < now)}
 			isLinkStretched
 		>
 			{children}

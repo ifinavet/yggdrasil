@@ -89,7 +89,7 @@ export const submit = action({
 		const registry = await requireActiveBrregUnit(parsed.orgNumber, Date.now());
 		const token = generateLinkToken();
 		const to = await ctx.runMutation(
-			internal.semesterPlanning.applications.confirmation.savePending,
+			internal.semesterPlanning.applications.confirmation.savePendingApplication,
 			{
 				semesterId,
 				form: {
