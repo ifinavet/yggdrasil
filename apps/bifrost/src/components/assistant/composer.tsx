@@ -33,6 +33,7 @@ export function Composer({
 	});
 	return (
 		<form
+			className="px-(--gutter)"
 			onSubmit={(event) => {
 				event.preventDefault();
 				void form.handleSubmit();

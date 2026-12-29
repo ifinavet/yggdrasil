@@ -17,7 +17,7 @@ const EXAMPLES = [
 
 function Start({ onAsk }: Readonly<{ onAsk: (question: string) => void }>) {
 	return (
-		<div className="flex min-h-0 flex-1 flex-col justify-center-safe overflow-y-auto">
+		<div className="flex min-h-0 flex-1 flex-col justify-center-safe overflow-y-auto px-(--gutter)">
 			<EmptyState
 				title="Hva lurer du på?"
 				action={EXAMPLES.map((example) => (
@@ -50,7 +50,7 @@ export function ConversationView() {
 			{turns.length === 0 ? (
 				<Start onAsk={send} />
 			) : (
-				<MessageScroller label="Samtale" buttonLabel="Gå til siste svar">
+				<MessageScroller label="Samtale" buttonLabel="Gå til siste svar" className="px-(--gutter)">
 					{turns.map(({ questionId, question, answer, error }) => (
 						<MessageScrollerItem key={questionId} messageId={questionId} scrollAnchor>
 							<div className="grid grid-cols-1 gap-5">

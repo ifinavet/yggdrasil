@@ -363,6 +363,22 @@ describe("moving the panel", () => {
 		expect(place()).toEqual(["left-[calc(100%-26rem)]"]);
 	});
 
+	it("moves by dragging the button while it is closed, and still opens on a click", async () => {
+		await show();
+		const opener = button("Spør Navet");
+		await point("pointerdown", 700, 110, opener);
+		await point("pointermove", 400, 10, opener);
+		await point("pointerup", 400, 10, opener);
+		await act(async () => opener.click());
+		expect(dialog()).toBeNull();
+		expect(localStorage.getItem(CORNER_KEY)).toBe("top-left");
+		await point("pointerdown", 700, 110, opener);
+		await point("pointermove", 702, 111, opener);
+		await point("pointerup", 702, 111, opener);
+		await act(async () => opener.click());
+		expect(place()).toEqual(["top-4", "left-4"]);
+	});
+
 	it("can be moved from a menu", async () => {
 		await render();
 		await act(async () => {

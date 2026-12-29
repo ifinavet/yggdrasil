@@ -2,22 +2,24 @@
 
 import { MessageScroller as Scroller } from "@shadcn/react/message-scroller";
 import { Button } from "@workspace/ui/components/button";
+import { cn } from "@workspace/ui/lib/utils";
 import { ArrowDownIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
 export function MessageScroller({
 	label,
 	buttonLabel,
+	className,
 	children,
-}: Readonly<{ label: string; buttonLabel: string; children: ReactNode }>) {
+}: Readonly<{ label: string; buttonLabel: string; className?: string; children: ReactNode }>) {
 	return (
 		<Scroller.Provider>
 			<Scroller.Root className="relative min-h-0 flex-1 overflow-hidden">
 				<Scroller.Viewport
 					aria-label={label}
-					className="size-full overflow-y-auto overscroll-contain contain-content data-pending-scroll:invisible"
+					className="size-full overflow-y-auto overscroll-contain contain-content [scrollbar-width:thin] data-pending-scroll:invisible"
 				>
-					<Scroller.Content className="flex min-h-full flex-col gap-8 pb-4">
+					<Scroller.Content className={cn("flex min-h-full flex-col gap-8 pb-4", className)}>
 						{children}
 					</Scroller.Content>
 				</Scroller.Viewport>

@@ -16,7 +16,7 @@ import { cn } from "@workspace/ui/lib/utils";
 import { Maximize2Icon, MessageCircleQuestionIcon, MoveIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { type RefObject, useEffect, useRef } from "react";
 import { Assistant, ConversationButtons, HeaderButton } from "./assistant";
 import { useAssistant } from "./assistant-provider";
 import { CORNERS, type Corner, useCorner } from "./corner";
@@ -24,11 +24,16 @@ import { useDragToCorner } from "./use-drag-to-corner";
 
 const ASSISTANT_PATH = "/assistant";
 
+const BUTTON_TOP = "top-4";
+const BUTTON_BOTTOM = "top-[calc(100%-4.25rem)]";
+const BUTTON_LEFT = "left-4";
+const BUTTON_RIGHT = "left-[calc(100%-1rem)] [transform:translateX(-100%)]";
+const BUTTON_SIZE = "absolute h-13 min-w-13 rounded-full";
 const BUTTON_PLACE: Record<Corner, string> = {
-	"top-left": "md:top-4 md:right-auto md:bottom-auto md:left-4",
-	"top-right": "md:top-4 md:bottom-auto",
-	"bottom-left": "md:right-auto md:left-4",
-	"bottom-right": "",
+	"top-left": cn(BUTTON_TOP, BUTTON_LEFT),
+	"top-right": cn(BUTTON_TOP, BUTTON_RIGHT),
+	"bottom-left": cn(BUTTON_BOTTOM, BUTTON_LEFT),
+	"bottom-right": cn(BUTTON_BOTTOM, BUTTON_RIGHT),
 };
 
 const TOP = "top-4";
@@ -42,6 +47,8 @@ const PANEL_PLACE: Record<Corner, string> = {
 	"bottom-left": cn(BOTTOM, LEFT),
 	"bottom-right": cn(BOTTOM, RIGHT),
 };
+
+type Movable = Readonly<{ corner: Corner; onMove: (corner: Corner) => void }>;
 
 function PageAndCloseButtons() {
 	const { setOpen } = useAssistant();
@@ -59,10 +66,7 @@ function PageAndCloseButtons() {
 	);
 }
 
-function MoveMenu({
-	corner,
-	onMove,
-}: Readonly<{ corner: Corner; onMove: (corner: Corner) => void }>) {
+function MoveMenu({ corner, onMove }: Movable) {
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
@@ -83,26 +87,21 @@ function MoveMenu({
 	);
 }
 
-function FloatingPanel({
-	corner,
-	onMove,
-}: Readonly<{ corner: Corner; onMove: (corner: Corner) => void }>) {
+const SNAP = "transition-[left,top,translate,transform] duration-200 motion-reduce:transition-none";
+
+function DropTarget({ className }: Readonly<{ className: string }>) {
+	return <div className={cn(className, "border-2 border-dashed border-primary/60 bg-primary/5")} />;
+}
+
+function FloatingPanel({ corner, onMove }: Movable) {
 	const { setOpen } = useAssistant();
 	const panel = useRef<HTMLDivElement>(null);
-	const { drag, handlers } = useDragToCorner(panel, corner, onMove);
+	const { drag, handlers } = useDragToCorner(panel, onMove);
 	useEffect(() => panel.current?.querySelector("textarea")?.focus(), []);
 
 	return (
 		<>
-			{drag && (
-				<div
-					className={cn(
-						PANEL_SIZE,
-						PANEL_PLACE[drag.target],
-						"border-2 border-dashed border-primary/60 bg-primary/5",
-					)}
-				/>
-			)}
+			{drag && <DropTarget className={cn(PANEL_SIZE, PANEL_PLACE[drag.target])} />}
 			<div
 				ref={panel}
 				role="dialog"
@@ -111,7 +110,7 @@ function FloatingPanel({
 					PANEL_SIZE,
 					PANEL_PLACE[corner],
 					"ph-no-capture pointer-events-auto flex flex-col border bg-background text-foreground shadow-xl",
-					!drag && "transition-[left,top,translate] duration-200 motion-reduce:transition-none",
+					!drag && SNAP,
 				)}
 				style={{ translate: drag ? `${drag.x}px ${drag.y}px` : "0px" }}
 				onKeyDown={(event) => {
@@ -128,7 +127,7 @@ function FloatingPanel({
 					<MoveMenu corner={corner} onMove={onMove} />
 					<PageAndCloseButtons />
 				</header>
-				<div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
+				<div className="flex min-h-0 flex-1 flex-col gap-3 py-4 [--gutter:1rem]">
 					<Assistant />
 				</div>
 			</div>
@@ -156,7 +155,7 @@ function MobilePanel() {
 					<ConversationButtons />
 					<PageAndCloseButtons />
 				</header>
-				<div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
+				<div className="flex min-h-0 flex-1 flex-col gap-3 py-4 [--gutter:1rem]">
 					<Assistant />
 				</div>
 			</SheetContent>
@@ -164,8 +163,46 @@ function MobilePanel() {
 	);
 }
 
+function OpenButton({
+	button,
+	corner,
+	onMove,
+}: Movable & Readonly<{ button: RefObject<HTMLButtonElement | null> }>) {
+	const { conversation, setOpen, status } = useAssistant();
+	const { drag, handlers } = useDragToCorner(button, onMove);
+
+	return (
+		<>
+			{drag && <DropTarget className={cn(BUTTON_SIZE, BUTTON_PLACE[drag.target])} />}
+			<Button
+				ref={button}
+				data-assistant-button
+				className={cn(
+					BUTTON_SIZE,
+					BUTTON_PLACE[corner],
+					"pointer-events-auto touch-none shadow-lg select-none",
+					drag ? "cursor-grabbing transition-none" : SNAP,
+				)}
+				style={{ translate: drag ? `${drag.x}px ${drag.y}px` : "0px" }}
+				{...handlers}
+				onClick={() => setOpen(true)}
+			>
+				{conversation.pending ? (
+					<ThinkingIcon onDark />
+				) : (
+					<MessageCircleQuestionIcon className="size-6" />
+				)}
+				<span className="sr-only">Spør Navet</span>
+				<span role="status" className="empty:hidden">
+					{status}
+				</span>
+			</Button>
+		</>
+	);
+}
+
 function Launcher() {
-	const { conversation, open, setOpen, status } = useAssistant();
+	const { open } = useAssistant();
 	const isMobile = useIsMobile();
 	const [corner, moveTo] = useCorner();
 	const button = useRef<HTMLButtonElement>(null);
@@ -182,25 +219,7 @@ function Launcher() {
 				{open && !isMobile ? (
 					<FloatingPanel corner={corner} onMove={moveTo} />
 				) : (
-					<Button
-						ref={button}
-						data-assistant-button
-						className={cn(
-							"pointer-events-auto absolute right-4 bottom-4 h-13 min-w-13 rounded-full shadow-lg",
-							BUTTON_PLACE[corner],
-						)}
-						onClick={() => setOpen(true)}
-					>
-						{conversation.pending ? (
-							<ThinkingIcon onDark />
-						) : (
-							<MessageCircleQuestionIcon className="size-6" />
-						)}
-						<span className="sr-only">Spør Navet</span>
-						<span role="status" className="empty:hidden">
-							{status}
-						</span>
-					</Button>
+					<OpenButton button={button} corner={corner} onMove={moveTo} />
 				)}
 				{isMobile && <MobilePanel />}
 			</div>

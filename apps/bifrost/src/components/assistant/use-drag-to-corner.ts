@@ -1,5 +1,7 @@
-import { type PointerEvent, type RefObject, useRef, useState } from "react";
+import { type MouseEvent, type PointerEvent, type RefObject, useRef, useState } from "react";
 import type { Corner } from "./corner";
+
+const CLICK_DISTANCE = 5;
 
 type Drag = { x: number; y: number; target: Corner };
 type Start = { x: number; y: number; panel: DOMRect; area: DOMRect };
@@ -14,10 +16,10 @@ function nearestCorner({ panel, area }: Start, x: number, y: number): Corner {
 
 export function useDragToCorner(
 	panel: RefObject<HTMLElement | null>,
-	corner: Corner,
 	onMove: (corner: Corner) => void,
 ) {
 	const start = useRef<Start>(null);
+	const wasDragged = useRef(false);
 	const [drag, setDrag] = useState<Drag>();
 
 	function stop() {
@@ -27,9 +29,12 @@ export function useDragToCorner(
 
 	const handlers = {
 		onPointerDown(event: PointerEvent<HTMLElement>) {
-			const target = event.target as Element;
+			wasDragged.current = false;
+			const control = (event.target as Element).closest("button, a");
 			const area = panel.current?.offsetParent;
-			const isHandle = event.currentTarget.contains(target) && !target.closest("button, a");
+			const isHandle =
+				event.currentTarget.contains(event.target as Element) &&
+				(!control || control === event.currentTarget);
 			if (event.button !== 0 || !isHandle || !panel.current || !area) return;
 			event.currentTarget.setPointerCapture(event.pointerId);
 			start.current = {
@@ -38,13 +43,16 @@ export function useDragToCorner(
 				panel: panel.current.getBoundingClientRect(),
 				area: area.getBoundingClientRect(),
 			};
-			setDrag({ x: 0, y: 0, target: corner });
 		},
 		onPointerMove(event: PointerEvent<HTMLElement>) {
 			if (!start.current) return;
 			const { panel: from } = start.current;
-			const x = clamp(event.clientX - start.current.x, -from.left, window.innerWidth - from.right);
-			const y = clamp(event.clientY - start.current.y, -from.top, window.innerHeight - from.bottom);
+			const movedX = event.clientX - start.current.x;
+			const movedY = event.clientY - start.current.y;
+			if (!wasDragged.current && Math.hypot(movedX, movedY) < CLICK_DISTANCE) return;
+			wasDragged.current = true;
+			const x = clamp(movedX, -from.left, window.innerWidth - from.right);
+			const y = clamp(movedY, -from.top, window.innerHeight - from.bottom);
 			setDrag({ x, y, target: nearestCorner(start.current, x, y) });
 		},
 		onPointerUp() {
@@ -52,6 +60,10 @@ export function useDragToCorner(
 			stop();
 		},
 		onPointerCancel: stop,
+		onClickCapture(event: MouseEvent) {
+			if (wasDragged.current) event.stopPropagation();
+			wasDragged.current = false;
+		},
 	};
 
 	return { drag, handlers };

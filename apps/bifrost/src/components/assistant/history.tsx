@@ -39,10 +39,14 @@ export function History() {
 
 	if (!conversations) return null;
 	if (conversations.length === 0)
-		return <EmptyState>Samtalene dine dukker opp her når du har stilt et spørsmål.</EmptyState>;
+		return (
+			<div className="px-(--gutter)">
+				<EmptyState>Samtalene dine dukker opp her når du har stilt et spørsmål.</EmptyState>
+			</div>
+		);
 	return (
 		<>
-			<ul className="-mx-2 min-h-0 flex-1 overflow-y-auto">
+			<ul className="min-h-0 flex-1 [scrollbar-width:thin] overflow-y-auto px-[calc(var(--gutter)-0.5rem)]">
 				{conversations.map(({ _id, title, updatedAt }) => (
 					<li key={_id} className="flex items-center gap-1">
 						<Button
@@ -70,7 +74,11 @@ export function History() {
 				))}
 			</ul>
 			<ConfirmButton
-				trigger={<Button variant="outline">Slett alle samtaler</Button>}
+				trigger={
+					<Button variant="outline" className="mx-(--gutter)">
+						Slett alle samtaler
+					</Button>
+				}
 				title="Slette alle samtalene dine?"
 				description="De blir borte for godt."
 				confirmLabel="Slett alle"

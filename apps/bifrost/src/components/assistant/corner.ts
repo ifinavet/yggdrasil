@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 
 export const CORNERS = {
 	"top-left": "Øverst til venstre",
@@ -26,7 +26,7 @@ function storedCorner() {
 
 export function useCorner() {
 	const [corner, setCorner] = useState<Corner>(DEFAULT_CORNER);
-	useEffect(() => setCorner(storedCorner()), []);
+	useLayoutEffect(() => setCorner(storedCorner()), []);
 
 	function moveTo(next: Corner) {
 		setCorner(next);
