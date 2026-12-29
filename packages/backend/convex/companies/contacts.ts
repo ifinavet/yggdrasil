@@ -1,5 +1,5 @@
 import { companyContactSchema } from "@workspace/shared/companies/contact";
-import { nameKey } from "@workspace/shared/utils";
+import { buildNameKey } from "@workspace/shared/utils";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { adminRoles, internalRoles, requireRole } from "../auth/accessRights";
@@ -24,7 +24,9 @@ export function listContacts(ctx: QueryCtx, companyId: Id<"companies">) {
 function findMatchingContact(contacts: Doc<"companyContacts">[], { name, email }: Contact) {
 	return (
 		contacts.find((known) => email && known.email === email) ??
-		contacts.find((known) => !(known.email && email) && nameKey(known.name) === nameKey(name))
+		contacts.find(
+			(known) => !(known.email && email) && buildNameKey(known.name) === buildNameKey(name),
+		)
 	);
 }
 

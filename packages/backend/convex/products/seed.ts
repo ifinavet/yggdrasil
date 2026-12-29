@@ -1,4 +1,8 @@
-import { DEFAULT_VAT_RATE, kronerToOre, type ProductCategory } from "@workspace/shared/products";
+import {
+	convertKronerToOre,
+	DEFAULT_VAT_RATE,
+	type ProductCategory,
+} from "@workspace/shared/products";
 import type { WithoutSystemFields } from "convex/server";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../functions";
@@ -27,7 +31,7 @@ function buildEventProduct(
 		shortDescription: "",
 		longDescription: paragraphs.join("\n\n"),
 		category,
-		unitPriceOre: priceKroner === undefined ? undefined : kronerToOre(priceKroner),
+		unitPriceOre: priceKroner === undefined ? undefined : convertKronerToOre(priceKroner),
 		maxStudents,
 	};
 }
@@ -68,11 +72,11 @@ export const SEED_PRODUCTS: readonly SeedProduct[] = [
 		longDescription: "",
 		category: "job_listing",
 		volumeTiers: [
-			{ quantity: 1, totalPriceOre: kronerToOre(3_000) },
-			{ quantity: 2, totalPriceOre: kronerToOre(5_500) },
-			{ quantity: 3, totalPriceOre: kronerToOre(7_500) },
+			{ quantity: 1, totalPriceOre: convertKronerToOre(3_000) },
+			{ quantity: 2, totalPriceOre: convertKronerToOre(5_500) },
+			{ quantity: 3, totalPriceOre: convertKronerToOre(7_500) },
 		],
-		startupPriceOre: kronerToOre(500),
+		startupPriceOre: convertKronerToOre(500),
 	},
 ];
 

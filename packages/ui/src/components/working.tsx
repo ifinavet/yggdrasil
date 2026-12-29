@@ -20,7 +20,7 @@ export function Orb({
 			size={size}
 			speed={ORB_SPEED}
 			theme={onDark ? "dark" : "auto"}
-			frame={orb.frame}
+			frame={orb.renderFrame}
 			aria-hidden
 			className="shrink-0"
 		/>

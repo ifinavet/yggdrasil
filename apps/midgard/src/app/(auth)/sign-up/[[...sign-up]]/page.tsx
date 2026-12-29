@@ -10,14 +10,14 @@ import { useConvexAuth } from "@workspace/auth/convex";
 import { isLocalDevelopment } from "@workspace/auth/local";
 import { api } from "@workspace/backend/convex/api";
 import {
+	clampStudyYear,
 	DEGREE_TYPES,
 	DEGREE_YEARS,
-	fittingDegree,
-	fittingYear,
 	listDegrees,
+	pickFittingDegree,
 	STUDY_PROGRAMS,
 } from "@workspace/shared/constants";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { FieldGroup, FieldSet } from "@workspace/ui/components/field";
 import { NumberField, SelectField, TextField } from "@workspace/ui/components/form-fields";
@@ -142,7 +142,7 @@ function ClerkSignUpPage() {
 				setErrors([
 					createSignUpError(
 						"student_creation_failed",
-						convexErrorMessage(
+						getConvexErrorMessage(
 							error,
 							"Studentprofilen kunne ikke opprettes. Vennligst prøv igjen.",
 						),
@@ -336,11 +336,11 @@ function ClerkSignUpPage() {
 							name="studyProgram"
 							listeners={{
 								onChange: ({ value }) => {
-									const degree = fittingDegree(value, signUpForm.getFieldValue("degree"));
+									const degree = pickFittingDegree(value, signUpForm.getFieldValue("degree"));
 									signUpForm.setFieldValue("degree", degree);
 									signUpForm.setFieldValue(
 										"year",
-										fittingYear(degree, signUpForm.getFieldValue("year")),
+										clampStudyYear(degree, signUpForm.getFieldValue("year")),
 									);
 								},
 							}}
@@ -364,7 +364,7 @@ function ClerkSignUpPage() {
 								onChange: ({ value }) =>
 									signUpForm.setFieldValue(
 										"year",
-										fittingYear(value, signUpForm.getFieldValue("year")),
+										clampStudyYear(value, signUpForm.getFieldValue("year")),
 									),
 							}}
 						>

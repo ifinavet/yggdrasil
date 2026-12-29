@@ -1,27 +1,27 @@
 import type { OrganizerRole } from "@workspace/shared/constants";
-import { validContactEmail } from "@workspace/shared/events/planning";
+import { isValidContactEmail } from "@workspace/shared/events/planning";
 import { normalizeEmail } from "@workspace/shared/iam";
-import { EVENT_SEMESTERS, getEventSemester, osloMonthName } from "@workspace/shared/time";
+import { EVENT_SEMESTERS, formatOsloMonthName, getEventSemester } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import {
 	adminRoles,
-	currentUserHasRole,
+	hasCurrentUserRole,
+	hasUserRole,
 	internalRoles,
 	requireRole,
-	userHasRole,
 } from "../auth/accessRights";
-import { eventFeedbackStatus } from "../feedback/eventStatus";
+import { loadEventFeedbackStatus } from "../feedback/eventStatus";
 import { internalQuery, type QueryCtx, query } from "../functions";
-import { accountForUser } from "../iam/accounts";
+import { findUserAccount } from "../iam/accounts";
 import { getPlanRights } from "../semesterPlanning/access";
 import {
 	countRegistrationsWithStatus,
-	eventsInSemester,
 	getEventByIdentifier,
-	leadingRole,
-	publicEvent,
+	getLeadingRole,
+	loadSemesterEvents,
+	pickPublicEventFields,
 } from "./helper";
 
 export const eventSemesterValidator = v.union(
@@ -48,7 +48,10 @@ export const getLatest = query({
 			events.map(async (event) => {
 				const organizers = await getOrganizers(ctx, event._id);
 
-				return { ...publicEvent(event), organizers: organizers.map(publicOrganizer) };
+				return {
+					...pickPublicEventFields(event),
+					organizers: organizers.map(pickPublicOrganizerFields),
+				};
 			}),
 		);
 
@@ -73,12 +76,12 @@ export const getUpcoming = query({
 });
 
 async function withHostingCompanyLogo(ctx: QueryCtx, events: Doc<"events">[]) {
-	const loadCompany = companyLoader(ctx);
+	const loadCompany = createCompanyLoader(ctx);
 	return Promise.all(
 		events.map(async (event) => {
 			const company = await loadCompany(event.hostingCompany);
 			return {
-				...publicEvent(event),
+				...pickPublicEventFields(event),
 				hostingCompanyName: company.name,
 				hostingCompanyLogoUrl: company.logoUrl,
 			};
@@ -93,7 +96,7 @@ export const getAllEvents = internalQuery({
 		status: v.optional(v.string()),
 	},
 	handler: async (ctx, { semester, year }) => {
-		const events = await eventsInSemester(ctx, semester, year);
+		const events = await loadSemesterEvents(ctx, semester, year);
 
 		const eventsWithCompany = await Promise.all(
 			events.map(async (event) => {
@@ -113,14 +116,14 @@ export const getAll = query({
 	},
 	handler: async (ctx, { semester, year }) => {
 		const user = await requireRole(ctx, internalRoles);
-		const events = await eventsInSemester(ctx, semester, year);
+		const events = await loadSemesterEvents(ctx, semester, year);
 
-		const loadCompany = companyLoader(ctx);
+		const loadCompany = createCompanyLoader(ctx);
 
 		return await Promise.all(
 			events.map(async (event) => {
 				const organizers = await getOrganizers(ctx, event._id);
-				const myRole = leadingRole(
+				const myRole = getLeadingRole(
 					organizers
 						.filter((organizer) => organizer.userId === user._id)
 						.map((organizer) => organizer.role),
@@ -130,7 +133,7 @@ export const getAll = query({
 					countRegistrationsWithStatus(ctx, event._id, "registered"),
 					countRegistrationsWithStatus(ctx, event._id, "pending"),
 					countRegistrationsWithStatus(ctx, event._id, "waitlist"),
-					eventFeedbackStatus(ctx, event._id),
+					loadEventFeedbackStatus(ctx, event._id),
 				]);
 
 				return {
@@ -157,17 +160,17 @@ export const getAll = query({
 	},
 });
 
-export async function companyWithLogo(ctx: QueryCtx, companyId: Id<"companies">) {
+export async function loadCompanyWithLogo(ctx: QueryCtx, companyId: Id<"companies">) {
 	const company = await ctx.db.get(companyId);
 	if (!company) return { name: "Ukjent", logoUrl: null };
 	const logo = await ctx.db.get(company.logo);
 	return { name: company.name, logoUrl: logo ? await ctx.storage.getUrl(logo.image) : null };
 }
 
-export function companyLoader(ctx: QueryCtx) {
-	const companies = new Map<Id<"companies">, ReturnType<typeof companyWithLogo>>();
+export function createCompanyLoader(ctx: QueryCtx) {
+	const companies = new Map<Id<"companies">, ReturnType<typeof loadCompanyWithLogo>>();
 	return (companyId: Id<"companies">) => {
-		const loaded = companies.get(companyId) ?? companyWithLogo(ctx, companyId);
+		const loaded = companies.get(companyId) ?? loadCompanyWithLogo(ctx, companyId);
 		companies.set(companyId, loaded);
 		return loaded;
 	};
@@ -212,7 +215,7 @@ export const getCurrentSemester = query({
 		const eventsByMonth: Record<string, typeof eventsWithParticipationCount> = {};
 
 		eventsWithParticipationCount.forEach((event) => {
-			const monthName = osloMonthName(event.eventStart);
+			const monthName = formatOsloMonthName(event.eventStart);
 
 			eventsByMonth[monthName] ??= [];
 			eventsByMonth[monthName].push(event);
@@ -229,7 +232,7 @@ export const getEvent = query({
 	handler: async (ctx, { identifier }) => {
 		const event = await getEventByIdentifier(ctx, identifier);
 
-		const mayViewInternalFields = await currentUserHasRole(ctx, internalRoles);
+		const mayViewInternalFields = await hasCurrentUserRole(ctx, internalRoles);
 		if (!event.published && !mayViewInternalFields) {
 			throw new ConvexError("Arrangementet ble ikke funnet.");
 		}
@@ -243,7 +246,7 @@ export const getEvent = query({
 
 		const visibleEvent: Omit<Doc<"events">, "semesterId"> = mayViewInternalFields
 			? event
-			: publicEvent(event);
+			: pickPublicEventFields(event);
 
 		return {
 			...visibleEvent,
@@ -251,7 +254,7 @@ export const getEvent = query({
 			hostingCompanyName: company?.name ?? "Ukjent",
 			hostingCompanyDescription: company?.description ?? "",
 			hostingCompanyLogoUrl: logo ? await ctx.storage.getUrl(logo.image) : null,
-			organizers: organizers.map(publicOrganizer),
+			organizers: organizers.map(pickPublicOrganizerFields),
 		};
 	},
 });
@@ -266,7 +269,7 @@ export const getLinks = query({
 		const user = await requireRole(ctx, internalRoles);
 		const event = await getEventByIdentifier(ctx, identifier);
 		const [isAdmin, { canPlan }] = await Promise.all([
-			userHasRole(ctx, user._id, adminRoles),
+			hasUserRole(ctx, user._id, adminRoles),
 			getPlanRights(ctx, user._id),
 		]);
 		const [company, application] = await Promise.all([
@@ -327,7 +330,7 @@ export async function getOrganizers(ctx: QueryCtx, eventId: Id<"events">) {
 
 type Organizer = Awaited<ReturnType<typeof getOrganizers>>[number];
 
-function publicOrganizer({ id, name, role, userId, imageUrl, email }: Organizer) {
+function pickPublicOrganizerFields({ id, name, role, userId, imageUrl, email }: Organizer) {
 	return { id, name, role, userId, imageUrl, email };
 }
 
@@ -341,13 +344,13 @@ export async function getOrganizerEmails(
 		organizers
 			.filter((organizer) => organizer.email)
 			.map(async (organizer) => {
-				const account = await accountForUser(ctx, organizer.userId, organizer.email);
+				const account = await findUserAccount(ctx, organizer.userId, organizer.email);
 				return account?.stage === "active" ? account.workspaceEmail : organizer.email;
 			}),
 	);
 	const excluded = new Set([except].flat().map((address) => normalizeEmail(address)));
 	return [...new Set(addresses)].filter(
-		(address) => validContactEmail(address) && !excluded.has(normalizeEmail(address)),
+		(address) => isValidContactEmail(address) && !excluded.has(normalizeEmail(address)),
 	);
 }
 
@@ -382,7 +385,7 @@ export const getOrganizersByEventId = query({
 			throw new ConvexError("Arrangementet ble ikke funnet.");
 		}
 
-		if (!event.published && !(await currentUserHasRole(ctx, internalRoles))) {
+		if (!event.published && !(await hasCurrentUserRole(ctx, internalRoles))) {
 			throw new ConvexError("Arrangementet ble ikke funnet.");
 		}
 

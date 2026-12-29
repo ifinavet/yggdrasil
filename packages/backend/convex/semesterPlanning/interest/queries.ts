@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { adminRoles, userHasRole } from "../../auth/accessRights";
+import { adminRoles, hasUserRole } from "../../auth/accessRights";
 import { query } from "../../functions";
 import { requireSemesterPlanner } from "../access";
 import { MAX_INTERESTED } from "../rules";
@@ -16,7 +16,7 @@ export const list = query({
 	),
 	handler: async (ctx) => {
 		const user = await requireSemesterPlanner(ctx);
-		const canSeeCompanies = await userHasRole(ctx, user._id, adminRoles);
+		const canSeeCompanies = await hasUserRole(ctx, user._id, adminRoles);
 		const interested = await ctx.db.query("companyInterest").order("desc").take(MAX_INTERESTED);
 		return Promise.all(
 			interested.map(async ({ _id, companyName, email, companyId }) => {

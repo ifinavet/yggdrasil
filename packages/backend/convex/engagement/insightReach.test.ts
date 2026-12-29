@@ -1,8 +1,8 @@
 import {
 	calculateAttendanceOutcomes,
+	formatShortProgramName,
 	programReach,
 	type ReachGroup,
-	shortProgramName,
 } from "@workspace/shared/insight";
 import { describe, expect, it } from "vitest";
 
@@ -94,7 +94,7 @@ describe("program reach", () => {
 	});
 
 	it("drops the shared prefix from program names", () => {
-		expect(shortProgramName("Informatikk: språkteknologi")).toBe("Språkteknologi");
-		expect(shortProgramName("Informatikk (årsenhet)")).toBe("Informatikk (årsenhet)");
+		expect(formatShortProgramName("Informatikk: språkteknologi")).toBe("Språkteknologi");
+		expect(formatShortProgramName("Informatikk (årsenhet)")).toBe("Informatikk (årsenhet)");
 	});
 });

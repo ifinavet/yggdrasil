@@ -4,7 +4,7 @@ import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { billingAddressSchema } from "@workspace/shared/companies/billing-address";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { TextField } from "@workspace/ui/components/form-fields";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -54,7 +54,7 @@ function AddressForm({
 				await saveAddress({ companyId, addressId: saved?._id, ...value });
 				onClose();
 			} catch (error) {
-				toast.error(convexErrorMessage(error, "Kunne ikke lagre fakturaadressen."));
+				toast.error(getConvexErrorMessage(error, "Kunne ikke lagre fakturaadressen."));
 			}
 		},
 	});

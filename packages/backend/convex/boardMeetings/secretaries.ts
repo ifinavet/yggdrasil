@@ -1,7 +1,7 @@
 import { DEPUTY_LEADER, LEADER } from "@workspace/shared/organization/position";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../functions";
-import { fullName } from "../users/names";
+import { formatFullName } from "../users/names";
 import { loadBoard } from "../users/organization/queries";
 import type { Meeting, Settings } from "./rules";
 
@@ -20,7 +20,7 @@ function formatShortName(user: Doc<"users">, everyone: readonly Doc<"users">[]) 
 	const shared = everyone.some(
 		({ _id, firstName }) => _id !== user._id && firstName === user.firstName,
 	);
-	return shared ? fullName(user) : user.firstName;
+	return shared ? formatFullName(user) : user.firstName;
 }
 
 export async function listBoardMembers(
@@ -90,6 +90,6 @@ export async function loadSecretaryNames(
 	const names = new Map(board.map(({ userId, name }) => [userId, name]));
 	const former = [...new Set(userIds)].filter((userId) => !names.has(userId));
 	const users = await Promise.all(former.map((userId) => ctx.db.get(userId)));
-	for (const user of users) if (user) names.set(user._id, fullName(user));
+	for (const user of users) if (user) names.set(user._id, formatFullName(user));
 	return names;
 }

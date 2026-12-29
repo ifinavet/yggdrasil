@@ -10,7 +10,7 @@ import {
 	STATS_WINDOW_SIZE,
 } from "@workspace/shared/products";
 import { DATE_PATTERNS, formatOsloDate, getLatestSemester } from "@workspace/shared/time";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
@@ -74,7 +74,7 @@ function SemesterDraw({
 		try {
 			await drawWinner(semester);
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke trekke en vinner. Prøv igjen."));
+			toast.error(getConvexErrorMessage(error, "Kunne ikke trekke en vinner. Prøv igjen."));
 		}
 		return true;
 	}

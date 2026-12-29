@@ -1,6 +1,6 @@
 import { formatStudentRange } from "@workspace/shared/semester/labels";
 import { formatDay } from "@workspace/shared/time";
-import { initials } from "@workspace/shared/utils";
+import { formatInitials } from "@workspace/shared/utils";
 import { describe, expect, it } from "vitest";
 import {
 	formatDayList,
@@ -20,9 +20,9 @@ describe("semester days", () => {
 	});
 
 	it("takes initials of first two names", () => {
-		expect(initials("Sara Kristiansen")).toBe("SK");
-		expect(initials("  Ola  Nordmann Hansen ")).toBe("ON");
-		expect(initials("Ada Christoffersen Lindqvist", { lastWord: true })).toBe("AL");
+		expect(formatInitials("Sara Kristiansen")).toBe("SK");
+		expect(formatInitials("  Ola  Nordmann Hansen ")).toBe("ON");
+		expect(formatInitials("Ada Christoffersen Lindqvist", { lastWord: true })).toBe("AL");
 	});
 });
 

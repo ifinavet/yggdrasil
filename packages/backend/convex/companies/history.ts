@@ -1,7 +1,7 @@
 import { STATUS_LABELS } from "@workspace/shared/semester/labels";
 import { v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import { adminRoles, internalRoles, requireRole, userHasRole } from "../auth/accessRights";
+import { adminRoles, hasUserRole, internalRoles, requireRole } from "../auth/accessRights";
 import { findCampaignReport } from "../feedback/reports/helpers";
 import { type QueryCtx, query } from "../functions";
 import { resolveInvoice } from "../invoicing/details";
@@ -237,7 +237,7 @@ export const getHistory = query({
 		]);
 
 		const requests = requestsByStatus.flat();
-		const invoiceSources: InvoiceSource[] = (await userHasRole(ctx, user._id, adminRoles))
+		const invoiceSources: InvoiceSource[] = (await hasUserRole(ctx, user._id, adminRoles))
 			? [
 					...orders.map(({ _id }) => ({ kind: "jobListingOrder" as const, orderId: _id })),
 					...applications.map(({ _id }) => ({

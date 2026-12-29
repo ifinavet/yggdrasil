@@ -2,7 +2,7 @@ import { Webhook } from "svix";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { insertUser, setup } from "../../test/fixtures";
 import { internal } from "../_generated/api";
-import { sha256 } from "../lib/tokens";
+import { hashSha256 } from "../lib/tokens";
 import { trackedEmail } from "../lib/trackedEmail";
 import { parseEmailEvent } from "./capture";
 
@@ -93,7 +93,7 @@ describe("capture", () => {
 		expect(sent()).toEqual([
 			expect.objectContaining({
 				event: "resend-email_delivered",
-				distinct_id: `email:${await sha256("student@example.com")}`,
+				distinct_id: `email:${await hashSha256("student@example.com")}`,
 				properties: {
 					email_id: "re_123",
 					recipient_type: "external",

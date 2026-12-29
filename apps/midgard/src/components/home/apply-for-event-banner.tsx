@@ -1,5 +1,5 @@
 import { api } from "@workspace/backend/convex/api";
-import { UTM_CAMPAIGN, UTM_MEDIUM, UTM_SOURCE, utmParams } from "@workspace/shared/constants";
+import { buildUtmParams, UTM_CAMPAIGN, UTM_MEDIUM, UTM_SOURCE } from "@workspace/shared/constants";
 import { getHuginUrl } from "@workspace/shared/constants/hugin-url";
 import { osloToday } from "@workspace/shared/time";
 import { fetchQuery } from "convex/nextjs";
@@ -8,7 +8,7 @@ import { ApplyForEventCardContent } from "@/components/companies/apply-for-event
 import { findHomeSemester } from "@/lib/home-apply-semester";
 
 const APPLY_HREF = `${getHuginUrl()}/bestill-bedpres?${new URLSearchParams(
-	utmParams({
+	buildUtmParams({
 		source: UTM_SOURCE.IFI_NAVET,
 		medium: UTM_MEDIUM.BANNER,
 		campaign: UTM_CAMPAIGN.EVENT_APPLICATION,

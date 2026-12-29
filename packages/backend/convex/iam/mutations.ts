@@ -4,20 +4,20 @@ import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import {
 	adminRoles,
+	hasUserRole,
 	requireRightToManageRole,
 	requireRole,
-	userHasRole,
 } from "../auth/accessRights";
 import { type MutationCtx, mutation } from "../functions";
 import { parseOrThrow } from "../lib/validators";
-import { fullName } from "../users/names";
+import { formatFullName } from "../users/names";
 import { findInternalByUser } from "../users/organization/helper";
 import { recordChange } from "../users/organization/history";
 import { chooseGroup } from "../users/organization/membership";
 import {
-	accountForUser,
 	buildActiveAccountFields,
 	findAccountByEmail,
+	findUserAccount,
 	findUsersByEmail,
 } from "./accounts";
 import { getWorkspaceDomain } from "./config";
@@ -120,7 +120,7 @@ export async function validateAdmissionOffer(
 		},
 		"Ugyldig tilbud.",
 	);
-	if (!(await userHasRole(ctx, approvedBy, adminRoles)))
+	if (!(await hasUserRole(ctx, approvedBy, adminRoles)))
 		throw new ConvexError("Administratorgodkjenningen er ikke lenger gyldig.");
 	const emails = [details.workspaceEmail, details.uioEmail];
 	const previous = await refuseDuplicates(ctx, emails);
@@ -195,11 +195,11 @@ export const addUioEmail = mutation({
 		const user = await ctx.db.get(internalMember.userId);
 		if (!user?.email) throw new ConvexError("Medlemmet har ingen e-postadresse i Bifrost.");
 
-		const userAccount = await accountForUser(ctx, user._id, user.email);
+		const userAccount = await findUserAccount(ctx, user._id, user.email);
 		const emailAccount = await findAccountByEmail(ctx, uioEmail);
 		if (emailAccount && emailAccount._id !== userAccount?._id && isCurrentStage(emailAccount.stage))
 			throw new ConvexError(
-				`${uioEmail} hører allerede til ${fullName(await findAccountName(ctx, emailAccount))}.`,
+				`${uioEmail} hører allerede til ${formatFullName(await findAccountName(ctx, emailAccount))}.`,
 			);
 		for (const emailUser of await findUsersByEmail(ctx, [uioEmail])) {
 			const otherInternal = await findInternalByUser(ctx, emailUser._id);

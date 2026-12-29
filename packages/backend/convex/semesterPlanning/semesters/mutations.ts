@@ -14,7 +14,7 @@ import {
 	osloToday,
 	type SemesterRef,
 } from "@workspace/shared/time";
-import { emptyToUndefined, isHttpUrl } from "@workspace/shared/utils";
+import { convertEmptyToUndefined, isHttpUrl } from "@workspace/shared/utils";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
@@ -111,16 +111,16 @@ export const updateSettings = mutation({
 		await ctx.db.patch(semesterId, {
 			...(applicationDeadline !== undefined ? { applicationDeadline } : {}),
 			...(hardDeadline !== undefined ? { hardDeadline } : {}),
-			...(infoText !== undefined ? { infoText: emptyToUndefined(infoText) } : {}),
-			...(termsUrl !== undefined ? { termsUrl: emptyToUndefined(termsUrl) } : {}),
+			...(infoText !== undefined ? { infoText: convertEmptyToUndefined(infoText) } : {}),
+			...(termsUrl !== undefined ? { termsUrl: convertEmptyToUndefined(termsUrl) } : {}),
 			...(defaultEventStartTime !== undefined
-				? { defaultEventStartTime: emptyToUndefined(defaultEventStartTime) }
+				? { defaultEventStartTime: convertEmptyToUndefined(defaultEventStartTime) }
 				: {}),
 			...(confirmEmailSubject !== undefined
-				? { confirmEmailSubject: emptyToUndefined(confirmEmailSubject.trim()) }
+				? { confirmEmailSubject: convertEmptyToUndefined(confirmEmailSubject.trim()) }
 				: {}),
 			...(confirmEmailText !== undefined
-				? { confirmEmailText: emptyToUndefined(confirmEmailText.trim()) }
+				? { confirmEmailText: convertEmptyToUndefined(confirmEmailText.trim()) }
 				: {}),
 		});
 

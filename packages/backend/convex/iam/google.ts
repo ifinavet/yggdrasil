@@ -63,7 +63,7 @@ async function fail(
 	throw new GoogleError([message, detail].filter(Boolean).join(" "));
 }
 
-export function googleAuth(
+export function createGoogleAuth(
 	config: GoogleConfig,
 	subject: string | null = config.adminEmail,
 	scopes = SCOPE,
@@ -88,7 +88,7 @@ export function googleAuth(
 
 async function fetchGoogleAccessToken(config: GoogleConfig) {
 	try {
-		const auth = googleAuth(config);
+		const auth = createGoogleAuth(config);
 		auth.transporter.interceptors.request.add({
 			resolved: (options) =>
 				Promise.resolve({ ...options, retry: false, retryConfig: { retry: 0 } }),

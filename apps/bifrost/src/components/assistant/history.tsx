@@ -1,6 +1,6 @@
 import { api } from "@workspace/backend/convex/api";
 import { formatOsloDate } from "@workspace/shared/time";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmButton } from "@workspace/ui/components/confirm-button";
 import { EmptyState } from "@workspace/ui/components/empty-state";
@@ -11,7 +11,7 @@ import { useAssistant } from "./assistant-provider";
 import type { ConversationId } from "./use-conversation";
 
 const attempt = (action: Promise<unknown>) =>
-	action.catch((error) => toast.error(convexErrorMessage(error)));
+	action.catch((error) => toast.error(getConvexErrorMessage(error)));
 
 export function History() {
 	const {

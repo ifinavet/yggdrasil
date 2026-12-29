@@ -7,7 +7,7 @@ import {
 	getEventSemesterRange,
 	MINUTE_MS,
 } from "@workspace/shared/time";
-import { asciiSlug } from "@workspace/shared/utils";
+import { buildAsciiSlug } from "@workspace/shared/utils";
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { internal } from "../../_generated/api";
@@ -117,7 +117,7 @@ export const discover = internalMutation({
 			const company = await ctx.db.get(event.hostingCompany);
 			if (!company) continue;
 			let name =
-				`${semester === "vår" ? "v" : "h"}${String(year).slice(-2)}-${asciiSlug(company.name)}`.slice(
+				`${semester === "vår" ? "v" : "h"}${String(year).slice(-2)}-${buildAsciiSlug(company.name)}`.slice(
 					0,
 					80,
 				);

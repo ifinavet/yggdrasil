@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { adminRoles, internalRoles, requireRole, userHasRole } from "../../auth/accessRights";
+import { adminRoles, hasUserRole, internalRoles, requireRole } from "../../auth/accessRights";
 import { deletionReceipt, softDelete } from "../../deletions/softDelete";
 import type { MutationCtx, QueryCtx } from "../../functions";
 import { mutation, query } from "../../functions";
@@ -94,7 +94,7 @@ export const save = mutation({
 			if (count.length >= MAX_INTERNAL_GROUPS)
 				throw new ConvexError("Maksimalt antall arbeidsgrupper er nådd.");
 		}
-		if (args.leader && !(await userHasRole(ctx, args.leader, internalRoles)))
+		if (args.leader && !(await hasUserRole(ctx, args.leader, internalRoles)))
 			throw new ConvexError("Gruppelederen må være et aktivt internt medlem.");
 		const fields = {
 			name,

@@ -1,11 +1,11 @@
-import { nextStudy, totalPoints } from "@workspace/shared/constants";
+import { calculateNextStudy, sumPoints } from "@workspace/shared/constants";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { adminRoles, requireRole } from "../../auth/accessRights";
 import { getCurrentUser, getCurrentUserOrThrow } from "../../auth/currentUser";
 import { query } from "../../functions";
-import { fullName } from "../names";
+import { formatFullName } from "../names";
 import { findStudentByUser, searchStudents } from "./helper";
 
 export const getAllPaged = query({
@@ -27,7 +27,7 @@ export const getAllPaged = query({
 
 				return {
 					...student,
-					name: user ? fullName(user) : "",
+					name: user ? formatFullName(user) : "",
 					status: user ? userLocked : "Ikke registrert",
 				};
 			}),
@@ -72,8 +72,8 @@ export const getAllWithPoints = query({
 			const user = await ctx.db.get(student.userId);
 			studentsWithPoints.push({
 				id: student._id,
-				name: user ? fullName(user) : "",
-				points: totalPoints(points),
+				name: user ? formatFullName(user) : "",
+				points: sumPoints(points),
 			});
 		}
 
@@ -128,7 +128,7 @@ export const graduatedProfile = query({
 		const student = await findStudentByUser(ctx, user._id);
 
 		if (student?.graduatedAt === undefined) return null;
-		return nextStudy(student);
+		return calculateNextStudy(student);
 	},
 });
 

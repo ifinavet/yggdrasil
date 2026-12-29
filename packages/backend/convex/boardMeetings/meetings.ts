@@ -1,5 +1,5 @@
 import { meetingPlanSchema, suggestDates } from "@workspace/shared/board-meetings";
-import { docUrl, UNDO_WINDOW_MS } from "@workspace/shared/constants";
+import { buildDocUrl, UNDO_WINDOW_MS } from "@workspace/shared/constants";
 import { osloToday } from "@workspace/shared/time";
 import { ConvexError, type Infer, v } from "convex/values";
 import { internal } from "../_generated/api";
@@ -82,7 +82,7 @@ async function createRowBuilder(ctx: QueryCtx, series: Series, meetings: readonl
 			room,
 			secretary: secretary && names.get(secretary),
 			secretaryId: secretary,
-			docUrl: docId && docUrl(docId),
+			docUrl: docId && buildDocUrl(docId),
 		};
 		if (date < today) return { ...row, status: cancelled ? "cancelled" : "held", suggestions: [] };
 		return {

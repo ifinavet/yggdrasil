@@ -165,8 +165,8 @@ export function getNewestFiles<
 	const newest = new Map<string, File>();
 	for (const file of files) {
 		const key = `${file.path}\n${getBaseName(file.title)}`;
-		const other = newest.get(key);
-		if (!other || file.modifiedAt > other.modifiedAt) newest.set(key, file);
+		const newestFile = newest.get(key);
+		if (!newestFile || file.modifiedAt > newestFile.modifiedAt) newest.set(key, file);
 	}
 	return [...newest.values()];
 }

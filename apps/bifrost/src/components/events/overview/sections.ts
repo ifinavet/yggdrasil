@@ -13,7 +13,7 @@ export type Registrations =
 	| { kind: "note"; text: string }
 	| { kind: "count"; registered: number; limit: number; waitlist: number };
 
-export function eventHref(event: Pick<OverviewEvent, "_id">): string {
+export function buildEventHref(event: Pick<OverviewEvent, "_id">): string {
 	return `/events/${event._id}`;
 }
 
@@ -71,7 +71,7 @@ export function groupByMonth(events: OverviewEvent[]): MonthGroup[] {
 	return groups;
 }
 
-export function registrations(event: OverviewEvent, now: number): Registrations {
+export function describeRegistrations(event: OverviewEvent, now: number): Registrations {
 	if (!event.published) return { kind: "note", text: "Upublisert" };
 	if (event.externalEvent) return { kind: "note", text: "Ekstern påmelding" };
 	if (event.registrationOpens > now) {

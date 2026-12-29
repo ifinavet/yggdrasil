@@ -2,12 +2,12 @@
 
 import { api } from "@workspace/backend/convex/api";
 import {
+	formatSemesterCode,
+	isSameSemester,
 	listInsightSemesters,
 	parseSeason,
 	parseSemesterCode,
 	type SemesterScope,
-	sameSemester,
-	semesterCode,
 	semesterName,
 } from "@workspace/shared/insight";
 import { getHourStart, getLatestSemester, isSemesterRunning } from "@workspace/shared/time";
@@ -76,11 +76,11 @@ export function InsightPage() {
 	const requested = params.get("semester");
 	const scope = useMemo((): SemesterScope => {
 		const parsed = parseSemesterCode(requested);
-		return semesters.find((semester) => parsed && sameSemester(semester, parsed)) ?? ALL;
+		return semesters.find((semester) => parsed && isSameSemester(semester, parsed)) ?? ALL;
 	}, [requested, semesters]);
 	const season = parseSeason(params.get("season"));
 	const tab = parseTab(params.get("tab"));
-	const isLiveVisible = scope === ALL || (running && sameSemester(scope, open));
+	const isLiveVisible = scope === ALL || (running && isSameSemester(scope, open));
 	const liveParam = params.get("live");
 	const isLiveExpanded = liveParam === null ? tab === "oppmote" : liveParam === "1";
 
@@ -98,13 +98,18 @@ export function InsightPage() {
 					</div>
 					<div className="ml-auto max-md:w-full">
 						<OptionSelect
-							value={scope === ALL ? ALL : semesterCode(scope)}
+							value={scope === ALL ? ALL : formatSemesterCode(scope)}
 							onChange={(value) => params.update({ semester: value === ALL ? null : value })}
-							options={[...[...semesters].reverse().map((semester) => semesterCode(semester)), ALL]}
+							options={[
+								...[...semesters].reverse().map((semester) => formatSemesterCode(semester)),
+								ALL,
+							]}
 							optionLabel={(code) => {
-								const semester = semesters.find((candidate) => semesterCode(candidate) === code);
+								const semester = semesters.find(
+									(candidate) => formatSemesterCode(candidate) === code,
+								);
 								if (!semester) return "Alle semestre";
-								return `${semesterName(semester)}${running && sameSemester(semester, open) ? " (pågår)" : ""}`;
+								return `${semesterName(semester)}${running && isSameSemester(semester, open) ? " (pågår)" : ""}`;
 							}}
 							size="sm"
 							aria-label="Semester"
@@ -119,7 +124,7 @@ export function InsightPage() {
 					{INSIGHT_TABS.map((item) => (
 						<Link
 							key={item.key}
-							href={params.hrefWith({
+							href={params.buildHref({
 								tab: item.key === "oppmote" ? null : item.key,
 								live: null,
 								company: null,

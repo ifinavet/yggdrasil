@@ -141,7 +141,10 @@ export function BarTable({
 	);
 }
 
-export function rowsBreakdown(rows: readonly unknown[], breakdown: Breakdown): Breakdown | null {
+export function selectRowsBreakdown(
+	rows: readonly unknown[],
+	breakdown: Breakdown,
+): Breakdown | null {
 	if (rows.length > 0) return breakdown;
 	if (!breakdown.alwaysShowControls || breakdown.controls === undefined) return null;
 	return {
@@ -154,23 +157,23 @@ export function rowsBreakdown(rows: readonly unknown[], breakdown: Breakdown): B
 export function Breakdowns({
 	items,
 	by,
-	onBy,
+	onSelectionChange,
 }: Readonly<{
 	items: readonly (Breakdown | null)[];
 	by: string | null;
-	onBy: (key: string) => void;
+	onSelectionChange: (key: string) => void;
 }>) {
 	const phone = useIsPhone();
 	const present = items.filter((item): item is Breakdown => item !== null);
 	if (present.length === 0) return null;
 	if (phone) {
-		const chosen = present.find((item) => item.key === by) ?? (present[0] as Breakdown);
+		const selectedBreakdown = present.find((item) => item.key === by) ?? (present[0] as Breakdown);
 		return (
 			<InsightPanel
 				title={
 					<OptionSelect
-						value={chosen.key}
-						onChange={onBy}
+						value={selectedBreakdown.key}
+						onChange={onSelectionChange}
 						options={present.map((item) => item.key)}
 						optionLabel={(key) => present.find((item) => item.key === key)?.title}
 						size="sm"
@@ -178,12 +181,12 @@ export function Breakdowns({
 						className="h-auto w-fit max-w-full min-w-0 justify-start border-0 px-0 py-1 text-left font-semibold whitespace-normal shadow-none"
 					/>
 				}
-				controls={chosen.controls}
-				alwaysShowControls={chosen.alwaysShowControls}
-				legend={chosen.legend}
-				table={chosen.table}
+				controls={selectedBreakdown.controls}
+				alwaysShowControls={selectedBreakdown.alwaysShowControls}
+				legend={selectedBreakdown.legend}
+				table={selectedBreakdown.table}
 			>
-				{chosen.body}
+				{selectedBreakdown.body}
 			</InsightPanel>
 		);
 	}

@@ -150,7 +150,7 @@ export const sidebarNavigation = {
 
 export type SidebarGroupKey = keyof typeof sidebarNavigation;
 
-export function visibleSections(
+export function listVisibleSections(
 	group: SidebarGroupKey,
 	enabled: Record<GatedFeature, boolean>,
 ): SidebarSection[] {

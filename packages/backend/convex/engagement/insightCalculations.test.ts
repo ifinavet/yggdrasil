@@ -1,42 +1,42 @@
 import { isRevokedPoint } from "@workspace/shared/constants";
 import {
-	attendanceByEventBucket,
 	buildFillTimeBars,
+	buildFoodBuckets,
+	buildLeadBars,
 	buildMonotonePath,
+	buildProductBuckets,
+	buildReminderBars,
+	buildSeatAcquisitionBars,
 	calculateBucketDemand,
+	calculateLastYearValue,
 	calculateOfferValueRange,
+	calculateSemesterValues,
 	collectFirstTimers,
-	companyKind,
+	collectSemesterStarts,
 	countRepeatPrikk,
 	countSemesterPrikker,
 	countStudents,
-	foodBuckets,
+	formatSemesterCode,
 	getAttendance,
 	getCapacity,
 	getComeback,
+	getCompanyKind,
 	getDemand,
 	getFillTime,
 	getFinalSeat,
 	getOutcome,
-	gotSeatBars,
+	getSameDateLastYear,
+	getWeekBucket,
 	type InsightEvent,
 	isPrikkSemesterMeasured,
-	lastYearValue,
-	leadBars,
 	listInsightSemesters,
 	listOffers,
 	parseSemesterCode,
-	productBuckets,
-	reminderBars,
+	poolAttendanceByBucket,
 	repeatNoShows,
-	sameDateLastYear,
 	sampleEvenPoints,
-	semesterCode,
-	semesterStarts,
 	tallyReminder,
 	tallySeats,
-	valuesPerSemester,
-	weekBucket,
 } from "@workspace/shared/insight";
 import { DAY_MS, getEventSemesterRange, HOUR_MS } from "@workspace/shared/time";
 import { describe, expect, it } from "vitest";
@@ -73,7 +73,7 @@ function buildEvent(overrides: Partial<InsightEvent> = {}): InsightEvent {
 
 describe("semesters", () => {
 	it("starts at våren 2024 and ends with the open semester", () => {
-		const codes = listInsightSemesters(parseTime("2026-12-10T10:00Z")).map(semesterCode);
+		const codes = listInsightSemesters(parseTime("2026-12-10T10:00Z")).map(formatSemesterCode);
 		expect(codes).toEqual(["V24", "H24", "V25", "H25", "V26", "H26"]);
 	});
 
@@ -85,7 +85,9 @@ describe("semesters", () => {
 	});
 
 	it("maps the same date one year earlier", () => {
-		expect(sameDateLastYear(parseTime("2026-12-10T10:00Z"))).toBe(parseTime("2025-12-10T10:00Z"));
+		expect(getSameDateLastYear(parseTime("2026-12-10T10:00Z"))).toBe(
+			parseTime("2025-12-10T10:00Z"),
+		);
 	});
 });
 
@@ -111,9 +113,9 @@ describe("attendance", () => {
 			buildEvent({ id: "b", start: first + 8 * DAY_MS, registered: 10, showedUp: 5 }),
 			buildEvent({ id: "c", start: first + 100 * DAY_MS, registered: 10, showedUp: 0 }),
 		];
-		const starts = semesterStarts(events);
-		const rows = attendanceByEventBucket(events, ["1", "2", "3", "4"], (e) =>
-			weekBucket(e, starts),
+		const starts = collectSemesterStarts(events);
+		const rows = poolAttendanceByBucket(events, ["1", "2", "3", "4"], (e) =>
+			getWeekBucket(e, starts),
 		);
 		expect(rows.map((row) => [row.label, row.attended, row.seats, row.events])).toEqual([
 			["1", 15, 20, 2],
@@ -126,8 +128,8 @@ describe("attendance", () => {
 			buildEvent({ product: "Kodekveld", food: null }),
 			buildEvent({ product: "Bedpres", food: "Taco" }),
 		];
-		expect(productBuckets(events).labels).toEqual(["Bedpres", "Kodekveld"]);
-		expect(foodBuckets(events).labels).toEqual(["Taco", "Ukjent mat"]);
+		expect(buildProductBuckets(events).labels).toEqual(["Bedpres", "Kodekveld"]);
+		expect(buildFoodBuckets(events).labels).toEqual(["Taco", "Ukjent mat"]);
 	});
 });
 
@@ -153,12 +155,12 @@ describe("demand", () => {
 
 	it("separates companies with an earlier semester from first-time companies", () => {
 		const spring = getEventSemesterRange("høst", 2026).start;
-		expect(companyKind(buildEvent({ companyFirstStart: spring - DAY_MS }))).toBe(0);
-		expect(companyKind(buildEvent({ companyFirstStart: spring + DAY_MS }))).toBe(1);
+		expect(getCompanyKind(buildEvent({ companyFirstStart: spring - DAY_MS }))).toBe(0);
+		expect(getCompanyKind(buildEvent({ companyFirstStart: spring + DAY_MS }))).toBe(1);
 		const rows = calculateBucketDemand(
 			[buildEvent({ companyFirstStart: spring + DAY_MS })],
 			["før", "første"],
-			companyKind,
+			getCompanyKind,
 		);
 		expect(rows.map((row) => row.label)).toEqual(["første"]);
 	});
@@ -170,14 +172,14 @@ describe("same-date comparison", () => {
 			buildEvent({ id: "early", start: parseTime("2025-10-01T16:00Z"), registered: 10, limit: 10 }),
 			buildEvent({ id: "late", start: parseTime("2025-12-15T16:00Z"), registered: 0, limit: 10 }),
 		];
-		const marker = lastYearValue(events, parseTime("2026-12-10T10:00Z"), getDemand);
+		const marker = calculateLastYearValue(events, parseTime("2026-12-10T10:00Z"), getDemand);
 		expect(marker?.value.events).toBe(1);
 		expect(marker?.value.demand).toBe(1);
 	});
 
 	it("builds one point per semester and flags the open one", () => {
 		const semesters = listInsightSemesters(parseTime("2026-12-10T10:00Z"));
-		const points = valuesPerSemester([buildEvent()], semesters, (own) => own.length);
+		const points = calculateSemesterValues([buildEvent()], semesters, (own) => own.length);
 		expect(points.at(-1)).toMatchObject({ open: true, value: 1 });
 		expect(points[0]).toMatchObject({ open: false, value: 0 });
 	});
@@ -223,12 +225,12 @@ describe("seat facts", () => {
 			{ attended: true, seat: { at: start - DAY_MS, viaWaitlist: false } },
 			{ attended: false, seat: { at: start - DAY_MS, viaWaitlist: false } },
 		]);
-		const rows = leadBars([buildEvent({ lead, gotSeat, registered: 2 })]);
+		const rows = buildLeadBars([buildEvent({ lead, gotSeat, registered: 2 })]);
 		expect(rows).toEqual([{ label: "Siste 2 dager", seats: 2, attended: 1, events: 1 }]);
-		expect(gotSeatBars([buildEvent({ lead, gotSeat })]).map((row) => row.label)).toEqual([
-			"Fikk plass med en gang",
-		]);
-		expect(leadBars([buildEvent({ lead, gotSeat, fullyRecorded: false })])).toEqual([]);
+		expect(
+			buildSeatAcquisitionBars([buildEvent({ lead, gotSeat })]).map((row) => row.label),
+		).toEqual(["Fikk plass med en gang"]);
+		expect(buildLeadBars([buildEvent({ lead, gotSeat, fullyRecorded: false })])).toEqual([]);
 	});
 
 	it("tallies reminders as sent or not sent", () => {
@@ -241,7 +243,7 @@ describe("seat facts", () => {
 			]),
 		);
 		expect(facts).toEqual({ group: 1, held: 3, kept: 2, attended: 1 });
-		const rows = reminderBars([
+		const rows = buildReminderBars([
 			buildEvent({ reminder: { group: 0, held: 10, kept: 8, attended: 6 } }),
 			buildEvent({ reminder: { group: 1, held: 4, kept: 4, attended: 4 } }),
 			buildEvent({ reminder: null }),
@@ -382,7 +384,7 @@ describe("fill time and offers", () => {
 			buildEvent({ opensAt: opened, filledAt: opened + 9 * HOUR_MS, product: "B" }),
 		];
 		expect(listOffers(events)).toEqual({ accepted: 3, expired: 1, declined: 3, events: 3 });
-		const products = productBuckets(events);
+		const products = buildProductBuckets(events);
 		expect(buildFillTimeBars(events, products.labels, products.bucketIndex)).toEqual([
 			{ label: "A", value: 4, seats: 20, events: 2 },
 			{ label: "B", value: 9, seats: 10, events: 1 },

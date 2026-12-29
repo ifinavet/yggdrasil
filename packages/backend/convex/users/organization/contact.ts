@@ -2,7 +2,7 @@ import { CONTACT_FIELDS, contactSchemas } from "@workspace/shared/organization/c
 import type { MemberField } from "@workspace/shared/organization/history";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { adminRoles, internalRoles, requireRole, userHasRole } from "../../auth/accessRights";
+import { adminRoles, hasUserRole, internalRoles, requireRole } from "../../auth/accessRights";
 import { mutation, type QueryCtx, query } from "../../functions";
 import { literalUnion, parseOrThrow } from "../../lib/validators";
 import { loadOnboardingContact } from "./former";
@@ -80,7 +80,7 @@ export const history = query({
 					{ field: "joined" as const, before: undefined, after: "true", ...joined },
 					...contactHistory,
 				];
-		const isAdmin = await userHasRole(ctx, caller._id, adminRoles);
+		const isAdmin = await hasUserRole(ctx, caller._id, adminRoles);
 		const editorIds = [
 			...new Set(recorded.flatMap(({ changedBy }) => (changedBy ? [changedBy] : []))),
 		];

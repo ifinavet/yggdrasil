@@ -6,7 +6,7 @@ import { adminRoles, requireRole } from "../auth/accessRights";
 import { getCurrentUserOrThrow } from "../auth/currentUser";
 import { type QueryCtx, query } from "../functions";
 import { EMAIL_DELIVERY_FAILURE_STATUSES } from "../lib/emailDelivery";
-import { fullName } from "../users/names";
+import { formatFullName } from "../users/names";
 import { MAX_INTERNAL_GROUPS } from "../users/organization/groups";
 import { findOfferedGroup } from "../users/organization/membership";
 import { listActiveOperations } from "./delivery/workflow";
@@ -265,7 +265,7 @@ export const adminOverview = query({
 					reviewedGroup: await findOfferedGroup(ctx, application),
 					groupId: application.group === "unsure" ? undefined : application.group,
 					group: groupName,
-					name: user ? fullName(user) : "",
+					name: user ? formatFullName(user) : "",
 					program: application.studentProfile?.studyProgram ?? "",
 					year: application.studentProfile?.year ?? 0,
 					image: user?.image ?? "",
@@ -281,7 +281,7 @@ export const adminOverview = query({
 				const user = await ctx.db.get(selection.userId);
 				return {
 					id: selection.userId,
-					name: user ? fullName(user) : "",
+					name: user ? formatFullName(user) : "",
 					email: user?.email ?? "",
 					image: user?.image ?? "",
 					calendars: selection.selectedCalendarIds,

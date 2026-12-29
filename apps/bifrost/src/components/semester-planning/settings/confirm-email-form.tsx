@@ -9,7 +9,7 @@ import {
 	CONFIRM_EMAIL_LIMITS,
 	createConfirmEmail,
 } from "@workspace/shared/semester/confirm-email";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Badge } from "@workspace/ui/components/badge";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
@@ -62,7 +62,7 @@ export function ConfirmEmailForm({ semester }: Readonly<{ semester: Doc<"semeste
 				formApi.reset(value);
 				toast.success("Bekreftelses-e-posten er lagret.");
 			} catch (error) {
-				setSaveError(convexErrorMessage(error, "Kunne ikke lagre e-posten. Prøv igjen."));
+				setSaveError(getConvexErrorMessage(error, "Kunne ikke lagre e-posten. Prøv igjen."));
 			}
 		},
 	});

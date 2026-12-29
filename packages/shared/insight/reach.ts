@@ -1,4 +1,4 @@
-import { ratio } from "./calculations";
+import { calculateRatio } from "./calculations";
 
 export type ReachGroup = {
 	cohort: string;
@@ -42,7 +42,7 @@ export const SMALL_PROGRAM = 20;
 const SINGLE_COURSES = "Enkeltemne(r)";
 const INFORMATICS_PREFIX = "Informatikk: ";
 
-export function shortProgramName(program: string) {
+export function formatShortProgramName(program: string) {
 	if (!program.startsWith(INFORMATICS_PREFIX)) return program;
 	const name = program.slice(INFORMATICS_PREFIX.length);
 	return name.charAt(0).toUpperCase() + name.slice(1);
@@ -62,7 +62,7 @@ export function programReach(groups: readonly ReachGroup[], cohort: string | nul
 	for (const group of groups) {
 		if (cohort !== null && group.cohort !== cohort) continue;
 		const row = rows.get(group.program) ?? {
-			label: shortProgramName(group.program),
+			label: formatShortProgramName(group.program),
 			attended: 0,
 			missed: 0,
 			undecided: 0,
@@ -78,7 +78,8 @@ export function programReach(groups: readonly ReachGroup[], cohort: string | nul
 	}
 	const sortedRows = [...rows].sort(
 		([, a], [, b]) =>
-			(ratio(a.attended, a.population) ?? 0) - (ratio(b.attended, b.population) ?? 0) ||
+			(calculateRatio(a.attended, a.population) ?? 0) -
+				(calculateRatio(b.attended, b.population) ?? 0) ||
 			b.population - a.population ||
 			a.label.localeCompare(b.label, "nb"),
 	);

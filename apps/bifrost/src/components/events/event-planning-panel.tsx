@@ -6,7 +6,7 @@ import { AGE_CHOICES, DELIVERY_LABELS } from "@workspace/shared/events/planning"
 import { splitPlanningEmail } from "@workspace/shared/events/planning-email";
 import { matchRowProduct } from "@workspace/shared/products";
 import { convertOsloDateTime, DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
@@ -254,7 +254,7 @@ function ActionButton({
 		try {
 			await action();
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Handlingen feilet. Prøv igjen."));
+			toast.error(getConvexErrorMessage(error, "Handlingen feilet. Prøv igjen."));
 		} finally {
 			setPending(false);
 		}

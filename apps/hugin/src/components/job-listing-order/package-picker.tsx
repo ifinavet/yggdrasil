@@ -17,7 +17,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { useRef } from "react";
 import { formatErrorText } from "@/components/input-cards/question-block";
 import { packageCopy } from "@/lib/job-listing-order/copy";
-import { emptyListing, type ListingValues } from "@/lib/job-listing-order/form-values";
+import { createEmptyListing, type ListingValues } from "@/lib/job-listing-order/form-values";
 import { ListingFieldset } from "./listing-fieldset";
 import { OrderSection } from "./order-section";
 import type { OrderFormApi } from "./use-order-form";
@@ -54,7 +54,7 @@ export function PackagePicker({
 		if (value === "yes") {
 			updateListings([
 				...listings.slice(0, 1),
-				...(savedExtras.current.length ? savedExtras.current : [emptyListing()]),
+				...(savedExtras.current.length ? savedExtras.current : [createEmptyListing()]),
 			]);
 			savedExtras.current = [];
 		} else {
@@ -132,7 +132,7 @@ export function PackagePicker({
 						disabled={listings.length >= MAX_LISTINGS_PER_ORDER}
 						onClick={() => {
 							const index = listings.length;
-							updateListings([...listings, emptyListing()]);
+							updateListings([...listings, createEmptyListing()]);
 							requestAnimationFrame(() =>
 								document.getElementById(`order-listing-${index}-title`)?.focus(),
 							);

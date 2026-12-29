@@ -1,4 +1,4 @@
-import { totalPoints } from "@workspace/shared/constants";
+import { sumPoints } from "@workspace/shared/constants";
 import { DAY_MS } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
@@ -180,7 +180,7 @@ export const updateAttendance = mutation({
 			if (legacyPoint) previousPoints.push(legacyPoint);
 		}
 		await reviseExpiredPoints(ctx, id, user._id);
-		if (totalPoints(previousPoints) === severity) return;
+		if (sumPoints(previousPoints) === severity) return;
 		await softDeletePoints(ctx, previousPoints, "attendance_corrected", user._id);
 
 		const pointEmailSent = previousPoints.some(

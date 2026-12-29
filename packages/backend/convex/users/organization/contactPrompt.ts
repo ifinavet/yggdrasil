@@ -1,6 +1,6 @@
 import { CONTACT_FIELDS } from "@workspace/shared/organization/contact";
 import { v } from "convex/values";
-import { internalRoles, requireRole, userHasRole } from "../../auth/accessRights";
+import { hasUserRole, internalRoles, requireRole } from "../../auth/accessRights";
 import { getCurrentUser } from "../../auth/currentUser";
 import { mutation, query } from "../../functions";
 import { findCallerInternal } from "./helper";
@@ -9,7 +9,7 @@ export const missing = query({
 	args: {},
 	handler: async (ctx) => {
 		const caller = await getCurrentUser(ctx);
-		if (!caller || !(await userHasRole(ctx, caller._id, internalRoles))) return null;
+		if (!caller || !(await hasUserRole(ctx, caller._id, internalRoles))) return null;
 		const member = await findCallerInternal(ctx, caller._id);
 		const fields = CONTACT_FIELDS.filter((field) => !member?.contact?.[field]);
 		if (!member || fields.length === 0) return null;

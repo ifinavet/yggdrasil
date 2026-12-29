@@ -5,23 +5,23 @@ import {
 	APPLICATION_STATE_LABELS,
 	averageRating,
 	type CompanyStats,
+	calculateLastYearValue,
+	calculateRatio,
+	calculateSemesterValues,
 	collectCompanyStats,
 	collectOutboundTargets,
-	companyKind,
-	eventsInScope,
+	filterScopeEvents,
 	formatRating,
+	formatSemesterCode,
 	formatShare,
 	getAttendance,
 	getComeback,
+	getCompanyKind,
 	getDemand,
+	getNextSemester,
+	getSemesterCodeByTime,
 	type InsightEvent,
-	lastYearValue,
-	nextSemester,
-	ratio,
-	semesterCode,
-	semesterCodeAt,
 	semesterName,
-	valuesPerSemester,
 } from "@workspace/shared/insight";
 import { formatCount, formatNokFromOre } from "@workspace/shared/products";
 import { Button } from "@workspace/ui/components/button";
@@ -38,8 +38,8 @@ import {
 import { CompanyMap, CompanyTenure, OutboundTargets, RevenueByCompany } from "./company-portfolio";
 import { CompanyOffers, FirstProductReturns, TopCompanies } from "./company-purchases";
 import { FilterSelect } from "./filter-select";
-import { niceCeiling, wholePercent } from "./format";
-import { scopeCode, trendColumns, useInsight } from "./insight-context";
+import { calculateCeiling, formatWholePercent } from "./format";
+import { buildTrendColumns, getScopeCode, useInsight } from "./insight-context";
 import { InsightPanel, type Legend } from "./insight-panel";
 import { useSeasonFilter } from "./season-filter";
 import { TipMuted, useTip } from "./tooltip";
@@ -60,8 +60,8 @@ type SortKey = (typeof SORT_KEYS)[number];
 const DEFAULT_SORT: SortKey = "revenue";
 
 function parseSort(value: string | null, hasProgram: boolean): SortKey {
-	const found = SORT_KEYS.find((key) => key === value) ?? DEFAULT_SORT;
-	return found === "reach" && !hasProgram ? DEFAULT_SORT : found;
+	const matchedKey = SORT_KEYS.find((key) => key === value) ?? DEFAULT_SORT;
+	return matchedKey === "reach" && !hasProgram ? DEFAULT_SORT : matchedKey;
 }
 
 const STATUS_FILTERS = ["uten", "bekreftet"] as const;
@@ -103,7 +103,7 @@ function SortHeader({
 type CompaniesData = FunctionReturnType<typeof api.engagement.insight.companies>;
 type CompanyRow = CompanyStats<CompaniesData["companies"][number]>;
 
-function statusLabel(company: CompanyRow["company"]) {
+function formatCompanyStatus(company: CompanyRow["company"]) {
 	return company.mainSponsor && company.status === "none"
 		? "Hovedsponsor"
 		: APPLICATION_STATE_LABELS[company.status];
@@ -115,7 +115,7 @@ const SPARK_PAD = 6;
 const SPARK_MIN_TOP = 150;
 const SPARK_TOP_STEP = 50;
 
-function sparklineCeiling(allValues: readonly (number | null)[]) {
+function calculateSparklineCeiling(allValues: readonly (number | null)[]) {
 	const highest = Math.max(0, ...allValues.filter((value): value is number => value !== null));
 	return Math.max(SPARK_MIN_TOP, Math.ceil(highest / SPARK_TOP_STEP) * SPARK_TOP_STEP);
 }
@@ -164,7 +164,7 @@ function Sparkline({
 								{code}:{" "}
 								{values[index] === null
 									? "ingen arrangement"
-									: wholePercent(values[index] as number)}
+									: formatWholePercent(values[index] as number)}
 							</div>
 						))}
 					</div>,
@@ -200,16 +200,16 @@ function Sparkline({
 					/>
 				))}
 			</svg>
-			{last !== undefined && <span className="w-10 text-right">{wholePercent(last)}</span>}
+			{last !== undefined && <span className="w-10 text-right">{formatWholePercent(last)}</span>}
 		</span>
 	);
 }
 
-function demandSeries(
+function buildDemandSeries(
 	events: readonly InsightEvent[],
 	semesters: ReturnType<typeof useInsight>["semesters"],
 ) {
-	return valuesPerSemester(events, semesters, (own) => getDemand(own).demand).map((point) =>
+	return calculateSemesterValues(events, semesters, (own) => getDemand(own).demand).map((point) =>
 		point.value === null ? null : point.value * 100,
 	);
 }
@@ -308,20 +308,20 @@ export function CompaniesTab({
 }: Readonly<{ events: readonly InsightEvent[]; data: CompaniesData }>) {
 	const { now, semesters, scope, season, running, open, params } = useInsight();
 	const seasonFilter = useSeasonFilter();
-	const columns = trendColumns(semesters, running);
+	const columns = buildTrendColumns(semesters, running);
 	const codes = columns.map((column) => column.code);
-	const selectedCode = scopeCode(scope);
+	const selectedCode = getScopeCode(scope);
 
-	const companyCounts = (own: InsightEvent[]) => {
+	const countCompanyKinds = (own: InsightEvent[]) => {
 		const kinds = new Map<string, number>();
 		for (const event of own) {
-			if (!kinds.has(event.companyId)) kinds.set(event.companyId, companyKind(event));
+			if (!kinds.has(event.companyId)) kinds.set(event.companyId, getCompanyKind(event));
 		}
 		const returning = [...kinds.values()].filter((kind) => kind === 0).length;
 		return { returning, fresh: kinds.size - returning, events: own.length };
 	};
-	const points = valuesPerSemester(events, semesters, companyCounts);
-	const lastYear = lastYearValue(events, now, companyCounts);
+	const points = calculateSemesterValues(events, semesters, countCompanyKinds);
+	const lastYear = calculateLastYearValue(events, now, countCompanyKinds);
 	const trend = {
 		columns,
 		series: [
@@ -351,7 +351,7 @@ export function CompaniesTab({
 			: null,
 	};
 
-	const unfinished = running ? open : nextSemester(open);
+	const unfinished = running ? open : getNextSemester(open);
 	const comebacks = semesters.map((semester) => getComeback(events, semester, unfinished));
 	const comebackTrend = {
 		columns,
@@ -361,7 +361,7 @@ export function CompaniesTab({
 				name: "Neste semester",
 				color: PRIMARY_SERIES_COLOR,
 				values: comebacks.map((entry) =>
-					entry === null ? null : (ratio(entry.returned, entry.companies) ?? 0) * 100,
+					entry === null ? null : (calculateRatio(entry.returned, entry.companies) ?? 0) * 100,
 				),
 			},
 			{
@@ -371,7 +371,7 @@ export function CompaniesTab({
 				values: comebacks.map((entry) =>
 					entry?.returnedWithinYear == null
 						? null
-						: (ratio(entry.returnedWithinYear, entry.companies) ?? 0) * 100,
+						: (calculateRatio(entry.returnedWithinYear, entry.companies) ?? 0) * 100,
 				),
 			},
 		],
@@ -387,10 +387,10 @@ export function CompaniesTab({
 	const planByCode = new Map(data.plan.map((entry) => [entry.code, entry]));
 	const planColumns = [
 		...columns,
-		...(planByCode.has(semesterCode(data.target))
+		...(planByCode.has(formatSemesterCode(data.target))
 			? [
 					{
-						code: semesterCode(data.target),
+						code: formatSemesterCode(data.target),
 						name: semesterName(data.target),
 						season: data.target.semester,
 						open: false,
@@ -419,7 +419,7 @@ export function CompaniesTab({
 			return entry ? `${entry.applications} søknader, ${entry.dates} ledige datoer` : null;
 		}),
 	};
-	const planMax = niceCeiling(
+	const planMax = calculateCeiling(
 		Math.max(1, ...data.plan.flatMap((entry) => [entry.applications, entry.dates])) * 1.15,
 		10,
 	);
@@ -427,9 +427,9 @@ export function CompaniesTab({
 	const stats = collectCompanyStats(data.companies, events, selectedCode);
 	const targets = collectOutboundTargets(
 		collectCompanyStats(data.companies, events, null),
-		new Set(semesters.slice(-2).map(semesterCode)),
+		new Set(semesters.slice(-2).map(formatSemesterCode)),
 	);
-	const averageDemand = getDemand(eventsInScope(events, scope)).demand;
+	const averageDemand = getDemand(filterScopeEvents(events, scope)).demand;
 	const program = params.get("program");
 	const population = data.programs.find((entry) => entry.program === program)?.population ?? 0;
 	const statusFilter = STATUS_FILTERS.find((value) => value === params.get("status")) ?? null;
@@ -453,7 +453,7 @@ export function CompaniesTab({
 		)
 		.map((entry) => ({
 			stats: entry,
-			series: demandSeries(
+			series: buildDemandSeries(
 				events.filter((event) => event.companyId === entry.company.companyId),
 				semesters,
 			),
@@ -469,13 +469,13 @@ export function CompaniesTab({
 		if (sort === "attendance") return entry.attendance ?? -1;
 		if (sort === "listings") return entry.listings;
 		if (sort === "satisfaction") return averageRating(entry.ratings) ?? -1;
-		if (sort === "work") return ratio(entry.yes, entry.answers) ?? -1;
+		if (sort === "work") return calculateRatio(entry.yes, entry.answers) ?? -1;
 		if (sort === "last") return entry.lastEvent ?? 0;
-		if (sort === "reach") return ratio(row.reach ?? -1, population) ?? -1;
+		if (sort === "reach") return calculateRatio(row.reach ?? -1, population) ?? -1;
 		return entry.revenueOre;
 	};
 	rows.sort((a, b) => (sortKey(b) - sortKey(a)) * (ascending ? -1 : 1));
-	const sparkMax = sparklineCeiling(rows.flatMap((row) => row.series));
+	const sparkMax = calculateSparklineCeiling(rows.flatMap((row) => row.series));
 	const tableLegend: Legend[] = [
 		{ name: "Etterspørsel per semester", color: PRIMARY_SERIES_COLOR, mark: "line" },
 		{ name: "100 %", color: MUTED_SERIES_COLOR, mark: "dashed" },
@@ -487,13 +487,13 @@ export function CompaniesTab({
 			...(rows.some((row) => row.stats.company.companyId === companyId) ? {} : { status: null }),
 		});
 
-	const detail = (entry: CompanyRow, series: readonly (number | null)[]) => {
-		const own = events.filter((event) => event.companyId === entry.company.companyId);
-		const productName = own.at(-1)?.product ?? null;
+	const renderCompanyDetail = (entry: CompanyRow, series: readonly (number | null)[]) => {
+		const companyEvents = events.filter((event) => event.companyId === entry.company.companyId);
+		const productName = companyEvents.at(-1)?.product ?? null;
 		const peers = events.filter(
 			(event) => event.companyId !== entry.company.companyId && event.product === productName,
 		);
-		const peerSeries = demandSeries(peers, semesters);
+		const peerSeries = buildDemandSeries(peers, semesters);
 		const shown = [...series, ...peerSeries].filter((value): value is number => value !== null);
 		const salesByCode = new Map(entry.company.sales.map((sale) => [sale.code, sale]));
 		return (
@@ -543,8 +543,8 @@ export function CompaniesTab({
 							}),
 						}}
 						min={Math.min(60, Math.floor(Math.min(...shown) / 10) * 10)}
-						max={niceCeiling(Math.max(140, ...shown), 10)}
-						format={wholePercent}
+						max={calculateCeiling(Math.max(140, ...shown), 10)}
+						format={formatWholePercent}
 						season="all"
 						height={180}
 					/>
@@ -553,7 +553,7 @@ export function CompaniesTab({
 		);
 	};
 
-	const row = ({ stats: entry, series, reach }: (typeof rows)[number]) => (
+	const renderCompanyRow = ({ stats: entry, series, reach }: (typeof rows)[number]) => (
 		<Fragment key={entry.company.companyId}>
 			<tr
 				className="border-b hover:bg-muted/60 data-[open=true]:bg-muted/60"
@@ -571,10 +571,10 @@ export function CompaniesTab({
 						{entry.company.name}
 					</Button>
 					<div className="text-caption text-muted-foreground md:hidden">
-						{statusLabel(entry.company)}
+						{formatCompanyStatus(entry.company)}
 					</div>
 				</td>
-				<td className="px-3 py-2 max-md:hidden">{statusLabel(entry.company)}</td>
+				<td className="px-3 py-2 max-md:hidden">{formatCompanyStatus(entry.company)}</td>
 				<td className="px-3 py-2 whitespace-nowrap">
 					<Sparkline name={entry.company.name} codes={codes} values={series} top={sparkMax} />
 				</td>
@@ -606,14 +606,14 @@ export function CompaniesTab({
 					<WantToWork yes={entry.yes} answers={entry.answers} />
 				</td>
 				<td className="px-4 py-2 whitespace-nowrap text-muted-foreground max-md:hidden">
-					{(entry.lastEvent === null ? null : semesterCodeAt(entry.lastEvent)) ?? "Ingen"}
+					{(entry.lastEvent === null ? null : getSemesterCodeByTime(entry.lastEvent)) ?? "Ingen"}
 				</td>
 			</tr>
-			{expanded === entry.company.companyId && detail(entry, series)}
+			{expanded === entry.company.companyId && renderCompanyDetail(entry, series)}
 		</Fragment>
 	);
 
-	const header = (key: SortKey, label: string, right = true) => (
+	const renderSortHeader = (key: SortKey, label: string, right = true) => (
 		<SortHeader
 			label={label}
 			right={right}
@@ -631,7 +631,7 @@ export function CompaniesTab({
 				kind="bar"
 				stacked
 				data={trend}
-				max={niceCeiling(
+				max={calculateCeiling(
 					Math.max(
 						1,
 						...points.map(({ value }) => value.returning + value.fresh),
@@ -656,7 +656,7 @@ export function CompaniesTab({
 					data={comebackTrend}
 					min={0}
 					max={100}
-					format={wholePercent}
+					format={formatWholePercent}
 					selectedCode={selectedCode}
 					season={season}
 					half
@@ -680,7 +680,7 @@ export function CompaniesTab({
 			<CompanyMap
 				stats={stats}
 				averageDemand={averageDemand}
-				toHref={(companyId) => params.hrefWith({ company: companyId })}
+				toHref={(companyId) => params.buildHref({ company: companyId })}
 				onPick={pick}
 			/>
 			<div className="grid gap-4 max-md:gap-3 md:grid-cols-2">
@@ -726,21 +726,21 @@ export function CompaniesTab({
 							<tr>
 								<th className="border-b px-4 py-2 font-normal">Bedrift</th>
 								<th className="border-b px-3 py-2 font-normal">
-									Status {semesterCode(data.target)}
+									Status {formatSemesterCode(data.target)}
 								</th>
-								{header("demand", "Etterspørsel", false)}
-								{program && header("reach", `Nådd på ${program}`)}
-								{header("events", "Arrangementer")}
-								{header("attendance", "Oppmøte")}
-								{header("revenue", "Inntekt")}
-								{header("listings", "Annonser")}
-								{header("satisfaction", "Fornøydhet")}
-								{header("work", "Vil jobbe der")}
-								{header("last", "Sist", false)}
+								{renderSortHeader("demand", "Etterspørsel", false)}
+								{program && renderSortHeader("reach", `Nådd på ${program}`)}
+								{renderSortHeader("events", "Arrangementer")}
+								{renderSortHeader("attendance", "Oppmøte")}
+								{renderSortHeader("revenue", "Inntekt")}
+								{renderSortHeader("listings", "Annonser")}
+								{renderSortHeader("satisfaction", "Fornøydhet")}
+								{renderSortHeader("work", "Vil jobbe der")}
+								{renderSortHeader("last", "Sist", false)}
 							</tr>
 						</thead>
 						<tbody>
-							{rows.map(row)}
+							{rows.map(renderCompanyRow)}
 							{rows.length === 0 && (
 								<tr>
 									<td colSpan={columnCount} className="px-4 py-3 text-muted-foreground">

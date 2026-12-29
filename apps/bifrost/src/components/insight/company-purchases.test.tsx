@@ -2,7 +2,7 @@ import type { ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { CompanyOffers, FirstProductReturns, TopCompanies } from "./company-purchases";
-import { InsightContext, type InsightContextValue, trendColumns } from "./insight-context";
+import { buildTrendColumns, InsightContext, type InsightContextValue } from "./insight-context";
 
 vi.mock("next/navigation", () => ({}));
 
@@ -10,11 +10,11 @@ const semesters = [
 	{ semester: "høst", year: 2025 },
 	{ semester: "vår", year: 2026 },
 ] as const;
-const columns = trendColumns(semesters, false);
+const columns = buildTrendColumns(semesters, false);
 
 function render(children: React.ReactNode, scope: InsightContextValue["scope"] = "all") {
 	const now = Date.UTC(2026, 6, 10);
-	const params = { get: () => null, update: vi.fn(), hrefWith: () => "/insight" };
+	const params = { get: () => null, update: vi.fn(), buildHref: () => "/insight" };
 	return renderToStaticMarkup(
 		<InsightContext.Provider
 			value={{

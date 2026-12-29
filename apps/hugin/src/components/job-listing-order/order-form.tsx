@@ -10,7 +10,7 @@ import {
 } from "@workspace/shared/job-listing-orders";
 import { formatNokFromOre } from "@workspace/shared/products";
 import { osloToday } from "@workspace/shared/time";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { FieldError, FieldLabel } from "@workspace/ui/components/field";
@@ -71,7 +71,7 @@ export function OrderForm({
 				clearDraft();
 				onSubmitted({ email: values.contact.email, submissionId });
 			} catch (error) {
-				setSubmitError(convexErrorMessage(error, submitCopy.failed));
+				setSubmitError(getConvexErrorMessage(error, submitCopy.failed));
 			}
 		},
 	});

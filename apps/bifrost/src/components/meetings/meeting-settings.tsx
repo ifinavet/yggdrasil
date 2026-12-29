@@ -12,7 +12,7 @@ import {
 	type MeetingSettings as Values,
 } from "@workspace/shared/board-meetings";
 import { formatDay, isIsoDate } from "@workspace/shared/time";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
@@ -164,7 +164,7 @@ function SettingsForm({
 				toast.success("Innstillingene er lagret.");
 				router.push("/meetings");
 			} catch (error) {
-				setSaveError(convexErrorMessage(error, "Kunne ikke lagre innstillingene. Prøv igjen."));
+				setSaveError(getConvexErrorMessage(error, "Kunne ikke lagre innstillingene. Prøv igjen."));
 			}
 		},
 	});

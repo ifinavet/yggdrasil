@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import {
 	adminRoles,
-	currentUserHasRole,
+	hasCurrentUserRole,
 	internalRoles,
 	requireRole,
 } from "../../auth/accessRights";
@@ -35,7 +35,7 @@ export const getByEventId = query({
 			.withIndex("by_eventIdAndRegistrationTime", (q) => q.eq("eventId", event._id))
 			.collect();
 
-		const canViewStudentProfiles = await currentUserHasRole(ctx, adminRoles);
+		const canViewStudentProfiles = await hasCurrentUserRole(ctx, adminRoles);
 		const registrationsWithUsers = await Promise.all(
 			registrations.map(async (registration) => {
 				const user = await ctx.db.get(registration.userId);
@@ -108,7 +108,7 @@ export const getEventRegistrationSummary = query({
 	handler: async (ctx, { eventIdentifier }) => {
 		const event = await getEventByIdentifier(ctx, eventIdentifier);
 
-		if (!event.published && !(await currentUserHasRole(ctx, internalRoles))) {
+		if (!event.published && !(await hasCurrentUserRole(ctx, internalRoles))) {
 			throw new ConvexError("Arrangementet ble ikke funnet.");
 		}
 

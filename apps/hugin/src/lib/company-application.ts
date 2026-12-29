@@ -9,7 +9,7 @@ import {
 import { ESCAPE_ANSWERS, FOOD_PURCHASERS, VENUES } from "@workspace/shared/semester/labels";
 import { ORG_NUMBER_PATTERN } from "@workspace/shared/semester/org-number";
 import { hasDeadlinePassed } from "@workspace/shared/time";
-import { emptyToUndefined } from "@workspace/shared/utils";
+import { convertEmptyToUndefined } from "@workspace/shared/utils";
 import { z } from "zod";
 import { COMPANY_APPLICATION_COPY } from "./company-application-questions";
 import { buildChangePayload, type CompanyOnFile } from "./company-changes";
@@ -150,25 +150,25 @@ export function toSubmission(
 		maxStudents: students?.max,
 		description: draft.description,
 		availableDates: draft.availableDates,
-		datePreferences: emptyToUndefined(draft.datePreferences.trim()),
-		venue: emptyToUndefined(draft.venue),
-		wantsToUseEscape: emptyToUndefined(draft.wantsToUseEscape),
+		datePreferences: convertEmptyToUndefined(draft.datePreferences.trim()),
+		venue: convertEmptyToUndefined(draft.venue),
+		wantsToUseEscape: convertEmptyToUndefined(draft.wantsToUseEscape),
 		foodAndDrinks: draft.foodAndDrinks ?? undefined,
 		foodPurchasedBy:
-			draft.foodAndDrinks === false ? "undecided" : emptyToUndefined(draft.foodPurchasedBy),
+			draft.foodAndDrinks === false ? "undecided" : convertEmptyToUndefined(draft.foodPurchasedBy),
 		billing: {
 			...(draft.billing.addressId
 				? { addressId: draft.billing.addressId }
 				: {
-						address: emptyToUndefined(draft.billing.address.trim()),
-						email: emptyToUndefined(draft.billing.email.trim()),
+						address: convertEmptyToUndefined(draft.billing.address.trim()),
+						email: convertEmptyToUndefined(draft.billing.email.trim()),
 					}),
-			reference: emptyToUndefined(draft.billing.reference.trim()),
+			reference: convertEmptyToUndefined(draft.billing.reference.trim()),
 			ehfInvoice: draft.billing.ehfInvoice,
 		},
 		targetDegrees: [],
 		targetStudyPrograms: [],
-		additionalInfo: emptyToUndefined(draft.additionalInfo.trim()),
+		additionalInfo: convertEmptyToUndefined(draft.additionalInfo.trim()),
 		consent: draft.consent,
 	};
 }

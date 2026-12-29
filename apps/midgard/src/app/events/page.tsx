@@ -1,11 +1,11 @@
 import { api } from "@workspace/backend/convex/api";
 import {
 	EVENT_SEMESTER_LABELS,
+	formatOsloMonthName,
 	getEventSemester,
 	MONTH_NAMES,
-	osloMonthName,
 } from "@workspace/shared/time";
-import { placeholderKeys } from "@workspace/shared/utils";
+import { buildPlaceholderKeys } from "@workspace/shared/utils";
 import { Heading, Title } from "@workspace/ui/components/title";
 import { fetchQuery } from "convex/nextjs";
 import type { Metadata } from "next";
@@ -37,7 +37,7 @@ function EventsFallback() {
 		<div className="grid gap-4">
 			<TitleSkeleton />
 			<div className="mx-6 flex max-w-7xl flex-col gap-6 md:mx-auto md:w-3/5">
-				{placeholderKeys("event-card", 3).map((key) => (
+				{buildPlaceholderKeys("event-card", 3).map((key) => (
 					<EventCardSkeleton key={key} />
 				))}
 			</div>
@@ -61,7 +61,7 @@ async function Events() {
 		(a, b) => MONTH_NAMES.indexOf(a.toLowerCase()) - MONTH_NAMES.indexOf(b.toLowerCase()),
 	);
 
-	const currentMonth = findNextEventMonth(events, now) ?? osloMonthName(now);
+	const currentMonth = findNextEventMonth(events, now) ?? formatOsloMonthName(now);
 	const selectedMonth = searchParams?.get("month")?.toLowerCase();
 
 	const activeMonth =

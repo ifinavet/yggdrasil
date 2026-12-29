@@ -3,7 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
 import { formatSemesterName } from "@workspace/shared/semester/labels";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import {
 	AlertDialog,
 	AlertDialogCancel,
@@ -119,7 +119,7 @@ export function FinalizePlanButton({
 			setResult(await finalizePlan({ semesterId: semester._id }));
 			setOpen(false);
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke ferdigstille planen. Prøv igjen."));
+			toast.error(getConvexErrorMessage(error, "Kunne ikke ferdigstille planen. Prøv igjen."));
 		} finally {
 			setSaving(false);
 		}
@@ -240,7 +240,7 @@ export function UnfinalizePlanButton({ semester }: Readonly<{ semester: Doc<"sem
 			await unfinalizePlan({ semesterId: semester._id });
 			toast.success("Planen er gjenåpnet.");
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke gjenåpne planen. Prøv igjen."));
+			toast.error(getConvexErrorMessage(error, "Kunne ikke gjenåpne planen. Prøv igjen."));
 		} finally {
 			setSaving(false);
 		}

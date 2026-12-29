@@ -1,5 +1,5 @@
 import { formatDay, formatOsloDate } from "@workspace/shared/time";
-import { capitalize, orList } from "@workspace/shared/utils";
+import { capitalize, formatOrList } from "@workspace/shared/utils";
 
 const MOMENT_STYLES = {
 	day: "d. MMM",
@@ -21,7 +21,7 @@ export function formatShortDayTitle(date: string): string {
 }
 
 export function formatDayList(dates: readonly string[]): string {
-	return orList(dates.map(formatShortDay));
+	return formatOrList(dates.map(formatShortDay));
 }
 
 export function getDayOfMonth(date: string): number {

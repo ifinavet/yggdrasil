@@ -4,7 +4,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { REGISTRATION_STATUS_LABELS } from "@workspace/shared/constants";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
-import { placeholderKeys } from "@workspace/shared/utils";
+import { buildPlaceholderKeys } from "@workspace/shared/utils";
 import { Badge } from "@workspace/ui/components/badge";
 import {
 	Dialog,
@@ -35,7 +35,7 @@ function formatStudentLabel({ studyProgram, year }: LogEntry) {
 
 function LogRows({ log }: Readonly<{ log: UnregisterLog | undefined }>) {
 	if (!log) {
-		return placeholderKeys("unregister-log-row", 4).map((key) => (
+		return buildPlaceholderKeys("unregister-log-row", 4).map((key) => (
 			<TableRow key={key}>
 				<TableCell className={STATS_CELL} colSpan={4}>
 					<Skeleton className="h-4 w-full" />

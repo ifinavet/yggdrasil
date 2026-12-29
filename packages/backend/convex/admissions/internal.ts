@@ -6,7 +6,7 @@ import {
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import { adminRoles, internalRoles, requireRole, userHasRole } from "../auth/accessRights";
+import { adminRoles, hasUserRole, internalRoles, requireRole } from "../auth/accessRights";
 import { internalMutation, internalQuery, type MutationCtx } from "../functions";
 import { findWorkspaceEmail } from "../iam/accounts";
 import { enqueueSystemMessage } from "../iam/notifications";
@@ -241,7 +241,7 @@ export const calendarAccess = internalQuery({
 		const period = await ctx.db.get(periodId);
 		if (!period || period.status === "closing") throw new ConvexError("Fant ikke opptaksperioden.");
 		const interviewer = period.interviewers.find((item) => item.userId === interviewerId);
-		if (!interviewer || !(await userHasRole(ctx, interviewerId, internalRoles)))
+		if (!interviewer || !(await hasUserRole(ctx, interviewerId, internalRoles)))
 			throw new ConvexError("Intervjueren er ikke valgt i denne perioden.");
 		const user = await ctx.db.get(interviewerId);
 		return { period, interviewer, email: user ? await findWorkspaceEmail(ctx, user) : "" };

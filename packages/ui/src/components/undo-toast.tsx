@@ -1,7 +1,7 @@
 "use client";
 
 import { UNDO_WINDOW_MS } from "@workspace/shared/constants";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -115,7 +115,7 @@ export function showUndoToast({
 						await undo();
 						toast.success("Gjenopprettet", { position: POSITION });
 					} catch (error) {
-						toast.error(convexErrorMessage(error, "Kunne ikke angre. Prøv igjen."), {
+						toast.error(getConvexErrorMessage(error, "Kunne ikke angre. Prøv igjen."), {
 							position: POSITION,
 						});
 					}

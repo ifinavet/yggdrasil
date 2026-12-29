@@ -1,4 +1,4 @@
-import { placeholderKeys } from "@workspace/shared/utils";
+import { buildPlaceholderKeys } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardHeader } from "@workspace/ui/components/card";
 import { Skeleton } from "@workspace/ui/components/skeleton";
@@ -58,7 +58,7 @@ export default function JobListingFormSkeleton({
 				<div className="space-y-4">
 					<Skeleton className="h-6 w-32" />
 					<div className="space-y-4">
-						{placeholderKeys("job-listing-contact", 2).map((key) => (
+						{buildPlaceholderKeys("job-listing-contact", 2).map((key) => (
 							<Card key={key} className="p-4">
 								<div className="grid grid-cols-1 gap-4 md:grid-cols-3">
 									<div className="space-y-2">

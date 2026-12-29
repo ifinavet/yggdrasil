@@ -26,7 +26,7 @@ export const DECLINE_REASON_START = convertOsloDateTime("2026-12-19", "00:00");
 
 const SEASON_LETTERS: Record<EventSemester, string> = { vår: "V", høst: "H" };
 
-export function semesterCode({ semester, year }: InsightSemester) {
+export function formatSemesterCode({ semester, year }: InsightSemester) {
 	return `${SEASON_LETTERS[semester]}${String(year).slice(-2)}`;
 }
 
@@ -44,15 +44,15 @@ export function parseSemesterCode(code: string | null | undefined): InsightSemes
 	return parsedSemester.year >= FIRST_INSIGHT_SEMESTER.year ? parsedSemester : null;
 }
 
-export function sameSemester(a: InsightSemester, b: InsightSemester) {
+export function isSameSemester(a: InsightSemester, b: InsightSemester) {
 	return a.semester === b.semester && a.year === b.year;
 }
 
-export function semesterOrder({ semester, year }: InsightSemester) {
+export function getSemesterOrder({ semester, year }: InsightSemester) {
 	return year * 2 + (semester === "høst" ? 1 : 0);
 }
 
-export function nextSemester({ semester, year }: InsightSemester): InsightSemester {
+export function getNextSemester({ semester, year }: InsightSemester): InsightSemester {
 	return semester === "vår" ? { semester: "høst", year } : { semester: "vår", year: year + 1 };
 }
 
@@ -60,19 +60,19 @@ export function listInsightSemesters(now: number): InsightSemester[] {
 	const open = getLatestSemester(now);
 	const semesters: InsightSemester[] = [];
 	let current = FIRST_INSIGHT_SEMESTER;
-	while (semesterOrder(current) <= semesterOrder(open)) {
+	while (getSemesterOrder(current) <= getSemesterOrder(open)) {
 		semesters.push(current);
-		current = nextSemester(current);
+		current = getNextSemester(current);
 	}
 	return semesters;
 }
 
-export function insightSemester(timestamp: number): InsightSemester | null {
+export function getInsightSemester(timestamp: number): InsightSemester | null {
 	const timestampSemester = getEventSemester(timestamp);
 	return timestampSemester.year < FIRST_INSIGHT_SEMESTER.year ? null : timestampSemester;
 }
 
-export function sameDateLastYear(now: number) {
+export function getSameDateLastYear(now: number) {
 	const date = new TZDate(now, OSLO_TIME_ZONE);
 	date.setFullYear(date.getFullYear() - 1);
 	return date.getTime();

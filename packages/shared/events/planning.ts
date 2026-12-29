@@ -124,6 +124,6 @@ export const DELIVERY_LABELS = {
 	cancelled: "Avbrutt",
 } as const;
 
-export function validContactEmail(value: string) {
+export function isValidContactEmail(value: string) {
 	return z.email().safeParse(value).success;
 }

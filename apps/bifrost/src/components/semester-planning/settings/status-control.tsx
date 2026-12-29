@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { Switch } from "@workspace/ui/components/switch";
@@ -40,7 +40,7 @@ export function StatusControl({ semester }: Readonly<{ semester: Doc<"semesters"
 			toast.success(formatStatusMessage(semester.status, status));
 		} catch (error) {
 			toast.error("Kunne ikke endre status", {
-				description: convexErrorMessage(error, "Prøv igjen."),
+				description: getConvexErrorMessage(error, "Prøv igjen."),
 			});
 		} finally {
 			setPending(false);

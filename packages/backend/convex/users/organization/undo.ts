@@ -57,7 +57,7 @@ async function offboard(ctx: MutationCtx, internal: Doc<"internals"> | undefined
 	await startOffboarding(ctx, internal, await ctx.db.get(internal.userId));
 }
 
-export async function offboardIfJustRemoved(ctx: MutationCtx, userId: Id<"users">) {
+export async function offboardRemovedMember(ctx: MutationCtx, userId: Id<"users">) {
 	const positions = await withDeleted(ctx)
 		.query("internals")
 		.withIndex("by_userId", (q) => q.eq("userId", userId))

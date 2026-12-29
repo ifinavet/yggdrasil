@@ -3,6 +3,7 @@ import {
 	EVENT_SEMESTER_LABELS,
 	formatDay,
 	formatOsloDate,
+	formatOsloMonthName,
 	formatOsloToday,
 	getDayTerm,
 	getEventSemester,
@@ -12,7 +13,6 @@ import {
 	isEventSemester,
 	isSemesterRunning,
 	MONTH_NAMES,
-	osloMonthName,
 	osloToday,
 	toIsoDay,
 } from "@workspace/shared/time";
@@ -119,7 +119,7 @@ describe("month names", () => {
 	});
 
 	it("names the Oslo month of a moment", () => {
-		expect(osloMonthName(Date.parse("2026-08-31T22:30:00Z"))).toBe("september");
+		expect(formatOsloMonthName(Date.parse("2026-08-31T22:30:00Z"))).toBe("september");
 	});
 });
 

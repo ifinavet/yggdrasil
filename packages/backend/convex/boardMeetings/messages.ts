@@ -1,5 +1,5 @@
 import { formatMeetingLines } from "@workspace/shared/board-meetings";
-import { docUrl } from "@workspace/shared/constants";
+import { buildDocUrl } from "@workspace/shared/constants";
 import { escapeSlack } from "@workspace/shared/slack/alerts";
 import { formatDay } from "@workspace/shared/time";
 import type { NoticeKind, Plan } from "./rules";
@@ -30,6 +30,6 @@ export function formatNoticeText(
 			room: escapeSlack(plan.room),
 			secretary: secretary && escapeSlack(secretary),
 		}),
-		`<${docUrl(docId)}|Åpne saksliste>`,
+		`<${buildDocUrl(docId)}|Åpne saksliste>`,
 	].join("\n");
 }

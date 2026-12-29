@@ -6,7 +6,7 @@ import {
 	type JobListingOrderSettings,
 	jobListingOrderSettingsSchema,
 } from "@workspace/shared/job-listing-orders";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Field, FieldGroup, FieldLabel } from "@workspace/ui/components/field";
 import {
@@ -41,7 +41,7 @@ function JobListingOrderSettingsForm({
 				await save({ settings: jobListingOrderSettingsSchema.parse(value) });
 				toast.success("Innstillinger lagret");
 			} catch (error) {
-				toast.error(convexErrorMessage(error, "Kunne ikke lagre innstillingene. Prøv igjen."));
+				toast.error(getConvexErrorMessage(error, "Kunne ikke lagre innstillingene. Prøv igjen."));
 			}
 		},
 	});

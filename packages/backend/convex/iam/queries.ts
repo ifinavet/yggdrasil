@@ -5,7 +5,7 @@ import { asyncMap } from "convex-helpers";
 import type { Doc } from "../_generated/dataModel";
 import { adminRoles, requireRole } from "../auth/accessRights";
 import { query } from "../functions";
-import { fullName } from "../users/names";
+import { formatFullName } from "../users/names";
 import {
 	getWorkspaceDomain,
 	readGoogleConfig,
@@ -50,7 +50,7 @@ export const overview = query({
 		];
 		const accounts = await asyncMap(shown, async (account) => ({
 			_id: account._id,
-			name: fullName(await findAccountName(ctx, account)) || account.workspaceEmail,
+			name: formatFullName(await findAccountName(ctx, account)) || account.workspaceEmail,
 			workspaceEmail: account.workspaceEmail,
 			uioEmail: account.uioEmail,
 			stage: account.stage,

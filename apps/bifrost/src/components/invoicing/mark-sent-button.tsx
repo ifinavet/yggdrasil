@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { useMutation } from "convex/react";
 import { Check } from "lucide-react";
@@ -26,7 +26,7 @@ export function MarkSentButton({ invoiceId }: Readonly<{ invoiceId: Id<"invoices
 				},
 			});
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke merke fakturaen som sendt."));
+			toast.error(getConvexErrorMessage(error, "Kunne ikke merke fakturaen som sendt."));
 		} finally {
 			setSaving(false);
 		}
@@ -50,7 +50,7 @@ export function MarkUnsentButton({ invoiceId }: Readonly<{ invoiceId: Id<"invoic
 			await markUnsent({ invoiceId });
 			toast.success("Merkingen er angret");
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke åpne fakturaen igjen."));
+			toast.error(getConvexErrorMessage(error, "Kunne ikke åpne fakturaen igjen."));
 		} finally {
 			setSaving(false);
 		}

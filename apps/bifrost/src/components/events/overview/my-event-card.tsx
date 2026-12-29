@@ -5,7 +5,7 @@ import { CompanyLogo } from "@workspace/ui/components/company-logo";
 import { cn } from "@workspace/ui/lib/utils";
 import Link from "next/link";
 import { ORGANIZER_ROLE_CLASSES } from "@/components/common/organizer-role";
-import { eventHref, type OverviewEvent } from "./sections";
+import { buildEventHref, type OverviewEvent } from "./sections";
 
 export function OrganizedEventCard({ event }: Readonly<{ event: OverviewEvent }>) {
 	const isLead = event.myRole === "hovedansvarlig";
@@ -23,7 +23,7 @@ export function OrganizedEventCard({ event }: Readonly<{ event: OverviewEvent }>
 				<CompanyLogo name={event.companyName} url={event.companyLogoUrl} size="lg" />
 				<div className="min-w-0">
 					<h3 className="text-base font-semibold">
-						<Link href={eventHref(event)} className="after:absolute after:inset-0">
+						<Link href={buildEventHref(event)} className="after:absolute after:inset-0">
 							{event.title}
 						</Link>
 					</h3>
@@ -35,7 +35,7 @@ export function OrganizedEventCard({ event }: Readonly<{ event: OverviewEvent }>
 			{event.feedbackStatus === "draft" ? (
 				<div className="mt-auto flex items-center justify-end px-4 pb-4">
 					<Button asChild size="sm" className="relative z-10 text-caption">
-						<Link href={`${eventHref(event)}/report`}>Se over rapport</Link>
+						<Link href={`${buildEventHref(event)}/report`}>Se over rapport</Link>
 					</Button>
 				</div>
 			) : null}

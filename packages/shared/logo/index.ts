@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { orList } from "../utils/list";
+import { formatOrList } from "../utils/list";
 
 export const LOGO_FORMAT_LABELS = {
 	"image/png": "PNG",
@@ -20,7 +20,7 @@ export const LOGO_SOURCE_MAX_BYTES = 20_000_000;
 export const LOGO_MAX_EDGE_PX = 1024;
 
 const BYTES_PER_MB = 1_000_000;
-const formatNames = orList(Object.values(LOGO_FORMAT_LABELS));
+const formatNames = formatOrList(Object.values(LOGO_FORMAT_LABELS));
 
 export const LOGO_MESSAGES = {
 	wrongType: `Logoen må være ${formatNames}.`,

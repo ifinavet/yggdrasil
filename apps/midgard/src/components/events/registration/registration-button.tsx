@@ -2,7 +2,7 @@
 
 import { useConvexAuth } from "@workspace/auth/convex";
 import { api } from "@workspace/backend/convex/api";
-import { POINT_LIMIT, totalPoints } from "@workspace/shared/constants";
+import { POINT_LIMIT, sumPoints } from "@workspace/shared/constants";
 import { Button } from "@workspace/ui/components/button";
 import { useQuery } from "convex/react";
 import Link from "next/link";
@@ -36,7 +36,7 @@ export default function RegistrationButton({
 		api.points.queries.getCurrentStudentsPoints,
 		isAuthenticated ? undefined : "skip",
 	);
-	const numberOfPoints = totalPoints(currentUsersPoints ?? []);
+	const numberOfPoints = sumPoints(currentUsersPoints ?? []);
 
 	const { ownRegistration } = registrationSummary;
 

@@ -1,7 +1,7 @@
 import { isAwaitingInterview } from "@workspace/shared/admissions";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { adminRoles, internalRoles, requireRole, userHasRole } from "../../auth/accessRights";
+import { adminRoles, hasUserRole, internalRoles, requireRole } from "../../auth/accessRights";
 import { internalMutation, internalQuery, type MutationCtx } from "../../functions";
 import { findWorkspaceEmail } from "../../iam/accounts";
 import { startDelivery } from "../delivery/workflow";
@@ -118,7 +118,7 @@ export async function commitSchedule(
 	const eligibility = await Promise.all(
 		period.interviewers.map(async ({ userId }) => ({
 			userId,
-			active: await userHasRole(ctx, userId, internalRoles),
+			active: await hasUserRole(ctx, userId, internalRoles),
 		})),
 	);
 	const active = new Set(eligibility.filter((item) => item.active).map((item) => item.userId));

@@ -6,7 +6,7 @@ import type { MutationCtx } from "../functions";
 import { claimContact } from "../users/organization/former";
 import { findInternalByUser } from "../users/organization/helper";
 import { appendContactChanges } from "../users/organization/history";
-import { accountForUser, findAccountByEmail } from "./accounts";
+import { findAccountByEmail, findUserAccount } from "./accounts";
 import { runJob } from "./jobs";
 import { createUserLink, fillUserName } from "./names";
 
@@ -64,7 +64,7 @@ export async function startOffboarding(
 	user: Doc<"users"> | null,
 ) {
 	const email = normalizeEmail(user?.email ?? "");
-	const existing = await accountForUser(ctx, internalMember.userId, email);
+	const existing = await findUserAccount(ctx, internalMember.userId, email);
 	const now = Date.now();
 
 	if (existing) {

@@ -1,4 +1,4 @@
-import { POINT_LIMIT, totalPoints } from "@workspace/shared/constants";
+import { POINT_LIMIT, sumPoints } from "@workspace/shared/constants";
 import { v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
 import { adminRoles, requireRole } from "../auth/accessRights";
@@ -16,7 +16,7 @@ export async function hasTooManyPoints(ctx: QueryCtx, studentId: Id<"students">)
 		)
 		.take(100);
 
-	return totalPoints(points) >= POINT_LIMIT;
+	return sumPoints(points) >= POINT_LIMIT;
 }
 
 export const getByStudentId = query({

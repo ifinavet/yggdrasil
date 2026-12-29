@@ -1,5 +1,5 @@
 "use client";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { MailCheck } from "lucide-react";
 import { useState } from "react";
@@ -26,7 +26,7 @@ export function EmailCheckScreen({
 			await onResend();
 			setMessage(copy.resent);
 		} catch (error) {
-			setMessage(convexErrorMessage(error, copy.failed));
+			setMessage(getConvexErrorMessage(error, copy.failed));
 		} finally {
 			setPending(false);
 		}

@@ -1,12 +1,12 @@
 import {
 	DEGREE_YEARS,
 	DEGREES,
+	findStudentProfileIssue,
 	type StudentProfile,
-	studentProfileIssue,
 } from "@workspace/shared/constants";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
-import { adminRoles, userHasRole } from "../../auth/accessRights";
+import { adminRoles, hasUserRole } from "../../auth/accessRights";
 import { getCurrentUserOrThrow, getIdentity } from "../../auth/currentUser";
 import { internalMutation, mutation } from "../../functions";
 import { PENDING_NAME } from "../names";
@@ -14,7 +14,7 @@ import { findStudentByUser } from "./helper";
 import { studentDegree } from "./schema";
 
 function assertValidProfile(profile: StudentProfile) {
-	const issue = studentProfileIssue(profile);
+	const issue = findStudentProfileIssue(profile);
 	if (issue) throw new ConvexError(issue.message);
 }
 
@@ -104,7 +104,7 @@ export const update = mutation({
 		}
 
 		const isOwner = student.userId === user._id;
-		const isAdmin = await userHasRole(ctx, user._id, adminRoles);
+		const isAdmin = await hasUserRole(ctx, user._id, adminRoles);
 
 		if (!isOwner && !isAdmin) {
 			throw new ConvexError("Unauthorized: Du kan kun oppdatere din egen studentprofil.");

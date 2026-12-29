@@ -1,5 +1,5 @@
 import { LOGO_MESSAGES } from "@workspace/shared/logo";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { logoCodecs } from "./logo-codecs";
 import { compressLogo, type LogoCodecs, LogoCompressionError } from "./logo-compression";
 
@@ -27,5 +27,5 @@ export function formatLogoUploadError(
 	fallback: string = LOGO_MESSAGES.uploadFailed,
 ): string {
 	if (error instanceof LogoCompressionError) return error.message;
-	return convexErrorMessage(error, fallback);
+	return getConvexErrorMessage(error, fallback);
 }

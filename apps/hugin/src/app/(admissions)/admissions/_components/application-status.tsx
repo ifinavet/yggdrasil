@@ -3,9 +3,9 @@
 import { api } from "@workspace/backend/convex/api";
 import {
 	buildInterviewCalendarUrl,
+	buildRoomUrl,
 	IFI_ADDRESS,
 	IFI_MAP_URL,
-	roomUrl,
 } from "@workspace/shared/admissions";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { ActionButton } from "@workspace/ui/components/action-button";
@@ -141,7 +141,7 @@ export function ApplicationStatus({
 					<p>
 						Møterom:{" "}
 						<a
-							href={roomUrl(application.interview.room)}
+							href={buildRoomUrl(application.interview.room)}
 							target="_blank"
 							rel="noreferrer"
 							className="text-primary underline underline-offset-4"

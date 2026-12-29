@@ -5,14 +5,14 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import {
 	adminRoles,
 	getAssignedAccessRole,
+	hasUserRole,
 	internalRoles,
 	requireRole,
-	userHasRole,
 } from "../../auth/accessRights";
 import { type QueryCtx, query } from "../../functions";
 import { findUsersByEmail } from "../../iam/accounts";
 import { findAccountName } from "../../iam/names";
-import { fullName } from "../names";
+import { formatFullName } from "../names";
 import { findStudentByUser } from "../students/helper";
 import { loadOnboardingContact } from "./former";
 import { findPositionByName, isOnBoard, loadHeldPosition } from "./heldPosition";
@@ -172,7 +172,7 @@ export const getAllInternals = query({
 	handler: async (ctx) => {
 		const caller = await requireRole(ctx, internalRoles);
 		const [isAdmin, own, internals] = await Promise.all([
-			userHasRole(ctx, caller._id, adminRoles),
+			hasUserRole(ctx, caller._id, adminRoles),
 			findCallerInternal(ctx, caller._id),
 			ctx.db.query("internals").collect(),
 		]);
@@ -228,7 +228,7 @@ export const getPendingMembers = query({
 				position: NO_POSITION,
 				group: await groupName(ctx, account),
 				contact: (await loadOnboardingContact(ctx, account)).contact ?? {},
-				fullName: fullName(await findAccountName(ctx, account)),
+				fullName: formatFullName(await findAccountName(ctx, account)),
 				email: account.workspaceEmail,
 				uioEmail: account.uioEmail,
 				studyProgram: await getStudyProgram(ctx, undefined, account.uioEmail),

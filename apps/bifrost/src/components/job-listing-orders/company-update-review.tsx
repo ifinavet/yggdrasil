@@ -1,5 +1,5 @@
 import { api } from "@workspace/backend/convex/api";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Badge } from "@workspace/ui/components/badge";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
@@ -25,7 +25,7 @@ export function CompanyUpdateReview({ update }: Readonly<{ update: CompanyUpdate
 			await decideUpdate({ requestId: update._id, approve });
 			toast.success(approve ? "Endringen er godkjent" : "Endringen er avvist");
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke behandle endringen."));
+			toast.error(getConvexErrorMessage(error, "Kunne ikke behandle endringen."));
 		} finally {
 			setDeciding(false);
 		}

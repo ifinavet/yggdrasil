@@ -2,14 +2,14 @@ import { type OrganizerRole, POINT_LIMIT } from "@workspace/shared/constants";
 import { type EventSemester, getEventSemesterRange } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import { internalRoles, userHasRole } from "../auth/accessRights";
+import { hasUserRole, internalRoles } from "../auth/accessRights";
 import { purge } from "../deletions/database";
 import type { MutationCtx, QueryCtx } from "../functions";
 import { hasTooManyPoints } from "../points/queries";
 import { resolveEventSemester } from "../semesterPlanning/semesters/helper";
 import { buildInitialSlug, findEventBySlug } from "./slugs";
 
-export function leadingRole(roles: readonly OrganizerRole[]): OrganizerRole | null {
+export function getLeadingRole(roles: readonly OrganizerRole[]): OrganizerRole | null {
 	return roles.includes("hovedansvarlig") ? "hovedansvarlig" : (roles[0] ?? null);
 }
 
@@ -22,7 +22,7 @@ export async function findOrganizerRole(
 		.query("eventOrganizers")
 		.withIndex("by_eventId_and_userId", (q) => q.eq("eventId", eventId).eq("userId", userId))
 		.collect();
-	return leadingRole(assignments.map(({ role }) => role));
+	return getLeadingRole(assignments.map(({ role }) => role));
 }
 
 export async function findLeadOrganizer(ctx: QueryCtx, eventId: Id<"events">) {
@@ -44,7 +44,7 @@ export function createOrganizerRoleLoader(ctx: QueryCtx, userId: Id<"users">) {
 	};
 }
 
-export function publicEvent(event: Doc<"events">) {
+export function pickPublicEventFields(event: Doc<"events">) {
 	const {
 		_id,
 		_creationTime,
@@ -151,7 +151,7 @@ export async function isEventOrganizerOrAdmin(
 	eventId: Id<"events">,
 	userId: Id<"users">,
 ): Promise<boolean> {
-	if (await userHasRole(ctx, userId, internalRoles)) {
+	if (await hasUserRole(ctx, userId, internalRoles)) {
 		return true;
 	}
 
@@ -191,7 +191,7 @@ export async function insertEventWithOrganizers(
 	return eventId;
 }
 
-export async function eventsInSemester(ctx: QueryCtx, semester: EventSemester, year: number) {
+export async function loadSemesterEvents(ctx: QueryCtx, semester: EventSemester, year: number) {
 	const { start, end } = getEventSemesterRange(semester, year);
 
 	return await ctx.db

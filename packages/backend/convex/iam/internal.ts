@@ -3,7 +3,7 @@ import { v } from "convex/values";
 import { finishAccountNotice } from "../admissions/notices";
 import { internalMutation, internalQuery } from "../functions";
 import { loadHeldPosition } from "../users/organization/heldPosition";
-import { accountForUser, buildActiveAccountFields } from "./accounts";
+import { buildActiveAccountFields, findUserAccount } from "./accounts";
 import { getWorkspaceDomain, isWorkspaceEmail } from "./config";
 import { createUserLink, findAccountName } from "./names";
 import { driftKinds, googleStates, isCurrentStage } from "./schema";
@@ -110,7 +110,7 @@ export const ensureAccounts = internalMutation({
 		for (const member of internals) {
 			const user = await ctx.db.get(member.userId);
 			if (!user?.email) continue;
-			const userAccount = await accountForUser(ctx, user._id, user.email);
+			const userAccount = await findUserAccount(ctx, user._id, user.email);
 			if (userAccount && isCurrentStage(userAccount.stage)) {
 				if (userAccount.userId !== user._id)
 					await ctx.db.patch(userAccount._id, createUserLink(user._id));

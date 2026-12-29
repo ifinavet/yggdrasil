@@ -3,7 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import type { JobListingsGuideStep } from "@workspace/shared/job-listings";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { CompanyLogo } from "@workspace/ui/components/company-logo";
@@ -45,7 +45,7 @@ function PublishToggle({ listing }: Readonly<{ listing: OverviewListing }>) {
 		try {
 			await setPublished({ id: listing._id, published: !listing.published });
 		} catch (error) {
-			toast.error(convexErrorMessage(error));
+			toast.error(getConvexErrorMessage(error));
 		} finally {
 			setPending(false);
 		}

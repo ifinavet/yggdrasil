@@ -13,15 +13,15 @@ export function formatHours(hours: number) {
 	return formatDistanceStrict(0, hours * HOUR_MS, { locale: nb });
 }
 
-export function wholePercent(value: number) {
+export function formatWholePercent(value: number) {
 	return `${Math.round(value)} %`;
 }
 
-export function percentValues(values: readonly (number | null)[]) {
+export function convertToPercentValues(values: readonly (number | null)[]) {
 	return values.map((value) => (value === null ? null : value * 100));
 }
 
-export function axisRange(
+export function calculateAxisRange(
 	values: readonly (number | null | undefined)[],
 	{ floor = 0, ceiling = 100, step = 10, pad = 5 } = {},
 ) {
@@ -32,15 +32,18 @@ export function axisRange(
 	return { min, max: Math.max(min + step, Math.min(max, ceiling)) };
 }
 
-export function niceCeiling(value: number, step: number) {
+export function calculateCeiling(value: number, step: number) {
 	return Math.max(step, Math.ceil(value / step) * step);
 }
 
-export function percentCeiling(values: readonly (number | null)[]) {
-	return Math.min(100, niceCeiling(Math.max(10, ...values.map((value) => value ?? 0)) + 5, 10));
+export function calculatePercentCeiling(values: readonly (number | null)[]) {
+	return Math.min(
+		100,
+		calculateCeiling(Math.max(10, ...values.map((value) => value ?? 0)) + 5, 10),
+	);
 }
 
-export function ratingFloor(values: readonly (number | null)[]) {
+export function calculateRatingFloor(values: readonly (number | null)[]) {
 	const lowest = Math.min(3, ...values.filter((value): value is number => value !== null));
 	return Math.max(1, Math.floor(lowest));
 }

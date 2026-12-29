@@ -5,7 +5,7 @@ import { findCampaignReport } from "./reports/helpers";
 
 export type EventFeedbackStatus = "draft" | "delivered" | "open" | "scheduled";
 
-export async function eventFeedbackStatus(
+export async function loadEventFeedbackStatus(
 	ctx: QueryCtx,
 	eventId: Id<"events">,
 ): Promise<EventFeedbackStatus | null> {

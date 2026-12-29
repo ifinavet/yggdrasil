@@ -32,7 +32,7 @@ export async function findAccountByEmail(ctx: QueryCtx, email: string) {
 	);
 }
 
-export async function accountForUser(ctx: QueryCtx, userId: Id<"users">, email: string) {
+export async function findUserAccount(ctx: QueryCtx, userId: Id<"users">, email: string) {
 	return (
 		(await ctx.db
 			.query("memberAccounts")
@@ -42,10 +42,10 @@ export async function accountForUser(ctx: QueryCtx, userId: Id<"users">, email: 
 }
 
 export async function findWorkspaceEmail(
-	ctx: Parameters<typeof accountForUser>[0],
+	ctx: Parameters<typeof findUserAccount>[0],
 	user: Doc<"users">,
 ) {
-	return (await accountForUser(ctx, user._id, user.email))?.workspaceEmail ?? user.email;
+	return (await findUserAccount(ctx, user._id, user.email))?.workspaceEmail ?? user.email;
 }
 
 export function buildActiveAccountFields(

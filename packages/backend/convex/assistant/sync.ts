@@ -6,13 +6,13 @@ import mammoth from "mammoth";
 import { extractText } from "unpdf";
 import { internal } from "../_generated/api";
 import { type ActionCtx, internalAction } from "../functions";
-import { directoriesDisabled, type GoogleConfig, googleConfig } from "../iam/config";
+import { type GoogleConfig, isDirectoryDisabled, readGoogleConfig } from "../iam/config";
 import {
 	createDriveCall,
 	DRIVE_FOLDER,
 	type DriveCall,
 	DriveError,
-	exportMarkdown,
+	downloadMarkdown,
 	listFiles,
 	quote,
 	SHARED_DRIVES,
@@ -31,7 +31,7 @@ import {
 import { readSpreadsheetText } from "./spreadsheets";
 
 const FILE_FIELDS = "id,name,mimeType,modifiedTime,webViewLink,size";
-const FILES_AT_ONCE = 5;
+const MAX_PARALLEL_FILES = 5;
 const MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024;
 const GOOGLE_FILE = "application/vnd.google-apps.";
 
@@ -115,7 +115,7 @@ async function readText(call: DriveCall, { driveId, mimeType, title }: LibraryFi
 		});
 	switch (mimeType) {
 		case READABLE_TYPES.document:
-			return await exportMarkdown(call, action, driveId);
+			return await downloadMarkdown(call, action, driveId);
 		case READABLE_TYPES.slides:
 			return await call<string>(action, `${url}/export`, {
 				params: { mimeType: "text/plain" },
@@ -143,10 +143,10 @@ async function readText(call: DriveCall, { driveId, mimeType, title }: LibraryFi
 async function syncDrive(ctx: ActionCtx, config: GoogleConfig) {
 	const call = createDriveCall(config, GOOGLE_DRIVE_READ_SCOPE);
 	const listedAt = Date.now();
-	const found = await Promise.all(ROOTS.map((root) => listSharedFiles(call, root)));
+	const sharedFiles = await Promise.all(ROOTS.map((root) => listSharedFiles(call, root)));
 	const unread = await ctx.runMutation(internal.assistant.documents.reconcile, {
 		listedAt,
-		files: getNewestFiles(found.flat()).map((file) => ({
+		files: getNewestFiles(sharedFiles.flat()).map((file) => ({
 			...file,
 			title: removeSecrets(file.title),
 			path: removeSecrets(file.path),
@@ -163,14 +163,14 @@ async function syncDrive(ctx: ActionCtx, config: GoogleConfig) {
 			}
 		}
 	};
-	await Promise.all(Array.from({ length: FILES_AT_ONCE }, readNext));
+	await Promise.all(Array.from({ length: MAX_PARALLEL_FILES }, readNext));
 }
 
 export const start = internalAction({
 	args: {},
 	returns: v.null(),
 	handler: async (ctx) => {
-		const config = directoriesDisabled() ? null : googleConfig();
+		const config = isDirectoryDisabled() ? null : readGoogleConfig();
 		if (config) await syncDrive(ctx, config);
 		return null;
 	},

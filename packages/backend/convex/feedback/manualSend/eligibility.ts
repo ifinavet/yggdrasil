@@ -2,7 +2,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { internalRoles, requireRole } from "../../auth/accessRights";
 import { internalMutation, internalQuery, type QueryCtx, query } from "../../functions";
-import { fullName } from "../../users/names";
+import { formatFullName } from "../../users/names";
 import {
 	FRESH_INVITE_FLAGS,
 	findFeedbackFormVersion,
@@ -73,7 +73,7 @@ export const listRegistrants = query({
 		const users = await Promise.all(registrations.map(({ userId }) => ctx.db.get(userId)));
 		return users
 			.filter((user): user is Doc<"users"> => user !== null && !user.deleted)
-			.map((user) => ({ userId: user._id, name: fullName(user), email: user.email }));
+			.map((user) => ({ userId: user._id, name: formatFullName(user), email: user.email }));
 	},
 });
 
@@ -110,6 +110,6 @@ export const enqueue = internalMutation({
 			idempotencyKey: `feedback-manual:${inviteId}`,
 			email: args,
 		});
-		return fullName(context.recipient);
+		return formatFullName(context.recipient);
 	},
 });

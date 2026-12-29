@@ -6,8 +6,8 @@ export {
 	DEGREE_YEARS,
 	DEGREES,
 	type Degree,
-	degreeKey,
-	degreeName,
+	findDegreeKey,
+	getDegreeName,
 	STUDY_YEARS,
 } from "./degrees";
 export { getFolderName } from "./folders";
@@ -19,7 +19,7 @@ export {
 	POINT_LIMIT,
 	POINT_REMOVAL_REASONS,
 	type PointRemovalReason,
-	totalPoints,
+	sumPoints,
 } from "./points";
 export { STUDY_PROGRAMS, type StudyProgram } from "./programs";
 export {
@@ -29,22 +29,22 @@ export {
 	type RegistrationStatus,
 } from "./registration-statuses";
 export {
-	fittingDegree,
-	fittingYear,
+	calculateNextStudy,
+	clampStudyYear,
+	findStudentProfileIssue,
 	listDegrees,
 	listYears,
-	nextStudy,
+	pickFittingDegree,
 	refineStudentProfile,
 	type StudentProfile,
-	studentProfileIssue,
 } from "./students";
 export { UNDO_WINDOW_MS } from "./undo";
 export {
 	BIFROST_LOCAL_URL,
 	BIFROST_URL,
 	BOARD_MEETINGS_FOLDER_ID,
+	buildDocUrl,
 	COMPANY_FIRST_CONTACT_TEMPLATE_URL,
-	docUrl,
 	EVENT_EXPENSE_GUIDE_URL,
 	GOOGLE_CALENDAR_API_URL,
 	GOOGLE_CALENDAR_DEFAULT_SCOPES,
@@ -60,4 +60,4 @@ export {
 	SLACK_API_URL,
 	SLACK_CHANNEL_URL,
 } from "./urls";
-export { UTM_CAMPAIGN, UTM_MEDIUM, UTM_SOURCE, utmParams } from "./utm";
+export { buildUtmParams, UTM_CAMPAIGN, UTM_MEDIUM, UTM_SOURCE } from "./utm";

@@ -3,7 +3,7 @@
 import { render } from "@react-email/render";
 import FeedbackEmail from "@workspace/emails/feedback-email";
 import FeedbackReportEmail from "@workspace/emails/feedback-report-email";
-import { UTM_CAMPAIGN, UTM_MEDIUM, UTM_SOURCE, utmParams } from "@workspace/shared/constants";
+import { buildUtmParams, UTM_CAMPAIGN, UTM_MEDIUM, UTM_SOURCE } from "@workspace/shared/constants";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import type { Infer } from "convex/values";
 import { getHuginOrigin } from "../../lib/origins";
@@ -40,7 +40,7 @@ export async function buildFeedbackEmail(
 	const { token, url } = buildTokenLink(
 		getHuginOrigin(),
 		"/feedback",
-		utmParams({
+		buildUtmParams({
 			source: UTM_SOURCE.EMAIL,
 			medium: UTM_MEDIUM.EMAIL,
 			campaign: UTM_CAMPAIGN.FEEDBACK_REMINDER,

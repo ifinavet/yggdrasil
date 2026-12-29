@@ -38,7 +38,7 @@ export function useInsightParams() {
 			router.replace(buildHref(changes), { scroll: false }),
 		[router, buildHref],
 	);
-	return { get: (key: string) => search.get(key), update, hrefWith: buildHref };
+	return { get: (key: string) => search.get(key), update, buildHref };
 }
 
 const PHONE_QUERY = "(max-width: 760px)";

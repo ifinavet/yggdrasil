@@ -1,10 +1,10 @@
 import { isUioEmail, normalizeEmail } from "@workspace/shared/iam";
 import type { SemesterRef } from "@workspace/shared/products";
-import { randomIndexBelow } from "@workspace/shared/utils";
+import { pickRandomIndex } from "@workspace/shared/utils";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { adminRoles, requireRole } from "../auth/accessRights";
-import { eventsInSemester } from "../events/helper";
+import { loadSemesterEvents } from "../events/helper";
 import { eventSemesterValidator } from "../events/queries";
 import { mutation, type QueryCtx, query } from "../functions";
 import { accountStages, isCurrentStage } from "../iam/schema";
@@ -63,7 +63,7 @@ function buildDrawPerson(user: Doc<"users">) {
 
 async function loadCandidates(ctx: QueryCtx, { semester, year }: SemesterRef) {
 	const [events, members] = await Promise.all([
-		eventsInSemester(ctx, semester, year),
+		loadSemesterEvents(ctx, semester, year),
 		loadMembers(ctx),
 	]);
 	const respondents = await Promise.all(events.map(({ _id }) => findEventRespondents(ctx, _id)));
@@ -120,7 +120,7 @@ export const drawWinner = mutation({
 		if (await findDraw(ctx, semester))
 			throw new ConvexError("Vinneren for dette semesteret er allerede trukket.");
 		const { candidates } = await loadCandidates(ctx, semester);
-		const winner = candidates[randomIndexBelow(candidates.length)];
+		const winner = candidates[pickRandomIndex(candidates.length)];
 		if (!winner) throw new ConvexError("Ingen kan trekkes for dette semesteret.");
 		await ctx.db.insert("giftCardDraws", {
 			...semester,

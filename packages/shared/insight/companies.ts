@@ -1,5 +1,5 @@
 import { deriveEventSemester, getAttendance, getDemand, type InsightEvent } from "./calculations";
-import { insightSemester, semesterCode } from "./semesters";
+import { formatSemesterCode, getInsightSemester } from "./semesters";
 
 export const APPLICATION_RANK = {
 	none: 0,
@@ -62,14 +62,14 @@ export const TENURE_LABELS = [
 	"5 semestre eller flere",
 ] as const;
 
-export function semesterCodeAt(timestamp: number) {
-	const semester = insightSemester(timestamp);
-	return semester ? semesterCode(semester) : null;
+export function getSemesterCodeByTime(timestamp: number) {
+	const semester = getInsightSemester(timestamp);
+	return semester ? formatSemesterCode(semester) : null;
 }
 
 function getEventSemesterCode(event: InsightEvent) {
 	const semester = deriveEventSemester(event);
-	return semester ? semesterCode(semester) : null;
+	return semester ? formatSemesterCode(semester) : null;
 }
 
 export function sumRatings(entries: readonly { ratings: readonly number[] }[]) {
@@ -84,7 +84,7 @@ export function averageRating(ratings: readonly number[]) {
 	return ratings.reduce((total, count, index) => total + count * (index + 1), 0) / answers;
 }
 
-export function tenureBucket(semesters: number) {
+export function getTenureBucket(semesters: number) {
 	if (semesters <= 1) return 0;
 	if (semesters === 2) return 1;
 	return semesters <= 4 ? 2 : 3;
@@ -141,7 +141,7 @@ function listOutboundReasons(entry: CompanyStats, recentCodes: ReadonlySet<strin
 	}
 	const rating = averageRating(entry.ratings);
 	if (rating !== null && rating >= HIGH_RATING) reasons.push("Høy fornøydhet");
-	const lastCode = entry.lastEvent === null ? null : semesterCodeAt(entry.lastEvent);
+	const lastCode = entry.lastEvent === null ? null : getSemesterCodeByTime(entry.lastEvent);
 	if (lastCode && !recentCodes.has(lastCode))
 		reasons.push(`Ikke hatt arrangement siden ${lastCode}`);
 	return reasons;

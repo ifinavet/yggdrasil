@@ -2,7 +2,7 @@
 
 import { Authenticated } from "@workspace/auth/convex";
 import { api } from "@workspace/backend/convex/api";
-import { UTM_CAMPAIGN, UTM_MEDIUM, UTM_SOURCE, utmParams } from "@workspace/shared/constants";
+import { buildUtmParams, UTM_CAMPAIGN, UTM_MEDIUM, UTM_SOURCE } from "@workspace/shared/constants";
 import { getHuginUrl } from "@workspace/shared/constants/hugin-url";
 import { useQuery } from "convex/react";
 import { useState } from "react";
@@ -23,7 +23,7 @@ function PendingFeedback() {
 	const greeting = pending.firstName ? `${pending.firstName}, vi` : "Vi";
 	const href = `${getHuginUrl()}/feedback?${new URLSearchParams({
 		invite: pending.inviteId,
-		...utmParams({
+		...buildUtmParams({
 			source: UTM_SOURCE.IFI_NAVET,
 			medium: UTM_MEDIUM.BANNER,
 			campaign: UTM_CAMPAIGN.FEEDBACK_REMINDER,

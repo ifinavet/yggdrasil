@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { Note } from "@workspace/ui/components/note";
@@ -69,7 +69,7 @@ function formatList(items: readonly string[]) {
 }
 
 function formatRefusal(error: unknown) {
-	return convexErrorMessage(error, "Prøv igjen om litt.");
+	return getConvexErrorMessage(error, "Prøv igjen om litt.");
 }
 
 function Row({

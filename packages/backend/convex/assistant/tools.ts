@@ -3,7 +3,7 @@ import type { ObjectType } from "convex/values";
 import { z } from "zod";
 import { internal } from "../_generated/api";
 import type { ActionCtx } from "../functions";
-import { bifrostOrigin } from "../lib/origins";
+import { getBifrostOrigin } from "../lib/origins";
 import type { Entry } from "./library";
 import { LOOKUPS } from "./lookups";
 import { type Found, formatData } from "./lookups/define";
@@ -29,7 +29,7 @@ const getDriveId = (link: string) => /(?:\/d\/|[?&]id=)([\w-]+)/.exec(link)?.[1]
 const toEntry = ({ title, path, data }: Found): Entry => ({
 	key: `${path} ${title}`,
 	title,
-	url: new URL(path, bifrostOrigin()).href,
+	url: new URL(path, getBifrostOrigin()).href,
 	detail: "Bifrost, oppdatert nå",
 	text: formatData(data),
 });

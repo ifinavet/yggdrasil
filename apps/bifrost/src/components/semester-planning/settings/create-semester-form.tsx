@@ -11,7 +11,7 @@ import {
 	SEMESTER_TERMS,
 	type SemesterRef,
 } from "@workspace/shared/time";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { FieldError } from "@workspace/ui/components/field";
 import { NumberField, SelectField } from "@workspace/ui/components/form-fields";
@@ -52,7 +52,7 @@ export function CreateSemesterForm({
 				toast.success(`${formatSemesterName(value.term, value.year)} er opprettet som utkast.`);
 				onCreated(semesterId);
 			} catch (error) {
-				setSaveError(convexErrorMessage(error, "Kunne ikke opprette semesteret. Prøv igjen."));
+				setSaveError(getConvexErrorMessage(error, "Kunne ikke opprette semesteret. Prøv igjen."));
 			}
 		},
 	});

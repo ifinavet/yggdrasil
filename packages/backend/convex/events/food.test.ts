@@ -1,4 +1,4 @@
-import { nameKey } from "@workspace/shared/utils";
+import { buildNameKey } from "@workspace/shared/utils";
 import { describe, expect, it } from "vitest";
 import {
 	asUser,
@@ -141,7 +141,7 @@ describe("bulkAssignFoodItem", () => {
 	});
 });
 
-describe("nameKey", () => {
+describe("buildNameKey", () => {
 	it.each([
 		["🥪 Bánh mì", "banhmi"],
 		["  Banh-Mi ", "banhmi"],
@@ -149,7 +149,7 @@ describe("nameKey", () => {
 		["Smørbrød", "smørbrød"],
 		["🍕", ""],
 	])("keys %j as %j", (name, key) => {
-		expect(nameKey(name)).toBe(key);
+		expect(buildNameKey(name)).toBe(key);
 	});
 });
 

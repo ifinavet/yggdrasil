@@ -4,7 +4,10 @@ import { osloToday } from "@workspace/shared/time";
 import type { FunctionReturnType } from "convex/server";
 import { addDays, parseISO } from "date-fns";
 
-export { ADMISSION_SCHEDULING_DEFAULTS as defaults, roomUrl } from "@workspace/shared/admissions";
+export {
+	ADMISSION_SCHEDULING_DEFAULTS as defaults,
+	buildRoomUrl,
+} from "@workspace/shared/admissions";
 
 export type Overview = NonNullable<FunctionReturnType<typeof api.admissions.queries.adminOverview>>;
 export type Candidate = Overview["candidates"][number];
@@ -28,7 +31,7 @@ export const offerLabels = {
 	expired: "Svarfristen er ute",
 };
 export const decisions = ["pending", "shortlist", "accepted", "rejected"] as const;
-export { isDecisionLocked as decisionLocked } from "@workspace/shared/admissions";
+export { isDecisionLocked } from "@workspace/shared/admissions";
 export const decisionLabels: Record<Decision, string> = {
 	pending: "Til vurdering",
 	shortlist: "Videre",

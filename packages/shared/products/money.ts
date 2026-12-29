@@ -13,7 +13,7 @@ export function formatNokFromOre(ore: number): string {
 	return nokFormat.format(ore / ORE_PER_KRONE);
 }
 
-export function kronerToOre(kroner: number): number {
+export function convertKronerToOre(kroner: number): number {
 	return Math.round(kroner * ORE_PER_KRONE);
 }
 

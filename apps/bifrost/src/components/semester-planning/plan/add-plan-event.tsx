@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import {
@@ -44,7 +44,7 @@ export function AddPlanEventButton({ semester }: Readonly<{ semester: Doc<"semes
 			await addEvent({ semesterId: semester._id, eventId });
 			toast.success(`«${title}» er lagt til i planen.`);
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke legge arrangementet til i planen."));
+			toast.error(getConvexErrorMessage(error, "Kunne ikke legge arrangementet til i planen."));
 		} finally {
 			setPending(false);
 		}
@@ -61,7 +61,7 @@ export function AddPlanEventButton({ semester }: Readonly<{ semester: Doc<"semes
 			);
 			setOpen(false);
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke importere arrangementene."));
+			toast.error(getConvexErrorMessage(error, "Kunne ikke importere arrangementene."));
 		} finally {
 			setPending(false);
 		}

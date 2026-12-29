@@ -1,4 +1,4 @@
-import { orParts } from "@workspace/shared/utils";
+import { splitOrList } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { NOTE_TONES, Note } from "@workspace/ui/components/note";
 import { cn } from "@workspace/ui/lib/utils";
@@ -41,7 +41,7 @@ function StateHeading({
 }
 
 function renderOrList(labels: string[]): ReactNode {
-	return orParts(labels).map(({ type, value }) =>
+	return splitOrList(labels).map(({ type, value }) =>
 		type === "element" ? <b key={value}>{value}</b> : value,
 	);
 }

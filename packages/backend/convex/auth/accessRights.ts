@@ -53,7 +53,7 @@ async function findLinkedAccessRole(ctx: QueryCtx | MutationCtx, userId: Id<"use
 	return role === "super-admin" ? "admin" : role;
 }
 
-export async function userHasRole(
+export async function hasUserRole(
 	ctx: QueryCtx | MutationCtx,
 	userId: Id<"users">,
 	allowedRoles: readonly AccessRole[],
@@ -62,14 +62,14 @@ export async function userHasRole(
 	return assignedRole !== null && allowedRoles.includes(assignedRole);
 }
 
-export async function currentUserHasRole(
+export async function hasCurrentUserRole(
 	ctx: QueryCtx | MutationCtx,
 	allowedRoles: readonly AccessRole[],
 ): Promise<boolean> {
 	const currentUser = await getCurrentUser(ctx);
 	if (!currentUser) return false;
 
-	return await userHasRole(ctx, currentUser._id, allowedRoles);
+	return await hasUserRole(ctx, currentUser._id, allowedRoles);
 }
 
 function describeAllowedRoles(allowedRoles: readonly AccessRole[]): string {
@@ -88,7 +88,7 @@ export async function requireRole(
 ): Promise<Doc<"users">> {
 	const currentUser = await getCurrentUserOrThrow(ctx);
 
-	if (!(await userHasRole(ctx, currentUser._id, allowedRoles))) {
+	if (!(await hasUserRole(ctx, currentUser._id, allowedRoles))) {
 		throw new ConvexError(
 			`Unauthorized: Du har ikke tilgang til denne handlingen. Krever rollen: ${describeAllowedRoles(allowedRoles)}.`,
 		);
@@ -114,7 +114,7 @@ export const checkRights = query({
 		const currentUser = await getCurrentUser(ctx);
 		if (!currentUser) return false;
 
-		return await userHasRole(ctx, currentUser._id, right);
+		return await hasUserRole(ctx, currentUser._id, right);
 	},
 });
 

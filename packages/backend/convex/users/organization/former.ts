@@ -4,7 +4,7 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import { adminRoles, requireRole } from "../../auth/accessRights";
 import { purge, withDeleted } from "../../deletions/database";
 import { internalMutation, type MutationCtx, type QueryCtx, query } from "../../functions";
-import { accountForUser, findUsersByEmail } from "../../iam/accounts";
+import { findUserAccount, findUsersByEmail } from "../../iam/accounts";
 import { findInternalByUser } from "./helper";
 import { groupName } from "./membership";
 
@@ -30,7 +30,7 @@ export const list = query({
 					findInternalByUser(ctx, userId),
 				]);
 				if (!user || user.deleted || current || deletedAt === undefined) return null;
-				const account = await accountForUser(ctx, userId, user.email);
+				const account = await findUserAccount(ctx, userId, user.email);
 				return {
 					_id,
 					firstName: user.firstName,

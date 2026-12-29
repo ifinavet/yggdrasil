@@ -4,7 +4,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { getBoardTermEnd } from "@workspace/shared/organization/term";
 import { formatDay } from "@workspace/shared/time";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { useMutation } from "convex/react";
 import { ArrowRightLeft, UserRoundMinus } from "lucide-react";
@@ -70,7 +70,7 @@ export function PositionActions({ member }: Readonly<{ member: ActiveMember }>) 
 			toast.success(`${member.position} ${done}`);
 		} catch (error) {
 			toast.error("Kunne ikke endre vervet", {
-				description: convexErrorMessage(error, "Prøv igjen om litt."),
+				description: getConvexErrorMessage(error, "Prøv igjen om litt."),
 			});
 		} finally {
 			setSaving(false);

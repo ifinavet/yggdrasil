@@ -32,7 +32,7 @@ function driveFile(id: string, name: string, parent: string, overrides: Partial<
 	};
 }
 
-const word = (text: string) =>
+const buildWordFile = (text: string) =>
 	zipSync({
 		"[Content_Types].xml": strToU8(
 			'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
@@ -49,7 +49,7 @@ type Cell = string | number | boolean | Date | null;
 
 const EXCEL_EPOCH = Date.UTC(1899, 11, 30);
 
-function cellXml(cell: Cell) {
+function buildCellXml(cell: Cell) {
 	if (cell === null) return "";
 	if (typeof cell === "string") return `<c t="inlineStr"><is><t>${cell}</t></is></c>`;
 	if (typeof cell === "boolean") return `<c t="b"><v>${Number(cell)}</v></c>`;
@@ -57,18 +57,20 @@ function cellXml(cell: Cell) {
 	return `<c s="1"><v>${(cell.getTime() - EXCEL_EPOCH) / DAY_IN_MS}</v></c>`;
 }
 
-function spreadsheet(sheets: Record<string, Cell[][]>) {
+function buildSpreadsheet(sheets: Record<string, Cell[][]>) {
 	const names = Object.keys(sheets);
 	const main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 	const links = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-	const address = (row: number, column: number) =>
+	const buildAddressAttribute = (row: number, column: number) =>
 		` r="${String.fromCharCode(65 + column)}${row + 1}"`;
-	const xml = (rows: Cell[][]) =>
+	const buildSheetXml = (rows: Cell[][]) =>
 		`<worksheet xmlns="${main}"><sheetData>${rows
 			.map(
 				(row, index) =>
 					`<row r="${index + 1}">${row
-						.map((cell, column) => cellXml(cell).replace("<c", `<c${address(index, column)}`))
+						.map((cell, column) =>
+							buildCellXml(cell).replace("<c", `<c${buildAddressAttribute(index, column)}`),
+						)
 						.join("")}</row>`,
 			)
 			.join("")}</sheetData></worksheet>`;
@@ -94,7 +96,7 @@ function spreadsheet(sheets: Record<string, Cell[][]>) {
 		...Object.fromEntries(
 			Object.values(sheets).map((rows, index) => [
 				`xl/worksheets/sheet${index + 1}.xml`,
-				strToU8(xml(rows)),
+				strToU8(buildSheetXml(rows)),
 			]),
 		),
 	});
@@ -102,15 +104,17 @@ function spreadsheet(sheets: Record<string, Cell[][]>) {
 
 function fakeDrive(files: DriveFile[], shared = [BOARD_MEETINGS_FOLDER_ID]) {
 	const state = { files, shared, listStatus: 200, pageSize: 100, reads: [] as string[] };
-	const notFound = () => Response.json({ error: { message: "nei" } }, { status: 404 });
+	const createNotFoundResponse = () =>
+		Response.json({ error: { message: "nei" } }, { status: 404 });
 
 	function list(url: URL) {
 		const query = url.searchParams.get("q") ?? "";
 		const parents = [...query.matchAll(/'([^']+)' in parents/g)].map(([, id]) => id as string);
 		if (state.listStatus !== 200)
 			return Response.json({ error: { message: "nei" } }, { status: state.listStatus });
-		const known = (id: string) => state.shared.includes(id) || state.files.some((f) => f.id === id);
-		if (!parents.every(known)) return notFound();
+		const isKnownId = (id: string) =>
+			state.shared.includes(id) || state.files.some((f) => f.id === id);
+		if (!parents.every(isKnownId)) return createNotFoundResponse();
 		const matches = state.files.filter((file) => parents.includes(file.parents[0] as string));
 		const from = Number(url.searchParams.get("pageToken") ?? 0);
 		const next = from + state.pageSize;
@@ -129,7 +133,7 @@ function fakeDrive(files: DriveFile[], shared = [BOARD_MEETINGS_FOLDER_ID]) {
 			if (url.pathname === "/drive/v3/files") return list(url);
 			const [, id, exported] = /files\/([^/]+)(\/export)?$/.exec(url.pathname) ?? [];
 			const file = state.files.find((candidate) => candidate.id === id);
-			if (!file) return notFound();
+			if (!file) return createNotFoundResponse();
 			state.reads.push(file.id);
 			const type = exported ? "text/plain" : "application/octet-stream";
 			return new Response(file.content as BodyInit, { headers: { "Content-Type": type } });
@@ -142,7 +146,7 @@ const runSync = async (t: TestBackend) => {
 	await t.action(sync.start, {});
 };
 
-const titles = async (t: TestBackend, area: "boardMeetings" | "groups") =>
+const listDocumentTitles = async (t: TestBackend, area: "boardMeetings" | "groups") =>
 	(await t.query(library.list, { area })).map(({ title }) => title);
 
 beforeEach(async () => {
@@ -173,7 +177,7 @@ describe("reading Drive", () => {
 		state.pageSize = 1;
 		const { t } = await setup();
 		await runSync(t);
-		expect(await titles(t, "boardMeetings")).toEqual(["24.11", "10.11"]);
+		expect(await listDocumentTitles(t, "boardMeetings")).toEqual(["24.11", "10.11"]);
 		expect(state.reads.sort()).toEqual(["a", "b"]);
 	});
 
@@ -181,7 +185,7 @@ describe("reading Drive", () => {
 		fakeDrive([
 			driveFile("w", "18_1.docx", BOARD_MEETINGS_FOLDER_ID, {
 				mimeType: READABLE_TYPES.word,
-				content: word("Vedtak: ny kaffetrakter. Konto 1234 56 78903."),
+				content: buildWordFile("Vedtak: ny kaffetrakter. Konto 1234 56 78903."),
 			}),
 		]);
 		const { t } = await setup();
@@ -196,7 +200,7 @@ describe("reading Drive", () => {
 			fakeDrive([
 				driveFile("r", "Regnskap 26", BOARD_MEETINGS_FOLDER_ID, {
 					mimeType,
-					content: spreadsheet({
+					content: buildSpreadsheet({
 						Budsjett: [
 							["Bedpres", 240_000],
 							["Styremat", 203.7333],
@@ -220,7 +224,7 @@ describe("reading Drive", () => {
 		fakeDrive([
 			driveFile("s", "Semesterplan H26", BOARD_MEETINGS_FOLDER_ID, {
 				mimeType: SPREADSHEET_TYPES.sheets,
-				content: spreadsheet({
+				content: buildSpreadsheet({
 					Plan: [
 						[null, null, "Bedriftskontakt", null, "Studentkontakt"],
 						[
@@ -269,7 +273,7 @@ describe("reading Drive", () => {
 		fakeDrive([
 			driveFile("b", "Bedriftsoversikt_V27", BOARD_MEETINGS_FOLDER_ID, {
 				mimeType: SPREADSHEET_TYPES.sheets,
-				content: spreadsheet({
+				content: buildSpreadsheet({
 					Tracker: [
 						["-", "Bedrift", "Svar"],
 						["Ola", "Alfa", "JA"],
@@ -296,14 +300,17 @@ describe("reading Drive", () => {
 			driveFile("allowed", "Akkurat.docx", BOARD_MEETINGS_FOLDER_ID, {
 				mimeType: READABLE_TYPES.word,
 				size: String(limit),
-				content: word("Innenfor grensen"),
+				content: buildWordFile("Innenfor grensen"),
 			}),
 			driveFile("doc", "24.11", BOARD_MEETINGS_FOLDER_ID, { size: String(limit + 1) }),
 		]);
 		const { t } = await setup();
 		await runSync(t);
 		expect(state.reads.sort()).toEqual(["allowed", "doc"]);
-		expect((await titles(t, "boardMeetings")).sort()).toEqual(["24.11", "Akkurat.docx"]);
+		expect((await listDocumentTitles(t, "boardMeetings")).sort()).toEqual([
+			"24.11",
+			"Akkurat.docx",
+		]);
 		expect(console.warn).toHaveBeenCalledWith("Stor.docx is too large for the assistant");
 	});
 
@@ -365,13 +372,13 @@ describe("reading Drive", () => {
 		);
 		const { t } = await setup();
 		await runSync(t);
-		expect(await titles(t, "groups")).toEqual(["Ansvar"]);
+		expect(await listDocumentTitles(t, "groups")).toEqual(["Ansvar"]);
 		state.files.splice(1, 1);
 		state.shared = [BOARD_MEETINGS_FOLDER_ID];
 		vi.setSystemTime("2026-12-30T10:00:00Z");
 		await runSync(t);
-		expect(await titles(t, "boardMeetings")).toEqual(["24.11"]);
-		expect(await titles(t, "groups")).toEqual([]);
+		expect(await listDocumentTitles(t, "boardMeetings")).toEqual(["24.11"]);
+		expect(await listDocumentTitles(t, "groups")).toEqual([]);
 		expect(await t.run((ctx) => ctx.db.query("assistantTexts").collect())).toHaveLength(1);
 	});
 
@@ -381,7 +388,7 @@ describe("reading Drive", () => {
 		await runSync(t);
 		state.listStatus = status;
 		await expect(t.action(sync.start, {})).rejects.toThrow(`Google svarte ${status}`);
-		expect(await titles(t, "boardMeetings")).toEqual(["24.11"]);
+		expect(await listDocumentTitles(t, "boardMeetings")).toEqual(["24.11"]);
 	});
 
 	it("goes on when one file cannot be read, and tries it again the next time", async () => {
@@ -394,7 +401,7 @@ describe("reading Drive", () => {
 		]);
 		const { t } = await setup();
 		await runSync(t);
-		expect(await titles(t, "boardMeetings")).toEqual(["24.11"]);
+		expect(await listDocumentTitles(t, "boardMeetings")).toEqual(["24.11"]);
 		await runSync(t);
 		expect(state.reads.filter((id) => id === "bad")).toHaveLength(2);
 	});
@@ -403,7 +410,7 @@ describe("reading Drive", () => {
 		const state = fakeDrive([
 			driveFile("w", "Notat.docx", BOARD_MEETINGS_FOLDER_ID, {
 				mimeType: READABLE_TYPES.word,
-				content: word("Gammelt vedtak"),
+				content: buildWordFile("Gammelt vedtak"),
 			}),
 		]);
 		const { t } = await setup();
@@ -421,7 +428,7 @@ describe("reading Drive", () => {
 		fakeDrive([driveFile("a", "Rapport 12345678901", BOARD_MEETINGS_FOLDER_ID)]);
 		const { t } = await setup();
 		await runSync(t);
-		expect(await titles(t, "boardMeetings")).toEqual(["Rapport [fjernet]"]);
+		expect(await listDocumentTitles(t, "boardMeetings")).toEqual(["Rapport [fjernet]"]);
 	});
 
 	it("keeps files apart when only the removed number in the name differs", async () => {
@@ -431,7 +438,10 @@ describe("reading Drive", () => {
 		]);
 		const { t } = await setup();
 		await runSync(t);
-		expect(await titles(t, "boardMeetings")).toEqual(["Rapport [fjernet]", "Rapport [fjernet]"]);
+		expect(await listDocumentTitles(t, "boardMeetings")).toEqual([
+			"Rapport [fjernet]",
+			"Rapport [fjernet]",
+		]);
 	});
 
 	it("uses the meeting date from Bifrost, since titles lack the year", async () => {
@@ -445,7 +455,7 @@ describe("reading Drive", () => {
 			await ctx.db.insert("boardMeetingArchive", { date: "2026-11-24", docId: "new" });
 		});
 		await runSync(t);
-		expect(await titles(t, "boardMeetings")).toEqual(["24.11", "05.12"]);
+		expect(await listDocumentTitles(t, "boardMeetings")).toEqual(["24.11", "05.12"]);
 		const [latest] = await t.query(library.list, { area: "boardMeetings" });
 		expect(latest?.detail).toContain("møte 24.11.2026");
 	});

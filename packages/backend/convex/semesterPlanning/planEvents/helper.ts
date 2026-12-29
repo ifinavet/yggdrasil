@@ -1,7 +1,7 @@
 import { osloToday } from "@workspace/shared/time";
 import { type Infer, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { companyWithLogo } from "../../events/queries";
+import { loadCompanyWithLogo } from "../../events/queries";
 import type { MutationCtx, QueryCtx } from "../../functions";
 import { buildTeamFields, loadEventTeam } from "../applications/helper";
 
@@ -29,7 +29,7 @@ export async function toEventRow(
 	planEventId?: Id<"semesterPlanEvents">,
 ): Promise<PlanEventRow> {
 	const [company, team] = await Promise.all([
-		companyWithLogo(ctx, event.hostingCompany),
+		loadCompanyWithLogo(ctx, event.hostingCompany),
 		loadEventTeam(ctx, event._id),
 	]);
 	return {

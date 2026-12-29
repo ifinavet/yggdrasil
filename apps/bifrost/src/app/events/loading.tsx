@@ -1,4 +1,4 @@
-import { placeholderKeys } from "@workspace/shared/utils";
+import { buildPlaceholderKeys } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 
@@ -15,14 +15,14 @@ export default function EventsLoading() {
 
 			<Skeleton className="mt-7 mb-3 h-6 w-40" />
 			<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-				{placeholderKeys("my-event", 3).map((key) => (
+				{buildPlaceholderKeys("my-event", 3).map((key) => (
 					<Skeleton key={key} className="h-[110px] rounded-[12px]" />
 				))}
 			</div>
 
 			<Skeleton className="mt-7 mb-3 h-6 w-28" />
 			<Box className="flex flex-col gap-px overflow-hidden">
-				{placeholderKeys("upcoming-event", 6).map((key) => (
+				{buildPlaceholderKeys("upcoming-event", 6).map((key) => (
 					<Skeleton key={key} className="h-14 rounded-none" />
 				))}
 			</Box>

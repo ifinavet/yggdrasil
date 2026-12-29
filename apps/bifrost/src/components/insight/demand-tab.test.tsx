@@ -54,7 +54,7 @@ function render(
 		params: {
 			get: (key) => (key === "fillBy" ? fillGrouping : null),
 			update: vi.fn(),
-			hrefWith: () => "/insight",
+			buildHref: () => "/insight",
 		},
 	};
 	return renderToStaticMarkup(

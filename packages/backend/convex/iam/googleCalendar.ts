@@ -7,9 +7,9 @@ import {
 } from "@workspace/shared/constants";
 import { convertLocalDateTime, isIntervalCovered, OSLO_TIME_ZONE } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
-import { sha256 } from "../lib/tokens";
+import { hashSha256 } from "../lib/tokens";
 import { buildDirectoryUrl, type GoogleConfig, isWorkspaceEmail } from "./config";
-import { googleAuth } from "./google";
+import { createGoogleAuth } from "./google";
 
 const TIMEOUT_MS = 15_000;
 const MAX_PAGES = 20;
@@ -129,7 +129,7 @@ export function overlapsBusy(interval: BusyInterval, start: number, end: number)
 	return interval.start < end && start < interval.end;
 }
 
-export function statusCode(error: unknown): number | undefined {
+export function getStatusCode(error: unknown): number | undefined {
 	if (!error || typeof error !== "object") return;
 	const candidate = error as { code?: unknown; response?: { status?: unknown } };
 	if (typeof candidate.response?.status === "number") return candidate.response.status;
@@ -137,7 +137,7 @@ export function statusCode(error: unknown): number | undefined {
 }
 
 function buildCalendarError(error: unknown, action: string): GoogleCalendarError {
-	const status = statusCode(error);
+	const status = getStatusCode(error);
 	return new GoogleCalendarError(
 		status
 			? `Google Calendar svarte ${status} da vi skulle ${action}.`
@@ -169,7 +169,7 @@ export function createCalendarClient(config: GoogleConfig | null, subject: strin
 		throw new ConvexError("Google Calendar mangler tjenestekonto eller Workspace-konfigurasjon.");
 	if (!isWorkspaceEmail(subject, config.domain))
 		throw new ConvexError("Intervjueren mangler en Navet Workspace-konto for kalenderdelegering.");
-	const auth = googleAuth(config, subject, readCalendarScope());
+	const auth = createGoogleAuth(config, subject, readCalendarScope());
 	const client = calendar({
 		version: "v3",
 		auth,
@@ -261,7 +261,7 @@ export function createCalendarClient(config: GoogleConfig | null, subject: strin
 				const { data } = await client.events.get({ calendarId, eventId });
 				return data as CalendarEvent;
 			} catch (error) {
-				if ([404, 410].includes(statusCode(error) ?? 0)) return null;
+				if ([404, 410].includes(getStatusCode(error) ?? 0)) return null;
 				throw buildCalendarError(error, "hente intervjuet");
 			}
 		},
@@ -278,7 +278,7 @@ export function createCalendarClient(config: GoogleConfig | null, subject: strin
 				});
 				return eventId;
 			} catch (error) {
-				if (statusCode(error) !== 404) throw buildCalendarError(error, "oppdatere intervjuet");
+				if (getStatusCode(error) !== 404) throw buildCalendarError(error, "oppdatere intervjuet");
 			}
 			try {
 				await client.events.insert({
@@ -288,7 +288,7 @@ export function createCalendarClient(config: GoogleConfig | null, subject: strin
 				});
 				return eventId;
 			} catch (error) {
-				if (statusCode(error) === 409) return eventId;
+				if (getStatusCode(error) === 409) return eventId;
 				throw buildCalendarError(error, "opprette intervjuet");
 			}
 		},
@@ -297,7 +297,7 @@ export function createCalendarClient(config: GoogleConfig | null, subject: strin
 			try {
 				await client.events.delete({ calendarId, eventId, sendUpdates });
 			} catch (error) {
-				if (![404, 410].includes(statusCode(error) ?? 0))
+				if (![404, 410].includes(getStatusCode(error) ?? 0))
 					throw buildCalendarError(error, "avlyse intervjuet");
 			}
 		},
@@ -305,5 +305,5 @@ export function createCalendarClient(config: GoogleConfig | null, subject: strin
 }
 
 export function buildCalendarEventId(key: string) {
-	return sha256(key);
+	return hashSha256(key);
 }

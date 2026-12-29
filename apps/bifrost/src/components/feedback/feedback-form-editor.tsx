@@ -8,7 +8,7 @@ import {
 	feedbackFormSchema,
 	MAX_FEEDBACK_QUESTIONS,
 } from "@workspace/shared/feedback";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { useMutation } from "convex/react";
 import { PlusIcon } from "lucide-react";
@@ -62,7 +62,7 @@ export function FeedbackFormEditor({
 				setSaveState("saved");
 			} catch (error) {
 				setSaveState("failed");
-				toast.error(convexErrorMessage(error, "Kunne ikke lagre utkastet. Prøv igjen."));
+				toast.error(getConvexErrorMessage(error, "Kunne ikke lagre utkastet. Prøv igjen."));
 			}
 		},
 		[formId, saveDraft],
@@ -98,7 +98,7 @@ export function FeedbackFormEditor({
 			await publish({ formId });
 			toast.success("Ny versjon publisert");
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke publisere skjemaet. Prøv igjen."));
+			toast.error(getConvexErrorMessage(error, "Kunne ikke publisere skjemaet. Prøv igjen."));
 		} finally {
 			setPublishing(false);
 		}

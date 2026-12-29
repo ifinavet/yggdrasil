@@ -2,7 +2,7 @@ import { EVENT_SEMESTERS } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { adminRoles, requireRole } from "../auth/accessRights";
 import { isSponsoredTime } from "../companies/sponsorship";
-import { eventsInSemester } from "../events/helper";
+import { loadSemesterEvents } from "../events/helper";
 import { mutation, query } from "../functions";
 import { literalUnion } from "../lib/validators";
 import { recordChange } from "./helpers";
@@ -14,7 +14,7 @@ export const eventsForTagging = query({
 	args: { semester: literalUnion(EVENT_SEMESTERS), year: v.number() },
 	handler: async (ctx, { semester, year }) => {
 		await requireRole(ctx, adminRoles);
-		const events = await eventsInSemester(ctx, semester, year);
+		const events = await loadSemesterEvents(ctx, semester, year);
 		return await Promise.all(
 			events
 				.filter((event) => event.published)

@@ -5,7 +5,7 @@ import { CONTACT_FIELDS, formatPhone } from "@workspace/shared/organization/cont
 import { MEMBER_FIELDS, type MemberField } from "@workspace/shared/organization/history";
 import { NO_POSITION } from "@workspace/shared/organization/position";
 import { DATE_PATTERNS, formatDay, formatOsloDate } from "@workspace/shared/time";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Button } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
@@ -107,7 +107,7 @@ function ChangeList({ member, canEditGroup }: HistoryProps) {
 			() => toast.success(`${MEMBER_LABELS[field]} er hentet tilbake`),
 			(error) =>
 				toast.error("Kunne ikke hente tilbake", {
-					description: convexErrorMessage(error, "Prøv igjen om litt."),
+					description: getConvexErrorMessage(error, "Prøv igjen om litt."),
 				}),
 		);
 

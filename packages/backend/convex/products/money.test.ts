@@ -1,8 +1,8 @@
 import {
 	calculateTierTotalOre,
+	convertKronerToOre,
 	convertOreToKroner,
 	formatNokFromOre,
-	kronerToOre,
 	productInputSchema,
 } from "@workspace/shared/products";
 import { describe, expect, it } from "vitest";
@@ -15,7 +15,7 @@ const tiers = [
 
 describe("money", () => {
 	it("converts between kroner and øre without float drift", () => {
-		expect(kronerToOre(19.99)).toBe(1999);
+		expect(convertKronerToOre(19.99)).toBe(1999);
 		expect(convertOreToKroner(4_000_000)).toBe(40_000);
 	});
 

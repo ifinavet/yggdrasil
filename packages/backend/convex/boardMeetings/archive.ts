@@ -1,4 +1,4 @@
-import { docUrl } from "@workspace/shared/constants";
+import { buildDocUrl } from "@workspace/shared/constants";
 import { andList } from "@workspace/shared/utils";
 import { v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
@@ -40,7 +40,7 @@ async function toRows(ctx: QueryCtx, meetings: readonly Doc<"boardMeetingArchive
 		name,
 		secretary: label(secretaries),
 		chair: label(chairs),
-		docUrl: docUrl(docId),
+		docUrl: buildDocUrl(docId),
 	}));
 }
 

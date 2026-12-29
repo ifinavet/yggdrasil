@@ -1,7 +1,11 @@
 "use client";
 
 import type { api } from "@workspace/backend/convex/api";
-import { formatShare, returnsByFirstProduct, topCompanyShare } from "@workspace/shared/insight";
+import {
+	calculateTopCompanyShare,
+	countReturnsByFirstProduct,
+	formatShare,
+} from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
 import { HOUR_MS } from "@workspace/shared/time";
 import type { FunctionReturnType } from "convex/server";
@@ -12,15 +16,15 @@ import {
 	PRIMARY_SERIES_COLOR,
 } from "@/components/common/chart-colors";
 import { BarList } from "./bars";
-import { formatHours, niceCeiling, wholePercent } from "./format";
-import { scopeCode, useInsight } from "./insight-context";
+import { calculateCeiling, formatHours, formatWholePercent } from "./format";
+import { getScopeCode, useInsight } from "./insight-context";
 import { InsightPanel, InsightTable } from "./insight-panel";
 import { type TrendColumn, TrendPanel } from "./trend-chart";
 
 type CompaniesData = FunctionReturnType<typeof api.engagement.insight.companies>;
 type Offers = CompaniesData["plan"][number]["offers"];
 
-function payingLabel(paying: number) {
+function formatPayingLabel(paying: number) {
 	if (paying === 0) return null;
 	return `${paying} ${paying === 1 ? "bedrift" : "bedrifter"} betalte`;
 }
@@ -34,10 +38,10 @@ export function CompanyOffers({
 	columns,
 }: Readonly<{ plan: CompaniesData["plan"]; columns: readonly TrendColumn[] }>) {
 	const { scope, season } = useInsight();
-	const byCode = new Map(plan.map(({ code, offers }) => [code, offers]));
+	const offersByCode = new Map(plan.map(({ code, offers }) => [code, offers]));
 	const offers = columns.map((column) => {
-		const found = byCode.get(column.code);
-		return found && countOffers(found) > 0 ? found : null;
+		const semesterOffers = offersByCode.get(column.code);
+		return semesterOffers && countOffers(semesterOffers) > 0 ? semesterOffers : null;
 	});
 	if (offers.every((entry) => entry === null)) return null;
 	const answers = [
@@ -49,7 +53,7 @@ export function CompanyOffers({
 	const waits = offers.map((entry) =>
 		entry?.medianAnswerMs == null ? null : entry.medianAnswerMs / HOUR_MS,
 	);
-	const shared = { selectedCode: scopeCode(scope), season, half: true } as const;
+	const shared = { selectedCode: getScopeCode(scope), season, half: true } as const;
 	return (
 		<div className="grid gap-4 max-md:gap-3 md:grid-cols-2">
 			<TrendPanel
@@ -70,7 +74,7 @@ export function CompanyOffers({
 							: null,
 					),
 				}}
-				max={niceCeiling(
+				max={calculateCeiling(
 					Math.max(...offers.map((entry) => (entry ? countOffers(entry) : 0))) * 1.2,
 					4,
 				)}
@@ -94,7 +98,7 @@ export function CompanyOffers({
 						entry ? `${countOffers(entry) - entry.pending} svar` : null,
 					),
 				}}
-				max={niceCeiling(Math.max(1, ...waits.map((hours) => hours ?? 0)) * 1.15, 48)}
+				max={calculateCeiling(Math.max(1, ...waits.map((hours) => hours ?? 0)) * 1.15, 48)}
 				format={formatHours}
 				tickFormat={(hours) => `${formatCount(hours / 24)} d`}
 				{...shared}
@@ -108,7 +112,7 @@ export function TopCompanies({
 	columns,
 }: Readonly<{ companies: CompaniesData["companies"]; columns: readonly TrendColumn[] }>) {
 	const { scope, season } = useInsight();
-	const shares = columns.map(({ code }) => topCompanyShare(companies, code));
+	const shares = columns.map(({ code }) => calculateTopCompanyShare(companies, code));
 	if (shares.every(({ share }) => share === null)) return null;
 	return (
 		<TrendPanel
@@ -123,12 +127,12 @@ export function TopCompanies({
 						values: shares.map(({ share }) => (share === null ? null : share * 100)),
 					},
 				],
-				bases: shares.map(({ paying }) => payingLabel(paying)),
+				bases: shares.map(({ paying }) => formatPayingLabel(paying)),
 			}}
 			min={0}
 			max={100}
-			format={wholePercent}
-			selectedCode={scopeCode(scope)}
+			format={formatWholePercent}
+			selectedCode={getScopeCode(scope)}
 			season={season}
 			half
 		/>
@@ -139,7 +143,7 @@ export function FirstProductReturns({
 	companies,
 }: Readonly<{ companies: CompaniesData["companies"] }>) {
 	const { scope } = useInsight();
-	const rows = returnsByFirstProduct(companies, scopeCode(scope));
+	const rows = countReturnsByFirstProduct(companies, getScopeCode(scope));
 	if (rows.length === 0) return null;
 	return (
 		<InsightPanel

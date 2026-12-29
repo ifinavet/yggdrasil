@@ -3,7 +3,7 @@ import { present } from "../../test/fixtures";
 import { buildWorld, NOW } from "../../test/insightWorld";
 import type { Doc } from "../_generated/dataModel";
 import { createOrganizerRoleLoader } from "../events/helper";
-import { companyLoader, companyWithLogo } from "../events/queries";
+import { createCompanyLoader, loadCompanyWithLogo } from "../events/queries";
 import { createStudentLookup, loadStudentDirectory } from "./queries";
 import { loadStatsRows, refreshEventStats } from "./stats";
 
@@ -81,15 +81,15 @@ describe("loadStudentDirectory population", () => {
 	});
 });
 
-describe("companyLoader", () => {
+describe("createCompanyLoader", () => {
 	it("loads each company once and returns the same company data", async () => {
 		const world = await buildWorld();
 		await world.t.run(async (ctx) => {
-			const load = companyLoader(ctx);
+			const load = createCompanyLoader(ctx);
 			const first = load(world.alpha);
 			expect(load(world.alpha)).toBe(first);
-			expect(await first).toEqual(await companyWithLogo(ctx, world.alpha));
-			expect(await load(world.beta)).toEqual(await companyWithLogo(ctx, world.beta));
+			expect(await first).toEqual(await loadCompanyWithLogo(ctx, world.alpha));
+			expect(await load(world.beta)).toEqual(await loadCompanyWithLogo(ctx, world.beta));
 		});
 	});
 });

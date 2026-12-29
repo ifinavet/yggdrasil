@@ -10,7 +10,7 @@ import {
 	VENUE_CHOICES,
 } from "@workspace/shared/events/planning";
 import { FOOD_PURCHASER_LABELS } from "@workspace/shared/semester/labels";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { useId, useState, type ReactNode } from "react";
 import { AddressInput } from "./address-input";
 import type { AddressSearch } from "../hooks/use-address-suggestions";
@@ -79,7 +79,7 @@ export function EventPlanningForm<ProductId extends string>({
 				});
 			} catch (e) {
 				setError(
-					convexErrorMessage(
+					getConvexErrorMessage(
 						e,
 						"Kunne ikke lagre. Opplysningene er bevart i skjemaet. Prøv igjen.",
 					),

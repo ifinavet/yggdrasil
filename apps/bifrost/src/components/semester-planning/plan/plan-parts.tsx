@@ -4,7 +4,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import type { ApplicationStatus } from "@workspace/shared/semester/labels";
 import { formatDay } from "@workspace/shared/time";
-import { convexErrorMessage, initials } from "@workspace/shared/utils";
+import { formatInitials, getConvexErrorMessage } from "@workspace/shared/utils";
 import { Avatar, AvatarFallback } from "@workspace/ui/components/avatar";
 import { Button } from "@workspace/ui/components/button";
 import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
@@ -46,7 +46,7 @@ export function Person({ name, small = false }: Readonly<{ name: string; small?:
 		<span className={cn("inline-flex items-center gap-2", small && "text-caption")}>
 			<Avatar aria-hidden className={small ? "size-6" : "size-8"}>
 				<AvatarFallback className="bg-primary-light text-xs font-semibold text-primary">
-					{initials(name)}
+					{formatInitials(name)}
 				</AvatarFallback>
 			</Avatar>
 			<span className="truncate">{name}</span>
@@ -154,7 +154,7 @@ export function RemovePlanEventButton({
 		try {
 			await undoableDelete(`«${title}» er tatt ut av planen`, () => removeEvent({ planEventId }));
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke ta arrangementet ut av planen."));
+			toast.error(getConvexErrorMessage(error, "Kunne ikke ta arrangementet ut av planen."));
 		} finally {
 			setPending(false);
 		}

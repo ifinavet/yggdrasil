@@ -13,7 +13,7 @@ import {
 	FOOD_PURCHASERS,
 	VENUE_LABELS,
 } from "@workspace/shared/semester/labels";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import {
 	Dialog,
@@ -79,7 +79,7 @@ function EditDialog({
 			toast.success("Søknaden er lagret.");
 			setOpen(false);
 		} catch (cause) {
-			setError(convexErrorMessage(cause, "Kunne ikke lagre søknaden."));
+			setError(getConvexErrorMessage(cause, "Kunne ikke lagre søknaden."));
 		} finally {
 			setPending(false);
 		}

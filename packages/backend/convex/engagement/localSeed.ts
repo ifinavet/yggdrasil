@@ -6,10 +6,10 @@ import {
 	countApplicants,
 	FIRST_INSIGHT_SEMESTER,
 	FIRST_INSIGHT_START,
+	getNextSemester,
 	INVOICE_START,
 	type InsightSemester,
 	listInsightSemesters,
-	nextSemester,
 	REGISTRATION_LOG_START,
 	REMINDER_LOG_START,
 } from "@workspace/shared/insight";
@@ -413,7 +413,7 @@ export const insertNextSemesterPlan = internalMutation({
 	args: { now: v.number() },
 	handler: async (ctx, { now }) => {
 		requireLocalDeployment();
-		const target = nextSemester(getLatestSemester(now));
+		const target = getNextSemester(getLatestSemester(now));
 		const range = getEventSemesterRange(target.semester, target.year);
 		const term = TERM_BY_SEMESTER[target.semester];
 		const existing = await ctx.db
@@ -591,7 +591,7 @@ export const insertAnsweredOffers = internalMutation({
 		if (!sender) return;
 		const random = createRandomTools(createSeededRandom(211));
 		const open = getLatestSemester(now);
-		for (const semester of [open, nextSemester(open)]) {
+		for (const semester of [open, getNextSemester(open)]) {
 			const semesterId = await insertSeedDates(ctx, semester);
 			if (!semesterId) continue;
 			const { start } = getEventSemesterRange(semester.semester, semester.year);

@@ -19,7 +19,7 @@ import {
 	osloToday,
 	REMINDER_DAYS,
 } from "@workspace/shared/time";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { type Preloaded, useMutation, usePreloadedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -130,7 +130,7 @@ function EventChecklistContent({ event }: Readonly<{ event: ChecklistEvent }>) {
 		try {
 			await setStep({ eventId: event._id, stepId, completed: checked });
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke lagre sjekklisten."));
+			toast.error(getConvexErrorMessage(error, "Kunne ikke lagre sjekklisten."));
 		} finally {
 			setSaving(false);
 		}

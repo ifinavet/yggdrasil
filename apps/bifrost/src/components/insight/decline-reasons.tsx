@@ -3,12 +3,12 @@
 import {
 	DECLINE_REASON_START,
 	type DeclineCounts,
+	formatSemesterCode,
+	getSemesterOrder,
 	parseSemesterCode,
 	type SemesterDeclines,
 	type SemesterScope,
-	semesterCode,
 	semesterName,
-	semesterOrder,
 	sumDeclines,
 } from "@workspace/shared/insight";
 import {
@@ -60,7 +60,7 @@ function sortNewestSemesters(semesters: readonly SemesterDeclines[]) {
 			const semester = parseSemesterCode(counts.code);
 			return semester ? [{ counts, semester }] : [];
 		})
-		.sort((a, b) => semesterOrder(b.semester) - semesterOrder(a.semester));
+		.sort((a, b) => getSemesterOrder(b.semester) - getSemesterOrder(a.semester));
 }
 
 function CompanyDots({ count, known }: Readonly<{ count: number; known: boolean }>) {
@@ -86,7 +86,7 @@ export function declineBreakdown(
 	const all = scope === "all";
 	const scopedDeclines = all
 		? declines
-		: declines.filter((entry) => entry.code === semesterCode(scope));
+		: declines.filter((entry) => entry.code === formatSemesterCode(scope));
 	const total = sumDeclines(scopedDeclines);
 	const rows = listVisibleRows(total);
 	const semesters = sortNewestSemesters(scopedDeclines);

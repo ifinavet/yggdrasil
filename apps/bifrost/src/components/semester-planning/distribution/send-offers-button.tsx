@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import {
 	AlertDialog,
 	AlertDialogCancel,
@@ -60,7 +60,7 @@ export function SendOffersButton({
 				results.push({ application, date, url: buildOfferUrl(linkToken) });
 			} catch (error) {
 				toast.error(
-					`${application.registry.name}: ${convexErrorMessage(error, "Kunne ikke lage tilbudet.")}`,
+					`${application.registry.name}: ${getConvexErrorMessage(error, "Kunne ikke lage tilbudet.")}`,
 				);
 			}
 			setProgress({ done: index + 1, total });

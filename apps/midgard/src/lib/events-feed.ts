@@ -1,4 +1,4 @@
-import { osloMonthName } from "@workspace/shared/time";
+import { formatOsloMonthName } from "@workspace/shared/time";
 
 export function splitUpcomingPast<T extends { eventStart: number }>(
 	events: T[],
@@ -19,5 +19,5 @@ export function findNextEventMonth<T extends { eventStart: number }>(
 		.flat()
 		.filter((e) => e.eventStart >= now)
 		.sort((a, b) => a.eventStart - b.eventStart)[0];
-	return next && osloMonthName(next.eventStart);
+	return next && formatOsloMonthName(next.eventStart);
 }

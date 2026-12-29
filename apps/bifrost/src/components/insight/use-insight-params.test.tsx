@@ -35,7 +35,7 @@ describe("useInsightParams", () => {
 			"/insight?foodProduct=Bedriftspresentasjon+og+mat",
 		],
 	])("links and navigates from ?%s with %o to %s", (search, changes, href) => {
-		const { hrefWith, update } = renderInsightParams(search);
+		const { buildHref: hrefWith, update } = renderInsightParams(search);
 
 		expect(hrefWith(changes)).toBe(href);
 		update(changes);

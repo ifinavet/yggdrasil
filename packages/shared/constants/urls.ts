@@ -27,11 +27,11 @@ export const COMPANY_FIRST_CONTACT_TEMPLATE_URL =
 
 export const EVENT_EXPENSE_GUIDE_URL = `${BIFROST_URL}/resources/kn7b9jtmm9r9y1zh6dzy2cyx8x8h3ctn`;
 
-export function docUrl(docId: string) {
+export function buildDocUrl(docId: string) {
 	return `https://docs.google.com/document/d/${docId}/edit`;
 }
 
-export function roomUrl(room: string) {
+export function buildRoomUrl(room: string) {
 	return `https://ifirom.no/${encodeURIComponent(room.trim().toLocaleLowerCase("nb"))}`;
 }
 

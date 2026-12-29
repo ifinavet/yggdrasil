@@ -5,7 +5,7 @@ import { ACCESS_RIGHTS } from "@workspace/shared/constants";
 import { type ContactField, formatPhone } from "@workspace/shared/organization/contact";
 import { isBoardMember } from "@workspace/shared/organization/position";
 import { formatDay } from "@workspace/shared/time";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
 import { DetailRow } from "@workspace/ui/components/detail-row";
@@ -319,7 +319,7 @@ export function MemberDetails({
 			return true;
 		} catch (error) {
 			toast.error("Kunne ikke fjerne personen", {
-				description: convexErrorMessage(error, "Prøv igjen om litt."),
+				description: getConvexErrorMessage(error, "Prøv igjen om litt."),
 			});
 			postHog.capture("delete-internal-member-error", { error, internalId: member._id });
 			return false;

@@ -1,4 +1,4 @@
-import { placeholderKeys } from "@workspace/shared/utils";
+import { buildPlaceholderKeys } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { Separator } from "@workspace/ui/components/separator";
@@ -16,7 +16,7 @@ export default function NewEventLoading() {
 			<Separator />
 
 			<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-				{placeholderKeys("event-metadata", 6).map((key) => (
+				{buildPlaceholderKeys("event-metadata", 6).map((key) => (
 					<div key={key}>
 						<Skeleton className="mb-2 h-4 w-16" />
 						<Skeleton className="h-10 w-full" />

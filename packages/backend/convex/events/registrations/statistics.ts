@@ -1,4 +1,4 @@
-import { degreeKey } from "@workspace/shared/constants";
+import { findDegreeKey } from "@workspace/shared/constants";
 import { toBase64 } from "@workspace/shared/utils";
 import type { Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../functions";
@@ -19,7 +19,7 @@ export async function getRegistrantStatistics(ctx: QueryCtx, eventId: Id<"events
 		.map((student) => ({
 			aar: student.year,
 			program: student.studyProgram,
-			degree: degreeKey(student.degree),
+			degree: findDegreeKey(student.degree),
 		}));
 
 	const result: {

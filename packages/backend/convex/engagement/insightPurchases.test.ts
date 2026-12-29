@@ -1,9 +1,9 @@
 import {
+	calculateTopCompanyShare,
+	countReturnsByFirstProduct,
 	type FirstPurchase,
 	getFirstPurchase,
 	getWeekdayBucket,
-	returnsByFirstProduct,
-	topCompanyShare,
 	WEEKDAY_LABELS,
 } from "@workspace/shared/insight";
 import { describe, expect, it } from "vitest";
@@ -69,14 +69,14 @@ describe("returns by first product", () => {
 	];
 
 	it("lists the product with the highest share first and skips companies whose next two semesters are not over", () => {
-		expect(returnsByFirstProduct(companies, null)).toEqual([
+		expect(countReturnsByFirstProduct(companies, null)).toEqual([
 			{ product: "Bedpres", companies: 1, returned: 1 },
 			{ product: "Annonse", companies: 2, returned: 1 },
 		]);
 	});
 
 	it("only counts first purchases in the chosen semester", () => {
-		expect(returnsByFirstProduct(companies, "H24")).toEqual([
+		expect(countReturnsByFirstProduct(companies, "H24")).toEqual([
 			{ product: "Annonse", companies: 1, returned: 1 },
 		]);
 	});
@@ -87,7 +87,7 @@ describe("top company share", () => {
 
 	it("divides the five largest by all revenue in the semester", () => {
 		const companies = [10, 20, 30, 40, 50, 50, 0].map((ore) => buildSales("V26", ore));
-		expect(topCompanyShare([...companies, buildSales("H25", 900)], "V26")).toEqual({
+		expect(calculateTopCompanyShare([...companies, buildSales("H25", 900)], "V26")).toEqual({
 			share: 190 / 200,
 			topOre: 190,
 			paying: 6,
@@ -95,7 +95,7 @@ describe("top company share", () => {
 	});
 
 	it("has no share without revenue", () => {
-		expect(topCompanyShare([buildSales("V26", 0)], "V26").share).toBeNull();
+		expect(calculateTopCompanyShare([buildSales("V26", 0)], "V26").share).toBeNull();
 	});
 });
 

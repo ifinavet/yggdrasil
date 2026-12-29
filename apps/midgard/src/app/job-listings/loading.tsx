@@ -1,4 +1,4 @@
-import { placeholderKeys } from "@workspace/shared/utils";
+import { buildPlaceholderKeys } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Title } from "@workspace/ui/components/title";
@@ -25,7 +25,7 @@ export default function JobListingsLoading() {
 					<div className="space-y-3">
 						<Skeleton className="h-4 w-32" />
 						<div className="space-y-2">
-							{placeholderKeys("listing-type-filter", 4).map((key) => (
+							{buildPlaceholderKeys("listing-type-filter", 4).map((key) => (
 								<div className="flex items-center gap-2" key={key}>
 									<Skeleton className="h-4 w-4 rounded-full" />
 									<Skeleton className="h-4 w-24" />
@@ -37,7 +37,7 @@ export default function JobListingsLoading() {
 					<div className="space-y-3">
 						<Skeleton className="h-4 w-40" />
 						<div className="space-y-2">
-							{placeholderKeys("company-filter", 5).map((key) => (
+							{buildPlaceholderKeys("company-filter", 5).map((key) => (
 								<div className="flex items-center gap-2" key={key}>
 									<Skeleton className="h-4 w-4 rounded-full" />
 									<Skeleton className="h-4 w-32" />
@@ -56,7 +56,7 @@ export default function JobListingsLoading() {
 				</div>
 
 				<div className="grid w-full min-w-0 grid-cols-1 items-center gap-6 px-6 sm:grid-cols-2 lg:grid-cols-3">
-					{placeholderKeys("job-listing-card", 6).map((key) => (
+					{buildPlaceholderKeys("job-listing-card", 6).map((key) => (
 						<JobListingCardSkeleton key={key} />
 					))}
 				</div>

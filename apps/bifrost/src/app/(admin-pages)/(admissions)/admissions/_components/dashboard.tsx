@@ -5,7 +5,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
 import { type AdmissionsGuideStep, makeSchedulingDays } from "@workspace/shared/admissions";
 import { getLocalDateMinute } from "@workspace/shared/time";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
 import { Note } from "@workspace/ui/components/note";
@@ -229,7 +229,7 @@ export default function AdmissionsDashboard() {
 		try {
 			await setDecision({ applicationId: row._id, expectedRevision: row.revision, decision });
 		} catch (cause) {
-			const message = convexErrorMessage(cause, "Prøv igjen.");
+			const message = getConvexErrorMessage(cause, "Prøv igjen.");
 			setFailedDecisions((previous) => ({
 				...previous,
 				[id]: `Vedtaket for ${row.name} ble ikke lagret. ${message}`,

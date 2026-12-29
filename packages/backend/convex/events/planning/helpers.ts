@@ -3,8 +3,8 @@ import { INFO_EMAIL } from "@workspace/shared/constants/contact";
 import {
 	AGE_BY_ALCOHOL,
 	buildPlanningFormSchema,
+	isValidContactEmail,
 	type PlanningAnswers,
-	validContactEmail,
 } from "@workspace/shared/events/planning";
 import {
 	convertOsloDateTime,
@@ -17,7 +17,7 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import { listContacts } from "../../companies/contacts";
 import { findCompanyLogoUrl } from "../../companies/helper";
 import type { MutationCtx, QueryCtx } from "../../functions";
-import { accountForUser } from "../../iam/accounts";
+import { findUserAccount } from "../../iam/accounts";
 import { sanitizeRichText } from "../../jobListingOrders/sanitize";
 import { isValidEmailToken } from "../../lib/emailConfirmation";
 import { getHuginOrigin } from "../../lib/origins";
@@ -89,7 +89,7 @@ export async function getSender(ctx: QueryCtx, eventId: Id<"events">) {
 	const organizers = await getOrganizers(ctx, eventId);
 	const contacts = await Promise.all(
 		organizers.map(async (organizer) => {
-			const account = await accountForUser(ctx, organizer.userId, organizer.email);
+			const account = await findUserAccount(ctx, organizer.userId, organizer.email);
 			return {
 				...organizer,
 				email: account?.stage === "active" ? account.workspaceEmail : organizer.email,
@@ -111,7 +111,7 @@ export async function getSender(ctx: QueryCtx, eventId: Id<"events">) {
 		signature: main
 			? `${main.name}\n${position?.name ?? "Kontaktperson"} - Navet\n${main.email}`
 			: "",
-		complete: !!main && contacts.length >= 2 && contacts.every((o) => validContactEmail(o.email)),
+		complete: !!main && contacts.length >= 2 && contacts.every((o) => isValidContactEmail(o.email)),
 		mainName: main?.name ?? "",
 		mainEmail: main?.email ?? "",
 		contacts: contacts.map(({ name, email, role }) => ({ name, email, role })),
@@ -235,7 +235,7 @@ export async function buildInvitationPreview(
 ) {
 	const sender = await getSender(ctx, event._id);
 	const blockers = [
-		...(!validContactEmail(planning.contactEmail) || !planning.contactName.trim()
+		...(!isValidContactEmail(planning.contactEmail) || !planning.contactName.trim()
 			? ["Fyll inn navn og e-post til bedriftens kontaktperson."]
 			: []),
 		...(!sender.complete

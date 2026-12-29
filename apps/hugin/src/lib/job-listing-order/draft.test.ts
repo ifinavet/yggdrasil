@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { buildDraftSnapshot, parseDraft } from "./draft";
-import { emptyOrderForm } from "./form-values";
+import { createEmptyOrderForm } from "./form-values";
 
 describe("order draft", () => {
 	it("round-trips the form without the confirmation or honeypot", () => {
-		const values = { ...emptyOrderForm(), note: "Hei", confirmAmount: true, website: "spam" };
+		const values = { ...createEmptyOrderForm(), note: "Hei", confirmAmount: true, website: "spam" };
 		expect(parseDraft(JSON.parse(JSON.stringify(buildDraftSnapshot(values))))).toEqual({
 			...values,
 			confirmAmount: false,
@@ -14,7 +14,7 @@ describe("order draft", () => {
 
 	it("never stores the confirmation or honeypot", () => {
 		const snapshot = buildDraftSnapshot({
-			...emptyOrderForm(),
+			...createEmptyOrderForm(),
 			confirmAmount: true,
 			website: "spam",
 		});
@@ -24,6 +24,6 @@ describe("order draft", () => {
 	it("rejects missing and outdated drafts", () => {
 		expect(parseDraft(null)).toBeNull();
 		expect(parseDraft({ note: "Hei" })).toBeNull();
-		expect(parseDraft({ ...emptyOrderForm(), listings: [] })).toBeNull();
+		expect(parseDraft({ ...createEmptyOrderForm(), listings: [] })).toBeNull();
 	});
 });

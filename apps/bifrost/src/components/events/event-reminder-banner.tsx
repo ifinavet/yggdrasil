@@ -5,7 +5,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { REMINDER_INFO_MAX_LENGTH } from "@workspace/shared/events/reminder";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { CharacterCount } from "@workspace/ui/components/character-count";
 import {
@@ -52,7 +52,7 @@ export function EventReminderBanner({ eventId }: Readonly<{ eventId: Id<"events"
 		try {
 			await retry({ eventId });
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke sende påminnelsen. Prøv igjen."));
+			toast.error(getConvexErrorMessage(error, "Kunne ikke sende påminnelsen. Prøv igjen."));
 		} finally {
 			setRetrying(false);
 		}
@@ -130,7 +130,7 @@ function ReminderDialogBody({
 		try {
 			await task();
 		} catch (error) {
-			toast.error(convexErrorMessage(error, failure));
+			toast.error(getConvexErrorMessage(error, failure));
 		} finally {
 			setBusy(false);
 		}

@@ -23,11 +23,11 @@ import {
 } from "@/components/feedback/status-labels";
 import { useSelectedEventsStore } from "@/lib/stores/selected-events";
 import {
-	eventHref,
+	buildEventHref,
+	describeRegistrations,
 	type FeedbackStatus,
 	groupByMonth,
 	type OverviewEvent,
-	registrations,
 } from "./sections";
 
 const FEEDBACK_BADGE: Record<FeedbackStatus, { variant: "default" | "secondary"; label: string }> =
@@ -39,7 +39,7 @@ const FEEDBACK_BADGE: Record<FeedbackStatus, { variant: "default" | "secondary";
 	};
 
 function Registrations({ event, now }: Readonly<{ event: OverviewEvent; now: number }>) {
-	const summary = registrations(event, now);
+	const summary = describeRegistrations(event, now);
 	if (summary.kind === "note") {
 		return <span className="text-muted-foreground">{summary.text}</span>;
 	}
@@ -143,7 +143,7 @@ export function EventsTable({
 										<CompanyLogo name={event.companyName} url={event.companyLogoUrl} />
 										<div>
 											<Link
-												href={eventHref(event)}
+												href={buildEventHref(event)}
 												className="block font-medium after:absolute after:inset-0"
 											>
 												{event.title}

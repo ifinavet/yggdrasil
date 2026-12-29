@@ -12,20 +12,20 @@ import {
 	countSemesterPrikker,
 	countStudents,
 	FIRST_INSIGHT_START,
+	formatSemesterCode,
 	getFirstPurchase,
+	getInsightSemester,
+	getNextSemester,
+	getSameDateLastYear,
 	INVOICE_START,
 	type InsightEvent,
 	type InsightSemester,
-	insightSemester,
 	isPrikkSemesterMeasured,
 	listInsightSemesters,
-	nextSemester,
 	type Purchase,
 	parseSemesterCode,
 	type ReachGroup,
 	repeatNoShows,
-	sameDateLastYear,
-	semesterCode,
 	summarizeCompanyOffers,
 } from "@workspace/shared/insight";
 import { listDatedListingSales, type Sale } from "@workspace/shared/products";
@@ -229,11 +229,11 @@ function tallyNewcomers(
 	const newcomers = new Map<string, NewcomerTally>();
 	for (const event of held) {
 		const stats = stored.get(event._id);
-		const semester = insightSemester(event.eventStart);
+		const semester = getInsightSemester(event.eventStart);
 		const first = firstTimers.get(event._id);
 		if (!stats || !isIdentified(stats) || !semester || !first) continue;
 		const attended = new Set<string>(listAttendedUsers(stats));
-		const code = semesterCode(semester);
+		const code = formatSemesterCode(semester);
 		const entry = newcomers.get(code) ?? {
 			firstSeats: 0,
 			firstAttended: 0,
@@ -314,9 +314,9 @@ export const attendanceDetail = query({
 		const eligibleEvents: { registrants: Id<"users">[]; attended: Set<Id<"users">> }[] = [];
 		for (const event of held) {
 			const stats = stored.get(event._id);
-			const semester = insightSemester(event.eventStart);
+			const semester = getInsightSemester(event.eventStart);
 			if (!stats || !isIdentified(stats) || !semester) continue;
-			const code = semesterCode(semester);
+			const code = formatSemesterCode(semester);
 			registrantsBySemester.set(code, [
 				...(registrantsBySemester.get(code) ?? []),
 				{
@@ -479,10 +479,12 @@ async function loadAdmissionCounts(ctx: QueryCtx, now: number) {
 		.order("desc")
 		.take(MAX_ADMISSIONS);
 	return stored.flatMap((entry) => {
-		const semester = insightSemester(entry.applicationEndAt);
+		const semester = getInsightSemester(entry.applicationEndAt);
 		if (!semester) return [];
 		const { applications, accepted, cohorts, programs, groups } = entry;
-		return [{ code: semesterCode(semester), applications, accepted, cohorts, programs, groups }];
+		return [
+			{ code: formatSemesterCode(semester), applications, accepted, cohorts, programs, groups },
+		];
 	});
 }
 
@@ -501,13 +503,13 @@ export const students = query({
 				reportRows(ctx, now),
 				loadAdmissionCounts(ctx, now),
 			]);
-		const lastYearCutoff = sameDateLastYear(now);
+		const lastYearCutoff = getSameDateLastYear(now);
 		const registrants = new Map<string, Id<"users">[][]>();
 		const lastYearRegistrants = new Map<string, Id<"users">[][]>();
 		for (const event of held) {
-			const semester = insightSemester(event.eventStart);
+			const semester = getInsightSemester(event.eventStart);
 			if (!semester) continue;
-			const code = semesterCode(semester);
+			const code = formatSemesterCode(semester);
 			const stats = stored.get(event._id);
 			if (!stats) continue;
 			registrants.set(code, [...(registrants.get(code) ?? []), stats.registrants]);
@@ -518,8 +520,8 @@ export const students = query({
 				]);
 			}
 		}
-		const lastYearSemester = insightSemester(lastYearCutoff);
-		const lastYearCode = lastYearSemester ? semesterCode(lastYearSemester) : null;
+		const lastYearSemester = getInsightSemester(lastYearCutoff);
+		const lastYearCode = lastYearSemester ? formatSemesterCode(lastYearSemester) : null;
 		const firstTimers = collectFirstTimers(
 			held.flatMap((event) => {
 				const stats = stored.get(event._id);
@@ -532,8 +534,9 @@ export const students = query({
 			const firstTimerIds = new Set<string>();
 			let measured = false;
 			for (const event of held) {
-				const semester = insightSemester(event.eventStart);
-				if (!semester || semesterCode(semester) !== code || event.eventStart > until) continue;
+				const semester = getInsightSemester(event.eventStart);
+				if (!semester || formatSemesterCode(semester) !== code || event.eventStart > until)
+					continue;
 				const first = firstTimers.get(event._id);
 				if (!first) continue;
 				measured = true;
@@ -559,7 +562,7 @@ export const students = query({
 			[...registrants].map(([code, lists]) => [code, new Set<string>(lists.flat())]),
 		);
 		const prikkBySemester = countSemesterPrikker(prikkRows, (code) => registrantSets.get(code));
-		const openCode = semesterCode(open);
+		const openCode = formatSemesterCode(open);
 		const isCodeMeasured = (code: string) => {
 			const parsed = parseSemesterCode(code);
 			return parsed !== null && isPrikkSemesterMeasured(parsed, measuredFrom);
@@ -612,9 +615,9 @@ export const students = query({
 		const groupByCode = (list: readonly Doc<"feedbackReports">[]) => {
 			const groups = new Map<string, Doc<"feedbackReports">[]>();
 			for (const report of list) {
-				const semester = insightSemester(report.eventStart);
+				const semester = getInsightSemester(report.eventStart);
 				if (!semester) continue;
-				const code = semesterCode(semester);
+				const code = formatSemesterCode(semester);
 				groups.set(code, [...(groups.get(code) ?? []), report]);
 			}
 			return groups;
@@ -627,9 +630,9 @@ export const students = query({
 			{ code: string; product: string; ratings: number[] }
 		>();
 		for (const report of reports) {
-			const semester = insightSemester(report.eventStart);
+			const semester = getInsightSemester(report.eventStart);
 			if (!semester) continue;
-			const code = semesterCode(semester);
+			const code = formatSemesterCode(semester);
 			const product = productByEvent.get(report.eventId) ?? "Ukjent produkt";
 			const entry = ratingsByProduct.get(`${code}|${product}`) ?? {
 				code,
@@ -698,7 +701,7 @@ export const companies = query({
 		await requireRole(ctx, internalRoles);
 		const now = getHourStart(requested);
 		const open = getLatestSemester(now);
-		const target = nextSemester(open);
+		const target = getNextSemester(open);
 		const [
 			{ rows, events: held },
 			listings,
@@ -721,9 +724,9 @@ export const companies = query({
 		const feedback = new Map<string, Map<string, CompanyFeedback>>();
 		for (const report of reports) {
 			const companyId = eventCompany.get(report.eventId);
-			const semester = insightSemester(report.eventStart);
+			const semester = getInsightSemester(report.eventStart);
 			if (!companyId || !semester) continue;
-			const code = semesterCode(semester);
+			const code = formatSemesterCode(semester);
 			const feedbackByCode = feedback.get(companyId) ?? new Map<string, CompanyFeedback>();
 			const entry = feedbackByCode.get(code) ?? {
 				code,
@@ -778,9 +781,9 @@ export const companies = query({
 			...buildEventSales(held, companyNames),
 			...(await loadListingSales(ctx, listings, companyNames, listDatedListingSales)),
 		]) {
-			const semester = insightSemester(sale.soldAt);
+			const semester = getInsightSemester(sale.soldAt);
 			if (sale.excluded || !semester) continue;
-			const code = semesterCode(semester);
+			const code = formatSemesterCode(semester);
 			const salesByCode = sales.get(sale.companyId) ?? new Map<string, CompanySales>();
 			const entry = salesByCode.get(code) ?? { code, ore: 0, listings: 0 };
 			entry.ore += sale.revenueOre;
@@ -871,7 +874,7 @@ async function loadApplicationStatuses(ctx: QueryCtx, target: InsightSemester) {
 async function loadPlanDemand(ctx: QueryCtx, now: number) {
 	const plan = await Promise.all(
 		listInsightSemesters(now)
-			.concat(nextSemester(getLatestSemester(now)))
+			.concat(getNextSemester(getLatestSemester(now)))
 			.map(async (semester) => {
 				const storedSemester = await findSemesterByTerm(ctx, semester);
 				if (!storedSemester) return null;
@@ -892,7 +895,7 @@ async function loadPlanDemand(ctx: QueryCtx, now: number) {
 					),
 				);
 				return {
-					code: semesterCode(semester),
+					code: formatSemesterCode(semester),
 					applications: applications.length,
 					dates: dates.filter((date) => !date.closedLabel).length,
 					offers: summarizeCompanyOffers(offers.flat()),
@@ -926,7 +929,7 @@ export const revenue = query({
 				.order("desc")
 				.take(MAX_EVENTS),
 			loadPublishedListings(ctx, now),
-			buildBudget(ctx, nextSemester(getLatestSemester(now)), now),
+			buildBudget(ctx, getNextSemester(getLatestSemester(now)), now),
 			buildBudget(ctx, getLatestSemester(now), now),
 			sumInvoices(ctx, getLatestSemester(now), now),
 			loadSemesterDeclines(ctx),
@@ -941,12 +944,12 @@ export const revenue = query({
 			...(await loadListingSales(ctx, listings, companies, listDatedListingSales)),
 		].filter((sale) => !sale.excluded);
 		const rows: RevenueRow[] = sales.flatMap((sale) => {
-			const semester = insightSemester(sale.soldAt);
+			const semester = getInsightSemester(sale.soldAt);
 			if (!semester) return [];
 			return [
 				{
 					soldAt: sale.soldAt,
-					code: semesterCode(semester),
+					code: formatSemesterCode(semester),
 					product: sale.productName,
 					ore: sale.revenueOre,
 					quantity: sale.quantity,
@@ -980,7 +983,10 @@ async function loadSemesterDeclines(ctx: QueryCtx) {
 		if (!semester) return [];
 		return [
 			{
-				code: semesterCode({ semester: SEMESTER_BY_TERM[semester.term], year: semester.year }),
+				code: formatSemesterCode({
+					semester: SEMESTER_BY_TERM[semester.term],
+					year: semester.year,
+				}),
 				orgNumber: application.orgNumber,
 				at: offer.respondedAt ?? offer.sentAt,
 				reason: offer.declineReason ?? null,
@@ -1005,7 +1011,13 @@ async function sumInvoices(
 	now: number,
 ) {
 	const { start, end } = getEventSemesterRange(semester.semester, semester.year);
-	const totals = { code: semesterCode(semester), sentOre: 0, sent: 0, pendingOre: 0, pending: 0 };
+	const totals = {
+		code: formatSemesterCode(semester),
+		sentOre: 0,
+		sent: 0,
+		pendingOre: 0,
+		pending: 0,
+	};
 	await Promise.all(
 		(["sent", "pending"] as const).map(async (status) => {
 			const invoices = await ctx.db

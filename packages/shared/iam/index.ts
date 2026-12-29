@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { asciiSlug } from "../utils/slug";
+import { buildAsciiSlug } from "../utils/slug";
 
 export function normalizeEmail(email: string) {
 	return email.trim().toLowerCase();
@@ -16,7 +16,9 @@ export function isUioEmail(email: string) {
 }
 
 export function suggestWorkspaceEmail(firstName: string, lastName: string, domain: string) {
-	const local = [asciiSlug(firstName, "."), asciiSlug(lastName, ".")].filter(Boolean).join(".");
+	const local = [buildAsciiSlug(firstName, "."), buildAsciiSlug(lastName, ".")]
+		.filter(Boolean)
+		.join(".");
 	return local ? `${local}@${domain}` : "";
 }
 

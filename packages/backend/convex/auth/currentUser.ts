@@ -15,10 +15,10 @@ export async function getCurrentUser(ctx: AuthCtx) {
 	if (identity === null) {
 		return null;
 	}
-	return await userByExternalId(ctx, identity.subject);
+	return await findUserByExternalId(ctx, identity.subject);
 }
 
-export async function userByExternalId(ctx: AuthCtx, externalId: string) {
+export async function findUserByExternalId(ctx: AuthCtx, externalId: string) {
 	return await ctx.db
 		.query("users")
 		.withIndex("by_ExternalId", (q) => q.eq("externalId", externalId))

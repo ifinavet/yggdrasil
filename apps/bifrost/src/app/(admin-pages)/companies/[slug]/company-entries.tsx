@@ -1,7 +1,7 @@
 "use client";
 
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { Heading } from "@workspace/ui/components/title";
@@ -37,7 +37,7 @@ export function CompanyEntries<Entry extends { _id: string }>({
 
 	const handleRemove = (entry: Entry) =>
 		undoableDelete(`${getName(entry)} er slettet`, () => remove(entry)).catch((error) =>
-			toast.error(convexErrorMessage(error, removeErrorMessage)),
+			toast.error(getConvexErrorMessage(error, removeErrorMessage)),
 		);
 
 	return (

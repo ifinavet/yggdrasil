@@ -5,7 +5,7 @@ import { useConvexAuth } from "@workspace/auth/convex";
 import { api } from "@workspace/backend/convex/api";
 import type { ContactField } from "@workspace/shared/organization/contact";
 import { DAY_MS } from "@workspace/shared/time";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { FieldError } from "@workspace/ui/components/field";
@@ -87,7 +87,7 @@ function ContactForm({
 				toast.success("Lagret. Bifrost spør om resten om en uke.");
 			} catch (error) {
 				toast.error("Kunne ikke lagre alt", {
-					description: convexErrorMessage(error, "Prøv igjen om litt."),
+					description: getConvexErrorMessage(error, "Prøv igjen om litt."),
 				});
 			}
 		},

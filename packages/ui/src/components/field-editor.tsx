@@ -1,7 +1,7 @@
 "use client";
 
 import { useForm } from "@tanstack/react-form";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Field, FieldError } from "@workspace/ui/components/field";
 import { Input } from "@workspace/ui/components/input";
@@ -53,7 +53,7 @@ export function FieldEditor({
 				onClose();
 			} catch (error) {
 				toast.error(`Kunne ikke lagre ${label.toLowerCase()}`, {
-					description: convexErrorMessage(error, "Prøv igjen om litt."),
+					description: getConvexErrorMessage(error, "Prøv igjen om litt."),
 				});
 			}
 		},

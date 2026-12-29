@@ -41,7 +41,7 @@ function getOsloYearMonth(timestamp: number) {
 	return { year, monthIndex: month - 1 };
 }
 
-export function osloMonthName(timestamp: number): string {
+export function formatOsloMonthName(timestamp: number): string {
 	return MONTH_NAMES[getOsloYearMonth(timestamp).monthIndex] as string;
 }
 

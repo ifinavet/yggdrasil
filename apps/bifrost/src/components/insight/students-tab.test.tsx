@@ -51,7 +51,7 @@ function render(scope: SemesterScope, kull: string | null = null, shown = data) 
 		params: {
 			get: (key) => (key === "kull" ? kull : null),
 			update: vi.fn(),
-			hrefWith: () => "/insight",
+			buildHref: () => "/insight",
 		},
 	};
 	return renderToStaticMarkup(

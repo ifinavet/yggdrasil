@@ -1,10 +1,10 @@
 "use client";
 
-import { type AttendanceRow, formatShare, ratio } from "@workspace/shared/insight";
+import { type AttendanceRow, calculateRatio, formatShare } from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
 import { cn } from "@workspace/ui/lib/utils";
 import { INSIGHT_ACCENT_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
-import { type Breakdown, type BreakdownControls, rowsBreakdown } from "./bars";
+import { type Breakdown, type BreakdownControls, selectRowsBreakdown } from "./bars";
 import { isUnknownLabel } from "./format";
 import { InsightTable, type Legend } from "./insight-panel";
 import { TipMuted, useTip } from "./tooltip";
@@ -22,7 +22,7 @@ function pickLayout(rows: readonly AttendanceRow[]) {
 	return rows.length > MAX_TALL_ROWS ? LAYOUTS.compact : LAYOUTS.tall;
 }
 
-export function dotStep(biggest: number, maxDots: number) {
+export function calculateDotStep(biggest: number, maxDots: number) {
 	let power = 1;
 	while (true) {
 		for (const base of [1, 2, 5]) {
@@ -36,13 +36,15 @@ export function countMissed({ seats, attended, cancelled = 0 }: AttendanceRow) {
 	return seats - attended - cancelled;
 }
 
-export function mostMissedFirst(
+export function sortRowsByMissed(
 	rows: readonly AttendanceRow[],
 	isLast: (row: AttendanceRow) => boolean = isUnknownLabel,
 ) {
-	const missedShare = (row: AttendanceRow) => ratio(countMissed(row), row.seats) ?? 0;
+	const calculateMissedShare = (row: AttendanceRow) =>
+		calculateRatio(countMissed(row), row.seats) ?? 0;
 	return [...rows].sort(
-		(a, b) => Number(isLast(a)) - Number(isLast(b)) || missedShare(b) - missedShare(a),
+		(a, b) =>
+			Number(isLast(a)) - Number(isLast(b)) || calculateMissedShare(b) - calculateMissedShare(a),
 	);
 }
 
@@ -68,7 +70,7 @@ export function countDots(row: AttendanceRow, step: number) {
 }
 
 function findStep(rows: readonly AttendanceRow[]) {
-	return dotStep(Math.max(1, ...rows.map((row) => row.seats)), pickLayout(rows).maxDots);
+	return calculateDotStep(Math.max(1, ...rows.map((row) => row.seats)), pickLayout(rows).maxDots);
 }
 
 function drawDots(from: number, count: number, lanes: number) {
@@ -87,15 +89,15 @@ function Dots({
 	columns,
 }: Readonly<{ row: AttendanceRow; step: number; lanes: number; columns: number }>) {
 	const { missed, attended, cancelled } = countDots(row, step);
-	const own = Math.ceil((missed + attended + cancelled) / lanes);
-	const width = own * PITCH;
+	const laneLength = Math.ceil((missed + attended + cancelled) / lanes);
+	const width = laneLength * PITCH;
 	const cancelledPath = drawDots(missed + attended, cancelled, lanes);
 	return (
 		<svg
 			aria-hidden
 			viewBox={`0 0 ${width} ${lanes * PITCH}`}
 			className="block shrink-0"
-			style={{ width: `calc((100% - 9.5rem) * ${own / columns})`, maxWidth: width }}
+			style={{ width: `calc((100% - 9.5rem) * ${laneLength / columns})`, maxWidth: width }}
 			fill="none"
 			strokeLinecap="round"
 			strokeWidth={DOT}
@@ -147,7 +149,7 @@ function DotRow({
 						compact ? "text-base" : "text-2xl leading-tight @max-lg:text-xl",
 					)}
 				>
-					{formatShare(ratio(missed, row.seats) ?? 0)}
+					{formatShare(calculateRatio(missed, row.seats) ?? 0)}
 				</div>
 			</div>
 			<div className="flex min-w-0 items-center gap-3">
@@ -193,7 +195,7 @@ function DotTable({ label, rows }: Readonly<{ label: string; rows: readonly Atte
 			]}
 			rows={rows.map((row) => [
 				row.label,
-				formatShare(ratio(countMissed(row), row.seats) ?? 0),
+				formatShare(calculateRatio(countMissed(row), row.seats) ?? 0),
 				formatCount(countMissed(row)),
 				...(hasCancelled ? [formatCount(row.cancelled ?? 0)] : []),
 				formatCount(row.seats),
@@ -203,7 +205,7 @@ function DotTable({ label, rows }: Readonly<{ label: string; rows: readonly Atte
 	);
 }
 
-function dotLegend(rows: readonly AttendanceRow[]): Legend[] {
+function buildDotLegend(rows: readonly AttendanceRow[]): Legend[] {
 	const step = findStep(rows);
 	return [
 		{ name: "Kom ikke", color: INSIGHT_ACCENT_COLOR, mark: "dot" },
@@ -217,18 +219,18 @@ function dotLegend(rows: readonly AttendanceRow[]): Legend[] {
 	];
 }
 
-export function dotBreakdown(
+export function buildDotBreakdown(
 	key: string,
 	{ title, column }: { title: string; column: string },
 	rows: readonly AttendanceRow[],
 	controls: BreakdownControls = {},
 ): Breakdown | null {
-	return rowsBreakdown(rows, {
+	return selectRowsBreakdown(rows, {
 		key,
 		title,
 		body: <DotRows rows={rows} />,
 		table: <DotTable label={column} rows={rows} />,
-		legend: dotLegend(rows),
+		legend: buildDotLegend(rows),
 		...controls,
 	});
 }

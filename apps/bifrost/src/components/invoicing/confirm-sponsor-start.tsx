@@ -8,7 +8,7 @@ import {
 	sponsorStartSchema,
 } from "@workspace/shared/organization/sponsor-start";
 import { formatDay, toIsoDay } from "@workspace/shared/time";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Calendar } from "@workspace/ui/components/calendar";
 import { TextareaField } from "@workspace/ui/components/form-fields";
@@ -32,7 +32,7 @@ export function ConfirmSponsorStart({ companyId }: Readonly<{ companyId: Id<"com
 				await confirmStart({ companyId, ...value });
 				toast.success("Startdatoen er bekreftet.");
 			} catch (error) {
-				toast.error(convexErrorMessage(error, "Kunne ikke bekrefte startdatoen."));
+				toast.error(getConvexErrorMessage(error, "Kunne ikke bekrefte startdatoen."));
 			}
 		},
 	});

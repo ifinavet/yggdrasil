@@ -5,7 +5,7 @@ import type { Doc } from "@workspace/backend/convex/dataModel";
 import { matchRowProduct } from "@workspace/shared/products";
 import { formatStudentRange, STATUS_LABELS } from "@workspace/shared/semester/labels";
 import { formatDay } from "@workspace/shared/time";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
 import { cn } from "@workspace/ui/lib/utils";
@@ -115,13 +115,13 @@ export function AssignCell({
 					label: "Angre",
 					onClick: () => {
 						assignDate({ applicationId: application._id, date: from }).catch((error) =>
-							toast.error(convexErrorMessage(error, "Kunne ikke angre. Prøv igjen.")),
+							toast.error(getConvexErrorMessage(error, "Kunne ikke angre. Prøv igjen.")),
 						);
 					},
 				},
 			});
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke flytte datoen. Prøv igjen."));
+			toast.error(getConvexErrorMessage(error, "Kunne ikke flytte datoen. Prøv igjen."));
 		}
 	};
 

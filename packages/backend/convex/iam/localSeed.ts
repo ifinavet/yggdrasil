@@ -5,7 +5,7 @@ import { getBoardTermEnd } from "@workspace/shared/organization/term";
 import { HOUR_MS } from "@workspace/shared/time";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { AccessRole } from "../auth/accessRights";
-import { userByExternalId } from "../auth/currentUser";
+import { findUserByExternalId } from "../auth/currentUser";
 import { purge, withDeleted } from "../deletions/database";
 import { internalMutation, type MutationCtx } from "../functions";
 import { requireLocalDeployment } from "../products/localSeed";
@@ -130,7 +130,7 @@ async function insertMembers(ctx: MutationCtx, updatedAt: number) {
 			updatedAt,
 		);
 	}
-	const developer = await userByExternalId(ctx, localIdentity.subject);
+	const developer = await findUserByExternalId(ctx, localIdentity.subject);
 	if (developer) {
 		await ctx.db.insert("internals", {
 			userId: developer._id,

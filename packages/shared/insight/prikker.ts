@@ -1,5 +1,5 @@
 import { getEventSemesterRange } from "../time";
-import { type InsightSemester, insightSemester, semesterCode } from "./semesters";
+import { formatSemesterCode, getInsightSemester, type InsightSemester } from "./semesters";
 
 export type PrikkRow = { userId: string; at: number; severity: number };
 
@@ -19,9 +19,9 @@ export function countSemesterPrikker(
 ) {
 	const semesterTotals = new Map<string, { prikker: number; users: Set<string> }>();
 	for (const row of rows) {
-		const semester = insightSemester(row.at);
+		const semester = getInsightSemester(row.at);
 		if (!semester) continue;
-		const code = semesterCode(semester);
+		const code = formatSemesterCode(semester);
 		const entry = semesterTotals.get(code) ?? { prikker: 0, users: new Set<string>() };
 		entry.prikker += row.severity;
 		const registrants = getRegistrants(code);

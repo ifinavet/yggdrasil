@@ -4,7 +4,7 @@ import { useForm, useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
 import { type PositionValues, positionSchema } from "@workspace/shared/organization/position";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { TextField } from "@workspace/ui/components/form-fields";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation, useQuery } from "convex/react";
@@ -107,7 +107,7 @@ function PositionForm({
 				onClose();
 			} catch (error) {
 				toast.error("Kunne ikke lagre vervet", {
-					description: convexErrorMessage(error, "Prøv igjen om litt."),
+					description: getConvexErrorMessage(error, "Prøv igjen om litt."),
 				});
 			}
 		},

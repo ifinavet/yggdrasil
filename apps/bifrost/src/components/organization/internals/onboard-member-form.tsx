@@ -3,7 +3,7 @@
 import { useForm, useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import { buildOnboardingSchema, suggestWorkspaceEmail } from "@workspace/shared/iam";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { LabeledField, TextField } from "@workspace/ui/components/form-fields";
 import { useMutation } from "convex/react";
 import { useMemo } from "react";
@@ -48,7 +48,7 @@ export function OnboardMemberForm({
 				onClose();
 			} catch (error) {
 				toast.error("Kunne ikke legge til personen", {
-					description: convexErrorMessage(error, "Prøv igjen om litt."),
+					description: getConvexErrorMessage(error, "Prøv igjen om litt."),
 				});
 			}
 		},

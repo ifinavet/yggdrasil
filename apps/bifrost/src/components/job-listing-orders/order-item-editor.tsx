@@ -10,7 +10,7 @@ import {
 	type OrderListing,
 } from "@workspace/shared/job-listing-orders";
 import { osloToday } from "@workspace/shared/time";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { FieldGroup } from "@workspace/ui/components/field";
 import { LabeledField, SelectField, TextField } from "@workspace/ui/components/form-fields";
@@ -39,7 +39,7 @@ export function OrderItemEditor({
 				toast.success("Annonsen er oppdatert");
 				onDone();
 			} catch (error) {
-				toast.error(convexErrorMessage(error, "Kunne ikke lagre annonsen."));
+				toast.error(getConvexErrorMessage(error, "Kunne ikke lagre annonsen."));
 			}
 		},
 	});

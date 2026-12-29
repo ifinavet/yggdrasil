@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
-import { internalRoles, superAdminRoles, userHasRole } from "../auth/accessRights";
+import { hasUserRole, internalRoles, superAdminRoles } from "../auth/accessRights";
 import { getCurrentUser, getCurrentUserOrThrow } from "../auth/currentUser";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
 import { isOnBoard } from "../users/organization/heldPosition";
@@ -8,9 +8,9 @@ import { findCallerInternal } from "../users/organization/helper";
 import { updateMember } from "../users/organization/history";
 
 export async function getPlanRights(ctx: QueryCtx | MutationCtx, userId: Id<"users">) {
-	if (await userHasRole(ctx, userId, superAdminRoles))
+	if (await hasUserRole(ctx, userId, superAdminRoles))
 		return { canPlan: true, canManageAccess: true };
-	if (!(await userHasRole(ctx, userId, internalRoles)))
+	if (!(await hasUserRole(ctx, userId, internalRoles)))
 		return { canPlan: false, canManageAccess: false };
 	const internal = await findCallerInternal(ctx, userId);
 	const onBoard = internal !== null && isOnBoard(internal);

@@ -4,7 +4,7 @@ import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import { internalRoles, requireRole } from "../auth/accessRights";
-import { companyWithLogo, getOrganizers } from "../events/queries";
+import { getOrganizers, loadCompanyWithLogo } from "../events/queries";
 import {
 	formatAlertSentence,
 	formatOrganizerNames,
@@ -108,7 +108,7 @@ export const detectAlerts = internalMutation({
 				const snapshot = await loadLiveState(ctx, event, now);
 				const rule = RULE_FOR_STATUS[snapshot.status.kind];
 				if (!rule || (await hasRecentAlert(ctx, event, rule, now))) return null;
-				const { name } = await companyWithLogo(ctx, event.hostingCompany);
+				const { name } = await loadCompanyWithLogo(ctx, event.hostingCompany);
 				return { event, rule, ...describeAlert(rule, event, name, snapshot) };
 			}),
 		);

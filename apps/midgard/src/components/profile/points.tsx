@@ -1,6 +1,6 @@
 import { getAuthToken } from "@workspace/auth";
 import { api } from "@workspace/backend/convex/api";
-import { POINT_LIMIT, totalPoints } from "@workspace/shared/constants";
+import { POINT_LIMIT, sumPoints } from "@workspace/shared/constants";
 import { EVENT_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Box } from "@workspace/ui/components/box";
@@ -23,7 +23,7 @@ export default async function Points({ className }: Readonly<{ className?: strin
 	const token = await getAuthToken();
 	const points = await fetchQuery(api.points.queries.getCurrentStudentsPoints, {}, { token });
 
-	const numberOfPoints = totalPoints(points ?? []);
+	const numberOfPoints = sumPoints(points ?? []);
 
 	return (
 		<Box

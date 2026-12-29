@@ -17,14 +17,14 @@ import { Availability } from "../interviews/availability";
 import { CancelInterviewDialog } from "../interviews/cancel-interview-dialog";
 import { InterviewDialog } from "../interviews/interview-dialog";
 import {
+	buildRoomUrl,
 	type Candidate,
 	type Decision,
-	decisionLocked,
 	describeMissingInterview,
 	type getDecisionDeliveryState,
 	type Interviewer,
+	isDecisionLocked,
 	offerLabels,
-	roomUrl,
 	type Settings,
 	watchInterviewStarts,
 } from "../model";
@@ -287,7 +287,11 @@ export function CandidateDialog({
 												}}
 											/>
 										</Label>
-										<a href={roomUrl(roomDraft || interview.room)} target="_blank" rel="noreferrer">
+										<a
+											href={buildRoomUrl(roomDraft || interview.room)}
+											target="_blank"
+											rel="noreferrer"
+										>
 											<MapPin size={15} />
 											{roomDraft || interview.room}
 											<ExternalLink size={13} />
@@ -359,7 +363,7 @@ export function CandidateDialog({
 										Lagre rom
 									</ActionButton>
 								)}
-								{candidate.decision === "accepted" && !decisionLocked(candidate) && (
+								{candidate.decision === "accepted" && !isDecisionLocked(candidate) && (
 									<ActionButton
 										hint="Endre tilbudet til denne søkeren uten å sende det."
 										variant="outline"

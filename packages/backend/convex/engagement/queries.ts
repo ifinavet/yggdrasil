@@ -3,7 +3,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalRoles, requireRole } from "../auth/accessRights";
 import { findOrganizerRole } from "../events/helper";
-import { companyLoader, companyWithLogo } from "../events/queries";
+import { createCompanyLoader, loadCompanyWithLogo } from "../events/queries";
 import {
 	isReminderPlanned,
 	REMINDER_KINDS,
@@ -45,7 +45,7 @@ export const upcoming = query({
 	args: { now: v.number() },
 	handler: async (ctx, { now }) => {
 		const user = await requireRole(ctx, internalRoles);
-		const loadCompany = companyLoader(ctx);
+		const loadCompany = createCompanyLoader(ctx);
 		const events = await Promise.all(
 			(await listUpcomingEvents(ctx, now, UPCOMING_EVENTS)).map(async (event) => {
 				const live = await loadLiveState(ctx, event, now);
@@ -292,7 +292,7 @@ export const paceCurve = query({
 				projected: calculateProjectedCount(progress),
 			}));
 
-		const company = await companyWithLogo(ctx, event.hostingCompany);
+		const company = await loadCompanyWithLogo(ctx, event.hostingCompany);
 		return {
 			title: event.title,
 			companyName: company.name,

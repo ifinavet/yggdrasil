@@ -1,7 +1,7 @@
 import {
+	convertKronerToOre,
 	convertOreToKroner,
 	DEFAULT_VAT_RATE,
-	kronerToOre,
 	type ProductCategory,
 	type ProductInput,
 	productInputSchema,
@@ -59,7 +59,7 @@ function parseDecimal(value: string): number | undefined {
 
 function parseKronerInput(value: string): number | undefined {
 	const kroner = parseDecimal(value);
-	return kroner === undefined ? undefined : kronerToOre(kroner);
+	return kroner === undefined ? undefined : convertKronerToOre(kroner);
 }
 
 function formatKronerInput(ore: number | undefined): string {

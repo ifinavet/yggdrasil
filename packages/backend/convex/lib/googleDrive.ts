@@ -3,8 +3,8 @@
 import { GOOGLE_DRIVE_API_URL } from "@workspace/shared/constants";
 import { ConvexError } from "convex/values";
 import type { GoogleConfig } from "../iam/config";
-import { googleAuth } from "../iam/google";
-import { statusCode } from "../iam/googleCalendar";
+import { createGoogleAuth } from "../iam/google";
+import { getStatusCode } from "../iam/googleCalendar";
 
 export const DRIVE_DOCUMENT = "application/vnd.google-apps.document";
 export const DRIVE_FOLDER = "application/vnd.google-apps.folder";
@@ -40,12 +40,12 @@ export function quote(value: string) {
 }
 
 export function createDriveCall(config: GoogleConfig, scope: string): DriveCall {
-	const auth = googleAuth(config, null, scope);
+	const auth = createGoogleAuth(config, null, scope);
 	return async <T>(action: string, url: string, request: DriveRequest = {}) => {
 		try {
 			return (await auth.request<T>({ url, ...request })).data;
 		} catch (error) {
-			throw new DriveError(action, statusCode(error));
+			throw new DriveError(action, getStatusCode(error));
 		}
 	};
 }
@@ -56,7 +56,7 @@ export async function listFiles<File>(
 	conditions: readonly string[],
 	fields: string,
 ) {
-	const found: File[] = [];
+	const matchedFiles: File[] = [];
 	let pageToken: string | undefined;
 	do {
 		const page = await call<{ files?: File[]; nextPageToken?: string }>(
@@ -74,13 +74,13 @@ export async function listFiles<File>(
 				},
 			},
 		);
-		found.push(...(page.files ?? []));
+		matchedFiles.push(...(page.files ?? []));
 		pageToken = page.nextPageToken;
 	} while (pageToken);
-	return found;
+	return matchedFiles;
 }
 
-export async function exportMarkdown(call: DriveCall, action: string, docId: string) {
+export async function downloadMarkdown(call: DriveCall, action: string, docId: string) {
 	const markdown = await call<string>(action, `${GOOGLE_DRIVE_API_URL}/${docId}/export`, {
 		params: { mimeType: "text/markdown" },
 		responseType: "text",

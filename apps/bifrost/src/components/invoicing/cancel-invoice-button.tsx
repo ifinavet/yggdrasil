@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmButton } from "@workspace/ui/components/confirm-button";
 import { useMutation } from "convex/react";
@@ -16,7 +16,7 @@ export function CancelInvoiceButton({ invoiceId }: Readonly<{ invoiceId: Id<"inv
 			await cancel({ invoiceId });
 			toast.success("Fakturaen er avbrutt.");
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke avbryte fakturaen."));
+			toast.error(getConvexErrorMessage(error, "Kunne ikke avbryte fakturaen."));
 		}
 	};
 

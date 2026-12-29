@@ -3,7 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import { ORDER_RECEIPT_REDIRECT_SECONDS } from "@workspace/shared/job-listing-orders";
 import { formatNokFromOre } from "@workspace/shared/products";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { FieldError, FieldLabel } from "@workspace/ui/components/field";
@@ -126,7 +126,7 @@ function ReceiptFeedback({ token }: Readonly<{ token: string }>) {
 		} catch (error) {
 			setState({
 				status: "failed",
-				message: convexErrorMessage(error, receiptCopy.feedbackFailed),
+				message: getConvexErrorMessage(error, receiptCopy.feedbackFailed),
 			});
 		}
 	};

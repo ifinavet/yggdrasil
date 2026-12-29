@@ -1,7 +1,7 @@
 import { JOB_LISTING_ORDER_DEFAULTS } from "@workspace/shared/job-listing-orders";
 import { describe, expect, it } from "vitest";
 import { companyCopy } from "./copy";
-import { emptyOrderForm, type OrderFormValues } from "./form-values";
+import { createEmptyOrderForm, type OrderFormValues } from "./form-values";
 import {
 	buildSubmissionAttempt,
 	findOrderFormErrors,
@@ -27,7 +27,7 @@ const listing = {
 };
 
 function createValidValues(overrides: Partial<OrderFormValues> = {}): OrderFormValues {
-	const values = emptyOrderForm();
+	const values = createEmptyOrderForm();
 	return {
 		...values,
 		company: { ...values.company, companyId: "company-1" },
@@ -188,7 +188,7 @@ describe("findOrderFormErrors", () => {
 	it("requires a typed or picked billing address, and a reference", () => {
 		const collectBillingErrors = (given: Partial<OrderFormValues["billing"]>) =>
 			findOrderFormErrors(
-				createValidValues({ billing: { ...emptyOrderForm().billing, ...given } }),
+				createValidValues({ billing: { ...createEmptyOrderForm().billing, ...given } }),
 				context,
 				settings,
 				today,

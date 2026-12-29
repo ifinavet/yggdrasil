@@ -1,7 +1,12 @@
 import type { AttendanceRow } from "@workspace/shared/insight";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { countDots, dotBreakdown, dotStep, mostMissedFirst } from "./attendance-dots";
+import {
+	buildDotBreakdown,
+	calculateDotStep,
+	countDots,
+	sortRowsByMissed,
+} from "./attendance-dots";
 
 function createAttendanceRow(overrides: Partial<AttendanceRow> = {}): AttendanceRow {
 	return { label: "2 til 6 dager før", seats: 41, attended: 31, events: 3, ...overrides };
@@ -9,7 +14,7 @@ function createAttendanceRow(overrides: Partial<AttendanceRow> = {}): Attendance
 
 const title = { title: "Tittel", column: "Gruppe" };
 
-describe("dotStep", () => {
+describe("calculateDotStep", () => {
 	it.each([
 		[1, 1],
 		[150, 1],
@@ -19,7 +24,7 @@ describe("dotStep", () => {
 		[751, 10],
 		[4200, 50],
 	])("lets %i registrations fit with %i per dot", (biggest, step) => {
-		expect(dotStep(biggest, 150)).toBe(step);
+		expect(calculateDotStep(biggest, 150)).toBe(step);
 	});
 });
 
@@ -74,7 +79,7 @@ describe("countDots rounding", () => {
 	});
 });
 
-describe("mostMissedFirst", () => {
+describe("sortRowsByMissed", () => {
 	const rows = [
 		createAttendanceRow({ label: "Ukjent mat", seats: 10, attended: 0 }),
 		createAttendanceRow({ label: "Taco", seats: 100, attended: 90 }),
@@ -82,7 +87,7 @@ describe("mostMissedFirst", () => {
 	];
 
 	it("ranks by share that did not come and keeps unknown last", () => {
-		expect(mostMissedFirst(rows).map(({ label }) => label)).toEqual([
+		expect(sortRowsByMissed(rows).map(({ label }) => label)).toEqual([
 			"Pizza",
 			"Taco",
 			"Ukjent mat",
@@ -90,21 +95,21 @@ describe("mostMissedFirst", () => {
 	});
 
 	it("lets the caller decide which rows go last", () => {
-		const labels = mostMissedFirst(rows, ({ seats }) => seats < 20).map(({ label }) => label);
+		const labels = sortRowsByMissed(rows, ({ seats }) => seats < 20).map(({ label }) => label);
 		expect(labels).toEqual(["Taco", "Ukjent mat", "Pizza"]);
 	});
 });
 
-describe("dotBreakdown", () => {
+describe("buildDotBreakdown", () => {
 	it("shows the share that did not come and how many had registered", () => {
-		const html = renderToStaticMarkup(dotBreakdown("k", title, [createAttendanceRow()])?.body);
+		const html = renderToStaticMarkup(buildDotBreakdown("k", title, [createAttendanceRow()])?.body);
 		expect(html).toMatch(/24\s%/);
 		expect(html).toContain("41 påmeldte");
 	});
 
 	it("explains the scale only when a dot is more than one registration", () => {
 		const listLegendNames = (seats: number) =>
-			dotBreakdown("k", title, [createAttendanceRow({ seats, attended: seats })])?.legend?.map(
+			buildDotBreakdown("k", title, [createAttendanceRow({ seats, attended: seats })])?.legend?.map(
 				({ name }) => name,
 			);
 		expect(listLegendNames(41)).toEqual(["Kom ikke", "Kom"]);
@@ -112,8 +117,11 @@ describe("dotBreakdown", () => {
 	});
 
 	it("hides an empty panel unless its filter emptied it", () => {
-		expect(dotBreakdown("k", title, [])).toBeNull();
-		const filtered = dotBreakdown("k", title, [], { controls: "filter", alwaysShowControls: true });
+		expect(buildDotBreakdown("k", title, [])).toBeNull();
+		const filtered = buildDotBreakdown("k", title, [], {
+			controls: "filter",
+			alwaysShowControls: true,
+		});
 		expect(renderToStaticMarkup(filtered?.body)).toContain("Ingen arrangementer for valget");
 	});
 });

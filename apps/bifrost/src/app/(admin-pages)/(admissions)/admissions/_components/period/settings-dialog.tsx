@@ -38,10 +38,10 @@ import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation, useQuery } from "convex/react";
 import { useEffect, useReducer, useState } from "react";
 import {
+	buildRoomUrl,
 	calculateMinimumDates,
 	defaults,
 	type Overview,
-	roomUrl,
 	watchInterviewStarts,
 } from "../model";
 import { CloseDialog } from "./close-dialog";
@@ -174,12 +174,12 @@ export function SettingsDialog({
 						<TextField field={field} label="Standardrom" id="default-room" required />
 						{field.state.value.trim() && (
 							<a
-								href={roomUrl(field.state.value)}
+								href={buildRoomUrl(field.state.value)}
 								target="_blank"
 								rel="noreferrer"
 								className="w-fit text-sm text-muted-foreground underline-offset-4 hover:underline"
 							>
-								{roomUrl(field.state.value).replace("https://", "")}
+								{buildRoomUrl(field.state.value).replace("https://", "")}
 							</a>
 						)}
 					</div>

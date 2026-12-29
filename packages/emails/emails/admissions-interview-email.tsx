@@ -1,5 +1,5 @@
 import { EVENT_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
-import { IFI_ADDRESS, IFI_MAP_URL, roomUrl } from "@workspace/shared/constants/urls";
+import { buildRoomUrl, IFI_ADDRESS, IFI_MAP_URL } from "@workspace/shared/constants/urls";
 import { Link, Section, Text } from "react-email";
 import { EmailButton, EmailLayout } from "../components/email-layout.js";
 export default function AdmissionsInterviewEmail({
@@ -53,7 +53,7 @@ export default function AdmissionsInterviewEmail({
 					Sted: Institutt for informatikk (IFI), <Link href={IFI_MAP_URL}>{IFI_ADDRESS}</Link>
 				</Text>
 				<Text>
-					Rom: <Link href={roomUrl(room)}>{room}</Link>
+					Rom: <Link href={buildRoomUrl(room)}>{room}</Link>
 				</Text>
 			</Section>
 			{calendarUrl && (

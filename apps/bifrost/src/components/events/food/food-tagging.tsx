@@ -3,7 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { parseSemesterKey } from "@workspace/shared/products";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Badge } from "@workspace/ui/components/badge";
 import { TableCell, TableHead } from "@workspace/ui/components/table";
 import { useMutation, useQuery } from "convex/react";
@@ -45,7 +45,7 @@ export function FoodTagging() {
 		try {
 			await assign({ eventIds: [eventId], foodItem: next });
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke sette mat."));
+			toast.error(getConvexErrorMessage(error, "Kunne ikke sette mat."));
 		}
 	};
 

@@ -1,24 +1,24 @@
 import { describe, expect, it } from "vitest";
 import {
-	eventHref,
+	buildEventHref,
+	describeRegistrations,
 	groupByMonth,
 	matchesSearch,
 	type OverviewEvent,
-	registrations,
 	splitIntoSections,
 } from "./sections";
 
 const NOW = Date.parse("2026-08-24T10:00:00Z");
-const BEFORE_NOW = Date.parse("2026-08-11T15:30:00Z");
-const AFTER_NOW = Date.parse("2026-09-08T14:15:00Z");
+const PAST_TIME = Date.parse("2026-08-11T15:30:00Z");
+const FUTURE_TIME = Date.parse("2026-09-08T14:15:00Z");
 
-function overviewEvent(overrides: Partial<OverviewEvent> = {}): OverviewEvent {
+function createOverviewEvent(overrides: Partial<OverviewEvent> = {}): OverviewEvent {
 	return {
 		_id: "event1" as OverviewEvent["_id"],
 		slug: "workshop-med-jetbrains",
 		title: "Workshop med JetBrains",
-		eventStart: AFTER_NOW,
-		registrationOpens: BEFORE_NOW,
+		eventStart: FUTURE_TIME,
+		registrationOpens: PAST_TIME,
 		location: "Escape",
 		participationLimit: 50,
 		externalEvent: false,
@@ -36,24 +36,24 @@ function overviewEvent(overrides: Partial<OverviewEvent> = {}): OverviewEvent {
 
 describe("splitIntoSections", () => {
 	it("shows my upcoming events and my past events with a report to review", () => {
-		const upcomingMine = overviewEvent({ title: "Kommende", myRole: "medhjelper" });
-		const pastWithDraft = overviewEvent({
+		const upcomingMine = createOverviewEvent({ title: "Kommende", myRole: "medhjelper" });
+		const pastWithDraft = createOverviewEvent({
 			title: "Gjennomført med rapport",
-			eventStart: BEFORE_NOW,
+			eventStart: PAST_TIME,
 			myRole: "hovedansvarlig",
 			feedbackStatus: "draft",
 		});
-		const pastDelivered = overviewEvent({
+		const pastDelivered = createOverviewEvent({
 			title: "Gjennomført levert",
-			eventStart: BEFORE_NOW,
+			eventStart: PAST_TIME,
 			myRole: "hovedansvarlig",
 			feedbackStatus: "delivered",
 		});
-		const notMine = overviewEvent({ title: "Andres" });
-		const unpublishedMine = overviewEvent({ published: false, myRole: "hovedansvarlig" });
+		const otherOwnerEvent = createOverviewEvent({ title: "Andres" });
+		const unpublishedMine = createOverviewEvent({ published: false, myRole: "hovedansvarlig" });
 
 		const { mine } = splitIntoSections(
-			[pastWithDraft, pastDelivered, upcomingMine, notMine, unpublishedMine],
+			[pastWithDraft, pastDelivered, upcomingMine, otherOwnerEvent, unpublishedMine],
 			NOW,
 		);
 
@@ -61,10 +61,10 @@ describe("splitIntoSections", () => {
 	});
 
 	it("splits published events into upcoming ascending and past newest first", () => {
-		const first = overviewEvent({ title: "Først", eventStart: BEFORE_NOW - 1000 });
-		const second = overviewEvent({ title: "Andre", eventStart: BEFORE_NOW });
-		const third = overviewEvent({ title: "Tredje", eventStart: AFTER_NOW });
-		const hidden = overviewEvent({ title: "Skjult", published: false });
+		const first = createOverviewEvent({ title: "Først", eventStart: PAST_TIME - 1000 });
+		const second = createOverviewEvent({ title: "Andre", eventStart: PAST_TIME });
+		const third = createOverviewEvent({ title: "Tredje", eventStart: FUTURE_TIME });
+		const hidden = createOverviewEvent({ title: "Skjult", published: false });
 
 		const { upcoming, past, unpublished } = splitIntoSections([first, second, third, hidden], NOW);
 
@@ -74,25 +74,28 @@ describe("splitIntoSections", () => {
 	});
 
 	it("keeps my events while the search filters the other sections", () => {
-		const mineUpcoming = overviewEvent({ title: "Workshop med JetBrains", myRole: "medhjelper" });
-		const other = overviewEvent({ title: "Kodekveld", companyName: "Kantega" });
-		const hidden = overviewEvent({ title: "Skjult", companyName: "Bekk", published: false });
+		const mineUpcoming = createOverviewEvent({
+			title: "Workshop med JetBrains",
+			myRole: "medhjelper",
+		});
+		const kanbanEvent = createOverviewEvent({ title: "Kodekveld", companyName: "Kantega" });
+		const hidden = createOverviewEvent({ title: "Skjult", companyName: "Bekk", published: false });
 
 		const { mine, upcoming, unpublished } = splitIntoSections(
-			[mineUpcoming, other, hidden],
+			[mineUpcoming, kanbanEvent, hidden],
 			NOW,
 			"kantega",
 		);
 
 		expect(mine).toEqual([mineUpcoming]);
-		expect(upcoming).toEqual([other]);
+		expect(upcoming).toEqual([kanbanEvent]);
 		expect(unpublished).toEqual([]);
 	});
 });
 
 describe("matchesSearch", () => {
 	it("matches title, company or lead regardless of case, and everything when empty", () => {
-		const event = overviewEvent({
+		const event = createOverviewEvent({
 			title: "Kodekveld",
 			companyName: "Kantega",
 			leadName: "Victor Uhnger",
@@ -106,7 +109,7 @@ describe("matchesSearch", () => {
 	});
 
 	it("ignores a missing lead", () => {
-		const event = overviewEvent({ leadName: null });
+		const event = createOverviewEvent({ leadName: null });
 
 		expect(matchesSearch(event, "uhnger")).toBe(false);
 	});
@@ -114,9 +117,11 @@ describe("matchesSearch", () => {
 
 describe("groupByMonth", () => {
 	it("groups consecutive events by their month in Oslo", () => {
-		const lateAugustInOslo = overviewEvent({ eventStart: Date.parse("2026-08-31T22:30:00Z") });
-		const september = overviewEvent({ eventStart: AFTER_NOW });
-		const august = overviewEvent({ eventStart: BEFORE_NOW });
+		const lateAugustInOslo = createOverviewEvent({
+			eventStart: Date.parse("2026-08-31T22:30:00Z"),
+		});
+		const september = createOverviewEvent({ eventStart: FUTURE_TIME });
+		const august = createOverviewEvent({ eventStart: PAST_TIME });
 
 		const groups = groupByMonth([august, lateAugustInOslo, september]);
 
@@ -129,23 +134,30 @@ describe("groupByMonth", () => {
 
 describe("registrations", () => {
 	it("describes why an event has no count", () => {
-		expect(registrations(overviewEvent({ published: false }), NOW)).toEqual({
+		expect(describeRegistrations(createOverviewEvent({ published: false }), NOW)).toEqual({
 			kind: "note",
 			text: "Upublisert",
 		});
-		expect(registrations(overviewEvent({ externalEvent: true }), NOW)).toEqual({
+		expect(describeRegistrations(createOverviewEvent({ externalEvent: true }), NOW)).toEqual({
 			kind: "note",
 			text: "Ekstern påmelding",
 		});
 		expect(
-			registrations(overviewEvent({ registrationOpens: Date.parse("2026-08-27T10:00:00Z") }), NOW),
+			describeRegistrations(
+				createOverviewEvent({ registrationOpens: Date.parse("2026-08-27T10:00:00Z") }),
+				NOW,
+			),
 		).toEqual({ kind: "note", text: "Åpner 27. aug." });
 	});
 
 	it("counts registrations once registration has opened", () => {
-		const event = overviewEvent({ registeredCount: 60, participationLimit: 60, waitlistCount: 8 });
+		const event = createOverviewEvent({
+			registeredCount: 60,
+			participationLimit: 60,
+			waitlistCount: 8,
+		});
 
-		expect(registrations(event, NOW)).toEqual({
+		expect(describeRegistrations(event, NOW)).toEqual({
 			kind: "count",
 			registered: 60,
 			limit: 60,
@@ -154,8 +166,8 @@ describe("registrations", () => {
 	});
 });
 
-describe("eventHref", () => {
+describe("buildEventHref", () => {
 	it("uses the id, so events that share a slug open themselves", () => {
-		expect(eventHref(overviewEvent())).toBe("/events/event1");
+		expect(buildEventHref(createOverviewEvent())).toBe("/events/event1");
 	});
 });

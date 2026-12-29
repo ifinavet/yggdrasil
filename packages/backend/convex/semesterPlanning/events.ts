@@ -10,7 +10,7 @@ import {
 } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import { internalRoles, userHasRole } from "../auth/accessRights";
+import { hasUserRole, internalRoles } from "../auth/accessRights";
 import { claimBilling } from "../companies/billingAddresses";
 import { upsertContact } from "../companies/contacts";
 import { registerCompany } from "../companies/newCompany";
@@ -348,10 +348,10 @@ export async function setApplicationTeam(
 		helperUserIds: changes.helperUserIds ?? current.helperUserIds,
 	};
 
-	if (responsibleUserId && !(await userHasRole(ctx, responsibleUserId, internalRoles))) {
+	if (responsibleUserId && !(await hasUserRole(ctx, responsibleUserId, internalRoles))) {
 		throw new ConvexError("Kontaktpersonen fra Navet må være et internt medlem.");
 	}
-	if (orgResponsibleUserId && !(await userHasRole(ctx, orgResponsibleUserId, internalRoles))) {
+	if (orgResponsibleUserId && !(await hasUserRole(ctx, orgResponsibleUserId, internalRoles))) {
 		throw new ConvexError("Org-ansvarlig må være et internt medlem.");
 	}
 	if (

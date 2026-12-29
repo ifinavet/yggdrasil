@@ -6,7 +6,7 @@ import { internal } from "../_generated/api";
 import { action, internalAction } from "../functions";
 import { isDirectoryDisabled, readGoogleConfig, readSlackConfig } from "../iam/config";
 import { createSlackClient } from "../iam/slack";
-import { googleDocsClient } from "./googleDocs";
+import { createGoogleDocsClient } from "./googleDocs";
 import type { NoticeJob } from "./notices";
 import { linkedItem } from "./schema";
 
@@ -19,7 +19,7 @@ const formatSecretaryLine = (name = "") => `Referent: ${name}`.trim();
 function requireDocs() {
 	const config = isDirectoryDisabled() ? null : readGoogleConfig();
 	if (!config) throw new ConvexError("Google er ikke koblet til Bifrost her.");
-	return googleDocsClient(config);
+	return createGoogleDocsClient(config);
 }
 
 function requireSlack() {

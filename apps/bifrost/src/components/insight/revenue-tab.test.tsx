@@ -35,7 +35,7 @@ function render(now: number, next: Partial<RevenueData["budget"]>) {
 		running: isSemesterRunning(now),
 		scope: "all",
 		season: "all",
-		params: { get: () => null, update: vi.fn(), hrefWith: () => "/insight" },
+		params: { get: () => null, update: vi.fn(), buildHref: () => "/insight" },
 	};
 	const data: RevenueData = {
 		rows: [

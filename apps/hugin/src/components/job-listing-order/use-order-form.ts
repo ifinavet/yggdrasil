@@ -5,7 +5,7 @@ import type { JobListingOrderSettings } from "@workspace/shared/job-listing-orde
 import { osloToday } from "@workspace/shared/time";
 import { type RefObject, useState } from "react";
 import { loadDraft } from "@/lib/job-listing-order/draft";
-import { emptyOrderForm, type OrderFormValues } from "@/lib/job-listing-order/form-values";
+import { createEmptyOrderForm, type OrderFormValues } from "@/lib/job-listing-order/form-values";
 import { findOrderFormErrors, type OrderContext } from "@/lib/job-listing-order/submit";
 
 export function useOrderForm({
@@ -17,7 +17,7 @@ export function useOrderForm({
 	context: RefObject<OrderContext>;
 	onSubmit: (values: OrderFormValues) => Promise<void>;
 }>) {
-	const [defaultValues] = useState(() => loadDraft() ?? emptyOrderForm());
+	const [defaultValues] = useState(() => loadDraft() ?? createEmptyOrderForm());
 	return useForm({
 		defaultValues,
 		validators: {

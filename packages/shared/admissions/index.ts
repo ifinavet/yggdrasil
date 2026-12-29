@@ -18,7 +18,7 @@ export const ADMISSIONS_GUIDE_STEPS = [
 
 export type AdmissionsGuideStep = (typeof ADMISSIONS_GUIDE_STEPS)[number];
 
-export { roomUrl } from "../constants/urls";
+export { buildRoomUrl } from "../constants/urls";
 
 type DecisionState = {
 	offerStatus: string;

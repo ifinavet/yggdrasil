@@ -1,12 +1,12 @@
 import { getFolderName } from "@workspace/shared/constants";
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
-import { currentUserHasRole, editorRoles, internalRoles, requireRole } from "../auth/accessRights";
+import { editorRoles, hasCurrentUserRole, internalRoles, requireRole } from "../auth/accessRights";
 import { type QueryCtx, query } from "../functions";
 
 export async function getVisibleResources(ctx: QueryCtx): Promise<Doc<"resources">[]> {
 	const resources = await ctx.db.query("resources").collect();
-	const canViewDrafts = await currentUserHasRole(ctx, editorRoles);
+	const canViewDrafts = await hasCurrentUserRole(ctx, editorRoles);
 	return resources
 		.filter(({ published }) => published || canViewDrafts)
 		.sort((a, b) => a.title.localeCompare(b.title, "nb"));
@@ -17,7 +17,7 @@ async function requireVisiblePage<Page extends { published: boolean }>(
 	page: Page | null,
 	missing: string,
 ): Promise<Page> {
-	if (!page || (!page.published && !(await currentUserHasRole(ctx, editorRoles)))) {
+	if (!page || (!page.published && !(await hasCurrentUserRole(ctx, editorRoles)))) {
 		throw new ConvexError(missing);
 	}
 	return page;
@@ -80,7 +80,7 @@ export const getAll = query({
 	handler: async (ctx) => {
 		const externalPages = await ctx.db.query("externalPages").collect();
 
-		if (await currentUserHasRole(ctx, editorRoles)) return externalPages;
+		if (await hasCurrentUserRole(ctx, editorRoles)) return externalPages;
 
 		return externalPages.filter((externalPage) => externalPage.published);
 	},

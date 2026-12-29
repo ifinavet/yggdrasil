@@ -2,9 +2,9 @@ import { closeCounts } from "@workspace/shared/admissions";
 import { describe, expect, it, vi } from "vitest";
 import {
 	calculateMinimumDates,
-	decisionLocked,
 	formatPublicationLabel,
 	getDecisionDeliveryState,
+	isDecisionLocked,
 	watchInterviewStarts,
 } from "./model";
 
@@ -41,9 +41,9 @@ describe("calculateMinimumDates", () => {
 });
 
 it("locks sent rejections and queued decisions while allowing expired offers to be revised", () => {
-	expect(decisionLocked({ offerStatus: "none", decisionSentAt: 1 })).toBe(true);
-	expect(decisionLocked({ offerStatus: "none", decisionQueuedAt: 1 })).toBe(true);
-	expect(decisionLocked({ offerStatus: "expired", decisionSentAt: 1 })).toBe(false);
+	expect(isDecisionLocked({ offerStatus: "none", decisionSentAt: 1 })).toBe(true);
+	expect(isDecisionLocked({ offerStatus: "none", decisionQueuedAt: 1 })).toBe(true);
+	expect(isDecisionLocked({ offerStatus: "expired", decisionSentAt: 1 })).toBe(false);
 });
 
 it("refreshes the close warning at each interview start and stops when dismissed", () => {

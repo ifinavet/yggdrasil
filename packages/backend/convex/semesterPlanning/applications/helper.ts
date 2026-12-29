@@ -2,10 +2,10 @@ import { MAX_HELPERS } from "@workspace/shared/semester/limits";
 import { toCompanyProfileOrgNumber } from "@workspace/shared/semester/org-number";
 import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { internalRoles, userHasRole } from "../../auth/accessRights";
+import { hasUserRole, internalRoles } from "../../auth/accessRights";
 import { findCompanyByOrgNumber, resolveLogoUrl } from "../../companies/helper";
 import type { MutationCtx, QueryCtx } from "../../functions";
-import { fullName } from "../../users/names";
+import { formatFullName } from "../../users/names";
 import { applicationStatus } from "../schema";
 
 export async function requireApplication(
@@ -168,10 +168,10 @@ export async function loadNavetTeam(
 export function buildTeamFields({ responsible, org, helpers }: NavetTeam) {
 	return {
 		...(responsible
-			? { responsibleUserId: responsible._id, responsibleName: fullName(responsible) }
+			? { responsibleUserId: responsible._id, responsibleName: formatFullName(responsible) }
 			: {}),
-		...(org ? { orgResponsibleName: fullName(org) } : {}),
-		helpers: helpers.map((helper) => ({ userId: helper._id, name: fullName(helper) })),
+		...(org ? { orgResponsibleName: formatFullName(org) } : {}),
+		helpers: helpers.map((helper) => ({ userId: helper._id, name: formatFullName(helper) })),
 	};
 }
 
@@ -223,7 +223,7 @@ export async function requireValidHelpers(
 		throw new ConvexError(`Et arrangement kan ha høyst ${max} medhjelpere.`);
 	}
 	for (const userId of helperUserIds) {
-		if (!(await userHasRole(ctx, userId, internalRoles))) {
+		if (!(await hasUserRole(ctx, userId, internalRoles))) {
 			throw new ConvexError("Medhjelperne må være interne medlemmer.");
 		}
 	}

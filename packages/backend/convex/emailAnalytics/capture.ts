@@ -2,7 +2,7 @@ import { normalizeEmail } from "@workspace/shared/iam";
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import { internalAction, internalQuery } from "../functions";
-import { sha256 } from "../lib/tokens";
+import { hashSha256 } from "../lib/tokens";
 
 const CAPTURED_EVENTS = {
 	"email.delivered": "resend-email_delivered",
@@ -60,7 +60,7 @@ export const capture = internalAction({
 			body: JSON.stringify({
 				api_key: token,
 				event: CAPTURED_EVENTS[type],
-				distinct_id: userId ?? `email:${await sha256(email)}`,
+				distinct_id: userId ?? `email:${await hashSha256(email)}`,
 				timestamp: createdAt,
 				properties: {
 					email_id: emailId,

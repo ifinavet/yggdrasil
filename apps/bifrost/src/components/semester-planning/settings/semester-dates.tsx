@@ -4,7 +4,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
 import { formatClosedLabel } from "@workspace/shared/semester/labels";
 import { formatDay, toIsoDay } from "@workspace/shared/time";
-import { capitalize, convexErrorMessage } from "@workspace/shared/utils";
+import { capitalize, getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Calendar } from "@workspace/ui/components/calendar";
 import { FieldError } from "@workspace/ui/components/field";
@@ -167,7 +167,7 @@ function DateCell({
 			toast.success(formatSavedMessage(dayName, next, isClosed));
 			setOpenDate(null);
 		} catch (error_) {
-			setError(convexErrorMessage(error_, "Kunne ikke endre datoen. Prøv igjen."));
+			setError(getConvexErrorMessage(error_, "Kunne ikke endre datoen. Prøv igjen."));
 		} finally {
 			setSaving(undefined);
 		}

@@ -1,6 +1,6 @@
 "use node";
 
-import { formatInterviewDetails, roomUrl } from "@workspace/shared/admissions";
+import { buildRoomUrl, formatInterviewDetails } from "@workspace/shared/admissions";
 import { EVENT_CONTACT_EMAIL, INFO_EMAIL } from "@workspace/shared/constants/contact";
 import { MINUTE_MS } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
@@ -220,7 +220,7 @@ async function publish(ctx: ActionCtx, claimed: DeliveryContext) {
 	await sendNotice(
 		ctx,
 		claimed,
-		`${job.roomChangedOnly ? "Nytt intervjurom, samme tid" : notice} ${formatInterviewTime(interview.startAt)} i ${interview.room} (${roomUrl(interview.room)}). Intervjuere: ${tags}`,
+		`${job.roomChangedOnly ? "Nytt intervjurom, samme tid" : notice} ${formatInterviewTime(interview.startAt)} i ${interview.room} (${buildRoomUrl(interview.room)}). Intervjuere: ${tags}`,
 		`published:${interview._id}:${interview.revision}`,
 	);
 	return { eventId, ownerId: owner.userId };
@@ -256,7 +256,7 @@ async function remind(ctx: ActionCtx, claimed: DeliveryContext, days: 1 | 3) {
 		sendNotice(
 			ctx,
 			claimed,
-			`Påminnelse: intervjuet er ${formatInterviewTime(interview.startAt)} i ${interview.room} (${roomUrl(interview.room)}).`,
+			`Påminnelse: intervjuet er ${formatInterviewTime(interview.startAt)} i ${interview.room} (${buildRoomUrl(interview.room)}).`,
 			`reminder-1d:${interview._id}:${interview.revision}`,
 		),
 	]);

@@ -5,14 +5,14 @@ import { sum } from "../utils/list";
 import { LEAD_LABELS, REMINDER_LABELS, type ReminderFacts, SEAT_ACQUISITION_LABELS } from "./seats";
 import {
 	calculateSemesterWeek,
+	formatSemesterCode,
+	getInsightSemester,
+	getNextSemester,
+	getSameDateLastYear,
+	getSemesterOrder,
 	type InsightSemester,
-	insightSemester,
-	nextSemester,
+	isSameSemester,
 	REGISTRATION_LOG_START,
-	sameDateLastYear,
-	sameSemester,
-	semesterCode,
-	semesterOrder,
 } from "./semesters";
 
 export type InsightEvent = {
@@ -83,20 +83,20 @@ export const SIZE_LABELS = ["Opptil 40 plasser", "41 til 70 plasser", "Over 70 p
 export const COMPANY_KIND_LABELS = ["Har vært her før", "Første gang"];
 export const UNKNOWN_FOOD = "Ukjent mat";
 
-export function ratio(part: number, whole: number) {
+export function calculateRatio(part: number, whole: number) {
 	return whole > 0 ? part / whole : null;
 }
 
 export function deriveEventSemester(event: Pick<InsightEvent, "start">) {
-	return insightSemester(event.start);
+	return getInsightSemester(event.start);
 }
 
-export function semesterStarts(events: readonly InsightEvent[]) {
+export function collectSemesterStarts(events: readonly InsightEvent[]) {
 	const starts = new Map<string, number>();
 	for (const event of events) {
 		const semester = deriveEventSemester(event);
 		if (!semester) continue;
-		const code = semesterCode(semester);
+		const code = formatSemesterCode(semester);
 		starts.set(code, Math.min(starts.get(code) ?? event.start, event.start));
 	}
 	return starts;
@@ -104,16 +104,16 @@ export function semesterStarts(events: readonly InsightEvent[]) {
 
 export function isSemesterEvent(event: InsightEvent, semester: InsightSemester) {
 	const actualSemester = deriveEventSemester(event);
-	return actualSemester !== null && sameSemester(actualSemester, semester);
+	return actualSemester !== null && isSameSemester(actualSemester, semester);
 }
 
-export function eventsInScope(events: readonly InsightEvent[], scope: InsightSemester | "all") {
+export function filterScopeEvents(events: readonly InsightEvent[], scope: InsightSemester | "all") {
 	return scope === "all" ? [...events] : events.filter((event) => isSemesterEvent(event, scope));
 }
 
-export function weekBucket(event: InsightEvent, starts: ReadonlyMap<string, number>) {
+export function getWeekBucket(event: InsightEvent, starts: ReadonlyMap<string, number>) {
 	const semester = deriveEventSemester(event);
-	const semesterStart = semester ? starts.get(semesterCode(semester)) : undefined;
+	const semesterStart = semester ? starts.get(formatSemesterCode(semester)) : undefined;
 	if (semesterStart === undefined) return null;
 	const week = calculateSemesterWeek(event.start, semesterStart);
 	if (week <= 5) return 0;
@@ -140,7 +140,7 @@ export function getAttendance(events: readonly InsightEvent[]) {
 	const seats = sum(eligible, (event) => event.registered);
 	const attended = sum(eligible, (event) => event.showedUp);
 	return {
-		rate: ratio(attended, seats),
+		rate: calculateRatio(attended, seats),
 		attended,
 		eligible: eligible.length,
 		held: events.length,
@@ -153,9 +153,9 @@ export function getDemand(events: readonly InsightEvent[]) {
 	const registered = sum(events, (event) => event.registered);
 	const demandedSeats = registered + sum(events, (event) => event.waitlist + event.pending);
 	return {
-		demand: ratio(demandedSeats, seats),
+		demand: calculateRatio(demandedSeats, seats),
 		wanted: demandedSeats,
-		fill: ratio(registered, seats),
+		fill: calculateRatio(registered, seats),
 		seats,
 		events: events.length,
 	};
@@ -171,7 +171,7 @@ export function getCapacity(events: readonly InsightEvent[]) {
 
 export type SemesterPoint<T> = { semester: InsightSemester; open: boolean; value: T };
 
-export function valuesPerSemester<T>(
+export function calculateSemesterValues<T>(
 	events: readonly InsightEvent[],
 	semesters: readonly InsightSemester[],
 	compute: (events: InsightEvent[]) => T,
@@ -179,18 +179,18 @@ export function valuesPerSemester<T>(
 	const open = semesters.at(-1);
 	return semesters.map((semester) => ({
 		semester,
-		open: open !== undefined && sameSemester(semester, open),
+		open: open !== undefined && isSameSemester(semester, open),
 		value: compute(events.filter((event) => isSemesterEvent(event, semester))),
 	}));
 }
 
-export function lastYearValue<T>(
+export function calculateLastYearValue<T>(
 	events: readonly InsightEvent[],
 	now: number,
 	compute: (events: InsightEvent[]) => T,
 ) {
-	const cutoff = sameDateLastYear(now);
-	const semester = insightSemester(cutoff);
+	const cutoff = getSameDateLastYear(now);
+	const semester = getInsightSemester(cutoff);
 	if (!semester) return null;
 	return {
 		semester,
@@ -223,7 +223,7 @@ function calculateDemandMeasure(group: InsightEvent[]) {
 	return { wanted, seats };
 }
 
-export function attendanceByEventBucket(
+export function poolAttendanceByBucket(
 	events: readonly InsightEvent[],
 	labels: readonly string[],
 	bucketIndex: (event: InsightEvent) => number | null,
@@ -239,7 +239,7 @@ export function calculateBucketDemand(
 	return poolRows(events, labels, bucketIndex, calculateDemandMeasure);
 }
 
-export function productBuckets(events: readonly InsightEvent[]) {
+export function buildProductBuckets(events: readonly InsightEvent[]) {
 	const names = [...new Set(events.map((event) => event.product ?? "Ukjent produkt"))].sort(
 		(a, b) => a.localeCompare(b, "nb"),
 	);
@@ -249,7 +249,7 @@ export function productBuckets(events: readonly InsightEvent[]) {
 	};
 }
 
-export function foodBuckets(events: readonly InsightEvent[]) {
+export function buildFoodBuckets(events: readonly InsightEvent[]) {
 	const names = [...new Set(events.map((event) => event.food ?? UNKNOWN_FOOD))].sort((a, b) => {
 		if (a === UNKNOWN_FOOD) return 1;
 		if (b === UNKNOWN_FOOD) return -1;
@@ -261,7 +261,7 @@ export function foodBuckets(events: readonly InsightEvent[]) {
 	};
 }
 
-export function companyKind(event: InsightEvent) {
+export function getCompanyKind(event: InsightEvent) {
 	const semester = deriveEventSemester(event);
 	if (!semester) return 1;
 	return event.companyFirstStart < getEventSemesterRange(semester.semester, semester.year).start
@@ -284,15 +284,15 @@ export function buildSeatBars(
 	});
 }
 
-export function leadBars(events: readonly InsightEvent[]) {
+export function buildLeadBars(events: readonly InsightEvent[]) {
 	return buildSeatBars(events, "lead", LEAD_LABELS);
 }
 
-export function gotSeatBars(events: readonly InsightEvent[]) {
+export function buildSeatAcquisitionBars(events: readonly InsightEvent[]) {
 	return buildSeatBars(events, "gotSeat", SEAT_ACQUISITION_LABELS);
 }
 
-export function reminderBars(events: readonly InsightEvent[]): AttendanceRow[] {
+export function buildReminderBars(events: readonly InsightEvent[]): AttendanceRow[] {
 	const eligible = events.filter((event) => isEligible(event) && event.reminder);
 	return REMINDER_LABELS.flatMap((label, group) => {
 		const rows = eligible.filter((event) => event.reminder?.group === group);
@@ -361,7 +361,7 @@ export function getFillTime(events: readonly InsightEvent[]) {
 		median: computeMedian(hours),
 		filled: hours.length,
 		events: measured.length,
-		share: ratio(hours.length, measured.length),
+		share: calculateRatio(hours.length, measured.length),
 	};
 }
 
@@ -399,8 +399,8 @@ export function getComeback(
 	semester: InsightSemester,
 	open: InsightSemester,
 ) {
-	const following = nextSemester(semester);
-	if (semesterOrder(following) >= semesterOrder(open)) return null;
+	const following = getNextSemester(semester);
+	if (getSemesterOrder(following) >= getSemesterOrder(open)) return null;
 	const collectCompanies = (target: InsightSemester) =>
 		new Set(
 			events.filter((event) => isSemesterEvent(event, target)).map((event) => event.companyId),
@@ -408,9 +408,11 @@ export function getComeback(
 	const semesterCompanies = collectCompanies(semester);
 	if (semesterCompanies.size === 0) return null;
 	const next = collectCompanies(following);
-	const laterSemester = nextSemester(following);
+	const laterSemester = getNextSemester(following);
 	const laterCompanies =
-		semesterOrder(laterSemester) >= semesterOrder(open) ? null : collectCompanies(laterSemester);
+		getSemesterOrder(laterSemester) >= getSemesterOrder(open)
+			? null
+			: collectCompanies(laterSemester);
 	return {
 		companies: semesterCompanies.size,
 		returned: [...semesterCompanies].filter((companyId) => next.has(companyId)).length,

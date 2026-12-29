@@ -14,7 +14,7 @@ import { ConvexError, v } from "convex/values";
 import { pick } from "convex-helpers";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import { adminRoles, internalRoles, requireRole, userHasRole } from "../auth/accessRights";
+import { adminRoles, hasUserRole, internalRoles, requireRole } from "../auth/accessRights";
 import { getCurrentUserOrThrow } from "../auth/currentUser";
 import { type MutationCtx, mutation } from "../functions";
 import { startAcceptedAdmissionOnboarding, validateAdmissionOffer } from "../iam/mutations";
@@ -138,13 +138,13 @@ function validateAvailability(
 }
 
 export async function validateInterviewers(
-	ctx: Parameters<typeof userHasRole>[0],
+	ctx: Parameters<typeof hasUserRole>[0],
 	selections: readonly { userId: Id<"users">; selectedCalendarIds: string[] }[],
 ) {
 	const ids = selections.map((item) => item.userId);
 	if (ids.length < 2 || ids.length > MAX_INTERVIEWERS || new Set(ids).size !== ids.length)
 		throw new ConvexError("Velg minst to ulike intervjuere, maksimalt 30.");
-	const eligible = await Promise.all(ids.map((id) => userHasRole(ctx, id, internalRoles)));
+	const eligible = await Promise.all(ids.map((id) => hasUserRole(ctx, id, internalRoles)));
 	if (eligible.some((value) => !value))
 		throw new ConvexError("Alle intervjuere må være aktive interne medlemmer.");
 }

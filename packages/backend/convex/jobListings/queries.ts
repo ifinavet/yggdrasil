@@ -1,7 +1,7 @@
 import type { OrderedQuery } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import type { DataModel, Doc } from "../_generated/dataModel";
-import { currentUserHasRole, internalRoles } from "../auth/accessRights";
+import { hasCurrentUserRole, internalRoles } from "../auth/accessRights";
 import { type QueryCtx, query } from "../functions";
 import { findListingContacts } from "./contacts";
 
@@ -13,7 +13,7 @@ export const getAll = query({
 		type: v.optional(v.string()),
 	},
 	handler: async (ctx, { n, type }) => {
-		const canViewDrafts = await currentUserHasRole(ctx, internalRoles);
+		const canViewDrafts = await hasCurrentUserRole(ctx, internalRoles);
 		const listingsQuery = canViewDrafts
 			? buildListingQuery(ctx, type)
 			: buildPublishedListingQuery(ctx, type);
@@ -170,7 +170,7 @@ export const getById = query({
 			throw new ConvexError("Stillingsannonsen ble ikke funnet.");
 		}
 
-		const canViewInternalFields = await currentUserHasRole(ctx, internalRoles);
+		const canViewInternalFields = await hasCurrentUserRole(ctx, internalRoles);
 		const isPublic = listing.published && (await ctx.db.get(listing.company)) !== null;
 		if (!isPublic && !canViewInternalFields) {
 			throw new ConvexError("Stillingsannonsen ble ikke funnet.");

@@ -1,7 +1,7 @@
 import { paginationOptsValidator } from "convex/server";
 import { adminRoles, requireRole } from "../auth/accessRights";
 import { query } from "../functions";
-import { fullName } from "../users/names";
+import { formatFullName } from "../users/names";
 import { loadDeletedRows } from "./rules";
 
 export const deletedCompanies = query({
@@ -26,7 +26,7 @@ export const deletedCompanies = query({
 					name,
 					orgNumber,
 					deletedAt: deletion.deletedAt,
-					deletedBy: actor ? fullName(actor) : "Ukjent bruker",
+					deletedBy: actor ? formatFullName(actor) : "Ukjent bruker",
 				}));
 			}),
 		);

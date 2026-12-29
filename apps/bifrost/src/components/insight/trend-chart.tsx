@@ -475,7 +475,7 @@ export function TrendTable({
 	return <InsightTable head={head} rows={rows} />;
 }
 
-export function trendLegend(
+export function buildTrendLegend(
 	data: TrendData,
 	{
 		kind = "line",
@@ -541,7 +541,7 @@ export function TrendPanel({
 			title={title}
 			controls={controls}
 			alwaysShowControls={areControlsPinned}
-			legend={trendLegend(data, { kind: options.kind, season: options.season, names: legend })}
+			legend={buildTrendLegend(data, { kind: options.kind, season: options.season, names: legend })}
 			table={
 				<TrendTable
 					data={data}
