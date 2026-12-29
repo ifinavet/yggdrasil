@@ -328,9 +328,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 								{ value: "produkt", label: "Etter produkt" },
 								{ value: "uke", label: "Etter uke" },
 							]}
-							onChange={(value) =>
-								params.update({ capacityGrouping: value === "uke" ? "uke" : null })
-							}
+							onChange={(value) => params.update({ capBy: value === "uke" ? "uke" : null })}
 						/>
 					),
 					alwaysShowControls: capacityGrouping === "uke",

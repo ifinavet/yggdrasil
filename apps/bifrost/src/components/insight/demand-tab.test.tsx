@@ -2,9 +2,11 @@ import type { InsightEvent, SemesterScope } from "@workspace/shared/insight";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { DemandTab } from "./demand-tab";
+import { FilterSelect } from "./filter-select";
 import { InsightContext, type InsightContextValue } from "./insight-context";
 
 vi.mock("next/navigation", () => ({}));
+vi.mock("./filter-select", { spy: true });
 
 const semesters = [
 	{ semester: "høst", year: 2025 },
@@ -40,8 +42,8 @@ function render(
 	scope: SemesterScope,
 	{
 		events = [event],
-		fillBy: fillGrouping = null,
-	}: { events?: InsightEvent[]; fillBy?: string | null } = {},
+		search = {},
+	}: { events?: InsightEvent[]; search?: Record<string, string | null> } = {},
 ) {
 	const context: InsightContextValue = {
 		now: Date.UTC(2026, 1, 10),
@@ -52,8 +54,8 @@ function render(
 		scope,
 		season: "all",
 		params: {
-			get: (key) => (key === "fillBy" ? fillGrouping : null),
-			update: vi.fn(),
+			get: (key) => search[key] ?? null,
+			update: (changes) => Object.assign(search, changes),
 			buildHref: () => "/insight",
 		},
 	};
@@ -90,8 +92,25 @@ describe("DemandTab", () => {
 		};
 		const countWednesdays = (html: string) => html.split(">Onsdag</div>").length - 1;
 		expect(countWednesdays(render("all", { events: [filled] }))).toBe(1);
-		const weekdayHtml = render("all", { events: [filled], fillBy: "ukedag" });
+		const weekdayHtml = render("all", { events: [filled], search: { fillBy: "ukedag" } });
 		expect(countWednesdays(weekdayHtml)).toBe(2);
 		expect(weekdayHtml).toContain("5 timer");
+	});
+
+	it.each([
+		["Fordel ledige plasser og venteliste", "uke"],
+		["Fordel tiden til det blir fullt", "ukedag"],
+	])("keeps the choice in the filter %s", (label, value) => {
+		const search = {};
+		const findFilter = () =>
+			vi
+				.mocked(FilterSelect)
+				.mock.calls.map(([props]) => props)
+				.findLast((props) => props.label === label);
+		render("all", { search });
+		expect(findFilter()?.value).toBe("produkt");
+		findFilter()?.onChange(value);
+		render("all", { search });
+		expect(findFilter()?.value).toBe(value);
 	});
 });
