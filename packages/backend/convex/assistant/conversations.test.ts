@@ -32,7 +32,7 @@ async function setupTwo() {
 	return { t, userId, intern, other };
 }
 
-const stored = (t: TestBackend) =>
+const listStored = (t: TestBackend) =>
 	t.run(async (ctx) => ({
 		conversations: await ctx.db.query("assistantConversations").collect(),
 		turns: await ctx.db.query("assistantTurns").collect(),
@@ -85,7 +85,7 @@ describe("saved conversations", () => {
 				expect(await getRefusalMessage(refused)).toContain("Samtalen er slettet");
 			await caller.mutation(removeAll, {});
 		}
-		expect((await stored(t)).turns.map(({ question }) => question)).toEqual(["Hei"]);
+		expect((await listStored(t)).turns.map(({ question }) => question)).toEqual(["Hei"]);
 	});
 
 	it("refuses people without a role", async () => {
@@ -105,12 +105,12 @@ describe("saved conversations", () => {
 	it("deletes one conversation for good, and does not bring it back", async () => {
 		const { t, intern } = await setupTwo();
 		const conversationId = await intern.mutation(save, { question: "Bort", ...answered });
-		const kept = await intern.mutation(save, { question: "Bli", ...answered });
+		const keptConversationId = await intern.mutation(save, { question: "Bli", ...answered });
 		await intern.mutation(remove, { conversationId });
 		const late = intern.mutation(save, { conversationId, question: "For sent", ...answered });
 		expect(await getRefusalMessage(late)).toContain("Samtalen er slettet");
-		const { conversations, turns: rows } = await stored(t);
-		expect(conversations.map(({ _id }) => _id)).toEqual([kept]);
+		const { conversations, turns: rows } = await listStored(t);
+		expect(conversations.map(({ _id }) => _id)).toEqual([keptConversationId]);
 		expect(rows.map(({ question }) => question)).toEqual(["Bli"]);
 	});
 
@@ -118,11 +118,11 @@ describe("saved conversations", () => {
 		const { t, intern, other } = await setupTwo();
 		for (let count = 0; count < 12; count++)
 			await intern.mutation(save, { question: "Hei", ...answered });
-		const kept = await other.mutation(save, { question: "Min", ...answered });
+		const otherConversationId = await other.mutation(save, { question: "Min", ...answered });
 		await intern.mutation(removeAll, {});
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
-		const { conversations, turns: rows } = await stored(t);
-		expect(conversations.map(({ _id }) => _id)).toEqual([kept]);
+		const { conversations, turns: rows } = await listStored(t);
+		expect(conversations.map(({ _id }) => _id)).toEqual([otherConversationId]);
 		expect(rows).toHaveLength(1);
 	});
 
@@ -133,12 +133,12 @@ describe("saved conversations", () => {
 			ids.push(await intern.mutation(save, { question: "Hei", ...answered }));
 		vi.advanceTimersByTime(1000);
 		await intern.mutation(removeAll, {});
-		const left = (await stored(t)).conversations.at(-1)?._id;
+		const left = (await listStored(t)).conversations.at(-1)?._id;
 		vi.setSystemTime(Date.now() + 1000);
 		await intern.mutation(save, { conversationId: left, question: "Mer", ...answered });
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 		expect(left).toBe(ids.at(-1));
-		expect(await stored(t)).toEqual({ conversations: [], turns: [] });
+		expect(await listStored(t)).toEqual({ conversations: [], turns: [] });
 	});
 
 	it("erases conversations that have not been used for the retention period", async () => {
@@ -151,16 +151,16 @@ describe("saved conversations", () => {
 			userId,
 			questionId: "stopped",
 		});
-		const progress = () => t.run((ctx) => ctx.db.query("assistantProgress").collect());
+		const listProgress = () => t.run((ctx) => ctx.db.query("assistantProgress").collect());
 		vi.advanceTimersByTime(ASSISTANT_RETENTION_DAYS * DAY_MS - 1000);
 		await intern.mutation(save, { conversationId: used, question: "Ny", ...answered });
 		await t.mutation(eraseExpired, {});
-		expect((await stored(t)).conversations).toHaveLength(7);
-		expect(await progress()).toEqual([]);
+		expect((await listStored(t)).conversations).toHaveLength(7);
+		expect(await listProgress()).toEqual([]);
 		vi.advanceTimersByTime(2000);
 		await t.mutation(eraseExpired, {});
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
-		const { conversations, turns: rows } = await stored(t);
+		const { conversations, turns: rows } = await listStored(t);
 		expect(conversations.map(({ _id }) => _id)).toEqual([used]);
 		expect(rows.map(({ question }) => question)).toEqual(["Gammel", "Ny"]);
 	});
@@ -201,6 +201,6 @@ describe("asking", () => {
 		await getRefusalMessage(
 			intern.action(api.assistant.chat.ask, { conversationId, question: "Mer?", questionId: "2" }),
 		);
-		expect((await stored(t)).turns).toHaveLength(1);
+		expect((await listStored(t)).turns).toHaveLength(1);
 	});
 });

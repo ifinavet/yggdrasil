@@ -1,4 +1,4 @@
-import { eventTextComplete, helperConfirmation } from "@workspace/shared/events/checklist";
+import { formatHelperConfirmation, isEventTextComplete } from "@workspace/shared/events/checklist";
 import { describe, expect, it } from "vitest";
 import { asUser, grantRole, insertEvent, insertUser, setup } from "../../test/fixtures";
 import { api } from "../_generated/api";
@@ -64,12 +64,12 @@ describe("event checklist", () => {
 });
 
 it("names the assigned helpers and handles zero, one and several helpers", () => {
-	expect(helperConfirmation([])).toBe("Velg medhjelpere");
-	expect(helperConfirmation(["Ada"])).toBe("Bekreft at Ada skal være medhjelper");
-	expect(helperConfirmation(["Ada", "Linus"])).toBe(
+	expect(formatHelperConfirmation([])).toBe("Velg medhjelpere");
+	expect(formatHelperConfirmation(["Ada"])).toBe("Bekreft at Ada skal være medhjelper");
+	expect(formatHelperConfirmation(["Ada", "Linus"])).toBe(
 		"Bekreft at Ada og Linus skal være medhjelpere",
 	);
-	expect(helperConfirmation(["Ada", "Linus", "Grace"])).toBe(
+	expect(formatHelperConfirmation(["Ada", "Linus", "Grace"])).toBe(
 		"Bekreft at Ada, Linus og Grace skal være medhjelpere",
 	);
 });
@@ -81,7 +81,7 @@ describe("automatic event text completion", () => {
 		description: "<p>Velkommen til en kodekveld.</p>",
 	};
 	it("requires real text in all three fields", () => {
-		expect(eventTextComplete(complete)).toBe(true);
+		expect(isEventTextComplete(complete)).toBe(true);
 		for (const field of ["title", "teaser", "description"] as const) {
 			for (const value of [
 				"TBD",
@@ -94,7 +94,7 @@ describe("automatic event text completion", () => {
 				"Mer info kommer",
 				"<p>Program</p><p>TBD</p>",
 			]) {
-				expect(eventTextComplete({ ...complete, [field]: value })).toBe(false);
+				expect(isEventTextComplete({ ...complete, [field]: value })).toBe(false);
 			}
 		}
 	});

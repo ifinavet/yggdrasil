@@ -50,7 +50,7 @@ const OWN_DELETED_AT = ["admissionPeriods", "deletions"];
 
 const RAW_ACCESS = ["functions.ts", "deletions/database.ts"];
 
-function filesMatching(pattern: RegExp) {
+function findFiles(pattern: RegExp) {
 	return Object.entries(sources)
 		.filter(([, source]) => pattern.test(source))
 		.map(([path]) => path.replace("../", ""))
@@ -59,14 +59,14 @@ function filesMatching(pattern: RegExp) {
 
 describe("nobody can delete for good by accident", () => {
 	it("has no stale entries on the lists of allowed deletes", () => {
-		const hard = filesMatching(/\bdb\s*\.\s*delete\(/);
-		const purging = filesMatching(/\bpurge\(/);
+		const hard = findFiles(/\bdb\s*\.\s*delete\(/);
+		const purging = findFiles(/\bpurge\(/);
 		expect(Object.keys(HARD_DELETES).filter((path) => !hard.includes(path))).toEqual([]);
 		expect(Object.keys(PURGES).filter((path) => !purging.includes(path))).toEqual([]);
 	});
 
 	it("keeps every ctx.db.delete on the list of allowed hard deletes", () => {
-		const unlisted = filesMatching(/\bdb\s*\.\s*delete\(/).filter((path) => !HARD_DELETES[path]);
+		const unlisted = findFiles(/\bdb\s*\.\s*delete\(/).filter((path) => !HARD_DELETES[path]);
 		expect(
 			unlisted,
 			"Use softDelete() from deletions/softDelete.ts so the user can undo it. Privacy and housekeeping go on HARD_DELETES with a reason.",
@@ -74,7 +74,7 @@ describe("nobody can delete for good by accident", () => {
 	});
 
 	it("keeps every purge() of a guarded table on the list", () => {
-		const unlisted = filesMatching(/\bpurge\(/).filter(
+		const unlisted = findFiles(/\bpurge\(/).filter(
 			(path) => !PURGES[path] && path !== "deletions/database.ts",
 		);
 		expect(
@@ -84,22 +84,22 @@ describe("nobody can delete for good by accident", () => {
 	});
 
 	it("gets query, mutation and ctx types from functions.ts, where deleted rows are hidden", () => {
-		const raw = filesMatching(/_generated\/server/).filter((path) => !RAW_ACCESS.includes(path));
+		const raw = findFiles(/_generated\/server/).filter((path) => !RAW_ACCESS.includes(path));
 		expect(raw, 'Import from "functions" instead of "_generated/server".').toEqual([]);
 	});
 
 	it("only writes to deleted rows from the deletions module", () => {
-		const outside = filesMatching(/\bunfilteredWriter\b/).filter(
+		const outside = findFiles(/\bunfilteredWriter\b/).filter(
 			(path) => !path.startsWith("deletions/"),
 		);
 		expect(outside, "Use softDelete(), or a rule in deletions/registry.ts.").toEqual([]);
 	});
 
 	it("hides exactly the tables that can be soft deleted", () => {
-		const withDeletedAt = Object.entries(schema.tables)
+		const deletableTables = Object.entries(schema.tables)
 			.filter(([, table]) => "deletedAt" in ((table.validator as { fields?: object }).fields ?? {}))
 			.map(([name]) => name)
 			.filter((name) => !OWN_DELETED_AT.includes(name));
-		expect(withDeletedAt.sort()).toEqual([...HIDDEN_WHEN_DELETED].sort());
+		expect(deletableTables.sort()).toEqual([...HIDDEN_WHEN_DELETED].sort());
 	});
 });

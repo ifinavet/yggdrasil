@@ -41,11 +41,11 @@ export function createTools(ctx: ActionCtx, sources: SourceList) {
 			try {
 				const result = await find(input);
 				if (typeof result === "string") return { text: result, outcome: "failed" };
-				const found = [result ?? []].flat().map((entry) => sources.show(entry));
-				if (found.length === 0) return { text: "Fant ingenting.", outcome: "empty" };
+				const toolEntries = [result ?? []].flat().map((entry) => sources.show(entry));
+				if (toolEntries.length === 0) return { text: "Fant ingenting.", outcome: "empty" };
 				return {
-					text: found.map(({ text }) => text).join("\n\n"),
-					links: found.map(({ link }) => link),
+					text: toolEntries.map(({ text }) => text).join("\n\n"),
+					links: toolEntries.map(({ link }) => link),
 				};
 			} catch (error) {
 				console.error("A lookup for the assistant failed", error);

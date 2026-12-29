@@ -95,7 +95,7 @@ function ChangeList({ member, canEditGroup }: HistoryProps) {
 
 	if (!changes) return null;
 
-	const restoration = ({ field, before = "" }: Change) => {
+	const buildRestoration = ({ field, before = "" }: Change) => {
 		const contactField = CONTACT_FIELDS.find((name) => name === field);
 		if (contactField)
 			return () => saveContact({ memberId: member._id, field: contactField, value: before });
@@ -116,7 +116,7 @@ function ChangeList({ member, canEditGroup }: HistoryProps) {
 		<ul className="divide-y">
 			{groupActions(changes).map(({ changedAt, changedBy, parts }) => {
 				const [change] = parts;
-				const save = parts.length === 1 && change ? restoration(change) : undefined;
+				const save = parts.length === 1 && change ? buildRestoration(change) : undefined;
 				const date = formatOsloDate(changedAt, DATE_PATTERNS.shortDateWithYear);
 				return (
 					<li key={changedAt} className="flex min-h-14 items-center gap-1 py-2">

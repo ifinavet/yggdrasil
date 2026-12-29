@@ -3,7 +3,7 @@ import {
 	DATE_PATTERNS,
 	DAY_MS,
 	formatOsloDate,
-	osloDateTimeToEpoch,
+	convertOsloDateTime,
 	osloToday,
 } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
@@ -70,7 +70,7 @@ export const update: Action = defineAction({
 			);
 		const eventStart =
 			input.date || input.time
-				? osloDateTimeToEpoch(
+				? convertOsloDateTime(
 						input.date ?? osloToday(event.eventStart),
 						input.time ?? formatOsloDate(event.eventStart, DATE_PATTERNS.time),
 					)

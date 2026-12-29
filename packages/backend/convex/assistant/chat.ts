@@ -24,7 +24,7 @@ const MODEL_TIMEOUT_MS = 90_000;
 const DRAFT_INTERVAL_MS = 250;
 const STOP_CHECK_MS = 1000;
 
-const ANSWER_NOW = "Du kan ikke slå opp mer. Svar nå med det du har funnet.";
+const ANSWER_INSTRUCTION = "Du kan ikke slå opp mer. Svar nå med det du har funnet.";
 const CUT_NOTICE = "\n\n(Svaret ble for langt og er kuttet.)";
 
 const rateLimiter = new RateLimiter(components.rateLimiter, {
@@ -141,7 +141,7 @@ async function findAnswer(
 	async function showDraft(text: string) {
 		const draft = Date.now() >= nextDraftAt && prepareDraft(text);
 		if (!draft) return;
-		await report({ draft: { ...sources.cite(draft), toolCalls: calls.list() } });
+		await report({ draft: { ...sources.citeSources(draft), toolCalls: calls.list() } });
 		nextDraftAt = Date.now() + DRAFT_INTERVAL_MS;
 	}
 
@@ -149,7 +149,7 @@ async function findAnswer(
 		model: getLanguageModel(),
 		prepareStep: ({ stepNumber, messages: sent }) =>
 			stepNumber === MAX_LOOKUP_ROUNDS
-				? { toolChoice: "none", messages: [...sent, { role: "user", content: ANSWER_NOW }] }
+				? { toolChoice: "none", messages: [...sent, { role: "user", content: ANSWER_INSTRUCTION }] }
 				: undefined,
 		instructions: writeInstructions(osloToday(Date.now())),
 		messages,
@@ -181,7 +181,7 @@ async function findAnswer(
 	abortSignal.throwIfAborted();
 	if (!finishReason || finishReason === "other")
 		throw toModelError(new Error("The model stopped early"));
-	const answer = sources.cite(finishReason === "length" ? text.trim() + CUT_NOTICE : text);
+	const answer = sources.citeSources(finishReason === "length" ? text.trim() + CUT_NOTICE : text);
 	return buildAnswer(answer, calls.list(), proposals);
 }
 
@@ -202,19 +202,19 @@ export const ask = action({
 		const userId: Id<"users"> = await ctx.runQuery(internal.assistant.library.callerId, {});
 		const question = requireQuestion(args.question);
 		const turns = await getRecentTurns(ctx, conversationId);
-		const own = await rateLimiter.limit(ctx, "assistantQuestion", { key: userId });
-		if (!own.ok)
+		const userLimit = await rateLimiter.limit(ctx, "assistantQuestion", { key: userId });
+		if (!userLimit.ok)
 			throw new ConvexError("Du har spurt mye på kort tid. Prøv igjen om noen minutter.");
 		const everyone = await rateLimiter.limit(ctx, "assistantQuestionGlobal");
 		if (!everyone.ok)
 			throw new ConvexError("Assistenten har fått mange spørsmål. Prøv igjen om en time.");
 		const messages = await toMessages(ctx, question, turns);
-		const asked = { userId, questionId };
+		const progressKey = { userId, questionId };
 		const stopping = new AbortController();
 		const watchStop = async () => {
 			while (!stopping.signal.aborted) {
 				try {
-					if (await ctx.runQuery(internal.assistant.progress.isStopped, asked))
+					if (await ctx.runQuery(internal.assistant.progress.isStopped, progressKey))
 						stopping.abort(new ConvexError(STOPPED));
 				} catch (error) {
 					console.error("Could not check whether the answer was stopped", error);
@@ -228,7 +228,7 @@ export const ask = action({
 				ctx,
 				messages,
 				(progress) =>
-					ctx.runMutation(internal.assistant.progress.report, { ...asked, ...progress }),
+					ctx.runMutation(internal.assistant.progress.report, { ...progressKey, ...progress }),
 				stopping.signal,
 			);
 			const saved = await ctx.runMutation(internal.assistant.conversations.save, {
@@ -240,7 +240,7 @@ export const ask = action({
 			return { conversationId: saved, answer };
 		} finally {
 			stopping.abort();
-			await ctx.runMutation(internal.assistant.progress.finish, asked);
+			await ctx.runMutation(internal.assistant.progress.finish, progressKey);
 		}
 	},
 });

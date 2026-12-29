@@ -25,7 +25,7 @@ export function unescapeHtml(html: string) {
 		.replaceAll("\u00a0", " ");
 }
 
-function safeHref(href: string) {
+function getSafeHref(href: string) {
 	try {
 		return LINK_PROTOCOLS.has(new URL(href).protocol) ? href : null;
 	} catch {
@@ -41,7 +41,7 @@ const markdown = new Marked({
 		image: ({ text }) => escapeHtml(text),
 		link({ href, tokens }) {
 			const label = this.parser.parseInline(tokens);
-			const safe = safeHref(href);
+			const safe = getSafeHref(href);
 			if (!safe) return label;
 			return `<a href="${escapeHtml(safe)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
 		},

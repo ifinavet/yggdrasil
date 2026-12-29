@@ -5,9 +5,9 @@ import type { Id } from "@workspace/backend/convex/dataModel";
 import {
 	type ChecklistPhase,
 	type ChecklistStep,
+	formatHelperConfirmation,
 	getCompletedSteps,
 	getPhaseDueDates,
-	helperConfirmation,
 } from "@workspace/shared/events/checklist";
 import {
 	DATE_PATTERNS,
@@ -51,7 +51,7 @@ function EventChecklistContent({ event }: Readonly<{ event: ChecklistEvent }>) {
 	const dueDates = getPhaseDueDates(event);
 	const [saving, setSaving] = useState(false);
 	const setStep = useMutation(api.events.mutations.setChecklistStep);
-	const day = (at: number) => formatOsloDate(at, DATE_PATTERNS.shortDate);
+	const formatDay = (at: number) => formatOsloDate(at, DATE_PATTERNS.shortDate);
 	const eventDay = osloToday(event.eventStart);
 	const today = osloToday(now);
 	let currentPhase: ChecklistPhase = "planning";
@@ -59,14 +59,14 @@ function EventChecklistContent({ event }: Readonly<{ event: ChecklistEvent }>) {
 	if (now >= event.eventStart - 7 * DAY_MS) currentPhase = "preparation";
 	if (today === eventDay) currentPhase = "event";
 	if (today > eventDay) currentPhase = "followup";
-	const date = (at: number) => `${day(at)} (uke ${formatOsloDate(at, "I")})`;
-	const relativeDate = (at: number) => {
+	const formatDayWithWeek = (at: number) => `${formatDay(at)} (uke ${formatOsloDate(at, "I")})`;
+	const formatRelativeDate = (at: number) => {
 		const days = Math.round((Date.parse(osloToday(at)) - Date.parse(today)) / DAY_MS);
 		let relative = `for ${Math.abs(days)} dager siden`;
 		if (days === 0) relative = "i dag";
 		else if (days === 1) relative = "i morgen";
 		else if (days > 0) relative = `om ${days} dager`;
-		return `${date(at)}, ${relative}`;
+		return `${formatDayWithWeek(at)}, ${relative}`;
 	};
 	const opensAt = campaign?.opensAt ?? feedbackOpensAt(event.eventStart);
 	const closesAt = campaign?.closesAt ?? dueDates.followup;
@@ -74,7 +74,7 @@ function EventChecklistContent({ event }: Readonly<{ event: ChecklistEvent }>) {
 	if (event.externalEvent) reminders = ["Ingen deltakerpåminnelser ved ekstern påmelding."];
 	else
 		reminders = [
-			`${day(eventPlanningAt(event.eventStart, EVENT_PLANNING.reminderReviewDaysBefore))}: Påminnelsesmailen er klar. Legg inn tilleggsinformasjon og send den.`,
+			`${formatDay(eventPlanningAt(event.eventStart, EVENT_PLANNING.reminderReviewDaysBefore))}: Påminnelsesmailen er klar. Legg inn tilleggsinformasjon og send den.`,
 		];
 	let feedback: string[];
 	if (campaign === undefined) feedback = ["Henter utsendelsesplan …"];
@@ -82,46 +82,46 @@ function EventChecklistContent({ event }: Readonly<{ event: ChecklistEvent }>) {
 		feedback = [campaign?.failure ?? "Tilbakemeldingsskjema er ikke planlagt."];
 	else
 		feedback = [
-			`${day(opensAt)} kl. ${formatOsloDate(opensAt, DATE_PATTERNS.time)}: Systemet sender tilbakemeldingsskjema til fremmøtte.`,
+			`${formatDay(opensAt)} kl. ${formatOsloDate(opensAt, DATE_PATTERNS.time)}: Systemet sender tilbakemeldingsskjema til fremmøtte.`,
 			...REMINDER_DAYS.map(
 				(round, index) =>
-					`${day(feedbackRoundAt(opensAt, round))}: Systemet sender purring nr. ${index + 1} til dem som ikke har svart.`,
+					`${formatDay(feedbackRoundAt(opensAt, round))}: Systemet sender purring nr. ${index + 1} til dem som ikke har svart.`,
 			),
-			`${day(closesAt)}: Systemet lager rapporten. Sendes til bedriften etter din godkjenning.`,
+			`${formatDay(closesAt)}: Systemet lager rapporten. Sendes til bedriften etter din godkjenning.`,
 		];
 	const isPastDay = (at: number) => osloToday(at) < today;
 	const milestones: ChecklistMilestone[] = [
 		{
 			id: "planning",
-			date: `${date(feedbackRoundAt(event.eventStart, -35))} – ${date(dueDates.planning)}`,
+			date: `${formatDayWithWeek(feedbackRoundAt(event.eventStart, -35))} – ${formatDayWithWeek(dueDates.planning)}`,
 			overdue: isPastDay(dueDates.planning),
 		},
 		{
 			id: "registration",
-			date: relativeDate(event.registrationOpens),
+			date: formatRelativeDate(event.registrationOpens),
 			overdue: now > event.registrationOpens,
 		},
 		{
 			id: "preparation",
-			date: relativeDate(dueDates.preparation),
+			date: formatRelativeDate(dueDates.preparation),
 			overdue: isPastDay(dueDates.preparation),
 			automation: reminders,
 		},
 		{
 			id: "event",
-			date: relativeDate(event.eventStart),
+			date: formatRelativeDate(event.eventStart),
 			overdue: isPastDay(event.eventStart),
 			automation: [
 				...(campaign && campaign.status !== "cancelled"
 					? [
-							`${day(opensAt)} kl. ${formatOsloDate(opensAt, DATE_PATTERNS.time)}: Systemet sender tilbakemeldingsskjema til fremmøtte.`,
+							`${formatDay(opensAt)} kl. ${formatOsloDate(opensAt, DATE_PATTERNS.time)}: Systemet sender tilbakemeldingsskjema til fremmøtte.`,
 						]
 					: []),
 			],
 		},
 		{
 			id: "followup",
-			date: `${date(opensAt)} – ${date(closesAt)}`,
+			date: `${formatDayWithWeek(opensAt)} – ${formatDayWithWeek(closesAt)}`,
 			automation: feedback,
 		},
 	];
@@ -139,7 +139,7 @@ function EventChecklistContent({ event }: Readonly<{ event: ChecklistEvent }>) {
 	return (
 		<EventChecklist
 			currentPhase={currentPhase}
-			helpersLabel={helperConfirmation(
+			helpersLabel={formatHelperConfirmation(
 				event.organizers
 					.filter((organizer) => organizer.role === "medhjelper")
 					.map((organizer) => organizer.name),

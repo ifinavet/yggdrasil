@@ -11,10 +11,10 @@ import {
 } from "../functions";
 import { progressFields } from "./schema";
 
-const asked = { userId: v.id("users"), questionId: v.string() };
-type Asked = ObjectType<typeof asked>;
+const progressKey = { userId: v.id("users"), questionId: v.string() };
+type ProgressKey = ObjectType<typeof progressKey>;
 
-const getProgress = (ctx: QueryCtx, { userId, questionId }: Asked) =>
+const getProgress = (ctx: QueryCtx, { userId, questionId }: ProgressKey) =>
 	ctx.db
 		.query("assistantProgress")
 		.withIndex("by_userId_and_questionId", (q) =>
@@ -24,11 +24,11 @@ const getProgress = (ctx: QueryCtx, { userId, questionId }: Asked) =>
 
 export const STOPPED = "Svaret er stoppet.";
 
-export const hasStopped = async (ctx: QueryCtx, question: Asked) =>
+export const hasStopped = async (ctx: QueryCtx, question: ProgressKey) =>
 	(await getProgress(ctx, question))?.stopped === true;
 
 export const isStopped = internalQuery({
-	args: asked,
+	args: progressKey,
 	returns: v.boolean(),
 	handler: hasStopped,
 });
@@ -44,7 +44,7 @@ export const current = query({
 });
 
 export const report = internalMutation({
-	args: { ...asked, ...progressFields },
+	args: { ...progressKey, ...progressFields },
 	returns: v.null(),
 	handler: async (ctx, progress) => {
 		const row = await getProgress(ctx, progress);
@@ -68,7 +68,7 @@ export const stop = mutation({
 });
 
 export const finish = internalMutation({
-	args: asked,
+	args: progressKey,
 	returns: v.null(),
 	handler: async (ctx, question) => {
 		const row = await getProgress(ctx, question);

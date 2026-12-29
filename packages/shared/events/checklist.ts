@@ -54,14 +54,14 @@ export const EVENT_CHECKLIST = [
 export type ChecklistPhase = (typeof EVENT_CHECKLIST)[number]["id"];
 export type ChecklistStep = (typeof EVENT_CHECKLIST)[number]["steps"][number]["id"];
 
-export function helperConfirmation(names: readonly string[]): string {
+export function formatHelperConfirmation(names: readonly string[]): string {
 	if (names.length === 0) return "Velg medhjelpere";
 	return `Bekreft at ${andList(names)} ${names.length === 1 ? "skal være medhjelper" : "skal være medhjelpere"}`;
 }
 
 export const EVENT_TEXT_PLACEHOLDER = "TBD";
 
-export function eventTextComplete(event: {
+export function isEventTextComplete(event: {
 	title: string;
 	teaser: string;
 	description: string;
@@ -92,7 +92,7 @@ export function getCompletedSteps(event: {
 	completedChecklistSteps?: readonly string[];
 }): Set<string> {
 	const completed = new Set(event.completedChecklistSteps);
-	if (eventTextComplete(event)) completed.add("description");
+	if (isEventTextComplete(event)) completed.add("description");
 	else completed.delete("description");
 	return completed;
 }

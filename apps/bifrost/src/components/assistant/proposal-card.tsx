@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { ChangeCard } from "@workspace/ui/components/change-card";
 import { Note } from "@workspace/ui/components/note";
@@ -32,7 +32,7 @@ export function ProposalCard({ proposalId }: Readonly<{ proposalId: ProposalId }
 		try {
 			await send({ proposalId });
 		} catch (error) {
-			setProblem(convexErrorMessage(error, "Noe gikk galt. Prøv igjen."));
+			setProblem(getConvexErrorMessage(error, "Noe gikk galt. Prøv igjen."));
 		} finally {
 			setIsSaving(false);
 		}

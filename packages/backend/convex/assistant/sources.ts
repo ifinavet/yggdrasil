@@ -42,16 +42,16 @@ export class SourceList {
 	}
 
 	show(entry: Entry) {
-		const known = this.entries.findIndex(({ key }) => key === entry.key);
+		const entryIndex = this.entries.findIndex(({ key }) => key === entry.key);
 		const url = removeGoogleAccount(entry.url);
-		const number = known >= 0 ? known + 1 : this.entries.push({ ...entry, url });
+		const number = entryIndex >= 0 ? entryIndex + 1 : this.entries.push({ ...entry, url });
 		const heading = `[${number}] ${entry.title} (${entry.detail})`;
 		const text = removeGoogleAccount([heading, entry.text].filter(Boolean).join("\n"));
 		this.shown += `${text}\n`;
 		return { text, link: { title: entry.title, url } };
 	}
 
-	cite(answer: string): AssistantAnswer {
+	citeSources(answer: string): AssistantAnswer {
 		const used: Entry[] = [];
 		const text = answer
 			.replaceAll(LINK_DEFINITION, "")
