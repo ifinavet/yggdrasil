@@ -13,54 +13,6 @@
 	--info-surface-foreground: var(--primary-text);
 }
 
-@theme inline {
-	--background-image-resource-blue: linear-gradient(
-		to right,
-		var(--color-sky-200),
-		var(--color-blue-800)
-	);
-	--background-image-resource-purple: linear-gradient(
-		to right,
-		var(--color-fuchsia-200),
-		var(--color-purple-700)
-	);
-	--background-image-resource-indigo: linear-gradient(
-		to right,
-		var(--color-indigo-200),
-		var(--color-indigo-700)
-	);
-	--background-image-resource-green: linear-gradient(
-		to right,
-		var(--color-emerald-200),
-		var(--color-teal-700)
-	);
-	--background-image-resource-lime: linear-gradient(
-		to right,
-		var(--color-lime-200),
-		var(--color-green-600)
-	);
-	--background-image-resource-cyan: linear-gradient(
-		to right,
-		var(--color-cyan-200),
-		var(--color-sky-600)
-	);
-	--background-image-resource-orange: linear-gradient(
-		to right,
-		var(--color-amber-200),
-		var(--color-orange-600)
-	);
-	--background-image-resource-pink: linear-gradient(
-		to right,
-		var(--color-rose-200),
-		var(--color-pink-600)
-	);
-	--background-image-resource-slate: linear-gradient(
-		to right,
-		var(--color-slate-200),
-		var(--color-slate-600)
-	);
-}
-
 @layer base {
 	html {
 		@apply bg-sidebar;
