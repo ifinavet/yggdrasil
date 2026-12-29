@@ -8,7 +8,8 @@
 	cursor: pointer;
 	transform: scale(calc(1 + var(--p) * 0.035));
 }
-.glow {
+.hold::before {
+	content: "";
 	position: absolute;
 	inset: 2px;
 	z-index: -1;
@@ -66,7 +67,8 @@
 	outline: 2px solid var(--ring);
 	outline-offset: 4px;
 }
-.charge {
+.face::after {
+	content: "";
 	--edge: calc(var(--p) * 130%);
 	position: absolute;
 	inset: 0;
@@ -101,7 +103,6 @@
 		#5a5cff77 48%,
 		#3c84ff00
 	);
-	animation: flash 1s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .boom i {
 	width: 150vmax;
@@ -116,13 +117,20 @@
 		#fff 91%,
 		#0000 97%
 	);
-	animation: wave 1.1s cubic-bezier(0.12, 0.8, 0.3, 1) both;
 }
-.boom i:nth-of-type(2) {
-	animation-delay: 0.09s;
-}
-.boom i:nth-of-type(3) {
-	animation-delay: 0.2s;
+@media (prefers-reduced-motion: no-preference) {
+	.boom b {
+		animation: flash 1s cubic-bezier(0.16, 1, 0.3, 1) both;
+	}
+	.boom i {
+		animation: wave 1.1s cubic-bezier(0.12, 0.8, 0.3, 1) both;
+	}
+	.boom i:nth-of-type(2) {
+		animation-delay: 0.09s;
+	}
+	.boom i:nth-of-type(3) {
+		animation-delay: 0.2s;
+	}
 }
 @keyframes flash {
 	from {

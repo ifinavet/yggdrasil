@@ -168,9 +168,10 @@ export const undoStraffepils = mutation({
 	returns: v.null(),
 	handler: async (ctx, args) => {
 		const { _id, straffepilsId } = await requireUserProposal(ctx, args.proposalId);
-		if (!straffepilsId) return null;
-		if (await ctx.db.get(straffepilsId)) await ctx.db.delete(straffepilsId);
-		await ctx.db.patch(_id, { status: "open", straffepilsId: undefined });
+		if (straffepilsId) {
+			if (await ctx.db.get(straffepilsId)) await ctx.db.delete(straffepilsId);
+			await ctx.db.patch(_id, { status: "open", straffepilsId: undefined });
+		}
 		return null;
 	},
 });

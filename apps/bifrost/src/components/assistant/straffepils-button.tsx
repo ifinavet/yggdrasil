@@ -2,7 +2,7 @@
 
 import { LiquidMetal, PulsingBorder } from "@paper-design/shaders-react";
 import confetti from "canvas-confetti";
-import type { CSSProperties } from "react";
+import { type CSSProperties, useId } from "react";
 import styles from "./straffepils-button.module.css";
 import { useHold } from "./use-hold";
 
@@ -52,6 +52,7 @@ export function StraffepilsButton({
 		explode(button);
 		onGive();
 	});
+	const hintId = useId();
 	const motion = isMotionReduced() ? 0 : 1;
 
 	return (
@@ -61,7 +62,6 @@ export function StraffepilsButton({
 			style={{ "--p": progress } as CSSProperties}
 			{...(!isDisabled && holdHandlers)}
 		>
-			<i className={styles.glow} />
 			<div className={styles.smoke}>
 				<PulsingBorder
 					className={styles.shader}
@@ -105,13 +105,15 @@ export function StraffepilsButton({
 					type="button"
 					className={styles.face}
 					disabled={isDisabled}
-					aria-description="Hold inne for å gi"
+					aria-describedby={hintId}
 					onClick={({ detail }) => detail === 0 && onGive()}
 				>
-					<i className={styles.charge} />
 					Gi straffepils
 				</button>
 			</div>
+			<span id={hintId} hidden>
+				Hold inne for å gi
+			</span>
 		</div>
 	);
 }
