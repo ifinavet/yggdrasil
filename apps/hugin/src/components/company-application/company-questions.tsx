@@ -1,4 +1,5 @@
 import { api } from "@workspace/backend/convex/api";
+import { COMPANY_CONTACT_EMAIL } from "@workspace/shared/constants";
 import { isValidOrgNumber } from "@workspace/shared/semester/org-number";
 import { useQuery } from "convex/react";
 import { useMemo } from "react";
@@ -71,6 +72,7 @@ export function CompanyQuestions({
 								companies={companies}
 								invalid={Boolean(error)}
 								describedBy={answerAria("company", error)["aria-describedby"]}
+								contactEmail={COMPANY_CONTACT_EMAIL}
 								onChange={(picked) => {
 									const chosen = toChosenCompany(picked);
 									field.handleChange(chosen);
