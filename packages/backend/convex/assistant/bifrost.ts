@@ -229,7 +229,7 @@ export async function loadCompanies(ctx: ActionCtx): Promise<Entry> {
 	);
 }
 
-const HISTORY_FOR_ALL_INTERNALS = /^(?:event|listing|report)-/;
+const HISTORY_FOR_ALL_INTERNALS = /^(?:event|listing|order|report)-/;
 
 export async function loadCompany(ctx: ActionCtx, name: string): Promise<Entry[]> {
 	const [found, stats] = await Promise.all([

@@ -29,7 +29,6 @@ export const assistantSchema = {
 	assistantDocuments: defineTable({
 		...fileFields,
 		meetingDate: v.optional(v.string()),
-		readVersion: v.optional(v.number()),
 		hasText: v.optional(v.boolean()),
 	})
 		.index("by_area_and_modifiedAt", ["area", "modifiedAt"])
@@ -46,6 +45,7 @@ export const assistantSchema = {
 	assistantProgress: defineTable({
 		userId: v.id("users"),
 		questionId: v.string(),
+		startedAt: v.number(),
 		...progressFields,
 	}).index("by_userId", ["userId"]),
 

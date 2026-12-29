@@ -4,7 +4,7 @@ import { internalRoles, requireRole } from "../auth/accessRights";
 import { internalMutation, type QueryCtx, query } from "../functions";
 import { progressFields } from "./schema";
 
-const question = { userId: v.id("users"), questionId: v.string() };
+const question = { userId: v.id("users"), questionId: v.string(), startedAt: v.number() };
 
 const progressOf = (ctx: QueryCtx, userId: Id<"users">) =>
 	ctx.db
@@ -28,6 +28,7 @@ export const report = internalMutation({
 	returns: v.null(),
 	handler: async (ctx, progress) => {
 		const row = await progressOf(ctx, progress.userId);
+		if (row && row.startedAt > progress.startedAt) return null;
 		if (row) await ctx.db.replace(row._id, progress);
 		else await ctx.db.insert("assistantProgress", progress);
 		return null;

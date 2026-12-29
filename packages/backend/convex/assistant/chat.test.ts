@@ -178,6 +178,7 @@ describe("asking", () => {
 		const { toolResults } = fakeModel(
 			[
 				{ name: "read_document", args: { link: mail } },
+				{ name: "read_document", args: { link: "https://drive.google.com/open?id=mail-mal_1" } },
 				{ name: "read_document", args: { link: "https://docs.google.com/document/d/other/edit" } },
 				{ name: "read_document", args: { link: "https://example.com" } },
 			],
@@ -185,19 +186,22 @@ describe("asking", () => {
 		);
 		const answer = await intern.action(ask, question("Hva skriver jeg til bedriften?"));
 		expect(toolResults()[0]).toContain("Vi gleder oss til bedpres");
-		expect(toolResults().slice(1).join()).not.toMatch(/gleder|Send første/);
+		expect(toolResults()[1]).toBe(toolResults()[0]);
+		expect(toolResults().slice(2).join()).not.toMatch(/gleder|Send første/);
 		expect(answer.sources.map(({ title }) => title)).toEqual(["mail-mal_1"]);
 	});
 
 	it("only links to addresses from the documents", async () => {
 		const { t, intern } = await setupIntern();
-		await insertDocument(t, "guide", "Book stand: https://nettskjema.no/a/63288#/page/1");
+		await insertDocument(t, "guide", "Book stand: https://nettskjema.no/a/63288?side[1]=a#/page/1");
 		fakeModel(
 			[{ name: "search_documents", args: { queries: ["stand"] } }],
-			"[Book stand](https://nettskjema.no/a/63288#/page/1) [1] eller [ring](https://example.com/x).\n\n [1]: #",
+			"[Book stand](https://nettskjema.no/a/63288?side[1]=a#/page/1) [1] eller [ring](https://example.com/x).\n\n [1]: #",
 		);
 		const answer = await intern.action(ask, question("Hvordan booker jeg stand?"));
-		expect(answer.text).toBe("[Book stand](https://nettskjema.no/a/63288#/page/1) [1] eller ring.");
+		expect(answer.text).toBe(
+			"[Book stand](https://nettskjema.no/a/63288?side[1]=a#/page/1) [1] eller ring.",
+		);
 	});
 
 	it("links to files in Drive without choosing a Google account for the reader", async () => {
@@ -224,14 +228,14 @@ describe("asking", () => {
 			messages: [
 				{ role: "user", text: "Hva koster en bedpres?" },
 				{ role: "assistant", text: "30 000 kr [1]." },
-				{ role: "user", text: "Med mva?" },
+				{ role: "user", text: "Hva med [30, 40]?" },
 			],
 			questionId,
 		});
 		expect(sent[0]?.messages.slice(1).map(({ content }) => content)).toEqual([
 			"Hva koster en bedpres?",
 			"30 000 kr.",
-			"Med mva?",
+			"Hva med [30, 40]?",
 		]);
 	});
 
@@ -397,9 +401,12 @@ describe("progress", () => {
 		fakeModel([tool("list_documents")], 503);
 		await getRefusalMessage(intern.action(ask, question("Hei")));
 		expect(await rows()).toEqual([]);
-		const newer = { userId: user._id, questionId: "newer" };
+		const newer = { userId: user._id, questionId: "newer", startedAt: Date.now() + 1 };
 		await t.mutation(internal.assistant.progress.report, { ...newer, step: "searching" });
-		await t.mutation(internal.assistant.progress.finish, { ...newer, questionId });
+		const older = { userId: user._id, questionId, startedAt: Date.now() };
+		await t.mutation(internal.assistant.progress.report, { ...older, step: "reading" });
+		await t.mutation(internal.assistant.progress.finish, older);
+		expect(await intern.query(current, { questionId: "newer" })).toEqual({ step: "searching" });
 		expect(await rows()).toHaveLength(1);
 	});
 });
@@ -436,6 +443,25 @@ describe("Bifrost sources", () => {
 			"Slik lager du kaffe & te: skjema https://nettskjema.no/a/1",
 		);
 		expect(toolResults().join()).not.toMatch(/Utkast|Hemmelig/);
+	});
+
+	it("lists the resources that were changed last first", async () => {
+		const { t } = await setupIntern();
+		await t.run(async (ctx) => {
+			for (const [title, updatedAt] of [
+				["Endret sist", 2],
+				["Laget sist", 1],
+			] as const)
+				await ctx.db.insert("resources", {
+					title,
+					updatedAt,
+					content: "",
+					excerpt: "",
+					published: true,
+				});
+		});
+		const found = await t.query(internal.assistant.library.list, {});
+		expect(found.map(({ title }) => title)).toEqual(["Endret sist", "Laget sist"]);
 	});
 
 	it("gives positions, prices and events, but no contact details", async () => {

@@ -34,7 +34,7 @@ const semester = z.object({
 });
 const nothing = z.object({});
 
-const driveIdIn = (link: string) => /\/(?:u\/\d+\/)?d\/([\w-]+)/.exec(link)?.[1];
+const driveIdIn = (link: string) => /(?:\/d\/|[?&]id=)([\w-]+)/.exec(link)?.[1];
 
 export function assistantTools(ctx: ActionCtx, sources: SourceList, report: Report) {
 	function lookup<Input>(
@@ -48,8 +48,9 @@ export function assistantTools(ctx: ActionCtx, sources: SourceList, report: Repo
 			inputSchema,
 			execute: async (input) => {
 				try {
+					await report({ step });
 					const found = [(await find(input)) ?? []].flat();
-					await report({ step, title: step === "reading" ? found[0]?.title : undefined });
+					if (step === "reading" && found[0]) await report({ step, title: found[0].title });
 					return found.map((entry) => sources.show(entry)).join("\n\n") || "Fant ingenting.";
 				} catch (error) {
 					console.error("A lookup for the assistant failed", error);

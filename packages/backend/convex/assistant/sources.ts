@@ -3,9 +3,10 @@ import type { Entry } from "./library";
 import type { answerFields } from "./schema";
 
 const GOOGLE_LINK = /https:\/\/(?:docs|drive)\.google\.com\/[^\s)>\]"]+/g;
-const LINK = /\[([^\]]+)\]\(([^)\s]+)\)/g;
 const LINK_DEFINITION = /^[ \t]*\[\d+\]:.*$/gm;
 const CITATION = / ?\[(\d+(?:\s*,\s*\d+)*)\](?!\()/g;
+const LINK = /\[([^\]]+)\]\(([^)\s]+)\)/g;
+const LINK_OR_CITATION = new RegExp(`${LINK.source}|${CITATION.source}`, "g");
 
 const MIN_DRAFT_LENGTH = 80;
 const UNFINISHED_LINK = /\[[^[\]\n]{0,200}(?:\](?:\([^)\s]{0,500})?)?$/;
@@ -55,10 +56,8 @@ export class SourceList {
 		const text = answer
 			.replaceAll(LINK_DEFINITION, "")
 			.trim()
-			.replaceAll(LINK, (link, label: string, url: string) =>
-				this.shown.includes(url) ? link : label,
-			)
-			.replaceAll(CITATION, (_, numbers: string) => {
+			.replaceAll(LINK_OR_CITATION, (match, label = "", url = "", numbers: string) => {
+				if (label) return this.shown.includes(url) ? match : label;
 				const cited = numbers.split(",").flatMap((number) => this.get(Number(number)) ?? []);
 				for (const entry of cited) if (!used.includes(entry)) used.push(entry);
 				const labels = cited.map((entry) => `[${used.indexOf(entry) + 1}]`).join("");

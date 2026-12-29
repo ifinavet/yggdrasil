@@ -78,7 +78,8 @@ export const SPREADSHEET_TYPES = {
 
 const SPREADSHEET = new Set<string>(Object.values(SPREADSHEET_TYPES));
 
-const READ_IN_FULL = /^(?:(?:budsjett|regnskap) [vh]?\d\d\b|historisk oversikt overskudd$)/i;
+const READ_IN_FULL =
+	/^(?:(?:budsjett|regnskap) [vh]?\d\d\b|historisk oversikt overskudd(?:\.xlsx)?$)/i;
 const READ_BY_COLUMN = /^(?:semesterplan|medieplan|bedriftsoversikt)(?!\p{L})/iu;
 
 export const UNNAMED_RESPONSIBLE_COLUMN = "-";
@@ -131,10 +132,10 @@ export const isReadInFull = (name: string) => READ_IN_FULL.test(composed(name));
 export const isSpreadsheet = (mimeType: string) => SPREADSHEET.has(mimeType);
 
 const PRIVATE_NAME =
-	/trivsel|passord|password|konto|søknad|påmeld|deltakerliste|kontaktliste|kontaktinfo|mailliste|epostliste|kvittering|prikkliste|kandidat/i;
+	/trivsel|passord|password|konto|søknad|påmeld|delta[kg]er(?!e av navets)|kontaktliste|kontaktinfo|mailliste|epostliste|kvittering|prikkliste|kandidat/i;
 const OUTDATED_NAME = /utgått|arkiv|^eldre$|azure backup|gammel fakturering|^logo$/i;
 
-const isExcludedName = (name: string) =>
+export const isExcludedName = (name: string) =>
 	PRIVATE_NAME.test(composed(name)) || OUTDATED_NAME.test(composed(name));
 
 export function shouldOpenFolder({ id, name }: Readonly<{ id: string; name: string }>) {
@@ -175,9 +176,9 @@ export function newestOfEachName<
 }
 
 const REMOVED = "[fjernet]";
-const NATIONAL_ID = /\b\d{6} ?\d{5}\b/g;
-const BANK_ACCOUNT = /\b\d{4}[ .]\d{2}[ .]\d{5}\b/g;
-const PASSWORD = /((?:passord(?:et)?|password|pinkode|pin-kode)[ \t*_]*(?:[:=]|er\b)[ \t*_]*)\S+/gi;
+const NATIONAL_ID = /\b\d{6}[^\S\n]?\d{5}\b/g;
+const BANK_ACCOUNT = /\b\d{4}(?:[^\S\n]|\.)\d{2}(?:[^\S\n]|\.)\d{5}\b/g;
+const PASSWORD = /((?:passord(?:et)?|password|pinkode|pin-kode)[ \t*_]*(?:[:=]|er\b)[\s*_]*)\S+/gi;
 
 export function withoutSecrets(text: string) {
 	return text

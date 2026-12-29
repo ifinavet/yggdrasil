@@ -254,6 +254,10 @@ describe("reading Drive", () => {
 						["11. august", "Prøvefirma", null, null, "Ida", false, "Konto 1234 56 78903"],
 					],
 					Deltakere: [
+						["Dato", "Epost", "Mat"],
+						["1. mai", "student@uio.no", "Vegetar"],
+					],
+					Navneliste: [
 						["Navn", "Epost", "Mat"],
 						["Student Studentsen", "student@uio.no", "Vegetar"],
 					],
@@ -348,6 +352,31 @@ describe("reading Drive", () => {
 		expect(await titles(t, "boardMeetings")).toEqual(["24.11"]);
 		await runSync(t);
 		expect(state.reads.filter((id) => id === "bad")).toHaveLength(2);
+	});
+
+	it("keeps the old date when a changed file cannot be read", async () => {
+		const state = fakeDrive([
+			driveFile("w", "Notat.docx", BOARD_MEETINGS_FOLDER_ID, {
+				mimeType: READABLE_TYPES.word,
+				content: word("Gammelt vedtak"),
+			}),
+		]);
+		const { t } = await setup();
+		await runSync(t);
+		const changed = { modifiedTime: "2026-12-01T10:00:00.000Z", content: "ødelagt" };
+		Object.assign(state.files[0] as DriveFile, changed);
+		await runSync(t);
+		const [found] = await t.query(library.search, { queries: ["vedtak"] });
+		expect(found?.detail).toContain("sist endret 24.11.2026");
+		await runSync(t);
+		expect(state.reads).toHaveLength(3);
+	});
+
+	it("removes secrets from titles", async () => {
+		fakeDrive([driveFile("a", "Rapport 12345678901", BOARD_MEETINGS_FOLDER_ID)]);
+		const { t } = await setup();
+		await runSync(t);
+		expect(await titles(t, "boardMeetings")).toEqual(["Rapport [fjernet]"]);
 	});
 
 	it("uses the meeting date from Bifrost, since titles lack the year", async () => {

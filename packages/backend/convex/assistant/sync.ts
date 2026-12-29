@@ -46,8 +46,8 @@ function toLibraryFile(root: Root, file: DriveFile, path: string): LibraryFile {
 	return {
 		driveId: file.id,
 		area: root.area,
-		title: file.name,
-		path,
+		title: withoutSecrets(file.name),
+		path: withoutSecrets(path),
 		url: file.webViewLink ?? `https://drive.google.com/open?id=${file.id}`,
 		mimeType: file.mimeType,
 		modifiedAt: Date.parse(file.modifiedTime),
@@ -145,8 +145,7 @@ export const start = internalAction({
 				const { id, file } = next;
 				try {
 					const text = withoutSecrets(await readText(call, file)).trim();
-					const version = file.modifiedAt;
-					await ctx.runMutation(internal.assistant.documents.saveText, { id, version, text });
+					await ctx.runMutation(internal.assistant.documents.saveText, { id, file, text });
 				} catch (error) {
 					console.error(`Could not read ${file.title}`, error);
 				}

@@ -123,8 +123,12 @@ export const list = internalQuery({
 	handler: async (ctx, args) => {
 		const only = args.area;
 		if (!only) {
-			const resources = await ctx.db.query("resources").order("desc").take(MAX_LISTED);
-			return resources.filter(({ published }) => published).map(describeResource);
+			const resources = await ctx.db.query("resources").collect();
+			return resources
+				.filter(({ published }) => published)
+				.sort((a, b) => b.updatedAt - a.updatedAt)
+				.slice(0, MAX_LISTED)
+				.map(describeResource);
 		}
 		const rows = await ctx.db
 			.query("assistantDocuments")

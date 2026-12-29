@@ -71,7 +71,7 @@ function requireQuestion(messages: readonly { role: string; text: string }[]) {
 function toHistory(messages: readonly Infer<typeof message>[]): ModelMessage[] {
 	return messages.slice(-MAX_HISTORY).map(({ role, text }) => ({
 		role,
-		content: withoutCitations(text).slice(0, MAX_HISTORY_TEXT),
+		content: (role === "assistant" ? withoutCitations(text) : text).slice(0, MAX_HISTORY_TEXT),
 	}));
 }
 
@@ -137,7 +137,7 @@ export const ask = action({
 		const everyone = await rateLimiter.limit(ctx, "assistantQuestionGlobal");
 		if (!everyone.ok)
 			throw new ConvexError("Assistenten har fått mange spørsmål. Prøv igjen om en time.");
-		const question = { userId, questionId };
+		const question = { userId, questionId, startedAt: Date.now() };
 		try {
 			return await findAnswer(ctx, toHistory(messages), (progress) =>
 				ctx.runMutation(internal.assistant.progress.report, { ...question, ...progress }),

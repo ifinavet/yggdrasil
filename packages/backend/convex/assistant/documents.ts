@@ -4,7 +4,6 @@ import { internalRoles, requireRole } from "../auth/accessRights";
 import { internalMutation, type MutationCtx, type QueryCtx, query } from "../functions";
 import { fileFields } from "./schema";
 
-const MAX_DOCUMENTS = 1500;
 const MAX_TEXT_LENGTH = 60_000;
 const CUT_NOTICE = "\n\n[Dokumentet er lengre enn dette. Resten er ikke med her.]";
 
@@ -35,22 +34,23 @@ export const reconcile = internalMutation({
 	returns: v.array(v.object({ id: v.id("assistantDocuments"), file: v.object(fileFields) })),
 	handler: async (ctx, { files }) => {
 		const dates = await meetingDates(ctx);
-		const rows = await ctx.db.query("assistantDocuments").take(MAX_DOCUMENTS);
+		const rows = await ctx.db.query("assistantDocuments").collect();
 		const stored = new Map(rows.map((row) => [row.driveId, row]));
 		const unread: { id: Id<"assistantDocuments">; file: (typeof files)[number] }[] = [];
 		for (const file of files) {
 			const row = stored.get(file.driveId);
 			stored.delete(file.driveId);
-			const fields = { ...file, meetingDate: dates.get(file.driveId) };
+			const meetingDate = dates.get(file.driveId);
 			if (!row) {
-				unread.push({ id: await ctx.db.insert("assistantDocuments", fields), file });
+				const id = await ctx.db.insert("assistantDocuments", { ...file, meetingDate });
+				unread.push({ id, file });
 				continue;
 			}
-			const changed = Object.entries(fields).some(
-				([name, value]) => row[name as keyof typeof fields] !== value,
+			if (row.meetingDate !== meetingDate) await ctx.db.patch(row._id, { meetingDate });
+			const changed = Object.entries(file).some(
+				([name, value]) => row[name as keyof typeof file] !== value,
 			);
-			if (changed) await ctx.db.patch(row._id, fields);
-			if (changed || row.readVersion !== file.modifiedAt) unread.push({ id: row._id, file });
+			if (changed || row.hasText === undefined) unread.push({ id: row._id, file });
 		}
 		for (const { _id } of stored.values()) {
 			await removeText(ctx, _id);
@@ -66,13 +66,12 @@ export const reconcile = internalMutation({
 });
 
 export const saveText = internalMutation({
-	args: { id: v.id("assistantDocuments"), version: v.number(), text: v.string() },
+	args: { id: v.id("assistantDocuments"), file: v.object(fileFields), text: v.string() },
 	returns: v.null(),
-	handler: async (ctx, { id, version, text }) => {
-		const row = await ctx.db.get(id);
-		if (!row) return null;
+	handler: async (ctx, { id, file, text }) => {
+		if (!(await ctx.db.get(id))) return null;
 		const hasText = text !== "";
-		await ctx.db.patch(id, { readVersion: version, hasText });
+		await ctx.db.patch(id, { ...file, hasText });
 		if (!hasText) {
 			await removeText(ctx, id);
 			return null;
@@ -80,8 +79,8 @@ export const saveText = internalMutation({
 		const cut = text.length > MAX_TEXT_LENGTH ? text.slice(0, MAX_TEXT_LENGTH) + CUT_NOTICE : text;
 		const fields = {
 			documentId: id,
-			area: row.area,
-			content: `${row.title}\n${row.path}\n\n${cut}`,
+			area: file.area,
+			content: `${file.title}\n${file.path}\n\n${cut}`,
 		};
 		const previous = await textFor(ctx, id);
 		if (previous) await ctx.db.replace(previous._id, fields);

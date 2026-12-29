@@ -2,7 +2,13 @@
 
 import { formatDay } from "@workspace/shared/time";
 import readSpreadsheet, { type CellValue } from "read-excel-file/universal-single-thread";
-import { ALLOWED_COLUMNS, isReadInFull, KEY_COLUMNS, UNNAMED_RESPONSIBLE_COLUMN } from "./scope";
+import {
+	ALLOWED_COLUMNS,
+	isExcludedName,
+	isReadInFull,
+	KEY_COLUMNS,
+	UNNAMED_RESPONSIBLE_COLUMN,
+} from "./scope";
 
 function cellText(cell: CellValue | null) {
 	if (cell === null) return "";
@@ -12,7 +18,13 @@ function cellText(cell: CellValue | null) {
 	return String(cell).replaceAll(/\s+/g, " ").trim();
 }
 
-const line = (cells: readonly string[]) => cells.join(" | ").replace(/[ |]+$/, "");
+const line = (cells: readonly string[]) =>
+	cells
+		.slice(
+			0,
+			cells.reduce((end, cell, index) => (cell ? index + 1 : end), 0),
+		)
+		.join(" | ");
 
 function countAnswers(answers: readonly string[]) {
 	const counts = new Map<string, number>();
@@ -42,6 +54,7 @@ function allowedColumns(rows: readonly string[][]) {
 export async function spreadsheetText(title: string, file: ArrayBuffer) {
 	const sheets = await readSpreadsheet(file);
 	return sheets
+		.filter(({ sheet }) => !isExcludedName(sheet))
 		.map(({ sheet, data }) => {
 			const rows = data.map((row) => row.map(cellText));
 			return {

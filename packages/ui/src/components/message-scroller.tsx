@@ -24,7 +24,7 @@ export function MessageScroller({
 				<Scroller.Button
 					direction="end"
 					aria-label={buttonLabel}
-					className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full transition-[translate,scale,opacity] duration-200 data-[active=false]:pointer-events-none data-[active=false]:translate-y-full data-[active=false]:scale-95 data-[active=false]:opacity-0 motion-reduce:transition-none dark:bg-background"
+					className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full transition-[translate,scale,opacity] duration-200 data-[active=false]:pointer-events-none data-[active=false]:translate-y-full data-[active=false]:scale-95 data-[active=false]:opacity-0 motion-reduce:transition-none dark:bg-background dark:text-foreground"
 					render={<Button variant="outline" size="icon" />}
 				>
 					<ArrowDownIcon />
