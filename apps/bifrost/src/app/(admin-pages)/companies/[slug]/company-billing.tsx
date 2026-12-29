@@ -22,7 +22,7 @@ export function CompanyBilling({ companyId }: Readonly<{ companyId: Id<"companie
 		<CompanyEntries
 			title="Fakturaadresser"
 			entries={addresses}
-			nameOf={({ address }) => address}
+			getName={({ address }) => address}
 			renderEntry={({ address, email }) => (
 				<>
 					<p className="text-base font-medium wrap-anywhere whitespace-pre-line">{address}</p>

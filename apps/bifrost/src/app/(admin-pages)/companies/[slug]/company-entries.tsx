@@ -15,7 +15,7 @@ export const ENTRY_LINK = "block w-fit max-w-full wrap-anywhere text-primary hov
 export function CompanyEntries<Entry extends { _id: string }>({
 	title,
 	entries = [],
-	nameOf,
+	getName,
 	renderEntry,
 	renderForm,
 	remove,
@@ -23,7 +23,7 @@ export function CompanyEntries<Entry extends { _id: string }>({
 }: Readonly<{
 	title: string;
 	entries?: readonly Entry[];
-	nameOf: (entry: Entry) => string;
+	getName: (entry: Entry) => string;
 	renderEntry: (entry: Entry) => ReactNode;
 	renderForm: (onClose: () => void, entry?: Entry) => ReactNode;
 	remove: (entry: Entry) => Promise<{ deletionId: Id<"deletions"> }>;
@@ -36,7 +36,7 @@ export function CompanyEntries<Entry extends { _id: string }>({
 	const close = () => setEditing(null);
 
 	const handleRemove = (entry: Entry) =>
-		undoableDelete(`${nameOf(entry)} er slettet`, () => remove(entry)).catch((error) =>
+		undoableDelete(`${getName(entry)} er slettet`, () => remove(entry)).catch((error) =>
 			toast.error(convexErrorMessage(error, removeFailed)),
 		);
 
@@ -67,7 +67,7 @@ export function CompanyEntries<Entry extends { _id: string }>({
 										type="button"
 										variant="outline"
 										size="icon"
-										aria-label={`Rediger ${nameOf(entry)}`}
+										aria-label={`Rediger ${getName(entry)}`}
 										onClick={() => setEditing(entry._id)}
 									>
 										<Pencil aria-hidden />
@@ -76,7 +76,7 @@ export function CompanyEntries<Entry extends { _id: string }>({
 										type="button"
 										variant="outline"
 										size="icon"
-										aria-label={`Slett ${nameOf(entry)}`}
+										aria-label={`Slett ${getName(entry)}`}
 										onClick={() => void handleRemove(entry)}
 									>
 										<Trash2 aria-hidden />

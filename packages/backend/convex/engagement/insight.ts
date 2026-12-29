@@ -432,7 +432,7 @@ function groupReach(
 	prikkUsers: ReadonlySet<string>,
 ): ReachGroup[] {
 	const registered = new Set(counted.flatMap(({ registrants }) => registrants));
-	const outcomeOf = attendanceOutcomes(counted, { complete });
+	const getOutcome = attendanceOutcomes(counted, { complete });
 	const groups = new Map<string, ReachGroup & { rank: number }>();
 	for (const student of population as readonly Doc<"students">[]) {
 		const cohort = getCohortLabel(student);
@@ -453,7 +453,7 @@ function groupReach(
 		groups.set(key, group);
 		group.population += 1;
 		if (!registered.has(student.userId)) continue;
-		const outcome = outcomeOf(student.userId);
+		const outcome = getOutcome(student.userId);
 		group.registered += 1;
 		group.attended += Number(outcome === "attended");
 		group.missed += Number(outcome === "missed");
