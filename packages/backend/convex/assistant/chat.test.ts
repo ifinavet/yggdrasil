@@ -134,6 +134,12 @@ async function setupIntern() {
 	return { t, companyId, user, intern: asUser(t, user) };
 }
 
+const rowsIn = (result = ""): Record<string, unknown>[] =>
+	result
+		.split("\n")
+		.slice(1)
+		.map((row) => JSON.parse(row));
+
 beforeEach(() => {
 	vi.useFakeTimers();
 	vi.setSystemTime("2026-12-29T10:00:00Z");
@@ -549,6 +555,29 @@ describe("Bifrost sources", () => {
 		expect(toolResults().join()).not.toMatch(/Utkast|Hemmelig/);
 	});
 
+	it("puts resources before equally good documents, also within an area", async () => {
+		const { t } = await setupIntern();
+		await insertDocument(t, "Gammel guide", "Slik bestiller du pizza.");
+		await t.run((ctx) =>
+			ctx.db.insert("resources", {
+				title: "Bestille mat",
+				content: "<p>Slik bestiller du pizza.</p>",
+				excerpt: "",
+				published: true,
+				owner: "Bedriftskontakt",
+				updatedAt: Date.parse("2026-12-01T12:00:00Z"),
+				reviewedAt: Date.parse("2026-11-01T12:00:00Z"),
+			}),
+		);
+		for (const area of [undefined, "boardMeetings" as const]) {
+			const found = await t.query(internal.assistant.library.search, { queries: ["pizza"], area });
+			expect(found.map(({ title }) => title)).toEqual(["Bestille mat", "Gammel guide"]);
+			expect(found[0]?.detail).toBe(
+				"Ressurser i Bifrost · ansvarlig Bedriftskontakt · gjennomgått 01.11.2026",
+			);
+		}
+	});
+
 	it("lists the resources that were changed last first", async () => {
 		const { t } = await setupIntern();
 		await t.run(async (ctx) => {
@@ -603,13 +632,24 @@ describe("Bifrost sources", () => {
 		);
 		await intern.action(ask, question("Hvem, hva og når?"));
 		const [organization, products, events] = toolResults();
-		expect(organization).toContain("Bedriftskontakt: Test Testesen");
-		expect(organization).toContain("Antall interne nå: 2 totalt, medregnet 1 i styret.");
-		expect(organization).toContain("Webgruppa (1 interne): Lager nettsidene");
+		expect(rowsIn(organization)).toEqual([
+			{
+				internals: 2,
+				board: [{ position: "Bedriftskontakt", name: "Test Testesen" }],
+				groups: [{ name: "Webgruppa", description: "Lager nettsidene", internals: 1 }],
+			},
+		]);
 		expect(organization).not.toContain("41234567");
-		expect(products).toMatch(/Ordinær bedpres[\s\S]*30\s000/);
-		expect(events).toContain("09.02.2027 17:00: Bedpres med Testbedrift, Testbedrift");
-		expect(events).toContain("påmeldingen åpner 02.02.2027 12:00");
+		expect(rowsIn(products)[0]).toMatchObject({
+			name: "Ordinær bedpres",
+			unitPriceOre: expect.stringMatching(/^30\s000\skr$/),
+		});
+		expect(rowsIn(events)[0]).toMatchObject({
+			title: "Bedpres med Testbedrift",
+			companyName: "Testbedrift",
+			eventStart: "09.02.2027 17:00",
+			registrationOpens: "02.02.2027 12:00",
+		});
 	});
 });
 
@@ -704,17 +744,23 @@ describe("pages in Bifrost", () => {
 		return { results: toolResults(), sources: answer.sources };
 	};
 	const autumn = { semester: "høst", year: 2026 };
-	const plain = (text = "") => text.replaceAll(/\s/g, " ");
+	const plain = (text = "") => text.replaceAll(/[^\S\n]/g, " ");
 
 	it("gives statistics per semester", async () => {
 		const { intern } = await setupHistory();
 		const { results, sources } = await lookUp(intern, { name: "get_statistics", args: {} });
-		const text = plain(results[0]);
 		expect(sources[0]?.url).toMatch(/\/insight$/);
-		expect(text).toMatch(/Høsten 2026[^:]*: Arrangementer holdt: 1 Påmeldte: 2 på 4 plasser/i);
-		expect(text).toContain("Oppmøte: 50 % (1 av 2 påmeldte");
-		expect(text).toContain("Studentenes vurdering: 4,5 av 5 fra 2 svar");
-		expect(text).toMatch(/Salg uten mva: 30 000 kr\. Ordinær bedpres/);
+		expect(rowsIn(plain(results[0]))[1]).toMatchObject({
+			semester: expect.stringMatching(/^høsten 2026$/i),
+			finished: true,
+			eventsHeld: 1,
+			registered: 2,
+			seats: 4,
+			attendance: { rate: "50 %", attended: 1, seats: 2 },
+			satisfaction: { average: "4,5 av 5", answers: 2 },
+			salesOre: "30 000 kr",
+			products: [{ name: "Ordinær bedpres", ore: "30 000 kr", quantity: 1 }],
+		});
 	});
 
 	it("gives earlier events with who is responsible, but never who took part or what they wrote", async () => {
@@ -728,14 +774,32 @@ describe("pages in Bifrost", () => {
 			{ name: "get_companies", args: { name: "testbedrift" } },
 			{ name: "get_event_feedback", args: { ...autumn, about: "høstbedpres" } },
 		);
-		const [events, companies, company, feedback] = results.map(plain);
-		expect(events).toContain("2 påmeldte av 4 plasser");
-		expect(events).toMatch(
-			/20\.10\.2026 18:00: Høstbedpres, Testbedrift, .*hovedansvarlig \S+ Testesen/,
-		);
-		expect(companies).toContain("Testbedrift, 1 arrangementer, sist 20.10.2026, oppmøte 50 %");
-		expect(company).toContain("20.10.2026: Arrangement: Høstbedpres (Publisert)");
-		expect(feedback).toContain("Hvor fornøyd var du?: «4» 1, «5» 1");
+		const [events, companies, company, feedback] = results.map((text) => rowsIn(plain(text)));
+		expect(events?.[0]).toMatchObject({
+			title: "Høstbedpres",
+			eventStart: "20.10.2026 18:00",
+			registeredCount: 2,
+			participationLimit: 4,
+			leadName: expect.stringContaining("Testesen"),
+		});
+		expect(companies?.[1]).toMatchObject({
+			name: "Testbedrift",
+			events: 1,
+			lastEvent: "20.10.2026 18:00",
+			attendance: "50 %",
+		});
+		expect(company?.[0]?.history).toEqual([
+			{ at: "20.10.2026 18:00", label: "Arrangement: Høstbedpres", detail: "Publisert" },
+		]);
+		expect(feedback?.[0]?.questions).toEqual([
+			{
+				question: "Hvor fornøyd var du?",
+				answers: [
+					{ label: "4", count: 1 },
+					{ label: "5", count: 1 },
+				],
+			},
+		]);
 		expect(results.join()).not.toMatch(/Noe mer|Deltakersen|kontakt@|student\.no|Søknad,/);
 	});
 
@@ -757,11 +821,24 @@ describe("pages in Bifrost", () => {
 			{ name: "get_semester_plan", args: { semester: "vår", year: 2027 } },
 			{ name: "get_semester_plan", args: { semester: "vår", year: 2031 } },
 		);
-		expect(results[0]).toContain("Sommerjobb, Testbedrift, Internship, frist 15.01.2027 (aktiv)");
-		expect(results[1]).toContain("åpen, søknadsfrist 04.12.2026");
-		expect(results[1]).toContain("09.02.2027: åpen for bedrifter");
-		expect(results[1]).toContain("11.02.2027: stengt, Karrieredag");
-		expect(results[2]).toContain("Ingen semesterplan");
+		expect(rowsIn(results[0])).toEqual([
+			{
+				title: "Sommerjobb",
+				companyName: "Testbedrift",
+				type: "Internship",
+				deadline: "15.01.2027 12:00",
+				published: true,
+			},
+		]);
+		expect(rowsIn(results[1])).toEqual([
+			{
+				applicationPeriod: "åpen",
+				applicationDeadline: "2026-12-04",
+				dates: [{ date: "2027-02-09" }, { date: "2027-02-11", closedLabel: "Karrieredag" }],
+				events: [],
+			},
+		]);
+		expect(results[2]).toBe("Fant ingenting.");
 	});
 
 	it("answers without a lookup that fails", async () => {

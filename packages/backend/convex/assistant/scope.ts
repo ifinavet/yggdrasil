@@ -30,11 +30,6 @@ export const ROOTS: readonly Root[] = [
 	{ id: BOARD_MEETINGS_FOLDER_ID, name: "Styremøter", area: "boardMeetings", since: ALL_YEARS },
 	{ id: "1RfbD3FJ9brdl017cpbdYB7F9ZdGvaSmx", name: "Bedriftsgruppa", area: "companies" },
 	{ id: "14BbTGAbpsK1sTkUphRwWBgktzvOD05Cj", name: "Arbeidsgrupper", area: "groups" },
-	{
-		id: "1G65VjyGc-mO-uq8s34JteruroWM2B-gm",
-		name: "Alt du trenger for å holde et arrangement",
-		area: "events",
-	},
 	{ id: "1OO_0p_L6UOEXZuAJpi-le80OwKj0EE9j", name: "Mal oppgaver", area: "events" },
 	{
 		id: "1Fi6SAA3QS-wkqpvfinx-izemQfD043Un",
@@ -178,10 +173,39 @@ export function newestOfEachName<
 const REMOVED = "[fjernet]";
 const NATIONAL_ID = /\b\d{6}[^\S\n]?\d{5}\b/g;
 const BANK_ACCOUNT = /\b\d{4}(?:[^\S\n]|\.)\d{2}(?:[^\S\n]|\.)\d{5}\b/g;
-const PASSWORD = /((?:passord(?:et)?|password|pinkode|pin-kode)[ \t*_]*(?:[:=]|er\b)[\s*_]*)\S+/gi;
+const PASSWORD_WORD = /passord|password|pin-?kode/i;
+const PASSWORD =
+	/((?:passord(?:et)?|password|pin-?kode)(?:[^\n:=|.]{0,30}[:=|]|[ \t*_]*er\b)[\s*_|]*)\S+/gi;
+const DOOR_CODE =
+	/((?<![\p{L}-])(?:koden|(?:dør|skap|alarm|port|lås|nøkkelboks)koden?)(?!\p{L})[^\n:|.]{0,40}(?:[:|]|\ber\b)[\s*_|]*)(?=\S*\d)\S+(?:[ -]\d+)*/giu;
 
 export const withoutPrivateNumbers = (text: string) =>
 	text.replaceAll(BANK_ACCOUNT, REMOVED).replaceAll(NATIONAL_ID, REMOVED);
 
+function withoutPasswordColumns(text: string) {
+	let column: number | null = null;
+	return text
+		.split("\n")
+		.map((line) => {
+			const cells = line.split("|");
+			if (cells.length < 3) {
+				column = null;
+				return line;
+			}
+			if (column === null) {
+				column = cells.findIndex((cell) => PASSWORD_WORD.test(cell));
+				return line;
+			}
+			if (!/[^\s:-]/.test(cells[column] ?? "")) return line;
+			cells[column] = ` ${REMOVED} `;
+			return cells.join("|");
+		})
+		.join("\n");
+}
+
 export const withoutSecrets = (text: string) =>
-	withoutPrivateNumbers(text.replaceAll(PASSWORD, `$1${REMOVED}`));
+	withoutPrivateNumbers(
+		withoutPasswordColumns(text)
+			.replaceAll(PASSWORD, `$1${REMOVED}`)
+			.replaceAll(DOOR_CODE, `$1${REMOVED}`),
+	);

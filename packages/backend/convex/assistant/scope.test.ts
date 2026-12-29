@@ -122,6 +122,15 @@ describe("secrets", () => {
 		["**Passord:** hemmelig123\nNeste", "**Passord:** [fjernet]\nNeste"],
 		["Passordet er Eksempel1!", "Passordet er [fjernet]"],
 		["password=abc", "password=[fjernet]"],
+		["Passord for alle: abc12;def34", "Passord for alle: [fjernet]"],
+		["Passordet til skjermen er: **Eksempel1**", "Passordet til skjermen er: **[fjernet]"],
+		["| Passord | \\-abcDEF9 |\n\nNeste", "| Passord | [fjernet] |\n\nNeste"],
+		["Koden til skapet er **1234**.", "Koden til skapet er **[fjernet]"],
+		["Dørkode: 12 34", "Dørkode: [fjernet]"],
+		[
+			"| Konto | Passord | Eier |\n| --- | --- | --- |\n| Oda | abc 123 | Leder |\n| Canva |  | PR |",
+			"| Konto | Passord | [fjernet] |\n| --- | --- | --- |\n| Oda | [fjernet] | Leder |\n| Canva |  | PR |",
+		],
 	])("removes them from %s", (text, expected) => {
 		expect(withoutSecrets(text)).toBe(expected);
 	});
@@ -132,6 +141,9 @@ describe("secrets", () => {
 		"Søknad på 102 856 kr, møte 24.11.2026",
 		"https://docs.google.com/document/d/abcDEF12345678901gHij/edit",
 		"Bytt passord i Fiken",
+		"Rabattkoden er NAVET20, og mva-koden er 3",
+		"Koden til nettsiden er åpen",
+		"| Rom | Plasser |\n| --- | --- |\n| Escape | 60 |",
 	])("leaves %s alone", (text) => {
 		expect(withoutSecrets(text)).toBe(text);
 	});

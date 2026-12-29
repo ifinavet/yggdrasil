@@ -1,0 +1,52 @@
+import { NO_FIXED_PRICE_LABEL, PRODUCT_CATEGORY_LABELS } from "@workspace/shared/products";
+import { pick } from "convex-helpers";
+import { api, internal } from "../../_generated/api";
+import { midgardOrigin } from "../../lib/origins";
+import { type Lookup, lookup, nothing } from "./define";
+
+const MAX_LISTINGS = 60;
+
+export const organization: Lookup = lookup({
+	description:
+		"Hent hvor mange interne Navet har nå, medregnet styret, hvem som har hvilket verv i styret, og gruppene med antall interne i hver.",
+	input: nothing,
+	find: async (ctx) => ({
+		title: "Organisasjonen i Bifrost",
+		path: "/organization",
+		data: await ctx.runQuery(internal.assistant.library.organization, {}),
+	}),
+});
+
+export const products: Lookup = lookup({
+	description: "Hent gjeldende produkter og priser for bedrifter. Alle priser er uten mva.",
+	input: nothing,
+	find: async (ctx) => ({
+		title: "Produkter og priser",
+		path: `${midgardOrigin()}/companies`,
+		data: (await ctx.runQuery(api.products.queries.listActive, {})).map((product) => ({
+			...pick(product, [
+				"name",
+				"shortDescription",
+				"unitPriceOre",
+				"startupPriceOre",
+				"volumeTiers",
+				"maxStudents",
+			]),
+			category: PRODUCT_CATEGORY_LABELS[product.category],
+			...(product.unitPriceOre === undefined && { price: NO_FIXED_PRICE_LABEL }),
+		})),
+	}),
+});
+
+export const jobListings: Lookup = lookup({
+	description:
+		"Hent de nyeste stillingsannonsene, med bedrift, type, søknadsfrist og om de er publisert.",
+	input: nothing,
+	find: async (ctx) => ({
+		title: "Stillingsannonser",
+		path: "/job-listings",
+		data: (await ctx.runQuery(api.jobListings.queries.getAll, { n: MAX_LISTINGS })).map((listing) =>
+			pick(listing, ["title", "companyName", "type", "deadline", "published"]),
+		),
+	}),
+});

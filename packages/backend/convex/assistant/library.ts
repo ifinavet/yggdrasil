@@ -18,6 +18,7 @@ const MAX_HITS = 12;
 const MAX_LISTED = 150;
 const SNIPPET_LENGTH = 600;
 const RANK_OFFSET = 10;
+const RESOURCE_WEIGHT = 1.5;
 
 const entry = v.object({ ...sourceFields, key: v.string(), text: v.optional(v.string()) });
 export type Entry = Infer<typeof entry>;
@@ -28,8 +29,8 @@ export const callerId = internalQuery({
 	handler: async (ctx) => (await requireRole(ctx, internalRoles))._id,
 });
 
-const changedOn = (timestamp: number) =>
-	`sist endret ${formatOsloDate(timestamp, DATE_PATTERNS.numericDate)}`;
+const onDay = (timestamp: number) => formatOsloDate(timestamp, DATE_PATTERNS.numericDate);
+const changedOn = (timestamp: number) => `sist endret ${onDay(timestamp)}`;
 
 function describeDocument(row: Doc<"assistantDocuments">): Entry {
 	const meeting = row.meetingDate && `møte ${formatDay(row.meetingDate, "numeric")}`;
@@ -48,7 +49,13 @@ function describeResource(row: Doc<"resources">): Entry {
 		key: row._id,
 		title: row.title,
 		url: `${bifrostOrigin()}/resources/${row._id}`,
-		detail: `${RESOURCES} · ${changedOn(row.updatedAt)}`,
+		detail: [
+			RESOURCES,
+			row.owner && `ansvarlig ${row.owner}`,
+			row.reviewedAt ? `gjennomgått ${onDay(row.reviewedAt)}` : changedOn(row.updatedAt),
+		]
+			.filter(Boolean)
+			.join(" · "),
 	};
 }
 
@@ -98,16 +105,16 @@ export const search = internalQuery({
 		const queries = args.queries.map((query) => searchWords(query).join(" ")).filter(Boolean);
 		const lists = await Promise.all(
 			queries.flatMap((query) => [
-				searchDocuments(ctx, query, args.area),
-				...(args.area ? [] : [searchResources(ctx, query)]),
+				searchDocuments(ctx, query, args.area).then((found) => ({ found, weight: 1 })),
+				searchResources(ctx, query).then((found) => ({ found, weight: RESOURCE_WEIGHT })),
 			]),
 		);
 		const hits = new Map<string, { found: Entry; score: number }>();
-		for (const list of lists)
+		for (const { found: list, weight } of lists)
 			for (const [rank, found] of list.entries()) {
 				if (!found) continue;
 				const hit = hits.get(found.key) ?? { found, score: 0 };
-				hit.score += 1 / (RANK_OFFSET + rank);
+				hit.score += weight / (RANK_OFFSET + rank);
 				hits.set(found.key, hit);
 			}
 		return [...hits.values()]
@@ -171,26 +178,28 @@ export const read = internalQuery({
 
 export const organization = internalQuery({
 	args: {},
-	returns: v.string(),
+	returns: v.object({
+		internals: v.number(),
+		board: v.array(v.object({ position: v.string(), name: v.optional(v.string()) })),
+		groups: v.array(v.object({ name: v.string(), description: v.string(), internals: v.number() })),
+	}),
 	handler: async (ctx) => {
 		const [internals, board, groups] = await Promise.all([
 			ctx.db.query("internals").collect(),
 			loadBoard(ctx),
 			ctx.db.query("internalGroups").collect(),
 		]);
-		return [
-			internals.length === 0
-				? "Ingen interne er registrert i Bifrost."
-				: `Antall interne nå: ${internals.length} totalt, medregnet ${board.length} i styret.`,
-			"",
-			"Styret:",
-			...board.map(({ user, position }) => `${position.name}: ${user ? fullName(user) : "ukjent"}`),
-			"",
-			"Grupper:",
-			...groups.map(({ _id, name, description }) => {
-				const members = internals.filter(({ groupId }) => groupId === _id).length;
-				return `${name} (${members} interne): ${description}`;
-			}),
-		].join("\n");
+		return {
+			internals: internals.length,
+			board: board.map(({ user, position }) => ({
+				position: position.name,
+				name: user ? fullName(user) : undefined,
+			})),
+			groups: groups.map(({ _id, name, description }) => ({
+				name,
+				description,
+				internals: internals.filter(({ groupId }) => groupId === _id).length,
+			})),
+		};
 	},
 });
