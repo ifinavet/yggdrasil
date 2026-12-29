@@ -1,6 +1,7 @@
 .hold {
 	position: relative;
 	flex: 1;
+	max-width: 21rem;
 	isolation: isolate;
 	touch-action: none;
 	user-select: none;

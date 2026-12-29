@@ -13,7 +13,7 @@ import { useState } from "react";
 
 const StraffepilsButton = dynamic(
 	() => import("./straffepils-button").then((module) => module.StraffepilsButton),
-	{ ssr: false, loading: () => <div className="h-12.5 flex-1" /> },
+	{ ssr: false, loading: () => <div className="h-12.5 max-w-84 flex-1" /> },
 );
 
 export type ProposalId = Id<"assistantProposals">;
