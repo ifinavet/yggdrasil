@@ -3,8 +3,9 @@ import { TERM_BY_SEMESTER } from "@workspace/shared/time";
 import { matchesSearch } from "@workspace/shared/utils";
 import { pick } from "convex-helpers";
 import { z } from "zod";
-import { api } from "../../_generated/api";
+import { api, internal } from "../../_generated/api";
 import type { ActionCtx } from "../../functions";
+import { eventSearchInput } from "../eventSearch";
 import { defineLookup, type Lookup, semesterInput } from "./define";
 
 const MAX_MATCHED_EVENTS = 10;
@@ -99,5 +100,19 @@ export const semesterPlan: Lookup = defineLookup({
 		return data
 			? { title: `Semesterplan ${semesterName(wanted)}`, path: "/semesterplan", data }
 			: [];
+	},
+});
+
+export const eventTasks: Lookup = defineLookup({
+	description:
+		"Hent hva som er gjort og hva som gjenstår for et arrangement, med frister, og om tilbakemeldingsskjemaet er slått på. Uten event får du arrangementene brukeren selv er ansvarlig eller medhjelper for.",
+	input: z.object({ event: eventSearchInput.optional() }),
+	find: async (ctx, { event }) => {
+		const { total, events } = await ctx.runQuery(internal.assistant.eventTasks.list, { event });
+		return events.map(({ eventId, title, ...tasks }) => ({
+			title,
+			path: `/events/${eventId}`,
+			data: { ...tasks, totalEvents: total > events.length ? total : undefined },
+		}));
 	},
 });

@@ -150,7 +150,6 @@ describe("saved conversations", () => {
 		await t.mutation(internal.assistant.progress.report, {
 			userId,
 			questionId: "stopped",
-			step: "searching",
 		});
 		const progress = () => t.run((ctx) => ctx.db.query("assistantProgress").collect());
 		vi.advanceTimersByTime(ASSISTANT_RETENTION_DAYS * DAY_MS - 1000);

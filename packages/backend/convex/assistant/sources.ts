@@ -48,7 +48,7 @@ export class SourceList {
 		const heading = `[${number}] ${entry.title} (${entry.detail})`;
 		const text = removeGoogleAccount([heading, entry.text].filter(Boolean).join("\n"));
 		this.shown += `${text}\n`;
-		return text;
+		return { text, link: { title: entry.title, url } };
 	}
 
 	cite(answer: string): AssistantAnswer {

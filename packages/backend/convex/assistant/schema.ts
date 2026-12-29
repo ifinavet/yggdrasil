@@ -17,11 +17,37 @@ export const fileFields = {
 
 export const sourceFields = { title: v.string(), url: v.string(), detail: v.string() };
 
-export const answerFields = { text: v.string(), sources: v.array(v.object(sourceFields)) };
+export const toolCall = v.object({
+	id: v.string(),
+	name: v.string(),
+	detail: v.optional(v.string()),
+	links: v.optional(v.array(v.object({ title: v.string(), url: v.string() }))),
+	hiddenLinks: v.optional(v.number()),
+	outcome: v.optional(literalUnion(["empty", "failed"])),
+});
+
+export const answerFields = {
+	text: v.string(),
+	sources: v.array(v.object(sourceFields)),
+	proposals: v.optional(v.array(v.id("assistantProposals"))),
+	toolCalls: v.optional(v.array(toolCall)),
+};
+
+export const card = v.object({
+	title: v.string(),
+	changes: v.array(v.object({ label: v.string(), from: v.optional(v.string()), to: v.string() })),
+	path: v.string(),
+});
+
+export const actionInput = v.record(v.string(), v.union(v.string(), v.number(), v.boolean()));
+
+export const proposalState = {
+	card,
+	status: literalUnion(["open", "done", "cancelled", "superseded"]),
+	isOutdated: v.optional(v.boolean()),
+};
 
 export const progressFields = {
-	step: literalUnion(["searching", "browsing", "reading", "checking", "deciding"]),
-	title: v.optional(v.string()),
 	draft: v.optional(v.object(answerFields)),
 };
 
@@ -63,4 +89,14 @@ export const assistantSchema = {
 		question: v.string(),
 		answer: v.object(answerFields),
 	}).index("by_conversationId", ["conversationId"]),
+
+	assistantProposals: defineTable({
+		userId: v.id("users"),
+		action: v.string(),
+		input: actionInput,
+		isAttached: v.boolean(),
+		...proposalState,
+	})
+		.index("by_userId", ["userId"])
+		.index("by_isAttached", ["isAttached"]),
 };

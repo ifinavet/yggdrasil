@@ -10,8 +10,19 @@ const HTML_ESCAPES: Record<string, string> = {
 	"'": "&#39;",
 };
 
-function escapeHtml(text: string) {
+const HTML_ENTITIES = new Map([
+	...Object.entries(HTML_ESCAPES).map(([char, entity]) => [entity, char] as const),
+	["&nbsp;", " "] as const,
+]);
+
+export function escapeHtml(text: string) {
 	return text.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char] ?? char);
+}
+
+export function unescapeHtml(html: string) {
+	return html
+		.replaceAll(/&(?:amp|lt|gt|quot|#39|nbsp);/g, (entity) => HTML_ENTITIES.get(entity) ?? entity)
+		.replaceAll("\u00a0", " ");
 }
 
 function safeHref(href: string) {

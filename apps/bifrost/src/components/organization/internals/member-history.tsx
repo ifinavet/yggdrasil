@@ -8,6 +8,7 @@ import { DATE_PATTERNS, formatDay, formatOsloDate } from "@workspace/shared/time
 import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Button } from "@workspace/ui/components/button";
+import { NewValue, OldValue } from "@workspace/ui/components/change-card";
 import { cn } from "@workspace/ui/lib/utils";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -77,12 +78,12 @@ function ChangeText({ field, before, after }: Readonly<Change>) {
 	return (
 		<p>
 			{MEMBER_LABELS[field]}:{" "}
-			<del className={cn("text-muted-foreground", field === "role" && "capitalize")}>
+			<OldValue className={cn(field === "role" && "capitalize")}>
 				{formatValue(field, before)}
-			</del>{" "}
-			<ins className={cn("no-underline", field === "role" && "capitalize")}>
+			</OldValue>{" "}
+			<NewValue className={cn(field === "role" && "capitalize")}>
 				{formatValue(field, after)}
-			</ins>
+			</NewValue>
 		</p>
 	);
 }
