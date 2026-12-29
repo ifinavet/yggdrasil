@@ -18,7 +18,7 @@ export function useDragToCorner(
 	onMove: (corner: Corner) => void,
 ) {
 	const start = useRef<Start>(null);
-	const wasDragged = useRef(false);
+	const hasMoved = useRef(false);
 	const [drag, setDrag] = useState<Drag>();
 
 	function stop() {
@@ -28,7 +28,7 @@ export function useDragToCorner(
 
 	const handlers = {
 		onPointerDown(event: PointerEvent<HTMLElement>) {
-			wasDragged.current = false;
+			hasMoved.current = false;
 			const control = (event.target as Element).closest("button, a");
 			const area = panel.current?.offsetParent;
 			const isHandle =
@@ -48,8 +48,8 @@ export function useDragToCorner(
 			const { panel: from } = start.current;
 			const movedX = event.clientX - start.current.x;
 			const movedY = event.clientY - start.current.y;
-			if (!wasDragged.current && Math.hypot(movedX, movedY) < CLICK_DISTANCE) return;
-			wasDragged.current = true;
+			if (!hasMoved.current && Math.hypot(movedX, movedY) < CLICK_DISTANCE) return;
+			hasMoved.current = true;
 			const x = clamp(movedX, -from.left, window.innerWidth - from.right);
 			const y = clamp(movedY, -from.top, window.innerHeight - from.bottom);
 			setDrag({ x, y, target: getNearestCorner(start.current, x, y) });
@@ -59,12 +59,12 @@ export function useDragToCorner(
 			stop();
 		},
 		onPointerCancel() {
-			wasDragged.current = false;
+			hasMoved.current = false;
 			stop();
 		},
 		onClickCapture(event: MouseEvent) {
-			if (wasDragged.current) event.stopPropagation();
-			wasDragged.current = false;
+			if (hasMoved.current) event.stopPropagation();
+			hasMoved.current = false;
 		},
 	};
 

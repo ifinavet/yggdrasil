@@ -208,11 +208,11 @@ function Launcher() {
 	const isMobile = useIsMobile();
 	const [corner, moveTo] = useCorner();
 	const button = useRef<HTMLButtonElement>(null);
-	const wasOpen = useRef(open);
+	const hasBeenOpen = useRef(open);
 
 	useEffect(() => {
-		if (wasOpen.current && !open) button.current?.focus();
-		wasOpen.current = open;
+		if (hasBeenOpen.current && !open) button.current?.focus();
+		hasBeenOpen.current = open;
 	}, [open]);
 
 	return (

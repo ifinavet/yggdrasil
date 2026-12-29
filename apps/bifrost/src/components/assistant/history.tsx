@@ -15,8 +15,8 @@ const attempt = (action: Promise<unknown>) =>
 
 export function History() {
 	const {
-		conversation: { id: openId, open, stop, startNewAfter },
-		setShowsHistory,
+		conversation: { id: openId, open, stop, replaceConversation },
+		setIsHistoryOpen,
 	} = useAssistant();
 	const conversations = useQuery(api.assistant.conversations.list, {});
 	const remove = useMutation(api.assistant.conversations.remove);
@@ -24,17 +24,17 @@ export function History() {
 
 	async function show(id: ConversationId) {
 		await open(id);
-		setShowsHistory(false);
+		setIsHistoryOpen(false);
 	}
 
 	async function erase(conversationId: ConversationId) {
 		const deletion = remove({ conversationId });
-		await (conversationId === openId ? startNewAfter(deletion) : deletion);
+		await (conversationId === openId ? replaceConversation(deletion) : deletion);
 	}
 
 	async function eraseAll() {
 		await stop();
-		await startNewAfter(removeAll({}));
+		await replaceConversation(removeAll({}));
 	}
 
 	if (!conversations) return null;

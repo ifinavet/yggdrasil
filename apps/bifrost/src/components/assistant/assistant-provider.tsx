@@ -6,7 +6,7 @@ import { useConversation } from "./use-conversation";
 function useAssistantState() {
 	const conversation = useConversation();
 	const [open, setOpen] = useState(false);
-	const [showsHistory, setShowsHistory] = useState(false);
+	const [isHistoryOpen, setIsHistoryOpen] = useState(false);
 	const [seenId, setSeenId] = useState<string>();
 	const latest = conversation.turns.at(-1);
 
@@ -20,8 +20,8 @@ function useAssistantState() {
 		conversation,
 		open,
 		setOpen,
-		showsHistory,
-		setShowsHistory,
+		isHistoryOpen,
+		setIsHistoryOpen,
 		setSeenId,
 		status: getStatus(),
 	};

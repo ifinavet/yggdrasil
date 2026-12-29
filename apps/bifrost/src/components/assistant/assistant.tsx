@@ -13,22 +13,22 @@ export function HeaderButton({
 }
 
 export function ConversationButtons() {
-	const { conversation, showsHistory, setShowsHistory } = useAssistant();
+	const { conversation, isHistoryOpen, setIsHistoryOpen } = useAssistant();
 	return (
 		<>
 			<HeaderButton
 				label="Tidligere samtaler"
-				aria-pressed={showsHistory}
-				variant={showsHistory ? "secondary" : "ghost"}
-				onClick={() => setShowsHistory(!showsHistory)}
+				aria-pressed={isHistoryOpen}
+				variant={isHistoryOpen ? "secondary" : "ghost"}
+				onClick={() => setIsHistoryOpen(!isHistoryOpen)}
 			>
 				<HistoryIcon />
 			</HeaderButton>
 			<HeaderButton
 				label="Ny samtale"
 				onClick={() => {
-					conversation.startNew();
-					setShowsHistory(false);
+					conversation.startConversation();
+					setIsHistoryOpen(false);
 				}}
 			>
 				<SquarePenIcon />
@@ -38,5 +38,5 @@ export function ConversationButtons() {
 }
 
 export function Assistant() {
-	return useAssistant().showsHistory ? <History /> : <ConversationView />;
+	return useAssistant().isHistoryOpen ? <History /> : <ConversationView />;
 }

@@ -24,13 +24,13 @@ const getProgress = (ctx: QueryCtx, { userId, questionId }: Asked) =>
 
 export const STOPPED = "Svaret er stoppet.";
 
-export const wasStopped = async (ctx: QueryCtx, question: Asked) =>
+export const hasStopped = async (ctx: QueryCtx, question: Asked) =>
 	(await getProgress(ctx, question))?.stopped === true;
 
 export const isStopped = internalQuery({
 	args: asked,
 	returns: v.boolean(),
-	handler: wasStopped,
+	handler: hasStopped,
 });
 
 export const current = query({

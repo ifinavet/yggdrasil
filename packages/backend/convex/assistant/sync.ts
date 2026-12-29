@@ -19,8 +19,8 @@ import {
 } from "../lib/googleDrive";
 import type { fileFields } from "./schema";
 import {
+	getNewestFiles,
 	isInScope,
-	keepNewest,
 	READABLE_TYPES,
 	ROOTS,
 	type Root,
@@ -93,7 +93,7 @@ async function getSingleFile(call: DriveCall, root: Root) {
 
 const isNotShared = (error: unknown) => error instanceof DriveError && error.status === 404;
 
-async function listIfShared(call: DriveCall, root: Root) {
+async function listSharedFiles(call: DriveCall, root: Root) {
 	try {
 		return root.isFile
 			? await getSingleFile(call, root)
@@ -143,10 +143,10 @@ async function readText(call: DriveCall, { driveId, mimeType, title }: LibraryFi
 async function syncDrive(ctx: ActionCtx, config: GoogleConfig) {
 	const call = createDriveCall(config, GOOGLE_DRIVE_READ_SCOPE);
 	const listedAt = Date.now();
-	const found = await Promise.all(ROOTS.map((root) => listIfShared(call, root)));
+	const found = await Promise.all(ROOTS.map((root) => listSharedFiles(call, root)));
 	const unread = await ctx.runMutation(internal.assistant.documents.reconcile, {
 		listedAt,
-		files: keepNewest(found.flat()).map((file) => ({
+		files: getNewestFiles(found.flat()).map((file) => ({
 			...file,
 			title: removeSecrets(file.title),
 			path: removeSecrets(file.path),

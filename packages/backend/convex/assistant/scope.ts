@@ -159,7 +159,7 @@ const getBaseName = (name: string) =>
 		.trim()
 		.toLocaleLowerCase("nb");
 
-export function keepNewest<
+export function getNewestFiles<
 	File extends Readonly<{ title: string; path: string; modifiedAt: number }>,
 >(files: readonly File[]): File[] {
 	const newest = new Map<string, File>();
@@ -178,15 +178,15 @@ const PASSWORD_WORD = /passord|password|pin-?kode/i;
 const PASSWORD = "(?:passord(?:et)?|password|pin-?kode)";
 const CODE = String.raw`(?<![\p{L}-])(?:koden|(?:dør|skap|alarm|port|lås|nøkkelboks)koden?)(?!\p{L})`;
 
-const matchAfter = (words: string, value: string) =>
+const createPattern = (words: string, value: string) =>
 	new RegExp(String.raw`(${words}[\s*_|]*)(${value})`, "giu");
 const PASSWORDS = [
-	matchAfter(String.raw`${PASSWORD}[ \t*_]*er\b`, String.raw`\S+`),
-	matchAfter(String.raw`${PASSWORD}[^\n:=|.]{0,30}[:=|]`, String.raw`\S+`),
+	createPattern(String.raw`${PASSWORD}[ \t*_]*er\b`, String.raw`\S+`),
+	createPattern(String.raw`${PASSWORD}[^\n:=|.]{0,30}[:=|]`, String.raw`\S+`),
 ];
 const CODES = [
-	matchAfter(String.raw`${CODE}[^\n:|.]{0,40}\ber\b`, String.raw`\S+(?:[ -]\d+)*`),
-	matchAfter(String.raw`${CODE}[^\n:|.]{0,40}[:|]`, String.raw`\S+(?:[ -]\d+)*`),
+	createPattern(String.raw`${CODE}[^\n:|.]{0,40}\ber\b`, String.raw`\S+(?:[ -]\d+)*`),
+	createPattern(String.raw`${CODE}[^\n:|.]{0,40}[:|]`, String.raw`\S+(?:[ -]\d+)*`),
 ];
 
 export const removePrivateNumbers = (text: string) =>

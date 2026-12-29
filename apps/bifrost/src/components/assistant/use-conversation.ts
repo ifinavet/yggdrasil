@@ -78,16 +78,16 @@ export function useConversation() {
 		});
 	}
 
-	function startNew() {
+	function startConversation() {
 		latestAction.current++;
 		setConversation(EMPTY);
 	}
 
-	async function startNewAfter(deletion: Promise<unknown>) {
+	async function replaceConversation(deletion: Promise<unknown>) {
 		const action = latestAction.current;
 		await deletion;
-		if (action === latestAction.current) startNew();
+		if (action === latestAction.current) startConversation();
 	}
 
-	return { id, turns, pending, send, stop, open, startNew, startNewAfter };
+	return { id, turns, pending, send, stop, open, startConversation, replaceConversation };
 }

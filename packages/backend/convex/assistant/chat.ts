@@ -177,7 +177,7 @@ export const ask = action({
 			throw new ConvexError("Assistenten har fått mange spørsmål. Prøv igjen om en time.");
 		const asked = { userId, questionId };
 		const stopping = new AbortController();
-		const watchForStop = async () => {
+		const watchStop = async () => {
 			while (!stopping.signal.aborted) {
 				try {
 					if (await ctx.runQuery(internal.assistant.progress.isStopped, asked))
@@ -188,7 +188,7 @@ export const ask = action({
 				await new Promise((resolve) => setTimeout(resolve, STOP_CHECK_MS));
 			}
 		};
-		void watchForStop();
+		void watchStop();
 		try {
 			const answer = await findAnswer(
 				ctx,

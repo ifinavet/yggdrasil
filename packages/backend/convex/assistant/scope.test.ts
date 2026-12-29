@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+	getNewestFiles,
 	isInScope,
-	keepNewest,
 	READABLE_TYPES,
 	ROOTS,
 	type Root,
@@ -107,7 +107,7 @@ describe("scope", () => {
 			{ title: "vedtekter v25", path: "a", modifiedAt: 2 },
 			{ title: "vedtekter v25", path: "b", modifiedAt: 1 },
 		];
-		expect(keepNewest(copies)).toEqual([copies[1], copies[2]]);
+		expect(getNewestFiles(copies)).toEqual([copies[1], copies[2]]);
 	});
 });
 

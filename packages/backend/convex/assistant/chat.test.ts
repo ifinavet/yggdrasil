@@ -135,7 +135,7 @@ async function setupIntern() {
 	return { t, companyId, user, intern: asUser(t, user) };
 }
 
-const rowsIn = (result = ""): Record<string, unknown>[] =>
+const parseRows = (result = ""): Record<string, unknown>[] =>
 	result
 		.split("\n")
 		.slice(1)
@@ -640,7 +640,7 @@ describe("Bifrost sources", () => {
 		);
 		await intern.action(ask, question("Hvem, hva og når?"));
 		const [organization, products, events] = toolResults();
-		expect(rowsIn(organization)).toEqual([
+		expect(parseRows(organization)).toEqual([
 			{
 				internals: 2,
 				board: [{ position: "Bedriftskontakt", name: "Test Testesen" }],
@@ -648,11 +648,11 @@ describe("Bifrost sources", () => {
 			},
 		]);
 		expect(organization).not.toContain("41234567");
-		expect(rowsIn(products)[0]).toMatchObject({
+		expect(parseRows(products)[0]).toMatchObject({
 			name: "Ordinær bedpres",
 			unitPriceOre: expect.stringMatching(/^30\s000\skr$/),
 		});
-		expect(rowsIn(events)[0]).toMatchObject({
+		expect(parseRows(events)[0]).toMatchObject({
 			title: "Bedpres med Testbedrift",
 			companyName: "Testbedrift",
 			eventStart: "09.02.2027 17:00",
@@ -758,7 +758,7 @@ describe("pages in Bifrost", () => {
 		const { intern } = await setupHistory();
 		const { results, sources } = await lookUp(intern, { name: "get_statistics", args: {} });
 		expect(sources[0]?.url).toMatch(/\/insight$/);
-		expect(rowsIn(plain(results[0]))[1]).toMatchObject({
+		expect(parseRows(plain(results[0]))[1]).toMatchObject({
 			semester: expect.stringMatching(/^høsten 2026$/i),
 			finished: true,
 			eventsHeld: 1,
@@ -782,7 +782,7 @@ describe("pages in Bifrost", () => {
 			{ name: "get_companies", args: { name: "testbedrift" } },
 			{ name: "get_event_feedback", args: { ...autumn, about: "høstbedpres" } },
 		);
-		const [events, companies, company, feedback] = results.map((text) => rowsIn(plain(text)));
+		const [events, companies, company, feedback] = results.map((text) => parseRows(plain(text)));
 		expect(events?.[0]).toMatchObject({
 			title: "Høstbedpres",
 			eventStart: "20.10.2026 18:00",
@@ -829,7 +829,7 @@ describe("pages in Bifrost", () => {
 			{ name: "get_semester_plan", args: { semester: "vår", year: 2027 } },
 			{ name: "get_semester_plan", args: { semester: "vår", year: 2031 } },
 		);
-		expect(rowsIn(results[0])).toEqual([
+		expect(parseRows(results[0])).toEqual([
 			{
 				title: "Sommerjobb",
 				companyName: "Testbedrift",
@@ -838,7 +838,7 @@ describe("pages in Bifrost", () => {
 				published: true,
 			},
 		]);
-		expect(rowsIn(results[1])).toEqual([
+		expect(parseRows(results[1])).toEqual([
 			{
 				applicationPeriod: "åpen",
 				applicationDeadline: "2026-12-04",

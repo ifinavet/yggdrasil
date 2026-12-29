@@ -12,7 +12,7 @@ import {
 	type QueryCtx,
 	query,
 } from "../functions";
-import { removeStaleProgress, STOPPED, wasStopped } from "./progress";
+import { hasStopped, removeStaleProgress, STOPPED } from "./progress";
 import { answerFields } from "./schema";
 
 const MAX_LISTED = 100;
@@ -81,7 +81,7 @@ export const save = internalMutation({
 	returns: conversationId,
 	handler: async (ctx, { conversationId: existing, questionId, question, answer }) => {
 		const { _id: userId } = await requireRole(ctx, internalRoles);
-		if (await wasStopped(ctx, { userId, questionId })) throw new ConvexError(STOPPED);
+		if (await hasStopped(ctx, { userId, questionId })) throw new ConvexError(STOPPED);
 		const updatedAt = Date.now();
 		if (existing) {
 			await requireOwnConversation(ctx, existing);
