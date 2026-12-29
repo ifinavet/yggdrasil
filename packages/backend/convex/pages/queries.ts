@@ -1,11 +1,8 @@
+import { folderOf } from "@workspace/shared/constants";
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import { currentUserHasRole, editorRoles, internalRoles, requireRole } from "../auth/accessRights";
 import { type QueryCtx, query } from "../functions";
-
-const UNTAGGED = "Annet";
-
-export const topicOf = ({ tag }: Pick<Doc<"resources">, "tag">) => tag || UNTAGGED;
 
 export async function visibleResources(ctx: QueryCtx): Promise<Doc<"resources">[]> {
 	const resources = await ctx.db.query("resources").collect();
@@ -43,7 +40,7 @@ export const getAllGroupedByTag = query({
 
 		const resourcesByTag = new Map<string, typeof publishedResources>();
 		for (const resource of publishedResources) {
-			const tag = topicOf(resource);
+			const tag = folderOf(resource);
 			const group = resourcesByTag.get(tag);
 			if (group) {
 				group.push(resource);

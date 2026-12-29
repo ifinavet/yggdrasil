@@ -1,8 +1,9 @@
+import { folderOf } from "@workspace/shared/constants";
 import { ConvexError, v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
 import { internalRoles, requireRole } from "../auth/accessRights";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
-import { topicOf, visibleResources } from "./queries";
+import { visibleResources } from "./queries";
 
 const favoritesOf = (ctx: QueryCtx | MutationCtx, userId: Id<"users">) =>
 	ctx.db
@@ -17,7 +18,7 @@ export const mine = query({
 			(await favoritesOf(ctx, user._id).collect()).map((row) => [row.target, row.favorite]),
 		);
 		const resources = await visibleResources(ctx);
-		const topics = new Set(resources.filter(({ published }) => published).map(topicOf));
+		const topics = new Set(resources.filter(({ published }) => published).map(folderOf));
 		return {
 			topics: [...topics].filter((topic) => choices.get(topic)),
 			resources: resources.filter(({ _id, favorite }) => choices.get(_id) ?? favorite),
@@ -30,7 +31,7 @@ export const set = mutation({
 	handler: async (ctx, { target, favorite }) => {
 		const user = await requireRole(ctx, internalRoles);
 		const resources = await visibleResources(ctx);
-		if (!resources.some((resource) => resource._id === target || topicOf(resource) === target)) {
+		if (!resources.some((resource) => resource._id === target || folderOf(resource) === target)) {
 			throw new ConvexError("Fant ikke ressursen eller mappen.");
 		}
 		const row = await ctx.db
