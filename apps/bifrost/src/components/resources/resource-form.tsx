@@ -23,7 +23,7 @@ import { ContentField } from "@/components/common/forms/markdown-editor/content-
 import { cardIcons, isCardIcon, topicNames } from "@/constants/resource-constants";
 import { type ResourceFormValues, resourceSchema } from "@/constants/schemas/resource-form-schema";
 
-const asItems = (names: readonly string[]) =>
+const toItems = (names: readonly string[]) =>
 	[...new Set(names)].filter(Boolean).map((name) => ({ id: name, label: name }));
 
 export default function ResourceForm({
@@ -49,7 +49,7 @@ export default function ResourceForm({
 	const positions = useQuery(api.users.organization.positions.names, isAuthenticated ? {} : "skip");
 	const folders =
 		resources &&
-		asItems([
+		toItems([
 			...topicNames,
 			...resources.groupedByTag.map(({ tag }) => tag),
 			...resources.unpublishedResources.map(({ tag }) => tag ?? ""),
@@ -110,7 +110,7 @@ export default function ResourceForm({
 								{(control) => (
 									<SearchSelect
 										{...control}
-										items={positions && asItems(positions)}
+										items={positions && toItems(positions)}
 										value={field.state.value}
 										valueLabel={field.state.value || undefined}
 										onChange={(position) => field.handleChange(position ?? "")}

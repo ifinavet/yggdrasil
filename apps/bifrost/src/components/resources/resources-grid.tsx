@@ -3,7 +3,7 @@
 import { useConvexAuth } from "@workspace/auth/convex";
 import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
-import { folderOf } from "@workspace/shared/constants";
+import { getFolder } from "@workspace/shared/constants";
 import { hasSearchWords, matchesSearch } from "@workspace/shared/utils";
 import { EmptyState } from "@workspace/ui/components/empty-state";
 import { SearchField } from "@workspace/ui/components/search-field";
@@ -11,7 +11,7 @@ import { Spinner } from "@workspace/ui/components/spinner";
 import { Heading } from "@workspace/ui/components/title";
 import { useQuery } from "convex/react";
 import { type ReactNode, useState } from "react";
-import { compareTopics, resourceTopic } from "@/constants/resource-constants";
+import { compareTopics, getTopic } from "@/constants/resource-constants";
 import ResourceCard from "./resource-card";
 import { TopicCard } from "./topic-card";
 
@@ -47,7 +47,7 @@ export default function ResourcesGrid({ topic }: Readonly<{ topic?: string }>) {
 
 	const searching = hasSearchWords(search);
 	const isShown = (resource: Doc<"resources">) => {
-		if (!searching) return !topic || folderOf(resource) === topic;
+		if (!searching) return !topic || getFolder(resource) === topic;
 		const { title, excerpt, tag = "", content } = resource;
 		return matchesSearch([title, excerpt, tag, content.replaceAll(HTML_TAG, " ")], search);
 	};
@@ -59,7 +59,7 @@ export default function ResourcesGrid({ topic }: Readonly<{ topic?: string }>) {
 		<TopicCard key={tag} topic={tag} count={resources.length} />
 	);
 	const favoriteIds = new Set(favorites.resources.map(({ _id }) => _id));
-	const favoritesFirst = (shown: Doc<"resources">[]) => [
+	const putFavoritesFirst = (shown: Doc<"resources">[]) => [
 		...shown.filter(({ _id }) => favoriteIds.has(_id)),
 		...shown.filter(({ _id }) => !favoriteIds.has(_id)),
 	];
@@ -67,11 +67,13 @@ export default function ResourcesGrid({ topic }: Readonly<{ topic?: string }>) {
 		.filter(({ tag }) => searching || tag === topic)
 		.map(({ tag, resources }) => ({
 			tag,
-			shown: favoritesFirst(searching ? resources.filter(isShown) : resources),
+			shown: putFavoritesFirst(searching ? resources.filter(isShown) : resources),
 		}))
 		.filter(({ shown }) => shown.length > 0);
-	const unpublished = resources.unpublishedResources.filter(isShown);
 	const showsFolders = !searching && !topic;
+	const unpublished = resources.unpublishedResources.filter(
+		(resource) => isShown(resource) && !(showsFolders && favoriteIds.has(resource._id)),
+	);
 
 	return (
 		<div className="flex flex-col gap-8">
@@ -102,7 +104,7 @@ export default function ResourcesGrid({ topic }: Readonly<{ topic?: string }>) {
 			)}
 
 			{groups.map(({ tag, shown }) => (
-				<Section key={tag} title={tag} description={resourceTopic(tag).description}>
+				<Section key={tag} title={tag} description={getTopic(tag).description}>
 					{showCards(shown)}
 				</Section>
 			))}

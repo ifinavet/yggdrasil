@@ -120,7 +120,7 @@ const OTHER_TOPIC: Topic = {
 	icon: "book",
 };
 
-export const resourceTopic = (tag = "") =>
+export const getTopic = (tag = "") =>
 	Object.hasOwn(TOPICS, tag) ? (TOPICS[tag] ?? OTHER_TOPIC) : OTHER_TOPIC;
 
 export const topicNames = Object.keys(TOPICS);
@@ -131,4 +131,4 @@ export function compareTopics(a: string, b: string) {
 	return place(a) - place(b) || a.localeCompare(b, "nb");
 }
 
-export const topicPath = (tag: string) => `/resources?tema=${encodeURIComponent(tag)}`;
+export const getTopicPath = (tag: string) => `/resources?tema=${encodeURIComponent(tag)}`;

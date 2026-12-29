@@ -1,1 +1,1 @@
-export const folderOf = ({ tag }: { tag?: string }) => tag || "Annet";
+export const getFolder = ({ tag }: { tag?: string }) => tag || "Annet";
