@@ -155,7 +155,7 @@ describe("asking", () => {
 			"Straffepils ble drøftet [2]. Det ble vedtatt etterpå [2, 1]. Tull [9].",
 		);
 		const { answer } = await intern.action(ask, question("Er straffepils vedtatt?"));
-		expect(sent[0]?.provider).toEqual({ zdr: true, data_collection: "deny" });
+		expect(sent[0]?.provider).toEqual({ only: ["anthropic"], data_collection: "deny" });
 		expect(answer.text).toBe("Straffepils ble drøftet [1]. Det ble vedtatt etterpå [1][2]. Tull.");
 		expect(answer.sources.map(({ title }) => title)).toEqual(["10.11", "24.11"]);
 		expect(answer.sources[1]?.url).toBe("https://docs.google.com/document/d/24.11/edit");

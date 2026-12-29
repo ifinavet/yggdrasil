@@ -16,7 +16,7 @@ const MESSAGES: Record<number, string> = {
 
 export const languageModel = () =>
 	openrouter.chat(process.env.ASSISTANT_MODEL || DEFAULT_MODEL, {
-		provider: { zdr: true, data_collection: "deny" },
+		provider: { only: ["anthropic"], data_collection: "deny" },
 	});
 
 export function modelError(error: unknown) {
