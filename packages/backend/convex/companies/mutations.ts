@@ -1,6 +1,6 @@
 import { sponsorStartSchema } from "@workspace/shared/organization/sponsor-start";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
-import { osloDateTimeToEpoch } from "@workspace/shared/time";
+import { convertOsloDateTime } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { paginator } from "convex-helpers/server/pagination";
 import { internal } from "../_generated/api";
@@ -8,14 +8,14 @@ import type { Id } from "../_generated/dataModel";
 import { adminRoles, requireRole } from "../auth/accessRights";
 import { softDelete } from "../deletions/softDelete";
 import { internalMutation, type MutationCtx, mutation } from "../functions";
-import { bifrostOrigin } from "../lib/origins";
+import { getBifrostOrigin } from "../lib/origins";
 import schema from "../schema";
 import { syncEventInvoice } from "../semesterPlanning/events";
 import { findApplicationForEvent } from "../semesterPlanning/planEvents/helper";
 import { linkApplications } from "./applications";
 import { listBillingAddresses } from "./billingAddresses";
 import { listContacts } from "./contacts";
-import { companyByOrgNumber, requireLogo } from "./helper";
+import { findCompanyByOrgNumber, requireLogo } from "./helper";
 import { confirmSponsorPeriod, endSponsorPeriod, startSponsorPeriod } from "./sponsorship";
 
 export const generateUploadUrl = mutation({
@@ -54,7 +54,7 @@ export const create = mutation({
 	},
 	handler: async (ctx, { orgNumber, name, description, logo }) => {
 		await requireRole(ctx, adminRoles);
-		const registered = await companyByOrgNumber(ctx, orgNumber);
+		const registered = await findCompanyByOrgNumber(ctx, orgNumber);
 		if (registered) {
 			throw new ConvexError(
 				`${registered.name} er allerede registrert med samme organisasjonsnummer.`,
@@ -141,7 +141,7 @@ export const confirmSponsorStart = mutation({
 		const { startDate, basis } = parsed.data;
 		const company = await ctx.db.get(companyId);
 		if (!company) throw new ConvexError("Fant ikke bedriften.");
-		const from = osloDateTimeToEpoch(startDate, "00:00");
+		const from = convertOsloDateTime(startDate, "00:00");
 		const sponsorPeriods = confirmSponsorPeriod(company, from, {
 			basis,
 			confirmedBy: user._id,
@@ -187,7 +187,7 @@ export const updateMainSponsor = mutation({
 		await ctx.db.patch(id, { mainSponsor: true, sponsorPeriods });
 		if (previousMainSponsor) await syncSponsorInvoices(ctx, previousMainSponsor._id, now);
 		await syncSponsorInvoices(ctx, id, from);
-		const origin = bifrostOrigin();
+		const origin = getBifrostOrigin();
 		const name = company.name
 			.replaceAll("&", "&amp;")
 			.replaceAll("<", "&lt;")

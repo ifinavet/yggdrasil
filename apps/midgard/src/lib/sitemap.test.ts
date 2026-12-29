@@ -3,12 +3,12 @@ import { buildSitemap } from "./sitemap";
 
 const baseUrl = "https://ifinavet.no";
 const empty = { events: [], jobListings: [], pages: [] };
-const urls = (sources: Parameters<typeof buildSitemap>[1]) =>
+const listSitemapUrls = (sources: Parameters<typeof buildSitemap>[1]) =>
 	buildSitemap(baseUrl, sources).map((entry) => entry.url);
 
 describe("buildSitemap", () => {
 	it("lists the public overview pages", () => {
-		expect(urls(empty)).toEqual([
+		expect(listSitemapUrls(empty)).toEqual([
 			"https://ifinavet.no",
 			"https://ifinavet.no/events",
 			"https://ifinavet.no/job-listings",
@@ -24,7 +24,7 @@ describe("buildSitemap", () => {
 			{ _id: "e1", slug: "v27-tbd-1RX2" },
 			{ _id: "e2", slug: "v27-tbd-1RX2" },
 		];
-		const result = urls({ ...empty, events });
+		const result = listSitemapUrls({ ...empty, events });
 		expect(result).toContain("https://ifinavet.no/events/e1");
 		expect(result).toContain("https://ifinavet.no/events/e2");
 	});

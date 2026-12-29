@@ -31,18 +31,21 @@ export const LOGO_MESSAGES = {
 	hint: `${formatNames}, høyst ${LOGO_SOURCE_MAX_BYTES / BYTES_PER_MB} MB.`,
 } as const;
 
-function logoFileSchema(maxBytes: number, tooLarge: string) {
+function buildLogoFileSchema(maxBytes: number, tooLarge: string) {
 	return z.object({
 		contentType: z.enum(LOGO_CONTENT_TYPES, { error: LOGO_MESSAGES.wrongType }),
 		size: z.number().max(maxBytes, tooLarge),
 	});
 }
 
-export const storedLogoSchema = logoFileSchema(LOGO_MAX_BYTES, LOGO_MESSAGES.tooLarge);
-export const sourceLogoSchema = logoFileSchema(LOGO_SOURCE_MAX_BYTES, LOGO_MESSAGES.sourceTooLarge);
+export const storedLogoSchema = buildLogoFileSchema(LOGO_MAX_BYTES, LOGO_MESSAGES.tooLarge);
+export const sourceLogoSchema = buildLogoFileSchema(
+	LOGO_SOURCE_MAX_BYTES,
+	LOGO_MESSAGES.sourceTooLarge,
+);
 
-function firstProblem(
-	schema: ReturnType<typeof logoFileSchema>,
+function getSchemaProblem(
+	schema: ReturnType<typeof buildLogoFileSchema>,
 	contentType: string | undefined,
 	size: number,
 ): string | null {
@@ -50,10 +53,10 @@ function firstProblem(
 	return result.success ? null : (result.error.issues[0]?.message ?? LOGO_MESSAGES.wrongType);
 }
 
-export function logoProblem(contentType: string | undefined, size: number): string | null {
-	return firstProblem(storedLogoSchema, contentType, size);
+export function getLogoProblem(contentType: string | undefined, size: number): string | null {
+	return getSchemaProblem(storedLogoSchema, contentType, size);
 }
 
-export function sourceLogoProblem(contentType: string | undefined, size: number): string | null {
-	return firstProblem(sourceLogoSchema, contentType, size);
+export function getSourceLogoProblem(contentType: string | undefined, size: number): string | null {
+	return getSchemaProblem(sourceLogoSchema, contentType, size);
 }

@@ -1,16 +1,16 @@
 import type { EmailId, SendEmailOptions } from "@convex-dev/resend";
-import { formatOsloDate, osloDateTimeToEpoch } from "@workspace/shared/time";
+import { convertOsloDateTime, formatOsloDate } from "@workspace/shared/time";
 import { afterEach, expect, it, vi } from "vitest";
-import { applicationFields, periodFields } from "../../../../test/admissions-fixtures";
-import { allOperations, operationArgs } from "../../../../test/admissions-workflow";
-import { calendarProvider, GOOGLE_CONFIG } from "../../../../test/calendarProvider";
+import { buildApplicationFields, buildPeriodFields } from "../../../../test/admissions-fixtures";
+import { loadOperationArgs, loadOperations } from "../../../../test/admissions-workflow";
+import { createCalendarProvider, GOOGLE_CONFIG } from "../../../../test/calendarProvider";
 import { asUser, grantRole, insertUser, setup } from "../../../../test/fixtures";
 import { api, internal } from "../../../_generated/api";
 import * as config from "../../../iam/config";
 import * as google from "../../../iam/googleCalendar";
 import { trackedEmail } from "../../../lib/trackedEmail";
 
-const provider = calendarProvider();
+const provider = createCalendarProvider();
 
 function isObject(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null;
@@ -37,9 +37,9 @@ it("generates and publishes ten interviews through the delivery actions", async 
 	vi.useFakeTimers();
 	vi.setSystemTime(Date.parse("2026-10-05T08:00:00Z"));
 	vi.stubEnv("SLACK_BOT_TOKEN", "test-token");
-	vi.spyOn(config, "googleConfig").mockReturnValue(GOOGLE_CONFIG);
-	vi.spyOn(google, "googleCalendarClient").mockReturnValue(provider);
-	provider.freeBusy.mockImplementation(async (ids: string[]) =>
+	vi.spyOn(config, "readGoogleConfig").mockReturnValue(GOOGLE_CONFIG);
+	vi.spyOn(google, "createCalendarClient").mockReturnValue(provider);
+	provider.queryBusyTimes.mockImplementation(async (ids: string[]) =>
 		Object.fromEntries(ids.map((id) => [id, { busy: [] }])),
 	);
 	provider.listEvents.mockResolvedValue([]);
@@ -65,15 +65,15 @@ it("generates and publishes ten interviews through the delivery actions", async 
 		}),
 	);
 	const day = "2026-10-12";
-	const startAt = osloDateTimeToEpoch(day, "09:00");
+	const startAt = convertOsloDateTime(day, "09:00");
 	const periodId = await t.run((ctx) =>
 		ctx.db.insert(
 			"admissionPeriods",
-			periodFields(admin._id, {
+			buildPeriodFields(admin._id, {
 				applicationStartAt: Date.now() - 86400000,
 				applicationEndAt: Date.now() + 86400000,
 				interviewStartAt: startAt,
-				interviewEndAt: osloDateTimeToEpoch(day, "16:00"),
+				interviewEndAt: convertOsloDateTime(day, "16:00"),
 				retentionAt: Date.now() + 1209600000,
 				revision: 1,
 				interviewers: interviewers.map(({ _id }) => ({
@@ -92,7 +92,7 @@ it("generates and publishes ten interviews through the delivery actions", async 
 			const applicationId = await t.run((ctx) =>
 				ctx.db.insert(
 					"admissionApplications",
-					applicationFields(periodId, user._id, {
+					buildApplicationFields(periodId, user._id, {
 						availability: [{ day, start: 540, end: 960 }],
 					}),
 				),
@@ -147,12 +147,12 @@ it("generates and publishes ten interviews through the delivery actions", async 
 		}),
 	).toEqual({ count: 10, revision: period.revision + 1 });
 
-	const publishOperations = await t.run((ctx) => allOperations(ctx));
+	const publishOperations = await t.run((ctx) => loadOperations(ctx));
 	const publications = publishOperations.filter(({ kind }) => kind === "publish");
 	expect(publications).toHaveLength(10);
 	for (const { idempotencyKey } of publications) {
 		await t.action(internal.admissions.delivery.actions.execute, {
-			operation: await operationArgs(t, idempotencyKey),
+			operation: await loadOperationArgs(t, idempotencyKey),
 		});
 	}
 
@@ -165,26 +165,26 @@ it("generates and publishes ten interviews through the delivery actions", async 
 			.collect(),
 	);
 	expect(interviews).toHaveLength(10);
-	const serverNow = await t.run(async () => Date.now());
-	const byId = new Map(interviews.map((interview) => [interview._id, interview]));
+	const serverTime = await t.run(async () => Date.now());
+	const interviewsById = new Map(interviews.map((interview) => [interview._id, interview]));
 	const ordered = [...interviews].sort((a, b) => a.startAt - b.startAt);
 	for (const [index, interview] of ordered.entries()) {
 		expect(new Set(interview.interviewerIds)).toEqual(new Set(interviewers.map(({ _id }) => _id)));
 		expect(interview.startAt).toBeGreaterThanOrEqual(startAt);
-		expect(interview.endAt).toBeLessThanOrEqual(osloDateTimeToEpoch(day, "16:00"));
+		expect(interview.endAt).toBeLessThanOrEqual(convertOsloDateTime(day, "16:00"));
 		expect(
-			interview.startAt >= osloDateTimeToEpoch(day, "12:00") &&
-				interview.startAt < osloDateTimeToEpoch(day, "12:30"),
+			interview.startAt >= convertOsloDateTime(day, "12:00") &&
+				interview.startAt < convertOsloDateTime(day, "12:30"),
 		).toBe(false);
 		expect(
-			interview.endAt > osloDateTimeToEpoch(day, "12:00") &&
-				interview.startAt < osloDateTimeToEpoch(day, "12:30"),
+			interview.endAt > convertOsloDateTime(day, "12:00") &&
+				interview.startAt < convertOsloDateTime(day, "12:30"),
 		).toBe(false);
 		expect(interview.endAt - interview.startAt).toBe(15 * 60_000);
 		expect(interview.room).toBe("Beta");
 		const previous = ordered[index - 1];
 		if (previous) expect(interview.startAt).toBeGreaterThanOrEqual(previous.endAt + 5 * 60_000);
-		expect(interview.publishedAt).toBe(serverNow);
+		expect(interview.publishedAt).toBe(serverTime);
 		expect(interview.calendarEventId).toBeTruthy();
 	}
 	expect(provider.upsertEvent).toHaveBeenCalledTimes(10);
@@ -255,7 +255,7 @@ it("generates and publishes ten interviews through the delivery actions", async 
 			.filter(({ method }) => method === "chat.postMessage")
 			.every(({ params }) => params.get("channel") === "C-admissions"),
 	).toBe(true);
-	const reminderOperations = (await t.run((ctx) => allOperations(ctx))).filter(
+	const reminderOperations = (await t.run((ctx) => loadOperations(ctx))).filter(
 		({ kind }) => kind === "remind_3d" || kind === "remind_1d",
 	);
 	expect(reminderOperations).toHaveLength(20);
@@ -268,22 +268,22 @@ it("generates and publishes ten interviews through the delivery actions", async 
 	expect(threeDayReminders).toHaveLength(10);
 	expect(oneDayReminders).toHaveLength(10);
 	for (const reminder of reminderOperations) {
-		const interview = reminder.interviewId ? byId.get(reminder.interviewId) : undefined;
+		const interview = reminder.interviewId ? interviewsById.get(reminder.interviewId) : undefined;
 		if (!interview) throw new Error("Reminder did not reference a stored interview");
 		expect(reminder.dueAt).toBe(
 			interview.startAt - (reminder.kind === "remind_3d" ? 3 : 1) * 86400000,
 		);
 	}
-	const slackNoticeCount = () =>
+	const countSlackNotices = () =>
 		slackCalls.filter(({ method }) => method === "chat.postMessage").length;
 	for (const reminder of threeDayReminders) {
 		vi.setSystemTime(reminder.dueAt);
 		await t.action(internal.admissions.delivery.actions.execute, {
-			operation: await operationArgs(t, reminder.idempotencyKey),
+			operation: await loadOperationArgs(t, reminder.idempotencyKey),
 		});
 	}
 	expect(sendEmail).toHaveBeenCalledTimes(20);
-	expect(slackNoticeCount()).toBe(10);
+	expect(countSlackNotices()).toBe(10);
 	for (const email of sentEmails.slice(10)) {
 		const recipient = typeof email.to === "string" ? email.to : email.to[0];
 		const applicant = applicants.find(({ email: address }) => address === recipient);
@@ -311,11 +311,11 @@ it("generates and publishes ten interviews through the delivery actions", async 
 	for (const reminder of oneDayReminders) {
 		vi.setSystemTime(reminder.dueAt);
 		await t.action(internal.admissions.delivery.actions.execute, {
-			operation: await operationArgs(t, reminder.idempotencyKey),
+			operation: await loadOperationArgs(t, reminder.idempotencyKey),
 		});
 	}
 	expect(sendEmail).toHaveBeenCalledTimes(29);
-	expect(slackNoticeCount()).toBe(19);
+	expect(countSlackNotices()).toBe(19);
 	const oneDayEmails = sentEmails.slice(20);
 	const oneDayRecipients = oneDayEmails.map((email) => {
 		const recipient = typeof email.to === "string" ? email.to : email.to[0];

@@ -14,7 +14,7 @@ async function setupChecklist() {
 describe("event checklist", () => {
 	it("persists independent steps, makes repeat completion idempotent and allows undo", async () => {
 		const { t, eventId, companyId, client } = await setupChecklist();
-		const other = await insertEvent(t, companyId);
+		const untouchedEventId = await insertEvent(t, companyId);
 		const set = (stepId: string, completed = true) =>
 			client.mutation(api.events.mutations.setChecklistStep, { eventId, stepId, completed });
 		await set("company-contact");
@@ -31,7 +31,9 @@ describe("event checklist", () => {
 			"room",
 			"attendance",
 		]);
-		expect((await t.run((ctx) => ctx.db.get(other)))?.completedChecklistSteps).toBeUndefined();
+		expect(
+			(await t.run((ctx) => ctx.db.get(untouchedEventId)))?.completedChecklistSteps,
+		).toBeUndefined();
 	});
 	it("rejects anonymous and student writes", async () => {
 		const { t, eventId } = await setupChecklist();

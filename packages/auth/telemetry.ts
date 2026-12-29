@@ -19,7 +19,7 @@ export const sentryPrivacyOptions = {
 	},
 };
 
-export function withTelemetry<T extends object>(options: T): T & { enabled?: boolean } {
+export function addTelemetry<T extends object>(options: T): T & { enabled?: boolean } {
 	return isLocalDevelopment ? { ...options, enabled: false } : options;
 }
 
@@ -29,7 +29,7 @@ export function runTelemetry(initialize: () => void): void {
 
 export type IsPrivateUrl = (value: string | undefined) => boolean;
 
-export function withoutPrivatePages(isPrivateUrl: IsPrivateUrl) {
+export function buildPrivatePageFilters(isPrivateUrl: IsPrivateUrl) {
 	const dropPrivate = <E extends Sentry.Event>(event: E): E | null =>
 		isPrivateUrl(event.request?.url) || isPrivateUrl(event.transaction) ? null : event;
 	return {
@@ -49,7 +49,7 @@ export function initializeSentry(
 	{ isPrivateUrl }: { isPrivateUrl?: IsPrivateUrl } = {},
 ): void {
 	Sentry.init(
-		withTelemetry({
+		addTelemetry({
 			dsn,
 
 			tracesSampleRate: 1,
@@ -57,7 +57,7 @@ export function initializeSentry(
 
 			debug: false,
 
-			...(isPrivateUrl ? withoutPrivatePages(isPrivateUrl) : {}),
+			...(isPrivateUrl ? buildPrivatePageFilters(isPrivateUrl) : {}),
 		}),
 	);
 }

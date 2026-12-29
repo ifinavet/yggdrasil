@@ -19,7 +19,7 @@ import { nb } from "date-fns/locale";
 import { CalendarIcon } from "lucide-react";
 import { toast } from "sonner";
 
-const YEARS_BACK = 10;
+const PAST_YEAR_COUNT = 10;
 
 export function ConfirmSponsorStart({ companyId }: Readonly<{ companyId: Id<"companies"> }>) {
 	const confirmStart = useMutation(api.companies.mutations.confirmSponsorStart);
@@ -62,7 +62,7 @@ export function ConfirmSponsorStart({ companyId }: Readonly<{ companyId: Id<"com
 								ISOWeek
 								locale={nb}
 								captionLayout="dropdown"
-								startMonth={new Date(today.getFullYear() - YEARS_BACK, 0)}
+								startMonth={new Date(today.getFullYear() - PAST_YEAR_COUNT, 0)}
 								endMonth={today}
 								selected={field.state.value ? parseISO(field.state.value) : undefined}
 								onSelect={(date) => field.handleChange(date ? toIsoDay(date) : "")}

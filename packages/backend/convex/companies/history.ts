@@ -2,7 +2,7 @@ import { STATUS_LABELS } from "@workspace/shared/semester/labels";
 import { v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { adminRoles, internalRoles, requireRole, userHasRole } from "../auth/accessRights";
-import { reportForCampaign } from "../feedback/reports/helpers";
+import { findCampaignReport } from "../feedback/reports/helpers";
 import { type QueryCtx, query } from "../functions";
 import { resolveInvoice } from "../invoicing/details";
 import { findInvoice } from "../invoicing/schedule";
@@ -48,26 +48,26 @@ type TimelineItem = {
 	dateLabel?: string;
 };
 
-function applicationName(semester: Doc<"semesters"> | null) {
+function formatApplicationName(semester: Doc<"semesters"> | null) {
 	if (!semester) return "Søknad";
 	const term = semester.term === "spring" ? "vår" : "høst";
 	return `Søknad, ${term} ${semester.year}`;
 }
 
-function applicationActivityDetail(activity: Doc<"companyApplicationActivity">) {
+function formatActivityDetail(activity: Doc<"companyApplicationActivity">) {
 	if (activity.type !== "status_changed" || !activity.toStatus) return activity.date;
 	const previous = activity.fromStatus ? `${STATUS_LABELS[activity.fromStatus]} → ` : "";
 	return `${previous}${STATUS_LABELS[activity.toStatus]}`;
 }
 
-async function applicationHistory(
+async function loadApplicationHistory(
 	ctx: QueryCtx,
 	applications: Doc<"companyApplications">[],
 ): Promise<TimelineItem[]> {
 	const histories = await Promise.all(
 		applications.map(async (application) => {
 			const semester = await ctx.db.get(application.semesterId);
-			const name = applicationName(semester);
+			const name = formatApplicationName(semester);
 			const activities = await ctx.db
 				.query("companyApplicationActivity")
 				.withIndex("by_applicationId", (q) => q.eq("applicationId", application._id))
@@ -77,7 +77,7 @@ async function applicationHistory(
 				id: `application-${activity._id}`,
 				at: activity._creationTime,
 				label: `${name}: ${activityLabels[activity.type]}`,
-				detail: applicationActivityDetail(activity),
+				detail: formatActivityDetail(activity),
 				href: `/semesterplan/soknad/${application._id}`,
 				dateLabel: "Loggført",
 			}));
@@ -86,7 +86,7 @@ async function applicationHistory(
 	return histories.flat();
 }
 
-async function eventHistory(ctx: QueryCtx, events: Doc<"events">[]): Promise<TimelineItem[]> {
+async function loadEventHistory(ctx: QueryCtx, events: Doc<"events">[]): Promise<TimelineItem[]> {
 	const histories = await Promise.all(
 		events.map(async (event) => {
 			const entries: TimelineItem[] = [
@@ -106,7 +106,7 @@ async function eventHistory(ctx: QueryCtx, events: Doc<"events">[]): Promise<Tim
 				.take(1);
 			if (!campaign) return entries;
 
-			const report = await reportForCampaign(ctx, campaign._id);
+			const report = await findCampaignReport(ctx, campaign._id);
 			if (report?.status !== "approved" || !report.approvedAt) return entries;
 			entries.push({
 				id: `report-${report._id}`,
@@ -137,7 +137,7 @@ function orderHistory(orders: Doc<"jobListingOrders">[]): TimelineItem[] {
 	}));
 }
 
-async function listingHistory(
+async function loadListingHistory(
 	ctx: QueryCtx,
 	listings: Doc<"jobListings">[],
 	visibleOrderIds: ReadonlySet<Id<"jobListingOrders">>,
@@ -248,11 +248,11 @@ export const getHistory = query({
 			: [];
 		const timeline: TimelineItem[] = [
 			{ id: `company-${companyId}`, at: company._creationTime, label: "Bedrift registrert" },
-			...(await applicationHistory(ctx, applications)),
-			...(await eventHistory(ctx, events)),
+			...(await loadApplicationHistory(ctx, applications)),
+			...(await loadEventHistory(ctx, events)),
 			...orderHistory(orders),
 			...(await invoiceHistory(ctx, invoiceSources)),
-			...(await listingHistory(ctx, listings, new Set(orders.map((order) => order._id)))),
+			...(await loadListingHistory(ctx, listings, new Set(orders.map((order) => order._id)))),
 			...requestHistory(requests),
 		];
 		timeline.sort((a, b) => b.at - a.at);
@@ -260,7 +260,7 @@ export const getHistory = query({
 	},
 });
 
-export async function previousCompanyReport(ctx: QueryCtx, event: Doc<"events">, now: number) {
+export async function findPreviousReport(ctx: QueryCtx, event: Doc<"events">, now: number) {
 	const events = await ctx.db
 		.query("events")
 		.withIndex("by_hostingCompany_and_eventStart", (q) =>
@@ -271,6 +271,7 @@ export async function previousCompanyReport(ctx: QueryCtx, event: Doc<"events">,
 		.order("desc")
 		.take(LIMIT);
 	return (
-		(await eventHistory(ctx, events)).find((item) => item.id.startsWith("report-"))?.href ?? null
+		(await loadEventHistory(ctx, events)).find((item) => item.id.startsWith("report-"))?.href ??
+		null
 	);
 }

@@ -8,7 +8,7 @@ import { Button } from "@workspace/ui/components/button";
 import { FieldSet } from "@workspace/ui/components/field";
 import { LabeledField, TextField } from "@workspace/ui/components/form-fields";
 import { Input } from "@workspace/ui/components/input";
-import { logoUploadErrorMessage, uploadLogo } from "@workspace/ui/lib/logo-upload";
+import { formatLogoUploadError, uploadLogo } from "@workspace/ui/lib/logo-upload";
 import { useMutation } from "convex/react";
 import { Send, X } from "lucide-react";
 import { toast } from "sonner";
@@ -70,7 +70,7 @@ export default function CompanyImageUploader({
 			} catch (error) {
 				console.error("Error uploading image:", error);
 				toast.error(
-					logoUploadErrorMessage(
+					formatLogoUploadError(
 						error,
 						"Noe gikk galt under opplastingen av bildet. Vennligst prøv igjen.",
 					),

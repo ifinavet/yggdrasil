@@ -11,7 +11,8 @@ export function isEditable({ status }: Pick<Meeting, "status">) {
 
 type FieldProps = Readonly<{ meeting: Meeting }>;
 
-const fieldLabel = (name: string, { date }: Meeting) => `${name}, ${formatDay(date, "longNoYear")}`;
+const formatFieldLabel = (name: string, { date }: Meeting) =>
+	`${name}, ${formatDay(date, "longNoYear")}`;
 
 export function TimeField({ meeting }: FieldProps) {
 	const { changePlan } = useMeetingEdits(meeting);
@@ -22,7 +23,7 @@ export function TimeField({ meeting }: FieldProps) {
 			key={time}
 			type="time"
 			value={time}
-			label={fieldLabel("Klokkeslett", meeting)}
+			label={formatFieldLabel("Klokkeslett", meeting)}
 			className="w-18 tabular-nums [&::-webkit-calendar-picker-indicator]:hidden"
 			onSave={(next) => changePlan({ time: next })}
 		/>
@@ -37,7 +38,7 @@ export function RoomField({ meeting }: FieldProps) {
 		<InlineInput
 			key={room}
 			value={room}
-			label={fieldLabel("Rom", meeting)}
+			label={formatFieldLabel("Rom", meeting)}
 			className="w-28 text-ellipsis"
 			onSave={(next) => changePlan({ room: next })}
 		/>
@@ -59,7 +60,7 @@ export function SecretaryField({
 			options={[...members.keys()]}
 			optionLabel={(userId) => members.get(userId)?.name}
 			placeholder={secretary ?? "Velg referent"}
-			label={fieldLabel("Referent", meeting)}
+			label={formatFieldLabel("Referent", meeting)}
 			className="w-32"
 			onSave={async (userId) => {
 				const member = members.get(userId);

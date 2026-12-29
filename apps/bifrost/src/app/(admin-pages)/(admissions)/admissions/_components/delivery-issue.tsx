@@ -1,11 +1,11 @@
-import { huginUrl } from "@workspace/shared/constants/hugin-url";
+import { getHuginUrl } from "@workspace/shared/constants/hugin-url";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Note } from "@workspace/ui/components/note";
 import { copyText } from "@workspace/ui/lib/copy-text";
 import { type Candidate, mailSubjects, type Overview } from "./model";
 
 function copyLink() {
-	const url = `${huginUrl()}/admissions`;
+	const url = `${getHuginUrl()}/admissions`;
 	copyText(
 		url,
 		"Lenken er kopiert. Søkeren må logge inn for å se søknaden.",

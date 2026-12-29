@@ -18,7 +18,7 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-async function studentRows(t: TestBackend, semesterId: Id<"semesters">) {
+async function loadStudentRows(t: TestBackend, semesterId: Id<"semesters">) {
 	return t.run((ctx) =>
 		ctx.db
 			.query("semesterStudentSnapshots")
@@ -62,7 +62,7 @@ describe("student snapshot", () => {
 		const result = await snapshot(t, SEMESTER_START);
 
 		expect(result.started).toEqual([semesterId]);
-		const rows = await studentRows(t, semesterId);
+		const rows = await loadStudentRows(t, semesterId);
 		expect(
 			rows
 				.map(({ studentId, studyProgram, degree, year }) => ({
@@ -95,7 +95,7 @@ describe("student snapshot", () => {
 
 		await snapshot(t, SEMESTER_START);
 
-		const rows = await studentRows(t, semesterId);
+		const rows = await loadStudentRows(t, semesterId);
 		expect(rows.map(({ studentId, year }) => [studentId, year])).toEqual([[recent, 4]]);
 	});
 
@@ -110,7 +110,7 @@ describe("student snapshot", () => {
 		const second = await snapshot(t, SEMESTER_START + DAY_MS);
 
 		expect(second.started).toEqual([]);
-		const rows = await studentRows(t, semesterId);
+		const rows = await loadStudentRows(t, semesterId);
 		expect(rows.map(({ year, studyProgram }) => [year, studyProgram])).toEqual([
 			[2, "Informatikk"],
 		]);
@@ -128,8 +128,8 @@ describe("student snapshot", () => {
 
 		const started = await snapshot(t, SEMESTER_START);
 		expect(started.started).toEqual([upcoming]);
-		expect(await studentRows(t, draft)).toEqual([]);
-		expect(await studentRows(t, closed)).toEqual([]);
+		expect(await loadStudentRows(t, draft)).toEqual([]);
+		expect(await loadStudentRows(t, closed)).toEqual([]);
 	});
 
 	it.each(["normal", "retry"])("snapshot batches: %s", async (mode) => {
@@ -156,19 +156,19 @@ describe("student snapshot", () => {
 			expect(await t.mutation(writeSnapshotBatch, { semesterId, now: SEMESTER_START })).toEqual({
 				finished: false,
 			});
-			expect(await studentRows(t, semesterId)).toHaveLength(500);
+			expect(await loadStudentRows(t, semesterId)).toHaveLength(500);
 			const retry = await t.mutation(writeSnapshotBatch, {
 				semesterId,
 				now: SEMESTER_START + DAY_MS,
 			});
 			expect(retry.finished).toBe(true);
-			expect(await studentRows(t, semesterId)).toHaveLength(501);
+			expect(await loadStudentRows(t, semesterId)).toHaveLength(501);
 			await t.finishAllScheduledFunctions(vi.runAllTimers);
 		} else {
 			await snapshot(t, SEMESTER_START);
 		}
 
-		const rows = await studentRows(t, semesterId);
+		const rows = await loadStudentRows(t, semesterId);
 		expect(rows).toHaveLength(501);
 		expect(rows.map(({ studentId }) => studentId)).toContain(graduate);
 		expect(new Set(rows.map(({ studentId }) => studentId)).size).toBe(501);

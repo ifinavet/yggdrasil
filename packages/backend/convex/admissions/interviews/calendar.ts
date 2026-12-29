@@ -1,31 +1,31 @@
 "use node";
 
 import {
+	buildRoomKey,
 	isPrivateDraft,
 	MIN_INTERVIEW_NOTICE_MS,
 	makeSchedulingDays,
 	makeSchedulingSlots,
 	matchInterviews,
-	roomKey,
 	type SchedulingCandidate,
 	type SchedulingInterviewer,
 	suggestSlots,
 } from "@workspace/shared/admissions";
 import {
-	calendarDaysBetween,
-	localDateAndMinute,
+	convertOsloDateTime,
+	formatClockTime,
+	getLocalDateMinute,
+	listCalendarDays,
 	MINUTE_MS,
-	minutesToClock,
-	osloDateTimeToEpoch,
 } from "@workspace/shared/time";
 import type { FunctionReturnType } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
 import { type ActionCtx, action } from "../../functions";
-import { googleConfig } from "../../iam/config";
-import { googleCalendarClient, readExternalBusy } from "../../iam/googleCalendar";
-import { ownedInterviewEvents } from "./calendarEvents";
+import { readGoogleConfig } from "../../iam/config";
+import { createCalendarClient, readExternalBusy } from "../../iam/googleCalendar";
+import { buildOwnedEventMap } from "./calendarEvents";
 
 export const sources = action({
 	args: { periodId: v.id("admissionPeriods"), interviewerId: v.id("users") },
@@ -38,18 +38,18 @@ export const sources = action({
 			interviewerId,
 		});
 		const selectedIds: string[] = access.interviewer.selectedCalendarIds;
-		const config = googleConfig();
-		const calendarClient = googleCalendarClient(config, access.email);
+		const config = readGoogleConfig();
+		const calendarClient = createCalendarClient(config, access.email);
 		const calendars = await calendarClient.listCalendars();
 		const defaults = calendars.filter((calendar) =>
 			/navet|timeplan|timetable/i.test(calendar.summary ?? ""),
 		);
-		const defaultsSelected = new Set(defaults.map((calendar) => calendar.id));
+		const selectedDefaultIds = new Set(defaults.map((calendar) => calendar.id));
 		return await Promise.all(
 			calendars.map(async (calendar) => {
 				let readable = true;
 				try {
-					await calendarClient.freeBusy(
+					await calendarClient.queryBusyTimes(
 						[calendar.id],
 						new Date(access.period.interviewStartAt).toISOString(),
 						new Date(access.period.interviewEndAt).toISOString(),
@@ -67,7 +67,7 @@ export const sources = action({
 					name: calendar.summary ?? "Google Calendar",
 					selected: selectedIds.length
 						? selectedIds.includes(calendar.id)
-						: defaultsSelected.has(calendar.id),
+						: selectedDefaultIds.has(calendar.id),
 					readable,
 				};
 			}),
@@ -75,11 +75,14 @@ export const sources = action({
 	},
 });
 
-function busyWindows(intervals: ReadonlyArray<{ start: number; end: number }>, timeZone: string) {
+function buildBusyWindows(
+	intervals: ReadonlyArray<{ start: number; end: number }>,
+	timeZone: string,
+) {
 	return intervals.flatMap((interval) => {
-		const first = localDateAndMinute(interval.start, timeZone);
-		const last = localDateAndMinute(interval.end - 1, timeZone);
-		return calendarDaysBetween(first.day, last.day, timeZone).map((day) => ({
+		const first = getLocalDateMinute(interval.start, timeZone);
+		const last = getLocalDateMinute(interval.end - 1, timeZone);
+		return listCalendarDays(first.day, last.day, timeZone).map((day) => ({
 			day,
 			start: day === first.day ? first.minute : 0,
 			end: day === last.day ? last.minute + 1 : 1440,
@@ -94,7 +97,7 @@ type ExistingInterview = ScheduleContext["existingInterviews"][number];
 
 async function loadSchedulingInputs(context: ScheduleContext, reserved: ExistingInterview[]) {
 	const { period } = context;
-	const config = googleConfig();
+	const config = readGoogleConfig();
 	if (!config)
 		throw new ConvexError("Google Calendar mangler tjenestekonto eller Workspace-konfigurasjon.");
 	if (context.interviewers.filter((person) => person.selectedCalendarIds.length > 0).length < 2)
@@ -105,8 +108,8 @@ async function loadSchedulingInputs(context: ScheduleContext, reserved: Existing
 		context.interviewers.map(async (person) => {
 			const calendarIds = person.selectedCalendarIds;
 			if (!calendarIds.length) return { id: person.userId, busy: null };
-			const client = googleCalendarClient(config, person.email);
-			const ownedEvents = await ownedInterviewEvents(
+			const client = createCalendarClient(config, person.email);
+			const ownedEvents = await buildOwnedEventMap(
 				context.existingInterviews.filter((interview) =>
 					interview.interviewerIds.includes(person.userId),
 				),
@@ -127,23 +130,23 @@ async function loadSchedulingInputs(context: ScheduleContext, reserved: Existing
 				}));
 			return {
 				id: person.userId,
-				busy: busyWindows([...external.flat(), ...published], period.timezone),
+				busy: buildBusyWindows([...external.flat(), ...published], period.timezone),
 			};
 		}),
 	);
 	const days = makeSchedulingDays(period.interviewStartAt, period.interviewEndAt, period.timezone);
 	const times = new Map<string, number>();
-	const rooms = reserved.map((interview) => ({ ...interview, key: roomKey(interview.room) }));
+	const rooms = reserved.map((interview) => ({ ...interview, key: buildRoomKey(interview.room) }));
 	const slots = makeSchedulingSlots(period, days).flatMap((slot) => {
 		const time = `${slot.day}/${slot.start}`;
-		const startAt = times.get(time) ?? osloDateTimeToEpoch(slot.day, minutesToClock(slot.start));
+		const startAt = times.get(time) ?? convertOsloDateTime(slot.day, formatClockTime(slot.start));
 		times.set(time, startAt);
 		if (
 			startAt < Math.max(period.interviewStartAt, Date.now() + MIN_INTERVIEW_NOTICE_MS) ||
 			startAt + period.duration * MINUTE_MS > period.interviewEndAt
 		)
 			return [];
-		const key = roomKey(slot.room);
+		const key = buildRoomKey(slot.room);
 		if (
 			rooms.some(
 				(interview) =>
@@ -195,9 +198,9 @@ export const generateSchedule = action({
 			throw new ConvexError(
 				`Fant ikke ledig tid for ${unmatchedDrafts.length} eksisterende utkast. Planen er uendret. Flytt eller avlys utkastene før du prøver igjen.`,
 			);
-		const bySlot = new Map(slots.map((slot) => [slot.id, slot]));
+		const slotsById = new Map(slots.map((slot) => [slot.id, slot]));
 		const savedAssignments = assignments.map((assignment) => {
-			const slot = bySlot.get(assignment.slotId);
+			const slot = slotsById.get(assignment.slotId);
 			if (!slot) throw new ConvexError("Kunne ikke bygge en gyldig intervjutid.");
 
 			return {
@@ -229,10 +232,10 @@ export const suggestTimes = action({
 		});
 		const candidate = context.candidates.find((item) => item.applicationId === applicationId);
 		if (!candidate) throw new ConvexError("Fant ikke søknaden i opptaket.");
-		const others = context.existingInterviews.filter(
+		const unrelatedInterviews = context.existingInterviews.filter(
 			(interview) => interview.applicationId !== applicationId,
 		);
-		const { team, slots } = await loadSchedulingInputs(context, others);
+		const { team, slots } = await loadSchedulingInputs(context, unrelatedInterviews);
 		return suggestSlots(
 			{ id: applicationId, availability: candidate.availability },
 			slots,

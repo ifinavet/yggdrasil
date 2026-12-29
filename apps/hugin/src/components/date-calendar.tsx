@@ -8,7 +8,7 @@ import { cn } from "@workspace/ui/lib/utils";
 import { format, parseISO } from "date-fns";
 import { nb } from "date-fns/locale";
 import { type ComponentProps, useMemo } from "react";
-import { calendarMonths } from "@/lib/company-application-format";
+import { calculateCalendarMonths } from "@/lib/company-application-format";
 import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-questions";
 
 const HIGHLIGHTED_WEEKDAYS = [2, 4];
@@ -17,7 +17,7 @@ type DayButtonProps = ComponentProps<
 	NonNullable<NonNullable<ComponentProps<typeof Calendar>["components"]>["DayButton"]>
 >;
 
-function dayTone(modifiers: DayButtonProps["modifiers"]): string {
+function getDayClassName(modifiers: DayButtonProps["modifiers"]): string {
 	if (modifiers.disabled) return "border-transparent text-muted-foreground/60 disabled:opacity-100";
 	if (modifiers.selected) return "border-primary bg-primary font-semibold text-primary-foreground";
 	return cn(
@@ -35,7 +35,7 @@ function DayButton({ day, modifiers, className, ...props }: DayButtonProps) {
 			{...props}
 			className={cn(
 				"grid h-10 w-full place-items-center rounded-lg border font-normal tabular-nums max-sm:min-w-0",
-				dayTone(modifiers),
+				getDayClassName(modifiers),
 				className,
 			)}
 		/>
@@ -62,9 +62,9 @@ export function DateCalendar({
 	onBlur?: () => void;
 }>) {
 	const open = useMemo(() => new Set(dates), [dates]);
-	const months = useMemo(() => calendarMonths(dates), [dates]);
-	const chosen = new Set(value);
-	const atLimit = max !== undefined && value.length >= max;
+	const months = useMemo(() => calculateCalendarMonths(dates), [dates]);
+	const selectedDates = new Set(value);
+	const isLimitReached = max !== undefined && value.length >= max;
 
 	return (
 		<fieldset
@@ -110,7 +110,7 @@ export function DateCalendar({
 						locale={nb}
 						disabled={(day) => {
 							const date = toIsoDay(day);
-							return !open.has(date) || (atLimit && !chosen.has(date));
+							return !open.has(date) || (isLimitReached && !selectedDates.has(date));
 						}}
 						modifiers={{ highlighted: { dayOfWeek: HIGHLIGHTED_WEEKDAYS } }}
 						formatters={{

@@ -35,7 +35,7 @@ export function CompanyBilling({ companyId }: Readonly<{ companyId: Id<"companie
 				<AddressForm companyId={companyId} saved={address} onClose={onClose} />
 			)}
 			remove={({ _id }) => removeAddress({ addressId: _id })}
-			removeFailed="Kunne ikke slette fakturaadressen."
+			removeErrorMessage="Kunne ikke slette fakturaadressen."
 		/>
 	);
 }

@@ -10,7 +10,7 @@ import { isBoardMember } from "@workspace/shared/organization/position";
 import { type Preloaded, usePreloadedQuery } from "convex/react";
 import type { ReactNode } from "react";
 import { createGuide } from "@/components/common/guide";
-import { accountStatus } from "./internals/access/access-status";
+import { getAccountStatus } from "./internals/access/access-status";
 
 const hints: Record<OrganizationGuideStep, string> = {
 	board:
@@ -47,7 +47,9 @@ export function OrganizationGuide({
 	if (isSuperAdmin) available.add("board");
 	if (internals.some((member) => !isBoardMember(member))) available.add("remove");
 	if (
-		access.accounts.some((account) => accountStatus(account).actions.includes("slackDeactivated"))
+		access.accounts.some((account) =>
+			getAccountStatus(account).actions.includes("slackDeactivated"),
+		)
 	)
 		available.add("slack");
 	return <guide.GuideProvider available={available}>{children}</guide.GuideProvider>;

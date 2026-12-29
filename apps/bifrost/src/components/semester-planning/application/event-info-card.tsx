@@ -1,7 +1,7 @@
 import {
 	ESCAPE_LABELS,
 	FOOD_PURCHASER_LABELS,
-	studentRange,
+	formatStudentRange,
 	VENUE_LABELS,
 } from "@workspace/shared/semester/labels";
 import { Panel, PanelBody } from "@workspace/ui/components/panel";
@@ -16,7 +16,7 @@ export function EventInfoCard({ application }: Readonly<{ application: Applicati
 
 	const items: [string, ReactNode][] = [
 		["Type", <ProductName key="type" row={application} />],
-		["Studenter", studentRange(application.minStudents, application.maxStudents)],
+		["Studenter", formatStudentRange(application.minStudents, application.maxStudents)],
 		["Sted", VENUE_LABELS[application.venue]],
 		["Escape", ESCAPE_LABELS[application.wantsToUseEscape]],
 		["Mat og drikke", application.foodAndDrinks ? "Ja" : "Nei"],

@@ -19,7 +19,7 @@ const ROLE_WORDS: Record<OrganizerRole, string> = {
 	medhjelper: "medansvarlig",
 };
 
-export function organizerMarker(
+export function buildOrganizerMarker(
 	role: OrganizerRole | null | undefined,
 	past: boolean,
 ): TableRowMarker | null {

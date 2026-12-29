@@ -88,8 +88,8 @@ export function Registrations({
 	};
 
 	const handleSendEmail = (registered: boolean, copy: boolean) => {
-		const registrationsToUse = registered ? registrations.registered : registrations.waitlist;
-		const emails = registrationsToUse
+		const recipientRegistrations = registered ? registrations.registered : registrations.waitlist;
+		const emails = recipientRegistrations
 			.filter((reg) => reg.status !== "pending" && reg.userEmail !== "")
 			.map((reg) => reg.userEmail);
 

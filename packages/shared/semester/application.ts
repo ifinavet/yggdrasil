@@ -4,10 +4,15 @@ import { DEGREE_TYPES } from "../constants/degrees";
 import { STUDY_PROGRAMS } from "../constants/programs";
 import { companyChangesSchema, newCompanySchema } from "../job-listing-orders/form";
 import { isIsoDate } from "../time";
-import { email, optionalText, orgNumber, text } from "../validation";
+import {
+	buildEmailSchema,
+	buildOptionalTextSchema,
+	buildOrgNumberSchema,
+	buildTextSchema,
+} from "../validation";
 import { APPLICATION_VENUES, ESCAPE_ANSWERS, FOOD_PURCHASERS } from "./labels";
 
-export function studentCapIssue(
+export function getStudentCapIssue(
 	product: { name: string; maxStudents?: number },
 	maxStudents: number,
 ): string | undefined {
@@ -25,8 +30,8 @@ const students = z
 	.max(MAX_STUDENTS, `Oppgi høyst ${MAX_STUDENTS} studenter.`);
 
 export const applicationContactSchema = z.object({
-	name: text(100, "Skriv navnet til kontaktpersonen."),
-	email: email("Skriv en gyldig e-postadresse til kontaktpersonen."),
+	name: buildTextSchema(100, "Skriv navnet til kontaktpersonen."),
+	email: buildEmailSchema("Skriv en gyldig e-postadresse til kontaktpersonen."),
 	phone: z
 		.string({ error: "Skriv et gyldig telefonnummer." })
 		.trim()
@@ -34,20 +39,20 @@ export const applicationContactSchema = z.object({
 });
 
 const applicationFields = z.object({
-	orgNumber: orgNumber("Velg bedriften."),
+	orgNumber: buildOrgNumberSchema("Velg bedriften."),
 	newCompany: newCompanySchema.optional(),
 	companyChanges: companyChangesSchema.optional(),
 	contact: applicationContactSchema,
 	productId: z.string({ error: MISSING_PRODUCT }).min(1, MISSING_PRODUCT),
 	minStudents: students,
 	maxStudents: students,
-	description: text(2000, "Beskriv arrangementet med høyst 2000 tegn."),
+	description: buildTextSchema(2000, "Beskriv arrangementet med høyst 2000 tegn."),
 	availableDates: z
 		.array(z.string().refine(isIsoDate, "Ugyldig dato."), { error: "Velg minst én dato." })
 		.min(1, "Velg minst én dato.")
 		.max(60, "Velg høyst 60 datoer.")
 		.refine((dates) => new Set(dates).size === dates.length, "Hver dato kan bare velges én gang."),
-	datePreferences: optionalText(500, "Datopreferanser kan ha høyst 500 tegn."),
+	datePreferences: buildOptionalTextSchema(500, "Datopreferanser kan ha høyst 500 tegn."),
 	venue: z.enum(APPLICATION_VENUES, { error: "Velg sted." }),
 	wantsToUseEscape: z.enum(ESCAPE_ANSWERS, {
 		error: "Svar på om dere vil bruke Escape.",
@@ -59,7 +64,7 @@ const applicationFields = z.object({
 	billing: z
 		.object({
 			...billingAddressChoice,
-			reference: optionalText(100, "Referansen kan ha høyst 100 tegn."),
+			reference: buildOptionalTextSchema(100, "Referansen kan ha høyst 100 tegn."),
 			ehfInvoice: z.boolean().default(false),
 		})
 		.superRefine(requireBillingAddress),
@@ -67,7 +72,10 @@ const applicationFields = z.object({
 	targetStudyPrograms: z
 		.array(z.enum(STUDY_PROGRAMS, { error: "Ugyldig studieprogram." }))
 		.max(STUDY_PROGRAMS.length),
-	additionalInfo: optionalText(2000, "«Noe dere vil legge til?» kan ha høyst 2000 tegn."),
+	additionalInfo: buildOptionalTextSchema(
+		2000,
+		"«Noe dere vil legge til?» kan ha høyst 2000 tegn.",
+	),
 	consent: z.literal(true, { error: "Kryss av her, så vi kan ta vare på søknaden deres." }),
 });
 
@@ -96,12 +104,12 @@ export const APPLICATION_CONFIRM_PATH = "/bestill-bedpres/bekreft";
 
 export const TERMS_PATH = "/bestill-bedpres/vilkar";
 
-export function termsPath(semesterId: string): string {
+export function buildTermsPath(semesterId: string): string {
 	return `${TERMS_PATH}/${semesterId}`;
 }
 
 export const OFFER_PATH = "/bestill-bedpres/tilbud";
 
-export function offerPath(token: string): string {
+export function buildOfferPath(token: string): string {
 	return `${OFFER_PATH}/${token}`;
 }

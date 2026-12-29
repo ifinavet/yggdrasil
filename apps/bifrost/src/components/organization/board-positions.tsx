@@ -26,7 +26,7 @@ const TEXTS = {
 	removeError: "Kunne ikke slette vervet.",
 };
 
-function holderNames(members: readonly Member[], { name }: Position) {
+function formatHolderNames(members: readonly Member[], { name }: Position) {
 	const holders = members.filter(({ position }) => position === name);
 	return holders.map(({ fullName }) => fullName).join(", ") || "Ledig";
 }
@@ -56,7 +56,7 @@ export function BoardPositions({
 			renderForm={(position, onClose) => <PositionForm position={position} onClose={onClose} />}
 			renderDetails={(position) => (
 				<div className="text-sm wrap-anywhere text-muted-foreground">
-					<p>{holderNames(members, position)}</p>
+					<p>{formatHolderNames(members, position)}</p>
 					{position.email && <p>{position.email}</p>}
 				</div>
 			)}

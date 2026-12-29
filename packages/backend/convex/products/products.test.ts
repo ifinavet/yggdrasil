@@ -7,7 +7,7 @@ import {
 import { api } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { MAX_PRODUCTS } from "./helpers";
-import { SEED_PRODUCTS, seedProductsIfEmpty } from "./seed";
+import { SEED_PRODUCTS, seedMissingProducts } from "./seed";
 
 const newProduct = {
 	name: "Kurs",
@@ -210,7 +210,7 @@ describe("products", () => {
 
 	it("lists event products in their order, archived ones included", async () => {
 		const { t, admin } = await fixture();
-		await t.run((ctx) => seedProductsIfEmpty(ctx));
+		await t.run((ctx) => seedMissingProducts(ctx));
 		const [large] = await t.query(api.products.queries.listEvent, {});
 		await admin.mutation(api.products.mutations.setActive, {
 			id: expectDefined(large)._id,
@@ -252,11 +252,11 @@ describe("products", () => {
 	it("seeds the offer page products once", async () => {
 		const { t, admin } = await fixture();
 
-		const inserted = await t.run((ctx) => seedProductsIfEmpty(ctx));
-		const again = await t.run((ctx) => seedProductsIfEmpty(ctx));
+		const inserted = await t.run((ctx) => seedMissingProducts(ctx));
+		const reseededProducts = await t.run((ctx) => seedMissingProducts(ctx));
 
 		expect(inserted).toEqual(SEED_PRODUCTS.map((product) => product.name));
-		expect(again).toEqual([]);
+		expect(reseededProducts).toEqual([]);
 		const products = await t.query(api.products.queries.listActive, {});
 		expect(products.map((product) => [product.name, product.unitPriceOre])).toEqual([
 			["Stor bedriftspresentasjon", 4_000_000],

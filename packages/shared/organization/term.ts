@@ -9,12 +9,12 @@ import {
 
 const MID_YEAR_TERM_END = "06-15";
 
-export function boardTermEnd(now: number) {
+export function getBoardTermEnd(now: number) {
 	const today = osloToday(now);
 	const year = Number(today.slice(0, 4));
-	const startsInAutumn =
+	const isAutumnStart =
 		Number(today.slice(5, 7)) > AUTUMN_FIRST_MONTH && today.slice(5) < AUTUMN_SEMESTER_LAST_DAY;
-	if (startsInAutumn) return `${year + 1}-${MID_YEAR_TERM_END}`;
+	if (isAutumnStart) return `${year + 1}-${MID_YEAR_TERM_END}`;
 	const boardYear = today.slice(5) < AUTUMN_SEMESTER_LAST_DAY ? year : year + 1;
 	return `${boardYear + 1}-${SPRING_SEMESTER_FIRST_DAY}`;
 }

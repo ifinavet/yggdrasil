@@ -1,16 +1,16 @@
-import { unansweredOffer } from "@workspace/shared/admissions";
+import { isOfferUnanswered } from "@workspace/shared/admissions";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../functions";
 import { enqueueSystemMessage } from "../iam/notifications";
-import { bifrostOrigin } from "../lib/origins";
-import { dueBoardReminder } from "./rules";
+import { getBifrostOrigin } from "../lib/origins";
+import { findDueBoardReminder } from "./rules";
 
 type Period = Doc<"admissionPeriods">;
 type Summary = NonNullable<Period["closeSummary"]>;
 
-function reviewLink() {
-	return `<${bifrostOrigin()}/organization#interne|Sjekk de nye medlemmene i Bifrost>`;
+function buildReviewLink() {
+	return `<${getBifrostOrigin()}/organization#interne|Sjekk de nye medlemmene i Bifrost>`;
 }
 
 function notify(ctx: MutationCtx, periodId: Period["_id"], event: string, text: string) {
@@ -21,14 +21,14 @@ function notify(ctx: MutationCtx, periodId: Period["_id"], event: string, text: 
 	});
 }
 export async function notifyApplicationDeadline(ctx: MutationCtx, period: Period) {
-	const reminder = dueBoardReminder(period, Date.now());
+	const reminder = findDueBoardReminder(period, Date.now());
 	if (!reminder) return;
 	if (reminder === "retention") {
 		await notify(
 			ctx,
 			period._id,
 			"retention",
-			`Søknader og notater slettes automatisk innen ett døgn. <${bifrostOrigin()}/admissions|Sjekk ubesvarte tilbud i Bifrost> før navnene forsvinner.`,
+			`Søknader og notater slettes automatisk innen ett døgn. <${getBifrostOrigin()}/admissions|Sjekk ubesvarte tilbud i Bifrost> før navnene forsvinner.`,
 		);
 		return;
 	}
@@ -37,7 +37,7 @@ export async function notifyApplicationDeadline(ctx: MutationCtx, period: Period
 		ctx,
 		period._id,
 		"deadline",
-		`Søknadsfristen er ute for ${period.title}. <${bifrostOrigin()}/admissions|Planlegg intervjuer i Bifrost>.`,
+		`Søknadsfristen er ute for ${period.title}. <${getBifrostOrigin()}/admissions|Planlegg intervjuer i Bifrost>.`,
 	);
 }
 
@@ -47,7 +47,7 @@ export async function summarizeOffers(
 	applications: Doc<"admissionApplications">[],
 ): Promise<Summary> {
 	const accepted = applications.filter((app) => app.offerStatus === "accepted");
-	const unanswered = applications.filter(unansweredOffer).length;
+	const unanswered = applications.filter(isOfferUnanswered).length;
 	const results = await Promise.all(
 		accepted.map(async (app) => {
 			const account = await ctx.db
@@ -72,7 +72,7 @@ function isProvisioned(account: Doc<"memberAccounts">) {
 }
 function notifyProvisioned(ctx: MutationCtx, id: Period["_id"], total: number) {
 	const text = total === 1 ? "1 konto ble satt opp" : `${total} kontoer ble satt opp`;
-	return notify(ctx, id, "ready", `${text}. ${reviewLink()}.`);
+	return notify(ctx, id, "ready", `${text}. ${buildReviewLink()}.`);
 }
 export async function notifyClosed(ctx: MutationCtx, period: Period) {
 	const { accepted, ready, unanswered } = period.closeSummary ?? {
@@ -81,7 +81,7 @@ export async function notifyClosed(ctx: MutationCtx, period: Period) {
 		unanswered: 0,
 	};
 	const reminder = unanswered
-		? ` ${unanswered} tilbud uten svar. Bekreft at søkerne ønsker plass før dere eventuelt <${bifrostOrigin()}/organization#interne|oppretter konto manuelt i Bifrost>.`
+		? ` ${unanswered} tilbud uten svar. Bekreft at søkerne ønsker plass før dere eventuelt <${getBifrostOrigin()}/organization#interne|oppretter konto manuelt i Bifrost>.`
 		: "";
 	await notify(
 		ctx,
@@ -96,7 +96,7 @@ export async function notifyClosed(ctx: MutationCtx, period: Period) {
 			accepted === 1
 				? "Én konto må følges opp i Bifrost."
 				: `Minst én av ${accepted} kontoer må følges opp i Bifrost.`;
-		await notify(ctx, period._id, "incomplete", `${status} ${reviewLink()}.`);
+		await notify(ctx, period._id, "incomplete", `${status} ${buildReviewLink()}.`);
 	}
 }
 

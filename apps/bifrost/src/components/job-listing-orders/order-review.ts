@@ -31,7 +31,7 @@ export function approveBlocker(update: Pick<CompanyUpdate, "status"> | null): st
 	return update?.status === "pending" ? APPROVE_BLOCKED_MESSAGE : undefined;
 }
 
-export function companyChangeRows(update: {
+export function buildCompanyChangeRows(update: {
 	changes: CompanyChanges;
 	previous: CompanyChanges;
 }): CompanyChangeRow[] {

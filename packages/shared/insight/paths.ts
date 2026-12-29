@@ -4,7 +4,7 @@ function roundToHundredth(value: number) {
 	return Math.round(value * 100) / 100;
 }
 
-function monotoneTangents(points: readonly PathPoint[]) {
+function calculateMonotoneTangents(points: readonly PathPoint[]) {
 	const count = points.length;
 	const widths: number[] = [];
 	const slopes: number[] = [];
@@ -18,9 +18,9 @@ function monotoneTangents(points: readonly PathPoint[]) {
 	const tangents = points.map((_, index) => {
 		if (index === 0) return slopes[0] ?? 0;
 		if (index === count - 1) return slopes[count - 2] ?? 0;
-		const before = slopes[index - 1] ?? 0;
-		const after = slopes[index] ?? 0;
-		return before * after > 0 ? (before + after) / 2 : 0;
+		const previousSlope = slopes[index - 1] ?? 0;
+		const nextSlope = slopes[index] ?? 0;
+		return previousSlope * nextSlope > 0 ? (previousSlope + nextSlope) / 2 : 0;
 	});
 	for (let index = 0; index < count - 1; index++) {
 		const slope = slopes[index] ?? 0;
@@ -41,11 +41,11 @@ function monotoneTangents(points: readonly PathPoint[]) {
 	return { widths, tangents };
 }
 
-export function monotonePath(points: readonly PathPoint[]) {
+export function buildMonotonePath(points: readonly PathPoint[]) {
 	const first = points[0];
 	if (!first) return "";
 	if (points.length === 1) return `M${roundToHundredth(first.x)},${roundToHundredth(first.y)}`;
-	const { widths, tangents } = monotoneTangents(points);
+	const { widths, tangents } = calculateMonotoneTangents(points);
 	let path = `M${roundToHundredth(first.x)},${roundToHundredth(first.y)}`;
 	for (let index = 0; index < points.length - 1; index++) {
 		const from = points[index] as PathPoint;
@@ -56,7 +56,7 @@ export function monotonePath(points: readonly PathPoint[]) {
 	return path;
 }
 
-export function interpolateAt(points: readonly PathPoint[], x: number) {
+export function interpolateY(points: readonly PathPoint[], x: number) {
 	const first = points[0];
 	const last = points.at(-1);
 	if (!first || !last) return null;
@@ -72,11 +72,16 @@ export function interpolateAt(points: readonly PathPoint[], x: number) {
 	return last.y;
 }
 
-export function evenSamples(points: readonly PathPoint[], from: number, to: number, steps: number) {
+export function sampleEvenPoints(
+	points: readonly PathPoint[],
+	from: number,
+	to: number,
+	steps: number,
+) {
 	const samples: PathPoint[] = [];
 	for (let step = 0; step <= steps; step++) {
 		const x = from + ((to - from) * step) / steps;
-		const y = interpolateAt(points, x);
+		const y = interpolateY(points, x);
 		if (y !== null) samples.push({ x, y });
 	}
 	return samples;

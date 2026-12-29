@@ -1,18 +1,18 @@
 import { CONFIRM_EMAIL_LIMITS } from "@workspace/shared/semester/confirm-email";
-import { semesterName } from "@workspace/shared/semester/labels";
+import { formatSemesterName } from "@workspace/shared/semester/labels";
 import {
 	MAX_SEMESTER_YEAR,
 	MAX_TERMS_FILE_BYTES,
 	MIN_SEMESTER_YEAR,
 } from "@workspace/shared/semester/limits";
 import {
+	getDayTerm,
+	getSemesterPeriod,
+	getUpcomingTerm,
 	isClockTime,
 	isIsoDate,
-	nextTermAfter,
 	osloToday,
 	type SemesterRef,
-	semesterPeriod,
-	termOfDay,
 } from "@workspace/shared/time";
 import { emptyToUndefined, isHttpUrl } from "@workspace/shared/utils";
 import { ConvexError, v } from "convex/values";
@@ -28,11 +28,11 @@ import { ensureDraftEvent, proposeNavetTeams } from "../events";
 import { isUnsettledApplicationStatus } from "../rules";
 import { applicationPeriodStatus, semesterTerm } from "../schema";
 import {
-	eventsInSemester,
 	findSemester,
 	insertDraftSemester,
 	listSemesterDates,
-	refuseIfSemesterClosed,
+	listSemesterEvents,
+	requireEditableSemester,
 	requireSemester,
 } from "./helper";
 
@@ -46,7 +46,7 @@ function requireMaxLength(value: string | undefined, label: string, limit: numbe
 	}
 }
 
-async function lacksProfile(ctx: MutationCtx, application: Doc<"companyApplications">) {
+async function isProfileMissing(ctx: MutationCtx, application: Doc<"companyApplications">) {
 	if (application.eventId || application.newCompany) return false;
 	return !(await findCompanyProfile(ctx, application));
 }
@@ -61,7 +61,7 @@ export const create = mutation({
 			throw new ConvexError("Oppgi et gyldig år.");
 		}
 		if (await findSemester(ctx, year, term)) {
-			throw new ConvexError(`${semesterName(term, year)} finnes allerede.`);
+			throw new ConvexError(`${formatSemesterName(term, year)} finnes allerede.`);
 		}
 
 		return insertDraftSemester(ctx, { year, term });
@@ -96,7 +96,7 @@ export const updateSettings = mutation({
 		await requireSemesterPlanner(ctx);
 
 		const semester = await requireSemester(ctx, semesterId);
-		refuseIfSemesterClosed(semester);
+		requireEditableSemester(semester);
 
 		if (applicationDeadline !== undefined) requireIsoDate(applicationDeadline, "Søknadsfristen");
 		if (termsUrl !== undefined && termsUrl !== "" && !isHttpUrl(termsUrl)) {
@@ -136,7 +136,7 @@ export const setDateClosed = mutation({
 
 		const date = await ctx.db.get(dateId);
 		if (!date) throw new ConvexError("Datoen ble ikke funnet.");
-		refuseIfSemesterClosed(await requireSemester(ctx, date.semesterId));
+		requireEditableSemester(await requireSemester(ctx, date.semesterId));
 
 		if (label === null) {
 			await ctx.db.patch(dateId, { closedLabel: undefined });
@@ -170,7 +170,7 @@ export const setStatus = mutation({
 			if (openDates.length === 0) {
 				throw new ConvexError("Semesteret har ingen åpne datoer.");
 			}
-			if (semesterPeriod(semester).lastDate < osloToday(Date.now())) {
+			if (getSemesterPeriod(semester).lastDate < osloToday(Date.now())) {
 				throw new ConvexError("Semesteret er over og kan ikke åpnes.");
 			}
 		}
@@ -210,13 +210,13 @@ export const finalizePlan = mutation({
 		const missingProfile: string[] = [];
 		const confirmed = applications.filter(({ status }) => status === "confirmed");
 		const staffed = await proposeNavetTeams(ctx, semester, confirmed);
-		const newCompaniesFirst = [
+		const orderedApplications = [
 			...staffed.filter(({ newCompany }) => newCompany),
 			...staffed.filter(({ newCompany }) => !newCompany),
 		];
-		for (const application of newCompaniesFirst) {
+		for (const application of orderedApplications) {
 			const { name } = application.registry;
-			if (await lacksProfile(ctx, application)) {
+			if (await isProfileMissing(ctx, application)) {
 				missingProfile.push(name);
 				continue;
 			}
@@ -258,11 +258,11 @@ export const unfinalizePlan = mutation({
 const DELETE_LIMIT = 500;
 
 async function takeAll<T>(rows: { take: (n: number) => Promise<T[]> }): Promise<T[]> {
-	const found = await rows.take(DELETE_LIMIT + 1);
-	if (found.length > DELETE_LIMIT) {
+	const semesterRows = await rows.take(DELETE_LIMIT + 1);
+	if (semesterRows.length > DELETE_LIMIT) {
 		throw new ConvexError("Semesteret er for stort til å slettes herfra.");
 	}
-	return found;
+	return semesterRows;
 }
 
 export const deleteSemester = mutation({
@@ -282,7 +282,7 @@ export const deleteSemester = mutation({
 		if (application) {
 			throw new ConvexError("Semesteret har søknader og kan ikke slettes.");
 		}
-		if ((await eventsInSemester(ctx, semesterId)).length > 0) {
+		if ((await listSemesterEvents(ctx, semesterId)).length > 0) {
 			throw new ConvexError("Semesteret har arrangementer og kan ikke slettes.");
 		}
 		const admission = await ctx.db
@@ -327,10 +327,10 @@ export const rolloverSemesters = internalMutation({
 	}),
 	handler: async (ctx, { now }) => {
 		const today = osloToday(now ?? Date.now());
-		const wanted: SemesterRef[] = [termOfDay(today), nextTermAfter(today)];
+		const upcomingTerms: SemesterRef[] = [getDayTerm(today), getUpcomingTerm(today)];
 
 		const createdSemesterIds: Id<"semesters">[] = [];
-		for (const { year, term } of wanted) {
+		for (const { year, term } of upcomingTerms) {
 			if (await findSemester(ctx, year, term)) continue;
 			createdSemesterIds.push(await insertDraftSemester(ctx, { year, term }));
 		}
@@ -339,7 +339,7 @@ export const rolloverSemesters = internalMutation({
 			.query("semesters")
 			.withIndex("by_status", (q) => q.eq("status", "open"))
 			.collect();
-		const finished = open.filter((semester) => semesterPeriod(semester).lastDate < today);
+		const finished = open.filter((semester) => getSemesterPeriod(semester).lastDate < today);
 		await Promise.all(finished.map((semester) => ctx.db.patch(semester._id, { status: "closed" })));
 
 		return { createdSemesterIds, closedSemesters: finished.length };
@@ -372,12 +372,12 @@ export const setTermsFile = mutation({
 	handler: async (ctx, { semesterId, fileId }) => {
 		await requireSemesterPlanner(ctx);
 		const semester = await requireSemester(ctx, semesterId);
-		refuseIfSemesterClosed(semester);
+		requireEditableSemester(semester);
 
 		if (fileId) {
 			const file = await ctx.db.system.get(fileId);
-			const notPdf = file?.contentType !== undefined && file.contentType !== "application/pdf";
-			if (!file || notPdf || file.size > MAX_TERMS_FILE_BYTES) {
+			const isWrongType = file?.contentType !== undefined && file.contentType !== "application/pdf";
+			if (!file || isWrongType || file.size > MAX_TERMS_FILE_BYTES) {
 				throw new ConvexError(
 					`Standardvilkårene må være en PDF på høyst ${MAX_TERMS_FILE_BYTES / 1024 / 1024} MB.`,
 				);

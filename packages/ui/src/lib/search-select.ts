@@ -24,7 +24,7 @@ export function createLatestGate(): () => () => boolean {
 	};
 }
 
-export function creatableName(items: readonly SearchSelectItem[], query: string): string | null {
+export function getCreatableName(items: readonly SearchSelectItem[], query: string): string | null {
 	const name = query.trim().replace(/\s+/g, " ");
 	const key = nameKey(name);
 	if (!key || items.some((item) => nameKey(item.label) === key)) return null;

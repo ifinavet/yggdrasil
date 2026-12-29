@@ -19,7 +19,7 @@ import type { Id } from "../_generated/dataModel";
 const EVENT_START = Date.parse("2027-02-09T15:15:00Z");
 const REGISTRATION_OPENS = EVENT_START - 7 * 86_400_000;
 
-async function fixture() {
+async function createEditorEvent() {
 	const { t, companyId } = await setup();
 	const editor = await insertUser(t, "kari@ifinavet.no");
 	await grantRole(t, editor._id, "editor");
@@ -33,7 +33,7 @@ async function fixture() {
 }
 
 async function updateEvent(
-	f: Awaited<ReturnType<typeof fixture>>,
+	f: Awaited<ReturnType<typeof createEditorEvent>>,
 	changes: { eventStart?: number; registrationOpens?: number; participationLimit?: number },
 	client = f.client,
 ) {
@@ -69,7 +69,7 @@ async function listChanges(t: TestBackend, eventId: Id<"events">) {
 
 describe("event change history from the event editor", () => {
 	it("records each changed field with old value, new value and who", async () => {
-		const f = await fixture();
+		const f = await createEditorEvent();
 
 		await updateEvent(f, {
 			participationLimit: 30,
@@ -100,7 +100,7 @@ describe("event change history from the event editor", () => {
 	});
 
 	it("records nothing when the values are unchanged", async () => {
-		const f = await fixture();
+		const f = await createEditorEvent();
 
 		await updateEvent(f, {});
 
@@ -108,7 +108,7 @@ describe("event change history from the event editor", () => {
 	});
 
 	it("records nothing for an edit by someone who may not edit events", async () => {
-		const f = await fixture();
+		const f = await createEditorEvent();
 		const outsider = await insertUser(f.t, "outsider@uio.no");
 
 		await getRefusalMessage(updateEvent(f, { participationLimit: 5 }, asUser(f.t, outsider)));
@@ -118,7 +118,7 @@ describe("event change history from the event editor", () => {
 	});
 
 	it("does not record creating an event", async () => {
-		const f = await fixture();
+		const f = await createEditorEvent();
 		await f.client.mutation(api.events.mutations.create, {
 			title: "Nytt",
 			teaser: "",
@@ -142,7 +142,7 @@ describe("event change history from the event editor", () => {
 
 describe("event change history from the semester plan", () => {
 	it("records the start moved with the application and leaves an unaffected opening alone", async () => {
-		const f = await fixture();
+		const f = await createEditorEvent();
 		const semesterId = await insertSemester(f.t, { status: "open" });
 		await f.t.run(async (ctx) => {
 			for (const date of ["2027-02-09", "2027-02-16"]) {

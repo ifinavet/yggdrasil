@@ -1,4 +1,4 @@
-import { isUioEmail, onboardingSchema, suggestWorkspaceEmail } from "@workspace/shared/iam";
+import { buildOnboardingSchema, isUioEmail, suggestWorkspaceEmail } from "@workspace/shared/iam";
 import { describe, expect, it } from "vitest";
 
 describe("suggestWorkspaceEmail", () => {
@@ -22,7 +22,7 @@ describe("isUioEmail", () => {
 	});
 });
 
-describe("onboardingSchema", () => {
+describe("buildOnboardingSchema", () => {
 	const valid = {
 		firstName: "Kari",
 		lastName: "Nordmann",
@@ -32,14 +32,14 @@ describe("onboardingSchema", () => {
 	};
 
 	it("normalizes both addresses", () => {
-		expect(onboardingSchema("ifinavet.no").parse(valid)).toMatchObject({
+		expect(buildOnboardingSchema("ifinavet.no").parse(valid)).toMatchObject({
 			uioEmail: "karinor@uio.no",
 			workspaceEmail: "kari.nordmann@ifinavet.no",
 		});
 	});
 
 	it("explains each missing field", () => {
-		const result = onboardingSchema("ifinavet.no").safeParse({
+		const result = buildOnboardingSchema("ifinavet.no").safeParse({
 			firstName: "",
 			lastName: "",
 			uioEmail: "kari@gmail.com",

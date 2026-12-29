@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	APPROVE_BLOCKED_MESSAGE,
 	approveBlocker,
-	companyChangeRows,
+	buildCompanyChangeRows,
 	formatBilling,
 } from "./order-review";
 
@@ -18,9 +18,9 @@ describe("approveBlocker", () => {
 	});
 });
 
-describe("companyChangeRows", () => {
+describe("buildCompanyChangeRows", () => {
 	it("lists only changed fields in a fixed order with the previous value", () => {
-		const rows = companyChangeRows({
+		const rows = buildCompanyChangeRows({
 			changes: {
 				description: "<p>Ny</p>",
 				displayName: "Nytt navn",
@@ -34,7 +34,7 @@ describe("companyChangeRows", () => {
 	});
 
 	it("keeps a removed logo as a change", () => {
-		const rows = companyChangeRows({
+		const rows = buildCompanyChangeRows({
 			changes: { logoUrl: null },
 			previous: { logoUrl: "https://example.com/logo.png" },
 		});
@@ -42,7 +42,7 @@ describe("companyChangeRows", () => {
 	});
 
 	it("returns no rows when nothing changed", () => {
-		expect(companyChangeRows({ changes: {}, previous: {} })).toEqual([]);
+		expect(buildCompanyChangeRows({ changes: {}, previous: {} })).toEqual([]);
 	});
 });
 

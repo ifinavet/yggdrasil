@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { countDots, dotBreakdown, dotStep, mostMissedFirst } from "./attendance-dots";
 
-function row(overrides: Partial<AttendanceRow> = {}): AttendanceRow {
+function createAttendanceRow(overrides: Partial<AttendanceRow> = {}): AttendanceRow {
 	return { label: "2 til 6 dager før", seats: 41, attended: 31, events: 3, ...overrides };
 }
 
@@ -25,11 +25,11 @@ describe("dotStep", () => {
 
 describe("countDots", () => {
 	it("draws one dot per registration at step 1", () => {
-		expect(countDots(row(), 1)).toEqual({ missed: 10, attended: 31, cancelled: 0 });
+		expect(countDots(createAttendanceRow(), 1)).toEqual({ missed: 10, attended: 31, cancelled: 0 });
 	});
 
 	it("keeps cancelled apart from missed", () => {
-		expect(countDots(row({ seats: 20, attended: 12, cancelled: 5 }), 1)).toEqual({
+		expect(countDots(createAttendanceRow({ seats: 20, attended: 12, cancelled: 5 }), 1)).toEqual({
 			missed: 3,
 			attended: 12,
 			cancelled: 5,
@@ -37,7 +37,7 @@ describe("countDots", () => {
 	});
 
 	it("never draws more dots than the total when shares round up", () => {
-		expect(countDots(row({ seats: 10, attended: 0, cancelled: 5 }), 10)).toEqual({
+		expect(countDots(createAttendanceRow({ seats: 10, attended: 0, cancelled: 5 }), 10)).toEqual({
 			missed: 1,
 			attended: 0,
 			cancelled: 0,
@@ -45,7 +45,7 @@ describe("countDots", () => {
 	});
 
 	it("still draws a dot for a group smaller than the step", () => {
-		expect(countDots(row({ seats: 3, attended: 3 }), 10)).toEqual({
+		expect(countDots(createAttendanceRow({ seats: 3, attended: 3 }), 10)).toEqual({
 			missed: 0,
 			attended: 1,
 			cancelled: 0,
@@ -70,15 +70,15 @@ describe("countDots rounding", () => {
 		],
 		["empty group", { seats: 0, attended: 0 }, { missed: 0, attended: 0, cancelled: 0 }],
 	])("%s", (_name, group, dots) => {
-		expect(countDots(row(group), 10)).toEqual(dots);
+		expect(countDots(createAttendanceRow(group), 10)).toEqual(dots);
 	});
 });
 
 describe("mostMissedFirst", () => {
 	const rows = [
-		row({ label: "Ukjent mat", seats: 10, attended: 0 }),
-		row({ label: "Taco", seats: 100, attended: 90 }),
-		row({ label: "Pizza", seats: 10, attended: 8 }),
+		createAttendanceRow({ label: "Ukjent mat", seats: 10, attended: 0 }),
+		createAttendanceRow({ label: "Taco", seats: 100, attended: 90 }),
+		createAttendanceRow({ label: "Pizza", seats: 10, attended: 8 }),
 	];
 
 	it("ranks by share that did not come and keeps unknown last", () => {
@@ -97,16 +97,18 @@ describe("mostMissedFirst", () => {
 
 describe("dotBreakdown", () => {
 	it("shows the share that did not come and how many had registered", () => {
-		const html = renderToStaticMarkup(dotBreakdown("k", title, [row()])?.body);
+		const html = renderToStaticMarkup(dotBreakdown("k", title, [createAttendanceRow()])?.body);
 		expect(html).toMatch(/24\s%/);
 		expect(html).toContain("41 påmeldte");
 	});
 
 	it("explains the scale only when a dot is more than one registration", () => {
-		const names = (seats: number) =>
-			dotBreakdown("k", title, [row({ seats, attended: seats })])?.legend?.map(({ name }) => name);
-		expect(names(41)).toEqual(["Kom ikke", "Kom"]);
-		expect(names(1500)).toEqual(["Kom ikke", "Kom", "Én prikk er 10 påmeldte"]);
+		const listLegendNames = (seats: number) =>
+			dotBreakdown("k", title, [createAttendanceRow({ seats, attended: seats })])?.legend?.map(
+				({ name }) => name,
+			);
+		expect(listLegendNames(41)).toEqual(["Kom ikke", "Kom"]);
+		expect(listLegendNames(1500)).toEqual(["Kom ikke", "Kom", "Én prikk er 10 påmeldte"]);
 	});
 
 	it("hides an empty panel unless its filter emptied it", () => {

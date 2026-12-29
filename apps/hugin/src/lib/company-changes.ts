@@ -1,4 +1,4 @@
-import { companyChangesSchema, richTextIsEmpty } from "@workspace/shared/job-listing-orders";
+import { companyChangesSchema, isRichTextEmpty } from "@workspace/shared/job-listing-orders";
 
 export type CompanyOnFile = Readonly<{ name: string; description: string }>;
 
@@ -12,31 +12,31 @@ export const emptyCompanyReview: Readonly<CompanyReview> = {
 	companyChanges: { displayName: "", description: "", logo: "" },
 };
 
-function withoutEmpty<T extends Record<string, string | undefined>>(record: T): Partial<T> {
+function omitEmptyValues<T extends Record<string, string | undefined>>(record: T): Partial<T> {
 	return Object.fromEntries(
 		Object.entries(record).filter(([, value]) => value !== undefined && value !== ""),
 	) as Partial<T>;
 }
 
-export function changesToSend(review: CompanyReview, companyOnFile: CompanyOnFile | null) {
+export function buildChangePayload(review: CompanyReview, companyOnFile: CompanyOnFile | null) {
 	if (review.companyCorrect !== "no") return undefined;
 	const displayName = review.companyChanges.displayName.trim();
 	const { description, logo } = review.companyChanges;
-	return withoutEmpty({
+	return omitEmptyValues({
 		displayName: displayName === companyOnFile?.name ? undefined : displayName,
 		description:
-			richTextIsEmpty(description) || description === companyOnFile?.description
+			isRichTextEmpty(description) || description === companyOnFile?.description
 				? undefined
 				: description,
 		logo,
 	});
 }
 
-export function companyChangeErrors(
+export function findCompanyChangeErrors(
 	review: CompanyReview,
 	companyOnFile: CompanyOnFile | null,
 ): Record<string, string> {
-	const result = companyChangesSchema.safeParse(changesToSend(review, companyOnFile) ?? {});
+	const result = companyChangesSchema.safeParse(buildChangePayload(review, companyOnFile) ?? {});
 	const errors: Record<string, string> = {};
 	for (const issue of result.success ? [] : result.error.issues) {
 		errors[["companyChanges", ...issue.path].join(".")] ??= issue.message;

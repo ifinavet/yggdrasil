@@ -1,7 +1,7 @@
 "use client";
 
 import type { Doc } from "@workspace/backend/convex/dataModel";
-import { huginUrl } from "@workspace/shared/constants/hugin-url";
+import { getHuginUrl } from "@workspace/shared/constants/hugin-url";
 import { formatDay } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { EmptyState } from "@workspace/ui/components/empty-state";
@@ -9,9 +9,12 @@ import { copyText } from "@workspace/ui/lib/copy-text";
 import { Link2 } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-const FORM_URL = `${huginUrl()}/bestill-bedpres`;
+const FORM_URL = `${getHuginUrl()}/bestill-bedpres`;
 
-function formStatus(semester: Doc<"semesters">, dates: readonly Doc<"semesterDates">[]): string {
+function formatFormStatus(
+	semester: Doc<"semesters">,
+	dates: readonly Doc<"semesterDates">[],
+): string {
 	if (semester.status === "closed") return "Søknadsperioden er stengt.";
 	if (semester.status === "draft") {
 		return "Skjemaet på Hugin er ikke åpnet ennå. Sett datoer og frist under Innstillinger.";
@@ -66,7 +69,7 @@ export function DistributionEmpty({
 				</>
 			}
 		>
-			{formStatus(semester, dates)}
+			{formatFormStatus(semester, dates)}
 		</EmptyState>
 	);
 }

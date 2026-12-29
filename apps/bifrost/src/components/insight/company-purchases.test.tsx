@@ -46,7 +46,7 @@ const plan = (offers: Partial<Offers>) => [
 ];
 
 type Company = ComponentProps<typeof TopCompanies>["companies"][number];
-const company = (overrides: Partial<Company>): Company => ({
+const createCompany = (overrides: Partial<Company>): Company => ({
 	companyId: "company" as Company["companyId"],
 	name: "Solvik AS",
 	mainSponsor: false,
@@ -76,18 +76,22 @@ describe("company purchases", () => {
 	});
 
 	it("shows how many companies came back per first purchase in the chosen semester", () => {
-		const first = (code: string, returned: boolean) =>
-			company({ firstPurchase: { code, product: "Stillingsannonse", returned } });
-		const companies = [first("H25", true), first("H25", false), first("V26", true)];
+		const createFirstPurchase = (code: string, returned: boolean) =>
+			createCompany({ firstPurchase: { code, product: "Stillingsannonse", returned } });
+		const companies = [
+			createFirstPurchase("H25", true),
+			createFirstPurchase("H25", false),
+			createFirstPurchase("V26", true),
+		];
 		expect(render(<FirstProductReturns companies={companies} />)).toContain("2 av 3");
 		expect(render(<FirstProductReturns companies={companies} />, semesters[0])).toContain("1 av 2");
 	});
 
 	it("shows the share from the five largest companies, and nothing without revenue", () => {
 		const paying = [1, 1, 1, 1, 1, 5].map((ore) =>
-			company({ sales: [{ code: "V26", ore, listings: 0 }] }),
+			createCompany({ sales: [{ code: "V26", ore, listings: 0 }] }),
 		);
 		expect(render(<TopCompanies companies={paying} columns={columns} />)).toContain("90 %");
-		expect(render(<TopCompanies companies={[company({})]} columns={columns} />)).toBe("");
+		expect(render(<TopCompanies companies={[createCompany({})]} columns={columns} />)).toBe("");
 	});
 });

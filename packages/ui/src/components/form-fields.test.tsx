@@ -39,12 +39,12 @@ function fakeField<Value>(value: Value, meta: Partial<FormField<Value>["state"][
 	};
 }
 
-function labeledControl() {
+function findLabeledControl() {
 	const { htmlFor } = container.querySelector("label") as HTMLLabelElement;
 	return document.getElementById(htmlFor) as HTMLInputElement;
 }
 
-function describedText(control: Element) {
+function getDescriptionTexts(control: Element) {
 	const ids = control.getAttribute("aria-describedby")?.split(" ") ?? [];
 	return ids.map((id) => document.getElementById(id)?.textContent);
 }
@@ -69,7 +69,7 @@ describe("labels", () => {
 		["switch", <SwitchField key="5" field={fakeField(true)} label="Svar" />],
 	])("%s", (_, node) => {
 		show(node);
-		expect(labeledControl()).not.toBeNull();
+		expect(findLabeledControl()).not.toBeNull();
 	});
 
 	it("keeps two forms with the same field name apart", () => {
@@ -90,7 +90,7 @@ describe("errors", () => {
 	it("waits until the field is touched", () => {
 		show(<TextField field={fakeField("", invalid)} label="Svar" />);
 		expect(container.querySelector('[role="alert"]')).toBeNull();
-		expect(labeledControl().getAttribute("aria-invalid")).toBe("false");
+		expect(findLabeledControl().getAttribute("aria-invalid")).toBe("false");
 	});
 
 	it("announces text and schema errors after the description", () => {
@@ -101,9 +101,9 @@ describe("errors", () => {
 				description="Kort svar"
 			/>,
 		);
-		const control = labeledControl();
+		const control = findLabeledControl();
 		expect(control.getAttribute("aria-invalid")).toBe("true");
-		expect(describedText(control)).toEqual(["Kort svar", "Må fylles utFor kort"]);
+		expect(getDescriptionTexts(control)).toEqual(["Kort svar", "Må fylles utFor kort"]);
 	});
 });
 
@@ -111,7 +111,7 @@ describe("values", () => {
 	it("passes typed text and blur to the field", () => {
 		const field = fakeField<string | undefined>(undefined);
 		show(<TextField field={field} label="Svar" />);
-		const control = labeledControl();
+		const control = findLabeledControl();
 		expect(control.value).toBe("");
 		type(control, "Hei");
 		expect(field.handleChange).toHaveBeenCalledWith("Hei");
@@ -126,7 +126,7 @@ describe("values", () => {
 	])("number %s", (value, shown, typed, next) => {
 		const field = fakeField(value);
 		show(<NumberField field={field} label="Svar" />);
-		const control = labeledControl();
+		const control = findLabeledControl();
 		expect(control.value).toBe(shown);
 		type(control, typed);
 		expect(field.handleChange).toHaveBeenCalledWith(next);
@@ -139,6 +139,6 @@ describe("values", () => {
 		["none", "", ["a"], "Velg"],
 	])("select %s", (_, value, options, shown) => {
 		show(<SelectField field={fakeField(value)} label="Svar" options={options} />);
-		expect(labeledControl().textContent).toBe(shown);
+		expect(findLabeledControl().textContent).toBe(shown);
 	});
 });

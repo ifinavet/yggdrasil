@@ -5,7 +5,7 @@ type Application = Doc<"companyApplications">;
 
 export type CellKind = "can" | "busy" | "got" | "req";
 
-export function cellKind({
+export function getCellKind({
 	application,
 	date,
 	requested,

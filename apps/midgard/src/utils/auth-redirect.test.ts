@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { redirectFromSearch, safeRedirectPath, withRedirect } from "./auth-redirect";
+import { appendRedirect, redirectFromSearch, sanitizeRedirectPath } from "./auth-redirect";
 
-describe("safeRedirectPath", () => {
+describe("sanitizeRedirectPath", () => {
 	it("keeps internal paths", () => {
-		expect(safeRedirectPath("/events/bedpres-acme")).toBe("/events/bedpres-acme");
+		expect(sanitizeRedirectPath("/events/bedpres-acme")).toBe("/events/bedpres-acme");
 	});
 
 	it.each([
@@ -18,7 +18,7 @@ describe("safeRedirectPath", () => {
 		"/\n/evil.example",
 		"/\r\n/evil.example",
 	])("falls back to the front page for %s", (value) => {
-		expect(safeRedirectPath(value)).toBe("/");
+		expect(sanitizeRedirectPath(value)).toBe("/");
 	});
 });
 
@@ -37,14 +37,14 @@ describe("redirectFromSearch", () => {
 	});
 });
 
-describe("withRedirect", () => {
+describe("appendRedirect", () => {
 	it("round-trips through redirectFromSearch", () => {
-		const href = withRedirect("/sign-up", "/events/acme?tab=info");
+		const href = appendRedirect("/sign-up", "/events/acme?tab=info");
 		expect(href.startsWith("/sign-up?")).toBe(true);
 		expect(redirectFromSearch(href.split("?").slice(1).join("?"))).toBe("/events/acme?tab=info");
 	});
 
 	it("drops external targets", () => {
-		expect(withRedirect("/sign-in", "https://evil.example")).toBe("/sign-in?redirect=%2F");
+		expect(appendRedirect("/sign-in", "https://evil.example")).toBe("/sign-in?redirect=%2F");
 	});
 });

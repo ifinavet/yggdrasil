@@ -1,14 +1,14 @@
-import { isPrivateDraft, roomKey } from "@workspace/shared/admissions";
-import { admissionsChannelNames } from "@workspace/shared/slack/channels";
+import { buildRoomKey, isPrivateDraft } from "@workspace/shared/admissions";
+import { buildAdmissionsChannelNames } from "@workspace/shared/slack/channels";
 import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import { mutation, type QueryCtx } from "../functions";
 import schema from "../schema";
 import { requireMutablePeriod } from "./access";
 import { startDelivery } from "./delivery/workflow";
-import { activePublishInterviewIds } from "./lifecycle";
+import { listActivePublishInterviewIds } from "./lifecycle";
 import { validateInterviewers } from "./mutations";
-import { scheduledInterviews, submittedApplications } from "./queries";
+import { listScheduledInterviews, listSubmittedApplications } from "./queries";
 import {
 	assertNoScheduleConflicts,
 	hasReply,
@@ -21,7 +21,7 @@ import {
 	validateSettings,
 } from "./rules";
 import { interviewerSelection } from "./schema";
-import { semesterChoice, semesterFields } from "./semester";
+import { buildSemesterFields, semesterChoice } from "./semester";
 
 const settings = schema
 	.doc("admissionPeriods")
@@ -59,8 +59,8 @@ function checkApplicationDates(period: Period, next: Period) {
 			if (period.applicationStartAt <= now || next.applicationStartAt < now)
 				throw new ConvexError("Åpningstiden kan bare endres før opptaket åpner.");
 			if (
-				admissionsChannelNames(period.applicationStartAt, period._id).name !==
-				admissionsChannelNames(next.applicationStartAt, period._id).name
+				buildAdmissionsChannelNames(period.applicationStartAt, period._id).name !==
+				buildAdmissionsChannelNames(next.applicationStartAt, period._id).name
 			)
 				throw new ConvexError("Velg en åpningsdato i samme semester som opptaket.");
 		}
@@ -88,11 +88,15 @@ function checkUpcomingInterviews(
 		assertNoScheduleConflicts(upcoming, next.buffer);
 	}
 
-	const rooms = new Set([next.room, ...(next.additionalRooms ?? [])].map((room) => roomKey(room)));
+	const rooms = new Set(
+		[next.room, ...(next.additionalRooms ?? [])].map((room) => buildRoomKey(room)),
+	);
 	if (
 		upcoming.some(
 			(row) =>
-				row.publishedAt === undefined && row.manualRoom === false && !rooms.has(roomKey(row.room)),
+				row.publishedAt === undefined &&
+				row.manualRoom === false &&
+				!rooms.has(buildRoomKey(row.room)),
 		)
 	)
 		throw new ConvexError(
@@ -104,8 +108,8 @@ export const discardDrafts = mutation({
 	handler: async (ctx, { periodId, expectedRevision }) => {
 		const period = await requireMutablePeriod(ctx, periodId);
 		requireRevision(period, expectedRevision);
-		const approved = await activePublishInterviewIds(ctx, periodId, true);
-		const interviews = await scheduledInterviews(ctx, periodId);
+		const approved = await listActivePublishInterviewIds(ctx, periodId, true);
+		const interviews = await listScheduledInterviews(ctx, periodId);
 		const drafts = interviews.filter((row) => isPrivateDraft(row, approved.has(row._id)));
 		if (!drafts.length) throw new ConvexError("Ingen upubliserte utkast å fjerne.");
 		await Promise.all(
@@ -130,11 +134,11 @@ export const updateSettings = mutation({
 		const next = { ...period, ...args.settings };
 		validateSettings(next);
 		checkApplicationDates(period, next);
-		const upcoming = (await scheduledInterviews(ctx, period._id)).filter(
+		const upcoming = (await listScheduledInterviews(ctx, period._id)).filter(
 			(row) => row.endAt > Date.now(),
 		);
 		const { interviewers } = args;
-		let membershipChanged = false;
+		let isMembershipChanged = false;
 		if (interviewers) {
 			await validateInterviewers(ctx, interviewers);
 			if (
@@ -146,7 +150,7 @@ export const updateSettings = mutation({
 			)
 				throw new ConvexError("Velg gyldige kalendere, maksimalt 30 per intervjuer.");
 			const nextInterviewerIds = new Set(interviewers.map((person) => person.userId));
-			membershipChanged =
+			isMembershipChanged =
 				nextInterviewerIds.size !== period.interviewers.length ||
 				period.interviewers.some((person) => !nextInterviewerIds.has(person.userId));
 			if (upcoming.some((row) => row.interviewerIds.some((id) => !nextInterviewerIds.has(id))))
@@ -157,7 +161,7 @@ export const updateSettings = mutation({
 		const changes = {
 			...args.settings,
 			room: next.room.trim(),
-			...(args.semester && (await semesterFields(ctx, args.semester))),
+			...(args.semester && (await buildSemesterFields(ctx, args.semester))),
 			...(interviewers && { interviewers }),
 		};
 		if (
@@ -179,7 +183,7 @@ export const updateSettings = mutation({
 			...changes,
 			revision,
 		});
-		if (membershipChanged)
+		if (isMembershipChanged)
 			await startDelivery(ctx, {
 				kind: "sync_channel",
 				periodId: period._id,
@@ -203,18 +207,18 @@ async function verifyRecipients(
 ) {
 	const reviewed = new Map(recipients.map((recipient) => [recipient.applicationId, recipient]));
 	const published = changed.filter((row) => row.publishedAt !== undefined);
-	const changedList = "Mottakerlisten er endret. Se gjennom romendringen på nytt.";
+	const changedRecipientsMessage = "Mottakerlisten er endret. Se gjennom romendringen på nytt.";
 	if (reviewed.size !== recipients.length || reviewed.size !== published.length)
-		throw new ConvexError(changedList);
+		throw new ConvexError(changedRecipientsMessage);
 	await Promise.all(
 		published.map(async ({ applicationId }) => {
 			const recipient = reviewed.get(applicationId);
 			const app = await ctx.db.get(applicationId);
 			if (!recipient || app?.status !== "submitted" || app.revision !== recipient.revision)
-				throw new ConvexError(changedList);
+				throw new ConvexError(changedRecipientsMessage);
 			const user = await ctx.db.get(app.userId);
 			if (!user?.email || user.deleted || user.email !== recipient.email)
-				throw new ConvexError(changedList);
+				throw new ConvexError(changedRecipientsMessage);
 		}),
 	);
 	return reviewed;
@@ -236,7 +240,7 @@ export const assignRooms = mutation({
 		const selected = new Set(args.applicationIds);
 		if (!selected.size || selected.size > MAX_APPLICATIONS)
 			throw new ConvexError("Velg intervjuer først.");
-		const interviews = await scheduledInterviews(ctx, period._id, MAX_APPLICATIONS + 1);
+		const interviews = await listScheduledInterviews(ctx, period._id, MAX_APPLICATIONS + 1);
 		if (
 			interviews.length > MAX_APPLICATIONS ||
 			[...selected].some((id) => !interviews.some((row) => row.applicationId === id))
@@ -252,7 +256,7 @@ export const assignRooms = mutation({
 		for (const row of changed) requireReconciledInterview(row);
 		const reviewed = await verifyRecipients(ctx, changed, args.recipients ?? []);
 		if (!changed.length) return;
-		const publishing = await activePublishInterviewIds(ctx, period._id);
+		const publishing = await listActivePublishInterviewIds(ctx, period._id);
 		if (changed.some((row) => publishing.has(row._id)))
 			throw new ConvexError("Vent til intervjuet er publisert før du bytter rom.");
 		const hasDraft = interviews.some((row) => isPrivateDraft(row, publishing.has(row._id)));
@@ -304,7 +308,7 @@ export const changeRound = mutation({
 	handler: async (ctx, args) => {
 		const period = await requireMutablePeriod(ctx, args.periodId);
 		requireRevision(period, args.expectedRevision);
-		const applications = await submittedApplications(ctx, period._id, MAX_APPLICATIONS + 1);
+		const applications = await listSubmittedApplications(ctx, period._id, MAX_APPLICATIONS + 1);
 		if (applications.length > MAX_APPLICATIONS)
 			throw new ConvexError("For mange kandidater i opptaket.");
 
@@ -329,7 +333,7 @@ export const changeRound = mutation({
 		}
 		await Promise.all(
 			applications.map(async (app) => {
-				const decision = roundDecision(app, args.direction, previous);
+				const decision = calculateRoundDecision(app, args.direction, previous);
 				if (decision !== app.decision)
 					await ctx.db.patch(app._id, {
 						decision,
@@ -356,7 +360,7 @@ export const changeRound = mutation({
 	},
 });
 
-function roundDecision(
+function calculateRoundDecision(
 	app: Doc<"admissionApplications">,
 	direction: "next" | "previous",
 	previous: Doc<"admissionPeriods">["roundHistory"][number] | undefined,

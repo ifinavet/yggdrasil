@@ -3,7 +3,7 @@ import { Textarea } from "@workspace/ui/components/textarea";
 import { Heading } from "@workspace/ui/components/title";
 import type { ComponentProps, ReactNode } from "react";
 import { getQuestionDescriptionIds, QuestionBlock } from "@/components/input-cards/question-block";
-import { isOptionalQuestion, type QuestionKey, questionNumber } from "@/lib/company-application";
+import { getQuestionNumber, isOptionalQuestion, type QuestionKey } from "@/lib/company-application";
 import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-questions";
 
 export function FormSection({ children }: Readonly<{ children: ReactNode }>) {
@@ -19,25 +19,25 @@ export function ApplicationQuestion({
 	label,
 	error,
 	hint,
-	labelFor,
+	labelTargetId,
 	children,
 }: Readonly<{
 	name: QuestionKey;
 	label: string;
 	error?: string;
 	hint?: ReactNode;
-	labelFor?: string;
+	labelTargetId?: string;
 	children: ReactNode;
 }>) {
 	return (
 		<QuestionBlock
 			name={name}
-			number={questionNumber(name)}
+			number={getQuestionNumber(name)}
 			label={label}
 			invalid={Boolean(error)}
 			error={error}
 			hint={hint}
-			labelFor={labelFor}
+			labelTargetId={labelTargetId}
 			optional={isOptionalQuestion(name) ? COPY.optional : undefined}
 			className="pt-0"
 		>
@@ -46,7 +46,11 @@ export function ApplicationQuestion({
 	);
 }
 
-export function answerAria(name: QuestionKey, error: string | undefined, { hint = false } = {}) {
+export function buildAnswerAria(
+	name: QuestionKey,
+	error: string | undefined,
+	{ hint = false } = {},
+) {
 	return {
 		"aria-invalid": error ? true : undefined,
 		"aria-describedby": getQuestionDescriptionIds(name, { hint, invalid: Boolean(error) }),

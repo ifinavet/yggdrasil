@@ -15,18 +15,18 @@ export const questionTypeLabels: Record<QuestionType, string> = {
 
 export const minOptions = 2;
 
-function newQuestionKey() {
+function createQuestionKey() {
 	return `question_${crypto.randomUUID().replaceAll("-", "")}`;
 }
 
 export function createQuestion(): FeedbackField {
-	return { key: newQuestionKey(), type: "text", label: "", required: true, placeholder: "" };
+	return { key: createQuestionKey(), type: "text", label: "", required: true, placeholder: "" };
 }
 
 export function duplicateQuestion(fields: FeedbackField[], index: number): FeedbackField[] {
 	const original = fields[index];
 	if (!original || fields.length >= MAX_FEEDBACK_QUESTIONS) return fields;
-	const copy = { ...original, key: newQuestionKey(), options: original.options?.slice() };
+	const copy = { ...original, key: createQuestionKey(), options: original.options?.slice() };
 	return [...fields.slice(0, index + 1), copy, ...fields.slice(index + 1)];
 }
 

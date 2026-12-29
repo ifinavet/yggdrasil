@@ -35,7 +35,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-async function member(t: TestBackend, email: string, position: string, role: AccessRole) {
+async function createMember(t: TestBackend, email: string, position: string, role: AccessRole) {
 	const user = await insertUser(t, email);
 	await grantRole(t, user._id, role);
 	await insertInternal(t, user._id, position);
@@ -44,31 +44,31 @@ async function member(t: TestBackend, email: string, position: string, role: Acc
 
 async function setupBoard() {
 	const { t } = await setup();
-	const board = await member(t, "leder@ifinavet.no", "Leder", "internal");
+	const board = await createMember(t, "leder@ifinavet.no", "Leder", "internal");
 	return { t, board };
 }
 
 async function setupSeries() {
 	const { t, board } = await setupBoard();
 	await board.mutation(settings.save, SETTINGS);
-	const row = async (date: string) => {
+	const findRow = async (date: string) => {
 		const { upcoming } = await board.query(meetings.list, {});
-		const found = upcoming.find((meeting) => meeting.date === date);
-		if (!found) throw new Error(`Expected a meeting on ${date}.`);
-		return found;
+		const meetingRow = upcoming.find((meeting) => meeting.date === date);
+		if (!meetingRow) throw new Error(`Expected a meeting on ${date}.`);
+		return meetingRow;
 	};
-	return { t, board, row };
+	return { t, board, findRow };
 }
 
 describe("access", () => {
 	it("refuses everyone outside the board on every function", async () => {
-		const { t, row } = await setupSeries();
-		const { _id: meetingId } = await row("2027-01-26");
+		const { t, findRow } = await setupSeries();
+		const { _id: meetingId } = await findRow("2027-01-26");
 		const plan = { date: "2027-02-01", time: "08:00", room: "Awk" };
 		const outsider = await insertUser(t, "student@uio.no");
 		const outsiders = [
-			await member(t, "intern@ifinavet.no", "Intern", "internal"),
-			await member(t, "admin@ifinavet.no", "Intern", "admin"),
+			await createMember(t, "intern@ifinavet.no", "Intern", "internal"),
+			await createMember(t, "admin@ifinavet.no", "Intern", "admin"),
 			asUser(t, outsider),
 			t,
 		];
@@ -103,22 +103,22 @@ describe("access", () => {
 
 describe("series", () => {
 	it("creates every second Tuesday and marks the one in Easter week", async () => {
-		const { board, row } = await setupSeries();
+		const { board, findRow } = await setupSeries();
 		const { upcoming } = await board.query(meetings.list, {});
 		expect(upcoming).toHaveLength(10);
-		expect(await row("2027-01-26")).toMatchObject({
+		expect(await findRow("2027-01-26")).toMatchObject({
 			status: "planned",
 			noticeOn: "2027-01-19",
 			time: "07:30",
 			room: "Awk",
 		});
-		const easter = await row("2027-03-23");
+		const easter = await findRow("2027-03-23");
 		expect(easter).toMatchObject({ status: "collides", collision: "påskeuken" });
 		expect(easter.suggestions).toEqual(["2027-03-16", "2027-03-30", "2027-03-31"]);
 	});
 
 	it("marks days closed in the semester plan", async () => {
-		const { t, row } = await setupSeries();
+		const { t, findRow } = await setupSeries();
 		const semesterId = await insertSemester(t);
 		await t.run(async (ctx) => {
 			await ctx.db.insert("semesterDates", {
@@ -129,17 +129,17 @@ describe("series", () => {
 			await ctx.db.insert("semesterDates", { semesterId, date: "2027-02-23", closedLabel: "" });
 			await ctx.db.insert("semesterDates", { semesterId, date: "2027-03-09" });
 		});
-		expect((await row("2027-02-09")).collision).toBe("Bedriftsdagene");
-		expect((await row("2027-02-23")).collision).toBe("en stengt dag i semesterplanen");
-		expect((await row("2027-03-09")).collision).toBeUndefined();
+		expect((await findRow("2027-02-09")).collision).toBe("Bedriftsdagene");
+		expect((await findRow("2027-02-23")).collision).toBe("en stengt dag i semesterplanen");
+		expect((await findRow("2027-03-09")).collision).toBeUndefined();
 	});
 
 	it("keeps moved, cancelled and sent meetings when the settings change", async () => {
-		const { t, board, row } = await setupSeries();
+		const { t, board, findRow } = await setupSeries();
 		const [sent, moved, cancelled] = await Promise.all([
-			row("2027-01-12"),
-			row("2027-01-26"),
-			row("2027-02-09"),
+			findRow("2027-01-12"),
+			findRow("2027-01-26"),
+			findRow("2027-02-09"),
 		]);
 		await t.run((ctx) =>
 			ctx.db.patch(sent._id, {
@@ -167,12 +167,12 @@ describe("series", () => {
 	});
 
 	it("applies new settings to a meeting whose cancellation was undone", async () => {
-		const { board, row } = await setupSeries();
-		const { _id: meetingId } = await row("2027-01-26");
+		const { board, findRow } = await setupSeries();
+		const { _id: meetingId } = await findRow("2027-01-26");
 		await board.mutation(meetings.cancel, { meetingId });
 		await board.mutation(meetings.undo, { meetingId });
 		await board.mutation(settings.save, { ...SETTINGS, room: "Python" });
-		expect(await row("2027-01-26")).toMatchObject({ room: "Python", status: "planned" });
+		expect(await findRow("2027-01-26")).toMatchObject({ room: "Python", status: "planned" });
 	});
 
 	it("does not add meetings before today when saved mid-semester", async () => {
@@ -207,32 +207,32 @@ describe("changes to one meeting", () => {
 		["2027-01-07", "Velg et tidspunkt frem i tid."],
 		["tirsdag", "Velg en dato."],
 	])("refuses to move to %s", async (date, message) => {
-		const { board, row } = await setupSeries();
-		const { _id: meetingId } = await row("2027-01-26");
+		const { board, findRow } = await setupSeries();
+		const { _id: meetingId } = await findRow("2027-01-26");
 		const call = board.mutation(meetings.reschedule, { meetingId, date, ...plan });
 		expect(await getRefusalMessage(call)).toBe(message);
 	});
 
 	it("changes only the room without checking the date again", async () => {
-		const { board, row } = await setupSeries();
-		const { _id: meetingId } = await row("2027-03-23");
+		const { board, findRow } = await setupSeries();
+		const { _id: meetingId } = await findRow("2027-03-23");
 		await board.mutation(meetings.reschedule, {
 			meetingId,
 			date: "2027-03-23",
 			time: "07:30",
 			room: "Python",
 		});
-		expect(await row("2027-03-23")).toMatchObject({ room: "Python" });
+		expect(await findRow("2027-03-23")).toMatchObject({ room: "Python" });
 	});
 
 	it("undoes a move back to a colliding day, but not after the notice window", async () => {
-		const { board, row } = await setupSeries();
-		const { _id: meetingId } = await row("2027-03-23");
+		const { board, findRow } = await setupSeries();
+		const { _id: meetingId } = await findRow("2027-03-23");
 		const move = () =>
 			board.mutation(meetings.reschedule, { meetingId, date: "2027-03-16", ...plan });
 		await move();
 		await board.mutation(meetings.undo, { meetingId });
-		expect(await row("2027-03-23")).toMatchObject({ _id: meetingId });
+		expect(await findRow("2027-03-23")).toMatchObject({ _id: meetingId });
 		await move();
 		vi.setSystemTime(Date.now() + 20_000);
 		expect(await getRefusalMessage(board.mutation(meetings.undo, { meetingId }))).toContain(
@@ -241,8 +241,8 @@ describe("changes to one meeting", () => {
 	});
 
 	it("undoes a cancellation and refuses to move a cancelled or held meeting", async () => {
-		const { board, row } = await setupSeries();
-		const { _id: meetingId } = await row("2027-01-12");
+		const { board, findRow } = await setupSeries();
+		const { _id: meetingId } = await findRow("2027-01-12");
 		await board.mutation(meetings.cancel, { meetingId });
 		const move = () =>
 			board.mutation(meetings.reschedule, { meetingId, date: "2027-01-13", ...plan });
@@ -253,8 +253,8 @@ describe("changes to one meeting", () => {
 	});
 
 	it("frees the day of a cancelled meeting for a new one", async () => {
-		const { board, row } = await setupSeries();
-		const { _id: meetingId } = await row("2027-01-26");
+		const { board, findRow } = await setupSeries();
+		const { _id: meetingId } = await findRow("2027-01-26");
 		await board.mutation(meetings.cancel, { meetingId });
 		const created: Id<"boardMeetings"> = await board.mutation(meetings.create, {
 			date: "2027-01-26",

@@ -7,7 +7,7 @@ import Link from "next/link";
 import { ORGANIZER_ROLE_CLASSES } from "@/components/common/organizer-role";
 import { eventHref, type OverviewEvent } from "./sections";
 
-export function MyEventCard({ event }: Readonly<{ event: OverviewEvent }>) {
+export function OrganizedEventCard({ event }: Readonly<{ event: OverviewEvent }>) {
 	const isLead = event.myRole === "hovedansvarlig";
 	const roleClasses = ORGANIZER_ROLE_CLASSES[isLead ? "hovedansvarlig" : "medhjelper"];
 

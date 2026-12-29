@@ -15,9 +15,9 @@ import LargeUserCard from "@/components/cards/large-user";
 import { JsonLd } from "@/components/common/json-ld";
 import { EventMetadata } from "@/components/events/event-metadata";
 import TwoColumnsLoading from "@/components/loaders/two-columns-loading";
-import { notFoundOnConvexError } from "@/lib/not-found-on-convex-error";
-import { eventPath } from "@/lib/sitemap";
-import { eventJsonLd } from "@/lib/structured-data";
+import { rethrowAsNotFound } from "@/lib/not-found-on-convex-error";
+import { buildEventPath } from "@/lib/sitemap";
+import { buildEventJsonLd } from "@/lib/structured-data";
 
 const bifrostOrigin = isLocalConvexUrl(process.env.NEXT_PUBLIC_CONVEX_URL)
 	? BIFROST_LOCAL_URL
@@ -56,7 +56,7 @@ export async function generateMetadata({
 		},
 		title: event.title,
 		description: event.teaser,
-		alternates: { canonical: eventPath(event) },
+		alternates: { canonical: buildEventPath(event) },
 	};
 }
 
@@ -88,18 +88,18 @@ async function Event({ params }: Props) {
 			{ right: ["internal", "editor", "admin", "super-admin"] },
 			{ token },
 		),
-		preloadEvent(identifier).catch(notFoundOnConvexError),
+		preloadEvent(identifier).catch(rethrowAsNotFound),
 		preloadQuery(
 			api.events.registrations.queries.getEventRegistrationSummary,
 			{ eventIdentifier: identifier },
 			{ token },
-		).catch(notFoundOnConvexError),
+		).catch(rethrowAsNotFound),
 	]);
 	const event = preloadedQueryResult(preloadedEvent);
 
 	return (
 		<ResponsiveCenterContainer>
-			<JsonLd data={eventJsonLd(event)} />
+			<JsonLd data={buildEventJsonLd(event)} />
 			<Title>{event.title}</Title>
 			<div className="grid grid-cols-1 gap-6 md:grid-cols-5">
 				<main className="gap-4 md:col-span-3">

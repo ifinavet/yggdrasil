@@ -4,7 +4,7 @@ import { formatNokFromOre } from "@workspace/shared/products";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import { osloToday } from "@workspace/shared/time";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { collectEmails, extractToken, sentEmails } from "../../../test/confirmationEmails";
+import { collectEmails, extractToken, mockEmailSending } from "../../../test/confirmationEmails";
 import {
 	asUser,
 	BILLING_ADDRESS,
@@ -21,7 +21,7 @@ import {
 	uploadLogo,
 } from "../../../test/fixtures";
 import {
-	brregUnit,
+	buildBrregUnit,
 	type RegistryStubs,
 	stubRegistries,
 	VALID_ORG_NUMBER,
@@ -37,7 +37,7 @@ type Form = Parameters<TestBackend["action"]>[1] extends infer _ ? Record<string
 
 type ProductKey = Parameters<typeof getProductId>[1];
 
-function validForm(overrides: Record<string, unknown> = {}) {
+function buildValidForm(overrides: Record<string, unknown> = {}) {
 	return {
 		orgNumber: VALID_ORG_NUMBER,
 		contact: { name: "Ingrid Solberg", email: "ingrid@fjordkode.no", phone: "+47 412 34 567" },
@@ -59,7 +59,7 @@ function validForm(overrides: Record<string, unknown> = {}) {
 	};
 }
 
-async function newCompany(t: TestBackend, overrides: Record<string, unknown> = {}) {
+async function buildNewCompany(t: TestBackend, overrides: Record<string, unknown> = {}) {
 	return {
 		displayName: "Fjordkode",
 		description: "<p>Vi bygger betaling.</p>",
@@ -69,12 +69,12 @@ async function newCompany(t: TestBackend, overrides: Record<string, unknown> = {
 }
 
 let submissionCounter = 0;
-function nextSubmissionId() {
+function createSubmissionId() {
 	submissionCounter += 1;
 	return `submission-${submissionCounter}-abcdef`;
 }
 
-async function withOpenSemester(t: TestBackend): Promise<Id<"semesters">> {
+async function insertOpenSemester(t: TestBackend): Promise<Id<"semesters">> {
 	const semesterId = await insertSemester(t, { status: "open" });
 	await t.run(async (ctx) => {
 		await ctx.db.insert("semesterDates", {
@@ -88,11 +88,11 @@ async function withOpenSemester(t: TestBackend): Promise<Id<"semesters">> {
 	return semesterId;
 }
 
-async function applications(t: TestBackend) {
+async function loadApplications(t: TestBackend) {
 	return t.run((ctx) => ctx.db.query("companyApplications").collect());
 }
 
-async function chosenSemesterId(t: TestBackend): Promise<Id<"semesters">> {
+async function findSemesterId(t: TestBackend): Promise<Id<"semesters">> {
 	const semester = await t.run(
 		async (ctx) =>
 			(await ctx.db
@@ -108,9 +108,9 @@ async function submitForm(
 	t: TestBackend,
 	{
 		semesterId,
-		form = validForm(),
+		form = buildValidForm(),
 		stubs = {},
-		submissionId = nextSubmissionId(),
+		submissionId = createSubmissionId(),
 		website,
 		confirm = true,
 	}: {
@@ -123,10 +123,10 @@ async function submitForm(
 	} = {},
 ) {
 	stubRegistries(stubs);
-	const spy = sentEmails();
-	const { product, ...answers }: Form = { newCompany: await newCompany(t), ...form };
+	const spy = mockEmailSending();
+	const { product, ...answers }: Form = { newCompany: await buildNewCompany(t), ...form };
 	const result = await t.action(submit, {
-		semesterId: semesterId ?? (await chosenSemesterId(t)),
+		semesterId: semesterId ?? (await findSemesterId(t)),
 		// biome-ignore lint/suspicious/noExplicitAny: the refusal cases deliberately send invalid forms.
 		form: { ...answers, productId: await getProductId(t, product as ProductKey) } as any,
 		submissionId,
@@ -148,7 +148,7 @@ afterEach(() => {
 describe("submit", () => {
 	it("alerts once when the validated company application is received", async () => {
 		const { t } = await setup();
-		await withOpenSemester(t);
+		await insertOpenSemester(t);
 		await t.run((ctx) =>
 			ctx.db.insert("products", {
 				name: "Ordinær bedriftspresentasjon",
@@ -165,7 +165,7 @@ describe("submit", () => {
 		await submitForm(t, { submissionId });
 		await submitForm(t, { submissionId });
 
-		const [application] = await applications(t);
+		const [application] = await loadApplications(t);
 		const scheduled = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
 		const alerts = scheduled.filter(({ name }) => name.includes("notifications:sendMessage"));
 		expect(alerts).toHaveLength(1);
@@ -183,18 +183,18 @@ describe("submit", () => {
 	it("links the application to the company registered with its organisation number", async () => {
 		const { t, companyId } = await setup();
 		await t.run((ctx) => ctx.db.patch(companyId, { orgNumber: Number(VALID_ORG_NUMBER) }));
-		await withOpenSemester(t);
+		await insertOpenSemester(t);
 		await submitForm(t);
-		expect((await applications(t))[0]?.companyId).toBe(companyId);
+		expect((await loadApplications(t))[0]?.companyId).toBe(companyId);
 	});
 
 	it("saves the application with the brreg snapshot, billing and consent version", async () => {
 		const { t } = await setup();
-		const semesterId = await withOpenSemester(t);
+		const semesterId = await insertOpenSemester(t);
 
 		expect((await submitForm(t)).result).toBeNull();
 
-		const [application] = await applications(t);
+		const [application] = await loadApplications(t);
 		expect(application).toMatchObject({
 			semesterId,
 			status: "applied",
@@ -229,7 +229,7 @@ describe("submit", () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(Date.parse("2026-11-20T10:00:00Z"));
 		const { t } = await setup();
-		await withOpenSemester(t);
+		await insertOpenSemester(t);
 		const { token = "" } = await submitForm(t, { confirm: false });
 		const productId = await getProductId(t, "regularEvent");
 		const product = await t.run((ctx) => ctx.db.get(productId));
@@ -239,7 +239,7 @@ describe("submit", () => {
 		await t.mutation(confirmation.confirm, { token });
 		await t.run((ctx) => ctx.db.patch(productId, { unitPriceOre: 1 }));
 
-		const [application] = await applications(t);
+		const [application] = await loadApplications(t);
 		expect(application?.productPriceOre).toBe(product?.unitPriceOre);
 		expect(application?.submittedAt).toBeLessThan(Date.parse("2026-11-20T11:00:00Z"));
 		expect(application?.consent.consentedAt).toBeGreaterThanOrEqual(
@@ -257,7 +257,7 @@ describe("submit", () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(Date.parse("2026-11-20T09:00:00Z"));
 		const { t } = await setup();
-		await withOpenSemester(t);
+		await insertOpenSemester(t);
 		const productId = await getProductId(t, "regularEvent");
 		await t.run(async (ctx) => {
 			const changes = await ctx.db
@@ -286,7 +286,7 @@ describe("submit", () => {
 			await ctx.db.patch(productId, { unitPriceOre: 999999 });
 		});
 		await t.mutation(confirmation.confirm, { token });
-		const rows = await applications(t);
+		const rows = await loadApplications(t);
 		expect(rows).toHaveLength(1);
 		expect(rows[0]?.productPriceOre).toBe(price);
 		const jobs = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
@@ -298,17 +298,17 @@ describe("submit", () => {
 
 	it("records «received» in the history, from the company", async () => {
 		const { t } = await setup();
-		await withOpenSemester(t);
+		await insertOpenSemester(t);
 		await submitForm(t);
 
-		const [application] = await applications(t);
+		const [application] = await loadApplications(t);
 		const history = await listActivity(t, application?._id as Id<"companyApplications">);
 		expect(history.map((row) => [row.type, row.actor])).toEqual([["submitted", "company"]]);
 	});
 
 	it("refuses an application after a hard deadline, and accepts one after a soft deadline", async () => {
 		const { t } = await setup();
-		const semesterId = await withOpenSemester(t);
+		const semesterId = await insertOpenSemester(t);
 		await t.run((ctx) =>
 			ctx.db.patch(semesterId, { applicationDeadline: "2020-01-01", hardDeadline: true }),
 		);
@@ -316,12 +316,12 @@ describe("submit", () => {
 
 		await t.run((ctx) => ctx.db.patch(semesterId, { hardDeadline: false }));
 		await submitForm(t);
-		expect(await applications(t)).toHaveLength(1);
+		expect(await loadApplications(t)).toHaveLength(1);
 	});
 
 	it("accepts an application on the day of a hard deadline", async () => {
 		const { t } = await setup();
-		const semesterId = await withOpenSemester(t);
+		const semesterId = await insertOpenSemester(t);
 		await t.run((ctx) =>
 			ctx.db.patch(semesterId, {
 				applicationDeadline: osloToday(Date.now()),
@@ -330,16 +330,16 @@ describe("submit", () => {
 		);
 
 		await submitForm(t);
-		expect(await applications(t)).toHaveLength(1);
+		expect(await loadApplications(t)).toHaveLength(1);
 	});
 
 	it("keeps a typed billing address off the company until it is approved", async () => {
 		const { t, companyId } = await setup();
-		await withOpenSemester(t);
+		await insertOpenSemester(t);
 		await t.run((ctx) => ctx.db.patch(companyId, { orgNumber: Number(VALID_ORG_NUMBER) }));
-		await submitForm(t, { form: validForm({ billing: BILLING_ADDRESS }) });
+		await submitForm(t, { form: buildValidForm({ billing: BILLING_ADDRESS }) });
 
-		const billing = (await applications(t))[0]?.billing;
+		const billing = (await loadApplications(t))[0]?.billing;
 		expect(billing).toEqual({ addressId: expect.any(String), ehfInvoice: false });
 		expect(await t.run((ctx) => ctx.db.query("billingAddresses").collect())).toEqual([
 			{ _id: billing?.addressId, _creationTime: expect.any(Number), ...BILLING_ADDRESS },
@@ -349,12 +349,12 @@ describe("submit", () => {
 
 	it("links a saved billing address and hides its email in the receipt", async () => {
 		const { t, companyId } = await setup();
-		await withOpenSemester(t);
+		await insertOpenSemester(t);
 		const address = "Storgata 1, 0155 Oslo";
 		const addressId = await t.run((ctx) =>
 			ctx.db.insert("billingAddresses", { companyId, address, email: "faktura@fjordkode.no" }),
 		);
-		const form = validForm({
+		const form = buildValidForm({
 			billing: { addressId, address: "Annen 1", email: "annen@example.test", reference: "Kari" },
 		});
 		expect(await getRefusalMessage(submitForm(t, { form }))).toBe(
@@ -363,7 +363,7 @@ describe("submit", () => {
 
 		await t.run((ctx) => ctx.db.patch(companyId, { orgNumber: Number(VALID_ORG_NUMBER) }));
 		const { token = "" } = await submitForm(t, { form });
-		expect((await applications(t))[0]?.billing).toEqual({
+		expect((await loadApplications(t))[0]?.billing).toEqual({
 			addressId,
 			reference: "Kari",
 			ehfInvoice: false,
@@ -379,53 +379,55 @@ describe("submit", () => {
 		[{ address: BILLING_ADDRESS.address }, "Skriv en gyldig fakturaepost."],
 	])("refuses billing with only %o", async (billing, message) => {
 		const { t } = await setup();
-		await withOpenSemester(t);
-		expect(await getRefusalMessage(submitForm(t, { form: validForm({ billing }) }))).toBe(message);
+		await insertOpenSemester(t);
+		expect(await getRefusalMessage(submitForm(t, { form: buildValidForm({ billing }) }))).toBe(
+			message,
+		);
 	});
 
 	it("saves one application when the same submission arrives twice", async () => {
 		const { t } = await setup();
-		await withOpenSemester(t);
+		await insertOpenSemester(t);
 
 		await submitForm(t, { submissionId: "same-submission-1" });
 		await submitForm(t, { submissionId: "same-submission-1" });
 
-		expect(await applications(t)).toHaveLength(1);
+		expect(await loadApplications(t)).toHaveLength(1);
 	});
 
 	it("allows a second application from the same company with a new submission", async () => {
 		const { t } = await setup();
-		await withOpenSemester(t);
+		await insertOpenSemester(t);
 
 		await submitForm(t);
-		await submitForm(t, { form: validForm({ product: "academicEvent", maxStudents: 30 }) });
+		await submitForm(t, { form: buildValidForm({ product: "academicEvent", maxStudents: 30 }) });
 
-		expect(await applications(t)).toHaveLength(2);
+		expect(await loadApplications(t)).toHaveLength(2);
 	});
 
 	it("answers a filled-in honeypot like a success, without saving or calling brreg", async () => {
 		const { t } = await setup();
-		await withOpenSemester(t);
+		await insertOpenSemester(t);
 		const calls = stubRegistries();
-		const { product: _, ...honeypotForm } = validForm();
+		const { product: _, ...honeypotForm } = buildValidForm();
 
 		expect(
 			await t.action(submit, {
-				semesterId: await chosenSemesterId(t),
+				semesterId: await findSemesterId(t),
 				form: { ...honeypotForm, productId: await getProductId(t, "regularEvent") },
-				submissionId: nextSubmissionId(),
+				submissionId: createSubmissionId(),
 				website: "http://spam",
 			}),
 		).toBeNull();
 
-		expect(await applications(t)).toHaveLength(0);
+		expect(await loadApplications(t)).toHaveLength(0);
 		expect(calls).toEqual([]);
 	});
 
 	it.each([
 		[
 			"an invalid organization number",
-			{ form: validForm({ orgNumber: "982463719" }) },
+			{ form: buildValidForm({ orgNumber: "982463719" }) },
 			"Organisasjonsnummeret er ugyldig.",
 		],
 		[
@@ -440,12 +442,12 @@ describe("submit", () => {
 		],
 		[
 			"a bankrupt company",
-			{ stubs: { unit: brregUnit({ konkurs: true }) } },
+			{ stubs: { unit: buildBrregUnit({ konkurs: true }) } },
 			"Bedriften er konkurs og kan ikke søke.",
 		],
 		[
 			"a company in liquidation",
-			{ stubs: { unit: brregUnit({ underTvangsavviklingEllerTvangsopplosning: true }) } },
+			{ stubs: { unit: buildBrregUnit({ underTvangsavviklingEllerTvangsopplosning: true }) } },
 			"Bedriften er under avvikling og kan ikke søke.",
 		],
 		[
@@ -455,33 +457,37 @@ describe("submit", () => {
 		],
 		[
 			"missing consent",
-			{ form: validForm({ consent: false }) },
+			{ form: buildValidForm({ consent: false }) },
 			"Kryss av her, så vi kan ta vare på søknaden deres.",
 		],
 		[
 			"too many students for the type",
-			{ form: validForm({ maxStudents: 60 }) },
+			{ form: buildValidForm({ maxStudents: 60 }) },
 			"Ordinær bedriftspresentasjon har plass til 40.",
 		],
 		[
 			"min above max",
-			{ form: validForm({ minStudents: 45, maxStudents: 40 }) },
+			{ form: buildValidForm({ minStudents: 45, maxStudents: 40 }) },
 			"Minste antall kan ikke være større enn høyeste antall.",
 		],
-		["no dates", { form: validForm({ availableDates: [] }) }, "Velg minst én dato."],
+		["no dates", { form: buildValidForm({ availableDates: [] }) }, "Velg minst én dato."],
 		[
 			"a closed date",
-			{ form: validForm({ availableDates: ["2027-01-19"] }) },
+			{ form: buildValidForm({ availableDates: ["2027-01-19"] }) },
 			"Én eller flere av datoene er ikke åpne lenger. Last inn siden på nytt.",
 		],
 		[
 			"a date outside the semester",
-			{ form: validForm({ availableDates: ["2027-08-17"] }) },
+			{ form: buildValidForm({ availableDates: ["2027-08-17"] }) },
 			"Én eller flere av datoene er ikke åpne lenger. Last inn siden på nytt.",
 		],
 		[
 			"an invalid email",
-			{ form: validForm({ contact: { name: "Ingrid", email: "ingrid", phone: "+4741234567" } }) },
+			{
+				form: buildValidForm({
+					contact: { name: "Ingrid", email: "ingrid", phone: "+4741234567" },
+				}),
+			},
 			"Skriv en gyldig e-postadresse til kontaktpersonen.",
 		],
 		[
@@ -491,14 +497,14 @@ describe("submit", () => {
 		],
 	] as const)("refuses %s", async (_case, options, expected) => {
 		const { t } = await setup();
-		await withOpenSemester(t);
+		await insertOpenSemester(t);
 
 		const message = await getRefusalMessage(
 			submitForm(t, options as Parameters<typeof submitForm>[1]),
 		);
 
 		expect(message).toBe(expected);
-		expect(await applications(t)).toHaveLength(0);
+		expect(await loadApplications(t)).toHaveLength(0);
 	});
 
 	it("refuses a semester that is not open", async () => {
@@ -516,7 +522,7 @@ describe("submit", () => {
 
 	it("saves into the chosen semester when two are open", async () => {
 		const { t } = await setup();
-		const spring = await withOpenSemester(t);
+		const spring = await insertOpenSemester(t);
 		const autumn = await insertSemester(t, {
 			year: 2026,
 			term: "autumn",
@@ -529,18 +535,18 @@ describe("submit", () => {
 
 		await submitForm(t, {
 			semesterId: autumn,
-			form: validForm({ availableDates: ["2026-09-29"] }),
+			form: buildValidForm({ availableDates: ["2026-09-29"] }),
 		});
 		await submitForm(t, { semesterId: spring });
 
-		expect((await applications(t)).map((application) => application.semesterId).sort()).toEqual(
+		expect((await loadApplications(t)).map((application) => application.semesterId).sort()).toEqual(
 			[autumn, spring].sort(),
 		);
 	});
 
 	it("refuses dates that belong to another open semester", async () => {
 		const { t } = await setup();
-		await withOpenSemester(t);
+		await insertOpenSemester(t);
 		const autumn = await insertSemester(t, {
 			year: 2026,
 			term: "autumn",
@@ -554,12 +560,12 @@ describe("submit", () => {
 		expect(await getRefusalMessage(submitForm(t, { semesterId: autumn }))).toBe(
 			"Én eller flere av datoene er ikke åpne lenger. Last inn siden på nytt.",
 		);
-		expect(await applications(t)).toHaveLength(0);
+		expect(await loadApplications(t)).toHaveLength(0);
 	});
 
 	it("rate limits one company after five applications in an hour", async () => {
 		const { t } = await setup();
-		await withOpenSemester(t);
+		await insertOpenSemester(t);
 
 		for (let i = 0; i < 5; i += 1) await submitForm(t);
 		const message = await getRefusalMessage(submitForm(t));
@@ -567,25 +573,25 @@ describe("submit", () => {
 		expect(message).toBe(
 			"Det har kommet mange søknader på kort tid. Vent litt, og prøv igjen om en stund.",
 		);
-		expect(await applications(t)).toHaveLength(5);
+		expect(await loadApplications(t)).toHaveLength(5);
 	});
 });
 
 describe("new company", () => {
-	const storedLogo = (t: TestBackend, logo: Id<"_storage">) =>
+	const findStoredLogo = (t: TestBackend, logo: Id<"_storage">) =>
 		t.run((ctx) => ctx.db.system.get("_storage", logo));
 
 	it("keeps the sanitized profile on the application and registers no company", async () => {
 		const { t, companyId } = await setup();
-		await withOpenSemester(t);
-		const profile = await newCompany(t, {
+		await insertOpenSemester(t);
+		const profile = await buildNewCompany(t, {
 			displayName: " Fjordkode ",
 			description: "<p>Betaling</p><script>alert(1)</script>",
 		});
 
-		await submitForm(t, { form: validForm({ newCompany: profile }) });
+		await submitForm(t, { form: buildValidForm({ newCompany: profile }) });
 
-		const [application] = await applications(t);
+		const [application] = await loadApplications(t);
 		expect(application?.companyId).toBeUndefined();
 		expect(application?.newCompany).toEqual({
 			displayName: "Fjordkode",
@@ -601,35 +607,35 @@ describe("new company", () => {
 		vi.useFakeTimers();
 		const { t, companyId } = await setup();
 		await t.run((ctx) => ctx.db.patch(companyId, { orgNumber: Number(VALID_ORG_NUMBER) }));
-		await withOpenSemester(t);
-		const profile = await newCompany(t);
-		await submitForm(t, { form: validForm({ newCompany: profile }) });
-		const [application] = await applications(t);
+		await insertOpenSemester(t);
+		const profile = await buildNewCompany(t);
+		await submitForm(t, { form: buildValidForm({ newCompany: profile }) });
+		const [application] = await loadApplications(t);
 		expect([application?.companyId, application?.newCompany]).toEqual([companyId, undefined]);
 
 		vi.advanceTimersByTime(DAY_IN_MS + 1);
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
-		expect(await storedLogo(t, profile.logo)).toBeNull();
+		expect(await findStoredLogo(t, profile.logo)).toBeNull();
 	});
 
 	it("links a company registered between submission and confirmation", async () => {
 		vi.useFakeTimers();
 		const { t, companyId } = await setup();
-		await withOpenSemester(t);
-		const profile = await newCompany(t);
+		await insertOpenSemester(t);
+		const profile = await buildNewCompany(t);
 		const { token = "" } = await submitForm(t, {
-			form: validForm({ newCompany: profile }),
+			form: buildValidForm({ newCompany: profile }),
 			confirm: false,
 		});
 		await t.run((ctx) => ctx.db.patch(companyId, { orgNumber: Number(VALID_ORG_NUMBER) }));
 		await t.mutation(confirmation.confirm, { token });
 
-		const [application] = await applications(t);
+		const [application] = await loadApplications(t);
 		expect([application?.companyId, application?.newCompany]).toEqual([companyId, undefined]);
 
 		vi.advanceTimersByTime(DAY_IN_MS + 1);
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
-		expect(await storedLogo(t, profile.logo)).toBeNull();
+		expect(await findStoredLogo(t, profile.logo)).toBeNull();
 	});
 
 	it.each([
@@ -638,21 +644,21 @@ describe("new company", () => {
 		["empty description", { description: "<p> </p>" }, "Skriv en beskrivelse av bedriften."],
 	])("refuses %s", async (_case, overrides, message) => {
 		const { t } = await setup();
-		await withOpenSemester(t);
-		const profile = overrides && (await newCompany(t, overrides));
+		await insertOpenSemester(t);
+		const profile = overrides && (await buildNewCompany(t, overrides));
 		const refusal = await getRefusalMessage(
-			submitForm(t, { form: validForm({ newCompany: profile }) }),
+			submitForm(t, { form: buildValidForm({ newCompany: profile }) }),
 		);
 		expect(refusal).toMatch(message);
-		expect(await applications(t)).toHaveLength(0);
+		expect(await loadApplications(t)).toHaveLength(0);
 	});
 
 	it("refuses a file that is not an allowed logo", async () => {
 		const { t } = await setup();
-		await withOpenSemester(t);
-		const profile = await newCompany(t, { logo: await uploadLogo(t, "image/gif") });
+		await insertOpenSemester(t);
+		const profile = await buildNewCompany(t, { logo: await uploadLogo(t, "image/gif") });
 		expect(
-			await getRefusalMessage(submitForm(t, { form: validForm({ newCompany: profile }) })),
+			await getRefusalMessage(submitForm(t, { form: buildValidForm({ newCompany: profile }) })),
 		).toBe(LOGO_MESSAGES.wrongType);
 	});
 
@@ -662,53 +668,53 @@ describe("new company", () => {
 	])("logo after the link expires, confirmed: $confirm", async ({ confirm, kept }) => {
 		vi.useFakeTimers();
 		const { t } = await setup();
-		await withOpenSemester(t);
-		const profile = await newCompany(t);
-		await submitForm(t, { form: validForm({ newCompany: profile }), confirm });
+		await insertOpenSemester(t);
+		const profile = await buildNewCompany(t);
+		await submitForm(t, { form: buildValidForm({ newCompany: profile }), confirm });
 
 		vi.advanceTimersByTime(DAY_IN_MS + 1);
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 
-		expect((await storedLogo(t, profile.logo)) !== null).toBe(kept);
+		expect((await findStoredLogo(t, profile.logo)) !== null).toBe(kept);
 	});
 
 	it("deletes a logo replaced on resubmission and keeps a reused one", async () => {
 		const { t } = await setup();
-		await withOpenSemester(t);
+		await insertOpenSemester(t);
 		const submissionId = "replaced-logo-abcdef";
-		const first = await newCompany(t);
-		const second = await newCompany(t);
+		const first = await buildNewCompany(t);
+		const second = await buildNewCompany(t);
 		for (const profile of [first, first, second]) {
 			await submitForm(t, {
 				submissionId,
-				form: validForm({ newCompany: profile }),
+				form: buildValidForm({ newCompany: profile }),
 				confirm: false,
 			});
 		}
-		expect(await storedLogo(t, first.logo)).toBeNull();
-		expect(await storedLogo(t, second.logo)).not.toBeNull();
+		expect(await findStoredLogo(t, first.logo)).toBeNull();
+		expect(await findStoredLogo(t, second.logo)).not.toBeNull();
 	});
 });
 
 describe("company changes", () => {
 	const decideUpdate = api.jobListingOrders.admin.decideUpdate;
 
-	async function registeredCompany(t: TestBackend, companyId: Id<"companies">) {
+	async function setupRegisteredCompany(t: TestBackend, companyId: Id<"companies">) {
 		await t.run((ctx) => ctx.db.patch(companyId, { orgNumber: Number(VALID_ORG_NUMBER) }));
-		await withOpenSemester(t);
+		await insertOpenSemester(t);
 	}
 
 	const updateRequests = (t: TestBackend) =>
 		t.run((ctx) => ctx.db.query("companyUpdateRequests").collect());
 
-	const storedLogo = (t: TestBackend, logo: Id<"_storage">) =>
+	const findStoredLogo = (t: TestBackend, logo: Id<"_storage">) =>
 		t.run((ctx) => ctx.db.system.get("_storage", logo));
 
 	it("waits for the emailed link, then asks Navet to review the sanitized changes", async () => {
 		const { t, companyId } = await setup();
-		await registeredCompany(t, companyId);
+		await setupRegisteredCompany(t, companyId);
 		const { token = "" } = await submitForm(t, {
-			form: validForm({
+			form: buildValidForm({
 				companyChanges: {
 					displayName: " Fjordkode Norge ",
 					description: "<p>Ny</p><script>alert(1)</script>",
@@ -721,7 +727,7 @@ describe("company changes", () => {
 		await t.mutation(confirmation.confirm, { token });
 		await t.mutation(confirmation.confirm, { token });
 
-		const [application] = await applications(t);
+		const [application] = await loadApplications(t);
 		expect(await updateRequests(t)).toMatchObject([
 			{
 				companyId,
@@ -739,39 +745,39 @@ describe("company changes", () => {
 		{ approve: false, name: "Testbedrift", status: "rejected" },
 	])("decision on the application, approved: $approve", async ({ approve, name, status }) => {
 		const { t, companyId } = await setup();
-		await registeredCompany(t, companyId);
+		await setupRegisteredCompany(t, companyId);
 		await submitForm(t, {
-			form: validForm({ companyChanges: { displayName: "Fjordkode Norge" } }),
+			form: buildValidForm({ companyChanges: { displayName: "Fjordkode Norge" } }),
 		});
-		const [application] = await applications(t);
+		const [application] = await loadApplications(t);
 		const [planner, student] = await Promise.all(
 			["planner@example.test", "student@example.test"].map((email) => insertUser(t, email)),
 		);
 		await grantRole(t, present(planner)._id, "super-admin");
-		const asPlanner = asUser(t, present(planner));
-		const details = () =>
-			asPlanner.query(api.semesterPlanning.applications.queries.get, {
+		const plannerClient = asUser(t, present(planner));
+		const loadDetails = () =>
+			plannerClient.query(api.semesterPlanning.applications.queries.get, {
 				applicationId: present(application)._id,
 			});
-		const requestId = present((await details()).companyUpdate)._id;
+		const requestId = present((await loadDetails()).companyUpdate)._id;
 
 		for (const caller of [t, asUser(t, present(student))]) {
 			await expect(caller.mutation(decideUpdate, { requestId, approve })).rejects.toThrow();
 		}
 
-		await asPlanner.mutation(decideUpdate, { requestId, approve });
+		await plannerClient.mutation(decideUpdate, { requestId, approve });
 
-		expect((await details()).companyUpdate).toMatchObject({ status });
+		expect((await loadDetails()).companyUpdate).toMatchObject({ status });
 		expect(await t.run((ctx) => ctx.db.get(companyId))).toMatchObject({ name });
 	});
 
 	it("opens no request without changes or for an unregistered company", async () => {
 		const { t, companyId } = await setup();
-		await withOpenSemester(t);
-		await submitForm(t, { form: validForm({ companyChanges: { displayName: "Annet" } }) });
+		await insertOpenSemester(t);
+		await submitForm(t, { form: buildValidForm({ companyChanges: { displayName: "Annet" } }) });
 		await t.run((ctx) => ctx.db.patch(companyId, { orgNumber: Number(VALID_ORG_NUMBER) }));
 		await submitForm(t);
-		expect(await applications(t)).toHaveLength(2);
+		expect(await loadApplications(t)).toHaveLength(2);
 		expect(await updateRequests(t)).toEqual([]);
 	});
 
@@ -781,10 +787,10 @@ describe("company changes", () => {
 		["long name", { displayName: "A".repeat(101) }, "Skriv bedriftens navn."],
 	])("refuses %s", async (_case, companyChanges, message) => {
 		const { t, companyId } = await setup();
-		await registeredCompany(t, companyId);
-		expect(await getRefusalMessage(submitForm(t, { form: validForm({ companyChanges }) }))).toBe(
-			message,
-		);
+		await setupRegisteredCompany(t, companyId);
+		expect(
+			await getRefusalMessage(submitForm(t, { form: buildValidForm({ companyChanges }) })),
+		).toBe(message);
 	});
 
 	it.each([
@@ -793,25 +799,25 @@ describe("company changes", () => {
 	])("logo after the link expires, confirmed: $confirm", async ({ confirm, kept }) => {
 		vi.useFakeTimers();
 		const { t, companyId } = await setup();
-		await registeredCompany(t, companyId);
+		await setupRegisteredCompany(t, companyId);
 		const logo = await uploadLogo(t);
-		await submitForm(t, { form: validForm({ companyChanges: { logo } }), confirm });
+		await submitForm(t, { form: buildValidForm({ companyChanges: { logo } }), confirm });
 
 		vi.advanceTimersByTime(DAY_IN_MS + 1);
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 
-		expect((await storedLogo(t, logo)) !== null).toBe(kept);
+		expect((await findStoredLogo(t, logo)) !== null).toBe(kept);
 	});
 });
 
 describe("confirmation by email", () => {
-	async function pending(t: TestBackend) {
+	async function loadPendingApplications(t: TestBackend) {
 		return t.run((ctx) => ctx.db.query("pendingCompanyApplications").collect());
 	}
 
 	it("emails the contact person a link, and Navet sees nothing before it is confirmed", async () => {
 		const { t } = await setup();
-		await withOpenSemester(t);
+		await insertOpenSemester(t);
 
 		const { emails, token } = await submitForm(t, { confirm: false });
 
@@ -822,8 +828,8 @@ describe("confirmation by email", () => {
 		});
 		expect(emails[0]?.html).toContain(`${HUGIN_URL}/bestill-bedpres/bekreft#token=`);
 		expect(emails[0]?.html).toContain("FJORDKODE AS");
-		expect(await applications(t)).toHaveLength(0);
-		expect(await pending(t)).toHaveLength(1);
+		expect(await loadApplications(t)).toHaveLength(0);
+		expect(await loadPendingApplications(t)).toHaveLength(1);
 		const scheduled = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
 		expect(scheduled.some(({ name }) => name.includes("notifications:sendMessage"))).toBe(false);
 		expect(await t.query(confirmation.link, { token: token ?? "" })).toEqual({ state: "pending" });
@@ -831,7 +837,7 @@ describe("confirmation by email", () => {
 
 	it("uses the semester's own subject and text, with the company's name filled in", async () => {
 		const { t } = await setup();
-		const semesterId = await withOpenSemester(t);
+		const semesterId = await insertOpenSemester(t);
 		await t.run((ctx) =>
 			ctx.db.patch(semesterId, {
 				confirmEmailSubject: "Bekreft for {bedrift}",
@@ -849,7 +855,7 @@ describe("confirmation by email", () => {
 		expect(emails[0]?.html).toContain(`${HUGIN_URL}/bestill-bedpres/bekreft#token=`);
 
 		const { submissionId } = await submitForm(t, { confirm: false });
-		const spy = sentEmails();
+		const spy = mockEmailSending();
 		await t.action(resend, { submissionId });
 		expect(collectEmails(spy)[0]?.subject).toBe("Bekreft for FJORDKODE AS");
 	});
@@ -858,11 +864,11 @@ describe("confirmation by email", () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(Date.parse("2026-12-01T10:00:00Z"));
 		const { t } = await setup();
-		await withOpenSemester(t);
+		await insertOpenSemester(t);
 		const { token = "" } = await submitForm(t, { confirm: false });
 
 		const first = await t.mutation(confirmation.confirm, { token });
-		const again = await t.mutation(confirmation.confirm, { token });
+		const repeatResult = await t.mutation(confirmation.confirm, { token });
 
 		expect(first).toEqual({
 			state: "confirmed",
@@ -879,17 +885,17 @@ describe("confirmation by email", () => {
 				late: false,
 			},
 		});
-		expect(again).toEqual(first);
+		expect(repeatResult).toEqual(first);
 		expect(await t.query(confirmation.link, { token })).toEqual(first);
-		expect(await applications(t)).toHaveLength(1);
+		expect(await loadApplications(t)).toHaveLength(1);
 	});
 
 	it("sends a new link on request, and none once the application is received", async () => {
 		const { t } = await setup();
-		await withOpenSemester(t);
+		await insertOpenSemester(t);
 		const { token: firstToken = "", submissionId } = await submitForm(t, { confirm: false });
 
-		const spy = sentEmails();
+		const spy = mockEmailSending();
 		await t.action(resend, { submissionId });
 		const [email] = collectEmails(spy);
 		const secondToken = extractToken(email?.html);
@@ -906,17 +912,17 @@ describe("confirmation by email", () => {
 		spy.mockRestore();
 		const { emails: resubmitted } = await submitForm(t, { submissionId });
 		expect(resubmitted).toHaveLength(0);
-		expect(await applications(t)).toHaveLength(1);
+		expect(await loadApplications(t)).toHaveLength(1);
 	});
 
 	it("sends a retry with a corrected email to the new address, and drops the old link", async () => {
 		const { t } = await setup();
-		await withOpenSemester(t);
+		await insertOpenSemester(t);
 		const submissionId = "corrected-email-abcdef";
 		const typo = { name: "Ingrid Solberg", email: "ingird@fjordkode.no", phone: "+47 412 34 567" };
 		const { token: oldToken = "" } = await submitForm(t, {
 			submissionId,
-			form: validForm({ contact: typo }),
+			form: buildValidForm({ contact: typo }),
 			confirm: false,
 		});
 
@@ -925,7 +931,7 @@ describe("confirmation by email", () => {
 		expect(emails.map((email) => email.to)).toEqual(["ingrid@fjordkode.no"]);
 		expect(await t.query(confirmation.link, { token: oldToken })).toEqual({ state: "invalid" });
 		await t.mutation(confirmation.confirm, { token: newToken });
-		expect((await applications(t)).map((application) => application.contact.email)).toEqual([
+		expect((await loadApplications(t)).map((application) => application.contact.email)).toEqual([
 			"ingrid@fjordkode.no",
 		]);
 	});
@@ -933,24 +939,24 @@ describe("confirmation by email", () => {
 	it("answers expired after a day and deletes the unconfirmed application", async () => {
 		vi.useFakeTimers();
 		const { t } = await setup();
-		await withOpenSemester(t);
+		await insertOpenSemester(t);
 		const { token = "" } = await submitForm(t, { confirm: false });
 
 		vi.advanceTimersByTime(DAY_IN_MS + 1);
 		expect(await t.mutation(confirmation.confirm, { token })).toEqual({ state: "expired" });
 
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
-		expect(await pending(t)).toHaveLength(0);
+		expect(await loadPendingApplications(t)).toHaveLength(0);
 		expect(await t.run((ctx) => ctx.db.query("companyApplicationConfirmations").collect())).toEqual(
 			[],
 		);
-		expect(await applications(t)).toHaveLength(0);
+		expect(await loadApplications(t)).toHaveLength(0);
 	});
 
 	it("counts the unconfirmed application on its semester before it is deleted", async () => {
 		vi.useFakeTimers();
 		const { t } = await setup();
-		const semesterId = await withOpenSemester(t);
+		const semesterId = await insertOpenSemester(t);
 		await submitForm(t, { confirm: false });
 		await submitForm(t, { confirm: false });
 
@@ -959,20 +965,20 @@ describe("confirmation by email", () => {
 
 		const semester = await t.run((ctx) => ctx.db.get(semesterId));
 		expect(semester?.unconfirmedApplicationCount).toBe(2);
-		expect(await pending(t)).toHaveLength(0);
+		expect(await loadPendingApplications(t)).toHaveLength(0);
 	});
 
 	it("keeps a received application when its links expire", async () => {
 		vi.useFakeTimers();
 		const { t } = await setup();
-		await withOpenSemester(t);
+		await insertOpenSemester(t);
 		await submitForm(t);
 
 		vi.advanceTimersByTime(DAY_IN_MS + 1);
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 
-		expect(await pending(t)).toHaveLength(0);
-		expect(await applications(t)).toHaveLength(1);
+		expect(await loadPendingApplications(t)).toHaveLength(0);
+		expect(await loadApplications(t)).toHaveLength(1);
 		const semester = await t.run((ctx) => ctx.db.query("semesters").first());
 		expect(semester?.unconfirmedApplicationCount).toBeUndefined();
 	});
@@ -981,7 +987,7 @@ describe("confirmation by email", () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(Date.parse("2026-12-04T20:00:00Z"));
 		const { t } = await setup();
-		const semesterId = await withOpenSemester(t);
+		const semesterId = await insertOpenSemester(t);
 		await t.run((ctx) => ctx.db.patch(semesterId, { hardDeadline: true }));
 		const { token = "" } = await submitForm(t, { confirm: false });
 
@@ -989,12 +995,12 @@ describe("confirmation by email", () => {
 		expect(await t.mutation(confirmation.confirm, { token })).toMatchObject({
 			state: "confirmed",
 		});
-		expect(await applications(t)).toHaveLength(1);
+		expect(await loadApplications(t)).toHaveLength(1);
 	});
 
 	it("refuses to confirm once the semester is closed or a date is no longer open", async () => {
 		const { t } = await setup();
-		const semesterId = await withOpenSemester(t);
+		const semesterId = await insertOpenSemester(t);
 		const { token: closedToken = "" } = await submitForm(t, { confirm: false });
 		const { token: dateToken = "" } = await submitForm(t, { confirm: false });
 
@@ -1017,7 +1023,7 @@ describe("confirmation by email", () => {
 			state: "refused",
 			message: "Søknadene er stengt.",
 		});
-		expect(await applications(t)).toHaveLength(0);
+		expect(await loadApplications(t)).toHaveLength(0);
 	});
 
 	it.each([

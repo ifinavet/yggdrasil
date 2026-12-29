@@ -35,40 +35,40 @@ describe("DateCalendar", () => {
 		);
 		const buttons = [...container.querySelectorAll("button")];
 		const actions = buttons.map((button) => button.textContent);
-		const day = (date: string) =>
+		const findDayButton = (date: string) =>
 			container.querySelector<HTMLButtonElement>(`td[data-day="${date}"] button`);
-		return { actions, day };
+		return { actions, findDayButton };
 	}
 
 	it("shows each open month, with only the open dates enabled", () => {
-		const { actions, day } = render(["2027-01-26"]);
+		const { actions, findDayButton } = render(["2027-01-26"]);
 
 		expect(container.textContent).toContain("Januar 2027");
 		expect(container.textContent).toContain("Februar 2027");
 		expect(actions).toContain("Velg alle");
-		expect(DATES.map((date) => day(date)?.disabled)).toEqual([false, false, false]);
-		expect(day("2027-01-27")?.disabled).toBe(true);
+		expect(DATES.map((date) => findDayButton(date)?.disabled)).toEqual([false, false, false]);
+		expect(findDayButton("2027-01-27")?.disabled).toBe(true);
 	});
 
 	it("adds and removes a date when it is pressed", () => {
 		const onChange = vi.fn();
-		const { day } = render(["2027-01-26"], { onChange });
+		const { findDayButton } = render(["2027-01-26"], { onChange });
 
-		act(() => day("2027-02-02")?.click());
+		act(() => findDayButton("2027-02-02")?.click());
 		expect(onChange).toHaveBeenLastCalledWith(["2027-01-26", "2027-02-02"]);
 
-		act(() => day("2027-01-26")?.click());
+		act(() => findDayButton("2027-01-26")?.click());
 		expect(onChange).toHaveBeenLastCalledWith([]);
 	});
 
 	it("leaves out «Velg alle» with a limit, and locks the other dates once it is reached", () => {
-		expect(DATES.some((date) => render(["2027-01-26"], { max: 2 }).day(date)?.disabled)).toBe(
-			false,
-		);
+		expect(
+			DATES.some((date) => render(["2027-01-26"], { max: 2 }).findDayButton(date)?.disabled),
+		).toBe(false);
 
-		const { actions, day } = render(["2027-01-26", "2027-02-02"], { max: 2 });
+		const { actions, findDayButton } = render(["2027-01-26", "2027-02-02"], { max: 2 });
 
 		expect(actions).not.toContain("Velg alle");
-		expect(DATES.map((date) => day(date)?.disabled)).toEqual([false, true, false]);
+		expect(DATES.map((date) => findDayButton(date)?.disabled)).toEqual([false, true, false]);
 	});
 });

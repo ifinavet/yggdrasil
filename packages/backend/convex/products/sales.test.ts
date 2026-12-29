@@ -3,9 +3,9 @@ import { getRefusalMessage, setup } from "../../test/fixtures";
 import { eventProduct } from "../../test/products";
 import type { Id } from "../_generated/dataModel";
 import {
-	eventProductFields,
 	findActiveProduct,
-	jobListingProductFields,
+	resolveEventProduct,
+	resolveJobListingProduct,
 	toProductSnapshot,
 } from "./sales";
 
@@ -24,10 +24,10 @@ describe("toProductSnapshot", () => {
 	});
 });
 
-describe("eventProductFields", () => {
+describe("resolveEventProduct", () => {
 	it("returns nothing when no product id is given", async () => {
 		const { t } = await setup();
-		const fields = await t.run((ctx) => eventProductFields(ctx, undefined));
+		const fields = await t.run((ctx) => resolveEventProduct(ctx, undefined));
 		expect(fields).toEqual({});
 	});
 
@@ -38,14 +38,14 @@ describe("eventProductFields", () => {
 			product: { productId, name: eventProduct.name, unitPriceOre: eventProduct.unitPriceOre },
 			productGuessed: true,
 		};
-		const fields = await t.run((ctx) => eventProductFields(ctx, productId, current));
+		const fields = await t.run((ctx) => resolveEventProduct(ctx, productId, current));
 		expect(fields).toEqual({ product: current.product, productGuessed: undefined });
 	});
 
 	it("snapshots a new active event product", async () => {
 		const { t } = await setup();
 		const productId = await t.run((ctx) => ctx.db.insert("products", eventProduct));
-		const fields = await t.run((ctx) => eventProductFields(ctx, productId));
+		const fields = await t.run((ctx) => resolveEventProduct(ctx, productId));
 		expect(fields).toEqual({
 			product: {
 				productId,
@@ -63,7 +63,7 @@ describe("eventProductFields", () => {
 			ctx.db.insert("products", { ...eventProduct, active: false }),
 		);
 		await expect(
-			getRefusalMessage(t.run((ctx) => eventProductFields(ctx, productId))),
+			getRefusalMessage(t.run((ctx) => resolveEventProduct(ctx, productId))),
 		).resolves.toBe("Velg et aktivt produkt for arrangementer.");
 	});
 
@@ -73,7 +73,7 @@ describe("eventProductFields", () => {
 			ctx.db.insert("products", { ...eventProduct, category: "job_listing" }),
 		);
 		await expect(
-			getRefusalMessage(t.run((ctx) => eventProductFields(ctx, productId))),
+			getRefusalMessage(t.run((ctx) => resolveEventProduct(ctx, productId))),
 		).resolves.toBe("Velg et aktivt produkt for arrangementer.");
 	});
 });
@@ -85,25 +85,25 @@ describe("findActiveProduct", () => {
 		const activeId = await t.run((ctx) =>
 			ctx.db.insert("products", { ...eventProduct, name: "Aktivt", sortOrder: 1 }),
 		);
-		const found = await t.run((ctx) => findActiveProduct(ctx, "event"));
-		expect(found?._id).toBe(activeId);
+		const activeProduct = await t.run((ctx) => findActiveProduct(ctx, "event"));
+		expect(activeProduct?._id).toBe(activeId);
 	});
 
 	it("returns null without an active product in the category", async () => {
 		const { t } = await setup();
 		await t.run((ctx) => ctx.db.insert("products", { ...eventProduct, active: false }));
-		const found = await t.run((ctx) => findActiveProduct(ctx, "event"));
-		expect(found).toBeNull();
+		const activeProduct = await t.run((ctx) => findActiveProduct(ctx, "event"));
+		expect(activeProduct).toBeNull();
 	});
 });
 
-describe("jobListingProductFields", () => {
+describe("resolveJobListingProduct", () => {
 	it("snapshots the active job listing product", async () => {
 		const { t } = await setup();
 		const productId: Id<"products"> = await t.run((ctx) =>
 			ctx.db.insert("products", { ...eventProduct, category: "job_listing", name: "Annonse" }),
 		);
-		const fields = await t.run((ctx) => jobListingProductFields(ctx));
+		const fields = await t.run((ctx) => resolveJobListingProduct(ctx));
 		expect(fields).toEqual({
 			product: {
 				productId,
@@ -116,7 +116,7 @@ describe("jobListingProductFields", () => {
 
 	it("returns nothing without an active job listing product", async () => {
 		const { t } = await setup();
-		const fields = await t.run((ctx) => jobListingProductFields(ctx));
+		const fields = await t.run((ctx) => resolveJobListingProduct(ctx));
 		expect(fields).toEqual({});
 	});
 });

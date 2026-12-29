@@ -15,7 +15,7 @@ import { eventsInSemester } from "./helper";
 export const MAX_FOOD_TAGGED_PER_BATCH = 200;
 export const MAX_FOOD_ITEMS = 500;
 
-export async function builtInFoodItemId(ctx: MutationCtx, slug: FoodItem) {
+export async function ensureBuiltInFoodItem(ctx: MutationCtx, slug: FoodItem) {
 	const existing = await ctx.db
 		.query("foodItems")
 		.withIndex("by_slug", (q) => q.eq("slug", slug))

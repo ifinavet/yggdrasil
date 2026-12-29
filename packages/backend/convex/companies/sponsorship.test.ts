@@ -3,7 +3,7 @@ import type { Id } from "../_generated/dataModel";
 import {
 	confirmSponsorPeriod,
 	endSponsorPeriod,
-	sponsorStatus,
+	getSponsorStatus,
 	startSponsorPeriod,
 } from "./sponsorship";
 
@@ -32,25 +32,25 @@ describe("sponsor exemption", () => {
 		{ eventStart: 300, status: "exempt" },
 	])("$eventStart is $status", ({ eventStart, status }) => {
 		const sponsorPeriods = [{ from: 100, until: 200 }, { from: 300 }];
-		expect(sponsorStatus({ mainSponsor: true, sponsorPeriods }, eventStart)).toBe(status);
+		expect(getSponsorStatus({ mainSponsor: true, sponsorPeriods }, eventStart)).toBe(status);
 	});
 
 	it("holds events before the known start of a sponsor without a confirmed one", () => {
 		const legacy = { mainSponsor: true };
-		expect(sponsorStatus(legacy, NOW)).toBe("exempt");
-		expect(sponsorStatus(legacy, NOW - 1)).toBe("reconcile");
-		expect(sponsorStatus({ mainSponsor: false }, NOW)).toBe("billable");
+		expect(getSponsorStatus(legacy, NOW)).toBe("exempt");
+		expect(getSponsorStatus(legacy, NOW - 1)).toBe("reconcile");
+		expect(getSponsorStatus({ mainSponsor: false }, NOW)).toBe("billable");
 
 		const { sponsorPeriods } = startSponsorPeriod(legacy, NOW);
 		expect(sponsorPeriods).toEqual([{ from: NOW, startUnknown: true }]);
 		vi.setSystemTime(NOW + 1000);
 		const saved = { mainSponsor: true, sponsorPeriods };
-		expect(sponsorStatus(saved, NOW)).toBe("exempt");
-		expect(sponsorStatus(saved, NOW - 1)).toBe("reconcile");
+		expect(getSponsorStatus(saved, NOW)).toBe("exempt");
+		expect(getSponsorStatus(saved, NOW - 1)).toBe("reconcile");
 
 		const removed = { mainSponsor: false, sponsorPeriods: endSponsorPeriod(legacy, NOW) };
-		expect(sponsorStatus(removed, NOW)).toBe("billable");
-		expect(sponsorStatus(removed, NOW - 1)).toBe("reconcile");
+		expect(getSponsorStatus(removed, NOW)).toBe("billable");
+		expect(getSponsorStatus(removed, NOW - 1)).toBe("reconcile");
 	});
 
 	it("settles both sides of a confirmed start and confirms it only once", () => {
@@ -59,8 +59,8 @@ describe("sponsor exemption", () => {
 		const sponsorPeriods = confirmSponsorPeriod(legacy, NOW - 100, confirmation) ?? undefined;
 		expect(sponsorPeriods).toEqual([{ from: NOW - 100, confirmation }]);
 		const confirmed = { mainSponsor: true, sponsorPeriods };
-		expect(sponsorStatus(confirmed, NOW - 100)).toBe("exempt");
-		expect(sponsorStatus(confirmed, NOW - 101)).toBe("billable");
+		expect(getSponsorStatus(confirmed, NOW - 100)).toBe("exempt");
+		expect(getSponsorStatus(confirmed, NOW - 101)).toBe("billable");
 		expect(confirmSponsorPeriod(confirmed, NOW - 200, confirmation)).toBeNull();
 	});
 
@@ -82,12 +82,12 @@ describe("sponsor exemption", () => {
 
 		const ended = endSponsorPeriod({ mainSponsor: true, ...first }, 200);
 		expect(ended).toEqual([{ from: 100, until: 200 }]);
-		const again = startSponsorPeriod({ mainSponsor: false, sponsorPeriods: ended }, 300);
-		expect(again).toEqual({
+		const restartedPeriod = startSponsorPeriod({ mainSponsor: false, sponsorPeriods: ended }, 300);
+		expect(restartedPeriod).toEqual({
 			from: 300,
 			sponsorPeriods: [{ from: 100, until: 200 }, { from: 300 }],
 		});
-		expect(endSponsorPeriod({ mainSponsor: true, ...again }, 400)).toEqual([
+		expect(endSponsorPeriod({ mainSponsor: true, ...restartedPeriod }, 400)).toEqual([
 			{ from: 100, until: 200 },
 			{ from: 300, until: 400 },
 		]);

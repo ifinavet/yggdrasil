@@ -3,9 +3,9 @@
 import { useSelector } from "@tanstack/react-form";
 import type { api } from "@workspace/backend/convex/api";
 import {
+	calculateOrderPriceOre,
 	type JobListingOrderSettings,
 	MAX_LISTINGS_PER_ORDER,
-	orderPriceOre,
 } from "@workspace/shared/job-listing-orders";
 import { formatNokFromOre } from "@workspace/shared/products";
 import { Button } from "@workspace/ui/components/button";
@@ -15,7 +15,7 @@ import { Switch } from "@workspace/ui/components/switch";
 import type { FunctionReturnType } from "convex/server";
 import { Plus, Trash2 } from "lucide-react";
 import { useRef } from "react";
-import { errorText } from "@/components/input-cards/question-block";
+import { formatErrorText } from "@/components/input-cards/question-block";
 import { packageCopy } from "@/lib/job-listing-order/copy";
 import { emptyListing, type ListingValues } from "@/lib/job-listing-order/form-values";
 import { ListingFieldset } from "./listing-fieldset";
@@ -149,7 +149,7 @@ export function PackagePicker({
 				</div>
 			)}
 			<form.Field name="listings">
-				{(field) => <FieldError>{errorText(field.state.meta.errors)}</FieldError>}
+				{(field) => <FieldError>{formatErrorText(field.state.meta.errors)}</FieldError>}
 			</form.Field>
 			<div className="flex flex-col gap-4 border-t pt-5">
 				{offersStartup && (
@@ -172,7 +172,9 @@ export function PackagePicker({
 				<div className="flex flex-wrap items-baseline justify-between gap-3">
 					<span>{packageCopy.total(listings.length)}</span>
 					<output className="text-xl font-semibold tabular-nums">
-						{formatNokFromOre(orderPriceOre(product, listings.length, startup && offersStartup))}
+						{formatNokFromOre(
+							calculateOrderPriceOre(product, listings.length, startup && offersStartup),
+						)}
 					</output>
 				</div>
 			</div>

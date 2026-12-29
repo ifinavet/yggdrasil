@@ -50,14 +50,14 @@ export function OrganizationAdmin({
 	const members = useMembers(preloadedMembers);
 	const [tab, setTab] = useState<string>("members");
 	const [entry, setEntry] = useState<Entry>();
-	const chosen = useRef<Entry>(undefined);
+	const pendingEntry = useRef<Entry>(undefined);
 	const addButton = useRef<HTMLButtonElement>(null);
 	const add = (next: Entry) => {
 		setTab(ENTRY_TABS[next]);
 		setEntry(next);
 	};
 	const choose = (next: Entry) => {
-		chosen.current = next;
+		pendingEntry.current = next;
 	};
 	const closeEntry = () => {
 		setEntry(undefined);
@@ -98,10 +98,10 @@ export function OrganizationAdmin({
 						align="end"
 						className="[&>*]:min-h-10"
 						onCloseAutoFocus={(event) => {
-							if (!chosen.current) return;
+							if (!pendingEntry.current) return;
 							event.preventDefault();
-							add(chosen.current);
-							chosen.current = undefined;
+							add(pendingEntry.current);
+							pendingEntry.current = undefined;
 						}}
 					>
 						<DropdownMenuItem onSelect={() => choose("member")}>

@@ -1,16 +1,21 @@
-import { semesterName } from "@workspace/shared/semester/labels";
+import { formatSemesterName } from "@workspace/shared/semester/labels";
 import { ConvexError } from "convex/values";
-import { type Deletion, deletedRows, type KindRules, requireDeletedRow } from "../deletions/rules";
+import {
+	type Deletion,
+	type KindRules,
+	loadDeletedRows,
+	requireDeletedRow,
+} from "../deletions/rules";
 import type { MutationCtx } from "../functions";
 import { requireSemesterPlanner } from "./access";
-import { relinkDraftEvent, requireDraftEventRelinkable } from "./events";
+import { relinkDraftEvent, requireRelinkableEvent } from "./events";
 import { isEventPlanned } from "./planEvents/helper";
-import { findSemester, refuseIfSemesterClosed, requireSemester } from "./semesters/helper";
+import { findSemester, requireEditableSemester, requireSemester } from "./semesters/helper";
 import { clearStudentSnapshots } from "./semesters/studentSnapshots";
 
 const requireRightToUndo = (ctx: MutationCtx) => requireSemesterPlanner(ctx);
 
-async function requireApplicationStillWanted(ctx: MutationCtx, deletion: Deletion) {
+async function requireRestorableApplication(ctx: MutationCtx, deletion: Deletion) {
 	const { semesterId, submissionId } = await requireDeletedRow(
 		ctx,
 		deletion,
@@ -27,7 +32,7 @@ async function requireApplicationStillWanted(ctx: MutationCtx, deletion: Deletio
 
 async function requireRoomInPlan(ctx: MutationCtx, deletion: Deletion) {
 	const { semesterId, eventId } = await requireDeletedRow(ctx, deletion, "semesterPlanEvents");
-	refuseIfSemesterClosed(await requireSemester(ctx, semesterId));
+	requireEditableSemester(await requireSemester(ctx, semesterId));
 	if (!(await ctx.db.get(eventId))) throw new ConvexError("Arrangementet ble ikke funnet.");
 	if (await isEventPlanned(ctx, eventId)) {
 		throw new ConvexError("Arrangementet er allerede i en semesterplan.");
@@ -38,14 +43,14 @@ async function requireTermWithoutSemester(ctx: MutationCtx, deletion: Deletion) 
 	const { year, term } = await requireDeletedRow(ctx, deletion, "semesters");
 	if (await findSemester(ctx, year, term)) {
 		throw new ConvexError(
-			`Det er opprettet et nytt semester for ${semesterName(term, year, { inSentence: true })} i mellomtiden.`,
+			`Det er opprettet et nytt semester for ${formatSemesterName(term, year, { inSentence: true })} i mellomtiden.`,
 		);
 	}
 }
 
 export const companyApplicationRules: KindRules = {
 	requireRightToUndo,
-	requireRestorable: requireApplicationStillWanted,
+	requireRestorable: requireRestorableApplication,
 };
 
 export const planEventRules: KindRules = {
@@ -57,7 +62,7 @@ export const semesterRules: KindRules = {
 	requireRightToUndo,
 	requireRestorable: requireTermWithoutSemester,
 	consequences: async (ctx, deletion) => {
-		const [semester] = await deletedRows(ctx, deletion, "semesters");
+		const [semester] = await loadDeletedRows(ctx, deletion, "semesters");
 		if (semester) await clearStudentSnapshots(ctx, semester._id);
 	},
 	afterRestore: async (ctx, deletion) => {
@@ -77,6 +82,6 @@ export const semesterRules: KindRules = {
 
 export const draftEventRules: KindRules = {
 	requireRightToUndo,
-	requireRestorable: requireDraftEventRelinkable,
+	requireRestorable: requireRelinkableEvent,
 	afterRestore: relinkDraftEvent,
 };

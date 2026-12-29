@@ -2,14 +2,14 @@
 
 import { api } from "@workspace/backend/convex/api";
 import {
-	previousSemesters,
+	buildSemesterKey,
+	formatSemesterLabel,
+	listPreviousSemesters,
+	parseSemesterKey,
 	type SemesterRef,
 	STATS_WINDOW_SIZE,
-	semesterFromKey,
-	semesterKey,
-	semesterLabel,
 } from "@workspace/shared/products";
-import { DATE_PATTERNS, formatOsloDate, latestSemester } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate, getLatestSemester } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
@@ -28,17 +28,17 @@ import type { FunctionReturnType } from "convex/server";
 import { CopyIcon, GiftIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { currentSemester, SemesterSelect } from "@/components/products/semester-select";
+import { getCurrentSemester, SemesterSelect } from "@/components/products/semester-select";
 
 type Draw = FunctionReturnType<typeof api.feedback.draw.overview>;
 
-function counted(count: number, singular: string, plural: string) {
+function formatCount(count: number, singular: string, plural: string) {
 	return `${count} ${count === 1 ? singular : plural}`;
 }
 
 export function GiftCardDraw() {
-	const [semester, setSemester] = useState(() => semesterKey(latestSemester(Date.now())));
-	const selected = semesterFromKey(semester);
+	const [semester, setSemester] = useState(() => buildSemesterKey(getLatestSemester(Date.now())));
+	const selected = parseSemesterKey(semester);
 	const draw = useQuery(api.feedback.draw.overview, selected);
 
 	return (
@@ -49,7 +49,7 @@ export function GiftCardDraw() {
 					Navet er holdt utenfor.
 				</p>
 				<SemesterSelect
-					semesters={previousSemesters(currentSemester(), STATS_WINDOW_SIZE)}
+					semesters={listPreviousSemesters(getCurrentSemester(), STATS_WINDOW_SIZE)}
 					value={semester}
 					onChange={setSemester}
 				/>
@@ -96,8 +96,8 @@ function SemesterDraw({
 				<>
 					<div className="flex flex-wrap items-center justify-between gap-4">
 						<p className="font-medium">
-							{counted(candidates.length, "person", "personer")} fra{" "}
-							{counted(answeredEvents, "arrangement", "arrangementer")}
+							{formatCount(candidates.length, "person", "personer")} fra{" "}
+							{formatCount(answeredEvents, "arrangement", "arrangementer")}
 						</p>
 						<div className="flex gap-2">
 							<Button variant="outline" onClick={() => copyUsernames()}>
@@ -118,7 +118,7 @@ function SemesterDraw({
 			<ConfirmDialog
 				open={confirming}
 				onOpenChange={setConfirming}
-				title={`Trekke vinner for ${semesterLabel(semester)}?`}
+				title={`Trekke vinner for ${formatSemesterLabel(semester)}?`}
 				description="Vinneren lagres, og det kan bare trekkes én gang per semester. Vent til alle skjemaene er stengt, så alle får være med."
 				confirmLabel="Trekk vinner"
 				onConfirm={confirmDraw}
@@ -128,14 +128,14 @@ function SemesterDraw({
 }
 
 function Winner({ winner }: Readonly<{ winner: NonNullable<Draw["winner"]> }>) {
-	const drawnOn = formatOsloDate(winner.drawnAt, DATE_PATTERNS.shortDateWithYear);
+	const drawDate = formatOsloDate(winner.drawnAt, DATE_PATTERNS.shortDateWithYear);
 	return (
 		<output className="flex flex-col gap-1 rounded-lg bg-primary-light px-5 py-4">
 			<span className="text-sm">Vinner</span>
 			<span className="text-xl font-bold">{winner.name}</span>
 			<span>{winner.username}</span>
 			<span className="text-sm">
-				Trukket {drawnOn}
+				Trukket {drawDate}
 				{winner.drawnBy && ` av ${winner.drawnBy}`}
 			</span>
 		</output>

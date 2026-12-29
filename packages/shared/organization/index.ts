@@ -2,7 +2,7 @@ import { subYears } from "date-fns";
 
 export const FORMER_MEMBER_RETENTION_YEARS = 2;
 
-export function formerMemberCutoff(now: number) {
+export function getFormerMemberCutoff(now: number) {
 	return subYears(now, FORMER_MEMBER_RETENTION_YEARS).getTime();
 }
 

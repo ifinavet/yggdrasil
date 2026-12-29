@@ -1,20 +1,20 @@
 "use client";
 
-import { huginUrl } from "@workspace/shared/constants/hugin-url";
-import { offerPath } from "@workspace/shared/semester/application";
+import { getHuginUrl } from "@workspace/shared/constants/hugin-url";
+import { buildOfferPath } from "@workspace/shared/semester/application";
 import { formatDay } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { copyText } from "@workspace/ui/lib/copy-text";
 import { cn } from "@workspace/ui/lib/utils";
 import { Copy, Link2, Mail } from "lucide-react";
 
-export function offerUrl(token: string): string {
-	return `${huginUrl()}${offerPath(token)}`;
+export function buildOfferUrl(token: string): string {
+	return `${getHuginUrl()}${buildOfferPath(token)}`;
 }
 
 export type OfferEmail = { to: string; subject: string; body: string };
 
-export function offerEmail({
+export function buildOfferEmail({
 	to,
 	contactName,
 	date,

@@ -1,8 +1,8 @@
 import {
+	buildJobListingOrderSchema,
+	calculateOrderPriceOre,
 	JOB_LISTINGS_PATH,
 	type JobListingOrderForm,
-	jobListingOrderSchema,
-	orderPriceOre,
 } from "@workspace/shared/job-listing-orders";
 import { formatOrderAlert } from "@workspace/shared/slack/alerts";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
@@ -10,12 +10,12 @@ import { osloToday } from "@workspace/shared/time";
 import { ConvexError, type Infer, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import { dropUnclaimed, linkBilling } from "../companies/billingAddresses";
-import { companyByOrgNumber } from "../companies/helper";
+import { dropUnclaimedAddress, linkBilling } from "../companies/billingAddresses";
+import { findCompanyByOrgNumber } from "../companies/helper";
 import { deleteUnreferencedLogo } from "../companies/logos";
 import { requireCompanyProfile } from "../companies/newCompany";
 import { billingFields } from "../companies/schema";
-import { openUpdateRequest, requestedChanges } from "../companies/updateRequests";
+import { openUpdateRequest, sanitizeCompanyChanges } from "../companies/updateRequests";
 import {
 	internalMutation,
 	internalQuery,
@@ -24,8 +24,12 @@ import {
 	type QueryCtx,
 	query,
 } from "../functions";
-import { closedLinkStates, confirmationFields, confirmationState } from "../lib/emailConfirmation";
-import { bifrostOrigin } from "../lib/origins";
+import {
+	buildClosedLinkStates,
+	buildConfirmationFields,
+	getConfirmationState,
+} from "../lib/emailConfirmation";
+import { getBifrostOrigin } from "../lib/origins";
 import { hashLinkToken } from "../lib/tokens";
 import { parseOrThrow } from "../lib/validators";
 import { orderRateLimiter } from "./rateLimits";
@@ -67,17 +71,17 @@ export type OrderFormArgs = Infer<typeof orderFormArgs>;
 
 export function parseOrderForm(
 	form: unknown,
-	settings: Parameters<typeof jobListingOrderSchema>[0],
+	settings: Parameters<typeof buildJobListingOrderSchema>[0],
 	now: number,
 ): JobListingOrderForm {
 	return parseOrThrow(
-		jobListingOrderSchema(settings, osloToday(now)),
+		buildJobListingOrderSchema(settings, osloToday(now)),
 		form,
 		"Bestillingen er ugyldig.",
 	);
 }
 
-async function nextReference(ctx: MutationCtx, now: number): Promise<string> {
+async function generateOrderReference(ctx: MutationCtx, now: number): Promise<string> {
 	const year = Number(osloToday(now).slice(0, 4));
 	const counter = await ctx.db
 		.query("jobListingOrderCounters")
@@ -90,7 +94,7 @@ async function nextReference(ctx: MutationCtx, now: number): Promise<string> {
 }
 
 async function addConfirmation(ctx: MutationCtx, orderId: Id<"jobListingOrders">, token: string) {
-	const fields = await confirmationFields(token, Date.now());
+	const fields = await buildConfirmationFields(token, Date.now());
 	const { expiresAt } = fields;
 	await ctx.db.insert("jobListingOrderConfirmations", {
 		orderId,
@@ -119,13 +123,13 @@ async function resolveOrderCompany(
 		if (!company) throw new ConvexError("Fant ikke bedriften. Last inn siden på nytt.");
 		return {
 			companyId: company._id,
-			companyChanges: await requestedChanges(ctx, parsed.companyChanges),
+			companyChanges: await sanitizeCompanyChanges(ctx, parsed.companyChanges),
 			companyName: company.name,
 		};
 	}
 
 	if (!registryName) throw new ConvexError("Fant ikke bedriften i Enhetsregisteret.");
-	if (await companyByOrgNumber(ctx, Number(parsed.company.orgNumber))) {
+	if (await findCompanyByOrgNumber(ctx, Number(parsed.company.orgNumber))) {
 		throw new ConvexError("Bedriften er allerede registrert. Velg den fra listen.");
 	}
 	return {
@@ -166,7 +170,7 @@ export const insertOrder = internalMutation({
 				orderId: existing._id,
 				reference: existing.reference,
 				email: existing.contact.email,
-				companyName: await orderCompanyName(ctx, existing),
+				companyName: await findOrderCompanyName(ctx, existing),
 				send,
 			};
 		}
@@ -187,7 +191,7 @@ export const insertOrder = internalMutation({
 			parsed,
 			registryName,
 		);
-		const reference = await nextReference(ctx, now);
+		const reference = await generateOrderReference(ctx, now);
 		const orderId = await ctx.db.insert("jobListingOrders", {
 			reference,
 			submissionId,
@@ -199,7 +203,7 @@ export const insertOrder = internalMutation({
 			productName: product.name,
 			startup: parsed.startup,
 			quantity: parsed.listings.length,
-			priceOre: orderPriceOre(product, parsed.listings.length, parsed.startup),
+			priceOre: calculateOrderPriceOre(product, parsed.listings.length, parsed.startup),
 			vatRate: product.vatRate,
 			contact: parsed.contact,
 			billing: await linkBilling(ctx, companyId, parsed.billing),
@@ -240,13 +244,13 @@ export const addConfirmationToken = internalMutation({
 			orderId: order._id,
 			reference: order.reference,
 			email: order.contact.email,
-			companyName: await orderCompanyName(ctx, order),
+			companyName: await findOrderCompanyName(ctx, order),
 			send: true,
 		};
 	},
 });
 
-export async function orderCompanyName(
+export async function findOrderCompanyName(
 	ctx: QueryCtx,
 	order: Doc<"jobListingOrders">,
 ): Promise<string> {
@@ -278,7 +282,7 @@ async function buildReceipt(ctx: QueryCtx, order: Doc<"jobListingOrders">) {
 	const items = await listOrderItems(ctx, order._id);
 	return {
 		reference: order.reference,
-		companyName: await orderCompanyName(ctx, order),
+		companyName: await findOrderCompanyName(ctx, order),
 		productName: order.productName,
 		quantity: order.quantity,
 		priceOre: order.priceOre,
@@ -301,13 +305,13 @@ async function openLink(ctx: QueryCtx, token: string, now: number) {
 	const confirmation = await findConfirmation(ctx, token);
 	const order = confirmation ? await ctx.db.get(confirmation.orderId) : null;
 	if (!confirmation || !order) return { state: "invalid" as const };
-	if (confirmationState(confirmation, now) === "expired") return { state: "expired" as const };
+	if (getConfirmationState(confirmation, now) === "expired") return { state: "expired" as const };
 	if (confirmation.usedAt) return { state: "confirmed" as const, confirmation, order };
 	if (order.status !== "awaiting_email") return { state: "invalid" as const };
 	return { state: "pending" as const, confirmation, order };
 }
 
-const closedLink = closedLinkStates(receipt);
+const closedLink = buildClosedLinkStates(receipt);
 
 export const link = query({
 	args: { token: v.string() },
@@ -346,12 +350,12 @@ export const confirm = mutation({
 				channel: SYSTEM_ALERTS_CHANNEL,
 				clientMsgId: `job-listing-order-${order._id}`,
 				text: formatOrderAlert({
-					company: await orderCompanyName(ctx, order),
+					company: await findOrderCompanyName(ctx, order),
 					type: order.productName,
 					title: (await listOrderItems(ctx, order._id)).map((item) => item.title),
 					additionalNotes: order.note,
 					estimatedRevenueOre: order.priceOre,
-					url: `${bifrostOrigin()}${JOB_LISTINGS_PATH}`,
+					url: `${getBifrostOrigin()}${JOB_LISTINGS_PATH}`,
 				}),
 			});
 		}
@@ -365,7 +369,7 @@ export const saveFeedback = mutation({
 	returns: v.null(),
 	handler: async (ctx, { token, feedback }) => {
 		const confirmation = await findConfirmation(ctx, token);
-		if (!confirmation?.usedAt || confirmationState(confirmation, Date.now()) === "expired") {
+		if (!confirmation?.usedAt || getConfirmationState(confirmation, Date.now()) === "expired") {
 			throw new ConvexError("Lenken er ugyldig.");
 		}
 		const limit = await orderRateLimiter.limit(ctx, "jobListingOrderFeedback", {
@@ -398,7 +402,7 @@ export const purgeUnconfirmed = internalMutation({
 		for (const confirmation of confirmations) await ctx.db.delete(confirmation._id);
 		for (const item of await listOrderItems(ctx, orderId)) await ctx.db.delete(item._id);
 		await ctx.db.delete(orderId);
-		await dropUnclaimed(ctx, order.billing?.addressId);
+		await dropUnclaimedAddress(ctx, order.billing?.addressId);
 		await deleteUnreferencedLogo(ctx, order.newCompany?.logo);
 		await deleteUnreferencedLogo(ctx, order.companyChanges?.logo);
 	},
@@ -433,7 +437,7 @@ export const emailContext = internalQuery({
 		return {
 			reference: order.reference,
 			status: order.status,
-			companyName: await orderCompanyName(ctx, order),
+			companyName: await findOrderCompanyName(ctx, order),
 			productName: order.productName,
 			quantity: order.quantity,
 			priceOre: order.priceOre,

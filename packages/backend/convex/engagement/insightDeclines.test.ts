@@ -1,4 +1,4 @@
-import { countDeclines, DECLINE_REASONS_FROM, sumDeclines } from "@workspace/shared/insight";
+import { countDeclines, DECLINE_REASON_START, sumDeclines } from "@workspace/shared/insight";
 import { DECLINE_REASONS, type DeclineReason } from "@workspace/shared/semester/labels";
 import { DAY_MS } from "@workspace/shared/time";
 import { describe, expect, it } from "vitest";
@@ -13,7 +13,7 @@ import { api } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { MAX_DECLINES } from "./insight";
 
-const NOW = DECLINE_REASONS_FROM + 7 * DAY_MS;
+const NOW = DECLINE_REASON_START + 7 * DAY_MS;
 const NO_REASONS = { date: 0, price: 0, no_capacity: 0, other: 0 };
 
 type OfferInput = {
@@ -102,7 +102,7 @@ describe("decline reasons per semester", () => {
 		const { t, semesterId, addOffer, readDeclines } = await planSetup();
 		const autumnId = await insertSemester(t, { year: 2026, term: "autumn" });
 		await addOffer(await insertApplication(t, semesterId), { reason: "price" });
-		await addOffer(await insertApplication(t, autumnId), { at: DECLINE_REASONS_FROM - 1 });
+		await addOffer(await insertApplication(t, autumnId), { at: DECLINE_REASON_START - 1 });
 		const declines = await readDeclines();
 		expect(declines).toHaveLength(2);
 		expect(declines).toContainEqual({

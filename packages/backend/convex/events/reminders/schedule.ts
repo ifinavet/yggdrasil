@@ -11,6 +11,6 @@ export const REMINDER_LEAD_TIMES = {
 	twoDays: 2 * DAY_MS,
 } as const satisfies Record<ReminderKind, number>;
 
-export function reminderPlanned(kind: ReminderKind) {
+export function isReminderPlanned(kind: ReminderKind) {
 	return kind === REVIEWED_REMINDER_KIND;
 }

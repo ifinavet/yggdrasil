@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { draftSnapshot, parseDraft } from "./draft";
+import { buildDraftSnapshot, parseDraft } from "./draft";
 import { emptyOrderForm } from "./form-values";
 
 describe("order draft", () => {
 	it("round-trips the form without the confirmation or honeypot", () => {
 		const values = { ...emptyOrderForm(), note: "Hei", confirmAmount: true, website: "spam" };
-		expect(parseDraft(JSON.parse(JSON.stringify(draftSnapshot(values))))).toEqual({
+		expect(parseDraft(JSON.parse(JSON.stringify(buildDraftSnapshot(values))))).toEqual({
 			...values,
 			confirmAmount: false,
 			website: "",
@@ -13,7 +13,11 @@ describe("order draft", () => {
 	});
 
 	it("never stores the confirmation or honeypot", () => {
-		const snapshot = draftSnapshot({ ...emptyOrderForm(), confirmAmount: true, website: "spam" });
+		const snapshot = buildDraftSnapshot({
+			...emptyOrderForm(),
+			confirmAmount: true,
+			website: "spam",
+		});
 		expect(snapshot).toMatchObject({ confirmAmount: false, website: "" });
 	});
 

@@ -3,7 +3,6 @@ import {
 	asUser,
 	countRegistrationsForEvent,
 	DAY_IN_MS,
-	emailsWithStatus,
 	endUndoWindow,
 	getRefusalMessage,
 	getRegistrationStatus,
@@ -14,11 +13,12 @@ import {
 	insertRegistration,
 	insertStudent,
 	insertUser,
+	listDelayedPointEmails,
 	listPoints,
 	listRemovedPoints,
 	listScheduledRecipients,
-	pointEmailsAfterDelay,
-	registrationById,
+	listStatusEmails,
+	loadRegistration,
 	setup,
 	sumPoints,
 	type TestBackend,
@@ -44,7 +44,7 @@ async function listRegistrationLog(t: TestBackend, eventId: Id<"events">) {
 	);
 }
 
-const OFFERS_THAT_CANNOT_BE_ACCEPTED: {
+const UNACCEPTABLE_OFFER_CASES: {
 	because: string;
 	arrange: (
 		t: TestBackend,
@@ -329,7 +329,7 @@ describe("acceptPendingRegistration", () => {
 		expect(await getRegistrationStatus(t, registrationId)).toBe(status);
 	});
 
-	it.each(OFFERS_THAT_CANNOT_BE_ACCEPTED)(
+	it.each(UNACCEPTABLE_OFFER_CASES)(
 		"refuses an offer because $because",
 		async ({ arrange, expectedMessage }) => {
 			const { t, companyId } = await setup();
@@ -516,7 +516,7 @@ describe("unregister", () => {
 		await endUndoWindow(t);
 
 		expect(await listPoints(t, studentId)).toMatchObject([{ severity: 1, registrationId }]);
-		expect(await pointEmailsAfterDelay(t)).toEqual(["eier@example.com"]);
+		expect(await listDelayedPointEmails(t)).toEqual(["eier@example.com"]);
 	});
 
 	it("gives no point when the owner leaves more than 24 hours before the start", async () => {
@@ -622,7 +622,7 @@ describe("updateNote", () => {
 			note: "Vegetarianer",
 		});
 
-		expect((await registrationById(t, registrationId))?.note).toBe("Vegetarianer");
+		expect((await loadRegistration(t, registrationId))?.note).toBe("Vegetarianer");
 	});
 
 	it("lets an organizer edit somebody else's note", async () => {
@@ -638,7 +638,7 @@ describe("updateNote", () => {
 			note: "Allergisk mot nøtter",
 		});
 
-		expect((await registrationById(t, registrationId))?.note).toBe("Allergisk mot nøtter");
+		expect((await loadRegistration(t, registrationId))?.note).toBe("Allergisk mot nøtter");
 	});
 
 	it("refuses another student", async () => {
@@ -697,7 +697,7 @@ describe("updateAttendance", () => {
 		});
 
 		expect(await sumPoints(t, studentId)).toBe(expectedPoints);
-		expect((await registrationById(t, registrationId))?.attendanceStatus).toBe(newStatus);
+		expect((await loadRegistration(t, registrationId))?.attendanceStatus).toBe(newStatus);
 	});
 
 	it("records attendance without points for a waitlisted registrant", async () => {
@@ -714,7 +714,7 @@ describe("updateAttendance", () => {
 			newStatus: "no_show",
 		});
 
-		expect((await registrationById(t, registrationId))?.attendanceStatus).toBe("no_show");
+		expect((await loadRegistration(t, registrationId))?.attendanceStatus).toBe("no_show");
 		expect(await listPoints(t, studentId)).toHaveLength(0);
 	});
 
@@ -734,19 +734,19 @@ describe("updateAttendance", () => {
 		);
 
 		expect(message).toContain("ikke funnet");
-		expect((await registrationById(t, registrationId))?.attendanceStatus).toBeUndefined();
+		expect((await loadRegistration(t, registrationId))?.attendanceStatus).toBeUndefined();
 	});
 
 	it("emails the student about the points they were given", async () => {
-		const { t, mark } = await attendanceScenario();
+		const { t, mark } = await createAttendanceScenario();
 
 		await mark("late");
 
-		expect(await pointEmailsAfterDelay(t)).toEqual(["deltaker@example.com"]);
+		expect(await listDelayedPointEmails(t)).toEqual(["deltaker@example.com"]);
 	});
 
 	it("holds the point and lockout emails until the delay has passed", async () => {
-		const { t, studentId, mark } = await attendanceScenario();
+		const { t, studentId, mark } = await createAttendanceScenario();
 		await givePoints(t, studentId, 1);
 
 		await mark("no_show");
@@ -756,27 +756,27 @@ describe("updateAttendance", () => {
 		expect(await listScheduledRecipients(t, "sendGottenPointsEmail")).toEqual([]);
 		expect(await listScheduledRecipients(t, "sendTooManyPointsEmail")).toEqual([]);
 
-		expect(await pointEmailsAfterDelay(t)).toEqual(["deltaker@example.com"]);
+		expect(await listDelayedPointEmails(t)).toEqual(["deltaker@example.com"]);
 		expect(await listScheduledRecipients(t, "sendTooManyPointsEmail")).toEqual([
 			"deltaker@example.com",
 		]);
 	});
 
 	it("sends no point or lockout email when the penalty is corrected within the delay", async () => {
-		const { t, studentId, mark } = await attendanceScenario();
+		const { t, studentId, mark } = await createAttendanceScenario();
 		const sendEmail = vi.spyOn(trackedEmail, "sendEmail");
 		await givePoints(t, studentId, 1);
 
 		await mark("no_show");
 		await mark("confirmed");
 
-		expect(await pointEmailsAfterDelay(t)).toEqual([]);
+		expect(await listDelayedPointEmails(t)).toEqual([]);
 		expect(await listScheduledRecipients(t, "sendTooManyPointsEmail")).toEqual([]);
 		expect(sendEmail).not.toHaveBeenCalled();
 	});
 
 	it("tells the student when a point they were emailed about is corrected away", async () => {
-		const { t, mark } = await attendanceScenario();
+		const { t, mark } = await createAttendanceScenario();
 		const sendEmail = vi.spyOn(trackedEmail, "sendEmail").mockResolvedValue("email-id" as never);
 
 		await mark("no_show");
@@ -795,7 +795,7 @@ describe("updateAttendance", () => {
 	});
 
 	it("keeps the attendance correction when the removed point email fails", async () => {
-		const { t, studentId, registrationId, mark } = await attendanceScenario();
+		const { t, studentId, registrationId, mark } = await createAttendanceScenario();
 		vi.spyOn(trackedEmail, "sendEmail").mockRejectedValue(new Error("Resend unavailable"));
 		vi.spyOn(console, "error").mockImplementation(() => {});
 
@@ -805,21 +805,21 @@ describe("updateAttendance", () => {
 		await mark("confirmed");
 
 		expect(await sumPoints(t, studentId)).toBe(0);
-		expect((await registrationById(t, registrationId))?.attendanceStatus).toBe("confirmed");
+		expect((await loadRegistration(t, registrationId))?.attendanceStatus).toBe("confirmed");
 	});
 
 	it("sends no lockout email when an older point is removed within the delay", async () => {
-		const { t, studentId, mark } = await attendanceScenario();
+		const { t, studentId, mark } = await createAttendanceScenario();
 		const olderPointId = await givePoints(t, studentId, 1);
 
 		await mark("no_show");
 		await t.run((ctx) => ctx.db.delete(olderPointId));
 
-		expect(await pointEmailsAfterDelay(t)).toEqual(["deltaker@example.com"]);
+		expect(await listDelayedPointEmails(t)).toEqual(["deltaker@example.com"]);
 		expect(await listScheduledRecipients(t, "sendTooManyPointsEmail")).toEqual([]);
 	});
 
-	async function attendanceScenario() {
+	async function createAttendanceScenario() {
 		vi.useFakeTimers();
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId);
@@ -834,8 +834,8 @@ describe("updateAttendance", () => {
 	}
 
 	async function insertLegacyNoShow(
-		t: Awaited<ReturnType<typeof attendanceScenario>>["t"],
-		{ studentId, eventId, registrationId }: Awaited<ReturnType<typeof attendanceScenario>>,
+		t: Awaited<ReturnType<typeof createAttendanceScenario>>["t"],
+		{ studentId, eventId, registrationId }: Awaited<ReturnType<typeof createAttendanceScenario>>,
 	) {
 		await t.run(async (ctx) => {
 			const event = await ctx.db.get(eventId);
@@ -850,7 +850,7 @@ describe("updateAttendance", () => {
 	}
 
 	it("refunds a no-show penalty given before points were linked to registrations", async () => {
-		const scenario = await attendanceScenario();
+		const scenario = await createAttendanceScenario();
 		await insertLegacyNoShow(scenario.t, scenario);
 
 		await scenario.mark("confirmed");
@@ -859,7 +859,7 @@ describe("updateAttendance", () => {
 	});
 
 	it("replaces an unlinked no-show penalty when corrected to late", async () => {
-		const scenario = await attendanceScenario();
+		const scenario = await createAttendanceScenario();
 		await insertLegacyNoShow(scenario.t, scenario);
 
 		await scenario.mark("late");
@@ -868,7 +868,7 @@ describe("updateAttendance", () => {
 	});
 
 	it("does not recreate an expired penalty when the same status is set again", async () => {
-		const { t, studentId, mark } = await attendanceScenario();
+		const { t, studentId, mark } = await createAttendanceScenario();
 
 		await mark("no_show");
 		await t.run(async (ctx) => {
@@ -878,11 +878,11 @@ describe("updateAttendance", () => {
 		await mark("no_show");
 
 		expect(await sumPoints(t, studentId)).toBe(0);
-		expect(await pointEmailsAfterDelay(t)).toEqual([]);
+		expect(await listDelayedPointEmails(t)).toEqual([]);
 	});
 
 	it("soft deletes the old point with the organizer and reason when the status changes", async () => {
-		const { t, studentId, registrationId, mark } = await attendanceScenario();
+		const { t, studentId, registrationId, mark } = await createAttendanceScenario();
 		await mark("no_show");
 		const [original] = await listPoints(t, studentId);
 
@@ -902,7 +902,7 @@ describe("updateAttendance", () => {
 	});
 
 	it("marks an expired penalty as corrected without restoring it", async () => {
-		const { t, studentId, mark } = await attendanceScenario();
+		const { t, studentId, mark } = await createAttendanceScenario();
 		await mark("no_show");
 		const [original] = await listPoints(t, studentId);
 		if (!original) throw new Error("no-show gave no point");
@@ -920,7 +920,7 @@ describe("updateAttendance", () => {
 	});
 
 	it("does not count points removed by an earlier correction again", async () => {
-		const { t, studentId, mark } = await attendanceScenario();
+		const { t, studentId, mark } = await createAttendanceScenario();
 		await mark("no_show");
 		await mark("confirmed");
 		await mark("no_show");
@@ -931,7 +931,7 @@ describe("updateAttendance", () => {
 	});
 
 	it("refunds the points when a no-show is corrected to confirmed", async () => {
-		const { t, studentId, mark } = await attendanceScenario();
+		const { t, studentId, mark } = await createAttendanceScenario();
 
 		await mark("no_show");
 		await mark("confirmed");
@@ -940,7 +940,7 @@ describe("updateAttendance", () => {
 	});
 
 	it("replaces the no-show points when corrected to late", async () => {
-		const { t, studentId, mark } = await attendanceScenario();
+		const { t, studentId, mark } = await createAttendanceScenario();
 
 		await mark("no_show");
 		await mark("late");
@@ -949,17 +949,17 @@ describe("updateAttendance", () => {
 	});
 
 	it("does not stack points or emails when the same status is set twice", async () => {
-		const { t, studentId, mark } = await attendanceScenario();
+		const { t, studentId, mark } = await createAttendanceScenario();
 
 		await mark("no_show");
 		await mark("no_show");
 
 		expect(await sumPoints(t, studentId)).toBe(2);
-		expect(await pointEmailsAfterDelay(t)).toHaveLength(1);
+		expect(await listDelayedPointEmails(t)).toHaveLength(1);
 	});
 
 	it("keeps points given for other reasons when attendance is corrected", async () => {
-		const { t, studentId, mark } = await attendanceScenario();
+		const { t, studentId, mark } = await createAttendanceScenario();
 		await t.run((ctx) =>
 			ctx.db.insert("points", { studentId, reason: "Manuell prikk", severity: 1 }),
 		);
@@ -996,7 +996,7 @@ describe("makeStatusPending via the waitlist promotion path", () => {
 		await asUser(t, secondSeated).mutation(mutations.unregister, { id: secondSeatedId });
 		await endUndoWindow(t);
 
-		expect(await emailsWithStatus(t, eventId, "pending")).toEqual([
+		expect(await listStatusEmails(t, eventId, "pending")).toEqual([
 			"sen-venter@example.com",
 			"tidlig-venter@example.com",
 		]);

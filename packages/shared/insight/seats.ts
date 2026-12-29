@@ -7,7 +7,7 @@ export const LEAD_LABELS = [
 	"Mer enn 2 uker før",
 	"Vet ikke når",
 ] as const;
-export const GOT_SEAT_LABELS = [
+export const SEAT_ACQUISITION_LABELS = [
 	"Fikk plass med en gang",
 	"Fra ventelisten, mer enn 2 dager før",
 	"Fra ventelisten, siste 2 dager",
@@ -31,7 +31,7 @@ export type SeatEntry = {
 
 export type FinalSeat = { at: number; viaWaitlist: boolean } | null;
 
-export function finalSeat(entries: readonly SeatEntry[]): FinalSeat {
+export function getFinalSeat(entries: readonly SeatEntry[]): FinalSeat {
 	let seat: FinalSeat = null;
 	for (const entry of [...entries].sort((a, b) => a.at - b.at)) {
 		if (!entry.logged) return null;
@@ -53,7 +53,7 @@ export function getLeadBucket(eventStart: number, seat: FinalSeat) {
 	return 3;
 }
 
-export function acquisitionBucket(eventStart: number, seat: FinalSeat) {
+export function getAcquisitionBucket(eventStart: number, seat: FinalSeat) {
 	if (!seat) return null;
 	if (!seat.viaWaitlist) return 0;
 	return eventStart - seat.at > 2 * DAY_MS ? 1 : 2;
@@ -61,15 +61,16 @@ export function acquisitionBucket(eventStart: number, seat: FinalSeat) {
 
 export function tallySeats(eventStart: number, seats: readonly Seat[]) {
 	const lead = new Array<number>(LEAD_LABELS.length * 2).fill(0);
-	const gotSeat = new Array<number>(GOT_SEAT_LABELS.length * 2).fill(0);
+	const gotSeat = new Array<number>(SEAT_ACQUISITION_LABELS.length * 2).fill(0);
 	for (const { attended, seat } of seats) {
 		const leadBucket = getLeadBucket(eventStart, seat);
 		lead[leadBucket * 2] = (lead[leadBucket * 2] ?? 0) + 1;
 		if (attended) lead[leadBucket * 2 + 1] = (lead[leadBucket * 2 + 1] ?? 0) + 1;
-		const gotBucket = acquisitionBucket(eventStart, seat);
-		if (gotBucket === null) continue;
-		gotSeat[gotBucket * 2] = (gotSeat[gotBucket * 2] ?? 0) + 1;
-		if (attended) gotSeat[gotBucket * 2 + 1] = (gotSeat[gotBucket * 2 + 1] ?? 0) + 1;
+		const acquisitionBucket = getAcquisitionBucket(eventStart, seat);
+		if (acquisitionBucket === null) continue;
+		gotSeat[acquisitionBucket * 2] = (gotSeat[acquisitionBucket * 2] ?? 0) + 1;
+		if (attended)
+			gotSeat[acquisitionBucket * 2 + 1] = (gotSeat[acquisitionBucket * 2 + 1] ?? 0) + 1;
 	}
 	return { lead, gotSeat };
 }
@@ -78,16 +79,16 @@ export type ReminderFacts = { group: number; held: number; kept: number; attende
 
 export function tallyReminder(
 	group: number,
-	heldTwoDaysBefore: ReadonlySet<string>,
+	earlyHolderIds: ReadonlySet<string>,
 	finalSeats: ReadonlyMap<string, boolean>,
 ): ReminderFacts {
-	let kept = 0;
+	let keptCount = 0;
 	let attended = 0;
-	for (const userId of heldTwoDaysBefore) {
+	for (const userId of earlyHolderIds) {
 		const result = finalSeats.get(userId);
 		if (result === undefined) continue;
-		kept += 1;
+		keptCount += 1;
 		if (result) attended += 1;
 	}
-	return { group, held: heldTwoDaysBefore.size, kept, attended };
+	return { group, held: earlyHolderIds.size, kept: keptCount, attended };
 }

@@ -3,8 +3,8 @@ import { billingAddressSchema } from "@workspace/shared/companies/billing-addres
 import { orderBillingSchema } from "@workspace/shared/job-listing-orders";
 import {
 	applicationFormSchema,
+	getStudentCapIssue,
 	MISSING_PRODUCT,
-	studentCapIssue,
 } from "@workspace/shared/semester/application";
 import { ESCAPE_ANSWERS, FOOD_PURCHASERS, VENUES } from "@workspace/shared/semester/labels";
 import { ORG_NUMBER_PATTERN } from "@workspace/shared/semester/org-number";
@@ -12,7 +12,7 @@ import { hasDeadlinePassed } from "@workspace/shared/time";
 import { emptyToUndefined } from "@workspace/shared/utils";
 import { z } from "zod";
 import { COMPANY_APPLICATION_COPY } from "./company-application-questions";
-import { type CompanyOnFile, changesToSend } from "./company-changes";
+import { buildChangePayload, type CompanyOnFile } from "./company-changes";
 import { companyCopy } from "./job-listing-order/copy";
 
 const chosenCompanySchema = z.object({
@@ -27,7 +27,7 @@ export type ChosenCompany = z.infer<typeof chosenCompanySchema>;
 
 const answer = z.string().catch("");
 
-function choice<const T extends readonly [string, ...string[]]>(options: T) {
+function buildChoiceSchema<const T extends readonly [string, ...string[]]>(options: T) {
 	return z.union([z.enum(options), z.literal("")]).catch("");
 }
 
@@ -40,7 +40,7 @@ const companyProfileDraft = z
 export const applicationDraftSchema = z.object({
 	company: chosenCompanySchema.nullable().catch(null),
 	newCompany: companyProfileDraft,
-	companyCorrect: choice(["yes", "no"]),
+	companyCorrect: buildChoiceSchema(["yes", "no"]),
 	companyChanges: companyProfileDraft,
 	contact: z
 		.object({ name: answer, email: answer, phone: answer })
@@ -50,10 +50,10 @@ export const applicationDraftSchema = z.object({
 	description: answer,
 	availableDates: z.array(z.string()).catch([]),
 	datePreferences: answer,
-	venue: choice(VENUES),
+	venue: buildChoiceSchema(VENUES),
 	foodAndDrinks: z.boolean().nullable().catch(null),
-	foodPurchasedBy: choice(FOOD_PURCHASERS),
-	wantsToUseEscape: choice(ESCAPE_ANSWERS),
+	foodPurchasedBy: buildChoiceSchema(FOOD_PURCHASERS),
+	wantsToUseEscape: buildChoiceSchema(ESCAPE_ANSWERS),
 	billing: z
 		.object({
 			addressId: answer,
@@ -82,7 +82,7 @@ const COMPANY_FIELDS = [
 	"companyChanges.logo",
 ] as const satisfies readonly DraftField[];
 
-export function emptyDraft(): ApplicationDraft {
+export function createEmptyDraft(): ApplicationDraft {
 	return applicationDraftSchema.parse({});
 }
 
@@ -111,7 +111,7 @@ export function isOptionalQuestion(key: QuestionKey): boolean {
 	return OPTIONAL_QUESTIONS.has(key);
 }
 
-export function questionNumber(key: QuestionKey): number {
+export function getQuestionNumber(key: QuestionKey): number {
 	return QUESTION_KEYS.indexOf(key) + 1;
 }
 
@@ -139,7 +139,7 @@ export function toSubmission(
 	return {
 		orgNumber: draft.company?.orgNumber ?? "",
 		newCompany: draft.company && !draft.company.companyId ? draft.newCompany : undefined,
-		companyChanges: draft.company?.companyId ? changesToSend(draft, companyOnFile) : undefined,
+		companyChanges: draft.company?.companyId ? buildChangePayload(draft, companyOnFile) : undefined,
 		contact: {
 			name: draft.contact.name,
 			email: draft.contact.email.trim(),
@@ -195,7 +195,7 @@ const FIELD_OF_SUBMISSION_KEY: Partial<Record<PropertyKey, DraftField>> = {
 
 export type OfferedProduct = { _id: string; name: string; maxStudents?: number };
 
-function studentCountIssue(
+function findStudentCountIssue(
 	draft: ApplicationDraft,
 	products: readonly OfferedProduct[],
 ): string | undefined {
@@ -206,12 +206,15 @@ function studentCountIssue(
 	if (min > max) return "Minste antall kan ikke være større enn høyeste antall.";
 
 	const product = products.find(({ _id }) => _id === draft.productId);
-	return product && studentCapIssue(product, max);
+	return product && getStudentCapIssue(product, max);
 }
 
 export type DraftErrors = Partial<Record<DraftField, string>>;
 
-function schemaErrors(draft: ApplicationDraft, companyOnFile: CompanyOnFile | null): DraftErrors {
+function findSchemaErrors(
+	draft: ApplicationDraft,
+	companyOnFile: CompanyOnFile | null,
+): DraftErrors {
 	const errors: DraftErrors = {};
 	const result = applicationFormSchema.safeParse(toSubmission(draft, companyOnFile));
 	for (const { path, message } of result.error?.issues ?? []) {
@@ -227,19 +230,19 @@ function schemaErrors(draft: ApplicationDraft, companyOnFile: CompanyOnFile | nu
 	return errors;
 }
 
-export function draftErrors(
+export function findDraftErrors(
 	draft: ApplicationDraft,
 	products?: readonly OfferedProduct[],
 	companyOnFile: CompanyOnFile | null = null,
 ): DraftErrors {
-	const errors = schemaErrors(draft, companyOnFile);
+	const errors = findSchemaErrors(draft, companyOnFile);
 
 	if (draft.company?.companyId && companyOnFile && !draft.companyCorrect)
 		errors.companyCorrect = companyCopy.answerRequired;
 
 	if (products && !products.some(({ _id }) => _id === draft.productId))
 		errors.productId ??= MISSING_PRODUCT;
-	const studentIssue = studentCountIssue(draft, products ?? []);
+	const studentIssue = findStudentCountIssue(draft, products ?? []);
 	if (studentIssue) errors.students = studentIssue;
 	const billing = orderBillingSchema.safeParse(toSubmission(draft).billing);
 	if (!billing.success) errors.billing = billing.error.issues[0]?.message;
@@ -247,16 +250,16 @@ export function draftErrors(
 	return errors;
 }
 
-export function questionError(errors: DraftErrors, key: QuestionKey): string | undefined {
+export function findQuestionError(errors: DraftErrors, key: QuestionKey): string | undefined {
 	return (QUESTION_FIELDS[key] ?? [key]).map((field) => errors[field]).find(Boolean);
 }
 
-export function firstInvalidQuestion(errors: DraftErrors): QuestionKey | undefined {
-	return QUESTION_KEYS.find((key) => questionError(errors, key) !== undefined);
+export function findInvalidQuestion(errors: DraftErrors): QuestionKey | undefined {
+	return QUESTION_KEYS.find((key) => findQuestionError(errors, key) !== undefined);
 }
 
-export function answeredCount(errors: DraftErrors): number {
-	return REQUIRED_QUESTIONS.filter((key) => questionError(errors, key) === undefined).length;
+export function countAnsweredQuestions(errors: DraftErrors): number {
+	return REQUIRED_QUESTIONS.filter((key) => findQuestionError(errors, key) === undefined).length;
 }
 
 export function validateApplicationDraft(
@@ -264,11 +267,11 @@ export function validateApplicationDraft(
 	products?: readonly OfferedProduct[],
 	companyOnFile?: CompanyOnFile | null,
 ) {
-	const errors = draftErrors(value, products, companyOnFile);
+	const errors = findDraftErrors(value, products, companyOnFile);
 	return Object.keys(errors).length > 0 ? { fields: errors } : undefined;
 }
 
-export function draftSemesterId<T extends { _id: string; applicationDeadline: string }>(
+export function selectDraftSemesterId<T extends { _id: string; applicationDeadline: string }>(
 	semesters: readonly T[],
 	draftId: string | null,
 	today: string,

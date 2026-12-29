@@ -1,13 +1,13 @@
 import { type OrganizerRole, POINT_LIMIT } from "@workspace/shared/constants";
-import { type EventSemester, eventSemesterRange } from "@workspace/shared/time";
+import { type EventSemester, getEventSemesterRange } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalRoles, userHasRole } from "../auth/accessRights";
 import { purge } from "../deletions/database";
 import type { MutationCtx, QueryCtx } from "../functions";
 import { hasTooManyPoints } from "../points/queries";
-import { semesterForEvent } from "../semesterPlanning/semesters/helper";
-import { findEventBySlug, newSlug } from "./slugs";
+import { resolveEventSemester } from "../semesterPlanning/semesters/helper";
+import { buildInitialSlug, findEventBySlug } from "./slugs";
 
 export function leadingRole(roles: readonly OrganizerRole[]): OrganizerRole | null {
 	return roles.includes("hovedansvarlig") ? "hovedansvarlig" : (roles[0] ?? null);
@@ -25,7 +25,7 @@ export async function findOrganizerRole(
 	return leadingRole(assignments.map(({ role }) => role));
 }
 
-export async function leadOrganizer(ctx: QueryCtx, eventId: Id<"events">) {
+export async function findLeadOrganizer(ctx: QueryCtx, eventId: Id<"events">) {
 	const organizers = await ctx.db
 		.query("eventOrganizers")
 		.withIndex("by_eventId", (index) => index.eq("eventId", eventId))
@@ -35,7 +35,7 @@ export async function leadOrganizer(ctx: QueryCtx, eventId: Id<"events">) {
 	return user && !user.deleted ? user : null;
 }
 
-export function organizerRoleLoader(ctx: QueryCtx, userId: Id<"users">) {
+export function createOrganizerRoleLoader(ctx: QueryCtx, userId: Id<"users">) {
 	const roles = new Map<Id<"events">, Promise<OrganizerRole | null>>();
 	return (eventId: Id<"events">) => {
 		const cached = roles.get(eventId) ?? findOrganizerRole(ctx, eventId, userId);
@@ -135,7 +135,7 @@ export function hasStarted(event: Pick<Doc<"events">, "eventStart">) {
 	return Date.now() >= event.eventStart;
 }
 
-export function assertTakesRegistrations(event: Doc<"events">) {
+export function assertRegistrationEnabled(event: Doc<"events">) {
 	if (!event.published) {
 		throw new ConvexError("Arrangementet er ikke publisert, så du kan ikke melde deg på.");
 	}
@@ -176,11 +176,11 @@ export async function insertEventWithOrganizers(
 ): Promise<Id<"events">> {
 	const eventId = await ctx.db.insert("events", {
 		...event,
-		semesterId: event.semesterId ?? (await semesterForEvent(ctx, event.eventStart)),
+		semesterId: event.semesterId ?? (await resolveEventSemester(ctx, event.eventStart)),
 		feedbackEnabled: event.feedbackEnabled ?? true,
 		remindersEnabled: event.remindersEnabled ?? true,
 	});
-	await ctx.db.patch(eventId, { slug: await newSlug(ctx, eventId, event) });
+	await ctx.db.patch(eventId, { slug: await buildInitialSlug(ctx, eventId, event) });
 
 	await Promise.all(
 		organizers.map(({ userId, role }) =>
@@ -192,7 +192,7 @@ export async function insertEventWithOrganizers(
 }
 
 export async function eventsInSemester(ctx: QueryCtx, semester: EventSemester, year: number) {
-	const { start, end } = eventSemesterRange(semester, year);
+	const { start, end } = getEventSemesterRange(semester, year);
 
 	return await ctx.db
 		.query("events")

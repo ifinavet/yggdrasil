@@ -18,7 +18,7 @@ import { TermsFileField } from "./terms-file-field";
 
 const optionalDay = z.string().refine((value) => value === "" || isIsoDate(value), "Velg en dato.");
 
-function settingsSchema(semester: Doc<"semesters">) {
+function buildSettingsSchema(semester: Doc<"semesters">) {
 	return z
 		.object({
 			applicationDeadline: optionalDay,
@@ -49,7 +49,7 @@ export function SemesterSettingsForm({ semester }: Readonly<{ semester: Doc<"sem
 			hardDeadline: semester.hardDeadline ?? false,
 			defaultEventStartTime: semester.defaultEventStartTime ?? "",
 		},
-		validators: { onSubmit: settingsSchema(semester) },
+		validators: { onSubmit: buildSettingsSchema(semester) },
 		onSubmit: async ({ value, formApi }) => {
 			setSaveError(undefined);
 			try {

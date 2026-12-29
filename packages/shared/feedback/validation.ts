@@ -70,7 +70,7 @@ export const feedbackTextSchema = z
 	.regex(/\S/, "Skriv et svar på maks 1000 tegn");
 export const feedbackYesNoSchema = z.enum(["ja", "nei"], { error: "Velg ja eller nei" });
 
-export function feedbackOptionsSchema(choices: readonly string[], allowOther = false) {
+export function buildFeedbackOptionsSchema(choices: readonly string[], allowOther = false) {
 	const message = "Velg gyldige alternativer";
 	return z
 		.array(z.string({ error: message }).max(1000, message).regex(/\S/, message), { error: message })
@@ -83,14 +83,14 @@ export function feedbackOptionsSchema(choices: readonly string[], allowOther = f
 		);
 }
 
-export function feedbackAnswersSchema(fields: FeedbackField[]) {
+export function buildFeedbackAnswersSchema(fields: FeedbackField[]) {
 	const shape: Record<string, z.ZodType> = {};
 	for (const field of fields) {
 		const schema = {
 			rating: feedbackRatingSchema,
 			text: feedbackTextSchema,
 			yesNo: feedbackYesNoSchema,
-			options: feedbackOptionsSchema(field.options ?? [], field.allowOther),
+			options: buildFeedbackOptionsSchema(field.options ?? [], field.allowOther),
 		}[field.type];
 		shape[field.key] = z.preprocess(
 			(value) => (value === "" || (Array.isArray(value) && value.length === 0) ? undefined : value),
@@ -116,8 +116,11 @@ export function validateFeedbackFields(fields: unknown): string | null {
 	return result.success ? null : (result.error.issues[0]?.message ?? "Ugyldig skjema.");
 }
 
-export function feedbackErrors(fields: FeedbackField[], data: unknown): Record<string, string> {
-	const result = feedbackAnswersSchema(fields).safeParse(data);
+export function collectFeedbackErrors(
+	fields: FeedbackField[],
+	data: unknown,
+): Record<string, string> {
+	const result = buildFeedbackAnswersSchema(fields).safeParse(data);
 	if (result.success) return {};
 	const errors: Record<string, string> = {};
 	for (const issue of result.error.issues) {

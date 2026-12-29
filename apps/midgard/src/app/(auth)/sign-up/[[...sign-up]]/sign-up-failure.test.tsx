@@ -74,20 +74,21 @@ describe("SignUpPage failures", () => {
 		await submit();
 	}
 
-	const errors = () => [...container.querySelectorAll("li")].map((item) => item.textContent);
+	const listErrorTexts = () =>
+		[...container.querySelectorAll("li")].map((item) => item.textContent);
 
 	it.each(failures)("shows %s while creating the account", async (_, error, message) => {
 		signUp.create.mockRejectedValueOnce(error);
 		await register();
 
 		expect(signUp.create).toHaveBeenCalledOnce();
-		expect(errors()).toEqual([message]);
+		expect(listErrorTexts()).toEqual([message]);
 		expect(container.querySelector<HTMLButtonElement>('[type="submit"]')?.disabled).toBe(false);
 
 		await submit();
 		expect(signUp.prepareEmailAddressVerification).toHaveBeenCalledOnce();
 		expect(container.querySelector("#firstName")).toBeNull();
-		expect(errors()).toEqual([]);
+		expect(listErrorTexts()).toEqual([]);
 	});
 
 	it.each(failures)("shows %s while verifying the code", async (_, error, message) => {
@@ -99,6 +100,6 @@ describe("SignUpPage failures", () => {
 		expect(signUp.attemptEmailAddressVerification).toHaveBeenCalledExactlyOnceWith({
 			code: "123456",
 		});
-		expect(errors()).toEqual([message]);
+		expect(listErrorTexts()).toEqual([message]);
 	});
 });

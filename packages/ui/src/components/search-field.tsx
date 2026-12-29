@@ -1,6 +1,6 @@
 "use client";
 
-import { currentPlatform, searchShortcutKeys } from "@workspace/ui/lib/search-shortcut";
+import { getCurrentPlatform, getSearchShortcutKeys } from "@workspace/ui/lib/search-shortcut";
 import { cn } from "@workspace/ui/lib/utils";
 import { Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -18,10 +18,10 @@ export function SearchField({
 	className?: string;
 }>) {
 	const inputRef = useRef<HTMLInputElement>(null);
-	const [shortcutKeys, setShortcutKeys] = useState(() => searchShortcutKeys("mac"));
+	const [shortcutKeys, setShortcutKeys] = useState(() => getSearchShortcutKeys("mac"));
 
 	useEffect(() => {
-		setShortcutKeys(searchShortcutKeys(currentPlatform()));
+		setShortcutKeys(getSearchShortcutKeys(getCurrentPlatform()));
 	}, []);
 
 	useHotkeys(

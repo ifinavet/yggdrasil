@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { productPriceLabel } from "@workspace/shared/products";
+import { formatProductPrice } from "@workspace/shared/products";
 import {
 	ProductCategoryBadge,
 	ProductStatusBadge,
@@ -72,7 +72,7 @@ export function ProductsTable() {
 						<TableCell className={LIST_CELL}>
 							<ProductCategoryBadge category={product.category} />
 						</TableCell>
-						<TableCell className={LIST_CELL}>{productPriceLabel(product)}</TableCell>
+						<TableCell className={LIST_CELL}>{formatProductPrice(product)}</TableCell>
 						<TableCell className={LIST_CELL}>
 							<ProductStatusBadge active={product.active} />
 						</TableCell>

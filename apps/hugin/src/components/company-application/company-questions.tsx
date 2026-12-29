@@ -6,10 +6,10 @@ import { useMemo } from "react";
 import {
 	type CompanyOption,
 	CompanyPicker,
-	hitMeta,
+	formatHitMeta,
 	type PickedCompany,
 } from "@/components/company-picker/company-picker";
-import { fieldErrorText } from "@/components/input-cards/question-block";
+import { formatFieldError } from "@/components/input-cards/question-block";
 import {
 	type CompanyCard,
 	CompanyConfirmCard,
@@ -20,7 +20,7 @@ import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-ques
 import { emptyCompanyReview } from "@/lib/company-changes";
 import {
 	ApplicationQuestion,
-	answerAria,
+	buildAnswerAria,
 	FieldLabel,
 	FormSection,
 	TextAnswer,
@@ -54,13 +54,13 @@ export function CompanyQuestions({
 
 			<form.Field name="company">
 				{(field) => {
-					const error = fieldErrorText(field);
+					const error = formatFieldError(field);
 					const company = field.state.value;
 					return (
 						<ApplicationQuestion
 							name="company"
 							label={COPY.company.label}
-							labelFor="company"
+							labelTargetId="company"
 							error={error}
 						>
 							<CompanyPicker
@@ -71,14 +71,14 @@ export function CompanyQuestions({
 								}
 								companies={companies}
 								invalid={Boolean(error)}
-								describedBy={answerAria("company", error)["aria-describedby"]}
+								describedBy={buildAnswerAria("company", error)["aria-describedby"]}
 								contactEmail={COMPANY_CONTACT_EMAIL}
 								onChange={(picked) => {
-									const chosen = toChosenCompany(picked);
-									field.handleChange(chosen);
+									const selectedCompany = toChosenCompany(picked);
+									field.handleChange(selectedCompany);
 									form.setFieldValue("newCompany", {
 										...emptyNewCompany,
-										displayName: chosen.companyId ? "" : chosen.name,
+										displayName: selectedCompany.companyId ? "" : selectedCompany.name,
 									});
 									form.setFieldValue("companyCorrect", emptyCompanyReview.companyCorrect);
 									form.setFieldValue("companyChanges", emptyCompanyReview.companyChanges);
@@ -87,7 +87,7 @@ export function CompanyQuestions({
 							/>
 							{company?.companyId && (
 								<p className="m-0 mt-2 text-caption text-muted-foreground tabular-nums">
-									{hitMeta(company)}
+									{formatHitMeta(company)}
 								</p>
 							)}
 							{company?.companyId && card && (
@@ -135,9 +135,9 @@ export function CompanyQuestions({
 			</form.Field>
 			<form.Field name="contact">
 				{(field) => {
-					const error = fieldErrorText(field);
+					const error = formatFieldError(field);
 					const contact = field.state.value;
-					const aria = answerAria("contact", error);
+					const aria = buildAnswerAria("contact", error);
 					return (
 						<ApplicationQuestion name="contact" label={COPY.contact.label} error={error}>
 							<div className="grid gap-3">

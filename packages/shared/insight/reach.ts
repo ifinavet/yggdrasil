@@ -15,7 +15,7 @@ export type RecordedAttendance = {
 	attended: readonly string[] | null;
 };
 
-export function attendanceOutcomes(
+export function calculateAttendanceOutcomes(
 	events: readonly RecordedAttendance[],
 	{ complete }: { complete: boolean },
 ) {
@@ -76,7 +76,7 @@ export function programReach(groups: readonly ReachGroup[], cohort: string | nul
 			population: row.population + group.population,
 		});
 	}
-	const lowestFirst = [...rows].sort(
+	const sortedRows = [...rows].sort(
 		([, a], [, b]) =>
 			(ratio(a.attended, a.population) ?? 0) - (ratio(b.attended, b.population) ?? 0) ||
 			b.population - a.population ||
@@ -85,6 +85,6 @@ export function programReach(groups: readonly ReachGroup[], cohort: string | nul
 	const isSmall = (program: string) =>
 		program === SINGLE_COURSES || (sizes.get(program) ?? 0) < SMALL_PROGRAM;
 	const pick = (small: boolean) =>
-		lowestFirst.filter(([program]) => isSmall(program) === small).map(([, row]) => row);
+		sortedRows.filter(([program]) => isSmall(program) === small).map(([, row]) => row);
 	return { programs: pick(false), small: pick(true) };
 }

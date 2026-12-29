@@ -1,4 +1,4 @@
-import { meetingSemester } from "@workspace/shared/board-meetings";
+import { getMeetingSemester } from "@workspace/shared/board-meetings";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import { formatDay, MINUTE_MS, osloToday, type SemesterRef } from "@workspace/shared/time";
 import { type Infer, v } from "convex/values";
@@ -6,20 +6,20 @@ import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { internalMutation, type MutationCtx, type QueryCtx } from "../functions";
 import { enqueueSystemMessage } from "../iam/notifications";
-import { bifrostOrigin } from "../lib/origins";
+import { getBifrostOrigin } from "../lib/origins";
 import { literalUnion } from "../lib/validators";
-import { latestArchived } from "./archive";
+import { findLatestArchived } from "./archive";
 import {
-	currentSettings,
+	findSettings,
+	findUpcomingMeetings,
 	loadCollisions,
 	loadSeries,
 	type Series,
-	upcomingMeetings,
 } from "./helper";
-import { noticeText } from "./messages";
-import { type Meeting, pendingNotice, toPlan } from "./rules";
+import { formatNoticeText } from "./messages";
+import { findPendingNotice, type Meeting, toPlan } from "./rules";
 import { planValidator } from "./schema";
-import { boardChair, secretaryNames } from "./secretaries";
+import { findBoardChair, loadSecretaryNames } from "./secretaries";
 
 const LEASE_MS = 5 * MINUTE_MS;
 
@@ -42,15 +42,15 @@ export const noticeJob = v.object({
 
 export type NoticeJob = Infer<typeof noticeJob>;
 
-function folderNames({ year, term }: SemesterRef) {
+function buildFolderNames({ year, term }: SemesterRef) {
 	return [String(year), `${term === "autumn" ? "H" : "V"}${String(year).slice(-2)}`];
 }
 
-async function previousMinutes(ctx: QueryCtx, { past, upcoming }: Series, { date }: Meeting) {
+async function findPreviousMinutes(ctx: QueryCtx, { past, upcoming }: Series, { date }: Meeting) {
 	const meeting =
 		[...[...upcoming].reverse(), ...past].find(
 			(earlier) => earlier.date < date && earlier.docId && !earlier.cancelled,
-		) ?? (await latestArchived(ctx));
+		) ?? (await findLatestArchived(ctx));
 	return meeting?.docId ? { date: meeting.date, docId: meeting.docId } : undefined;
 }
 
@@ -58,15 +58,15 @@ export const startDue = internalMutation({
 	args: {},
 	returns: v.null(),
 	handler: async (ctx) => {
-		const settings = await currentSettings(ctx);
+		const settings = await findSettings(ctx);
 		if (!settings) return;
 		const now = Date.now();
 		const [meetings, collision] = await Promise.all([
-			upcomingMeetings(ctx, osloToday(now)),
+			findUpcomingMeetings(ctx, osloToday(now)),
 			loadCollisions(ctx, now),
 		]);
 		const due = meetings.filter(
-			(meeting) => pendingNotice(meeting, settings, collision(meeting.date), now) !== null,
+			(meeting) => findPendingNotice(meeting, settings, collision(meeting.date), now) !== null,
 		);
 		await Promise.all(
 			due.map(({ _id }) =>
@@ -84,13 +84,13 @@ export const claim = internalMutation({
 		const [meeting, series] = await Promise.all([ctx.db.get(meetingId), loadSeries(ctx, now)]);
 		const { settings, collision, board, findSecretary } = series;
 		if (!meeting || !settings || (meeting.leaseUntil ?? 0) > now) return null;
-		const kind = pendingNotice(meeting, settings, collision(meeting.date), now);
+		const kind = findPendingNotice(meeting, settings, collision(meeting.date), now);
 		if (!kind) return null;
 		await ctx.db.patch(meetingId, { leaseUntil: now + LEASE_MS });
 		const { announced } = meeting;
 		const secretary = findSecretary(meeting);
-		const chair = boardChair(board);
-		const names = await secretaryNames(
+		const chair = findBoardChair(board);
+		const names = await loadSecretaryNames(
 			ctx,
 			board,
 			[secretary, announced?.secretary].filter((userId) => userId !== undefined),
@@ -103,13 +103,13 @@ export const claim = internalMutation({
 			docId: meeting.docId,
 			channelId: meeting.channelId ?? settings.channel.id,
 			templateId: settings.template.id,
-			folders: folderNames(meetingSemester(meeting.date)),
+			folders: buildFolderNames(getMeetingSemester(meeting.date)),
 			chair: chair?.name ?? "",
 			chairId: chair?.userId,
 			secretary: secretary && names.get(secretary),
 			announcedSecretary: announced?.secretary && names.get(announced.secretary),
 			board: board.map(({ name }) => name),
-			previousMinutes: await previousMinutes(ctx, series, meeting),
+			previousMinutes: await findPreviousMinutes(ctx, series, meeting),
 		};
 	},
 });
@@ -134,7 +134,7 @@ export const complete = internalMutation({
 		});
 		await enqueueSystemMessage(ctx, {
 			channel: job.channelId,
-			text: noticeText(job.kind, job.plan, job.announced, docId, job.secretary),
+			text: formatNoticeText(job.kind, job.plan, job.announced, docId, job.secretary),
 			clientMsgId: `board-meeting:${meeting._id}:${revision}`,
 		});
 	},
@@ -146,7 +146,7 @@ async function alertFailure(ctx: MutationCtx, meeting: Meeting) {
 		text: [
 			`*Innkallingen til styremøtet ${formatDay(meeting.date, "longNoYear")} kunne ikke sendes*`,
 			"Bifrost prøver igjen hvert 15. minutt.",
-			`<${bifrostOrigin()}/meetings|Se feilen i Bifrost>`,
+			`<${getBifrostOrigin()}/meetings|Se feilen i Bifrost>`,
 		].join("\n"),
 		clientMsgId: `board-meeting-failed:${meeting._id}`,
 	});

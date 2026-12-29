@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { semesterFromKey } from "@workspace/shared/products";
+import { parseSemesterKey } from "@workspace/shared/products";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Badge } from "@workspace/ui/components/badge";
 import { TableCell, TableHead } from "@workspace/ui/components/table";
@@ -16,19 +16,19 @@ import {
 } from "@/components/common/bulk-tagging";
 import { LIST_CELL, LIST_HEAD } from "@/components/common/table-classes";
 import { notifyProductMutation } from "@/components/products/notify-product-mutation";
-import { currentSemesterKey } from "@/components/products/semester-select";
+import { getCurrentSemesterKey } from "@/components/products/semester-select";
 import { FoodItemSelect, useFoodItemOptions } from "./food-item-select";
 
 export function FoodTagging() {
-	const [semester, setSemester] = useState(currentSemesterKey);
-	const [onlyMissing, setOnlyMissing] = useState(true);
+	const [semester, setSemester] = useState(getCurrentSemesterKey);
+	const [isMissingOnly, setMissingFilter] = useState(true);
 	const [foodItem, setFoodItem] = useState<Id<"foodItems">>();
 	const foodOptions = useFoodItemOptions() ?? [];
 
-	const events = useQuery(api.events.food.eventsForFoodTagging, semesterFromKey(semester));
+	const events = useQuery(api.events.food.eventsForFoodTagging, parseSemesterKey(semester));
 	const assign = useMutation(api.events.food.bulkAssignFoodItem);
 
-	const visible = (events ?? []).filter((event) => !onlyMissing || event.foodItem === null);
+	const visible = (events ?? []).filter((event) => !isMissingOnly || event.foodItem === null);
 	const selection = useBulkSelection<Id<"events">>(visible.map((event) => event._id));
 
 	const assignSelected = async () => {
@@ -41,7 +41,7 @@ export function FoodTagging() {
 		if (assigned) selection.clear();
 	};
 
-	const assignOne = async (eventId: Id<"events">, next: Id<"foodItems">) => {
+	const assignFoodItem = async (eventId: Id<"events">, next: Id<"foodItems">) => {
 		try {
 			await assign({ eventIds: [eventId], foodItem: next });
 		} catch (error) {
@@ -57,8 +57,8 @@ export function FoodTagging() {
 					setSemester(key);
 					selection.clear();
 				}}
-				onlyUnconfirmed={onlyMissing}
-				onOnlyUnconfirmedChange={setOnlyMissing}
+				isUnconfirmedOnly={isMissingOnly}
+				onUnconfirmedFilterChange={setMissingFilter}
 				unconfirmedLabel="Bare umerkede"
 				options={foodOptions.map(({ id, label }) => ({ value: id, label }))}
 				value={foodItem}
@@ -93,7 +93,7 @@ export function FoodTagging() {
 							<FoodItemSelect
 								allowCreate
 								value={event.foodItem ?? undefined}
-								onChange={(next) => void assignOne(event._id, next)}
+								onChange={(next) => void assignFoodItem(event._id, next)}
 								className="w-56"
 							/>
 						</TableCell>

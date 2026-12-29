@@ -6,20 +6,20 @@ import {
 } from "@workspace/shared/admissions";
 import { expect, it } from "vitest";
 import {
-	admissionApplicationFixture,
-	applicationFields,
+	buildApplicationFields,
+	createApplicationFixture,
 	insertInterview,
 } from "../../../test/admissions-fixtures";
-import { operationArgs, stageOperation } from "../../../test/admissions-workflow";
+import { loadOperationArgs, stageOperation } from "../../../test/admissions-workflow";
 import { asUser, getRefusalMessage, grantRole, insertUser } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
 
-async function mixedSchedule() {
-	const fixture = await admissionApplicationFixture();
+async function createMixedSchedule() {
+	const fixture = await createApplicationFixture();
 	const { t, periodId, applicationId, now } = fixture;
-	const other = await insertUser(t, "second@uio.no");
+	const secondUser = await insertUser(t, "second@uio.no");
 	const draft = await t.run((ctx) =>
-		ctx.db.insert("admissionApplications", applicationFields(periodId, other._id)),
+		ctx.db.insert("admissionApplications", buildApplicationFields(periodId, secondUser._id)),
 	);
 	const startAt = now + 3 * 86400000;
 	const first = { startAt, endAt: startAt + 900000 };
@@ -39,7 +39,7 @@ async function mixedSchedule() {
 }
 
 it("draft room changes remain private", async () => {
-	const { periodId, applicationId, assignment, adminClient } = await mixedSchedule();
+	const { periodId, applicationId, assignment, adminClient } = await createMixedSchedule();
 	await adminClient.mutation(api.admissions.board.assignRooms, assignment);
 	const overview = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
 	expect(
@@ -50,7 +50,7 @@ it("draft room changes remain private", async () => {
 });
 
 it("room conflicts ignore case", async () => {
-	const { t, periodId, draft, draftId, first, adminClient } = await mixedSchedule();
+	const { t, periodId, draft, draftId, first, adminClient } = await createMixedSchedule();
 	await t.run((ctx) => ctx.db.patch(draftId, { room: "Java", ...first }));
 	await expect(
 		adminClient.mutation(api.admissions.board.assignRooms, {
@@ -92,7 +92,7 @@ it("parallel rooms use separate panels without duplicating a room", () => {
 });
 
 it("rejects duplicate room aliases before saving settings", async () => {
-	const { adminClient, periodId } = await admissionApplicationFixture();
+	const { adminClient, periodId } = await createApplicationFixture();
 	await expect(
 		adminClient.mutation(api.admissions.board.updateSettings, {
 			periodId,
@@ -103,7 +103,7 @@ it("rejects duplicate room aliases before saving settings", async () => {
 });
 
 it("cancelled interviews remain distinct", async () => {
-	const { adminClient, t, periodId, applicationId } = await admissionApplicationFixture();
+	const { adminClient, t, periodId, applicationId } = await createApplicationFixture();
 	await insertInterview(t, periodId, applicationId, { status: "cancelled" });
 	const overview = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
 	expect(overview?.candidates[0]?.interviewStatus).toBe("cancelled");
@@ -111,7 +111,7 @@ it("cancelled interviews remain distinct", async () => {
 });
 
 it("assigns an existing extra room to a draft", async () => {
-	const { adminClient, periodId, draft } = await mixedSchedule();
+	const { adminClient, periodId, draft } = await createMixedSchedule();
 	await adminClient.mutation(api.admissions.board.updateSettings, {
 		periodId,
 		expectedRevision: 1,
@@ -128,7 +128,7 @@ it("assigns an existing extra room to a draft", async () => {
 });
 
 it("refuses publication by members who are not admins, also of an unknown period", async () => {
-	const { t, periodId } = await mixedSchedule();
+	const { t, periodId } = await createMixedSchedule();
 	const member = await insertUser(t, "editor@ifinavet.no");
 	await grantRole(t, member._id, "editor");
 	const publish = () =>
@@ -144,7 +144,7 @@ it("refuses publication by members who are not admins, also of an unknown period
 });
 
 it("blocks publication when a draft candidate has since been rejected", async () => {
-	const { adminClient, periodId, draft } = await mixedSchedule();
+	const { adminClient, periodId, draft } = await createMixedSchedule();
 	await adminClient.mutation(api.admissions.mutations.setDecision, {
 		applicationId: draft,
 		expectedRevision: 1,
@@ -156,7 +156,7 @@ it("blocks publication when a draft candidate has since been rejected", async ()
 });
 
 it("a different panel can use the room immediately after the interview", async () => {
-	const { t, periodId, draft, draftId, first, adminClient } = await mixedSchedule();
+	const { t, periodId, draft, draftId, first, adminClient } = await createMixedSchedule();
 	await t.run((ctx) =>
 		ctx.db.patch(draftId, { room: "Java", startAt: first.endAt, endAt: first.endAt + 900000 }),
 	);
@@ -193,7 +193,7 @@ it("suggests distinct times for a panel across rooms and joins adjacent availabi
 
 it("publish: expired notice", async () => {
 	const now = Date.now();
-	const { t, periodId, applicationId, adminClient } = await admissionApplicationFixture({
+	const { t, periodId, applicationId, adminClient } = await createApplicationFixture({
 		interviewStartAt: now,
 	});
 	const startAt = now + 86400000;
@@ -204,11 +204,11 @@ it("publish: expired notice", async () => {
 });
 
 it("deliveryContext: rejected interviewee", async () => {
-	const { t, periodId, applicationId, now } = await admissionApplicationFixture({
+	const { t, periodId, applicationId, now } = await createApplicationFixture({
 		status: "published",
 	});
 	const interviewId = await insertInterview(t, periodId, applicationId);
-	const delivery = () =>
+	const loadPublishContext = () =>
 		t.query(internal.admissions.internal.deliveryContext, {
 			operation: {
 				kind: "publish",
@@ -220,13 +220,13 @@ it("deliveryContext: rejected interviewee", async () => {
 				idempotencyKey: "publish",
 			},
 		});
-	expect(await delivery()).not.toBeNull();
+	expect(await loadPublishContext()).not.toBeNull();
 	await t.run((ctx) => ctx.db.patch(applicationId, { decision: "rejected", decisionSentAt: now }));
-	expect(await delivery()).toBeNull();
+	expect(await loadPublishContext()).toBeNull();
 });
 
 it("assignRooms: new recipient after preview", async () => {
-	const { adminClient, draftId, assignment, t, now } = await mixedSchedule();
+	const { adminClient, draftId, assignment, t, now } = await createMixedSchedule();
 	await t.run((ctx) => ctx.db.patch(draftId, { publishedAt: now }));
 	await expect(adminClient.mutation(api.admissions.board.assignRooms, assignment)).rejects.toThrow(
 		"Mottakerlisten",
@@ -235,7 +235,7 @@ it("assignRooms: new recipient after preview", async () => {
 });
 
 it("assignRooms: partial publication", async () => {
-	const { t, adminClient, periodId, draft, draftId, assignment, now } = await mixedSchedule();
+	const { t, adminClient, periodId, draft, draftId, assignment, now } = await createMixedSchedule();
 	await t.run(async (ctx) => {
 		await ctx.db.patch(draftId, { calendarEventId: "existing-event" });
 		await stageOperation(ctx, {
@@ -252,14 +252,15 @@ it("assignRooms: partial publication", async () => {
 	await expect(
 		adminClient.mutation(api.admissions.board.assignRooms, { ...assignment, room: "Ada" }),
 	).rejects.toThrow("publisering");
-	const after = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
-	expect(after?.period.revision).toBe(1);
-	expect(after?.interviews.map((row) => row.room)).toEqual(["Beta", "Beta"]);
-	expect(after?.jobs.map((job) => job.state)).toEqual(["failed"]);
+	const overview = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
+	expect(overview?.period.revision).toBe(1);
+	expect(overview?.interviews.map((row) => row.room)).toEqual(["Beta", "Beta"]);
+	expect(overview?.jobs.map((job) => job.state)).toEqual(["failed"]);
 });
 
 it.each(["address", "revision"])("assignRooms: changed %s", async (field) => {
-	const { adminClient, t, applicant, applicationId, assignment, periodId } = await mixedSchedule();
+	const { adminClient, t, applicant, applicationId, assignment, periodId } =
+		await createMixedSchedule();
 	await t.run(async (ctx) => {
 		if (field === "address") await ctx.db.patch(applicant._id, { email: "new@example.test" });
 		else await ctx.db.patch(applicationId, { revision: 2 });
@@ -267,18 +268,18 @@ it.each(["address", "revision"])("assignRooms: changed %s", async (field) => {
 	await expect(adminClient.mutation(api.admissions.board.assignRooms, assignment)).rejects.toThrow(
 		"Mottakerlisten",
 	);
-	const after = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
-	expect(after?.jobs).toEqual([]);
-	expect(after?.interviews.map((row) => row.room)).toEqual(["Beta", "Beta"]);
+	const overview = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
+	expect(overview?.jobs).toEqual([]);
+	expect(overview?.interviews.map((row) => row.room)).toEqual(["Beta", "Beta"]);
 });
 
 it("assignRooms: queued recipient", async () => {
-	const { adminClient, applicant, assignment, t, periodId } = await mixedSchedule();
+	const { adminClient, applicant, assignment, t, periodId } = await createMixedSchedule();
 	await adminClient.mutation(api.admissions.board.assignRooms, assignment);
 	const overview = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
 	const job = overview?.jobs.find((row) => row.kind === "publish");
 	if (!job) throw new Error("Missing delivery");
-	const operation = await operationArgs(t, job.idempotencyKey);
+	const operation = await loadOperationArgs(t, job.idempotencyKey);
 	const current = internal.admissions.internal.operationIsCurrent;
 	expect(await t.query(current, { operation })).toBe(true);
 	await t.run((ctx) => ctx.db.patch(applicant._id, { email: "changed@example.test" }));

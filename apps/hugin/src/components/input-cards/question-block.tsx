@@ -3,7 +3,7 @@ import { cn } from "@workspace/ui/lib/utils";
 import type { ReactNode } from "react";
 import { ERROR_TEXT, ErrorLine } from "../form-controls";
 
-export function errorText(errors: readonly unknown[]): string | undefined {
+export function formatErrorText(errors: readonly unknown[]): string | undefined {
 	const messages = errors
 		.map((error) =>
 			typeof error === "string" ? error : (error as { message?: string } | undefined)?.message,
@@ -12,11 +12,11 @@ export function errorText(errors: readonly unknown[]): string | undefined {
 	return messages.length > 0 ? messages.join(", ") : undefined;
 }
 
-export function fieldErrorText(field: AnyFieldApi): string | undefined {
-	return errorText(field.state.meta.errors ?? []);
+export function formatFieldError(field: AnyFieldApi): string | undefined {
+	return formatErrorText(field.state.meta.errors ?? []);
 }
 
-export function questionIds(name: string) {
+export function buildQuestionIds(name: string) {
 	return { promptId: `${name}-prompt`, hintId: `${name}-hint`, errorId: `${name}-error` };
 }
 
@@ -24,7 +24,7 @@ export function getQuestionDescriptionIds(
 	name: string,
 	{ hint = false, invalid = false }: { hint?: boolean; invalid?: boolean },
 ): string | undefined {
-	const { hintId, errorId } = questionIds(name);
+	const { hintId, errorId } = buildQuestionIds(name);
 	return cn(hint && hintId, invalid && errorId) || undefined;
 }
 
@@ -35,7 +35,7 @@ export function QuestionBlock({
 	invalid,
 	error,
 	hint,
-	labelFor,
+	labelTargetId,
 	optional,
 	className,
 	children,
@@ -46,13 +46,13 @@ export function QuestionBlock({
 	invalid: boolean;
 	error?: string;
 	hint?: ReactNode;
-	labelFor?: string;
+	labelTargetId?: string;
 	optional?: string;
 	className?: string;
 	children: ReactNode;
 }>) {
-	const { promptId, hintId, errorId } = questionIds(name);
-	const Prompt = labelFor ? "label" : "span";
+	const { promptId, hintId, errorId } = buildQuestionIds(name);
+	const Prompt = labelTargetId ? "label" : "span";
 
 	return (
 		<div
@@ -62,7 +62,7 @@ export function QuestionBlock({
 		>
 			<Prompt
 				id={promptId}
-				htmlFor={labelFor}
+				htmlFor={labelTargetId}
 				className={cn(
 					"mb-3 block text-base font-semibold",
 					invalid ? ERROR_TEXT : "text-foreground",

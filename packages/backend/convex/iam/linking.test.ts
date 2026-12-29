@@ -48,7 +48,7 @@ async function addUioEmail(internalId: Id<"internals">, uioEmail: string) {
 	await t.finishAllScheduledFunctions(vi.runAllTimers);
 }
 
-function formerAccount(fields: { workspaceEmail: string }) {
+function createFormerAccount(fields: { workspaceEmail: string }) {
 	return t.run((ctx) =>
 		ctx.db.insert("memberAccounts", {
 			...fields,
@@ -132,7 +132,7 @@ describe("adding a UiO address to an existing internal member", () => {
 	});
 
 	it("leaves a former account with the same UiO address intact and gives the member their own", async () => {
-		const formerId = await formerAccount({ workspaceEmail: "gammel@ifinavet.no" });
+		const formerId = await createFormerAccount({ workspaceEmail: "gammel@ifinavet.no" });
 		const { user, internalId } = await insertInternalMember(t, "per.hansen@ifinavet.no");
 
 		await addUioEmail(internalId, "perha@uio.no");
@@ -154,7 +154,7 @@ describe("adding a UiO address to an existing internal member", () => {
 	});
 
 	it("moves the address from a former account to a member who already has an account", async () => {
-		const formerId = await formerAccount({ workspaceEmail: "gammel@ifinavet.no" });
+		const formerId = await createFormerAccount({ workspaceEmail: "gammel@ifinavet.no" });
 		const { user, internalId } = await insertInternalMember(t, "per.hansen@ifinavet.no");
 		await addUioEmail(internalId, "perhan@uio.no");
 
@@ -168,7 +168,7 @@ describe("adding a UiO address to an existing internal member", () => {
 	});
 
 	it("reopens the member's own former account and keeps its Google and Slack ids", async () => {
-		const formerId = await formerAccount({ workspaceEmail: "per.hansen@ifinavet.no" });
+		const formerId = await createFormerAccount({ workspaceEmail: "per.hansen@ifinavet.no" });
 		const { user, internalId } = await insertInternalMember(t, "per.hansen@ifinavet.no");
 
 		await addUioEmail(internalId, "perha@uio.no");
@@ -196,8 +196,8 @@ describe("adding a UiO address to an existing internal member", () => {
 
 	it("refuses an address that belongs to another member", async () => {
 		const { internalId } = await insertInternalMember(t, "per.hansen@ifinavet.no");
-		const other = await insertInternalMember(t, "kari@ifinavet.no");
-		await addUioEmail(other.internalId, "perha@uio.no");
+		const secondMember = await insertInternalMember(t, "kari@ifinavet.no");
+		await addUioEmail(secondMember.internalId, "perha@uio.no");
 
 		expect(
 			await getRefusalMessage(
@@ -237,11 +237,11 @@ describe("adding a UiO address to an existing internal member", () => {
 		});
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 		const workspaceLogin = await insertUser(t, "sjef@ifinavet.no");
-		const rights = (right: "super-admin" | "admin") =>
+		const checkRight = (right: "super-admin" | "admin") =>
 			asUser(t, workspaceLogin).query(api.auth.accessRights.checkRights, { right: [right] });
 
-		expect(await rights("super-admin")).toBe(false);
-		expect(await rights("admin")).toBe(true);
+		expect(await checkRight("super-admin")).toBe(false);
+		expect(await checkRight("admin")).toBe(true);
 		expect(await asUser(t, workspaceLogin).query(api.auth.accessRights.currentRole, {})).toBe(
 			"admin",
 		);
@@ -263,10 +263,10 @@ describe("adding a UiO address to an existing internal member", () => {
 			uioEmail: "perha@uio.no",
 		});
 
-		const rights = (right: "super-admin" | "admin") =>
+		const checkRight = (right: "super-admin" | "admin") =>
 			asUser(t, uioLogin).query(api.auth.accessRights.checkRights, { right: [right] });
-		expect(await rights("admin")).toBe(isAdmin);
-		expect(await rights("super-admin")).toBe(false);
+		expect(await checkRight("admin")).toBe(isAdmin);
+		expect(await checkRight("super-admin")).toBe(false);
 	});
 
 	it("refuses members without an admin role", async () => {

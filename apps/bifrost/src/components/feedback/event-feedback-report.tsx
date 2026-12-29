@@ -38,13 +38,13 @@ function ClosedReport({ data }: Readonly<{ data: EnabledReport }>) {
 	const prepare = useMutation(api.feedback.reports.build.prepare);
 	const [error, setError] = useState<string | null>(null);
 	const report = data.report;
-	const campaignToPrepare = report ? null : data.campaignId;
+	const unpreparedCampaignId = report ? null : data.campaignId;
 	useEffect(() => {
-		if (campaignToPrepare)
-			void prepare({ campaignId: campaignToPrepare }).catch(() =>
+		if (unpreparedCampaignId)
+			void prepare({ campaignId: unpreparedCampaignId }).catch(() =>
 				setError("Kunne ikke klargjøre rapporten. Last siden på nytt for å prøve igjen."),
 			);
-	}, [campaignToPrepare, prepare]);
+	}, [unpreparedCampaignId, prepare]);
 	const {
 		results: answers,
 		status,

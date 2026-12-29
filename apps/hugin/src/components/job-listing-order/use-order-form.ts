@@ -6,7 +6,7 @@ import { osloToday } from "@workspace/shared/time";
 import { type RefObject, useState } from "react";
 import { loadDraft } from "@/lib/job-listing-order/draft";
 import { emptyOrderForm, type OrderFormValues } from "@/lib/job-listing-order/form-values";
-import { type OrderContext, orderFormErrors } from "@/lib/job-listing-order/submit";
+import { findOrderFormErrors, type OrderContext } from "@/lib/job-listing-order/submit";
 
 export function useOrderForm({
 	settings,
@@ -22,7 +22,7 @@ export function useOrderForm({
 		defaultValues,
 		validators: {
 			onSubmit: ({ value }) => {
-				const errors = orderFormErrors(value, context.current, settings, osloToday(Date.now()));
+				const errors = findOrderFormErrors(value, context.current, settings, osloToday(Date.now()));
 				return Object.keys(errors).length > 0 ? { fields: errors } : undefined;
 			},
 		},

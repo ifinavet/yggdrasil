@@ -11,8 +11,8 @@ import {
 } from "../../auth/currentUser";
 import { query } from "../../functions";
 import { isOnBoard } from "../../users/organization/heldPosition";
-import { internalForCaller } from "../../users/organization/helper";
-import { studentForUser } from "../../users/students/helper";
+import { findCallerInternal } from "../../users/organization/helper";
+import { findStudentByUser } from "../../users/students/helper";
 import { getEventByIdentifier, isEventOrganizerOrAdmin } from "../helper";
 import { attendanceStatusValidator, registrationStatusValidator } from "../schema";
 import { OFFER_ANSWER_WINDOW_MS } from "../waitlist/offer";
@@ -35,11 +35,13 @@ export const getByEventId = query({
 			.withIndex("by_eventIdAndRegistrationTime", (q) => q.eq("eventId", event._id))
 			.collect();
 
-		const canOpenStudents = await currentUserHasRole(ctx, adminRoles);
+		const canViewStudentProfiles = await currentUserHasRole(ctx, adminRoles);
 		const registrationsWithUsers = await Promise.all(
 			registrations.map(async (registration) => {
 				const user = await ctx.db.get(registration.userId);
-				const student = canOpenStudents ? await studentForUser(ctx, registration.userId) : null;
+				const student = canViewStudentProfiles
+					? await findStudentByUser(ctx, registration.userId)
+					: null;
 				return {
 					...registration,
 					studentId: student?._id,
@@ -77,7 +79,7 @@ export const getByStudentId = query({
 	),
 	handler: async (ctx, { studentId }) => {
 		const viewer = await requireRole(ctx, adminRoles);
-		const internal = await internalForCaller(ctx, viewer._id);
+		const internal = await findCallerInternal(ctx, viewer._id);
 		if (!internal || !isOnBoard(internal)) return null;
 
 		const student = await ctx.db.get(studentId);

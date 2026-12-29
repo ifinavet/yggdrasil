@@ -20,7 +20,7 @@ export type CapturedEmailEvent = {
 	createdAt: string;
 };
 
-export function capturedEmailEvent(payload: unknown): CapturedEmailEvent | null {
+export function parseEmailEvent(payload: unknown): CapturedEmailEvent | null {
 	if (typeof payload !== "object" || payload === null) return null;
 	const { type, created_at: createdAt, data } = payload as Record<string, unknown>;
 	if (typeof type !== "string" || !CAPTURED_TYPES.includes(type)) return null;

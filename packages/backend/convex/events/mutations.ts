@@ -8,8 +8,8 @@ import { internalRoles, requireRole } from "../auth/accessRights";
 import { syncFeedbackCampaign } from "../feedback/delivery/campaigns";
 import { internalMutation, type MutationCtx, mutation } from "../functions";
 import { enqueueSystemMessage } from "../iam/notifications";
-import { bifrostOrigin } from "../lib/origins";
-import { eventProductFields } from "../products/sales";
+import { getBifrostOrigin } from "../lib/origins";
+import { resolveEventProduct } from "../products/sales";
 import { syncApplicationWithEvent } from "../semesterPlanning/events";
 import { requireFoodItem } from "./food";
 import { insertEventWithOrganizers, setEventOrganizers } from "./helper";
@@ -17,7 +17,7 @@ import { patchEventTrackingChanges } from "./history";
 import { makeStatusPending } from "./registrations/mutations";
 import { editableEventFields, organizerRoleValidator } from "./schema";
 import { queueEventNotification } from "./slack/state";
-import { ownSlug } from "./slugs";
+import { ensureEventSlug } from "./slugs";
 
 async function scheduleRegistrationOpenAlert(
 	ctx: MutationCtx,
@@ -90,7 +90,7 @@ export const update = mutation({
 			throw new ConvexError("Arrangementet ble ikke funnet.");
 		}
 
-		const slug = await ownSlug(ctx, event, { title, eventStart });
+		const slug = await ensureEventSlug(ctx, event, { title, eventStart });
 
 		await patchEventTrackingChanges(
 			ctx,
@@ -112,7 +112,7 @@ export const update = mutation({
 				published,
 				wasPublished: event.published || event.wasPublished,
 				slug,
-				...(await eventProductFields(ctx, productId, event)),
+				...(await resolveEventProduct(ctx, productId, event)),
 			},
 			user._id,
 		);
@@ -180,7 +180,7 @@ export const updatePublishedStatus = mutation({
 			await ctx.db.patch(id, {
 				published: newPublishedStatus,
 				wasPublished: event.published || event.wasPublished,
-				...(newPublishedStatus ? { slug: await ownSlug(ctx, event) } : {}),
+				...(newPublishedStatus ? { slug: await ensureEventSlug(ctx, event) } : {}),
 			});
 			await syncFeedbackCampaign(ctx, id);
 		}
@@ -230,7 +230,7 @@ export const create = mutation({
 				externalUrl,
 				hostingCompany,
 				published,
-				...(await eventProductFields(ctx, productId)),
+				...(await resolveEventProduct(ctx, productId)),
 			},
 			organizers,
 		);
@@ -277,7 +277,7 @@ export const sendRegistrationOpenAlert = internalMutation({
 				`registration-open:${registrationOpens}`,
 				"Påmeldingen er åpen! 🎉",
 			);
-			const origin = bifrostOrigin();
+			const origin = getBifrostOrigin();
 			const title = event.title
 				.replaceAll("&", "&amp;")
 				.replaceAll("<", "&lt;")

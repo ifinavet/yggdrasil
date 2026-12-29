@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import {
-	insightSemesters,
+	listInsightSemesters,
 	parseSeason,
 	parseSemesterCode,
 	type SemesterScope,
@@ -10,7 +10,7 @@ import {
 	semesterCode,
 	semesterName,
 } from "@workspace/shared/insight";
-import { hourStart, isSemesterRunning, latestSemester } from "@workspace/shared/time";
+import { getHourStart, getLatestSemester, isSemesterRunning } from "@workspace/shared/time";
 import { OptionSelect } from "@workspace/ui/components/option-select";
 import { cn } from "@workspace/ui/lib/utils";
 import { useQuery } from "convex/react";
@@ -67,11 +67,11 @@ function TabContent({ tab }: Readonly<{ tab: ReturnType<typeof parseTab> }>) {
 
 export function InsightPage() {
 	const minute = useMinute();
-	const now = hourStart(minute);
+	const now = getHourStart(minute);
 	const params = useInsightParams();
 
-	const semesters = useMemo(() => insightSemesters(now), [now]);
-	const open = latestSemester(now);
+	const semesters = useMemo(() => listInsightSemesters(now), [now]);
+	const open = getLatestSemester(now);
 	const running = isSemesterRunning(now);
 	const requested = params.get("semester");
 	const scope = useMemo((): SemesterScope => {
@@ -80,9 +80,9 @@ export function InsightPage() {
 	}, [requested, semesters]);
 	const season = parseSeason(params.get("season"));
 	const tab = parseTab(params.get("tab"));
-	const showLive = scope === ALL || (running && sameSemester(scope, open));
+	const isLiveVisible = scope === ALL || (running && sameSemester(scope, open));
 	const liveParam = params.get("live");
-	const liveExpanded = liveParam === null ? tab === "oppmote" : liveParam === "1";
+	const isLiveExpanded = liveParam === null ? tab === "oppmote" : liveParam === "1";
 
 	const context = useMemo(
 		() => ({ now, minute, semesters, open, running, scope, season, params }),
@@ -136,7 +136,7 @@ export function InsightPage() {
 					))}
 				</nav>
 				<div className="grid gap-4 max-md:gap-3">
-					{showLive && <LiveStrip expanded={liveExpanded} collapsible={tab === "oppmote"} />}
+					{isLiveVisible && <LiveStrip expanded={isLiveExpanded} collapsible={tab === "oppmote"} />}
 					<TabContent tab={tab} />
 				</div>
 			</TipProvider>

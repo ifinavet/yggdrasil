@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isIsoDate, osloToday } from "../time";
-import { email } from "../validation";
+import { buildEmailSchema } from "../validation";
 
 export const CONTACT_FIELDS = ["phone", "birthDate", "privateEmail", "cardNumber"] as const;
 
@@ -28,7 +28,11 @@ const birthDate = z
 		"Velg en gyldig fødselsdato.",
 	);
 
-const privateEmail = z.string().trim().toLowerCase().pipe(email("Skriv en gyldig e-postadresse."));
+const privateEmail = z
+	.string()
+	.trim()
+	.toLowerCase()
+	.pipe(buildEmailSchema("Skriv en gyldig e-postadresse."));
 
 const cardNumber = z
 	.string()

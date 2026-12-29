@@ -28,7 +28,7 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-async function world() {
+async function createUndoWorld() {
 	const { t, companyId } = await setup();
 	const people = {
 		admin: await insertUser(t, "admin@example.test"),
@@ -62,21 +62,21 @@ async function world() {
 	};
 }
 
-function deletionById(t: TestBackend, deletionId: Id<"deletions">) {
+function findDeletionById(t: TestBackend, deletionId: Id<"deletions">) {
 	return t.run((ctx) => ctx.db.get(deletionId));
 }
 
 describe("deleting a job listing", () => {
 	it("hides the listing everywhere and brings it back with its contacts", async () => {
-		const { listingId, companyId, admin, internal, student } = await world();
-		const publicList = () =>
+		const { listingId, companyId, admin, internal, student } = await createUndoWorld();
+		const listPublicListings = () =>
 			student.query(listings.queries.getAllPublishedAndActive, { company: companyId });
-		const before = await internal.query(listings.queries.getById, { id: listingId });
-		expect(before.contacts).toHaveLength(2);
+		const originalListing = await internal.query(listings.queries.getById, { id: listingId });
+		expect(originalListing.contacts).toHaveLength(2);
 
 		const { deletionId } = await admin.mutation(listings.mutations.remove, { id: listingId });
 
-		expect(await publicList()).toEqual([]);
+		expect(await listPublicListings()).toEqual([]);
 		expect(await admin.query(listings.queries.getAll, {})).toEqual([]);
 		await expect(internal.query(listings.queries.getById, { id: listingId })).rejects.toThrow();
 		await expect(
@@ -86,16 +86,18 @@ describe("deleting a job listing", () => {
 
 		await admin.mutation(undo, { deletionId });
 
-		expect(await publicList()).toHaveLength(1);
-		expect(await internal.query(listings.queries.getById, { id: listingId })).toEqual(before);
+		expect(await listPublicListings()).toHaveLength(1);
+		expect(await internal.query(listings.queries.getById, { id: listingId })).toEqual(
+			originalListing,
+		);
 	});
 
 	it("records who deleted what, and cancels the job when it is undone", async () => {
-		const { t, listingId, admin } = await world();
+		const { t, listingId, admin } = await createUndoWorld();
 		const { deletionId, undoUntil } = await admin.mutation(listings.mutations.remove, {
 			id: listingId,
 		});
-		const deletion = await deletionById(t, deletionId);
+		const deletion = await findDeletionById(t, deletionId);
 		expect(undoUntil).toBe((deletion?.deletedAt ?? 0) + UNDO_WINDOW_MS);
 		expect(deletion?.rows.map((row) => row.table)).toEqual(["jobListings"]);
 
@@ -108,7 +110,7 @@ describe("deleting a job listing", () => {
 	});
 
 	it("puts the job off when it starts before the window has passed", async () => {
-		const { t, listingId, admin } = await world();
+		const { t, listingId, admin } = await createUndoWorld();
 		const { deletionId, undoUntil } = await admin.mutation(listings.mutations.remove, {
 			id: listingId,
 		});
@@ -116,7 +118,7 @@ describe("deleting a job listing", () => {
 
 		await t.mutation(internal.deletions.mutations.runConsequences, { deletionId });
 
-		const { consequencesJob } = present(await deletionById(t, deletionId));
+		const { consequencesJob } = present(await findDeletionById(t, deletionId));
 		const job = await t.run((ctx) => ctx.db.system.get(present(consequencesJob)));
 		expect(job).toMatchObject({ scheduledTime: undoUntil, state: { kind: "pending" } });
 		await admin.mutation(undo, { deletionId });
@@ -124,7 +126,7 @@ describe("deleting a job listing", () => {
 	});
 
 	it("says how long is left to undo, but only to those who may undo it", async () => {
-		const { listingId, admin, student } = await world();
+		const { listingId, admin, student } = await createUndoWorld();
 		const { deletionId, undoUntil } = await admin.mutation(listings.mutations.remove, {
 			id: listingId,
 		});
@@ -140,20 +142,20 @@ describe("deleting a job listing", () => {
 	});
 
 	it("lets anyone who may delete listings undo it, but nobody else", async () => {
-		const { t, listingId, admin, internal, student } = await world();
+		const { t, listingId, admin, internal, student } = await createUndoWorld();
 		const { deletionId } = await admin.mutation(listings.mutations.remove, { id: listingId });
 
 		expect(await getRefusalMessage(student.mutation(undo, { deletionId }))).toContain(
 			"Unauthorized",
 		);
 		await expect(t.mutation(undo, { deletionId })).rejects.toThrow();
-		expect((await deletionById(t, deletionId))?.undoneAt).toBeUndefined();
+		expect((await findDeletionById(t, deletionId))?.undoneAt).toBeUndefined();
 		await internal.mutation(undo, { deletionId });
 		expect(await student.query(listings.queries.getAllPublishedAndActive, {})).toHaveLength(1);
 	});
 
 	it("does nothing the second time, also after the listing is deleted again", async () => {
-		const { t, listingId, admin } = await world();
+		const { t, listingId, admin } = await createUndoWorld();
 		const first = await admin.mutation(listings.mutations.remove, { id: listingId });
 		await admin.mutation(undo, { deletionId: first.deletionId });
 		await admin.mutation(undo, { deletionId: first.deletionId });
@@ -164,7 +166,7 @@ describe("deleting a job listing", () => {
 	});
 
 	it("refuses when the window has passed, but keeps the data restorable", async () => {
-		const { t, listingId, admin } = await world();
+		const { t, listingId, admin } = await createUndoWorld();
 		const { deletionId } = await admin.mutation(listings.mutations.remove, { id: listingId });
 		vi.advanceTimersByTime(UNDO_WINDOW_MS + 1000);
 		await t.finishInProgressScheduledFunctions();
@@ -180,7 +182,7 @@ describe("deleting a job listing", () => {
 	});
 
 	it("refuses when a row has been erased for good in the meantime", async () => {
-		const { t, listingId, admin } = await world();
+		const { t, listingId, admin } = await createUndoWorld();
 		const { deletionId } = await admin.mutation(listings.mutations.remove, { id: listingId });
 		await t.run((ctx) => ctx.db.delete(listingId));
 
@@ -190,7 +192,7 @@ describe("deleting a job listing", () => {
 	});
 
 	it("refuses an unknown deletion", async () => {
-		const { t, listingId, admin } = await world();
+		const { t, listingId, admin } = await createUndoWorld();
 		const { deletionId } = await admin.mutation(listings.mutations.remove, { id: listingId });
 		await t.run((ctx) => ctx.db.delete(deletionId));
 
@@ -202,7 +204,7 @@ describe("deleting a job listing", () => {
 	});
 
 	it("wants the company back before its listing", async () => {
-		const { listingId, companyId, admin } = await world();
+		const { listingId, companyId, admin } = await createUndoWorld();
 		const listing = await admin.mutation(listings.mutations.remove, { id: listingId });
 		const company = await admin.mutation(companies.mutations.remove, { id: companyId });
 
@@ -217,9 +219,9 @@ describe("deleting a job listing", () => {
 
 describe("deleting a company", () => {
 	it("hides it from lists, search and pickers until it is undone", async () => {
-		const { companyId, listingId, admin, internal } = await world();
+		const { companyId, listingId, admin, internal } = await createUndoWorld();
 		await admin.mutation(listings.mutations.remove, { id: listingId });
-		const everywhere = async () => [
+		const listCompanyViews = async () => [
 			await admin.query(companies.queries.getAll, {}),
 			await admin.query(companies.queries.getAllWithLogoUrl, {}),
 			await admin.query(companies.queries.pickerOptions, {}),
@@ -232,18 +234,18 @@ describe("deleting a company", () => {
 		];
 		const { deletionId } = await admin.mutation(companies.mutations.remove, { id: companyId });
 
-		expect(await everywhere()).toEqual([[], [], [], [], []]);
+		expect(await listCompanyViews()).toEqual([[], [], [], [], []]);
 		await expect(admin.query(companies.queries.getById, { id: companyId })).rejects.toThrow();
 		expect(await getRefusalMessage(internal.mutation(undo, { deletionId }))).toContain(
 			"Unauthorized",
 		);
 
 		await admin.mutation(undo, { deletionId });
-		expect((await everywhere()).map((rows) => rows.length)).toEqual([1, 1, 1, 1, 1]);
+		expect((await listCompanyViews()).map((rows) => rows.length)).toEqual([1, 1, 1, 1, 1]);
 	});
 
 	it("does not bring back a main sponsor when another company has taken over", async () => {
-		const { t, companyId, admin } = await world();
+		const { t, companyId, admin } = await createUndoWorld();
 		await admin.mutation(companies.mutations.updateMainSponsor, { companyId });
 		const { deletionId } = await admin.mutation(companies.mutations.remove, { id: companyId });
 		expect(await admin.query(companies.queries.getMainSponsor, {})).toBeNull();

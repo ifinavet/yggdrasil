@@ -19,15 +19,15 @@ import { toast } from "sonner";
 import { boardMemberSchema } from "@/constants/schemas/boardmember-form-schema";
 import { AddUioEmail } from "./add-uio-email";
 import { GoogleMark, SlackMark } from "./brand-marks";
-import { googleConnection, slackConnection } from "./connections";
+import { getGoogleConnection, getSlackConnection } from "./connections";
 import { MemberHistory } from "./member-history";
 import {
 	type ActiveMember,
 	BOARD_SECTION,
-	boardMemberFields,
+	buildBoardMemberFields,
 	CONTACT_INPUTS,
 	CONTACT_LABELS,
-	contactIssue,
+	findContactIssue,
 	type Member,
 } from "./members";
 import { NameEditor } from "./name-choice";
@@ -66,7 +66,7 @@ function ContactRow({
 								label={label}
 								initialValue={field === "phone" ? formatPhone(saved) : saved}
 								input={CONTACT_INPUTS[field]}
-								validate={(input) => contactIssue(field, input)}
+								validate={(input) => findContactIssue(field, input)}
 								onSave={(input) => save({ memberId: member._id, field, value: input })}
 								onClose={close}
 							/>
@@ -96,7 +96,7 @@ function PositionRow({
 	const saveBoardMember = useMutation(api.users.organization.mutations.upsertBoardMember);
 	const saved = member[field] ?? "";
 	const save = (next: string) =>
-		saveBoardMember({ ...boardMemberFields(member), [field]: next.trim() });
+		saveBoardMember({ ...buildBoardMemberFields(member), [field]: next.trim() });
 	return (
 		<DetailRow
 			label={label}
@@ -203,14 +203,14 @@ function ManagementRows({
 						<>
 							<DetailRow
 								label="Google Workspace"
-								value={googleConnection(connections).text}
-								muted={!googleConnection(connections).connected}
+								value={getGoogleConnection(connections).text}
+								muted={!getGoogleConnection(connections).connected}
 								icon={<GoogleMark aria-hidden className="size-4 flex-none" />}
 							/>
 							<DetailRow
 								label="Slack"
-								value={slackConnection(connections).text}
-								muted={!slackConnection(connections).connected}
+								value={getSlackConnection(connections).text}
+								muted={!getSlackConnection(connections).connected}
 								icon={<SlackMark aria-hidden className="size-4 flex-none" />}
 							/>
 						</>

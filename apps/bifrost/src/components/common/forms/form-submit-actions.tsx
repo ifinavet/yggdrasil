@@ -11,7 +11,7 @@ export type SubmitCallbacks<T> = Readonly<{
 	onTertiarySubmitAction?: (values: T) => void | Promise<void>;
 }>;
 
-export function formSubmitOptions<T>(
+export function buildFormSubmitOptions<T>(
 	actions: Partial<Record<SubmitAction, (value: T) => void | Promise<void>>>,
 ) {
 	return {

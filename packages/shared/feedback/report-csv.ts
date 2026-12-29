@@ -3,7 +3,10 @@ import { degreeName } from "../constants";
 import { fromBase64 } from "../utils/base";
 import type { FeedbackReport, ReportTextAnswer } from "./report";
 
-export function feedbackReportCsv(report: FeedbackReport, answers: ReportTextAnswer[]): string {
+export function buildFeedbackReportCsv(
+	report: FeedbackReport,
+	answers: ReportTextAnswer[],
+): string {
 	const rows: (string | number)[][] = [];
 	for (const [degree, programs] of Object.entries(report.registrants ?? {})) {
 		for (const [program, years] of Object.entries(programs)) {

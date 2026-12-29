@@ -1,4 +1,4 @@
-import { feedbackErrors } from "@workspace/shared/feedback";
+import { collectFeedbackErrors } from "@workspace/shared/feedback";
 import { v } from "convex/values";
 import { type MutationCtx, mutation } from "../../functions";
 import { cancelInvitationEmails } from "../delivery/messages";
@@ -14,7 +14,7 @@ async function submitResponse(
 	submittedAt: number,
 ) {
 	if (access.status !== "open") return access;
-	const errors = feedbackErrors(access.fields, answers);
+	const errors = collectFeedbackErrors(access.fields, answers);
 	if (Object.keys(errors).length > 0) return { status: "validation-error", errors } as const;
 	await ctx.db.insert("formResponses", {
 		campaignId: access.campaign._id,

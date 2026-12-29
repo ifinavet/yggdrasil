@@ -2,12 +2,12 @@ import { useSelector } from "@tanstack/react-form";
 import { MIDGARD_URL } from "@workspace/shared/constants";
 import { BillingAddressPicker, useSavedBilling } from "@/components/billing-address-picker";
 import { CheckboxLine, linkClass } from "@/components/form-controls";
-import { fieldErrorText, questionIds } from "@/components/input-cards/question-block";
-import { questionNumber, TEXT_LIMITS } from "@/lib/company-application";
+import { buildQuestionIds, formatFieldError } from "@/components/input-cards/question-block";
+import { getQuestionNumber, TEXT_LIMITS } from "@/lib/company-application";
 import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-questions";
 import {
 	ApplicationQuestion,
-	answerAria,
+	buildAnswerAria,
 	FieldLabel,
 	FormSection,
 	LongTextAnswer,
@@ -27,9 +27,9 @@ export function BillingQuestions({
 
 			<form.Field name="billing">
 				{(field) => {
-					const error = fieldErrorText(field);
+					const error = formatFieldError(field);
 					const billing = field.state.value;
-					const aria = answerAria("billing", error);
+					const aria = buildAnswerAria("billing", error);
 					return (
 						<ApplicationQuestion name="billing" label={COPY.billing.label} error={error}>
 							<div className="grid gap-3">
@@ -92,12 +92,12 @@ export function BillingQuestions({
 
 			<form.Field name="additionalInfo">
 				{(field) => {
-					const error = fieldErrorText(field);
+					const error = formatFieldError(field);
 					return (
 						<ApplicationQuestion
 							name="additionalInfo"
 							label={COPY.additionalInfo.label}
-							labelFor="additionalInfo"
+							labelTargetId="additionalInfo"
 							error={error}
 						>
 							<LongTextAnswer
@@ -107,7 +107,7 @@ export function BillingQuestions({
 								invalid={Boolean(error)}
 								maxLength={TEXT_LIMITS.additionalInfo}
 								rows={3}
-								{...answerAria("additionalInfo", error)}
+								{...buildAnswerAria("additionalInfo", error)}
 							/>
 						</ApplicationQuestion>
 					);
@@ -122,11 +122,11 @@ export function BillingQuestions({
 							required
 							checked={field.state.value}
 							onChange={field.handleChange}
-							error={fieldErrorText(field)}
-							errorId={questionIds("consent").errorId}
+							error={formatFieldError(field)}
+							errorId={buildQuestionIds("consent").errorId}
 						>
 							<label htmlFor="consent" className="cursor-pointer">
-								{questionNumber("consent")}. {COPY.consent.label}
+								{getQuestionNumber("consent")}. {COPY.consent.label}
 							</label>{" "}
 							<a
 								href={`${MIDGARD_URL}/info/personvernerklaering`}

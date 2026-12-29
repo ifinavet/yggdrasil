@@ -1,6 +1,6 @@
 import type { Doc } from "@workspace/backend/convex/dataModel";
 
-export function registrationClosedLabel(
+export function formatClosedRegistrationLabel(
 	event: Pick<Doc<"events">, "published" | "externalEvent">,
 	ownStatus: Doc<"registrations">["status"] | undefined,
 	hasStarted: boolean,

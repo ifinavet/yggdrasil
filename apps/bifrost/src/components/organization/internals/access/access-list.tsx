@@ -29,9 +29,9 @@ import {
 	type AccessDrift,
 	type AccessOverview,
 	type AccessTone,
-	accountStatus,
-	driftText,
-	missingIntegrations,
+	formatDriftText,
+	getAccountStatus,
+	listMissingIntegrations,
 	prefillFromDrift,
 } from "./access-status";
 
@@ -39,7 +39,8 @@ const SHOWN_ROWS = 3;
 const SHOWN_ROWS_ON_MOBILE = 1;
 const TONES_BY_URGENCY: readonly AccessTone[] = ["failed", "todo", "waiting", "working"];
 
-const urgency = (account: AccessAccount) => TONES_BY_URGENCY.indexOf(accountStatus(account).tone);
+const getUrgencyRank = (account: AccessAccount) =>
+	TONES_BY_URGENCY.indexOf(getAccountStatus(account).tone);
 
 const TONE_ICONS: Record<AccessTone, LucideIcon> = {
 	working: LoaderCircle,
@@ -67,7 +68,7 @@ function formatList(items: readonly string[]) {
 	return `${items.slice(0, -1).join(", ")} og ${items.at(-1)}`;
 }
 
-function refusal(error: unknown) {
+function formatRefusal(error: unknown) {
 	return convexErrorMessage(error, "Prøv igjen om litt.");
 }
 
@@ -107,7 +108,7 @@ function Status({
 }
 
 function AccountRow({ account, guided }: Readonly<{ account: AccessAccount; guided: boolean }>) {
-	const status = accountStatus(account);
+	const status = getAccountStatus(account);
 	const [pending, setPending] = useState<AccessAction>();
 	const retry = useMutation(api.iam.mutations.retry);
 	const cancel = useMutation(api.iam.mutations.cancelOnboarding);
@@ -126,7 +127,7 @@ function AccountRow({ account, guided }: Readonly<{ account: AccessAccount; guid
 		run[action]({ accountId: account._id })
 			.catch((error) =>
 				toast.error(`Kunne ikke ${ACTION_LABELS[action].toLowerCase()}`, {
-					description: refusal(error),
+					description: formatRefusal(error),
 				}),
 			)
 			.finally(() => setPending(undefined));
@@ -180,7 +181,7 @@ function DriftRow({ drift, domain }: Readonly<{ drift: AccessDrift; domain: stri
 		<Row
 			title={drift.name || drift.email}
 			detail={drift.name ? drift.email : undefined}
-			status={<Status tone="todo" icon={UserRoundSearch} text={driftText(drift)} />}
+			status={<Status tone="todo" icon={UserRoundSearch} text={formatDriftText(drift)} />}
 		>
 			{prefill && (
 				<Button
@@ -200,7 +201,7 @@ function DriftRow({ drift, domain }: Readonly<{ drift: AccessDrift; domain: stri
 				onClick={() => {
 					setIgnoring(true);
 					ignore({ email: drift.email }).catch((error) => {
-						toast.error("Kunne ikke ignorere", { description: refusal(error) });
+						toast.error("Kunne ikke ignorere", { description: formatRefusal(error) });
 						setIgnoring(false);
 					});
 				}}
@@ -212,7 +213,7 @@ function DriftRow({ drift, domain }: Readonly<{ drift: AccessDrift; domain: stri
 }
 
 export function CheckNowButton({ disabled }: Readonly<{ disabled: boolean }>) {
-	const checkNow = useMutation(api.iam.mutations.checkNow);
+	const accessCheckMutation = useMutation(api.iam.mutations.checkNow);
 	const [checking, setChecking] = useState(false);
 
 	return (
@@ -221,14 +222,14 @@ export function CheckNowButton({ disabled }: Readonly<{ disabled: boolean }>) {
 			disabled={disabled || checking}
 			onClick={() => {
 				setChecking(true);
-				checkNow({})
+				accessCheckMutation({})
 					.then(() =>
 						toast.success("Sjekker Google og Slack", {
 							description: "Koblingene oppdateres om noen sekunder.",
 						}),
 					)
 					.catch((error) =>
-						toast.error("Kunne ikke starte sjekken", { description: refusal(error) }),
+						toast.error("Kunne ikke starte sjekken", { description: formatRefusal(error) }),
 					)
 					.finally(() => setChecking(false));
 			}}
@@ -240,18 +241,18 @@ export function CheckNowButton({ disabled }: Readonly<{ disabled: boolean }>) {
 }
 
 export function AccessList({ overview }: Readonly<{ overview: AccessOverview }>) {
-	const missing = missingIntegrations(overview);
+	const missing = listMissingIntegrations(overview);
 	const [expanded, setExpanded] = useState(false);
 	const guidedAccountId = overview.accounts.find((account) =>
-		accountStatus(account).actions.includes("slackDeactivated"),
+		getAccountStatus(account).actions.includes("slackDeactivated"),
 	)?._id;
 	const isMobile = useIsMobile();
 	const shown = isMobile ? SHOWN_ROWS_ON_MOBILE : SHOWN_ROWS;
 	const accounts = overview.accounts
 		.slice()
-		.sort((a, b) => urgency(a) - urgency(b))
+		.sort((a, b) => getUrgencyRank(a) - getUrgencyRank(b))
 		.map((account) => ({
-			urgent: urgency(account) < TONES_BY_URGENCY.indexOf("waiting"),
+			urgent: getUrgencyRank(account) < TONES_BY_URGENCY.indexOf("waiting"),
 			row: (
 				<AccountRow key={account._id} account={account} guided={account._id === guidedAccountId} />
 			),

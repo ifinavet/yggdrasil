@@ -1,6 +1,6 @@
 "use client";
-import { awaitingInterview } from "@workspace/shared/admissions";
-import { formatDay, localWindow, OSLO_TIME_ZONE } from "@workspace/shared/time";
+import { isAwaitingInterview } from "@workspace/shared/admissions";
+import { buildLocalWindow, formatDay, OSLO_TIME_ZONE } from "@workspace/shared/time";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Avatar, AvatarFallback, AvatarImage } from "@workspace/ui/components/avatar";
 import { Input } from "@workspace/ui/components/input";
@@ -49,7 +49,7 @@ export function InterviewCalendar({
 }>) {
 	const [week, setWeek] = useState(0);
 	const [day, setDay] = useState<string | null>(null);
-	const [selectingRooms, setSelectingRooms] = useState(false);
+	const [isSelectingRooms, setSelectingRooms] = useState(false);
 	const [roomSelection, setRoomSelection] = useState<string[]>([]);
 	const [bulkRoom, setBulkRoom] = useState("");
 	const weeks = new Map<string, string[]>();
@@ -60,7 +60,7 @@ export function InterviewCalendar({
 	const calendarWeeks = [...weeks.values()];
 	const currentWeek = calendarWeeks[week] ?? [];
 	const unmatched = candidates.filter(
-		(candidate) => !candidate.interview && awaitingInterview(candidate),
+		(candidate) => !candidate.interview && isAwaitingInterview(candidate),
 	);
 	const cancelled = unmatched.filter(
 		(candidate) => candidate.interviewStatus === "cancelled",
@@ -72,7 +72,7 @@ export function InterviewCalendar({
 	const visibleDays = day ? [day] : currentWeek;
 	const timezone = settings?.timezone ?? OSLO_TIME_ZONE;
 	const selectCandidate = (id: string) => {
-		if (!selectingRooms) {
+		if (!isSelectingRooms) {
 			onOpenCandidate(id);
 			return;
 		}
@@ -141,19 +141,19 @@ export function InterviewCalendar({
 				<div className="admissions-actions flex flex-wrap items-center gap-3">
 					<ActionButton
 						hint={
-							selectingRooms
+							isSelectingRooms
 								? "Avslutt uten å endre rom."
 								: "Velg intervjuer i kalenderen for å endre rom."
 						}
-						variant={selectingRooms ? "secondary" : "outline"}
+						variant={isSelectingRooms ? "secondary" : "outline"}
 						disabled={!settings}
 						onClick={() => {
-							setSelectingRooms(!selectingRooms);
+							setSelectingRooms(!isSelectingRooms);
 							setRoomSelection([]);
 						}}
 					>
 						<MapPin />
-						{selectingRooms ? "Avslutt romvalg" : "Sett rom"}
+						{isSelectingRooms ? "Avslutt romvalg" : "Sett rom"}
 					</ActionButton>
 					<GuideHint step="calendars">
 						<ActionButton
@@ -193,7 +193,7 @@ export function InterviewCalendar({
 					</GuideHint>
 				</div>
 			</div>
-			{selectingRooms && (
+			{isSelectingRooms && (
 				<form
 					className="admissions-toolbar flex flex-wrap items-center justify-between gap-4"
 					onSubmit={(event) => {
@@ -209,7 +209,9 @@ export function InterviewCalendar({
 							onClick={() =>
 								setRoomSelection(
 									interviews
-										.filter((i) => visibleDays.includes(localWindow(i.startAt, 0, timezone).day))
+										.filter((i) =>
+											visibleDays.includes(buildLocalWindow(i.startAt, 0, timezone).day),
+										)
 										.map((i) => i.applicationId),
 								)
 							}
@@ -276,7 +278,7 @@ export function InterviewCalendar({
 			>
 				{visibleDays.map((date) => {
 					const dayInterviews = interviews
-						.filter((i) => localWindow(i.startAt, 0, timezone).day === date)
+						.filter((i) => buildLocalWindow(i.startAt, 0, timezone).day === date)
 						.sort((a, b) => a.startAt - b.startAt);
 					return (
 						<div key={date} className="admissions-day min-w-0 overflow-hidden rounded-xl bg-muted">
@@ -293,12 +295,16 @@ export function InterviewCalendar({
 								{dayInterviews.map((i) => {
 									const c = candidates.find((c) => c._id === i.applicationId);
 									if (!c) return null;
-									const slot = localWindow(i.startAt, (i.endAt - i.startAt) / 60_000, timezone);
+									const slot = buildLocalWindow(
+										i.startAt,
+										(i.endAt - i.startAt) / 60_000,
+										timezone,
+									);
 									return (
 										<ActionButton
 											variant="outline"
 											hint={
-												selectingRooms
+												isSelectingRooms
 													? "Merk eller fjern intervjuet fra romvalget."
 													: "Åpne kandidaten for å se eller endre intervjuet."
 											}
@@ -306,7 +312,7 @@ export function InterviewCalendar({
 											className="admissions-interview h-auto w-full min-w-0 flex-col items-stretch gap-1.5 p-3 text-left wrap-anywhere whitespace-normal aria-pressed:border-primary aria-pressed:bg-accent [&_strong]:text-sm [&_time]:text-xs [&_time]:text-muted-foreground [&_time]:tabular-nums [&>span]:text-xs [&>span]:leading-relaxed [&>span]:text-muted-foreground"
 											style={{ order: slot.start }}
 											key={i.applicationId}
-											aria-pressed={selectingRooms ? roomSelection.includes(c._id) : undefined}
+											aria-pressed={isSelectingRooms ? roomSelection.includes(c._id) : undefined}
 											onClick={() => selectCandidate(c._id)}
 										>
 											<time>

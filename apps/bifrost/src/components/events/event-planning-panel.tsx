@@ -4,8 +4,8 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { AGE_CHOICES, DELIVERY_LABELS } from "@workspace/shared/events/planning";
 import { splitPlanningEmail } from "@workspace/shared/events/planning-email";
-import { productOfRow } from "@workspace/shared/products";
-import { DATE_PATTERNS, formatOsloDate, osloDateTimeToEpoch } from "@workspace/shared/time";
+import { matchRowProduct } from "@workspace/shared/products";
+import { convertOsloDateTime, DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
@@ -44,7 +44,7 @@ const titles: Record<Mode, string> = {
 	delivery: "Levering og oppfølging",
 };
 
-function planningStatus(data: PlanningData) {
+function formatPlanningStatus(data: PlanningData) {
 	if (data.submission?.status === "ready")
 		return "Se over svarene før publisering. Nettsiden er ikke endret ennå.";
 	if (data.awaitingConfirmation) return "Venter på at bedriften bekrefter e-posten.";
@@ -86,7 +86,7 @@ export function EventPlanningPanel({ eventId }: Readonly<{ eventId: Id<"events">
 					</CardTitle>
 				</CardHeader>
 				<CardContent className="space-y-4">
-					<p className="text-sm text-muted-foreground">{planningStatus(data)}</p>
+					<p className="text-sm text-muted-foreground">{formatPlanningStatus(data)}</p>
 					{errors.length > 0 && (
 						<Note tone="bad" role="alert">
 							<p className="font-semibold">Oppfølging nødvendig</p>
@@ -400,7 +400,7 @@ function Review({ data, onDone }: Readonly<{ data: PlanningData; onDone: () => v
 						submission.draft.requestedProductId !== data.initial.productId && (
 							<p className="text-sm">
 								Bedriften ønsker{" "}
-								{productOfRow(products, {
+								{matchRowProduct(products, {
 									productId: submission.draft.requestedProductId,
 								})?.name.toLowerCase()}
 								. Avklar endringen med bedriften. Publisering endrer ikke den avtalte pakken.
@@ -450,7 +450,7 @@ function Review({ data, onDone }: Readonly<{ data: PlanningData; onDone: () => v
 									expectedEvent,
 									acknowledgeChanges: acknowledged,
 									foodItem,
-									registrationOpens: osloDateTimeToEpoch(date, time),
+									registrationOpens: convertOsloDateTime(date, time),
 								});
 								if (!result.ok) throw new Error(result.error);
 								toast.success("Arrangementet er godkjent og publisert.");

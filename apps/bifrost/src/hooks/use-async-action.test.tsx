@@ -3,7 +3,7 @@ import { ConvexError } from "convex/values";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-function runner(allowConcurrent = false) {
+function createActionRunner(allowConcurrent = false) {
 	const onError = vi.fn();
 	let run!: ReturnType<typeof useAsyncAction>["run"];
 	function Harness() {
@@ -18,9 +18,9 @@ describe("async actions", () => {
 	it.each([false, true])(
 		"preserves concurrent-action policy (%s) and unlocks after failure",
 		async (concurrent) => {
-			const { run, onError } = runner(concurrent);
+			const { run, onError } = createActionRunner(concurrent);
 			let reject!: (error: unknown) => void;
-			const inFlight = run(
+			const pendingRun = run(
 				() =>
 					new Promise<void>((_, fail) => {
 						reject = fail;
@@ -32,7 +32,7 @@ describe("async actions", () => {
 			expect(second).toHaveBeenCalledTimes(concurrent ? 1 : 0);
 			if (concurrent) expect(succeeded).toHaveBeenCalledWith(42);
 			reject(new ConvexError("Søknaden er endret."));
-			expect(await inFlight).toBe(false);
+			expect(await pendingRun).toBe(false);
 			expect(onError).toHaveBeenLastCalledWith("Søknaden er endret.");
 			expect(await run(async () => 7, succeeded)).toBe(true);
 			expect(succeeded).toHaveBeenLastCalledWith(7);

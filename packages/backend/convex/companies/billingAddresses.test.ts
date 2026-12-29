@@ -20,24 +20,24 @@ const OSLO = { address: "Storgata 1, 0155 Oslo", email: "faktura@fjordkode.no" }
 const BERGEN = { address: "Bryggen 2, 5003 Bergen", email: "bergen@fjordkode.no" };
 const DATE = "2027-02-09";
 
-async function billingSetup() {
+async function createBillingFixture() {
 	const { t, companyId } = await setup();
 	await t.run((ctx) => ctx.db.patch(companyId, { orgNumber: 924773189 }));
-	const client = async (role: "super-admin" | "admin" | "internal" | null) => {
+	const createClient = async (role: "super-admin" | "admin" | "internal" | null) => {
 		const user = await insertUser(t, `${role}@example.test`);
 		if (role) await grantRole(t, user._id, role);
 		return asUser(t, user);
 	};
-	const admin = await client("super-admin");
-	const rows = () => admin.query(billingAddresses.list, { companyId });
-	const list = async () => (await rows()).map(({ _id, ...address }) => address);
+	const admin = await createClient("super-admin");
+	const listRows = () => admin.query(billingAddresses.list, { companyId });
+	const list = async () => (await listRows()).map(({ _id, ...address }) => address);
 	const add = async (address: typeof OSLO) => {
 		await admin.mutation(billingAddresses.save, { companyId, ...address });
-		const saved = (await rows()).find(({ email }) => email === address.email);
+		const saved = (await listRows()).find(({ email }) => email === address.email);
 		if (!saved) throw new Error("Expected the address.");
 		return saved._id;
 	};
-	const otherCompany = () =>
+	const insertSecondCompany = () =>
 		t.run(async (ctx) => {
 			const company = await ctx.db.get(companyId);
 			if (!company) throw new Error("Expected the company.");
@@ -46,7 +46,7 @@ async function billingSetup() {
 		});
 	type Billing = Doc<"companyApplications">["billing"];
 	type Typed = Doc<"pendingCompanyApplications">["form"]["billing"];
-	const typed = async ({ address, email, ...rest }: Typed): Promise<Billing> => {
+	const insertBilling = async ({ address, email, ...rest }: Typed): Promise<Billing> => {
 		if (!address || !email) return rest;
 		const addressId = await t.run((ctx) => ctx.db.insert("billingAddresses", { address, email }));
 		return { ...rest, addressId };
@@ -62,7 +62,7 @@ async function billingSetup() {
 			companyId,
 			status: "confirmed",
 			assignedDate: DATE,
-			billing: await typed(billing),
+			billing: await insertBilling(billing),
 		});
 	};
 	const getBilling = (applicationId: Id<"companyApplications">) =>
@@ -84,11 +84,11 @@ async function billingSetup() {
 	return {
 		t,
 		companyId,
-		client,
+		createClient,
 		admin,
 		list,
 		add,
-		otherCompany,
+		insertSecondCompany,
 		apply,
 		getBilling,
 		getInvoiceRecipient,
@@ -98,7 +98,8 @@ async function billingSetup() {
 
 describe("billing of an event", () => {
 	it("joins the list once, beside the other addresses", async () => {
-		const { apply, createEvent, list, add, getBilling, getInvoiceRecipient } = await billingSetup();
+		const { apply, createEvent, list, add, getBilling, getInvoiceRecipient } =
+			await createBillingFixture();
 		await add(OSLO);
 		const first = await apply({ ...BERGEN, reference: "Kari", ehfInvoice: true });
 		expect(await list()).toEqual([OSLO]);
@@ -123,7 +124,8 @@ describe("billing of an event", () => {
 	});
 
 	it("follows a corrected address, and keeps a deleted one", async () => {
-		const { admin, companyId, add, apply, createEvent, getInvoiceRecipient } = await billingSetup();
+		const { admin, companyId, add, apply, createEvent, getInvoiceRecipient } =
+			await createBillingFixture();
 		const addressId = await add(OSLO);
 		const applicationId = await apply({ addressId, reference: "Kari" });
 		await createEvent(applicationId);
@@ -141,7 +143,8 @@ describe("billing of an event", () => {
 	});
 
 	it("gets another address without touching the first one", async () => {
-		const { admin, add, apply, createEvent, list, getInvoiceRecipient } = await billingSetup();
+		const { admin, add, apply, createEvent, list, getInvoiceRecipient } =
+			await createBillingFixture();
 		const addressId = await add(OSLO);
 		const [first, second] = [await apply({ addressId }), await apply({ addressId })];
 		await createEvent(first);
@@ -158,15 +161,15 @@ describe("billing of an event", () => {
 
 describe("choosing an address", () => {
 	it("refuses a deleted one and one of another company", async () => {
-		const { t, admin, add, apply, otherCompany, getBilling } = await billingSetup();
+		const { t, admin, add, apply, insertSecondCompany, getBilling } = await createBillingFixture();
 		const deleted = await add(OSLO);
 		await admin.mutation(billingAddresses.remove, { addressId: deleted });
-		const companyId = await otherCompany();
+		const companyId = await insertSecondCompany();
 		const foreign = await t.run((ctx) =>
 			ctx.db.insert("billingAddresses", { companyId, ...BERGEN }),
 		);
 		const applicationId = await apply(OSLO);
-		const before = await getBilling(applicationId);
+		const originalBilling = await getBilling(applicationId);
 		for (const addressId of [deleted, foreign]) {
 			expect(
 				await getRefusalMessage(
@@ -177,11 +180,11 @@ describe("choosing an address", () => {
 				),
 			).toBe("Fakturaadressen finnes ikke lenger. Velg en annen.");
 		}
-		expect(await getBilling(applicationId)).toEqual(before);
+		expect(await getBilling(applicationId)).toEqual(originalBilling);
 	});
 
 	it("shows everyone the addresses with a hidden email name", async () => {
-		const { t, companyId, add, otherCompany } = await billingSetup();
+		const { t, companyId, add, insertSecondCompany } = await createBillingFixture();
 		await add(OSLO);
 		await t.run((ctx) =>
 			ctx.db.insert("billingAddresses", { companyId, address: "Merk PO-1", email: "" }),
@@ -189,9 +192,9 @@ describe("choosing an address", () => {
 		expect(await t.query(billingAddresses.listMasked, { companyId })).toEqual([
 			{ _id: expect.any(String), address: OSLO.address, email: "f•••@fjordkode.no" },
 		]);
-		expect(await t.query(billingAddresses.listMasked, { companyId: await otherCompany() })).toEqual(
-			[],
-		);
+		expect(
+			await t.query(billingAddresses.listMasked, { companyId: await insertSecondCompany() }),
+		).toEqual([]);
 	});
 });
 
@@ -201,7 +204,7 @@ describe("save and remove", () => {
 		[{ email: "faktura" }, "Skriv en gyldig fakturaepost."],
 		[{ email: OSLO.email.toUpperCase() }, "Fakturaadressen er allerede lagt til."],
 	])("refuses %o", async (input, message) => {
-		const { companyId, admin, add, list } = await billingSetup();
+		const { companyId, admin, add, list } = await createBillingFixture();
 		await add(OSLO);
 		expect(
 			await getRefusalMessage(
@@ -212,9 +215,9 @@ describe("save and remove", () => {
 	});
 
 	it("refuses to edit an address through another company", async () => {
-		const { admin, add, otherCompany, list } = await billingSetup();
+		const { admin, add, insertSecondCompany, list } = await createBillingFixture();
 		const addressId = await add(OSLO);
-		const companyId = await otherCompany();
+		const companyId = await insertSecondCompany();
 		expect(
 			await getRefusalMessage(
 				admin.mutation(billingAddresses.save, { companyId, addressId, ...BERGEN }),
@@ -224,12 +227,12 @@ describe("save and remove", () => {
 	});
 
 	it("lets internals read and only admins change", async () => {
-		const { t, companyId, client, add } = await billingSetup();
+		const { t, companyId, createClient, add } = await createBillingFixture();
 		const addressId = await add(OSLO);
 		const [internal, student, admin] = [
-			await client("internal"),
-			await client(null),
-			await client("admin"),
+			await createClient("internal"),
+			await createClient(null),
+			await createClient("admin"),
 		];
 		expect(await internal.query(billingAddresses.list, { companyId })).toHaveLength(1);
 		for (const outsider of [student, t]) {
@@ -246,7 +249,7 @@ describe("save and remove", () => {
 	});
 
 	it("comes back alone or with its company", async () => {
-		const { companyId, admin, add, list } = await billingSetup();
+		const { companyId, admin, add, list } = await createBillingFixture();
 		const { undo } = api.deletions.mutations;
 		const addressId = await add(OSLO);
 		await add(BERGEN);

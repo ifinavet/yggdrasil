@@ -1,11 +1,11 @@
 import {
+	calculatePercentChange,
 	formatCount,
 	formatNokFromOre,
 	formatPercent,
+	formatSemesterLabel,
 	ORE_PER_KRONE,
-	percentChange,
 	type SalesOverview,
-	semesterLabel,
 } from "@workspace/shared/products";
 
 const PRESENTATION_PRICE_STEP_ORE = 500 * ORE_PER_KRONE;
@@ -25,14 +25,14 @@ function roundToStep(ore: number, step: number) {
 	return Math.round(ore / step) * step;
 }
 
-export function comparisonSuffix(overview: SalesOverview, allSemesters: boolean): string {
+export function formatComparisonSuffix(overview: SalesOverview, allSemesters: boolean): string {
 	if (allSemesters) return "siste fem år";
 	if (!overview.comparedWith) return "ingen sammenligning";
-	const label = semesterLabel(overview.comparedWith).toLowerCase();
+	const label = formatSemesterLabel(overview.comparedWith).toLowerCase();
 	return `mot ${label}`;
 }
 
-function companiesDetail(overview: SalesOverview, allSemesters: boolean): string {
+function formatCompaniesDetail(overview: SalesOverview, allSemesters: boolean): string {
 	const { returningCompanies } = overview;
 	if (allSemesters) return `${returningCompanies} har kjøpt mer enn én gang`;
 	const paying = overview.totals.payingCompanies;
@@ -40,9 +40,9 @@ function companiesDetail(overview: SalesOverview, allSemesters: boolean): string
 	return `${returningCompanies} tilbakevendende, ${formatPercent(share)}`;
 }
 
-export function salesKpis(overview: SalesOverview, allSemesters: boolean): SalesKpi[] {
+export function buildSalesKpis(overview: SalesOverview, allSemesters: boolean): SalesKpi[] {
 	const { totals, previous } = overview;
-	const suffix = comparisonSuffix(overview, allSemesters);
+	const suffix = formatComparisonSuffix(overview, allSemesters);
 	const averagePrice = totals.averagePresentationPriceOre ?? 0;
 	const averageListing = totals.averageJobListingPriceOre ?? 0;
 
@@ -50,26 +50,26 @@ export function salesKpis(overview: SalesOverview, allSemesters: boolean): Sales
 		{
 			label: "Inntekt eks. mva.",
 			value: formatNokFromOre(totals.revenueOre),
-			change: percentChange(totals.revenueOre, previous?.revenueOre ?? null),
+			change: calculatePercentChange(totals.revenueOre, previous?.revenueOre ?? null),
 			suffix,
 		},
 		{
 			label: "Arrangementer solgt",
 			value: formatCount(totals.eventsSold),
-			change: percentChange(totals.eventsSold, previous?.eventsSold ?? null),
+			change: calculatePercentChange(totals.eventsSold, previous?.eventsSold ?? null),
 			suffix,
 		},
 		{
 			label: "Snittpris bedriftspresentasjon",
 			value: formatNokFromOre(roundToStep(averagePrice, PRESENTATION_PRICE_STEP_ORE)),
-			change: percentChange(averagePrice, previous?.averagePresentationPriceOre ?? null),
+			change: calculatePercentChange(averagePrice, previous?.averagePresentationPriceOre ?? null),
 			suffix,
 		},
 		{
 			label: "Betalende bedrifter",
 			value: formatCount(totals.payingCompanies),
 			change: null,
-			suffix: companiesDetail(overview, allSemesters),
+			suffix: formatCompaniesDetail(overview, allSemesters),
 		},
 		{
 			label: "Stillingsannonser",
@@ -80,7 +80,7 @@ export function salesKpis(overview: SalesOverview, allSemesters: boolean): Sales
 	];
 }
 
-export function guessedWarning(
+export function formatGuessWarning(
 	guessedEvents: number,
 	eventsSold: number,
 	scopeLabel: string,

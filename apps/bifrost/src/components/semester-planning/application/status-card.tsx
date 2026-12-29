@@ -20,18 +20,18 @@ import { useMutation } from "convex/react";
 import { Archive, Link2, type LucideIcon } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 import { toast } from "sonner";
-import { formatMoment, shortDay, shortDayTitle } from "../format";
-import { OfferLink, offerEmail, offerUrl } from "../offer-link";
+import { formatMoment, formatShortDay, formatShortDayTitle } from "../format";
+import { buildOfferEmail, buildOfferUrl, OfferLink } from "../offer-link";
 import { StatusIcon } from "../status-badge";
 import { AssignDateDialog, useAssignDate } from "./assign-date-dialog";
-import { actorName } from "./history-card";
+import { getActorName } from "./history-card";
 import {
 	type ApplicationDetails,
 	canAssignDate,
+	collectFreeDates,
 	findLastStatusChange,
-	freeDates,
+	findLatestOffer,
 	getRequestedDates,
-	latestOffer,
 	type SemesterContext,
 	useRunMutation,
 } from "./model";
@@ -58,11 +58,11 @@ export function StatusCard({
 	const { pending, run } = useRunMutation();
 	const { assign, pending: assigning } = useAssignDate(application, companyName);
 
-	const offer = latestOffer(offers);
+	const offer = findLatestOffer(offers);
 	const requestedDates = getRequestedDates(application, offer);
 
 	const canAssign = canAssignDate(application, context.semester);
-	const semesterClosed = context.semester.status === "closed";
+	const isSemesterClosed = context.semester.status === "closed";
 	const assigned = application.assignedDate;
 
 	const act = (
@@ -98,7 +98,7 @@ export function StatusCard({
 		case "applied":
 			actions = assigned
 				? [
-						!semesterClosed &&
+						!isSemesterClosed &&
 							act(
 								"Lag tilbud",
 								() =>
@@ -112,7 +112,7 @@ export function StatusCard({
 								"default",
 								Link2,
 							),
-						!semesterClosed && act("Fjern dato", () => void assign(null), "outline"),
+						!isSemesterClosed && act("Fjern dato", () => void assign(null), "outline"),
 						withdrawButton,
 					]
 				: [
@@ -175,7 +175,7 @@ export function StatusCard({
 						companyName={companyName}
 						requestedDates={requestedDates}
 					/>
-					{semesterClosed &&
+					{isSemesterClosed &&
 						(status === "applied" || status === "new_date_requested") &&
 						" Semesteret er stengt, så datoer og tilbud kan ikke endres."}
 				</Note>
@@ -328,11 +328,11 @@ function ConfirmedMessage({
 	);
 	if (!confirmedChange) return <>{date}.</>;
 
-	const when = formatMoment(confirmedChange._creationTime, "longDay");
-	const how = confirmedChange.actor === "company" ? "godtok" : "markert som bekreftet";
+	const confirmedDay = formatMoment(confirmedChange._creationTime, "longDay");
+	const confirmationVerb = confirmedChange.actor === "company" ? "godtok" : "markert som bekreftet";
 	return (
 		<>
-			{date}, {how} {when}.
+			{date}, {confirmationVerb} {confirmedDay}.
 		</>
 	);
 }
@@ -344,11 +344,11 @@ function PendingOfferLink({
 	application: ApplicationDetails["application"];
 	offer: ApplicationDetails["offers"][number];
 }>) {
-	const url = offerUrl(offer.linkToken);
+	const url = buildOfferUrl(offer.linkToken);
 	return (
 		<OfferLink
 			url={url}
-			email={offerEmail({
+			email={buildOfferEmail({
 				to: application.contact.email,
 				contactName: application.contact.name,
 				date: offer.date,
@@ -382,7 +382,7 @@ function StatusMessage({
 					</>
 				);
 			}
-			const free = freeDates(context);
+			const free = collectFreeDates(context);
 			const checked = application.availableDates.length;
 			const open = application.availableDates.filter((date) => free.has(date)).length;
 			const dates = checked === 1 ? "dato" : "datoer";
@@ -412,7 +412,7 @@ function StatusMessage({
 							{requestedDates.map((date, index) => (
 								<Fragment key={date}>
 									{index > 0 && listSeparator(index, requestedDates.length)}
-									<b>{shortDay(date)}</b>
+									<b>{formatShortDay(date)}</b>
 								</Fragment>
 							))}
 						</>
@@ -444,21 +444,21 @@ function ClosedMessage({
 	const { application, activity } = details;
 	const { status, assignedDate } = application;
 	const closingChange = findLastStatusChange(activity, status);
-	const dateIsFree =
+	const freedDate =
 		status !== "rejected" && assignedDate && !context.takenBy.has(assignedDate)
 			? assignedDate
 			: undefined;
-	const who = closingChange && actorName(closingChange, application, context.memberNames);
+	const closerName = closingChange && getActorName(closingChange, application, context.memberNames);
 
 	return (
 		<>
 			{status === "withdrawn" ? "Arkivert" : "Avslått"}
-			{closingChange && ` ${formatMoment(closingChange._creationTime, "longDay")} av ${who}`}
+			{closingChange && ` ${formatMoment(closingChange._creationTime, "longDay")} av ${closerName}`}
 			{closingChange?.comment ? `: «${closingChange.comment}»` : "."}
-			{dateIsFree && (
+			{freedDate && (
 				<>
 					{" "}
-					<b>{shortDayTitle(dateIsFree)} er ledig igjen.</b>
+					<b>{formatShortDayTitle(freedDate)} er ledig igjen.</b>
 				</>
 			)}
 		</>
@@ -501,7 +501,7 @@ export function WithdrawButton({
 				description={
 					<>
 						{assigned && isActiveStatus(status)
-							? `${shortDayTitle(assigned)} blir ledig igjen. `
+							? `${formatShortDayTitle(assigned)} blir ledig igjen. `
 							: ""}
 						Lenken i et tilbud som er opprettet slutter å virke, og bedriften får ikke e-post om
 						dette.
@@ -523,7 +523,7 @@ export function WithdrawButton({
 							if (deletion) return;
 							toast.success(
 								assigned
-									? `Søknaden er arkivert. ${shortDay(assigned)} er ledig igjen.`
+									? `Søknaden er arkivert. ${formatShortDay(assigned)} er ledig igjen.`
 									: "Søknaden er arkivert.",
 							);
 						},

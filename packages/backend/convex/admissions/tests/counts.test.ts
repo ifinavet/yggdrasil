@@ -1,4 +1,4 @@
-import { ADMISSION_CONSENT, consentsToStatistics } from "@workspace/shared/admissions";
+import { ADMISSION_CONSENT, hasStatisticsConsent } from "@workspace/shared/admissions";
 import {
 	countAccepted,
 	countApplicants,
@@ -6,7 +6,11 @@ import {
 	sumAdmissions,
 } from "@workspace/shared/insight";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { applicationFields, periodFields, submission } from "../../../test/admissions-fixtures";
+import {
+	buildApplicationFields,
+	buildPeriodFields,
+	buildSubmissionArgs,
+} from "../../../test/admissions-fixtures";
 import { finishOperation } from "../../../test/admissions-workflow";
 import { asUser, grantRole, insertStudent, insertUser, setup } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
@@ -99,9 +103,9 @@ it("adds up periods and keeps the merged group last", () => {
 });
 
 it("counts only applicants who agreed to statistics", () => {
-	expect(consentsToStatistics(ADMISSION_CONSENT.version)).toBe(true);
-	expect(consentsToStatistics("admissions-2026-12")).toBe(false);
-	expect(consentsToStatistics(undefined)).toBe(false);
+	expect(hasStatisticsConsent(ADMISSION_CONSENT.version)).toBe(true);
+	expect(hasStatisticsConsent("admissions-2026-12")).toBe(false);
+	expect(hasStatisticsConsent(undefined)).toBe(false);
 });
 
 async function openApplication() {
@@ -109,11 +113,13 @@ async function openApplication() {
 	const admin = await insertUser(t, "admin@example.test");
 	const applicant = await insertUser(t, "applicant@example.test");
 	await insertStudent(t, applicant._id);
-	const periodId = await t.run((ctx) => ctx.db.insert("admissionPeriods", periodFields(admin._id)));
+	const periodId = await t.run((ctx) =>
+		ctx.db.insert("admissionPeriods", buildPeriodFields(admin._id)),
+	);
 	return { t, student: asUser(t, applicant), periodId };
 }
 
-async function closedPeriod(applicants: readonly Partial<Doc<"admissionApplications">>[]) {
+async function createClosedPeriod(applicants: readonly Partial<Doc<"admissionApplications">>[]) {
 	vi.useFakeTimers();
 	vi.setSystemTime(Date.parse("2026-09-10T12:00:00Z"));
 	const { t } = await setup();
@@ -127,12 +133,12 @@ async function closedPeriod(applicants: readonly Partial<Doc<"admissionApplicati
 	const periodId = await t.run(async (ctx) => {
 		const id = await ctx.db.insert(
 			"admissionPeriods",
-			periodFields(admin._id, { applicationEndAt, retentionAt }),
+			buildPeriodFields(admin._id, { applicationEndAt, retentionAt }),
 		);
 		for (const [index, fields] of applicants.entries()) {
 			const user = users[index];
 			if (!user) throw new Error("missing applicant");
-			await ctx.db.insert("admissionApplications", applicationFields(id, user._id, fields));
+			await ctx.db.insert("admissionApplications", buildApplicationFields(id, user._id, fields));
 		}
 		return id;
 	});
@@ -157,7 +163,7 @@ it.each([
 ])("records that the applicant agreed to %s", async (_name, consentVersion, stored) => {
 	const { t, student, periodId } = await openApplication();
 	await student.mutation(api.admissions.mutations.saveApplication, {
-		...submission(periodId, 0),
+		...buildSubmissionArgs(periodId, 0),
 		consentVersion,
 	});
 	const [application] = await t.run((ctx) => ctx.db.query("admissionApplications").collect());
@@ -168,7 +174,7 @@ it("refuses consent to a text it does not know", async () => {
 	const { t, student, periodId } = await openApplication();
 	await expect(
 		student.mutation(api.admissions.mutations.saveApplication, {
-			...submission(periodId, 0),
+			...buildSubmissionArgs(periodId, 0),
 			consentVersion: "something-else",
 		}),
 	).rejects.toThrow(/Last siden på nytt/);
@@ -177,7 +183,7 @@ it("refuses consent to a text it does not know", async () => {
 
 describe("closing an admission period", () => {
 	it("keeps only anonymous counts, and leaves out applicants who agreed to the old text", async () => {
-		const { t, admin, periodId, applicationEndAt } = await closedPeriod([
+		const { t, admin, periodId, applicationEndAt } = await createClosedPeriod([
 			...Array.from({ length: 5 }, () => applicant),
 			...Array.from({ length: 5 }, () => accepting),
 			{ ...applicant, offerStatus: "accepted", consentVersion: "admissions-2026-12" },
@@ -208,7 +214,7 @@ describe("closing an admission period", () => {
 	});
 
 	it.each([1, 4])("saves nothing for %i applicants, even when all accept", async (count) => {
-		const { t, admin } = await closedPeriod(Array.from({ length: count }, () => accepting));
+		const { t, admin } = await createClosedPeriod(Array.from({ length: count }, () => accepting));
 		expect(await t.run((ctx) => ctx.db.query("admissionCounts").collect())).toEqual([]);
 		const { admissions } = await asUser(t, admin).query(api.engagement.insight.students, {
 			now: Date.now() + 3_600_000,
@@ -224,7 +230,7 @@ describe("closing an admission period", () => {
 	])(
 		"gives the internal role no accepted count when $accepts accept and $others do not",
 		async ({ accepts, others }) => {
-			const { t } = await closedPeriod([
+			const { t } = await createClosedPeriod([
 				...Array.from({ length: accepts }, () => accepting),
 				...Array.from({ length: others }, () => applicant),
 			]);
@@ -240,7 +246,9 @@ describe("closing an admission period", () => {
 	);
 
 	it("saves nothing when nobody agreed to statistics", async () => {
-		const { t } = await closedPeriod([{ ...applicant, consentVersion: "admissions-2026-12" }]);
+		const { t } = await createClosedPeriod([
+			{ ...applicant, consentVersion: "admissions-2026-12" },
+		]);
 		expect(await t.run((ctx) => ctx.db.query("admissionCounts").collect())).toEqual([]);
 	});
 });

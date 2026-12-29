@@ -1,10 +1,10 @@
-import { meetingLines } from "@workspace/shared/board-meetings";
+import { formatMeetingLines } from "@workspace/shared/board-meetings";
 import { docUrl } from "@workspace/shared/constants";
 import { escapeSlack } from "@workspace/shared/slack/alerts";
 import { formatDay } from "@workspace/shared/time";
 import type { NoticeKind, Plan } from "./rules";
 
-function heading(kind: NoticeKind, plan: Plan, announced: Plan | undefined) {
+function formatHeading(kind: NoticeKind, plan: Plan, announced: Plan | undefined) {
 	if (kind === "invitation" || !announced) return "*Neste styremøte*";
 	const day = formatDay(announced.date, "longNoYear");
 	if (kind === "cancellation") return `*Styremøtet ${day} er avlyst*`;
@@ -14,18 +14,18 @@ function heading(kind: NoticeKind, plan: Plan, announced: Plan | undefined) {
 		: `*Styremøtet ${day} har fått nytt tidspunkt eller rom*`;
 }
 
-export function noticeText(
+export function formatNoticeText(
 	kind: NoticeKind,
 	plan: Plan,
 	announced: Plan | undefined,
 	docId: string,
 	secretary: string | undefined,
 ) {
-	const title = heading(kind, plan, announced);
+	const title = formatHeading(kind, plan, announced);
 	if (kind === "cancellation") return title;
 	return [
 		title,
-		...meetingLines({
+		...formatMeetingLines({
 			...plan,
 			room: escapeSlack(plan.room),
 			secretary: secretary && escapeSlack(secretary),

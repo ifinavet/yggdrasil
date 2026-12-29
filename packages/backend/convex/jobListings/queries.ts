@@ -3,7 +3,7 @@ import { ConvexError, v } from "convex/values";
 import type { DataModel, Doc } from "../_generated/dataModel";
 import { currentUserHasRole, internalRoles } from "../auth/accessRights";
 import { type QueryCtx, query } from "../functions";
-import { listingContacts } from "./contacts";
+import { findListingContacts } from "./contacts";
 
 type VisibleListing = Omit<Doc<"jobListings">, "contactIds">;
 
@@ -13,21 +13,21 @@ export const getAll = query({
 		type: v.optional(v.string()),
 	},
 	handler: async (ctx, { n, type }) => {
-		const maySeeUnpublished = await currentUserHasRole(ctx, internalRoles);
-		const listingsQuery = maySeeUnpublished
-			? allListingsByDeadline(ctx, type)
-			: publishedListingsByDeadline(ctx, type);
+		const canViewDrafts = await currentUserHasRole(ctx, internalRoles);
+		const listingsQuery = canViewDrafts
+			? buildListingQuery(ctx, type)
+			: buildPublishedListingQuery(ctx, type);
 
 		const listings = n ? await listingsQuery.take(n) : await listingsQuery.collect();
-		const visibleListings: VisibleListing[] = maySeeUnpublished
+		const visibleListings: VisibleListing[] = canViewDrafts
 			? listings
-			: listings.map(publicJobListing);
+			: listings.map(buildPublicListing);
 
 		return await addCompanyToListings(ctx, visibleListings);
 	},
 });
 
-function allListingsByDeadline(
+function buildListingQuery(
 	ctx: QueryCtx,
 	type: string | undefined,
 ): OrderedQuery<DataModel["jobListings"]> {
@@ -41,7 +41,7 @@ function allListingsByDeadline(
 	return ctx.db.query("jobListings").withIndex("by_deadline").order("desc");
 }
 
-function publishedListingsByDeadline(
+function buildPublishedListingQuery(
 	ctx: QueryCtx,
 	type: string | undefined,
 ): OrderedQuery<DataModel["jobListings"]> {
@@ -82,7 +82,7 @@ export const getAllPublishedAndActive = query({
 
 		const listings = n ? await query.take(n) : await query.collect();
 
-		const listingsWithCompany = await addCompanyToListings(ctx, listings.map(publicJobListing));
+		const listingsWithCompany = await addCompanyToListings(ctx, listings.map(buildPublicListing));
 
 		if (sorting) {
 			switch (sorting) {
@@ -99,7 +99,7 @@ export const getAllPublishedAndActive = query({
 	},
 });
 
-function publicJobListing(listing: Doc<"jobListings">) {
+function buildPublicListing(listing: Doc<"jobListings">) {
 	const {
 		_id,
 		_creationTime,
@@ -170,16 +170,16 @@ export const getById = query({
 			throw new ConvexError("Stillingsannonsen ble ikke funnet.");
 		}
 
-		const mayViewInternalFields = await currentUserHasRole(ctx, internalRoles);
+		const canViewInternalFields = await currentUserHasRole(ctx, internalRoles);
 		const isPublic = listing.published && (await ctx.db.get(listing.company)) !== null;
-		if (!isPublic && !mayViewInternalFields) {
+		if (!isPublic && !canViewInternalFields) {
 			throw new ConvexError("Stillingsannonsen ble ikke funnet.");
 		}
-		const visibleListing: VisibleListing = mayViewInternalFields
+		const visibleListing: VisibleListing = canViewInternalFields
 			? listing
-			: publicJobListing(listing);
+			: buildPublicListing(listing);
 
-		const contacts = await listingContacts(ctx, listing);
+		const contacts = await findListingContacts(ctx, listing);
 
 		return {
 			...visibleListing,

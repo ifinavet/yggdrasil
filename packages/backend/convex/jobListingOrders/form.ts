@@ -1,4 +1,4 @@
-import { logoProblem } from "@workspace/shared/logo";
+import { getLogoProblem } from "@workspace/shared/logo";
 import { ConvexError, v } from "convex/values";
 import { findCompanyLogoUrl } from "../companies/helper";
 import { mutation, type QueryCtx, query } from "../functions";
@@ -54,14 +54,14 @@ export const product = query({
 		}),
 	),
 	handler: async (ctx) => {
-		const found = await findListingProduct(ctx);
-		if (!found) return null;
+		const listingProduct = await findListingProduct(ctx);
+		if (!listingProduct) return null;
 		return {
-			_id: found._id,
-			name: found.name,
-			shortDescription: found.shortDescription,
-			volumeTiers: found.volumeTiers ?? [],
-			startupPriceOre: found.startupPriceOre,
+			_id: listingProduct._id,
+			name: listingProduct.name,
+			shortDescription: listingProduct.shortDescription,
+			volumeTiers: listingProduct.volumeTiers ?? [],
+			startupPriceOre: listingProduct.startupPriceOre,
 		};
 	},
 });
@@ -72,7 +72,7 @@ export const uploadedLogoUrl = query({
 	handler: async (ctx, { logo }) => {
 		const storageId = ctx.db.system.normalizeId("_storage", logo);
 		const file = storageId && (await ctx.db.system.get("_storage", storageId));
-		if (!file || logoProblem(file.contentType, file.size)) return null;
+		if (!file || getLogoProblem(file.contentType, file.size)) return null;
 		return await ctx.storage.getUrl(file._id);
 	},
 });

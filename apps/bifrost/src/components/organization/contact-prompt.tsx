@@ -17,7 +17,7 @@ import Link from "next/link";
 import { type MouseEvent, useId, useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
-import { CONTACT_INPUTS, CONTACT_LABELS, contactIssue } from "./internals/members";
+import { CONTACT_INPUTS, CONTACT_LABELS, findContactIssue } from "./internals/members";
 
 type MissingContact = FunctionReturnType<typeof api.users.organization.contactPrompt.missing>;
 
@@ -135,7 +135,7 @@ function ContactForm({
 						<form.Field
 							key={name}
 							name={name}
-							validators={{ onSubmit: ({ value }) => contactIssue(name, value) }}
+							validators={{ onSubmit: ({ value }) => findContactIssue(name, value) }}
 						>
 							{(field) => (
 								<TextField

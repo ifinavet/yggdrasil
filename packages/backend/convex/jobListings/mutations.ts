@@ -1,25 +1,25 @@
 import {
+	getLatestListingDeadline,
+	getListingPublishTime,
 	JOB_LISTING_MAX_ACTIVE_MONTHS,
-	jobListingLatestDeadline,
-	jobListingPublishedAt,
 } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import { internalRoles, requireRole } from "../auth/accessRights";
 import { softDelete } from "../deletions/softDelete";
 import { mutation } from "../functions";
-import { jobListingProductFields } from "../products/sales";
+import { resolveJobListingProduct } from "../products/sales";
 import { linkContacts, listingContact } from "./contacts";
 import { listingFields } from "./schema";
 
-function resolvePublishedAt(
+function resolvePublishTime(
 	existing: Doc<"jobListings"> | null,
 	publish: boolean,
 	deadline: number,
 ): number | undefined {
 	const publishedAt =
-		(existing && jobListingPublishedAt(existing)) ?? (publish ? Date.now() : undefined);
-	if (publish && publishedAt !== undefined && deadline > jobListingLatestDeadline(publishedAt)) {
+		(existing && getListingPublishTime(existing)) ?? (publish ? Date.now() : undefined);
+	if (publish && publishedAt !== undefined && deadline > getLatestListingDeadline(publishedAt)) {
 		throw new ConvexError(
 			`Fristen kan ikke være mer enn ${JOB_LISTING_MAX_ACTIVE_MONTHS} måneder etter at annonsen ble publisert.`,
 		);
@@ -37,13 +37,13 @@ export const create = mutation({
 	handler: async (ctx, { contacts, ...fields }) => {
 		await requireRole(ctx, internalRoles);
 
-		const publishedAt = resolvePublishedAt(null, fields.published, fields.deadline);
+		const publishedAt = resolvePublishTime(null, fields.published, fields.deadline);
 
 		return await ctx.db.insert("jobListings", {
 			...fields,
 			publishedAt,
 			contactIds: await linkContacts(ctx, fields.company, contacts),
-			...(await jobListingProductFields(ctx)),
+			...(await resolveJobListingProduct(ctx)),
 		});
 	},
 });
@@ -58,7 +58,7 @@ export const update = mutation({
 			throw new ConvexError("Stillingsannonsen ble ikke funnet.");
 		}
 
-		const publishedAt = resolvePublishedAt(existing, fields.published, fields.deadline);
+		const publishedAt = resolvePublishTime(existing, fields.published, fields.deadline);
 
 		return await ctx.db.patch(id, {
 			...fields,
@@ -81,7 +81,7 @@ export const setPublished = mutation({
 			throw new ConvexError("Stillingsannonsen ble ikke funnet.");
 		}
 
-		const publishedAt = resolvePublishedAt(existing, published, existing.deadline);
+		const publishedAt = resolvePublishTime(existing, published, existing.deadline);
 		await ctx.db.patch(id, { published, publishedAt });
 
 		return id;

@@ -15,21 +15,21 @@ import { useId, useRef, useState } from "react";
 import { CompanyForm, ServerError, useCompanySubmit } from "@/components/company-form";
 import { BusyLabel } from "@/components/form-buttons";
 import { ErrorLine } from "@/components/form-controls";
-import { fieldErrorText } from "@/components/input-cards/question-block";
+import { formatFieldError } from "@/components/input-cards/question-block";
 import { COMPANY_APPLICATION_COPY } from "@/lib/company-application-questions";
 
 const COPY = COMPANY_APPLICATION_COPY.closed.interest;
 
 export function InterestForm() {
 	const register = useMutation(api.semesterPlanning.interest.mutations.register);
-	const [sentTo, setSentTo] = useState<string>();
+	const [sentEmail, setSentEmail] = useState<string>();
 	const honeypot = useRef<HTMLInputElement>(null);
 	const id = useId();
 
 	const { serverError, onSubmit } = useCompanySubmit(async (value: CompanyInterest) => {
 		const answers = companyInterestSchema.parse(value);
 		await register({ ...answers, website: honeypot.current?.value || undefined });
-		setSentTo(answers.email);
+		setSentEmail(answers.email);
 	});
 
 	const form = useForm({
@@ -39,10 +39,10 @@ export function InterestForm() {
 	});
 	const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
 
-	if (sentTo) {
+	if (sentEmail) {
 		return (
 			<Note className="mt-6" role="status">
-				{COPY.sent(sentTo)}
+				{COPY.sent(sentEmail)}
 			</Note>
 		);
 	}
@@ -72,7 +72,7 @@ export function InterestForm() {
 
 			<form.Field name="companyName">
 				{(field) => {
-					const error = fieldErrorText(field);
+					const error = formatFieldError(field);
 					return (
 						<div>
 							<label htmlFor={`${id}-company`} className="mb-1.5 block text-sm font-semibold">
@@ -97,7 +97,7 @@ export function InterestForm() {
 
 			<form.Field name="email">
 				{(field) => {
-					const error = fieldErrorText(field);
+					const error = formatFieldError(field);
 					return (
 						<div>
 							<label htmlFor={`${id}-email`} className="mb-1.5 block text-sm font-semibold">

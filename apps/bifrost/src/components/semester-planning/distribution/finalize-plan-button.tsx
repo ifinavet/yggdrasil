@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
-import { semesterName } from "@workspace/shared/semester/labels";
+import { formatSemesterName } from "@workspace/shared/semester/labels";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import {
 	AlertDialog,
@@ -33,7 +33,7 @@ import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
-import { shortDayTitle } from "../format";
+import { formatShortDayTitle } from "../format";
 import { StatusBadge } from "../status-badge";
 import { ApplicationDates } from "./application-dates";
 
@@ -41,15 +41,15 @@ type FinalizeResult = FunctionReturnType<
 	typeof api.semesterPlanning.semesters.mutations.finalizePlan
 >;
 
-function eventCountText(count: number): string {
+function formatEventCount(count: number): string {
 	return count === 1 ? "1 arrangement" : `${count} arrangementer`;
 }
 
-function unpublishedEventCountText(count: number): string {
+function formatUnpublishedCount(count: number): string {
 	return count === 1 ? "1 upublisert arrangement" : `${count} upubliserte arrangementer`;
 }
 
-function applicationCountText(count: number): string {
+function formatPendingCount(count: number): string {
 	return count === 1 ? "1 søknad er ikke avklart" : `${count} søknader er ikke avklart`;
 }
 
@@ -63,7 +63,7 @@ function WaitingApplicationsButton({
 			</DialogTrigger>
 			<DialogContent>
 				<DialogHeader>
-					<DialogTitle>{applicationCountText(applications.length)}</DialogTitle>
+					<DialogTitle>{formatPendingCount(applications.length)}</DialogTitle>
 					<DialogDescription>
 						Planen ferdigstilles når alle søknadene under har fått dato og svart på tilbudet.
 					</DialogDescription>
@@ -81,7 +81,7 @@ function WaitingApplicationsButton({
 								<StatusBadge status={application.status} />
 								<span className="w-20 text-right text-muted-foreground tabular-nums">
 									{application.assignedDate
-										? shortDayTitle(application.assignedDate)
+										? formatShortDayTitle(application.assignedDate)
 										: "Ingen dato"}
 								</span>
 							</span>
@@ -101,11 +101,11 @@ function WaitingApplicationsButton({
 export function FinalizePlanButton({
 	semester,
 	waiting,
-	needingEvent,
+	eventlessApplications,
 }: Readonly<{
 	semester: Doc<"semesters">;
 	waiting: readonly Doc<"companyApplications">[];
-	needingEvent: readonly Doc<"companyApplications">[];
+	eventlessApplications: readonly Doc<"companyApplications">[];
 }>) {
 	const finalized = semester.planFinalizedAt !== undefined;
 	const finalizePlan = useMutation(api.semesterPlanning.semesters.mutations.finalizePlan);
@@ -125,16 +125,16 @@ export function FinalizePlanButton({
 		}
 	};
 
-	const count = needingEvent.length;
-	const stillWaiting = waiting.length > 0;
-	const planConsequence = stillWaiting
+	const count = eventlessApplications.length;
+	const hasWaitingApplications = waiting.length > 0;
+	const planConsequence = hasWaitingApplications
 		? "Planen ferdigstilles først når søknadene som venter er avklart."
 		: "Planen kan gjenåpnes, men arrangementene og fakturaene blir liggende.";
 	return (
 		<>
-			{stillWaiting && <WaitingApplicationsButton applications={waiting} />}
+			{hasWaitingApplications && <WaitingApplicationsButton applications={waiting} />}
 			<AlertDialog open={open} onOpenChange={setOpen}>
-				{(count > 0 || (!finalized && !stillWaiting)) && (
+				{(count > 0 || (!finalized && !hasWaitingApplications)) && (
 					<AlertDialogTrigger asChild>
 						<Button>
 							Lag arrangementer
@@ -146,8 +146,8 @@ export function FinalizePlanButton({
 					<AlertDialogHeader>
 						<AlertDialogTitle>
 							{count > 0
-								? `Lage ${unpublishedEventCountText(count)}?`
-								: `Lage arrangementer for ${semesterName(semester.term, semester.year, { inSentence: true })}?`}
+								? `Lage ${formatUnpublishedCount(count)}?`
+								: `Lage arrangementer for ${formatSemesterName(semester.term, semester.year, { inSentence: true })}?`}
 						</AlertDialogTitle>
 						<AlertDialogDescription>
 							{count > 0
@@ -155,11 +155,11 @@ export function FinalizePlanButton({
 								: "Alle bekreftede søknader har allerede et arrangement. Planen markeres som ferdigstilt, og den kan gjenåpnes senere."}
 						</AlertDialogDescription>
 					</AlertDialogHeader>
-					{count > 0 && <ApplicationDates applications={needingEvent} />}
+					{count > 0 && <ApplicationDates applications={eventlessApplications} />}
 					<AlertDialogFooter>
 						<AlertDialogCancel disabled={saving}>Avbryt</AlertDialogCancel>
 						<Button disabled={saving} onClick={() => void finalize()}>
-							{count > 0 ? `Lag ${eventCountText(count)}` : "Ferdigstill plan"}
+							{count > 0 ? `Lag ${formatEventCount(count)}` : "Ferdigstill plan"}
 						</Button>
 					</AlertDialogFooter>
 				</AlertDialogContent>
@@ -170,7 +170,7 @@ export function FinalizePlanButton({
 	);
 }
 
-function createdText(created: number): string {
+function formatCreatedSummary(created: number): string {
 	if (created === 0) return "Ingen nye arrangementer trengtes.";
 	if (created === 1) return "1 upublisert arrangement er laget.";
 	return `${created} upubliserte arrangementer er laget.`;
@@ -191,7 +191,7 @@ function FinalizeResultDialog({
 						{result && result.waiting > 0 ? "Planen er fortsatt åpen" : "Planen er ferdigstilt"}
 					</DialogTitle>
 					<DialogDescription>
-						{createdText(created)} Du finner dem under{" "}
+						{formatCreatedSummary(created)} Du finner dem under{" "}
 						<Link href="/events" className="underline underline-offset-3">
 							Arrangementer
 						</Link>

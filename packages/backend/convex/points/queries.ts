@@ -5,7 +5,7 @@ import { adminRoles, requireRole } from "../auth/accessRights";
 import { getCurrentUser } from "../auth/currentUser";
 import { withDeleted } from "../deletions/database";
 import { type QueryCtx, query } from "../functions";
-import { studentForUser } from "../users/students/helper";
+import { findStudentByUser } from "../users/students/helper";
 import { POINT_LIFETIME_MS } from "./lifetime";
 
 export async function hasTooManyPoints(ctx: QueryCtx, studentId: Id<"students">) {
@@ -44,7 +44,7 @@ export const getCurrentStudentsPoints = query({
 		const user = await getCurrentUser(ctx);
 		if (!user) return null;
 
-		const student = await studentForUser(ctx, user._id);
+		const student = await findStudentByUser(ctx, user._id);
 
 		if (!student) return null;
 

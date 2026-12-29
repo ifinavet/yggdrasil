@@ -4,14 +4,14 @@ import type { Doc } from "../../_generated/dataModel";
 import { getCurrentUserOrThrow } from "../../auth/currentUser";
 import {
 	type Deletion,
-	deletedRows,
 	type KindRules,
+	loadDeletedRows,
 	requireDeletedRow,
 } from "../../deletions/rules";
 import { refreshEventStats } from "../../engagement/stats";
 import type { MutationCtx } from "../../functions";
 import { givePoints } from "../../points/mutations";
-import { studentForUser } from "../../users/students/helper";
+import { findStudentByUser } from "../../users/students/helper";
 import { isEventOrganizerOrAdmin } from "../helper";
 import { fillOpenSeats } from "./mutations";
 import { countTakenSeats, findRegistration } from "./seats";
@@ -67,13 +67,13 @@ async function givePointForLeavingLate(
 	registration: Doc<"registrations">,
 	event: Doc<"events">,
 ) {
-	const leftOnTheirOwn = deletion.actor === registration.userId;
+	const isSelfUnregistered = deletion.actor === registration.userId;
 	const late = event.eventStart - deletion.deletedAt < DAY_MS;
-	if (!leftOnTheirOwn || !late || registration.status !== "registered") return;
+	if (!isSelfUnregistered || !late || registration.status !== "registered") return;
 	const current = await findRegistration(ctx, event._id, registration.userId);
 	if (current?.status === "registered") return;
 
-	const student = await studentForUser(ctx, registration.userId);
+	const student = await findStudentByUser(ctx, registration.userId);
 	if (!student) return;
 	await givePoints(ctx, {
 		studentId: student._id,
@@ -83,8 +83,8 @@ async function givePointForLeavingLate(
 	});
 }
 
-async function passSeatOn(ctx: MutationCtx, deletion: Deletion) {
-	const [registration] = await deletedRows(ctx, deletion, "registrations");
+async function reassignSeat(ctx: MutationCtx, deletion: Deletion) {
+	const [registration] = await loadDeletedRows(ctx, deletion, "registrations");
 	if (!registration || registration.status === "waitlist") return;
 	const event = await ctx.db.get(registration.eventId);
 	if (!event) return;
@@ -96,6 +96,6 @@ export const registrationRules: KindRules = {
 	requireRightToUndo: requireOwnerOrOrganizer,
 	requireRestorable: requireReturnSeat,
 	afterRestore: restoreRegistration,
-	consequences: passSeatOn,
+	consequences: reassignSeat,
 	erasedFields: { note: undefined },
 };

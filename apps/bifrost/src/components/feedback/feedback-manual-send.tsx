@@ -16,7 +16,7 @@ export function FeedbackManualSend({ eventId }: Readonly<{ eventId: Id<"events">
 	const [selectedUserId, setSelectedUserId] = useState<Id<"users">>();
 	const [sending, setSending] = useState(false);
 	const titleId = useId();
-	const sendToSelected = async () => {
+	const sendSelectedFeedback = async () => {
 		if (!selectedUserId) return;
 		setSending(true);
 		try {
@@ -49,7 +49,7 @@ export function FeedbackManualSend({ eventId }: Readonly<{ eventId: Id<"events">
 					searchPlaceholder="Søk etter deltaker"
 					emptyText="Fant ingen deltakere."
 				/>
-				<Button disabled={!selectedUserId || sending} onClick={() => void sendToSelected()}>
+				<Button disabled={!selectedUserId || sending} onClick={() => void sendSelectedFeedback()}>
 					Send skjema
 				</Button>
 			</CardContent>

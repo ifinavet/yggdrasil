@@ -7,16 +7,16 @@ import {
 	ADMISSION_CONSENT,
 	ADMISSION_UNSURE_GROUP,
 	type AvailabilityWindow,
-	validHours,
+	hasValidHours,
 } from "@workspace/shared/admissions";
 import type { DEGREE_TYPES } from "@workspace/shared/constants";
-import { midgardUrl } from "@workspace/shared/constants/hugin-url";
+import { getMidgardUrl } from "@workspace/shared/constants/hugin-url";
 import {
-	calendarDaysBetween,
 	DATE_PATTERNS,
 	formatDay,
 	formatOsloDate,
-	localDateAndMinute,
+	getLocalDateMinute,
+	listCalendarDays,
 } from "@workspace/shared/time";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
@@ -60,12 +60,12 @@ export function ApplicationForm({
 	const [studyProgram, setStudyProgram] = useState(profile.studyProgram);
 	const [degree, setDegree] = useState<(typeof DEGREE_TYPES)[number]>(profile.degree);
 	const [year, setYear] = useState(profile.year);
-	const [profileConfirmed, setProfileConfirmed] = useState(false);
-	const [editingProfile, setEditingProfile] = useState(false);
+	const [isProfileConfirmed, setProfileConfirmed] = useState(false);
+	const [isEditingProfile, setEditingProfile] = useState(false);
 	const [consent, setConsent] = useState(false);
 	const { pending: busy, error, run } = useAsyncAction();
 	const [message, setMessage] = useState("");
-	const [noSuitableTimes, setNoSuitableTimes] = useState(
+	const [hasNoSuitableTimes, setNoSuitableTimes] = useState(
 		initialApplication?.availability.length === 0,
 	);
 	const form = useForm({
@@ -78,16 +78,16 @@ export function ApplicationForm({
 		onSubmit: ({ value }) => persistApplication(value, true),
 	});
 
-	const dates = interviewDays(period.interviewStartAt, period.interviewEndAt, period.timezone);
+	const dates = listInterviewDays(period.interviewStartAt, period.interviewEndAt, period.timezone);
 	const canSaveTimes =
-		noSuitableTimes || (availability.length > 0 && validHours(availability, period));
+		hasNoSuitableTimes || (availability.length > 0 && hasValidHours(availability, period));
 	function perform(action: () => Promise<void>, fallback: string) {
 		setMessage("");
 		return run(action, undefined, fallback);
 	}
 
 	async function persistApplication(value: ApplicationValues, send = false) {
-		if (!profileConfirmed || editingProfile || !canSaveTimes || (send && !consent)) return;
+		if (!isProfileConfirmed || isEditingProfile || !canSaveTimes || (send && !consent)) return;
 		await perform(
 			async () => {
 				const saved = await saveApplication({
@@ -98,7 +98,7 @@ export function ApplicationForm({
 					consentVersion: ADMISSION_CONSENT.version,
 					...value,
 					group: value.group as Id<"internalGroups"> | typeof ADMISSION_UNSURE_GROUP,
-					availability: noSuitableTimes ? [] : availability,
+					availability: hasNoSuitableTimes ? [] : availability,
 				});
 				setRevision(saved.revision);
 				setMessage(send ? "Søknaden din er sendt." : "Utkastet er lagret.");
@@ -148,7 +148,7 @@ export function ApplicationForm({
 						{profile.studyProgram}
 						<span className="mt-1 block text-sm">{profile.year}. år</span>
 					</p>
-					{editingProfile ? (
+					{isEditingProfile ? (
 						<div className="mt-5 flex flex-col gap-4">
 							<StudentProfileFields
 								studyProgram={{ state: { value: studyProgram }, handleChange: setStudyProgram }}
@@ -167,7 +167,7 @@ export function ApplicationForm({
 						</div>
 					) : (
 						<div className="mt-4 flex flex-wrap items-center gap-3">
-							{profileConfirmed ? (
+							{isProfileConfirmed ? (
 								<output className="inline-flex items-center gap-2 text-sm">
 									<Check size={16} />
 									Bekreftet
@@ -195,7 +195,7 @@ export function ApplicationForm({
 									setProfileConfirmed(false);
 								}}
 							>
-								{profileConfirmed ? "Endre" : "Nei, endre"}
+								{isProfileConfirmed ? "Endre" : "Nei, endre"}
 							</ActionButton>
 						</div>
 					)}
@@ -238,7 +238,7 @@ export function ApplicationForm({
 							description={
 								<>
 									<a
-										href={`${midgardUrl()}/organization`}
+										href={`${getMidgardUrl()}/organization`}
 										target="_blank"
 										rel="noopener noreferrer"
 										className="text-primary underline underline-offset-4"
@@ -278,19 +278,19 @@ export function ApplicationForm({
 					<AvailabilityFields
 						dates={dates}
 						hours={period}
-						windows={noSuitableTimes ? [] : availability}
+						windows={hasNoSuitableTimes ? [] : availability}
 						onChange={(times) => {
 							setAvailability(times);
 							setNoSuitableTimes(false);
 						}}
 					/>
 					<output className="mt-3 block text-sm text-muted-foreground">
-						{noSuitableTimes ? "Ingen tider valgt" : `${availability.length} tidsrom valgt`}
+						{hasNoSuitableTimes ? "Ingen tider valgt" : `${availability.length} tidsrom valgt`}
 					</output>
 					<label htmlFor="no-suitable-times" className="mt-3 flex items-start gap-3 text-sm">
 						<Checkbox
 							id="no-suitable-times"
-							checked={noSuitableTimes}
+							checked={hasNoSuitableTimes}
 							onCheckedChange={(checked) => setNoSuitableTimes(checked === true)}
 						/>
 						<span>Ingen av tidene passer</span>
@@ -321,8 +321,9 @@ export function ApplicationForm({
 				</section>
 				<form.Subscribe selector={(state) => state.values}>
 					{(values) => {
-						const answersReady = applicationSchema.safeParse(values).success;
-						const canSave = answersReady && canSaveTimes && profileConfirmed && !editingProfile;
+						const hasValidAnswers = applicationSchema.safeParse(values).success;
+						const canSave =
+							hasValidAnswers && canSaveTimes && isProfileConfirmed && !isEditingProfile;
 						const canSubmit = canSave && consent;
 						return (
 							<div className="flex flex-wrap items-center gap-3">
@@ -353,10 +354,10 @@ export function ApplicationForm({
 	);
 }
 
-function interviewDays(startAt: number, endAt: number, timeZone: string) {
-	const first = localDateAndMinute(startAt, timeZone).day;
-	const last = localDateAndMinute(endAt, timeZone).day;
-	return calendarDaysBetween(first, last, timeZone).map((day) => ({
+function listInterviewDays(startAt: number, endAt: number, timeZone: string) {
+	const first = getLocalDateMinute(startAt, timeZone).day;
+	const last = getLocalDateMinute(endAt, timeZone).day;
+	return listCalendarDays(first, last, timeZone).map((day) => ({
 		day,
 		label: formatDay(day, "dayMonthShort"),
 	}));

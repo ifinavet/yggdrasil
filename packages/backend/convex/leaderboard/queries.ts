@@ -1,9 +1,9 @@
-import { eventSemesterRange } from "@workspace/shared/time";
+import { getEventSemesterRange } from "@workspace/shared/time";
 import { v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
 import { adminRoles, internalRoles, requireRole } from "../auth/accessRights";
 import { eventSemesterValidator } from "../events/queries";
-import { showedUp } from "../events/registrations/helpers";
+import { hasShownUp } from "../events/registrations/helpers";
 import { type QueryCtx, query } from "../functions";
 import { rankBy } from "./ranking";
 
@@ -12,22 +12,22 @@ const MAX_EVENTS_PER_INTERNAL = 2000;
 
 type Scope = { now: number; start?: number; end?: number };
 
-function eventScope(ctx: QueryCtx, scope: Scope) {
-	const inScope = new Map<Id<"events">, Promise<boolean>>();
+function createScopeFilter(ctx: QueryCtx, scope: Scope) {
+	const scopeByEventId = new Map<Id<"events">, Promise<boolean>>();
 	return (eventId: Id<"events">) => {
-		const cached = inScope.get(eventId);
+		const cached = scopeByEventId.get(eventId);
 		if (cached) return cached;
 		const result = ctx.db.get(eventId).then((event) => {
 			if (!event || event.eventStart > scope.now) return false;
 			if (scope.start !== undefined && event.eventStart < scope.start) return false;
 			return scope.end === undefined || event.eventStart < scope.end;
 		});
-		inScope.set(eventId, result);
+		scopeByEventId.set(eventId, result);
 		return result;
 	};
 }
 
-async function countInScope(
+async function countScopedEvents(
 	eventIds: Id<"events">[],
 	isInScope: (id: Id<"events">) => Promise<boolean>,
 ) {
@@ -43,8 +43,8 @@ export const internals = query({
 	},
 	handler: async (ctx, { now, semester }) => {
 		await requireRole(ctx, internalRoles);
-		const range = semester ? eventSemesterRange(semester.semester, semester.year) : {};
-		const isInScope = eventScope(ctx, { now, ...range });
+		const range = semester ? getEventSemesterRange(semester.semester, semester.year) : {};
+		const isInScope = createScopeFilter(ctx, { now, ...range });
 
 		const [internalDocs, ...adminDocs] = await Promise.all([
 			ctx.db.query("internals").take(MAX_INTERNALS),
@@ -75,13 +75,13 @@ export const internals = query({
 						.take(MAX_EVENTS_PER_INTERNAL),
 				]);
 				const attendedIds = registrations
-					.filter(({ attendanceStatus }) => showedUp(attendanceStatus))
+					.filter(({ attendanceStatus }) => hasShownUp(attendanceStatus))
 					.map(({ eventId }) => eventId);
 
 				return {
 					member: { userId, name: `${user.firstName} ${user.lastName}`, image: user.image },
-					attended: await countInScope(attendedIds, isInScope),
-					organized: await countInScope(
+					attended: await countScopedEvents(attendedIds, isInScope),
+					organized: await countScopedEvents(
 						organizers.map(({ eventId }) => eventId),
 						isInScope,
 					),
@@ -90,13 +90,13 @@ export const internals = query({
 		);
 
 		const present = members.filter((member) => member !== null);
-		const board = (key: "attended" | "organized") =>
+		const rankBoard = (key: "attended" | "organized") =>
 			rankBy(present, (member) => member[key]).map(({ member, count, rank }) => ({
 				...member,
 				count,
 				rank,
 			}));
 
-		return { attended: board("attended"), organized: board("organized") };
+		return { attended: rankBoard("attended"), organized: rankBoard("organized") };
 	},
 });

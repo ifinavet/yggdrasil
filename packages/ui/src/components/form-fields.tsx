@@ -70,8 +70,8 @@ export function LabeledField({
 			"aria-describedby": string | undefined;
 		}) => ReactNode;
 	}>) {
-	const ownId = useId();
-	const controlId = id ?? ownId;
+	const generatedId = useId();
+	const controlId = id ?? generatedId;
 	const descriptionId = `${controlId}-description`;
 	const errorId = `${controlId}-error`;
 	const invalid = isFieldInvalid(field);
@@ -224,8 +224,8 @@ export function SwitchField({
 	fieldClassName,
 	disabled,
 }: FieldText & Readonly<{ field: FormField<boolean>; disabled?: boolean }>) {
-	const ownId = useId();
-	const controlId = id ?? ownId;
+	const generatedId = useId();
+	const controlId = id ?? generatedId;
 	const descriptionId = `${controlId}-description`;
 	return (
 		<Field orientation="horizontal" className={fieldClassName}>

@@ -27,15 +27,15 @@ const codeBlock: JSONContent = {
 function renderPopover({
 	block = plainText,
 	editable = true,
-	withLink = true,
+	hasLinkMark = true,
 }: {
 	block?: JSONContent;
 	editable?: boolean;
-	withLink?: boolean;
+	hasLinkMark?: boolean;
 } = {}) {
 	const editor = new Editor({
 		element: null,
-		extensions: [StarterKit.configure({ link: false }), ...(withLink ? [Link] : [])],
+		extensions: [StarterKit.configure({ link: false }), ...(hasLinkMark ? [Link] : [])],
 		content: { type: "doc", content: [block] },
 		editable,
 	});
@@ -56,7 +56,7 @@ describe("LinkPopover", () => {
 
 	it.each([
 		["the editor is read-only", { editable: false }],
-		["the editor has no link mark", { withLink: false }],
+		["the editor has no link mark", { hasLinkMark: false }],
 	])("renders nothing when %s", (_, options) => {
 		expect(renderPopover(options)).toBe("");
 	});

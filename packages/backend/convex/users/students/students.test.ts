@@ -115,9 +115,9 @@ describe("updateYear", () => {
 		expect((await getStudent(t, second))?.graduatedAt).toBeUndefined();
 		expect(await getStudent(t, last)).toMatchObject({ year: 3, graduatedAt: NOW });
 		expect(await getStudent(t, graduated)).toMatchObject({ year: 3, graduatedAt: 1 });
-		const stillPhd = await getStudent(t, phd);
-		expect(stillPhd?.year).toBe(5);
-		expect(stillPhd?.graduatedAt).toBeUndefined();
+		const phdStudent = await getStudent(t, phd);
+		expect(phdStudent?.year).toBe(5);
+		expect(phdStudent?.graduatedAt).toBeUndefined();
 	});
 });
 
@@ -191,13 +191,13 @@ describe("graduatedProfile", () => {
 		const { t } = await setup();
 		const current = await insertUser(t, "a@example.com");
 		await insertStudent(t, current._id, { year: 2 });
-		const withoutProfile = await insertUser(t, "b@example.com");
+		const unprofiledUser = await insertUser(t, "b@example.com");
 
 		expect(
 			await asUser(t, current).query(api.users.students.queries.graduatedProfile, {}),
 		).toBeNull();
 		expect(
-			await asUser(t, withoutProfile).query(api.users.students.queries.graduatedProfile, {}),
+			await asUser(t, unprofiledUser).query(api.users.students.queries.graduatedProfile, {}),
 		).toBeNull();
 		expect(await t.query(api.users.students.queries.graduatedProfile, {})).toBeNull();
 	});

@@ -85,7 +85,7 @@ const show = (viewer: Viewer, member: Member) =>
 const open = (viewer: Viewer, overrides: Partial<ActiveMember> = {}) =>
 	show(viewer, { ...per, ...overrides });
 
-const labels = (prefix: string) =>
+const listButtonLabels = (prefix: string) =>
 	[...document.querySelectorAll("button")]
 		.map(({ ariaLabel, textContent }) => ariaLabel ?? textContent ?? "")
 		.filter((label) => label.startsWith(prefix));
@@ -106,10 +106,10 @@ async function choose(label: string, option?: string) {
 		trigger?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
 	});
 	const options = [...document.querySelectorAll<HTMLElement>('[role="option"]')];
-	const chosen = options.find(({ textContent }) => textContent === option);
+	const selectedOption = options.find(({ textContent }) => textContent === option);
 	await act(async () => {
-		chosen?.focus();
-		chosen?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+		selectedOption?.focus();
+		selectedOption?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
 	});
 	return options.map(({ textContent }) => textContent);
 }
@@ -152,7 +152,7 @@ describe("MemberDetails", () => {
 		],
 	] as const)("offers the right edits to %s", async (_who, viewer, overrides, expected) => {
 		await open(viewer, overrides);
-		expect(labels("Rediger")).toEqual(expected);
+		expect(listButtonLabels("Rediger")).toEqual(expected);
 	});
 
 	it.each([
@@ -164,7 +164,7 @@ describe("MemberDetails", () => {
 		["a super-admin on themselves", SUPER_ADMIN, { role: "super-admin", isSelf: true }, false],
 	] as const)("lets %s remove: %#", async (_who, viewer, overrides, expected) => {
 		await open(viewer, overrides);
-		expect(labels("Fjern medlem").length > 0).toBe(expected);
+		expect(listButtonLabels("Fjern medlem").length > 0).toBe(expected);
 	});
 
 	it("only edits contact details before the first sign-in", async () => {
@@ -180,12 +180,12 @@ describe("MemberDetails", () => {
 			studyProgram: undefined,
 		};
 		await show(SUPER_ADMIN, pending);
-		expect(labels("Rediger")).toEqual(CONTACT_EDITS);
-		expect(labels("Fjern medlem")).toEqual([]);
+		expect(listButtonLabels("Rediger")).toEqual(CONTACT_EDITS);
+		expect(listButtonLabels("Fjern medlem")).toEqual([]);
 		expect(container.textContent).toContain("Har ikke logget inn ennå");
 
 		await show(MEMBER, pending);
-		expect(labels("Rediger")).toEqual([]);
+		expect(listButtonLabels("Rediger")).toEqual([]);
 	});
 
 	it("shows changes and puts an old value back", async () => {
@@ -230,10 +230,10 @@ describe("MemberDetails", () => {
 	it.each([
 		["a known", "2027-01-15", true],
 		["an unknown", undefined, false],
-	] as const)("handles %s start date", async (_which, termStartsOn, expected) => {
-		await open(SUPER_ADMIN, { position: "Leder", termStartsOn });
+	] as const)("handles %s start date", async (_which, startDate, expected) => {
+		await open(SUPER_ADMIN, { position: "Leder", termStartsOn: startDate });
 		expect(container.textContent?.includes("Verv fra15.01.2027")).toBe(expected);
-		expect(labels("Rediger verv fra")).toEqual([]);
+		expect(listButtonLabels("Rediger verv fra")).toEqual([]);
 	});
 
 	it("shows one entry for changes made together", async () => {
@@ -258,7 +258,7 @@ describe("MemberDetails", () => {
 			],
 			["Lagt til i Bifrost", "1. jan. 1970"],
 		]);
-		expect(labels("Hent tilbake")).toEqual([]);
+		expect(listButtonLabels("Hent tilbake")).toEqual([]);
 	});
 
 	it.each([
@@ -286,7 +286,7 @@ describe("MemberDetails", () => {
 		["an admin on others", ADMIN, {}, true],
 	] as const)("lets %s see changes: %#", async (_who, viewer, overrides, expected) => {
 		await open(viewer, overrides);
-		expect(labels("Endringer").length > 0).toBe(expected);
+		expect(listButtonLabels("Endringer").length > 0).toBe(expected);
 	});
 
 	it.each([
@@ -294,7 +294,7 @@ describe("MemberDetails", () => {
 		["a member on themselves", MEMBER, { isSelf: true }, 0],
 	] as const)("adding a UiO address: %s", async (_case, viewer, overrides, count) => {
 		await open(viewer, { ...overrides, uioEmail: undefined });
-		expect(labels("Rediger uio-e-post")).toHaveLength(count);
+		expect(listButtonLabels("Rediger uio-e-post")).toHaveLength(count);
 	});
 
 	it("hides roles and account status from members", async () => {
@@ -314,7 +314,7 @@ describe("MemberDetails", () => {
 
 	it("offers no copy for a missing value", async () => {
 		await open(MEMBER);
-		expect(labels("Kopier privat e-post")).toEqual([]);
+		expect(listButtonLabels("Kopier privat e-post")).toEqual([]);
 	});
 
 	it("edits in place and saves one field", async () => {
@@ -360,8 +360,8 @@ describe("MemberDetails", () => {
 		["no address", undefined, []],
 	])("shows a position with %s and leaves editing to Verv", async (_what, positionEmail, copy) => {
 		await open(SUPER_ADMIN, { position: "Leder", positionEmail });
-		expect(labels("Kopier verv-e-post")).toEqual(copy);
-		expect(labels("Rediger verv-e-post")).toEqual([]);
+		expect(listButtonLabels("Kopier verv-e-post")).toEqual(copy);
+		expect(listButtonLabels("Rediger verv-e-post")).toEqual([]);
 	});
 
 	it("edits one part of a position and keeps the rest", async () => {
@@ -454,7 +454,7 @@ describe("MemberDetails", () => {
 	] as const)("shows %s the end date: %#", async (_who, viewer, position, expected) => {
 		await open(viewer, { position });
 		expect(container.textContent?.includes("Uten sluttdato")).toBe(expected);
-		expect(labels("Rediger verv til")).toEqual([]);
+		expect(listButtonLabels("Rediger verv til")).toEqual([]);
 	});
 
 	it.each([
@@ -463,7 +463,7 @@ describe("MemberDetails", () => {
 		["an admin on the board", ADMIN, "Leder", false],
 	] as const)("lets %s transfer a position: %#", async (_who, viewer, position, expected) => {
 		await open(viewer, { role: "admin", position });
-		expect(labels("Overfør vervet").length > 0).toBe(expected);
+		expect(listButtonLabels("Overfør vervet").length > 0).toBe(expected);
 	});
 
 	it.each([
@@ -502,7 +502,7 @@ describe("MemberDetails", () => {
 			),
 		);
 		expect(toggle()?.getAttribute("aria-expanded")).toBe("false");
-		expect(labels("Kopier")).toEqual([]);
+		expect(listButtonLabels("Kopier")).toEqual([]);
 		await act(async () => toggle()?.click());
 		expect(onOpenChange).toHaveBeenLastCalledWith("internal1");
 	});

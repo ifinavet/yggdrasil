@@ -5,7 +5,7 @@ import { addStudyYear, getCohortGroup, getCohortLabel } from "./audience";
 
 type Student = Pick<Doc<"students">, "_id" | "degree" | "year" | "studyProgram">;
 
-function student(
+function buildStudent(
 	id: string,
 	degree: Student["degree"],
 	year: number,
@@ -51,12 +51,15 @@ describe("addStudyYear", () => {
 	const NOW = 1_800_000_000_000;
 
 	it("keeps the stored year for students who have not graduated", () => {
-		const active = { ...student("a", "Bachelor", 2), graduatedAt: undefined };
+		const active = { ...buildStudent("a", "Bachelor", 2), graduatedAt: undefined };
 		expect(addStudyYear([active], NOW)).toEqual([active]);
 	});
 
 	it("counts graduates as years past the end of their degree", () => {
-		const graduate = { ...student("g", "Bachelor", 3), graduatedAt: NOW - 2 * 365 * DAY_MS - 1 };
+		const graduate = {
+			...buildStudent("g", "Bachelor", 3),
+			graduatedAt: NOW - 2 * 365 * DAY_MS - 1,
+		};
 		expect(addStudyYear([graduate], NOW)[0]?.year).toBe(6);
 	});
 });

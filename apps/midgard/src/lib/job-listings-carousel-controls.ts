@@ -1,5 +1,5 @@
-const JOB_LISTINGS_VISIBLE_AT_ONCE = 3;
+const MAX_VISIBLE_JOB_LISTINGS = 3;
 
 export function hasJobListingsCarouselControls(listingCount: number) {
-	return listingCount > JOB_LISTINGS_VISIBLE_AT_ONCE;
+	return listingCount > MAX_VISIBLE_JOB_LISTINGS;
 }

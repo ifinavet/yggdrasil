@@ -16,13 +16,13 @@ import { vi } from "vitest";
 import type { Doc, Id } from "../convex/_generated/dataModel";
 import type { MutationCtx } from "../convex/_generated/server";
 import type { AccessRole } from "../convex/auth/accessRights";
-import { hideDeletedFromWriter } from "../convex/deletions/database";
-import { builtInFoodItemId } from "../convex/events/food";
+import { guardDatabaseWriter } from "../convex/deletions/database";
+import { ensureBuiltInFoodItem } from "../convex/events/food";
 import type { MutationCtx as LiveMutationCtx } from "../convex/functions";
-import { SEED_PRODUCT_NAMES, seedProductsIfEmpty } from "../convex/products/seed";
+import { SEED_PRODUCT_NAMES, seedMissingProducts } from "../convex/products/seed";
 import schema from "../convex/schema";
 import { CONSENT_VERSION, FORM_VERSION } from "../convex/semesterPlanning/rules";
-import { semesterForEvent } from "../convex/semesterPlanning/semesters/helper";
+import { resolveEventSemester } from "../convex/semesterPlanning/semesters/helper";
 
 const convexModules = {
 	...import.meta.glob(["../convex/**/*.*s", "!../convex/**/*.test.ts"]),
@@ -160,7 +160,7 @@ export async function grantRole(
 }
 
 export async function insertFoodItem(t: TestBackend, slug: FoodItem = "pizza") {
-	return await t.run((ctx) => builtInFoodItemId(ctx, slug));
+	return await t.run((ctx) => ensureBuiltInFoodItem(ctx, slug));
 }
 
 export async function insertEvent(
@@ -175,7 +175,7 @@ export async function insertEvent(
 			teaser: "",
 			description: "",
 			eventStart,
-			semesterId: await semesterForEvent(ctx, eventStart),
+			semesterId: await resolveEventSemester(ctx, eventStart),
 			registrationOpens: Date.now() - DAY_MS,
 			participationLimit: 10,
 			location: "Ole-Johan Dahls hus",
@@ -230,7 +230,7 @@ export function runLive<Output>(
 	t: TestBackend,
 	read: (ctx: LiveMutationCtx) => Promise<Output>,
 ): Promise<Output> {
-	return t.run((ctx) => read({ ...ctx, db: hideDeletedFromWriter(ctx.db) }));
+	return t.run((ctx) => read({ ...ctx, db: guardDatabaseWriter(ctx.db) }));
 }
 
 export async function endUndoWindow(t: TestBackend) {
@@ -238,7 +238,7 @@ export async function endUndoWindow(t: TestBackend) {
 	await t.finishInProgressScheduledFunctions();
 }
 
-export async function registrationById(
+export async function loadRegistration(
 	t: TestBackend,
 	registrationId: Id<"registrations">,
 ): Promise<Doc<"registrations"> | null> {
@@ -249,10 +249,10 @@ export async function getRegistrationStatus(
 	t: TestBackend,
 	registrationId: Id<"registrations">,
 ): Promise<Doc<"registrations">["status"] | null> {
-	return (await registrationById(t, registrationId))?.status ?? null;
+	return (await loadRegistration(t, registrationId))?.status ?? null;
 }
 
-export async function registrationsForEvent(
+export async function loadEventRegistrations(
 	t: TestBackend,
 	eventId: Id<"events">,
 ): Promise<Doc<"registrations">[]> {
@@ -280,10 +280,10 @@ export async function countRegistrationsForEvent(
 	t: TestBackend,
 	eventId: Id<"events">,
 ): Promise<number> {
-	return (await registrationsForEvent(t, eventId)).length;
+	return (await loadEventRegistrations(t, eventId)).length;
 }
 
-export async function emailsWithStatus(
+export async function listStatusEmails(
 	t: TestBackend,
 	eventId: Id<"events">,
 	status: Doc<"registrations">["status"],
@@ -339,7 +339,7 @@ export async function sumPoints(t: TestBackend, studentId: Id<"students">): Prom
 	return points.reduce((total, point) => total + point.severity, 0);
 }
 
-export async function pointEmailsAfterDelay(t: TestBackend) {
+export async function listDelayedPointEmails(t: TestBackend) {
 	await t.finishAllScheduledFunctions(vi.runAllTimers);
 	return listScheduledRecipients(t, "sendGottenPointsEmail");
 }
@@ -400,8 +400,8 @@ export async function insertSemester(
 
 type SeedProductKey = keyof typeof SEED_PRODUCT_NAMES;
 
-export async function seededProductId(ctx: MutationCtx, key: SeedProductKey) {
-	await seedProductsIfEmpty(ctx);
+export async function getSeededProductId(ctx: MutationCtx, key: SeedProductKey) {
+	await seedMissingProducts(ctx);
 	const product = await ctx.db
 		.query("products")
 		.withIndex("by_name", (q) => q.eq("name", SEED_PRODUCT_NAMES[key]))
@@ -411,7 +411,7 @@ export async function seededProductId(ctx: MutationCtx, key: SeedProductKey) {
 }
 
 export async function getProductId(t: TestBackend, key: SeedProductKey) {
-	return await t.run((ctx) => seededProductId(ctx, key));
+	return await t.run((ctx) => getSeededProductId(ctx, key));
 }
 
 export async function uploadLogo(t: TestBackend, contentType = "image/png") {
@@ -444,7 +444,7 @@ export async function insertApplication(
 				fetchedAt: Date.now(),
 			},
 			contact: { name: "Ingrid Solberg", email: "ingrid@fjordkode.no", phone: "+4741234567" },
-			productId: overrides.productId ?? (await seededProductId(ctx, "regularEvent")),
+			productId: overrides.productId ?? (await getSeededProductId(ctx, "regularEvent")),
 			minStudents: 25,
 			maxStudents: 40,
 			description: "Presentasjon og kodeoppgave.",
@@ -466,7 +466,7 @@ export async function insertApplication(
 	);
 }
 
-export async function applicationById(t: TestBackend, applicationId: Id<"companyApplications">) {
+export async function loadApplication(t: TestBackend, applicationId: Id<"companyApplications">) {
 	const application = await t.run((ctx) => ctx.db.get(applicationId));
 	if (!application) throw new Error("Expected the application to exist.");
 	return application;

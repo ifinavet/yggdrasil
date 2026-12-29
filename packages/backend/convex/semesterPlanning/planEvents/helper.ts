@@ -3,7 +3,7 @@ import { type Infer, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { companyWithLogo } from "../../events/queries";
 import type { MutationCtx, QueryCtx } from "../../functions";
-import { loadEventTeam, teamFields } from "../applications/helper";
+import { buildTeamFields, loadEventTeam } from "../applications/helper";
 
 export const planEventRowValidator = v.object({
 	planEventId: v.optional(v.id("semesterPlanEvents")),
@@ -35,18 +35,18 @@ export async function toEventRow(
 	return {
 		...(planEventId ? { planEventId } : {}),
 		eventId: event._id,
-		date: eventDate(event),
+		date: getEventDate(event),
 		eventStart: event.eventStart,
 		title: event.title,
 		companyName: company.name,
 		...(company.logoUrl ? { logoUrl: company.logoUrl } : {}),
 		published: event.published,
 		participationLimit: event.participationLimit,
-		...teamFields(team),
+		...buildTeamFields(team),
 	};
 }
 
-export function eventDate(event: Pick<Doc<"events">, "eventStart">): string {
+export function getEventDate(event: Pick<Doc<"events">, "eventStart">): string {
 	return osloToday(event.eventStart);
 }
 

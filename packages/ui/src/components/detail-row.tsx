@@ -28,8 +28,8 @@ export function DetailRow({
 	className?: string;
 	renderEditor?: (close: () => void) => ReactNode;
 }>) {
-	const [editRequested, setEditRequested] = useState(false);
-	const editing = editRequested && renderEditor !== undefined;
+	const [isEditRequested, setEditRequested] = useState(false);
+	const editing = isEditRequested && renderEditor !== undefined;
 	const editButton = useRef<HTMLButtonElement>(null);
 	const wasEditing = useRef(false);
 

@@ -1,8 +1,8 @@
 "use client";
 import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
-import { defaultOfferDeadline } from "@workspace/shared/admissions";
-import { DATE_PATTERNS, formatOsloDate, osloDateTimeToEpoch } from "@workspace/shared/time";
+import { calculateOfferDeadline } from "@workspace/shared/admissions";
+import { convertOsloDateTime, DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog";
 import { Field, FieldLabel } from "@workspace/ui/components/field";
@@ -31,7 +31,7 @@ export function OfferDialog({
 	const deadline =
 		candidate.offerDeadline && candidate.offerStatus !== "expired"
 			? candidate.offerDeadline
-			: defaultOfferDeadline(Date.now(), retentionAt);
+			: calculateOfferDeadline(Date.now(), retentionAt);
 	const form = useForm({
 		defaultValues: {
 			deadline: formatOsloDate(deadline, DATE_PATTERNS.inputDateTime),
@@ -46,7 +46,7 @@ export function OfferDialog({
 						throw new ConvexError("Velg en gyldig arbeidsgruppe eller fjern valget.");
 					const [date, time] = value.deadline.split("T");
 					await setDecision({
-						offerDeadline: osloDateTimeToEpoch(date ?? "", time ?? ""),
+						offerDeadline: convertOsloDateTime(date ?? "", time ?? ""),
 						applicationId: candidate._id,
 						expectedRevision: candidate.revision,
 						decision: "accepted",

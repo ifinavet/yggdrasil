@@ -11,7 +11,7 @@ type CompanyChangesDoc = Infer<typeof companyChanges>;
 type RequestSource =
 	{ orderId: Id<"jobListingOrders"> } | { applicationId: Id<"companyApplications"> };
 
-export async function requestedChanges(
+export async function sanitizeCompanyChanges(
 	ctx: MutationCtx,
 	requested: CompanyChanges | undefined,
 ): Promise<CompanyChangesDoc | undefined> {

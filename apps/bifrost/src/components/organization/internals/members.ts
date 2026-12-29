@@ -46,15 +46,15 @@ export const BOARD_SECTION = "Styret";
 export const PENDING_TEXT = "Har ikke logget inn ennå";
 const NO_GROUP_SECTION = "Uten gruppe";
 
-export function contactIssue(field: ContactField, input: string) {
+export function findContactIssue(field: ContactField, input: string) {
 	return input.trim() ? contactSchemas[field].safeParse(input).error?.issues[0] : undefined;
 }
 
-export function memberTitle(member: Pick<Member, "position" | "group">) {
+export function getMemberTitle(member: Pick<Member, "position" | "group">) {
 	return isBoardMember(member) ? member.position : member.group;
 }
 
-export function boardMemberFields(member: ActiveMember) {
+export function buildBoardMemberFields(member: ActiveMember) {
 	const { _id, userId, position, group, role } = member;
 	return { id: _id, userId, position, group, role: role ?? "internal" };
 }
@@ -65,8 +65,8 @@ export function filterMembers(members: readonly Member[], query: string) {
 		const { phone, privateEmail } = member.contact;
 		const texts = [
 			member.fullName,
-			sectionName(member),
-			memberTitle(member),
+			getSectionName(member),
+			getMemberTitle(member),
 			member.group,
 			member.email,
 			member.uioEmail,
@@ -85,11 +85,11 @@ function rank(member: Member) {
 	return (member.pending ? undefined : member.rank) ?? UNRANKED;
 }
 
-function sectionName(member: Member) {
+function getSectionName(member: Member) {
 	return isBoardMember(member) ? BOARD_SECTION : member.group.trim() || NO_GROUP_SECTION;
 }
 
-function sectionOrder(name: string) {
+function getSectionRank(name: string) {
 	if (name === BOARD_SECTION) return 0;
 	return name === NO_GROUP_SECTION ? 2 : 1;
 }
@@ -97,7 +97,7 @@ function sectionOrder(name: string) {
 export function groupMembers(members: readonly Member[]) {
 	const sections = new Map<string, Member[]>();
 	for (const member of members) {
-		const name = sectionName(member);
+		const name = getSectionName(member);
 		sections.set(name, [...(sections.get(name) ?? []), member]);
 	}
 	return [...sections]
@@ -111,6 +111,7 @@ export function groupMembers(members: readonly Member[]) {
 			),
 		}))
 		.sort(
-			(a, b) => sectionOrder(a.name) - sectionOrder(b.name) || a.name.localeCompare(b.name, "nb"),
+			(a, b) =>
+				getSectionRank(a.name) - getSectionRank(b.name) || a.name.localeCompare(b.name, "nb"),
 		);
 }

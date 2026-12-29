@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { isActiveStatus, semesterName } from "@workspace/shared/semester/labels";
+import { formatSemesterName, isActiveStatus } from "@workspace/shared/semester/labels";
 import { Button } from "@workspace/ui/components/button";
 import { CompanyLogo } from "@workspace/ui/components/company-logo";
 import { Panel } from "@workspace/ui/components/panel";
@@ -79,7 +79,7 @@ export function ApplicationPage({
 						{companyName}
 					</Heading>
 					<p className="mt-0.5 text-caption text-muted-foreground tabular-nums">
-						{context && `${semesterName(context.semester.term, context.semester.year)} · `}
+						{context && `${formatSemesterName(context.semester.term, context.semester.year)} · `}
 						søkte {formatMoment(application._creationTime, "longDay")} via Hugin
 					</p>
 				</div>

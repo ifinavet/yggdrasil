@@ -4,7 +4,7 @@ import type { MutationCtx } from "../../functions";
 import { internalMutation } from "../../functions";
 import { literalUnion } from "../../lib/validators";
 import { sendEventEmail } from "../planning/helpers";
-import { reminderSentText } from "../slack/messages";
+import { formatReminderSentText } from "../slack/messages";
 import { queueEventNotification } from "../slack/state";
 import { REMINDER_KINDS } from "./schedule";
 
@@ -73,7 +73,7 @@ export async function recordReminderSent(ctx: MutationCtx, emailId: string, type
 		ctx,
 		delivery.eventId,
 		`reminder-sent:${delivery.kind}`,
-		reminderSentText(delivery.kind),
+		formatReminderSentText(delivery.kind),
 	);
 	return true;
 }

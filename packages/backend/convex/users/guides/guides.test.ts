@@ -48,10 +48,10 @@ describe("seen guide steps", () => {
 
 	it("keeps guides and users apart", async () => {
 		const { t, as } = await setupUser();
-		const other = asUser(t, await insertUser(t, "annen@example.test"));
+		const secondUser = asUser(t, await insertUser(t, "annen@example.test"));
 		await as.mutation(markSeen, { guide, step: "checklist" });
 		expect(await as.query(seen, { guide: ORGANIZATION_GUIDE_STORAGE_KEY })).toEqual([]);
-		expect(await other.query(seen, { guide })).toEqual([]);
+		expect(await secondUser.query(seen, { guide })).toEqual([]);
 	});
 
 	it("shows the guide again after a reset", async () => {

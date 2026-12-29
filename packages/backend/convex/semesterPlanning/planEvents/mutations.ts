@@ -3,7 +3,7 @@ import { deletionReceipt, softDelete } from "../../deletions/softDelete";
 import { mutation } from "../../functions";
 import { requireSemesterPlanner } from "../access";
 import { requireEditorActor } from "../applicationLifecycle";
-import { eventsInSemester, refuseIfSemesterClosed, requireSemester } from "../semesters/helper";
+import { listSemesterEvents, requireEditableSemester, requireSemester } from "../semesters/helper";
 import { isEventPlanned } from "./helper";
 
 export const addEvent = mutation({
@@ -13,7 +13,7 @@ export const addEvent = mutation({
 		const actor = await requireEditorActor(ctx);
 
 		const semester = await requireSemester(ctx, semesterId);
-		refuseIfSemesterClosed(semester);
+		requireEditableSemester(semester);
 
 		const event = await ctx.db.get(eventId);
 		if (!event) throw new ConvexError("Arrangementet ble ikke funnet.");
@@ -37,7 +37,7 @@ export const removeEvent = mutation({
 
 		const planEvent = await ctx.db.get(planEventId);
 		if (!planEvent) throw new ConvexError("Arrangementet er ikke i planen.");
-		refuseIfSemesterClosed(await requireSemester(ctx, planEvent.semesterId));
+		requireEditableSemester(await requireSemester(ctx, planEvent.semesterId));
 
 		return await softDelete(ctx, {
 			kind: "planEvent",
@@ -54,11 +54,11 @@ export const importFromCalendar = mutation({
 		const actor = await requireEditorActor(ctx);
 
 		const semester = await requireSemester(ctx, semesterId);
-		refuseIfSemesterClosed(semester);
+		requireEditableSemester(semester);
 
 		let added = 0;
 		let skipped = 0;
-		for (const event of await eventsInSemester(ctx, semesterId)) {
+		for (const event of await listSemesterEvents(ctx, semesterId)) {
 			if (await isEventPlanned(ctx, event._id)) {
 				skipped++;
 				continue;

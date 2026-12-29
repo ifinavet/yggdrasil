@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { editorRoles, requireRole } from "../auth/accessRights";
 import { mutation } from "../functions";
 
-function externalPageIdentifier(title: string) {
+function buildPageIdentifier(title: string) {
 	return title
 		.toLowerCase()
 		.replaceAll("æ", "ae")
@@ -84,7 +84,7 @@ export const updateExternalPage = mutation({
 
 		await ctx.db.patch(id, {
 			title,
-			identifier: externalPageIdentifier(title),
+			identifier: buildPageIdentifier(title),
 			content,
 			published,
 			updatedAt: Date.now(),
@@ -102,7 +102,7 @@ export const createExternalPage = mutation({
 		await requireRole(ctx, editorRoles);
 
 		await ctx.db.insert("externalPages", {
-			identifier: externalPageIdentifier(title),
+			identifier: buildPageIdentifier(title),
 			title,
 			content,
 			published,

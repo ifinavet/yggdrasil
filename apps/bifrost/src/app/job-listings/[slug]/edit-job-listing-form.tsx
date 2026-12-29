@@ -5,8 +5,8 @@ import type { Id } from "@workspace/backend/convex/dataModel";
 import {
 	DATE_PATTERNS,
 	formatOsloDate,
-	jobListingLatestDeadline,
-	jobListingPublishedAt,
+	getLatestListingDeadline,
+	getListingPublishTime,
 } from "@workspace/shared/time";
 import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { useMutation, useQuery } from "convex/react";
@@ -82,8 +82,8 @@ export default function EditJobListingForm({
 		applicationUrl: jobListing.applicationUrl,
 	};
 
-	const publishedAt = jobListingPublishedAt(jobListing) ?? Date.now();
-	const latestDeadline = new Date(jobListingLatestDeadline(publishedAt));
+	const publishedAt = getListingPublishTime(jobListing) ?? Date.now();
+	const latestDeadline = new Date(getLatestListingDeadline(publishedAt));
 
 	const handlePrimaryFormSubmit = (values: JobListingFormValues) => handleUpdate(values, true);
 

@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({
 	useSearchParams: () => new URLSearchParams(navigation.search),
 }));
 
-function insightParams(search: string) {
+function renderInsightParams(search: string) {
 	navigation.search = search;
 	let params!: ReturnType<typeof useInsightParams>;
 	function Harness() {
@@ -35,7 +35,7 @@ describe("useInsightParams", () => {
 			"/insight?foodProduct=Bedriftspresentasjon+og+mat",
 		],
 	])("links and navigates from ?%s with %o to %s", (search, changes, href) => {
-		const { hrefWith, update } = insightParams(search);
+		const { hrefWith, update } = renderInsightParams(search);
 
 		expect(hrefWith(changes)).toBe(href);
 		update(changes);

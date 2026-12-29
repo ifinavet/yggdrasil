@@ -1,6 +1,6 @@
 import { EVENT_SEMESTER_LABELS, EVENT_SEMESTERS, type EventSemester } from "../time/event-semester";
 import { PRODUCT_CATEGORIES, type ProductCategory } from "./categories";
-import { tierTotalOre, type VolumeTier } from "./money";
+import { calculateTierTotalOre, type VolumeTier } from "./money";
 
 export type SemesterRef = { semester: EventSemester; year: number };
 
@@ -22,32 +22,32 @@ export const STATS_WINDOW_SIZE = 10;
 export const ROLLING_AVERAGE_SIZE = 4;
 export const LAPSED_AFTER_SEMESTERS = 2;
 
-export function semesterKey({ semester, year }: SemesterRef): string {
+export function buildSemesterKey({ semester, year }: SemesterRef): string {
 	return `${year}-${EVENT_SEMESTERS.indexOf(semester)}`;
 }
 
-export function semesterLabel({ semester, year }: SemesterRef): string {
+export function formatSemesterLabel({ semester, year }: SemesterRef): string {
 	return `${EVENT_SEMESTER_LABELS[semester]} ${year}`;
 }
 
-function twoDigitYear(year: number): string {
+function formatTwoDigitYear(year: number): string {
 	return String(year).slice(-2);
 }
 
-export function semesterAbbreviation({ semester, year }: SemesterRef): string {
-	return `${EVENT_SEMESTER_LABELS[semester].charAt(0)}${twoDigitYear(year)}`;
+export function formatSemesterAbbreviation({ semester, year }: SemesterRef): string {
+	return `${EVENT_SEMESTER_LABELS[semester].charAt(0)}${formatTwoDigitYear(year)}`;
 }
 
-export function compactSemesterLabel({ semester, year }: SemesterRef): string {
-	return `${EVENT_SEMESTER_LABELS[semester]} ${twoDigitYear(year)}`;
+export function formatCompactSemesterLabel({ semester, year }: SemesterRef): string {
+	return `${EVENT_SEMESTER_LABELS[semester]} ${formatTwoDigitYear(year)}`;
 }
 
-export function semesterFromKey(key: string): SemesterRef {
+export function parseSemesterKey(key: string): SemesterRef {
 	const [year, index] = key.split("-").map(Number);
 	return { semester: EVENT_SEMESTERS[index as number] as EventSemester, year: year as number };
 }
 
-export function previousSemesters(from: SemesterRef, count: number): SemesterRef[] {
+export function listPreviousSemesters(from: SemesterRef, count: number): SemesterRef[] {
 	const semesters: SemesterRef[] = [];
 	let current = from;
 	for (let index = 0; index < count; index++) {
@@ -60,11 +60,11 @@ export function previousSemesters(from: SemesterRef, count: number): SemesterRef
 	return semesters;
 }
 
-export function statsWindow(current: SemesterRef): SemesterRef[] {
-	return previousSemesters(current, STATS_WINDOW_SIZE).reverse();
+export function listStatsWindow(current: SemesterRef): SemesterRef[] {
+	return listPreviousSemesters(current, STATS_WINDOW_SIZE).reverse();
 }
 
-export function sameSemesterLastYear({ semester, year }: SemesterRef): SemesterRef {
+export function getLastYearSemester({ semester, year }: SemesterRef): SemesterRef {
 	return { semester, year: year - 1 };
 }
 
@@ -85,7 +85,7 @@ type ListingProduct = {
 	volumeTiers: readonly VolumeTier[];
 };
 
-export function datedListingSales(
+export function listDatedListingSales(
 	listings: readonly SoldListing[],
 	product: ListingProduct,
 ): Sale[] {
@@ -93,7 +93,7 @@ export function datedListingSales(
 	return [...listings]
 		.sort((a, b) => a.soldAt - b.soldAt)
 		.map((listing) => {
-			const key = `${listing.companyId}:${semesterKey(listing)}`;
+			const key = `${listing.companyId}:${buildSemesterKey(listing)}`;
 			const sold = soldBefore.get(key) ?? 0;
 			soldBefore.set(key, sold + 1);
 			return {
@@ -108,7 +108,8 @@ export function datedListingSales(
 				quantity: 1,
 				revenueOre: listing.sponsored
 					? 0
-					: tierTotalOre(product.volumeTiers, sold + 1) - tierTotalOre(product.volumeTiers, sold),
+					: calculateTierTotalOre(product.volumeTiers, sold + 1) -
+						calculateTierTotalOre(product.volumeTiers, sold),
 				guessed: listing.guessed,
 				soldAt: listing.soldAt,
 				listingType: listing.listingType,
@@ -116,13 +117,16 @@ export function datedListingSales(
 		});
 }
 
-export function jobListingSales(listings: readonly SoldListing[], product: ListingProduct): Sale[] {
-	const byCompanyAndSemester = new Map<string, Sale>();
-	for (const sale of datedListingSales(listings, product)) {
-		const key = `${sale.companyId}:${semesterKey(sale)}`;
-		const total = byCompanyAndSemester.get(key);
+export function calculateJobListingSales(
+	listings: readonly SoldListing[],
+	product: ListingProduct,
+): Sale[] {
+	const companySemesterSales = new Map<string, Sale>();
+	for (const sale of listDatedListingSales(listings, product)) {
+		const key = `${sale.companyId}:${buildSemesterKey(sale)}`;
+		const total = companySemesterSales.get(key);
 		if (!total) {
-			byCompanyAndSemester.set(key, { ...sale, listingType: undefined });
+			companySemesterSales.set(key, { ...sale, listingType: undefined });
 			continue;
 		}
 		total.quantity += 1;
@@ -130,20 +134,20 @@ export function jobListingSales(listings: readonly SoldListing[], product: Listi
 		total.soldAt = sale.soldAt;
 		total.guessed ||= sale.guessed;
 	}
-	return [...byCompanyAndSemester.values()];
+	return [...companySemesterSales.values()];
 }
 
-export function countedSales(sales: readonly Sale[]): Sale[] {
+export function listCountedSales(sales: readonly Sale[]): Sale[] {
 	return sales.filter((sale) => !sale.excluded);
 }
 
-export function salesInSemester(sales: readonly Sale[], key: string | null): Sale[] {
-	return key === null ? [...sales] : sales.filter((sale) => semesterKey(sale) === key);
+export function filterSemesterSales(sales: readonly Sale[], key: string | null): Sale[] {
+	return key === null ? [...sales] : sales.filter((sale) => buildSemesterKey(sale) === key);
 }
 
-export function salesInWindow(sales: readonly Sale[], window: readonly SemesterRef[]): Sale[] {
-	const keys = new Set(window.map(semesterKey));
-	return sales.filter((sale) => keys.has(semesterKey(sale)));
+export function filterWindowSales(sales: readonly Sale[], window: readonly SemesterRef[]): Sale[] {
+	const keys = new Set(window.map(buildSemesterKey));
+	return sales.filter((sale) => keys.has(buildSemesterKey(sale)));
 }
 
 export function isJobListingSale(sale: Pick<Sale, "category">): boolean {
@@ -154,7 +158,7 @@ const sumRevenue = (sales: readonly Sale[]) =>
 	sales.reduce((sum, sale) => sum + sale.revenueOre, 0);
 const sumQuantity = (sales: readonly Sale[]) => sales.reduce((sum, sale) => sum + sale.quantity, 0);
 
-function payingCompanyIds(sales: readonly Sale[]): Set<string> {
+function collectPayingCompanyIds(sales: readonly Sale[]): Set<string> {
 	return new Set(sales.filter((sale) => sale.revenueOre > 0).map((sale) => sale.companyId));
 }
 
@@ -171,7 +175,7 @@ export type SalesTotals = {
 
 const average = (total: number, count: number) => (count === 0 ? null : total / count);
 
-export function salesTotals(sales: readonly Sale[]): SalesTotals {
+export function calculateSalesTotals(sales: readonly Sale[]): SalesTotals {
 	const events = sales.filter((sale) => !isJobListingSale(sale));
 	const listings = sales.filter(isJobListingSale);
 	const pricedPresentations = events.filter(
@@ -187,14 +191,14 @@ export function salesTotals(sales: readonly Sale[]): SalesTotals {
 			sumRevenue(pricedPresentations),
 			sumQuantity(pricedPresentations),
 		),
-		payingCompanies: payingCompanyIds(sales).size,
+		payingCompanies: collectPayingCompanyIds(sales).size,
 		jobListings,
 		jobListingRevenueOre,
 		averageJobListingPriceOre: average(jobListingRevenueOre, jobListings),
 	};
 }
 
-export function percentChange(current: number, previous: number | null): number | null {
+export function calculatePercentChange(current: number, previous: number | null): number | null {
 	if (!previous) return null;
 	return ((current - previous) / previous) * 100;
 }
@@ -206,13 +210,13 @@ export type SalesOverview = {
 	returningCompanies: number;
 };
 
-function firstPurchaseKeys(sales: readonly Sale[]): Map<string, string> {
+function findFirstPurchaseKeys(sales: readonly Sale[]): Map<string, string> {
 	const first = new Map<string, string>();
 	for (const sale of sales) {
 		if (sale.revenueOre <= 0) continue;
-		const key = semesterKey(sale);
-		const known = first.get(sale.companyId);
-		if (known === undefined || key < known) first.set(sale.companyId, key);
+		const key = buildSemesterKey(sale);
+		const earliestKey = first.get(sale.companyId);
+		if (earliestKey === undefined || key < earliestKey) first.set(sale.companyId, key);
 	}
 	return first;
 }
@@ -222,44 +226,44 @@ function purchaseSemesterCounts(sales: readonly Sale[]): Map<string, Set<string>
 	for (const sale of sales) {
 		if (sale.revenueOre <= 0) continue;
 		const keys = semesters.get(sale.companyId) ?? new Set<string>();
-		keys.add(semesterKey(sale));
+		keys.add(buildSemesterKey(sale));
 		semesters.set(sale.companyId, keys);
 	}
 	return semesters;
 }
 
 function countReturningCompanies(sales: readonly Sale[], key: string): number {
-	const first = firstPurchaseKeys(sales);
-	return [...payingCompanyIds(salesInSemester(sales, key))].filter(
+	const first = findFirstPurchaseKeys(sales);
+	return [...collectPayingCompanyIds(filterSemesterSales(sales, key))].filter(
 		(companyId) => (first.get(companyId) as string) < key,
 	).length;
 }
 
-export function salesOverview(
+export function buildSalesOverview(
 	sales: readonly Sale[],
 	window: readonly SemesterRef[],
 	selectedKey: string | null,
 ): SalesOverview {
 	if (selectedKey === null) {
-		const inWindow = salesInWindow(sales, window);
+		const windowSales = filterWindowSales(sales, window);
 		return {
-			totals: salesTotals(inWindow),
+			totals: calculateSalesTotals(windowSales),
 			previous: null,
 			comparedWith: null,
-			returningCompanies: [...purchaseSemesterCounts(inWindow).values()].filter(
+			returningCompanies: [...purchaseSemesterCounts(windowSales).values()].filter(
 				(keys) => keys.size > 1,
 			).length,
 		};
 	}
 
-	const selected = semesterFromKey(selectedKey);
-	const lastYear = sameSemesterLastYear(selected);
-	const lastYearSales = salesInSemester(sales, semesterKey(lastYear));
+	const selected = parseSemesterKey(selectedKey);
+	const lastYear = getLastYearSemester(selected);
+	const lastYearSales = filterSemesterSales(sales, buildSemesterKey(lastYear));
 	const hasComparison = lastYearSales.length > 0;
 
 	return {
-		totals: salesTotals(salesInSemester(sales, selectedKey)),
-		previous: hasComparison ? salesTotals(lastYearSales) : null,
+		totals: calculateSalesTotals(filterSemesterSales(sales, selectedKey)),
+		previous: hasComparison ? calculateSalesTotals(lastYearSales) : null,
 		comparedWith: hasComparison ? lastYear : null,
 		returningCompanies: countReturningCompanies(sales, selectedKey),
 	};
@@ -273,13 +277,13 @@ export type SemesterRevenue = SemesterRef & {
 	rollingAverageOre: number | null;
 };
 
-export function revenuePerSemester(
+export function calculateSemesterRevenue(
 	sales: readonly Sale[],
 	window: readonly SemesterRef[],
 ): SemesterRevenue[] {
 	const rows = window.map((semester) => {
-		const semesterSales = salesInSemester(sales, semesterKey(semester));
-		const bySeries = Object.fromEntries(
+		const semesterSales = filterSemesterSales(sales, buildSemesterKey(semester));
+		const seriesRevenue = Object.fromEntries(
 			PRODUCT_CATEGORIES.map((series) => [
 				series,
 				sumRevenue(semesterSales.filter((sale) => sale.category === series)),
@@ -287,10 +291,10 @@ export function revenuePerSemester(
 		) as Record<ProductCategory, number>;
 		return {
 			...semester,
-			key: semesterKey(semester),
-			label: semesterLabel(semester),
+			key: buildSemesterKey(semester),
+			label: formatSemesterLabel(semester),
 			revenueOre: sumRevenue(semesterSales),
-			bySeries,
+			bySeries: seriesRevenue,
 			rollingAverageOre: null as number | null,
 		};
 	});
@@ -310,7 +314,7 @@ export type ProductMixRow = {
 	revenueOre: number;
 };
 
-export function productMix(sales: readonly Sale[]): ProductMixRow[] {
+export function calculateProductMix(sales: readonly Sale[]): ProductMixRow[] {
 	const rows = new Map<string, ProductMixRow>();
 	for (const sale of sales) {
 		const row = rows.get(sale.productId) ?? {
@@ -335,14 +339,14 @@ export type CompanyActivity = SemesterRef & {
 	new: number;
 };
 
-export function companyActivity(
+export function buildCompanyActivity(
 	sales: readonly Sale[],
 	window: readonly SemesterRef[],
 ): CompanyActivity[] {
-	const first = firstPurchaseKeys(sales);
+	const first = findFirstPurchaseKeys(sales);
 	return window.map((semester) => {
-		const key = semesterKey(semester);
-		const paying = [...payingCompanyIds(salesInSemester(sales, key))];
+		const key = buildSemesterKey(semester);
+		const paying = [...collectPayingCompanyIds(filterSemesterSales(sales, key))];
 		const fresh = paying.filter((companyId) => first.get(companyId) === key).length;
 		return { ...semester, key, returning: paying.length - fresh, new: fresh };
 	});
@@ -358,20 +362,23 @@ export type SemesterRevenueSources = SemesterRef & {
 	totalOre: number;
 };
 
-export function revenueSources(
+export function calculateRevenueSources(
 	sales: readonly Sale[],
 	window: readonly SemesterRef[],
 ): SemesterRevenueSources[] {
-	const first = firstPurchaseKeys(sales);
+	const first = findFirstPurchaseKeys(sales);
 	return window.map((semester) => {
-		const key = semesterKey(semester);
-		const byCompany = new Map<string, number>();
+		const key = buildSemesterKey(semester);
+		const companyRevenues = new Map<string, number>();
 		let newOre = 0;
-		for (const sale of salesInSemester(sales, key)) {
-			byCompany.set(sale.companyId, (byCompany.get(sale.companyId) ?? 0) + sale.revenueOre);
+		for (const sale of filterSemesterSales(sales, key)) {
+			companyRevenues.set(
+				sale.companyId,
+				(companyRevenues.get(sale.companyId) ?? 0) + sale.revenueOre,
+			);
 			if (first.get(sale.companyId) === key) newOre += sale.revenueOre;
 		}
-		const amounts = [...byCompany.values()].sort((a, b) => b - a);
+		const amounts = [...companyRevenues.values()].sort((a, b) => b - a);
 		const totalOre = amounts.reduce((sum, amount) => sum + amount, 0);
 		const topOre = amounts.slice(0, TOP_COMPANIES).reduce((sum, amount) => sum + amount, 0);
 		return { ...semester, key, newOre, returningOre: totalOre - newOre, topOre, totalOre };
@@ -389,32 +396,34 @@ export type CompanyHistory = {
 	customerSince: SemesterRef;
 };
 
-export function companyHistories(
+export function buildCompanyHistories(
 	sales: readonly Sale[],
 	window: readonly SemesterRef[],
 ): CompanyHistory[] {
-	const first = firstPurchaseKeys(sales);
-	const paidInWindow = salesInWindow(sales, window).filter((sale) => sale.revenueOre > 0);
+	const first = findFirstPurchaseKeys(sales);
+	const paidWindowSales = filterWindowSales(sales, window).filter((sale) => sale.revenueOre > 0);
 	const histories = new Map<string, CompanyHistory>();
-	for (const sale of paidInWindow) {
+	for (const sale of paidWindowSales) {
 		const history = histories.get(sale.companyId) ?? {
 			companyId: sale.companyId,
 			companyName: sale.companyName,
 			excluded: sale.excluded,
-			revenueBySemester: Object.fromEntries(window.map((semester) => [semesterKey(semester), 0])),
+			revenueBySemester: Object.fromEntries(
+				window.map((semester) => [buildSemesterKey(semester), 0]),
+			),
 			activeSemesters: 0,
 			totalOre: 0,
 			lastPurchase: { semester: sale.semester, year: sale.year },
-			customerSince: semesterFromKey(first.get(sale.companyId) as string),
+			customerSince: parseSemesterKey(first.get(sale.companyId) as string),
 		};
-		const key = semesterKey(sale);
+		const key = buildSemesterKey(sale);
 		history.revenueBySemester[key] = (history.revenueBySemester[key] as number) + sale.revenueOre;
 		history.totalOre += sale.revenueOre;
 		histories.set(sale.companyId, history);
 	}
 	for (const history of histories.values()) {
 		const active = window.filter(
-			(semester) => (history.revenueBySemester[semesterKey(semester)] as number) > 0,
+			(semester) => (history.revenueBySemester[buildSemesterKey(semester)] as number) > 0,
 		);
 		history.activeSemesters = active.length;
 		history.lastPurchase = active.at(-1) as SemesterRef;
@@ -424,12 +433,12 @@ export function companyHistories(
 	);
 }
 
-export function lapsedCompanies(
+export function listLapsedCompanies(
 	histories: readonly CompanyHistory[],
 	window: readonly SemesterRef[],
 ): CompanyHistory[] {
-	const recentKeys = new Set(window.slice(-(LAPSED_AFTER_SEMESTERS + 1)).map(semesterKey));
-	return histories.filter((history) => !recentKeys.has(semesterKey(history.lastPurchase)));
+	const recentKeys = new Set(window.slice(-(LAPSED_AFTER_SEMESTERS + 1)).map(buildSemesterKey));
+	return histories.filter((history) => !recentKeys.has(buildSemesterKey(history.lastPurchase)));
 }
 
 export type ProductSalesSummary = {
@@ -439,19 +448,19 @@ export type ProductSalesSummary = {
 	shareOfRevenue: number | null;
 };
 
-export function productSalesSummary(
+export function summarizeProductSales(
 	sales: readonly Sale[],
 	window: readonly SemesterRef[],
 	productId: string,
 ): ProductSalesSummary {
-	const inWindow = salesInWindow(sales, window);
-	const productSales = inWindow.filter((sale) => sale.productId === productId);
+	const windowSales = filterWindowSales(sales, window);
+	const productSales = windowSales.filter((sale) => sale.productId === productId);
 	const revenueOre = sumRevenue(productSales);
-	const totalRevenue = sumRevenue(inWindow);
+	const totalRevenue = sumRevenue(windowSales);
 	return {
 		quantityBySemester: window.map((semester) => ({
 			semester,
-			quantity: sumQuantity(salesInSemester(productSales, semesterKey(semester))),
+			quantity: sumQuantity(filterSemesterSales(productSales, buildSemesterKey(semester))),
 		})),
 		quantity: sumQuantity(productSales),
 		revenueOre,

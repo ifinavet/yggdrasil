@@ -1,4 +1,4 @@
-import { decisionLocked } from "@workspace/shared/admissions";
+import { isDecisionLocked } from "@workspace/shared/admissions";
 import { v } from "convex/values";
 import { pick } from "convex-helpers";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -8,11 +8,11 @@ import { type QueryCtx, query } from "../functions";
 import { EMAIL_DELIVERY_FAILURE_STATUSES } from "../lib/emailDelivery";
 import { fullName } from "../users/names";
 import { MAX_INTERNAL_GROUPS } from "../users/organization/groups";
-import { offeredGroup } from "../users/organization/membership";
+import { findOfferedGroup } from "../users/organization/membership";
 import { listActiveOperations } from "./delivery/workflow";
 import { acceptsApplications, canWithdraw, MAX_APPLICATIONS } from "./rules";
 
-export function currentPeriod(ctx: QueryCtx) {
+export function findCurrentPeriod(ctx: QueryCtx) {
 	return ctx.db
 		.query("admissionPeriods")
 		.withIndex("by_deletedAt", (q) => q.eq("deletedAt", undefined))
@@ -30,7 +30,7 @@ export function findApplication(
 		.unique();
 }
 
-export function submittedApplications(
+export function listSubmittedApplications(
 	ctx: QueryCtx,
 	periodId: Id<"admissionPeriods">,
 	limit = MAX_APPLICATIONS,
@@ -43,7 +43,7 @@ export function submittedApplications(
 		.take(limit);
 }
 
-export async function cancellationRecipients(
+export async function loadCancellationRecipients(
 	ctx: QueryCtx,
 	interviews: Doc<"admissionInterviews">[],
 ) {
@@ -60,15 +60,15 @@ export async function cancellationRecipients(
 	return recipients;
 }
 
-export function closeReview(
+export function buildReviewFingerprint(
 	applications: Doc<"admissionApplications">[],
 	interviews: Doc<"admissionInterviews">[],
 	recipients: ReadonlyMap<Id<"admissionApplications">, string>,
 ) {
-	const byId = <T extends { _id: string }>(rows: readonly T[]) =>
+	const sortById = <T extends { _id: string }>(rows: readonly T[]) =>
 		[...rows].sort((a, b) => a._id.localeCompare(b._id));
 	return JSON.stringify([
-		byId(applications).map((app) => [
+		sortById(applications).map((app) => [
 			app._id,
 			app.userId,
 			app.revision,
@@ -76,7 +76,7 @@ export function closeReview(
 			app.decisionSentAt,
 			app.offerStatus,
 		]),
-		byId(interviews).map((row) => [
+		sortById(interviews).map((row) => [
 			row._id,
 			row.applicationId,
 			row.revision,
@@ -87,7 +87,7 @@ export function closeReview(
 	]);
 }
 
-export function scheduledInterviews(
+export function listScheduledInterviews(
 	ctx: QueryCtx,
 	periodId: Id<"admissionPeriods">,
 	limit = MAX_APPLICATIONS,
@@ -100,7 +100,7 @@ export function scheduledInterviews(
 		.take(limit);
 }
 
-export function currentInterview(ctx: QueryCtx, applicationId: Id<"admissionApplications">) {
+export function findCurrentInterview(ctx: QueryCtx, applicationId: Id<"admissionApplications">) {
 	return ctx.db
 		.query("admissionInterviews")
 		.withIndex("by_applicationId_and_superseded", (q) =>
@@ -109,18 +109,18 @@ export function currentInterview(ctx: QueryCtx, applicationId: Id<"admissionAppl
 		.unique();
 }
 
-export async function applicationInterviews(
+export async function listApplicationInterviews(
 	ctx: QueryCtx,
 	applicationIds: Id<"admissionApplications">[],
 ) {
-	const interviews = await Promise.all(applicationIds.map((id) => currentInterview(ctx, id)));
+	const interviews = await Promise.all(applicationIds.map((id) => findCurrentInterview(ctx, id)));
 	return interviews.filter((row) => row !== null);
 }
 
-async function applicantView(ctx: QueryCtx, application: Doc<"admissionApplications">) {
-	const interview = await currentInterview(ctx, application._id);
+async function buildApplicantView(ctx: QueryCtx, application: Doc<"admissionApplications">) {
+	const interview = await findCurrentInterview(ctx, application._id);
 	return {
-		readOnly: decisionLocked(application) || application.offerStatus === "expired",
+		readOnly: isDecisionLocked(application) || application.offerStatus === "expired",
 		...pick(application, [
 			"_id",
 			"status",
@@ -135,7 +135,7 @@ async function applicantView(ctx: QueryCtx, application: Doc<"admissionApplicati
 		decisionSentAt: application.decisionSentAt,
 		offerGroup:
 			application.decisionSentAt && application.decision === "accepted"
-				? await offeredGroup(ctx, application)
+				? await findOfferedGroup(ctx, application)
 				: undefined,
 		offerStatus: application.decisionSentAt ? application.offerStatus : "none",
 		offerDeadline: application.decisionSentAt ? application.offerDeadline : undefined,
@@ -152,7 +152,7 @@ export const applicationContext = query({
 	args: { now: v.number() },
 	handler: async (ctx, { now }) => {
 		const user = await getCurrentUserOrThrow(ctx);
-		const period = await currentPeriod(ctx);
+		const period = await findCurrentPeriod(ctx);
 		if (!period || period.status === "closing") return null;
 		const application = await findApplication(ctx, period._id, user._id);
 		return {
@@ -170,7 +170,7 @@ export const applicationContext = query({
 				"dayEnd",
 			]),
 			isOpen: acceptsApplications(period, now),
-			application: application ? await applicantView(ctx, application) : null,
+			application: application ? await buildApplicantView(ctx, application) : null,
 		};
 	},
 });
@@ -178,7 +178,7 @@ export const applicationContext = query({
 export const openApplicationWindow = query({
 	args: { now: v.number() },
 	handler: async (ctx, { now }) => {
-		const period = await currentPeriod(ctx);
+		const period = await findCurrentPeriod(ctx);
 		if (period?.hidden !== false || !acceptsApplications(period, now)) return null;
 		return pick(period, ["applicationStartAt", "applicationEndAt"]);
 	},
@@ -200,7 +200,7 @@ export const adminOverview = query({
 	args: { periodId: v.optional(v.id("admissionPeriods")) },
 	handler: async (ctx, { periodId }) => {
 		await requireRole(ctx, adminRoles);
-		const period = periodId ? await ctx.db.get(periodId) : await currentPeriod(ctx);
+		const period = periodId ? await ctx.db.get(periodId) : await findCurrentPeriod(ctx);
 		if (!period || period.deletedAt !== undefined) return null;
 		const jobs = (await listActiveOperations(ctx, period._id)).filter(
 			(job) => job.state === "inProgress" || job.state === "failed",
@@ -230,24 +230,24 @@ export const adminOverview = query({
 			return {
 				period,
 				semester,
-				closeReview: closeReview([], [], new Map()),
+				closeReview: buildReviewFingerprint([], [], new Map()),
 				candidates: [],
 				interviews: [],
 				interviewers: [],
 				jobs,
 				deliveryIssues: [],
 			};
-		const applications = await submittedApplications(ctx, period._id);
+		const applications = await listSubmittedApplications(ctx, period._id);
 		const groups = await ctx.db
 			.query("internalGroups")
 			.withIndex("by_name")
 			.take(MAX_INTERNAL_GROUPS);
 		const groupNames = new Map(groups.map((group) => [group._id, group.name]));
-		const allInterviews = await applicationInterviews(
+		const allInterviews = await listApplicationInterviews(
 			ctx,
 			applications.map((app) => app._id),
 		);
-		const byApplication = new Map(
+		const interviewsByApplication = new Map(
 			allInterviews
 				.filter((row) => row.status !== "discarded")
 				.map((row) => [row.applicationId, row]),
@@ -255,14 +255,14 @@ export const adminOverview = query({
 		const candidates = await Promise.all(
 			applications.map(async (application) => {
 				const user = await ctx.db.get(application.userId);
-				const interview = byApplication.get(application._id);
+				const interview = interviewsByApplication.get(application._id);
 				let groupName = "";
 				if (application.group === "unsure") groupName = "Usikker ennå";
 				else if (application.group)
 					groupName = groupNames.get(application.group) ?? "Arbeidsgruppen finnes ikke lenger";
 				return {
 					...application,
-					reviewedGroup: await offeredGroup(ctx, application),
+					reviewedGroup: await findOfferedGroup(ctx, application),
 					groupId: application.group === "unsure" ? undefined : application.group,
 					group: groupName,
 					name: user ? fullName(user) : "",
@@ -292,10 +292,10 @@ export const adminOverview = query({
 		return {
 			period,
 			semester,
-			closeReview: closeReview(
+			closeReview: buildReviewFingerprint(
 				applications,
 				interviews,
-				await cancellationRecipients(ctx, interviews),
+				await loadCancellationRecipients(ctx, interviews),
 			),
 			candidates,
 			interviews,

@@ -26,14 +26,14 @@ export function PlanTab({
 	canEdit,
 }: Readonly<{ semester: Doc<"semesters">; canEdit: boolean }>) {
 	const past = hasSemesterEnded(semester, Date.now());
-	const ofSemester = { semesterId: semester._id };
+	const semesterArgs = { semesterId: semester._id };
 	const [filter, setFilter] = useState<PlanFilter>(NO_FILTER);
-	const details = useQuery(api.semesterPlanning.semesters.queries.get, ofSemester);
-	const rows = useQuery(api.semesterPlanning.applications.queries.getPlan, ofSemester);
-	const events = useQuery(api.semesterPlanning.planEvents.queries.listForSemester, ofSemester);
+	const details = useQuery(api.semesterPlanning.semesters.queries.get, semesterArgs);
+	const rows = useQuery(api.semesterPlanning.applications.queries.getPlan, semesterArgs);
+	const events = useQuery(api.semesterPlanning.planEvents.queries.listForSemester, semesterArgs);
 	const applications = useQuery(
 		api.semesterPlanning.applications.queries.listForSemester,
-		canEdit ? ofSemester : "skip",
+		canEdit ? semesterArgs : "skip",
 	);
 
 	const loading = !events || !details || !rows || (canEdit && !applications);

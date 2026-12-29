@@ -35,7 +35,7 @@ const schema = z.object({
 		.max(CONFIRM_EMAIL_LIMITS.text, `Teksten kan ha høyst ${CONFIRM_EMAIL_LIMITS.text} tegn.`),
 });
 
-function stored(value: string, fallback: string): string {
+function getOverrideValue(value: string, fallback: string): string {
 	return value.trim() === fallback ? "" : value.trim();
 }
 
@@ -56,8 +56,8 @@ export function ConfirmEmailForm({ semester }: Readonly<{ semester: Doc<"semeste
 			try {
 				await updateSettings({
 					semesterId: semester._id,
-					confirmEmailSubject: stored(value.subject, CONFIRM_EMAIL_DEFAULTS.subject),
-					confirmEmailText: stored(value.text, CONFIRM_EMAIL_DEFAULTS.text),
+					confirmEmailSubject: getOverrideValue(value.subject, CONFIRM_EMAIL_DEFAULTS.subject),
+					confirmEmailText: getOverrideValue(value.text, CONFIRM_EMAIL_DEFAULTS.text),
 				});
 				formApi.reset(value);
 				toast.success("Bekreftelses-e-posten er lagret.");

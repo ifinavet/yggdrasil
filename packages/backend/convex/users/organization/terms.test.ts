@@ -1,4 +1,4 @@
-import { boardTermEnd } from "@workspace/shared/organization/term";
+import { getBoardTermEnd } from "@workspace/shared/organization/term";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { insertInternalGroup } from "../../../test/admissions-fixtures";
 import {
@@ -28,7 +28,7 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-describe("boardTermEnd", () => {
+describe("getBoardTermEnd", () => {
 	it.each([
 		["2026-01-01T12:00:00Z", "2027-01-15"],
 		["2026-01-15T12:00:00Z", "2027-01-15"],
@@ -40,7 +40,7 @@ describe("boardTermEnd", () => {
 		["2026-12-15T12:00:00Z", "2028-01-15"],
 		["2026-12-31T23:30:00Z", "2028-01-15"],
 	])("ends a position that starts %s on %s", (start, end) => {
-		expect(boardTermEnd(Date.parse(start))).toBe(end);
+		expect(getBoardTermEnd(Date.parse(start))).toBe(end);
 	});
 });
 
@@ -55,14 +55,14 @@ async function setupBoard() {
 	const positionId = await insertPosition(t, "Leder");
 	const holderId = await insertInternal(t, holder._id, "Leder", { positionId, groupId });
 	const successorId = await insertInternal(t, successor._id, "Intern", { groupId });
-	const save = (id: Id<"internals">, userId: Id<"users">, termEndsOn?: string) =>
+	const save = (id: Id<"internals">, userId: Id<"users">, termEndDate?: string) =>
 		asUser(t, caller).mutation(upsertBoardMember, {
 			id,
 			userId,
 			position: "Leder",
 			group: "Styret",
 			role: "admin",
-			termEndsOn,
+			termEndsOn: termEndDate,
 		});
 	return { t, caller, positionId, holder, holderId, successor, successorId, save };
 }
@@ -78,7 +78,7 @@ const readRole = (t: TestBackend, userId: Id<"users">) =>
 		return right?.role;
 	});
 
-describe("termEndsOn", () => {
+describe("termEndDate", () => {
 	it("defaults for a new board member", async () => {
 		const { t, successor, successorId, save } = await setupBoard();
 		await save(successorId, successor._id);
@@ -108,9 +108,9 @@ describe("termEndsOn", () => {
 
 	it.each(["2026-01-23", "2025-12-15", "2027-02-30", "15.01.2027"])(
 		"refuses %s",
-		async (termEndsOn) => {
+		async (termEndDate) => {
 			const { t, holder, holderId, save } = await setupBoard();
-			expect(await getRefusalMessage(save(holderId, holder._id, termEndsOn))).toBe(
+			expect(await getRefusalMessage(save(holderId, holder._id, termEndDate))).toBe(
 				"Velg en dato frem i tid.",
 			);
 			expect(await read(t, holderId)).not.toHaveProperty("termEndsOn");

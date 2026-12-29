@@ -1,6 +1,6 @@
 import { getAuthToken } from "@workspace/auth";
 import { api } from "@workspace/backend/convex/api";
-import { registrantTotals } from "@workspace/shared/feedback/report";
+import { calculateRegistrantTotals } from "@workspace/shared/feedback/report";
 import DegreeChart from "@workspace/ui/components/feedback/degree-chart";
 import ProgramsChart from "@workspace/ui/components/feedback/programs-chart";
 import { Heading } from "@workspace/ui/components/title";
@@ -32,7 +32,7 @@ async function Report({ params }: Readonly<{ params: Promise<{ slug: string }> }
 		{ token },
 	);
 
-	const { degreeTotals, programTotals } = registrantTotals(registrantsInfo);
+	const { degreeTotals, programTotals } = calculateRegistrantTotals(registrantsInfo);
 
 	return (
 		<div className="space-y-4">

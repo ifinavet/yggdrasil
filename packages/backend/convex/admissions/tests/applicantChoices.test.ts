@@ -2,11 +2,11 @@ import { ADMISSION_CONSENT } from "@workspace/shared/admissions";
 import { DAY_MS } from "@workspace/shared/time";
 import { expect, it } from "vitest";
 import {
-	admissionApplicationFixture,
-	applicationFields,
+	buildApplicationFields,
+	buildInterviewFields,
+	buildSubmissionArgs,
+	createApplicationFixture,
 	insertInterview,
-	interviewFields,
-	submission,
 } from "../../../test/admissions-fixtures";
 import { finishOperation } from "../../../test/admissions-workflow";
 import { insertStudent } from "../../../test/fixtures";
@@ -17,7 +17,7 @@ import { MAX_APPLICATIONS } from "../rules";
 const withdraw = api.admissions.mutations.withdrawApplication;
 it("only the applicant can withdraw and release a published interview", async () => {
 	const { t, periodId, applicationId, adminClient, applicantClient, now } =
-		await admissionApplicationFixture({ status: "published", applicationEndAt: Date.now() - 1 });
+		await createApplicationFixture({ status: "published", applicationEndAt: Date.now() - 1 });
 	const interviewId = await insertInterview(t, periodId, applicationId, { publishedAt: now });
 	const args = { applicationId, expectedRevision: 1 };
 	await expect(adminClient.mutation(withdraw, args)).rejects.toThrow();
@@ -40,7 +40,7 @@ it("only the applicant can withdraw and release a published interview", async ()
 it.each([{ decisionQueuedAt: 1 }, { decisionSentAt: 1 }, { offerStatus: "pending" as const }])(
 	"protects queued and sent decisions %o",
 	async (fields) => {
-		const { applicantClient, applicationId } = await admissionApplicationFixture({}, fields);
+		const { applicantClient, applicationId } = await createApplicationFixture({}, fields);
 		await expect(
 			applicantClient.mutation(withdraw, { applicationId, expectedRevision: 1 }),
 		).rejects.toThrow("trekkes");
@@ -48,7 +48,7 @@ it.each([{ decisionQueuedAt: 1 }, { decisionSentAt: 1 }, { offerStatus: "pending
 );
 
 it("hides a withdrawn draft interview and lets the applicant submit again during intake", async () => {
-	const { t, periodId, applicationId, applicantClient } = await admissionApplicationFixture(
+	const { t, periodId, applicationId, applicantClient } = await createApplicationFixture(
 		{},
 		{ decision: "accepted", reviewedWorkspaceEmail: "test@ifinavet.no" },
 	);
@@ -59,7 +59,10 @@ it("hides a withdrawn draft interview and lets the applicant submit again during
 	const app = await t.run((ctx) => ctx.db.get(applicationId));
 	if (!app) throw new Error("Missing application");
 	await insertStudent(t, app.userId);
-	await applicantClient.mutation(api.admissions.mutations.saveApplication, submission(periodId, 2));
+	await applicantClient.mutation(
+		api.admissions.mutations.saveApplication,
+		buildSubmissionArgs(periodId, 2),
+	);
 	const restored = await t.run((ctx) => ctx.db.get(applicationId));
 	expect(restored).toMatchObject({
 		status: "submitted",
@@ -72,7 +75,7 @@ it("hides a withdrawn draft interview and lets the applicant submit again during
 
 it("withdraws during publication and cleans the appointment without losing the application", async () => {
 	const { t, periodId, adminClient, applicantClient, applicationId } =
-		await admissionApplicationFixture();
+		await createApplicationFixture();
 	const startAt = Date.now() + 3 * DAY_MS;
 	const interviewId = await insertInterview(t, periodId, applicationId, {
 		startAt,
@@ -87,7 +90,7 @@ it.each(["before", "after"])(
 	"saveApplication: cancellation finishes %s reapplying",
 	async (order) => {
 		const { t, periodId, applicationId, applicant, applicantClient, adminClient, now } =
-			await admissionApplicationFixture();
+			await createApplicationFixture();
 		await insertStudent(t, applicant._id);
 		const interviewId = await insertInterview(t, periodId, applicationId, {
 			publishedAt: now,
@@ -98,12 +101,12 @@ it.each(["before", "after"])(
 		if (order === "before") await finish();
 		await applicantClient.mutation(
 			api.admissions.mutations.saveApplication,
-			submission(periodId, 2),
+			buildSubmissionArgs(periodId, 2),
 		);
 		const context = await applicantClient.query(api.admissions.queries.applicationContext, { now });
 		expect(context?.application?.interviewStatus).toBeNull();
-		const board = () => adminClient.query(api.admissions.queries.adminOverview, { periodId });
-		expect((await board())?.candidates[0]?.interviewStatus).toBeNull();
+		const loadBoard = () => adminClient.query(api.admissions.queries.adminOverview, { periodId });
+		expect((await loadBoard())?.candidates[0]?.interviewStatus).toBeNull();
 		const schedule = await adminClient.query(
 			internal.admissions.interviews.schedule.scheduleContext,
 			{ periodId },
@@ -112,14 +115,14 @@ it.each(["before", "after"])(
 		if (order === "after") {
 			const replacement = await insertInterview(t, periodId, applicationId);
 			await finish();
-			expect((await board())?.candidates[0]?.interview?._id).toBe(replacement);
+			expect((await loadBoard())?.candidates[0]?.interview?._id).toBe(replacement);
 		}
 		expect(await t.run((ctx) => ctx.db.get(interviewId))).toMatchObject({ status: "discarded" });
 	},
 );
 
 it("enforces the same interview hours on submitted times as on the form", async () => {
-	const { t, periodId, applicant, applicantClient, now } = await admissionApplicationFixture(
+	const { t, periodId, applicant, applicantClient, now } = await createApplicationFixture(
 		{},
 		{ status: "draft" },
 	);
@@ -129,7 +132,7 @@ it("enforces the same interview hours on submitted times as on the form", async 
 	for (const start of [480, 547]) {
 		await expect(
 			applicantClient.mutation(api.admissions.mutations.saveApplication, {
-				...submission(periodId, 1),
+				...buildSubmissionArgs(periodId, 1),
 				availability: [{ day, start, end: 660 }],
 			}),
 		).rejects.toThrow("tider");
@@ -138,7 +141,7 @@ it("enforces the same interview hours on submitted times as on the form", async 
 
 it("keeps contact details and interview notes in the board view", async () => {
 	const { adminClient, applicantClient, applicationId, periodId, now } =
-		await admissionApplicationFixture();
+		await createApplicationFixture();
 	const note = { applicationId, expectedRevision: 1, note: "Private panel note" };
 	await expect(applicantClient.mutation(api.admissions.mutations.addNote, note)).rejects.toThrow();
 	await adminClient.mutation(api.admissions.mutations.addNote, note);
@@ -157,17 +160,16 @@ it("keeps contact details and interview notes in the board view", async () => {
 });
 
 it("scheduleContext: withdrawn applicants at capacity", async () => {
-	const { t, adminClient, applicationId, applicant, periodId } =
-		await admissionApplicationFixture();
+	const { t, adminClient, applicationId, applicant, periodId } = await createApplicationFixture();
 	await t.run(async (ctx) => {
 		for (let i = 0; i < MAX_APPLICATIONS; i++) {
 			const id = await ctx.db.insert(
 				"admissionApplications",
-				applicationFields(periodId, applicant._id, { status: "withdrawn" }),
+				buildApplicationFields(periodId, applicant._id, { status: "withdrawn" }),
 			);
 			await ctx.db.insert(
 				"admissionInterviews",
-				interviewFields(periodId, id, { status: i % 2 ? "discarded" : "cancelled" }),
+				buildInterviewFields(periodId, id, { status: i % 2 ? "discarded" : "cancelled" }),
 			);
 		}
 	});

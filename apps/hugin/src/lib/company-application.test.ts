@@ -2,28 +2,28 @@ import { applicationFormSchema } from "@workspace/shared/semester/application";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	type ApplicationDraft,
-	answeredCount,
 	applicationDraftSchema,
-	draftErrors,
-	draftSemesterId,
-	emptyDraft,
-	firstInvalidQuestion,
+	countAnsweredQuestions,
+	createEmptyDraft,
+	findDraftErrors,
+	findInvalidQuestion,
 	parseStudentCount,
 	REQUIRED_QUESTIONS,
+	selectDraftSemesterId,
 	toSubmission,
 } from "./company-application";
 import {
-	billingLines,
-	calendarMonths,
+	calculateCalendarMonths,
 	compactDateList,
-	productDescription,
+	formatBillingLines,
+	formatProductDescription,
 } from "./company-application-format";
-import { loadDraft, saveDraft, storedDraftSemesterId } from "./company-application-storage";
+import { loadDraft, loadDraftSemesterId, saveDraft } from "./company-application-storage";
 import type { CompanyReview } from "./company-changes";
 
 function completeDraft(overrides: Partial<ApplicationDraft> = {}): ApplicationDraft {
 	return {
-		...emptyDraft(),
+		...createEmptyDraft(),
 		company: { orgNumber: "924773189", name: "FJORDKODE AS", organizationForm: "AS" },
 		newCompany: { displayName: "Fjordkode", description: "<p>Betaling</p>", logo: "storage-1" },
 		contact: { name: "Ingrid Solberg", email: "ingrid@fjordkode.no", phone: "+47 412 34 567" },
@@ -47,10 +47,13 @@ function completeDraft(overrides: Partial<ApplicationDraft> = {}): ApplicationDr
 	};
 }
 
-const onFile = { displayName: "Fjordkode", description: "<p>Betaling</p>" };
-const companyOnFile = { name: onFile.displayName, description: onFile.description };
+const registeredProfile = { displayName: "Fjordkode", description: "<p>Betaling</p>" };
+const companyOnFile = {
+	name: registeredProfile.displayName,
+	description: registeredProfile.description,
+};
 
-function registeredDraft(review: Partial<CompanyReview>): ApplicationDraft {
+function createRegisteredDraft(review: Partial<CompanyReview>): ApplicationDraft {
 	return completeDraft({
 		company: { orgNumber: "924773189", name: "Fjordkode", companyId: "company-1" },
 		...review,
@@ -59,15 +62,15 @@ function registeredDraft(review: Partial<CompanyReview>): ApplicationDraft {
 
 describe("company application draft", () => {
 	it("reports every required question as unanswered on an empty draft", () => {
-		const errors = draftErrors(emptyDraft());
-		expect(answeredCount(errors)).toBe(0);
+		const errors = findDraftErrors(createEmptyDraft());
+		expect(countAnsweredQuestions(errors)).toBe(0);
 		for (const key of REQUIRED_QUESTIONS) expect(errors[key]).toBeTruthy();
 		expect(errors.additionalInfo).toBeUndefined();
-		expect(firstInvalidQuestion(errors)).toBe("company");
+		expect(findInvalidQuestion(errors)).toBe("company");
 	});
 
 	it("accepts a complete draft and trims optional text to what the backend takes", () => {
-		expect(draftErrors(completeDraft())).toEqual({});
+		expect(findDraftErrors(completeDraft())).toEqual({});
 		const form = applicationFormSchema.parse(toSubmission(completeDraft()));
 		expect(form.orgNumber).toBe("924773189");
 		expect(form.minStudents).toBe(25);
@@ -77,13 +80,13 @@ describe("company application draft", () => {
 			reference: "PO-2027-014",
 			ehfInvoice: true,
 		});
-		expect(answeredCount({})).toBe(REQUIRED_QUESTIONS.length);
+		expect(countAnsweredQuestions({})).toBe(REQUIRED_QUESTIONS.length);
 	});
 
 	it("needs a company picked from the registry", () => {
-		const errors = draftErrors(completeDraft({ company: null }));
+		const errors = findDraftErrors(completeDraft({ company: null }));
 		expect(errors.company).toBe("Velg bedriften.");
-		expect(firstInvalidQuestion(errors)).toBe("company");
+		expect(findInvalidQuestion(errors)).toBe("company");
 	});
 
 	it.each([
@@ -92,18 +95,18 @@ describe("company application draft", () => {
 		["logo", "", "Last opp en logo."],
 	])("needs %s for a new company", (part, value, message) => {
 		const { newCompany } = completeDraft();
-		const errors = draftErrors(completeDraft({ newCompany: { ...newCompany, [part]: value } }));
+		const errors = findDraftErrors(completeDraft({ newCompany: { ...newCompany, [part]: value } }));
 		expect(errors).toEqual({ [`newCompany.${part}`]: message });
-		expect(firstInvalidQuestion(errors)).toBe("company");
-		expect(answeredCount(errors)).toBe(REQUIRED_QUESTIONS.length - 1);
+		expect(findInvalidQuestion(errors)).toBe("company");
+		expect(countAnsweredQuestions(errors)).toBe(REQUIRED_QUESTIONS.length - 1);
 	});
 
 	it("sends no company profile for a registered company", () => {
 		const draft = completeDraft({
 			company: { orgNumber: "924773189", name: "Fjordkode", companyId: "company-1" },
-			newCompany: emptyDraft().newCompany,
+			newCompany: createEmptyDraft().newCompany,
 		});
-		expect(draftErrors(draft)).toEqual({});
+		expect(findDraftErrors(draft)).toEqual({});
 		expect(applicationFormSchema.parse(toSubmission(draft)).newCompany).toBeUndefined();
 	});
 
@@ -111,23 +114,23 @@ describe("company application draft", () => {
 		["no answer", { companyCorrect: "" }, { companyCorrect: "Svar ja eller nei." }],
 		[
 			"a no without changes",
-			{ companyCorrect: "no", companyChanges: { ...onFile, logo: "" } },
+			{ companyCorrect: "no", companyChanges: { ...registeredProfile, logo: "" } },
 			{ companyChanges: "Endre minst ett felt, eller svar ja." },
 		],
 		["a yes", { companyCorrect: "yes" }, {}],
 	] as const)("checks a registered company with %s", (_case, review, expected) => {
-		const draft = registeredDraft(review);
-		const errors = draftErrors(draft, undefined, companyOnFile);
+		const draft = createRegisteredDraft(review);
+		const errors = findDraftErrors(draft, undefined, companyOnFile);
 		expect(errors).toEqual(expected);
-		expect(answeredCount(errors)).toBe(
+		expect(countAnsweredQuestions(errors)).toBe(
 			REQUIRED_QUESTIONS.length - (Object.keys(expected).length > 0 ? 1 : 0),
 		);
 	});
 
 	it("sends only the fields a registered company changed", () => {
-		const draft = registeredDraft({
+		const draft = createRegisteredDraft({
 			companyCorrect: "no",
-			companyChanges: { ...onFile, displayName: "Fjordkode Norge", logo: "" },
+			companyChanges: { ...registeredProfile, displayName: "Fjordkode Norge", logo: "" },
 		});
 		expect(toSubmission(draft, companyOnFile).companyChanges).toEqual({
 			displayName: "Fjordkode Norge",
@@ -139,17 +142,17 @@ describe("company application draft", () => {
 
 	it("reads a stored draft saved before the company profile existed", () => {
 		const { newCompany: _, ...stored } = completeDraft();
-		expect(applicationDraftSchema.parse(stored).newCompany).toEqual(emptyDraft().newCompany);
+		expect(applicationDraftSchema.parse(stored).newCompany).toEqual(createEmptyDraft().newCompany);
 	});
 
 	it("shows the student cap straight away, even while other answers are missing", () => {
 		const products = [{ _id: "product-1", name: "Ordinær bedriftspresentasjon", maxStudents: 40 }];
-		const draft = { ...emptyDraft(), productId: "product-1", students: "30-60" };
-		expect(draftErrors(draft, products).students).toBe(
+		const draft = { ...createEmptyDraft(), productId: "product-1", students: "30-60" };
+		expect(findDraftErrors(draft, products).students).toBe(
 			"Ordinær bedriftspresentasjon har plass til 40.",
 		);
-		expect(draftErrors({ ...draft, students: "30-40" }, products).students).toBeUndefined();
-		expect(draftErrors(draft, [{ _id: "product-2", name: "Stor" }]).students).toBeUndefined();
+		expect(findDraftErrors({ ...draft, students: "30-40" }, products).students).toBeUndefined();
+		expect(findDraftErrors(draft, [{ _id: "product-2", name: "Stor" }]).students).toBeUndefined();
 	});
 
 	it.each([
@@ -163,30 +166,30 @@ describe("company application draft", () => {
 	});
 
 	it("asks for a number when the student count cannot be read", () => {
-		const errors = draftErrors(completeDraft({ students: "mange" }));
+		const errors = findDraftErrors(completeDraft({ students: "mange" }));
 		expect(errors.students).toBe("Skriv et antall, for eksempel 30 eller 20–40.");
 	});
 
 	it("rejects a minimum above the maximum", () => {
-		const errors = draftErrors(completeDraft({ students: "40–20" }));
+		const errors = findDraftErrors(completeDraft({ students: "40–20" }));
 		expect(errors.students).toMatch(/Minste antall/);
 	});
 
 	it("leaves food purchasing for later when there is no food", () => {
 		const draft = completeDraft({ foodAndDrinks: false, foodPurchasedBy: "" });
 		expect(toSubmission(draft).foodPurchasedBy).toBe("undecided");
-		expect(draftErrors(draft)).toEqual({});
+		expect(findDraftErrors(draft)).toEqual({});
 	});
 
 	it("counts a missing food purchaser against the food question", () => {
-		const errors = draftErrors(completeDraft({ foodAndDrinks: true, foodPurchasedBy: "" }));
+		const errors = findDraftErrors(completeDraft({ foodAndDrinks: true, foodPurchasedBy: "" }));
 		expect(errors.foodPurchasedBy).toBeTruthy();
-		expect(firstInvalidQuestion(errors)).toBe("foodAndDrinks");
-		expect(answeredCount(errors)).toBe(REQUIRED_QUESTIONS.length - 1);
+		expect(findInvalidQuestion(errors)).toBe("foodAndDrinks");
+		expect(countAnsweredQuestions(errors)).toBe(REQUIRED_QUESTIONS.length - 1);
 	});
 
 	it("requires consent and at least one date", () => {
-		const errors = draftErrors(completeDraft({ consent: false, availableDates: [] }));
+		const errors = findDraftErrors(completeDraft({ consent: false, availableDates: [] }));
 		expect(errors.consent).toBeTruthy();
 		expect(errors.availableDates).toBe("Velg minst én dato.");
 	});
@@ -207,12 +210,12 @@ describe("company application billing", () => {
 		["reference", "Skriv en referanseperson."],
 	])("needs the %s", (field, message) => {
 		const draft = completeDraft({ billing: { ...billing, [field]: " " } });
-		expect(draftErrors(draft).billing).toBe(message);
+		expect(findDraftErrors(draft).billing).toBe(message);
 	});
 
 	it("sends the chosen address instead of the typed one", () => {
 		const draft = completeDraft({ billing: { ...billing, addressId: "saved" } });
-		expect(draftErrors(draft)).toEqual({});
+		expect(findDraftErrors(draft)).toEqual({});
 		expect(applicationFormSchema.parse(toSubmission(draft)).billing).toEqual({
 			addressId: "saved",
 			reference: "PO-2027-014",
@@ -221,8 +224,8 @@ describe("company application billing", () => {
 	});
 
 	it("needs a reference with a chosen address", () => {
-		const draft = completeDraft({ billing: { ...emptyDraft().billing, addressId: "saved" } });
-		expect(draftErrors(draft).billing).toBe("Skriv en referanseperson.");
+		const draft = completeDraft({ billing: { ...createEmptyDraft().billing, addressId: "saved" } });
+		expect(findDraftErrors(draft).billing).toBe("Skriv en referanseperson.");
 	});
 
 	it("keeps EHF off for a stored draft saved before the checkbox existed", () => {
@@ -231,18 +234,18 @@ describe("company application billing", () => {
 	});
 
 	it("reports an invalid invoice email under the billing question", () => {
-		const errors = draftErrors(completeDraft({ billing: { ...billing, email: "faktura" } }));
+		const errors = findDraftErrors(completeDraft({ billing: { ...billing, email: "faktura" } }));
 		expect(errors.billing).toBe("Skriv en gyldig fakturaepost.");
 	});
 
 	it("shows each billing field as its own receipt line", () => {
-		expect(billingLines({ ...billing, ehfInvoice: true })).toEqual([
+		expect(formatBillingLines({ ...billing, ehfInvoice: true })).toEqual([
 			billing.address,
 			billing.email,
 			billing.reference,
 			"Faktura som EHF",
 		]);
-		expect(billingLines({})).toEqual([]);
+		expect(formatBillingLines({})).toEqual([]);
 	});
 });
 
@@ -267,7 +270,7 @@ describe("company application saved draft", () => {
 		const values = completeDraft();
 		saveDraft({ semesterId: "semester-1", submissionId: "submission-1", values });
 
-		expect(storedDraftSemesterId()).toBe("semester-1");
+		expect(loadDraftSemesterId()).toBe("semester-1");
 		expect(loadDraft("semester-1")).toEqual({
 			semesterId: "semester-1",
 			submissionId: "submission-1",
@@ -295,7 +298,7 @@ describe("company application saved draft", () => {
 		if (!autumn) throw new Error("Expected a carried-over draft.");
 		saveDraft({ ...autumn, values: { ...autumn.values, description: "Noe annet" } });
 
-		expect(storedDraftSemesterId()).toBe("autumn");
+		expect(loadDraftSemesterId()).toBe("autumn");
 		expect(loadDraft("spring")).toEqual(spring);
 		expect(loadDraft("autumn")?.values.description).toBe("Noe annet");
 	});
@@ -308,7 +311,7 @@ describe("company application saved draft", () => {
 			JSON.stringify({ semesterId: "semester-1", submissionId: "submission-1", values }),
 		);
 
-		expect(storedDraftSemesterId()).toBe("semester-1");
+		expect(loadDraftSemesterId()).toBe("semester-1");
 		const draft = loadDraft("semester-1");
 		expect(draft).toEqual({ semesterId: "semester-1", submissionId: "submission-1", values });
 		if (!draft) throw new Error("Expected the draft.");
@@ -344,7 +347,7 @@ describe("company application saved draft", () => {
 
 	it("has no draft to restore when nothing is saved", () => {
 		stubStorage();
-		expect(storedDraftSemesterId()).toBeNull();
+		expect(loadDraftSemesterId()).toBeNull();
 		expect(loadDraft("semester-1")).toBeNull();
 	});
 
@@ -372,7 +375,7 @@ describe("company application saved draft", () => {
 
 		const draft = loadDraft("semester-1");
 		expect(draft?.values).toEqual({
-			...emptyDraft(),
+			...createEmptyDraft(),
 			description: "Presentasjon",
 			contact: { name: "Ingrid", email: "", phone: "" },
 		});
@@ -388,10 +391,10 @@ describe("company application saved draft", () => {
 
 describe("company application dates", () => {
 	it("spans the calendar from the first to the last open month", () => {
-		const months = calendarMonths(["2027-04-06", "2027-01-21", "2027-02-02"]);
+		const months = calculateCalendarMonths(["2027-04-06", "2027-01-21", "2027-02-02"]);
 		expect(months?.first).toEqual(new Date(2027, 0, 1));
 		expect(months?.count).toBe(4);
-		expect(calendarMonths([])).toBeNull();
+		expect(calculateCalendarMonths([])).toBeNull();
 	});
 
 	it("lists chosen dates compactly, naming each month once", () => {
@@ -405,37 +408,41 @@ describe("company application dates", () => {
 describe("company application prices", () => {
 	it("describes a product with its price in kroner", () => {
 		expect(
-			productDescription({ maxStudents: 40, unitPriceOre: 3_000_000 }).replace(/\s/g, " "),
+			formatProductDescription({ maxStudents: 40, unitPriceOre: 3_000_000 }).replace(/\s/g, " "),
 		).toBe("Inntil 40 studenter · 30 000 kr eks. mva.");
 	});
 
 	it("asks again when the chosen product is no longer offered", () => {
-		const draft = { ...emptyDraft(), productId: "product-1" };
+		const draft = { ...createEmptyDraft(), productId: "product-1" };
 		const products = [{ _id: "product-2", name: "Stor" }];
-		expect(draftErrors(draft, products).productId).toBe("Velg hva slags arrangement dere ønsker.");
-		expect(draftErrors(draft, [{ _id: "product-1", name: "Ordinær" }]).productId).toBeUndefined();
-		expect(draftErrors(draft).productId).toBeUndefined();
-		expect(draftErrors(draft, []).productId).toBe("Velg hva slags arrangement dere ønsker.");
+		expect(findDraftErrors(draft, products).productId).toBe(
+			"Velg hva slags arrangement dere ønsker.",
+		);
+		expect(
+			findDraftErrors(draft, [{ _id: "product-1", name: "Ordinær" }]).productId,
+		).toBeUndefined();
+		expect(findDraftErrors(draft).productId).toBeUndefined();
+		expect(findDraftErrors(draft, []).productId).toBe("Velg hva slags arrangement dere ønsker.");
 	});
 
 	it("leaves the price out when the event type has no priced product", () => {
-		expect(productDescription({ maxStudents: 40 })).toBe("Inntil 40 studenter");
-		expect(productDescription({})).toBe("Over 40 studenter");
+		expect(formatProductDescription({ maxStudents: 40 })).toBe("Inntil 40 studenter");
+		expect(formatProductDescription({})).toBe("Over 40 studenter");
 	});
 });
 
-describe("draftSemesterId", () => {
+describe("selectDraftSemesterId", () => {
 	const old = { _id: "old", applicationDeadline: "2026-04-01" };
 	const current = { _id: "new", applicationDeadline: "2026-12-01" };
 
 	it("opens the draft's semester while its deadline has not passed", () => {
-		expect(draftSemesterId([old, current], "new", "2026-11-01")).toBe("new");
-		expect(draftSemesterId([old, current], "old", "2026-04-01")).toBe("old");
+		expect(selectDraftSemesterId([old, current], "new", "2026-11-01")).toBe("new");
+		expect(selectDraftSemesterId([old, current], "old", "2026-04-01")).toBe("old");
 	});
 
 	it("does not reopen an old semester whose deadline has passed, or one that is closed", () => {
-		expect(draftSemesterId([old, current], "old", "2026-11-01")).toBeNull();
-		expect(draftSemesterId([current], "gone", "2026-11-01")).toBeNull();
-		expect(draftSemesterId([current], null, "2026-11-01")).toBeNull();
+		expect(selectDraftSemesterId([old, current], "old", "2026-11-01")).toBeNull();
+		expect(selectDraftSemesterId([current], "gone", "2026-11-01")).toBeNull();
+		expect(selectDraftSemesterId([current], null, "2026-11-01")).toBeNull();
 	});
 });

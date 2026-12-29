@@ -18,7 +18,7 @@ const addressRow = v.object({
 	email: v.string(),
 });
 
-const addressKey = ({ address, email }: Address) =>
+const buildAddressKey = ({ address, email }: Address) =>
 	`${address.trim().replaceAll(/\s+/g, " ")}\n${email.trim()}`.toLowerCase();
 
 export function listBillingAddresses(ctx: QueryCtx, companyId: Id<"companies">) {
@@ -33,9 +33,13 @@ export async function findOrInsertAddress(
 	companyId: Id<"companies">,
 	{ address, email }: Address,
 ): Promise<Id<"billingAddresses">> {
-	const key = addressKey({ address, email });
-	const known = (await listBillingAddresses(ctx, companyId)).find((row) => addressKey(row) === key);
-	return known?._id ?? (await ctx.db.insert("billingAddresses", { companyId, address, email }));
+	const key = buildAddressKey({ address, email });
+	const existingAddress = (await listBillingAddresses(ctx, companyId)).find(
+		(row) => buildAddressKey(row) === key,
+	);
+	return (
+		existingAddress?._id ?? (await ctx.db.insert("billingAddresses", { companyId, address, email }))
+	);
 }
 
 export async function requireBillingAddress(
@@ -51,7 +55,7 @@ export async function requireBillingAddress(
 	return saved._id;
 }
 
-function typedAddress({ address = "", email = "" }: Omit<BillingInput, "addressId">): Address {
+function trimAddress({ address = "", email = "" }: Omit<BillingInput, "addressId">): Address {
 	return { address: address.trim(), email: email.trim() };
 }
 
@@ -66,13 +70,13 @@ export async function linkBilling(
 	return {
 		addressId: addressId
 			? await requireBillingAddress(ctx, companyId, addressId)
-			: await ctx.db.insert("billingAddresses", typedAddress(typed)),
+			: await ctx.db.insert("billingAddresses", trimAddress(typed)),
 		reference,
 		ehfInvoice,
 	};
 }
 
-export async function dropUnclaimed(
+export async function dropUnclaimedAddress(
 	ctx: MutationCtx,
 	addressId: Id<"billingAddresses"> | undefined,
 ): Promise<Address | null> {
@@ -87,7 +91,7 @@ export async function claimBilling(
 	companyId: Id<"companies">,
 	billing: Billing,
 ): Promise<Billing> {
-	const unclaimed = await dropUnclaimed(ctx, billing.addressId);
+	const unclaimed = await dropUnclaimedAddress(ctx, billing.addressId);
 	if (!unclaimed) return billing;
 	return { ...billing, addressId: await findOrInsertAddress(ctx, companyId, unclaimed) };
 }
@@ -142,8 +146,8 @@ export const save = mutation({
 		if (addressId && !addresses.some(({ _id }) => _id === addressId)) {
 			throw new ConvexError("Fant ikke fakturaadressen.");
 		}
-		const key = addressKey(fields);
-		if (addresses.some((row) => row._id !== addressId && addressKey(row) === key)) {
+		const key = buildAddressKey(fields);
+		if (addresses.some((row) => row._id !== addressId && buildAddressKey(row) === key)) {
 			throw new ConvexError("Fakturaadressen er allerede lagt til.");
 		}
 		if (addressId) await ctx.db.patch(addressId, fields);

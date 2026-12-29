@@ -118,10 +118,12 @@ describe("addEvent", () => {
 
 	it("refuses an event that is already in a plan, by hand or through an application", async () => {
 		const { t, companyId, semesterId, editor } = await planSetup();
-		const byHand = await insertEvent(t, companyId, { eventStart: TUESDAY_START });
-		await editor.mutation(mutations.addEvent, { semesterId, eventId: byHand });
+		const manualEventId = await insertEvent(t, companyId, { eventStart: TUESDAY_START });
+		await editor.mutation(mutations.addEvent, { semesterId, eventId: manualEventId });
 		expect(
-			await getRefusalMessage(editor.mutation(mutations.addEvent, { semesterId, eventId: byHand })),
+			await getRefusalMessage(
+				editor.mutation(mutations.addEvent, { semesterId, eventId: manualEventId }),
+			),
 		).toBe("Arrangementet er allerede i en semesterplan.");
 
 		const fromApplication = await insertEvent(t, companyId, { eventStart: WEDNESDAY_START });
@@ -252,8 +254,8 @@ describe("queries", () => {
 	it("candidates lists events of the semester that are in no plan", async () => {
 		const { t, companyId, semesterId, editor } = await planSetup();
 		const free = await insertEvent(t, companyId, { title: "Ledig", eventStart: WEDNESDAY_START });
-		const inPlan = await insertEvent(t, companyId, { eventStart: TUESDAY_START });
-		await editor.mutation(mutations.addEvent, { semesterId, eventId: inPlan });
+		const addedEventId = await insertEvent(t, companyId, { eventStart: TUESDAY_START });
+		await editor.mutation(mutations.addEvent, { semesterId, eventId: addedEventId });
 		const fromApplication = await insertEvent(t, companyId, {
 			eventStart: Date.parse("2026-10-06T14:15:00Z"),
 		});
@@ -299,7 +301,7 @@ describe("queries", () => {
 		const { t, companyId, semesterId, editor, member } = await planSetup();
 		const eventId = await insertEvent(t, companyId, { eventStart: TUESDAY_START });
 		await editor.mutation(mutations.addEvent, { semesterId, eventId });
-		const noLogo = await t.run(async (ctx) => {
+		const logolessCompany = await t.run(async (ctx) => {
 			const company = await ctx.db.get(companyId);
 			if (!company) throw new Error("Expected the company.");
 			await ctx.db.delete(company.logo);
@@ -307,7 +309,7 @@ describe("queries", () => {
 		});
 
 		const [withoutLogo] = await asUser(t, member).query(queries.listForSemester, { semesterId });
-		expect(withoutLogo).toMatchObject({ companyName: noLogo.name });
+		expect(withoutLogo).toMatchObject({ companyName: logolessCompany.name });
 		expect(withoutLogo).not.toHaveProperty("logoUrl");
 
 		await t.run((ctx) => ctx.db.delete(companyId));
@@ -330,7 +332,7 @@ describe("ended semesters", () => {
 
 	it("shows every event that belongs to the semester, planned or not, but no deleted ones", async () => {
 		const { t, companyId, semesterId, editor, member } = await planSetup();
-		const planned = await insertEvent(t, companyId, {
+		const plannedEventId = await insertEvent(t, companyId, {
 			title: "I planen",
 			eventStart: TUESDAY_START,
 		});
@@ -341,13 +343,13 @@ describe("ended semesters", () => {
 		});
 		await insertOrganizer(t, draft, member._id);
 		await insertEvent(t, companyId, { eventStart: TUESDAY_START, deletedAt: TUESDAY_START });
-		await editor.mutation(mutations.addEvent, { semesterId, eventId: planned });
-		const listed = () => asUser(t, member).query(queries.listForSemester, { semesterId });
+		await editor.mutation(mutations.addEvent, { semesterId, eventId: plannedEventId });
+		const listSemesterRows = () => asUser(t, member).query(queries.listForSemester, { semesterId });
 
-		expect((await listed()).map((row) => row.title)).toEqual(["I planen"]);
+		expect((await listSemesterRows()).map((row) => row.title)).toEqual(["I planen"]);
 
 		vi.setSystemTime(Date.parse("2026-12-15T23:30:00Z"));
-		const rows = await listed();
+		const rows = await listSemesterRows();
 		expect(rows.map((row) => row.title)).toEqual(["I planen", "Utkast"]);
 		expect(rows[0]).toHaveProperty("planEventId");
 		expect(rows[1]).toMatchObject({ published: false, responsibleName: "Ola Hansen" });

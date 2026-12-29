@@ -12,14 +12,14 @@ import { useRef, useTransition } from "react";
 import CompanySelectField from "@/components/common/forms/company-select-field";
 import DateTimePicker from "@/components/common/forms/date-time-picker";
 import FormSubmitActions, {
-	formSubmitOptions,
+	buildFormSubmitOptions,
 	handleFormSubmit,
 	type SubmitCallbacks,
 } from "@/components/common/forms/form-submit-actions";
 import DescriptionEditor from "@/components/common/forms/markdown-editor/editor";
 import {
+	buildJobListingFormSchema,
 	type JobListingFormValues,
-	jobListingFormSchema,
 } from "@/constants/schemas/job-listing-form-schema";
 import { JobTypeLabel } from "../job-type-label";
 import ContactsSection from "./contacts-section";
@@ -43,10 +43,10 @@ export default function JobListingForm({
 		validators: {
 			onSubmit: ({ formApi }) =>
 				formApi.parseValuesWithSchema(
-					jobListingFormSchema(publishing.current ? latestDeadline : undefined),
+					buildJobListingFormSchema(publishing.current ? latestDeadline : undefined),
 				),
 		},
-		...formSubmitOptions({
+		...buildFormSubmitOptions({
 			primary: onPrimarySubmitAction,
 			secondary: onSecondarySubmitAction,
 		}),

@@ -1,5 +1,5 @@
 import { Box } from "@workspace/ui/components/box";
-import { shortDayTitle } from "../format";
+import { formatShortDayTitle } from "../format";
 
 export function ApplicationDates({
 	applications,
@@ -12,7 +12,7 @@ export function ApplicationDates({
 				<li key={application._id} className="flex justify-between gap-3 px-3 py-2">
 					<span className="truncate font-medium">{application.registry.name}</span>
 					<span className="shrink-0 text-muted-foreground tabular-nums">
-						{application.assignedDate && shortDayTitle(application.assignedDate)}
+						{application.assignedDate && formatShortDayTitle(application.assignedDate)}
 					</span>
 				</li>
 			))}

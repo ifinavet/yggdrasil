@@ -21,7 +21,7 @@ export function listContacts(ctx: QueryCtx, companyId: Id<"companies">) {
 		.collect();
 }
 
-function findKnown(contacts: Doc<"companyContacts">[], { name, email }: Contact) {
+function findMatchingContact(contacts: Doc<"companyContacts">[], { name, email }: Contact) {
 	return (
 		contacts.find((known) => email && known.email === email) ??
 		contacts.find((known) => !(known.email && email) && nameKey(known.name) === nameKey(name))
@@ -36,10 +36,10 @@ export async function upsertContact(
 	const contact = cleanContact(input);
 	if (!contact.name || !(contact.email || contact.phone)) return null;
 
-	const known = findKnown(await listContacts(ctx, companyId), contact);
-	if (!known) return await ctx.db.insert("companyContacts", { companyId, ...contact });
-	await ctx.db.patch(known._id, contact);
-	return known._id;
+	const existingContact = findMatchingContact(await listContacts(ctx, companyId), contact);
+	if (!existingContact) return await ctx.db.insert("companyContacts", { companyId, ...contact });
+	await ctx.db.patch(existingContact._id, contact);
+	return existingContact._id;
 }
 
 export const list = query({

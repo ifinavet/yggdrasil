@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import {
-	admissionApplicationFixture,
+	createApplicationFixture,
 	insertInternalGroup,
 	insertInterview,
 } from "../../../../test/admissions-fixtures";
@@ -11,7 +11,7 @@ const preview = api.admissions.delivery.actions.preview;
 
 it("renders a personal offer and a masked welcome message without sending or granting access", async () => {
 	const offerDeadline = Date.UTC(2028, 1, 1, 15, 15);
-	const { t, adminClient, applicantClient, applicationId } = await admissionApplicationFixture(
+	const { t, adminClient, applicantClient, applicationId } = await createApplicationFixture(
 		{},
 		{
 			decision: "accepted",
@@ -45,7 +45,7 @@ it("renders a personal offer and a masked welcome message without sending or gra
 });
 
 it("renders invitations, room changes, moves, reminders and cancellations from the schedule", async () => {
-	const { t, adminClient, periodId, applicationId } = await admissionApplicationFixture();
+	const { t, adminClient, periodId, applicationId } = await createApplicationFixture();
 	await insertInterview(t, periodId, applicationId, {
 		startAt: Date.UTC(2027, 0, 10, 9, 30),
 		endAt: Date.UTC(2027, 0, 10, 9, 55),
@@ -79,7 +79,7 @@ it("renders invitations, room changes, moves, reminders and cancellations from t
 });
 
 it("sends test rejections only to the authenticated admin", async () => {
-	const { adminClient, applicantClient, applicationId } = await admissionApplicationFixture(
+	const { adminClient, applicantClient, applicationId } = await createApplicationFixture(
 		{},
 		{ decision: "rejected" },
 	);

@@ -72,7 +72,7 @@ export async function requireUniqueName(
 	}
 }
 
-export async function nextSortOrder(ctx: MutationCtx): Promise<number> {
+export async function getNextSortOrder(ctx: MutationCtx): Promise<number> {
 	const last = await ctx.db.query("products").withIndex("by_sortOrder").order("desc").first();
 	return last ? last.sortOrder + 1 : 0;
 }

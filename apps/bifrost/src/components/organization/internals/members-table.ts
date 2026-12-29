@@ -15,12 +15,12 @@ const HEADINGS = [
 ];
 const NEEDS_TEXT_CELL = /^(?:[=+\-@]|0\d+$)/;
 
-function cell(value: string | undefined) {
+function formatCell(value: string | undefined) {
 	const text = (value ?? "").replace(/\s+/g, " ").trim();
 	return NEEDS_TEXT_CELL.test(text) ? `'${text}` : text;
 }
 
-function memberCells({ fullName, studyProgram, uioEmail, email, contact }: Member) {
+function buildMemberCells({ fullName, studyProgram, uioEmail, email, contact }: Member) {
 	const { phone, privateEmail, birthDate, cardNumber } = contact;
 	return [
 		fullName,
@@ -34,7 +34,7 @@ function memberCells({ fullName, studyProgram, uioEmail, email, contact }: Membe
 	];
 }
 
-export function membersTable(members: readonly Member[]) {
+export function buildMembersTable(members: readonly Member[]) {
 	const sections = groupMembers(members);
 	const board = sections.filter((section) =>
 		section.members.some((member) => isBoardMember(member)),
@@ -43,12 +43,14 @@ export function membersTable(members: readonly Member[]) {
 	const blocks = [
 		...board.map((section) => [
 			["", ...HEADINGS],
-			...section.members.map((member) => [member.position, ...memberCells(member)]),
+			...section.members.map((member) => [member.position, ...buildMemberCells(member)]),
 		]),
 		...groups.map((section, index) => [
 			...(index === 0 ? [["Arbeidsgruppe", ...HEADINGS]] : []),
-			...section.members.map((member) => [member.group, ...memberCells(member)]),
+			...section.members.map((member) => [member.group, ...buildMemberCells(member)]),
 		]),
 	];
-	return blocks.map((rows) => rows.map((row) => row.map(cell).join("\t")).join("\n")).join("\n\n");
+	return blocks
+		.map((rows) => rows.map((row) => row.map(formatCell).join("\t")).join("\n"))
+		.join("\n\n");
 }

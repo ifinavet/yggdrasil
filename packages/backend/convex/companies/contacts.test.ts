@@ -20,7 +20,7 @@ import { upsertContact } from "./contacts";
 const { contacts } = api.companies;
 const KARI = { name: "Kari Eksempel", email: "kari@example.test", phone: "40000000" };
 
-async function contactSetup() {
+async function createContactFixture() {
 	const { t, companyId } = await setup();
 	const people = await Promise.all(
 		(["super-admin", "internal", null] as const).map(async (role) => {
@@ -39,7 +39,7 @@ async function contactSetup() {
 	return { t, companyId, admin, internal, student, list };
 }
 
-const listing = (company: Id<"companies">) => ({
+const buildListing = (company: Id<"companies">) => ({
 	title: "Sommerjobb",
 	type: "Sommerjobb",
 	teaser: "",
@@ -73,14 +73,14 @@ describe("upsertContact", () => {
 	] as const;
 
 	it.each(cases)("%s", async (_, contact, expected) => {
-		const { t, companyId, list } = await contactSetup();
+		const { t, companyId, list } = await createContactFixture();
 		await runLive(t, (ctx) => upsertContact(ctx, companyId, KARI));
 		await runLive(t, (ctx) => upsertContact(ctx, companyId, contact));
 		expect(await list()).toEqual(expected);
 	});
 
 	it("prefers the address over the name", async () => {
-		const { t, companyId, list } = await contactSetup();
+		const { t, companyId, list } = await createContactFixture();
 		await runLive(t, async (ctx) => {
 			await upsertContact(ctx, companyId, { name: "Kari Eksempel", phone: "41111111" });
 			await upsertContact(ctx, companyId, { name: "Ola", email: KARI.email });
@@ -92,7 +92,7 @@ describe("upsertContact", () => {
 
 describe("contacts from other features", () => {
 	it("come from the application when its event is created or its contact is changed", async () => {
-		const { t, companyId, admin, list } = await contactSetup();
+		const { t, companyId, admin, list } = await createContactFixture();
 		await t.run((ctx) => ctx.db.patch(companyId, { orgNumber: 924773189 }));
 		const semesterId = await insertSemester(t, { defaultEventStartTime: "16:15" });
 		await t.run((ctx) => ctx.db.insert("semesterDates", { semesterId, date: "2027-02-09" }));
@@ -118,7 +118,7 @@ describe("contacts from other features", () => {
 	});
 
 	it("come from an approved job listing order", async () => {
-		const { t, companyId, admin, list } = await contactSetup();
+		const { t, companyId, admin, list } = await createContactFixture();
 		const productId = await getProductId(t, "jobListing");
 		const orderId = await t.run((ctx) =>
 			ctx.db.insert("jobListingOrders", {
@@ -140,9 +140,9 @@ describe("contacts from other features", () => {
 	});
 
 	it("come from new contacts on a job listing, not from removed ones", async () => {
-		const { companyId, admin, list } = await contactSetup();
+		const { companyId, admin, list } = await createContactFixture();
 		const { create, update } = api.jobListings.mutations;
-		const id = await admin.mutation(create, { ...listing(companyId), contacts: [KARI] });
+		const id = await admin.mutation(create, { ...buildListing(companyId), contacts: [KARI] });
 		expect(await list()).toEqual([KARI]);
 
 		const [saved] = await admin.query(contacts.list, { companyId });
@@ -150,7 +150,7 @@ describe("contacts from other features", () => {
 		await admin.mutation(contacts.remove, { contactId: saved._id });
 		const ola = { name: "Ola", phone: "41111111" };
 		await admin.mutation(update, {
-			...listing(companyId),
+			...buildListing(companyId),
 			id,
 			contacts: [{ ...KARI, contactId: saved._id }, ola],
 		});
@@ -158,7 +158,7 @@ describe("contacts from other features", () => {
 	});
 
 	it("come from the planning form when the contact is changed", async () => {
-		const { t, companyId, admin, list } = await contactSetup();
+		const { t, companyId, admin, list } = await createContactFixture();
 		const eventStart = Date.now() + 40 * DAY_IN_MS;
 		const eventId = await insertEvent(t, companyId, { eventStart, published: false });
 		const { initial } = await admin.query(api.events.planning.admin.get, { eventId });
@@ -185,7 +185,7 @@ describe("the planning form", () => {
 		["neither of two", [KARI, OLA], undefined, { name: "", email: "" }],
 		["the application first", [KARI], { ...OLA, phone: "41111111" }, OLA],
 	])("starts with %s", async (_, known, applicant, expected) => {
-		const { t, companyId, admin } = await contactSetup();
+		const { t, companyId, admin } = await createContactFixture();
 		const eventStart = Date.now() + 40 * DAY_IN_MS;
 		const eventId = await insertEvent(t, companyId, { eventStart, published: false });
 		for (const contact of known) {
@@ -204,7 +204,7 @@ describe("the planning form", () => {
 
 describe("save and remove", () => {
 	it("adds, edits and empties a field", async () => {
-		const { companyId, admin, list } = await contactSetup();
+		const { companyId, admin, list } = await createContactFixture();
 		await admin.mutation(contacts.save, { companyId, ...KARI, email: " KARI@example.test" });
 		expect(await list()).toEqual([KARI]);
 		const [saved] = await admin.query(contacts.list, { companyId });
@@ -224,7 +224,7 @@ describe("save and remove", () => {
 		[{ email: "", phone: "" }, "Fyll ut e-post eller telefon."],
 		[{}, "E-postadressen tilhører en annen kontaktperson."],
 	])("refuses %o", async (input, message) => {
-		const { companyId, admin } = await contactSetup();
+		const { companyId, admin } = await createContactFixture();
 		await admin.mutation(contacts.save, { companyId, ...KARI });
 		expect(
 			await getRefusalMessage(admin.mutation(contacts.save, { companyId, ...KARI, ...input })),
@@ -232,15 +232,15 @@ describe("save and remove", () => {
 	});
 
 	it("refuses a contact of another company", async () => {
-		const { t, companyId, admin } = await contactSetup();
-		const other = await t.run(async (ctx) => {
+		const { t, companyId, admin } = await createContactFixture();
+		const secondCompanyId = await t.run(async (ctx) => {
 			const company = await ctx.db.get(companyId);
 			if (!company) throw new Error("Expected the company.");
 			const { _id, _creationTime, ...fields } = company;
 			return await ctx.db.insert("companies", { ...fields, orgNumber: 987654321 });
 		});
-		await admin.mutation(contacts.save, { companyId: other, ...KARI });
-		const [foreign] = await admin.query(contacts.list, { companyId: other });
+		await admin.mutation(contacts.save, { companyId: secondCompanyId, ...KARI });
+		const [foreign] = await admin.query(contacts.list, { companyId: secondCompanyId });
 		expect(
 			await getRefusalMessage(
 				admin.mutation(contacts.save, { companyId, contactId: foreign?._id, ...KARI }),
@@ -249,7 +249,7 @@ describe("save and remove", () => {
 	});
 
 	it("lets internals read and only admins change", async () => {
-		const { t, companyId, admin, internal, student } = await contactSetup();
+		const { t, companyId, admin, internal, student } = await createContactFixture();
 		await admin.mutation(contacts.save, { companyId, ...KARI });
 		const [saved] = await internal.query(contacts.list, { companyId });
 		if (!saved) throw new Error("Expected the contact.");
@@ -261,7 +261,7 @@ describe("save and remove", () => {
 	});
 
 	it("brings a deleted contact back, alone or with its company", async () => {
-		const { companyId, admin, internal, list } = await contactSetup();
+		const { companyId, admin, internal, list } = await createContactFixture();
 		const { undo } = api.deletions.mutations;
 		await admin.mutation(contacts.save, { companyId, ...KARI });
 		const [saved] = await admin.query(contacts.list, { companyId });

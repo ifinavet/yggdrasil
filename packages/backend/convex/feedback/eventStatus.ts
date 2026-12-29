@@ -1,7 +1,7 @@
 import type { Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../functions";
-import { latestCampaign } from "./delivery/campaigns";
-import { reportForCampaign } from "./reports/helpers";
+import { findLatestCampaign } from "./delivery/campaigns";
+import { findCampaignReport } from "./reports/helpers";
 
 export type EventFeedbackStatus = "draft" | "delivered" | "open" | "scheduled";
 
@@ -9,9 +9,9 @@ export async function eventFeedbackStatus(
 	ctx: QueryCtx,
 	eventId: Id<"events">,
 ): Promise<EventFeedbackStatus | null> {
-	const campaign = await latestCampaign(ctx, eventId);
+	const campaign = await findLatestCampaign(ctx, eventId);
 	if (!campaign) return null;
-	const report = await reportForCampaign(ctx, campaign._id);
+	const report = await findCampaignReport(ctx, campaign._id);
 	if (report?.status === "draft") return "draft";
 	if (report?.status === "approved" && report.deliveryStatus === "delivered") return "delivered";
 	if (campaign.status === "open" || campaign.status === "scheduled") return campaign.status;

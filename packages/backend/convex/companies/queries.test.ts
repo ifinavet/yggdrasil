@@ -48,13 +48,13 @@ describe("company list queries", () => {
 
 	it("lists the companies to pick from by name, with their organization numbers", async () => {
 		const { t, companyId, orphanId } = await setupWithOrphanedLogo();
-		const before = await t.query(api.companies.queries.getById, { id: companyId });
+		const originalCompany = await t.query(api.companies.queries.getById, { id: companyId });
 
 		const options = await t.query(api.companies.queries.pickerOptions, {});
 
 		expect(options).toEqual(
 			[
-				{ _id: companyId, name: before.name, orgNumber: before.orgNumber },
+				{ _id: companyId, name: originalCompany.name, orgNumber: originalCompany.orgNumber },
 				{ _id: orphanId, name: "Uten logo", orgNumber: 987654321 },
 			].sort((a, b) => a.name.localeCompare(b.name, "nb")),
 		);

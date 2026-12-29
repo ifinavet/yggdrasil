@@ -15,11 +15,11 @@ const GOOGLE_TEXT: Record<Connections["google"], ConnectionState> = {
 	not_applicable: { connected: false, text: "Har ingen konto på domenet" },
 };
 
-export function googleConnection(connections: Connections): ConnectionState {
+export function getGoogleConnection(connections: Connections): ConnectionState {
 	return GOOGLE_TEXT[connections.google];
 }
 
-export function slackConnection(connections: Connections): ConnectionState {
+export function getSlackConnection(connections: Connections): ConnectionState {
 	if (connections.slackLinked) return { connected: true, text: "Er med i Slack" };
 	if (connections.welcomeSent)
 		return { connected: false, text: "Invitert, har ikke blitt med ennå" };

@@ -2,7 +2,7 @@
 
 import { useForm, useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
-import { onboardingSchema, suggestWorkspaceEmail } from "@workspace/shared/iam";
+import { buildOnboardingSchema, suggestWorkspaceEmail } from "@workspace/shared/iam";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { LabeledField, TextField } from "@workspace/ui/components/form-fields";
 import { useMutation } from "convex/react";
@@ -25,7 +25,7 @@ export function OnboardMemberForm({
 	className?: string;
 }>) {
 	const startOnboarding = useMutation(api.iam.mutations.startOnboarding);
-	const schema = useMemo(() => onboardingSchema(domain), [domain]);
+	const schema = useMemo(() => buildOnboardingSchema(domain), [domain]);
 
 	const form = useForm({
 		defaultValues: {

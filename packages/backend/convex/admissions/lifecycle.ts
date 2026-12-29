@@ -8,10 +8,10 @@ import { saveAdmissionCounts } from "./counts";
 import { listActiveOperations, readOperation, startDelivery } from "./delivery/workflow";
 import { notifyClosed, summarizeOffers } from "./notices";
 import {
-	cancellationRecipients,
-	closeReview,
-	scheduledInterviews,
-	submittedApplications,
+	buildReviewFingerprint,
+	listScheduledInterviews,
+	listSubmittedApplications,
+	loadCancellationRecipients,
 } from "./queries";
 
 export async function beginClose(
@@ -22,8 +22,8 @@ export async function beginClose(
 	expectedCounts?: ReturnType<typeof closeCounts>,
 	expectedReview?: string,
 ) {
-	const applications = await submittedApplications(ctx, period._id);
-	const interviews = await scheduledInterviews(ctx, period._id);
+	const applications = await listSubmittedApplications(ctx, period._id);
+	const interviews = await listScheduledInterviews(ctx, period._id);
 	const now = Date.now();
 	const counts = closeCounts(applications, interviews, now);
 	const { undecided, futureInterviews, unsentDecisions } = counts;
@@ -45,11 +45,12 @@ export async function beginClose(
 		throw new ConvexError(
 			"Antallet er endret. Last inn siden på nytt, kontroller kandidatene og bekreft på nytt.",
 		);
-	const recipients = await cancellationRecipients(ctx, interviews);
-	const recipientsConfirmed = expectedReview === closeReview(applications, interviews, recipients);
-	if (now < period.retentionAt && !recipientsConfirmed)
+	const recipients = await loadCancellationRecipients(ctx, interviews);
+	const isReviewConfirmed =
+		expectedReview === buildReviewFingerprint(applications, interviews, recipients);
+	if (now < period.retentionAt && !isReviewConfirmed)
 		throw new ConvexError("Opptaket er endret. Kontroller kandidatene og bekreft på nytt.");
-	const publishing = await activePublishInterviewIds(ctx, period._id, true);
+	const publishing = await listActivePublishInterviewIds(ctx, period._id, true);
 	await Promise.all(
 		pendingOffers.map((app) =>
 			ctx.db.patch(app._id, { offerStatus: "expired", revision: app.revision + 1 }),
@@ -60,7 +61,7 @@ export async function beginClose(
 			const revision = interview.revision + 1;
 			await ctx.db.patch(interview._id, { status: "cancelled", revision, publishedAt: undefined });
 			const recipient =
-				recipientsConfirmed && interview.publishedAt && interview.startAt > now
+				isReviewConfirmed && interview.publishedAt && interview.startAt > now
 					? recipients.get(interview.applicationId)
 					: undefined;
 			if (interview.publishedAt || interview.calendarEventId || publishing.has(interview._id))
@@ -74,7 +75,7 @@ export async function beginClose(
 					dueAt: now,
 					notifyApplicant: recipient !== undefined,
 					recipient,
-					silent: !recipientsConfirmed,
+					silent: !isReviewConfirmed,
 				});
 		}),
 	);
@@ -170,7 +171,7 @@ export async function finishClose(ctx: MutationCtx, period: Doc<"admissionPeriod
 	return true;
 }
 
-export async function activePublishInterviewIds(
+export async function listActivePublishInterviewIds(
 	ctx: MutationCtx,
 	periodId: Id<"admissionPeriods">,
 	includeFailed = false,

@@ -22,7 +22,7 @@ export async function uploadLogo(
 	return storageId;
 }
 
-export function logoUploadErrorMessage(
+export function formatLogoUploadError(
 	error: unknown,
 	fallback: string = LOGO_MESSAGES.uploadFailed,
 ): string {

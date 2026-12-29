@@ -9,7 +9,7 @@ export function SubmitDock({
 	isSubmitting,
 	disabled = false,
 	status,
-	statusIsError = false,
+	isStatusError = false,
 	bleed = false,
 }: Readonly<{
 	label: string;
@@ -17,7 +17,7 @@ export function SubmitDock({
 	isSubmitting: boolean;
 	disabled?: boolean;
 	status?: string;
-	statusIsError?: boolean;
+	isStatusError?: boolean;
 	bleed?: boolean;
 }>) {
 	return (
@@ -34,7 +34,7 @@ export function SubmitDock({
 						aria-live="polite"
 						className={cn(
 							"text-caption font-semibold whitespace-nowrap tabular-nums",
-							statusIsError ? ERROR_TEXT : "text-muted-foreground",
+							isStatusError ? ERROR_TEXT : "text-muted-foreground",
 						)}
 					>
 						{status}

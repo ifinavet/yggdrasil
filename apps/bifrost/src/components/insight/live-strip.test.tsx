@@ -7,7 +7,7 @@ import { EventList } from "./live-strip";
 vi.mock("next/navigation", () => ({}));
 vi.mock("convex/react", () => ({ useMutation: () => vi.fn(), useQuery: () => undefined }));
 
-function upcoming(id: string, title: string, registered: number) {
+function createUpcomingEvent(id: string, title: string, registered: number) {
 	return {
 		_id: id as Id<"events">,
 		title,
@@ -23,13 +23,13 @@ const SUMMARY = "5 avmeldinger på 12 min på Bedriftspresentasjon, Brattli Cons
 
 const data = {
 	events: [
-		upcoming("quiet", "Kodekveld med Brattli Consulting", 12),
-		upcoming("wave", "Bedriftspresentasjon", 41),
+		createUpcomingEvent("quiet", "Kodekveld med Brattli Consulting", 12),
+		createUpcomingEvent("wave", "Bedriftspresentasjon", 41),
 	],
 	alerts: [{ _id: "alert", eventId: "wave", rule: "unregisterWave", summary: SUMMARY }],
 } as unknown as UpcomingData;
 
-function rows(actions: boolean) {
+function renderListItems(actions: boolean) {
 	const html = renderToStaticMarkup(<EventList data={data} actions={actions} />);
 	expect(html).not.toContain("<table");
 	return html.split("<li").slice(1);
@@ -37,7 +37,7 @@ function rows(actions: boolean) {
 
 describe("EventList", () => {
 	it("shows the title, date and seats of every event, naming the company once", () => {
-		const [quiet, wave] = rows(true);
+		const [quiet, wave] = renderListItems(true);
 		for (const text of ["Kodekveld med Brattli Consulting<", "30. des.", "12 av 60"]) {
 			expect(quiet).toContain(text);
 		}
@@ -46,7 +46,7 @@ describe("EventList", () => {
 	});
 
 	it("puts an alert and its actions on the event it belongs to", () => {
-		const [quiet, wave] = rows(true);
+		const [quiet, wave] = renderListItems(true);
 		expect(quiet).not.toContain("Avmeldingsbølge");
 		expect(quiet).not.toContain("Avvis");
 		for (const text of [
@@ -60,7 +60,7 @@ describe("EventList", () => {
 	});
 
 	it("leaves the actions out of the preview", () => {
-		const [, wave] = rows(false);
+		const [, wave] = renderListItems(false);
 		expect(wave).toContain("Avmeldingsbølge");
 		expect(wave).not.toContain("Avvis");
 		expect(wave).not.toContain("5 avmeldinger");

@@ -1,13 +1,13 @@
 import { TZDate } from "@date-fns/tz";
-import { semesterName as termName } from "../semester/labels";
+import { formatSemesterName as termName } from "../semester/labels";
 import {
+	convertOsloDateTime,
 	DAY_MS,
 	type EventSemester,
-	eventSemesterRange,
 	getEventSemester,
-	latestSemester,
+	getEventSemesterRange,
+	getLatestSemester,
 	OSLO_TIME_ZONE,
-	osloDateTimeToEpoch,
 } from "../time";
 import { TERM_BY_SEMESTER } from "../time/event-semester";
 
@@ -16,13 +16,13 @@ export type SemesterScope = InsightSemester | "all";
 export type SeasonFilter = "all" | EventSemester;
 
 export const FIRST_INSIGHT_SEMESTER: InsightSemester = { semester: "vår", year: 2024 };
-export const FIRST_INSIGHT_START = eventSemesterRange("vår", 2024).start;
-export const FIRST_CLASSIFIED_START = eventSemesterRange("høst", 2024).start;
+export const FIRST_INSIGHT_START = getEventSemesterRange("vår", 2024).start;
+export const FIRST_CLASSIFIED_START = getEventSemesterRange("høst", 2024).start;
 
-export const REGISTRATION_LOG_FROM = osloDateTimeToEpoch("2026-09-26", "00:00");
-export const REMINDER_LOG_FROM = osloDateTimeToEpoch("2026-10-01", "00:00");
-export const INVOICES_FROM = osloDateTimeToEpoch("2026-09-27", "00:00");
-export const DECLINE_REASONS_FROM = osloDateTimeToEpoch("2026-12-19", "00:00");
+export const REGISTRATION_LOG_START = convertOsloDateTime("2026-09-26", "00:00");
+export const REMINDER_LOG_START = convertOsloDateTime("2026-10-01", "00:00");
+export const INVOICE_START = convertOsloDateTime("2026-09-27", "00:00");
+export const DECLINE_REASON_START = convertOsloDateTime("2026-12-19", "00:00");
 
 const SEASON_LETTERS: Record<EventSemester, string> = { vår: "V", høst: "H" };
 
@@ -37,11 +37,11 @@ export function semesterName({ semester, year }: InsightSemester) {
 export function parseSemesterCode(code: string | null | undefined): InsightSemester | null {
 	const match = /^([VH])(\d{2})$/.exec(code ?? "");
 	if (!match) return null;
-	const found: InsightSemester = {
+	const parsedSemester: InsightSemester = {
 		semester: match[1] === "V" ? "vår" : "høst",
 		year: 2000 + Number(match[2]),
 	};
-	return found.year >= FIRST_INSIGHT_SEMESTER.year ? found : null;
+	return parsedSemester.year >= FIRST_INSIGHT_SEMESTER.year ? parsedSemester : null;
 }
 
 export function sameSemester(a: InsightSemester, b: InsightSemester) {
@@ -56,8 +56,8 @@ export function nextSemester({ semester, year }: InsightSemester): InsightSemest
 	return semester === "vår" ? { semester: "høst", year } : { semester: "vår", year: year + 1 };
 }
 
-export function insightSemesters(now: number): InsightSemester[] {
-	const open = latestSemester(now);
+export function listInsightSemesters(now: number): InsightSemester[] {
+	const open = getLatestSemester(now);
 	const semesters: InsightSemester[] = [];
 	let current = FIRST_INSIGHT_SEMESTER;
 	while (semesterOrder(current) <= semesterOrder(open)) {
@@ -68,8 +68,8 @@ export function insightSemesters(now: number): InsightSemester[] {
 }
 
 export function insightSemester(timestamp: number): InsightSemester | null {
-	const found = getEventSemester(timestamp);
-	return found.year < FIRST_INSIGHT_SEMESTER.year ? null : found;
+	const timestampSemester = getEventSemester(timestamp);
+	return timestampSemester.year < FIRST_INSIGHT_SEMESTER.year ? null : timestampSemester;
 }
 
 export function sameDateLastYear(now: number) {
@@ -83,6 +83,6 @@ export function parseSeason(value: string | null | undefined): SeasonFilter {
 	return "all";
 }
 
-export function weekInSemester(start: number, semesterStart: number) {
+export function calculateSemesterWeek(start: number, semesterStart: number) {
 	return Math.floor((start - semesterStart) / (7 * DAY_MS)) + 1;
 }

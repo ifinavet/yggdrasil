@@ -8,9 +8,9 @@ import { CalendarDays, Globe, IdCard, MapPin, Users, Utensils } from "lucide-rea
 import { useEffect, useState } from "react";
 import { actionClass } from "@/components/common/action-class";
 import { useHasPassed } from "@/hooks/use-has-passed";
-import { countdownLabel, spotsLabel } from "@/utils/event-availability";
+import { formatCountdownLabel, formatSpotsLabel } from "@/utils/event-availability";
 import type { PublishedEvent } from "@/utils/published-event";
-import { registrationClosedLabel } from "@/utils/registration-closed";
+import { formatClosedRegistrationLabel } from "@/utils/registration-closed";
 import QRCode from "./registration/qr-code";
 import RegistrationButton from "./registration/registration-button";
 import type { EventRegistrationSummary } from "./registration/registration-summary";
@@ -40,7 +40,7 @@ export function EventMetadata({
 		0,
 		event.participationLimit - registrationSummary.registeredCount,
 	);
-	const countdown = hasMounted ? countdownLabel(event.eventStart, Date.now()) : null;
+	const countdown = hasMounted ? formatCountdownLabel(event.eventStart, Date.now()) : null;
 
 	return (
 		<div>
@@ -60,7 +60,7 @@ export function EventMetadata({
 					<Utensils className="size-6 min-w-6 md:size-8" /> {event.foodName ?? "Mer info kommer"}
 				</p>
 				<p className="flex items-center gap-2 font-semibold md:text-lg">
-					<Users className="size-6 min-w-6 md:size-8" /> {spotsLabel(availableSpots)}
+					<Users className="size-6 min-w-6 md:size-8" /> {formatSpotsLabel(availableSpots)}
 				</p>
 				<p className="flex items-center gap-2 font-semibold md:text-lg">
 					<Globe className="size-6 min-w-6 md:size-8" /> {event.language}
@@ -96,7 +96,7 @@ export function EventActionButton({
 }>) {
 	const hasMounted = useHasMounted();
 	const hasStarted = useHasPassed(event.eventStart);
-	const editingClosed = useHasPassed(event.eventStart + 30 * MINUTE_MS);
+	const isEditingClosed = useHasPassed(event.eventStart + 30 * MINUTE_MS);
 	const availableSpots = Math.max(
 		0,
 		event.participationLimit - registrationSummary.registeredCount,
@@ -112,7 +112,7 @@ export function EventActionButton({
 		);
 	}
 
-	const closedLabel = registrationClosedLabel(
+	const closedLabel = formatClosedRegistrationLabel(
 		event,
 		registrationSummary.ownRegistration?.status,
 		hasStarted,
@@ -138,7 +138,7 @@ export function EventActionButton({
 			registrationSummary={registrationSummary}
 			availableSpots={availableSpots}
 			canUnregister={!hasStarted}
-			editingClosed={editingClosed}
+			isEditingClosed={isEditingClosed}
 			event={event}
 		/>
 	);

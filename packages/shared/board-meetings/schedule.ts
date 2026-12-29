@@ -1,18 +1,18 @@
 import { isWeekend, parseISO } from "date-fns";
-import { formatDay, type SemesterRef, termOfDay } from "../time";
+import { formatDay, getDayTerm, type SemesterRef } from "../time";
 import { addIsoDays } from "./holidays";
 
 const JULY = 6;
 const DAYS_PER_WEEK = 7;
-const MIN_DAYS_BETWEEN = 3;
+const MIN_MEETING_GAP_DAYS = 3;
 const SUGGESTED_OFFSETS = [-7, 7, 1, 2, -1, 8, -6, 14];
 const MAX_SUGGESTIONS = 3;
 
-export function meetingSemester(date: string): SemesterRef {
-	return termOfDay(date, JULY);
+export function getMeetingSemester(date: string): SemesterRef {
+	return getDayTerm(date, JULY);
 }
 
-export function meetingDates({
+export function buildMeetingDates({
 	firstDate,
 	lastDate,
 	intervalWeeks,
@@ -42,8 +42,8 @@ export function suggestDates(
 ): string[] {
 	const crowded = new Set(
 		taken.flatMap((other) =>
-			Array.from({ length: 2 * MIN_DAYS_BETWEEN - 1 }, (_, index) =>
-				addIsoDays(other, index - MIN_DAYS_BETWEEN + 1),
+			Array.from({ length: 2 * MIN_MEETING_GAP_DAYS - 1 }, (_, index) =>
+				addIsoDays(other, index - MIN_MEETING_GAP_DAYS + 1),
 			),
 		),
 	);
@@ -59,7 +59,7 @@ export function suggestDates(
 		.sort((a, b) => a.localeCompare(b));
 }
 
-export function meetingLines({
+export function formatMeetingLines({
 	date,
 	time,
 	room,

@@ -1,5 +1,5 @@
 import { UNRANKED } from "@workspace/shared/organization/position";
-import { boardTermEnd, termEndSchema } from "@workspace/shared/organization/term";
+import { getBoardTermEnd, termEndSchema } from "@workspace/shared/organization/term";
 import { osloToday } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
@@ -16,8 +16,8 @@ import {
 import { deletionReceipt, softDelete } from "../../deletions/softDelete";
 import { internalMutation, type MutationCtx, mutation } from "../../functions";
 import { parseOrThrow } from "../../lib/validators";
-import { choosePosition, heldPosition, isOnBoard } from "./heldPosition";
-import { internalForUser } from "./helper";
+import { choosePosition, isOnBoard, loadHeldPosition } from "./heldPosition";
+import { findInternalByUser } from "./helper";
 import { updateMember } from "./history";
 import { chooseGroup } from "./membership";
 
@@ -37,7 +37,7 @@ async function vacate(ctx: MutationCtx, member: Doc<"internals">, changedBy?: Id
 	);
 }
 
-async function stepDown(ctx: MutationCtx, caller: Doc<"users">, member: Doc<"internals">) {
+async function resignPosition(ctx: MutationCtx, caller: Doc<"users">, member: Doc<"internals">) {
 	await vacate(ctx, member, caller._id);
 	if (member.userId !== caller._id)
 		await assignAccessRole(ctx, member.userId, "internal", caller._id);
@@ -50,7 +50,7 @@ export const vacatePosition = mutation({
 		const caller = await requireRole(ctx, superAdminRoles);
 		const member = await ctx.db.get(id);
 		if (!member) throw new ConvexError("Fant ikke styremedlemmet.");
-		await stepDown(ctx, caller, member);
+		await resignPosition(ctx, caller, member);
 		return null;
 	},
 });
@@ -70,33 +70,38 @@ export const upsertBoardMember = mutation({
 		const currentBoardMember = await ctx.db.get(id);
 		if (!currentBoardMember) throw new ConvexError(`Fant ikke styremedlemmet med ID: ${id}.`);
 
-		const held = {
+		const assignment = {
 			...(await choosePosition(ctx, position)),
 			...(await chooseGroup(ctx, group, currentBoardMember)),
 		};
 		await assignAccessRole(ctx, userId, role, caller._id);
 
-		const keepsPosition = currentBoardMember.userId === userId && isOnBoard(currentBoardMember);
-		const start = keepsPosition ? currentBoardMember.termStartsOn : osloToday(Date.now());
+		const isPositionKept = currentBoardMember.userId === userId && isOnBoard(currentBoardMember);
+		const start = isPositionKept ? currentBoardMember.termStartsOn : osloToday(Date.now());
 		const term =
-			termEndsOn === undefined && keepsPosition
+			termEndsOn === undefined && isPositionKept
 				? currentBoardMember.termEndsOn
-				: parseOrThrow(termEndSchema, termEndsOn ?? boardTermEnd(Date.now()), "Ugyldig dato.") ||
+				: parseOrThrow(termEndSchema, termEndsOn ?? getBoardTermEnd(Date.now()), "Ugyldig dato.") ||
 					undefined;
 
 		if (currentBoardMember.userId === userId) {
-			await updateMember(ctx, id, { ...held, termStartsOn: start, termEndsOn: term }, caller._id);
+			await updateMember(
+				ctx,
+				id,
+				{ ...assignment, termStartsOn: start, termEndsOn: term },
+				caller._id,
+			);
 		} else {
-			await stepDown(ctx, caller, currentBoardMember);
+			await resignPosition(ctx, caller, currentBoardMember);
 
-			const newBoardMember = await internalForUser(ctx, userId);
+			const newBoardMember = await findInternalByUser(ctx, userId);
 			if (!newBoardMember)
 				throw new ConvexError(`Fant ikke det nye styremedlemmet for bruker-ID: ${userId}.`);
 
 			await updateMember(
 				ctx,
 				newBoardMember._id,
-				{ ...held, termStartsOn: start, termEndsOn: term },
+				{ ...assignment, termStartsOn: start, termEndsOn: term },
 				caller._id,
 			);
 		}
@@ -116,7 +121,7 @@ export const vacateEndedTerms = internalMutation({
 		const ranked = await Promise.all(
 			ended.map(async (member) => ({
 				member,
-				rank: (await heldPosition(ctx, member)).rank ?? UNRANKED,
+				rank: (await loadHeldPosition(ctx, member)).rank ?? UNRANKED,
 			})),
 		);
 		ranked.sort((a, b) => b.rank - a.rank);

@@ -39,7 +39,7 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-function onboardingAccount() {
+function createOnboardingAccount() {
 	return t.run((ctx) =>
 		ctx.db.insert("memberAccounts", {
 			workspaceEmail: "kari.nordmann@ifinavet.no",
@@ -65,7 +65,7 @@ function scheduleProvision(accountId: Id<"memberAccounts">, cancel: boolean) {
 
 describe("watching provisioning jobs", () => {
 	it("explains a job that stopped without finishing, and a retry recovers it", async () => {
-		const accountId = await onboardingAccount();
+		const accountId = await createOnboardingAccount();
 		const jobId = await scheduleProvision(accountId, true);
 
 		await t.mutation(internal.iam.jobs.watch, { accountId, jobId });
@@ -82,7 +82,7 @@ describe("watching provisioning jobs", () => {
 	});
 
 	it("keeps watching a job that has not run yet without reporting anything", async () => {
-		const accountId = await onboardingAccount();
+		const accountId = await createOnboardingAccount();
 		const jobId = await scheduleProvision(accountId, false);
 
 		await t.mutation(internal.iam.jobs.watch, { accountId, jobId });

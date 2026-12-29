@@ -1,7 +1,7 @@
 import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
-import { accountForEmail } from "../iam/accounts";
+import { findAccountByEmail } from "../iam/accounts";
 import { recordChange } from "../users/organization/history";
 import { getCurrentUser, getCurrentUserOrThrow } from "./currentUser";
 
@@ -35,19 +35,19 @@ export async function getAccessRole(
 	ctx: QueryCtx | MutationCtx,
 	userId: Id<"users">,
 ): Promise<AccessRole | null> {
-	return (await getAssignedAccessRole(ctx, userId)) ?? (await linkedAccessRole(ctx, userId));
+	return (await getAssignedAccessRole(ctx, userId)) ?? (await findLinkedAccessRole(ctx, userId));
 }
 
-export async function linkedUserId(ctx: QueryCtx | MutationCtx, userId: Id<"users">) {
+export async function findLinkedUserId(ctx: QueryCtx | MutationCtx, userId: Id<"users">) {
 	const user = await ctx.db.get(userId);
 	if (!user?.email) return null;
-	const account = await accountForEmail(ctx, user.email);
+	const account = await findAccountByEmail(ctx, user.email);
 	if (account?.stage !== "active" || !account.userId || account.userId === userId) return null;
 	return account.userId;
 }
 
-async function linkedAccessRole(ctx: QueryCtx | MutationCtx, userId: Id<"users">) {
-	const linkedId = await linkedUserId(ctx, userId);
+async function findLinkedAccessRole(ctx: QueryCtx | MutationCtx, userId: Id<"users">) {
+	const linkedId = await findLinkedUserId(ctx, userId);
 	if (!linkedId) return null;
 	const role = await getAssignedAccessRole(ctx, linkedId);
 	return role === "super-admin" ? "admin" : role;

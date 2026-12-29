@@ -1,4 +1,4 @@
-import { osloDateTimeToEpoch, osloDayAfter } from "./semester";
+import { addOsloDays, convertOsloDateTime } from "./semester";
 
 export const EVENT_PLANNING = {
 	channelDaysBefore: 35,
@@ -15,6 +15,6 @@ export const EVENT_PLANNING = {
 	reminderNagDaysBefore: 3,
 };
 
-export function eventPlanningAt(eventStart: number, daysBefore: number): number {
-	return osloDateTimeToEpoch(osloDayAfter(eventStart, -daysBefore), "09:00");
+export function eventPlanningAt(eventStart: number, leadDays: number): number {
+	return convertOsloDateTime(addOsloDays(eventStart, -leadDays), "09:00");
 }

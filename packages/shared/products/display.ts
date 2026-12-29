@@ -27,21 +27,21 @@ export function formatVolumeTier(tier: VolumeTier): string {
 	return `${formatNokFromOre(tier.totalPriceOre)} for ${tier.quantity}`;
 }
 
-export function productPriceLabel(product: PricedProduct): string {
+export function formatProductPrice(product: PricedProduct): string {
 	if (product.unitPriceOre !== undefined) return formatNokFromOre(product.unitPriceOre);
 	const firstTier = product.volumeTiers?.[0];
 	if (firstTier) return formatVolumeTier(firstTier);
 	return NO_FIXED_PRICE_LABEL;
 }
 
-export function productParagraphs(longDescription: string): string[] {
+export function splitProductParagraphs(longDescription: string): string[] {
 	return longDescription
 		.split(/\n\s*\n/)
 		.map((paragraph) => paragraph.trim())
 		.filter((paragraph) => paragraph !== "");
 }
 
-export function productOfRow<P extends { _id: string }>(
+export function matchRowProduct<P extends { _id: string }>(
 	products: readonly P[],
 	row: { productId?: string },
 ): P | undefined {

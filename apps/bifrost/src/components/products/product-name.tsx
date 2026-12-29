@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { productOfRow } from "@workspace/shared/products";
+import { matchRowProduct } from "@workspace/shared/products";
 import { useQuery } from "convex/react";
 
 export function useEventProducts() {
@@ -9,5 +9,5 @@ export function useEventProducts() {
 }
 
 export function ProductName({ row }: Readonly<{ row: { productId?: string } }>) {
-	return productOfRow(useEventProducts(), row)?.name;
+	return matchRowProduct(useEventProducts(), row)?.name;
 }

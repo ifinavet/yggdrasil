@@ -1,7 +1,7 @@
 import type { api } from "@workspace/backend/convex/api";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
-import { eventPath } from "@/lib/sitemap";
+import { buildEventPath } from "@/lib/sitemap";
 import EventCard, { type EventCardType } from "./event-card";
 
 type UpcomingEvent = FunctionReturnType<typeof api.events.queries.getUpcoming>[number];
@@ -17,7 +17,7 @@ export default function EventsCard({ event }: Readonly<{ event: UpcomingEvent }>
 	} satisfies EventCardType;
 
 	return (
-		<Link href={eventPath(event)} className="h-full">
+		<Link href={buildEventPath(event)} className="h-full">
 			<EventCard event={cardData} />
 		</Link>
 	);

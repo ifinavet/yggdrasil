@@ -14,7 +14,7 @@ const EMPTY_EDITOR_PLACEHOLDER_CLASS =
 const PROSE_CLASS =
 	"prose prose-sm prose-base max-w-none sm:prose-sm m-5 focus:outline-none dark:prose-invert";
 
-export function contentExtensions({
+export function buildContentExtensions({
 	placeholder,
 	markdown,
 }: Readonly<{ placeholder: string; markdown: boolean }>) {
@@ -53,7 +53,7 @@ export function useContentEditor({
 	);
 
 	const extensions = useMemo(
-		() => contentExtensions({ placeholder, markdown }),
+		() => buildContentExtensions({ placeholder, markdown }),
 		[placeholder, markdown],
 	);
 

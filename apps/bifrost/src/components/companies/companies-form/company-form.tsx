@@ -5,7 +5,10 @@ import { Button } from "@workspace/ui/components/button";
 import { FieldSet } from "@workspace/ui/components/field";
 import { LabeledField, TextField } from "@workspace/ui/components/form-fields";
 import { Send, Trash } from "lucide-react";
-import { formSubmitOptions, handleFormSubmit } from "@/components/common/forms/form-submit-actions";
+import {
+	buildFormSubmitOptions,
+	handleFormSubmit,
+} from "@/components/common/forms/form-submit-actions";
 import DescriptionEditor from "@/components/common/forms/markdown-editor/editor";
 import { type CompanyFormValues, companySchema } from "@/constants/schemas/companies-form-schema";
 import SelectImage from "./select-image";
@@ -24,7 +27,7 @@ export default function CompanyForm({
 		validators: {
 			onSubmit: companySchema,
 		},
-		...formSubmitOptions({
+		...buildFormSubmitOptions({
 			primary: onPrimarySubmitAction,
 			secondary: onSecondarySubmitAction,
 		}),

@@ -5,16 +5,16 @@ import {
 	GOOGLE_CALENDAR_API_URL,
 	GOOGLE_CALENDAR_DEFAULT_SCOPES,
 } from "@workspace/shared/constants";
-import { coversInterval, localDateTimeToEpoch, OSLO_TIME_ZONE } from "@workspace/shared/time";
+import { convertLocalDateTime, isIntervalCovered, OSLO_TIME_ZONE } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import { sha256 } from "../lib/tokens";
-import { directoryUrl, type GoogleConfig, isWorkspaceEmail } from "./config";
+import { buildDirectoryUrl, type GoogleConfig, isWorkspaceEmail } from "./config";
 import { googleAuth } from "./google";
 
 const TIMEOUT_MS = 15_000;
 const MAX_PAGES = 20;
 
-export function googleCalendarScope() {
+export function readCalendarScope() {
 	const scopes = process.env.GOOGLE_CALENDAR_SCOPES?.trim();
 	return scopes || GOOGLE_CALENDAR_DEFAULT_SCOPES;
 }
@@ -48,19 +48,22 @@ function isOwnedAdmissionEvent(
 	);
 }
 
-function eventBusyInterval(event: CalendarEvent): BusyInterval {
-	const start = eventTime(event.start, event.calendarTimeZone);
-	const end = eventTime(event.end, event.calendarTimeZone);
+function calculateBusyInterval(event: CalendarEvent): BusyInterval {
+	const start = parseEventTime(event.start, event.calendarTimeZone);
+	const end = parseEventTime(event.end, event.calendarTimeZone);
 	if (end <= start)
 		throw new GoogleCalendarError("Google Calendar returnerte en ugyldig hendelse.");
 	return { start, end };
 }
 
-function eventTime(value: calendar_v3.Schema$EventDateTime | undefined, calendarTimeZone?: string) {
+function parseEventTime(
+	value: calendar_v3.Schema$EventDateTime | undefined,
+	calendarTimeZone?: string,
+) {
 	let time = value?.dateTime ? Date.parse(value.dateTime) : Number.NaN;
 	try {
 		if (value?.date && calendarTimeZone)
-			time = localDateTimeToEpoch(value.date, "00:00", calendarTimeZone);
+			time = convertLocalDateTime(value.date, "00:00", calendarTimeZone);
 	} catch {
 		time = Number.NaN;
 	}
@@ -69,7 +72,7 @@ function eventTime(value: calendar_v3.Schema$EventDateTime | undefined, calendar
 	return time;
 }
 
-export function externalBusyIntervals(
+export function findExternalBusyIntervals(
 	events: readonly CalendarEvent[],
 	ownedEvents?: ReadonlyMap<string, OwnedAdmissionEvent>,
 ) {
@@ -80,18 +83,18 @@ export function externalBusyIntervals(
 			isOwnedAdmissionEvent(event, ownedEvents)
 		)
 			return [];
-		return [eventBusyInterval(event)];
+		return [calculateBusyInterval(event)];
 	});
 }
 
 export async function readExternalBusy(
-	client: Pick<ReturnType<typeof googleCalendarClient>, "freeBusy" | "listEvents">,
+	client: Pick<ReturnType<typeof createCalendarClient>, "queryBusyTimes" | "listEvents">,
 	calendarIds: string[],
 	timeMin: string,
 	timeMax: string,
 	ownedEvents: ReadonlyMap<string, OwnedAdmissionEvent>,
 ): Promise<BusyInterval[][]> {
-	const calendars = await client.freeBusy(calendarIds, timeMin, timeMax);
+	const calendars = await client.queryBusyTimes(calendarIds, timeMin, timeMax);
 	return Promise.all(
 		calendarIds.map(async (calendarId) => {
 			const busy = calendars[calendarId]?.busy;
@@ -101,8 +104,8 @@ export async function readExternalBusy(
 				);
 			if (!busy.length) return [];
 			const events = await client.listEvents(calendarId, timeMin, timeMax);
-			const external = externalBusyIntervals(events, ownedEvents);
-			const known = externalBusyIntervals(events);
+			const external = findExternalBusyIntervals(events, ownedEvents);
+			const externalIntervals = findExternalBusyIntervals(events);
 			if (
 				busy.some((entry) => {
 					const interval = { start: Date.parse(entry.start), end: Date.parse(entry.end) };
@@ -110,7 +113,7 @@ export async function readExternalBusy(
 						!Number.isFinite(interval.start) ||
 						!Number.isFinite(interval.end) ||
 						interval.end <= interval.start ||
-						!coversInterval(known, interval)
+						!isIntervalCovered(externalIntervals, interval)
 					);
 				})
 			)
@@ -133,7 +136,7 @@ export function statusCode(error: unknown): number | undefined {
 	return typeof candidate.code === "number" ? candidate.code : undefined;
 }
 
-function apiError(error: unknown, action: string): GoogleCalendarError {
+function buildCalendarError(error: unknown, action: string): GoogleCalendarError {
 	const status = statusCode(error);
 	return new GoogleCalendarError(
 		status
@@ -142,7 +145,7 @@ function apiError(error: unknown, action: string): GoogleCalendarError {
 	);
 }
 
-async function pages<T>(
+async function loadAllPages<T>(
 	load: (pageToken?: string) => Promise<{ data: { items?: T[]; nextPageToken?: string | null } }>,
 	action: string,
 ): Promise<T[]> {
@@ -155,36 +158,36 @@ async function pages<T>(
 			pageToken = data.nextPageToken ?? undefined;
 			if (!pageToken) return items;
 		} catch (error) {
-			throw apiError(error, action);
+			throw buildCalendarError(error, action);
 		}
 	}
 	throw new GoogleCalendarError("Google Calendar returnerte for mange sider.");
 }
 
-export function googleCalendarClient(config: GoogleConfig | null, subject: string) {
+export function createCalendarClient(config: GoogleConfig | null, subject: string) {
 	if (!config)
 		throw new ConvexError("Google Calendar mangler tjenestekonto eller Workspace-konfigurasjon.");
 	if (!isWorkspaceEmail(subject, config.domain))
 		throw new ConvexError("Intervjueren mangler en Navet Workspace-konto for kalenderdelegering.");
-	const auth = googleAuth(config, subject, googleCalendarScope());
+	const auth = googleAuth(config, subject, readCalendarScope());
 	const client = calendar({
 		version: "v3",
 		auth,
-		rootUrl: directoryUrl(GOOGLE_CALENDAR_API_URL),
+		rootUrl: buildDirectoryUrl(GOOGLE_CALENDAR_API_URL),
 		timeout: TIMEOUT_MS,
 		fetchImplementation: globalThis.fetch,
 	});
 
 	return {
 		async listCalendars(): Promise<Calendar[]> {
-			const calendars = await pages(
+			const calendars = await loadAllPages(
 				(pageToken) => client.calendarList.list({ maxResults: 250, pageToken }),
 				"lese kalenderlisten",
 			);
 			return calendars.filter((item): item is Calendar => Boolean(item.id));
 		},
 
-		async freeBusy(calendarIds: string[], timeMin: string, timeMax: string) {
+		async queryBusyTimes(calendarIds: string[], timeMin: string, timeMax: string) {
 			if (!calendarIds.length)
 				throw new GoogleCalendarError("Velg minst én kalender per intervjuer.");
 			let body: calendar_v3.Schema$FreeBusyResponse;
@@ -199,7 +202,7 @@ export function googleCalendarClient(config: GoogleConfig | null, subject: strin
 				});
 				body = data;
 			} catch (error) {
-				throw apiError(error, "lese opptattstatus");
+				throw buildCalendarError(error, "lese opptattstatus");
 			}
 			const readableCalendars: Record<string, { busy: Busy[] }> = {};
 			for (const id of calendarIds) {
@@ -228,7 +231,7 @@ export function googleCalendarClient(config: GoogleConfig | null, subject: strin
 			timeMin: string,
 			timeMax: string,
 		): Promise<CalendarEvent[]> {
-			const events = await pages(async (pageToken) => {
+			const events = await loadAllPages(async (pageToken) => {
 				const { data } = await client.events.list({
 					calendarId,
 					timeMin,
@@ -259,7 +262,7 @@ export function googleCalendarClient(config: GoogleConfig | null, subject: strin
 				return data as CalendarEvent;
 			} catch (error) {
 				if ([404, 410].includes(statusCode(error) ?? 0)) return null;
-				throw apiError(error, "hente intervjuet");
+				throw buildCalendarError(error, "hente intervjuet");
 			}
 		},
 
@@ -275,7 +278,7 @@ export function googleCalendarClient(config: GoogleConfig | null, subject: strin
 				});
 				return eventId;
 			} catch (error) {
-				if (statusCode(error) !== 404) throw apiError(error, "oppdatere intervjuet");
+				if (statusCode(error) !== 404) throw buildCalendarError(error, "oppdatere intervjuet");
 			}
 			try {
 				await client.events.insert({
@@ -286,7 +289,7 @@ export function googleCalendarClient(config: GoogleConfig | null, subject: strin
 				return eventId;
 			} catch (error) {
 				if (statusCode(error) === 409) return eventId;
-				throw apiError(error, "opprette intervjuet");
+				throw buildCalendarError(error, "opprette intervjuet");
 			}
 		},
 
@@ -295,12 +298,12 @@ export function googleCalendarClient(config: GoogleConfig | null, subject: strin
 				await client.events.delete({ calendarId, eventId, sendUpdates });
 			} catch (error) {
 				if (![404, 410].includes(statusCode(error) ?? 0))
-					throw apiError(error, "avlyse intervjuet");
+					throw buildCalendarError(error, "avlyse intervjuet");
 			}
 		},
 	};
 }
 
-export function calendarEventId(key: string) {
+export function buildCalendarEventId(key: string) {
 	return sha256(key);
 }

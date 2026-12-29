@@ -11,8 +11,8 @@ import { SafeHtml } from "@workspace/ui/components/safe-html";
 import type { FunctionReturnType } from "convex/server";
 import { CircleCheck, Pencil } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { errorText } from "@/components/input-cards/question-block";
-import { type CompanyReview, companyChangeErrors } from "@/lib/company-changes";
+import { formatErrorText } from "@/components/input-cards/question-block";
+import { type CompanyReview, findCompanyChangeErrors } from "@/lib/company-changes";
 import { companyCopy } from "@/lib/job-listing-order/copy";
 import { LogoPreview, useLogoUpload } from "./logo-upload";
 
@@ -108,7 +108,7 @@ export function CompanyConfirmCard(props: ReviewFields) {
 						</label>
 					))}
 				</RadioGroup>
-				<FieldError>{errorText(answer.state.meta.errors)}</FieldError>
+				<FieldError>{formatErrorText(answer.state.meta.errors)}</FieldError>
 			</div>
 			{answer.state.value === "no" &&
 				(changesSaved ? (
@@ -146,7 +146,7 @@ function CompanyChangeFields({ card, changes, renderField, onSaved }: ReviewFiel
 	const [saveErrors, setSaveErrors] = useState<Record<string, string>>({});
 
 	const save = () => {
-		const errors = companyChangeErrors(
+		const errors = findCompanyChangeErrors(
 			{ companyCorrect: "no", companyChanges: changes.state.value },
 			card,
 		);
@@ -154,7 +154,7 @@ function CompanyChangeFields({ card, changes, renderField, onSaved }: ReviewFiel
 		if (Object.keys(errors).length === 0) onSaved();
 	};
 
-	const checkedField = (field: FormField<string>): FormField<string> => {
+	const buildCheckedField = (field: FormField<string>): FormField<string> => {
 		const saveError = saveErrors[field.name];
 		return {
 			name: field.name,
@@ -180,10 +180,10 @@ function CompanyChangeFields({ card, changes, renderField, onSaved }: ReviewFiel
 				<span className="text-sm text-muted-foreground">{companyCopy.changesHint}</span>
 			</div>
 			{renderField("displayName", (field) => (
-				<TextField field={checkedField(field)} label={companyCopy.displayName} />
+				<TextField field={buildCheckedField(field)} label={companyCopy.displayName} />
 			))}
 			{renderField("description", (field) => {
-				const checked = checkedField(field);
+				const checked = buildCheckedField(field);
 				return (
 					<LabeledField field={checked} label={companyCopy.description}>
 						{({ id, "aria-invalid": invalid }) => (
@@ -198,7 +198,7 @@ function CompanyChangeFields({ card, changes, renderField, onSaved }: ReviewFiel
 					</LabeledField>
 				);
 			})}
-			<FieldError>{changesError ?? errorText(changes.state.meta.errors)}</FieldError>
+			<FieldError>{changesError ?? formatErrorText(changes.state.meta.errors)}</FieldError>
 			<Button type="button" className="w-fit" onClick={save}>
 				{companyCopy.saveChanges}
 			</Button>

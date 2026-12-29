@@ -28,7 +28,7 @@ import { followUpNote, type UnregisterLog } from "./engagement-format";
 
 type LogEntry = UnregisterLog["entries"][number];
 
-function studentLabel({ studyProgram, year }: LogEntry) {
+function formatStudentLabel({ studyProgram, year }: LogEntry) {
 	if (!studyProgram) return "Ukjent student";
 	return year ? `${studyProgram}, ${year}. klasse` : studyProgram;
 }
@@ -48,7 +48,9 @@ function LogRows({ log }: Readonly<{ log: UnregisterLog | undefined }>) {
 			<TableCell className={`${STATS_CELL} tabular-nums`}>
 				{formatOsloDate(entry.at, DATE_PATTERNS.time)}
 			</TableCell>
-			<TableCell className={`${STATS_CELL} whitespace-normal`}>{studentLabel(entry)}</TableCell>
+			<TableCell className={`${STATS_CELL} whitespace-normal`}>
+				{formatStudentLabel(entry)}
+			</TableCell>
 			<TableCell className={STATS_CELL}>
 				{entry.fromStatus ? REGISTRATION_STATUS_LABELS[entry.fromStatus] : null}
 			</TableCell>

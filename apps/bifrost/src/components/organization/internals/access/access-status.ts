@@ -15,7 +15,7 @@ export type AccessStatus = Readonly<{
 	actions: readonly AccessAction[];
 }>;
 
-export function accountStatus(account: AccessAccount): AccessStatus {
+export function getAccountStatus(account: AccessAccount): AccessStatus {
 	const canCancel = account.stage === "onboarding";
 	if (account.googleConnectionBlocked) {
 		return {
@@ -51,7 +51,7 @@ export function accountStatus(account: AccessAccount): AccessStatus {
 	}
 }
 
-export function driftText(drift: AccessDrift) {
+export function formatDriftText(drift: AccessDrift) {
 	switch (drift.kind) {
 		case "google_without_member":
 			return "Har Google-konto, men er ikke medlem.";
@@ -82,7 +82,7 @@ export function prefillFromDrift(drift: AccessDrift): OnboardingPrefill | null {
 	};
 }
 
-export function missingIntegrations(
+export function listMissingIntegrations(
 	overview: Pick<AccessOverview, "google" | "slack" | "slackInvite">,
 ) {
 	return [

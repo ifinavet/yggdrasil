@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Doc, Id } from "../_generated/dataModel";
-import { activeAccountFields } from "./accounts";
+import { buildActiveAccountFields } from "./accounts";
 import { isCurrentStage } from "./schema";
 
 const user = {
@@ -29,9 +29,9 @@ afterEach(() => {
 	vi.unstubAllEnvs();
 });
 
-describe("activeAccountFields", () => {
+describe("buildActiveAccountFields", () => {
 	it("describes a member who already has a workspace address", () => {
-		expect(activeAccountFields(user, details)).toEqual({
+		expect(buildActiveAccountFields(user, details)).toEqual({
 			workspaceEmail: "kari@ifinavet.no",
 			uioEmail: "kari@uio.no",
 			groupId: "group1",
@@ -44,7 +44,7 @@ describe("activeAccountFields", () => {
 
 	it("leaves Google out for an address outside the workspace", () => {
 		const outside = { ...user, email: "kari@uio.no" };
-		expect(activeAccountFields(outside, details).google).toBe("not_applicable");
+		expect(buildActiveAccountFields(outside, details).google).toBe("not_applicable");
 	});
 
 	it("keeps the directory ids of a former account", () => {
@@ -52,7 +52,7 @@ describe("activeAccountFields", () => {
 			googleUserId: "google1",
 			slackUserId: "slack1",
 		} as Doc<"memberAccounts">;
-		expect(activeAccountFields(user, { ...details, previous })).toMatchObject({
+		expect(buildActiveAccountFields(user, { ...details, previous })).toMatchObject({
 			googleUserId: "google1",
 			slackUserId: "slack1",
 		});

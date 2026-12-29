@@ -15,12 +15,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type MouseEvent, useState } from "react";
 import { toast } from "sonner";
-import { dayOfMonth } from "../format";
+import { getDayOfMonth } from "../format";
 import { StatusIcon } from "../status-badge";
 import type { PlanEventRow, PlanRow } from "./plan-days";
 
 export function DateTile({ date, muted = false }: Readonly<{ date: string; muted?: boolean }>) {
-	const day = dayOfMonth(date);
+	const day = getDayOfMonth(date);
 	const weekday = formatDay(date, "weekdayMin");
 	if (muted) {
 		return (
@@ -69,7 +69,7 @@ export function PlanTeam({
 	);
 }
 
-function rowHref(row: PlanRow, linkApplication: boolean) {
+function buildRowHref(row: PlanRow, linkApplication: boolean) {
 	if (linkApplication) return `/semesterplan/soknad/${row._id}`;
 	return row.eventId ? `/events/${row.eventId}` : undefined;
 }
@@ -83,7 +83,7 @@ export function CompanyName({
 	linkApplication: boolean;
 	stretched?: boolean;
 }>) {
-	const href = rowHref(row, linkApplication);
+	const href = buildRowHref(row, linkApplication);
 	return (
 		<span className="inline-flex items-center gap-2">
 			{href ? (
@@ -180,7 +180,7 @@ export function useOpenApplication(linkApplication: boolean) {
 	const router = useRouter();
 
 	return (row: PlanRow) => {
-		const href = rowHref(row, linkApplication);
+		const href = buildRowHref(row, linkApplication);
 		if (!href) return undefined;
 		return (event: MouseEvent<HTMLElement>) => {
 			if (event.target instanceof Element && event.target.closest("a")) return;
@@ -199,7 +199,7 @@ const PLAN_STATUS_LABELS: Record<ApplicationStatus, string> = {
 	withdrawn: "Arkivert",
 };
 
-export function planStatusLabel(status: ApplicationStatus): string {
+export function formatPlanStatusLabel(status: ApplicationStatus): string {
 	return PLAN_STATUS_LABELS[status];
 }
 

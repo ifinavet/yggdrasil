@@ -9,8 +9,8 @@ import { fetchQuery } from "convex/nextjs";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { notFoundOnConvexError } from "@/lib/not-found-on-convex-error";
-import { withRedirect } from "@/utils/auth-redirect";
+import { rethrowAsNotFound } from "@/lib/not-found-on-convex-error";
+import { appendRedirect } from "@/utils/auth-redirect";
 import Register from "./register";
 
 type Props = Readonly<{
@@ -32,14 +32,14 @@ async function Registration({ params }: Props) {
 	const headerList = await headers();
 	const pathname = headerList.get("x-pathname") || "/";
 
-	if (!isAuthenticated) return redirect(withRedirect("/sign-in", pathname));
+	if (!isAuthenticated) return redirect(appendRedirect("/sign-in", pathname));
 
 	const token = await getAuthToken();
 	const event = await fetchQuery(
 		api.events.queries.getEvent,
 		{ identifier: eventId },
 		{ token },
-	).catch(notFoundOnConvexError);
+	).catch(rethrowAsNotFound);
 
 	return (
 		<ResponsiveCenterContainer>
@@ -73,7 +73,7 @@ async function RegistrationStatusHandler({
 		api.events.registrations.queries.getById,
 		{ id: registrationId },
 		{ token },
-	).catch(notFoundOnConvexError);
+	).catch(rethrowAsNotFound);
 
 	if (registration.status === "pending") {
 		return <Register registrationId={registration._id} eventId={eventId} eventStart={eventStart} />;

@@ -29,7 +29,7 @@ export const sendEventReminder = internalAction({
 					userId: recipient.userId,
 					replyTo: content.signature.email,
 					to: recipient.email,
-					subject: reminderSubject(content),
+					subject: formatReminderSubject(content),
 					html,
 				});
 			} catch (error) {
@@ -45,7 +45,7 @@ type ReminderContext = ReminderContent & {
 	eventStart: number;
 };
 
-function reminderSubject({ company, time }: ReminderContent) {
+function formatReminderSubject({ company, time }: ReminderContent) {
 	return `Bedriftspresentasjon med ${company} ${time}`;
 }
 
@@ -67,7 +67,7 @@ export const previewEventReminder = action({
 		const { recipients, eventStart, ...content } = context;
 		const preview = { ...content, info: info.trim() };
 		return {
-			subject: reminderSubject(preview),
+			subject: formatReminderSubject(preview),
 			html: await renderReminder(preview),
 			recipients: recipients.length,
 		};

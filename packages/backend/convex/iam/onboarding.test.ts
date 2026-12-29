@@ -1,9 +1,9 @@
 import type { UserJSON } from "@clerk/backend";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-	applicationFields,
+	buildApplicationFields,
+	buildPeriodFields,
 	insertInternalGroup,
-	periodFields,
 } from "../../test/admissions-fixtures";
 import {
 	asUser,
@@ -66,24 +66,24 @@ async function onboard(overrides: Partial<typeof newMember> = {}) {
 	return result;
 }
 
-function account(accountId: Id<"memberAccounts">) {
+function loadAccount(accountId: Id<"memberAccounts">) {
 	return t.run((ctx) => ctx.db.get(accountId));
 }
 
-function sentEmail() {
+function getSentEmail() {
 	expect(emails).toHaveBeenCalledOnce();
 	const options = emails.mock.calls[0]?.[1];
 	if (typeof options !== "object") throw new Error("Expected email options");
 	return options as { to: string; html: string; replyTo?: string[] };
 }
 
-function googleWrites() {
+function listGoogleWrites() {
 	return directories.calls.filter(
 		(call) => call.url.startsWith("https://admin.googleapis.com") && call.method !== "GET",
 	);
 }
 
-function clerkUser(externalId: string, email: string): UserJSON {
+function buildClerkUser(externalId: string, email: string): UserJSON {
 	return {
 		id: externalId,
 		email_addresses: [{ id: "email-1", email_address: email }],
@@ -104,12 +104,12 @@ describe("starting onboarding", () => {
 		await insertStudent(t, applicant._id);
 		const groupId = await insertInternalGroup(t, newMember.group);
 		const periodId = await t.run((ctx) =>
-			ctx.db.insert("admissionPeriods", periodFields(admin._id)),
+			ctx.db.insert("admissionPeriods", buildPeriodFields(admin._id)),
 		);
 		await t.run((ctx) =>
 			ctx.db.insert(
 				"admissionApplications",
-				applicationFields(periodId, applicant._id, {
+				buildApplicationFields(periodId, applicant._id, {
 					decision: "accepted",
 					decisionRevision: 1,
 					decisionBy: admin._id,
@@ -161,14 +161,14 @@ describe("starting onboarding", () => {
 		expect(internalMember).toMatchObject({ groupId });
 		expect(internalMember).not.toHaveProperty("positionId");
 		expect(role).toMatchObject({ role: "internal" });
-		expect(googleWrites()).toMatchObject([
+		expect(listGoogleWrites()).toMatchObject([
 			{
 				method: "POST",
 				body: { primaryEmail: newMember.workspaceEmail, recoveryEmail: newMember.uioEmail },
 			},
 		]);
-		expect(sentEmail().to).toBe(newMember.uioEmail);
-		const initialWrites = googleWrites();
+		expect(getSentEmail().to).toBe(newMember.uioEmail);
+		const initialWrites = listGoogleWrites();
 		const initialEmailCount = emails.mock.calls.length;
 
 		const accepted = await studentClient.query(api.admissions.queries.applicationContext, {
@@ -182,14 +182,14 @@ describe("starting onboarding", () => {
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 
 		expect(await t.run((ctx) => ctx.db.query("memberAccounts").collect())).toHaveLength(1);
-		expect(googleWrites()).toEqual(initialWrites);
+		expect(listGoogleWrites()).toEqual(initialWrites);
 		expect(emails).toHaveBeenCalledTimes(initialEmailCount);
 	});
 
 	it("lets a new member recover their Google password through the UiO address", async () => {
 		await onboard();
 
-		expect(googleWrites()).toMatchObject([
+		expect(listGoogleWrites()).toMatchObject([
 			{ method: "POST", body: { recoveryEmail: newMember.uioEmail } },
 		]);
 	});
@@ -229,19 +229,19 @@ describe("starting onboarding", () => {
 
 		const created = directories.google.get(newMember.workspaceEmail);
 		expect(created).toMatchObject({ name: "Kari Nordmann", suspended: false });
-		const email = sentEmail();
+		const email = getSentEmail();
 		expect(email.to).toBe(newMember.uioEmail);
 		expect(email.replyTo).toEqual(["leder@ifinavet.no"]);
 		expect(email.html).toContain(newMember.workspaceEmail);
 		expect(email.html).toContain(created?.password);
 		expect(email.html).toContain("https://join.slack.com/t/navet/shared_invite/test");
 		expect(activated).toBe(false);
-		expect(await account(accountId)).toMatchObject({
+		expect(await loadAccount(accountId)).toMatchObject({
 			stage: "onboarding",
 			google: "created",
 			welcomeSentAt: expect.any(Number),
 		});
-		expect((await account(accountId))?.lastError).toBeUndefined();
+		expect((await loadAccount(accountId))?.lastError).toBeUndefined();
 	});
 
 	async function confirm(accountId: Id<"memberAccounts">) {
@@ -260,9 +260,9 @@ describe("starting onboarding", () => {
 		const { accountId } = await onboard();
 
 		expect(directories.google.get(newMember.workspaceEmail)?.password).toBe("hennes-eget");
-		expect(sentEmail().html).toContain("det samme som før");
-		expect(await account(accountId)).toMatchObject({ google: "existing" });
-		expect((await account(accountId))?.lastError).toBeUndefined();
+		expect(getSentEmail().html).toContain("det samme som før");
+		expect(await loadAccount(accountId)).toMatchObject({ google: "existing" });
+		expect((await loadAccount(accountId))?.lastError).toBeUndefined();
 	});
 
 	it("waits for an admin before reopening a suspended account, even with the same name", async () => {
@@ -277,7 +277,7 @@ describe("starting onboarding", () => {
 
 		expect(directories.google.get(newMember.workspaceEmail)?.suspended).toBe(true);
 		expect(emails).not.toHaveBeenCalled();
-		expect(await account(accountId)).toMatchObject({ googleOwner: "Kari Nordmann" });
+		expect(await loadAccount(accountId)).toMatchObject({ googleOwner: "Kari Nordmann" });
 
 		await confirm(accountId);
 
@@ -285,10 +285,10 @@ describe("starting onboarding", () => {
 			suspended: false,
 			password: "hennes-eget",
 		});
-		expect(sentEmail().html).toContain("det samme som før");
-		expect(await account(accountId)).toMatchObject({ google: "existing" });
-		expect((await account(accountId))?.googleOwner).toBeUndefined();
-		expect((await account(accountId))?.lastError).toBeUndefined();
+		expect(getSentEmail().html).toContain("det samme som før");
+		expect(await loadAccount(accountId)).toMatchObject({ google: "existing" });
+		expect((await loadAccount(accountId))?.googleOwner).toBeUndefined();
+		expect((await loadAccount(accountId))?.lastError).toBeUndefined();
 	});
 
 	it("only resets the password of a never used account after an admin confirms it", async () => {
@@ -306,18 +306,18 @@ describe("starting onboarding", () => {
 
 		const password = directories.google.get(newMember.workspaceEmail)?.password;
 		expect(password).not.toBe("ukjent");
-		expect(sentEmail().html).toContain(password);
-		expect(await account(accountId)).toMatchObject({ google: "existing" });
+		expect(getSentEmail().html).toContain(password);
+		expect(await loadAccount(accountId)).toMatchObject({ google: "existing" });
 	});
 
 	it("sets the UiO address for recovery once an admin confirms taking over an account", async () => {
 		directories.google.set(newMember.workspaceEmail, { name: "Kari Nordmann", suspended: false });
 		const { accountId } = await onboard();
-		expect(googleWrites().filter((call) => call.method === "PATCH")).toEqual([]);
+		expect(listGoogleWrites().filter((call) => call.method === "PATCH")).toEqual([]);
 
 		await confirm(accountId);
 
-		expect(googleWrites().filter((call) => call.method === "PATCH")).toMatchObject([
+		expect(listGoogleWrites().filter((call) => call.method === "PATCH")).toMatchObject([
 			{ body: { recoveryEmail: newMember.uioEmail } },
 		]);
 	});
@@ -333,7 +333,7 @@ describe("starting onboarding", () => {
 
 		expect(directories.google.get(newMember.workspaceEmail)?.suspended).toBe(true);
 		expect(emails).not.toHaveBeenCalled();
-		expect(await account(accountId)).toMatchObject({ googleOwner: "Kari Hansen" });
+		expect(await loadAccount(accountId)).toMatchObject({ googleOwner: "Kari Hansen" });
 	});
 
 	it("lets an admin confirm the Google account of a member who is already signed in", async () => {
@@ -345,7 +345,7 @@ describe("starting onboarding", () => {
 		});
 
 		const { accountId } = await onboard();
-		expect(await account(accountId)).toMatchObject({
+		expect(await loadAccount(accountId)).toMatchObject({
 			stage: "active",
 			googleOwner: "Kari Nordmann",
 		});
@@ -353,7 +353,7 @@ describe("starting onboarding", () => {
 		await confirm(accountId);
 
 		expect(directories.google.get(newMember.workspaceEmail)?.password).not.toBe("ukjent");
-		expect(await account(accountId)).toMatchObject({ welcomeSentAt: expect.any(Number) });
+		expect(await loadAccount(accountId)).toMatchObject({ welcomeSentAt: expect.any(Number) });
 	});
 
 	it("refuses to confirm when there is no existing Google account to confirm", async () => {
@@ -384,7 +384,7 @@ describe("starting onboarding", () => {
 		const { accountId } = await onboard();
 
 		expect(emails).not.toHaveBeenCalled();
-		expect((await account(accountId))?.lastError).toBe(
+		expect((await loadAccount(accountId))?.lastError).toBe(
 			"kari.nordmann@ifinavet.no finnes allerede i Google Workspace med navnet Kari Hansen. Bruk den bare hvis den tilhører Kari Nordmann.",
 		);
 	});
@@ -393,7 +393,7 @@ describe("starting onboarding", () => {
 		emails.mockRejectedValueOnce(new Error("Resend er nede."));
 		const { accountId } = await onboard();
 		const firstPassword = directories.google.get(newMember.workspaceEmail)?.password;
-		expect(await account(accountId)).toMatchObject({
+		expect(await loadAccount(accountId)).toMatchObject({
 			google: "created",
 			lastError: "Resend er nede.",
 		});
@@ -406,8 +406,8 @@ describe("starting onboarding", () => {
 		expect(emails.mock.calls[1]?.[1]).toMatchObject({
 			html: expect.stringContaining(String(secondPassword)),
 		});
-		expect(await account(accountId)).toMatchObject({ welcomeSentAt: expect.any(Number) });
-		expect((await account(accountId))?.lastError).toBeUndefined();
+		expect(await loadAccount(accountId)).toMatchObject({ welcomeSentAt: expect.any(Number) });
+		expect((await loadAccount(accountId))?.lastError).toBeUndefined();
 	});
 
 	it("explains that Google is not connected when the keys are missing", async () => {
@@ -416,7 +416,9 @@ describe("starting onboarding", () => {
 		const { accountId } = await onboard();
 
 		expect(emails).not.toHaveBeenCalled();
-		expect((await account(accountId))?.lastError).toBe("Google Workspace er ikke koblet til ennå.");
+		expect((await loadAccount(accountId))?.lastError).toBe(
+			"Google Workspace er ikke koblet til ennå.",
+		);
 	});
 
 	it("refuses people who are already added or already internal", async () => {
@@ -446,7 +448,7 @@ describe("starting onboarding", () => {
 
 	it("recognizes a signed-in member whatever the case of their address", async () => {
 		await t.mutation(internal.users.clerk.mutations.upsertFromClerk, {
-			data: clerkUser("clerk-kari", newMember.uioEmail.toUpperCase()),
+			data: buildClerkUser("clerk-kari", newMember.uioEmail.toUpperCase()),
 		});
 
 		const { activated } = await onboard();
@@ -460,7 +462,7 @@ describe("starting onboarding", () => {
 		const { accountId, activated } = await onboard();
 
 		expect(activated).toBe(true);
-		expect(await account(accountId)).toMatchObject({ stage: "active", userId: existing._id });
+		expect(await loadAccount(accountId)).toMatchObject({ stage: "active", userId: existing._id });
 		const [internalMember, role] = await t.run(async (ctx) => [
 			await ctx.db
 				.query("internals")
@@ -493,7 +495,7 @@ describe("starting onboarding", () => {
 		);
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 
-		expect(await account(accountId)).toMatchObject({
+		expect(await loadAccount(accountId)).toMatchObject({
 			stage: "active",
 			userId: formerBoardMember._id,
 		});
@@ -554,14 +556,14 @@ describe("starting onboarding", () => {
 		await t.run((ctx) => ctx.db.patch(accountId, { stage: "offboarded", google: "suspended" }));
 
 		const groupId = await insertInternalGroup(t, "Arrangement");
-		const again = await onboard({ group: "Arrangement" });
+		const repeatedResult = await onboard({ group: "Arrangement" });
 
-		expect(again.accountId).toBe(accountId);
-		expect(await account(accountId)).toMatchObject({ stage: "onboarding", groupId });
+		expect(repeatedResult.accountId).toBe(accountId);
+		expect(await loadAccount(accountId)).toMatchObject({ stage: "onboarding", groupId });
 		expect(directories.google.get(newMember.workspaceEmail)?.suspended).toBe(false);
 	});
 
-	async function formerMember() {
+	async function createFormerMember() {
 		const { accountId } = await onboard();
 		await t.run((ctx) =>
 			ctx.db.patch(accountId, {
@@ -576,11 +578,11 @@ describe("starting onboarding", () => {
 	}
 
 	it("keeps the Google and Slack ids of a former member who comes back with the same address", async () => {
-		const accountId = await formerMember();
+		const accountId = await createFormerMember();
 
 		await onboard();
 
-		expect(await account(accountId)).toMatchObject({
+		expect(await loadAccount(accountId)).toMatchObject({
 			stage: "onboarding",
 			googleUserId: "G-OLD",
 			slackUserId: "U-OLD",
@@ -588,14 +590,14 @@ describe("starting onboarding", () => {
 	});
 
 	it("forgets the old ids when a former member comes back with a new address", async () => {
-		const accountId = await formerMember();
+		const accountId = await createFormerMember();
 
 		await onboard({ workspaceEmail: "kari.hansen@ifinavet.no" });
 
-		const again = await account(accountId);
-		expect(again).toMatchObject({ workspaceEmail: "kari.hansen@ifinavet.no" });
-		expect(again?.googleUserId).toBeUndefined();
-		expect(again?.slackUserId).toBeUndefined();
+		const updatedAccount = await loadAccount(accountId);
+		expect(updatedAccount).toMatchObject({ workspaceEmail: "kari.hansen@ifinavet.no" });
+		expect(updatedAccount?.googleUserId).toBeUndefined();
+		expect(updatedAccount?.slackUserId).toBeUndefined();
 	});
 });
 
@@ -604,11 +606,11 @@ describe("activating on first sign-in", () => {
 		const { accountId } = await onboard();
 
 		await t.mutation(internal.users.clerk.mutations.upsertFromClerk, {
-			data: clerkUser("clerk-kari", newMember.workspaceEmail),
+			data: buildClerkUser("clerk-kari", newMember.workspaceEmail),
 		});
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 
-		const stored = await account(accountId);
+		const stored = await loadAccount(accountId);
 		expect(stored?.stage).toBe("active");
 		const internals = await t.run((ctx) =>
 			ctx.db
@@ -621,7 +623,7 @@ describe("activating on first sign-in", () => {
 
 	it("leaves ordinary students alone", async () => {
 		await t.mutation(internal.users.clerk.mutations.upsertFromClerk, {
-			data: clerkUser("clerk-student", "student@uio.no"),
+			data: buildClerkUser("clerk-student", "student@uio.no"),
 		});
 
 		expect(await t.run((ctx) => ctx.db.query("internals").collect())).toHaveLength(0);
@@ -697,12 +699,12 @@ describe("cancelling onboarding", () => {
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 
 		expect(directories.google.get(newMember.workspaceEmail)?.suspended).toBe(true);
-		expect(await account(accountId)).toMatchObject({ stage: "cancelled", google: "suspended" });
+		expect(await loadAccount(accountId)).toMatchObject({ stage: "cancelled", google: "suspended" });
 	});
 
 	it("still finds the account by its Google id after the address was renamed in Google", async () => {
 		const { accountId } = await onboard();
-		expect(await account(accountId)).toMatchObject({
+		expect(await loadAccount(accountId)).toMatchObject({
 			googleUserId: `google-${newMember.workspaceEmail}`,
 		});
 		directories.renameGoogle(newMember.workspaceEmail, "kari.hansen@ifinavet.no", false);
@@ -711,7 +713,7 @@ describe("cancelling onboarding", () => {
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 
 		expect(directories.google.get("kari.hansen@ifinavet.no")?.suspended).toBe(true);
-		expect(await account(accountId)).toMatchObject({
+		expect(await loadAccount(accountId)).toMatchObject({
 			google: "suspended",
 			workspaceEmail: "kari.hansen@ifinavet.no",
 		});
@@ -733,7 +735,7 @@ describe("cancelling onboarding", () => {
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 
 		expect(directories.google.get(newMember.workspaceEmail)?.suspended).toBe(true);
-		expect(await account(accountId)).toMatchObject({ stage: "cancelled", google: "suspended" });
+		expect(await loadAccount(accountId)).toMatchObject({ stage: "cancelled", google: "suspended" });
 		expect(emails).not.toHaveBeenCalled();
 	});
 
@@ -767,7 +769,7 @@ describe("cancelling onboarding", () => {
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 
 		expect(directories.google.get(newMember.workspaceEmail)?.suspended).toBe(true);
-		expect(await account(accountId)).toMatchObject({ stage: "cancelled", google: "suspended" });
+		expect(await loadAccount(accountId)).toMatchObject({ stage: "cancelled", google: "suspended" });
 	});
 
 	it("suspends a reactivated account again when cancelled while it was being reactivated", async () => {
@@ -784,7 +786,7 @@ describe("cancelling onboarding", () => {
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 
 		expect(directories.google.get(newMember.workspaceEmail)?.suspended).toBe(true);
-		expect(await account(accountId)).toMatchObject({ stage: "cancelled", google: "suspended" });
+		expect(await loadAccount(accountId)).toMatchObject({ stage: "cancelled", google: "suspended" });
 		expect(emails).not.toHaveBeenCalled();
 	});
 });

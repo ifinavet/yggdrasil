@@ -51,7 +51,7 @@ describe("ContactNameInput", () => {
 		act(() => {
 			input.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
 		});
-	const options = () =>
+	const listOptionLabels = () =>
 		[...document.querySelectorAll("[cmdk-item]")].map(({ textContent }) => textContent);
 
 	beforeEach(() => {
@@ -75,11 +75,11 @@ describe("ContactNameInput", () => {
 
 	it("shows the contacts on focus and narrows them while typing", () => {
 		const input = render("company");
-		expect(options()).toEqual(["Kari Bergkari@example.test", "Ola41111111"]);
+		expect(listOptionLabels()).toEqual(["Kari Bergkari@example.test", "Ola41111111"]);
 		type(input, "berg");
-		expect(options()).toEqual(["Kari Bergkari@example.test"]);
+		expect(listOptionLabels()).toEqual(["Kari Bergkari@example.test"]);
 		type(input, "Kari Berger");
-		expect(options()).toEqual([]);
+		expect(listOptionLabels()).toEqual([]);
 		expect(onPick).not.toHaveBeenCalled();
 	});
 
@@ -88,7 +88,7 @@ describe("ContactNameInput", () => {
 		press(input, "ArrowDown");
 		press(input, "Enter");
 		expect(onPick).toHaveBeenCalledExactlyOnceWith(OLA);
-		expect(options()).toEqual([]);
+		expect(listOptionLabels()).toEqual([]);
 		expect(onKeyDown).not.toHaveBeenCalled();
 	});
 
@@ -105,6 +105,6 @@ describe("ContactNameInput", () => {
 		useQuery.mockReturnValue(undefined);
 		render();
 		expect(useQuery).toHaveBeenLastCalledWith(expect.anything(), "skip");
-		expect(options()).toEqual([]);
+		expect(listOptionLabels()).toEqual([]);
 	});
 });

@@ -2,9 +2,9 @@
 
 import { api } from "@workspace/backend/convex/api";
 import {
+	buildInterviewCalendarUrl,
 	IFI_ADDRESS,
 	IFI_MAP_URL,
-	interviewCalendarUrl,
 	roomUrl,
 } from "@workspace/shared/admissions";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
@@ -20,11 +20,11 @@ import type { InitialApplication, Period } from "./application";
 export function ApplicationStatus({
 	application,
 	period,
-	applicationWindowClosed,
+	isApplicationWindowClosed,
 }: Readonly<{
 	application: NonNullable<InitialApplication>;
 	period: Period;
-	applicationWindowClosed: boolean;
+	isApplicationWindowClosed: boolean;
 }>) {
 	const withdraw = useMutation(api.admissions.mutations.withdrawApplication);
 	const [withdrawing, setWithdrawing] = useState(false);
@@ -156,7 +156,11 @@ export function ApplicationStatus({
 						hint="Åpne Google Kalender med tid, sted og lenke til søknaden. Velg Lagre der."
 						asChild
 					>
-						<a href={interviewCalendarUrl(application.interview)} target="_blank" rel="noreferrer">
+						<a
+							href={buildInterviewCalendarUrl(application.interview)}
+							target="_blank"
+							rel="noreferrer"
+						>
 							Legg til i Google Kalender
 						</a>
 					</ActionButton>
@@ -179,7 +183,7 @@ export function ApplicationStatus({
 		return (
 			<ApplicationNotice title="Søknaden din er sendt">
 				<p>Søknaden din er lagret.</p>
-				{application.canWithdraw && !applicationWindowClosed && !application.interviewStatus && (
+				{application.canWithdraw && !isApplicationWindowClosed && !application.interviewStatus && (
 					<ActionButton
 						hint="Se hva som skjer før du gjør søknaden om til et utkast."
 						variant="outline"
@@ -224,7 +228,7 @@ export function ApplicationStatus({
 						onOpenChange={setWithdrawing}
 						title="Trekke søknaden?"
 						description={
-							applicationWindowClosed
+							isApplicationWindowClosed
 								? "Du blir tatt ut av opptaket og et eventuelt intervju blir avlyst. Søknadsfristen er ute, så du kan ikke søke på nytt."
 								: "Du blir tatt ut av opptaket og et eventuelt intervju blir avlyst. Du kan søke på nytt før søknadsfristen."
 						}

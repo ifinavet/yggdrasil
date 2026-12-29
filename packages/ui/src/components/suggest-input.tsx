@@ -5,7 +5,7 @@ import { Input } from "@workspace/ui/components/input";
 import { Popover, PopoverAnchor, PopoverContent } from "@workspace/ui/components/popover";
 import { Command as CommandPrimitive } from "cmdk";
 import { type ComponentProps, type KeyboardEvent, useEffect, useRef, useState } from "react";
-import { addressKeyTarget, movesSuggestionHighlight } from "../lib/address-keys";
+import { getAddressKeyTarget, isHighlightMoveKey } from "../lib/address-keys";
 
 export type Suggestion = { id: string; text: string; detail?: string };
 
@@ -52,13 +52,13 @@ export function SuggestInput<Item extends Suggestion>({
 	};
 
 	const routeKey = (event: KeyboardEvent<HTMLInputElement>) => {
-		if (addressKeyTarget(event, { open, navigated }) === "input") {
+		if (getAddressKeyTarget(event, { open, navigated }) === "input") {
 			event.stopPropagation();
 			if (event.key === "Enter") close();
 			onKeyDown?.(event);
 			return;
 		}
-		if (movesSuggestionHighlight(event)) setNavigated(true);
+		if (isHighlightMoveKey(event)) setNavigated(true);
 	};
 
 	return (

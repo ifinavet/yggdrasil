@@ -48,12 +48,12 @@ describe("DeletedCompanies", () => {
 		container.remove();
 	});
 
-	const button = (name: string) =>
+	const findButton = (name: string) =>
 		[...document.querySelectorAll("button")].find(
 			(element) => (element.ariaLabel ?? element.textContent?.trim()) === name,
 		);
-	const click = (name: string) => act(async () => button(name)?.click());
-	const dialogText = () => document.querySelector('[role="dialog"]')?.textContent;
+	const click = (name: string) => act(async () => findButton(name)?.click());
+	const findDialogText = () => document.querySelector('[role="dialog"]')?.textContent;
 
 	async function open(status: string, results: typeof companies = []) {
 		vi.mocked(usePaginatedQuery).mockReturnValue({ results, status, loadMore } as never);
@@ -65,21 +65,21 @@ describe("DeletedCompanies", () => {
 		act(() => root.render(<DeletedCompanies />));
 
 		expect(usePaginatedQuery).not.toHaveBeenCalled();
-		expect(dialogText()).toBeUndefined();
+		expect(findDialogText()).toBeUndefined();
 	});
 
 	it("says that it is loading", async () => {
 		await open("LoadingFirstPage");
 
 		expect(document.querySelector("output")?.textContent).toBe("Laster slettede bedrifter");
-		expect(dialogText()).not.toContain("Ingen slettede bedrifter");
+		expect(findDialogText()).not.toContain("Ingen slettede bedrifter");
 	});
 
 	it("says so when no company is deleted", async () => {
 		await open("Exhausted");
 
-		expect(dialogText()).toContain("Ingen slettede bedrifter.");
-		expect(button("Vis flere")).toBeUndefined();
+		expect(findDialogText()).toContain("Ingen slettede bedrifter.");
+		expect(findButton("Vis flere")).toBeUndefined();
 	});
 
 	it("shows each company with its number, when it was deleted and by whom", async () => {
@@ -108,8 +108,8 @@ describe("DeletedCompanies", () => {
 		await click("Gjenopprett Solvik AS");
 
 		expect(restore).toHaveBeenCalledExactlyOnceWith({ deletionId: "d1" });
-		expect(button("Gjenopprett Solvik AS")?.ariaDisabled).toBe("true");
-		expect(button("Gjenopprett Nordlys AS")?.ariaDisabled).toBe("false");
+		expect(findButton("Gjenopprett Solvik AS")?.ariaDisabled).toBe("true");
+		expect(findButton("Gjenopprett Nordlys AS")?.ariaDisabled).toBe("false");
 		expect(toast.success).not.toHaveBeenCalled();
 
 		await act(async () => finish(null));
@@ -120,14 +120,14 @@ describe("DeletedCompanies", () => {
 		const reason = "Solvik Norge AS er allerede registrert med samme organisasjonsnummer.";
 		restore.mockRejectedValue(new ConvexError(reason));
 		await open("Exhausted", companies);
-		button("Gjenopprett Solvik AS")?.focus();
+		findButton("Gjenopprett Solvik AS")?.focus();
 		await click("Gjenopprett Solvik AS");
 
 		const alert = document.querySelector('[role="alert"]');
 		expect(alert?.textContent).toBe(reason);
 		expect(alert?.closest("li")?.textContent).toContain("Solvik AS");
 		expect(toast.success).not.toHaveBeenCalled();
-		expect(button("Gjenopprett Solvik AS")?.ariaDisabled).toBe("false");
-		expect(document.activeElement).toBe(button("Gjenopprett Solvik AS"));
+		expect(findButton("Gjenopprett Solvik AS")?.ariaDisabled).toBe("false");
+		expect(document.activeElement).toBe(findButton("Gjenopprett Solvik AS"));
 	});
 });

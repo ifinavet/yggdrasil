@@ -13,7 +13,7 @@ import {
 } from "./constants";
 import { formatLocalDate } from "./formatting";
 
-const IN_OSLO = { in: tz(OSLO_TIME_ZONE) };
+const OSLO_CONTEXT = { in: tz(OSLO_TIME_ZONE) };
 const DAY_FORMAT = "yyyy-MM-dd";
 const TIME_FORMAT = "HH:mm";
 
@@ -35,10 +35,10 @@ export function toIsoDay(day: Date): string {
 }
 
 export function osloToday(now: number): string {
-	return osloClock(now).slice(0, DAY_FORMAT.length);
+	return formatOsloClock(now).slice(0, DAY_FORMAT.length);
 }
 
-export function osloDayAfter(timestamp: number, days: number): string {
+export function addOsloDays(timestamp: number, days: number): string {
 	return new Date(Date.parse(osloToday(timestamp)) + days * DAY_MS)
 		.toISOString()
 		.slice(0, DAY_FORMAT.length);
@@ -50,7 +50,7 @@ const OSLO_CLOCK = new Intl.DateTimeFormat("sv-SE", {
 	timeStyle: "short",
 });
 
-function osloClock(epoch: number): string {
+function formatOsloClock(epoch: number): string {
 	return OSLO_CLOCK.format(epoch);
 }
 
@@ -61,7 +61,7 @@ function fromLocalClock(value: string, timeZone: string): number {
 	return new TZDate(year, month - 1, day, hours, minutes, timeZone).getTime();
 }
 
-export function localDateTimeToEpoch(date: string, time: string, timeZone: string): number {
+export function convertLocalDateTime(date: string, time: string, timeZone: string): number {
 	const value = `${date} ${time}`;
 	const epoch = fromLocalClock(value, timeZone);
 	if (Number.isNaN(epoch) || formatLocalDate(epoch, timeZone, "yyyy-MM-dd HH:mm") !== value) {
@@ -70,17 +70,17 @@ export function localDateTimeToEpoch(date: string, time: string, timeZone: strin
 	return epoch;
 }
 
-export function osloDateTimeToEpoch(date: string, time: string): number {
-	return localDateTimeToEpoch(date, time, OSLO_TIME_ZONE);
+export function convertOsloDateTime(date: string, time: string): number {
+	return convertLocalDateTime(date, time, OSLO_TIME_ZONE);
 }
 
-export function presentationDaysBetween(firstDate: string, lastDate: string): string[] {
+export function listPresentationDays(firstDate: string, lastDate: string): string[] {
 	return eachDayOfInterval(
 		{
 			start: parseStrictOrThrow(firstDate, DAY_FORMAT),
 			end: parseStrictOrThrow(lastDate, DAY_FORMAT),
 		},
-		IN_OSLO,
+		OSLO_CONTEXT,
 	)
 		.filter(isPresentationWeekday)
 		.map((day) => format(day, DAY_FORMAT));
@@ -103,12 +103,12 @@ const DAY_STYLES = {
 
 export function formatDay(date: string, style: keyof typeof DAY_STYLES = "short"): string {
 	return format(parseStrictOrThrow(date, DAY_FORMAT), DAY_STYLES[style], {
-		...IN_OSLO,
+		...OSLO_CONTEXT,
 		locale: nb,
 	});
 }
 
-export function termOfDay(date: string, autumnFirstMonth = AUTUMN_FIRST_MONTH): SemesterRef {
+export function getDayTerm(date: string, autumnFirstMonth = AUTUMN_FIRST_MONTH): SemesterRef {
 	const day = parseStrictOrThrow(date, DAY_FORMAT);
 	return {
 		year: day.getFullYear(),
@@ -116,7 +116,7 @@ export function termOfDay(date: string, autumnFirstMonth = AUTUMN_FIRST_MONTH): 
 	};
 }
 
-export function semesterPeriod({ year, term }: SemesterRef) {
+export function getSemesterPeriod({ year, term }: SemesterRef) {
 	const [first, last] =
 		term === "spring"
 			? [SPRING_SEMESTER_FIRST_DAY, SPRING_SEMESTER_LAST_DAY]
@@ -124,25 +124,25 @@ export function semesterPeriod({ year, term }: SemesterRef) {
 	return { firstDate: `${year}-${first}`, lastDate: `${year}-${last}` };
 }
 
-export function termAfter({ year, term }: SemesterRef): SemesterRef {
+export function getFollowingTerm({ year, term }: SemesterRef): SemesterRef {
 	return term === "spring" ? { year, term: "autumn" } : { year: year + 1, term: "spring" };
 }
 
-export function nextTermAfter(today: string): SemesterRef {
-	return termAfter(termOfDay(today));
+export function getUpcomingTerm(today: string): SemesterRef {
+	return getFollowingTerm(getDayTerm(today));
 }
 
-export function currentAndNextTerm(today: string): [SemesterRef, SemesterRef] {
-	const current = termOfDay(today);
-	return [current, termAfter(current)];
+export function getTermPair(today: string): [SemesterRef, SemesterRef] {
+	const current = getDayTerm(today);
+	return [current, getFollowingTerm(current)];
 }
 
-export function semesterSortKey({ year, term }: SemesterRef): number {
+export function buildSemesterSortKey({ year, term }: SemesterRef): number {
 	return year * 2 + (term === "autumn" ? 1 : 0);
 }
 
 export function compareSemesters(a: SemesterRef, b: SemesterRef): number {
-	return semesterSortKey(a) - semesterSortKey(b);
+	return buildSemesterSortKey(a) - buildSemesterSortKey(b);
 }
 
 export function isSameSemester(a: SemesterRef, b: SemesterRef): boolean {
@@ -156,28 +156,29 @@ export function hasDeadlinePassed(
 	return semester.applicationDeadline !== undefined && semester.applicationDeadline < today;
 }
 
-export function defaultApplicationSemester<
-	T extends SemesterRef & { applicationDeadline?: string },
->(today: string, choices: readonly T[]): T | null {
-	const deadlineLeft = choices.filter((choice) => !hasDeadlinePassed(choice, today));
-	const sorted = [...(deadlineLeft.length > 0 ? deadlineLeft : choices)].sort(compareSemesters);
-	const current = semesterSortKey(termOfDay(today));
-	const next = semesterSortKey(nextTermAfter(today));
+export function pickDefaultSemester<T extends SemesterRef & { applicationDeadline?: string }>(
+	today: string,
+	choices: readonly T[],
+): T | null {
+	const openChoices = choices.filter((choice) => !hasDeadlinePassed(choice, today));
+	const sorted = [...(openChoices.length > 0 ? openChoices : choices)].sort(compareSemesters);
+	const current = buildSemesterSortKey(getDayTerm(today));
+	const next = buildSemesterSortKey(getUpcomingTerm(today));
 	return (
-		sorted.find((choice) => semesterSortKey(choice) === next) ??
-		sorted.find((choice) => semesterSortKey(choice) >= current) ??
+		sorted.find((choice) => buildSemesterSortKey(choice) === next) ??
+		sorted.find((choice) => buildSemesterSortKey(choice) >= current) ??
 		sorted.at(-1) ??
 		null
 	);
 }
 
-const MAX_TERMS_AHEAD = 20;
+const MAX_TERM_LOOKAHEAD = 20;
 
-export function firstMissingTerm(today: string, existing: readonly SemesterRef[]): SemesterRef {
-	let candidate = termOfDay(today);
-	for (let step = 0; step < MAX_TERMS_AHEAD; step++) {
+export function findFirstMissingTerm(today: string, existing: readonly SemesterRef[]): SemesterRef {
+	let candidate = getDayTerm(today);
+	for (let step = 0; step < MAX_TERM_LOOKAHEAD; step++) {
 		if (!existing.some((semester) => isSameSemester(semester, candidate))) return candidate;
-		candidate = termAfter(candidate);
+		candidate = getFollowingTerm(candidate);
 	}
 	return candidate;
 }
@@ -187,7 +188,7 @@ function isPresentationWeekday(day: Date): boolean {
 }
 
 function parseStrict(value: string, pattern: string): Date | null {
-	const date = parse(value, pattern, new Date(), IN_OSLO);
+	const date = parse(value, pattern, new Date(), OSLO_CONTEXT);
 	return isValid(date) && format(date, pattern) === value ? date : null;
 }
 

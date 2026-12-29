@@ -41,7 +41,7 @@ const FIELD_NAMES: Record<string, string> = {
 	maxStudents: "maks studenter",
 };
 
-const FIELDS_WITHOUT_DIFF = new Set(["shortDescription", "longDescription"]);
+const UNDIFFED_FIELDS = new Set(["shortDescription", "longDescription"]);
 
 function formatParsed(field: string, value: unknown): string {
 	switch (field) {
@@ -76,12 +76,12 @@ function toDiff({ field, before, after }: FieldChange) {
 	};
 }
 
-function assignedCount(changes: readonly FieldChange[]) {
-	const after = changes.find((change) => change.field === "assignedEvents")?.after;
-	return after === undefined ? 0 : (JSON.parse(after) as number);
+function countAssignedEvents(changes: readonly FieldChange[]) {
+	const assignedValue = changes.find((change) => change.field === "assignedEvents")?.after;
+	return assignedValue === undefined ? 0 : (JSON.parse(assignedValue) as number);
 }
 
-export function productChangeEntries(
+export function buildProductChangeEntries(
 	action: ProductChangeAction,
 	changes: readonly FieldChange[],
 ): ProductChangeEntry[] {
@@ -90,10 +90,10 @@ export function productChangeEntries(
 			return changes.map((change) => ({
 				key: change.field,
 				description: `endret ${FIELD_NAMES[change.field] ?? change.field}`,
-				diff: FIELDS_WITHOUT_DIFF.has(change.field) ? undefined : toDiff(change),
+				diff: UNDIFFED_FIELDS.has(change.field) ? undefined : toDiff(change),
 			}));
 		case "assigned": {
-			const count = assignedCount(changes);
+			const count = countAssignedEvents(changes);
 			return [
 				{
 					key: action,

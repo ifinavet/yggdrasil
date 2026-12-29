@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
-import { semesterName } from "@workspace/shared/semester/labels";
+import { formatSemesterName } from "@workspace/shared/semester/labels";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
@@ -17,7 +17,7 @@ export function DeleteSemesterButton({ semester }: Readonly<{ semester: Doc<"sem
 	const undoableDelete = useUndoableDelete();
 	const { error, run, clearError } = useAsyncAction();
 	const [open, setOpen] = useState(false);
-	const name = semesterName(semester.term, semester.year);
+	const name = formatSemesterName(semester.term, semester.year);
 	const isOpen = semester.status === "open";
 
 	return (
@@ -45,7 +45,7 @@ export function DeleteSemesterButton({ semester }: Readonly<{ semester: Doc<"sem
 			<ConfirmDialog
 				open={open}
 				onOpenChange={setOpen}
-				title={`Slette ${semesterName(semester.term, semester.year, { inSentence: true })}?`}
+				title={`Slette ${formatSemesterName(semester.term, semester.year, { inSentence: true })}?`}
 				description="Semesteret slettes med alle datoer og søknader som venter på bekreftelse på e-post. Arrangementer lagt inn i planen blir liggende."
 				confirmLabel={`Slett ${name}`}
 				destructive

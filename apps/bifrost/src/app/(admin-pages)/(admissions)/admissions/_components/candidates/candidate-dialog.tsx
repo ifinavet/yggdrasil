@@ -19,10 +19,10 @@ import { InterviewDialog } from "../interviews/interview-dialog";
 import {
 	type Candidate,
 	type Decision,
-	type decisionDelivery,
 	decisionLocked,
+	describeMissingInterview,
+	type getDecisionDeliveryState,
 	type Interviewer,
-	missingInterview,
 	offerLabels,
 	roomUrl,
 	type Settings,
@@ -61,7 +61,7 @@ export function CandidateDialog({
 	busy: boolean;
 	onSaveRoom: (room: string) => void;
 	onSendReply: () => void;
-	delivery: ReturnType<typeof decisionDelivery>;
+	delivery: ReturnType<typeof getDecisionDeliveryState>;
 }>) {
 	const reviewButton = useRef<HTMLButtonElement>(null);
 	useEffect(() => {
@@ -77,8 +77,8 @@ export function CandidateDialog({
 	const [noteEdit, setNoteEdit] = useState<{ original: string; text: string; overlap?: string }>();
 	const savedNote = candidate.notes ?? "";
 	const noteDraft = noteEdit?.text ?? savedNote;
-	const noteConflict = noteEdit !== undefined && noteEdit.original !== savedNote;
-	const noteTooLong = noteDraft.length > MAX_NOTE_LENGTH;
+	const hasNoteConflict = noteEdit !== undefined && noteEdit.original !== savedNote;
+	const isNoteOversized = noteDraft.length > MAX_NOTE_LENGTH;
 	const overlap = noteEdit?.overlap === savedNote;
 	const [roomEdit, setRoomEdit] = useState<string>();
 	const [manualInterview, setManualInterview] = useState(false);
@@ -86,7 +86,7 @@ export function CandidateDialog({
 	const [moveInterview, setMoveInterview] = useState(false);
 	const [cancelInterview, setCancelInterview] = useState(false);
 	const addNote = useMutation(api.admissions.mutations.addNote);
-	const { pending: savingNotes, error: noteError, run: saveNotes } = useAsyncAction();
+	const { pending: isSavingNotes, error: noteError, run: saveNotes } = useAsyncAction();
 	const interview = candidate.interview;
 	const [, refreshTime] = useReducer((count: number) => count + 1, 0);
 	useEffect(
@@ -116,7 +116,7 @@ export function CandidateDialog({
 											ref={reviewButton}
 											className="h-auto max-w-full whitespace-normal"
 											hint="Forhåndsvis tilbudet til denne søkeren og bekreft før utsending."
-											disabled={busy || savingNotes}
+											disabled={busy || isSavingNotes}
 											onClick={onSendReply}
 										>
 											<Mail />
@@ -172,7 +172,7 @@ export function CandidateDialog({
 									className="text-base leading-relaxed font-normal"
 									rows={4}
 									value={noteDraft}
-									disabled={savingNotes}
+									disabled={isSavingNotes}
 									onChange={(e) =>
 										setNoteEdit({
 											...noteEdit,
@@ -183,7 +183,7 @@ export function CandidateDialog({
 									placeholder="Notater fra samtalen"
 								/>
 							</div>
-							{noteConflict && (
+							{hasNoteConflict && (
 								<Note tone="bad">
 									En annen intervjuer har lagret endringer. Utkastet ditt står over. Siste lagrede
 									notat:
@@ -223,13 +223,13 @@ export function CandidateDialog({
 									</ActionButton>
 								</Note>
 							)}
-							{noteTooLong && (
+							{isNoteOversized && (
 								<Note tone="bad">Kort ned notatet til {MAX_NOTE_LENGTH} tegn før du lagrer.</Note>
 							)}
 							{noteError && <Note tone="bad">{noteError}</Note>}
 							<ActionButton
 								hint="Lagre for styret. Søkeren får verken varsel eller innsyn."
-								disabled={busy || savingNotes || noteConflict || noteTooLong || !noteEdit}
+								disabled={busy || isSavingNotes || hasNoteConflict || isNoteOversized || !noteEdit}
 								onClick={() =>
 									void saveNotes(
 										() =>
@@ -256,7 +256,7 @@ export function CandidateDialog({
 								</p>
 								<DecisionSelect
 									candidate={candidate}
-									disabled={busy || savingNotes}
+									disabled={busy || isSavingNotes}
 									onChange={onDecisionChange}
 									id="candidate-decision"
 									aria-describedby="candidate-decision-help"
@@ -300,7 +300,7 @@ export function CandidateDialog({
 									</>
 								) : (
 									<div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
-										<p>{missingInterview(candidate).description}</p>
+										<p>{describeMissingInterview(candidate).description}</p>
 										<TimeSuggestions
 											applicationId={candidate._id}
 											periodId={settings._id}
@@ -353,7 +353,7 @@ export function CandidateDialog({
 												? "Se gjennom e-posten om nytt rom før utsending."
 												: "Endre rommet i utkastet uten å varsle søkeren."
 										}
-										disabled={busy || savingNotes || !roomDraft.trim()}
+										disabled={busy || isSavingNotes || !roomDraft.trim()}
 										onClick={() => onSaveRoom(roomDraft)}
 									>
 										Lagre rom

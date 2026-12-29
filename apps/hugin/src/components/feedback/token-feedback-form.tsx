@@ -2,7 +2,7 @@
 
 import { useForm, useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
-import { emptyFeedbackAnswers } from "@workspace/shared/feedback";
+import { buildEmptyFeedbackAnswers } from "@workspace/shared/feedback";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { FieldError } from "@workspace/ui/components/field";
@@ -11,7 +11,7 @@ import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useRef, useState } from "react";
 import { feedbackCopy } from "@/lib/feedback/copy";
-import { feedbackProgress, tokenFeedbackValidator } from "@/lib/feedback/form";
+import { buildFeedbackValidator, countFeedbackProgress } from "@/lib/feedback/form";
 import { FeedbackQuestion } from "./feedback-question";
 
 type OpenFeedback = Extract<
@@ -38,8 +38,8 @@ export function TokenFeedbackForm({
 	const formElement = useRef<HTMLFormElement>(null);
 	const fields = feedback.form.fields;
 	const form = useForm({
-		defaultValues: emptyFeedbackAnswers(fields),
-		validators: { onSubmit: tokenFeedbackValidator(fields) },
+		defaultValues: buildEmptyFeedbackAnswers(fields),
+		validators: { onSubmit: buildFeedbackValidator(fields) },
 		onSubmit: async ({ value }) => {
 			setSubmitError(undefined);
 			setServerErrors({});
@@ -61,7 +61,7 @@ export function TokenFeedbackForm({
 	});
 	const values = useSelector(form.store, (state) => state.values);
 	const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
-	const progress = feedbackProgress(fields, values);
+	const progress = countFeedbackProgress(fields, values);
 	const submitForm = async () => {
 		await form.handleSubmit();
 		formElement.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();

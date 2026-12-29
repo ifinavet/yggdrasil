@@ -11,23 +11,23 @@ export const getAccessRole = cache(async () => {
 	return await fetchQuery(api.auth.accessRights.currentRole, {}, { token });
 });
 
-async function callerHasRole(allowed: AccessRole[]) {
+async function hasCallerRole(allowed: AccessRole[]) {
 	const role = await getAccessRole();
 	return role !== null && allowed.includes(role);
 }
 
 export async function hasBasicRights() {
-	return await callerHasRole(["internal", "editor", "admin", "super-admin"]);
+	return await hasCallerRole(["internal", "editor", "admin", "super-admin"]);
 }
 
 export async function hasAdminRights() {
-	return await callerHasRole(["admin", "super-admin"]);
+	return await hasCallerRole(["admin", "super-admin"]);
 }
 
 export async function hasEditRights() {
-	return await callerHasRole(["admin", "super-admin", "editor"]);
+	return await hasCallerRole(["admin", "super-admin", "editor"]);
 }
 
 export async function hasAllRights() {
-	return await callerHasRole(["super-admin"]);
+	return await hasCallerRole(["super-admin"]);
 }

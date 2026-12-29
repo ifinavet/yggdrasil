@@ -24,7 +24,7 @@ import { useMutation, useQuery } from "convex/react";
 import { CalendarPlus, Download } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { shortDayTitle } from "../format";
+import { formatShortDayTitle } from "../format";
 
 export function AddPlanEventButton({ semester }: Readonly<{ semester: Doc<"semesters"> }>) {
 	const [open, setOpen] = useState(false);
@@ -105,7 +105,7 @@ export function AddPlanEventButton({ semester }: Readonly<{ semester: Doc<"semes
 									</span>
 								</span>
 								<span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-									{shortDayTitle(event.date)}
+									{formatShortDayTitle(event.date)}
 								</span>
 							</CommandItem>
 						))}

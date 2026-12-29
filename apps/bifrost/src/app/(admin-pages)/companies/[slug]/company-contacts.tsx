@@ -42,7 +42,7 @@ export function CompanyContacts({ companyId }: Readonly<{ companyId: Id<"compani
 				<ContactForm companyId={companyId} contact={contact} onClose={onClose} />
 			)}
 			remove={({ _id }) => removeContact({ contactId: _id })}
-			removeFailed="Kunne ikke slette kontaktpersonen."
+			removeErrorMessage="Kunne ikke slette kontaktpersonen."
 		/>
 	);
 }

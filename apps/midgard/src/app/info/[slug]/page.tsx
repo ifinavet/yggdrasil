@@ -5,15 +5,15 @@ import { Title } from "@workspace/ui/components/title";
 import { fetchQuery } from "convex/nextjs";
 import type { Metadata } from "next";
 import { cacheLife } from "next/cache";
-import { notFoundOnConvexError } from "@/lib/not-found-on-convex-error";
-import { infoPagePath } from "@/lib/sitemap";
+import { rethrowAsNotFound } from "@/lib/not-found-on-convex-error";
+import { buildInfoPagePath } from "@/lib/sitemap";
 
 type Props = Readonly<{
 	params: Promise<{ slug: string }>;
 }>;
 
 function loadPage(identifier: string) {
-	return fetchQuery(api.pages.queries.getByIdentifier, { identifier }).catch(notFoundOnConvexError);
+	return fetchQuery(api.pages.queries.getByIdentifier, { identifier }).catch(rethrowAsNotFound);
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 	return {
 		title: page.title,
-		alternates: { canonical: infoPagePath(identifier) },
+		alternates: { canonical: buildInfoPagePath(identifier) },
 	};
 }
 

@@ -9,7 +9,7 @@ import { useMutation } from "convex/react";
 import { CompanyForm, ServerError, useCompanySubmit } from "@/components/company-form";
 import { DateCalendar } from "@/components/date-calendar";
 import { ERROR_TEXT, ErrorLine } from "@/components/form-controls";
-import { fieldErrorText } from "@/components/input-cards/question-block";
+import { formatFieldError } from "@/components/input-cards/question-block";
 import { SubmitDock } from "@/components/submit-dock";
 import { COMPANY_OFFER_COPY } from "@/lib/company-offer-copy";
 import { requestNewDateSchema } from "@/lib/schema/company-offer-schema";
@@ -47,12 +47,12 @@ export function RequestNewDateForm({
 				<StepHeader title={COPY.title} onBack={onBack}>
 					{COPY.lede}
 				</StepHeader>
-				<Note className="mt-4">{COPY.pickSeveral}</Note>
+				<Note className="mt-4">{COPY.multipleDatesHint}</Note>
 
 				<form.Field name="dates">
 					{(field) => {
-						const error = fieldErrorText(field);
-						const atLimit = field.state.value.length >= MAX_REQUESTED_DATES;
+						const error = formatFieldError(field);
+						const isLimitReached = field.state.value.length >= MAX_REQUESTED_DATES;
 
 						return (
 							<div className="mt-[22px]">
@@ -65,7 +65,7 @@ export function RequestNewDateForm({
 								>
 									{COPY.datesLabel}
 								</p>
-								{atLimit && (
+								{isLimitReached && (
 									<p className="m-0 -mt-1 mb-2.5 text-caption text-muted-foreground">
 										{COPY.atLimit(MAX_REQUESTED_DATES)}
 									</p>

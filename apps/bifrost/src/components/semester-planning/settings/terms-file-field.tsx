@@ -2,8 +2,8 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
-import { huginUrl } from "@workspace/shared/constants/hugin-url";
-import { termsPath } from "@workspace/shared/semester/application";
+import { getHuginUrl } from "@workspace/shared/constants/hugin-url";
+import { buildTermsPath } from "@workspace/shared/semester/application";
 import { MAX_TERMS_FILE_BYTES } from "@workspace/shared/semester/limits";
 import { Button } from "@workspace/ui/components/button";
 import { Field, FieldDescription, FieldLabel } from "@workspace/ui/components/field";
@@ -65,7 +65,11 @@ export function TermsFileField({
 			<div className="flex flex-wrap items-center gap-2">
 				{semester.termsFileId ? (
 					<Button asChild variant="outline" size="sm">
-						<a href={`${huginUrl()}${termsPath(semester._id)}`} target="_blank" rel="noreferrer">
+						<a
+							href={`${getHuginUrl()}${buildTermsPath(semester._id)}`}
+							target="_blank"
+							rel="noreferrer"
+						>
 							<FileText /> Vis PDF <ExternalLink />
 						</a>
 					</Button>

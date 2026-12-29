@@ -12,16 +12,17 @@ vi.mock("next/navigation", () => ({
 }));
 
 const link = "https://docs.google.com/document/d/document-0000000000000001/edit";
-const archived = (fields: object) => ({ _id: "a", docUrl: link, ...fields }) as ArchivedMeeting;
+const createArchivedMeeting = (fields: object) =>
+	({ _id: "a", docUrl: link, ...fields }) as ArchivedMeeting;
 
 let container: HTMLDivElement;
 let root: Root;
 
 const render = (past: Meeting[], archive: ArchivedMeeting[]) =>
 	act(() => root.render(<PastMeetings past={past} archive={archive} />));
-const button = (label: string) =>
+const findButton = (label: string) =>
 	[...document.querySelectorAll("button")].find(({ textContent }) => textContent === label);
-const click = (label: string) => act(async () => button(label)?.click());
+const click = (label: string) => act(async () => findButton(label)?.click());
 const type = (field: HTMLInputElement | null, text: string) =>
 	act(() => {
 		if (!field) return;
@@ -45,16 +46,16 @@ afterEach(() => {
 describe("past meetings", () => {
 	const past = [{ _id: "p", date: "2027-01-12", status: "cancelled" } as Meeting];
 	const archive = [
-		archived({ _id: "a1", date: "2026-05-20", chair: "Eline" }),
-		archived({ _id: "a2", date: "2026-07-27", secretary: "Åse", name: "Hastemøte" }),
-		archived({ _id: "a3", date: "2026-11-24" }),
+		createArchivedMeeting({ _id: "a1", date: "2026-05-20", chair: "Eline" }),
+		createArchivedMeeting({ _id: "a2", date: "2026-07-27", secretary: "Åse", name: "Hastemøte" }),
+		createArchivedMeeting({ _id: "a3", date: "2026-11-24" }),
 	];
 	const year2027 = [["Våren 2027", "/meetings/p"]];
 	const year2026 = [
 		["Høsten 2026", "/meetings/archive/a3", "/meetings/archive/a2"],
 		["Våren 2026", "/meetings/archive/a1"],
 	];
-	const groups = () =>
+	const listGroups = () =>
 		[...container.querySelectorAll("section[aria-label]")].map((group) => [
 			group.getAttribute("aria-label"),
 			...[...group.querySelectorAll("a")].map((node) => node.getAttribute("href")),
@@ -63,12 +64,12 @@ describe("past meetings", () => {
 
 	it("shows one year by semester, newest first", async () => {
 		render(past, archive);
-		expect(groups()).toEqual(year2027);
+		expect(listGroups()).toEqual(year2027);
 		expect(container.textContent).toContain("Avlyst");
 		await click("2026");
 		render(past, archive);
 		expect(location.search).toBe("?year=2026");
-		expect(groups()).toEqual(year2026);
+		expect(listGroups()).toEqual(year2026);
 		expect(container.textContent).toContain("Juli27.mandagÅseHastemøte");
 	});
 
@@ -79,7 +80,7 @@ describe("past meetings", () => {
 	])("opens %s", (query, expected) => {
 		history.replaceState(null, "", query);
 		render(past, archive);
-		expect(groups()).toEqual(expected);
+		expect(listGroups()).toEqual(expected);
 	});
 
 	it.each([
@@ -94,7 +95,7 @@ describe("past meetings", () => {
 	])("finds %j", (text, expected) => {
 		render(past, archive);
 		search(text);
-		expect(groups()).toEqual(expected);
+		expect(listGroups()).toEqual(expected);
 		expect(container.textContent?.includes("Ingen møter passer til søket.")).toBe(
 			expected.length === 0,
 		);
@@ -107,7 +108,7 @@ describe("past meetings", () => {
 	])("marks the year for %s", (query, recent, earlier) => {
 		history.replaceState(null, "", query);
 		const dates = ["2024-02-01", "2019-02-01"];
-		render(past, [...archive, ...dates.map((date) => archived({ _id: date, date }))]);
+		render(past, [...archive, ...dates.map((date) => createArchivedMeeting({ _id: date, date }))]);
 		const years = [...container.querySelectorAll('[role="radio"]')];
 		expect(years.map(({ textContent }) => textContent)).toEqual(["2027", "2026", "2024"]);
 		expect(years.find((node) => node.getAttribute("aria-checked") === "true")?.textContent).toBe(
@@ -132,8 +133,8 @@ describe("past meetings", () => {
 
 	it("shows a document once", () => {
 		const meeting = { _id: "m", date: "2026-11-24", status: "held", docUrl: link } as Meeting;
-		render([meeting], [archived({ date: "2026-11-25" })]);
-		expect(groups()).toEqual([["Høsten 2026", "/meetings/m"]]);
+		render([meeting], [createArchivedMeeting({ date: "2026-11-25" })]);
+		expect(listGroups()).toEqual([["Høsten 2026", "/meetings/m"]]);
 	});
 
 	it("clears the search when the URL loses it", async () => {
@@ -143,7 +144,7 @@ describe("past meetings", () => {
 		history.replaceState(null, "", "/meetings");
 		await act(async () => render(past, archive));
 		expect(container.querySelector("input")?.value).toBe("");
-		expect(groups()).toEqual(year2027);
+		expect(listGroups()).toEqual(year2027);
 	});
 
 	it("shows nothing without past meetings", () => {

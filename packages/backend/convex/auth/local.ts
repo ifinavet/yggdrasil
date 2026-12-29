@@ -1,6 +1,6 @@
 import { isLocalConvexUrl, localIdentity } from "@workspace/shared/local";
 import { mutation } from "../functions";
-import { studentForUser } from "../users/students/helper";
+import { findStudentByUser } from "../users/students/helper";
 
 // Convex supplies this deployment URL; never enable mock auth on a hosted backend.
 export function isLocalDevelopment() {
@@ -28,7 +28,7 @@ export const signIn = mutation({
 				locked: false,
 			}));
 
-		const student = await studentForUser(ctx, userId);
+		const student = await findStudentByUser(ctx, userId);
 		if (!student) {
 			await ctx.db.insert("students", {
 				userId,

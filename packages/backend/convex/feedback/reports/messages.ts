@@ -4,10 +4,10 @@ import { isLocalDevelopment } from "../../auth/local";
 import { sendEventEmail } from "../../events/planning/helpers";
 import { internalMutation, internalQuery } from "../../functions";
 import { hashLinkToken } from "../../lib/tokens";
-import { feedbackSignature } from "../delivery/emailContext";
+import { loadFeedbackSignature } from "../delivery/emailContext";
 import { feedbackSender } from "../delivery/queue";
 
-export const reportEmailSubject = (eventTitle: string) => `Rapport fra ${eventTitle}`;
+export const buildReportSubject = (eventTitle: string) => `Rapport fra ${eventTitle}`;
 
 export const getDelivery = internalQuery({
 	args: { reportId: v.id("feedbackReports") },
@@ -17,7 +17,7 @@ export const getDelivery = internalQuery({
 			? {
 					eventTitle: report.eventTitle,
 					eventStart: report.eventStart,
-					signature: await feedbackSignature(ctx, report.eventId),
+					signature: await loadFeedbackSignature(ctx, report.eventId),
 				}
 			: null;
 	},
@@ -39,9 +39,9 @@ export const enqueue = internalMutation({
 			: await sendEventEmail(ctx, report.eventId, {
 					sendToOrganizers: true,
 					...feedbackSender,
-					replyTo: [(await feedbackSignature(ctx, report.eventId)).email],
+					replyTo: [(await loadFeedbackSignature(ctx, report.eventId)).email],
 					to: report.recipientEmail,
-					subject: reportEmailSubject(report.eventTitle),
+					subject: buildReportSubject(report.eventTitle),
 					html: args.html,
 					idempotencyKey: key,
 				});

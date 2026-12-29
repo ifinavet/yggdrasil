@@ -26,7 +26,7 @@ describe("eventsForFoodTagging", () => {
 	it("returns the food choice, drafts included", async () => {
 		const { t, companyId, admin } = await fixture();
 		const sushi = await insertFoodItem(t, "sushi");
-		const chosen = await insertEvent(t, companyId, {
+		const sushiEventId = await insertEvent(t, companyId, {
 			eventStart: springEvent,
 			foodItem: sushi,
 		});
@@ -39,7 +39,7 @@ describe("eventsForFoodTagging", () => {
 		});
 		expect(events).toEqual([
 			expect.objectContaining({
-				_id: chosen,
+				_id: sushiEventId,
 				foodItem: sushi,
 				companyName: null,
 			}),
@@ -172,12 +172,12 @@ describe("createFoodItem", () => {
 		const created = await admin.mutation(api.events.food.createFoodItem, {
 			name: "  Middag   fra  kantina ",
 		});
-		const again = await admin.mutation(api.events.food.createFoodItem, {
+		const duplicateId = await admin.mutation(api.events.food.createFoodItem, {
 			name: "middag fra kantina",
 		});
 		const reused = await admin.mutation(api.events.food.createFoodItem, { name: "banh mi" });
 
-		expect(again).toBe(created);
+		expect(duplicateId).toBe(created);
 		expect(reused).toBe(banhMi);
 		expect(await t.run((ctx) => ctx.db.get(created))).toMatchObject({
 			name: "Middag fra kantina",

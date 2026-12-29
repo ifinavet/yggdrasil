@@ -69,7 +69,7 @@ async function insertReport(
 	);
 }
 
-async function internalUser(t: TestBackend, email: string) {
+async function insertInternalUser(t: TestBackend, email: string) {
 	const user = await insertUser(t, email);
 	await grantRole(t, user._id, "internal");
 	return user;
@@ -97,7 +97,7 @@ describe("getAll", () => {
 
 	it("returns only events in the requested semester, sorted by start", async () => {
 		const { t, companyId } = await setup();
-		const viewer = await internalUser(t, "intern@example.com");
+		const viewer = await insertInternalUser(t, "intern@example.com");
 		await insertEvent(t, companyId, { title: "Senere", eventStart: FALL_EVENT_START + 1000 });
 		await insertEvent(t, companyId, { title: "Først", eventStart: FALL_EVENT_START });
 		await insertEvent(t, companyId, { title: "Vår", eventStart: new Date(2026, 2, 1).getTime() });
@@ -109,7 +109,7 @@ describe("getAll", () => {
 
 	it("includes events on the last days of the semester in Oslo time", async () => {
 		const { t, companyId } = await setup();
-		const viewer = await internalUser(t, "intern@example.com");
+		const viewer = await insertInternalUser(t, "intern@example.com");
 		await insertEvent(t, companyId, {
 			title: "Første høstdag",
 			eventStart: Date.parse("2026-07-31T22:30:00Z"),
@@ -139,7 +139,7 @@ describe("getAll", () => {
 
 	it("includes unpublished events, company name and logo url", async () => {
 		const { t, companyId } = await setup();
-		const viewer = await internalUser(t, "intern@example.com");
+		const viewer = await insertInternalUser(t, "intern@example.com");
 		await insertEvent(t, companyId, { eventStart: FALL_EVENT_START, published: false });
 
 		const [event] = await fetchOverview(t, viewer);
@@ -151,7 +151,7 @@ describe("getAll", () => {
 
 	it("counts registered and pending as registered, and waitlist separately", async () => {
 		const { t, companyId } = await setup();
-		const viewer = await internalUser(t, "intern@example.com");
+		const viewer = await insertInternalUser(t, "intern@example.com");
 		const eventId = await insertEvent(t, companyId, { eventStart: FALL_EVENT_START });
 		const statuses = ["registered", "pending", "waitlist", "waitlist"] as const;
 		for (const [index, status] of statuses.entries()) {
@@ -167,29 +167,35 @@ describe("getAll", () => {
 
 	it("names the lead organizer and the viewer's own role", async () => {
 		const { t, companyId } = await setup();
-		const viewer = await internalUser(t, "intern@example.com");
+		const viewer = await insertInternalUser(t, "intern@example.com");
 		const lead = await insertUser(t, "lead@example.com", {
 			firstName: "Daniel",
 			lastName: "Brunvoll",
 		});
 		const helped = await insertEvent(t, companyId, { eventStart: FALL_EVENT_START });
 		const led = await insertEvent(t, companyId, { eventStart: FALL_EVENT_START + 1 });
-		const other = await insertEvent(t, companyId, { eventStart: FALL_EVENT_START + 2 });
+		const unstaffedEventId = await insertEvent(t, companyId, { eventStart: FALL_EVENT_START + 2 });
 		await insertOrganizerWithRole(t, helped, lead._id, "hovedansvarlig");
 		await insertOrganizerWithRole(t, helped, viewer._id, "medhjelper");
 		await insertOrganizerWithRole(t, led, viewer._id, "hovedansvarlig");
 
 		const overview = await fetchOverview(t, viewer);
-		const byId = new Map(overview.map((event) => [event._id, event]));
+		const eventById = new Map(overview.map((event) => [event._id, event]));
 
-		expect(byId.get(helped)).toMatchObject({ leadName: "Daniel Brunvoll", myRole: "medhjelper" });
-		expect(byId.get(led)).toMatchObject({ leadName: "Test Testesen", myRole: "hovedansvarlig" });
-		expect(byId.get(other)).toMatchObject({ leadName: null, myRole: null });
+		expect(eventById.get(helped)).toMatchObject({
+			leadName: "Daniel Brunvoll",
+			myRole: "medhjelper",
+		});
+		expect(eventById.get(led)).toMatchObject({
+			leadName: "Test Testesen",
+			myRole: "hovedansvarlig",
+		});
+		expect(eventById.get(unstaffedEventId)).toMatchObject({ leadName: null, myRole: null });
 	});
 
 	it("reports open and scheduled feedback campaigns", async () => {
 		const { t, companyId } = await setup();
-		const viewer = await internalUser(t, "intern@example.com");
+		const viewer = await insertInternalUser(t, "intern@example.com");
 		const open = await insertEvent(t, companyId, { eventStart: FALL_EVENT_START });
 		const scheduled = await insertEvent(t, companyId, { eventStart: FALL_EVENT_START + 1 });
 		const closed = await insertEvent(t, companyId, { eventStart: FALL_EVENT_START + 2 });
@@ -204,7 +210,7 @@ describe("getAll", () => {
 
 	it("shows draft and delivered reports to organizers", async () => {
 		const { t, companyId } = await setup();
-		const viewer = await internalUser(t, "intern@example.com");
+		const viewer = await insertInternalUser(t, "intern@example.com");
 		const draft = await insertEvent(t, companyId, { eventStart: FALL_EVENT_START });
 		const delivered = await insertEvent(t, companyId, { eventStart: FALL_EVENT_START + 1 });
 		for (const eventId of [draft, delivered]) {
@@ -223,7 +229,7 @@ describe("getAll", () => {
 
 	it("shows report status to internals who do not organize the event", async () => {
 		const { t, companyId } = await setup();
-		const viewer = await internalUser(t, "intern@example.com");
+		const viewer = await insertInternalUser(t, "intern@example.com");
 		const eventId = await insertEvent(t, companyId, { eventStart: FALL_EVENT_START });
 		await insertReport(t, eventId, await insertCampaign(t, eventId, "closed"), { status: "draft" });
 
@@ -248,8 +254,10 @@ describe("event queries hosting company data", () => {
 		const { t, companyId } = await setup();
 		await insertEvent(t, companyId, { eventStart: Date.now() + 60_000 });
 
-		const byMonth = await t.query(api.events.queries.getCurrentSemester, { isExternal: false });
-		const events = Object.values(byMonth).flat();
+		const monthlyEvents = await t.query(api.events.queries.getCurrentSemester, {
+			isExternal: false,
+		});
+		const events = Object.values(monthlyEvents).flat();
 
 		expect(events.length).toBeGreaterThan(0);
 		for (const event of events) {
@@ -416,8 +424,10 @@ describe("event queries withhold internal fields", () => {
 
 		const latest = await t.query(api.events.queries.getLatest, { n: 3 });
 		const upcoming = await t.query(api.events.queries.getUpcoming, { n: 3 });
-		const byMonth = await t.query(api.events.queries.getCurrentSemester, { isExternal: false });
-		const events = [...latest, ...upcoming, ...Object.values(byMonth).flat()];
+		const monthlyEvents = await t.query(api.events.queries.getCurrentSemester, {
+			isExternal: false,
+		});
+		const events = [...latest, ...upcoming, ...Object.values(monthlyEvents).flat()];
 
 		expect(latest).toHaveLength(1);
 		expect(upcoming).toHaveLength(1);

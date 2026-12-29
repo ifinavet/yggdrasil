@@ -8,7 +8,7 @@ import { SafeHtml } from "@workspace/ui/components/safe-html";
 import { useMutation } from "convex/react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { type CompanyChangeRow, type CompanyUpdate, companyChangeRows } from "./order-review";
+import { buildCompanyChangeRows, type CompanyChangeRow, type CompanyUpdate } from "./order-review";
 
 const UPDATE_STATUS_LABELS = {
 	approved: "Endring godkjent",
@@ -45,7 +45,7 @@ export function CompanyUpdateReview({ update }: Readonly<{ update: CompanyUpdate
 				<span />
 				<span className="text-muted-foreground">Før</span>
 				<span className="text-muted-foreground">Etter</span>
-				{companyChangeRows(update).map((row) => (
+				{buildCompanyChangeRows(update).map((row) => (
 					<ChangeRow key={row.key} row={row} />
 				))}
 			</div>

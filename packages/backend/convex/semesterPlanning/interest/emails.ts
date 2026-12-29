@@ -4,13 +4,13 @@ import { render } from "@react-email/render";
 import ApplicationsOpenEmail from "@workspace/emails/applications-open-email";
 import CompanyInterestEmail from "@workspace/emails/company-interest-email";
 import { COMPANY_CONTACT_EMAIL, INFO_EMAIL } from "@workspace/shared/constants/contact";
-import { semesterName } from "@workspace/shared/semester/labels";
+import { formatSemesterName } from "@workspace/shared/semester/labels";
 import { formatDay } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internal } from "../../_generated/api";
 import { isLocalDevelopment } from "../../auth/local";
 import { internalAction } from "../../functions";
-import { huginOrigin } from "../../lib/origins";
+import { getHuginOrigin } from "../../lib/origins";
 import { transactionalEmail } from "../../lib/transactionalEmail";
 
 export const sendInterestEmail = internalAction({
@@ -45,9 +45,9 @@ export const notifyApplicationsOpen = internalAction({
 		});
 		if (!opening || opening.companies.length === 0) return;
 
-		const semester = semesterName(opening.term, opening.year, { inSentence: true });
+		const semester = formatSemesterName(opening.term, opening.year, { inSentence: true });
 		const deadline = formatDay(opening.applicationDeadline, "long");
-		const url = new URL("/bestill-bedpres", huginOrigin()).toString();
+		const url = new URL("/bestill-bedpres", getHuginOrigin()).toString();
 		const emails = [];
 		for (const { _id, companyName, email } of opening.companies) {
 			const html = await render(ApplicationsOpenEmail({ companyName, semester, deadline, url }));

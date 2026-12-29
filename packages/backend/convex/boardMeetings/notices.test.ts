@@ -54,7 +54,7 @@ function fakeServices() {
 		text: "Dato:\nOrdstyrer:\nReferent:\n{{styret}}\n{{forrige møte}}\n",
 	};
 
-	function google({ method, url, body }: Call) {
+	function fakeGoogleApi({ method, url, body }: Call) {
 		if (url.pathname.endsWith("/token"))
 			return Response.json({ access_token: "token", expires_in: 3600 });
 		if (state.googleStatus !== 200)
@@ -113,10 +113,10 @@ function fakeServices() {
 				body: raw.startsWith("{") ? JSON.parse(raw) : {},
 			};
 			calls.push(call);
-			return google(call);
+			return fakeGoogleApi(call);
 		}),
 	);
-	const replacements = () =>
+	const listReplacements = () =>
 		calls
 			.filter(({ url }) => url.pathname.endsWith(":batchUpdate"))
 			.flatMap(
@@ -126,7 +126,7 @@ function fakeServices() {
 						updateTextStyle?: unknown;
 					}[],
 			);
-	return { files, calls, slack, state, replacements };
+	return { files, calls, slack, state, listReplacements };
 }
 
 async function setupNotices(now: string) {
@@ -152,9 +152,9 @@ async function setupNotices(now: string) {
 		await t.mutation(internal.boardMeetings.notices.startDue, {});
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 	};
-	const upcoming = async () => (await board.query(meetings.list, {})).upcoming;
+	const listUpcoming = async () => (await board.query(meetings.list, {})).upcoming;
 	const [chair, deputy] = users.map(({ _id }) => _id) as [Id<"users">, Id<"users">];
-	return { t, board, chair, deputy, run, upcoming, ...services };
+	return { t, board, chair, deputy, run, listUpcoming, ...services };
 }
 
 beforeEach(() => {
@@ -182,7 +182,7 @@ describe("board meeting invitations", () => {
 	});
 
 	it("copies the template, fills it in and posts one notice", async () => {
-		const { run, slack, files, replacements, upcoming } =
+		const { run, slack, files, listReplacements, listUpcoming } =
 			await setupNotices("2027-01-05T10:00:00Z");
 		await run();
 		await run();
@@ -191,7 +191,7 @@ describe("board meeting invitations", () => {
 			"file-1",
 			"file-2",
 		]);
-		expect(replacements().map(({ replaceAllText }) => replaceAllText?.replaceText)).toEqual([
+		expect(listReplacements().map(({ replaceAllText }) => replaceAllText?.replaceText)).toEqual([
 			"Dato: 12.01",
 			"Ordstyrer: Åse",
 			"Referent:",
@@ -209,7 +209,7 @@ describe("board meeting invitations", () => {
 				].join("\n"),
 			},
 		]);
-		expect((await upcoming())[0]).toMatchObject({
+		expect((await listUpcoming())[0]).toMatchObject({
 			status: "sent",
 			noticeOn: "2027-01-05",
 			docUrl: "https://docs.google.com/document/d/file-3/edit",
@@ -217,7 +217,7 @@ describe("board meeting invitations", () => {
 	});
 
 	it("reuses the folders and links the previous minutes", async () => {
-		const { run, files, replacements } = await setupNotices("2027-01-05T10:00:00Z");
+		const { run, files, listReplacements } = await setupNotices("2027-01-05T10:00:00Z");
 		await run();
 		vi.setSystemTime("2027-01-19T10:00:00Z");
 		await run();
@@ -227,7 +227,7 @@ describe("board meeting invitations", () => {
 			"Styremøte 12.01",
 			"Styremøte 26.01",
 		]);
-		expect(replacements().at(-1)?.updateTextStyle).toEqual({
+		expect(listReplacements().at(-1)?.updateTextStyle).toEqual({
 			range: { startIndex: 8, endIndex: 23 },
 			textStyle: { link: { url: "https://docs.google.com/document/d/file-3/edit" } },
 			fields: "link",
@@ -235,7 +235,7 @@ describe("board meeting invitations", () => {
 	});
 
 	it("names the latest archived meeting before the first one in Bifrost", async () => {
-		const { t, run, replacements } = await setupNotices("2027-01-05T10:00:00Z");
+		const { t, run, listReplacements } = await setupNotices("2027-01-05T10:00:00Z");
 		await t.run(async (ctx) => {
 			for (const [date, docId] of [
 				["2026-11-10", "document-00000000000000000001"],
@@ -244,14 +244,14 @@ describe("board meeting invitations", () => {
 				await ctx.db.insert("boardMeetingArchive", { date, docId });
 		});
 		await run();
-		expect(replacements().map(({ replaceAllText }) => replaceAllText?.replaceText)).toContain(
+		expect(listReplacements().map(({ replaceAllText }) => replaceAllText?.replaceText)).toContain(
 			"Styremøte 24.11",
 		);
 	});
 
 	it("does not send for a cancelled meeting or a day in Easter week", async () => {
-		const { board, run, slack, upcoming } = await setupNotices("2027-01-04T10:00:00Z");
-		const [first] = await upcoming();
+		const { board, run, slack, listUpcoming } = await setupNotices("2027-01-04T10:00:00Z");
+		const [first] = await listUpcoming();
 		if (!first) throw new Error("Expected a meeting.");
 		await board.mutation(meetings.cancel, { meetingId: first._id });
 		vi.setSystemTime("2027-01-05T10:00:00Z");
@@ -263,25 +263,26 @@ describe("board meeting invitations", () => {
 	});
 
 	it("shows a Google failure, alerts once and recovers without a second document", async () => {
-		const { run, slack, state, files, upcoming } = await setupNotices("2027-01-05T10:00:00Z");
+		const { run, slack, state, files, listUpcoming } = await setupNotices("2027-01-05T10:00:00Z");
 		state.googleStatus = 403;
 		await run();
 		await run();
-		expect((await upcoming())[0]).toMatchObject({
+		expect((await listUpcoming())[0]).toMatchObject({
 			status: "failed",
 			error: "Google svarte 403 da vi skulle finne mappen 2027.",
 		});
 		expect(slack.map(({ channel }) => channel)).toEqual([SYSTEM_ALERTS_CHANNEL]);
 		state.googleStatus = 200;
 		await run();
-		expect((await upcoming())[0]).toMatchObject({ status: "sent" });
+		expect((await listUpcoming())[0]).toMatchObject({ status: "sent" });
 		expect(slack.map(({ channel }) => channel)).toEqual([SYSTEM_ALERTS_CHANNEL, "C1"]);
 		expect(files.filter(({ name }) => name.startsWith("Styremøte"))).toHaveLength(1);
 	});
 
 	it("continues on a document that was copied but not filled in", async () => {
-		const { t, run, files, upcoming, replacements } = await setupNotices("2027-01-05T10:00:00Z");
-		const [first] = await upcoming();
+		const { t, run, files, listUpcoming, listReplacements } =
+			await setupNotices("2027-01-05T10:00:00Z");
+		const [first] = await listUpcoming();
 		files.push(
 			{ id: "year", name: "2027", parents: [BOARD_MEETINGS_FOLDER_ID] },
 			{ id: "term", name: "V27", parents: ["year"] },
@@ -294,7 +295,7 @@ describe("board meeting invitations", () => {
 		);
 		await run();
 		expect(files).toHaveLength(3);
-		expect(replacements()).not.toEqual([]);
+		expect(listReplacements()).not.toEqual([]);
 		const stored = await t.run((ctx) => ctx.db.query("boardMeetings").first());
 		expect(stored?.docId).toBe("copied");
 	});
@@ -304,14 +305,14 @@ describe("changes after the invitation", () => {
 	async function setupSent() {
 		const context = await setupNotices("2027-01-05T10:00:00Z");
 		await context.run();
-		const [first] = await context.upcoming();
+		const [first] = await context.listUpcoming();
 		if (!first) throw new Error("Expected a meeting.");
 		context.slack.length = 0;
 		return { ...context, meetingId: first._id };
 	}
 
 	it("posts the new date once and updates the document", async () => {
-		const { t, board, run, slack, files, replacements, meetingId } = await setupSent();
+		const { t, board, run, slack, files, listReplacements, meetingId } = await setupSent();
 		await board.mutation(meetings.reschedule, {
 			meetingId,
 			date: "2027-01-13",
@@ -329,7 +330,7 @@ describe("changes after the invitation", () => {
 			].join("\n"),
 		]);
 		expect(files.at(-1)?.name).toBe("Styremøte 13.01");
-		expect(replacements().at(-1)?.replaceAllText).toEqual({
+		expect(listReplacements().at(-1)?.replaceAllText).toEqual({
 			containsText: { text: "Dato: 12.01", matchCase: true },
 			replaceText: "Dato: 13.01",
 		});
@@ -337,7 +338,7 @@ describe("changes after the invitation", () => {
 
 	it("posts a new room without touching the document", async () => {
 		const { t, board, slack, calls, meetingId } = await setupSent();
-		const before = calls.length;
+		const previousCallCount = calls.length;
 		await board.mutation(meetings.reschedule, {
 			meetingId,
 			date: "2027-01-12",
@@ -346,7 +347,7 @@ describe("changes after the invitation", () => {
 		});
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 		expect(slack[0]?.text).toContain("har fått nytt tidspunkt eller rom");
-		expect(calls).toHaveLength(before);
+		expect(calls).toHaveLength(previousCallCount);
 	});
 
 	it("posts a cancellation in the channel of the invitation", async () => {
@@ -374,7 +375,7 @@ describe("referent", () => {
 		await board.mutation(settings.save, { ...SETTINGS, secretaries: [chair, deputy] });
 		vi.setSystemTime("2027-01-05T10:00:00Z");
 		await run();
-		const [first] = await context.upcoming();
+		const [first] = await context.listUpcoming();
 		if (!first) throw new Error("Expected a meeting.");
 		const choose = async (userId: Id<"users">) => {
 			await board.mutation(meetings.setSecretary, { meetingId: first._id, userId });
@@ -384,17 +385,17 @@ describe("referent", () => {
 	}
 
 	it("is written in the notice and the document", async () => {
-		const { slack, replacements, first } = await setupReferent();
+		const { slack, listReplacements, first } = await setupReferent();
 		expect(first.secretary).toBe("Åse");
 		expect(slack[0]?.text).toContain("\nReferent: Åse\n");
-		expect(replacements().map(({ replaceAllText }) => replaceAllText)).toContainEqual({
+		expect(listReplacements().map(({ replaceAllText }) => replaceAllText)).toContainEqual({
 			containsText: { text: "Referent:", matchCase: true },
 			replaceText: "Referent: Åse",
 		});
 	});
 
 	it("posts a new referent once and updates the document", async () => {
-		const { slack, replacements, choose, settle, run, deputy } = await setupReferent();
+		const { slack, listReplacements, choose, settle, run, deputy } = await setupReferent();
 		slack.length = 0;
 		await choose(deputy);
 		await settle();
@@ -408,21 +409,22 @@ describe("referent", () => {
 				"<https://docs.google.com/document/d/file-3/edit|Åpne saksliste>",
 			].join("\n"),
 		]);
-		expect(replacements().at(-1)?.replaceAllText).toEqual({
+		expect(listReplacements().at(-1)?.replaceAllText).toEqual({
 			containsText: { text: "Referent: Åse", matchCase: true },
 			replaceText: "Referent: Birk",
 		});
 	});
 
 	it("posts nothing when the choice is undone", async () => {
-		const { board, slack, choose, settle, run, deputy, first, upcoming } = await setupReferent();
+		const { board, slack, choose, settle, run, deputy, first, listUpcoming } =
+			await setupReferent();
 		slack.length = 0;
 		await choose(deputy);
 		await board.mutation(meetings.undo, { meetingId: first._id });
 		await settle();
 		await run();
 		expect(slack).toEqual([]);
-		expect((await upcoming())[0]?.secretary).toBe("Åse");
+		expect((await listUpcoming())[0]?.secretary).toBe("Åse");
 	});
 
 	it("passes the turn on after the first meeting", async () => {
@@ -448,8 +450,9 @@ describe("settings options", () => {
 
 describe("chair", () => {
 	it("keeps the leader who held the meeting", async () => {
-		const { t, board, chair, deputy, run, upcoming } = await setupNotices("2027-01-05T10:00:00Z");
-		const [first] = await upcoming();
+		const { t, board, chair, deputy, run, listUpcoming } =
+			await setupNotices("2027-01-05T10:00:00Z");
+		const [first] = await listUpcoming();
 		const meetingId = String(first?._id);
 		await run();
 		await t.run(async (ctx) => {
@@ -461,10 +464,10 @@ describe("chair", () => {
 			await ctx.db.patch(leader._id, { positionId: second.positionId });
 			await ctx.db.patch(second._id, { positionId: leader.positionId });
 		});
-		const shown = async () => (await board.query(meetings.get, { meetingId }))?.chair;
-		expect(await shown()).toBe("Birk");
+		const loadChair = async () => (await board.query(meetings.get, { meetingId }))?.chair;
+		expect(await loadChair()).toBe("Birk");
 		vi.setSystemTime("2027-01-13T10:00:00Z");
-		expect(await shown()).toBe("Åse");
+		expect(await loadChair()).toBe("Åse");
 	});
 });
 
@@ -492,16 +495,16 @@ describe("reading minutes", () => {
 	});
 
 	it("exports the document of a planned meeting", async () => {
-		const { board, run, upcoming, calls } = await setupNotices("2027-01-05T10:00:00Z");
+		const { board, run, listUpcoming, calls } = await setupNotices("2027-01-05T10:00:00Z");
 		await run();
-		const [meeting] = await upcoming();
+		const [meeting] = await listUpcoming();
 		await board.action(actions.readMinutes, { id: String(meeting?._id) });
 		expect(calls.at(-1)?.url.pathname).toBe("/drive/v3/files/file-3/export");
 	});
 
 	it("refuses a meeting without a document and an unknown id", async () => {
-		const { board, upcoming } = await setupMinutes();
-		const [meeting] = await upcoming();
+		const { board, listUpcoming } = await setupMinutes();
+		const [meeting] = await listUpcoming();
 		for (const id of [String(meeting?._id), DOC_ID, ""])
 			expect(await getRefusalMessage(board.action(actions.readMinutes, { id }))).toBe(
 				"Møtet har ikke noe dokument.",

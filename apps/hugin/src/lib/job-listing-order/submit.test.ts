@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import { companyCopy } from "./copy";
 import { emptyOrderForm, type OrderFormValues } from "./form-values";
 import {
-	fieldPath,
+	buildSubmissionAttempt,
+	findOrderFormErrors,
+	formatFieldPath,
 	type OrderContext,
-	orderFormErrors,
-	submissionAttempt,
 	toOrderForm,
 } from "./submit";
 
@@ -26,7 +26,7 @@ const listing = {
 	type: settings.jobTypes[0] ?? "",
 };
 
-function validValues(overrides: Partial<OrderFormValues> = {}): OrderFormValues {
+function createValidValues(overrides: Partial<OrderFormValues> = {}): OrderFormValues {
 	const values = emptyOrderForm();
 	return {
 		...values,
@@ -42,7 +42,7 @@ function validValues(overrides: Partial<OrderFormValues> = {}): OrderFormValues 
 
 describe("toOrderForm", () => {
 	it("sends only what an existing company confirmed as correct", () => {
-		expect(toOrderForm(validValues(), context)).toEqual({
+		expect(toOrderForm(createValidValues(), context)).toEqual({
 			company: { kind: "existing", companyId: "company-1" },
 			productId: "product-1",
 			startup: false,
@@ -56,7 +56,7 @@ describe("toOrderForm", () => {
 
 	it("keeps the phone and a trimmed note when given", () => {
 		const form = toOrderForm(
-			validValues({
+			createValidValues({
 				contact: { name: "Kari", email: "kari@acme.no", phone: "+47 12345678" },
 				note: "  Hei  ",
 			}),
@@ -68,7 +68,7 @@ describe("toOrderForm", () => {
 
 	it("sends only fields that differ from the company on file when the answer is no", () => {
 		const form = toOrderForm(
-			validValues({
+			createValidValues({
 				companyCorrect: "no",
 				companyChanges: { displayName: " Acme ", description: "<p>Ny tekst</p>", logo: "" },
 			}),
@@ -79,7 +79,7 @@ describe("toOrderForm", () => {
 
 	it("drops an empty rich text description from the changes", () => {
 		const form = toOrderForm(
-			validValues({
+			createValidValues({
 				companyCorrect: "no",
 				companyChanges: { displayName: "Acme AS", description: "<p></p>", logo: "storage-1" },
 			}),
@@ -90,7 +90,7 @@ describe("toOrderForm", () => {
 
 	it("ignores change fields when the answer is yes", () => {
 		const form = toOrderForm(
-			validValues({ companyChanges: { displayName: "Annet", description: "", logo: "" } }),
+			createValidValues({ companyChanges: { displayName: "Annet", description: "", logo: "" } }),
 			context,
 		);
 		expect(form).not.toHaveProperty("companyChanges");
@@ -98,7 +98,7 @@ describe("toOrderForm", () => {
 
 	it("maps a new company from the registry", () => {
 		const form = toOrderForm(
-			validValues({
+			createValidValues({
 				company: {
 					kind: "new",
 					companyId: "",
@@ -124,7 +124,10 @@ describe("toOrderForm", () => {
 	});
 
 	it("sends the picked billing address in place of the typed one", () => {
-		const values = validValues({ billing: { ...billing, addressId: "saved" }, ehfInvoice: true });
+		const values = createValidValues({
+			billing: { ...billing, addressId: "saved" },
+			ehfInvoice: true,
+		});
 		expect(toOrderForm(values, context)).toMatchObject({
 			billing: { addressId: "saved", reference: "Ola" },
 			ehfInvoice: true,
@@ -133,27 +136,32 @@ describe("toOrderForm", () => {
 	});
 });
 
-describe("fieldPath", () => {
+describe("formatFieldPath", () => {
 	it("formats array indexes the way TanStack Form names fields", () => {
-		expect(fieldPath(["listings", 2, "title"])).toBe("listings[2].title");
-		expect(fieldPath(["company", "companyId"])).toBe("company.companyId");
-		expect(fieldPath(["confirmAmount"])).toBe("confirmAmount");
+		expect(formatFieldPath(["listings", 2, "title"])).toBe("listings[2].title");
+		expect(formatFieldPath(["company", "companyId"])).toBe("company.companyId");
+		expect(formatFieldPath(["confirmAmount"])).toBe("confirmAmount");
 	});
 });
 
-describe("orderFormErrors", () => {
+describe("findOrderFormErrors", () => {
 	it("accepts a complete order", () => {
-		expect(orderFormErrors(validValues(), context, settings, today)).toEqual({});
+		expect(findOrderFormErrors(createValidValues(), context, settings, today)).toEqual({});
 	});
 
 	it("asks for a yes or no on an existing company", () => {
-		const errors = orderFormErrors(validValues({ companyCorrect: "" }), context, settings, today);
+		const errors = findOrderFormErrors(
+			createValidValues({ companyCorrect: "" }),
+			context,
+			settings,
+			today,
+		);
 		expect(errors.companyCorrect).toBe(companyCopy.answerRequired);
 	});
 
 	it("asks for a company before anything else about it", () => {
-		const values = validValues({ companyCorrect: "" });
-		const errors = orderFormErrors(
+		const values = createValidValues({ companyCorrect: "" });
+		const errors = findOrderFormErrors(
 			{ ...values, company: { ...values.company, companyId: "" } },
 			context,
 			settings,
@@ -164,8 +172,8 @@ describe("orderFormErrors", () => {
 	});
 
 	it("keys listing errors by field name", () => {
-		const errors = orderFormErrors(
-			validValues({ listings: [listing, { ...listing, deadline: "2026-09-24", title: "" }] }),
+		const errors = findOrderFormErrors(
+			createValidValues({ listings: [listing, { ...listing, deadline: "2026-09-24", title: "" }] }),
 			context,
 			settings,
 			today,
@@ -179,8 +187,8 @@ describe("orderFormErrors", () => {
 
 	it("requires a typed or picked billing address, and a reference", () => {
 		const collectBillingErrors = (given: Partial<OrderFormValues["billing"]>) =>
-			orderFormErrors(
-				validValues({ billing: { ...emptyOrderForm().billing, ...given } }),
+			findOrderFormErrors(
+				createValidValues({ billing: { ...emptyOrderForm().billing, ...given } }),
 				context,
 				settings,
 				today,
@@ -194,8 +202,8 @@ describe("orderFormErrors", () => {
 	});
 
 	it("rejects a no answer without any change", () => {
-		const errors = orderFormErrors(
-			validValues({
+		const errors = findOrderFormErrors(
+			createValidValues({
 				companyCorrect: "no",
 				companyChanges: { displayName: "Acme", description: "<p>Om Acme</p>", logo: "" },
 			}),
@@ -207,17 +215,22 @@ describe("orderFormErrors", () => {
 	});
 
 	it("requires the amount to be confirmed", () => {
-		const errors = orderFormErrors(validValues({ confirmAmount: false }), context, settings, today);
+		const errors = findOrderFormErrors(
+			createValidValues({ confirmAmount: false }),
+			context,
+			settings,
+			today,
+		);
 		expect(errors.confirmAmount).toBe("Bekreft bestillingen og beløpet.");
 	});
 });
 
 describe("submission retries", () => {
 	it("reuses the id for an identical retry and changes it after editing the payload", () => {
-		const form = toOrderForm(validValues(), context);
-		const first = submissionAttempt(form);
-		expect(submissionAttempt({ ...form }, first)).toEqual(first);
-		expect(submissionAttempt({ ...form, note: "Corrected" }, first).submissionId).not.toBe(
+		const form = toOrderForm(createValidValues(), context);
+		const first = buildSubmissionAttempt(form);
+		expect(buildSubmissionAttempt({ ...form }, first)).toEqual(first);
+		expect(buildSubmissionAttempt({ ...form, note: "Corrected" }, first).submissionId).not.toBe(
 			first.submissionId,
 		);
 	});

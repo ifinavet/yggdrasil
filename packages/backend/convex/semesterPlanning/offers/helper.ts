@@ -72,7 +72,7 @@ export async function supersedePendingOffers(
 
 const MAX_CONFIRMED = 200;
 
-export async function requestableDates(
+export async function listRequestableDates(
 	ctx: QueryCtx | MutationCtx,
 	application: Doc<"companyApplications">,
 ): Promise<string[]> {
@@ -82,10 +82,10 @@ export async function requestableDates(
 			q.eq("semesterId", application.semesterId).eq("status", "confirmed"),
 		)
 		.take(MAX_CONFIRMED);
-	const taken = new Set(
+	const confirmedDates = new Set(
 		confirmed.filter((other) => other._id !== application._id).map((other) => other.assignedDate),
 	);
 	return (await listSemesterDates(ctx, application.semesterId))
-		.filter((date) => date.closedLabel === undefined && !taken.has(date.date))
+		.filter((date) => date.closedLabel === undefined && !confirmedDates.has(date.date))
 		.map((date) => date.date);
 }

@@ -1,7 +1,7 @@
 "use client";
 import { api } from "@workspace/backend/convex/api";
-import { midgardUrl } from "@workspace/shared/constants/hugin-url";
-import { nextTermAfter, osloToday } from "@workspace/shared/time";
+import { getMidgardUrl } from "@workspace/shared/constants/hugin-url";
+import { getUpcomingTerm, osloToday } from "@workspace/shared/time";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Spinner } from "@workspace/ui/components/spinner";
 
@@ -18,7 +18,7 @@ export type Period = Context["period"];
 
 export default function AdmissionsApplication() {
 	const [reapply, setReapply] = useState<string>();
-	const [now, setNow] = useState(() => Date.now());
+	const [now, setCurrentTime] = useState(() => Date.now());
 	const context = useQuery(api.admissions.queries.applicationContext, { now });
 	const profile = useQuery(api.users.students.queries.getCurrent, { allowMissing: true });
 	const period = context?.period;
@@ -28,7 +28,7 @@ export default function AdmissionsApplication() {
 			now < period.applicationStartAt ? period.applicationStartAt : period.applicationEndAt + 1;
 		if (boundary <= now) return;
 		const timer = window.setTimeout(
-			() => setNow(Date.now()),
+			() => setCurrentTime(Date.now()),
 			Math.min(boundary - now, 2_147_483_647),
 		);
 		return () => window.clearTimeout(timer);
@@ -44,7 +44,7 @@ export default function AdmissionsApplication() {
 			<ApplicationStatus
 				application={context.application}
 				period={context.period}
-				applicationWindowClosed={!context.isOpen || context.application.readOnly}
+				isApplicationWindowClosed={!context.isOpen || context.application.readOnly}
 			/>
 		);
 	const application = context?.application;
@@ -67,7 +67,7 @@ export default function AdmissionsApplication() {
 			</ApplicationNotice>
 		);
 	if (!context || (!context.isOpen && application?.status !== "submitted")) {
-		const { term } = nextTermAfter(osloToday(now));
+		const { term } = getUpcomingTerm(osloToday(now));
 		return (
 			<ApplicationNotice title="Søknadsperioden er avsluttet">
 				<p>
@@ -86,7 +86,7 @@ export default function AdmissionsApplication() {
 					asChild
 					variant="outline"
 				>
-					<Link href={`${midgardUrl()}/profile`}>Åpne profilen</Link>
+					<Link href={`${getMidgardUrl()}/profile`}>Åpne profilen</Link>
 				</ActionButton>
 			</ApplicationNotice>
 		);

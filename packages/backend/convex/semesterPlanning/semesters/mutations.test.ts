@@ -1,11 +1,11 @@
 import { MIDGARD_URL } from "@workspace/shared/constants";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-	applicationById,
 	asUser,
 	DAY_IN_MS,
 	endUndoWindow,
 	getRefusalMessage,
+	getSeededProductId,
 	grantRole,
 	insertApplication,
 	insertEvent,
@@ -15,8 +15,8 @@ import {
 	insertStudent,
 	insertUser,
 	listActivity,
+	loadApplication,
 	runLive,
-	seededProductId,
 	setup,
 	type TestBackend,
 	uploadLogo,
@@ -43,7 +43,7 @@ async function listDates(t: TestBackend, semesterId: Id<"semesters">) {
 	);
 }
 
-async function semesterById(t: TestBackend, semesterId: Id<"semesters">) {
+async function loadSemester(t: TestBackend, semesterId: Id<"semesters">) {
 	const semester = await t.run((ctx) => ctx.db.get(semesterId));
 	if (!semester) throw new Error("Expected the semester to exist.");
 	return semester;
@@ -67,7 +67,7 @@ describe("create", () => {
 			term: "spring",
 		});
 
-		const semester = await semesterById(t, semesterId);
+		const semester = await loadSemester(t, semesterId);
 		expect(semester).toMatchObject({
 			year: 2027,
 			term: "spring",
@@ -119,7 +119,7 @@ describe("create", () => {
 });
 
 describe("setDateClosed", () => {
-	async function withOneDate() {
+	async function createDatedFixture() {
 		const { t } = await setup();
 		const semesterId = await insertSemester(t, { status: "open" });
 		const dateId = await t.run((ctx) =>
@@ -129,7 +129,7 @@ describe("setDateClosed", () => {
 	}
 
 	it("closes a date with a reason and opens it again", async () => {
-		const { t, dateId, editor } = await withOneDate();
+		const { t, dateId, editor } = await createDatedFixture();
 
 		await editor.mutation(mutations.setDateClosed, { dateId, label: "  Internkveld " });
 		expect((await t.run((ctx) => ctx.db.get(dateId)))?.closedLabel).toBe("Internkveld");
@@ -139,7 +139,7 @@ describe("setDateClosed", () => {
 	});
 
 	it("refuses to close a date that a company has been given", async () => {
-		const { t, semesterId, dateId, editor } = await withOneDate();
+		const { t, semesterId, dateId, editor } = await createDatedFixture();
 		await insertApplication(t, semesterId, { status: "confirmed", assignedDate: "2027-02-09" });
 
 		const message = await getRefusalMessage(
@@ -149,7 +149,7 @@ describe("setDateClosed", () => {
 	});
 
 	it("allows closing a date held only by a withdrawn application", async () => {
-		const { t, semesterId, dateId, editor } = await withOneDate();
+		const { t, semesterId, dateId, editor } = await createDatedFixture();
 		await insertApplication(t, semesterId, { status: "withdrawn", assignedDate: "2027-02-09" });
 
 		await editor.mutation(mutations.setDateClosed, { dateId, label: "Påske" });
@@ -157,7 +157,7 @@ describe("setDateClosed", () => {
 	});
 
 	it("closes a date without a reason as an empty label", async () => {
-		const { t, dateId, editor } = await withOneDate();
+		const { t, dateId, editor } = await createDatedFixture();
 
 		await editor.mutation(mutations.setDateClosed, { dateId, label: "  " });
 		expect((await t.run((ctx) => ctx.db.get(dateId)))?.closedLabel).toBe("");
@@ -167,7 +167,7 @@ describe("setDateClosed", () => {
 	});
 
 	it("changes the reason of a closed date", async () => {
-		const { t, dateId, editor } = await withOneDate();
+		const { t, dateId, editor } = await createDatedFixture();
 
 		await editor.mutation(mutations.setDateClosed, { dateId, label: "" });
 		await editor.mutation(mutations.setDateClosed, { dateId, label: "Eksamen" });
@@ -175,7 +175,7 @@ describe("setDateClosed", () => {
 	});
 
 	it("refuses to close a date that a company has been given, even without a reason", async () => {
-		const { t, semesterId, dateId, editor } = await withOneDate();
+		const { t, semesterId, dateId, editor } = await createDatedFixture();
 		await insertApplication(t, semesterId, { status: "confirmed", assignedDate: "2027-02-09" });
 
 		const message = await getRefusalMessage(
@@ -197,7 +197,7 @@ describe("updateSettings", () => {
 			defaultEventStartTime: "16:15",
 		});
 
-		const semester = await semesterById(t, semesterId);
+		const semester = await loadSemester(t, semesterId);
 		expect(semester.applicationDeadline).toBe("2026-12-04");
 		expect(semester.infoText).toBeUndefined();
 		expect(semester.defaultEventStartTime).toBe("16:15");
@@ -213,7 +213,7 @@ describe("updateSettings", () => {
 			confirmEmailSubject: "  Bekreft, {bedrift} ",
 			confirmEmailText: " Hei!\n\nTakk. ",
 		});
-		expect(await semesterById(t, semesterId)).toMatchObject({
+		expect(await loadSemester(t, semesterId)).toMatchObject({
 			confirmEmailSubject: "Bekreft, {bedrift}",
 			confirmEmailText: "Hei!\n\nTakk.",
 		});
@@ -223,7 +223,7 @@ describe("updateSettings", () => {
 			confirmEmailSubject: "",
 			confirmEmailText: "",
 		});
-		const semester = await semesterById(t, semesterId);
+		const semester = await loadSemester(t, semesterId);
 		expect(semester.confirmEmailSubject).toBeUndefined();
 		expect(semester.confirmEmailText).toBeUndefined();
 	});
@@ -243,7 +243,7 @@ describe("updateSettings", () => {
 			term: "spring",
 		});
 
-		expect(await semesterById(t, semesterId)).toMatchObject({
+		expect(await loadSemester(t, semesterId)).toMatchObject({
 			confirmEmailSubject: "Emne",
 			confirmEmailText: "Tekst",
 		});
@@ -305,8 +305,8 @@ describe("setStatus", () => {
 
 		await (await createEditor(t)).mutation(mutations.setStatus, { semesterId, status: "open" });
 
-		expect((await semesterById(t, autumn)).status).toBe("open");
-		expect((await semesterById(t, semesterId)).status).toBe("open");
+		expect((await loadSemester(t, autumn)).status).toBe("open");
+		expect((await loadSemester(t, semesterId)).status).toBe("open");
 	});
 
 	it("refuses to open a semester whose last date has passed", async () => {
@@ -329,7 +329,7 @@ describe("setStatus", () => {
 		await t.run((ctx) => ctx.db.insert("semesterDates", { semesterId, date: "2027-01-21" }));
 
 		await (await createEditor(t)).mutation(mutations.setStatus, { semesterId, status: "open" });
-		expect((await semesterById(t, semesterId)).status).toBe("open");
+		expect((await loadSemester(t, semesterId)).status).toBe("open");
 	});
 });
 
@@ -340,12 +340,12 @@ describe("finalizePlan", () => {
 		const editor = await createEditor(t);
 
 		await editor.mutation(mutations.finalizePlan, { semesterId });
-		const first = await semesterById(t, semesterId);
+		const first = await loadSemester(t, semesterId);
 		await editor.mutation(mutations.finalizePlan, { semesterId });
 
 		expect(first.planFinalizedAt).toBeDefined();
 		expect(first.planFinalizedBy).toBeDefined();
-		expect((await semesterById(t, semesterId)).planFinalizedAt).toBe(first.planFinalizedAt);
+		expect((await loadSemester(t, semesterId)).planFinalizedAt).toBe(first.planFinalizedAt);
 	});
 
 	it("refuses members who are not editors", async () => {
@@ -358,7 +358,7 @@ describe("finalizePlan", () => {
 			asUser(t, member).mutation(mutations.finalizePlan, { semesterId }),
 		);
 		expect(message).toContain("Unauthorized");
-		expect((await semesterById(t, semesterId)).planFinalizedAt).toBeUndefined();
+		expect((await loadSemester(t, semesterId)).planFinalizedAt).toBeUndefined();
 	});
 
 	it("is undone when an application needs an offer again, and by unfinalizePlan", async () => {
@@ -376,17 +376,17 @@ describe("finalizePlan", () => {
 			applicationId,
 			date: "2027-02-16",
 		});
-		expect((await semesterById(t, semesterId)).planFinalizedAt).toBeUndefined();
+		expect((await loadSemester(t, semesterId)).planFinalizedAt).toBeUndefined();
 
 		await t.run((ctx) => ctx.db.patch(applicationId, { status: "confirmed" }));
 		await editor.mutation(mutations.finalizePlan, { semesterId });
-		expect((await semesterById(t, semesterId)).planFinalizedBy).toBeDefined();
+		expect((await loadSemester(t, semesterId)).planFinalizedBy).toBeDefined();
 		await editor.mutation(mutations.unfinalizePlan, { semesterId });
-		const semester = await semesterById(t, semesterId);
+		const semester = await loadSemester(t, semesterId);
 		expect([semester.planFinalizedAt, semester.planFinalizedBy]).toEqual([undefined, undefined]);
 	});
 
-	async function withConfirmedApplications() {
+	async function createConfirmedSemester() {
 		const { t, companyId } = await setup();
 		const [responsible, helper] = await Promise.all(
 			["emil@ifinavet.no", "ida@ifinavet.no"].map(async (email) => {
@@ -427,7 +427,7 @@ describe("finalizePlan", () => {
 
 	it("creates a draft event for each confirmed application, and names companies without a profile", async () => {
 		const { t, companyId, semesterId, applicationId, responsible, helper, editor } =
-			await withConfirmedApplications();
+			await createConfirmedSemester();
 
 		const result = await editor.mutation(mutations.finalizePlan, { semesterId });
 
@@ -438,7 +438,7 @@ describe("finalizePlan", () => {
 			published: false,
 			eventStart: Date.parse("2027-02-09T15:15:00Z"),
 		});
-		expect((await applicationById(t, applicationId)).eventId).toBe(event?._id);
+		expect((await loadApplication(t, applicationId)).eventId).toBe(event?._id);
 		const organizers = await t.run((ctx) => ctx.db.query("eventOrganizers").collect());
 		expect(organizers.map((row) => [row.userId, row.role]).slice(0, 2)).toEqual([
 			[responsible._id, "hovedansvarlig"],
@@ -448,12 +448,12 @@ describe("finalizePlan", () => {
 		const [linked] = await listActivity(t, applicationId);
 		expect(linked).toMatchObject({
 			type: "event_linked",
-			actorUserId: (await semesterById(t, semesterId)).planFinalizedBy,
+			actorUserId: (await loadSemester(t, semesterId)).planFinalizedBy,
 		});
 	});
 
 	it("registers a new company from its application", async () => {
-		const { t, semesterId, editor } = await withConfirmedApplications();
+		const { t, semesterId, editor } = await createConfirmedSemester();
 		const newCompany = { displayName: "Fjordkode", description: "", logo: await uploadLogo(t) };
 		await t.run(async (ctx) => {
 			for await (const { _id, orgNumber } of ctx.db.query("companyApplications")) {
@@ -467,7 +467,7 @@ describe("finalizePlan", () => {
 	});
 
 	it("registers a new company before an older application from it", async () => {
-		const { t, semesterId, editor } = await withConfirmedApplications();
+		const { t, semesterId, editor } = await createConfirmedSemester();
 		const logo = await uploadLogo(t);
 		await insertApplication(t, semesterId, {
 			status: "confirmed",
@@ -481,7 +481,7 @@ describe("finalizePlan", () => {
 	});
 
 	it("creates the events while applications wait for an offer or an answer, and keeps the plan open", async () => {
-		const { t, semesterId, applicationId, editor } = await withConfirmedApplications();
+		const { t, semesterId, applicationId, editor } = await createConfirmedSemester();
 		for (const status of ["applied", "offer_sent", "new_date_requested"] as const) {
 			await insertApplication(t, semesterId, { status });
 		}
@@ -489,28 +489,28 @@ describe("finalizePlan", () => {
 		const result = await editor.mutation(mutations.finalizePlan, { semesterId });
 
 		expect(result).toEqual({ created: 1, missingProfile: ["FJORDKODE AS"], waiting: 3 });
-		expect((await applicationById(t, applicationId)).eventId).toBeDefined();
+		expect((await loadApplication(t, applicationId)).eventId).toBeDefined();
 		expect(await listEvents(t)).toHaveLength(1);
-		const semester = await semesterById(t, semesterId);
+		const semester = await loadSemester(t, semesterId);
 		expect([semester.planFinalizedAt, semester.planFinalizedBy]).toEqual([undefined, undefined]);
 	});
 
 	it("reopens a finished plan when an application has come in since", async () => {
-		const { t, semesterId, editor } = await withConfirmedApplications();
+		const { t, semesterId, editor } = await createConfirmedSemester();
 		await editor.mutation(mutations.finalizePlan, { semesterId });
-		expect((await semesterById(t, semesterId)).planFinalizedAt).toBeDefined();
+		expect((await loadSemester(t, semesterId)).planFinalizedAt).toBeDefined();
 		await insertApplication(t, semesterId, { status: "applied" });
 
 		const result = await editor.mutation(mutations.finalizePlan, { semesterId });
 
 		expect(result.waiting).toBe(1);
-		const semester = await semesterById(t, semesterId);
+		const semester = await loadSemester(t, semesterId);
 		expect([semester.planFinalizedAt, semester.planFinalizedBy]).toEqual([undefined, undefined]);
 	});
 
 	it("proposes a Navet team for applications without one, least loaded first", async () => {
 		const { t, companyId, semesterId, applicationId, responsible, helper, editor } =
-			await withConfirmedApplications();
+			await createConfirmedSemester();
 		await t.run((ctx) =>
 			ctx.db.patch(applicationId, { responsibleUserId: undefined, helperUserIds: undefined }),
 		);
@@ -521,7 +521,7 @@ describe("finalizePlan", () => {
 
 		await editor.mutation(mutations.finalizePlan, { semesterId });
 
-		const { eventId, responsibleUserId, helperUserIds } = await applicationById(t, applicationId);
+		const { eventId, responsibleUserId, helperUserIds } = await loadApplication(t, applicationId);
 		expect(helperUserIds).toHaveLength(2);
 		expect(responsibleUserId).toBe(helper._id);
 		expect(helperUserIds?.at(-1)).toBe(responsible._id);
@@ -539,11 +539,11 @@ describe("finalizePlan", () => {
 	});
 
 	it("is safe to repeat, and moves a draft whose date changed", async () => {
-		const { t, semesterId, applicationId, editor } = await withConfirmedApplications();
+		const { t, semesterId, applicationId, editor } = await createConfirmedSemester();
 		await editor.mutation(mutations.finalizePlan, { semesterId });
 
-		const again = await editor.mutation(mutations.finalizePlan, { semesterId });
-		expect(again.created).toBe(0);
+		const secondResult = await editor.mutation(mutations.finalizePlan, { semesterId });
+		expect(secondResult.created).toBe(0);
 
 		await editor.mutation(mutations.unfinalizePlan, { semesterId });
 		await t.run((ctx) => ctx.db.patch(applicationId, { assignedDate: "2027-02-16" }));
@@ -555,7 +555,7 @@ describe("finalizePlan", () => {
 	});
 
 	it("refuses without a start time for events, and makes nothing", async () => {
-		const { t, semesterId, editor } = await withConfirmedApplications();
+		const { t, semesterId, editor } = await createConfirmedSemester();
 		await t.run((ctx) => ctx.db.patch(semesterId, { defaultEventStartTime: undefined }));
 
 		const message = await getRefusalMessage(
@@ -566,7 +566,7 @@ describe("finalizePlan", () => {
 	});
 
 	it("refuses the whole run with the company's name when an event cannot be made", async () => {
-		const { t, semesterId, applicationId, responsible, editor } = await withConfirmedApplications();
+		const { t, semesterId, applicationId, responsible, editor } = await createConfirmedSemester();
 		await t.run((ctx) =>
 			ctx.db.patch(applicationId, { helperUserIds: [responsible._id, responsible._id] }),
 		);
@@ -575,7 +575,7 @@ describe("finalizePlan", () => {
 			editor.mutation(mutations.finalizePlan, { semesterId }),
 		);
 		expect(message).toBe("TESTBEDRIFT AS: Samme person er valgt som medhjelper to ganger.");
-		expect((await semesterById(t, semesterId)).planFinalizedAt).toBeUndefined();
+		expect((await loadSemester(t, semesterId)).planFinalizedAt).toBeUndefined();
 	});
 });
 
@@ -583,7 +583,7 @@ describe("rolloverSemesters (rollover cron)", () => {
 	const rolloverSemesters = internal.semesterPlanning.semesters.mutations.rolloverSemesters;
 
 	async function listTerms(t: TestBackend, ids: Id<"semesters">[]) {
-		const semesters = await Promise.all(ids.map((id) => semesterById(t, id)));
+		const semesters = await Promise.all(ids.map((id) => loadSemester(t, id)));
 		return semesters.map((semester) => [semester.year, semester.term]);
 	}
 
@@ -602,7 +602,7 @@ describe("rolloverSemesters (rollover cron)", () => {
 
 		expect(result.closedSemesters).toBe(0);
 		expect(result.createdSemesterIds).toHaveLength(1);
-		const created = await semesterById(t, result.createdSemesterIds[0] as Id<"semesters">);
+		const created = await loadSemester(t, result.createdSemesterIds[0] as Id<"semesters">);
 		expect(created).toMatchObject({
 			year: 2027,
 			term: "spring",
@@ -674,9 +674,9 @@ describe("rolloverSemesters (rollover cron)", () => {
 
 		await t.mutation(rolloverSemesters, { now: Date.parse(now) });
 
-		expect((await semesterById(t, springId)).status).toBe(status);
-		expect((await semesterById(t, autumnId)).status).toBe("open");
-		expect((await semesterById(t, draftId)).status).toBe("draft");
+		expect((await loadSemester(t, springId)).status).toBe(status);
+		expect((await loadSemester(t, autumnId)).status).toBe("open");
+		expect((await loadSemester(t, draftId)).status).toBe("draft");
 	});
 
 	it("never opens a semester", async () => {
@@ -698,7 +698,7 @@ describe("deleteSemester", () => {
 		vi.useRealTimers();
 	});
 
-	async function semesterWithEverything(t: TestBackend, companyId: Id<"companies">) {
+	async function createPopulatedSemester(t: TestBackend, companyId: Id<"companies">) {
 		const semesterId = await insertSemester(t, { status: "draft" });
 		const otherId = await insertSemester(t, { year: 2027, term: "autumn", status: "draft" });
 		const otherApplicationId = await insertApplication(t, otherId);
@@ -728,7 +728,7 @@ describe("deleteSemester", () => {
 				form: {
 					orgNumber: "924773189",
 					contact: { name: "Ingrid Solberg", email: "ingrid@fjordkode.no", phone: "+4741234567" },
-					productId: await seededProductId(ctx, "regularEvent"),
+					productId: await getSeededProductId(ctx, "regularEvent"),
 					minStudents: 25,
 					maxStudents: 40,
 					description: "Presentasjon og kodeoppgave.",
@@ -774,7 +774,7 @@ describe("deleteSemester", () => {
 	it("deletes the semester without applications and everything in it, and leaves other semesters and events alone", async () => {
 		vi.useFakeTimers();
 		const { t, companyId } = await setup();
-		const { semesterId } = await semesterWithEverything(t, companyId);
+		const { semesterId } = await createPopulatedSemester(t, companyId);
 
 		await (await createEditor(t)).mutation(mutations.deleteSemester, { semesterId });
 		expect((await countRows(t)).snapshots).toBe(1);
@@ -829,7 +829,7 @@ describe("deleteSemester", () => {
 		);
 
 		expect(message).toBe("Steng semesteret for søknader før du sletter det.");
-		expect(await semesterById(t, semesterId)).toBeTruthy();
+		expect(await loadSemester(t, semesterId)).toBeTruthy();
 	});
 
 	it("refuses a semester that has applications, and keeps all of it", async () => {
@@ -856,7 +856,7 @@ describe("deleteSemester", () => {
 		);
 
 		expect(message).toBe("Semesteret har arrangementer og kan ikke slettes.");
-		expect(await semesterById(t, semesterId)).toBeTruthy();
+		expect(await loadSemester(t, semesterId)).toBeTruthy();
 	});
 
 	it("refuses a semester too big to delete in one go, and keeps all of it", async () => {
@@ -885,7 +885,7 @@ describe("deleteSemester", () => {
 		await expect(
 			asUser(t, member).mutation(mutations.deleteSemester, { semesterId }),
 		).rejects.toThrow();
-		expect(await semesterById(t, semesterId)).toBeTruthy();
+		expect(await loadSemester(t, semesterId)).toBeTruthy();
 	});
 });
 
@@ -1040,7 +1040,7 @@ describe("setTermsFile", () => {
 		expect(await t.query(queries.terms, { semesterId })).toMatchObject({ name: "Våren 2027" });
 
 		const nextId = await editor.mutation(mutations.create, { year: 2027, term: "autumn" });
-		expect((await semesterById(t, nextId)).termsFileId).toBe(fileId);
+		expect((await loadSemester(t, nextId)).termsFileId).toBe(fileId);
 
 		await editor.mutation(mutations.setTermsFile, { semesterId, fileId: null });
 		expect(await t.query(queries.terms, { semesterId })).toBeNull();
@@ -1062,6 +1062,6 @@ describe("setTermsFile", () => {
 				(await createEditor(t)).mutation(mutations.setTermsFile, { semesterId, fileId }),
 			),
 		).toBe("Standardvilkårene må være en PDF på høyst 10 MB.");
-		expect((await semesterById(t, semesterId)).termsFileId).toBeUndefined();
+		expect((await loadSemester(t, semesterId)).termsFileId).toBeUndefined();
 	});
 });

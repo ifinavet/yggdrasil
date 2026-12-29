@@ -37,7 +37,7 @@ export const companyPickerCopy = {
 	backToList: "Velg fra listen i stedet",
 } as const;
 
-export function hitMeta(hit: {
+export function formatHitMeta(hit: {
 	orgNumber: string;
 	organizationForm?: string;
 	city?: string;
@@ -218,7 +218,7 @@ function RegistrySearch({
 									<span className="truncate">{hit.name}</span>
 									<span className="text-xs text-muted-foreground">
 										{[
-											hitMeta(hit),
+											formatHitMeta(hit),
 											hit.blockedReason && companyPickerCopy.blocked[hit.blockedReason],
 										]
 											.filter(Boolean)

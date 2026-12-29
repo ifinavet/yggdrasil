@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { boardTermEnd } from "@workspace/shared/organization/term";
+import { getBoardTermEnd } from "@workspace/shared/organization/term";
 import { formatDay } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
@@ -11,7 +11,7 @@ import { ArrowRightLeft, UserRoundMinus } from "lucide-react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import InternalMemberSelect from "@/components/common/forms/internal-member-select";
-import { type ActiveMember, boardMemberFields } from "./members";
+import { type ActiveMember, buildBoardMemberFields } from "./members";
 
 const ACTIONS = {
 	transfer: { title: "Hvem skal overta vervet?", confirm: "Overfør", done: "er overført" },
@@ -66,7 +66,7 @@ export function PositionActions({ member }: Readonly<{ member: ActiveMember }>) 
 		try {
 			if (action === "vacate") await vacatePosition({ id: member._id });
 			else if (successor)
-				await saveBoardMember({ ...boardMemberFields(member), userId: successor });
+				await saveBoardMember({ ...buildBoardMemberFields(member), userId: successor });
 			toast.success(`${member.position} ${done}`);
 		} catch (error) {
 			toast.error("Kunne ikke endre vervet", {
@@ -86,7 +86,7 @@ export function PositionActions({ member }: Readonly<{ member: ActiveMember }>) 
 				<p className="text-sm text-pretty text-muted-foreground">
 					{member.fullName} blir vanlig medlem uten gruppe.
 					{action === "transfer" &&
-						` Den nye har vervet til ${formatDay(boardTermEnd(Date.now()), "numeric")}. Dette er bare standardperioden, omtrent ett år (2 semestre). Den kan gjøres kortere eller lengre under «Verv til» etterpå.`}
+						` Den nye har vervet til ${formatDay(getBoardTermEnd(Date.now()), "numeric")}. Dette er bare standardperioden, omtrent ett år (2 semestre). Den kan gjøres kortere eller lengre under «Verv til» etterpå.`}
 				</p>
 			</div>
 			{action === "transfer" && (

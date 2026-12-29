@@ -2,10 +2,10 @@
 import {
 	AVAILABILITY_INTERVAL_MINUTES,
 	type AvailabilityWindow,
+	hasValidHours,
 	MAX_ADMISSION_AVAILABILITY_WINDOWS,
-	validHours,
 } from "@workspace/shared/admissions";
-import { minutesToClock as clock, MINUTE_MS } from "@workspace/shared/time";
+import { formatClockTime as clock, MINUTE_MS } from "@workspace/shared/time";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Box } from "@workspace/ui/components/box";
 
@@ -38,8 +38,8 @@ export function AvailabilityFields({
 			{dates.map(({ day, label }) => {
 				const times = windows.filter((window) => window.day === day);
 				const selected = times.length > 0;
-				const valid = validHours(times, hours);
-				const next = nextWindow(times, hours);
+				const valid = hasValidHours(times, hours);
+				const next = findNextWindow(times, hours);
 				const add = () => {
 					if (next) updateDay(day, [...times, { day, ...next }]);
 				};
@@ -132,7 +132,7 @@ export function AvailabilityFields({
 		</div>
 	);
 }
-function nextWindow(times: AvailabilityWindow[], hours: Hours) {
+function findNextWindow(times: AvailabilityWindow[], hours: Hours) {
 	let start = hours.dayStart;
 	for (const time of [...times].sort((a, b) => a.start - b.start)) {
 		if (time.start - start >= AVAILABILITY_INTERVAL_MINUTES)

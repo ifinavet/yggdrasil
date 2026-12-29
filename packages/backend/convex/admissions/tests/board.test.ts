@@ -1,13 +1,13 @@
 import { afterEach, expect, it, vi } from "vitest";
 import {
-	admissionPeriodFixture,
-	applicationFields,
-	interviewFields,
+	buildApplicationFields,
+	buildInterviewFields,
+	createPeriodFixture,
 } from "../../../test/admissions-fixtures";
 import {
-	allOperations,
+	findFirstOperation,
 	finishOperation,
-	firstOperation,
+	loadOperations,
 	stageOperation,
 } from "../../../test/admissions-workflow";
 import { asUser, grantRole, insertUser } from "../../../test/fixtures";
@@ -15,8 +15,8 @@ import { api, internal } from "../../_generated/api";
 
 afterEach(() => vi.restoreAllMocks());
 
-async function boardFixture() {
-	const { t, admin, periodId, now } = await admissionPeriodFixture({ revision: 0 });
+async function createBoardFixture() {
+	const { t, admin, periodId, now } = await createPeriodFixture({ revision: 0 });
 	const student = await insertUser(t, "applicant@uio.no");
 	const ids = await t.run(async (ctx) => {
 		const result = [];
@@ -24,7 +24,7 @@ async function boardFixture() {
 			result.push(
 				await ctx.db.insert(
 					"admissionApplications",
-					applicationFields(periodId, student._id, {
+					buildApplicationFields(periodId, student._id, {
 						revision: 0,
 						decision: decision,
 					}),
@@ -37,7 +37,7 @@ async function boardFixture() {
 }
 
 it("requires admin and a current revision for valid settings changes", async () => {
-	const { t, admin, student, periodId } = await boardFixture();
+	const { t, admin, student, periodId } = await createBoardFixture();
 	const update = { periodId, expectedRevision: 0, settings: { duration: 30 } };
 	await expect(
 		asUser(t, student).mutation(api.admissions.board.updateSettings, update),
@@ -56,7 +56,7 @@ it("requires admin and a current revision for valid settings changes", async () 
 });
 
 it("commits team and settings atomically once and ignores an unchanged resave", async () => {
-	const { t, admin, periodId } = await boardFixture();
+	const { t, admin, periodId } = await createBoardFixture();
 	const helper = await insertUser(t, "atomic-helper@ifinavet.no");
 	await grantRole(t, helper._id, "internal");
 	const interviewers = [
@@ -71,33 +71,39 @@ it("commits team and settings atomically once and ignores an unchanged resave", 
 		}),
 	).rejects.toThrow();
 	expect(await t.run((ctx) => ctx.db.get(periodId))).toMatchObject({ revision: 0, duration: 15 });
-	expect(await t.run((ctx) => allOperations(ctx))).toHaveLength(0);
+	expect(await t.run((ctx) => loadOperations(ctx))).toHaveLength(0);
 	await asUser(t, admin).mutation(api.admissions.board.updateSettings, args);
 	expect(await t.run((ctx) => ctx.db.get(periodId))).toMatchObject({
 		revision: 1,
 		duration: 30,
 		interviewers,
 	});
-	expect(await t.run((ctx) => allOperations(ctx))).toHaveLength(1);
+	expect(await t.run((ctx) => loadOperations(ctx))).toHaveLength(1);
 	await asUser(t, admin).mutation(api.admissions.board.updateSettings, {
 		...args,
 		expectedRevision: 1,
 	});
 	expect(await t.run((ctx) => ctx.db.get(periodId))).toMatchObject({ revision: 1 });
-	expect(await t.run((ctx) => allOperations(ctx))).toHaveLength(1);
+	expect(await t.run((ctx) => loadOperations(ctx))).toHaveLength(1);
 });
 
 it("reverses selection rounds without sending offers or changing accepted candidates", async () => {
-	const { t, admin, periodId, ids } = await boardFixture();
+	const { t, admin, periodId, ids } = await createBoardFixture();
 	await asUser(t, admin).mutation(api.admissions.board.changeRound, {
 		periodId,
 		expectedRevision: 0,
 		direction: "next",
 		expectedCandidates: ids.map((applicationId) => ({ applicationId, decisionRevision: 0 })),
 	});
-	const after = await t.run(async (ctx) => Promise.all(ids.map((id) => ctx.db.get(id))));
-	expect(after.map((app) => app?.decision)).toEqual(["rejected", "pending", "accepted"]);
-	expect(after.every((app) => !app?.decisionSentAt)).toBe(true);
+	const updatedApplications = await t.run(async (ctx) =>
+		Promise.all(ids.map((id) => ctx.db.get(id))),
+	);
+	expect(updatedApplications.map((app) => app?.decision)).toEqual([
+		"rejected",
+		"pending",
+		"accepted",
+	]);
+	expect(updatedApplications.every((app) => !app?.decisionSentAt)).toBe(true);
 	await asUser(t, admin).mutation(api.admissions.board.changeRound, {
 		periodId,
 		expectedRevision: 1,
@@ -109,16 +115,16 @@ it("reverses selection rounds without sending offers or changing accepted candid
 	});
 	const restored = await t.run(async (ctx) => Promise.all(ids.map((id) => ctx.db.get(id))));
 	expect(restored.map((app) => app?.decision)).toEqual(["pending", "shortlist", "accepted"]);
-	expect(await t.run((ctx) => allOperations(ctx))).toEqual([]);
+	expect(await t.run((ctx) => loadOperations(ctx))).toEqual([]);
 });
 
 it("bulk room changes affect only selected interviews and reject empty rooms", async () => {
-	const { t, admin, periodId, ids, now } = await boardFixture();
+	const { t, admin, periodId, ids, now } = await createBoardFixture();
 	await t.run(async (ctx) => {
 		for (const [index, applicationId] of ids.entries()) {
 			await ctx.db.insert(
 				"admissionInterviews",
-				interviewFields(periodId, applicationId, {
+				buildInterviewFields(periodId, applicationId, {
 					startAt: now + 172800000 + index * 1200000,
 					endAt: now + 173700000 + index * 1200000,
 					revision: 0,
@@ -148,7 +154,7 @@ it("bulk room changes affect only selected interviews and reject empty rooms", a
 });
 
 it("saves calendar selections only for eligible interviewers and rejects stale updates", async () => {
-	const { t, admin, student, periodId } = await boardFixture();
+	const { t, admin, student, periodId } = await createBoardFixture();
 	const helper = await insertUser(t, "helper@ifinavet.no");
 	await grantRole(t, helper._id, "internal");
 	const args = {
@@ -180,14 +186,14 @@ it("saves calendar selections only for eligible interviewers and rejects stale u
 });
 
 it("archives the Slack channel after calendar cleanup and before purging the period", async () => {
-	const { t, periodId, ids, now } = await boardFixture();
+	const { t, periodId, ids, now } = await createBoardFixture();
 	const applicationId = ids[0];
 	if (!applicationId) throw new Error("Missing fixture application");
 	const interviewId = await t.run(async (ctx) => {
 		await ctx.db.patch(periodId, { status: "closing" });
 		return await ctx.db.insert(
 			"admissionInterviews",
-			interviewFields(periodId, applicationId, {
+			buildInterviewFields(periodId, applicationId, {
 				startAt: now,
 				endAt: now + 900000,
 				status: "cancelled",
@@ -207,13 +213,13 @@ it("archives the Slack channel after calendar cleanup and before purging the per
 		}),
 	);
 	await finishOperation(t, "cleanup-test");
-	const archive = await t.run((ctx) => firstOperation(ctx, periodId, "archive_channel"));
+	const archive = await t.run((ctx) => findFirstOperation(ctx, periodId, "archive_channel"));
 	expect(archive).toMatchObject({ periodId, state: "inProgress" });
 	expect(await t.run((ctx) => ctx.db.get(periodId))).not.toBeNull();
 });
 
 it("uses the interviewer's managed Workspace address for calendar delegation", async () => {
-	const { t, admin, periodId, now } = await boardFixture();
+	const { t, admin, periodId, now } = await createBoardFixture();
 	await t.run(async (ctx) => {
 		await ctx.db.patch(admin._id, { email: "board@uio.no" });
 		await ctx.db.patch(periodId, {
@@ -238,7 +244,7 @@ it("uses the interviewer's managed Workspace address for calendar delegation", a
 });
 
 it("limits bulk room conflict checks to rooms without rejecting unchanged interviewer overlaps", async () => {
-	const { t, admin, periodId, ids, now } = await boardFixture();
+	const { t, admin, periodId, ids, now } = await createBoardFixture();
 	const first = ids[0];
 	const second = ids[1];
 	if (!first || !second) throw new Error("Missing candidates");
@@ -249,7 +255,7 @@ it("limits bulk room conflict checks to rooms without rejecting unchanged interv
 		] as const)
 			await ctx.db.insert(
 				"admissionInterviews",
-				interviewFields(periodId, applicationId, {
+				buildInterviewFields(periodId, applicationId, {
 					startAt: now + 3 * 86400000,
 					endAt: now + 3 * 86400000 + 900000,
 					interviewerIds: [admin._id],
@@ -276,14 +282,14 @@ it("limits bulk room conflict checks to rooms without rejecting unchanged interv
 it("manual publication reuses the workflow queued by a room update", async () => {
 	let current = Date.now();
 	vi.spyOn(Date, "now").mockImplementation(() => current++);
-	const { t, admin, periodId, ids, now } = await boardFixture();
+	const { t, admin, periodId, ids, now } = await createBoardFixture();
 	const applicationId = ids[0];
 	if (!applicationId) throw new Error("Missing fixture application");
 	const interviewId = await t.run(async (ctx) => {
 		await ctx.db.patch(periodId, { status: "published" });
 		return ctx.db.insert(
 			"admissionInterviews",
-			interviewFields(periodId, applicationId, {
+			buildInterviewFields(periodId, applicationId, {
 				startAt: now + 259200000,
 				endAt: now + 260100000,
 			}),
@@ -297,7 +303,7 @@ it("manual publication reuses the workflow queued by a room update", async () =>
 		room: "Alfa",
 	});
 	await client.mutation(api.admissions.mutations.publish, { periodId, expectedRevision: 1 });
-	const operations = await t.run((ctx) => allOperations(ctx));
+	const operations = await t.run((ctx) => loadOperations(ctx));
 	expect(operations).toHaveLength(1);
 	expect(operations[0]).toMatchObject({ idempotencyKey: `publish:${interviewId}:2` });
 });

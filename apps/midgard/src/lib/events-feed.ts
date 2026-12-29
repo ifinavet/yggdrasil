@@ -11,7 +11,7 @@ export function splitUpcomingPast<T extends { eventStart: number }>(
 	return { upcoming, past };
 }
 
-export function nextEventMonth<T extends { eventStart: number }>(
+export function findNextEventMonth<T extends { eventStart: number }>(
 	eventsByMonth: Record<string, T[]>,
 	now: number,
 ): string | undefined {

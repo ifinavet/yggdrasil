@@ -5,8 +5,8 @@ import { api } from "@workspace/backend/convex/api";
 import {
 	DEFAULT_MEETING_ROOM,
 	DEFAULT_MEETING_TIME,
+	formatMeetingLines,
 	MEETING_INTERVALS,
-	meetingLines,
 	meetingSettingsSchema,
 	NOTICE_DAYS,
 	type MeetingSettings as Values,
@@ -171,7 +171,7 @@ function SettingsForm({
 	const values = useSelector(form.store, (state) => state.values);
 	const secretary = members.find(({ userId }) => secretaries.includes(userId))?.name;
 	const hasFirstDate = isIsoDate(values.firstDate);
-	const noItems = optionsError ? [] : undefined;
+	const emptyOptions = optionsError ? [] : undefined;
 	const problems = optionsError ? [optionsError] : (options?.problems ?? []);
 
 	return (
@@ -244,7 +244,7 @@ function SettingsForm({
 								label="Slack-kanal"
 								hint="Kanaler der Navet Bot er medlem"
 								prefix="#"
-								items={options?.channels ?? noItems}
+								items={options?.channels ?? emptyOptions}
 								field={field}
 							/>
 						)}
@@ -254,7 +254,7 @@ function SettingsForm({
 							<LinkedField
 								label="Mal i Google Docs"
 								hint="Dokumenter i Navet / Møter / Styremøter"
-								items={options?.templates ?? noItems}
+								items={options?.templates ?? emptyOptions}
 								field={field}
 							/>
 						)}
@@ -266,7 +266,7 @@ function SettingsForm({
 						<p className="font-semibold">Navet Bot</p>
 						<p className="font-semibold">Neste styremøte</p>
 						{hasFirstDate &&
-							meetingLines({ ...values, date: values.firstDate, secretary }).map((line) => (
+							formatMeetingLines({ ...values, date: values.firstDate, secretary }).map((line) => (
 								<p key={line}>{line}</p>
 							))}
 						<p className="text-primary">Åpne saksliste</p>

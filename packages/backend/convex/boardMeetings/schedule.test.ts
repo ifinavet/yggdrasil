@@ -1,12 +1,12 @@
 import {
-	holidayName,
-	meetingDates,
+	buildMeetingDates,
+	getHolidayName,
 	meetingSettingsSchema,
 	suggestDates,
 } from "@workspace/shared/board-meetings";
 import { describe, expect, it } from "vitest";
 
-describe("holidayName", () => {
+describe("getHolidayName", () => {
 	it.each([
 		["2027-01-01", "1. nyttårsdag"],
 		["2027-03-20", undefined],
@@ -24,11 +24,11 @@ describe("holidayName", () => {
 		["2027-12-23", "juleferien"],
 		["2027-12-31", "juleferien"],
 	])("%s is %s", (date, name) => {
-		expect(holidayName(date)).toBe(name);
+		expect(getHolidayName(date)).toBe(name);
 	});
 });
 
-describe("meetingDates", () => {
+describe("buildMeetingDates", () => {
 	const spring = { firstDate: "2027-01-12", lastDate: "2027-05-18" };
 
 	it.each([
@@ -36,28 +36,28 @@ describe("meetingDates", () => {
 		{ intervalWeeks: 2, count: 10 },
 		{ intervalWeeks: 4, count: 5 },
 	])("every $intervalWeeks weeks gives $count meetings", ({ intervalWeeks, count }) => {
-		const dates = meetingDates({ ...spring, intervalWeeks });
+		const dates = buildMeetingDates({ ...spring, intervalWeeks });
 		expect(dates).toHaveLength(count);
 		expect(dates[0]).toBe("2027-01-12");
 	});
 
 	it("keeps the weekday across the change to summer time", () => {
-		const dates = meetingDates({ ...spring, intervalWeeks: 2 });
+		const dates = buildMeetingDates({ ...spring, intervalWeeks: 2 });
 		expect(dates).toContain("2027-03-23");
 		expect(dates).toContain("2027-04-06");
 	});
 });
 
 describe("suggestDates", () => {
-	const free = { today: "2027-01-08", taken: [], collision: holidayName };
+	const free = { today: "2027-01-08", taken: [], collision: getHolidayName };
 
 	it("offers a week before, a week after and the next day in date order", () => {
 		expect(suggestDates("2027-02-09", free)).toEqual(["2027-02-02", "2027-02-10", "2027-02-16"]);
 	});
 
 	it("skips Easter, weekends and days close to other meetings", () => {
-		const taken = ["2027-03-09", "2027-04-06"];
-		expect(suggestDates("2027-03-23", { ...free, taken })).toEqual([
+		const bookedDates = ["2027-03-09", "2027-04-06"];
+		expect(suggestDates("2027-03-23", { ...free, taken: bookedDates })).toEqual([
 			"2027-03-16",
 			"2027-03-30",
 			"2027-03-31",

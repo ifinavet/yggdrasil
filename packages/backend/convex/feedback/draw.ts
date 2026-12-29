@@ -8,7 +8,7 @@ import { eventsInSemester } from "../events/helper";
 import { eventSemesterValidator } from "../events/queries";
 import { mutation, type QueryCtx, query } from "../functions";
 import { accountStages, isCurrentStage } from "../iam/schema";
-import { latestCampaign } from "./delivery/campaigns";
+import { findLatestCampaign } from "./delivery/campaigns";
 
 const MAX_MEMBERS = 500;
 const CURRENT_STAGES = accountStages.members.map(({ value }) => value).filter(isCurrentStage);
@@ -41,8 +41,8 @@ async function loadMembers(ctx: QueryCtx) {
 	};
 }
 
-async function eventRespondents(ctx: QueryCtx, eventId: Id<"events">) {
-	const campaign = await latestCampaign(ctx, eventId);
+async function findEventRespondents(ctx: QueryCtx, eventId: Id<"events">) {
+	const campaign = await findLatestCampaign(ctx, eventId);
 	if (!campaign) return [];
 	const invites = await ctx.db
 		.query("feedbackInvites")
@@ -53,7 +53,7 @@ async function eventRespondents(ctx: QueryCtx, eventId: Id<"events">) {
 	return invites.flatMap(({ userId }) => userId ?? []);
 }
 
-function person(user: Doc<"users">) {
+function buildDrawPerson(user: Doc<"users">) {
 	return {
 		userId: user._id,
 		name: `${user.firstName} ${user.lastName}`,
@@ -66,7 +66,7 @@ async function loadCandidates(ctx: QueryCtx, { semester, year }: SemesterRef) {
 		eventsInSemester(ctx, semester, year),
 		loadMembers(ctx),
 	]);
-	const respondents = await Promise.all(events.map(({ _id }) => eventRespondents(ctx, _id)));
+	const respondents = await Promise.all(events.map(({ _id }) => findEventRespondents(ctx, _id)));
 	const userIds = [...new Set(respondents.flat())].filter((userId) => !members.userIds.has(userId));
 	const users = await Promise.all(userIds.map((userId) => ctx.db.get(userId)));
 	return {
@@ -74,7 +74,7 @@ async function loadCandidates(ctx: QueryCtx, { semester, year }: SemesterRef) {
 		candidates: users
 			.flatMap((user) =>
 				user && !user.deleted && !members.emails.has(normalizeEmail(user.email))
-					? person(user)
+					? buildDrawPerson(user)
 					: [],
 			)
 			.sort((first, second) => first.name.localeCompare(second.name, "nb")),
@@ -94,9 +94,9 @@ async function loadWinner(ctx: QueryCtx, semester: SemesterRef) {
 	const [winner, drawer] = await Promise.all([ctx.db.get(draw.winnerId), ctx.db.get(draw.drawnBy)]);
 	return (
 		winner && {
-			...person(winner),
+			...buildDrawPerson(winner),
 			drawnAt: draw.drawnAt,
-			drawnBy: drawer && person(drawer).name,
+			drawnBy: drawer && buildDrawPerson(drawer).name,
 		}
 	);
 }

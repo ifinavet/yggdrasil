@@ -15,7 +15,7 @@ import EventsList from "@/components/events/events-list";
 import MonthSelector from "@/components/events/month-selector";
 import EventCardSkeleton from "@/components/loaders/event-card-skeleton";
 import TitleSkeleton from "@/components/loaders/title-skeleton";
-import { nextEventMonth, splitUpcomingPast } from "@/lib/events-feed";
+import { findNextEventMonth, splitUpcomingPast } from "@/lib/events-feed";
 
 export const metadata: Metadata = {
 	title: "Arrangementer",
@@ -61,7 +61,7 @@ async function Events() {
 		(a, b) => MONTH_NAMES.indexOf(a.toLowerCase()) - MONTH_NAMES.indexOf(b.toLowerCase()),
 	);
 
-	const currentMonth = nextEventMonth(events, now) ?? osloMonthName(now);
+	const currentMonth = findNextEventMonth(events, now) ?? osloMonthName(now);
 	const selectedMonth = searchParams?.get("month")?.toLowerCase();
 
 	const activeMonth =

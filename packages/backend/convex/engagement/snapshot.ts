@@ -11,18 +11,18 @@ import {
 	UNREGISTRATION_HISTORY_START,
 } from "./curves";
 import {
-	alignedCurve,
+	alignCurve,
 	BASELINE_SIZE,
 	COMPANY_BASELINE,
+	calculateSeatDelta,
 	classify,
 	computeProgress,
 	type ForecastTimeline,
+	filterRecentUnregistrations,
 	medianCurve,
 	projectFill,
-	recentUnregistrations,
-	seatDelta,
 } from "./metrics";
-import { eventStatsAt } from "./stats";
+import { loadEventNumbers } from "./stats";
 
 export const MAX_REGISTRATIONS_PER_EVENT = 1000;
 const PAST_EVENTS_FOR_BASELINE = 60;
@@ -32,16 +32,16 @@ export const MIN_FORECAST_EVENTS = 3;
 export const STATS_SWEEP_BATCH = 3;
 export const STATS_REPAIR_BATCH = STATS_SWEEP_BATCH;
 export { DAY_MS as STATS_REPAIR_PAST_MS } from "@workspace/shared/time";
-export const STATS_REPAIR_AHEAD_MS = 14 * DAY_MS;
+export const STATS_REPAIR_HORIZON_MS = 14 * DAY_MS;
 
-export async function registrationLogSince(ctx: QueryCtx, eventId: Id<"events">, since: number) {
+export async function listNewLogEntries(ctx: QueryCtx, eventId: Id<"events">, since: number) {
 	return await ctx.db
 		.query("registrationLog")
 		.withIndex("by_eventId_and_at", (q) => q.eq("eventId", eventId).gt("at", since))
 		.take(MAX_LOG_ENTRIES);
 }
 
-export async function pastCurvesBefore(ctx: QueryCtx, before: number) {
+export async function loadPastCurves(ctx: QueryCtx, before: number) {
 	const past = await ctx.db
 		.query("events")
 		.withIndex("by_eventStart", (q) =>
@@ -52,11 +52,7 @@ export async function pastCurvesBefore(ctx: QueryCtx, before: number) {
 	return await loadCurves(ctx, past.filter(hasComparableHistory));
 }
 
-export async function companyCurvesBefore(
-	ctx: QueryCtx,
-	companyId: Id<"companies">,
-	before: number,
-) {
+export async function loadCompanyCurves(ctx: QueryCtx, companyId: Id<"companies">, before: number) {
 	const comparable: Doc<"events">[] = [];
 	for (const event of await ctx.db
 		.query("events")
@@ -80,27 +76,31 @@ export function createBaseline(
 	companyCurves: readonly PastCurve[] = [],
 	timeline?: ForecastTimeline,
 ) {
-	const comparable = (past: PastCurve) =>
+	const hasMatchingReminders = (past: PastCurve) =>
 		past.timeline?.remindersEnabled === undefined ||
 		timeline?.remindersEnabled === undefined ||
 		past.timeline.remindersEnabled === timeline.remindersEnabled;
-	const aligned = (past: PastCurve) => {
+	const scaleAlignedCurve = (past: PastCurve) => {
 		const curve =
-			timeline && past.timeline ? alignedCurve(past.curve, past.timeline, timeline) : past.curve;
+			timeline && past.timeline ? alignCurve(past.curve, past.timeline, timeline) : past.curve;
 		return curve.map((fill) => Math.min(1, fill * (past.limit / limit)));
 	};
-	const own = companyCurves.filter(comparable).slice(0, COMPANY_BASELINE.size);
-	const ownIds = new Set(own.map((past) => past.eventId));
+	const matchingCompanyCurves = companyCurves
+		.filter(hasMatchingReminders)
+		.slice(0, COMPANY_BASELINE.size);
+	const ownIds = new Set(matchingCompanyCurves.map((past) => past.eventId));
 	const pool = pastCurves
-		.filter((past) => comparable(past) && !ownIds.has(past.eventId))
+		.filter((past) => hasMatchingReminders(past) && !ownIds.has(past.eventId))
 		.slice(0, BASELINE_SIZE);
-	const poolCurve = medianCurve(pool.map(aligned));
-	const ownCurve = medianCurve(own.map(aligned));
-	const size = pool.length + own.length;
-	if (ownCurve && own.length >= MIN_FORECAST_EVENTS) return { curve: ownCurve, size: own.length };
+	const poolCurve = medianCurve(pool.map(scaleAlignedCurve));
+	const ownCurve = medianCurve(matchingCompanyCurves.map(scaleAlignedCurve));
+	const size = pool.length + matchingCompanyCurves.length;
+	if (ownCurve && matchingCompanyCurves.length >= MIN_FORECAST_EVENTS)
+		return { curve: ownCurve, size: matchingCompanyCurves.length };
 	if (!ownCurve) return poolCurve && { curve: poolCurve, size };
 	if (!poolCurve) return { curve: ownCurve, size };
-	const weight = own.length / (own.length + COMPANY_BASELINE.poolWeight);
+	const weight =
+		matchingCompanyCurves.length / (matchingCompanyCurves.length + COMPANY_BASELINE.poolWeight);
 	const curve = ownCurve.map(
 		(value, step) => weight * value + (1 - weight) * (poolCurve[step] as number),
 	);
@@ -108,14 +108,14 @@ export function createBaseline(
 }
 
 export async function loadLiveState(ctx: QueryCtx, event: Doc<"events">, now: number) {
-	const stats = await eventStatsAt(ctx, event, Number.POSITIVE_INFINITY);
-	const recentLog = await registrationLogSince(ctx, event._id, now - DAY_MS);
-	const unregistrations = recentUnregistrations(recentLog, now);
+	const stats = await loadEventNumbers(ctx, event, Number.POSITIVE_INFINITY);
+	const recentLog = await listNewLogEntries(ctx, event._id, now - DAY_MS);
+	const unregistrations = filterRecentUnregistrations(recentLog, now);
 	return {
 		registered: stats.registered,
 		waitlist: stats.waitlist,
 		unregistrations,
-		delta24h: seatDelta(recentLog),
+		delta24h: calculateSeatDelta(recentLog),
 		status: classify({
 			now,
 			timeline: event,
@@ -134,7 +134,7 @@ export async function buildSnapshot(
 	pastCurves: readonly PastCurve[],
 ) {
 	const live = await loadLiveState(ctx, event, now);
-	const companyCurves = await companyCurvesBefore(
+	const companyCurves = await loadCompanyCurves(
 		ctx,
 		event.hostingCompany,
 		Math.min(now, event.eventStart),
@@ -157,7 +157,7 @@ export async function buildSnapshot(
 	};
 }
 
-export async function upcomingEvents(ctx: QueryCtx, now: number, limit: number) {
+export async function listUpcomingEvents(ctx: QueryCtx, now: number, limit: number) {
 	const eligible: Doc<"events">[] = [];
 	for await (const event of ctx.db
 		.query("events")

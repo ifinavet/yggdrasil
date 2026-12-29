@@ -1,26 +1,26 @@
-import { termsPath } from "@workspace/shared/semester/application";
+import { buildTermsPath } from "@workspace/shared/semester/application";
 import {
+	buildSemesterSortKey,
+	getDayTerm,
+	getSemesterPeriod,
 	hasSemesterEnded,
+	listPresentationDays,
 	osloToday,
-	presentationDaysBetween,
 	type SemesterRef,
-	semesterPeriod,
-	semesterSortKey,
-	termOfDay,
 } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../functions";
-import { huginOrigin } from "../../lib/origins";
+import { getHuginOrigin } from "../../lib/origins";
 
-export function termsLink(semester: Doc<"semesters">): string | undefined {
+export function buildTermsLink(semester: Doc<"semesters">): string | undefined {
 	if (semester.termsFileId) {
-		return new URL(termsPath(semester._id), huginOrigin()).toString();
+		return new URL(buildTermsPath(semester._id), getHuginOrigin()).toString();
 	}
 	return semester.termsUrl;
 }
 
-export function refuseIfSemesterClosed(semester: Doc<"semesters">): void {
+export function requireEditableSemester(semester: Doc<"semesters">): void {
 	if (semester.status === "closed") {
 		throw new ConvexError("Semesteret er stengt og kan ikke endres.");
 	}
@@ -64,7 +64,7 @@ export function acceptsApplications(semester: Doc<"semesters">, today: string): 
 	return semester.status === "open" && !deadlinePassed;
 }
 
-export async function settingsFromLatestSemester(
+export async function loadLatestSettings(
 	ctx: MutationCtx,
 ): Promise<
 	Pick<
@@ -83,7 +83,7 @@ export async function settingsFromLatestSemester(
 		.withIndex("by_year_and_term")
 		.order("desc")
 		.take(3);
-	const latest = [...newest].sort((a, b) => semesterSortKey(b) - semesterSortKey(a))[0];
+	const latest = [...newest].sort((a, b) => buildSemesterSortKey(b) - buildSemesterSortKey(a))[0];
 	if (!latest) return {};
 
 	return {
@@ -103,7 +103,7 @@ export async function settingsFromLatestSemester(
 
 export const SEMESTER_EVENTS_LIMIT = 500;
 
-export async function eventsInSemester(
+export async function listSemesterEvents(
 	ctx: QueryCtx | MutationCtx,
 	semesterId: Id<"semesters">,
 ): Promise<Doc<"events">[]> {
@@ -118,9 +118,9 @@ export async function insertSemesterDates(
 	semesterId: Id<"semesters">,
 	ref: SemesterRef,
 ): Promise<void> {
-	const { firstDate, lastDate } = semesterPeriod(ref);
+	const { firstDate, lastDate } = getSemesterPeriod(ref);
 	await Promise.all(
-		presentationDaysBetween(firstDate, lastDate).map((date) =>
+		listPresentationDays(firstDate, lastDate).map((date) =>
 			ctx.db.insert("semesterDates", { semesterId, date }),
 		),
 	);
@@ -134,17 +134,17 @@ export async function insertDraftSemester(
 		year,
 		term,
 		status: "draft",
-		...(await settingsFromLatestSemester(ctx)),
+		...(await loadLatestSettings(ctx)),
 	});
 	await insertSemesterDates(ctx, semesterId, { year, term });
 	return semesterId;
 }
 
-export async function semesterForEvent(
+export async function resolveEventSemester(
 	ctx: MutationCtx,
 	eventStart: number,
 ): Promise<Id<"semesters">> {
-	return await findOrInsertSemester(ctx, termOfDay(osloToday(eventStart)));
+	return await findOrInsertSemester(ctx, getDayTerm(osloToday(eventStart)));
 }
 
 export async function findOrInsertSemester(

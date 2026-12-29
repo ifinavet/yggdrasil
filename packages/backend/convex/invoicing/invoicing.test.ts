@@ -13,7 +13,7 @@ import { api } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { cancelInvoice, exemptInvoice, scheduleInvoice } from "./schedule";
 
-async function fixture(serviceAt = Date.now() - 86_400_000) {
+async function createInvoicingFixture(serviceAt = Date.now() - 86_400_000) {
 	const { t, companyId } = await setup();
 	const adminUser = await insertUser(t, "cfo@example.com");
 	await grantRole(t, adminUser._id, "admin");
@@ -60,7 +60,7 @@ async function fixture(serviceAt = Date.now() - 86_400_000) {
 }
 
 async function list(
-	admin: Awaited<ReturnType<typeof fixture>>["admin"],
+	admin: Awaited<ReturnType<typeof createInvoicingFixture>>["admin"],
 	status: "pending" | "sent" | "cancelled",
 ) {
 	return admin.query(api.invoicing.admin.list, {
@@ -71,11 +71,13 @@ async function list(
 
 describe("manual invoice queue", () => {
 	it("shows copyable billing fields and moves a delivered item to sent with a frozen snapshot", async () => {
-		const f = await fixture();
+		const f = await createInvoicingFixture();
 		const pending = await list(f.admin, "pending");
 		expect(pending.page).toMatchObject([{ companyName: "Testbedrift", amountOre: 550_000 }]);
-		const before = await f.admin.query(api.invoicing.admin.get, { invoiceId: f.invoice._id });
-		expect(before?.preview).toMatchObject({
+		const initialInvoice = await f.admin.query(api.invoicing.admin.get, {
+			invoiceId: f.invoice._id,
+		});
+		expect(initialInvoice?.preview).toMatchObject({
 			kind: "ready",
 			details: {
 				customer: {
@@ -102,18 +104,18 @@ describe("manual invoice queue", () => {
 			(await f.admin.query(api.invoicing.admin.get, { invoiceId: f.invoice._id }))?.invoice.sentAt,
 		).toBeTypeOf("number");
 
-		const firstSent = (await f.t.run((ctx) => ctx.db.get(f.invoice._id)))?.everSentAt;
-		expect(firstSent).toBeTypeOf("number");
+		const firstSentAt = (await f.t.run((ctx) => ctx.db.get(f.invoice._id)))?.everSentAt;
+		expect(firstSentAt).toBeTypeOf("number");
 
 		await f.admin.mutation(api.invoicing.admin.markUnsent, { invoiceId: f.invoice._id });
 		expect((await list(f.admin, "pending")).page).toMatchObject([{ amountOre: 750_000 }]);
-		expect((await f.t.run((ctx) => ctx.db.get(f.invoice._id)))?.everSentAt).toBe(firstSent);
+		expect((await f.t.run((ctx) => ctx.db.get(f.invoice._id)))?.everSentAt).toBe(firstSentAt);
 		await f.admin.mutation(api.invoicing.admin.markSent, { invoiceId: f.invoice._id });
-		expect((await f.t.run((ctx) => ctx.db.get(f.invoice._id)))?.everSentAt).toBe(firstSent);
+		expect((await f.t.run((ctx) => ctx.db.get(f.invoice._id)))?.everSentAt).toBe(firstSentAt);
 	});
 
 	it("names the company until it is removed", async () => {
-		const f = await fixture();
+		const f = await createInvoicingFixture();
 		const getInvoiceCompany = async () =>
 			(await f.admin.query(api.invoicing.admin.get, { invoiceId: f.invoice._id }))?.companyId;
 		expect(await getInvoiceCompany()).toBe(f.companyId);
@@ -123,7 +125,7 @@ describe("manual invoice queue", () => {
 	});
 
 	it("lists every invoice in the company history for admins only", async () => {
-		const f = await fixture();
+		const f = await createInvoicingFixture();
 		const semesterId = await insertSemester(f.t);
 		const applicationId = await insertApplication(f.t, semesterId, {
 			orgNumber: "123456789",
@@ -157,7 +159,7 @@ describe("manual invoice queue", () => {
 	});
 
 	it("does not allow marking a future event or an incomplete invoice as sent", async () => {
-		const f = await fixture(Date.now() + 86_400_000);
+		const f = await createInvoicingFixture(Date.now() + 86_400_000);
 		await expect(
 			f.admin.mutation(api.invoicing.admin.markSent, { invoiceId: f.invoice._id }),
 		).rejects.toThrow();
@@ -168,7 +170,7 @@ describe("manual invoice queue", () => {
 	});
 
 	it("keeps one record per sale, updates its date, and never reopens a sent record automatically", async () => {
-		const f = await fixture();
+		const f = await createInvoicingFixture();
 		await f.t.run((ctx) =>
 			scheduleInvoice(ctx, { kind: "jobListingOrder", orderId: f.orderId }, f.serviceAt + 1_000),
 		);
@@ -181,7 +183,7 @@ describe("manual invoice queue", () => {
 	});
 
 	it("includes completed company events and restricts changes to admins", async () => {
-		const f = await fixture();
+		const f = await createInvoicingFixture();
 		const eventProductId = await f.t.run((ctx) =>
 			ctx.db.insert("products", {
 				name: "Bedriftspresentasjon",
@@ -230,7 +232,7 @@ describe("manual invoice queue", () => {
 	});
 
 	it("keeps invalid sources visible for review", async () => {
-		const f = await fixture();
+		const f = await createInvoicingFixture();
 		await f.t.run((ctx) => ctx.db.patch(f.companyId, { registryName: "TESTBEDRIFT AS" }));
 		const renamed = await f.admin.query(api.invoicing.admin.get, { invoiceId: f.invoice._id });
 		expect(renamed?.preview).toMatchObject({
@@ -258,7 +260,7 @@ describe("manual invoice queue", () => {
 	});
 
 	it("resolves event prices from products and reports withdrawn or missing sources", async () => {
-		const f = await fixture();
+		const f = await createInvoicingFixture();
 		const productId = await f.t.run((ctx) =>
 			ctx.db.insert("products", {
 				name: "Ordinær bedriftspresentasjon",
@@ -310,27 +312,30 @@ describe("manual invoice queue", () => {
 	});
 
 	it("registers a cancelled invoice that was already sent, and undoing it restores the cancellation", async () => {
-		const f = await fixture();
+		const f = await createInvoicingFixture();
 		const args = { invoiceId: f.invoice._id };
-		const stored = () => f.t.run((ctx) => ctx.db.get(f.invoice._id));
+		const loadStoredInvoice = () => f.t.run((ctx) => ctx.db.get(f.invoice._id));
 		await f.t.run((ctx) =>
 			exemptInvoice(ctx, { kind: "jobListingOrder", orderId: f.orderId }, f.serviceAt),
 		);
 		await f.admin.mutation(api.invoicing.admin.markSent, args);
-		expect(await stored()).toMatchObject({
+		expect(await loadStoredInvoice()).toMatchObject({
 			status: "sent",
 			sentDetails: { line: { unitPrice: 550_000 } },
 		});
 		await f.admin.mutation(api.invoicing.admin.markUnsent, args);
-		expect(await stored()).toMatchObject({ status: "cancelled", cancelledForSponsor: true });
-		expect((await stored())?.cancelledBeforeSent).toBeUndefined();
+		expect(await loadStoredInvoice()).toMatchObject({
+			status: "cancelled",
+			cancelledForSponsor: true,
+		});
+		expect((await loadStoredInvoice())?.cancelledBeforeSent).toBeUndefined();
 
 		await f.t.run((ctx) => ctx.db.patch(f.orderId, { status: "rejected" }));
 		await expect(f.admin.mutation(api.invoicing.admin.markSent, args)).rejects.toThrow("komplett");
 	});
 
 	it("guards status changes and lets a cancelled source be rescheduled", async () => {
-		const f = await fixture();
+		const f = await createInvoicingFixture();
 		await expect(
 			f.admin.mutation(api.invoicing.admin.markUnsent, { invoiceId: f.invoice._id }),
 		).rejects.toThrow();

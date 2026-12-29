@@ -1,20 +1,20 @@
 import {
 	type ApplicationForm,
 	applicationEditSchema,
+	getStudentCapIssue,
 	MISSING_PRODUCT,
-	studentCapIssue,
 } from "@workspace/shared/semester/application";
 import { isActiveStatus } from "@workspace/shared/semester/labels";
 import { MAX_INTERNAL_NOTES_LENGTH } from "@workspace/shared/semester/limits";
 import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { claimBilling, dropUnclaimed, linkBilling } from "../../companies/billingAddresses";
+import { claimBilling, dropUnclaimedAddress, linkBilling } from "../../companies/billingAddresses";
 import { upsertContact } from "../../companies/contacts";
 import { type DeletionReceipt, deletionReceipt, softDelete } from "../../deletions/softDelete";
 import { type MutationCtx, mutation } from "../../functions";
 import { findInvoice } from "../../invoicing/schedule";
 import { parseOrThrow } from "../../lib/validators";
-import { eventProductFields } from "../../products/sales";
+import { resolveEventProduct } from "../../products/sales";
 import {
 	type InternalActor,
 	logApplicationActivity,
@@ -34,7 +34,7 @@ import { applicationForm, rejectionReason } from "../schema";
 import { requireSemester } from "../semesters/helper";
 import { findCompanyProfile, requireApplication } from "./helper";
 
-function refuseIfApplicationInactive(application: Doc<"companyApplications">): void {
+function requireActiveApplication(application: Doc<"companyApplications">): void {
 	if (!isActiveStatus(application.status)) {
 		throw new ConvexError("Søknaden er arkivert eller avslått.");
 	}
@@ -78,7 +78,7 @@ export const assignDate = mutation({
 	handler: async (ctx, { applicationId, date }) => {
 		const actor = await requireEditorActor(ctx);
 		const application = await requireApplication(ctx, applicationId);
-		refuseIfApplicationInactive(application);
+		requireActiveApplication(application);
 
 		if (date === null) {
 			const semester = await requireSemester(ctx, application.semesterId);
@@ -150,13 +150,13 @@ export const reopen = mutation({
 		if (isActiveStatus(application.status)) {
 			throw new ConvexError("Bare avslåtte og trukne søknader kan gjenåpnes.");
 		}
-		const eventGone = application.eventId && !(await ctx.db.get(application.eventId));
+		const isEventMissing = application.eventId && !(await ctx.db.get(application.eventId));
 
 		await transitionApplicationStatus(ctx, application, "applied", actor, {
 			patch: {
 				assignedDate: undefined,
 				rejectionReason: undefined,
-				...(eventGone ? { eventId: undefined } : {}),
+				...(isEventMissing ? { eventId: undefined } : {}),
 			},
 		});
 		return null;
@@ -256,7 +256,7 @@ export const createEvent = mutation({
 
 const { fields } = applicationForm;
 
-async function editedBilling(
+async function buildEditedBilling(
 	ctx: MutationCtx,
 	application: Doc<"companyApplications">,
 	input: ApplicationForm["billing"],
@@ -265,7 +265,7 @@ async function editedBilling(
 	const companyId = hostId ?? (await findCompanyProfile(ctx, application))?._id;
 	const { addressId } = application.billing;
 	const billing = await linkBilling(ctx, companyId, input, addressId);
-	if (billing.addressId !== addressId) await dropUnclaimed(ctx, addressId);
+	if (billing.addressId !== addressId) await dropUnclaimedAddress(ctx, addressId);
 	return hostId ? await claimBilling(ctx, hostId, billing) : billing;
 }
 
@@ -310,11 +310,11 @@ export const updateDetails = mutation({
 			},
 			"Søknaden er ugyldig.",
 		);
-		const capIssue = studentCapIssue(product, form.maxStudents);
+		const capIssue = getStudentCapIssue(product, form.maxStudents);
 		if (capIssue) throw new ConvexError(capIssue);
 		const event = application.eventId ? await ctx.db.get(application.eventId) : null;
 		const billing = form.billing
-			? await editedBilling(ctx, application, form.billing, event?.hostingCompany)
+			? await buildEditedBilling(ctx, application, form.billing, event?.hostingCompany)
 			: application.billing;
 		await ctx.db.patch(applicationId, {
 			contact: form.contact,
@@ -332,7 +332,7 @@ export const updateDetails = mutation({
 			additionalInfo: form.additionalInfo,
 		});
 		if (event) {
-			await ctx.db.patch(event._id, await eventProductFields(ctx, product._id, event));
+			await ctx.db.patch(event._id, await resolveEventProduct(ctx, product._id, event));
 			if (details.contact) await upsertContact(ctx, event.hostingCompany, form.contact);
 		}
 		await logApplicationActivity(ctx, applicationId, "details_changed", actor);

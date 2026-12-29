@@ -4,7 +4,7 @@ import { cn } from "@workspace/ui/lib/utils";
 const PEER_FOCUS =
 	"peer-focus-visible:outline-3 peer-focus-visible:outline-[color-mix(in_oklab,var(--ring)_55%,transparent)] peer-focus-visible:outline-offset-2";
 
-function cardTone(selected: boolean, invalid: boolean): string {
+function getCardTone(selected: boolean, invalid: boolean): string {
 	if (selected) return "border-primary bg-primary text-primary-foreground";
 	return cn("bg-card text-foreground", invalid ? "border-destructive" : "border-input");
 }
@@ -58,7 +58,7 @@ export function ChoiceGroup<T extends string>({
 								"relative flex min-h-[54px] cursor-pointer items-center gap-3 rounded-xl border px-[14px] py-2.5 font-semibold text-base transition-[background-color,border-color,color] duration-150 active:scale-[0.99]",
 								PEER_FOCUS,
 								layout === "row" && "h-full justify-center text-center",
-								cardTone(selected, invalid),
+								getCardTone(selected, invalid),
 							)}
 						>
 							{layout === "stack" && (

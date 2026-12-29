@@ -3,8 +3,12 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import { internalRoles, requireRole } from "../../auth/accessRights";
 import { internalMutation, internalQuery, type QueryCtx, query } from "../../functions";
 import { fullName } from "../../users/names";
-import { FRESH_INVITE_FLAGS, latestCampaign, selectedVersion } from "../delivery/campaigns";
-import { feedbackEmailContext } from "../delivery/emailContext";
+import {
+	FRESH_INVITE_FLAGS,
+	findFeedbackFormVersion,
+	findLatestCampaign,
+} from "../delivery/campaigns";
+import { loadFeedbackEmailContext } from "../delivery/emailContext";
 import { queueFeedbackEmail } from "../delivery/queue";
 
 const maxRegistrants = 500;
@@ -21,14 +25,14 @@ function isCollectingFeedback(event: Doc<"events">, campaign: Doc<"feedbackCampa
 	);
 }
 
-async function manualSendContext(
+async function loadManualSendContext(
 	ctx: QueryCtx,
 	{ eventId, userId }: { eventId: Id<"events">; userId: Id<"users"> },
 ) {
 	const sender = await requireRole(ctx, internalRoles);
 	const event = await ctx.db.get(eventId);
 	if (!event) throw new ConvexError("Fant ikke arrangementet.");
-	const campaign = await latestCampaign(ctx, eventId);
+	const campaign = await findLatestCampaign(ctx, eventId);
 	if (!campaign || !isCollectingFeedback(event, campaign))
 		throw new ConvexError("Arrangementet har ingen aktiv innsamling av tilbakemeldinger.");
 	const [registration, recipient, existingInvite] = await Promise.all([
@@ -49,9 +53,9 @@ async function manualSendContext(
 	if (registration?.status !== "registered" || !recipient || recipient.deleted)
 		throw new ConvexError("Deltakeren er ikke påmeldt arrangementet.");
 	if (existingInvite) throw new ConvexError("Deltakeren har allerede fått skjemaet.");
-	const formVersionId = campaign.formVersionId ?? (await selectedVersion(ctx, event))?._id;
+	const formVersionId = campaign.formVersionId ?? (await findFeedbackFormVersion(ctx, event))?._id;
 	if (!formVersionId) throw new ConvexError("Velg et publisert skjema.");
-	const email = await feedbackEmailContext(ctx, event, recipient);
+	const email = await loadFeedbackEmailContext(ctx, event, recipient);
 	if (!email) throw new ConvexError("Fant ikke bedriften.");
 	return { sender, campaign, registration, recipient, formVersionId, email };
 }
@@ -75,7 +79,7 @@ export const listRegistrants = query({
 
 export const prepare = internalQuery({
 	args: recipientArgs,
-	handler: async (ctx, args) => (await manualSendContext(ctx, args)).email,
+	handler: async (ctx, args) => (await loadManualSendContext(ctx, args)).email,
 });
 
 export const enqueue = internalMutation({
@@ -87,7 +91,7 @@ export const enqueue = internalMutation({
 		html: v.string(),
 	},
 	handler: async (ctx, args): Promise<string> => {
-		const context = await manualSendContext(ctx, args);
+		const context = await loadManualSendContext(ctx, args);
 		if (!context.campaign.formVersionId)
 			await ctx.db.patch(context.campaign._id, { formVersionId: context.formVersionId });
 		const inviteId = await ctx.db.insert("feedbackInvites", {

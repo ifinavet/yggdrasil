@@ -42,8 +42,8 @@ const assign = (group: string, caller = admin) =>
 	asUser(t, caller).mutation(mutations.updateInternal, { id: memberId, group });
 const rename = (name: string, caller = admin, groupId = webId) =>
 	asUser(t, caller).mutation(groups.save, { groupId, name, description: "" });
-const stored = () => t.run((ctx) => ctx.db.get(memberId));
-const shownGroup = async () =>
+const loadMember = () => t.run((ctx) => ctx.db.get(memberId));
+const findShownGroup = async () =>
 	(await asUser(t, admin).query(queries.getAllInternals, {})).find(({ _id }) => _id === memberId)
 		?.group;
 const invite = (group: string) =>
@@ -66,15 +66,15 @@ const takePosition = (group: string) =>
 describe("choosing a group", () => {
 	it("stores a reference and shows its name", async () => {
 		await assign("Webteamet");
-		expect((await stored())?.groupId).toBe(webId);
-		expect(await shownGroup()).toBe("Webteamet");
+		expect((await loadMember())?.groupId).toBe(webId);
+		expect(await findShownGroup()).toBe("Webteamet");
 	});
 
 	it("clears the group", async () => {
 		await assign("Webteamet");
 		await assign("");
-		expect(await stored()).not.toHaveProperty("groupId");
-		expect(await shownGroup()).toBe("");
+		expect(await loadMember()).not.toHaveProperty("groupId");
+		expect(await findShownGroup()).toBe("");
 	});
 
 	it.each([
@@ -85,7 +85,7 @@ describe("choosing a group", () => {
 		expect(await getRefusalMessage(choose())).toBe(
 			"Gruppen «webteamet» finnes ikke. Legg den til under Grupper først.",
 		);
-		expect(await stored()).not.toHaveProperty("groupId");
+		expect(await loadMember()).not.toHaveProperty("groupId");
 	});
 
 	it("refuses a deleted group", async () => {
@@ -105,7 +105,7 @@ describe("renaming a group", () => {
 	it("follows its members", async () => {
 		await assign("Webteamet");
 		await rename("Webgruppen");
-		expect(await shownGroup()).toBe("Webgruppen");
+		expect(await findShownGroup()).toBe("Webgruppen");
 	});
 
 	it("follows removed members", async () => {
@@ -149,7 +149,7 @@ describe("deleting a group", () => {
 		await asUser(t, admin).mutation(groups.remove, { groupId: webId });
 		await t.run((ctx) => ctx.db.patch(memberId, { groupId: webId }));
 		await takePosition("Webteamet");
-		expect(await stored()).toMatchObject({ positionId: webLeadId, groupId: webId });
+		expect(await loadMember()).toMatchObject({ positionId: webLeadId, groupId: webId });
 	});
 
 	it("has to be undone before its removed member comes back", async () => {

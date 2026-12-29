@@ -15,7 +15,7 @@ import { api, internal } from "../../_generated/api";
 
 const register = api.semesterPlanning.interest.mutations.register;
 
-async function scheduledEmails(t: TestBackend) {
+async function loadScheduledEmails(t: TestBackend) {
 	const scheduled = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").take(20));
 	return scheduled
 		.filter(({ name }) => name.includes("interest/emails"))
@@ -28,7 +28,7 @@ describe("register", () => {
 
 		await t.mutation(register, { companyName: " Fjordkode AS ", email: " ingrid@fjordkode.no " });
 
-		expect(await scheduledEmails(t)).toEqual([
+		expect(await loadScheduledEmails(t)).toEqual([
 			{ companyName: "Fjordkode AS", email: "ingrid@fjordkode.no" },
 		]);
 	});
@@ -42,7 +42,7 @@ describe("register", () => {
 		expect(stored).toHaveLength(1);
 		expect(stored[0]).toMatchObject({ companyName: "Fjordkode AS" });
 		expect(stored[0]).not.toHaveProperty("email");
-		expect(await scheduledEmails(t)).toEqual([
+		expect(await loadScheduledEmails(t)).toEqual([
 			{ companyName: "Fjordkode AS", email: "ingrid@fjordkode.no" },
 		]);
 	});
@@ -56,7 +56,7 @@ describe("register", () => {
 		expect(
 			await getRefusalMessage(t.mutation(register, { companyName: "Fjordkode", email: "ingrid" })),
 		).toBe("Skriv en gyldig e-postadresse.");
-		expect(await scheduledEmails(t)).toEqual([]);
+		expect(await loadScheduledEmails(t)).toEqual([]);
 		expect(await t.run((ctx) => ctx.db.query("companyInterestHistory").collect())).toEqual([]);
 	});
 
@@ -69,7 +69,7 @@ describe("register", () => {
 			website: "https://spam.example",
 		});
 
-		expect(await scheduledEmails(t)).toEqual([]);
+		expect(await loadScheduledEmails(t)).toEqual([]);
 		expect(await t.run((ctx) => ctx.db.query("companyInterestHistory").collect())).toEqual([]);
 	});
 
@@ -81,7 +81,7 @@ describe("register", () => {
 		expect(
 			await getRefusalMessage(t.mutation(register, { ...answers, email: "ingrid@fjordkode.no" })),
 		).toBe("Det har kommet mange henvendelser på kort tid. Vent litt, og prøv igjen om en stund.");
-		expect(await scheduledEmails(t)).toHaveLength(3);
+		expect(await loadScheduledEmails(t)).toHaveLength(3);
 	});
 
 	it("caps requests per day", async () => {
@@ -101,7 +101,7 @@ describe("register", () => {
 describe("list", () => {
 	const list = api.semesterPlanning.interest.queries.list;
 
-	async function planner(t: TestBackend, position: string, role: "admin" | "internal") {
+	async function createPlannerClient(t: TestBackend, position: string, role: "admin" | "internal") {
 		const user = await insertUser(t, `${position}-${role}@ifinavet.no`);
 		await grantRole(t, user._id, role);
 		await insertInternal(t, user._id, position);
@@ -117,7 +117,7 @@ describe("list", () => {
 		await t.run((ctx) => ctx.db.patch(companyId, { name: "Fjordkode AS" }));
 		await t.mutation(register, { companyName, email: "ingrid@fjordkode.no" });
 
-		const [row] = await (await planner(t, "Leder", "admin")).query(list, {});
+		const [row] = await (await createPlannerClient(t, "Leder", "admin")).query(list, {});
 		expect(row).toMatchObject({
 			companyName: companyName.trim(),
 			email: "ingrid@fjordkode.no",
@@ -136,7 +136,7 @@ describe("list", () => {
 		});
 		await t.mutation(register, { companyName: "Fjordkode", email: "ingrid@fjordkode.no" });
 
-		const [row] = await (await planner(t, "Leder", "admin")).query(list, {});
+		const [row] = await (await createPlannerClient(t, "Leder", "admin")).query(list, {});
 		expect(row?.companyId).toBeNull();
 	});
 
@@ -145,20 +145,20 @@ describe("list", () => {
 		await t.run((ctx) => ctx.db.patch(companyId, { name: "Fjordkode" }));
 		await t.mutation(register, { companyName: "Fjordkode", email: "ingrid@fjordkode.no" });
 
-		const [row] = await (await planner(t, "Leder", "internal")).query(list, {});
+		const [row] = await (await createPlannerClient(t, "Leder", "internal")).query(list, {});
 		expect(row).toMatchObject({ companyName: "Fjordkode", companyId: null });
 	});
 
 	it("refuses internals who do not plan", async () => {
 		const { t } = await setup();
-		await expect((await planner(t, "Intern", "internal")).query(list, {})).rejects.toThrow(
-			"Unauthorized",
-		);
+		await expect(
+			(await createPlannerClient(t, "Intern", "internal")).query(list, {}),
+		).rejects.toThrow("Unauthorized");
 	});
 });
 
 describe("telling companies when applications open", () => {
-	async function interested(t: TestBackend) {
+	async function loadCompanyInterest(t: TestBackend) {
 		return await t.run((ctx) => ctx.db.query("companyInterest").collect());
 	}
 
@@ -168,7 +168,7 @@ describe("telling companies when applications open", () => {
 		await t.mutation(register, { companyName: "Fjordkode", email: "Ingrid@Fjordkode.no" });
 		await t.mutation(register, { companyName: "Fjordkode AS", email: "ingrid@fjordkode.no" });
 
-		expect(await interested(t)).toMatchObject([
+		expect(await loadCompanyInterest(t)).toMatchObject([
 			{ companyName: "Fjordkode AS", email: "ingrid@fjordkode.no" },
 		]);
 	});
@@ -232,14 +232,14 @@ describe("telling companies when applications open", () => {
 				html: expect.stringContaining(`"${HUGIN_URL}/bestill-bedpres"`),
 			},
 		]);
-		expect(await interested(t)).toEqual([]);
+		expect(await loadCompanyInterest(t)).toEqual([]);
 		send.mockRestore();
 	});
 
 	it("emails each company once", async () => {
 		const { t } = await setup();
 		await t.mutation(register, { companyName: "Fjordkode AS", email: "ingrid@fjordkode.no" });
-		const [row] = await interested(t);
+		const [row] = await loadCompanyInterest(t);
 		const notify = internal.semesterPlanning.interest.mutations.notify;
 		const emails = [{ id: row._id, to: row.email, html: "<p>Hei</p>" }];
 		const send = vi.spyOn(Resend.prototype, "sendEmail").mockResolvedValue("email" as EmailId);
@@ -249,7 +249,7 @@ describe("telling companies when applications open", () => {
 
 		expect(send).toHaveBeenCalledTimes(1);
 		expect(send.mock.calls[0]?.[1]).toMatchObject({ to: "ingrid@fjordkode.no", subject: "Søk nå" });
-		expect(await interested(t)).toEqual([]);
+		expect(await loadCompanyInterest(t)).toEqual([]);
 		const history = await t.run((ctx) => ctx.db.query("companyInterestHistory").collect());
 		expect(history).toMatchObject([{ companyName: "Fjordkode AS" }]);
 		expect(history[0]).not.toHaveProperty("email");

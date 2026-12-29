@@ -1,20 +1,20 @@
-import { holidayName } from "@workspace/shared/board-meetings";
-import { currentAndNextTerm, osloToday } from "@workspace/shared/time";
+import { getHolidayName } from "@workspace/shared/board-meetings";
+import { getTermPair, osloToday } from "@workspace/shared/time";
 import type { QueryCtx } from "../functions";
 import { findSemester, listSemesterDates } from "../semesterPlanning/semesters/helper";
 import type { Meeting } from "./rules";
-import { assignSecretaries, boardMembers } from "./secretaries";
+import { assignSecretaries, listBoardMembers } from "./secretaries";
 
 const MAX_UPCOMING = 120;
 const MAX_PAST = 500;
 
 export type Collision = (date: string) => string | undefined;
 
-export async function currentSettings(ctx: QueryCtx) {
+export async function findSettings(ctx: QueryCtx) {
 	return await ctx.db.query("boardMeetingSettings").first();
 }
 
-export async function upcomingMeetings(ctx: QueryCtx, today: string) {
+export async function findUpcomingMeetings(ctx: QueryCtx, today: string) {
 	return await ctx.db
 		.query("boardMeetings")
 		.withIndex("by_date", (q) => q.gte("date", today))
@@ -23,7 +23,7 @@ export async function upcomingMeetings(ctx: QueryCtx, today: string) {
 
 export async function loadCollisions(ctx: QueryCtx, now: number): Promise<Collision> {
 	const semesters = await Promise.all(
-		currentAndNextTerm(osloToday(now)).map(({ year, term }) => findSemester(ctx, year, term)),
+		getTermPair(osloToday(now)).map(({ year, term }) => findSemester(ctx, year, term)),
 	);
 	const dates = await Promise.all(
 		semesters.map((semester) => (semester ? listSemesterDates(ctx, semester._id) : [])),
@@ -37,14 +37,14 @@ export async function loadCollisions(ctx: QueryCtx, now: number): Promise<Collis
 				closedLabel?.trim() || "en stengt dag i semesterplanen",
 			]),
 	);
-	return (date) => holidayName(date) ?? closed.get(date);
+	return (date) => getHolidayName(date) ?? closed.get(date);
 }
 
 export async function loadSeries(ctx: QueryCtx, now: number) {
 	const today = osloToday(now);
 	const [settings, upcoming, past, collision] = await Promise.all([
-		currentSettings(ctx),
-		upcomingMeetings(ctx, today),
+		findSettings(ctx),
+		findUpcomingMeetings(ctx, today),
 		ctx.db
 			.query("boardMeetings")
 			.withIndex("by_date", (q) => q.lt("date", today))
@@ -52,7 +52,7 @@ export async function loadSeries(ctx: QueryCtx, now: number) {
 			.take(MAX_PAST),
 		loadCollisions(ctx, now),
 	]);
-	const board = await boardMembers(ctx, settings?.secretaryOverrides);
+	const board = await listBoardMembers(ctx, settings?.secretaryOverrides);
 	const assigned = assignSecretaries(
 		[...[...past].reverse(), ...upcoming],
 		board,

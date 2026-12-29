@@ -2,32 +2,32 @@ import { flattenExtensions } from "@tiptap/core";
 import { MarkdownManager } from "@tiptap/markdown";
 import { renderMarkdown } from "@workspace/shared/markdown";
 import { describe, expect, it } from "vitest";
-import { contentExtensions } from "./use-content-editor";
+import { buildContentExtensions } from "./use-content-editor";
 
 const manager = new MarkdownManager({
-	extensions: flattenExtensions(contentExtensions({ placeholder: "", markdown: true })),
+	extensions: flattenExtensions(buildContentExtensions({ placeholder: "", markdown: true })),
 });
 
-const roundtrip = (markdown: string) => manager.serialize(manager.parse(markdown));
+const reserializeMarkdown = (markdown: string) => manager.serialize(manager.parse(markdown));
 
 describe("markdown content editor", () => {
 	it("keeps links, emphasis and lists through an edit", () => {
 		const markdown =
 			"Last ned [oppgavesettet](https://github.com/ifinavet) på forhånd.\n\n- **Husk** lader\n- *Møt* opp 16:00";
-		expect(roundtrip(markdown).trim()).toBe(markdown);
+		expect(reserializeMarkdown(markdown).trim()).toBe(markdown);
 	});
 
 	it("leaves underline out so the output stays plain markdown", () => {
-		const names = flattenExtensions(contentExtensions({ placeholder: "", markdown: true })).map(
-			({ name }) => name,
-		);
+		const names = flattenExtensions(
+			buildContentExtensions({ placeholder: "", markdown: true }),
+		).map(({ name }) => name);
 		expect(names).toContain("markdown");
 		expect(names).not.toContain("underline");
-		expect(roundtrip("Ta med ++PC++")).not.toContain("<u>");
+		expect(reserializeMarkdown("Ta med ++PC++")).not.toContain("<u>");
 	});
 
 	it("produces markdown the reminder renderer turns into links and lists", () => {
-		const html = renderMarkdown(roundtrip("- [Last ned](https://ifinavet.no)\n- **PC**"));
+		const html = renderMarkdown(reserializeMarkdown("- [Last ned](https://ifinavet.no)\n- **PC**"));
 		expect(html).toContain('<a href="https://ifinavet.no" target="_blank"');
 		expect(html).toContain("<li><strong>PC</strong></li>");
 	});

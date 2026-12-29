@@ -1,13 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { admissionApplicationFixture, insertInterview } from "../../../test/admissions-fixtures";
-import { allOperations, finishOperation, operationArgs } from "../../../test/admissions-workflow";
+import { createApplicationFixture, insertInterview } from "../../../test/admissions-fixtures";
+import {
+	finishOperation,
+	loadOperationArgs,
+	loadOperations,
+} from "../../../test/admissions-workflow";
 import { api, internal } from "../../_generated/api";
 import * as config from "../../iam/config";
 import * as google from "../../iam/googleCalendar";
 import * as slackModule from "../../iam/slack";
 import { trackedEmail } from "../../lib/trackedEmail";
 import * as admissionsSlackModule from "../delivery/slack";
-import { currentInterview } from "../queries";
+import { findCurrentInterview } from "../queries";
 
 const PREVIEWED = "applicant@uio.no";
 const CHANGED = "changed@uio.no";
@@ -24,7 +28,7 @@ afterEach(() => {
 
 describe("sendDecision", () => {
 	it("refuses changed address", async () => {
-		const { t, adminClient, applicant, applicationId } = await admissionApplicationFixture(
+		const { t, adminClient, applicant, applicationId } = await createApplicationFixture(
 			{},
 			{ decision: "rejected", decisionRevision: 1 },
 		);
@@ -36,12 +40,12 @@ describe("sendDecision", () => {
 				recipient: PREVIEWED,
 			}),
 		).rejects.toThrow(RECIPIENT_CHANGED);
-		expect(await t.run((ctx) => allOperations(ctx))).toEqual([]);
+		expect(await t.run((ctx) => loadOperations(ctx))).toEqual([]);
 		expect((await t.run((ctx) => ctx.db.get(applicationId)))?.decisionQueuedAt).toBeUndefined();
 	});
 
 	it("returns queued decision to review", async () => {
-		const { t, adminClient, applicant, applicationId } = await admissionApplicationFixture(
+		const { t, adminClient, applicant, applicationId } = await createApplicationFixture(
 			{},
 			{ decision: "rejected", decisionRevision: 1 },
 		);
@@ -49,7 +53,7 @@ describe("sendDecision", () => {
 		const send = api.admissions.mutations.sendDecision;
 		const execute = internal.admissions.delivery.actions.execute;
 		await adminClient.mutation(send, { applicationId, expectedRevision: 1, recipient: PREVIEWED });
-		const firstDelivery = await operationArgs(t, `decision:${applicationId}:1`);
+		const firstDelivery = await loadOperationArgs(t, `decision:${applicationId}:1`);
 		await t.run((ctx) => ctx.db.patch(applicant._id, { email: CHANGED }));
 
 		await t.action(execute, { operation: firstDelivery });
@@ -66,7 +70,9 @@ describe("sendDecision", () => {
 		await adminClient.mutation(send, { applicationId, expectedRevision: 2, recipient: CHANGED });
 		await t.action(execute, { operation: firstDelivery });
 		expect(mail).not.toHaveBeenCalled();
-		await t.action(execute, { operation: await operationArgs(t, `decision:${applicationId}:2`) });
+		await t.action(execute, {
+			operation: await loadOperationArgs(t, `decision:${applicationId}:2`),
+		});
 		expect(mail).toHaveBeenCalledTimes(1);
 		expect(mail.mock.calls[0]?.[1]).toMatchObject({ to: CHANGED });
 		expect((await t.run((ctx) => ctx.db.get(applicationId)))?.decisionSentAt).toEqual(
@@ -75,8 +81,10 @@ describe("sendDecision", () => {
 	});
 
 	it("finishes queued email after address changes", async () => {
-		const { t, adminClient, applicant, periodId, applicationId } =
-			await admissionApplicationFixture({}, { decision: "rejected", decisionRevision: 1 });
+		const { t, adminClient, applicant, periodId, applicationId } = await createApplicationFixture(
+			{},
+			{ decision: "rejected", decisionRevision: 1 },
+		);
 		const mail = vi.spyOn(trackedEmail, "sendEmail").mockResolvedValue("mock" as never);
 		await adminClient.mutation(api.admissions.mutations.sendDecision, {
 			applicationId,
@@ -94,7 +102,7 @@ describe("sendDecision", () => {
 		await t.run((ctx) => ctx.db.patch(applicant._id, { email: CHANGED }));
 
 		await t.action(internal.admissions.delivery.actions.execute, {
-			operation: await operationArgs(t, `decision:${applicationId}:1`),
+			operation: await loadOperationArgs(t, `decision:${applicationId}:1`),
 		});
 		expect(mail).toHaveBeenCalledTimes(1);
 		expect(mail.mock.calls[0]?.[1]).toMatchObject({ to: PREVIEWED, idempotencyKey });
@@ -108,8 +116,7 @@ describe("sendDecision", () => {
 
 describe("cancelInterviewByBoard", () => {
 	it("refuses changed or missing address", async () => {
-		const { t, adminClient, applicant, periodId, applicationId } =
-			await admissionApplicationFixture();
+		const { t, adminClient, applicant, periodId, applicationId } = await createApplicationFixture();
 		const interviewId = await insertInterview(t, periodId, applicationId, {
 			publishedAt: Date.now(),
 		});
@@ -120,20 +127,20 @@ describe("cancelInterviewByBoard", () => {
 			await expect(adminClient.mutation(cancel, { ...args, ...reviewed })).rejects.toThrow(
 				RECIPIENT_CHANGED,
 			);
-		expect(await t.run((ctx) => allOperations(ctx))).toEqual([]);
+		expect(await t.run((ctx) => loadOperations(ctx))).toEqual([]);
 		expect(await t.run((ctx) => ctx.db.get(interviewId))).toMatchObject({
 			status: "scheduled",
 			revision: 1,
 		});
 		await adminClient.mutation(cancel, { ...args, recipient: CHANGED });
-		expect(await t.run((ctx) => allOperations(ctx))).toMatchObject([
+		expect(await t.run((ctx) => loadOperations(ctx))).toMatchObject([
 			{ kind: "cancel_interview", recipient: CHANGED, notifyApplicant: true },
 		]);
 	});
 
 	it("clears calendar without email", async () => {
 		const { t, admin, adminClient, applicant, periodId, applicationId } =
-			await admissionApplicationFixture();
+			await createApplicationFixture();
 		const interviewId = await insertInterview(t, periodId, applicationId, {
 			publishedAt: Date.now(),
 			interviewerIds: [admin._id],
@@ -141,8 +148,8 @@ describe("cancelInterviewByBoard", () => {
 			calendarOwnerId: admin._id,
 		});
 		const cancelEvent = vi.fn().mockResolvedValue(undefined);
-		vi.spyOn(config, "googleConfig").mockReturnValue({} as never);
-		vi.spyOn(google, "googleCalendarClient").mockReturnValue({
+		vi.spyOn(config, "readGoogleConfig").mockReturnValue({} as never);
+		vi.spyOn(google, "createCalendarClient").mockReturnValue({
 			getEvent: vi.fn().mockResolvedValue({
 				extendedProperties: {
 					shared: { navetAdmissionsPeriodId: periodId, navetAdmissionsInterviewId: interviewId },
@@ -150,7 +157,7 @@ describe("cancelInterviewByBoard", () => {
 			}),
 			cancelEvent,
 		} as never);
-		vi.spyOn(admissionsSlackModule, "admissionsSlack").mockReturnValue({} as never);
+		vi.spyOn(admissionsSlackModule, "createAdmissionsSlack").mockReturnValue({} as never);
 		vi.spyOn(admissionsSlackModule, "ensureAdmissionsChannel").mockResolvedValue("channel");
 		const slackNotice = vi
 			.spyOn(slackModule, "postSlackNotice")
@@ -163,7 +170,7 @@ describe("cancelInterviewByBoard", () => {
 			recipient: PREVIEWED,
 		});
 		await t.run((ctx) => ctx.db.patch(applicant._id, { email: CHANGED }));
-		const operation = await operationArgs(t, "cancel");
+		const operation = await loadOperationArgs(t, "cancel");
 		const failure = await t
 			.action(internal.admissions.delivery.actions.execute, { operation })
 			.catch((error: unknown) => error);
@@ -187,7 +194,7 @@ describe("closePeriod", () => {
 	const COUNTS = { undecided: 1, pendingOffers: 0, futureInterviews: 1, unsentDecisions: 0 };
 
 	async function closeFixture() {
-		const fixture = await admissionApplicationFixture();
+		const fixture = await createApplicationFixture();
 		const { t, adminClient, periodId, applicationId } = fixture;
 		await insertInterview(t, periodId, applicationId, { publishedAt: Date.now() });
 		const review = async () =>
@@ -207,11 +214,11 @@ describe("closePeriod", () => {
 		const reviewed = await review();
 		await t.run((ctx) => ctx.db.patch(applicant._id, { email: CHANGED }));
 		await expect(close(reviewed)).rejects.toThrow("Kontroller kandidatene");
-		expect(await t.run((ctx) => allOperations(ctx))).toEqual([]);
+		expect(await t.run((ctx) => loadOperations(ctx))).toEqual([]);
 		expect((await t.run((ctx) => ctx.db.get(periodId)))?.status).not.toBe("closing");
 
 		await close(await review());
-		expect(await t.run((ctx) => allOperations(ctx))).toMatchObject([
+		expect(await t.run((ctx) => loadOperations(ctx))).toMatchObject([
 			{ kind: "cancel_interview", recipient: CHANGED, notifyApplicant: true },
 		]);
 	});
@@ -219,27 +226,27 @@ describe("closePeriod", () => {
 	it("holds a queued cancellation when the address changes before sending", async () => {
 		const { t, admin, applicant, applicationId, review, close } = await closeFixture();
 		await t.run(async (ctx) => {
-			const interview = await currentInterview(ctx, applicationId);
+			const interview = await findCurrentInterview(ctx, applicationId);
 			if (!interview) throw new Error("Expected an interview");
 			await ctx.db.patch(interview._id, {
 				interviewerIds: [admin._id],
 				calendarOwnerId: admin._id,
 			});
 		});
-		vi.spyOn(config, "googleConfig").mockReturnValue({} as never);
-		vi.spyOn(google, "googleCalendarClient").mockReturnValue({
+		vi.spyOn(config, "readGoogleConfig").mockReturnValue({} as never);
+		vi.spyOn(google, "createCalendarClient").mockReturnValue({
 			getEvent: vi.fn().mockResolvedValue(null),
 		} as never);
-		vi.spyOn(admissionsSlackModule, "admissionsSlack").mockReturnValue({} as never);
+		vi.spyOn(admissionsSlackModule, "createAdmissionsSlack").mockReturnValue({} as never);
 		vi.spyOn(admissionsSlackModule, "ensureAdmissionsChannel").mockResolvedValue("channel");
 		vi.spyOn(slackModule, "postSlackNotice").mockResolvedValue(undefined as never);
 		const mail = vi.spyOn(trackedEmail, "sendEmail").mockResolvedValue("mock" as never);
 		await close(await review());
 		await t.run((ctx) => ctx.db.patch(applicant._id, { email: CHANGED }));
-		const [operation] = await t.run((ctx) => allOperations(ctx));
+		const [operation] = await t.run((ctx) => loadOperations(ctx));
 		if (!operation) throw new Error("Expected a cancellation");
 		await t.action(internal.admissions.delivery.actions.execute, {
-			operation: await operationArgs(t, operation.idempotencyKey),
+			operation: await loadOperationArgs(t, operation.idempotencyKey),
 		});
 		expect(mail).not.toHaveBeenCalled();
 		const alerts = await t.run((ctx) => ctx.db.query("slackSystemDeliveries").collect());
@@ -251,16 +258,16 @@ describe("closePeriod", () => {
 		const { t, applicant, review, close } = await closeFixture();
 		await t.run((ctx) => ctx.db.patch(applicant._id, { deleted: true }));
 		await close(await review());
-		const [operation] = await t.run((ctx) => allOperations(ctx));
+		const [operation] = await t.run((ctx) => loadOperations(ctx));
 		expect(operation).toMatchObject({ kind: "cancel_interview", notifyApplicant: false });
 		expect(operation?.recipient).toBeUndefined();
 	});
 
-	async function pastRetentionFixture() {
+	async function createExpiredFixture() {
 		const fixture = await closeFixture();
 		const { t, admin, periodId, applicationId } = fixture;
 		const interviewId = await t.run(async (ctx) => {
-			const interview = await currentInterview(ctx, applicationId);
+			const interview = await findCurrentInterview(ctx, applicationId);
 			if (!interview) throw new Error("Expected an interview");
 			await ctx.db.patch(interview._id, {
 				interviewerIds: [admin._id],
@@ -271,8 +278,8 @@ describe("closePeriod", () => {
 			return interview._id;
 		});
 		const cancelEvent = vi.fn().mockResolvedValue(undefined);
-		vi.spyOn(config, "googleConfig").mockReturnValue({} as never);
-		vi.spyOn(google, "googleCalendarClient").mockReturnValue({
+		vi.spyOn(config, "readGoogleConfig").mockReturnValue({} as never);
+		vi.spyOn(google, "createCalendarClient").mockReturnValue({
 			getEvent: vi.fn().mockResolvedValue({
 				extendedProperties: {
 					shared: { navetAdmissionsPeriodId: periodId, navetAdmissionsInterviewId: interviewId },
@@ -280,15 +287,15 @@ describe("closePeriod", () => {
 			}),
 			cancelEvent,
 		} as never);
-		vi.spyOn(admissionsSlackModule, "admissionsSlack").mockReturnValue({} as never);
+		vi.spyOn(admissionsSlackModule, "createAdmissionsSlack").mockReturnValue({} as never);
 		vi.spyOn(admissionsSlackModule, "ensureAdmissionsChannel").mockResolvedValue("channel");
 		vi.spyOn(slackModule, "postSlackNotice").mockResolvedValue(undefined as never);
 		const mail = vi.spyOn(trackedEmail, "sendEmail").mockResolvedValue("mock" as never);
 		const cancel = async () => {
-			const [operation] = await t.run((ctx) => allOperations(ctx));
+			const [operation] = await t.run((ctx) => loadOperations(ctx));
 			if (!operation) throw new Error("Expected a cancellation");
 			await t.action(internal.admissions.delivery.actions.execute, {
-				operation: await operationArgs(t, operation.idempotencyKey),
+				operation: await loadOperationArgs(t, operation.idempotencyKey),
 			});
 			return operation;
 		};
@@ -297,7 +304,7 @@ describe("closePeriod", () => {
 
 	it("clears the calendar and data without any email when it closes automatically", async () => {
 		const { t, applicant, periodId, applicationId, cancelEvent, mail, cancel } =
-			await pastRetentionFixture();
+			await createExpiredFixture();
 		await t.run((ctx) => ctx.db.patch(applicant._id, { email: CHANGED }));
 		await t.mutation(internal.admissions.internal.closeExpiredPeriod, { periodId });
 		const operation = await cancel();
@@ -318,7 +325,7 @@ describe("closePeriod", () => {
 	});
 
 	it("sends no email when a late manual close has an outdated review", async () => {
-		const { t, applicant, review, close, cancelEvent, mail, cancel } = await pastRetentionFixture();
+		const { t, applicant, review, close, cancelEvent, mail, cancel } = await createExpiredFixture();
 		const reviewed = await review();
 		await t.run((ctx) => ctx.db.patch(applicant._id, { email: CHANGED }));
 		await close(reviewed);
@@ -328,7 +335,7 @@ describe("closePeriod", () => {
 	});
 
 	it("emails the confirmed address when a late manual close was reviewed", async () => {
-		const { review, close, cancelEvent, mail, cancel } = await pastRetentionFixture();
+		const { review, close, cancelEvent, mail, cancel } = await createExpiredFixture();
 		await close(await review());
 		await cancel();
 		expect(cancelEvent).toHaveBeenCalledExactlyOnceWith("primary", "calendar-event", "all");
@@ -339,11 +346,11 @@ describe("closePeriod", () => {
 	});
 
 	it("holds a cancellation email that has no confirmed address", async () => {
-		const { t, review, close, mail } = await pastRetentionFixture();
+		const { t, review, close, mail } = await createExpiredFixture();
 		await close(await review());
-		const [operation] = await t.run((ctx) => allOperations(ctx));
+		const [operation] = await t.run((ctx) => loadOperations(ctx));
 		if (!operation) throw new Error("Expected a cancellation");
-		const { recipient: _, ...unconfirmed } = await operationArgs(t, operation.idempotencyKey);
+		const { recipient: _, ...unconfirmed } = await loadOperationArgs(t, operation.idempotencyKey);
 		await t.action(internal.admissions.delivery.actions.execute, { operation: unconfirmed });
 		expect(mail).not.toHaveBeenCalled();
 		const alerts = await t.run((ctx) => ctx.db.query("slackSystemDeliveries").collect());

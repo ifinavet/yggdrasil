@@ -10,7 +10,7 @@ import { adminRoles, userHasRole } from "../../auth/accessRights";
 import { getCurrentUserOrThrow, getIdentity } from "../../auth/currentUser";
 import { internalMutation, mutation } from "../../functions";
 import { PENDING_NAME } from "../names";
-import { studentForUser } from "./helper";
+import { findStudentByUser } from "./helper";
 import { studentDegree } from "./schema";
 
 function assertValidProfile(profile: StudentProfile) {
@@ -51,7 +51,7 @@ export const createByExternalId = mutation({
 			graduatedAt: undefined,
 		};
 
-		const existingStudent = await studentForUser(ctx, userId);
+		const existingStudent = await findStudentByUser(ctx, userId);
 
 		if (existingStudent) {
 			await ctx.db.patch(existingStudent._id, studentFields);
@@ -72,7 +72,7 @@ export const updateCurrent = mutation({
 		assertValidProfile({ studyProgram, degree, year });
 		const user = await getCurrentUserOrThrow(ctx);
 
-		const student = await studentForUser(ctx, user._id);
+		const student = await findStudentByUser(ctx, user._id);
 
 		if (!student) {
 			throw new ConvexError("Fant ingen studentprofil for brukeren din.");

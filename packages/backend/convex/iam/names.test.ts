@@ -18,17 +18,17 @@ const insertAccount = (t: TestBackend, fields: Partial<Doc<"memberAccounts">> = 
 		}),
 	);
 
-const stored = async (t: TestBackend, id: Id<"memberAccounts">) => {
+const loadStoredName = async (t: TestBackend, id: Id<"memberAccounts">) => {
 	const account = await t.run((ctx) => ctx.db.get(id));
 	return [account?.firstName, account?.lastName];
 };
 
-const shown = async (t: TestBackend, accountId: Id<"memberAccounts">) => {
+const loadDisplayName = async (t: TestBackend, accountId: Id<"memberAccounts">) => {
 	const account = await t.query(internal.iam.internal.account, { accountId });
 	return `${account?.firstName} ${account?.lastName}`;
 };
 
-async function admin(t: TestBackend) {
+async function createAdminClient(t: TestBackend) {
 	const user = await insertUser(t, "leder@example.test");
 	await grantRole(t, user._id, "admin");
 	return asUser(t, user);
@@ -53,16 +53,16 @@ afterEach(() => vi.useRealTimers());
 describe("account name", () => {
 	it("is the typed one until a user signs in, then the user's own", async () => {
 		const { t } = await setup();
-		const client = await admin(t);
+		const client = await createAdminClient(t);
 		const accountId = await insertAccount(t);
 		const pending = await client.query(api.users.organization.queries.getPendingMembers, {});
 		expect(pending.map(({ fullName }) => fullName)).toEqual(["Kari Skrevet"]);
 
 		await signIn(t, "Egen");
-		expect(await stored(t, accountId)).toEqual([undefined, undefined]);
-		expect(await shown(t, accountId)).toBe("Kari Egen");
+		expect(await loadStoredName(t, accountId)).toEqual([undefined, undefined]);
+		expect(await loadDisplayName(t, accountId)).toBe("Kari Egen");
 		await signIn(t, "Ny");
-		expect(await shown(t, accountId)).toBe("Kari Ny");
+		expect(await loadDisplayName(t, accountId)).toBe("Kari Ny");
 	});
 
 	it("stays the typed one when the user is gone", async () => {
@@ -70,6 +70,6 @@ describe("account name", () => {
 		const { _id: userId } = await insertUser(t, "borte@ifinavet.no");
 		await t.run((ctx) => ctx.db.delete(userId));
 		const accountId = await insertAccount(t, { userId, stage: "offboarded" });
-		expect(await shown(t, accountId)).toBe("Kari Skrevet");
+		expect(await loadDisplayName(t, accountId)).toBe("Kari Skrevet");
 	});
 });

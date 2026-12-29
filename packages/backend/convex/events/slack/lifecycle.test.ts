@@ -16,11 +16,11 @@ import {
 } from "../../../test/fixtures";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { followupFinishedAt } from "../../feedback/reports/lifecycle";
-import { slackClient } from "../../iam/slack";
+import { findFollowupEnd } from "../../feedback/reports/lifecycle";
+import { createSlackClient } from "../../iam/slack";
 import { getOrganizers } from "../queries";
 import { recordReminderSent } from "../reminders/delivery";
-import { welcomeMessage } from "./messages";
+import { formatWelcomeMessage } from "./messages";
 import { queueEventNotification } from "./state";
 
 const START = Date.parse("2026-10-29T15:15:00Z");
@@ -45,8 +45,8 @@ function fakeSlack() {
 	const systemMessages: { text: string; client_msg_id: string }[] = [];
 	let fail: string | undefined;
 	let failureCode = "missing_scope";
-	let loseCreate = false;
-	let losePost = false;
+	let isCreateResponseLost = false;
+	let isPostResponseLost = false;
 	let rejectedText: string | undefined;
 	const calls: string[] = [];
 	vi.stubGlobal(
@@ -75,8 +75,8 @@ function fakeSlack() {
 						messages: [],
 					};
 					channels.push(created);
-					if (loseCreate) {
-						loseCreate = false;
+					if (isCreateResponseLost) {
+						isCreateResponseLost = false;
 						throw new Error("lost create response");
 					}
 					return reply({ ok: true, channel: created });
@@ -124,8 +124,8 @@ function fakeSlack() {
 							text: args.text as string,
 							client_msg_id: args.client_msg_id as string,
 						});
-					if (losePost && channel) {
-						losePost = false;
+					if (isPostResponseLost && channel) {
+						isPostResponseLost = false;
 						throw new Error("lost post response");
 					}
 					break;
@@ -145,14 +145,14 @@ function fakeSlack() {
 			failureCode = code;
 		},
 		loseCreate: () => {
-			loseCreate = true;
+			isCreateResponseLost = true;
 		},
 		losePost: () => {
-			losePost = true;
+			isPostResponseLost = true;
 		},
 	};
 }
-async function organizer(
+async function insertSlackOrganizer(
 	t: TestBackend,
 	eventId: Id<"events">,
 	slackUserId: string,
@@ -200,7 +200,7 @@ describe("company semester event lifecycle", () => {
 				eventStart: START - index * DAY_MS,
 				registrationOpens: START - 7 * DAY_MS,
 			});
-			await organizer(t, id, `U${index}`);
+			await insertSlackOrganizer(t, id, `U${index}`);
 		}
 		vi.stubEnv("SLACK_BOT_TOKEN", "");
 		await run(t);
@@ -238,8 +238,8 @@ describe("company semester event lifecycle", () => {
 		const { t, companyId } = await setup();
 		const slack = fakeSlack();
 		const eventId = await insertEvent(t, companyId, { title: "Bedpres", eventStart: START });
-		await organizer(t, eventId, "LEAD");
-		await organizer(t, eventId, "HELPER", "medhjelper");
+		await insertSlackOrganizer(t, eventId, "LEAD");
+		await insertSlackOrganizer(t, eventId, "HELPER", "medhjelper");
 		await run(t);
 		await run(t, eventPlanningAt(START, 28));
 		expect(slack.channels[0]?.messages.map((m) => m.text).join("\n")).toContain(
@@ -263,7 +263,7 @@ describe("company semester event lifecycle", () => {
 		const { t, companyId } = await setup();
 		const slack = fakeSlack();
 		const eventId = await insertEvent(t, companyId, { eventStart: START, participationLimit: 1 });
-		await organizer(t, eventId, "LEAD");
+		await insertSlackOrganizer(t, eventId, "LEAD");
 		await run(t);
 		const user = await insertUser(t, "full@example.test");
 		await insertRegistration(t, eventId, user._id, "registered");
@@ -293,8 +293,8 @@ describe("company semester event lifecycle", () => {
 		const slack = fakeSlack();
 		const first = await insertEvent(t, companyId, { eventStart: START });
 		const second = await insertEvent(t, companyId, { eventStart: START + DAY_MS });
-		const userId = await organizer(t, first, "FIRST");
-		await organizer(t, second, "SECOND");
+		const userId = await insertSlackOrganizer(t, first, "FIRST");
+		await insertSlackOrganizer(t, second, "SECOND");
 		await run(t);
 		await t.run(async (ctx) => {
 			const row = await ctx.db
@@ -342,7 +342,7 @@ describe("company semester event lifecycle", () => {
 		const slack = fakeSlack();
 		vi.spyOn(console, "error").mockImplementation(() => {});
 		const eventId = await insertEvent(t, companyId, { eventStart: START });
-		await organizer(t, eventId, "U1");
+		await insertSlackOrganizer(t, eventId, "U1");
 		slack.fail("conversations.invite");
 		await expect(run(t)).rejects.toThrow();
 		await expect(run(t)).rejects.toThrow();
@@ -426,12 +426,12 @@ describe("company semester event lifecycle", () => {
 		});
 		const event = await t.run((ctx) => ctx.db.get(eventId));
 		if (!event) throw new Error("Event missing");
-		const text = welcomeMessage(event, NOW);
+		const text = formatWelcomeMessage(event, NOW);
 		expect(text).toContain("Dette gjør jeg");
 		expect(text).toContain("Dette gjør dere");
 		expect(text).toContain("30. oktober, 08:00");
 		expect(text).toContain("godkjent");
-		const disabled = welcomeMessage(
+		const disabled = formatWelcomeMessage(
 			{ ...event, remindersEnabled: false, feedbackEnabled: false },
 			NOW,
 		);
@@ -442,7 +442,7 @@ describe("company semester event lifecycle", () => {
 	});
 });
 
-function emailEvent(id: string, type: "email.sent" | "email.delivered" = "email.sent") {
+function buildEmailEvent(id: string, type: "email.sent" | "email.delivered" = "email.sent") {
 	return {
 		id: id as import("@convex-dev/resend").EmailId,
 		event: {
@@ -492,17 +492,17 @@ it("uses provider callbacks once per feedback round and ignores cancelled/missin
 				queuedAt: NOW,
 			}),
 		);
-		await t.mutation(internal.feedback.delivery.messages.onEmailEvent, emailEvent(id));
+		await t.mutation(internal.feedback.delivery.messages.onEmailEvent, buildEmailEvent(id));
 		await t.mutation(
 			internal.feedback.delivery.messages.onEmailEvent,
-			emailEvent(id, "email.delivered"),
+			buildEmailEvent(id, "email.delivered"),
 		);
 	}
 	expect(await t.run((ctx) => ctx.db.query("eventSlackNotifications").collect())).toHaveLength(4);
 	await t.run((ctx) => ctx.db.patch(campaignId, { status: "cancelled" }));
-	await t.mutation(internal.feedback.delivery.messages.onEmailEvent, emailEvent("round-3"));
+	await t.mutation(internal.feedback.delivery.messages.onEmailEvent, buildEmailEvent("round-3"));
 	await t.run((ctx) => ctx.db.delete(campaignId));
-	await t.mutation(internal.feedback.delivery.messages.onEmailEvent, emailEvent("round-7"));
+	await t.mutation(internal.feedback.delivery.messages.onEmailEvent, buildEmailEvent("round-7"));
 	expect(await t.run((ctx) => ctx.db.query("eventSlackNotifications").collect())).toHaveLength(4);
 	const user = await insertUser(t, "reminder@uio.no");
 	await t.run((ctx) =>
@@ -515,7 +515,10 @@ it("uses provider callbacks once per feedback round and ignores cancelled/missin
 			sent: false,
 		}),
 	);
-	await t.mutation(internal.feedback.delivery.messages.onEmailEvent, emailEvent("event-reminder"));
+	await t.mutation(
+		internal.feedback.delivery.messages.onEmailEvent,
+		buildEmailEvent("event-reminder"),
+	);
 	expect(await t.run((ctx) => ctx.db.query("eventSlackNotifications").collect())).toHaveLength(5);
 });
 
@@ -555,7 +558,7 @@ it("keeps the channel through report approval and queueing, then archives a week
 	await run(t, sentAt - DAY_MS);
 	expect(slack.channels[0]?.archived).toBe(false);
 	vi.setSystemTime(sentAt);
-	await t.mutation(internal.feedback.delivery.messages.onEmailEvent, emailEvent("report"));
+	await t.mutation(internal.feedback.delivery.messages.onEmailEvent, buildEmailEvent("report"));
 	await run(t);
 	expect(slack.channels[0]?.messages.at(-1)?.text).toContain("sendt tilbakemeldingsrapporten");
 	await run(t, sentAt + 7 * DAY_MS - 1);
@@ -572,13 +575,13 @@ it("routes a company change to its new shared channel and cleans up the old one"
 	const slack = fakeSlack();
 	const eventId = await insertEvent(t, companyId, { eventStart: START });
 	await run(t);
-	const other = await t.run(async (ctx) => {
+	const otherCompanyId = await t.run(async (ctx) => {
 		const company = await ctx.db.get(companyId);
 		if (!company) throw new Error("company missing");
 		const { _id, _creationTime, ...fields } = company;
 		return ctx.db.insert("companies", { ...fields, name: "Other" });
 	});
-	await t.run((ctx) => ctx.db.patch(eventId, { hostingCompany: other }));
+	await t.run((ctx) => ctx.db.patch(eventId, { hostingCompany: otherCompanyId }));
 	await run(t);
 	expect(slack.channels).toHaveLength(2);
 	expect(slack.channels[0]?.archived).toBe(true);
@@ -615,7 +618,7 @@ it("keeps manually invited support members while removing formerly managed organ
 	const { t, companyId } = await setup();
 	const slack = fakeSlack();
 	const eventId = await insertEvent(t, companyId, { eventStart: START });
-	const user = await organizer(t, eventId, "MANAGED");
+	const user = await insertSlackOrganizer(t, eventId, "MANAGED");
 	await run(t);
 	slack.channels[0]?.members.push("MANUAL");
 	await t.run(async (ctx) => {
@@ -631,7 +634,7 @@ it("keeps manually invited support members while removing formerly managed organ
 });
 
 it("rechecks conditional text/promotion/checklist reminders and avoids completed work", async () => {
-	const { dueOrganizerReminders } = await import("./reminders");
+	const { listDueOrganizerReminders: dueOrganizerReminders } = await import("./reminders");
 	const { t, companyId } = await setup();
 	const eventId = await insertEvent(t, companyId, {
 		eventStart: START,
@@ -640,32 +643,34 @@ it("rechecks conditional text/promotion/checklist reminders and avoids completed
 		teaser: "<p>TBD</p>",
 		description: "<p>&nbsp;</p>",
 	});
-	const due = async (now: number) =>
+	const loadDueReminders = async (now: number) =>
 		t.run(async (ctx) => {
 			const event = await ctx.db.get(eventId);
 			if (!event) throw new Error("Missing event");
 			return dueOrganizerReminders(ctx, event, now);
 		});
-	const missing = await due(eventPlanningAt(START, 14));
+	const missing = await loadDueReminders(eventPlanningAt(START, 14));
 	expect(missing.map((r) => r.key)).toContain("missing-text");
 	expect(missing.some((r) => r.key.startsWith("promotion:"))).toBe(false);
 	expect(missing.find((notice) => notice.key === "missing-text")?.text).not.toContain("/edit");
 	await t.run((ctx) =>
 		ctx.db.patch(eventId, { title: "Bedpres", teaser: "Lær", description: "Mer om bedriften" }),
 	);
-	expect((await due(eventPlanningAt(START, 14))).some((r) => r.key.startsWith("promotion:"))).toBe(
-		true,
-	);
+	expect(
+		(await loadDueReminders(eventPlanningAt(START, 14))).some((r) =>
+			r.key.startsWith("promotion:"),
+		),
+	).toBe(true);
 	await t.run((ctx) =>
 		ctx.db.patch(eventId, {
 			completedChecklistSteps: ["promotion", "room", "food", "helpers", "company-contact"],
 		}),
 	);
-	expect(await due(eventPlanningAt(START, 14))).toEqual([]);
-	expect(await due(eventPlanningAt(START, 7))).toEqual([]);
-	expect(await due(eventPlanningAt(START, 28))).toEqual([]);
+	expect(await loadDueReminders(eventPlanningAt(START, 14))).toEqual([]);
+	expect(await loadDueReminders(eventPlanningAt(START, 7))).toEqual([]);
+	expect(await loadDueReminders(eventPlanningAt(START, 28))).toEqual([]);
 	await t.run((ctx) => ctx.db.patch(eventId, { completedChecklistSteps: ["room"] }));
-	const checklist = await due(eventPlanningAt(START, 7));
+	const checklist = await loadDueReminders(eventPlanningAt(START, 7));
 	expect(checklist.find((notice) => notice.key === "unfinished-checklist")?.text).toContain(
 		"matbestilling",
 	);
@@ -675,14 +680,14 @@ it("rechecks conditional text/promotion/checklist reminders and avoids completed
 });
 
 it("asks organizers to review the reminder email and nags until it is sent", async () => {
-	const { dueOrganizerReminders } = await import("./reminders");
+	const { listDueOrganizerReminders: dueOrganizerReminders } = await import("./reminders");
 	const { t, companyId } = await setup();
 	const eventId = await insertEvent(t, companyId, {
 		eventStart: START,
 		published: true,
 		remindersEnabled: true,
 	});
-	const due = async (now: number) =>
+	const loadDueReviewReminders = async (now: number) =>
 		t.run(async (ctx) => {
 			const event = await ctx.db.get(eventId);
 			if (!event) throw new Error("Missing event");
@@ -690,37 +695,37 @@ it("asks organizers to review the reminder email and nags until it is sent", asy
 				r.key.startsWith("reminder-review"),
 			);
 		});
-	expect(await due(eventPlanningAt(START, 5))).toEqual([]);
-	expect(await due(eventPlanningAt(START, 4))).toEqual([
+	expect(await loadDueReviewReminders(eventPlanningAt(START, 5))).toEqual([]);
+	expect(await loadDueReviewReminders(eventPlanningAt(START, 4))).toEqual([
 		expect.objectContaining({
 			key: "reminder-review",
 			text: expect.stringContaining("klar til gjennomgang"),
 		}),
 	]);
-	expect(await due(eventPlanningAt(START, 3))).toEqual([
+	expect(await loadDueReviewReminders(eventPlanningAt(START, 3))).toEqual([
 		expect.objectContaining({
 			key: "reminder-review:followup",
 			text: expect.stringContaining("fortsatt ikke sendt"),
 		}),
 	]);
-	expect(await due(START)).toEqual([]);
+	expect(await loadDueReviewReminders(START)).toEqual([]);
 	await t.run((ctx) =>
 		ctx.db.insert("eventReminders", { eventId, kind: "twoDays", queuedAt: START }),
 	);
-	expect(await due(eventPlanningAt(START, 3))).toEqual([]);
+	expect(await loadDueReviewReminders(eventPlanningAt(START, 3))).toEqual([]);
 	await t.run(async (ctx) => {
 		for (const row of await ctx.db.query("eventReminders").collect()) await ctx.db.delete(row._id);
 		await ctx.db.patch(eventId, { remindersEnabled: false });
 	});
-	expect(await due(eventPlanningAt(START, 4))).toHaveLength(1);
+	expect(await loadDueReviewReminders(eventPlanningAt(START, 4))).toHaveLength(1);
 	await t.run(async (ctx) => {
 		await ctx.db.patch(eventId, { externalEvent: true });
 	});
-	expect(await due(eventPlanningAt(START, 4))).toEqual([]);
+	expect(await loadDueReviewReminders(eventPlanningAt(START, 4))).toEqual([]);
 });
 
 it("warns about unmarked attendance before and after feedback opens, and nudges only an unapproved report", async () => {
-	const { dueOrganizerReminders } = await import("./reminders");
+	const { listDueOrganizerReminders: dueOrganizerReminders } = await import("./reminders");
 	const { feedbackOpensAt, feedbackRoundAt, HOUR_MS } = await import("@workspace/shared/time");
 	const { t, companyId } = await setup();
 	const eventId = await insertEvent(t, companyId, { eventStart: START, feedbackEnabled: true });
@@ -742,48 +747,48 @@ it("warns about unmarked attendance before and after feedback opens, and nudges 
 			closesAt: START + 15 * DAY_MS,
 		}),
 	);
-	const due = async (now: number) =>
+	const loadDueReminders = async (now: number) =>
 		t.run(async (ctx) => {
 			const event = await ctx.db.get(eventId);
 			if (!event) throw new Error("Missing event");
 			return dueOrganizerReminders(ctx, event, now);
 		});
 	const opensAt = feedbackOpensAt(START);
-	const attendance = async (now: number) =>
-		(await due(now)).filter((notice) => notice.key.startsWith("missing-attendance"));
-	expect(await attendance(opensAt - 2 * HOUR_MS)).toEqual([]);
-	expect(await attendance(opensAt - HOUR_MS)).toMatchObject([
+	const loadAttendanceNotices = async (now: number) =>
+		(await loadDueReminders(now)).filter((notice) => notice.key.startsWith("missing-attendance"));
+	expect(await loadAttendanceNotices(opensAt - 2 * HOUR_MS)).toEqual([]);
+	expect(await loadAttendanceNotices(opensAt - HOUR_MS)).toMatchObject([
 		{ key: "missing-attendance", text: expect.stringContaining("1 påmeldte") },
 	]);
-	expect((await attendance(opensAt - 1)).map((notice) => notice.key)).toEqual([
+	expect((await loadAttendanceNotices(opensAt - 1)).map((notice) => notice.key)).toEqual([
 		"missing-attendance",
 	]);
-	expect(await attendance(opensAt)).toEqual([]);
-	expect(await attendance(opensAt + 4 * HOUR_MS)).toMatchObject([
+	expect(await loadAttendanceNotices(opensAt)).toEqual([]);
+	expect(await loadAttendanceNotices(opensAt + 4 * HOUR_MS)).toMatchObject([
 		{ key: "missing-attendance:followup-1", text: expect.stringContaining('"Ikke møtt"') },
 	]);
-	expect((await attendance(feedbackRoundAt(opensAt, 1))).map((notice) => notice.key)).toEqual([
-		"missing-attendance:followup-2",
-	]);
-	expect(await attendance(feedbackRoundAt(opensAt, 2))).toMatchObject([
+	expect(
+		(await loadAttendanceNotices(feedbackRoundAt(opensAt, 1))).map((notice) => notice.key),
+	).toEqual(["missing-attendance:followup-2"]);
+	expect(await loadAttendanceNotices(feedbackRoundAt(opensAt, 2))).toMatchObject([
 		{
 			key: "missing-attendance:followup-3",
 			text: expect.stringContaining("Siste påminnelse"),
 		},
 	]);
-	expect(await attendance(feedbackRoundAt(opensAt, 3))).toMatchObject([
+	expect(await loadAttendanceNotices(feedbackRoundAt(opensAt, 3))).toMatchObject([
 		{ key: "missing-attendance:followup-4", text: expect.stringContaining("robotkropp") },
 	]);
-	expect(await attendance(START + 15 * DAY_MS)).toEqual([]);
+	expect(await loadAttendanceNotices(START + 15 * DAY_MS)).toEqual([]);
 	await t.run((ctx) => ctx.db.patch(campaignId, { status: "closed" }));
-	expect(await attendance(feedbackRoundAt(opensAt, 2))).toEqual([]);
+	expect(await loadAttendanceNotices(feedbackRoundAt(opensAt, 2))).toEqual([]);
 	await t.run((ctx) => ctx.db.patch(campaignId, { status: "scheduled" }));
-	expect(await attendance(opensAt + 4 * HOUR_MS)).toEqual([]);
-	expect(await attendance(opensAt - HOUR_MS)).toHaveLength(1);
+	expect(await loadAttendanceNotices(opensAt + 4 * HOUR_MS)).toEqual([]);
+	expect(await loadAttendanceNotices(opensAt - HOUR_MS)).toHaveLength(1);
 	await t.run((ctx) => ctx.db.patch(campaignId, { status: "open" }));
 	await t.run((ctx) => ctx.db.patch(registration, { attendanceStatus: "no_show" }));
-	expect(await attendance(opensAt - HOUR_MS)).toEqual([]);
-	expect(await attendance(opensAt + 4 * HOUR_MS)).toEqual([]);
+	expect(await loadAttendanceNotices(opensAt - HOUR_MS)).toEqual([]);
+	expect(await loadAttendanceNotices(opensAt + 4 * HOUR_MS)).toEqual([]);
 	const readyAt = START + 15 * DAY_MS;
 	const reportId = await t.run((ctx) =>
 		ctx.db.insert("feedbackReports", {
@@ -802,15 +807,15 @@ it("warns about unmarked attendance before and after feedback opens, and nudges 
 			readyAt,
 		}),
 	);
-	expect((await due(eventPlanningAt(readyAt, -3)))[0]?.text).toContain(
+	expect((await loadDueReminders(eventPlanningAt(readyAt, -3)))[0]?.text).toContain(
 		"venter fortsatt på gjennomgang",
 	);
 	await t.run((ctx) => ctx.db.patch(reportId, { status: "approved" }));
-	expect(await due(eventPlanningAt(readyAt, -3))).toEqual([]);
+	expect(await loadDueReminders(eventPlanningAt(readyAt, -3))).toEqual([]);
 });
 
 it("does not send the retired manual first-contact template reminder", async () => {
-	const { dueOrganizerReminders } = await import("./reminders");
+	const { listDueOrganizerReminders: dueOrganizerReminders } = await import("./reminders");
 	const { t, companyId } = await setup();
 	const eventId = await insertEvent(t, companyId, { eventStart: START });
 	const reminders = await t.run(async (ctx) =>
@@ -864,7 +869,7 @@ it("reports missing IAM identities once and invites an organizer after IAM catch
 	const { t, companyId } = await setup();
 	const slack = fakeSlack();
 	const eventId = await insertEvent(t, companyId, { eventStart: START });
-	const userId = await organizer(t, eventId, "LATE");
+	const userId = await insertSlackOrganizer(t, eventId, "LATE");
 	const account = await t.run((ctx) =>
 		ctx.db
 			.query("memberAccounts")
@@ -908,7 +913,7 @@ it("recovers a message from metadata beyond twenty history pages and bounds look
 		);
 	});
 	vi.stubGlobal("fetch", fetch);
-	expect(await slackClient({ botToken: "test" }).hasMessage("C1", "notice", NOW)).toBe(true);
+	expect(await createSlackClient({ botToken: "test" }).hasMessage("C1", "notice", NOW)).toBe(true);
 	expect(fetch).toHaveBeenCalledTimes(22);
 });
 
@@ -918,7 +923,7 @@ it("preserves manual membership through a temporary organizer assignment", async
 	const eventId = await insertEvent(t, companyId, { eventStart: START });
 	await run(t);
 	slack.channels[0]?.members.push("MANUAL");
-	const userId = await organizer(t, eventId, "MANUAL");
+	const userId = await insertSlackOrganizer(t, eventId, "MANUAL");
 	await run(t);
 	await t.run(async (ctx) => {
 		const row = await ctx.db
@@ -1028,13 +1033,13 @@ it("finishes campaigns without a form and safely observes legacy or revoked repo
 			generation: 1,
 		}),
 	);
-	const completion = () =>
+	const loadFinishTime = () =>
 		t.run(async (ctx) => {
 			const event = await ctx.db.get(eventId);
 			if (!event) throw new Error("Missing event");
-			return followupFinishedAt(ctx, event);
+			return findFollowupEnd(ctx, event);
 		});
-	expect(await completion()).toBe(START + 15 * DAY_MS);
+	expect(await loadFinishTime()).toBe(START + 15 * DAY_MS);
 	const reportId = await t.run((ctx) =>
 		ctx.db.insert("feedbackReports", {
 			campaignId,
@@ -1053,9 +1058,9 @@ it("finishes campaigns without a form and safely observes legacy or revoked repo
 		}),
 	);
 	vi.setSystemTime(NOW + DAY_MS);
-	expect(await completion()).toBe(NOW + DAY_MS);
+	expect(await loadFinishTime()).toBe(NOW + DAY_MS);
 	vi.setSystemTime(NOW + 2 * DAY_MS);
-	expect(await completion()).toBe(NOW + DAY_MS);
+	expect(await loadFinishTime()).toBe(NOW + DAY_MS);
 	await t.run((ctx) =>
 		ctx.db.patch(reportId, {
 			status: "revoked",
@@ -1063,7 +1068,7 @@ it("finishes campaigns without a form and safely observes legacy or revoked repo
 			followupFinishedAt: NOW + 2 * DAY_MS,
 		}),
 	);
-	expect(await completion()).toBe(NOW + 2 * DAY_MS);
+	expect(await loadFinishTime()).toBe(NOW + 2 * DAY_MS);
 });
 
 it("cancels queued feedback and report notices when their source state changes", async () => {
@@ -1133,7 +1138,7 @@ it("recovers a desired name collision with a deterministic name and announces th
 		messages: [],
 	});
 	const eventId = await insertEvent(t, companyId, { eventStart: START });
-	await organizer(t, eventId, "LEAD");
+	await insertSlackOrganizer(t, eventId, "LEAD");
 	await run(t);
 	await run(t);
 	expect(slack.channels[0]?.name).toBe("h26-testbedrift");
@@ -1154,7 +1159,7 @@ it.each([
 		const { t, companyId } = await setup();
 		const slack = fakeSlack();
 		const eventId = await insertEvent(t, companyId, { eventStart: START, feedbackEnabled: true });
-		await organizer(t, eventId, "LEAD");
+		await insertSlackOrganizer(t, eventId, "LEAD");
 		await run(t);
 		const campaignId = await t.run((ctx) =>
 			ctx.db.insert("feedbackCampaigns", {
@@ -1201,7 +1206,7 @@ it("delivers welcome and archives without history permission, without repeating 
 	const { t, companyId } = await setup();
 	const slack = fakeSlack();
 	const eventId = await insertEvent(t, companyId, { eventStart: START });
-	await organizer(t, eventId, "LEAD");
+	await insertSlackOrganizer(t, eventId, "LEAD");
 	slack.fail("conversations.history");
 	await run(t);
 	await run(t, NOW + DAY_MS);
@@ -1238,12 +1243,12 @@ it("uses the stored ID after a manual rename and repairs changed channel descrip
 	const channel = slack.channels[0];
 	if (!channel) throw new Error("Missing channel");
 	channel.name = "our-custom-name";
-	const callsBefore = slack.calls.length;
+	const previousCallCount = slack.calls.length;
 	await run(t);
 	await run(t);
 	expect(channel.name).toBe("our-custom-name");
-	expect(slack.calls.slice(callsBefore)).not.toContain("conversations.list");
-	expect(slack.calls.slice(callsBefore)).not.toContain("conversations.create");
+	expect(slack.calls.slice(previousCallCount)).not.toContain("conversations.list");
+	expect(slack.calls.slice(previousCallCount)).not.toContain("conversations.create");
 	expect(slack.calls).not.toContain("conversations.rename");
 	channel.purpose.value = "Changed manually";
 	await run(t);
@@ -1461,7 +1466,7 @@ describe("existing and new event alert parity", () => {
 		const slack = fakeSlack();
 		vi.spyOn(console, "error").mockImplementation(() => {});
 		const eventId = await insertEvent(t, companyId, { eventStart: START });
-		await organizer(t, eventId, "LEAD");
+		await insertSlackOrganizer(t, eventId, "LEAD");
 		slack.fail("conversations.invite");
 		await run(t).catch(() => {});
 		expect(slack.channels[0]?.messages).toHaveLength(1);
@@ -1605,7 +1610,7 @@ it("repairs an old temporary channel name once without creating a new channel", 
 });
 
 it("finds the previous approved report for internal planning context", async () => {
-	const { previousCompanyReport } = await import("../../companies/history");
+	const { findPreviousReport: previousCompanyReport } = await import("../../companies/history");
 	const { t, companyId } = await setup();
 	const prior = await insertEvent(t, companyId, {
 		eventStart: START - 100 * DAY_MS,
@@ -1646,7 +1651,7 @@ it("finds the previous approved report for internal planning context", async () 
 });
 
 it("scolds the lead organizer about missing attendance with Ey", async () => {
-	const { eventMessage } = await import("./messages");
+	const { formatEventMessage: eventMessage } = await import("./messages");
 	const event = { _id: "event", title: "Bedpres", eventStart: START } as Doc<"events">;
 	const lead = [{ name: "Lead", slackUserId: "LEAD" }] as Parameters<typeof eventMessage>[1];
 	expect(eventMessage(event, lead, "Tekst", true, true)).toMatch(/^Ey! <@LEAD>\n/);
@@ -1654,10 +1659,10 @@ it("scolds the lead organizer about missing attendance with Ey", async () => {
 });
 
 it("alerts system once when an approvable report is still unsent six days after it was ready", async () => {
-	const { recoverableNotices } = await import("./recovery");
+	const { listRecoverableNotices: recoverableNotices } = await import("./recovery");
 	const { t, companyId } = await setup();
 	const eventId = await insertEvent(t, companyId, { eventStart: START, feedbackEnabled: true });
-	await organizer(t, eventId, "ULEAD");
+	await insertSlackOrganizer(t, eventId, "ULEAD");
 	const campaignId = await t.run((ctx) =>
 		ctx.db.insert("feedbackCampaigns", {
 			eventId,
@@ -1692,7 +1697,7 @@ it("alerts system once when an approvable report is still unsent six days after 
 			if (!event) throw new Error("Missing event");
 			await recoverableNotices(ctx, event, await getOrganizers(ctx, eventId), now);
 		});
-	const alerts = () =>
+	const loadUnsentReportAlerts = () =>
 		t.run((ctx) =>
 			ctx.db
 				.query("slackSystemDeliveries")
@@ -1702,10 +1707,10 @@ it("alerts system once when an approvable report is still unsent six days after 
 				.collect(),
 		);
 	await recover(eventPlanningAt(readyAt, -6) - 1);
-	expect(await alerts()).toEqual([]);
+	expect(await loadUnsentReportAlerts()).toEqual([]);
 	await recover(eventPlanningAt(readyAt, -6));
 	await recover(eventPlanningAt(readyAt, -7));
-	const [alert, ...rest] = await alerts();
+	const [alert, ...rest] = await loadUnsentReportAlerts();
 	expect(rest).toEqual([]);
 	expect(alert?.text).toContain("*Rapporten er ikke sendt*");
 	expect(alert?.text).toContain("<@ULEAD>");
@@ -1715,5 +1720,5 @@ it("alerts system once when an approvable report is still unsent six days after 
 	expect(
 		await t.mutation(internal.iam.notifications.claim, { id: alert._id, token: "test" }),
 	).toBeNull();
-	expect((await alerts())[0]?.status).toBe("cancelled");
+	expect((await loadUnsentReportAlerts())[0]?.status).toBe("cancelled");
 });

@@ -1,5 +1,5 @@
 import { MAX_SEMESTER_YEAR, MIN_SEMESTER_YEAR } from "@workspace/shared/semester/limits";
-import { osloToday, semesterPeriod } from "@workspace/shared/time";
+import { getSemesterPeriod, osloToday } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
@@ -14,8 +14,8 @@ export const startSnapshots = internalMutation({
 	args: { now: v.optional(v.number()) },
 	returns: v.object({ started: v.array(v.id("semesters")) }),
 	handler: async (ctx, { now }) => {
-		const at = now ?? Date.now();
-		const today = osloToday(at);
+		const snapshotTime = now ?? Date.now();
+		const today = osloToday(snapshotTime);
 		const open = await ctx.db
 			.query("semesters")
 			.withIndex("by_status", (q) => q.eq("status", "open"))
@@ -23,12 +23,13 @@ export const startSnapshots = internalMutation({
 		const started = open
 			.filter(
 				(semester) =>
-					semester.studentSnapshotAt === undefined && semesterPeriod(semester).firstDate <= today,
+					semester.studentSnapshotAt === undefined &&
+					getSemesterPeriod(semester).firstDate <= today,
 			)
 			.map(({ _id }) => _id);
 		await Promise.all(
 			started.map((semesterId) =>
-				ctx.scheduler.runAfter(0, snapshots.writeSnapshotBatch, { semesterId, now: at }),
+				ctx.scheduler.runAfter(0, snapshots.writeSnapshotBatch, { semesterId, now: snapshotTime }),
 			),
 		);
 		return { started };

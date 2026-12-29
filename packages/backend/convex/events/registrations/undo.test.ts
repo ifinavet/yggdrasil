@@ -15,7 +15,7 @@ import {
 	insertStudent,
 	insertUser,
 	listScheduledRecipients,
-	registrationsForEvent,
+	loadEventRegistrations,
 	setup,
 	sumPoints,
 	type TestUser,
@@ -37,7 +37,7 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-async function fullEvent({
+async function createFullEvent({
 	status = "registered",
 	...overrides
 }: EventOverrides & { status?: Doc<"registrations">["status"] } = {}) {
@@ -58,7 +58,7 @@ async function fullEvent({
 	return { t, eventId, leaving, leavingId, studentId, waiting, organizer, wait };
 }
 
-type World = Awaited<ReturnType<typeof fullEvent>>;
+type World = Awaited<ReturnType<typeof createFullEvent>>;
 
 const leave = ({ t, leavingId }: World, as: TestUser) =>
 	asUser(t, as).mutation(unregister, { id: leavingId });
@@ -83,26 +83,26 @@ function getEventStats({ t, eventId }: World) {
 
 describe("undoing an unregistration", () => {
 	it("hides the registration and brings it back with its place and note", async () => {
-		const world = await fullEvent();
+		const world = await createFullEvent();
 		const { t, eventId, leaving, leavingId, organizer } = world;
 		await t.run((ctx) => ctx.db.patch(leavingId, { note: "Vegetar" }));
-		const summary = () =>
+		const fetchSummary = () =>
 			asUser(t, leaving).query(getEventRegistrationSummary, { eventIdentifier: eventId });
 		const list = () => asUser(t, organizer).query(getByEventId, { eventIdentifier: eventId });
-		const before = [await summary(), await list()];
+		const originalViews = [await fetchSummary(), await list()];
 
 		const { deletionId } = await leave(world, leaving);
-		expect(await summary()).toMatchObject({ registeredCount: 0, ownRegistration: null });
+		expect(await fetchSummary()).toMatchObject({ registeredCount: 0, ownRegistration: null });
 		expect((await list()).registered).toEqual([]);
 
 		await asUser(t, leaving).mutation(undo, { deletionId });
-		expect([await summary(), await list()]).toEqual(before);
+		expect([await fetchSummary(), await list()]).toEqual(originalViews);
 	});
 
 	it.each(["registered", "pending", "waitlist"] as const)(
 		"erases the note of a %s student after the window",
 		async (status) => {
-			const world = await fullEvent({ status });
+			const world = await createFullEvent({ status });
 			const { t, leaving, leavingId } = world;
 			await t.run((ctx) => ctx.db.patch(leavingId, { note: "Nøtteallergi" }));
 			const note = () => t.run(async (ctx) => (await ctx.db.get(leavingId))?.note);
@@ -116,7 +116,7 @@ describe("undoing an unregistration", () => {
 	);
 
 	it("keeps the note after an undo", async () => {
-		const world = await fullEvent();
+		const world = await createFullEvent();
 		const { t, leaving, leavingId } = world;
 		await t.run((ctx) => ctx.db.patch(leavingId, { note: "Nøtteallergi" }));
 
@@ -128,7 +128,7 @@ describe("undoing an unregistration", () => {
 	});
 
 	it("keeps the seat until the window ends, and gives it to nobody after an undo", async () => {
-		const world = await fullEvent();
+		const world = await createFullEvent();
 		const { t, leaving, leavingId, waiting, wait } = world;
 		const waitingId = await wait(waiting);
 
@@ -143,7 +143,7 @@ describe("undoing an unregistration", () => {
 	});
 
 	it("does not let the job do anything when it runs after an undo", async () => {
-		const world = await fullEvent({ eventStart: Date.now() + HOUR_IN_MS });
+		const world = await createFullEvent({ eventStart: Date.now() + HOUR_IN_MS });
 		const { t, leaving, studentId, waiting, wait } = world;
 		const waitingId = await wait(waiting);
 		const { deletionId } = await leave(world, leaving);
@@ -156,14 +156,14 @@ describe("undoing an unregistration", () => {
 	});
 
 	it("puts someone who registers in the window on the waitlist, and offers them the seat after it", async () => {
-		const world = await fullEvent();
+		const world = await createFullEvent();
 		const { t, eventId, leaving, waiting } = world;
 		await leave(world, leaving);
 
 		expect(await asUser(t, waiting).mutation(register, { eventId })).toBe("waitlist");
 		await endUndoWindow(t);
 
-		const [registration] = await registrationsForEvent(t, eventId);
+		const [registration] = await loadEventRegistrations(t, eventId);
 		expect(registration).toMatchObject({ userId: waiting._id, status: "pending" });
 		expect(await listScheduledRecipients(t, "sendAvailableSeatEmail")).toEqual([
 			"venter@example.com",
@@ -171,7 +171,7 @@ describe("undoing an unregistration", () => {
 	});
 
 	it("does not hand the seat out when the waitlist is processed in the window", async () => {
-		const world = await fullEvent();
+		const world = await createFullEvent();
 		const { t, eventId, leaving, waiting } = world;
 		const waitingId = await insertRegistration(
 			t,
@@ -188,7 +188,7 @@ describe("undoing an unregistration", () => {
 	});
 
 	it("gives the seat to the first registrant when the window has passed", async () => {
-		const world = await fullEvent();
+		const world = await createFullEvent();
 		const { t, eventId, leaving, waiting } = world;
 		await leave(world, leaving);
 		vi.setSystemTime(Date.now() + UNDO_WINDOW_MS + 1000);
@@ -197,7 +197,7 @@ describe("undoing an unregistration", () => {
 	});
 
 	it("lets the same student register again in the window, and then refuses the undo", async () => {
-		const world = await fullEvent();
+		const world = await createFullEvent();
 		const { t, eventId, leaving } = world;
 		const { deletionId } = await leave(world, leaving);
 
@@ -210,7 +210,7 @@ describe("undoing an unregistration", () => {
 	});
 
 	it("does not count a returning student's old seat for others", async () => {
-		const world = await fullEvent({ participationLimit: 2 });
+		const world = await createFullEvent({ participationLimit: 2 });
 		const { t, eventId, leaving, waiting } = world;
 		await leave(world, leaving);
 		await asUser(t, leaving).mutation(register, { eventId });
@@ -219,7 +219,7 @@ describe("undoing an unregistration", () => {
 	});
 
 	it("brings back an offered seat that can still be accepted", async () => {
-		const world = await fullEvent({ status: "pending" });
+		const world = await createFullEvent({ status: "pending" });
 		const { t, leaving, leavingId, waiting, wait } = world;
 		await wait(waiting);
 
@@ -231,7 +231,7 @@ describe("undoing an unregistration", () => {
 	});
 
 	it("brings a waitlisted student back to the same place in line", async () => {
-		const world = await fullEvent({ status: "waitlist" });
+		const world = await createFullEvent({ status: "waitlist" });
 		const { t, eventId, leaving, waiting, organizer, wait } = world;
 		await insertRegistration(t, eventId, organizer._id, "registered");
 		await wait(waiting);
@@ -246,7 +246,7 @@ describe("undoing an unregistration", () => {
 	});
 
 	it("lets organizers undo any unregistration, and nobody else but the owner", async () => {
-		const world = await fullEvent();
+		const world = await createFullEvent();
 		const { t, leaving, leavingId, waiting, organizer } = world;
 		const { deletionId } = await leave(world, organizer);
 
@@ -259,7 +259,7 @@ describe("undoing an unregistration", () => {
 	});
 
 	it("refuses when the event is gone", async () => {
-		const world = await fullEvent();
+		const world = await createFullEvent();
 		const { t, eventId, leaving } = world;
 		const { deletionId } = await leave(world, leaving);
 		await t.run((ctx) => ctx.db.delete(eventId));
@@ -270,7 +270,7 @@ describe("undoing an unregistration", () => {
 	});
 
 	it("restores after the window only while there is room", async () => {
-		const world = await fullEvent();
+		const world = await createFullEvent();
 		const { t, leaving, leavingId, waiting, wait } = world;
 		const waitingId = await wait(waiting);
 		const { deletionId } = await leave(world, leaving);
@@ -287,46 +287,48 @@ describe("undoing an unregistration", () => {
 
 describe("seats that change hands in the window", () => {
 	it("never brings back more people than there is room for", async () => {
-		const world = await fullEvent({ participationLimit: 2 });
+		const world = await createFullEvent({ participationLimit: 2 });
 		const { t, eventId, leaving, waiting, wait } = world;
-		const other = await insertUser(t, "annen@example.com");
-		const otherId = await insertRegistration(t, eventId, other._id, "registered");
+		const rival = await insertUser(t, "annen@example.com");
+		const otherId = await insertRegistration(t, eventId, rival._id, "registered");
 		await wait(waiting);
 		await wait(await insertUser(t, "venter2@example.com"));
-		await asUser(t, other).mutation(unregister, { id: otherId });
+		await asUser(t, rival).mutation(unregister, { id: otherId });
 		await vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS / 2);
 		const first = await leave(world, leaving);
 		expect(await asUser(t, leaving).mutation(register, { eventId })).toBe("waitlist");
 		vi.advanceTimersByTime(UNDO_WINDOW_MS / 2 + 1);
 		await t.finishInProgressScheduledFunctions();
-		const again = (await registrationsForEvent(t, eventId)).find(
+		const restoredRegistration = (await loadEventRegistrations(t, eventId)).find(
 			({ userId }) => userId === leaving._id,
 		);
-		await asUser(t, leaving).mutation(unregister, { id: again?._id as Id<"registrations"> });
+		await asUser(t, leaving).mutation(unregister, {
+			id: restoredRegistration?._id as Id<"registrations">,
+		});
 
 		expect(
 			await getRefusalMessage(asUser(t, leaving).mutation(undo, { deletionId: first.deletionId })),
 		).toBe("Arrangementet er fullt, så påmeldingen kan ikke gjenopprettes.");
-		expect((await registrationsForEvent(t, eventId)).map(({ status }) => status)).toEqual([
+		expect((await loadEventRegistrations(t, eventId)).map(({ status }) => status)).toEqual([
 			"pending",
 			"pending",
 		]);
 	});
 
 	it("holds one seat for each person who left when seats are offered", async () => {
-		const world = await fullEvent({ participationLimit: 2 });
+		const world = await createFullEvent({ participationLimit: 2 });
 		const { t, eventId, leaving, waiting, wait } = world;
-		const other = await insertUser(t, "annen@example.com");
-		const otherId = await insertRegistration(t, eventId, other._id, "registered");
+		const rival = await insertUser(t, "annen@example.com");
+		const otherId = await insertRegistration(t, eventId, rival._id, "registered");
 		const waitingId = await wait(waiting);
 		const lastId = await wait(await insertUser(t, "venter2@example.com"));
 
 		await leave(world, leaving);
 		await vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS / 2);
-		const { deletionId } = await asUser(t, other).mutation(unregister, { id: otherId });
+		const { deletionId } = await asUser(t, rival).mutation(unregister, { id: otherId });
 		vi.advanceTimersByTime(UNDO_WINDOW_MS / 2 + 1);
 		await t.finishInProgressScheduledFunctions();
-		await asUser(t, other).mutation(undo, { deletionId });
+		await asUser(t, rival).mutation(undo, { deletionId });
 
 		expect(await getRegistrationStatus(t, waitingId)).toBe("pending");
 		expect(await getRegistrationStatus(t, lastId)).toBe("waitlist");
@@ -334,7 +336,7 @@ describe("seats that change hands in the window", () => {
 	});
 
 	it("holds no seat for someone who left the waitlist", async () => {
-		const world = await fullEvent({ status: "waitlist" });
+		const world = await createFullEvent({ status: "waitlist" });
 		const { t, eventId, leaving, waiting } = world;
 		await leave(world, leaving);
 
@@ -342,7 +344,7 @@ describe("seats that change hands in the window", () => {
 	});
 
 	it("offers a seat that became free while the only one waiting was away", async () => {
-		const world = await fullEvent();
+		const world = await createFullEvent();
 		const { t, leaving, waiting, wait } = world;
 		const waitingId = await wait(waiting);
 		await leave(world, leaving);
@@ -357,7 +359,7 @@ describe("seats that change hands in the window", () => {
 	});
 
 	it("still passes the seat on when the job starts a moment early", async () => {
-		const world = await fullEvent();
+		const world = await createFullEvent();
 		const { t, leaving, waiting, wait } = world;
 		const waitingId = await wait(waiting);
 		const { deletionId, undoUntil } = await leave(world, leaving);
@@ -371,7 +373,7 @@ describe("seats that change hands in the window", () => {
 	});
 
 	it("offers no seat after the event has started, but still gives the point", async () => {
-		const world = await fullEvent({ eventStart: Date.now() + UNDO_WINDOW_MS / 2 });
+		const world = await createFullEvent({ eventStart: Date.now() + UNDO_WINDOW_MS / 2 });
 		const { t, leaving, studentId, waiting, wait } = world;
 		const waitingId = await wait(waiting);
 		await leave(world, leaving);
@@ -384,12 +386,12 @@ describe("seats that change hands in the window", () => {
 });
 
 describe("when the waitlist is cleared on the day of the event", () => {
-	const today = () => ({ eventStart: Date.now() + 4 * HOUR_IN_MS });
+	const buildSameDayStart = () => ({ eventStart: Date.now() + 4 * HOUR_IN_MS });
 	const clearWaitlists = ({ t }: World) =>
 		t.mutation(internal.events.waitlist.mutations.clearWaitlistAndPending, {});
 
 	it("does not announce a seat that can still go back to its owner", async () => {
-		const world = await fullEvent(today());
+		const world = await createFullEvent(buildSameDayStart());
 		const { t, leaving, leavingId, waiting, wait } = world;
 		const waitingId = await wait(waiting);
 		const { deletionId } = await leave(world, leaving);
@@ -404,7 +406,7 @@ describe("when the waitlist is cleared on the day of the event", () => {
 	});
 
 	it("clears the waitlist after the window when the seat was not taken back", async () => {
-		const world = await fullEvent(today());
+		const world = await createFullEvent(buildSameDayStart());
 		const { t, eventId, leaving, waiting, wait } = world;
 		await wait(waiting);
 		await leave(world, leaving);
@@ -418,7 +420,7 @@ describe("when the waitlist is cleared on the day of the event", () => {
 	});
 
 	it("announces only the seats nobody can take back", async () => {
-		const world = await fullEvent({ ...today(), participationLimit: 3 });
+		const world = await createFullEvent({ ...buildSameDayStart(), participationLimit: 3 });
 		const { t, waiting, leaving, wait } = world;
 		await wait(waiting);
 		await leave(world, leaving);
@@ -437,7 +439,11 @@ describe("when the waitlist is cleared on the day of the event", () => {
 	it.each(["waitlist", "pending"] as const)(
 		"does not bring a %s registration back to a list that is gone",
 		async (status) => {
-			const world = await fullEvent({ ...today(), participationLimit: 2, status });
+			const world = await createFullEvent({
+				...buildSameDayStart(),
+				participationLimit: 2,
+				status,
+			});
 			const { t, eventId, leaving, waiting } = world;
 			const { deletionId } = await leave(world, leaving);
 
@@ -453,10 +459,10 @@ describe("when the waitlist is cleared on the day of the event", () => {
 });
 
 describe("the point for leaving less than 24 hours before the start", () => {
-	const START_SOON = DAY_IN_MS - 1000;
+	const SHORT_LEAD_MS = DAY_IN_MS - 1000;
 
 	it("waits for the window, and is not given after an undo", async () => {
-		const world = await fullEvent({ eventStart: Date.now() + HOUR_IN_MS });
+		const world = await createFullEvent({ eventStart: Date.now() + HOUR_IN_MS });
 		const { t, leaving, studentId } = world;
 
 		const first = await leave(world, leaving);
@@ -471,7 +477,7 @@ describe("the point for leaving less than 24 hours before the start", () => {
 	});
 
 	it("is not given to someone who takes the seat back by registering again", async () => {
-		const world = await fullEvent({ eventStart: Date.now() + HOUR_IN_MS });
+		const world = await createFullEvent({ eventStart: Date.now() + HOUR_IN_MS });
 		const { t, eventId, leaving, studentId } = world;
 		await leave(world, leaving);
 		expect(await asUser(t, leaving).mutation(register, { eventId })).toBe("registered");
@@ -482,7 +488,7 @@ describe("the point for leaving less than 24 hours before the start", () => {
 	});
 
 	it("is given to someone who only comes back to the waitlist", async () => {
-		const world = await fullEvent({ eventStart: Date.now() + HOUR_IN_MS });
+		const world = await createFullEvent({ eventStart: Date.now() + HOUR_IN_MS });
 		const { t, eventId, leaving, studentId, waiting, wait } = world;
 		await wait(waiting);
 		await leave(world, leaving);
@@ -493,19 +499,21 @@ describe("the point for leaving less than 24 hours before the start", () => {
 	});
 
 	it("is not given for turning down an offered seat", async () => {
-		const world = await fullEvent({ status: "pending", eventStart: Date.now() + HOUR_IN_MS });
+		const world = await createFullEvent({ status: "pending", eventStart: Date.now() + HOUR_IN_MS });
 		await leave(world, world.leaving);
 		await endUndoWindow(world.t);
 		expect(await sumPoints(world.t, world.studentId)).toBe(0);
 	});
 
 	it("goes by when the student left, not by when the job runs", async () => {
-		const world = await fullEvent({ eventStart: Date.now() + DAY_IN_MS + UNDO_WINDOW_MS / 2 });
+		const world = await createFullEvent({
+			eventStart: Date.now() + DAY_IN_MS + UNDO_WINDOW_MS / 2,
+		});
 		await leave(world, world.leaving);
 		await endUndoWindow(world.t);
 		expect(await sumPoints(world.t, world.studentId)).toBe(0);
 
-		const late = await fullEvent({ eventStart: Date.now() + START_SOON });
+		const late = await createFullEvent({ eventStart: Date.now() + SHORT_LEAD_MS });
 		await leave(late, late.leaving);
 		await endUndoWindow(late.t);
 		expect(await sumPoints(late.t, late.studentId)).toBe(1);
@@ -514,7 +522,7 @@ describe("the point for leaving less than 24 hours before the start", () => {
 
 describe("the registration log", () => {
 	it("records the unregistration at once and forgets it when it is undone", async () => {
-		const world = await fullEvent({ eventStart: Date.now() + HOUR_IN_MS });
+		const world = await createFullEvent({ eventStart: Date.now() + HOUR_IN_MS });
 		const { t, leaving } = world;
 
 		const { deletionId } = await leave(world, leaving);
@@ -529,12 +537,12 @@ describe("the registration log", () => {
 	});
 
 	it("keeps earlier unregistrations", async () => {
-		const world = await fullEvent();
+		const world = await createFullEvent();
 		const { t, eventId, leaving } = world;
 		await leave(world, leaving);
 		await endUndoWindow(t);
 		await asUser(t, leaving).mutation(register, { eventId });
-		const [again] = await registrationsForEvent(t, eventId);
+		const [again] = await loadEventRegistrations(t, eventId);
 		const { deletionId } = await asUser(t, leaving).mutation(unregister, {
 			id: again?._id as Id<"registrations">,
 		});

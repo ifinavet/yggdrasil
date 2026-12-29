@@ -3,11 +3,11 @@ import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
 import {
-	coversWindow,
+	buildLocalWindow,
+	convertOsloDateTime,
 	DATE_PATTERNS,
 	formatOsloDate,
-	localWindow,
-	osloDateTimeToEpoch,
+	isWindowCovered,
 } from "@workspace/shared/time";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
@@ -42,17 +42,17 @@ export function InterviewDialog({
 	const published = existing?.publishedAt !== undefined;
 	const schedule = useMutation(api.admissions.mutations.scheduleInterview);
 	const { error, run } = useAsyncAction();
-	function needsConfirmation(start: string) {
+	function isConfirmationRequired(start: string) {
 		if (candidate.interviewStatus === "cancelled" || !candidate.availability.length) return true;
 		if (!start) return false;
 		const [date, time] = start.split("T");
 		try {
-			const slot = localWindow(
-				osloDateTimeToEpoch(date ?? "", time ?? ""),
+			const slot = buildLocalWindow(
+				convertOsloDateTime(date ?? "", time ?? ""),
 				period.duration,
 				period.timezone,
 			);
-			return !coversWindow(candidate.availability, slot);
+			return !isWindowCovered(candidate.availability, slot);
 		} catch {
 			return true;
 		}
@@ -68,7 +68,7 @@ export function InterviewDialog({
 			const [day, time] = value.start.split("T");
 			let startAt: number;
 			try {
-				startAt = osloDateTimeToEpoch(day ?? "", time ?? "");
+				startAt = convertOsloDateTime(day ?? "", time ?? "");
 			} catch (error) {
 				return run(() => Promise.reject(error), undefined, "Velg et gyldig tidspunkt.");
 			}
@@ -90,7 +90,7 @@ export function InterviewDialog({
 				);
 			if (!published) return submit();
 			const room = value.room.trim();
-			const roomOnly = existing?.startAt === startAt && existing.room !== room;
+			const isRoomChange = existing?.startAt === startAt && existing.room !== room;
 			setReview({
 				title: "Sende endringen?",
 				label: "Lagre og send",
@@ -100,7 +100,7 @@ export function InterviewDialog({
 				room,
 				startAt,
 				candidates: [candidate],
-				kind: roomOnly ? "room" : "move",
+				kind: isRoomChange ? "room" : "move",
 			});
 		},
 	});
@@ -185,7 +185,7 @@ export function InterviewDialog({
 							</LabeledField>
 						)}
 					</form.Field>
-					<form.Subscribe selector={(state) => needsConfirmation(state.values.start)}>
+					<form.Subscribe selector={(state) => isConfirmationRequired(state.values.start)}>
 						{(required) =>
 							required && (
 								<>
@@ -216,7 +216,7 @@ export function InterviewDialog({
 								state.values.interviewerIds.length === 2 &&
 								!!state.values.start &&
 								!!state.values.room.trim() &&
-								(state.values.confirmed || !needsConfirmation(state.values.start)),
+								(state.values.confirmed || !isConfirmationRequired(state.values.start)),
 						})}
 					>
 						{({ submitting, ready }) => (

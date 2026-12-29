@@ -1,5 +1,5 @@
 import { addIsoDays, NOTICE_TIME } from "@workspace/shared/board-meetings";
-import { osloDateTimeToEpoch } from "@workspace/shared/time";
+import { convertOsloDateTime } from "@workspace/shared/time";
 import type { Doc } from "../_generated/dataModel";
 
 export type Meeting = Doc<"boardMeetings">;
@@ -22,14 +22,14 @@ export function isSamePlan(a: Plan, b: Plan) {
 }
 
 export function startEpoch({ date, time }: Plan) {
-	return osloDateTimeToEpoch(date, time);
+	return convertOsloDateTime(date, time);
 }
 
-export function noticeDate({ date }: Plan, { noticeDays }: Settings) {
+export function calculateNoticeDate({ date }: Plan, { noticeDays }: Settings) {
 	return addIsoDays(date, -noticeDays);
 }
 
-export function pendingNotice(
+export function findPendingNotice(
 	meeting: Meeting,
 	settings: Settings,
 	collision: string | undefined,
@@ -43,6 +43,6 @@ export function pendingNotice(
 		return meeting.cancelled ? "cancellation" : "change";
 	}
 	if (meeting.cancelled || collision || startEpoch(meeting) <= now) return null;
-	const dueAt = osloDateTimeToEpoch(noticeDate(meeting, settings), NOTICE_TIME);
+	const dueAt = convertOsloDateTime(calculateNoticeDate(meeting, settings), NOTICE_TIME);
 	return dueAt <= now ? "invitation" : null;
 }

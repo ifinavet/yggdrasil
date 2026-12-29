@@ -37,14 +37,14 @@ export function countStudents(registrantLists: readonly (readonly string[])[]) {
 
 export type Offer = { date: string; priceOre: number };
 
-export function offerValueRange(offers: readonly Offer[]) {
-	const byDate = new Map<string, number[]>();
+export function calculateOfferValueRange(offers: readonly Offer[]) {
+	const datePrices = new Map<string, number[]>();
 	for (const offer of offers)
-		byDate.set(offer.date, [...(byDate.get(offer.date) ?? []), offer.priceOre]);
+		datePrices.set(offer.date, [...(datePrices.get(offer.date) ?? []), offer.priceOre]);
 	let low = 0;
 	let high = 0;
 	const competingDates: string[] = [];
-	for (const [date, prices] of byDate) {
+	for (const [date, prices] of datePrices) {
 		low += Math.min(...prices);
 		high += Math.max(...prices);
 		if (prices.length > 1) competingDates.push(date);
@@ -55,15 +55,15 @@ export function offerValueRange(offers: readonly Offer[]) {
 
 export type RegistrantEvent = { id: string; start: number; registrants: readonly string[] };
 
-export function firstTimersByEvent(events: readonly RegistrantEvent[]) {
-	const seen = new Set<string>();
+export function collectFirstTimers(events: readonly RegistrantEvent[]) {
+	const seenUserIds = new Set<string>();
 	const firstTimers = new Map<string, Set<string>>();
 	for (const event of [...events].sort((a, b) => a.start - b.start)) {
 		const classified = event.start >= FIRST_CLASSIFIED_START;
 		const first = new Set<string>();
 		for (const userId of event.registrants) {
-			if (!seen.has(userId) && classified) first.add(userId);
-			seen.add(userId);
+			if (!seenUserIds.has(userId) && classified) first.add(userId);
+			seenUserIds.add(userId);
 		}
 		if (classified) firstTimers.set(event.id, first);
 	}

@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	DAY_IN_MS,
 	type EventOverrides,
-	emailsWithStatus,
 	getRegistrationStatus,
 	HOUR_IN_MS,
 	insertEvent,
@@ -10,6 +9,7 @@ import {
 	insertUser,
 	listRegistrationLog,
 	listScheduledRecipients,
+	listStatusEmails,
 	setup,
 	type TestBackend,
 } from "../../../test/fixtures";
@@ -223,7 +223,7 @@ describe("checkPendingRegistrations", () => {
 
 		await t.mutation(waitlistMutations.checkPendingRegistrations, {});
 
-		expect(await emailsWithStatus(t, eventId, "pending")).toEqual([
+		expect(await listStatusEmails(t, eventId, "pending")).toEqual([
 			"venter-1@example.com",
 			"venter-2@example.com",
 		]);
@@ -323,30 +323,33 @@ describe("clearWaitlistAndPending", () => {
 	});
 
 	it.each([
-		{ when: "the event started earlier the same day", startsIn: -HOUR_IN_MS, seated: 0 },
-		{ when: "the event starts at that moment", startsIn: 0, seated: 0 },
-		{ when: "the event is already full", startsIn: HOUR_IN_MS, seated: 1 },
-		{ when: "more people have a seat than the event allows", startsIn: HOUR_IN_MS, seated: 2 },
-		{ when: "the event is on another day", startsIn: DAY_IN_MS, seated: 0 },
-	])("keeps the waitlist and emails nobody when $when", async ({ startsIn, seated }) => {
-		const { t, companyId } = await setup();
-		const now = Date.now();
-		const eventId = await insertEvent(t, companyId, {
-			participationLimit: 1,
-			eventStart: now + startsIn,
-		});
-		for (let seat = 0; seat < seated; seat++) {
-			const user = await insertUser(t, `sitter${seat}@example.com`);
-			await insertRegistration(t, eventId, user._id, "registered", now);
-		}
-		const waitingUser = await insertUser(t, "venter@example.com");
-		const waitingId = await insertRegistration(t, eventId, waitingUser._id, "waitlist", now + 1);
+		{ when: "the event started earlier the same day", startOffset: -HOUR_IN_MS, seated: 0 },
+		{ when: "the event starts at that moment", startOffset: 0, seated: 0 },
+		{ when: "the event is already full", startOffset: HOUR_IN_MS, seated: 1 },
+		{ when: "more people have a seat than the event allows", startOffset: HOUR_IN_MS, seated: 2 },
+		{ when: "the event is on another day", startOffset: DAY_IN_MS, seated: 0 },
+	])(
+		"keeps the waitlist and emails nobody when $when",
+		async ({ startOffset: startsIn, seated }) => {
+			const { t, companyId } = await setup();
+			const now = Date.now();
+			const eventId = await insertEvent(t, companyId, {
+				participationLimit: 1,
+				eventStart: now + startsIn,
+			});
+			for (let seat = 0; seat < seated; seat++) {
+				const user = await insertUser(t, `sitter${seat}@example.com`);
+				await insertRegistration(t, eventId, user._id, "registered", now);
+			}
+			const waitingUser = await insertUser(t, "venter@example.com");
+			const waitingId = await insertRegistration(t, eventId, waitingUser._id, "waitlist", now + 1);
 
-		await t.mutation(waitlistMutations.clearWaitlistAndPending, {});
+			await t.mutation(waitlistMutations.clearWaitlistAndPending, {});
 
-		expect(await getRegistrationStatus(t, waitingId)).toBe("waitlist");
-		expect(await listScheduledRecipients(t, "sendFreeForAll")).toEqual([]);
-	});
+			expect(await getRegistrationStatus(t, waitingId)).toBe("waitlist");
+			expect(await listScheduledRecipients(t, "sendFreeForAll")).toEqual([]);
+		},
+	);
 
 	it("drops a registration whose user is gone without emailing anyone", async () => {
 		const { t, companyId } = await setup();

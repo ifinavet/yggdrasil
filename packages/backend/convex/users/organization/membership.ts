@@ -9,7 +9,7 @@ export async function groupName(ctx: QueryCtx, { groupId }: Membership) {
 	return (groupId && (await withDeleted(ctx).get(groupId))?.name) ?? "";
 }
 
-export function offeredGroup(ctx: QueryCtx, { reviewedGroupId }: Doc<"admissionApplications">) {
+export function findOfferedGroup(ctx: QueryCtx, { reviewedGroupId }: Doc<"admissionApplications">) {
 	return groupName(ctx, { groupId: reviewedGroupId });
 }
 

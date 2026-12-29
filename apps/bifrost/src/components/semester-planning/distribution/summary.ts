@@ -18,7 +18,7 @@ export function summarizeDistribution(applications: readonly Application[]) {
 		holders,
 		readyForOffer: active.filter(isReadyForOffer),
 		waiting: active.filter((application) => application.status !== "confirmed"),
-		needingEvent: active.filter(
+		eventlessApplications: active.filter(
 			(application) => application.status === "confirmed" && application.eventId === undefined,
 		),
 		newDateRequests: active.filter((application) => application.status === "new_date_requested"),

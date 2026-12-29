@@ -4,7 +4,7 @@ import { summarizeDistribution } from "./summary";
 
 type Application = Doc<"companyApplications">;
 
-function application(id: string, overrides: Partial<Application>): Application {
+function createApplication(id: string, overrides: Partial<Application>): Application {
 	return {
 		_id: id as Id<"companyApplications">,
 		status: "applied",
@@ -14,47 +14,65 @@ function application(id: string, overrides: Partial<Application>): Application {
 
 describe("summarizeDistribution", () => {
 	it("lists confirmed applications without an event as needing one", () => {
-		const needs = application("needs", { status: "confirmed", assignedDate: "2027-02-09" });
-		const hasEvent = application("has-event", {
+		const needs = createApplication("needs", { status: "confirmed", assignedDate: "2027-02-09" });
+		const hasEvent = createApplication("has-event", {
 			status: "confirmed",
 			assignedDate: "2027-02-16",
 			eventId: "event" as Id<"events">,
 		});
-		const offered = application("offered", { status: "offer_sent", assignedDate: "2027-02-23" });
-		const withdrawn = application("withdrawn", { status: "withdrawn", assignedDate: "2027-03-02" });
+		const offered = createApplication("offered", {
+			status: "offer_sent",
+			assignedDate: "2027-02-23",
+		});
+		const withdrawn = createApplication("withdrawn", {
+			status: "withdrawn",
+			assignedDate: "2027-03-02",
+		});
 
 		expect(
-			summarizeDistribution([needs, hasEvent, offered, withdrawn]).needingEvent.map(
+			summarizeDistribution([needs, hasEvent, offered, withdrawn]).eventlessApplications.map(
 				({ _id }) => _id,
 			),
 		).toEqual(["needs"]);
 	});
 
 	it("lists only applied applications with a date as ready for an offer", () => {
-		const ready = application("ready", { status: "applied", assignedDate: "2027-02-09" });
-		const withoutDate = application("without-date", { status: "applied" });
-		const newDate = application("new-date", {
+		const ready = createApplication("ready", { status: "applied", assignedDate: "2027-02-09" });
+		const undatedApplication = createApplication("without-date", { status: "applied" });
+		const newDate = createApplication("new-date", {
 			status: "new_date_requested",
 			assignedDate: "2027-02-16",
 		});
-		const offered = application("offered", { status: "offer_sent", assignedDate: "2027-02-23" });
+		const offered = createApplication("offered", {
+			status: "offer_sent",
+			assignedDate: "2027-02-23",
+		});
 
 		expect(
-			summarizeDistribution([ready, withoutDate, newDate, offered]).readyForOffer.map(
+			summarizeDistribution([ready, undatedApplication, newDate, offered]).readyForOffer.map(
 				({ _id }) => _id,
 			),
 		).toEqual(["ready"]);
 	});
 
 	it("lists active applications that are not confirmed as waiting", () => {
-		const applied = application("applied", { status: "applied" });
-		const offered = application("offered", { status: "offer_sent", assignedDate: "2027-02-09" });
-		const newDate = application("new-date", {
+		const applied = createApplication("applied", { status: "applied" });
+		const offered = createApplication("offered", {
+			status: "offer_sent",
+			assignedDate: "2027-02-09",
+		});
+		const newDate = createApplication("new-date", {
 			status: "new_date_requested",
 			assignedDate: "2027-02-16",
 		});
-		const confirmed = application("confirmed", { status: "confirmed", assignedDate: "2027-02-23" });
-		const declined = application("declined", { status: "declined", assignedDate: "2027-03-02" });
+		const confirmed = createApplication("confirmed", {
+			status: "confirmed",
+			assignedDate: "2027-02-23",
+		});
+		const declined = createApplication("declined", {
+			status: "declined",
+			assignedDate: "2027-03-02",
+		});
 
 		expect(
 			summarizeDistribution([applied, offered, newDate, confirmed, declined]).waiting.map(

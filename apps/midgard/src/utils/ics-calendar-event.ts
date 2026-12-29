@@ -2,7 +2,7 @@
 
 import { DEFAULT_EVENT_DURATION_MS, toCompactUtc } from "./calendar-links";
 
-function htmlToPlainText(html: string): string {
+function extractPlainText(html: string): string {
 	const el = document.createElement("div");
 	el.innerHTML = html;
 	const text = el.innerText || el.textContent || "";
@@ -27,7 +27,7 @@ export default function createCalendarEventIcs(
 	const endTime = toCompactUtc(eventStart + DEFAULT_EVENT_DURATION_MS);
 	const uid = `${Date.now()}@ifinavet.no`;
 	const dtstamp = toCompactUtc(Date.now());
-	const plainDescription = escapeICSText(htmlToPlainText(description));
+	const plainDescription = escapeICSText(extractPlainText(description));
 
 	const icsContent = `BEGIN:VCALENDAR
 VERSION:2.0

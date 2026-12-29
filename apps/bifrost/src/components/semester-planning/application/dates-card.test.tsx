@@ -15,7 +15,7 @@ const context = {
 type Status = Doc<"companyApplications">["status"];
 type Offer = Pick<Doc<"companyApplicationOffers">, "status" | "sentAt" | "requestedDates">;
 
-function shownDates(status: Status, offers: Offer[]) {
+function listRenderedDates(status: Status, offers: Offer[]) {
 	const details = {
 		application: { status, availableDates: ["2027-02-09"] },
 		offers,
@@ -49,6 +49,6 @@ describe("DatesCard", () => {
 		],
 		["a handled request", "applied", [request], ["Tir 9. feb"]],
 	])("shows the ticked dates and those of %s", (_name, status, offers, expected) => {
-		expect(shownDates(status, offers)).toEqual(expected);
+		expect(listRenderedDates(status, offers)).toEqual(expected);
 	});
 });

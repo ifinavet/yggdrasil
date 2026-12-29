@@ -1,5 +1,5 @@
 import { Heading } from "@workspace/ui/components/title";
-import { formatOfferCost, productParagraphs } from "@workspace/shared/products";
+import { formatOfferCost, splitProductParagraphs } from "@workspace/shared/products";
 import type { ReactNode } from "react";
 
 export function OfferCard({
@@ -34,7 +34,7 @@ export function ProductOfferCard({
 	product,
 	lastItemSuffix,
 }: Readonly<{ product: OfferProduct; lastItemSuffix?: ReactNode }>) {
-	const paragraphs = productParagraphs(product.longDescription);
+	const paragraphs = splitProductParagraphs(product.longDescription);
 	const lastIndex = paragraphs.length - 1;
 
 	return (

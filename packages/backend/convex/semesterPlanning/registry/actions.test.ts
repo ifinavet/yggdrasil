@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getRefusalMessage, setup } from "../../../test/fixtures";
-import { brregUnit, stubRegistries, VALID_ORG_NUMBER } from "../../../test/registryFetch";
+import { buildBrregUnit, stubRegistries, VALID_ORG_NUMBER } from "../../../test/registryFetch";
 import { api } from "../../_generated/api";
 
 const actions = api.semesterPlanning.registry.actions;
@@ -14,14 +14,14 @@ describe("searchCompanies", () => {
 		const { t } = await setup();
 		stubRegistries({
 			searchHits: [
-				brregUnit(),
-				brregUnit({
+				buildBrregUnit(),
+				buildBrregUnit({
 					organisasjonsnummer: "933440710",
 					navn: "FJORDKODE BERGEN AS",
 					forretningsadresse: { poststed: "BERGEN" },
 					konkurs: true,
 				}),
-				brregUnit({
+				buildBrregUnit({
 					organisasjonsnummer: "918204557",
 					navn: "FJORDKODE VEST AS",
 					underAvvikling: true,
@@ -58,7 +58,7 @@ describe("searchCompanies", () => {
 	it.each(["fjordkode", VALID_ORG_NUMBER])("names the registered company for %s", async (query) => {
 		const { t, companyId } = await setup();
 		await t.run((ctx) => ctx.db.patch(companyId, { orgNumber: Number(VALID_ORG_NUMBER) }));
-		stubRegistries({ searchHits: [brregUnit()] });
+		stubRegistries({ searchHits: [buildBrregUnit()] });
 
 		const [hit] = await t.action(actions.searchCompanies, { query });
 

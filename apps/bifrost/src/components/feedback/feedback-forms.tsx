@@ -30,7 +30,7 @@ type FormsTab = "feedback" | "jobListing" | "draw";
 const newFormName = "Nytt skjema";
 const draftVersion = "draft";
 
-function formStatus(form: FeedbackFormSummary) {
+function renderFormStatus(form: FeedbackFormSummary) {
 	const published = form.publishedVersion && !form.hasDraft;
 	if (!form.isDefault) return <>{published ? "Publisert" : "Upublisert"}</>;
 	return (
@@ -41,7 +41,7 @@ function formStatus(form: FeedbackFormSummary) {
 	);
 }
 
-function visibilityHint(form: FeedbackFormSummary) {
+function formatVisibilityHint(form: FeedbackFormSummary) {
 	if (form.isDefault) return "Standardskjemaet kan ikke skjules.";
 	if (form.isHidden) return "Skjemaet kan ikke velges på arrangementer.";
 	return "Et skjult skjema kan ikke velges på arrangementer.";
@@ -221,7 +221,9 @@ function FeedbackFormList({
 							>
 								{feedbackForm.name}
 							</span>
-							<span className="text-caption text-muted-foreground">{formStatus(feedbackForm)}</span>
+							<span className="text-caption text-muted-foreground">
+								{renderFormStatus(feedbackForm)}
+							</span>
 						</button>
 						<Button
 							variant="ghost"
@@ -231,12 +233,12 @@ function FeedbackFormList({
 							onClick={() => void toggleHidden(feedbackForm)}
 							aria-label={`${feedbackForm.isHidden ? "Vis" : "Skjul"} ${feedbackForm.name}`}
 							aria-describedby={`${feedbackForm._id}-visibility`}
-							title={visibilityHint(feedbackForm)}
+							title={formatVisibilityHint(feedbackForm)}
 						>
 							{feedbackForm.isHidden ? <EyeOffIcon /> : <EyeIcon />}
 						</Button>
 						<span id={`${feedbackForm._id}-visibility`} className="sr-only">
-							{visibilityHint(feedbackForm)}
+							{formatVisibilityHint(feedbackForm)}
 						</span>
 					</div>
 				))}

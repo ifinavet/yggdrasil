@@ -3,11 +3,11 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
 import {
-	countedSales,
 	formatNokFromOre,
-	productSalesSummary,
-	semesterLabel,
-	statsWindow,
+	formatSemesterLabel,
+	listCountedSales,
+	listStatsWindow,
+	summarizeProductSales,
 } from "@workspace/shared/products";
 import { Button } from "@workspace/ui/components/button";
 import { Panel, PanelBody } from "@workspace/ui/components/panel";
@@ -17,16 +17,16 @@ import { useMutation, useQuery } from "convex/react";
 import { useMemo } from "react";
 import { notifyProductMutation } from "./notify-product-mutation";
 import ProductForm from "./product-form";
-import { existingSalesNote, toProductFormValues, toProductInput } from "./product-form-values";
+import { formatSalesNote, toProductFormValues, toProductInput } from "./product-form-values";
 import { ChangesPanel, SalesPanel } from "./product-panels";
 import { ProductsBreadcrumb } from "./products-breadcrumb";
-import { currentSemester } from "./semester-select";
+import { getCurrentSemester } from "./semester-select";
 
-function createPriceNote(product: Doc<"products">, soldThisSemester: number) {
+function createPriceNote(product: Doc<"products">, semesterSalesCount: number) {
 	if (product.category === "job_listing" || product.unitPriceOre === undefined) return null;
-	return existingSalesNote(
-		soldThisSemester,
-		semesterLabel(currentSemester()).toLowerCase(),
+	return formatSalesNote(
+		semesterSalesCount,
+		formatSemesterLabel(getCurrentSemester()).toLowerCase(),
 		formatNokFromOre(product.unitPriceOre),
 	);
 }
@@ -37,7 +37,9 @@ export function EditProduct({ id }: Readonly<{ id: Id<"products"> }>) {
 	const update = useMutation(api.products.mutations.update);
 	const setActive = useMutation(api.products.mutations.setActive);
 	const summary = useMemo(
-		() => sales && productSalesSummary(countedSales(sales), statsWindow(currentSemester()), id),
+		() =>
+			sales &&
+			summarizeProductSales(listCountedSales(sales), listStatsWindow(getCurrentSemester()), id),
 		[sales, id],
 	);
 

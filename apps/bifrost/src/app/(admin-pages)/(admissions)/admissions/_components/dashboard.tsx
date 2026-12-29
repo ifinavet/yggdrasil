@@ -4,7 +4,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
 import { type AdmissionsGuideStep, makeSchedulingDays } from "@workspace/shared/admissions";
-import { localDateAndMinute } from "@workspace/shared/time";
+import { getLocalDateMinute } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
@@ -42,11 +42,11 @@ import { MailReview, type Review } from "./mail-review";
 import {
 	type Candidate,
 	type Decision,
-	decisionDelivery,
 	decisionLabels,
+	formatPublicationLabel,
+	getDecisionDeliveryState,
 	type Overview,
 	offerLabels,
-	publicationLabel,
 } from "./model";
 import { SettingsDialog } from "./period/settings-dialog";
 
@@ -88,7 +88,7 @@ export default function AdmissionsDashboard() {
 	const days = [
 		...new Set([
 			...makeSchedulingDays(period.interviewStartAt, period.interviewEndAt, period.timezone),
-			...interviews.map(({ startAt }) => localDateAndMinute(startAt, period.timezone).day),
+			...interviews.map(({ startAt }) => getLocalDateMinute(startAt, period.timezone).day),
 		]),
 	].sort((a, b) => a.localeCompare(b));
 	const current = overview.candidates.find((candidate) => candidate._id === selected);
@@ -103,7 +103,7 @@ export default function AdmissionsDashboard() {
 	const failures = candidates.filter((c) => failedDecisions[c._id]);
 	const saveStatus =
 		failures.length || error ? "Noen vedtak ble ikke lagret" : "Alle endringer er lagret";
-	const guideSteps = availableGuideSteps(period.status, interviews.length, pending.length);
+	const guideSteps = listAvailableGuideSteps(period.status, interviews.length, pending.length);
 	const filtered = candidates.filter(
 		(entry) =>
 			entry.name.toLocaleLowerCase("nb").includes(query.toLocaleLowerCase("nb")) &&
@@ -180,7 +180,10 @@ export default function AdmissionsDashboard() {
 		return true;
 	};
 	const publication = new Map(
-		interviews.map((interview) => [interview._id, publicationLabel(interview, overview.jobs)]),
+		interviews.map((interview) => [
+			interview._id,
+			formatPublicationLabel(interview, overview.jobs),
+		]),
 	);
 	const invitations = candidates.filter(
 		(row) => row.interview && publication.get(row.interview._id) === "Utkast",
@@ -435,7 +438,10 @@ export default function AdmissionsDashboard() {
 								/>
 							</>
 						) : (
-							<DataTable data={filtered} columns={candidateColumns(openCandidate, overview.jobs)} />
+							<DataTable
+								data={filtered}
+								columns={buildCandidateColumns(openCandidate, overview.jobs)}
+							/>
 						)}
 					</>
 				)}
@@ -443,7 +449,7 @@ export default function AdmissionsDashboard() {
 					<CandidateDialog
 						key={current._id}
 						candidate={current}
-						delivery={decisionDelivery(current, overview.jobs)}
+						delivery={getDecisionDeliveryState(current, overview.jobs)}
 						settings={period}
 						team={team}
 						error={failedDecisions[current._id] ?? error}
@@ -630,7 +636,7 @@ function EmptyDashboard() {
 					{view === "selection" ? (
 						<SelectionBoard candidates={[]} onSelect={ignore} onDecisionChange={ignore} />
 					) : (
-						<DataTable data={[]} columns={candidateColumns(ignore)} />
+						<DataTable data={[]} columns={buildCandidateColumns(ignore)} />
 					)}
 				</>
 			)}
@@ -643,7 +649,7 @@ function EmptyDashboard() {
 	);
 }
 
-function availableGuideSteps(
+function listAvailableGuideSteps(
 	status: Doc<"admissionPeriods">["status"],
 	interviewCount: number,
 	pendingCount: number,
@@ -662,7 +668,7 @@ function availableGuideSteps(
 	return steps;
 }
 
-function candidateColumns(
+function buildCandidateColumns(
 	openCandidate: (id: string) => void,
 	jobs: Overview["jobs"] = [],
 ): ColumnDef<DataTableFeatures, Candidate>[] {
@@ -702,7 +708,7 @@ function candidateColumns(
 function replyLabel(candidate: Candidate, jobs: Overview["jobs"]) {
 	if (candidate.offerStatus !== "none") return offerLabels[candidate.offerStatus];
 	if (candidate.decisionSentAt) return "";
-	const delivery = decisionDelivery(candidate, jobs);
+	const delivery = getDecisionDeliveryState(candidate, jobs);
 	if (delivery === "failed") return "Utsending feilet";
 	if (delivery === "queued") return "I kø";
 	if (candidate.decision === "accepted") return "Utkast";

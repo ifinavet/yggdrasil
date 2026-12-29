@@ -4,10 +4,10 @@ import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import {
+	buildOrderListingSchema,
 	type JobListingOrderSettings,
 	LISTING_FIELD_LABELS,
 	type OrderListing,
-	orderListingSchema,
 } from "@workspace/shared/job-listing-orders";
 import { osloToday } from "@workspace/shared/time";
 import { convexErrorMessage } from "@workspace/shared/utils";
@@ -32,7 +32,7 @@ export function OrderItemEditor({
 	const updateItem = useMutation(api.jobListingOrders.admin.updateItem);
 	const form = useForm({
 		defaultValues: listing,
-		validators: { onSubmit: orderListingSchema(settings, osloToday(Date.now())) },
+		validators: { onSubmit: buildOrderListingSchema(settings, osloToday(Date.now())) },
 		onSubmit: async ({ value }) => {
 			try {
 				await updateItem({ itemId, ...value });

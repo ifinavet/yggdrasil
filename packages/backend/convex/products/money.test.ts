@@ -1,9 +1,9 @@
 import {
+	calculateTierTotalOre,
+	convertOreToKroner,
 	formatNokFromOre,
 	kronerToOre,
-	oreToKroner,
 	productInputSchema,
-	tierTotalOre,
 } from "@workspace/shared/products";
 import { describe, expect, it } from "vitest";
 
@@ -16,7 +16,7 @@ const tiers = [
 describe("money", () => {
 	it("converts between kroner and øre without float drift", () => {
 		expect(kronerToOre(19.99)).toBe(1999);
-		expect(oreToKroner(4_000_000)).toBe(40_000);
+		expect(convertOreToKroner(4_000_000)).toBe(40_000);
 	});
 
 	it("formats øre as whole Norwegian kroner", () => {
@@ -31,11 +31,11 @@ describe("money", () => {
 		[4, 1_050_000],
 		[7, 1_800_000],
 	])("prices %i listings as %i øre", (quantity, total) => {
-		expect(tierTotalOre(tiers, quantity)).toBe(total);
+		expect(calculateTierTotalOre(tiers, quantity)).toBe(total);
 	});
 
 	it("prices nothing without tiers", () => {
-		expect(tierTotalOre([], 2)).toBe(0);
+		expect(calculateTierTotalOre([], 2)).toBe(0);
 	});
 });
 

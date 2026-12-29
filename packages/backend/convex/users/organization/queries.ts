@@ -10,13 +10,13 @@ import {
 	userHasRole,
 } from "../../auth/accessRights";
 import { type QueryCtx, query } from "../../functions";
-import { usersWithEmail } from "../../iam/accounts";
-import { accountName } from "../../iam/names";
+import { findUsersByEmail } from "../../iam/accounts";
+import { findAccountName } from "../../iam/names";
 import { fullName } from "../names";
-import { studentForUser } from "../students/helper";
-import { onboardingContact } from "./former";
-import { heldPosition, isOnBoard, positionByName } from "./heldPosition";
-import { internalForCaller } from "./helper";
+import { findStudentByUser } from "../students/helper";
+import { loadOnboardingContact } from "./former";
+import { findPositionByName, isOnBoard, loadHeldPosition } from "./heldPosition";
+import { findCallerInternal } from "./helper";
 import { groupName } from "./membership";
 
 const MAX_PENDING = 200;
@@ -26,11 +26,11 @@ export const getBoardMemberByPosition = query({
 		position: v.string(),
 	},
 	handler: async (ctx, { position }) => {
-		const held = await positionByName(ctx, position);
-		if (!held) return null;
+		const boardPosition = await findPositionByName(ctx, position);
+		if (!boardPosition) return null;
 		const member = await ctx.db
 			.query("internals")
-			.withIndex("by_positionId", (q) => q.eq("positionId", held._id))
+			.withIndex("by_positionId", (q) => q.eq("positionId", boardPosition._id))
 			.first();
 
 		if (!member) {
@@ -43,8 +43,8 @@ export const getBoardMemberByPosition = query({
 		}
 
 		return {
-			position: held.name,
-			positionEmail: held.email,
+			position: boardPosition.name,
+			positionEmail: boardPosition.email,
 			firstName: user.firstName,
 			lastName: user.lastName,
 			email: user.email,
@@ -59,7 +59,7 @@ export async function loadBoard(ctx: QueryCtx) {
 		members.map(async (member) => {
 			const [user, position] = await Promise.all([
 				ctx.db.get(member.userId),
-				heldPosition(ctx, member),
+				loadHeldPosition(ctx, member),
 			]);
 			return { member, user, position };
 		}),
@@ -130,7 +130,7 @@ export const getAll = query({
 				return {
 					_id,
 					userId,
-					position: (await heldPosition(ctx, member)).name,
+					position: (await loadHeldPosition(ctx, member)).name,
 					group: await groupName(ctx, member),
 					semesterPlanAccess,
 					fullName: user ? `${user.firstName} ${user.lastName}` : "Ukjent, Error",
@@ -145,14 +145,14 @@ async function getStudyProgram(
 	userId: Id<"users"> | undefined,
 	uioEmail: string | undefined,
 ) {
-	const own = userId ? await studentForUser(ctx, userId) : null;
-	if (own || !uioEmail) return own?.studyProgram;
-	const users = await usersWithEmail(ctx, [uioEmail]);
-	const students = await Promise.all(users.map(({ _id }) => studentForUser(ctx, _id)));
+	const userStudent = userId ? await findStudentByUser(ctx, userId) : null;
+	if (userStudent || !uioEmail) return userStudent?.studyProgram;
+	const users = await findUsersByEmail(ctx, [uioEmail]);
+	const students = await Promise.all(users.map(({ _id }) => findStudentByUser(ctx, _id)));
 	return students.find((student) => student !== null)?.studyProgram;
 }
 
-async function managementDetails(
+async function loadManagementDetails(
 	ctx: QueryCtx,
 	userId: Id<"users">,
 	account: Doc<"memberAccounts"> | null,
@@ -173,7 +173,7 @@ export const getAllInternals = query({
 		const caller = await requireRole(ctx, internalRoles);
 		const [isAdmin, own, internals] = await Promise.all([
 			userHasRole(ctx, caller._id, adminRoles),
-			internalForCaller(ctx, caller._id),
+			findCallerInternal(ctx, caller._id),
 			ctx.db.query("internals").collect(),
 		]);
 
@@ -181,7 +181,7 @@ export const getAllInternals = query({
 			internals.map(async (member) => {
 				const { _id, userId, termStartsOn, termEndsOn, contact } = member;
 				const [position, user, account] = await Promise.all([
-					heldPosition(ctx, member),
+					loadHeldPosition(ctx, member),
 					ctx.db.get(userId),
 					ctx.db
 						.query("memberAccounts")
@@ -206,7 +206,7 @@ export const getAllInternals = query({
 					studyProgram: await getStudyProgram(ctx, userId, account?.uioEmail),
 					image: user?.image,
 					isSelf: _id === own?._id,
-					...(isAdmin ? await managementDetails(ctx, userId, account) : {}),
+					...(isAdmin ? await loadManagementDetails(ctx, userId, account) : {}),
 				};
 			}),
 		);
@@ -227,8 +227,8 @@ export const getPendingMembers = query({
 				pending: true as const,
 				position: NO_POSITION,
 				group: await groupName(ctx, account),
-				contact: (await onboardingContact(ctx, account)).contact ?? {},
-				fullName: fullName(await accountName(ctx, account)),
+				contact: (await loadOnboardingContact(ctx, account)).contact ?? {},
+				fullName: fullName(await findAccountName(ctx, account)),
 				email: account.workspaceEmail,
 				uioEmail: account.uioEmail,
 				studyProgram: await getStudyProgram(ctx, undefined, account.uioEmail),

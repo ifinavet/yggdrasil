@@ -92,8 +92,8 @@ describe("public token feedback", () => {
 	it("resolves without login, exposes only form details, and never writes on reads", async () => {
 		const { backend, eventId, inviteId, deliveryId } = await setupTokenFeedback();
 		const event = await backend.run((ctx) => ctx.db.get(eventId));
-		const inviteBefore = await backend.run((ctx) => ctx.db.get(inviteId));
-		const deliveryBefore = await backend.run((ctx) => ctx.db.get(deliveryId));
+		const originalInvite = await backend.run((ctx) => ctx.db.get(inviteId));
+		const originalDelivery = await backend.run((ctx) => ctx.db.get(deliveryId));
 		const expected = {
 			status: "open",
 			event: { title: event?.title, eventStart: event?.eventStart },
@@ -102,8 +102,8 @@ describe("public token feedback", () => {
 		};
 		expect(await backend.action(resolveToken, { token })).toEqual(expected);
 		expect(await backend.action(resolveToken, { token })).toEqual(expected);
-		expect(await backend.run((ctx) => ctx.db.get(inviteId))).toEqual(inviteBefore);
-		expect(await backend.run((ctx) => ctx.db.get(deliveryId))).toEqual(deliveryBefore);
+		expect(await backend.run((ctx) => ctx.db.get(inviteId))).toEqual(originalInvite);
+		expect(await backend.run((ctx) => ctx.db.get(deliveryId))).toEqual(originalDelivery);
 		expect(await backend.run((ctx) => ctx.db.query("formResponses").collect())).toEqual([]);
 		expect(
 			await backend.run((ctx) => ctx.db.system.query("_scheduled_functions").collect()),
@@ -343,7 +343,7 @@ describe("public token feedback", () => {
 
 describe("signed-in invite feedback", () => {
 	const resolveInvite = api.feedback.responses.actions.resolveOwnFeedbackInvite;
-	const submitOwn = api.feedback.responses.mutations.submitOwnFeedbackResponse;
+	const submitOwnResponse = api.feedback.responses.mutations.submitOwnFeedbackResponse;
 	const pending = api.feedback.responses.queries.myPendingFeedback;
 	beforeEach(() => {
 		vi.useFakeTimers();
@@ -355,7 +355,7 @@ describe("signed-in invite feedback", () => {
 		const owner = asUser(backend, recipient);
 		for (const client of [backend, publisherClient]) {
 			expect(await client.action(resolveInvite, { inviteId })).toEqual({ status: "invalid" });
-			expect(await client.mutation(submitOwn, { inviteId, answers })).toEqual({
+			expect(await client.mutation(submitOwnResponse, { inviteId, answers })).toEqual({
 				status: "invalid",
 			});
 		}
@@ -363,7 +363,7 @@ describe("signed-in invite feedback", () => {
 			status: "invalid",
 		});
 		expect(await owner.action(resolveInvite, { inviteId })).toMatchObject({ status: "open" });
-		expect(await owner.mutation(submitOwn, { inviteId, answers })).toEqual({
+		expect(await owner.mutation(submitOwnResponse, { inviteId, answers })).toEqual({
 			status: "submitted",
 		});
 		expect(await backend.run((ctx) => ctx.db.query("formResponses").collect())).toHaveLength(1);
@@ -406,7 +406,7 @@ describe("signed-in invite feedback", () => {
 			companyName: company?.name,
 			firstName: "Test",
 		});
-		await owner.mutation(submitOwn, { inviteId: newerInviteId, answers });
+		await owner.mutation(submitOwnResponse, { inviteId: newerInviteId, answers });
 		expect(await owner.query(pending, { now })).toEqual({
 			inviteId,
 			companyName: company?.name,

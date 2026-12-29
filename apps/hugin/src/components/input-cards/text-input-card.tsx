@@ -3,7 +3,7 @@ import { CharacterCount } from "@workspace/ui/components/character-count";
 import { isFieldInvalid } from "@workspace/ui/components/form-fields";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { cn } from "@workspace/ui/lib/utils";
-import { fieldErrorText, QuestionBlock, questionIds } from "./question-block";
+import { buildQuestionIds, formatFieldError, QuestionBlock } from "./question-block";
 
 const MAX_LENGTH = 1000;
 
@@ -23,7 +23,7 @@ export function TextInputCard({
 	const invalid = isFieldInvalid(field);
 	const value = String(field.state.value ?? "");
 	const counterId = `${field.name}-counter`;
-	const { promptId, errorId } = questionIds(field.name);
+	const { promptId, errorId } = buildQuestionIds(field.name);
 
 	return (
 		<QuestionBlock
@@ -31,7 +31,7 @@ export function TextInputCard({
 			number={number}
 			label={label}
 			invalid={invalid}
-			error={fieldErrorText(field)}
+			error={formatFieldError(field)}
 		>
 			<Textarea
 				id={field.name}

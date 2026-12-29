@@ -28,7 +28,7 @@ const opensAt = Date.UTC(2026, 8, 23, 6);
 const token = "a".repeat(43);
 const url = `${HUGIN_LOCAL_URL}/feedback#token=${token}`;
 
-async function fixture() {
+async function createDeliveryFixture() {
 	const { t, companyId } = await setup();
 	const user = await insertUser(t, "feedback@example.test");
 	await grantRole(t, user._id, "super-admin");
@@ -96,7 +96,7 @@ afterEach(() => {
 	vi.unstubAllEnvs();
 });
 
-async function eventCallback(
+async function buildEmailCallback(
 	type: EmailEvent["type"],
 	id: string,
 ): Promise<{ id: EmailId; event: EmailEvent }> {
@@ -119,7 +119,7 @@ async function eventCallback(
 
 describe("feedback delivery", () => {
 	it("captures a rendered invitation locally and resolves the real fragment token", async () => {
-		const { t, args } = await fixture();
+		const { t, args } = await createDeliveryFixture();
 		await t.action(send, args);
 		const captures = await t.run((ctx) => ctx.db.query("feedbackLocalEmails").collect());
 		expect(captures).toHaveLength(1);
@@ -154,13 +154,13 @@ describe("feedback delivery", () => {
 		["unpublished", { published: false }],
 		["external", { externalEvent: true }],
 	] as const)("keeps sending an open campaign after the event is %s", async (_, patch) => {
-		const { t, args, eventId } = await fixture();
+		const { t, args, eventId } = await createDeliveryFixture();
 		await t.run((ctx) => ctx.db.patch(eventId, patch));
 		await t.action(send, args);
 		expect(await t.run((ctx) => ctx.db.query("feedbackLocalEmails").collect())).toHaveLength(1);
 	});
 	it("signs with Navet's arrangement address when the event has no lead organizer", async () => {
-		const { t, args, eventId } = await fixture();
+		const { t, args, eventId } = await createDeliveryFixture();
 		const helper = await insertUser(t, "helper@ifinavet.no", { firstName: "Mia" });
 		await t.run((ctx) =>
 			ctx.db.insert("eventOrganizers", { eventId, userId: helper._id, role: "medhjelper" }),
@@ -171,7 +171,7 @@ describe("feedback delivery", () => {
 		});
 	});
 	it("signs with the lead organizer's name and email", async () => {
-		const { t, args, eventId } = await fixture();
+		const { t, args, eventId } = await createDeliveryFixture();
 		const lead = await insertUser(t, "ola.nordmann@ifinavet.no", {
 			firstName: "Ola",
 			lastName: "Nordmann",
@@ -183,7 +183,7 @@ describe("feedback delivery", () => {
 		expect(capture?.html).toContain("mailto:ola.nordmann@ifinavet.no");
 	});
 	it("signs with Navet's address when the lead organizer's account was deleted", async () => {
-		const { t, args, eventId } = await fixture();
+		const { t, args, eventId } = await createDeliveryFixture();
 		const lead = await insertUser(t, "ola.nordmann@ifinavet.no");
 		await insertOrganizer(t, eventId, lead._id);
 		await t.mutation(internal.users.clerk.mutations.deleteFromClerk, {
@@ -194,12 +194,12 @@ describe("feedback delivery", () => {
 		});
 	});
 	it("does not prepare mail for a recipient whose account was deleted", async () => {
-		const { t, args, user } = await fixture();
+		const { t, args, user } = await createDeliveryFixture();
 		await t.run((ctx) => ctx.db.patch(user._id, { deleted: true, email: "" }));
 		expect(await t.query(messages.prepareEmail, { ...args, now: opensAt })).toBeNull();
 	});
 	it("does not prepare mail once the hosting company is deleted", async () => {
-		const { t, args, eventId } = await fixture();
+		const { t, args, eventId } = await createDeliveryFixture();
 		await t.run(async (ctx) => {
 			const event = await ctx.db.get(eventId);
 			if (event) await ctx.db.delete(event.hostingCompany);
@@ -207,7 +207,7 @@ describe("feedback delivery", () => {
 		expect(await t.query(messages.prepareEmail, { ...args, now: opensAt })).toBeNull();
 	});
 	it("rechecks answers after rendering, before enqueue", async () => {
-		const { t, args, email, inviteId } = await fixture();
+		const { t, args, email, inviteId } = await createDeliveryFixture();
 		expect(await t.query(messages.prepareEmail, { ...args, now: opensAt })).not.toBeNull();
 		await t.run((ctx) => ctx.db.patch(inviteId, { responded: true }));
 		expect(await t.mutation(messages.enqueueEmail, email)).toBeNull();
@@ -215,7 +215,7 @@ describe("feedback delivery", () => {
 	it.each(["responded", "bounced", "complained"] as const)(
 		"suppresses %s invitations",
 		async (field) => {
-			const { t, args, inviteId } = await fixture();
+			const { t, args, inviteId } = await createDeliveryFixture();
 			await t.run((ctx) => ctx.db.patch(inviteId, { [field]: true }));
 			await t.action(send, args);
 			expect(await t.run((ctx) => ctx.db.query("feedbackDeliveries").collect())).toEqual([]);
@@ -236,7 +236,7 @@ describe("feedback delivery", () => {
 		"missingUser",
 		"existingResponse",
 	])("fails closed for %s", async (scenario) => {
-		const f = await fixture();
+		const f = await createDeliveryFixture();
 		await f.t.run(async (ctx) => {
 			switch (scenario) {
 				case "missingInvite":
@@ -289,13 +289,13 @@ describe("feedback delivery", () => {
 		expect(await f.t.mutation(messages.enqueueEmail, f.email)).toBeNull();
 	});
 	it("rejects malformed rounds and tokens without creating a delivery", async () => {
-		const { t, email } = await fixture();
+		const { t, email } = await createDeliveryFixture();
 		await expect(t.mutation(messages.enqueueEmail, { ...email, token: "short" })).rejects.toThrow();
 		await expect(t.mutation(messages.enqueueEmail, { ...email, round: 1 as 0 })).rejects.toThrow();
 		expect(await t.run((ctx) => ctx.db.query("feedbackDeliveries").collect())).toEqual([]);
 	});
 	it("sends each reminder once, stops after submission, and accepts older links", async () => {
-		const { t, args } = await fixture();
+		const { t, args } = await createDeliveryFixture();
 		for (const round of [0, 3, 7] as const) {
 			vi.setSystemTime(feedbackRoundAt(opensAt, round));
 			await t.action(send, { ...args, round });
@@ -320,7 +320,7 @@ describe("feedback delivery", () => {
 		expect(await t.run((ctx) => ctx.db.query("feedbackDeliveries").collect())).toHaveLength(3);
 	});
 	it("names the recipient and escalates reminder copy up to the last round", async () => {
-		const { t, args } = await fixture();
+		const { t, args } = await createDeliveryFixture();
 		for (const round of [3, 11] as const) {
 			vi.setSystemTime(feedbackRoundAt(opensAt, round));
 			await t.action(send, { ...args, round });
@@ -336,7 +336,7 @@ describe("feedback delivery", () => {
 		}
 	});
 	it("falls back to an unnamed greeting when the recipient has no first name", async () => {
-		const { t, args } = await fixture();
+		const { t, args } = await createDeliveryFixture();
 		await t.run(async (ctx) => {
 			const users = await ctx.db.query("users").collect();
 			for (const { _id } of users) await ctx.db.patch(_id, { firstName: " " });
@@ -348,7 +348,7 @@ describe("feedback delivery", () => {
 		expect(email?.html).toContain("Hei,");
 	});
 	it("uses the deployed Hugin URL outside local development", async () => {
-		const { t, args } = await fixture();
+		const { t, args } = await createDeliveryFixture();
 		vi.stubEnv("APP_ENV", "test");
 		vi.stubEnv("CONVEX_CLOUD_URL", "https://example.convex.cloud");
 		trackedEmail.config.apiKey = "re_test";
@@ -362,7 +362,7 @@ describe("feedback delivery", () => {
 		);
 	});
 	it("does not bcc organizers on the form sent to each student", async () => {
-		const { t, args, eventId } = await fixture();
+		const { t, args, eventId } = await createDeliveryFixture();
 		const lead = await insertUser(t, "lead@example.test");
 		await insertOrganizer(t, eventId, lead._id);
 		vi.stubEnv("APP_ENV", "test");
@@ -374,7 +374,7 @@ describe("feedback delivery", () => {
 		vi.restoreAllMocks();
 	});
 	it("identifies each automatic email by its invite and round", async () => {
-		const { t, email, inviteId } = await fixture();
+		const { t, email, inviteId } = await createDeliveryFixture();
 		expect(await t.mutation(messages.enqueueEmail, email)).toBe(`local:feedback:${inviteId}:0`);
 		vi.setSystemTime(feedbackRoundAt(opensAt, 3));
 		vi.stubEnv("APP_ENV", "test");
@@ -386,7 +386,7 @@ describe("feedback delivery", () => {
 		vi.restoreAllMocks();
 	});
 	it("queues through the real Resend component atomically and cancels waiting mail", async () => {
-		const { t, email, inviteId, campaignId } = await fixture();
+		const { t, email, inviteId, campaignId } = await createDeliveryFixture();
 		vi.stubEnv("APP_ENV", "test");
 		trackedEmail.config.apiKey = "re_test";
 		const id = (await t.mutation(messages.enqueueEmail, email)) as EmailId;
@@ -402,7 +402,7 @@ describe("feedback delivery", () => {
 		await t.run((ctx) => cancelInvitationEmails(ctx, inviteId));
 	});
 	it("handles duplicate and out-of-order callbacks without clearing delivery flags", async () => {
-		const { t, email, inviteId } = await fixture();
+		const { t, email, inviteId } = await createDeliveryFixture();
 		const id = (await t.mutation(messages.enqueueEmail, email)) ?? "";
 		for (const type of [
 			"email.delivered",
@@ -412,23 +412,23 @@ describe("feedback delivery", () => {
 			"email.delivered",
 			"email.delivery_delayed",
 		] as const)
-			await t.mutation(messages.onEmailEvent, await eventCallback(type, id));
+			await t.mutation(messages.onEmailEvent, await buildEmailCallback(type, id));
 		expect(await t.run((ctx) => ctx.db.get(inviteId))).toMatchObject({
 			sent: true,
 			delivered: true,
 			bounced: true,
 			complained: true,
 		});
-		await t.mutation(messages.onEmailEvent, await eventCallback("email.sent", "unknown"));
+		await t.mutation(messages.onEmailEvent, await buildEmailCallback("email.sent", "unknown"));
 		await t.run((ctx) => ctx.db.delete(inviteId));
-		await t.mutation(messages.onEmailEvent, await eventCallback("email.sent", id));
+		await t.mutation(messages.onEmailEvent, await buildEmailCallback("email.sent", id));
 	});
 });
 
 describe("campaign lifecycle", () => {
 	it("schedules next morning in Oslo, reschedules before opening, and ignores stale jobs", async () => {
 		vi.setSystemTime(opensAt - 86400000);
-		const f = await fixture();
+		const f = await createDeliveryFixture();
 		await f.t.run((ctx) => ctx.db.delete(f.campaignId));
 		await f.client.mutation(api.feedback.events.updateEventFeedbackSettings, {
 			eventId: f.eventId,
@@ -484,7 +484,7 @@ describe("campaign lifecycle", () => {
 	it.each(["missing", "cancelled", "closed"] as const)(
 		"allows ordinary edits and bulk publication of past events with a %s campaign",
 		async (status) => {
-			const f = await fixture();
+			const f = await createDeliveryFixture();
 			await f.t.run(async (ctx) => {
 				if (status === "missing") await ctx.db.delete(f.campaignId);
 				else await ctx.db.patch(f.campaignId, { status, formVersionId: undefined });
@@ -519,7 +519,7 @@ describe("campaign lifecycle", () => {
 		"skips invalid passive scheduling: %s",
 		async (reason) => {
 			if (reason === "unpublishedForm") vi.setSystemTime(opensAt - 86400000);
-			const f = await fixture();
+			const f = await createDeliveryFixture();
 			await f.t.run((ctx) => ctx.db.delete(f.campaignId));
 			if (reason === "unpublishedForm") await f.t.run((ctx) => ctx.db.delete(f.versionId));
 			await f.t.run((ctx) => syncFeedbackCampaign(ctx, f.eventId));
@@ -540,7 +540,7 @@ describe("campaign lifecycle", () => {
 		},
 	);
 	it("rejects explicit activation of a past event without saving the flag", async () => {
-		const f = await fixture();
+		const f = await createDeliveryFixture();
 		await f.t.run(async (ctx) => {
 			await ctx.db.delete(f.campaignId);
 			await ctx.db.patch(f.eventId, { feedbackEnabled: false });
@@ -555,7 +555,7 @@ describe("campaign lifecycle", () => {
 	});
 	it("never sends historical campaigns automatically and requires a published form", async () => {
 		vi.setSystemTime(opensAt - 86400000);
-		const f = await fixture();
+		const f = await createDeliveryFixture();
 		await f.t.run((ctx) => ctx.db.delete(f.campaignId));
 		await f.t.run((ctx) => ctx.db.delete(f.versionId));
 		await expect(
@@ -574,7 +574,7 @@ describe("campaign lifecycle", () => {
 		"cancels on %s and re-enables only an unopened campaign",
 		async (reason) => {
 			vi.setSystemTime(opensAt - 86400000);
-			const f = await fixture();
+			const f = await createDeliveryFixture();
 			await f.t.run(async (ctx) => {
 				await ctx.db.patch(f.campaignId, { status: "scheduled", formVersionId: undefined });
 				await ctx.db.delete(f.inviteId);
@@ -615,7 +615,7 @@ describe("campaign lifecycle", () => {
 		"external",
 		"missingForm",
 	])("does not open %s campaigns", async (reason) => {
-		const f = await fixture();
+		const f = await createDeliveryFixture();
 		await f.t.run(async (ctx) => {
 			await ctx.db.patch(f.campaignId, { status: "scheduled", formVersionId: undefined });
 			await ctx.db.delete(f.inviteId);
@@ -635,7 +635,7 @@ describe("campaign lifecycle", () => {
 		await f.t.mutation(campaigns.closeCampaign, { campaignId: f.campaignId, generation: 1 });
 	});
 	it("invites only attended registered participants, once, excluding organizers", async () => {
-		const f = await fixture();
+		const f = await createDeliveryFixture();
 		for (const kind of [
 			"confirmed",
 			"late",
@@ -672,7 +672,7 @@ describe("campaign lifecycle", () => {
 		expect(await f.t.run((ctx) => ctx.db.query("feedbackInvites").collect())).toHaveLength(3);
 	});
 	it("keeps inviting participants of an open campaign after the event is unpublished", async () => {
-		const f = await fixture();
+		const f = await createDeliveryFixture();
 		const participant = await insertUser(f.t, "late-invite@example.test");
 		const registration = await insertRegistration(f.t, f.eventId, participant._id, "registered");
 		await f.t.run(async (ctx) => {
@@ -689,7 +689,7 @@ describe("campaign lifecycle", () => {
 	it.each(["missing", "stale", "closed", "expired", "missingEvent"])(
 		"stops participant pagination for %s",
 		async (reason) => {
-			const f = await fixture();
+			const f = await createDeliveryFixture();
 			await f.t.run(async (ctx) => {
 				if (reason === "missing") await ctx.db.delete(f.campaignId);
 				if (reason === "stale") await ctx.db.patch(f.campaignId, { generation: 2 });
@@ -707,8 +707,10 @@ describe("campaign lifecycle", () => {
 		},
 	);
 	it("keeps Oslo clock time over daylight-saving changes", () => {
-		const beforeDst = Date.parse("2026-10-24T08:00:00+02:00");
-		expect(new Date(feedbackRoundAt(beforeDst, 3)).toISOString()).toBe("2026-10-27T07:00:00.000Z");
+		const preDstTimestamp = Date.parse("2026-10-24T08:00:00+02:00");
+		expect(new Date(feedbackRoundAt(preDstTimestamp, 3)).toISOString()).toBe(
+			"2026-10-27T07:00:00.000Z",
+		);
 	});
 });
 
@@ -716,7 +718,7 @@ describe("durable workflow integration", () => {
 	it.each([true, false])(
 		"runs the real campaign workflow with event enabled=%s",
 		async (enabled) => {
-			const f = await fixture();
+			const f = await createDeliveryFixture();
 			await f.t.run(async (ctx) => {
 				await ctx.db.patch(f.campaignId, { status: "scheduled", formVersionId: undefined });
 				await ctx.db.patch(f.eventId, { feedbackEnabled: enabled });
@@ -747,7 +749,7 @@ describe("durable workflow integration", () => {
 	])(
 		"invites attendance marked on day $day with rounds $rounds",
 		async ({ day, rounds }) => {
-			const f = await fixture();
+			const f = await createDeliveryFixture();
 			const participant = await insertUser(f.t, "marked-late@example.test");
 			await insertStudent(f.t, participant._id);
 			const registrationId = await insertRegistration(
@@ -786,7 +788,7 @@ describe("durable workflow integration", () => {
 	it.each(["no_show", "waitlist", "scheduled", "closed"] as const)(
 		"does not invite late attendance for %s",
 		async (reason) => {
-			const f = await fixture();
+			const f = await createDeliveryFixture();
 			const participant = await insertUser(f.t, "not-invited@example.test");
 			await insertStudent(f.t, participant._id);
 			const registrationId = await insertRegistration(
@@ -805,7 +807,7 @@ describe("durable workflow integration", () => {
 		},
 	);
 	it("continues bounded invitation and cancellation batches", async () => {
-		const f = await fixture();
+		const f = await createDeliveryFixture();
 		for (let index = 0; index < 51; index++) {
 			const user = await insertUser(f.t, `batch-${index}@example.test`);
 			await insertRegistration(f.t, f.eventId, user._id, "registered");
@@ -844,10 +846,10 @@ describe("durable workflow integration", () => {
 
 describe("feedback email webhook", () => {
 	it("verifies signatures through the real HTTP route", async () => {
-		const { t } = await fixture();
+		const { t } = await createDeliveryFixture();
 		const secret = "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw";
 		trackedEmail.config.webhookSecret = secret;
-		const event = await eventCallback("email.sent", "unrelated-email");
+		const event = await buildEmailCallback("email.sent", "unrelated-email");
 		const body = JSON.stringify(event.event);
 		const headers = {
 			"svix-id": "msg_feedback",
@@ -867,7 +869,7 @@ describe("feedback email webhook", () => {
 });
 
 it("keeps an open campaign running when the event is unpublished", async () => {
-	const f = await fixture();
+	const f = await createDeliveryFixture();
 	await f.client.mutation(api.events.mutations.updatePublishedStatus, {
 		ids: [f.eventId],
 		newPublishedStatus: false,
@@ -884,7 +886,7 @@ it.each([
 ] as const)(
 	"opens a campaign with manually sent forms even if the event is %s",
 	async (_, patch) => {
-		const f = await fixture();
+		const f = await createDeliveryFixture();
 		await f.t.run(async (ctx) => {
 			await ctx.db.patch(f.campaignId, { status: "scheduled", formVersionId: undefined });
 			await ctx.db.patch(f.eventId, patch);
@@ -900,7 +902,7 @@ describe("closing feedback early", () => {
 	const close = api.feedback.events.closeEventFeedback;
 
 	it("lets an internal close after the first answer, stops reminders and builds the report", async () => {
-		const f = await fixture();
+		const f = await createDeliveryFixture();
 		const internalUser = await insertUser(f.t, "internal@example.test");
 		await grantRole(f.t, internalUser._id, "internal");
 		const internalClient = asUser(f.t, internalUser);
@@ -912,12 +914,12 @@ describe("closing feedback early", () => {
 		await expect(internalClient.mutation(close, { eventId: f.eventId })).rejects.toThrow(
 			"minst én har svart",
 		);
-		const other = await insertUser(f.t, "other@example.test");
+		const secondUser = await insertUser(f.t, "other@example.test");
 		const otherInviteId = await f.t.run(async (ctx) => {
 			await ctx.db.patch(f.inviteId, { responded: true });
 			return ctx.db.insert("feedbackInvites", {
 				campaignId: f.campaignId,
-				userId: other._id,
+				userId: secondUser._id,
 				registrationId: f.registrationId,
 				responded: false,
 				bounced: false,
@@ -947,22 +949,22 @@ describe("delivery status", () => {
 	const getStatus = api.feedback.delivery.status.getEventFeedbackDelivery;
 
 	it("records the delivery outcome and keeps a failure once reported", async () => {
-		const { t, email } = await fixture();
+		const { t, email } = await createDeliveryFixture();
 		const id = (await t.mutation(messages.enqueueEmail, email)) ?? "";
-		const outcome = async () =>
+		const findDeliveryOutcome = async () =>
 			(await t.run((ctx) => ctx.db.query("feedbackDeliveries").first()))?.outcome;
-		await t.mutation(messages.onEmailEvent, await eventCallback("email.sent", id));
-		expect(await outcome()).toBeUndefined();
-		await t.mutation(messages.onEmailEvent, await eventCallback("email.delivered", id));
-		expect(await outcome()).toBe("delivered");
-		await t.mutation(messages.onEmailEvent, await eventCallback("email.bounced", id));
-		expect(await outcome()).toBe("failed");
-		await t.mutation(messages.onEmailEvent, await eventCallback("email.delivered", id));
-		expect(await outcome()).toBe("failed");
+		await t.mutation(messages.onEmailEvent, await buildEmailCallback("email.sent", id));
+		expect(await findDeliveryOutcome()).toBeUndefined();
+		await t.mutation(messages.onEmailEvent, await buildEmailCallback("email.delivered", id));
+		expect(await findDeliveryOutcome()).toBe("delivered");
+		await t.mutation(messages.onEmailEvent, await buildEmailCallback("email.bounced", id));
+		expect(await findDeliveryOutcome()).toBe("failed");
+		await t.mutation(messages.onEmailEvent, await buildEmailCallback("email.delivered", id));
+		expect(await findDeliveryOutcome()).toBe("failed");
 	});
 
 	it("records invitation workflows that fail after their retries", async () => {
-		const { t, inviteId } = await fixture();
+		const { t, inviteId } = await createDeliveryFixture();
 		const complete = (
 			result: { kind: "success"; returnValue: null } | { kind: "failed"; error: string },
 		) =>
@@ -980,15 +982,15 @@ describe("delivery status", () => {
 	});
 
 	it("summarizes rounds, answers and failures for the latest campaign", async () => {
-		const f = await fixture();
+		const f = await createDeliveryFixture();
 		const id = (await f.t.mutation(messages.enqueueEmail, f.email)) ?? "";
-		await f.t.mutation(messages.onEmailEvent, await eventCallback("email.delivered", id));
-		const other = await insertUser(f.t, "other@example.test");
+		await f.t.mutation(messages.onEmailEvent, await buildEmailCallback("email.delivered", id));
+		const secondUser = await insertUser(f.t, "other@example.test");
 		await f.t.run(async (ctx) => {
 			await ctx.db.patch(f.inviteId, { responded: true });
 			await ctx.db.insert("feedbackInvites", {
 				campaignId: f.campaignId,
-				userId: other._id,
+				userId: secondUser._id,
 				registrationId: f.registrationId,
 				responded: false,
 				bounced: false,
@@ -1016,7 +1018,7 @@ describe("delivery status", () => {
 	});
 
 	it("counts attending organizers as skipped", async () => {
-		const f = await fixture();
+		const f = await createDeliveryFixture();
 		for (const kind of ["confirmed", "late", "no_show", "unregistered"] as const) {
 			const user = await insertUser(f.t, `${kind}@ifinavet.no`);
 			await insertOrganizer(f.t, f.eventId, user._id);
@@ -1030,7 +1032,7 @@ describe("delivery status", () => {
 	});
 
 	it("hides campaigns that never started and shows cancelled ones with a failure", async () => {
-		const f = await fixture();
+		const f = await createDeliveryFixture();
 		await f.t.run((ctx) => ctx.db.patch(f.campaignId, { status: "cancelled" }));
 		expect(await f.client.query(getStatus, { eventId: f.eventId })).toBeNull();
 		await f.t.run((ctx) =>
@@ -1045,7 +1047,7 @@ describe("delivery status", () => {
 	});
 
 	it("requires an internal role", async () => {
-		const f = await fixture();
+		const f = await createDeliveryFixture();
 		const student = await insertUser(f.t, "student@example.test");
 		await expect(asUser(f.t, student).query(getStatus, { eventId: f.eventId })).rejects.toThrow();
 	});

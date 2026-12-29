@@ -2,16 +2,17 @@
 
 import {
 	type BarRow,
+	buildFillTimeBars,
 	COMPANY_KIND_LABELS,
+	calculateBucketDemand,
 	companyKind,
-	demandByEventBucket,
 	eventsInScope,
-	fillTimeBars,
 	filterProduct,
 	foodBuckets,
 	getCapacity,
 	getDemand,
 	getFillTime,
+	getWeekdayBucket,
 	type InsightEvent,
 	lastYearValue,
 	listOffers,
@@ -24,7 +25,6 @@ import {
 	WEEK_LABELS,
 	WEEKDAY_LABELS,
 	weekBucket,
-	weekdayBucket,
 } from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
 import {
@@ -44,7 +44,7 @@ import {
 	rowsBreakdown,
 	Track,
 } from "./bars";
-import { demandBreakdown, mostWantedFirst } from "./demand-bars";
+import { buildDemandBreakdown, sortRowsByDemand } from "./demand-bars";
 import { FilterSelect } from "./filter-select";
 import {
 	axisRange,
@@ -166,9 +166,9 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 	const { now, semesters, scope, season, running, params } = useInsight();
 	const seasonFilter = useSeasonFilter();
 	const product = params.get("foodProduct");
-	const fillBy =
+	const fillGrouping =
 		FILL_GROUPINGS.find(({ value }) => value === params.get("fillBy")) ?? FILL_GROUPINGS[0];
-	const capBy = params.get("capBy") === "uke" ? "uke" : "produkt";
+	const capacityGrouping = params.get("capBy") === "uke" ? "uke" : "produkt";
 
 	const points = valuesPerSemester(events, semesters, getDemand);
 	const lastYear = lastYearValue(events, now, getDemand);
@@ -221,63 +221,63 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 	const foodEvents = filterProduct(scoped, product);
 	const foods = foodBuckets(foodEvents);
 
-	const capacityBy =
-		capBy === "uke"
+	const capacityRows =
+		capacityGrouping === "uke"
 			? buildCapacityRows(scoped, WEEK_LABELS, (event) => weekBucket(event, starts))
 			: buildCapacityRows(scoped, products.labels, products.bucketIndex);
 
 	const fillBuckets = {
 		produkt: products,
-		ukedag: { labels: WEEKDAY_LABELS, bucketIndex: weekdayBucket },
+		ukedag: { labels: WEEKDAY_LABELS, bucketIndex: getWeekdayBucket },
 		uke: {
 			labels: WEEK_LABELS,
 			bucketIndex: (event: InsightEvent) => weekBucket(event, starts),
 		},
-	}[fillBy.value];
-	const fillBars = fillTimeBars(scoped, fillBuckets.labels, fillBuckets.bucketIndex);
+	}[fillGrouping.value];
+	const fillBars = buildFillTimeBars(scoped, fillBuckets.labels, fillBuckets.bucketIndex);
 	const fillMedian = getFillTime(scoped).median;
 
 	const items: (Breakdown | null)[] = [
-		fillTimeBreakdown(fillBars, fillMedian, fillBy.column, {
+		fillTimeBreakdown(fillBars, fillMedian, fillGrouping.column, {
 			controls: (
 				<FilterSelect
 					label="Fordel tiden til det blir fullt"
-					value={fillBy.value}
+					value={fillGrouping.value}
 					options={FILL_GROUPINGS}
 					onChange={(value) => params.update({ fillBy: value === "produkt" ? null : value })}
 				/>
 			),
-			alwaysShowControls: fillBy.value !== "produkt",
+			alwaysShowControls: fillGrouping.value !== "produkt",
 		}),
-		demandBreakdown(
+		buildDemandBreakdown(
 			"storrelse",
 			{ title: "Er store arrangementer vanskeligere å fylle?", column: "Størrelse" },
-			demandByEventBucket(scoped, SIZE_LABELS, (event) => sizeBucket(event.limit)),
+			calculateBucketDemand(scoped, SIZE_LABELS, (event) => sizeBucket(event.limit)),
 		),
-		demandBreakdown(
+		buildDemandBreakdown(
 			"uke",
 			{ title: "Når i semesteret vil flest være med?", column: "Uke i semesteret" },
-			demandByEventBucket(scoped, WEEK_LABELS, (event) => weekBucket(event, starts)),
+			calculateBucketDemand(scoped, WEEK_LABELS, (event) => weekBucket(event, starts)),
 		),
-		demandBreakdown(
+		buildDemandBreakdown(
 			"ukedag",
 			{ title: "Hvilken ukedag vil flest være med?", column: "Ukedag" },
-			demandByEventBucket(scoped, WEEKDAY_LABELS, weekdayBucket),
+			calculateBucketDemand(scoped, WEEKDAY_LABELS, getWeekdayBucket),
 		),
-		demandBreakdown(
+		buildDemandBreakdown(
 			"produkt",
 			{ title: "Hvilke arrangementer vil flest på?", column: "Produkt" },
-			mostWantedFirst(demandByEventBucket(scoped, products.labels, products.bucketIndex)),
+			sortRowsByDemand(calculateBucketDemand(scoped, products.labels, products.bucketIndex)),
 		),
-		demandBreakdown(
+		buildDemandBreakdown(
 			"bedriften",
 			{ title: "Er nye bedrifter like populære?", column: "Bedriften" },
-			demandByEventBucket(scoped, COMPANY_KIND_LABELS, companyKind),
+			calculateBucketDemand(scoped, COMPANY_KIND_LABELS, companyKind),
 		),
-		demandBreakdown(
+		buildDemandBreakdown(
 			"mat",
 			{ title: "Hvilken mat trekker flest?", column: "Mat" },
-			mostWantedFirst(demandByEventBucket(foodEvents, foods.labels, foods.bucketIndex)),
+			sortRowsByDemand(calculateBucketDemand(foodEvents, foods.labels, foods.bucketIndex)),
 			{
 				controls: (
 					<FilterSelect
@@ -293,23 +293,23 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 				alwaysShowControls: product !== null,
 			},
 		),
-		capacityBy.length === 0
+		capacityRows.length === 0
 			? null
 			: {
 					key: "kapasitet",
 					title:
-						capBy === "uke"
+						capacityGrouping === "uke"
 							? "Ledige plasser og venteliste per uke"
 							: "Ledige plasser og venteliste per produkt",
-					body: <CapacityRows rows={capacityBy} />,
+					body: <CapacityRows rows={capacityRows} />,
 					table: (
 						<InsightTable
 							head={[
-								{ label: capBy === "uke" ? "Uke" : "Produkt" },
+								{ label: capacityGrouping === "uke" ? "Uke" : "Produkt" },
 								{ label: "Ledige plasser", right: true },
 								{ label: "Venteliste", right: true },
 							]}
-							rows={capacityBy.map((row) => [
+							rows={capacityRows.map((row) => [
 								row.label,
 								formatCount(row.unused),
 								formatCount(row.queue),
@@ -323,15 +323,17 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 					controls: (
 						<FilterSelect
 							label="Fordel ledige plasser og venteliste"
-							value={capBy}
+							value={capacityGrouping}
 							options={[
 								{ value: "produkt", label: "Etter produkt" },
 								{ value: "uke", label: "Etter uke" },
 							]}
-							onChange={(value) => params.update({ capBy: value === "uke" ? "uke" : null })}
+							onChange={(value) =>
+								params.update({ capacityGrouping: value === "uke" ? "uke" : null })
+							}
 						/>
 					),
-					alwaysShowControls: capBy === "uke",
+					alwaysShowControls: capacityGrouping === "uke",
 				},
 	];
 

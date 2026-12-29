@@ -1,13 +1,13 @@
 import { api } from "@workspace/backend/convex/api";
 import { UTM_CAMPAIGN, UTM_MEDIUM, UTM_SOURCE, utmParams } from "@workspace/shared/constants";
-import { huginUrl } from "@workspace/shared/constants/hugin-url";
+import { getHuginUrl } from "@workspace/shared/constants/hugin-url";
 import { osloToday } from "@workspace/shared/time";
 import { fetchQuery } from "convex/nextjs";
 import { cacheLife } from "next/cache";
 import { ApplyForEventCardContent } from "@/components/companies/apply-for-event-card";
-import { homeApplySemester } from "@/lib/home-apply-semester";
+import { findHomeSemester } from "@/lib/home-apply-semester";
 
-const APPLY_HREF = `${huginUrl()}/bestill-bedpres?${new URLSearchParams(
+const APPLY_HREF = `${getHuginUrl()}/bestill-bedpres?${new URLSearchParams(
 	utmParams({
 		source: UTM_SOURCE.IFI_NAVET,
 		medium: UTM_MEDIUM.BANNER,
@@ -21,7 +21,7 @@ export default async function ApplyForEventBanner() {
 	cacheLife("minutes");
 
 	const today = osloToday(Date.now());
-	const semester = homeApplySemester(
+	const semester = findHomeSemester(
 		today,
 		await fetchQuery(api.semesterPlanning.semesters.queries.listOpenForApplications, {}),
 	);

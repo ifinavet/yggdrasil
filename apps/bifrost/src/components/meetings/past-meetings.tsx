@@ -12,9 +12,9 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
 	type ArchivedMeeting,
+	getMeetingYear,
 	groupBySemester,
 	type MeetingEntry,
-	meetingYear,
 	mergeMeetings,
 	searchMeetings,
 } from "./history";
@@ -41,7 +41,7 @@ function MeetingRow({ meeting, newMonth }: Readonly<{ meeting: MeetingEntry; new
 			</span>
 			<Link
 				href={href}
-				aria-label={`${capitalize(label)} ${meetingYear(date)}`}
+				aria-label={`${capitalize(label)} ${getMeetingYear(date)}`}
 				className={cn(
 					"text-right font-medium tabular-nums outline-none after:absolute after:inset-0",
 					cancelled && "text-muted-foreground line-through",
@@ -86,16 +86,16 @@ function MeetingHistory({ meetings }: Readonly<{ meetings: readonly MeetingEntry
 	const pathname = usePathname();
 	const urlSearch = readSearch(params);
 	const [search, setSearch] = useState(urlSearch);
-	const years = [...new Set(meetings.map(({ date }) => meetingYear(date)))];
+	const years = [...new Set(meetings.map(({ date }) => getMeetingYear(date)))];
 	const year = years.find((option) => option === params.get("year")) ?? years[0] ?? "";
 	const older = years.slice(RECENT_YEARS);
 	const searching = search.trim() !== "";
-	const chosen = searching ? "" : year;
+	const selectedYear = searching ? "" : year;
 	const shown = useMemo(
 		() =>
 			searching
 				? searchMeetings(meetings, search)
-				: meetings.filter(({ date }) => meetingYear(date) === year),
+				: meetings.filter(({ date }) => getMeetingYear(date) === year),
 		[meetings, search, searching, year],
 	);
 
@@ -120,7 +120,12 @@ function MeetingHistory({ meetings }: Readonly<{ meetings: readonly MeetingEntry
 		<Box className="overflow-hidden">
 			<div className="flex flex-col gap-2 border-b bg-muted p-2 md:flex-row md:items-center md:justify-between">
 				<div className="flex items-center gap-1">
-					<SegmentedControl aria-label="År" value={chosen} onValueChange={pick} className="p-0">
+					<SegmentedControl
+						aria-label="År"
+						value={selectedYear}
+						onValueChange={pick}
+						className="p-0"
+					>
 						{years.slice(0, RECENT_YEARS).map((option) => (
 							<SegmentedControlItem key={option} value={option} className="tabular-nums">
 								{option}
@@ -129,7 +134,7 @@ function MeetingHistory({ meetings }: Readonly<{ meetings: readonly MeetingEntry
 					</SegmentedControl>
 					{older.length > 0 && (
 						<OptionSelect
-							value={older.includes(chosen) ? chosen : ""}
+							value={older.includes(selectedYear) ? selectedYear : ""}
 							onChange={pick}
 							options={older}
 							placeholder="Eldre"
@@ -138,7 +143,7 @@ function MeetingHistory({ meetings }: Readonly<{ meetings: readonly MeetingEntry
 							aria-label="Eldre år"
 							className={cn(
 								"w-20 border-transparent px-3 text-xs font-medium shadow-none dark:bg-transparent",
-								older.includes(chosen) && "bg-card shadow-xs dark:bg-card",
+								older.includes(selectedYear) && "bg-card shadow-xs dark:bg-card",
 							)}
 						/>
 					)}

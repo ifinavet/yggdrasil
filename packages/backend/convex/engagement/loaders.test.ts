@@ -2,16 +2,16 @@ import { describe, expect, it, vi } from "vitest";
 import { present } from "../../test/fixtures";
 import { buildWorld, NOW } from "../../test/insightWorld";
 import type { Doc } from "../_generated/dataModel";
-import { organizerRoleLoader } from "../events/helper";
+import { createOrganizerRoleLoader } from "../events/helper";
 import { companyLoader, companyWithLogo } from "../events/queries";
-import { studentDirectory, studentLookup } from "./queries";
-import { refreshEventStats, statsRowsBetween } from "./stats";
+import { createStudentLookup, loadStudentDirectory } from "./queries";
+import { loadStatsRows, refreshEventStats } from "./stats";
 
-describe("studentDirectory", () => {
+describe("loadStudentDirectory", () => {
 	it("looks up students that are missing from the preloaded directory", async () => {
 		const world = await buildWorld();
-		const found = await world.t.run(async (ctx) => {
-			const directory = await studentDirectory(ctx, NOW);
+		const foundStudents = await world.t.run(async (ctx) => {
+			const directory = await loadStudentDirectory(ctx, NOW);
 			const userId = present(world.u.u13);
 			expect(directory.population.some((student) => student.userId === userId)).toBe(false);
 			await ctx.db.insert("students", {
@@ -23,16 +23,16 @@ describe("studentDirectory", () => {
 			return await directory.findStudents([{ userId }, { userId }]);
 		});
 		const userId = present(world.u.u13);
-		expect(found.map((student) => student.userId)).toEqual([userId, userId]);
+		expect(foundStudents.map((student) => student.userId)).toEqual([userId, userId]);
 	});
 });
 
-describe("studentLookup", () => {
+describe("createStudentLookup", () => {
 	it("loads only requested profiles once while preserving repeated registrations and missing profiles", async () => {
 		const world = await buildWorld();
 		await world.t.run(async (ctx) => {
 			const query = vi.spyOn(ctx.db, "query");
-			const findStudents = studentLookup(ctx, NOW);
+			const findStudents = createStudentLookup(ctx, NOW);
 			expect(query).not.toHaveBeenCalled();
 			const userId = world.u.u1;
 			const missing = world.u.u13;
@@ -47,7 +47,7 @@ describe("studentLookup", () => {
 	});
 });
 
-describe("studentDirectory population", () => {
+describe("loadStudentDirectory population", () => {
 	it("keeps current students when old alumni exceed the former cap", async () => {
 		const world = await buildWorld();
 		const result = await world.t.run(async (ctx) => {
@@ -67,7 +67,7 @@ describe("studentDirectory population", () => {
 				year: 2,
 				degree: "Bachelor",
 			});
-			const directory = await studentDirectory(ctx, NOW);
+			const directory = await loadStudentDirectory(ctx, NOW);
 			const old = await directory.findStudents([{ userId }]);
 			return {
 				alumni: directory.population.filter((student) => student.userId === userId),
@@ -94,7 +94,7 @@ describe("companyLoader", () => {
 	});
 });
 
-describe("organizerRoleLoader", () => {
+describe("createOrganizerRoleLoader", () => {
 	it("resolves the leading role per event and null where the user does not organize", async () => {
 		const world = await buildWorld();
 		const roles = await world.t.run(async (ctx) => {
@@ -114,7 +114,7 @@ describe("organizerRoleLoader", () => {
 				userId,
 				role: "medhjelper",
 			});
-			const loadRole = organizerRoleLoader(ctx, userId);
+			const loadRole = createOrganizerRoleLoader(ctx, userId);
 			return await Promise.all([
 				loadRole(world.events.a1),
 				loadRole(world.events.a2),
@@ -125,13 +125,13 @@ describe("organizerRoleLoader", () => {
 	});
 });
 
-describe("statsRowsBetween", () => {
+describe("loadStatsRows", () => {
 	it("keys the stored stats of the events starting in the range by event", async () => {
 		const world = await buildWorld();
 		const keys = await world.t.run(async (ctx) => {
 			for (const eventId of Object.values(world.events)) await refreshEventStats(ctx, eventId);
 			const a1 = (await ctx.db.get(world.events.a1)) as Doc<"events">;
-			const rows = await statsRowsBetween(ctx, a1.eventStart, a1.eventStart + 1);
+			const rows = await loadStatsRows(ctx, a1.eventStart, a1.eventStart + 1);
 			return [...rows.entries()].map(([eventId, row]) => [eventId, row.eventId]);
 		});
 		expect(keys).toEqual([[world.events.a1, world.events.a1]]);

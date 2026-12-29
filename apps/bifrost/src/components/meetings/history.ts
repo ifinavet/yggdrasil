@@ -1,6 +1,6 @@
 import type { api } from "@workspace/backend/convex/api";
-import { meetingSemester } from "@workspace/shared/board-meetings";
-import { semesterName } from "@workspace/shared/semester/labels";
+import { getMeetingSemester } from "@workspace/shared/board-meetings";
+import { formatSemesterName } from "@workspace/shared/semester/labels";
 import { formatDay } from "@workspace/shared/time";
 import type { FunctionReturnType } from "convex/server";
 import { matchesAny } from "@/lib/search";
@@ -16,11 +16,11 @@ export type MeetingEntry = Readonly<{
 	name?: string;
 }>;
 
-export const meetingYear = (date: string) => date.slice(0, 4);
+export const getMeetingYear = (date: string) => date.slice(0, 4);
 
-function semesterOn(date: string) {
-	const { term, year } = meetingSemester(date);
-	return semesterName(term, year);
+function formatDateSemester(date: string) {
+	const { term, year } = getMeetingSemester(date);
+	return formatSemesterName(term, year);
 }
 
 export function mergeMeetings(
@@ -50,7 +50,7 @@ export function mergeMeetings(
 export function groupBySemester(meetings: readonly MeetingEntry[]) {
 	const semesters = new Map<string, MeetingEntry[]>();
 	for (const meeting of meetings) {
-		const semester = semesterOn(meeting.date);
+		const semester = formatDateSemester(meeting.date);
 		semesters.set(semester, [...(semesters.get(semester) ?? []), meeting]);
 	}
 	return [...semesters];
@@ -64,7 +64,7 @@ export function searchMeetings(meetings: readonly MeetingEntry[], search: string
 			formatDay(date, "longNoYear"),
 			`${day}.${month}.${year}`,
 			`${Number(day)}.${Number(month)}.${year}`,
-			semesterOn(date),
+			formatDateSemester(date),
 			secretary,
 			chair,
 			name,

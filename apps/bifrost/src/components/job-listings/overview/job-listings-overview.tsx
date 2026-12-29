@@ -26,13 +26,13 @@ import { Fragment, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { LIST_CELL, LIST_HEAD } from "@/components/common/table-classes";
 import { PendingOrdersAlert } from "@/components/job-listing-orders/pending-orders-alert";
-import { searchFolds } from "@/lib/search";
+import { buildSearchFolds } from "@/lib/search";
 import { JobTypeLabel } from "../job-type-label";
 import { GuideHint, GuideProvider, GuideReplay } from "./guide";
 import {
-	deadlineIsSoon,
+	buildPublicListingUrl,
+	isDeadlineNear,
 	type OverviewListing,
-	publicListingUrl,
 	splitIntoSections,
 } from "./sections";
 
@@ -69,7 +69,7 @@ function ListingRow({
 	archived,
 	guided,
 }: Readonly<{ listing: OverviewListing; now: number; archived: boolean; guided: boolean }>) {
-	const soon = !archived && listing.published && deadlineIsSoon(listing, now);
+	const soon = !archived && listing.published && isDeadlineNear(listing, now);
 
 	const identity = (
 		<div className="flex min-w-0 items-center gap-3">
@@ -87,7 +87,7 @@ function ListingRow({
 	);
 
 	return (
-		<TableRow stretchedLink>
+		<TableRow isLinkStretched>
 			<TableCell className={LIST_CELL}>
 				{guided ? <GuideHint step="publish">{identity}</GuideHint> : identity}
 			</TableCell>
@@ -110,7 +110,7 @@ function ListingRow({
 					<div className="relative z-10 flex justify-end gap-2">
 						{listing.published ? (
 							<Button asChild size="sm" variant="ghost">
-								<a href={publicListingUrl(listing)} target="_blank" rel="noreferrer">
+								<a href={buildPublicListingUrl(listing)} target="_blank" rel="noreferrer">
 									Vis på nettsiden
 								</a>
 							</Button>
@@ -192,7 +192,7 @@ export function JobListingsOverview({
 		() => splitIntoSections(listings, now, search),
 		[listings, now, search],
 	);
-	const folds = searchFolds(search);
+	const folds = buildSearchFolds(search);
 	const activeGroups = [
 		{ label: "Upubliserte", listings: unpublished },
 		{ label: "Publiserte", listings: published },

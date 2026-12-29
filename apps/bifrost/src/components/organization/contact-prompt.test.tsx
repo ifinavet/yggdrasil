@@ -57,12 +57,13 @@ const show = (
 	return act(async () => root.render(<ContactPrompt initial={initial} />));
 };
 
-const labels = () => [...container.querySelectorAll("label")].map(({ textContent }) => textContent);
+const listLabels = () =>
+	[...container.querySelectorAll("label")].map(({ textContent }) => textContent);
 
-const alerts = () =>
+const listAlerts = () =>
 	[...container.querySelectorAll('[role="alert"]')].map(({ textContent }) => textContent);
 
-const input = (name: ContactField) => {
+const findInput = (name: ContactField) => {
 	const element = container.querySelector<HTMLInputElement>(`input[name="${name}"]`);
 	if (!element) throw new Error(`Expected an input for ${name}.`);
 	return element;
@@ -70,7 +71,7 @@ const input = (name: ContactField) => {
 
 const type = (name: ContactField, value: string) =>
 	act(async () => {
-		const element = input(name);
+		const element = findInput(name);
 		Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(element, value);
 		element.dispatchEvent(new Event("input", { bubbles: true }));
 	});
@@ -92,7 +93,7 @@ describe("ContactPrompt", () => {
 		["two fields", ["birthDate", "cardNumber"], ["Fødselsdato", "UiO-kortnummer"]],
 	] as [string, ContactField[], string[]][])("asks for %s", async (_case, fields, expected) => {
 		await show(prompt(fields));
-		expect(labels()).toEqual(expected);
+		expect(listLabels()).toEqual(expected);
 	});
 
 	it.each([
@@ -110,7 +111,7 @@ describe("ContactPrompt", () => {
 		auth.isAuthenticated = false;
 		await show(prompt(["phone"]), undefined);
 		expect(vi.mocked(useQuery).mock.lastCall?.[1]).toBe("skip");
-		expect(labels()).toEqual(["Telefon"]);
+		expect(listLabels()).toEqual(["Telefon"]);
 	});
 
 	it("hides once live result is complete", async () => {
@@ -144,29 +145,29 @@ describe("ContactPrompt", () => {
 		await type("phone", "123");
 		await type("privateEmail", "per@privat.example");
 		await press("Lagre");
-		expect(alerts()).toEqual(["Skriv åtte siffer, eller begynn med + og landkode."]);
+		expect(listAlerts()).toEqual(["Skriv åtte siffer, eller begynn med + og landkode."]);
 		expect(mutate).not.toHaveBeenCalled();
 		await type("phone", "41234567");
 		await press("Lagre");
-		expect(alerts()).toEqual([]);
+		expect(listAlerts()).toEqual([]);
 		expect(mutate).toHaveBeenCalledTimes(2);
 	});
 
 	it("explains an empty submit, then accepts one field", async () => {
 		await show(prompt(["phone", "birthDate"]));
 		await press("Lagre");
-		expect(alerts()).toEqual(["Fyll inn minst ett felt, eller velg «Ikke nå»."]);
+		expect(listAlerts()).toEqual(["Fyll inn minst ett felt, eller velg «Ikke nå»."]);
 		expect(mutate).not.toHaveBeenCalled();
 		await type("phone", "41234567");
 		await press("Lagre");
-		expect(alerts()).toEqual([]);
+		expect(listAlerts()).toEqual([]);
 		expect(mutate).toHaveBeenCalledTimes(2);
 	});
 
 	it("opens folded fields and focuses the first", async () => {
 		await show(prompt(["birthDate", "cardNumber"]));
 		await press("Fyll inn");
-		expect(document.activeElement).toBe(input("birthDate"));
+		expect(document.activeElement).toBe(findInput("birthDate"));
 		expect([...container.querySelectorAll("button")].map(({ textContent }) => textContent)).toEqual(
 			["Lagre", "Ikke nå"],
 		);
@@ -188,7 +189,7 @@ describe("ContactPrompt", () => {
 		expect(toast.error).toHaveBeenCalledWith("Kunne ikke lagre alt", {
 			description: "Fant ikke det interne medlemmet.",
 		});
-		expect(input("phone").value).toBe("41234567");
+		expect(findInput("phone").value).toBe("41234567");
 		expect(mutate).toHaveBeenCalledTimes(1);
 	});
 });

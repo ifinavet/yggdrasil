@@ -1,10 +1,10 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
 import { isLocalDevelopment } from "@workspace/auth/local";
 import { type NextRequest, NextResponse } from "next/server";
-import { entryRedirect } from "@/lib/entry-redirect";
+import { buildEntryRedirect } from "@/lib/entry-redirect";
 
 const searchParamsMiddleware = (request: NextRequest) => {
-	const redirect = entryRedirect(request);
+	const redirect = buildEntryRedirect(request);
 	if (redirect) return redirect;
 	return NextResponse.next({
 		headers: {

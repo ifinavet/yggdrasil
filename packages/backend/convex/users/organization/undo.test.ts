@@ -50,7 +50,7 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-async function member(role: AccessRole = "internal") {
+async function insertRemovableMember(role: AccessRole = "internal") {
 	const user = await insertUser(t, EMAIL, { firstName: "Per", lastName: "Hansen" });
 	await grantRole(t, user._id, role);
 	return { user, internalId: await insertInternal(t, user._id, "Intern") };
@@ -61,40 +61,40 @@ const hasAccess = (user: TestUser) =>
 		right: ["super-admin", "admin", "editor", "internal"],
 	});
 
-const accounts = () => t.run((ctx) => ctx.db.query("memberAccounts").collect());
+const loadMemberAccounts = () => t.run((ctx) => ctx.db.query("memberAccounts").collect());
 
 describe("undoing the removal of an internal member", () => {
 	it("takes access away at once, and gives it back before Google is touched", async () => {
-		const { user, internalId } = await member();
+		const { user, internalId } = await insertRemovableMember();
 		const { deletionId } = await asUser(t, admin).mutation(organization.mutations.removeInternal, {
 			id: internalId,
 		});
 		expect(await hasAccess(user)).toBe(false);
 		expect(await runLive(t, (ctx) => ctx.db.get(internalId))).toBeNull();
-		expect(await accounts()).toEqual([]);
+		expect(await loadMemberAccounts()).toEqual([]);
 
 		await asUser(t, admin).mutation(undo, { deletionId });
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 
 		expect(await hasAccess(user)).toBe(true);
 		expect(await runLive(t, (ctx) => ctx.db.get(internalId))).not.toBeNull();
-		expect(await accounts()).toEqual([]);
+		expect(await loadMemberAccounts()).toEqual([]);
 		expect(directories.google.get(EMAIL)?.suspended).toBe(false);
 	});
 
 	it("starts the offboarding when the window has passed", async () => {
-		const { internalId } = await member();
+		const { internalId } = await insertRemovableMember();
 		await asUser(t, admin).mutation(organization.mutations.removeInternal, { id: internalId });
-		expect(await accounts()).toEqual([]);
+		expect(await loadMemberAccounts()).toEqual([]);
 
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 
 		expect(directories.google.get(EMAIL)?.suspended).toBe(true);
-		expect(await accounts()).toMatchObject([{ stage: "offboarded" }]);
+		expect(await loadMemberAccounts()).toMatchObject([{ stage: "offboarded" }]);
 	});
 
 	it("needs the same right as granting the role", async () => {
-		const { user, internalId } = await member("editor");
+		const { user, internalId } = await insertRemovableMember("editor");
 		const { deletionId } = await asUser(t, superAdmin).mutation(
 			organization.mutations.removeInternal,
 			{ id: internalId },
@@ -114,7 +114,7 @@ describe("undoing the removal of an internal member", () => {
 			name: "Web",
 			description: "",
 		});
-		const { internalId } = await member();
+		const { internalId } = await insertRemovableMember();
 		await t.run((ctx) => ctx.db.patch(internalId, { groupId }));
 		const { deletionId } = await asUser(t, admin).mutation(organization.mutations.removeInternal, {
 			id: internalId,
@@ -131,7 +131,7 @@ describe("undoing the removal of an internal member", () => {
 	});
 
 	it("leaves someone who got access again in the window alone", async () => {
-		const { user, internalId } = await member();
+		const { user, internalId } = await insertRemovableMember();
 		const { deletionId } = await asUser(t, admin).mutation(organization.mutations.removeInternal, {
 			id: internalId,
 		});
@@ -150,7 +150,7 @@ describe("undoing the removal of an internal member", () => {
 
 describe("deleting an account with deleted rows", () => {
 	it("erases them, so nothing can be undone", async () => {
-		const { user, internalId } = await member();
+		const { user, internalId } = await insertRemovableMember();
 		const { deletionId } = await asUser(t, admin).mutation(organization.mutations.removeInternal, {
 			id: internalId,
 		});
@@ -168,7 +168,7 @@ describe("deleting an account with deleted rows", () => {
 	});
 
 	it("still closes the Google account of a member who was just removed", async () => {
-		const { user, internalId } = await member();
+		const { user, internalId } = await insertRemovableMember();
 		await asUser(t, admin).mutation(organization.mutations.removeInternal, { id: internalId });
 
 		await t.mutation(internal.users.clerk.mutations.deleteFromClerk, {
@@ -177,25 +177,27 @@ describe("deleting an account with deleted rows", () => {
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 
 		expect(directories.google.get(EMAIL)?.suspended).toBe(true);
-		expect(await accounts()).toMatchObject([{ workspaceEmail: EMAIL, stage: "offboarded" }]);
+		expect(await loadMemberAccounts()).toMatchObject([
+			{ workspaceEmail: EMAIL, stage: "offboarded" },
+		]);
 	});
 
 	it("does not start the offboarding of a former member again", async () => {
-		const { user, internalId } = await member();
+		const { user, internalId } = await insertRemovableMember();
 		await asUser(t, admin).mutation(organization.mutations.removeInternal, { id: internalId });
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
-		const before = await accounts();
-		expect(before).toHaveLength(1);
+		const originalAccounts = await loadMemberAccounts();
+		expect(originalAccounts).toHaveLength(1);
 
 		await t.mutation(internal.users.clerk.mutations.deleteFromClerk, {
 			clerkUserId: user.externalId,
 		});
 
-		expect(await accounts()).toEqual(before);
+		expect(await loadMemberAccounts()).toEqual(originalAccounts);
 	});
 
 	it("leaves the Google account alone when the removal was undone", async () => {
-		const { user, internalId } = await member();
+		const { user, internalId } = await insertRemovableMember();
 		const { deletionId } = await asUser(t, admin).mutation(organization.mutations.removeInternal, {
 			id: internalId,
 		});

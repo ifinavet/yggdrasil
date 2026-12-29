@@ -59,7 +59,7 @@ function TableRowMarkerLabel({ marker }: Readonly<{ marker: TableRowMarker }>) {
 	);
 }
 
-function withMarker(children: React.ReactNode, marker: TableRowMarker) {
+function insertMarker(children: React.ReactNode, marker: TableRowMarker) {
 	const [first, ...rest] = React.Children.toArray(children);
 	if (!React.isValidElement<CellProps>(first)) return <>{children}</>;
 	return (
@@ -81,21 +81,21 @@ function withMarker(children: React.ReactNode, marker: TableRowMarker) {
 function TableRow({
 	className,
 	marker,
-	stretchedLink = false,
+	isLinkStretched = false,
 	children,
 	...props
-}: React.ComponentProps<"tr"> & { marker?: TableRowMarker | null; stretchedLink?: boolean }) {
+}: React.ComponentProps<"tr"> & { marker?: TableRowMarker | null; isLinkStretched?: boolean }) {
 	return (
 		<tr
 			data-slot='table-row'
 			className={cn(
 				"border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted",
-				stretchedLink && "relative transform-gpu",
+				isLinkStretched && "relative transform-gpu",
 				className,
 			)}
 			{...props}
 		>
-			{marker ? withMarker(children, marker) : children}
+			{marker ? insertMarker(children, marker) : children}
 		</tr>
 	);
 }

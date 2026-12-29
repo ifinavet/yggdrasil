@@ -1,4 +1,4 @@
-import { googleCalendarUrl as calendarUrl } from "@workspace/shared/time";
+import { buildGoogleCalendarUrl as calendarUrl } from "@workspace/shared/time";
 
 export { toCompactUtc } from "@workspace/shared/time";
 export const DEFAULT_EVENT_DURATION_MS = 4 * 60 * 60 * 1000;
@@ -10,10 +10,15 @@ export type CalendarEvent = {
 	url: string;
 };
 
-export function googleCalendarUrl(event: CalendarEvent) {
+export function buildGoogleCalendarUrl(event: CalendarEvent) {
 	return calendarUrl({ ...event, eventEnd: event.eventStart + DEFAULT_EVENT_DURATION_MS });
 }
-export function outlookCalendarUrl({ title, location, eventStart, url }: CalendarEvent): string {
+export function buildOutlookCalendarUrl({
+	title,
+	location,
+	eventStart,
+	url,
+}: CalendarEvent): string {
 	const params = new URLSearchParams({
 		path: "/calendar/action/compose",
 		rru: "addevent",

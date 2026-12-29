@@ -3,7 +3,7 @@ import { insertInternalGroup } from "../../../test/admissions-fixtures";
 import { insertInternal, insertPosition, insertUser, setup } from "../../../test/fixtures";
 import { api } from "../../_generated/api";
 
-async function setupWithBoardLeader() {
+async function setupBoardLeader() {
 	const { t } = await setup();
 	const leader = await insertUser(t, "kari@example.com", {
 		firstName: "Kari",
@@ -21,7 +21,7 @@ async function setupWithBoardLeader() {
 
 describe("public board queries", () => {
 	it("getBoardMemberByPosition returns only the contact details", async () => {
-		const { t } = await setupWithBoardLeader();
+		const { t } = await setupBoardLeader();
 
 		const member = await t.query(api.users.organization.queries.getBoardMemberByPosition, {
 			position: "Leder",
@@ -39,7 +39,7 @@ describe("public board queries", () => {
 	});
 
 	it("getTheBoard returns each member without the semester plan access flag", async () => {
-		const { t, leader, internalId } = await setupWithBoardLeader();
+		const { t, leader, internalId } = await setupBoardLeader();
 
 		const board = await t.query(api.users.organization.queries.getTheBoard);
 

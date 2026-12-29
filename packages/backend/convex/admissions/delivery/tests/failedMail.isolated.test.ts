@@ -1,13 +1,13 @@
 import { HOUR_MS } from "@workspace/shared/time";
 import { afterEach, expect, it, vi } from "vitest";
-import { admissionApplicationFixture, insertInterview } from "../../../../test/admissions-fixtures";
-import { allOperations } from "../../../../test/admissions-workflow";
+import { createApplicationFixture, insertInterview } from "../../../../test/admissions-fixtures";
+import { loadOperations } from "../../../../test/admissions-workflow";
 import { api, internal } from "../../../_generated/api";
 import { trackedEmail } from "../../../lib/trackedEmail";
 
 const notice = vi.hoisted(() => vi.fn());
 vi.mock("../slack", () => ({
-	admissionsSlack: () => ({ hasMessage: async () => false, postMessage: notice }),
+	createAdmissionsSlack: () => ({ hasMessage: async () => false, postMessage: notice }),
 	ensureAdmissionsChannel: async () => "admissions",
 }));
 
@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 it("remind: invalid recipient", async () => {
-	const { t, applicationId, periodId, now } = await admissionApplicationFixture();
+	const { t, applicationId, periodId, now } = await createApplicationFixture();
 	const interviewId = await insertInterview(t, periodId, applicationId, { publishedAt: now });
 	vi.spyOn(trackedEmail, "sendEmail").mockRejectedValue(new Error("Invalid address"));
 	await expect(
@@ -46,7 +46,7 @@ it.each(["bounced", "failed", "complained", "delivery_delayed"])(
 	"deliveryFailure: %s",
 	async (status) => {
 		vi.useFakeTimers();
-		const { t, applicationId, periodId } = await admissionApplicationFixture();
+		const { t, applicationId, periodId } = await createApplicationFixture();
 		await t.mutation(internal.admissions.delivery.tracking.recordQueued, {
 			periodId,
 			applicationId,
@@ -58,7 +58,7 @@ it.each(["bounced", "failed", "complained", "delivery_delayed"])(
 			emailId: "rejection",
 			type: `email.${status}`,
 		});
-		const [job] = await t.run((ctx) => allOperations(ctx));
+		const [job] = await t.run((ctx) => loadOperations(ctx));
 		if (!job?.deliveryId) throw new Error("Missing notice");
 		const send = vi.spyOn(trackedEmail, "sendEmail");
 		await t.action(internal.admissions.delivery.actions.execute, {
@@ -90,7 +90,7 @@ it.each([
 ] as const)("recover: %s without webhook", async (status, expected, alerts) => {
 	vi.useFakeTimers();
 	const { t, periodId, applicationId, adminClient, applicantClient } =
-		await admissionApplicationFixture();
+		await createApplicationFixture();
 	const tracking = internal.admissions.delivery.tracking;
 	const id = await t.mutation(tracking.recordQueued, {
 		applicationId,
@@ -122,12 +122,12 @@ it.each([
 	).rejects.toThrow();
 	if (alerts)
 		await t.mutation(tracking.recordProviderEvent, { emailId: "batch", type: `email.${status}` });
-	expect(await t.run((ctx) => allOperations(ctx))).toHaveLength(alerts);
+	expect(await t.run((ctx) => loadOperations(ctx))).toHaveLength(alerts);
 });
 
 it("recover: unconfirmed delivery and late bounce", async () => {
 	vi.useFakeTimers();
-	const { t, periodId, applicationId } = await admissionApplicationFixture();
+	const { t, periodId, applicationId } = await createApplicationFixture();
 	const tracking = internal.admissions.delivery.tracking;
 	const id = await t.mutation(tracking.recordQueued, {
 		periodId,
@@ -142,7 +142,7 @@ it("recover: unconfirmed delivery and late bounce", async () => {
 	vi.setSystemTime(Math.ceil(original._creationTime) + HOUR_MS);
 	await t.mutation(tracking.recover, {});
 	expect((await t.run((ctx) => ctx.db.get(id)))?.status).toBe("delayed");
-	const [job] = await t.run((ctx) => allOperations(ctx));
+	const [job] = await t.run((ctx) => loadOperations(ctx));
 	if (!job) throw new Error("Missing delayed notice");
 	await t.mutation(tracking.recordProviderEvent, { emailId: "missing", type: "email.bounced" });
 	expect(

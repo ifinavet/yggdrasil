@@ -1,9 +1,9 @@
 import {
-	orderDeadlineSchema,
-	orderListingSchema,
+	buildOrderDeadlineSchema,
+	buildOrderListingSchema,
 	REJECTION_MAX_LENGTH,
 } from "@workspace/shared/job-listing-orders";
-import { osloDateTimeToEpoch, osloToday } from "@workspace/shared/time";
+import { convertOsloDateTime, osloToday } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -16,8 +16,8 @@ import { updateRequestView, viewUpdateRequest } from "../companies/updateRequest
 import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
 import { scheduleInvoice } from "../invoicing/schedule";
 import { parseOrThrow } from "../lib/validators";
-import { jobListingProductFields, toProductSnapshot } from "../products/sales";
-import { listOrderItems, orderCompanyName } from "./orders";
+import { resolveJobListingProduct, toProductSnapshot } from "../products/sales";
+import { findOrderCompanyName, listOrderItems } from "./orders";
 import { sanitizeRichText } from "./sanitize";
 import { orderContact, orderItemFields, orderStatus } from "./schema";
 import { loadOrderSettings } from "./settings";
@@ -56,7 +56,7 @@ export const listPending = query({
 			orders.map(async (order) => ({
 				_id: order._id,
 				reference: order.reference,
-				companyName: await orderCompanyName(ctx, order),
+				companyName: await findOrderCompanyName(ctx, order),
 				quantity: order.quantity,
 				confirmedAt: order.confirmedAt,
 				updatePending: (await findPendingUpdate(ctx, order._id)) !== null,
@@ -207,7 +207,7 @@ export const decideUpdate = mutation({
 	},
 });
 
-async function companyForPublishing(ctx: MutationCtx, order: Doc<"jobListingOrders">) {
+async function resolveCompanyId(ctx: MutationCtx, order: Doc<"jobListingOrders">) {
 	if (order.companyId) {
 		const company = await ctx.db.get(order.companyId);
 		if (!company) throw new ConvexError("Fant ikke bedriften.");
@@ -227,14 +227,14 @@ export const approve = mutation({
 		if (await findPendingUpdate(ctx, orderId)) {
 			throw new ConvexError("Godkjenn eller avvis endringen i bedriftsinformasjonen først.");
 		}
-		const companyId = await companyForPublishing(ctx, order);
+		const companyId = await resolveCompanyId(ctx, order);
 		const contactId = await upsertContact(ctx, companyId, order.contact);
 		const orderedProduct = await ctx.db.get(order.productId);
 		const productFields = orderedProduct
 			? { product: toProductSnapshot(orderedProduct) }
-			: await jobListingProductFields(ctx);
+			: await resolveJobListingProduct(ctx);
 		const publishedAt = Date.now();
-		const deadlineSchema = orderDeadlineSchema(osloToday(publishedAt));
+		const deadlineSchema = buildOrderDeadlineSchema(osloToday(publishedAt));
 		for (const item of await listOrderItems(ctx, orderId)) {
 			parseOrThrow(deadlineSchema, item.deadline, "Velg en søknadsfrist.");
 			const listingId = await ctx.db.insert("jobListings", {
@@ -250,7 +250,7 @@ export const approve = mutation({
 				orderTotalOre: order.priceOre,
 				contactIds: contactId ? [contactId] : [],
 				company: companyId,
-				deadline: osloDateTimeToEpoch(item.deadline, DEADLINE_CLOCK),
+				deadline: convertOsloDateTime(item.deadline, DEADLINE_CLOCK),
 			});
 			await ctx.db.patch(item._id, { jobListingId: listingId });
 		}
@@ -305,7 +305,7 @@ export const updateItem = mutation({
 		await requireConfirmedOrder(ctx, item.orderId);
 		const settings = await loadOrderSettings(ctx);
 		const listing = parseOrThrow(
-			orderListingSchema(settings, osloToday(Date.now())),
+			buildOrderListingSchema(settings, osloToday(Date.now())),
 			fields,
 			"Annonsen er ugyldig.",
 		);

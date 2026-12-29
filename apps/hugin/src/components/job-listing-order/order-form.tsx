@@ -4,9 +4,9 @@ import { useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import {
+	calculateOrderPriceOre,
 	JOB_LISTING_ORDER_DEFAULTS,
 	type JobListingOrderSettings,
-	orderPriceOre,
 } from "@workspace/shared/job-listing-orders";
 import { formatNokFromOre } from "@workspace/shared/products";
 import { osloToday } from "@workspace/shared/time";
@@ -19,14 +19,14 @@ import { Heading } from "@workspace/ui/components/title";
 import { useAction, useQuery } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 import type { CompanyOption } from "@/components/company-picker/company-picker";
-import { errorText } from "@/components/input-cards/question-block";
+import { formatErrorText } from "@/components/input-cards/question-block";
 import type { CompanyOnFile } from "@/lib/company-changes";
 import { orderPageCopy, submitCopy } from "@/lib/job-listing-order/copy";
 import { clearDraft, saveDraft } from "@/lib/job-listing-order/draft";
 import {
+	buildSubmissionAttempt,
 	type OrderContext,
 	type SubmissionAttempt,
-	submissionAttempt,
 	toOrderForm,
 } from "@/lib/job-listing-order/submit";
 import { CompanySection } from "./company-section";
@@ -60,7 +60,7 @@ export function OrderForm({
 		onSubmit: async (values) => {
 			setSubmitError(undefined);
 			const orderForm = toOrderForm(values, context.current);
-			attempt.current = submissionAttempt(orderForm, attempt.current);
+			attempt.current = buildSubmissionAttempt(orderForm, attempt.current);
 			const { submissionId } = attempt.current;
 			try {
 				await submit({
@@ -124,7 +124,9 @@ export function OrderForm({
 					<BillingFieldset form={form} />
 					<SubmitSection
 						form={form}
-						price={formatNokFromOre(orderPriceOre(product, values.listings.length, values.startup))}
+						price={formatNokFromOre(
+							calculateOrderPriceOre(product, values.listings.length, values.startup),
+						)}
 					/>
 				</fieldset>
 				{submitError && (
@@ -174,7 +176,7 @@ function SubmitSection({ form, price }: Readonly<{ form: OrderFormApi; price: st
 								{submitCopy.confirmAmount(price)}
 							</FieldLabel>
 						</div>
-						<FieldError>{errorText(field.state.meta.errors)}</FieldError>
+						<FieldError>{formatErrorText(field.state.meta.errors)}</FieldError>
 					</div>
 				)}
 			</form.Field>

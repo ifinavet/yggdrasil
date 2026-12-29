@@ -1,4 +1,4 @@
-export function nextUnseenStep<Step extends string>(
+export function findNextUnseenStep<Step extends string>(
 	order: readonly Step[],
 	available: ReadonlySet<Step>,
 	seen: readonly string[],

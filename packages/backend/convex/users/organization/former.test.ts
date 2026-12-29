@@ -60,7 +60,7 @@ async function remove() {
 	await t.finishAllScheduledFunctions(vi.runAllTimers);
 }
 
-const comeBack = () =>
+const restartOnboarding = () =>
 	asUser(t, admin).mutation(api.iam.mutations.startOnboarding, {
 		firstName: "Per",
 		lastName: "Hansen",
@@ -70,14 +70,15 @@ const comeBack = () =>
 	});
 
 const list = (caller = admin) => asUser(t, caller).query(former.list, {});
-const stored = () => t.run((ctx) => ctx.db.query("internals").collect());
-const current = async () =>
+const loadInternals = () => t.run((ctx) => ctx.db.query("internals").collect());
+const loadInternalContacts = async () =>
 	(await asUser(t, admin).query(queries.getAllInternals, {})).map(({ group, contact }) => ({
 		group,
 		contact,
 	}));
 
-const pending = (caller = admin) => asUser(t, caller).query(queries.getPendingMembers, {});
+const loadPendingMembers = (caller = admin) =>
+	asUser(t, caller).query(queries.getPendingMembers, {});
 
 async function invite() {
 	await asUser(t, admin).mutation(api.iam.mutations.startOnboarding, {
@@ -87,7 +88,7 @@ async function invite() {
 		workspaceEmail: "kari.ny@ifinavet.no",
 		group: "Bedrift",
 	});
-	const [invited] = await pending();
+	const [invited] = await loadPendingMembers();
 	if (!invited) throw new Error("Expected a pending member.");
 	return invited;
 }
@@ -98,7 +99,7 @@ const savePhone = (caller: TestUser, memberId: Id<"memberAccounts">) =>
 describe("pending members", () => {
 	it("shows them to every internal before they sign in", async () => {
 		await invite();
-		expect(await pending(member)).toEqual([
+		expect(await loadPendingMembers(member)).toEqual([
 			expect.objectContaining({
 				fullName: "Kari Ny",
 				group: "Bedrift",
@@ -107,13 +108,13 @@ describe("pending members", () => {
 			}),
 		]);
 		const outsider = await insertUser(t, "student@uio.no");
-		await expect(pending(outsider)).rejects.toThrow("Unauthorized");
+		await expect(loadPendingMembers(outsider)).rejects.toThrow("Unauthorized");
 	});
 
 	it("takes their details along on the first sign-in", async () => {
 		const { _id } = await invite();
 		await savePhone(admin, _id);
-		expect(await pending()).toMatchObject([{ contact: { phone: "+4741234567" } }]);
+		expect(await loadPendingMembers()).toMatchObject([{ contact: { phone: "+4741234567" } }]);
 
 		await t.mutation(internal.users.clerk.mutations.upsertFromClerk, {
 			data: {
@@ -127,8 +128,8 @@ describe("pending members", () => {
 			} as unknown as UserJSON,
 		});
 
-		expect(await pending()).toEqual([]);
-		expect(await current()).toContainEqual({
+		expect(await loadPendingMembers()).toEqual([]);
+		expect(await loadInternalContacts()).toContainEqual({
 			group: "Bedrift",
 			contact: { phone: "+4741234567" },
 		});
@@ -143,7 +144,7 @@ describe("pending members", () => {
 		await savePhone(admin, _id);
 
 		await asUser(t, admin).mutation(api.iam.mutations.cancelOnboarding, { accountId: _id });
-		expect(await pending()).toEqual([]);
+		expect(await loadPendingMembers()).toEqual([]);
 		expect(await t.run((ctx) => ctx.db.get(_id))).not.toHaveProperty("contact");
 		await expect(savePhone(admin, _id)).rejects.toThrow("Fant ikke det interne medlemmet.");
 	});
@@ -159,7 +160,7 @@ describe("former members", () => {
 			{ firstName: "Per", lastName: "Hansen", workspaceEmail: EMAIL, group: "Web" },
 		]);
 		expect(members[0]).not.toHaveProperty("contact");
-		expect(await current()).toEqual([]);
+		expect(await loadInternalContacts()).toEqual([]);
 	});
 
 	it.each(["internal", "editor"] as const)("is closed to %s", async (role) => {
@@ -172,20 +173,20 @@ describe("former members", () => {
 	it("gives the contact details back when someone returns a year later", async () => {
 		await remove();
 		vi.setSystemTime(REMOVED.getTime() + 365 * DAY_IN_MS);
-		await comeBack();
+		await restartOnboarding();
 
-		expect(await current()).toEqual([{ group: "Bedrift", contact: CONTACT }]);
+		expect(await loadInternalContacts()).toEqual([{ group: "Bedrift", contact: CONTACT }]);
 		expect(await list()).toEqual([]);
-		expect(await stored()).toHaveLength(1);
+		expect(await loadInternals()).toHaveLength(1);
 	});
 
 	it("starts a returning member without details after they are erased", async () => {
 		await remove();
 		vi.setSystemTime(REMOVED.getTime() + 3 * 365 * DAY_IN_MS);
 		await t.mutation(purgeExpired, {});
-		await comeBack();
+		await restartOnboarding();
 
-		expect(await current()).toEqual([{ group: "Bedrift", contact: {} }]);
+		expect(await loadInternalContacts()).toEqual([{ group: "Bedrift", contact: {} }]);
 	});
 
 	it("erases after two years and never touches current members", async () => {
@@ -194,11 +195,11 @@ describe("former members", () => {
 
 		vi.setSystemTime(new Date("2029-02-01T11:59:00Z"));
 		await t.mutation(purgeExpired, {});
-		expect(await stored()).toHaveLength(2);
+		expect(await loadInternals()).toHaveLength(2);
 
 		vi.setSystemTime(new Date("2029-02-01T12:05:00Z"));
 		await t.mutation(purgeExpired, {});
-		expect((await stored()).map(({ userId }) => userId)).toEqual([admin._id]);
+		expect((await loadInternals()).map(({ userId }) => userId)).toEqual([admin._id]);
 		expect(await list()).toEqual([]);
 	});
 
@@ -207,7 +208,7 @@ describe("former members", () => {
 		await t.mutation(internal.users.clerk.mutations.deleteFromClerk, {
 			clerkUserId: member.externalId,
 		});
-		expect(await stored()).toEqual([]);
+		expect(await loadInternals()).toEqual([]);
 		expect(await list()).toEqual([]);
 	});
 });

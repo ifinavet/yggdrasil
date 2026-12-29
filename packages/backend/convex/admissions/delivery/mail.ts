@@ -6,8 +6,8 @@ import AdmissionsInterviewEmail from "@workspace/emails/admissions-interview-ema
 import AdmissionsOfferEmail from "@workspace/emails/admissions-offer-email";
 import AdmissionsRejectionEmail from "@workspace/emails/admissions-rejection-email";
 import WorkspaceWelcomeEmail from "@workspace/emails/workspace-welcome-email";
-import { interviewCalendarUrl } from "@workspace/shared/admissions";
-import { huginUrl } from "@workspace/shared/constants/hugin-url";
+import { buildInterviewCalendarUrl } from "@workspace/shared/admissions";
+import { getHuginUrl } from "@workspace/shared/constants/hugin-url";
 import { formatOsloDate } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import type { Doc } from "../../_generated/dataModel";
@@ -22,12 +22,12 @@ type Message = {
 	periodTitle: string;
 	interview?: { startAt: number; endAt: number; room: string } | null;
 };
-export function when(startAt: number) {
+export function formatInterviewTime(startAt: number) {
 	return formatOsloDate(startAt, "EEEE d. MMMM yyyy, HH:mm");
 }
-function letter({ kind, applicantName, application, periodTitle, interview }: Message) {
+function buildLetter({ kind, applicantName, application, periodTitle, interview }: Message) {
 	const props = { firstName: applicantName.trim().split(/\s+/)[0] ?? "", periodTitle };
-	const url = `${huginUrl()}/admissions`;
+	const url = `${getHuginUrl()}/admissions`;
 	if (kind === "welcome") {
 		if (!application.reviewedWorkspaceEmail || application.decision !== "accepted")
 			throw new ConvexError("Mangler godkjent Navet-adresse.");
@@ -49,7 +49,9 @@ function letter({ kind, applicantName, application, periodTitle, interview }: Me
 					...props,
 					group: application.reviewedGroup,
 					responseUrl: url,
-					deadline: application.offerDeadline ? when(application.offerDeadline) : undefined,
+					deadline: application.offerDeadline
+						? formatInterviewTime(application.offerDeadline)
+						: undefined,
 				}),
 			};
 		if (application.decision === "rejected")
@@ -63,9 +65,9 @@ function letter({ kind, applicantName, application, periodTitle, interview }: Me
 	const details = {
 		...props,
 		room: interview.room,
-		when: when(interview.startAt),
+		when: formatInterviewTime(interview.startAt),
 		applicationUrl: url,
-		calendarUrl: interviewCalendarUrl(interview),
+		calendarUrl: buildInterviewCalendarUrl(interview),
 	};
 	if (kind === "cancel")
 		return {
@@ -89,7 +91,7 @@ function letter({ kind, applicantName, application, periodTitle, interview }: Me
 	};
 }
 export async function renderMessage(input: Message) {
-	const { subject, template } = letter(input);
+	const { subject, template } = buildLetter(input);
 	const html = await render(template);
 	return { subject, html, text: toPlainText(html) };
 }

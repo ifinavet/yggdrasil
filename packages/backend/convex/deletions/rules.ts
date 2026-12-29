@@ -8,11 +8,11 @@ export type Deletion = Doc<"deletions">;
 
 type RestoreRule = (ctx: MutationCtx, deletion: Deletion) => Promise<void>;
 
-type AfterTheWindow =
+type LateRestoreRules =
 	| { consequences?: RestoreRule; requireRestorableLate?: never }
 	| { consequences?: never; requireRestorableLate: RestoreRule };
 
-export type KindRules = AfterTheWindow & {
+export type KindRules = LateRestoreRules & {
 	requireRightToUndo: (ctx: MutationCtx, deletion: Deletion) => Promise<unknown>;
 	requireRestorable?: RestoreRule;
 	afterRestore?: RestoreRule;
@@ -21,9 +21,9 @@ export type KindRules = AfterTheWindow & {
 	restorableWithout?: readonly GuardedTable[];
 };
 
-export const ERASED = "Dataene er slettet for godt og kan ikke gjenopprettes.";
+export const ERASED_MESSAGE = "Dataene er slettet for godt og kan ikke gjenopprettes.";
 
-export async function deletedRows<Table extends GuardedTable>(
+export async function loadDeletedRows<Table extends GuardedTable>(
 	ctx: QueryCtx,
 	deletion: Deletion,
 	table: Table,
@@ -38,7 +38,7 @@ export async function requireDeletedRow<Table extends GuardedTable>(
 	deletion: Deletion,
 	table: Table,
 ): Promise<Doc<Table>> {
-	const [row] = await deletedRows(ctx, deletion, table);
-	if (!row) throw new ConvexError(ERASED);
+	const [row] = await loadDeletedRows(ctx, deletion, table);
+	if (!row) throw new ConvexError(ERASED_MESSAGE);
 	return row;
 }

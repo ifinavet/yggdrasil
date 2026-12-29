@@ -1,12 +1,12 @@
 import { EVENT_SEMESTERS } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { adminRoles, requireRole } from "../auth/accessRights";
-import { isSponsoredAt } from "../companies/sponsorship";
+import { isSponsoredTime } from "../companies/sponsorship";
 import { eventsInSemester } from "../events/helper";
 import { mutation, query } from "../functions";
 import { literalUnion } from "../lib/validators";
 import { recordChange } from "./helpers";
-import { eventProductFields } from "./sales";
+import { resolveEventProduct } from "./sales";
 
 export const MAX_TAGGED_PER_BATCH = 200;
 
@@ -26,7 +26,7 @@ export const eventsForTagging = query({
 						eventStart: event.eventStart,
 						participationLimit: event.participationLimit,
 						companyName: company?.name ?? null,
-						mainSponsor: isSponsoredAt(company, event.eventStart),
+						mainSponsor: isSponsoredTime(company, event.eventStart),
 						product: event.product ?? null,
 						productGuessed: event.productGuessed ?? false,
 					};
@@ -43,7 +43,7 @@ export const bulkAssignEventProduct = mutation({
 			throw new ConvexError(`Velg mellom 1 og ${MAX_TAGGED_PER_BATCH} arrangementer.`);
 		}
 
-		const fields = await eventProductFields(ctx, productId);
+		const fields = await resolveEventProduct(ctx, productId);
 		for (const eventId of eventIds) {
 			const event = await ctx.db.get(eventId);
 			if (!event) throw new ConvexError("Arrangementet ble ikke funnet.");

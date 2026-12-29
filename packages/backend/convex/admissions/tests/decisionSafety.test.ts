@@ -1,15 +1,17 @@
 import { expect, it } from "vitest";
 import {
-	admissionApplicationFixture,
+	buildSubmissionArgs,
+	createApplicationFixture,
 	insertInterview,
-	submission,
 } from "../../../test/admissions-fixtures";
 import { insertStudent } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
 
 it("reopening clears a previous rejection", async () => {
-	const { t, adminClient, applicantClient, applicant, periodId } =
-		await admissionApplicationFixture({}, { decision: "rejected", decisionAt: Date.now() });
+	const { t, adminClient, applicantClient, applicant, periodId } = await createApplicationFixture(
+		{},
+		{ decision: "rejected", decisionAt: Date.now() },
+	);
 	await insertStudent(t, applicant._id);
 	const { revision } = await applicantClient.mutation(api.admissions.mutations.reopenApplication, {
 		periodId,
@@ -17,7 +19,7 @@ it("reopening clears a previous rejection", async () => {
 	});
 	await applicantClient.mutation(
 		api.admissions.mutations.saveApplication,
-		submission(periodId, revision),
+		buildSubmissionArgs(periodId, revision),
 	);
 	const overview = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
 	expect(overview?.candidates[0]?.decision).toBe("pending");
@@ -25,9 +27,9 @@ it("reopening clears a previous rejection", async () => {
 });
 
 it("deliveryContext: pending rejection", async () => {
-	const { t, adminClient, periodId, applicationId, now } = await admissionApplicationFixture();
+	const { t, adminClient, periodId, applicationId, now } = await createApplicationFixture();
 	const interviewId = await insertInterview(t, periodId, applicationId, { publishedAt: now });
-	const reminder = (kind: "remind_1d" | "remind_3d") =>
+	const loadReminderContext = (kind: "remind_1d" | "remind_3d") =>
 		t.query(internal.admissions.internal.deliveryContext, {
 			operation: {
 				kind,
@@ -39,26 +41,26 @@ it("deliveryContext: pending rejection", async () => {
 				idempotencyKey: kind,
 			},
 		});
-	expect(await reminder("remind_3d")).not.toBeNull();
+	expect(await loadReminderContext("remind_3d")).not.toBeNull();
 	await adminClient.mutation(api.admissions.mutations.setDecision, {
 		applicationId,
 		expectedRevision: 1,
 		decision: "rejected",
 	});
-	expect(await reminder("remind_1d")).not.toBeNull();
-	expect(await reminder("remind_3d")).not.toBeNull();
+	expect(await loadReminderContext("remind_1d")).not.toBeNull();
+	expect(await loadReminderContext("remind_3d")).not.toBeNull();
 	await t.run((ctx) => ctx.db.patch(applicationId, { decisionQueuedAt: now }));
-	expect(await reminder("remind_1d")).not.toBeNull();
-	expect(await reminder("remind_3d")).not.toBeNull();
+	expect(await loadReminderContext("remind_1d")).not.toBeNull();
+	expect(await loadReminderContext("remind_3d")).not.toBeNull();
 	await t.run((ctx) =>
 		ctx.db.patch(applicationId, { decisionQueuedAt: undefined, decisionSentAt: now }),
 	);
-	expect(await reminder("remind_1d")).toBeNull();
-	expect(await reminder("remind_3d")).toBeNull();
+	expect(await loadReminderContext("remind_1d")).toBeNull();
+	expect(await loadReminderContext("remind_3d")).toBeNull();
 });
 
 it("older dashboards must refresh before changing rounds", async () => {
-	const { adminClient, applicantClient, periodId } = await admissionApplicationFixture();
+	const { adminClient, applicantClient, periodId } = await createApplicationFixture();
 	const request = { periodId, expectedRevision: 1, direction: "next" as const };
 	await expect(
 		applicantClient.mutation(api.admissions.board.changeRound, request),
@@ -69,7 +71,7 @@ it("older dashboards must refresh before changing rounds", async () => {
 });
 
 it("sent decisions stay locked", async () => {
-	const { adminClient, applicationId } = await admissionApplicationFixture(
+	const { adminClient, applicationId } = await createApplicationFixture(
 		{},
 		{ decision: "rejected", decisionSentAt: Date.now() },
 	);
@@ -84,7 +86,7 @@ it("sent decisions stay locked", async () => {
 
 it("keeps queued decisions intact during reopening and round reversal", async () => {
 	const { t, applicantClient, adminClient, applicationId, periodId } =
-		await admissionApplicationFixture({}, { decision: "rejected", decisionQueuedAt: Date.now() });
+		await createApplicationFixture({}, { decision: "rejected", decisionQueuedAt: Date.now() });
 	await t.run((ctx) =>
 		ctx.db.patch(periodId, {
 			roundHistory: [{ decisions: [{ applicationId, decision: "pending" }] }],
@@ -107,7 +109,7 @@ it("keeps queued decisions intact during reopening and round reversal", async ()
 });
 
 it("a saved note returns the next revision and rejects a stale editor", async () => {
-	const { adminClient, applicationId, periodId } = await admissionApplicationFixture();
+	const { adminClient, applicationId, periodId } = await createApplicationFixture();
 	const save = (note: string, expectedRevision: number) =>
 		adminClient.mutation(api.admissions.mutations.addNote, {
 			applicationId,
@@ -123,7 +125,7 @@ it("a saved note returns the next revision and rejects a stale editor", async ()
 });
 
 it("rejects a stale shortlist even when the period revision has not changed", async () => {
-	const { adminClient, applicationId, periodId } = await admissionApplicationFixture();
+	const { adminClient, applicationId, periodId } = await createApplicationFixture();
 	await adminClient.mutation(api.admissions.mutations.setDecision, {
 		applicationId,
 		expectedRevision: 1,
@@ -141,7 +143,7 @@ it("rejects a stale shortlist even when the period revision has not changed", as
 
 it("restoring a round cannot reinstate a rejection from a previous submission", async () => {
 	const { t, applicant, applicantClient, adminClient, periodId, applicationId } =
-		await admissionApplicationFixture({}, { decision: "rejected" });
+		await createApplicationFixture({}, { decision: "rejected" });
 	await insertStudent(t, applicant._id);
 	await t.run((ctx) =>
 		ctx.db.patch(periodId, {
@@ -154,31 +156,35 @@ it("restoring a round cannot reinstate a rejection from a previous submission", 
 	});
 	await applicantClient.mutation(
 		api.admissions.mutations.saveApplication,
-		submission(periodId, revision),
+		buildSubmissionArgs(periodId, revision),
 	);
-	const before = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
+	const staleOverview = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
 	await adminClient.mutation(api.admissions.board.changeRound, {
 		periodId,
-		expectedRevision: before?.period.revision ?? 0,
+		expectedRevision: staleOverview?.period.revision ?? 0,
 		direction: "previous",
 		expectedCandidates: [{ applicationId, decisionRevision: 1 }],
 	});
-	const after = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
-	expect(after?.candidates[0]?.decision).toBe("pending");
+	const updatedOverview = await adminClient.query(api.admissions.queries.adminOverview, {
+		periodId,
+	});
+	expect(updatedOverview?.candidates[0]?.decision).toBe("pending");
 });
 
 it("resubmitting an older reopened draft resets its stale decision", async () => {
-	const { adminClient, applicantClient, applicant, t, periodId } =
-		await admissionApplicationFixture(
-			{},
-			{
-				status: "draft",
-				decision: "rejected",
-				decisionAt: Date.now(),
-			},
-		);
+	const { adminClient, applicantClient, applicant, t, periodId } = await createApplicationFixture(
+		{},
+		{
+			status: "draft",
+			decision: "rejected",
+			decisionAt: Date.now(),
+		},
+	);
 	await insertStudent(t, applicant._id);
-	await applicantClient.mutation(api.admissions.mutations.saveApplication, submission(periodId, 1));
+	await applicantClient.mutation(
+		api.admissions.mutations.saveApplication,
+		buildSubmissionArgs(periodId, 1),
+	);
 	const overview = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
 	expect(overview?.candidates[0]?.decision).toBe("pending");
 });
@@ -192,7 +198,7 @@ it.each([
 	},
 ])("applicationContext: reopened draft, $label", async ({ fields, visible }) => {
 	const { applicantClient, adminClient, periodId, now, t, applicant } =
-		await admissionApplicationFixture({}, { status: "draft", decision: "accepted", ...fields });
+		await createApplicationFixture({}, { status: "draft", decision: "accepted", ...fields });
 	await insertStudent(t, applicant._id);
 	const context = await applicantClient.query(api.admissions.queries.applicationContext, { now });
 	expect(context?.application).toMatchObject({
@@ -203,7 +209,10 @@ it.each([
 	const overview = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
 	expect(overview?.candidates).toEqual([]);
 	await expect(
-		applicantClient.mutation(api.admissions.mutations.saveApplication, submission(periodId, 1)),
+		applicantClient.mutation(
+			api.admissions.mutations.saveApplication,
+			buildSubmissionArgs(periodId, 1),
+		),
 	).rejects.toThrow("Søknaden kan ikke endres");
 	if (visible === "accepted") {
 		await expect(
@@ -217,7 +226,7 @@ it.each([
 });
 
 it("changeRound: cleared offer", async () => {
-	const { t, adminClient, periodId, applicationId } = await admissionApplicationFixture();
+	const { t, adminClient, periodId, applicationId } = await createApplicationFixture();
 	await t.run((ctx) =>
 		ctx.db.patch(periodId, {
 			roundHistory: [{ decisions: [{ applicationId, decision: "accepted" }] }],

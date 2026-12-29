@@ -7,7 +7,7 @@ import { headers } from "next/headers";
 import JobListingBanner from "@/components/job-listings/job-listing-banner";
 import JobListingCard from "@/components/job-listings/job-listing-card";
 import FilterJobListings from "@/components/job-listings/job-listings-filter";
-import { jobListingsEmptyMessage } from "@/lib/job-listings-empty-message";
+import { formatEmptyListingsMessage } from "@/lib/job-listings-empty-message";
 
 export const metadata: Metadata = {
 	title: "Stillingsannonser",
@@ -42,7 +42,7 @@ export default async function JobListingsPage() {
 				<FilterJobListings companies={companies} />
 				{jobListings.length === 0 ? (
 					<p className="w-full px-6 text-muted-foreground">
-						{jobListingsEmptyMessage(Boolean(listingType || company))}
+						{formatEmptyListingsMessage(Boolean(listingType || company))}
 					</p>
 				) : (
 					<div className="grid w-full min-w-0 grid-cols-1 justify-items-center gap-6 px-6 sm:grid-cols-2 lg:grid-cols-3">
