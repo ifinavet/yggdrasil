@@ -14,6 +14,8 @@ import { SafeHtml } from "@workspace/ui/components/safe-html";
 import type { FunctionReturnType } from "convex/server";
 import { ChevronDownIcon } from "lucide-react";
 import { MailDraft } from "./mail-draft";
+import { ProposalCard } from "./proposal-card";
+import { ToolCalls } from "./tool-calls";
 
 export type AssistantAnswer = FunctionReturnType<typeof api.assistant.chat.ask>["answer"];
 type Sources = AssistantAnswer["sources"];
@@ -56,7 +58,7 @@ function SourceMenu({ sources }: Readonly<{ sources: Sources }>) {
 }
 
 export function Answer({
-	answer: { text, sources },
+	answer: { text, sources, proposals, toolCalls = [] },
 	isDraft = false,
 }: Readonly<{ answer: AssistantAnswer; isDraft?: boolean }>) {
 	const parts = text
@@ -64,6 +66,7 @@ export function Answer({
 		.map((part, index) => ({ id: index, part, isMail: index % 2 === 1 }));
 	return (
 		<div className="grid grid-cols-1 gap-2.5">
+			{toolCalls.length > 0 && <ToolCalls calls={toolCalls} />}
 			{parts.map(({ id, part, isMail }) =>
 				isMail ? (
 					<MailDraft key={id} text={part} />
@@ -75,6 +78,9 @@ export function Answer({
 					/>
 				),
 			)}
+			{proposals?.map((proposalId) => (
+				<ProposalCard key={proposalId} proposalId={proposalId} />
+			))}
 			{!isDraft && sources.length > 0 && <SourceMenu sources={sources} />}
 		</div>
 	);

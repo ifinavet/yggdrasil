@@ -1,0 +1,86 @@
+"use client";
+
+import { api } from "@workspace/backend/convex/api";
+import type { Id } from "@workspace/backend/convex/dataModel";
+import { convexErrorMessage } from "@workspace/shared/utils";
+import { Button } from "@workspace/ui/components/button";
+import { ChangeCard } from "@workspace/ui/components/change-card";
+import { Note } from "@workspace/ui/components/note";
+import { useMutation, useQuery } from "convex/react";
+import Link from "next/link";
+import { useState } from "react";
+
+export type ProposalId = Id<"assistantProposals">;
+
+export function ProposalCard({ proposalId }: Readonly<{ proposalId: ProposalId }>) {
+	const proposal = useQuery(api.assistant.proposals.get, { proposalId });
+	const confirm = useMutation(api.assistant.proposals.confirm);
+	const cancel = useMutation(api.assistant.proposals.cancel);
+	const [isSaving, setIsSaving] = useState(false);
+	const [problem, setProblem] = useState<string>();
+
+	if (!proposal) return null;
+	const {
+		card: { title, changes, path },
+		status,
+		isOutdated,
+	} = proposal;
+
+	async function sendResponse(send: typeof confirm) {
+		setIsSaving(true);
+		setProblem(undefined);
+		try {
+			await send({ proposalId });
+		} catch (error) {
+			setProblem(convexErrorMessage(error, "Noe gikk galt. Prøv igjen."));
+		} finally {
+			setIsSaving(false);
+		}
+	}
+
+	return (
+		<ChangeCard title={title} changes={changes}>
+			{status === "open" && isOutdated && (
+				<Note tone="warn" role="status">
+					Noe er endret. Se over på nytt.
+				</Note>
+			)}
+			{problem && (
+				<Note tone="bad" role="alert">
+					{problem}
+				</Note>
+			)}
+			{status === "open" && (
+				<div className="flex flex-wrap gap-2">
+					<Button size="sm" disabled={isSaving} onClick={() => sendResponse(confirm)}>
+						Bekreft
+					</Button>
+					<Button
+						variant="outline"
+						size="sm"
+						disabled={isSaving}
+						onClick={() => sendResponse(cancel)}
+					>
+						Avbryt
+					</Button>
+				</div>
+			)}
+			{status === "done" && (
+				<Note
+					tone="ok"
+					role="status"
+					action={
+						<Button asChild variant="outline" size="sm">
+							<Link href={path}>Åpne</Link>
+						</Button>
+					}
+				>
+					Lagret
+				</Note>
+			)}
+			{(status === "cancelled" || status === "superseded") && (
+				<output className="text-muted-foreground">Avbrutt</output>
+			)}
+		</ChangeCard>
+	);
+}

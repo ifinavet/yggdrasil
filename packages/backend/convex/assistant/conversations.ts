@@ -13,6 +13,7 @@ import {
 	query,
 } from "../functions";
 import { hasStopped, removeStaleProgress, STOPPED } from "./progress";
+import { attachProposals, eraseProposals, removeProposals } from "./proposals";
 import { answerFields } from "./schema";
 
 const MAX_LISTED = 100;
@@ -95,12 +96,16 @@ export const save = internalMutation({
 				updatedAt,
 			}));
 		await ctx.db.insert("assistantTurns", { conversationId: id, question, answer });
+		await attachProposals(ctx, answer.proposals);
 		return id;
 	},
 });
 
 async function eraseConversation(ctx: MutationCtx, id: Id<"assistantConversations">) {
-	for (const { _id } of await getTurns(ctx, id)) await ctx.db.delete(_id);
+	for (const { _id, answer } of await getTurns(ctx, id)) {
+		await removeProposals(ctx, answer.proposals);
+		await ctx.db.delete(_id);
+	}
 	await ctx.db.delete(id);
 }
 
@@ -115,7 +120,8 @@ export async function eraseConversations(ctx: MutationCtx, { userId, until }: Er
 		: conversations.withIndex("by_updatedAt", (q) => q.lte("updatedAt", until))
 	).take(ERASED_AT_ONCE);
 	for (const { _id } of erased) await eraseConversation(ctx, _id);
-	if (erased.length === ERASED_AT_ONCE)
+	const hasMoreProposals = await eraseProposals(ctx, { userId, until });
+	if (erased.length === ERASED_AT_ONCE || hasMoreProposals)
 		await ctx.scheduler.runAfter(0, internal.assistant.conversations.erase, { userId, until });
 }
 

@@ -5,7 +5,8 @@ import type { Id } from "@workspace/backend/convex/dataModel";
 import {
 	type ChecklistPhase,
 	type ChecklistStep,
-	eventTextComplete,
+	getCompletedSteps,
+	getPhaseDueDates,
 	helperConfirmation,
 } from "@workspace/shared/events/checklist";
 import {
@@ -46,9 +47,8 @@ function EventChecklistContent({ event }: Readonly<{ event: ChecklistEvent }>) {
 	const campaign = useQuery(api.feedback.delivery.status.getEventFeedbackDelivery, {
 		eventId: event._id,
 	});
-	const completed = new Set(event.completedChecklistSteps ?? []);
-	if (eventTextComplete(event)) completed.add("description");
-	else completed.delete("description");
+	const completed = getCompletedSteps(event);
+	const dueDates = getPhaseDueDates(event);
 	const [saving, setSaving] = useState(false);
 	const setStep = useMutation(api.events.mutations.setChecklistStep);
 	const day = (at: number) => formatOsloDate(at, DATE_PATTERNS.shortDate);
@@ -69,7 +69,7 @@ function EventChecklistContent({ event }: Readonly<{ event: ChecklistEvent }>) {
 		return `${date(at)}, ${relative}`;
 	};
 	const opensAt = campaign?.opensAt ?? feedbackOpensAt(event.eventStart);
-	const closesAt = campaign?.closesAt ?? feedbackRoundAt(opensAt, 14);
+	const closesAt = campaign?.closesAt ?? dueDates.followup;
 	let reminders: string[];
 	if (event.externalEvent) reminders = ["Ingen deltakerpåminnelser ved ekstern påmelding."];
 	else
@@ -93,8 +93,8 @@ function EventChecklistContent({ event }: Readonly<{ event: ChecklistEvent }>) {
 	const milestones: ChecklistMilestone[] = [
 		{
 			id: "planning",
-			date: `${date(feedbackRoundAt(event.eventStart, -35))} – ${date(feedbackRoundAt(event.eventStart, -28))}`,
-			overdue: isPastDay(feedbackRoundAt(event.eventStart, -28)),
+			date: `${date(feedbackRoundAt(event.eventStart, -35))} – ${date(dueDates.planning)}`,
+			overdue: isPastDay(dueDates.planning),
 		},
 		{
 			id: "registration",
@@ -103,8 +103,8 @@ function EventChecklistContent({ event }: Readonly<{ event: ChecklistEvent }>) {
 		},
 		{
 			id: "preparation",
-			date: relativeDate(event.eventStart - 2 * DAY_MS),
-			overdue: isPastDay(event.eventStart - 2 * DAY_MS),
+			date: relativeDate(dueDates.preparation),
+			overdue: isPastDay(dueDates.preparation),
 			automation: reminders,
 		},
 		{
