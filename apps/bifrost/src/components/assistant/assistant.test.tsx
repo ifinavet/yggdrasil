@@ -23,9 +23,8 @@ vi.mock("convex/react", () => ({
 	useMutation: (reference: never) => (args: object) =>
 		erase(getFunctionName(reference).split(":")[1], args),
 	useQuery: (reference: never) => {
-		const name = getFunctionName(reference);
-		if (name.endsWith("current")) return data.progress;
-		return name.endsWith("list") ? data.saved : Date.parse("2026-12-29T01:30:00Z");
+		const isProgress = getFunctionName(reference).endsWith("current");
+		return isProgress ? data.progress : data.saved;
 	},
 }));
 
@@ -125,10 +124,10 @@ afterEach(() => {
 describe("assistant", () => {
 	it("asks an example and shows the answer with its source", async () => {
 		await render();
-		await click("Når får en student prikk?");
+		await click("Hvordan holder jeg en bedpres?");
 		expect(ask).toHaveBeenCalledWith({
 			conversationId: undefined,
-			question: "Når får en student prikk?",
+			question: "Hvordan holder jeg en bedpres?",
 			questionId: expect.any(String),
 		});
 		expect(container.querySelector("strong")?.textContent).toBe("vedtatt");
@@ -209,8 +208,10 @@ describe("assistant", () => {
 		] as const) {
 			data.progress = progress;
 			await show();
+			expect(container.textContent).not.toContain(label);
+			await act(async () => vi.advanceTimersByTime(2000));
 			expect(container.textContent).toContain(label);
-			await act(async () => vi.advanceTimersByTime(7000));
+			await act(async () => vi.advanceTimersByTime(6000));
 			expect(container.textContent).toContain("Bestemmer hva svaret er");
 		}
 	});
@@ -264,12 +265,6 @@ describe("assistant", () => {
 		expect(container.textContent).toContain("Straffepils");
 	});
 
-	it("tells how long conversations are kept and when Drive was last checked", async () => {
-		await render();
-		expect(container.textContent).toContain("slettes 30 dager etter siste spørsmål");
-		expect(container.textContent).toContain("Drive ble sist sjekket 29. desember kl. 02.30");
-	});
-
 	it("shows on the button that an answer is on its way and ready after the panel is closed", async () => {
 		let finish: (value: ReturnType<typeof reply>) => void = () => undefined;
 		ask.mockReturnValue(new Promise((resolve) => (finish = resolve)));
@@ -278,8 +273,11 @@ describe("assistant", () => {
 		await click("Send");
 		await click("Lukk");
 		expect(dialog()).toBeNull();
-		expect(document.activeElement).toBe(button("Spør NavetJobber med svaret"));
+		const working = button("Spør NavetJobber med svaret");
+		expect(document.activeElement).toBe(working);
+		expect(working.querySelector("canvas")).not.toBeNull();
 		await act(async () => finish(reply()));
+		expect(button("Spør NavetSvaret er klart").querySelector("canvas")).toBeNull();
 		await click("Spør NavetSvaret er klart");
 		expect(container.querySelector("strong")?.textContent).toBe("vedtatt");
 		await click("Lukk");

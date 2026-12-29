@@ -2,16 +2,27 @@
 
 import { BorderBeam } from "border-beam";
 import { useTheme } from "next-themes";
-import type { ComponentProps, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { ThinkingOrb } from "thinking-orbs";
 
-export function Thinking({
-	state,
-	children,
-}: Readonly<{ state: ComponentProps<typeof ThinkingOrb>["state"]; children: ReactNode }>) {
+export function ThinkingIcon({ onDark }: Readonly<{ onDark?: boolean }>) {
+	return (
+		<ThinkingOrb
+			state="breathing"
+			size={32}
+			theme={onDark ? "dark" : "auto"}
+			color={onDark ? "#ffffff" : undefined}
+			dotSize={onDark ? 1.6 : 1}
+			aria-hidden
+			className="shrink-0"
+		/>
+	);
+}
+
+export function Thinking({ children }: Readonly<{ children: ReactNode }>) {
 	return (
 		<p className="flex items-center gap-2.5 text-muted-foreground text-sm">
-			<ThinkingOrb state={state} size={32} aria-hidden className="shrink-0" />
+			<ThinkingIcon />
 			<span className="shimmer-text wrap-anywhere min-w-0">{children}</span>
 		</p>
 	);

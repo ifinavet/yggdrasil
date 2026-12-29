@@ -1,7 +1,6 @@
 import { v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
-import { internalRoles, requireRole } from "../auth/accessRights";
-import { internalMutation, type MutationCtx, type QueryCtx, query } from "../functions";
+import { internalMutation, type MutationCtx, type QueryCtx } from "../functions";
 import { fileFields } from "./schema";
 
 const MAX_TEXT_LENGTH = 60_000;
@@ -56,11 +55,6 @@ export const reconcile = internalMutation({
 			await removeText(ctx, _id);
 			await ctx.db.delete(_id);
 		}
-
-		const previous = await ctx.db.query("assistantSyncs").first();
-		const sync = { checkedAt: Date.now() };
-		if (previous) await ctx.db.replace(previous._id, sync);
-		else await ctx.db.insert("assistantSyncs", sync);
 		return unread;
 	},
 });
@@ -86,14 +80,5 @@ export const saveText = internalMutation({
 		if (previous) await ctx.db.replace(previous._id, fields);
 		else await ctx.db.insert("assistantTexts", fields);
 		return null;
-	},
-});
-
-export const checkedAt = query({
-	args: {},
-	returns: v.union(v.null(), v.number()),
-	handler: async (ctx) => {
-		await requireRole(ctx, internalRoles);
-		return (await ctx.db.query("assistantSyncs").first())?.checkedAt ?? null;
 	},
 });

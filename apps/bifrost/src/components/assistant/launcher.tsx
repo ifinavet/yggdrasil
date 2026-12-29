@@ -10,6 +10,7 @@ import {
 } from "@workspace/ui/components/dropdown-menu";
 import { FeatureGate } from "@workspace/ui/components/feature-gate";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@workspace/ui/components/sheet";
+import { ThinkingIcon } from "@workspace/ui/components/working";
 import { useIsMobile } from "@workspace/ui/hooks/use-mobile";
 import { cn } from "@workspace/ui/lib/utils";
 import { Maximize2Icon, MessageCircleQuestionIcon, MoveIcon, XIcon } from "lucide-react";
@@ -164,7 +165,7 @@ function MobilePanel() {
 }
 
 function Launcher() {
-	const { open, setOpen, status } = useAssistant();
+	const { conversation, open, setOpen, status } = useAssistant();
 	const isMobile = useIsMobile();
 	const [corner, moveTo] = useCorner();
 	const button = useRef<HTMLButtonElement>(null);
@@ -190,7 +191,11 @@ function Launcher() {
 						)}
 						onClick={() => setOpen(true)}
 					>
-						<MessageCircleQuestionIcon className="size-6" />
+						{conversation.pending ? (
+							<ThinkingIcon onDark />
+						) : (
+							<MessageCircleQuestionIcon className="size-6" />
+						)}
 						<span className="sr-only">Spør Navet</span>
 						<span role="status" className="empty:hidden">
 							{status}

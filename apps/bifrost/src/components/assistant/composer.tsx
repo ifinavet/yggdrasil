@@ -52,7 +52,6 @@ export function Composer({
 								onKeyDown={submitOnEnter}
 							/>
 							<InputGroupAddon>
-								<span>Svarene kan være feil. Sjekk kilden før du bruker dem.</span>
 								<Button
 									type="submit"
 									size="icon"

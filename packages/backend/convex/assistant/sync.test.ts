@@ -1,17 +1,9 @@
 import { BOARD_MEETINGS_FOLDER_ID } from "@workspace/shared/constants";
 import { strToU8, zipSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-	asUser,
-	DAY_IN_MS,
-	getRefusalMessage,
-	grantRole,
-	insertUser,
-	setup,
-	type TestBackend,
-} from "../../test/fixtures";
+import { DAY_IN_MS, setup, type TestBackend } from "../../test/fixtures";
 import { configureGoogle } from "../../test/iamFakes";
-import { api, internal } from "../_generated/api";
+import { internal } from "../_generated/api";
 import { DRIVE_FOLDER } from "../lib/googleDrive";
 import { READABLE_TYPES, SPREADSHEET_TYPES } from "./scope";
 
@@ -428,21 +420,6 @@ describe("reading Drive", () => {
 });
 
 describe("status", () => {
-	it("tells internals when Drive was last checked, and keeps students out", async () => {
-		fakeDrive([driveFile("a", "24.11", BOARD_MEETINGS_FOLDER_ID)]);
-		const { t } = await setup();
-		const student = await insertUser(t, "student@ifinavet.no");
-		const intern = await insertUser(t, "intern@ifinavet.no");
-		await grantRole(t, intern._id, "internal");
-		const { checkedAt } = api.assistant.documents;
-		expect(await asUser(t, intern).query(checkedAt, {})).toBeNull();
-		await runSync(t);
-		expect(await asUser(t, intern).query(checkedAt, {})).toEqual(expect.any(Number));
-		expect(await getRefusalMessage(asUser(t, student).query(checkedAt, {}))).toContain(
-			"Unauthorized",
-		);
-	});
-
 	it("does nothing without a Google connection", async () => {
 		vi.stubEnv("GOOGLE_SERVICE_ACCOUNT_EMAIL", "");
 		const state = fakeDrive([driveFile("a", "24.11", BOARD_MEETINGS_FOLDER_ID)]);

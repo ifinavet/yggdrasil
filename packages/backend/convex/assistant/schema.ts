@@ -62,6 +62,4 @@ export const assistantSchema = {
 		question: v.string(),
 		answer: v.object(answerFields),
 	}).index("by_conversationId", ["conversationId"]),
-
-	assistantSyncs: defineTable({ checkedAt: v.number() }),
 };
