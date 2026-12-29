@@ -24,8 +24,7 @@ export const SLACK_API_URL = "https://slack.com/api";
 export const COMPANY_FIRST_CONTACT_TEMPLATE_URL =
 	"https://docs.google.com/document/d/1_uVBRa9qv0UJrnRwHTA689D_ZqOJqKeVFmvnki-pCIY/edit#heading=h.4irkmok4gxqa";
 
-export const EVENT_EXPENSE_TEMPLATE_URL =
-	"https://docs.google.com/document/d/145cmreHoMfoTP42c8-NKPad-QEshoL7JOMRHdUnBqnM/edit";
+export const EVENT_EXPENSE_GUIDE_URL = `${BIFROST_URL}/resources/kn7b9jtmm9r9y1zh6dzy2cyx8x8h3ctn`;
 
 export function docUrl(docId: string) {
 	return `https://docs.google.com/document/d/${docId}/edit`;

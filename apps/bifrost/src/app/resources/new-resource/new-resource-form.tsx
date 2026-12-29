@@ -2,26 +2,24 @@
 
 import { api } from "@workspace/backend/convex/api";
 import { formatOsloToday } from "@workspace/shared/time";
-import { randomIndexBelow } from "@workspace/shared/utils";
 import { useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import ResourceForm from "@/components/resources/resource-form";
-import { cardColors } from "@/constants/resource-constants";
 import type { ResourceFormValues } from "@/constants/schemas/resource-form-schema";
 
-export default function NewResourceForm() {
+export default function NewResourceForm({ folder = "" }: Readonly<{ folder?: string }>) {
 	const router = useRouter();
-
-	const cardColorKeys = Object.keys(cardColors) as Array<keyof typeof cardColors>;
-	const randomKey = cardColorKeys[randomIndexBelow(cardColorKeys.length)];
 
 	const defaultValues: ResourceFormValues = {
 		title: "",
 		content: "",
 		excerpt: "",
-		tag: "",
-		icon: "pencil",
+		tag: folder,
+		owner: "",
+		reviewed: false,
+		favorite: false,
+		icon: "",
 	};
 
 	const createResource = useMutation(api.pages.mutations.createResource);
@@ -31,7 +29,9 @@ export default function NewResourceForm() {
 			excerpt: values.excerpt,
 			content: values.content,
 			tag: values.tag,
-			gradient: randomKey ?? "slate",
+			owner: values.owner || undefined,
+			reviewed: values.reviewed,
+			favorite: values.favorite,
 			icon: values.icon,
 			published,
 		})

@@ -33,6 +33,9 @@ async function seedUserWithEveryReference() {
 		guide: EVENT_GUIDE_STORAGE_KEY,
 		step: "checklist",
 	});
+	await t.run((ctx) =>
+		ctx.db.insert("resourceFavorites", { userId: user._id, target: "Bedpres", favorite: true }),
+	);
 	const seenGuideStepsId = await t.run(async (ctx) => {
 		const [doc] = await ctx.db.query("seenGuideSteps").collect();
 		if (!doc) throw new Error("Expected a stored guide step");
@@ -122,6 +125,7 @@ describe("deleting a user from Clerk", () => {
 			points: await ctx.db.get(pointsId),
 			internal: await ctx.db.get(internalId),
 			seenGuideSteps: await ctx.db.get(seenGuideStepsId),
+			favorite: await ctx.db.query("resourceFavorites").first(),
 		}));
 		expect(remaining).toEqual({
 			accessRights: null,
@@ -129,6 +133,7 @@ describe("deleting a user from Clerk", () => {
 			points: null,
 			internal: null,
 			seenGuideSteps: null,
+			favorite: null,
 		});
 	});
 

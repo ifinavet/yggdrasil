@@ -9,6 +9,7 @@ export {
 	degreeName,
 	STUDY_YEARS,
 } from "./degrees";
+export { getFolderName } from "./folders";
 export { JOB_TYPES } from "./job-types";
 export { LISTING_COLORS } from "./listing-colors";
 export { ORGANIZER_ROLE_LABELS, ORGANIZER_ROLES, type OrganizerRole } from "./organizer-roles";
@@ -43,7 +44,7 @@ export {
 	BOARD_MEETINGS_FOLDER_ID,
 	COMPANY_FIRST_CONTACT_TEMPLATE_URL,
 	docUrl,
-	EVENT_EXPENSE_TEMPLATE_URL,
+	EVENT_EXPENSE_GUIDE_URL,
 	GOOGLE_CALENDAR_API_URL,
 	GOOGLE_CALENDAR_DEFAULT_SCOPES,
 	GOOGLE_DOCS_API_URL,

@@ -29,7 +29,7 @@ export default async function Page() {
 
 				<div>
 					<Heading as="h3" className="mb-2">
-						Nyttige ressurser
+						Favoritter
 					</Heading>
 					<FavoriteResources />
 				</div>

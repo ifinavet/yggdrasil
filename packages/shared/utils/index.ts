@@ -6,6 +6,7 @@ export { initials } from "./initials";
 export { andList, orList, orParts, sum } from "./list";
 export { nameKey } from "./name-key";
 export { placeholderKeys } from "./placeholder-keys";
+export { pluralize } from "./pluralize";
 export { randomIndexBelow } from "./random";
 export { hasSearchWords, matchesSearch } from "./search";
 export { asciiSlug } from "./slug";

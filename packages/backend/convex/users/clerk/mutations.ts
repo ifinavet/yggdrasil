@@ -10,6 +10,7 @@ import { fillOpenSeats } from "../../events/registrations/mutations";
 import { internalMutation, type MutationCtx } from "../../functions";
 import { activateOnSignIn } from "../../iam/lifecycle";
 import { sha256 } from "../../lib/tokens";
+import { removeFavorites } from "../../pages/favorites";
 import { removeSeenGuideSteps } from "../guides/mutations";
 import { fullName } from "../names";
 import { offboardIfJustRemoved } from "../organization/undo";
@@ -210,6 +211,7 @@ export const deleteFromClerk = internalMutation({
 		await removeInternalPositions(ctx, user._id);
 		await removeStudentProfiles(ctx, user._id);
 		await removeSeenGuideSteps(ctx, user._id);
+		await removeFavorites(ctx, user._id);
 
 		await ctx.db.patch(user._id, {
 			...ANONYMIZED_USER,

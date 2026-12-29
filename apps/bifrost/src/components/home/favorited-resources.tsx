@@ -1,13 +1,34 @@
-import { getAuthToken } from "@workspace/auth";
+"use client";
+
+import { useConvexAuth } from "@workspace/auth/convex";
 import { api } from "@workspace/backend/convex/api";
-import { fetchQuery } from "convex/nextjs";
+import { EmptyState } from "@workspace/ui/components/empty-state";
+import { useQuery } from "convex/react";
+import { compareFolders } from "@/constants/resource-constants";
+import { FolderCard } from "../resources/folder-card";
 import ResourceCard from "../resources/resource-card";
 
-export default async function FavoriteResources() {
-	const token = await getAuthToken();
-	const resources = await fetchQuery(api.pages.queries.getFavorites, {}, { token });
+export default function FavoriteResources() {
+	const { isAuthenticated } = useConvexAuth();
+	const favorites = useQuery(api.pages.favorites.mine, isAuthenticated ? {} : "skip");
+	if (!favorites) return null;
 
-	return resources.map((resource) => (
-		<ResourceCard key={resource._id} resource={resource} className="mb-4 w-full" />
-	));
+	const { folders, resources } = favorites;
+	if (folders.length + resources.length === 0) {
+		return (
+			<EmptyState title="Ingen favoritter">
+				Trykk på stjernen på en ressurs eller en mappe for å få den hit.
+			</EmptyState>
+		);
+	}
+	return (
+		<div className="flex flex-col gap-4">
+			{folders.sort(compareFolders).map((name) => (
+				<FolderCard key={name} name={name} />
+			))}
+			{resources.map((resource) => (
+				<ResourceCard key={resource._id} resource={resource} />
+			))}
+		</div>
+	);
 }

@@ -12,7 +12,15 @@ export const pagesSchema = {
 		gradient: v.optional(v.string()),
 		published: v.boolean(),
 		updatedAt: v.number(),
-	}).index("by_favoriteAndUpdated", ["favorite", "updatedAt"]),
+		owner: v.optional(v.string()),
+		reviewedAt: v.optional(v.number()),
+	}),
+
+	resourceFavorites: defineTable({
+		userId: v.id("users"),
+		target: v.string(),
+		favorite: v.boolean(),
+	}).index("by_userId_and_target", ["userId", "target"]),
 
 	externalPages: defineTable({
 		identifier: v.string(),

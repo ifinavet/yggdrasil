@@ -1,6 +1,16 @@
+import { getFolderName } from "@workspace/shared/constants";
 import { ConvexError, v } from "convex/values";
+import type { Doc } from "../_generated/dataModel";
 import { currentUserHasRole, editorRoles, internalRoles, requireRole } from "../auth/accessRights";
 import { type QueryCtx, query } from "../functions";
+
+export async function getVisibleResources(ctx: QueryCtx): Promise<Doc<"resources">[]> {
+	const resources = await ctx.db.query("resources").collect();
+	const maySeeUnpublished = await currentUserHasRole(ctx, editorRoles);
+	return resources
+		.filter(({ published }) => published || maySeeUnpublished)
+		.sort((a, b) => a.title.localeCompare(b.title, "nb"));
+}
 
 async function requireVisible<Page extends { published: boolean }>(
 	ctx: QueryCtx,
@@ -14,7 +24,7 @@ async function requireVisible<Page extends { published: boolean }>(
 }
 
 /**
- * Fetches all resources grouped by tag alongside unpublished resources.
+ * Fetches all resources grouped by tag alongside unpublished resources, both in alphabetical order.
  *
  * Groups are a list rather than an object keyed by tag, since Convex only allows ASCII field names.
  *
@@ -24,17 +34,13 @@ async function requireVisible<Page extends { published: boolean }>(
 export const getAllGroupedByTag = query({
 	handler: async (ctx) => {
 		await requireRole(ctx, internalRoles);
-		const resources = await ctx.db.query("resources").collect();
-
+		const resources = await getVisibleResources(ctx);
 		const publishedResources = resources.filter((resource) => resource.published);
-		const maySeeUnpublished = await currentUserHasRole(ctx, editorRoles);
-		const unpublishedResources = maySeeUnpublished
-			? resources.filter((resource) => !resource.published)
-			: [];
+		const unpublishedResources = resources.filter((resource) => !resource.published);
 
 		const resourcesByTag = new Map<string, typeof publishedResources>();
 		for (const resource of publishedResources) {
-			const tag = resource.tag || "uncategorized";
+			const tag = getFolderName(resource);
 			const group = resourcesByTag.get(tag);
 			if (group) {
 				group.push(resource);
@@ -42,7 +48,10 @@ export const getAllGroupedByTag = query({
 				resourcesByTag.set(tag, [resource]);
 			}
 		}
-		const groupedByTag = Array.from(resourcesByTag, ([tag, resources]) => ({ tag, resources }));
+		const groupedByTag = Array.from(resourcesByTag, ([tag, resources]) => ({
+			tag,
+			resources,
+		})).sort((a, b) => a.tag.localeCompare(b.tag, "nb"));
 
 		return { groupedByTag, unpublishedResources };
 	},
@@ -64,21 +73,6 @@ export const getExternalPageById = query({
 	handler: async (ctx, { id }) => {
 		const page = await ctx.db.get(id);
 		return await requireVisible(ctx, page, "Siden ble ikke funnet.");
-	},
-});
-
-export const getFavorites = query({
-	handler: async (ctx) => {
-		await requireRole(ctx, internalRoles);
-		const resources = await ctx.db
-			.query("resources")
-			.withIndex("by_favoriteAndUpdated", (q) => q.eq("favorite", true))
-			.order("desc")
-			.collect();
-
-		if (await currentUserHasRole(ctx, editorRoles)) return resources;
-
-		return resources.filter((resource) => resource.published);
 	},
 });
 

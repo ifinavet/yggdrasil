@@ -62,7 +62,7 @@ export const sidebarNavigation = {
 					path: "/organization",
 				},
 				{
-					title: "Resurser",
+					title: "Ressurser",
 					icon: BookOpenIcon,
 					path: "/resources",
 				},

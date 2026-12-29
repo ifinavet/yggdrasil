@@ -1,8 +1,18 @@
 "use client";
 
 import { useForm } from "@tanstack/react-form";
+import { useConvexAuth } from "@workspace/auth/convex";
+import { api } from "@workspace/backend/convex/api";
 import { FieldGroup, FieldSeparator, FieldSet } from "@workspace/ui/components/field";
-import { SelectField, TextareaField, TextField } from "@workspace/ui/components/form-fields";
+import {
+	LabeledField,
+	SelectField,
+	SwitchField,
+	TextareaField,
+	TextField,
+} from "@workspace/ui/components/form-fields";
+import { SearchSelect } from "@workspace/ui/components/search-select";
+import { useQuery } from "convex/react";
 import {
 	formSubmitOptions,
 	handleFormSubmit,
@@ -10,8 +20,11 @@ import {
 	type SubmitCallbacks,
 } from "@/components/common/forms/form-submit-actions";
 import { ContentField } from "@/components/common/forms/markdown-editor/content-field";
-import { cardIcons } from "@/constants/resource-constants";
+import { cardIcons, folderNames, isCardIcon } from "@/constants/resource-constants";
 import { type ResourceFormValues, resourceSchema } from "@/constants/schemas/resource-form-schema";
+
+const toItems = (names: readonly string[]) =>
+	[...new Set(names)].filter(Boolean).map((name) => ({ id: name, label: name }));
 
 export default function ResourceForm({
 	defaultValues,
@@ -30,6 +43,17 @@ export default function ResourceForm({
 			tertiary: onTertiarySubmitAction,
 		}),
 	});
+
+	const { isAuthenticated } = useConvexAuth();
+	const resources = useQuery(api.pages.queries.getAllGroupedByTag, isAuthenticated ? {} : "skip");
+	const positions = useQuery(api.users.organization.positions.names, isAuthenticated ? {} : "skip");
+	const folders =
+		resources &&
+		toItems([
+			...folderNames,
+			...resources.groupedByTag.map(({ tag }) => tag),
+			...resources.unpublishedResources.map(({ tag }) => tag ?? ""),
+		]);
 
 	return (
 		<form
@@ -52,13 +76,50 @@ export default function ResourceForm({
 
 					<form.Field name="tag">
 						{(field) => (
-							<TextField
+							<LabeledField
 								field={field}
-								label="Tag"
-								description="En tag for å grupere ressurser med samme tema eller fokus"
-								placeholder="f.eks how-to-bedpress"
-								className="truncate"
-							/>
+								label="Mappe"
+								description="Bytt mappe for å flytte ressursen. Skriv et nytt navn for å lage en ny."
+							>
+								{(control) => (
+									<SearchSelect
+										{...control}
+										items={folders}
+										value={field.state.value}
+										valueLabel={field.state.value || undefined}
+										onChange={(folder) => field.handleChange(folder ?? "")}
+										onCreate={field.handleChange}
+										createLabel={(name) => `Lag mappen «${name}»`}
+										placeholder="Velg mappe"
+										searchPlaceholder="Søk, eller skriv et nytt navn"
+									/>
+								)}
+							</LabeledField>
+						)}
+					</form.Field>
+				</FieldGroup>
+
+				<FieldGroup className="flex flex-col gap-4 md:flex-row">
+					<form.Field name="owner">
+						{(field) => (
+							<LabeledField
+								field={field}
+								label="Ansvarlig"
+								description="Vervet som holder teksten oppdatert."
+							>
+								{(control) => (
+									<SearchSelect
+										{...control}
+										items={positions && toItems(positions)}
+										value={field.state.value}
+										valueLabel={field.state.value || undefined}
+										onChange={(position) => field.handleChange(position ?? "")}
+										placeholder="Velg verv"
+										searchPlaceholder="Søk etter verv"
+										clearLabel="Ingen"
+									/>
+								)}
+							</LabeledField>
 						)}
 					</form.Field>
 
@@ -66,19 +127,20 @@ export default function ResourceForm({
 						{(field) => (
 							<SelectField
 								field={field}
-								label="Icon"
-								description="Velg et icon."
+								label="Ikon"
+								description="Vises på kortet i oversikten."
 								options={Object.keys(cardIcons)}
 								optionLabel={(name) => {
-									const Icon = cardIcons[name as keyof typeof cardIcons];
+									if (!isCardIcon(name)) return name;
+									const { Icon, label } = cardIcons[name];
 									return (
 										<>
-											<Icon className="h-4 w-4" />
-											<span className="capitalize">{name}</span>
+											<Icon className="size-4" /> {label}
 										</>
 									);
 								}}
-								placeholder="Velg ikon"
+								clearLabel="Samme som mappen"
+								onClear={() => field.handleChange("")}
 							/>
 						)}
 					</form.Field>
@@ -90,8 +152,8 @@ export default function ResourceForm({
 							<TextareaField
 								field={field}
 								label="Sammendrag"
-								description="En kort beskrivelse/sammendrag av ressursen"
-								placeholder="Et kort beskrivende sammendrag av ressursen"
+								description="Én setning som vises på kortet i oversikten."
+								placeholder="F.eks. Hvor du bestiller, hva det koster og hvem som betaler."
 							/>
 						)}
 					</form.Field>
@@ -101,8 +163,26 @@ export default function ResourceForm({
 							<ContentField
 								field={field}
 								description="Innholdet til ressursen"
-								placeholder="Skriv en helt fantaskisk ressurs som alle i Navet kan ha glede av å lese!"
+								placeholder="Skriv en helt fantastisk ressurs som alle i Navet kan ha glede av å lese!"
 								className="min-h-[50vh]"
+							/>
+						)}
+					</form.Field>
+					<form.Field name="favorite">
+						{(field) => (
+							<SwitchField
+								field={field}
+								label="Favoritt for alle"
+								description="Ligger øverst hos alle som ikke har fjernet stjernen selv."
+							/>
+						)}
+					</form.Field>
+					<form.Field name="reviewed">
+						{(field) => (
+							<SwitchField
+								field={field}
+								label="Jeg har lest gjennom hele teksten, og den stemmer"
+								description="Setter datoen for siste gjennomgang til i dag. La den stå av hvis du bare retter noe lite."
 							/>
 						)}
 					</form.Field>
