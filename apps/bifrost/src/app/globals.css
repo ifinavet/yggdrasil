@@ -1,6 +1,14 @@
 @import "@workspace/ui/globals.css";
 :root {
 	--primary: oklch(0.3667 0.0606 264.93);
+	--straffepils-red: #ff6e78;
+	--straffepils-pink: #ff50aa;
+	--straffepils-violet: #be50ff;
+	--straffepils-indigo: #5a5cff;
+	--straffepils-blue: #3c84ff;
+	--straffepils-metal: #b9b4d6;
+	--straffepils-shine: #ece6ff;
+	--straffepils-face: #09090c;
 }
 
 .dark {

@@ -143,7 +143,7 @@ export const get = query({
 		const { board } = series;
 		const row = (await rowBuilder(ctx, series, [meeting]))(meeting);
 		const chairId = row.status === "held" ? meeting.chair : boardChair(board)?.userId;
-		const straffepils = await countStraffepils(ctx, series, meeting);
+		const straffepils = await countStraffepils(ctx, meeting);
 		const names = await secretaryNames(ctx, board, [
 			...(chairId ? [chairId] : []),
 			...straffepils.keys(),

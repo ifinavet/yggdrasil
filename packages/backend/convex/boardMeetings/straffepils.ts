@@ -2,10 +2,8 @@ import { osloToday } from "@workspace/shared/time";
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../functions";
 import { fullName } from "../users/names";
-import { type Series, upcomingMeetings } from "./helper";
+import { upcomingMeetings } from "./helper";
 import { type Meeting, startEpoch } from "./rules";
-
-const MAX_STRAFFEPILS = 200;
 
 export async function findNextMeeting(ctx: QueryCtx, now: number) {
 	const meetings = await upcomingMeetings(ctx, osloToday(now));
@@ -18,25 +16,22 @@ export async function listInternalNames(ctx: QueryCtx) {
 	return users.flatMap((user) => (user ? [{ userId: user._id, name: fullName(user) }] : []));
 }
 
-export async function countStraffepils(
-	ctx: QueryCtx,
-	{ past, upcoming }: Pick<Series, "past" | "upcoming">,
-	meeting: Meeting,
-) {
+export async function countStraffepils(ctx: QueryCtx, meeting: Meeting) {
 	const counts = new Map<Id<"users">, number>();
 	if (meeting.cancelled) return counts;
-	const start = startEpoch(meeting);
-	const previousStarts = [...past, ...upcoming]
-		.filter(({ cancelled }) => !cancelled)
-		.map(startEpoch)
-		.filter((previousStart) => previousStart < start);
-	const straffepils = await ctx.db
+	const previousMeeting = await ctx.db
+		.query("boardMeetings")
+		.withIndex("by_date", (q) => q.lt("date", meeting.date))
+		.order("desc")
+		.filter((q) => q.neq(q.field("cancelled"), true))
+		.first();
+	const previousStart = previousMeeting ? startEpoch(previousMeeting) : 0;
+	const straffepils = ctx.db
 		.query("straffepils")
 		.withIndex("by_creation_time", (q) =>
-			q.gte("_creationTime", Math.max(0, ...previousStarts)).lt("_creationTime", start),
-		)
-		.take(MAX_STRAFFEPILS);
-	for (const { userId } of straffepils) counts.set(userId, (counts.get(userId) ?? 0) + 1);
+			q.gte("_creationTime", previousStart).lt("_creationTime", startEpoch(meeting)),
+		);
+	for await (const { userId } of straffepils) counts.set(userId, (counts.get(userId) ?? 0) + 1);
 	return counts;
 }
 

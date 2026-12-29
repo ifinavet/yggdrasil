@@ -2,14 +2,17 @@
 
 import { LiquidMetal, PulsingBorder } from "@paper-design/shaders-react";
 import confetti from "canvas-confetti";
-import { type CSSProperties, useId } from "react";
+import { type CSSProperties, useId, useState } from "react";
 import styles from "./straffepils-button.module.css";
 import { useHold } from "./use-hold";
 
 const BOOM_MS = 1600;
 const SHAKE = [0, -9, 8, -6, 4, -2, 0];
-const SPARK_COLORS = ["#ff6e78", "#ff50aa", "#be50ff", "#5a5cff", "#3c84ff", "#aa5aff", "#ffffff"];
-const SMOKE_COLORS = ["#ff5096", "#b04cff", "#4a55ff", "#3c84ff"];
+const SMOKE_COLORS = ["pink", "violet", "indigo", "blue"] as const;
+const SPARK_COLORS = ["red", ...SMOKE_COLORS, "shine"] as const;
+
+const getColor = (name: (typeof SPARK_COLORS)[number] | "metal") =>
+	getComputedStyle(document.documentElement).getPropertyValue(`--straffepils-${name}`).trim();
 
 const isMotionReduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -28,7 +31,7 @@ function explode(button: HTMLElement) {
 
 	const sparks: confetti.Options = {
 		origin: { x: x / innerWidth, y: y / innerHeight },
-		colors: SPARK_COLORS,
+		colors: SPARK_COLORS.map(getColor),
 		shapes: ["circle"],
 		spread: 360,
 		gravity: 0.5,
@@ -53,6 +56,11 @@ export function StraffepilsButton({
 		onGive();
 	});
 	const hintId = useId();
+	const [{ smokeColors, metal, shine }] = useState(() => ({
+		smokeColors: SMOKE_COLORS.map(getColor),
+		metal: getColor("metal"),
+		shine: getColor("shine"),
+	}));
 	const motion = isMotionReduced() ? 0 : 1;
 
 	return (
@@ -66,7 +74,7 @@ export function StraffepilsButton({
 				<PulsingBorder
 					className={styles.shader}
 					colorBack="#00000000"
-					colors={SMOKE_COLORS}
+					colors={smokeColors}
 					scale={1}
 					marginLeft={0.12}
 					marginRight={0.12}
@@ -90,8 +98,8 @@ export function StraffepilsButton({
 					className={styles.shader}
 					shape="none"
 					scale={1}
-					colorBack="#b9b4d6"
-					colorTint="#ece6ff"
+					colorBack={metal}
+					colorTint={shine}
 					repetition={2.6}
 					softness={0.3}
 					shiftRed={0.55}

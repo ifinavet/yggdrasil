@@ -403,6 +403,40 @@ describe("straffepils", () => {
 		expect(await listNames(leader.caller, thirdId)).toMatchObject([{ name: "Kari" }]);
 	});
 
+	it("counts everyone, however many were given before the meeting", async () => {
+		const { t, leader, member } = await setupBoard();
+		const meetingId = await insertMeeting(t);
+		await t.run(async (ctx) => {
+			await Promise.all(
+				Array.from({ length: 200 }, () => ctx.db.insert("straffepils", { userId: member._id })),
+			);
+		});
+		await leader.confirm(await leader.createProposal(action, { person: "Kari" }));
+		expect(await listNames(leader.caller, meetingId)).toMatchObject([
+			{ count: 200 },
+			{ name: "Kari", count: 1 },
+		]);
+	});
+
+	it("starts from the meeting before, also when that meeting is no longer listed", async () => {
+		const { t, leader, member } = await setupBoard();
+		const listedAfter = Array.from({ length: 501 }, (_, day) =>
+			new Date(Date.UTC(2027, 1, 1 + day)).toISOString().slice(0, 10),
+		);
+		await insertMeeting(t, "2027-01-12");
+		const nextId = await insertMeeting(t, "2027-01-26");
+		await t.run((ctx) => ctx.db.insert("straffepils", { userId: member._id }));
+		await t.run(async (ctx) => {
+			await Promise.all(
+				listedAfter.map((date) =>
+					ctx.db.insert("boardMeetings", { date, time: "07:30", room: "Awk" }),
+				),
+			);
+		});
+		vi.setSystemTime("2028-12-01T10:00:00Z");
+		expect(await listNames(leader.caller, nextId)).toEqual([]);
+	});
+
 	it("is only for the board, and only undone by the one who gave it", async () => {
 		const { t, leader, member } = await setupBoard();
 		const deputy = await setupMember(t, { position: "Nestleder" });
