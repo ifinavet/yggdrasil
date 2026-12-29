@@ -12,6 +12,7 @@ const LABELS_BEFORE_DECIDING = 3;
 const LABELS = {
 	thinking: "Tenker",
 	searching: "Leter i dokumentene",
+	browsing: "Søker på nettet",
 	reading: "Leser i dokumentene",
 	checking: "Sjekker Bifrost",
 	deciding: "Bestemmer hva svaret er",

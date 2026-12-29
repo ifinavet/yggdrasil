@@ -203,6 +203,7 @@ describe("assistant", () => {
 		await click("Send");
 		for (const [progress, label] of [
 			[{ step: "searching" }, "Leter i dokumentene"],
+			[{ step: "browsing" }, "Søker på nettet"],
 			[{ step: "reading", title: "Bedpresguide" }, "Leser «Bedpresguide»"],
 			[{ step: "checking" }, "Sjekker Bifrost"],
 		] as const) {

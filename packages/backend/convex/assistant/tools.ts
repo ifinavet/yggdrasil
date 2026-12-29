@@ -21,6 +21,10 @@ import type { progressFields } from "./schema";
 import { AREA_KEYS, AREAS } from "./scope";
 import type { SourceList } from "./sources";
 import { loadTraffic } from "./traffic";
+import { searchWeb } from "./web";
+
+const MAX_WEB_SEARCHES = 3;
+const NO_MORE_SEARCHES = "Du kan ikke søke mer på nettet. Svar med det du har funnet.";
 
 const areaHelp = `Avgrens til ett område: ${AREA_KEYS.map((key) => `${key} = ${AREAS[key]}`).join(", ")}.`;
 
@@ -37,11 +41,13 @@ const nothing = z.object({});
 const driveIdIn = (link: string) => /(?:\/d\/|[?&]id=)([\w-]+)/.exec(link)?.[1];
 
 export function assistantTools(ctx: ActionCtx, sources: SourceList, report: Report) {
+	let webSearches = 0;
+
 	function lookup<Input>(
 		step: Progress["step"],
 		description: string,
 		inputSchema: z.ZodType<Input>,
-		find: (input: Input) => Promise<Entry | Entry[] | null>,
+		find: (input: Input) => Promise<Entry | Entry[] | string | null>,
 	) {
 		return tool({
 			description,
@@ -49,7 +55,9 @@ export function assistantTools(ctx: ActionCtx, sources: SourceList, report: Repo
 			execute: async (input) => {
 				try {
 					await report({ step });
-					const found = [(await find(input)) ?? []].flat();
+					const result = await find(input);
+					if (typeof result === "string") return result;
+					const found = [result ?? []].flat();
 					if (step === "reading" && found[0]) await report({ step, title: found[0].title });
 					return found.map((entry) => sources.show(entry)).join("\n\n") || "Fant ingenting.";
 				} catch (error) {
@@ -142,6 +150,13 @@ export function assistantTools(ctx: ActionCtx, sources: SourceList, report: Repo
 				days: z.number().int().min(1).max(365).describe("Antall dager bakover, vanligvis 30."),
 			}),
 			({ days }) => loadTraffic(days),
+		),
+		search_web: lookup(
+			"browsing",
+			"Søk på nettet etter offentlig informasjon om noe utenfor Navet, for eksempel hva en bedrift driver med, nyheter om den eller stillinger den lyser ut. Søketeksten sendes ut av Navet. Ta derfor aldri med navn på personer, e-postadresser, telefonnumre eller noe som bare står i dokumentene eller i Bifrost. Navn på bedrifter er greit.",
+			z.object({ query: z.string().min(1).max(200) }),
+			async ({ query }) =>
+				++webSearches > MAX_WEB_SEARCHES ? NO_MORE_SEARCHES : await searchWeb(query),
 		),
 	};
 }

@@ -4,6 +4,8 @@ import { ConvexError } from "convex/values";
 
 const DEFAULT_MODEL = "anthropic/claude-sonnet-5.6";
 
+export const PROVIDER = { only: ["anthropic"], data_collection: "deny" as const };
+
 const UNAVAILABLE = "Assistenten svarer ikke akkurat nå. Prøv igjen om litt.";
 const NOT_CONNECTED = "Spør Navet får ikke brukt språkmodellen. Si fra til webansvarlig.";
 
@@ -15,9 +17,7 @@ const MESSAGES: Record<number, string> = {
 };
 
 export const languageModel = () =>
-	openrouter.chat(process.env.ASSISTANT_MODEL || DEFAULT_MODEL, {
-		provider: { only: ["anthropic"], data_collection: "deny" },
-	});
+	openrouter.chat(process.env.ASSISTANT_MODEL || DEFAULT_MODEL, { provider: PROVIDER });
 
 export function modelError(error: unknown) {
 	const status = APICallError.isInstance(error) ? error.statusCode : undefined;

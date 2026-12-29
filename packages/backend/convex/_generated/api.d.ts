@@ -40,6 +40,7 @@ import type * as assistant_spreadsheets from "../assistant/spreadsheets.js";
 import type * as assistant_sync from "../assistant/sync.js";
 import type * as assistant_tools from "../assistant/tools.js";
 import type * as assistant_traffic from "../assistant/traffic.js";
+import type * as assistant_web from "../assistant/web.js";
 import type * as auth_accessRights from "../auth/accessRights.js";
 import type * as auth_currentUser from "../auth/currentUser.js";
 import type * as auth_local from "../auth/local.js";
@@ -299,6 +300,7 @@ declare const fullApi: ApiFromModules<{
   "assistant/sync": typeof assistant_sync;
   "assistant/tools": typeof assistant_tools;
   "assistant/traffic": typeof assistant_traffic;
+  "assistant/web": typeof assistant_web;
   "auth/accessRights": typeof auth_accessRights;
   "auth/currentUser": typeof auth_currentUser;
   "auth/local": typeof auth_local;

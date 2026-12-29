@@ -35,7 +35,9 @@ type Sent = {
 	provider: object;
 };
 
-type Turn = string | { name: string; args: object }[] | number | object[];
+type WebPages = { found: { text?: string; citations?: object[] }[] };
+
+type Turn = string | { name: string; args: object }[] | number | object[] | WebPages;
 
 const isCalls = (turn: object[]): turn is { name: string; args: object }[] =>
 	turn.every((part) => "args" in part);
@@ -74,6 +76,7 @@ const fakeModel = (...turns: Turn[]) => {
 					...inHalves(turn).map((content) => delta({ role: "assistant", content })),
 					delta({}, "stop"),
 				]);
+			if ("found" in turn) return Response.json({ content: turn.found });
 			if (!isCalls(turn)) return streamed(turn, "");
 			return streamed([
 				...["Først ", "søker jeg."].map((text) =>
@@ -277,6 +280,73 @@ describe("asking", () => {
 			expect.stringContaining("Invalid input"),
 			"Fant ingenting.",
 		]);
+	});
+});
+
+describe("searching the web", () => {
+	const JOBS = "https://www.bekk.no/jobb";
+	const NEWS = "https://avisen.no/bekk";
+	const search = (query: string) => [{ name: "search_web", args: { query } }];
+	const from = (url: string, title?: string) => ({
+		type: "web_search_result_location",
+		url,
+		title,
+	});
+
+	it("sends only the search words, to Anthropic with one search, and cites the pages", async () => {
+		const { t, intern } = await setupIntern();
+		await insertDocument(t, "referat", "Styret drøftet bedriften i lukket møte.");
+		const { sent, toolResults } = fakeModel(
+			[{ name: "search_documents", args: { queries: ["bedriften"] } }],
+			search("Bekk ansatte 12345678903"),
+			{
+				found: [
+					{},
+					{ text: "- Uten kilde\n- " },
+					{ text: "Bekk har 600 ansatte", citations: [from(NEWS), from(NEWS)] },
+					{ text: ".\n- Søk innen 10. januar" },
+					{ text: "(4-8, 4-9)", citations: [from(JOBS, "Jobb i Bekk")] },
+				],
+			},
+			`Bekk har 600 ansatte [2]. [Søk her](${JOBS}) [3], ikke [her](https://example.com).`,
+		);
+		const { answer } = await intern.action(ask, question("Hva driver Bekk med?"));
+		expect(sent[2]).toMatchObject({
+			model: "anthropic/claude-haiku-5.5",
+			provider: { only: ["anthropic"], data_collection: "deny" },
+			tools: [{ name: "web_search", max_uses: 1 }],
+		});
+		expect(sent[2]?.messages).toHaveLength(1);
+		expect(sent[2]?.messages[0]?.content).toMatch(/^Bekk ansatte (?!12345678903)/);
+		expect(JSON.stringify(sent[2])).not.toMatch(/lukket møte|Hva driver Bekk/);
+		expect(toolResults()[1]).toBe(
+			`[2] ${NEWS} (Nettet · avisen.no)\n${NEWS}\n- Bekk har 600 ansatte.\n\n[3] Jobb i Bekk (Nettet · bekk.no)\n${JOBS}\n- Søk innen 10. januar`,
+		);
+		expect(answer).toEqual({
+			text: `Bekk har 600 ansatte [1]. [Søk her](${JOBS}) [2], ikke her.`,
+			sources: [
+				{ title: NEWS, url: NEWS, detail: "Nettet · avisen.no" },
+				{ title: "Jobb i Bekk", url: JOBS, detail: "Nettet · bekk.no" },
+			],
+		});
+	});
+
+	it("stops after three searches in one question", async () => {
+		const { intern } = await setupIntern();
+		const one = [search("Bekk"), { found: [{ text: "Funnet", citations: [from(JOBS, "Bekk")] }] }];
+		const { sent, toolResults } = fakeModel(...one, ...one, ...one, search("Bekk"), "Ferdig.");
+		await intern.action(ask, question("Søk mye"));
+		expect(sent).toHaveLength(8);
+		expect(toolResults()[2]).toContain("Funnet");
+		expect(toolResults()[3]).toContain("ikke søke mer");
+	});
+
+	it("still answers when the search fails", async () => {
+		const { intern } = await setupIntern();
+		const { toolResults } = fakeModel(search("Bekk"), 500, "Jeg fikk ikke søkt på nettet.");
+		const { answer } = await intern.action(ask, question("Hva driver Bekk med?"));
+		expect(toolResults()).toEqual([expect.stringContaining("Oppslaget feilet")]);
+		expect(answer).toEqual({ text: "Jeg fikk ikke søkt på nettet.", sources: [] });
 	});
 });
 

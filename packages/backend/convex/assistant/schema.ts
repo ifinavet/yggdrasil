@@ -20,7 +20,7 @@ export const sourceFields = { title: v.string(), url: v.string(), detail: v.stri
 export const answerFields = { text: v.string(), sources: v.array(v.object(sourceFields)) };
 
 export const progressFields = {
-	step: literalUnion(["searching", "reading", "checking", "deciding"]),
+	step: literalUnion(["searching", "browsing", "reading", "checking", "deciding"]),
 	title: v.optional(v.string()),
 	draft: v.optional(v.object(answerFields)),
 };
