@@ -1,4 +1,4 @@
-import { EVENT_EXPENSE_TEMPLATE_URL } from "@workspace/shared/constants";
+import { EVENT_EXPENSE_GUIDE_URL } from "@workspace/shared/constants";
 import { EVENT_CHECKLIST, hasEventText } from "@workspace/shared/events/checklist";
 import {
 	EVENT_PLANNING,
@@ -98,7 +98,7 @@ const expenses = defineReminder({
 			at: eventPlanningAt(event.eventStart, -EVENT_PLANNING.expensesDaysAfter),
 			until: eventPlanningAt(event.eventStart, -EVENT_PLANNING.archiveDaysAfter),
 			text: () =>
-				`Takk for innsatsen! Husk å sende inn utlegg med kvitteringer, også for kjøp med Navet-kortet. Her er <${EVENT_EXPENSE_TEMPLATE_URL}|utleggsmalen for personlige utlegg og Navet-kortet>. 🧾`,
+				`Takk for innsatsen! Husk å sende inn utlegg med kvitteringer, også for kjøp med Navet-kortet. Her er <${EVENT_EXPENSE_GUIDE_URL}|guiden for personlige utlegg og Navet-kortet>. 🧾`,
 		},
 	],
 });
