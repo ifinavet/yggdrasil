@@ -18,7 +18,9 @@ export const mine = query({
 			(await favoritesOf(ctx, user._id).collect()).map((row) => [row.target, row.favorite]),
 		);
 		const resources = await visibleResources(ctx);
-		const topics = new Set(resources.filter(({ published }) => published).map(folderOf));
+		const topics = new Set(
+			resources.filter(({ published }) => published).map((resource) => folderOf(resource)),
+		);
 		return {
 			topics: [...topics].filter((topic) => choices.get(topic)),
 			resources: resources.filter(({ _id, favorite }) => choices.get(_id) ?? favorite),
