@@ -13,6 +13,7 @@ This file is the project's committed home for project-intrinsic agent knowledge:
 - Use the supported APIs of installed libraries: Zod for validation, TanStack React Form for frontend form state, and date-fns with explicit timezone support for calendar calculations. Date and semester helpers live in `packages/shared/time`.
 - Use bounded queries and batches as data grows. Prefer small, clear modules over speculative abstractions.
 - Backend functions import `query`, `mutation` and ctx types from `convex/functions.ts`, which hides deleted rows. Delete with `softDelete()` plus a rule in `convex/deletions/registry.ts` so the user can undo it; `deletions/guard.test.ts` lists the hard deletes that are allowed.
+- Never end a name in `Of`, such as `folderOf` or `progressOf`. Name functions with a verb (`getFolder`, `queryProgress`) and maps by value and key (`budgetBySemester`). Rename any you find in code you touch.
 - Verify behavior through executable tests, including relevant edge cases and integration boundaries, before pushing changes.
 
 ## Checks
