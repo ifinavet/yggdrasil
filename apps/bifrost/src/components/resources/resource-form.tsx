@@ -1,13 +1,18 @@
 "use client";
 
 import { useForm } from "@tanstack/react-form";
+import { useConvexAuth } from "@workspace/auth/convex";
+import { api } from "@workspace/backend/convex/api";
 import { FieldGroup, FieldSeparator, FieldSet } from "@workspace/ui/components/field";
 import {
+	LabeledField,
 	SelectField,
 	SwitchField,
 	TextareaField,
 	TextField,
 } from "@workspace/ui/components/form-fields";
+import { SearchSelect } from "@workspace/ui/components/search-select";
+import { useQuery } from "convex/react";
 import {
 	formSubmitOptions,
 	handleFormSubmit,
@@ -15,8 +20,11 @@ import {
 	type SubmitCallbacks,
 } from "@/components/common/forms/form-submit-actions";
 import { ContentField } from "@/components/common/forms/markdown-editor/content-field";
-import { cardIcons, isCardIcon } from "@/constants/resource-constants";
+import { cardIcons, isCardIcon, topicNames } from "@/constants/resource-constants";
 import { type ResourceFormValues, resourceSchema } from "@/constants/schemas/resource-form-schema";
+
+const asItems = (names: readonly string[]) =>
+	[...new Set(names)].filter(Boolean).map((name) => ({ id: name, label: name }));
 
 export default function ResourceForm({
 	defaultValues,
@@ -35,6 +43,17 @@ export default function ResourceForm({
 			tertiary: onTertiarySubmitAction,
 		}),
 	});
+
+	const { isAuthenticated } = useConvexAuth();
+	const resources = useQuery(api.pages.queries.getAllGroupedByTag, isAuthenticated ? {} : "skip");
+	const positions = useQuery(api.users.organization.positions.names, isAuthenticated ? {} : "skip");
+	const folders =
+		resources &&
+		asItems([
+			...topicNames,
+			...resources.groupedByTag.map(({ tag }) => tag),
+			...resources.unpublishedResources.map(({ tag }) => tag ?? ""),
+		]);
 
 	return (
 		<form
@@ -57,13 +76,50 @@ export default function ResourceForm({
 
 					<form.Field name="tag">
 						{(field) => (
-							<TextField
+							<LabeledField
 								field={field}
-								label="Tema"
-								description="Ressurser med samme tema vises sammen."
-								placeholder="F.eks. Bedpres"
-								className="truncate"
-							/>
+								label="Mappe"
+								description="Bytt mappe for å flytte ressursen. Skriv et nytt navn for å lage en ny."
+							>
+								{(control) => (
+									<SearchSelect
+										{...control}
+										items={folders}
+										value={field.state.value}
+										valueLabel={field.state.value || undefined}
+										onChange={(folder) => field.handleChange(folder ?? "")}
+										onCreate={field.handleChange}
+										createLabel={(name) => `Lag mappen «${name}»`}
+										placeholder="Velg mappe"
+										searchPlaceholder="Søk, eller skriv et nytt navn"
+									/>
+								)}
+							</LabeledField>
+						)}
+					</form.Field>
+				</FieldGroup>
+
+				<FieldGroup className="flex flex-col gap-4 md:flex-row">
+					<form.Field name="owner">
+						{(field) => (
+							<LabeledField
+								field={field}
+								label="Ansvarlig"
+								description="Vervet som holder teksten oppdatert."
+							>
+								{(control) => (
+									<SearchSelect
+										{...control}
+										items={positions && asItems(positions)}
+										value={field.state.value}
+										valueLabel={field.state.value || undefined}
+										onChange={(position) => field.handleChange(position ?? "")}
+										placeholder="Velg verv"
+										searchPlaceholder="Søk etter verv"
+										clearLabel="Ingen"
+									/>
+								)}
+							</LabeledField>
 						)}
 					</form.Field>
 
@@ -83,7 +139,8 @@ export default function ResourceForm({
 										</>
 									);
 								}}
-								placeholder="Velg ikon"
+								clearLabel="Samme som mappen"
+								onClear={() => field.handleChange("")}
 							/>
 						)}
 					</form.Field>
@@ -95,18 +152,8 @@ export default function ResourceForm({
 							<TextareaField
 								field={field}
 								label="Sammendrag"
-								description="En kort beskrivelse/sammendrag av ressursen"
-								placeholder="Et kort beskrivende sammendrag av ressursen"
-							/>
-						)}
-					</form.Field>
-					<form.Field name="owner">
-						{(field) => (
-							<TextField
-								field={field}
-								label="Ansvarlig"
-								description="Vervet eller gruppen som holder teksten oppdatert."
-								placeholder="F.eks. Økonomiansvarlig"
+								description="Én setning som vises på kortet i oversikten."
+								placeholder="F.eks. Hvor du bestiller, hva det koster og hvem som betaler."
 							/>
 						)}
 					</form.Field>

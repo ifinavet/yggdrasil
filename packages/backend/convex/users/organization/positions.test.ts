@@ -79,6 +79,17 @@ describe("access", () => {
 	});
 });
 
+describe("names", () => {
+	it("gives internals the names in order, but not students", async () => {
+		await save("Nestleder");
+		await save("Webansvarlig");
+		const shown = await asUser(t, member).query(positions.names, {});
+		expect(shown.filter((name) => name !== "Intern")).toEqual(["Nestleder", "Webansvarlig"]);
+		const student = asUser(t, await insertUser(t, "student@example.com"));
+		expect(await getRefusalMessage(student.query(positions.names, {}))).toContain("Unauthorized");
+	});
+});
+
 describe("save", () => {
 	it("adds positions last and trims them", async () => {
 		await save("Leder");
