@@ -20,7 +20,6 @@ export const createResource = mutation({
 		owner: v.optional(v.string()),
 		reviewed: v.optional(v.boolean()),
 		icon: v.string(),
-		gradient: v.string(),
 		published: v.boolean(),
 	},
 	handler: async (ctx, args) => {
@@ -35,7 +34,6 @@ export const createResource = mutation({
 			...(args.reviewed && { reviewedAt: Date.now() }),
 			favorite: false,
 			icon: args.icon,
-			gradient: args.gradient,
 			published: args.published,
 			updatedAt: Date.now(),
 		});

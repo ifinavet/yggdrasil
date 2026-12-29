@@ -11,7 +11,7 @@ export default function ResourceCard({
 			href={`/resources/${resource._id}`}
 			title={resource.title}
 			description={resource.excerpt}
-			color={resourceTopic(resource.tag).color}
+			background={resourceTopic(resource.tag).background}
 			picture={isCardPicture(resource.icon) ? resource.icon : "pencil"}
 			className={className}
 		/>

@@ -6,23 +6,19 @@ import {
 	CardTitle,
 } from "@workspace/ui/components/card";
 import { cn } from "@workspace/ui/lib/utils";
+import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
-import {
-	type CardColor,
-	type CardPicture,
-	cardColors,
-	cardPictures,
-} from "@/constants/resource-constants";
+import { type CardPicture, cardPictures } from "@/constants/resource-constants";
 
 const SIDE =
-	"flex size-11 items-center justify-center rounded-xl bg-background/80 text-foreground shadow-sm";
+	"relative flex size-11 items-center justify-center rounded-xl bg-background/90 text-foreground shadow-sm";
 
 export function PictureCard({
 	href,
 	title,
 	description,
 	note,
-	color,
+	background,
 	picture,
 	className,
 }: Readonly<{
@@ -30,7 +26,7 @@ export function PictureCard({
 	title: string;
 	description: string;
 	note?: string;
-	color: CardColor;
+	background: StaticImageData;
 	picture: CardPicture;
 	className?: string;
 }>) {
@@ -46,12 +42,19 @@ export function PictureCard({
 			<Card className="h-full gap-1 overflow-hidden border-0 pt-0 pb-5 shadow-sm transition-shadow group-hover:shadow-md">
 				<div
 					aria-hidden
-					className={cn("mb-4 flex h-28 items-center justify-center gap-3", cardColors[color])}
+					className="relative mb-4 flex h-28 items-center justify-center gap-3 overflow-hidden"
 				>
+					<Image
+						src={background}
+						alt=""
+						fill
+						sizes="(min-width: 640px) 24rem, 100vw"
+						className="object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none"
+					/>
 					<div className={cn(SIDE, "-rotate-6")}>
 						<Left className="size-5" />
 					</div>
-					<div className="flex size-18 items-center justify-center rounded-2xl bg-background text-foreground shadow-lg transition-transform group-hover:scale-105 motion-reduce:transition-none">
+					<div className="relative flex size-18 items-center justify-center rounded-2xl bg-background text-foreground shadow-lg">
 						<Main className="size-9" strokeWidth={1.75} />
 					</div>
 					<div className={cn(SIDE, "rotate-6")}>

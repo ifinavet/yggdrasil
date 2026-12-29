@@ -60,18 +60,15 @@ import {
 	UserPlusIcon,
 	UsersIcon,
 } from "lucide-react";
-
-export const cardColors = {
-	blue: "bg-resource-blue",
-	purple: "bg-resource-purple",
-	indigo: "bg-resource-indigo",
-	green: "bg-resource-green",
-	lime: "bg-resource-lime",
-	cyan: "bg-resource-cyan",
-	orange: "bg-resource-orange",
-	pink: "bg-resource-pink",
-	slate: "bg-resource-slate",
-};
+import type { StaticImageData } from "next/image";
+import bedpres from "@/assets/resources/bedpres.webp";
+import board from "@/assets/resources/board.webp";
+import companies from "@/assets/resources/companies.webp";
+import economy from "@/assets/resources/economy.webp";
+import internal from "@/assets/resources/internal.webp";
+import other from "@/assets/resources/other.webp";
+import pr from "@/assets/resources/pr.webp";
+import support from "@/assets/resources/support.webp";
 
 type Picture = Readonly<{
 	label: string;
@@ -122,47 +119,46 @@ export const cardPictures = {
 	turtle: picture("Skilpadde", TurtleIcon, HeartIcon, StarIcon),
 };
 
-export type CardColor = keyof typeof cardColors;
 export type CardPicture = keyof typeof cardPictures;
 
 export const isCardPicture = (name: string | undefined): name is CardPicture =>
 	name !== undefined && Object.hasOwn(cardPictures, name);
 
-type Topic = Readonly<{ description: string; color: CardColor; picture: CardPicture }>;
+type Topic = Readonly<{ description: string; background: StaticImageData; picture: CardPicture }>;
 
 const TOPICS: Readonly<Record<string, Topic>> = {
 	Bedpres: {
 		description: "Fra første kontakt med bedriften til mat, rom, Escape og prikker.",
-		color: "blue",
+		background: bedpres,
 		picture: "presentation",
 	},
 	Bedrifter: {
 		description: "Invitasjoner, tips, stillingsannonser og avtaler.",
-		color: "indigo",
+		background: companies,
 		picture: "company",
 	},
 	Økonomi: {
 		description: "Utlegg, Navet-kortet og fakturaer.",
-		color: "green",
+		background: economy,
 		picture: "receipt",
 	},
-	PR: { description: "Sosiale medier og kampanjer.", color: "pink", picture: "social" },
+	PR: { description: "Sosiale medier og kampanjer.", background: pr, picture: "social" },
 	Internt: {
 		description: "Opptak, internkvelder, turer og alt for nye interne.",
-		color: "orange",
+		background: internal,
 		picture: "welcome",
 	},
 	HR: {
 		description: "Når noe er ugreit, og hvem du kan snakke med.",
-		color: "cyan",
+		background: support,
 		picture: "support",
 	},
-	Styret: { description: "Hva hvert verv gjør, og når.", color: "purple", picture: "board" },
+	Styret: { description: "Hva hvert verv gjør, og når.", background: board, picture: "board" },
 };
 
 const OTHER_TOPIC: Topic = {
 	description: "Ressurser om andre ting.",
-	color: "slate",
+	background: other,
 	picture: "book",
 };
 

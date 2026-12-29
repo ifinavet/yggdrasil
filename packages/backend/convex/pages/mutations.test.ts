@@ -59,7 +59,6 @@ describe("the owner and review of a resource", () => {
 		const saved = async () => present(await t.run((ctx) => ctx.db.query("resources").unique()));
 		await editor.mutation(pageMutations.createResource, {
 			...resource,
-			gradient: "blue",
 			owner: "Bedriftskontakt",
 			reviewed: true,
 		});
