@@ -58,4 +58,6 @@ export const boardMeetingsSchema = {
 		leaseUntil: v.optional(v.number()),
 		lastError: v.optional(v.string()),
 	}).index("by_date", ["date"]),
+
+	straffepils: defineTable({ userId: v.id("users") }).index("by_userId", ["userId"]),
 };
