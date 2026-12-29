@@ -3,6 +3,7 @@
 import { useConvexAuth } from "@workspace/auth/convex";
 import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
+import { folderOf } from "@workspace/shared/constants";
 import { hasSearchWords, matchesSearch } from "@workspace/shared/utils";
 import { EmptyState } from "@workspace/ui/components/empty-state";
 import { SearchField } from "@workspace/ui/components/search-field";
@@ -45,10 +46,11 @@ export default function ResourcesGrid({ topic }: Readonly<{ topic?: string }>) {
 	if (!resources || !favorites) return <Spinner className="size-8" />;
 
 	const searching = hasSearchWords(search);
-	const isShown = ({ title, excerpt, tag = "", content }: Doc<"resources">) =>
-		searching
-			? matchesSearch([title, excerpt, tag, content.replaceAll(HTML_TAG, " ")], search)
-			: !topic || tag === topic;
+	const isShown = (resource: Doc<"resources">) => {
+		if (!searching) return !topic || folderOf(resource) === topic;
+		const { title, excerpt, tag = "", content } = resource;
+		return matchesSearch([title, excerpt, tag, content.replaceAll(HTML_TAG, " ")], search);
+	};
 	const showCards = (shown: Doc<"resources">[]) =>
 		shown.map((resource) => <ResourceCard key={resource._id} resource={resource} />);
 

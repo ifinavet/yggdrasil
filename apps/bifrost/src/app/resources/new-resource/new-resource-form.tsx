@@ -17,7 +17,7 @@ export default function NewResourceForm({ folder = "" }: Readonly<{ folder?: str
 		excerpt: "",
 		tag: folder,
 		owner: "",
-		reviewed: true,
+		reviewed: false,
 		favorite: false,
 		icon: "",
 	};
