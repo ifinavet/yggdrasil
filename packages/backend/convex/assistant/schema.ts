@@ -54,6 +54,7 @@ export const assistantSchema = {
 		title: v.string(),
 		updatedAt: v.number(),
 	})
+		.index("by_userId", ["userId"])
 		.index("by_userId_and_updatedAt", ["userId", "updatedAt"])
 		.index("by_updatedAt", ["updatedAt"]),
 

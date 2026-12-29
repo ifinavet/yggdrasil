@@ -391,6 +391,16 @@ describe("reading Drive", () => {
 		expect(await titles(t, "boardMeetings")).toEqual(["Rapport [fjernet]"]);
 	});
 
+	it("keeps files apart when only the removed number in the name differs", async () => {
+		fakeDrive([
+			driveFile("a", "Rapport 01020312345", BOARD_MEETINGS_FOLDER_ID),
+			driveFile("b", "Rapport 01020354321", BOARD_MEETINGS_FOLDER_ID),
+		]);
+		const { t } = await setup();
+		await runSync(t);
+		expect(await titles(t, "boardMeetings")).toEqual(["Rapport [fjernet]", "Rapport [fjernet]"]);
+	});
+
 	it("uses the meeting date from Bifrost, since titles lack the year", async () => {
 		fakeDrive([
 			driveFile("old", "05.12", BOARD_MEETINGS_FOLDER_ID),

@@ -28,13 +28,13 @@ export function History() {
 	}
 
 	async function erase(conversationId: ConversationId) {
-		await remove({ conversationId });
 		if (conversationId === openId) startNew();
+		await remove({ conversationId });
 	}
 
 	async function eraseAll() {
-		await removeAll({});
 		startNew();
+		await removeAll({});
 	}
 
 	if (!conversations) return null;

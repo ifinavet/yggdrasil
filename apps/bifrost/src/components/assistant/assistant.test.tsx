@@ -427,6 +427,54 @@ describe("earlier conversations", () => {
 		expect(ask).toHaveBeenCalledWith(expect.objectContaining({ conversationId: "c2" }));
 	});
 
+	it("keeps the question that is being answered when its conversation is opened again", async () => {
+		data.saved = [saved(conversationId, "Første")];
+		await render();
+		await write("Første");
+		await click("Send");
+		let finish: (value: ReturnType<typeof reply>) => void = () => undefined;
+		ask.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+		await write("Andre");
+		await click("Send");
+		await click("Tidligere samtaler");
+		await click(titled("Første"));
+		expect(container.textContent).toContain("Tenker");
+		await act(async () => finish(reply({ text: "Svar to.", sources: [] })));
+		expect(container.textContent).toContain("Svar to.");
+	});
+
+	it("does not let a slow conversation replace a new one", async () => {
+		data.saved = [saved("c2", "Treg")];
+		let load: (turns: object[]) => void = () => undefined;
+		open.mockReturnValue(new Promise((resolve) => (load = resolve)));
+		await render();
+		await click("Tidligere samtaler");
+		await click(titled("Treg"));
+		await click("Ny samtale");
+		await write("Ny");
+		await click("Send");
+		await act(async () => load([{ question: "Treg", answer: { text: "Gammelt.", sources: [] } }]));
+		expect(container.textContent).toContain("Straffepils");
+		expect(container.textContent).not.toContain("Gammelt.");
+	});
+
+	it("does not clear a new conversation when a deletion finishes", async () => {
+		data.saved = [saved(conversationId, "Første")];
+		let finish: (value: null) => void = () => undefined;
+		erase.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+		await render();
+		await write("Første");
+		await click("Send");
+		await click("Tidligere samtaler");
+		await click("Slett Første");
+		await click("Slett");
+		await click("Ny samtale");
+		await write("Ny");
+		await click("Send");
+		await act(async () => finish(null));
+		expect(container.textContent).toContain("Straffepils");
+	});
+
 	it("asks before it deletes, and leaves the conversation that is open", async () => {
 		data.saved = [saved(conversationId, "Første"), saved("c2", "Andre")];
 		await render();

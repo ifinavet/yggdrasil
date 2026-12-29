@@ -106,8 +106,8 @@ type Erasure = { userId?: Id<"users">; until: number };
 export async function eraseConversations(ctx: MutationCtx, { userId, until }: Erasure) {
 	const conversations = ctx.db.query("assistantConversations");
 	const erased = await (userId
-		? conversations.withIndex("by_userId_and_updatedAt", (q) =>
-				q.eq("userId", userId).lte("updatedAt", until),
+		? conversations.withIndex("by_userId", (q) =>
+				q.eq("userId", userId).lt("_creationTime", until + 1),
 			)
 		: conversations.withIndex("by_updatedAt", (q) => q.lte("updatedAt", until))
 	).take(ERASED_AT_ONCE);

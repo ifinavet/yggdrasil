@@ -121,6 +121,21 @@ describe("saved conversations", () => {
 		expect(rows).toHaveLength(1);
 	});
 
+	it("deletes all of them, also one that is answered while it deletes", async () => {
+		const { t, intern } = await setupTwo();
+		const ids: Id<"assistantConversations">[] = [];
+		for (let count = 0; count < 7; count++)
+			ids.push(await intern.mutation(save, { question: "Hei", answer }));
+		vi.advanceTimersByTime(1000);
+		await intern.mutation(removeAll, {});
+		const left = (await stored(t)).conversations.at(-1)?._id;
+		vi.setSystemTime(Date.now() + 1000);
+		await intern.mutation(save, { conversationId: left, question: "Mer", answer });
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		expect(left).toBe(ids.at(-1));
+		expect(await stored(t)).toEqual({ conversations: [], turns: [] });
+	});
+
 	it("erases conversations that have not been used for the retention period", async () => {
 		const { t, userId, intern } = await setupTwo();
 		const ids: Id<"assistantConversations">[] = [];

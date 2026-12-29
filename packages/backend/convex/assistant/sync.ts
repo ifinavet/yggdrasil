@@ -49,8 +49,8 @@ function toLibraryFile(root: Root, file: DriveFile, path: string): LibraryFile {
 	return {
 		driveId: file.id,
 		area: root.area,
-		title: withoutSecrets(file.name),
-		path: withoutSecrets(path),
+		title: file.name,
+		path,
 		url: file.webViewLink ?? `https://drive.google.com/open?id=${file.id}`,
 		mimeType: file.mimeType,
 		modifiedAt: Date.parse(file.modifiedTime),
@@ -149,7 +149,11 @@ export const start = internalAction({
 		const call = driveCaller(config, GOOGLE_DRIVE_READ_SCOPE);
 		const found = await Promise.all(ROOTS.map((root) => filesIfShared(call, root)));
 		const unread = await ctx.runMutation(internal.assistant.documents.reconcile, {
-			files: newestOfEachName(found.flat()),
+			files: newestOfEachName(found.flat()).map((file) => ({
+				...file,
+				title: withoutSecrets(file.title),
+				path: withoutSecrets(file.path),
+			})),
 		});
 		const readNext = async () => {
 			for (let next = unread.pop(); next; next = unread.pop()) {

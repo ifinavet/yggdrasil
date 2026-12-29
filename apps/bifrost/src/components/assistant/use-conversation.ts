@@ -2,7 +2,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { useAction, useConvex } from "convex/react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { AssistantAnswer } from "./answer";
 
 export type ConversationId = Id<"assistantConversations">;
@@ -16,6 +16,7 @@ export function useConversation() {
 	const convex = useConvex();
 	const ask = useAction(api.assistant.chat.ask);
 	const [{ id, turns }, setConversation] = useState(EMPTY);
+	const latestAction = useRef(0);
 	const latest = turns.at(-1);
 	const pending = latest !== undefined && !latest.answer && !latest.error;
 
@@ -28,6 +29,7 @@ export function useConversation() {
 					? { id: conversationId, turns: [...answered, { ...turn, ...result }] }
 					: current,
 			);
+		latestAction.current++;
 		setConversation({ id, turns: [...answered, turn] });
 		try {
 			const { conversationId, answer } = await ask({ conversationId: id, ...turn });
@@ -38,12 +40,20 @@ export function useConversation() {
 	}
 
 	async function open(conversationId: ConversationId) {
+		const action = ++latestAction.current;
+		if (conversationId === id) return;
 		const saved = await convex.query(api.assistant.conversations.turns, { conversationId });
+		if (action !== latestAction.current) return;
 		setConversation({
 			id: conversationId,
 			turns: saved.map((turn) => ({ ...turn, questionId: crypto.randomUUID() })),
 		});
 	}
 
-	return { id, turns, pending, send, open, startNew: () => setConversation(EMPTY) };
+	function startNew() {
+		latestAction.current++;
+		setConversation(EMPTY);
+	}
+
+	return { id, turns, pending, send, open, startNew };
 }
