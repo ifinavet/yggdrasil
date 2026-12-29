@@ -19,7 +19,9 @@ const EXAMPLES = [
 function Start({ onAsk }: Readonly<{ onAsk: (question: string) => void }>) {
 	return (
 		<div className="flex min-h-0 flex-1 flex-col justify-center-safe gap-5 overflow-y-auto px-(--gutter)">
-			<Orb size={64} className="mx-auto size-20" />
+			<div className="flex justify-center">
+				<Orb size={64} />
+			</div>
 			<EmptyState
 				title="Hva lurer du på?"
 				action={EXAMPLES.map((example) => (

@@ -10,7 +10,6 @@ import {
 } from "@workspace/ui/components/dropdown-menu";
 import { FeatureGate } from "@workspace/ui/components/feature-gate";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@workspace/ui/components/sheet";
-import { Orb } from "@workspace/ui/components/working";
 import { useIsMobile } from "@workspace/ui/hooks/use-mobile";
 import { cn } from "@workspace/ui/lib/utils";
 import { Maximize2Icon, MessageCircleQuestionIcon, MoveIcon, XIcon } from "lucide-react";
@@ -180,7 +179,6 @@ function OpenButton({
 	} = useAssistant();
 	const { drag, handlers } = useDragToCorner(button, onMove);
 	const pendingId = pending && turns.at(-1)?.questionId;
-	const orbSize = status ? "-ml-2 size-10" : "absolute inset-0";
 
 	return (
 		<>
@@ -199,11 +197,9 @@ function OpenButton({
 				onClick={() => setOpen(true)}
 			>
 				{pendingId ? (
-					<ProgressOrb questionId={pendingId} className={orbSize} />
+					<ProgressOrb questionId={pendingId} />
 				) : (
-					<Orb className={orbSize}>
-						<MessageCircleQuestionIcon className="size-6" />
-					</Orb>
+					<MessageCircleQuestionIcon className="size-6" />
 				)}
 				<span className="sr-only">Spør Navet</span>
 				<output className="empty:hidden">{status}</output>

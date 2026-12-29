@@ -35,12 +35,9 @@ function StageLabel({ stage, label }: Readonly<{ stage: Stage; label: string }>)
 	);
 }
 
-export function ProgressOrb({
-	questionId,
-	className,
-}: Readonly<{ questionId: string; className?: string }>) {
+export function ProgressOrb({ questionId }: Readonly<{ questionId: string }>) {
 	const current = useQuery(api.assistant.progress.current, { questionId });
-	return <Orb activity={STAGES[current?.step ?? "thinking"].activity} className={className} />;
+	return <Orb activity={STAGES[current?.step ?? "thinking"].activity} onDark />;
 }
 
 export function AnswerProgress({ questionId }: Readonly<{ questionId: string }>) {
