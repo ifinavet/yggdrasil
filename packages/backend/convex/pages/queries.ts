@@ -2,6 +2,8 @@ import { ConvexError, v } from "convex/values";
 import { currentUserHasRole, editorRoles, internalRoles, requireRole } from "../auth/accessRights";
 import { type QueryCtx, query } from "../functions";
 
+const UNTAGGED = "Annet";
+
 async function requireVisible<Page extends { published: boolean }>(
 	ctx: QueryCtx,
 	page: Page | null,
@@ -14,7 +16,7 @@ async function requireVisible<Page extends { published: boolean }>(
 }
 
 /**
- * Fetches all resources grouped by tag alongside unpublished resources.
+ * Fetches all resources grouped by tag alongside unpublished resources, both in alphabetical order.
  *
  * Groups are a list rather than an object keyed by tag, since Convex only allows ASCII field names.
  *
@@ -24,7 +26,9 @@ async function requireVisible<Page extends { published: boolean }>(
 export const getAllGroupedByTag = query({
 	handler: async (ctx) => {
 		await requireRole(ctx, internalRoles);
-		const resources = await ctx.db.query("resources").collect();
+		const resources = (await ctx.db.query("resources").collect()).sort((a, b) =>
+			a.title.localeCompare(b.title, "nb"),
+		);
 
 		const publishedResources = resources.filter((resource) => resource.published);
 		const maySeeUnpublished = await currentUserHasRole(ctx, editorRoles);
@@ -34,7 +38,7 @@ export const getAllGroupedByTag = query({
 
 		const resourcesByTag = new Map<string, typeof publishedResources>();
 		for (const resource of publishedResources) {
-			const tag = resource.tag || "uncategorized";
+			const tag = resource.tag || UNTAGGED;
 			const group = resourcesByTag.get(tag);
 			if (group) {
 				group.push(resource);
@@ -42,7 +46,10 @@ export const getAllGroupedByTag = query({
 				resourcesByTag.set(tag, [resource]);
 			}
 		}
-		const groupedByTag = Array.from(resourcesByTag, ([tag, resources]) => ({ tag, resources }));
+		const groupedByTag = Array.from(resourcesByTag, ([tag, resources]) => ({
+			tag,
+			resources,
+		})).sort((a, b) => a.tag.localeCompare(b.tag, "nb"));
 
 		return { groupedByTag, unpublishedResources };
 	},

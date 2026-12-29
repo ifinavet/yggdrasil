@@ -2,7 +2,12 @@
 
 import { useForm } from "@tanstack/react-form";
 import { FieldGroup, FieldSeparator, FieldSet } from "@workspace/ui/components/field";
-import { SelectField, TextareaField, TextField } from "@workspace/ui/components/form-fields";
+import {
+	SelectField,
+	SwitchField,
+	TextareaField,
+	TextField,
+} from "@workspace/ui/components/form-fields";
 import {
 	formSubmitOptions,
 	handleFormSubmit,
@@ -54,9 +59,9 @@ export default function ResourceForm({
 						{(field) => (
 							<TextField
 								field={field}
-								label="Tag"
-								description="En tag for å grupere ressurser med samme tema eller fokus"
-								placeholder="f.eks how-to-bedpress"
+								label="Tema"
+								description="Ressurser med samme tema vises sammen."
+								placeholder="F.eks. Bedpres"
 								className="truncate"
 							/>
 						)}
@@ -66,8 +71,8 @@ export default function ResourceForm({
 						{(field) => (
 							<SelectField
 								field={field}
-								label="Icon"
-								description="Velg et icon."
+								label="Ikon"
+								description="Vises på kortet i oversikten."
 								options={Object.keys(cardIcons)}
 								optionLabel={(name) => {
 									const Icon = cardIcons[name as keyof typeof cardIcons];
@@ -95,14 +100,33 @@ export default function ResourceForm({
 							/>
 						)}
 					</form.Field>
+					<form.Field name="owner">
+						{(field) => (
+							<TextField
+								field={field}
+								label="Ansvarlig"
+								description="Vervet eller gruppen som holder teksten oppdatert."
+								placeholder="F.eks. Økonomiansvarlig"
+							/>
+						)}
+					</form.Field>
 					<FieldSeparator />
 					<form.Field name="content">
 						{(field) => (
 							<ContentField
 								field={field}
 								description="Innholdet til ressursen"
-								placeholder="Skriv en helt fantaskisk ressurs som alle i Navet kan ha glede av å lese!"
+								placeholder="Skriv en helt fantastisk ressurs som alle i Navet kan ha glede av å lese!"
 								className="min-h-[50vh]"
+							/>
+						)}
+					</form.Field>
+					<form.Field name="reviewed">
+						{(field) => (
+							<SwitchField
+								field={field}
+								label="Jeg har lest gjennom hele teksten, og den stemmer"
+								description="Setter datoen for siste gjennomgang til i dag. La den stå av hvis du bare retter noe lite."
 							/>
 						)}
 					</form.Field>

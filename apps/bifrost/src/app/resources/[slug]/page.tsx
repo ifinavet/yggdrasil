@@ -1,6 +1,7 @@
 import { getAuthToken, hasEditRights } from "@workspace/auth";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { SafeHtml } from "@workspace/ui/components/safe-html";
 import { Separator } from "@workspace/ui/components/separator";
@@ -8,6 +9,8 @@ import { Title } from "@workspace/ui/components/title";
 import { fetchQuery } from "convex/nextjs";
 import Link from "next/link";
 import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
+
+const onDay = (timestamp: number) => formatOsloDate(timestamp, DATE_PATTERNS.longDate);
 
 export default async function ResourcePage({
 	params,
@@ -36,6 +39,16 @@ export default async function ResourcePage({
 					</Button>
 				)}
 			</div>
+			<p className="mt-2 text-sm text-muted-foreground">
+				{[
+					resource.owner && `Ansvarlig: ${resource.owner}`,
+					resource.reviewedAt
+						? `Gjennomgått ${onDay(resource.reviewedAt)}`
+						: `Sist endret ${onDay(resource.updatedAt)}`,
+				]
+					.filter(Boolean)
+					.join(" · ")}
+			</p>
 			<Separator className="my-4" />
 			<SafeHtml
 				className="prose dark:prose-invert mx-auto mt-8 max-w-[80ch] px-4"

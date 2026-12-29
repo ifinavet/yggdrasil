@@ -6,8 +6,10 @@ export const resourceSchema = z.object({
 	excerpt: z
 		.string()
 		.min(10, "Lag en kort beskrivelse av ressursen")
-		.max(200, "Beskrivelsen kan kan være maks 200 tegn."),
+		.max(200, "Beskrivelsen kan være maks 200 tegn."),
 	tag: z.optional(z.string()),
+	owner: z.string().max(80, "Maks 80 tegn"),
+	reviewed: z.boolean(),
 	icon: z.string(),
 });
 

@@ -12,6 +12,8 @@ export const pagesSchema = {
 		gradient: v.optional(v.string()),
 		published: v.boolean(),
 		updatedAt: v.number(),
+		owner: v.optional(v.string()),
+		reviewedAt: v.optional(v.number()),
 	}).index("by_favoriteAndUpdated", ["favorite", "updatedAt"]),
 
 	externalPages: defineTable({
