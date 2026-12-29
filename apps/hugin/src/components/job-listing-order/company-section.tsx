@@ -1,6 +1,7 @@
 "use client";
 
 import { useSelector } from "@tanstack/react-form";
+import { JOB_LISTING_ORDER_EMAIL } from "@workspace/shared/constants";
 import { LabeledField } from "@workspace/ui/components/form-fields";
 import {
 	type CompanyOption,
@@ -58,6 +59,7 @@ export function CompanySection({
 								selectedId={company.kind === "existing" ? company.companyId : undefined}
 								companies={companies}
 								invalid={invalid}
+								contactEmail={JOB_LISTING_ORDER_EMAIL}
 								onChange={(picked) => selectCompany(toCompanyValues(picked))}
 							/>
 						)}
