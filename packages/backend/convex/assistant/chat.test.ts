@@ -20,10 +20,7 @@ import { showableDraft } from "./sources";
 
 const { ask } = api.assistant.chat;
 const questionId = "q1";
-const question = (text: string) => ({
-	messages: [{ role: "user" as const, text }],
-	questionId,
-});
+const question = (text: string) => ({ question: text, questionId });
 
 type Sent = {
 	model: string;
@@ -157,7 +154,7 @@ describe("asking", () => {
 			[{ name: "read_document", args: { number: 1 } }],
 			"Straffepils ble drøftet [2]. Det ble vedtatt etterpå [2, 1]. Tull [9].",
 		);
-		const answer = await intern.action(ask, question("Er straffepils vedtatt?"));
+		const { answer } = await intern.action(ask, question("Er straffepils vedtatt?"));
 		expect(sent[0]?.provider).toEqual({ zdr: true, data_collection: "deny" });
 		expect(answer.text).toBe("Straffepils ble drøftet [1]. Det ble vedtatt etterpå [1][2]. Tull.");
 		expect(answer.sources.map(({ title }) => title)).toEqual(["10.11", "24.11"]);
@@ -184,7 +181,7 @@ describe("asking", () => {
 			],
 			"Send mailen [1].",
 		);
-		const answer = await intern.action(ask, question("Hva skriver jeg til bedriften?"));
+		const { answer } = await intern.action(ask, question("Hva skriver jeg til bedriften?"));
 		expect(toolResults()[0]).toContain("Vi gleder oss til bedpres");
 		expect(toolResults()[1]).toBe(toolResults()[0]);
 		expect(toolResults().slice(2).join()).not.toMatch(/gleder|Send første/);
@@ -198,7 +195,7 @@ describe("asking", () => {
 			[{ name: "search_documents", args: { queries: ["stand"] } }],
 			"[Book stand](https://nettskjema.no/a/63288?side[1]=a#/page/1) [1] eller [ring](https://example.com/x).\n\n [1]: #",
 		);
-		const answer = await intern.action(ask, question("Hvordan booker jeg stand?"));
+		const { answer } = await intern.action(ask, question("Hvordan booker jeg stand?"));
 		expect(answer.text).toBe(
 			"[Book stand](https://nettskjema.no/a/63288?side[1]=a#/page/1) [1] eller ring.",
 		);
@@ -215,35 +212,40 @@ describe("asking", () => {
 			[{ name: "search_documents", args: { queries: ["se"] } }],
 			`Se [planen](${clean}) [1].`,
 		);
-		const { text, sources } = await intern.action(ask, question("Hvor er planen?"));
+		const {
+			answer: { text, sources },
+		} = await intern.action(ask, question("Hvor er planen?"));
 		expect(toolResults()[0]).toContain(`Se ${clean}`);
 		expect(text).toBe(`Se [planen](${clean}) [1].`);
 		expect(sources[0]?.url).toBe("https://docs.google.com/document/d/guide/edit");
 	});
 
-	it("sends earlier turns without their old numbers", async () => {
-		const { intern } = await setupIntern();
-		const { sent } = fakeModel("Ja.");
-		await intern.action(ask, {
-			messages: [
-				{ role: "user", text: "Hva koster en bedpres?" },
-				{ role: "assistant", text: "30 000 kr [1]." },
-				{ role: "user", text: "Hva med [30, 40]?" },
-			],
-			questionId,
-		});
-		expect(sent[0]?.messages.slice(1).map(({ content }) => content)).toEqual([
-			"Hva koster en bedpres?",
-			"30 000 kr.",
-			"Hva med [30, 40]?",
-		]);
+	it("sends the last five saved turns without their old numbers", async () => {
+		const { t, intern } = await setupIntern();
+		await insertDocument(t, "priser", "En bedpres koster 30 000 kr.");
+		const { sent } = fakeModel(
+			[{ name: "search_documents", args: { queries: ["bedpres"] } }],
+			"30 000 kr [1].",
+		);
+		const { conversationId } = await intern.action(ask, question("Hva koster en bedpres?"));
+		const sentNow = () =>
+			sent
+				.at(-1)
+				?.messages.slice(1)
+				.map(({ content }) => content);
+		await intern.action(ask, { ...question("Hva med [30, 40]?"), conversationId });
+		expect(sentNow()).toEqual(["Hva koster en bedpres?", "30 000 kr.", "Hva med [30, 40]?"]);
+		for (const text of ["3", "4", "5", "6", "7"])
+			await intern.action(ask, { ...question(text), conversationId });
+		expect(sentNow()).toHaveLength(11);
+		expect(sentNow()?.[0]).toBe("Hva med [30, 40]?");
 	});
 
 	it("answers with what it has found when the lookups are used up", async () => {
 		const { intern } = await setupIntern();
 		const lookup = [{ name: "list_documents", args: {} }];
 		const { sent } = fakeModel(...Array(7).fill(lookup), "Satsene står i standardvilkårene.");
-		const answer = await intern.action(ask, question("Hva koster det å avlyse?"));
+		const { answer } = await intern.action(ask, question("Hva koster det å avlyse?"));
 		expect(answer.text).toBe("Satsene står i standardvilkårene.");
 		expect(sent[7]?.messages.at(-1)?.content).toContain("Svar nå");
 	});
@@ -350,7 +352,7 @@ describe("progress", () => {
 				),
 			);
 		});
-		const answer = await intern.action(ask, question("Hvordan booker jeg stand?"));
+		const { answer } = await intern.action(ask, question("Hvordan booker jeg stand?"));
 		const shown = `Kort.${start.trim()}`;
 		expect(new Set(seen)).toEqual(new Set([undefined, shown, `${shown} **Husk rom**`]));
 		expect(answer.text).toBe(
@@ -437,7 +439,7 @@ describe("Bifrost sources", () => {
 			],
 			"Se guiden [1].",
 		);
-		const answer = await intern.action(ask, question("Hvordan lager jeg kaffe?"));
+		const { answer } = await intern.action(ask, question("Hvordan lager jeg kaffe?"));
 		expect(answer.sources[0]?.url).toMatch(/\/resources\//);
 		expect(toolResults()[0]).toContain(
 			"Slik lager du kaffe & te: skjema https://nettskjema.no/a/1",
@@ -596,8 +598,8 @@ describe("pages in Bifrost", () => {
 		...calls: { name: string; args: object }[]
 	) => {
 		const { toolResults } = fakeModel(calls, "Ok [1].");
-		const { sources } = await intern.action(ask, question("Hva viser Bifrost?"));
-		return { results: toolResults(), sources };
+		const { answer } = await intern.action(ask, question("Hva viser Bifrost?"));
+		return { results: toolResults(), sources: answer.sources };
 	};
 	const autumn = { semester: "høst", year: 2026 };
 	const plain = (text = "") => text.replaceAll(/\s/g, " ");
@@ -693,9 +695,6 @@ describe("limits", () => {
 		const { intern } = await setupIntern();
 		fakeModel("Hei.");
 		expect(await getRefusalMessage(intern.action(ask, question("  ")))).toBe("Skriv et spørsmål.");
-		expect(await getRefusalMessage(intern.action(ask, { messages: [], questionId }))).toBe(
-			"Skriv et spørsmål.",
-		);
 		expect(await getRefusalMessage(intern.action(ask, question("a".repeat(2001))))).toContain(
 			"høyst 2000 tegn",
 		);

@@ -12,6 +12,7 @@ import { getAuthToken, hasBasicRights } from "@workspace/auth";
 import ConvexClientProvider from "@workspace/auth/convex-client";
 import { api } from "@workspace/backend/convex/api";
 import { fetchQuery } from "convex/nextjs";
+import { Assistant } from "@/components/assistant/assistant";
 import Header from "@/components/common/header";
 import BifrostSidebar from "@/components/common/sidebar/sidebar";
 import { ContactPrompt } from "@/components/organization/contact-prompt";
@@ -78,13 +79,15 @@ async function AuthorizedContent({ children }: Readonly<{ children: React.ReactN
 	return (
 		<>
 			<BifrostSidebar />
-			<SidebarInset className="max-h-full min-w-0">
-				<Header />
-				<main className="flex max-h-full flex-col gap-4 p-4">
-					<ContactPrompt initial={missingContact} />
-					{children}
-				</main>
-			</SidebarInset>
+			<Assistant>
+				<SidebarInset className="max-h-full min-w-0">
+					<Header />
+					<main className="flex max-h-full flex-col gap-4 p-4">
+						<ContactPrompt initial={missingContact} />
+						{children}
+					</main>
+				</SidebarInset>
+			</Assistant>
 			<Toaster richColors position="top-center" />
 			<Suspense fallback={null}>
 				<PostHogPageView site="bifrost" />

@@ -180,9 +180,8 @@ const NATIONAL_ID = /\b\d{6}[^\S\n]?\d{5}\b/g;
 const BANK_ACCOUNT = /\b\d{4}(?:[^\S\n]|\.)\d{2}(?:[^\S\n]|\.)\d{5}\b/g;
 const PASSWORD = /((?:passord(?:et)?|password|pinkode|pin-kode)[ \t*_]*(?:[:=]|er\b)[\s*_]*)\S+/gi;
 
-export function withoutSecrets(text: string) {
-	return text
-		.replaceAll(PASSWORD, `$1${REMOVED}`)
-		.replaceAll(BANK_ACCOUNT, REMOVED)
-		.replaceAll(NATIONAL_ID, REMOVED);
-}
+export const withoutPrivateNumbers = (text: string) =>
+	text.replaceAll(BANK_ACCOUNT, REMOVED).replaceAll(NATIONAL_ID, REMOVED);
+
+export const withoutSecrets = (text: string) =>
+	withoutPrivateNumbers(text.replaceAll(PASSWORD, `$1${REMOVED}`));

@@ -3,6 +3,7 @@ import { normalizeEmail } from "@workspace/shared/iam";
 import { ConvexError, type Validator, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
+import { eraseConversations } from "../../assistant/conversations";
 import { userByExternalId } from "../../auth/currentUser";
 import { purge, withDeleted } from "../../deletions/database";
 import { logRegistrationChange, refreshTouched, type TouchedEvents } from "../../engagement/log";
@@ -210,6 +211,7 @@ export const deleteFromClerk = internalMutation({
 		await removeInternalPositions(ctx, user._id);
 		await removeStudentProfiles(ctx, user._id);
 		await removeSeenGuideSteps(ctx, user._id);
+		await eraseConversations(ctx, { userId: user._id, until: Date.now() });
 
 		await ctx.db.patch(user._id, {
 			...ANONYMIZED_USER,

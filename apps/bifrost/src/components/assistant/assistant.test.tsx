@@ -1,18 +1,28 @@
 // @vitest-environment jsdom
+import { featureFlags } from "@workspace/shared/feature-flags";
+import { getFunctionName } from "convex/server";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Answer, renderAnswerText } from "./answer";
-import { Assistant } from "./assistant";
+import { Assistant, AssistantButton } from "./assistant";
 
-const { ask, data } = vi.hoisted(() => ({
+const { ask, open, erase, data } = vi.hoisted(() => ({
 	ask: vi.fn(),
-	data: { progress: null as object | null },
+	open: vi.fn(),
+	erase: vi.fn(),
+	data: { progress: null as object | null, saved: [] as object[] },
 }));
 vi.mock("convex/react", () => ({
 	useAction: () => ask,
-	useQuery: (_: unknown, args: object) =>
-		"questionId" in args ? data.progress : Date.parse("2026-12-29T01:30:00Z"),
+	useConvex: () => ({ query: open }),
+	useMutation: (reference: never) => (args: object) =>
+		erase(getFunctionName(reference).split(":")[1], args),
+	useQuery: (reference: never) => {
+		const name = getFunctionName(reference);
+		if (name.endsWith("current")) return data.progress;
+		return name.endsWith("list") ? data.saved : Date.parse("2026-12-29T01:30:00Z");
+	},
 }));
 
 const answer = {
@@ -22,7 +32,12 @@ const answer = {
 	],
 };
 
-let container: HTMLDivElement;
+const released = featureFlags.assistant.uiEnabled;
+const conversationId = "c1";
+const reply = (given: object = answer) => ({ conversationId, answer: given });
+
+const container = document.body;
+let page: HTMLDivElement;
 let root: Root;
 
 const button = (name: string) => {
@@ -50,7 +65,19 @@ const press = (init: KeyboardEventInit) =>
 		);
 	});
 
-const render = () => act(async () => root.render(<Assistant />));
+const show = () =>
+	act(async () =>
+		root.render(
+			<Assistant>
+				<AssistantButton />
+			</Assistant>,
+		),
+	);
+
+async function render() {
+	await show();
+	await click("Spør Navet");
+}
 
 beforeEach(() => {
 	vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -69,14 +96,19 @@ beforeEach(() => {
 	}));
 	vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
 	Element.prototype.scrollTo = vi.fn() as never;
+	featureFlags.assistant.uiEnabled = true;
 	data.progress = null;
-	ask.mockReset().mockResolvedValue(answer);
-	container = document.body.appendChild(document.createElement("div"));
-	root = createRoot(container);
+	data.saved = [];
+	ask.mockReset().mockResolvedValue(reply());
+	open.mockReset();
+	erase.mockReset().mockResolvedValue(null);
+	page = document.body.appendChild(document.createElement("div"));
+	root = createRoot(page);
 });
 afterEach(() => {
 	act(() => root.unmount());
-	container.remove();
+	page.remove();
+	featureFlags.assistant.uiEnabled = released;
 	vi.unstubAllGlobals();
 	vi.useRealTimers();
 	vi.restoreAllMocks();
@@ -87,7 +119,8 @@ describe("assistant", () => {
 		await render();
 		await click("Når får en student prikk?");
 		expect(ask).toHaveBeenCalledWith({
-			messages: [{ role: "user", text: "Når får en student prikk?" }],
+			conversationId: undefined,
+			question: "Når får en student prikk?",
 			questionId: expect.any(String),
 		});
 		expect(container.querySelector("strong")?.textContent).toBe("vedtatt");
@@ -116,18 +149,15 @@ describe("assistant", () => {
 		expect(textarea().value).toBe("");
 	});
 
-	it("sends the conversation along, and forgets it in a new one", async () => {
+	it("continues the same conversation, and leaves it in a new one", async () => {
 		await render();
 		await write("Første");
 		await click("Send");
 		await write("Andre");
 		await click("Send");
 		expect(ask).toHaveBeenLastCalledWith({
-			messages: [
-				{ role: "user", text: "Første" },
-				{ role: "assistant", text: answer.text },
-				{ role: "user", text: "Andre" },
-			],
+			conversationId,
+			question: "Andre",
 			questionId: expect.any(String),
 		});
 		await click("Ny samtale");
@@ -135,13 +165,14 @@ describe("assistant", () => {
 		await write("Tredje");
 		await click("Send");
 		expect(ask).toHaveBeenLastCalledWith({
-			messages: [{ role: "user", text: "Tredje" }],
+			conversationId: undefined,
+			question: "Tredje",
 			questionId: expect.any(String),
 		});
 	});
 
 	it("waits for the answer before the next question, and drops it in a new conversation", async () => {
-		let finish: (value: typeof answer) => void = () => undefined;
+		let finish: (value: ReturnType<typeof reply>) => void = () => undefined;
 		ask.mockReturnValue(new Promise((resolve) => (finish = resolve)));
 		await render();
 		await write("Første");
@@ -153,7 +184,7 @@ describe("assistant", () => {
 		expect(ask).toHaveBeenCalledTimes(1);
 		expect(textarea().value).toBe("Andre");
 		await click("Ny samtale");
-		await act(async () => finish(answer));
+		await act(async () => finish(reply()));
 		expect(container.textContent).not.toContain("Straffepils");
 	});
 
@@ -169,7 +200,7 @@ describe("assistant", () => {
 			[{ step: "checking" }, "Sjekker Bifrost"],
 		] as const) {
 			data.progress = progress;
-			await render();
+			await show();
 			expect(container.textContent).toContain(label);
 			await act(async () => vi.advanceTimersByTime(7000));
 			expect(container.textContent).toContain("Bestemmer hva svaret er");
@@ -177,19 +208,19 @@ describe("assistant", () => {
 	});
 
 	it("shows the answer while it is written, and its sources when it is finished", async () => {
-		let finish: (value: typeof answer) => void = () => undefined;
+		let finish: (value: ReturnType<typeof reply>) => void = () => undefined;
 		ask.mockReturnValue(new Promise((resolve) => (finish = resolve)));
 		await render();
 		await write("Første");
 		await click("Send");
 		data.progress = { step: "deciding", draft: { ...answer, text: "Straffepils er **ved**" } };
-		await render();
+		await show();
 		expect(container.querySelector("strong")?.textContent).toBe("ved");
 		expect(container.textContent).not.toMatch(/Bestemmer|1 kilde/);
 		data.progress = null;
-		await render();
+		await show();
 		expect(container.querySelector("strong")?.textContent).toBe("ved");
-		await act(async () => finish(answer));
+		await act(async () => finish(reply()));
 		expect(container.querySelector("strong")?.textContent).toBe("vedtatt");
 		expect(container.textContent).toContain("1 kilde");
 	});
@@ -197,10 +228,11 @@ describe("assistant", () => {
 	it("shows an email with its own copy buttons and marks what to fill in", async () => {
 		const writeText = vi.fn().mockResolvedValue(undefined);
 		vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
-		ask.mockResolvedValue({
+		const mail = {
 			text: "Send denne:\n\n```\nEmne: Bedpres\n\nHei!\n\nDere kommer [DATO].\n```\n\nHusk kopi [1].",
 			sources: answer.sources,
-		});
+		};
+		ask.mockResolvedValue(reply(mail));
 		await render();
 		await write("Hvilken mail?");
 		await click("Send");
@@ -224,9 +256,79 @@ describe("assistant", () => {
 		expect(container.textContent).toContain("Straffepils");
 	});
 
-	it("tells when Drive was last checked", async () => {
+	it("tells how long conversations are kept and when Drive was last checked", async () => {
 		await render();
+		expect(container.textContent).toContain("slettes 30 dager etter siste spørsmål");
 		expect(container.textContent).toContain("Drive ble sist sjekket 29. desember kl. 02.30");
+	});
+
+	it("keeps the conversation and the running question while it is closed", async () => {
+		let finish: (value: ReturnType<typeof reply>) => void = () => undefined;
+		ask.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+		await render();
+		await write("Første");
+		await click("Send");
+		await click("Lukk");
+		expect(document.querySelector("[role=dialog]")).toBeNull();
+		await act(async () => finish(reply()));
+		await click("Spør Navet");
+		expect(container.querySelector("strong")?.textContent).toBe("vedtatt");
+	});
+
+	it("is hidden until the feature is released", async () => {
+		featureFlags.assistant.uiEnabled = false;
+		await show();
+		expect(document.querySelector("button")).toBeNull();
+	});
+});
+
+describe("earlier conversations", () => {
+	const saved = (_id: string, title: string) => ({
+		_id,
+		title,
+		updatedAt: Date.parse("2026-12-28T11:00:00Z"),
+	});
+	const titled = (title: string) => `${title}28. desember kl. 12.00`;
+
+	it("opens one and continues it", async () => {
+		data.saved = [saved("c2", "Hva er FIF?")];
+		open.mockResolvedValue([{ question: "Hva er FIF?", answer }]);
+		await render();
+		await click("Tidligere samtaler");
+		await click(titled("Hva er FIF?"));
+		expect(open).toHaveBeenCalledWith(expect.anything(), { conversationId: "c2" });
+		expect(container.querySelector("strong")?.textContent).toBe("vedtatt");
+		await write("Hvem leder det?");
+		await click("Send");
+		expect(ask).toHaveBeenCalledWith(expect.objectContaining({ conversationId: "c2" }));
+	});
+
+	it("asks before it deletes, and leaves the conversation that is open", async () => {
+		data.saved = [saved(conversationId, "Første"), saved("c2", "Andre")];
+		await render();
+		await write("Første");
+		await click("Send");
+		await click("Tidligere samtaler");
+		await click("Slett Andre");
+		expect(erase).not.toHaveBeenCalled();
+		await click("Slett");
+		expect(erase).toHaveBeenLastCalledWith("remove", { conversationId: "c2" });
+		await click("Tidligere samtaler");
+		expect(container.textContent).toContain("Straffepils");
+		await click("Tidligere samtaler");
+		await click("Slett Første");
+		await click("Slett");
+		await click("Tidligere samtaler");
+		expect(container.textContent).toContain("Hva lurer du på?");
+	});
+
+	it("deletes all of them", async () => {
+		data.saved = [saved("c2", "Andre")];
+		await render();
+		await click("Tidligere samtaler");
+		await click("Slett alle samtaler");
+		await click("Slett alle");
+		expect(erase).toHaveBeenCalledWith("removeAll", {});
 	});
 });
 

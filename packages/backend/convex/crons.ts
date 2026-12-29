@@ -152,4 +152,11 @@ crons.cron(
 	{},
 );
 
+crons.cron(
+	"Erase old conversations with the assistant",
+	"15 4 * * *",
+	internal.assistant.conversations.eraseExpired,
+	{},
+);
+
 export default crons;

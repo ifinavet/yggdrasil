@@ -49,5 +49,19 @@ export const assistantSchema = {
 		...progressFields,
 	}).index("by_userId", ["userId"]),
 
+	assistantConversations: defineTable({
+		userId: v.id("users"),
+		title: v.string(),
+		updatedAt: v.number(),
+	})
+		.index("by_userId_and_updatedAt", ["userId", "updatedAt"])
+		.index("by_updatedAt", ["updatedAt"]),
+
+	assistantTurns: defineTable({
+		conversationId: v.id("assistantConversations"),
+		question: v.string(),
+		answer: v.object(answerFields),
+	}).index("by_conversationId", ["conversationId"]),
+
 	assistantSyncs: defineTable({ checkedAt: v.number() }),
 };

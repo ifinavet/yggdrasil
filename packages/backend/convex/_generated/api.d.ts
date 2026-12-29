@@ -29,6 +29,7 @@ import type * as admissions_rules from "../admissions/rules.js";
 import type * as admissions_semester from "../admissions/semester.js";
 import type * as assistant_bifrost from "../assistant/bifrost.js";
 import type * as assistant_chat from "../assistant/chat.js";
+import type * as assistant_conversations from "../assistant/conversations.js";
 import type * as assistant_documents from "../assistant/documents.js";
 import type * as assistant_library from "../assistant/library.js";
 import type * as assistant_model from "../assistant/model.js";
@@ -287,6 +288,7 @@ declare const fullApi: ApiFromModules<{
   "admissions/semester": typeof admissions_semester;
   "assistant/bifrost": typeof assistant_bifrost;
   "assistant/chat": typeof assistant_chat;
+  "assistant/conversations": typeof assistant_conversations;
   "assistant/documents": typeof assistant_documents;
   "assistant/library": typeof assistant_library;
   "assistant/model": typeof assistant_model;

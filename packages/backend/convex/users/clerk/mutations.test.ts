@@ -110,6 +110,30 @@ describe("deleting a user from Clerk", () => {
 		expect(rows.map((row) => row.semesterId)).toEqual([spring, autumn]);
 	});
 
+	it("erases every conversation with the assistant, but nobody else's", async () => {
+		const { t, user } = await seedUserWithEveryReference();
+		const other = await insertUser(t, "other@example.com");
+		await grantRole(t, other._id, "internal");
+		const save = internal.assistant.conversations.save;
+		const turn = { question: "Hva er FIF?", answer: { text: "Et fond.", sources: [] } };
+		vi.useFakeTimers();
+		for (let count = 0; count < 12; count++) await asUser(t, user).mutation(save, turn);
+		const kept = await asUser(t, other).mutation(save, turn);
+
+		await t.mutation(deleteFromClerk, { clerkUserId: user.externalId });
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		vi.useRealTimers();
+
+		const rows = await t.run(async (ctx) => [
+			await ctx.db.query("assistantConversations").collect(),
+			await ctx.db.query("assistantTurns").collect(),
+		]);
+		expect(rows).toEqual([
+			[expect.objectContaining({ _id: kept })],
+			[expect.objectContaining({ conversationId: kept })],
+		]);
+	});
+
 	it("removes the personal records that only exist for that user", async () => {
 		const { t, user, accessRightsId, studentId, pointsId, internalId, seenGuideStepsId } =
 			await seedUserWithEveryReference();

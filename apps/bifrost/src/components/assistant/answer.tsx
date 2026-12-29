@@ -14,7 +14,7 @@ import type { FunctionReturnType } from "convex/server";
 import { ChevronDownIcon } from "lucide-react";
 import { MailDraft } from "./mail-draft";
 
-export type AssistantAnswer = FunctionReturnType<typeof api.assistant.chat.ask>;
+export type AssistantAnswer = FunctionReturnType<typeof api.assistant.chat.ask>["answer"];
 type Sources = AssistantAnswer["sources"];
 
 const MAIL = /^```.*\n((?:Emne|Subject):[\s\S]*?)(?:^```[ \t]*$|(?![\s\S]))/im;
@@ -37,7 +37,7 @@ function SourceMenu({ sources }: Readonly<{ sources: Sources }>) {
 					<ChevronDownIcon />
 				</Button>
 			</DropdownMenuTrigger>
-			<DropdownMenuContent align="start" className="w-96 max-w-[calc(100vw-2rem)]">
+			<DropdownMenuContent align="start" className="ph-no-capture w-96 max-w-[calc(100vw-2rem)]">
 				{sources.map(({ title, url, detail }, index) => (
 					<DropdownMenuItem key={url} asChild className="cursor-pointer items-start">
 						<a href={url} target="_blank" rel="noopener noreferrer">

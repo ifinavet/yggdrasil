@@ -4,6 +4,7 @@ import { type SidebarSection, sidebarNavigation, visibleSections } from "./sideb
 
 function flags(overrides: Partial<Record<GatedFeature, boolean>> = {}) {
 	return {
+		assistant: false,
 		food: false,
 		...overrides,
 	};

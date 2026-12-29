@@ -1,5 +1,5 @@
 export { ACCESS_RIGHTS } from "./access-levels";
-export { MAX_ASSISTANT_QUESTION_LENGTH } from "./assistant";
+export { ASSISTANT_RETENTION_DAYS, MAX_ASSISTANT_QUESTION_LENGTH } from "./assistant";
 export { COMPANY_CONTACT_EMAIL, JOB_LISTING_ORDER_EMAIL } from "./contact";
 export {
 	DEGREE_TYPES,
