@@ -5,6 +5,7 @@ import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { eraseConversations } from "../../assistant/conversations";
 import { userByExternalId } from "../../auth/currentUser";
+import { removeStraffepils } from "../../boardMeetings/straffepils";
 import { purge, withDeleted } from "../../deletions/database";
 import { logRegistrationChange, refreshTouched, type TouchedEvents } from "../../engagement/log";
 import { fillOpenSeats } from "../../events/registrations/mutations";
@@ -213,6 +214,7 @@ export const deleteFromClerk = internalMutation({
 		await removeStudentProfiles(ctx, user._id);
 		await removeSeenGuideSteps(ctx, user._id);
 		await removeFavorites(ctx, user._id);
+		await removeStraffepils(ctx, user._id);
 		await eraseConversations(ctx, { userId: user._id, until: Date.now() });
 
 		await ctx.db.patch(user._id, {

@@ -17,6 +17,8 @@ import { actionInput, proposalState } from "./schema";
 const MAX_ERASED_PROPOSALS = 50;
 type ActionRequest = { action: string; input: Infer<typeof actionInput> };
 
+const STRAFFEPILS_ACTION = "boardMeetings.giveStraffepils";
+
 const ACCESS_ERROR = "Du har ikke tilgang til å gjøre dette i Bifrost.";
 
 const proposalId = v.id("assistantProposals");
@@ -73,8 +75,12 @@ async function confirmProposal(ctx: MutationCtx, proposal: Doc<"assistantProposa
 		await ctx.db.patch(proposal._id, { card: pickCard(actionPlan), isOutdated: true });
 		return;
 	}
-	await actionPlan.save();
-	await ctx.db.patch(proposal._id, { status: "done", isOutdated: undefined });
+	const savedId = await actionPlan.save();
+	await ctx.db.patch(proposal._id, {
+		status: "done",
+		isOutdated: undefined,
+		straffepilsId: ctx.db.normalizeId("straffepils", String(savedId)) ?? undefined,
+	});
 }
 
 export const listActions = internalQuery({
@@ -123,11 +129,16 @@ export const propose = internalMutation({
 
 export const get = query({
 	args: { proposalId },
-	returns: v.union(v.null(), v.object(proposalState)),
+	returns: v.union(v.null(), v.object({ ...proposalState, isStraffepils: v.boolean() })),
 	handler: async (ctx, args) => {
 		const proposal = await findUserProposal(ctx, args.proposalId);
 		return (
-			proposal && { card: proposal.card, status: proposal.status, isOutdated: proposal.isOutdated }
+			proposal && {
+				card: proposal.card,
+				status: proposal.status,
+				isOutdated: proposal.isOutdated,
+				isStraffepils: proposal.action === STRAFFEPILS_ACTION,
+			}
 		);
 	},
 });
@@ -148,6 +159,18 @@ export const cancel = mutation({
 	handler: async (ctx, args) => {
 		const { _id, status } = await requireUserProposal(ctx, args.proposalId);
 		if (status === "open") await ctx.db.patch(_id, { status: "cancelled", isOutdated: undefined });
+		return null;
+	},
+});
+
+export const undoStraffepils = mutation({
+	args: { proposalId },
+	returns: v.null(),
+	handler: async (ctx, args) => {
+		const { _id, straffepilsId } = await requireUserProposal(ctx, args.proposalId);
+		if (!straffepilsId) return null;
+		if (await ctx.db.get(straffepilsId)) await ctx.db.delete(straffepilsId);
+		await ctx.db.patch(_id, { status: "open", straffepilsId: undefined });
 		return null;
 	},
 });

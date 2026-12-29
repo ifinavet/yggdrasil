@@ -18,6 +18,7 @@ import {
 	toPlan,
 } from "./rules";
 import { boardChair, boardMembers, secretaryNames } from "./secretaries";
+import { countStraffepils } from "./straffepils";
 
 const ANNOUNCE_DELAY_MS = UNDO_WINDOW_MS + 5000;
 
@@ -130,6 +131,7 @@ export const get = query({
 			meeting: meetingRow,
 			chair: v.optional(v.string()),
 			board: v.array(boardMember),
+			straffepils: v.array(v.object({ name: v.string(), count: v.number() })),
 		}),
 	),
 	handler: async (ctx, args) => {
@@ -141,11 +143,19 @@ export const get = query({
 		const { board } = series;
 		const row = (await rowBuilder(ctx, series, [meeting]))(meeting);
 		const chairId = row.status === "held" ? meeting.chair : boardChair(board)?.userId;
-		const names = await secretaryNames(ctx, board, chairId ? [chairId] : []);
+		const straffepils = await countStraffepils(ctx, series, meeting);
+		const names = await secretaryNames(ctx, board, [
+			...(chairId ? [chairId] : []),
+			...straffepils.keys(),
+		]);
 		return {
 			meeting: row,
 			chair: chairId && names.get(chairId),
 			board: board.map(({ userId, name }) => ({ userId, name })),
+			straffepils: [...straffepils].flatMap(([userId, count]) => {
+				const name = names.get(userId);
+				return name ? [{ name, count }] : [];
+			}),
 		};
 	},
 });

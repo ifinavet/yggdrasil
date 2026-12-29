@@ -16,6 +16,12 @@ vi.mock("convex/react", () => ({
 	useQuery: () => data.proposal,
 }));
 
+vi.mock("@paper-design/shaders-react", () => ({
+	LiquidMetal: () => null,
+	PulsingBorder: () => null,
+}));
+vi.mock("canvas-confetti", () => ({ default: vi.fn() }));
+
 const proposalId = "p1" as ProposalId;
 const card = {
 	title: "Flytt styremøte",
@@ -91,5 +97,58 @@ describe("a suggested change", () => {
 		expect(page.textContent).toContain("Se over på nytt");
 		await renderCard(null);
 		expect(page.querySelector("section")).toBeNull();
+	});
+});
+
+describe("a straffepils", () => {
+	const straffepils = { card, isStraffepils: true };
+	const sendEvent = (type: string) =>
+		act(async () => {
+			findButton("Gi straffepils")?.dispatchEvent(
+				new MouseEvent(type, { bubbles: true, button: 0, detail: 1 }),
+			);
+		});
+	const passTime = (duration: number) => act(async () => vi.advanceTimersByTime(duration));
+
+	beforeEach(async () => {
+		vi.stubGlobal("matchMedia", () => ({ matches: true }));
+		await renderCard({ ...straffepils, status: "open" });
+		await act(() => vi.waitFor(() => expect(findButton("Gi straffepils")).toBeDefined()));
+		await renderCard({ ...straffepils, status: "superseded" });
+		vi.useFakeTimers();
+		await renderCard({ ...straffepils, status: "open" });
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("is given once when the button is held long enough", async () => {
+		expect(findButton("Bekreft")).toBeUndefined();
+		await sendEvent("pointerdown");
+		await passTime(1200);
+		expect(mutate).not.toHaveBeenCalled();
+		await passTime(3000);
+		expect(mutate.mock.calls).toEqual([["confirm", { proposalId }]]);
+	});
+
+	it("is not given when the button is only tapped", async () => {
+		await sendEvent("pointerdown");
+		await passTime(800);
+		await sendEvent("pointerup");
+		await sendEvent("click");
+		await passTime(3000);
+		expect(mutate).not.toHaveBeenCalled();
+	});
+
+	it("can be given with a screen reader", async () => {
+		await act(async () => findButton("Gi straffepils")?.click());
+		expect(mutate.mock.calls).toEqual([["confirm", { proposalId }]]);
+	});
+
+	it("can be undone", async () => {
+		await renderCard({ ...straffepils, status: "done" });
+		expect(page.textContent).toContain("Straffepils gitt");
+		await clickButton("Angre");
+		expect(mutate.mock.calls).toEqual([["undoStraffepils", { proposalId }]]);
 	});
 });
