@@ -27,8 +27,8 @@ async function setupResources() {
 		await grantRole(t, user._id, "internal");
 		const as = asUser(t, user);
 		const favorites = async () => {
-			const { topics, resources } = await as.query(mine, {});
-			return [...topics, ...resources.map(({ _id }) => _id)];
+			const { folders, resources } = await as.query(mine, {});
+			return [...folders, ...resources.map(({ _id }) => _id)];
 		};
 		return { as, favorites };
 	};

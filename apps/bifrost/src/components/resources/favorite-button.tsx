@@ -17,7 +17,7 @@ export function FavoriteButton({
 	const favorites = useQuery(api.pages.favorites.mine, isAuthenticated ? {} : "skip");
 	const setFavorite = useMutation(api.pages.favorites.set);
 	const isFavorite =
-		favorites?.topics.includes(target) || favorites?.resources.some(({ _id }) => _id === target);
+		favorites?.folders.includes(target) || favorites?.resources.some(({ _id }) => _id === target);
 
 	return (
 		<Button

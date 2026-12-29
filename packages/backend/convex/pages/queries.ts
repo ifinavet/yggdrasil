@@ -1,4 +1,4 @@
-import { getFolder } from "@workspace/shared/constants";
+import { getFolderName } from "@workspace/shared/constants";
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import { currentUserHasRole, editorRoles, internalRoles, requireRole } from "../auth/accessRights";
@@ -40,7 +40,7 @@ export const getAllGroupedByTag = query({
 
 		const resourcesByTag = new Map<string, typeof publishedResources>();
 		for (const resource of publishedResources) {
-			const tag = getFolder(resource);
+			const tag = getFolderName(resource);
 			const group = resourcesByTag.get(tag);
 			if (group) {
 				group.push(resource);

@@ -2,6 +2,7 @@ export { fromBase64, toBase64 } from "./base";
 export { emptyToUndefined } from "./blank";
 export { capitalize } from "./capitalize";
 export { convexErrorMessage, isMissingDocumentError } from "./convex-error";
+export { formatCount } from "./count";
 export { initials } from "./initials";
 export { andList, orList, orParts, sum } from "./list";
 export { nameKey } from "./name-key";

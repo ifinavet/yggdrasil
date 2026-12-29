@@ -20,7 +20,7 @@ import {
 	type SubmitCallbacks,
 } from "@/components/common/forms/form-submit-actions";
 import { ContentField } from "@/components/common/forms/markdown-editor/content-field";
-import { cardIcons, isCardIcon, topicNames } from "@/constants/resource-constants";
+import { cardIcons, folderNames, isCardIcon } from "@/constants/resource-constants";
 import { type ResourceFormValues, resourceSchema } from "@/constants/schemas/resource-form-schema";
 
 const toItems = (names: readonly string[]) =>
@@ -50,7 +50,7 @@ export default function ResourceForm({
 	const folders =
 		resources &&
 		toItems([
-			...topicNames,
+			...folderNames,
 			...resources.groupedByTag.map(({ tag }) => tag),
 			...resources.unpublishedResources.map(({ tag }) => tag ?? ""),
 		]);

@@ -8,29 +8,29 @@ export const instant = false;
 
 export default async function Resources({
 	searchParams,
-}: Readonly<{ searchParams: Promise<{ tema?: string | string[] }> }>) {
-	const { tema } = await searchParams;
-	const topic = typeof tema === "string" ? tema : undefined;
+}: Readonly<{ searchParams: Promise<{ mappe?: string | string[] }> }>) {
+	const { mappe } = await searchParams;
+	const folder = typeof mappe === "string" ? mappe : undefined;
 
 	return (
 		<>
 			<PageBreadcrumb
 				trail={
-					topic
-						? [{ label: "Ressurser", href: "/resources" }, { label: topic }]
+					folder
+						? [{ label: "Ressurser", href: "/resources" }, { label: folder }]
 						: [{ label: "Ressurser" }]
 				}
 			/>
 
 			<div className="flex justify-end">
 				<Button asChild>
-					<Link href={{ pathname: "/resources/new-resource", query: topic && { tema: topic } }}>
+					<Link href={{ pathname: "/resources/new-resource", query: folder && { mappe: folder } }}>
 						<Plus className="size-4" /> Lag en ny ressurs
 					</Link>
 				</Button>
 			</div>
 
-			<ResourcesGrid key={topic} topic={topic} />
+			<ResourcesGrid key={folder} folder={folder} />
 		</>
 	);
 }
