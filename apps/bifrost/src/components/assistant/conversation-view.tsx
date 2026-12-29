@@ -3,6 +3,7 @@ import { Button } from "@workspace/ui/components/button";
 import { EmptyState } from "@workspace/ui/components/empty-state";
 import { MessageScroller, MessageScrollerItem } from "@workspace/ui/components/message-scroller";
 import { Note } from "@workspace/ui/components/note";
+import { Orb } from "@workspace/ui/components/working";
 import { useEffect } from "react";
 import { Answer } from "./answer";
 import { useAssistant } from "./assistant-provider";
@@ -17,7 +18,8 @@ const EXAMPLES = [
 
 function Start({ onAsk }: Readonly<{ onAsk: (question: string) => void }>) {
 	return (
-		<div className="flex min-h-0 flex-1 flex-col justify-center-safe overflow-y-auto px-(--gutter)">
+		<div className="flex min-h-0 flex-1 flex-col justify-center-safe gap-5 overflow-y-auto px-(--gutter)">
+			<Orb size={64} className="mx-auto size-20" />
 			<EmptyState
 				title="Hva lurer du på?"
 				action={EXAMPLES.map((example) => (

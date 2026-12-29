@@ -10,7 +10,7 @@ import {
 } from "@workspace/ui/components/dropdown-menu";
 import { FeatureGate } from "@workspace/ui/components/feature-gate";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@workspace/ui/components/sheet";
-import { ThinkingIcon } from "@workspace/ui/components/working";
+import { Orb } from "@workspace/ui/components/working";
 import { useIsMobile } from "@workspace/ui/hooks/use-mobile";
 import { cn } from "@workspace/ui/lib/utils";
 import { Maximize2Icon, MessageCircleQuestionIcon, MoveIcon, XIcon } from "lucide-react";
@@ -20,6 +20,7 @@ import { type RefObject, useEffect, useRef } from "react";
 import { Assistant, ConversationButtons, HeaderButton } from "./assistant";
 import { useAssistant } from "./assistant-provider";
 import { CORNERS, type Corner, useCorner } from "./corner";
+import { ProgressOrb } from "./progress";
 import { useDragToCorner } from "./use-drag-to-corner";
 
 const ASSISTANT_PATH = "/assistant";
@@ -28,7 +29,7 @@ const BUTTON_TOP = "top-4";
 const BUTTON_BOTTOM = "top-[calc(100%-4.25rem)]";
 const BUTTON_LEFT = "left-4";
 const BUTTON_RIGHT = "left-[calc(100%-1rem)] [transform:translateX(-100%)]";
-const BUTTON_SIZE = "absolute h-13 min-w-13 rounded-full";
+const BUTTON_SIZE = "absolute h-13 min-w-13 rounded-full max-sm:min-w-13";
 const BUTTON_PLACE: Record<Corner, string> = {
 	"top-left": cn(BUTTON_TOP, BUTTON_LEFT),
 	"top-right": cn(BUTTON_TOP, BUTTON_RIGHT),
@@ -172,8 +173,14 @@ function OpenButton({
 	corner,
 	onMove,
 }: Movable & Readonly<{ button: RefObject<HTMLButtonElement | null> }>) {
-	const { conversation, setOpen, status } = useAssistant();
+	const {
+		conversation: { turns, pending },
+		setOpen,
+		status,
+	} = useAssistant();
 	const { drag, handlers } = useDragToCorner(button, onMove);
+	const pendingId = pending && turns.at(-1)?.questionId;
+	const orbSize = status ? "-ml-2 size-10" : "absolute inset-0";
 
 	return (
 		<>
@@ -191,10 +198,12 @@ function OpenButton({
 				{...handlers}
 				onClick={() => setOpen(true)}
 			>
-				{conversation.pending ? (
-					<ThinkingIcon onDark />
+				{pendingId ? (
+					<ProgressOrb questionId={pendingId} className={orbSize} />
 				) : (
-					<MessageCircleQuestionIcon className="size-6" />
+					<Orb className={orbSize}>
+						<MessageCircleQuestionIcon className="size-6" />
+					</Orb>
 				)}
 				<span className="sr-only">Spør Navet</span>
 				<output className="empty:hidden">{status}</output>
