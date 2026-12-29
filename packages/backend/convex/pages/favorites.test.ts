@@ -1,0 +1,86 @@
+import { describe, expect, it } from "vitest";
+import { asUser, getRefusalMessage, grantRole, insertUser, setup } from "../../test/fixtures";
+import { api } from "../_generated/api";
+
+const { mine, set } = api.pages.favorites;
+
+async function setupResources() {
+	const { t } = await setup();
+	const [bedpres, food] = await t.run((ctx) =>
+		Promise.all(
+			(["Hvordan holde bedpres", "Bestille mat"] as const).map((title, index) =>
+				ctx.db.insert("resources", {
+					title,
+					content: "",
+					excerpt: "",
+					tag: "Bedpres",
+					favorite: index === 0,
+					published: true,
+					updatedAt: 0,
+				}),
+			),
+		),
+	);
+	if (!bedpres || !food) throw new Error("Expected two resources");
+	const signIn = async (email: string) => {
+		const user = await insertUser(t, email);
+		await grantRole(t, user._id, "internal");
+		const as = asUser(t, user);
+		const favorites = async () => {
+			const { topics, resources } = await as.query(mine, {});
+			return [...topics, ...resources.map(({ _id }) => _id)];
+		};
+		return { as, favorites };
+	};
+	return { t, bedpres, food, signIn };
+}
+
+describe("favorite resources", () => {
+	it("starts with the shared favorites, and lets each user change their own", async () => {
+		const { bedpres, food, signIn } = await setupResources();
+		const { as, favorites } = await signIn("intern@example.com");
+		const other = await signIn("annen@example.com");
+		expect(await favorites()).toEqual([bedpres]);
+
+		await as.mutation(set, { target: food, favorite: true });
+		await as.mutation(set, { target: "Bedpres", favorite: true });
+		await as.mutation(set, { target: bedpres, favorite: false });
+		expect(await favorites()).toEqual(["Bedpres", food]);
+		expect(await other.favorites()).toEqual([bedpres]);
+
+		await as.mutation(set, { target: food, favorite: false });
+		await as.mutation(set, { target: "Bedpres", favorite: false });
+		await as.mutation(set, { target: bedpres, favorite: true });
+		expect(await favorites()).toEqual([bedpres]);
+	});
+
+	it("hides favorites that are no longer published", async () => {
+		const { t, bedpres, food, signIn } = await setupResources();
+		const { as, favorites } = await signIn("intern@example.com");
+		await as.mutation(set, { target: "Bedpres", favorite: true });
+		await t.run(async (ctx) => {
+			await ctx.db.patch(bedpres, { published: false });
+			await ctx.db.patch(food, { published: false });
+		});
+		expect(await favorites()).toEqual([]);
+	});
+
+	it("refuses something that does not exist", async () => {
+		const { signIn } = await setupResources();
+		const { as } = await signIn("intern@example.com");
+		expect(await getRefusalMessage(as.mutation(set, { target: "Tull", favorite: true }))).toBe(
+			"Fant ikke ressursen eller temaet.",
+		);
+	});
+
+	it("refuses a student without an internal role", async () => {
+		const { t, bedpres } = await setupResources();
+		const student = asUser(t, await insertUser(t, "student@example.com"));
+		for (const refusal of await Promise.all([
+			getRefusalMessage(student.query(mine, {})),
+			getRefusalMessage(student.mutation(set, { target: bedpres, favorite: true })),
+		])) {
+			expect(refusal).toContain("Unauthorized");
+		}
+	});
+});

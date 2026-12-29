@@ -72,4 +72,15 @@ describe("the owner and review of a resource", () => {
 		await editor.mutation(pageMutations.updateResource, { ...resource, id, reviewed: true });
 		expect((await saved()).reviewedAt).toBeGreaterThan(1);
 	});
+
+	it("keeps the shared favorite until an editor changes it", async () => {
+		const { t, editor } = await setupAdminAndEditor();
+		const saved = async () => present(await t.run((ctx) => ctx.db.query("resources").unique()));
+		await editor.mutation(pageMutations.createResource, { ...resource, favorite: true });
+		const { _id: id } = await saved();
+		await editor.mutation(pageMutations.updateResource, { ...resource, id });
+		expect((await saved()).favorite).toBe(true);
+		await editor.mutation(pageMutations.updateResource, { ...resource, id, favorite: false });
+		expect((await saved()).favorite).toBe(false);
+	});
 });

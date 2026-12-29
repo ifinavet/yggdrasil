@@ -121,6 +121,15 @@ export default function ResourceForm({
 							/>
 						)}
 					</form.Field>
+					<form.Field name="favorite">
+						{(field) => (
+							<SwitchField
+								field={field}
+								label="Favoritt for alle"
+								description="Ligger øverst hos alle som ikke har fjernet stjernen selv."
+							/>
+						)}
+					</form.Field>
 					<form.Field name="reviewed">
 						{(field) => (
 							<SwitchField

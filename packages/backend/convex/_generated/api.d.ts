@@ -204,6 +204,7 @@ import type * as lib_trackedEmail from "../lib/trackedEmail.js";
 import type * as lib_transactionalEmail from "../lib/transactionalEmail.js";
 import type * as lib_validators from "../lib/validators.js";
 import type * as lib_workflow from "../lib/workflow.js";
+import type * as pages_favorites from "../pages/favorites.js";
 import type * as pages_mutations from "../pages/mutations.js";
 import type * as pages_queries from "../pages/queries.js";
 import type * as points_lifetime from "../points/lifetime.js";
@@ -468,6 +469,7 @@ declare const fullApi: ApiFromModules<{
   "lib/transactionalEmail": typeof lib_transactionalEmail;
   "lib/validators": typeof lib_validators;
   "lib/workflow": typeof lib_workflow;
+  "pages/favorites": typeof pages_favorites;
   "pages/mutations": typeof pages_mutations;
   "pages/queries": typeof pages_queries;
   "points/lifetime": typeof points_lifetime;

@@ -9,6 +9,7 @@ import { Title } from "@workspace/ui/components/title";
 import { fetchQuery } from "convex/nextjs";
 import Link from "next/link";
 import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
+import { FavoriteButton } from "@/components/resources/favorite-button";
 import { topicPath } from "@/constants/resource-constants";
 
 const onDay = (timestamp: number) => formatOsloDate(timestamp, DATE_PATTERNS.longDate);
@@ -38,11 +39,14 @@ export default async function ResourcePage({
 				<Title underline={false} className="mb-0 flex-1 text-foreground">
 					{resource.title}
 				</Title>
-				{hasEditRight && (
-					<Button variant="outline" asChild className="w-fit self-end md:self-auto">
-						<Link href={`/resources/${resource._id}/edit`}>Rediger</Link>
-					</Button>
-				)}
+				<div className="flex items-center gap-2 self-end md:self-auto">
+					<FavoriteButton target={resource._id} name={resource.title} />
+					{hasEditRight && (
+						<Button variant="outline" asChild className="w-fit">
+							<Link href={`/resources/${resource._id}/edit`}>Rediger</Link>
+						</Button>
+					)}
+				</div>
 			</div>
 			<p className="mt-2 text-sm text-muted-foreground">
 				{[

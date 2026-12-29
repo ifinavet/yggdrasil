@@ -14,9 +14,13 @@ export const pagesSchema = {
 		updatedAt: v.number(),
 		owner: v.optional(v.string()),
 		reviewedAt: v.optional(v.number()),
-	})
-		.index("by_favoriteAndUpdated", ["favorite", "updatedAt"])
-		.searchIndex("search_content", { searchField: "content", filterFields: ["published"] }),
+	}).searchIndex("search_content", { searchField: "content", filterFields: ["published"] }),
+
+	resourceFavorites: defineTable({
+		userId: v.id("users"),
+		target: v.string(),
+		favorite: v.boolean(),
+	}).index("by_userId_and_target", ["userId", "target"]),
 
 	externalPages: defineTable({
 		identifier: v.string(),
