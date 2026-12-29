@@ -31,7 +31,7 @@ export const set = mutation({
 		const user = await requireRole(ctx, internalRoles);
 		const resources = await visibleResources(ctx);
 		if (!resources.some((resource) => resource._id === target || topicOf(resource) === target)) {
-			throw new ConvexError("Fant ikke ressursen eller temaet.");
+			throw new ConvexError("Fant ikke ressursen eller mappen.");
 		}
 		const row = await ctx.db
 			.query("resourceFavorites")

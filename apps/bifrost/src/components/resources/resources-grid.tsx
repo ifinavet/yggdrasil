@@ -88,14 +88,14 @@ export default function ResourcesGrid({ topic }: Readonly<{ topic?: string }>) {
 			)}
 
 			{showsFolders && favorites.topics.length < folders.length && (
-				<Section title="Temaer">
+				<Section title="Mapper">
 					{folders.filter(({ tag }) => !favorites.topics.includes(tag)).map(showFolder)}
 				</Section>
 			)}
 
 			{!showsFolders && groups.length + unpublished.length === 0 && (
 				<EmptyState title="Ingen treff">
-					{searching ? "Prøv færre eller andre ord." : "Det er ingen ressurser i dette temaet."}
+					{searching ? "Prøv færre eller andre ord." : "Det er ingen ressurser i denne mappen."}
 				</EmptyState>
 			)}
 

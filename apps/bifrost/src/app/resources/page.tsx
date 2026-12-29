@@ -24,7 +24,7 @@ export default async function Resources({
 
 			<div className="flex justify-end">
 				<Button asChild>
-					<Link href="/resources/new-resource">
+					<Link href={{ pathname: "/resources/new-resource", query: topic && { tema: topic } }}>
 						<Plus className="size-4" /> Lag en ny ressurs
 					</Link>
 				</Button>

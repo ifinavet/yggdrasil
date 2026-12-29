@@ -17,7 +17,7 @@ export default function FavoriteResources() {
 	if (topics.length + resources.length === 0) {
 		return (
 			<EmptyState title="Ingen favoritter">
-				Trykk på stjernen på en ressurs eller et tema for å få det hit.
+				Trykk på stjernen på en ressurs eller en mappe for å få den hit.
 			</EmptyState>
 		);
 	}

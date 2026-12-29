@@ -4,16 +4,19 @@ import { Suspense } from "react";
 import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
 import NewResourceForm from "./new-resource-form";
 
-export default function NewResourcePage() {
+type Props = Readonly<{ searchParams: Promise<{ tema?: string | string[] }> }>;
+
+export default function NewResourcePage({ searchParams }: Props) {
 	return (
 		<Suspense fallback={null}>
-			<NewResource />
+			<NewResource searchParams={searchParams} />
 		</Suspense>
 	);
 }
 
-async function NewResource() {
+async function NewResource({ searchParams }: Props) {
 	if (!(await hasEditRights())) redirect("/");
+	const { tema } = await searchParams;
 
 	return (
 		<>
@@ -21,7 +24,7 @@ async function NewResource() {
 				trail={[{ label: "Ressurser", href: "/resources" }, { label: "Ny ressurs" }]}
 			/>
 
-			<NewResourceForm />
+			<NewResourceForm folder={typeof tema === "string" ? tema : undefined} />
 		</>
 	);
 }

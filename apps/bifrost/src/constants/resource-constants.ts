@@ -123,9 +123,11 @@ const OTHER_TOPIC: Topic = {
 export const resourceTopic = (tag = "") =>
 	Object.hasOwn(TOPICS, tag) ? (TOPICS[tag] ?? OTHER_TOPIC) : OTHER_TOPIC;
 
+export const topicNames = Object.keys(TOPICS);
+
 export function compareTopics(a: string, b: string) {
-	const names = Object.keys(TOPICS);
-	const place = (tag: string) => (names.includes(tag) ? names.indexOf(tag) : names.length);
+	const place = (tag: string) =>
+		topicNames.includes(tag) ? topicNames.indexOf(tag) : topicNames.length;
 	return place(a) - place(b) || a.localeCompare(b, "nb");
 }
 

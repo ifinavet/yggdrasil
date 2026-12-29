@@ -7,7 +7,7 @@ export function TopicCard({ topic, count }: Readonly<{ topic: string; count?: nu
 			target={topic}
 			href={topicPath(topic)}
 			title={topic}
-			note={count === undefined ? "Tema" : `${count} ${count === 1 ? "ressurs" : "ressurser"}`}
+			note={count === undefined ? "Mappe" : `${count} ${count === 1 ? "ressurs" : "ressurser"}`}
 			{...resourceTopic(topic)}
 		/>
 	);

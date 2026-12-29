@@ -69,7 +69,7 @@ describe("favorite resources", () => {
 		const { signIn } = await setupResources();
 		const { as } = await signIn("intern@example.com");
 		expect(await getRefusalMessage(as.mutation(set, { target: "Tull", favorite: true }))).toBe(
-			"Fant ikke ressursen eller temaet.",
+			"Fant ikke ressursen eller mappen.",
 		);
 	});
 

@@ -1,7 +1,7 @@
 import { isWebsitePosition, positionSchema } from "@workspace/shared/organization/position";
 import { ConvexError, v } from "convex/values";
 import type { Id } from "../../_generated/dataModel";
-import { requireRole, superAdminRoles } from "../../auth/accessRights";
+import { internalRoles, requireRole, superAdminRoles } from "../../auth/accessRights";
 import { deletionReceipt, softDelete } from "../../deletions/softDelete";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../../functions";
 import { coversOnce } from "../../lib/ordering";
@@ -36,6 +36,14 @@ export const list = query({
 	handler: async (ctx) => {
 		await requireRole(ctx, superAdminRoles);
 		return await rankedPositions(ctx);
+	},
+});
+
+export const names = query({
+	args: {},
+	handler: async (ctx) => {
+		await requireRole(ctx, internalRoles);
+		return (await rankedPositions(ctx)).map(({ name }) => name);
 	},
 });
 

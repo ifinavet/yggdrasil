@@ -8,18 +8,18 @@ import { toast } from "sonner";
 import ResourceForm from "@/components/resources/resource-form";
 import type { ResourceFormValues } from "@/constants/schemas/resource-form-schema";
 
-export default function NewResourceForm() {
+export default function NewResourceForm({ folder = "" }: Readonly<{ folder?: string }>) {
 	const router = useRouter();
 
 	const defaultValues: ResourceFormValues = {
 		title: "",
 		content: "",
 		excerpt: "",
-		tag: "",
+		tag: folder,
 		owner: "",
 		reviewed: true,
 		favorite: false,
-		icon: "book",
+		icon: "",
 	};
 
 	const createResource = useMutation(api.pages.mutations.createResource);
