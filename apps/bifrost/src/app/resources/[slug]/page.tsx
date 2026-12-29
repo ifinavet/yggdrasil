@@ -9,6 +9,7 @@ import { Title } from "@workspace/ui/components/title";
 import { fetchQuery } from "convex/nextjs";
 import Link from "next/link";
 import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
+import { topicPath } from "@/constants/resource-constants";
 
 const onDay = (timestamp: number) => formatOsloDate(timestamp, DATE_PATTERNS.longDate);
 
@@ -26,7 +27,11 @@ export default async function ResourcePage({
 	return (
 		<>
 			<PageBreadcrumb
-				trail={[{ label: "Ressurser", href: "/resources" }, { label: resource.title }]}
+				trail={[
+					{ label: "Ressurser", href: "/resources" },
+					...(resource.tag ? [{ label: resource.tag, href: topicPath(resource.tag) }] : []),
+					{ label: resource.title },
+				]}
 			/>
 
 			<div className="flex flex-col-reverse gap-4 md:flex-row">

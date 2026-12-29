@@ -4,10 +4,23 @@ import Link from "next/link";
 import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
 import ResourcesGrid from "@/components/resources/resources-grid";
 
-export default function Resources() {
+export const instant = false;
+
+export default async function Resources({
+	searchParams,
+}: Readonly<{ searchParams: Promise<{ tema?: string | string[] }> }>) {
+	const { tema } = await searchParams;
+	const topic = typeof tema === "string" ? tema : undefined;
+
 	return (
 		<>
-			<PageBreadcrumb trail={[{ label: "Ressurser" }]} />
+			<PageBreadcrumb
+				trail={
+					topic
+						? [{ label: "Ressurser", href: "/resources" }, { label: topic }]
+						: [{ label: "Ressurser" }]
+				}
+			/>
 
 			<div className="flex justify-end">
 				<Button asChild>
@@ -17,7 +30,7 @@ export default function Resources() {
 				</Button>
 			</div>
 
-			<ResourcesGrid />
+			<ResourcesGrid key={topic} topic={topic} />
 		</>
 	);
 }

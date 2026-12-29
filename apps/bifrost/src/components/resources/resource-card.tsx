@@ -1,54 +1,19 @@
 import type { Doc } from "@workspace/backend/convex/dataModel";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@workspace/ui/components/card";
-import { cn } from "@workspace/ui/lib/utils";
-import Link from "next/link";
-import { cardColors, cardIcons } from "@/constants/resource-constants";
+import { isCardPicture, resourceTopic } from "@/constants/resource-constants";
+import { PictureCard } from "./picture-card";
 
 export default function ResourceCard({
 	resource,
 	className,
 }: Readonly<{ resource: Doc<"resources">; className?: string }>) {
-	const gradientKey = (resource.gradient ?? "blue") as keyof typeof cardColors;
-
-	const iconKey =
-		typeof resource.icon === "string" && resource.icon in cardIcons
-			? (resource.icon as keyof typeof cardIcons)
-			: "pencil";
-	const IconComponent = cardIcons[iconKey];
-
 	return (
-		<Link href={`/resources/${resource._id}`} key={resource._id}>
-			<Card
-				key={resource._id}
-				className={cn(
-					className,
-					"overflow-hidden border-0 py-0 pb-6 shadow-sm transition-shadow hover:shadow-md",
-				)}
-			>
-				<div className={cn("relative h-28", cardColors[gradientKey])}>
-					<div className="absolute -bottom-4 left-6">
-						<div className="flex size-12 items-center justify-center rounded-xl bg-muted-foreground text-background shadow-lg">
-							<IconComponent className="size-6" />
-						</div>
-					</div>
-				</div>
-				<CardHeader className="pt-6">
-					<CardTitle className="text-xl font-semibold text-accent-foreground">
-						{resource.title}
-					</CardTitle>
-				</CardHeader>
-				<CardContent>
-					<CardDescription className="leading-relaxed text-primary">
-						{resource.excerpt}
-					</CardDescription>
-				</CardContent>
-			</Card>
-		</Link>
+		<PictureCard
+			href={`/resources/${resource._id}`}
+			title={resource.title}
+			description={resource.excerpt}
+			color={resourceTopic(resource.tag).color}
+			picture={isCardPicture(resource.icon) ? resource.icon : "pencil"}
+			className={className}
+		/>
 	);
 }
