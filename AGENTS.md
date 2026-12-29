@@ -15,6 +15,15 @@ This file is the project's committed home for project-intrinsic agent knowledge:
 - Backend functions import `query`, `mutation` and ctx types from `convex/functions.ts`, which hides deleted rows. Delete with `softDelete()` plus a rule in `convex/deletions/registry.ts` so the user can undo it; `deletions/guard.test.ts` lists the hard deletes that are allowed.
 - Verify behavior through executable tests, including relevant edge cases and integration boundaries, before pushing changes.
 
+## Naming
+
+Existing names in the repo are not a model, because some of them break these rules.
+
+- A value, type or component is a domain noun (`teamLeader`, `CaseHeader`). A function is a verb plus object (`buildLoginUrl`, `getLastDay`). A boolean starts with is, has or can.
+- No name reads as a sentence, a clause or a cut-off phrase. Leave out articles, pronouns and subject plus verb: `teamLeader`, not `theLeaderOf`, and `ownPreference`, not `theirOwnPreference`. Five words at most.
+- End on a noun. No name ends in of, and no function ends in another preposition: `getFolder`, not `folderOf`, and `createTheme`, not `themeFor`. Lookup maps (`budgetBySemester`), timestamps (`closedAt`) and idioms (`signIn`, `groupBy`) are fine.
+- Write names in English. Norwegian domain nouns stay, such as `prikk`.
+
 ## Checks
 
 An override in `biome.json` replaces a rule's options instead of adding to them.

@@ -1,11 +1,11 @@
 import {
 	DATE_PATTERNS,
 	EVENT_SEMESTER_LABELS,
-	getEventSemester as eventSemesterOf,
 	eventSemesterRange,
 	formatDay,
 	formatOsloDate,
 	formatOsloToday,
+	getEventSemester,
 	hasSemesterEnded,
 	isEventSemester,
 	isSemesterRunning,
@@ -20,19 +20,19 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 describe("getEventSemester", () => {
 	it("places July in spring and August in autumn", () => {
-		expect(eventSemesterOf(Date.parse("2026-07-15T12:00:00Z"))).toEqual({
+		expect(getEventSemester(Date.parse("2026-07-15T12:00:00Z"))).toEqual({
 			semester: "vår",
 			year: 2026,
 		});
-		expect(eventSemesterOf(Date.parse("2026-08-15T12:00:00Z"))).toEqual({
+		expect(getEventSemester(Date.parse("2026-08-15T12:00:00Z"))).toEqual({
 			semester: "høst",
 			year: 2026,
 		});
 	});
 
 	it("reads the Oslo calendar, not UTC, at the semester and year boundaries", () => {
-		expect(eventSemesterOf(Date.parse("2026-07-31T22:30:00Z")).semester).toBe("høst");
-		expect(eventSemesterOf(Date.parse("2026-12-31T23:30:00Z"))).toEqual({
+		expect(getEventSemester(Date.parse("2026-07-31T22:30:00Z")).semester).toBe("høst");
+		expect(getEventSemester(Date.parse("2026-12-31T23:30:00Z"))).toEqual({
 			semester: "vår",
 			year: 2027,
 		});
@@ -97,9 +97,9 @@ describe("semester boundary in Oslo time", () => {
 	] as const)("puts %s in %s and agrees with the planning term", (moment, semester, term, day) => {
 		const epoch = Date.parse(moment);
 		expect(osloToday(epoch)).toBe(day);
-		expect(eventSemesterOf(epoch).semester).toBe(semester);
+		expect(getEventSemester(epoch).semester).toBe(semester);
 		expect(termOfDay(day).term).toBe(term);
-		expect(termOfDay(day).year).toBe(eventSemesterOf(epoch).year);
+		expect(termOfDay(day).year).toBe(getEventSemester(epoch).year);
 	});
 
 	it("starts and ends the event semester ranges on the days the planning term changes", () => {

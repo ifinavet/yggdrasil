@@ -210,10 +210,10 @@ function revenueTrend(
 		a.localeCompare(b, "nb"),
 	);
 	const totals = columns.map((column) => (perCode.get(column.code) ?? 0) / 100);
-	const budgetOf = new Map(budgets.map((budget) => [semesterCode(budget.target), budget]));
+	const budgetBySemester = new Map(budgets.map((budget) => [semesterCode(budget.target), budget]));
 	const aheadValues = (ore: (budget: RevenueData["budget"]) => number) =>
 		columns.map((column) => {
-			const budget = budgetOf.get(column.code);
+			const budget = budgetBySemester.get(column.code);
 			return budget && ore(budget) > 0 ? ore(budget) / 100 : null;
 		});
 	const booked = aheadValues((budget) => budget.bookedOre);
@@ -240,7 +240,7 @@ function revenueTrend(
 			},
 		],
 		bases: columns.map((column) => {
-			const waiting = budgetOf.get(column.code)?.waiting ?? 0;
+			const waiting = budgetBySemester.get(column.code)?.waiting ?? 0;
 			if (waiting === 0) return null;
 			return `${waiting} ${waiting === 1 ? "søknad" : "søknader"} uten tilbud`;
 		}),

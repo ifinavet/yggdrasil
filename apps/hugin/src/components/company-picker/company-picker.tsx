@@ -26,6 +26,7 @@ export const companyPickerCopy = {
 	registrySearch: "Søk på navn eller organisasjonsnummer",
 	registrySearching: "Søker ...",
 	registryEmpty: "Ingen treff i Enhetsregisteret.",
+	noOrgNumber: "Har dere ikke norsk organisasjonsnummer? Send en e-post til",
 	registryTooShort: "Skriv minst to tegn.",
 	blocked: {
 		deleted: "Slettet fra registeret. Kan ikke velges.",
@@ -58,6 +59,7 @@ export function CompanyPicker({
 	companies,
 	invalid,
 	describedBy,
+	contactEmail,
 	onChange,
 }: Readonly<{
 	id: string;
@@ -66,6 +68,7 @@ export function CompanyPicker({
 	companies: readonly CompanyOption[];
 	invalid: boolean;
 	describedBy?: string;
+	contactEmail: string;
 	onChange: (company: PickedCompany) => void;
 }>) {
 	const [open, setOpen] = useState(false);
@@ -105,6 +108,7 @@ export function CompanyPicker({
 			<PopoverContent align="start" className="w-(--radix-popover-trigger-width) min-w-72 p-0">
 				{registryMode ? (
 					<RegistrySearch
+						contactEmail={contactEmail}
 						onBack={() => setRegistryMode(false)}
 						onSelect={(hit) =>
 							choose(
@@ -152,9 +156,14 @@ export function CompanyPicker({
 }
 
 function RegistrySearch({
+	contactEmail,
 	onBack,
 	onSelect,
-}: Readonly<{ onBack: () => void; onSelect: (hit: RegistryHit) => void }>) {
+}: Readonly<{
+	contactEmail: string;
+	onBack: () => void;
+	onSelect: (hit: RegistryHit) => void;
+}>) {
 	const [query, setQuery] = useState("");
 	const { search: state, retry } = useRegistrySearch(query.trim());
 
@@ -187,7 +196,13 @@ function RegistrySearch({
 				)}
 				{state.status === "done" && state.hits.length === 0 && (
 					<p className="px-3 py-4 text-sm text-muted-foreground">
-						{companyPickerCopy.registryEmpty}
+						{companyPickerCopy.registryEmpty} {companyPickerCopy.noOrgNumber}{" "}
+						<a
+							href={`mailto:${contactEmail}`}
+							className="break-words underline underline-offset-[3px]"
+						>
+							{contactEmail}
+						</a>
 					</p>
 				)}
 				{state.status === "done" && state.hits.length > 0 && (

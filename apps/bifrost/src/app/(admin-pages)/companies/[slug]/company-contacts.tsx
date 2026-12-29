@@ -22,7 +22,7 @@ export function CompanyContacts({ companyId }: Readonly<{ companyId: Id<"compani
 		<CompanyEntries
 			title="Kontaktpersoner"
 			entries={contacts}
-			nameOf={({ name }) => name}
+			getName={({ name }) => name}
 			renderEntry={({ name, email, phone }) => (
 				<>
 					<p className="text-base font-medium wrap-anywhere">{name}</p>
