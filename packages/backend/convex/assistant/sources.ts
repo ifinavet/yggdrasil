@@ -14,7 +14,7 @@ const BOLD = "**";
 
 export type AssistantAnswer = ObjectType<typeof answerFields>;
 
-function withoutGoogleAccount(text: string) {
+function removeGoogleAccount(text: string) {
 	return text.replaceAll(GOOGLE_LINK, (link) => {
 		const url = URL.parse(link);
 		if (!url) return link;
@@ -24,9 +24,9 @@ function withoutGoogleAccount(text: string) {
 	});
 }
 
-export const withoutCitations = (answer: string) => answer.replaceAll(CITATION, "");
+export const removeCitations = (answer: string) => answer.replaceAll(CITATION, "");
 
-export function showableDraft(text: string) {
+export function prepareDraft(text: string) {
 	const draft = text.replace(UNFINISHED_LINK, "").replace(/(?<![\s*])[\s*]+$/, "");
 	if (draft.trim().length < MIN_DRAFT_LENGTH) return null;
 	const lastLine = draft.slice(draft.lastIndexOf("\n") + 1);
@@ -43,10 +43,10 @@ export class SourceList {
 
 	show(entry: Entry) {
 		const known = this.entries.findIndex(({ key }) => key === entry.key);
-		const url = withoutGoogleAccount(entry.url);
+		const url = removeGoogleAccount(entry.url);
 		const number = known >= 0 ? known + 1 : this.entries.push({ ...entry, url });
 		const heading = `[${number}] ${entry.title} (${entry.detail})`;
-		const text = withoutGoogleAccount([heading, entry.text].filter(Boolean).join("\n"));
+		const text = removeGoogleAccount([heading, entry.text].filter(Boolean).join("\n"));
 		this.shown += `${text}\n`;
 		return text;
 	}

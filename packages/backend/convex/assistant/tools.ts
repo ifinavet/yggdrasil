@@ -6,7 +6,7 @@ import type { ActionCtx } from "../functions";
 import { bifrostOrigin } from "../lib/origins";
 import type { Entry } from "./library";
 import { LOOKUPS } from "./lookups";
-import { type Found, readable } from "./lookups/define";
+import { type Found, formatData } from "./lookups/define";
 import type { progressFields } from "./schema";
 import { AREA_KEYS, AREAS } from "./scope";
 import type { SourceList } from "./sources";
@@ -24,20 +24,20 @@ export type Report = (progress: Progress) => Promise<unknown>;
 
 const area = z.enum(AREA_KEYS).optional().describe(areaHelp);
 
-const driveIdIn = (link: string) => /(?:\/d\/|[?&]id=)([\w-]+)/.exec(link)?.[1];
+const getDriveId = (link: string) => /(?:\/d\/|[?&]id=)([\w-]+)/.exec(link)?.[1];
 
 const toEntry = ({ title, path, data }: Found): Entry => ({
 	key: `${path} ${title}`,
 	title,
 	url: new URL(path, bifrostOrigin()).href,
 	detail: "Bifrost, oppdatert nå",
-	text: readable(data),
+	text: formatData(data),
 });
 
-export function assistantTools(ctx: ActionCtx, sources: SourceList, report: Report) {
+export function createTools(ctx: ActionCtx, sources: SourceList, report: Report) {
 	let webSearches = 0;
 
-	function lookup<Input>(
+	function createTool<Input>(
 		step: Progress["step"],
 		description: string,
 		inputSchema: z.ZodType<Input>,
@@ -64,26 +64,26 @@ export function assistantTools(ctx: ActionCtx, sources: SourceList, report: Repo
 
 	const fromBifrost = Object.entries(LOOKUPS).map(([name, { description, input, find }]) => [
 		name,
-		lookup("checking", description, input, async (args) =>
+		createTool("checking", description, input, async (args) =>
 			[await find(ctx, args)].flat().map(toEntry),
 		),
 	]);
 
 	return {
 		...Object.fromEntries(fromBifrost),
-		search_documents: lookup(
+		search_documents: createTool(
 			"searching",
 			"Søk i dokumentene og ressursene. Søket finner bare eksakte ord, så gi flere korte søk med synonymer, forkortelser og bøyninger, for eksempel bedpres og bedriftspresentasjon. Regnskap, budsjett, overskudd per år, semesterplaner med ansvarlige og kontaktpersoner i bedriftene, medieplanen og oversikten over hvilke bedrifter som har svart ligger også her. Gir utdrag, ikke hele dokumenter.",
 			z.object({ queries: z.array(z.string().min(1).max(200)).min(1).max(4), area }),
 			(input) => ctx.runQuery(internal.assistant.library.search, input),
 		),
-		list_documents: lookup(
+		list_documents: createTool(
 			"searching",
 			"List titler med dato, nyeste først. Bruk den for spørsmål om det siste eller nyeste, eller for å se alt i et område. Uten område får du ressursene i Bifrost.",
 			z.object({ area }),
 			(input) => ctx.runQuery(internal.assistant.library.list, input),
 		),
-		read_document: lookup(
+		read_document: createTool(
 			"reading",
 			"Les hele teksten i et dokument. Oppgi enten tallet fra et søk eller en liste, eller en lenke til Google Drive som står i et dokument.",
 			z.object({
@@ -91,11 +91,11 @@ export function assistantTools(ctx: ActionCtx, sources: SourceList, report: Repo
 				link: z.string().max(500).optional().describe("Hele adressen til dokumentet."),
 			}),
 			async ({ number = 0, link }) => {
-				const key = link ? driveIdIn(link) : sources.get(number)?.key;
+				const key = link ? getDriveId(link) : sources.get(number)?.key;
 				return key ? await ctx.runQuery(internal.assistant.library.read, { key }) : null;
 			},
 		),
-		get_web_traffic: lookup(
+		get_web_traffic: createTool(
 			"checking",
 			"Hent besøkstall for ifinavet.no, Bifrost og Hugin fra PostHog: utvikling per måned det siste året, mest besøkte sider og hvor besøkene kommer fra.",
 			z.object({
@@ -103,7 +103,7 @@ export function assistantTools(ctx: ActionCtx, sources: SourceList, report: Repo
 			}),
 			({ days }) => loadTraffic(days),
 		),
-		search_web: lookup(
+		search_web: createTool(
 			"browsing",
 			"Søk på nettet etter offentlig informasjon om noe utenfor Navet, for eksempel hva en bedrift driver med, nyheter om den eller stillinger den lyser ut. Søketeksten sendes ut av Navet. Ta derfor aldri med navn på personer, e-postadresser, telefonnumre eller noe som bare står i dokumentene eller i Bifrost. Navn på bedrifter er greit.",
 			z.object({ query: z.string().min(1).max(200) }),

@@ -10,7 +10,7 @@ function useAssistantState() {
 	const [seenId, setSeenId] = useState<string>();
 	const latest = conversation.turns.at(-1);
 
-	function status() {
+	function getStatus() {
 		if (conversation.pending) return "Jobber med svaret";
 		if (!latest || latest.questionId === seenId) return undefined;
 		return latest.error ? "Fikk ikke svar" : "Svaret er klart";
@@ -23,7 +23,7 @@ function useAssistantState() {
 		showsHistory,
 		setShowsHistory,
 		setSeenId,
-		status: status(),
+		status: getStatus(),
 	};
 }
 

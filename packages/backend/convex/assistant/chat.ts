@@ -6,12 +6,12 @@ import { ConvexError, v } from "convex/values";
 import { components, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { type ActionCtx, action } from "../functions";
-import { languageModel, modelError } from "./model";
+import { getLanguageModel, toModelError } from "./model";
 import { STOPPED } from "./progress";
 import { answerFields } from "./schema";
-import { withoutPrivateNumbers } from "./scope";
-import { type AssistantAnswer, SourceList, showableDraft, withoutCitations } from "./sources";
-import { assistantTools, type Report } from "./tools";
+import { removePrivateNumbers } from "./scope";
+import { type AssistantAnswer, prepareDraft, removeCitations, SourceList } from "./sources";
+import { createTools, type Report } from "./tools";
 
 const MAX_HISTORY = 5;
 const MAX_HISTORY_TEXT = 8000;
@@ -29,7 +29,7 @@ const rateLimiter = new RateLimiter(components.rateLimiter, {
 	assistantQuestionGlobal: { kind: "fixed window", rate: 200, period: HOUR },
 });
 
-const instructions = (
+const writeInstructions = (
 	today: string,
 ) => `Du er Spør Navet i Bifrost, det interne systemet til IFI-Navet, en studentforening ved Institutt for informatikk på Universitetet i Oslo. Du svarer interne medlemmer som en erfaren kollega som kan rutinene. Etter svaret ditt skal de kunne gjøre jobben uten å lete videre.
 
@@ -71,7 +71,7 @@ function requireQuestion(question: string) {
 	if (!question.trim()) throw new ConvexError("Skriv et spørsmål.");
 	if (question.length > MAX_ASSISTANT_QUESTION_LENGTH)
 		throw new ConvexError(`Spørsmålet kan ha høyst ${MAX_ASSISTANT_QUESTION_LENGTH} tegn.`);
-	return withoutPrivateNumbers(question.trim());
+	return removePrivateNumbers(question.trim());
 }
 
 async function toMessages(
@@ -87,7 +87,7 @@ async function toMessages(
 			{ role: "user", content: turn.question },
 			{
 				role: "assistant",
-				content: withoutCitations(turn.answer.text).slice(0, MAX_HISTORY_TEXT),
+				content: removeCitations(turn.answer.text).slice(0, MAX_HISTORY_TEXT),
 			},
 		]),
 		{ role: "user", content: question },
@@ -101,23 +101,23 @@ async function findAnswer(
 	abortSignal: AbortSignal,
 ) {
 	const sources = new SourceList();
-	const tools = assistantTools(ctx, sources, report);
+	const tools = createTools(ctx, sources, report);
 	let nextDraftAt = 0;
 
 	async function showDraft(text: string) {
-		const draft = Date.now() >= nextDraftAt && showableDraft(text);
+		const draft = Date.now() >= nextDraftAt && prepareDraft(text);
 		if (!draft) return;
 		await report({ step: "deciding", draft: sources.cite(draft) });
 		nextDraftAt = Date.now() + DRAFT_INTERVAL_MS;
 	}
 
 	const reply = streamText({
-		model: languageModel(),
+		model: getLanguageModel(),
 		prepareStep: ({ stepNumber, messages: sent }) =>
 			stepNumber === MAX_LOOKUP_ROUNDS
 				? { toolChoice: "none", messages: [...sent, { role: "user", content: ANSWER_NOW }] }
 				: undefined,
-		instructions: instructions(osloToday(Date.now())),
+		instructions: writeInstructions(osloToday(Date.now())),
 		messages,
 		tools,
 		toolCallConcurrency: 1,
@@ -132,7 +132,7 @@ async function findAnswer(
 	let finishReason: string | undefined;
 	for await (const part of reply.stream) {
 		abortSignal.throwIfAborted();
-		if (part.type === "error") throw modelError(part.error);
+		if (part.type === "error") throw toModelError(part.error);
 		if (part.type === "start-step") {
 			text = "";
 			finishReason = undefined;
@@ -144,7 +144,7 @@ async function findAnswer(
 	}
 	abortSignal.throwIfAborted();
 	if (!finishReason || finishReason === "other")
-		throw modelError(new Error("The model stopped early"));
+		throw toModelError(new Error("The model stopped early"));
 	if (!text.trim())
 		throw new ConvexError(
 			"Jeg klarte ikke å lage et svar. Prøv å stille spørsmålet på en annen måte.",

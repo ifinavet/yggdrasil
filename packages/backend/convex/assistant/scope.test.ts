@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
 	isInScope,
-	newestOfEachName,
+	keepNewest,
 	READABLE_TYPES,
 	ROOTS,
 	type Root,
+	removeSecrets,
 	SPREADSHEET_TYPES,
 	shouldOpenFolder,
-	withoutSecrets,
 } from "./scope";
 
 const root = (name: string) => ROOTS.find((candidate) => candidate.name === name) as Root;
@@ -107,7 +107,7 @@ describe("scope", () => {
 			{ title: "vedtekter v25", path: "a", modifiedAt: 2 },
 			{ title: "vedtekter v25", path: "b", modifiedAt: 1 },
 		];
-		expect(newestOfEachName(copies)).toEqual([copies[1], copies[2]]);
+		expect(keepNewest(copies)).toEqual([copies[1], copies[2]]);
 	});
 });
 
@@ -138,7 +138,7 @@ describe("secrets", () => {
 			"| Konto | Passord | [fjernet] |\n| --- | --- | --- |\n| Oda | [fjernet] | [fjernet] |",
 		],
 	])("removes them from %s", (text, expected) => {
-		expect(withoutSecrets(text)).toBe(expected);
+		expect(removeSecrets(text)).toBe(expected);
 	});
 
 	it.each([
@@ -151,16 +151,16 @@ describe("secrets", () => {
 		"Koden til nettsiden er åpen",
 		"| Rom | Plasser |\n| --- | --- |\n| Escape | 60 |",
 	])("leaves %s alone", (text) => {
-		expect(withoutSecrets(text)).toBe(text);
+		expect(removeSecrets(text)).toBe(text);
 	});
 
 	it("removes a password that is followed by another label", () => {
-		expect(withoutSecrets("Passordet er Eksempel1! Bruker: Oda")).not.toContain("Eksempel1");
+		expect(removeSecrets("Passordet er Eksempel1! Bruker: Oda")).not.toContain("Eksempel1");
 	});
 
 	it("reads a long line without slowing down", () => {
 		const started = performance.now();
-		withoutSecrets(`Dørkode: ${"_".repeat(60_000)}x`);
+		removeSecrets(`Dørkode: ${"_".repeat(60_000)}x`);
 		expect(performance.now() - started).toBeLessThan(500);
 	});
 });

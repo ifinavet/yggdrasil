@@ -1,3 +1,4 @@
+import { clamp } from "@workspace/shared/utils";
 import { type MouseEvent, type PointerEvent, type RefObject, useRef, useState } from "react";
 import type { Corner } from "./corner";
 
@@ -6,9 +7,7 @@ const CLICK_DISTANCE = 5;
 type Drag = { x: number; y: number; target: Corner };
 type Start = { x: number; y: number; panel: DOMRect; area: DOMRect };
 
-const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
-
-function nearestCorner({ panel, area }: Start, x: number, y: number): Corner {
+function getNearestCorner({ panel, area }: Start, x: number, y: number): Corner {
 	const isLeft = panel.x + panel.width / 2 + x < area.x + area.width / 2;
 	const isTop = panel.y + panel.height / 2 + y < area.y + area.height / 2;
 	return `${isTop ? "top" : "bottom"}-${isLeft ? "left" : "right"}`;
@@ -53,7 +52,7 @@ export function useDragToCorner(
 			wasDragged.current = true;
 			const x = clamp(movedX, -from.left, window.innerWidth - from.right);
 			const y = clamp(movedY, -from.top, window.innerHeight - from.bottom);
-			setDrag({ x, y, target: nearestCorner(start.current, x, y) });
+			setDrag({ x, y, target: getNearestCorner(start.current, x, y) });
 		},
 		onPointerUp() {
 			if (drag) onMove(drag.target);

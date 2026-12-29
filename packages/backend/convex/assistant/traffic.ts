@@ -10,40 +10,40 @@ const TIMEOUT_MS = 20_000;
 const MIN_VISITS_FOR_ANONYMITY = 5;
 const MAX_PAGES = 20;
 
-const host = (url: string) => new URL(url).host;
-const MIDGARD_HOSTS = [host(MIDGARD_URL), `www.${host(MIDGARD_URL)}`];
+const getHost = (url: string) => new URL(url).host;
+const MIDGARD_HOSTS = [getHost(MIDGARD_URL), `www.${getHost(MIDGARD_URL)}`];
 const SITES = [
-	{ name: host(MIDGARD_URL), hosts: MIDGARD_HOSTS },
-	{ name: "Bifrost", hosts: [host(BIFROST_URL)] },
-	{ name: "Hugin", hosts: [host(HUGIN_URL)] },
+	{ name: getHost(MIDGARD_URL), hosts: MIDGARD_HOSTS },
+	{ name: "Bifrost", hosts: [getHost(BIFROST_URL)] },
+	{ name: "Hugin", hosts: [getHost(HUGIN_URL)] },
 ];
 
 const PAGE_WITHOUT_PERSONAL_ID =
 	/^\/(?:(?:organization|job-listings|contact|students|events|companies|info)(?:\/[\w%-]{1,100})?)?$/;
 
-const sqlList = (hosts: readonly string[]) => `('${hosts.join("', '")}')`;
-const ALL_SITES = sqlList(SITES.flatMap(({ hosts }) => hosts));
+const toSqlList = (hosts: readonly string[]) => `('${hosts.join("', '")}')`;
+const ALL_SITES = toSqlList(SITES.flatMap(({ hosts }) => hosts));
 
-const visits = (since: string, hosts: string) => `uniq($session_id) AS visits FROM events
+const selectVisits = (since: string, hosts: string) => `uniq($session_id) AS visits FROM events
 	WHERE event = '$pageview' AND timestamp <= now() AND timestamp >= ${since}
 	AND properties.$host IN ${hosts}`;
 
-const daysAgo = (days: number) => `now() - toIntervalDay(${days})`;
+const subtractDays = (days: number) => `now() - toIntervalDay(${days})`;
 
-const queries = (days: number) => {
-	const start = daysAgo(days);
-	const allVisits = visits(daysAgo(days * 2), ALL_SITES);
+const writeQueries = (days: number) => {
+	const start = subtractDays(days);
+	const allVisits = selectVisits(subtractDays(days * 2), ALL_SITES);
 	const top = `HAVING visits >= ${MIN_VISITS_FOR_ANONYMITY} ORDER BY visits DESC`;
 	return {
 		periods: `SELECT properties.$host AS host, if(timestamp >= ${start}, 'now', 'before') AS period,
 			${allVisits} GROUP BY host, period LIMIT 50`,
 		months: `SELECT properties.$host AS host,
 			formatDateTime(toTimeZone(timestamp, '${OSLO_TIME_ZONE}'), '%Y-%m') AS month,
-			${visits("toStartOfMonth(now() - toIntervalMonth(11))", ALL_SITES)}
+			${selectVisits("toStartOfMonth(now() - toIntervalMonth(11))", ALL_SITES)}
 			GROUP BY host, month ORDER BY month LIMIT 100`,
-		pages: `SELECT properties.$pathname AS path, ${visits(start, sqlList(MIDGARD_HOSTS))}
+		pages: `SELECT properties.$pathname AS path, ${selectVisits(start, toSqlList(MIDGARD_HOSTS))}
 			GROUP BY path ${top} LIMIT 60`,
-		channels: `SELECT session.$channel_type AS channel, ${visits(start, sqlList(MIDGARD_HOSTS))}
+		channels: `SELECT session.$channel_type AS channel, ${selectVisits(start, toSqlList(MIDGARD_HOSTS))}
 			GROUP BY channel ${top} LIMIT 10`,
 	};
 };
@@ -52,7 +52,7 @@ const count = z.number().int();
 const perHost = z.tuple([z.string(), z.string(), count]);
 const perName = z.tuple([z.string().nullable(), count]);
 
-async function run<Row>(key: string, query: string, row: z.ZodType<Row>) {
+async function runQuery<Row>(key: string, query: string, row: z.ZodType<Row>) {
 	const response = await fetch(`https://eu.posthog.com/api/projects/${PROJECT_ID}/query/`, {
 		method: "POST",
 		headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
@@ -66,21 +66,21 @@ async function run<Row>(key: string, query: string, row: z.ZodType<Row>) {
 export async function loadTraffic(days: number): Promise<Entry | null> {
 	const key = process.env.POSTHOG_PERSONAL_API_KEY;
 	if (!key) return null;
-	const sql = queries(days);
+	const sql = writeQueries(days);
 	const [periods, months] = await Promise.all([
-		run(key, sql.periods, perHost),
-		run(key, sql.months, perHost),
+		runQuery(key, sql.periods, perHost),
+		runQuery(key, sql.months, perHost),
 	]);
 	const [pages, channels] = await Promise.all([
-		run(key, sql.pages, perName),
-		run(key, sql.channels, perName),
+		runQuery(key, sql.pages, perName),
+		runQuery(key, sql.channels, perName),
 	]);
-	const visitsIn = (rows: typeof periods, hosts: readonly string[], when: string) => {
+	const countVisits = (rows: typeof periods, hosts: readonly string[], when: string) => {
 		const matching = rows.filter(([name, time]) => hosts.includes(name) && time === when);
 		return formatCount(sum(matching, ([, , number]) => number));
 	};
-	const inMonth = (month: string) =>
-		SITES.map(({ name, hosts }) => `${name} ${visitsIn(months, hosts, month)}`).join(", ");
+	const describeMonth = (month: string) =>
+		SITES.map(({ name, hosts }) => `${name} ${countVisits(months, hosts, month)}`).join(", ");
 	return {
 		key: `traffic-${days}`,
 		title: "Besøk på nettsidene",
@@ -92,21 +92,21 @@ export async function loadTraffic(days: number): Promise<Entry | null> {
 			`Besøk siste ${days} dager (perioden før):`,
 			...SITES.map(
 				({ name, hosts }) =>
-					`${name}: ${visitsIn(periods, hosts, "now")} (${visitsIn(periods, hosts, "before")})`,
+					`${name}: ${countVisits(periods, hosts, "now")} (${countVisits(periods, hosts, "before")})`,
 			),
 			"",
 			"Besøk per måned, den siste måneden er ikke ferdig:",
 			...[...new Set(months.map(([, month]) => month))].map(
-				(month) => `${month}: ${inMonth(month)}`,
+				(month) => `${month}: ${describeMonth(month)}`,
 			),
 			"",
-			`Mest besøkte sider på ${host(MIDGARD_URL)} siste ${days} dager:`,
+			`Mest besøkte sider på ${getHost(MIDGARD_URL)} siste ${days} dager:`,
 			...pages
 				.filter(([path]) => PAGE_WITHOUT_PERSONAL_ID.test(path ?? ""))
 				.slice(0, MAX_PAGES)
 				.map(([path, number]) => `${path}: ${formatCount(number)}`),
 			"",
-			`Hvor besøkene på ${host(MIDGARD_URL)} kom fra siste ${days} dager:`,
+			`Hvor besøkene på ${getHost(MIDGARD_URL)} kom fra siste ${days} dager:`,
 			...channels.map(([channel, number]) => `${channel ?? "Ukjent"}: ${formatCount(number)}`),
 		].join("\n"),
 	};

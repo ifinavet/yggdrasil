@@ -8,27 +8,27 @@ import { internal } from "../_generated/api";
 import { type ActionCtx, internalAction } from "../functions";
 import { directoriesDisabled, type GoogleConfig, googleConfig } from "../iam/config";
 import {
+	createDriveCall,
 	DRIVE_FOLDER,
 	type DriveCall,
 	DriveError,
-	driveCaller,
 	exportMarkdown,
 	listFiles,
-	quoted,
+	quote,
 	SHARED_DRIVES,
 } from "../lib/googleDrive";
 import type { fileFields } from "./schema";
 import {
 	isInScope,
-	newestOfEachName,
+	keepNewest,
 	READABLE_TYPES,
 	ROOTS,
 	type Root,
+	removeSecrets,
 	SPREADSHEET_TYPES,
 	shouldOpenFolder,
-	withoutSecrets,
 } from "./scope";
-import { spreadsheetText } from "./spreadsheets";
+import { readSpreadsheetText } from "./spreadsheets";
 
 const FILE_FIELDS = "id,name,mimeType,modifiedTime,webViewLink,size";
 const FILES_AT_ONCE = 5;
@@ -59,30 +59,30 @@ function toLibraryFile(root: Root, file: DriveFile, path: string): LibraryFile {
 
 function isTooLarge({ name, mimeType, size }: DriveFile) {
 	const tooLarge = !mimeType.startsWith(GOOGLE_FILE) && Number(size) > MAX_DOWNLOAD_BYTES;
-	if (tooLarge) console.warn(`${withoutSecrets(name)} is too large for the assistant`);
+	if (tooLarge) console.warn(`${removeSecrets(name)} is too large for the assistant`);
 	return tooLarge;
 }
 
 const isWanted = (root: Root, file: DriveFile) => isInScope(root, file) && !isTooLarge(file);
 
-async function filesInFolder(call: DriveCall, root: Root, folderId: string, path: string) {
+async function listFolder(call: DriveCall, root: Root, folderId: string, path: string) {
 	const children = await listFiles<DriveFile>(
 		call,
 		"lese mapper til assistenten",
-		[`${quoted(folderId)} in parents`],
+		[`${quote(folderId)} in parents`],
 		FILE_FIELDS,
 	);
 	const files: LibraryFile[] = [];
 	for (const child of children) {
 		if (child.mimeType === DRIVE_FOLDER) {
 			if (shouldOpenFolder(child))
-				files.push(...(await filesInFolder(call, root, child.id, `${path}/${child.name}`)));
+				files.push(...(await listFolder(call, root, child.id, `${path}/${child.name}`)));
 		} else if (isWanted(root, child)) files.push(toLibraryFile(root, child, path));
 	}
 	return files;
 }
 
-async function singleFile(call: DriveCall, root: Root) {
+async function getSingleFile(call: DriveCall, root: Root) {
 	const file = await call<DriveFile>(
 		"finne en fil til assistenten",
 		`${GOOGLE_DRIVE_API_URL}/${root.id}`,
@@ -93,11 +93,11 @@ async function singleFile(call: DriveCall, root: Root) {
 
 const isNotShared = (error: unknown) => error instanceof DriveError && error.status === 404;
 
-async function filesIfShared(call: DriveCall, root: Root) {
+async function listIfShared(call: DriveCall, root: Root) {
 	try {
 		return root.isFile
-			? await singleFile(call, root)
-			: await filesInFolder(call, root, root.id, root.name);
+			? await getSingleFile(call, root)
+			: await listFolder(call, root, root.id, root.name);
 	} catch (error) {
 		if (!isNotShared(error)) throw error;
 		console.warn(`${root.name} is not shared with the assistant`);
@@ -126,9 +126,9 @@ async function readText(call: DriveCall, { driveId, mimeType, title }: LibraryFi
 		case READABLE_TYPES.pdf:
 			return (await extractText(new Uint8Array(await download()), { mergePages: true })).text;
 		case SPREADSHEET_TYPES.excel:
-			return await spreadsheetText(title, await download());
+			return await readSpreadsheetText(title, await download());
 		case SPREADSHEET_TYPES.sheets:
-			return await spreadsheetText(
+			return await readSpreadsheetText(
 				title,
 				await call<ArrayBuffer>(action, `${url}/export`, {
 					params: { mimeType: SPREADSHEET_TYPES.excel },
@@ -141,22 +141,22 @@ async function readText(call: DriveCall, { driveId, mimeType, title }: LibraryFi
 }
 
 async function syncDrive(ctx: ActionCtx, config: GoogleConfig) {
-	const call = driveCaller(config, GOOGLE_DRIVE_READ_SCOPE);
+	const call = createDriveCall(config, GOOGLE_DRIVE_READ_SCOPE);
 	const listedAt = Date.now();
-	const found = await Promise.all(ROOTS.map((root) => filesIfShared(call, root)));
+	const found = await Promise.all(ROOTS.map((root) => listIfShared(call, root)));
 	const unread = await ctx.runMutation(internal.assistant.documents.reconcile, {
 		listedAt,
-		files: newestOfEachName(found.flat()).map((file) => ({
+		files: keepNewest(found.flat()).map((file) => ({
 			...file,
-			title: withoutSecrets(file.title),
-			path: withoutSecrets(file.path),
+			title: removeSecrets(file.title),
+			path: removeSecrets(file.path),
 		})),
 	});
 	const readNext = async () => {
 		for (let next = unread.pop(); next; next = unread.pop()) {
 			const { id, file } = next;
 			try {
-				const text = withoutSecrets(await readText(call, file)).trim();
+				const text = removeSecrets(await readText(call, file)).trim();
 				await ctx.runMutation(internal.assistant.documents.saveText, { id, file, text });
 			} catch (error) {
 				console.error(`Could not read ${file.title}`, error);

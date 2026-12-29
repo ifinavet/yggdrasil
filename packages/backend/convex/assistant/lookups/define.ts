@@ -16,25 +16,25 @@ type Definition<Input> = Readonly<{
 
 export type Lookup = Definition<unknown>;
 
-export function lookup<Input>({ description, input, find }: Definition<Input>): Lookup {
+export function defineLookup<Input>({ description, input, find }: Definition<Input>): Lookup {
 	return { description, input, find: (ctx, args) => find(ctx, input.parse(args)) };
 }
 
-export const nothing = z.object({});
-export const semester = z.object({
+export const noInput = z.object({});
+export const semesterInput = z.object({
 	semester: z.enum(EVENT_SEMESTERS),
 	year: z.number().int().min(2000).max(2100),
 });
 
-function readableValue(key: string, value: unknown) {
+function formatValue(key: string, value: unknown) {
 	if (value === null || value === "") return undefined;
 	if (typeof value !== "number") return value;
 	if (/(?:^o|O)re$/.test(key)) return formatNokFromOre(value);
 	return value >= FIRST_TIMESTAMP ? formatOsloDate(value, TIME) : value;
 }
 
-export function readable(data: unknown) {
+export function formatData(data: unknown) {
 	return Array.isArray(data)
-		? data.map((row) => JSON.stringify(row, readableValue)).join("\n")
-		: JSON.stringify(data, readableValue);
+		? data.map((row) => JSON.stringify(row, formatValue)).join("\n")
+		: JSON.stringify(data, formatValue);
 }

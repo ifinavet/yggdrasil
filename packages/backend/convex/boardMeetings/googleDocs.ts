@@ -9,12 +9,12 @@ import {
 } from "@workspace/shared/constants";
 import type { GoogleConfig } from "../iam/config";
 import {
+	createDriveCall,
 	DRIVE_DOCUMENT,
 	DRIVE_FOLDER,
-	driveCaller,
 	exportMarkdown,
 	listFiles,
-	quoted,
+	quote,
 	SHARED_DRIVES,
 } from "../lib/googleDrive";
 
@@ -26,7 +26,7 @@ export type Replacement = Readonly<{ find: string; replace: string }>;
 export type Link = Readonly<{ text: string; docId: string }>;
 
 export function googleDocsClient(config: GoogleConfig) {
-	const call = driveCaller(config, GOOGLE_DRIVE_SCOPE);
+	const call = createDriveCall(config, GOOGLE_DRIVE_SCOPE);
 
 	const findFiles = (action: string, conditions: string[]) =>
 		listFiles<File>(call, action, conditions, "id,name,appProperties");
@@ -34,9 +34,9 @@ export function googleDocsClient(config: GoogleConfig) {
 	async function ensureFolder(parent: string, name: string) {
 		const action = `finne mappen ${name}`;
 		const [folder] = await findFiles(action, [
-			`${quoted(parent)} in parents`,
-			`name = ${quoted(name)}`,
-			`mimeType = ${quoted(DRIVE_FOLDER)}`,
+			`${quote(parent)} in parents`,
+			`name = ${quote(name)}`,
+			`mimeType = ${quote(DRIVE_FOLDER)}`,
 		]);
 		if (folder) return folder.id;
 		const created = await call<File>(`opprette mappen ${name}`, GOOGLE_DRIVE_API_URL, {
@@ -95,8 +95,8 @@ export function googleDocsClient(config: GoogleConfig) {
 	return {
 		async listTemplates() {
 			const files = await findFiles("lese møtemappen", [
-				`${quoted(BOARD_MEETINGS_FOLDER_ID)} in parents`,
-				`mimeType = ${quoted(DRIVE_DOCUMENT)}`,
+				`${quote(BOARD_MEETINGS_FOLDER_ID)} in parents`,
+				`mimeType = ${quote(DRIVE_DOCUMENT)}`,
 			]);
 			return files.map(({ id, name }) => ({ id, name }));
 		},
@@ -125,8 +125,8 @@ export function googleDocsClient(config: GoogleConfig) {
 				Promise.resolve(BOARD_MEETINGS_FOLDER_ID),
 			);
 			const [existing] = await findFiles("lete etter dokumentet", [
-				`${quoted(parent)} in parents`,
-				`appProperties has { key = 'boardMeetingId' and value = ${quoted(meetingId)} }`,
+				`${quote(parent)} in parents`,
+				`appProperties has { key = 'boardMeetingId' and value = ${quote(meetingId)} }`,
 			]);
 			const file =
 				existing ??

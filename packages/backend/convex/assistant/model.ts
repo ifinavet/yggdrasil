@@ -16,10 +16,10 @@ const MESSAGES: Record<number, string> = {
 	429: "Assistenten får for mange spørsmål akkurat nå. Prøv igjen om litt.",
 };
 
-export const languageModel = () =>
+export const getLanguageModel = () =>
 	openrouter.chat(process.env.ASSISTANT_MODEL || DEFAULT_MODEL, { provider: PROVIDER });
 
-export function modelError(error: unknown) {
+export function toModelError(error: unknown) {
 	const status = APICallError.isInstance(error) ? error.statusCode : undefined;
 	console.error("The model did not answer", status ?? (error instanceof Error && error.name));
 	if (LoadAPIKeyError.isInstance(error)) return new ConvexError(NOT_CONNECTED);

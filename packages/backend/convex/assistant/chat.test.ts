@@ -16,7 +16,7 @@ import {
 import { api, internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import { refreshEventStats } from "../engagement/stats";
-import { showableDraft } from "./sources";
+import { prepareDraft } from "./sources";
 import { searchWeb } from "./web";
 
 const { ask } = api.assistant.chat;
@@ -451,7 +451,7 @@ describe("progress", () => {
 		[`${LONG} [Book`, LONG],
 		[`${LONG} [Book stand](https://nettskjema.no)`, `${LONG} [Book stand](https://nettskjema.no)`],
 	])("shows only finished links and bold text in %s", (text, shown) => {
-		expect(showableDraft(text)).toBe(shown);
+		expect(prepareDraft(text)).toBe(shown);
 	});
 
 	it.each([

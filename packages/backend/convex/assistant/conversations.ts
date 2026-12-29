@@ -23,7 +23,10 @@ const ERASED_AT_ONCE = 5;
 const conversationId = v.id("assistantConversations");
 const turn = v.object({ question: v.string(), answer: v.object(answerFields) });
 
-async function requireOwn(ctx: QueryCtx | MutationCtx, id: Id<"assistantConversations">) {
+async function requireOwnConversation(
+	ctx: QueryCtx | MutationCtx,
+	id: Id<"assistantConversations">,
+) {
 	const { _id: userId } = await requireRole(ctx, internalRoles);
 	const conversation = await ctx.db.get(id);
 	if (conversation?.userId !== userId)
@@ -38,7 +41,7 @@ const getTurns = (ctx: QueryCtx | MutationCtx, id: Id<"assistantConversations">)
 		.collect();
 
 async function getOwnTurns(ctx: QueryCtx, id: Id<"assistantConversations">) {
-	await requireOwn(ctx, id);
+	await requireOwnConversation(ctx, id);
 	return (await getTurns(ctx, id)).map(({ question, answer }) => ({ question, answer }));
 }
 
@@ -81,7 +84,7 @@ export const save = internalMutation({
 		if (await wasStopped(ctx, { userId, questionId })) throw new ConvexError(STOPPED);
 		const updatedAt = Date.now();
 		if (existing) {
-			await requireOwn(ctx, existing);
+			await requireOwnConversation(ctx, existing);
 			await ctx.db.patch(existing, { updatedAt });
 		}
 		const id =
@@ -139,7 +142,7 @@ export const remove = mutation({
 	args: { conversationId },
 	returns: v.null(),
 	handler: async (ctx, args) => {
-		await eraseConversation(ctx, (await requireOwn(ctx, args.conversationId))._id);
+		await eraseConversation(ctx, (await requireOwnConversation(ctx, args.conversationId))._id);
 		return null;
 	},
 });

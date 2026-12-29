@@ -5,16 +5,16 @@ import { pick } from "convex-helpers";
 import { z } from "zod";
 import { api } from "../../_generated/api";
 import type { ActionCtx } from "../../functions";
-import { type Lookup, lookup, semester } from "./define";
+import { defineLookup, type Lookup, semesterInput } from "./define";
 
 const MAX_MATCHED_EVENTS = 10;
 
 const PERIODS = { draft: "ikke åpnet", open: "åpen", closed: "stengt" };
 
-export const events: Lookup = lookup({
+export const events: Lookup = defineLookup({
 	description:
 		"Hent arrangementene i ett semester, også tidligere og kommende, med sted, hovedansvarlig, når påmeldingen åpner, og antall påmeldte, plasser og venteliste. Er published false, er arrangementet et utkast.",
-	input: semester,
+	input: semesterInput,
 	find: async (ctx, wanted) => ({
 		title: `Arrangementer ${semesterName(wanted)}`,
 		path: "/events",
@@ -36,10 +36,10 @@ export const events: Lookup = lookup({
 	}),
 });
 
-export const eventFeedback: Lookup = lookup({
+export const eventFeedback: Lookup = defineLookup({
 	description:
 		"Hent hva studentene svarte i tilbakemeldingene på et arrangement, som antall per svar.",
-	input: semester.extend({
+	input: semesterInput.extend({
 		about: z.string().min(1).max(100).describe("Ord fra tittelen, eller bedriftens navn."),
 	}),
 	find: async (ctx, { about, ...wanted }) => {
@@ -90,10 +90,10 @@ async function getPlan(ctx: ActionCtx, { semester: season, year }: InsightSemest
 	};
 }
 
-export const semesterPlan: Lookup = lookup({
+export const semesterPlan: Lookup = defineLookup({
 	description:
 		"Hent semesterplanen for ett semester: søknadsfristen for bedrifter, datoer for arrangementer, og arrangementene i planen. En dato med closedLabel er stengt, de andre er åpne for bedrifter.",
-	input: semester,
+	input: semesterInput,
 	find: async (ctx, wanted) => {
 		const data = await getPlan(ctx, wanted);
 		return data

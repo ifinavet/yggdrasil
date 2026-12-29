@@ -120,9 +120,9 @@ export const ALLOWED_COLUMNS = new Set([
 	"Kommentar?",
 ]);
 
-const composed = (name: string) => name.normalize("NFC").trim();
+const normalizeName = (name: string) => name.normalize("NFC").trim();
 
-export const isReadInFull = (name: string) => READ_IN_FULL.test(composed(name));
+export const isReadInFull = (name: string) => READ_IN_FULL.test(normalizeName(name));
 
 export const isSpreadsheet = (mimeType: string) => SPREADSHEET.has(mimeType);
 
@@ -131,7 +131,7 @@ const PRIVATE_NAME =
 const OUTDATED_NAME = /utgått|arkiv|^eldre$|azure backup|gammel fakturering|^logo$/i;
 
 export const isExcludedName = (name: string) =>
-	PRIVATE_NAME.test(composed(name)) || OUTDATED_NAME.test(composed(name));
+	PRIVATE_NAME.test(normalizeName(name)) || OUTDATED_NAME.test(normalizeName(name));
 
 export function shouldOpenFolder({ id, name }: Readonly<{ id: string; name: string }>) {
 	return !ROOT_IDS.has(id) && !isExcludedName(name);
@@ -140,7 +140,8 @@ export function shouldOpenFolder({ id, name }: Readonly<{ id: string; name: stri
 type Candidate = Readonly<{ name: string; mimeType: string; modifiedTime: string }>;
 
 function isReadable({ name, mimeType }: Candidate, { onlySpreadsheets }: Root) {
-	if (isSpreadsheet(mimeType)) return isReadInFull(name) || READ_BY_COLUMN.test(composed(name));
+	if (isSpreadsheet(mimeType))
+		return isReadInFull(name) || READ_BY_COLUMN.test(normalizeName(name));
 	return READABLE.has(mimeType) && !onlySpreadsheets;
 }
 
@@ -152,18 +153,18 @@ export function isInScope(root: Root, file: Candidate) {
 	);
 }
 
-const baseName = (name: string) =>
-	composed(name)
+const getBaseName = (name: string) =>
+	normalizeName(name)
 		.replace(/\.(docx|xlsx|pdf)$/i, "")
 		.trim()
 		.toLocaleLowerCase("nb");
 
-export function newestOfEachName<
+export function keepNewest<
 	File extends Readonly<{ title: string; path: string; modifiedAt: number }>,
 >(files: readonly File[]): File[] {
 	const newest = new Map<string, File>();
 	for (const file of files) {
-		const key = `${file.path}\n${baseName(file.title)}`;
+		const key = `${file.path}\n${getBaseName(file.title)}`;
 		const other = newest.get(key);
 		if (!other || file.modifiedAt > other.modifiedAt) newest.set(key, file);
 	}
@@ -177,21 +178,21 @@ const PASSWORD_WORD = /passord|password|pin-?kode/i;
 const PASSWORD = "(?:passord(?:et)?|password|pin-?kode)";
 const CODE = String.raw`(?<![\p{L}-])(?:koden|(?:dør|skap|alarm|port|lås|nøkkelboks)koden?)(?!\p{L})`;
 
-const after = (words: string, value: string) =>
+const matchAfter = (words: string, value: string) =>
 	new RegExp(String.raw`(${words}[\s*_|]*)(${value})`, "giu");
 const PASSWORDS = [
-	after(String.raw`${PASSWORD}[ \t*_]*er\b`, String.raw`\S+`),
-	after(String.raw`${PASSWORD}[^\n:=|.]{0,30}[:=|]`, String.raw`\S+`),
+	matchAfter(String.raw`${PASSWORD}[ \t*_]*er\b`, String.raw`\S+`),
+	matchAfter(String.raw`${PASSWORD}[^\n:=|.]{0,30}[:=|]`, String.raw`\S+`),
 ];
 const CODES = [
-	after(String.raw`${CODE}[^\n:|.]{0,40}\ber\b`, String.raw`\S+(?:[ -]\d+)*`),
-	after(String.raw`${CODE}[^\n:|.]{0,40}[:|]`, String.raw`\S+(?:[ -]\d+)*`),
+	matchAfter(String.raw`${CODE}[^\n:|.]{0,40}\ber\b`, String.raw`\S+(?:[ -]\d+)*`),
+	matchAfter(String.raw`${CODE}[^\n:|.]{0,40}[:|]`, String.raw`\S+(?:[ -]\d+)*`),
 ];
 
-export const withoutPrivateNumbers = (text: string) =>
+export const removePrivateNumbers = (text: string) =>
 	text.replaceAll(BANK_ACCOUNT, REMOVED).replaceAll(NATIONAL_ID, REMOVED);
 
-function withoutPasswordColumns(text: string) {
+function removePasswordColumns(text: string) {
 	let columns: number[] | null = null;
 	return text
 		.split("\n")
@@ -212,12 +213,12 @@ function withoutPasswordColumns(text: string) {
 		.join("\n");
 }
 
-export function withoutSecrets(text: string) {
-	let safe = withoutPasswordColumns(text);
+export function removeSecrets(text: string) {
+	let safe = removePasswordColumns(text);
 	for (const password of PASSWORDS) safe = safe.replaceAll(password, `$1${REMOVED}`);
 	for (const code of CODES)
 		safe = safe.replaceAll(code, (match, words: string, value: string) =>
 			/\d/.test(value) ? words + REMOVED : match,
 		);
-	return withoutPrivateNumbers(safe);
+	return removePrivateNumbers(safe);
 }

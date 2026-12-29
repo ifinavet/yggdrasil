@@ -2,6 +2,7 @@
 
 import type { api } from "@workspace/backend/convex/api";
 import { renderMarkdown } from "@workspace/shared/markdown";
+import { pluralize } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import {
 	DropdownMenu,
@@ -33,7 +34,7 @@ function SourceMenu({ sources }: Readonly<{ sources: Sources }>) {
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
 				<Button variant="ghost" size="sm" className="-ml-2 w-fit text-muted-foreground">
-					{sources.length} {sources.length === 1 ? "kilde" : "kilder"}
+					{pluralize(sources.length, "kilde", "kilder")}
 					<ChevronDownIcon />
 				</Button>
 			</DropdownMenuTrigger>

@@ -2,14 +2,14 @@ import { NO_FIXED_PRICE_LABEL, PRODUCT_CATEGORY_LABELS } from "@workspace/shared
 import { pick } from "convex-helpers";
 import { api, internal } from "../../_generated/api";
 import { midgardOrigin } from "../../lib/origins";
-import { type Lookup, lookup, nothing } from "./define";
+import { defineLookup, type Lookup, noInput } from "./define";
 
 const MAX_LISTINGS = 60;
 
-export const organization: Lookup = lookup({
+export const organization: Lookup = defineLookup({
 	description:
 		"Hent hvor mange interne Navet har nå, medregnet styret, hvem som har hvilket verv i styret, og gruppene med antall interne i hver.",
-	input: nothing,
+	input: noInput,
 	find: async (ctx) => ({
 		title: "Organisasjonen i Bifrost",
 		path: "/organization",
@@ -17,9 +17,9 @@ export const organization: Lookup = lookup({
 	}),
 });
 
-export const products: Lookup = lookup({
+export const products: Lookup = defineLookup({
 	description: "Hent gjeldende produkter og priser for bedrifter. Alle priser er uten mva.",
-	input: nothing,
+	input: noInput,
 	find: async (ctx) => ({
 		title: "Produkter og priser",
 		path: `${midgardOrigin()}/companies`,
@@ -38,10 +38,10 @@ export const products: Lookup = lookup({
 	}),
 });
 
-export const jobListings: Lookup = lookup({
+export const jobListings: Lookup = defineLookup({
 	description:
 		"Hent de nyeste stillingsannonsene, med bedrift, type, søknadsfrist og om de er publisert.",
-	input: nothing,
+	input: noInput,
 	find: async (ctx) => ({
 		title: "Stillingsannonser",
 		path: "/job-listings",

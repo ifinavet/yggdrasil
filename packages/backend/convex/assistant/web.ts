@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Entry } from "./library";
 import { PROVIDER } from "./model";
-import { withoutPrivateNumbers } from "./scope";
+import { removePrivateNumbers } from "./scope";
 
 const ENDPOINT = "https://openrouter.ai/api/v1/messages";
 const MODEL = "anthropic/claude-haiku-5.5";
@@ -33,7 +33,7 @@ export async function searchWeb(query: string): Promise<Entry[]> {
 			provider: PROVIDER,
 			max_tokens: MAX_TOKENS,
 			system: INSTRUCTIONS,
-			messages: [{ role: "user", content: withoutPrivateNumbers(query) }],
+			messages: [{ role: "user", content: removePrivateNumbers(query) }],
 			tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 1 }],
 		}),
 		signal: AbortSignal.timeout(TIMEOUT_MS),

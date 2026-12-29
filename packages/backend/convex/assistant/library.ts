@@ -29,8 +29,8 @@ export const callerId = internalQuery({
 	handler: async (ctx) => (await requireRole(ctx, internalRoles))._id,
 });
 
-const onDay = (timestamp: number) => formatOsloDate(timestamp, DATE_PATTERNS.numericDate);
-const changedOn = (timestamp: number) => `sist endret ${onDay(timestamp)}`;
+const formatDate = (timestamp: number) => formatOsloDate(timestamp, DATE_PATTERNS.numericDate);
+const describeChange = (timestamp: number) => `sist endret ${formatDate(timestamp)}`;
 
 function describeDocument(row: Doc<"assistantDocuments">): Entry {
 	const meeting = row.meetingDate && `møte ${formatDay(row.meetingDate, "numeric")}`;
@@ -38,7 +38,7 @@ function describeDocument(row: Doc<"assistantDocuments">): Entry {
 		key: row._id,
 		title: row.title,
 		url: row.url,
-		detail: [AREAS[row.area], row.path, meeting, changedOn(row.modifiedAt)]
+		detail: [AREAS[row.area], row.path, meeting, describeChange(row.modifiedAt)]
 			.filter(Boolean)
 			.join(", "),
 	};
@@ -52,21 +52,21 @@ function describeResource(row: Doc<"resources">): Entry {
 		detail: [
 			RESOURCES,
 			row.owner && `ansvarlig ${row.owner}`,
-			row.reviewedAt && `gjennomgått ${onDay(row.reviewedAt)}`,
-			changedOn(row.updatedAt),
+			row.reviewedAt && `gjennomgått ${formatDate(row.reviewedAt)}`,
+			describeChange(row.updatedAt),
 		]
 			.filter(Boolean)
 			.join(", "),
 	};
 }
 
-function searchWords(query: string) {
+function getSearchWords(query: string) {
 	return (query.toLocaleLowerCase("nb").match(/[\p{L}\p{N}]+/gu) ?? []).slice(0, MAX_SEARCH_WORDS);
 }
 
-function snippet(text: string, query: string) {
+function getSnippet(text: string, query: string) {
 	const lower = text.toLocaleLowerCase("nb");
-	const longestFirst = searchWords(query).sort((a, b) => b.length - a.length);
+	const longestFirst = getSearchWords(query).sort((a, b) => b.length - a.length);
 	const found = longestFirst.map((word) => lower.indexOf(word)).find((index) => index >= 0) ?? 0;
 	const start = Math.max(0, found - SNIPPET_LENGTH / 3);
 	return text.slice(start, start + SNIPPET_LENGTH).trim();
@@ -83,7 +83,7 @@ async function searchDocuments(ctx: QueryCtx, query: string, only?: Doc<"assista
 	return await Promise.all(
 		texts.map(async ({ documentId, content }) => {
 			const row = await ctx.db.get(documentId);
-			return row && { ...describeDocument(row), text: snippet(content, query) };
+			return row && { ...describeDocument(row), text: getSnippet(content, query) };
 		}),
 	);
 }
@@ -95,7 +95,7 @@ async function searchResources(ctx: QueryCtx, query: string) {
 		.take(HITS_PER_QUERY);
 	return rows.map((row) => ({
 		...describeResource(row),
-		text: snippet(toPlainText(row.content), query),
+		text: getSnippet(toPlainText(row.content), query),
 	}));
 }
 
@@ -103,7 +103,7 @@ export const search = internalQuery({
 	args: { queries: v.array(v.string()), area: v.optional(area) },
 	returns: v.array(entry),
 	handler: async (ctx, args) => {
-		const queries = args.queries.map((query) => searchWords(query).join(" ")).filter(Boolean);
+		const queries = args.queries.map((query) => getSearchWords(query).join(" ")).filter(Boolean);
 		const lists = await Promise.all(
 			queries.flatMap((query) => [
 				searchDocuments(ctx, query, args.area).then((found) => ({ found, weight: 1 })),
@@ -143,10 +143,10 @@ export const list = internalQuery({
 			.withIndex("by_area_and_modifiedAt", (q) => q.eq("area", only))
 			.order("desc")
 			.collect();
-		const day = (row: Doc<"assistantDocuments">) => row.meetingDate ?? osloToday(row.modifiedAt);
+		const getDay = (row: Doc<"assistantDocuments">) => row.meetingDate ?? osloToday(row.modifiedAt);
 		return rows
 			.filter(({ hasText }) => hasText)
-			.sort((a, b) => day(b).localeCompare(day(a)))
+			.sort((a, b) => getDay(b).localeCompare(getDay(a)))
 			.slice(0, MAX_LISTED)
 			.map(describeDocument);
 	},

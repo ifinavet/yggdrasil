@@ -15,7 +15,7 @@ const DEFAULT_CORNER: Corner = "bottom-right";
 const isCorner = (value: string | null): value is Corner =>
 	value !== null && Object.hasOwn(CORNERS, value);
 
-function storedCorner() {
+function readStoredCorner() {
 	try {
 		const stored = localStorage.getItem(CORNER_KEY);
 		return isCorner(stored) ? stored : DEFAULT_CORNER;
@@ -26,7 +26,7 @@ function storedCorner() {
 
 export function useCorner() {
 	const [corner, setCorner] = useState<Corner>(DEFAULT_CORNER);
-	useLayoutEffect(() => setCorner(storedCorner()), []);
+	useLayoutEffect(() => setCorner(readStoredCorner()), []);
 
 	function moveTo(next: Corner) {
 		setCorner(next);

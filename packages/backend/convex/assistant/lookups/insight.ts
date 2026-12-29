@@ -23,7 +23,7 @@ import { pick } from "convex-helpers";
 import { z } from "zod";
 import { api } from "../../_generated/api";
 import type { ActionCtx } from "../../functions";
-import { type Found, type Lookup, lookup, nothing } from "./define";
+import { defineLookup, type Found, type Lookup, noInput } from "./define";
 
 const MAX_COMPANIES = 80;
 const MAX_MATCHES = 3;
@@ -40,26 +40,27 @@ type Figures = {
 	revenue: FunctionReturnType<typeof insight.revenue>;
 };
 
-function satisfaction(ratings: readonly number[]) {
+function summarizeRatings(ratings: readonly number[]) {
 	const average = averageRating(ratings);
 	return average === null
 		? undefined
 		: { average: `${formatRating(average)} av 5`, answers: sum(ratings) };
 }
 
-const share = (part: number, whole: number) => (whole > 0 ? formatShare(part / whole) : undefined);
+const getShare = (part: number, whole: number) =>
+	whole > 0 ? formatShare(part / whole) : undefined;
 
-function semesterFigures(semester: InsightSemester, { events, students, revenue }: Figures) {
+function getSemesterFigures(semester: InsightSemester, { events, students, revenue }: Figures) {
 	const code = semesterCode(semester);
-	const ofSemester = (row: { code: string }) => row.code === code;
+	const isInSemester = (row: { code: string }) => row.code === code;
 	const held = events.filter((event) => inSemester(event, semester));
 	const { rate, ...attendance } = getAttendance(held);
-	const participation = students.participation.find(ofSemester);
-	const feedback = students.feedback.find(ofSemester);
-	const prikker = students.prikker.semesters.find(ofSemester);
-	const admissions = sumAdmissions(students.admissions.filter(ofSemester));
-	const declines = revenue.declines.semesters.find(ofSemester);
-	const sales = revenue.rows.filter(ofSemester);
+	const participation = students.participation.find(isInSemester);
+	const feedback = students.feedback.find(isInSemester);
+	const prikker = students.prikker.semesters.find(isInSemester);
+	const admissions = sumAdmissions(students.admissions.filter(isInSemester));
+	const declines = revenue.declines.semesters.find(isInSemester);
+	const sales = revenue.rows.filter(isInSemester);
 	return {
 		eventsHeld: held.length,
 		registered: sum(held, ({ registered }) => registered),
@@ -67,8 +68,8 @@ function semesterFigures(semester: InsightSemester, { events, students, revenue 
 		attendance: rate === null ? "ikke ført" : { rate: formatShare(rate), ...attendance },
 		uniqueStudents: participation?.students,
 		firstTimeStudents: participation?.first,
-		satisfaction: feedback && satisfaction(feedback.ratings),
-		wouldWorkThere: feedback && share(feedback.workYes, feedback.workAnswers),
+		satisfaction: feedback && summarizeRatings(feedback.ratings),
+		wouldWorkThere: feedback && getShare(feedback.workYes, feedback.workAnswers),
 		prikker: prikker && pick(prikker, ["prikker", "studentsWithPrikk"]),
 		admissions: admissions && pick(admissions, ["applications", "accepted"]),
 		salesOre: sum(sales, ({ ore }) => ore),
@@ -80,9 +81,9 @@ function semesterFigures(semester: InsightSemester, { events, students, revenue 
 	};
 }
 
-export const statistics: Lookup = lookup({
+export const statistics: Lookup = defineLookup({
 	description: `Hent tall per semester siden ${since}: arrangementer, påmeldte, plasser (seats), ønsket medregnet venteliste (wanted), oppmøte, ulike studenter, vurderinger, prikker, søkere til Navet, salg per produkt uten mva, tilbud bedrifter takket nei til, og hva som er avtalt for neste semester. Oppmøte er regnet av de påmeldte på arrangementene der alt oppmøte er ført (eligible av held).`,
-	input: nothing,
+	input: noInput,
 	find: async (ctx) => {
 		const now = hourStart(Date.now());
 		const [events, students, revenue] = await Promise.all([
@@ -96,7 +97,7 @@ export const statistics: Lookup = lookup({
 			.map((semester) => ({
 				semester: semesterName(semester),
 				finished: !(isSemesterRunning(now) && sameSemester(semester, latest)),
-				...semesterFigures(semester, { events, students, revenue }),
+				...getSemesterFigures(semester, { events, students, revenue }),
 			}));
 		const { target, ...confirmed } = pick(revenue.budget, [
 			"target",
@@ -112,12 +113,12 @@ export const statistics: Lookup = lookup({
 	},
 });
 
-const companyFigures = (stats: CompanyStats) => ({
+const getCompanyFigures = (stats: CompanyStats) => ({
 	...pick(stats.company, ["name", "mainSponsor"]),
 	...pick(stats, ["events", "lastEvent", "listings", "revenueOre"]),
 	attendance: stats.attendance === null ? undefined : formatShare(stats.attendance),
-	satisfaction: satisfaction(stats.ratings),
-	wouldWorkThere: share(stats.yes, stats.answers),
+	satisfaction: summarizeRatings(stats.ratings),
+	wouldWorkThere: getShare(stats.yes, stats.answers),
 });
 
 async function getCompanyStats(ctx: ActionCtx) {
@@ -138,7 +139,7 @@ async function getCompanies(ctx: ActionCtx) {
 		path: PATH,
 		data: [
 			{ companies: ranked.length, shown: Math.min(ranked.length, MAX_COMPANIES) },
-			...ranked.slice(0, MAX_COMPANIES).map(companyFigures),
+			...ranked.slice(0, MAX_COMPANIES).map(getCompanyFigures),
 		],
 	};
 }
@@ -156,7 +157,7 @@ async function getCompany(ctx: ActionCtx, name: string) {
 				title,
 				path: PATH,
 				data: {
-					...(own && companyFigures(own)),
+					...(own && getCompanyFigures(own)),
 					history: history
 						.filter(({ id }) => HISTORY_FOR_ALL_INTERNALS.test(id))
 						.slice(0, MAX_HISTORY)
@@ -167,7 +168,7 @@ async function getCompany(ctx: ActionCtx, name: string) {
 	);
 }
 
-export const companies: Lookup = lookup({
+export const companies: Lookup = defineLookup({
 	description: `Hent bedriftene Navet har hatt med å gjøre siden ${since}, med salg uten mva. Med navn får du også arrangementene og stillingsannonsene til bedriften, uten navn får du alle for å sammenligne, flest arrangementer først.`,
 	input: z.object({
 		name: z.string().min(1).max(100).optional().describe("Navnet på én bedrift."),

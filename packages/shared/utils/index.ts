@@ -1,6 +1,7 @@
 export { fromBase64, toBase64 } from "./base";
 export { emptyToUndefined } from "./blank";
 export { capitalize } from "./capitalize";
+export { clamp } from "./clamp";
 export { convexErrorMessage, isMissingDocumentError } from "./convex-error";
 export { initials } from "./initials";
 export { andList, orList, orParts, sum } from "./list";

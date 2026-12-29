@@ -10,7 +10,7 @@ import {
 	UNNAMED_RESPONSIBLE_COLUMN,
 } from "./scope";
 
-function cellText(cell: CellValue | null) {
+function formatCell(cell: CellValue | null) {
 	if (cell === null) return "";
 	if (typeof cell === "boolean") return cell ? "ja" : "nei";
 	if (typeof cell === "number") return String(Math.round(cell * 100) / 100);
@@ -18,7 +18,7 @@ function cellText(cell: CellValue | null) {
 	return String(cell).replaceAll(/\s+/g, " ").trim();
 }
 
-const line = (cells: readonly string[]) =>
+const formatRow = (cells: readonly string[]) =>
 	cells
 		.slice(
 			0,
@@ -33,33 +33,36 @@ function countAnswers(answers: readonly string[]) {
 	return `Svar, antall: ${parts.join(", ")}`;
 }
 
-const keyColumn = (row: readonly string[]) => KEY_COLUMNS.find((column) => row.includes(column));
+const findKeyColumn = (row: readonly string[]) =>
+	KEY_COLUMNS.find((column) => row.includes(column));
 
-function allowedColumns(rows: readonly string[][]) {
+function readAllowedColumns(rows: readonly string[][]) {
 	const start = rows.findIndex(
-		(row) => keyColumn(row) && row.filter((cell) => ALLOWED_COLUMNS.has(cell)).length > 1,
+		(row) => findKeyColumn(row) && row.filter((cell) => ALLOWED_COLUMNS.has(cell)).length > 1,
 	);
 	const header = rows[start];
 	if (!header) return [];
-	const key = header.indexOf(keyColumn(header) ?? "");
+	const key = header.indexOf(findKeyColumn(header) ?? "");
 	const answer = header.indexOf("Svar");
 	const body = rows.slice(start + 1).filter((row) => row[key]);
 	const names = header.map((name) => (name === UNNAMED_RESPONSIBLE_COLUMN ? "Ansvarlig" : name));
 	const lines = [names, ...body].map((row) =>
-		line(row.filter((_, index) => ALLOWED_COLUMNS.has(header[index] ?? ""))),
+		formatRow(row.filter((_, index) => ALLOWED_COLUMNS.has(header[index] ?? ""))),
 	);
 	return answer < 0 ? lines : [countAnswers(body.map((row) => row[answer] ?? "")), ...lines];
 }
 
-export async function spreadsheetText(title: string, file: ArrayBuffer) {
+export async function readSpreadsheetText(title: string, file: ArrayBuffer) {
 	const sheets = await readSpreadsheet(file);
 	return sheets
 		.filter(({ sheet }) => !isExcludedName(sheet))
 		.map(({ sheet, data }) => {
-			const rows = data.map((row) => row.map(cellText));
+			const rows = data.map((row) => row.map(formatCell));
 			return {
 				sheet,
-				lines: (isReadInFull(title) ? rows.map(line) : allowedColumns(rows)).filter(Boolean),
+				lines: (isReadInFull(title) ? rows.map(formatRow) : readAllowedColumns(rows)).filter(
+					Boolean,
+				),
 			};
 		})
 		.filter(({ lines }) => lines.length > 0)

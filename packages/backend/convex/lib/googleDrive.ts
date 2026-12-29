@@ -34,12 +34,12 @@ export class DriveError extends ConvexError<string> {
 	}
 }
 
-export function quoted(value: string) {
+export function quote(value: string) {
 	const escaped = value.replaceAll(/[\\']/g, String.raw`\$&`);
 	return `'${escaped}'`;
 }
 
-export function driveCaller(config: GoogleConfig, scope: string): DriveCall {
+export function createDriveCall(config: GoogleConfig, scope: string): DriveCall {
 	const auth = googleAuth(config, null, scope);
 	return async <T>(action: string, url: string, request: DriveRequest = {}) => {
 		try {
