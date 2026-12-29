@@ -1,62 +1,34 @@
 import {
-	ArmchairIcon,
-	AtSignIcon,
-	BanknoteIcon,
 	BeerIcon,
 	BookOpenIcon,
-	BrainIcon,
 	BriefcaseIcon,
 	BuildingIcon,
-	CalendarIcon,
+	CalendarCheckIcon,
 	CameraIcon,
-	CircleDotIcon,
 	ClipboardListIcon,
-	ClockIcon,
-	CodeIcon,
-	CoffeeIcon,
 	CoinsIcon,
-	CreditCardIcon,
 	CrownIcon,
-	CupSodaIcon,
 	DoorOpenIcon,
 	FileTextIcon,
-	FlagIcon,
+	GavelIcon,
 	GiftIcon,
 	GlobeIcon,
 	HandshakeIcon,
 	HeartHandshakeIcon,
-	HeartIcon,
 	LightbulbIcon,
-	type LucideIcon,
-	LuggageIcon,
-	MailIcon,
-	MapPinIcon,
+	MailPlusIcon,
 	MegaphoneIcon,
-	MessageCircleIcon,
 	MessageCircleQuestionIcon,
-	MicIcon,
-	MonitorIcon,
 	NetworkIcon,
 	PartyPopperIcon,
-	PencilIcon,
-	PenLineIcon,
 	PizzaIcon,
 	PlaneIcon,
 	PresentationIcon,
 	ReceiptIcon,
-	RocketIcon,
-	SaladIcon,
-	SearchIcon,
-	SendIcon,
 	ShieldCheckIcon,
-	SmileIcon,
-	SnowflakeIcon,
-	SparklesIcon,
-	StarIcon,
-	TicketIcon,
-	TreePineIcon,
+	SignatureIcon,
+	SproutIcon,
 	TriangleAlertIcon,
-	TurtleIcon,
 	UserPlusIcon,
 	UsersIcon,
 } from "lucide-react";
@@ -70,96 +42,82 @@ import other from "@/assets/resources/other.webp";
 import pr from "@/assets/resources/pr.webp";
 import support from "@/assets/resources/support.webp";
 
-type Picture = Readonly<{
-	label: string;
-	main: LucideIcon;
-	left: LucideIcon;
-	right: LucideIcon;
-}>;
-
-const picture = (
-	label: string,
-	main: LucideIcon,
-	left: LucideIcon,
-	right: LucideIcon,
-): Picture => ({ label, main, left, right });
-
-export const cardPictures = {
-	presentation: picture("Presentasjon", PresentationIcon, UsersIcon, MicIcon),
-	food: picture("Mat og drikke", PizzaIcon, SaladIcon, CupSodaIcon),
-	room: picture("Rom", DoorOpenIcon, MapPinIcon, ArmchairIcon),
-	bar: picture("Bar og bonger", BeerIcon, TicketIcon, PartyPopperIcon),
-	points: picture("Prikker", CircleDotIcon, ClockIcon, TriangleAlertIcon),
-	receipt: picture("Kvittering", ReceiptIcon, CoinsIcon, CreditCardIcon),
-	invoice: picture("Faktura", FileTextIcon, SendIcon, BanknoteIcon),
-	invitation: picture("Invitasjon", MailIcon, BuildingIcon, CalendarIcon),
-	tips: picture("Tips", LightbulbIcon, StarIcon, MessageCircleIcon),
-	job: picture("Stilling", BriefcaseIcon, SearchIcon, MegaphoneIcon),
-	agreement: picture("Avtale", HandshakeIcon, FileTextIcon, StarIcon),
-	social: picture("Sosiale medier", CameraIcon, HeartIcon, MessageCircleIcon),
-	christmas: picture("Jul", GiftIcon, TreePineIcon, SnowflakeIcon),
-	welcome: picture("Velkommen", SmileIcon, CoffeeIcon, SparklesIcon),
-	recruiting: picture("Opptak", UserPlusIcon, ClipboardListIcon, MessageCircleIcon),
-	party: picture("Fest", PartyPopperIcon, PizzaIcon, UsersIcon),
-	travel: picture("Reise", PlaneIcon, GlobeIcon, LuggageIcon),
-	signature: picture("Signatur", PenLineIcon, MailIcon, AtSignIcon),
-	support: picture("Trygghet", ShieldCheckIcon, HeartHandshakeIcon, MessageCircleIcon),
-	leader: picture("Leder", CrownIcon, FlagIcon, UsersIcon),
-	board: picture("Styret", NetworkIcon, CrownIcon, ClipboardListIcon),
-	calendar: picture("Kalender", CalendarIcon, ClockIcon, ClipboardListIcon),
-	web: picture("Nettside", CodeIcon, GlobeIcon, MonitorIcon),
-	pencil: picture("Blyant", PencilIcon, FileTextIcon, LightbulbIcon),
-	heart: picture("Hjerte", HeartIcon, SmileIcon, HandshakeIcon),
-	question: picture("Spørsmål", MessageCircleQuestionIcon, UsersIcon, LightbulbIcon),
-	book: picture("Bok", BookOpenIcon, PencilIcon, LightbulbIcon),
-	Brain: picture("Hjerne", BrainIcon, LightbulbIcon, CodeIcon),
-	company: picture("Bedrift", BuildingIcon, BriefcaseIcon, HandshakeIcon),
-	list: picture("Sjekkliste", ClipboardListIcon, PencilIcon, ClockIcon),
-	rocket: picture("Rakett", RocketIcon, StarIcon, SparklesIcon),
-	turtle: picture("Skilpadde", TurtleIcon, HeartIcon, StarIcon),
+export const cardIcons = {
+	presentation: { label: "Presentasjon", Icon: PresentationIcon },
+	food: { label: "Mat og drikke", Icon: PizzaIcon },
+	room: { label: "Rom", Icon: DoorOpenIcon },
+	bar: { label: "Bar og bonger", Icon: BeerIcon },
+	warning: { label: "Prikker og advarsler", Icon: TriangleAlertIcon },
+	question: { label: "Spørsmål", Icon: MessageCircleQuestionIcon },
+	receipt: { label: "Kvittering", Icon: ReceiptIcon },
+	invoice: { label: "Faktura", Icon: FileTextIcon },
+	money: { label: "Økonomi", Icon: CoinsIcon },
+	invitation: { label: "Invitasjon", Icon: MailPlusIcon },
+	tips: { label: "Tips", Icon: LightbulbIcon },
+	job: { label: "Stilling", Icon: BriefcaseIcon },
+	agreement: { label: "Avtale", Icon: HandshakeIcon },
+	company: { label: "Bedrift", Icon: BuildingIcon },
+	social: { label: "Sosiale medier", Icon: CameraIcon },
+	campaign: { label: "Kampanje", Icon: MegaphoneIcon },
+	gift: { label: "Gave", Icon: GiftIcon },
+	new: { label: "Ny", Icon: SproutIcon },
+	people: { label: "Folk", Icon: UsersIcon },
+	recruiting: { label: "Opptak", Icon: UserPlusIcon },
+	party: { label: "Fest", Icon: PartyPopperIcon },
+	travel: { label: "Reise", Icon: PlaneIcon },
+	signature: { label: "Signatur", Icon: SignatureIcon },
+	safety: { label: "Trygghet", Icon: ShieldCheckIcon },
+	support: { label: "Støtte", Icon: HeartHandshakeIcon },
+	leader: { label: "Leder", Icon: CrownIcon },
+	board: { label: "Styret", Icon: NetworkIcon },
+	meeting: { label: "Møte", Icon: GavelIcon },
+	calendar: { label: "Kalender", Icon: CalendarCheckIcon },
+	web: { label: "Nettside", Icon: GlobeIcon },
+	list: { label: "Sjekkliste", Icon: ClipboardListIcon },
+	book: { label: "Bok", Icon: BookOpenIcon },
 };
 
-export type CardPicture = keyof typeof cardPictures;
+export type CardIcon = keyof typeof cardIcons;
 
-export const isCardPicture = (name: string | undefined): name is CardPicture =>
-	name !== undefined && Object.hasOwn(cardPictures, name);
+export const isCardIcon = (name: string | undefined): name is CardIcon =>
+	name !== undefined && Object.hasOwn(cardIcons, name);
 
-type Topic = Readonly<{ description: string; background: StaticImageData; picture: CardPicture }>;
+type Topic = Readonly<{ description: string; background: StaticImageData; icon: CardIcon }>;
 
 const TOPICS: Readonly<Record<string, Topic>> = {
 	Bedpres: {
 		description: "Fra første kontakt med bedriften til mat, rom, Escape og prikker.",
 		background: bedpres,
-		picture: "presentation",
+		icon: "presentation",
 	},
 	Bedrifter: {
 		description: "Invitasjoner, tips, stillingsannonser og avtaler.",
 		background: companies,
-		picture: "company",
+		icon: "company",
 	},
 	Økonomi: {
 		description: "Utlegg, Navet-kortet og fakturaer.",
 		background: economy,
-		picture: "receipt",
+		icon: "money",
 	},
-	PR: { description: "Sosiale medier og kampanjer.", background: pr, picture: "social" },
+	PR: { description: "Sosiale medier og kampanjer.", background: pr, icon: "campaign" },
 	Internt: {
 		description: "Opptak, internkvelder, turer og alt for nye interne.",
 		background: internal,
-		picture: "welcome",
+		icon: "people",
 	},
 	HR: {
 		description: "Når noe er ugreit, og hvem du kan snakke med.",
 		background: support,
-		picture: "support",
+		icon: "support",
 	},
-	Styret: { description: "Hva hvert verv gjør, og når.", background: board, picture: "board" },
+	Styret: { description: "Hva hvert verv gjør, og når.", background: board, icon: "board" },
 };
 
 const OTHER_TOPIC: Topic = {
 	description: "Ressurser om andre ting.",
 	background: other,
-	picture: "book",
+	icon: "book",
 };
 
 export const resourceTopic = (tag = "") =>

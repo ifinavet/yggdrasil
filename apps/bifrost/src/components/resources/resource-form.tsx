@@ -15,7 +15,7 @@ import {
 	type SubmitCallbacks,
 } from "@/components/common/forms/form-submit-actions";
 import { ContentField } from "@/components/common/forms/markdown-editor/content-field";
-import { cardPictures, isCardPicture } from "@/constants/resource-constants";
+import { cardIcons, isCardIcon } from "@/constants/resource-constants";
 import { type ResourceFormValues, resourceSchema } from "@/constants/schemas/resource-form-schema";
 
 export default function ResourceForm({
@@ -71,19 +71,19 @@ export default function ResourceForm({
 						{(field) => (
 							<SelectField
 								field={field}
-								label="Bilde"
+								label="Ikon"
 								description="Vises på kortet i oversikten."
-								options={Object.keys(cardPictures)}
+								options={Object.keys(cardIcons)}
 								optionLabel={(name) => {
-									if (!isCardPicture(name)) return name;
-									const { main: Icon, label } = cardPictures[name];
+									if (!isCardIcon(name)) return name;
+									const { Icon, label } = cardIcons[name];
 									return (
 										<>
 											<Icon className="size-4" /> {label}
 										</>
 									);
 								}}
-								placeholder="Velg bilde"
+								placeholder="Velg ikon"
 							/>
 						)}
 					</form.Field>

@@ -18,7 +18,7 @@ export default function NewResourceForm() {
 		tag: "",
 		owner: "",
 		reviewed: true,
-		icon: "pencil",
+		icon: "book",
 	};
 
 	const createResource = useMutation(api.pages.mutations.createResource);

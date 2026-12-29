@@ -8,10 +8,7 @@ import {
 import { cn } from "@workspace/ui/lib/utils";
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
-import { type CardPicture, cardPictures } from "@/constants/resource-constants";
-
-const SIDE =
-	"relative flex size-11 items-center justify-center rounded-xl bg-background/90 text-foreground shadow-sm";
+import { type CardIcon, cardIcons } from "@/constants/resource-constants";
 
 export function PictureCard({
 	href,
@@ -19,7 +16,7 @@ export function PictureCard({
 	description,
 	note,
 	background,
-	picture,
+	icon,
 	className,
 }: Readonly<{
 	href: string;
@@ -27,10 +24,10 @@ export function PictureCard({
 	description: string;
 	note?: string;
 	background: StaticImageData;
-	picture: CardPicture;
+	icon: CardIcon;
 	className?: string;
 }>) {
-	const { main: Main, left: Left, right: Right } = cardPictures[picture];
+	const { Icon } = cardIcons[icon];
 	return (
 		<Link
 			href={href}
@@ -40,10 +37,7 @@ export function PictureCard({
 			)}
 		>
 			<Card className="h-full gap-1 overflow-hidden border-0 pt-0 pb-5 shadow-sm transition-shadow group-hover:shadow-md">
-				<div
-					aria-hidden
-					className="relative mb-4 flex h-28 items-center justify-center gap-3 overflow-hidden"
-				>
+				<div aria-hidden className="relative mb-4 h-28 overflow-hidden">
 					<Image
 						src={background}
 						alt=""
@@ -51,14 +45,8 @@ export function PictureCard({
 						sizes="(min-width: 640px) 24rem, 100vw"
 						className="object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none"
 					/>
-					<div className={cn(SIDE, "-rotate-6")}>
-						<Left className="size-5" />
-					</div>
-					<div className="relative flex size-18 items-center justify-center rounded-2xl bg-background text-foreground shadow-lg">
-						<Main className="size-9" strokeWidth={1.75} />
-					</div>
-					<div className={cn(SIDE, "rotate-6")}>
-						<Right className="size-5" />
+					<div className="absolute bottom-3 left-6 flex size-14 items-center justify-center rounded-2xl bg-background text-foreground shadow-lg">
+						<Icon className="size-7" strokeWidth={1.75} />
 					</div>
 				</div>
 				<CardHeader>

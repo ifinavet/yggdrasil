@@ -1,18 +1,19 @@
 import type { Doc } from "@workspace/backend/convex/dataModel";
-import { isCardPicture, resourceTopic } from "@/constants/resource-constants";
+import { isCardIcon, resourceTopic } from "@/constants/resource-constants";
 import { PictureCard } from "./picture-card";
 
 export default function ResourceCard({
 	resource,
 	className,
 }: Readonly<{ resource: Doc<"resources">; className?: string }>) {
+	const topic = resourceTopic(resource.tag);
 	return (
 		<PictureCard
 			href={`/resources/${resource._id}`}
 			title={resource.title}
 			description={resource.excerpt}
-			background={resourceTopic(resource.tag).background}
-			picture={isCardPicture(resource.icon) ? resource.icon : "pencil"}
+			background={topic.background}
+			icon={isCardIcon(resource.icon) ? resource.icon : topic.icon}
 			className={className}
 		/>
 	);
