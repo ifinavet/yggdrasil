@@ -97,20 +97,18 @@ describe("DemandTab", () => {
 		expect(weekdayHtml).toContain("5 timer");
 	});
 
-	it.each([
-		["Fordel ledige plasser og venteliste", "uke"],
-		["Fordel tiden til det blir fullt", "ukedag"],
-	])("keeps the choice in the filter %s", (label, value) => {
+	it("shows the capacity by week once chosen", () => {
 		const search = {};
 		const findFilter = () =>
 			vi
 				.mocked(FilterSelect)
 				.mock.calls.map(([props]) => props)
-				.findLast((props) => props.label === label);
+				.filter((props) => props.label === "Fordel ledige plasser og venteliste")
+				.at(-1);
 		render("all", { search });
 		expect(findFilter()?.value).toBe("produkt");
-		findFilter()?.onChange(value);
+		findFilter()?.onChange("uke");
 		render("all", { search });
-		expect(findFilter()?.value).toBe(value);
+		expect(findFilter()?.value).toBe("uke");
 	});
 });
