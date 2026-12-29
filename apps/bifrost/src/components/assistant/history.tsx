@@ -7,22 +7,24 @@ import { EmptyState } from "@workspace/ui/components/empty-state";
 import { useMutation, useQuery } from "convex/react";
 import { Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
-import type { Conversation, ConversationId } from "./use-conversation";
+import { useAssistant } from "./assistant-provider";
+import type { ConversationId } from "./use-conversation";
 
 const attempt = (action: Promise<unknown>) =>
 	action.catch((error) => toast.error(convexErrorMessage(error)));
 
-export function History({
-	conversation: { id: openId, open, startNew },
-	onOpened,
-}: Readonly<{ conversation: Conversation; onOpened: () => void }>) {
+export function History() {
+	const {
+		conversation: { id: openId, open, startNew },
+		setShowsHistory,
+	} = useAssistant();
 	const conversations = useQuery(api.assistant.conversations.list, {});
 	const remove = useMutation(api.assistant.conversations.remove);
 	const removeAll = useMutation(api.assistant.conversations.removeAll);
 
 	async function show(id: ConversationId) {
 		await open(id);
-		onOpened();
+		setShowsHistory(false);
 	}
 
 	async function erase(conversationId: ConversationId) {

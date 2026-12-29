@@ -45,6 +45,16 @@ describe("visibleSections", () => {
 		expect(items(true)).toContain("Mat");
 	});
 
+	it("shows Spør Navet only when the assistant flag is on", () => {
+		const items = (assistant: boolean) =>
+			visibleSections("main", flags({ assistant })).flatMap((section) =>
+				section.items.map((item) => item.title),
+			);
+
+		expect(items(false)).not.toContain("Spør Navet");
+		expect(items(true)).toContain("Spør Navet");
+	});
+
 	it("shows Innsikt and Organisasjon to everyone", () => {
 		const titles = visibleSections("main", flags()).flatMap((section) =>
 			section.items.map((item) => item.title),

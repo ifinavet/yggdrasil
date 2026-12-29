@@ -5,14 +5,18 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Answer, renderAnswerText } from "./answer";
-import { Assistant, AssistantButton } from "./assistant";
+import { AssistantPage } from "./assistant-page";
+import { AssistantProvider } from "./assistant-provider";
+import { CORNER_KEY } from "./corner";
+import { AssistantLauncher } from "./launcher";
 
 const { ask, open, erase, data } = vi.hoisted(() => ({
 	ask: vi.fn(),
 	open: vi.fn(),
 	erase: vi.fn(),
-	data: { progress: null as object | null, saved: [] as object[] },
+	data: { progress: null as object | null, saved: [] as object[], path: "/events" },
 }));
+vi.mock("next/navigation", () => ({ usePathname: () => data.path }));
 vi.mock("convex/react", () => ({
 	useAction: () => ask,
 	useConvex: () => ({ query: open }),
@@ -48,6 +52,7 @@ const button = (name: string) => {
 	return found;
 };
 const click = (name: string) => act(async () => button(name).click());
+const dialog = () => document.querySelector<HTMLElement>("[role=dialog]");
 const textarea = () => container.querySelector("textarea") as HTMLTextAreaElement;
 
 async function write(text: string) {
@@ -68,9 +73,10 @@ const press = (init: KeyboardEventInit) =>
 const show = () =>
 	act(async () =>
 		root.render(
-			<Assistant>
-				<AssistantButton />
-			</Assistant>,
+			<AssistantProvider>
+				<AssistantLauncher />
+				{data.path === "/assistant" && <AssistantPage />}
+			</AssistantProvider>,
 		),
 	);
 
@@ -99,6 +105,8 @@ beforeEach(() => {
 	featureFlags.assistant.uiEnabled = true;
 	data.progress = null;
 	data.saved = [];
+	data.path = "/events";
+	localStorage.clear();
 	ask.mockReset().mockResolvedValue(reply());
 	open.mockReset();
 	erase.mockReset().mockResolvedValue(null);
@@ -124,7 +132,7 @@ describe("assistant", () => {
 			questionId: expect.any(String),
 		});
 		expect(container.querySelector("strong")?.textContent).toBe("vedtatt");
-		expect([...container.querySelectorAll("a")].map(({ textContent }) => textContent)).toEqual([
+		expect([...container.querySelectorAll("sup a")].map(({ textContent }) => textContent)).toEqual([
 			"1",
 		]);
 		expect(document.body.textContent).not.toContain("24.11");
@@ -262,23 +270,141 @@ describe("assistant", () => {
 		expect(container.textContent).toContain("Drive ble sist sjekket 29. desember kl. 02.30");
 	});
 
-	it("keeps the conversation and the running question while it is closed", async () => {
+	it("shows on the button that an answer is on its way and ready after the panel is closed", async () => {
 		let finish: (value: ReturnType<typeof reply>) => void = () => undefined;
 		ask.mockReturnValue(new Promise((resolve) => (finish = resolve)));
 		await render();
 		await write("Første");
 		await click("Send");
 		await click("Lukk");
-		expect(document.querySelector("[role=dialog]")).toBeNull();
+		expect(dialog()).toBeNull();
+		expect(document.activeElement).toBe(button("Spør NavetJobber med svaret"));
 		await act(async () => finish(reply()));
-		await click("Spør Navet");
+		await click("Spør NavetSvaret er klart");
 		expect(container.querySelector("strong")?.textContent).toBe("vedtatt");
+		await click("Lukk");
+		expect(button("Spør Navet")).toBeDefined();
+	});
+
+	it("shows the same conversation on its own page, without the button and the panel", async () => {
+		await render();
+		await write("Første");
+		await click("Send");
+		data.path = "/assistant";
+		await show();
+		expect(dialog()).toBeNull();
+		expect(container.textContent).toContain("Straffepils");
+		expect(() => button("Spør Navet")).toThrow();
+		data.path = "/companies";
+		await show();
+		expect(dialog()?.textContent).toContain("Straffepils");
+	});
+
+	it("closes with Escape only from inside the panel", async () => {
+		await render();
+		expect(document.activeElement).toBe(textarea());
+		const pressEscape = (target: Element) =>
+			act(async () => {
+				target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+			});
+		await pressEscape(document.body);
+		expect(dialog()).not.toBeNull();
+		await pressEscape(textarea());
+		expect(dialog()).toBeNull();
+		expect(document.activeElement).toBe(button("Spør Navet"));
 	});
 
 	it("is hidden until the feature is released", async () => {
 		featureFlags.assistant.uiEnabled = false;
 		await show();
 		expect(document.querySelector("button")).toBeNull();
+	});
+});
+
+describe("moving the panel", () => {
+	const place = () => dialog()?.className.match(/(?:top|left)-(?:4|\[calc\(100%-26rem\)\])/g);
+	const header = () => dialog()?.querySelector("header") as HTMLElement;
+	const point = (type: string, clientX: number, clientY: number, target: Element = header()) =>
+		act(async () => {
+			target.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX, clientY }));
+		});
+
+	beforeEach(() => {
+		HTMLElement.prototype.setPointerCapture = vi.fn();
+		vi.spyOn(HTMLElement.prototype, "offsetParent", "get").mockReturnValue(document.body);
+		vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+			this: Element,
+		) {
+			return this === document.body
+				? new DOMRect(200, 0, 800, 700)
+				: new DOMRect(584, 104, 400, 580);
+		});
+	});
+
+	it("follows the pointer inside the window, and lands in the nearest corner", async () => {
+		await render();
+		expect(place()).toEqual(["left-[calc(100%-26rem)]"]);
+		await point("pointerdown", 700, 110);
+		await point("pointermove", 100, -900);
+		expect(dialog()?.style.translate).toBe("-584px -104px");
+		await point("pointermove", 400, 10);
+		await point("pointerup", 400, 10);
+		expect(place()).toEqual(["top-4", "left-4"]);
+		expect(dialog()?.style.translate).toBe("0px");
+		expect(localStorage.getItem(CORNER_KEY)).toBe("top-left");
+	});
+
+	it("does not move from a button in the header, or when the drag is cancelled", async () => {
+		await render();
+		await point("pointerdown", 700, 110, button("Lukk"));
+		await point("pointermove", 100, 10);
+		expect(dialog()?.style.translate).toBe("0px");
+		await point("pointerdown", 700, 110);
+		await point("pointermove", 100, 10);
+		await point("pointercancel", 100, 10);
+		expect(place()).toEqual(["left-[calc(100%-26rem)]"]);
+	});
+
+	it("can be moved from a menu", async () => {
+		await render();
+		await act(async () => {
+			button("Flytt panelet").dispatchEvent(
+				new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+			);
+		});
+		const choices = [...document.querySelectorAll<HTMLElement>("[role=menuitemradio]")];
+		expect(choices.map(({ ariaChecked, textContent }) => [textContent, ariaChecked])).toEqual([
+			["Øverst til venstre", "false"],
+			["Øverst til høyre", "false"],
+			["Nederst til venstre", "false"],
+			["Nederst til høyre", "true"],
+		]);
+		await act(async () => choices[0]?.click());
+		expect(place()).toEqual(["top-4", "left-4"]);
+		expect(localStorage.getItem(CORNER_KEY)).toBe("top-left");
+	});
+
+	it.each([
+		["top-left", ["top-4", "left-4"]],
+		["tull", ["left-[calc(100%-26rem)]"]],
+	])("remembers the corner, and handles %s in storage", async (stored, expected) => {
+		localStorage.setItem(CORNER_KEY, stored);
+		await render();
+		expect(place()).toEqual(expected);
+	});
+});
+
+describe("on phones", () => {
+	it("opens as a sheet that cannot be moved", async () => {
+		vi.stubGlobal("innerWidth", 390);
+		await render();
+		expect(dialog()?.dataset.slot).toBe("sheet-content");
+		expect(() => button("Flytt panelet")).toThrow();
+		await write("Første");
+		await click("Send");
+		await click("Lukk");
+		await click("Spør Navet");
+		expect(container.textContent).toContain("Straffepils");
 	});
 });
 

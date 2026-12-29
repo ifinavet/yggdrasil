@@ -47,5 +47,3 @@ export function useConversation() {
 
 	return { id, turns, pending, send, open, startNew: () => setConversation(EMPTY) };
 }
-
-export type Conversation = ReturnType<typeof useConversation>;

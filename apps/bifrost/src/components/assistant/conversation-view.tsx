@@ -7,10 +7,11 @@ import { EmptyState } from "@workspace/ui/components/empty-state";
 import { MessageScroller, MessageScrollerItem } from "@workspace/ui/components/message-scroller";
 import { Note } from "@workspace/ui/components/note";
 import { useQuery } from "convex/react";
+import { useEffect } from "react";
 import { Answer } from "./answer";
+import { useAssistant } from "./assistant-provider";
 import { Composer } from "./composer";
 import { AnswerProgress } from "./progress";
-import type { Conversation } from "./use-conversation";
 
 const EXAMPLES = [
 	"Hva ble vedtatt på siste styremøte?",
@@ -48,9 +49,16 @@ function Start({ onAsk }: Readonly<{ onAsk: (question: string) => void }>) {
 	);
 }
 
-export function ConversationView({
-	conversation: { turns, pending, send },
-}: Readonly<{ conversation: Conversation }>) {
+export function ConversationView() {
+	const {
+		conversation: { turns, pending, send },
+		setSeenId,
+	} = useAssistant();
+	const finishedId = pending ? undefined : turns.at(-1)?.questionId;
+	useEffect(() => {
+		if (finishedId) setSeenId(finishedId);
+	}, [finishedId, setSeenId]);
+
 	return (
 		<>
 			{turns.length === 0 ? (

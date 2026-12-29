@@ -3,7 +3,6 @@
 import { Separator } from "@workspace/ui/components/separator";
 import { SidebarTrigger } from "@workspace/ui/components/sidebar";
 import ThemeSwitcher from "@workspace/ui/components/theme-switcher";
-import { AssistantButton } from "@/components/assistant/assistant";
 
 export default function Header() {
 	return (
@@ -12,8 +11,7 @@ export default function Header() {
 				<SidebarTrigger className="-ml-1" />
 				<ThemeSwitcher />
 				<Separator orientation="vertical" className="mx-2 data-[orientation=vertical]:h-4" />
-				<h1 className="mr-auto text-base font-medium">Bifrost</h1>
-				<AssistantButton />
+				<h1 className="text-base font-medium">Bifrost</h1>
 			</div>
 		</header>
 	);

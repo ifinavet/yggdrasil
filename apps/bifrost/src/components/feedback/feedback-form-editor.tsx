@@ -185,7 +185,10 @@ export function FeedbackFormEditor({
 							Legg til spørsmål
 						</Button>
 					</section>
-					<footer className="flex items-center justify-end gap-4 border-t bg-background px-4 py-3 @max-4xl:sticky @max-4xl:bottom-0 @4xl:px-8 @4xl:py-4">
+					<footer
+						data-bottom-bar
+						className="flex items-center justify-end gap-4 border-t bg-background px-4 py-3 @max-4xl:sticky @max-4xl:bottom-0 @4xl:px-8 @4xl:py-4"
+					>
 						<output className="mr-auto min-w-0 text-sm text-muted-foreground">
 							{validation.success ? (
 								saveStateLabel(saveState, isDirty)
