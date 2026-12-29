@@ -2,19 +2,22 @@ import { HOUR, RateLimiter } from "@convex-dev/rate-limiter";
 import { MAX_ASSISTANT_QUESTION_LENGTH } from "@workspace/shared/constants";
 import { formatDay, osloToday } from "@workspace/shared/time";
 import { isStepCount, type ModelMessage, streamText } from "ai";
-import { ConvexError, v } from "convex/values";
+import { ConvexError, type ObjectType, v } from "convex/values";
 import { components, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { type ActionCtx, action } from "../functions";
+import { ACTION_RULES, createActionTools } from "./actionTools";
 import { getLanguageModel, toModelError } from "./model";
 import { STOPPED } from "./progress";
-import { answerFields } from "./schema";
+import { answerFields, type progressFields } from "./schema";
 import { removePrivateNumbers } from "./scope";
 import { type AssistantAnswer, prepareDraft, removeCitations, SourceList } from "./sources";
-import { createTools, type Report } from "./tools";
+import { ToolCallLog } from "./toolCalls";
+import { createTools } from "./tools";
 
 const MAX_HISTORY = 5;
 const MAX_HISTORY_TEXT = 8000;
+const CARD_PLACEHOLDER = "Jeg viste forslaget på et kort.";
 const MAX_LOOKUP_ROUNDS = 7;
 const MAX_ANSWER_TOKENS = 6000;
 const MODEL_TIMEOUT_MS = 90_000;
@@ -25,7 +28,7 @@ const ANSWER_NOW = "Du kan ikke slå opp mer. Svar nå med det du har funnet.";
 const CUT_NOTICE = "\n\n(Svaret ble for langt og er kuttet.)";
 
 const rateLimiter = new RateLimiter(components.rateLimiter, {
-	assistantQuestion: { kind: "token bucket", rate: 30, period: HOUR, capacity: 15 },
+	assistantQuestion: { kind: "token bucket", rate: 60, period: HOUR, capacity: 30 },
 	assistantQuestionGlobal: { kind: "fixed window", rate: 200, period: HOUR },
 });
 
@@ -45,6 +48,8 @@ Slik finner du svaret:
 - Verv, priser, arrangementer, bedrifter, stillingsannonser, semesterplan og tall henter du fra verktøyene som begynner med get_. De er ferskere enn dokumentene.
 - Tall om antall, oppmøte, salg og utvikling tar du fra get_statistics eller get_companies, og besøk på nettsidene fra get_web_traffic. Skriv hvilket semester tallet gjelder, og si fra hvis semesteret ikke er ferdig. Regn aldri ut noe kildene ikke gir grunnlag for.
 - Bruk search_web bare når spørsmålet gjelder noe utenfor Navet, eller når brukeren ber deg søke på nettet. Ett søk er som regel nok. Søk aldri etter personer. Rutiner, priser, vedtak og avtaler i Navet tar du alltid fra dokumentene og Bifrost, og de gjelder foran det som står på nettet.
+
+${ACTION_RULES}
 
 Slik svarer du:
 - Start rett på svaret, og skriv så kort du kan. Et enkelt spørsmål får én til tre setninger. Et spørsmål om hvordan noe gjøres får bare stegene brukeren selv skal gjøre, i rekkefølge og med én kort linje per steg, med frister og beløp. Hold deg under 150 ord utenom mailer. Gå bare i dybden når brukeren ber om det. Bruk punktliste i stedet for tabell, for svaret vises i et smalt vindu. Ikke ta med hva andre tar seg av, bakgrunn, alternativer eller eldre vedtak brukeren ikke spurte om.
@@ -74,40 +79,69 @@ function requireQuestion(question: string) {
 	return removePrivateNumbers(question.trim());
 }
 
+async function getRecentTurns(ctx: ActionCtx, conversationId?: Id<"assistantConversations">) {
+	if (!conversationId) return [];
+	const history = await ctx.runQuery(internal.assistant.conversations.history, { conversationId });
+	return history.slice(-MAX_HISTORY);
+}
+
 async function toMessages(
 	ctx: ActionCtx,
 	question: string,
-	conversationId?: Id<"assistantConversations">,
+	turns: Awaited<ReturnType<typeof getRecentTurns>>,
 ): Promise<ModelMessage[]> {
-	const history = conversationId
-		? await ctx.runQuery(internal.assistant.conversations.history, { conversationId })
-		: [];
+	const proposalIds = turns.flatMap(({ answer }) => answer.proposals ?? []);
+	const outcomes =
+		proposalIds.length > 0
+			? await ctx.runMutation(internal.assistant.proposals.closeProposals, { proposalIds })
+			: "";
 	return [
-		...history.slice(-MAX_HISTORY).flatMap((turn): ModelMessage[] => [
+		...turns.flatMap((turn): ModelMessage[] => [
 			{ role: "user", content: turn.question },
 			{
 				role: "assistant",
-				content: removeCitations(turn.answer.text).slice(0, MAX_HISTORY_TEXT),
+				content: removeCitations(turn.answer.text).slice(0, MAX_HISTORY_TEXT) || CARD_PLACEHOLDER,
 			},
 		]),
-		{ role: "user", content: question },
+		{ role: "user", content: [question, outcomes].filter(Boolean).join("\n\n") },
 	];
+}
+
+function buildAnswer(
+	answer: AssistantAnswer,
+	toolCalls: AssistantAnswer["toolCalls"] = [],
+	proposals: AssistantAnswer["proposals"] = [],
+): AssistantAnswer {
+	if (!answer.text && proposals.length === 0)
+		throw new ConvexError(
+			"Jeg klarte ikke å lage et svar. Prøv å stille spørsmålet på en annen måte.",
+		);
+	return {
+		...answer,
+		...(toolCalls.length > 0 && { toolCalls }),
+		...(proposals.length > 0 && { proposals }),
+	};
 }
 
 async function findAnswer(
 	ctx: ActionCtx,
 	messages: ModelMessage[],
-	report: Report,
+	report: (progress: ObjectType<typeof progressFields>) => Promise<unknown>,
 	abortSignal: AbortSignal,
 ) {
 	const sources = new SourceList();
-	const tools = createTools(ctx, sources, report);
+	const proposals: Id<"assistantProposals">[] = [];
+	const tools = {
+		...createTools(ctx, sources),
+		...createActionTools(ctx, proposals),
+	};
+	const calls = new ToolCallLog(sources);
 	let nextDraftAt = 0;
 
 	async function showDraft(text: string) {
 		const draft = Date.now() >= nextDraftAt && prepareDraft(text);
 		if (!draft) return;
-		await report({ step: "deciding", draft: sources.cite(draft) });
+		await report({ draft: { ...sources.cite(draft), toolCalls: calls.list() } });
 		nextDraftAt = Date.now() + DRAFT_INTERVAL_MS;
 	}
 
@@ -133,6 +167,8 @@ async function findAnswer(
 	for await (const part of reply.stream) {
 		abortSignal.throwIfAborted();
 		if (part.type === "error") throw toModelError(part.error);
+		if (calls.record(part))
+			await report({ draft: { text: "", sources: [], toolCalls: calls.list() } });
 		if (part.type === "start-step") {
 			text = "";
 			finishReason = undefined;
@@ -145,11 +181,8 @@ async function findAnswer(
 	abortSignal.throwIfAborted();
 	if (!finishReason || finishReason === "other")
 		throw toModelError(new Error("The model stopped early"));
-	if (!text.trim())
-		throw new ConvexError(
-			"Jeg klarte ikke å lage et svar. Prøv å stille spørsmålet på en annen måte.",
-		);
-	return sources.cite(finishReason === "length" ? text.trim() + CUT_NOTICE : text);
+	const answer = sources.cite(finishReason === "length" ? text.trim() + CUT_NOTICE : text);
+	return buildAnswer(answer, calls.list(), proposals);
 }
 
 export const ask = action({
@@ -168,13 +201,14 @@ export const ask = action({
 	): Promise<{ conversationId: Id<"assistantConversations">; answer: AssistantAnswer }> => {
 		const userId: Id<"users"> = await ctx.runQuery(internal.assistant.library.callerId, {});
 		const question = requireQuestion(args.question);
-		const messages = await toMessages(ctx, question, conversationId);
+		const turns = await getRecentTurns(ctx, conversationId);
 		const own = await rateLimiter.limit(ctx, "assistantQuestion", { key: userId });
 		if (!own.ok)
 			throw new ConvexError("Du har spurt mye på kort tid. Prøv igjen om noen minutter.");
 		const everyone = await rateLimiter.limit(ctx, "assistantQuestionGlobal");
 		if (!everyone.ok)
 			throw new ConvexError("Assistenten har fått mange spørsmål. Prøv igjen om en time.");
+		const messages = await toMessages(ctx, question, turns);
 		const asked = { userId, questionId };
 		const stopping = new AbortController();
 		const watchStop = async () => {

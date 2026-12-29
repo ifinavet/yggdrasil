@@ -39,7 +39,7 @@ export const current = query({
 	handler: async (ctx, { questionId }) => {
 		const { _id: userId } = await requireRole(ctx, internalRoles);
 		const row = await getProgress(ctx, { userId, questionId });
-		return row && { step: row.step, title: row.title, draft: row.draft };
+		return row && { draft: row.draft };
 	},
 });
 
@@ -60,7 +60,7 @@ export const stop = mutation({
 	handler: async (ctx, { questionId }) => {
 		const { _id: userId } = await requireRole(ctx, internalRoles);
 		const row = await getProgress(ctx, { userId, questionId });
-		const stopped = { userId, questionId, step: "deciding" as const, stopped: true };
+		const stopped = { userId, questionId, stopped: true };
 		if (row) await ctx.db.replace(row._id, stopped);
 		else await ctx.db.insert("assistantProgress", stopped);
 		return null;

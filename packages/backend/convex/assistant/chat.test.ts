@@ -335,6 +335,18 @@ describe("searching the web", () => {
 				{ title: NEWS, url: NEWS, detail: "Nettet, avisen.no" },
 				{ title: "Jobb i Bekk", url: JOBS, detail: "Nettet, bekk.no" },
 			],
+			toolCalls: [
+				expect.objectContaining({ name: "search_documents" }),
+				{
+					id: "2",
+					name: "search_web",
+					detail: "Bekk ansatte [fjernet]",
+					links: [
+						{ title: NEWS, url: NEWS },
+						{ title: "Jobb i Bekk", url: JOBS },
+					],
+				},
+			],
 		});
 	});
 
@@ -353,7 +365,11 @@ describe("searching the web", () => {
 		const { toolResults } = fakeModel(search("Bekk"), 500, "Jeg fikk ikke søkt på nettet.");
 		const { answer } = await intern.action(ask, question("Hva driver Bekk med?"));
 		expect(toolResults()).toEqual([expect.stringContaining("Oppslaget feilet")]);
-		expect(answer).toEqual({ text: "Jeg fikk ikke søkt på nettet.", sources: [] });
+		expect(answer).toEqual({
+			text: "Jeg fikk ikke søkt på nettet.",
+			sources: [],
+			toolCalls: [{ id: "1", name: "search_web", detail: "Bekk", outcome: "failed" }],
+		});
 	});
 
 	it("does not call the search without a key", async () => {
@@ -381,19 +397,25 @@ describe("progress", () => {
 			"Slik [1].",
 		);
 		const model = fetch;
-		const seen: unknown[] = [];
+		const seen: (string | undefined)[][] = [];
 		vi.stubGlobal("fetch", async (...request: Parameters<typeof fetch>) => {
-			seen.push(await intern.query(current, { questionId }));
+			const progress = await intern.query(current, { questionId });
+			seen.push((progress?.draft?.toolCalls ?? []).map(({ name, detail }) => detail ?? name));
 			expect(await asUser(t, other).query(current, { questionId })).toBeNull();
 			return await model(...request);
 		});
-		await intern.action(ask, question("Hvordan holder jeg en bedpres?"));
+		const { answer } = await intern.action(ask, question("Hvordan holder jeg en bedpres?"));
 		expect(seen).toEqual([
-			null,
-			{ step: "searching" },
-			{ step: "reading", title: "Bedpresguide" },
-			{ step: "checking" },
+			[],
+			["bedpres"],
+			["bedpres", "Bedpresguide"],
+			["bedpres", "Bedpresguide", "get_products"],
 		]);
+		expect(answer.toolCalls?.[1]).toMatchObject({
+			name: "read_document",
+			detail: "Bedpresguide",
+			links: [{ title: "Bedpresguide" }],
+		});
 		expect(await t.run((ctx) => ctx.db.query("assistantProgress").collect())).toEqual([]);
 	});
 
@@ -415,7 +437,8 @@ describe("progress", () => {
 		const look = async () => {
 			vi.advanceTimersByTime(1000);
 			const row = await intern.query(current, { questionId });
-			if (row?.draft) expect(row.draft.sources.map(({ title }) => title)).toEqual(["guide"]);
+			if (row?.draft?.text) expect(row.draft.sources.map(({ title }) => title)).toEqual(["guide"]);
+			expect(row?.draft?.toolCalls).toHaveLength(1);
 			seen.push(row?.draft?.text);
 		};
 		vi.stubGlobal("fetch", async (...request: Parameters<typeof fetch>) => {
@@ -438,7 +461,7 @@ describe("progress", () => {
 		});
 		const { answer } = await intern.action(ask, question("Hvordan booker jeg stand?"));
 		const shown = `Kort.${start.trim()}`;
-		expect(new Set(seen)).toEqual(new Set([undefined, shown, `${shown} **Husk rom**`]));
+		expect(new Set(seen)).toEqual(new Set(["", shown, `${shown} **Husk rom**`]));
 		expect(answer.text).toBe(
 			`${shown} **Husk rom** [Book stand](https://nettskjema.no/a/63288) nå.`,
 		);
@@ -489,10 +512,10 @@ describe("progress", () => {
 		expect(await rows()).toEqual([]);
 		const { report, finish } = internal.assistant.progress;
 		const other = { userId: user._id, questionId: "other" };
-		await t.mutation(report, { ...other, step: "searching" });
-		await t.mutation(report, { userId: user._id, questionId, step: "reading" });
+		await t.mutation(report, { ...other });
+		await t.mutation(report, { userId: user._id, questionId });
 		await t.mutation(finish, { userId: user._id, questionId });
-		expect(await intern.query(current, { questionId: "other" })).toEqual({ step: "searching" });
+		expect(await intern.query(current, { questionId: "other" })).toEqual({});
 		expect(await rows()).toHaveLength(1);
 	});
 
@@ -890,7 +913,7 @@ describe("limits", () => {
 	it("limits how much one person can ask", async () => {
 		const { intern } = await setupIntern();
 		fakeModel("Hei.");
-		for (let asked = 0; asked < 15; asked++) await intern.action(ask, question("Hei"));
+		for (let asked = 0; asked < 30; asked++) await intern.action(ask, question("Hei"));
 		expect(await getRefusalMessage(intern.action(ask, question("Hei")))).toContain("spurt mye");
 	});
 
@@ -905,5 +928,97 @@ describe("limits", () => {
 		expect(await refusal()).toContain("får ikke brukt språkmodellen");
 		fakeModel(503);
 		expect(await refusal()).toContain("svarer ikke akkurat nå");
+	});
+});
+
+describe("suggesting changes", () => {
+	const request = {
+		action: "events.setChecklistStep",
+		input: { event: "Testarrangement", step: "food" },
+	};
+	const getSteps = (t: TestBackend) =>
+		t.run(async (ctx) => (await ctx.db.query("events").first())?.completedChecklistSteps);
+
+	it("only suggests, and knows afterwards whether it was confirmed", async () => {
+		const { t, companyId, intern } = await setupIntern();
+		await insertEvent(t, companyId);
+		const { toolResults } = fakeModel(
+			[{ name: "find_actions", args: {} }],
+			[{ name: "propose_action", args: request }],
+			"Jeg foreslår å krysse av for maten.",
+		);
+		const { conversationId, answer } = await intern.action(ask, question("Maten er bestilt"));
+		expect(toolResults()[0]).toContain("events.setChecklistStep");
+		expect(toolResults()[1]).toContain("ikke lagret ennå");
+		expect(await getSteps(t)).toBeNull();
+
+		const [proposalId] = answer.proposals ?? [];
+		if (!proposalId) throw new Error("No proposal");
+		const { sent } = fakeModel("Ja.");
+		await intern.mutation(api.assistant.proposals.confirm, { proposalId });
+		expect(await getSteps(t)).toEqual(["food"]);
+		await intern.action(ask, { ...question("Er det gjort?"), conversationId });
+		expect(sent.at(-1)?.messages.at(-1)?.content).toContain("bekreftet av brukeren og lagret");
+	});
+
+	it("closes the card when the person writes instead of confirming", async () => {
+		const { t, companyId, intern } = await setupIntern();
+		await insertEvent(t, companyId);
+		fakeModel([{ name: "propose_action", args: request }], "");
+		const { conversationId, answer } = await intern.action(ask, question("Maten er bestilt"));
+		expect(answer.text).toBe("");
+		const [proposalId] = answer.proposals ?? [];
+		if (!proposalId) throw new Error("No proposal");
+
+		const { sent } = fakeModel([{ name: "propose_action", args: request }], "");
+		const secondReply = await intern.action(ask, { ...question("ja"), conversationId });
+		const messages = sent[0]?.messages ?? [];
+		expect(messages.at(-1)?.content).toContain("i stedet for å bekrefte");
+		expect(messages.every(({ content }) => content !== "")).toBe(true);
+		expect(secondReply.answer.proposals).toHaveLength(1);
+
+		await intern.mutation(api.assistant.proposals.confirm, { proposalId });
+		expect(await intern.query(api.assistant.proposals.get, { proposalId })).toMatchObject({
+			status: "superseded",
+		});
+		expect(await getSteps(t)).toBeNull();
+	});
+
+	it("tells the model what is wrong, and stops after five", async () => {
+		const { t, companyId, intern } = await setupIntern();
+		await insertEvent(t, companyId);
+		const { toolResults } = fakeModel(
+			[
+				{ name: "propose_action", args: { ...request, input: { event: "Ukjent", step: "food" } } },
+				...Array.from({ length: 6 }, () => ({ name: "propose_action", args: request })),
+			],
+			"Klart.",
+		);
+		const { answer } = await intern.action(ask, question("Kryss av"));
+		expect(toolResults()[0]).toContain("Fant ikke arrangementet");
+		expect(toolResults().at(-1)).toContain("ikke lage flere");
+		expect(answer.proposals).toHaveLength(5);
+		expect(answer.toolCalls?.map(({ detail, outcome }) => outcome ?? detail)).toEqual([
+			"failed",
+			...Array.from({ length: 5 }, () => "Testarrangement"),
+			"failed",
+		]);
+	});
+
+	it("shows the board meetings only to the board", async () => {
+		const { t, user, intern } = await setupIntern();
+		await t.run((ctx) =>
+			ctx.db.insert("boardMeetings", { date: "2027-01-12", time: "07:30", room: "Awk" }),
+		);
+		const { toolResults } = fakeModel([{ name: "get_board_meetings", args: {} }], "Svar.");
+		await intern.action(ask, question("Når er neste styremøte?"));
+		expect(toolResults()[0]).toContain("Bare styret");
+		expect(toolResults()[0]).not.toContain("Awk");
+
+		await insertInternal(t, user._id, "Leder");
+		const board = fakeModel([{ name: "get_board_meetings", args: {} }], "Svar.");
+		await intern.action(ask, question("Når er neste styremøte?"));
+		expect(board.toolResults()[0]).toContain("2027-01-12");
+		expect(board.toolResults()[0]).toContain('"room":"Awk"');
 	});
 });

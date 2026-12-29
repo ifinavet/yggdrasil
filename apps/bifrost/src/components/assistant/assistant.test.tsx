@@ -238,26 +238,51 @@ describe("assistant", () => {
 		expect(container.textContent).not.toContain("Du stoppet svaret.");
 	});
 
-	it("tells what it is doing, and that it decides when that takes a while", async () => {
-		vi.useFakeTimers();
-		ask.mockReturnValue(new Promise(() => undefined));
+	it("tells what it is doing, and shows afterwards what it did", async () => {
+		let finish: (value: ReturnType<typeof reply>) => void = () => undefined;
+		ask.mockReturnValue(new Promise((resolve) => (finish = resolve)));
 		await render();
 		await write("Første");
 		await click("Send");
-		for (const [progress, label] of [
-			[{ step: "searching" }, "Leter i dokumentene"],
-			[{ step: "browsing" }, "Søker på nettet"],
-			[{ step: "reading", title: "Bedpresguide" }, "Leser «Bedpresguide»"],
-			[{ step: "checking" }, "Sjekker Bifrost"],
+		const createLink = (title: string) => ({ title, url: `https://ifinavet.no/${title}` });
+		const toolCalls = [
+			{
+				id: "1",
+				name: "search_documents",
+				detail: "bedpres",
+				links: [createLink("Bedpresguide"), createLink("Matguide")],
+				hiddenLinks: 3,
+			},
+			{
+				id: "2",
+				name: "read_document",
+				detail: "Bedpresguide",
+				links: [createLink("Bedpresguide")],
+			},
+			{ id: "3", name: "search_web", detail: "Bekk", outcome: "empty" as const },
+			{ id: "4", name: "propose_action", detail: "Fjelltopp", outcome: "failed" as const },
+		];
+		for (const [count, label] of [
+			[1, "Søker i dokumentene: bedpres"],
+			[2, "Leser Bedpresguide"],
+			[4, "Lager et forslag: Fjelltopp"],
 		] as const) {
-			data.progress = progress;
+			data.progress = { draft: { text: "", sources: [], toolCalls: toolCalls.slice(0, count) } };
 			await show();
-			expect(container.textContent).not.toContain(label);
-			await act(async () => vi.advanceTimersByTime(2000));
-			expect(container.textContent).toContain(label);
-			await act(async () => vi.advanceTimersByTime(6000));
-			expect(container.textContent).toContain("Bestemmer hva svaret er");
+			expect(container.querySelector(".shimmer-text")?.textContent).toBe(label);
 		}
+		const { answer: finished, ...rest } = reply();
+		await act(async () => finish({ ...rest, answer: { ...finished, toolCalls } }));
+		expect(container.querySelector(".shimmer-text")).toBeNull();
+		expect(container.querySelector("summary")?.textContent).toBe("4 steg");
+		const steps = [...container.querySelectorAll("details ol > li")];
+		expect(steps.map(({ textContent }) => textContent)).toEqual([
+			"Søkte i dokumentene: bedpresBedpresguideMatguideog 3 til",
+			"Leste Bedpresguide",
+			"Søkte på nettet: BekkFant ingenting",
+			"Klarte ikke å lage et forslag: Fjelltopp",
+		]);
+		expect(steps.map((step) => step.querySelectorAll("a").length)).toEqual([2, 1, 0, 0]);
 	});
 
 	it("shows the answer while it is written, and its sources when it is finished", async () => {
@@ -266,10 +291,10 @@ describe("assistant", () => {
 		await render();
 		await write("Første");
 		await click("Send");
-		data.progress = { step: "deciding", draft: { ...answer, text: "Straffepils er **ved**" } };
+		data.progress = { draft: { ...answer, text: "Straffepils er **ved**" } };
 		await show();
 		expect(container.querySelector("strong")?.textContent).toBe("ved");
-		expect(container.textContent).not.toMatch(/Bestemmer|1 kilde/);
+		expect(container.textContent).not.toMatch(/Tenker|1 kilde/);
 		data.progress = null;
 		await show();
 		expect(container.querySelector("strong")?.textContent).toBe("ved");

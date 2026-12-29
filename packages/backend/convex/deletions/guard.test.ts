@@ -12,6 +12,7 @@ const HARD_DELETES: Record<string, string> = {
 	"assistant/conversations.ts": "privacy: conversations are erased on request and when they expire",
 	"assistant/documents.ts": "derived: copies of files in Google Drive",
 	"assistant/progress.ts": "derived: what a running question is doing",
+	"assistant/proposals.ts": "privacy: proposals are erased with their conversation",
 	"boardMeetings/settings.ts": "derived",
 	"deletions/database.ts": "implements purge()",
 	"engagement/curves.ts": "derived",

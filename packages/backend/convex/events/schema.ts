@@ -2,6 +2,8 @@ import { ORGANIZER_ROLES, REGISTRATION_STATUSES } from "@workspace/shared/consta
 import { FOOD_ITEMS } from "@workspace/shared/events/food";
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
+import { pick } from "convex-helpers";
+import type { Doc } from "../_generated/dataModel";
 import { softDeleteFields } from "../deletions/fields";
 import { literalUnion } from "../lib/validators";
 import { soldProductFields } from "../products/schema";
@@ -33,6 +35,12 @@ export const editableEventFields = {
 	hostingCompany: v.id("companies"),
 	published: v.boolean(),
 };
+
+const EDITABLE_EVENT_KEYS = Object.keys(
+	editableEventFields,
+) as (keyof typeof editableEventFields)[];
+
+export const getEditableEventFields = (event: Doc<"events">) => pick(event, EDITABLE_EVENT_KEYS);
 
 export const TRACKED_EVENT_FIELDS = [
 	"participationLimit",
