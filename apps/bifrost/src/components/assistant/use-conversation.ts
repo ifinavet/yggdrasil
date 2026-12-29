@@ -1,13 +1,19 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { convexErrorMessage } from "@workspace/shared/utils";
-import { useAction, useConvex } from "convex/react";
+import { useAction, useConvex, useMutation } from "convex/react";
 import { useRef, useState } from "react";
 import type { AssistantAnswer } from "./answer";
 
 export type ConversationId = Id<"assistantConversations">;
 
-type Turn = { questionId: string; question: string; answer?: AssistantAnswer; error?: string };
+type Turn = {
+	questionId: string;
+	question: string;
+	answer?: AssistantAnswer;
+	error?: string;
+	stopped?: boolean;
+};
 type ConversationState = { id?: ConversationId; turns: Turn[] };
 
 const EMPTY: ConversationState = { turns: [] };
@@ -15,20 +21,22 @@ const EMPTY: ConversationState = { turns: [] };
 export function useConversation() {
 	const convex = useConvex();
 	const ask = useAction(api.assistant.chat.ask);
+	const stopAnswer = useMutation(api.assistant.progress.stop);
 	const [{ id, turns }, setConversation] = useState(EMPTY);
 	const latestAction = useRef(0);
 	const latest = turns.at(-1);
-	const pending = latest !== undefined && !latest.answer && !latest.error;
+	const pending = latest !== undefined && !latest.answer && !latest.error && !latest.stopped;
 
 	async function send(question: string) {
 		const turn = { questionId: crypto.randomUUID(), question };
 		const answered = turns.filter(({ answer }) => answer);
 		const finish = (result: Partial<Turn>, conversationId = id) =>
-			setConversation((current) =>
-				current.turns.at(-1)?.questionId === turn.questionId
-					? { id: conversationId, turns: [...answered, { ...turn, ...result }] }
-					: current,
-			);
+			setConversation((current) => {
+				const asked = current.turns.at(-1);
+				return asked?.questionId === turn.questionId
+					? { id: conversationId, turns: [...answered, { ...asked, ...result }] }
+					: current;
+			});
 		latestAction.current++;
 		setConversation({ id, turns: [...answered, turn] });
 		try {
@@ -37,6 +45,12 @@ export function useConversation() {
 		} catch (error) {
 			finish({ error: convexErrorMessage(error, "Noe gikk galt. Prøv igjen.") });
 		}
+	}
+
+	async function stop() {
+		if (!latest || !pending) return;
+		setConversation({ id, turns: [...turns.slice(0, -1), { ...latest, stopped: true }] });
+		await stopAnswer({ questionId: latest.questionId });
 	}
 
 	async function open(conversationId: ConversationId) {
@@ -55,5 +69,5 @@ export function useConversation() {
 		setConversation(EMPTY);
 	}
 
-	return { id, turns, pending, send, open, startNew };
+	return { id, turns, pending, send, stop, open, startNew };
 }

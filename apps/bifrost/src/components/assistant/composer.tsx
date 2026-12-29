@@ -9,7 +9,7 @@ import {
 	InputGroupTextarea,
 } from "@workspace/ui/components/input-group";
 import { WorkingBorder } from "@workspace/ui/components/working";
-import { ArrowUpIcon } from "lucide-react";
+import { ArrowUpIcon, SquareIcon } from "lucide-react";
 import type { KeyboardEvent } from "react";
 
 function submitOnEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -21,7 +21,8 @@ function submitOnEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
 export function Composer({
 	pending,
 	onAsk,
-}: Readonly<{ pending: boolean; onAsk: (question: string) => void }>) {
+	onStop,
+}: Readonly<{ pending: boolean; onAsk: (question: string) => void; onStop: () => void }>) {
 	const form = useForm({
 		defaultValues: { question: "" },
 		onSubmit: ({ value, formApi }) => {
@@ -53,14 +54,28 @@ export function Composer({
 								onKeyDown={submitOnEnter}
 							/>
 							<InputGroupAddon>
-								<Button
-									type="submit"
-									size="icon"
-									aria-label="Send"
-									disabled={pending || !field.state.value.trim()}
-								>
-									<ArrowUpIcon />
-								</Button>
+								{pending ? (
+									<Button
+										key="stop"
+										type="button"
+										variant="destructive"
+										size="icon"
+										aria-label="Stopp svaret"
+										onClick={onStop}
+									>
+										<SquareIcon className="fill-current" />
+									</Button>
+								) : (
+									<Button
+										key="send"
+										type="submit"
+										size="icon"
+										aria-label="Send"
+										disabled={!field.state.value.trim()}
+									>
+										<ArrowUpIcon />
+									</Button>
+								)}
 							</InputGroupAddon>
 						</InputGroup>
 					</WorkingBorder>

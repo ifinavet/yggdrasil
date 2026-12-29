@@ -15,6 +15,7 @@ import type { Id } from "../_generated/dataModel";
 const { list, turns, remove, removeAll } = api.assistant.conversations;
 const { save, history, eraseExpired } = internal.assistant.conversations;
 const answer = { text: "Et fond.", sources: [] };
+const answered = { questionId: "q1", answer };
 
 async function setupIntern(t: TestBackend, email: string) {
 	const user = await insertUser(t, email);
@@ -50,11 +51,14 @@ afterEach(() => {
 describe("saved conversations", () => {
 	it("lists the last used first, with the first question as title", async () => {
 		const { intern } = await setupTwo();
-		const first = await intern.mutation(save, { question: `Hva\ner ${"a".repeat(100)}`, answer });
+		const first = await intern.mutation(save, {
+			question: `Hva\ner ${"a".repeat(100)}`,
+			...answered,
+		});
 		vi.advanceTimersByTime(1000);
-		const second = await intern.mutation(save, { question: "Hva er FIF?", answer });
+		const second = await intern.mutation(save, { question: "Hva er FIF?", ...answered });
 		vi.advanceTimersByTime(1000);
-		await intern.mutation(save, { conversationId: first, question: "Og nå?", answer });
+		await intern.mutation(save, { conversationId: first, question: "Og nå?", ...answered });
 		const listed = await intern.query(list, {});
 		expect(listed.map(({ _id }) => _id)).toEqual([first, second]);
 		expect(listed[0]?.title).toMatch(/^Hva er a+$/);
@@ -69,7 +73,7 @@ describe("saved conversations", () => {
 		const { t, intern, other } = await setupTwo();
 		const admin = await insertUser(t, "admin@ifinavet.no");
 		await grantRole(t, admin._id, "super-admin");
-		const conversationId = await intern.mutation(save, { question: "Hei", answer });
+		const conversationId = await intern.mutation(save, { question: "Hei", ...answered });
 		for (const caller of [other, asUser(t, admin)]) {
 			expect(await caller.query(list, {})).toEqual([]);
 			for (const refused of [
@@ -78,7 +82,7 @@ describe("saved conversations", () => {
 				caller.mutation(remove, { conversationId }),
 			])
 				expect(await getRefusalMessage(refused)).toContain("Samtalen er slettet");
-			await caller.mutation(save, { conversationId, question: "Innbrudd", answer });
+			await caller.mutation(save, { conversationId, question: "Innbrudd", ...answered });
 			await caller.mutation(removeAll, {});
 		}
 		expect((await stored(t)).turns.map(({ question }) => question)).toEqual(["Hei"]);
@@ -86,24 +90,24 @@ describe("saved conversations", () => {
 
 	it("refuses people without a role", async () => {
 		const { t, intern } = await setupTwo();
-		const conversationId = await intern.mutation(save, { question: "Hei", answer });
+		const conversationId = await intern.mutation(save, { question: "Hei", ...answered });
 		const student = asUser(t, await insertUser(t, "student@uio.no"));
 		for (const refused of [
 			student.query(list, {}),
 			student.query(turns, { conversationId }),
 			student.mutation(remove, { conversationId }),
 			student.mutation(removeAll, {}),
-			student.mutation(save, { question: "Hei", answer }),
+			student.mutation(save, { question: "Hei", ...answered }),
 		])
 			expect(await getRefusalMessage(refused)).toContain("Unauthorized");
 	});
 
 	it("deletes one conversation for good, and does not bring it back", async () => {
 		const { t, intern } = await setupTwo();
-		const conversationId = await intern.mutation(save, { question: "Bort", answer });
-		const kept = await intern.mutation(save, { question: "Bli", answer });
+		const conversationId = await intern.mutation(save, { question: "Bort", ...answered });
+		const kept = await intern.mutation(save, { question: "Bli", ...answered });
 		await intern.mutation(remove, { conversationId });
-		await intern.mutation(save, { conversationId, question: "For sent", answer });
+		await intern.mutation(save, { conversationId, question: "For sent", ...answered });
 		const { conversations, turns: rows } = await stored(t);
 		expect(conversations.map(({ _id }) => _id)).toEqual([kept]);
 		expect(rows.map(({ question }) => question)).toEqual(["Bli"]);
@@ -112,8 +116,8 @@ describe("saved conversations", () => {
 	it("deletes all of them, but nobody else's", async () => {
 		const { t, intern, other } = await setupTwo();
 		for (let count = 0; count < 12; count++)
-			await intern.mutation(save, { question: "Hei", answer });
-		const kept = await other.mutation(save, { question: "Min", answer });
+			await intern.mutation(save, { question: "Hei", ...answered });
+		const kept = await other.mutation(save, { question: "Min", ...answered });
 		await intern.mutation(removeAll, {});
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 		const { conversations, turns: rows } = await stored(t);
@@ -125,12 +129,12 @@ describe("saved conversations", () => {
 		const { t, intern } = await setupTwo();
 		const ids: Id<"assistantConversations">[] = [];
 		for (let count = 0; count < 7; count++)
-			ids.push(await intern.mutation(save, { question: "Hei", answer }));
+			ids.push(await intern.mutation(save, { question: "Hei", ...answered }));
 		vi.advanceTimersByTime(1000);
 		await intern.mutation(removeAll, {});
 		const left = (await stored(t)).conversations.at(-1)?._id;
 		vi.setSystemTime(Date.now() + 1000);
-		await intern.mutation(save, { conversationId: left, question: "Mer", answer });
+		await intern.mutation(save, { conversationId: left, question: "Mer", ...answered });
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 		expect(left).toBe(ids.at(-1));
 		expect(await stored(t)).toEqual({ conversations: [], turns: [] });
@@ -140,17 +144,16 @@ describe("saved conversations", () => {
 		const { t, userId, intern } = await setupTwo();
 		const ids: Id<"assistantConversations">[] = [];
 		for (let count = 0; count < 7; count++)
-			ids.push(await intern.mutation(save, { question: "Gammel", answer }));
+			ids.push(await intern.mutation(save, { question: "Gammel", ...answered }));
 		const [used] = ids as [Id<"assistantConversations">];
 		await t.mutation(internal.assistant.progress.report, {
 			userId,
 			questionId: "stopped",
-			startedAt: Date.now(),
 			step: "searching",
 		});
 		const progress = () => t.run((ctx) => ctx.db.query("assistantProgress").collect());
 		vi.advanceTimersByTime(ASSISTANT_RETENTION_DAYS * DAY_MS - 1000);
-		await intern.mutation(save, { conversationId: used, question: "Ny", answer });
+		await intern.mutation(save, { conversationId: used, question: "Ny", ...answered });
 		await t.mutation(eraseExpired, {});
 		expect((await stored(t)).conversations).toHaveLength(7);
 		expect(await progress()).toEqual([]);
@@ -164,9 +167,9 @@ describe("saved conversations", () => {
 
 	it("stops a conversation that has become too long", async () => {
 		const { intern } = await setupTwo();
-		const conversationId = await intern.mutation(save, { question: "1", answer });
+		const conversationId = await intern.mutation(save, { question: "1", ...answered });
 		for (let count = 1; count < 50; count++)
-			await intern.mutation(save, { conversationId, question: "Mer", answer });
+			await intern.mutation(save, { conversationId, question: "Mer", ...answered });
 		expect(await getRefusalMessage(intern.query(history, { conversationId }))).toContain(
 			"for lang",
 		);

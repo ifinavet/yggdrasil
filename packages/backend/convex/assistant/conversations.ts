@@ -12,7 +12,7 @@ import {
 	type QueryCtx,
 	query,
 } from "../functions";
-import { removeStaleProgress } from "./progress";
+import { removeStaleProgress, STOPPED, wasStopped } from "./progress";
 import { answerFields } from "./schema";
 
 const MAX_LISTED = 100;
@@ -74,10 +74,11 @@ export const history = internalQuery({
 });
 
 export const save = internalMutation({
-	args: { conversationId: v.optional(conversationId), ...turn.fields },
+	args: { conversationId: v.optional(conversationId), questionId: v.string(), ...turn.fields },
 	returns: conversationId,
-	handler: async (ctx, { conversationId: existing, question, answer }) => {
+	handler: async (ctx, { conversationId: existing, questionId, question, answer }) => {
 		const { _id: userId } = await requireRole(ctx, internalRoles);
+		if (await wasStopped(ctx, { userId, questionId })) throw new ConvexError(STOPPED);
 		const updatedAt = Date.now();
 		if (existing) {
 			const conversation = await ctx.db.get(existing);

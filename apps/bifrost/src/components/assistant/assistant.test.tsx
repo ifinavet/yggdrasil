@@ -10,10 +10,10 @@ import { AssistantProvider } from "./assistant-provider";
 import { CORNER_KEY } from "./corner";
 import { AssistantLauncher } from "./launcher";
 
-const { ask, open, erase, data } = vi.hoisted(() => ({
+const { ask, open, mutate, data } = vi.hoisted(() => ({
 	ask: vi.fn(),
 	open: vi.fn(),
-	erase: vi.fn(),
+	mutate: vi.fn(),
 	data: { progress: null as object | null, saved: [] as object[], path: "/events" },
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => data.path }));
@@ -21,7 +21,7 @@ vi.mock("convex/react", () => ({
 	useAction: () => ask,
 	useConvex: () => ({ query: open }),
 	useMutation: (reference: never) => (args: object) =>
-		erase(getFunctionName(reference).split(":")[1], args),
+		mutate(getFunctionName(reference).split(":")[1], args),
 	useQuery: (reference: never) => {
 		const isProgress = getFunctionName(reference).endsWith("current");
 		return isProgress ? data.progress : data.saved;
@@ -108,7 +108,7 @@ beforeEach(() => {
 	localStorage.clear();
 	ask.mockReset().mockResolvedValue(reply());
 	open.mockReset();
-	erase.mockReset().mockResolvedValue(null);
+	mutate.mockReset().mockResolvedValue(null);
 	page = document.body.appendChild(document.createElement("div"));
 	root = createRoot(page);
 });
@@ -186,13 +186,45 @@ describe("assistant", () => {
 		await click("Send");
 		expect(container.textContent).toContain("Tenker");
 		await write("Andre");
-		expect(button("Send").disabled).toBe(true);
 		await press({});
 		expect(ask).toHaveBeenCalledTimes(1);
 		expect(textarea().value).toBe("Andre");
 		await click("Ny samtale");
 		await act(async () => finish(reply()));
 		expect(container.textContent).not.toContain("Straffepils");
+	});
+
+	it("stops the answer at once, and can ask again", async () => {
+		let refuse: (error: Error) => void = () => undefined;
+		ask.mockReturnValueOnce(new Promise((_, reject) => (refuse = reject)));
+		await render();
+		await write("Første");
+		await click("Send");
+		await write("Andre");
+		await click("Stopp svaret");
+		expect(mutate).toHaveBeenCalledWith("stop", { questionId: ask.mock.lastCall?.[0].questionId });
+		expect(container.textContent).toContain("Du stoppet svaret.");
+		expect(container.textContent).not.toContain("Tenker");
+		expect(textarea().value).toBe("Andre");
+		await act(async () => refuse(new Error("Stopped")));
+		expect(container.textContent).toContain("Du stoppet svaret.");
+		expect(container.textContent).not.toContain("Noe gikk galt");
+		await click("Prøv igjen");
+		expect(ask).toHaveBeenLastCalledWith(expect.objectContaining({ question: "Første" }));
+		expect(container.textContent).toContain("Straffepils");
+		expect(container.textContent).not.toContain("Du stoppet svaret.");
+	});
+
+	it("shows an answer that was saved just before it was stopped", async () => {
+		let finish: (value: ReturnType<typeof reply>) => void = () => undefined;
+		ask.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+		await render();
+		await write("Første");
+		await click("Send");
+		await click("Stopp svaret");
+		await act(async () => finish(reply()));
+		expect(container.textContent).toContain("Straffepils");
+		expect(container.textContent).not.toContain("Du stoppet svaret.");
 	});
 
 	it("tells what it is doing, and that it decides when that takes a while", async () => {
@@ -478,7 +510,7 @@ describe("earlier conversations", () => {
 	it("does not clear a new conversation when a deletion finishes", async () => {
 		data.saved = [saved(conversationId, "Første")];
 		let finish: (value: null) => void = () => undefined;
-		erase.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+		mutate.mockReturnValue(new Promise((resolve) => (finish = resolve)));
 		await render();
 		await write("Første");
 		await click("Send");
@@ -499,9 +531,9 @@ describe("earlier conversations", () => {
 		await click("Send");
 		await click("Tidligere samtaler");
 		await click("Slett Andre");
-		expect(erase).not.toHaveBeenCalled();
+		expect(mutate).not.toHaveBeenCalled();
 		await click("Slett");
-		expect(erase).toHaveBeenLastCalledWith("remove", { conversationId: "c2" });
+		expect(mutate).toHaveBeenLastCalledWith("remove", { conversationId: "c2" });
 		await click("Tidligere samtaler");
 		expect(container.textContent).toContain("Straffepils");
 		await click("Tidligere samtaler");
@@ -517,7 +549,7 @@ describe("earlier conversations", () => {
 		await click("Tidligere samtaler");
 		await click("Slett alle samtaler");
 		await click("Slett alle");
-		expect(erase).toHaveBeenCalledWith("removeAll", {});
+		expect(mutate).toHaveBeenCalledWith("removeAll", {});
 	});
 });
 

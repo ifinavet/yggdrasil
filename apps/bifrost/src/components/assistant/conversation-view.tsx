@@ -37,7 +37,7 @@ function Start({ onAsk }: Readonly<{ onAsk: (question: string) => void }>) {
 
 export function ConversationView() {
 	const {
-		conversation: { turns, pending, send },
+		conversation: { turns, pending, send, stop },
 		setSeenId,
 	} = useAssistant();
 	const finishedId = pending ? undefined : turns.at(-1)?.questionId;
@@ -51,23 +51,23 @@ export function ConversationView() {
 				<Start onAsk={send} />
 			) : (
 				<MessageScroller label="Samtale" buttonLabel="Gå til siste svar" className="px-(--gutter)">
-					{turns.map(({ questionId, question, answer, error }) => (
+					{turns.map(({ questionId, question, answer, error, stopped }) => (
 						<MessageScrollerItem key={questionId} messageId={questionId} scrollAnchor>
 							<div className="grid grid-cols-1 gap-5">
 								<Bubble className="ml-auto">{question}</Bubble>
 								{answer && <Answer answer={answer} />}
-								{!answer && !error && <AnswerProgress questionId={questionId} />}
-								{error && (
+								{!answer && !error && !stopped && <AnswerProgress questionId={questionId} />}
+								{!answer && (error || stopped) && (
 									<Note
-										tone="bad"
-										role="alert"
+										tone={stopped ? "neutral" : "bad"}
+										role={stopped ? "status" : "alert"}
 										action={
 											<Button variant="outline" size="sm" onClick={() => send(question)}>
 												Prøv igjen
 											</Button>
 										}
 									>
-										{error}
+										{stopped ? "Du stoppet svaret." : error}
 									</Note>
 								)}
 							</div>
@@ -75,7 +75,7 @@ export function ConversationView() {
 					))}
 				</MessageScroller>
 			)}
-			<Composer pending={pending} onAsk={send} />
+			<Composer pending={pending} onAsk={send} onStop={stop} />
 		</>
 	);
 }

@@ -115,7 +115,11 @@ describe("deleting a user from Clerk", () => {
 		const other = await insertUser(t, "other@example.com");
 		await grantRole(t, other._id, "internal");
 		const save = internal.assistant.conversations.save;
-		const turn = { question: "Hva er FIF?", answer: { text: "Et fond.", sources: [] } };
+		const turn = {
+			questionId: "q1",
+			question: "Hva er FIF?",
+			answer: { text: "Et fond.", sources: [] },
+		};
 		vi.useFakeTimers();
 		for (let count = 0; count < 12; count++) await asUser(t, user).mutation(save, turn);
 		const kept = await asUser(t, other).mutation(save, turn);

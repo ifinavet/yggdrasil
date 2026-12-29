@@ -352,7 +352,7 @@ describe("searching the web", () => {
 
 describe("progress", () => {
 	const LONG = "Du må først booke stand, og det gjør du senest to uker før arrangementet i Escape.";
-	const { current } = api.assistant.progress;
+	const { current, stop } = api.assistant.progress;
 	const tool = (name: string, args: object = {}) => ({ name, args });
 
 	it("follows the lookups, only for the one who asks, and is gone afterwards", async () => {
@@ -467,19 +467,51 @@ describe("progress", () => {
 		expect(await refusal).toContain("svarer ikke akkurat nå");
 	});
 
-	it("is gone when the question fails, but not the progress of a newer question", async () => {
+	it("is gone when the question fails, but not the progress of another question", async () => {
 		const { t, user, intern } = await setupIntern();
 		const rows = () => t.run((ctx) => ctx.db.query("assistantProgress").collect());
 		fakeModel([tool("list_documents")], 503);
 		await getRefusalMessage(intern.action(ask, question("Hei")));
 		expect(await rows()).toEqual([]);
-		const newer = { userId: user._id, questionId: "newer", startedAt: Date.now() + 1 };
-		await t.mutation(internal.assistant.progress.report, { ...newer, step: "searching" });
-		const older = { userId: user._id, questionId, startedAt: Date.now() };
-		await t.mutation(internal.assistant.progress.report, { ...older, step: "reading" });
-		await t.mutation(internal.assistant.progress.finish, older);
-		expect(await intern.query(current, { questionId: "newer" })).toEqual({ step: "searching" });
+		const { report, finish } = internal.assistant.progress;
+		const other = { userId: user._id, questionId: "other" };
+		await t.mutation(report, { ...other, step: "searching" });
+		await t.mutation(report, { userId: user._id, questionId, step: "reading" });
+		await t.mutation(finish, { userId: user._id, questionId });
+		expect(await intern.query(current, { questionId: "other" })).toEqual({ step: "searching" });
 		expect(await rows()).toHaveLength(1);
+	});
+
+	it.each([
+		["before the first lookup", 0],
+		["after a lookup", 1],
+		["just before the answer is finished", 2],
+	])("cancels the model and saves nothing when stopped %s", async (_, stopAt) => {
+		const { t, intern } = await setupIntern();
+		const { sent } = fakeModel([tool("list_documents")], [tool("get_products")], LONG);
+		const model = fetch;
+		vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+			if (sent.length === stopAt) await intern.mutation(stop, { questionId });
+			if (sent.length === stopAt && stopAt < 2) {
+				await vi.advanceTimersByTimeAsync(1000);
+				init.signal?.throwIfAborted();
+			}
+			return await model(url, init);
+		});
+		expect(await getRefusalMessage(intern.action(ask, question("Hei")))).toContain("stoppet");
+		expect(sent).toHaveLength(stopAt < 2 ? stopAt : 3);
+		expect(await intern.query(api.assistant.conversations.list, {})).toEqual([]);
+		expect(await t.run((ctx) => ctx.db.query("assistantProgress").collect())).toEqual([]);
+	});
+
+	it("only stops your own question", async () => {
+		const { t, intern } = await setupIntern();
+		const other = await insertUser(t, "other@ifinavet.no");
+		await grantRole(t, other._id, "internal");
+		fakeModel("Ferdig svar.");
+		await asUser(t, other).mutation(stop, { questionId });
+		const { answer } = await intern.action(ask, question("Hei"));
+		expect(answer.text).toBe("Ferdig svar.");
 	});
 });
 
