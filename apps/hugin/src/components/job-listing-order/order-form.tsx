@@ -9,7 +9,7 @@ import {
 	type JobListingOrderSettings,
 } from "@workspace/shared/job-listing-orders";
 import { formatNokFromOre } from "@workspace/shared/products";
-import { osloToday } from "@workspace/shared/time";
+import { getOsloDay } from "@workspace/shared/time";
 import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
@@ -92,7 +92,7 @@ export function OrderForm({
 		saveDraft(values);
 	}, [values]);
 
-	const today = osloToday(Date.now());
+	const today = getOsloDay(Date.now());
 	const submitForm = async () => {
 		await form.handleSubmit();
 		if (form.state.isValid) return;

@@ -2,7 +2,7 @@ import { escapeSlack } from "@workspace/shared/slack/alerts";
 import {
 	DAY_MS,
 	EVENT_PLANNING,
-	eventPlanningAt,
+	getEventPlanningTime,
 	getEventSemester,
 	getEventSemesterRange,
 	MINUTE_MS,
@@ -101,7 +101,7 @@ export const discover = internalMutation({
 		for await (const event of events.page) {
 			if (
 				event.externalEvent ||
-				eventPlanningAt(event.eventStart, EVENT_PLANNING.channelDaysBefore) > now
+				getEventPlanningTime(event.eventStart, EVENT_PLANNING.channelDaysBefore) > now
 			)
 				continue;
 			const { semester, year } = getEventSemester(event.eventStart);
@@ -257,7 +257,7 @@ async function buildEventContext(
 	);
 	if (
 		event.eventStart > now &&
-		eventPlanningAt(event.eventStart, EVENT_PLANNING.channelDaysBefore) <= now
+		getEventPlanningTime(event.eventStart, EVENT_PLANNING.channelDaysBefore) <= now
 	)
 		await queueEventNotification(
 			ctx,
@@ -308,7 +308,7 @@ async function buildEventContext(
 		messages,
 		actionable:
 			(event.eventStart > now &&
-				eventPlanningAt(event.eventStart, EVENT_PLANNING.channelDaysBefore) <= now) ||
+				getEventPlanningTime(event.eventStart, EVENT_PLANNING.channelDaysBefore) <= now) ||
 			followup === null,
 	};
 }

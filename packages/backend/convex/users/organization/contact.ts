@@ -4,7 +4,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { adminRoles, hasUserRole, internalRoles, requireRole } from "../../auth/accessRights";
 import { mutation, type QueryCtx, query } from "../../functions";
-import { literalUnion, parseOrThrow } from "../../lib/validators";
+import { buildLiteralUnion, parseOrThrow } from "../../lib/validators";
 import { loadOnboardingContact } from "./former";
 import { findCallerInternal } from "./helper";
 import { appendContactChanges } from "./history";
@@ -45,7 +45,7 @@ async function requireEditableContact(
 }
 
 export const save = mutation({
-	args: { memberId: memberIds, field: literalUnion(CONTACT_FIELDS), value: v.string() },
+	args: { memberId: memberIds, field: buildLiteralUnion(CONTACT_FIELDS), value: v.string() },
 	returns: v.null(),
 	handler: async (ctx, { memberId, field, value }) => {
 		const { caller, member } = await requireEditableContact(ctx, memberId);

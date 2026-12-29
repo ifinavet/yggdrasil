@@ -2,9 +2,9 @@ import { EVENT_EXPENSE_GUIDE_URL } from "@workspace/shared/constants";
 import { EVENT_CHECKLIST, hasEventText } from "@workspace/shared/events/checklist";
 import {
 	EVENT_PLANNING,
-	eventPlanningAt,
-	feedbackOpensAt,
-	feedbackRoundAt,
+	getEventPlanningTime,
+	getFeedbackOpening,
+	getFeedbackRoundTime,
 	HOUR_MS,
 } from "@workspace/shared/time";
 import type { Doc } from "../../_generated/dataModel";
@@ -82,7 +82,7 @@ const practical = defineReminder({
 	audience: "leads",
 	steps: ({ event }) => [
 		{
-			at: eventPlanningAt(event.eventStart, EVENT_PLANNING.practicalDaysBefore),
+			at: getEventPlanningTime(event.eventStart, EVENT_PLANNING.practicalDaysBefore),
 			until: event.eventStart,
 			text: () =>
 				"Snart er det klart! Husk Navet-merch, vann og kaffe til bedriftsrepresentantene. Ta med en laptop så en medhjelper kan registrere oppmøte, og skåler hvis dere kjøper snacks. Ta vare på alle kvitteringer, også når dere bruker Navet-kortet. 😊",
@@ -95,8 +95,8 @@ const expenses = defineReminder({
 	audience: "leads",
 	steps: ({ event }) => [
 		{
-			at: eventPlanningAt(event.eventStart, -EVENT_PLANNING.expensesDaysAfter),
-			until: eventPlanningAt(event.eventStart, -EVENT_PLANNING.archiveDaysAfter),
+			at: getEventPlanningTime(event.eventStart, -EVENT_PLANNING.expensesDaysAfter),
+			until: getEventPlanningTime(event.eventStart, -EVENT_PLANNING.archiveDaysAfter),
 			text: () =>
 				`Takk for innsatsen! Husk å sende inn utlegg med kvitteringer, også for kjøp med Navet-kortet. Her er <${EVENT_EXPENSE_GUIDE_URL}|guiden for personlige utlegg og Navet-kortet>. 🧾`,
 		},
@@ -114,7 +114,7 @@ const missingText = defineReminder<string[]>({
 	audience: "organizers",
 	steps: ({ event }) => [
 		{
-			at: eventPlanningAt(event.eventStart, EVENT_PLANNING.textDaysBefore),
+			at: getEventPlanningTime(event.eventStart, EVENT_PLANNING.textDaysBefore),
 			until: event.eventStart,
 			text: (missing, event) =>
 				`${missing.join(", ")} mangler fortsatt ordentlig innhold. Dette må dere få på plass nå, så vi rekker å promotere arrangementet. <${buildEventUrl(event)}|Oppdater arrangementet>.`,
@@ -132,7 +132,7 @@ const promotion = defineReminder<string[]>({
 	steps: ({ event }) => [
 		{
 			id: String(event.registrationOpens),
-			at: eventPlanningAt(event.registrationOpens, EVENT_PLANNING.promotionDaysBefore),
+			at: getEventPlanningTime(event.registrationOpens, EVENT_PLANNING.promotionDaysBefore),
 			until: event.registrationOpens,
 			text: (missing, event) => {
 				const missingCopy = missing.length
@@ -154,7 +154,7 @@ const unfinishedChecklist = defineReminder<string[]>({
 	audience: "organizers",
 	steps: ({ event }) => [
 		{
-			at: eventPlanningAt(event.eventStart, EVENT_PLANNING.checklistDaysBefore),
+			at: getEventPlanningTime(event.eventStart, EVENT_PLANNING.checklistDaysBefore),
 			until: event.eventStart,
 			text: (unfinished) =>
 				`Disse punktene står fortsatt åpne i sjekklisten: ${unfinished.join(", ")}. Kan dere få dem på plass?`,
@@ -173,7 +173,7 @@ const unfinishedChecklist = defineReminder<string[]>({
 });
 
 const getAttendanceOpeningTime = ({ event, campaign }: ReminderInput) =>
-	campaign?.opensAt ?? feedbackOpensAt(event.eventStart);
+	campaign?.opensAt ?? getFeedbackOpening(event.eventStart);
 
 const registerAttendance = (event: Doc<"events">) =>
 	`<${buildEventUrl(event)}/registrations|Registrer oppmøtet>, og gi "Ikke møtt" til dem som ikke kom.`;
@@ -195,16 +195,20 @@ const missingAttendance = defineReminder<number>({
 					`🚨 Dere har ikke registrert oppmøte for ${missing} påmeldte! Skjemaet går ut om en time, og bare til dem som er registrert som møtt. ${registerAttendance(event)}`,
 			},
 			{ id: "followup-1", at: opensAt + 4 * HOUR_MS, text: formatMissingAttendanceWarning },
-			{ id: "followup-2", at: feedbackRoundAt(opensAt, 1), text: formatMissingAttendanceWarning },
+			{
+				id: "followup-2",
+				at: getFeedbackRoundTime(opensAt, 1),
+				text: formatMissingAttendanceWarning,
+			},
 			{
 				id: "followup-3",
-				at: feedbackRoundAt(opensAt, 2),
+				at: getFeedbackRoundTime(opensAt, 2),
 				text: (missing, event) =>
 					`😠😠😠 Siste påminnelse! ${missing} påmeldte mangler fortsatt oppmøte, og de får ikke skjemaet før dere registrerer det. Kom igjen! ${registerAttendance(event)}`,
 			},
 			{
 				id: "followup-4",
-				at: feedbackRoundAt(opensAt, 3),
+				at: getFeedbackRoundTime(opensAt, 3),
 				until: input.campaign?.closesAt,
 				text: (missing, event) =>
 					`🤖🚨 Nå er det nok. ${missing} påmeldte mangler fortsatt oppmøte. Jeg har startet 3D-printeren på Sonen og printer meg en robotkropp, og så kommer jeg og finner deg på IFI hvis du ikke fikser dette ASAP. ${registerAttendance(event)}`,
@@ -243,7 +247,7 @@ const reportApproval = defineReminder({
 		return [
 			{
 				id: report._id,
-				at: eventPlanningAt(
+				at: getEventPlanningTime(
 					report.readyAt ?? report._creationTime,
 					-EVENT_PLANNING.approvalDaysAfter,
 				),
@@ -259,12 +263,12 @@ const reminderReview = defineReminder({
 	audience: "organizers",
 	steps: ({ event }) => [
 		{
-			at: eventPlanningAt(event.eventStart, EVENT_PLANNING.reminderReviewDaysBefore),
+			at: getEventPlanningTime(event.eventStart, EVENT_PLANNING.reminderReviewDaysBefore),
 			text: () => `${reminderReviewText} <${buildEventUrl(event)}|Se over og send påminnelsen>`,
 		},
 		{
 			id: "followup",
-			at: eventPlanningAt(event.eventStart, EVENT_PLANNING.reminderNagDaysBefore),
+			at: getEventPlanningTime(event.eventStart, EVENT_PLANNING.reminderNagDaysBefore),
 			until: event.eventStart,
 			text: () => `${reminderNagText} <${buildEventUrl(event)}|Send påminnelsen>`,
 		},

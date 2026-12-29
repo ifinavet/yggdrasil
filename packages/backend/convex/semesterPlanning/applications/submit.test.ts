@@ -2,7 +2,7 @@ import { HUGIN_URL } from "@workspace/shared/constants";
 import { LOGO_MESSAGES } from "@workspace/shared/logo";
 import { formatNokFromOre } from "@workspace/shared/products";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
-import { osloToday } from "@workspace/shared/time";
+import { getOsloDay } from "@workspace/shared/time";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { collectEmails, extractToken, mockEmailSending } from "../../../test/confirmationEmails";
 import {
@@ -324,7 +324,7 @@ describe("submit", () => {
 		const semesterId = await insertOpenSemester(t);
 		await t.run((ctx) =>
 			ctx.db.patch(semesterId, {
-				applicationDeadline: osloToday(Date.now()),
+				applicationDeadline: getOsloDay(Date.now()),
 				hardDeadline: true,
 			}),
 		);

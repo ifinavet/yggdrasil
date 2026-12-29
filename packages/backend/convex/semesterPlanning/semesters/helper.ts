@@ -2,10 +2,10 @@ import { buildTermsPath } from "@workspace/shared/semester/application";
 import {
 	buildSemesterSortKey,
 	getDayTerm,
+	getOsloDay,
 	getSemesterPeriod,
 	hasSemesterEnded,
 	listPresentationDays,
-	osloToday,
 	type SemesterRef,
 } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
@@ -144,7 +144,7 @@ export async function resolveEventSemester(
 	ctx: MutationCtx,
 	eventStart: number,
 ): Promise<Id<"semesters">> {
-	return await findOrInsertSemester(ctx, getDayTerm(osloToday(eventStart)));
+	return await findOrInsertSemester(ctx, getDayTerm(getOsloDay(eventStart)));
 }
 
 export async function findOrInsertSemester(

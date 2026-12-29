@@ -8,7 +8,7 @@ import {
 import { createConfirmEmail } from "@workspace/shared/semester/confirm-email";
 import { formatOrderAlert } from "@workspace/shared/slack/alerts";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
-import { osloToday } from "@workspace/shared/time";
+import { getOsloDay } from "@workspace/shared/time";
 import { ConvexError, type Infer, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
@@ -142,7 +142,7 @@ export const savePendingApplication = internalMutation({
 			ctx,
 			await ctx.db.get(semesterId),
 			parsed.availableDates,
-			osloToday(now),
+			getOsloDay(now),
 		);
 		if (reason) throw new ConvexError(reason);
 
@@ -279,7 +279,7 @@ async function buildReceipt(
 				? { ...billing, email: maskEmail(billing.email) }
 				: billing,
 		applicationDeadline: deadline,
-		late: deadline !== undefined && osloToday(pending.submittedAt) > deadline,
+		late: deadline !== undefined && getOsloDay(pending.submittedAt) > deadline,
 	};
 }
 
@@ -310,7 +310,7 @@ export const confirm = mutation({
 				ctx,
 				await ctx.db.get(pending.semesterId),
 				pending.form.availableDates,
-				osloToday(pending.submittedAt),
+				getOsloDay(pending.submittedAt),
 			);
 			if (reason) return { state: "refused" as const, message: reason };
 

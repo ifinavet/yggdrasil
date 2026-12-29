@@ -1,4 +1,4 @@
-import { getDayTerm, isSameSemester, osloToday } from "@workspace/shared/time";
+import { getDayTerm, getOsloDay, isSameSemester } from "@workspace/shared/time";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../functions";
 import { findPlanEvent } from "../semesterPlanning/planEvents/helper";
@@ -6,7 +6,7 @@ import { resolveEventSemester } from "../semesterPlanning/semesters/helper";
 import { TRACKED_EVENT_FIELDS } from "./schema";
 
 async function moveToSemester(ctx: MutationCtx, event: Doc<"events">, eventStart: number) {
-	const [before, after] = [event.eventStart, eventStart].map((at) => getDayTerm(osloToday(at)));
+	const [before, after] = [event.eventStart, eventStart].map((at) => getDayTerm(getOsloDay(at)));
 	if (!before || !after || isSameSemester(before, after)) return;
 	const semesterId = await resolveEventSemester(ctx, eventStart);
 	const planEvent = await findPlanEvent(ctx, event._id);

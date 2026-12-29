@@ -7,11 +7,11 @@ import {
 } from "@workspace/shared/semester/limits";
 import {
 	getDayTerm,
+	getOsloDay,
 	getSemesterPeriod,
 	getUpcomingTerm,
 	isClockTime,
 	isIsoDate,
-	osloToday,
 	type SemesterRef,
 } from "@workspace/shared/time";
 import { convertEmptyToUndefined, isHttpUrl } from "@workspace/shared/utils";
@@ -170,7 +170,7 @@ export const setStatus = mutation({
 			if (openDates.length === 0) {
 				throw new ConvexError("Semesteret har ingen åpne datoer.");
 			}
-			if (getSemesterPeriod(semester).lastDate < osloToday(Date.now())) {
+			if (getSemesterPeriod(semester).lastDate < getOsloDay(Date.now())) {
 				throw new ConvexError("Semesteret er over og kan ikke åpnes.");
 			}
 		}
@@ -326,7 +326,7 @@ export const rolloverSemesters = internalMutation({
 		closedSemesters: v.number(),
 	}),
 	handler: async (ctx, { now }) => {
-		const today = osloToday(now ?? Date.now());
+		const today = getOsloDay(now ?? Date.now());
 		const upcomingTerms: SemesterRef[] = [getDayTerm(today), getUpcomingTerm(today)];
 
 		const createdSemesterIds: Id<"semesters">[] = [];

@@ -21,9 +21,9 @@ import {
 	getEventSemester,
 	getEventSemesterRange,
 	getLatestSemester,
+	getOsloDay,
 	HOUR_MS,
 	MINUTE_MS,
-	osloToday,
 	TERM_BY_SEMESTER,
 } from "@workspace/shared/time";
 import type { WithoutSystemFields } from "convex/server";
@@ -177,7 +177,7 @@ type Random = ReturnType<typeof createRandomTools>;
 type Foundation = { companyIds: Id<"companies">[]; userIds: Id<"users">[] };
 type Registrant = { userId: Id<"users">; at: number };
 
-const buildOsloTime = (at: number, time: string) => convertOsloDateTime(osloToday(at), time);
+const buildOsloTime = (at: number, time: string) => convertOsloDateTime(getOsloDay(at), time);
 
 function pickWeightedSample<T>(
 	random: Random,
@@ -531,7 +531,7 @@ async function insertSeedDates(ctx: MutationCtx, semester: InsightSemester) {
 			Array.from({ length: 10 }, (_, week) =>
 				ctx.db.insert("semesterDates", {
 					semesterId,
-					date: osloToday(start + (30 + week * 7) * DAY_MS),
+					date: getOsloDay(start + (30 + week * 7) * DAY_MS),
 				}),
 			),
 		);
@@ -612,7 +612,7 @@ export const insertAnsweredOffers = internalMutation({
 					const sentAt = Math.min(start, now) - random.between({ min: 12, max: 40 }) * DAY_MS;
 					return ctx.db.insert("companyApplicationOffers", {
 						applicationId: application._id,
-						date: osloToday(start + (30 + index) * DAY_MS),
+						date: getOsloDay(start + (30 + index) * DAY_MS),
 						productId: application.productId,
 						maxStudents: application.maxStudents,
 						linkToken: `local-answered-${semesterId}-${index}`,

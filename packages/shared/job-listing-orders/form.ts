@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { billingAddressChoice, requireBillingAddress } from "../companies/billing-address";
 import { getLatestListingDeadline, JOB_LISTING_MAX_ACTIVE_MONTHS } from "../time/job-listing";
-import { convertOsloDateTime, isIsoDate, osloToday } from "../time/semester";
+import { convertOsloDateTime, getOsloDay, isIsoDate } from "../time/semester";
 import {
 	buildEmailSchema,
 	buildOptionalTextSchema,
@@ -75,7 +75,7 @@ const orderCompanySchema = z.discriminatedUnion("kind", [
 ]);
 
 export function buildOrderDeadlineSchema(today: string) {
-	const latest = osloToday(getLatestListingDeadline(convertOsloDateTime(today, "00:00")));
+	const latest = getOsloDay(getLatestListingDeadline(convertOsloDateTime(today, "00:00")));
 	return z
 		.string({ error: "Velg en søknadsfrist." })
 		.refine(isIsoDate, "Velg en søknadsfrist.")

@@ -9,11 +9,11 @@ import {
 	getEventSemester,
 	getEventSemesterRange,
 	getLatestSemester,
+	getOsloDay,
 	hasSemesterEnded,
 	isEventSemester,
 	isSemesterRunning,
 	MONTH_NAMES,
-	osloToday,
 	toIsoDay,
 } from "@workspace/shared/time";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -96,7 +96,7 @@ describe("semester boundary in Oslo time", () => {
 		["2026-12-31T23:00:00Z", "vår", "spring", "2027-01-01"],
 	] as const)("puts %s in %s and agrees with the planning term", (moment, semester, term, day) => {
 		const epoch = Date.parse(moment);
-		expect(osloToday(epoch)).toBe(day);
+		expect(getOsloDay(epoch)).toBe(day);
 		expect(getEventSemester(epoch).semester).toBe(semester);
 		expect(getDayTerm(day).term).toBe(term);
 		expect(getDayTerm(day).year).toBe(getEventSemester(epoch).year);
@@ -104,10 +104,10 @@ describe("semester boundary in Oslo time", () => {
 
 	it("starts and ends the event semester ranges on the days the planning term changes", () => {
 		const autumn = getEventSemesterRange("høst", 2026);
-		expect(getDayTerm(osloToday(autumn.start - 1)).term).toBe("spring");
-		expect(getDayTerm(osloToday(autumn.start)).term).toBe("autumn");
-		expect(getDayTerm(osloToday(autumn.end - 1)).term).toBe("autumn");
-		expect(getDayTerm(osloToday(autumn.end)).term).toBe("spring");
+		expect(getDayTerm(getOsloDay(autumn.start - 1)).term).toBe("spring");
+		expect(getDayTerm(getOsloDay(autumn.start)).term).toBe("autumn");
+		expect(getDayTerm(getOsloDay(autumn.end - 1)).term).toBe("autumn");
+		expect(getDayTerm(getOsloDay(autumn.end)).term).toBe("spring");
 	});
 });
 

@@ -1,5 +1,5 @@
 import { formatSemesterName } from "@workspace/shared/semester/labels";
-import { compareSemesters, osloToday } from "@workspace/shared/time";
+import { compareSemesters, getOsloDay } from "@workspace/shared/time";
 import { v } from "convex/values";
 import type { Doc } from "../../_generated/dataModel";
 import { internalRoles, requireRole } from "../../auth/accessRights";
@@ -38,7 +38,7 @@ export const listOpenForApplications = query({
 	args: {},
 	returns: v.array(openSemesterValidator),
 	handler: async (ctx) => {
-		const today = osloToday(Date.now());
+		const today = getOsloDay(Date.now());
 		const open = await ctx.db
 			.query("semesters")
 			.withIndex("by_status", (q) => q.eq("status", "open"))

@@ -1,5 +1,5 @@
 import { toPlainText } from "@react-email/render";
-import { DATE_PATTERNS, formatDay, formatOsloDate, osloToday } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatDay, formatOsloDate, getOsloDay } from "@workspace/shared/time";
 import { type Infer, v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import { internalRoles, requireRole } from "../auth/accessRights";
@@ -144,7 +144,8 @@ export const list = internalQuery({
 			.withIndex("by_area_and_modifiedAt", (q) => q.eq("area", only))
 			.order("desc")
 			.collect();
-		const getDay = (row: Doc<"assistantDocuments">) => row.meetingDate ?? osloToday(row.modifiedAt);
+		const getDay = (row: Doc<"assistantDocuments">) =>
+			row.meetingDate ?? getOsloDay(row.modifiedAt);
 		return rows
 			.filter(({ hasText }) => hasText)
 			.sort((a, b) => getDay(b).localeCompare(getDay(a)))

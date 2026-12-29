@@ -6,7 +6,7 @@ import {
 } from "@workspace/shared/job-listing-orders";
 import { formatOrderAlert } from "@workspace/shared/slack/alerts";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
-import { osloToday } from "@workspace/shared/time";
+import { getOsloDay } from "@workspace/shared/time";
 import { ConvexError, type Infer, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -75,14 +75,14 @@ export function parseOrderForm(
 	now: number,
 ): JobListingOrderForm {
 	return parseOrThrow(
-		buildJobListingOrderSchema(settings, osloToday(now)),
+		buildJobListingOrderSchema(settings, getOsloDay(now)),
 		form,
 		"Bestillingen er ugyldig.",
 	);
 }
 
 async function generateOrderReference(ctx: MutationCtx, now: number): Promise<string> {
-	const year = Number(osloToday(now).slice(0, 4));
+	const year = Number(getOsloDay(now).slice(0, 4));
 	const counter = await ctx.db
 		.query("jobListingOrderCounters")
 		.withIndex("by_year", (q) => q.eq("year", year))

@@ -8,7 +8,7 @@ import {
 	OSLO_TIME_ZONE,
 	SPRING_SEMESTER_FIRST_DAY,
 } from "./constants";
-import { getSemesterPeriod, osloToday, type SemesterRef, type SemesterTerm } from "./semester";
+import { getOsloDay, getSemesterPeriod, type SemesterRef, type SemesterTerm } from "./semester";
 
 export const EVENT_SEMESTERS = ["vår", "høst"] as const;
 export type EventSemester = (typeof EVENT_SEMESTERS)[number];
@@ -37,7 +37,7 @@ export function isEventSemester(value: string | null | undefined): value is Even
 }
 
 function getOsloYearMonth(timestamp: number) {
-	const [year, month] = osloToday(timestamp).split("-").map(Number) as [number, number];
+	const [year, month] = getOsloDay(timestamp).split("-").map(Number) as [number, number];
 	return { year, monthIndex: month - 1 };
 }
 
@@ -51,7 +51,7 @@ export function getEventSemester(timestamp: number): { semester: EventSemester; 
 }
 
 export function isSemesterRunning(now: number) {
-	const day = osloToday(now).slice(5);
+	const day = getOsloDay(now).slice(5);
 	return day >= SPRING_SEMESTER_FIRST_DAY && day <= AUTUMN_SEMESTER_LAST_DAY;
 }
 
@@ -63,7 +63,7 @@ export function getLatestSemester(now: number): { semester: EventSemester; year:
 }
 
 export function hasSemesterEnded(semester: SemesterRef, now: number): boolean {
-	return getSemesterPeriod(semester).lastDate < osloToday(now);
+	return getSemesterPeriod(semester).lastDate < getOsloDay(now);
 }
 
 export function getEventSemesterRange(

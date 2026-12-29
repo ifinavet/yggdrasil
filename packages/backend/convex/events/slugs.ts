@@ -1,5 +1,5 @@
 import { hasEventText } from "@workspace/shared/events/checklist";
-import { getDayTerm, osloToday } from "@workspace/shared/time";
+import { getDayTerm, getOsloDay } from "@workspace/shared/time";
 import type { Doc, Id } from "../_generated/dataModel";
 import { withDeleted } from "../deletions/database";
 import type { MutationCtx, QueryCtx } from "../functions";
@@ -22,7 +22,7 @@ export function buildEventSlug({ title, eventStart }: SlugSource): string {
 
 	if (slugTitle.length === 0) slugTitle = calculateSlugSuffix(title).toLowerCase();
 
-	const { year, term } = getDayTerm(osloToday(eventStart));
+	const { year, term } = getDayTerm(getOsloDay(eventStart));
 	const termPrefix = term === "autumn" ? "h" : "v";
 
 	return `${termPrefix}${String(year).slice(2)}-${slugTitle}-${calculateSlugSuffix(title)}`;

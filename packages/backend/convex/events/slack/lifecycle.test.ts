@@ -3,7 +3,7 @@ import {
 	EVENT_EXPENSE_GUIDE_URL,
 } from "@workspace/shared/constants";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
-import { DAY_MS, eventPlanningAt } from "@workspace/shared/time";
+import { DAY_MS, getEventPlanningTime } from "@workspace/shared/time";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	insertEvent as insertFixtureEvent,
@@ -24,10 +24,10 @@ import { formatWelcomeMessage } from "./messages";
 import { queueEventNotification } from "./state";
 
 const START = Date.parse("2026-10-29T15:15:00Z");
-const NOW = eventPlanningAt(START, 35);
+const NOW = getEventPlanningTime(START, 35);
 const insertEvent: typeof insertFixtureEvent = (t, companyId, overrides = {}) =>
 	insertFixtureEvent(t, companyId, {
-		registrationOpens: eventPlanningAt(overrides.eventStart ?? START, 14),
+		registrationOpens: getEventPlanningTime(overrides.eventStart ?? START, 14),
 		...overrides,
 	});
 type Channel = {
@@ -241,11 +241,11 @@ describe("company semester event lifecycle", () => {
 		await insertSlackOrganizer(t, eventId, "LEAD");
 		await insertSlackOrganizer(t, eventId, "HELPER", "medhjelper");
 		await run(t);
-		await run(t, eventPlanningAt(START, 28));
+		await run(t, getEventPlanningTime(START, 28));
 		expect(slack.channels[0]?.messages.map((m) => m.text).join("\n")).toContain(
 			"?planning=prepare",
 		);
-		await run(t, eventPlanningAt(START, 2));
+		await run(t, getEventPlanningTime(START, 2));
 		const practical = slack.channels[0]?.messages.find((message) =>
 			message.text.includes("laptop"),
 		)?.text;
@@ -253,7 +253,7 @@ describe("company semester event lifecycle", () => {
 		expect(practical).not.toContain("<@HELPER>");
 		expect(practical).toContain("laptop");
 		expect(practical).not.toContain("penn");
-		await run(t, eventPlanningAt(START, -1));
+		await run(t, getEventPlanningTime(START, -1));
 		expect(slack.channels[0]?.messages.at(-1)?.text).toContain(EVENT_EXPENSE_GUIDE_URL);
 		const count = slack.channels[0]?.messages.length;
 		await run(t);
@@ -313,7 +313,7 @@ describe("company semester event lifecycle", () => {
 		const last = START + 14 * DAY_MS;
 		await insertEvent(t, companyId, { eventStart: last });
 		await run(t);
-		await run(t, eventPlanningAt(START, -7));
+		await run(t, getEventPlanningTime(START, -7));
 		expect(slack.channels[0]?.archived).toBe(false);
 		await run(t, last + 7 * DAY_MS);
 		expect(slack.channels[0]?.archived).toBe(true);
@@ -437,8 +437,8 @@ describe("company semester event lifecycle", () => {
 		);
 		expect(disabled).not.toContain("tilbakemeldingsskjemaet");
 		expect(disabled).not.toContain("Sender påminnelse");
-		expect(eventPlanningAt(START, 35)).toBe(Date.parse("2026-09-24T07:00:00Z"));
-		expect(eventPlanningAt(START, 2)).toBe(Date.parse("2026-10-27T08:00:00Z"));
+		expect(getEventPlanningTime(START, 35)).toBe(Date.parse("2026-09-24T07:00:00Z"));
+		expect(getEventPlanningTime(START, 2)).toBe(Date.parse("2026-10-27T08:00:00Z"));
 	});
 });
 
@@ -638,7 +638,7 @@ it("rechecks conditional text/promotion/checklist reminders and avoids completed
 	const { t, companyId } = await setup();
 	const eventId = await insertEvent(t, companyId, {
 		eventStart: START,
-		registrationOpens: eventPlanningAt(START, 13),
+		registrationOpens: getEventPlanningTime(START, 13),
 		title: "TBD",
 		teaser: "<p>TBD</p>",
 		description: "<p>&nbsp;</p>",
@@ -649,7 +649,7 @@ it("rechecks conditional text/promotion/checklist reminders and avoids completed
 			if (!event) throw new Error("Missing event");
 			return dueOrganizerReminders(ctx, event, now);
 		});
-	const missing = await loadDueReminders(eventPlanningAt(START, 14));
+	const missing = await loadDueReminders(getEventPlanningTime(START, 14));
 	expect(missing.map((r) => r.key)).toContain("missing-text");
 	expect(missing.some((r) => r.key.startsWith("promotion:"))).toBe(false);
 	expect(missing.find((notice) => notice.key === "missing-text")?.text).not.toContain("/edit");
@@ -657,7 +657,7 @@ it("rechecks conditional text/promotion/checklist reminders and avoids completed
 		ctx.db.patch(eventId, { title: "Bedpres", teaser: "Lær", description: "Mer om bedriften" }),
 	);
 	expect(
-		(await loadDueReminders(eventPlanningAt(START, 14))).some((r) =>
+		(await loadDueReminders(getEventPlanningTime(START, 14))).some((r) =>
 			r.key.startsWith("promotion:"),
 		),
 	).toBe(true);
@@ -666,11 +666,11 @@ it("rechecks conditional text/promotion/checklist reminders and avoids completed
 			completedChecklistSteps: ["promotion", "room", "food", "helpers", "company-contact"],
 		}),
 	);
-	expect(await loadDueReminders(eventPlanningAt(START, 14))).toEqual([]);
-	expect(await loadDueReminders(eventPlanningAt(START, 7))).toEqual([]);
-	expect(await loadDueReminders(eventPlanningAt(START, 28))).toEqual([]);
+	expect(await loadDueReminders(getEventPlanningTime(START, 14))).toEqual([]);
+	expect(await loadDueReminders(getEventPlanningTime(START, 7))).toEqual([]);
+	expect(await loadDueReminders(getEventPlanningTime(START, 28))).toEqual([]);
 	await t.run((ctx) => ctx.db.patch(eventId, { completedChecklistSteps: ["room"] }));
-	const checklist = await loadDueReminders(eventPlanningAt(START, 7));
+	const checklist = await loadDueReminders(getEventPlanningTime(START, 7));
 	expect(checklist.find((notice) => notice.key === "unfinished-checklist")?.text).toContain(
 		"matbestilling",
 	);
@@ -695,14 +695,14 @@ it("asks organizers to review the reminder email and nags until it is sent", asy
 				r.key.startsWith("reminder-review"),
 			);
 		});
-	expect(await loadDueReviewReminders(eventPlanningAt(START, 5))).toEqual([]);
-	expect(await loadDueReviewReminders(eventPlanningAt(START, 4))).toEqual([
+	expect(await loadDueReviewReminders(getEventPlanningTime(START, 5))).toEqual([]);
+	expect(await loadDueReviewReminders(getEventPlanningTime(START, 4))).toEqual([
 		expect.objectContaining({
 			key: "reminder-review",
 			text: expect.stringContaining("klar til gjennomgang"),
 		}),
 	]);
-	expect(await loadDueReviewReminders(eventPlanningAt(START, 3))).toEqual([
+	expect(await loadDueReviewReminders(getEventPlanningTime(START, 3))).toEqual([
 		expect.objectContaining({
 			key: "reminder-review:followup",
 			text: expect.stringContaining("fortsatt ikke sendt"),
@@ -712,21 +712,23 @@ it("asks organizers to review the reminder email and nags until it is sent", asy
 	await t.run((ctx) =>
 		ctx.db.insert("eventReminders", { eventId, kind: "twoDays", queuedAt: START }),
 	);
-	expect(await loadDueReviewReminders(eventPlanningAt(START, 3))).toEqual([]);
+	expect(await loadDueReviewReminders(getEventPlanningTime(START, 3))).toEqual([]);
 	await t.run(async (ctx) => {
 		for (const row of await ctx.db.query("eventReminders").collect()) await ctx.db.delete(row._id);
 		await ctx.db.patch(eventId, { remindersEnabled: false });
 	});
-	expect(await loadDueReviewReminders(eventPlanningAt(START, 4))).toHaveLength(1);
+	expect(await loadDueReviewReminders(getEventPlanningTime(START, 4))).toHaveLength(1);
 	await t.run(async (ctx) => {
 		await ctx.db.patch(eventId, { externalEvent: true });
 	});
-	expect(await loadDueReviewReminders(eventPlanningAt(START, 4))).toEqual([]);
+	expect(await loadDueReviewReminders(getEventPlanningTime(START, 4))).toEqual([]);
 });
 
 it("warns about unmarked attendance before and after feedback opens, and nudges only an unapproved report", async () => {
 	const { listDueOrganizerReminders: dueOrganizerReminders } = await import("./reminders");
-	const { feedbackOpensAt, feedbackRoundAt, HOUR_MS } = await import("@workspace/shared/time");
+	const { getFeedbackOpening, getFeedbackRoundTime, HOUR_MS } = await import(
+		"@workspace/shared/time"
+	);
 	const { t, companyId } = await setup();
 	const eventId = await insertEvent(t, companyId, { eventStart: START, feedbackEnabled: true });
 	const user = await insertUser(t, "participant@uio.no");
@@ -743,7 +745,7 @@ it("warns about unmarked attendance before and after feedback opens, and nudges 
 			eventId,
 			status: "open",
 			generation: 1,
-			opensAt: feedbackOpensAt(START),
+			opensAt: getFeedbackOpening(START),
 			closesAt: START + 15 * DAY_MS,
 		}),
 	);
@@ -753,7 +755,7 @@ it("warns about unmarked attendance before and after feedback opens, and nudges 
 			if (!event) throw new Error("Missing event");
 			return dueOrganizerReminders(ctx, event, now);
 		});
-	const opensAt = feedbackOpensAt(START);
+	const opensAt = getFeedbackOpening(START);
 	const loadAttendanceNotices = async (now: number) =>
 		(await loadDueReminders(now)).filter((notice) => notice.key.startsWith("missing-attendance"));
 	expect(await loadAttendanceNotices(opensAt - 2 * HOUR_MS)).toEqual([]);
@@ -768,20 +770,20 @@ it("warns about unmarked attendance before and after feedback opens, and nudges 
 		{ key: "missing-attendance:followup-1", text: expect.stringContaining('"Ikke møtt"') },
 	]);
 	expect(
-		(await loadAttendanceNotices(feedbackRoundAt(opensAt, 1))).map((notice) => notice.key),
+		(await loadAttendanceNotices(getFeedbackRoundTime(opensAt, 1))).map((notice) => notice.key),
 	).toEqual(["missing-attendance:followup-2"]);
-	expect(await loadAttendanceNotices(feedbackRoundAt(opensAt, 2))).toMatchObject([
+	expect(await loadAttendanceNotices(getFeedbackRoundTime(opensAt, 2))).toMatchObject([
 		{
 			key: "missing-attendance:followup-3",
 			text: expect.stringContaining("Siste påminnelse"),
 		},
 	]);
-	expect(await loadAttendanceNotices(feedbackRoundAt(opensAt, 3))).toMatchObject([
+	expect(await loadAttendanceNotices(getFeedbackRoundTime(opensAt, 3))).toMatchObject([
 		{ key: "missing-attendance:followup-4", text: expect.stringContaining("robotkropp") },
 	]);
 	expect(await loadAttendanceNotices(START + 15 * DAY_MS)).toEqual([]);
 	await t.run((ctx) => ctx.db.patch(campaignId, { status: "closed" }));
-	expect(await loadAttendanceNotices(feedbackRoundAt(opensAt, 2))).toEqual([]);
+	expect(await loadAttendanceNotices(getFeedbackRoundTime(opensAt, 2))).toEqual([]);
 	await t.run((ctx) => ctx.db.patch(campaignId, { status: "scheduled" }));
 	expect(await loadAttendanceNotices(opensAt + 4 * HOUR_MS)).toEqual([]);
 	expect(await loadAttendanceNotices(opensAt - HOUR_MS)).toHaveLength(1);
@@ -807,11 +809,11 @@ it("warns about unmarked attendance before and after feedback opens, and nudges 
 			readyAt,
 		}),
 	);
-	expect((await loadDueReminders(eventPlanningAt(readyAt, -3)))[0]?.text).toContain(
+	expect((await loadDueReminders(getEventPlanningTime(readyAt, -3)))[0]?.text).toContain(
 		"venter fortsatt på gjennomgang",
 	);
 	await t.run((ctx) => ctx.db.patch(reportId, { status: "approved" }));
-	expect(await loadDueReminders(eventPlanningAt(readyAt, -3))).toEqual([]);
+	expect(await loadDueReminders(getEventPlanningTime(readyAt, -3))).toEqual([]);
 });
 
 it("does not send the retired manual first-contact template reminder", async () => {
@@ -819,7 +821,7 @@ it("does not send the retired manual first-contact template reminder", async () 
 	const { t, companyId } = await setup();
 	const eventId = await insertEvent(t, companyId, { eventStart: START });
 	const reminders = await t.run(async (ctx) =>
-		dueOrganizerReminders(ctx, present(await ctx.db.get(eventId)), eventPlanningAt(START, 28)),
+		dueOrganizerReminders(ctx, present(await ctx.db.get(eventId)), getEventPlanningTime(START, 28)),
 	);
 	expect(
 		reminders.some((reminder) => reminder.text.includes(COMPANY_FIRST_CONTACT_TEMPLATE_URL)),
@@ -997,7 +999,7 @@ it("waits for the five-week window before replacing an archived channel", async 
 	expect(slack.calls).toHaveLength(calls);
 	expect(slack.channels).toHaveLength(1);
 	expect(slack.channels[0]?.archived).toBe(true);
-	await run(t, eventPlanningAt(later, 35));
+	await run(t, getEventPlanningTime(later, 35));
 	expect(slack.channels).toHaveLength(2);
 });
 
@@ -1520,7 +1522,7 @@ it("cancels queued legacy first-contact reminders after a date change", async ()
 	await t.run((ctx) => ctx.db.patch(eventId, { eventStart: START + DAY_MS }));
 	await run(t);
 	await t.run((ctx) => ctx.db.patch(eventId, { eventStart: START }));
-	await run(t, eventPlanningAt(START, 28));
+	await run(t, getEventPlanningTime(START, 28));
 	expect(
 		slack.channels[0]?.messages.filter(
 			(message) =>
@@ -1529,7 +1531,7 @@ it("cancels queued legacy first-contact reminders after a date change", async ()
 		),
 	).toHaveLength(0);
 	await t.run((ctx) => ctx.db.patch(eventId, { eventStart: START + DAY_MS }));
-	await run(t, eventPlanningAt(START + DAY_MS, 28));
+	await run(t, getEventPlanningTime(START + DAY_MS, 28));
 	expect(
 		slack.channels[0]?.messages.filter(
 			(message) =>
@@ -1583,7 +1585,7 @@ it("creates a separate spring channel without renaming the autumn channel", asyn
 	const autumnId = slack.channels[0]?.id;
 	const springStart = Date.parse("2027-02-15T15:15:00Z");
 	await insertEvent(t, companyId, { eventStart: springStart });
-	await run(t, eventPlanningAt(springStart, 35));
+	await run(t, getEventPlanningTime(springStart, 35));
 	expect(slack.channels).toHaveLength(2);
 	expect(slack.channels[0]?.id).toBe(autumnId);
 	expect(slack.channels[0]?.name).toBe("h26-testbedrift");
@@ -1645,7 +1647,7 @@ it("finds the previous approved report for internal planning context", async () 
 	const reminders = await t.run(async (ctx) => {
 		const event = await ctx.db.get(current);
 		if (!event) throw new Error("Missing event");
-		return previousCompanyReport(ctx, event, eventPlanningAt(START, 28));
+		return previousCompanyReport(ctx, event, getEventPlanningTime(START, 28));
 	});
 	expect(reminders).toContain(`/events/${prior}/report`);
 });
@@ -1706,10 +1708,10 @@ it("alerts system once when an approvable report is still unsent six days after 
 				)
 				.collect(),
 		);
-	await recover(eventPlanningAt(readyAt, -6) - 1);
+	await recover(getEventPlanningTime(readyAt, -6) - 1);
 	expect(await loadUnsentReportAlerts()).toEqual([]);
-	await recover(eventPlanningAt(readyAt, -6));
-	await recover(eventPlanningAt(readyAt, -7));
+	await recover(getEventPlanningTime(readyAt, -6));
+	await recover(getEventPlanningTime(readyAt, -7));
 	const [alert, ...rest] = await loadUnsentReportAlerts();
 	expect(rest).toEqual([]);
 	expect(alert?.text).toContain("*Rapporten er ikke sendt*");

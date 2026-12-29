@@ -13,11 +13,11 @@ import {
 	DATE_PATTERNS,
 	DAY_MS,
 	EVENT_PLANNING,
-	eventPlanningAt,
-	feedbackOpensAt,
-	feedbackRoundAt,
 	formatOsloDate,
-	osloToday,
+	getEventPlanningTime,
+	getFeedbackOpening,
+	getFeedbackRoundTime,
+	getOsloDay,
 	REMINDER_DAYS,
 } from "@workspace/shared/time";
 import { getConvexErrorMessage } from "@workspace/shared/utils";
@@ -52,8 +52,8 @@ function EventChecklistContent({ event }: Readonly<{ event: ChecklistEvent }>) {
 	const [saving, setSaving] = useState(false);
 	const setStep = useMutation(api.events.mutations.setChecklistStep);
 	const formatDay = (at: number) => formatOsloDate(at, DATE_PATTERNS.shortDate);
-	const eventDay = osloToday(event.eventStart);
-	const today = osloToday(now);
+	const eventDay = getOsloDay(event.eventStart);
+	const today = getOsloDay(now);
 	let currentPhase: ChecklistPhase = "planning";
 	if (now >= event.registrationOpens) currentPhase = "registration";
 	if (now >= event.eventStart - 7 * DAY_MS) currentPhase = "preparation";
@@ -61,20 +61,20 @@ function EventChecklistContent({ event }: Readonly<{ event: ChecklistEvent }>) {
 	if (today > eventDay) currentPhase = "followup";
 	const formatDayWithWeek = (at: number) => `${formatDay(at)} (uke ${formatOsloDate(at, "I")})`;
 	const formatRelativeDate = (at: number) => {
-		const days = Math.round((Date.parse(osloToday(at)) - Date.parse(today)) / DAY_MS);
+		const days = Math.round((Date.parse(getOsloDay(at)) - Date.parse(today)) / DAY_MS);
 		let relative = `for ${Math.abs(days)} dager siden`;
 		if (days === 0) relative = "i dag";
 		else if (days === 1) relative = "i morgen";
 		else if (days > 0) relative = `om ${days} dager`;
 		return `${formatDayWithWeek(at)}, ${relative}`;
 	};
-	const opensAt = campaign?.opensAt ?? feedbackOpensAt(event.eventStart);
+	const opensAt = campaign?.opensAt ?? getFeedbackOpening(event.eventStart);
 	const closesAt = campaign?.closesAt ?? dueDates.followup;
 	let reminders: string[];
 	if (event.externalEvent) reminders = ["Ingen deltakerpåminnelser ved ekstern påmelding."];
 	else
 		reminders = [
-			`${formatDay(eventPlanningAt(event.eventStart, EVENT_PLANNING.reminderReviewDaysBefore))}: Påminnelsesmailen er klar. Legg inn tilleggsinformasjon og send den.`,
+			`${formatDay(getEventPlanningTime(event.eventStart, EVENT_PLANNING.reminderReviewDaysBefore))}: Påminnelsesmailen er klar. Legg inn tilleggsinformasjon og send den.`,
 		];
 	let feedback: string[];
 	if (campaign === undefined) feedback = ["Henter utsendelsesplan …"];
@@ -85,15 +85,15 @@ function EventChecklistContent({ event }: Readonly<{ event: ChecklistEvent }>) {
 			`${formatDay(opensAt)} kl. ${formatOsloDate(opensAt, DATE_PATTERNS.time)}: Systemet sender tilbakemeldingsskjema til fremmøtte.`,
 			...REMINDER_DAYS.map(
 				(round, index) =>
-					`${formatDay(feedbackRoundAt(opensAt, round))}: Systemet sender purring nr. ${index + 1} til dem som ikke har svart.`,
+					`${formatDay(getFeedbackRoundTime(opensAt, round))}: Systemet sender purring nr. ${index + 1} til dem som ikke har svart.`,
 			),
 			`${formatDay(closesAt)}: Systemet lager rapporten. Sendes til bedriften etter din godkjenning.`,
 		];
-	const isPastDay = (at: number) => osloToday(at) < today;
+	const isPastDay = (at: number) => getOsloDay(at) < today;
 	const milestones: ChecklistMilestone[] = [
 		{
 			id: "planning",
-			date: `${formatDayWithWeek(feedbackRoundAt(event.eventStart, -35))} – ${formatDayWithWeek(dueDates.planning)}`,
+			date: `${formatDayWithWeek(getFeedbackRoundTime(event.eventStart, -35))} – ${formatDayWithWeek(dueDates.planning)}`,
 			overdue: isPastDay(dueDates.planning),
 		},
 		{

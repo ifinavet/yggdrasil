@@ -3,7 +3,7 @@ import {
 	type MeetingSettings,
 	meetingSettingsSchema,
 } from "@workspace/shared/board-meetings";
-import { osloToday } from "@workspace/shared/time";
+import { getOsloDay } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { type MutationCtx, mutation, query } from "../functions";
 import { parseOrThrow } from "../lib/validators";
@@ -54,7 +54,7 @@ async function rebuildSeries(
 	replaced: MeetingSettings | null,
 ) {
 	const now = Date.now();
-	const today = osloToday(now);
+	const today = getOsloDay(now);
 	const upcoming = await findUpcomingMeetings(ctx, today);
 	const replaceable = upcoming.filter(
 		(meeting) =>

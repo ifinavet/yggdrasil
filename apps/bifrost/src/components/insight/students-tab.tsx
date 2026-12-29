@@ -4,11 +4,11 @@ import type { api } from "@workspace/backend/convex/api";
 import {
 	averageRating,
 	calculateRatio,
+	formatInsightSemester,
 	formatRating,
 	formatSemesterCode,
 	formatShare,
 	isSameSemester,
-	semesterName,
 	sumRatings,
 } from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
@@ -455,7 +455,7 @@ function buildChannelBreakdown(
 		calculateRatio(previousShares.counts.get(label) ?? 0, previousShares.answered) ?? 0,
 	]);
 	const channelScale = Math.max(0.01, ...channelShares);
-	const nowName = scope === "all" ? "Siste fire semestre" : semesterName(scope);
+	const nowName = scope === "all" ? "Siste fire semestre" : formatInsightSemester(scope);
 	const beforeName = scope === "all" ? "De fire før" : "Samme semester året før";
 	if (channelLabels.length === 0) return null;
 	return {
@@ -803,7 +803,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 			<ProgramReachPanel
 				reach={data.reach}
 				cohort={kull}
-				semester={semesterName(open).toLowerCase()}
+				semester={formatInsightSemester(open).toLowerCase()}
 				controls={kullSelect}
 			/>
 			<AdmissionTrend admissions={data.admissions} columns={columns} />

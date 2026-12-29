@@ -1,5 +1,5 @@
 import type { EmailId, SendEmailOptions } from "@convex-dev/resend";
-import { DAY_MS, eventPlanningAt } from "@workspace/shared/time";
+import { DAY_MS, getEventPlanningTime } from "@workspace/shared/time";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
@@ -177,7 +177,7 @@ describe("company event planning", () => {
 	it("prepares orderless events five weeks before and queues each Slack notice only once, without emailing", async () => {
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId, { eventStart: START });
-		const due = eventPlanningAt(START, 35);
+		const due = getEventPlanningTime(START, 35);
 		await t.run(async (ctx) => {
 			const event = present(await ctx.db.get(eventId));
 			await prepareDuePlanning(ctx, event, due - 1);

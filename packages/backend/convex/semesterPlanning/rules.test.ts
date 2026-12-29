@@ -12,10 +12,10 @@ import {
 	findFirstMissingTerm,
 	getDayTerm,
 	getFollowingTerm,
+	getOsloDay,
 	getUpcomingTerm,
 	isIsoDate,
 	listPresentationDays,
-	osloToday,
 	pickDefaultSemester,
 } from "@workspace/shared/time";
 import { describe, expect, it } from "vitest";
@@ -217,8 +217,8 @@ describe("findFirstMissingTerm", () => {
 
 describe("Oslo time", () => {
 	it("uses the Oslo calendar day, not UTC", () => {
-		expect(osloToday(Date.parse("2026-12-31T23:30:00Z"))).toBe("2027-01-01");
-		expect(osloToday(Date.parse("2027-06-30T21:59:00Z"))).toBe("2027-06-30");
+		expect(getOsloDay(Date.parse("2026-12-31T23:30:00Z"))).toBe("2027-01-01");
+		expect(getOsloDay(Date.parse("2027-06-30T21:59:00Z"))).toBe("2027-06-30");
 	});
 
 	it("turns an Oslo day and time into the right instant in winter and summer", () => {

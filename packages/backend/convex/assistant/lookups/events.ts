@@ -1,4 +1,4 @@
-import { type InsightSemester, semesterName } from "@workspace/shared/insight";
+import { formatInsightSemester, type InsightSemester } from "@workspace/shared/insight";
 import { TERM_BY_SEMESTER } from "@workspace/shared/time";
 import { matchesSearch } from "@workspace/shared/utils";
 import { pick } from "convex-helpers";
@@ -17,7 +17,7 @@ export const events: Lookup = defineLookup({
 		"Hent arrangementene i ett semester, også tidligere og kommende, med sted, hovedansvarlig, når påmeldingen åpner, og antall påmeldte, plasser og venteliste. Er published false, er arrangementet et utkast.",
 	input: semesterInput,
 	find: async (ctx, wanted) => ({
-		title: `Arrangementer ${semesterName(wanted)}`,
+		title: `Arrangementer ${formatInsightSemester(wanted)}`,
 		path: "/events",
 		data: (await ctx.runQuery(api.events.queries.getAll, wanted)).map((event) =>
 			pick(event, [
@@ -100,7 +100,7 @@ export const semesterPlan: Lookup = defineLookup({
 	find: async (ctx, wanted) => {
 		const data = await getPlan(ctx, wanted);
 		return data
-			? { title: `Semesterplan ${semesterName(wanted)}`, path: "/semesterplan", data }
+			? { title: `Semesterplan ${formatInsightSemester(wanted)}`, path: "/semesterplan", data }
 			: [];
 	},
 });

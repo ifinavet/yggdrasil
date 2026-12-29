@@ -2,18 +2,18 @@ import { vWorkflowId } from "@convex-dev/workflow";
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
 import { EMAIL_DELIVERY_STATUSES } from "../lib/emailDelivery";
-import { literalUnion } from "../lib/validators";
+import { buildLiteralUnion } from "../lib/validators";
 
 export const availabilityWindow = v.object({ day: v.string(), start: v.number(), end: v.number() });
 export const interviewerSelection = v.object({
 	userId: v.id("users"),
 	selectedCalendarIds: v.array(v.string()),
 });
-export const decisionValue = literalUnion(["pending", "shortlist", "accepted", "rejected"]);
+export const decisionValue = buildLiteralUnion(["pending", "shortlist", "accepted", "rejected"]);
 export const admissionGroupChoice = v.union(v.id("internalGroups"), v.literal("unsure"));
 
 export const operationValidator = v.object({
-	kind: literalUnion([
+	kind: buildLiteralUnion([
 		"publish",
 		"send_decision",
 		"cancel_interview",
@@ -69,7 +69,7 @@ export const admissionsSchema = {
 		interviewStartAt: v.number(),
 		interviewEndAt: v.number(),
 		retentionAt: v.number(),
-		status: literalUnion(["draft", "open", "published", "closing"]),
+		status: buildLiteralUnion(["draft", "open", "published", "closing"]),
 		revision: v.number(),
 		hidden: v.optional(v.boolean()),
 		slackManagedMemberIds: v.optional(v.array(v.string())),
@@ -109,7 +109,7 @@ export const admissionsSchema = {
 		availability: v.array(availabilityWindow),
 		consentedAt: v.optional(v.number()),
 		consentVersion: v.optional(v.string()),
-		status: literalUnion(["draft", "submitted", "withdrawn"]),
+		status: buildLiteralUnion(["draft", "submitted", "withdrawn"]),
 		revision: v.number(),
 		decisionRevision: v.number(),
 		notes: v.optional(v.string()),
@@ -120,7 +120,7 @@ export const admissionsSchema = {
 		decisionBy: v.optional(v.id("users")),
 		decisionQueuedAt: v.optional(v.number()),
 		decisionSentAt: v.optional(v.number()),
-		offerStatus: literalUnion(["none", "pending", "accepted", "declined", "expired"]),
+		offerStatus: buildLiteralUnion(["none", "pending", "accepted", "declined", "expired"]),
 		offerDeadline: v.optional(v.number()),
 		offerRespondedAt: v.optional(v.number()),
 		onboardingStartedAt: v.optional(v.number()),
@@ -144,7 +144,7 @@ export const admissionsSchema = {
 		calendarOwnerId: v.optional(v.id("users")),
 		publishedAt: v.optional(v.number()),
 		candidateConfirmedOutsideForm: v.optional(v.boolean()),
-		status: literalUnion(["scheduled", "cancelled", "discarded"]),
+		status: buildLiteralUnion(["scheduled", "cancelled", "discarded"]),
 		superseded: v.optional(v.literal(true)),
 		revision: v.number(),
 	})
@@ -164,7 +164,7 @@ export const admissionsSchema = {
 	admissionDeliveries: defineTable({
 		periodId: v.id("admissionPeriods"),
 		applicationId: v.id("admissionApplications"),
-		kind: literalUnion([
+		kind: buildLiteralUnion([
 			"offer",
 			"rejection",
 			"interview_invite",
@@ -174,7 +174,7 @@ export const admissionsSchema = {
 		]),
 		idempotencyKey: v.string(),
 		emailId: v.string(),
-		status: literalUnion(EMAIL_DELIVERY_STATUSES),
+		status: buildLiteralUnion(EMAIL_DELIVERY_STATUSES),
 		nextCheckAt: v.optional(v.number()),
 		error: v.optional(v.string()),
 	})

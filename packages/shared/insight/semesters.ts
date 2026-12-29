@@ -30,7 +30,7 @@ export function formatSemesterCode({ semester, year }: InsightSemester) {
 	return `${SEASON_LETTERS[semester]}${String(year).slice(-2)}`;
 }
 
-export function semesterName({ semester, year }: InsightSemester) {
+export function formatInsightSemester({ semester, year }: InsightSemester) {
 	return termName(TERM_BY_SEMESTER[semester], year);
 }
 

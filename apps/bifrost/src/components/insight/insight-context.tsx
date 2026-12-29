@@ -1,11 +1,11 @@
 "use client";
 
 import {
+	formatInsightSemester,
 	formatSemesterCode,
 	type InsightSemester,
 	type SeasonFilter,
 	type SemesterScope,
-	semesterName,
 } from "@workspace/shared/insight";
 import { createContext, useContext } from "react";
 import type { TrendColumn } from "./trend-chart";
@@ -36,7 +36,7 @@ export function buildTrendColumns(
 ): TrendColumn[] {
 	return semesters.map((semester, index) => ({
 		code: formatSemesterCode(semester),
-		name: semesterName(semester),
+		name: formatInsightSemester(semester),
 		season: semester.semester,
 		open: running && index === semesters.length - 1,
 	}));

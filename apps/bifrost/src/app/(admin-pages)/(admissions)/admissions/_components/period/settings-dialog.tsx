@@ -14,10 +14,10 @@ import {
 	convertOsloDateTime,
 	DATE_PATTERNS,
 	formatOsloDate,
+	getOsloDay,
 	getTermPair,
 	hasSemesterEnded,
 	isSameSemester,
-	osloToday,
 	type SemesterRef,
 } from "@workspace/shared/time";
 import { ActionButton } from "@workspace/ui/components/action-button";
@@ -469,7 +469,7 @@ export function SettingsDialog({
 }
 
 function listSemesterChoices(saved?: SemesterRef | null): SemesterRef[] {
-	const choices = getTermPair(osloToday(Date.now()));
+	const choices = getTermPair(getOsloDay(Date.now()));
 	return !saved || choices.some((choice) => isSameSemester(choice, saved))
 		? choices
 		: [{ year: saved.year, term: saved.term }, ...choices];
@@ -477,7 +477,7 @@ function listSemesterChoices(saved?: SemesterRef | null): SemesterRef[] {
 
 function getDefaultSemester(): SemesterRef {
 	const now = Date.now();
-	const [current, next] = getTermPair(osloToday(now));
+	const [current, next] = getTermPair(getOsloDay(now));
 	return hasSemesterEnded(current, now) ? next : current;
 }
 
@@ -485,8 +485,8 @@ function buildFormValues(board: { userId: Id<"users"> }[] | undefined, overview?
 	const period = overview?.period;
 	return {
 		semester: overview?.semester ?? getDefaultSemester(),
-		applicationStart: period ? osloToday(period.applicationStartAt) : "",
-		applicationEnd: period ? osloToday(period.applicationEndAt) : "",
+		applicationStart: period ? getOsloDay(period.applicationStartAt) : "",
+		applicationEnd: period ? getOsloDay(period.applicationEndAt) : "",
 		opensAt: period
 			? formatOsloDate(period.applicationStartAt, DATE_PATTERNS.time)
 			: ADMISSION_PERIOD_TIMES.applicationOpens,

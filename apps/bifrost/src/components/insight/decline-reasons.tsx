@@ -3,12 +3,12 @@
 import {
 	DECLINE_REASON_START,
 	type DeclineCounts,
+	formatInsightSemester,
 	formatSemesterCode,
 	getSemesterOrder,
 	parseSemesterCode,
 	type SemesterDeclines,
 	type SemesterScope,
-	semesterName,
 	sumDeclines,
 } from "@workspace/shared/insight";
 import {
@@ -92,7 +92,7 @@ export function declineBreakdown(
 	const semesters = sortNewestSemesters(scopedDeclines);
 	const title = all
 		? "Hvorfor takket bedrifter nei til bedpres?"
-		: `Hvorfor takket bedrifter nei til bedpres ${semesterName(scope).toLowerCase()}?`;
+		: `Hvorfor takket bedrifter nei til bedpres ${formatInsightSemester(scope).toLowerCase()}?`;
 	const incomplete = !complete && (
 		<p className="px-4 pb-4 max-md:px-3">
 			Bare de nyeste avslagene er med, så eldre semestre kan mangle noen.
@@ -138,7 +138,7 @@ export function declineBreakdown(
 											.filter(({ counts }) => row.count(counts) > 0)
 											.map(({ counts, semester }) => (
 												<div key={counts.code}>
-													{semesterName(semester)}: {row.count(counts)}
+													{formatInsightSemester(semester)}: {row.count(counts)}
 												</div>
 											))}
 									<div>
@@ -168,7 +168,10 @@ export function declineBreakdown(
 				head={[
 					{ label: "Grunn" },
 					...(all
-						? semesters.map(({ semester }) => ({ label: semesterName(semester), right: true }))
+						? semesters.map(({ semester }) => ({
+								label: formatInsightSemester(semester),
+								right: true,
+							}))
 						: []),
 					{ label: all ? "Sammen" : "Bedrifter", right: true },
 				]}

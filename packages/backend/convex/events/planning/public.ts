@@ -1,7 +1,7 @@
 import { HOUR, MINUTE, RateLimiter } from "@convex-dev/rate-limiter";
 import { INFO_EMAIL } from "@workspace/shared/constants/contact";
 import { PLANNING_CONFIRM_PATH } from "@workspace/shared/events/planning";
-import { osloToday } from "@workspace/shared/time";
+import { getOsloDay } from "@workspace/shared/time";
 import { SUBMISSION_ID_PATTERN } from "@workspace/shared/validation";
 import { ConvexError, v } from "convex/values";
 import { components } from "../../_generated/api";
@@ -43,7 +43,7 @@ export const get = mutation({
 			: null;
 		return {
 			...(await buildCompanyView(ctx, planning)),
-			eventDate: osloToday(event.eventStart),
+			eventDate: getOsloDay(event.eventStart),
 			eventStart: event.eventStart,
 			answers: latest?.status === "ready" ? latest.answers : planning.answers,
 			capacityLimit: await getCapacityLimit(ctx, planning),
@@ -114,7 +114,7 @@ export const submit = mutation({
 			revision: 0,
 			status: "awaiting_email",
 			baseEvent: serializeEventSnapshot(event),
-			eventDate: osloToday(event.eventStart),
+			eventDate: getOsloDay(event.eventStart),
 		});
 		const submission = await ctx.db.get(id);
 		if (!submission) throw new Error("The submission was not saved.");
@@ -166,7 +166,7 @@ export const confirm = mutation({
 			event.externalEvent ||
 			event.hostingCompany !== planning.companyId ||
 			event.eventStart <= Date.now() ||
-			osloToday(event.eventStart) !== submission.eventDate
+			getOsloDay(event.eventStart) !== submission.eventDate
 		)
 			return { state: "invalid" };
 		if (confirmation.usedAt) return { state: "confirmed" };

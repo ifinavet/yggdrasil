@@ -15,6 +15,6 @@ export const EVENT_PLANNING = {
 	reminderNagDaysBefore: 3,
 };
 
-export function eventPlanningAt(eventStart: number, leadDays: number): number {
+export function getEventPlanningTime(eventStart: number, leadDays: number): number {
 	return convertOsloDateTime(addOsloDays(eventStart, -leadDays), "09:00");
 }

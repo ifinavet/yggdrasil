@@ -9,7 +9,7 @@ import { ConvexError, v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
 import { adminRoles, internalRoles, requireRole } from "../auth/accessRights";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
-import { literalUnion } from "../lib/validators";
+import { buildLiteralUnion } from "../lib/validators";
 import { loadSemesterEvents } from "./helper";
 
 export const MAX_FOOD_TAGGED_PER_BATCH = 200;
@@ -63,7 +63,7 @@ export const createFoodItem = mutation({
 });
 
 export const listFoodTaggingEvents = query({
-	args: { semester: literalUnion(EVENT_SEMESTERS), year: v.number() },
+	args: { semester: buildLiteralUnion(EVENT_SEMESTERS), year: v.number() },
 	handler: async (ctx, { semester, year }) => {
 		await requireRole(ctx, adminRoles);
 		const events = await loadSemesterEvents(ctx, semester, year);

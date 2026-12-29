@@ -3,7 +3,7 @@ import {
 	getCompletedSteps,
 	getPhaseDueDates,
 } from "@workspace/shared/events/checklist";
-import { DAY_MS, osloToday } from "@workspace/shared/time";
+import { DAY_MS, getOsloDay } from "@workspace/shared/time";
 import { v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalRoles, requireRole } from "../auth/accessRights";
@@ -44,7 +44,7 @@ function getTasks(event: Doc<"events">, now: number) {
 		steps.map(({ id, label }) => ({
 			step: id,
 			label: id === "promotion" && !isRegistrationOpen ? EARLY_PROMOTION_LABEL : label,
-			dueDate: id === "promotion" && isRegistrationOpen ? undefined : osloToday(dueDates[phase]),
+			dueDate: id === "promotion" && isRegistrationOpen ? undefined : getOsloDay(dueDates[phase]),
 			isDone: completedSteps.has(id) || (phase === "planning" && isRegistrationOpen),
 		})),
 	);

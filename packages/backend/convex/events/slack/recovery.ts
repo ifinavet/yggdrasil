@@ -1,5 +1,10 @@
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
-import { DAY_MS, EVENT_PLANNING, eventPlanningAt, REMINDER_DAYS } from "@workspace/shared/time";
+import {
+	DAY_MS,
+	EVENT_PLANNING,
+	getEventPlanningTime,
+	REMINDER_DAYS,
+} from "@workspace/shared/time";
 import type { Doc } from "../../_generated/dataModel";
 import { findLatestCampaign } from "../../feedback/delivery/campaigns";
 import { findCampaignReport } from "../../feedback/reports/helpers";
@@ -108,7 +113,7 @@ async function listFeedbackNotices(
 				since: report.readyAt ?? report._creationTime,
 				text: formatReportReadyMessage(event),
 			});
-		const unsentAlertAt = eventPlanningAt(
+		const unsentAlertAt = getEventPlanningTime(
 			report.readyAt ?? report._creationTime,
 			-EVENT_PLANNING.unsentReportAlertDaysAfter,
 		);

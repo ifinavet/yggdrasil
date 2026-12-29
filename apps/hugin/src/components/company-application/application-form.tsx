@@ -4,7 +4,7 @@ import { useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { formatSemesterName } from "@workspace/shared/semester/labels";
-import { formatDay, getDayTerm, isSameSemester, osloToday } from "@workspace/shared/time";
+import { formatDay, getDayTerm, getOsloDay, isSameSemester } from "@workspace/shared/time";
 import { Box } from "@workspace/ui/components/box";
 import { Note } from "@workspace/ui/components/note";
 import { Heading } from "@workspace/ui/components/title";
@@ -63,7 +63,7 @@ export function ApplicationForm({
 	const sent = useRef(false);
 
 	const semesterLabel = formatSemesterName(semester.term, semester.year);
-	const today = osloToday(Date.now());
+	const today = getOsloDay(Date.now());
 	const late = today > semester.applicationDeadline;
 	const isRunningSemester = isSameSemester(getDayTerm(today), semester);
 

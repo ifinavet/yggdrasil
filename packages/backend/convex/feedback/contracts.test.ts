@@ -6,7 +6,7 @@ import {
 	type FeedbackField,
 	validateFeedbackFields,
 } from "@workspace/shared/feedback";
-import { calculateFeedbackRetention, feedbackOpensAt } from "@workspace/shared/time";
+import { calculateFeedbackRetention, getFeedbackOpening } from "@workspace/shared/time";
 import { describe, expect, it } from "vitest";
 import { hashLinkToken } from "../lib/tokens";
 
@@ -133,7 +133,7 @@ describe("Oslo campaign calendar", () => {
 		["2026-12-31T23:30:00Z", "2027-01-02T07:00:00Z"],
 		["2028-02-28T23:30:00Z", "2028-03-01T07:00:00Z"],
 	])("opens after %s at %s", (start, expected) =>
-		expect(feedbackOpensAt(Date.parse(start))).toBe(Date.parse(expected)),
+		expect(getFeedbackOpening(Date.parse(start))).toBe(Date.parse(expected)),
 	);
 	it("clamps eighteen calendar months to the last day", () => {
 		expect(calculateFeedbackRetention(Date.parse("2024-08-31T08:00:00Z"))).toBe(

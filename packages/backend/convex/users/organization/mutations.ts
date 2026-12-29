@@ -1,6 +1,6 @@
 import { UNRANKED } from "@workspace/shared/organization/position";
 import { getBoardTermEnd, termEndSchema } from "@workspace/shared/organization/term";
-import { osloToday } from "@workspace/shared/time";
+import { getOsloDay } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import {
@@ -77,7 +77,7 @@ export const upsertBoardMember = mutation({
 		await assignAccessRole(ctx, userId, role, caller._id);
 
 		const isPositionKept = currentBoardMember.userId === userId && isOnBoard(currentBoardMember);
-		const start = isPositionKept ? currentBoardMember.termStartsOn : osloToday(Date.now());
+		const start = isPositionKept ? currentBoardMember.termStartsOn : getOsloDay(Date.now());
 		const term =
 			termEndsOn === undefined && isPositionKept
 				? currentBoardMember.termEndsOn
@@ -115,7 +115,7 @@ export const vacateEndedTerms = internalMutation({
 		const ended = await ctx.db
 			.query("internals")
 			.withIndex("by_termEndsOn", (q) =>
-				q.gt("termEndsOn", "").lte("termEndsOn", osloToday(Date.now())),
+				q.gt("termEndsOn", "").lte("termEndsOn", getOsloDay(Date.now())),
 			)
 			.take(MAX_ENDED_TERMS);
 		const ranked = await Promise.all(

@@ -1,11 +1,11 @@
 import { meetingPlanSchema, suggestDates } from "@workspace/shared/board-meetings";
 import { buildDocUrl, UNDO_WINDOW_MS } from "@workspace/shared/constants";
-import { osloToday } from "@workspace/shared/time";
+import { getOsloDay } from "@workspace/shared/time";
 import { ConvexError, type Infer, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
-import { literalUnion, parseOrThrow } from "../lib/validators";
+import { buildLiteralUnion, parseOrThrow } from "../lib/validators";
 import { requireBoard } from "./access";
 import { type Collision, loadCollisions, loadSeries, type Series } from "./helper";
 import {
@@ -23,7 +23,7 @@ const ANNOUNCE_DELAY_MS = UNDO_WINDOW_MS + 5000;
 
 const planArgs = { date: v.string(), time: v.string(), room: v.string() };
 
-const meetingStatus = literalUnion([
+const meetingStatus = buildLiteralUnion([
 	"held",
 	"cancelled",
 	"failed",
@@ -57,7 +57,7 @@ function getNoticeStatus(meeting: Meeting, collision: string | undefined): Meeti
 }
 
 function resolveNoticeDate(meeting: Meeting, settings: Settings | null, today: string) {
-	if (meeting.announcedAt) return osloToday(meeting.announcedAt);
+	if (meeting.announcedAt) return getOsloDay(meeting.announcedAt);
 	if (!settings) return;
 	const due = calculateNoticeDate(meeting, settings);
 	return due < today ? today : due;

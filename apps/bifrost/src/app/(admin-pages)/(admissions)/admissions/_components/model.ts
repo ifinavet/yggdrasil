@@ -1,6 +1,6 @@
 import type { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
-import { osloToday } from "@workspace/shared/time";
+import { getOsloDay } from "@workspace/shared/time";
 import type { FunctionReturnType } from "convex/server";
 import { addDays, parseISO } from "date-fns";
 
@@ -43,7 +43,7 @@ export function calculateMinimumDates(
 	dates: Readonly<{ applicationStart: string; applicationEnd: string; interviewStart: string }>,
 	today: Date,
 ) {
-	const first = parseISO(osloToday(today.getTime()));
+	const first = parseISO(getOsloDay(today.getTime()));
 	const parseDateOrToday = (value: string) => (value ? parseISO(value) : first);
 	return {
 		applicationStart: first,

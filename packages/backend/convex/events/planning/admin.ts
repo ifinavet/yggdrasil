@@ -5,7 +5,7 @@ import {
 	convertOsloDateTime,
 	getEventSemester,
 	getEventSemesterRange,
-	osloToday,
+	getOsloDay,
 } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { api } from "../../_generated/api";
@@ -261,7 +261,7 @@ export const approve = mutation({
 			throw new ConvexError(
 				"Fyll inn tittel, introduksjon, beskrivelse, sted, språk og aldersgrense før publisering.",
 			);
-		const eventStart = convertOsloDateTime(osloToday(event.eventStart), draft.startTime);
+		const eventStart = convertOsloDateTime(getOsloDay(event.eventStart), draft.startTime);
 		if (
 			eventStart <= Date.now() ||
 			!Number.isFinite(args.registrationOpens) ||

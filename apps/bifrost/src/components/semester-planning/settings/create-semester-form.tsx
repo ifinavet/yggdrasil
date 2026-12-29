@@ -7,7 +7,7 @@ import { formatSemesterName, TERM_LABELS } from "@workspace/shared/semester/labe
 import { MAX_SEMESTER_YEAR, MIN_SEMESTER_YEAR } from "@workspace/shared/semester/limits";
 import {
 	findFirstMissingTerm,
-	osloToday,
+	getOsloDay,
 	SEMESTER_TERMS,
 	type SemesterRef,
 } from "@workspace/shared/time";
@@ -40,7 +40,7 @@ export function CreateSemesterForm({
 }>) {
 	const create = useMutation(api.semesterPlanning.semesters.mutations.create);
 	const [saveError, setSaveError] = useState<string>();
-	const [suggested] = useState(() => findFirstMissingTerm(osloToday(Date.now()), existing));
+	const [suggested] = useState(() => findFirstMissingTerm(getOsloDay(Date.now()), existing));
 
 	const form = useForm({
 		defaultValues: { year: suggested.year, term: suggested.term },

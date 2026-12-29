@@ -34,12 +34,12 @@ export function toIsoDay(day: Date): string {
 	return format(day, DAY_FORMAT);
 }
 
-export function osloToday(now: number): string {
+export function getOsloDay(now: number): string {
 	return formatOsloClock(now).slice(0, DAY_FORMAT.length);
 }
 
 export function addOsloDays(timestamp: number, days: number): string {
-	return new Date(Date.parse(osloToday(timestamp)) + days * DAY_MS)
+	return new Date(Date.parse(getOsloDay(timestamp)) + days * DAY_MS)
 		.toISOString()
 		.slice(0, DAY_FORMAT.length);
 }

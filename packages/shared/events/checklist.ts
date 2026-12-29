@@ -1,5 +1,5 @@
-import { DAY_MS, feedbackOpensAt, feedbackRoundAt } from "../time";
-import { andList } from "../utils/list";
+import { DAY_MS, getFeedbackOpening, getFeedbackRoundTime } from "../time";
+import { formatList } from "../utils/list";
 
 /** Array order controls the checklist; IDs keep completion stable when steps move. */
 export const EVENT_CHECKLIST = [
@@ -56,7 +56,7 @@ export type ChecklistStep = (typeof EVENT_CHECKLIST)[number]["steps"][number]["i
 
 export function formatHelperConfirmation(names: readonly string[]): string {
 	if (names.length === 0) return "Velg medhjelpere";
-	return `Bekreft at ${andList(names)} ${names.length === 1 ? "skal være medhjelper" : "skal være medhjelpere"}`;
+	return `Bekreft at ${formatList(names)} ${names.length === 1 ? "skal være medhjelper" : "skal være medhjelpere"}`;
 }
 
 export const EVENT_TEXT_PLACEHOLDER = "TBD";
@@ -102,10 +102,10 @@ export function getPhaseDueDates(event: {
 	registrationOpens: number;
 }): Record<ChecklistPhase, number> {
 	return {
-		planning: feedbackRoundAt(event.eventStart, -28),
+		planning: getFeedbackRoundTime(event.eventStart, -28),
 		registration: event.registrationOpens,
 		preparation: event.eventStart - 2 * DAY_MS,
 		event: event.eventStart,
-		followup: feedbackRoundAt(feedbackOpensAt(event.eventStart), 14),
+		followup: getFeedbackRoundTime(getFeedbackOpening(event.eventStart), 14),
 	};
 }

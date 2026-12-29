@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import schema from "../schema";
-import { HIDDEN_WHEN_DELETED } from "./tables";
+import { SOFT_DELETED_TABLES } from "./tables";
 
 const sources: Record<string, string> = import.meta.glob(
 	["../**/*.ts", "!../**/*.test.ts", "!../_generated/**"],
@@ -100,6 +100,6 @@ describe("nobody can delete for good by accident", () => {
 			.filter(([, table]) => "deletedAt" in ((table.validator as { fields?: object }).fields ?? {}))
 			.map(([name]) => name)
 			.filter((name) => !OWN_DELETED_AT.includes(name));
-		expect(deletableTables.sort()).toEqual([...HIDDEN_WHEN_DELETED].sort());
+		expect(deletableTables.sort()).toEqual([...SOFT_DELETED_TABLES].sort());
 	});
 });

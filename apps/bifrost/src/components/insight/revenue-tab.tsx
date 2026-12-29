@@ -3,12 +3,12 @@
 import type { api } from "@workspace/backend/convex/api";
 import { JOB_TYPES } from "@workspace/shared/constants";
 import {
+	formatInsightSemester,
 	formatSemesterCode,
 	formatShare,
 	getInsightSemester,
 	getSameDateLastYear,
 	isSameSemester,
-	semesterName,
 	sumSalesByProduct,
 } from "@workspace/shared/insight";
 import { convertKronerToOre, formatCount, formatNokFromOre } from "@workspace/shared/products";
@@ -407,7 +407,7 @@ function buildBudgetBreakdown(budget: RevenueData["budget"]): Breakdown | null {
 	if (budget.confirmedOre + budget.offerHighOre === 0) return null;
 	return {
 		key: "budsjett",
-		title: `${semesterName(budget.target)} så langt`,
+		title: `${formatInsightSemester(budget.target)} så langt`,
 		body: <Budget budget={budget} />,
 		legend: [
 			{ name: "Bekreftet", color: PRIMARY_SERIES_COLOR },
@@ -455,7 +455,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 	const { target } = data.budget;
 	const nextColumn = {
 		code: formatSemesterCode(target),
-		name: semesterName(target),
+		name: formatInsightSemester(target),
 		season: target.semester,
 		open: false,
 	};
@@ -523,7 +523,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 		changeRows,
 		isComparedSemesterOpen
 			? "Endring fra i fjor til samme dato"
-			: `Endring fra ${semesterName(previous).toLowerCase()}`,
+			: `Endring fra ${formatInsightSemester(previous).toLowerCase()}`,
 		sumRevenueOre(currentRows) - sumRevenueOre(previousRows),
 	);
 
@@ -545,7 +545,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 		{ key: "stillingstype", title: "Solgte stillingsannonser etter type", head: "Type" },
 	);
 
-	const invoicedBreakdown = buildInvoicedBreakdown(data.invoiced, semesterName(open));
+	const invoicedBreakdown = buildInvoicedBreakdown(data.invoiced, formatInsightSemester(open));
 	const budgetBreakdown = buildBudgetBreakdown(data.budget);
 
 	return (

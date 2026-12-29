@@ -3,7 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import { COMPANY_CONTACT_EMAIL } from "@workspace/shared/constants";
 import { formatSemesterName } from "@workspace/shared/semester/labels";
-import { formatDay, osloToday, pickDefaultSemester } from "@workspace/shared/time";
+import { formatDay, getOsloDay, pickDefaultSemester } from "@workspace/shared/time";
 import { Note } from "@workspace/ui/components/note";
 import { OptionSelect } from "@workspace/ui/components/option-select";
 import { Skeleton } from "@workspace/ui/components/skeleton";
@@ -69,11 +69,11 @@ function OpenSemesters({
 	onSubmitted: (sent: SentApplication) => void;
 }>) {
 	const [chosenId, setChosenId] = useState<string | null>(() =>
-		selectDraftSemesterId(semesters, loadDraftSemesterId(), osloToday(Date.now())),
+		selectDraftSemesterId(semesters, loadDraftSemesterId(), getOsloDay(Date.now())),
 	);
 	const semester =
 		semesters.find((candidate) => candidate._id === chosenId) ??
-		pickDefaultSemester(osloToday(Date.now()), semesters);
+		pickDefaultSemester(getOsloDay(Date.now()), semesters);
 	if (!semester) return null;
 
 	return (

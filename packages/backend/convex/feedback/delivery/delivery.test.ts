@@ -1,7 +1,7 @@
 import type { EmailEvent, EmailId, SendEmailOptions } from "@convex-dev/resend";
 import type { WorkflowId } from "@convex-dev/workflow";
 import { HUGIN_LOCAL_URL, HUGIN_URL } from "@workspace/shared/constants";
-import { feedbackOpensAt, feedbackRoundAt } from "@workspace/shared/time";
+import { getFeedbackOpening, getFeedbackRoundTime } from "@workspace/shared/time";
 import { Webhook } from "svix";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -52,7 +52,7 @@ async function createDeliveryFixture() {
 			formVersionId: versionId,
 			generation: 1,
 			opensAt,
-			closesAt: feedbackRoundAt(opensAt, 14),
+			closesAt: getFeedbackRoundTime(opensAt, 14),
 		}),
 	);
 	const inviteId = await t.run((ctx) =>
@@ -267,7 +267,7 @@ describe("feedback delivery", () => {
 					await ctx.db.patch(f.campaignId, { opensAt: Date.now() + 1 });
 					break;
 				case "afterClose":
-					vi.setSystemTime(feedbackRoundAt(opensAt, 14));
+					vi.setSystemTime(getFeedbackRoundTime(opensAt, 14));
 					break;
 				case "missingEvent":
 					await ctx.db.delete(f.eventId);
@@ -297,7 +297,7 @@ describe("feedback delivery", () => {
 	it("sends each reminder once, stops after submission, and accepts older links", async () => {
 		const { t, args } = await createDeliveryFixture();
 		for (const round of [0, 3, 7] as const) {
-			vi.setSystemTime(feedbackRoundAt(opensAt, round));
+			vi.setSystemTime(getFeedbackRoundTime(opensAt, round));
 			await t.action(send, { ...args, round });
 		}
 		const captures = await t.run((ctx) => ctx.db.query("feedbackLocalEmails").collect());
@@ -315,14 +315,14 @@ describe("feedback delivery", () => {
 				answers: { rating: 5 },
 			}),
 		).toEqual({ status: "submitted" });
-		vi.setSystemTime(feedbackRoundAt(opensAt, 11));
+		vi.setSystemTime(getFeedbackRoundTime(opensAt, 11));
 		await t.action(send, { ...args, round: 11 });
 		expect(await t.run((ctx) => ctx.db.query("feedbackDeliveries").collect())).toHaveLength(3);
 	});
 	it("names the recipient and escalates reminder copy up to the last round", async () => {
 		const { t, args } = await createDeliveryFixture();
 		for (const round of [3, 11] as const) {
-			vi.setSystemTime(feedbackRoundAt(opensAt, round));
+			vi.setSystemTime(getFeedbackRoundTime(opensAt, round));
 			await t.action(send, { ...args, round });
 		}
 		const [reminder, last] = await t.run((ctx) => ctx.db.query("feedbackLocalEmails").collect());
@@ -341,7 +341,7 @@ describe("feedback delivery", () => {
 			const users = await ctx.db.query("users").collect();
 			for (const { _id } of users) await ctx.db.patch(_id, { firstName: " " });
 		});
-		vi.setSystemTime(feedbackRoundAt(opensAt, 11));
+		vi.setSystemTime(getFeedbackRoundTime(opensAt, 11));
 		await t.action(send, { ...args, round: 11 });
 		const [email] = await t.run((ctx) => ctx.db.query("feedbackLocalEmails").collect());
 		expect(email?.subject).toBe("Siste påminnelse: Testarrangement");
@@ -376,7 +376,7 @@ describe("feedback delivery", () => {
 	it("identifies each automatic email by its invite and round", async () => {
 		const { t, email, inviteId } = await createDeliveryFixture();
 		expect(await t.mutation(messages.enqueueEmail, email)).toBe(`local:feedback:${inviteId}:0`);
-		vi.setSystemTime(feedbackRoundAt(opensAt, 3));
+		vi.setSystemTime(getFeedbackRoundTime(opensAt, 3));
 		vi.stubEnv("APP_ENV", "test");
 		trackedEmail.config.apiKey = "re_test";
 		const sendEmail = vi.spyOn(trackedEmail, "sendEmail");
@@ -439,7 +439,7 @@ describe("campaign lifecycle", () => {
 		expect(original).toMatchObject({
 			status: "scheduled",
 			opensAt,
-			closesAt: feedbackRoundAt(opensAt, 14),
+			closesAt: getFeedbackRoundTime(opensAt, 14),
 			generation: 1,
 		});
 		await f.t.run((ctx) => syncFeedbackCampaign(ctx, f.eventId));
@@ -451,7 +451,7 @@ describe("campaign lifecycle", () => {
 		const updated = await f.t.run((ctx) => ctx.db.get(original._id));
 		if (!updated) throw new Error("Expected rescheduled campaign");
 		expect(updated.generation).toBe(2);
-		expect(updated.opensAt).toBe(feedbackOpensAt(opensAt));
+		expect(updated.opensAt).toBe(getFeedbackOpening(opensAt));
 		expect(
 			await f.t.mutation(campaigns.openCampaign, { campaignId: original._id, generation: 1 }),
 		).toBe(false);
@@ -530,7 +530,7 @@ describe("campaign lifecycle", () => {
 					status: "scheduled",
 					generation: 1,
 					opensAt: opensAt + 86400000,
-					closesAt: feedbackRoundAt(opensAt, 15),
+					closesAt: getFeedbackRoundTime(opensAt, 15),
 				}),
 			);
 			await f.t.run((ctx) => syncFeedbackCampaign(ctx, f.eventId));
@@ -622,7 +622,7 @@ describe("campaign lifecycle", () => {
 		});
 		await f.t.run(async (ctx) => {
 			if (reason === "missing") await ctx.db.delete(f.campaignId);
-			if (reason === "expired") vi.setSystemTime(feedbackRoundAt(opensAt, 14));
+			if (reason === "expired") vi.setSystemTime(getFeedbackRoundTime(opensAt, 14));
 			if (reason === "missingEvent") await ctx.db.delete(f.eventId);
 			if (reason === "disabled") await ctx.db.patch(f.eventId, { feedbackEnabled: false });
 			if (reason === "unpublished") await ctx.db.patch(f.eventId, { published: false });
@@ -694,7 +694,7 @@ describe("campaign lifecycle", () => {
 				if (reason === "missing") await ctx.db.delete(f.campaignId);
 				if (reason === "stale") await ctx.db.patch(f.campaignId, { generation: 2 });
 				if (reason === "closed") await ctx.db.patch(f.campaignId, { status: "closed" });
-				if (reason === "expired") vi.setSystemTime(feedbackRoundAt(opensAt, 14));
+				if (reason === "expired") vi.setSystemTime(getFeedbackRoundTime(opensAt, 14));
 				if (reason === "missingEvent") await ctx.db.delete(f.eventId);
 			});
 			expect(
@@ -708,7 +708,7 @@ describe("campaign lifecycle", () => {
 	);
 	it("keeps Oslo clock time over daylight-saving changes", () => {
 		const preDstTimestamp = Date.parse("2026-10-24T08:00:00+02:00");
-		expect(new Date(feedbackRoundAt(preDstTimestamp, 3)).toISOString()).toBe(
+		expect(new Date(getFeedbackRoundTime(preDstTimestamp, 3)).toISOString()).toBe(
 			"2026-10-27T07:00:00.000Z",
 		);
 	});
@@ -729,7 +729,7 @@ describe("durable workflow integration", () => {
 					campaignId: f.campaignId,
 					generation: 1,
 					opensAt,
-					closesAt: feedbackRoundAt(opensAt, 14),
+					closesAt: getFeedbackRoundTime(opensAt, 14),
 				},
 			});
 			await f.t.finishAllScheduledFunctions(() => vi.advanceTimersToNextTimer(), 500);
@@ -758,7 +758,7 @@ describe("durable workflow integration", () => {
 				participant._id,
 				"registered",
 			);
-			vi.setSystemTime(feedbackRoundAt(opensAt, day));
+			vi.setSystemTime(getFeedbackRoundTime(opensAt, day));
 			await f.client.mutation(api.events.registrations.mutations.updateAttendance, {
 				id: registrationId,
 				newStatus: "late",
@@ -937,7 +937,7 @@ describe("closing feedback early", () => {
 		await expect(internalClient.mutation(close, { eventId: f.eventId })).rejects.toThrow(
 			"ikke åpent",
 		);
-		vi.setSystemTime(feedbackRoundAt(opensAt, 3));
+		vi.setSystemTime(getFeedbackRoundTime(opensAt, 3));
 		await f.t.action(send, { inviteId: otherInviteId, generation: 1, round: 3 });
 		expect(await f.t.run((ctx) => ctx.db.query("feedbackDeliveries").collect())).toEqual([]);
 		await f.t.finishAllScheduledFunctions(() => vi.advanceTimersToNextTimer());
@@ -1004,16 +1004,16 @@ describe("delivery status", () => {
 		expect(status).toMatchObject({
 			status: "open",
 			opensAt,
-			closesAt: feedbackRoundAt(opensAt, 14),
+			closesAt: getFeedbackRoundTime(opensAt, 14),
 			invited: 2,
 			responded: 1,
 			failed: 1,
 		});
 		expect(status?.rounds).toEqual([
 			{ round: 0, at: opensAt, sent: 1, delivered: 1, failed: 0 },
-			{ round: 3, at: feedbackRoundAt(opensAt, 3), sent: 0, delivered: 0, failed: 0 },
-			{ round: 7, at: feedbackRoundAt(opensAt, 7), sent: 0, delivered: 0, failed: 0 },
-			{ round: 11, at: feedbackRoundAt(opensAt, 11), sent: 0, delivered: 0, failed: 0 },
+			{ round: 3, at: getFeedbackRoundTime(opensAt, 3), sent: 0, delivered: 0, failed: 0 },
+			{ round: 7, at: getFeedbackRoundTime(opensAt, 7), sent: 0, delivered: 0, failed: 0 },
+			{ round: 11, at: getFeedbackRoundTime(opensAt, 11), sent: 0, delivered: 0, failed: 0 },
 		]);
 	});
 

@@ -1,4 +1,4 @@
-export const HIDDEN_WHEN_DELETED = [
+export const SOFT_DELETED_TABLES = [
 	"accessRights",
 	"billingAddresses",
 	"boardPositions",
@@ -21,9 +21,9 @@ export const HIDDEN_WHEN_DELETED = [
 	"semesters",
 ] as const;
 
-export type SoftDeletedTable = (typeof HIDDEN_WHEN_DELETED)[number];
+export type SoftDeletedTable = (typeof SOFT_DELETED_TABLES)[number];
 
-export const NEVER_HARD_DELETED = [...HIDDEN_WHEN_DELETED, "points"] as const;
+export const NEVER_HARD_DELETED = [...SOFT_DELETED_TABLES, "points"] as const;
 
 export type GuardedTable = (typeof NEVER_HARD_DELETED)[number];
 

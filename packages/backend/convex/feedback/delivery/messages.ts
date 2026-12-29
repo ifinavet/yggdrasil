@@ -1,6 +1,6 @@
 import { type EmailId, vOnEmailEventArgs } from "@convex-dev/resend";
 import { vResultValidator, vWorkflowId } from "@convex-dev/workflow";
-import { feedbackRoundAt } from "@workspace/shared/time";
+import { getFeedbackRoundTime } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
@@ -43,7 +43,7 @@ async function loadDeliveryContext(
 		campaign.retainedAt !== undefined
 	)
 		return null;
-	if (now < feedbackRoundAt(campaign.opensAt, round) || now >= campaign.closesAt) return null;
+	if (now < getFeedbackRoundTime(campaign.opensAt, round) || now >= campaign.closesAt) return null;
 	const event = await ctx.db.get(campaign.eventId);
 	if (!event) return null;
 	const response = await ctx.db

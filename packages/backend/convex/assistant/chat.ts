@@ -1,6 +1,6 @@
 import { HOUR, RateLimiter } from "@convex-dev/rate-limiter";
 import { MAX_ASSISTANT_QUESTION_LENGTH } from "@workspace/shared/constants";
-import { formatDay, osloToday } from "@workspace/shared/time";
+import { formatDay, getOsloDay } from "@workspace/shared/time";
 import { isStepCount, type ModelMessage, streamText } from "ai";
 import { ConvexError, type ObjectType, v } from "convex/values";
 import { components, internal } from "../_generated/api";
@@ -151,7 +151,7 @@ async function findAnswer(
 			stepNumber === MAX_LOOKUP_ROUNDS
 				? { toolChoice: "none", messages: [...sent, { role: "user", content: ANSWER_INSTRUCTION }] }
 				: undefined,
-		instructions: writeInstructions(osloToday(Date.now())),
+		instructions: writeInstructions(getOsloDay(Date.now())),
 		messages,
 		tools,
 		toolCallConcurrency: 1,

@@ -4,7 +4,7 @@ export { capitalize } from "./capitalize";
 export { clamp } from "./clamp";
 export { getConvexErrorMessage, isMissingDocumentError } from "./convex-error";
 export { formatInitials } from "./initials";
-export { andList, formatOrList, splitOrList, sum } from "./list";
+export { formatList, formatOrList, splitOrList, sum } from "./list";
 export { buildNameKey } from "./name-key";
 export { buildPlaceholderKeys } from "./placeholder-keys";
 export { pluralize } from "./pluralize";

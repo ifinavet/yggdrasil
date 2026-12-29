@@ -1,13 +1,13 @@
-import { getDayTerm, osloToday, type SemesterRef } from "../time";
+import { getDayTerm, getOsloDay, type SemesterRef } from "../time";
 
 export const SYSTEM_ALERTS_CHANNEL = "C0C5L3JPSE7";
 
 export function buildAdmissionsChannelNames(applicationStartAt: number, periodId: string) {
-	return buildChannelNames(getDayTerm(osloToday(applicationStartAt)), periodId);
+	return buildChannelNames(getDayTerm(getOsloDay(applicationStartAt)), periodId);
 }
 
 export function listAdmissionsChannelAliases(applicationStartAt: number, periodId: string) {
-	const date = osloToday(applicationStartAt);
+	const date = getOsloDay(applicationStartAt);
 	const semester = getDayTerm(date);
 	const { name, fallbackName } = buildChannelNames(semester, periodId);
 	if (date.slice(5, 7) !== "07") return [name, fallbackName] as const;

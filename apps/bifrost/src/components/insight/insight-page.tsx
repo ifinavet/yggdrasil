@@ -2,13 +2,13 @@
 
 import { api } from "@workspace/backend/convex/api";
 import {
+	formatInsightSemester,
 	formatSemesterCode,
 	isSameSemester,
 	listInsightSemesters,
 	parseSeason,
 	parseSemesterCode,
 	type SemesterScope,
-	semesterName,
 } from "@workspace/shared/insight";
 import { getHourStart, getLatestSemester, isSemesterRunning } from "@workspace/shared/time";
 import { OptionSelect } from "@workspace/ui/components/option-select";
@@ -109,7 +109,7 @@ export function InsightPage() {
 									(candidate) => formatSemesterCode(candidate) === code,
 								);
 								if (!semester) return "Alle semestre";
-								return `${semesterName(semester)}${running && isSameSemester(semester, open) ? " (pågår)" : ""}`;
+								return `${formatInsightSemester(semester)}${running && isSameSemester(semester, open) ? " (pågår)" : ""}`;
 							}}
 							size="sm"
 							aria-label="Semester"

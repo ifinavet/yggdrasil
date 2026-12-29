@@ -1,4 +1,4 @@
-import { osloToday } from "@workspace/shared/time";
+import { getOsloDay } from "@workspace/shared/time";
 import { type Infer, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { loadCompanyWithLogo } from "../../events/queries";
@@ -47,7 +47,7 @@ export async function toEventRow(
 }
 
 export function getEventDate(event: Pick<Doc<"events">, "eventStart">): string {
-	return osloToday(event.eventStart);
+	return getOsloDay(event.eventStart);
 }
 
 export function listPlanEvents(

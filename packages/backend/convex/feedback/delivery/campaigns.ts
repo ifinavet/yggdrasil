@@ -1,8 +1,8 @@
 import { start } from "@convex-dev/workflow";
 import {
 	calculateFeedbackRetention,
-	feedbackOpensAt,
-	feedbackRoundAt,
+	getFeedbackOpening,
+	getFeedbackRoundTime,
 	listLateInvitationReminders,
 } from "@workspace/shared/time";
 import type { FunctionArgs, FunctionReference } from "convex/server";
@@ -88,7 +88,7 @@ export async function syncFeedbackCampaign(
 		return;
 	}
 	if (existing && existing.status !== "scheduled" && existing.formVersionId) return;
-	const opensAt = feedbackOpensAt(event.eventStart);
+	const opensAt = getFeedbackOpening(event.eventStart);
 	if (existing?.status === "scheduled" && existing.opensAt === opensAt) return;
 	if (!(await canScheduleFeedback(ctx, event, opensAt, requireSchedule))) {
 		if (existing?.status === "scheduled" && !(await hasSentForms(ctx, existing)))
@@ -96,7 +96,7 @@ export async function syncFeedbackCampaign(
 		return;
 	}
 	const generation = (existing?.generation ?? 0) + 1;
-	const closesAt = feedbackRoundAt(opensAt, 14);
+	const closesAt = getFeedbackRoundTime(opensAt, 14);
 	const schedule = {
 		status: "scheduled" as const,
 		generation,

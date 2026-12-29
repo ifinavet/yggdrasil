@@ -11,10 +11,10 @@ import { defineTable } from "convex/server";
 import { v } from "convex/values";
 import { billingFields, companyChanges, companyProfile, savedBilling } from "../companies/schema";
 import { softDeleteFields } from "../deletions/fields";
-import { literalUnion } from "../lib/validators";
+import { buildLiteralUnion } from "../lib/validators";
 import { studentDegree } from "../users/students/schema";
 
-export const semesterTerm = literalUnion(SEMESTER_TERMS);
+export const semesterTerm = buildLiteralUnion(SEMESTER_TERMS);
 
 export const applicationPeriodStatus = v.union(
 	v.literal("draft"),
@@ -22,17 +22,17 @@ export const applicationPeriodStatus = v.union(
 	v.literal("closed"),
 );
 
-export const applicationStatus = literalUnion(APPLICATION_STATUSES);
+export const applicationStatus = buildLiteralUnion(APPLICATION_STATUSES);
 
-export const rejectionReason = literalUnion(REJECTION_REASONS);
+export const rejectionReason = buildLiteralUnion(REJECTION_REASONS);
 
-export const declineReason = literalUnion(DECLINE_REASONS);
+export const declineReason = buildLiteralUnion(DECLINE_REASONS);
 
-export const venue = literalUnion(APPLICATION_VENUES);
+export const venue = buildLiteralUnion(APPLICATION_VENUES);
 
-export const wantsToUseEscape = literalUnion(ESCAPE_ANSWERS);
+export const wantsToUseEscape = buildLiteralUnion(ESCAPE_ANSWERS);
 
-export const foodPurchaser = literalUnion(FOOD_PURCHASERS);
+export const foodPurchaser = buildLiteralUnion(FOOD_PURCHASERS);
 
 export const blockedReason = v.union(
 	v.literal("deleted"),

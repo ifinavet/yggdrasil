@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isIsoDate, osloToday } from "../time";
+import { getOsloDay, isIsoDate } from "../time";
 import { buildEmailSchema } from "../validation";
 
 export const CONTACT_FIELDS = ["phone", "birthDate", "privateEmail", "cardNumber"] as const;
@@ -24,7 +24,7 @@ const birthDate = z
 	.trim()
 	.refine(isIsoDate, "Velg en gyldig fødselsdato.")
 	.refine(
-		(date) => date >= EARLIEST_BIRTH_DATE && date <= osloToday(Date.now()),
+		(date) => date >= EARLIEST_BIRTH_DATE && date <= getOsloDay(Date.now()),
 		"Velg en gyldig fødselsdato.",
 	);
 

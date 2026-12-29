@@ -1,5 +1,5 @@
 import { getHolidayName } from "@workspace/shared/board-meetings";
-import { getTermPair, osloToday } from "@workspace/shared/time";
+import { getOsloDay, getTermPair } from "@workspace/shared/time";
 import type { QueryCtx } from "../functions";
 import { findSemester, listSemesterDates } from "../semesterPlanning/semesters/helper";
 import type { Meeting } from "./rules";
@@ -23,7 +23,7 @@ export async function findUpcomingMeetings(ctx: QueryCtx, today: string) {
 
 export async function loadCollisions(ctx: QueryCtx, now: number): Promise<Collision> {
 	const semesters = await Promise.all(
-		getTermPair(osloToday(now)).map(({ year, term }) => findSemester(ctx, year, term)),
+		getTermPair(getOsloDay(now)).map(({ year, term }) => findSemester(ctx, year, term)),
 	);
 	const dates = await Promise.all(
 		semesters.map((semester) => (semester ? listSemesterDates(ctx, semester._id) : [])),
@@ -41,7 +41,7 @@ export async function loadCollisions(ctx: QueryCtx, now: number): Promise<Collis
 }
 
 export async function loadSeries(ctx: QueryCtx, now: number) {
-	const today = osloToday(now);
+	const today = getOsloDay(now);
 	const [settings, upcoming, past, collision] = await Promise.all([
 		findSettings(ctx),
 		findUpcomingMeetings(ctx, today),

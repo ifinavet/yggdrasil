@@ -2,10 +2,10 @@ import { escapeSlack } from "@workspace/shared/slack/alerts";
 import {
 	DATE_PATTERNS,
 	EVENT_PLANNING,
-	eventPlanningAt,
-	feedbackOpensAt,
-	feedbackRoundAt,
 	formatOsloDate,
+	getEventPlanningTime,
+	getFeedbackOpening,
+	getFeedbackRoundTime,
 	REMINDER_DAYS,
 } from "@workspace/shared/time";
 import type { Doc } from "../../_generated/dataModel";
@@ -53,7 +53,10 @@ export function formatEventMessage(
 
 function listParticipantReminders(event: Doc<"events">, now: number) {
 	if (!event.published) return [];
-	const reviewNoticeAt = eventPlanningAt(event.eventStart, EVENT_PLANNING.reminderReviewDaysBefore);
+	const reviewNoticeAt = getEventPlanningTime(
+		event.eventStart,
+		EVENT_PLANNING.reminderReviewDaysBefore,
+	);
 	return reviewNoticeAt > now
 		? [
 				`• Sier fra her ${formatOsloDate(reviewNoticeAt, DATE_PATTERNS.dateTime)} når påminnelsesmailen til de påmeldte er klar til gjennomgang.`,
@@ -74,12 +77,12 @@ function listUpcomingAutomations(event: Doc<"events">, now: number, campaignOpen
 		);
 	automatic.push(...listParticipantReminders(event, now));
 	if (event.feedbackEnabled) {
-		const opensAt = campaignOpensAt ?? feedbackOpensAt(event.eventStart);
+		const opensAt = campaignOpensAt ?? getFeedbackOpening(event.eventStart);
 		if (opensAt > now)
 			automatic.push(
 				`• Sender tilbakemeldingsskjemaet til dem dere registrerer som møtt, ${formatDateTime(opensAt)}.`,
 			);
-		const reminders = REMINDER_DAYS.map((days) => feedbackRoundAt(opensAt, days)).filter(
+		const reminders = REMINDER_DAYS.map((days) => getFeedbackRoundTime(opensAt, days)).filter(
 			(at) => at > now,
 		);
 		if (reminders.length)
@@ -99,7 +102,7 @@ function listUpcomingAutomations(event: Doc<"events">, now: number, campaignOpen
 export function formatWelcomeMessage(event: Doc<"events">, now: number, campaignOpensAt?: number) {
 	const formatDateTime = (at: number) => formatOsloDate(at, DATE_PATTERNS.dateTime);
 	const automatic = listUpcomingAutomations(event, now, campaignOpensAt);
-	const contactAt = eventPlanningAt(event.eventStart, EVENT_PLANNING.channelDaysBefore);
+	const contactAt = getEventPlanningTime(event.eventStart, EVENT_PLANNING.channelDaysBefore);
 	const contact =
 		contactAt > now
 			? `Klargjør første kontakt med bedriften ${formatDateTime(contactAt)}`
@@ -115,12 +118,12 @@ export function formatWelcomeMessage(event: Doc<"events">, now: number, campaign
 		"• Avklar rom, mat og praktisk opplegg med bedriften, og fordel oppgavene mellom dere.",
 		"• Legg inn tilleggsinformasjon og send påminnelsesmailen til de påmeldte i Bifrost.",
 		"• Registrer oppmøte i Bifrost på arrangementsdagen.",
-		...(eventPlanningAt(event.eventStart, EVENT_PLANNING.practicalDaysBefore) > now
+		...(getEventPlanningTime(event.eventStart, EVENT_PLANNING.practicalDaysBefore) > now
 			? [
-					`• Jeg minner hovedansvarlige på det dere skal ta med ${formatDateTime(eventPlanningAt(event.eventStart, EVENT_PLANNING.practicalDaysBefore))}.`,
+					`• Jeg minner hovedansvarlige på det dere skal ta med ${formatDateTime(getEventPlanningTime(event.eventStart, EVENT_PLANNING.practicalDaysBefore))}.`,
 				]
 			: []),
-		`• Send inn utlegg og kvitteringer etter arrangementet. Jeg minner hovedansvarlige på dette ${formatDateTime(eventPlanningAt(event.eventStart, -EVENT_PLANNING.expensesDaysAfter))}.`,
+		`• Send inn utlegg og kvitteringer etter arrangementet. Jeg minner hovedansvarlige på dette ${formatDateTime(getEventPlanningTime(event.eventStart, -EVENT_PLANNING.expensesDaysAfter))}.`,
 		...(event.feedbackEnabled
 			? ["• Se gjennom og godkjenn rapporten når jeg sier fra at den er klar."]
 			: []),

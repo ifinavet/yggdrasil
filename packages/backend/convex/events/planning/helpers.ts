@@ -10,7 +10,7 @@ import {
 	convertOsloDateTime,
 	DATE_PATTERNS,
 	formatOsloDate,
-	osloToday,
+	getOsloDay,
 } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
@@ -207,7 +207,7 @@ export async function parseAnswers(
 		"Kontroller opplysningene.",
 	);
 	try {
-		convertOsloDateTime(osloToday(event.eventStart), parsed.startTime);
+		convertOsloDateTime(getOsloDay(event.eventStart), parsed.startTime);
 	} catch {
 		throw new ConvexError("Velg et klokkeslett som finnes på arrangementsdatoen.");
 	}

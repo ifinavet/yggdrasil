@@ -1,10 +1,10 @@
 import { EVENT_CHECKLIST } from "@workspace/shared/events/checklist";
 import {
+	convertOsloDateTime,
 	DATE_PATTERNS,
 	DAY_MS,
 	formatOsloDate,
-	convertOsloDateTime,
-	osloToday,
+	getOsloDay,
 } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import { z } from "zod";
@@ -40,7 +40,7 @@ const getEventPath = ({ _id }: Doc<"events">) => `/events/${_id}`;
 async function findEvent(ctx: MutationCtx, ...search: Search) {
 	return requireMatch(
 		await searchEvents(ctx, ...search),
-		({ title, eventStart }) => `${title}, ${osloToday(eventStart)}`,
+		({ title, eventStart }) => `${title}, ${getOsloDay(eventStart)}`,
 		"Fant ikke arrangementet. Sjekk navnet i get_events.",
 	);
 }
@@ -71,7 +71,7 @@ export const update: Action = defineAction({
 		const eventStart =
 			input.date || input.time
 				? convertOsloDateTime(
-						input.date ?? osloToday(event.eventStart),
+						input.date ?? getOsloDay(event.eventStart),
 						input.time ?? formatOsloDate(event.eventStart, DATE_PATTERNS.time),
 					)
 				: event.eventStart;

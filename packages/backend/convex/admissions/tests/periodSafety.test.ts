@@ -1,4 +1,4 @@
-import { getDayTerm, osloToday } from "@workspace/shared/time";
+import { getDayTerm, getOsloDay } from "@workspace/shared/time";
 import { expect, it } from "vitest";
 import {
 	buildSubmissionArgs,
@@ -150,7 +150,7 @@ it("soft deletes the period while purging applicant data and allowing the next i
 	const helper = await insertUser(t, "nexthelper@ifinavet.no");
 	await grantRole(t, helper._id, "internal");
 	const next = await adminClient.mutation(api.admissions.mutations.createPeriod, {
-		semester: getDayTerm(osloToday(Date.now())),
+		semester: getDayTerm(getOsloDay(Date.now())),
 		applicationStartAt: now - 1000,
 		applicationEndAt: now + 86400000,
 		interviewStartAt: now + 2 * 86400000,
@@ -248,7 +248,7 @@ it("rejects creation with an expired deadline", async () => {
 	await grantRole(t, helper._id, "internal");
 	await expect(
 		adminClient.mutation(api.admissions.mutations.createPeriod, {
-			semester: getDayTerm(osloToday(Date.now())),
+			semester: getDayTerm(getOsloDay(Date.now())),
 			applicationStartAt: now - 3600000,
 			applicationEndAt: now - 10,
 			interviewStartAt: now + 86400000,

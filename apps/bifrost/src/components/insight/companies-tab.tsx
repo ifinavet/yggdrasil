@@ -11,6 +11,7 @@ import {
 	collectCompanyStats,
 	collectOutboundTargets,
 	filterScopeEvents,
+	formatInsightSemester,
 	formatRating,
 	formatSemesterCode,
 	formatShare,
@@ -21,7 +22,6 @@ import {
 	getNextSemester,
 	getSemesterCodeByTime,
 	type InsightEvent,
-	semesterName,
 } from "@workspace/shared/insight";
 import { formatCount, formatNokFromOre } from "@workspace/shared/products";
 import { Button } from "@workspace/ui/components/button";
@@ -391,7 +391,7 @@ export function CompaniesTab({
 			? [
 					{
 						code: formatSemesterCode(data.target),
-						name: semesterName(data.target),
+						name: formatInsightSemester(data.target),
 						season: data.target.semester,
 						open: false,
 					},
@@ -443,7 +443,7 @@ export function CompaniesTab({
 			dir: flipping ? "asc" : null,
 		});
 	};
-	const targetName = semesterName(data.target).toLowerCase();
+	const targetName = formatInsightSemester(data.target).toLowerCase();
 
 	const rows = stats
 		.filter(

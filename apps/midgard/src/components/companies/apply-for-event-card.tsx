@@ -3,7 +3,7 @@ import { getHuginUrl } from "@workspace/shared/constants/hugin-url";
 import { formatSemesterName } from "@workspace/shared/semester/labels";
 import {
 	formatDay,
-	osloToday,
+	getOsloDay,
 	pickDefaultSemester,
 	type SemesterRef,
 } from "@workspace/shared/time";
@@ -22,7 +22,7 @@ export default async function ApplyForEventCard() {
 	"use cache";
 	cacheLife("minutes");
 
-	const today = osloToday(Date.now());
+	const today = getOsloDay(Date.now());
 	const semester = pickDefaultSemester(
 		today,
 		await fetchQuery(api.semesterPlanning.semesters.queries.listOpenForApplications, {}),

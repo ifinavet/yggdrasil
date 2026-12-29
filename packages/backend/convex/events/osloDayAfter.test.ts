@@ -1,4 +1,4 @@
-import { addOsloDays, eventPlanningAt, feedbackRoundAt } from "@workspace/shared/time";
+import { addOsloDays, getEventPlanningTime, getFeedbackRoundTime } from "@workspace/shared/time";
 import { describe, expect, it } from "vitest";
 
 const parseTimestamp = (iso: string) => Date.parse(iso);
@@ -18,24 +18,24 @@ describe("addOsloDays", () => {
 
 it("keeps planning at 09:00 Oslo on both sides of a clock change", () => {
 	const postSpringTimestamp = parseTimestamp("2026-03-31T14:00:00Z");
-	expect(eventPlanningAt(postSpringTimestamp, 3)).toBe(parseTimestamp("2026-03-28T08:00:00Z"));
-	expect(eventPlanningAt(postSpringTimestamp, 2)).toBe(parseTimestamp("2026-03-29T07:00:00Z"));
+	expect(getEventPlanningTime(postSpringTimestamp, 3)).toBe(parseTimestamp("2026-03-28T08:00:00Z"));
+	expect(getEventPlanningTime(postSpringTimestamp, 2)).toBe(parseTimestamp("2026-03-29T07:00:00Z"));
 	const preAutumnTimestamp = parseTimestamp("2026-10-24T14:00:00Z");
-	expect(eventPlanningAt(preAutumnTimestamp, 0)).toBe(parseTimestamp("2026-10-24T07:00:00Z"));
-	expect(eventPlanningAt(preAutumnTimestamp, -1)).toBe(parseTimestamp("2026-10-25T08:00:00Z"));
+	expect(getEventPlanningTime(preAutumnTimestamp, 0)).toBe(parseTimestamp("2026-10-24T07:00:00Z"));
+	expect(getEventPlanningTime(preAutumnTimestamp, -1)).toBe(parseTimestamp("2026-10-25T08:00:00Z"));
 });
 
 it("keeps feedback rounds at the opening time on both sides of a clock change", () => {
-	expect(feedbackRoundAt(parseTimestamp("2026-03-27T07:00:00Z"), 1)).toBe(
+	expect(getFeedbackRoundTime(parseTimestamp("2026-03-27T07:00:00Z"), 1)).toBe(
 		parseTimestamp("2026-03-28T07:00:00Z"),
 	);
-	expect(feedbackRoundAt(parseTimestamp("2026-03-27T07:00:00Z"), 3)).toBe(
+	expect(getFeedbackRoundTime(parseTimestamp("2026-03-27T07:00:00Z"), 3)).toBe(
 		parseTimestamp("2026-03-30T06:00:00Z"),
 	);
-	expect(feedbackRoundAt(parseTimestamp("2026-10-23T06:00:00Z"), 1)).toBe(
+	expect(getFeedbackRoundTime(parseTimestamp("2026-10-23T06:00:00Z"), 1)).toBe(
 		parseTimestamp("2026-10-24T06:00:00Z"),
 	);
-	expect(feedbackRoundAt(parseTimestamp("2026-10-23T06:00:00Z"), 3)).toBe(
+	expect(getFeedbackRoundTime(parseTimestamp("2026-10-23T06:00:00Z"), 3)).toBe(
 		parseTimestamp("2026-10-26T07:00:00Z"),
 	);
 });

@@ -34,8 +34,8 @@ import {
 	getEventSemesterRange,
 	getHourStart,
 	getLatestSemester,
+	getOsloDay,
 	isSemesterRunning,
-	osloToday,
 	SEMESTER_BY_TERM,
 	TERM_BY_SEMESTER,
 } from "@workspace/shared/time";
@@ -1102,7 +1102,7 @@ async function buildBudget(ctx: QueryCtx, target: InsightSemester, now: number) 
 	const openDates = new Set(dates.filter((date) => !date.closedLabel).map((date) => date.date));
 	const lookupCompany = createCompanyLookup(ctx);
 	const productPrice = createPriceLookup(ctx);
-	const today = osloToday(now);
+	const today = getOsloDay(now);
 	const count = (...statuses: Doc<"companyApplications">["status"][]) =>
 		applications.filter((application) => statuses.includes(application.status)).length;
 	const waiting = count("applied");

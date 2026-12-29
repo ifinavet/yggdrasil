@@ -1,4 +1,4 @@
-import { feedbackRoundAt, REMINDER_DAYS } from "@workspace/shared/time";
+import { getFeedbackRoundTime, REMINDER_DAYS } from "@workspace/shared/time";
 import { v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { internalRoles, requireRole } from "../../auth/accessRights";
@@ -20,7 +20,7 @@ function summarizeRound(
 	const sent = deliveries.filter((delivery) => delivery.round === round);
 	return {
 		round,
-		at: feedbackRoundAt(campaign.opensAt, round),
+		at: getFeedbackRoundTime(campaign.opensAt, round),
 		sent: sent.length,
 		delivered: countBy(sent, ({ outcome }) => outcome === "delivered"),
 		failed: countBy(sent, ({ outcome }) => outcome === "failed"),

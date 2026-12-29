@@ -10,8 +10,8 @@ import type { DataModel, Id, TableNames } from "../_generated/dataModel";
 import type { DatabaseReader, DatabaseWriter } from "../_generated/server";
 import {
 	type GuardedTable,
-	HIDDEN_WHEN_DELETED,
 	NEVER_HARD_DELETED,
+	SOFT_DELETED_TABLES,
 	type SoftDeletedTable,
 } from "./tables";
 
@@ -25,7 +25,7 @@ export type GuardedDatabaseWriter = Omit<DatabaseWriter, "delete"> & {
 const unfiltered = new WeakMap<object, DatabaseReader | DatabaseWriter>();
 
 function isSoftDeletedTable(table: string): table is SoftDeletedTable {
-	return (HIDDEN_WHEN_DELETED as readonly string[]).includes(table);
+	return (SOFT_DELETED_TABLES as readonly string[]).includes(table);
 }
 
 function findTable<Table extends TableNames>(
@@ -78,7 +78,7 @@ function wrapLiveReader(db: DatabaseReader): DatabaseReader {
 				row !== null &&
 				"deletedAt" in row &&
 				row.deletedAt !== undefined &&
-				findTable(db, id, HIDDEN_WHEN_DELETED) !== undefined;
+				findTable(db, id, SOFT_DELETED_TABLES) !== undefined;
 			return hidden ? null : row;
 		},
 	};
@@ -95,7 +95,7 @@ export function guardDatabaseWriter(db: DatabaseWriter): GuardedDatabaseWriter {
 	const reader = wrapLiveReader(db);
 
 	async function requireLive(id: string) {
-		if (findTable(db, id, HIDDEN_WHEN_DELETED) === undefined) return;
+		if (findTable(db, id, SOFT_DELETED_TABLES) === undefined) return;
 		if ((await reader.get(id as Id<SoftDeletedTable>)) === null) {
 			throw new Error(`Update on nonexistent document ID ${id}`);
 		}

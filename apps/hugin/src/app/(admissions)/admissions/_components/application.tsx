@@ -1,7 +1,7 @@
 "use client";
 import { api } from "@workspace/backend/convex/api";
 import { getMidgardUrl } from "@workspace/shared/constants/hugin-url";
-import { getUpcomingTerm, osloToday } from "@workspace/shared/time";
+import { getOsloDay, getUpcomingTerm } from "@workspace/shared/time";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Spinner } from "@workspace/ui/components/spinner";
 
@@ -67,7 +67,7 @@ export default function AdmissionsApplication() {
 			</ApplicationNotice>
 		);
 	if (!context || (!context.isOpen && application?.status !== "submitted")) {
-		const { term } = getUpcomingTerm(osloToday(now));
+		const { term } = getUpcomingTerm(getOsloDay(now));
 		return (
 			<ApplicationNotice title="Søknadsperioden er avsluttet">
 				<p>

@@ -1,7 +1,7 @@
 import { HUGIN_URL } from "@workspace/shared/constants";
 import { LOGO_MESSAGES } from "@workspace/shared/logo";
 import { formatNokFromOre } from "@workspace/shared/products";
-import { osloToday } from "@workspace/shared/time";
+import { getOsloDay } from "@workspace/shared/time";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { collectEmails, extractToken, mockEmailSending } from "../../test/confirmationEmails";
 import {
@@ -38,7 +38,7 @@ const LISTING_PRODUCT = {
 const billing = { ...BILLING_ADDRESS, reference: "Ingrid" };
 
 function calculateFutureDate(days: number) {
-	return osloToday(Date.now() + days * DAY_IN_MS);
+	return getOsloDay(Date.now() + days * DAY_IN_MS);
 }
 
 function buildListing(title: string) {

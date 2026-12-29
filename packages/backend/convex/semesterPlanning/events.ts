@@ -6,7 +6,7 @@ import {
 	convertOsloDateTime,
 	DATE_PATTERNS,
 	formatOsloDate,
-	osloToday,
+	getOsloDay,
 } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -147,7 +147,7 @@ export async function ensureDraftEvent(
 
 	const existing = application.eventId ? await ctx.db.get(application.eventId) : null;
 	if (existing) {
-		if (osloToday(existing.eventStart) !== assignedDate) {
+		if (getOsloDay(existing.eventStart) !== assignedDate) {
 			await moveApplicationWithEvent(ctx, application, existing, assignedDate, actor);
 		}
 		return existing._id;
@@ -292,7 +292,7 @@ async function recordNewEventDate(
 	eventStart: number,
 	actor: Actor,
 ): Promise<void> {
-	const date = osloToday(eventStart);
+	const date = getOsloDay(eventStart);
 	await ctx.db.patch(application._id, { assignedDate: date });
 	await syncEventInvoice(ctx, application, event.hostingCompany, eventStart);
 	await logApplicationActivity(ctx, application._id, "date_assigned", actor, { date });
@@ -404,7 +404,7 @@ export async function syncApplicationWithEvent(
 	const event = await ctx.db.get(eventId);
 	if (!application || !event || !isActiveStatus(application.status)) return;
 
-	const date = osloToday(event.eventStart);
+	const date = getOsloDay(event.eventStart);
 	if (date !== application.assignedDate) {
 		try {
 			await requireAssignableDate(ctx, application, date);

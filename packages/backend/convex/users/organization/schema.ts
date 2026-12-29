@@ -2,7 +2,7 @@ import { MEMBER_FIELDS } from "@workspace/shared/organization/history";
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
 import { softDeleteFields } from "../../deletions/fields";
-import { literalUnion } from "../../lib/validators";
+import { buildLiteralUnion } from "../../lib/validators";
 
 export const contactFields = {
 	contact: v.optional(
@@ -16,7 +16,7 @@ export const contactFields = {
 	contactHistory: v.optional(
 		v.array(
 			v.object({
-				field: literalUnion(MEMBER_FIELDS),
+				field: buildLiteralUnion(MEMBER_FIELDS),
 				before: v.optional(v.string()),
 				after: v.optional(v.string()),
 				changedBy: v.optional(v.id("users")),

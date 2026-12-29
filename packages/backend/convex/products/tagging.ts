@@ -4,14 +4,14 @@ import { adminRoles, requireRole } from "../auth/accessRights";
 import { isSponsoredTime } from "../companies/sponsorship";
 import { loadSemesterEvents } from "../events/helper";
 import { mutation, query } from "../functions";
-import { literalUnion } from "../lib/validators";
+import { buildLiteralUnion } from "../lib/validators";
 import { recordChange } from "./helpers";
 import { resolveEventProduct } from "./sales";
 
 export const MAX_TAGGED_PER_BATCH = 200;
 
 export const eventsForTagging = query({
-	args: { semester: literalUnion(EVENT_SEMESTERS), year: v.number() },
+	args: { semester: buildLiteralUnion(EVENT_SEMESTERS), year: v.number() },
 	handler: async (ctx, { semester, year }) => {
 		await requireRole(ctx, adminRoles);
 		const events = await loadSemesterEvents(ctx, semester, year);

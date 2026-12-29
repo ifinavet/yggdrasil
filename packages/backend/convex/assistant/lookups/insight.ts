@@ -3,6 +3,7 @@ import {
 	type CompanyStats,
 	collectCompanyStats,
 	FIRST_INSIGHT_SEMESTER,
+	formatInsightSemester,
 	formatRating,
 	formatSemesterCode,
 	formatShare,
@@ -12,7 +13,6 @@ import {
 	isSameSemester,
 	isSemesterEvent,
 	listInsightSemesters,
-	semesterName,
 	sumAdmissions,
 	sumSalesByProduct,
 } from "@workspace/shared/insight";
@@ -31,7 +31,7 @@ const MAX_HISTORY = 40;
 const HISTORY_FOR_ALL_INTERNALS = /^(?:event|listing|order|report)-/;
 
 const PATH = "/insight";
-const since = semesterName(FIRST_INSIGHT_SEMESTER).toLowerCase();
+const since = formatInsightSemester(FIRST_INSIGHT_SEMESTER).toLowerCase();
 
 const insight = api.engagement.insight;
 type Figures = {
@@ -95,7 +95,7 @@ export const statistics: Lookup = defineLookup({
 		const semesters = listInsightSemesters(now)
 			.reverse()
 			.map((semester) => ({
-				semester: semesterName(semester),
+				semester: formatInsightSemester(semester),
 				finished: !(isSemesterRunning(now) && isSameSemester(semester, latest)),
 				...getSemesterFigures(semester, { events, students, revenue }),
 			}));
@@ -108,7 +108,7 @@ export const statistics: Lookup = defineLookup({
 		return {
 			title: "Innsikt i Bifrost",
 			path: PATH,
-			data: [{ nextSemester: semesterName(target), ...confirmed }, ...semesters],
+			data: [{ nextSemester: formatInsightSemester(target), ...confirmed }, ...semesters],
 		};
 	},
 });

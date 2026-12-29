@@ -13,7 +13,7 @@ import { postSlackNotice } from "../../iam/slack";
 import { EMAIL_DELIVERY_ERRORS } from "../../lib/emailDelivery";
 import { getBifrostOrigin } from "../../lib/origins";
 import { trackedEmail } from "../../lib/trackedEmail";
-import { literalUnion } from "../../lib/validators";
+import { buildLiteralUnion } from "../../lib/validators";
 import {
 	buildNewOwnerEventId,
 	buildOwnedEventMap,
@@ -393,7 +393,15 @@ export const preview = action({
 	args: {
 		applicationId: v.id("admissionApplications"),
 		expectedRevision: v.number(),
-		kind: literalUnion(["decision", "welcome", "invite", "room", "move", "reminder", "cancel"]),
+		kind: buildLiteralUnion([
+			"decision",
+			"welcome",
+			"invite",
+			"room",
+			"move",
+			"reminder",
+			"cancel",
+		]),
 		room: v.optional(v.string()),
 		startAt: v.optional(v.number()),
 		test: v.optional(v.boolean()),

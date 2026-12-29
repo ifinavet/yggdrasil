@@ -1,10 +1,10 @@
 import { productInputSchema } from "@workspace/shared/products";
-import { osloToday } from "@workspace/shared/time";
+import { getOsloDay } from "@workspace/shared/time";
 import { describe, expect, it } from "vitest";
 import { setupAdminAndEditor } from "../../test/fixtures";
 import { api, internal } from "../_generated/api";
 
-async function createLifecycleFixture(deadline = osloToday(Date.now() + 86400000 * 30)) {
+async function createLifecycleFixture(deadline = getOsloDay(Date.now() + 86400000 * 30)) {
 	const f = await setupAdminAndEditor();
 	const productId = await f.admin.mutation(api.products.mutations.create, {
 		name: "Review product",
@@ -116,7 +116,7 @@ describe("order lifecycle regressions", () => {
 	});
 
 	it("changing product VAT after ordering preserves the pending invoice tax rate", async () => {
-		const f = await createLifecycleFixture(osloToday(Date.now() + 86400000 * 30));
+		const f = await createLifecycleFixture(getOsloDay(Date.now() + 86400000 * 30));
 		const inserted = await f.t.mutation(internal.jobListingOrders.orders.insertOrder, {
 			form: f.form,
 			submissionId: "review-vat",
@@ -140,7 +140,7 @@ describe("order lifecycle regressions", () => {
 	});
 
 	it("purging an abandoned submission preserves a logo used by an approved retry", async () => {
-		const f = await createLifecycleFixture(osloToday(Date.now() + 86400000 * 30));
+		const f = await createLifecycleFixture(getOsloDay(Date.now() + 86400000 * 30));
 		const logo = await f.t.run(async (ctx) => {
 			const id = await ctx.storage.store(new Blob(["logo"], { type: "image/png" }));
 			// biome-ignore lint/suspicious/noExplicitAny: convex-test storage metadata omits contentType.

@@ -1,4 +1,4 @@
-import { EVENT_PLANNING, eventPlanningAt } from "@workspace/shared/time";
+import { EVENT_PLANNING, getEventPlanningTime } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
@@ -10,7 +10,7 @@ export async function prepareDuePlanning(ctx: MutationCtx, event: Doc<"events">,
 	if (
 		event.externalEvent ||
 		event.eventStart <= now ||
-		eventPlanningAt(event.eventStart, EVENT_PLANNING.channelDaysBefore) > now
+		getEventPlanningTime(event.eventStart, EVENT_PLANNING.channelDaysBefore) > now
 	)
 		return;
 	const planning = await ensurePlanning(ctx, event);

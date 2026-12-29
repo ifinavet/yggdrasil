@@ -1,5 +1,5 @@
 import { MAX_SEMESTER_YEAR, MIN_SEMESTER_YEAR } from "@workspace/shared/semester/limits";
-import { getSemesterPeriod, osloToday } from "@workspace/shared/time";
+import { getOsloDay, getSemesterPeriod } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
@@ -15,7 +15,7 @@ export const startSnapshots = internalMutation({
 	returns: v.object({ started: v.array(v.id("semesters")) }),
 	handler: async (ctx, { now }) => {
 		const snapshotTime = now ?? Date.now();
-		const today = osloToday(snapshotTime);
+		const today = getOsloDay(snapshotTime);
 		const open = await ctx.db
 			.query("semesters")
 			.withIndex("by_status", (q) => q.eq("status", "open"))

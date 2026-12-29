@@ -1,5 +1,5 @@
 import { DEFAULT_VAT_RATE } from "@workspace/shared/products";
-import { osloToday } from "@workspace/shared/time";
+import { getOsloDay } from "@workspace/shared/time";
 import type { Doc, Id } from "../_generated/dataModel";
 import { resolveBilling } from "../companies/billingAddresses";
 import { getSponsorStatus } from "../companies/sponsorship";
@@ -103,7 +103,7 @@ async function resolveEventInvoice(
 				billingDetails: billing.address,
 				ehfInvoice: application.billing.ehfInvoice,
 			},
-			invoiceText: `${event.title}, ${osloToday(event.eventStart)}`,
+			invoiceText: `${event.title}, ${getOsloDay(event.eventStart)}`,
 			yourReference: billing.reference,
 			line: {
 				description: event.product?.name ?? product.name,

@@ -1,13 +1,13 @@
 import { getMeetingSemester } from "@workspace/shared/board-meetings";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
-import { formatDay, MINUTE_MS, osloToday, type SemesterRef } from "@workspace/shared/time";
+import { formatDay, getOsloDay, MINUTE_MS, type SemesterRef } from "@workspace/shared/time";
 import { type Infer, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { internalMutation, type MutationCtx, type QueryCtx } from "../functions";
 import { enqueueSystemMessage } from "../iam/notifications";
 import { getBifrostOrigin } from "../lib/origins";
-import { literalUnion } from "../lib/validators";
+import { buildLiteralUnion } from "../lib/validators";
 import { findLatestArchived } from "./archive";
 import {
 	findSettings,
@@ -25,7 +25,7 @@ const LEASE_MS = 5 * MINUTE_MS;
 
 export const noticeJob = v.object({
 	meetingId: v.id("boardMeetings"),
-	kind: literalUnion(["invitation", "change", "cancellation"] as const),
+	kind: buildLiteralUnion(["invitation", "change", "cancellation"] as const),
 	plan: planValidator,
 	announced: v.optional(planValidator),
 	docId: v.optional(v.string()),
@@ -62,7 +62,7 @@ export const startDueNotices = internalMutation({
 		if (!settings) return;
 		const now = Date.now();
 		const [meetings, collision] = await Promise.all([
-			findUpcomingMeetings(ctx, osloToday(now)),
+			findUpcomingMeetings(ctx, getOsloDay(now)),
 			loadCollisions(ctx, now),
 		]);
 		const due = meetings.filter(
@@ -169,7 +169,7 @@ export async function isObsoleteNotice(
 	revision: number,
 ) {
 	const meeting = meetingId && (await ctx.db.get(meetingId));
-	return meeting?.revision !== revision || meeting.date < osloToday(Date.now());
+	return meeting?.revision !== revision || meeting.date < getOsloDay(Date.now());
 }
 
 export { startDueNotices as startDue };

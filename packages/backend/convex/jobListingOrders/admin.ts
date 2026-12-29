@@ -3,7 +3,7 @@ import {
 	buildOrderListingSchema,
 	REJECTION_MAX_LENGTH,
 } from "@workspace/shared/job-listing-orders";
-import { convertOsloDateTime, osloToday } from "@workspace/shared/time";
+import { convertOsloDateTime, getOsloDay } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -234,7 +234,7 @@ export const approve = mutation({
 			? { product: toProductSnapshot(orderedProduct) }
 			: await resolveJobListingProduct(ctx);
 		const publishedAt = Date.now();
-		const deadlineSchema = buildOrderDeadlineSchema(osloToday(publishedAt));
+		const deadlineSchema = buildOrderDeadlineSchema(getOsloDay(publishedAt));
 		for (const item of await listOrderItems(ctx, orderId)) {
 			parseOrThrow(deadlineSchema, item.deadline, "Velg en søknadsfrist.");
 			const listingId = await ctx.db.insert("jobListings", {
@@ -309,7 +309,7 @@ export const updateItem = mutation({
 		await requireConfirmedOrder(ctx, item.orderId);
 		const settings = await loadOrderSettings(ctx);
 		const listing = parseOrThrow(
-			buildOrderListingSchema(settings, osloToday(Date.now())),
+			buildOrderListingSchema(settings, getOsloDay(Date.now())),
 			fields,
 			"Annonsen er ugyldig.",
 		);
