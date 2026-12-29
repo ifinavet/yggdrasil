@@ -1,0 +1,909 @@
+import { NO_POSITION } from "@workspace/shared/organization/position";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	asUser,
+	getProductId,
+	getRefusalMessage,
+	grantRole,
+	insertApplication,
+	insertEvent,
+	insertInternal,
+	insertSemester,
+	insertUser,
+	setup,
+	type TestBackend,
+} from "../../test/fixtures";
+import { api, internal } from "../_generated/api";
+import type { Doc } from "../_generated/dataModel";
+import { refreshEventStats } from "../engagement/stats";
+import { prepareDraft } from "./sources";
+import { searchWeb } from "./web";
+
+const { ask } = api.assistant.chat;
+const questionId = "q1";
+const question = (text: string) => ({ question: text, questionId });
+
+type Sent = {
+	model: string;
+	messages: {
+		role: string;
+		content?: string;
+		tool_call_id?: string;
+		reasoning_details?: unknown;
+	}[];
+	tools: { function: { name: string } }[];
+	tool_choice: string;
+	provider: object;
+};
+
+type WebPages = { found: { text?: string; citations?: object[] }[] };
+
+type Turn = string | { name: string; args: object }[] | number | object[] | WebPages;
+
+const isCalls = (turn: object[]): turn is { name: string; args: object }[] =>
+	turn.every((part) => "args" in part);
+
+function streamed(chunks: object[], end = "data: [DONE]\n\n") {
+	const encoder = new TextEncoder();
+	return new Response(
+		new ReadableStream({
+			start(controller) {
+				controller.enqueue(encoder.encode(": OPENROUTER PROCESSING\n\n"));
+				for (const chunk of chunks)
+					controller.enqueue(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`));
+				controller.enqueue(encoder.encode(end));
+				controller.close();
+			},
+		}),
+	);
+}
+
+const delta = (fields: object, finish_reason: string | null = null) => ({
+	choices: [{ index: 0, delta: fields, finish_reason }],
+});
+
+const inHalves = (text: string) => [text.slice(0, text.length / 2), text.slice(text.length / 2)];
+
+const fakeModel = (...turns: Turn[]) => {
+	const sent: Sent[] = [];
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (_url: string, init: RequestInit) => {
+			sent.push(JSON.parse(String(init.body)));
+			const turn = turns[Math.min(sent.length, turns.length) - 1] ?? "";
+			if (typeof turn === "number") return Response.json({ error: {} }, { status: turn });
+			if (typeof turn === "string")
+				return streamed([
+					...inHalves(turn).map((content) => delta({ role: "assistant", content })),
+					delta({}, "stop"),
+				]);
+			if ("found" in turn) return Response.json({ content: turn.found });
+			if (!isCalls(turn)) return streamed(turn, "");
+			return streamed([
+				...["Først ", "søker jeg."].map((text) =>
+					delta({ reasoning_details: [{ type: "reasoning.text", index: 0, text }] }),
+				),
+				delta({ reasoning_details: [{ type: "reasoning.text", index: 0, signature: "s" }] }),
+				...turn.flatMap(({ name, args }, index) => [
+					delta({
+						tool_calls: [
+							{ index, id: `call-${index}`, type: "function", function: { name, arguments: "" } },
+						],
+					}),
+					...inHalves(JSON.stringify(args)).map((part) =>
+						delta({ tool_calls: [{ index, function: { arguments: part } }] }),
+					),
+				]),
+				delta({}, "tool_calls"),
+			]);
+		}),
+	);
+	const toolResults = () =>
+		(sent.at(-1)?.messages ?? [])
+			.filter(({ role }) => role === "tool")
+			.map(({ content }) => content ?? "");
+	return { sent, toolResults };
+};
+
+async function insertDocument(
+	t: TestBackend,
+	title: string,
+	text: string,
+	overrides: Partial<Doc<"assistantDocuments">> = {},
+) {
+	await t.run(async (ctx) => {
+		const fields = {
+			driveId: title,
+			area: "boardMeetings" as const,
+			title,
+			path: "Styremøter/2026",
+			url: `https://docs.google.com/document/d/${title}/edit`,
+			mimeType: "application/vnd.google-apps.document",
+			modifiedAt: Date.parse("2026-11-24T12:00:00Z"),
+			hasText: true,
+			...overrides,
+		};
+		const documentId = await ctx.db.insert("assistantDocuments", fields);
+		await ctx.db.insert("assistantTexts", { documentId, area: fields.area, content: text });
+	});
+}
+
+async function setupIntern() {
+	const { t, companyId } = await setup();
+	const user = await insertUser(t, "intern@ifinavet.no");
+	await grantRole(t, user._id, "internal");
+	return { t, companyId, user, intern: asUser(t, user) };
+}
+
+const parseRows = (result = ""): Record<string, unknown>[] =>
+	result
+		.split("\n")
+		.slice(1)
+		.map((row) => JSON.parse(row));
+
+beforeEach(() => {
+	vi.useFakeTimers();
+	vi.setSystemTime("2026-12-29T10:00:00Z");
+	vi.stubEnv("OPENROUTER_API_KEY", "key");
+	vi.spyOn(console, "error").mockImplementation(() => undefined);
+});
+afterEach(() => {
+	vi.useRealTimers();
+	vi.unstubAllEnvs();
+	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
+});
+
+describe("asking", () => {
+	it("searches, reads and answers with numbered sources", async () => {
+		const { t, intern } = await setupIntern();
+		await insertDocument(t, "10.11", "Styret drøftet straffepils.");
+		await insertDocument(t, "24.11", "Straffepils ble vedtatt enstemmig.");
+		const { sent, toolResults } = fakeModel(
+			[{ name: "search_documents", args: { queries: ["straffepils", "vedtatt enstemmig"] } }],
+			[{ name: "read_document", args: { number: 1 } }],
+			"Straffepils ble drøftet [2]. Det ble vedtatt etterpå [2, 1]. Tull [9].",
+		);
+		const { answer } = await intern.action(ask, question("Er straffepils vedtatt?"));
+		expect(sent[0]?.provider).toEqual({ only: ["anthropic"], data_collection: "deny" });
+		expect(answer.text).toBe("Straffepils ble drøftet [1]. Det ble vedtatt etterpå [1][2]. Tull.");
+		expect(answer.sources.map(({ title }) => title)).toEqual(["10.11", "24.11"]);
+		expect(answer.sources[1]?.url).toBe("https://docs.google.com/document/d/24.11/edit");
+		expect(toolResults()[1]).toContain("[1] 24.11");
+		expect(JSON.stringify(sent[0]?.messages[0])).toContain("29. desember 2026");
+		const reply = sent[2]?.messages.find(({ reasoning_details }) => reasoning_details);
+		expect(reply?.reasoning_details).toEqual([
+			{ type: "reasoning.text", index: 0, text: "Først søker jeg.", signature: "s" },
+		]);
+	});
+
+	it("opens the documents that a document links to", async () => {
+		const { t, intern } = await setupIntern();
+		const mail = "https://docs.google.com/document/u/2/d/mail-mal_1/edit#heading=h.1";
+		await insertDocument(t, "guide", `Send første mail (${mail}).`);
+		await insertDocument(t, "mail-mal_1", "Hei! Vi gleder oss til bedpres.");
+		const { toolResults } = fakeModel(
+			[
+				{ name: "read_document", args: { link: mail } },
+				{ name: "read_document", args: { link: "https://drive.google.com/open?id=mail-mal_1" } },
+				{ name: "read_document", args: { link: "https://docs.google.com/document/d/other/edit" } },
+				{ name: "read_document", args: { link: "https://example.com" } },
+			],
+			"Send mailen [1].",
+		);
+		const { answer } = await intern.action(ask, question("Hva skriver jeg til bedriften?"));
+		expect(toolResults()[0]).toContain("Vi gleder oss til bedpres");
+		expect(toolResults()[1]).toBe(toolResults()[0]);
+		expect(toolResults().slice(2).join()).not.toMatch(/gleder|Send første/);
+		expect(answer.sources.map(({ title }) => title)).toEqual(["mail-mal_1"]);
+	});
+
+	it("only links to addresses from the documents", async () => {
+		const { t, intern } = await setupIntern();
+		await insertDocument(t, "guide", "Book stand: https://nettskjema.no/a/63288?side[1]=a#/page/1");
+		fakeModel(
+			[{ name: "search_documents", args: { queries: ["stand"] } }],
+			"[Book stand](https://nettskjema.no/a/63288?side[1]=a#/page/1) [1] eller [ring](https://example.com/x).\n\n [1]: #",
+		);
+		const { answer } = await intern.action(ask, question("Hvordan booker jeg stand?"));
+		expect(answer.text).toBe(
+			"[Book stand](https://nettskjema.no/a/63288?side[1]=a#/page/1) [1] eller ring.",
+		);
+	});
+
+	it("links to files in Drive without choosing a Google account for the reader", async () => {
+		const { t, intern } = await setupIntern();
+		const plan = "https://docs.google.com/spreadsheets/u/2/d/plan/edit?gid=7&usp=sharing#gid=7";
+		await insertDocument(t, "guide", `Se ${plan}`, {
+			url: "https://docs.google.com/document/d/guide/edit?usp=drivesdk&ouid=118",
+		});
+		const clean = "https://docs.google.com/spreadsheets/d/plan/edit?gid=7#gid=7";
+		const { toolResults } = fakeModel(
+			[{ name: "search_documents", args: { queries: ["se"] } }],
+			`Se [planen](${clean}) [1].`,
+		);
+		const {
+			answer: { text, sources },
+		} = await intern.action(ask, question("Hvor er planen?"));
+		expect(toolResults()[0]).toContain(`Se ${clean}`);
+		expect(text).toBe(`Se [planen](${clean}) [1].`);
+		expect(sources[0]?.url).toBe("https://docs.google.com/document/d/guide/edit");
+	});
+
+	it("sends the last five saved turns without their old numbers", async () => {
+		const { t, intern } = await setupIntern();
+		await insertDocument(t, "priser", "En bedpres koster 30 000 kr.");
+		const { sent } = fakeModel(
+			[{ name: "search_documents", args: { queries: ["bedpres"] } }],
+			"30 000 kr [1].",
+		);
+		const { conversationId } = await intern.action(ask, question("Hva koster en bedpres?"));
+		const sentNow = () =>
+			sent
+				.at(-1)
+				?.messages.slice(1)
+				.map(({ content }) => content);
+		await intern.action(ask, { ...question("Hva med [30, 40]?"), conversationId });
+		expect(sentNow()).toEqual(["Hva koster en bedpres?", "30 000 kr.", "Hva med [30, 40]?"]);
+		for (const text of ["3", "4", "5", "6", "7"])
+			await intern.action(ask, { ...question(text), conversationId });
+		expect(sentNow()).toHaveLength(11);
+		expect(sentNow()?.[0]).toBe("Hva med [30, 40]?");
+	});
+
+	it("answers with what it has found when the lookups are used up", async () => {
+		const { intern } = await setupIntern();
+		const lookup = [{ name: "list_documents", args: {} }];
+		const { sent } = fakeModel(...Array(7).fill(lookup), "Satsene står i standardvilkårene.");
+		const { answer } = await intern.action(ask, question("Hva koster det å avlyse?"));
+		expect(answer.text).toBe("Satsene står i standardvilkårene.");
+		expect(sent[7]?.messages.at(-1)?.content).toContain("Svar nå");
+	});
+
+	it("stops using tools after seven rounds", async () => {
+		const { intern } = await setupIntern();
+		const { sent } = fakeModel(...Array(7).fill([{ name: "list_documents", args: {} }]), "");
+		expect(await getRefusalMessage(intern.action(ask, question("Hei")))).toContain(
+			"klarte ikke å lage et svar",
+		);
+		expect(sent.map(({ tool_choice }) => tool_choice)).toEqual([...Array(7).fill("auto"), "none"]);
+	});
+
+	it("survives unknown tools and broken arguments", async () => {
+		const { intern } = await setupIntern();
+		const { toolResults } = fakeModel(
+			[
+				{ name: "delete_everything", args: {} },
+				{ name: "toString", args: {} },
+				{ name: "read_document", args: { number: "x" } },
+				{ name: "read_document", args: { number: 7 } },
+			],
+			"Fant ikke svaret.",
+		);
+		await intern.action(ask, question("Hei"));
+		expect(toolResults()).toEqual([
+			expect.stringContaining("delete_everything"),
+			expect.stringContaining("toString"),
+			expect.stringContaining("Invalid input"),
+			"Fant ingenting.",
+		]);
+	});
+});
+
+describe("searching the web", () => {
+	const JOBS = "https://www.bekk.no/jobb";
+	const NEWS = "https://avisen.no/bekk";
+	const search = (query: string) => [{ name: "search_web", args: { query } }];
+	const from = (url: string, title?: string) => ({
+		type: "web_search_result_location",
+		url,
+		title,
+	});
+
+	it("sends only the search words, to Anthropic with one search, and cites the pages", async () => {
+		const { t, intern } = await setupIntern();
+		await insertDocument(t, "referat", "Styret drøftet bedriften i lukket møte.");
+		const { sent, toolResults } = fakeModel(
+			[{ name: "search_documents", args: { queries: ["bedriften"] } }],
+			search("Bekk ansatte 12345678903"),
+			{
+				found: [
+					{},
+					{ text: "- Uten kilde\n- " },
+					{ text: "Bekk har 600 ansatte", citations: [from(NEWS), from(NEWS)] },
+					{ text: ".\n- Søk innen 10. januar" },
+					{ text: "(4-8, 4-9)", citations: [from(JOBS, "Jobb i Bekk")] },
+				],
+			},
+			`Bekk har 600 ansatte [2]. [Søk her](${JOBS}) [3], ikke [her](https://example.com).`,
+		);
+		const { answer } = await intern.action(ask, question("Hva driver Bekk med?"));
+		expect(sent[2]).toMatchObject({
+			model: "anthropic/claude-haiku-5.5",
+			provider: { only: ["anthropic"], data_collection: "deny" },
+			tools: [{ name: "web_search", max_uses: 1 }],
+		});
+		expect(sent[2]?.messages).toHaveLength(1);
+		expect(sent[2]?.messages[0]?.content).toMatch(/^Bekk ansatte (?!12345678903)/);
+		expect(JSON.stringify(sent[2])).not.toMatch(/lukket møte|Hva driver Bekk/);
+		expect(toolResults()[1]).toBe(
+			`[2] ${NEWS} (Nettet, avisen.no)\n${NEWS}\n- Bekk har 600 ansatte.\n\n[3] Jobb i Bekk (Nettet, bekk.no)\n${JOBS}\n- Søk innen 10. januar`,
+		);
+		expect(answer).toEqual({
+			text: `Bekk har 600 ansatte [1]. [Søk her](${JOBS}) [2], ikke her.`,
+			sources: [
+				{ title: NEWS, url: NEWS, detail: "Nettet, avisen.no" },
+				{ title: "Jobb i Bekk", url: JOBS, detail: "Nettet, bekk.no" },
+			],
+		});
+	});
+
+	it("stops after three searches in one question", async () => {
+		const { intern } = await setupIntern();
+		const one = [search("Bekk"), { found: [{ text: "Funnet", citations: [from(JOBS, "Bekk")] }] }];
+		const { sent, toolResults } = fakeModel(...one, ...one, ...one, search("Bekk"), "Ferdig.");
+		await intern.action(ask, question("Søk mye"));
+		expect(sent).toHaveLength(8);
+		expect(toolResults()[2]).toContain("Funnet");
+		expect(toolResults()[3]).toContain("ikke søke mer");
+	});
+
+	it("still answers when the search fails", async () => {
+		const { intern } = await setupIntern();
+		const { toolResults } = fakeModel(search("Bekk"), 500, "Jeg fikk ikke søkt på nettet.");
+		const { answer } = await intern.action(ask, question("Hva driver Bekk med?"));
+		expect(toolResults()).toEqual([expect.stringContaining("Oppslaget feilet")]);
+		expect(answer).toEqual({ text: "Jeg fikk ikke søkt på nettet.", sources: [] });
+	});
+
+	it("does not call the search without a key", async () => {
+		vi.stubEnv("OPENROUTER_API_KEY", "");
+		const { sent } = fakeModel("Aldri brukt");
+		await expect(searchWeb("Bekk")).rejects.toThrow("OPENROUTER_API_KEY is missing");
+		expect(sent).toHaveLength(0);
+	});
+});
+
+describe("progress", () => {
+	const LONG = "Du må først booke stand, og det gjør du senest to uker før arrangementet i Escape.";
+	const { current, stop } = api.assistant.progress;
+	const tool = (name: string, args: object = {}) => ({ name, args });
+
+	it("follows the lookups, only for the one who asks, and is gone afterwards", async () => {
+		const { t, intern } = await setupIntern();
+		await insertDocument(t, "Bedpresguide", "Slik holder du bedpres.");
+		const other = await insertUser(t, "other@ifinavet.no");
+		await grantRole(t, other._id, "internal");
+		fakeModel(
+			[tool("search_documents", { queries: ["bedpres"] })],
+			[tool("read_document", { number: 1 })],
+			[tool("get_products")],
+			"Slik [1].",
+		);
+		const model = fetch;
+		const seen: unknown[] = [];
+		vi.stubGlobal("fetch", async (...request: Parameters<typeof fetch>) => {
+			seen.push(await intern.query(current, { questionId }));
+			expect(await asUser(t, other).query(current, { questionId })).toBeNull();
+			return await model(...request);
+		});
+		await intern.action(ask, question("Hvordan holder jeg en bedpres?"));
+		expect(seen).toEqual([
+			null,
+			{ step: "searching" },
+			{ step: "reading", title: "Bedpresguide" },
+			{ step: "checking" },
+		]);
+		expect(await t.run((ctx) => ctx.db.query("assistantProgress").collect())).toEqual([]);
+	});
+
+	it("shows the answer while it is written, with finished links and sources", async () => {
+		const { t, intern } = await setupIntern();
+		await insertDocument(t, "guide", "Book stand: https://nettskjema.no/a/63288");
+		const start = "Du må først booke stand, og det gjør du senest to uker før arrangementet [1]. ";
+		const parts = [
+			"Kort.",
+			start,
+			"**Husk",
+			" rom** [Book",
+			" stand](https://nett",
+			"skjema.no/a/63288) nå.",
+		];
+		fakeModel([tool("search_documents", { queries: ["stand"] })]);
+		const model = fetch;
+		const seen: (string | undefined)[] = [];
+		const look = async () => {
+			vi.advanceTimersByTime(1000);
+			const row = await intern.query(current, { questionId });
+			if (row?.draft) expect(row.draft.sources.map(({ title }) => title)).toEqual(["guide"]);
+			seen.push(row?.draft?.text);
+		};
+		vi.stubGlobal("fetch", async (...request: Parameters<typeof fetch>) => {
+			if (vi.mocked(model).mock.calls.length === 0) return await model(...request);
+			const left = [...parts];
+			return new Response(
+				new ReadableStream(
+					{
+						async pull(controller) {
+							await look();
+							const content = left.shift();
+							const next = delta(content === undefined ? {} : { content }, content ? null : "stop");
+							controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(next)}\n\n`));
+							if (content === undefined) controller.close();
+						},
+					},
+					{ highWaterMark: 0 },
+				),
+			);
+		});
+		const { answer } = await intern.action(ask, question("Hvordan booker jeg stand?"));
+		const shown = `Kort.${start.trim()}`;
+		expect(new Set(seen)).toEqual(new Set([undefined, shown, `${shown} **Husk rom**`]));
+		expect(answer.text).toBe(
+			`${shown} **Husk rom** [Book stand](https://nettskjema.no/a/63288) nå.`,
+		);
+	});
+
+	it.each([
+		["Kort.", null],
+		[`${LONG} **Husk`, `${LONG} **Husk**`],
+		[`${LONG} [Book stand](https://nett`, LONG],
+		[`${LONG} [Book`, LONG],
+		[`${LONG} [Book stand](https://nettskjema.no)`, `${LONG} [Book stand](https://nettskjema.no)`],
+	])("shows only finished links and bold text in %s", (text, shown) => {
+		expect(prepareDraft(text)).toBe(shown);
+	});
+
+	it.each([
+		["stops with an error", { error: { message: "overloaded" }, choices: [] }],
+		["just ends", delta({ content: " og" })],
+	])("does not take half an answer for a whole one when the model %s", async (_, last) => {
+		const { t, intern } = await setupIntern();
+		fakeModel([delta({ content: "Straffepils ble vedtatt" }), last]);
+		expect(await getRefusalMessage(intern.action(ask, question("Hei")))).toContain(
+			"svarer ikke akkurat nå",
+		);
+		expect(await t.run((ctx) => ctx.db.query("assistantProgress").collect())).toEqual([]);
+	});
+
+	it("gives up when the model stops writing", async () => {
+		const { intern } = await setupIntern();
+		vi.stubGlobal("fetch", async () => {
+			const written = `data: ${JSON.stringify(delta({ content: LONG }))}\n\n`;
+			return new Response(
+				new ReadableStream({
+					start: (controller) => controller.enqueue(new TextEncoder().encode(written)),
+				}),
+			);
+		});
+		const refusal = getRefusalMessage(intern.action(ask, question("Hei")));
+		await vi.advanceTimersByTimeAsync(91_000);
+		expect(await refusal).toContain("svarer ikke akkurat nå");
+	});
+
+	it("is gone when the question fails, but not the progress of another question", async () => {
+		const { t, user, intern } = await setupIntern();
+		const rows = () => t.run((ctx) => ctx.db.query("assistantProgress").collect());
+		fakeModel([tool("list_documents")], 503);
+		await getRefusalMessage(intern.action(ask, question("Hei")));
+		expect(await rows()).toEqual([]);
+		const { report, finish } = internal.assistant.progress;
+		const other = { userId: user._id, questionId: "other" };
+		await t.mutation(report, { ...other, step: "searching" });
+		await t.mutation(report, { userId: user._id, questionId, step: "reading" });
+		await t.mutation(finish, { userId: user._id, questionId });
+		expect(await intern.query(current, { questionId: "other" })).toEqual({ step: "searching" });
+		expect(await rows()).toHaveLength(1);
+	});
+
+	it.each([
+		["before the first lookup", 0],
+		["after a lookup", 1],
+		["just before the answer is finished", 2],
+	])("cancels the model and saves nothing when stopped %s", async (_, stopAt) => {
+		const { t, intern } = await setupIntern();
+		const { sent } = fakeModel([tool("list_documents")], [tool("get_products")], LONG);
+		const model = fetch;
+		vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+			if (sent.length === stopAt) await intern.mutation(stop, { questionId });
+			if (sent.length === stopAt && stopAt < 2) {
+				await vi.advanceTimersByTimeAsync(1000);
+				init.signal?.throwIfAborted();
+			}
+			return await model(url, init);
+		});
+		expect(await getRefusalMessage(intern.action(ask, question("Hei")))).toContain("stoppet");
+		expect(sent).toHaveLength(stopAt < 2 ? stopAt : 3);
+		expect(await intern.query(api.assistant.conversations.list, {})).toEqual([]);
+		expect(await t.run((ctx) => ctx.db.query("assistantProgress").collect())).toEqual([]);
+	});
+
+	it("only stops your own question", async () => {
+		const { t, intern } = await setupIntern();
+		const other = await insertUser(t, "other@ifinavet.no");
+		await grantRole(t, other._id, "internal");
+		fakeModel("Ferdig svar.");
+		await asUser(t, other).mutation(stop, { questionId });
+		const { answer } = await intern.action(ask, question("Hei"));
+		expect(answer.text).toBe("Ferdig svar.");
+	});
+});
+
+describe("Bifrost sources", () => {
+	it("gives resources, but never unpublished ones", async () => {
+		const { t, intern } = await setupIntern();
+		await t.run(async (ctx) => {
+			const resource = { excerpt: "", updatedAt: Date.now() };
+			await ctx.db.insert("resources", {
+				...resource,
+				title: "Kaffeguide",
+				content:
+					'<p><strong>Slik</strong> lager du kaffe &amp; te: <a href="https://nettskjema.no/a/1">skjema</a></p>',
+				published: true,
+			});
+			await ctx.db.insert("resources", {
+				...resource,
+				title: "Utkast",
+				content: "<p>Hemmelig kaffe</p>",
+				published: false,
+			});
+		});
+		const { toolResults } = fakeModel(
+			[
+				{ name: "search_documents", args: { queries: ["kaffe"] } },
+				{ name: "list_documents", args: {} },
+			],
+			"Se guiden [1].",
+		);
+		const { answer } = await intern.action(ask, question("Hvordan lager jeg kaffe?"));
+		expect(answer.sources[0]?.url).toMatch(/\/resources\//);
+		expect(toolResults()[0]).toContain(
+			"Slik lager du kaffe & te: skjema https://nettskjema.no/a/1",
+		);
+		expect(toolResults().join()).not.toMatch(/Utkast|Hemmelig/);
+	});
+
+	it("puts resources before equally good documents, also within an area", async () => {
+		const { t } = await setupIntern();
+		await insertDocument(t, "Gammel guide", "Slik bestiller du pizza.");
+		await t.run((ctx) =>
+			ctx.db.insert("resources", {
+				title: "Bestille mat",
+				content: "<p>Slik bestiller du pizza.</p>",
+				excerpt: "",
+				published: true,
+				owner: "Bedriftskontakt",
+				updatedAt: Date.parse("2026-12-01T12:00:00Z"),
+				reviewedAt: Date.parse("2026-11-01T12:00:00Z"),
+			}),
+		);
+		for (const area of [undefined, "boardMeetings" as const]) {
+			const found = await t.query(internal.assistant.library.search, { queries: ["pizza"], area });
+			expect(found.map(({ title }) => title)).toEqual(["Bestille mat", "Gammel guide"]);
+			expect(found[0]?.detail).toBe(
+				"Ressurser i Bifrost, ansvarlig Bedriftskontakt, gjennomgått 01.11.2026, sist endret 01.12.2026",
+			);
+		}
+	});
+
+	it("lists the resources that were changed last first", async () => {
+		const { t } = await setupIntern();
+		await t.run(async (ctx) => {
+			for (const [title, updatedAt] of [
+				["Endret sist", 2],
+				["Laget sist", 1],
+			] as const)
+				await ctx.db.insert("resources", {
+					title,
+					updatedAt,
+					content: "",
+					excerpt: "",
+					published: true,
+				});
+		});
+		const found = await t.query(internal.assistant.library.list, {});
+		expect(found.map(({ title }) => title)).toEqual(["Endret sist", "Laget sist"]);
+	});
+
+	it("gives positions, prices and events, but no contact details", async () => {
+		const { t, companyId, user, intern } = await setupIntern();
+		await insertInternal(t, user._id, "Bedriftskontakt", { contact: { phone: "41234567" } });
+		const groupId = await t.run((ctx) =>
+			ctx.db.insert("internalGroups", { name: "Webgruppa", description: "Lager nettsidene" }),
+		);
+		const member = await insertUser(t, "member@ifinavet.no");
+		await insertInternal(t, member._id, NO_POSITION, { groupId });
+		await insertEvent(t, companyId, {
+			title: "Bedpres med Testbedrift",
+			eventStart: Date.parse("2027-02-09T16:00:00Z"),
+			registrationOpens: Date.parse("2027-02-02T11:00:00Z"),
+		});
+		await t.run((ctx) =>
+			ctx.db.insert("products", {
+				name: "Ordinær bedpres",
+				shortDescription: "",
+				longDescription: "",
+				category: "event",
+				unitPriceOre: 3_000_000,
+				vatRate: 25,
+				sortOrder: 1,
+				active: true,
+			}),
+		);
+		const { toolResults } = fakeModel(
+			[
+				{ name: "get_organization", args: {} },
+				{ name: "get_products", args: {} },
+				{ name: "get_events", args: { semester: "vår", year: 2027 } },
+			],
+			"Ok [1][2][3].",
+		);
+		await intern.action(ask, question("Hvem, hva og når?"));
+		const [organization, products, events] = toolResults();
+		expect(parseRows(organization)).toEqual([
+			{
+				internals: 2,
+				board: [{ position: "Bedriftskontakt", name: "Test Testesen" }],
+				groups: [{ name: "Webgruppa", description: "Lager nettsidene", internals: 1 }],
+			},
+		]);
+		expect(organization).not.toContain("41234567");
+		expect(parseRows(products)[0]).toMatchObject({
+			name: "Ordinær bedpres",
+			unitPriceOre: expect.stringMatching(/^30\s000\skr$/),
+		});
+		expect(parseRows(events)[0]).toMatchObject({
+			title: "Bedpres med Testbedrift",
+			companyName: "Testbedrift",
+			eventStart: "09.02.2027 17:00",
+			registrationOpens: "02.02.2027 12:00",
+		});
+	});
+});
+
+describe("pages in Bifrost", () => {
+	const listing = {
+		type: "Internship" as const,
+		teaser: "",
+		description: "",
+		applicationUrl: "https://example.com",
+		published: true,
+		deadline: Date.parse("2027-01-15T11:00:00Z"),
+		contactIds: [],
+	};
+
+	async function setupHistory() {
+		const { t, companyId, user, intern } = await setupIntern();
+		const eventStart = Date.parse("2026-10-20T16:00:00Z");
+		const eventId = await insertEvent(t, companyId, {
+			title: "Høstbedpres",
+			eventStart,
+			registrationOpens: Date.parse("2026-10-05T10:00:00Z"),
+			participationLimit: 4,
+			product: {
+				productId: await getProductId(t, "regularEvent"),
+				name: "Ordinær bedpres",
+				unitPriceOre: 3_000_000,
+				vatRate: 25,
+			},
+		});
+		const [came, missed] = [
+			await insertUser(t, "kom@student.no", { lastName: "Deltakersen" }),
+			await insertUser(t, "uteble@student.no", { lastName: "Deltakersen" }),
+		];
+		await t.run(async (ctx) => {
+			for (const [userId, attendanceStatus] of [
+				[came._id, "confirmed"],
+				[missed._id, "no_show"],
+			] as const)
+				await ctx.db.insert("registrations", {
+					eventId,
+					userId,
+					status: "registered",
+					registrationTime: eventStart - 1000,
+					attendanceStatus,
+				});
+			await ctx.db.insert("eventOrganizers", { eventId, userId: user._id, role: "hovedansvarlig" });
+			const campaignId = await ctx.db.insert("feedbackCampaigns", {
+				eventId,
+				status: "closed",
+				opensAt: eventStart,
+				closesAt: eventStart + 1,
+				generation: 1,
+			});
+			const question = { required: true, answered: 2 };
+			await ctx.db.insert("feedbackReports", {
+				campaignId,
+				eventId,
+				eventTitle: "Høstbedpres",
+				eventStart,
+				companyName: "Testbedrift",
+				recipientEmail: "kontakt@testbedrift.no",
+				status: "approved",
+				questions: [
+					{
+						...question,
+						key: "satisfaction",
+						type: "rating",
+						label: "Hvor fornøyd var du?",
+						buckets: [
+							{ value: "4", label: "4", count: 1 },
+							{ value: "5", label: "5", count: 1 },
+						],
+					},
+					{ ...question, key: "comment", type: "text", label: "Noe mer?", buckets: [] },
+				],
+				totalResponses: 2,
+				buildCursor: null,
+				revision: 1,
+				retentionAt: Date.now() + 1_000_000,
+			});
+			await refreshEventStats(ctx, eventId);
+		});
+		return { t, companyId, intern };
+	}
+
+	const lookUp = async (
+		intern: Awaited<ReturnType<typeof setupIntern>>["intern"],
+		...calls: { name: string; args: object }[]
+	) => {
+		const { toolResults } = fakeModel(calls, "Ok [1].");
+		const { answer } = await intern.action(ask, question("Hva viser Bifrost?"));
+		return { results: toolResults(), sources: answer.sources };
+	};
+	const autumn = { semester: "høst", year: 2026 };
+	const plain = (text = "") => text.replaceAll(/[^\S\n]/g, " ");
+
+	it("gives statistics per semester", async () => {
+		const { intern } = await setupHistory();
+		const { results, sources } = await lookUp(intern, { name: "get_statistics", args: {} });
+		expect(sources[0]?.url).toMatch(/\/insight$/);
+		expect(parseRows(plain(results[0]))[1]).toMatchObject({
+			semester: expect.stringMatching(/^høsten 2026$/i),
+			finished: true,
+			eventsHeld: 1,
+			registered: 2,
+			seats: 4,
+			attendance: { rate: "50 %", attended: 1, seats: 2 },
+			satisfaction: { average: "4,5 av 5", answers: 2 },
+			salesOre: "30 000 kr",
+			products: [{ name: "Ordinær bedpres", ore: "30 000 kr", quantity: 1 }],
+		});
+	});
+
+	it("gives earlier events with who is responsible, but never who took part or what they wrote", async () => {
+		const { t, intern } = await setupHistory();
+		const semesterId = await insertSemester(t);
+		await insertApplication(t, semesterId, { orgNumber: "123456789" });
+		const { results } = await lookUp(
+			intern,
+			{ name: "get_events", args: autumn },
+			{ name: "get_companies", args: {} },
+			{ name: "get_companies", args: { name: "testbedrift" } },
+			{ name: "get_event_feedback", args: { ...autumn, about: "høstbedpres" } },
+		);
+		const [events, companies, company, feedback] = results.map((text) => parseRows(plain(text)));
+		expect(events?.[0]).toMatchObject({
+			title: "Høstbedpres",
+			eventStart: "20.10.2026 18:00",
+			registeredCount: 2,
+			participationLimit: 4,
+			leadName: expect.stringContaining("Testesen"),
+		});
+		expect(companies?.[1]).toMatchObject({
+			name: "Testbedrift",
+			events: 1,
+			lastEvent: "20.10.2026 18:00",
+			attendance: "50 %",
+		});
+		expect(company?.[0]?.history).toEqual([
+			{ at: "20.10.2026 18:00", label: "Arrangement: Høstbedpres", detail: "Publisert" },
+		]);
+		expect(feedback?.[0]?.questions).toEqual([
+			{
+				question: "Hvor fornøyd var du?",
+				answers: [
+					{ label: "4", count: 1 },
+					{ label: "5", count: 1 },
+				],
+			},
+		]);
+		expect(results.join()).not.toMatch(/Noe mer|Deltakersen|kontakt@|student\.no|Søknad,/);
+	});
+
+	it("gives job listings and the semester plan", async () => {
+		const { t, companyId, intern } = await setupIntern();
+		const semesterId = await insertSemester(t);
+		await t.run(async (ctx) => {
+			await ctx.db.insert("semesterDates", { semesterId, date: "2027-02-09" });
+			await ctx.db.insert("semesterDates", {
+				semesterId,
+				date: "2027-02-11",
+				closedLabel: "Karrieredag",
+			});
+			await ctx.db.insert("jobListings", { ...listing, title: "Sommerjobb", company: companyId });
+		});
+		const { results } = await lookUp(
+			intern,
+			{ name: "get_job_listings", args: {} },
+			{ name: "get_semester_plan", args: { semester: "vår", year: 2027 } },
+			{ name: "get_semester_plan", args: { semester: "vår", year: 2031 } },
+		);
+		expect(parseRows(results[0])).toEqual([
+			{
+				title: "Sommerjobb",
+				companyName: "Testbedrift",
+				type: "Internship",
+				deadline: "15.01.2027 12:00",
+				published: true,
+			},
+		]);
+		expect(parseRows(results[1])).toEqual([
+			{
+				applicationPeriod: "åpen",
+				applicationDeadline: "2026-12-04",
+				dates: [{ date: "2027-02-09" }, { date: "2027-02-11", closedLabel: "Karrieredag" }],
+				events: [],
+			},
+		]);
+		expect(results[2]).toBe("Fant ingenting.");
+	});
+
+	it("answers without a lookup that fails", async () => {
+		const { t, companyId, intern } = await setupIntern();
+		await t.run(async (ctx) => {
+			const company = await ctx.db.get(companyId);
+			if (company) await ctx.db.delete(company.logo);
+			await ctx.db.insert("jobListings", { ...listing, title: "Uten logo", company: companyId });
+		});
+		const { results } = await lookUp(
+			intern,
+			{ name: "get_job_listings", args: {} },
+			{ name: "get_products", args: {} },
+		);
+		expect(results[0]).toContain("Oppslaget feilet");
+		expect(results[1]).toContain("Produkter og priser");
+	});
+});
+
+describe("limits", () => {
+	it("refuses people without a role before calling the model", async () => {
+		const { t } = await setup();
+		const { sent } = fakeModel("Nei.");
+		const student = asUser(t, await insertUser(t, "student@uio.no"));
+		for (const caller of [t, student])
+			expect(await getRefusalMessage(caller.action(ask, question("Hei")))).toContain(
+				"Unauthorized",
+			);
+		expect(sent).toEqual([]);
+	});
+
+	it("refuses an empty and a very long question", async () => {
+		const { intern } = await setupIntern();
+		fakeModel("Hei.");
+		expect(await getRefusalMessage(intern.action(ask, question("  ")))).toBe("Skriv et spørsmål.");
+		expect(await getRefusalMessage(intern.action(ask, question("a".repeat(2001))))).toContain(
+			"høyst 2000 tegn",
+		);
+	});
+
+	it("limits how much one person can ask", async () => {
+		const { intern } = await setupIntern();
+		fakeModel("Hei.");
+		for (let asked = 0; asked < 15; asked++) await intern.action(ask, question("Hei"));
+		expect(await getRefusalMessage(intern.action(ask, question("Hei")))).toContain("spurt mye");
+	});
+
+	it("says what is wrong when the model cannot be used", async () => {
+		const { intern } = await setupIntern();
+		const refusal = () => getRefusalMessage(intern.action(ask, question("Hei")));
+		fakeModel("Hei.");
+		vi.stubEnv("OPENROUTER_API_KEY", undefined);
+		expect(await refusal()).toContain("får ikke brukt språkmodellen");
+		vi.stubEnv("OPENROUTER_API_KEY", "key");
+		fakeModel(402);
+		expect(await refusal()).toContain("får ikke brukt språkmodellen");
+		fakeModel(503);
+		expect(await refusal()).toContain("svarer ikke akkurat nå");
+	});
+});

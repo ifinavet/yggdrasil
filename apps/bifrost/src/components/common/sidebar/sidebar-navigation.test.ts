@@ -4,6 +4,7 @@ import { type SidebarSection, sidebarNavigation, visibleSections } from "./sideb
 
 function flags(overrides: Partial<Record<GatedFeature, boolean>> = {}) {
 	return {
+		assistant: false,
 		food: false,
 		...overrides,
 	};
@@ -42,6 +43,16 @@ describe("visibleSections", () => {
 
 		expect(items(false)).not.toContain("Mat");
 		expect(items(true)).toContain("Mat");
+	});
+
+	it("shows Spør Navet only when the assistant flag is on", () => {
+		const items = (assistant: boolean) =>
+			visibleSections("main", flags({ assistant })).flatMap((section) =>
+				section.items.map((item) => item.title),
+			);
+
+		expect(items(false)).not.toContain("Spør Navet");
+		expect(items(true)).toContain("Spør Navet");
 	});
 
 	it("shows Innsikt and Organisasjon to everyone", () => {

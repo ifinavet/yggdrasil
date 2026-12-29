@@ -1,0 +1,40 @@
+import { formatNokFromOre } from "@workspace/shared/products";
+import { DATE_PATTERNS, EVENT_SEMESTERS, formatOsloDate } from "@workspace/shared/time";
+import { z } from "zod";
+import type { ActionCtx } from "../../functions";
+
+const FIRST_TIMESTAMP = Date.UTC(2010, 0);
+const TIME = `${DATE_PATTERNS.numericDate} ${DATE_PATTERNS.time}`;
+
+export type Found = Readonly<{ title: string; path: string; data: unknown }>;
+
+type Definition<Input> = Readonly<{
+	description: string;
+	input: z.ZodType<Input>;
+	find: (ctx: ActionCtx, input: Input) => Promise<Found | Found[]>;
+}>;
+
+export type Lookup = Definition<unknown>;
+
+export function defineLookup<Input>({ description, input, find }: Definition<Input>): Lookup {
+	return { description, input, find: (ctx, args) => find(ctx, input.parse(args)) };
+}
+
+export const noInput = z.object({});
+export const semesterInput = z.object({
+	semester: z.enum(EVENT_SEMESTERS),
+	year: z.number().int().min(2000).max(2100),
+});
+
+function formatValue(key: string, value: unknown) {
+	if (value === null || value === "") return undefined;
+	if (typeof value !== "number") return value;
+	if (/(?:^o|O)re$/.test(key)) return formatNokFromOre(value);
+	return value >= FIRST_TIMESTAMP ? formatOsloDate(value, TIME) : value;
+}
+
+export function formatData(data: unknown) {
+	return Array.isArray(data)
+		? data.map((row) => JSON.stringify(row, formatValue)).join("\n")
+		: JSON.stringify(data, formatValue);
+}

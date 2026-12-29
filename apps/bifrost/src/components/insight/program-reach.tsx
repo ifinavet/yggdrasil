@@ -1,6 +1,7 @@
 "use client";
 
 import {
+	formatShare,
 	type ProgramReachRow,
 	programReach,
 	type ReachGroup,
@@ -13,7 +14,6 @@ import {
 	INSIGHT_LIGHT_COLOR,
 	PRIMARY_SERIES_COLOR,
 } from "@/components/common/chart-colors";
-import { formatShare } from "./format";
 import { InsightPanel, InsightTable } from "./insight-panel";
 import { TipMuted, TipSwatch, useTip } from "./tooltip";
 

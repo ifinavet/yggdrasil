@@ -9,6 +9,8 @@ import {
 	collectOutboundTargets,
 	companyKind,
 	eventsInScope,
+	formatRating,
+	formatShare,
 	getAttendance,
 	getComeback,
 	getDemand,
@@ -36,7 +38,7 @@ import {
 import { CompanyMap, CompanyTenure, OutboundTargets, RevenueByCompany } from "./company-portfolio";
 import { CompanyOffers, FirstProductReturns, TopCompanies } from "./company-purchases";
 import { FilterSelect } from "./filter-select";
-import { formatRating, formatShare, niceCeiling, wholePercent } from "./format";
+import { niceCeiling, wholePercent } from "./format";
 import { scopeCode, trendColumns, useInsight } from "./insight-context";
 import { InsightPanel, type Legend } from "./insight-panel";
 import { useSeasonFilter } from "./season-filter";

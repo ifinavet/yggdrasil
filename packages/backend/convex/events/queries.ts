@@ -139,6 +139,7 @@ export const getAll = query({
 					title: event.title,
 					eventStart: event.eventStart,
 					registrationOpens: event.registrationOpens,
+					location: event.location,
 					participationLimit: event.participationLimit,
 					externalEvent: event.externalEvent,
 					published: event.published,

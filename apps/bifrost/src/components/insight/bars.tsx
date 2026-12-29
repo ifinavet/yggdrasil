@@ -1,11 +1,11 @@
 "use client";
 
 import type { BarRow } from "@workspace/shared/insight";
+import { formatShare } from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
 import { OptionSelect } from "@workspace/ui/components/option-select";
 import type { CSSProperties, ReactNode } from "react";
 import { PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
-import { formatShare } from "./format";
 import { InsightPanel, InsightTable, type Legend } from "./insight-panel";
 import { useTip } from "./tooltip";
 import { useIsPhone } from "./use-insight-params";

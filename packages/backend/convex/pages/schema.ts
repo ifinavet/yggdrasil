@@ -14,7 +14,7 @@ export const pagesSchema = {
 		updatedAt: v.number(),
 		owner: v.optional(v.string()),
 		reviewedAt: v.optional(v.number()),
-	}),
+	}).searchIndex("search_content", { searchField: "content", filterFields: ["published"] }),
 
 	resourceFavorites: defineTable({
 		userId: v.id("users"),

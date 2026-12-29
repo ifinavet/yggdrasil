@@ -145,4 +145,18 @@ crons.interval(
 	{},
 );
 
+crons.cron(
+	"Read new and changed documents for the assistant",
+	"30 2 * * *",
+	internal.assistant.sync.start,
+	{},
+);
+
+crons.cron(
+	"Erase old conversations with the assistant",
+	"15 4 * * *",
+	internal.assistant.conversations.eraseExpired,
+	{},
+);
+
 export default crons;

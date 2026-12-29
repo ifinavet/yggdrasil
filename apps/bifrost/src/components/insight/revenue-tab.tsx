@@ -3,11 +3,13 @@
 import type { api } from "@workspace/backend/convex/api";
 import { JOB_TYPES } from "@workspace/shared/constants";
 import {
+	formatShare,
 	insightSemester,
 	sameDateLastYear,
 	sameSemester,
 	semesterCode,
 	semesterName,
+	sumSalesByProduct,
 } from "@workspace/shared/insight";
 import { formatCount, formatNokFromOre, kronerToOre } from "@workspace/shared/products";
 import type { FunctionReturnType } from "convex/server";
@@ -21,7 +23,7 @@ import {
 } from "@/components/common/chart-colors";
 import { BarList, type Breakdown, Breakdowns, RowShell, Rows } from "./bars";
 import { declineBreakdown } from "./decline-reasons";
-import { formatShare, niceCeiling } from "./format";
+import { niceCeiling } from "./format";
 import { scopeCode, trendColumns, useInsight } from "./insight-context";
 import { InsightTable, type Legend } from "./insight-panel";
 import { useSeasonFilter } from "./season-filter";
@@ -33,18 +35,6 @@ type SaleRow = RevenueData["rows"][number];
 
 function sumRevenueOre(rows: readonly SaleRow[]) {
 	return rows.reduce((total, row) => total + row.ore, 0);
-}
-
-function sumSalesByProduct(rows: readonly SaleRow[]) {
-	const products = new Map<string, { ore: number; quantity: number }>();
-	for (const row of rows) {
-		const current = products.get(row.product) ?? { ore: 0, quantity: 0 };
-		products.set(row.product, {
-			ore: current.ore + row.ore,
-			quantity: current.quantity + row.quantity,
-		});
-	}
-	return products;
 }
 
 function averagePrice(rows: readonly SaleRow[]) {

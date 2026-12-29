@@ -1,11 +1,11 @@
 "use client";
 
-import { type AttendanceRow, ratio } from "@workspace/shared/insight";
+import { type AttendanceRow, formatShare, ratio } from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
 import { cn } from "@workspace/ui/lib/utils";
 import { INSIGHT_ACCENT_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
 import { type Breakdown, type BreakdownControls, rowsBreakdown } from "./bars";
-import { formatShare, isUnknownLabel } from "./format";
+import { isUnknownLabel } from "./format";
 import { InsightTable, type Legend } from "./insight-panel";
 import { TipMuted, useTip } from "./tooltip";
 

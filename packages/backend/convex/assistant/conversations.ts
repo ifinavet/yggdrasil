@@ -1,0 +1,158 @@
+import { ASSISTANT_RETENTION_DAYS } from "@workspace/shared/constants";
+import { DAY_MS } from "@workspace/shared/time";
+import { ConvexError, v } from "convex/values";
+import { internal } from "../_generated/api";
+import type { Id } from "../_generated/dataModel";
+import { internalRoles, requireRole } from "../auth/accessRights";
+import {
+	internalMutation,
+	internalQuery,
+	type MutationCtx,
+	mutation,
+	type QueryCtx,
+	query,
+} from "../functions";
+import { hasStopped, removeStaleProgress, STOPPED } from "./progress";
+import { answerFields } from "./schema";
+
+const MAX_LISTED = 100;
+const MAX_TURNS = 50;
+const MAX_TITLE_LENGTH = 80;
+const ERASED_AT_ONCE = 5;
+
+const conversationId = v.id("assistantConversations");
+const turn = v.object({ question: v.string(), answer: v.object(answerFields) });
+
+async function requireOwnConversation(
+	ctx: QueryCtx | MutationCtx,
+	id: Id<"assistantConversations">,
+) {
+	const { _id: userId } = await requireRole(ctx, internalRoles);
+	const conversation = await ctx.db.get(id);
+	if (conversation?.userId !== userId)
+		throw new ConvexError("Samtalen er slettet. Start en ny samtale.");
+	return conversation;
+}
+
+const getTurns = (ctx: QueryCtx | MutationCtx, id: Id<"assistantConversations">) =>
+	ctx.db
+		.query("assistantTurns")
+		.withIndex("by_conversationId", (q) => q.eq("conversationId", id))
+		.collect();
+
+async function getOwnTurns(ctx: QueryCtx, id: Id<"assistantConversations">) {
+	await requireOwnConversation(ctx, id);
+	return (await getTurns(ctx, id)).map(({ question, answer }) => ({ question, answer }));
+}
+
+export const list = query({
+	args: {},
+	returns: v.array(v.object({ _id: conversationId, title: v.string(), updatedAt: v.number() })),
+	handler: async (ctx) => {
+		const { _id: userId } = await requireRole(ctx, internalRoles);
+		const conversations = await ctx.db
+			.query("assistantConversations")
+			.withIndex("by_userId_and_updatedAt", (q) => q.eq("userId", userId))
+			.order("desc")
+			.take(MAX_LISTED);
+		return conversations.map(({ _id, title, updatedAt }) => ({ _id, title, updatedAt }));
+	},
+});
+
+export const turns = query({
+	args: { conversationId },
+	returns: v.array(turn),
+	handler: (ctx, args) => getOwnTurns(ctx, args.conversationId),
+});
+
+export const history = internalQuery({
+	args: { conversationId },
+	returns: v.array(turn),
+	handler: async (ctx, args) => {
+		const earlier = await getOwnTurns(ctx, args.conversationId);
+		if (earlier.length >= MAX_TURNS)
+			throw new ConvexError("Samtalen er blitt for lang. Start en ny samtale.");
+		return earlier;
+	},
+});
+
+export const save = internalMutation({
+	args: { conversationId: v.optional(conversationId), questionId: v.string(), ...turn.fields },
+	returns: conversationId,
+	handler: async (ctx, { conversationId: existing, questionId, question, answer }) => {
+		const { _id: userId } = await requireRole(ctx, internalRoles);
+		if (await hasStopped(ctx, { userId, questionId })) throw new ConvexError(STOPPED);
+		const updatedAt = Date.now();
+		if (existing) {
+			await requireOwnConversation(ctx, existing);
+			await ctx.db.patch(existing, { updatedAt });
+		}
+		const id =
+			existing ??
+			(await ctx.db.insert("assistantConversations", {
+				userId,
+				title: question.replaceAll(/\s+/g, " ").slice(0, MAX_TITLE_LENGTH),
+				updatedAt,
+			}));
+		await ctx.db.insert("assistantTurns", { conversationId: id, question, answer });
+		return id;
+	},
+});
+
+async function eraseConversation(ctx: MutationCtx, id: Id<"assistantConversations">) {
+	for (const { _id } of await getTurns(ctx, id)) await ctx.db.delete(_id);
+	await ctx.db.delete(id);
+}
+
+type Erasure = { userId?: Id<"users">; until: number };
+
+export async function eraseConversations(ctx: MutationCtx, { userId, until }: Erasure) {
+	const conversations = ctx.db.query("assistantConversations");
+	const erased = await (userId
+		? conversations.withIndex("by_userId", (q) =>
+				q.eq("userId", userId).lt("_creationTime", until + 1),
+			)
+		: conversations.withIndex("by_updatedAt", (q) => q.lte("updatedAt", until))
+	).take(ERASED_AT_ONCE);
+	for (const { _id } of erased) await eraseConversation(ctx, _id);
+	if (erased.length === ERASED_AT_ONCE)
+		await ctx.scheduler.runAfter(0, internal.assistant.conversations.erase, { userId, until });
+}
+
+export const erase = internalMutation({
+	args: { userId: v.optional(v.id("users")), until: v.number() },
+	returns: v.null(),
+	handler: async (ctx, erasure) => {
+		await eraseConversations(ctx, erasure);
+		return null;
+	},
+});
+
+export const eraseExpired = internalMutation({
+	args: {},
+	returns: v.null(),
+	handler: async (ctx) => {
+		await eraseConversations(ctx, { until: Date.now() - ASSISTANT_RETENTION_DAYS * DAY_MS });
+		await removeStaleProgress(ctx);
+		return null;
+	},
+});
+
+export const remove = mutation({
+	args: { conversationId },
+	returns: v.null(),
+	handler: async (ctx, args) => {
+		await eraseConversation(ctx, (await requireOwnConversation(ctx, args.conversationId))._id);
+		return null;
+	},
+});
+
+export const removeAll = mutation({
+	args: {},
+	returns: v.null(),
+	handler: async (ctx) => {
+		const { _id: userId } = await requireRole(ctx, internalRoles);
+		await eraseConversations(ctx, { userId, until: Date.now() });
+		return null;
+	},
+});

@@ -1,0 +1,206 @@
+import { toPlainText } from "@react-email/render";
+import { DATE_PATTERNS, formatDay, formatOsloDate, osloToday } from "@workspace/shared/time";
+import { type Infer, v } from "convex/values";
+import type { Doc } from "../_generated/dataModel";
+import { internalRoles, requireRole } from "../auth/accessRights";
+import { internalQuery, type QueryCtx } from "../functions";
+import { bifrostOrigin } from "../lib/origins";
+import { fullName } from "../users/names";
+import { loadBoard } from "../users/organization/queries";
+import { getText } from "./documents";
+import { area, sourceFields } from "./schema";
+import { AREAS } from "./scope";
+
+const RESOURCES = "Ressurser i Bifrost";
+const MAX_SEARCH_WORDS = 16;
+const HITS_PER_QUERY = 8;
+const MAX_HITS = 12;
+const MAX_LISTED = 150;
+const SNIPPET_LENGTH = 600;
+const RANK_OFFSET = 10;
+const RESOURCE_WEIGHT = 1.5;
+
+const entry = v.object({ ...sourceFields, key: v.string(), text: v.optional(v.string()) });
+export type Entry = Infer<typeof entry>;
+
+export const callerId = internalQuery({
+	args: {},
+	returns: v.id("users"),
+	handler: async (ctx) => (await requireRole(ctx, internalRoles))._id,
+});
+
+const formatDate = (timestamp: number) => formatOsloDate(timestamp, DATE_PATTERNS.numericDate);
+const describeChange = (timestamp: number) => `sist endret ${formatDate(timestamp)}`;
+
+function describeDocument(row: Doc<"assistantDocuments">): Entry {
+	const meeting = row.meetingDate && `møte ${formatDay(row.meetingDate, "numeric")}`;
+	return {
+		key: row._id,
+		title: row.title,
+		url: row.url,
+		detail: [AREAS[row.area], row.path, meeting, describeChange(row.modifiedAt)]
+			.filter(Boolean)
+			.join(", "),
+	};
+}
+
+function describeResource(row: Doc<"resources">): Entry {
+	return {
+		key: row._id,
+		title: row.title,
+		url: `${bifrostOrigin()}/resources/${row._id}`,
+		detail: [
+			RESOURCES,
+			row.owner && `ansvarlig ${row.owner}`,
+			row.reviewedAt && `gjennomgått ${formatDate(row.reviewedAt)}`,
+			describeChange(row.updatedAt),
+		]
+			.filter(Boolean)
+			.join(", "),
+	};
+}
+
+function getSearchWords(query: string) {
+	return (query.toLocaleLowerCase("nb").match(/[\p{L}\p{N}]+/gu) ?? []).slice(0, MAX_SEARCH_WORDS);
+}
+
+function getSnippet(text: string, query: string) {
+	const lower = text.toLocaleLowerCase("nb");
+	const longestFirst = getSearchWords(query).sort((a, b) => b.length - a.length);
+	const found = longestFirst.map((word) => lower.indexOf(word)).find((index) => index >= 0) ?? 0;
+	const start = Math.max(0, found - SNIPPET_LENGTH / 3);
+	return text.slice(start, start + SNIPPET_LENGTH).trim();
+}
+
+async function searchDocuments(ctx: QueryCtx, query: string, only?: Doc<"assistantTexts">["area"]) {
+	const texts = await ctx.db
+		.query("assistantTexts")
+		.withSearchIndex("search_content", (q) => {
+			const search = q.search("content", query);
+			return only ? search.eq("area", only) : search;
+		})
+		.take(HITS_PER_QUERY);
+	return await Promise.all(
+		texts.map(async ({ documentId, content }) => {
+			const row = await ctx.db.get(documentId);
+			return row && { ...describeDocument(row), text: getSnippet(content, query) };
+		}),
+	);
+}
+
+async function searchResources(ctx: QueryCtx, query: string) {
+	const rows = await ctx.db
+		.query("resources")
+		.withSearchIndex("search_content", (q) => q.search("content", query).eq("published", true))
+		.take(HITS_PER_QUERY);
+	return rows.map((row) => ({
+		...describeResource(row),
+		text: getSnippet(toPlainText(row.content), query),
+	}));
+}
+
+export const search = internalQuery({
+	args: { queries: v.array(v.string()), area: v.optional(area) },
+	returns: v.array(entry),
+	handler: async (ctx, args) => {
+		const queries = args.queries.map((query) => getSearchWords(query).join(" ")).filter(Boolean);
+		const lists = await Promise.all(
+			queries.flatMap((query) => [
+				searchDocuments(ctx, query, args.area).then((found) => ({ found, weight: 1 })),
+				searchResources(ctx, query).then((found) => ({ found, weight: RESOURCE_WEIGHT })),
+			]),
+		);
+		const hits = new Map<string, { found: Entry; score: number }>();
+		for (const { found: list, weight } of lists)
+			for (const [rank, found] of list.entries()) {
+				if (!found) continue;
+				const hit = hits.get(found.key) ?? { found, score: 0 };
+				hit.score += weight / (RANK_OFFSET + rank);
+				hits.set(found.key, hit);
+			}
+		return [...hits.values()]
+			.sort((a, b) => b.score - a.score)
+			.slice(0, MAX_HITS)
+			.map(({ found }) => found);
+	},
+});
+
+export const list = internalQuery({
+	args: { area: v.optional(area) },
+	returns: v.array(entry),
+	handler: async (ctx, args) => {
+		const only = args.area;
+		if (!only) {
+			const resources = await ctx.db.query("resources").collect();
+			return resources
+				.filter(({ published }) => published)
+				.sort((a, b) => b.updatedAt - a.updatedAt)
+				.slice(0, MAX_LISTED)
+				.map(describeResource);
+		}
+		const rows = await ctx.db
+			.query("assistantDocuments")
+			.withIndex("by_area_and_modifiedAt", (q) => q.eq("area", only))
+			.order("desc")
+			.collect();
+		const getDay = (row: Doc<"assistantDocuments">) => row.meetingDate ?? osloToday(row.modifiedAt);
+		return rows
+			.filter(({ hasText }) => hasText)
+			.sort((a, b) => getDay(b).localeCompare(getDay(a)))
+			.slice(0, MAX_LISTED)
+			.map(describeDocument);
+	},
+});
+
+async function findDocument(ctx: QueryCtx, key: string) {
+	const id = ctx.db.normalizeId("assistantDocuments", key);
+	if (id) return await ctx.db.get(id);
+	return await ctx.db
+		.query("assistantDocuments")
+		.withIndex("by_driveId", (q) => q.eq("driveId", key))
+		.first();
+}
+
+export const read = internalQuery({
+	args: { key: v.string() },
+	returns: v.union(v.null(), entry),
+	handler: async (ctx, { key }) => {
+		const row = await findDocument(ctx, key);
+		if (row) {
+			const text = await getText(ctx, row._id);
+			return text && { ...describeDocument(row), text: text.content };
+		}
+		const resourceId = ctx.db.normalizeId("resources", key);
+		const resource = resourceId && (await ctx.db.get(resourceId));
+		if (!resource?.published) return null;
+		return { ...describeResource(resource), text: toPlainText(resource.content) };
+	},
+});
+
+export const organization = internalQuery({
+	args: {},
+	returns: v.object({
+		internals: v.number(),
+		board: v.array(v.object({ position: v.string(), name: v.optional(v.string()) })),
+		groups: v.array(v.object({ name: v.string(), description: v.string(), internals: v.number() })),
+	}),
+	handler: async (ctx) => {
+		const [internals, board, groups] = await Promise.all([
+			ctx.db.query("internals").collect(),
+			loadBoard(ctx),
+			ctx.db.query("internalGroups").collect(),
+		]);
+		return {
+			internals: internals.length,
+			board: board.map(({ user, position }) => ({
+				position: position.name,
+				name: user ? fullName(user) : undefined,
+			})),
+			groups: groups.map(({ _id, name, description }) => ({
+				name,
+				description,
+				internals: internals.filter(({ groupId }) => groupId === _id).length,
+			})),
+		};
+	},
+});

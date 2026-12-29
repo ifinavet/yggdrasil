@@ -1,4 +1,5 @@
 import type { RefinementCtx } from "zod";
+import { clamp } from "../utils/clamp";
 import { DEGREE_TYPES, DEGREE_YEARS, type Degree, NEXT_DEGREE } from "./degrees";
 import { PROGRAM_DEGREES, STUDY_PROGRAMS, type StudyProgram } from "./programs";
 
@@ -17,7 +18,7 @@ export function fittingDegree(program: string, degree: Degree) {
 
 export function fittingYear(degree: Degree, year: number) {
 	const { first, last } = DEGREE_YEARS[degree];
-	return Math.min(Math.max(year, first), last);
+	return clamp(year, first, last);
 }
 
 export function listYears(degree: Degree) {

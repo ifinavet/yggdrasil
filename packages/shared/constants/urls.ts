@@ -17,6 +17,7 @@ export const GOOGLE_CALENDAR_DEFAULT_SCOPES = [
 export const GOOGLE_DRIVE_API_URL = "https://www.googleapis.com/drive/v3/files";
 export const GOOGLE_DOCS_API_URL = "https://docs.googleapis.com/v1/documents";
 export const GOOGLE_DRIVE_SCOPE = "https://www.googleapis.com/auth/drive";
+export const GOOGLE_DRIVE_READ_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
 export const BOARD_MEETINGS_FOLDER_ID = "1LzhUSleaceYwF4rP8tYUskEL9FZrQH0F";
 
 export const SLACK_CHANNEL_URL = "https://slack.com/app_redirect?channel=";

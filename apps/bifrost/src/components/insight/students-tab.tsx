@@ -3,6 +3,8 @@
 import type { api } from "@workspace/backend/convex/api";
 import {
 	averageRating,
+	formatRating,
+	formatShare,
 	ratio,
 	sameSemester,
 	semesterCode,
@@ -20,14 +22,7 @@ import {
 import { AdmissionTrend, applicantBreakdowns } from "./admission-insight";
 import { BarList, type Breakdown, Breakdowns, RowShell, Rows, Track } from "./bars";
 import { FilterSelect } from "./filter-select";
-import {
-	formatRating,
-	formatShare,
-	niceCeiling,
-	percentCeiling,
-	ratingFloor,
-	wholePercent,
-} from "./format";
+import { niceCeiling, percentCeiling, ratingFloor, wholePercent } from "./format";
 import { scopeCode, trendColumns, useInsight } from "./insight-context";
 import { InsightTable } from "./insight-panel";
 import { ProgramReachPanel } from "./program-reach";

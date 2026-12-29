@@ -19,6 +19,7 @@ function overviewEvent(overrides: Partial<OverviewEvent> = {}): OverviewEvent {
 		title: "Workshop med JetBrains",
 		eventStart: AFTER_NOW,
 		registrationOpens: BEFORE_NOW,
+		location: "Escape",
 		participationLimit: 50,
 		externalEvent: false,
 		published: true,

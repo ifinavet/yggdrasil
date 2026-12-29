@@ -1,4 +1,5 @@
 import { MAX_LISTINGS_PER_ORDER } from "@workspace/shared/job-listing-orders";
+import { clamp } from "@workspace/shared/utils";
 import { z } from "zod";
 import { emptyCompanyReview } from "@/lib/company-changes";
 
@@ -76,7 +77,7 @@ export function emptyOrderForm(): OrderFormValues {
 }
 
 export function resizeListings(listings: readonly ListingValues[], size: number): ListingValues[] {
-	const target = Math.min(Math.max(size, 1), MAX_LISTINGS_PER_ORDER);
+	const target = clamp(size, 1, MAX_LISTINGS_PER_ORDER);
 	if (target <= listings.length) return listings.slice(0, target);
 	return [...listings, ...Array.from({ length: target - listings.length }, () => emptyListing())];
 }

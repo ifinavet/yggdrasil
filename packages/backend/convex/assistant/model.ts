@@ -1,0 +1,27 @@
+import { openrouter } from "@openrouter/ai-sdk-provider";
+import { APICallError, LoadAPIKeyError } from "ai";
+import { ConvexError } from "convex/values";
+
+const DEFAULT_MODEL = "anthropic/claude-sonnet-5.6";
+
+export const PROVIDER = { only: ["anthropic"], data_collection: "deny" as const };
+
+const UNAVAILABLE = "Assistenten svarer ikke akkurat nå. Prøv igjen om litt.";
+const NOT_CONNECTED = "Spør Navet får ikke brukt språkmodellen. Si fra til webansvarlig.";
+
+const MESSAGES: Record<number, string> = {
+	401: NOT_CONNECTED,
+	402: NOT_CONNECTED,
+	403: NOT_CONNECTED,
+	429: "Assistenten får for mange spørsmål akkurat nå. Prøv igjen om litt.",
+};
+
+export const getLanguageModel = () =>
+	openrouter.chat(process.env.ASSISTANT_MODEL || DEFAULT_MODEL, { provider: PROVIDER });
+
+export function toModelError(error: unknown) {
+	const status = APICallError.isInstance(error) ? error.statusCode : undefined;
+	console.error("The model did not answer", status ?? (error instanceof Error && error.name));
+	if (LoadAPIKeyError.isInstance(error)) return new ConvexError(NOT_CONNECTED);
+	return new ConvexError((status && MESSAGES[status]) || UNAVAILABLE);
+}

@@ -23,6 +23,7 @@ export function SidebarContentGroup({
 }>) {
 	const rootPathSegment = usePathname().split("/")[1];
 	const enabled: Record<GatedFeature, boolean> = {
+		assistant: useFeatureEnabled("assistant"),
 		food: useFeatureEnabled("food"),
 	};
 	const sections = visibleSections(items, enabled);
