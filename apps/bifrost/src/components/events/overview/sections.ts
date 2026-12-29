@@ -3,7 +3,10 @@ import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import type { FunctionReturnType } from "convex/server";
 import { matchesAny } from "@/lib/search";
 
-export type OverviewEvent = FunctionReturnType<typeof api.events.queries.getAll>[number];
+export type OverviewEvent = Omit<
+	FunctionReturnType<typeof api.events.queries.getAll>[number],
+	"myRole"
+>;
 
 export type FeedbackStatus = NonNullable<OverviewEvent["feedbackStatus"]>;
 

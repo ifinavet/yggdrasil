@@ -151,6 +151,7 @@ export const getAll = query({
 					leadName:
 						organizers.find((organizer) => organizer.role === "hovedansvarlig")?.name ?? null,
 					viewerRole,
+					myRole: viewerRole,
 					registeredCount: registered + pending,
 					waitlistCount: waitlist,
 					feedbackStatus,

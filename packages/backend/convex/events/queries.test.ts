@@ -185,12 +185,17 @@ describe("getAll", () => {
 		expect(eventById.get(helped)).toMatchObject({
 			leadName: "Daniel Brunvoll",
 			viewerRole: "medhjelper",
+			myRole: "medhjelper",
 		});
 		expect(eventById.get(led)).toMatchObject({
 			leadName: "Test Testesen",
 			viewerRole: "hovedansvarlig",
 		});
-		expect(eventById.get(unstaffedEventId)).toMatchObject({ leadName: null, viewerRole: null });
+		expect(eventById.get(unstaffedEventId)).toMatchObject({
+			leadName: null,
+			viewerRole: null,
+			myRole: null,
+		});
 	});
 
 	it("reports open and scheduled feedback campaigns", async () => {

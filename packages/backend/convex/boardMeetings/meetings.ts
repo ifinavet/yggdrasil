@@ -38,6 +38,7 @@ const meetingRow = v.object({
 	status: meetingStatus,
 	collision: v.optional(v.string()),
 	noticeDate: v.optional(v.string()),
+	noticeOn: v.optional(v.string()),
 	error: v.optional(v.string()),
 	secretary: v.optional(v.string()),
 	secretaryId: v.optional(v.id("users")),
@@ -85,11 +86,13 @@ async function createRowBuilder(ctx: QueryCtx, series: Series, meetings: readonl
 			docUrl: docId && buildDocUrl(docId),
 		};
 		if (date < today) return { ...row, status: cancelled ? "cancelled" : "held", suggestions: [] };
+		const noticeDate = resolveNoticeDate(meeting, settings, today);
 		return {
 			...row,
 			status: getNoticeStatus(meeting, collision(date)),
 			collision: collision(date),
-			noticeDate: resolveNoticeDate(meeting, settings, today),
+			noticeDate,
+			noticeOn: noticeDate,
 			error: lastError,
 			suggestions: suggestDates(date, {
 				today,
