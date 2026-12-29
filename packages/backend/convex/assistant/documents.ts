@@ -6,7 +6,7 @@ import { fileFields } from "./schema";
 const MAX_TEXT_LENGTH = 60_000;
 const CUT_NOTICE = "\n\n[Dokumentet er lengre enn dette. Resten er ikke med her.]";
 
-export async function textFor(ctx: QueryCtx, documentId: Id<"assistantDocuments">) {
+export async function getText(ctx: QueryCtx, documentId: Id<"assistantDocuments">) {
 	return await ctx.db
 		.query("assistantTexts")
 		.withIndex("by_documentId", (q) => q.eq("documentId", documentId))
@@ -14,11 +14,11 @@ export async function textFor(ctx: QueryCtx, documentId: Id<"assistantDocuments"
 }
 
 async function removeText(ctx: MutationCtx, documentId: Id<"assistantDocuments">) {
-	const text = await textFor(ctx, documentId);
+	const text = await getText(ctx, documentId);
 	if (text) await ctx.db.delete(text._id);
 }
 
-async function meetingDates(ctx: MutationCtx) {
+async function getMeetingDates(ctx: MutationCtx) {
 	const [archived, planned] = await Promise.all([
 		ctx.db.query("boardMeetingArchive").collect(),
 		ctx.db.query("boardMeetings").collect(),
@@ -29,10 +29,10 @@ async function meetingDates(ctx: MutationCtx) {
 }
 
 export const reconcile = internalMutation({
-	args: { files: v.array(v.object(fileFields)) },
+	args: { files: v.array(v.object(fileFields)), listedAt: v.number() },
 	returns: v.array(v.object({ id: v.id("assistantDocuments"), file: v.object(fileFields) })),
-	handler: async (ctx, { files }) => {
-		const dates = await meetingDates(ctx);
+	handler: async (ctx, { files, listedAt }) => {
+		const dates = await getMeetingDates(ctx);
 		const rows = await ctx.db.query("assistantDocuments").collect();
 		const stored = new Map(rows.map((row) => [row.driveId, row]));
 		const unread: { id: Id<"assistantDocuments">; file: (typeof files)[number] }[] = [];
@@ -51,7 +51,8 @@ export const reconcile = internalMutation({
 			);
 			if (changed || row.hasText === undefined) unread.push({ id: row._id, file });
 		}
-		for (const { _id } of stored.values()) {
+		for (const { _id, _creationTime } of stored.values()) {
+			if (_creationTime > listedAt) continue;
 			await removeText(ctx, _id);
 			await ctx.db.delete(_id);
 		}
@@ -74,7 +75,7 @@ async function storeText(
 		area: file.area,
 		content: `${file.title}\n${file.path}\n\n${cut}`,
 	};
-	const previous = await textFor(ctx, id);
+	const previous = await getText(ctx, id);
 	if (previous) await ctx.db.replace(previous._id, fields);
 	else await ctx.db.insert("assistantTexts", fields);
 }

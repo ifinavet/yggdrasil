@@ -31,15 +31,15 @@ async function requireOwn(ctx: QueryCtx | MutationCtx, id: Id<"assistantConversa
 	return conversation;
 }
 
-const turnsOf = (ctx: QueryCtx | MutationCtx, id: Id<"assistantConversations">) =>
+const getTurns = (ctx: QueryCtx | MutationCtx, id: Id<"assistantConversations">) =>
 	ctx.db
 		.query("assistantTurns")
 		.withIndex("by_conversationId", (q) => q.eq("conversationId", id))
 		.collect();
 
-async function ownTurns(ctx: QueryCtx, id: Id<"assistantConversations">) {
+async function getOwnTurns(ctx: QueryCtx, id: Id<"assistantConversations">) {
 	await requireOwn(ctx, id);
-	return (await turnsOf(ctx, id)).map(({ question, answer }) => ({ question, answer }));
+	return (await getTurns(ctx, id)).map(({ question, answer }) => ({ question, answer }));
 }
 
 export const list = query({
@@ -59,14 +59,14 @@ export const list = query({
 export const turns = query({
 	args: { conversationId },
 	returns: v.array(turn),
-	handler: (ctx, args) => ownTurns(ctx, args.conversationId),
+	handler: (ctx, args) => getOwnTurns(ctx, args.conversationId),
 });
 
 export const history = internalQuery({
 	args: { conversationId },
 	returns: v.array(turn),
 	handler: async (ctx, args) => {
-		const earlier = await ownTurns(ctx, args.conversationId);
+		const earlier = await getOwnTurns(ctx, args.conversationId);
 		if (earlier.length >= MAX_TURNS)
 			throw new ConvexError("Samtalen er blitt for lang. Start en ny samtale.");
 		return earlier;
@@ -97,7 +97,7 @@ export const save = internalMutation({
 });
 
 async function eraseConversation(ctx: MutationCtx, id: Id<"assistantConversations">) {
-	for (const { _id } of await turnsOf(ctx, id)) await ctx.db.delete(_id);
+	for (const { _id } of await getTurns(ctx, id)) await ctx.db.delete(_id);
 	await ctx.db.delete(id);
 }
 

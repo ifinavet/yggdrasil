@@ -307,6 +307,15 @@ describe("reading Drive", () => {
 		expect(console.warn).toHaveBeenCalledWith("Stor.docx is too large for the assistant");
 	});
 
+	it("does not remove a document that a newer run has added", async () => {
+		fakeDrive([driveFile("a", "24.11", BOARD_MEETINGS_FOLDER_ID)]);
+		const { t } = await setup();
+		await runSync(t);
+		const { reconcile } = internal.assistant.documents;
+		await t.mutation(reconcile, { files: [], listedAt: 0 });
+		expect(await t.query(library.search, { queries: ["teksten"] })).toHaveLength(1);
+	});
+
 	it("does not replace a newer text with an older one", async () => {
 		fakeDrive([driveFile("a", "24.11", BOARD_MEETINGS_FOLDER_ID)]);
 		const { t } = await setup();
@@ -359,6 +368,7 @@ describe("reading Drive", () => {
 		expect(await titles(t, "groups")).toEqual(["Ansvar"]);
 		state.files.splice(1, 1);
 		state.shared = [BOARD_MEETINGS_FOLDER_ID];
+		vi.setSystemTime("2026-12-30T10:00:00Z");
 		await runSync(t);
 		expect(await titles(t, "boardMeetings")).toEqual(["24.11"]);
 		expect(await titles(t, "groups")).toEqual([]);

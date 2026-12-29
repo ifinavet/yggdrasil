@@ -59,7 +59,7 @@ export async function searchWeb(query: string): Promise<Entry[]> {
 		key: url,
 		url,
 		title,
-		detail: `Nettet · ${new URL(url).host.replace(/^www\./, "")}`,
+		detail: `Nettet, ${new URL(url).host.replace(/^www\./, "")}`,
 		text: [url, ...found].join("\n"),
 	}));
 }

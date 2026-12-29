@@ -7,7 +7,7 @@ import { internalQuery, type QueryCtx } from "../functions";
 import { bifrostOrigin } from "../lib/origins";
 import { fullName } from "../users/names";
 import { loadBoard } from "../users/organization/queries";
-import { textFor } from "./documents";
+import { getText } from "./documents";
 import { area, sourceFields } from "./schema";
 import { AREAS } from "./scope";
 
@@ -40,7 +40,7 @@ function describeDocument(row: Doc<"assistantDocuments">): Entry {
 		url: row.url,
 		detail: [AREAS[row.area], row.path, meeting, changedOn(row.modifiedAt)]
 			.filter(Boolean)
-			.join(" · "),
+			.join(", "),
 	};
 }
 
@@ -56,7 +56,7 @@ function describeResource(row: Doc<"resources">): Entry {
 			changedOn(row.updatedAt),
 		]
 			.filter(Boolean)
-			.join(" · "),
+			.join(", "),
 	};
 }
 
@@ -167,7 +167,7 @@ export const read = internalQuery({
 	handler: async (ctx, { key }) => {
 		const row = await findDocument(ctx, key);
 		if (row) {
-			const text = await textFor(ctx, row._id);
+			const text = await getText(ctx, row._id);
 			return text && { ...describeDocument(row), text: text.content };
 		}
 		const resourceId = ctx.db.normalizeId("resources", key);

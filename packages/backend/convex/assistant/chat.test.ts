@@ -327,13 +327,13 @@ describe("searching the web", () => {
 		expect(sent[2]?.messages[0]?.content).toMatch(/^Bekk ansatte (?!12345678903)/);
 		expect(JSON.stringify(sent[2])).not.toMatch(/lukket møte|Hva driver Bekk/);
 		expect(toolResults()[1]).toBe(
-			`[2] ${NEWS} (Nettet · avisen.no)\n${NEWS}\n- Bekk har 600 ansatte.\n\n[3] Jobb i Bekk (Nettet · bekk.no)\n${JOBS}\n- Søk innen 10. januar`,
+			`[2] ${NEWS} (Nettet, avisen.no)\n${NEWS}\n- Bekk har 600 ansatte.\n\n[3] Jobb i Bekk (Nettet, bekk.no)\n${JOBS}\n- Søk innen 10. januar`,
 		);
 		expect(answer).toEqual({
 			text: `Bekk har 600 ansatte [1]. [Søk her](${JOBS}) [2], ikke her.`,
 			sources: [
-				{ title: NEWS, url: NEWS, detail: "Nettet · avisen.no" },
-				{ title: "Jobb i Bekk", url: JOBS, detail: "Nettet · bekk.no" },
+				{ title: NEWS, url: NEWS, detail: "Nettet, avisen.no" },
+				{ title: "Jobb i Bekk", url: JOBS, detail: "Nettet, bekk.no" },
 			],
 		});
 	});
@@ -581,7 +581,7 @@ describe("Bifrost sources", () => {
 			const found = await t.query(internal.assistant.library.search, { queries: ["pizza"], area });
 			expect(found.map(({ title }) => title)).toEqual(["Bestille mat", "Gammel guide"]);
 			expect(found[0]?.detail).toBe(
-				"Ressurser i Bifrost · ansvarlig Bedriftskontakt · gjennomgått 01.11.2026 · sist endret 01.12.2026",
+				"Ressurser i Bifrost, ansvarlig Bedriftskontakt, gjennomgått 01.11.2026, sist endret 01.12.2026",
 			);
 		}
 	});

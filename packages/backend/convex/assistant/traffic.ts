@@ -85,7 +85,7 @@ export async function loadTraffic(days: number): Promise<Entry | null> {
 		key: `traffic-${days}`,
 		title: "Besøk på nettsidene",
 		url: `https://eu.posthog.com/project/${PROJECT_ID}/web`,
-		detail: "PostHog · oppdatert nå",
+		detail: "PostHog, oppdatert nå",
 		text: [
 			"Et besøk er én økt, uansett hvor mange sider den besøkende åpner.",
 			"",

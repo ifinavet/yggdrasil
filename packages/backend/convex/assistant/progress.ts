@@ -14,7 +14,7 @@ import { progressFields } from "./schema";
 const asked = { userId: v.id("users"), questionId: v.string() };
 type Asked = ObjectType<typeof asked>;
 
-const progressOf = (ctx: QueryCtx, { userId, questionId }: Asked) =>
+const getProgress = (ctx: QueryCtx, { userId, questionId }: Asked) =>
 	ctx.db
 		.query("assistantProgress")
 		.withIndex("by_userId_and_questionId", (q) =>
@@ -25,7 +25,7 @@ const progressOf = (ctx: QueryCtx, { userId, questionId }: Asked) =>
 export const STOPPED = "Svaret er stoppet.";
 
 export const wasStopped = async (ctx: QueryCtx, question: Asked) =>
-	(await progressOf(ctx, question))?.stopped === true;
+	(await getProgress(ctx, question))?.stopped === true;
 
 export const isStopped = internalQuery({
 	args: asked,
@@ -38,7 +38,7 @@ export const current = query({
 	returns: v.union(v.null(), v.object(progressFields)),
 	handler: async (ctx, { questionId }) => {
 		const { _id: userId } = await requireRole(ctx, internalRoles);
-		const row = await progressOf(ctx, { userId, questionId });
+		const row = await getProgress(ctx, { userId, questionId });
 		return row && { step: row.step, title: row.title, draft: row.draft };
 	},
 });
@@ -47,7 +47,7 @@ export const report = internalMutation({
 	args: { ...asked, ...progressFields },
 	returns: v.null(),
 	handler: async (ctx, progress) => {
-		const row = await progressOf(ctx, progress);
+		const row = await getProgress(ctx, progress);
 		if (!row) await ctx.db.insert("assistantProgress", progress);
 		else if (!row.stopped) await ctx.db.replace(row._id, progress);
 		return null;
@@ -59,7 +59,7 @@ export const stop = mutation({
 	returns: v.null(),
 	handler: async (ctx, { questionId }) => {
 		const { _id: userId } = await requireRole(ctx, internalRoles);
-		const row = await progressOf(ctx, { userId, questionId });
+		const row = await getProgress(ctx, { userId, questionId });
 		const stopped = { userId, questionId, step: "deciding" as const, stopped: true };
 		if (row) await ctx.db.replace(row._id, stopped);
 		else await ctx.db.insert("assistantProgress", stopped);
@@ -71,7 +71,7 @@ export const finish = internalMutation({
 	args: asked,
 	returns: v.null(),
 	handler: async (ctx, question) => {
-		const row = await progressOf(ctx, question);
+		const row = await getProgress(ctx, question);
 		if (row) await ctx.db.delete(row._id);
 		return null;
 	},

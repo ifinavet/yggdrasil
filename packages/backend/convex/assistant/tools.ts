@@ -30,7 +30,7 @@ const toEntry = ({ title, path, data }: Found): Entry => ({
 	key: `${path} ${title}`,
 	title,
 	url: new URL(path, bifrostOrigin()).href,
-	detail: "Bifrost · oppdatert nå",
+	detail: "Bifrost, oppdatert nå",
 	text: readable(data),
 });
 

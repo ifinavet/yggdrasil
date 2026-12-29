@@ -73,7 +73,7 @@ export const eventFeedback: Lookup = lookup({
 	},
 });
 
-async function planFor(ctx: ActionCtx, { semester: season, year }: InsightSemester) {
+async function getPlan(ctx: ActionCtx, { semester: season, year }: InsightSemester) {
 	const semesters = await ctx.runQuery(api.semesterPlanning.semesters.queries.list, {});
 	const found = semesters.find((row) => row.year === year && row.term === TERM_BY_SEMESTER[season]);
 	if (!found) return null;
@@ -95,7 +95,7 @@ export const semesterPlan: Lookup = lookup({
 		"Hent semesterplanen for ett semester: søknadsfristen for bedrifter, datoer for arrangementer, og arrangementene i planen. En dato med closedLabel er stengt, de andre er åpne for bedrifter.",
 	input: semester,
 	find: async (ctx, wanted) => {
-		const data = await planFor(ctx, wanted);
+		const data = await getPlan(ctx, wanted);
 		return data
 			? { title: `Semesterplan ${semesterName(wanted)}`, path: "/semesterplan", data }
 			: [];

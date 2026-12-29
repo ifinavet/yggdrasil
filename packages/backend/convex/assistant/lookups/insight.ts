@@ -120,7 +120,7 @@ const companyFigures = (stats: CompanyStats) => ({
 	wouldWorkThere: share(stats.yes, stats.answers),
 });
 
-async function companyStats(ctx: ActionCtx) {
+async function getCompanyStats(ctx: ActionCtx) {
 	const now = hourStart(Date.now());
 	const [events, { companies }] = await Promise.all([
 		ctx.runQuery(insight.events, { now }),
@@ -129,8 +129,8 @@ async function companyStats(ctx: ActionCtx) {
 	return collectCompanyStats(companies, events, null);
 }
 
-async function allCompanies(ctx: ActionCtx) {
-	const ranked = (await companyStats(ctx)).sort(
+async function getCompanies(ctx: ActionCtx) {
+	const ranked = (await getCompanyStats(ctx)).sort(
 		(a, b) => b.events - a.events || b.revenueOre - a.revenueOre,
 	);
 	return {
@@ -143,10 +143,10 @@ async function allCompanies(ctx: ActionCtx) {
 	};
 }
 
-async function oneCompany(ctx: ActionCtx, name: string) {
+async function getCompany(ctx: ActionCtx, name: string) {
 	const [found, stats] = await Promise.all([
 		ctx.runQuery(api.companies.queries.searchByName, { searchQuery: name }),
-		companyStats(ctx),
+		getCompanyStats(ctx),
 	]);
 	return await Promise.all(
 		found.slice(0, MAX_MATCHES).map(async ({ _id: companyId, name: title }) => {
@@ -173,5 +173,5 @@ export const companies: Lookup = lookup({
 		name: z.string().min(1).max(100).optional().describe("Navnet på én bedrift."),
 	}),
 	find: (ctx, { name }): Promise<Found | Found[]> =>
-		name ? oneCompany(ctx, name) : allCompanies(ctx),
+		name ? getCompany(ctx, name) : getCompanies(ctx),
 });

@@ -142,8 +142,10 @@ async function readText(call: DriveCall, { driveId, mimeType, title }: LibraryFi
 
 async function syncDrive(ctx: ActionCtx, config: GoogleConfig) {
 	const call = driveCaller(config, GOOGLE_DRIVE_READ_SCOPE);
+	const listedAt = Date.now();
 	const found = await Promise.all(ROOTS.map((root) => filesIfShared(call, root)));
 	const unread = await ctx.runMutation(internal.assistant.documents.reconcile, {
+		listedAt,
 		files: newestOfEachName(found.flat()).map((file) => ({
 			...file,
 			title: withoutSecrets(file.title),
