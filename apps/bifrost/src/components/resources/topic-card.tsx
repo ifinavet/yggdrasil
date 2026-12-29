@@ -1,4 +1,4 @@
-import { resourceTopic, topicPath } from "@/constants/resource-constants";
+import { getTopic, getTopicPath } from "@/constants/resource-constants";
 import { PictureCard } from "./picture-card";
 
 function describeCount(count: number | undefined) {
@@ -10,10 +10,10 @@ export function TopicCard({ topic, count }: Readonly<{ topic: string; count?: nu
 	return (
 		<PictureCard
 			target={topic}
-			href={topicPath(topic)}
+			href={getTopicPath(topic)}
 			title={topic}
 			note={describeCount(count)}
-			{...resourceTopic(topic)}
+			{...getTopic(topic)}
 		/>
 	);
 }

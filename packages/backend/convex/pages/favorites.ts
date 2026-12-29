@@ -1,11 +1,11 @@
-import { folderOf } from "@workspace/shared/constants";
+import { getFolder } from "@workspace/shared/constants";
 import { ConvexError, v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
 import { internalRoles, requireRole } from "../auth/accessRights";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
-import { visibleResources } from "./queries";
+import { getVisibleResources } from "./queries";
 
-const favoritesOf = (ctx: QueryCtx | MutationCtx, userId: Id<"users">) =>
+const queryFavorites = (ctx: QueryCtx | MutationCtx, userId: Id<"users">) =>
 	ctx.db
 		.query("resourceFavorites")
 		.withIndex("by_userId_and_target", (q) => q.eq("userId", userId));
@@ -15,11 +15,11 @@ export const mine = query({
 	handler: async (ctx) => {
 		const user = await requireRole(ctx, internalRoles);
 		const choices = new Map(
-			(await favoritesOf(ctx, user._id).collect()).map((row) => [row.target, row.favorite]),
+			(await queryFavorites(ctx, user._id).collect()).map((row) => [row.target, row.favorite]),
 		);
-		const resources = await visibleResources(ctx);
+		const resources = await getVisibleResources(ctx);
 		const topics = new Set(
-			resources.filter(({ published }) => published).map((resource) => folderOf(resource)),
+			resources.filter(({ published }) => published).map((resource) => getFolder(resource)),
 		);
 		return {
 			topics: [...topics].filter((topic) => choices.get(topic)),
@@ -32,8 +32,8 @@ export const set = mutation({
 	args: { target: v.string(), favorite: v.boolean() },
 	handler: async (ctx, { target, favorite }) => {
 		const user = await requireRole(ctx, internalRoles);
-		const resources = await visibleResources(ctx);
-		if (!resources.some((resource) => resource._id === target || folderOf(resource) === target)) {
+		const resources = await getVisibleResources(ctx);
+		if (!resources.some((resource) => resource._id === target || getFolder(resource) === target)) {
 			throw new ConvexError("Fant ikke ressursen eller mappen.");
 		}
 		const row = await ctx.db
@@ -46,6 +46,6 @@ export const set = mutation({
 });
 
 export async function removeFavorites(ctx: MutationCtx, userId: Id<"users">): Promise<void> {
-	const rows = await favoritesOf(ctx, userId).collect();
+	const rows = await queryFavorites(ctx, userId).collect();
 	await Promise.all(rows.map((row) => ctx.db.delete(row._id)));
 }

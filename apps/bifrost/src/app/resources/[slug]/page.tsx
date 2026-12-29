@@ -10,7 +10,7 @@ import { fetchQuery } from "convex/nextjs";
 import Link from "next/link";
 import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
 import { FavoriteButton } from "@/components/resources/favorite-button";
-import { topicPath } from "@/constants/resource-constants";
+import { getTopicPath } from "@/constants/resource-constants";
 
 const onDay = (timestamp: number) => formatOsloDate(timestamp, DATE_PATTERNS.longDate);
 
@@ -30,7 +30,7 @@ export default async function ResourcePage({
 			<PageBreadcrumb
 				trail={[
 					{ label: "Ressurser", href: "/resources" },
-					...(resource.tag ? [{ label: resource.tag, href: topicPath(resource.tag) }] : []),
+					...(resource.tag ? [{ label: resource.tag, href: getTopicPath(resource.tag) }] : []),
 					{ label: resource.title },
 				]}
 			/>
@@ -48,16 +48,14 @@ export default async function ResourcePage({
 					)}
 				</div>
 			</div>
-			<p className="mt-2 text-sm text-muted-foreground">
-				{[
-					resource.owner && `Ansvarlig: ${resource.owner}`,
-					resource.reviewedAt
+			<div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+				{resource.owner && <span>Ansvarlig: {resource.owner}</span>}
+				<span>
+					{resource.reviewedAt
 						? `Gjennomgått ${onDay(resource.reviewedAt)}`
-						: `Sist endret ${onDay(resource.updatedAt)}`,
-				]
-					.filter(Boolean)
-					.join(" · ")}
-			</p>
+						: `Sist endret ${onDay(resource.updatedAt)}`}
+				</span>
+			</div>
 			<Separator className="my-4" />
 			<SafeHtml
 				className="prose dark:prose-invert mx-auto mt-8 max-w-[80ch] px-4"

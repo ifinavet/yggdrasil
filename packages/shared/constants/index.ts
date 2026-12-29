@@ -9,7 +9,7 @@ export {
 	degreeName,
 	STUDY_YEARS,
 } from "./degrees";
-export { folderOf } from "./folders";
+export { getFolder } from "./folders";
 export { JOB_TYPES } from "./job-types";
 export { LISTING_COLORS } from "./listing-colors";
 export { ORGANIZER_ROLE_LABELS, ORGANIZER_ROLES, type OrganizerRole } from "./organizer-roles";
