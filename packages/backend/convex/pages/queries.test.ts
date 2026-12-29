@@ -29,13 +29,13 @@ async function insertResource(t: TestBackend) {
 }
 
 describe("getAllGroupedByTag", () => {
-	it("groups published resources by tag in the order the tags first appear", async () => {
+	it("groups published resources by tag, in alphabetical order", async () => {
 		const { t } = await setup();
 		await t.run(async (ctx) => {
 			for (const [title, tag, published] of [
-				["Budsjett", "Økonomi", true],
-				["Romlån", "Arrangement", true],
 				["Regnskap", "Økonomi", true],
+				["Romlån", "Arrangement", true],
+				["Budsjett", "Økonomi", true],
 				["Uten tag", undefined, true],
 				["Utkast", "Økonomi", false],
 			] as const) {
@@ -60,9 +60,9 @@ describe("getAllGroupedByTag", () => {
 				titles: resources.map((resource) => resource.title),
 			})),
 		).toEqual([
-			{ tag: "Økonomi", titles: ["Budsjett", "Regnskap"] },
+			{ tag: "Annet", titles: ["Uten tag"] },
 			{ tag: "Arrangement", titles: ["Romlån"] },
-			{ tag: "uncategorized", titles: ["Uten tag"] },
+			{ tag: "Økonomi", titles: ["Budsjett", "Regnskap"] },
 		]);
 		expect(unpublishedResources).toEqual([]);
 	});

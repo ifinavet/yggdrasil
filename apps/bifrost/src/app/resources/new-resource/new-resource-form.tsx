@@ -21,6 +21,8 @@ export default function NewResourceForm() {
 		content: "",
 		excerpt: "",
 		tag: "",
+		owner: "",
+		reviewed: true,
 		icon: "pencil",
 	};
 
@@ -31,6 +33,8 @@ export default function NewResourceForm() {
 			excerpt: values.excerpt,
 			content: values.content,
 			tag: values.tag,
+			owner: values.owner || undefined,
+			reviewed: values.reviewed,
 			gradient: randomKey ?? "slate",
 			icon: values.icon,
 			published,

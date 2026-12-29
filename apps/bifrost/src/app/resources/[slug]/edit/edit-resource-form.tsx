@@ -29,6 +29,8 @@ export default function EditResourceForm({ id }: Readonly<{ id: Id<"resources"> 
 		content: resource.content,
 		excerpt: resource.excerpt,
 		tag: resource.tag ?? "",
+		owner: resource.owner ?? "",
+		reviewed: false,
 		icon: resource.icon ?? "",
 	};
 	const handleUpdateResource = async (values: ResourceFormValues, published: boolean) => {
@@ -38,6 +40,8 @@ export default function EditResourceForm({ id }: Readonly<{ id: Id<"resources"> 
 			excerpt: values.excerpt,
 			content: values.content,
 			tag: values.tag,
+			owner: values.owner || undefined,
+			reviewed: values.reviewed,
 			icon: values.icon,
 			published,
 		})
@@ -51,7 +55,7 @@ export default function EditResourceForm({ id }: Readonly<{ id: Id<"resources"> 
 					resource_published: published,
 				});
 
-				router.push("/resources");
+				router.push(`/resources/${id}`);
 			})
 			.catch((error) => {
 				console.error("Noe gikk galt!", error);

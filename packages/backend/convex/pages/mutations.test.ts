@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { setupAdminAndEditor } from "../../test/fixtures";
+import { present, setupAdminAndEditor } from "../../test/fixtures";
 import { api } from "../_generated/api";
 
 const pageMutations = api.pages.mutations;
@@ -42,5 +42,35 @@ describe("external page identifiers", () => {
 			published: true,
 		});
 		expect(await t.run((ctx) => ctx.db.get(id))).toMatchObject({ title, identifier });
+	});
+});
+
+describe("the owner and review of a resource", () => {
+	const resource = {
+		title: "Bestille mat",
+		excerpt: "",
+		content: "",
+		icon: "pencil",
+		published: true,
+	};
+
+	it("only moves the review date when someone has reviewed the text", async () => {
+		const { t, editor } = await setupAdminAndEditor();
+		const saved = async () => present(await t.run((ctx) => ctx.db.query("resources").unique()));
+		await editor.mutation(pageMutations.createResource, {
+			...resource,
+			gradient: "blue",
+			owner: "Bedriftskontakt",
+			reviewed: true,
+		});
+		const { _id: id, owner, reviewedAt } = await saved();
+		expect(owner).toBe("Bedriftskontakt");
+		expect(reviewedAt).toBeGreaterThan(0);
+		await t.run((ctx) => ctx.db.patch(id, { reviewedAt: 1 }));
+		await editor.mutation(pageMutations.updateResource, { ...resource, id, reviewed: false });
+		expect(await saved()).toMatchObject({ reviewedAt: 1 });
+		expect((await saved()).owner).toBeUndefined();
+		await editor.mutation(pageMutations.updateResource, { ...resource, id, reviewed: true });
+		expect((await saved()).reviewedAt).toBeGreaterThan(1);
 	});
 });
