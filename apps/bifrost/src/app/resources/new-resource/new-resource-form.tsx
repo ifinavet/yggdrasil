@@ -18,6 +18,7 @@ export default function NewResourceForm() {
 		tag: "",
 		owner: "",
 		reviewed: true,
+		favorite: false,
 		icon: "book",
 	};
 
@@ -30,6 +31,7 @@ export default function NewResourceForm() {
 			tag: values.tag,
 			owner: values.owner || undefined,
 			reviewed: values.reviewed,
+			favorite: values.favorite,
 			icon: values.icon,
 			published,
 		})

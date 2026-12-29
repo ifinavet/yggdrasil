@@ -22,6 +22,7 @@ const HARD_DELETES: Record<string, string> = {
 	"iam/localSeed.ts": "local seed",
 	"iam/mutations.ts": "derived",
 	"jobListingOrders/orders.ts": "privacy: orders with an email address nobody confirmed",
+	"pages/favorites.ts": "privacy: account deletion",
 	"semesterPlanning/interest/mutations.ts": "privacy: interest list after the email is sent",
 	"semesterPlanning/semesters/studentSnapshots.ts": "derived",
 	"users/clerk/mutations.ts": "privacy: account deletion",

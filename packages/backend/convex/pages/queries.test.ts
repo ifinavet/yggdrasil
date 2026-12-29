@@ -21,7 +21,6 @@ async function insertResource(t: TestBackend) {
 			title: "Budsjett",
 			content: "<p>Internt</p>",
 			excerpt: "",
-			favorite: true,
 			published: true,
 			updatedAt: 0,
 		}),
@@ -75,7 +74,6 @@ describe("internal resources", () => {
 
 		await expect(t.query(api.pages.queries.getAllGroupedByTag)).rejects.toThrow();
 		await expect(t.query(api.pages.queries.getResourceById, { id })).rejects.toThrow();
-		await expect(t.query(api.pages.queries.getFavorites)).rejects.toThrow();
 	});
 
 	it("refuses a signed-in student without an internal role", async () => {
@@ -86,7 +84,6 @@ describe("internal resources", () => {
 		const refusals = await Promise.all([
 			getRefusalMessage(student.query(api.pages.queries.getAllGroupedByTag)),
 			getRefusalMessage(student.query(api.pages.queries.getResourceById, { id })),
-			getRefusalMessage(student.query(api.pages.queries.getFavorites)),
 		]);
 
 		for (const refusal of refusals) {
@@ -94,15 +91,13 @@ describe("internal resources", () => {
 		}
 	});
 
-	it("returns the resource and the favorites to an internal", async () => {
+	it("returns the resource to an internal", async () => {
 		const { t } = await setup();
 		const id = await insertResource(t);
 		const internal = await asInternal(t);
 
 		const resource = await internal.query(api.pages.queries.getResourceById, { id });
-		const favorites = await internal.query(api.pages.queries.getFavorites);
 
 		expect(resource.content).toBe("<p>Internt</p>");
-		expect(favorites.map((favorite) => favorite._id)).toEqual([id]);
 	});
 });

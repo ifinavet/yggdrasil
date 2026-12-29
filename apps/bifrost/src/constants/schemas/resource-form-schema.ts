@@ -10,6 +10,7 @@ export const resourceSchema = z.object({
 	tag: z.optional(z.string()),
 	owner: z.string().max(80, "Maks 80 tegn"),
 	reviewed: z.boolean(),
+	favorite: z.boolean(),
 	icon: z.string(),
 });
 
