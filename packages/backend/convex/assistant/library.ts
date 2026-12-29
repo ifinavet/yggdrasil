@@ -1,0 +1,192 @@
+import { toPlainText } from "@react-email/render";
+import { DATE_PATTERNS, formatDay, formatOsloDate, osloToday } from "@workspace/shared/time";
+import { type Infer, v } from "convex/values";
+import type { Doc } from "../_generated/dataModel";
+import { internalRoles, requireRole } from "../auth/accessRights";
+import { internalQuery, type QueryCtx } from "../functions";
+import { bifrostOrigin } from "../lib/origins";
+import { fullName } from "../users/names";
+import { loadBoard } from "../users/organization/queries";
+import { textFor } from "./documents";
+import { area, sourceFields } from "./schema";
+import { AREAS } from "./scope";
+
+const RESOURCES = "Ressurser i Bifrost";
+const MAX_SEARCH_WORDS = 16;
+const HITS_PER_QUERY = 8;
+const MAX_HITS = 12;
+const MAX_LISTED = 150;
+const SNIPPET_LENGTH = 600;
+const RANK_OFFSET = 10;
+
+const entry = v.object({ ...sourceFields, key: v.string(), text: v.optional(v.string()) });
+export type Entry = Infer<typeof entry>;
+
+export const callerId = internalQuery({
+	args: {},
+	returns: v.id("users"),
+	handler: async (ctx) => (await requireRole(ctx, internalRoles))._id,
+});
+
+const changedOn = (timestamp: number) =>
+	`sist endret ${formatOsloDate(timestamp, DATE_PATTERNS.numericDate)}`;
+
+function describeDocument(row: Doc<"assistantDocuments">): Entry {
+	const meeting = row.meetingDate && `møte ${formatDay(row.meetingDate, "numeric")}`;
+	return {
+		key: row._id,
+		title: row.title,
+		url: row.url,
+		detail: [AREAS[row.area], row.path, meeting, changedOn(row.modifiedAt)]
+			.filter(Boolean)
+			.join(" · "),
+	};
+}
+
+function describeResource(row: Doc<"resources">): Entry {
+	return {
+		key: row._id,
+		title: row.title,
+		url: `${bifrostOrigin()}/resources/${row._id}`,
+		detail: `${RESOURCES} · ${changedOn(row.updatedAt)}`,
+	};
+}
+
+function searchWords(query: string) {
+	return (query.toLocaleLowerCase("nb").match(/[\p{L}\p{N}]+/gu) ?? []).slice(0, MAX_SEARCH_WORDS);
+}
+
+function snippet(text: string, query: string) {
+	const lower = text.toLocaleLowerCase("nb");
+	const longestFirst = searchWords(query).sort((a, b) => b.length - a.length);
+	const found = longestFirst.map((word) => lower.indexOf(word)).find((index) => index >= 0) ?? 0;
+	const start = Math.max(0, found - SNIPPET_LENGTH / 3);
+	return text.slice(start, start + SNIPPET_LENGTH).trim();
+}
+
+async function searchDocuments(ctx: QueryCtx, query: string, only?: Doc<"assistantTexts">["area"]) {
+	const texts = await ctx.db
+		.query("assistantTexts")
+		.withSearchIndex("search_content", (q) => {
+			const search = q.search("content", query);
+			return only ? search.eq("area", only) : search;
+		})
+		.take(HITS_PER_QUERY);
+	return await Promise.all(
+		texts.map(async ({ documentId, content }) => {
+			const row = await ctx.db.get(documentId);
+			return row && { ...describeDocument(row), text: snippet(content, query) };
+		}),
+	);
+}
+
+async function searchResources(ctx: QueryCtx, query: string) {
+	const rows = await ctx.db
+		.query("resources")
+		.withSearchIndex("search_content", (q) => q.search("content", query).eq("published", true))
+		.take(HITS_PER_QUERY);
+	return rows.map((row) => ({
+		...describeResource(row),
+		text: snippet(toPlainText(row.content), query),
+	}));
+}
+
+export const search = internalQuery({
+	args: { queries: v.array(v.string()), area: v.optional(area) },
+	returns: v.array(entry),
+	handler: async (ctx, args) => {
+		const queries = args.queries.map((query) => searchWords(query).join(" ")).filter(Boolean);
+		const lists = await Promise.all(
+			queries.flatMap((query) => [
+				searchDocuments(ctx, query, args.area),
+				...(args.area ? [] : [searchResources(ctx, query)]),
+			]),
+		);
+		const hits = new Map<string, { found: Entry; score: number }>();
+		for (const list of lists)
+			for (const [rank, found] of list.entries()) {
+				if (!found) continue;
+				const hit = hits.get(found.key) ?? { found, score: 0 };
+				hit.score += 1 / (RANK_OFFSET + rank);
+				hits.set(found.key, hit);
+			}
+		return [...hits.values()]
+			.sort((a, b) => b.score - a.score)
+			.slice(0, MAX_HITS)
+			.map(({ found }) => found);
+	},
+});
+
+export const list = internalQuery({
+	args: { area: v.optional(area) },
+	returns: v.array(entry),
+	handler: async (ctx, args) => {
+		const only = args.area;
+		if (!only) {
+			const resources = await ctx.db.query("resources").order("desc").take(MAX_LISTED);
+			return resources.filter(({ published }) => published).map(describeResource);
+		}
+		const rows = await ctx.db
+			.query("assistantDocuments")
+			.withIndex("by_area_and_modifiedAt", (q) => q.eq("area", only))
+			.order("desc")
+			.collect();
+		const day = (row: Doc<"assistantDocuments">) => row.meetingDate ?? osloToday(row.modifiedAt);
+		return rows
+			.filter(({ hasText }) => hasText)
+			.sort((a, b) => day(b).localeCompare(day(a)))
+			.slice(0, MAX_LISTED)
+			.map(describeDocument);
+	},
+});
+
+async function findDocument(ctx: QueryCtx, key: string) {
+	const id = ctx.db.normalizeId("assistantDocuments", key);
+	if (id) return await ctx.db.get(id);
+	return await ctx.db
+		.query("assistantDocuments")
+		.withIndex("by_driveId", (q) => q.eq("driveId", key))
+		.first();
+}
+
+export const read = internalQuery({
+	args: { key: v.string() },
+	returns: v.union(v.null(), entry),
+	handler: async (ctx, { key }) => {
+		const row = await findDocument(ctx, key);
+		if (row) {
+			const text = await textFor(ctx, row._id);
+			return text && { ...describeDocument(row), text: text.content };
+		}
+		const resourceId = ctx.db.normalizeId("resources", key);
+		const resource = resourceId && (await ctx.db.get(resourceId));
+		if (!resource?.published) return null;
+		return { ...describeResource(resource), text: toPlainText(resource.content) };
+	},
+});
+
+export const organization = internalQuery({
+	args: {},
+	returns: v.string(),
+	handler: async (ctx) => {
+		const [internals, board, groups] = await Promise.all([
+			ctx.db.query("internals").collect(),
+			loadBoard(ctx),
+			ctx.db.query("internalGroups").collect(),
+		]);
+		return [
+			internals.length === 0
+				? "Ingen interne er registrert i Bifrost."
+				: `Antall interne nå: ${internals.length} totalt, medregnet ${board.length} i styret.`,
+			"",
+			"Styret:",
+			...board.map(({ user, position }) => `${position.name}: ${user ? fullName(user) : "ukjent"}`),
+			"",
+			"Grupper:",
+			...groups.map(({ _id, name, description }) => {
+				const members = internals.filter(({ groupId }) => groupId === _id).length;
+				return `${name} (${members} interne): ${description}`;
+			}),
+		].join("\n");
+	},
+});

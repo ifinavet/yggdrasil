@@ -1,0 +1,1 @@
+export const MAX_ASSISTANT_QUESTION_LENGTH = 2000;

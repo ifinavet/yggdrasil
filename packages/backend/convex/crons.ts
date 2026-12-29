@@ -145,4 +145,11 @@ crons.interval(
 	{},
 );
 
+crons.cron(
+	"Read new and changed documents for the assistant",
+	"30 2 * * *",
+	internal.assistant.sync.start,
+	{},
+);
+
 export default crons;

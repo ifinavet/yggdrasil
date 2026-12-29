@@ -2,6 +2,7 @@
 
 import {
 	type CompanyStats,
+	formatShare,
 	type OutboundTarget,
 	TENURE_LABELS,
 	tenureBucket,
@@ -13,7 +14,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { MUTED_SERIES_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
 import { BarList } from "./bars";
-import { formatShare, niceCeiling, wholePercent } from "./format";
+import { niceCeiling, wholePercent } from "./format";
 import { InsightPanel, InsightTable } from "./insight-panel";
 import { TipMuted, useTip } from "./tooltip";
 import { useIsPhone } from "./use-insight-params";

@@ -212,6 +212,29 @@
 	--color-attention: var(--attention);
 }
 
+@utility shimmer-text {
+	background: linear-gradient(
+			90deg,
+			var(--muted-foreground) 42%,
+			var(--foreground) 50%,
+			var(--muted-foreground) 58%
+		)
+		100% 0 / 400% 100%;
+	background-clip: text;
+	color: transparent;
+	animation: shimmer-text 2s linear infinite;
+
+	@media (prefers-reduced-motion: reduce) {
+		animation: none;
+	}
+}
+
+@keyframes shimmer-text {
+	to {
+		background-position: 0% 0;
+	}
+}
+
 @layer base {
 	* {
 		@apply border-border outline-ring/50;

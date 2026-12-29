@@ -1,0 +1,158 @@
+"use node";
+
+import { GOOGLE_DRIVE_API_URL, GOOGLE_DRIVE_READ_SCOPE } from "@workspace/shared/constants";
+import { type ObjectType, v } from "convex/values";
+import mammoth from "mammoth";
+import { extractText } from "unpdf";
+import { internal } from "../_generated/api";
+import { internalAction } from "../functions";
+import { directoriesDisabled, googleConfig } from "../iam/config";
+import {
+	DRIVE_FOLDER,
+	type DriveCall,
+	DriveError,
+	driveCaller,
+	exportMarkdown,
+	listFiles,
+	quoted,
+	SHARED_DRIVES,
+} from "../lib/googleDrive";
+import type { fileFields } from "./schema";
+import {
+	isInScope,
+	newestOfEachName,
+	READABLE_TYPES,
+	ROOTS,
+	type Root,
+	SPREADSHEET_TYPES,
+	shouldOpenFolder,
+	withoutSecrets,
+} from "./scope";
+import { spreadsheetText } from "./spreadsheets";
+
+const FILE_FIELDS = "id,name,mimeType,modifiedTime,webViewLink";
+const FILES_AT_ONCE = 5;
+
+type DriveFile = {
+	id: string;
+	name: string;
+	mimeType: string;
+	modifiedTime: string;
+	webViewLink?: string;
+};
+type LibraryFile = ObjectType<typeof fileFields>;
+
+function toLibraryFile(root: Root, file: DriveFile, path: string): LibraryFile {
+	return {
+		driveId: file.id,
+		area: root.area,
+		title: file.name,
+		path,
+		url: file.webViewLink ?? `https://drive.google.com/open?id=${file.id}`,
+		mimeType: file.mimeType,
+		modifiedAt: Date.parse(file.modifiedTime),
+	};
+}
+
+async function filesInFolder(call: DriveCall, root: Root, folderId: string, path: string) {
+	const children = await listFiles<DriveFile>(
+		call,
+		"lese mapper til assistenten",
+		[`${quoted(folderId)} in parents`],
+		FILE_FIELDS,
+	);
+	const files: LibraryFile[] = [];
+	for (const child of children) {
+		if (child.mimeType === DRIVE_FOLDER) {
+			if (shouldOpenFolder(child))
+				files.push(...(await filesInFolder(call, root, child.id, `${path}/${child.name}`)));
+		} else if (isInScope(root, child)) files.push(toLibraryFile(root, child, path));
+	}
+	return files;
+}
+
+async function singleFile(call: DriveCall, root: Root) {
+	const file = await call<DriveFile>(
+		"finne en fil til assistenten",
+		`${GOOGLE_DRIVE_API_URL}/${root.id}`,
+		{ params: { ...SHARED_DRIVES, fields: FILE_FIELDS } },
+	);
+	return isInScope(root, file) ? [toLibraryFile(root, file, "")] : [];
+}
+
+const isNotShared = (error: unknown) => error instanceof DriveError && error.status === 404;
+
+async function filesIfShared(call: DriveCall, root: Root) {
+	try {
+		return root.isFile
+			? await singleFile(call, root)
+			: await filesInFolder(call, root, root.id, root.name);
+	} catch (error) {
+		if (!isNotShared(error)) throw error;
+		console.warn(`${root.name} is not shared with the assistant`);
+		return [];
+	}
+}
+
+async function readText(call: DriveCall, { driveId, mimeType, title }: LibraryFile) {
+	const action = "lese et dokument til assistenten";
+	const url = `${GOOGLE_DRIVE_API_URL}/${driveId}`;
+	const download = () =>
+		call<ArrayBuffer>(action, url, {
+			params: { ...SHARED_DRIVES, alt: "media" },
+			responseType: "arraybuffer",
+		});
+	switch (mimeType) {
+		case READABLE_TYPES.document:
+			return await exportMarkdown(call, action, driveId);
+		case READABLE_TYPES.slides:
+			return await call<string>(action, `${url}/export`, {
+				params: { mimeType: "text/plain" },
+				responseType: "text",
+			});
+		case READABLE_TYPES.word:
+			return (await mammoth.extractRawText({ buffer: Buffer.from(await download()) })).value;
+		case READABLE_TYPES.pdf:
+			return (await extractText(new Uint8Array(await download()), { mergePages: true })).text;
+		case SPREADSHEET_TYPES.excel:
+			return await spreadsheetText(title, await download());
+		case SPREADSHEET_TYPES.sheets:
+			return await spreadsheetText(
+				title,
+				await call<ArrayBuffer>(action, `${url}/export`, {
+					params: { mimeType: SPREADSHEET_TYPES.excel },
+					responseType: "arraybuffer",
+				}),
+			);
+		default:
+			throw new Error(`Kan ikke lese ${mimeType}.`);
+	}
+}
+
+export const start = internalAction({
+	args: {},
+	returns: v.null(),
+	handler: async (ctx) => {
+		const config = directoriesDisabled() ? null : googleConfig();
+		if (!config) return null;
+		const call = driveCaller(config, GOOGLE_DRIVE_READ_SCOPE);
+		const found = await Promise.all(ROOTS.map((root) => filesIfShared(call, root)));
+		const unread = await ctx.runMutation(internal.assistant.documents.reconcile, {
+			files: newestOfEachName(found.flat()),
+		});
+		const readNext = async () => {
+			for (let next = unread.pop(); next; next = unread.pop()) {
+				const { id, file } = next;
+				try {
+					const text = withoutSecrets(await readText(call, file)).trim();
+					const version = file.modifiedAt;
+					await ctx.runMutation(internal.assistant.documents.saveText, { id, version, text });
+				} catch (error) {
+					console.error(`Could not read ${file.title}`, error);
+				}
+			}
+		};
+		await Promise.all(Array.from({ length: FILES_AT_ONCE }, readNext));
+		return null;
+	},
+});

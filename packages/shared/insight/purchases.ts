@@ -90,3 +90,17 @@ export function topCompanyShare(companies: readonly Pick<InsightCompany, "sales"
 	const topOre = sum(amounts.slice(0, TOP_COMPANIES));
 	return { share: ratio(topOre, sum(amounts)), topOre, paying: amounts.length };
 }
+
+export function sumSalesByProduct(
+	rows: readonly { product: string; ore: number; quantity: number }[],
+) {
+	const products = new Map<string, { ore: number; quantity: number }>();
+	for (const row of rows) {
+		const current = products.get(row.product) ?? { ore: 0, quantity: 0 };
+		products.set(row.product, {
+			ore: current.ore + row.ore,
+			quantity: current.quantity + row.quantity,
+		});
+	}
+	return products;
+}

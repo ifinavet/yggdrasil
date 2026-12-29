@@ -12,7 +12,9 @@ export const pagesSchema = {
 		gradient: v.optional(v.string()),
 		published: v.boolean(),
 		updatedAt: v.number(),
-	}).index("by_favoriteAndUpdated", ["favorite", "updatedAt"]),
+	})
+		.index("by_favoriteAndUpdated", ["favorite", "updatedAt"])
+		.searchIndex("search_content", { searchField: "content", filterFields: ["published"] }),
 
 	externalPages: defineTable({
 		identifier: v.string(),

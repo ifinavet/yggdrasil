@@ -2,6 +2,7 @@
 
 import type { api } from "@workspace/backend/convex/api";
 import {
+	formatShare,
 	mergeCounts,
 	type SemesterScope,
 	semesterCode,
@@ -12,7 +13,7 @@ import { formatCount } from "@workspace/shared/products";
 import type { FunctionReturnType } from "convex/server";
 import { INSIGHT_LIGHT_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
 import { BarList, type Breakdown } from "./bars";
-import { formatShare, niceCeiling } from "./format";
+import { niceCeiling } from "./format";
 import { scopeCode, useInsight } from "./insight-context";
 import { InsightTable } from "./insight-panel";
 import { type TrendColumn, TrendPanel } from "./trend-chart";

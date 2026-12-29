@@ -7,6 +7,7 @@ import {
 	eventsInScope,
 	filterProduct,
 	foodBuckets,
+	formatShare,
 	getOutcome,
 	gotSeatBars,
 	type InsightEvent,
@@ -39,7 +40,7 @@ import {
 import { dotBreakdown, mostMissedFirst } from "./attendance-dots";
 import { BarTable, type Breakdown, Breakdowns, RowShell, Rows, Track } from "./bars";
 import { FilterSelect } from "./filter-select";
-import { formatShare, wholePercent } from "./format";
+import { wholePercent } from "./format";
 import { scopeCode, trendColumns, useInsight } from "./insight-context";
 import { useSeasonFilter } from "./season-filter";
 import { TipMuted } from "./tooltip";

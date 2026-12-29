@@ -9,6 +9,8 @@ const sources: Record<string, string> = import.meta.glob(
 
 const HARD_DELETES: Record<string, string> = {
 	"admissions/lifecycle.ts": "privacy: applications are erased when a period ends",
+	"assistant/documents.ts": "derived: copies of files in Google Drive",
+	"assistant/progress.ts": "derived: what a running question is doing",
 	"boardMeetings/settings.ts": "derived",
 	"deletions/database.ts": "implements purge()",
 	"engagement/curves.ts": "derived",

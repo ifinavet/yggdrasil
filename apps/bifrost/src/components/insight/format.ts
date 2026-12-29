@@ -1,12 +1,7 @@
-import { formatCount, formatPercent } from "@workspace/shared/products";
+import { formatCount } from "@workspace/shared/products";
 import { HOUR_MS } from "@workspace/shared/time";
 import { formatDistanceStrict } from "date-fns";
 import { nb } from "date-fns/locale";
-
-const DECIMAL = new Intl.NumberFormat("nb-NO", {
-	minimumFractionDigits: 1,
-	maximumFractionDigits: 1,
-});
 
 const SHORT_DECIMAL = new Intl.NumberFormat("nb-NO", { maximumFractionDigits: 1 });
 
@@ -18,16 +13,8 @@ export function formatHours(hours: number) {
 	return formatDistanceStrict(0, hours * HOUR_MS, { locale: nb });
 }
 
-export function formatShare(fraction: number) {
-	return formatPercent(fraction * 100);
-}
-
 export function wholePercent(value: number) {
 	return `${Math.round(value)} %`;
-}
-
-export function formatRating(value: number) {
-	return DECIMAL.format(value);
 }
 
 export function percentValues(values: readonly (number | null)[]) {

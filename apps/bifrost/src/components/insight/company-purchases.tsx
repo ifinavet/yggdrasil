@@ -1,7 +1,7 @@
 "use client";
 
 import type { api } from "@workspace/backend/convex/api";
-import { returnsByFirstProduct, topCompanyShare } from "@workspace/shared/insight";
+import { formatShare, returnsByFirstProduct, topCompanyShare } from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
 import { HOUR_MS } from "@workspace/shared/time";
 import type { FunctionReturnType } from "convex/server";
@@ -12,7 +12,7 @@ import {
 	PRIMARY_SERIES_COLOR,
 } from "@/components/common/chart-colors";
 import { BarList } from "./bars";
-import { formatHours, formatShare, niceCeiling, wholePercent } from "./format";
+import { formatHours, niceCeiling, wholePercent } from "./format";
 import { scopeCode, useInsight } from "./insight-context";
 import { InsightPanel, InsightTable } from "./insight-panel";
 import { type TrendColumn, TrendPanel } from "./trend-chart";

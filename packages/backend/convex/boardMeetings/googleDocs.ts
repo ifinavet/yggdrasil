@@ -7,76 +7,42 @@ import {
 	GOOGLE_DRIVE_API_URL,
 	GOOGLE_DRIVE_SCOPE,
 } from "@workspace/shared/constants";
-import { ConvexError } from "convex/values";
 import type { GoogleConfig } from "../iam/config";
-import { googleAuth } from "../iam/google";
-import { statusCode } from "../iam/googleCalendar";
-
-const DOCUMENT = "application/vnd.google-apps.document";
-const FOLDER = "application/vnd.google-apps.folder";
-const IMAGE = /!\[[^\]]*\]\[[^\]]*\]|^\[[^\]]+\]: <data:.*$/gm;
-const SHARED_DRIVES = { supportsAllDrives: true };
+import {
+	DRIVE_DOCUMENT,
+	DRIVE_FOLDER,
+	driveCaller,
+	exportMarkdown,
+	listFiles,
+	quoted,
+	SHARED_DRIVES,
+} from "../lib/googleDrive";
 
 type File = { id: string; name: string; appProperties?: { filled?: string } };
 type TextElement = { startIndex?: number; textRun?: { content?: string } };
 type Document = { body?: { content?: { paragraph?: { elements?: TextElement[] } }[] } };
-type Request = {
-	method?: "GET" | "POST" | "PATCH";
-	params?: object;
-	data?: object;
-	responseType?: "text";
-};
 
 export type Replacement = Readonly<{ find: string; replace: string }>;
 export type Link = Readonly<{ text: string; docId: string }>;
 
-function quoted(value: string) {
-	const escaped = value.replaceAll(/[\\']/g, String.raw`\$&`);
-	return `'${escaped}'`;
-}
-
 export function googleDocsClient(config: GoogleConfig) {
-	const auth = googleAuth(config, null, GOOGLE_DRIVE_SCOPE);
+	const call = driveCaller(config, GOOGLE_DRIVE_SCOPE);
 
-	async function call<T>(action: string, url: string, request: Request = {}): Promise<T> {
-		try {
-			return (await auth.request<T>({ url, ...request })).data;
-		} catch (error) {
-			const status = statusCode(error);
-			throw new ConvexError(
-				status
-					? `Google svarte ${status} da vi skulle ${action}.`
-					: `Fikk ikke kontakt med Google da vi skulle ${action}.`,
-			);
-		}
-	}
-
-	async function findFiles(action: string, conditions: string[]) {
-		const { files } = await call<{ files?: File[] }>(action, GOOGLE_DRIVE_API_URL, {
-			params: {
-				...SHARED_DRIVES,
-				includeItemsFromAllDrives: true,
-				q: [...conditions, "trashed = false"].join(" and "),
-				fields: "files(id,name,appProperties)",
-				orderBy: "name",
-				pageSize: 100,
-			},
-		});
-		return files ?? [];
-	}
+	const findFiles = (action: string, conditions: string[]) =>
+		listFiles<File>(call, action, conditions, "id,name,appProperties");
 
 	async function ensureFolder(parent: string, name: string) {
 		const action = `finne mappen ${name}`;
 		const [folder] = await findFiles(action, [
 			`${quoted(parent)} in parents`,
 			`name = ${quoted(name)}`,
-			`mimeType = ${quoted(FOLDER)}`,
+			`mimeType = ${quoted(DRIVE_FOLDER)}`,
 		]);
 		if (folder) return folder.id;
 		const created = await call<File>(`opprette mappen ${name}`, GOOGLE_DRIVE_API_URL, {
 			method: "POST",
 			params: SHARED_DRIVES,
-			data: { name, mimeType: FOLDER, parents: [parent] },
+			data: { name, mimeType: DRIVE_FOLDER, parents: [parent] },
 		});
 		return created.id;
 	}
@@ -130,18 +96,13 @@ export function googleDocsClient(config: GoogleConfig) {
 		async listTemplates() {
 			const files = await findFiles("lese møtemappen", [
 				`${quoted(BOARD_MEETINGS_FOLDER_ID)} in parents`,
-				`mimeType = ${quoted(DOCUMENT)}`,
+				`mimeType = ${quoted(DRIVE_DOCUMENT)}`,
 			]);
 			return files.map(({ id, name }) => ({ id, name }));
 		},
 
 		async readMinutes(docId: string) {
-			const markdown = await call<string>(
-				"lese referatet",
-				`${GOOGLE_DRIVE_API_URL}/${docId}/export`,
-				{ params: { mimeType: "text/markdown" }, responseType: "text" },
-			);
-			return markdown.replaceAll(IMAGE, "").trim();
+			return await exportMarkdown(call, "lese referatet", docId);
 		},
 
 		async createMinutes({

@@ -1,0 +1,78 @@
+"use client";
+
+import type { api } from "@workspace/backend/convex/api";
+import { renderMarkdown } from "@workspace/shared/markdown";
+import { Button } from "@workspace/ui/components/button";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger,
+} from "@workspace/ui/components/dropdown-menu";
+import { SafeHtml } from "@workspace/ui/components/safe-html";
+import type { FunctionReturnType } from "convex/server";
+import { ChevronDownIcon } from "lucide-react";
+import { MailDraft } from "./mail-draft";
+
+export type AssistantAnswer = FunctionReturnType<typeof api.assistant.chat.ask>;
+type Sources = AssistantAnswer["sources"];
+
+const MAIL = /^```.*\n((?:Emne|Subject):[\s\S]*?)(?:^```[ \t]*$|(?![\s\S]))/im;
+
+export function renderAnswerText(text: string, sources: Sources) {
+	return renderMarkdown(text).replaceAll(/ ?\[(\d+)\]/g, (mark, number) => {
+		const source = sources[Number(number) - 1];
+		return source
+			? `<sup><a href="${source.url}" target="_blank" rel="noopener noreferrer">${number}</a></sup>`
+			: mark;
+	});
+}
+
+function SourceMenu({ sources }: Readonly<{ sources: Sources }>) {
+	return (
+		<DropdownMenu>
+			<DropdownMenuTrigger asChild>
+				<Button variant="ghost" size="sm" className="-ml-2 w-fit text-muted-foreground">
+					{sources.length} {sources.length === 1 ? "kilde" : "kilder"}
+					<ChevronDownIcon />
+				</Button>
+			</DropdownMenuTrigger>
+			<DropdownMenuContent align="start" className="w-96 max-w-[calc(100vw-2rem)]">
+				{sources.map(({ title, url, detail }, index) => (
+					<DropdownMenuItem key={url} asChild className="cursor-pointer items-start">
+						<a href={url} target="_blank" rel="noopener noreferrer">
+							<span className="text-muted-foreground tabular-nums">{index + 1}</span>
+							<span className="min-w-0 wrap-anywhere">
+								<span className="block">{title}</span>
+								<span className="block text-xs text-muted-foreground">{detail}</span>
+							</span>
+						</a>
+					</DropdownMenuItem>
+				))}
+			</DropdownMenuContent>
+		</DropdownMenu>
+	);
+}
+
+export function Answer({
+	answer: { text, sources },
+	isDraft = false,
+}: Readonly<{ answer: AssistantAnswer; isDraft?: boolean }>) {
+	return (
+		<div className="grid grid-cols-1 gap-2.5">
+			{text.split(MAIL).map((part, index) => {
+				const isMail = index % 2 === 1;
+				return isMail ? (
+					<MailDraft key={index} text={part} />
+				) : (
+					<SafeHtml
+						key={index}
+						html={renderAnswerText(part, sources)}
+						className="prose prose-sm dark:prose-invert prose-pre:whitespace-pre-wrap prose-pre:border prose-pre:bg-card prose-pre:font-sans prose-pre:text-card-foreground max-w-none wrap-anywhere empty:hidden [&_sup_a]:px-0.5 [&_sup_a]:font-normal [&_sup_a]:text-muted-foreground [&_sup_a]:no-underline [&_sup_a]:hover:underline"
+					/>
+				);
+			})}
+			{!isDraft && sources.length > 0 && <SourceMenu sources={sources} />}
+		</div>
+	);
+}
