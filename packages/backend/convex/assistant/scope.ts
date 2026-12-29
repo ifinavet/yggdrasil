@@ -174,38 +174,50 @@ const REMOVED = "[fjernet]";
 const NATIONAL_ID = /\b\d{6}[^\S\n]?\d{5}\b/g;
 const BANK_ACCOUNT = /\b\d{4}(?:[^\S\n]|\.)\d{2}(?:[^\S\n]|\.)\d{5}\b/g;
 const PASSWORD_WORD = /passord|password|pin-?kode/i;
-const PASSWORD =
-	/((?:passord(?:et)?|password|pin-?kode)(?:[^\n:=|.]{0,30}[:=|]|[ \t*_]*er\b)[\s*_|]*)\S+/gi;
-const DOOR_CODE =
-	/((?<![\p{L}-])(?:koden|(?:dør|skap|alarm|port|lås|nøkkelboks)koden?)(?!\p{L})[^\n:|.]{0,40}(?:[:|]|\ber\b)[\s*_|]*)(?=\S*\d)\S+(?:[ -]\d+)*/giu;
+const PASSWORD = "(?:passord(?:et)?|password|pin-?kode)";
+const CODE = String.raw`(?<![\p{L}-])(?:koden|(?:dør|skap|alarm|port|lås|nøkkelboks)koden?)(?!\p{L})`;
+
+const after = (words: string, value: string) =>
+	new RegExp(String.raw`(${words}[\s*_|]*)(${value})`, "giu");
+const PASSWORDS = [
+	after(String.raw`${PASSWORD}[ \t*_]*er\b`, String.raw`\S+`),
+	after(String.raw`${PASSWORD}[^\n:=|.]{0,30}[:=|]`, String.raw`\S+`),
+];
+const CODES = [
+	after(String.raw`${CODE}[^\n:|.]{0,40}\ber\b`, String.raw`\S+(?:[ -]\d+)*`),
+	after(String.raw`${CODE}[^\n:|.]{0,40}[:|]`, String.raw`\S+(?:[ -]\d+)*`),
+];
 
 export const withoutPrivateNumbers = (text: string) =>
 	text.replaceAll(BANK_ACCOUNT, REMOVED).replaceAll(NATIONAL_ID, REMOVED);
 
 function withoutPasswordColumns(text: string) {
-	let column: number | null = null;
+	let columns: number[] | null = null;
 	return text
 		.split("\n")
 		.map((line) => {
 			const cells = line.split("|");
 			if (cells.length < 3) {
-				column = null;
+				columns = null;
 				return line;
 			}
-			if (column === null) {
-				column = cells.findIndex((cell) => PASSWORD_WORD.test(cell));
+			if (columns === null) {
+				columns = cells.flatMap((cell, index) => (PASSWORD_WORD.test(cell) ? [index] : []));
 				return line;
 			}
-			if (!/[^\s:-]/.test(cells[column] ?? "")) return line;
-			cells[column] = ` ${REMOVED} `;
+			for (const column of columns)
+				if (/[^\s:-]/.test(cells[column] ?? "")) cells[column] = ` ${REMOVED} `;
 			return cells.join("|");
 		})
 		.join("\n");
 }
 
-export const withoutSecrets = (text: string) =>
-	withoutPrivateNumbers(
-		withoutPasswordColumns(text)
-			.replaceAll(PASSWORD, `$1${REMOVED}`)
-			.replaceAll(DOOR_CODE, `$1${REMOVED}`),
-	);
+export function withoutSecrets(text: string) {
+	let safe = withoutPasswordColumns(text);
+	for (const password of PASSWORDS) safe = safe.replaceAll(password, `$1${REMOVED}`);
+	for (const code of CODES)
+		safe = safe.replaceAll(code, (match, words: string, value: string) =>
+			/\d/.test(value) ? words + REMOVED : match,
+		);
+	return withoutPrivateNumbers(safe);
+}

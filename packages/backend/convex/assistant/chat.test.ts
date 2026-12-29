@@ -17,6 +17,7 @@ import { api, internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import { refreshEventStats } from "../engagement/stats";
 import { showableDraft } from "./sources";
+import { searchWeb } from "./web";
 
 const { ask } = api.assistant.chat;
 const questionId = "q1";
@@ -354,6 +355,13 @@ describe("searching the web", () => {
 		expect(toolResults()).toEqual([expect.stringContaining("Oppslaget feilet")]);
 		expect(answer).toEqual({ text: "Jeg fikk ikke søkt på nettet.", sources: [] });
 	});
+
+	it("does not call the search without a key", async () => {
+		vi.stubEnv("OPENROUTER_API_KEY", "");
+		const { sent } = fakeModel("Aldri brukt");
+		await expect(searchWeb("Bekk")).rejects.toThrow("OPENROUTER_API_KEY is missing");
+		expect(sent).toHaveLength(0);
+	});
 });
 
 describe("progress", () => {
@@ -573,7 +581,7 @@ describe("Bifrost sources", () => {
 			const found = await t.query(internal.assistant.library.search, { queries: ["pizza"], area });
 			expect(found.map(({ title }) => title)).toEqual(["Bestille mat", "Gammel guide"]);
 			expect(found[0]?.detail).toBe(
-				"Ressurser i Bifrost · ansvarlig Bedriftskontakt · gjennomgått 01.11.2026",
+				"Ressurser i Bifrost · ansvarlig Bedriftskontakt · gjennomgått 01.11.2026 · sist endret 01.12.2026",
 			);
 		}
 	});

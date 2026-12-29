@@ -5,7 +5,7 @@ import type { answerFields } from "./schema";
 const GOOGLE_LINK = /https:\/\/(?:docs|drive)\.google\.com\/[^\s)>\]"]+/g;
 const LINK_DEFINITION = /^[ \t]*\[\d+\]:.*$/gm;
 const CITATION = / ?\[(\d+(?:\s*,\s*\d+)*)\](?!\()/g;
-const LINK = /\[([^\]]+)\]\(([^)\s]+)\)/g;
+const LINK = /\[([^[\]]+)\]\(([^)\s]+)\)?/g;
 const LINK_OR_CITATION = new RegExp(`${LINK.source}|${CITATION.source}`, "g");
 
 const MIN_DRAFT_LENGTH = 80;
@@ -27,7 +27,7 @@ function withoutGoogleAccount(text: string) {
 export const withoutCitations = (answer: string) => answer.replaceAll(CITATION, "");
 
 export function showableDraft(text: string) {
-	const draft = text.replace(UNFINISHED_LINK, "").replace(/[\s*]+$/, "");
+	const draft = text.replace(UNFINISHED_LINK, "").replace(/(?<![\s*])[\s*]+$/, "");
 	if (draft.trim().length < MIN_DRAFT_LENGTH) return null;
 	const lastLine = draft.slice(draft.lastIndexOf("\n") + 1);
 	return lastLine.split(BOLD).length % 2 === 0 ? draft + BOLD : draft;
@@ -56,9 +56,11 @@ export class SourceList {
 		const text = answer
 			.replaceAll(LINK_DEFINITION, "")
 			.trim()
-			.replaceAll(LINK_OR_CITATION, (match, label = "", url = "", numbers: string) => {
-				if (label) return this.shown.includes(url) ? match : label;
-				const cited = numbers.split(",").flatMap((number) => this.get(Number(number)) ?? []);
+			.replaceAll(LINK_OR_CITATION, (match, label?: string, url?: string, numbers?: string) => {
+				if (label && url) return this.shown.includes(url) ? match : label;
+				const cited = (numbers ?? "")
+					.split(",")
+					.flatMap((number) => this.get(Number(number)) ?? []);
 				for (const entry of cited) if (!used.includes(entry)) used.push(entry);
 				const labels = cited.map((entry) => `[${used.indexOf(entry) + 1}]`).join("");
 				return labels && ` ${labels}`;

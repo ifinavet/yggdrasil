@@ -81,8 +81,7 @@ export const save = internalMutation({
 		if (await wasStopped(ctx, { userId, questionId })) throw new ConvexError(STOPPED);
 		const updatedAt = Date.now();
 		if (existing) {
-			const conversation = await ctx.db.get(existing);
-			if (conversation?.userId !== userId) return existing;
+			await requireOwn(ctx, existing);
 			await ctx.db.patch(existing, { updatedAt });
 		}
 		const id =

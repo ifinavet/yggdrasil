@@ -51,7 +51,7 @@ const button = (name: string) => {
 	return found;
 };
 const click = (name: string) => act(async () => button(name).click());
-const dialog = () => document.querySelector<HTMLElement>("[role=dialog]");
+const dialog = () => document.querySelector<HTMLElement>("dialog, [role=dialog]");
 const textarea = () => container.querySelector("textarea") as HTMLTextAreaElement;
 
 async function write(text: string) {
@@ -213,6 +213,17 @@ describe("assistant", () => {
 		expect(ask).toHaveBeenLastCalledWith(expect.objectContaining({ question: "Første" }));
 		expect(container.textContent).toContain("Straffepils");
 		expect(container.textContent).not.toContain("Du stoppet svaret.");
+	});
+
+	it("keeps waiting for the answer when it cannot be stopped", async () => {
+		ask.mockReturnValueOnce(new Promise(() => undefined));
+		mutate.mockRejectedValueOnce(new Error("Server Error"));
+		await render();
+		await write("Første");
+		await click("Send");
+		await click("Stopp svaret");
+		expect(container.textContent).not.toContain("Du stoppet svaret.");
+		expect(button("Stopp svaret")).toBeDefined();
 	});
 
 	it("shows an answer that was saved just before it was stopped", async () => {
@@ -412,6 +423,16 @@ describe("moving the panel", () => {
 		expect(place()).toEqual(["top-4", "left-4"]);
 	});
 
+	it("opens on the first click after a drag that was cancelled", async () => {
+		await show();
+		const opener = button("Spør Navet");
+		await point("pointerdown", 700, 110, opener);
+		await point("pointermove", 400, 10, opener);
+		await point("pointercancel", 400, 10, opener);
+		await act(async () => opener.click());
+		expect(dialog()).not.toBeNull();
+	});
+
 	it("can be moved from a menu", async () => {
 		await render();
 		await act(async () => {
@@ -524,6 +545,19 @@ describe("earlier conversations", () => {
 		expect(container.textContent).toContain("Straffepils");
 	});
 
+	it("keeps the conversation when it cannot be deleted", async () => {
+		data.saved = [saved(conversationId, "Første")];
+		await render();
+		await write("Første");
+		await click("Send");
+		await click("Tidligere samtaler");
+		mutate.mockRejectedValueOnce(new Error("Server Error"));
+		await click("Slett Første");
+		await click("Slett");
+		await click("Tidligere samtaler");
+		expect(container.textContent).toContain("Straffepils");
+	});
+
 	it("asks before it deletes, and leaves the conversation that is open", async () => {
 		data.saved = [saved(conversationId, "Første"), saved("c2", "Andre")];
 		await render();
@@ -558,6 +592,15 @@ describe("answer text", () => {
 		const html = renderAnswerText("Se [1] og [2].", answer.sources);
 		expect(html).toContain(">1</a></sup> og [2].");
 		expect(html).toContain(`href="${answer.sources[0]?.url}"`);
+	});
+
+	it("does not put a source inside the address of a link", () => {
+		const html = renderAnswerText(
+			"[Skjema](https://nettskjema.no/a?side[1]=a) [1]",
+			answer.sources,
+		);
+		expect(html.match(/<sup>/g)).toHaveLength(1);
+		expect(html).toMatch(/href="https:\/\/nettskjema\.no\/a\?side(?:\[1\]|%5B1%5D)=a"/);
 	});
 
 	it("only takes a code block with a subject for an email, also before it is finished", async () => {

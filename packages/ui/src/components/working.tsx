@@ -11,7 +11,6 @@ export function ThinkingIcon({ onDark }: Readonly<{ onDark?: boolean }>) {
 			state="breathing"
 			size={32}
 			theme={onDark ? "dark" : "auto"}
-			color={onDark ? "#ffffff" : undefined}
 			dotSize={onDark ? 1.6 : 1}
 			aria-hidden
 			className="shrink-0"

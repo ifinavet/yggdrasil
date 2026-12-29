@@ -52,7 +52,8 @@ function describeResource(row: Doc<"resources">): Entry {
 		detail: [
 			RESOURCES,
 			row.owner && `ansvarlig ${row.owner}`,
-			row.reviewedAt ? `gjennomgått ${onDay(row.reviewedAt)}` : changedOn(row.updatedAt),
+			row.reviewedAt && `gjennomgått ${onDay(row.reviewedAt)}`,
+			changedOn(row.updatedAt),
 		]
 			.filter(Boolean)
 			.join(" · "),

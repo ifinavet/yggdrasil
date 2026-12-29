@@ -16,7 +16,8 @@ import { searchWeb } from "./web";
 const MAX_WEB_SEARCHES = 3;
 const NO_MORE_SEARCHES = "Du kan ikke søke mer på nettet. Svar med det du har funnet.";
 
-const areaHelp = `Avgrens til ett område: ${AREA_KEYS.map((key) => `${key} = ${AREAS[key]}`).join(", ")}.`;
+const areaNames = AREA_KEYS.map((key) => `${key} = ${AREAS[key]}`).join(", ");
+const areaHelp = `Avgrens til ett område: ${areaNames}.`;
 
 type Progress = ObjectType<typeof progressFields>;
 export type Report = (progress: Progress) => Promise<unknown>;

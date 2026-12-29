@@ -59,7 +59,10 @@ export function useDragToCorner(
 			if (drag) onMove(drag.target);
 			stop();
 		},
-		onPointerCancel: stop,
+		onPointerCancel() {
+			wasDragged.current = false;
+			stop();
+		},
 		onClickCapture(event: MouseEvent) {
 			if (wasDragged.current) event.stopPropagation();
 			wasDragged.current = false;

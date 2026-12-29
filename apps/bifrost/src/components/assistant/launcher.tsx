@@ -95,16 +95,24 @@ function DropTarget({ className }: Readonly<{ className: string }>) {
 
 function FloatingPanel({ corner, onMove }: Movable) {
 	const { setOpen } = useAssistant();
-	const panel = useRef<HTMLDivElement>(null);
+	const panel = useRef<HTMLDialogElement>(null);
 	const { drag, handlers } = useDragToCorner(panel, onMove);
-	useEffect(() => panel.current?.querySelector("textarea")?.focus(), []);
+	useEffect(() => {
+		const shown = panel.current;
+		const closeOnEscape = (event: KeyboardEvent) => {
+			if (event.key === "Escape" && !event.defaultPrevented) setOpen(false);
+		};
+		shown?.querySelector("textarea")?.focus();
+		shown?.addEventListener("keydown", closeOnEscape);
+		return () => shown?.removeEventListener("keydown", closeOnEscape);
+	}, [setOpen]);
 
 	return (
 		<>
 			{drag && <DropTarget className={cn(PANEL_SIZE, PANEL_PLACE[drag.target])} />}
-			<div
+			<dialog
+				open
 				ref={panel}
-				role="dialog"
 				aria-label="Spør Navet"
 				className={cn(
 					PANEL_SIZE,
@@ -113,10 +121,6 @@ function FloatingPanel({ corner, onMove }: Movable) {
 					!drag && SNAP,
 				)}
 				style={{ translate: drag ? `${drag.x}px ${drag.y}px` : "0px" }}
-				onKeyDown={(event) => {
-					const isInside = event.currentTarget.contains(event.target as Node);
-					if (event.key === "Escape" && isInside && !event.defaultPrevented) setOpen(false);
-				}}
 			>
 				<header
 					className="flex cursor-grab touch-none items-center gap-1 border-b px-4 py-2 select-none active:cursor-grabbing"
@@ -130,7 +134,7 @@ function FloatingPanel({ corner, onMove }: Movable) {
 				<div className="flex min-h-0 flex-1 flex-col gap-3 py-4 [--gutter:1rem]">
 					<Assistant />
 				</div>
-			</div>
+			</dialog>
 		</>
 	);
 }
@@ -193,9 +197,7 @@ function OpenButton({
 					<MessageCircleQuestionIcon className="size-6" />
 				)}
 				<span className="sr-only">Spør Navet</span>
-				<span role="status" className="empty:hidden">
-					{status}
-				</span>
+				<output className="empty:hidden">{status}</output>
 			</Button>
 		</>
 	);

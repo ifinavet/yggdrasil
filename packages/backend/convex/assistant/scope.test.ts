@@ -131,6 +131,12 @@ describe("secrets", () => {
 			"| Konto | Passord | Eier |\n| --- | --- | --- |\n| Oda | abc 123 | Leder |\n| Canva |  | PR |",
 			"| Konto | Passord | [fjernet] |\n| --- | --- | --- |\n| Oda | [fjernet] | Leder |\n| Canva |  | PR |",
 		],
+		["Passordet er Eksempel1! Se rutinen.", "Passordet er [fjernet] Se rutinen."],
+		["Koden er 1234, ring: Ola", "Koden er [fjernet] ring: Ola"],
+		[
+			"| Konto | Passord | PIN-kode |\n| --- | --- | --- |\n| Oda | hemmelig | 4321 |",
+			"| Konto | Passord | [fjernet] |\n| --- | --- | --- |\n| Oda | [fjernet] | [fjernet] |",
+		],
 	])("removes them from %s", (text, expected) => {
 		expect(withoutSecrets(text)).toBe(expected);
 	});
@@ -146,5 +152,15 @@ describe("secrets", () => {
 		"| Rom | Plasser |\n| --- | --- |\n| Escape | 60 |",
 	])("leaves %s alone", (text) => {
 		expect(withoutSecrets(text)).toBe(text);
+	});
+
+	it("removes a password that is followed by another label", () => {
+		expect(withoutSecrets("Passordet er Eksempel1! Bruker: Oda")).not.toContain("Eksempel1");
+	});
+
+	it("reads a long line without slowing down", () => {
+		const started = performance.now();
+		withoutSecrets(`Dørkode: ${"_".repeat(60_000)}x`);
+		expect(performance.now() - started).toBeLessThan(500);
 	});
 });

@@ -20,7 +20,7 @@ type Sources = AssistantAnswer["sources"];
 const MAIL = /^```.*\n((?:Emne|Subject):[\s\S]*?)(?:^```[ \t]*$|(?![\s\S]))/im;
 
 export function renderAnswerText(text: string, sources: Sources) {
-	return renderMarkdown(text).replaceAll(/ ?\[(\d+)\]/g, (mark, number) => {
+	return renderMarkdown(text).replaceAll(/<[^<>]*>| ?\[(\d+)\]/g, (mark, number) => {
 		const source = sources[Number(number) - 1];
 		return source
 			? `<sup><a href="${source.url}" target="_blank" rel="noopener noreferrer">${number}</a></sup>`
@@ -58,20 +58,22 @@ export function Answer({
 	answer: { text, sources },
 	isDraft = false,
 }: Readonly<{ answer: AssistantAnswer; isDraft?: boolean }>) {
+	const parts = text
+		.split(MAIL)
+		.map((part, index) => ({ id: index, part, isMail: index % 2 === 1 }));
 	return (
 		<div className="grid grid-cols-1 gap-2.5">
-			{text.split(MAIL).map((part, index) => {
-				const isMail = index % 2 === 1;
-				return isMail ? (
-					<MailDraft key={index} text={part} />
+			{parts.map(({ id, part, isMail }) =>
+				isMail ? (
+					<MailDraft key={id} text={part} />
 				) : (
 					<SafeHtml
-						key={index}
+						key={id}
 						html={renderAnswerText(part, sources)}
 						className="prose prose-sm dark:prose-invert prose-pre:whitespace-pre-wrap prose-pre:border prose-pre:bg-card prose-pre:font-sans prose-pre:text-card-foreground max-w-none wrap-anywhere empty:hidden [&_sup_a]:px-0.5 [&_sup_a]:font-normal [&_sup_a]:text-muted-foreground [&_sup_a]:no-underline [&_sup_a]:hover:underline [&_table]:wrap-break-word"
 					/>
-				);
-			})}
+				),
+			)}
 			{!isDraft && sources.length > 0 && <SourceMenu sources={sources} />}
 		</div>
 	);

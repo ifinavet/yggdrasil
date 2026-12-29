@@ -80,9 +80,9 @@ describe("saved conversations", () => {
 				caller.query(turns, { conversationId }),
 				caller.query(history, { conversationId }),
 				caller.mutation(remove, { conversationId }),
+				caller.mutation(save, { conversationId, question: "Innbrudd", ...answered }),
 			])
 				expect(await getRefusalMessage(refused)).toContain("Samtalen er slettet");
-			await caller.mutation(save, { conversationId, question: "Innbrudd", ...answered });
 			await caller.mutation(removeAll, {});
 		}
 		expect((await stored(t)).turns.map(({ question }) => question)).toEqual(["Hei"]);
@@ -107,7 +107,8 @@ describe("saved conversations", () => {
 		const conversationId = await intern.mutation(save, { question: "Bort", ...answered });
 		const kept = await intern.mutation(save, { question: "Bli", ...answered });
 		await intern.mutation(remove, { conversationId });
-		await intern.mutation(save, { conversationId, question: "For sent", ...answered });
+		const late = intern.mutation(save, { conversationId, question: "For sent", ...answered });
+		expect(await getRefusalMessage(late)).toContain("Samtalen er slettet");
 		const { conversations, turns: rows } = await stored(t);
 		expect(conversations.map(({ _id }) => _id)).toEqual([kept]);
 		expect(rows.map(({ question }) => question)).toEqual(["Bli"]);

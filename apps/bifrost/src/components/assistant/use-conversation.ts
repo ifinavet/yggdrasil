@@ -3,6 +3,7 @@ import type { Id } from "@workspace/backend/convex/dataModel";
 import { convexErrorMessage } from "@workspace/shared/utils";
 import { useAction, useConvex, useMutation } from "convex/react";
 import { useRef, useState } from "react";
+import { toast } from "sonner";
 import type { AssistantAnswer } from "./answer";
 
 export type ConversationId = Id<"assistantConversations">;
@@ -49,8 +50,21 @@ export function useConversation() {
 
 	async function stop() {
 		if (!latest || !pending) return;
-		setConversation({ id, turns: [...turns.slice(0, -1), { ...latest, stopped: true }] });
-		await stopAnswer({ questionId: latest.questionId });
+		const { questionId } = latest;
+		const setStopped = (stopped: boolean) =>
+			setConversation((current) => ({
+				...current,
+				turns: current.turns.map((turn) =>
+					turn.questionId === questionId ? { ...turn, stopped } : turn,
+				),
+			}));
+		setStopped(true);
+		try {
+			await stopAnswer({ questionId });
+		} catch (error) {
+			setStopped(false);
+			toast.error(convexErrorMessage(error, "Fikk ikke stoppet svaret. Prøv igjen."));
+		}
 	}
 
 	async function open(conversationId: ConversationId) {
@@ -69,5 +83,11 @@ export function useConversation() {
 		setConversation(EMPTY);
 	}
 
-	return { id, turns, pending, send, stop, open, startNew };
+	async function startNewAfter(deletion: Promise<unknown>) {
+		const action = latestAction.current;
+		await deletion;
+		if (action === latestAction.current) startNew();
+	}
+
+	return { id, turns, pending, send, stop, open, startNew, startNewAfter };
 }

@@ -5,8 +5,8 @@ import { type ObjectType, v } from "convex/values";
 import mammoth from "mammoth";
 import { extractText } from "unpdf";
 import { internal } from "../_generated/api";
-import { internalAction } from "../functions";
-import { directoriesDisabled, googleConfig } from "../iam/config";
+import { type ActionCtx, internalAction } from "../functions";
+import { directoriesDisabled, type GoogleConfig, googleConfig } from "../iam/config";
 import {
 	DRIVE_FOLDER,
 	type DriveCall,
@@ -140,33 +140,36 @@ async function readText(call: DriveCall, { driveId, mimeType, title }: LibraryFi
 	}
 }
 
+async function syncDrive(ctx: ActionCtx, config: GoogleConfig) {
+	const call = driveCaller(config, GOOGLE_DRIVE_READ_SCOPE);
+	const found = await Promise.all(ROOTS.map((root) => filesIfShared(call, root)));
+	const unread = await ctx.runMutation(internal.assistant.documents.reconcile, {
+		files: newestOfEachName(found.flat()).map((file) => ({
+			...file,
+			title: withoutSecrets(file.title),
+			path: withoutSecrets(file.path),
+		})),
+	});
+	const readNext = async () => {
+		for (let next = unread.pop(); next; next = unread.pop()) {
+			const { id, file } = next;
+			try {
+				const text = withoutSecrets(await readText(call, file)).trim();
+				await ctx.runMutation(internal.assistant.documents.saveText, { id, file, text });
+			} catch (error) {
+				console.error(`Could not read ${file.title}`, error);
+			}
+		}
+	};
+	await Promise.all(Array.from({ length: FILES_AT_ONCE }, readNext));
+}
+
 export const start = internalAction({
 	args: {},
 	returns: v.null(),
 	handler: async (ctx) => {
 		const config = directoriesDisabled() ? null : googleConfig();
-		if (!config) return null;
-		const call = driveCaller(config, GOOGLE_DRIVE_READ_SCOPE);
-		const found = await Promise.all(ROOTS.map((root) => filesIfShared(call, root)));
-		const unread = await ctx.runMutation(internal.assistant.documents.reconcile, {
-			files: newestOfEachName(found.flat()).map((file) => ({
-				...file,
-				title: withoutSecrets(file.title),
-				path: withoutSecrets(file.path),
-			})),
-		});
-		const readNext = async () => {
-			for (let next = unread.pop(); next; next = unread.pop()) {
-				const { id, file } = next;
-				try {
-					const text = withoutSecrets(await readText(call, file)).trim();
-					await ctx.runMutation(internal.assistant.documents.saveText, { id, file, text });
-				} catch (error) {
-					console.error(`Could not read ${file.title}`, error);
-				}
-			}
-		};
-		await Promise.all(Array.from({ length: FILES_AT_ONCE }, readNext));
+		if (config) await syncDrive(ctx, config);
 		return null;
 	},
 });

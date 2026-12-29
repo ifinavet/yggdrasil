@@ -8,12 +8,10 @@ import { CopyIcon } from "lucide-react";
 const BLANK = /(\[[^\][\n]+\])/;
 
 function WithMarkedBlanks({ text }: Readonly<{ text: string }>) {
-	return text.split(BLANK).map((part, index) =>
+	const parts = text.split(BLANK).map((part, index) => ({ id: index, part }));
+	return parts.map(({ id, part }) =>
 		BLANK.test(part) ? (
-			<mark
-				key={index}
-				className="rounded-sm bg-warning-surface px-1 text-warning-surface-foreground"
-			>
+			<mark key={id} className="rounded-sm bg-warning-surface px-1 text-warning-surface-foreground">
 				{part}
 			</mark>
 		) : (

@@ -20,10 +20,12 @@ const reply = z.object({
 });
 
 export async function searchWeb(query: string): Promise<Entry[]> {
+	const key = process.env.OPENROUTER_API_KEY;
+	if (!key) throw new Error("OPENROUTER_API_KEY is missing");
 	const response = await fetch(ENDPOINT, {
 		method: "POST",
 		headers: {
-			Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+			Authorization: `Bearer ${key}`,
 			"Content-Type": "application/json",
 		},
 		body: JSON.stringify({

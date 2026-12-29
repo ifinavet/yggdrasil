@@ -21,19 +21,22 @@ const SITES = [
 const PAGE_WITHOUT_PERSONAL_ID =
 	/^\/(?:(?:organization|job-listings|contact|students|events|companies|info)(?:\/[\w%-]{1,100})?)?$/;
 
-const sqlList = (hosts: readonly string[]) => `(${hosts.map((name) => `'${name}'`).join(", ")})`;
+const sqlList = (hosts: readonly string[]) => `('${hosts.join("', '")}')`;
 const ALL_SITES = sqlList(SITES.flatMap(({ hosts }) => hosts));
 
 const visits = (since: string, hosts: string) => `uniq($session_id) AS visits FROM events
 	WHERE event = '$pageview' AND timestamp <= now() AND timestamp >= ${since}
 	AND properties.$host IN ${hosts}`;
 
+const daysAgo = (days: number) => `now() - toIntervalDay(${days})`;
+
 const queries = (days: number) => {
-	const start = `now() - toIntervalDay(${days})`;
+	const start = daysAgo(days);
+	const allVisits = visits(daysAgo(days * 2), ALL_SITES);
 	const top = `HAVING visits >= ${MIN_VISITS_FOR_ANONYMITY} ORDER BY visits DESC`;
 	return {
 		periods: `SELECT properties.$host AS host, if(timestamp >= ${start}, 'now', 'before') AS period,
-			${visits(`now() - toIntervalDay(${days * 2})`, ALL_SITES)} GROUP BY host, period LIMIT 50`,
+			${allVisits} GROUP BY host, period LIMIT 50`,
 		months: `SELECT properties.$host AS host,
 			formatDateTime(toTimeZone(timestamp, '${OSLO_TIME_ZONE}'), '%Y-%m') AS month,
 			${visits("toStartOfMonth(now() - toIntervalMonth(11))", ALL_SITES)}
@@ -76,6 +79,8 @@ export async function loadTraffic(days: number): Promise<Entry | null> {
 		const matching = rows.filter(([name, time]) => hosts.includes(name) && time === when);
 		return formatCount(sum(matching, ([, , number]) => number));
 	};
+	const inMonth = (month: string) =>
+		SITES.map(({ name, hosts }) => `${name} ${visitsIn(months, hosts, month)}`).join(", ");
 	return {
 		key: `traffic-${days}`,
 		title: "Besøk på nettsidene",
@@ -92,8 +97,7 @@ export async function loadTraffic(days: number): Promise<Entry | null> {
 			"",
 			"Besøk per måned, den siste måneden er ikke ferdig:",
 			...[...new Set(months.map(([, month]) => month))].map(
-				(month) =>
-					`${month}: ${SITES.map(({ name, hosts }) => `${name} ${visitsIn(months, hosts, month)}`).join(", ")}`,
+				(month) => `${month}: ${inMonth(month)}`,
 			),
 			"",
 			`Mest besøkte sider på ${host(MIDGARD_URL)} siste ${days} dager:`,

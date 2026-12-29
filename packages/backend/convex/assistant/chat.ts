@@ -179,8 +179,12 @@ export const ask = action({
 		const stopping = new AbortController();
 		const watchForStop = async () => {
 			while (!stopping.signal.aborted) {
-				if (await ctx.runQuery(internal.assistant.progress.isStopped, asked))
-					stopping.abort(new ConvexError(STOPPED));
+				try {
+					if (await ctx.runQuery(internal.assistant.progress.isStopped, asked))
+						stopping.abort(new ConvexError(STOPPED));
+				} catch (error) {
+					console.error("Could not check whether the answer was stopped", error);
+				}
 				await new Promise((resolve) => setTimeout(resolve, STOP_CHECK_MS));
 			}
 		};

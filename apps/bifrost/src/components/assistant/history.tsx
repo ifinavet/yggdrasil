@@ -15,7 +15,7 @@ const attempt = (action: Promise<unknown>) =>
 
 export function History() {
 	const {
-		conversation: { id: openId, open, startNew },
+		conversation: { id: openId, open, stop, startNewAfter },
 		setShowsHistory,
 	} = useAssistant();
 	const conversations = useQuery(api.assistant.conversations.list, {});
@@ -28,13 +28,13 @@ export function History() {
 	}
 
 	async function erase(conversationId: ConversationId) {
-		if (conversationId === openId) startNew();
-		await remove({ conversationId });
+		const deletion = remove({ conversationId });
+		await (conversationId === openId ? startNewAfter(deletion) : deletion);
 	}
 
 	async function eraseAll() {
-		startNew();
-		await removeAll({});
+		await stop();
+		await startNewAfter(removeAll({}));
 	}
 
 	if (!conversations) return null;

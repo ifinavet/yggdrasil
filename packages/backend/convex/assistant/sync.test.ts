@@ -307,6 +307,29 @@ describe("reading Drive", () => {
 		expect(console.warn).toHaveBeenCalledWith("Stor.docx is too large for the assistant");
 	});
 
+	it("does not replace a newer text with an older one", async () => {
+		fakeDrive([driveFile("a", "24.11", BOARD_MEETINGS_FOLDER_ID)]);
+		const { t } = await setup();
+		await runSync(t);
+		const {
+			_id: id,
+			area,
+			title,
+			path,
+			url,
+			mimeType,
+			modifiedAt,
+			driveId,
+		} = await t.run(async (ctx) => {
+			const row = await ctx.db.query("assistantDocuments").first();
+			if (!row) throw new Error("Expected a document");
+			return row;
+		});
+		const file = { area, title, path, url, mimeType, driveId, modifiedAt: modifiedAt - 1 };
+		await t.mutation(internal.assistant.documents.saveText, { id, file, text: "Gammelt utkast" });
+		expect(await t.query(library.search, { queries: ["utkast"] })).toEqual([]);
+	});
+
 	it("only reads a file again when it has changed", async () => {
 		const state = fakeDrive([driveFile("a", "24.11", BOARD_MEETINGS_FOLDER_ID)]);
 		const { t } = await setup();
