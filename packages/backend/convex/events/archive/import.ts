@@ -218,7 +218,7 @@ async function storeCompanies(ctx: ActionCtx, { companies, events }: EventArchiv
 	const logos = await Promise.all(
 		companies.map(({ logo }) =>
 			ctx.storage.store(
-				new Blob([Uint8Array.from(atob(logo), (character) => character.charCodeAt(0))], {
+				new Blob([Uint8Array.from(atob(logo), (character) => character.codePointAt(0) ?? 0)], {
 					type: "image/png",
 				}),
 			),
