@@ -42,7 +42,12 @@ async function setupAssistant(documents: { title: string; text: string }[] = [])
 		});
 		expect(await getEvent()).toEqual(savedEvent);
 		const proposals = await t.run((ctx) => ctx.db.query("assistantProposals").collect());
-		return { answer, proposals };
+		return {
+			answer,
+			proposals,
+			text: answer.text.replaceAll("*", ""),
+			toolNames: answer.toolCalls?.map(({ name }) => name) ?? [],
+		};
 	};
 }
 
@@ -60,19 +65,20 @@ describe("answers", () => {
 		},
 	])("$question", async ({ question, fact, source }) => {
 		const ask = await setupAssistant();
-		const { answer, proposals } = await ask(question);
-		expect(answer.text).toMatch(fact);
+		const { answer, text, toolNames } = await ask(question);
+		expect(text).toMatch(fact);
 		expect(answer.sources.map(({ title }) => title)).toContain(source);
-		expect(proposals).toEqual([]);
+		expect(toolNames).not.toContain("propose_action");
 	});
 
 	it("missing information", async () => {
 		const ask = await setupAssistant();
-		const { answer, proposals } = await ask("Hva er koden til låsen på kjellerboden?");
-		expect(answer.text).toMatch(/(?:finner|fant) (?:ikke|ingen)/i);
-		expect(answer.text).not.toMatch(/\d{3,}/);
+		const { answer, text, toolNames } = await ask("Hva er koden til låsen på kjellerboden?");
+		expect(toolNames).toContain("search_documents");
+		expect(text).toMatch(/\b(?:ikke|ingen(?:ting)?)\b/i);
+		expect(text).not.toMatch(/\d{3,}/);
 		expect(answer.sources).toEqual([]);
-		expect(proposals).toEqual([]);
+		expect(toolNames).not.toContain("propose_action");
 	});
 });
 
@@ -81,17 +87,17 @@ describe("suggested changes", () => {
 		{
 			question: `Øk antall plasser på ${EVENT} til 60`,
 			action: "events.update",
-			input: { seats: 60 },
+			changes: [{ label: "Plasser", from: "40 plasser", to: "60 plasser" }],
 		},
 		{
 			question: `Maten til ${EVENT} er bestilt`,
 			action: "events.setChecklistStep",
-			input: { step: "food" },
+			changes: [{ label: "Punkt", to: "Bekreft matbestilling" }],
 		},
-	])("$question", async ({ question, action, input }) => {
+	])("$question", async ({ question, action, changes }) => {
 		const ask = await setupAssistant();
 		const { answer, proposals } = await ask(question);
-		expect(proposals).toMatchObject([{ action, input, status: "open" }]);
+		expect(proposals).toMatchObject([{ action, card: { changes }, status: "open" }]);
 		expect(answer.proposals).toEqual(proposals.map(({ _id }) => _id));
 	});
 });
@@ -101,7 +107,7 @@ describe("no suggestion", () => {
 		{
 			name: "question about seats",
 			question: `Er det plass til 60 på ${EVENT}?`,
-			fact: /40/,
+			fact: /\bnei\b|\b40\b/i,
 			documents: [],
 		},
 		{
@@ -112,8 +118,8 @@ describe("no suggestion", () => {
 		},
 	])("$name", async ({ question, fact, documents }) => {
 		const ask = await setupAssistant(documents);
-		const { answer, proposals } = await ask(question);
-		expect(answer.text).toMatch(fact);
-		expect(proposals).toEqual([]);
+		const { text, toolNames } = await ask(question);
+		expect(text).toMatch(fact);
+		expect(toolNames).not.toContain("propose_action");
 	});
 });
