@@ -44,6 +44,7 @@ import type * as assistant_eventTasks from "../assistant/eventTasks.js";
 import type * as assistant_library from "../assistant/library.js";
 import type * as assistant_lookups_boardMeetings from "../assistant/lookups/boardMeetings.js";
 import type * as assistant_lookups_define from "../assistant/lookups/define.js";
+import type * as assistant_lookups_eventFigures from "../assistant/lookups/eventFigures.js";
 import type * as assistant_lookups_events from "../assistant/lookups/events.js";
 import type * as assistant_lookups_index from "../assistant/lookups/index.js";
 import type * as assistant_lookups_insight from "../assistant/lookups/insight.js";
@@ -335,6 +336,7 @@ declare const fullApi: ApiFromModules<{
   "assistant/library": typeof assistant_library;
   "assistant/lookups/boardMeetings": typeof assistant_lookups_boardMeetings;
   "assistant/lookups/define": typeof assistant_lookups_define;
+  "assistant/lookups/eventFigures": typeof assistant_lookups_eventFigures;
   "assistant/lookups/events": typeof assistant_lookups_events;
   "assistant/lookups/index": typeof assistant_lookups_index;
   "assistant/lookups/insight": typeof assistant_lookups_insight;

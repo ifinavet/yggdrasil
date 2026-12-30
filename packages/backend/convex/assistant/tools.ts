@@ -60,7 +60,10 @@ export function createTools(ctx: ActionCtx, sources: SourceList) {
 
 	const fromBifrost = Object.entries(LOOKUPS).map(([name, { description, input, find }]) => [
 		name,
-		createTool(description, input, async (args) => [await find(ctx, args)].flat().map(toEntry)),
+		createTool(description, input, async (args) => {
+			const lookupResult = await find(ctx, args);
+			return typeof lookupResult === "string" ? lookupResult : [lookupResult].flat().map(toEntry);
+		}),
 	]);
 
 	return {

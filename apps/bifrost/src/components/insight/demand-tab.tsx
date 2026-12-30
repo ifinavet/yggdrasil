@@ -5,26 +5,21 @@ import {
 	buildFillTimeBars,
 	buildFoodBuckets,
 	buildProductBuckets,
-	COMPANY_KIND_LABELS,
+	buildWeekBuckets,
+	COMPANY_KIND_BUCKETS,
 	calculateBucketDemand,
 	calculateLastYearValue,
 	calculateSemesterValues,
-	collectSemesterStarts,
 	filterProduct,
 	filterScopeEvents,
 	getCapacity,
-	getCompanyKind,
 	getDemand,
 	getFillTime,
-	getSizeBucket,
-	getWeekBucket,
-	getWeekdayBucket,
 	type InsightEvent,
 	listOffers,
 	OFFER_LABELS,
-	SIZE_LABELS,
-	WEEK_LABELS,
-	WEEKDAY_LABELS,
+	SIZE_BUCKETS,
+	WEEKDAY_BUCKETS,
 } from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
 import { BarTrack } from "@workspace/ui/components/bar-track";
@@ -216,23 +211,20 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 	);
 
 	const scoped = filterScopeEvents(events, scope);
-	const starts = collectSemesterStarts(events);
+	const weeks = buildWeekBuckets(events);
 	const products = buildProductBuckets(scoped);
 	const foodEvents = filterProduct(scoped, product);
 	const foods = buildFoodBuckets(foodEvents);
 
 	const capacityRows =
 		capacityGrouping === "uke"
-			? buildCapacityRows(scoped, WEEK_LABELS, (event) => getWeekBucket(event, starts))
+			? buildCapacityRows(scoped, weeks.labels, weeks.bucketIndex)
 			: buildCapacityRows(scoped, products.labels, products.bucketIndex);
 
 	const fillBuckets = {
 		produkt: products,
-		ukedag: { labels: WEEKDAY_LABELS, bucketIndex: getWeekdayBucket },
-		uke: {
-			labels: WEEK_LABELS,
-			bucketIndex: (event: InsightEvent) => getWeekBucket(event, starts),
-		},
+		ukedag: WEEKDAY_BUCKETS,
+		uke: weeks,
 	}[fillGrouping.value];
 	const fillBars = buildFillTimeBars(scoped, fillBuckets.labels, fillBuckets.bucketIndex);
 	const fillMedian = getFillTime(scoped).median;
@@ -252,17 +244,17 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 		buildDemandBreakdown(
 			"storrelse",
 			{ title: "Er store arrangementer vanskeligere å fylle?", column: "Størrelse" },
-			calculateBucketDemand(scoped, SIZE_LABELS, (event) => getSizeBucket(event.limit)),
+			calculateBucketDemand(scoped, SIZE_BUCKETS.labels, SIZE_BUCKETS.bucketIndex),
 		),
 		buildDemandBreakdown(
 			"uke",
 			{ title: "Når i semesteret vil flest være med?", column: "Uke i semesteret" },
-			calculateBucketDemand(scoped, WEEK_LABELS, (event) => getWeekBucket(event, starts)),
+			calculateBucketDemand(scoped, weeks.labels, weeks.bucketIndex),
 		),
 		buildDemandBreakdown(
 			"ukedag",
 			{ title: "Hvilken ukedag vil flest være med?", column: "Ukedag" },
-			calculateBucketDemand(scoped, WEEKDAY_LABELS, getWeekdayBucket),
+			calculateBucketDemand(scoped, WEEKDAY_BUCKETS.labels, WEEKDAY_BUCKETS.bucketIndex),
 		),
 		buildDemandBreakdown(
 			"produkt",
@@ -272,7 +264,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 		buildDemandBreakdown(
 			"bedriften",
 			{ title: "Er nye bedrifter like populære?", column: "Bedriften" },
-			calculateBucketDemand(scoped, COMPANY_KIND_LABELS, getCompanyKind),
+			calculateBucketDemand(scoped, COMPANY_KIND_BUCKETS.labels, COMPANY_KIND_BUCKETS.bucketIndex),
 		),
 		buildDemandBreakdown(
 			"mat",
