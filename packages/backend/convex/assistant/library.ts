@@ -19,6 +19,7 @@ const MAX_LISTED = 150;
 const SNIPPET_LENGTH = 600;
 const RANK_OFFSET = 10;
 const RESOURCE_WEIGHT = 1.5;
+const WORDS_WEIGHT = 0.8;
 
 const entry = v.object({ ...sourceFields, key: v.string(), text: v.optional(v.string()) });
 export type Entry = Infer<typeof entry>;
@@ -60,9 +61,10 @@ function describeResource(row: Doc<"resources">): Entry {
 	};
 }
 
-function getSearchWords(query: string) {
-	return (query.toLocaleLowerCase("nb").match(/[\p{L}\p{N}]+/gu) ?? []).slice(0, MAX_SEARCH_WORDS);
-}
+export const splitWords = (text: string): string[] =>
+	text.toLocaleLowerCase("nb").match(/[\p{L}\p{N}]+/gu) ?? [];
+
+const getSearchWords = (query: string) => splitWords(query).slice(0, MAX_SEARCH_WORDS);
 
 function getSnippet(text: string, query: string) {
 	const lower = text.toLocaleLowerCase("nb");
@@ -73,11 +75,21 @@ function getSnippet(text: string, query: string) {
 	return text.slice(start, start + SNIPPET_LENGTH).trim();
 }
 
-async function searchDocuments(ctx: QueryCtx, query: string, only?: Doc<"assistantTexts">["area"]) {
+const DOCUMENT_FIELDS = [
+	{ field: "content", weight: 1 },
+	{ field: "words", weight: WORDS_WEIGHT },
+] as const;
+
+async function searchDocuments(
+	ctx: QueryCtx,
+	field: (typeof DOCUMENT_FIELDS)[number]["field"],
+	query: string,
+	only?: Doc<"assistantTexts">["area"],
+) {
 	const texts = await ctx.db
 		.query("assistantTexts")
-		.withSearchIndex("search_content", (q) => {
-			const search = q.search("content", query);
+		.withSearchIndex(`search_${field}`, (q) => {
+			const search = q.search(field, query);
 			return only ? search.eq("area", only) : search;
 		})
 		.take(HITS_PER_QUERY);
@@ -107,7 +119,10 @@ export const search = internalQuery({
 		const queries = args.queries.map((query) => getSearchWords(query).join(" ")).filter(Boolean);
 		const lists = await Promise.all(
 			queries.flatMap((query) => [
-				searchDocuments(ctx, query, args.area).then((found) => ({ found, weight: 1 })),
+				...DOCUMENT_FIELDS.map(async ({ field, weight }) => ({
+					found: await searchDocuments(ctx, field, query, args.area),
+					weight,
+				})),
 				searchResources(ctx, query).then((found) => ({ found, weight: RESOURCE_WEIGHT })),
 			]),
 		);
