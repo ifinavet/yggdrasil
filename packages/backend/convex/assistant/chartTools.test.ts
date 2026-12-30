@@ -52,6 +52,7 @@ describe("figures in a chart", () => {
 		["a list", "- 410 000 kr fra bedpres\nHøst 2025 - 150 000 kr", [410_000, 150_000]],
 		["numbers in a list", '{"values":[100,200,300],"pair":[12,7]}', [100, 200, 300, 12, 7]],
 		["a range", "90\u201392 % og 2025-12", [90, 92, 12]],
+		["dotted numbers", "Versjon 12.34.56 og 7,8,9", [12.34, 56, 7.8, 9]],
 		["a missing value", "20 og 30", [20, null, 30]],
 	])("accepts %s", async (_name, text, values) => {
 		const { charts, reply } = await showChart(buildChart(...values), [buildResult(text)]);
@@ -91,6 +92,11 @@ describe("figures in a chart", () => {
 		const { charts } = await showChart(buildChart(150, 500), [
 			buildResult("150 000,- og 1 234 500"),
 		]);
+		expect(charts).toEqual([]);
+	});
+
+	it("refuses a decimal from the middle of a dotted number", async () => {
+		const { charts } = await showChart(buildChart(34.56, 2.34), [buildResult("Versjon 12.34.56")]);
 		expect(charts).toEqual([]);
 	});
 

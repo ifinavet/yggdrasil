@@ -26,6 +26,16 @@ import { cardIcons, folderNames, isCardIcon } from "@/constants/resource-constan
 const toItems = (names: readonly string[]) =>
 	[...new Set(names)].filter(Boolean).map((name) => ({ id: name, label: name }));
 
+function renderIconOption(name: string) {
+	if (!isCardIcon(name)) return name;
+	const { Icon, label } = cardIcons[name];
+	return (
+		<>
+			<Icon className="size-4" /> {label}
+		</>
+	);
+}
+
 export default function ResourceForm({
 	defaultValues,
 	onPrimarySubmitAction,
@@ -130,15 +140,7 @@ export default function ResourceForm({
 								label="Ikon"
 								description="Vises på kortet i oversikten."
 								options={Object.keys(cardIcons)}
-								optionLabel={(name) => {
-									if (!isCardIcon(name)) return name;
-									const { Icon, label } = cardIcons[name];
-									return (
-										<>
-											<Icon className="size-4" /> {label}
-										</>
-									);
-								}}
+								optionLabel={renderIconOption}
 								clearLabel="Samme som mappen"
 								onClear={() => field.handleChange("")}
 							/>

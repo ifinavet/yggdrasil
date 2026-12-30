@@ -42,10 +42,15 @@ export const buildDelta = (fields: object, finish_reason: string | null = null) 
 
 const splitHalves = (text: string) => [text.slice(0, text.length / 2), text.slice(text.length / 2)];
 
+export function parseBody({ body }: RequestInit) {
+	if (typeof body !== "string") throw new TypeError("Expected a JSON string as the request body");
+	return JSON.parse(body);
+}
+
 export function createFakeModel(...turns: Turn[]) {
 	const sent: Sent[] = [];
 	function answerRequest(init: RequestInit) {
-		sent.push(JSON.parse(String(init.body)));
+		sent.push(parseBody(init));
 		const turn = turns[Math.min(sent.length, turns.length) - 1] ?? "";
 		if (typeof turn === "number") return Response.json({ error: {} }, { status: turn });
 		if (typeof turn === "string")
@@ -84,7 +89,7 @@ export function fakeModel(...turns: Turn[]) {
 	const { answerRequest, ...model } = createFakeModel(...turns);
 	vi.stubGlobal(
 		"fetch",
-		vi.fn(async (_url: string, init: RequestInit) => answerRequest(init)),
+		vi.fn((_url: string, init: RequestInit) => Promise.resolve(answerRequest(init))),
 	);
 	return model;
 }

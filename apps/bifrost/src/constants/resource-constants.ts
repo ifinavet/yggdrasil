@@ -32,15 +32,7 @@ import {
 	UserPlusIcon,
 	UsersIcon,
 } from "lucide-react";
-import type { StaticImageData } from "next/image";
-import bedpres from "@/assets/resources/bedpres.webp";
-import board from "@/assets/resources/board.webp";
-import companies from "@/assets/resources/companies.webp";
-import economy from "@/assets/resources/economy.webp";
-import internal from "@/assets/resources/internal.webp";
-import other from "@/assets/resources/other.webp";
-import pr from "@/assets/resources/pr.webp";
-import support from "@/assets/resources/support.webp";
+import { createFolderArt, type FolderArt } from "@/lib/folder-art";
 
 export const cardIcons = {
 	presentation: { label: "Presentasjon", Icon: PresentationIcon },
@@ -82,46 +74,52 @@ export type CardIcon = keyof typeof cardIcons;
 export const isCardIcon = (name: string | undefined): name is CardIcon =>
 	name !== undefined && Object.hasOwn(cardIcons, name);
 
-type FolderDetails = Readonly<{ description: string; background: StaticImageData; icon: CardIcon }>;
+type FolderDetails = Readonly<{ description: string; art: FolderArt; icon: CardIcon }>;
 
 const FOLDERS: Readonly<Record<string, FolderDetails>> = {
 	Bedpres: {
 		description: "Fra første kontakt med bedriften til mat, rom, Escape og prikker.",
-		background: bedpres,
+		art: { hue: 264, wave: "arch" },
 		icon: "presentation",
 	},
 	Bedrifter: {
 		description: "Invitasjoner, tips, stillingsannonser og avtaler.",
-		background: companies,
+		art: { hue: 232, wave: "swell" },
 		icon: "company",
 	},
 	Økonomi: {
 		description: "Utlegg, Navet-kortet og fakturaer.",
-		background: economy,
+		art: { hue: 165, wave: "rise" },
 		icon: "money",
 	},
-	PR: { description: "Sosiale medier og kampanjer.", background: pr, icon: "campaign" },
+	PR: {
+		description: "Sosiale medier og kampanjer.",
+		art: { hue: 350, wave: "ripple" },
+		icon: "campaign",
+	},
 	Internt: {
 		description: "Opptak, internkvelder, turer og alt for nye interne.",
-		background: internal,
+		art: { hue: 62, wave: "bowl" },
 		icon: "people",
 	},
 	HR: {
 		description: "Når noe er ugreit, og hvem du kan snakke med.",
-		background: support,
+		art: { hue: 25, wave: "slope" },
 		icon: "support",
 	},
-	Styret: { description: "Hva hvert verv gjør, og når.", background: board, icon: "board" },
+	Styret: {
+		description: "Hva hvert verv gjør, og når.",
+		art: { hue: 298, wave: "peak" },
+		icon: "board",
+	},
 };
 
-const OTHER_FOLDER: FolderDetails = {
-	description: "Ressurser om andre ting.",
-	background: other,
-	icon: "book",
-};
-
-export const getFolderDetails = (name = "") =>
-	Object.hasOwn(FOLDERS, name) ? (FOLDERS[name] ?? OTHER_FOLDER) : OTHER_FOLDER;
+export function getFolderDetails(name: string): FolderDetails {
+	const folder = Object.hasOwn(FOLDERS, name) ? FOLDERS[name] : undefined;
+	return (
+		folder ?? { description: "Ressurser om andre ting.", art: createFolderArt(name), icon: "book" }
+	);
+}
 
 export const folderNames = Object.keys(FOLDERS);
 

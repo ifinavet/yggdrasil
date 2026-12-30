@@ -24,8 +24,8 @@ export function suggestWorkspaceEmail(firstName: string, lastName: string, domai
 
 const buildNameSchema = (message: string) => z.string().trim().min(1, message).max(100, message);
 
-const buildNormalizedEmailSchema = () =>
-	z.string().trim().toLowerCase().pipe(z.email("Skriv en gyldig e-postadresse."));
+export const buildNormalizedEmailSchema = (message = "Skriv en gyldig e-postadresse.") =>
+	z.string().trim().toLowerCase().pipe(z.email(message));
 
 export const uioEmailSchema = buildNormalizedEmailSchema().refine(
 	isUioEmail,

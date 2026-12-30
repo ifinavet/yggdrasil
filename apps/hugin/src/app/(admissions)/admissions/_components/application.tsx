@@ -18,21 +18,23 @@ export type Period = Context["period"];
 
 export default function AdmissionsApplication() {
 	const [reapply, setReapply] = useState<string>();
-	const [now, setCurrentTime] = useState(() => Date.now());
-	const context = useQuery(api.admissions.queries.applicationContext, { now });
+	const [currentTime, setCurrentTime] = useState(() => Date.now());
+	const context = useQuery(api.admissions.queries.applicationContext, { now: currentTime });
 	const profile = useQuery(api.users.students.queries.getCurrent, { allowMissing: true });
 	const period = context?.period;
 	useEffect(() => {
 		if (!period) return;
 		const boundary =
-			now < period.applicationStartAt ? period.applicationStartAt : period.applicationEndAt + 1;
-		if (boundary <= now) return;
+			currentTime < period.applicationStartAt
+				? period.applicationStartAt
+				: period.applicationEndAt + 1;
+		if (boundary <= currentTime) return;
 		const timer = window.setTimeout(
 			() => setCurrentTime(Date.now()),
-			Math.min(boundary - now, 2_147_483_647),
+			Math.min(boundary - currentTime, 2_147_483_647),
 		);
 		return () => window.clearTimeout(timer);
-	}, [now, period]);
+	}, [currentTime, period]);
 
 	if (context === undefined || profile === undefined) return <ApplicationLoading />;
 	if (
@@ -67,7 +69,7 @@ export default function AdmissionsApplication() {
 			</ApplicationNotice>
 		);
 	if (!context || (!context.isOpen && application?.status !== "submitted")) {
-		const { term } = getUpcomingTerm(getOsloDay(now));
+		const { term } = getUpcomingTerm(getOsloDay(currentTime));
 		return (
 			<ApplicationNotice title="Søknadsperioden er avsluttet">
 				<p>

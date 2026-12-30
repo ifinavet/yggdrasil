@@ -4,7 +4,7 @@ import { createLocalJWKSet, exportJWK, generateKeyPair, jwtVerify } from "jose";
 import { vi } from "vitest";
 import { setupIntern } from "./assistant";
 import { createFakeDirectory, type FakeSlackUser } from "./fakeDirectory";
-import { createFakeModel, type Turn } from "./fakeModel";
+import { createFakeModel, parseBody, type Turn } from "./fakeModel";
 import type { TestBackend } from "./fixtures";
 import { configureSlack } from "./iamFakes";
 
@@ -51,7 +51,7 @@ async function callBackend(t: TestBackend, url: URL, init: RequestInit) {
 		issuer: `${SITE_URL}/assistant/slack`,
 		audience: "assistant-slack",
 	});
-	const { path, args } = JSON.parse(String(init.body));
+	const { path, args } = parseBody(init);
 	const caller = t.withIdentity({ subject: payload.sub });
 	const input = jsonToConvex(args[0]) as Record<string, Value>;
 	const run = {

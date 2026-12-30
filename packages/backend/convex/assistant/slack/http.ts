@@ -49,9 +49,11 @@ export function registerAssistantSlackRoutes(http: HttpRouter) {
 	http.route({
 		path: PUBLIC_KEYS_ROUTE,
 		method: "GET",
-		handler: httpAction(async () => {
+		handler: httpAction(() => {
 			const keys = getPublicKeys();
-			return keys ? Response.json(keys) : new Response("Not found", { status: 404 });
+			return Promise.resolve(
+				keys ? Response.json(keys) : new Response("Not found", { status: 404 }),
+			);
 		}),
 	});
 }
