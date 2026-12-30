@@ -62,7 +62,8 @@ async function shuffleAnswers<Answer extends Readonly<{ _id: Id<"feedbackReportA
 	const hashed = await Promise.all(
 		answers.map(async (answer) => ({ answer, hash: await hashSha256(answer._id) })),
 	);
-	return hashed.sort((a, b) => a.hash.localeCompare(b.hash)).map(({ answer }) => answer);
+	hashed.sort((a, b) => a.hash.localeCompare(b.hash));
+	return hashed.map(({ answer }) => answer);
 }
 
 const shortenAnswer = (text: string) =>

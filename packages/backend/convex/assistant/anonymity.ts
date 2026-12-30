@@ -11,7 +11,7 @@ const HOST_ENDINGS =
 
 const CONTACT_PATTERNS = [
 	new RegExp(`${LOCAL_PART}+${EMAIL_SIGN}${LABEL}(?:${DOMAIN_DOT}${LABEL})+`, "giu"),
-	/(?:[a-z][a-z\d+.-]*:\/\/|www\.)\S+/gi,
+	/(?:[a-z]{2,10}:\/\/|www\.)\S+/gi,
 	new RegExp(String.raw`(?:${LABEL}\.)+\p{L}{2,}\/\S*`, "gu"),
 	new RegExp(String.raw`(?:${LABEL}\.)+(?:${HOST_ENDINGS})(?![\p{L}\p{N}\-])(?:[?#:]\S*)?`, "gu"),
 	new RegExp(`${LOCAL_PART}*@${LOCAL_PART}+`, "gu"),
