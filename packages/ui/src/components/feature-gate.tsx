@@ -2,17 +2,8 @@
 
 import { featureFlags, type GatedFeature } from "@workspace/shared/feature-flags";
 import { useFeatureEnabled } from "@workspace/ui/hooks/use-feature-enabled";
-import { type ReactNode, useSyncExternalStore } from "react";
-
-const subscribeNoop = () => () => {};
-
-function useHydrated() {
-	return useSyncExternalStore(
-		subscribeNoop,
-		() => true,
-		() => false,
-	);
-}
+import { useHydrated } from "@workspace/ui/hooks/use-hydrated";
+import type { ReactNode } from "react";
 
 export function FeatureGate({
 	feature,
