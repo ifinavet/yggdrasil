@@ -65,7 +65,7 @@ export function ApplicationForm({
 	const [consent, setConsent] = useState(false);
 	const { pending: busy, error, run } = useAsyncAction();
 	const [message, setMessage] = useState("");
-	const [hasNoSuitableTimes, setNoSuitableTimes] = useState(
+	const [hasNoSuitableTimes, setHasNoSuitableTimes] = useState(
 		initialApplication?.availability.length === 0,
 	);
 	const form = useForm({
@@ -281,7 +281,7 @@ export function ApplicationForm({
 						windows={hasNoSuitableTimes ? [] : availability}
 						onChange={(times) => {
 							setAvailability(times);
-							setNoSuitableTimes(false);
+							setHasNoSuitableTimes(false);
 						}}
 					/>
 					<output className="mt-3 block text-sm text-muted-foreground">
@@ -291,7 +291,7 @@ export function ApplicationForm({
 						<Checkbox
 							id="no-suitable-times"
 							checked={hasNoSuitableTimes}
-							onCheckedChange={(checked) => setNoSuitableTimes(checked === true)}
+							onCheckedChange={(checked) => setHasNoSuitableTimes(checked === true)}
 						/>
 						<span>Ingen av tidene passer</span>
 					</label>

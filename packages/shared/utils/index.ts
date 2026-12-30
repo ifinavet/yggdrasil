@@ -9,7 +9,7 @@ export { formatList, formatOrList, splitOrList, sum } from "./list";
 export { buildNameKey } from "./name-key";
 export { buildPlaceholderKeys } from "./placeholder-keys";
 export { pluralize } from "./pluralize";
-export { pickRandomIndex } from "./random";
+export { createSeededRandom, pickRandomIndex } from "./random";
 export { hasSearchWords, matchesSearch, splitSearchWords } from "./search";
 export { buildAsciiSlug } from "./slug";
 export { isHttpUrl } from "./urls";

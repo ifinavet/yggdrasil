@@ -26,3 +26,26 @@
 		@apply bg-sidebar;
 	}
 }
+
+.folder-picture {
+	--cloth-sky: oklch(0.93 0.03 var(--hue));
+	--cloth-sky-deep: oklch(0.887 0.058 var(--hue));
+	--cloth-pale: oklch(0.97 0.014 var(--hue));
+	--cloth-light: oklch(0.8 0.1 var(--hue));
+	--cloth-strong: oklch(0.62 0.135 var(--hue));
+	--cloth-warm: oklch(0.87 0.085 calc(var(--hue) + 48));
+	--cloth-navy: oklch(0.37 0.065 264.93);
+	--cloth-edge: oklch(0.995 0.008 90);
+	--cloth-thread: oklch(0.99 0.01 var(--hue));
+}
+.dark .folder-picture {
+	--cloth-sky: oklch(0.21 0.045 268);
+	--cloth-sky-deep: oklch(0.308 0.069 var(--hue));
+	--cloth-pale: oklch(0.9 0.03 var(--hue));
+	--cloth-light: oklch(0.76 0.11 var(--hue));
+	--cloth-strong: oklch(0.57 0.135 var(--hue));
+	--cloth-warm: oklch(0.82 0.095 calc(var(--hue) + 48));
+	--cloth-navy: oklch(0.43 0.075 265);
+	--cloth-edge: oklch(0.97 0.03 85);
+	--cloth-thread: oklch(0.9 0.04 var(--hue));
+}

@@ -11,35 +11,39 @@ import { useEffect, useState } from "react";
 
 function useAdmissionsRefresh(
 	period: { applicationStartAt: number; applicationEndAt: number } | null | undefined,
-	now: number,
+	currentTime: number,
 	setCurrentTime: (value: number) => void,
 ) {
 	useEffect(() => {
 		if (!period) return;
 		const boundary =
-			now < period.applicationStartAt ? period.applicationStartAt : period.applicationEndAt + 1;
-		if (boundary <= now) return;
+			currentTime < period.applicationStartAt
+				? period.applicationStartAt
+				: period.applicationEndAt + 1;
+		if (boundary <= currentTime) return;
 		const timer = window.setTimeout(
 			() => setCurrentTime(Date.now()),
-			Math.min(boundary - now, 2_147_483_647),
+			Math.min(boundary - currentTime, 2_147_483_647),
 		);
 		return () => window.clearTimeout(timer);
-	}, [now, period, setCurrentTime]);
+	}, [currentTime, period, setCurrentTime]);
 }
 
 export function PublicAdmissionsBanner() {
-	const [now, setCurrentTime] = useState(() => Date.now());
-	const applicationWindow = useQuery(api.admissions.queries.openApplicationWindow, { now });
-	useAdmissionsRefresh(applicationWindow, now, setCurrentTime);
+	const [currentTime, setCurrentTime] = useState(() => Date.now());
+	const applicationWindow = useQuery(api.admissions.queries.openApplicationWindow, {
+		now: currentTime,
+	});
+	useAdmissionsRefresh(applicationWindow, currentTime, setCurrentTime);
 	if (!applicationWindow) return null;
 	return <AdmissionsNote />;
 }
 
 export function AdmissionsBanner() {
-	const [now, setCurrentTime] = useState(() => Date.now());
-	const context = useQuery(api.admissions.queries.applicationContext, { now });
+	const [currentTime, setCurrentTime] = useState(() => Date.now());
+	const context = useQuery(api.admissions.queries.applicationContext, { now: currentTime });
 	const period = context?.period;
-	useAdmissionsRefresh(period, now, setCurrentTime);
+	useAdmissionsRefresh(period, currentTime, setCurrentTime);
 	if (context?.application?.status === "submitted") return <AdmissionsNote submitted />;
 	if (!period || period.hidden || !context?.isOpen) return null;
 	return <AdmissionsNote />;
