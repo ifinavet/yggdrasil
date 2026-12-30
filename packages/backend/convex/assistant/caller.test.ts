@@ -55,9 +55,9 @@ const insertMember = (
 	{ position = NO_POSITION, ...overrides }: Member = {},
 ) => insertInternal(t, _id, position, overrides);
 
-async function insertMemberAccount(t: TestBackend) {
+async function insertMemberAccount(t: TestBackend, isMember: boolean) {
 	const workspace = await insertCaller(t, { firstName: "Ola", lastName: "Lie" });
-	await insertMember(t, workspace, { position: "Kasserer" });
+	if (isMember) await insertMember(t, workspace, { position: "Kasserer" });
 	await insertGroup(t, { leader: workspace._id });
 	await t.run((ctx) =>
 		ctx.db.insert("memberAccounts", {
@@ -69,7 +69,6 @@ async function insertMemberAccount(t: TestBackend) {
 			updatedAt: 1,
 		}),
 	);
-	return workspace;
 }
 
 type Sent = ReturnType<typeof fakeModel>["sent"][number];
@@ -252,16 +251,28 @@ describe("caller profile", () => {
 		expect((await askModel(t, user)).profile).toEqual(profile);
 	});
 
-	it("second account of a member", async () => {
+	it.each([
+		{ name: "second account of a member", isMember: true, position: "Kasserer" },
+		{
+			name: "second account of a leader without a member row",
+			isMember: false,
+			position: undefined,
+		},
+	])("$name", async ({ isMember, position }) => {
 		const { t } = await setup();
-		const workspace = await insertMemberAccount(t);
+		await insertMemberAccount(t, isMember);
 		const student = await insertUser(t, "olalie@uio.no", { firstName: "Ola", lastName: "Lie" });
-		expect((await askModel(t, student)).profile).toMatchObject({
-			name: "Ola Lie",
-			position: "Kasserer",
-			groups: [{ name: "Webgruppen", isMember: false, isLeader: true }],
-		});
-		expect(workspace._id).not.toBe(student._id);
+		const { profile } = await askModel(t, student);
+		expect(profile.name).toBe("Ola Lie");
+		expect(profile.position).toBe(position);
+		expect(profile.groups).toEqual([
+			{
+				name: "Webgruppen",
+				description: "Drifter nettsidene.",
+				isMember: false,
+				isLeader: true,
+			},
+		]);
 	});
 });
 

@@ -1,5 +1,11 @@
 import { v } from "convex/values";
-import { type AccessRole, getAccessRole, internalRoles, requireRole } from "../auth/accessRights";
+import {
+	type AccessRole,
+	findLinkedUserId,
+	getAccessRole,
+	internalRoles,
+	requireRole,
+} from "../auth/accessRights";
 import { internalQuery } from "../functions";
 import { getPlanRights } from "../semesterPlanning/access";
 import { formatFullName, hasName } from "../users/names";
@@ -43,21 +49,21 @@ export const load = internalQuery({
 	returns: v.object({ userId: v.id("users"), profile: callerProfile }),
 	handler: async (ctx) => {
 		const user = await requireRole(ctx, internalRoles);
-		const [member, role, { canPlan }, liveGroups] = await Promise.all([
+		const [member, linkedUserId, role, { canPlan }, liveGroups] = await Promise.all([
 			findCallerInternal(ctx, user._id),
+			findLinkedUserId(ctx, user._id),
 			getAccessRole(ctx, user._id),
 			getPlanRights(ctx, user._id),
 			ctx.db.query("internalGroups").withIndex("by_name").take(MAX_INTERNAL_GROUPS),
 		]);
 		const position = member && (await loadHeldPosition(ctx, member));
 		const groupName = member && (await findGroupName(ctx, member));
-		const userIds = [user._id, member?.userId];
 		const groups = liveGroups
 			.map(({ _id, name, description, leader }) => ({
 				name,
 				description: description || undefined,
 				isMember: _id === member?.groupId,
-				isLeader: leader !== undefined && userIds.includes(leader),
+				isLeader: leader === user._id || leader === linkedUserId,
 			}))
 			.filter(({ isMember, isLeader }) => isMember || isLeader);
 		if (groupName && !groups.some(({ isMember }) => isMember))
