@@ -93,7 +93,7 @@ function suggestPlanQuestion(
 	if (semester.planFinalizedAt) return { question: `Hvordan ser planen for ${label} ut?` };
 	const { applicationDeadline } = semester;
 	if (semester.status === "closed" || hasDeadlinePassed(semester, today))
-		return { question: `Hvilke datoer mangler arrangement ${label}?`, isTimely: true };
+		return { question: `Hvilke datoer er ledige ${label}?`, isTimely: true };
 	return {
 		question: applicationDeadline
 			? `Hvilke bedrifter bør vi kontakte før søknadsfristen ${formatDay(applicationDeadline, "dayMonth")}?`

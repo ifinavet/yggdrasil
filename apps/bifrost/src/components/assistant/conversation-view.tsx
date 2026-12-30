@@ -1,13 +1,14 @@
 import { api } from "@workspace/backend/convex/api";
 import { getHourStart } from "@workspace/shared/time";
+import { buildPlaceholderKeys } from "@workspace/shared/utils";
 import { Bubble } from "@workspace/ui/components/bubble";
 import { Button } from "@workspace/ui/components/button";
 import { EmptyState } from "@workspace/ui/components/empty-state";
+import { LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { MessageScroller, MessageScrollerItem } from "@workspace/ui/components/message-scroller";
 import { Note } from "@workspace/ui/components/note";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Orb } from "@workspace/ui/components/working";
-import { cn } from "@workspace/ui/lib/utils";
 import { useQuery, useQuery_experimental as useSettledQuery } from "convex/react";
 import { useEffect, useState } from "react";
 import { Answer } from "./answer";
@@ -16,7 +17,7 @@ import { useAssistant } from "./assistant-provider";
 import { Composer } from "./composer";
 import { AnswerProgress } from "./progress";
 
-const PLACEHOLDER_WIDTHS = ["w-72", "w-56", "w-64"];
+const SUGGESTION_COUNT = 3;
 
 function Start({ onAsk }: Readonly<{ onAsk: (question: string) => void }>) {
 	const [now] = useState(() => getHourStart(Date.now()));
@@ -28,22 +29,29 @@ function Start({ onAsk }: Readonly<{ onAsk: (question: string) => void }>) {
 			</div>
 			<EmptyState
 				title="Hva lurer du på?"
+				className="mx-auto w-full max-w-md justify-items-stretch border-0 p-0"
 				action={
-					suggestions.status === "pending"
-						? PLACEHOLDER_WIDTHS.map((width) => (
-								<Skeleton key={width} className={cn("h-9 max-w-full max-sm:h-11", width)} />
-							))
-						: suggestions.status === "success" &&
-							suggestions.data.map((question) => (
-								<Button
-									key={question}
-									variant="outline"
-									className="h-auto max-w-full text-balance whitespace-normal"
-									onClick={() => onAsk(question)}
-								>
-									{question}
-								</Button>
-							))
+					suggestions.status === "pending" ? (
+						<div className="w-full">
+							<LoadingRegion label="Laster forslag" className="grid gap-2">
+								{buildPlaceholderKeys("suggestion", SUGGESTION_COUNT).map((key) => (
+									<Skeleton key={key} className="h-9 max-sm:h-11" />
+								))}
+							</LoadingRegion>
+						</div>
+					) : (
+						suggestions.status === "success" &&
+						suggestions.data.map((question) => (
+							<Button
+								key={question}
+								variant="outline"
+								className="h-auto w-full text-balance whitespace-normal"
+								onClick={() => onAsk(question)}
+							>
+								{question}
+							</Button>
+						))
+					)
 				}
 			/>
 		</div>

@@ -238,7 +238,7 @@ describe("event suggestions", () => {
 describe("semester plan suggestions", () => {
 	const CONTACT = "Hvilke bedrifter bør vi kontakte før våren 2027?";
 	const DEADLINE = "Hvilke bedrifter bør vi kontakte før søknadsfristen 4. desember?";
-	const DATES = "Hvilke datoer mangler arrangement våren 2027?";
+	const DATES = "Hvilke datoer er ledige våren 2027?";
 
 	it.each<[string, SemesterOverrides | null, string]>([
 		["no semester", null, CONTACT],
