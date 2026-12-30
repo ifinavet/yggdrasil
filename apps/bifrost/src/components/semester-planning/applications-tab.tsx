@@ -91,6 +91,7 @@ export function ApplicationsTab({ semester }: Readonly<{ semester: Doc<"semester
 			<BaseDataTable
 				columns={columns}
 				data={rows}
+				getRowId={(row) => row._id}
 				emptyMessage={<span className="text-muted-foreground">Ingen søknader ennå.</span>}
 				onRowClick={(row) => router.push(`/semesterplan/soknad/${row.original._id}`)}
 				styles={TABLE_STYLES}

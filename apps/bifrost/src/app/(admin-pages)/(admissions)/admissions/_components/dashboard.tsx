@@ -7,24 +7,12 @@ import { type AdmissionsGuideStep, makeSchedulingDays } from "@workspace/shared/
 import { getLocalDateMinute } from "@workspace/shared/time";
 import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { ActionButton } from "@workspace/ui/components/action-button";
-import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
 import { Note } from "@workspace/ui/components/note";
 import { Switch } from "@workspace/ui/components/switch";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 
 import { useAction, useMutation, useQuery } from "convex/react";
-import {
-	CalendarDays,
-	ChevronLeft,
-	ChevronRight,
-	Columns3,
-	Mail,
-	Maximize2,
-	Plus,
-	Settings2,
-	Users,
-	X,
-} from "lucide-react";
+import { CalendarDays, Columns3, Mail, Maximize2, Plus, Settings2, Users, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { PageSkeleton } from "@/components/common/page-skeleton";
@@ -50,6 +38,7 @@ import {
 	offerLabels,
 } from "./model";
 import { SettingsDialog } from "./period/settings-dialog";
+import { RoundButton, type RoundDirection, type RoundReview } from "./round-button";
 
 export default function AdmissionsDashboard() {
 	const overview = useQuery(api.admissions.queries.adminOverview, {});
@@ -73,10 +62,6 @@ export default function AdmissionsDashboard() {
 
 	const [offerCandidate, setOfferCandidate] = useState<string | null>(null);
 	const [review, setReview] = useState<Review>();
-	const [roundReview, setRoundReview] = useState<{
-		description: string;
-		submit: () => Promise<boolean>;
-	}>();
 	const [configure, setConfigure] = useState(false);
 	const [calendars, setCalendars] = useState(false);
 
@@ -112,7 +97,8 @@ export default function AdmissionsDashboard() {
 			(!year || entry.year === Number(year)),
 	);
 	const openCandidate = (id: string) => setSelected(id);
-	const reviewRound = (direction: "next" | "previous") => {
+	const hidden = candidates.length - filtered.length;
+	const buildRoundReview = (direction: RoundDirection): RoundReview => {
 		const submit = () =>
 			perform(
 				() =>
@@ -127,17 +113,15 @@ export default function AdmissionsDashboard() {
 					}),
 				direction === "previous" ? "Forrige runde er gjenopprettet" : "Neste runde er klar",
 			);
-		const hidden = candidates.length - filtered.length;
-		if (!hidden) return void submit();
 		const rejected = candidates.filter((entry) => entry.decision === "pending").length;
 		const consequence =
 			direction === "next"
 				? `${rejected} får avslag i denne runden.`
 				: "Forrige utvalg gjenopprettes.";
-		setRoundReview({
+		return {
 			description: `Dette gjelder alle ${candidates.length} kandidater, også ${hidden} ${hidden === 1 ? "skjult kandidat" : "skjulte kandidater"}. ${consequence} Ingen e-post sendes.`,
 			submit,
-		});
+		};
 	};
 	const assign = (ids: string[], room: string, recipients: Candidate[]) =>
 		perform(
@@ -398,26 +382,19 @@ export default function AdmissionsDashboard() {
 									</output>
 									<span>Runde {period.roundHistory.length + 1}</span>
 									{(["previous", "next"] as const).map((direction) => (
-										<ActionButton
-											hint={
-												direction === "previous"
-													? "Gjenopprett utvalget fra forrige runde."
-													: "Gå videre med de valgte. Resten under vurdering får avslag uten at det sendes e-post."
-											}
+										<RoundButton
 											key={direction}
-											variant={direction === "previous" ? "outline" : "default"}
+											direction={direction}
 											disabled={
 												busy ||
 												(direction === "previous"
 													? !period.roundHistory.length
 													: !candidates.some((entry) => entry.decision === "shortlist"))
 											}
-											onClick={() => reviewRound(direction)}
-										>
-											{direction === "previous" && <ChevronLeft />}
-											{direction === "previous" ? "Forrige runde" : "Neste runde"}
-											{direction === "next" && <ChevronRight />}
-										</ActionButton>
+											hasHiddenCandidates={hidden > 0}
+											error={error}
+											buildReview={() => buildRoundReview(direction)}
+										/>
 									))}
 								</div>
 							)}
@@ -484,20 +461,6 @@ export default function AdmissionsDashboard() {
 						period={period}
 						people={overview.interviewers}
 						onClose={() => setCalendars(false)}
-					/>
-				)}
-				{roundReview && (
-					<ConfirmDialog
-						confirmHint="Endre utvalget for alle kandidatene uten å sende e-post."
-						open
-						onOpenChange={(open) => {
-							if (!open) setRoundReview(undefined);
-						}}
-						title="Bytte runde for alle kandidatene?"
-						description={roundReview.description}
-						confirmLabel="Gå videre"
-						error={error}
-						onConfirm={roundReview.submit}
 					/>
 				)}
 				{review && (

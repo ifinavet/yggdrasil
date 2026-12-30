@@ -12,15 +12,8 @@ import {
 	CommandItem,
 	CommandList,
 } from "@workspace/ui/components/command";
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@workspace/ui/components/dialog";
 import { ListSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
+import { TitledPopover } from "@workspace/ui/components/titled-popover";
 import { useMutation, useQuery } from "convex/react";
 import { CalendarPlus, Download } from "lucide-react";
 import { useState } from "react";
@@ -69,69 +62,64 @@ export function AddPlanEventButton({ semester }: Readonly<{ semester: Doc<"semes
 	};
 
 	return (
-		<Dialog open={open} onOpenChange={setOpen}>
-			<Button variant="outline" onClick={() => setOpen(true)}>
-				<CalendarPlus aria-hidden /> Legg til arrangement
-			</Button>
-			<DialogContent className="sm:max-w-lg">
-				<DialogHeader>
-					<DialogTitle>Legg til arrangement i planen</DialogTitle>
-					<DialogDescription>
-						Arrangementer i semesterets periode som ikke er i en plan ennå. Arrangementet beholdes
-						som det er; det vises bare i planen på dagen det starter.
-					</DialogDescription>
-				</DialogHeader>
-
-				<Box as={Command} tone="plain">
-					<CommandInput placeholder="Søk etter arrangement eller bedrift" />
-					<CommandList className="max-h-72">
-						{candidates ? (
-							<CommandEmpty>
-								Ingen arrangementer i perioden som ikke allerede er i planen.
-							</CommandEmpty>
-						) : (
-							<LoadingRegion label="Henter arrangementer">
-								<ListSkeleton rows={3} className="rounded-none border-0" />
-							</LoadingRegion>
-						)}
-						{(candidates ?? []).map((event) => (
-							<CommandItem
-								key={event._id}
-								value={event._id}
-								keywords={[event.title, event.companyName, formatShortDayTitle(event.date)]}
-								disabled={pending}
-								onSelect={() => void add(event._id, event.title)}
-								className="flex items-center justify-between gap-3"
-							>
-								<span className="min-w-0">
-									<span className="block truncate font-medium">{event.title}</span>
-									<span className="block truncate text-xs text-muted-foreground">
-										{event.companyName}
-										{!event.published && " · Ikke publisert"}
-									</span>
-								</span>
-								<span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-									{formatShortDayTitle(event.date)}
-								</span>
-							</CommandItem>
-						))}
-					</CommandList>
-				</Box>
-
-				<DialogFooter className="sm:justify-between">
-					{candidates && candidates.length > 0 ? (
-						<Button variant="outline" disabled={pending} onClick={() => void importAll()}>
-							<Download aria-hidden />
-							Importer alle {candidates.length}
-						</Button>
+		<TitledPopover
+			open={open}
+			onOpenChange={setOpen}
+			trigger={
+				<Button variant="outline">
+					<CalendarPlus aria-hidden /> Legg til arrangement
+				</Button>
+			}
+			title="Legg til arrangement i planen"
+			description="Arrangementer i semesterets periode som ikke er i en plan ennå. Arrangementet beholdes som det er, og vises bare i planen på dagen det starter."
+		>
+			<Box as={Command} tone="plain">
+				<CommandInput placeholder="Søk etter arrangement eller bedrift" />
+				<CommandList className="max-h-72">
+					{candidates ? (
+						<CommandEmpty>
+							Ingen arrangementer i perioden som ikke allerede er i planen.
+						</CommandEmpty>
 					) : (
-						<span />
+						<LoadingRegion label="Henter arrangementer">
+							<ListSkeleton rows={3} className="rounded-none border-0" />
+						</LoadingRegion>
 					)}
-					<Button variant="ghost" onClick={() => setOpen(false)}>
-						Lukk
-					</Button>
-				</DialogFooter>
-			</DialogContent>
-		</Dialog>
+					{(candidates ?? []).map((event) => (
+						<CommandItem
+							key={event._id}
+							value={event._id}
+							keywords={[event.title, event.companyName, formatShortDayTitle(event.date)]}
+							disabled={pending}
+							onSelect={() => void add(event._id, event.title)}
+							className="flex items-center justify-between gap-3"
+						>
+							<span className="min-w-0">
+								<span className="block truncate font-medium">{event.title}</span>
+								<span className="block truncate text-xs text-muted-foreground">
+									{event.companyName}
+									{!event.published && ", ikke publisert"}
+								</span>
+							</span>
+							<span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+								{formatShortDayTitle(event.date)}
+							</span>
+						</CommandItem>
+					))}
+				</CommandList>
+			</Box>
+
+			{candidates && candidates.length > 0 && (
+				<Button
+					variant="outline"
+					className="justify-self-start"
+					disabled={pending}
+					onClick={() => void importAll()}
+				>
+					<Download aria-hidden />
+					Importer alle {candidates.length}
+				</Button>
+			)}
+		</TitledPopover>
 	);
 }

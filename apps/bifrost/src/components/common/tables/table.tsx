@@ -7,12 +7,14 @@ export function DataTable<TData extends RowData>({
 	columns,
 	data,
 	onRowClick,
+	getRowId,
 	empty_message = "Ingen data funnet.",
 }: Readonly<{
 	columns: ColumnDef<DataTableFeatures, TData>[];
 	data: TData[] | undefined;
 	empty_message?: string;
 	onRowClick?: (row: Row<DataTableFeatures, TData>) => void;
+	getRowId?: (row: TData) => string;
 }>) {
 	return (
 		<BaseDataTable
@@ -20,6 +22,7 @@ export function DataTable<TData extends RowData>({
 			data={data}
 			emptyMessage={empty_message}
 			onRowClick={onRowClick}
+			getRowId={getRowId}
 			styles={{
 				header: "bg-accent font-bold",
 				head: "font-bold",

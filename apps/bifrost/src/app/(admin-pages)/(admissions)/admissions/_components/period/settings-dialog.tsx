@@ -22,7 +22,7 @@ import {
 } from "@workspace/shared/time";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
-import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
+import { ConfirmButton } from "@workspace/ui/components/confirm-button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog";
 import { Fold } from "@workspace/ui/components/fold";
 import {
@@ -44,7 +44,7 @@ import {
 	type Overview,
 	watchInterviewStarts,
 } from "../model";
-import { CloseDialog } from "./close-dialog";
+import { ClosePeriodBox } from "./close-period-box";
 
 export function SettingsDialog({
 	open,
@@ -66,8 +66,8 @@ export function SettingsDialog({
 	const update = useMutation(api.admissions.board.updateSettings);
 	const { error, run } = useAsyncAction();
 	const discard = useMutation(api.admissions.board.discardDrafts);
-	const [draftRevision, setDraftRevision] = useState<number>();
-	const [isCloseDialogOpen, setCloseOpen] = useState(false);
+	const [draftRevision, setDraftRevision] = useState(0);
+	const [isClosing, setIsClosing] = useState(false);
 	const form = useForm({
 		defaultValues: buildFormValues(board, overview),
 		onSubmit: ({ value }) =>
@@ -140,15 +140,17 @@ export function SettingsDialog({
 			),
 	});
 	useEffect(() => {
+		if (!open) setIsClosing(false);
+	}, [open]);
+	useEffect(() => {
 		if (open) form.reset(buildFormValues(board, overview));
 	}, [open, board, overview, form]);
 	const [, refreshCounts] = useReducer((value) => value + 1, 0);
 	const now = Date.now();
 	const counts = closeCounts(overview?.candidates ?? [], overview?.interviews ?? [], now);
 	useEffect(() => {
-		if (isCloseDialogOpen && overview)
-			return watchInterviewStarts(overview.interviews, refreshCounts, now);
-	}, [isCloseDialogOpen, overview, now]);
+		if (isClosing && overview) return watchInterviewStarts(overview.interviews, refreshCounts, now);
+	}, [isClosing, overview, now]);
 
 	const settingsFields = (
 		<div className="grid gap-5">
@@ -399,68 +401,70 @@ export function SettingsDialog({
 					</form.Subscribe>
 				</form>
 				{period && (
-					<div className="flex flex-wrap gap-3 pt-4">
-						{overview.interviews.some((row) =>
-							isPrivateDraft(
-								row,
-								overview.jobs.some((job) => job.kind === "publish" && job.interviewId === row._id),
-							),
-						) && (
-							<ActionButton
-								hint="Les hva som skjer før du fjerner alle upubliserte utkast."
-								type="button"
-								variant="outline"
-								onClick={() => setDraftRevision(period.revision)}
-							>
-								Fjern utkast
-							</ActionButton>
-						)}
-						<ConfirmDialog
-							confirmHint="Fjern private utkast. Publiserte intervjuer beholdes."
-							open={draftRevision !== undefined}
-							onOpenChange={(next) => {
-								if (!next) setDraftRevision(undefined);
-							}}
-							title="Fjerne intervjuutkast?"
-							description="Alle upubliserte intervjuutkast fjernes fra planen. Søknadene beholdes, og kandidatene får være med i neste forslag. Ingen e-post sendes."
-							confirmLabel="Fjern utkast"
-							destructive
-							error={error}
-							onConfirm={() =>
-								draftRevision === undefined
-									? Promise.resolve(false)
-									: run(
+					<div className="grid gap-3 pt-4">
+						<div className="flex flex-wrap gap-3">
+							{overview.interviews.some((row) =>
+								isPrivateDraft(
+									row,
+									overview.jobs.some(
+										(job) => job.kind === "publish" && job.interviewId === row._id,
+									),
+								),
+							) && (
+								<ConfirmButton
+									align="start"
+									trigger={
+										<ActionButton
+											hint="Les hva som skjer før du fjerner alle upubliserte utkast."
+											type="button"
+											variant="outline"
+											onClick={() => setDraftRevision(period.revision)}
+										>
+											Fjern utkast
+										</ActionButton>
+									}
+									title="Fjerne intervjuutkast?"
+									description="Alle upubliserte intervjuutkast fjernes fra planen. Søknadene beholdes, og kandidatene får være med i neste forslag. Ingen e-post sendes."
+									confirmLabel="Fjern utkast"
+									confirmHint="Fjern private utkast. Publiserte intervjuer beholdes."
+									destructive
+									error={error}
+									onConfirm={() =>
+										run(
 											() => discard({ periodId: period._id, expectedRevision: draftRevision }),
 											() => onOpenChange(false),
 											"Kunne ikke fjerne utkastene.",
 										)
-							}
-						/>
-
-						<ActionButton
-							hint="Kontroller uavklarte saker før du bekrefter permanent sletting av søknadene."
-							type="button"
-							variant="destructive"
-							onClick={() => setCloseOpen(true)}
-						>
-							Avslutt opptaket
-						</ActionButton>
-						<CloseDialog
-							key={JSON.stringify([overview.closeReview, counts])}
-							expectedReview={overview.closeReview}
-							open={isCloseDialogOpen}
-							onOpenChange={setCloseOpen}
-							periodId={period._id}
-							counts={counts}
-							unanswered={overview.candidates.filter(isOfferUnanswered)}
-							cancellations={overview.candidates.filter(
-								({ interview }) => interview?.publishedAt !== undefined && interview.startAt > now,
+									}
+								/>
 							)}
-							onClosed={() => {
-								onOpenChange(false);
-								onClosed?.();
-							}}
-						/>
+							<ActionButton
+								hint="Kontroller uavklarte saker før du bekrefter permanent sletting av søknadene."
+								type="button"
+								variant="destructive"
+								aria-expanded={isClosing}
+								onClick={() => setIsClosing(true)}
+							>
+								Avslutt opptaket
+							</ActionButton>
+						</div>
+						{isClosing && (
+							<ClosePeriodBox
+								expectedReview={overview.closeReview}
+								periodId={period._id}
+								counts={counts}
+								unanswered={overview.candidates.filter(isOfferUnanswered)}
+								cancellations={overview.candidates.filter(
+									({ interview }) =>
+										interview?.publishedAt !== undefined && interview.startAt > now,
+								)}
+								onCancel={() => setIsClosing(false)}
+								onPeriodClosed={() => {
+									onOpenChange(false);
+									onClosed?.();
+								}}
+							/>
+						)}
 					</div>
 				)}
 			</DialogContent>

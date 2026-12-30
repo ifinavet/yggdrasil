@@ -5,9 +5,9 @@ import type { Doc, Id } from "@workspace/backend/convex/dataModel";
 import { buildPlaceholderKeys } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog";
 import { LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { Skeleton } from "@workspace/ui/components/skeleton";
+import { TitledPopover } from "@workspace/ui/components/titled-popover";
 import { cn } from "@workspace/ui/lib/utils";
 import { useQuery } from "convex/react";
 import { Plus } from "lucide-react";
@@ -106,24 +106,25 @@ function NewSemesterButton({
 	const [open, setOpen] = useState(false);
 
 	return (
-		<Dialog open={open} onOpenChange={setOpen}>
-			<Button variant="outline" onClick={() => setOpen(true)}>
-				<Plus /> Nytt semester
-			</Button>
-			<DialogContent className="sm:max-w-md" aria-describedby={undefined}>
-				<DialogHeader>
-					<DialogTitle>Nytt semester</DialogTitle>
-				</DialogHeader>
-				<CreateSemesterForm
-					existing={existing}
-					onCancel={() => setOpen(false)}
-					onCreated={(semesterId) => {
-						setOpen(false);
-						onCreated(semesterId);
-					}}
-				/>
-			</DialogContent>
-		</Dialog>
+		<TitledPopover
+			open={open}
+			onOpenChange={setOpen}
+			trigger={
+				<Button variant="outline">
+					<Plus /> Nytt semester
+				</Button>
+			}
+			title="Nytt semester"
+		>
+			<CreateSemesterForm
+				existing={existing}
+				onCancel={() => setOpen(false)}
+				onCreated={(semesterId) => {
+					setOpen(false);
+					onCreated(semesterId);
+				}}
+			/>
+		</TitledPopover>
 	);
 }
 

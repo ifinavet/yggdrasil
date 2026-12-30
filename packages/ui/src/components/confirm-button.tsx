@@ -1,50 +1,45 @@
 "use client";
 
 import {
-	AlertDialog,
-	AlertDialogAction,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogHeader,
-	AlertDialogTitle,
-	AlertDialogTrigger,
-} from "@workspace/ui/components/alert-dialog";
-import type { ReactElement } from "react";
+	ConfirmForm,
+	type ConfirmFormProps,
+	type ConfirmText,
+	useConfirmation,
+} from "@workspace/ui/components/confirm-form";
+import { TitledPopover } from "@workspace/ui/components/titled-popover";
+import { type ReactElement, useState } from "react";
 
 export function ConfirmButton({
 	trigger,
 	title,
 	description,
-	confirmLabel,
-	cancelLabel = "Avbryt",
-	disabled,
+	align,
+	children,
 	onConfirm,
-}: Readonly<{
-	trigger: ReactElement;
-	title: string;
-	description: string;
-	confirmLabel: string;
-	cancelLabel?: string;
-	disabled?: boolean;
-	onConfirm: () => unknown;
-}>) {
+	...form
+}: ConfirmFormProps &
+	ConfirmText &
+	Readonly<{ trigger: ReactElement; align?: "start" | "end" }>) {
+	const [isOpen, setIsOpen] = useState(false);
+	const { confirm, close } = useConfirmation(onConfirm, () => setIsOpen(false));
+
 	return (
-		<AlertDialog>
-			<AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
-			<AlertDialogContent>
-				<AlertDialogHeader>
-					<AlertDialogTitle>{title}</AlertDialogTitle>
-					<AlertDialogDescription>{description}</AlertDialogDescription>
-				</AlertDialogHeader>
-				<AlertDialogFooter>
-					<AlertDialogCancel>{cancelLabel}</AlertDialogCancel>
-					<AlertDialogAction disabled={disabled} onClick={() => onConfirm()}>
-						{confirmLabel}
-					</AlertDialogAction>
-				</AlertDialogFooter>
-			</AlertDialogContent>
-		</AlertDialog>
+		<TitledPopover
+			isAlert
+			trigger={trigger}
+			title={title}
+			description={description}
+			open={isOpen}
+			onOpenChange={(next) => (next ? setIsOpen(true) : close())}
+			align={align}
+			onInteractOutside={(event) => {
+				if (form.comment) event.preventDefault();
+			}}
+			className="w-96"
+		>
+			<ConfirmForm {...form} onConfirm={confirm} onClose={close}>
+				{children}
+			</ConfirmForm>
+		</TitledPopover>
 	);
 }

@@ -42,23 +42,15 @@ vi.mock("@workspace/ui/components/button", () => ({
 		return children;
 	},
 }));
-vi.mock("@workspace/ui/components/alert-dialog", () => {
-	const Children = ({ children }: ButtonProps) => children;
-	return {
-		AlertDialog: Children,
-		AlertDialogAction: ({ children, onClick }: ButtonProps) => {
-			if (onClick) clickHandlers.set(String(children), onClick);
-			return children;
-		},
-		AlertDialogCancel: Children,
-		AlertDialogContent: Children,
-		AlertDialogDescription: Children,
-		AlertDialogFooter: Children,
-		AlertDialogHeader: Children,
-		AlertDialogTitle: Children,
-		AlertDialogTrigger: Children,
-	};
-});
+vi.mock("@workspace/ui/components/confirm-button", () => ({
+	ConfirmButton: ({
+		confirmLabel,
+		onConfirm,
+	}: Readonly<{ confirmLabel: string; onConfirm: () => void }>) => {
+		clickHandlers.set(confirmLabel, onConfirm);
+		return null;
+	},
+}));
 
 beforeEach(() => {
 	capture.mockClear();
@@ -68,7 +60,7 @@ beforeEach(() => {
 it.each<{ type: string; button: string; page: ReactElement }>([
 	{
 		type: "Regular unregistration",
-		button: "Jeg er helt sikker, meld meg av.",
+		button: "Meld meg av",
 		page: <Unregister eventId={eventId} registrationId={registrationId} />,
 	},
 	{

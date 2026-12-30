@@ -5,66 +5,59 @@ import type { Id } from "@workspace/backend/convex/dataModel";
 import type { closeCounts } from "@workspace/shared/admissions";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
-import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
+import { ConfirmBox } from "@workspace/ui/components/confirm-box";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation } from "convex/react";
 import { useState } from "react";
 import { MailReview, type Review } from "../mail-review";
 
-export function CloseDialog({
-	open,
-	onOpenChange,
+export function ClosePeriodBox({
 	periodId,
 	expectedReview,
 	counts,
 	cancellations,
 	unanswered,
-	onClosed,
+	onCancel,
+	onPeriodClosed,
 }: Readonly<{
-	open: boolean;
-	onOpenChange: (open: boolean) => void;
 	periodId: Id<"admissionPeriods">;
 	expectedReview: string;
 	counts: ReturnType<typeof closeCounts>;
 	cancellations: Review["candidates"];
 	unanswered: Review["candidates"];
-	onClosed: () => void;
+	onCancel: () => void;
+	onPeriodClosed: () => void;
 }>) {
 	const close = useMutation(api.admissions.mutations.closePeriod);
-	const [confirmed, setConfirmed] = useState(false);
+	const [confirmedReview, setConfirmedReview] = useState<string>();
+	const [isPreviewing, setIsPreviewing] = useState(false);
 	const { error, run } = useAsyncAction();
-	const [preview, setPreview] = useState<Review>();
+	const review = JSON.stringify([expectedReview, counts]);
+	const isConfirmed = confirmedReview === review;
 	const isForceRequired = Object.values(counts).some((count) => count > 0);
-	const canClose = !isForceRequired || confirmed;
-
-	function submit() {
-		if (!canClose) return Promise.resolve(false);
-		return run(
-			() => close({ periodId, force: isForceRequired, expectedCounts: counts, expectedReview }),
-			onClosed,
-			"Opptaket kunne ikke avsluttes.",
-		);
-	}
 
 	return (
 		<>
-			<ConfirmDialog
+			<ConfirmBox
 				confirmHint="Avslutt opptaket og slett alle søknader og notater permanent."
-				open={open}
-				onOpenChange={(nextOpen) => {
-					onOpenChange(nextOpen);
-					if (!nextOpen) setConfirmed(false);
-				}}
 				title="Avslutte opptaket?"
 				description="Alle søknader, utkast og notater slettes permanent. Ventende tilbud trekkes tilbake og kommende intervjuer avlyses."
 				confirmLabel="Bekreft avslutning"
 				cancelLabel="Behold opptaket"
 				destructive
-				disabled={!canClose}
+				disabled={isForceRequired && !isConfirmed}
 				error={error}
-				onConfirm={submit}
+				onClose={onCancel}
+				onConfirm={() =>
+					run(
+						() =>
+							close({ periodId, force: isForceRequired, expectedCounts: counts, expectedReview }),
+						onPeriodClosed,
+						"Opptaket kunne ikke avsluttes.",
+					)
+				}
 			>
-				<div className="grid max-h-[36dvh] min-w-0 gap-3 overflow-y-auto text-sm">
+				<div className="grid min-w-0 gap-3 text-sm">
 					<ul className="grid gap-2 text-sm">
 						<li>{counts.undecided} uten vedtak</li>
 						<li>{counts.pendingOffers} ventende tilbud</li>
@@ -99,16 +92,7 @@ export function CloseDialog({
 						hint="Se e-postene som sendes ved avlysning av publiserte intervjuer."
 						type="button"
 						variant="outline"
-						onClick={() =>
-							setPreview({
-								kind: "cancel",
-								candidates: cancellations,
-								title: "Avlysninger ved avslutning",
-								description: "Disse e-postene sendes først når du bekrefter avslutningen.",
-								label: "Tilbake",
-								submit: () => Promise.resolve(true),
-							})
-						}
+						onClick={() => setIsPreviewing(true)}
 					>
 						Vis avlysninger
 					</ActionButton>
@@ -117,14 +101,28 @@ export function CloseDialog({
 					<div className="flex items-start gap-3 text-sm">
 						<Checkbox
 							aria-label="Jeg vil avslutte opptaket nå selv om dette ikke er avklart"
-							checked={confirmed}
-							onCheckedChange={(checked) => setConfirmed(checked === true)}
+							checked={isConfirmed}
+							onCheckedChange={(checked) =>
+								setConfirmedReview(checked === true ? review : undefined)
+							}
 						/>
 						<span>Jeg vil avslutte opptaket nå selv om dette ikke er avklart.</span>
 					</div>
 				)}
-			</ConfirmDialog>
-			{preview && <MailReview review={preview} onClose={() => setPreview(undefined)} />}
+			</ConfirmBox>
+			{isPreviewing && (
+				<MailReview
+					review={{
+						kind: "cancel",
+						candidates: cancellations,
+						title: "Avlysninger ved avslutning",
+						description: "Disse e-postene sendes først når du bekrefter avslutningen.",
+						label: "Tilbake",
+						submit: () => Promise.resolve(true),
+					}}
+					onClose={() => setIsPreviewing(false)}
+				/>
+			)}
 		</>
 	);
 }
