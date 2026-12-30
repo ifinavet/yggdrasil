@@ -77,7 +77,7 @@ export const list = internalQuery({
 			v.object({
 				question: v.string(),
 				answers: v.array(v.string()),
-				leftOut: v.optional(v.number()),
+				leftOut: v.optional(v.union(v.number(), v.literal("ukjent"))),
 			}),
 		),
 	),
@@ -88,23 +88,27 @@ export const list = internalQuery({
 		if (report.status !== "approved") return "utelatt, rapporten er ikke godkjent i Bifrost";
 		if (report.totalResponses < MIN_GROUP_FOR_ANONYMITY)
 			return `utelatt, under ${MIN_GROUP_FOR_ANONYMITY} svar`;
-		const [fullNames, visibleAnswers] = await Promise.all([
+		const [fullNames, storedAnswers] = await Promise.all([
 			loadFullNames(ctx, report.eventId),
 			ctx.db
 				.query("feedbackReportAnswers")
 				.withIndex("by_reportId_and_visible", (q) => q.eq("reportId", reportId).eq("visible", true))
-				.take(MAX_STORED_ANSWERS),
+				.take(MAX_STORED_ANSWERS + 1),
 		]);
 		const anonymize = createAnonymizer(fullNames);
-		const shuffledAnswers = await shuffleAnswers(visibleAnswers);
+		const hasUnreadAnswers = storedAnswers.length > MAX_STORED_ANSWERS;
+		const shuffledAnswers = await shuffleAnswers(storedAnswers.slice(0, MAX_STORED_ANSWERS));
 		return report.questions
 			.filter(({ key }) => WRITTEN_KEYS.has(key))
 			.map(({ key, label }) => {
 				const answers = shuffledAnswers.filter(({ fieldKey }) => fieldKey === key);
+				const leftOut = hasUnreadAnswers
+					? ("ukjent" as const)
+					: Math.max(answers.length - limit, 0);
 				return {
 					question: label,
 					answers: answers.slice(0, limit).map(({ text }) => shortenAnswer(anonymize(text))),
-					leftOut: answers.length > limit ? answers.length - limit : undefined,
+					leftOut: leftOut || undefined,
 				};
 			})
 			.filter(({ answers }) => answers.length > 0);
