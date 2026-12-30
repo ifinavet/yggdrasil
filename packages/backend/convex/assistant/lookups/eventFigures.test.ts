@@ -134,12 +134,12 @@ describe("buildEventFigures", () => {
 	it("keeps companies with the same name apart", () => {
 		const rows = buildEventFigures(
 			["a", "b"].map((companyId) => buildEvent(TUESDAY, { companyId })),
-			{ groupBy: ["company"], filters: [{ dimension: "company", values: ["alfa"] }] },
+			{ groupBy: ["company"] },
 			NOW,
 		);
 		expect(rows).toMatchObject([
 			{ company: "Alfa", events: 1 },
-			{ company: "Alfa", events: 1 },
+			{ company: "Alfa (2)", events: 1 },
 		]);
 	});
 

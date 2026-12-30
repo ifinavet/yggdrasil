@@ -54,8 +54,10 @@ async function insertHeldEvents(t: TestBackend, companyId: Id<"companies">) {
 			);
 		await t.run((ctx) => refreshEventStats(ctx, eventId));
 	};
-	for (const day of ["01", "08", "15", "22"]) await insertHeldEvent(`2026-09-${day}`, 2, 2, 2);
-	for (const day of ["03", "10", "17", "24"]) await insertHeldEvent(`2026-09-${day}`, 10, 1, 0);
+	for (const day of ["09-01", "09-08", "10-20", "10-27"])
+		await insertHeldEvent(`2026-${day}`, 2, 2, 2);
+	for (const day of ["09-03", "09-10", "10-22", "10-29"])
+		await insertHeldEvent(`2026-${day}`, 10, 1, 0);
 }
 
 async function setupAssistant(
@@ -203,7 +205,10 @@ describe("crossed figures", () => {
 		const ask = await setupAssistant([], true);
 		const { answer } = await ask("Vis etterspørselen per ukedag og uke i semesteret samlet");
 		expect(answer.charts).toMatchObject([{ kind: expect.stringMatching(/grid|bar/) }]);
-		expect(answer.charts?.[0]?.points.length).toBeGreaterThan(1);
+		const [chart] = answer.charts ?? [];
+		const names = [...(chart?.series ?? []), ...(chart?.points ?? []).map(({ label }) => label)];
+		for (const name of [/tir/i, /tor/i, /1.*5/, /6.*10/])
+			expect(names).toContainEqual(expect.stringMatching(name));
 	});
 });
 

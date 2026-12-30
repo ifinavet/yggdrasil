@@ -118,10 +118,10 @@ function collectFigures(messages: readonly ModelMessage[]) {
 	]);
 }
 
-export function formatChart({ title, unit, series, points }: Chart) {
+export function formatChart({ kind, title, unit, series, points }: Chart) {
 	const lines = points.map(({ label, values }) => {
 		const figures = values.map((value, index) =>
-			series.length > 1
+			series.length > 1 || kind === "grid"
 				? `${series[index]} ${formatFigure(value, unit)}`
 				: formatFigure(value, unit),
 		);

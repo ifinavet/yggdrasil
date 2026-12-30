@@ -264,7 +264,10 @@ export function buildCompanyBuckets(events: readonly InsightEvent[]): EventBucke
 	const companies = [...names].sort(([, a], [, b]) => a.localeCompare(b, "nb"));
 	const indexes = new Map(companies.map(([companyId], index) => [companyId, index]));
 	return {
-		labels: companies.map(([, name]) => name),
+		labels: companies.map(([, name], index) => {
+			const repeats = companies.slice(0, index).filter(([, other]) => other === name).length;
+			return repeats > 0 ? `${name} (${repeats + 1})` : name;
+		}),
 		bucketIndex: ({ companyId }) => indexes.get(companyId) ?? null,
 	};
 }
