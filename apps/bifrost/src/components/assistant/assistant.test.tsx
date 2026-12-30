@@ -19,6 +19,7 @@ const { ask, open, mutate, data } = vi.hoisted(() => ({
 		saved: [] as object[],
 		reports: [] as object[],
 		path: "/events",
+		isAdmin: false,
 	},
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => data.path }));
@@ -28,8 +29,10 @@ vi.mock("convex/react", () => ({
 	useMutation: (reference: never) => (args: object) =>
 		mutate(getFunctionName(reference).split(":")[1], args),
 	useQuery: (reference: never) => {
-		const name = getFunctionName(reference).split(":")[1];
+		const [module, name] = getFunctionName(reference).split(":");
 		if (name === "listByConversation") return data.reports;
+		if (name === "countLookups") return { answers: 0, lookups: [] };
+		if (module === "assistant/reports") return { reports: [], hasMore: false };
 		return name === "current" ? data.progress : data.saved;
 	},
 }));
@@ -78,7 +81,7 @@ const press = (init: KeyboardEventInit) =>
 const show = () =>
 	act(async () =>
 		root.render(
-			<AssistantProvider>
+			<AssistantProvider isAdmin={data.isAdmin}>
 				<AssistantLauncher />
 				{data.path === "/assistant" && <AssistantPage />}
 			</AssistantProvider>,
@@ -111,6 +114,7 @@ beforeEach(() => {
 	data.progress = null;
 	data.saved = [];
 	data.reports = [];
+	data.isAdmin = false;
 	data.path = "/events";
 	localStorage.clear();
 	ask.mockReset().mockResolvedValue(reply());
@@ -372,6 +376,31 @@ describe("assistant", () => {
 		data.path = "/companies";
 		await show();
 		expect(findDialog()?.textContent).toContain("Straffepils");
+	});
+
+	it.each(["/events", "/assistant"])("shows reported answers to admins on %s", async (path) => {
+		data.path = path;
+		data.isAdmin = true;
+		await show();
+		if (path === "/events") await click("Spør Navet");
+		await click("Meldte feil");
+		expect(container.textContent).toContain("Ingen åpne meldinger.");
+		expect(findTextarea()).toBeNull();
+		expect(findButton("Meldte feil").ariaPressed).toBe("true");
+		await click("Tidligere samtaler");
+		expect(container.textContent).not.toContain("Ingen åpne meldinger.");
+		await click("Meldte feil");
+		await click("Meldte feil");
+		expect(findTextarea()).not.toBeNull();
+		await click("Meldte feil");
+		await click("Ny samtale");
+		expect(findTextarea()).not.toBeNull();
+	});
+
+	it("hides reported answers from others", async () => {
+		await render();
+		expect(findButton("Tidligere samtaler")).toBeDefined();
+		expect(() => findButton("Meldte feil")).toThrow();
 	});
 
 	it("closes with Escape only from inside the panel", async () => {
@@ -781,7 +810,7 @@ describe("reporting an answer", () => {
 			moveFocus();
 			data.reports = [buildReport({ isReported: name === "submit" })];
 			root.render(
-				<AssistantProvider>
+				<AssistantProvider isAdmin={false}>
 					<AssistantLauncher />
 				</AssistantProvider>,
 			);

@@ -16,7 +16,7 @@ const showActionError = (action: Promise<unknown>) =>
 export function History() {
 	const {
 		conversation: { id: openId, open, stop, replaceConversation },
-		setIsHistoryOpen,
+		setView,
 	} = useAssistant();
 	const conversations = useQuery(api.assistant.conversations.list, {});
 	const remove = useMutation(api.assistant.conversations.remove);
@@ -24,7 +24,7 @@ export function History() {
 
 	async function show(id: ConversationId) {
 		await open(id);
-		setIsHistoryOpen(false);
+		setView("conversation");
 	}
 
 	async function erase(conversationId: ConversationId) {

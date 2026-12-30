@@ -1,6 +1,7 @@
 import { ActionButton } from "@workspace/ui/components/action-button";
-import { HistoryIcon, SquarePenIcon } from "lucide-react";
-import type { ComponentProps } from "react";
+import { FlagIcon, HistoryIcon, SquarePenIcon } from "lucide-react";
+import type { ComponentProps, ReactNode } from "react";
+import { AssistantReports } from "@/components/assistant-reports/assistant-reports";
 import { useAssistant } from "./assistant-provider";
 import { ConversationView } from "./conversation-view";
 import { History } from "./history";
@@ -12,23 +13,42 @@ export function HeaderButton({
 	return <ActionButton hint={label} aria-label={label} variant="ghost" size="icon-sm" {...props} />;
 }
 
+function ViewButton({
+	target,
+	label,
+	children,
+}: Readonly<{ target: "history" | "reports"; label: string; children: ReactNode }>) {
+	const { view, setView } = useAssistant();
+	const isShown = view === target;
+	return (
+		<HeaderButton
+			label={label}
+			aria-pressed={isShown}
+			variant={isShown ? "secondary" : "ghost"}
+			onClick={() => setView(isShown ? "conversation" : target)}
+		>
+			{children}
+		</HeaderButton>
+	);
+}
+
 export function ConversationButtons() {
-	const { conversation, isHistoryOpen, setIsHistoryOpen } = useAssistant();
+	const { conversation, setView, isAdmin } = useAssistant();
 	return (
 		<>
-			<HeaderButton
-				label="Tidligere samtaler"
-				aria-pressed={isHistoryOpen}
-				variant={isHistoryOpen ? "secondary" : "ghost"}
-				onClick={() => setIsHistoryOpen(!isHistoryOpen)}
-			>
+			{isAdmin && (
+				<ViewButton target="reports" label="Meldte feil">
+					<FlagIcon />
+				</ViewButton>
+			)}
+			<ViewButton target="history" label="Tidligere samtaler">
 				<HistoryIcon />
-			</HeaderButton>
+			</ViewButton>
 			<HeaderButton
 				label="Ny samtale"
 				onClick={() => {
 					conversation.startConversation();
-					setIsHistoryOpen(false);
+					setView("conversation");
 				}}
 			>
 				<SquarePenIcon />
@@ -38,5 +58,8 @@ export function ConversationButtons() {
 }
 
 export function Assistant() {
-	return useAssistant().isHistoryOpen ? <History /> : <ConversationView />;
+	const { view } = useAssistant();
+	if (view === "history") return <History />;
+	if (view === "reports") return <AssistantReports />;
+	return <ConversationView />;
 }
