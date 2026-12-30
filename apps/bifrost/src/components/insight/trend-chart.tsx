@@ -1,6 +1,10 @@
 "use client";
 
-import type { SeasonFilter } from "@workspace/shared/insight";
+import {
+	FIRST_TRACKED_SEMESTER,
+	formatSemesterCode,
+	type SeasonFilter,
+} from "@workspace/shared/insight";
 import type { EventSemester } from "@workspace/shared/time";
 import { useId, useState } from "react";
 import { InsightPanel, InsightTable, type Legend } from "./insight-panel";
@@ -56,6 +60,30 @@ const TOP = 14;
 const LABELLED_TOP_MARGIN = 26;
 const BOTTOM = 24;
 const LINE_LABEL_ROOM = 24;
+const LABEL_WIDTH = 36;
+const OPEN_LABEL_WIDTH = 64;
+
+export const getTrackedIndex = (codes: readonly string[]) =>
+	Math.max(0, codes.indexOf(formatSemesterCode(FIRST_TRACKED_SEMESTER)));
+
+function listMeasuredColumns(data: TrendData, season: SeasonFilter) {
+	const layers = [...data.series, ...(data.ahead ?? [])];
+	const columns = data.columns.map((column, index) => ({ column, index }));
+	const tracked = getTrackedIndex(data.columns.map(({ code }) => code));
+	const measured = columns.findIndex(({ index }) => layers.some(({ values }) => values[index]));
+	return columns
+		.slice(measured < 0 ? tracked : Math.min(measured, tracked))
+		.filter(({ column }) => season === "all" || column.season === season);
+}
+
+function isLabelVisible(
+	position: number,
+	{ count, slot, selected }: { count: number; slot: number; selected: number },
+) {
+	const step = Math.ceil(LABEL_WIDTH / slot);
+	if (selected >= 0 && Math.abs(position - selected) < step) return position === selected;
+	return (count - 1 - position) % step === 0;
+}
 
 function getDotRadius(hovered: boolean, emphasized: boolean) {
 	if (hovered) return 6;
@@ -82,9 +110,7 @@ export function TrendSvg({
 	const patternId = useId().replaceAll(":", "");
 	const [hovered, setHovered] = useState<number | null>(null);
 
-	const visible = data.columns
-		.map((column, index) => ({ column, index }))
-		.filter(({ column }) => season === "all" || column.season === season);
+	const visible = listMeasuredColumns(data, season);
 	const wideWidth = half ? 540 : 1000;
 	const width = phone ? PHONE_WIDTH : wideWidth;
 	const h = phone ? PHONE_HEIGHT : height;
@@ -98,6 +124,7 @@ export function TrendSvg({
 	const y = (value: number) => top + (1 - (value - min) / (max - min)) * (h - top - BOTTOM);
 	const openPosition = visible.findIndex(({ column }) => column.open);
 	const selectedPosition = visible.findIndex(({ column }) => column.code === selectedCode);
+	const labelLayout = { count: visible.length, slot, selected: selectedPosition };
 	const latestPosition = visible.findIndex(({ index }) => index === data.columns.length - 1);
 	const fallbackPosition = openPosition >= 0 ? openPosition : latestPosition;
 	const focusPosition = selectedPosition >= 0 ? selectedPosition : fallbackPosition;
@@ -327,7 +354,7 @@ export function TrendSvg({
 				{topLabels &&
 					visible.map(({ column, index }, position) => {
 						const label = topLabels[index];
-						if (!label) return null;
+						if (!label || !isLabelVisible(position, labelLayout)) return null;
 						return (
 							<text
 								key={column.code}
@@ -353,22 +380,25 @@ export function TrendSvg({
 						format={format}
 					/>
 				)}
-				{visible.map(({ column }, position) => (
-					<text
-						key={column.code}
-						x={x(position)}
-						y={h - 6}
-						textAnchor="middle"
-						className={
-							position === selectedPosition
-								? "fill-foreground text-xs font-medium"
-								: "fill-muted-foreground text-xs"
-						}
-					>
-						{column.code}
-						{column.open && !phone ? " hittil" : ""}
-					</text>
-				))}
+				{visible.map(
+					({ column }, position) =>
+						isLabelVisible(position, labelLayout) && (
+							<text
+								key={column.code}
+								x={x(position)}
+								y={h - 6}
+								textAnchor="middle"
+								className={
+									position === selectedPosition
+										? "fill-foreground text-xs font-medium"
+										: "fill-muted-foreground text-xs"
+								}
+							>
+								{column.code}
+								{column.open && slot >= OPEN_LABEL_WIDTH ? " hittil" : ""}
+							</text>
+						),
+				)}
 			</svg>
 		</div>
 	);
@@ -441,24 +471,18 @@ export function TrendTable({
 		...ahead.map((layer) => ({ label: layer.name, right: true })),
 		...(hasBases ? [{ label: "Grunnlag" }] : []),
 	];
-	const rows = data.columns.flatMap((column, index) =>
-		season === "all" || column.season === season
-			? [
-					[
-						`${column.name}${column.open ? " hittil" : ""}`,
-						...data.series.map((series) => {
-							const value = series.values[index];
-							return value === null || value === undefined ? "Ikke målt" : format(value);
-						}),
-						...ahead.map((layer) => {
-							const value = layer.values[index];
-							return value === null || value === undefined ? "" : format(value);
-						}),
-						...(hasBases ? [data.bases?.[index] ?? ""] : []),
-					],
-				]
-			: [],
-	);
+	const rows = listMeasuredColumns(data, season).map(({ column, index }) => [
+		`${column.name}${column.open ? " hittil" : ""}`,
+		...data.series.map((series) => {
+			const value = series.values[index];
+			return value === null || value === undefined ? "Ikke målt" : format(value);
+		}),
+		...ahead.map((layer) => {
+			const value = layer.values[index];
+			return value === null || value === undefined ? "" : format(value);
+		}),
+		...(hasBases ? [data.bases?.[index] ?? ""] : []),
+	]);
 	if (data.lastYear && lastYearLabel && data.columns.some((column) => column.open)) {
 		const value = format(data.lastYear.value);
 		rows.push(

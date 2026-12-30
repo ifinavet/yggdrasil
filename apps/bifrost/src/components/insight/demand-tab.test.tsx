@@ -22,6 +22,8 @@ const event: InsightEvent = {
 	pending: 0,
 	showedUp: 30,
 	fullyRecorded: true,
+	turnoutKnown: true,
+	isArchived: false,
 	product: "Bedriftspresentasjon",
 	companyId: "company",
 	companyName: "Solvik AS",

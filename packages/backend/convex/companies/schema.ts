@@ -51,10 +51,12 @@ export const companiesSchema = {
 		excludedFromRevenue: v.optional(v.boolean()),
 		logo: v.id("companyLogos"),
 		registryName: v.optional(v.string()),
+		importKey: v.optional(v.string()),
 		...softDeleteFields,
 	})
 		.index("by_orgNumber", ["orgNumber"])
 		.index("by_name", ["name"])
+		.index("by_importKey", ["importKey"])
 		.searchIndex("search_name", {
 			searchField: "name",
 		}),

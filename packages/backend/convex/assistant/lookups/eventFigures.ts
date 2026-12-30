@@ -6,9 +6,11 @@ import {
 	COMPANY_KIND_BUCKETS,
 	COMPANY_KIND_LABELS,
 	type EventBuckets,
+	filterRegisteredEvents,
 	formatInsightSemester,
 	formatShare,
 	getAttendance,
+	getAverageTurnout,
 	getCapacity,
 	getDemand,
 	getFillTime,
@@ -33,7 +35,13 @@ import {
 import { formatList, formatOrList } from "@workspace/shared/utils";
 import { z } from "zod";
 import { api } from "../../_generated/api";
-import { defineLookup, INSIGHT_PATH, INSIGHT_START_LABEL, type Lookup } from "./define";
+import {
+	ARCHIVE_NOTE,
+	defineLookup,
+	INSIGHT_PATH,
+	INSIGHT_START_LABEL,
+	type Lookup,
+} from "./define";
 
 const MAX_ROWS = 80;
 const MAX_CHOICES = 100;
@@ -113,24 +121,37 @@ function buildBuckets(
 
 const roundFigure = (value: number) => Math.round(value * 10) / 10;
 
-function getGroupFigures(events: readonly InsightEvent[]) {
-	const { seats, wanted, demand } = getDemand(events);
-	const { unused, queue } = getCapacity(events);
-	const attendance = getAttendance(events);
-	const fillTime = getFillTime(events);
+function getDemandFigures(events: readonly InsightEvent[]) {
+	const registeredEvents = filterRegisteredEvents(events);
+	if (registeredEvents.length === 0) return {};
+	const { seats, wanted, demand } = getDemand(registeredEvents);
+	const { unused, queue } = getCapacity(registeredEvents);
 	return {
-		events: events.length,
 		seats,
 		wanted,
 		wantedShare: demand === null ? undefined : formatShare(demand),
-		wantedPerEvent: roundFigure(wanted / events.length),
+		wantedPerEvent: roundFigure(wanted / registeredEvents.length),
 		unusedSeats: unused,
 		queue,
-		fullEvents: events.filter(({ registered, limit }) => registered >= limit).length,
+		fullEvents: registeredEvents.filter(({ registered, limit }) => registered >= limit).length,
+	};
+}
+
+function getGroupFigures(events: readonly InsightEvent[]) {
+	const attendance = getAttendance(events);
+	const turnout = getAverageTurnout(events);
+	const fillTime = getFillTime(events);
+	return {
+		events: events.length,
+		...getDemandFigures(events),
 		attendance:
 			attendance.rate === null
 				? "ikke ført"
 				: { rate: formatShare(attendance.rate), events: attendance.eligible },
+		attendedPerEvent:
+			turnout.average === null
+				? undefined
+				: { average: roundFigure(turnout.average), events: turnout.measuredCount },
 		hoursToFull:
 			fillTime.median === null
 				? undefined
@@ -194,11 +215,11 @@ export function buildEventFigures(
 			),
 			...getGroupFigures(groupEvents),
 		}));
-	return isRanked ? rows.sort((a, b) => b.wanted - a.wanted) : rows;
+	return isRanked ? rows.sort((a, b) => (b.wanted ?? 0) - (a.wanted ?? 0)) : rows;
 }
 
 export const eventFigures: Lookup = defineLookup({
-	description: `Regn ut tall om alle holdte arrangementer siden ${INSIGHT_START_LABEL}, delt etter det du velger, og finn sammenhenger Innsikt ikke viser ved å kombinere to inndelinger. weekday er ukedag, week er uke i semesteret, size er antall plasser, food er mat, og companyKind er om bedriften har vært her før. wanted er påmeldte og venteliste, wantedShare er wanted av plassene, og wantedPerEvent er snittet per arrangement. queue er de som sto på venteliste eller ikke svarte på tilbud om plass, og unusedSeats er plasser ingen tok. Alle tallene er lagt sammen over arrangementene, så samme student kan telle flere ganger. Skriv derfor påmeldinger eller plasser, ikke antall studenter. fullEvents er arrangementer der alle plassene var tatt. attendance er oppmøtet på de arrangementene der alt er ført (events). hoursToFull er timer fra påmeldingen åpnet til det ble fullt, målt på de fulle arrangementene (events) som åpnet etter ${formatDay(getOsloDay(REGISTRATION_LOG_START), "long")}. En kombinasjon som mangler, har ingen arrangementer. Bruk null for den i et diagram.`,
+	description: `Regn ut tall om alle holdte arrangementer siden ${INSIGHT_START_LABEL}, delt etter det du velger, og finn sammenhenger Innsikt ikke viser ved å kombinere to inndelinger. ${ARCHIVE_NOTE} weekday er ukedag, week er uke i semesteret, size er antall plasser, food er mat, og companyKind er om bedriften har vært her før. wanted er påmeldte og venteliste, wantedShare er wanted av plassene, og wantedPerEvent er snittet per arrangement. queue er de som sto på venteliste eller ikke svarte på tilbud om plass, og unusedSeats er plasser ingen tok. Alle tallene er lagt sammen over arrangementene, så samme student kan telle flere ganger. Skriv derfor påmeldinger eller plasser, ikke antall studenter. fullEvents er arrangementer der alle plassene var tatt. attendance er oppmøtet på de arrangementene der alt er ført (events). hoursToFull er timer fra påmeldingen åpnet til det ble fullt, målt på de fulle arrangementene (events) som åpnet etter ${formatDay(getOsloDay(REGISTRATION_LOG_START), "long")}. En kombinasjon som mangler, har ingen arrangementer. Bruk null for den i et diagram.`,
 	input,
 	find: async (ctx, choices) => {
 		const now = getHourStart(Date.now());

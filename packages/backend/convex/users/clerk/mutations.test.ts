@@ -229,6 +229,41 @@ describe("deleting a user from Clerk", () => {
 		).toBe(false);
 	});
 
+	it("written answers about the user", async () => {
+		const { t, companyId } = await setup();
+		const [firstName, lastName] = ["Kristoffer", "Granheim"];
+		const user = await insertUser(t, "sletta@example.com", { firstName, lastName });
+		const eventIds = [await insertEvent(t, companyId), await insertEvent(t, companyId)];
+		await insertRegistration(t, eventIds[0], user._id, "registered");
+		const texts = [`Takk til ${firstName} ${lastName}`, "Se www.example.com"];
+		await t.run(async (ctx) => {
+			for (const eventId of eventIds) {
+				const campaignId = await ctx.db.insert("feedbackCampaigns", {
+					eventId,
+					status: "open",
+					opensAt: 0,
+					closesAt: Date.now(),
+					generation: 1,
+				});
+				for (const toughts of texts)
+					await ctx.db.insert("formResponses", {
+						campaignId,
+						submittedAt: 1,
+						data: { toughts, satisfaction: 5, word_of_mouth: ["Ifinavet.no"] },
+					});
+			}
+		});
+
+		await t.mutation(deleteFromClerk, { clerkUserId: user.externalId });
+
+		const responses = await t.run((ctx) => ctx.db.query("formResponses").collect());
+		const attended = responses.slice(0, 2).map(({ data }) => data);
+		expect(attended[0].toughts).not.toMatch(/Kristoffer|Granheim/);
+		expect(attended[0]).toMatchObject({ satisfaction: 5, word_of_mouth: ["Ifinavet.no"] });
+		expect(attended[1].toughts).toBe(texts[1]);
+		expect(responses.slice(2).map(({ data }) => data.toughts)).toEqual(texts);
+	});
+
 	it("scrubs feedback authors across batches while preserving answers and other authors", async () => {
 		vi.useFakeTimers();
 		try {

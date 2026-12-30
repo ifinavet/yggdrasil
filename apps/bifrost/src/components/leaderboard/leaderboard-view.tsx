@@ -1,6 +1,7 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
+import { FIRST_TRACKED_SEMESTER, getSemesterOrder } from "@workspace/shared/insight";
 import { getEventSemester } from "@workspace/shared/time";
 import { Avatar, AvatarFallback, AvatarImage } from "@workspace/ui/components/avatar";
 import { LoadingRegion, TextSkeleton } from "@workspace/ui/components/loading-skeletons";
@@ -40,7 +41,11 @@ function ScopeSelect({
 }>) {
 	const semesters = useQuery(api.events.queries.getPossibleSemesters);
 	const options: LeaderboardScope[] = [
-		...(semesters ? listStartedSemesters(semesters, now) : [getEventSemester(now)]),
+		...(semesters
+			? listStartedSemesters(semesters, now).filter(
+					(semester) => getSemesterOrder(semester) >= getSemesterOrder(FIRST_TRACKED_SEMESTER),
+				)
+			: [getEventSemester(now)]),
 		LIFETIME,
 	];
 

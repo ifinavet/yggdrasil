@@ -1,5 +1,5 @@
 import { deriveEventSemester, getAttendance, getDemand, type InsightEvent } from "./calculations";
-import { formatSemesterCode, getInsightSemester } from "./semesters";
+import { formatSemesterCode, getInsightSemester, type InsightSemester } from "./semesters";
 
 export const APPLICATION_RANK = {
 	none: 0,
@@ -61,6 +61,8 @@ const HIGH_DEMAND = 0.8;
 const EMPLOYMENT_INTEREST_SHARE = 0.5;
 const MIN_ANSWERS = 5;
 const HIGH_RATING = 4.2;
+const RECENT_SEMESTERS = 2;
+const OUTBOUND_SEMESTERS = 6;
 
 export const TENURE_LABELS = [
 	"1 semester",
@@ -156,10 +158,16 @@ function listOutboundReasons(entry: CompanyStats, recentCodes: ReadonlySet<strin
 
 export function collectOutboundTargets<C extends InsightCompany>(
 	stats: readonly CompanyStats<C>[],
-	recentCodes: ReadonlySet<string>,
+	semesters: readonly InsightSemester[],
 ): OutboundTarget<C>[] {
+	const codes = semesters.map(formatSemesterCode);
+	const recentCodes = new Set(codes.slice(-RECENT_SEMESTERS));
+	const outboundCodes = new Set(codes.slice(-OUTBOUND_SEMESTERS));
+	const isActive = ({ lastEvent, listings }: CompanyStats) =>
+		listings > 0 || lastEvent === null || outboundCodes.has(getSemesterCodeByTime(lastEvent) ?? "");
 	return stats
 		.filter((entry) => entry.company.status === "none" && !entry.company.mainSponsor)
+		.filter(isActive)
 		.map((entry) => ({ stats: entry, reasons: listOutboundReasons(entry, recentCodes) }))
 		.filter((target) => target.reasons.length > 0)
 		.sort(

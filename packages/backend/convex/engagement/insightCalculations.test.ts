@@ -19,6 +19,7 @@ import {
 	countStudents,
 	formatSemesterCode,
 	getAttendance,
+	getAverageTurnout,
 	getCapacity,
 	getComeback,
 	getCompanyKind,
@@ -34,6 +35,7 @@ import {
 	listOffers,
 	parseSemesterCode,
 	poolAttendanceByBucket,
+	SIZE_BUCKETS,
 	sampleEvenPoints,
 	tallyReminder,
 	tallySeats,
@@ -53,6 +55,8 @@ function buildEvent(overrides: Partial<InsightEvent> = {}): InsightEvent {
 		pending: 0,
 		showedUp: 8,
 		fullyRecorded: true,
+		turnoutKnown: true,
+		isArchived: false,
 		product: "Bedpres",
 		companyId: "c1",
 		companyName: "Alfa",
@@ -72,13 +76,14 @@ function buildEvent(overrides: Partial<InsightEvent> = {}): InsightEvent {
 }
 
 describe("semesters", () => {
-	it("starts at våren 2024 and ends with the open semester", () => {
+	it("starts at våren 2013 and ends with the open semester", () => {
 		const codes = listInsightSemesters(parseTime("2026-12-10T10:00Z")).map(formatSemesterCode);
-		expect(codes).toEqual(["V24", "H24", "V25", "H25", "V26", "H26"]);
+		expect(codes).toHaveLength(28);
+		expect([codes[0], codes[1], codes.at(-1)]).toEqual(["V13", "H13", "H26"]);
 	});
 
-	it("rejects codes before våren 2024 and malformed codes", () => {
-		expect(parseSemesterCode("H23")).toBeNull();
+	it("rejects codes before våren 2013 and malformed codes", () => {
+		expect(parseSemesterCode("H12")).toBeNull();
 		expect(parseSemesterCode("x")).toBeNull();
 		expect(parseSemesterCode(null)).toBeNull();
 		expect(parseSemesterCode("H26")).toEqual({ semester: "høst", year: 2026 });
@@ -392,6 +397,53 @@ describe("fill time and offers", () => {
 	});
 });
 
+describe("archived events", () => {
+	const archived = buildEvent({
+		isArchived: true,
+		limit: 0,
+		registered: 50,
+		showedUp: 40,
+		noShows: 10,
+		product: null,
+		food: null,
+	});
+	const uncounted = buildEvent({
+		isArchived: true,
+		fullyRecorded: false,
+		turnoutKnown: false,
+		limit: 0,
+		registered: 0,
+		showedUp: 0,
+	});
+	const events = [buildEvent(), archived, uncounted];
+
+	it("counts their turnout, but not their unknown seats", () => {
+		expect(getAverageTurnout(events)).toEqual({ average: 24, measuredCount: 2, heldCount: 3 });
+		expect(getAttendance(events)).toMatchObject({ attended: 48, seats: 60, eligible: 2 });
+		expect(getDemand(events)).toMatchObject({ seats: 10, wanted: 10, events: 1 });
+		expect(getDemand([archived])).toMatchObject({ demand: null, events: 0 });
+		expect(getCapacity(events)).toEqual({ unused: 0, queue: 0, events: 1 });
+	});
+
+	it("does not know who came late", () => {
+		expect(getOutcome([archived])).toMatchObject({ latenessKnown: false, noShows: 10 });
+		expect(getOutcome(events).latenessKnown).toBe(true);
+	});
+
+	it.each([
+		{ name: "product", buckets: buildProductBuckets(events), labels: ["Bedpres"] },
+		{ name: "food", buckets: buildFoodBuckets(events), labels: ["Pizza"] },
+	])("are left out by $name", ({ buckets, labels }) => {
+		expect(buckets.labels).toEqual(labels);
+		expect(buckets.bucketIndex(archived)).toBeNull();
+	});
+
+	it("have no size without a known limit", () => {
+		expect(SIZE_BUCKETS.bucketIndex(archived)).toBeNull();
+		expect(SIZE_BUCKETS.bucketIndex({ ...archived, limit: 60 })).toBe(1);
+	});
+});
+
 describe("company return", () => {
 	it("counts companies that came back the next semester or within a year and skips unfinished ones", () => {
 		const semesters = listInsightSemesters(parseTime("2026-12-10T10:00Z"));
@@ -415,6 +467,22 @@ describe("company return", () => {
 		});
 		expect(getComeback(events, { semester: "høst", year: 2026 }, open)).toBeNull();
 		expect(getComeback(events, { semester: "vår", year: 2026 }, open)).toBeNull();
+	});
+
+	it("is unknown when the following semester has no events", () => {
+		const semesters = listInsightSemesters(parseTime("2026-12-10T10:00Z"));
+		const open = semesters.at(-1) as (typeof semesters)[number];
+		const events = [
+			buildEvent({ start: parseTime("2013-03-10T16:00Z") }),
+			buildEvent({ start: parseTime("2013-09-10T16:00Z") }),
+			buildEvent({ start: parseTime("2015-03-10T16:00Z") }),
+		];
+		expect(getComeback(events, { semester: "vår", year: 2013 }, open)).toEqual({
+			companies: 1,
+			returned: 1,
+			returnedWithinYear: null,
+		});
+		expect(getComeback(events, { semester: "høst", year: 2013 }, open)).toBeNull();
 	});
 });
 

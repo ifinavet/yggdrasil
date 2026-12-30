@@ -15,8 +15,9 @@ export type InsightSemester = { semester: EventSemester; year: number };
 export type SemesterScope = InsightSemester | "all";
 export type SeasonFilter = "all" | EventSemester;
 
-export const FIRST_INSIGHT_SEMESTER: InsightSemester = { semester: "vår", year: 2024 };
-export const FIRST_INSIGHT_START = getEventSemesterRange("vår", 2024).start;
+export const FIRST_INSIGHT_SEMESTER: InsightSemester = { semester: "vår", year: 2013 };
+export const FIRST_INSIGHT_START = getEventSemesterRange("vår", 2013).start;
+export const FIRST_TRACKED_SEMESTER: InsightSemester = { semester: "vår", year: 2024 };
 export const FIRST_CLASSIFIED_START = getEventSemesterRange("høst", 2024).start;
 
 export const REGISTRATION_LOG_START = convertOsloDateTime("2026-09-26", "00:00");

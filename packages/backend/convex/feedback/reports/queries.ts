@@ -20,6 +20,7 @@ export const getEventReport = query({
 			report: report
 				? {
 						...report,
+						isClosed: Date.now() >= report.retentionAt,
 						companyLogoUrl: report.companyLogoId
 							? await ctx.storage.getUrl(report.companyLogoId)
 							: null,
@@ -35,8 +36,6 @@ export const getReportAnswers = query({
 		const report = await ctx.db.get(reportId);
 		if (!report) throw new ConvexError("Rapporten finnes ikke.");
 		await requireReportAccess(ctx);
-		if (Date.now() >= report.retentionAt)
-			throw new ConvexError("Lagringstiden for rapporten er utløpt.");
 		const result = await ctx.db
 			.query("feedbackReportAnswers")
 			.withIndex("by_reportId", (index) => index.eq("reportId", reportId))
