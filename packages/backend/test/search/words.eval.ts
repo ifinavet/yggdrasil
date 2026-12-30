@@ -2,7 +2,8 @@ import { expect, it, vi } from "vitest";
 import { internal } from "../../convex/_generated/api";
 import { writeSearchWords } from "../../convex/assistant/searchWords";
 import { setup } from "../fixtures";
-import { hashText, readRecording, writeRecording } from "./recordings";
+import { readRecording, writeRecording } from "./recordings";
+import { hashWordsRequest } from "./requests";
 import { storeDocuments } from "./storage";
 import { requireKey, sumTokens } from "./usage";
 
@@ -20,25 +21,26 @@ it("search words from the model", { timeout: TIMEOUT_MS }, async () => {
 		reconcile: (args) => t.mutation(documents.reconcile, args),
 		saveText: (args) => t.mutation(documents.saveText, args),
 	});
-	const recording = readRecording("words");
+	const saved = readRecording("words");
+	const recording: typeof saved = {};
 	const failures: string[] = [];
 	for (;;) {
 		const texts = await t.mutation(searchWords.claim, { includeOld: true });
 		if (texts.length === 0) break;
 		await Promise.all(
 			texts.map(async ({ content }) => {
-				const hash = hashText(content);
+				const hash = hashWordsRequest(content);
 				const title = getTitle(content);
-				if (recording[hash]) return;
 				try {
-					recording[hash] = { title, words: await writeSearchWords(content) };
+					recording[hash] = saved[hash] ?? { title, words: await writeSearchWords(content) };
 				} catch (error) {
 					failures.push(`${title}: ${error}`);
 				}
 			}),
 		);
-		writeRecording("words", recording);
+		writeRecording("words", { ...saved, ...recording });
 	}
+	writeRecording("words", recording);
 	console.log(`Recorded ${Object.keys(recording).length} documents.`, sumTokens(log.mock.calls));
 	expect(failures, "Run the command again to ask only for the missing documents.").toEqual([]);
 });
