@@ -5,12 +5,12 @@ import { resolveBilling } from "../companies/billingAddresses";
 import { getSponsorStatus } from "../companies/sponsorship";
 import type { QueryCtx } from "../functions";
 import { findProduct } from "../products/helpers";
-import type { InvoiceDetails } from "./schema";
+import type { InvoiceDetails, InvoiceSource } from "./schema";
 
 export type InvoiceResolution =
 	| { kind: "ready"; details: InvoiceDetails; serviceAt: number }
 	| { kind: "cancel" }
-	| { kind: "fail"; error: string }
+	| { kind: "fail"; error: string; missing?: "product" | "price" }
 	| { kind: "reconcile"; error: string; company: { _id: Id<"companies">; name: string } };
 
 export async function resolveInvoice(
@@ -24,6 +24,30 @@ export async function resolveInvoice(
 	return invoice.source.kind === "jobListingOrder"
 		? resolveJobListingInvoice(ctx, invoice, invoice.source.orderId)
 		: resolveEventInvoice(ctx, invoice, invoice.source.applicationId);
+}
+
+async function findEventProduct(
+	ctx: QueryCtx,
+	application: Doc<"companyApplications">,
+	event: Doc<"events"> | null,
+) {
+	return event?.product
+		? await ctx.db.get(event.product.productId)
+		: await findProduct(ctx, application);
+}
+
+export async function findInvoiceProduct(
+	ctx: QueryCtx,
+	source: InvoiceSource,
+): Promise<Doc<"products"> | null> {
+	if (source.kind === "jobListingOrder") {
+		const order = await ctx.db.get(source.orderId);
+		return order && (await ctx.db.get(order.productId));
+	}
+	const application = await ctx.db.get(source.applicationId);
+	if (!application) return null;
+	const event = application.eventId ? await ctx.db.get(application.eventId) : null;
+	return await findEventProduct(ctx, application, event);
 }
 
 async function resolveJobListingInvoice(
@@ -84,12 +108,14 @@ async function resolveEventInvoice(
 		};
 	}
 	if (invoice.cancelledForSponsor) return { kind: "cancel" };
-	const product = event.product
-		? await ctx.db.get(event.product.productId)
-		: await findProduct(ctx, application);
+	const product = await findEventProduct(ctx, application, event);
 	const unitPrice = event.product?.unitPriceOre ?? product?.unitPriceOre;
 	if (!product || unitPrice === undefined) {
-		return { kind: "fail", error: "Arrangementet mangler et produkt med pris." };
+		return {
+			kind: "fail",
+			error: "Arrangementet mangler et produkt med pris.",
+			missing: product ? "price" : "product",
+		};
 	}
 	const billing = await resolveBilling(ctx, application.billing);
 	return {

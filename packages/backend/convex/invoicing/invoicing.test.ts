@@ -62,9 +62,11 @@ async function createInvoicingFixture(serviceAt = Date.now() - 86_400_000) {
 async function list(
 	admin: Awaited<ReturnType<typeof createInvoicingFixture>>["admin"],
 	status: "pending" | "sent" | "cancelled",
+	service?: { start: number; end: number },
 ) {
 	return admin.query(api.invoicing.admin.list, {
 		status,
+		service,
 		paginationOpts: { cursor: null, numItems: 30 },
 	});
 }
@@ -114,6 +116,85 @@ describe("manual invoice queue", () => {
 		expect((await f.t.run((ctx) => ctx.db.get(f.invoice._id)))?.everSentAt).toBe(firstSentAt);
 	});
 
+	it("lists invoices delivered from the start and before the end of a period", async () => {
+		const f = await createInvoicingFixture();
+		const { serviceAt } = f;
+		const periods = [
+			{ start: serviceAt, end: serviceAt + 1, count: 1 },
+			{ start: serviceAt + 1, end: serviceAt + 2, count: 0 },
+			{ start: serviceAt - 1, end: serviceAt, count: 0 },
+		];
+		const countByPeriod = (status: "pending" | "sent") =>
+			Promise.all(
+				periods.map(
+					async ({ start, end }) => (await list(f.admin, status, { start, end })).page.length,
+				),
+			);
+		const expected = periods.map(({ count }) => count);
+
+		expect(await countByPeriod("pending")).toEqual(expected);
+		expect(await countByPeriod("sent")).toEqual([0, 0, 0]);
+		await f.admin.mutation(api.invoicing.admin.markSent, { invoiceId: f.invoice._id });
+		expect(await countByPeriod("sent")).toEqual(expected);
+	});
+
+	it("shows the product and logo until they are removed", async () => {
+		const f = await createInvoicingFixture();
+		const loadSummary = async () => (await list(f.admin, "pending")).page[0];
+		expect(await loadSummary()).toMatchObject({
+			product: { _id: f.productId, name: "Stillingsannonse", category: "job_listing" },
+			logoUrl: expect.stringMatching(/^https?:/),
+		});
+		await f.t.run(async (ctx) => {
+			await ctx.db.delete(f.productId);
+			await ctx.db.patch(f.companyId, { deletedAt: Date.now() });
+		});
+		expect(await loadSummary()).toMatchObject({ product: null, logoUrl: null });
+	});
+
+	it("names the product of an event over the one applied for", async () => {
+		const f = await createInvoicingFixture();
+		const eventId = await insertEvent(f.t, f.companyId, { eventStart: f.serviceAt });
+		const semesterId = await insertSemester(f.t);
+		const applicationId = await insertApplication(f.t, semesterId, {
+			status: "confirmed",
+			eventId,
+			productId: f.productId,
+		});
+		await f.t.run(async (ctx) => {
+			await ctx.db.delete(f.invoice._id);
+			await scheduleInvoice(ctx, { kind: "companyApplication", applicationId }, f.serviceAt);
+		});
+		const loadProductName = async () => (await list(f.admin, "pending")).page[0]?.product?.name;
+		expect(await loadProductName()).toBe("Stillingsannonse");
+
+		await f.t.run(async (ctx) => {
+			const productId = await ctx.db.insert("products", {
+				name: "Stor bedpres",
+				shortDescription: "",
+				longDescription: "",
+				category: "event",
+				vatRate: 25,
+				sortOrder: 2,
+				active: true,
+			});
+			await ctx.db.patch(eventId, { product: { productId, name: "Stor bedpres" } });
+		});
+		expect(await loadProductName()).toBe("Stor bedpres");
+		await f.t.run((ctx) => ctx.db.delete(applicationId));
+		expect((await list(f.admin, "pending")).page[0]).toMatchObject({ product: null });
+	});
+
+	it.each(["editor", "internal"] as const)("hides invoices from an %s", async (role) => {
+		const f = await createInvoicingFixture();
+		const user = await insertUser(f.t, `${role}@example.com`);
+		await grantRole(f.t, user._id, role);
+		await expect(list(asUser(f.t, user), "pending")).rejects.toThrow();
+		await expect(
+			asUser(f.t, user).query(api.invoicing.admin.get, { invoiceId: f.invoice._id }),
+		).rejects.toThrow();
+	});
+
 	it("names the company until it is removed", async () => {
 		const f = await createInvoicingFixture();
 		const getInvoiceCompany = async () =>
@@ -144,12 +225,12 @@ describe("manual invoice queue", () => {
 			{
 				label: "Faktura: Stillingsannonse, bestilling 2026-42",
 				detail: "Sendt",
-				href: `/invoicing/${f.invoice._id}`,
+				href: `/finance?invoice=${f.invoice._id}`,
 			},
 			{
 				label: "Faktura",
 				detail: "Til fakturering",
-				href: expect.stringMatching(/^\/invoicing\//),
+				href: expect.stringMatching(/^\/finance\?invoice=/),
 			},
 		]);
 
@@ -300,6 +381,12 @@ describe("manual invoice queue", () => {
 		await f.t.run((ctx) => ctx.db.patch(productId, { unitPriceOre: undefined }));
 		expect((await f.admin.query(api.invoicing.admin.get, { invoiceId }))?.preview).toMatchObject({
 			kind: "fail",
+			missing: "price",
+		});
+		await f.t.run((ctx) => ctx.db.delete(productId));
+		expect((await f.admin.query(api.invoicing.admin.get, { invoiceId }))?.preview).toMatchObject({
+			kind: "fail",
+			missing: "product",
 		});
 		await f.t.run((ctx) => ctx.db.patch(applicationId, { status: "withdrawn" }));
 		expect((await f.admin.query(api.invoicing.admin.get, { invoiceId }))?.preview).toMatchObject({

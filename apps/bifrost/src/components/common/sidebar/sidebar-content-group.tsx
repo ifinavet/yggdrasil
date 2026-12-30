@@ -12,7 +12,7 @@ import {
 import { useFeatureEnabled } from "@workspace/ui/hooks/use-feature-enabled";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { listVisibleSections, type SidebarGroupKey } from "./sidebar-navigation";
+import { listVisibleItems, type SidebarGroupKey } from "./sidebar-navigation";
 
 export function SidebarContentGroup({
 	title,
@@ -26,36 +26,28 @@ export function SidebarContentGroup({
 		assistant: useFeatureEnabled("assistant"),
 		food: useFeatureEnabled("food"),
 	};
-	const sections = listVisibleSections(items, enabled);
 
 	return (
 		<SidebarGroup>
 			<SidebarGroupLabel>{title}</SidebarGroupLabel>
-			{sections.map((section) => (
-				<SidebarGroupContent key={section.title ?? items}>
-					{section.title && (
-						<SidebarGroupLabel className="font-normal group-data-[collapsible=icon]:hidden">
-							{section.title}
-						</SidebarGroupLabel>
-					)}
-					<SidebarMenu>
-						{section.items.map((item) => (
-							<SidebarMenuItem key={item.title}>
-								<SidebarMenuButton
-									tooltip={item.title}
-									asChild
-									isActive={item.path === `/${rootPathSegment}`}
-								>
-									<Link href={item.path}>
-										<item.icon />
-										<span>{item.title}</span>
-									</Link>
-								</SidebarMenuButton>
-							</SidebarMenuItem>
-						))}
-					</SidebarMenu>
-				</SidebarGroupContent>
-			))}
+			<SidebarGroupContent>
+				<SidebarMenu>
+					{listVisibleItems(items, enabled).map((item) => (
+						<SidebarMenuItem key={item.title}>
+							<SidebarMenuButton
+								tooltip={item.title}
+								asChild
+								isActive={item.path === `/${rootPathSegment}`}
+							>
+								<Link href={item.path}>
+									<item.icon />
+									<span>{item.title}</span>
+								</Link>
+							</SidebarMenuButton>
+						</SidebarMenuItem>
+					))}
+				</SidebarMenu>
+			</SidebarGroupContent>
 		</SidebarGroup>
 	);
 }

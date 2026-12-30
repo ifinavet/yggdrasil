@@ -49,7 +49,7 @@ export function MeetingOverview() {
 	return (
 		<div className="grid gap-6">
 			<div className="flex flex-wrap items-center justify-between gap-2">
-				<Heading>Møter</Heading>
+				<Heading>Styremøter</Heading>
 				{meetings?.configured && (
 					<div className="flex gap-2">
 						<Button variant="outline" asChild>

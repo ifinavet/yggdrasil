@@ -15,12 +15,14 @@ import { convertKronerToOre, formatCount, formatNokFromOre } from "@workspace/sh
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import {
+	buildProductColors,
 	INSIGHT_ACCENT_COLOR,
 	INSIGHT_LIGHT_COLOR,
 	INSIGHT_NEUTRAL_COLOR,
 	PRIMARY_SERIES_COLOR,
 	PRODUCT_COLORS,
 } from "@/components/common/chart-colors";
+import { FINANCE_ROUTES } from "@/components/finance/finance-routes";
 import { BarList, type Breakdown, Breakdowns, RowShell, Rows } from "./bars";
 import { declineBreakdown } from "./decline-reasons";
 import { calculateCeiling } from "./format";
@@ -210,9 +212,7 @@ function buildRevenueTrend(
 		const key = `${row.code}|${row.product}`;
 		perProduct.set(key, (perProduct.get(key) ?? 0) + row.ore);
 	}
-	const productNames = [...new Set(rows.map((row) => row.product))].sort((a, b) =>
-		a.localeCompare(b, "nb"),
-	);
+	const productColors = buildProductColors(rows.map((row) => row.product));
 	const totals = columns.map((column) => (perCode.get(column.code) ?? 0) / 100);
 	const budgetBySemester = new Map(
 		budgets.map((budget) => [formatSemesterCode(budget.target), budget]),
@@ -250,10 +250,10 @@ function buildRevenueTrend(
 			if (waiting === 0) return null;
 			return `${waiting} ${waiting === 1 ? "søknad" : "søknader"} uten tilbud`;
 		}),
-		series: productNames.map((name, index) => ({
+		series: [...productColors].map(([name, color]) => ({
 			key: name,
 			name,
-			color: PRODUCT_COLORS[index % PRODUCT_COLORS.length] as string,
+			color,
 			values: columns.map((column) => (perProduct.get(`${column.code}|${name}`) ?? 0) / 100),
 		})),
 		topLabels: totals.map((total) => (total === 0 ? null : formatKroner(total))),
@@ -396,8 +396,8 @@ function buildInvoicedBreakdown(
 			/>
 		),
 		controls: (
-			<Link className="text-primary hover:underline" href="/invoicing">
-				Vis i Fakturaer
+			<Link className="text-primary hover:underline" href={FINANCE_ROUTES.sentInvoices}>
+				Vis i Økonomi
 			</Link>
 		),
 	};
@@ -564,8 +564,8 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 				controls={
 					<>
 						{seasonFilter.controls}
-						<Link className="text-primary hover:underline" href="/invoicing">
-							Vis i Fakturaer
+						<Link className="text-primary hover:underline" href={FINANCE_ROUTES.sentInvoices}>
+							Vis i Økonomi
 						</Link>
 					</>
 				}

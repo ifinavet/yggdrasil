@@ -22,3 +22,10 @@ export const PRODUCT_COLORS = [
 	"oklch(0.66 0.14 255)",
 	"oklch(0.52 0.04 60)",
 ];
+
+export function buildProductColors(names: Iterable<string>) {
+	const sorted = [...new Set(names)].sort((a, b) => a.localeCompare(b, "nb"));
+	return new Map(
+		sorted.map((name, index) => [name, PRODUCT_COLORS[index % PRODUCT_COLORS.length] as string]),
+	);
+}

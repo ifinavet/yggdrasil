@@ -10,6 +10,7 @@ const tabsListVariants = cva("flex w-fit items-center text-muted-foreground", {
 		variant: {
 			pill: "inline-flex h-9 justify-center max-sm:h-auto max-sm:max-w-full max-sm:flex-wrap rounded-lg bg-muted p-[3px]",
 			underline: "items-end gap-1 border-b",
+			figure: "grid w-full auto-cols-fr grid-flow-col gap-1",
 		},
 	},
 	defaultVariants: { variant: "pill" },
@@ -23,6 +24,8 @@ const tabsTriggerVariants = cva(
 				pill: "h-[calc(100%-1px)] max-sm:h-auto flex-1 rounded-md border border-transparent px-2 py-1 text-foreground focus-visible:border-ring data-[state=active]:bg-background data-[state=active]:shadow-sm dark:text-muted-foreground dark:data-[state=active]:border-input dark:data-[state=active]:bg-input/30 dark:data-[state=active]:text-foreground",
 				underline:
 					"-mb-px border-transparent border-b-2 px-4 py-2.5 hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-foreground",
+				figure:
+					"min-w-0 flex-col items-start gap-0.5 rounded-lg border border-transparent px-2 py-2.5 text-left hover:bg-muted data-[state=active]:border-ring sm:px-4 sm:py-3",
 			},
 		},
 		defaultVariants: { variant: "pill" },

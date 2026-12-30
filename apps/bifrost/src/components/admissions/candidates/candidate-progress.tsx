@@ -40,7 +40,7 @@ export function CandidateProgress({ candidate }: Readonly<{ candidate: Candidate
 						? `Velkomstmelding lagt i kø ${formatOsloDate(account.welcomeSentAt, "dd.MM.yyyy HH:mm")}`
 						: "Velkomstmelding ikke sendt."}{" "}
 					{account?.failed && "Kontoen trenger oppfølging. "}
-					<Link href="/organization">Følg opp i Organisasjon</Link>
+					<Link href="/organization">Følg opp under Medlemmer</Link>
 				</p>
 			)}
 			{progress?.messages.length ? (

@@ -48,7 +48,10 @@ export function MeetingHeader({ href, date }: Readonly<{ href: string; date?: st
 		<div className="flex flex-wrap items-center justify-between gap-2">
 			<PageBreadcrumb
 				trail={[
-					{ label: "Møter", href: date ? `/meetings?year=${getMeetingYear(date)}` : "/meetings" },
+					{
+						label: "Styremøter",
+						href: date ? `/meetings?year=${getMeetingYear(date)}` : "/meetings",
+					},
 					{ label: title },
 				]}
 			/>

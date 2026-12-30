@@ -4,6 +4,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { JobListingsGuideStep } from "@workspace/shared/job-listings";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { getConvexErrorMessage } from "@workspace/shared/utils";
+import { ActionButton } from "@workspace/ui/components/action-button";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { CompanyLogo } from "@workspace/ui/components/company-logo";
@@ -20,7 +21,7 @@ import {
 import { Heading } from "@workspace/ui/components/title";
 import { cn } from "@workspace/ui/lib/utils";
 import { type Preloaded, useMutation, usePreloadedQuery, useQuery } from "convex/react";
-import { Plus } from "lucide-react";
+import { ClipboardList, Plus } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -179,9 +180,11 @@ function ListingsTable({
 export function JobListingsOverview({
 	preloadedListings,
 	now,
+	isAdmin,
 }: Readonly<{
 	preloadedListings: Preloaded<typeof api.jobListings.queries.getAll>;
 	now: number;
+	isAdmin: boolean;
 }>) {
 	const listings = usePreloadedQuery(preloadedListings);
 	const pendingOrders = useQuery(api.jobListingOrders.admin.listPending, {});
@@ -222,6 +225,13 @@ export function JobListingsOverview({
 							/>
 						</div>
 					</GuideHint>
+					{isAdmin && (
+						<ActionButton asChild hint="Bestillingsskjema" variant="outline" size="icon">
+							<Link href="/job-listings/order-form" aria-label="Bestillingsskjema">
+								<ClipboardList aria-hidden />
+							</Link>
+						</ActionButton>
+					)}
 					<GuideHint step="create">
 						<Button asChild>
 							<Link href="/job-listings/new-listing">

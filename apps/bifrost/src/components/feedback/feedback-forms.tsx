@@ -20,14 +20,13 @@ import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { FeedbackFormEditor } from "./feedback-form-editor";
 import { GiftCardDraw } from "./gift-card-draw";
-import { JobListingOrderSettingsPanel } from "./job-listing-order-settings";
 import { QuestionCard } from "./question-card";
 
 type FeedbackFormSummary = FunctionReturnType<
 	typeof api.feedback.forms.queries.getFeedbackForms
 >["page"][number];
 
-type FormsTab = "feedback" | "jobListing" | "draw";
+type FormsTab = "feedback" | "draw";
 
 const newFormName = "Nytt skjema";
 const draftVersion = "draft";
@@ -114,8 +113,7 @@ export function FeedbackForms({ intro }: Readonly<{ intro: ReactNode }>) {
 								variant="underline"
 								className="-mb-px max-w-full [scrollbar-width:none] overflow-x-auto border-b-0 pb-px @max-md:gap-0 @max-md:*:px-2"
 							>
-								<TabsTrigger value="feedback">Tilbakemeldinger</TabsTrigger>
-								<TabsTrigger value="jobListing">Stillingsannonse</TabsTrigger>
+								<TabsTrigger value="feedback">Skjemaer</TabsTrigger>
 								<TabsTrigger value="draw">Trekning</TabsTrigger>
 							</TabsList>
 							{tab === "feedback" && (
@@ -126,7 +124,6 @@ export function FeedbackForms({ intro }: Readonly<{ intro: ReactNode }>) {
 							)}
 						</div>
 					</Tabs>
-					{tab === "jobListing" && <JobListingOrderSettingsPanel />}
 					{tab === "draw" && <GiftCardDraw />}
 					{tab === "feedback" && (
 						<FeedbackFormList

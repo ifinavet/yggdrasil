@@ -1,3 +1,4 @@
+import { buildInvoicePath } from "@workspace/shared/constants/urls";
 import { STATUS_LABELS } from "@workspace/shared/semester/labels";
 import { v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -180,7 +181,7 @@ async function loadInvoiceHistory(
 					at: invoice.sentAt ?? invoice.serviceAt,
 					label: `Faktura${text}`,
 					detail: invoiceStatusLabels[invoice.status],
-					href: `/invoicing/${invoice._id}`,
+					href: buildInvoicePath(invoice._id),
 				},
 			];
 		}),
