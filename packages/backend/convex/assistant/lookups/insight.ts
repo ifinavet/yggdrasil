@@ -1,6 +1,7 @@
 import {
 	type CompanyStats,
 	calculateAverageRating,
+	calculateProgramReach,
 	collectCompanyStats,
 	collectOutboundTargets,
 	formatCompanyStatus,
@@ -8,12 +9,14 @@ import {
 	formatRating,
 	formatSemesterCode,
 	formatShare,
+	formatShortProgramName,
 	getAttendance,
 	getDemand,
 	type InsightSemester,
 	isSameSemester,
 	isSemesterEvent,
 	listInsightSemesters,
+	SMALL_PROGRAM,
 	sumAdmissions,
 	sumSalesByProduct,
 } from "@workspace/shared/insight";
@@ -117,6 +120,44 @@ export const statistics: Lookup = defineLookup({
 			title: "Innsikt i Bifrost",
 			path: INSIGHT_PATH,
 			data: [{ nextSemester: formatInsightSemester(target), ...confirmed }, ...semesters],
+		};
+	},
+});
+
+export const studyPrograms: Lookup = defineLookup({
+	description: `Hent oppmøtet per studieprogram i det nyeste semesteret, lavest andel først. students er aktive studenter med profil hos Navet, ikke alle på studiet. Hver student telles én gang: attended har kommet på noe, missed var påmeldt, men kom aldri, undecided er påmeldt uten at oppmøtet er ført, og notRegistered har ikke vært påmeldt noe, medregnet dem som bare sto på venteliste eller meldte seg av. seats er påmeldinger der alt oppmøte er ført, og seatsAttended er de som møtte. De mangler under ${SMALL_PROGRAM} påmeldinger. tooFewStudents er enkeltemner og program med under ${SMALL_PROGRAM} studenter, som du ikke kan si noe om.`,
+	input: noInput,
+	find: async (ctx) => {
+		const now = getHourStart(Date.now());
+		const [{ reach }, { program: attendance }] = await Promise.all([
+			ctx.runQuery(insight.students, { now }),
+			ctx.runQuery(insight.attendanceDetail, { now }),
+		]);
+		const { programs, small } = calculateProgramReach(reach);
+		const seatsByProgram = new Map(
+			attendance
+				.filter(({ seats }) => seats >= SMALL_PROGRAM)
+				.map(({ label, seats, attended }) => [
+					formatShortProgramName(label),
+					{ seats, seatsAttended: attended },
+				]),
+		);
+		return {
+			title: `Studieprogram ${formatInsightSemester(getLatestSemester(now)).toLowerCase()}`,
+			path: `${INSIGHT_PATH}?tab=studenter`,
+			data: [
+				{ finished: !isSemesterRunning(now), tooFewStudents: small.map(({ label }) => label) },
+				...programs.map(({ label, population, attended, missed, undecided }) => ({
+					program: label,
+					students: population,
+					attendedShare: getShare(attended, population),
+					attended,
+					missed,
+					undecided,
+					notRegistered: population - attended - missed - undecided,
+					...seatsByProgram.get(label),
+				})),
+			],
 		};
 	},
 });

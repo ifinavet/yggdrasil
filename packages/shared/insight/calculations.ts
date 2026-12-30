@@ -350,11 +350,11 @@ export function filterProduct(events: readonly InsightEvent[], product: string |
 		: [...events];
 }
 
-function hasUnregistrationLog(event: InsightEvent) {
+export function hasUnregistrationLog(event: InsightEvent) {
 	return event.start >= REGISTRATION_LOG_START + DAY_MS;
 }
 
-function hasFillLog(event: InsightEvent) {
+export function hasFillLog(event: InsightEvent) {
 	return event.opensAt >= REGISTRATION_LOG_START;
 }
 

@@ -44,6 +44,7 @@ const TOOLS: Readonly<Record<string, Tool>> = {
 	get_products: { icon: Database, verb: FETCH, object: "produkter" },
 	get_semester_plan: { icon: Database, verb: FETCH, object: "semesterplanen" },
 	get_statistics: { icon: ChartNoAxesColumn, verb: FETCH, object: "statistikk" },
+	get_study_programs: { icon: ChartNoAxesColumn, verb: FETCH, object: "tall per studieprogram" },
 	get_web_traffic: { icon: ChartNoAxesColumn, verb: FETCH, object: "besøkstall" },
 	list_documents: { icon: FileText, verb: READ, object: "dokumentlisten" },
 	propose_action: { icon: Pencil, verb: SUGGEST, object: "et forslag" },
