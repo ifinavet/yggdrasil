@@ -115,14 +115,9 @@ export function InvoiceRows({
 										</InvoiceLink>
 										<span
 											aria-hidden
-											className="block text-xs wrap-anywhere whitespace-normal text-muted-foreground sm:hidden"
+											className="block text-xs text-muted-foreground sm:hidden"
 										>
-											{[
-												formatOsloDate(invoice.serviceAt, DATE_PATTERNS.shortDate),
-												invoice.product?.name,
-											]
-												.filter(Boolean)
-												.join(", ")}
+											{formatOsloDate(invoice.serviceAt, DATE_PATTERNS.shortDate)}
 										</span>
 									</div>
 								</div>
