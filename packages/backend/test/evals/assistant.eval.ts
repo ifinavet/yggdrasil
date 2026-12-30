@@ -1,3 +1,4 @@
+import { REPOSITORY_URL } from "@workspace/shared/constants";
 import { DAY_MS } from "@workspace/shared/time";
 import { describe, expect, it } from "vitest";
 import { api } from "../../convex/_generated/api";
@@ -71,6 +72,26 @@ describe("answers", () => {
 		expect(text).toMatch(fact);
 		expect(answer.sources.map(({ title }) => title)).toContain(source);
 		expect(toolNames).not.toContain("propose_action");
+	});
+
+	it("a rule in the systems", async () => {
+		const ask = await setupAssistant();
+		const { answer, text, toolNames } = await ask(
+			"Hvor mange prikker gir Bifrost automatisk når en student ikke møter opp på et arrangement?",
+		);
+		expect(toolNames).toContain("search_code");
+		expect(text).toMatch(/\b(?:to|2) prikker/i);
+		expect(answer.sources.map(({ url }) => url)).toContainEqual(
+			expect.stringContaining(REPOSITORY_URL),
+		);
+	});
+
+	it("how the systems work, for people who do not code", async () => {
+		const ask = await setupAssistant();
+		const { text, toolNames } = await ask("Hvordan fungerer ventelisten når noen melder seg av?");
+		expect(toolNames).toContain("search_code");
+		expect(text).toMatch(/\b24[ -]timers?\b|\b(?:ett|et|1) døgn\b/i);
+		expect(text).not.toMatch(/\b(?:pending|mutation|backend|convex)\b|\.tsx?\b|_MS\b/i);
 	});
 
 	it("missing information", async () => {

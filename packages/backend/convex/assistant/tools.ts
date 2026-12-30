@@ -2,6 +2,7 @@ import { z } from "zod";
 import { internal } from "../_generated/api";
 import type { ActionCtx } from "../functions";
 import { getBifrostOrigin } from "../lib/origins";
+import { Codebase } from "./codebase";
 import { defineTool } from "./defineTool";
 import type { Entry } from "./library";
 import { LOOKUPS } from "./lookups";
@@ -30,6 +31,7 @@ const toEntry = ({ title, path, data }: Found): Entry => ({
 });
 
 export function createTools(ctx: ActionCtx, sources: SourceList) {
+	const codebase = new Codebase();
 	let webSearches = 0;
 
 	const createTool = <Input>(
@@ -83,6 +85,19 @@ export function createTools(ctx: ActionCtx, sources: SourceList) {
 				const key = link ? getDriveId(link) : sources.get(number)?.key;
 				return key ? await ctx.runQuery(internal.assistant.library.read, { key }) : null;
 			},
+		),
+		search_code: createTool(
+			"Søk i kildekoden til systemene, slik de kjører nå. Gir filer med linjene som passer. Søket finner bare eksakte ord og deler av ord, så gi noen få stikkord og aldri hele spørsmål. Søk på engelsk etter regler og på norsk etter tekst på skjermen. Påmelding er registrations, venteliste er waitlist, prikker er points, påminnelser er reminders, opptak er admissions, tilbakemeldinger er feedback, søknader fra bedrifter er semesterPlanning, styremøter er boardMeetings, stillingsannonser er jobListings, faktura er invoicing og tilganger er accessRights. apps/bifrost er Bifrost, apps/midgard er ifinavet.no, apps/hugin er skjemaene for studenter og bedrifter, packages/backend/convex er reglene, tilgangene og utsendingene bak alle tre, packages/shared er felles regler og grenser, og packages/emails er mailene.",
+			z.object({ queries: z.array(z.string().trim().min(1).max(100)).min(1).max(6) }),
+			({ queries }) => codebase.search(queries),
+		),
+		read_code: createTool(
+			"Les en fil i kildekoden. Lange filer kommer i deler.",
+			z.object({
+				path: z.string().max(300).describe("Hele stien, slik den står i et søk."),
+				fromLine: z.number().int().min(1).default(1).describe("Første linje, vanligvis 1."),
+			}),
+			({ path, fromLine }) => codebase.read(path, fromLine),
 		),
 		get_web_traffic: createTool(
 			"Hent besøkstall for ifinavet.no, Bifrost og Hugin fra PostHog: utvikling per måned det siste året, mest besøkte sider og hvor besøkene kommer fra.",

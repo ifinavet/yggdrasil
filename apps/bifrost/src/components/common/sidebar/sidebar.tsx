@@ -1,6 +1,7 @@
 import { hasAdminRights, hasAllRights, hasEditRights } from "@workspace/auth";
 import { SignOutButton } from "@workspace/auth/client";
 import { currentUser } from "@workspace/auth/server";
+import { REPOSITORY_URL } from "@workspace/shared/constants";
 import { Avatar, AvatarFallback, AvatarImage } from "@workspace/ui/components/avatar";
 import {
 	DropdownMenu,
@@ -82,7 +83,7 @@ const externalServices = [
 	{
 		title: "GitHub",
 		icon: GitGraphIcon,
-		path: "https://github.com/ifinavet/project-yggdrasil",
+		path: REPOSITORY_URL,
 	},
 ];
 

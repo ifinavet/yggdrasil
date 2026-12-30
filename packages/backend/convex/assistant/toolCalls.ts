@@ -18,6 +18,7 @@ const DETAIL_KEYS = [
 	"query",
 	"queries",
 	"date",
+	"path",
 ];
 
 const isoDate = z.iso.date();

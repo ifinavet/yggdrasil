@@ -1,6 +1,7 @@
+import { REPOSITORY_URL } from "@workspace/shared/constants";
 import { NO_POSITION } from "@workspace/shared/organization/position";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { insertDocument, setupIntern } from "../../test/assistant";
+import { buildCodeArchive, insertDocument, setupIntern } from "../../test/assistant";
 import { buildDelta, createFakeModel, type Turn } from "../../test/fakeModel";
 import {
 	asUser,
@@ -279,6 +280,54 @@ describe("searching the web", () => {
 		const { sent } = fakeModel("Aldri brukt");
 		await expect(searchWeb("Bekk")).rejects.toThrow("OPENROUTER_API_KEY is missing");
 		expect(sent).toHaveLength(0);
+	});
+});
+
+describe("checking the code", () => {
+	const PATH = "packages/backend/convex/registrations.ts";
+	const CODE = "export const ATTENDANCE_POINTS = { late: 1, no_show: 2 };";
+	const TITLE = `${PATH} (Koden på GitHub)`;
+	const steps = [
+		[{ name: "search_code", args: { queries: ["attendance_points"] } }],
+		[{ name: "read_code", args: { path: PATH } }],
+	];
+
+	function stubArchive(buildResponse: () => Response) {
+		const model = fetch;
+		vi.stubGlobal("fetch", async (...request: Parameters<typeof fetch>) =>
+			String(request[0]).startsWith(REPOSITORY_URL) ? buildResponse() : await model(...request),
+		);
+	}
+
+	it("searches, reads and cites the file", async () => {
+		const { intern } = await setupIntern();
+		const { getToolResults } = fakeModel(...steps, "Du får to prikker [1].");
+		stubArchive(() => new Response(buildCodeArchive({ [PATH]: CODE })));
+		const { answer } = await intern.action(ask, buildQuestion("Hva koster det å ikke møte?"));
+		expect(getToolResults()).toEqual([
+			`[1] ${TITLE}\n1: ${CODE}`,
+			`[1] ${TITLE}\nLinje 1 til 1 av 1\n${CODE}`,
+		]);
+		const link = { title: PATH, url: `${REPOSITORY_URL}/blob/main/${PATH}` };
+		expect(answer).toEqual({
+			text: "Du får to prikker [1].",
+			sources: [{ ...link, detail: "Koden på GitHub" }],
+			toolCalls: [
+				{ id: "1", name: "search_code", detail: "attendance_points", links: [link] },
+				{ id: "2", name: "read_code", detail: PATH, links: [link] },
+			],
+		});
+	});
+
+	it("still answers when GitHub is down", async () => {
+		const { intern } = await setupIntern();
+		const { getToolResults } = fakeModel(...steps, "Jeg fikk ikke sjekket koden.");
+		stubArchive(() => new Response("", { status: 503 }));
+		const { answer } = await intern.action(ask, buildQuestion("Hva koster det å ikke møte?"));
+		expect(getToolResults()).toHaveLength(2);
+		expect(getToolResults()[0]).toContain("Oppslaget feilet");
+		expect(answer.text).toBe("Jeg fikk ikke sjekket koden.");
+		expect(answer.toolCalls?.map(({ outcome }) => outcome)).toEqual(["failed", "failed"]);
 	});
 });
 

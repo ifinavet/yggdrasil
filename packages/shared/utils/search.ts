@@ -1,4 +1,4 @@
-function splitSearchWords(query: string) {
+export function splitSearchWords(query: string) {
 	return query.toLocaleLowerCase("nb").split(/\s+/).filter(Boolean);
 }
 
