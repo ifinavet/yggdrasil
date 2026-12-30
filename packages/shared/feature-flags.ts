@@ -1,6 +1,6 @@
 export const featureFlags = {
 	assistant: {
-		uiEnabled: false,
+		uiEnabled: true,
 	},
 	food: {
 		uiEnabled: false,
