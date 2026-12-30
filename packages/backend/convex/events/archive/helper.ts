@@ -4,9 +4,16 @@ import { withDeleted } from "../../deletions/database";
 import { internalQuery, type MutationCtx, type QueryCtx, query } from "../../functions";
 
 export const MAX_IMPORTED = 2000;
+const BATCH_SIZE = 10;
 const LISTING_COMPANY_PREFIX = "annonse-";
 
 export type ArchiveKind = "events" | "listings";
+
+export function splitBatches<T>(items: readonly T[]) {
+	return Array.from({ length: Math.ceil(items.length / BATCH_SIZE) }, (_, index) =>
+		items.slice(index * BATCH_SIZE, (index + 1) * BATCH_SIZE),
+	);
+}
 
 export const isArchivedEvent = (event: Pick<Doc<"events">, "importedTurnout">) =>
 	event.importedTurnout !== undefined;
@@ -28,6 +35,12 @@ export const queryArchivedCompanies = (ctx: QueryCtx | MutationCtx, kind: Archiv
 
 export const countCompanies = async (ctx: QueryCtx, kind: ArchiveKind) =>
 	(await queryArchivedCompanies(ctx, kind).take(MAX_IMPORTED)).length;
+
+export const listImportedEvents = (ctx: QueryCtx) =>
+	withDeleted(ctx)
+		.query("events")
+		.withIndex("by_importKey", (q) => q.gt("importKey", ""))
+		.take(MAX_IMPORTED);
 
 export const countImported = async (
 	ctx: QueryCtx,

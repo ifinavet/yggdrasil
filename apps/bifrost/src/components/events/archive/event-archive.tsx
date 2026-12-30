@@ -6,7 +6,7 @@ import { CardSkeleton, LoadingRegion } from "@workspace/ui/components/loading-sk
 import { Note } from "@workspace/ui/components/note";
 import { useAction, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { ArchiveBox } from "./archive-box";
+import { ArchiveCard } from "./archive-card";
 
 type ImportResult = FunctionReturnType<typeof api.events.archive.import.importArchive>;
 
@@ -35,7 +35,7 @@ export function EventArchive() {
 	const isEmpty = events + companies + feedback === 0;
 
 	return (
-		<ArchiveBox
+		<ArchiveCard
 			id="event-archive"
 			title="Arrangementer"
 			status={
@@ -44,15 +44,17 @@ export function EventArchive() {
 					: `${formatCount(events)} arrangementer, ${formatCount(companies)} bedrifter og tilbakemeldinger fra ${formatCount(feedback)} arrangementer er hentet fra arkivet.`
 			}
 			isEmpty={isEmpty}
+			selectLabel="Velg arkivfil"
+			importArchive={importArchive}
+			renderResult={(result) => <ImportSummary result={result} />}
 			removal={{
 				label: "Fjern arrangementene",
 				title: "Fjerne arrangementene fra arkivet?",
 				description:
 					"Arrangementene, bedriftene og tilbakemeldingene fra arkivet slettes, og du kan ikke angre. Det noen har tatt i bruk, blir stående.",
+				confirmLabel: "Fjern alt",
+				remove: () => removeArchive({}),
 			}}
-			importArchive={(archive) => importArchive({ archive })}
-			removeArchive={() => removeArchive({})}
-			renderSummary={(result) => <ImportSummary result={result} />}
 		/>
 	);
 }

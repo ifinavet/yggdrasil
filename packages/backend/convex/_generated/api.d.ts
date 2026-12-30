@@ -138,6 +138,7 @@ import type * as events_archive_feedback from "../events/archive/feedback.js";
 import type * as events_archive_helper from "../events/archive/helper.js";
 import type * as events_archive_import from "../events/archive/import.js";
 import type * as events_archive_listings from "../events/archive/listings.js";
+import type * as events_archive_organizers from "../events/archive/organizers.js";
 import type * as events_archive_remove from "../events/archive/remove.js";
 import type * as events_food from "../events/food.js";
 import type * as events_helper from "../events/helper.js";
@@ -445,6 +446,7 @@ declare const fullApi: ApiFromModules<{
   "events/archive/helper": typeof events_archive_helper;
   "events/archive/import": typeof events_archive_import;
   "events/archive/listings": typeof events_archive_listings;
+  "events/archive/organizers": typeof events_archive_organizers;
   "events/archive/remove": typeof events_archive_remove;
   "events/food": typeof events_food;
   "events/helper": typeof events_helper;

@@ -1,5 +1,7 @@
 import type { api } from "@workspace/backend/convex/api";
+import { ORGANIZER_ROLE_LABELS, ORGANIZER_ROLES } from "@workspace/shared/constants";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
+import { formatList } from "@workspace/shared/utils";
 import { DetailRow } from "@workspace/ui/components/detail-row";
 import type { FunctionReturnType } from "convex/server";
 import { ArchivedDetails } from "@/components/common/archived-details";
@@ -8,6 +10,13 @@ import { formatTurnout } from "../overview/sections";
 export function ArchivedEventDetails({
 	event,
 }: Readonly<{ event: FunctionReturnType<typeof api.events.queries.getEvent> }>) {
+	const organizerRows = ORGANIZER_ROLES.map((role) => ({
+		label: ORGANIZER_ROLE_LABELS[role],
+		names: event.importedOrganizers
+			.filter((organizer) => organizer.role === role)
+			.map(({ name }) => name),
+	})).filter(({ names }) => names.length > 0);
+
 	return (
 		<ArchivedDetails note="Svarene fra studentene ligger under Rapport." title={event.title}>
 			<DetailRow
@@ -16,6 +25,9 @@ export function ArchivedEventDetails({
 			/>
 			<DetailRow label="Bedrift" value={event.hostingCompanyName} />
 			<DetailRow label="Sted" value={event.location} />
+			{organizerRows.map(({ label, names }) => (
+				<DetailRow key={label} label={label} value={formatList(names)} />
+			))}
 			<DetailRow label="Oppmøte" value={formatTurnout(event.importedTurnout ?? {})} />
 		</ArchivedDetails>
 	);

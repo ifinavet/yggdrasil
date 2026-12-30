@@ -7,7 +7,7 @@ import { getEventSemesterRange } from "../time";
 
 const BIFROST_START = getEventSemesterRange("høst", 2025).start;
 
-const archiveKey = z.string().trim().min(1).max(200);
+export const archiveKey = z.string().trim().min(1).max(200);
 const count = z.number().int().nonnegative();
 
 const answersSchema = buildFeedbackAnswersSchema(

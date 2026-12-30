@@ -5,7 +5,7 @@ import { formatCount } from "@workspace/shared/products";
 import { CardSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { Note } from "@workspace/ui/components/note";
 import { useAction, useMutation, useQuery } from "convex/react";
-import { ArchiveBox } from "./archive-box";
+import { ArchiveCard } from "./archive-card";
 
 export function ListingArchive() {
 	const status = useQuery(api.events.archive.listings.getStatus);
@@ -21,7 +21,7 @@ export function ListingArchive() {
 	const isEmpty = listings + companies === 0;
 
 	return (
-		<ArchiveBox
+		<ArchiveCard
 			id="listing-archive"
 			title="Stillingsannonser"
 			status={
@@ -30,19 +30,21 @@ export function ListingArchive() {
 					: `${formatCount(listings)} stillingsannonser og ${formatCount(companies)} bedrifter er hentet fra arkivet.`
 			}
 			isEmpty={isEmpty}
+			selectLabel="Velg arkivfil"
+			importArchive={importListings}
+			renderResult={({ added, kept }) => (
+				<Note tone="ok" role="status">
+					La til {formatCount(added)} stillingsannonser. {formatCount(kept)} var inne allerede.
+				</Note>
+			)}
 			removal={{
 				label: "Fjern annonsene",
 				title: "Fjerne annonsene fra arkivet?",
 				description:
 					"Annonsene og bedriftene som kom med dem, slettes, og du kan ikke angre. Bedrifter noen har tatt i bruk, blir stående.",
+				confirmLabel: "Fjern alt",
+				remove: () => removeListings({}),
 			}}
-			importArchive={(archive) => importListings({ archive })}
-			removeArchive={() => removeListings({})}
-			renderSummary={({ added, kept }) => (
-				<Note tone="ok" role="status">
-					La til {formatCount(added)} stillingsannonser. {formatCount(kept)} var inne allerede.
-				</Note>
-			)}
 		/>
 	);
 }
