@@ -1,7 +1,7 @@
 import { clamp } from "@workspace/shared/utils";
+import { type StoredValue, useStoredState } from "@workspace/ui/hooks/use-stored-state";
 import type { CSSProperties } from "react";
 import { z } from "zod";
-import { type StoredValue, useStoredState } from "./use-stored-state";
 
 export type Size = Readonly<{ width: number; height: number }>;
 

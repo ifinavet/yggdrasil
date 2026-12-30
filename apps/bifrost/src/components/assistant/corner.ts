@@ -1,4 +1,4 @@
-import { type StoredValue, useStoredState } from "./use-stored-state";
+import { type StoredValue, useStoredState } from "@workspace/ui/hooks/use-stored-state";
 
 export const CORNERS = {
 	"top-left": "Øverst til venstre",
