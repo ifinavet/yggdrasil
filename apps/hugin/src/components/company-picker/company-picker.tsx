@@ -127,7 +127,8 @@ export function CompanyPicker({
 								{companies.map((company) => (
 									<CommandItem
 										key={company._id}
-										value={`${company.name} ${company._id}`}
+										value={company._id}
+										keywords={[company.name]}
 										onSelect={() => choose({ kind: "existing", company })}
 									>
 										<Check className={selectedId === company._id ? "size-4" : "size-4 opacity-0"} />
