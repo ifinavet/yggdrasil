@@ -59,6 +59,7 @@ import type * as assistant_reports from "../assistant/reports.js";
 import type * as assistant_scope from "../assistant/scope.js";
 import type * as assistant_searchWords from "../assistant/searchWords.js";
 import type * as assistant_slack_access from "../assistant/slack/access.js";
+import type * as assistant_slack_context from "../assistant/slack/context.js";
 import type * as assistant_slack_http from "../assistant/slack/http.js";
 import type * as assistant_slack_messages from "../assistant/slack/messages.js";
 import type * as assistant_slack_question from "../assistant/slack/question.js";
@@ -71,6 +72,7 @@ import type * as assistant_slack_tokenProvider from "../assistant/slack/tokenPro
 import type * as assistant_sources from "../assistant/sources.js";
 import type * as assistant_spreadsheets from "../assistant/spreadsheets.js";
 import type * as assistant_sync from "../assistant/sync.js";
+import type * as assistant_thread from "../assistant/thread.js";
 import type * as assistant_toolCalls from "../assistant/toolCalls.js";
 import type * as assistant_tools from "../assistant/tools.js";
 import type * as assistant_traffic from "../assistant/traffic.js";
@@ -357,6 +359,7 @@ declare const fullApi: ApiFromModules<{
   "assistant/scope": typeof assistant_scope;
   "assistant/searchWords": typeof assistant_searchWords;
   "assistant/slack/access": typeof assistant_slack_access;
+  "assistant/slack/context": typeof assistant_slack_context;
   "assistant/slack/http": typeof assistant_slack_http;
   "assistant/slack/messages": typeof assistant_slack_messages;
   "assistant/slack/question": typeof assistant_slack_question;
@@ -369,6 +372,7 @@ declare const fullApi: ApiFromModules<{
   "assistant/sources": typeof assistant_sources;
   "assistant/spreadsheets": typeof assistant_spreadsheets;
   "assistant/sync": typeof assistant_sync;
+  "assistant/thread": typeof assistant_thread;
   "assistant/toolCalls": typeof assistant_toolCalls;
   "assistant/tools": typeof assistant_tools;
   "assistant/traffic": typeof assistant_traffic;

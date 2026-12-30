@@ -115,6 +115,7 @@ export const assistantSchema = {
 		conversationId: v.id("assistantConversations"),
 		question: v.string(),
 		answer: v.object(answerFields),
+		hasThread: v.optional(v.boolean()),
 	}).index("by_conversationId", ["conversationId"]),
 
 	assistantReports: defineTable({

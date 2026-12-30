@@ -230,6 +230,142 @@ describe("Slack questions", () => {
 	});
 });
 
+describe("Slack thread context", () => {
+	const THREAD_TS = "1798538000.000001";
+	const LATER_TS = "1798549000.000001";
+	const followUp = { text: "<@UBOT> hva mente hun?", ts: LATER_TS, thread_ts: THREAD_TS };
+	const listContents = ({ model }: Awaited<ReturnType<typeof setupSlack>>) =>
+		(model.sent.at(-1)?.messages ?? [])
+			.filter(({ role }) => role === "user")
+			.map(({ content }) => content ?? "");
+	const getThreadText = (slack: Awaited<ReturnType<typeof setupSlack>>) => {
+		const [threadText = "", question, ...others] = listContents(slack);
+		expect(question).toBe("hva mente hun?");
+		expect(others).toEqual([]);
+		return threadText;
+	};
+
+	async function setupThread(...replies: string[]) {
+		const slack = await setupSlack("Svar.");
+		slack.directory.slackUsers.push(
+			{ id: "U2", email: "ola@ifinavet.no", name: "Ola Lie" },
+			{ id: "U3", email: "", name: "Instinct", bot: true },
+		);
+		slack.insertMessage({ ts: THREAD_TS, user: "U2", text: "Kan <@U1> booke Simula?" });
+		for (const [index, text] of replies.entries())
+			slack.insertMessage({
+				ts: `${1798538001 + index}.000001`,
+				thread_ts: THREAD_TS,
+				user: "U3",
+				text,
+			});
+		return slack;
+	}
+
+	it("gives the model what others and the bot wrote", async () => {
+		const slack = await setupThread("Rommet er opptatt &amp; stengt.");
+		await slack.ask({
+			user: "U2",
+			text: "<@UBOT> er det sant?",
+			ts: "1798538100.0",
+			thread_ts: THREAD_TS,
+		});
+		slack.insertMessage({
+			ts: "1798999999.000001",
+			thread_ts: THREAD_TS,
+			user: "U2",
+			text: "Senere",
+		});
+		slack.insertMessage({ ts: "1798538050.000001", user: "U2", text: "Utenfor" });
+		await slack.ask(followUp);
+		expect(getThreadText(slack).split("\n").slice(1)).toEqual([
+			'{"author":"Ola Lie","text":"Kan Kari Moe booke Simula?"}',
+			'{"author":"Instinct","text":"Rommet er opptatt & stengt."}',
+			`{"author":"Spør Navet","text":"${NO_ACCESS}"}`,
+		]);
+	});
+
+	it("saves only the question", async () => {
+		const slack = await setupThread("Hemmelig");
+		await slack.ask(followUp);
+		const turns = await slack.t.run((ctx) => ctx.db.query("assistantTurns").collect());
+		expect(turns.map(({ question }) => question)).toEqual(["hva mente hun?"]);
+	});
+
+	it("keeps answers from a thread out of the reports", async () => {
+		const slack = await setupThread("Bare for styret");
+		await slack.ask(followUp);
+		const [turn] = await slack.t.run((ctx) => ctx.db.query("assistantTurns").collect());
+		const turnId = present(turn)._id;
+		await expect(slack.intern.mutation(api.assistant.reports.submit, { turnId })).rejects.toThrow(
+			"en Slack-tråd",
+		);
+	});
+
+	it("keeps the first and the newest messages of a long thread", async () => {
+		const slack = await setupThread(...Array.from({ length: 450 }, (_, index) => `Nr ${index}.`));
+		await slack.ask(followUp);
+		expect(slack.getCalls("conversations.replies")).toHaveLength(3);
+		expect(getThreadText(slack)).toContain("booke Simula");
+		expect(getThreadText(slack)).toContain("Nr 449.");
+		expect(getThreadText(slack)).not.toContain("Nr 399.");
+	});
+
+	it("limits the length of the thread", async () => {
+		const slack = await setupThread("a".repeat(40_000), "Nyeste");
+		await slack.ask(followUp);
+		expect(getThreadText(slack).length).toBeLessThan(16_000);
+		expect(getThreadText(slack)).toContain("booke Simula");
+		expect(getThreadText(slack)).toContain("Nyeste");
+	});
+
+	it.each([
+		["national ID", "Fnr:\n01017012345", "01017012345"],
+		["account number", "Konto\n1234.56.78903", "1234.56.78903"],
+		["password", "Passord: hemmelig1", "hemmelig1"],
+		["door code", "Dørkoden er 4821", "4821"],
+		["national ID at the cut", `01017012345 ${"a".repeat(11_988)}`, "17012345"],
+	])("removes a %s", async (_name, text, secret) => {
+		const slack = await setupThread(text);
+		await slack.ask(followUp);
+		expect(getThreadText(slack)).toContain('"author":"Ola Lie"');
+		expect(getThreadText(slack)).not.toContain(secret);
+	});
+
+	it("names authors without a Slack profile", async () => {
+		const slack = await setupThread();
+		slack.insertMessage({
+			ts: "1798538010.0",
+			thread_ts: THREAD_TS,
+			username: "GitHub",
+			text: "A",
+		});
+		slack.insertMessage({ ts: "1798538020.0", thread_ts: THREAD_TS, user: "UGONE", text: "B" });
+		await slack.ask(followUp);
+		expect(getThreadText(slack)).toContain('{"author":"GitHub","text":"A"}');
+		expect(getThreadText(slack)).toContain('{"author":"Ukjent","text":"B"}');
+	});
+
+	it("answers without the thread when Slack refuses to show it", async () => {
+		const slack = await setupThread("Hei");
+		const handle = slack.directory.handle;
+		vi.spyOn(slack.directory, "handle").mockImplementation((request) =>
+			request.url.pathname.endsWith("conversations.replies")
+				? Response.json({ ok: false, error: "missing_scope" })
+				: handle(request),
+		);
+		await slack.ask(followUp);
+		expect(slack.getMessages().at(-1)?.text).toBe("Svar.");
+		expect(listContents(slack)).toEqual(["hva mente hun?"]);
+	});
+
+	it("reads nothing for a question outside a thread", async () => {
+		const slack = await setupThread();
+		await slack.ask({ text: "<@UBOT> Hei", ts: LATER_TS });
+		expect(slack.getCalls("conversations.replies")).toEqual([]);
+	});
+});
+
 describe("Slack access", () => {
 	it.each([
 		["unknown email", { email: "ukjent@ifinavet.no" }, {}],
