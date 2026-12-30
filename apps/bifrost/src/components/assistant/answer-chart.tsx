@@ -149,8 +149,11 @@ const formatGridUnit = (chart: Chart) =>
 
 function Grid({ chart }: ChartProps) {
 	const { title, series, points } = chart;
-	const formatCell = (value: number) =>
-		formatFigure(isLargeChart(chart) ? Math.round(value / 1000) : value);
+	const formatCell = (value: number) => {
+		if (!isLargeChart(chart)) return formatFigure(value);
+		const thousands = value / 1000;
+		return formatFigure(Math.abs(thousands) < 1 ? thousands : Math.round(thousands));
+	};
 	const figures = listFigures(chart);
 	const lowest = Math.min(...figures);
 	const range = Math.max(...figures) - lowest || 1;
