@@ -3,11 +3,11 @@ import { formatCount } from "@workspace/shared/products";
 import { OSLO_TIME_ZONE } from "@workspace/shared/time";
 import { sum } from "@workspace/shared/utils";
 import { z } from "zod";
+import { MIN_GROUP_FOR_ANONYMITY } from "./anonymity";
 import type { Entry } from "./library";
 
 const PROJECT_ID = 82325;
 const TIMEOUT_MS = 20_000;
-const MIN_VISITS_FOR_ANONYMITY = 5;
 const MAX_PAGES = 20;
 
 const getHost = (url: string) => new URL(url).host;
@@ -33,7 +33,7 @@ const subtractDays = (days: number) => `now() - toIntervalDay(${days})`;
 const writeQueries = (days: number) => {
 	const start = subtractDays(days);
 	const allVisits = selectVisits(subtractDays(days * 2), ALL_SITES);
-	const top = `HAVING visits >= ${MIN_VISITS_FOR_ANONYMITY} ORDER BY visits DESC`;
+	const top = `HAVING visits >= ${MIN_GROUP_FOR_ANONYMITY} ORDER BY visits DESC`;
 	return {
 		periods: `SELECT properties.$host AS host, if(timestamp >= ${start}, 'now', 'before') AS period,
 			${allVisits} GROUP BY host, period LIMIT 50`,
