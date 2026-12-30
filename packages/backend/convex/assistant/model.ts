@@ -3,6 +3,7 @@ import { APICallError, type LanguageModelUsage, LoadAPIKeyError } from "ai";
 import { ConvexError } from "convex/values";
 
 const DEFAULT_MODEL = "anthropic/claude-sonnet-5.6";
+export const SMALL_MODEL = "anthropic/claude-haiku-5.5";
 
 export const PROVIDER = { only: ["anthropic"], data_collection: "deny" as const };
 
@@ -24,9 +25,15 @@ export const getLanguageModel = () =>
 		cache_control: CACHE_CONTROL,
 	});
 
-export function logUsage({ inputTokens, inputTokenDetails, outputTokens }: LanguageModelUsage) {
+export const getSmallModel = () =>
+	openrouter.chat(SMALL_MODEL, { provider: PROVIDER, reasoning: { effort: "none" } });
+
+export function logUsage(
+	purpose: string,
+	{ inputTokens, inputTokenDetails, outputTokens }: LanguageModelUsage,
+) {
 	const { cacheReadTokens, cacheWriteTokens } = inputTokenDetails;
-	console.info("Tokens for an answer", {
+	console.info(`Tokens for ${purpose}`, {
 		inputTokens,
 		cacheReadTokens,
 		cacheWriteTokens,
@@ -34,9 +41,15 @@ export function logUsage({ inputTokens, inputTokenDetails, outputTokens }: Langu
 	});
 }
 
+const getStatus = (error: unknown) =>
+	APICallError.isInstance(error) ? error.statusCode : undefined;
+
+export const getErrorCode = (error: unknown) =>
+	getStatus(error) ?? (error instanceof Error && error.name);
+
 export function toModelError(error: unknown) {
-	const status = APICallError.isInstance(error) ? error.statusCode : undefined;
-	console.error("The model did not answer", status ?? (error instanceof Error && error.name));
+	const status = getStatus(error);
+	console.error("The model did not answer", getErrorCode(error));
 	if (LoadAPIKeyError.isInstance(error)) return new ConvexError(CONNECTION_ERROR);
 	return new ConvexError((status && MESSAGES[status]) || UNAVAILABLE);
 }

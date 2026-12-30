@@ -153,6 +153,13 @@ crons.cron(
 );
 
 crons.cron(
+	"Write search words for new and changed documents",
+	"0 3 * * *",
+	internal.assistant.searchWords.fill,
+	{},
+);
+
+crons.cron(
 	"Erase old conversations with the assistant",
 	"15 4 * * *",
 	internal.assistant.conversations.eraseExpired,

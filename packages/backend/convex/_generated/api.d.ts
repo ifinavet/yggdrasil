@@ -55,6 +55,7 @@ import type * as assistant_proposals from "../assistant/proposals.js";
 import type * as assistant_reportAccess from "../assistant/reportAccess.js";
 import type * as assistant_reports from "../assistant/reports.js";
 import type * as assistant_scope from "../assistant/scope.js";
+import type * as assistant_searchWords from "../assistant/searchWords.js";
 import type * as assistant_slack_access from "../assistant/slack/access.js";
 import type * as assistant_slack_http from "../assistant/slack/http.js";
 import type * as assistant_slack_messages from "../assistant/slack/messages.js";
@@ -349,6 +350,7 @@ declare const fullApi: ApiFromModules<{
   "assistant/reportAccess": typeof assistant_reportAccess;
   "assistant/reports": typeof assistant_reports;
   "assistant/scope": typeof assistant_scope;
+  "assistant/searchWords": typeof assistant_searchWords;
   "assistant/slack/access": typeof assistant_slack_access;
   "assistant/slack/http": typeof assistant_slack_http;
   "assistant/slack/messages": typeof assistant_slack_messages;

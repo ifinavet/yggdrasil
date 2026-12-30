@@ -1,0 +1,510 @@
+[
+	{
+		"id": "office-chairs",
+		"collection": "boardMeetings",
+		"title": "Innkjøp av kontorstoler",
+		"text": "Tre av kontorstolene er ødelagte, og flere klager over vond rygg etter lange vakter. Økonomiansvarlig har hentet inn to tilbud. Det billigste gjelder brukte stoler med to års garanti.\nVedtak: Styret kjøper seks kontorstoler for inntil 9000 kroner. De gamle leveres til gjenbruk.",
+		"wording": "same",
+		"question": "Hvor mye kan vi bruke på kontorstoler?"
+	},
+	{
+		"id": "cabin-alcohol",
+		"collection": "boardMeetings",
+		"title": "Alkoholservering på hyttetur",
+		"text": "Styret diskuterte om foreningen kan dekke alkohol på hyttetur. Flere mente at det gir feil signal, og at midlene er ment for faglige formål.\nVedtak: Foreningen dekker ikke alkohol på hyttetur. Hver deltaker tar med sitt eget, og minst to personer skal være edru hele kvelden.",
+		"wording": "same",
+		"question": "Hva vedtok styret om alkohol på hyttetur?"
+	},
+	{
+		"id": "radio-agreement",
+		"collection": "boardMeetings",
+		"title": "Samarbeidsavtale med studentradioen",
+		"text": "Studentradioen ønsker å lage en serie om arbeidslivet etter studiene. Vi stiller med gjester fra næringslivet, og de stiller med studio og redigering.\nVedtak: Styret godkjenner samarbeidsavtalen med studentradioen for ett år. Avtalen omfatter seks episoder og koster oss ingenting.",
+		"wording": "same",
+		"question": "Hva går samarbeidsavtalen med studentradioen ut på?"
+	},
+	{
+		"id": "fake-invoice",
+		"collection": "boardMeetings",
+		"title": "Falsk faktura på e-post",
+		"text": "Økonomiansvarlig fikk en falsk faktura på e-post som så ut til å komme fra en leverandør vi bruker. Beløpet var 14 300 kroner. Kontonummeret var nytt, og det ble oppdaget før noe ble betalt.\nVedtak: Alle nye kontonumre skal bekreftes på telefon før betaling. Saken ble meldt til banken.",
+		"wording": "same",
+		"question": "Hva gjorde vi da vi fikk en falsk faktura på e-post?"
+	},
+	{
+		"id": "projector-loan",
+		"collection": "boardMeetings",
+		"title": "Lån av projektor",
+		"text": "Fleire foreiningar har spurt om å få låne projektoren vår. Han har vore borte to gonger når vi sjølve trong han.\nVedtak: Berre foreiningar på instituttet kan låne projektoren, og ikkje lenger enn tre dagar. Den som låner, skriv seg opp i boka på kontoret.",
+		"wording": "same",
+		"question": "Hvilke foreninger kan låne projektoren vår?"
+	},
+	{
+		"id": "grill-rental",
+		"collection": "boardMeetings",
+		"title": "Utleie av grillen",
+		"text": "Grillen blir lite brukt utenom august. Sosialansvarlig foreslo å leie den ut for å dekke gass og slitasje.\nVedtak: Vi leier ut grillen til andre linjeforeninger for 300 kroner per døgn. Den skal leveres tilbake rengjort og med full gassbeholder.",
+		"wording": "inflected",
+		"question": "Kan en annen linjeforening få leid grill av oss?"
+	},
+	{
+		"id": "travel-support",
+		"collection": "boardMeetings",
+		"title": "Støtte til reiser",
+		"text": "To medlemmer har søkt om å få dekket reisen til en konferanse i København. Styret ønsket en fast ordning i stedet for å vurdere hver enkelt søknad.\nVedtak: Hvert medlem kan få støtte til én reise i året, inntil 2500 kroner. Det kreves en kort rapport fra konferansen.",
+		"wording": "inflected",
+		"question": "Hvor mye reisestøtte gis til konferansereiser?"
+	},
+	{
+		"id": "office-shifts",
+		"collection": "boardMeetings",
+		"title": "Vakter på kontoret",
+		"text": "Kontoret har stått tomt flere dager i lunsjen. Det er vanskelig å få folk til å melde seg når ingen har faste tider.\nVedtak: Alle interne tar to vakter på kontoret i semesteret. Vakten varer fra klokka 11 til 14. Den som ikke kan møte, bytter selv.",
+		"wording": "inflected",
+		"question": "Hvor mange kontorvakter må hver intern ta?"
+	},
+	{
+		"id": "semester-report",
+		"collection": "boardMeetings",
+		"title": "Semesterrapportar frå gruppene",
+		"text": "Berre to av gruppene leverte semesterrapportar i tide. Dei andre visste ikkje at fristen hadde gått ut.\nVedtak: Fristane for semesterrapportane blir 1. desember og 15. mai. Gruppeleiaren har ansvaret, og nestleiaren i styret purrar ei veke før.",
+		"wording": "inflected",
+		"question": "Når er fristen for å levere semesterrapporten?"
+	},
+	{
+		"id": "cupboard-clearing",
+		"collection": "boardMeetings",
+		"title": "Rydding i skapene",
+		"text": "Skapene på kontoret er fulle av gamle effekter, og ingen vet hva som tilhører hvem.\nVedtak: Skapene tømmes siste fredag i november. Esker som er merket med navn og dato, blir stående. Resten gis bort eller kastes.",
+		"wording": "inflected",
+		"question": "Når blir kontorskapet tømt?"
+	},
+	{
+		"id": "heart-starter",
+		"collection": "boardMeetings",
+		"title": "Hjertestarter i lokalet",
+		"text": "Nærmeste hjertestarter henger i resepsjonen, som er stengt etter klokka 18. Verneombudet i bygget anbefaler at vi har en egen når vi har mange på besøk om kvelden.\nVedtak: Styret kjøper en hjertestarter for inntil 13 000 kroner. Den henges ved inngangen, og fire interne får opplæring.",
+		"wording": "synonym",
+		"question": "Har vi egen defibrillator?"
+	},
+	{
+		"id": "cleaning-agency",
+		"collection": "boardMeetings",
+		"title": "Avtalen med vaskebyrået",
+		"text": "Vaskebyrået har uteblitt tre ganger siden sommeren, og prisen gikk opp med 40 prosent i fjor. Instituttet tilbyr nå å vaske gulvene som en del av husleia.\nVedtak: Avtalen med vaskebyrået sies opp med virkning fra nyttår.",
+		"wording": "synonym",
+		"question": "Hvorfor kuttet vi ut renholdsfirmaet?"
+	},
+	{
+		"id": "secrecy-declaration",
+		"collection": "boardMeetings",
+		"title": "Taushetserklæring",
+		"text": "Styret behandler av og til saker om enkeltpersoner. Vi har ikke hatt noe skriftlig om taushetsplikt.\nVedtak: Alle i styret signerer en taushetserklæring på årets første møte. Den gjelder også etter at vervet er over. Sekretæren oppbevarer papirene.",
+		"wording": "synonym",
+		"question": "Har vi en NDA eller konfidensialitetsavtale for de som sitter i ledelsen?"
+	},
+	{
+		"id": "hooded-sweaters",
+		"collection": "boardMeetings",
+		"title": "Hettegensere til interne",
+		"text": "Det kom inn 48 bestillinger på hettegensere. Leverandøren trenger fire uker, og trykket på ryggen koster ekstra.\nVedtak: Vi bestiller mørkeblå hettegensere med trykk foran. Foreningen dekker halve prisen, og interne betaler 200 kroner selv. De hentes på kontoret i uke 45.",
+		"wording": "synonym",
+		"question": "Hvor mye må jeg legge ut for den nye hoodien?"
+	},
+	{
+		"id": "noise-complaint",
+		"collection": "boardMeetings",
+		"title": "Støyklage",
+		"text": "Forskerne i etasjen over har klaget på støy under quizen i oktober. Musikken sto på til halv tolv, og døra til gangen var åpen.\nVedtak: Høyttaleranlegget skal være av senest klokka 22 på hverdager. Arrangementsansvarlig går en runde i gangen underveis.",
+		"wording": "description",
+		"question": "Naboene i bygget syntes vi bråkte for mye, hva ble vi enige om å gjøre?"
+	},
+	{
+		"id": "impartiality",
+		"collection": "boardMeetings",
+		"title": "Habilitet",
+		"text": "Et styremedlem med sommerjobb hos en av samarbeidspartnerne spurte om det var greit å stemme over avtalen med dem.\nVedtak: Den som har økonomiske eller nære personlige interesser i en sak, er inhabil og forlater rommet under behandlingen. Det føres i referatet.",
+		"wording": "description",
+		"question": "Hva gjør jeg når vi skal avgjøre noe om firmaet der jeg selv er ansatt?"
+	},
+	{
+		"id": "reserve-fund",
+		"collection": "boardMeetings",
+		"title": "Bufferkapital",
+		"text": "Revisor påpekte at foreningen er sårbar dersom inntektene svikter et helt semester. Faste kostnader ligger på rundt 70 000 kroner i halvåret.\nVedtak: Bufferen på sparekontoen skal aldri være under 150 000 kroner. Styret må ha to tredjedels flertall for å bruke av den.",
+		"wording": "description",
+		"question": "Hvor mye penger skal vi alltid ha i bakhånd i tilfelle noe går galt?"
+	},
+	{
+		"id": "remote-attendance",
+		"collection": "boardMeetings",
+		"title": "Digital deltakelse på styremøter",
+		"text": "To styremedlemmer er på utveksling til våren og ønsker å beholde vervene sine.\nVedtak: Styremedlemmer kan delta over video og har da full stemmerett. Kamera skal være på når det stemmes. Høyst tre kan delta slik på samme møte.",
+		"wording": "description",
+		"question": "Får jeg være med og bestemme selv om jeg bor i utlandet et halvår?"
+	},
+	{
+		"id": "expenses",
+		"collection": "resources",
+		"title": "Utlegg og refusjon",
+		"text": "## Før du handler\nAvklar kjøpet med økonomiansvarlig hvis det koster mer enn 500 kroner.\n## Slik får du pengene tilbake\n- Ta bilde av kvitteringen samme dag.\n- Fyll ut skjemaet for utlegg, og skriv hva kjøpet gjaldt.\n- Du får refusjon innen ti virkedager.\nKvitteringer eldre enn 60 dager blir ikke godkjent.",
+		"wording": "same",
+		"question": "Hvordan får jeg refusjon for utlegg?"
+	},
+	{
+		"id": "room-booking",
+		"collection": "resources",
+		"title": "Booking av rom",
+		"text": "## Når\nBook rom minst tre uker før arrangementet. Store auditorier går først.\n## Hvordan\n- Logg inn i bookingsystemet med studentkontoen din.\n- Velg rom etter antall deltakere, og legg på en time til rigging.\n- Lim bekreftelsen inn i arrangementet.\nRom i kjelleren krever godkjenning fra driftsavdelingen.",
+		"wording": "same",
+		"question": "Hvordan booker jeg rom, og hvor lenge før må jeg gjøre det?"
+	},
+	{
+		"id": "english-pizza",
+		"collection": "resources",
+		"title": "Ordering food for international evenings",
+		"text": "## Before you order\nAsk everyone about allergies in the sign-up form. Half a pizza per person is enough, and one in four should be vegetarian.\n## Ordering\n- Order pizza at least two days ahead.\n- Ask for an invoice, never pay with your own card.\n- Meet the driver at the south entrance.\nLeftovers go in the fridge at the office.",
+		"wording": "same",
+		"question": "How much pizza should I order per person?"
+	},
+	{
+		"id": "key-card",
+		"collection": "resources",
+		"title": "Tilgang til bygget",
+		"text": "## Nøkkelkort\nAlle interne kan få nøkkelkort som virker etter stengetid. Gruppelederen din sender inn listen i starten av semesteret.\n## Aktivering\nKortet aktiveres i skranken i første etasje. Ta med legitimasjon. Det kan ta et døgn før dørene åpner seg.\nMistede kort sperres med én gang ved å ringe vakta.",
+		"wording": "inflected",
+		"question": "Hvor får jeg aktivert nøkkelkortet mitt?"
+	},
+	{
+		"id": "allergies",
+		"collection": "resources",
+		"title": "Mat og allergier",
+		"text": "## Kartlegging\nSpør om allergier i skjemaet, og hent ut listen fem dager før. Del bare antall med restauranten, ikke navn.\n## På kvelden\n- Merk hver rett med innhold.\n- Sett allergivennlig mat på et eget bord.\n- Ta vare på emballasjen til alle har spist.\nVed alvorlig reaksjon ringer du 113.",
+		"wording": "inflected",
+		"question": "Hvordan legger vi til rette for allergikere når det serveres mat?"
+	},
+	{
+		"id": "posters",
+		"collection": "resources",
+		"title": "Plakater",
+		"text": "## Trykking\nPlakater trykkes gratis hos kopisenteret på instituttet, inntil 20 i A3 per arrangement. Send PDF med tre millimeter utfall senest to dager før.\n## Oppheng\nHeng bare på de grønne tavlene. Plakatene tas ned dagen etter arrangementet.",
+		"wording": "inflected",
+		"question": "Hvor kan jeg få trykket en plakat?"
+	},
+	{
+		"id": "photography",
+		"collection": "resources",
+		"title": "Bilder fra arrangementer",
+		"text": "## Fotograf\nMediegruppa setter opp én fotograf per arrangement. Vedkommende låner kameraet fra det låste skapet.\n## Samtykke\nSi fra i starten at det blir tatt bilder, og pek ut et område der ingen fotograferes.\n## Lagring\nBildene lastes opp i mappen for semesteret innen to dager, og kameraet tømmes.",
+		"wording": "inflected",
+		"question": "Hva må vi huske om samtykket når vi fotograferer deltakerne?"
+	},
+	{
+		"id": "cancellation",
+		"collection": "resources",
+		"title": "Avlysning av arrangement",
+		"text": "## Hvem bestemmer\nStyreleder og arrangementsansvarlig bestemmer sammen om noe skal avlyses.\n## Rekkefølge\n- Ring samarbeidspartneren først.\n- Stopp matleveringen. Etter klokka 12 dagen før må vi betale full pris.\n- Send beskjed til alle på listen, og oppdater nettsiden.\n- Frigi rommet.",
+		"wording": "synonym",
+		"question": "Hva er fremgangsmåten hvis vi må kansellere en kveld på kort varsel?"
+	},
+	{
+		"id": "training-newcomers",
+		"collection": "resources",
+		"title": "Opplæring av nye interne",
+		"text": "## Første uke\nGruppelederen går gjennom verktøyene og legger den nye til i kanalene.\n## Første måned\n- Bli med på to arrangementer som skygge.\n- Les vedtektene og håndboka.\n- Ta en prat med nestleder om hvordan det går.\n## Etterpå\nEtter seks uker får du din første egne oppgave.",
+		"wording": "synonym",
+		"question": "Hvordan foregår onboardingen av ferske medlemmer?"
+	},
+	{
+		"id": "speaker-fee",
+		"collection": "resources",
+		"title": "Honorar",
+		"text": "## Satser\nForedragsholdere utenfra kan få honorar på inntil 3000 kroner. Ansatte ved instituttet får en gave i stedet.\n## Utbetaling\nHonoraret er skattepliktig og meldes inn av økonomiansvarlig. Vi trenger skattekort og kontoopplysninger senest den femte i måneden.",
+		"wording": "synonym",
+		"question": "Hvor mye betaling kan vi gi en gjestetaler?"
+	},
+	{
+		"id": "whistleblowing",
+		"collection": "resources",
+		"title": "Varsling",
+		"text": "## Når skal du varsle\nVarsle hvis du opplever eller ser upassende oppførsel, press eller økonomisk uryddighet.\n## Hvordan\nDu kan varsle anonymt i skjemaet eller snakke med en av de to tillitspersonene. Saken behandles av personer som ikke er innblandet.\n## Etterpå\nDu får svar innen en uke. Ingen skal straffes for å ha varslet.",
+		"wording": "synonym",
+		"question": "Hvor melder jeg fra om trakassering?"
+	},
+	{
+		"id": "absence-marks",
+		"collection": "resources",
+		"title": "Prikker",
+		"text": "## Hva gir prikk\nUgyldig fravær gir to prikker. Avmelding etter fristen gir én.\n## Følger\nVed tre prikker mister studenten muligheten til å få plass på forhånd i resten av semesteret. Prikkene slettes etter seks måneder.\n## Unntak\nSykdom og dødsfall i familien gir ikke prikk. Send en melding så fort som mulig.",
+		"wording": "description",
+		"question": "Hva skjer med folk som har tatt en stol og så aldri dukker opp?"
+	},
+	{
+		"id": "fire-routine",
+		"collection": "resources",
+		"title": "Brann og evakuering",
+		"text": "## Før gjestene kommer\nFinn nødutgangene og nærmeste slukkeapparat. Rømningsveiene skal være frie.\n## Når alarmen går\n- Stopp programmet, og be alle gå rolig ut.\n- Bruk trappene, aldri heisen.\n- Møtestedet er plenen på nordsiden.\n- Tell opp, og meld fra til brannvesenet hvis noen mangler.",
+		"wording": "description",
+		"question": "Det begynner å ule i hele huset mens vi har besøk, hva gjør vi?"
+	},
+	{
+		"id": "handover",
+		"collection": "resources",
+		"title": "Overlevering av verv",
+		"text": "## Erfaringsnotat\nSkriv ned faste oppgaver, frister i året og hva du ville gjort annerledes.\n## Overlappsperiode\nVed vervskifte jobber avtroppende og påtroppende sammen i tre uker.\n## Sjekkliste\n- Eierskap til dokumenter er flyttet.\n- Tilganger er fjernet og gitt videre.\n- Åpne saker er gjennomgått.",
+		"wording": "description",
+		"question": "Jeg gir meg til sommeren, hva må jeg ha klart til den neste?"
+	},
+	{
+		"id": "career-day-prices",
+		"collection": "companies",
+		"title": "Prisliste karrieredag",
+		"folder": "Priser",
+		"text": "Priser for karrieredagen, uten merverdiavgift.\n\nStand i vestibylen: 12 000 kroner\nStand i andre etasje: 8500 kroner\nStrøm og ekstra bord: 600 kroner\nForedrag på 20 minutter: 6000 kroner\n\nOppstartsbedrifter med færre enn ti ansatte betaler halv pris. Prisene gjelder til neste styrevedtak.",
+		"wording": "same",
+		"question": "Hva koster stand på karrieredagen?"
+	},
+	{
+		"id": "copperlight-meeting",
+		"collection": "companies",
+		"title": "Møtenotat Kobberlys Energi",
+		"folder": "Møter",
+		"text": "Møte med Kobberlys Energi på video, 40 minutter.\n\nDe vil ha flere søkere til sommerjobber innen maskinlæring. I fjor fikk de for få fra bachelor.\n\nAvtalt:\n- Vi sender forslag til to datoer i februar.\n- De holder en teknisk kveld i stedet for en vanlig presentasjon.\n- Annonsen for sommerjobber ligger ute i seks uker.",
+		"wording": "same",
+		"question": "Hva ble avtalt med Kobberlys Energi om sommerjobber?"
+	},
+	{
+		"id": "invoicing-routine",
+		"collection": "companies",
+		"title": "Rutine for faktura",
+		"folder": "Rutiner",
+		"text": "Fakturaen sendes senest ti virkedager etter arrangementet. Bedriften får 30 dagers betalingsfrist.\n\nSjekk at organisasjonsnummer og bestillingsnummer står riktig. Mangler bestillingsnummeret, stopper fakturaen hos mottakeren.\n\nBedriften får purring etter 14 dager over forfall, og deretter tar økonomiansvarlig over.",
+		"wording": "inflected",
+		"question": "Hvor raskt skal vi fakturere bedriftene?"
+	},
+	{
+		"id": "first-contact",
+		"collection": "companies",
+		"title": "Mal for første kontakt",
+		"folder": "Maler",
+		"text": "Emne: Vil dere møte studentene våre?\n\nHei!\n\nVi er en studentforening på informatikk og hjelper bedrifter med å treffe studenter. Har dere lyst til å komme på besøk til våren?\n\nTips til e-posten: Skriv kort, nevn noe konkret om bedriften, og foreslå to datoer. Send e-poster på tirsdager eller onsdager før lunsj.",
+		"wording": "inflected",
+		"question": "Finnes det en epostmal for å kontakte nye bedrifter?"
+	},
+	{
+		"id": "main-partner",
+		"collection": "companies",
+		"title": "Hovedsamarbeidspartner",
+		"folder": "Avtaler",
+		"text": "Avtalen gjelder for to år om gangen og inngås med én bedrift.\n\nHovedsamarbeidspartneren får:\n- logoen øverst på nettsiden og på alle plakater\n- første valg av dato hvert semester\n- fire gratis stillingsannonser i året\n- fast plass på karrieredagen\n\nI bytte bidrar de med 120 000 kroner i året og en mentorordning.",
+		"wording": "synonym",
+		"question": "Hvilke fordeler har generalsponsoren vår?"
+	},
+	{
+		"id": "excluded-industries",
+		"collection": "companies",
+		"title": "Bransjer vi takker nei til",
+		"folder": "Rutiner",
+		"text": "Vi inngår ikke avtaler med virksomheter som hovedsakelig driver med pengespill, våpen, tobakk eller forbrukslån.\n\nEr du i tvil, legger du saken fram for bedriftsansvarlig før du svarer. Konsulentselskaper vurderes etter hva de selv driver med, ikke etter hvem kundene er.",
+		"wording": "synonym",
+		"question": "Kan vi ha besøk av et bettingselskap?"
+	},
+	{
+		"id": "low-turnout",
+		"collection": "companies",
+		"title": "Evaluering Tindepunkt",
+		"folder": "Evalueringer",
+		"text": "Oppmøtet ble 22 av 60. Tindepunkt var tydelig misfornøyd og ba om avslag i prisen.\n\nÅrsaker: Kvelden kolliderte med en obligatorisk innlevering, og påminnelsen gikk ut for sent.\n\nTiltak: De får en ny dato uten kostnad. Vi sjekker heretter eksamensplanen før vi låser datoer.",
+		"wording": "description",
+		"question": "Hvilket firma ble skuffet fordi salen var halvtom?"
+	},
+	{
+		"id": "reminding-companies",
+		"collection": "companies",
+		"title": "Purring på kontaktpersoner",
+		"folder": "Rutiner",
+		"text": "Har vi ikke hørt noe innen sju dager, sender du en kort påminnelse i samme tråd.\n\nEtter ytterligere fem dager tar du det over telefon. Bruk sentralbordet hvis du ikke har et direktenummer.\n\nEtter tre forsøk settes statusen til kald, og vi prøver igjen neste semester.",
+		"wording": "description",
+		"question": "De ignorerer mailene mine, når er det greit å ringe?"
+	},
+	{
+		"id": "code-review",
+		"collection": "groups",
+		"title": "Webgruppa arbeidsmåte",
+		"folder": "Webgruppa",
+		"text": "Alle endringer går gjennom en pull request. Minst én annen i webgruppa må godkjenne den, og to hvis den rører innlogging eller betaling.\n\nHold hver pull request under 400 linjer. Testene skal være grønne før noen ser på den.\n\nVi har dugnad på mandager og deler ut oppgaver på tavla.",
+		"wording": "same",
+		"question": "Hvor mange i webgruppa må godkjenne en pull request?"
+	},
+	{
+		"id": "escape-room",
+		"collection": "groups",
+		"title": "Escape room operations",
+		"folder": "Escape",
+		"text": "The escape room takes four to six players at a time. A round lasts 45 minutes, and the reset takes another 15.\n\nTwo hosts are needed. One gives the briefing, and the other watches the camera and sends hints.\n\nCheck the batteries in the locks before the first group. Spare parts are in the red box.",
+		"wording": "same",
+		"question": "How many players can join the escape room at a time?"
+	},
+	{
+		"id": "git-course",
+		"collection": "groups",
+		"title": "Kurs høsten 2025",
+		"folder": "Faglig utvalg",
+		"text": "Vi holder tre kurs i høst.\n\n1. Kurs i Git for førsteårsstudenter, uke 36. Krever bare egen maskin.\n2. Kurs i LaTeX for dem som skriver masteroppgave, uke 40.\n3. Kurs i sikker programmering, uke 44.\n\nHvert kurs har to instruktører og plass til 40. Oppgavene ligger åpent etterpå.",
+		"wording": "inflected",
+		"question": "Når går gitkurset for førsteårsstudentene?"
+	},
+	{
+		"id": "christmas-dinner",
+		"collection": "groups",
+		"title": "Julebord 2025",
+		"folder": "Sosialgruppa",
+		"text": "Julebordet er første lørdag i desember på en restaurant i sentrum.\n\nEgenandelen er 250 kroner, og foreningen dekker resten av middagen. Drikke kommer utenom. Tidligere interne er velkomne, men betaler full pris.\n\nSosialgruppa trenger to toastmastere og noen som vil lage quiz.",
+		"wording": "synonym",
+		"question": "Hvor dyr er billetten til julefesten?"
+	},
+	{
+		"id": "publishing-plan",
+		"collection": "groups",
+		"title": "Publiseringsplan",
+		"folder": "Mediegruppa",
+		"text": "Vi publiserer tre innlegg i uka på Instagram og ett på LinkedIn.\n\nMandag: ukas arrangementer\nOnsdag: portrett av en intern\nFredag: tilbakeblikk\n\nTeksten skal være ferdig dagen før. Stories kan legges ut fritt, men ikke i forelesningstiden.",
+		"wording": "synonym",
+		"question": "Hvor ofte skal vi poste i sosiale medier?"
+	},
+	{
+		"id": "logo-usage",
+		"collection": "groups",
+		"title": "Profilhåndbok",
+		"folder": "Mediegruppa",
+		"text": "Logoen finnes i blå, hvit og svart. Den skal ha luft rundt seg tilsvarende høyden på bokstaven N.\n\nLogoen skal aldri strekkes, roteres eller legges på urolig bakgrunn. Minste bredde på trykk er 25 millimeter.\n\nOverskrifter settes i halvfet, og brødtekst i vanlig snitt.",
+		"wording": "description",
+		"question": "Er det greit å dra ut merket vårt så det fyller hele banneret?"
+	},
+	{
+		"id": "buddy-scheme",
+		"collection": "groups",
+		"title": "Fadderordning",
+		"folder": "Sosialgruppa",
+		"text": "Hver nye intern får en fadder fra en annen gruppe i det første semesteret.\n\nFadderen inviterer på kaffe i løpet av de to første ukene og følger med på det første fellesmøtet. Fadderparene settes sammen av sosialansvarlig etter opptaket.\n\nVi dekker to kopper kaffe per par i måneden.",
+		"wording": "description",
+		"question": "Jeg har akkurat begynt og kjenner ingen, får jeg noen å støtte meg på?"
+	},
+	{
+		"id": "stand-checklist",
+		"collection": "events",
+		"title": "Sjekkliste for stand",
+		"folder": "Mal oppgaver",
+		"text": "Sjekkliste for stand\n\n- Bestill bord og strøm to uker før.\n- Pakk rollup, duk, klistremerker og skjøteledning.\n- Sett opp vaktplan med to personer per time.\n- Møt opp 45 minutter før stand åpner.\n- Tell opp klistremerkene som er igjen, og meld fra hvis det er under hundre.",
+		"wording": "same",
+		"question": "Hva står på sjekklisten for stand?"
+	},
+	{
+		"id": "cloakroom",
+		"collection": "events",
+		"title": "Roller på arrangementsdagen",
+		"folder": "Mal oppgaver",
+		"text": "Dørvakt: krysser av navn og slipper inn ventelisten når klokka er fem over.\n\nGarderobeansvarlig: tar imot jakker, deler ut nummerlapper og blir til siste jakke er hentet.\n\nMatansvarlig: tar imot leveringen og holder køen i gang.\n\nVertskap: følger gjestene fra bedriften hele kvelden.",
+		"wording": "inflected",
+		"question": "Hvilke oppgaver har de garderobeansvarlige med jakkene?"
+	},
+	{
+		"id": "clean-up",
+		"collection": "events",
+		"title": "Etter arrangementet",
+		"folder": "Mal oppgaver",
+		"text": "Når de siste har gått:\n\n- Tørk av bordene, og sett stolene tilbake i rader.\n- Samle søppel i svarte sekker og bær dem til containeren bak bygget.\n- Skyll kanner og kopper på kjøkkenet i tredje.\n- Slå av lys og lyd, og sjekk at vinduene er lukket.\n\nHele teamet blir til alt er gjort.",
+		"wording": "synonym",
+		"question": "Hvor kaster vi avfallet, og hvem tar oppvasken?"
+	},
+	{
+		"id": "feedback-draw",
+		"collection": "events",
+		"title": "Evalueringsskjema",
+		"folder": "Mal oppgaver",
+		"text": "Vis QR-koden til evalueringsskjemaet på siste lysbilde, og gi salen tre minutter til å fylle det ut.\n\nBlant dem som svarer, trekker vi et gavekort på 300 kroner. Vinneren kunngjøres samme kveld.\n\nMålet er en svarprosent på 60. Send en påminnelse neste morgen til resten.",
+		"wording": "description",
+		"question": "Hvordan får vi flere til å si hva de syntes om kvelden?"
+	},
+	{
+		"id": "exclusion",
+		"collection": "rules",
+		"title": "Vedtekter kapittel 2",
+		"folder": "Vedtekter",
+		"text": "§ 2-1 Medlemskap\nAlle som studerer informatikk, kan bli medlem.\n\n§ 2-2 Utmelding\nUtmelding skjer skriftlig og gjelder straks.\n\n§ 2-3 Eksklusjon\nStyret kan vedta eksklusjon av medlemmer som grovt bryter vedtektene. Det krever tre fjerdedels flertall. Den det gjelder, har rett til å uttale seg og kan klage til generalforsamlingen innen fire uker.",
+		"wording": "same",
+		"question": "Hva sier vedtektene om eksklusjon av medlemmer?"
+	},
+	{
+		"id": "data-deletion",
+		"collection": "rules",
+		"title": "Retningslinjer for personvern",
+		"folder": "Generelt",
+		"text": "Vi samler bare inn personopplysninger vi trenger, og bare til det formålet vi har oppgitt.\n\nOpplysninger om søkere til verv slettes senest åtte uker etter opptaket. Matpreferanser slettes dagen etter arrangementet. Regnskapsbilag oppbevares i fem år.\n\nDen som ber om innsyn, får svar innen 30 dager.",
+		"wording": "inflected",
+		"question": "Hvor lenge kan vi ha personopplysningene til en søker før vi må slette dem?"
+	},
+	{
+		"id": "gift-rules",
+		"collection": "rules",
+		"title": "Gaver fra samarbeidspartnere",
+		"folder": "Generelt",
+		"text": "Interne kan ta imot gaver med verdi under 400 kroner. Dyrere gaver avslås høflig eller loddes ut blant alle interne.\n\nMiddager og reiser som en samarbeidspartner betaler, skal godkjennes av styreleder på forhånd. Ingen kan ta imot kontanter eller gavekort.",
+		"wording": "synonym",
+		"question": "Er det lov å si ja til en presang fra en sponsor?"
+	},
+	{
+		"id": "signing-authority",
+		"collection": "rules",
+		"title": "Vedtekter kapittel 5",
+		"folder": "Vedtekter",
+		"text": "§ 5-1 Signaturrett\nStyreleder og økonomiansvarlig har signaturrett i fellesskap.\n\n§ 5-2 Fullmakt\nStyret kan gi prokura til én person for inntil ett år.\n\n§ 5-3 Økonomi\nForeningens midler kan bare brukes til formålet i § 1-1. Regnskapsåret følger kalenderåret.",
+		"wording": "description",
+		"question": "Hvem må skrive navnet sitt under for at en avtale skal gjelde for hele foreningen?"
+	},
+	{
+		"id": "membership-fee",
+		"collection": "assemblies",
+		"title": "Referat ordinær generalforsamling 2024",
+		"folder": "2024",
+		"text": "Sak 6: Medlemskontingent\nStyret foreslo å innføre medlemskontingent på 50 kroner i året. Motstanderne mente at det ville skremme bort nye studenter.\nForslaget falt med 31 mot 44 stemmer. Generalforsamlingen vedtok at medlemskap fortsatt skal være gratis.",
+		"wording": "same",
+		"question": "Hva vedtok generalforsamlingen om medlemskontingent?"
+	},
+	{
+		"id": "board-size",
+		"collection": "assemblies",
+		"title": "Referat ordinær generalforsamling 2022",
+		"folder": "2022",
+		"text": "Sak 5: Endring av vedtektene § 3-1\nForslaget gikk ut på å øke antallet i styret fra sju til ni medlemmer, slik at både media og web får egen plass.\nEndringen ble vedtatt med 52 mot 9 stemmer og gjaldt fra valget samme kveld.",
+		"wording": "inflected",
+		"question": "Hvilken vedtektsendring ga oss ni styremedlemmer?"
+	},
+	{
+		"id": "control-committee",
+		"collection": "assemblies",
+		"title": "Referat ordinær generalforsamling 2023",
+		"folder": "2023",
+		"text": "Sak 8: Valg av kontrollkomité\nKontrollkomiteen består av tre tidligere tillitsvalgte. Den leser referater og regnskap og rapporterer til neste generalforsamling.\nAlle tre kandidater ble valgt ved akklamasjon for to år.",
+		"wording": "description",
+		"question": "Hvem følger med på at ledelsen vår gjør det den skal?"
+	},
+	{
+		"id": "presentation-contract",
+		"collection": "contracts",
+		"title": "[MAL] Kontrakt for bedriftspresentasjon 2025",
+		"folder": "Kontrakter",
+		"text": "1. Partene\nAvtalen gjelder mellom foreningen og oppdragsgiveren.\n\n2. Leveranse\nForeningen stiller med lokale, servering, påmelding og vertskap for inntil 80 studenter.\n\n3. Avbestilling\nVed avbestilling senere enn 21 dager før faktureres 50 prosent av avtalt sum. Senere enn sju dager før faktureres hele summen.\n\n4. Tvister\nTvister søkes løst i minnelighet.",
+		"wording": "description",
+		"question": "Hva må bedriften ut med hvis de trekker seg i siste liten?"
+	},
+	{
+		"id": "equipment-loan",
+		"collection": "contracts",
+		"title": "Låneavtale for utstyr",
+		"folder": "Linjeforeninger",
+		"text": "Lånetakeren henter og leverer gjenstandene til avtalt tid.\n\nLånetakeren erstatter tap og feil som oppstår i låneperioden, med gjenanskaffelsesverdien. Vanlig slitasje er unntatt.\n\nGjenstandene kan ikke lånes videre til andre. Ved forsinkelse påløper 100 kroner per dag.",
+		"wording": "synonym",
+		"question": "Hvem betaler for reparasjon hvis de vi leier ut til ødelegger noe?"
+	}
+]

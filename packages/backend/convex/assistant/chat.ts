@@ -203,7 +203,7 @@ async function findAnswer(
 			finishReason = undefined;
 		}
 		if (part.type === "finish-step") finishReason = part.finishReason;
-		if (part.type === "finish") logUsage(part.totalUsage);
+		if (part.type === "finish") logUsage("an answer", part.totalUsage);
 		if (part.type !== "text-delta") continue;
 		text += part.text;
 		await showDraft(text);
