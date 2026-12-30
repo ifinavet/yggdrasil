@@ -11,14 +11,21 @@ import {
 	DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu";
 import { SafeHtml } from "@workspace/ui/components/safe-html";
+import { Skeleton } from "@workspace/ui/components/skeleton";
 import type { FunctionReturnType } from "convex/server";
 import { ChevronDownIcon } from "lucide-react";
+import dynamic from "next/dynamic";
 import { MailDraft } from "./mail-draft";
 import { ProposalCard } from "./proposal-card";
 import { ToolCalls } from "./tool-calls";
 
 export type AssistantAnswer = FunctionReturnType<typeof api.assistant.chat.ask>["answer"];
 type Sources = AssistantAnswer["sources"];
+
+const AnswerChart = dynamic(() => import("./answer-chart").then((module) => module.AnswerChart), {
+	ssr: false,
+	loading: () => <Skeleton className="h-64" />,
+});
 
 const MAIL = /^```.*\n((?:Emne|Subject):[\s\S]*?)(?:^```[ \t]*$|(?![\s\S]))/im;
 
@@ -58,7 +65,7 @@ function SourceMenu({ sources }: Readonly<{ sources: Sources }>) {
 }
 
 export function Answer({
-	answer: { text, sources, proposals, toolCalls = [] },
+	answer: { text, sources, proposals, charts, toolCalls = [] },
 	isDraft = false,
 }: Readonly<{ answer: AssistantAnswer; isDraft?: boolean }>) {
 	const parts = text
@@ -78,6 +85,9 @@ export function Answer({
 					/>
 				),
 			)}
+			{charts?.map((chart, index) => (
+				<AnswerChart key={`${index}-${chart.title}`} chart={chart} />
+			))}
 			{proposals?.map((proposalId) => (
 				<ProposalCard key={proposalId} proposalId={proposalId} />
 			))}

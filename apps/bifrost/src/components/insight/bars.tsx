@@ -3,9 +3,9 @@
 import type { BarRow } from "@workspace/shared/insight";
 import { formatShare } from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
+import { BarTrack } from "@workspace/ui/components/bar-track";
 import { OptionSelect } from "@workspace/ui/components/option-select";
-import type { CSSProperties, ReactNode } from "react";
-import { PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
+import type { ReactNode } from "react";
 import { InsightPanel, InsightTable, type Legend } from "./insight-panel";
 import { useTip } from "./tooltip";
 import { useIsPhone } from "./use-insight-params";
@@ -21,34 +21,6 @@ export type Breakdown = {
 };
 
 export type BreakdownControls = Pick<Breakdown, "controls" | "alwaysShowControls">;
-
-export function Track({
-	width,
-	height,
-	color = PRIMARY_SERIES_COLOR,
-	marker,
-}: Readonly<{
-	width: number;
-	height: number;
-	color?: string;
-	marker?: number;
-}>) {
-	const style: CSSProperties = { height };
-	return (
-		<div className="relative rounded-[3px] bg-muted" style={style}>
-			<i
-				className="absolute inset-y-0 left-0 rounded-r-[3px]"
-				style={{ width: `${Math.min(100, Math.max(0, width * 100))}%`, background: color }}
-			/>
-			{marker !== undefined && (
-				<b
-					className="absolute -top-1 -bottom-1 w-0 border-l-[1.5px] border-dashed border-foreground"
-					style={{ left: `${Math.min(100, marker * 100)}%` }}
-				/>
-			)}
-		</div>
-	);
-}
 
 export function RowShell({
 	label,
@@ -104,7 +76,7 @@ export function BarList({
 						</div>
 					}
 				>
-					<Track width={row.width} height={height} marker={marker} />
+					<BarTrack width={row.width} height={height} marker={marker} />
 				</RowShell>
 			))}
 		</Rows>

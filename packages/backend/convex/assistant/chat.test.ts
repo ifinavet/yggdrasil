@@ -333,6 +333,64 @@ describe("searching the web", () => {
 	});
 });
 
+describe("charts", () => {
+	const chart = {
+		kind: "bar",
+		title: "Priser",
+		unit: "kr",
+		series: ["Pris"],
+		points: [
+			{ label: "Bedpres", values: [30_000] },
+			{ label: "Annonse", values: [4500] },
+		],
+	};
+	const search = [{ name: "search_documents", args: { queries: ["priser"] } }];
+	const showChart = [{ name: "show_chart", args: chart }];
+
+	async function setupPrices() {
+		const { t, intern } = await setupIntern();
+		await insertDocument(t, "priser", "priser: bedpres 30 000 kr, annonse 4 500 kr.");
+		return intern;
+	}
+
+	it("saves the chart with the answer", async () => {
+		const intern = await setupPrices();
+		fakeModel(search, showChart, "Bedpres koster mest [1].");
+		const { answer, conversationId } = await intern.action(ask, buildQuestion("Vis prisene"));
+		expect(answer).toMatchObject({ text: "Bedpres koster mest [1].", charts: [chart] });
+		expect(answer.toolCalls?.[1]).toEqual({ id: "2", name: "show_chart", detail: "Priser" });
+		const [turn] = await intern.query(api.assistant.conversations.turns, { conversationId });
+		expect(turn?.answer.charts).toEqual([chart]);
+	});
+
+	it("draws the same figures again in the next question", async () => {
+		const intern = await setupPrices();
+		const line = { ...chart, kind: "line" };
+		const { sent } = fakeModel(search, showChart, "", [{ name: "show_chart", args: line }], "Her.");
+		const { conversationId } = await intern.action(ask, buildQuestion("Vis prisene"));
+		const { answer } = await intern.action(ask, {
+			...buildQuestion("Vis det som en linje"),
+			conversationId,
+		});
+		expect(answer.charts).toEqual([line]);
+		expect(String(sent.at(-1)?.messages[2]?.content).replaceAll(/\s/g, " ")).toBe(
+			"(Diagram: Priser Bedpres: 30 000 kr Annonse: 4 500 kr)",
+		);
+	});
+
+	it.each([
+		["invented figures", showChart, "står ikke i det du har hentet"],
+		["a broken chart", [{ name: "show_chart", args: { ...chart, series: [] } }], "series"],
+	])("answers in text after %s", async (_name, call, problem) => {
+		const { intern } = await setupIntern();
+		const { getToolResults } = fakeModel(call, "Jeg finner ikke prisene.");
+		const { answer } = await intern.action(ask, buildQuestion("Vis prisene"));
+		expect(getToolResults()[0]).toContain(problem);
+		expect(answer.charts).toBeUndefined();
+		expect(answer.toolCalls?.[0]).toMatchObject({ name: "show_chart", outcome: "failed" });
+	});
+});
+
 describe("checking the code", () => {
 	const PATH = "packages/backend/convex/registrations.ts";
 	const CODE = "export const ATTENDANCE_POINTS = { late: 1, no_show: 2 };";
@@ -948,6 +1006,8 @@ describe("pages in Bifrost", () => {
 			events: 1,
 			lastEvent: "20.10.2026 18:00",
 			attendance: "50 %",
+			wantedShare: "50 %",
+			applicationState: "Søknad til behandling",
 		});
 		expect(company?.[0]?.history).toEqual([
 			{ at: "20.10.2026 18:00", label: "Arrangement: Høstbedpres", detail: "Publisert" },
@@ -1011,6 +1071,14 @@ describe("pages in Bifrost", () => {
 						at: eventStart - 3_600_000,
 					});
 				}
+				const invited = users[1];
+				if (title === "Alle kom" && invited)
+					await ctx.db.insert("registrations", {
+						eventId,
+						userId: invited._id,
+						status: "pending",
+						registrationTime: registrationOpens,
+					});
 				await refreshEventStats(ctx, eventId);
 			});
 		};
@@ -1022,27 +1090,64 @@ describe("pages in Bifrost", () => {
 
 		const { results } = await runLookups(intern, { name: "get_events", args: autumn });
 		const resultByTitle = Object.fromEntries(
-			parseRows(results[0]).map(({ title, attendance, lateCancellations, filledAt }) => [
-				title,
-				{ attendance, lateCancellations, filledAt },
-			]),
+			parseRows(results[0]).map(
+				({ title, registeredCount, attendance, lateCancellations, filledAt }) => [
+					title,
+					{ registeredCount, attendance, lateCancellations, filledAt },
+				],
+			),
 		);
 		expect(resultByTitle).toEqual({
 			Fullt: {
+				registeredCount: 2,
 				attendance: { attended: 1, noShows: 1 },
 				lateCancellations: 1,
 				filledAt: "05.10.2026 12:01",
 			},
-			Uført: { attendance: "ikke ført", lateCancellations: 0, filledAt: "aldri" },
+			Uført: {
+				registeredCount: 2,
+				attendance: "ikke ført",
+				lateCancellations: 0,
+				filledAt: "aldri",
+			},
 			"Alle kom": {
+				registeredCount: 1,
 				attendance: { attended: 1, noShows: 0 },
 				lateCancellations: 0,
 				filledAt: "aldri",
 			},
-			"Før loggen": { attendance: { attended: 0, noShows: 1 } },
-			Kommende: {},
+			"Før loggen": { registeredCount: 1, attendance: { attended: 0, noShows: 1 } },
+			Kommende: { registeredCount: 1 },
 		});
 		expect(results.join()).not.toContain("student.no");
+	});
+
+	it("compares events and says which values exist", async () => {
+		const { intern } = await setupHistory();
+		const buildFilters = (value: string) => [{ dimension: "weekday", values: [value] }];
+		const { results, sources } = await runLookups(
+			intern,
+			{ name: "get_event_figures", args: { groupBy: ["weekday", "company"] } },
+			{
+				name: "get_event_figures",
+				args: { groupBy: ["company"], filters: buildFilters("Fredag") },
+			},
+			{ name: "get_event_figures", args: { groupBy: ["company"], filters: buildFilters("Idag") } },
+		);
+		expect(parseRows(normalizeSpaces(results[0]))).toEqual([
+			{ groups: 1, shown: 1 },
+			expect.objectContaining({
+				weekday: "Tirsdag",
+				company: "Testbedrift",
+				seats: 4,
+				wanted: 2,
+				wantedShare: "50 %",
+				unusedSeats: 2,
+			}),
+		]);
+		expect(results[1]).toBe("Fant ingenting.");
+		expect(results[2]).toContain("Velg blant: Mandag, Tirsdag");
+		expect(sources).toHaveLength(1);
 	});
 
 	it("gives job listings and the semester plan", async () => {

@@ -19,6 +19,7 @@ const MAX_MATCHED_EVENTS = 10;
 const PERIODS = { draft: "ikke åpnet", open: "åpen", closed: "stengt" };
 
 const getEventResults = (event: InsightEvent) => ({
+	registeredCount: event.registered,
 	attendance: event.fullyRecorded
 		? { attended: event.showedUp, noShows: event.noShows }
 		: "ikke ført",
