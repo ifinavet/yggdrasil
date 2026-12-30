@@ -1,3 +1,5 @@
+import { vi } from "vitest";
+
 type Sent = {
 	model: string;
 	messages: {
@@ -9,6 +11,7 @@ type Sent = {
 	tools: { function: { name: string } }[];
 	tool_choice: string;
 	provider: object;
+	cache_control?: object;
 };
 
 type WebPages = { found: { text?: string; citations?: object[] }[] };
@@ -75,4 +78,13 @@ export function createFakeModel(...turns: Turn[]) {
 			.filter(({ role }) => role === "tool")
 			.map(({ content }) => content ?? "");
 	return { sent, getToolResults, answerRequest };
+}
+
+export function fakeModel(...turns: Turn[]) {
+	const { answerRequest, ...model } = createFakeModel(...turns);
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (_url: string, init: RequestInit) => answerRequest(init)),
+	);
+	return model;
 }

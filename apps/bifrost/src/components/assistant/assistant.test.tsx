@@ -14,7 +14,13 @@ const { ask, open, mutate, data } = vi.hoisted(() => ({
 	ask: vi.fn(),
 	open: vi.fn(),
 	mutate: vi.fn(),
-	data: { progress: null as object | null, saved: [] as object[], path: "/events" },
+	data: {
+		progress: null as object | null,
+		saved: [] as object[],
+		reports: [] as object[],
+		path: "/events",
+		isAdmin: false,
+	},
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => data.path }));
 vi.mock("convex/react", () => ({
@@ -23,8 +29,11 @@ vi.mock("convex/react", () => ({
 	useMutation: (reference: never) => (args: object) =>
 		mutate(getFunctionName(reference).split(":")[1], args),
 	useQuery: (reference: never) => {
-		const isProgress = getFunctionName(reference).endsWith("current");
-		return isProgress ? data.progress : data.saved;
+		const [module, name] = getFunctionName(reference).split(":");
+		if (name === "listByConversation") return data.reports;
+		if (name === "countLookups") return { answers: 0, lookups: [] };
+		if (module === "assistant/reports") return { reports: [], hasMore: false };
+		return name === "current" ? data.progress : data.saved;
 	},
 }));
 
@@ -37,7 +46,7 @@ const answer = {
 
 const released = featureFlags.assistant.uiEnabled;
 const conversationId = "c1";
-const reply = (given: object = answer) => ({ conversationId, answer: given });
+const reply = (given: object = answer) => ({ conversationId, turnId: "t1", answer: given });
 
 const container = document.body;
 let page: HTMLDivElement;
@@ -54,11 +63,11 @@ const click = (name: string) => act(async () => findButton(name).click());
 const findDialog = () => document.querySelector<HTMLElement>("dialog, [role=dialog]");
 const findTextarea = () => container.querySelector("textarea") as HTMLTextAreaElement;
 
-async function write(text: string) {
+async function write(text: string, textarea = findTextarea()) {
 	await act(async () => {
 		const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
-		setter?.call(findTextarea(), text);
-		findTextarea().dispatchEvent(new Event("input", { bubbles: true }));
+		setter?.call(textarea, text);
+		textarea.dispatchEvent(new Event("input", { bubbles: true }));
 	});
 }
 
@@ -72,7 +81,7 @@ const press = (init: KeyboardEventInit) =>
 const show = () =>
 	act(async () =>
 		root.render(
-			<AssistantProvider>
+			<AssistantProvider isAdmin={data.isAdmin}>
 				<AssistantLauncher />
 				{data.path === "/assistant" && <AssistantPage />}
 			</AssistantProvider>,
@@ -104,6 +113,8 @@ beforeEach(() => {
 	featureFlags.assistant.uiEnabled = true;
 	data.progress = null;
 	data.saved = [];
+	data.reports = [];
+	data.isAdmin = false;
 	data.path = "/events";
 	localStorage.clear();
 	ask.mockReset().mockResolvedValue(reply());
@@ -367,6 +378,31 @@ describe("assistant", () => {
 		expect(findDialog()?.textContent).toContain("Straffepils");
 	});
 
+	it.each(["/events", "/assistant"])("shows reported answers to admins on %s", async (path) => {
+		data.path = path;
+		data.isAdmin = true;
+		await show();
+		if (path === "/events") await click("Spør Navet");
+		await click("Meldte feil");
+		expect(container.textContent).toContain("Ingen åpne meldinger.");
+		expect(findTextarea()).toBeNull();
+		expect(findButton("Meldte feil").ariaPressed).toBe("true");
+		await click("Tidligere samtaler");
+		expect(container.textContent).not.toContain("Ingen åpne meldinger.");
+		await click("Meldte feil");
+		await click("Meldte feil");
+		expect(findTextarea()).not.toBeNull();
+		await click("Meldte feil");
+		await click("Ny samtale");
+		expect(findTextarea()).not.toBeNull();
+	});
+
+	it("hides reported answers from others", async () => {
+		await render();
+		expect(findButton("Tidligere samtaler")).toBeDefined();
+		expect(() => findButton("Meldte feil")).toThrow();
+	});
+
 	it("closes with Escape only from inside the panel", async () => {
 		await render();
 		expect(document.activeElement).toBe(findTextarea());
@@ -615,6 +651,234 @@ describe("earlier conversations", () => {
 		await click("Slett alle samtaler");
 		await click("Slett alle");
 		expect(mutate).toHaveBeenCalledWith("removeAll", {});
+	});
+});
+
+describe("reporting an answer", () => {
+	const buildReport = (overrides: object = {}) => ({
+		turnId: "t1",
+		isReportable: true,
+		isReported: false,
+		...overrides,
+	});
+	const listReportForms = () => [
+		...document.querySelectorAll<HTMLFormElement>("form[aria-label='Meld feil i svaret']"),
+	];
+	const findReportForm = () => listReportForms()[0];
+	const findComment = () => findReportForm()?.querySelector("textarea") as HTMLTextAreaElement;
+	const findComposer = () =>
+		document.querySelector<HTMLTextAreaElement>("[aria-label='Spørsmål']") as HTMLTextAreaElement;
+	const readExpanded = () => findButton("Meld feil").getAttribute("aria-expanded");
+
+	async function showAnswer(...reports: object[]) {
+		data.reports = reports;
+		await render();
+		await write("Første");
+		await click("Send");
+	}
+
+	async function submitReport() {
+		await act(async () => findReportForm()?.requestSubmit());
+	}
+
+	const pressEscape = (element: HTMLElement) =>
+		act(async () => {
+			element.dispatchEvent(
+				new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+			);
+		});
+
+	it("tells what the admins see before anything is sent", async () => {
+		await showAnswer(buildReport());
+		await click("Meld feil");
+		const text = findReportForm()?.textContent;
+		expect(text).toContain("får se spørsmålet ditt og dette svaret med kilder");
+		expect(text).toContain("også navn som står i teksten");
+		expect(text).toContain(
+			"Listen viser ikke hvem som meldte fra, men de kan skjønne det av teksten",
+		);
+		expect(mutate).not.toHaveBeenCalled();
+		await click("Avbryt");
+		expect(findReportForm()).toBeUndefined();
+		expect(mutate).not.toHaveBeenCalled();
+	});
+
+	it("sends the turn with the comment and closes", async () => {
+		await showAnswer(buildReport());
+		await click("Meld feil");
+		await write("Prisen er gammel.", findComment());
+		await submitReport();
+		expect(mutate.mock.calls).toEqual([["submit", { turnId: "t1", comment: "Prisen er gammel." }]]);
+		expect(findReportForm()).toBeUndefined();
+	});
+
+	it("report form: empty comment", async () => {
+		await showAnswer(buildReport());
+		await click("Meld feil");
+		await submitReport();
+		expect(mutate.mock.calls).toEqual([["submit", { turnId: "t1", comment: "" }]]);
+		expect(findReportForm()).toBeUndefined();
+	});
+
+	it("report form: pending submission", async () => {
+		let finish: (value: null) => void = () => undefined;
+		mutate.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+		await showAnswer(buildReport());
+		await click("Meld feil");
+		await submitReport();
+		const sendButton = findReportForm()?.querySelector<HTMLButtonElement>("[type=submit]");
+		expect(sendButton?.disabled).toBe(true);
+		await submitReport();
+		expect(mutate).toHaveBeenCalledTimes(1);
+		await act(async () => finish(null));
+		expect(findReportForm()).toBeUndefined();
+	});
+
+	it("keeps the comment when it could not be sent, and when the form is closed", async () => {
+		mutate.mockRejectedValueOnce(new Error("Server Error"));
+		await showAnswer(buildReport());
+		await click("Meld feil");
+		await write("Prisen er gammel.", findComment());
+		await submitReport();
+		expect(findReportForm()?.querySelector("[role=alert]")?.textContent).toContain(
+			"Fikk ikke sendt meldingen.",
+		);
+		await click("Avbryt");
+		await click("Meld feil");
+		expect(findComment().value).toBe("Prisen er gammel.");
+		expect(findReportForm()?.querySelector("[role=alert]")).toBeNull();
+		await submitReport();
+		expect(mutate).toHaveBeenCalledTimes(2);
+		expect(findReportForm()).toBeUndefined();
+	});
+
+	it("refuses a comment that is too long", async () => {
+		await showAnswer(buildReport());
+		await click("Meld feil");
+		await write("a".repeat(501), findComment());
+		await submitReport();
+		expect(findReportForm()?.textContent).toContain("høyst 500 tegn");
+		expect(mutate).not.toHaveBeenCalled();
+	});
+
+	it("shows a reported answer and can take the report back", async () => {
+		await showAnswer(buildReport({ isReported: true }));
+		expect(container.textContent).toContain("Du har meldt feil i dette svaret.");
+		expect(() => findButton("Meld feil")).toThrow();
+		await click("Trekk tilbake");
+		expect(mutate).toHaveBeenCalledWith("withdraw", { turnId: "t1" });
+	});
+
+	it("report form: focus", async () => {
+		await showAnswer(buildReport());
+		expect(readExpanded()).toBe("false");
+		await click("Meld feil");
+		expect(readExpanded()).toBe("true");
+		expect(findDialog()?.contains(findComment())).toBe(true);
+		expect(document.querySelector("[data-slot=dialog-overlay]")).toBeNull();
+		expect(document.activeElement).toBe(findComment());
+		await click("Avbryt");
+		expect(readExpanded()).toBe("false");
+		expect(document.activeElement).toBe(findButton("Meld feil"));
+	});
+
+	it.each([
+		["window", 1280],
+		["sheet", 390],
+	])("report form Escape: %s", async (_, width) => {
+		vi.stubGlobal("innerWidth", width);
+		await showAnswer(buildReport());
+		await click("Meld feil");
+		await write("Prisen er gammel.", findComment());
+		await pressEscape(findComment());
+		expect(findReportForm()).toBeUndefined();
+		expect(findDialog()).not.toBeNull();
+		expect(document.activeElement).toBe(findButton("Meld feil"));
+		await click("Meld feil");
+		expect(findComment().value).toBe("Prisen er gammel.");
+		await pressEscape(findComposer());
+		expect(findDialog()).toBeNull();
+	});
+
+	it.each([
+		["removed form", () => undefined, "Du har meldt feil i dette svaret.Trekk tilbake"],
+		["composer", () => findComposer().focus(), ""],
+	])("report receipt focus: %s", async (_, moveFocus, focusedText) => {
+		await showAnswer(buildReport());
+		await click("Meld feil");
+		mutate.mockImplementation(async (name: string) => {
+			moveFocus();
+			data.reports = [buildReport({ isReported: name === "submit" })];
+			root.render(
+				<AssistantProvider isAdmin={false}>
+					<AssistantLauncher />
+				</AssistantProvider>,
+			);
+			return null;
+		});
+		await submitReport();
+		expect(findReportForm()).toBeUndefined();
+		expect(document.activeElement?.textContent).toBe(focusedText);
+		if (focusedText) {
+			await click("Trekk tilbake");
+			expect(document.activeElement).toBe(findButton("Meld feil"));
+		}
+	});
+
+	it("report form: ongoing conversation", async () => {
+		let finish: (value: object) => void = () => undefined;
+		await showAnswer(buildReport(), buildReport({ turnId: "t2" }));
+		await click("Meld feil");
+		await write("Prisen er gammel.", findComment());
+		ask.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+		await write("Andre", findComposer());
+		await act(async () => findComposer().form?.requestSubmit());
+		expect(ask).toHaveBeenCalledTimes(2);
+		data.progress = { draft: { ...answer, text: "Straffepils er" } };
+		await show();
+		await act(async () => finish({ ...reply(), turnId: "t2" }));
+		const buttons = [...document.querySelectorAll<HTMLButtonElement>("button[aria-expanded]")];
+		const reportButtons = buttons.filter(({ textContent }) => textContent === "Meld feil");
+		await act(async () => reportButtons.at(-1)?.click());
+		expect(listReportForms().map((form) => form.querySelector("textarea")?.value)).toEqual([
+			"Prisen er gammel.",
+			"",
+		]);
+		expect(document.activeElement).toBe(listReportForms()[1]?.querySelector("textarea"));
+	});
+
+	it("report form: scroll position", async () => {
+		await showAnswer(buildReport());
+		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+			this: HTMLElement,
+		) {
+			const isReportItem = this.firstElementChild === findReportForm();
+			return isReportItem ? new DOMRect(0, 600, 360, 300) : new DOMRect();
+		});
+		await click("Meld feil");
+		expect(Element.prototype.scrollTo).toHaveBeenLastCalledWith({ top: 900, behavior: "auto" });
+	});
+
+	it("explains once why answers cannot be reported", async () => {
+		data.saved = [{ _id: "c2", title: "Styret", updatedAt: Date.parse("2026-12-28T11:00:00Z") }];
+		data.reports = ["t1", "t2", "t3"].map((turnId) =>
+			buildReport({ turnId, isReportable: turnId === "t1" }),
+		);
+		open.mockResolvedValue(
+			["t1", "t2", "t3"].map((turnId) => ({ turnId, question: turnId, answer })),
+		);
+		await render();
+		await click("Tidligere samtaler");
+		await click("Styret28. desember kl. 12.00");
+		expect(container.textContent?.match(/Du kan ikke melde feil/g)).toHaveLength(1);
+		const buttons = [...container.querySelectorAll("button")];
+		expect(buttons.filter(({ textContent }) => textContent === "Meld feil")).toHaveLength(1);
+	});
+
+	it("offers nothing while the status is unknown", async () => {
+		await showAnswer();
+		expect(() => findButton("Meld feil")).toThrow();
+		expect(container.textContent).not.toContain("Du kan ikke melde feil");
 	});
 });
 

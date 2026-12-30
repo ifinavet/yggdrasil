@@ -151,8 +151,8 @@ function MobilePanel() {
 					(event.currentTarget as HTMLElement).focus();
 				}}
 			>
-				<header className="flex items-center gap-1 border-b px-4 py-1">
-					<SheetTitle className="mr-auto text-sm">Spør Navet</SheetTitle>
+				<header className="flex items-center border-b py-1 pl-4">
+					<SheetTitle className="mr-auto text-sm whitespace-nowrap">Spør Navet</SheetTitle>
 					<SheetDescription className="sr-only">
 						Still spørsmål om Navet og få svar med kilder
 					</SheetDescription>

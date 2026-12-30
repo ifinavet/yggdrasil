@@ -713,7 +713,7 @@ describe("erasing", () => {
 		const countProposals = async () =>
 			(await t.run((ctx) => ctx.db.query("assistantProposals").collect())).length;
 		const proposal = await leader.createProposal("boardMeetings.create", newMeeting);
-		const conversationId = await leader.caller.mutation(internal.assistant.conversations.save, {
+		const { conversationId } = await leader.caller.mutation(internal.assistant.conversations.save, {
 			questionId: "q1",
 			question: "Lag et møte",
 			answer: { text: "Her er forslaget.", sources: [], proposals: [proposal] },

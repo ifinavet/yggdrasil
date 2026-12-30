@@ -158,6 +158,27 @@ describe("Slack questions", () => {
 		expect(conversations.map(({ userId }) => userId)).toEqual([slack.user._id, colleague._id]);
 	});
 
+	it("describes the person in Slack to the model", async () => {
+		const slack = await setupSlack("Svar.");
+		const colleague = await insertUser(slack.t, "ola@ifinavet.no", {
+			firstName: "Ola",
+			lastName: "Lie",
+		});
+		await grantRole(slack.t, colleague._id, "internal");
+		await insertInternal(slack.t, colleague._id, "Kasserer");
+		slack.directory.slackUsers.push({ id: "U2", email: "ola@ifinavet.no", name: "Slack-Ola" });
+		await slack.ask({ text: "<@UBOT> Hva heter jeg?" });
+		await slack.ask({ user: "U2", text: "<@UBOT> Og jeg?", ts: "101.0", thread_ts: "100.000001" });
+		const [intern, treasurer, ...others] = slack.model.sent.map((request) =>
+			JSON.stringify(request),
+		);
+		expect(others).toEqual([]);
+		expect(intern).toContain("Test Testesen");
+		expect(intern).not.toMatch(/Ola|Kasserer/);
+		expect(treasurer).toMatch(/Ola Lie.*Kasserer/);
+		expect(treasurer).not.toMatch(/Test Testesen|Slack-Ola/);
+	});
+
 	it("asks the person to wait while an answer is being made", async () => {
 		const slack = await setupSlack("Svar.");
 		await slack.send("events", slack.buildEvent({ text: "<@UBOT> Første?" }));
@@ -436,6 +457,50 @@ describe("Slack proposal cards", () => {
 		const [given] = slack.getMessages();
 		await slack.click("undoStraffepils", present(given));
 		expect(await countStraffepils()).toBe(0);
+	});
+});
+
+describe("Slack charts", () => {
+	const chart = {
+		kind: "bar",
+		title: "Plasser",
+		series: ["Plasser"],
+		points: [
+			{ label: "Kurs", values: [40] },
+			{ label: "Bedpres", values: [60] },
+		],
+	};
+	const setupChart = () =>
+		setupSlack([{ name: "show_chart", args: chart }], "Bedpres har flest plasser.");
+	const question = { text: "<@UBOT> tegn kurs 40 og bedpres 60" };
+
+	it("follows the answer in the thread", async () => {
+		const slack = await setupChart();
+		await slack.ask(question);
+		const [answer, drawing, ...others] = slack.getMessages();
+		expect(others).toEqual([]);
+		expect(answer?.text).toBe("Bedpres har flest plasser.");
+		expect(drawing).toMatchObject({
+			thread_ts: "100.000001",
+			text: "Plasser\nKurs: 40\nBedpres: 60",
+			blocks: [{ type: "data_visualization", title: "Plasser" }],
+		});
+	});
+
+	it.each([
+		["Slack refuses the chart", () => Response.json({ ok: false, error: "invalid_blocks" })],
+		["the connection breaks", () => Promise.reject(new TypeError("fetch failed"))],
+	])("lists the figures when %s", async (_name, refuse) => {
+		const slack = await setupChart();
+		const send = fetch;
+		vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) =>
+			String(init?.body).includes("data_visualization") ? refuse() : await send(input, init),
+		);
+		await slack.ask(question);
+		expect(slack.getMessages().map(({ text }) => text)).toEqual([
+			"Bedpres har flest plasser.",
+			"Plasser\nKurs: 40\nBedpres: 60",
+		]);
 	});
 });
 

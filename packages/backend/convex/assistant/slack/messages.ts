@@ -3,7 +3,8 @@ import { escapeSlack } from "@workspace/shared/slack/alerts";
 import type { ObjectType } from "convex/values";
 import type { SlackMessage } from "../../iam/slack";
 import { getBifrostOrigin } from "../../lib/origins";
-import type { proposalState } from "../schema";
+import { formatChart } from "../chartTools";
+import type { Chart, proposalState } from "../schema";
 import type { AssistantAnswer } from "../sources";
 import { formatButtonValue, type ProposalResponse } from "./requests";
 
@@ -69,6 +70,28 @@ export function buildAnswerMessages({ text, sources }: AssistantAnswer): SlackMe
 			...(index === parts.length - 1 ? buildSourceBlocks(sources) : []),
 		],
 	}));
+}
+
+export function buildChartMessage(chart: Chart): SlackMessage {
+	const { kind, title, unit, series, points } = chart;
+	const text = escapeSlack(formatChart(chart));
+	if (kind === "grid" || points.some(({ values }) => values.includes(null))) return { text };
+	const block = {
+		type: "data_visualization",
+		title,
+		chart: {
+			type: kind,
+			series: series.map((name, index) => ({
+				name,
+				data: points.map(({ label, values }) => ({ label, value: values[index] })),
+			})),
+			axis_config: {
+				categories: points.map(({ label }) => label),
+				...(unit && { y_label: unit }),
+			},
+		},
+	};
+	return { text, blocks: [block] };
 }
 
 const buildPlainText = (text: string) => ({ type: "plain_text", text });

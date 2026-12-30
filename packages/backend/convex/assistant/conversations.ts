@@ -14,8 +14,10 @@ import {
 } from "../functions";
 import { hasStopped, removeStaleProgress, STOPPED } from "./progress";
 import { attachProposals, eraseProposals, removeProposals } from "./proposals";
+import { removeReport } from "./reports";
 import { answerFields } from "./schema";
 import { removeSlackThreads, removeUnansweredThreads } from "./slack/threads";
+import { getTurns, requireOwnConversation } from "./turns";
 
 const MAX_LISTED = 100;
 const MAX_TURNS = 50;
@@ -23,28 +25,17 @@ const MAX_TITLE_LENGTH = 80;
 const ERASE_BATCH_SIZE = 5;
 
 const conversationId = v.id("assistantConversations");
-const turn = v.object({ question: v.string(), answer: v.object(answerFields) });
-
-async function requireOwnConversation(
-	ctx: QueryCtx | MutationCtx,
-	id: Id<"assistantConversations">,
-) {
-	const { _id: userId } = await requireRole(ctx, internalRoles);
-	const conversation = await ctx.db.get(id);
-	if (conversation?.userId !== userId)
-		throw new ConvexError("Samtalen er slettet. Start en ny samtale.");
-	return conversation;
-}
-
-const getTurns = (ctx: QueryCtx | MutationCtx, id: Id<"assistantConversations">) =>
-	ctx.db
-		.query("assistantTurns")
-		.withIndex("by_conversationId", (q) => q.eq("conversationId", id))
-		.collect();
+const turnId = v.id("assistantTurns");
+const turnFields = { question: v.string(), answer: v.object(answerFields) };
+const turn = v.object({ turnId, ...turnFields });
 
 async function getOwnTurns(ctx: QueryCtx, id: Id<"assistantConversations">) {
 	await requireOwnConversation(ctx, id);
-	return (await getTurns(ctx, id)).map(({ question, answer }) => ({ question, answer }));
+	return (await getTurns(ctx, id)).map(({ _id, question, answer }) => ({
+		turnId: _id,
+		question,
+		answer,
+	}));
 }
 
 export const list = query({
@@ -79,8 +70,8 @@ export const history = internalQuery({
 });
 
 export const save = internalMutation({
-	args: { conversationId: v.optional(conversationId), questionId: v.string(), ...turn.fields },
-	returns: conversationId,
+	args: { conversationId: v.optional(conversationId), questionId: v.string(), ...turnFields },
+	returns: v.object({ conversationId, turnId }),
 	handler: async (ctx, { conversationId: existing, questionId, question, answer }) => {
 		const { _id: userId } = await requireRole(ctx, internalRoles);
 		if (await hasStopped(ctx, { userId, questionId })) throw new ConvexError(STOPPED);
@@ -96,15 +87,20 @@ export const save = internalMutation({
 				title: question.replaceAll(/\s+/g, " ").slice(0, MAX_TITLE_LENGTH),
 				updatedAt,
 			}));
-		await ctx.db.insert("assistantTurns", { conversationId: id, question, answer });
+		const savedTurnId = await ctx.db.insert("assistantTurns", {
+			conversationId: id,
+			question,
+			answer,
+		});
 		await attachProposals(ctx, answer.proposals);
-		return id;
+		return { conversationId: id, turnId: savedTurnId };
 	},
 });
 
 async function eraseConversation(ctx: MutationCtx, id: Id<"assistantConversations">) {
 	for (const { _id, answer } of await getTurns(ctx, id)) {
 		await removeProposals(ctx, answer.proposals);
+		await removeReport(ctx, _id);
 		await ctx.db.delete(_id);
 	}
 	await removeSlackThreads(ctx, id);

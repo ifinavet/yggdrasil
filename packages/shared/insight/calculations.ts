@@ -239,6 +239,39 @@ export function calculateBucketDemand(
 	return poolRows(events, labels, bucketIndex, calculateDemandMeasure);
 }
 
+export type EventBuckets = Readonly<{
+	labels: readonly string[];
+	bucketIndex: (event: InsightEvent) => number | null;
+}>;
+
+export const WEEKDAY_BUCKETS: EventBuckets = {
+	labels: WEEKDAY_LABELS,
+	bucketIndex: getWeekdayBucket,
+};
+
+export const SIZE_BUCKETS: EventBuckets = {
+	labels: SIZE_LABELS,
+	bucketIndex: ({ limit }) => getSizeBucket(limit),
+};
+
+export function buildWeekBuckets(events: readonly InsightEvent[]): EventBuckets {
+	const starts = collectSemesterStarts(events);
+	return { labels: WEEK_LABELS, bucketIndex: (event) => getWeekBucket(event, starts) };
+}
+
+export function buildCompanyBuckets(events: readonly InsightEvent[]): EventBuckets {
+	const names = new Map(events.map(({ companyId, companyName }) => [companyId, companyName]));
+	const companies = [...names].sort(([, a], [, b]) => a.localeCompare(b, "nb"));
+	const indexes = new Map(companies.map(([companyId], index) => [companyId, index]));
+	return {
+		labels: companies.map(([, name], index) => {
+			const repeats = companies.slice(0, index).filter(([, other]) => other === name).length;
+			return repeats > 0 ? `${name} (${repeats + 1})` : name;
+		}),
+		bucketIndex: ({ companyId }) => indexes.get(companyId) ?? null,
+	};
+}
+
 export function buildProductBuckets(events: readonly InsightEvent[]) {
 	const names = [...new Set(events.map((event) => event.product ?? "Ukjent produkt"))].sort(
 		(a, b) => a.localeCompare(b, "nb"),
@@ -268,6 +301,11 @@ export function getCompanyKind(event: InsightEvent) {
 		? 0
 		: 1;
 }
+
+export const COMPANY_KIND_BUCKETS: EventBuckets = {
+	labels: COMPANY_KIND_LABELS,
+	bucketIndex: getCompanyKind,
+};
 
 export function buildSeatBars(
 	events: readonly InsightEvent[],
@@ -312,11 +350,11 @@ export function filterProduct(events: readonly InsightEvent[], product: string |
 		: [...events];
 }
 
-function hasUnregistrationLog(event: InsightEvent) {
+export function hasUnregistrationLog(event: InsightEvent) {
 	return event.start >= REGISTRATION_LOG_START + DAY_MS;
 }
 
-function hasFillLog(event: InsightEvent) {
+export function hasFillLog(event: InsightEvent) {
 	return event.opensAt >= REGISTRATION_LOG_START;
 }
 

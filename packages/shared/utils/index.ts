@@ -3,6 +3,7 @@ export { convertEmptyToUndefined } from "./blank";
 export { capitalize } from "./capitalize";
 export { clamp } from "./clamp";
 export { getConvexErrorMessage, isMissingDocumentError } from "./convex-error";
+export { formatFigure } from "./format-figure";
 export { formatInitials } from "./initials";
 export { formatList, formatOrList, splitOrList, sum } from "./list";
 export { buildNameKey } from "./name-key";

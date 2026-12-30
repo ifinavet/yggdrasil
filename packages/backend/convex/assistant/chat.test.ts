@@ -2,7 +2,7 @@ import { REPOSITORY_URL } from "@workspace/shared/constants";
 import { NO_POSITION } from "@workspace/shared/organization/position";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildCodeArchive, insertDocument, setupIntern } from "../../test/assistant";
-import { buildDelta, createFakeModel, type Turn } from "../../test/fakeModel";
+import { buildDelta, fakeModel } from "../../test/fakeModel";
 import {
 	asUser,
 	getProductId,
@@ -17,22 +17,16 @@ import {
 	type TestBackend,
 } from "../../test/fixtures";
 import { api, internal } from "../_generated/api";
+import type { Id } from "../_generated/dataModel";
 import { refreshEventStats } from "../engagement/stats";
+import type { ActionCtx } from "../functions";
+import { LOOKUPS } from "./lookups";
 import { prepareDraft } from "./sources";
 import { searchWeb } from "./web";
 
 const { ask } = api.assistant.chat;
 const questionId = "q1";
 const buildQuestion = (text: string) => ({ question: text, questionId });
-
-function fakeModel(...turns: Turn[]) {
-	const { answerRequest, ...model } = createFakeModel(...turns);
-	vi.stubGlobal(
-		"fetch",
-		vi.fn(async (_url: string, init: RequestInit) => answerRequest(init)),
-	);
-	return model;
-}
 
 const parseRows = (result = ""): Record<string, unknown>[] =>
 	result
@@ -73,6 +67,53 @@ describe("asking", () => {
 		const reply = sent[2]?.messages.find(({ reasoning_details }) => reasoning_details);
 		expect(reply?.reasoning_details).toEqual([
 			{ type: "reasoning.text", index: 0, text: "Først søker jeg.", signature: "s" },
+		]);
+	});
+
+	it("caches the rules and the lookups between rounds", async () => {
+		const { t, intern } = await setupIntern();
+		await insertDocument(t, "guide", "Bestill mat til bedpres.");
+		const { sent } = fakeModel(
+			[{ name: "search_documents", args: { queries: ["bedpres"] } }],
+			[{ name: "read_document", args: { number: 1 } }],
+			"Bestill mat [1].",
+		);
+		await intern.action(ask, buildQuestion("Hva gjør jeg før en bedpres?"));
+		expect(sent).toHaveLength(3);
+		for (const [index, { messages, tools, cache_control }] of sent.entries()) {
+			const previous = sent[index - 1] ?? { messages: [], tools };
+			expect(cache_control).toEqual({ type: "ephemeral" });
+			expect(messages[0]?.content).toMatchObject([{ cache_control: { type: "ephemeral" } }]);
+			expect(messages.slice(0, previous.messages.length)).toEqual(previous.messages);
+			expect(tools).toEqual(previous.tools);
+		}
+	});
+
+	it("logs the tokens for all rounds without the question or the answer", async () => {
+		const { intern } = await setupIntern();
+		const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+		const usage = {
+			prompt_tokens: 100,
+			completion_tokens: 10,
+			total_tokens: 110,
+			prompt_tokens_details: { cached_tokens: 70, cache_write_tokens: 20 },
+		};
+		const lookup = { index: 0, id: "call", type: "function" };
+		fakeModel(
+			[
+				buildDelta({
+					tool_calls: [{ ...lookup, function: { name: "list_documents", arguments: "{}" } }],
+				}),
+				{ ...buildDelta({}, "tool_calls"), usage },
+			],
+			[buildDelta({ content: "Styret." }), { ...buildDelta({}, "stop"), usage }],
+		);
+		await intern.action(ask, buildQuestion("Hvem bestemmer?"));
+		expect(info.mock.calls).toEqual([
+			[
+				"Tokens for an answer",
+				{ inputTokens: 200, cacheReadTokens: 140, cacheWriteTokens: 40, outputTokens: 20 },
+			],
 		]);
 	});
 
@@ -140,7 +181,7 @@ describe("asking", () => {
 		const getSentContents = () =>
 			sent
 				.at(-1)
-				?.messages.slice(1)
+				?.messages.filter(({ role }) => role !== "system")
 				.map(({ content }) => content);
 		await intern.action(ask, { ...buildQuestion("Hva med [30, 40]?"), conversationId });
 		expect(getSentContents()).toEqual([
@@ -280,6 +321,65 @@ describe("searching the web", () => {
 		const { sent } = fakeModel("Aldri brukt");
 		await expect(searchWeb("Bekk")).rejects.toThrow("OPENROUTER_API_KEY is missing");
 		expect(sent).toHaveLength(0);
+	});
+});
+
+describe("charts", () => {
+	const chart = {
+		kind: "bar",
+		title: "Priser",
+		unit: "kr",
+		series: ["Pris"],
+		points: [
+			{ label: "Bedpres", values: [30_000] },
+			{ label: "Annonse", values: [4500] },
+		],
+	};
+	const search = [{ name: "search_documents", args: { queries: ["priser"] } }];
+	const showChart = [{ name: "show_chart", args: chart }];
+
+	async function setupPrices() {
+		const { t, intern } = await setupIntern();
+		await insertDocument(t, "priser", "priser: bedpres 30 000 kr, annonse 4 500 kr.");
+		return intern;
+	}
+
+	it("saves the chart with the answer", async () => {
+		const intern = await setupPrices();
+		fakeModel(search, showChart, "Bedpres koster mest [1].");
+		const { answer, conversationId } = await intern.action(ask, buildQuestion("Vis prisene"));
+		expect(answer).toMatchObject({ text: "Bedpres koster mest [1].", charts: [chart] });
+		expect(answer.toolCalls?.[1]).toEqual({ id: "2", name: "show_chart", detail: "Priser" });
+		const [turn] = await intern.query(api.assistant.conversations.turns, { conversationId });
+		expect(turn?.answer.charts).toEqual([chart]);
+	});
+
+	it("draws the same figures again in the next question", async () => {
+		const intern = await setupPrices();
+		const line = { ...chart, kind: "line" };
+		const { sent } = fakeModel(search, showChart, "", [{ name: "show_chart", args: line }], "Her.");
+		const { conversationId } = await intern.action(ask, buildQuestion("Vis prisene"));
+		const { answer } = await intern.action(ask, {
+			...buildQuestion("Vis det som en linje"),
+			conversationId,
+		});
+		expect(answer.charts).toEqual([line]);
+		const drawing = sent.at(-1)?.messages.find(({ role }) => role === "assistant");
+		expect(String(drawing?.content).replaceAll(/\s/g, " ")).toBe(
+			"(Diagram: Priser Bedpres: 30 000 kr Annonse: 4 500 kr)",
+		);
+	});
+
+	it.each([
+		["invented figures", showChart, "står ikke i det du har hentet"],
+		["a broken chart", [{ name: "show_chart", args: { ...chart, series: [] } }], "series"],
+	])("answers in text after %s", async (_name, call, problem) => {
+		const { intern } = await setupIntern();
+		const { getToolResults } = fakeModel(call, "Jeg finner ikke prisene.");
+		const { answer } = await intern.action(ask, buildQuestion("Vis prisene"));
+		expect(getToolResults()[0]).toContain(problem);
+		expect(answer.charts).toBeUndefined();
+		expect(answer.toolCalls?.[0]).toMatchObject({ name: "show_chart", outcome: "failed" });
 	});
 });
 
@@ -757,6 +857,121 @@ describe("pages in Bifrost", () => {
 		});
 	});
 
+	async function seedPrograms(t: TestBackend, companyId: Id<"companies">) {
+		const day = Date.parse("2026-10-20T16:00:00Z");
+		const event = { eventStart: day, registrationOpens: day - 1, participationLimit: 100 };
+		const recordedId = await insertEvent(t, companyId, event);
+		const unrecordedId = await insertEvent(t, companyId, event);
+		await t.run(async (ctx) => {
+			const addStudents = async (
+				studyProgram: string,
+				count: number,
+				eventId?: Id<"events">,
+				attendanceStatus?: "confirmed" | "no_show",
+				status: "registered" | "waitlist" = "registered",
+			) => {
+				for (let index = 0; index < count; index++) {
+					const userId = await ctx.db.insert("users", {
+						email: "deltaker@student.no",
+						firstName: "Test",
+						lastName: "Deltakersen",
+						image: "",
+						externalId: `${studyProgram}-${eventId}-${attendanceStatus}-${status}-${index}`,
+						locked: false,
+					});
+					await ctx.db.insert("students", {
+						userId,
+						studyProgram,
+						year: 4,
+						degree: "Master",
+					});
+					if (eventId)
+						await ctx.db.insert("registrations", {
+							eventId,
+							userId,
+							status,
+							registrationTime: day - 1,
+							attendanceStatus,
+						});
+				}
+			};
+			await addStudents("Data science", 2, recordedId, "confirmed");
+			await addStudents("Data science", 3, recordedId, "no_show");
+			await addStudents("Data science", 1, unrecordedId);
+			await addStudents("Data science", 1, recordedId, undefined, "waitlist");
+			await addStudents("Data science", 18);
+			await addStudents("Informatikk: design, bruk og interaksjon", 18, recordedId, "confirmed");
+			await addStudents("Informatikk: design, bruk og interaksjon", 6, recordedId, "no_show");
+			await addStudents("Informatikk: språkteknologi", 20);
+			await addStudents("Computational science", 1, recordedId, "no_show");
+			await addStudents("Computational science", 18);
+			await addStudents("Enkeltemne(r)", 21);
+			await refreshEventStats(ctx, recordedId);
+			await refreshEventStats(ctx, unrecordedId);
+		});
+	}
+
+	it("gives reach per study programme, without figures for small groups or students", async () => {
+		const { t, companyId, intern } = await setupIntern();
+		await seedPrograms(t, companyId);
+		const call = { name: "get_study_programs", args: {} };
+		const { results, sources } = await runLookups(intern, call);
+		const text = normalizeSpaces(results[0]);
+		expect(sources[0]).toMatchObject({
+			title: "Studieprogram høsten 2026",
+			url: expect.stringMatching(/\/insight\?tab=studenter$/),
+		});
+		expect(text).toContain("Studieprogram høsten 2026");
+		expect(parseRows(text)).toEqual([
+			{ finished: true, tooFewStudents: ["Enkeltemne(r)", "Computational science"] },
+			{
+				program: "Språkteknologi",
+				students: 20,
+				attendedShare: "0 %",
+				attended: 0,
+				missed: 0,
+				undecided: 0,
+				notRegistered: 20,
+			},
+			{
+				program: "Data science",
+				students: 25,
+				attendedShare: "8 %",
+				attended: 2,
+				missed: 3,
+				undecided: 1,
+				notRegistered: 19,
+			},
+			{
+				program: "Design, bruk og interaksjon",
+				students: 24,
+				attendedShare: "75 %",
+				attended: 18,
+				missed: 6,
+				undecided: 0,
+				notRegistered: 0,
+				seats: 24,
+				seatsAttended: 18,
+			},
+		]);
+		expect(text).not.toMatch(/Deltakersen|student\.no/);
+
+		vi.setSystemTime("2026-11-20T10:00:00Z");
+		const { results: running } = await runLookups(intern, call);
+		expect(parseRows(running[0])[0]).toMatchObject({ finished: false });
+	});
+
+	it("refuses study programme figures without an internal role", async () => {
+		const { t } = await setupIntern();
+		const student = asUser(t, await insertUser(t, "student@uio.no"));
+		for (const caller of [t, student])
+			expect(
+				await getRefusalMessage(
+					caller.run((ctx) => LOOKUPS.get_study_programs?.find(ctx as unknown as ActionCtx, {})),
+				),
+			).toContain("Unauthorized");
+	});
+
 	it("gives earlier events with who is responsible, but never who took part or what they wrote", async () => {
 		const { t, intern } = await setupHistory();
 		const semesterId = await insertSemester(t);
@@ -783,6 +998,8 @@ describe("pages in Bifrost", () => {
 			events: 1,
 			lastEvent: "20.10.2026 18:00",
 			attendance: "50 %",
+			wantedShare: "50 %",
+			applicationState: "Søknad til behandling",
 		});
 		expect(company?.[0]?.history).toEqual([
 			{ at: "20.10.2026 18:00", label: "Arrangement: Høstbedpres", detail: "Publisert" },
@@ -797,6 +1014,132 @@ describe("pages in Bifrost", () => {
 			},
 		]);
 		expect(results.join()).not.toMatch(/Noe mer|Deltakersen|kontakt@|student\.no|Søknad,/);
+	});
+
+	it("gives results per held event, and tells unknown from zero", async () => {
+		const { t, companyId, intern } = await setupIntern();
+		const users = await Promise.all(
+			["ada", "bo", "cy"].map((name) => insertUser(t, `${name}@student.no`)),
+		);
+		const seedEvent = async (
+			title: string,
+			openingDay: string,
+			eventDay: string,
+			attendance: ("confirmed" | "no_show" | undefined)[],
+			participationLimit = 2,
+		) => {
+			const registrationOpens = Date.parse(`${openingDay}T10:00:00Z`);
+			const eventStart = Date.parse(`${eventDay}T16:00:00Z`);
+			const eventId = await insertEvent(t, companyId, {
+				title,
+				registrationOpens,
+				eventStart,
+				participationLimit,
+			});
+			await t.run(async (ctx) => {
+				for (const [index, attendanceStatus] of attendance.entries()) {
+					const user = users[index];
+					if (user)
+						await ctx.db.insert("registrations", {
+							eventId,
+							userId: user._id,
+							status: "registered",
+							registrationTime: registrationOpens + index * 60_000,
+							attendanceStatus,
+						});
+				}
+				const cancelled = users[2];
+				if (title === "Fullt" && cancelled) {
+					const entry = { eventId, userId: cancelled._id };
+					await ctx.db.insert("registrationLog", {
+						...entry,
+						change: "registered",
+						at: registrationOpens + 120_000,
+					});
+					await ctx.db.insert("registrationLog", {
+						...entry,
+						change: "unregistered",
+						fromStatus: "registered",
+						at: eventStart - 3_600_000,
+					});
+				}
+				const invited = users[1];
+				if (title === "Alle kom" && invited)
+					await ctx.db.insert("registrations", {
+						eventId,
+						userId: invited._id,
+						status: "pending",
+						registrationTime: registrationOpens,
+					});
+				await refreshEventStats(ctx, eventId);
+			});
+		};
+		await seedEvent("Fullt", "2026-10-05", "2026-10-20", ["confirmed", "no_show"]);
+		await seedEvent("Uført", "2026-10-06", "2026-10-21", ["confirmed", undefined], 5);
+		await seedEvent("Alle kom", "2026-10-07", "2026-10-22", ["confirmed"], 5);
+		await seedEvent("Før loggen", "2026-08-20", "2026-09-10", ["no_show"]);
+		await seedEvent("Kommende", "2026-12-20", "2026-12-30", [undefined]);
+
+		const { results } = await runLookups(intern, { name: "get_events", args: autumn });
+		const resultByTitle = Object.fromEntries(
+			parseRows(results[0]).map(
+				({ title, registeredCount, attendance, lateCancellations, filledAt }) => [
+					title,
+					{ registeredCount, attendance, lateCancellations, filledAt },
+				],
+			),
+		);
+		expect(resultByTitle).toEqual({
+			Fullt: {
+				registeredCount: 2,
+				attendance: { attended: 1, noShows: 1 },
+				lateCancellations: 1,
+				filledAt: "05.10.2026 12:01",
+			},
+			Uført: {
+				registeredCount: 2,
+				attendance: "ikke ført",
+				lateCancellations: 0,
+				filledAt: "aldri",
+			},
+			"Alle kom": {
+				registeredCount: 1,
+				attendance: { attended: 1, noShows: 0 },
+				lateCancellations: 0,
+				filledAt: "aldri",
+			},
+			"Før loggen": { registeredCount: 1, attendance: { attended: 0, noShows: 1 } },
+			Kommende: { registeredCount: 1 },
+		});
+		expect(results.join()).not.toContain("student.no");
+	});
+
+	it("compares events and says which values exist", async () => {
+		const { intern } = await setupHistory();
+		const buildFilters = (value: string) => [{ dimension: "weekday", values: [value] }];
+		const { results, sources } = await runLookups(
+			intern,
+			{ name: "get_event_figures", args: { groupBy: ["weekday", "company"] } },
+			{
+				name: "get_event_figures",
+				args: { groupBy: ["company"], filters: buildFilters("Fredag") },
+			},
+			{ name: "get_event_figures", args: { groupBy: ["company"], filters: buildFilters("Idag") } },
+		);
+		expect(parseRows(normalizeSpaces(results[0]))).toEqual([
+			{ groups: 1, shown: 1 },
+			expect.objectContaining({
+				weekday: "Tirsdag",
+				company: "Testbedrift",
+				seats: 4,
+				wanted: 2,
+				wantedShare: "50 %",
+				unusedSeats: 2,
+			}),
+		]);
+		expect(results[1]).toBe("Fant ingenting.");
+		expect(results[2]).toContain("Velg blant: Mandag, Tirsdag");
+		expect(sources).toHaveLength(1);
 	});
 
 	it("gives job listings and the semester plan", async () => {

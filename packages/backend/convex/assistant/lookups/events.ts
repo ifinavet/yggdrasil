@@ -1,5 +1,11 @@
-import { formatInsightSemester, type InsightSemester } from "@workspace/shared/insight";
-import { TERM_BY_SEMESTER } from "@workspace/shared/time";
+import {
+	formatInsightSemester,
+	hasFillLog,
+	hasUnregistrationLog,
+	type InsightEvent,
+	type InsightSemester,
+} from "@workspace/shared/insight";
+import { getHourStart, TERM_BY_SEMESTER } from "@workspace/shared/time";
 import { matchesSearch } from "@workspace/shared/utils";
 import { pick } from "convex-helpers";
 import { z } from "zod";
@@ -9,37 +15,55 @@ import { eventSearchInput } from "../eventSearch";
 import { defineLookup, type Lookup, semesterInput } from "./define";
 
 const MAX_MATCHED_EVENTS = 10;
+const MAX_WRITTEN_ANSWERS = 30;
 
 const PERIODS = { draft: "ikke åpnet", open: "åpen", closed: "stengt" };
 
+const getEventResults = (event: InsightEvent) => ({
+	registeredCount: event.registered,
+	attendance: event.fullyRecorded
+		? { attended: event.showedUp, noShows: event.noShows }
+		: "ikke ført",
+	lateCancellations: hasUnregistrationLog(event) ? event.lateUnregistrations : undefined,
+	filledAt: hasFillLog(event) ? (event.filledAt ?? "aldri") : undefined,
+});
+
 export const events: Lookup = defineLookup({
 	description:
-		"Hent arrangementene i ett semester, også tidligere og kommende, med sted, hovedansvarlig, når påmeldingen åpner, og antall påmeldte, plasser og venteliste. Er published false, er arrangementet et utkast.",
+		"Hent arrangementene i ett semester, også tidligere og kommende, med sted, hovedansvarlig, når påmeldingen åpner, og antall påmeldte, plasser og venteliste. Er published false, er arrangementet et utkast. Holdte arrangementer har også oppmøte, avmeldinger det siste døgnet (lateCancellations) og når det ble fullt (filledAt). Mangler et av feltene, er tallet ukjent, ikke null.",
 	input: semesterInput,
-	find: async (ctx, wanted) => ({
-		title: `Arrangementer ${formatInsightSemester(wanted)}`,
-		path: "/events",
-		data: (await ctx.runQuery(api.events.queries.getAll, wanted)).map((event) =>
-			pick(event, [
-				"title",
-				"companyName",
-				"eventStart",
-				"location",
-				"externalEvent",
-				"registeredCount",
-				"participationLimit",
-				"waitlistCount",
-				"registrationOpens",
-				"leadName",
-				"published",
-			]),
-		),
-	}),
+	find: async (ctx, wanted) => {
+		const [semesterEvents, heldEvents] = await Promise.all([
+			ctx.runQuery(api.events.queries.getAll, wanted),
+			ctx.runQuery(api.engagement.insight.events, { now: getHourStart(Date.now()) }),
+		]);
+		const resultsById = new Map(heldEvents.map((event) => [event.id, getEventResults(event)]));
+		return {
+			title: `Arrangementer ${formatInsightSemester(wanted)}`,
+			path: "/events",
+			data: semesterEvents.map((event) => ({
+				...pick(event, [
+					"title",
+					"companyName",
+					"eventStart",
+					"location",
+					"externalEvent",
+					"registeredCount",
+					"participationLimit",
+					"waitlistCount",
+					"registrationOpens",
+					"leadName",
+					"published",
+				]),
+				...resultsById.get(event._id),
+			})),
+		};
+	},
 });
 
 export const eventFeedback: Lookup = defineLookup({
 	description:
-		"Hent hva studentene svarte i tilbakemeldingene på et arrangement, som antall per svar.",
+		"Hent hva studentene svarte i tilbakemeldingene på et arrangement, som antall per svar. written er det studentene skrev med egne ord, uten navn, i tilfeldig rekkefølge, og leftOut er hvor mange svar som ikke er med, eller ukjent når det er flere enn boten kan telle. Fritekstsvar på spørsmål noen har lagt til i skjemaet selv, er ikke med. Er written en setning, er svarene utelatt av den grunnen.",
 	input: semesterInput.extend({
 		about: z.string().min(1).max(100).describe("Ord fra tittelen, eller bedriftens navn."),
 	}),
@@ -48,11 +72,20 @@ export const eventFeedback: Lookup = defineLookup({
 		const matches = all
 			.filter(({ title, companyName }) => matchesSearch([title, companyName], about))
 			.slice(0, MAX_MATCHED_EVENTS);
-		const reports = await Promise.all(
-			matches.map(async ({ _id: eventId, title, companyName, eventStart }) => {
-				const result = await ctx.runQuery(api.feedback.reports.queries.getEventReport, { eventId });
+		const results = await Promise.all(
+			matches.map(async (event) => {
+				const result = await ctx.runQuery(api.feedback.reports.queries.getEventReport, {
+					eventId: event._id,
+				});
 				if (!result?.enabled || !result.report || result.report.status === "building") return [];
-				const { questions, totalResponses } = result.report;
+				return { event, report: result.report };
+			}),
+		);
+		const finishedReports = results.flat();
+		return await Promise.all(
+			finishedReports.map(async ({ event, report }) => {
+				const { _id: eventId, title, companyName, eventStart } = event;
+				const { _id: reportId, questions, totalResponses } = report;
 				return {
 					title: `Tilbakemeldinger på ${title}`,
 					path: `/events/${eventId}/report`,
@@ -66,11 +99,14 @@ export const eventFeedback: Lookup = defineLookup({
 								question: label,
 								answers: buckets.map((bucket) => pick(bucket, ["label", "count"])),
 							})),
+						written: await ctx.runQuery(internal.assistant.writtenAnswers.list, {
+							reportId,
+							limit: Math.floor(MAX_WRITTEN_ANSWERS / finishedReports.length),
+						}),
 					},
 				};
 			}),
 		);
-		return reports.flat();
 	},
 });
 

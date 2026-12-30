@@ -171,7 +171,7 @@ export function getNewestFiles<
 	return [...newest.values()];
 }
 
-const REMOVED = "[fjernet]";
+export const REMOVED = "[fjernet]";
 const NATIONAL_ID = /\b\d{6}[^\S\n]?\d{5}\b/g;
 const BANK_ACCOUNT = /\b\d{4}(?:[^\S\n]|\.)\d{2}(?:[^\S\n]|\.)\d{5}\b/g;
 const PASSWORD_WORD = /passord|password|pin-?kode/i;

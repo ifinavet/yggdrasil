@@ -1,4 +1,4 @@
-import { tool } from "ai";
+import { type ToolExecutionOptions, tool } from "ai";
 import type { Infer } from "convex/values";
 import type { z } from "zod";
 import type { toolCall } from "./schema";
@@ -14,11 +14,14 @@ export type ToolOutput = Readonly<{
 export const defineTool = <Input>(
 	description: string,
 	inputSchema: z.ZodType<Input>,
-	execute: (input: Input) => Promise<ToolOutput>,
+	execute: (
+		input: Input,
+		options: ToolExecutionOptions<unknown>,
+	) => ToolOutput | Promise<ToolOutput>,
 ) =>
 	tool({
 		description,
 		inputSchema,
-		execute: (input: Input) => execute(input),
+		execute,
 		toModelOutput: ({ output }) => ({ type: "text", value: output.text }),
 	});

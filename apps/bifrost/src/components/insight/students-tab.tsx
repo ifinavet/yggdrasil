@@ -13,6 +13,7 @@ import {
 } from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
+import { BarTrack } from "@workspace/ui/components/bar-track";
 import type { FunctionReturnType } from "convex/server";
 import {
 	INSIGHT_LIGHT_COLOR,
@@ -20,7 +21,7 @@ import {
 	RATING_SHADES,
 } from "@/components/common/chart-colors";
 import { AdmissionTrend, buildApplicantBreakdowns } from "./admission-insight";
-import { BarList, type Breakdown, Breakdowns, RowShell, Rows, Track } from "./bars";
+import { BarList, type Breakdown, Breakdowns, RowShell, Rows } from "./bars";
 import { FilterSelect } from "./filter-select";
 import {
 	calculateCeiling,
@@ -493,8 +494,8 @@ function buildChannelBreakdown(
 							}
 						>
 							<div className="grid gap-[3px]">
-								<Track width={current / channelScale} height={8} />
-								<Track
+								<BarTrack width={current / channelScale} height={8} />
+								<BarTrack
 									width={(earlier ?? 0) / channelScale}
 									height={8}
 									color={INSIGHT_LIGHT_COLOR}

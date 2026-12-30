@@ -1,5 +1,5 @@
 import { defineTable } from "convex/server";
-import { v } from "convex/values";
+import { type Infer, v } from "convex/values";
 import { buildLiteralUnion } from "../lib/validators";
 import { AREA_KEYS } from "./scope";
 
@@ -26,11 +26,22 @@ export const toolCall = v.object({
 	outcome: v.optional(buildLiteralUnion(["empty", "failed"])),
 });
 
+export const chart = v.object({
+	kind: buildLiteralUnion(["bar", "line", "grid"]),
+	title: v.string(),
+	unit: v.optional(v.string()),
+	series: v.array(v.string()),
+	points: v.array(v.object({ label: v.string(), values: v.array(v.union(v.number(), v.null())) })),
+});
+
+export type Chart = Infer<typeof chart>;
+
 export const answerFields = {
 	text: v.string(),
 	sources: v.array(v.object(sourceFields)),
 	proposals: v.optional(v.array(v.id("assistantProposals"))),
 	toolCalls: v.optional(v.array(toolCall)),
+	charts: v.optional(v.array(chart)),
 };
 
 export const card = v.object({
@@ -76,9 +87,13 @@ export const assistantSchema = {
 		documentId: v.id("assistantDocuments"),
 		area,
 		content: v.string(),
+		words: v.optional(v.string()),
+		wordsDueAt: v.optional(v.number()),
 	})
 		.index("by_documentId", ["documentId"])
-		.searchIndex("search_content", { searchField: "content", filterFields: ["area"] }),
+		.index("by_words_and_wordsDueAt", ["words", "wordsDueAt"])
+		.searchIndex("search_content", { searchField: "content", filterFields: ["area"] })
+		.searchIndex("search_words", { searchField: "words", filterFields: ["area"] }),
 
 	assistantProgress: defineTable({
 		userId: v.id("users"),
@@ -101,6 +116,14 @@ export const assistantSchema = {
 		question: v.string(),
 		answer: v.object(answerFields),
 	}).index("by_conversationId", ["conversationId"]),
+
+	assistantReports: defineTable({
+		turnId: v.id("assistantTurns"),
+		comment: v.optional(v.string()),
+		handledAt: v.optional(v.number()),
+	})
+		.index("by_turnId", ["turnId"])
+		.index("by_handledAt", ["handledAt"]),
 
 	assistantProposals: defineTable({
 		userId: v.id("users"),

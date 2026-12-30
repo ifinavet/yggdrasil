@@ -24,6 +24,7 @@ import {
 	getOsloDay,
 	HOUR_MS,
 	MINUTE_MS,
+	PRESENTATION_WEEKDAYS,
 	TERM_BY_SEMESTER,
 } from "@workspace/shared/time";
 import type { WithoutSystemFields } from "convex/server";
@@ -109,7 +110,6 @@ const TIMESLOTS = [
 	{ time: "17:15", appeal: 1.1 },
 	{ time: "18:15", appeal: 0.9 },
 ] as const;
-const WEEKDAY_APPEAL: Record<number, number> = { 1: 0.9, 2: 1.05, 3: 1, 4: 1.05, 5: 0.7 };
 const YEAR_WEIGHTS = [
 	{ year: 1, share: 0.2, eagerness: 1.3 },
 	{ year: 2, share: 0.3, eagerness: 0.7 },
@@ -982,9 +982,8 @@ export const insertPastEvents = internalMutation({
 		const { eagerness, enrolledFrom } = await loadStudentTraits(ctx, userIds);
 		const eventPlans: PastEventPlan[] = [];
 		for (let day = from; day < until; day += DAY_MS) {
-			const weekday = Number(formatOsloDate(day, "i"));
-			const appeal = WEEKDAY_APPEAL[weekday];
-			if (appeal === undefined || random.next() > 0.32) continue;
+			const isEventDay = PRESENTATION_WEEKDAYS.includes(Number(formatOsloDate(day, "i")));
+			if (!isEventDay || random.next() > 0.8) continue;
 
 			const companyIndex = pickWeightedSample(
 				random,
@@ -997,7 +996,7 @@ export const insertPastEvents = internalMutation({
 			const registrationOpens = buildOsloTime(eventStart - 14 * DAY_MS, "12:00");
 			const participationLimit = random.pick(PARTICIPATION_LIMITS);
 			const company = COMPANIES[companyIndex] as (typeof COMPANIES)[number];
-			const interest = company.popularity * slot.appeal * appeal * (0.55 + random.next() * 0.55);
+			const interest = company.popularity * slot.appeal * (0.55 + random.next() * 0.55);
 			const enrolled = userIds.filter((userId) => (enrolledFrom.get(userId) ?? 0) <= day);
 			const interested = Math.min(enrolled.length, Math.round(participationLimit * interest));
 			const registeredCount = Math.min(participationLimit, interested);

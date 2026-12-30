@@ -60,13 +60,16 @@ export function createTools(ctx: ActionCtx, sources: SourceList) {
 
 	const fromBifrost = Object.entries(LOOKUPS).map(([name, { description, input, find }]) => [
 		name,
-		createTool(description, input, async (args) => [await find(ctx, args)].flat().map(toEntry)),
+		createTool(description, input, async (args) => {
+			const lookupResult = await find(ctx, args);
+			return typeof lookupResult === "string" ? lookupResult : [lookupResult].flat().map(toEntry);
+		}),
 	]);
 
 	return {
 		...Object.fromEntries(fromBifrost),
 		search_documents: createTool(
-			"Søk i dokumentene og ressursene. Søket finner bare eksakte ord, så gi flere korte søk med synonymer, forkortelser og bøyninger, for eksempel bedpres og bedriftspresentasjon. Regnskap, budsjett, overskudd per år, semesterplaner med ansvarlige og kontaktpersoner i bedriftene, medieplanen og oversikten over hvilke bedrifter som har svart ligger også her. Gir utdrag, ikke hele dokumenter.",
+			"Søk i dokumentene og ressursene. Søket finner bare eksakte ord, så gi flere korte søk med synonymer, forkortelser og bøyninger, for eksempel bedpres og bedriftspresentasjon. Regnskap, budsjett, overskudd per år, semesterplaner med ansvarlige og kontaktpersoner i bedriftene, medieplanen og oversikten over hvilke bedrifter som har svart ligger også her. Gir utdrag, ikke hele dokumenter. Et treff kan handle om det du søker etter uten at utdraget viser det, så les dokumentet med read_document når utdraget ikke gir svaret.",
 			z.object({ queries: z.array(z.string().min(1).max(200)).min(1).max(4), area }),
 			(input) => ctx.runQuery(internal.assistant.library.search, input),
 		),

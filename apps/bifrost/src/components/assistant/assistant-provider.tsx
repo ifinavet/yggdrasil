@@ -3,10 +3,12 @@
 import { createContext, type ReactNode, useContext, useState } from "react";
 import { useConversation } from "./use-conversation";
 
-function useAssistantState() {
+type AssistantView = "conversation" | "history" | "reports";
+
+function useAssistantState(isAdmin: boolean) {
 	const conversation = useConversation();
 	const [open, setOpen] = useState(false);
-	const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+	const [view, setView] = useState<AssistantView>("conversation");
 	const [seenId, setSeenId] = useState<string>();
 	const latest = conversation.turns.at(-1);
 
@@ -20,8 +22,9 @@ function useAssistantState() {
 		conversation,
 		open,
 		setOpen,
-		isHistoryOpen,
-		setIsHistoryOpen,
+		view,
+		setView,
+		isAdmin,
 		setSeenId,
 		status: getStatus(),
 	};
@@ -29,8 +32,11 @@ function useAssistantState() {
 
 const AssistantContext = createContext<ReturnType<typeof useAssistantState> | null>(null);
 
-export function AssistantProvider({ children }: Readonly<{ children: ReactNode }>) {
-	return <AssistantContext value={useAssistantState()}>{children}</AssistantContext>;
+export function AssistantProvider({
+	isAdmin,
+	children,
+}: Readonly<{ isAdmin: boolean; children: ReactNode }>) {
+	return <AssistantContext value={useAssistantState(isAdmin)}>{children}</AssistantContext>;
 }
 
 export function useAssistant() {

@@ -9,7 +9,7 @@ import { ThemeProvider } from "next-themes";
 import { Suspense } from "react";
 import { AppSkeleton } from "@/components/common/app-skeleton";
 import "./globals.css";
-import { getAuthToken, hasBasicRights } from "@workspace/auth";
+import { getAuthToken, hasAdminRights, hasBasicRights } from "@workspace/auth";
 import ConvexClientProvider from "@workspace/auth/convex-client";
 import { api } from "@workspace/backend/convex/api";
 import { fetchQuery } from "convex/nextjs";
@@ -72,7 +72,11 @@ async function getMissingContact() {
 }
 
 async function AuthorizedContent({ children }: Readonly<{ children: React.ReactNode }>) {
-	const [hasRights, missingContact] = await Promise.all([hasBasicRights(), getMissingContact()]);
+	const [hasRights, isAdmin, missingContact] = await Promise.all([
+		hasBasicRights(),
+		hasAdminRights(),
+		getMissingContact(),
+	]);
 
 	if (!hasRights) {
 		return <UnauthorizedPage />;
@@ -81,7 +85,7 @@ async function AuthorizedContent({ children }: Readonly<{ children: React.ReactN
 	return (
 		<>
 			<BifrostSidebar />
-			<AssistantProvider>
+			<AssistantProvider isAdmin={isAdmin}>
 				<SidebarInset className="max-h-full min-w-0 max-md:has-[[data-assistant-button]]:pb-16">
 					<AssistantLauncher />
 					<Header />

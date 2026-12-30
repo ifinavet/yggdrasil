@@ -32,6 +32,11 @@ const TOOLS: Readonly<Record<string, Tool>> = {
 	get_board_meetings: { icon: Database, verb: FETCH, object: "styremøter" },
 	get_companies: { icon: Database, verb: FETCH, object: "bedrifter" },
 	get_event_feedback: { icon: Database, verb: FETCH, object: "tilbakemeldinger" },
+	get_event_figures: {
+		icon: ChartNoAxesColumn,
+		verb: { active: "Sammenligner", finished: "Sammenlignet", failed: "Klarte ikke å sammenligne" },
+		object: "arrangementer",
+	},
 	get_event_tasks: { icon: ListChecks, verb: FETCH, object: "sjekklisten" },
 	get_events: { icon: Database, verb: FETCH, object: "arrangementer" },
 	get_job_listings: { icon: Database, verb: FETCH, object: "stillingsannonser" },
@@ -39,6 +44,7 @@ const TOOLS: Readonly<Record<string, Tool>> = {
 	get_products: { icon: Database, verb: FETCH, object: "produkter" },
 	get_semester_plan: { icon: Database, verb: FETCH, object: "semesterplanen" },
 	get_statistics: { icon: ChartNoAxesColumn, verb: FETCH, object: "statistikk" },
+	get_study_programs: { icon: ChartNoAxesColumn, verb: FETCH, object: "tall per studieprogram" },
 	get_web_traffic: { icon: ChartNoAxesColumn, verb: FETCH, object: "besøkstall" },
 	list_documents: { icon: FileText, verb: READ, object: "dokumentlisten" },
 	propose_action: { icon: Pencil, verb: SUGGEST, object: "et forslag" },
@@ -47,6 +53,7 @@ const TOOLS: Readonly<Record<string, Tool>> = {
 	search_code: { icon: Code, verb: SEARCH, object: "i koden" },
 	search_documents: { icon: Search, verb: SEARCH, object: "i dokumentene" },
 	search_web: { icon: Globe, verb: SEARCH, object: "på nettet" },
+	show_chart: { icon: ChartNoAxesColumn, verb: SUGGEST, object: "et diagram" },
 };
 
 const getTool = (name: string) => TOOLS[name] ?? UNKNOWN_TOOL;
