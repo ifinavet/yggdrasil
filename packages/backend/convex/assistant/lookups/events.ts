@@ -9,6 +9,7 @@ import { eventSearchInput } from "../eventSearch";
 import { defineLookup, type Lookup, semesterInput } from "./define";
 
 const MAX_MATCHED_EVENTS = 10;
+const MAX_WRITTEN_ANSWERS = 30;
 
 const PERIODS = { draft: "ikke åpnet", open: "åpen", closed: "stengt" };
 
@@ -39,7 +40,7 @@ export const events: Lookup = defineLookup({
 
 export const eventFeedback: Lookup = defineLookup({
 	description:
-		"Hent hva studentene svarte i tilbakemeldingene på et arrangement, som antall per svar.",
+		"Hent hva studentene svarte i tilbakemeldingene på et arrangement, som antall per svar. written er det studentene skrev med egne ord, uten navn, i tilfeldig rekkefølge, og leftOut er hvor mange svar som ikke er med.",
 	input: semesterInput.extend({
 		about: z.string().min(1).max(100).describe("Ord fra tittelen, eller bedriftens navn."),
 	}),
@@ -66,6 +67,10 @@ export const eventFeedback: Lookup = defineLookup({
 								question: label,
 								answers: buckets.map((bucket) => pick(bucket, ["label", "count"])),
 							})),
+						written: await ctx.runQuery(internal.assistant.writtenAnswers.list, {
+							reportId: result.report._id,
+							limit: Math.floor(MAX_WRITTEN_ANSWERS / matches.length),
+						}),
 					},
 				};
 			}),
