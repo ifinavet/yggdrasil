@@ -79,6 +79,7 @@ describe("orders from companies", () => {
 			},
 			{ label: "Pris", to: expect.stringMatching(/^5\s000/) },
 			{ label: "E-post til", to: "ada@example.test" },
+			{ label: "Faktura", to: "Legges i listen over fakturaer som skal sendes" },
 		]);
 		expect(await getOrder()).toMatchObject({ status: "published", decidedBy: intern._id });
 		expect(await listListings()).toMatchObject([{ title: "Utvikler", published: true }]);
