@@ -27,7 +27,6 @@ import {
 } from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
 import { BarTrack } from "@workspace/ui/components/bar-track";
-import { useQuery } from "convex/react";
 import Link from "next/link";
 import {
 	INSIGHT_ACCENT_COLOR,
@@ -35,11 +34,13 @@ import {
 	INSIGHT_NEUTRAL_COLOR,
 	PRIMARY_SERIES_COLOR,
 } from "@/components/common/chart-colors";
+import { useStableQuery } from "@/hooks/use-stable-query";
 import { buildDotBreakdown, sortRowsByMissed } from "./attendance-dots";
 import { BarTable, type Breakdown, Breakdowns, RowShell, Rows } from "./bars";
 import { FilterSelect } from "./filter-select";
 import { formatWholePercent } from "./format";
 import { buildTrendColumns, getScopeCode, useInsight } from "./insight-context";
+import { InsightSkeleton } from "./insight-skeleton";
 import { useSeasonFilter } from "./season-filter";
 import { TipMuted } from "./tooltip";
 import { TrendPanel } from "./trend-chart";
@@ -100,8 +101,9 @@ function sortPrograms(rows: readonly AttendanceRow[]) {
 export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEvent[] }>) {
 	const { now, semesters, scope, season, running, open, params } = useInsight();
 	const seasonFilter = useSeasonFilter();
-	const detail = useQuery(api.engagement.insight.attendanceDetail, { now });
+	const detail = useStableQuery(api.engagement.insight.attendanceDetail, { now });
 	const product = params.get("foodProduct");
+	if (!detail) return <InsightSkeleton />;
 
 	const outcomes = calculateSemesterValues(events, semesters, getOutcome);
 	const lastYear = calculateLastYearValue(events, now, getOutcome);
@@ -164,7 +166,7 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 	const foodEvents = filterProduct(scoped, product);
 	const foods = buildFoodBuckets(foodEvents.filter((event) => event.fullyRecorded));
 
-	const repeatRows = (detail?.repeat ?? []).filter(
+	const repeatRows = detail.repeat.filter(
 		(entry) => scope === "all" || entry.code === formatSemesterCode(scope),
 	);
 	const repeatTotals = repeatRows.reduce(
@@ -179,10 +181,10 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 	const repeatShare = calculateRatio(repeatTotals.repeats, repeatTotals.noShows);
 	const repeaterShare = calculateRatio(repeatTotals.repeaterSeats, repeatTotals.seats);
 	const openScope = scope !== "all" && isSameSemester(scope, open);
-	const kullRows = openScope ? (detail?.kull ?? []) : [];
-	const programRows = openScope ? sortPrograms(detail?.program ?? []) : [];
+	const kullRows = openScope ? detail.kull : [];
+	const programRows = openScope ? sortPrograms(detail.program) : [];
 
-	const newcomerEntries = (detail?.newcomers ?? []).filter(
+	const newcomerEntries = detail.newcomers.filter(
 		(entry) => scope === "all" || entry.code === formatSemesterCode(scope),
 	);
 	const newcomerTotals = newcomerEntries.reduce(

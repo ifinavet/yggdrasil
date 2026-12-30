@@ -9,7 +9,7 @@ import { DataTable } from "../common/tables/table";
 export function StudentTable<T extends { id: string; name: string }>({
 	columns,
 	data,
-}: Readonly<{ columns: ColumnDef<DataTableFeatures, T>[]; data: T[] }>) {
+}: Readonly<{ columns: ColumnDef<DataTableFeatures, T>[]; data: T[] | undefined }>) {
 	const router = useRouter();
 
 	const numbered = useMemo<ColumnDef<DataTableFeatures, T>[]>(

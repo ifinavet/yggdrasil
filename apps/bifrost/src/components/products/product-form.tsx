@@ -23,6 +23,7 @@ import { AffixInput } from "@workspace/ui/components/products/affix-input";
 import { Heading } from "@workspace/ui/components/title";
 import { Plus, X } from "lucide-react";
 import type { ReactNode } from "react";
+import { DETAIL_COLUMNS } from "../common/layout-classes";
 import {
 	buildEmptyTierValues,
 	calculateGrossOre,
@@ -120,7 +121,7 @@ export default function ProductForm({
 				</div>
 			</div>
 
-			<div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+			<div className={DETAIL_COLUMNS}>
 				<div className="flex min-w-0 flex-col gap-4">
 					<Panel>
 						<PanelBody className="flex flex-col gap-4">

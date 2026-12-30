@@ -6,6 +6,7 @@ import { buildMonotonePath, sampleEvenPoints } from "@workspace/shared/insight";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
+import { LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Table } from "@workspace/ui/components/table";
@@ -394,9 +395,11 @@ export function LiveStrip({
 
 	if (!data) {
 		return (
-			<Box tone="plain" className="p-4" aria-busy>
-				<Skeleton className="h-4 w-48" />
-			</Box>
+			<LoadingRegion label="Laster kommende arrangementer">
+				<Box tone="plain" className="p-4">
+					<Skeleton className="h-4 w-48" />
+				</Box>
+			</LoadingRegion>
 		);
 	}
 	if (data.events.length === 0) return null;

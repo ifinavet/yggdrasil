@@ -4,6 +4,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { isBoardMember } from "@workspace/shared/organization/position";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
+import { CardSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { SearchSelect } from "@workspace/ui/components/search-select";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation, useQuery } from "convex/react";
@@ -15,7 +16,13 @@ export function PlanAccessCard({ className }: Readonly<{ className?: string }>) 
 	const setPlanners = useMutation(api.semesterPlanning.access.setPlanners);
 	const { run } = useAsyncAction((message) => toast.error(message));
 
-	if (!rights || !internals) return null;
+	if (!rights || !internals) {
+		return (
+			<LoadingRegion label="Laster tilgang">
+				<CardSkeleton className={className} />
+			</LoadingRegion>
+		);
+	}
 	const nonBoardInternals = internals.filter((internal) => !isBoardMember(internal));
 
 	return (

@@ -24,6 +24,7 @@ import {
 	DialogTitle,
 } from "@workspace/ui/components/dialog";
 import { Label } from "@workspace/ui/components/label";
+import { TextSkeleton } from "@workspace/ui/components/loading-skeletons";
 import { SafeHtml } from "@workspace/ui/components/safe-html";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { cn } from "@workspace/ui/lib/utils";
@@ -59,10 +60,16 @@ function OrderReviewContent({
 
 	if (order === undefined || settings === undefined) {
 		return (
-			<DialogHeader>
-				<DialogTitle>Bestilling</DialogTitle>
-				<DialogDescription>Henter bestillingen …</DialogDescription>
-			</DialogHeader>
+			<>
+				<DialogHeader>
+					<DialogTitle>Bestilling</DialogTitle>
+					<DialogDescription className="sr-only">Henter bestillingen</DialogDescription>
+				</DialogHeader>
+				<div inert className="space-y-8">
+					<TextSkeleton lines={4} />
+					<TextSkeleton lines={6} />
+				</div>
+			</>
 		);
 	}
 	if (order === null) {

@@ -3,7 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { Box } from "@workspace/ui/components/box";
-import { Skeleton } from "@workspace/ui/components/skeleton";
+import { ListSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { Heading } from "@workspace/ui/components/title";
 import { useQuery } from "convex/react";
 import Link from "next/link";
@@ -21,11 +21,9 @@ export function CompanyHistory({ companyId }: Readonly<{ companyId: Id<"companie
 
 	if (history === undefined) {
 		body = (
-			<Box className="space-y-3 p-4">
-				<Skeleton className="h-5 w-2/3" />
-				<Skeleton className="h-5 w-1/2" />
-				<Skeleton className="h-5 w-3/5" />
-			</Box>
+			<LoadingRegion label="Laster historikk">
+				<ListSkeleton rows={3} />
+			</LoadingRegion>
 		);
 	} else if (history.length === 0) {
 		body = (

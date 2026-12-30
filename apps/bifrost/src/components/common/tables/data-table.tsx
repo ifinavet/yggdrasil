@@ -9,6 +9,7 @@ import {
 	useTable,
 } from "@tanstack/react-table";
 import { Box } from "@workspace/ui/components/box";
+import { TableRowsSkeleton } from "@workspace/ui/components/loading-skeletons";
 import {
 	Table,
 	TableBody,
@@ -22,6 +23,8 @@ import type { ReactNode } from "react";
 import { isRowClick } from "./row-click";
 
 const features = tableFeatures({});
+
+const NO_ROWS: never[] = [];
 
 export type DataTableFeatures = typeof features;
 
@@ -37,19 +40,21 @@ export type DataTableStyles = {
 export default function BaseDataTable<TData extends RowData>({
 	columns,
 	data,
+	loadingRows,
 	emptyMessage,
 	styles = {},
 	onRowClick,
 }: Readonly<{
 	columns: ColumnDef<DataTableFeatures, TData>[];
-	data: TData[];
+	data: TData[] | undefined;
+	loadingRows?: number;
 	emptyMessage: ReactNode;
 	styles?: DataTableStyles;
 	onRowClick?: (row: Row<DataTableFeatures, TData>) => void;
 }>) {
 	const table = useTable({
 		features,
-		data,
+		data: data ?? NO_ROWS,
 		columns,
 	});
 
@@ -73,30 +78,30 @@ export default function BaseDataTable<TData extends RowData>({
 					))}
 				</TableHeader>
 				<TableBody>
-					{rows.length ? (
-						rows.map((row) => {
-							const onClick = clickRow(row);
-							return (
-								<TableRow
-									key={row.id}
-									className={cn(onClick && "cursor-pointer", styles.row)}
-									onClick={
-										onClick
-											? (event) => {
-													if (isRowClick(event.currentTarget, event.target as Element)) onClick();
-												}
-											: undefined
-									}
-								>
-									{row.getAllCells().map((cell) => (
-										<TableCell key={cell.id}>
-											{flexRender(cell.column.columnDef.cell, cell.getContext())}
-										</TableCell>
-									))}
-								</TableRow>
-							);
-						})
-					) : (
+					{!data && <TableRowsSkeleton columns={columns.length} rows={loadingRows} />}
+					{rows.map((row) => {
+						const onClick = clickRow(row);
+						return (
+							<TableRow
+								key={row.id}
+								className={cn(onClick && "cursor-pointer", styles.row)}
+								onClick={
+									onClick
+										? (event) => {
+												if (isRowClick(event.currentTarget, event.target as Element)) onClick();
+											}
+										: undefined
+								}
+							>
+								{row.getAllCells().map((cell) => (
+									<TableCell key={cell.id}>
+										{flexRender(cell.column.columnDef.cell, cell.getContext())}
+									</TableCell>
+								))}
+							</TableRow>
+						);
+					})}
+					{data?.length === 0 && (
 						<TableRow>
 							<TableCell colSpan={columns.length} className={cn("text-center", styles.emptyCell)}>
 								{emptyMessage}

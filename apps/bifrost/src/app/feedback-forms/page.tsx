@@ -3,11 +3,12 @@ import { Heading } from "@workspace/ui/components/title";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
+import { PageSkeleton } from "@/components/common/page-skeleton";
 import { FeedbackForms } from "@/components/feedback/feedback-forms";
 
 export default function Page() {
 	return (
-		<Suspense fallback={<p>Henter skjemaer …</p>}>
+		<Suspense fallback={<PageSkeleton label="Henter skjemaer" />}>
 			<AuthorizedForms />
 		</Suspense>
 	);

@@ -14,6 +14,7 @@ import {
 	FieldError,
 	FieldLabel,
 } from "@workspace/ui/components/field";
+import { CardSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import {
 	Select,
 	SelectContent,
@@ -30,7 +31,13 @@ import { z } from "zod";
 const settingsSchema = z.object({ enabled: z.boolean(), formId: z.string() });
 export function EventFeedbackSettings({ eventId }: Readonly<{ eventId: Id<"events"> }>) {
 	const settings = useQuery(api.feedback.events.getEventFeedbackSettings, { eventId });
-	if (!settings) return <output>Henter innstillinger …</output>;
+	if (!settings) {
+		return (
+			<LoadingRegion label="Henter innstillinger">
+				<CardSkeleton lines={5} />
+			</LoadingRegion>
+		);
+	}
 	return <SettingsForm eventId={eventId} settings={settings} />;
 }
 function SettingsForm({

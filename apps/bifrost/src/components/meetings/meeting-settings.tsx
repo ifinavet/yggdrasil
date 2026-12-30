@@ -24,9 +24,9 @@ import {
 	SelectField,
 	TextField,
 } from "@workspace/ui/components/form-fields";
+import { FormSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { Note } from "@workspace/ui/components/note";
 import { SearchSelect } from "@workspace/ui/components/search-select";
-import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Heading } from "@workspace/ui/components/title";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useAction, useMutation, useQuery } from "convex/react";
@@ -298,7 +298,9 @@ export function MeetingSettings() {
 		<div className="grid gap-6">
 			<Heading>Innstillinger for styremøter</Heading>
 			{saved === undefined || members === undefined ? (
-				<Skeleton className="h-96 w-full" />
+				<LoadingRegion label="Laster innstillinger">
+					<FormSkeleton fields={5} actions={2} />
+				</LoadingRegion>
 			) : (
 				<SettingsForm saved={saved} members={members} />
 			)}

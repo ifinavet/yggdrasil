@@ -80,7 +80,7 @@ export default function StudentsOverview() {
 					className="max-w-[80ch]"
 				/>
 			</div>
-			<StudentTable columns={columns} data={data} />
+			<StudentTable columns={columns} data={status === "LoadingFirstPage" ? undefined : data} />
 			<Button
 				onClick={() => loadMore(25)}
 				disabled={status !== "CanLoadMore"}

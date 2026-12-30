@@ -3,7 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
-import { Skeleton } from "@workspace/ui/components/skeleton";
+import { ListSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { Heading } from "@workspace/ui/components/title";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -67,7 +67,10 @@ export function MeetingOverview() {
 					<PastMeetings past={meetings.past} archive={archive} />
 				</>
 			) : (
-				<Skeleton className="h-96 w-full" />
+				<LoadingRegion label="Laster møter" className="grid gap-6">
+					<ListSkeleton rows={1} />
+					<ListSkeleton rows={5} />
+				</LoadingRegion>
 			)}
 		</div>
 	);

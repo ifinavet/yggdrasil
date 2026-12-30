@@ -7,6 +7,7 @@ import { readSlackConfig } from "../../iam/config";
 import { createSlackClient, type SlackClient } from "../../iam/slack";
 import { buildLiteralUnion } from "../../lib/validators";
 import { type Chart, slackCard, slackThreadKey } from "../schema";
+import { createNameLoader, loadThreadMessages } from "./context";
 import { buildAnswerMessages, buildChartMessage, buildProposalMessage } from "./messages";
 import { readQuestion } from "./question";
 import { PROPOSAL_RESPONSES } from "./requests";
@@ -89,15 +90,22 @@ export const answerMessage = internalAction({
 			await slack.setThreadStatus(channel, threadTs, STATUS).catch(console.error);
 			const bot = await slack.identifyBot();
 			const client = await createUserClient(ctx, slack, { slackUserId, teamId: bot.teamId });
-			const question = await readQuestion(
-				message.text,
-				bot.userId,
-				async (id) => (await slack.loadUser(id)).name,
-			);
+			const loadName = createNameLoader(slack);
+			const { messageTs } = message;
+			const [question, thread] = await Promise.all([
+				readQuestion(message.text, bot.userId, loadName),
+				loadThreadMessages(slack, { channel, threadTs, messageTs }, bot.userId, loadName).catch(
+					(error) => {
+						console.error("Could not read the Slack thread", error);
+						return [];
+					},
+				),
+			]);
 			const reply = await client.action(api.assistant.chat.ask, {
 				conversationId,
 				question,
-				questionId: `${channel}:${message.messageTs}`,
+				questionId: `${channel}:${messageTs}`,
+				thread,
 			});
 			conversationId = reply.conversationId;
 			for (const part of buildAnswerMessages(reply.answer))

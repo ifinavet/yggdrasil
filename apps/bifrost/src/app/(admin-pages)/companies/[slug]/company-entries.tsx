@@ -4,6 +4,7 @@ import type { Id } from "@workspace/backend/convex/dataModel";
 import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
+import { ListSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { Heading } from "@workspace/ui/components/title";
 import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { Pencil, Plus, Trash2 } from "lucide-react";
@@ -14,7 +15,7 @@ export const ENTRY_LINK = "block w-fit max-w-full wrap-anywhere text-primary hov
 
 export function CompanyEntries<Entry extends { _id: string }>({
 	title,
-	entries = [],
+	entries,
 	getName,
 	renderEntry,
 	renderForm,
@@ -22,7 +23,7 @@ export function CompanyEntries<Entry extends { _id: string }>({
 	removeErrorMessage,
 }: Readonly<{
 	title: string;
-	entries?: readonly Entry[];
+	entries: readonly Entry[] | undefined;
 	getName: (entry: Entry) => string;
 	renderEntry: (entry: Entry) => ReactNode;
 	renderForm: (onClose: () => void, entry?: Entry) => ReactNode;
@@ -51,10 +52,15 @@ export function CompanyEntries<Entry extends { _id: string }>({
 					Legg til
 				</Button>
 			</div>
-			{(isAdding || entries.length > 0) && (
+			{!entries && (
+				<LoadingRegion>
+					<ListSkeleton rows={1} />
+				</LoadingRegion>
+			)}
+			{(isAdding || (entries && entries.length > 0)) && (
 				<Box as="ul" divided>
 					{isAdding && <li className="p-4">{renderForm(close)}</li>}
-					{entries.map((entry) =>
+					{entries?.map((entry) =>
 						entry._id === editing ? (
 							<li key={entry._id} className="p-4">
 								{renderForm(close, entry)}

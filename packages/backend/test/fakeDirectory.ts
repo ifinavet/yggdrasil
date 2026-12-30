@@ -296,6 +296,7 @@ export function createFakeDirectory() {
 		const blocks = params.get("blocks");
 		channel.messages.unshift({
 			ts,
+			user: SLACK_BOT_ID,
 			text: params.get("text") ?? "",
 			thread_ts: params.get("thread_ts") ?? undefined,
 			blocks: blocks ? JSON.parse(blocks) : undefined,
@@ -303,6 +304,20 @@ export function createFakeDirectory() {
 			metadata: metadata ? JSON.parse(metadata) : undefined,
 		});
 		return ok({ ts, channel: channel.id });
+	}
+
+	function listThreadMessages(channel: FakeSlackChannel, params: SlackParams) {
+		const threadTs = params.get("ts");
+		const messages = channel.messages
+			.filter(({ ts, thread_ts }) => ts === threadTs || thread_ts === threadTs)
+			.filter(({ ts }) => Number(ts) < Number(params.get("latest") ?? Number.POSITIVE_INFINITY))
+			.sort((a, b) => Number(a.ts) - Number(b.ts));
+		const start = Number(params.get("cursor") ?? 0);
+		const end = start + Number(params.get("limit") ?? 1000);
+		return ok({
+			messages: messages.slice(start, end),
+			response_metadata: { next_cursor: end < messages.length ? String(end) : "" },
+		});
 	}
 
 	function updateSlackMessage(channel: FakeSlackChannel, params: SlackParams) {
@@ -330,6 +345,7 @@ export function createFakeDirectory() {
 		"conversations.info": (channel) => ok({ channel }),
 		"conversations.members": (channel) => ok({ members: channel.members }),
 		"conversations.history": (channel) => ok({ messages: channel.messages }),
+		"conversations.replies": listThreadMessages,
 		"conversations.setPurpose": (channel, params) => {
 			channel.purpose = { value: params.get("purpose") ?? "" };
 			return ok();

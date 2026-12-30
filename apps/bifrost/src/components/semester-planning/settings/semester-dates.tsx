@@ -17,7 +17,7 @@ import { createContext, useContext, useMemo, useState } from "react";
 import type { DayButtonProps, MonthProps } from "react-day-picker";
 import { toast } from "sonner";
 import { formatShortDay } from "../format";
-import { buildCalendarProps, CALENDAR_CELL } from "../semester-calendar";
+import { buildCalendarProps, CALENDAR_CELL, MONTH_GRID } from "../semester-calendar";
 
 type SemesterDate = Doc<"semesterDates">;
 
@@ -55,11 +55,7 @@ export function SemesterDates({
 	return (
 		<SemesterDatesContext.Provider value={context}>
 			<Calendar
-				{...buildCalendarProps(
-					first,
-					last,
-					"grid grid-cols-[repeat(auto-fill,minmax(min(15.5rem,100%),1fr))] gap-4",
-				)}
+				{...buildCalendarProps(first, last, MONTH_GRID)}
 				mode="single"
 				selected={openDate ? parseISO(openDate) : undefined}
 				onSelect={(day) => setOpenDate(day ? toIsoDay(day) : null)}

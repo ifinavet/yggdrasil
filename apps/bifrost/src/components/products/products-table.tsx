@@ -2,6 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import { formatProductPrice } from "@workspace/shared/products";
+import { TableRowsSkeleton } from "@workspace/ui/components/loading-skeletons";
 import {
 	ProductCategoryBadge,
 	ProductStatusBadge,
@@ -34,9 +35,7 @@ export function ProductsTable() {
 		if (isEmpty) void setup({});
 	}, [isEmpty, setup]);
 
-	if (!products) return null;
-
-	const ids = products.map((product) => product._id);
+	const ids = products?.map((product) => product._id) ?? [];
 	const move = async (index: number, offset: number) => {
 		setReordering(true);
 		await notifyProductMutation(
@@ -59,7 +58,8 @@ export function ProductsTable() {
 				</TableRow>
 			</TableHeader>
 			<TableBody>
-				{products.map((product, index) => (
+				{!products && <TableRowsSkeleton columns={5} cellClassName={LIST_CELL} />}
+				{products?.map((product, index) => (
 					<TableRow key={product._id}>
 						<TableCell className={LIST_CELL}>
 							<Link

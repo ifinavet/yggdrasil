@@ -4,6 +4,7 @@ import { api } from "@workspace/backend/convex/api";
 import { formatSemesterName, isActiveStatus } from "@workspace/shared/semester/labels";
 import { Button } from "@workspace/ui/components/button";
 import { CompanyLogo } from "@workspace/ui/components/company-logo";
+import { LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { Panel } from "@workspace/ui/components/panel";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Heading } from "@workspace/ui/components/title";
@@ -12,6 +13,7 @@ import { CalendarDays, ExternalLink, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { DETAIL_COLUMNS } from "@/components/common/layout-classes";
 import { EventChecklistById } from "@/components/events/event-checklist-panel";
 import { formatMoment } from "../format";
 import { SemesterplanBreadcrumb } from "../semesterplan-breadcrumb";
@@ -95,7 +97,7 @@ export function ApplicationPage({
 			</div>
 
 			{context ? (
-				<div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+				<div className={DETAIL_COLUMNS}>
 					<div className="flex min-w-0 flex-col gap-4">
 						{application.status === "confirmed" && application.eventId ? (
 							<EventChecklistById eventId={application.eventId} />
@@ -196,7 +198,7 @@ function EventButton({ details }: Readonly<{ details: ApplicationDetails }>) {
 
 export function ApplicationSkeleton() {
 	return (
-		<div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+		<LoadingRegion label="Laster søknaden" className={DETAIL_COLUMNS}>
 			<div className="grid gap-4">
 				<Skeleton className="h-36 rounded-lg" />
 				<Skeleton className="h-56 rounded-lg" />
@@ -207,6 +209,6 @@ export function ApplicationSkeleton() {
 				<Skeleton className="h-28 rounded-lg" />
 				<Skeleton className="h-60 rounded-lg" />
 			</div>
-		</div>
+		</LoadingRegion>
 	);
 }
