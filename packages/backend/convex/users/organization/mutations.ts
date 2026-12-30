@@ -74,7 +74,8 @@ export const upsertBoardMember = mutation({
 			...(await choosePosition(ctx, position)),
 			...(await chooseGroup(ctx, group, currentBoardMember)),
 		};
-		await assignAccessRole(ctx, userId, role, caller._id);
+		const boardRole = adminRoles.includes(role) ? role : "admin";
+		await assignAccessRole(ctx, userId, boardRole, caller._id);
 
 		const isPositionKept = currentBoardMember.userId === userId && isOnBoard(currentBoardMember);
 		const start = isPositionKept ? currentBoardMember.termStartsOn : getOsloDay(Date.now());

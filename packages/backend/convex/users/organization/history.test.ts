@@ -75,7 +75,9 @@ const listContactChanges = async (caller = admin, id = memberId) => {
 };
 const setGroup = (group: string) =>
 	asUser(t, leader).mutation(mutations.updateInternal, { id: memberId, group });
-const takePosition = (overrides: { id?: Id<"internals">; userId?: Id<"users"> } = {}) =>
+const takePosition = (
+	overrides: { id?: Id<"internals">; userId?: Id<"users">; role?: "super-admin" } = {},
+) =>
 	asUser(t, leader).mutation(mutations.upsertBoardMember, {
 		id: memberId,
 		userId: member._id,
@@ -89,7 +91,7 @@ const APPOINTMENT_CHANGES = [
 	["termEndsOn", undefined, TERM_END],
 	["group", "Web", "Bedrift"],
 	["position", "Intern", "Webansvarlig"],
-	["role", "internal", "editor"],
+	["role", "internal", "admin"],
 ];
 const VACATED = [
 	["termEndsOn", TERM_END, undefined],
@@ -123,11 +125,16 @@ describe("member history", () => {
 		expect(await listContactChanges()).toEqual(APPOINTMENT_CHANGES);
 	});
 
+	it("keeps super-admin when it is chosen for a board member", async () => {
+		await takePosition({ role: "super-admin" });
+		expect((await listContactChanges()).at(-1)).toEqual(["role", "internal", "super-admin"]);
+	});
+
 	it("records a vacated position", async () => {
 		await takePosition();
 		await asUser(t, leader).mutation(mutations.vacatePosition, { id: memberId });
 		expect(await listContactChanges()).toEqual([
-			["role", "editor", "internal"],
+			["role", "admin", "internal"],
 			...VACATED,
 			...APPOINTMENT_CHANGES,
 		]);
@@ -141,7 +148,7 @@ describe("member history", () => {
 		await takePosition({ userId: successor._id });
 		expect(await listContactChanges(admin, successorId)).toEqual(APPOINTMENT_CHANGES);
 		expect(await listContactChanges()).toEqual([
-			["role", "editor", "internal"],
+			["role", "admin", "internal"],
 			...VACATED,
 			...APPOINTMENT_CHANGES,
 		]);
@@ -242,7 +249,10 @@ describe("member history", () => {
 		await asUser(t, leader).mutation(semesterPlanning.access.setPlanners, {
 			internalIds: [memberId],
 		});
+		await asUser(t, leader).mutation(mutations.vacatePosition, { id: memberId });
 		expect((await listContactChanges(member)).map(([field]) => field)).toEqual([
+			"group",
+			"position",
 			"group",
 			"position",
 		]);
