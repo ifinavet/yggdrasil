@@ -66,9 +66,9 @@ async function postChart(slack: SlackClient, channel: string, threadTs: string, 
 	try {
 		await slack.postReply(channel, threadTs, message);
 	} catch (error) {
-		if (!(error instanceof SlackError)) throw error;
-		console.error("Slack refused a chart", error);
-		await slack.postReply(channel, threadTs, { text: message.text });
+		console.error("Could not post a chart in Slack", error);
+		if (error instanceof SlackError)
+			await slack.postReply(channel, threadTs, { text: message.text }).catch(console.error);
 	}
 }
 

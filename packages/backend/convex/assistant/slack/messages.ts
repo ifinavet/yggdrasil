@@ -1,9 +1,9 @@
 import { PROPOSAL_TEXTS } from "@workspace/shared/constants";
 import { escapeSlack } from "@workspace/shared/slack/alerts";
-import { formatFigure } from "@workspace/shared/utils";
 import type { ObjectType } from "convex/values";
 import type { SlackMessage } from "../../iam/slack";
 import { getBifrostOrigin } from "../../lib/origins";
+import { formatChart } from "../chartTools";
 import type { Chart, proposalState } from "../schema";
 import type { AssistantAnswer } from "../sources";
 import { formatButtonValue, type ProposalResponse } from "./requests";
@@ -72,40 +72,26 @@ export function buildAnswerMessages({ text, sources }: AssistantAnswer): SlackMe
 	}));
 }
 
-export function buildChartMessage({ kind, title, unit, series, points }: Chart): SlackMessage {
-	const lines = points.map(({ label, values }) => {
-		const figures = values.map((value, index) => {
-			const figure = value === null ? "mangler tall" : formatFigure(value, unit);
-			return series.length > 1 ? `${series[index]} ${figure}` : figure;
-		});
-		return `${label}: ${figures.join(", ")}`;
-	});
-	const drawnPoints = points.filter(({ values }) => !values.includes(null));
-	const missingLabels = points
-		.filter(({ values }) => values.includes(null))
-		.map(({ label }) => label);
-	const chartBlock = {
+export function buildChartMessage(chart: Chart): SlackMessage {
+	const { kind, title, unit, series, points } = chart;
+	const text = escapeSlack(formatChart(chart));
+	if (points.some(({ values }) => values.includes(null))) return { text };
+	const block = {
 		type: "data_visualization",
 		title,
 		chart: {
 			type: kind,
 			series: series.map((name, index) => ({
 				name,
-				data: drawnPoints.map(({ label, values }) => ({ label, value: values[index] })),
+				data: points.map(({ label, values }) => ({ label, value: values[index] })),
 			})),
 			axis_config: {
-				categories: drawnPoints.map(({ label }) => label),
+				categories: points.map(({ label }) => label),
 				...(unit && { y_label: unit }),
 			},
 		},
 	};
-	const text = escapeSlack([title, ...lines].join("\n"));
-	if (drawnPoints.length === 0) return { text };
-	const notes =
-		missingLabels.length > 0
-			? [buildContext(escapeSlack(`Mangler tall for ${missingLabels.join(", ")}`))]
-			: [];
-	return { text, blocks: [chartBlock, ...notes] };
+	return { text, blocks: [block] };
 }
 
 const buildPlainText = (text: string) => ({ type: "plain_text", text });

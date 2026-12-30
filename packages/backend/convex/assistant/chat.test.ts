@@ -360,12 +360,19 @@ describe("charts", () => {
 		expect(turn?.answer.charts).toEqual([chart]);
 	});
 
-	it("accepts a chart without text and remembers it", async () => {
+	it("draws the same figures again in the next question", async () => {
 		const intern = await setupPrices();
-		const { sent } = fakeModel(search, showChart, "", "Fordi.");
+		const line = { ...chart, kind: "line" };
+		const { sent } = fakeModel(search, showChart, "", [{ name: "show_chart", args: line }], "Her.");
 		const { conversationId } = await intern.action(ask, buildQuestion("Vis prisene"));
-		await intern.action(ask, { ...buildQuestion("Hvorfor?"), conversationId });
-		expect(sent.at(-1)?.messages[2]?.content).toBe("Jeg viste svaret i et diagram.");
+		const { answer } = await intern.action(ask, {
+			...buildQuestion("Vis det som en linje"),
+			conversationId,
+		});
+		expect(answer.charts).toEqual([line]);
+		expect(String(sent.at(-1)?.messages[2]?.content).replaceAll(/\s/g, " ")).toBe(
+			"(Diagram: Priser Bedpres: 30 000 kr Annonse: 4 500 kr)",
+		);
 	});
 
 	it.each([

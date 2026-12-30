@@ -7,7 +7,7 @@ import { components, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { type ActionCtx, action } from "../functions";
 import { ACTION_RULES, createActionTools } from "./actionTools";
-import { CHART_RULES, createChartTools } from "./chartTools";
+import { CHART_RULES, createChartTools, formatChart } from "./chartTools";
 import { CACHE_CONTROL, getLanguageModel, logUsage, toModelError } from "./model";
 import { STOPPED } from "./progress";
 import { answerFields, type Chart, type progressFields } from "./schema";
@@ -19,7 +19,6 @@ import { createTools } from "./tools";
 const MAX_HISTORY = 5;
 const MAX_HISTORY_TEXT = 8000;
 const CARD_PLACEHOLDER = "Jeg viste forslaget på et kort.";
-const CHART_PLACEHOLDER = "Jeg viste svaret i et diagram.";
 const MAX_LOOKUP_ROUNDS = 7;
 const MAX_ANSWER_TOKENS = 6000;
 const MODEL_TIMEOUT_MS = 90_000;
@@ -107,8 +106,12 @@ async function toMessages(
 			{
 				role: "assistant",
 				content:
-					removeCitations(turn.answer.text).slice(0, MAX_HISTORY_TEXT) ||
-					(turn.answer.charts ? CHART_PLACEHOLDER : CARD_PLACEHOLDER),
+					[
+						removeCitations(turn.answer.text).slice(0, MAX_HISTORY_TEXT),
+						...(turn.answer.charts ?? []).map((chart) => `(Diagram: ${formatChart(chart)})`),
+					]
+						.filter(Boolean)
+						.join("\n\n") || CARD_PLACEHOLDER,
 			},
 		]),
 		{ role: "user", content: [question, outcomes].filter(Boolean).join("\n\n") },

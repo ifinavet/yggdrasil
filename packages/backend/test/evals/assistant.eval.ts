@@ -129,7 +129,10 @@ describe("charts", () => {
 
 	it.each([
 		{ name: "a single figure", question: "Hvor mye solgte vi for høsten 2025, ifølge dokumentet?" },
-		{ name: "missing figures", question: "Tegn en graf over antall besøkende på Navet-kontoret per måned" },
+		{
+			name: "missing figures",
+			question: "Tegn en graf over antall besøkende på Navet-kontoret per måned",
+		},
 	])("skips the chart for $name", async ({ question }) => {
 		const ask = await setupAssistant([SALES]);
 		expect((await ask(question)).answer.charts).toBeUndefined();

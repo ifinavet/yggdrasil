@@ -1,4 +1,5 @@
 import { clamp } from "@workspace/shared/utils";
+import { cn } from "@workspace/ui/lib/utils";
 
 const formatPosition = (share: number) => `${clamp(share, 0, 1) * 100}%`;
 
@@ -6,19 +7,24 @@ export function BarTrack({
 	start = 0,
 	width,
 	height,
-	color = "var(--primary-text)",
+	color,
 	marker,
+	isNegative = false,
 }: Readonly<{
 	start?: number;
 	width: number;
 	height: number;
 	color?: string;
 	marker?: number;
+	isNegative?: boolean;
 }>) {
 	return (
 		<div className="relative rounded-[3px] bg-muted" style={{ height }}>
 			<i
-				className="absolute inset-y-0 rounded-r-[3px]"
+				className={cn(
+					"absolute inset-y-0 bg-primary-text",
+					isNegative ? "rounded-l-[3px]" : "rounded-r-[3px]",
+				)}
 				style={{ left: formatPosition(start), width: formatPosition(width), background: color }}
 			/>
 			{marker !== undefined && (

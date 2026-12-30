@@ -42,6 +42,9 @@ describe("figures in a chart", () => {
 		["raw data", '{"a":1234.5,"b":0,"c":17}', [1234.5, 0, 17]],
 		["an amount after a year", "Vår 2026 150 000 kr", [2026, 150_000]],
 		["a loss", "Resultat: -4 200 kr og 10", [-4200, 10]],
+		["a printed loss", "Høst \u221210 kr, Vår\u00a0-\u00a04", [-10]],
+		["numbers in a list", '{"values":[100,200,300],"pair":[12,7]}', [100, 200, 300, 12, 7]],
+		["a range", "90\u201392 % og 2025-12", [90, 92, 12]],
 		["a missing value", "20 og 30", [20, null, 30]],
 	])("accepts %s", async (_name, text, values) => {
 		const { charts, reply } = await showChart(buildChart(...values), [buildResult(text)]);
@@ -59,6 +62,7 @@ describe("figures in a chart", () => {
 	it.each([
 		["invented", [buildResult("150 000 kr")]],
 		["never looked up", []],
+		["shown as a loss", [buildResult("150 000 kr, -1 234 500 kr")]],
 		[
 			"only in an earlier chart call",
 			[

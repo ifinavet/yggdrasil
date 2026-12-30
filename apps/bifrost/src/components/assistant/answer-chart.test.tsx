@@ -48,17 +48,11 @@ afterEach(() => {
 describe("AnswerChart", () => {
 	it("lists every figure of a line chart", async () => {
 		await act(async () => root.render(<AnswerChart chart={{ ...chart, kind: "line" }} />));
-		expect(page.textContent).toContain("Salg per produkt");
-		expect(listTexts("thead th")).toEqual(["Periode", "Vår", "Høst"]);
-		expect(listTexts("tbody td")).toEqual([
-			"Bedpres",
-			"30 000 kr",
-			"1 234 500 kr",
-			"Annonse",
-			"0 kr",
-			"Mangler tall",
+		expect(page.querySelector("svg[aria-label='Salg per produkt']")).not.toBeNull();
+		expect(listTexts("li")).toEqual([
+			"BedpresVår30 000 krHøst1 234 500 kr",
+			"AnnonseVår0 krHøstMangler tall",
 		]);
-		expect(page.querySelector(".recharts-surface")).not.toBeNull();
 	});
 
 	it("draws bars on both sides of zero", async () => {
@@ -89,16 +83,14 @@ describe("AnswerChart", () => {
 	});
 
 	it("leaves a gap in a line where a figure is missing", async () => {
-		const points = [10, 20, null, 30].map((value, index) => ({
+		const points = [10, 20, null, 30, 40].map((value, index) => ({
 			label: `Uke ${index}`,
 			values: [value],
 		}));
 		await act(async () =>
 			root.render(<AnswerChart chart={{ ...chart, kind: "line", series: ["Salg"], points }} />),
 		);
-		expect(page.querySelectorAll(".recharts-line-dot")).toHaveLength(3);
-		expect(page.querySelector(".recharts-line-curve")?.getAttribute("d")?.match(/M/g)).toHaveLength(
-			2,
-		);
+		const paths = [...page.querySelectorAll("svg path")].map((path) => path.getAttribute("d"));
+		expect(paths.join(" ").match(/M/g)).toHaveLength(2);
 	});
 });

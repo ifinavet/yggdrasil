@@ -85,13 +85,12 @@ describe("buildChartMessage", () => {
 		unit: "kr",
 		series: ["Vår", "Høst"],
 		points: [
-			{ label: "Bedpres", values: [30_000, 45_000.5] },
+			{ label: "<Kurs>", values: [30_000, 45_000.5] },
 			{ label: "Annonse", values: [0, -10] },
-			{ label: "<Kurs>", values: [null, 5] },
 		],
 	};
 
-	it("draws the points that have every figure", () => {
+	it("draws every figure and lists them in the text", () => {
 		const { text, blocks } = buildChartMessage(chart);
 		expect(blocks).toEqual([
 			{
@@ -103,36 +102,31 @@ describe("buildChartMessage", () => {
 						{
 							name: "Vår",
 							data: [
-								{ label: "Bedpres", value: 30_000 },
+								{ label: "<Kurs>", value: 30_000 },
 								{ label: "Annonse", value: 0 },
 							],
 						},
 						{
 							name: "Høst",
 							data: [
-								{ label: "Bedpres", value: 45_000.5 },
+								{ label: "<Kurs>", value: 45_000.5 },
 								{ label: "Annonse", value: -10 },
 							],
 						},
 					],
-					axis_config: { categories: ["Bedpres", "Annonse"], y_label: "kr" },
+					axis_config: { categories: ["<Kurs>", "Annonse"], y_label: "kr" },
 				},
-			},
-			{
-				type: "context",
-				elements: [{ type: "mrkdwn", text: "Mangler tall for &lt;Kurs&gt;" }],
 			},
 		]);
 		expect(text.replaceAll(/\s/g, " ")).toBe(
-			"Salg &amp; plasser Bedpres: Vår 30 000 kr, Høst 45 000,5 kr Annonse: Vår 0 kr, Høst −10 kr &lt;Kurs&gt;: Vår mangler tall, Høst 5 kr",
+			"Salg &amp; plasser &lt;Kurs&gt;: Vår 30 000 kr, Høst 45 000,5 kr Annonse: Vår 0 kr, Høst −10 kr",
 		);
 	});
 
-	it("lists the figures when no point has all of them", () => {
-		const points = [
-			{ label: "A", values: [1, null] },
-			{ label: "B", values: [null, 2] },
-		];
-		expect(buildChartMessage({ ...chart, points }).blocks).toBeUndefined();
+	it("lists the figures when one is missing", () => {
+		const points = [...chart.points, { label: "Bedpres", values: [null, 5] }];
+		const { text, blocks } = buildChartMessage({ ...chart, points });
+		expect(blocks).toBeUndefined();
+		expect(text).toContain("Bedpres: Vår Mangler tall, Høst 5");
 	});
 });

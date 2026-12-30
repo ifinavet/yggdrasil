@@ -85,8 +85,8 @@ export function Answer({
 					/>
 				),
 			)}
-			{charts?.map((chart) => (
-				<AnswerChart key={chart.title} chart={chart} />
+			{charts?.map((chart, index) => (
+				<AnswerChart key={`${index}-${chart.title}`} chart={chart} />
 			))}
 			{proposals?.map((proposalId) => (
 				<ProposalCard key={proposalId} proposalId={proposalId} />
