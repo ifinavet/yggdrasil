@@ -1,3 +1,4 @@
+import { ASSISTANT_NAME } from "@workspace/shared/constants";
 import { LEADER } from "@workspace/shared/organization/position";
 import { DAY_MS } from "@workspace/shared/time";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -281,7 +282,7 @@ describe("Slack thread context", () => {
 		expect(getThreadText(slack).split("\n").slice(1)).toEqual([
 			'{"author":"Ola Lie","text":"Kan Kari Moe booke Simula?"}',
 			'{"author":"Instinct","text":"Rommet er opptatt & stengt."}',
-			`{"author":"Spør Navet","text":"${NO_ACCESS}"}`,
+			`{"author":"${ASSISTANT_NAME}","text":"${NO_ACCESS}"}`,
 		]);
 	});
 

@@ -1,9 +1,9 @@
+import { ASSISTANT_NAME } from "@workspace/shared/constants";
 import type { SlackClient } from "../../iam/slack";
 import type { threadMessage } from "../thread";
 import { readQuestion } from "./question";
 
 const MAX_REPLIES = 50;
-const BOT_NAME = "Spør Navet";
 const UNKNOWN_NAME = "Ukjent";
 
 type LoadName = (slackUserId: string) => Promise<string>;
@@ -35,7 +35,7 @@ export async function loadThreadMessages(
 	const [parent, ...replies] = await slack.listThreadMessages(message);
 	if (!parent) return [];
 	const loadAuthor = async ({ user, username = UNKNOWN_NAME }: (typeof replies)[number]) => {
-		if (user === botUserId) return BOT_NAME;
+		if (user === botUserId) return ASSISTANT_NAME;
 		return user ? await loadName(user) : username;
 	};
 	const messages = await Promise.all(
