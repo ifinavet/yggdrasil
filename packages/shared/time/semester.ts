@@ -1,5 +1,5 @@
 import { TZDate, tz } from "@date-fns/tz";
-import { eachDayOfInterval, format, isThursday, isTuesday, isValid, parse } from "date-fns";
+import { eachDayOfInterval, format, getISODay, isValid, parse } from "date-fns";
 import { nb } from "date-fns/locale";
 import {
 	AUTUMN_FIRST_MONTH,
@@ -16,6 +16,8 @@ import { formatLocalDate } from "./formatting";
 const OSLO_CONTEXT = { in: tz(OSLO_TIME_ZONE) };
 const DAY_FORMAT = "yyyy-MM-dd";
 const TIME_FORMAT = "HH:mm";
+
+export const PRESENTATION_WEEKDAYS: readonly number[] = [2, 4];
 
 export const SEMESTER_TERMS = ["spring", "autumn"] as const;
 export type SemesterTerm = (typeof SEMESTER_TERMS)[number];
@@ -184,7 +186,7 @@ export function findFirstMissingTerm(today: string, existing: readonly SemesterR
 }
 
 function isPresentationWeekday(day: Date): boolean {
-	return isTuesday(day) || isThursday(day);
+	return PRESENTATION_WEEKDAYS.includes(getISODay(day));
 }
 
 function parseStrict(value: string, pattern: string): Date | null {

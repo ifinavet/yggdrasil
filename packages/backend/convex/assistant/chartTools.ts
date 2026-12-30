@@ -9,9 +9,11 @@ const MAX_TITLE_LENGTH = 50;
 const MAX_LABEL_LENGTH = 20;
 const MAX_UNIT_LENGTH = 12;
 const MAX_SERIES = 3;
+const MAX_COLUMNS = 5;
+const MAX_COLUMN_LENGTH = 6;
 const MIN_POINTS = 2;
 const MAX_POINTS = 20;
-const GROUPED_FIGURE = /(?<!\d)(\d{1,3}(?:[ \u00a0\u202f.]\d{3})+)(?!\d)(?:[.,](\d+))?/g;
+const GROUPED_FIGURE = /(?<!\d)(\d{1,3}(?:[ \u00a0\u202f.]\d{3}){1,4})(?!\d)(?:[.,](\d+))?/g;
 const DECIMAL_FIGURE = /(\d+)[.,](\d+)/g;
 const WHOLE_FIGURE = /(\d+)/g;
 const MINUS = /(?<![\p{L}\d])(?:−[ \u00a0]?|-)$/u;
@@ -27,9 +29,9 @@ const label = z.string().trim().min(1).max(MAX_LABEL_LENGTH);
 export const chartInput = z
 	.object({
 		kind: z
-			.enum(["bar", "line"])
+			.enum(["bar", "line", "grid"])
 			.describe(
-				"line når punktene er perioder, for eksempel semestre, også når brukeren bare ber om en graf. bar når punktene er bedrifter, produkter eller andre ting, eller når brukeren ber om stolper.",
+				"line når punktene er perioder, for eksempel semestre, også når brukeren bare ber om en graf. bar når punktene er bedrifter, produkter eller andre ting, eller når brukeren ber om stolper. grid når to inndelinger krysses, for eksempel ukedag og produkt, med én rad per punkt og én kolonne per tallrekke, farget etter størrelse.",
 			),
 		title: z
 			.string()
@@ -46,8 +48,10 @@ export const chartInput = z
 		series: z
 			.array(label)
 			.min(1)
-			.max(MAX_SERIES)
-			.describe("Navn på hver tallrekke. Alle må ha samme enhet."),
+			.max(MAX_COLUMNS)
+			.describe(
+				`Navn på hver tallrekke, høyst ${MAX_SERIES}. Alle må ha samme enhet. For grid er dette kolonnene, høyst ${MAX_COLUMNS} med navn på høyst ${MAX_COLUMN_LENGTH} tegn, for eksempel «Man». Legg den lengste inndelingen i radene.`,
+			),
 		points: z
 			.array(
 				z.object({
@@ -62,6 +66,15 @@ export const chartInput = z
 			.describe("Perioder i rekkefølge fra eldst til nyest, ellers fra størst til minst."),
 	})
 	.refine(({ series }) => isUnique(series), "Tallrekkene må ha ulike navn.")
+	.refine(
+		({ kind, series }) => kind === "grid" || series.length <= MAX_SERIES,
+		`Stolper og linjer kan ha høyst ${MAX_SERIES} tallrekker. Bruk grid for flere.`,
+	)
+	.refine(
+		({ kind, series }) =>
+			kind !== "grid" || series.every((name) => name.length <= MAX_COLUMN_LENGTH),
+		`Kolonnene i grid kan ha navn på høyst ${MAX_COLUMN_LENGTH} tegn.`,
+	)
 	.refine(
 		({ points }) => isUnique(points.map((point) => point.label)),
 		"Punktene må ha ulike navn.",
@@ -105,10 +118,10 @@ function collectFigures(messages: readonly ModelMessage[]) {
 	]);
 }
 
-export function formatChart({ title, unit, series, points }: Chart) {
+export function formatChart({ kind, title, unit, series, points }: Chart) {
 	const lines = points.map(({ label, values }) => {
 		const figures = values.map((value, index) =>
-			series.length > 1
+			series.length > 1 || kind === "grid"
 				? `${series[index]} ${formatFigure(value, unit)}`
 				: formatFigure(value, unit),
 		);
@@ -122,7 +135,7 @@ export function createChartTools(charts: Chart[]) {
 		show_chart: defineTool(
 			"Vis tall du allerede har hentet, i et diagram under svaret.",
 			chartInput,
-			async (chart, { messages }) => {
+			(chart, { messages }) => {
 				if (charts.length >= MAX_CHARTS)
 					return { text: "Du kan ikke vise flere diagrammer i dette svaret.", outcome: "failed" };
 				const figures = collectFigures(messages);
