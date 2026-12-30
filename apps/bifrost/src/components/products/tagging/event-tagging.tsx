@@ -19,7 +19,7 @@ import { getCurrentSemesterKey } from "../semester-select";
 
 export function EventTagging() {
 	const [semester, setSemester] = useState(getCurrentSemesterKey);
-	const [isUnconfirmedOnly, setUnconfirmedFilter] = useState(true);
+	const [isUnconfirmedOnly, setIsUnconfirmedOnly] = useState(true);
 	const [productId, setProductId] = useState<Id<"products">>();
 
 	const events = useQuery(api.products.tagging.eventsForTagging, parseSemesterKey(semester));
@@ -53,7 +53,7 @@ export function EventTagging() {
 					selection.clear();
 				}}
 				isUnconfirmedOnly={isUnconfirmedOnly}
-				onUnconfirmedFilterChange={setUnconfirmedFilter}
+				onUnconfirmedFilterChange={setIsUnconfirmedOnly}
 				options={productOptions}
 				value={productId}
 				onValueChange={setProductId}
