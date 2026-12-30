@@ -116,6 +116,70 @@ describe("changing a listing", () => {
 		]);
 	});
 
+	describe("when two contacts have the same name", () => {
+		async function setupNamesakes() {
+			const scenario = await setupListing();
+			const { t, companyId, intern } = scenario;
+			await intern.runAction("jobListings.create", { ...listing, contactPhone: "+4711111111" });
+			await t.run((ctx) =>
+				ctx.db.insert("companyContacts", {
+					companyId,
+					name: listing.contactName,
+					email: "ada.to@example.test",
+					phone: "+4722222222",
+				}),
+			);
+			const listPhones = async () =>
+				(await runLive(t, (ctx) => ctx.db.query("companyContacts").collect())).map(
+					({ email, phone }) => [email, phone],
+				);
+			return { ...scenario, listPhones };
+		}
+
+		it("changes the one the listing has", async () => {
+			const { intern, listPhones } = await setupNamesakes();
+			await intern.runAction("jobListings.update", {
+				listing: "sommerjobb",
+				contactPhone: "+4733333333",
+			});
+			expect(await listPhones()).toEqual([
+				[listing.contactEmail, "+4733333333"],
+				["ada.to@example.test", "+4722222222"],
+			]);
+		});
+
+		it("keeps the phone number of the one with the given email", async () => {
+			const { intern, listPhones } = await setupNamesakes();
+			await intern.runAction("jobListings.update", {
+				listing: "sommerjobb",
+				contactName: listing.contactName,
+				contactEmail: "ada.to@example.test",
+			});
+			expect(await listPhones()).toEqual([
+				[listing.contactEmail, "+4711111111"],
+				["ada.to@example.test", "+4722222222"],
+			]);
+		});
+
+		it("asks which one on a new listing", async () => {
+			const { intern } = await setupNamesakes();
+			expect(
+				await intern.getProblem("jobListings.create", { ...listing, contactEmail: "" }),
+			).toContain("Flere kontaktpersoner");
+		});
+	});
+
+	it("shows a change in formatting only", async () => {
+		const { intern, listListings } = await setupListing();
+		await intern.runAction("jobListings.create", { ...listing, description: "Du lager ting." });
+		const { card } = await intern.runAction("jobListings.update", {
+			listing: "sommerjobb",
+			description: "Du **lager** ting.",
+		});
+		expect(card?.changes).toMatchObject([{ to: "Du **lager** ting." }]);
+		expect((await listListings())[0]?.description).toContain("<strong>lager</strong>");
+	});
+
 	it("publishes, and refuses to do it twice", async () => {
 		const { intern, listListings } = await setupListing();
 		await intern.runAction("jobListings.create", listing);

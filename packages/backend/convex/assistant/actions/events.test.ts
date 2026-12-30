@@ -170,6 +170,45 @@ describe("sending email", () => {
 	});
 });
 
+describe("an invitation after the host company was replaced", () => {
+	it("never goes to the contact of the previous company", async () => {
+		const { t, intern, eventId, newEvent } = await setupEvent();
+		await insertOrganizer(t, eventId, (await insertUser(t, "ola@ifinavet.no"))._id, "medhjelper");
+		await intern.runAction("events.sendInvitation", {
+			event,
+			contactName: "Ada Eksempel",
+			contactEmail: "ada@example.test",
+			product: newEvent.product,
+		});
+		await t.run(async (ctx) => {
+			const { _id, _creationTime, ...company } = present(await ctx.db.query("companies").first());
+			const hostingCompany = await ctx.db.insert("companies", {
+				...company,
+				name: "Ny bedrift",
+				orgNumber: company.orgNumber + 1,
+			});
+			await ctx.db.patch(eventId, { hostingCompany });
+		});
+		const { product } = newEvent;
+		for (const contact of [{}, { contactName: "Bo Ny" }])
+			expect(
+				await intern.getProblem("events.sendInvitation", { event, product, ...contact }),
+			).toContain("kontaktperson");
+		const { card } = await intern.runAction("events.sendInvitation", {
+			event,
+			product,
+			contactName: "Bo Ny",
+			contactEmail: "bo@example.test",
+		});
+		expect(card?.changes).toContainEqual({ label: "E-post til", to: "bo@example.test" });
+		const emails = await t.run((ctx) => ctx.db.query("eventPlanningEmails").collect());
+		expect(emails.map(({ envelope }) => envelope.to)).toEqual([
+			"ada@example.test",
+			"bo@example.test",
+		]);
+	});
+});
+
 describe("answers from the company", () => {
 	async function setupSubmission() {
 		const scenario = await setupEvent({ published: false, description: "" });

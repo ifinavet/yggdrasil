@@ -1,5 +1,6 @@
 import { CONFIRM_EMAIL_LIMITS } from "@workspace/shared/semester/confirm-email";
 import { formatClosedLabel, formatSemesterName } from "@workspace/shared/semester/labels";
+import { toCompanyProfileOrgNumber } from "@workspace/shared/semester/org-number";
 import { getDayTerm } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import { pick } from "convex-helpers";
@@ -199,7 +200,7 @@ export const finalizePlan: Action = defineAction({
 		);
 		const newOrgNumbers = new Set(
 			confirmedApplications.flatMap(({ newCompany, eventId, orgNumber }) =>
-				newCompany && !eventId ? [orgNumber] : [],
+				newCompany && !eventId ? [toCompanyProfileOrgNumber(orgNumber)] : [],
 			),
 		);
 		const confirmed = await Promise.all(
@@ -208,7 +209,8 @@ export const finalizePlan: Action = defineAction({
 				hasEvent: application.eventId !== undefined,
 				hasProfile: (await findCompanyProfile(ctx, application)) !== null,
 				isMissing:
-					(application.companyId !== undefined || !newOrgNumbers.has(application.orgNumber)) &&
+					(application.companyId !== undefined ||
+						!newOrgNumbers.has(toCompanyProfileOrgNumber(application.orgNumber))) &&
 					(await isProfileMissing(ctx, application)),
 			})),
 		);

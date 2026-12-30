@@ -241,6 +241,33 @@ describe("unregistering", () => {
 	});
 });
 
+describe("unregistering close to the start", () => {
+	it("shows the point someone gets for leaving late themselves", async () => {
+		const { t, eventId, intern } = await setupAttendance({ startOffset: HOUR_MS });
+		await insertStudent(t, intern._id);
+		await insertRegistration(t, eventId, intern._id, "registered");
+		const { firstName = "", lastName = "" } = (await t.run((ctx) => ctx.db.get(intern._id))) ?? {};
+		const getPointsChange = async (student: string) => {
+			const id = await intern.createProposal("attendance.unregister", { event, student });
+			return (await intern.get(id))?.card.changes.find(({ label }) => label === "Prikker")?.to;
+		};
+		expect(await getPointsChange(`${firstName} ${lastName}`)).toContain("1 prikk");
+		expect(await getPointsChange("Kari Prøvesen")).toBeUndefined();
+	});
+
+	it("promises no seat when the event starts before the undo is over", async () => {
+		const { t, eventId, intern } = await setupAttendance({ startOffset: 5000 });
+		await insertRegistration(
+			t,
+			eventId,
+			(await insertUser(t, "venter@uio.example"))._id,
+			"waitlist",
+		);
+		const id = await intern.createProposal("attendance.unregister", { event, student: "Kari" });
+		expect((await intern.get(id))?.card.changes.map(({ label }) => label)).toEqual(["Student"]);
+	});
+});
+
 describe("points", () => {
 	it("are given and removed by admins", async () => {
 		const { t, intern, studentId, listPoints } = await setupAttendance();

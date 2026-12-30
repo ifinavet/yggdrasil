@@ -72,6 +72,20 @@ describe("an application", () => {
 		expect(await countApplications()).toBe(1);
 	});
 
+	it("shows the date it loses when it is opened again", async () => {
+		const { leader, getApplication } = await setupPlan();
+		await leader.runAction("applications.assignDate", { ...target, date: PLAN_DATE });
+		await leader.runAction("applications.archive", target);
+		expect(await getApplication()).toMatchObject({ assignedDate: PLAN_DATE });
+		const { card } = await leader.runAction("applications.reopen", target);
+		expect((await getApplication())?.assignedDate).toBeUndefined();
+		expect(card?.changes).toContainEqual({
+			label: "Dato",
+			from: "tirsdag 9. februar 2027",
+			to: "Ingen dato",
+		});
+	});
+
 	it("asks which one when a company applied for two semesters", async () => {
 		const { t, leader } = await setupPlan();
 		const autumnId = await insertSemester(t, { term: "autumn" });

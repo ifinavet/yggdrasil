@@ -125,6 +125,13 @@ describe("a suggested change", () => {
 		vi.useRealTimers();
 	});
 
+	it("offers undo after confirming on a computer with a fast clock", async () => {
+		await renderCard({ card, status: "open" });
+		await clickButton("Bekreft");
+		await renderCard({ card, status: "done", undoDeadline: Date.now() - 60_000 });
+		expect(findButton("Angre")).toBeDefined();
+	});
+
 	it("offers no undo after the deadline", async () => {
 		await renderCard({ card, status: "done", undoDeadline: Date.now() - 1 });
 		expect(findButton("Angre")).toBeUndefined();

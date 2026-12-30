@@ -278,6 +278,20 @@ describe("board meetings", () => {
 		expect(await leader.getProblem("boardMeetings.cancel", { meeting })).toContain("ikke noe");
 	});
 
+	it("refuses to undo a change after a newer one", async () => {
+		const { t } = await setup();
+		const leader = await setupMember(t, { position: "Leder", firstName: "Kari" });
+		await insertMeeting(t);
+		const { proposalId } = await leader.runAction("boardMeetings.setSecretary", {
+			meeting: "2027-01-12",
+			secretary: "Kari",
+		});
+		vi.setSystemTime(Date.now() + 1000);
+		await leader.runAction("boardMeetings.reschedule", { meeting: "2027-01-12", room: "Java" });
+		expect(await getRefusalMessage(leader.undo(proposalId))).toContain("endret på nytt");
+		expect(await listMeetings(t)).toMatchObject([{ secretary: leader._id, room: "Java" }]);
+	});
+
 	it.each([
 		["boardMeetings.reschedule", { date: "2027-01-13", room: "Java" }],
 		["boardMeetings.setSecretary", { secretary: "Kari" }],

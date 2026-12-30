@@ -35,6 +35,20 @@ const CONTACT_STEP = EVENT_CHECKLIST.flatMap((phase) => [...phase.steps]).find(
 const { planning } = api.events;
 const isAllowed = () => true;
 
+async function loadPlanning(ctx: QueryCtx, event: Doc<"events">) {
+	const savedPlanning = await findEventPlanning(ctx, event._id);
+	const isCompanyReplaced =
+		savedPlanning !== null && savedPlanning.companyId !== event.hostingCompany;
+	if (savedPlanning && !isCompanyReplaced) return { ...savedPlanning, isCompanyReplaced };
+	return {
+		...(await buildInitialPlanning(ctx, event)),
+		...(isCompanyReplaced ? { contactName: "", contactEmail: "" } : {}),
+		companyId: event.hostingCompany,
+		revision: savedPlanning?.revision ?? 0,
+		isCompanyReplaced,
+	};
+}
+
 async function describeDiscardedAnswers(ctx: QueryCtx, event: Doc<"events">) {
 	const currentPlanning = await findEventPlanning(ctx, event._id);
 	const submission =
@@ -58,13 +72,11 @@ export const sendInvitation: Action = defineAction({
 	isAllowed,
 	plan: async (ctx, { contactName, contactEmail, product, ...target }) => {
 		const event = await findEvent(ctx, target, Date.now());
-		const savedPlanning = (await findEventPlanning(ctx, event._id)) ?? {
-			...(await buildInitialPlanning(ctx, event)),
-			companyId: event.hostingCompany,
-			revision: 0,
-		};
+		const savedPlanning = await loadPlanning(ctx, event);
 		const newProduct = product && (await findProduct(ctx, product));
-		const hasNewPreparation = Boolean(contactName || contactEmail || newProduct);
+		const hasNewPreparation = Boolean(
+			savedPlanning.isCompanyReplaced || contactName || contactEmail || newProduct,
+		);
 		const preparation = {
 			...pick(savedPlanning, ["contactName", "contactEmail", "signature", "productId", "answers"]),
 			...(contactName ? { contactName } : {}),
@@ -73,11 +85,7 @@ export const sendInvitation: Action = defineAction({
 		};
 		const { blockers, envelope } = await buildInvitationPreview(
 			ctx,
-			{
-				...savedPlanning,
-				...preparation,
-				...(hasNewPreparation ? { companyId: event.hostingCompany } : {}),
-			},
+			{ ...savedPlanning, ...preparation },
 			event,
 		);
 		const [blocker] = blockers;

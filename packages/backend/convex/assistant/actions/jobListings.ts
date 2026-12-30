@@ -93,14 +93,23 @@ function convertDeadline(date: string) {
 	return convertOsloDateTime(date, DEADLINE_CLOCK);
 }
 
+const filterNamesakes = (contacts: readonly Doc<"companyContacts">[], name: string) =>
+	contacts.filter((contact) => buildNameKey(contact.name) === buildNameKey(name));
+
 function findNamedContact(
-	contacts: readonly Doc<"companyContacts">[],
+	linkedContacts: readonly Doc<"companyContacts">[],
+	companyContacts: readonly Doc<"companyContacts">[],
 	name: string,
 	newEmail: string,
 ) {
-	const namesakes = contacts.filter((contact) => buildNameKey(contact.name) === buildNameKey(name));
-	const emailMatch = namesakes.find(({ email }) => email && email === newEmail.toLowerCase());
-	if (emailMatch || namesakes.length < 2) return emailMatch ?? namesakes[0];
+	const linkedNamesakes = filterNamesakes(linkedContacts, name);
+	const companyNamesakes = filterNamesakes(companyContacts, name);
+	const emailMatch = [...linkedNamesakes, ...companyNamesakes].find(
+		({ email }) => email && email === newEmail.toLowerCase(),
+	);
+	if (emailMatch) return emailMatch;
+	const namesakes = linkedNamesakes.length > 0 ? linkedNamesakes : companyNamesakes;
+	if (namesakes.length < 2) return namesakes[0];
 	if (newEmail) return undefined;
 	throw new ConvexError(
 		`Flere kontaktpersoner har det navnet. Ta med e-posten til den rette: ${namesakes.map(formatContact).join("; ")}`,
@@ -113,9 +122,12 @@ async function resolveContact(
 	{ contactName, contactEmail, contactPhone }: Record<keyof typeof contactFields, string>,
 	linkedContacts: readonly Doc<"companyContacts">[] = [],
 ): Promise<Contact> {
-	const contact =
-		findNamedContact(linkedContacts, contactName, contactEmail) ??
-		findNamedContact(await listContacts(ctx, companyId), contactName, contactEmail);
+	const contact = findNamedContact(
+		linkedContacts,
+		await listContacts(ctx, companyId),
+		contactName,
+		contactEmail,
+	);
 	if (!contactEmail && !contactPhone) {
 		if (contact) return { contactId: contact._id, ...pick(contact, ["name", "email", "phone"]) };
 		throw new ConvexError(

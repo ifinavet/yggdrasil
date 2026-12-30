@@ -33,6 +33,22 @@ describe("pages on ifinavet.no", () => {
 		expect(savedPage?.content).toContain("Ta kontakt.");
 	});
 
+	it("keep the special characters around a corrected text", async () => {
+		const { t, editor, findPage } = await setupEditor();
+		await editor.runAction("pages.create", page);
+		await t.run(async (ctx) => {
+			const savedPage = await ctx.db.query("externalPages").first();
+			if (savedPage)
+				await ctx.db.patch(savedPage._id, { content: "<p>&euro;40 &amp; mat&hellip;</p>" });
+		});
+		await editor.runAction("pages.replaceText", {
+			article: page.title,
+			oldText: "40 & mat",
+			newText: "60 < 70",
+		});
+		expect((await findPage())?.content).toBe("<p>&euro;60 &lt; 70&hellip;</p>");
+	});
+
 	it("shows the text that is there when the old text is wrong", async () => {
 		const { editor } = await setupEditor();
 		await editor.runAction("pages.create", page);
