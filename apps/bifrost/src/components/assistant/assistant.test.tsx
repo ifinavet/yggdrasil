@@ -9,6 +9,7 @@ import { AssistantPage } from "./assistant-page";
 import { AssistantProvider } from "./assistant-provider";
 import { CORNER_KEY } from "./corner";
 import { AssistantLauncher } from "./launcher";
+import { SIZE_KEY } from "./size";
 
 const { ask, open, mutate, data } = vi.hoisted(() => ({
 	ask: vi.fn(),
@@ -19,6 +20,7 @@ const { ask, open, mutate, data } = vi.hoisted(() => ({
 		saved: [] as object[],
 		reports: [] as object[],
 		path: "/events",
+		reads: 0,
 		isAdmin: false,
 	},
 }));
@@ -30,7 +32,10 @@ vi.mock("convex/react", () => ({
 		mutate(getFunctionName(reference).split(":")[1], args),
 	useQuery: (reference: never) => {
 		const [module, name] = getFunctionName(reference).split(":");
-		if (name === "listByConversation") return data.reports;
+		if (name === "listByConversation") {
+			data.reads += 1;
+			return data.reports;
+		}
 		if (name === "countLookups") return { answers: 0, lookups: [] };
 		if (module === "assistant/reports") return { reports: [], hasMore: false };
 		return name === "current" ? data.progress : data.saved;
@@ -426,7 +431,9 @@ describe("assistant", () => {
 
 describe("moving the panel", () => {
 	const findDialogCorner = () =>
-		findDialog()?.className.match(/(?:top|left)-(?:4|\[calc\(100%-26rem\)\])/g);
+		findDialog()?.className.match(
+			/(?:top|left)-(?:4|\[calc\(100%-var\(--panel-(?:width|height)\)-1rem\)\])/g,
+		);
 	const findHeader = () => findDialog()?.querySelector("header") as HTMLElement;
 	const dispatchPointer = (
 		type: string,
@@ -452,7 +459,10 @@ describe("moving the panel", () => {
 
 	it("follows the pointer inside the window, and lands in the nearest corner", async () => {
 		await render();
-		expect(findDialogCorner()).toEqual(["left-[calc(100%-26rem)]"]);
+		expect(findDialogCorner()).toEqual([
+			"top-[calc(100%-var(--panel-height)-1rem)]",
+			"left-[calc(100%-var(--panel-width)-1rem)]",
+		]);
 		await dispatchPointer("pointerdown", 700, 110);
 		await dispatchPointer("pointermove", 100, -900);
 		expect(findDialog()?.style.translate).toBe("-584px -104px");
@@ -471,7 +481,10 @@ describe("moving the panel", () => {
 		await dispatchPointer("pointerdown", 700, 110);
 		await dispatchPointer("pointermove", 100, 10);
 		await dispatchPointer("pointercancel", 100, 10);
-		expect(findDialogCorner()).toEqual(["left-[calc(100%-26rem)]"]);
+		expect(findDialogCorner()).toEqual([
+			"top-[calc(100%-var(--panel-height)-1rem)]",
+			"left-[calc(100%-var(--panel-width)-1rem)]",
+		]);
 	});
 
 	it("moves by dragging the button while it is closed, and still opens on a click", async () => {
@@ -503,7 +516,7 @@ describe("moving the panel", () => {
 	it("can be moved from a menu", async () => {
 		await render();
 		await act(async () => {
-			findButton("Flytt panelet").dispatchEvent(
+			findButton("Flytt eller endre størrelse").dispatchEvent(
 				new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
 			);
 		});
@@ -521,11 +534,196 @@ describe("moving the panel", () => {
 
 	it.each([
 		["top-left", ["top-4", "left-4"]],
-		["tull", ["left-[calc(100%-26rem)]"]],
+		[
+			"tull",
+			["top-[calc(100%-var(--panel-height)-1rem)]", "left-[calc(100%-var(--panel-width)-1rem)]"],
+		],
 	])("remembers the corner, and handles %s in storage", async (stored, expected) => {
 		localStorage.setItem(CORNER_KEY, stored);
 		await render();
 		expect(findDialogCorner()).toEqual(expected);
+	});
+});
+
+describe("panel size", () => {
+	const findPanelSize = () => {
+		const dialog = findDialog() as HTMLElement;
+		return ["width", "height"].map((side) =>
+			Number(dialog.style.getPropertyValue(`--panel-${side}`).match(/max\(([\d.]+)rem/)?.[1]),
+		);
+	};
+	const findHandle = (edge: string) =>
+		findDialog()?.querySelector(`[data-resize=${edge}]`) as HTMLElement;
+	const dispatchPointer = (type: string, clientX: number, clientY: number, target: Element) =>
+		act(async () => {
+			target.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX, clientY }));
+		});
+	const dragHandle = async (edge: string, x: number, y: number) => {
+		const handle = findHandle(edge);
+		await dispatchPointer("pointerdown", 500, 300, handle);
+		await dispatchPointer("pointermove", 500 + x, 300 + y, handle);
+		await dispatchPointer("pointerup", 500 + x, 300 + y, handle);
+	};
+	const openMenu = () =>
+		act(async () => {
+			findButton("Flytt eller endre størrelse").dispatchEvent(
+				new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+			);
+		});
+	const selectItem = (name: string) =>
+		act(async () => {
+			const item = [...document.querySelectorAll<HTMLElement>("[role^=menuitem]")].find(
+				(candidate) => candidate.textContent === name,
+			);
+			if (!item) throw new Error(`No item ${name}`);
+			item.click();
+		});
+	const readStoredSize = () => JSON.parse(localStorage.getItem(SIZE_KEY) ?? "null");
+	let area: DOMRect;
+
+	beforeEach(() => {
+		area = new DOMRect(0, 0, 1200, 900);
+		HTMLElement.prototype.setPointerCapture = vi.fn();
+		vi.spyOn(HTMLElement.prototype, "offsetParent", "get").mockReturnValue(document.body);
+		vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+			this: Element,
+		) {
+			return this === document.body ? area : new DOMRect(700, 250, 400, 580);
+		});
+	});
+
+	it.each([
+		["top-left", 1, 1, ["-right-1", "-bottom-1", "cursor-nwse-resize"]],
+		["top-right", -1, 1, ["-left-1", "-bottom-1", "cursor-nesw-resize"]],
+		["bottom-left", 1, -1, ["-right-1", "-top-1", "cursor-nesw-resize"]],
+		["bottom-right", -1, -1, ["-left-1", "-top-1", "cursor-nwse-resize"]],
+	])("handles in %s", async (corner, signX, signY, classes) => {
+		localStorage.setItem(CORNER_KEY, corner);
+		await render();
+		const [widthHandle, heightHandle, cornerHandle] = ["width", "height", "corner"].map(findHandle);
+		expect(widthHandle?.classList).toContain(classes[0]);
+		expect(heightHandle?.classList).toContain(classes[1]);
+		expect(cornerHandle?.classList).toContain(classes[2]);
+		await dragHandle("width", 32 * signX, 90);
+		expect(findPanelSize()).toEqual([27, 36.25]);
+		await dragHandle("height", 90, 32 * signY);
+		expect(findPanelSize()).toEqual([27, 38.25]);
+		await dragHandle("corner", 16 * signX, 16 * signY);
+		expect(findPanelSize()).toEqual([28, 39.25]);
+		expect(readStoredSize()).toEqual({ width: 28, height: 39.25 });
+	});
+
+	it.each([
+		["minimum", 2000, [20, 28]],
+		["maximum", -2000, [73, 54.25]],
+	])("%s limit", async (_name, distance, expected) => {
+		await render();
+		await dragHandle("corner", distance, distance);
+		expect(findPanelSize()).toEqual(expected);
+	});
+
+	it("cancelled drag and plain click", async () => {
+		await render();
+		const handle = findHandle("corner");
+		await dispatchPointer("pointerdown", 500, 300, handle);
+		await dispatchPointer("pointermove", 400, 200, handle);
+		expect(findPanelSize()).toEqual([31.25, 42.5]);
+		await dispatchPointer("pointercancel", 400, 200, handle);
+		expect(findPanelSize()).toEqual([25, 36.25]);
+		await dragHandle("corner", 0, 0);
+		expect(readStoredSize()).toBeNull();
+	});
+
+	it("release before render", async () => {
+		await render();
+		const handle = findHandle("corner");
+		await dispatchPointer("pointerdown", 500, 300, handle);
+		await act(async () => {
+			for (const type of ["pointermove", "pointerup"]) {
+				handle.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: 468, clientY: 268 }));
+			}
+		});
+		expect(findPanelSize()).toEqual([27, 38.25]);
+		expect(readStoredSize()).toEqual({ width: 27, height: 38.25 });
+	});
+
+	it("conversation renders during drag", async () => {
+		await render();
+		const handle = findHandle("corner");
+		await dispatchPointer("pointerdown", 500, 300, handle);
+		data.reads = 0;
+		await dispatchPointer("pointermove", 400, 200, handle);
+		await dispatchPointer("pointermove", 300, 100, handle);
+		const header = findDialog()?.querySelector("header") as HTMLElement;
+		await dispatchPointer("pointerup", 300, 100, handle);
+		await dispatchPointer("pointerdown", 800, 260, header);
+		await dispatchPointer("pointermove", 700, 160, header);
+		expect(data.reads).toBe(0);
+	});
+
+	it("saved size above window", async () => {
+		localStorage.setItem(SIZE_KEY, JSON.stringify({ width: 60, height: 50 }));
+		area = new DOMRect(0, 0, 800, 600);
+		await render();
+		expect(findDialog()?.style.getPropertyValue("--panel-width")).toBe(
+			"min(max(60rem, 20rem), 100% - 2rem)",
+		);
+		await dragHandle("height", 0, 16);
+		expect(readStoredSize()).toEqual({ width: 60, height: 34.5 });
+		await openMenu();
+		await selectItem("Bredere");
+		expect(readStoredSize()).toEqual({ width: 60, height: 34.5 });
+	});
+
+	it.each([
+		["nothing", null, [25, 36.25]],
+		["text", "tull", [25, 36.25]],
+		["null", "null", [25, 36.25]],
+		["a missing side", '{"width":30}', [25, 36.25]],
+		["negative sides", '{"width":-3,"height":-3}', [25, 36.25]],
+		["small sides", '{"width":1,"height":1}', [1, 1]],
+	])("stored %s", async (_name, stored, expected) => {
+		if (stored !== null) localStorage.setItem(SIZE_KEY, stored);
+		await render();
+		expect(findPanelSize()).toEqual(expected);
+		expect(findDialog()?.style.getPropertyValue("--panel-width")).toContain(", 20rem)");
+	});
+
+	it("blocked storage", async () => {
+		vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+			throw new Error("blocked");
+		});
+		vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+			throw new Error("blocked");
+		});
+		await render();
+		await dragHandle("width", -32, 0);
+		expect(findPanelSize()).toEqual([27, 36.25]);
+	});
+
+	it("size menu", async () => {
+		await render();
+		await openMenu();
+		await selectItem("Bredere");
+		await selectItem("Bredere");
+		await selectItem("Høyere");
+		expect(findPanelSize()).toEqual([33, 40.25]);
+		await selectItem("Smalere");
+		await selectItem("Lavere");
+		expect(readStoredSize()).toEqual({ width: 29, height: 36.25 });
+		await selectItem("Standard størrelse");
+		expect(findPanelSize()).toEqual([25, 36.25]);
+	});
+
+	it("size after move and reopen", async () => {
+		await render();
+		await dragHandle("corner", -32, -32);
+		await openMenu();
+		await selectItem("Øverst til venstre");
+		expect(findPanelSize()).toEqual([27, 38.25]);
+		await click("Lukk");
+		await click("Spør Navet");
+		expect(findPanelSize()).toEqual([27, 38.25]);
 	});
 });
 
@@ -534,7 +732,8 @@ describe("on phones", () => {
 		vi.stubGlobal("innerWidth", 390);
 		await render();
 		expect(findDialog()?.dataset.slot).toBe("sheet-content");
-		expect(() => findButton("Flytt panelet")).toThrow();
+		expect(() => findButton("Flytt eller endre størrelse")).toThrow();
+		expect(document.querySelector("[data-resize]")).toBeNull();
 		await write("Første");
 		await click("Send");
 		await click("Lukk");

@@ -4,8 +4,11 @@ import { Button } from "@workspace/ui/components/button";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuLabel,
 	DropdownMenuRadioGroup,
 	DropdownMenuRadioItem,
+	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu";
 import { FeatureGate } from "@workspace/ui/components/feature-gate";
@@ -15,12 +18,14 @@ import { cn } from "@workspace/ui/lib/utils";
 import { Maximize2Icon, MessageCircleQuestionIcon, MoveIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type RefObject, useEffect, useRef } from "react";
+import { type CSSProperties, memo, type RefObject, useEffect, useRef } from "react";
 import { Assistant, ConversationButtons, HeaderButton } from "./assistant";
 import { useAssistant } from "./assistant-provider";
 import { CORNERS, type Corner, useCorner } from "./corner";
 import { ProgressOrb } from "./progress";
+import { buildSizeStyle, DEFAULT_SIZE, measureArea, resizeSize, type Size, useSize } from "./size";
 import { useDragToCorner } from "./use-drag-to-corner";
+import { type Edge, useResize } from "./use-resize";
 
 const ASSISTANT_PATH = "/assistant";
 
@@ -37,10 +42,10 @@ const BUTTON_PLACE: Record<Corner, string> = {
 };
 
 const TOP = "top-4";
-const BOTTOM = "top-[calc(100%-min(36.25rem,100%-2rem)-1rem)]";
+const BOTTOM = "top-[calc(100%-var(--panel-height)-1rem)]";
 const LEFT = "left-4";
-const RIGHT = "left-[calc(100%-26rem)]";
-const PANEL_SIZE = "absolute h-[min(36.25rem,calc(100%-2rem))] w-100 rounded-2xl";
+const RIGHT = "left-[calc(100%-var(--panel-width)-1rem)]";
+const PANEL_SIZE = "absolute h-[var(--panel-height)] w-[var(--panel-width)] rounded-2xl";
 const PANEL_PLACE: Record<Corner, string> = {
 	"top-left": cn(TOP, LEFT),
 	"top-right": cn(TOP, RIGHT),
@@ -66,11 +71,24 @@ function PageAndCloseButtons() {
 	);
 }
 
-function MoveMenu({ corner, onMove }: Movable) {
+const SIZE_STEP = 4;
+const SIZE_CHANGES: Record<string, Size> = {
+	Bredere: { width: SIZE_STEP, height: 0 },
+	Smalere: { width: -SIZE_STEP, height: 0 },
+	Høyere: { width: 0, height: SIZE_STEP },
+	Lavere: { width: 0, height: -SIZE_STEP },
+};
+
+function PanelMenu({
+	corner,
+	onMove,
+	onChange,
+	onReset,
+}: Movable & Readonly<{ onChange: (change: Size) => void; onReset: () => void }>) {
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
-				<Button variant="ghost" size="icon-sm" aria-label="Flytt panelet">
+				<Button variant="ghost" size="icon-sm" aria-label="Flytt eller endre størrelse">
 					<MoveIcon />
 				</Button>
 			</DropdownMenuTrigger>
@@ -82,21 +100,80 @@ function MoveMenu({ corner, onMove }: Movable) {
 						</DropdownMenuRadioItem>
 					))}
 				</DropdownMenuRadioGroup>
+				<DropdownMenuSeparator />
+				<DropdownMenuLabel>Størrelse</DropdownMenuLabel>
+				{Object.entries(SIZE_CHANGES).map(([label, change]) => (
+					<DropdownMenuItem
+						key={label}
+						onSelect={(event) => {
+							event.preventDefault();
+							onChange(change);
+						}}
+					>
+						{label}
+					</DropdownMenuItem>
+				))}
+				<DropdownMenuItem onSelect={onReset}>Standard størrelse</DropdownMenuItem>
 			</DropdownMenuContent>
 		</DropdownMenu>
 	);
 }
 
-const SNAP = "transition-[left,top,translate,transform] duration-200 motion-reduce:transition-none";
+const SNAP =
+	"transition-[left,top,width,height,translate,transform] duration-200 motion-reduce:transition-none";
 
-function DropTarget({ className }: Readonly<{ className: string }>) {
-	return <div className={cn(className, "border-2 border-dashed border-primary/60 bg-primary/5")} />;
+function DropTarget({ className, style }: Readonly<{ className: string; style?: CSSProperties }>) {
+	return (
+		<div
+			className={cn(className, "border-2 border-dashed border-primary/60 bg-primary/5")}
+			style={style}
+		/>
+	);
 }
 
-function FloatingPanel({ corner, onMove }: Movable) {
+function ResizeHandles({
+	corner,
+	buildHandlers,
+}: Readonly<{ corner: Corner; buildHandlers: ReturnType<typeof useResize>["buildHandlers"] }>) {
+	const isLeft = corner.endsWith("left");
+	const isTop = corner.startsWith("top");
+	const handles: Record<Edge, string> = {
+		width: cn("inset-y-3 w-2 cursor-ew-resize", isLeft ? "-right-1" : "-left-1"),
+		height: cn("inset-x-3 h-2 cursor-ns-resize", isTop ? "-bottom-1" : "-top-1"),
+		corner: cn(
+			"size-6",
+			isLeft === isTop ? "cursor-nwse-resize" : "cursor-nesw-resize",
+			isLeft ? "-right-3" : "-left-3",
+			isTop ? "-bottom-3" : "-top-3",
+		),
+	};
+	return Object.entries(handles).map(([edge, className]) => (
+		<div
+			key={edge}
+			aria-hidden
+			data-resize={edge}
+			className={cn("absolute touch-none rounded-full hover:bg-primary/30", className)}
+			{...buildHandlers(edge as Edge)}
+		/>
+	));
+}
+
+const Conversation = memo(Assistant);
+
+function FloatingPanel({
+	corner,
+	onMove,
+	size: savedSize,
+	onResize,
+}: Movable & Readonly<{ size: Size; onResize: (size: Size) => void }>) {
 	const { setOpen } = useAssistant();
 	const panel = useRef<HTMLDialogElement>(null);
 	const { drag, handlers } = useDragToCorner(panel, onMove);
+	const { size, isResizing, buildHandlers } = useResize(panel, corner, savedSize, onResize);
+	const sizeStyle = buildSizeStyle(size);
+	const changeSize = (change: Size) => {
+		if (panel.current) onResize(resizeSize(savedSize, change, measureArea(panel.current)));
+	};
 	useEffect(() => {
 		const shown = panel.current;
 		const closeOnEscape = (event: KeyboardEvent) => {
@@ -109,7 +186,9 @@ function FloatingPanel({ corner, onMove }: Movable) {
 
 	return (
 		<>
-			{drag && <DropTarget className={cn(PANEL_SIZE, PANEL_PLACE[drag.target])} />}
+			{drag && (
+				<DropTarget className={cn(PANEL_SIZE, PANEL_PLACE[drag.target])} style={sizeStyle} />
+			)}
 			<dialog
 				open
 				ref={panel}
@@ -118,22 +197,28 @@ function FloatingPanel({ corner, onMove }: Movable) {
 					PANEL_SIZE,
 					PANEL_PLACE[corner],
 					"ph-no-capture pointer-events-auto flex flex-col border bg-background text-foreground shadow-xl",
-					!drag && SNAP,
+					!drag && !isResizing && SNAP,
 				)}
-				style={{ translate: drag ? `${drag.x}px ${drag.y}px` : "0px" }}
+				style={{ ...sizeStyle, translate: drag ? `${drag.x}px ${drag.y}px` : "0px" }}
 			>
 				<header
-					className="flex cursor-grab touch-none items-center gap-1 border-b px-4 py-2 select-none active:cursor-grabbing"
+					className="flex cursor-grab touch-none items-center gap-1 border-b py-2 pr-2 pl-4 select-none active:cursor-grabbing"
 					{...handlers}
 				>
-					<h2 className="mr-auto text-sm font-semibold">Spør Navet</h2>
+					<h2 className="mr-auto text-sm font-semibold whitespace-nowrap">Spør Navet</h2>
 					<ConversationButtons />
-					<MoveMenu corner={corner} onMove={onMove} />
+					<PanelMenu
+						corner={corner}
+						onMove={onMove}
+						onChange={changeSize}
+						onReset={() => onResize(DEFAULT_SIZE)}
+					/>
 					<PageAndCloseButtons />
 				</header>
 				<div className="flex min-h-0 flex-1 flex-col gap-3 py-4 [--gutter:1rem]">
-					<Assistant />
+					<Conversation />
 				</div>
+				<ResizeHandles corner={corner} buildHandlers={buildHandlers} />
 			</dialog>
 		</>
 	);
@@ -212,6 +297,7 @@ function Launcher() {
 	const { open } = useAssistant();
 	const isMobile = useIsMobile();
 	const [corner, moveCorner] = useCorner();
+	const [size, resizePanel] = useSize();
 	const button = useRef<HTMLButtonElement>(null);
 	const hasBeenOpen = useRef(open);
 
@@ -224,7 +310,7 @@ function Launcher() {
 		<div className="pointer-events-none sticky top-2 z-30 h-0">
 			<div className="absolute inset-x-0 top-12 h-[calc(100svh-4rem)] group-has-[[data-bottom-bar]]/sidebar-wrapper:h-[calc(100svh-8.5rem)]">
 				{open && !isMobile ? (
-					<FloatingPanel corner={corner} onMove={moveCorner} />
+					<FloatingPanel corner={corner} onMove={moveCorner} size={size} onResize={resizePanel} />
 				) : (
 					<OpenButton button={button} corner={corner} onMove={moveCorner} />
 				)}
