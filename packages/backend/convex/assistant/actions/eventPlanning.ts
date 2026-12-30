@@ -64,6 +64,7 @@ export const sendInvitation: Action = defineAction({
 			revision: 0,
 		};
 		const newProduct = product && (await findProduct(ctx, product));
+		const hasNewPreparation = Boolean(contactName || contactEmail || newProduct);
 		const preparation = {
 			...pick(savedPlanning, ["contactName", "contactEmail", "signature", "productId", "answers"]),
 			...(contactName ? { contactName } : {}),
@@ -72,7 +73,11 @@ export const sendInvitation: Action = defineAction({
 		};
 		const { blockers, envelope } = await buildInvitationPreview(
 			ctx,
-			{ ...savedPlanning, ...preparation },
+			{
+				...savedPlanning,
+				...preparation,
+				...(hasNewPreparation ? { companyId: event.hostingCompany } : {}),
+			},
 			event,
 		);
 		const [blocker] = blockers;
@@ -91,7 +96,7 @@ export const sendInvitation: Action = defineAction({
 			path: getEventPath(event),
 			save: async () => {
 				const { revision } = await ensurePlanning(ctx, event);
-				if (contactName || contactEmail || newProduct)
+				if (hasNewPreparation)
 					await ctx.runMutation(planning.admin.savePreparation, {
 						eventId: event._id,
 						revision,

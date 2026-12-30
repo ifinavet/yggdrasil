@@ -7,6 +7,7 @@ import { formatHtml } from "./targets";
 
 const MAX_QUOTED_LENGTH = 10_000;
 const TAG = /(<[^<>]*>)/;
+const CHARACTER = /&(?:amp|lt|gt|quot|#39|nbsp);|[\s\S]/g;
 const SECTION = /(?=<h[1-6][\s>])/;
 const HEADING = /^<h[1-6][^>]*>([\s\S]*?)<\/h[1-6]>/;
 
@@ -34,6 +35,20 @@ const getHeadingText = (section: string) =>
 			.join(""),
 	).trim();
 
+function replaceNodeText(html: string, oldText: string, newText: string) {
+	const characters = (html.match(CHARACTER) ?? []).map((source) => ({
+		source,
+		text: unescapeHtml(source),
+	}));
+	const start = characters
+		.map(({ text }) => text)
+		.join("")
+		.indexOf(oldText);
+	const sources = characters.map(({ source }) => source);
+	sources.splice(start, oldText.length, escapeHtml(newText));
+	return sources.join("");
+}
+
 function replaceHtmlText(html: string, oldText: string, newText: string) {
 	const parts = html
 		.split(TAG)
@@ -52,8 +67,8 @@ function replaceHtmlText(html: string, oldText: string, newText: string) {
 	if (matchIndexes.length > 1)
 		throw new ConvexError("Teksten står flere steder. Ta med mer av setningen rundt.");
 	return parts
-		.map(({ html, text = "" }, partIndex) =>
-			partIndex === index ? escapeHtml(text.split(oldText).join(newText)) : html,
+		.map(({ html }, partIndex) =>
+			partIndex === index ? replaceNodeText(html, oldText, newText) : html,
 		)
 		.join("");
 }

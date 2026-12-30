@@ -25,6 +25,7 @@ import type { QueryCtx } from "../../functions";
 import {
 	findApplicationFoodItem,
 	findCompanyProfile,
+	listApplicationsInSemester,
 	loadApplicationTeam,
 } from "../../semesterPlanning/applications/helper";
 import { findLatestOffer } from "../../semesterPlanning/offers/helper";
@@ -47,9 +48,15 @@ import {
 	PLAN_PATH,
 	semesterTarget,
 } from "./semesterTargets";
-import { findFoodItem, findInternal, findProduct, hasPendingInvoice } from "./targets";
+import {
+	findFoodItem,
+	findInternal,
+	findProduct,
+	formatDateTime,
+	hasPendingInvoice,
+} from "./targets";
 
-const MAX_APPLICATIONS = 500;
+const MAX_SEMESTERS = 20;
 const MAX_LISTED_COMPANIES = 30;
 const { applications, offers } = api.semesterPlanning;
 
@@ -69,36 +76,45 @@ type ApplicationTarget = z.output<z.ZodObject<typeof applicationTarget>>;
 
 const getApplicationPath = ({ _id }: Doc<"companyApplications">) => `${PLAN_PATH}/soknad/${_id}`;
 
-async function findApplication(ctx: QueryCtx, { company, year, term, status }: ApplicationTarget) {
-	const rows = await ctx.db.query("companyApplications").order("desc").take(MAX_APPLICATIONS);
-	const entries = await Promise.all(
-		rows.map(async (application) => ({
-			application,
-			semester: await ctx.db.get(application.semesterId),
-		})),
+async function listCandidates(
+	ctx: QueryCtx,
+	{ year, term, status }: Pick<ApplicationTarget, "year" | "term" | "status">,
+) {
+	const semesters = await ctx.db
+		.query("semesters")
+		.withIndex("by_year_and_term", (q) => (year ? q.eq("year", year) : q))
+		.order("desc")
+		.take(MAX_SEMESTERS);
+	const candidates = await Promise.all(
+		semesters
+			.filter((semester) => !term || semester.term === term)
+			.map(async (semester) =>
+				(await listApplicationsInSemester(ctx, semester._id)).map((application) => ({
+					application,
+					semester,
+				})),
+			),
 	);
-	const candidates = entries.filter(
-		({ application, semester }) =>
-			(!year || semester?.year === year) &&
-			(!term || semester?.term === term) &&
-			(!status || application.status === status),
-	);
+	return candidates.flat().filter(({ application }) => !status || application.status === status);
+}
+
+async function findApplication(ctx: QueryCtx, { company, ...filters }: ApplicationTarget) {
+	const candidates = await listCandidates(ctx, filters);
 	const names = [...new Set(candidates.map(({ application }) => application.registry.name))];
 	const { application, semester } = requireMatch(
 		filterByName(candidates, ({ application }) => [application.registry.name], company),
 		({ application, semester }) =>
 			[
 				application.registry.name,
-				semester && formatSemesterName(semester.term, semester.year),
+				formatSemesterName(semester.term, semester.year),
 				STATUS_LABELS[application.status],
-			]
-				.filter(Boolean)
-				.join(", "),
+			].join(", "),
 		`Fant ikke søknaden. Disse har søkt: ${names.slice(0, MAX_LISTED_COMPANIES).join(", ") || "ingen"}.`,
 	);
-	const { name } = application.registry;
-	return { application, name: semester ? `${name} (${formatSemester(semester)})` : name };
+	return { application, name: `${application.registry.name} (${formatSemester(semester)})` };
 }
+
+const describeDateLoss = (date: string) => getChange("Dato", formatLongDay(date), "Ingen dato");
 
 const getStatusChange = ({ status }: Doc<"companyApplications">, newStatus: ApplicationStatus) =>
 	getChange("Status", STATUS_LABELS[status], STATUS_LABELS[newStatus]);
@@ -183,7 +199,7 @@ export const clearDate: Action = defineAction({
 			title: `Ta datoen fra ${name}`,
 			changes: application.assignedDate
 				? [
-						...getChange("Dato", formatLongDay(application.assignedDate), "Ingen dato"),
+						...describeDateLoss(application.assignedDate),
 						...getStatusChange(application, "applied"),
 						...(await describeLosses(ctx, application)),
 					]
@@ -351,7 +367,10 @@ export const reopen: Action = defineAction({
 		const { application, name } = await findApplication(ctx, target);
 		return {
 			title: `Åpne søknaden fra ${name} igjen`,
-			changes: getStatusChange(application, "applied"),
+			changes: [
+				...getStatusChange(application, "applied"),
+				...(application.assignedDate ? describeDateLoss(application.assignedDate) : []),
+			],
 			path: getApplicationPath(application),
 			save: () =>
 				ctx.runMutation(applications.mutations.reopen, { applicationId: application._id }),
@@ -371,6 +390,7 @@ export const remove: Action = defineAction({
 			changes: listValues({
 				Bedrift: name,
 				Status: STATUS_LABELS[application.status],
+				"Søknaden kom": formatDateTime(application._creationTime),
 			}),
 			path: PLAN_PATH,
 			saveWithUndo: async () =>

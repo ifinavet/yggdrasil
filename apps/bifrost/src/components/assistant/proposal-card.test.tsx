@@ -111,29 +111,23 @@ describe("a suggested change", () => {
 		expect(page.querySelector("[role=alert]")).toBeNull();
 	});
 
-	it("can undo a deletion only while there is time, right after it was confirmed", async () => {
+	it("can undo a deletion until the deadline, also after a reload", async () => {
 		vi.useFakeTimers();
-		const deleted = { card, status: "done", undoDeadline: 1 };
-		await renderCard(deleted);
-		expect(findButton("Angre")).toBeUndefined();
-
-		await renderCard({ card, status: "open" });
-		await clickButton("Bekreft");
+		const deleted = { card, status: "done", undoDeadline: Date.now() + UNDO_WINDOW_MS };
 		await renderCard(deleted);
 		expect(page.querySelector("[role=status]")?.textContent).toContain(`${UNDO_WINDOW_MS / 1000}`);
 		expect(findButton("Angre")?.querySelector("svg.lucide-undo-2")).not.toBeNull();
 		await clickButton("Angre");
-		expect(mutate.mock.calls).toEqual([
-			["confirm", { proposalId }],
-			["undo", { proposalId }],
-		]);
+		expect(mutate.mock.calls).toEqual([["undo", { proposalId }]]);
 
-		await renderCard({ card, status: "open" });
-		await clickButton("Bekreft");
-		await renderCard(deleted);
 		await act(async () => vi.advanceTimersByTime(UNDO_WINDOW_MS));
 		expect(findButton("Angre")).toBeUndefined();
 		vi.useRealTimers();
+	});
+
+	it("offers no undo after the deadline", async () => {
+		await renderCard({ card, status: "done", undoDeadline: Date.now() - 1 });
+		expect(findButton("Angre")).toBeUndefined();
 	});
 
 	it("offers no undo for what was not deleted", async () => {

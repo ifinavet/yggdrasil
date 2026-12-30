@@ -1,7 +1,7 @@
 import { companyContactSchema } from "@workspace/shared/companies/contact";
 import { MAX_LISTING_TEASER_LENGTH } from "@workspace/shared/job-listing-orders";
 import { renderMarkdown } from "@workspace/shared/markdown";
-import { convertOsloDateTime, formatDay, getOsloDay } from "@workspace/shared/time";
+import { addOsloDays, convertOsloDateTime, formatDay, getOsloDay } from "@workspace/shared/time";
 import { buildNameKey } from "@workspace/shared/utils";
 import { ConvexError } from "convex/values";
 import { pick } from "convex-helpers";
@@ -23,7 +23,7 @@ import {
 	listValues,
 	requireMatch,
 } from "./define";
-import { companyInput, findCompany, formatHtml, getPublishState } from "./targets";
+import { companyInput, findCompany, getMarkdownChange, getPublishState } from "./targets";
 
 const DEADLINE_CLOCK = "23:59";
 const MAX_LISTINGS = 500;
@@ -59,18 +59,23 @@ const getListingPath = ({ _id }: Doc<"jobListings">) => `/job-listings/${_id}`;
 const formatDeadline = (deadline: number) => formatDay(getOsloDay(deadline), "long");
 
 async function findListing(ctx: QueryCtx, { listing, listingDeadline }: Target) {
-	const listings = await ctx.db.query("jobListings").order("desc").take(MAX_LISTINGS);
+	const deadlineDay = listingDeadline && convertOsloDateTime(listingDeadline, "00:00");
+	const listings = await ctx.db
+		.query("jobListings")
+		.withIndex("by_deadline", (q) =>
+			deadlineDay
+				? q
+						.gte("deadline", deadlineDay)
+						.lt("deadline", convertOsloDateTime(addOsloDays(deadlineDay, 1), "00:00"))
+				: q,
+		)
+		.order("desc")
+		.take(MAX_LISTINGS);
 	const listingEntries = await Promise.all(
 		listings.map(async (row) => ({ row, company: await ctx.db.get(row.company) })),
 	);
 	return requireMatch(
-		filterByName(
-			listingEntries.filter(
-				({ row }) => !listingDeadline || getOsloDay(row.deadline) === listingDeadline,
-			),
-			({ row, company }) => [row.title, company?.name ?? ""],
-			listing,
-		),
+		filterByName(listingEntries, ({ row, company }) => [row.title, company?.name ?? ""], listing),
 		({ row, company }) => `${row.title}, ${company?.name}, frist ${getOsloDay(row.deadline)}`,
 		"Fant ikke annonsen. Sjekk tittelen i get_job_listings.",
 	).row;
@@ -88,13 +93,29 @@ function convertDeadline(date: string) {
 	return convertOsloDateTime(date, DEADLINE_CLOCK);
 }
 
+function findNamedContact(
+	contacts: readonly Doc<"companyContacts">[],
+	name: string,
+	newEmail: string,
+) {
+	const namesakes = contacts.filter((contact) => buildNameKey(contact.name) === buildNameKey(name));
+	const emailMatch = namesakes.find(({ email }) => email && email === newEmail.toLowerCase());
+	if (emailMatch || namesakes.length < 2) return emailMatch ?? namesakes[0];
+	if (newEmail) return undefined;
+	throw new ConvexError(
+		`Flere kontaktpersoner har det navnet. Ta med e-posten til den rette: ${namesakes.map(formatContact).join("; ")}`,
+	);
+}
+
 async function resolveContact(
 	ctx: QueryCtx,
 	companyId: Id<"companies">,
 	{ contactName, contactEmail, contactPhone }: Record<keyof typeof contactFields, string>,
+	linkedContacts: readonly Doc<"companyContacts">[] = [],
 ): Promise<Contact> {
-	const contacts = await listContacts(ctx, companyId);
-	const contact = contacts.find(({ name }) => buildNameKey(name) === buildNameKey(contactName));
+	const contact =
+		findNamedContact(linkedContacts, contactName, contactEmail) ??
+		findNamedContact(await listContacts(ctx, companyId), contactName, contactEmail);
 	if (!contactEmail && !contactPhone) {
 		if (contact) return { contactId: contact._id, ...pick(contact, ["name", "email", "phone"]) };
 		throw new ConvexError(
@@ -195,10 +216,15 @@ export const update: Action = defineAction({
 		const hasContactChange = contactName || input.contactEmail || input.contactPhone;
 		const newContact =
 			hasContactChange &&
-			(await resolveContact(ctx, listing.company, {
-				...input,
-				contactName: contactName ?? requireSoleContact(currentContacts),
-			}));
+			(await resolveContact(
+				ctx,
+				listing.company,
+				{
+					...input,
+					contactName: contactName ?? requireSoleContact(currentContacts),
+				},
+				currentContacts,
+			));
 		return {
 			title: `Endre ${listing.title}`,
 			changes: [
@@ -206,9 +232,7 @@ export const update: Action = defineAction({
 				...getChange("Ansettelsesform", listing.type, type),
 				...getChange("Søknadsfrist", formatDeadline(listing.deadline), formatDeadline(deadline)),
 				...getChange("Intro", listing.teaser, teaser),
-				...(input.description
-					? getChange("Beskrivelse", formatHtml(listing.description), input.description)
-					: []),
+				...getMarkdownChange("Beskrivelse", listing.description, input.description),
 				...getChange("Søknadslenke", listing.applicationUrl, applicationUrl),
 				...(newContact
 					? getChange(

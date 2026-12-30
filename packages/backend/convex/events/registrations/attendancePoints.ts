@@ -5,6 +5,13 @@ import { listActivePoints } from "../../points/queries";
 
 export const ATTENDANCE_POINTS = { confirmed: 0, late: 1, no_show: 2 } as const;
 
+export const isLateSelfUnregistration = (
+	{ userId, status }: Doc<"registrations">,
+	{ eventStart }: Doc<"events">,
+	actor: Id<"users">,
+	at: number,
+) => userId === actor && status === "registered" && eventStart - at < DAY_MS;
+
 export function formatAttendancePointsReason(
 	status: "late" | "no_show",
 	eventTitle: string | undefined,

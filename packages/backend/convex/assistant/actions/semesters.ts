@@ -194,15 +194,23 @@ export const finalizePlan: Action = defineAction({
 		const waiting = semesterApplications.filter(({ status }) =>
 			isUnsettledApplicationStatus(status),
 		);
+		const confirmedApplications = semesterApplications.filter(
+			({ status }) => status === "confirmed",
+		);
+		const newOrgNumbers = new Set(
+			confirmedApplications.flatMap(({ newCompany, eventId, orgNumber }) =>
+				newCompany && !eventId ? [orgNumber] : [],
+			),
+		);
 		const confirmed = await Promise.all(
-			semesterApplications
-				.filter(({ status }) => status === "confirmed")
-				.map(async (application) => ({
-					name: application.registry.name,
-					hasEvent: application.eventId !== undefined,
-					hasProfile: (await findCompanyProfile(ctx, application)) !== null,
-					isMissing: await isProfileMissing(ctx, application),
-				})),
+			confirmedApplications.map(async (application) => ({
+				name: application.registry.name,
+				hasEvent: application.eventId !== undefined,
+				hasProfile: (await findCompanyProfile(ctx, application)) !== null,
+				isMissing:
+					(application.companyId !== undefined || !newOrgNumbers.has(application.orgNumber)) &&
+					(await isProfileMissing(ctx, application)),
+			})),
 		);
 		const listNames = (rows: typeof confirmed) => rows.map(({ name }) => name).join("\n");
 		const newEvents = confirmed.filter(({ hasEvent, isMissing }) => !hasEvent && !isMissing);

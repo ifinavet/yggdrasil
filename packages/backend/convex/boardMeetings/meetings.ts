@@ -259,13 +259,15 @@ export const cancel = mutation({
 });
 
 export const undo = mutation({
-	args: { meetingId: v.id("boardMeetings") },
+	args: { meetingId: v.id("boardMeetings"), announceAfter: v.optional(v.number()) },
 	returns: v.null(),
-	handler: async (ctx, { meetingId }) => {
+	handler: async (ctx, { meetingId, announceAfter }) => {
 		await requireBoard(ctx);
 		const meeting = await ctx.db.get(meetingId);
 		if (!meeting?.previous || (meeting.announceAfter ?? 0) <= Date.now())
 			throw new ConvexError("Det er for sent å angre. Flytt møtet på nytt.");
+		if (announceAfter !== undefined && meeting.announceAfter !== announceAfter)
+			throw new ConvexError("Møtet er endret på nytt, så denne endringen kan ikke angres.");
 		await ctx.db.patch(meetingId, {
 			cancelled: undefined,
 			secretary: meeting.announced?.secretary,

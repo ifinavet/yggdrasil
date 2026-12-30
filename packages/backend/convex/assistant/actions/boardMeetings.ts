@@ -34,9 +34,10 @@ const roomInput = meetingPlanSchema.shape.room.describe("Rommet møtet er i.");
 const formatMeetingTime = ({ date, time }: Pick<Plan, "date" | "time">) =>
 	`${formatDay(date, "longNoYear")} kl. ${time}`;
 
-const buildMeetingUndo = ({ _id: meetingId }: Meeting) => ({
-	meetingUndo: { meetingId, undoUntil: Date.now() + UNDO_WINDOW_MS },
-});
+async function buildMeetingUndo(ctx: QueryCtx, { _id: meetingId }: Meeting) {
+	const { announceAfter = 0 } = (await ctx.db.get(meetingId)) ?? {};
+	return { meetingUndo: { meetingId, announceAfter, undoUntil: Date.now() + UNDO_WINDOW_MS } };
+}
 
 const getMeetingPath = ({ _id }: Meeting) => `/meetings/${_id}`;
 
@@ -109,7 +110,7 @@ export const reschedule: Action = defineAction({
 			path: getMeetingPath(currentMeeting),
 			saveWithUndo: async () => {
 				await ctx.runMutation(meetings.reschedule, { meetingId: currentMeeting._id, ...plan });
-				return buildMeetingUndo(currentMeeting);
+				return await buildMeetingUndo(ctx, currentMeeting);
 			},
 		};
 	},
@@ -157,7 +158,7 @@ export const setSecretary: Action = defineAction({
 					meetingId: currentMeeting._id,
 					userId: newSecretary.userId,
 				});
-				return buildMeetingUndo(currentMeeting);
+				return await buildMeetingUndo(ctx, currentMeeting);
 			},
 		};
 	},
@@ -181,7 +182,7 @@ export const cancel: Action = defineAction({
 			path: getMeetingPath(currentMeeting),
 			saveWithUndo: async () => {
 				await ctx.runMutation(meetings.cancel, { meetingId: currentMeeting._id });
-				return buildMeetingUndo(currentMeeting);
+				return await buildMeetingUndo(ctx, currentMeeting);
 			},
 		};
 	},

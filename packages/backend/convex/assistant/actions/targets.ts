@@ -1,4 +1,5 @@
 import { toPlainText } from "@react-email/render";
+import { renderMarkdown } from "@workspace/shared/markdown";
 import {
 	convertOsloDateTime,
 	DATE_PATTERNS,
@@ -16,6 +17,7 @@ import { eventSearchInput, RECENT_DAYS, searchEvents } from "../eventSearch";
 import {
 	buildTextInput,
 	dateInput,
+	getChange,
 	requireMatch,
 	requireNameMatch,
 	requirePersonMatch,
@@ -110,6 +112,14 @@ export const updateDateTime = (timestamp: number, date?: string, time?: string) 
 		: timestamp;
 
 export const formatHtml = (html: string) => toPlainText(html).trim();
+
+export function getMarkdownChange(label: string, currentHtml: string, newText?: string) {
+	if (!newText || renderMarkdown(newText).trim() === currentHtml.trim()) return [];
+	const currentText = formatHtml(currentHtml);
+	return currentText === newText
+		? [{ label: `${label} med ny formatering`, to: newText }]
+		: getChange(label, currentText, newText);
+}
 
 export const getPublishState = (
 	{ title, published }: { title: string; published: boolean },

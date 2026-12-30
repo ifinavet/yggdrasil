@@ -1,4 +1,5 @@
 import { ConvexError, type Infer, v } from "convex/values";
+import { pick } from "convex-helpers";
 import { api } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalRoles, requireRole } from "../auth/accessRights";
@@ -156,7 +157,10 @@ export const undo = mutation({
 		if (deletion)
 			await ctx.runMutation(api.deletions.mutations.undo, { deletionId: deletion.deletionId });
 		if (meetingUndo)
-			await ctx.runMutation(api.boardMeetings.meetings.undo, { meetingId: meetingUndo.meetingId });
+			await ctx.runMutation(
+				api.boardMeetings.meetings.undo,
+				pick(meetingUndo, ["meetingId", "announceAfter"]),
+			);
 		if (straffepilsId || deletion || meetingUndo)
 			await ctx.db.patch(proposal._id, {
 				status: "open",

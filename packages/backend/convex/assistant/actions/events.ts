@@ -41,8 +41,8 @@ import {
 	findProduct,
 	findRecentEvent,
 	formatDateTime,
-	formatHtml,
 	getEventPath,
+	getMarkdownChange,
 	getPublishState,
 	hasPendingInvoice,
 	updateDateTime,
@@ -242,7 +242,7 @@ export const update: Action = defineAction({
 				...getChange("Språk", event.language, language),
 				...getChange("Aldersgrense", event.ageRestriction, ageRestriction),
 				...getChange("Intro", event.teaser, teaser),
-				...getChange("Beskrivelse", description && formatHtml(event.description), description),
+				...getMarkdownChange("Beskrivelse", event.description, description),
 			],
 			path: getEventPath(event),
 			save: () =>

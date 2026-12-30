@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { PROPOSAL_TEXTS, UNDO_WINDOW_MS } from "@workspace/shared/constants";
+import { PROPOSAL_TEXTS } from "@workspace/shared/constants";
 import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { ChangeCard } from "@workspace/ui/components/change-card";
@@ -30,7 +30,7 @@ export function ProposalCard({ proposalId }: Readonly<{ proposalId: ProposalId }
 	const cancel = useMutation(api.assistant.proposals.cancel);
 	const undo = useMutation(api.assistant.proposals.undo);
 	const [isSaving, setIsSaving] = useState(false);
-	const [undoExpiry, setUndoExpiry] = useState<number>();
+	const [checkedAt, setCheckedAt] = useState(Date.now);
 	const [problem, setProblem] = useState<string>();
 
 	if (proposal === undefined)
@@ -48,7 +48,7 @@ export function ProposalCard({ proposalId }: Readonly<{ proposalId: ProposalId }
 		destructiveLabel,
 		undoDeadline,
 	} = proposal;
-	const hasCountdown = undoDeadline !== undefined && undoExpiry !== undefined;
+	const hasCountdown = undoDeadline !== undefined && undoDeadline > checkedAt;
 	const canUndo = isStraffepils || hasCountdown;
 
 	async function sendResponse(send: typeof confirm) {
@@ -56,7 +56,6 @@ export function ProposalCard({ proposalId }: Readonly<{ proposalId: ProposalId }
 		setProblem(undefined);
 		try {
 			await send({ proposalId });
-			setUndoExpiry(send === confirm ? Date.now() + UNDO_WINDOW_MS : undefined);
 			if (send === undo) toast.success("Gjenopprettet");
 		} catch (error) {
 			setProblem(getConvexErrorMessage(error, "Noe gikk galt. Prøv igjen."));
@@ -105,7 +104,7 @@ export function ProposalCard({ proposalId }: Readonly<{ proposalId: ProposalId }
 					role="status"
 					icon={
 						hasCountdown ? (
-							<Countdown expiresAt={undoExpiry} onExpire={() => setUndoExpiry(undefined)} />
+							<Countdown expiresAt={undoDeadline} onExpire={() => setCheckedAt(Date.now())} />
 						) : undefined
 					}
 					action={

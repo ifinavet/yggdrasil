@@ -71,7 +71,7 @@ describe("orders from companies", () => {
 	it("are published with the price and recipient on the card", async () => {
 		const { intern, getOrder, listListings } = await setupOrder();
 		const { card } = await intern.runAction("orders.approve", { order: "testbedrift" });
-		expect(card?.title).toBe("Publiser annonsene fra Testbedrift og send dem e-post");
+		expect(card?.title).toBe("Publiser annonsene fra Testbedrift (JOB-2026-07) og send dem e-post");
 		expect(card?.changes).toMatchObject([
 			{
 				label: "Annonse 1",

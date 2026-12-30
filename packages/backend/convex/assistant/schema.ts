@@ -63,7 +63,13 @@ export const proposalState = {
 export const undoFields = {
 	straffepilsId: v.optional(v.id("straffepils")),
 	deletion: v.optional(deletionReceipt),
-	meetingUndo: v.optional(v.object({ meetingId: v.id("boardMeetings"), undoUntil: v.number() })),
+	meetingUndo: v.optional(
+		v.object({
+			meetingId: v.id("boardMeetings"),
+			announceAfter: v.number(),
+			undoUntil: v.number(),
+		}),
+	),
 };
 
 export const slackThreadKey = {

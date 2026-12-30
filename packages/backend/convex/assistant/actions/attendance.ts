@@ -1,4 +1,9 @@
-import { ATTENDANCE_STATUS_LABELS, POINT_LIMIT, sumPoints } from "@workspace/shared/constants";
+import {
+	ATTENDANCE_STATUS_LABELS,
+	POINT_LIMIT,
+	sumPoints,
+	UNDO_WINDOW_MS,
+} from "@workspace/shared/constants";
 import { formatDay, getOsloDay } from "@workspace/shared/time";
 import { pluralize } from "@workspace/shared/utils";
 import { ConvexError } from "convex/values";
@@ -6,10 +11,12 @@ import { z } from "zod";
 import { api } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { isAdmin } from "../../auth/accessRights";
-import { countRegistrationsWithStatus, hasStarted } from "../../events/helper";
+import { getCurrentUserOrThrow } from "../../auth/currentUser";
+import { countRegistrationsWithStatus } from "../../events/helper";
 import {
 	ATTENDANCE_POINTS,
 	hasSentPointEmail,
+	isLateSelfUnregistration,
 	listAttendancePoints,
 } from "../../events/registrations/attendancePoints";
 import { canInviteAttendee, findOpenCampaign } from "../../feedback/delivery/campaigns";
@@ -179,7 +186,7 @@ export const unregister: Action = defineAction({
 	destructiveLabel: "Meld av",
 	isPrivate: true,
 	description:
-		"Meld en student av et arrangement. Plassen går til den neste på ventelisten, og studenten får ingen prikk.",
+		"Meld en student av et arrangement. Plassen går til den neste på ventelisten. Studenten får ingen prikk, med mindre brukeren melder av seg selv mindre enn 24 timer før start.",
 	input: z.object({ ...eventTarget, student }),
 	isAllowed,
 	plan: async (ctx, { student, ...target }) => {
@@ -187,12 +194,19 @@ export const unregister: Action = defineAction({
 		const { registration, name } = await findRegistration(ctx, event, student);
 		const hasWaitlistOffer =
 			registration.status !== "waitlist" &&
-			!hasStarted(event) &&
+			Date.now() + UNDO_WINDOW_MS < event.eventStart &&
 			(await countRegistrationsWithStatus(ctx, event._id, "waitlist")) > 0;
+		const { _id: userId } = await getCurrentUserOrThrow(ctx);
+		const penalizedStudent = isLateSelfUnregistration(registration, event, userId, Date.now())
+			? await findStudentByUser(ctx, userId)
+			: null;
 		return {
 			title: `Meld av fra ${event.title}`,
 			changes: listValues({
 				Student: name,
+				Prikker: penalizedStudent
+					? `${formatPoints(1)}. ${await buildPointNotice(ctx, penalizedStudent._id, 1)}`
+					: undefined,
 				Varsel: hasWaitlistOffer
 					? "Den neste på ventelisten får e-post med tilbud om plassen"
 					: undefined,

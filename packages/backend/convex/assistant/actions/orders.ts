@@ -25,7 +25,7 @@ import {
 	requireMatch,
 	requireNameMatch,
 } from "./define";
-import { formatHtml } from "./targets";
+import { formatHtml, getMarkdownChange } from "./targets";
 
 const MAX_ORDERS = 50;
 const ORDERS_PATH = "/job-listings";
@@ -50,7 +50,7 @@ async function findOrder(ctx: QueryCtx, query: string) {
 	);
 	const formatOrder = ({ row, companyName }: (typeof orders)[number]) =>
 		`${companyName}, referanse ${row.reference}`;
-	return requireMatch(
+	const { row, companyName } = requireMatch(
 		filterByName(
 			orders,
 			(entry) => [entry.companyName, entry.row.reference, formatOrder(entry)],
@@ -61,6 +61,7 @@ async function findOrder(ctx: QueryCtx, query: string) {
 			? `Fant ikke bestillingen. Disse venter: ${orders.map(formatOrder).join("; ")}`
 			: "Ingen bestillinger venter på svar.",
 	);
+	return { row, name: `${companyName} (${row.reference})` };
 }
 
 const listTitles = async (ctx: QueryCtx, { _id }: Doc<"jobListingOrders">) =>
@@ -93,9 +94,9 @@ export const approve: Action = defineAction({
 	input: z.object({ order: orderInput }),
 	isAllowed,
 	plan: async (ctx, input) => {
-		const { row, companyName } = await findOrder(ctx, input.order);
+		const { row, name } = await findOrder(ctx, input.order);
 		return {
-			title: `Publiser annonsene fra ${companyName} og send dem e-post`,
+			title: `Publiser annonsene fra ${name} og send dem e-post`,
 			changes: [
 				...(await describeListings(ctx, row)),
 				...listValues({
@@ -120,9 +121,9 @@ export const reject: Action = defineAction({
 	}),
 	isAllowed,
 	plan: async (ctx, input) => {
-		const { row, companyName } = await findOrder(ctx, input.order);
+		const { row, name } = await findOrder(ctx, input.order);
 		return {
-			title: `Avvis bestillingen fra ${companyName} og send dem e-post`,
+			title: `Avvis bestillingen fra ${name} og send dem e-post`,
 			changes: listValues({
 				Annonser: await listTitles(ctx, row),
 				Begrunnelse: input.reason,
@@ -152,7 +153,7 @@ export const updateListing: Action = defineAction({
 	}),
 	isAllowed,
 	plan: async (ctx, { order, listing, description, ...edits }) => {
-		const { row, companyName } = await findOrder(ctx, order);
+		const { row, name } = await findOrder(ctx, order);
 		const items = await listOrderItems(ctx, row._id);
 		const item = requireNameMatch(
 			items,
@@ -164,7 +165,7 @@ export const updateListing: Action = defineAction({
 		const fields = { ...currentFields, ...edits };
 		const fieldNames = Object.keys(currentFields) as (keyof typeof currentFields)[];
 		return {
-			title: `Rett annonsen ${item.title} fra ${companyName}`,
+			title: `Rett annonsen ${item.title} fra ${name}`,
 			changes: [
 				...fieldNames.flatMap((name) =>
 					getChange(
@@ -173,9 +174,7 @@ export const updateListing: Action = defineAction({
 						name === "deadline" ? formatDay(fields.deadline, "long") : fields[name],
 					),
 				),
-				...(description
-					? getChange(LISTING_FIELD_LABELS.description, formatHtml(item.description), description)
-					: []),
+				...getMarkdownChange(LISTING_FIELD_LABELS.description, item.description, description),
 			],
 			path: ORDERS_PATH,
 			save: () =>
@@ -194,7 +193,7 @@ export const decideCompanyUpdate: Action = defineAction({
 	input: z.object({ order: orderInput, isApproved: z.boolean() }),
 	isAllowed,
 	plan: async (ctx, input) => {
-		const { row, companyName } = await findOrder(ctx, input.order);
+		const { row, name } = await findOrder(ctx, input.order);
 		const requests = await ctx.db
 			.query("companyUpdateRequests")
 			.withIndex("by_orderId", (q) => q.eq("orderId", row._id))
@@ -204,7 +203,7 @@ export const decideCompanyUpdate: Action = defineAction({
 		const company = await ctx.db.get(request.companyId);
 		const { displayName, description, logo } = request.changes;
 		return {
-			title: `${input.isApproved ? "Godkjenn" : "Avvis"} endringen fra ${companyName}`,
+			title: `${input.isApproved ? "Godkjenn" : "Avvis"} endringen fra ${name}`,
 			changes: input.isApproved
 				? [
 						...getChange("Navn", company?.name, displayName),
