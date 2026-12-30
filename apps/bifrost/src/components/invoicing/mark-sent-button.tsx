@@ -4,6 +4,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
+import { UndoLabel } from "@workspace/ui/components/undo-label";
 import { useMutation } from "convex/react";
 import { Check } from "lucide-react";
 import { useState } from "react";
@@ -21,7 +22,7 @@ export function MarkSentButton({ invoiceId }: Readonly<{ invoiceId: Id<"invoices
 			toast.success("Merket som sendt", {
 				description: "Fakturaen er flyttet til Sendt.",
 				action: {
-					label: "Angre",
+					label: <UndoLabel />,
 					onClick: () => void markUnsent({ invoiceId }),
 				},
 			});
@@ -58,7 +59,7 @@ export function MarkUnsentButton({ invoiceId }: Readonly<{ invoiceId: Id<"invoic
 
 	return (
 		<Button size="sm" variant="outline" disabled={saving} onClick={() => void reopen()}>
-			Angre sendt
+			<UndoLabel>Angre sendt</UndoLabel>
 		</Button>
 	);
 }

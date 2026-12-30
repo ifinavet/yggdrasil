@@ -6,12 +6,16 @@ import { PROPOSAL_TEXTS, UNDO_WINDOW_MS } from "@workspace/shared/constants";
 import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { ChangeCard } from "@workspace/ui/components/change-card";
+import { ConfirmForm } from "@workspace/ui/components/confirm-form";
 import { CardSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { Note } from "@workspace/ui/components/note";
+import { UndoLabel } from "@workspace/ui/components/undo-label";
+import { Countdown } from "@workspace/ui/components/undo-toast";
 import { useMutation, useQuery } from "convex/react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { toast } from "sonner";
 
 const StraffepilsButton = dynamic(
 	() => import("./straffepils-button").then((module) => module.StraffepilsButton),
@@ -26,14 +30,8 @@ export function ProposalCard({ proposalId }: Readonly<{ proposalId: ProposalId }
 	const cancel = useMutation(api.assistant.proposals.cancel);
 	const undo = useMutation(api.assistant.proposals.undo);
 	const [isSaving, setIsSaving] = useState(false);
-	const [isUndoOpen, setIsUndoOpen] = useState(false);
+	const [undoExpiry, setUndoExpiry] = useState<number>();
 	const [problem, setProblem] = useState<string>();
-
-	useEffect(() => {
-		if (!isUndoOpen) return;
-		const timer = setTimeout(() => setIsUndoOpen(false), UNDO_WINDOW_MS);
-		return () => clearTimeout(timer);
-	}, [isUndoOpen]);
 
 	if (proposal === undefined)
 		return (
@@ -47,16 +45,19 @@ export function ProposalCard({ proposalId }: Readonly<{ proposalId: ProposalId }
 		status,
 		isOutdated,
 		isStraffepils,
+		destructiveLabel,
 		undoDeadline,
 	} = proposal;
-	const canUndo = isStraffepils || (undoDeadline !== undefined && isUndoOpen);
+	const hasCountdown = undoDeadline !== undefined && undoExpiry !== undefined;
+	const canUndo = isStraffepils || hasCountdown;
 
 	async function sendResponse(send: typeof confirm) {
 		setIsSaving(true);
 		setProblem(undefined);
 		try {
 			await send({ proposalId });
-			setIsUndoOpen(send === confirm);
+			setUndoExpiry(send === confirm ? Date.now() + UNDO_WINDOW_MS : undefined);
+			if (send === undo) toast.success("Gjenopprettet");
 		} catch (error) {
 			setProblem(getConvexErrorMessage(error, "Noe gikk galt. Prøv igjen."));
 		} finally {
@@ -76,15 +77,18 @@ export function ProposalCard({ proposalId }: Readonly<{ proposalId: ProposalId }
 					{problem}
 				</Note>
 			)}
-			{status === "open" && (
-				<div className={isStraffepils ? "flex items-center gap-5 py-3" : "flex flex-wrap gap-2"}>
-					{isStraffepils ? (
-						<StraffepilsButton isDisabled={isSaving} onGive={() => sendResponse(confirm)} />
-					) : (
-						<Button size="sm" disabled={isSaving} onClick={() => sendResponse(confirm)}>
-							{PROPOSAL_TEXTS.confirm}
-						</Button>
-					)}
+			{status === "open" && !isStraffepils && (
+				<ConfirmForm
+					confirmLabel={destructiveLabel ?? PROPOSAL_TEXTS.confirm}
+					destructive={destructiveLabel !== undefined}
+					disabled={isSaving}
+					onConfirm={() => sendResponse(confirm)}
+					onClose={() => sendResponse(cancel)}
+				/>
+			)}
+			{status === "open" && isStraffepils && (
+				<div className="flex items-center gap-5 py-3">
+					<StraffepilsButton isDisabled={isSaving} onGive={() => sendResponse(confirm)} />
 					<Button
 						variant="outline"
 						size="sm"
@@ -99,6 +103,11 @@ export function ProposalCard({ proposalId }: Readonly<{ proposalId: ProposalId }
 				<Note
 					tone="ok"
 					role="status"
+					icon={
+						hasCountdown ? (
+							<Countdown expiresAt={undoExpiry} onExpire={() => setUndoExpiry(undefined)} />
+						) : undefined
+					}
 					action={
 						<>
 							{canUndo && (
@@ -108,7 +117,7 @@ export function ProposalCard({ proposalId }: Readonly<{ proposalId: ProposalId }
 									disabled={isSaving}
 									onClick={() => sendResponse(undo)}
 								>
-									{PROPOSAL_TEXTS.undo}
+									<UndoLabel>{PROPOSAL_TEXTS.undo}</UndoLabel>
 								</Button>
 							)}
 							<Button asChild variant="outline" size="sm">

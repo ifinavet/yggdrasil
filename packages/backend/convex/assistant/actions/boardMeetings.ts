@@ -164,6 +164,7 @@ export const setSecretary: Action = defineAction({
 });
 
 export const cancel: Action = defineAction({
+	destructiveLabel: "Avlys møtet",
 	description: "Avlys et styremøte.",
 	input: z.object({ meeting: meetingInput }),
 	isAllowed,

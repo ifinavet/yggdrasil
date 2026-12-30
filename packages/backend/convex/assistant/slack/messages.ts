@@ -18,6 +18,7 @@ const SUPERSCRIPTS = "⁰¹²³⁴⁵⁶⁷⁸⁹";
 
 type Proposal = ObjectType<typeof proposalState> & {
 	isStraffepils: boolean;
+	destructiveLabel?: string;
 	undoDeadline?: number;
 };
 
@@ -110,10 +111,13 @@ const createButtonBuilder =
 	});
 
 function buildConfirmButton(proposal: Proposal, proposalId: string) {
-	const { card, isStraffepils } = proposal;
+	const { card, isStraffepils, destructiveLabel } = proposal;
 	const buildButton = createButtonBuilder(proposal, proposalId);
 	if (!isStraffepils)
-		return { ...buildButton("confirm", PROPOSAL_TEXTS.confirm), style: "primary" };
+		return {
+			...buildButton("confirm", destructiveLabel ?? PROPOSAL_TEXTS.confirm),
+			style: destructiveLabel ? "danger" : "primary",
+		};
 	return {
 		...buildButton("confirm", "Gi straffepils"),
 		style: "danger",
@@ -148,7 +152,7 @@ function buildStatusBlocks(proposal: Proposal, proposalId: string) {
 			`✅ ${isStraffepils ? PROPOSAL_TEXTS.straffepilsGiven : PROPOSAL_TEXTS.saved}  ${link}`,
 		),
 		...(isStraffepils || Date.now() < undoDeadline
-			? [{ type: "actions", elements: [buildButton("undo", PROPOSAL_TEXTS.undo)] }]
+			? [{ type: "actions", elements: [buildButton("undo", `↩️ ${PROPOSAL_TEXTS.undo}`)] }]
 			: []),
 	];
 }

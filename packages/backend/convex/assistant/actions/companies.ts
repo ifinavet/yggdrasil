@@ -86,6 +86,7 @@ export const update: Action = defineAction({
 });
 
 export const remove: Action = defineAction({
+	destructiveLabel: "Slett",
 	description: "Slett en bedrift med kontaktpersonene og fakturaadressene.",
 	input: z.object({ company: companyInput }),
 	isAllowed: isAdmin,
@@ -225,6 +226,7 @@ export const updateContact: Action = defineAction({
 });
 
 export const removeContact: Action = defineAction({
+	destructiveLabel: "Slett",
 	description: "Slett en kontaktperson fra en bedrift.",
 	input: z.object({
 		company: companyInput,
@@ -299,6 +301,7 @@ export const updateBillingAddress: Action = defineAction({
 });
 
 export const removeBillingAddress: Action = defineAction({
+	destructiveLabel: "Slett",
 	description: "Slett en fakturaadresse fra en bedrift.",
 	input: z.object({ company: companyInput, address: addressInput }),
 	isAllowed: isAdmin,

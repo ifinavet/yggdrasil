@@ -69,6 +69,24 @@ describe("a suggested change", () => {
 		expect(mutate.mock.calls).toEqual([["confirm", { proposalId }]]);
 	});
 
+	it.each([
+		{ destructiveLabel: undefined, label: "Bekreft", color: "bg-primary" },
+		{ destructiveLabel: "Slett", label: "Slett", color: "bg-destructive" },
+	])("has a $color button named $label after the cancel button", async (button) => {
+		await renderCard({ card, status: "open", destructiveLabel: button.destructiveLabel });
+		const buttons = [...page.querySelectorAll("section button")];
+		expect(buttons.map(({ textContent }) => textContent)).toEqual(["Avbryt", button.label]);
+		expect(buttons[1]?.classList.contains(button.color)).toBe(true);
+	});
+
+	it("shows that it is saving, and takes no other answer meanwhile", async () => {
+		await renderCard({ card, status: "open", destructiveLabel: "Slett" });
+		mutate.mockReturnValueOnce(new Promise(() => undefined));
+		await clickButton("Slett");
+		expect(findButton("Jobber …")?.disabled).toBe(true);
+		expect(findButton("Avbryt")?.disabled).toBe(true);
+	});
+
 	it("can be cancelled", async () => {
 		await renderCard({ card, status: "open" });
 		await clickButton("Avbryt");
@@ -102,6 +120,8 @@ describe("a suggested change", () => {
 		await renderCard({ card, status: "open" });
 		await clickButton("Bekreft");
 		await renderCard(deleted);
+		expect(page.querySelector("[role=status]")?.textContent).toContain(`${UNDO_WINDOW_MS / 1000}`);
+		expect(findButton("Angre")?.querySelector("svg.lucide-undo-2")).not.toBeNull();
 		await clickButton("Angre");
 		expect(mutate.mock.calls).toEqual([
 			["confirm", { proposalId }],

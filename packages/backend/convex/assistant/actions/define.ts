@@ -19,6 +19,7 @@ type Definition<Input> = {
 	description: string;
 	input: z.ZodType<Input>;
 	isPrivate?: boolean;
+	destructiveLabel?: string;
 	isAllowed: (ctx: QueryCtx, userId: Id<"users">) => boolean | Promise<boolean>;
 	plan: (ctx: MutationCtx, input: Input) => Plan | Promise<Plan>;
 };
@@ -27,12 +28,14 @@ export function defineAction<Input>({
 	description,
 	input,
 	isPrivate = false,
+	destructiveLabel,
 	isAllowed,
 	plan,
 }: Definition<Input>) {
 	return {
 		description,
 		isPrivate,
+		destructiveLabel,
 		isAllowed,
 		describeInput: () => {
 			const { properties, required } = z.toJSONSchema(input, {

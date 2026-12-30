@@ -112,7 +112,8 @@ export const approve: Action = defineAction({
 });
 
 export const reject: Action = defineAction({
-	description: "Avslå en bestilling fra en bedrift. Bedriften får begrunnelsen på e-post.",
+	destructiveLabel: "Avvis bestillingen",
+	description: "Avvis en bestilling fra en bedrift. Bedriften får begrunnelsen på e-post.",
 	input: z.object({
 		order: orderInput,
 		reason: buildTextInput(REJECTION_MAX_LENGTH).describe("Begrunnelsen bedriften får lese."),
@@ -121,7 +122,7 @@ export const reject: Action = defineAction({
 	plan: async (ctx, input) => {
 		const { row, companyName } = await findOrder(ctx, input.order);
 		return {
-			title: `Avslå bestillingen fra ${companyName} og send dem e-post`,
+			title: `Avvis bestillingen fra ${companyName} og send dem e-post`,
 			changes: listValues({
 				Annonser: await listTitles(ctx, row),
 				Begrunnelse: input.reason,

@@ -176,6 +176,7 @@ export const setAttendance: Action = defineAction({
 });
 
 export const unregister: Action = defineAction({
+	destructiveLabel: "Meld av",
 	isPrivate: true,
 	description:
 		"Meld en student av et arrangement. Plassen går til den neste på ventelisten, og studenten får ingen prikk.",
@@ -239,8 +240,9 @@ export const givePoints: Action = defineAction({
 });
 
 export const removePoint: Action = defineAction({
+	destructiveLabel: "Slett",
 	isPrivate: true,
-	description: "Fjern en prikk fra en student.",
+	description: "Slett en prikk fra en student.",
 	input: z.object({
 		student,
 		date: dateInput
@@ -252,7 +254,7 @@ export const removePoint: Action = defineAction({
 		const { studentId, name } = await findStudent(ctx, input.student);
 		const point = await requireActivePoint(ctx, studentId, input.date);
 		return {
-			title: `Fjern ${formatPoints(point.severity)}`,
+			title: `Slett ${formatPoints(point.severity)}`,
 			changes: listValues({
 				Student: name,
 				Gitt: formatDay(getOsloDay(point._creationTime), "long"),

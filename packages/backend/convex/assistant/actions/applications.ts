@@ -278,6 +278,7 @@ export const decline: Action = defineAction({
 });
 
 export const reject: Action = defineAction({
+	destructiveLabel: "Avslå søknaden",
 	description:
 		"Avslå en søknad fra en bedrift. Bedriften får ingen e-post, så brukeren må selv si fra. Et utkast til arrangement fjernes.",
 	input: z.object({
@@ -359,13 +360,14 @@ export const reopen: Action = defineAction({
 });
 
 export const remove: Action = defineAction({
+	destructiveLabel: "Fjern søknaden",
 	description: "Slett en arkivert søknad.",
 	input: z.object(applicationTarget),
 	isAllowed: canPlanSemesters,
 	plan: async (ctx, target) => {
 		const { application, name } = await findApplication(ctx, target);
 		return {
-			title: "Slett søknad",
+			title: "Fjern søknad",
 			changes: listValues({
 				Bedrift: name,
 				Status: STATUS_LABELS[application.status],

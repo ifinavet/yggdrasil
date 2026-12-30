@@ -105,6 +105,7 @@ export const get = query({
 		v.object({
 			...proposalState,
 			isStraffepils: v.boolean(),
+			destructiveLabel: v.optional(v.string()),
 			undoDeadline: v.optional(v.number()),
 		}),
 	),
@@ -117,6 +118,7 @@ export const get = query({
 				isOutdated: proposal.isOutdated,
 				cardVersion: proposal.cardVersion,
 				isStraffepils: proposal.action === STRAFFEPILS_ACTION,
+				destructiveLabel: ACTIONS.get(proposal.action)?.destructiveLabel,
 				undoDeadline: (proposal.deletion ?? proposal.meetingUndo)?.undoUntil,
 			}
 		);

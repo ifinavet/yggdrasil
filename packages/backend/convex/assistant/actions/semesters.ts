@@ -248,6 +248,7 @@ export const reopenPlan: Action = defineAction({
 });
 
 export const remove: Action = defineAction({
+	destructiveLabel: "Slett",
 	description: "Slett et semester uten søknader, arrangementer og opptak.",
 	input: z.object(semesterTarget),
 	isAllowed: canPlanSemesters,
@@ -294,6 +295,7 @@ export const addEvent: Action = defineAction({
 });
 
 export const removeEvent: Action = defineAction({
+	destructiveLabel: "Ta ut av planen",
 	description: "Ta et arrangement ut av semesterplanen. Selve arrangementet blir ikke slettet.",
 	input: z.object(eventTarget),
 	isAllowed: canPlanSemesters,

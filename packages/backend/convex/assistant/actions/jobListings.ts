@@ -254,6 +254,7 @@ export const setPublished: Action = defineAction({
 });
 
 export const remove: Action = defineAction({
+	destructiveLabel: "Slett",
 	description: "Slett en stillingsannonse.",
 	input: z.object(listingTarget),
 	isAllowed,
