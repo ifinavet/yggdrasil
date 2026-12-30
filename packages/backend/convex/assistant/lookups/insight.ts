@@ -2,7 +2,8 @@ import {
 	type CompanyStats,
 	calculateAverageRating,
 	collectCompanyStats,
-	FIRST_INSIGHT_SEMESTER,
+	collectOutboundTargets,
+	formatCompanyStatus,
 	formatInsightSemester,
 	formatRating,
 	formatSemesterCode,
@@ -23,15 +24,19 @@ import { pick } from "convex-helpers";
 import { z } from "zod";
 import { api } from "../../_generated/api";
 import type { ActionCtx } from "../../functions";
-import { defineLookup, type Found, type Lookup, noInput } from "./define";
+import {
+	defineLookup,
+	type Found,
+	INSIGHT_PATH,
+	INSIGHT_START_LABEL,
+	type Lookup,
+	noInput,
+} from "./define";
 
 const MAX_COMPANIES = 80;
 const MAX_MATCHES = 3;
 const MAX_HISTORY = 40;
 const HISTORY_FOR_ALL_INTERNALS = /^(?:event|listing|order|report)-/;
-
-const PATH = "/insight";
-const since = formatInsightSemester(FIRST_INSIGHT_SEMESTER).toLowerCase();
 
 const insight = api.engagement.insight;
 type Figures = {
@@ -49,6 +54,9 @@ function summarizeRatings(ratings: readonly number[]) {
 
 const getShare = (part: number, whole: number) =>
 	whole > 0 ? formatShare(part / whole) : undefined;
+
+const summarizeInterest = (yes: number, answers: number) =>
+	answers > 0 ? { share: getShare(yes, answers), answers } : undefined;
 
 function getSemesterFigures(semester: InsightSemester, { events, students, revenue }: Figures) {
 	const code = formatSemesterCode(semester);
@@ -69,7 +77,7 @@ function getSemesterFigures(semester: InsightSemester, { events, students, reven
 		uniqueStudents: participation?.students,
 		firstTimeStudents: participation?.first,
 		satisfaction: feedback && summarizeRatings(feedback.ratings),
-		wouldWorkThere: feedback && getShare(feedback.workYes, feedback.workAnswers),
+		wouldWorkThere: feedback && summarizeInterest(feedback.workYes, feedback.workAnswers),
 		prikker: prikker && pick(prikker, ["prikker", "studentsWithPrikk"]),
 		admissions: admissions && pick(admissions, ["applications", "accepted"]),
 		salesOre: sum(sales, ({ ore }) => ore),
@@ -82,7 +90,7 @@ function getSemesterFigures(semester: InsightSemester, { events, students, reven
 }
 
 export const statistics: Lookup = defineLookup({
-	description: `Hent tall per semester siden ${since}: arrangementer, påmeldte, plasser (seats), ønsket medregnet venteliste (wanted), oppmøte, ulike studenter, vurderinger, prikker, søkere til Navet, salg per produkt uten mva, tilbud bedrifter takket nei til, og hva som er avtalt for neste semester. Oppmøte er regnet av de påmeldte på arrangementene der alt oppmøte er ført (eligible av held).`,
+	description: `Hent tall per semester siden ${INSIGHT_START_LABEL}: arrangementer, påmeldte, plasser (seats), ønsket medregnet venteliste (wanted), oppmøte, ulike studenter, vurderinger, prikker, søkere til Navet, salg per produkt uten mva, tilbud bedrifter takket nei til, og hva som er avtalt for neste semester. Oppmøte er regnet av de påmeldte på arrangementene der alt oppmøte er ført (eligible av held).`,
 	input: noInput,
 	find: async (ctx) => {
 		const now = getHourStart(Date.now());
@@ -107,45 +115,59 @@ export const statistics: Lookup = defineLookup({
 		]);
 		return {
 			title: "Innsikt i Bifrost",
-			path: PATH,
+			path: INSIGHT_PATH,
 			data: [{ nextSemester: formatInsightSemester(target), ...confirmed }, ...semesters],
 		};
 	},
 });
 
-const getCompanyFigures = (stats: CompanyStats) => ({
+const getCompanyFigures = (stats: CompanyStats, outreachReasons?: readonly string[]) => ({
 	...pick(stats.company, ["name", "mainSponsor"]),
 	...pick(stats, ["events", "lastEvent", "listings", "revenueOre"]),
+	applicationState: formatCompanyStatus(stats.company),
+	outreachReasons,
+	wantedShare: stats.demand === null ? undefined : formatShare(stats.demand),
 	attendance: stats.attendance === null ? undefined : formatShare(stats.attendance),
 	satisfaction: summarizeRatings(stats.ratings),
-	wouldWorkThere: getShare(stats.yes, stats.answers),
+	wouldWorkThere: summarizeInterest(stats.yes, stats.answers),
 });
 
 async function getCompanyStats(ctx: ActionCtx) {
 	const now = getHourStart(Date.now());
-	const [events, { companies }] = await Promise.all([
+	const [events, { companies, target }] = await Promise.all([
 		ctx.runQuery(insight.events, { now }),
 		ctx.runQuery(insight.companies, { now }),
 	]);
-	return collectCompanyStats(companies, events, null);
+	const stats = collectCompanyStats(companies, events, null);
+	const recentCodes = new Set(listInsightSemesters(now).slice(-2).map(formatSemesterCode));
+	const reasonsById = new Map<string, string[]>(
+		collectOutboundTargets(stats, recentCodes).map(({ stats: { company }, reasons }) => [
+			company.companyId,
+			reasons,
+		]),
+	);
+	return { stats, reasonsById, applicationSemester: formatInsightSemester(target) };
 }
 
 async function getCompanies(ctx: ActionCtx) {
-	const ranked = (await getCompanyStats(ctx)).sort(
-		(a, b) => b.events - a.events || b.revenueOre - a.revenueOre,
-	);
+	const { stats, reasonsById, applicationSemester } = await getCompanyStats(ctx);
+	const listReasons = ({ company }: CompanyStats) => reasonsById.get(company.companyId);
+	const shownCompanies = stats
+		.sort((a, b) => b.events - a.events || b.revenueOre - a.revenueOre)
+		.sort((a, b) => Number(Boolean(listReasons(b))) - Number(Boolean(listReasons(a))))
+		.slice(0, MAX_COMPANIES);
 	return {
 		title: "Bedrifter i Innsikt",
-		path: PATH,
+		path: INSIGHT_PATH,
 		data: [
-			{ companies: ranked.length, shown: Math.min(ranked.length, MAX_COMPANIES) },
-			...ranked.slice(0, MAX_COMPANIES).map(getCompanyFigures),
+			{ companies: stats.length, shown: shownCompanies.length, applicationSemester },
+			...shownCompanies.map((entry) => getCompanyFigures(entry, listReasons(entry))),
 		],
 	};
 }
 
 async function getCompany(ctx: ActionCtx, name: string) {
-	const [found, stats] = await Promise.all([
+	const [found, { stats, reasonsById, applicationSemester }] = await Promise.all([
 		ctx.runQuery(api.companies.queries.searchByName, { searchQuery: name }),
 		getCompanyStats(ctx),
 	]);
@@ -155,9 +177,10 @@ async function getCompany(ctx: ActionCtx, name: string) {
 			const companyStats = stats.find(({ company }) => company.companyId === companyId);
 			return {
 				title,
-				path: PATH,
+				path: INSIGHT_PATH,
 				data: {
-					...(companyStats && getCompanyFigures(companyStats)),
+					applicationSemester,
+					...(companyStats && getCompanyFigures(companyStats, reasonsById.get(companyId))),
 					history: history
 						.filter(({ id }) => HISTORY_FOR_ALL_INTERNALS.test(id))
 						.slice(0, MAX_HISTORY)
@@ -169,7 +192,7 @@ async function getCompany(ctx: ActionCtx, name: string) {
 }
 
 export const companies: Lookup = defineLookup({
-	description: `Hent bedriftene Navet har hatt med å gjøre siden ${since}, med salg uten mva. Med navn får du også arrangementene og stillingsannonsene til bedriften, uten navn får du alle for å sammenligne, flest arrangementer først.`,
+	description: `Hent bedriftene Navet har hatt med å gjøre siden ${INSIGHT_START_LABEL}, med salg uten mva. Med navn får du også arrangementene og stillingsannonsene til bedriften, uten navn får du alle for å sammenligne, de som er verdt å kontakte først, og så flest arrangementer. wantedShare er påmeldte og venteliste av plassene. applicationState er søknaden for applicationSemester, og «Ingen søknad» gjelder også en søknad som er avslått eller trukket. outreachReasons er grunnene til å kontakte en bedrift uten søknad, og wouldWorkThere er andelen av svarene (answers) fra studenter som vil jobbe der.`,
 	input: z.object({
 		name: z.string().min(1).max(100).optional().describe("Navnet på én bedrift."),
 	}),
