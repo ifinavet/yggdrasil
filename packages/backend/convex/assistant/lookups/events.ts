@@ -63,7 +63,7 @@ export const events: Lookup = defineLookup({
 
 export const eventFeedback: Lookup = defineLookup({
 	description:
-		"Hent hva studentene svarte i tilbakemeldingene på et arrangement, som antall per svar. written er det studentene skrev med egne ord, uten navn, i tilfeldig rekkefølge, og leftOut er hvor mange svar som ikke er med.",
+		"Hent hva studentene svarte i tilbakemeldingene på et arrangement, som antall per svar. written er det studentene skrev med egne ord, uten navn, i tilfeldig rekkefølge, og leftOut er hvor mange svar som ikke er med. Fritekstsvar på spørsmål noen har lagt til i skjemaet selv, er ikke med. Er written en setning, er svarene utelatt av den grunnen.",
 	input: semesterInput.extend({
 		about: z.string().min(1).max(100).describe("Ord fra tittelen, eller bedriftens navn."),
 	}),
@@ -72,11 +72,20 @@ export const eventFeedback: Lookup = defineLookup({
 		const matches = all
 			.filter(({ title, companyName }) => matchesSearch([title, companyName], about))
 			.slice(0, MAX_MATCHED_EVENTS);
-		const reports = await Promise.all(
-			matches.map(async ({ _id: eventId, title, companyName, eventStart }) => {
-				const result = await ctx.runQuery(api.feedback.reports.queries.getEventReport, { eventId });
+		const results = await Promise.all(
+			matches.map(async (event) => {
+				const result = await ctx.runQuery(api.feedback.reports.queries.getEventReport, {
+					eventId: event._id,
+				});
 				if (!result?.enabled || !result.report || result.report.status === "building") return [];
-				const { questions, totalResponses } = result.report;
+				return { event, report: result.report };
+			}),
+		);
+		const finishedReports = results.flat();
+		return await Promise.all(
+			finishedReports.map(async ({ event, report }) => {
+				const { _id: eventId, title, companyName, eventStart } = event;
+				const { _id: reportId, questions, totalResponses } = report;
 				return {
 					title: `Tilbakemeldinger på ${title}`,
 					path: `/events/${eventId}/report`,
@@ -91,14 +100,13 @@ export const eventFeedback: Lookup = defineLookup({
 								answers: buckets.map((bucket) => pick(bucket, ["label", "count"])),
 							})),
 						written: await ctx.runQuery(internal.assistant.writtenAnswers.list, {
-							reportId: result.report._id,
-							limit: Math.floor(MAX_WRITTEN_ANSWERS / matches.length),
+							reportId,
+							limit: Math.floor(MAX_WRITTEN_ANSWERS / finishedReports.length),
 						}),
 					},
 				};
 			}),
 		);
-		return reports.flat();
 	},
 });
 
