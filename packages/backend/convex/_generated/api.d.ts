@@ -234,8 +234,6 @@ import type * as jobListingOrders_submit from "../jobListingOrders/submit.js";
 import type * as jobListings_contacts from "../jobListings/contacts.js";
 import type * as jobListings_mutations from "../jobListings/mutations.js";
 import type * as jobListings_queries from "../jobListings/queries.js";
-import type * as leaderboard_queries from "../leaderboard/queries.js";
-import type * as leaderboard_ranking from "../leaderboard/ranking.js";
 import type * as lib_emailConfirmation from "../lib/emailConfirmation.js";
 import type * as lib_emailDelivery from "../lib/emailDelivery.js";
 import type * as lib_googleDrive from "../lib/googleDrive.js";
@@ -542,8 +540,6 @@ declare const fullApi: ApiFromModules<{
   "jobListings/contacts": typeof jobListings_contacts;
   "jobListings/mutations": typeof jobListings_mutations;
   "jobListings/queries": typeof jobListings_queries;
-  "leaderboard/queries": typeof leaderboard_queries;
-  "leaderboard/ranking": typeof leaderboard_ranking;
   "lib/emailConfirmation": typeof lib_emailConfirmation;
   "lib/emailDelivery": typeof lib_emailDelivery;
   "lib/googleDrive": typeof lib_googleDrive;

@@ -22,7 +22,6 @@ export default defineConfig({
 				"convex/products/{helpers,mutations,queries,seed,sales,stats,tagging}.ts",
 				"convex/engagement/{alerts,audience,backfill,snapshot,log}.ts",
 				"convex/invoicing/{schedule,details,admin}.ts",
-				"convex/leaderboard/{queries,ranking}.ts",
 				"convex/companies/history.ts",
 				"convex/users/guides/{queries,mutations}.ts",
 			],

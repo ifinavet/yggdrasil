@@ -15,7 +15,6 @@ import {
 	PresentationIcon,
 	ReceiptIcon,
 	TrendingUpIcon,
-	TrophyIcon,
 	UserPlusIcon,
 	UsersIcon,
 	UtensilsIcon,
@@ -52,11 +51,6 @@ export const sidebarNavigation = {
 					title: "Innsikt",
 					icon: TrendingUpIcon,
 					path: "/insight",
-				},
-				{
-					title: "Leaderboard",
-					icon: TrophyIcon,
-					path: "/leaderboard",
 				},
 				{
 					title: "Organisasjon",
