@@ -9,6 +9,7 @@ import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Button } from "@workspace/ui/components/button";
 import { NewValue, OldValue } from "@workspace/ui/components/change-card";
+import { LoadingRegion, TextSkeleton } from "@workspace/ui/components/loading-skeletons";
 import { cn } from "@workspace/ui/lib/utils";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -93,7 +94,13 @@ function ChangeList({ member, canEditGroup }: HistoryProps) {
 	const saveContact = useMutation(api.users.organization.contact.save);
 	const saveGroup = useMutation(api.users.organization.mutations.updateInternal);
 
-	if (!changes) return null;
+	if (!changes) {
+		return (
+			<LoadingRegion label="Laster endringer">
+				<TextSkeleton className="py-3" />
+			</LoadingRegion>
+		);
+	}
 
 	const buildRestoration = ({ field, before = "" }: Change) => {
 		const contactField = CONTACT_FIELDS.find((name) => name === field);

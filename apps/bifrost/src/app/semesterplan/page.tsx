@@ -1,5 +1,6 @@
 import { getAuthToken } from "@workspace/auth";
 import { api } from "@workspace/backend/convex/api";
+import { ListSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { fetchQuery, preloadQuery } from "convex/nextjs";
 import { Suspense } from "react";
@@ -32,12 +33,12 @@ async function LoadedSemesterPlanner() {
 
 function SemesterPlannerSkeleton() {
 	return (
-		<div className="grid gap-4" aria-busy>
+		<LoadingRegion label="Laster semesterplanen" className="grid gap-4">
 			<div className="flex flex-wrap gap-3">
 				<Skeleton className="h-9 w-40" />
-				<Skeleton className="h-9 w-80" />
+				<Skeleton className="h-9 w-80 max-w-full" />
 			</div>
-			<Skeleton className="h-96 w-full rounded-lg" />
-		</div>
+			<ListSkeleton rows={6} />
+		</LoadingRegion>
 	);
 }

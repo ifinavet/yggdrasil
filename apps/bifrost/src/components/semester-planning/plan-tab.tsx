@@ -4,8 +4,8 @@ import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
 import { formatDay, hasSemesterEnded } from "@workspace/shared/time";
 import { EmptyState } from "@workspace/ui/components/empty-state";
+import { ListSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { Panel } from "@workspace/ui/components/panel";
-import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useQuery } from "convex/react";
 import { useState } from "react";
 import { AddPlanEventButton } from "./plan/add-plan-event";
@@ -56,7 +56,9 @@ export function PlanTab({
 			</SemesterActions>
 
 			{loading ? (
-				<Skeleton className="h-96 w-full rounded-lg" />
+				<LoadingRegion label="Laster planen">
+					<ListSkeleton rows={6} />
+				</LoadingRegion>
 			) : (
 				<PlanBody
 					past={past}

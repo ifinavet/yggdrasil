@@ -12,6 +12,8 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "@workspace/ui/components/dialog";
+import { LoadingRegion } from "@workspace/ui/components/loading-skeletons";
+import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useMutation, useQuery } from "convex/react";
 import { QrCode } from "lucide-react";
 import dynamic from "next/dynamic";
@@ -22,6 +24,11 @@ import RegisterAttendanceByQr from "./register-by-qr-code";
 
 const QRScanner = dynamic(() => import("@/components/events/registration-scanner/qr-scanner"), {
 	ssr: false,
+	loading: () => (
+		<LoadingRegion label="Starter kameraet">
+			<Skeleton className="aspect-square w-full" />
+		</LoadingRegion>
+	),
 });
 
 export default function QRScannerDialog() {

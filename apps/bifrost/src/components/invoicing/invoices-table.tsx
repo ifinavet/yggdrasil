@@ -6,6 +6,7 @@ import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { EmptyState } from "@workspace/ui/components/empty-state";
+import { ListSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import {
 	Table,
 	TableBody,
@@ -26,11 +27,24 @@ import { MarkSentButton } from "./mark-sent-button";
 type InvoicePage = ReturnType<typeof usePaginatedQuery<typeof api.invoicing.admin.list>>;
 
 function LoadMore({ page }: Readonly<{ page: InvoicePage }>) {
-	if (page.status === "Exhausted" || page.isLoading) return null;
+	if (page.status === "Exhausted" || page.status === "LoadingFirstPage") return null;
 	return (
-		<Button className="mt-4" variant="outline" onClick={() => page.loadMore(30)}>
+		<Button
+			className="mt-4"
+			variant="outline"
+			disabled={page.isLoading}
+			onClick={() => page.loadMore(30)}
+		>
 			Vis flere
 		</Button>
+	);
+}
+
+function InvoiceListSkeleton({ label }: Readonly<{ label: string }>) {
+	return (
+		<LoadingRegion label={label}>
+			<ListSkeleton rows={5} />
+		</LoadingRegion>
 	);
 }
 
@@ -39,7 +53,7 @@ function InvoicePageRows({
 	loadingMessage,
 	emptyMessage,
 }: Readonly<{ page: InvoicePage; loadingMessage: string; emptyMessage: string }>) {
-	if (page.isLoading) return <p className="text-sm text-muted-foreground">{loadingMessage}</p>;
+	if (page.status === "LoadingFirstPage") return <InvoiceListSkeleton label={loadingMessage} />;
 	if (page.results.length === 0) return <EmptyState>{emptyMessage}</EmptyState>;
 	return <InvoiceRows invoices={page.results} />;
 }
@@ -79,8 +93,8 @@ export function InvoicesTable() {
 					<TabsTrigger value="cancelled">Avbrutt</TabsTrigger>
 				</TabsList>
 				<TabsContent value="pending" className="mt-5 space-y-6">
-					{pending.isLoading ? (
-						<p className="text-sm text-muted-foreground">Laster fakturagrunnlag...</p>
+					{pending.status === "LoadingFirstPage" ? (
+						<InvoiceListSkeleton label="Laster fakturagrunnlag" />
 					) : (
 						<>
 							<section className="space-y-3" aria-labelledby="ready-invoices-heading">
@@ -130,7 +144,7 @@ export function InvoicesTable() {
 				<TabsContent value="sent" className="mt-5 space-y-3">
 					<InvoicePageRows
 						page={sent}
-						loadingMessage="Laster sendte fakturaer..."
+						loadingMessage="Laster sendte fakturaer"
 						emptyMessage="Ingen fakturaer er merket som sendt."
 					/>
 					<LoadMore page={sent} />
@@ -138,7 +152,7 @@ export function InvoicesTable() {
 				<TabsContent value="cancelled" className="mt-5 space-y-3">
 					<InvoicePageRows
 						page={cancelled}
-						loadingMessage="Laster avbrutte fakturaer..."
+						loadingMessage="Laster avbrutte fakturaer"
 						emptyMessage="Ingen avbrutte fakturaer."
 					/>
 					<LoadMore page={cancelled} />

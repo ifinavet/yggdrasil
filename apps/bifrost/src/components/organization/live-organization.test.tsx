@@ -30,6 +30,8 @@ beforeEach(() => {
 
 afterEach(() => act(() => root.unmount()));
 
+const SKELETON_TEXT = "Laster organisasjonenOrganisasjon";
+
 type Role = Parameters<typeof LiveOrganization>[0]["role"];
 
 const show = (role: Role, live: Role | undefined, isAdmin = false) => {
@@ -52,7 +54,7 @@ describe("LiveOrganization", () => {
 		["removed", "internal", null, false],
 	] as const)("%s", async (_case, role, live, visible) => {
 		await show(role, live);
-		expect(container.textContent).toBe(visible ? "members" : "");
+		expect(container.textContent).toBe(visible ? "members" : SKELETON_TEXT);
 		expect(refresh).toHaveBeenCalledTimes(visible ? 0 : 1);
 	});
 

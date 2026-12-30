@@ -1,6 +1,6 @@
-import { Skeleton } from "@workspace/ui/components/skeleton";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { PageSkeleton } from "@/components/common/page-skeleton";
 
 type RightsGateProps = Readonly<{
 	hasRights: () => Promise<boolean>;
@@ -13,7 +13,7 @@ async function RightsCheck({ hasRights, children }: RightsGateProps) {
 
 export function RightsGate({ hasRights, children }: RightsGateProps) {
 	return (
-		<Suspense fallback={<Skeleton className="h-96 w-full" />}>
+		<Suspense fallback={<PageSkeleton />}>
 			<RightsCheck hasRights={hasRights}>{children}</RightsCheck>
 		</Suspense>
 	);

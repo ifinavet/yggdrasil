@@ -7,6 +7,7 @@ import { useMutation, useQuery } from "convex/react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import CompanyForm from "@/components/companies/companies-form/company-form";
+import { CompanyFormSkeleton } from "@/components/companies/companies-form/company-form-skeleton";
 import { notifyCompanyMutation } from "@/components/companies/companies-form/company-mutation-feedback";
 import type { CompanyFormValues } from "@/constants/schemas/companies-form-schema";
 import { CompanyBilling } from "./company-billing";
@@ -41,7 +42,7 @@ export default function EditCompanyForm({
 	const undoableDelete = useUndoableDelete();
 
 	if (!company) {
-		return <div>Loading...</div>;
+		return <CompanyFormSkeleton />;
 	}
 
 	const handleDelete = () =>

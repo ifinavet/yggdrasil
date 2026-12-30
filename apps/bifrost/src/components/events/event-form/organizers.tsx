@@ -25,17 +25,15 @@ export default function Organizers({
 	const [selectedOrganizerType, setSelectedOrganizerType] = useState<OrganizerRole>("medhjelper");
 
 	const selectedOrganizers = useMemo(() => {
-		if (!internalMembers) return [];
+		if (!internalMembers && field.state.value.length > 0) return undefined;
 
 		return field.state.value.map((organizer) => ({
 			id: organizer.userId,
 			name:
-				internalMembers.find((member) => member.userId === organizer.userId)?.fullName || "Ukjent",
+				internalMembers?.find((member) => member.userId === organizer.userId)?.fullName || "Ukjent",
 			role: organizer.role,
 		}));
 	}, [internalMembers, field.state.value]);
-
-	if (!internalMembers) return <div>Loading members...</div>;
 
 	const handleRoleChange = (userId: Id<"users">, newRole: OrganizerRole) => {
 		const currentOrganizers = field.state.value;
@@ -98,6 +96,7 @@ export default function Organizers({
 					<BaseDataTable
 						columns={columns}
 						data={selectedOrganizers}
+						loadingRows={field.state.value.length}
 						emptyMessage="Ingen ansvarlige er lagt til."
 						styles={{ emptyCell: "h-24" }}
 					/>

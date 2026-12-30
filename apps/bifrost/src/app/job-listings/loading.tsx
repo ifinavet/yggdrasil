@@ -1,94 +1,27 @@
-import { buildPlaceholderKeys } from "@workspace/shared/utils";
-import { Button } from "@workspace/ui/components/button";
-import { Skeleton } from "@workspace/ui/components/skeleton";
+import { Box } from "@workspace/ui/components/box";
 import {
-	Table,
-	TableBody,
-	TableCell,
-	TableHead,
-	TableHeader,
-	TableRow,
-} from "@workspace/ui/components/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
-import { Plus } from "lucide-react";
+	LoadingRegion,
+	SearchFieldSkeleton,
+	TableSkeleton,
+} from "@workspace/ui/components/loading-skeletons";
+import { Skeleton } from "@workspace/ui/components/skeleton";
 import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
 
 export default function JobListingsLoading() {
 	return (
 		<>
 			<PageBreadcrumb trail={[{ label: "Stillingsannonser" }]} />
-
-			<div className="flex justify-end">
-				<Button asChild>
-					<span>
-						<Plus className="size-4" /> Opprett en ny stillingsannonse
-					</span>
-				</Button>
-			</div>
-
-			<Tabs defaultValue="published" className="w-full">
-				<TabsList className="grid w-full grid-cols-2">
-					<TabsTrigger value="published">
-						<Skeleton className="h-4 w-24" />
-					</TabsTrigger>
-					<TabsTrigger value="unpublished">
-						<Skeleton className="h-4 w-24" />
-					</TabsTrigger>
-				</TabsList>
-
-				<TabsContent value="published" className="mt-6">
-					<ListingTableSkeleton rows={3} name="published-listing-row" />
-				</TabsContent>
-
-				<TabsContent value="unpublished" className="mt-6">
-					<div className="space-y-8">
-						<div>
-							<Skeleton className="mb-4 h-6 w-64" />
-							<ListingTableSkeleton rows={2} name="active-listing-row" />
-						</div>
-
-						<div>
-							<Skeleton className="mb-4 h-6 w-72" />
-							<ListingTableSkeleton rows={1} name="expired-listing-row" />
-						</div>
-					</div>
-				</TabsContent>
-			</Tabs>
+			<LoadingRegion label="Laster stillingsannonser" className="flex flex-col gap-4">
+				<div className="flex flex-wrap items-center gap-2">
+					<Skeleton className="h-8 w-44" />
+					<span className="flex-1" />
+					<SearchFieldSkeleton />
+					<Skeleton className="h-9 w-60" />
+				</div>
+				<Box className="overflow-hidden">
+					<TableSkeleton columns={3} rows={6} />
+				</Box>
+			</LoadingRegion>
 		</>
-	);
-}
-
-function ListingTableSkeleton({ rows, name }: Readonly<{ rows: number; name: string }>) {
-	return (
-		<Table>
-			<TableHeader>
-				<TableRow>
-					<TableHead>
-						<Skeleton className="h-4 w-16" />
-					</TableHead>
-					<TableHead>
-						<Skeleton className="h-4 w-20" />
-					</TableHead>
-					<TableHead>
-						<Skeleton className="h-4 w-12" />
-					</TableHead>
-				</TableRow>
-			</TableHeader>
-			<TableBody>
-				{buildPlaceholderKeys(name, rows).map((key) => (
-					<TableRow key={key}>
-						<TableCell>
-							<Skeleton className="h-4 w-48" />
-						</TableCell>
-						<TableCell>
-							<Skeleton className="h-4 w-24" />
-						</TableCell>
-						<TableCell>
-							<Skeleton className="h-8 w-16 rounded-md" />
-						</TableCell>
-					</TableRow>
-				))}
-			</TableBody>
-		</Table>
 	);
 }

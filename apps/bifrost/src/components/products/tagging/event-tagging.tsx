@@ -29,10 +29,10 @@ export function EventTagging() {
 	const productOptions = (products ?? [])
 		.filter(isEventProduct)
 		.map((product) => ({ value: product._id, label: product.name }));
-	const visible = (events ?? []).filter(
+	const visible = events?.filter(
 		(event) => !isUnconfirmedOnly || event.product === null || event.productGuessed,
 	);
-	const selection = useBulkSelection<Id<"events">>(visible.map((event) => event._id));
+	const selection = useBulkSelection<Id<"events">>((visible ?? []).map((event) => event._id));
 
 	const assignSelected = async () => {
 		if (!productId) return;
@@ -68,6 +68,7 @@ export function EventTagging() {
 			<TaggingTable
 				events={visible}
 				selection={selection}
+				columnCount={6}
 				heads={
 					<>
 						<TableHead className={LIST_HEAD}>Bedrift</TableHead>

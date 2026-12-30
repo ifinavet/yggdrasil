@@ -3,13 +3,14 @@
 import { api } from "@workspace/backend/convex/api";
 import { renderMarkdown } from "@workspace/shared/markdown";
 import { Box } from "@workspace/ui/components/box";
+import { LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { SafeHtml } from "@workspace/ui/components/safe-html";
-import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useAction } from "convex/react";
 import { useEffect, useState } from "react";
 import { isEditable } from "./inline-fields";
 import type { MeetingDetails } from "./meeting-details";
+import { MinutesSkeleton } from "./meeting-skeleton";
 
 const isChromium = () => "userAgentData" in navigator;
 
@@ -28,7 +29,13 @@ function MinutesText({ id }: Readonly<{ id: string }>) {
 				Dokumentet kan ikke vises her. Åpne det i Google Docs.
 			</Box>
 		);
-	if (text === undefined) return <Skeleton className="h-96 w-full" />;
+	if (text === undefined) {
+		return (
+			<LoadingRegion label="Laster referatet">
+				<MinutesSkeleton />
+			</LoadingRegion>
+		);
+	}
 	return (
 		<Box
 			as={SafeHtml}

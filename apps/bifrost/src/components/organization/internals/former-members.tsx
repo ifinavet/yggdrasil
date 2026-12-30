@@ -6,7 +6,7 @@ import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { EmptyState } from "@workspace/ui/components/empty-state";
-import { Skeleton } from "@workspace/ui/components/skeleton";
+import { ListSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { cn } from "@workspace/ui/lib/utils";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -43,7 +43,13 @@ export function FormerMembers(entry: EntryProps) {
 function FormerMemberList(entry: EntryProps) {
 	const members = useQuery(api.users.organization.former.list, {});
 
-	if (!members) return <Skeleton className="h-32" />;
+	if (!members) {
+		return (
+			<LoadingRegion label="Laster tidligere medlemmer">
+				<ListSkeleton rows={3} />
+			</LoadingRegion>
+		);
+	}
 	if (members.length === 0) {
 		return <EmptyState>Ingen tidligere medlemmer.</EmptyState>;
 	}

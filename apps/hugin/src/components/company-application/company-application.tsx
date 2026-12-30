@@ -4,6 +4,7 @@ import { api } from "@workspace/backend/convex/api";
 import { COMPANY_CONTACT_EMAIL } from "@workspace/shared/constants";
 import { formatSemesterName } from "@workspace/shared/semester/labels";
 import { formatDay, getOsloDay, pickDefaultSemester } from "@workspace/shared/time";
+import { LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { Note } from "@workspace/ui/components/note";
 import { OptionSelect } from "@workspace/ui/components/option-select";
 import { Skeleton } from "@workspace/ui/components/skeleton";
@@ -32,7 +33,7 @@ export function CompanyApplication() {
 			/>
 		);
 	}
-	if (semesters === undefined) return <FormSkeleton />;
+	if (semesters === undefined) return <ApplicationFormSkeleton />;
 
 	if (semesters.length === 0) {
 		return (
@@ -134,10 +135,9 @@ function SemesterPicker({
 	);
 }
 
-function FormSkeleton() {
+function ApplicationFormSkeleton() {
 	return (
-		<div aria-busy className="pt-1.5">
-			<span className="sr-only">{COPY.loading}</span>
+		<LoadingRegion label={COPY.loading} className="pt-1.5">
 			<Skeleton className="h-7 w-3/4" />
 			<Skeleton className="mt-2 h-4 w-1/2" />
 			<Skeleton className="mt-4 h-12 w-full" />
@@ -145,6 +145,6 @@ function FormSkeleton() {
 			<Skeleton className="mt-4 h-[50px] w-full rounded-xl" />
 			<Skeleton className="mt-6 h-[50px] w-full rounded-xl" />
 			<Skeleton className="mt-2 h-[50px] w-full rounded-xl" />
-		</div>
+		</LoadingRegion>
 	);
 }
