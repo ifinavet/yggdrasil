@@ -53,6 +53,11 @@ export const importedTurnout = v.object({
 	attended: v.optional(v.number()),
 });
 
+export const importedOrganizer = v.object({
+	userId: v.id("users"),
+	role: organizerRoleValidator,
+});
+
 export const eventsSchema = {
 	events: defineTable({
 		...editableEventFields,
@@ -67,6 +72,7 @@ export const eventsSchema = {
 		formId: v.optional(v.string()),
 		importKey: v.optional(v.string()),
 		importedTurnout: v.optional(importedTurnout),
+		importedOrganizers: v.optional(v.array(importedOrganizer)),
 		...soldProductFields,
 		...softDeleteFields,
 	})

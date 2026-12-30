@@ -2,7 +2,7 @@ import { z } from "zod";
 import { defaultFeedbackFields } from "../feedback/default-fields";
 import { buildFeedbackAnswersSchema, type FeedbackAnswers } from "../feedback/validation";
 
-const eventKey = z.string().trim().min(1).max(200);
+export const archiveKey = z.string().trim().min(1).max(200);
 const count = z.number().int().nonnegative();
 
 const answersSchema = buildFeedbackAnswersSchema(
@@ -20,7 +20,7 @@ export const archivedCompanySchema = z.object({
 });
 
 export const archivedEventSchema = z.object({
-	key: eventKey,
+	key: archiveKey,
 	eventStart: z.number(),
 	title: z.string().trim().min(1).max(200),
 	company: z.string().trim().min(1).max(200),
@@ -33,7 +33,7 @@ export const archivedEventSchema = z.object({
 });
 
 export const archivedFeedbackSchema = z.object({
-	key: eventKey,
+	key: archiveKey,
 	eventStart: z.number(),
 	title: z.string().trim().min(1).max(200),
 	answers: archivedAnswers.min(1),

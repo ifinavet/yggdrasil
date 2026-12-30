@@ -17,6 +17,7 @@ import { internalQuery, type QueryCtx, query } from "../functions";
 import { findUserAccount } from "../iam/accounts";
 import { getPlanRights } from "../semesterPlanning/access";
 import { isArchivedEvent } from "./archive/helper";
+import { loadImportedOrganizers } from "./archive/organizers";
 import {
 	countRegistrationsWithStatus,
 	getEventByIdentifier,
@@ -123,7 +124,9 @@ export const getAll = query({
 
 		return await Promise.all(
 			events.map(async (event) => {
-				const organizers = await getOrganizers(ctx, event._id);
+				const organizers = event.importedOrganizers
+					? await loadImportedOrganizers(ctx, event)
+					: await getOrganizers(ctx, event._id);
 				const viewerRole = getLeadingRole(
 					organizers
 						.filter((organizer) => organizer.userId === user._id)
@@ -241,8 +244,9 @@ export const getEvent = query({
 		}
 
 		const company = await ctx.db.get(event.hostingCompany);
-		const [organizers, foodItem, logo] = await Promise.all([
+		const [organizers, importedOrganizers, foodItem, logo] = await Promise.all([
 			getOrganizers(ctx, event._id),
+			loadImportedOrganizers(ctx, event),
 			event.foodItem ? ctx.db.get(event.foodItem) : null,
 			company ? ctx.db.get(company.logo) : null,
 		]);
@@ -258,6 +262,7 @@ export const getEvent = query({
 			hostingCompanyDescription: company?.description ?? "",
 			hostingCompanyLogoUrl: logo ? await ctx.storage.getUrl(logo.image) : null,
 			organizers: organizers.map(pickPublicOrganizerFields),
+			importedOrganizers,
 		};
 	},
 });
