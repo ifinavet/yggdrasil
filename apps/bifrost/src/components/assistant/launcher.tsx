@@ -15,7 +15,7 @@ import { FeatureGate } from "@workspace/ui/components/feature-gate";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@workspace/ui/components/sheet";
 import { useIsMobile } from "@workspace/ui/hooks/use-mobile";
 import { cn } from "@workspace/ui/lib/utils";
-import { Maximize2Icon, MessageCircleQuestionIcon, MoveIcon, XIcon } from "lucide-react";
+import { BotIcon, Maximize2Icon, MoveIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type CSSProperties, memo, type RefObject, useEffect, useRef } from "react";
@@ -192,7 +192,7 @@ function FloatingPanel({
 			<dialog
 				open
 				ref={panel}
-				aria-label="Spør Navet"
+				aria-label="Spør Odin"
 				className={cn(
 					PANEL_SIZE,
 					PANEL_PLACE[corner],
@@ -205,7 +205,7 @@ function FloatingPanel({
 					className="flex cursor-grab touch-none items-center gap-1 border-b py-2 pr-2 pl-4 select-none active:cursor-grabbing"
 					{...handlers}
 				>
-					<h2 className="mr-auto text-sm font-semibold whitespace-nowrap">Spør Navet</h2>
+					<h2 className="mr-auto text-sm font-semibold whitespace-nowrap">Spør Odin</h2>
 					<ConversationButtons />
 					<PanelMenu
 						corner={corner}
@@ -237,7 +237,7 @@ function MobilePanel() {
 				}}
 			>
 				<header className="flex items-center border-b py-1 pl-4">
-					<SheetTitle className="mr-auto text-sm whitespace-nowrap">Spør Navet</SheetTitle>
+					<SheetTitle className="mr-auto text-sm whitespace-nowrap">Spør Odin</SheetTitle>
 					<SheetDescription className="sr-only">
 						Still spørsmål om Navet og få svar med kilder
 					</SheetDescription>
@@ -281,12 +281,8 @@ function OpenButton({
 				{...handlers}
 				onClick={() => setOpen(true)}
 			>
-				{pendingId ? (
-					<ProgressOrb questionId={pendingId} />
-				) : (
-					<MessageCircleQuestionIcon className="size-6" />
-				)}
-				<span className="sr-only">Spør Navet</span>
+				{pendingId ? <ProgressOrb questionId={pendingId} /> : <BotIcon className="size-6" />}
+				<span className="sr-only">Spør Odin</span>
 				<output className="empty:hidden">{status}</output>
 			</Button>
 		</>

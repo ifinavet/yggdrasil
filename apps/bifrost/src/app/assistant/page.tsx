@@ -5,7 +5,7 @@ import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
 import NotFound from "../not-found";
 
 export const metadata: Metadata = {
-	title: "Spør Navet",
+	title: "Spør Odin",
 };
 
 export const instant = false;
@@ -13,7 +13,7 @@ export const instant = false;
 export default function Page() {
 	return (
 		<FeatureGate feature="assistant" fallback={<NotFound />}>
-			<PageBreadcrumb trail={[{ label: "Spør Navet" }]} />
+			<PageBreadcrumb trail={[{ label: "Spør Odin" }]} />
 			<AssistantPage />
 		</FeatureGate>
 	);

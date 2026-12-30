@@ -45,14 +45,14 @@ describe("listVisibleSections", () => {
 		expect(listItemTitles(true)).toContain("Mat");
 	});
 
-	it("shows Spør Navet only when the assistant flag is on", () => {
+	it("shows Spør Odin only when the assistant flag is on", () => {
 		const listItemTitles = (assistant: boolean) =>
 			listVisibleSections("main", createFlags({ assistant })).flatMap((section) =>
 				section.items.map((item) => item.title),
 			);
 
-		expect(listItemTitles(false)).not.toContain("Spør Navet");
-		expect(listItemTitles(true)).toContain("Spør Navet");
+		expect(listItemTitles(false)).not.toContain("Spør Odin");
+		expect(listItemTitles(true)).toContain("Spør Odin");
 	});
 
 	it("shows Innsikt and Organisasjon to everyone", () => {

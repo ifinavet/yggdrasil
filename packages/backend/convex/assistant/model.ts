@@ -10,7 +10,7 @@ export const PROVIDER = { only: ["anthropic"], data_collection: "deny" as const 
 export const CACHE_CONTROL = { type: "ephemeral" as const };
 
 const UNAVAILABLE = "Assistenten svarer ikke akkurat nå. Prøv igjen om litt.";
-const CONNECTION_ERROR = "Spør Navet får ikke brukt språkmodellen. Si fra til webansvarlig.";
+const CONNECTION_ERROR = "Spør Odin får ikke brukt språkmodellen. Si fra til webansvarlig.";
 
 const MESSAGES: Record<number, string> = {
 	401: CONNECTION_ERROR,

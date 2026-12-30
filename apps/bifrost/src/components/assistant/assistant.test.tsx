@@ -95,7 +95,7 @@ const show = () =>
 
 async function render() {
 	await show();
-	await click("Spør Navet");
+	await click("Spør Odin");
 }
 
 beforeEach(() => {
@@ -358,15 +358,15 @@ describe("assistant", () => {
 		await click("Send");
 		await click("Lukk");
 		expect(findDialog()).toBeNull();
-		const working = findButton("Spør NavetJobber med svaret");
+		const working = findButton("Spør OdinJobber med svaret");
 		expect(document.activeElement).toBe(working);
 		expect(working.querySelector("canvas")).not.toBeNull();
 		await act(async () => finish(reply()));
-		expect(findButton("Spør NavetSvaret er klart").querySelector("canvas")).toBeNull();
-		await click("Spør NavetSvaret er klart");
+		expect(findButton("Spør OdinSvaret er klart").querySelector("canvas")).toBeNull();
+		await click("Spør OdinSvaret er klart");
 		expect(container.querySelector("strong")?.textContent).toBe("vedtatt");
 		await click("Lukk");
-		expect(findButton("Spør Navet")).toBeDefined();
+		expect(findButton("Spør Odin")).toBeDefined();
 	});
 
 	it("shows the same conversation on its own page, without the button and the panel", async () => {
@@ -377,7 +377,7 @@ describe("assistant", () => {
 		await show();
 		expect(findDialog()).toBeNull();
 		expect(container.textContent).toContain("Straffepils");
-		expect(() => findButton("Spør Navet")).toThrow();
+		expect(() => findButton("Spør Odin")).toThrow();
 		data.path = "/companies";
 		await show();
 		expect(findDialog()?.textContent).toContain("Straffepils");
@@ -387,7 +387,7 @@ describe("assistant", () => {
 		data.path = path;
 		data.isAdmin = true;
 		await show();
-		if (path === "/events") await click("Spør Navet");
+		if (path === "/events") await click("Spør Odin");
 		await click("Meldte feil");
 		expect(container.textContent).toContain("Ingen åpne meldinger.");
 		expect(findTextarea()).toBeNull();
@@ -419,7 +419,7 @@ describe("assistant", () => {
 		expect(findDialog()).not.toBeNull();
 		await pressEscape(findTextarea());
 		expect(findDialog()).toBeNull();
-		expect(document.activeElement).toBe(findButton("Spør Navet"));
+		expect(document.activeElement).toBe(findButton("Spør Odin"));
 	});
 
 	it("is hidden until the feature is released", async () => {
@@ -489,7 +489,7 @@ describe("moving the panel", () => {
 
 	it("moves by dragging the button while it is closed, and still opens on a click", async () => {
 		await show();
-		const opener = findButton("Spør Navet");
+		const opener = findButton("Spør Odin");
 		await dispatchPointer("pointerdown", 700, 110, opener);
 		await dispatchPointer("pointermove", 400, 10, opener);
 		await dispatchPointer("pointerup", 400, 10, opener);
@@ -505,7 +505,7 @@ describe("moving the panel", () => {
 
 	it("opens on the first click after a drag that was cancelled", async () => {
 		await show();
-		const opener = findButton("Spør Navet");
+		const opener = findButton("Spør Odin");
 		await dispatchPointer("pointerdown", 700, 110, opener);
 		await dispatchPointer("pointermove", 400, 10, opener);
 		await dispatchPointer("pointercancel", 400, 10, opener);
@@ -722,7 +722,7 @@ describe("panel size", () => {
 		await selectItem("Øverst til venstre");
 		expect(findPanelSize()).toEqual([27, 38.25]);
 		await click("Lukk");
-		await click("Spør Navet");
+		await click("Spør Odin");
 		expect(findPanelSize()).toEqual([27, 38.25]);
 	});
 });
@@ -737,7 +737,7 @@ describe("on phones", () => {
 		await write("Første");
 		await click("Send");
 		await click("Lukk");
-		await click("Spør Navet");
+		await click("Spør Odin");
 		expect(container.textContent).toContain("Straffepils");
 	});
 });

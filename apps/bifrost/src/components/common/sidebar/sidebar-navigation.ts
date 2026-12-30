@@ -2,6 +2,7 @@ import type { GatedFeature } from "@workspace/shared/feature-flags";
 import {
 	BanknoteIcon,
 	BookOpenIcon,
+	BotIcon,
 	BriefcaseIcon,
 	BuildingIcon,
 	CalendarIcon,
@@ -10,7 +11,6 @@ import {
 	FileIcon,
 	GitForkIcon,
 	type LucideIcon,
-	MessageCircleQuestionIcon,
 	PresentationIcon,
 	ReceiptIcon,
 	TrendingUpIcon,
@@ -68,8 +68,8 @@ export const sidebarNavigation = {
 					path: "/resources",
 				},
 				{
-					title: "Spør Navet",
-					icon: MessageCircleQuestionIcon,
+					title: "Spør Odin",
+					icon: BotIcon,
 					path: "/assistant",
 					feature: "assistant",
 				},
