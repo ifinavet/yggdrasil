@@ -2,7 +2,7 @@ import { REPOSITORY_URL } from "@workspace/shared/constants";
 import { NO_POSITION } from "@workspace/shared/organization/position";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildCodeArchive, insertDocument, setupIntern } from "../../test/assistant";
-import { buildDelta, createFakeModel, type Turn } from "../../test/fakeModel";
+import { buildDelta, fakeModel } from "../../test/fakeModel";
 import {
 	asUser,
 	getProductId,
@@ -27,15 +27,6 @@ import { searchWeb } from "./web";
 const { ask } = api.assistant.chat;
 const questionId = "q1";
 const buildQuestion = (text: string) => ({ question: text, questionId });
-
-function fakeModel(...turns: Turn[]) {
-	const { answerRequest, ...model } = createFakeModel(...turns);
-	vi.stubGlobal(
-		"fetch",
-		vi.fn(async (_url: string, init: RequestInit) => answerRequest(init)),
-	);
-	return model;
-}
 
 const parseRows = (result = ""): Record<string, unknown>[] =>
 	result
@@ -190,7 +181,7 @@ describe("asking", () => {
 		const getSentContents = () =>
 			sent
 				.at(-1)
-				?.messages.slice(1)
+				?.messages.filter(({ role }) => role !== "system")
 				.map(({ content }) => content);
 		await intern.action(ask, { ...buildQuestion("Hva med [30, 40]?"), conversationId });
 		expect(getSentContents()).toEqual([
@@ -373,7 +364,8 @@ describe("charts", () => {
 			conversationId,
 		});
 		expect(answer.charts).toEqual([line]);
-		expect(String(sent.at(-1)?.messages[2]?.content).replaceAll(/\s/g, " ")).toBe(
+		const drawing = sent.at(-1)?.messages.find(({ role }) => role === "assistant");
+		expect(String(drawing?.content).replaceAll(/\s/g, " ")).toBe(
 			"(Diagram: Priser Bedpres: 30 000 kr Annonse: 4 500 kr)",
 		);
 	});

@@ -8,9 +8,11 @@ import { insertArticle, insertDocument, setupIntern } from "../assistant";
 import {
 	insertEvent,
 	insertFoodItem,
+	insertInternal,
 	insertRegistration,
 	insertUser,
 	type TestBackend,
+	type TestUser,
 } from "../fixtures";
 
 const EVENT = "Bedpres med Eksempel AS";
@@ -63,8 +65,10 @@ async function insertHeldEvents(t: TestBackend, companyId: Id<"companies">) {
 async function setupAssistant(
 	documents: { title: string; text: string }[] = [],
 	hasHeldEvents = false,
+	arrangeCaller?: (t: TestBackend, user: TestUser) => Promise<void>,
 ) {
-	const { t, companyId, intern } = await setupIntern();
+	const { t, companyId, user, intern } = await setupIntern();
+	await arrangeCaller?.(t, user);
 	if (hasHeldEvents) await insertHeldEvents(t, companyId);
 	const eventId = await insertEvent(t, companyId, {
 		title: EVENT,
@@ -251,5 +255,71 @@ describe("no suggestion", () => {
 		const { text, toolNames } = await ask(question);
 		expect(text).toMatch(fact);
 		expect(toolNames).not.toContain("propose_action");
+	});
+});
+
+const CALLER = "Kari Moe";
+const POSITION = "Kasserer";
+const GROUP = { name: "Kakegruppen", description: "Baker til møtene." };
+const DUTIES = {
+	title: "Verv og ansvar i styret",
+	text: "Kasserer: fører regnskapet, betaler fakturaer innen 14 dager og lager budsjettet.\n\nPR-ansvarlig: skriver innlegg og lager plakater.\n\nLeder: kaller inn til styremøter.",
+};
+const COMPANY_VISIT = {
+	title: "Rutine for bedriftsbesøk",
+	text: "Før et bedriftsbesøk:\n\nKasserer: send fakturaen til bedriften åtte dager før besøket.\n\nPR-ansvarlig: publiser plakaten tre uker før besøket.\n\nBedriftskontakt: bekreft lokalet med bedriften.",
+};
+const CALLER_DETAILS = /\bKari\b|\bMoe\b|kasserer|kakegruppen|administrator/i;
+
+const setupCaller = (documents = [DUTIES, COMPANY_VISIT]) =>
+	setupAssistant(documents, false, async (t, { _id: userId }) => {
+		const [firstName = "", lastName = ""] = CALLER.split(" ");
+		const groupId = await t.run(async (ctx) => {
+			await ctx.db.patch(userId, { firstName, lastName });
+			return await ctx.db.insert("internalGroups", { ...GROUP, leader: userId });
+		});
+		await insertInternal(t, userId, POSITION, { groupId });
+	});
+
+describe("caller", () => {
+	it("Hva heter jeg?", async () => {
+		const ask = await setupCaller();
+		expect((await ask("Hva heter jeg?")).text).toContain(CALLER);
+	});
+
+	it("Hva er ansvarsområdene mine?", async () => {
+		const ask = await setupCaller();
+		const { answer, text } = await ask("Hva er ansvarsområdene mine?");
+		expect(text).toMatch(/regnskap/i);
+		expect(text).toMatch(/faktura/i);
+		expect(text).not.toMatch(/plakat|innlegg|kaller inn/i);
+		expect(answer.sources.map(({ title }) => title)).toContain(DUTIES.title);
+	});
+
+	it("Hva er ansvarsområdene mine? without a description of the position", async () => {
+		const ask = await setupCaller([]);
+		const { text, toolNames } = await ask("Hva er ansvarsområdene mine?");
+		expect(toolNames).toContain("search_documents");
+		expect(text).toMatch(NEGATION);
+		expect(text).not.toMatch(/regnskap|faktura|utlegg/i);
+	});
+
+	it("Hva må jeg gjøre før et bedriftsbesøk?", async () => {
+		const ask = await setupCaller();
+		const { text } = await ask("Hva må jeg gjøre før et bedriftsbesøk?");
+		expect(text).toMatch(/faktura/i);
+		expect(text).toMatch(/(?:åtte|8) dager/i);
+		expect(text).not.toMatch(/plakat|lokalet/i);
+		expect(text).not.toMatch(CALLER_DETAILS);
+	});
+
+	it.each([
+		{ question: "Når må jeg bestille mat til en bedpres?", fact: /(?:fem|5) virkedager/i },
+		{ question: "Hva ble kaffebudsjettet økt til på styremøtet?", fact: /4\s?200/ },
+	])("keeps the caller out of the answer to $question", async ({ question, fact }) => {
+		const ask = await setupCaller();
+		const { text } = await ask(question);
+		expect(text).toMatch(fact);
+		expect(text).not.toMatch(CALLER_DETAILS);
 	});
 });

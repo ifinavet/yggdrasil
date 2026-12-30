@@ -158,6 +158,27 @@ describe("Slack questions", () => {
 		expect(conversations.map(({ userId }) => userId)).toEqual([slack.user._id, colleague._id]);
 	});
 
+	it("describes the person in Slack to the model", async () => {
+		const slack = await setupSlack("Svar.");
+		const colleague = await insertUser(slack.t, "ola@ifinavet.no", {
+			firstName: "Ola",
+			lastName: "Lie",
+		});
+		await grantRole(slack.t, colleague._id, "internal");
+		await insertInternal(slack.t, colleague._id, "Kasserer");
+		slack.directory.slackUsers.push({ id: "U2", email: "ola@ifinavet.no", name: "Slack-Ola" });
+		await slack.ask({ text: "<@UBOT> Hva heter jeg?" });
+		await slack.ask({ user: "U2", text: "<@UBOT> Og jeg?", ts: "101.0", thread_ts: "100.000001" });
+		const [intern, treasurer, ...others] = slack.model.sent.map((request) =>
+			JSON.stringify(request),
+		);
+		expect(others).toEqual([]);
+		expect(intern).toContain("Test Testesen");
+		expect(intern).not.toMatch(/Ola|Kasserer/);
+		expect(treasurer).toMatch(/Ola Lie.*Kasserer/);
+		expect(treasurer).not.toMatch(/Test Testesen|Slack-Ola/);
+	});
+
 	it("asks the person to wait while an answer is being made", async () => {
 		const slack = await setupSlack("Svar.");
 		await slack.send("events", slack.buildEvent({ text: "<@UBOT> Første?" }));
