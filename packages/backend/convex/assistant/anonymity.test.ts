@@ -89,6 +89,11 @@ describe("createAnonymizer", () => {
 		"4 1 2 3 4 5 6 7",
 		"412_34_567",
 		"412*34*567",
+		"456 000 - 87",
+		"815 000-00",
+		"80.000/123",
+		"kl 9800-1001",
+		"2077-2098",
 	])("removes the phone number %s", (phone) => {
 		expect(anonymize(`Ring ${phone} i dag`)).not.toMatch(/\d/);
 		expect(anonymize(`Den 12.10.2026 ${phone}`).replace("12.10.2026", "")).not.toMatch(/\d/);
@@ -104,6 +109,8 @@ describe("createAnonymizer", () => {
 		"Studieåret 2025-2026, 2025/2026 og 2025\u20132026",
 		"De omsetter for 10 000 000 kr",
 		"De har 10 000 000 brukere",
+		"Lønn på 500 000 - 600 000 kr",
+		"Lønn på 500 000\u2013600 000",
 		"De tjente 12 345 678 kr og kr 12.345.678",
 		"Kl. 16.00-18.00 og kl 1600-1800",
 		"2 per dag, på et berg, med hans andre",

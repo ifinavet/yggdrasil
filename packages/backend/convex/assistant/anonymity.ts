@@ -19,22 +19,24 @@ const CONTACT_PATTERNS = [
 ];
 
 const DASH = String.raw`[\-\u2010-\u2015\u2212]`;
-const YEAR = String.raw`(?:19|20)\d{2}`;
+const YEAR = String.raw`(?:19\d|20[0-4])\d`;
 const MONTH = "(?:0?[1-9]|1[0-2])";
 const DAY = String.raw`(?:0?[1-9]|[12]\d|3[01])`;
 const CLOCK = String.raw`(?:[01]?\d|2[0-4])[.:][0-5]\d`;
 const THOUSANDS = String.raw`\d{1,3}(?:[^\S\n]|\.)`;
+const ROUND_AMOUNT = String.raw`\d{1,3}(?:(?:[^\S\n]|\.)000)+`;
+const DAY_MINUTES = String.raw`(?:[01]\d|2[0-4])[0-5]\d`;
+const NEXT_DIGIT = String.raw`(?:[^\S\n]|[.()\/_*\-\u2010-\u2015\u2212]){0,3}\d`;
 const ORDINARY_NUMBERS = [
 	String.raw`(?:${DAY}\.(?:${MONTH}\.?)?\s?${DASH}\s?)?${DAY}[./\-]\s?${MONTH}[./\-]\s?${YEAR}`,
 	`${YEAR}-${MONTH}-${DAY}`,
 	String.raw`${YEAR}\s?(?:${DASH}|\/)\s?${YEAR}`,
 	String.raw`${CLOCK}\s?${DASH}\s?${CLOCK}`,
-	String.raw`(?<=\bkl\.?\s?)\d{4}\s?${DASH}\s?\d{4}`,
-	String.raw`${THOUSANDS}(?:000(?:[^\S\n]|\.))*000(?!(?:[^\S\n]|\.)\d)`,
+	String.raw`(?<=\bkl\.?\s?)${DAY_MINUTES}\s?${DASH}\s?${DAY_MINUTES}`,
+	String.raw`${ROUND_AMOUNT}(?:\s?${DASH}\s?${ROUND_AMOUNT})?(?!${NEXT_DIGIT})`,
 	String.raw`(?<=\bkr\.?\s?)${THOUSANDS}(?:\d{3}(?:[^\S\n]|\.))*\d{3}`,
 	String.raw`${THOUSANDS}(?:\d{3}(?:[^\S\n]|\.))*\d{3}(?=\s?(?:kr|kroner|nok)\b)`,
 ].join("|");
-const NEXT_DIGIT = String.raw`(?:[^\S\n]|[.()\/_*\-\u2010-\u2015\u2212]){0,3}\d`;
 const LONG_NUMBER = new RegExp(
 	String.raw`((?<![\d+])(?:${ORDINARY_NUMBERS})(?!\d))|\+\d(?:${NEXT_DIGIT}){6,}|\d(?:${NEXT_DIGIT}){7,}`,
 	"giu",
