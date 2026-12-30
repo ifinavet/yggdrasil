@@ -133,8 +133,8 @@ export function buildProposalMessage(
 ): SlackMessage {
 	const { title, changes } = proposal.card;
 	const lines = changes.map(({ label, from, to }) => {
-		const values = from ? [from, to] : [to];
-		return `*${escapeSlack(label)}:* ${values.map(escapeSlack).join(" → ")}`;
+		const change = from ? `${from} → ${to}` : to;
+		return `*${escapeSlack(label)}:* ${escapeSlack(change)}`;
 	});
 	const summary = [`*${escapeSlack(title)}*`, ...lines].join("\n");
 	return {
