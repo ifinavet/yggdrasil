@@ -191,6 +191,23 @@ describe("written answers", () => {
 		]);
 	});
 
+	it("removes names of imported organizers", async () => {
+		const { t, eventId, listAnswers } = await setupReport({
+			answers: [{ text: "Tiril var flink." }],
+		});
+		const organizer = await insertUser(t, "tiril@student.no", {
+			firstName: "Tiril",
+			lastName: "Etternavnsen",
+		});
+		await t.run((ctx) =>
+			ctx.db.patch(eventId, {
+				importedOrganizers: [{ userId: organizer._id, role: "medhjelper" }],
+			}),
+		);
+		const [question] = await listAnswers();
+		expect(question?.answers).toEqual(["[fjernet] var flink."]);
+	});
+
 	it("removes names Bifrost keeps outside the registrations", async () => {
 		const { t, companyId, eventId, listAnswers } = await setupReport({
 			answers: [
