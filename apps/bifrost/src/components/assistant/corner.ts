@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from "react";
+import { type StoredValue, useStoredState } from "@workspace/ui/hooks/use-stored-state";
 
 export const CORNERS = {
 	"top-left": "Øverst til venstre",
@@ -12,28 +12,13 @@ export type Corner = keyof typeof CORNERS;
 export const CORNER_KEY = "assistant-corner";
 const DEFAULT_CORNER: Corner = "bottom-right";
 
-const isCorner = (value: string | null): value is Corner =>
-	value !== null && Object.hasOwn(CORNERS, value);
+const isCorner = (value: string): value is Corner => Object.hasOwn(CORNERS, value);
 
-function readStoredCorner() {
-	try {
-		const stored = localStorage.getItem(CORNER_KEY);
-		return isCorner(stored) ? stored : DEFAULT_CORNER;
-	} catch {
-		return DEFAULT_CORNER;
-	}
-}
+const STORED_CORNER: StoredValue<Corner> = {
+	key: CORNER_KEY,
+	fallback: DEFAULT_CORNER,
+	parse: (entry) => (isCorner(entry) ? entry : DEFAULT_CORNER),
+	serialize: String,
+};
 
-export function useCorner() {
-	const [corner, setCorner] = useState<Corner>(DEFAULT_CORNER);
-	useLayoutEffect(() => setCorner(readStoredCorner()), []);
-
-	function moveCorner(next: Corner) {
-		setCorner(next);
-		try {
-			localStorage.setItem(CORNER_KEY, next);
-		} catch {}
-	}
-
-	return [corner, moveCorner] as const;
-}
+export const useCorner = () => useStoredState(STORED_CORNER);
