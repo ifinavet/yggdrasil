@@ -14,7 +14,12 @@ const { ask, open, mutate, data } = vi.hoisted(() => ({
 	ask: vi.fn(),
 	open: vi.fn(),
 	mutate: vi.fn(),
-	data: { progress: null as object | null, saved: [] as object[], path: "/events" },
+	data: {
+		progress: null as object | null,
+		saved: [] as object[],
+		reports: [] as object[],
+		path: "/events",
+	},
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => data.path }));
 vi.mock("convex/react", () => ({
@@ -23,8 +28,9 @@ vi.mock("convex/react", () => ({
 	useMutation: (reference: never) => (args: object) =>
 		mutate(getFunctionName(reference).split(":")[1], args),
 	useQuery: (reference: never) => {
-		const isProgress = getFunctionName(reference).endsWith("current");
-		return isProgress ? data.progress : data.saved;
+		const name = getFunctionName(reference).split(":")[1];
+		if (name === "listByConversation") return data.reports;
+		return name === "current" ? data.progress : data.saved;
 	},
 }));
 
@@ -37,7 +43,7 @@ const answer = {
 
 const released = featureFlags.assistant.uiEnabled;
 const conversationId = "c1";
-const reply = (given: object = answer) => ({ conversationId, answer: given });
+const reply = (given: object = answer) => ({ conversationId, turnId: "t1", answer: given });
 
 const container = document.body;
 let page: HTMLDivElement;
@@ -54,11 +60,11 @@ const click = (name: string) => act(async () => findButton(name).click());
 const findDialog = () => document.querySelector<HTMLElement>("dialog, [role=dialog]");
 const findTextarea = () => container.querySelector("textarea") as HTMLTextAreaElement;
 
-async function write(text: string) {
+async function write(text: string, textarea = findTextarea()) {
 	await act(async () => {
 		const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
-		setter?.call(findTextarea(), text);
-		findTextarea().dispatchEvent(new Event("input", { bubbles: true }));
+		setter?.call(textarea, text);
+		textarea.dispatchEvent(new Event("input", { bubbles: true }));
 	});
 }
 
@@ -104,6 +110,7 @@ beforeEach(() => {
 	featureFlags.assistant.uiEnabled = true;
 	data.progress = null;
 	data.saved = [];
+	data.reports = [];
 	data.path = "/events";
 	localStorage.clear();
 	ask.mockReset().mockResolvedValue(reply());
@@ -615,6 +622,107 @@ describe("earlier conversations", () => {
 		await click("Slett alle samtaler");
 		await click("Slett alle");
 		expect(mutate).toHaveBeenCalledWith("removeAll", {});
+	});
+});
+
+describe("reporting an answer", () => {
+	const buildReport = (overrides: object = {}) => ({
+		turnId: "t1",
+		isReportable: true,
+		isReported: false,
+		...overrides,
+	});
+	const findReportDialog = () =>
+		document.querySelector<HTMLElement>("[data-slot=dialog-content][role=dialog]");
+	const findComment = () => findReportDialog()?.querySelector("textarea") as HTMLTextAreaElement;
+
+	async function showAnswer(...reports: object[]) {
+		data.reports = reports;
+		await render();
+		await write("Første");
+		await click("Send");
+	}
+
+	async function submitReport() {
+		await act(async () => findReportDialog()?.querySelector("form")?.requestSubmit());
+	}
+
+	it("tells what the admins see before anything is sent", async () => {
+		await showAnswer(buildReport());
+		await click("Meld feil");
+		const text = findReportDialog()?.textContent;
+		expect(text).toContain("får se spørsmålet ditt og dette svaret med kilder");
+		expect(text).toContain("også navn som står i teksten");
+		expect(text).toContain(
+			"Listen viser ikke hvem som meldte fra, men de kan skjønne det av teksten",
+		);
+		expect(mutate).not.toHaveBeenCalled();
+		await click("Avbryt");
+		expect(findReportDialog()).toBeNull();
+		expect(mutate).not.toHaveBeenCalled();
+	});
+
+	it("sends the turn with the comment and closes", async () => {
+		await showAnswer(buildReport());
+		await click("Meld feil");
+		await write("Prisen er gammel.", findComment());
+		await submitReport();
+		expect(mutate.mock.calls).toEqual([["submit", { turnId: "t1", comment: "Prisen er gammel." }]]);
+		expect(findReportDialog()).toBeNull();
+	});
+
+	it("keeps the comment when it could not be sent, and when the dialog is closed", async () => {
+		mutate.mockRejectedValueOnce(new Error("Server Error"));
+		await showAnswer(buildReport());
+		await click("Meld feil");
+		await write("Prisen er gammel.", findComment());
+		await submitReport();
+		expect(findReportDialog()?.querySelector("[role=alert]")?.textContent).toContain(
+			"Fikk ikke sendt meldingen.",
+		);
+		await click("Avbryt");
+		await click("Meld feil");
+		expect(findComment().value).toBe("Prisen er gammel.");
+		expect(findReportDialog()?.querySelector("[role=alert]")).toBeNull();
+	});
+
+	it("refuses a comment that is too long", async () => {
+		await showAnswer(buildReport());
+		await click("Meld feil");
+		await write("a".repeat(501), findComment());
+		await submitReport();
+		expect(findReportDialog()?.textContent).toContain("høyst 500 tegn");
+		expect(mutate).not.toHaveBeenCalled();
+	});
+
+	it("shows a reported answer and can take the report back", async () => {
+		await showAnswer(buildReport({ isReported: true }));
+		expect(container.textContent).toContain("Du har meldt feil i dette svaret.");
+		expect(() => findButton("Meld feil")).toThrow();
+		await click("Trekk tilbake");
+		expect(mutate).toHaveBeenCalledWith("withdraw", { turnId: "t1" });
+	});
+
+	it("explains once why answers cannot be reported", async () => {
+		data.saved = [{ _id: "c2", title: "Styret", updatedAt: Date.parse("2026-12-28T11:00:00Z") }];
+		data.reports = ["t1", "t2", "t3"].map((turnId) =>
+			buildReport({ turnId, isReportable: turnId === "t1" }),
+		);
+		open.mockResolvedValue(
+			["t1", "t2", "t3"].map((turnId) => ({ turnId, question: turnId, answer })),
+		);
+		await render();
+		await click("Tidligere samtaler");
+		await click("Styret28. desember kl. 12.00");
+		expect(container.textContent?.match(/Du kan ikke melde feil/g)).toHaveLength(1);
+		const buttons = [...container.querySelectorAll("button")];
+		expect(buttons.filter(({ textContent }) => textContent === "Meld feil")).toHaveLength(1);
+	});
+
+	it("offers nothing while the status is unknown", async () => {
+		await showAnswer();
+		expect(() => findButton("Meld feil")).toThrow();
+		expect(container.textContent).not.toContain("Du kan ikke melde feil");
 	});
 });
 

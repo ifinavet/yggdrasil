@@ -2,6 +2,7 @@ export { ACCESS_RIGHTS } from "./access-levels";
 export {
 	ASSISTANT_RETENTION_DAYS,
 	MAX_ASSISTANT_QUESTION_LENGTH,
+	MAX_ASSISTANT_REPORT_LENGTH,
 	PROPOSAL_TEXTS,
 } from "./assistant";
 export { COMPANY_CONTACT_EMAIL, JOB_LISTING_ORDER_EMAIL } from "./contact";

@@ -126,7 +126,7 @@ describe("deleting a user from Clerk", () => {
 		};
 		vi.useFakeTimers();
 		for (let count = 0; count < 12; count++) await asUser(t, user).mutation(save, turn);
-		const keptConversationId = await asUser(t, secondUser).mutation(save, turn);
+		const { conversationId: keptConversationId } = await asUser(t, secondUser).mutation(save, turn);
 
 		await t.mutation(deleteFromClerk, { clerkUserId: user.externalId });
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
