@@ -127,7 +127,7 @@ export function FeedbackDeliveryStatus({ eventId }: Readonly<{ eventId: Id<"even
 						role="alert"
 						action={
 							<Button asChild size="sm" variant="outline">
-								<Link href="/feedback-forms">Publiser skjemaet</Link>
+								<Link href="/events/feedback-forms">Publiser skjemaet</Link>
 							</Button>
 						}
 					>

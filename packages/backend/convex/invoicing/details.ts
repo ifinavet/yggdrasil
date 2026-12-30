@@ -5,12 +5,15 @@ import { resolveBilling } from "../companies/billingAddresses";
 import { getSponsorStatus } from "../companies/sponsorship";
 import type { QueryCtx } from "../functions";
 import { findProduct } from "../products/helpers";
-import type { InvoiceDetails } from "./schema";
+import type { InvoiceDetails, InvoiceSource } from "./schema";
+
+type MissingSetting =
+	{ kind: "product"; eventId: Id<"events"> } | { kind: "price"; productId: Id<"products"> };
 
 export type InvoiceResolution =
 	| { kind: "ready"; details: InvoiceDetails; serviceAt: number }
 	| { kind: "cancel" }
-	| { kind: "fail"; error: string }
+	| { kind: "fail"; error: string; missing?: MissingSetting }
 	| { kind: "reconcile"; error: string; company: { _id: Id<"companies">; name: string } };
 
 export async function resolveInvoice(
@@ -24,6 +27,45 @@ export async function resolveInvoice(
 	return invoice.source.kind === "jobListingOrder"
 		? resolveJobListingInvoice(ctx, invoice, invoice.source.orderId)
 		: resolveEventInvoice(ctx, invoice, invoice.source.applicationId);
+}
+
+async function findEventProduct(
+	ctx: QueryCtx,
+	application: Doc<"companyApplications">,
+	event: Doc<"events"> | null,
+) {
+	return event?.product
+		? await ctx.db.get(event.product.productId)
+		: await findProduct(ctx, application);
+}
+
+export type InvoiceOrder = {
+	company: Doc<"companies"> | null;
+	orderedName: string;
+	product: Doc<"products"> | null;
+};
+
+export async function loadInvoiceOrder(
+	ctx: QueryCtx,
+	source: InvoiceSource,
+): Promise<InvoiceOrder> {
+	if (source.kind === "jobListingOrder") {
+		const order = await ctx.db.get(source.orderId);
+		if (!order) return { company: null, orderedName: "", product: null };
+		return {
+			company: order.companyId ? await ctx.db.get(order.companyId) : null,
+			orderedName: order.newCompany?.displayName ?? "",
+			product: await ctx.db.get(order.productId),
+		};
+	}
+	const application = await ctx.db.get(source.applicationId);
+	if (!application) return { company: null, orderedName: "", product: null };
+	const event = application.eventId ? await ctx.db.get(application.eventId) : null;
+	return {
+		company: event && (await ctx.db.get(event.hostingCompany)),
+		orderedName: application.registry.name,
+		product: await findEventProduct(ctx, application, event),
+	};
 }
 
 async function resolveJobListingInvoice(
@@ -84,12 +126,16 @@ async function resolveEventInvoice(
 		};
 	}
 	if (invoice.cancelledForSponsor) return { kind: "cancel" };
-	const product = event.product
-		? await ctx.db.get(event.product.productId)
-		: await findProduct(ctx, application);
+	const product = await findEventProduct(ctx, application, event);
 	const unitPrice = event.product?.unitPriceOre ?? product?.unitPriceOre;
 	if (!product || unitPrice === undefined) {
-		return { kind: "fail", error: "Arrangementet mangler et produkt med pris." };
+		return {
+			kind: "fail",
+			error: "Arrangementet mangler et produkt med pris.",
+			missing: product
+				? { kind: "price", productId: product._id }
+				: { kind: "product", eventId: event._id },
+		};
 	}
 	const billing = await resolveBilling(ctx, application.billing);
 	return {

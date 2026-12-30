@@ -9,6 +9,7 @@ import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Note } from "@workspace/ui/components/note";
 import { Switch } from "@workspace/ui/components/switch";
+import { Heading } from "@workspace/ui/components/title";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 
 import { useAction, useMutation, useQuery } from "convex/react";
@@ -40,7 +41,7 @@ import {
 import { SettingsDialog } from "./period/settings-dialog";
 import { RoundButton, type RoundDirection, type RoundReview } from "./round-button";
 
-export default function AdmissionsDashboard() {
+export function AdmissionsDashboard() {
 	const overview = useQuery(api.admissions.queries.adminOverview, {});
 	const setDecision = useMutation(api.admissions.mutations.setDecision);
 	const assignRooms = useMutation(api.admissions.board.assignRooms);
@@ -228,10 +229,9 @@ export default function AdmissionsDashboard() {
 			<section
 				className={`admissions flex min-w-0 flex-col gap-6 pb-8 ${fullscreen ? "admissions-fullscreen fixed inset-0 z-40 overflow-auto bg-background p-4 md:px-8 md:py-6" : ""}`}
 			>
-				<div className="admissions-title flex flex-wrap items-center justify-between gap-4 [&_h1]:text-3xl [&_h1]:font-semibold [&_h1]:tracking-tight">
+				<div className="admissions-title flex flex-wrap items-center justify-between gap-4">
 					<div>
-						<h1>Opptak</h1>
-						<p>{period.title}</p>
+						<Heading size="xl">{period.title}</Heading>
 					</div>
 					<div className="admissions-actions flex flex-wrap items-center gap-3">
 						<label htmlFor="admissions-visible" className="flex items-center gap-2 text-sm">
@@ -533,8 +533,8 @@ function EmptyDashboard() {
 	const ignore = () => {};
 	return (
 		<section className="admissions flex min-w-0 flex-col gap-6 pb-8">
-			<div className="admissions-title flex flex-wrap items-center justify-between gap-4 [&_h1]:text-3xl [&_h1]:font-semibold [&_h1]:tracking-tight">
-				<h1>Opptak</h1>
+			<div className="admissions-title flex flex-wrap items-center justify-between gap-4">
+				<Heading size="xl">Ingen aktive opptak</Heading>
 				<ActionButton
 					hint="Velg datoer, intervjuere og rom for et nytt opptak."
 					onClick={() => setConfigure(true)}
@@ -560,7 +560,6 @@ function EmptyDashboard() {
 						onAssignRoom={() => false}
 					/>
 					<div className="admissions-empty mx-auto grid max-w-prose gap-3 px-2 text-muted-foreground sm:px-6 sm:py-12">
-						<h2 className="text-lg font-medium text-foreground">Ingen aktive opptak</h2>
 						<p>
 							Start opptak åpner et skjema med søknadsperiode, intervjudager, intervjuere,
 							intervjulengde og rom. Etterpå går opptaket slik:

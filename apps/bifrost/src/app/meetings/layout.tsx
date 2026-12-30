@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import { RightsGate } from "../rights-gate";
 
 export const metadata: Metadata = {
-	title: "Møter",
+	title: "Styremøter",
 };
 
 async function canManageMeetings() {

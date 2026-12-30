@@ -1,14 +1,15 @@
 import type { ReactNode } from "react";
 import { PageBreadcrumb } from "../common/page-breadcrumb";
-import { PRODUCT_ROUTES } from "./product-routes";
+import { FINANCE_ROUTES } from "../finance/finance-routes";
 
-export function ProductsBreadcrumb({ current }: Readonly<{ current?: ReactNode }>) {
+export function ProductsBreadcrumb({ current }: Readonly<{ current: ReactNode }>) {
 	return (
 		<PageBreadcrumb
 			className="mb-4"
 			trail={[
-				{ label: "Produkter", href: PRODUCT_ROUTES.list },
-				...(current ? [{ label: current }] : []),
+				{ label: "Økonomi", href: FINANCE_ROUTES.overview },
+				{ label: "Prisliste", href: FINANCE_ROUTES.prices },
+				{ label: current },
 			]}
 		/>
 	);

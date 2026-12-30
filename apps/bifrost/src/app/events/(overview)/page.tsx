@@ -1,4 +1,4 @@
-import { getAuthToken } from "@workspace/auth";
+import { getAuthToken, hasAdminRights } from "@workspace/auth";
 import { api } from "@workspace/backend/convex/api";
 import { getEventSemester, isEventSemester } from "@workspace/shared/time";
 import { fetchQuery, preloadQuery } from "convex/nextjs";
@@ -15,9 +15,10 @@ export default async function Events({
 	const semester = isEventSemester(params.semester) ? params.semester : current.semester;
 
 	const token = await getAuthToken();
-	const [preloadedPossibleSemesters, events] = await Promise.all([
+	const [preloadedPossibleSemesters, events, isAdmin] = await Promise.all([
 		preloadQuery(api.events.queries.getPossibleSemesters),
 		fetchQuery(api.events.queries.getAll, { year, semester }, { token }),
+		hasAdminRights(),
 	]);
 
 	return (
@@ -27,6 +28,7 @@ export default async function Events({
 			<EventsOverview
 				events={events}
 				now={now}
+				isAdmin={isAdmin}
 				preloadedPossibleSemesters={preloadedPossibleSemesters}
 			/>
 		</>

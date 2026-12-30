@@ -7,10 +7,11 @@ import { Card, CardContent } from "@workspace/ui/components/card";
 import { EmptyState } from "@workspace/ui/components/empty-state";
 import { FeedbackReportResponses } from "@workspace/ui/components/feedback/report";
 import { CardSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
-import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Lock } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useAllPages } from "@/hooks/use-all-pages";
 import { ReportPreview, ReportReview } from "./report-review";
 
 type EventReport = FunctionReturnType<typeof api.feedback.reports.queries.getEventReport>;
@@ -60,20 +61,13 @@ function ClosedReport({ data }: Readonly<{ data: EnabledReport }>) {
 				setError("Kunne ikke klargjøre rapporten. Last siden på nytt for å prøve igjen."),
 			);
 	}, [unpreparedCampaignId, prepare]);
-	const {
-		results: answers,
-		status,
-		loadMore,
-	} = usePaginatedQuery(
+	const { results: answers, isComplete } = useAllPages(
 		api.feedback.reports.queries.getReportAnswers,
 		report && report.status !== "building" ? { reportId: report._id } : "skip",
-		{ initialNumItems: 100 },
+		100,
 	);
-	useEffect(() => {
-		if (status === "CanLoadMore") loadMore(100);
-	}, [status, loadMore]);
 	if (error) return <p role="alert">{error}</p>;
-	return <ReportBody report={report} answers={answers} answersLoaded={status === "Exhausted"} />;
+	return <ReportBody report={report} answers={answers} answersLoaded={isComplete} />;
 }
 
 function ReportBody({

@@ -45,7 +45,12 @@ function withDevelopment(config, sentryOptions) {
 	return local ? nextConfig : withSentryConfig(nextConfig, sentryOptions);
 }
 
-export function createNextConfig({ project, widenClientFileUpload, devIndicators = undefined }) {
+export function createNextConfig({
+	project,
+	widenClientFileUpload,
+	devIndicators = undefined,
+	redirects = [],
+}) {
 	const nextConfig = {
 		transpilePackages: ["@workspace/ui"],
 		cacheComponents: true,
@@ -67,6 +72,9 @@ export function createNextConfig({ project, widenClientFileUpload, devIndicators
 			dangerouslyAllowSVG: true,
 		},
 		...(devIndicators === undefined ? {} : { devIndicators }),
+		async redirects() {
+			return redirects;
+		},
 		async rewrites() {
 			return [
 				{

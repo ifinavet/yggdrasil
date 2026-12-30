@@ -3,10 +3,10 @@
 import { api } from "@workspace/backend/convex/api";
 import { useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
+import { FINANCE_ROUTES } from "../finance/finance-routes";
 import { notifyProductMutation } from "./notify-product-mutation";
 import ProductForm from "./product-form";
 import { emptyProductFormValues, toProductInput } from "./product-form-values";
-import { PRODUCT_ROUTES } from "./product-routes";
 
 export function CreateProduct() {
 	const router = useRouter();
@@ -23,7 +23,7 @@ export function CreateProduct() {
 					"Produktet er opprettet.",
 					"Kunne ikke opprette produktet.",
 				);
-				if (created) router.push(PRODUCT_ROUTES.list);
+				if (created) router.push(FINANCE_ROUTES.prices);
 			}}
 		/>
 	);

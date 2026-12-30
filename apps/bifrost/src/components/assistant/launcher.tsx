@@ -22,6 +22,7 @@ import { FeatureGate } from "@workspace/ui/components/feature-gate";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@workspace/ui/components/sheet";
 import { useHydrated } from "@workspace/ui/hooks/use-hydrated";
 import { useIsMobile } from "@workspace/ui/hooks/use-mobile";
+import { focusPanel } from "@workspace/ui/lib/focus-panel";
 import { cn } from "@workspace/ui/lib/utils";
 import { BotIcon, EyeOffIcon, Maximize2Icon, MoveIcon, XIcon } from "lucide-react";
 import Link from "next/link";
@@ -240,10 +241,7 @@ function MobilePanel() {
 			<SheetContent
 				side="bottom"
 				className="ph-no-capture h-[calc(100svh-3.5rem)] gap-0 rounded-t-2xl outline-none [&>button:last-child]:hidden"
-				onOpenAutoFocus={(event) => {
-					event.preventDefault();
-					(event.currentTarget as HTMLElement).focus();
-				}}
+				onOpenAutoFocus={focusPanel}
 			>
 				<header className="flex items-center border-b py-1 pl-4">
 					<SheetTitle className="mr-auto text-sm whitespace-nowrap">{ASSISTANT_TITLE}</SheetTitle>

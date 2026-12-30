@@ -1,63 +1,84 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import type { Id } from "@workspace/backend/convex/dataModel";
+import { formatSemesterAbbreviation } from "@workspace/shared/products";
+import { getEventSemester } from "@workspace/shared/time";
 import { getConvexErrorMessage } from "@workspace/shared/utils";
+import { ActionButton } from "@workspace/ui/components/action-button";
 import { Button } from "@workspace/ui/components/button";
 import { useMutation } from "convex/react";
-import { Check } from "lucide-react";
+import { Check, Undo2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import type { InvoiceSummary } from "./invoice-labels";
 
-export function MarkSentButton({ invoiceId }: Readonly<{ invoiceId: Id<"invoices"> }>) {
+type InvoiceProps = Readonly<{ invoice: InvoiceSummary }>;
+
+function useInvoiceMarking({ _id: invoiceId, serviceAt }: InvoiceSummary) {
 	const markSent = useMutation(api.invoicing.admin.markSent);
 	const markUnsent = useMutation(api.invoicing.admin.markUnsent);
-	const [saving, setSaving] = useState(false);
+	const [isSaving, setIsSaving] = useState(false);
 
-	async function send() {
-		setSaving(true);
+	async function saveMarking(change: () => Promise<void>, fallbackError: string) {
+		setIsSaving(true);
 		try {
-			await markSent({ invoiceId });
-			toast.success("Merket som sendt", {
-				description: "Fakturaen er flyttet til Sendt.",
-				action: {
-					label: "Angre",
-					onClick: () => void markUnsent({ invoiceId }),
-				},
-			});
+			await change();
 		} catch (error) {
-			toast.error(getConvexErrorMessage(error, "Kunne ikke merke fakturaen som sendt."));
+			toast.error(getConvexErrorMessage(error, fallbackError));
 		} finally {
-			setSaving(false);
+			setIsSaving(false);
 		}
 	}
 
+	const reopenInvoice = () =>
+		saveMarking(async () => {
+			await markUnsent({ invoiceId });
+			toast.success("Merkingen er angret");
+		}, "Kunne ikke åpne fakturaen igjen.");
+
+	const markInvoiceSent = () =>
+		saveMarking(async () => {
+			await markSent({ invoiceId });
+			toast.success(`Lagt under Sendt ${formatSemesterAbbreviation(getEventSemester(serviceAt))}`, {
+				action: { label: "Angre", onClick: () => void reopenInvoice() },
+			});
+		}, "Kunne ikke merke fakturaen som sendt.");
+
+	return { isSaving, markInvoiceSent, reopenInvoice };
+}
+
+export function MarkSentButton({ invoice }: InvoiceProps) {
+	const { isSaving, markInvoiceSent } = useInvoiceMarking(invoice);
 	return (
-		<Button size="sm" disabled={saving} onClick={() => void send()}>
-			<Check className="size-4" />
-			{saving ? "Lagrer..." : "Marker som sendt"}
+		<Button disabled={isSaving} onClick={() => void markInvoiceSent()}>
+			<Check aria-hidden />
+			Marker som sendt
 		</Button>
 	);
 }
 
-export function MarkUnsentButton({ invoiceId }: Readonly<{ invoiceId: Id<"invoices"> }>) {
-	const markUnsent = useMutation(api.invoicing.admin.markUnsent);
-	const [saving, setSaving] = useState(false);
-
-	async function reopen() {
-		setSaving(true);
-		try {
-			await markUnsent({ invoiceId });
-			toast.success("Merkingen er angret");
-		} catch (error) {
-			toast.error(getConvexErrorMessage(error, "Kunne ikke åpne fakturaen igjen."));
-		} finally {
-			setSaving(false);
-		}
-	}
-
+export function MarkSentCheck({ invoice }: InvoiceProps) {
+	const { isSaving, markInvoiceSent } = useInvoiceMarking(invoice);
 	return (
-		<Button size="sm" variant="outline" disabled={saving} onClick={() => void reopen()}>
+		<ActionButton
+			hint="Marker som sendt"
+			aria-label={`Marker fakturaen til ${invoice.companyName} som sendt`}
+			variant="outline"
+			size="icon"
+			className="rounded-full text-muted-foreground"
+			disabled={isSaving}
+			onClick={() => void markInvoiceSent()}
+		>
+			<Check aria-hidden />
+		</ActionButton>
+	);
+}
+
+export function MarkUnsentButton({ invoice }: InvoiceProps) {
+	const { isSaving, reopenInvoice } = useInvoiceMarking(invoice);
+	return (
+		<Button variant="outline" disabled={isSaving} onClick={() => void reopenInvoice()}>
+			<Undo2 aria-hidden />
 			Angre sendt
 		</Button>
 	);

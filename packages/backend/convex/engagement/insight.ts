@@ -48,6 +48,7 @@ import { isArchivedEvent } from "../events/archive/helper";
 import { type QueryCtx, query } from "../functions";
 import { resolveInvoice } from "../invoicing/details";
 import { POINT_LIFETIME_MS } from "../points/lifetime";
+import { MAX_PRODUCTS } from "../products/helpers";
 import { buildEventSales, loadCompanyInfo, loadListingSales } from "../products/stats";
 import { findCompanyProfile } from "../semesterPlanning/applications/helper";
 import { getCohortGroup, getCohortLabel } from "./audience";
@@ -944,20 +945,22 @@ export const revenue = query({
 	handler: async (ctx, { now: requested }) => {
 		await requireRole(ctx, internalRoles);
 		const now = getHourStart(requested);
-		const [allEvents, listings, budget, openBudget, invoiced, declines] = await Promise.all([
-			ctx.db
-				.query("events")
-				.withIndex("by_eventStart", (q) =>
-					q.gte("eventStart", FIRST_INSIGHT_START).lte("eventStart", now),
-				)
-				.order("desc")
-				.take(MAX_EVENTS),
-			loadPublishedListings(ctx, now),
-			buildBudget(ctx, getNextSemester(getLatestSemester(now)), now),
-			buildBudget(ctx, getLatestSemester(now), now),
-			sumInvoices(ctx, getLatestSemester(now), now),
-			loadSemesterDeclines(ctx),
-		]);
+		const [allEvents, listings, budget, openBudget, invoiced, declines, products] =
+			await Promise.all([
+				ctx.db
+					.query("events")
+					.withIndex("by_eventStart", (q) =>
+						q.gte("eventStart", FIRST_INSIGHT_START).lte("eventStart", now),
+					)
+					.order("desc")
+					.take(MAX_EVENTS),
+				loadPublishedListings(ctx, now),
+				buildBudget(ctx, getNextSemester(getLatestSemester(now)), now),
+				buildBudget(ctx, getLatestSemester(now), now),
+				sumInvoices(ctx, getLatestSemester(now), now),
+				loadSemesterDeclines(ctx),
+				ctx.db.query("products").withIndex("by_sortOrder").take(MAX_PRODUCTS),
+			]);
 		const events = allEvents.filter((event) => event.published);
 		const companies = await loadCompanyInfo(ctx, [
 			...events.map((event) => event.hostingCompany),
@@ -982,7 +985,14 @@ export const revenue = query({
 				},
 			];
 		});
-		return { rows, budget, openBudget, invoiced, declines };
+		return {
+			rows,
+			budget,
+			openBudget,
+			invoiced,
+			declines,
+			productNames: products.map((product) => product.name),
+		};
 	},
 });
 

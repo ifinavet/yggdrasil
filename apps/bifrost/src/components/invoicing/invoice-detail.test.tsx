@@ -1,3 +1,4 @@
+import { Sheet } from "@workspace/ui/components/sheet";
 import { useQuery } from "convex/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,6 +13,7 @@ function render(
 	preview: object,
 	cancelledForSponsor?: boolean,
 	companyId?: string,
+	product: object | null = null,
 ) {
 	vi.mocked(useQuery).mockReturnValue({
 		invoice: {
@@ -21,12 +23,17 @@ function render(
 			serviceAt,
 			status,
 			cancelledForSponsor,
+			product,
 			sentAt: status === "sent" ? serviceAt : undefined,
 		},
 		preview,
 		companyId,
 	});
-	return renderToStaticMarkup(<InvoiceDetail id={"invoice" as never} />);
+	return renderToStaticMarkup(
+		<Sheet open>
+			<InvoiceDetail id={"invoice" as never} />
+		</Sheet>,
+	);
 }
 
 const findBadges = (html: string) => html.match(/data-slot="badge"/g) ?? [];
@@ -89,5 +96,41 @@ describe("InvoiceDetail", () => {
 		expect(html).toContain("Velg startdato");
 		expect(html).toContain("Avbryt faktura");
 		expect(html).not.toContain("Marker som sendt");
+	});
+
+	it.each([
+		["a price", { kind: "price", productId: "p1" }, "Sett pris", "/finance/products/p1"],
+		["a product", { kind: "product", eventId: "e1" }, "Velg produkt", "/events/e1"],
+	])("links to where %s is set", (_case, missing, label, href) => {
+		const html = render("pending", {
+			kind: "fail",
+			error: "Arrangementet mangler et produkt med pris.",
+			missing,
+		});
+		expect(html).toContain(label);
+		expect(html).toContain(`href="${href}"`);
+	});
+
+	it("offers no fix link when the company is gone", () => {
+		const html = render("pending", { kind: "fail", error: "Fant ikke bedriften." });
+		expect(html).toContain("Fant ikke bedriften.");
+		expect(html).not.toContain("href");
+	});
+
+	it("shows each field once and only marks a delivered invoice", () => {
+		const details = {
+			customer: { name: "Solvik AS", organizationNumber: "912000018", ehfInvoice: true },
+			invoiceText: "Bedpres med Solvik",
+			line: { description: "Bedpres", unitPrice: 3_000_050, vatRate: 25 },
+		};
+		const html = render("pending", { kind: "ready", details, serviceAt });
+		expect(html).toContain("Kopier organisasjonsnummer");
+		expect(html).not.toContain("Faktura-e-post");
+		expect(html).not.toContain("Deres referanse");
+		expect(html).toContain("Marker som sendt");
+		vi.setSystemTime(new Date("2026-12-01T12:00:00Z"));
+		const upcoming = render("pending", { kind: "ready", details, serviceAt });
+		expect(upcoming).toContain("Kan merkes som sendt etter 18.12.2026");
+		expect(upcoming).not.toContain("Marker som sendt");
 	});
 });
