@@ -27,6 +27,7 @@ import {
 	WEEKDAY_LABELS,
 } from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
+import { BarTrack } from "@workspace/ui/components/bar-track";
 import {
 	INSIGHT_ACCENT_COLOR,
 	INSIGHT_LIGHT_COLOR,
@@ -42,7 +43,6 @@ import {
 	RowShell,
 	Rows,
 	selectRowsBreakdown,
-	Track,
 } from "./bars";
 import { buildDemandBreakdown, sortRowsByDemand } from "./demand-bars";
 import { FilterSelect } from "./filter-select";
@@ -99,8 +99,8 @@ function CapacityRows({ rows }: Readonly<{ rows: readonly CapacityRow[] }>) {
 					}
 				>
 					<div className="grid gap-[3px]">
-						<Track width={row.unused / biggest} height={8} color={INSIGHT_LIGHT_COLOR} />
-						<Track width={row.queue / biggest} height={8} color={INSIGHT_ACCENT_COLOR} />
+						<BarTrack width={row.unused / biggest} height={8} color={INSIGHT_LIGHT_COLOR} />
+						<BarTrack width={row.queue / biggest} height={8} color={INSIGHT_ACCENT_COLOR} />
 					</div>
 				</RowShell>
 			))}

@@ -29,6 +29,7 @@ import {
 	WEEK_LABELS,
 } from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
+import { BarTrack } from "@workspace/ui/components/bar-track";
 import { useQuery } from "convex/react";
 import Link from "next/link";
 import {
@@ -38,7 +39,7 @@ import {
 	PRIMARY_SERIES_COLOR,
 } from "@/components/common/chart-colors";
 import { buildDotBreakdown, sortRowsByMissed } from "./attendance-dots";
-import { BarTable, type Breakdown, Breakdowns, RowShell, Rows, Track } from "./bars";
+import { BarTable, type Breakdown, Breakdowns, RowShell, Rows } from "./bars";
 import { FilterSelect } from "./filter-select";
 import { formatWholePercent } from "./format";
 import { buildTrendColumns, getScopeCode, useInsight } from "./insight-context";
@@ -85,7 +86,7 @@ function RepeatRows({ repeat, repeaters }: Readonly<{ repeat: number; repeaters:
 					value={formatShare(row.value)}
 					tip={<TipMuted>{row.tip}</TipMuted>}
 				>
-					<Track width={row.value} height={14} color={INSIGHT_ACCENT_COLOR} />
+					<BarTrack width={row.value} height={14} color={INSIGHT_ACCENT_COLOR} />
 				</RowShell>
 			))}
 		</Rows>

@@ -6,8 +6,8 @@ import { type ActionCtx, internalAction } from "../../functions";
 import { readSlackConfig } from "../../iam/config";
 import { createSlackClient, type SlackClient } from "../../iam/slack";
 import { buildLiteralUnion } from "../../lib/validators";
-import { slackCard, slackThreadKey } from "../schema";
-import { buildAnswerMessages, buildProposalMessage } from "./messages";
+import { type Chart, slackCard, slackThreadKey } from "../schema";
+import { buildAnswerMessages, buildChartMessage, buildProposalMessage } from "./messages";
 import { readQuestion } from "./question";
 import { PROPOSAL_RESPONSES } from "./requests";
 import { createUserToken } from "./token";
@@ -61,6 +61,16 @@ async function closeCards(
 	}
 }
 
+async function postChart(slack: SlackClient, channel: string, threadTs: string, chart: Chart) {
+	const message = buildChartMessage(chart);
+	try {
+		await slack.postReply(channel, threadTs, message);
+	} catch (error) {
+		console.error("Could not post a chart in Slack", error);
+		await slack.postReply(channel, threadTs, { text: message.text }).catch(console.error);
+	}
+}
+
 export const answerMessage = internalAction({
 	args: {
 		...slackThreadKey,
@@ -92,6 +102,8 @@ export const answerMessage = internalAction({
 			conversationId = reply.conversationId;
 			for (const part of buildAnswerMessages(reply.answer))
 				await slack.postReply(channel, threadTs, part);
+			for (const chart of reply.answer.charts ?? [])
+				await postChart(slack, channel, threadTs, chart);
 			await closeCards(slack, client, channel, earlierCards);
 			cards = [];
 			for (const proposalId of reply.answer.proposals ?? []) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAnswerMessages, buildProposalMessage } from "./messages";
+import { buildAnswerMessages, buildChartMessage, buildProposalMessage } from "./messages";
 
 const sources = [{ title: "A & <B>", url: "https://example.com/?a=1&b=x|y", detail: "" }];
 
@@ -75,5 +75,58 @@ describe("buildProposalMessage", () => {
 			.map(({ text }) => text.text);
 		for (const text of texts) expect(text.length).toBeLessThanOrEqual(3000);
 		expect(texts.join(" ").split(/\s/)).toEqual(["*&lt;Tittel&gt;*", "*Tekst:*", ...words]);
+	});
+});
+
+describe("buildChartMessage", () => {
+	const chart = {
+		kind: "bar" as const,
+		title: "Salg & plasser",
+		unit: "kr",
+		series: ["Vår", "Høst"],
+		points: [
+			{ label: "<Kurs>", values: [30_000, 45_000.5] },
+			{ label: "Annonse", values: [0, -10] },
+		],
+	};
+
+	it("draws every figure and lists them in the text", () => {
+		const { text, blocks } = buildChartMessage(chart);
+		expect(blocks).toEqual([
+			{
+				type: "data_visualization",
+				title: "Salg & plasser",
+				chart: {
+					type: "bar",
+					series: [
+						{
+							name: "Vår",
+							data: [
+								{ label: "<Kurs>", value: 30_000 },
+								{ label: "Annonse", value: 0 },
+							],
+						},
+						{
+							name: "Høst",
+							data: [
+								{ label: "<Kurs>", value: 45_000.5 },
+								{ label: "Annonse", value: -10 },
+							],
+						},
+					],
+					axis_config: { categories: ["<Kurs>", "Annonse"], y_label: "kr" },
+				},
+			},
+		]);
+		expect(text.replaceAll(/\s/g, " ")).toBe(
+			"Salg &amp; plasser &lt;Kurs&gt;: Vår 30 000 kr, Høst 45 000,5 kr Annonse: Vår 0 kr, Høst −10 kr",
+		);
+	});
+
+	it("lists the figures when one is missing", () => {
+		const points = [...chart.points, { label: "Bedpres", values: [null, 5] }];
+		const { text, blocks } = buildChartMessage({ ...chart, points });
+		expect(blocks).toBeUndefined();
+		expect(text).toContain("Bedpres: Vår Mangler tall, Høst 5");
 	});
 });

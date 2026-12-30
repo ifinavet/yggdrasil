@@ -330,6 +330,64 @@ describe("searching the web", () => {
 	});
 });
 
+describe("charts", () => {
+	const chart = {
+		kind: "bar",
+		title: "Priser",
+		unit: "kr",
+		series: ["Pris"],
+		points: [
+			{ label: "Bedpres", values: [30_000] },
+			{ label: "Annonse", values: [4500] },
+		],
+	};
+	const search = [{ name: "search_documents", args: { queries: ["priser"] } }];
+	const showChart = [{ name: "show_chart", args: chart }];
+
+	async function setupPrices() {
+		const { t, intern } = await setupIntern();
+		await insertDocument(t, "priser", "priser: bedpres 30 000 kr, annonse 4 500 kr.");
+		return intern;
+	}
+
+	it("saves the chart with the answer", async () => {
+		const intern = await setupPrices();
+		fakeModel(search, showChart, "Bedpres koster mest [1].");
+		const { answer, conversationId } = await intern.action(ask, buildQuestion("Vis prisene"));
+		expect(answer).toMatchObject({ text: "Bedpres koster mest [1].", charts: [chart] });
+		expect(answer.toolCalls?.[1]).toEqual({ id: "2", name: "show_chart", detail: "Priser" });
+		const [turn] = await intern.query(api.assistant.conversations.turns, { conversationId });
+		expect(turn?.answer.charts).toEqual([chart]);
+	});
+
+	it("draws the same figures again in the next question", async () => {
+		const intern = await setupPrices();
+		const line = { ...chart, kind: "line" };
+		const { sent } = fakeModel(search, showChart, "", [{ name: "show_chart", args: line }], "Her.");
+		const { conversationId } = await intern.action(ask, buildQuestion("Vis prisene"));
+		const { answer } = await intern.action(ask, {
+			...buildQuestion("Vis det som en linje"),
+			conversationId,
+		});
+		expect(answer.charts).toEqual([line]);
+		expect(String(sent.at(-1)?.messages[2]?.content).replaceAll(/\s/g, " ")).toBe(
+			"(Diagram: Priser Bedpres: 30 000 kr Annonse: 4 500 kr)",
+		);
+	});
+
+	it.each([
+		["invented figures", showChart, "står ikke i det du har hentet"],
+		["a broken chart", [{ name: "show_chart", args: { ...chart, series: [] } }], "series"],
+	])("answers in text after %s", async (_name, call, problem) => {
+		const { intern } = await setupIntern();
+		const { getToolResults } = fakeModel(call, "Jeg finner ikke prisene.");
+		const { answer } = await intern.action(ask, buildQuestion("Vis prisene"));
+		expect(getToolResults()[0]).toContain(problem);
+		expect(answer.charts).toBeUndefined();
+		expect(answer.toolCalls?.[0]).toMatchObject({ name: "show_chart", outcome: "failed" });
+	});
+});
+
 describe("checking the code", () => {
 	const PATH = "packages/backend/convex/registrations.ts";
 	const CODE = "export const ATTENDANCE_POINTS = { late: 1, no_show: 2 };";

@@ -7,9 +7,10 @@ import { components, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { type ActionCtx, action } from "../functions";
 import { ACTION_RULES, createActionTools } from "./actionTools";
+import { CHART_RULES, createChartTools, formatChart } from "./chartTools";
 import { CACHE_CONTROL, getLanguageModel, logUsage, toModelError } from "./model";
 import { STOPPED } from "./progress";
-import { answerFields, type progressFields } from "./schema";
+import { answerFields, type Chart, type progressFields } from "./schema";
 import { removePrivateNumbers } from "./scope";
 import { type AssistantAnswer, prepareDraft, removeCitations, SourceList } from "./sources";
 import { ToolCallLog } from "./toolCalls";
@@ -52,6 +53,8 @@ Slik finner du svaret:
 - Bruk search_web bare når spørsmålet gjelder noe utenfor Navet, eller når brukeren ber deg søke på nettet. Ett søk er som regel nok. Søk aldri etter personer. Rutiner, priser, vedtak og avtaler i Navet tar du alltid fra dokumentene og Bifrost, og de gjelder foran det som står på nettet.
 
 ${ACTION_RULES}
+
+${CHART_RULES}
 
 Slik svarer du:
 - Start rett på svaret, og skriv så kort du kan. Et enkelt spørsmål får én til tre setninger. Et spørsmål om hvordan noe gjøres får bare stegene brukeren selv skal gjøre, i rekkefølge og med én kort linje per steg, med frister og beløp. Hold deg under 150 ord utenom mailer, men bruk opptil 300 når du forklarer hvordan noe i systemene fungerer. Gå bare i dybden når brukeren ber om det. Bruk punktliste i stedet for tabell, for svaret vises i et smalt vindu. Ikke ta med hva andre tar seg av, bakgrunn, alternativer eller eldre vedtak brukeren ikke spurte om.
@@ -102,7 +105,13 @@ async function toMessages(
 			{ role: "user", content: turn.question },
 			{
 				role: "assistant",
-				content: removeCitations(turn.answer.text).slice(0, MAX_HISTORY_TEXT) || CARD_PLACEHOLDER,
+				content:
+					[
+						removeCitations(turn.answer.text).slice(0, MAX_HISTORY_TEXT),
+						...(turn.answer.charts ?? []).map((chart) => `(Diagram: ${formatChart(chart)})`),
+					]
+						.filter(Boolean)
+						.join("\n\n") || CARD_PLACEHOLDER,
 			},
 		]),
 		{ role: "user", content: [question, outcomes].filter(Boolean).join("\n\n") },
@@ -113,8 +122,9 @@ function buildAnswer(
 	answer: AssistantAnswer,
 	toolCalls: AssistantAnswer["toolCalls"] = [],
 	proposals: AssistantAnswer["proposals"] = [],
+	charts: AssistantAnswer["charts"] = [],
 ): AssistantAnswer {
-	if (!answer.text && proposals.length === 0)
+	if (!answer.text && proposals.length === 0 && charts.length === 0)
 		throw new ConvexError(
 			"Jeg klarte ikke å lage et svar. Prøv å stille spørsmålet på en annen måte.",
 		);
@@ -122,6 +132,7 @@ function buildAnswer(
 		...answer,
 		...(toolCalls.length > 0 && { toolCalls }),
 		...(proposals.length > 0 && { proposals }),
+		...(charts.length > 0 && { charts }),
 	};
 }
 
@@ -133,9 +144,11 @@ async function findAnswer(
 ) {
 	const sources = new SourceList();
 	const proposals: Id<"assistantProposals">[] = [];
+	const charts: Chart[] = [];
 	const tools = {
 		...createTools(ctx, sources),
 		...createActionTools(ctx, proposals),
+		...createChartTools(charts),
 	};
 	const calls = new ToolCallLog(sources);
 	let nextDraftAt = 0;
@@ -189,7 +202,7 @@ async function findAnswer(
 	if (!finishReason || finishReason === "other")
 		throw toModelError(new Error("The model stopped early"));
 	const answer = sources.citeSources(finishReason === "length" ? text.trim() + CUT_NOTICE : text);
-	return buildAnswer(answer, calls.list(), proposals);
+	return buildAnswer(answer, calls.list(), proposals, charts);
 }
 
 export const ask = action({
