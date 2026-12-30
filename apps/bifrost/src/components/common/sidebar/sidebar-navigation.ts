@@ -8,7 +8,6 @@ import {
 	CalendarRangeIcon,
 	ClipboardListIcon,
 	FileIcon,
-	FlagIcon,
 	GitForkIcon,
 	type LucideIcon,
 	MessageCircleQuestionIcon,
@@ -143,17 +142,6 @@ export const sidebarNavigation = {
 					title: "Skjemaer",
 					icon: ClipboardListIcon,
 					path: "/feedback-forms",
-				},
-			],
-		},
-		{
-			title: "Spør Navet",
-			items: [
-				{
-					title: "Meldte feil",
-					icon: FlagIcon,
-					path: "/assistant-reports",
-					feature: "assistant",
 				},
 			],
 		},

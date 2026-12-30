@@ -19,6 +19,7 @@ const { ask, open, mutate, data } = vi.hoisted(() => ({
 		saved: [] as object[],
 		reports: [] as object[],
 		path: "/events",
+		isAdmin: false,
 	},
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => data.path }));
@@ -28,8 +29,10 @@ vi.mock("convex/react", () => ({
 	useMutation: (reference: never) => (args: object) =>
 		mutate(getFunctionName(reference).split(":")[1], args),
 	useQuery: (reference: never) => {
-		const name = getFunctionName(reference).split(":")[1];
+		const [module, name] = getFunctionName(reference).split(":");
 		if (name === "listByConversation") return data.reports;
+		if (name === "countLookups") return { answers: 0, lookups: [] };
+		if (module === "assistant/reports") return { reports: [], hasMore: false };
 		return name === "current" ? data.progress : data.saved;
 	},
 }));
@@ -80,7 +83,7 @@ const show = () =>
 		root.render(
 			<AssistantProvider>
 				<AssistantLauncher />
-				{data.path === "/assistant" && <AssistantPage />}
+				{data.path === "/assistant" && <AssistantPage isAdmin={data.isAdmin} />}
 			</AssistantProvider>,
 		),
 	);
@@ -111,6 +114,7 @@ beforeEach(() => {
 	data.progress = null;
 	data.saved = [];
 	data.reports = [];
+	data.isAdmin = false;
 	data.path = "/events";
 	localStorage.clear();
 	ask.mockReset().mockResolvedValue(reply());
@@ -372,6 +376,32 @@ describe("assistant", () => {
 		data.path = "/companies";
 		await show();
 		expect(findDialog()?.textContent).toContain("Straffepils");
+	});
+
+	it("shows the reported answers in a tab for admins and keeps the unsent question", async () => {
+		const openTab = (name: string) =>
+			act(async () => {
+				findButton(name).dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+			});
+		data.path = "/assistant";
+		data.isAdmin = true;
+		await show();
+		await write("Halvferdig");
+		expect(container.textContent).not.toContain("Ingen åpne meldinger.");
+		await openTab("Meldte feil");
+		expect(container.textContent).toContain("Ingen åpne meldinger.");
+		expect(() => findButton("Ny samtale")).toThrow();
+		await openTab("Samtale");
+		expect(container.textContent).not.toContain("Ingen åpne meldinger.");
+		expect(findTextarea().value).toBe("Halvferdig");
+	});
+
+	it("shows only the chat to others", async () => {
+		data.path = "/assistant";
+		await show();
+		expect(findTextarea()).not.toBeNull();
+		expect(findButton("Ny samtale")).toBeDefined();
+		expect(() => findButton("Meldte feil")).toThrow();
 	});
 
 	it("closes with Escape only from inside the panel", async () => {

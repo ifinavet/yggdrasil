@@ -16,13 +16,12 @@ function listSectionTitles(sections: SidebarSection[]) {
 
 describe("listVisibleSections", () => {
 	it("groups every admin page under a named subsection when all features are on", () => {
-		const sections = listVisibleSections("admin", createFlags({ assistant: true, food: true }));
+		const sections = listVisibleSections("admin", createFlags({ food: true }));
 
 		expect(listSectionTitles(sections)).toEqual([
 			["Personer", ["Opptak", "Studenter"]],
 			["Bedrifter og økonomi", ["Bedrifter", "Produkter", "Fakturaer"]],
 			["Planlegging", ["Semesterplan", "Møter", "Mat", "Skjemaer"]],
-			["Spør Navet", ["Meldte feil"]],
 		]);
 	});
 
