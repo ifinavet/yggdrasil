@@ -1,0 +1,38 @@
+import type { Doc } from "../_generated/dataModel";
+
+type ToolReaders = "internals" | "board";
+
+export const TOOL_READERS: ReadonlyMap<string, ToolReaders> = new Map([
+	["find_actions", "internals"],
+	["get_board_meetings", "board"],
+	["get_companies", "internals"],
+	["get_event_feedback", "internals"],
+	["get_event_figures", "internals"],
+	["get_event_tasks", "internals"],
+	["get_events", "internals"],
+	["get_job_listings", "internals"],
+	["get_organization", "internals"],
+	["get_products", "internals"],
+	["get_semester_plan", "internals"],
+	["get_statistics", "internals"],
+	["get_study_programs", "internals"],
+	["get_web_traffic", "internals"],
+	["list_documents", "internals"],
+	["propose_action", "board"],
+	["read_code", "internals"],
+	["read_document", "internals"],
+	["search_code", "internals"],
+	["search_documents", "internals"],
+	["search_web", "internals"],
+	["show_chart", "internals"],
+]);
+
+function hasBoardContent({ answer: { toolCalls, sources } }: Doc<"assistantTurns">) {
+	if (!toolCalls) return sources.length > 0;
+	return toolCalls.some(({ name }) => TOOL_READERS.get(name) !== "internals");
+}
+
+export function listReportableTurns(turns: readonly Doc<"assistantTurns">[]) {
+	const boardIndex = turns.findIndex(hasBoardContent);
+	return boardIndex < 0 ? turns : turns.slice(0, boardIndex);
+}

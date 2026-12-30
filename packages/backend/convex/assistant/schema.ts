@@ -87,9 +87,13 @@ export const assistantSchema = {
 		documentId: v.id("assistantDocuments"),
 		area,
 		content: v.string(),
+		words: v.optional(v.string()),
+		wordsDueAt: v.optional(v.number()),
 	})
 		.index("by_documentId", ["documentId"])
-		.searchIndex("search_content", { searchField: "content", filterFields: ["area"] }),
+		.index("by_words_and_wordsDueAt", ["words", "wordsDueAt"])
+		.searchIndex("search_content", { searchField: "content", filterFields: ["area"] })
+		.searchIndex("search_words", { searchField: "words", filterFields: ["area"] }),
 
 	assistantProgress: defineTable({
 		userId: v.id("users"),
@@ -112,6 +116,14 @@ export const assistantSchema = {
 		question: v.string(),
 		answer: v.object(answerFields),
 	}).index("by_conversationId", ["conversationId"]),
+
+	assistantReports: defineTable({
+		turnId: v.id("assistantTurns"),
+		comment: v.optional(v.string()),
+		handledAt: v.optional(v.number()),
+	})
+		.index("by_turnId", ["turnId"])
+		.index("by_handledAt", ["handledAt"]),
 
 	assistantProposals: defineTable({
 		userId: v.id("users"),

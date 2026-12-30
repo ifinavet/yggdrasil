@@ -15,6 +15,7 @@ import { Skeleton } from "@workspace/ui/components/skeleton";
 import type { FunctionReturnType } from "convex/server";
 import { ChevronDownIcon } from "lucide-react";
 import dynamic from "next/dynamic";
+import type { ReactNode } from "react";
 import { MailDraft } from "./mail-draft";
 import { ProposalCard } from "./proposal-card";
 import { ToolCalls } from "./tool-calls";
@@ -42,7 +43,7 @@ function SourceMenu({ sources }: Readonly<{ sources: Sources }>) {
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
-				<Button variant="ghost" size="sm" className="-ml-2 w-fit text-muted-foreground">
+				<Button variant="ghost" size="sm" className="w-fit text-muted-foreground">
 					{pluralize(sources.length, "kilde", "kilder")}
 					<ChevronDownIcon />
 				</Button>
@@ -67,7 +68,8 @@ function SourceMenu({ sources }: Readonly<{ sources: Sources }>) {
 export function Answer({
 	answer: { text, sources, proposals, charts, toolCalls = [] },
 	isDraft = false,
-}: Readonly<{ answer: AssistantAnswer; isDraft?: boolean }>) {
+	action,
+}: Readonly<{ answer: AssistantAnswer; isDraft?: boolean; action?: ReactNode }>) {
 	const parts = text
 		.split(MAIL)
 		.map((part, index) => ({ id: index, part, isMail: index % 2 === 1 }));
@@ -91,7 +93,12 @@ export function Answer({
 			{proposals?.map((proposalId) => (
 				<ProposalCard key={proposalId} proposalId={proposalId} />
 			))}
-			{!isDraft && sources.length > 0 && <SourceMenu sources={sources} />}
+			{!isDraft && (sources.length > 0 || action) && (
+				<div className="-ml-2 flex flex-wrap items-center">
+					{sources.length > 0 && <SourceMenu sources={sources} />}
+					{action}
+				</div>
+			)}
 		</div>
 	);
 }

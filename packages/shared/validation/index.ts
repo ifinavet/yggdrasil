@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_ASSISTANT_REPORT_LENGTH } from "../constants/assistant";
 import { ORG_NUMBER_PATTERN } from "../semester/org-number";
 
 export const SUBMISSION_ID_PATTERN = /^[A-Za-z0-9-]{8,64}$/;
@@ -18,3 +19,10 @@ export function buildEmailSchema(message: string) {
 export function buildOrgNumberSchema(message: string) {
 	return z.string({ error: message }).regex(ORG_NUMBER_PATTERN, message);
 }
+
+export const assistantReportSchema = z.object({
+	comment: buildOptionalTextSchema(
+		MAX_ASSISTANT_REPORT_LENGTH,
+		`Kommentaren kan ha høyst ${MAX_ASSISTANT_REPORT_LENGTH} tegn.`,
+	),
+});

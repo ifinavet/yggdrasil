@@ -1,10 +1,9 @@
 import { z } from "zod";
 import type { Entry } from "./library";
-import { PROVIDER } from "./model";
+import { PROVIDER, SMALL_MODEL } from "./model";
 import { removePrivateNumbers } from "./scope";
 
 const ENDPOINT = "https://openrouter.ai/api/v1/messages";
-const MODEL = "anthropic/claude-haiku-5.5";
 const MAX_TOKENS = 3000;
 const TIMEOUT_MS = 30_000;
 const PASSAGE_NUMBERS = / ?\(\d+-\d+(?:, \d+-\d+)*\)/g;
@@ -29,7 +28,7 @@ export async function searchWeb(query: string): Promise<Entry[]> {
 			"Content-Type": "application/json",
 		},
 		body: JSON.stringify({
-			model: MODEL,
+			model: SMALL_MODEL,
 			provider: PROVIDER,
 			max_tokens: MAX_TOKENS,
 			system: INSTRUCTIONS,

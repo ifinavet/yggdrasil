@@ -14,6 +14,7 @@ const HARD_DELETES: Record<string, string> = {
 	"assistant/progress.ts": "derived: what a running question is doing",
 	"assistant/proposals.ts":
 		"privacy: proposals are erased with their conversation, and a straffepils that is undone",
+	"assistant/reports.ts": "privacy: reports are erased with their conversation, and when withdrawn",
 	"assistant/slack/threads.ts": "privacy: Slack threads are erased with their conversation",
 	"boardMeetings/settings.ts": "derived",
 	"boardMeetings/straffepils.ts": "privacy: account deletion",

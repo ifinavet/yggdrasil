@@ -76,8 +76,10 @@ async function storeText(
 		content: `${file.title}\n${file.path}\n\n${cut}`,
 	};
 	const previous = await getText(ctx, id);
-	if (previous) await ctx.db.replace(previous._id, fields);
-	else await ctx.db.insert("assistantTexts", fields);
+	if (previous?.content === fields.content && previous.area === fields.area) return;
+	const queued = { ...fields, wordsDueAt: Date.now() };
+	if (previous) await ctx.db.replace(previous._id, queued);
+	else await ctx.db.insert("assistantTexts", queued);
 }
 
 export const saveText = internalMutation({
