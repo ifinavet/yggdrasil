@@ -1,8 +1,9 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { internal } from "../../convex/_generated/api";
 import { type LocalBackend, startLocalBackend } from "./backend";
 import { buildCorpus } from "./corpus";
-import { hashText, hasRecording, readRecording, type SearchCall } from "./recordings";
+import { hashRequest, hasRecording, readRecording, type SearchCall } from "./recordings";
+import { buildQueriesRequest, hashWordsRequest } from "./requests";
 import { buildResources, storeDocuments } from "./storage";
 import { SUBJECTS } from "./subjects";
 import { type Subject, WORDINGS } from "./types";
@@ -16,7 +17,7 @@ const TIMEOUT_MS = 15 * 60_000;
 type Result = Readonly<{ subject: Subject; rank: number; topTitle?: string }>;
 
 const titleById = new Map(buildCorpus().map(({ id, title }) => [id, title]));
-const queriesByQuestion = readRecording("queries");
+const callBySubject = new Map<string, SearchCall>();
 
 const MODES = [
 	{
@@ -25,11 +26,25 @@ const MODES = [
 	},
 	{
 		mode: "queries from the model",
-		getCall: ({ id }: Subject): SearchCall | undefined => queriesByQuestion[id]?.call,
+		getCall: ({ id }: Subject): SearchCall | undefined => callBySubject.get(id),
 	},
 ].slice(0, hasRecording("queries") ? 2 : 1);
 
 let backend: LocalBackend;
+
+async function loadRecordedCalls() {
+	const recorded = readRecording("queries");
+	const log = vi.spyOn(console, "info").mockImplementation(() => undefined);
+	for (const { id, question } of SUBJECTS) {
+		const entry = recorded[hashRequest(await buildQueriesRequest(question))];
+		if (entry) callBySubject.set(id, entry.call);
+	}
+	log.mockRestore();
+	expect(
+		SUBJECTS.length - callBySubject.size,
+		"Questions without up to date queries. Run pnpm eval:search:queries.",
+	).toBe(0);
+}
 
 async function applyRecordedWords() {
 	const recorded = readRecording("words");
@@ -38,7 +53,7 @@ async function applyRecordedWords() {
 		const texts = await backend.callFunction(searchWords.claim, { includeOld: true });
 		if (texts.length === 0) return missing;
 		for (const { id, content, dueAt } of texts) {
-			const entry = recorded[hashText(content)];
+			const entry = recorded[hashWordsRequest(content)];
 			if (entry) await backend.callFunction(searchWords.save, { id, dueAt, words: entry.words });
 			else missing++;
 		}
@@ -119,6 +134,7 @@ function printMisses(results: readonly Result[]) {
 }
 
 beforeAll(async () => {
+	if (hasRecording("queries")) await loadRecordedCalls();
 	backend = await startLocalBackend();
 	await backend.deploy();
 	const storedCount = await storeDocuments({
@@ -156,9 +172,21 @@ it("measurement", { timeout: TIMEOUT_MS }, async () => {
 		printSummary(`Without search words, ${mode}`, results);
 		printMisses(results);
 	}
-	if (!hasRecording("words")) return;
+	if (!hasRecording("queries"))
+		console.log(
+			"\nNOT MEASURED: queries from the model. Run pnpm eval:search:queries to record them.",
+		);
+	if (!hasRecording("words")) {
+		console.log(
+			"\nNOT MEASURED: search with search words. Every rate above is without them. Run pnpm eval:search:words to record them.",
+		);
+		return;
+	}
 
-	expect(await applyRecordedWords()).toBe(0);
+	expect(
+		await applyRecordedWords(),
+		"Documents without up to date search words. Run pnpm eval:search:words.",
+	).toBe(0);
 	for (const { mode, getCall } of MODES) {
 		const results = await rankSubjects(getCall);
 		printSummary(`With search words, ${mode}`, results);
