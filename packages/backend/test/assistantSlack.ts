@@ -15,9 +15,17 @@ const signingKey = generateKeyPair("ES256", { extractable: true }).then(({ priva
 );
 
 export const CHANNEL = "C1";
+const BOT_ID = "UBOT";
 export const INTERN: FakeSlackUser = { id: "U1", email: "intern@ifinavet.no", name: "Kari Moe" };
 
-type Message = { ts: string; thread_ts?: string; text: string; blocks?: Record<string, unknown>[] };
+type Message = {
+	ts: string;
+	user?: string;
+	username?: string;
+	thread_ts?: string;
+	text: string;
+	blocks?: Record<string, unknown>[];
+};
 
 async function signBody(body: string, timestamp: number, secret: string) {
 	const encoder = new TextEncoder();
@@ -64,6 +72,7 @@ export async function setupSlack(...turns: Turn[]) {
 	const { t, companyId, user, intern } = await setupIntern();
 	const directory = createFakeDirectory();
 	const model = createFakeModel(...turns);
+	const messages: Message[] = [];
 	const channel = {
 		id: CHANNEL,
 		name: "internt",
@@ -72,7 +81,7 @@ export async function setupSlack(...turns: Turn[]) {
 		creator: "U0",
 		purpose: { value: "" },
 		members: [],
-		messages: [],
+		messages,
 	};
 	directory.slackUsers.push(INTERN);
 	directory.slackChannels.set(CHANNEL, channel);
@@ -142,7 +151,8 @@ export async function setupSlack(...turns: Turn[]) {
 			await send("buttons", new URLSearchParams({ payload: JSON.stringify(payload) }).toString());
 			await finish();
 		},
-		getMessages: () => [...(channel.messages as Message[])].reverse(),
+		insertMessage: (message: Message) => messages.unshift(message),
+		getMessages: () => messages.filter(({ user }) => user === BOT_ID).reverse(),
 		getCalls: (method: string) => directory.calls.filter((call) => call.method === method),
 	};
 }

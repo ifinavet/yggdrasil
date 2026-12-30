@@ -7,11 +7,12 @@ import { useQuery } from "convex/react";
 import { compareFolders } from "@/constants/resource-constants";
 import { FolderCard } from "../resources/folder-card";
 import ResourceCard from "../resources/resource-card";
+import { FavoritesSkeleton } from "./favorites-skeleton";
 
 export default function FavoriteResources() {
 	const { isAuthenticated } = useConvexAuth();
 	const favorites = useQuery(api.pages.favorites.listUserFavorites, isAuthenticated ? {} : "skip");
-	if (!favorites) return null;
+	if (!favorites) return <FavoritesSkeleton />;
 
 	const { folders, resources } = favorites;
 	if (folders.length + resources.length === 0) {

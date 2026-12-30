@@ -1,4 +1,5 @@
 import { Box } from "@workspace/ui/components/box";
+import { LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 
 const ROW_WIDTHS = [72, 55, 90, 63, 80];
@@ -27,7 +28,7 @@ function BarsSkeleton({ rows }: Readonly<{ rows: number }>) {
 
 export function InsightSkeleton() {
 	return (
-		<div className="grid gap-4 max-md:gap-3" aria-busy>
+		<LoadingRegion label="Laster innsikt" className="grid gap-4 max-md:gap-3">
 			<Box as="section">
 				<div className="px-4 pt-3.5 pb-2">
 					<Skeleton className="h-3.5 w-[22%]" />
@@ -42,6 +43,6 @@ export function InsightSkeleton() {
 				<BarsSkeleton rows={4} />
 				<BarsSkeleton rows={4} />
 			</div>
-		</div>
+		</LoadingRegion>
 	);
 }

@@ -1,7 +1,8 @@
+import type { ReactNode } from "react";
 import { PageBreadcrumb } from "../common/page-breadcrumb";
 import { INVOICE_ROUTES } from "./invoice-routes";
 
-export function InvoicingBreadcrumb({ current }: Readonly<{ current?: string }>) {
+export function InvoicingBreadcrumb({ current }: Readonly<{ current?: ReactNode }>) {
 	return (
 		<PageBreadcrumb
 			className="mb-4"

@@ -1,4 +1,3 @@
-import type { SendEmailOptions } from "@convex-dev/resend";
 import { INFO_EMAIL } from "@workspace/shared/constants/contact";
 import {
 	AGE_BY_ALCOHOL,
@@ -22,12 +21,11 @@ import { sanitizeRichText } from "../../jobListingOrders/sanitize";
 import { isValidEmailToken } from "../../lib/emailConfirmation";
 import { getHuginOrigin } from "../../lib/origins";
 import { hashLinkToken } from "../../lib/tokens";
-import { trackedEmail } from "../../lib/trackedEmail";
 import { parseOrThrow } from "../../lib/validators";
 import { findProduct } from "../../products/helpers";
 import { loadHeldPosition } from "../../users/organization/heldPosition";
 import { findInternalByUser } from "../../users/organization/helper";
-import { getOrganizerEmails, getOrganizers } from "../queries";
+import { getOrganizers } from "../queries";
 
 export const eventArgsError = "Arrangementet er avsluttet eller utilgjengelig.";
 export function findEventPlanning(ctx: QueryCtx, eventId: Id<"events">) {
@@ -116,14 +114,6 @@ export async function getSender(ctx: QueryCtx, eventId: Id<"events">) {
 		mainEmail: main?.email ?? "",
 		contacts: contacts.map(({ name, email, role }) => ({ name, email, role })),
 	};
-}
-export async function sendEventEmail(
-	ctx: MutationCtx,
-	eventId: Id<"events">,
-	{ sendToOrganizers, to, cc, ...email }: SendEmailOptions & { sendToOrganizers: boolean },
-) {
-	const bcc = sendToOrganizers ? await getOrganizerEmails(ctx, eventId, to) : undefined;
-	return trackedEmail.sendEmail(ctx, { ...email, to, cc, bcc });
 }
 export async function buildInitialPlanning(ctx: QueryCtx, event: Doc<"events">) {
 	const [order, sender, food, contacts] = await Promise.all([

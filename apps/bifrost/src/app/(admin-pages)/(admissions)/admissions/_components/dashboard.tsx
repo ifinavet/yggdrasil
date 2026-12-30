@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { PageSkeleton } from "@/components/common/page-skeleton";
 import type { DataTableFeatures } from "@/components/common/tables/data-table";
 import { DataTable } from "@/components/common/tables/table";
 import { CandidateDialog } from "./candidates/candidate-dialog";
@@ -81,7 +82,7 @@ export default function AdmissionsDashboard() {
 
 	const perform = (action: () => Promise<unknown>, message: string) =>
 		run(action, () => toast.success(message), "Handlingen mislyktes. Prøv igjen.");
-	if (overview === undefined) return <output>Laster opptaket…</output>;
+	if (overview === undefined) return <PageSkeleton label="Laster opptaket" />;
 	if (!overview) return <EmptyDashboard />;
 	const { period } = overview;
 	const { candidates, interviewers: team, interviews } = overview;

@@ -4,6 +4,7 @@ import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmButton } from "@workspace/ui/components/confirm-button";
 import { EmptyState } from "@workspace/ui/components/empty-state";
+import { ListSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { useMutation, useQuery } from "convex/react";
 import { Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
@@ -37,7 +38,14 @@ export function History() {
 		await replaceConversation(removeAll({}));
 	}
 
-	if (!conversations) return null;
+	if (!conversations)
+		return (
+			<div className="px-(--gutter)">
+				<LoadingRegion label="Laster samtalene">
+					<ListSkeleton className="border-0 bg-transparent" />
+				</LoadingRegion>
+			</div>
+		);
 	if (conversations.length === 0)
 		return (
 			<div className="px-(--gutter)">

@@ -12,7 +12,6 @@ import {
 } from "@workspace/ui/components/dialog";
 import { Heading } from "@workspace/ui/components/title";
 import { preloadQuery } from "convex/nextjs";
-import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
 import StudentPoints from "@/components/students/points-table/student-points";
 import { StudentEvents } from "@/components/students/student-events";
 import StudentPointsForm from "@/components/students/student-points-form";
@@ -34,12 +33,6 @@ export default async function StudentPage({
 
 	return (
 		<>
-			<PageBreadcrumb
-				trail={[{ label: "Studenter", href: "/students" }, { label: "Administer student" }]}
-			/>
-
-			<Heading as="h3">Administer student</Heading>
-
 			<UpdateStudentForm preloadedStudent={preloadedStudent} />
 
 			<p className="text-sm text-muted-foreground">

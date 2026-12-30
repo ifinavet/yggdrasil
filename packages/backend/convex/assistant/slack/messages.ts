@@ -173,7 +173,7 @@ export function buildProposalMessage(
 				text: { type: "mrkdwn", text },
 			})),
 			...(summaryParts.length > MAX_SUMMARY_BLOCKS
-				? [buildContext("⚠️ Teksten er for lang for Slack. Les resten i Spør Navet i Bifrost.")]
+				? [buildContext("⚠️ Teksten er for lang for Slack. Les resten i Spør Odin i Bifrost.")]
 				: []),
 			...(problem ? [buildContext(`⚠️ ${escapeSlack(problem)}`)] : []),
 			...buildStatusBlocks(proposal, proposalId),

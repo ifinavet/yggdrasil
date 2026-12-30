@@ -1,5 +1,4 @@
 import { sumPoints } from "@workspace/shared/constants";
-import { DAY_MS } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
@@ -11,10 +10,9 @@ import { markAttendance } from "../../engagement/attendance";
 import { logRegistrationChange, refreshTouched, type TouchedEvents } from "../../engagement/log";
 import { patchAttendanceStats } from "../../engagement/stats";
 import { inviteLateAttendee } from "../../feedback/delivery/campaigns";
-import { type MutationCtx, mutation, type QueryCtx } from "../../functions";
+import { type MutationCtx, mutation } from "../../functions";
 import { getMidgardOrigin } from "../../lib/origins";
 import { givePoints, reviseExpiredPoints, softDeletePoints } from "../../points/mutations";
-import { listActivePoints } from "../../points/queries";
 import { findStudentByUser } from "../../users/students/helper";
 import {
 	assertCanRegister,
@@ -24,7 +22,14 @@ import {
 	isEventOrganizerOrAdmin,
 	validateRegistrationTime,
 } from "../helper";
-import { getSender, sendEventEmail } from "../planning/helpers";
+import { sendEventEmail } from "../planning/email";
+import { getSender } from "../planning/helpers";
+import {
+	ATTENDANCE_POINTS,
+	formatAttendancePointsReason,
+	hasSentPointEmail,
+	listAttendancePoints,
+} from "./attendancePoints";
 import { countHeldSeats, countTakenSeats } from "./seats";
 
 export const acceptPendingRegistration = mutation({
@@ -78,41 +83,6 @@ export const acceptPendingRegistration = mutation({
 		await logRegistrationChange(ctx, registration, "accepted");
 	},
 });
-
-export const ATTENDANCE_POINTS = { confirmed: 0, late: 1, no_show: 2 } as const;
-
-function formatAttendancePointsReason(status: "late" | "no_show", eventTitle: string | undefined) {
-	return status === "late"
-		? `Du fikk 1 prikk for å være for sen til arrangementet "${eventTitle}".`
-		: `Du fikk 2 prikker for å ikke møte til arrangementet "${eventTitle}".`;
-}
-
-export async function listAttendancePoints(
-	ctx: QueryCtx,
-	{ _id, attendanceStatus }: Doc<"registrations">,
-	studentId: Id<"students">,
-	eventTitle: string | undefined,
-) {
-	const points = await ctx.db
-		.query("points")
-		.withIndex("by_registrationId_removedAt", (q) =>
-			q.eq("registrationId", _id).eq("removedAt", undefined),
-		)
-		.take(10);
-	if (points.length > 0 || !attendanceStatus || attendanceStatus === "confirmed") return points;
-	const legacyReason = formatAttendancePointsReason(attendanceStatus, eventTitle);
-	const studentPoints = await listActivePoints(ctx, studentId);
-	const legacyPoint = studentPoints.find(
-		(point) =>
-			point.registrationId === undefined &&
-			point.reason === legacyReason &&
-			point.severity === ATTENDANCE_POINTS[attendanceStatus],
-	);
-	return legacyPoint ? [legacyPoint] : [];
-}
-
-export const hasSentPointEmail = (points: readonly Doc<"points">[]) =>
-	points.some((point) => point._creationTime + DAY_MS <= Date.now());
 
 async function sendRemovedPointEmail(
 	ctx: MutationCtx,

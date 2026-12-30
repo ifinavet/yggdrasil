@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { ASSISTANT_TITLE } from "@workspace/shared/constants";
 import { featureFlags } from "@workspace/shared/feature-flags";
 import { getFunctionName } from "convex/server";
 import { act } from "react";
@@ -22,6 +23,7 @@ const { ask, open, mutate, data } = vi.hoisted(() => ({
 		path: "/events",
 		reads: 0,
 		isAdmin: false,
+		suggestions: { status: "pending" } as object,
 	},
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => data.path }));
@@ -30,6 +32,7 @@ vi.mock("convex/react", () => ({
 	useConvex: () => ({ query: open }),
 	useMutation: (reference: never) => (args: object) =>
 		mutate(getFunctionName(reference).split(":")[1], args),
+	useQuery_experimental: () => data.suggestions,
 	useQuery: (reference: never) => {
 		const [module, name] = getFunctionName(reference).split(":");
 		if (name === "listByConversation") {
@@ -49,6 +52,7 @@ const answer = {
 	],
 };
 
+const question = "Hvordan holder jeg en bedpres?";
 const released = featureFlags.assistant.uiEnabled;
 const conversationId = "c1";
 const reply = (given: object = answer) => ({ conversationId, turnId: "t1", answer: given });
@@ -95,7 +99,7 @@ const show = () =>
 
 async function render() {
 	await show();
-	await click("Spør Navet");
+	await click(ASSISTANT_TITLE);
 }
 
 beforeEach(() => {
@@ -120,6 +124,7 @@ beforeEach(() => {
 	data.saved = [];
 	data.reports = [];
 	data.isAdmin = false;
+	data.suggestions = { status: "success", data: [question, "Hva gjenstår før «Bedpres»?"] };
 	data.path = "/events";
 	localStorage.clear();
 	ask.mockReset().mockResolvedValue(reply());
@@ -138,12 +143,32 @@ afterEach(() => {
 });
 
 describe("assistant", () => {
-	it("asks an example and shows the answer with its source", async () => {
+	it.each([
+		["pending", { status: "pending" }, 3, 0],
+		["success", { status: "success", data: [question] }, 0, 1],
+		["empty", { status: "success", data: [] }, 0, 0],
+		["error", { status: "error", error: new Error("Unauthorized") }, 0, 0],
+	])("suggestions: %s", async (_name, suggestions, placeholders, buttons) => {
+		data.suggestions = suggestions;
 		await render();
-		await click("Hvordan holder jeg en bedpres?");
+		expect(container.textContent).toContain("Hva lurer du på?");
+		expect(document.querySelectorAll("[data-slot=skeleton]")).toHaveLength(placeholders);
+		expect(
+			[...document.querySelectorAll("button")].filter(
+				({ textContent }) => textContent === question,
+			),
+		).toHaveLength(buttons);
+		await write("Hva er FIF?");
+		await press({});
+		expect(ask).toHaveBeenCalledTimes(1);
+	});
+
+	it("asks a suggestion and shows the answer with its source", async () => {
+		await render();
+		await click(question);
 		expect(ask).toHaveBeenCalledWith({
 			conversationId: undefined,
-			question: "Hvordan holder jeg en bedpres?",
+			question,
 			questionId: expect.any(String),
 		});
 		expect(container.querySelector("strong")?.textContent).toBe("vedtatt");
@@ -358,15 +383,15 @@ describe("assistant", () => {
 		await click("Send");
 		await click("Lukk");
 		expect(findDialog()).toBeNull();
-		const working = findButton("Spør NavetJobber med svaret");
+		const working = findButton(`${ASSISTANT_TITLE}Jobber med svaret`);
 		expect(document.activeElement).toBe(working);
 		expect(working.querySelector("canvas")).not.toBeNull();
 		await act(async () => finish(reply()));
-		expect(findButton("Spør NavetSvaret er klart").querySelector("canvas")).toBeNull();
-		await click("Spør NavetSvaret er klart");
+		expect(findButton(`${ASSISTANT_TITLE}Svaret er klart`).querySelector("canvas")).toBeNull();
+		await click(`${ASSISTANT_TITLE}Svaret er klart`);
 		expect(container.querySelector("strong")?.textContent).toBe("vedtatt");
 		await click("Lukk");
-		expect(findButton("Spør Navet")).toBeDefined();
+		expect(findButton(ASSISTANT_TITLE)).toBeDefined();
 	});
 
 	it("shows the same conversation on its own page, without the button and the panel", async () => {
@@ -377,7 +402,7 @@ describe("assistant", () => {
 		await show();
 		expect(findDialog()).toBeNull();
 		expect(container.textContent).toContain("Straffepils");
-		expect(() => findButton("Spør Navet")).toThrow();
+		expect(() => findButton(ASSISTANT_TITLE)).toThrow();
 		data.path = "/companies";
 		await show();
 		expect(findDialog()?.textContent).toContain("Straffepils");
@@ -387,7 +412,7 @@ describe("assistant", () => {
 		data.path = path;
 		data.isAdmin = true;
 		await show();
-		if (path === "/events") await click("Spør Navet");
+		if (path === "/events") await click(ASSISTANT_TITLE);
 		await click("Meldte feil");
 		expect(container.textContent).toContain("Ingen åpne meldinger.");
 		expect(findTextarea()).toBeNull();
@@ -419,7 +444,7 @@ describe("assistant", () => {
 		expect(findDialog()).not.toBeNull();
 		await pressEscape(findTextarea());
 		expect(findDialog()).toBeNull();
-		expect(document.activeElement).toBe(findButton("Spør Navet"));
+		expect(document.activeElement).toBe(findButton(ASSISTANT_TITLE));
 	});
 
 	it("is hidden until the feature is released", async () => {
@@ -489,7 +514,7 @@ describe("moving the panel", () => {
 
 	it("moves by dragging the button while it is closed, and still opens on a click", async () => {
 		await show();
-		const opener = findButton("Spør Navet");
+		const opener = findButton(ASSISTANT_TITLE);
 		await dispatchPointer("pointerdown", 700, 110, opener);
 		await dispatchPointer("pointermove", 400, 10, opener);
 		await dispatchPointer("pointerup", 400, 10, opener);
@@ -505,7 +530,7 @@ describe("moving the panel", () => {
 
 	it("opens on the first click after a drag that was cancelled", async () => {
 		await show();
-		const opener = findButton("Spør Navet");
+		const opener = findButton(ASSISTANT_TITLE);
 		await dispatchPointer("pointerdown", 700, 110, opener);
 		await dispatchPointer("pointermove", 400, 10, opener);
 		await dispatchPointer("pointercancel", 400, 10, opener);
@@ -722,7 +747,7 @@ describe("panel size", () => {
 		await selectItem("Øverst til venstre");
 		expect(findPanelSize()).toEqual([27, 38.25]);
 		await click("Lukk");
-		await click("Spør Navet");
+		await click(ASSISTANT_TITLE);
 		expect(findPanelSize()).toEqual([27, 38.25]);
 	});
 });
@@ -737,7 +762,7 @@ describe("on phones", () => {
 		await write("Første");
 		await click("Send");
 		await click("Lukk");
-		await click("Spør Navet");
+		await click(ASSISTANT_TITLE);
 		expect(container.textContent).toContain("Straffepils");
 	});
 });

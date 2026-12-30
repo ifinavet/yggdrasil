@@ -15,7 +15,7 @@ import {
 } from "@workspace/ui/components/dialog";
 import { EmptyState } from "@workspace/ui/components/empty-state";
 import { FieldError } from "@workspace/ui/components/field";
-import { Skeleton } from "@workspace/ui/components/skeleton";
+import { ListSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation, usePaginatedQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -62,12 +62,9 @@ function DeletedCompaniesList() {
 
 	if (status === "LoadingFirstPage") {
 		return (
-			<div className="grid gap-3">
-				<output className="sr-only">Laster slettede bedrifter</output>
-				<Skeleton className="h-16" />
-				<Skeleton className="h-16" />
-				<Skeleton className="h-16" />
-			</div>
+			<LoadingRegion label="Laster slettede bedrifter">
+				<ListSkeleton rows={3} />
+			</LoadingRegion>
 		);
 	}
 

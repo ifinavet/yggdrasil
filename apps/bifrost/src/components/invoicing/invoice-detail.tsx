@@ -6,8 +6,10 @@ import { formatNokFromOre } from "@workspace/shared/products";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
+import { ListSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { Note } from "@workspace/ui/components/note";
 import { Panel, PanelBody } from "@workspace/ui/components/panel";
+import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Heading } from "@workspace/ui/components/title";
 import { copyText } from "@workspace/ui/lib/copy-text";
 import { useQuery } from "convex/react";
@@ -187,7 +189,15 @@ function InvoiceGuidance({
 export function InvoiceDetail({ id }: Readonly<{ id: Id<"invoices"> }>) {
 	const data = useQuery(api.invoicing.admin.get, { invoiceId: id });
 	if (data === undefined)
-		return <p className="text-sm text-muted-foreground">Laster fakturagrunnlag...</p>;
+		return (
+			<>
+				<InvoicingBreadcrumb current={<Skeleton className="h-4 w-32" />} />
+				<LoadingRegion label="Laster fakturagrunnlag" className="space-y-5">
+					<Skeleton className="h-8 w-64" />
+					<ListSkeleton rows={5} className="max-w-5xl" />
+				</LoadingRegion>
+			</>
+		);
 	if (data === null) return <p className="text-muted-foreground">Fant ikke fakturaen.</p>;
 	const { invoice, preview, companyId } = data;
 	const ready = preview.kind === "ready";

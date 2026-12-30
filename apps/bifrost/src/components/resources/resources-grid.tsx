@@ -7,13 +7,14 @@ import { getFolderName } from "@workspace/shared/constants";
 import { hasSearchWords, matchesSearch } from "@workspace/shared/utils";
 import { EmptyState } from "@workspace/ui/components/empty-state";
 import { SearchField } from "@workspace/ui/components/search-field";
-import { Spinner } from "@workspace/ui/components/spinner";
 import { Heading } from "@workspace/ui/components/title";
 import { useQuery } from "convex/react";
 import { type ReactNode, useState } from "react";
 import { compareFolders, getFolderDetails } from "@/constants/resource-constants";
 import { FolderCard } from "./folder-card";
 import ResourceCard from "./resource-card";
+import { RESOURCE_GRID } from "./resource-grid-classes";
+import { ResourcesSkeleton } from "./resources-skeleton";
 
 const HTML_TAG = /<[^<>]*>/g;
 
@@ -30,9 +31,7 @@ function Section({
 				</Heading>
 				{description && <p className="text-sm text-muted-foreground">{description}</p>}
 			</div>
-			<div className="grid max-w-6xl grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-				{children}
-			</div>
+			<div className={RESOURCE_GRID}>{children}</div>
 		</section>
 	);
 }
@@ -43,7 +42,7 @@ export default function ResourcesGrid({ folder }: Readonly<{ folder?: string }>)
 	const favorites = useQuery(api.pages.favorites.listUserFavorites, isAuthenticated ? {} : "skip");
 	const [search, setSearch] = useState("");
 
-	if (!resources || !favorites) return <Spinner className="size-8" />;
+	if (!resources || !favorites) return <ResourcesSkeleton />;
 
 	const searching = hasSearchWords(search);
 	const isShown = (resource: Doc<"resources">) => {

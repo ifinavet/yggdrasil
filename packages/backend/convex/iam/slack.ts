@@ -42,6 +42,8 @@ type PrivateChannel = {
 
 export type SlackMessage = Readonly<{ text: string; blocks?: readonly object[] }>;
 
+type ThreadMessage = { user?: string; username?: string; text?: string };
+
 export type SlackClient = ReturnType<typeof createSlackClient>;
 
 const formatMessage = ({ text, blocks }: SlackMessage) => ({
@@ -69,7 +71,7 @@ export function createSlackClient(config: SlackConfig) {
 	async function paginate<Item>(
 		method: string,
 		params: Record<string, string>,
-		key: "channels" | "members",
+		key: "channels" | "members" | "messages",
 	): Promise<Item[]> {
 		const items: Item[] = [];
 		let cursor = "";
@@ -235,6 +237,22 @@ export function createSlackClient(config: SlackConfig) {
 				return next ? findPage(next) : false;
 			};
 			return findPage();
+		},
+
+		async listThreadMessages({
+			channel,
+			threadTs,
+			messageTs,
+		}: {
+			channel: string;
+			threadTs: string;
+			messageTs: string;
+		}) {
+			return await paginate<ThreadMessage>(
+				"conversations.replies",
+				{ channel, ts: threadTs, latest: messageTs },
+				"messages",
+			);
 		},
 
 		async postMessage(channel: string, text: string, clientMsgId: string, recoverable = false) {

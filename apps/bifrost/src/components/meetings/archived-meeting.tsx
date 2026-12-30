@@ -4,12 +4,12 @@ import { api } from "@workspace/backend/convex/api";
 import { formatDay } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
-import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Heading } from "@workspace/ui/components/title";
 import { useQuery } from "convex/react";
 import type { ArchivedMeeting } from "./history";
 import { DocButton, Fact } from "./meeting-details";
 import { MeetingHeader } from "./meeting-header";
+import { MeetingSkeleton } from "./meeting-skeleton";
 import { Minutes } from "./minutes";
 
 function Details({ meeting }: Readonly<{ meeting: ArchivedMeeting }>) {
@@ -40,7 +40,7 @@ export function ArchivedMeetingView({ archiveId }: Readonly<{ archiveId: string 
 	return (
 		<div className="grid gap-6">
 			<MeetingHeader href={`/meetings/archive/${archiveId}`} date={meeting?.date} />
-			{meeting === undefined && <Skeleton className="h-96 w-full" />}
+			{meeting === undefined && <MeetingSkeleton />}
 			{meeting === null && <p>Møtet finnes ikke lenger.</p>}
 			{meeting && <Details meeting={meeting} />}
 		</div>

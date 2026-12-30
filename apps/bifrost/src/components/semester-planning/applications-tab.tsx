@@ -4,8 +4,6 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
 import { formatStudentRange, isActiveStatus } from "@workspace/shared/semester/labels";
-import { Box } from "@workspace/ui/components/box";
-import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useQuery } from "convex/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -88,16 +86,6 @@ export function ApplicationsTab({ semester }: Readonly<{ semester: Doc<"semester
 		}));
 	}, [applications, members]);
 
-	if (!rows) {
-		return (
-			<Box className="grid gap-2 p-4">
-				{[0, 1, 2, 3].map((index) => (
-					<Skeleton key={index} className="h-9" />
-				))}
-			</Box>
-		);
-	}
-
 	return (
 		<div className="space-y-8">
 			<BaseDataTable
@@ -107,7 +95,7 @@ export function ApplicationsTab({ semester }: Readonly<{ semester: Doc<"semester
 				onRowClick={(row) => router.push(`/semesterplan/soknad/${row.original._id}`)}
 				styles={TABLE_STYLES}
 			/>
-			{semester.status !== "closed" && <InterestTable />}
+			{rows && semester.status !== "closed" && <InterestTable />}
 		</div>
 	);
 }

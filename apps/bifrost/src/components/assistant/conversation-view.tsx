@@ -1,25 +1,27 @@
 import { api } from "@workspace/backend/convex/api";
+import { getHourStart } from "@workspace/shared/time";
+import { buildPlaceholderKeys } from "@workspace/shared/utils";
 import { Bubble } from "@workspace/ui/components/bubble";
 import { Button } from "@workspace/ui/components/button";
 import { EmptyState } from "@workspace/ui/components/empty-state";
+import { LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { MessageScroller, MessageScrollerItem } from "@workspace/ui/components/message-scroller";
 import { Note } from "@workspace/ui/components/note";
+import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Orb } from "@workspace/ui/components/working";
-import { useQuery } from "convex/react";
-import { useEffect } from "react";
+import { useQuery, useQuery_experimental as useSettledQuery } from "convex/react";
+import { useEffect, useState } from "react";
 import { Answer } from "./answer";
 import { AnswerReport } from "./answer-report";
 import { useAssistant } from "./assistant-provider";
 import { Composer } from "./composer";
 import { AnswerProgress } from "./progress";
 
-const EXAMPLES = [
-	"Hva ble vedtatt på siste styremøte?",
-	"Hvordan holder jeg en bedpres?",
-	"Hva koster en bedriftspresentasjon?",
-];
+const SUGGESTION_COUNT = 3;
 
 function Start({ onAsk }: Readonly<{ onAsk: (question: string) => void }>) {
+	const [now] = useState(() => getHourStart(Date.now()));
+	const suggestions = useSettledQuery({ query: api.assistant.suggestions.list, args: { now } });
 	return (
 		<div className="flex min-h-0 flex-1 flex-col justify-center-safe gap-5 overflow-y-auto px-(--gutter)">
 			<div className="flex justify-center">
@@ -27,16 +29,30 @@ function Start({ onAsk }: Readonly<{ onAsk: (question: string) => void }>) {
 			</div>
 			<EmptyState
 				title="Hva lurer du på?"
-				action={EXAMPLES.map((example) => (
-					<Button
-						key={example}
-						variant="outline"
-						className="h-auto max-w-full whitespace-normal"
-						onClick={() => onAsk(example)}
-					>
-						{example}
-					</Button>
-				))}
+				className="mx-auto w-full max-w-md justify-items-stretch border-0 p-0"
+				action={
+					suggestions.status === "pending" ? (
+						<div className="w-full">
+							<LoadingRegion label="Laster forslag" className="grid gap-2">
+								{buildPlaceholderKeys("suggestion", SUGGESTION_COUNT).map((key) => (
+									<Skeleton key={key} className="h-9 max-sm:h-11" />
+								))}
+							</LoadingRegion>
+						</div>
+					) : (
+						suggestions.status === "success" &&
+						suggestions.data.map((question) => (
+							<Button
+								key={question}
+								variant="outline"
+								className="h-auto w-full text-balance whitespace-normal"
+								onClick={() => onAsk(question)}
+							>
+								{question}
+							</Button>
+						))
+					)
+				}
 			/>
 		</div>
 	);
@@ -83,7 +99,7 @@ export function ConversationView() {
 									{turnId && turnId === blockedTurnId && (
 										<p className="text-caption text-muted-foreground">
 											Du kan ikke melde feil i dette svaret eller de neste i samtalen, fordi den har
-											brukt styremøtene eller laget et forslag til endring.
+											brukt styremøtene eller en Slack-tråd, eller laget et forslag til endring.
 										</p>
 									)}
 									{!answer && !error && !stopped && <AnswerProgress questionId={questionId} />}

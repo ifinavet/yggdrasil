@@ -10,7 +10,7 @@ export function DataTable<TData extends RowData>({
 	empty_message = "Ingen data funnet.",
 }: Readonly<{
 	columns: ColumnDef<DataTableFeatures, TData>[];
-	data: TData[];
+	data: TData[] | undefined;
 	empty_message?: string;
 	onRowClick?: (row: Row<DataTableFeatures, TData>) => void;
 }>) {

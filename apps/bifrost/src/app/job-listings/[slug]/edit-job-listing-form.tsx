@@ -60,7 +60,7 @@ export default function EditJobListingForm({
 			});
 
 	if (!jobListing || !company) {
-		return <JobListingFormSkeleton showDeleteButton={true} />;
+		return <JobListingFormSkeleton hasDeleteButton />;
 	}
 
 	const defaultValues: JobListingFormValues = {

@@ -1,7 +1,7 @@
 import { ConvexError } from "convex/values";
 import { adminRoles, internalRoles, requireRole } from "../auth/accessRights";
 import { findCompanyByOrgNumber } from "../companies/helper";
-import { ATTENDANCE_POINTS } from "../events/registrations/mutations";
+import { ATTENDANCE_POINTS } from "../events/registrations/attendancePoints";
 import { registrationRules } from "../events/registrations/undo";
 import type { MutationCtx } from "../functions";
 import {

@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { usePostHog } from "posthog-js/react";
 import { toast } from "sonner";
 import ResourceForm from "@/components/resources/resource-form";
+import { ResourceFormSkeleton } from "@/components/resources/resource-form-skeleton";
 
 export default function EditResourceForm({ id }: Readonly<{ id: Id<"resources"> }>) {
 	const router = useRouter();
@@ -21,7 +22,7 @@ export default function EditResourceForm({ id }: Readonly<{ id: Id<"resources"> 
 	const updateResource = useMutation(api.pages.mutations.updateResource);
 
 	if (!resource) {
-		return null;
+		return <ResourceFormSkeleton />;
 	}
 
 	const defaultValues: ResourceFormValues = {

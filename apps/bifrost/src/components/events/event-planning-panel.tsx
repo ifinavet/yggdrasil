@@ -21,6 +21,7 @@ import {
 import { EventPlanningForm } from "@workspace/ui/components/event-planning-form";
 import { Field, FieldLabel } from "@workspace/ui/components/field";
 import { Input } from "@workspace/ui/components/input";
+import { CardSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { Note } from "@workspace/ui/components/note";
 import { OptionSelect } from "@workspace/ui/components/option-select";
 import { SafeHtml } from "@workspace/ui/components/safe-html";
@@ -69,7 +70,13 @@ export function EventPlanningPanel({ eventId }: Readonly<{ eventId: Id<"events">
 		const query = search.toString();
 		router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
 	}
-	if (!data) return null;
+	if (data === undefined) {
+		return (
+			<LoadingRegion label="Laster planleggingen">
+				<CardSkeleton className="mb-6 max-w-3xl" />
+			</LoadingRegion>
+		);
+	}
 	const ready = data.submission?.status === "ready";
 	const errors = [
 		data.planning?.error,

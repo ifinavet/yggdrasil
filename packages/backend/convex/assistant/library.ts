@@ -8,7 +8,7 @@ import { formatFullName } from "../users/names";
 import { loadBoard } from "../users/organization/queries";
 import { getText } from "./documents";
 import { area, sourceFields } from "./schema";
-import { AREAS } from "./scope";
+import { AREAS, type Area } from "./scope";
 
 const RESOURCES = "Ressurser i Bifrost";
 const MAX_SEARCH_WORDS = 16;
@@ -146,12 +146,25 @@ export const search = internalQuery({
 	},
 });
 
+const getDocumentDay = (row: Doc<"assistantDocuments">) =>
+	row.meetingDate ?? getOsloDay(row.modifiedAt);
+
+export async function listAreaDocuments(ctx: QueryCtx, area: Area) {
+	const rows = await ctx.db
+		.query("assistantDocuments")
+		.withIndex("by_area_and_modifiedAt", (q) => q.eq("area", area))
+		.order("desc")
+		.collect();
+	return rows
+		.filter(({ hasText }) => hasText)
+		.sort((a, b) => getDocumentDay(b).localeCompare(getDocumentDay(a)));
+}
+
 export const list = internalQuery({
 	args: { area: v.optional(area) },
 	returns: v.array(entry),
 	handler: async (ctx, args) => {
-		const only = args.area;
-		if (!only) {
+		if (!args.area) {
 			const resources = await ctx.db.query("resources").collect();
 			return resources
 				.filter(({ published }) => published)
@@ -159,18 +172,8 @@ export const list = internalQuery({
 				.slice(0, MAX_LISTED)
 				.map(describeResource);
 		}
-		const rows = await ctx.db
-			.query("assistantDocuments")
-			.withIndex("by_area_and_modifiedAt", (q) => q.eq("area", only))
-			.order("desc")
-			.collect();
-		const getDay = (row: Doc<"assistantDocuments">) =>
-			row.meetingDate ?? getOsloDay(row.modifiedAt);
-		return rows
-			.filter(({ hasText }) => hasText)
-			.sort((a, b) => getDay(b).localeCompare(getDay(a)))
-			.slice(0, MAX_LISTED)
-			.map(describeDocument);
+		const documents = await listAreaDocuments(ctx, args.area);
+		return documents.slice(0, MAX_LISTED).map(describeDocument);
 	},
 });
 

@@ -1,6 +1,7 @@
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { Suspense } from "react";
 import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
+import { CompanyFormSkeleton } from "@/components/companies/companies-form/company-form-skeleton";
 import EditCompanyForm from "./edit-company-form";
 
 type Props = Readonly<{
@@ -9,21 +10,19 @@ type Props = Readonly<{
 
 export default function EditCompanyPage(props: Props) {
 	return (
-		<Suspense fallback={null}>
-			<EditCompany {...props} />
-		</Suspense>
+		<>
+			<PageBreadcrumb
+				trail={[{ label: "Bedrifter", href: "/companies" }, { label: "Administrer bedrift" }]}
+			/>
+			<Suspense fallback={<CompanyFormSkeleton />}>
+				<EditCompany {...props} />
+			</Suspense>
+		</>
 	);
 }
 
 async function EditCompany({ params }: Props) {
 	const { slug: id } = await params;
 
-	return (
-		<>
-			<PageBreadcrumb
-				trail={[{ label: "Bedrifter", href: "/companies" }, { label: "Administrer bedrift" }]}
-			/>
-			<EditCompanyForm company_id={id} />
-		</>
-	);
+	return <EditCompanyForm company_id={id} />;
 }

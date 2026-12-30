@@ -27,7 +27,9 @@ export const TOOL_READERS: ReadonlyMap<string, ToolReaders> = new Map([
 	["show_chart", "internals"],
 ]);
 
-function hasBoardContent({ answer: { toolCalls, sources } }: Doc<"assistantTurns">) {
+function hasBoardContent({ answer, hasThread }: Doc<"assistantTurns">) {
+	const { toolCalls, sources } = answer;
+	if (hasThread) return true;
 	if (!toolCalls) return sources.length > 0;
 	return toolCalls.some(({ name }) => TOOL_READERS.get(name) !== "internals");
 }

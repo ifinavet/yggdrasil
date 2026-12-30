@@ -1,3 +1,4 @@
+import { ASSISTANT_TITLE } from "@workspace/shared/constants";
 import type { GatedFeature } from "@workspace/shared/feature-flags";
 import { describe, expect, it } from "vitest";
 import { listVisibleSections, type SidebarSection, sidebarNavigation } from "./sidebar-navigation";
@@ -45,14 +46,14 @@ describe("listVisibleSections", () => {
 		expect(listItemTitles(true)).toContain("Mat");
 	});
 
-	it("shows Spør Navet only when the assistant flag is on", () => {
+	it("shows the assistant only when the assistant flag is on", () => {
 		const listItemTitles = (assistant: boolean) =>
 			listVisibleSections("main", createFlags({ assistant })).flatMap((section) =>
 				section.items.map((item) => item.title),
 			);
 
-		expect(listItemTitles(false)).not.toContain("Spør Navet");
-		expect(listItemTitles(true)).toContain("Spør Navet");
+		expect(listItemTitles(false)).not.toContain(ASSISTANT_TITLE);
+		expect(listItemTitles(true)).toContain(ASSISTANT_TITLE);
 	});
 
 	it("shows Innsikt and Organisasjon to everyone", () => {

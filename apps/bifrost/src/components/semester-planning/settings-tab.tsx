@@ -2,14 +2,18 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
+import { buildPlaceholderKeys } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog";
+import { LoadingRegion } from "@workspace/ui/components/loading-skeletons";
+import { Skeleton } from "@workspace/ui/components/skeleton";
 import { cn } from "@workspace/ui/lib/utils";
 import { useQuery } from "convex/react";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { SemesterActions } from "./semester-actions";
+import { MONTH_GRID } from "./semester-calendar";
 import { ConfirmEmailForm } from "./settings/confirm-email-form";
 import { CreateSemesterForm } from "./settings/create-semester-form";
 import { DeleteSemesterButton } from "./settings/delete-semester-button";
@@ -81,7 +85,13 @@ function DatesCardBody({
 	locked,
 }: Readonly<{ dates: Doc<"semesterDates">[] | undefined; locked: boolean }>) {
 	if (dates === undefined) {
-		return <output className="text-sm text-muted-foreground">Henter datoer …</output>;
+		return (
+			<LoadingRegion label="Henter datoer" className={MONTH_GRID}>
+				{buildPlaceholderKeys("month", 4).map((key) => (
+					<Skeleton key={key} className="h-64" />
+				))}
+			</LoadingRegion>
+		);
 	}
 	return <SemesterDates dates={dates} locked={locked} />;
 }

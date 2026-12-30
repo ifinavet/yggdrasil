@@ -5,7 +5,6 @@ import { formatDay } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
-import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Heading } from "@workspace/ui/components/title";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -14,6 +13,7 @@ import { type ReactNode, useState } from "react";
 import { RoomField, SecretaryField, TimeField } from "./inline-fields";
 import { MeetingHeader } from "./meeting-header";
 import { MoveButton, NoticeStatus } from "./meeting-list";
+import { MeetingSkeleton } from "./meeting-skeleton";
 import { Minutes } from "./minutes";
 import { MovePanel } from "./move-panel";
 
@@ -90,7 +90,7 @@ export function MeetingView({ meetingId }: Readonly<{ meetingId: string }>) {
 	return (
 		<div className="grid gap-6">
 			<MeetingHeader href={`/meetings/${meetingId}`} date={details?.meeting.date} />
-			{details === undefined && <Skeleton className="h-96 w-full" />}
+			{details === undefined && <MeetingSkeleton />}
 			{details === null && <p>Møtet finnes ikke lenger.</p>}
 			{details && <Details {...details} />}
 		</div>

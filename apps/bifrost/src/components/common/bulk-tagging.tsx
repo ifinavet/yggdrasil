@@ -7,6 +7,7 @@ import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { Label } from "@workspace/ui/components/label";
+import { TableRowsSkeleton } from "@workspace/ui/components/loading-skeletons";
 import { OptionSelect } from "@workspace/ui/components/option-select";
 import { Switch } from "@workspace/ui/components/switch";
 import {
@@ -119,12 +120,14 @@ export function TaggingTable<
 	events,
 	selection,
 	heads,
+	columnCount,
 	renderTitle = (event) => event.title,
 	renderCells,
 }: Readonly<{
-	events: readonly T[];
+	events: readonly T[] | undefined;
 	selection: ReturnType<typeof useBulkSelection<Id<"events">>>;
 	heads: ReactNode;
+	columnCount: number;
 	renderTitle?: (event: T) => ReactNode;
 	renderCells: (event: T) => ReactNode;
 }>) {
@@ -139,7 +142,8 @@ export function TaggingTable<
 				</TableRow>
 			</TableHeader>
 			<TableBody>
-				{events.map((event) => (
+				{!events && <TableRowsSkeleton columns={columnCount} cellClassName={LIST_CELL} />}
+				{events?.map((event) => (
 					<TableRow key={event._id}>
 						<SelectRowCell
 							title={event.title}

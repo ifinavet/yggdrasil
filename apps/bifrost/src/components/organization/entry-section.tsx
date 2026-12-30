@@ -4,6 +4,7 @@ import type { Id } from "@workspace/backend/convex/dataModel";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
+import { ListSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { Heading } from "@workspace/ui/components/title";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
@@ -63,7 +64,11 @@ export function EntrySection<T extends Entry>({
 					{texts.add}
 				</Button>
 			</div>
-			{entries === undefined && <output>{texts.loading}</output>}
+			{entries === undefined && (
+				<LoadingRegion label={texts.loading}>
+					<ListSkeleton />
+				</LoadingRegion>
+			)}
 			{(adding || (entries && entries.length > 0)) && (
 				<ul className={cn("grid items-start gap-3", className)}>
 					{adding && (

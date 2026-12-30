@@ -11,7 +11,7 @@ import {
 	ATTENDANCE_POINTS,
 	hasSentPointEmail,
 	listAttendancePoints,
-} from "../../events/registrations/mutations";
+} from "../../events/registrations/attendancePoints";
 import { canInviteAttendee, findOpenCampaign } from "../../feedback/delivery/campaigns";
 import type { MutationCtx, QueryCtx } from "../../functions";
 import { listActivePoints } from "../../points/queries";
