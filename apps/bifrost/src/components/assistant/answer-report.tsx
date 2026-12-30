@@ -13,6 +13,7 @@ import { TextareaField } from "@workspace/ui/components/form-fields";
 import { MessageScrollerItem, useMessageScroller } from "@workspace/ui/components/message-scroller";
 import { Note } from "@workspace/ui/components/note";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
+import { useEscape } from "@workspace/ui/hooks/use-escape";
 import { useMutation } from "convex/react";
 import { FlagIcon } from "lucide-react";
 import { type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
@@ -71,15 +72,7 @@ function ReportForm({
 		scrollToMessage(itemId, { align: "nearest" });
 	}, [error, itemId, scrollToMessage]);
 
-	useEffect(() => {
-		const closeOnEscape = (event: KeyboardEvent) => {
-			if (event.key !== "Escape" || !formElement.current?.contains(event.target as Node)) return;
-			event.preventDefault();
-			onClose();
-		};
-		window.addEventListener("keydown", closeOnEscape, true);
-		return () => window.removeEventListener("keydown", closeOnEscape, true);
-	}, [onClose]);
+	useEscape(formElement, onClose);
 
 	return (
 		<MessageScrollerItem messageId={itemId} className="mt-2 ml-2 min-w-0 basis-full">

@@ -98,10 +98,14 @@ describe("written answers", () => {
 		["4 responses", { totalResponses: 4 }, "utelatt, under 5 svar"],
 		["a report nobody has approved", { status: "draft" as const }, "ikke godkjent"],
 		["a withdrawn report", { status: "revoked" as const }, "ikke godkjent"],
-		["expired retention", { retentionAt: Date.parse("2026-12-29T10:00:00Z") }, "slettet"],
 	])("leaves them all out with %s", async (_case, overrides, reason) => {
 		const { intern, reportId } = await setupReport({ answers, ...overrides });
 		expect(await intern.query(list, { reportId, limit: 30 })).toContain(reason);
+	});
+
+	it("keeps answers readable once the report is anonymized", async () => {
+		const { listAnswers } = await setupReport({ answers, retentionAt: Date.now() });
+		expect(await listAnswers()).toEqual([expect.objectContaining({ answers: ["Lærte mye"] })]);
 	});
 
 	it("gives visible answers to the default text questions from 5 responses", async () => {

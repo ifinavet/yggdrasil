@@ -35,8 +35,10 @@ const SEVERITIES = [
 
 export default function StudentPointsForm({
 	student_id,
+	onClose,
 }: Readonly<{
 	student_id: Id<"students">;
+	onClose: () => void;
 }>) {
 	const posthog = usePostHog();
 	const giveStudentPoints = useMutation(api.points.mutations.giveManualPoints);
@@ -64,7 +66,7 @@ export default function StudentPointsForm({
 						severity: value.severity,
 					});
 
-					form.reset();
+					onClose();
 				})
 				.catch(() => {
 					toast.error("Noe gikk galt. Vennligst prøv igjen senere.");
@@ -95,7 +97,7 @@ export default function StudentPointsForm({
 				<form.Field name="severity">
 					{(field) => (
 						<Field>
-							<FieldLabel>Velg antall runder</FieldLabel>
+							<FieldLabel>Velg antall prikker</FieldLabel>
 							<RadioGroup
 								value={field.state.value.toString()}
 								onValueChange={(e) => field.handleChange(Number.parseInt(e, 10))}
@@ -128,9 +130,18 @@ export default function StudentPointsForm({
 				</form.Field>
 			</FieldSet>
 
-			<Button type="submit" className="mt-4" disabled={form.state.isSubmitting}>
-				{form.state.isSubmitting ? "Sender..." : "Send inn"}
-			</Button>
+			<div className="flex flex-wrap justify-end gap-2">
+				<Button type="button" variant="outline" onClick={onClose}>
+					Avbryt
+				</Button>
+				<form.Subscribe selector={({ isSubmitting }) => isSubmitting}>
+					{(isSubmitting) => (
+						<Button type="submit" disabled={isSubmitting}>
+							{isSubmitting ? "Sender …" : "Gi prikker"}
+						</Button>
+					)}
+				</form.Subscribe>
+			</div>
 		</form>
 	);
 }

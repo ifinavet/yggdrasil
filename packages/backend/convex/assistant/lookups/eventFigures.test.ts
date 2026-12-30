@@ -18,6 +18,8 @@ function buildEvent(date: string, overrides: Partial<InsightEvent> = {}): Insigh
 		pending: 0,
 		showedUp: 30,
 		fullyRecorded: true,
+		turnoutKnown: true,
+		isArchived: false,
 		product: "Ordinær",
 		companyId: "a",
 		companyName: "Alfa",
@@ -63,9 +65,50 @@ describe("buildEventFigures", () => {
 				queue: 15,
 				fullEvents: 1,
 				attendance: { rate: expect.stringMatching(/^67\s%$/), events: 2 },
+				attendedPerEvent: { average: expect.any(Number), events: 2 },
 				hoursToFull: undefined,
 			},
 			expect.objectContaining({ weekday: "Torsdag", events: 1, unusedSeats: 30, queue: 0 }),
+		]);
+	});
+
+	it("leaves the unknown figures out for archived events", () => {
+		const archived = {
+			isArchived: true,
+			fullyRecorded: false,
+			limit: 0,
+			registered: 0,
+			showedUp: 40,
+		};
+		const figures = buildEventFigures(
+			[
+				buildEvent(TUESDAY, archived),
+				buildEvent(TUESDAY, { ...archived, showedUp: 0, turnoutKnown: false }),
+			],
+			{ groupBy: ["weekday"] },
+			NOW,
+		);
+		expect(JSON.parse(JSON.stringify(figures))).toEqual([
+			{
+				weekday: "Tirsdag",
+				events: 2,
+				attendance: "ikke ført",
+				attendedPerEvent: { average: 40, events: 1 },
+			},
+		]);
+	});
+
+	it("counts seats only for the events with known seats", () => {
+		const figures = buildEventFigures(
+			[
+				buildEvent(TUESDAY, { limit: 40, registered: 20 }),
+				buildEvent(TUESDAY, { isArchived: true, limit: 0, registered: 0 }),
+			],
+			{ groupBy: ["weekday"] },
+			NOW,
+		);
+		expect(figures).toEqual([
+			expect.objectContaining({ events: 2, seats: 40, wantedPerEvent: 20, fullEvents: 0 }),
 		]);
 	});
 

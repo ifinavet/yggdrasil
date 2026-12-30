@@ -380,6 +380,17 @@ export function CompanyTenure({ stats }: Readonly<{ stats: readonly CompanyStats
 	);
 }
 
+export function isSalesUnknown({ own, revenueOre, listings }: CompanyStats) {
+	return own.length > 0 && own.every(({ isArchived }) => isArchived) && !revenueOre && !listings;
+}
+
+export function Revenue({ stats }: Readonly<{ stats: CompanyStats }>) {
+	if (stats.company.mainSponsor)
+		return <span className="text-muted-foreground">Ikke fakturert</span>;
+	if (isSalesUnknown(stats)) return <span className="text-muted-foreground">Ikke målt</span>;
+	return formatNokFromOre(stats.revenueOre);
+}
+
 const SHOWN_TARGETS = 8;
 
 export function OutboundTargets({
@@ -444,7 +455,7 @@ export function OutboundTargets({
 								)}
 							</td>
 							<td className="px-3 py-2 text-right align-top whitespace-nowrap max-md:hidden">
-								{formatNokFromOre(stats.revenueOre)}
+								<Revenue stats={stats} />
 							</td>
 						</tr>
 					))}

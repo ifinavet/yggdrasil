@@ -2,6 +2,7 @@ import { EVENT_SEMESTERS } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { adminRoles, requireRole } from "../auth/accessRights";
 import { isActiveSponsor } from "../companies/sponsorship";
+import { isArchivedEvent } from "../events/archive/helper";
 import { loadSemesterEvents } from "../events/helper";
 import { mutation, query } from "../functions";
 import { buildLiteralUnion } from "../lib/validators";
@@ -17,7 +18,7 @@ export const eventsForTagging = query({
 		const events = await loadSemesterEvents(ctx, semester, year);
 		return await Promise.all(
 			events
-				.filter((event) => event.published)
+				.filter((event) => event.published && !isArchivedEvent(event))
 				.map(async (event) => {
 					const company = await ctx.db.get(event.hostingCompany);
 					return {

@@ -56,13 +56,14 @@ export const createColumns = (
 			return (
 				<ConfirmButton
 					trigger={
-						<Button variant="destructive" size="icon">
+						<Button variant="destructive" size="icon" aria-label="Slett prikken">
 							<Trash className="size-4" />
 						</Button>
 					}
-					title="Er du sikker?"
-					description="Du vil slette denne prikken? Dette er en irreversibel handling, og vil bli loggført."
+					title="Slette prikken?"
+					description="Slettingen loggføres."
 					confirmLabel="Slett"
+					destructive
 					onConfirm={() => onDelete(row.original.pointId)}
 				/>
 			);

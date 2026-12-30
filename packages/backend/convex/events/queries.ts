@@ -16,6 +16,7 @@ import { loadEventFeedbackStatus } from "../feedback/eventStatus";
 import { internalQuery, type QueryCtx, query } from "../functions";
 import { findUserAccount } from "../iam/accounts";
 import { getPlanRights } from "../semesterPlanning/access";
+import { isArchivedEvent } from "./archive/helper";
 import {
 	countRegistrationsWithStatus,
 	getEventByIdentifier,
@@ -153,6 +154,7 @@ export const getAll = query({
 					viewerRole,
 					myRole: viewerRole,
 					registeredCount: registered + pending,
+					importedTurnout: event.importedTurnout ?? null,
 					waitlistCount: waitlist,
 					feedbackStatus,
 				};
@@ -234,7 +236,7 @@ export const getEvent = query({
 		const event = await getEventByIdentifier(ctx, identifier);
 
 		const mayViewInternalFields = await hasCurrentUserRole(ctx, internalRoles);
-		if (!event.published && !mayViewInternalFields) {
+		if ((!event.published || isArchivedEvent(event)) && !mayViewInternalFields) {
 			throw new ConvexError("Arrangementet ble ikke funnet.");
 		}
 

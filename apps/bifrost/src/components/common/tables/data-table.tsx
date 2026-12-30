@@ -44,6 +44,7 @@ export default function BaseDataTable<TData extends RowData>({
 	emptyMessage,
 	styles = {},
 	onRowClick,
+	getRowId,
 }: Readonly<{
 	columns: ColumnDef<DataTableFeatures, TData>[];
 	data: TData[] | undefined;
@@ -51,11 +52,13 @@ export default function BaseDataTable<TData extends RowData>({
 	emptyMessage: ReactNode;
 	styles?: DataTableStyles;
 	onRowClick?: (row: Row<DataTableFeatures, TData>) => void;
+	getRowId?: (row: TData) => string;
 }>) {
 	const table = useTable({
 		features,
 		data: data ?? NO_ROWS,
 		columns,
+		getRowId,
 	});
 
 	const rows = table.getRowModel().rows;

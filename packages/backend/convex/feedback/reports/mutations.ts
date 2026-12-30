@@ -4,6 +4,7 @@ import { internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
 import { type MutationCtx, mutation } from "../../functions";
 import { requireReportAccess } from "./access";
+import { REPORT_CLOSED } from "./helpers";
 
 async function loadEditableReport(
 	ctx: MutationCtx,
@@ -13,8 +14,7 @@ async function loadEditableReport(
 	const report = await ctx.db.get(reportId);
 	if (!report) throw new ConvexError("Rapporten finnes ikke.");
 	const user = await requireReportAccess(ctx);
-	if (Date.now() >= report.retentionAt)
-		throw new ConvexError("Lagringstiden for rapporten er utløpt.");
+	if (Date.now() >= report.retentionAt) throw new ConvexError(REPORT_CLOSED);
 	if (report.revision !== revision)
 		throw new ConvexError(
 			"Rapporten er endret. Se gjennom den oppdaterte rapporten og prøv igjen.",

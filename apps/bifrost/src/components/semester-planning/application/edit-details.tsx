@@ -13,15 +13,8 @@ import {
 	FOOD_PURCHASERS,
 	VENUE_LABELS,
 } from "@workspace/shared/semester/labels";
-import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
-import {
-	Dialog,
-	DialogContent,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@workspace/ui/components/dialog";
+import { FieldError } from "@workspace/ui/components/field";
 import {
 	LabeledField,
 	SelectField,
@@ -31,6 +24,8 @@ import {
 } from "@workspace/ui/components/form-fields";
 import { OptionSelect } from "@workspace/ui/components/option-select";
 import { SearchSelect } from "@workspace/ui/components/search-select";
+import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
+import { useInlineRegion } from "@workspace/ui/hooks/use-inline-region";
 import { useMutation } from "convex/react";
 import type { FunctionArgs } from "convex/server";
 import { Pencil } from "lucide-react";
@@ -43,27 +38,42 @@ type Details = FunctionArgs<
 	typeof api.semesterPlanning.applications.mutations.updateDetails
 >["details"];
 
-function EditDialog({
+type EditFormProps = Readonly<{ application: Application; onClose: () => void }>;
+
+export function EditButton({
+	isEditing,
+	onEditingChange,
+}: Readonly<{ isEditing: boolean; onEditingChange: (isEditing: boolean) => void }>) {
+	return (
+		<Button
+			variant="ghost"
+			size="sm"
+			aria-expanded={isEditing}
+			onClick={() => onEditingChange(true)}
+		>
+			<Pencil /> Rediger
+		</Button>
+	);
+}
+
+function EditForm({
 	title,
 	application,
 	toDetails,
-	reset,
+	onClose,
 	children,
-}: Readonly<{
-	title: string;
-	application: Application;
-	toDetails: () => Details;
-	reset: () => void;
-	children: ReactNode;
-}>) {
+}: EditFormProps & Readonly<{ title: string; toDetails: () => Details; children: ReactNode }>) {
 	const update = useMutation(api.semesterPlanning.applications.mutations.updateDetails);
-	const [open, setOpen] = useState(false);
-	const [error, setError] = useState<string>();
-	const [pending, setPending] = useState(false);
+	const [issue, setIssue] = useState<string>();
+	const { error, pending, run, clearError } = useAsyncAction();
 	const products = useEventProducts();
+	const close = () => {
+		if (!pending) onClose();
+	};
+	const form = useInlineRegion<HTMLFormElement>(close);
 
 	const save = async () => {
-		setError(undefined);
+		clearError();
 		const details = toDetails();
 		const checked = applicationEditSchema.safeParse({
 			...application,
@@ -72,66 +82,44 @@ function EditDialog({
 			productId: details.productId ?? matchRowProduct(products, application)?._id,
 			consent: true,
 		});
-		if (!checked.success) return setError(checked.error.issues[0]?.message);
-		setPending(true);
-		try {
-			await update({ applicationId: application._id, details });
-			toast.success("Søknaden er lagret.");
-			setOpen(false);
-		} catch (cause) {
-			setError(getConvexErrorMessage(cause, "Kunne ikke lagre søknaden."));
-		} finally {
-			setPending(false);
-		}
+		setIssue(checked.error?.issues[0]?.message);
+		if (!checked.success) return;
+		await run(
+			() => update({ applicationId: application._id, details }),
+			() => {
+				toast.success("Søknaden er lagret.");
+				onClose();
+			},
+			"Kunne ikke lagre søknaden.",
+		);
 	};
 
 	return (
-		<Dialog
-			open={open}
-			onOpenChange={(next) => {
-				setOpen(next);
-				setError(undefined);
+		<form
+			ref={form}
+			noValidate
+			aria-label={title}
+			className="grid gap-3.5"
+			onSubmit={(event) => {
+				event.preventDefault();
+				void save();
 			}}
 		>
-			<Button
-				variant="ghost"
-				size="sm"
-				onClick={() => {
-					reset();
-					setError(undefined);
-					setOpen(true);
-				}}
-			>
-				<Pencil /> Rediger
-			</Button>
-			<DialogContent className="sm:max-w-lg" aria-describedby={undefined}>
-				<DialogHeader>
-					<DialogTitle>{title}</DialogTitle>
-				</DialogHeader>
-				<form
-					className="grid gap-3.5"
-					onSubmit={(event) => {
-						event.preventDefault();
-						void save();
-					}}
-				>
-					{children}
-					{error && <p className="text-sm text-destructive">{error}</p>}
-					<DialogFooter>
-						<Button type="button" variant="outline" onClick={() => setOpen(false)}>
-							Avbryt
-						</Button>
-						<Button type="submit" disabled={pending}>
-							Lagre
-						</Button>
-					</DialogFooter>
-				</form>
-			</DialogContent>
-		</Dialog>
+			{children}
+			<FieldError>{issue ?? error}</FieldError>
+			<div className="flex flex-wrap justify-end gap-2">
+				<Button type="button" variant="outline" disabled={pending} onClick={close}>
+					Avbryt
+				</Button>
+				<Button type="submit" disabled={pending}>
+					Lagre
+				</Button>
+			</div>
+		</form>
 	);
 }
 
-export function EditEventInfo({ application }: Readonly<{ application: Application }>) {
+export function EventInfoForm({ application, onClose }: EditFormProps) {
 	const products = useEventProducts();
 	const defaultValues = {
 		productId: application.productId,
@@ -158,11 +146,11 @@ export function EditEventInfo({ application }: Readonly<{ application: Applicati
 	};
 
 	return (
-		<EditDialog
+		<EditForm
 			title="Rediger søknaden"
 			application={application}
 			toDetails={toDetails}
-			reset={() => form.reset(defaultValues)}
+			onClose={onClose}
 		>
 			<form.Field name="productId">
 				{(field) => {
@@ -271,19 +259,19 @@ export function EditEventInfo({ application }: Readonly<{ application: Applicati
 			<form.Field name="additionalInfo">
 				{(field) => <TextareaField field={field} label="Annet fra bedriften" rows={4} />}
 			</form.Field>
-		</EditDialog>
+		</EditForm>
 	);
 }
 
-export function EditContact({ application }: Readonly<{ application: Application }>) {
+export function ContactForm({ application, onClose }: EditFormProps) {
 	const form = useForm({ defaultValues: application.contact });
 
 	return (
-		<EditDialog
+		<EditForm
 			title="Rediger kontaktperson"
 			application={application}
 			toDetails={() => ({ contact: form.state.values })}
-			reset={() => form.reset(application.contact)}
+			onClose={onClose}
 		>
 			<form.Field name="name">{(field) => <TextField field={field} label="Navn" />}</form.Field>
 			<form.Field name="email">
@@ -292,14 +280,15 @@ export function EditContact({ application }: Readonly<{ application: Application
 			<form.Field name="phone">
 				{(field) => <TextField field={field} label="Telefon" type="tel" />}
 			</form.Field>
-		</EditDialog>
+		</EditForm>
 	);
 }
 
-export function EditBilling({
+export function BillingForm({
 	application,
 	billing,
-}: Readonly<{ application: Application; billing: ApplicationDetails["billing"] }>) {
+	onClose,
+}: EditFormProps & Readonly<{ billing: ApplicationDetails["billing"] }>) {
 	const defaultValues = {
 		email: billing.email ?? "",
 		address: billing.address ?? "",
@@ -323,11 +312,11 @@ export function EditBilling({
 	};
 
 	return (
-		<EditDialog
+		<EditForm
 			title="Rediger faktura"
 			application={application}
 			toDetails={toDetails}
-			reset={() => form.reset(defaultValues)}
+			onClose={onClose}
 		>
 			<form.Field name="email">
 				{(field) => <TextField field={field} label="E-post" type="email" />}
@@ -341,6 +330,6 @@ export function EditBilling({
 			<form.Field name="ehfInvoice">
 				{(field) => <SwitchField field={field} label="EHF-faktura" />}
 			</form.Field>
-		</EditDialog>
+		</EditForm>
 	);
 }

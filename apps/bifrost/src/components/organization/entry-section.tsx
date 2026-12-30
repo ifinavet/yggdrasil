@@ -3,7 +3,7 @@
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
-import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
+import { ConfirmButton } from "@workspace/ui/components/confirm-button";
 import { ListSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { Heading } from "@workspace/ui/components/title";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
@@ -48,9 +48,8 @@ export function EntrySection<T extends Entry>({
 }>) {
 	const headingId = useId();
 	const undoableDelete = useUndoableDelete();
-	const [removing, setRemoving] = useState<T | null>(null);
 	const [editingId, setEditingId] = useState<string>();
-	const { error, run, clearError } = useAsyncAction();
+	const { error, run } = useAsyncAction();
 
 	return (
 		<section className="grid gap-4" aria-labelledby={headingId}>
@@ -102,17 +101,25 @@ export function EntrySection<T extends Entry>({
 									>
 										<Pencil aria-hidden />
 									</Button>
-									<Button
-										variant="outline"
-										size="icon"
-										aria-label={`Slett ${entry.name}`}
-										onClick={() => {
-											clearError();
-											setRemoving(entry);
-										}}
-									>
-										<Trash2 aria-hidden />
-									</Button>
+									<ConfirmButton
+										trigger={
+											<Button variant="outline" size="icon" aria-label={`Slett ${entry.name}`}>
+												<Trash2 aria-hidden />
+											</Button>
+										}
+										title={`Slette ${entry.name}?`}
+										description={texts.removeDescription}
+										confirmLabel={texts.remove}
+										destructive
+										error={error}
+										onConfirm={() =>
+											run(
+												() => undoableDelete(`${entry.name} er slettet`, () => onRemove(entry)),
+												undefined,
+												texts.removeError,
+											)
+										}
+									/>
 								</div>
 							</Box>
 						),
@@ -122,26 +129,6 @@ export function EntrySection<T extends Entry>({
 			{entries?.length === 0 && !adding && (
 				<p className="text-sm text-muted-foreground">{texts.empty}</p>
 			)}
-			<ConfirmDialog
-				open={Boolean(removing)}
-				onOpenChange={(open) => {
-					if (!open) setRemoving(null);
-				}}
-				title={`Slette ${removing?.name}?`}
-				description={texts.removeDescription}
-				confirmLabel={texts.remove}
-				destructive
-				error={error}
-				onConfirm={() =>
-					removing
-						? run(
-								() => undoableDelete(`${removing.name} er slettet`, () => onRemove(removing)),
-								undefined,
-								texts.removeError,
-							)
-						: Promise.resolve(false)
-				}
-			/>
 		</section>
 	);
 }

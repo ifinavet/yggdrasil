@@ -7,11 +7,11 @@ import { buildTermsPath } from "@workspace/shared/semester/application";
 import { MAX_TERMS_FILE_BYTES } from "@workspace/shared/semester/limits";
 import { Button } from "@workspace/ui/components/button";
 import { Field, FieldDescription, FieldLabel } from "@workspace/ui/components/field";
+import { FileButton } from "@workspace/ui/components/file-button";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation } from "convex/react";
 import { ConvexError } from "convex/values";
-import { ExternalLink, FileText, Upload, X } from "lucide-react";
-import { useRef } from "react";
+import { ExternalLink, FileText, X } from "lucide-react";
 import { toast } from "sonner";
 
 const TOO_LARGE = `Velg en PDF på høyst ${MAX_TERMS_FILE_BYTES / 1024 / 1024} MB.`;
@@ -25,7 +25,6 @@ export function TermsFileField({
 	);
 	const setTermsFile = useMutation(api.semesterPlanning.semesters.mutations.setTermsFile);
 	const { pending, error, run } = useAsyncAction();
-	const input = useRef<HTMLInputElement>(null);
 
 	const upload = (file: File) =>
 		run(
@@ -49,19 +48,6 @@ export function TermsFileField({
 	return (
 		<Field>
 			<FieldLabel htmlFor="semester-terms">Standardvilkår</FieldLabel>
-			<input
-				ref={input}
-				id="semester-terms"
-				type="file"
-				accept="application/pdf"
-				className="sr-only"
-				tabIndex={-1}
-				onChange={(event) => {
-					const file = event.target.files?.[0];
-					event.target.value = "";
-					if (file) void upload(file);
-				}}
-			/>
 			<div className="flex flex-wrap items-center gap-2">
 				{semester.termsFileId ? (
 					<Button asChild variant="outline" size="sm">
@@ -80,15 +66,14 @@ export function TermsFileField({
 						</span>
 					)
 				)}
-				<Button
-					type="button"
-					variant="outline"
-					size="sm"
+				<FileButton
+					id="semester-terms"
+					accept="application/pdf"
 					disabled={locked || pending}
-					onClick={() => input.current?.click()}
+					onSelect={(file) => void upload(file)}
 				>
-					<Upload /> {semester.termsFileId ? "Bytt PDF" : "Last opp PDF"}
-				</Button>
+					{semester.termsFileId ? "Bytt PDF" : "Last opp PDF"}
+				</FileButton>
 				{semester.termsFileId && (
 					<Button
 						type="button"

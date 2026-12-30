@@ -23,7 +23,7 @@ export type Registration = {
 };
 
 export const createColumns = (
-	onDelete: (registrationId: Id<"registrations">) => void,
+	onDelete: (registration: Registration) => void,
 	onRegister: (registrationId: Id<"registrations">, newStatus: string) => void,
 ): ColumnDef<DataTableFeatures, Registration>[] => [
 	{
@@ -87,14 +87,19 @@ export const createColumns = (
 			return (
 				<ConfirmButton
 					trigger={
-						<Button variant="destructive" size="icon">
+						<Button
+							variant="destructive"
+							size="icon"
+							aria-label={`Slett påmeldingen til ${row.original.userName}`}
+						>
 							<Trash className="size-4" />
 						</Button>
 					}
-					title="Er du sikker?"
-					description="Du vil slette denne påmeldingen? Dette er en irreversibel handling, og vil bli loggført."
+					title={`Slette påmeldingen til ${row.original.userName}?`}
+					description="Studenten mister plassen. Slettingen loggføres."
 					confirmLabel="Slett"
-					onConfirm={() => onDelete(row.original.registrationId)}
+					destructive
+					onConfirm={() => onDelete(row.original)}
 				/>
 			);
 		},

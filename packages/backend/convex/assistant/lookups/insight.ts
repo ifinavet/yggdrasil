@@ -11,6 +11,7 @@ import {
 	formatShare,
 	formatShortProgramName,
 	getAttendance,
+	getAverageTurnout,
 	getDemand,
 	type InsightSemester,
 	isSameSemester,
@@ -28,6 +29,7 @@ import { z } from "zod";
 import { api } from "../../_generated/api";
 import type { ActionCtx } from "../../functions";
 import {
+	ARCHIVE_NOTE,
 	defineLookup,
 	type Found,
 	INSIGHT_PATH,
@@ -66,6 +68,9 @@ function getSemesterFigures(semester: InsightSemester, { events, students, reven
 	const isInSemester = (row: { code: string }) => row.code === code;
 	const heldEvents = events.filter((event) => isSemesterEvent(event, semester));
 	const { rate, ...attendance } = getAttendance(heldEvents);
+	const demand = getDemand(heldEvents);
+	const turnout = getAverageTurnout(heldEvents);
+	const isArchived = heldEvents.length > 0 && demand.events === 0;
 	const participation = students.participation.find(isInSemester);
 	const feedback = students.feedback.find(isInSemester);
 	const prikker = students.prikker.semesters.find(isInSemester);
@@ -74,8 +79,14 @@ function getSemesterFigures(semester: InsightSemester, { events, students, reven
 	const sales = revenue.rows.filter(isInSemester);
 	return {
 		eventsHeld: heldEvents.length,
-		registered: sum(heldEvents, ({ registered }) => registered),
-		...pick(getDemand(heldEvents), ["seats", "wanted"]),
+		...(!isArchived && {
+			registered: sum(heldEvents, ({ registered }) => registered),
+			...pick(demand, ["seats", "wanted"]),
+		}),
+		attendedPerEvent:
+			turnout.average === null
+				? undefined
+				: { average: Math.round(turnout.average), events: turnout.measuredCount },
 		attendance: rate === null ? "ikke ført" : { rate: formatShare(rate), ...attendance },
 		uniqueStudents: participation?.students,
 		firstTimeStudents: participation?.first,
@@ -93,7 +104,7 @@ function getSemesterFigures(semester: InsightSemester, { events, students, reven
 }
 
 export const statistics: Lookup = defineLookup({
-	description: `Hent tall per semester siden ${INSIGHT_START_LABEL}: arrangementer, påmeldte, plasser (seats), ønsket medregnet venteliste (wanted), oppmøte, ulike studenter, vurderinger, prikker, søkere til Navet, salg per produkt uten mva, tilbud bedrifter takket nei til, og hva som er avtalt for neste semester. Oppmøte er regnet av de påmeldte på arrangementene der alt oppmøte er ført (eligible av held).`,
+	description: `Hent tall per semester siden ${INSIGHT_START_LABEL}: arrangementer, påmeldte, plasser (seats), ønsket medregnet venteliste (wanted), oppmøte, ulike studenter, vurderinger, prikker, søkere til Navet, salg per produkt uten mva, tilbud bedrifter takket nei til, og hva som er avtalt for neste semester. Oppmøte er regnet av de påmeldte på arrangementene der alt oppmøte er ført (eligible av held). ${ARCHIVE_NOTE}`,
 	input: noInput,
 	find: async (ctx) => {
 		const now = getHourStart(Date.now());
@@ -180,12 +191,10 @@ async function getCompanyStats(ctx: ActionCtx) {
 		ctx.runQuery(insight.companies, { now }),
 	]);
 	const stats = collectCompanyStats(companies, events, null);
-	const recentCodes = new Set(listInsightSemesters(now).slice(-2).map(formatSemesterCode));
 	const reasonsById = new Map<string, string[]>(
-		collectOutboundTargets(stats, recentCodes).map(({ stats: { company }, reasons }) => [
-			company.companyId,
-			reasons,
-		]),
+		collectOutboundTargets(stats, listInsightSemesters(now)).map(
+			({ stats: { company }, reasons }) => [company.companyId, reasons],
+		),
 	);
 	return { stats, reasonsById, applicationSemester: formatInsightSemester(target) };
 }
@@ -233,7 +242,7 @@ async function getCompany(ctx: ActionCtx, name: string) {
 }
 
 export const companies: Lookup = defineLookup({
-	description: `Hent bedriftene Navet har hatt med å gjøre siden ${INSIGHT_START_LABEL}, med salg uten mva. Med navn får du også arrangementene og stillingsannonsene til bedriften, uten navn får du alle for å sammenligne, de som er verdt å kontakte først, og så flest arrangementer. wantedShare er påmeldte og venteliste av plassene. applicationState er søknaden for applicationSemester, og «Ingen søknad» gjelder også en søknad som er avslått eller trukket. outreachReasons er grunnene til å kontakte en bedrift uten søknad, og wouldWorkThere er andelen av svarene (answers) fra studenter som vil jobbe der.`,
+	description: `Hent bedriftene Navet har hatt med å gjøre siden ${INSIGHT_START_LABEL}, med salg uten mva. Med navn får du også arrangementene og stillingsannonsene til bedriften, uten navn får du alle for å sammenligne, de som er verdt å kontakte først, og så flest arrangementer. wantedShare er påmeldte og venteliste av plassene. ${ARCHIVE_NOTE} applicationState er søknaden for applicationSemester, og «Ingen søknad» gjelder også en søknad som er avslått eller trukket. outreachReasons er grunnene til å kontakte en bedrift uten søknad, og wouldWorkThere er andelen av svarene (answers) fra studenter som vil jobbe der.`,
 	input: z.object({
 		name: z.string().min(1).max(100).optional().describe("Navnet på én bedrift."),
 	}),
