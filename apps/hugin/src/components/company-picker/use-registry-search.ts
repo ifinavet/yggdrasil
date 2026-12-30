@@ -4,7 +4,7 @@ import { api } from "@workspace/backend/convex/api";
 import { useAction } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useEffect, useRef, useState } from "react";
-import { companyErrorMessage } from "@/lib/company-error-message";
+import { formatCompanyError } from "@/lib/company-error-message";
 
 export type RegistryHit = FunctionReturnType<
 	typeof api.semesterPlanning.registry.actions.searchCompanies
@@ -39,7 +39,7 @@ export function useRegistrySearch(query: string): { search: SearchState; retry: 
 				if (request === latest.current) setSearch({ status: "done", hits });
 			} catch (error) {
 				if (request === latest.current) {
-					setSearch({ status: "error", message: companyErrorMessage(error) });
+					setSearch({ status: "error", message: formatCompanyError(error) });
 				}
 			}
 		};

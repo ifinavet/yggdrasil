@@ -3,7 +3,7 @@ import { ConvexError, type Infer, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../functions";
-import { unfilteredWriter } from "./database";
+import { getUnfilteredWriter } from "./database";
 import type { detachedApplication } from "./schema";
 import type { DeletionKind, GuardedTable, SoftDeletedTable } from "./tables";
 
@@ -65,7 +65,7 @@ export async function softDelete(
 		throw new ConvexError("Dette er for stort til å slettes herfra.");
 	}
 	const deletedAt = Date.now();
-	const db = unfilteredWriter(ctx);
+	const db = getUnfilteredWriter(ctx);
 	await Promise.all(ids.map((id) => db.patch(id, { deletedAt })));
 	return await recordDeletion(ctx, deletion, deletedAt);
 }

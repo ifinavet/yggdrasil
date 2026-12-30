@@ -8,8 +8,8 @@ import {
 } from "./_generated/server";
 import {
 	type GuardedDatabaseWriter,
-	hideDeletedFromReader,
-	hideDeletedFromWriter,
+	guardDatabaseReader,
+	guardDatabaseWriter,
 } from "./deletions/database";
 
 export {
@@ -23,11 +23,11 @@ export {
 
 export type MutationCtx = Omit<RawMutationCtx, "db"> & { db: GuardedDatabaseWriter };
 
-const reading = customCtx((ctx: { db: Parameters<typeof hideDeletedFromReader>[0] }) => ({
-	db: hideDeletedFromReader(ctx.db),
+const reading = customCtx((ctx: { db: Parameters<typeof guardDatabaseReader>[0] }) => ({
+	db: guardDatabaseReader(ctx.db),
 }));
 const writing = customCtx((ctx: { db: RawMutationCtx["db"] }) => ({
-	db: hideDeletedFromWriter(ctx.db),
+	db: guardDatabaseWriter(ctx.db),
 }));
 
 export const query = customQuery(rawQuery, reading);

@@ -11,8 +11,8 @@ import { CalendarIcon } from "lucide-react";
 import { useState } from "react";
 import type { Matcher } from "react-day-picker";
 
-const YEARS_BACK = 10;
-const YEARS_AHEAD = 5;
+const PAST_YEAR_COUNT = 10;
+const FUTURE_YEAR_COUNT = 5;
 
 export function DatePicker({
 	id,
@@ -23,7 +23,7 @@ export function DatePicker({
 	"aria-invalid": invalid,
 	"aria-describedby": describedBy,
 	disabledDays,
-	yearsAhead = YEARS_AHEAD,
+	futureYearCount = FUTURE_YEAR_COUNT,
 }: Readonly<{
 	id: string;
 	value: string;
@@ -33,13 +33,13 @@ export function DatePicker({
 	"aria-invalid"?: boolean;
 	"aria-describedby"?: string;
 	disabledDays?: Matcher | Matcher[];
-	yearsAhead?: number;
+	futureYearCount?: number;
 }>) {
 	const [open, setOpen] = useState(false);
 	const selected = value ? parseISO(value) : undefined;
 	const thisYear = new Date().getFullYear();
-	const startMonth = new Date(Math.min(thisYear - YEARS_BACK, selected?.getFullYear() ?? thisYear), 0);
-	const endMonth = new Date(Math.max(thisYear + yearsAhead, selected?.getFullYear() ?? thisYear), 11);
+	const startMonth = new Date(Math.min(thisYear - PAST_YEAR_COUNT, selected?.getFullYear() ?? thisYear), 0);
+	const endMonth = new Date(Math.max(thisYear + futureYearCount, selected?.getFullYear() ?? thisYear), 11);
 
 	return (
 		<Popover

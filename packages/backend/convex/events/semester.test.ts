@@ -27,13 +27,13 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-async function fixture() {
+async function createSemesterScenario() {
 	const { t, companyId } = await setup();
 	const editor = await insertUser(t, "kari@ifinavet.no");
 	await grantRole(t, editor._id, "editor");
 	await insertInternal(t, editor._id, "Bedriftskontakt");
 	const foodItem = await insertFoodItem(t);
-	const fields = (eventStart: number) => ({
+	const buildEventFields = (eventStart: number) => ({
 		title: "Testarrangement",
 		teaser: "",
 		description: "",
@@ -51,16 +51,24 @@ async function fixture() {
 	});
 	const getEventSemester = (event: Doc<"events"> | null) =>
 		t.run(async (ctx) => (event?.semesterId ? await ctx.db.get(event.semesterId) : null));
-	const eventById = (id: Id<"events">) => t.run((ctx) => ctx.db.get(id));
-	return { t, companyId, editor, client: asUser(t, editor), fields, getEventSemester, eventById };
+	const loadEventById = (id: Id<"events">) => t.run((ctx) => ctx.db.get(id));
+	return {
+		t,
+		companyId,
+		editor,
+		client: asUser(t, editor),
+		buildEventFields,
+		getEventSemester,
+		loadEventById,
+	};
 }
 
 describe("semester of a new event", () => {
 	it("uses the semester that exists", async () => {
-		const { t, client, fields } = await fixture();
+		const { t, client, buildEventFields } = await createSemesterScenario();
 		const semesterId = await insertSemester(t);
 
-		await client.mutation(create, fields(FEBRUARY));
+		await client.mutation(create, buildEventFields(FEBRUARY));
 
 		expect(await t.run((ctx) => ctx.db.query("events").collect())).toMatchObject([{ semesterId }]);
 		expect(await t.run((ctx) => ctx.db.query("semesters").collect())).toHaveLength(1);
@@ -72,16 +80,16 @@ describe("semester of a new event", () => {
 		["2026-12-31T22:30:00Z", { year: 2026, term: "autumn", status: "closed" }],
 		["2026-12-31T23:30:00Z", { year: 2027, term: "spring", status: "draft" }],
 	])("creates the semester for %s", async (eventStart, semester) => {
-		const { t, client, fields, getEventSemester } = await fixture();
+		const { t, client, buildEventFields, getEventSemester } = await createSemesterScenario();
 
-		await client.mutation(create, fields(Date.parse(eventStart)));
+		await client.mutation(create, buildEventFields(Date.parse(eventStart)));
 
 		const event = await t.run((ctx) => ctx.db.query("events").first());
 		expect(await getEventSemester(event)).toMatchObject(semester);
 	});
 
 	it("takes the semester of the application", async () => {
-		const { t, client } = await fixture();
+		const { t, client } = await createSemesterScenario();
 		const semesterId = await insertSemester(t, { defaultEventStartTime: "16:15" });
 		await insertApplication(t, semesterId, {
 			status: "confirmed",
@@ -98,7 +106,8 @@ describe("semester of a new event", () => {
 
 describe("semester of a moved event", () => {
 	it("follows to another semester together with its place in the plan", async () => {
-		const { t, companyId, client, editor, fields, eventById } = await fixture();
+		const { t, companyId, client, editor, buildEventFields, loadEventById } =
+			await createSemesterScenario();
 		const springId = await insertSemester(t);
 		const autumnId = await insertSemester(t, { term: "autumn", status: "draft" });
 		const eventId = await insertEvent(t, companyId, { eventStart: FEBRUARY });
@@ -106,22 +115,23 @@ describe("semester of a moved event", () => {
 			ctx.db.insert("semesterPlanEvents", { semesterId: springId, eventId, addedBy: editor._id }),
 		);
 
-		await client.mutation(update, { id: eventId, ...fields(SEPTEMBER) });
+		await client.mutation(update, { id: eventId, ...buildEventFields(SEPTEMBER) });
 
-		expect(await eventById(eventId)).toMatchObject({ semesterId: autumnId });
+		expect(await loadEventById(eventId)).toMatchObject({ semesterId: autumnId });
 		expect(await t.run((ctx) => ctx.db.query("semesterPlanEvents").collect())).toMatchObject([
 			{ semesterId: autumnId },
 		]);
 	});
 
 	it("keeps the stored semester when the event moves within a term", async () => {
-		const { t, companyId, client, fields, eventById } = await fixture();
+		const { t, companyId, client, buildEventFields, loadEventById } =
+			await createSemesterScenario();
 		await insertSemester(t);
 		const semesterId = await insertSemester(t, { term: "autumn", status: "draft" });
 		const eventId = await insertEvent(t, companyId, { eventStart: FEBRUARY, semesterId });
 
-		await client.mutation(update, { id: eventId, ...fields(FEBRUARY + 86_400_000) });
+		await client.mutation(update, { id: eventId, ...buildEventFields(FEBRUARY + 86_400_000) });
 
-		expect(await eventById(eventId)).toMatchObject({ semesterId });
+		expect(await loadEventById(eventId)).toMatchObject({ semesterId });
 	});
 });

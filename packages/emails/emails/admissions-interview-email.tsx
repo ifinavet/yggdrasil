@@ -1,5 +1,5 @@
 import { EVENT_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
-import { IFI_ADDRESS, IFI_MAP_URL, roomUrl } from "@workspace/shared/constants/urls";
+import { buildRoomUrl, IFI_ADDRESS, IFI_MAP_URL } from "@workspace/shared/constants/urls";
 import { Link, Section, Text } from "react-email";
 import { EmailButton, EmailLayout } from "../components/email-layout.js";
 export default function AdmissionsInterviewEmail({
@@ -11,7 +11,7 @@ export default function AdmissionsInterviewEmail({
 	calendarUrl,
 	reminder = false,
 	changed = false,
-	roomChangedOnly = false,
+	roomChangedOnly: isRoomOnlyChange = false,
 }: Readonly<{
 	firstName: string;
 	periodTitle: string;
@@ -24,7 +24,7 @@ export default function AdmissionsInterviewEmail({
 	roomChangedOnly?: boolean;
 }>) {
 	const variant =
-		(reminder && "reminder") || (roomChangedOnly && "room") || (changed && "changed") || "invite";
+		(reminder && "reminder") || (isRoomOnlyChange && "room") || (changed && "changed") || "invite";
 	const copy = {
 		reminder: {
 			preview: "Påminnelse om intervju",
@@ -53,7 +53,7 @@ export default function AdmissionsInterviewEmail({
 					Sted: Institutt for informatikk (IFI), <Link href={IFI_MAP_URL}>{IFI_ADDRESS}</Link>
 				</Text>
 				<Text>
-					Rom: <Link href={roomUrl(room)}>{room}</Link>
+					Rom: <Link href={buildRoomUrl(room)}>{room}</Link>
 				</Text>
 			</Section>
 			{calendarUrl && (

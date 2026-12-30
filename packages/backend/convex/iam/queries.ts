@@ -5,15 +5,20 @@ import { asyncMap } from "convex-helpers";
 import type { Doc } from "../_generated/dataModel";
 import { adminRoles, requireRole } from "../auth/accessRights";
 import { query } from "../functions";
-import { fullName } from "../users/names";
-import { googleConfig, slackConfig, slackInviteLink, workspaceDomain } from "./config";
-import { accountName } from "./names";
+import { formatFullName } from "../users/names";
+import {
+	getWorkspaceDomain,
+	readGoogleConfig,
+	readSlackConfig,
+	readSlackInviteLink,
+} from "./config";
+import { findAccountName } from "./names";
 import { isCurrentStage } from "./schema";
 
 const MAX_ROWS = 200;
 const SEARCH_CANDIDATES = 20;
 const SEARCH_RESULTS = 8;
-const connectionFailure = (message?: string) =>
+const isConnectionFailure = (message?: string) =>
 	message?.startsWith("Google avviste innloggingen (") ||
 	message?.startsWith("Google-tilkoblingen feilet.");
 
@@ -22,18 +27,18 @@ export const overview = query({
 	handler: async (ctx) => {
 		await requireRole(ctx, adminRoles);
 
-		const latest = (stage: Doc<"memberAccounts">["stage"]) =>
+		const loadLatestAccounts = (stage: Doc<"memberAccounts">["stage"]) =>
 			ctx.db
 				.query("memberAccounts")
 				.withIndex("by_stage", (q) => q.eq("stage", stage))
 				.order("desc")
 				.take(MAX_ROWS);
 		const [onboarding, active, offboarding, offboarded, cancelled] = await Promise.all([
-			latest("onboarding"),
-			latest("active"),
-			latest("offboarding"),
-			latest("offboarded"),
-			latest("cancelled"),
+			loadLatestAccounts("onboarding"),
+			loadLatestAccounts("active"),
+			loadLatestAccounts("offboarding"),
+			loadLatestAccounts("offboarded"),
+			loadLatestAccounts("cancelled"),
 		]);
 
 		const shown = [
@@ -45,15 +50,15 @@ export const overview = query({
 		];
 		const accounts = await asyncMap(shown, async (account) => ({
 			_id: account._id,
-			name: fullName(await accountName(ctx, account)) || account.workspaceEmail,
+			name: formatFullName(await findAccountName(ctx, account)) || account.workspaceEmail,
 			workspaceEmail: account.workspaceEmail,
 			uioEmail: account.uioEmail,
 			stage: account.stage,
 			google: account.google,
 			welcomeSent: account.welcomeSentAt !== undefined,
 			slackLinked: account.slackUserId !== undefined,
-			lastError: connectionFailure(account.lastError) ? undefined : account.lastError,
-			googleConnectionBlocked: connectionFailure(account.lastError) === true,
+			lastError: isConnectionFailure(account.lastError) ? undefined : account.lastError,
+			googleConnectionBlocked: isConnectionFailure(account.lastError) === true,
 			googleOwner: account.googleOwner,
 			updatedAt: account.updatedAt,
 		}));
@@ -71,14 +76,14 @@ export const overview = query({
 
 		const connection = await ctx.db.query("iamGoogleConnection").unique();
 		const legacyError = [...onboarding, ...active, ...offboarding, ...cancelled]
-			.filter((account) => connectionFailure(account.lastError))
+			.filter((account) => isConnectionFailure(account.lastError))
 			.sort((a, b) => b.updatedAt - a.updatedAt)[0]?.lastError;
 		return {
 			googleConnectionError: connection ? connection.message : legacyError,
-			domain: workspaceDomain(),
-			google: googleConfig() !== null,
-			slack: slackConfig() !== null,
-			slackInvite: slackInviteLink() !== undefined,
+			domain: getWorkspaceDomain(),
+			google: readGoogleConfig() !== null,
+			slack: readSlackConfig() !== null,
+			slackInvite: readSlackInviteLink() !== undefined,
 			accounts,
 			drift: drift.map(({ _id, kind, email, name }) => ({ _id, kind, email, name })),
 		};

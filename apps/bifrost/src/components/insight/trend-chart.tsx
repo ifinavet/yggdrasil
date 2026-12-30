@@ -53,11 +53,11 @@ const RIGHT = 24;
 const PHONE_RIGHT = 10;
 const TICK_CHAR_WIDTH = 6.4;
 const TOP = 14;
-const TOP_WITH_LABELS = 26;
+const LABELLED_TOP_MARGIN = 26;
 const BOTTOM = 24;
 const LINE_LABEL_ROOM = 24;
 
-function dotRadius(hovered: boolean, emphasized: boolean) {
+function getDotRadius(hovered: boolean, emphasized: boolean) {
 	if (hovered) return 6;
 	return emphasized ? 5 : 3.5;
 }
@@ -78,7 +78,7 @@ export function TrendSvg({
 	const phone = useIsPhone();
 	const tip = useTip();
 	const topLabels = phone ? undefined : data.topLabels;
-	const top = topLabels ? TOP_WITH_LABELS : TOP;
+	const top = topLabels ? LABELLED_TOP_MARGIN : TOP;
 	const patternId = useId().replaceAll(":", "");
 	const [hovered, setHovered] = useState<number | null>(null);
 
@@ -224,7 +224,7 @@ export function TrendSvg({
 											key={series.key}
 											cx={x(position)}
 											cy={y(value)}
-											r={dotRadius(hovered === position, open || position === focusPosition)}
+											r={getDotRadius(hovered === position, open || position === focusPosition)}
 											fill={open ? "var(--card)" : series.color}
 											stroke={open ? series.color : "var(--card)"}
 											strokeWidth="2"
@@ -289,14 +289,14 @@ export function TrendSvg({
 							)}
 						</div>
 					);
-					const hoverHandlers = (index: number) => ({
+					const buildHoverHandlers = (index: number) => ({
 						onMouseEnter: () => setHovered(index),
 						onMouseLeave: () => setHovered(null),
 						onFocus: () => setHovered(index),
 						onBlur: () => setHovered(null),
 					});
 					return (
-						<g key={column.code} {...hoverHandlers(position)}>
+						<g key={column.code} {...buildHoverHandlers(position)}>
 							{marks}
 							{aheadMarks}
 							<rect
@@ -413,7 +413,7 @@ function FocusValue({
 	);
 }
 
-function visibleAhead(data: TrendData, season: SeasonFilter) {
+function listAheadLayers(data: TrendData, season: SeasonFilter) {
 	return (data.ahead ?? []).filter((layer) =>
 		data.columns.some(
 			(column, index) =>
@@ -434,7 +434,7 @@ export function TrendTable({
 	lastYearLabel?: string;
 }>) {
 	const hasBases = (data.bases ?? []).some(Boolean);
-	const ahead = visibleAhead(data, season);
+	const ahead = listAheadLayers(data, season);
 	const head = [
 		{ label: "Semester" },
 		...data.series.map((series) => ({ label: series.name, right: true })),
@@ -475,7 +475,7 @@ export function TrendTable({
 	return <InsightTable head={head} rows={rows} />;
 }
 
-export function trendLegend(
+export function buildTrendLegend(
 	data: TrendData,
 	{
 		kind = "line",
@@ -496,10 +496,10 @@ export function trendLegend(
 				)),
 		);
 	}
-	const openVisible = data.columns.some(
+	const hasOpenColumn = data.columns.some(
 		(column) => column.open && (season === "all" || column.season === season),
 	);
-	if (openVisible) {
+	if (hasOpenColumn) {
 		items.push(
 			kind === "bar"
 				? { name: "Hittil i semesteret", color: data.series[0]?.color, mark: "hatch" }
@@ -508,7 +508,7 @@ export function trendLegend(
 		if (data.lastYear) items.push({ name: "Samme dato i fjor", mark: "dashed" });
 	}
 	items.push(
-		...visibleAhead(data, season).map(
+		...listAheadLayers(data, season).map(
 			(layer): Legend => ({
 				name: layer.name,
 				color: layer.color,
@@ -524,7 +524,7 @@ export function TrendPanel({
 	data,
 	legend,
 	controls,
-	alwaysShowControls,
+	alwaysShowControls: areControlsPinned,
 	lastYearLabel,
 	...options
 }: TrendOptions & {
@@ -540,8 +540,8 @@ export function TrendPanel({
 		<InsightPanel
 			title={title}
 			controls={controls}
-			alwaysShowControls={alwaysShowControls}
-			legend={trendLegend(data, { kind: options.kind, season: options.season, names: legend })}
+			alwaysShowControls={areControlsPinned}
+			legend={buildTrendLegend(data, { kind: options.kind, season: options.season, names: legend })}
 			table={
 				<TrendTable
 					data={data}

@@ -1,11 +1,11 @@
-import { formerMemberCutoff } from "@workspace/shared/organization";
+import { getFormerMemberCutoff } from "@workspace/shared/organization";
 import { v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { adminRoles, requireRole } from "../../auth/accessRights";
 import { purge, withDeleted } from "../../deletions/database";
 import { internalMutation, type MutationCtx, type QueryCtx, query } from "../../functions";
-import { accountForUser, usersWithEmail } from "../../iam/accounts";
-import { internalForUser } from "./helper";
+import { findUserAccount, findUsersByEmail } from "../../iam/accounts";
+import { findInternalByUser } from "./helper";
 import { groupName } from "./membership";
 
 const MAX_LISTED = 200;
@@ -27,10 +27,10 @@ export const list = query({
 				const { _id, userId, deletedAt } = row;
 				const [user, current] = await Promise.all([
 					ctx.db.get(userId),
-					internalForUser(ctx, userId),
+					findInternalByUser(ctx, userId),
 				]);
 				if (!user || user.deleted || current || deletedAt === undefined) return null;
-				const account = await accountForUser(ctx, userId, user.email);
+				const account = await findUserAccount(ctx, userId, user.email);
 				return {
 					_id,
 					firstName: user.firstName,
@@ -46,7 +46,7 @@ export const list = query({
 	},
 });
 
-async function removedRows(ctx: QueryCtx, userIds: readonly Id<"users">[]) {
+async function findRemovedInternals(ctx: QueryCtx, userIds: readonly Id<"users">[]) {
 	const rows = await Promise.all(
 		[...new Set(userIds)].map((userId) =>
 			withDeleted(ctx)
@@ -61,12 +61,12 @@ async function removedRows(ctx: QueryCtx, userIds: readonly Id<"users">[]) {
 		.sort((a, b) => (b.deletedAt ?? 0) - (a.deletedAt ?? 0));
 }
 
-async function onboardingUserIds(ctx: QueryCtx, account: Doc<"memberAccounts">) {
+async function findOnboardingUserIds(ctx: QueryCtx, account: Doc<"memberAccounts">) {
 	const emails = [account.workspaceEmail, account.uioEmail].filter((email) => email !== undefined);
-	return (await usersWithEmail(ctx, emails)).map(({ _id }) => _id);
+	return (await findUsersByEmail(ctx, emails)).map(({ _id }) => _id);
 }
 
-function latestContact(
+function pickLatestContact(
 	account: Doc<"memberAccounts">,
 	removed: readonly Doc<"internals">[],
 ): Pick<Doc<"internals">, "contact" | "contactHistory"> {
@@ -74,9 +74,12 @@ function latestContact(
 	return { contact: source?.contact, contactHistory: source?.contactHistory };
 }
 
-export async function onboardingContact(ctx: QueryCtx, account: Doc<"memberAccounts">) {
-	if (account.contact) return latestContact(account, []);
-	return latestContact(account, await removedRows(ctx, await onboardingUserIds(ctx, account)));
+export async function loadOnboardingContact(ctx: QueryCtx, account: Doc<"memberAccounts">) {
+	if (account.contact) return pickLatestContact(account, []);
+	return pickLatestContact(
+		account,
+		await findRemovedInternals(ctx, await findOnboardingUserIds(ctx, account)),
+	);
 }
 
 export async function claimContact(
@@ -84,22 +87,27 @@ export async function claimContact(
 	account: Doc<"memberAccounts">,
 	userId: Id<"users">,
 ) {
-	const removed = await removedRows(ctx, [userId, ...(await onboardingUserIds(ctx, account))]);
+	const removed = await findRemovedInternals(ctx, [
+		userId,
+		...(await findOnboardingUserIds(ctx, account)),
+	]);
 	await Promise.all(removed.map((row) => purge(ctx, row._id)));
-	return latestContact(account, removed);
+	return pickLatestContact(account, removed);
 }
 
-export const purgeExpired = internalMutation({
+export const purgeExpiredMembers = internalMutation({
 	args: {},
 	returns: v.null(),
 	handler: async (ctx) => {
 		const expired = await withDeleted(ctx)
 			.query("internals")
 			.withIndex("by_deletedAt", (q) =>
-				q.gt("deletedAt", 0).lt("deletedAt", formerMemberCutoff(Date.now())),
+				q.gt("deletedAt", 0).lt("deletedAt", getFormerMemberCutoff(Date.now())),
 			)
 			.take(PURGE_BATCH);
 		await Promise.all(expired.map((row) => purge(ctx, row._id)));
 		return null;
 	},
 });
+
+export { purgeExpiredMembers as purgeExpired };

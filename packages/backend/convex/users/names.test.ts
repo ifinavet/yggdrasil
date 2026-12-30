@@ -25,7 +25,7 @@ function rename(t: TestBackend, firstName: string | null, lastName: string | nul
 	});
 }
 
-async function namedPerson() {
+async function createNamedPerson() {
 	const { t } = await setup();
 	const user = await insertUser(t, "kari@example.com", {
 		externalId: "kari",
@@ -40,7 +40,7 @@ async function namedPerson() {
 
 describe("a changed name", () => {
 	it("reaches the student list and the search", async () => {
-		const { t, studentId, admin } = await namedPerson();
+		const { t, studentId, admin } = await createNamedPerson();
 		await givePoints(t, studentId, 1);
 
 		await rename(t, " Kari ", "Ny ");
@@ -58,7 +58,7 @@ describe("a changed name", () => {
 	});
 
 	it("keeps the known name when Clerk has none", async () => {
-		const { t, admin } = await namedPerson();
+		const { t, admin } = await createNamedPerson();
 
 		await rename(t, null, null);
 
@@ -78,9 +78,12 @@ describe("student search", () => {
 		["user without a student profile", "Uten", []],
 		["unknown name", "Finnesikke", []],
 	])("finds by %s", async (_case, search, expected) => {
-		const { t, admin } = await namedPerson();
-		const other = await insertUser(t, "ola@example.com", { firstName: "Ola", lastName: "Gammel" });
-		await insertStudent(t, other._id);
+		const { t, admin } = await createNamedPerson();
+		const secondUser = await insertUser(t, "ola@example.com", {
+			firstName: "Ola",
+			lastName: "Gammel",
+		});
+		await insertStudent(t, secondUser._id);
 		await insertUser(t, "uten@example.com", { firstName: "Uten", lastName: "Profil" });
 
 		const result = await admin.query(api.users.students.queries.getAllPaged, {

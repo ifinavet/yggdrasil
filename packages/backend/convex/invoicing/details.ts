@@ -1,8 +1,8 @@
 import { DEFAULT_VAT_RATE } from "@workspace/shared/products";
-import { osloToday } from "@workspace/shared/time";
+import { getOsloDay } from "@workspace/shared/time";
 import type { Doc, Id } from "../_generated/dataModel";
 import { resolveBilling } from "../companies/billingAddresses";
-import { sponsorStatus } from "../companies/sponsorship";
+import { getSponsorStatus } from "../companies/sponsorship";
 import type { QueryCtx } from "../functions";
 import { findProduct } from "../products/helpers";
 import type { InvoiceDetails } from "./schema";
@@ -69,7 +69,7 @@ async function resolveEventInvoice(
 	const event = application?.eventId ? await ctx.db.get(application.eventId) : null;
 	if (application?.status !== "confirmed" || !event) return { kind: "cancel" };
 	const host = await ctx.db.get(event.hostingCompany);
-	const sponsor = sponsorStatus(host, event.eventStart);
+	const sponsor = getSponsorStatus(host, event.eventStart);
 	if (sponsor === "exempt") return { kind: "cancel" };
 	if (!host) {
 		return invoice.cancelledForSponsor
@@ -103,7 +103,7 @@ async function resolveEventInvoice(
 				billingDetails: billing.address,
 				ehfInvoice: application.billing.ehfInvoice,
 			},
-			invoiceText: `${event.title}, ${osloToday(event.eventStart)}`,
+			invoiceText: `${event.title}, ${getOsloDay(event.eventStart)}`,
 			yourReference: billing.reference,
 			line: {
 				description: event.product?.name ?? product.name,

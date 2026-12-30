@@ -1,10 +1,10 @@
 import { api } from "@workspace/backend/convex/api";
-import { huginUrl } from "@workspace/shared/constants/hugin-url";
-import { semesterName } from "@workspace/shared/semester/labels";
+import { getHuginUrl } from "@workspace/shared/constants/hugin-url";
+import { formatSemesterName } from "@workspace/shared/semester/labels";
 import {
-	defaultApplicationSemester,
 	formatDay,
-	osloToday,
+	getOsloDay,
+	pickDefaultSemester,
 	type SemesterRef,
 } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
@@ -22,8 +22,8 @@ export default async function ApplyForEventCard() {
 	"use cache";
 	cacheLife("minutes");
 
-	const today = osloToday(Date.now());
-	const semester = defaultApplicationSemester(
+	const today = getOsloDay(Date.now());
+	const semester = pickDefaultSemester(
 		today,
 		await fetchQuery(api.semesterPlanning.semesters.queries.listOpenForApplications, {}),
 	);
@@ -35,7 +35,7 @@ export default async function ApplyForEventCard() {
 					Legg igjen e-posten deres, så sier vi ifra så fort dere kan søke om bedriftsarrangement.
 				</p>
 				<Button size="lg" variant="contrast" className="w-full sm:w-fit" asChild>
-					<a href={`${huginUrl()}/bestill-bedpres`}>
+					<a href={`${getHuginUrl()}/bestill-bedpres`}>
 						Gi oss beskjed <ArrowRight aria-hidden />
 					</a>
 				</Button>
@@ -49,7 +49,7 @@ export default async function ApplyForEventCard() {
 export function ApplyForEventCardContent({
 	semester,
 	today,
-	href = `${huginUrl()}/bestill-bedpres`,
+	href = `${getHuginUrl()}/bestill-bedpres`,
 	className,
 }: Readonly<{
 	semester: SemesterRef & { applicationDeadline: string };
@@ -64,7 +64,7 @@ export function ApplyForEventCardContent({
 		<ContainerCard className={cn(CARD, className)}>
 			<Heading className="text-primary">
 				Søk om bedriftsarrangement{" "}
-				{semesterName(semester.term, semester.year, { inSentence: true })}
+				{formatSemesterName(semester.term, semester.year, { inSentence: true })}
 			</Heading>
 			<p className="text-base">
 				{deadlinePassed ? "Søknadsfristen var" : "Søknadsfrist"}

@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { DATE_PATTERNS, formatOsloDate, jobListingLatestDeadline } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate, getLatestListingDeadline } from "@workspace/shared/time";
 import { useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
 import { usePostHog } from "posthog-js/react";
@@ -11,7 +11,7 @@ import { toJobListingMutationArgs } from "@/components/job-listings/job-listings
 import type { JobListingFormValues } from "@/constants/schemas/job-listing-form-schema";
 
 export default function NewJobListingForm() {
-	const latestDeadline = new Date(jobListingLatestDeadline(Date.now()));
+	const latestDeadline = new Date(getLatestListingDeadline(Date.now()));
 
 	const defaultValues: JobListingFormValues = {
 		title: "",

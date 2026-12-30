@@ -1,8 +1,7 @@
 import { MIDGARD_URL } from "@workspace/shared/constants";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { collectEmails, extractToken, sentEmails } from "../../test/confirmationEmails";
+import { collectEmails, extractToken, mockEmailSending } from "../../test/confirmationEmails";
 import {
-	applicationById,
 	asUser,
 	BILLING_ADDRESS,
 	getProductId,
@@ -11,6 +10,7 @@ import {
 	insertInternal,
 	insertUser,
 	listActivity,
+	loadApplication,
 	setup,
 	uploadLogo,
 } from "../../test/fixtures";
@@ -46,7 +46,7 @@ describe("the whole journey", () => {
 		await editor.mutation(semesters.setStatus, { semesterId, status: "open" });
 
 		stubRegistries();
-		const sendEmail = sentEmails();
+		const sendEmail = mockEmailSending();
 		await t.action(api.semesterPlanning.applications.submit.submit, {
 			semesterId,
 			submissionId: "journey-submission-1",
@@ -96,7 +96,7 @@ describe("the whole journey", () => {
 		await t.run((ctx) => ctx.db.patch(companyId, { orgNumber: Number(VALID_ORG_NUMBER) }));
 		const eventId = await editor.mutation(applications.createEvent, { applicationId });
 
-		const final = await applicationById(t, applicationId);
+		const final = await loadApplication(t, applicationId);
 		expect(final).toMatchObject({ status: "confirmed", assignedDate: "2027-02-16", eventId });
 		expect(await t.run((ctx) => ctx.db.get(eventId))).toMatchObject({
 			eventStart: Date.parse("2027-02-16T15:15:00Z"),
@@ -108,7 +108,7 @@ describe("the whole journey", () => {
 			),
 		).toEqual([
 			"semesterPlanning/interest/emails:notifyApplicationsOpen",
-			"semesterPlanning/applications/confirmation:purgeExpired",
+			"semesterPlanning/applications/confirmation:purgeExpiredConfirmations",
 			"iam/notifications:sendMessage",
 		]);
 

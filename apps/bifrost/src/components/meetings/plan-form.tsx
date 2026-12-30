@@ -2,7 +2,7 @@
 
 import { useForm } from "@tanstack/react-form";
 import { meetingPlanSchema } from "@workspace/shared/board-meetings";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { FieldError } from "@workspace/ui/components/field";
 import { DateField, TextField } from "@workspace/ui/components/form-fields";
@@ -28,7 +28,7 @@ export function PlanForm({
 			try {
 				await onSubmit(value);
 			} catch (error) {
-				setSaveError(convexErrorMessage(error, "Kunne ikke lagre møtet. Prøv igjen."));
+				setSaveError(getConvexErrorMessage(error, "Kunne ikke lagre møtet. Prøv igjen."));
 			}
 		},
 	});

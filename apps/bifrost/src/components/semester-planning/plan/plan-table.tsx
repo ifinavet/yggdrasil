@@ -13,7 +13,7 @@ import { Lock } from "lucide-react";
 import { Fragment } from "react";
 import { LIST_HEAD } from "@/components/common/table-classes";
 import { ProductName } from "@/components/products/product-name";
-import { monthLabel } from "../format";
+import { formatMonthLabel } from "../format";
 import type { PlanDay } from "./plan-days";
 import {
 	CompanyName,
@@ -51,8 +51,9 @@ export function PlanTable({
 			</TableHeader>
 			<TableBody>
 				{days.map((day, index) => {
-					const month = monthLabel(day.date);
-					const newMonth = index === 0 || monthLabel(days[index - 1]?.date ?? day.date) !== month;
+					const month = formatMonthLabel(day.date);
+					const newMonth =
+						index === 0 || formatMonthLabel(days[index - 1]?.date ?? day.date) !== month;
 					const monthRow = newMonth && (
 						<TableRow className="hover:bg-transparent">
 							<TableHead

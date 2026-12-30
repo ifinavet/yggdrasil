@@ -1,12 +1,12 @@
 import { BIFROST_LOCAL_URL, BIFROST_URL } from "@workspace/shared/constants";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { admissionApplicationFixture } from "../../../test/admissions-fixtures";
+import { createApplicationFixture } from "../../../test/admissions-fixtures";
 import { notifyApplicationDeadline, notifyClosed } from "../notices";
-import { dueBoardReminder } from "../rules";
+import { findDueBoardReminder } from "../rules";
 
 vi.mock("../rules", async (original) => ({
 	...(await original<typeof import("../rules")>()),
-	dueBoardReminder: vi.fn(),
+	findDueBoardReminder: vi.fn(),
 }));
 
 afterEach(() => {
@@ -36,13 +36,13 @@ describe.each([
 			vi.stubEnv("APP_ENV", appEnv);
 			vi.stubEnv("CONVEX_CLOUD_URL", "http://127.0.0.1:3210");
 		}
-		const { t, periodId } = await admissionApplicationFixture();
+		const { t, periodId } = await createApplicationFixture();
 
 		const texts = await t.run(async (ctx) => {
 			const period = await ctx.db.get(periodId);
 			if (!period) throw new Error("Missing period");
 			if (reminder) {
-				vi.mocked(dueBoardReminder).mockReturnValue(reminder);
+				vi.mocked(findDueBoardReminder).mockReturnValue(reminder);
 				await notifyApplicationDeadline(ctx, period);
 			} else await notifyClosed(ctx, { ...period, closeSummary });
 			const messages = await ctx.db.query("slackSystemDeliveries").collect();

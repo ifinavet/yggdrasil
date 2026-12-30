@@ -1,46 +1,48 @@
 import { z } from "zod";
 
-import { asciiSlug } from "../utils/slug";
+import { buildAsciiSlug } from "../utils/slug";
 
 export function normalizeEmail(email: string) {
 	return email.trim().toLowerCase();
 }
 
-export function emailDomain(email: string) {
+export function getEmailDomain(email: string) {
 	return normalizeEmail(email).split("@")[1] ?? "";
 }
 
 export function isUioEmail(email: string) {
-	const domain = emailDomain(email);
+	const domain = getEmailDomain(email);
 	return domain === "uio.no" || domain.endsWith(".uio.no");
 }
 
 export function suggestWorkspaceEmail(firstName: string, lastName: string, domain: string) {
-	const local = [asciiSlug(firstName, "."), asciiSlug(lastName, ".")].filter(Boolean).join(".");
+	const local = [buildAsciiSlug(firstName, "."), buildAsciiSlug(lastName, ".")]
+		.filter(Boolean)
+		.join(".");
 	return local ? `${local}@${domain}` : "";
 }
 
-const requiredName = (message: string) => z.string().trim().min(1, message).max(100, message);
+const buildNameSchema = (message: string) => z.string().trim().min(1, message).max(100, message);
 
-const emailAddress = () =>
+const buildNormalizedEmailSchema = () =>
 	z.string().trim().toLowerCase().pipe(z.email("Skriv en gyldig e-postadresse."));
 
-export const uioEmailSchema = emailAddress().refine(
+export const uioEmailSchema = buildNormalizedEmailSchema().refine(
 	isUioEmail,
 	"Bruk UiO-adressen, den som slutter på uio.no.",
 );
 
-export function onboardingSchema(domain: string | null) {
+export function buildOnboardingSchema(domain: string | null) {
 	return z.object({
-		firstName: requiredName("Skriv fornavnet."),
-		lastName: requiredName("Skriv etternavnet."),
+		firstName: buildNameSchema("Skriv fornavnet."),
+		lastName: buildNameSchema("Skriv etternavnet."),
 		uioEmail: uioEmailSchema,
-		workspaceEmail: emailAddress().refine(
-			(email) => domain === null || emailDomain(email) === domain,
+		workspaceEmail: buildNormalizedEmailSchema().refine(
+			(email) => domain === null || getEmailDomain(email) === domain,
 			domain ? `Adressen må slutte på @${domain}.` : "Skriv en gyldig e-postadresse.",
 		),
 		group: z.string().trim().min(1, "Velg en gruppe."),
 	});
 }
 
-export type OnboardingInput = z.input<ReturnType<typeof onboardingSchema>>;
+export type OnboardingInput = z.input<ReturnType<typeof buildOnboardingSchema>>;

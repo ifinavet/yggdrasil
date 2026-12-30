@@ -11,7 +11,7 @@ import {
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
 
-async function fixture() {
+async function createCompanyAdmin() {
 	const { t, companyId } = await setup();
 	const admin = await insertUser(t, "admin@example.test");
 	await grantRole(t, admin._id, "admin");
@@ -20,7 +20,7 @@ async function fixture() {
 
 describe("updateMainSponsor", () => {
 	it("announces only each new sponsor assignment", async () => {
-		const { t, companyId, admin } = await fixture();
+		const { t, companyId, admin } = await createCompanyAdmin();
 		const company = await t.run((ctx) => ctx.db.get(companyId));
 		if (!company) throw new Error("Company was not created");
 		const nextCompanyId = await t.run((ctx) =>
@@ -60,7 +60,7 @@ async function storeFile(t: TestBackend, contentType: string, bytes = 4) {
 
 describe("uploadCompanyLogo", () => {
 	it("stores a logo within the shared rules", async () => {
-		const { t, admin } = await fixture();
+		const { t, admin } = await createCompanyAdmin();
 		const id = await storeFile(t, "image/webp");
 		const logoId = await admin.mutation(api.companies.mutations.uploadCompanyLogo, {
 			id,
@@ -71,7 +71,7 @@ describe("uploadCompanyLogo", () => {
 	});
 
 	it("refuses a file type the shared rules do not allow", async () => {
-		const { t, admin } = await fixture();
+		const { t, admin } = await createCompanyAdmin();
 		const id = await storeFile(t, "image/gif");
 		const message = await getRefusalMessage(
 			admin.mutation(api.companies.mutations.uploadCompanyLogo, { id, name: "Acme" }),
@@ -80,7 +80,7 @@ describe("uploadCompanyLogo", () => {
 	});
 
 	it("refuses a logo above the stored size limit", async () => {
-		const { t, admin } = await fixture();
+		const { t, admin } = await createCompanyAdmin();
 		const id = await storeFile(t, "image/png", LOGO_MAX_BYTES + 1);
 		const message = await getRefusalMessage(
 			admin.mutation(api.companies.mutations.uploadCompanyLogo, { id, name: "Acme" }),

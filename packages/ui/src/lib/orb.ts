@@ -69,7 +69,7 @@ export function createOrb(initial: OrbActivity) {
 			strengths[name] = lerp(strengths[name], name === activity ? 1 : 0, share);
 	}
 
-	const frame: ModeFrame = (size, time, options) => {
+	const renderFrame: ModeFrame = (size, time, options) => {
 		morph(time);
 		const { listening, searching, solving } = strengths;
 		const { latRings = 7, lonDensity = 19, rBase = 0.9, rDepth = 2.5, rBoost = 1.5 } = options;
@@ -110,7 +110,7 @@ export function createOrb(initial: OrbActivity) {
 	};
 
 	return {
-		frame,
+		renderFrame,
 		show(next: OrbActivity) {
 			activity = next;
 		},

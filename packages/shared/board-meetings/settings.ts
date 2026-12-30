@@ -25,7 +25,7 @@ export const meetingPlanSchema = z.object({
 	room: meetingRoomSchema,
 });
 
-const linkedItem = (message: string) =>
+const buildLinkedItemSchema = (message: string) =>
 	z.object({ id: z.string(), name: z.string() }).refine(({ id }) => id !== "", message);
 
 export const meetingSettingsSchema = z
@@ -42,8 +42,8 @@ export const meetingSettingsSchema = z
 			NOTICE_DAYS.map((days) => z.literal(days)),
 			"Velg når innkallingen sendes.",
 		),
-		channel: linkedItem("Velg en Slack-kanal."),
-		template: linkedItem("Velg en mal."),
+		channel: buildLinkedItemSchema("Velg en Slack-kanal."),
+		template: buildLinkedItemSchema("Velg en mal."),
 	})
 	.superRefine(({ firstDate, lastDate }, context) => {
 		if (!isIsoDate(firstDate) || !isIsoDate(lastDate)) return;

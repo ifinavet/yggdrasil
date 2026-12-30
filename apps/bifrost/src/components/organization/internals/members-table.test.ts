@@ -1,9 +1,9 @@
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { describe, expect, it } from "vitest";
 import type { ActiveMember } from "./members";
-import { membersTable } from "./members-table";
+import { buildMembersTable } from "./members-table";
 
-const member = (fullName: string, fields: Partial<ActiveMember> = {}): ActiveMember => ({
+const createMember = (fullName: string, fields: Partial<ActiveMember> = {}): ActiveMember => ({
 	_id: fullName as Id<"internals">,
 	userId: fullName as Id<"users">,
 	pending: false,
@@ -23,12 +23,12 @@ const member = (fullName: string, fields: Partial<ActiveMember> = {}): ActiveMem
 	...fields,
 });
 
-const rows = (members: readonly ActiveMember[]) =>
-	membersTable(members)
+const splitTableRows = (members: readonly ActiveMember[]) =>
+	buildMembersTable(members)
 		.split("\n")
 		.map((row) => row.split("\t"));
 
-describe("membersTable", () => {
+describe("buildMembersTable", () => {
 	it("has the columns and blocks of the sheet", () => {
 		const headings = [
 			"Navn",
@@ -41,9 +41,9 @@ describe("membersTable", () => {
 			"UiO kortnummer",
 		];
 		expect(
-			rows([
-				member("Per"),
-				member("Ada", {
+			splitTableRows([
+				createMember("Per"),
+				createMember("Ada", {
 					position: "Leder",
 					group: "Styret",
 					uioEmail: "ada@uio.no",
@@ -55,7 +55,7 @@ describe("membersTable", () => {
 						cardNumber: "UBO 0000013",
 					},
 				}),
-				member("Bo", { group: "Bedrift" }),
+				createMember("Bo", { group: "Bedrift" }),
 			]),
 		).toEqual([
 			["", ...headings],
@@ -84,14 +84,18 @@ describe("membersTable", () => {
 		["tabs and line breaks", "UBO\t1\n2", "UBO 1 2"],
 		["a plain number", "1234567", "1234567"],
 	])("keeps %s in one text cell", (_case, cardNumber, expected) => {
-		expect(rows([member("Per", { contact: { cardNumber } })])[1]?.at(-1)).toBe(expected);
+		expect(splitTableRows([createMember("Per", { contact: { cardNumber } })])[1]?.at(-1)).toBe(
+			expected,
+		);
 	});
 
 	it("keeps the plus of a foreign number", () => {
-		expect(rows([member("Per", { contact: { phone: "+46701234567" } })])[1]?.[3]).toMatch(/^'\+46/);
+		expect(
+			splitTableRows([createMember("Per", { contact: { phone: "+46701234567" } })])[1]?.[3],
+		).toMatch(/^'\+46/);
 	});
 
 	it("is empty without members", () => {
-		expect(membersTable([])).toBe("");
+		expect(buildMembersTable([])).toBe("");
 	});
 });

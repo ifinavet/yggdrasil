@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import {
@@ -24,7 +24,7 @@ import { useMutation, useQuery } from "convex/react";
 import { CalendarPlus, Download } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { shortDayTitle } from "../format";
+import { formatShortDayTitle } from "../format";
 
 export function AddPlanEventButton({ semester }: Readonly<{ semester: Doc<"semesters"> }>) {
 	const [open, setOpen] = useState(false);
@@ -44,7 +44,7 @@ export function AddPlanEventButton({ semester }: Readonly<{ semester: Doc<"semes
 			await addEvent({ semesterId: semester._id, eventId });
 			toast.success(`«${title}» er lagt til i planen.`);
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke legge arrangementet til i planen."));
+			toast.error(getConvexErrorMessage(error, "Kunne ikke legge arrangementet til i planen."));
 		} finally {
 			setPending(false);
 		}
@@ -61,7 +61,7 @@ export function AddPlanEventButton({ semester }: Readonly<{ semester: Doc<"semes
 			);
 			setOpen(false);
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke importere arrangementene."));
+			toast.error(getConvexErrorMessage(error, "Kunne ikke importere arrangementene."));
 		} finally {
 			setPending(false);
 		}
@@ -105,7 +105,7 @@ export function AddPlanEventButton({ semester }: Readonly<{ semester: Doc<"semes
 									</span>
 								</span>
 								<span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-									{shortDayTitle(event.date)}
+									{formatShortDayTitle(event.date)}
 								</span>
 							</CommandItem>
 						))}

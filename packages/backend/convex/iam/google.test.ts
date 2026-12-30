@@ -1,6 +1,6 @@
 import { exportPKCS8, generateKeyPair } from "jose";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { googleClient } from "./google";
+import { createGoogleClient } from "./google";
 
 const config = {
 	serviceAccountEmail: "service@example.test",
@@ -32,7 +32,7 @@ describe("Google diagnostics", () => {
 				);
 			}),
 		);
-		const error = await googleClient(config, status)
+		const error = await createGoogleClient(config, status)
 			.listUsers()
 			.catch((error: Error) => error);
 		expect(error).toBeInstanceOf(Error);
@@ -47,7 +47,7 @@ describe("Google diagnostics", () => {
 		"retains HTTP context for malformed errors: %s",
 		async (body) => {
 			vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body, { status: 502 })));
-			await expect(googleClient(config).listUsers()).rejects.toThrow(
+			await expect(createGoogleClient(config).listUsers()).rejects.toThrow(
 				"Google avviste innloggingen (502).",
 			);
 		},
@@ -63,7 +63,7 @@ describe("Google diagnostics", () => {
 					Response.json({ error: { message: "Not authorized secret-token" } }, { status: 403 }),
 				),
 		);
-		await expect(googleClient(config, status).listUsers()).rejects.toThrow(
+		await expect(createGoogleClient(config, status).listUsers()).rejects.toThrow(
 			"Google svarte 403 da vi skulle liste kontoene. Not authorized [redacted]",
 		);
 		expect(status).toHaveBeenCalledWith(undefined, expect.any(Number));
@@ -87,7 +87,7 @@ it.each([
 				),
 			);
 		vi.stubGlobal("fetch", fetch);
-		await expect(googleClient(config, status).listUsers()).rejects.toThrow(
+		await expect(createGoogleClient(config, status).listUsers()).rejects.toThrow(
 			`Google avviste innloggingen (${httpStatus}). ${code}: Rejected delegation`,
 		);
 		expect(fetch).toHaveBeenCalledTimes(1);
@@ -109,7 +109,7 @@ it("uses delegated Directory credentials once and rejects empty access tokens", 
 		return Response.json({ access_token: "" });
 	});
 	vi.stubGlobal("fetch", fetch);
-	await expect(googleClient(config, status).listUsers()).rejects.toThrow(
+	await expect(createGoogleClient(config, status).listUsers()).rejects.toThrow(
 		"Google returnerte ikke et tilgangstoken",
 	);
 	expect(fetch).toHaveBeenCalledTimes(1);

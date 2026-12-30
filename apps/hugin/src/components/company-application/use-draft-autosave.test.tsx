@@ -1,30 +1,30 @@
 import { act, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { emptyDraft } from "@/lib/company-application";
+import { createEmptyDraft } from "@/lib/company-application";
 import { loadDraft } from "@/lib/company-application-storage";
 import { useDraftAutosave } from "./use-draft-autosave";
 
-let startedWith: string | undefined;
+let initialDescription: string | undefined;
 let type: (description: string) => void = () => {};
-let switchSemester: (semesterId: string, saveFirst: boolean) => void = () => {};
+let switchSemester: (semesterId: string, shouldSave: boolean) => void = () => {};
 
 function Form({
 	semesterId,
 	onSwitch,
 }: Readonly<{ semesterId: string; onSwitch: (id: string, save?: () => void) => void }>) {
 	const [initial] = useState(
-		() => loadDraft(semesterId) ?? { submissionId: `${semesterId}-id`, values: emptyDraft() },
+		() => loadDraft(semesterId) ?? { submissionId: `${semesterId}-id`, values: createEmptyDraft() },
 	);
 	const [values, setValues] = useState(initial.values);
 	const sent = useRef(false);
-	const saveDraftNow = useDraftAutosave(
+	const flushDraft = useDraftAutosave(
 		{ semesterId, submissionId: initial.submissionId, values },
 		sent,
 	);
-	startedWith = initial.values.description;
+	initialDescription = initial.values.description;
 	type = (description) => setValues((current) => ({ ...current, description }));
-	switchSemester = (id, saveFirst) => onSwitch(id, saveFirst ? saveDraftNow : undefined);
+	switchSemester = (id, shouldSave) => onSwitch(id, shouldSave ? flushDraft : undefined);
 	return null;
 }
 
@@ -68,13 +68,13 @@ describe("useDraftAutosave", () => {
 		act(() => type("Skrevet rett før byttet"));
 		act(() => switchSemester("autumn", true));
 
-		expect(startedWith).toBe("Skrevet rett før byttet");
+		expect(initialDescription).toBe("Skrevet rett før byttet");
 	});
 
 	it("would start the next semester from older answers without saving first", () => {
 		act(() => type("Skrevet rett før byttet"));
 		act(() => switchSemester("autumn", false));
 
-		expect(startedWith).not.toBe("Skrevet rett før byttet");
+		expect(initialDescription).not.toBe("Skrevet rett før byttet");
 	});
 });

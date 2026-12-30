@@ -2,8 +2,8 @@ import { isActiveStatus } from "@workspace/shared/semester/labels";
 import { v } from "convex/values";
 import { query } from "../../functions";
 import { semesterTerm, venue } from "../schema";
-import { requireSemester, termsLink } from "../semesters/helper";
-import { findOfferByToken, requestableDates } from "./helper";
+import { buildTermsLink, requireSemester } from "../semesters/helper";
+import { findOfferByToken, listRequestableDates } from "./helper";
 
 export const getByToken = query({
 	args: { token: v.string() },
@@ -43,7 +43,7 @@ export const getByToken = query({
 		const state = offer.status === "declined" || current ? offer.status : ("inactive" as const);
 		const openDates =
 			state === "pending"
-				? (await requestableDates(ctx, application)).filter((date) => date !== offer.date)
+				? (await listRequestableDates(ctx, application)).filter((date) => date !== offer.date)
 				: undefined;
 
 		return {
@@ -54,7 +54,7 @@ export const getByToken = query({
 			productId: offer.productId,
 			maxStudents: offer.maxStudents,
 			venue: application.venue,
-			...(termsLink(semester) ? { termsUrl: termsLink(semester) } : {}),
+			...(buildTermsLink(semester) ? { termsUrl: buildTermsLink(semester) } : {}),
 			...(offer.respondedAt ? { respondedAt: offer.respondedAt } : {}),
 			...(offer.requestedDates ? { requestedDates: offer.requestedDates } : {}),
 			...(openDates ? { openDates } : {}),

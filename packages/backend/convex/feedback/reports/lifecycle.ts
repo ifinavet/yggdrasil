@@ -1,17 +1,17 @@
 import type { Doc } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../functions";
-import { latestCampaign } from "../delivery/campaigns";
-import { reportForCampaign } from "./helpers";
+import { findLatestCampaign } from "../delivery/campaigns";
+import { findCampaignReport } from "./helpers";
 
-export async function followupFinishedAt(
+export async function findFollowupEnd(
 	ctx: MutationCtx,
 	event: Doc<"events">,
 ): Promise<number | null> {
-	const campaign = await latestCampaign(ctx, event._id);
+	const campaign = await findLatestCampaign(ctx, event._id);
 	if (!campaign) return event.feedbackEnabled ? null : event.eventStart;
 	if (campaign.status === "cancelled") return campaign.closedAt ?? event.eventStart;
 	if (campaign.status !== "closed") return null;
-	const report = await reportForCampaign(ctx, campaign._id);
+	const report = await findCampaignReport(ctx, campaign._id);
 	if (!report && !campaign.formVersionId) return campaign.closedAt ?? campaign.closesAt;
 	if (!report || report.status === "building") return null;
 	if (report.status !== "revoked" && report.deliveryStatus === "failed") return null;

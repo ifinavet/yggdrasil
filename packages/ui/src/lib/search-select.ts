@@ -1,4 +1,4 @@
-import { hasSearchWords, matchesSearch, nameKey } from "@workspace/shared/utils";
+import { hasSearchWords, matchesSearch, buildNameKey } from "@workspace/shared/utils";
 
 export type SearchSelectItem = {
 	readonly id: string;
@@ -24,9 +24,9 @@ export function createLatestGate(): () => () => boolean {
 	};
 }
 
-export function creatableName(items: readonly SearchSelectItem[], query: string): string | null {
+export function getCreatableName(items: readonly SearchSelectItem[], query: string): string | null {
 	const name = query.trim().replace(/\s+/g, " ");
-	const key = nameKey(name);
-	if (!key || items.some((item) => nameKey(item.label) === key)) return null;
+	const key = buildNameKey(name);
+	if (!key || items.some((item) => buildNameKey(item.label) === key)) return null;
 	return name;
 }

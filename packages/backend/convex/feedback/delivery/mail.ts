@@ -2,7 +2,7 @@
 
 import { internal } from "../../_generated/api";
 import { internalAction } from "../../functions";
-import { feedbackEmailContent } from "./content";
+import { buildFeedbackEmail } from "./content";
 import { deliveryArgs } from "./messages";
 
 export const sendFeedbackEmail = internalAction({
@@ -13,7 +13,7 @@ export const sendFeedbackEmail = internalAction({
 			now: Date.now(),
 		});
 		if (!context) return;
-		const content = await feedbackEmailContent(context, args.round);
+		const content = await buildFeedbackEmail(context, args.round);
 		await ctx.runMutation(internal.feedback.delivery.messages.enqueueEmail, {
 			...args,
 			...content,

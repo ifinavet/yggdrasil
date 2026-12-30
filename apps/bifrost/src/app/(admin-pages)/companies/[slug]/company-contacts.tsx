@@ -4,7 +4,7 @@ import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { companyContactSchema } from "@workspace/shared/companies/contact";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { TextField } from "@workspace/ui/components/form-fields";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -42,7 +42,7 @@ export function CompanyContacts({ companyId }: Readonly<{ companyId: Id<"compani
 				<ContactForm companyId={companyId} contact={contact} onClose={onClose} />
 			)}
 			remove={({ _id }) => removeContact({ contactId: _id })}
-			removeFailed="Kunne ikke slette kontaktpersonen."
+			removeErrorMessage="Kunne ikke slette kontaktpersonen."
 		/>
 	);
 }
@@ -65,7 +65,7 @@ function ContactForm({
 				await saveContact({ companyId, contactId: contact?._id, ...value });
 				onClose();
 			} catch (error) {
-				toast.error(convexErrorMessage(error, "Kunne ikke lagre kontaktpersonen."));
+				toast.error(getConvexErrorMessage(error, "Kunne ikke lagre kontaktpersonen."));
 			}
 		},
 	});

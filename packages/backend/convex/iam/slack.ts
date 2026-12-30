@@ -1,6 +1,6 @@
 import { SLACK_API_URL } from "@workspace/shared/constants";
 import { normalizeEmail } from "@workspace/shared/iam";
-import { directoryUrl, type SlackConfig } from "./config";
+import { buildDirectoryUrl, type SlackConfig } from "./config";
 
 const TIMEOUT_MS = 15_000;
 const MAX_PAGES = 20;
@@ -38,9 +38,9 @@ type PrivateChannel = {
 
 export class SlackError extends Error {}
 
-export function slackClient(config: SlackConfig) {
+export function createSlackClient(config: SlackConfig) {
 	async function call<T>(method: string, params: Record<string, string>) {
-		const response = await fetch(directoryUrl(`${SLACK_API_URL}/${method}`), {
+		const response = await fetch(buildDirectoryUrl(`${SLACK_API_URL}/${method}`), {
 			method: "POST",
 			headers: {
 				Authorization: `Bearer ${config.botToken}`,
@@ -138,7 +138,7 @@ export function slackClient(config: SlackConfig) {
 			const body = await call("conversations.setPurpose", { channel, purpose });
 			if (!body.ok) throw new SlackError(`Slack avviste kanalbeskrivelsen: ${body.error}.`);
 		},
-		async channelInfo(channel: string) {
+		async loadChannelInfo(channel: string) {
 			const body = await call<{
 				channel?: { is_archived?: boolean; name: string; purpose?: { value: string } };
 			}>("conversations.info", {
@@ -165,15 +165,15 @@ export function slackClient(config: SlackConfig) {
 			channel: string,
 			desired: string[],
 			managed: string[],
-			persistManaged: (users: string[]) => Promise<unknown>,
-			adoptDesired = false,
+			persistManagedMembers: (users: string[]) => Promise<unknown>,
+			canAdoptMembers = false,
 		) {
 			const auth = await call<{ user_id: string }>("auth.test", {});
 			if (!auth.ok) throw new SlackError("Kunne ikke identifisere Slack-boten.");
 			const current = await paginate<string>("conversations.members", { channel }, "members");
 			const invited = desired.filter((user) => !current.includes(user));
-			const owned = [...new Set([...managed, ...(adoptDesired ? desired : invited)])];
-			await persistManaged(owned);
+			const owned = [...new Set([...managed, ...(canAdoptMembers ? desired : invited)])];
+			await persistManagedMembers(owned);
 			await current.reduce(async (previous, user) => {
 				await previous;
 				if (user === auth.user_id || desired.includes(user) || !managed.includes(user)) return;
@@ -187,7 +187,7 @@ export function slackClient(config: SlackConfig) {
 				if (!body.ok && body.error !== "already_in_channel")
 					throw new SlackError(`Slack avviste invitasjonen: ${body.error}.`);
 			}, Promise.resolve());
-			await persistManaged(owned.filter((user) => desired.includes(user)));
+			await persistManagedMembers(owned.filter((user) => desired.includes(user)));
 		},
 		async hasMessage(channel: string, clientMsgId: string, since: number) {
 			type Message = {
@@ -256,7 +256,7 @@ export function slackClient(config: SlackConfig) {
 }
 
 export async function postSlackNotice(
-	slack: ReturnType<typeof slackClient>,
+	slack: ReturnType<typeof createSlackClient>,
 	channel: string,
 	key: string,
 	since: number,

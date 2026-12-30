@@ -32,7 +32,7 @@ export default function ApplicationRoute({
 
 async function LoadedApplication({ params }: Readonly<{ params: Promise<{ id: string }> }>) {
 	const [{ id }, token] = await Promise.all([params, getAuthToken()]);
-	if (!(await fetchQuery(api.semesterPlanning.access.myRights, {}, { token })).canPlan) {
+	if (!(await fetchQuery(api.semesterPlanning.access.getPlanningRights, {}, { token })).canPlan) {
 		redirect("/semesterplan");
 	}
 

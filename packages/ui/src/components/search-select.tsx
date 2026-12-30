@@ -11,7 +11,7 @@ import {
 } from "@workspace/ui/components/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
 import {
-	creatableName,
+	getCreatableName,
 	createLatestGate,
 	filterSearchItems,
 	type SearchSelectItem,
@@ -114,7 +114,7 @@ function useDebouncedSearch(
 	return state;
 }
 
-function statusText(
+function formatStatusText(
 	state: SearchState,
 	shownCount: number,
 	texts: { loadingText: string; errorText: string; emptyText: string },
@@ -148,8 +148,8 @@ export function SearchSelect(props: Readonly<SearchSelectProps>) {
 	if (!props.search) {
 		state = props.items ? { status: "done", items: props.items } : { status: "loading" };
 	}
-	const known = state.status === "done" ? state.items : [];
-	const shown = props.search ? known : filterSearchItems(known, query);
+	const loadedItems = state.status === "done" ? state.items : [];
+	const shown = props.search ? loadedItems : filterSearchItems(loadedItems, query);
 
 	const selectedIds: readonly string[] = props.multiple ? props.value : [props.value ?? ""];
 	const isSelected = (itemId: string) => selectedIds.includes(itemId);
@@ -157,7 +157,7 @@ export function SearchSelect(props: Readonly<SearchSelectProps>) {
 	const isFull = props.multiple && props.max !== undefined && props.value.length >= props.max;
 	const triggerText =
 		valueLabel ??
-		(known
+		(loadedItems
 			.filter((item) => isSelected(item.id))
 			.map((item) => item.label)
 			.join(", ") ||
@@ -187,13 +187,13 @@ export function SearchSelect(props: Readonly<SearchSelectProps>) {
 		changeOpen(false);
 	};
 
-	const createName = onCreate && state.status === "done" ? creatableName(known, query) : null;
+	const createName = onCreate && state.status === "done" ? getCreatableName(loadedItems, query) : null;
 	const create = (name: string) => {
 		onCreate?.(name);
 		changeOpen(false);
 	};
 
-	const message = statusText(state, shown.length + (createName ? 1 : 0), {
+	const message = formatStatusText(state, shown.length + (createName ? 1 : 0), {
 		loadingText,
 		errorText,
 		emptyText,

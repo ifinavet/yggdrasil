@@ -8,7 +8,7 @@ const SIZE = 32;
 function play(orb: ReturnType<typeof createOrb>, from: number, frames: number) {
 	return Array.from(
 		{ length: frames },
-		(_, index) => orb.frame(SIZE, from + index * FRAME, {}).dots,
+		(_, index) => orb.renderFrame(SIZE, from + index * FRAME, {}).dots,
 	);
 }
 
@@ -27,9 +27,9 @@ describe("createOrb", () => {
 		["solving", "listening"],
 	])("glides from %s to %s without a jump", (first, second) => {
 		const orb = createOrb(first);
-		const before = play(orb, 2, 30);
+		const initialFrames = play(orb, 2, 30);
 		orb.show(second);
-		const frames = [...before, ...play(orb, 2 + 30 * FRAME, 120)];
+		const frames = [...initialFrames, ...play(orb, 2 + 30 * FRAME, 120)];
 		const jumps = frames.slice(1).map((dots, index) => getLongestJump(frames[index] ?? [], dots));
 		expect(new Set(frames.map((dots) => dots.length)).size).toBe(1);
 		expect(Math.max(...jumps)).toBeLessThan(SIZE / 10);

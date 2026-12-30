@@ -1,9 +1,9 @@
-import { feedbackRoundAt, REMINDER_DAYS } from "@workspace/shared/time";
+import { getFeedbackRoundTime, REMINDER_DAYS } from "@workspace/shared/time";
 import { v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { internalRoles, requireRole } from "../../auth/accessRights";
 import { type QueryCtx, query } from "../../functions";
-import { attendedRegistration, latestCampaign } from "./campaigns";
+import { findLatestCampaign, isAttendedRegistration } from "./campaigns";
 
 const maxInvites = 2000;
 const deliveryRounds = [0, ...REMINDER_DAYS] as const;
@@ -12,7 +12,7 @@ function countBy<T>(items: readonly T[], predicate: (item: T) => boolean) {
 	return items.filter(predicate).length;
 }
 
-function roundSummary(
+function summarizeRound(
 	campaign: Doc<"feedbackCampaigns">,
 	deliveries: readonly Doc<"feedbackDeliveries">[],
 	round: (typeof deliveryRounds)[number],
@@ -20,7 +20,7 @@ function roundSummary(
 	const sent = deliveries.filter((delivery) => delivery.round === round);
 	return {
 		round,
-		at: feedbackRoundAt(campaign.opensAt, round),
+		at: getFeedbackRoundTime(campaign.opensAt, round),
 		sent: sent.length,
 		delivered: countBy(sent, ({ outcome }) => outcome === "delivered"),
 		failed: countBy(sent, ({ outcome }) => outcome === "failed"),
@@ -43,7 +43,7 @@ async function countAttendingOrganizers(ctx: QueryCtx, eventId: Id<"events">) {
 		),
 	);
 	return countBy(registrations, (registration) =>
-		registration ? attendedRegistration(registration) : false,
+		registration ? isAttendedRegistration(registration) : false,
 	);
 }
 
@@ -51,7 +51,7 @@ export const getEventFeedbackDelivery = query({
 	args: { eventId: v.id("events") },
 	handler: async (ctx, { eventId }) => {
 		await requireRole(ctx, internalRoles);
-		const campaign = await latestCampaign(ctx, eventId);
+		const campaign = await findLatestCampaign(ctx, eventId);
 		if (!campaign || (campaign.status === "cancelled" && !campaign.failure)) return null;
 		const [invites, deliveries, skippedOrganizers] = await Promise.all([
 			ctx.db
@@ -64,7 +64,7 @@ export const getEventFeedbackDelivery = query({
 				.take(maxInvites * deliveryRounds.length),
 			countAttendingOrganizers(ctx, eventId),
 		]);
-		const rounds = deliveryRounds.map((round) => roundSummary(campaign, deliveries, round));
+		const rounds = deliveryRounds.map((round) => summarizeRound(campaign, deliveries, round));
 		return {
 			status: campaign.status,
 			opensAt: campaign.opensAt,

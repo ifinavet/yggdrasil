@@ -1,23 +1,23 @@
 import { getFolderName } from "@workspace/shared/constants";
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
-import { currentUserHasRole, editorRoles, internalRoles, requireRole } from "../auth/accessRights";
+import { editorRoles, hasCurrentUserRole, internalRoles, requireRole } from "../auth/accessRights";
 import { type QueryCtx, query } from "../functions";
 
 export async function getVisibleResources(ctx: QueryCtx): Promise<Doc<"resources">[]> {
 	const resources = await ctx.db.query("resources").collect();
-	const maySeeUnpublished = await currentUserHasRole(ctx, editorRoles);
+	const canViewDrafts = await hasCurrentUserRole(ctx, editorRoles);
 	return resources
-		.filter(({ published }) => published || maySeeUnpublished)
+		.filter(({ published }) => published || canViewDrafts)
 		.sort((a, b) => a.title.localeCompare(b.title, "nb"));
 }
 
-async function requireVisible<Page extends { published: boolean }>(
+async function requireVisiblePage<Page extends { published: boolean }>(
 	ctx: QueryCtx,
 	page: Page | null,
 	missing: string,
 ): Promise<Page> {
-	if (!page || (!page.published && !(await currentUserHasRole(ctx, editorRoles)))) {
+	if (!page || (!page.published && !(await hasCurrentUserRole(ctx, editorRoles)))) {
 		throw new ConvexError(missing);
 	}
 	return page;
@@ -62,7 +62,7 @@ export const getResourceById = query({
 	handler: async (ctx, args) => {
 		await requireRole(ctx, internalRoles);
 		const resource = await ctx.db.get(args.id);
-		return await requireVisible(ctx, resource, "Ressursen ble ikke funnet.");
+		return await requireVisiblePage(ctx, resource, "Ressursen ble ikke funnet.");
 	},
 });
 
@@ -72,7 +72,7 @@ export const getExternalPageById = query({
 	},
 	handler: async (ctx, { id }) => {
 		const page = await ctx.db.get(id);
-		return await requireVisible(ctx, page, "Siden ble ikke funnet.");
+		return await requireVisiblePage(ctx, page, "Siden ble ikke funnet.");
 	},
 });
 
@@ -80,7 +80,7 @@ export const getAll = query({
 	handler: async (ctx) => {
 		const externalPages = await ctx.db.query("externalPages").collect();
 
-		if (await currentUserHasRole(ctx, editorRoles)) return externalPages;
+		if (await hasCurrentUserRole(ctx, editorRoles)) return externalPages;
 
 		return externalPages.filter((externalPage) => externalPage.published);
 	},
@@ -96,6 +96,6 @@ export const getByIdentifier = query({
 			.withIndex("by_identifier", (q) => q.eq("identifier", identifier))
 			.first();
 
-		return await requireVisible(ctx, page, "Siden ble ikke funnet.");
+		return await requireVisiblePage(ctx, page, "Siden ble ikke funnet.");
 	},
 });

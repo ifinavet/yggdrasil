@@ -53,41 +53,54 @@ async function setupBoard() {
 	const board = asUser(t, chair);
 	const save = (...members: (typeof chair)[]) =>
 		board.mutation(settings.save, { ...SETTINGS, secretaries: members.map(({ _id }) => _id) });
-	const upcoming = async () => (await board.query(meetings.list, {})).upcoming;
-	const turns = async () => (await upcoming()).map(({ secretary }) => secretary);
-	const included = async () =>
+	const listUpcoming = async () => (await board.query(meetings.list, {})).upcoming;
+	const listSecretaryTurns = async () => (await listUpcoming()).map(({ secretary }) => secretary);
+	const listIncludedNames = async () =>
 		(await board.query(settings.secretaries, {}))
 			.filter((member) => member.included)
 			.map(({ name }) => name);
-	return { t, board, chair, deputy, treasurer, web, contact, save, upcoming, turns, included };
+	return {
+		t,
+		board,
+		chair,
+		deputy,
+		treasurer,
+		web,
+		contact,
+		save,
+		listUpcoming,
+		listSecretaryTurns,
+		listIncludedNames,
+	};
 }
 
 describe("who can be referent", () => {
 	it("leaves out Leder and Nestleder until the board chooses", async () => {
-		const { included } = await setupBoard();
-		expect(await included()).toEqual(["Ida Berg", "Ida Lund", "Oskar"]);
+		const { listIncludedNames } = await setupBoard();
+		expect(await listIncludedNames()).toEqual(["Ida Berg", "Ida Lund", "Oskar"]);
 	});
 
 	it("remembers the choice and includes a new board member", async () => {
-		const { t, save, included, chair, treasurer } = await setupBoard();
+		const { t, save, listIncludedNames, chair, treasurer } = await setupBoard();
 		await save(chair, treasurer);
-		expect(await included()).toEqual(["Åse", "Ida Berg"]);
+		expect(await listIncludedNames()).toEqual(["Åse", "Ida Berg"]);
 		const user = await insertUser(t, "ny@ifinavet.no", { firstName: "Nora" });
 		await insertInternal(t, user._id, "PR", {
 			positionId: await insertPosition(t, "PR", { rank: 9 }),
 		});
-		expect(await included()).toEqual(["Åse", "Ida Berg", "Nora"]);
+		expect(await listIncludedNames()).toEqual(["Åse", "Ida Berg", "Nora"]);
 	});
 });
 
 describe("rotation", () => {
 	it("skips a cancelled meeting and one in Easter week", async () => {
-		const { board, save, upcoming, turns, treasurer, web, contact } = await setupBoard();
+		const { board, save, listUpcoming, listSecretaryTurns, treasurer, web, contact } =
+			await setupBoard();
 		await save(treasurer, web, contact);
-		const [, second] = await upcoming();
+		const [, second] = await listUpcoming();
 		if (!second) throw new Error("Expected a meeting.");
 		await board.mutation(meetings.cancel, { meetingId: second._id });
-		expect(await turns()).toEqual([
+		expect(await listSecretaryTurns()).toEqual([
 			"Ida Berg",
 			undefined,
 			"Ida Lund",
@@ -100,38 +113,45 @@ describe("rotation", () => {
 	});
 
 	it("is empty when nobody can be referent", async () => {
-		const { save, turns } = await setupBoard();
+		const { save, listSecretaryTurns } = await setupBoard();
 		await save();
-		expect(new Set(await turns())).toEqual(new Set([undefined]));
+		expect(new Set(await listSecretaryTurns())).toEqual(new Set([undefined]));
 	});
 
 	it("moves on from a referent chosen by hand", async () => {
-		const { board, save, upcoming, turns, deputy, treasurer, web, contact } = await setupBoard();
+		const { board, save, listUpcoming, listSecretaryTurns, deputy, treasurer, web, contact } =
+			await setupBoard();
 		await save(treasurer, web, contact);
-		const [first, second] = await upcoming();
+		const [first, second] = await listUpcoming();
 		if (!first || !second) throw new Error("Expected two meetings.");
 		await board.mutation(meetings.setSecretary, { meetingId: first._id, userId: contact._id });
 		await board.mutation(meetings.setSecretary, { meetingId: second._id, userId: deputy._id });
-		expect((await turns()).slice(0, 5)).toEqual(["Oskar", "Birk", "Ida Berg", "Ida Lund", "Oskar"]);
+		expect((await listSecretaryTurns()).slice(0, 5)).toEqual([
+			"Oskar",
+			"Birk",
+			"Ida Berg",
+			"Ida Lund",
+			"Oskar",
+		]);
 		await save(treasurer, web, contact);
-		expect((await turns()).slice(0, 2)).toEqual(["Oskar", "Birk"]);
+		expect((await listSecretaryTurns()).slice(0, 2)).toEqual(["Oskar", "Birk"]);
 	});
 
 	it("keeps the referent when the meeting moves", async () => {
-		const { board, save, upcoming, contact } = await setupBoard();
+		const { board, save, listUpcoming, contact } = await setupBoard();
 		await save(contact);
-		const [first] = await upcoming();
+		const [first] = await listUpcoming();
 		if (!first) throw new Error("Expected a meeting.");
 		const { _id: meetingId, time, room } = first;
 		await board.mutation(meetings.setSecretary, { meetingId, userId: contact._id });
 		await board.mutation(meetings.reschedule, { meetingId, date: "2027-01-13", time, room });
-		expect((await upcoming())[0]).toMatchObject({ date: "2027-01-13", secretary: "Oskar" });
+		expect((await listUpcoming())[0]).toMatchObject({ date: "2027-01-13", secretary: "Oskar" });
 	});
 
 	it("refuses someone outside the board", async () => {
-		const { t, board, save, upcoming, contact } = await setupBoard();
+		const { t, board, save, listUpcoming, contact } = await setupBoard();
 		await save(contact);
-		const [first] = await upcoming();
+		const [first] = await listUpcoming();
 		if (!first) throw new Error("Expected a meeting.");
 		const { _id: userId } = await insertUser(t, "student@uio.no");
 		const call = board.mutation(meetings.setSecretary, { meetingId: first._id, userId });
@@ -141,9 +161,9 @@ describe("rotation", () => {
 
 describe("meeting page", () => {
 	it("shows the chair, the referent and the people to choose from", async () => {
-		const { board, save, upcoming, contact } = await setupBoard();
+		const { board, save, listUpcoming, contact } = await setupBoard();
 		await save(contact);
-		const [first] = await upcoming();
+		const [first] = await listUpcoming();
 		const details = await board.query(meetings.get, { meetingId: String(first?._id) });
 		expect(details).toMatchObject({
 			meeting: { date: "2027-01-12", secretary: "Oskar", secretaryId: contact._id },
@@ -158,9 +178,9 @@ describe("meeting page", () => {
 	});
 
 	it("names a referent who has left the board", async () => {
-		const { t, board, save, upcoming, contact } = await setupBoard();
+		const { t, board, save, listUpcoming, contact } = await setupBoard();
 		await save(contact);
-		const [first] = await upcoming();
+		const [first] = await listUpcoming();
 		if (!first) throw new Error("Expected a meeting.");
 		await board.mutation(meetings.setSecretary, { meetingId: first._id, userId: contact._id });
 		await t.run(async (ctx) => {
@@ -170,6 +190,6 @@ describe("meeting page", () => {
 				.first();
 			if (member) await ctx.db.delete(member._id);
 		});
-		expect((await upcoming())[0]?.secretary).toBe("Oskar Ek");
+		expect((await listUpcoming())[0]?.secretary).toBe("Oskar Ek");
 	});
 });

@@ -1,6 +1,6 @@
 import { Note } from "@workspace/ui/components/note";
 import { type ReactNode, useState } from "react";
-import { companyErrorMessage } from "@/lib/company-error-message";
+import { formatCompanyError } from "@/lib/company-error-message";
 
 export function useCompanySubmit<T>(send: (value: T) => Promise<unknown>) {
 	const [serverError, setServerError] = useState<string>();
@@ -10,7 +10,7 @@ export function useCompanySubmit<T>(send: (value: T) => Promise<unknown>) {
 		try {
 			await send(value);
 		} catch (error) {
-			setServerError(companyErrorMessage(error));
+			setServerError(formatCompanyError(error));
 		}
 	};
 

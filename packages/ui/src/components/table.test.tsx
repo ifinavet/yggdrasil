@@ -4,11 +4,11 @@ import { TableCell, TableRow } from "./table";
 
 const marker = { label: "Du er medansvarlig", className: "bg-blue-100" };
 
-function renderCells(withMarker: boolean) {
+function renderCells(hasMarker: boolean) {
 	const html = renderToString(
 		<table>
 			<tbody>
-				<TableRow marker={withMarker ? marker : null}>
+				<TableRow marker={hasMarker ? marker : null}>
 					<TableCell className="pl-4">Dato</TableCell>
 					<TableCell>Navn</TableCell>
 				</TableRow>
@@ -37,11 +37,11 @@ describe("TableRow marker", () => {
 });
 
 describe("TableRow stretchedLink", () => {
-	function renderRow(stretchedLink: boolean) {
+	function renderRow(isLinkStretched: boolean) {
 		const html = renderToString(
 			<table>
 				<tbody>
-					<TableRow stretchedLink={stretchedLink}>
+					<TableRow isLinkStretched={isLinkStretched}>
 						<TableCell>Dato</TableCell>
 					</TableRow>
 				</tbody>

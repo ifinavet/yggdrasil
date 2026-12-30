@@ -1,12 +1,12 @@
-import { semesterName } from "@workspace/shared/semester/labels";
-import { compareSemesters, osloToday } from "@workspace/shared/time";
+import { formatSemesterName } from "@workspace/shared/semester/labels";
+import { compareSemesters, getOsloDay } from "@workspace/shared/time";
 import { v } from "convex/values";
 import type { Doc } from "../../_generated/dataModel";
 import { internalRoles, requireRole } from "../../auth/accessRights";
 import { type QueryCtx, query } from "../../functions";
 import schema from "../../schema";
 import { semesterTerm } from "../schema";
-import { acceptsApplications, listSemesterDates, requireSemester, termsLink } from "./helper";
+import { acceptsApplications, buildTermsLink, listSemesterDates, requireSemester } from "./helper";
 
 const MAX_SEMESTERS = 100;
 
@@ -29,7 +29,7 @@ async function toOpenSemester(
 		year: semester.year,
 		term: semester.term,
 		applicationDeadline: semester.applicationDeadline,
-		...(termsLink(semester) ? { termsUrl: termsLink(semester) } : {}),
+		...(buildTermsLink(semester) ? { termsUrl: buildTermsLink(semester) } : {}),
 		dates: dates.filter((date) => date.closedLabel === undefined).map((date) => date.date),
 	};
 }
@@ -38,7 +38,7 @@ export const listOpenForApplications = query({
 	args: {},
 	returns: v.array(openSemesterValidator),
 	handler: async (ctx) => {
-		const today = osloToday(Date.now());
+		const today = getOsloDay(Date.now());
 		const open = await ctx.db
 			.query("semesters")
 			.withIndex("by_status", (q) => q.eq("status", "open"))
@@ -97,6 +97,6 @@ export const terms = query({
 		const semester = await ctx.db.get(semesterId);
 		if (!semester?.termsFileId) return null;
 		const url = await ctx.storage.getUrl(semester.termsFileId);
-		return url ? { name: semesterName(semester.term, semester.year), url } : null;
+		return url ? { name: formatSemesterName(semester.term, semester.year), url } : null;
 	},
 });

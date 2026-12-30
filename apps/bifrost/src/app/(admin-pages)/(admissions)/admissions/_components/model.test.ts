@@ -1,18 +1,18 @@
 import { closeCounts } from "@workspace/shared/admissions";
 import { describe, expect, it, vi } from "vitest";
 import {
-	decisionDelivery,
-	decisionLocked,
-	firstSelectableDays,
-	publicationLabel,
+	calculateMinimumDates,
+	formatPublicationLabel,
+	getDecisionDeliveryState,
+	isDecisionLocked,
 	watchInterviewStarts,
 } from "./model";
 
 const today = new Date(Date.UTC(2026, 9, 13, 22, 30));
 
-describe("firstSelectableDays", () => {
+describe("calculateMinimumDates", () => {
 	it("starts every date at today in Oslo when nothing is chosen", () => {
-		const days = firstSelectableDays(
+		const days = calculateMinimumDates(
 			{ applicationStart: "", applicationEnd: "", interviewStart: "" },
 			today,
 		);
@@ -26,7 +26,7 @@ describe("firstSelectableDays", () => {
 	});
 
 	it("keeps each date on or after the one before and interviews after the deadline", () => {
-		const days = firstSelectableDays(
+		const days = calculateMinimumDates(
 			{
 				applicationStart: "2026-10-20",
 				applicationEnd: "2026-11-01",
@@ -41,9 +41,9 @@ describe("firstSelectableDays", () => {
 });
 
 it("locks sent rejections and queued decisions while allowing expired offers to be revised", () => {
-	expect(decisionLocked({ offerStatus: "none", decisionSentAt: 1 })).toBe(true);
-	expect(decisionLocked({ offerStatus: "none", decisionQueuedAt: 1 })).toBe(true);
-	expect(decisionLocked({ offerStatus: "expired", decisionSentAt: 1 })).toBe(false);
+	expect(isDecisionLocked({ offerStatus: "none", decisionSentAt: 1 })).toBe(true);
+	expect(isDecisionLocked({ offerStatus: "none", decisionQueuedAt: 1 })).toBe(true);
+	expect(isDecisionLocked({ offerStatus: "expired", decisionSentAt: 1 })).toBe(false);
 });
 
 it("refreshes the close warning at each interview start and stops when dismissed", () => {
@@ -70,18 +70,18 @@ it("refreshes the close warning at each interview start and stops when dismissed
 it("distinguishes draft, pending and failed publication at the current revision", () => {
 	const interview = { _id: "i", revision: 2 };
 	const job = { kind: "publish", interviewId: "i", revision: 2, state: "inProgress" };
-	expect(publicationLabel(interview, [])).toBe("Utkast");
-	expect(publicationLabel(interview, [job])).toBe("Sender invitasjon");
-	expect(publicationLabel(interview, [{ ...job, state: "failed" }])).toBe("Utsending feilet");
-	expect(publicationLabel(interview, [{ ...job, revision: 1 }])).toBe("Utkast");
-	expect(publicationLabel({ ...interview, publishedAt: 1 }, [])).toBe("Publisert");
+	expect(formatPublicationLabel(interview, [])).toBe("Utkast");
+	expect(formatPublicationLabel(interview, [job])).toBe("Sender invitasjon");
+	expect(formatPublicationLabel(interview, [{ ...job, state: "failed" }])).toBe("Utsending feilet");
+	expect(formatPublicationLabel(interview, [{ ...job, revision: 1 }])).toBe("Utkast");
+	expect(formatPublicationLabel({ ...interview, publishedAt: 1 }, [])).toBe("Publisert");
 });
 
 it("shows failed decision delivery only until its retry starts", () => {
 	const row = { _id: "a", decisionRevision: 2, decisionQueuedAt: 1 };
 	const job = { kind: "send_decision", applicationId: "a", revision: 2, state: "failed" };
-	expect(decisionDelivery(row, [job])).toBe("failed");
-	expect(decisionDelivery(row, [{ ...job, state: "inProgress" }])).toBe("queued");
-	expect(decisionDelivery(row, [{ ...job, revision: 1 }])).toBe("queued");
-	expect(decisionDelivery({ ...row, decisionQueuedAt: undefined }, [])).toBe("draft");
+	expect(getDecisionDeliveryState(row, [job])).toBe("failed");
+	expect(getDecisionDeliveryState(row, [{ ...job, state: "inProgress" }])).toBe("queued");
+	expect(getDecisionDeliveryState(row, [{ ...job, revision: 1 }])).toBe("queued");
+	expect(getDecisionDeliveryState({ ...row, decisionQueuedAt: undefined }, [])).toBe("draft");
 });

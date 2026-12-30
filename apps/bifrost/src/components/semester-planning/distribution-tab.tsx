@@ -58,7 +58,7 @@ export function DistributionTab({ semester }: Readonly<{ semester: Doc<"semester
 				<FinalizePlanButton
 					semester={details.semester}
 					waiting={summary.waiting}
-					needingEvent={summary.needingEvent}
+					eventlessApplications={summary.eventlessApplications}
 				/>
 			</SemesterActions>
 
@@ -84,7 +84,7 @@ export function DistributionTab({ semester }: Readonly<{ semester: Doc<"semester
 							dates={details.dates}
 							holders={summary.holders}
 							requestedDates={requestedDates}
-							semesterClosed={closed}
+							isSemesterClosed={closed}
 						/>
 					) : (
 						<p className="border-t px-4 py-10 text-center text-sm text-muted-foreground">

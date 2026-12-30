@@ -4,7 +4,7 @@ export const INSIGHT_ACCENT_COLOR = "oklch(0.6 0.17 45)";
 export const INSIGHT_LIGHT_COLOR = "oklch(0.62 0.07 264)";
 export const INSIGHT_NEUTRAL_COLOR = "oklch(0.62 0.01 286)";
 
-export function tinted(color: string, share: number) {
+export function buildTintColor(color: string, share: number) {
 	return `color-mix(in oklch, ${color} ${Math.round(share)}%, transparent)`;
 }
 

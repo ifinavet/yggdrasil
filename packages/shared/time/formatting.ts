@@ -14,7 +14,7 @@ const OSLO_WALL_CLOCK = new Intl.DateTimeFormat("en-US", {
 	second: "numeric",
 });
 
-function localWallClock(timestamp: number, timeZone: string) {
+function buildWallClockDate(timestamp: number, timeZone: string) {
 	const parts = new Map(
 		(timeZone === OSLO_TIME_ZONE
 			? OSLO_WALL_CLOCK
@@ -32,21 +32,21 @@ function localWallClock(timestamp: number, timeZone: string) {
 			.formatToParts(timestamp)
 			.map(({ type, value }) => [type, Number(value)]),
 	);
-	const part = (type: Intl.DateTimeFormatPartTypes) => parts.get(type) as number;
+	const getDatePart = (type: Intl.DateTimeFormatPartTypes) => parts.get(type) as number;
 	return new TZDate(
-		part("year"),
-		part("month") - 1,
-		part("day"),
-		part("hour"),
-		part("minute"),
-		part("second"),
+		getDatePart("year"),
+		getDatePart("month") - 1,
+		getDatePart("day"),
+		getDatePart("hour"),
+		getDatePart("minute"),
+		getDatePart("second"),
 		new Date(timestamp).getUTCMilliseconds(),
 		"UTC",
 	);
 }
 
 export function formatLocalDate(timestamp: number, timeZone: string, pattern: string): string {
-	return format(localWallClock(timestamp, timeZone), pattern, { locale: nb });
+	return format(buildWallClockDate(timestamp, timeZone), pattern, { locale: nb });
 }
 
 export function formatOsloDate(timestamp: number, pattern: string): string {
@@ -57,6 +57,6 @@ export function formatOsloToday(): string {
 	return formatOsloDate(Date.now(), DATE_PATTERNS.numericDate);
 }
 
-export function minutesToClock(minutes: number) {
+export function formatClockTime(minutes: number) {
 	return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 }

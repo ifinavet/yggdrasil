@@ -32,11 +32,11 @@ function LocalHidden(_props: { children: ReactNode }) {
 	return null;
 }
 
-const subscribeToNothing = () => () => {};
+const subscribeNoop = () => () => {};
 
 function useHydrated() {
 	return useSyncExternalStore(
-		subscribeToNothing,
+		subscribeNoop,
 		() => true,
 		() => false,
 	);

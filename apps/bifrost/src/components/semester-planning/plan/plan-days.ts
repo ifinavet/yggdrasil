@@ -2,7 +2,7 @@ import type { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
 import {
 	type ApplicationStatus,
-	closedDateLabel,
+	formatClosedLabel,
 	isActiveStatus,
 } from "@workspace/shared/semester/labels";
 import type { FunctionReturnType } from "convex/server";
@@ -24,26 +24,26 @@ export type PlanDay =
 	| { kind: "event"; date: string; event: PlanEventRow; extraDay: boolean };
 
 function indexRows(rows: readonly PlanRow[]) {
-	const byDate = new Map<string, PlanRow>();
+	const rowsByDate = new Map<string, PlanRow>();
 	const applicationEvents = new Set<Id<"events">>();
 	for (const row of rows) {
 		if (!isActiveStatus(row.status)) continue;
-		if (row.assignedDate) byDate.set(row.assignedDate, row);
+		if (row.assignedDate) rowsByDate.set(row.assignedDate, row);
 		if (row.eventId) applicationEvents.add(row.eventId);
 	}
-	return { byDate, applicationEvents };
+	return { byDate: rowsByDate, applicationEvents };
 }
 
 function groupEventsByDate(events: readonly PlanEventRow[], skip: ReadonlySet<Id<"events">>) {
-	const byDate = new Map<string, PlanEventRow[]>();
+	const eventsByDate = new Map<string, PlanEventRow[]>();
 	for (const event of events) {
 		if (skip.has(event.eventId)) continue;
-		byDate.set(event.date, [...(byDate.get(event.date) ?? []), event]);
+		eventsByDate.set(event.date, [...(eventsByDate.get(event.date) ?? []), event]);
 	}
-	return byDate;
+	return eventsByDate;
 }
 
-function semesterDateDay(
+function buildSemesterDateDay(
 	semesterDate: Doc<"semesterDates">,
 	row: PlanRow | undefined,
 	details: EditorDetails | undefined,
@@ -51,7 +51,7 @@ function semesterDateDay(
 ): PlanDay | null {
 	const { date, closedLabel } = semesterDate;
 	if (closedLabel !== undefined) {
-		return { kind: "closed", date, label: closedDateLabel(closedLabel) };
+		return { kind: "closed", date, label: formatClosedLabel(closedLabel) };
 	}
 	if (row) return { kind: "assigned", date, row, details };
 	return hasEvents ? null : { kind: "free", date };
@@ -79,7 +79,7 @@ export function buildPlanDays(
 		const row = byDate.get(date);
 		const day =
 			semesterDate &&
-			semesterDateDay(semesterDate, row, row && details.get(row._id), dayEvents.length > 0);
+			buildSemesterDateDay(semesterDate, row, row && details.get(row._id), dayEvents.length > 0);
 		return [
 			...(day ? [day] : []),
 			...dayEvents.map(

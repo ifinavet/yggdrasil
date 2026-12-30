@@ -11,12 +11,12 @@ import type { Preloaded } from "convex/react";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useMemo, useState } from "react";
-import { searchFolds } from "@/lib/search";
+import { buildSearchFolds } from "@/lib/search";
 import { EventsListGuideHint, EventsListGuideProvider, EventsListGuideReplay } from "../guide";
 import SelectSemester from "../select-semester";
 import SelectedEvents from "../selected-events";
 import { EventsTable } from "./events-table";
-import { MyEventCard } from "./my-event-card";
+import { OrganizedEventCard } from "./my-event-card";
 import { type OverviewEvent, splitIntoSections } from "./sections";
 
 function SectionTitle({ children }: Readonly<{ children: ReactNode }>) {
@@ -38,7 +38,7 @@ export function EventsOverview({
 		() => splitIntoSections(events, now, search),
 		[events, now, search],
 	);
-	const folds = searchFolds(search);
+	const folds = buildSearchFolds(search);
 	const available = useMemo(() => {
 		const steps = new Set<EventsListGuideStep>(["search", "semester", "create"]);
 		if (mine.length > 0) steps.add("mine");
@@ -85,7 +85,7 @@ export function EventsOverview({
 					</EventsListGuideHint>
 					<div className="grid gap-6 sm:grid-cols-[repeat(auto-fill,22rem)]">
 						{mine.map((event) => (
-							<MyEventCard key={event._id} event={event} />
+							<OrganizedEventCard key={event._id} event={event} />
 						))}
 					</div>
 				</>
@@ -111,7 +111,7 @@ export function EventsOverview({
 					}
 					open={folds.open}
 				>
-					<EventsTable events={past} now={now} withFeedback />
+					<EventsTable events={past} now={now} hasFeedbackColumn />
 				</Fold>
 			) : null}
 

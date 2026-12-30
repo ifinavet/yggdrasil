@@ -3,7 +3,7 @@
 import { v } from "convex/values";
 import { internal } from "../../_generated/api";
 import { internalAction } from "../../functions";
-import { reportEmailContent } from "../delivery/content";
+import { buildReportEmail } from "../delivery/content";
 
 export const sendReportEmail = internalAction({
 	args: { reportId: v.id("feedbackReports") },
@@ -13,7 +13,7 @@ export const sendReportEmail = internalAction({
 				reportId,
 			});
 			if (!report) return;
-			const { token, html, url } = await reportEmailContent(report);
+			const { token, html, url } = await buildReportEmail(report);
 			await ctx.runMutation(internal.feedback.reports.messages.enqueue, {
 				reportId,
 				token,

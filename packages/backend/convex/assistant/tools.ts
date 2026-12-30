@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { internal } from "../_generated/api";
 import type { ActionCtx } from "../functions";
-import { bifrostOrigin } from "../lib/origins";
+import { getBifrostOrigin } from "../lib/origins";
 import { defineTool } from "./defineTool";
 import type { Entry } from "./library";
 import { LOOKUPS } from "./lookups";
@@ -24,7 +24,7 @@ const getDriveId = (link: string) => /(?:\/d\/|[?&]id=)([\w-]+)/.exec(link)?.[1]
 const toEntry = ({ title, path, data }: Found): Entry => ({
 	key: `${path} ${title}`,
 	title,
-	url: new URL(path, bifrostOrigin()).href,
+	url: new URL(path, getBifrostOrigin()).href,
 	detail: "Bifrost, oppdatert nå",
 	text: formatData(data),
 });
@@ -41,11 +41,11 @@ export function createTools(ctx: ActionCtx, sources: SourceList) {
 			try {
 				const result = await find(input);
 				if (typeof result === "string") return { text: result, outcome: "failed" };
-				const found = [result ?? []].flat().map((entry) => sources.show(entry));
-				if (found.length === 0) return { text: "Fant ingenting.", outcome: "empty" };
+				const toolEntries = [result ?? []].flat().map((entry) => sources.show(entry));
+				if (toolEntries.length === 0) return { text: "Fant ingenting.", outcome: "empty" };
 				return {
-					text: found.map(({ text }) => text).join("\n\n"),
-					links: found.map(({ link }) => link),
+					text: toolEntries.map(({ text }) => text).join("\n\n"),
+					links: toolEntries.map(({ link }) => link),
 				};
 			} catch (error) {
 				console.error("A lookup for the assistant failed", error);

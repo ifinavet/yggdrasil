@@ -4,7 +4,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import type { ApplicationStatus } from "@workspace/shared/semester/labels";
 import { formatDay } from "@workspace/shared/time";
-import { convexErrorMessage, initials } from "@workspace/shared/utils";
+import { formatInitials, getConvexErrorMessage } from "@workspace/shared/utils";
 import { Avatar, AvatarFallback } from "@workspace/ui/components/avatar";
 import { Button } from "@workspace/ui/components/button";
 import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
@@ -15,12 +15,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type MouseEvent, useState } from "react";
 import { toast } from "sonner";
-import { dayOfMonth } from "../format";
+import { getDayOfMonth } from "../format";
 import { StatusIcon } from "../status-badge";
 import type { PlanEventRow, PlanRow } from "./plan-days";
 
 export function DateTile({ date, muted = false }: Readonly<{ date: string; muted?: boolean }>) {
-	const day = dayOfMonth(date);
+	const day = getDayOfMonth(date);
 	const weekday = formatDay(date, "weekdayMin");
 	if (muted) {
 		return (
@@ -46,7 +46,7 @@ export function Person({ name, small = false }: Readonly<{ name: string; small?:
 		<span className={cn("inline-flex items-center gap-2", small && "text-caption")}>
 			<Avatar aria-hidden className={small ? "size-6" : "size-8"}>
 				<AvatarFallback className="bg-primary-light text-xs font-semibold text-primary">
-					{initials(name)}
+					{formatInitials(name)}
 				</AvatarFallback>
 			</Avatar>
 			<span className="truncate">{name}</span>
@@ -69,7 +69,7 @@ export function PlanTeam({
 	);
 }
 
-function rowHref(row: PlanRow, linkApplication: boolean) {
+function buildRowHref(row: PlanRow, linkApplication: boolean) {
 	if (linkApplication) return `/semesterplan/soknad/${row._id}`;
 	return row.eventId ? `/events/${row.eventId}` : undefined;
 }
@@ -83,7 +83,7 @@ export function CompanyName({
 	linkApplication: boolean;
 	stretched?: boolean;
 }>) {
-	const href = rowHref(row, linkApplication);
+	const href = buildRowHref(row, linkApplication);
 	return (
 		<span className="inline-flex items-center gap-2">
 			{href ? (
@@ -154,7 +154,7 @@ export function RemovePlanEventButton({
 		try {
 			await undoableDelete(`«${title}» er tatt ut av planen`, () => removeEvent({ planEventId }));
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke ta arrangementet ut av planen."));
+			toast.error(getConvexErrorMessage(error, "Kunne ikke ta arrangementet ut av planen."));
 		} finally {
 			setPending(false);
 		}
@@ -180,7 +180,7 @@ export function useOpenApplication(linkApplication: boolean) {
 	const router = useRouter();
 
 	return (row: PlanRow) => {
-		const href = rowHref(row, linkApplication);
+		const href = buildRowHref(row, linkApplication);
 		if (!href) return undefined;
 		return (event: MouseEvent<HTMLElement>) => {
 			if (event.target instanceof Element && event.target.closest("a")) return;
@@ -199,7 +199,7 @@ const PLAN_STATUS_LABELS: Record<ApplicationStatus, string> = {
 	withdrawn: "Arkivert",
 };
 
-export function planStatusLabel(status: ApplicationStatus): string {
+export function formatPlanStatusLabel(status: ApplicationStatus): string {
 	return PLAN_STATUS_LABELS[status];
 }
 

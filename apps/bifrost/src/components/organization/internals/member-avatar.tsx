@@ -1,4 +1,4 @@
-import { initials } from "@workspace/shared/utils";
+import { formatInitials } from "@workspace/shared/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@workspace/ui/components/avatar";
 import { cn } from "@workspace/ui/lib/utils";
 import type { Member } from "./members";
@@ -10,7 +10,7 @@ export function MemberAvatar({
 	return (
 		<Avatar aria-hidden className={cn("size-10 text-sm font-medium", className)}>
 			<AvatarImage src={(!member.pending && member.image) || undefined} alt="" />
-			<AvatarFallback>{initials(member.fullName, { lastWord: true })}</AvatarFallback>
+			<AvatarFallback>{formatInitials(member.fullName, { lastWord: true })}</AvatarFallback>
 		</Avatar>
 	);
 }

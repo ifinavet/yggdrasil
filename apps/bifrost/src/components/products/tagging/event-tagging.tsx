@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { isEventProduct, semesterFromKey } from "@workspace/shared/products";
+import { isEventProduct, parseSemesterKey } from "@workspace/shared/products";
 import { Badge } from "@workspace/ui/components/badge";
 import { TableCell, TableHead } from "@workspace/ui/components/table";
 import { useMutation, useQuery } from "convex/react";
@@ -15,14 +15,14 @@ import {
 } from "@/components/common/bulk-tagging";
 import { LIST_CELL, LIST_HEAD } from "@/components/common/table-classes";
 import { notifyProductMutation } from "../notify-product-mutation";
-import { currentSemesterKey } from "../semester-select";
+import { getCurrentSemesterKey } from "../semester-select";
 
 export function EventTagging() {
-	const [semester, setSemester] = useState(currentSemesterKey);
-	const [onlyUnconfirmed, setOnlyUnconfirmed] = useState(true);
+	const [semester, setSemester] = useState(getCurrentSemesterKey);
+	const [isUnconfirmedOnly, setUnconfirmedFilter] = useState(true);
 	const [productId, setProductId] = useState<Id<"products">>();
 
-	const events = useQuery(api.products.tagging.eventsForTagging, semesterFromKey(semester));
+	const events = useQuery(api.products.tagging.eventsForTagging, parseSemesterKey(semester));
 	const products = useQuery(api.products.queries.listActive);
 	const assign = useMutation(api.products.tagging.bulkAssignEventProduct);
 
@@ -30,7 +30,7 @@ export function EventTagging() {
 		.filter(isEventProduct)
 		.map((product) => ({ value: product._id, label: product.name }));
 	const visible = (events ?? []).filter(
-		(event) => !onlyUnconfirmed || event.product === null || event.productGuessed,
+		(event) => !isUnconfirmedOnly || event.product === null || event.productGuessed,
 	);
 	const selection = useBulkSelection<Id<"events">>(visible.map((event) => event._id));
 
@@ -52,8 +52,8 @@ export function EventTagging() {
 					setSemester(key);
 					selection.clear();
 				}}
-				onlyUnconfirmed={onlyUnconfirmed}
-				onOnlyUnconfirmedChange={setOnlyUnconfirmed}
+				isUnconfirmedOnly={isUnconfirmedOnly}
+				onUnconfirmedFilterChange={setUnconfirmedFilter}
 				options={productOptions}
 				value={productId}
 				onValueChange={setProductId}

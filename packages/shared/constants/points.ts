@@ -14,6 +14,6 @@ export function isRevokedPoint(point: { removalReason?: PointRemovalReason }) {
 	);
 }
 
-export function totalPoints(points: readonly { severity: number }[]) {
+export function sumPoints(points: readonly { severity: number }[]) {
 	return points.reduce((sum, { severity }) => sum + severity, 0);
 }

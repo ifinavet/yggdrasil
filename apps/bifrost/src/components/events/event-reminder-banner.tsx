@@ -5,7 +5,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { REMINDER_INFO_MAX_LENGTH } from "@workspace/shared/events/reminder";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { CharacterCount } from "@workspace/ui/components/character-count";
 import {
@@ -32,11 +32,11 @@ type Reminder = NonNullable<
 	FunctionReturnType<typeof api.events.reminders.queries.getEventReminders>
 >;
 
-function statusText({ approvedAt, approvedBy, delivered }: Reminder) {
+function formatReminderStatus({ approvedAt, approvedBy, delivered }: Reminder) {
 	if (approvedAt === null) return "Påminnelsesmailen er klar til å sendes.";
 	if (!delivered) return "Påminnelsen er på vei ut.";
-	const by = approvedBy ? ` av ${approvedBy}` : "";
-	return `Påminnelsen ble sendt ${formatOsloDate(approvedAt, DATE_PATTERNS.dateTime)}${by}.`;
+	const approverSuffix = approvedBy ? ` av ${approvedBy}` : "";
+	return `Påminnelsen ble sendt ${formatOsloDate(approvedAt, DATE_PATTERNS.dateTime)}${approverSuffix}.`;
 }
 
 export function EventReminderBanner({ eventId }: Readonly<{ eventId: Id<"events"> }>) {
@@ -52,7 +52,7 @@ export function EventReminderBanner({ eventId }: Readonly<{ eventId: Id<"events"
 		try {
 			await retry({ eventId });
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke sende påminnelsen. Prøv igjen."));
+			toast.error(getConvexErrorMessage(error, "Kunne ikke sende påminnelsen. Prøv igjen."));
 		} finally {
 			setRetrying(false);
 		}
@@ -82,7 +82,7 @@ export function EventReminderBanner({ eventId }: Readonly<{ eventId: Id<"events"
 					</>
 				}
 			>
-				{statusText(reminder)}
+				{formatReminderStatus(reminder)}
 			</Note>
 			<Dialog open={open} onOpenChange={setOpen}>
 				<DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
@@ -123,14 +123,14 @@ function ReminderDialogBody({
 	const saveInfo = useMutation(api.events.reminders.mutations.saveReminderInfo);
 	const approve = useMutation(api.events.reminders.mutations.approveEventReminder);
 	const loadPreview = useAction(api.events.reminders.emails.previewEventReminder);
-	const tooLong = info.length > REMINDER_INFO_MAX_LENGTH;
+	const isInfoOversized = info.length > REMINDER_INFO_MAX_LENGTH;
 
 	const run = async (task: () => Promise<void>, failure: string) => {
 		setBusy(true);
 		try {
 			await task();
 		} catch (error) {
-			toast.error(convexErrorMessage(error, failure));
+			toast.error(getConvexErrorMessage(error, failure));
 		} finally {
 			setBusy(false);
 		}
@@ -198,7 +198,9 @@ function ReminderDialogBody({
 					Det du skriver her havner i mailen til studentene og i en info-boks på arrangementet på
 					ifinavet.no.
 				</FieldDescription>
-				<div className={cn("overflow-clip rounded-md border", tooLong && "border-destructive")}>
+				<div
+					className={cn("overflow-clip rounded-md border", isInfoOversized && "border-destructive")}
+				>
 					<EditorMenu editor={editor} />
 					<EditorContent editor={editor} />
 				</div>
@@ -212,13 +214,13 @@ function ReminderDialogBody({
 				<Button
 					type="button"
 					variant={sent ? "default" : "outline"}
-					disabled={busy || tooLong || info.trim() === savedInfo}
+					disabled={busy || isInfoOversized || info.trim() === savedInfo}
 					onClick={() => void onSave()}
 				>
 					Lagre
 				</Button>
 				{sent ? null : (
-					<Button type="button" disabled={busy || tooLong} onClick={() => void onReview()}>
+					<Button type="button" disabled={busy || isInfoOversized} onClick={() => void onReview()}>
 						Se over og send
 					</Button>
 				)}

@@ -62,7 +62,7 @@ export const checkPendingRegistrations = internalMutation({
 	},
 });
 
-export const clearWaitlistAndPending = internalMutation({
+export const clearUnseatedRegistrations = internalMutation({
 	handler: async (ctx) => {
 		const now = Date.now();
 		const startOfDay = new Date(now);
@@ -131,7 +131,7 @@ async function clearEvent(
 			continue;
 		}
 
-		await ctx.scheduler.runAfter(0, internal.emails.sendFreeForAll, {
+		await ctx.scheduler.runAfter(0, internal.emails.sendOpenSeatEmail, {
 			participantEmail: user.email,
 			eventId: event._id,
 			eventTitle: event.title,
@@ -142,3 +142,5 @@ async function clearEvent(
 		await logRegistrationChange(ctx, reg, "cleared", now, touched);
 	}
 }
+
+export { clearUnseatedRegistrations as clearWaitlistAndPending };

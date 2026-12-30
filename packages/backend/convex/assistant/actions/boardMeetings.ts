@@ -1,12 +1,12 @@
-import { formatDay, osloToday } from "@workspace/shared/time";
+import { formatDay, getOsloDay } from "@workspace/shared/time";
 import { matchesSearch } from "@workspace/shared/utils";
 import { ConvexError } from "convex/values";
 import { z } from "zod";
 import { api } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
-import { currentSettings, loadSeries } from "../../boardMeetings/helper";
-import { type Meeting, noticeDate, type Plan } from "../../boardMeetings/rules";
-import { secretaryNames } from "../../boardMeetings/secretaries";
+import { findSettings, loadSeries } from "../../boardMeetings/helper";
+import { calculateNoticeDate, type Meeting, type Plan } from "../../boardMeetings/rules";
+import { loadSecretaryNames } from "../../boardMeetings/secretaries";
 import { findNextMeeting, listInternalNames } from "../../boardMeetings/straffepils";
 import type { MutationCtx, QueryCtx } from "../../functions";
 import { getPlanRights } from "../../semesterPlanning/access";
@@ -38,8 +38,8 @@ async function requireMeeting(ctx: MutationCtx, date: string) {
 }
 
 async function isInvitationDue(ctx: MutationCtx, plan: Pick<Plan, "date" | "time" | "room">) {
-	const settings = await currentSettings(ctx);
-	return settings !== null && noticeDate(plan, settings) <= osloToday(Date.now());
+	const settings = await findSettings(ctx);
+	return settings !== null && calculateNoticeDate(plan, settings) <= getOsloDay(Date.now());
 }
 
 async function formatTitle(
@@ -113,7 +113,7 @@ export const setSecretary: Action = defineAction({
 			`Fant ingen i styret med det navnet. Styret er ${board.map(({ name }) => name).join(", ")}.`,
 		);
 		const currentSecretary = findSecretary(currentMeeting);
-		const names = await secretaryNames(ctx, board, currentSecretary ? [currentSecretary] : []);
+		const names = await loadSecretaryNames(ctx, board, currentSecretary ? [currentSecretary] : []);
 		return {
 			title: await formatTitle(
 				ctx,
@@ -149,7 +149,7 @@ export const cancel: Action = defineAction({
 	isAllowed,
 	plan: async (ctx, input) => {
 		const currentMeeting = await requireMeeting(ctx, input.meeting);
-		if (currentMeeting.date < osloToday(Date.now()))
+		if (currentMeeting.date < getOsloDay(Date.now()))
 			throw new ConvexError("Møtet er allerede holdt.");
 		return {
 			title: currentMeeting.announced ? "Avlys styremøte og varsle styret" : "Avlys styremøte",

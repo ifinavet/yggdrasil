@@ -13,15 +13,15 @@ import Image from "next/image";
 import { cache } from "react";
 import { actionClass } from "@/components/common/action-class";
 import { JsonLd } from "@/components/common/json-ld";
-import { notFoundOnConvexError } from "@/lib/not-found-on-convex-error";
-import { jobPostingJsonLd } from "@/lib/structured-data";
+import { rethrowAsNotFound } from "@/lib/not-found-on-convex-error";
+import { buildJobPostingJsonLd } from "@/lib/structured-data";
 
 type JobListingParams = Readonly<{ params: Promise<{ slug: Id<"jobListings"> }> }>;
 
 const fetchListingWithCompany = cache(async (listingId: Id<"jobListings">) => {
 	const listing = await fetchQuery(api.jobListings.queries.getById, {
 		id: listingId,
-	}).catch(notFoundOnConvexError);
+	}).catch(rethrowAsNotFound);
 	const company = await fetchQuery(api.companies.queries.getById, {
 		id: listing.company,
 	});
@@ -49,7 +49,7 @@ export default async function JobListingPage({ params }: JobListingParams) {
 
 	return (
 		<ResponsiveCenterContainer>
-			<JsonLd data={jobPostingJsonLd({ listing, company })} />
+			<JsonLd data={buildJobPostingJsonLd({ listing, company })} />
 			<Title>{listing.title}</Title>
 			<div className="grid grid-cols-1 gap-6 md:grid-cols-5">
 				<main className="gap-4 md:col-span-3">

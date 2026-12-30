@@ -1,14 +1,14 @@
 "use client";
 
 import {
-	DECLINE_REASONS_FROM,
+	DECLINE_REASON_START,
 	type DeclineCounts,
+	formatInsightSemester,
+	formatSemesterCode,
+	getSemesterOrder,
 	parseSemesterCode,
 	type SemesterDeclines,
 	type SemesterScope,
-	semesterCode,
-	semesterName,
-	semesterOrder,
 	sumDeclines,
 } from "@workspace/shared/insight";
 import {
@@ -49,18 +49,18 @@ const UNKNOWN_ROW: DeclineRow = {
 	count: (counts) => counts.withoutReason,
 };
 
-function shownRows(total: DeclineCounts) {
-	const anyReason = REASON_ROWS.some((row) => row.count(total) > 0);
-	return [...(anyReason ? REASON_ROWS : []), ...(total.withoutReason > 0 ? [UNKNOWN_ROW] : [])];
+function listVisibleRows(total: DeclineCounts) {
+	const hasReason = REASON_ROWS.some((row) => row.count(total) > 0);
+	return [...(hasReason ? REASON_ROWS : []), ...(total.withoutReason > 0 ? [UNKNOWN_ROW] : [])];
 }
 
-function newestFirst(semesters: readonly SemesterDeclines[]) {
+function sortNewestSemesters(semesters: readonly SemesterDeclines[]) {
 	return semesters
 		.flatMap((counts) => {
 			const semester = parseSemesterCode(counts.code);
 			return semester ? [{ counts, semester }] : [];
 		})
-		.sort((a, b) => semesterOrder(b.semester) - semesterOrder(a.semester));
+		.sort((a, b) => getSemesterOrder(b.semester) - getSemesterOrder(a.semester));
 }
 
 function CompanyDots({ count, known }: Readonly<{ count: number; known: boolean }>) {
@@ -84,13 +84,15 @@ export function declineBreakdown(
 	scope: SemesterScope,
 ): Breakdown {
 	const all = scope === "all";
-	const inScope = all ? declines : declines.filter((entry) => entry.code === semesterCode(scope));
-	const total = sumDeclines(inScope);
-	const rows = shownRows(total);
-	const semesters = newestFirst(inScope);
+	const scopedDeclines = all
+		? declines
+		: declines.filter((entry) => entry.code === formatSemesterCode(scope));
+	const total = sumDeclines(scopedDeclines);
+	const rows = listVisibleRows(total);
+	const semesters = sortNewestSemesters(scopedDeclines);
 	const title = all
 		? "Hvorfor takket bedrifter nei til bedpres?"
-		: `Hvorfor takket bedrifter nei til bedpres ${semesterName(scope).toLowerCase()}?`;
+		: `Hvorfor takket bedrifter nei til bedpres ${formatInsightSemester(scope).toLowerCase()}?`;
 	const incomplete = !complete && (
 		<p className="px-4 pb-4 max-md:px-3">
 			Bare de nyeste avslagene er med, så eldre semestre kan mangle noen.
@@ -136,7 +138,7 @@ export function declineBreakdown(
 											.filter(({ counts }) => row.count(counts) > 0)
 											.map(({ counts, semester }) => (
 												<div key={counts.code}>
-													{semesterName(semester)}: {row.count(counts)}
+													{formatInsightSemester(semester)}: {row.count(counts)}
 												</div>
 											))}
 									<div>
@@ -154,7 +156,7 @@ export function declineBreakdown(
 				{total.beforeReasons > 0 && (
 					<p className="px-4 pb-4 max-md:px-3">
 						Vi begynte å lagre grunnen{" "}
-						{formatOsloDate(DECLINE_REASONS_FROM, DATE_PATTERNS.numericDate)}. For dem som takket
+						{formatOsloDate(DECLINE_REASON_START, DATE_PATTERNS.numericDate)}. For dem som takket
 						nei før det, vet vi ikke hvorfor.
 					</p>
 				)}
@@ -166,7 +168,10 @@ export function declineBreakdown(
 				head={[
 					{ label: "Grunn" },
 					...(all
-						? semesters.map(({ semester }) => ({ label: semesterName(semester), right: true }))
+						? semesters.map(({ semester }) => ({
+								label: formatInsightSemester(semester),
+								right: true,
+							}))
 						: []),
 					{ label: all ? "Sammen" : "Bedrifter", right: true },
 				]}

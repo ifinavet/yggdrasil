@@ -1,6 +1,6 @@
 import type { HttpRouter } from "convex/server";
 import { internal } from "../../_generated/api";
-import { capturedEmailEvent } from "../../emailAnalytics/capture";
+import { parseEmailEvent } from "../../emailAnalytics/capture";
 import { httpAction } from "../../functions";
 import { trackedEmail } from "../../lib/trackedEmail";
 
@@ -13,7 +13,7 @@ export function registerFeedbackEmailRoutes(http: HttpRouter) {
 				const raw = await request.clone().text();
 				const response = await trackedEmail.handleResendEventWebhook(ctx, request);
 				// The signature is verified now. All Resend emails arrive here, whichever queue sent them.
-				const event = capturedEmailEvent(JSON.parse(raw));
+				const event = parseEmailEvent(JSON.parse(raw));
 				if (event) await ctx.scheduler.runAfter(0, internal.emailAnalytics.capture.capture, event);
 				return response;
 			} catch (error) {

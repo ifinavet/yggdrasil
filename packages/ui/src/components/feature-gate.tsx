@@ -4,11 +4,11 @@ import { featureFlags, type GatedFeature } from "@workspace/shared/feature-flags
 import { useFeatureEnabled } from "@workspace/ui/hooks/use-feature-enabled";
 import { type ReactNode, useSyncExternalStore } from "react";
 
-const noSubscription = () => () => {};
+const subscribeNoop = () => () => {};
 
 function useHydrated() {
 	return useSyncExternalStore(
-		noSubscription,
+		subscribeNoop,
 		() => true,
 		() => false,
 	);

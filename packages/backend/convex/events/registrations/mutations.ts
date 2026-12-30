@@ -1,4 +1,4 @@
-import { totalPoints } from "@workspace/shared/constants";
+import { sumPoints } from "@workspace/shared/constants";
 import { DAY_MS } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
@@ -12,12 +12,12 @@ import { logRegistrationChange, refreshTouched, type TouchedEvents } from "../..
 import { patchAttendanceStats } from "../../engagement/stats";
 import { inviteLateAttendee } from "../../feedback/delivery/campaigns";
 import { type MutationCtx, mutation } from "../../functions";
-import { midgardOrigin } from "../../lib/origins";
+import { getMidgardOrigin } from "../../lib/origins";
 import { givePoints, reviseExpiredPoints, softDeletePoints } from "../../points/mutations";
-import { studentForUser } from "../../users/students/helper";
+import { findStudentByUser } from "../../users/students/helper";
 import {
 	assertCanRegister,
-	assertTakesRegistrations,
+	assertRegistrationEnabled,
 	countRegistrationsWithStatus,
 	hasStarted,
 	isEventOrganizerOrAdmin,
@@ -80,7 +80,7 @@ export const acceptPendingRegistration = mutation({
 
 export const ATTENDANCE_POINTS = { confirmed: 0, late: 1, no_show: 2 } as const;
 
-function attendancePointsReason(status: "late" | "no_show", eventTitle: string | undefined) {
+function formatAttendancePointsReason(status: "late" | "no_show", eventTitle: string | undefined) {
 	return status === "late"
 		? `Du fikk 1 prikk for å være for sen til arrangementet "${eventTitle}".`
 		: `Du fikk 2 prikker for å ikke møte til arrangementet "${eventTitle}".`;
@@ -103,7 +103,7 @@ async function sendRemovedPointEmail(
 			subject: `Prikken for ${eventTitle} er fjernet`,
 			text: [
 				`Halla ${participant.firstName.trim()}, du fikk en e-post av oss om at du har fått prikk for ${eventTitle}, men denne prikken har blitt fjernet fordi vi korrigerte oppmøtet ditt, beklager bryet. :)`,
-				`Du kan alltid se prikkene dine under profilen din på ${midgardOrigin()}/profile.`,
+				`Du kan alltid se prikkene dine under profilen din på ${getMidgardOrigin()}/profile.`,
 				`Med vennlig hilsen\n${signature || "Navet"}`,
 			].join("\n\n"),
 		});
@@ -144,7 +144,7 @@ export const updateAttendance = mutation({
 		const participant = await ctx.db.get(registration.userId);
 		if (!participant || participant.deleted) return;
 
-		const student = await studentForUser(ctx, registration.userId);
+		const student = await findStudentByUser(ctx, registration.userId);
 
 		if (!student) {
 			throw new ConvexError(
@@ -164,7 +164,7 @@ export const updateAttendance = mutation({
 			previousPoints.length === 0 &&
 			(previousStatus === "late" || previousStatus === "no_show")
 		) {
-			const legacyReason = attendancePointsReason(previousStatus, event?.title);
+			const legacyReason = formatAttendancePointsReason(previousStatus, event?.title);
 			const studentPoints = await ctx.db
 				.query("points")
 				.withIndex("by_studentId_removedAt", (q) =>
@@ -180,7 +180,7 @@ export const updateAttendance = mutation({
 			if (legacyPoint) previousPoints.push(legacyPoint);
 		}
 		await reviseExpiredPoints(ctx, id, user._id);
-		if (totalPoints(previousPoints) === severity) return;
+		if (sumPoints(previousPoints) === severity) return;
 		await softDeletePoints(ctx, previousPoints, "attendance_corrected", user._id);
 
 		const pointEmailSent = previousPoints.some(
@@ -194,7 +194,7 @@ export const updateAttendance = mutation({
 			await givePoints(ctx, {
 				studentId: student._id,
 				severity,
-				reason: attendancePointsReason(newStatus, event?.title),
+				reason: formatAttendancePointsReason(newStatus, event?.title),
 				registrationId: id,
 			});
 		}
@@ -223,7 +223,7 @@ export const register = mutation({
 
 		if (registrations.some((registration) => registration.userId === user._id)) return;
 
-		assertTakesRegistrations(event);
+		assertRegistrationEnabled(event);
 		validateRegistrationTime(event);
 		await assertCanRegister(ctx, user);
 
@@ -328,32 +328,32 @@ export const unregister = mutation({
 
 export const makeStatusPending = async (
 	ctx: MutationCtx,
-	registrationToMakePending: Doc<"registrations">,
+	demotedRegistration: Doc<"registrations">,
 	event: Doc<"events">,
 	touched?: TouchedEvents,
 ) => {
 	if (hasStarted(event)) return;
 
-	const user = await ctx.db.get(registrationToMakePending.userId);
+	const user = await ctx.db.get(demotedRegistration.userId);
 	if (!user || user.deleted) {
 		throw new ConvexError(
-			`Bruker med ID ${registrationToMakePending.userId} ikke funnet. Kan ikke oppdatere registrering.`,
+			`Bruker med ID ${demotedRegistration.userId} ikke funnet. Kan ikke oppdatere registrering.`,
 		);
 	}
 
 	if ((await countTakenSeats(ctx, event._id)) >= event.participationLimit) return;
 
-	await ctx.db.patch(registrationToMakePending._id, {
+	await ctx.db.patch(demotedRegistration._id, {
 		status: "pending",
 		registrationTime: Date.now(),
 	});
-	await logRegistrationChange(ctx, registrationToMakePending, "offered", undefined, touched);
+	await logRegistrationChange(ctx, demotedRegistration, "offered", undefined, touched);
 
 	await ctx.scheduler.runAfter(0, internal.emails.sendAvailableSeatEmail, {
 		participantEmail: user.email,
 		eventTitle: event.title,
 		eventId: event._id,
-		registrationId: registrationToMakePending._id,
+		registrationId: demotedRegistration._id,
 	});
 };
 
@@ -362,9 +362,9 @@ export const fillOpenSeats = async (
 	event: Doc<"events">,
 	touched?: TouchedEvents,
 ) => {
-	const own: TouchedEvents = touched ?? new Set();
-	await offerOpenSeats(ctx, event, own);
-	if (!touched) await refreshTouched(ctx, own);
+	const touchedEvents: TouchedEvents = touched ?? new Set();
+	await offerOpenSeats(ctx, event, touchedEvents);
+	if (!touched) await refreshTouched(ctx, touchedEvents);
 };
 
 const offerOpenSeats = async (ctx: MutationCtx, event: Doc<"events">, touched: TouchedEvents) => {

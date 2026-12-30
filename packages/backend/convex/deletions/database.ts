@@ -10,8 +10,8 @@ import type { DataModel, Id, TableNames } from "../_generated/dataModel";
 import type { DatabaseReader, DatabaseWriter } from "../_generated/server";
 import {
 	type GuardedTable,
-	HIDDEN_WHEN_DELETED,
 	NEVER_HARD_DELETED,
+	SOFT_DELETED_TABLES,
 	type SoftDeletedTable,
 } from "./tables";
 
@@ -24,8 +24,8 @@ export type GuardedDatabaseWriter = Omit<DatabaseWriter, "delete"> & {
 
 const unfiltered = new WeakMap<object, DatabaseReader | DatabaseWriter>();
 
-function isHiddenWhenDeleted(table: string): table is SoftDeletedTable {
-	return (HIDDEN_WHEN_DELETED as readonly string[]).includes(table);
+function isSoftDeletedTable(table: string): table is SoftDeletedTable {
+	return (SOFT_DELETED_TABLES as readonly string[]).includes(table);
 }
 
 function findTable<Table extends TableNames>(
@@ -36,32 +36,32 @@ function findTable<Table extends TableNames>(
 	return tables.find((table) => db.normalizeId(table, id) !== null);
 }
 
-function onlyLive<Info extends GenericTableInfo, Q extends OrderedQuery<Info>>(query: Q): Q {
+function filterLiveRows<Info extends GenericTableInfo, Q extends OrderedQuery<Info>>(query: Q): Q {
 	return query.filter((q) => q.eq(q.field("deletedAt"), undefined));
 }
 
-function liveQuery<Info extends GenericTableInfo>(
+function wrapLiveQuery<Info extends GenericTableInfo>(
 	source: QueryInitializer<Info>,
 ): QueryInitializer<Info> {
-	const all = (): Query<Info> => onlyLive<Info, Query<Info>>(source.fullTableScan());
+	const scanLiveRows = (): Query<Info> => filterLiveRows<Info, Query<Info>>(source.fullTableScan());
 	const query: Omit<QueryInitializer<Info>, "filter"> & Pick<OrderedQuery<Info>, "filter"> = {
-		fullTableScan: all,
-		withIndex: (name, range) => onlyLive<Info, Query<Info>>(source.withIndex(name, range)),
+		fullTableScan: scanLiveRows,
+		withIndex: (name, range) => filterLiveRows<Info, Query<Info>>(source.withIndex(name, range)),
 		withSearchIndex: (name, search) =>
-			onlyLive<Info, OrderedQuery<Info>>(source.withSearchIndex(name, search)),
-		order: (order) => all().order(order),
-		filter: (predicate) => all().filter(predicate) as never,
-		paginate: (options) => all().paginate(options),
-		collect: () => all().collect(),
-		take: (count) => all().take(count),
-		first: () => all().first(),
-		unique: () => all().unique(),
-		[Symbol.asyncIterator]: () => all()[Symbol.asyncIterator](),
+			filterLiveRows<Info, OrderedQuery<Info>>(source.withSearchIndex(name, search)),
+		order: (order) => scanLiveRows().order(order),
+		filter: (predicate) => scanLiveRows().filter(predicate) as never,
+		paginate: (options) => scanLiveRows().paginate(options),
+		collect: () => scanLiveRows().collect(),
+		take: (count) => scanLiveRows().take(count),
+		first: () => scanLiveRows().first(),
+		unique: () => scanLiveRows().unique(),
+		[Symbol.asyncIterator]: () => scanLiveRows()[Symbol.asyncIterator](),
 	};
 	return query as QueryInitializer<Info>;
 }
 
-function liveReader(db: DatabaseReader): DatabaseReader {
+function wrapLiveReader(db: DatabaseReader): DatabaseReader {
 	const reader = {
 		system: db.system,
 		normalizeId: db.normalizeId.bind(db),
@@ -69,7 +69,7 @@ function liveReader(db: DatabaseReader): DatabaseReader {
 			table: Table,
 		): QueryInitializer<NamedTableInfo<DataModel, Table>> {
 			const source = db.query(table);
-			return isHiddenWhenDeleted(table) ? liveQuery(source) : source;
+			return isSoftDeletedTable(table) ? wrapLiveQuery(source) : source;
 		},
 		async get(...args: [Id<TableNames>] | [TableNames, Id<TableNames>]) {
 			const id = args.length === 2 ? args[1] : args[0];
@@ -78,24 +78,24 @@ function liveReader(db: DatabaseReader): DatabaseReader {
 				row !== null &&
 				"deletedAt" in row &&
 				row.deletedAt !== undefined &&
-				findTable(db, id, HIDDEN_WHEN_DELETED) !== undefined;
+				findTable(db, id, SOFT_DELETED_TABLES) !== undefined;
 			return hidden ? null : row;
 		},
 	};
 	return reader as DatabaseReader;
 }
 
-export function hideDeletedFromReader(db: DatabaseReader): DatabaseReader {
-	const reader = liveReader(db);
+export function guardDatabaseReader(db: DatabaseReader): DatabaseReader {
+	const reader = wrapLiveReader(db);
 	unfiltered.set(reader, db);
 	return reader;
 }
 
-export function hideDeletedFromWriter(db: DatabaseWriter): GuardedDatabaseWriter {
-	const reader = liveReader(db);
+export function guardDatabaseWriter(db: DatabaseWriter): GuardedDatabaseWriter {
+	const reader = wrapLiveReader(db);
 
 	async function requireLive(id: string) {
-		if (findTable(db, id, HIDDEN_WHEN_DELETED) === undefined) return;
+		if (findTable(db, id, SOFT_DELETED_TABLES) === undefined) return;
 		if ((await reader.get(id as Id<SoftDeletedTable>)) === null) {
 			throw new Error(`Update on nonexistent document ID ${id}`);
 		}
@@ -136,9 +136,9 @@ export async function purge(
 	ctx: { db: GuardedDatabaseWriter },
 	id: Id<GuardedTable>,
 ): Promise<void> {
-	await unfilteredWriter(ctx).delete(id);
+	await getUnfilteredWriter(ctx).delete(id);
 }
 
-export function unfilteredWriter(ctx: { db: GuardedDatabaseWriter }): DatabaseWriter {
+export function getUnfilteredWriter(ctx: { db: GuardedDatabaseWriter }): DatabaseWriter {
 	return (unfiltered.get(ctx.db) ?? ctx.db) as DatabaseWriter;
 }

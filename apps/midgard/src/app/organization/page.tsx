@@ -58,7 +58,7 @@ export default async function OrganizationPage() {
 	"use cache";
 	cacheLife("max");
 
-	const board = await fetchQuery(api.users.organization.queries.getTheBoard);
+	const board = await fetchQuery(api.users.organization.queries.getBoard);
 
 	return (
 		<ResponsiveCenterContainer className="max-w-6xl!">

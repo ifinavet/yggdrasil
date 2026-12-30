@@ -10,8 +10,8 @@ import {
 	shouldOpenFolder,
 } from "./scope";
 
-const root = (name: string) => ROOTS.find((candidate) => candidate.name === name) as Root;
-const file = (name: string, modifiedTime = "2026-05-01T10:00:00Z") => ({
+const getRoot = (name: string) => ROOTS.find((candidate) => candidate.name === name) as Root;
+const createFile = (name: string, modifiedTime = "2026-05-01T10:00:00Z") => ({
 	name,
 	modifiedTime,
 	mimeType: READABLE_TYPES.document as string,
@@ -33,7 +33,7 @@ describe("scope", () => {
 		"Mailliste kopi fra Dagen",
 		"[UTGÅTT] Hvordan holde bedpres",
 	])("leaves out %s", (name) => {
-		for (const candidate of ROOTS) expect(isInScope(candidate, file(name))).toBe(false);
+		for (const candidate of ROOTS) expect(isInScope(candidate, createFile(name))).toBe(false);
 	});
 
 	it.each([
@@ -54,18 +54,18 @@ describe("scope", () => {
 		"Hvordan holde bedpres",
 		"[MAL] Kontrakt for bedriftspresentasjon",
 	])("keeps %s", (name) => {
-		expect(isInScope(root("Arbeidsgrupper"), file(name))).toBe(true);
+		expect(isInScope(getRoot("Arbeidsgrupper"), createFile(name))).toBe(true);
 	});
 
 	it("keeps minutes from every year, but only recent files elsewhere", () => {
-		const old = file("Notat", "2018-03-05T10:00:00Z");
-		expect(isInScope(root("Styremøter"), old)).toBe(true);
-		expect(isInScope(root("Arbeidsgrupper"), old)).toBe(false);
+		const old = createFile("Notat", "2018-03-05T10:00:00Z");
+		expect(isInScope(getRoot("Styremøter"), old)).toBe(true);
+		expect(isInScope(getRoot("Arbeidsgrupper"), old)).toBe(false);
 	});
 
 	it("leaves out images", () => {
-		const image = { ...file("Budsjett V26"), mimeType: "image/png" };
-		expect(isInScope(root("Styremøter"), image)).toBe(false);
+		const image = { ...createFile("Budsjett V26"), mimeType: "image/png" };
+		expect(isInScope(getRoot("Styremøter"), image)).toBe(false);
 	});
 
 	it.each([
@@ -89,15 +89,15 @@ describe("scope", () => {
 	])("reads the spreadsheet %s: %s", (name, expected) => {
 		for (const mimeType of Object.values(SPREADSHEET_TYPES))
 			for (const folder of ["Arbeidsgrupper", "Planer og oversikter"])
-				expect(isInScope(root(folder), { ...file(name), mimeType })).toBe(expected);
+				expect(isInScope(getRoot(folder), { ...createFile(name), mimeType })).toBe(expected);
 	});
 
 	it("reads only the spreadsheets among plans and overviews", () => {
-		expect(isInScope(root("Planer og oversikter"), file("Tidligere styrer"))).toBe(false);
+		expect(isInScope(getRoot("Planer og oversikter"), createFile("Tidligere styrer"))).toBe(false);
 	});
 
 	it("opens a folder that is a root of its own only once", () => {
-		const { id, name } = root("Bedriftsgruppa");
+		const { id, name } = getRoot("Bedriftsgruppa");
 		expect(shouldOpenFolder({ id, name })).toBe(false);
 	});
 

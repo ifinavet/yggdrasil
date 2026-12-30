@@ -2,29 +2,29 @@
 
 import {
 	type BarRow,
+	buildFillTimeBars,
+	buildFoodBuckets,
+	buildProductBuckets,
 	COMPANY_KIND_LABELS,
-	companyKind,
-	demandByEventBucket,
-	eventsInScope,
-	fillTimeBars,
+	calculateBucketDemand,
+	calculateLastYearValue,
+	calculateSemesterValues,
+	collectSemesterStarts,
 	filterProduct,
-	foodBuckets,
+	filterScopeEvents,
 	getCapacity,
+	getCompanyKind,
 	getDemand,
 	getFillTime,
+	getWeekBucket,
+	getWeekdayBucket,
 	type InsightEvent,
-	lastYearValue,
 	listOffers,
 	OFFER_LABELS,
-	productBuckets,
 	SIZE_LABELS,
-	semesterStarts,
 	sizeBucket,
-	valuesPerSemester,
 	WEEK_LABELS,
 	WEEKDAY_LABELS,
-	weekBucket,
-	weekdayBucket,
 } from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
 import {
@@ -41,20 +41,20 @@ import {
 	Breakdowns,
 	RowShell,
 	Rows,
-	rowsBreakdown,
+	selectRowsBreakdown,
 	Track,
 } from "./bars";
-import { demandBreakdown, mostWantedFirst } from "./demand-bars";
+import { buildDemandBreakdown, sortRowsByDemand } from "./demand-bars";
 import { FilterSelect } from "./filter-select";
 import {
-	axisRange,
+	calculateAxisRange,
+	calculateCeiling,
+	convertToPercentValues,
 	formatHours,
 	formatPerTenSeats,
 	formatShortDecimal,
-	niceCeiling,
-	percentValues,
 } from "./format";
-import { scopeCode, trendColumns, useInsight } from "./insight-context";
+import { buildTrendColumns, getScopeCode, useInsight } from "./insight-context";
 import { InsightTable } from "./insight-panel";
 import { useSeasonFilter } from "./season-filter";
 import { TipMuted, TipSwatch } from "./tooltip";
@@ -121,7 +121,7 @@ function fillTimeBreakdown(
 	controls: BreakdownControls,
 ): Breakdown | null {
 	const scale = Math.max(1, median ?? 0, ...rows.map((row) => row.value ?? 0)) * 1.05;
-	return rowsBreakdown(rows, {
+	return selectRowsBreakdown(rows, {
 		key: "tidTilFullt",
 		title: "Hvor fort blir det fullt?",
 		body: (
@@ -166,17 +166,17 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 	const { now, semesters, scope, season, running, params } = useInsight();
 	const seasonFilter = useSeasonFilter();
 	const product = params.get("foodProduct");
-	const fillBy =
+	const fillGrouping =
 		FILL_GROUPINGS.find(({ value }) => value === params.get("fillBy")) ?? FILL_GROUPINGS[0];
-	const capBy = params.get("capBy") === "uke" ? "uke" : "produkt";
+	const capacityGrouping = params.get("capBy") === "uke" ? "uke" : "produkt";
 
-	const points = valuesPerSemester(events, semesters, getDemand);
-	const lastYear = lastYearValue(events, now, getDemand);
-	const columns = trendColumns(semesters, running);
+	const points = calculateSemesterValues(events, semesters, getDemand);
+	const lastYear = calculateLastYearValue(events, now, getDemand);
+	const columns = buildTrendColumns(semesters, running);
 	const demand = points.map((point) => point.value.demand);
 	const fill = points.map((point) => point.value.fill);
-	const percents = percentValues([...demand, ...fill]);
-	const range = axisRange(percents, {
+	const percents = convertToPercentValues([...demand, ...fill]);
+	const range = calculateAxisRange(percents, {
 		floor: 0,
 		ceiling: Math.max(300, ...percents.map((value) => value ?? 0)),
 	});
@@ -184,15 +184,15 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 		value.events === 0 ? null : `${value.events} arrangementer`,
 	);
 
-	const capacity = valuesPerSemester(events, semesters, getCapacity);
-	const capacityMax = niceCeiling(
+	const capacity = calculateSemesterValues(events, semesters, getCapacity);
+	const capacityMax = calculateCeiling(
 		Math.max(1, ...capacity.flatMap(({ value }) => [value.unused, value.queue])),
 		100,
 	);
 
-	const fillTimes = valuesPerSemester(events, semesters, getFillTime);
-	const lastYearFill = lastYearValue(events, now, getFillTime);
-	const fillMax = niceCeiling(
+	const fillTimes = calculateSemesterValues(events, semesters, getFillTime);
+	const lastYearFill = calculateLastYearValue(events, now, getFillTime);
+	const fillMax = calculateCeiling(
 		Math.max(
 			1,
 			...fillTimes.map(({ value }) => value.median ?? 0),
@@ -200,13 +200,13 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 		) * 1.15,
 		48,
 	);
-	const offers = valuesPerSemester(events, semesters, listOffers);
-	const lastYearOffers = lastYearValue(events, now, listOffers);
+	const offers = calculateSemesterValues(events, semesters, listOffers);
+	const lastYearOffers = calculateLastYearValue(events, now, listOffers);
 	const offerTotal = (value: ReturnType<typeof listOffers>) =>
 		value.accepted + value.expired + value.declined;
 	const offerValues = (pick: (value: ReturnType<typeof listOffers>) => number) =>
 		offers.map(({ value }) => (value.events === 0 ? null : pick(value)));
-	const offersMax = niceCeiling(
+	const offersMax = calculateCeiling(
 		Math.max(
 			1,
 			...offers.map(({ value }) => offerTotal(value)),
@@ -215,69 +215,69 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 		10,
 	);
 
-	const scoped = eventsInScope(events, scope);
-	const starts = semesterStarts(events);
-	const products = productBuckets(scoped);
+	const scoped = filterScopeEvents(events, scope);
+	const starts = collectSemesterStarts(events);
+	const products = buildProductBuckets(scoped);
 	const foodEvents = filterProduct(scoped, product);
-	const foods = foodBuckets(foodEvents);
+	const foods = buildFoodBuckets(foodEvents);
 
-	const capacityBy =
-		capBy === "uke"
-			? buildCapacityRows(scoped, WEEK_LABELS, (event) => weekBucket(event, starts))
+	const capacityRows =
+		capacityGrouping === "uke"
+			? buildCapacityRows(scoped, WEEK_LABELS, (event) => getWeekBucket(event, starts))
 			: buildCapacityRows(scoped, products.labels, products.bucketIndex);
 
 	const fillBuckets = {
 		produkt: products,
-		ukedag: { labels: WEEKDAY_LABELS, bucketIndex: weekdayBucket },
+		ukedag: { labels: WEEKDAY_LABELS, bucketIndex: getWeekdayBucket },
 		uke: {
 			labels: WEEK_LABELS,
-			bucketIndex: (event: InsightEvent) => weekBucket(event, starts),
+			bucketIndex: (event: InsightEvent) => getWeekBucket(event, starts),
 		},
-	}[fillBy.value];
-	const fillBars = fillTimeBars(scoped, fillBuckets.labels, fillBuckets.bucketIndex);
+	}[fillGrouping.value];
+	const fillBars = buildFillTimeBars(scoped, fillBuckets.labels, fillBuckets.bucketIndex);
 	const fillMedian = getFillTime(scoped).median;
 
 	const items: (Breakdown | null)[] = [
-		fillTimeBreakdown(fillBars, fillMedian, fillBy.column, {
+		fillTimeBreakdown(fillBars, fillMedian, fillGrouping.column, {
 			controls: (
 				<FilterSelect
 					label="Fordel tiden til det blir fullt"
-					value={fillBy.value}
+					value={fillGrouping.value}
 					options={FILL_GROUPINGS}
 					onChange={(value) => params.update({ fillBy: value === "produkt" ? null : value })}
 				/>
 			),
-			alwaysShowControls: fillBy.value !== "produkt",
+			alwaysShowControls: fillGrouping.value !== "produkt",
 		}),
-		demandBreakdown(
+		buildDemandBreakdown(
 			"storrelse",
 			{ title: "Er store arrangementer vanskeligere å fylle?", column: "Størrelse" },
-			demandByEventBucket(scoped, SIZE_LABELS, (event) => sizeBucket(event.limit)),
+			calculateBucketDemand(scoped, SIZE_LABELS, (event) => sizeBucket(event.limit)),
 		),
-		demandBreakdown(
+		buildDemandBreakdown(
 			"uke",
 			{ title: "Når i semesteret vil flest være med?", column: "Uke i semesteret" },
-			demandByEventBucket(scoped, WEEK_LABELS, (event) => weekBucket(event, starts)),
+			calculateBucketDemand(scoped, WEEK_LABELS, (event) => getWeekBucket(event, starts)),
 		),
-		demandBreakdown(
+		buildDemandBreakdown(
 			"ukedag",
 			{ title: "Hvilken ukedag vil flest være med?", column: "Ukedag" },
-			demandByEventBucket(scoped, WEEKDAY_LABELS, weekdayBucket),
+			calculateBucketDemand(scoped, WEEKDAY_LABELS, getWeekdayBucket),
 		),
-		demandBreakdown(
+		buildDemandBreakdown(
 			"produkt",
 			{ title: "Hvilke arrangementer vil flest på?", column: "Produkt" },
-			mostWantedFirst(demandByEventBucket(scoped, products.labels, products.bucketIndex)),
+			sortRowsByDemand(calculateBucketDemand(scoped, products.labels, products.bucketIndex)),
 		),
-		demandBreakdown(
+		buildDemandBreakdown(
 			"bedriften",
 			{ title: "Er nye bedrifter like populære?", column: "Bedriften" },
-			demandByEventBucket(scoped, COMPANY_KIND_LABELS, companyKind),
+			calculateBucketDemand(scoped, COMPANY_KIND_LABELS, getCompanyKind),
 		),
-		demandBreakdown(
+		buildDemandBreakdown(
 			"mat",
 			{ title: "Hvilken mat trekker flest?", column: "Mat" },
-			mostWantedFirst(demandByEventBucket(foodEvents, foods.labels, foods.bucketIndex)),
+			sortRowsByDemand(calculateBucketDemand(foodEvents, foods.labels, foods.bucketIndex)),
 			{
 				controls: (
 					<FilterSelect
@@ -293,23 +293,23 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 				alwaysShowControls: product !== null,
 			},
 		),
-		capacityBy.length === 0
+		capacityRows.length === 0
 			? null
 			: {
 					key: "kapasitet",
 					title:
-						capBy === "uke"
+						capacityGrouping === "uke"
 							? "Ledige plasser og venteliste per uke"
 							: "Ledige plasser og venteliste per produkt",
-					body: <CapacityRows rows={capacityBy} />,
+					body: <CapacityRows rows={capacityRows} />,
 					table: (
 						<InsightTable
 							head={[
-								{ label: capBy === "uke" ? "Uke" : "Produkt" },
+								{ label: capacityGrouping === "uke" ? "Uke" : "Produkt" },
 								{ label: "Ledige plasser", right: true },
 								{ label: "Venteliste", right: true },
 							]}
-							rows={capacityBy.map((row) => [
+							rows={capacityRows.map((row) => [
 								row.label,
 								formatCount(row.unused),
 								formatCount(row.queue),
@@ -323,7 +323,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 					controls: (
 						<FilterSelect
 							label="Fordel ledige plasser og venteliste"
-							value={capBy}
+							value={capacityGrouping}
 							options={[
 								{ value: "produkt", label: "Etter produkt" },
 								{ value: "uke", label: "Etter uke" },
@@ -331,7 +331,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 							onChange={(value) => params.update({ capBy: value === "uke" ? "uke" : null })}
 						/>
 					),
-					alwaysShowControls: capBy === "uke",
+					alwaysShowControls: capacityGrouping === "uke",
 				},
 	];
 
@@ -346,13 +346,13 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 							key: "demand",
 							name: "Ville være med",
 							color: PRIMARY_SERIES_COLOR,
-							values: percentValues(demand),
+							values: convertToPercentValues(demand),
 						},
 						{
 							key: "fill",
 							name: "Fikk plass",
 							color: INSIGHT_ACCENT_COLOR,
-							values: percentValues(fill),
+							values: convertToPercentValues(fill),
 						},
 					],
 					bases,
@@ -365,7 +365,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 				max={range.max}
 				format={(value) => formatPerTenSeats(value / 100)}
 				tickFormat={(value) => formatShortDecimal(value / 10)}
-				selectedCode={scopeCode(scope)}
+				selectedCode={getScopeCode(scope)}
 				season={season}
 				legend={[
 					{ name: "Ville være med", color: PRIMARY_SERIES_COLOR, mark: "line" },
@@ -397,7 +397,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 				}}
 				max={capacityMax}
 				format={formatCount}
-				selectedCode={scopeCode(scope)}
+				selectedCode={getScopeCode(scope)}
 				season={season}
 				height={190}
 				legend={[
@@ -431,7 +431,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 					max={fillMax}
 					format={formatHours}
 					tickFormat={(hours) => `${formatCount(hours / 24)} d`}
-					selectedCode={scopeCode(scope)}
+					selectedCode={getScopeCode(scope)}
 					season={season}
 					half
 					lastYearLabel="Samme dato i fjor"
@@ -471,13 +471,17 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 					}}
 					max={offersMax}
 					format={formatCount}
-					selectedCode={scopeCode(scope)}
+					selectedCode={getScopeCode(scope)}
 					season={season}
 					half
 					lastYearLabel="Samme dato i fjor"
 				/>
 			</div>
-			<Breakdowns items={items} by={params.get("by")} onBy={(by) => params.update({ by })} />
+			<Breakdowns
+				items={items}
+				by={params.get("by")}
+				onSelectionChange={(by) => params.update({ by })}
+			/>
 		</>
 	);
 }

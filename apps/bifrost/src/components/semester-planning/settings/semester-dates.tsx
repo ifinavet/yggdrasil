@@ -2,9 +2,9 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
-import { closedDateLabel } from "@workspace/shared/semester/labels";
+import { formatClosedLabel } from "@workspace/shared/semester/labels";
 import { formatDay, toIsoDay } from "@workspace/shared/time";
-import { capitalize, convexErrorMessage } from "@workspace/shared/utils";
+import { capitalize, getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Calendar } from "@workspace/ui/components/calendar";
 import { FieldError } from "@workspace/ui/components/field";
@@ -16,8 +16,8 @@ import { format, parseISO } from "date-fns";
 import { createContext, useContext, useMemo, useState } from "react";
 import type { DayButtonProps, MonthProps } from "react-day-picker";
 import { toast } from "sonner";
-import { shortDay } from "../format";
-import { CALENDAR_CELL, semesterCalendarProps } from "../semester-calendar";
+import { formatShortDay } from "../format";
+import { buildCalendarProps, CALENDAR_CELL } from "../semester-calendar";
 
 type SemesterDate = Doc<"semesterDates">;
 
@@ -39,12 +39,15 @@ export function SemesterDates({
 	locked,
 }: Readonly<{ dates: SemesterDate[]; locked: boolean }>) {
 	const [openDate, setOpenDate] = useState<string | null>(null);
-	const byDate = useMemo(() => new Map(dates.map((date) => [date.date, date])), [dates]);
-	const context = useMemo(
-		() => ({ byDate, locked, openDate, setOpenDate }),
-		[byDate, locked, openDate],
+	const semesterDatesByDate = useMemo(
+		() => new Map(dates.map((date) => [date.date, date])),
+		[dates],
 	);
-	const sorted = [...byDate.keys()].sort((a, b) => a.localeCompare(b));
+	const context = useMemo(
+		() => ({ byDate: semesterDatesByDate, locked, openDate, setOpenDate }),
+		[semesterDatesByDate, locked, openDate],
+	);
+	const sorted = [...semesterDatesByDate.keys()].sort((a, b) => a.localeCompare(b));
 	const first = sorted[0];
 	const last = sorted.at(-1);
 	if (first === undefined || last === undefined) return null;
@@ -52,7 +55,7 @@ export function SemesterDates({
 	return (
 		<SemesterDatesContext.Provider value={context}>
 			<Calendar
-				{...semesterCalendarProps(
+				{...buildCalendarProps(
 					first,
 					last,
 					"grid grid-cols-[repeat(auto-fill,minmax(min(15.5rem,100%),1fr))] gap-4",
@@ -60,7 +63,7 @@ export function SemesterDates({
 				mode="single"
 				selected={openDate ? parseISO(openDate) : undefined}
 				onSelect={(day) => setOpenDate(day ? toIsoDay(day) : null)}
-				disabled={(day) => locked || !byDate.has(toIsoDay(day))}
+				disabled={(day) => locked || !semesterDatesByDate.has(toIsoDay(day))}
 				components={{ DayButton: DateButton, Month: MonthWithClosedDates }}
 			/>
 		</SemesterDatesContext.Provider>
@@ -90,7 +93,7 @@ function MonthWithClosedDates({
 								{capitalize(formatDay(day.date, "weekdayDay"))}
 							</span>
 							<span className="min-w-0 truncate text-foreground/80">
-								{closedDateLabel(day.closedLabel ?? "")}
+								{formatClosedLabel(day.closedLabel ?? "")}
 							</span>
 						</li>
 					))}
@@ -118,12 +121,12 @@ function DateButton({
 	return <DateCell day={semesterDate} buttonProps={props} />;
 }
 
-function dateState(isClosed: boolean, reason: string | undefined): string {
+function formatDateState(isClosed: boolean, reason: string | undefined): string {
 	if (!isClosed) return "åpen";
 	return reason ? `stengt: ${reason}` : "stengt";
 }
 
-function savedMessage(dayName: string, label: string | null, wasClosed: boolean): string {
+function formatSavedMessage(dayName: string, label: string | null, wasClosed: boolean): string {
 	if (label === null) return `${capitalize(dayName)} er åpnet igjen.`;
 	if (wasClosed) return `Grunnen for ${dayName} er lagret.`;
 	const reason = label.trim();
@@ -147,7 +150,7 @@ function DateCell({
 	const isClosed = day.closedLabel !== undefined;
 	const fullDay = capitalize(formatDay(day.date, "longNoYear"));
 	const reasonText = day.closedLabel?.trim();
-	const state = dateState(isClosed, reasonText);
+	const state = formatDateState(isClosed, reasonText);
 
 	const setOpen = (next: boolean) => {
 		if (next) setLabel(day.closedLabel ?? "");
@@ -156,15 +159,15 @@ function DateCell({
 	};
 
 	async function save(next: string | null) {
-		const dayName = shortDay(day.date);
+		const dayName = formatShortDay(day.date);
 		setSaving(next === null ? "open" : "close");
 		setError(undefined);
 		try {
 			await setDateClosed({ dateId: day._id, label: next });
-			toast.success(savedMessage(dayName, next, isClosed));
+			toast.success(formatSavedMessage(dayName, next, isClosed));
 			setOpenDate(null);
 		} catch (error_) {
-			setError(convexErrorMessage(error_, "Kunne ikke endre datoen. Prøv igjen."));
+			setError(getConvexErrorMessage(error_, "Kunne ikke endre datoen. Prøv igjen."));
 		} finally {
 			setSaving(undefined);
 		}
@@ -179,7 +182,7 @@ function DateCell({
 					{...buttonProps}
 					type="button"
 					disabled={locked}
-					title={isClosed ? closedDateLabel(day.closedLabel ?? "") : undefined}
+					title={isClosed ? formatClosedLabel(day.closedLabel ?? "") : undefined}
 					aria-label={`${fullDay}, ${state}`}
 					className={cn(
 						CALENDAR_CELL,

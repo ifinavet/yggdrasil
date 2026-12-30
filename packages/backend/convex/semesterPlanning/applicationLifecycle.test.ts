@@ -1,11 +1,11 @@
 import { ConvexError } from "convex/values";
 import { describe, expect, it } from "vitest";
 import {
-	applicationById,
 	insertApplication,
 	insertSemester,
 	insertUser,
 	listActivity,
+	loadApplication,
 	setup,
 } from "../../test/fixtures";
 import {
@@ -35,7 +35,7 @@ describe("transitionApplicationStatus", () => {
 			);
 		});
 
-		expect((await applicationById(t, applicationId)).status).toBe("rejected");
+		expect((await loadApplication(t, applicationId)).status).toBe("rejected");
 		const history = await listActivity(t, applicationId);
 		expect(history).toHaveLength(1);
 		expect(history[0]).toMatchObject({
@@ -70,7 +70,7 @@ describe("transitionApplicationStatus", () => {
 			);
 		});
 
-		const application = await applicationById(t, applicationId);
+		const application = await loadApplication(t, applicationId);
 		expect(application.status).toBe("applied");
 		expect(application.assignedDate).toBeUndefined();
 	});
@@ -92,7 +92,7 @@ describe("transitionApplicationStatus", () => {
 		expect(String((error as ConvexError<string>).data)).toBe(
 			"Kan ikke gå fra «Søkt» til «Bekreftet».",
 		);
-		expect((await applicationById(t, applicationId)).status).toBe("applied");
+		expect((await loadApplication(t, applicationId)).status).toBe("applied");
 		expect(await listActivity(t, applicationId)).toHaveLength(0);
 	});
 });
@@ -137,13 +137,15 @@ describe("findActiveApplicationOnDate", () => {
 			assignedDate: "2027-02-09",
 		});
 
-		const found = await t.run((ctx) => findActiveApplicationOnDate(ctx, semesterId, "2027-02-09"));
-		expect(found?._id).toBe(holderId);
+		const activeApplication = await t.run((ctx) =>
+			findActiveApplicationOnDate(ctx, semesterId, "2027-02-09"),
+		);
+		expect(activeApplication?._id).toBe(holderId);
 
-		const exceptSelf = await t.run((ctx) =>
+		const selfExcludedMatch = await t.run((ctx) =>
 			findActiveApplicationOnDate(ctx, semesterId, "2027-02-09", holderId),
 		);
-		expect(exceptSelf).toBeNull();
+		expect(selfExcludedMatch).toBeNull();
 
 		expect(
 			await t.run((ctx) => findActiveApplicationOnDate(ctx, semesterId, "2027-02-16")),

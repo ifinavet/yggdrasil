@@ -1,8 +1,7 @@
 import { UNDO_WINDOW_MS } from "@workspace/shared/constants";
-import { osloDateTimeToEpoch } from "@workspace/shared/time";
+import { convertOsloDateTime } from "@workspace/shared/time";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-	applicationById,
 	asUser,
 	endUndoWindow,
 	getProductId,
@@ -16,6 +15,7 @@ import {
 	insertStudent,
 	insertUser,
 	listActivity,
+	loadApplication,
 	runLive,
 	setup,
 	type TestBackend,
@@ -78,7 +78,7 @@ const invoiceStatus = (t: TestBackend, id: Id<"invoices">) =>
 	runLive(t, async (ctx) => (await ctx.db.get(id))?.status ?? null);
 
 describe("undoing the deletion of an application", () => {
-	async function archived() {
+	async function createArchivedFixture() {
 		const world = await plan();
 		const applicationId = await insertApplication(world.t, world.semesterId, {
 			status: "withdrawn",
@@ -100,9 +100,10 @@ describe("undoing the deletion of an application", () => {
 
 	it("hides it from the plan and brings it back with its history and invoice", async () => {
 		const { t, semesterId, editor, member, applicationId, invoiceId, deletionId } =
-			await archived();
-		const listed = () => editor.query(applications.queries.listForSemester, { semesterId });
-		expect(await listed()).toEqual([]);
+			await createArchivedFixture();
+		const listApplications = () =>
+			editor.query(applications.queries.listForSemester, { semesterId });
+		expect(await listApplications()).toEqual([]);
 		expect(await invoiceStatus(t, invoiceId)).toBeNull();
 		await expect(editor.query(applications.queries.get, { applicationId })).rejects.toThrow();
 		expect(await getRefusalMessage(member.mutation(undo, { deletionId }))).toContain(
@@ -111,19 +112,19 @@ describe("undoing the deletion of an application", () => {
 
 		await editor.mutation(undo, { deletionId });
 
-		expect(await listed()).toHaveLength(1);
+		expect(await listApplications()).toHaveLength(1);
 		expect(await listActivity(t, applicationId)).toHaveLength(1);
 		expect(await invoiceStatus(t, invoiceId)).toBe("cancelled");
 	});
 
 	it("refuses when the company has sent it again, or the semester is gone", async () => {
-		const { t, semesterId, editor, deletionId } = await archived();
-		const againId = await insertApplication(t, semesterId, { submissionId: "sendt-en-gang" });
+		const { t, semesterId, editor, deletionId } = await createArchivedFixture();
+		const duplicateId = await insertApplication(t, semesterId, { submissionId: "sendt-en-gang" });
 		expect(await getRefusalMessage(editor.mutation(undo, { deletionId }))).toBe(
 			"Bedriften har sendt søknaden på nytt i mellomtiden.",
 		);
 
-		await t.run((ctx) => ctx.db.delete(againId));
+		await t.run((ctx) => ctx.db.delete(duplicateId));
 		const semester = await editor.mutation(semesters.mutations.deleteSemester, { semesterId });
 		expect(await getRefusalMessage(editor.mutation(undo, { deletionId }))).toBe(
 			"Semesteret ble ikke funnet.",
@@ -135,53 +136,54 @@ describe("undoing the deletion of an application", () => {
 });
 
 describe("undoing the removal of an event from the plan", () => {
-	async function removed() {
+	async function createRemovedFixture() {
 		const world = await plan();
 		const eventId = await insertEvent(world.t, world.companyId, {
-			eventStart: osloDateTimeToEpoch(DAY, "16:15"),
+			eventStart: convertOsloDateTime(DAY, "16:15"),
 		});
 		const add = () =>
 			world.editor.mutation(planEvents.mutations.addEvent, {
 				semesterId: world.semesterId,
 				eventId,
 			});
-		const listed = () =>
+		const listPlanRows = () =>
 			world.editor.query(planEvents.queries.listForSemester, { semesterId: world.semesterId });
 		await add();
-		const [row] = await listed();
+		const [row] = await listPlanRows();
 		const { deletionId } = await world.editor.mutation(planEvents.mutations.removeEvent, {
 			planEventId: row?.planEventId as Id<"semesterPlanEvents">,
 		});
-		return { ...world, eventId, add, listed, deletionId };
+		return { ...world, eventId, add, listPlanRows, deletionId };
 	}
 
 	it("puts it back", async () => {
-		const { editor, member, listed, deletionId } = await removed();
-		expect(await listed()).toEqual([]);
+		const { editor, member, listPlanRows, deletionId } = await createRemovedFixture();
+		expect(await listPlanRows()).toEqual([]);
 		expect(await getRefusalMessage(member.mutation(undo, { deletionId }))).toContain(
 			"Unauthorized",
 		);
 		await editor.mutation(undo, { deletionId });
-		expect(await listed()).toHaveLength(1);
+		expect(await listPlanRows()).toHaveLength(1);
 	});
 
 	it("does not put it in twice, or in a closed semester, or after the event is gone", async () => {
-		const { t, editor, semesterId, eventId, add, listed, deletionId } = await removed();
-		const refusal = () => getRefusalMessage(editor.mutation(undo, { deletionId }));
+		const { t, editor, semesterId, eventId, add, listPlanRows, deletionId } =
+			await createRemovedFixture();
+		const getUndoRefusal = () => getRefusalMessage(editor.mutation(undo, { deletionId }));
 
 		await t.run((ctx) => ctx.db.patch(semesterId, { status: "closed" }));
-		expect(await refusal()).toBe("Semesteret er stengt og kan ikke endres.");
+		expect(await getUndoRefusal()).toBe("Semesteret er stengt og kan ikke endres.");
 		await t.run((ctx) => ctx.db.patch(semesterId, { status: "draft" }));
 		await add();
-		expect(await refusal()).toBe("Arrangementet er allerede i en semesterplan.");
-		expect(await listed()).toHaveLength(1);
+		expect(await getUndoRefusal()).toBe("Arrangementet er allerede i en semesterplan.");
+		expect(await listPlanRows()).toHaveLength(1);
 		await t.run((ctx) => ctx.db.delete(eventId));
-		expect(await refusal()).toBe("Arrangementet ble ikke funnet.");
+		expect(await getUndoRefusal()).toBe("Arrangementet ble ikke funnet.");
 	});
 });
 
 describe("undoing the deletion of a semester", () => {
-	async function deleted() {
+	async function createDeletedFixture() {
 		const world = await plan();
 		const { t, semesterId, editor, editorUser } = world;
 		const studentId = await insertStudent(t, editorUser._id);
@@ -234,7 +236,7 @@ describe("undoing the deletion of a semester", () => {
 		return { ...world, pendingId, deletionId };
 	}
 
-	const liveRows = (t: TestBackend) =>
+	const countLiveRows = (t: TestBackend) =>
 		runLive(t, async (ctx) => [
 			(await ctx.db.query("semesters").collect()).length,
 			(await ctx.db.query("semesterDates").collect()).length,
@@ -244,8 +246,8 @@ describe("undoing the deletion of a semester", () => {
 		]);
 
 	it("brings back everything in it, and the student snapshot stays", async () => {
-		const { t, editor, member, deletionId } = await deleted();
-		expect(await liveRows(t)).toEqual([0, 0, 0, 0, 1]);
+		const { t, editor, member, deletionId } = await createDeletedFixture();
+		expect(await countLiveRows(t)).toEqual([0, 0, 0, 0, 1]);
 		expect(await editor.query(semesters.queries.list, {})).toEqual([]);
 		expect(await getRefusalMessage(member.mutation(undo, { deletionId }))).toContain(
 			"Unauthorized",
@@ -254,11 +256,11 @@ describe("undoing the deletion of a semester", () => {
 		await editor.mutation(undo, { deletionId });
 		await endUndoWindow(t);
 
-		expect(await liveRows(t)).toEqual([1, 1, 1, 1, 1]);
+		expect(await countLiveRows(t)).toEqual([1, 1, 1, 1, 1]);
 	});
 
 	it("counts the students again when it comes back after the snapshot is cleared", async () => {
-		const { t, semesterId, deletionId } = await deleted();
+		const { t, semesterId, deletionId } = await createDeletedFixture();
 		await t.run((ctx) => ctx.db.patch(semesterId, { studentSnapshotAt: 1 }));
 		await endUndoWindow(t);
 
@@ -270,7 +272,7 @@ describe("undoing the deletion of a semester", () => {
 	});
 
 	it("keeps the time of a snapshot that is still there", async () => {
-		const { t, editor, semesterId, deletionId } = await deleted();
+		const { t, editor, semesterId, deletionId } = await createDeletedFixture();
 		await t.run((ctx) => ctx.db.patch(semesterId, { studentSnapshotAt: 1 }));
 
 		await editor.mutation(undo, { deletionId });
@@ -279,16 +281,19 @@ describe("undoing the deletion of a semester", () => {
 	});
 
 	it("still erases an unconfirmed application when its link expires, and brings back the rest", async () => {
-		const { t, editor, pendingId, deletionId } = await deleted();
+		const { t, editor, pendingId, deletionId } = await createDeletedFixture();
 		vi.setSystemTime(Date.now() + UNDO_WINDOW_MS / 2 + 100);
-		await t.mutation(internal.semesterPlanning.applications.confirmation.purgeExpired, {
-			pendingId,
-		});
+		await t.mutation(
+			internal.semesterPlanning.applications.confirmation.purgeExpiredConfirmations,
+			{
+				pendingId,
+			},
+		);
 		expect(await t.run((ctx) => ctx.db.get(pendingId))).toBeNull();
 
 		await editor.mutation(undo, { deletionId });
 
-		expect(await liveRows(t)).toEqual([1, 1, 0, 0, 1]);
+		expect(await countLiveRows(t)).toEqual([1, 1, 0, 0, 1]);
 	});
 
 	it("can be undone at the size that can be deleted, within the limits of a transaction", async () => {
@@ -310,11 +315,11 @@ describe("undoing the deletion of a semester", () => {
 		const { deletionId } = await remove();
 		await editor.mutation(undo, { deletionId });
 
-		expect((await liveRows(t)).slice(0, 2)).toEqual([1, 500]);
+		expect((await countLiveRows(t)).slice(0, 2)).toEqual([1, 500]);
 	}, 20_000);
 
 	it("refuses when the term has a new semester", async () => {
-		const { editor, deletionId } = await deleted();
+		const { editor, deletionId } = await createDeletedFixture();
 		await editor.mutation(semesters.mutations.create, { year: 2027, term: "spring" });
 		expect(await getRefusalMessage(editor.mutation(undo, { deletionId }))).toBe(
 			"Det er opprettet et nytt semester for våren 2027 i mellomtiden.",
@@ -323,12 +328,12 @@ describe("undoing the deletion of a semester", () => {
 });
 
 describe("undoing what deleted a draft event", () => {
-	async function booked(invoice: InvoiceStatus = "pending") {
+	async function createBookedPlan(invoice: InvoiceStatus = "pending") {
 		const world = await plan();
 		const { t, companyId, semesterId, editorUser } = world;
 		const eventId = await insertEvent(t, companyId, {
 			published: false,
-			eventStart: osloDateTimeToEpoch(DAY, "16:15"),
+			eventStart: convertOsloDateTime(DAY, "16:15"),
 		});
 		await insertOrganizer(t, eventId, editorUser._id);
 		const applicationId = await insertApplication(t, semesterId, {
@@ -340,17 +345,17 @@ describe("undoing what deleted a draft event", () => {
 		await t.run((ctx) =>
 			ctx.db.patch(semesterId, { planFinalizedAt: 1, planFinalizedBy: editorUser._id }),
 		);
-		const organizers = () =>
+		const loadOrganizers = () =>
 			runLive(t, (ctx) =>
 				ctx.db
 					.query("eventOrganizers")
 					.withIndex("by_eventId", (q) => q.eq("eventId", eventId))
 					.collect(),
 			);
-		return { ...world, eventId, applicationId, invoiceId, organizers };
+		return { ...world, eventId, applicationId, invoiceId, loadOrganizers };
 	}
 
-	type World = Awaited<ReturnType<typeof booked>>;
+	type World = Awaited<ReturnType<typeof createBookedPlan>>;
 
 	const clearDate = async ({ editor, applicationId }: World) =>
 		(await editor.mutation(applications.mutations.assignDate, { applicationId, date: null }))
@@ -362,14 +367,15 @@ describe("undoing what deleted a draft event", () => {
 		["clearing the date", clearDate],
 		["withdrawing the application", withdraw],
 	])("restores the whole booking after %s", async (_name, giveUp) => {
-		const world = await booked();
-		const { t, semesterId, editor, member, eventId, applicationId, invoiceId, organizers } = world;
-		const before = await applicationById(t, applicationId);
+		const world = await createBookedPlan();
+		const { t, semesterId, editor, member, eventId, applicationId, invoiceId, loadOrganizers } =
+			world;
+		const originalApplication = await loadApplication(t, applicationId);
 		const receipt = await giveUp(world);
 		if (!receipt) throw new Error("Expected the draft to be deleted.");
 		const { deletionId } = receipt;
 		expect(await runLive(t, (ctx) => ctx.db.get(eventId))).toBeNull();
-		expect(await organizers()).toEqual([]);
+		expect(await loadOrganizers()).toEqual([]);
 		expect(await invoiceStatus(t, invoiceId)).toBe("cancelled");
 		expect(await getRefusalMessage(member.mutation(undo, { deletionId }))).toContain(
 			"Unauthorized",
@@ -377,9 +383,9 @@ describe("undoing what deleted a draft event", () => {
 
 		await editor.mutation(undo, { deletionId });
 
-		expect(await applicationById(t, applicationId)).toEqual(before);
+		expect(await loadApplication(t, applicationId)).toEqual(originalApplication);
 		expect(await runLive(t, (ctx) => ctx.db.get(eventId))).toMatchObject({ published: false });
-		expect(await organizers()).toHaveLength(1);
+		expect(await loadOrganizers()).toHaveLength(1);
 		expect(await invoiceStatus(t, invoiceId)).toBe("pending");
 		expect(await t.run((ctx) => ctx.db.get(semesterId))).toMatchObject({ planFinalizedAt: 1 });
 		expect((await listActivity(t, applicationId)).at(-1)).toMatchObject({
@@ -389,14 +395,14 @@ describe("undoing what deleted a draft event", () => {
 	});
 
 	it("leaves an invoice alone that was cancelled before", async () => {
-		const world = await booked("cancelled");
+		const world = await createBookedPlan("cancelled");
 		const receipt = await withdraw(world);
 		await world.editor.mutation(undo, { deletionId: receipt?.deletionId as Id<"deletions"> });
 		expect(await invoiceStatus(world.t, world.invoiceId)).toBe("cancelled");
 	});
 
 	it("does not mark the plan as finished when another application waits by now", async () => {
-		const world = await booked();
+		const world = await createBookedPlan();
 		const receipt = await withdraw(world);
 		await insertApplication(world.t, world.semesterId, { status: "applied" });
 		await world.editor.mutation(undo, { deletionId: receipt?.deletionId as Id<"deletions"> });
@@ -405,7 +411,7 @@ describe("undoing what deleted a draft event", () => {
 	});
 
 	it("refuses when the day is given to someone else, or the application has moved on", async () => {
-		const world = await booked();
+		const world = await createBookedPlan();
 		const { t, semesterId, editor, applicationId } = world;
 		const receipt = await clearDate(world);
 		const deletionId = receipt?.deletionId as Id<"deletions">;
@@ -424,7 +430,7 @@ describe("undoing what deleted a draft event", () => {
 	});
 
 	it("wants the company back before its event", async () => {
-		const world = await booked();
+		const world = await createBookedPlan();
 		const { t, companyId, editor, editorUser, eventId } = world;
 		const receipt = await withdraw(world);
 		const deletionId = receipt?.deletionId as Id<"deletions">;

@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { SEMESTER_LABEL, semesterName } from "@workspace/shared/semester/labels";
+import { formatSemesterName, SEMESTER_LABEL } from "@workspace/shared/semester/labels";
 import { hasSemesterEnded } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { EmptyState } from "@workspace/ui/components/empty-state";
@@ -99,8 +99,10 @@ export function SemesterPlanner({
 						onChange={(value) => navigate({ semester: value })}
 						options={semesters.map(({ _id }) => _id)}
 						optionLabel={(id) => {
-							const found = semesters.find(({ _id }) => _id === id);
-							return found && semesterName(found.term, found.year);
+							const matchedSemester = semesters.find(({ _id }) => _id === id);
+							return (
+								matchedSemester && formatSemesterName(matchedSemester.term, matchedSemester.year)
+							);
 						}}
 						aria-label={SEMESTER_LABEL}
 						className="w-fit min-w-[150px]"

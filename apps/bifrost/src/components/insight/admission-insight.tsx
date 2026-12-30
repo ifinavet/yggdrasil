@@ -2,19 +2,19 @@
 
 import type { api } from "@workspace/backend/convex/api";
 import {
+	formatSemesterCode,
 	formatShare,
+	formatShortProgramName,
 	mergeCounts,
 	type SemesterScope,
-	semesterCode,
-	shortProgramName,
 	sumAdmissions,
 } from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
 import type { FunctionReturnType } from "convex/server";
 import { INSIGHT_LIGHT_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
 import { BarList, type Breakdown } from "./bars";
-import { niceCeiling } from "./format";
-import { scopeCode, useInsight } from "./insight-context";
+import { calculateCeiling } from "./format";
+import { getScopeCode, useInsight } from "./insight-context";
 import { InsightTable } from "./insight-panel";
 import { type TrendColumn, TrendPanel } from "./trend-chart";
 
@@ -65,20 +65,28 @@ export function AdmissionTrend({
 						: null,
 				),
 			}}
-			max={niceCeiling(Math.max(1, ...totals.map((entry) => entry?.applications ?? 0)) * 1.1, 10)}
+			max={calculateCeiling(
+				Math.max(1, ...totals.map((entry) => entry?.applications ?? 0)) * 1.1,
+				10,
+			)}
 			format={formatCount}
-			selectedCode={scopeCode(scope)}
+			selectedCode={getScopeCode(scope)}
 			season={season}
 		/>
 	);
 }
 
-export function applicantBreakdowns(admissions: Admissions, scope: SemesterScope): Breakdown[] {
+export function buildApplicantBreakdowns(
+	admissions: Admissions,
+	scope: SemesterScope,
+): Breakdown[] {
 	const shown =
-		scope === "all" ? admissions : admissions.filter((entry) => entry.code === semesterCode(scope));
+		scope === "all"
+			? admissions
+			: admissions.filter((entry) => entry.code === formatSemesterCode(scope));
 	return APPLICANT_BREAKDOWNS.flatMap(({ field, title, label }) => {
 		const rows = mergeCounts(shown.map((entry) => entry[field])).map(({ label: name, count }) => ({
-			label: field === "programs" ? shortProgramName(name) : name,
+			label: field === "programs" ? formatShortProgramName(name) : name,
 			count,
 		}));
 		if (rows.length === 0) return [];

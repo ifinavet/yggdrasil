@@ -26,7 +26,7 @@ const formSchema = z.object({
 
 export type JobListingFormValues = z.infer<typeof formSchema>;
 
-export function jobListingFormSchema(latestDeadline?: Date) {
+export function buildJobListingFormSchema(latestDeadline?: Date) {
 	if (!latestDeadline) return formSchema;
 	return formSchema.refine((values) => values.deadline <= latestDeadline, {
 		path: ["deadline"],

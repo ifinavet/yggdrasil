@@ -1,7 +1,7 @@
 import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
-import { accountForEmail } from "../iam/accounts";
+import { findAccountByEmail } from "../iam/accounts";
 import { recordChange } from "../users/organization/history";
 import { getCurrentUser, getCurrentUserOrThrow } from "./currentUser";
 
@@ -35,25 +35,25 @@ export async function getAccessRole(
 	ctx: QueryCtx | MutationCtx,
 	userId: Id<"users">,
 ): Promise<AccessRole | null> {
-	return (await getAssignedAccessRole(ctx, userId)) ?? (await linkedAccessRole(ctx, userId));
+	return (await getAssignedAccessRole(ctx, userId)) ?? (await findLinkedAccessRole(ctx, userId));
 }
 
-export async function linkedUserId(ctx: QueryCtx | MutationCtx, userId: Id<"users">) {
+export async function findLinkedUserId(ctx: QueryCtx | MutationCtx, userId: Id<"users">) {
 	const user = await ctx.db.get(userId);
 	if (!user?.email) return null;
-	const account = await accountForEmail(ctx, user.email);
+	const account = await findAccountByEmail(ctx, user.email);
 	if (account?.stage !== "active" || !account.userId || account.userId === userId) return null;
 	return account.userId;
 }
 
-async function linkedAccessRole(ctx: QueryCtx | MutationCtx, userId: Id<"users">) {
-	const linkedId = await linkedUserId(ctx, userId);
+async function findLinkedAccessRole(ctx: QueryCtx | MutationCtx, userId: Id<"users">) {
+	const linkedId = await findLinkedUserId(ctx, userId);
 	if (!linkedId) return null;
 	const role = await getAssignedAccessRole(ctx, linkedId);
 	return role === "super-admin" ? "admin" : role;
 }
 
-export async function userHasRole(
+export async function hasUserRole(
 	ctx: QueryCtx | MutationCtx,
 	userId: Id<"users">,
 	allowedRoles: readonly AccessRole[],
@@ -62,14 +62,14 @@ export async function userHasRole(
 	return assignedRole !== null && allowedRoles.includes(assignedRole);
 }
 
-export async function currentUserHasRole(
+export async function hasCurrentUserRole(
 	ctx: QueryCtx | MutationCtx,
 	allowedRoles: readonly AccessRole[],
 ): Promise<boolean> {
 	const currentUser = await getCurrentUser(ctx);
 	if (!currentUser) return false;
 
-	return await userHasRole(ctx, currentUser._id, allowedRoles);
+	return await hasUserRole(ctx, currentUser._id, allowedRoles);
 }
 
 function describeAllowedRoles(allowedRoles: readonly AccessRole[]): string {
@@ -88,7 +88,7 @@ export async function requireRole(
 ): Promise<Doc<"users">> {
 	const currentUser = await getCurrentUserOrThrow(ctx);
 
-	if (!(await userHasRole(ctx, currentUser._id, allowedRoles))) {
+	if (!(await hasUserRole(ctx, currentUser._id, allowedRoles))) {
 		throw new ConvexError(
 			`Unauthorized: Du har ikke tilgang til denne handlingen. Krever rollen: ${describeAllowedRoles(allowedRoles)}.`,
 		);
@@ -114,7 +114,7 @@ export const checkRights = query({
 		const currentUser = await getCurrentUser(ctx);
 		if (!currentUser) return false;
 
-		return await userHasRole(ctx, currentUser._id, right);
+		return await hasUserRole(ctx, currentUser._id, right);
 	},
 });
 

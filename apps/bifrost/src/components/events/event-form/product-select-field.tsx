@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { isEventProduct, productPriceLabel } from "@workspace/shared/products";
+import { formatProductPrice, isEventProduct } from "@workspace/shared/products";
 import { type FormField, SelectField } from "@workspace/ui/components/form-fields";
 import { useQuery } from "convex/react";
 
@@ -18,7 +18,10 @@ export default function ProductSelectField({
 	const labels = new Map(
 		(products ?? [])
 			.filter(isEventProduct)
-			.map((product) => [product._id as string, `${product.name} (${productPriceLabel(product)})`]),
+			.map((product) => [
+				product._id as string,
+				`${product.name} (${formatProductPrice(product)})`,
+			]),
 	);
 	const options = [...labels.keys()];
 	if (currentProduct && !labels.has(currentProduct.productId)) {

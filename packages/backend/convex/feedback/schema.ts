@@ -1,7 +1,7 @@
 import { EVENT_SEMESTERS } from "@workspace/shared/time";
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
-import { literalUnion } from "../lib/validators";
+import { buildLiteralUnion } from "../lib/validators";
 
 export const feedbackField = v.object({
 	key: v.string(),
@@ -119,7 +119,7 @@ export const feedbackSchema = {
 		.index("by_emailId", ["emailId"])
 		.index("by_callbackAt_and_queuedAt", ["callbackAt", "queuedAt"]),
 	giftCardDraws: defineTable({
-		semester: literalUnion(EVENT_SEMESTERS),
+		semester: buildLiteralUnion(EVENT_SEMESTERS),
 		year: v.number(),
 		winnerId: v.id("users"),
 		drawnBy: v.id("users"),

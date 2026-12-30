@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventFormSchema } from "./event-form-schema";
+import { buildEventFormSchema } from "./event-form-schema";
 
 const values = {
 	title: "Tittel",
@@ -17,9 +17,9 @@ const values = {
 	externalEvent: false,
 };
 
-describe("eventFormSchema", () => {
+describe("buildEventFormSchema", () => {
 	it("requires a product when productRequired is true and none is chosen", () => {
-		const result = eventFormSchema(true).safeParse(values);
+		const result = buildEventFormSchema(true).safeParse(values);
 		expect(result.success).toBe(false);
 		expect(result.error?.issues).toContainEqual(
 			expect.objectContaining({ path: ["productId"], message: "Velg et produkt" }),
@@ -27,12 +27,12 @@ describe("eventFormSchema", () => {
 	});
 
 	it("passes when productRequired is true and a product is chosen", () => {
-		const result = eventFormSchema(true).safeParse({ ...values, productId: "product-id" });
+		const result = buildEventFormSchema(true).safeParse({ ...values, productId: "product-id" });
 		expect(result.success).toBe(true);
 	});
 
 	it("requires a food item", () => {
-		const result = eventFormSchema(false).safeParse({ ...values, foodItem: undefined });
+		const result = buildEventFormSchema(false).safeParse({ ...values, foodItem: undefined });
 		expect(result.success).toBe(false);
 		expect(result.error?.issues).toContainEqual(
 			expect.objectContaining({ path: ["foodItem"], message: "Skulle vi hatt noe mat kanskje?" }),
@@ -40,7 +40,7 @@ describe("eventFormSchema", () => {
 	});
 
 	it("passes without a product when productRequired is false", () => {
-		const result = eventFormSchema(false).safeParse(values);
+		const result = buildEventFormSchema(false).safeParse(values);
 		expect(result.success).toBe(true);
 	});
 });

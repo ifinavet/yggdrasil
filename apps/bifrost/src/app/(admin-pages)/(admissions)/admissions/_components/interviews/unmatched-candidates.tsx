@@ -9,13 +9,13 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import { type TimeSuggestion, TimeSuggestions } from "../candidates/time-suggestions";
 import {
 	type Candidate,
+	describeMissingInterview,
 	type Interviewer,
-	missingInterview,
 	type Settings,
 	watchInterviewStarts,
 } from "../model";
 import { Availability } from "./availability";
-import { mostRequestedTime } from "./availability-demand";
+import { findPeakInterviewTime } from "./availability-demand";
 import { InterviewDialog } from "./interview-dialog";
 
 export function UnmatchedCandidates({
@@ -38,7 +38,7 @@ export function UnmatchedCandidates({
 	const [filter, setFilter] = useState<number>();
 	const [, refreshTime] = useReducer((count: number) => count + 1, 0);
 	const now = Date.now();
-	const demand = open ? mostRequestedTime(settings, candidates, now) : undefined;
+	const demand = open ? findPeakInterviewTime(settings, candidates, now) : undefined;
 	const expiresAt = demand ? demand.startAt - MIN_INTERVIEW_NOTICE_MS + 1 : undefined;
 	useEffect(
 		() =>
@@ -131,7 +131,9 @@ export function UnmatchedCandidates({
 									>
 										{candidate.name}
 									</ActionButton>
-									<span className="text-sm font-medium">{missingInterview(candidate).label}</span>
+									<span className="text-sm font-medium">
+										{describeMissingInterview(candidate).label}
+									</span>
 								</div>
 								<Availability candidate={candidate} />
 								<div className="flex flex-wrap items-start gap-2">

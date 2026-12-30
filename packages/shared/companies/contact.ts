@@ -1,14 +1,14 @@
 import { z } from "zod";
-import { email, text } from "../validation";
+import { buildEmailSchema, buildTextSchema } from "../validation";
 
 export const companyContactSchema = z
 	.object({
-		name: text(100, "Skriv navnet til kontaktpersonen."),
+		name: buildTextSchema(100, "Skriv navnet til kontaktpersonen."),
 		email: z
 			.string()
 			.trim()
 			.toLowerCase()
-			.pipe(z.literal("").or(email("Skriv en gyldig e-postadresse."))),
+			.pipe(z.literal("").or(buildEmailSchema("Skriv en gyldig e-postadresse."))),
 		phone: z
 			.string()
 			.trim()

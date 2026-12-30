@@ -2,7 +2,7 @@ import { normalizeEmail } from "@workspace/shared/iam";
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import { internalAction, internalQuery } from "../functions";
-import { sha256 } from "../lib/tokens";
+import { hashSha256 } from "../lib/tokens";
 
 const CAPTURED_EVENTS = {
 	"email.delivered": "resend-email_delivered",
@@ -20,7 +20,7 @@ export type CapturedEmailEvent = {
 	createdAt: string;
 };
 
-export function capturedEmailEvent(payload: unknown): CapturedEmailEvent | null {
+export function parseEmailEvent(payload: unknown): CapturedEmailEvent | null {
 	if (typeof payload !== "object" || payload === null) return null;
 	const { type, created_at: createdAt, data } = payload as Record<string, unknown>;
 	if (typeof type !== "string" || !CAPTURED_TYPES.includes(type)) return null;
@@ -31,7 +31,7 @@ export function capturedEmailEvent(payload: unknown): CapturedEmailEvent | null 
 	return { type: type as CapturedType, emailId, recipient, createdAt };
 }
 
-export const userIdFor = internalQuery({
+export const findUserId = internalQuery({
 	args: { email: v.string() },
 	handler: async (ctx, { email }): Promise<string | null> => {
 		const user = await ctx.db
@@ -53,14 +53,14 @@ export const capture = internalAction({
 		const token = process.env.POSTHOG_PROJECT_TOKEN;
 		if (!token) return;
 		const email = normalizeEmail(recipient);
-		const userId = await ctx.runQuery(internal.emailAnalytics.capture.userIdFor, { email });
+		const userId = await ctx.runQuery(internal.emailAnalytics.capture.findUserId, { email });
 		const response = await fetch(POSTHOG_CAPTURE_URL, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({
 				api_key: token,
 				event: CAPTURED_EVENTS[type],
-				distinct_id: userId ?? `email:${await sha256(email)}`,
+				distinct_id: userId ?? `email:${await hashSha256(email)}`,
 				timestamp: createdAt,
 				properties: {
 					email_id: emailId,
@@ -72,3 +72,5 @@ export const capture = internalAction({
 		if (!response.ok) throw new Error(`PostHog responded with ${response.status}`);
 	},
 });
+
+export { findUserId as userIdFor };

@@ -1,16 +1,16 @@
-import { EVENT_PLANNING, eventPlanningAt } from "@workspace/shared/time";
+import { EVENT_PLANNING, getEventPlanningTime } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
 import { internalMutation, type MutationCtx, type QueryCtx } from "../../functions";
-import { ensurePlanning, planningForEvent } from "./helpers";
+import { ensurePlanning, findEventPlanning } from "./helpers";
 import { notifyPlanning } from "./notifications";
 
-export async function prepareDue(ctx: MutationCtx, event: Doc<"events">, now: number) {
+export async function prepareDuePlanning(ctx: MutationCtx, event: Doc<"events">, now: number) {
 	if (
 		event.externalEvent ||
 		event.eventStart <= now ||
-		eventPlanningAt(event.eventStart, EVENT_PLANNING.channelDaysBefore) > now
+		getEventPlanningTime(event.eventStart, EVENT_PLANNING.channelDaysBefore) > now
 	)
 		return;
 	const planning = await ensurePlanning(ctx, event);
@@ -30,20 +30,20 @@ export const discover = internalMutation({
 			.query("events")
 			.withIndex("by_eventStart", (q) => q.gt("eventStart", now))
 			.paginate({ numItems: 40, cursor: cursor ?? null });
-		await Promise.all(page.page.map((event) => prepareDue(ctx, event, now)));
+		await Promise.all(page.page.map((event) => prepareDuePlanning(ctx, event, now)));
 		if (!page.isDone)
 			await ctx.scheduler.runAfter(0, internal.events.planning.lifecycle.discover, {
 				cursor: page.continueCursor,
 			});
 	},
 });
-export async function stalePlanningNotice(
+export async function isStalePlanningNotice(
 	ctx: QueryCtx,
 	eventId: Doc<"events">["_id"],
 	key: string,
 ) {
 	if (!key.startsWith("planning:")) return false;
-	const planning = await planningForEvent(ctx, eventId);
+	const planning = await findEventPlanning(ctx, eventId);
 	if (!planning) return true;
 	const parts = key.split(":");
 	if (parts[1] === "ready") return planning.status !== "preparing";
@@ -70,11 +70,11 @@ export async function stalePlanningNotice(
 	}
 	return false;
 }
-export async function planningFollowup(
+export async function getPlanningFollowupTime(
 	ctx: QueryCtx,
 	event: Doc<"events">,
 ): Promise<number | null> {
-	const planning = await planningForEvent(ctx, event._id);
+	const planning = await findEventPlanning(ctx, event._id);
 	if (!planning || planning.status === "manual" || planning.status === "closed")
 		return planning?.resolvedAt ?? event.eventStart;
 	if (planning.error) return null;

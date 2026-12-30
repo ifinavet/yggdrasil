@@ -1,16 +1,16 @@
 import {
-	finalSeat,
-	REGISTRATION_LOG_FROM,
-	REMINDER_LOG_FROM,
+	getFinalSeat,
+	REGISTRATION_LOG_START,
+	REMINDER_LOG_START,
 	type SeatEntry,
 	tallyReminder,
 	tallySeats,
 } from "@workspace/shared/insight";
 import { DAY_MS } from "@workspace/shared/time";
 import type { Doc, Id } from "../_generated/dataModel";
-import { showedUp } from "../events/registrations/helpers";
+import { hasShownUp } from "../events/registrations/helpers";
 import type { QueryCtx } from "../functions";
-import { type registrationHistory, registrationsAt } from "./history";
+import { type loadRegistrationHistory, replayRegistrations } from "./history";
 
 const REMINDER_SCAN = 20;
 
@@ -24,7 +24,7 @@ type SeatFacts = Pick<
 	| "reminderTally"
 >;
 
-async function twoDayReminderSent(ctx: QueryCtx, event: Doc<"events">) {
+async function hasSentTwoDayReminder(ctx: QueryCtx, event: Doc<"events">) {
 	const deliveries = ctx.db
 		.query("eventReminderDeliveries")
 		.withIndex("by_eventId_and_kind_and_sentAt", (q) =>
@@ -42,7 +42,7 @@ async function twoDayReminderSent(ctx: QueryCtx, event: Doc<"events">) {
 export async function computeSeatFacts(
 	ctx: QueryCtx,
 	event: Doc<"events">,
-	history: Awaited<ReturnType<typeof registrationHistory>>,
+	history: Awaited<ReturnType<typeof loadRegistrationHistory>>,
 ): Promise<SeatFacts> {
 	const registered = history.registrations.filter((row) => row.status === "registered");
 	const base = {
@@ -51,8 +51,8 @@ export async function computeSeatFacts(
 			.filter((row) => row.attendanceStatus === "no_show")
 			.map((row) => row.userId),
 	};
-	const logged = event.registrationOpens >= REGISTRATION_LOG_FROM;
-	const reminded = event.eventStart >= REMINDER_LOG_FROM;
+	const logged = event.registrationOpens >= REGISTRATION_LOG_START;
+	const reminded = event.eventStart >= REMINDER_LOG_START;
 	if (!logged) return base;
 
 	const entriesByUser = new Map<Id<"users">, SeatEntry[]>();
@@ -66,8 +66,8 @@ export async function computeSeatFacts(
 		entriesByUser.set(entry.userId, entries);
 	}
 	const seats = registered.map((row) => ({
-		attended: showedUp(row.attendanceStatus),
-		seat: finalSeat(entriesByUser.get(row.userId) ?? []),
+		attended: hasShownUp(row.attendanceStatus),
+		seat: getFinalSeat(entriesByUser.get(row.userId) ?? []),
 	}));
 	const { lead, gotSeat } = tallySeats(event.eventStart, seats);
 	const offers = [
@@ -80,12 +80,12 @@ export async function computeSeatFacts(
 	if (!reminded)
 		return { ...base, leadTimeBuckets: lead, seatPathBuckets: gotSeat, offerOutcomes: offers };
 
-	const heldTwoDaysBefore = new Set(
-		registrationsAt(history, event.eventStart - 2 * DAY_MS)
+	const earlyHolderIds = new Set(
+		replayRegistrations(history, event.eventStart - 2 * DAY_MS)
 			.filter((row) => row.status === "registered")
 			.map((row) => row.userId as string),
 	);
-	const sent = await twoDayReminderSent(ctx, event);
+	const sent = await hasSentTwoDayReminder(ctx, event);
 	return {
 		...base,
 		leadTimeBuckets: lead,
@@ -93,8 +93,8 @@ export async function computeSeatFacts(
 		offerOutcomes: offers,
 		reminderTally: tallyReminder(
 			sent ? 0 : 1,
-			heldTwoDaysBefore,
-			new Map(registered.map((row) => [row.userId as string, showedUp(row.attendanceStatus)])),
+			earlyHolderIds,
+			new Map(registered.map((row) => [row.userId as string, hasShownUp(row.attendanceStatus)])),
 		),
 	};
 }

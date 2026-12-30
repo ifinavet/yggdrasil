@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { type SignUpError, SignUpErrors, signUpError } from "./sign-up-errors";
+import { createSignUpError, type SignUpError, SignUpErrors } from "./sign-up-errors";
 
-function messages(errors: SignUpError[]) {
+function renderErrorMessages(errors: SignUpError[]) {
 	const html = renderToStaticMarkup(<SignUpErrors errors={errors} />);
 	return [...html.matchAll(/<li>([^<]*)<\/li>/g)].map(([, message]) => message);
 }
@@ -14,19 +14,19 @@ describe("SignUpErrors", () => {
 
 	it("shows the long message of each error, in the order Clerk sent them", () => {
 		expect(
-			messages([
-				signUpError("form_identifier_exists", "E-postadressen er allerede i bruk."),
-				signUpError("form_password_pwned", "Passordet er lekket."),
+			renderErrorMessages([
+				createSignUpError("form_identifier_exists", "E-postadressen er allerede i bruk."),
+				createSignUpError("form_password_pwned", "Passordet er lekket."),
 			]),
 		).toEqual(["E-postadressen er allerede i bruk.", "Passordet er lekket."]);
 	});
 
 	it("shows only the first message for a repeated code", () => {
 		expect(
-			messages([
-				signUpError("form_password_pwned", "Første"),
-				signUpError("form_identifier_exists", "Andre"),
-				signUpError("form_password_pwned", "Tredje"),
+			renderErrorMessages([
+				createSignUpError("form_password_pwned", "Første"),
+				createSignUpError("form_identifier_exists", "Andre"),
+				createSignUpError("form_password_pwned", "Tredje"),
 			]),
 		).toEqual(["Første", "Andre"]);
 	});

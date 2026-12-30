@@ -34,13 +34,13 @@ export function CloseDialog({
 	const [confirmed, setConfirmed] = useState(false);
 	const { error, run } = useAsyncAction();
 	const [preview, setPreview] = useState<Review>();
-	const forceRequired = Object.values(counts).some((count) => count > 0);
-	const canClose = !forceRequired || confirmed;
+	const isForceRequired = Object.values(counts).some((count) => count > 0);
+	const canClose = !isForceRequired || confirmed;
 
 	function submit() {
 		if (!canClose) return Promise.resolve(false);
 		return run(
-			() => close({ periodId, force: forceRequired, expectedCounts: counts, expectedReview }),
+			() => close({ periodId, force: isForceRequired, expectedCounts: counts, expectedReview }),
 			onClosed,
 			"Opptaket kunne ikke avsluttes.",
 		);
@@ -113,7 +113,7 @@ export function CloseDialog({
 						Vis avlysninger
 					</ActionButton>
 				)}
-				{forceRequired && (
+				{isForceRequired && (
 					<div className="flex items-start gap-3 text-sm">
 						<Checkbox
 							aria-label="Jeg vil avslutte opptaket nå selv om dette ikke er avklart"

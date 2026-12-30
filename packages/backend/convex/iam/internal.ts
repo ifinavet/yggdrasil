@@ -2,10 +2,10 @@ import { normalizeEmail } from "@workspace/shared/iam";
 import { v } from "convex/values";
 import { finishAccountNotice } from "../admissions/notices";
 import { internalMutation, internalQuery } from "../functions";
-import { heldPosition } from "../users/organization/heldPosition";
-import { accountForUser, activeAccountFields } from "./accounts";
-import { isWorkspaceEmail, workspaceDomain } from "./config";
-import { accountName, createUserLink } from "./names";
+import { loadHeldPosition } from "../users/organization/heldPosition";
+import { buildActiveAccountFields, findUserAccount } from "./accounts";
+import { getWorkspaceDomain, isWorkspaceEmail } from "./config";
+import { createUserLink, findAccountName } from "./names";
 import { driftKinds, googleStates, isCurrentStage } from "./schema";
 
 const MAX_DIRECTORY_ROWS = 2000;
@@ -16,7 +16,7 @@ export const account = internalQuery({
 		const account = await ctx.db.get(accountId);
 		if (!account) return null;
 		const inviter = account.invitedBy ? await ctx.db.get(account.invitedBy) : null;
-		return { ...account, ...(await accountName(ctx, account)), inviterEmail: inviter?.email };
+		return { ...account, ...(await findAccountName(ctx, account)), inviterEmail: inviter?.email };
 	},
 });
 
@@ -110,18 +110,19 @@ export const ensureAccounts = internalMutation({
 		for (const member of internals) {
 			const user = await ctx.db.get(member.userId);
 			if (!user?.email) continue;
-			const own = await accountForUser(ctx, user._id, user.email);
-			if (own && isCurrentStage(own.stage)) {
-				if (own.userId !== user._id) await ctx.db.patch(own._id, createUserLink(user._id));
+			const userAccount = await findUserAccount(ctx, user._id, user.email);
+			if (userAccount && isCurrentStage(userAccount.stage)) {
+				if (userAccount.userId !== user._id)
+					await ctx.db.patch(userAccount._id, createUserLink(user._id));
 				continue;
 			}
-			const fields = activeAccountFields(user, {
+			const fields = buildActiveAccountFields(user, {
 				groupId: member.groupId,
-				uioEmail: own?.uioEmail,
-				previous: own,
+				uioEmail: userAccount?.uioEmail,
+				previous: userAccount,
 				updatedAt: Date.now(),
 			});
-			if (own) await ctx.db.replace(own._id, fields);
+			if (userAccount) await ctx.db.replace(userAccount._id, fields);
 			else await ctx.db.insert("memberAccounts", fields);
 			created++;
 		}
@@ -135,7 +136,7 @@ export const directory = internalQuery({
 		const internals = await ctx.db.query("internals").take(MAX_DIRECTORY_ROWS);
 		const [users, held, positions] = await Promise.all([
 			Promise.all(internals.map((member) => ctx.db.get(member.userId))),
-			Promise.all(internals.map((member) => heldPosition(ctx, member))),
+			Promise.all(internals.map((member) => loadHeldPosition(ctx, member))),
 			ctx.db.query("boardPositions").take(MAX_DIRECTORY_ROWS),
 		]);
 		const accounts = await ctx.db.query("memberAccounts").take(MAX_DIRECTORY_ROWS);
@@ -165,7 +166,7 @@ export const directory = internalQuery({
 			slackCandidates: accounts
 				.filter((a) => a.stage === "active" || a.stage === "offboarded")
 				.filter((a) => a.stage === "offboarded" || !a.slackUserId)
-				.filter((a) => a.slackUserId || isWorkspaceEmail(a.workspaceEmail, workspaceDomain()))
+				.filter((a) => a.slackUserId || isWorkspaceEmail(a.workspaceEmail, getWorkspaceDomain()))
 				.map((a) => ({
 					accountId: a._id,
 					stage: a.stage,
@@ -189,12 +190,12 @@ export const applyReconcile = internalMutation({
 		),
 		slackLinks: v.array(v.object({ accountId: v.id("memberAccounts"), slackUserId: v.string() })),
 		slackDeactivated: v.array(v.id("memberAccounts")),
-		slackStillActive: v.array(v.id("memberAccounts")),
+		activeSlackAccountIds: v.array(v.id("memberAccounts")),
 		checkedKinds: v.array(driftKinds),
 	},
 	handler: async (
 		ctx,
-		{ drift, googleLinks, slackLinks, slackDeactivated, slackStillActive, checkedKinds },
+		{ drift, googleLinks, slackLinks, slackDeactivated, activeSlackAccountIds, checkedKinds },
 	) => {
 		const now = Date.now();
 		const stale = await ctx.db.query("accessDrift").take(MAX_DIRECTORY_ROWS);
@@ -220,7 +221,7 @@ export const applyReconcile = internalMutation({
 			),
 		);
 		await Promise.all(
-			slackStillActive.map((accountId) =>
+			activeSlackAccountIds.map((accountId) =>
 				ctx.db.patch(accountId, { slackDeactivatedAt: undefined, updatedAt: now }),
 			),
 		);

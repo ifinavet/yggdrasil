@@ -1,4 +1,4 @@
-import { salesTotals } from "@workspace/shared/products";
+import { calculateSalesTotals } from "@workspace/shared/products";
 import { DAY_MS, HOUR_MS, MINUTE_MS } from "@workspace/shared/time";
 import { describe, expect, it } from "vitest";
 import {
@@ -9,7 +9,7 @@ import {
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
 
-const at = Date.parse;
+const parseTime = Date.parse;
 const product = {
 	name: "Product",
 	shortDescription: "",
@@ -24,9 +24,9 @@ const product = {
 describe("analytics history regressions", () => {
 	it("preserves earlier pace points when a seated participant cancels", async () => {
 		const { t, admin, companyId } = await setupAdminAndEditor();
-		const opens = at("2026-09-01T00:00Z"),
-			start = at("2026-09-11T00:00Z"),
-			now = at("2026-09-09T00:00Z");
+		const opens = parseTime("2026-09-01T00:00Z"),
+			start = parseTime("2026-09-11T00:00Z"),
+			now = parseTime("2026-09-09T00:00Z");
 		const eventId = await insertEvent(t, companyId, {
 			registrationOpens: opens,
 			eventStart: start,
@@ -47,8 +47,8 @@ describe("analytics history regressions", () => {
 				at: opens + 1000,
 			}),
 		);
-		const before = await admin.query(api.engagement.queries.paceCurve, { eventId, now });
-		expect(before?.points.find((p) => p.progress === 0.5)?.actual).toBe(1);
+		const initialCurve = await admin.query(api.engagement.queries.paceCurve, { eventId, now });
+		expect(initialCurve?.points.find((p) => p.progress === 0.5)?.actual).toBe(1);
 		await t.run(async (ctx) => {
 			await ctx.db.delete(registrationId);
 			await ctx.db.insert("registrationLog", {
@@ -59,15 +59,15 @@ describe("analytics history regressions", () => {
 				at: now - 1000,
 			});
 		});
-		const after = await admin.query(api.engagement.queries.paceCurve, { eventId, now });
-		expect(after?.points.find((p) => p.progress === 0.5)?.actual).toBe(1);
-		expect(after?.points.at(-1)?.actual).toBeNull();
-		expect(after?.points.find((p) => p.progress === 0.8)?.actual).toBe(0);
+		const updatedCurve = await admin.query(api.engagement.queries.paceCurve, { eventId, now });
+		expect(updatedCurve?.points.find((p) => p.progress === 0.5)?.actual).toBe(1);
+		expect(updatedCurve?.points.at(-1)?.actual).toBeNull();
+		expect(updatedCurve?.points.find((p) => p.progress === 0.8)?.actual).toBe(0);
 	});
 
 	it("preserves the first time to full after a seat replacement", async () => {
 		const { t, admin, companyId } = await setupAdminAndEditor();
-		const opens = at("2026-09-01T00:00Z");
+		const opens = parseTime("2026-09-01T00:00Z");
 		const eventId = await insertEvent(t, companyId, {
 			registrationOpens: opens,
 			eventStart: opens + DAY_MS,
@@ -120,15 +120,15 @@ describe("analytics history regressions", () => {
 				type: "Fulltid",
 				company: companyId,
 				published: true,
-				publishedAt: at("2026-09-01T00:00Z"),
-				deadline: at("2026-11-01T00:00Z"),
+				publishedAt: parseTime("2026-09-01T00:00Z"),
+				deadline: parseTime("2026-11-01T00:00Z"),
 				product: { productId, name: "Product" },
 			}),
 		);
 		expect(await admin.query(api.products.stats.sales, {})).toMatchObject([
 			{ semester: "høst", year: 2026, revenueOre: 0, excluded: false },
 		]);
-		await t.run((ctx) => ctx.db.patch(id, { deadline: at("2027-02-01T00:00Z") }));
+		await t.run((ctx) => ctx.db.patch(id, { deadline: parseTime("2027-02-01T00:00Z") }));
 		expect(await admin.query(api.products.stats.sales, {})).toMatchObject([
 			{ semester: "høst", year: 2026, revenueOre: 0 },
 		]);
@@ -149,7 +149,7 @@ describe("analytics history regressions", () => {
 			"event",
 			"external_event",
 		]);
-		expect(salesTotals(initialSales)).toMatchObject({
+		expect(calculateSalesTotals(initialSales)).toMatchObject({
 			eventsSold: 2,
 			jobListings: 0,
 		});
@@ -167,7 +167,7 @@ describe("analytics history regressions", () => {
 			"event",
 			"external_event",
 		]);
-		expect(salesTotals(changedSales)).toMatchObject({
+		expect(calculateSalesTotals(changedSales)).toMatchObject({
 			eventsSold: 2,
 			jobListings: 0,
 		});

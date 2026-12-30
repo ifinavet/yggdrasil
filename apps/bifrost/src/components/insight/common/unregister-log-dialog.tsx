@@ -4,7 +4,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { REGISTRATION_STATUS_LABELS } from "@workspace/shared/constants";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
-import { placeholderKeys } from "@workspace/shared/utils";
+import { buildPlaceholderKeys } from "@workspace/shared/utils";
 import { Badge } from "@workspace/ui/components/badge";
 import {
 	Dialog,
@@ -28,14 +28,14 @@ import { followUpNote, type UnregisterLog } from "./engagement-format";
 
 type LogEntry = UnregisterLog["entries"][number];
 
-function studentLabel({ studyProgram, year }: LogEntry) {
+function formatStudentLabel({ studyProgram, year }: LogEntry) {
 	if (!studyProgram) return "Ukjent student";
 	return year ? `${studyProgram}, ${year}. klasse` : studyProgram;
 }
 
 function LogRows({ log }: Readonly<{ log: UnregisterLog | undefined }>) {
 	if (!log) {
-		return placeholderKeys("unregister-log-row", 4).map((key) => (
+		return buildPlaceholderKeys("unregister-log-row", 4).map((key) => (
 			<TableRow key={key}>
 				<TableCell className={STATS_CELL} colSpan={4}>
 					<Skeleton className="h-4 w-full" />
@@ -48,7 +48,9 @@ function LogRows({ log }: Readonly<{ log: UnregisterLog | undefined }>) {
 			<TableCell className={`${STATS_CELL} tabular-nums`}>
 				{formatOsloDate(entry.at, DATE_PATTERNS.time)}
 			</TableCell>
-			<TableCell className={`${STATS_CELL} whitespace-normal`}>{studentLabel(entry)}</TableCell>
+			<TableCell className={`${STATS_CELL} whitespace-normal`}>
+				{formatStudentLabel(entry)}
+			</TableCell>
 			<TableCell className={STATS_CELL}>
 				{entry.fromStatus ? REGISTRATION_STATUS_LABELS[entry.fromStatus] : null}
 			</TableCell>

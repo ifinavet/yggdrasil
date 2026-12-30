@@ -2,20 +2,20 @@ import {
 	formatCount,
 	formatOfferCost,
 	formatPercent,
+	formatProductPrice,
 	formatVolumeTier,
 	isEventProduct,
+	matchRowProduct,
 	NO_FIXED_PRICE_LABEL,
-	productOfRow,
-	productParagraphs,
-	productPriceLabel,
+	splitProductParagraphs,
 } from "@workspace/shared/products";
 import { describe, expect, it } from "vitest";
 
-describe("productOfRow", () => {
+describe("matchRowProduct", () => {
 	it("finds the product by id", () => {
 		const products = [{ _id: "workshop" }, { _id: "social" }];
-		expect(productOfRow(products, { productId: "social" })?._id).toBe("social");
-		expect(productOfRow(products, {})).toBeUndefined();
+		expect(matchRowProduct(products, { productId: "social" })?._id).toBe("social");
+		expect(matchRowProduct(products, {})).toBeUndefined();
 	});
 });
 
@@ -45,13 +45,13 @@ describe("formatVolumeTier", () => {
 	});
 });
 
-describe("productPriceLabel", () => {
+describe("formatProductPrice", () => {
 	it("prefers a fixed unit price when present", () => {
-		expect(productPriceLabel({ unitPriceOre: 3_000_000 }).replace(/\s/g, " ")).toBe("30 000 kr");
+		expect(formatProductPrice({ unitPriceOre: 3_000_000 }).replace(/\s/g, " ")).toBe("30 000 kr");
 	});
 
 	it("falls back to the first volume tier when there is no fixed price", () => {
-		const label = productPriceLabel({
+		const label = formatProductPrice({
 			volumeTiers: [
 				{ quantity: 1, totalPriceOre: 300_000 },
 				{ quantity: 2, totalPriceOre: 550_000 },
@@ -61,18 +61,18 @@ describe("productPriceLabel", () => {
 	});
 
 	it("falls back to the no fixed price label without a price or tiers", () => {
-		expect(productPriceLabel({})).toBe(NO_FIXED_PRICE_LABEL);
+		expect(formatProductPrice({})).toBe(NO_FIXED_PRICE_LABEL);
 	});
 });
 
-describe("productParagraphs", () => {
+describe("splitProductParagraphs", () => {
 	it("splits on blank lines and trims each paragraph", () => {
 		const text = "  Første avsnitt.  \n\n\nAndre avsnitt.\n \nTredje.";
-		expect(productParagraphs(text)).toEqual(["Første avsnitt.", "Andre avsnitt.", "Tredje."]);
+		expect(splitProductParagraphs(text)).toEqual(["Første avsnitt.", "Andre avsnitt.", "Tredje."]);
 	});
 
 	it("drops empty paragraphs", () => {
-		expect(productParagraphs("\n\n\n")).toEqual([]);
+		expect(splitProductParagraphs("\n\n\n")).toEqual([]);
 	});
 });
 

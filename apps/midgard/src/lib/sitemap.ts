@@ -16,11 +16,11 @@ const staticPaths = [
 	"/contact",
 ];
 
-export function eventPath(event: { _id: string }) {
+export function buildEventPath(event: { _id: string }) {
 	return `/events/${event._id}`;
 }
 
-export function infoPagePath(identifier: string) {
+export function buildInfoPagePath(identifier: string) {
 	return `/info/${encodeURIComponent(identifier)}`;
 }
 
@@ -28,13 +28,13 @@ export function buildSitemap(baseUrl: string, sources: SitemapSources): Metadata
 	return [
 		...staticPaths.map((path) => ({ url: `${baseUrl}${path}` })),
 		...sources.events.map((event) => ({
-			url: `${baseUrl}${eventPath(event)}`,
+			url: `${baseUrl}${buildEventPath(event)}`,
 		})),
 		...sources.jobListings.map((listing) => ({
 			url: `${baseUrl}/job-listings/${listing._id}`,
 		})),
 		...sources.pages.map((page) => ({
-			url: `${baseUrl}${infoPagePath(page.identifier)}`,
+			url: `${baseUrl}${buildInfoPagePath(page.identifier)}`,
 			lastModified: new Date(page.updatedAt),
 		})),
 	];

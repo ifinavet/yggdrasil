@@ -16,19 +16,19 @@ import { countRoundTrips } from "../../test/roundTrips";
 import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { POINT_LIFETIME_MS } from "../points/lifetime";
-import { registrationHistory } from "./history";
+import { loadRegistrationHistory } from "./history";
 import * as insight from "./insight";
 import { computeSeatFacts } from "./seatFacts";
 import { refreshEventStats } from "./stats";
 
-const at = Date.parse;
-const NOW = at("2026-12-10T12:00:00Z");
-const OPENS = at("2026-08-20T08:00:00Z");
-const START = at("2026-09-10T16:00:00Z");
-const LOGGED_OPENS = at("2026-10-05T08:00:00Z");
-const LOGGED_START = at("2026-10-20T16:00:00Z");
+const parseTime = Date.parse;
+const NOW = parseTime("2026-12-10T12:00:00Z");
+const OPENS = parseTime("2026-08-20T08:00:00Z");
+const START = parseTime("2026-09-10T16:00:00Z");
+const LOGGED_OPENS = parseTime("2026-10-05T08:00:00Z");
+const LOGGED_START = parseTime("2026-10-20T16:00:00Z");
 
-async function world(opens = OPENS, start = START) {
+async function createEventWorld(opens = OPENS, start = START) {
 	const { t, companyId, admin } = await setupAdminAndEditor();
 	const ada = await insertUser(t, "ada@example.test");
 	const bo = await insertUser(t, "bo@example.test");
@@ -74,11 +74,14 @@ async function world(opens = OPENS, start = START) {
 	return { t, companyId, admin, eventId, ada, bo };
 }
 
-async function getFacts(t: Awaited<ReturnType<typeof world>>["t"], eventId: Id<"events">) {
+async function getFacts(
+	t: Awaited<ReturnType<typeof createEventWorld>>["t"],
+	eventId: Id<"events">,
+) {
 	return await t.run(async (ctx) => {
 		const event = await ctx.db.get(eventId);
 		if (!event) throw new Error("missing event");
-		return await computeSeatFacts(ctx, event, await registrationHistory(ctx, eventId));
+		return await computeSeatFacts(ctx, event, await loadRegistrationHistory(ctx, eventId));
 	});
 }
 
@@ -88,7 +91,7 @@ afterEach(() => {
 
 describe("insight facts", () => {
 	it("computes lead time, reminder group and no-show users from the log", async () => {
-		const { t, eventId, bo } = await world(LOGGED_OPENS, LOGGED_START);
+		const { t, eventId, bo } = await createEventWorld(LOGGED_OPENS, LOGGED_START);
 		const facts = await getFacts(t, eventId);
 		expect(facts.leadTimeBuckets).toEqual([1, 1, 0, 0, 0, 0, 1, 0, 0, 0]);
 		expect(facts.seatPathBuckets).toEqual([2, 1, 0, 0, 0, 0]);
@@ -99,7 +102,7 @@ describe("insight facts", () => {
 	});
 
 	it("counts offer outcomes from the log", async () => {
-		const { t, eventId, ada } = await world(LOGGED_OPENS, LOGGED_START);
+		const { t, eventId, ada } = await createEventWorld(LOGGED_OPENS, LOGGED_START);
 		const user = await insertUser(t, "cy@example.test");
 		await t.run(async (ctx) => {
 			for (const change of ["accepted", "expired"] as const) {
@@ -122,7 +125,7 @@ describe("insight facts", () => {
 	});
 
 	it("marks a sent two-day reminder", async () => {
-		const { t, eventId, ada } = await world(LOGGED_OPENS, LOGGED_START);
+		const { t, eventId, ada } = await createEventWorld(LOGGED_OPENS, LOGGED_START);
 		await t.run(async (ctx) => {
 			await ctx.db.insert("eventReminderDeliveries", {
 				eventId,
@@ -138,7 +141,7 @@ describe("insight facts", () => {
 	});
 
 	it("finds a sent two-day reminder behind many unconfirmed deliveries", async () => {
-		const { t, eventId, ada } = await world(LOGGED_OPENS, LOGGED_START);
+		const { t, eventId, ada } = await createEventWorld(LOGGED_OPENS, LOGGED_START);
 		await t.run(async (ctx) => {
 			for (let index = 0; index < 25; index++) {
 				await ctx.db.insert("eventReminderDeliveries", {
@@ -164,7 +167,7 @@ describe("insight facts", () => {
 	});
 
 	it("leaves out facts built on the log for events that opened before it existed", async () => {
-		const { t, eventId, bo } = await world();
+		const { t, eventId, bo } = await createEventWorld();
 		const facts = await getFacts(t, eventId);
 		expect(facts.noShowUsers).toEqual([bo._id]);
 		expect(facts).not.toHaveProperty("leadTimeBuckets");
@@ -174,14 +177,17 @@ describe("insight facts", () => {
 	});
 
 	it("leaves out the reminder for events held before delivery tracking", async () => {
-		const { t, eventId } = await world(at("2026-09-27T08:00:00Z"), at("2026-09-29T16:00:00Z"));
+		const { t, eventId } = await createEventWorld(
+			parseTime("2026-09-27T08:00:00Z"),
+			parseTime("2026-09-29T16:00:00Z"),
+		);
 		const facts = await getFacts(t, eventId);
 		expect(facts.leadTimeBuckets).toBeDefined();
 		expect(facts).not.toHaveProperty("reminderTally");
 	});
 
 	it("keeps the stored facts current when attendance is marked and removes them with the event", async () => {
-		const { t, admin, eventId } = await world();
+		const { t, admin, eventId } = await createEventWorld();
 		const rows = await t.run((ctx) =>
 			ctx.db
 				.query("registrations")
@@ -203,7 +209,7 @@ describe("insight facts", () => {
 	});
 
 	it("saves attendance when the registration history is too large for the facts", async () => {
-		const { t, admin, eventId, ada } = await world();
+		const { t, admin, eventId, ada } = await createEventWorld();
 		await t.run(async (ctx) => {
 			for (let index = 0; index <= 4000; index++) {
 				await ctx.db.insert("registrationLog", {
@@ -231,11 +237,11 @@ describe("insight facts", () => {
 
 describe("insight queries", () => {
 	it("lists only published internal events that have started", async () => {
-		const { t, companyId, admin, eventId } = await world();
+		const { t, companyId, admin, eventId } = await createEventWorld();
 		await insertEvent(t, companyId, { eventStart: NOW + DAY_MS, registrationOpens: OPENS });
 		await insertEvent(t, companyId, { eventStart: START, published: false });
 		await insertEvent(t, companyId, { eventStart: START, externalEvent: true });
-		await insertEvent(t, companyId, { eventStart: at("2023-10-10T16:00:00Z") });
+		await insertEvent(t, companyId, { eventStart: parseTime("2023-10-10T16:00:00Z") });
 		await t.run(async (ctx) => {
 			await refreshEventStats(ctx, eventId);
 		});
@@ -251,7 +257,7 @@ describe("insight queries", () => {
 	});
 
 	it("reports repeat no-shows and cohort attendance for the open semester", async () => {
-		const { t, companyId, admin, eventId, ada, bo } = await world();
+		const { t, companyId, admin, eventId, ada, bo } = await createEventWorld();
 		const second = await insertEvent(t, companyId, {
 			registrationOpens: OPENS,
 			eventStart: START + 7 * DAY_MS,
@@ -281,7 +287,7 @@ describe("insight queries", () => {
 	});
 
 	it("counts students, reach and feedback per semester", async () => {
-		const { t, admin, eventId } = await world();
+		const { t, admin, eventId } = await createEventWorld();
 		const campaignId = await t.run((ctx) =>
 			ctx.db.insert("feedbackCampaigns", {
 				eventId,
@@ -362,7 +368,7 @@ describe("insight queries", () => {
 	});
 
 	it("leaves students undecided in reach until attendance is recorded", async () => {
-		const { t, companyId, admin, eventId, ada, bo } = await world();
+		const { t, companyId, admin, eventId, ada, bo } = await createEventWorld();
 		const upcoming = await insertEvent(t, companyId, {
 			registrationOpens: OPENS,
 			eventStart: NOW + DAY_MS,
@@ -403,7 +409,7 @@ describe("insight queries", () => {
 	] as const)(
 		"counts a student who missed one event as missed=$missed when a later one $later",
 		async ({ attendance, attended, missed }) => {
-			const { t, companyId, admin, bo } = await world();
+			const { t, companyId, admin, bo } = await createEventWorld();
 			const later = await insertEvent(t, companyId, {
 				registrationOpens: OPENS,
 				eventStart: START + DAY_MS,
@@ -434,7 +440,7 @@ describe("insight queries", () => {
 	])(
 		"counts missed=$missed when an event without stats $uncounted",
 		async ({ registrations, missed }) => {
-			const { t, companyId, admin, bo } = await world();
+			const { t, companyId, admin, bo } = await createEventWorld();
 			const uncounted = await insertEvent(t, companyId, {
 				registrationOpens: OPENS,
 				eventStart: START + DAY_MS,
@@ -461,8 +467,8 @@ describe("insight queries", () => {
 
 	it("counts prikker per semester, the share of registered students and earlier prikker", async () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
-		vi.setSystemTime(at("2026-06-20T10:00:00Z"));
-		const { t, admin, ada, bo } = await world();
+		vi.setSystemTime(parseTime("2026-06-20T10:00:00Z"));
+		const { t, admin, ada, bo } = await createEventWorld();
 		const getStudentId = async (userId: Id<"users">) => {
 			const student = await t.run(async (ctx) =>
 				ctx.db
@@ -475,11 +481,11 @@ describe("insight queries", () => {
 		};
 		const adaId = await getStudentId(ada._id);
 		const boId = await getStudentId(bo._id);
-		vi.setSystemTime(at("2026-07-01T10:00:00Z"));
+		vi.setSystemTime(parseTime("2026-07-01T10:00:00Z"));
 		await t.run((ctx) =>
 			ctx.db.insert("points", { studentId: adaId, reason: "Uteble", severity: 1 }),
 		);
-		vi.setSystemTime(at("2026-09-15T10:00:00Z"));
+		vi.setSystemTime(parseTime("2026-09-15T10:00:00Z"));
 		await t.run(async (ctx) => {
 			await ctx.db.insert("points", { studentId: adaId, reason: "Uteble", severity: 2 });
 			await ctx.db.insert("points", { studentId: boId, reason: "Uteble", severity: 1 });
@@ -487,14 +493,14 @@ describe("insight queries", () => {
 				studentId: boId,
 				reason: "Uteble",
 				severity: 1,
-				removedAt: at("2026-09-16T10:00:00Z"),
+				removedAt: parseTime("2026-09-16T10:00:00Z"),
 				removalReason: "expired",
 			});
 			await ctx.db.insert("points", {
 				studentId: boId,
 				reason: "Uteble",
 				severity: 5,
-				removedAt: at("2026-09-16T10:00:00Z"),
+				removedAt: parseTime("2026-09-16T10:00:00Z"),
 				removalReason: "removed_by_admin",
 			});
 		});
@@ -513,8 +519,8 @@ describe("insight queries", () => {
 
 	it("measures prikker back to the earliest stored prikk once expired prikker are kept", async () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
-		vi.setSystemTime(at("2026-02-01T10:00:00Z"));
-		const { t, admin, ada } = await world();
+		vi.setSystemTime(parseTime("2026-02-01T10:00:00Z"));
+		const { t, admin, ada } = await createEventWorld();
 		await t.run(async (ctx) => {
 			const student = await ctx.db
 				.query("students")
@@ -525,18 +531,18 @@ describe("insight queries", () => {
 				studentId: student._id,
 				reason: "Uteble",
 				severity: 1,
-				removedAt: at("2026-08-01T10:00:00Z"),
+				removedAt: parseTime("2026-08-01T10:00:00Z"),
 				removalReason: "expired",
 			});
 		});
 		vi.useRealTimers();
 		const data = await admin.query(api.engagement.insight.students, { now: NOW });
-		expect(data.prikker.earlier?.measuredFrom).toBeCloseTo(at("2026-02-01T10:00:00Z"), -3);
+		expect(data.prikker.earlier?.measuredFrom).toBeCloseTo(parseTime("2026-02-01T10:00:00Z"), -3);
 	});
 
 	it("reports no prikk totals for a semester it cannot read in full", async () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
-		const { t, admin, ada } = await world();
+		const { t, admin, ada } = await createEventWorld();
 		const insertPrikker = (count: number) =>
 			t.run(async (ctx) => {
 				const student = await ctx.db
@@ -548,9 +554,9 @@ describe("insight queries", () => {
 					await ctx.db.insert("points", { studentId: student._id, reason: "Uteble", severity: 1 });
 				}
 			});
-		vi.setSystemTime(at("2026-02-01T10:00:00Z"));
+		vi.setSystemTime(parseTime("2026-02-01T10:00:00Z"));
 		await insertPrikker(1);
-		vi.setSystemTime(at("2026-10-01T10:00:00Z"));
+		vi.setSystemTime(parseTime("2026-10-01T10:00:00Z"));
 		await insertPrikker(insight.MAX_PRIKKER);
 		vi.useRealTimers();
 		const data = await admin.query(api.engagement.insight.students, { now: NOW });
@@ -559,7 +565,7 @@ describe("insight queries", () => {
 	});
 
 	it("lists every company with its application status for the next semester", async () => {
-		const { t, companyId, admin, eventId } = await world();
+		const { t, companyId, admin, eventId } = await createEventWorld();
 		await t.run(async (ctx) => {
 			await refreshEventStats(ctx, eventId);
 		});
@@ -590,11 +596,11 @@ describe("insight queries", () => {
 	});
 
 	it("sums each company's revenue and sold listings per semester, with the main sponsor at zero", async () => {
-		const { t, companyId, admin } = await world();
+		const { t, companyId, admin } = await createEventWorld();
 		const productId = await getProductId(t, "regularEvent");
 		const product = { productId, name: "Bedpres", unitPriceOre: 3_000_000 };
 		const springEvent = await insertEvent(t, companyId, {
-			eventStart: at("2026-03-10T16:00:00Z"),
+			eventStart: parseTime("2026-03-10T16:00:00Z"),
 			product,
 		});
 		const autumnEvent = await insertEvent(t, companyId, { eventStart: START, product });
@@ -609,8 +615,8 @@ describe("insight queries", () => {
 			for (const id of [springEvent, autumnEvent, sponsorEvent]) await refreshEventStats(ctx, id);
 		});
 		const { companies } = await admin.query(api.engagement.insight.companies, { now: NOW });
-		const own = companies.find((company) => company.companyId === companyId);
-		expect(own?.sales).toEqual(
+		const hostSummary = companies.find((company) => company.companyId === companyId);
+		expect(hostSummary?.sales).toEqual(
 			expect.arrayContaining([
 				{ code: "V26", ore: 3_000_000, listings: 0 },
 				{ code: "H26", ore: 3_000_000, listings: 0 },
@@ -623,7 +629,7 @@ describe("insight queries", () => {
 	});
 
 	it("counts list price revenue without unpublished events or the main sponsor", async () => {
-		const { t, companyId, admin } = await world();
+		const { t, companyId, admin } = await createEventWorld();
 		const productId = await getProductId(t, "regularEvent");
 		const product = { productId, name: "Bedpres", unitPriceOre: 3_000_000 };
 		await insertEvent(t, companyId, { eventStart: START, product });
@@ -645,7 +651,7 @@ describe("insight queries", () => {
 	});
 
 	it("splits attendance and registrants by first event and by study program", async () => {
-		const { t, admin, eventId } = await world();
+		const { t, admin, eventId } = await createEventWorld();
 		await t.run((ctx) => refreshEventStats(ctx, eventId));
 		const detail = await admin.query(api.engagement.insight.attendanceDetail, { now: NOW });
 		expect(detail.newcomers).toEqual([
@@ -665,7 +671,7 @@ describe("insight queries", () => {
 	});
 
 	it("reports satisfaction per product and the want-to-work share per semester", async () => {
-		const { t, admin, eventId } = await world();
+		const { t, admin, eventId } = await createEventWorld();
 		const campaignId = await t.run((ctx) =>
 			ctx.db.insert("feedbackCampaigns", {
 				eventId,
@@ -726,7 +732,7 @@ describe("insight queries", () => {
 	});
 
 	it("counts semester plan applications against open dates and invoiced revenue from the invoice start", async () => {
-		const { t, admin } = await world();
+		const { t, admin } = await createEventWorld();
 		const semesterId = await insertSemester(t);
 		await insertApplication(t, semesterId, { orgNumber: "123456789", status: "applied" });
 		await t.run(async (ctx) => {
@@ -750,7 +756,7 @@ describe("insight queries", () => {
 	});
 
 	it("sums what companies answer to offers and how long they take, without withdrawn offers", async () => {
-		const { t, admin } = await world();
+		const { t, admin } = await createEventWorld();
 		const semesterId = await insertSemester(t);
 		const applicationId = await insertApplication(t, semesterId, { orgNumber: "123456789" });
 		const productId = await getProductId(t, "regularEvent");
@@ -799,17 +805,17 @@ describe("insight queries", () => {
 				const { _id, _creationTime, ...rest } = company;
 				return await ctx.db.insert("companies", { ...rest, orgNumber, ...fields });
 			});
-		const hostTwice = async (company: Id<"companies">, first: string, later: string) => {
-			for (const eventStart of [at(first), at(later)]) {
+		const insertYearlyEvents = async (company: Id<"companies">, first: string, later: string) => {
+			for (const eventStart of [parseTime(first), parseTime(later)]) {
 				const id = await insertEvent(t, company, { eventStart, product });
 				await t.run((ctx) => refreshEventStats(ctx, id));
 			}
 		};
 		const sponsor = await copyCompany(1, { mainSponsor: true });
 		const older = await copyCompany(2);
-		await insertEvent(t, older, { eventStart: at("2023-03-10T16:00:00Z") });
+		await insertEvent(t, older, { eventStart: parseTime("2023-03-10T16:00:00Z") });
 		for (const company of [companyId, sponsor, older]) {
-			await hostTwice(company, "2025-03-10T16:00:00Z", "2026-03-10T16:00:00Z");
+			await insertYearlyEvents(company, "2025-03-10T16:00:00Z", "2026-03-10T16:00:00Z");
 		}
 		const { companies } = await admin.query(api.engagement.insight.companies, { now: NOW });
 		const first = new Map(companies.map((row) => [row.companyId, row.firstPurchase]));
@@ -819,7 +825,7 @@ describe("insight queries", () => {
 	});
 
 	it("values confirmed applications and pending offers on free dates", async () => {
-		const { t, admin } = await world();
+		const { t, admin } = await createEventWorld();
 		const semesterId = await insertSemester(t);
 		await t.run(async (ctx) => {
 			for (const date of ["2027-02-02", "2027-02-04", "2027-02-09"]) {
@@ -888,7 +894,7 @@ describe("insight queries", () => {
 
 describe("insight booked revenue", () => {
 	it("names the type of every sold listing and leaves it out for events", async () => {
-		const { t, companyId, admin } = await world();
+		const { t, companyId, admin } = await createEventWorld();
 		const productId = await getProductId(t, "jobListing");
 		const eventProductId = await getProductId(t, "regularEvent");
 		await insertEvent(t, companyId, {
@@ -919,15 +925,15 @@ describe("insight booked revenue", () => {
 		expect(collectListingTypes("event")).toEqual([null]);
 	});
 
-	async function plannedSpring() {
-		const { t, companyId, admin } = await world();
+	async function createSpringPlan() {
+		const { t, companyId, admin } = await createEventWorld();
 		const semesterId = await insertSemester(t);
 		const productId = await getProductId(t, "regularEvent");
 		const price = await t.run(async (ctx) => (await ctx.db.get(productId))?.unitPriceOre ?? 0);
 		const product = { productId, name: "Bedpres", unitPriceOre: 1_000_000 };
 		const insertBooked = async (eventStart: string, published: boolean) => {
 			const eventId = await insertEvent(t, companyId, {
-				eventStart: at(eventStart),
+				eventStart: parseTime(eventStart),
 				published,
 				product,
 			});
@@ -939,17 +945,18 @@ describe("insight booked revenue", () => {
 		};
 		await insertBooked("2027-02-02T16:00:00Z", true);
 		await insertBooked("2027-03-02T16:00:00Z", false);
-		await insertEvent(t, companyId, { eventStart: at("2027-03-09T16:00:00Z"), product });
+		await insertEvent(t, companyId, { eventStart: parseTime("2027-03-09T16:00:00Z"), product });
 		await insertApplication(t, semesterId, { status: "confirmed", assignedDate: "2027-03-16" });
 		await insertApplication(t, semesterId, { status: "applied" });
 		await insertApplication(t, semesterId, { status: "withdrawn" });
-		const revenue = (now: string) => admin.query(api.engagement.insight.revenue, { now: at(now) });
-		return { revenue, price };
+		const loadRevenue = (now: string) =>
+			admin.query(api.engagement.insight.revenue, { now: parseTime(now) });
+		return { loadRevenue, price };
 	}
 
 	it("counts each booked event once, whether or not it is published or applied for", async () => {
-		const { revenue, price } = await plannedSpring();
-		expect((await revenue("2026-12-26T10:00:00Z")).budget).toMatchObject({
+		const { loadRevenue, price } = await createSpringPlan();
+		expect((await loadRevenue("2026-12-26T10:00:00Z")).budget).toMatchObject({
 			target: { semester: "vår", year: 2027 },
 			applications: 4,
 			waiting: 1,
@@ -959,15 +966,15 @@ describe("insight booked revenue", () => {
 	});
 
 	it("keeps spring as the next semester until it starts", async () => {
-		const { revenue, price } = await plannedSpring();
-		const { budget } = await revenue("2027-01-10T10:00:00Z");
+		const { loadRevenue, price } = await createSpringPlan();
+		const { budget } = await loadRevenue("2027-01-10T10:00:00Z");
 		expect(budget.target).toEqual({ semester: "vår", year: 2027 });
 		expect(budget.bookedOre).toBe(3_000_000 + price);
 	});
 
 	it("moves an event from booked to sold once it is held", async () => {
-		const { revenue, price } = await plannedSpring();
-		const { openBudget, rows } = await revenue("2027-02-10T10:00:00Z");
+		const { loadRevenue, price } = await createSpringPlan();
+		const { openBudget, rows } = await loadRevenue("2027-02-10T10:00:00Z");
 		expect(openBudget).toMatchObject({
 			target: { semester: "vår", year: 2027 },
 			bookedOre: 2_000_000 + price,
@@ -978,7 +985,7 @@ describe("insight booked revenue", () => {
 
 describe("insight feedback order", () => {
 	it("lists semesters oldest first", async () => {
-		const { t, admin, eventId } = await world();
+		const { t, admin, eventId } = await createEventWorld();
 		const campaignId = await t.run((ctx) =>
 			ctx.db.insert("feedbackCampaigns", {
 				eventId,
@@ -989,7 +996,7 @@ describe("insight feedback order", () => {
 			}),
 		);
 		await t.run(async (ctx) => {
-			for (const eventStart of [START, at("2026-03-10T16:00:00Z")]) {
+			for (const eventStart of [START, parseTime("2026-03-10T16:00:00Z")]) {
 				await ctx.db.insert("feedbackReports", {
 					campaignId,
 					eventId,
@@ -1013,7 +1020,7 @@ describe("insight feedback order", () => {
 
 describe("insight sponsors and repeat reach", () => {
 	it("values a pending offer to the main sponsor at zero", async () => {
-		const { t, admin } = await world();
+		const { t, admin } = await createEventWorld();
 		const semesterId = await insertSemester(t);
 		await t.run((ctx) => ctx.db.insert("semesterDates", { semesterId, date: "2027-02-02" }));
 		const productId = await getProductId(t, "regularEvent");
@@ -1059,7 +1066,7 @@ describe("insight sponsors and repeat reach", () => {
 	});
 
 	it("counts a student once per company across its events", async () => {
-		const { t, companyId, admin, ada } = await world();
+		const { t, companyId, admin, ada } = await createEventWorld();
 		const second = await insertEvent(t, companyId, {
 			registrationOpens: OPENS,
 			eventStart: START + 7 * DAY_MS,
@@ -1242,7 +1249,7 @@ describe("insight query round trips", () => {
 	type Handler = (ctx: unknown, args: { now: number }) => Promise<unknown>;
 
 	async function measureRoundTrips(companyCount: number) {
-		const { t, companyId, admin } = await world();
+		const { t, companyId, admin } = await createEventWorld();
 		const productId = await getProductId(t, "regularEvent");
 		const product = { productId, name: "Bedpres", unitPriceOre: 3_000_000 };
 		const companyIds = await t.run(async (ctx) => {

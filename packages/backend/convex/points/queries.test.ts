@@ -21,8 +21,8 @@ describe("getCurrentStudentsPoints", () => {
 		const { t } = await setup();
 		const student = await insertUser(t, "student@example.com");
 		const studentId = await insertStudent(t, student._id);
-		const other = await insertUser(t, "annen@example.com");
-		const otherId = await insertStudent(t, other._id);
+		const secondUser = await insertUser(t, "annen@example.com");
+		const otherId = await insertStudent(t, secondUser._id);
 		const olderId = await t.run((ctx) =>
 			ctx.db.insert("points", { studentId, reason: "Sen", severity: 1 }),
 		);
@@ -69,10 +69,10 @@ describe("getByStudentId", () => {
 		const student = await insertUser(t, "student@example.com");
 		const studentId = await insertStudent(t, student._id);
 		const eventId = await insertEvent(t, companyId);
-		const kept = await insertRegistration(t, eventId, student._id, "registered");
+		const keptRegistrationId = await insertRegistration(t, eventId, student._id, "registered");
 		const left = await insertRegistration(t, eventId, student._id, "registered");
 		await t.run(async (ctx) => {
-			for (const registrationId of [kept, left, undefined]) {
+			for (const registrationId of [keptRegistrationId, left, undefined]) {
 				await ctx.db.insert("points", {
 					studentId,
 					reason: "Ikke møtt",
@@ -140,15 +140,15 @@ describe("removed points", () => {
 
 	it("are left out of the leaderboard totals and drop students with none left", async () => {
 		const { t, admin } = await setupAdminAndEditor();
-		const kept = await insertStudent(t, (await insertUser(t, "a@example.com"))._id);
+		const retainedStudentId = await insertStudent(t, (await insertUser(t, "a@example.com"))._id);
 		const cleared = await insertStudent(t, (await insertUser(t, "b@example.com"))._id);
-		await givePoints(t, kept, 1);
-		await removePoint(t, await givePoints(t, kept, 2));
+		await givePoints(t, retainedStudentId, 1);
+		await removePoint(t, await givePoints(t, retainedStudentId, 2));
 		await removePoint(t, await givePoints(t, cleared, 3));
 
 		const overview = await admin.query(api.users.students.queries.getAllWithPoints, {});
 
-		expect(overview).toMatchObject([{ id: kept, points: 1 }]);
+		expect(overview).toMatchObject([{ id: retainedStudentId, points: 1 }]);
 	});
 
 	it("refuse a non-admin reading a student's points", async () => {

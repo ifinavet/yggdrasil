@@ -1,24 +1,24 @@
 import {
+	buildMeetingDates,
 	type MeetingSettings,
-	meetingDates,
 	meetingSettingsSchema,
 } from "@workspace/shared/board-meetings";
-import { osloToday } from "@workspace/shared/time";
+import { getOsloDay } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { type MutationCtx, mutation, query } from "../functions";
 import { parseOrThrow } from "../lib/validators";
 import { requireBoard } from "./access";
-import { currentSettings, upcomingMeetings } from "./helper";
+import { findSettings, findUpcomingMeetings } from "./helper";
 import type { Meeting } from "./rules";
 import { settingsFields } from "./schema";
-import { boardMembers, secretaryOverrides } from "./secretaries";
+import { buildSecretaryOverrides, listBoardMembers } from "./secretaries";
 
 export const get = query({
 	args: {},
 	returns: v.union(v.object(settingsFields), v.null()),
 	handler: async (ctx) => {
 		await requireBoard(ctx);
-		const settings = await currentSettings(ctx);
+		const settings = await findSettings(ctx);
 		if (!settings) return null;
 		const { _id, _creationTime, secretaryOverrides: _overrides, ...fields } = settings;
 		return fields;
@@ -44,7 +44,7 @@ export const secretaries = query({
 	),
 	handler: async (ctx) => {
 		await requireBoard(ctx);
-		return await boardMembers(ctx, (await currentSettings(ctx))?.secretaryOverrides);
+		return await listBoardMembers(ctx, (await findSettings(ctx))?.secretaryOverrides);
 	},
 });
 
@@ -54,8 +54,8 @@ async function rebuildSeries(
 	replaced: MeetingSettings | null,
 ) {
 	const now = Date.now();
-	const today = osloToday(now);
-	const upcoming = await upcomingMeetings(ctx, today);
+	const today = getOsloDay(now);
+	const upcoming = await findUpcomingMeetings(ctx, today);
 	const replaceable = upcoming.filter(
 		(meeting) =>
 			replaced &&
@@ -63,13 +63,13 @@ async function rebuildSeries(
 			!meeting.announced &&
 			(meeting.leaseUntil ?? 0) <= now,
 	);
-	const kept = upcoming.filter((meeting) => !replaceable.includes(meeting));
-	const occupied = new Set(kept.flatMap(({ slot, date }) => [slot, date]));
+	const retainedMeetings = upcoming.filter((meeting) => !replaceable.includes(meeting));
+	const occupied = new Set(retainedMeetings.flatMap(({ slot, date }) => [slot, date]));
 	const { time, room } = settings;
 
 	await Promise.all(replaceable.map(({ _id }) => ctx.db.delete(_id)));
 	await Promise.all(
-		meetingDates(settings)
+		buildMeetingDates(settings)
 			.filter((date) => date > today && !occupied.has(date))
 			.map((date) => ctx.db.insert("boardMeetings", { date, slot: date, time, room })),
 	);
@@ -83,9 +83,9 @@ export const save = mutation({
 		const settings = parseOrThrow(meetingSettingsSchema, args, "Innstillingene er ugyldige.");
 		const stored = {
 			...settings,
-			secretaryOverrides: secretaryOverrides(await boardMembers(ctx), secretaries),
+			secretaryOverrides: buildSecretaryOverrides(await listBoardMembers(ctx), secretaries),
 		};
-		const current = await currentSettings(ctx);
+		const current = await findSettings(ctx);
 		if (current) await ctx.db.replace(current._id, stored);
 		else await ctx.db.insert("boardMeetingSettings", stored);
 		await rebuildSeries(ctx, settings, current);

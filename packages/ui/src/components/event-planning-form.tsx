@@ -6,11 +6,11 @@ import {
 	PLANNING_FIELDS,
 	PLANNING_QUESTIONS,
 	type PlanningAnswers,
-	planningFormSchema,
+	buildPlanningFormSchema,
 	VENUE_CHOICES,
 } from "@workspace/shared/events/planning";
 import { FOOD_PURCHASER_LABELS } from "@workspace/shared/semester/labels";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { useId, useState, type ReactNode } from "react";
 import { AddressInput } from "./address-input";
 import type { AddressSearch } from "../hooks/use-address-suggestions";
@@ -68,7 +68,7 @@ export function EventPlanningForm<ProductId extends string>({
 	};
 	const form = useForm({
 		defaultValues,
-		validators: { onSubmit: planningFormSchema(capacityLimit) },
+		validators: { onSubmit: buildPlanningFormSchema(capacityLimit) },
 		onSubmit: async ({ value }) => {
 			setError("");
 			try {
@@ -79,7 +79,7 @@ export function EventPlanningForm<ProductId extends string>({
 				});
 			} catch (e) {
 				setError(
-					convexErrorMessage(
+					getConvexErrorMessage(
 						e,
 						"Kunne ikke lagre. Opplysningene er bevart i skjemaet. Prøv igjen.",
 					),
@@ -87,7 +87,7 @@ export function EventPlanningForm<ProductId extends string>({
 			}
 		},
 	});
-	function text(name: keyof typeof PLANNING_FIELDS) {
+	function renderTextField(name: keyof typeof PLANNING_FIELDS) {
 		const copy = PLANNING_FIELDS[name];
 		return (
 			<form.Field key={name} name={name}>
@@ -121,7 +121,7 @@ export function EventPlanningForm<ProductId extends string>({
 			</form.Field>
 		);
 	}
-	function choice(name: ChoiceKey, label: string, options: Record<string, string>, hint?: string) {
+	function renderChoiceField(name: ChoiceKey, label: string, options: Record<string, string>, hint?: string) {
 		return (
 			<form.Field name={name}>
 				{(field) => (
@@ -178,7 +178,7 @@ export function EventPlanningForm<ProductId extends string>({
 				)}
 			</form.Field>
 			<section className="space-y-6">
-				{choice(
+				{renderChoiceField(
 					"venue",
 					PLANNING_QUESTIONS.venue.label,
 					VENUE_CHOICES,
@@ -242,14 +242,14 @@ export function EventPlanningForm<ProductId extends string>({
 								</h2>
 								<FieldDescription>{PLANNING_QUESTIONS.foodAndDrinks.hint}</FieldDescription>
 							</div>
-							{choice("foodAndDrinks", "Skal det serveres mat og drikke?", ANSWER_CHOICES)}
+							{renderChoiceField("foodAndDrinks", "Skal det serveres mat og drikke?", ANSWER_CHOICES)}
 							{values.foodAndDrinks !== "no" && (
 								<>
-									{choice("foodPurchasedBy", "Hvem ordner serveringen?", FOOD_PURCHASER_LABELS)}
-									{text("food")}
+									{renderChoiceField("foodPurchasedBy", "Hvem ordner serveringen?", FOOD_PURCHASER_LABELS)}
+									{renderTextField("food")}
 								</>
 							)}
-							{choice("alcohol", PLANNING_QUESTIONS.alcohol.label, ANSWER_CHOICES, PLANNING_QUESTIONS.alcohol.hint)}
+							{renderChoiceField("alcohol", PLANNING_QUESTIONS.alcohol.label, ANSWER_CHOICES, PLANNING_QUESTIONS.alcohol.hint)}
 						</section>
 						<section className="space-y-6" aria-labelledby={`${prefix}-content-heading`}>
 							<div className="space-y-3">
@@ -258,17 +258,17 @@ export function EventPlanningForm<ProductId extends string>({
 								</h2>
 								<FieldDescription>{PLANNING_QUESTIONS.description.hint}</FieldDescription>
 							</div>
-							{text("title")}
-							{text("teaser")}
-							{text("description")}
+							{renderTextField("title")}
+							{renderTextField("teaser")}
+							{renderTextField("description")}
 						</section>
 						<section className="space-y-6">
 							<div className="space-y-3">
 								<h2 className="text-base font-semibold leading-6">{PLANNING_QUESTIONS.stand.label}</h2>
 								<FieldDescription>{PLANNING_QUESTIONS.stand.hint}</FieldDescription>
 							</div>
-							{choice("stand", "Ønsker dere stand på IFI?", ANSWER_CHOICES)}
-							{values.stand === "yes" && text("standDetails")}
+							{renderChoiceField("stand", "Ønsker dere stand på IFI?", ANSWER_CHOICES)}
+							{values.stand === "yes" && renderTextField("standDetails")}
 						</section>
 					</>
 				)}
@@ -291,7 +291,7 @@ export function EventPlanningForm<ProductId extends string>({
 					</>
 				)}
 			</form.Field>
-			{text("notes")}
+			{renderTextField("notes")}
 
 			{after}
 			<div className="space-y-3">

@@ -34,7 +34,7 @@ beforeEach(async () => {
 
 afterEach(() => vi.useRealTimers());
 
-async function colleague(role: AccessRole) {
+async function insertColleague(role: AccessRole) {
 	const user = await insertUser(t, `${role}@ifinavet.no`);
 	await grantRole(t, user._id, role);
 	await insertInternal(t, user._id, "Intern");
@@ -44,7 +44,7 @@ async function colleague(role: AccessRole) {
 const save = (caller: TestUser, field: ContactField, value: string) =>
 	asUser(t, caller).mutation(contact.save, { memberId, field, value });
 
-const saved = async () => (await runLive(t, (ctx) => ctx.db.get(memberId)))?.contact;
+const loadSavedContact = async () => (await runLive(t, (ctx) => ctx.db.get(memberId)))?.contact;
 
 describe("contact.save", () => {
 	it.each([
@@ -58,7 +58,7 @@ describe("contact.save", () => {
 		["cardNumber", ". UBO 0000013 .", "UBO 0000013"],
 	] as const)("stores %s %j as %j", async (field, value, expected) => {
 		await save(member, field, value);
-		expect(await saved()).toEqual({ [field]: expected });
+		expect(await loadSavedContact()).toEqual({ [field]: expected });
 	});
 
 	it.each([
@@ -76,23 +76,23 @@ describe("contact.save", () => {
 		["cardNumber", "<script>"],
 	] as const)("refuses %s %j", async (field, value) => {
 		await expect(save(member, field, value)).rejects.toThrow();
-		expect(await saved()).toBeUndefined();
+		expect(await loadSavedContact()).toBeUndefined();
 	});
 
 	it("changes one field at a time and clears it with a blank value", async () => {
 		await save(member, "phone", "41234567");
 		await save(member, "birthDate", "2002-02-28");
 		await save(member, "phone", " ");
-		expect(await saved()).toEqual({ birthDate: "2002-02-28" });
+		expect(await loadSavedContact()).toEqual({ birthDate: "2002-02-28" });
 	});
 
 	it.each(["admin", "super-admin"] as const)("lets %s edit others", async (role) => {
-		await save(await colleague(role), "phone", "41234567");
-		expect(await saved()).toEqual({ phone: "+4741234567" });
+		await save(await insertColleague(role), "phone", "41234567");
+		expect(await loadSavedContact()).toEqual({ phone: "+4741234567" });
 	});
 
 	it.each(["internal", "editor"] as const)("stops %s from editing others", async (role) => {
-		const caller = await colleague(role);
+		const caller = await insertColleague(role);
 		for (const field of CONTACT_FIELDS) {
 			expect(await getRefusalMessage(save(caller, field, ""))).toContain("Unauthorized");
 		}
@@ -104,7 +104,7 @@ describe("contact.save", () => {
 		await expect(
 			t.mutation(contact.save, { memberId, field: "phone", value: "41234567" }),
 		).rejects.toThrow();
-		expect(await saved()).toBeUndefined();
+		expect(await loadSavedContact()).toBeUndefined();
 	});
 
 	it("lets a member edit through their linked UiO login", async () => {
@@ -122,7 +122,7 @@ describe("contact.save", () => {
 			}),
 		);
 		await save(student, "phone", "41234567");
-		expect(await saved()).toEqual({ phone: "+4741234567" });
+		expect(await loadSavedContact()).toEqual({ phone: "+4741234567" });
 		const list = await asUser(t, student).query(queries.getAllInternals, {});
 		expect(list.map(({ isSelf }) => isSelf)).toEqual([true]);
 	});
@@ -131,7 +131,7 @@ describe("contact.save", () => {
 describe("reading contact details", () => {
 	it("shows them to every internal, with roles and accounts for admins only", async () => {
 		await save(member, "phone", "41234567");
-		const admin = await colleague("admin");
+		const admin = await insertColleague("admin");
 
 		const [forMember, forAdmin] = await Promise.all(
 			[member, admin].map(async (caller) => {
@@ -191,7 +191,7 @@ describe("reading contact details", () => {
 		const positionId = await insertPosition(t, "Leder");
 		await t.run((ctx) => ctx.db.patch(memberId, { positionId }));
 		const results = await Promise.all([
-			t.query(queries.getTheBoard, {}),
+			t.query(queries.getBoard, {}),
 			t.query(queries.getBoardMemberByPosition, { position: "Leder" }),
 			asUser(t, member).query(queries.getAll, {}),
 		]);
@@ -202,16 +202,17 @@ describe("reading contact details", () => {
 describe("contact.history", () => {
 	beforeEach(() => vi.advanceTimersByTime(HOUR_IN_MS));
 
-	const history = (caller: TestUser) => asUser(t, caller).query(contact.history, { memberId });
+	const loadContactHistory = (caller: TestUser) =>
+		asUser(t, caller).query(contact.history, { memberId });
 
 	it("lists who changed what, newest first", async () => {
-		const admin = await colleague("admin");
+		const admin = await insertColleague("admin");
 		await save(member, "phone", "41234567");
 		await save(member, "phone", "412 34 567");
 		await save(admin, "birthDate", "2002-02-28");
 		await save(admin, "phone", "");
 
-		const changes = await history(member);
+		const changes = await loadContactHistory(member);
 		expect(changes.map(({ field, before, after }) => [field, before, after])).toEqual([
 			["phone", "+4741234567", undefined],
 			["birthDate", undefined, "2002-02-28"],
@@ -226,15 +227,15 @@ describe("contact.history", () => {
 		for (let day = 0; day < 60; day++) {
 			await save(member, "cardNumber", `UBO ${1000 + day}`);
 		}
-		const changes = await history(member);
+		const changes = await loadContactHistory(member);
 		expect(changes).toHaveLength(51);
 		expect(changes[50]?.field).toBe("joined");
 		expect(changes[0]).toMatchObject({ before: "UBO 1058", after: "UBO 1059" });
 	});
 
 	it("is closed to other members", async () => {
-		const other = await colleague("editor");
-		await expect(history(other)).rejects.toThrow("Unauthorized");
+		const secondEditor = await insertColleague("editor");
+		await expect(loadContactHistory(secondEditor)).rejects.toThrow("Unauthorized");
 		await expect(t.query(contact.history, { memberId })).rejects.toThrow();
 	});
 

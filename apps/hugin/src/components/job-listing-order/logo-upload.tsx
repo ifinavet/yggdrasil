@@ -4,7 +4,7 @@ import { api } from "@workspace/backend/convex/api";
 import { LOGO_ACCEPT, LOGO_MESSAGES } from "@workspace/shared/logo";
 import { Button } from "@workspace/ui/components/button";
 import { FieldError } from "@workspace/ui/components/field";
-import { logoUploadErrorMessage, uploadLogo } from "@workspace/ui/lib/logo-upload";
+import { formatLogoUploadError, uploadLogo } from "@workspace/ui/lib/logo-upload";
 import { useMutation, useQuery } from "convex/react";
 import Image from "next/image";
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
@@ -31,7 +31,7 @@ export function useLogoUpload(onUploaded: (logo: string) => void) {
 			const logo = await uploadLogo(file, generateUploadUrl);
 			if (mounted.current) onUploaded(logo);
 		} catch (uploadError) {
-			setError(logoUploadErrorMessage(uploadError));
+			setError(formatLogoUploadError(uploadError));
 		} finally {
 			setUploading(false);
 		}
@@ -77,7 +77,7 @@ export function LogoPreview({ logo, name }: Readonly<{ logo: string; name: strin
 	);
 }
 
-function uploadButtonLabel(uploading: boolean, hasLogo: boolean): string {
+function formatUploadButtonLabel(uploading: boolean, hasLogo: boolean): string {
 	if (uploading) return companyCopy.logoUploading;
 	return hasLogo ? companyCopy.replaceLogo : companyCopy.uploadLogo;
 }
@@ -109,7 +109,7 @@ export function LogoUploadField({
 					disabled={upload.uploading}
 					onClick={upload.open}
 				>
-					{uploadButtonLabel(upload.uploading, logo !== "")}
+					{formatUploadButtonLabel(upload.uploading, logo !== "")}
 				</Button>
 				<span className="text-sm text-muted-foreground">{LOGO_MESSAGES.hint}</span>
 				{upload.error && <FieldError>{upload.error}</FieldError>}

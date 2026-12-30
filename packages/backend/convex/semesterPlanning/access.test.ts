@@ -15,7 +15,7 @@ import type { AccessRole } from "../auth/accessRights";
 
 const access = api.semesterPlanning.access;
 
-async function internal(
+async function insertInternalMember(
 	t: TestBackend,
 	email: string,
 	position: string,
@@ -28,7 +28,7 @@ async function internal(
 }
 
 async function fetchRights(t: TestBackend, user: TestUser) {
-	return await asUser(t, user).query(access.myRights, {});
+	return await asUser(t, user).query(access.getPlanningRights, {});
 }
 
 function tryToPlan(t: TestBackend, user: TestUser) {
@@ -41,9 +41,9 @@ function tryToPlan(t: TestBackend, user: TestUser) {
 describe("semester plan access", () => {
 	it("lets the board, its linked logins and super-admins plan, and refuses editors and admins", async () => {
 		const { t } = await setup();
-		const leader = await internal(t, "leder@ifinavet.no", "Leder");
-		const editor = await internal(t, "editor@ifinavet.no", "Intern", "editor");
-		const admin = await internal(t, "admin@ifinavet.no", "Intern", "admin");
+		const leader = await insertInternalMember(t, "leder@ifinavet.no", "Leder");
+		const editor = await insertInternalMember(t, "editor@ifinavet.no", "Intern", "editor");
+		const admin = await insertInternalMember(t, "admin@ifinavet.no", "Intern", "admin");
 		const superAdmin = await insertUser(t, "web@ifinavet.no");
 		await grantRole(t, superAdmin._id, "super-admin");
 		const personal = await insertUser(t, "kari.nordmann@uio.no");
@@ -78,8 +78,8 @@ describe("semester plan access", () => {
 
 	it("lets the board give and take away access to plan, but not to manage access", async () => {
 		const { t } = await setup();
-		const leader = await internal(t, "leder@ifinavet.no", "Leder");
-		const member = await internal(t, "kari@ifinavet.no", "Intern");
+		const leader = await insertInternalMember(t, "leder@ifinavet.no", "Leder");
+		const member = await insertInternalMember(t, "kari@ifinavet.no", "Intern");
 
 		await asUser(t, leader).mutation(access.setPlanners, { internalIds: [member.internalId] });
 		expect(await fetchRights(t, member)).toEqual({ canPlan: true, canManageAccess: false });
@@ -94,7 +94,7 @@ describe("semester plan access", () => {
 
 	it("follows the board position when someone is appointed and steps down", async () => {
 		const { t } = await setup();
-		const admin = await internal(t, "admin@ifinavet.no", "Intern", "admin");
+		const admin = await insertInternalMember(t, "admin@ifinavet.no", "Intern", "admin");
 		const superAdmin = await insertUser(t, "web@ifinavet.no");
 		await grantRole(t, superAdmin._id, "super-admin");
 		await insertPosition(t, "Leder");

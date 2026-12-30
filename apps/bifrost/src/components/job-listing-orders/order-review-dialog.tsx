@@ -10,7 +10,7 @@ import {
 import { formatNokFromOre } from "@workspace/shared/products";
 import { formatOrgNumber } from "@workspace/shared/semester/org-number";
 import { formatDay } from "@workspace/shared/time";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Badge } from "@workspace/ui/components/badge";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
@@ -237,7 +237,7 @@ function OrderDecision({ order, onClose }: Readonly<{ order: Order; onClose: () 
 			onClose();
 			router.refresh();
 		} catch (error) {
-			toast.error(convexErrorMessage(error, fallback));
+			toast.error(getConvexErrorMessage(error, fallback));
 		} finally {
 			setSubmitting(false);
 		}

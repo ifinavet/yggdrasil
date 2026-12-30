@@ -3,7 +3,7 @@
 import type { ApplicationStatus } from "@workspace/shared/semester/labels";
 import { OptionSelect } from "@workspace/ui/components/option-select";
 import type { PlanEventRow, PlanFilter, PlanRow } from "./plan-days";
-import { planStatusLabel } from "./plan-parts";
+import { formatPlanStatusLabel } from "./plan-parts";
 
 const FILTER_STATUSES: ApplicationStatus[] = [
 	"applied",
@@ -38,7 +38,9 @@ export function PlanToolbar({
 					value={filter.status}
 					onChange={(status) => onFilterChange({ ...filter, status })}
 					options={["all" as const, ...FILTER_STATUSES]}
-					optionLabel={(status) => (status === "all" ? "Alle statuser" : planStatusLabel(status))}
+					optionLabel={(status) =>
+						status === "all" ? "Alle statuser" : formatPlanStatusLabel(status)
+					}
 					aria-label="Filtrer på status"
 					className="w-fit min-w-[140px]"
 				/>

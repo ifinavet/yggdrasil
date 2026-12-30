@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-	applicationById,
 	asUser,
 	getRefusalMessage,
 	grantRole,
@@ -9,6 +8,7 @@ import {
 	insertSemester,
 	insertUser,
 	listActivity,
+	loadApplication,
 	setup,
 	type TestBackend,
 	uploadLogo,
@@ -19,7 +19,7 @@ import { resolveInvoice } from "../../invoicing/details";
 
 const createEvent = api.semesterPlanning.applications.mutations.createEvent;
 
-async function eventSetup() {
+async function createEventFixture() {
 	const { t, companyId } = await setup();
 	const editorUser = await insertUser(t, "kari@ifinavet.no");
 	await grantRole(t, editorUser._id, "editor");
@@ -57,17 +57,17 @@ async function listOrganizers(t: TestBackend, eventId: Id<"events">) {
 	);
 }
 
-async function eventById(t: TestBackend, eventId: Id<"events">) {
+async function loadEvent(t: TestBackend, eventId: Id<"events">) {
 	return t.run((ctx) => ctx.db.get(eventId));
 }
 
 describe("createEvent", () => {
 	it("creates an unpublished draft on the date with the Navet team, and links it", async () => {
-		const { t, companyId, applicationId, responsible, helper, editor } = await eventSetup();
+		const { t, companyId, applicationId, responsible, helper, editor } = await createEventFixture();
 
 		const eventId = await editor.mutation(createEvent, { applicationId });
 
-		const event = await eventById(t, eventId);
+		const event = await loadEvent(t, eventId);
 		expect(event).toMatchObject({
 			title: "TBD",
 			teaser: "TBD",
@@ -86,12 +86,12 @@ describe("createEvent", () => {
 			[responsible._id, "hovedansvarlig"],
 			[helper._id, "medhjelper"],
 		]);
-		expect((await applicationById(t, applicationId)).eventId).toBe(eventId);
+		expect((await loadApplication(t, applicationId)).eventId).toBe(eventId);
 		expect((await listActivity(t, applicationId)).map((row) => row.type)).toEqual(["event_linked"]);
 	});
 
 	it("is safe to run again, and moves its event to the application's date", async () => {
-		const { t, applicationId, editor } = await eventSetup();
+		const { t, applicationId, editor } = await createEventFixture();
 		const eventId = await editor.mutation(createEvent, { applicationId });
 
 		expect(await editor.mutation(createEvent, { applicationId })).toBe(eventId);
@@ -99,18 +99,18 @@ describe("createEvent", () => {
 
 		await t.run((ctx) => ctx.db.patch(applicationId, { assignedDate: "2027-02-11" }));
 		await editor.mutation(createEvent, { applicationId });
-		expect((await eventById(t, eventId))?.eventStart).toBe(Date.parse("2027-02-11T15:15:00Z"));
+		expect((await loadEvent(t, eventId))?.eventStart).toBe(Date.parse("2027-02-11T15:15:00Z"));
 
 		await t.run(async (ctx) => {
 			await ctx.db.patch(eventId, { published: true });
 			await ctx.db.patch(applicationId, { assignedDate: "2027-02-16" });
 		});
 		expect(await editor.mutation(createEvent, { applicationId })).toBe(eventId);
-		expect((await eventById(t, eventId))?.eventStart).toBe(Date.parse("2027-02-16T15:15:00Z"));
+		expect((await loadEvent(t, eventId))?.eventStart).toBe(Date.parse("2027-02-16T15:15:00Z"));
 	});
 
 	it("refuses until the semester has a start time for events", async () => {
-		const { t, semesterId, applicationId, editor } = await eventSetup();
+		const { t, semesterId, applicationId, editor } = await createEventFixture();
 		await t.run((ctx) => ctx.db.patch(semesterId, { defaultEventStartTime: undefined }));
 
 		expect(await getRefusalMessage(editor.mutation(createEvent, { applicationId }))).toBe(
@@ -119,17 +119,17 @@ describe("createEvent", () => {
 	});
 
 	it("refuses a company without a profile with the same org.nr.", async () => {
-		const { t, applicationId, editor } = await eventSetup();
+		const { t, applicationId, editor } = await createEventFixture();
 		await t.run((ctx) => ctx.db.patch(applicationId, { orgNumber: "924773189" }));
 
 		expect(await getRefusalMessage(editor.mutation(createEvent, { applicationId }))).toBe(
 			"Fant ingen bedriftsprofil med samme organisasjonsnummer. Opprett bedriften først.",
 		);
-		expect((await applicationById(t, applicationId)).eventId).toBeUndefined();
+		expect((await loadApplication(t, applicationId)).eventId).toBeUndefined();
 	});
 
 	it("registers the new company from the application and links its other applications", async () => {
-		const { t, semesterId, applicationId, editor } = await eventSetup();
+		const { t, semesterId, applicationId, editor } = await createEventFixture();
 		const image = await uploadLogo(t);
 		const newCompany = { displayName: "Fjordkode", description: "<p>Betaling</p>", logo: image };
 		await t.run((ctx) => ctx.db.patch(applicationId, { orgNumber: "924773189", newCompany }));
@@ -137,7 +137,7 @@ describe("createEvent", () => {
 
 		const eventId = await editor.mutation(createEvent, { applicationId });
 
-		const { hostingCompany } = (await eventById(t, eventId)) ?? {};
+		const { hostingCompany } = (await loadEvent(t, eventId)) ?? {};
 		const companies = await t.run((ctx) =>
 			ctx.db
 				.query("companies")
@@ -156,12 +156,12 @@ describe("createEvent", () => {
 		const logo = await t.run((ctx) => ctx.db.query("companyLogos").order("desc").first());
 		expect(logo).toMatchObject({ _id: companies[0]?.logo, image });
 		for (const id of [applicationId, otherId]) {
-			expect((await applicationById(t, id)).companyId).toBe(hostingCompany);
+			expect((await loadApplication(t, id)).companyId).toBe(hostingCompany);
 		}
 	});
 
 	it("refuses to register a company for an unauthorized user", async () => {
-		const { t, applicationId } = await eventSetup();
+		const { t, applicationId } = await createEventFixture();
 		const newCompany = { displayName: "Fjordkode", description: "", logo: await uploadLogo(t) };
 		await t.run((ctx) => ctx.db.patch(applicationId, { orgNumber: "924773189", newCompany }));
 		const student = asUser(t, await insertUser(t, "student@example.test"));
@@ -173,7 +173,7 @@ describe("createEvent", () => {
 	});
 
 	it("refuses an application that is not confirmed", async () => {
-		const { t, applicationId, editor } = await eventSetup();
+		const { t, applicationId, editor } = await createEventFixture();
 		await t.run((ctx) => ctx.db.patch(applicationId, { status: "offer_sent" }));
 
 		expect(await getRefusalMessage(editor.mutation(createEvent, { applicationId }))).toBe(
@@ -183,7 +183,7 @@ describe("createEvent", () => {
 });
 
 it("freezes the product price and VAT when a semester application creates its event", async () => {
-	const { t, applicationId, editor } = await eventSetup();
+	const { t, applicationId, editor } = await createEventFixture();
 	const productId = await t.run((ctx) =>
 		ctx.db.insert("products", {
 			name: "Presentation",
@@ -198,7 +198,7 @@ it("freezes the product price and VAT when a semester application creates its ev
 	);
 	await t.run((ctx) => ctx.db.patch(applicationId, { productId }));
 	const eventId = await editor.mutation(createEvent, { applicationId });
-	expect((await eventById(t, eventId))?.product).toMatchObject({
+	expect((await loadEvent(t, eventId))?.product).toMatchObject({
 		productId,
 		unitPriceOre: 300000,
 		vatRate: 25,

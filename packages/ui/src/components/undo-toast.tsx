@@ -1,7 +1,7 @@
 "use client";
 
 import { UNDO_WINDOW_MS } from "@workspace/shared/constants";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -10,7 +10,7 @@ import { toast } from "sonner";
 const POSITION = "bottom-right";
 const TICK_MS = 200;
 
-function secondsUntil(expiresAt: number) {
+function countRemainingSeconds(expiresAt: number) {
 	return Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
 }
 
@@ -48,7 +48,7 @@ export function UndoToast({
 	onExpire: () => void;
 }>) {
 	const [expiresAt, setExpiresAt] = useState(latestExpiry);
-	const [secondsLeft, setSecondsLeft] = useState(() => secondsUntil(latestExpiry));
+	const [secondsLeft, setSecondsLeft] = useState(() => countRemainingSeconds(latestExpiry));
 	const [undoing, setUndoing] = useState(false);
 
 	useEffect(() => {
@@ -56,7 +56,7 @@ export function UndoToast({
 	}, [closerExpiry]);
 
 	useEffect(() => {
-		const tick = () => setSecondsLeft(secondsUntil(expiresAt));
+		const tick = () => setSecondsLeft(countRemainingSeconds(expiresAt));
 		tick();
 		const timer = setInterval(tick, TICK_MS);
 		return () => clearInterval(timer);
@@ -115,7 +115,7 @@ export function showUndoToast({
 						await undo();
 						toast.success("Gjenopprettet", { position: POSITION });
 					} catch (error) {
-						toast.error(convexErrorMessage(error, "Kunne ikke angre. Prøv igjen."), {
+						toast.error(getConvexErrorMessage(error, "Kunne ikke angre. Prøv igjen."), {
 							position: POSITION,
 						});
 					}

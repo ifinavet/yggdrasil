@@ -5,9 +5,9 @@ import {
 } from "@workspace/shared/insight";
 import { describe, expect, it } from "vitest";
 
-const at = Date.parse;
+const parseTimestamp = Date.parse;
 
-function entry(
+function buildCompanyStats(
 	name: string,
 	overrides: Partial<Omit<CompanyStats, "company">> & {
 		status?: ApplicationState;
@@ -33,7 +33,7 @@ function entry(
 		ratings: [0, 0, 0, 0, 0],
 		yes: 0,
 		answers: 0,
-		lastEvent: at("2026-10-01"),
+		lastEvent: parseTimestamp("2026-10-01"),
 		semesters: 1,
 		...rest,
 	};
@@ -43,10 +43,15 @@ describe("outbound targets", () => {
 	it("ranks companies without an application by how many signals point at them, lapsed ones included", () => {
 		const targets = collectOutboundTargets(
 			[
-				entry("Lapsed", { demand: 1.2, lastEvent: at("2025-10-01"), yes: 6, answers: 10 }),
-				entry("Wanted", { demand: 0.85 }),
-				entry("Listings", { events: 0, demand: null, listings: 3, lastEvent: null }),
-				entry("Quiet", { demand: 0.4, lastEvent: at("2025-10-01") }),
+				buildCompanyStats("Lapsed", {
+					demand: 1.2,
+					lastEvent: parseTimestamp("2025-10-01"),
+					yes: 6,
+					answers: 10,
+				}),
+				buildCompanyStats("Wanted", { demand: 0.85 }),
+				buildCompanyStats("Listings", { events: 0, demand: null, listings: 3, lastEvent: null }),
+				buildCompanyStats("Quiet", { demand: 0.4, lastEvent: parseTimestamp("2025-10-01") }),
 			],
 			new Set(["H26"]),
 		);
@@ -61,10 +66,10 @@ describe("outbound targets", () => {
 	it("leaves out companies that applied, confirmed, declined or are the main sponsor", () => {
 		const targets = collectOutboundTargets(
 			[
-				entry("Applied", { demand: 1.3, status: "applied" }),
-				entry("Confirmed", { demand: 1.3, status: "confirmed" }),
-				entry("Declined", { demand: 1.3, status: "declined" }),
-				entry("Sponsor", { demand: 1.3, mainSponsor: true }),
+				buildCompanyStats("Applied", { demand: 1.3, status: "applied" }),
+				buildCompanyStats("Confirmed", { demand: 1.3, status: "confirmed" }),
+				buildCompanyStats("Declined", { demand: 1.3, status: "declined" }),
+				buildCompanyStats("Sponsor", { demand: 1.3, mainSponsor: true }),
 			],
 			new Set(["H26"]),
 		);

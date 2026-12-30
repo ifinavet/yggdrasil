@@ -1,11 +1,11 @@
 import { toPlainText } from "@react-email/render";
-import { DATE_PATTERNS, formatDay, formatOsloDate, osloToday } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatDay, formatOsloDate, getOsloDay } from "@workspace/shared/time";
 import { type Infer, v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import { internalRoles, requireRole } from "../auth/accessRights";
 import { internalQuery, type QueryCtx } from "../functions";
-import { bifrostOrigin } from "../lib/origins";
-import { fullName } from "../users/names";
+import { getBifrostOrigin } from "../lib/origins";
+import { formatFullName } from "../users/names";
 import { loadBoard } from "../users/organization/queries";
 import { getText } from "./documents";
 import { area, sourceFields } from "./schema";
@@ -48,7 +48,7 @@ function describeResource(row: Doc<"resources">): Entry {
 	return {
 		key: row._id,
 		title: row.title,
-		url: `${bifrostOrigin()}/resources/${row._id}`,
+		url: `${getBifrostOrigin()}/resources/${row._id}`,
 		detail: [
 			RESOURCES,
 			row.owner && `ansvarlig ${row.owner}`,
@@ -67,8 +67,9 @@ function getSearchWords(query: string) {
 function getSnippet(text: string, query: string) {
 	const lower = text.toLocaleLowerCase("nb");
 	const longestFirst = getSearchWords(query).sort((a, b) => b.length - a.length);
-	const found = longestFirst.map((word) => lower.indexOf(word)).find((index) => index >= 0) ?? 0;
-	const start = Math.max(0, found - SNIPPET_LENGTH / 3);
+	const matchIndex =
+		longestFirst.map((word) => lower.indexOf(word)).find((index) => index >= 0) ?? 0;
+	const start = Math.max(0, matchIndex - SNIPPET_LENGTH / 3);
 	return text.slice(start, start + SNIPPET_LENGTH).trim();
 }
 
@@ -143,7 +144,8 @@ export const list = internalQuery({
 			.withIndex("by_area_and_modifiedAt", (q) => q.eq("area", only))
 			.order("desc")
 			.collect();
-		const getDay = (row: Doc<"assistantDocuments">) => row.meetingDate ?? osloToday(row.modifiedAt);
+		const getDay = (row: Doc<"assistantDocuments">) =>
+			row.meetingDate ?? getOsloDay(row.modifiedAt);
 		return rows
 			.filter(({ hasText }) => hasText)
 			.sort((a, b) => getDay(b).localeCompare(getDay(a)))
@@ -194,7 +196,7 @@ export const organization = internalQuery({
 			internals: internals.length,
 			board: board.map(({ user, position }) => ({
 				position: position.name,
-				name: user ? fullName(user) : undefined,
+				name: user ? formatFullName(user) : undefined,
 			})),
 			groups: groups.map(({ _id, name, description }) => ({
 				name,

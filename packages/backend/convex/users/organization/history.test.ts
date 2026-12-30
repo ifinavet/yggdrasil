@@ -59,11 +59,17 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-const history = async (caller = admin, id: Id<"internals"> | Id<"memberAccounts"> = memberId) =>
-	await asUser(t, caller).query(contact.history, { memberId: id });
+const loadContactHistory = async (
+	caller = admin,
+	id: Id<"internals"> | Id<"memberAccounts"> = memberId,
+) => await asUser(t, caller).query(contact.history, { memberId: id });
 const JOINED = ["joined", undefined, "true"];
-const changes = async (caller = admin, id = memberId) => {
-	const all = (await history(caller, id)).map(({ field, before, after }) => [field, before, after]);
+const listContactChanges = async (caller = admin, id = memberId) => {
+	const all = (await loadContactHistory(caller, id)).map(({ field, before, after }) => [
+		field,
+		before,
+		after,
+	]);
 	expect(all.pop()).toEqual(JOINED);
 	return all;
 };
@@ -79,7 +85,7 @@ const takePosition = (overrides: { id?: Id<"internals">; userId?: Id<"users"> } 
 		...overrides,
 	});
 
-const TAKEN = [
+const APPOINTMENT_CHANGES = [
 	["termEndsOn", undefined, TERM_END],
 	["group", "Web", "Bedrift"],
 	["position", "Intern", "Webansvarlig"],
@@ -95,11 +101,11 @@ describe("member history", () => {
 	it("records a group change with its editor", async () => {
 		await setGroup("Bedrift");
 		await setGroup("");
-		expect(await changes()).toEqual([
+		expect(await listContactChanges()).toEqual([
 			["group", "Bedrift", undefined],
 			["group", "Web", "Bedrift"],
 		]);
-		const editors = (await history()).map(({ changedBy }) => changedBy);
+		const editors = (await loadContactHistory()).map(({ changedBy }) => changedBy);
 		expect(editors).toEqual(["Ada Leder", "Ada Leder", undefined]);
 	});
 
@@ -109,18 +115,22 @@ describe("member history", () => {
 			userId: member._id,
 			role: "internal",
 		});
-		expect(await changes()).toEqual([]);
+		expect(await listContactChanges()).toEqual([]);
 	});
 
 	it("records a new position", async () => {
 		await takePosition();
-		expect(await changes()).toEqual(TAKEN);
+		expect(await listContactChanges()).toEqual(APPOINTMENT_CHANGES);
 	});
 
 	it("records a vacated position", async () => {
 		await takePosition();
 		await asUser(t, leader).mutation(mutations.vacatePosition, { id: memberId });
-		expect(await changes()).toEqual([["role", "editor", "internal"], ...VACATED, ...TAKEN]);
+		expect(await listContactChanges()).toEqual([
+			["role", "editor", "internal"],
+			...VACATED,
+			...APPOINTMENT_CHANGES,
+		]);
 	});
 
 	it("records a transfer on both members", async () => {
@@ -129,15 +139,19 @@ describe("member history", () => {
 		const successorId = await insertInternal(t, successor._id, "Intern", { groupId: webId });
 		await takePosition();
 		await takePosition({ userId: successor._id });
-		expect(await changes(admin, successorId)).toEqual(TAKEN);
-		expect(await changes()).toEqual([["role", "editor", "internal"], ...VACATED, ...TAKEN]);
+		expect(await listContactChanges(admin, successorId)).toEqual(APPOINTMENT_CHANGES);
+		expect(await listContactChanges()).toEqual([
+			["role", "editor", "internal"],
+			...VACATED,
+			...APPOINTMENT_CHANGES,
+		]);
 	});
 
 	it("marks an ended term as automatic", async () => {
 		await takePosition();
 		vi.setSystemTime(new Date(`${TERM_END}T12:00:00Z`));
 		await t.mutation(internal.users.organization.mutations.vacateEndedTerms, {});
-		const ended = (await history()).slice(0, 4);
+		const ended = (await loadContactHistory()).slice(0, 4);
 		expect(ended.map(({ field }) => field)).toEqual(["role", "termEndsOn", "group", "position"]);
 		expect(new Set(ended.map(({ changedBy }) => changedBy))).toEqual(new Set(["Automatisk"]));
 	});
@@ -155,7 +169,7 @@ describe("member history", () => {
 			internalId: memberId,
 			uioEmail: "perha@uio.no",
 		});
-		expect(await changes()).toEqual([
+		expect(await listContactChanges()).toEqual([
 			["uioEmail", undefined, "perha@uio.no"],
 			["semesterPlanAccess", "true", undefined],
 			["semesterPlanAccess", undefined, "true"],
@@ -177,8 +191,11 @@ describe("member history", () => {
 		const members = await asUser(t, admin).query(queries.getAllInternals, {});
 		const back = members.find(({ userId }) => userId === member._id);
 		if (!back) throw new Error("Expected the member to be back.");
-		const kept = (await history(admin, back._id)).map(({ field, after }) => [field, after]);
-		expect(kept).toEqual([
+		const retainedChanges = (await loadContactHistory(admin, back._id)).map(({ field, after }) => [
+			field,
+			after,
+		]);
+		expect(retainedChanges).toEqual([
 			["joined", "true"],
 			["group", "Bedrift"],
 		]);
@@ -194,7 +211,7 @@ describe("member history", () => {
 		});
 		const [invited] = await asUser(t, admin).query(queries.getPendingMembers, {});
 		if (!invited) throw new Error("Expected a pending member.");
-		expect(await history(admin, invited._id)).toMatchObject([
+		expect(await loadContactHistory(admin, invited._id)).toMatchObject([
 			{ field: "joined", changedBy: "Ada Leder" },
 		]);
 	});
@@ -212,7 +229,7 @@ describe("member history", () => {
 		);
 		await setGroup("Bedrift");
 		await asUser(t, member).mutation(contact.save, { memberId, field: "phone", value: "" });
-		expect(await changes()).toEqual([
+		expect(await listContactChanges()).toEqual([
 			["phone", "+4741234567", undefined],
 			["group", "Web", "Bedrift"],
 			["phone", "+4790000000", "+4741234567"],
@@ -225,6 +242,9 @@ describe("member history", () => {
 		await asUser(t, leader).mutation(semesterPlanning.access.setPlanners, {
 			internalIds: [memberId],
 		});
-		expect((await changes(member)).map(([field]) => field)).toEqual(["group", "position"]);
+		expect((await listContactChanges(member)).map(([field]) => field)).toEqual([
+			"group",
+			"position",
+		]);
 	});
 });

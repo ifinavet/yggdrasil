@@ -1,7 +1,7 @@
 import {
+	convertKronerToOre,
+	convertOreToKroner,
 	DEFAULT_VAT_RATE,
-	kronerToOre,
-	oreToKroner,
 	type ProductCategory,
 	type ProductInput,
 	productInputSchema,
@@ -10,7 +10,7 @@ import {
 
 export type TierFormValues = { key: string; quantity: string; totalPrice: string };
 
-export function emptyTierFormValues(): TierFormValues {
+export function buildEmptyTierValues(): TierFormValues {
 	return { key: crypto.randomUUID(), quantity: "", totalPrice: "" };
 }
 
@@ -57,33 +57,33 @@ function parseDecimal(value: string): number | undefined {
 	return normalized === "" ? undefined : Number(normalized);
 }
 
-function kronerFieldToOre(value: string): number | undefined {
+function parseKronerInput(value: string): number | undefined {
 	const kroner = parseDecimal(value);
-	return kroner === undefined ? undefined : kronerToOre(kroner);
+	return kroner === undefined ? undefined : convertKronerToOre(kroner);
 }
 
-function oreToKronerField(ore: number | undefined): string {
-	return ore === undefined ? "" : String(oreToKroner(ore));
+function formatKronerInput(ore: number | undefined): string {
+	return ore === undefined ? "" : String(convertOreToKroner(ore));
 }
 
 const isAmount = (value: number | undefined): value is number =>
 	value !== undefined && Number.isFinite(value);
 
-export function priceWithVatOre(values: Pick<ProductFormValues, "unitPrice" | "vatRate">) {
-	const priceOre = kronerFieldToOre(values.unitPrice);
+export function calculateGrossOre(values: Pick<ProductFormValues, "unitPrice" | "vatRate">) {
+	const priceOre = parseKronerInput(values.unitPrice);
 	const vatRate = parseDecimal(values.vatRate);
 	if (!isAmount(priceOre) || !isAmount(vatRate)) return undefined;
 	return Math.round(priceOre * (1 + vatRate / 100));
 }
 
-export function perListingOre(tier: Pick<TierFormValues, "quantity" | "totalPrice">) {
+export function calculateListingOre(tier: Pick<TierFormValues, "quantity" | "totalPrice">) {
 	const quantity = parseDecimal(tier.quantity);
-	const totalOre = kronerFieldToOre(tier.totalPrice);
+	const totalOre = parseKronerInput(tier.totalPrice);
 	if (!isAmount(quantity) || !isAmount(totalOre) || quantity <= 0) return undefined;
 	return Math.round(totalOre / quantity);
 }
 
-export function existingSalesNote(soldCount: number, semesterLabel: string, priceLabel: string) {
+export function formatSalesNote(soldCount: number, semesterLabel: string, priceLabel: string) {
 	if (soldCount === 0) return null;
 	const sold =
 		soldCount === 1
@@ -99,16 +99,16 @@ export function toProductInput(values: ProductFormValues): ProductInput {
 		shortDescription: values.shortDescription,
 		longDescription: values.longDescription,
 		category: values.category,
-		unitPriceOre: kronerFieldToOre(values.unitPrice),
+		unitPriceOre: parseKronerInput(values.unitPrice),
 		vatRate: parseDecimal(values.vatRate) ?? Number.NaN,
 		volumeTiers:
 			isJobListing && values.volumeTiers.length > 0
 				? values.volumeTiers.map((tier) => ({
 						quantity: parseDecimal(tier.quantity) ?? Number.NaN,
-						totalPriceOre: kronerFieldToOre(tier.totalPrice) ?? Number.NaN,
+						totalPriceOre: parseKronerInput(tier.totalPrice) ?? Number.NaN,
 					}))
 				: undefined,
-		startupPriceOre: isJobListing ? kronerFieldToOre(values.startupPrice) : undefined,
+		startupPriceOre: isJobListing ? parseKronerInput(values.startupPrice) : undefined,
 		maxStudents: parseDecimal(values.maxStudents),
 	};
 }
@@ -129,14 +129,14 @@ export function toProductFormValues(product: {
 		shortDescription: product.shortDescription,
 		longDescription: product.longDescription,
 		category: product.category,
-		unitPrice: oreToKronerField(product.unitPriceOre),
+		unitPrice: formatKronerInput(product.unitPriceOre),
 		vatRate: String(product.vatRate),
 		volumeTiers: (product.volumeTiers ?? []).map((tier) => ({
 			key: crypto.randomUUID(),
 			quantity: String(tier.quantity),
-			totalPrice: oreToKronerField(tier.totalPriceOre),
+			totalPrice: formatKronerInput(tier.totalPriceOre),
 		})),
-		startupPrice: oreToKronerField(product.startupPriceOre),
+		startupPrice: formatKronerInput(product.startupPriceOre),
 		maxStudents: product.maxStudents === undefined ? "" : String(product.maxStudents),
 	};
 }

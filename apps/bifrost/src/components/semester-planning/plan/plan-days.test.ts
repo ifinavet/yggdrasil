@@ -8,11 +8,11 @@ import {
 	type PlanRow,
 } from "./plan-days";
 
-function semesterDate(date: string, closedLabel?: string) {
+function createSemesterDate(date: string, closedLabel?: string) {
 	return { date, closedLabel } as Doc<"semesterDates">;
 }
 
-function row(id: string, overrides: Partial<PlanRow> = {}): PlanRow {
+function createPlanRow(id: string, overrides: Partial<PlanRow> = {}): PlanRow {
 	return {
 		_id: id as Id<"companyApplications">,
 		status: "applied",
@@ -44,8 +44,12 @@ function planEvent(id: string, date: string, overrides: Partial<PlanEventRow> = 
 describe("buildPlanDays", () => {
 	it("gives every semester date a day: closed, free or held, in calendar order", () => {
 		const days = buildPlanDays(
-			[semesterDate("2027-02-09"), semesterDate("2027-02-11", ""), semesterDate("2027-02-16")],
-			[row("a", { assignedDate: "2027-02-16" })],
+			[
+				createSemesterDate("2027-02-09"),
+				createSemesterDate("2027-02-11", ""),
+				createSemesterDate("2027-02-16"),
+			],
+			[createPlanRow("a", { assignedDate: "2027-02-16" })],
 			undefined,
 		);
 
@@ -59,8 +63,8 @@ describe("buildPlanDays", () => {
 
 	it("leaves the date of a withdrawn or rejected application free", () => {
 		const days = buildPlanDays(
-			[semesterDate("2027-02-09")],
-			[row("a", { assignedDate: "2027-02-09", status: "withdrawn" })],
+			[createSemesterDate("2027-02-09")],
+			[createPlanRow("a", { assignedDate: "2027-02-09", status: "withdrawn" })],
 			undefined,
 		);
 		expect(days[0]?.kind).toBe("free");
@@ -72,8 +76,8 @@ describe("buildPlanDays", () => {
 			orgNumber: "924773189",
 			contact: { name: "Ingrid", email: "ingrid@fjordkode.no", phone: "+4741234567" },
 		} as Doc<"companyApplications">;
-		const dates = [semesterDate("2027-02-09")];
-		const rows = [row("a", { assignedDate: "2027-02-09" })];
+		const dates = [createSemesterDate("2027-02-09")];
+		const rows = [createPlanRow("a", { assignedDate: "2027-02-09" })];
 
 		expect(buildPlanDays(dates, rows, [application])[0]).toMatchObject({
 			details: { orgNumber: "924773189" },
@@ -85,7 +89,7 @@ describe("buildPlanDays", () => {
 describe("buildPlanDays with events in the plan", () => {
 	it("shows an event instead of Ledig on a free semester date", () => {
 		const days = buildPlanDays(
-			[semesterDate("2027-02-09"), semesterDate("2027-02-11")],
+			[createSemesterDate("2027-02-09"), createSemesterDate("2027-02-11")],
 			[],
 			undefined,
 			[planEvent("x", "2027-02-09")],
@@ -106,7 +110,7 @@ describe("buildPlanDays with events in the plan", () => {
 
 	it("adds an extra day for an event on a weekday without a semester date, in calendar order", () => {
 		const days = buildPlanDays(
-			[semesterDate("2027-02-09"), semesterDate("2027-02-11")],
+			[createSemesterDate("2027-02-09"), createSemesterDate("2027-02-11")],
 			[],
 			undefined,
 			[planEvent("w", "2027-02-10")],
@@ -122,8 +126,8 @@ describe("buildPlanDays with events in the plan", () => {
 
 	it("keeps both the application and an event on the same date, and an event next to a closed date", () => {
 		const days = buildPlanDays(
-			[semesterDate("2027-02-09"), semesterDate("2027-02-11", "Kickoff")],
-			[row("a", { assignedDate: "2027-02-09" })],
+			[createSemesterDate("2027-02-09"), createSemesterDate("2027-02-11", "Kickoff")],
+			[createPlanRow("a", { assignedDate: "2027-02-09" })],
 			undefined,
 			[planEvent("x", "2027-02-09"), planEvent("y", "2027-02-11")],
 		);
@@ -139,8 +143,8 @@ describe("buildPlanDays with events in the plan", () => {
 	it("leaves out an event that belongs to an assigned application", () => {
 		const eventId = "event-a" as Id<"events">;
 		const days = buildPlanDays(
-			[semesterDate("2027-02-09")],
-			[row("a", { assignedDate: "2027-02-09", eventId })],
+			[createSemesterDate("2027-02-09")],
+			[createPlanRow("a", { assignedDate: "2027-02-09", eventId })],
 			undefined,
 			[planEvent("x", "2027-02-09", { eventId })],
 		);
@@ -151,31 +155,47 @@ describe("buildPlanDays with events in the plan", () => {
 
 describe("filterPlanDays with events in the plan", () => {
 	const days = buildPlanDays(
-		[semesterDate("2027-02-09"), semesterDate("2027-02-11")],
-		[row("a", { assignedDate: "2027-02-09", status: "confirmed", responsibleUserId: kari })],
+		[createSemesterDate("2027-02-09"), createSemesterDate("2027-02-11")],
+		[
+			createPlanRow("a", {
+				assignedDate: "2027-02-09",
+				status: "confirmed",
+				responsibleUserId: kari,
+			}),
+		],
 		undefined,
 		[planEvent("x", "2027-02-11", { responsibleUserId: kari }), planEvent("y", "2027-02-10")],
 	);
 
 	it("drops events with a status filter and keeps them with a matching kontaktperson", () => {
-		const kinds = (filter: Parameters<typeof filterPlanDays>[1]) =>
+		const listDayKinds = (filter: Parameters<typeof filterPlanDays>[1]) =>
 			filterPlanDays(days, filter).map((day) => `${day.date} ${day.kind}`);
 
-		expect(kinds({ status: "confirmed", responsible: "all" })).toEqual(["2027-02-09 assigned"]);
-		expect(kinds({ status: "all", responsible: kari })).toEqual([
+		expect(listDayKinds({ status: "confirmed", responsible: "all" })).toEqual([
+			"2027-02-09 assigned",
+		]);
+		expect(listDayKinds({ status: "all", responsible: kari })).toEqual([
 			"2027-02-09 assigned",
 			"2027-02-11 event",
 		]);
-		expect(kinds({ status: "all", responsible: "none" })).toEqual(["2027-02-10 event"]);
+		expect(listDayKinds({ status: "all", responsible: "none" })).toEqual(["2027-02-10 event"]);
 	});
 });
 
 describe("filterPlanDays", () => {
 	const days = buildPlanDays(
-		[semesterDate("2027-02-09"), semesterDate("2027-02-11"), semesterDate("2027-02-16")],
 		[
-			row("a", { assignedDate: "2027-02-09", status: "confirmed", responsibleUserId: kari }),
-			row("b", { assignedDate: "2027-02-11" }),
+			createSemesterDate("2027-02-09"),
+			createSemesterDate("2027-02-11"),
+			createSemesterDate("2027-02-16"),
+		],
+		[
+			createPlanRow("a", {
+				assignedDate: "2027-02-09",
+				status: "confirmed",
+				responsibleUserId: kari,
+			}),
+			createPlanRow("b", { assignedDate: "2027-02-11" }),
 		],
 		undefined,
 	);
@@ -185,12 +205,12 @@ describe("filterPlanDays", () => {
 	});
 
 	it("keeps only the matching assigned dates with a filter", () => {
-		const dates = (filter: Parameters<typeof filterPlanDays>[1]) =>
+		const listFilteredDates = (filter: Parameters<typeof filterPlanDays>[1]) =>
 			filterPlanDays(days, filter).map((day) => day.date);
 
-		expect(dates({ status: "confirmed", responsible: "all" })).toEqual(["2027-02-09"]);
-		expect(dates({ status: "all", responsible: kari })).toEqual(["2027-02-09"]);
-		expect(dates({ status: "all", responsible: "none" })).toEqual(["2027-02-11"]);
-		expect(dates({ status: "offer_sent", responsible: "all" })).toEqual([]);
+		expect(listFilteredDates({ status: "confirmed", responsible: "all" })).toEqual(["2027-02-09"]);
+		expect(listFilteredDates({ status: "all", responsible: kari })).toEqual(["2027-02-09"]);
+		expect(listFilteredDates({ status: "all", responsible: "none" })).toEqual(["2027-02-11"]);
+		expect(listFilteredDates({ status: "offer_sent", responsible: "all" })).toEqual([]);
 	});
 });

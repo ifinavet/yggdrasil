@@ -1,9 +1,9 @@
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
 import { EMAIL_DELIVERY_STATUSES } from "../../lib/emailDelivery";
-import { literalUnion } from "../../lib/validators";
+import { buildLiteralUnion } from "../../lib/validators";
 
-const answer = literalUnion(["yes", "no", "unsure"]);
+const answer = buildLiteralUnion(["yes", "no", "unsure"]);
 export const answers = v.object({
 	requestedProductId: v.optional(v.id("products")),
 	title: v.string(),
@@ -15,11 +15,11 @@ export const answers = v.object({
 	standDetails: v.string(),
 	capacity: v.number(),
 	startTime: v.string(),
-	venue: literalUnion(["campus", "escape", "own", "other", "unsure"]),
+	venue: buildLiteralUnion(["campus", "escape", "own", "other", "unsure"]),
 	foodAndDrinks: answer,
-	foodPurchasedBy: literalUnion(["company", "navet", "undecided"]),
+	foodPurchasedBy: buildLiteralUnion(["company", "navet", "undecided"]),
 	alcohol: answer,
-	ageRestriction: literalUnion(["18", "none", "unsure"]),
+	ageRestriction: buildLiteralUnion(["18", "none", "unsure"]),
 	stand: answer,
 	language: v.string(),
 });
@@ -46,7 +46,7 @@ export const planningSchema = {
 		revision: v.number(),
 		generation: v.number(),
 		tokenHash: v.optional(v.string()),
-		status: literalUnion(["preparing", "invited", "manual", "closed"]),
+		status: buildLiteralUnion(["preparing", "invited", "manual", "closed"]),
 		latestSubmissionId: v.optional(v.id("eventPlanningSubmissions")),
 		sentAt: v.optional(v.number()),
 		sentBy: v.optional(v.id("users")),
@@ -66,7 +66,7 @@ export const planningSchema = {
 		baseEvent: v.string(),
 		eventDate: v.string(),
 		revision: v.number(),
-		status: literalUnion(["awaiting_email", "ready", "approved", "superseded"]),
+		status: buildLiteralUnion(["awaiting_email", "ready", "approved", "superseded"]),
 		confirmedAt: v.optional(v.number()),
 		decidedAt: v.optional(v.number()),
 		decidedBy: v.optional(v.id("users")),
@@ -84,12 +84,12 @@ export const planningSchema = {
 	eventPlanningEmails: defineTable({
 		planningId: v.id("eventPlanning"),
 		submissionId: v.optional(v.id("eventPlanningSubmissions")),
-		kind: literalUnion(["invitation", "confirmation"]),
+		kind: buildLiteralUnion(["invitation", "confirmation"]),
 		generation: v.number(),
 		eventStart: v.number(),
 		envelope,
 		url: v.optional(v.string()),
-		status: literalUnion(["pending", ...EMAIL_DELIVERY_STATUSES, "cancelled"]),
+		status: buildLiteralUnion(["pending", ...EMAIL_DELIVERY_STATUSES, "cancelled"]),
 		emailId: v.optional(v.string()),
 		error: v.optional(v.string()),
 		attempts: v.number(),

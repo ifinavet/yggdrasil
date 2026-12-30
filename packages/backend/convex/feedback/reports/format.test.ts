@@ -1,15 +1,15 @@
 import { defaultFeedbackFields } from "@workspace/shared/feedback";
 import {
 	addResponseToReport,
+	buildReportHighlights,
 	createReportQuestions,
 	type FeedbackReport,
-	reportHighlights,
 	reportRecipientSchema,
 } from "@workspace/shared/feedback/report";
-import { feedbackReportCsv } from "@workspace/shared/feedback/report-csv";
+import { buildFeedbackReportCsv } from "@workspace/shared/feedback/report-csv";
 import { describe, expect, it } from "vitest";
 
-function emptyReport(): FeedbackReport {
+function buildEmptyReport(): FeedbackReport {
 	return {
 		eventTitle: "Bedriftspresentasjon",
 		eventStart: Date.UTC(2026, 8, 8),
@@ -21,7 +21,7 @@ function emptyReport(): FeedbackReport {
 }
 describe("report aggregation and CSV", () => {
 	it("counts all field types and separates every custom answer", () => {
-		const report = emptyReport();
+		const report = buildEmptyReport();
 		const text = addResponseToReport(report.questions, {
 			satisfaction: 5,
 			impression: 4,
@@ -43,24 +43,24 @@ describe("report aggregation and CSV", () => {
 			{ value: "Instagram", label: "Instagram", count: 1 },
 			{ value: "", label: "Annet", count: 1 },
 		]);
-		expect(reportHighlights(report)).toEqual({ rating: 5, employment: 1 });
+		expect(buildReportHighlights(report)).toEqual({ rating: 5, employment: 1 });
 	});
 	it("omits missing, inherited and blank optional answers without fabricating statistics", () => {
-		const report = emptyReport();
+		const report = buildEmptyReport();
 		const data = Object.create({ satisfaction: 5 });
 		data.word_of_mouth = [];
 		data.other = "";
 		expect(addResponseToReport(report.questions, data)).toEqual([]);
 		expect(report.questions.every((q) => q.answered === 0)).toBe(true);
-		expect(reportHighlights(report)).toEqual({ rating: null, employment: null });
+		expect(buildReportHighlights(report)).toEqual({ rating: null, employment: null });
 		report.questions = createReportQuestions([
 			{ key: "custom", label: "Custom", type: "options", required: false },
 		]);
 		expect(addResponseToReport(report.questions, { custom: ["unexpected"] })).toEqual([]);
-		expect(reportHighlights(report)).toEqual({ rating: null, employment: null });
+		expect(buildReportHighlights(report)).toEqual({ rating: null, employment: null });
 	});
 	it("exports only visible values and protects formulas while preserving semicolons, quotes and newlines", () => {
-		const report = emptyReport();
+		const report = buildEmptyReport();
 		const visible = ["=1+1", "+SUM(1;2)", "-2+3", "@SUM(1)", 'tekst; med "sitat"\nog ny linje'];
 		const answers = visible.map((text, index) => ({
 			id: String(index),
@@ -68,7 +68,7 @@ describe("report aggregation and CSV", () => {
 			text,
 			visible: true,
 		}));
-		const csv = feedbackReportCsv(report, [
+		const csv = buildFeedbackReportCsv(report, [
 			...answers,
 			{ id: "hidden", fieldKey: "toughts", text: "PRIVATE", visible: false },
 		]);

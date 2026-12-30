@@ -1,11 +1,11 @@
 import { ADMISSION_CONSENT } from "@workspace/shared/admissions";
-import { osloToday, termOfDay } from "@workspace/shared/time";
+import { getDayTerm, getOsloDay } from "@workspace/shared/time";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { insertInternalGroup, interviewForApplication } from "../../../test/admissions-fixtures";
+import { findApplicationInterview, insertInternalGroup } from "../../../test/admissions-fixtures";
 import {
-	allOperations,
 	finishOperation,
-	periodOperations,
+	loadOperations,
+	loadPeriodOperations,
 } from "../../../test/admissions-workflow";
 import { asUser, grantRole, insertStudent, insertUser, setup } from "../../../test/fixtures";
 import { api } from "../../_generated/api";
@@ -25,7 +25,7 @@ afterEach(() => {
 	delete process.env.APP_ENV;
 });
 
-async function users(t: Awaited<ReturnType<typeof setup>>["t"]) {
+async function createTestUsers(t: Awaited<ReturnType<typeof setup>>["t"]) {
 	const student = await insertUser(t, "student@uio.no");
 	await insertStudent(t, student._id);
 	const otherStudent = await insertUser(t, "other@uio.no");
@@ -48,13 +48,13 @@ async function users(t: Awaited<ReturnType<typeof setup>>["t"]) {
 }
 
 async function openPeriod(
-	admin: Awaited<ReturnType<typeof users>>["admin"],
+	admin: Awaited<ReturnType<typeof createTestUsers>>["admin"],
 	boardId: Id<"users">,
 	secondBoardId: Id<"users">,
 ) {
 	const now = Date.now();
 	return await admin.mutation(api.admissions.mutations.createPeriod, {
-		semester: termOfDay(osloToday(Date.now())),
+		semester: getDayTerm(getOsloDay(Date.now())),
 		applicationStartAt: now - DAY,
 		applicationEndAt: now + DAY,
 		interviewStartAt: now + 2 * DAY,
@@ -109,7 +109,7 @@ async function acceptApplication(
 
 it("limits admin data to admins and applicant data to the signed-in student's own application", async () => {
 	const { t } = await setup();
-	const { student, otherStudent, board, admin, boardId, secondBoardId } = await users(t);
+	const { student, otherStudent, board, admin, boardId, secondBoardId } = await createTestUsers(t);
 	const periodId = await openPeriod(admin, boardId, secondBoardId);
 	await expect(board.query(api.admissions.queries.adminOverview, { periodId })).rejects.toThrow(
 		/Unauthorized/,
@@ -183,7 +183,7 @@ it("limits admin data to admins and applicant data to the signed-in student's ow
 
 it("saves and submits atomically while rejecting stale edits and missing consent", async () => {
 	const { t } = await setup();
-	const { student, admin, boardId, secondBoardId } = await users(t);
+	const { student, admin, boardId, secondBoardId } = await createTestUsers(t);
 	const periodId = await openPeriod(admin, boardId, secondBoardId);
 	const answers = {
 		periodId,
@@ -241,7 +241,7 @@ it("keeps calendar discovery and schedule generation admin-only", async () => {
 	process.env.CONVEX_CLOUD_URL = "http://127.0.0.1:3212";
 	process.env.APP_ENV = "local";
 	const { t } = await setup();
-	const { student, board, admin, boardId, secondBoardId } = await users(t);
+	const { student, board, admin, boardId, secondBoardId } = await createTestUsers(t);
 	const periodId = await openPeriod(admin, boardId, secondBoardId);
 	await expect(
 		student.action(api.admissions.interviews.calendar.sources, {
@@ -268,7 +268,7 @@ it("keeps calendar discovery and schedule generation admin-only", async () => {
 
 it("lets admins show and hide a period while the application link keeps working", async () => {
 	const { t } = await setup();
-	const { student, admin, board, boardId, secondBoardId } = await users(t);
+	const { student, admin, board, boardId, secondBoardId } = await createTestUsers(t);
 	const periodId = await openPeriod(admin, boardId, secondBoardId);
 	await expect(
 		board.mutation(api.admissions.board.setHidden, { periodId, hidden: false }),
@@ -285,11 +285,11 @@ it("lets admins show and hide a period while the application link keeps working"
 
 it("validates independent period windows, the 14-day cap, selected interviewers, and scheduling breaks", async () => {
 	const { t } = await setup();
-	const { student, admin, boardId, secondBoardId } = await users(t);
+	const { student, admin, boardId, secondBoardId } = await createTestUsers(t);
 	const now = Date.now();
 	await expect(
 		admin.mutation(api.admissions.mutations.createPeriod, {
-			semester: termOfDay(osloToday(Date.now())),
+			semester: getDayTerm(getOsloDay(Date.now())),
 			applicationStartAt: now,
 			applicationEndAt: now + 15 * DAY,
 			interviewStartAt: now + 16 * DAY,
@@ -338,7 +338,7 @@ it("validates independent period windows, the 14-day cap, selected interviewers,
 
 it("keeps an accepted decision separate from sending and makes send idempotent", async () => {
 	const { t } = await setup();
-	const { student, admin, boardId, secondBoardId } = await users(t);
+	const { student, admin, boardId, secondBoardId } = await createTestUsers(t);
 	const periodId = await openPeriod(admin, boardId, secondBoardId);
 	await submitAnswers(t, student, periodId, {
 		about: "Om meg",
@@ -366,12 +366,12 @@ it("keeps an accepted decision separate from sending and makes send idempotent",
 		expectedRevision: decision.revision,
 		recipient: "student@uio.no",
 	});
-	await expect(t.run((ctx) => allOperations(ctx))).resolves.toHaveLength(1);
+	await expect(t.run((ctx) => loadOperations(ctx))).resolves.toHaveLength(1);
 });
 
 it("provisions only after an authenticated applicant accepts an offer; decline grants no access", async () => {
 	const { t } = await setup();
-	const { student, otherStudent, admin, boardId, secondBoardId } = await users(t);
+	const { student, otherStudent, admin, boardId, secondBoardId } = await createTestUsers(t);
 	const periodId = await openPeriod(admin, boardId, secondBoardId);
 	await submitAnswers(t, student, periodId, {
 		about: "Om",
@@ -420,18 +420,18 @@ it("provisions only after an authenticated applicant accepts an offer; decline g
 	});
 
 	await finishOperation(t, secondKey);
-	const otherPending = (
+	const secondApplication = (
 		await otherStudent.query(api.admissions.queries.applicationContext, { now: Date.now() })
 	)?.application;
 	await otherStudent.mutation(api.admissions.mutations.respondToOffer, {
 		periodId,
 		accept: false,
-		expectedRevision: otherPending?.revision ?? 0,
+		expectedRevision: secondApplication?.revision ?? 0,
 	});
 	await expect(t.run((ctx) => ctx.db.query("memberAccounts").collect())).resolves.toHaveLength(0);
 	await expect(
 		t.run((ctx) =>
-			periodOperations(ctx, periodId).then((jobs) =>
+			loadPeriodOperations(ctx, periodId).then((jobs) =>
 				jobs.filter((job) => job.kind === "offer_declined"),
 			),
 		),
@@ -457,7 +457,7 @@ it("provisions only after an authenticated applicant accepts an offer; decline g
 
 it("hides conflicting member identities when accepted-offer onboarding fails", async () => {
 	const { t } = await setup();
-	const { student, admin, boardId, secondBoardId } = await users(t);
+	const { student, admin, boardId, secondBoardId } = await createTestUsers(t);
 	const periodId = await openPeriod(admin, boardId, secondBoardId);
 	await submitAnswers(t, student, periodId, {
 		about: "Om meg",
@@ -509,7 +509,7 @@ it("hides conflicting member identities when accepted-offer onboarding fails", a
 
 it("allows applicant cancellation and marks refill eligible only when 48 hours remain", async () => {
 	const { t } = await setup();
-	const { student, admin, boardId, secondBoardId } = await users(t);
+	const { student, admin, boardId, secondBoardId } = await createTestUsers(t);
 	const periodId = await openPeriod(admin, boardId, secondBoardId);
 	const day = new Date(Date.now() + 4 * DAY).toISOString().slice(0, 10);
 	await submitAnswers(t, student, periodId, {
@@ -529,7 +529,7 @@ it("allows applicant cancellation and marks refill eligible only when 48 hours r
 		interviewerIds: [boardId, secondBoardId],
 		expectedRevision: candidate.revision,
 	});
-	const interview = await interviewForApplication(t, candidate._id);
+	const interview = await findApplicationInterview(t, candidate._id);
 	if (!interview) throw new Error("Expected interview");
 	await t.run((ctx) =>
 		ctx.db.patch(interview._id, {
@@ -554,7 +554,7 @@ it("allows applicant cancellation and marks refill eligible only when 48 hours r
 
 it("purges sensitive history and applicant identity on close", async () => {
 	const { t } = await setup();
-	const { student, admin, boardId, secondBoardId } = await users(t);
+	const { student, admin, boardId, secondBoardId } = await createTestUsers(t);
 	const periodId = await openPeriod(admin, boardId, secondBoardId);
 	await submitAnswers(t, student, periodId, {
 		about: "Private detail",
@@ -596,20 +596,22 @@ it("purges sensitive history and applicant identity on close", async () => {
 it("returns a safe reactive applicant context across the application lifecycle", async () => {
 	const { t } = await setup();
 	const now = Date.now();
-	const { student, admin, boardId, secondBoardId } = await users(t);
+	const { student, admin, boardId, secondBoardId } = await createTestUsers(t);
 	expect(await student.query(api.admissions.queries.applicationContext, { now })).toBeNull();
 	const periodId = await openPeriod(admin, boardId, secondBoardId);
 	const period = await t.run((ctx) => ctx.db.get(periodId));
 	if (!period) throw new Error("Missing period");
-	for (const at of [period.applicationStartAt, period.applicationEndAt]) {
-		const result = await student.query(api.admissions.queries.applicationContext, { now: at });
+	for (const timestamp of [period.applicationStartAt, period.applicationEndAt]) {
+		const result = await student.query(api.admissions.queries.applicationContext, {
+			now: timestamp,
+		});
 		expect(result).toMatchObject({ period: { _id: periodId }, isOpen: true, application: null });
 		expect(result?.period).not.toHaveProperty("interviewers");
 		expect(result?.period).not.toHaveProperty("roundHistory");
 	}
-	for (const at of [period.applicationStartAt - 1, period.applicationEndAt + 1, Number.NaN])
+	for (const timestamp of [period.applicationStartAt - 1, period.applicationEndAt + 1, Number.NaN])
 		expect(
-			await student.query(api.admissions.queries.applicationContext, { now: at }),
+			await student.query(api.admissions.queries.applicationContext, { now: timestamp }),
 		).toMatchObject({ isOpen: false });
 	for (const status of ["draft", "published"] as const) {
 		await t.run((ctx) => ctx.db.patch(periodId, { status }));
@@ -638,7 +640,7 @@ async function setPeriod(
 
 it("shows only the application window of a visible open period to logged-out visitors", async () => {
 	const { t } = await setup();
-	const { admin, boardId, secondBoardId } = await users(t);
+	const { admin, boardId, secondBoardId } = await createTestUsers(t);
 	const now = Date.now();
 	const query = () => t.query(api.admissions.queries.openApplicationWindow, { now });
 	await expect(query()).resolves.toBeNull();

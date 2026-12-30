@@ -1,4 +1,4 @@
-import { placeholderKeys } from "@workspace/shared/utils";
+import { buildPlaceholderKeys } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import {
@@ -75,7 +75,7 @@ function ListingTableSkeleton({ rows, name }: Readonly<{ rows: number; name: str
 				</TableRow>
 			</TableHeader>
 			<TableBody>
-				{placeholderKeys(name, rows).map((key) => (
+				{buildPlaceholderKeys(name, rows).map((key) => (
 					<TableRow key={key}>
 						<TableCell>
 							<Skeleton className="h-4 w-48" />

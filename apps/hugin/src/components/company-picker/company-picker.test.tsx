@@ -56,11 +56,11 @@ async function openRegistrySearch(search: SearchState) {
 	expect(document.querySelector("input")?.placeholder).toBe(companyPickerCopy.registrySearch);
 }
 
-const emailLink = () => document.querySelector('a[href="mailto:kontakt@example.com"]');
+const findEmailLink = () => document.querySelector('a[href="mailto:kontakt@example.com"]');
 
 it("asks companies without a registry hit to send an email", async () => {
 	await openRegistrySearch({ status: "done", hits: [] });
-	expect(emailLink()?.parentElement?.textContent).toBe(
+	expect(findEmailLink()?.parentElement?.textContent).toBe(
 		"Ingen treff i Enhetsregisteret. Har dere ikke norsk organisasjonsnummer? Send en e-post til kontakt@example.com",
 	);
 });
@@ -71,5 +71,5 @@ it("leaves the email out when the registry has a hit", async () => {
 		hits: [{ orgNumber: "923609016", name: "Testbedrift AS", organizationForm: "Aksjeselskap" }],
 	});
 	expect(document.body.textContent).toContain("Testbedrift AS");
-	expect(emailLink()).toBeNull();
+	expect(findEmailLink()).toBeNull();
 });

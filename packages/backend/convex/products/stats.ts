@@ -1,8 +1,8 @@
-import { jobListingSales, type Sale } from "@workspace/shared/products";
+import { calculateJobListingSales, type Sale } from "@workspace/shared/products";
 import { getEventSemester } from "@workspace/shared/time";
 import type { Doc, Id } from "../_generated/dataModel";
 import { adminRoles, requireRole } from "../auth/accessRights";
-import { isSponsoredAt, type Sponsorship } from "../companies/sponsorship";
+import { isSponsoredTime, type Sponsorship } from "../companies/sponsorship";
 import { type QueryCtx, query } from "../functions";
 import { getProductOrThrow } from "./helpers";
 
@@ -10,7 +10,7 @@ export const MAX_SOLD_ITEMS = 4000;
 
 type CompanyInfo = { name: string; sponsorship: Sponsorship | null; excluded: boolean };
 
-export async function companyInfo(ctx: QueryCtx, ids: Iterable<Id<"companies">>) {
+export async function loadCompanyInfo(ctx: QueryCtx, ids: Iterable<Id<"companies">>) {
 	const unique = [...new Set(ids)];
 	const companies = await Promise.all(unique.map((id) => ctx.db.get(id)));
 	return new Map<string, CompanyInfo>(
@@ -28,7 +28,7 @@ export async function companyInfo(ctx: QueryCtx, ids: Iterable<Id<"companies">>)
 	);
 }
 
-export function eventSales(
+export function buildEventSales(
 	events: readonly Doc<"events">[],
 	companies: Map<string, CompanyInfo>,
 ): Sale[] {
@@ -46,7 +46,7 @@ export function eventSales(
 			companyName: company.name,
 			excluded: company.excluded,
 			quantity: 1,
-			revenueOre: isSponsoredAt(company.sponsorship, event.eventStart)
+			revenueOre: isSponsoredTime(company.sponsorship, event.eventStart)
 				? 0
 				: (product.unitPriceOre ?? 0),
 			guessed: event.productGuessed ?? false,
@@ -55,21 +55,21 @@ export function eventSales(
 	});
 }
 
-export async function listingSales(
+export async function loadListingSales(
 	ctx: QueryCtx,
 	listings: readonly Doc<"jobListings">[],
 	companies: Map<string, CompanyInfo>,
-	split: typeof jobListingSales = jobListingSales,
+	split: typeof calculateJobListingSales = calculateJobListingSales,
 ): Promise<Sale[]> {
-	const byProduct = new Map<Id<"products">, Doc<"jobListings">[]>();
+	const listingsByProduct = new Map<Id<"products">, Doc<"jobListings">[]>();
 	for (const listing of listings) {
 		if (!listing.product) continue;
-		const group = byProduct.get(listing.product.productId) ?? [];
+		const group = listingsByProduct.get(listing.product.productId) ?? [];
 		group.push(listing);
-		byProduct.set(listing.product.productId, group);
+		listingsByProduct.set(listing.product.productId, group);
 	}
 
-	const groups = [...byProduct];
+	const groups = [...listingsByProduct];
 	const products = await Promise.all(
 		groups.map(([productId]) => getProductOrThrow(ctx, productId)),
 	);
@@ -86,7 +86,7 @@ export async function listingSales(
 						companyId: listing.company,
 						companyName: company.name,
 						excluded: company.excluded,
-						sponsored: isSponsoredAt(company.sponsorship, soldAt),
+						sponsored: isSponsoredTime(company.sponsorship, soldAt),
 						soldAt,
 						guessed: listing.productGuessed ?? false,
 						listingType: listing.type,
@@ -117,11 +117,14 @@ export const sales = query({
 			.withIndex("by_deadline")
 			.order("desc")
 			.take(MAX_SOLD_ITEMS);
-		const companies = await companyInfo(ctx, [
+		const companies = await loadCompanyInfo(ctx, [
 			...events.map((event) => event.hostingCompany),
 			...listings.map((listing) => listing.company),
 		]);
 
-		return [...eventSales(events, companies), ...(await listingSales(ctx, listings, companies))];
+		return [
+			...buildEventSales(events, companies),
+			...(await loadListingSales(ctx, listings, companies)),
+		];
 	},
 });

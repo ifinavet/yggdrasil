@@ -10,7 +10,7 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import { isLocalDevelopment } from "../../auth/local";
 import { type ActionCtx, action } from "../../functions";
-import { huginOrigin } from "../../lib/origins";
+import { getHuginOrigin } from "../../lib/origins";
 import { generateLinkToken } from "../../lib/tokens";
 import { transactionalEmail } from "../../lib/transactionalEmail";
 import { rateLimiter } from "../rateLimits";
@@ -21,8 +21,8 @@ import { parseApplicationForm } from "./confirmation";
 const OUTDATED_FORM_MESSAGE =
 	"Skjemaet har blitt oppdatert siden dere åpnet det. Last inn siden på nytt, så er dere i gang igjen. Svarene deres er lagret.";
 
-export function confirmationUrl(token: string): string {
-	const url = new URL(APPLICATION_CONFIRM_PATH, huginOrigin());
+export function buildConfirmationUrl(token: string): string {
+	const url = new URL(APPLICATION_CONFIRM_PATH, getHuginOrigin());
 	url.hash = new URLSearchParams({ token }).toString();
 	return url.toString();
 }
@@ -43,7 +43,7 @@ async function sendConfirmationEmail(
 		token: string;
 	}>,
 ) {
-	const url = confirmationUrl(token);
+	const url = buildConfirmationUrl(token);
 	if (isLocalDevelopment()) {
 		console.log(`Bekreftelseslenke for søknaden fra ${companyName}: ${url}`);
 		return;
@@ -89,7 +89,7 @@ export const submit = action({
 		const registry = await requireActiveBrregUnit(parsed.orgNumber, Date.now());
 		const token = generateLinkToken();
 		const to = await ctx.runMutation(
-			internal.semesterPlanning.applications.confirmation.savePending,
+			internal.semesterPlanning.applications.confirmation.savePendingApplication,
 			{
 				semesterId,
 				form: {

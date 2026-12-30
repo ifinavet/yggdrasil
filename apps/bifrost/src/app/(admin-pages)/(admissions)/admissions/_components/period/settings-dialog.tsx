@@ -6,18 +6,18 @@ import type { Id } from "@workspace/backend/convex/dataModel";
 import {
 	ADMISSION_PERIOD_TIMES,
 	closeCounts,
+	isOfferUnanswered,
 	isPrivateDraft,
-	unansweredOffer,
 } from "@workspace/shared/admissions";
-import { semesterName } from "@workspace/shared/semester/labels";
+import { formatSemesterName } from "@workspace/shared/semester/labels";
 import {
-	currentAndNextTerm,
+	convertOsloDateTime,
 	DATE_PATTERNS,
 	formatOsloDate,
+	getOsloDay,
+	getTermPair,
 	hasSemesterEnded,
 	isSameSemester,
-	osloDateTimeToEpoch,
-	osloToday,
 	type SemesterRef,
 } from "@workspace/shared/time";
 import { ActionButton } from "@workspace/ui/components/action-button";
@@ -38,10 +38,10 @@ import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation, useQuery } from "convex/react";
 import { useEffect, useReducer, useState } from "react";
 import {
+	buildRoomUrl,
+	calculateMinimumDates,
 	defaults,
-	firstSelectableDays,
 	type Overview,
-	roomUrl,
 	watchInterviewStarts,
 } from "../model";
 import { CloseDialog } from "./close-dialog";
@@ -59,17 +59,17 @@ export function SettingsDialog({
 	onSaved: () => void;
 	onClosed?: () => void;
 }>) {
-	const board = useQuery(api.users.organization.queries.getTheBoard, {});
+	const board = useQuery(api.users.organization.queries.getBoard, {});
 	const period = overview?.period;
-	const semesters = semesterChoices(overview?.semester);
+	const semesters = listSemesterChoices(overview?.semester);
 	const create = useMutation(api.admissions.mutations.createPeriod);
 	const update = useMutation(api.admissions.board.updateSettings);
 	const { error, run } = useAsyncAction();
 	const discard = useMutation(api.admissions.board.discardDrafts);
 	const [draftRevision, setDraftRevision] = useState<number>();
-	const [closeOpen, setCloseOpen] = useState(false);
+	const [isCloseDialogOpen, setCloseOpen] = useState(false);
 	const form = useForm({
-		defaultValues: formValues(board, overview),
+		defaultValues: buildFormValues(board, overview),
 		onSubmit: ({ value }) =>
 			run(
 				async () => {
@@ -86,7 +86,7 @@ export function SettingsDialog({
 							.filter(Boolean),
 					};
 					if (period) {
-						const saved = formValues(board, overview);
+						const saved = buildFormValues(board, overview);
 						await update({
 							periodId: period._id,
 							expectedRevision: period.revision,
@@ -97,11 +97,11 @@ export function SettingsDialog({
 								...settings,
 								...((value.applicationStart !== saved.applicationStart ||
 									value.opensAt !== saved.opensAt) && {
-									applicationStartAt: osloDateTimeToEpoch(value.applicationStart, value.opensAt),
+									applicationStartAt: convertOsloDateTime(value.applicationStart, value.opensAt),
 								}),
 								...((value.applicationEnd !== saved.applicationEnd ||
 									value.closesAt !== saved.closesAt) && {
-									applicationEndAt: osloDateTimeToEpoch(value.applicationEnd, value.closesAt),
+									applicationEndAt: convertOsloDateTime(value.applicationEnd, value.closesAt),
 								}),
 							},
 							interviewers: value.interviewerIds.map((userId) => ({
@@ -115,13 +115,13 @@ export function SettingsDialog({
 						await create({
 							...settings,
 							semester: value.semester,
-							applicationStartAt: osloDateTimeToEpoch(value.applicationStart, value.opensAt),
-							applicationEndAt: osloDateTimeToEpoch(value.applicationEnd, value.closesAt),
-							interviewStartAt: osloDateTimeToEpoch(
+							applicationStartAt: convertOsloDateTime(value.applicationStart, value.opensAt),
+							applicationEndAt: convertOsloDateTime(value.applicationEnd, value.closesAt),
+							interviewStartAt: convertOsloDateTime(
 								value.interviewStart,
 								ADMISSION_PERIOD_TIMES.interviewDayStarts,
 							),
-							interviewEndAt: osloDateTimeToEpoch(
+							interviewEndAt: convertOsloDateTime(
 								value.interviewEnd,
 								ADMISSION_PERIOD_TIMES.interviewDayEnds,
 							),
@@ -140,14 +140,15 @@ export function SettingsDialog({
 			),
 	});
 	useEffect(() => {
-		if (open) form.reset(formValues(board, overview));
+		if (open) form.reset(buildFormValues(board, overview));
 	}, [open, board, overview, form]);
 	const [, refreshCounts] = useReducer((value) => value + 1, 0);
 	const now = Date.now();
 	const counts = closeCounts(overview?.candidates ?? [], overview?.interviews ?? [], now);
 	useEffect(() => {
-		if (closeOpen && overview) return watchInterviewStarts(overview.interviews, refreshCounts, now);
-	}, [closeOpen, overview, now]);
+		if (isCloseDialogOpen && overview)
+			return watchInterviewStarts(overview.interviews, refreshCounts, now);
+	}, [isCloseDialogOpen, overview, now]);
 
 	const settingsFields = (
 		<div className="grid gap-5">
@@ -173,12 +174,12 @@ export function SettingsDialog({
 						<TextField field={field} label="Standardrom" id="default-room" required />
 						{field.state.value.trim() && (
 							<a
-								href={roomUrl(field.state.value)}
+								href={buildRoomUrl(field.state.value)}
 								target="_blank"
 								rel="noreferrer"
 								className="w-fit text-sm text-muted-foreground underline-offset-4 hover:underline"
 							>
-								{roomUrl(field.state.value).replace("https://", "")}
+								{buildRoomUrl(field.state.value).replace("https://", "")}
 							</a>
 						)}
 					</div>
@@ -244,11 +245,11 @@ export function SettingsDialog({
 								{(control) => (
 									<OptionSelect
 										{...control}
-										value={semesterName(field.state.value.term, field.state.value.year)}
-										options={semesters.map(({ term, year }) => semesterName(term, year))}
+										value={formatSemesterName(field.state.value.term, field.state.value.year)}
+										options={semesters.map(({ term, year }) => formatSemesterName(term, year))}
 										onChange={(name) => {
 											const semester = semesters.find(
-												({ term, year }) => semesterName(term, year) === name,
+												({ term, year }) => formatSemesterName(term, year) === name,
 											);
 											if (semester) field.handleChange(semester);
 										}}
@@ -259,7 +260,7 @@ export function SettingsDialog({
 					</form.Field>
 					<form.Subscribe selector={(state) => state.values}>
 						{(values) => {
-							const firstDay = firstSelectableDays(values, new Date());
+							const firstDay = calculateMinimumDates(values, new Date());
 							return (
 								<div className="grid grid-cols-2 gap-5">
 									{(
@@ -447,11 +448,11 @@ export function SettingsDialog({
 						<CloseDialog
 							key={JSON.stringify([overview.closeReview, counts])}
 							expectedReview={overview.closeReview}
-							open={closeOpen}
+							open={isCloseDialogOpen}
 							onOpenChange={setCloseOpen}
 							periodId={period._id}
 							counts={counts}
-							unanswered={overview.candidates.filter(unansweredOffer)}
+							unanswered={overview.candidates.filter(isOfferUnanswered)}
 							cancellations={overview.candidates.filter(
 								({ interview }) => interview?.publishedAt !== undefined && interview.startAt > now,
 							)}
@@ -467,25 +468,25 @@ export function SettingsDialog({
 	);
 }
 
-function semesterChoices(saved?: SemesterRef | null): SemesterRef[] {
-	const choices = currentAndNextTerm(osloToday(Date.now()));
+function listSemesterChoices(saved?: SemesterRef | null): SemesterRef[] {
+	const choices = getTermPair(getOsloDay(Date.now()));
 	return !saved || choices.some((choice) => isSameSemester(choice, saved))
 		? choices
 		: [{ year: saved.year, term: saved.term }, ...choices];
 }
 
-function defaultSemester(): SemesterRef {
+function getDefaultSemester(): SemesterRef {
 	const now = Date.now();
-	const [current, next] = currentAndNextTerm(osloToday(now));
+	const [current, next] = getTermPair(getOsloDay(now));
 	return hasSemesterEnded(current, now) ? next : current;
 }
 
-function formValues(board: { userId: Id<"users"> }[] | undefined, overview?: Overview) {
+function buildFormValues(board: { userId: Id<"users"> }[] | undefined, overview?: Overview) {
 	const period = overview?.period;
 	return {
-		semester: overview?.semester ?? defaultSemester(),
-		applicationStart: period ? osloToday(period.applicationStartAt) : "",
-		applicationEnd: period ? osloToday(period.applicationEndAt) : "",
+		semester: overview?.semester ?? getDefaultSemester(),
+		applicationStart: period ? getOsloDay(period.applicationStartAt) : "",
+		applicationEnd: period ? getOsloDay(period.applicationEndAt) : "",
 		opensAt: period
 			? formatOsloDate(period.applicationStartAt, DATE_PATTERNS.time)
 			: ADMISSION_PERIOD_TIMES.applicationOpens,

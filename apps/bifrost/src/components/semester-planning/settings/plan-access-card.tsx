@@ -10,13 +10,13 @@ import { useMutation, useQuery } from "convex/react";
 import { toast } from "sonner";
 
 export function PlanAccessCard({ className }: Readonly<{ className?: string }>) {
-	const rights = useQuery(api.semesterPlanning.access.myRights, {});
+	const rights = useQuery(api.semesterPlanning.access.getPlanningRights, {});
 	const internals = useQuery(api.users.organization.queries.getAll);
 	const setPlanners = useMutation(api.semesterPlanning.access.setPlanners);
 	const { run } = useAsyncAction((message) => toast.error(message));
 
 	if (!rights || !internals) return null;
-	const others = internals.filter((internal) => !isBoardMember(internal));
+	const nonBoardInternals = internals.filter((internal) => !isBoardMember(internal));
 
 	return (
 		<Card className={className}>
@@ -34,11 +34,14 @@ export function PlanAccessCard({ className }: Readonly<{ className?: string }>) 
 					className="w-full sm:w-96"
 					placeholder="Ingen utenfor styret"
 					disabled={!rights.canManageAccess}
-					value={others
+					value={nonBoardInternals
 						.filter((internal) => internal.semesterPlanAccess)
 						.map((internal) => internal._id)}
 					onChange={(ids) => void run(() => setPlanners({ internalIds: ids as Id<"internals">[] }))}
-					items={others.map((internal) => ({ id: internal._id, label: internal.fullName }))}
+					items={nonBoardInternals.map((internal) => ({
+						id: internal._id,
+						label: internal.fullName,
+					}))}
 				/>
 			</CardContent>
 		</Card>

@@ -3,13 +3,13 @@ import { describe, expect, it } from "vitest";
 import {
 	type AccessAccount,
 	type AccessDrift,
-	accountStatus,
-	driftText,
-	missingIntegrations,
+	formatDriftText,
+	getAccountStatus,
+	listMissingIntegrations,
 	prefillFromDrift,
 } from "./access-status";
 
-function account(overrides: Partial<AccessAccount>): AccessAccount {
+function createAccount(overrides: Partial<AccessAccount>): AccessAccount {
 	return {
 		_id: "account1" as Id<"memberAccounts">,
 		name: "Kari Nordmann",
@@ -27,7 +27,7 @@ function account(overrides: Partial<AccessAccount>): AccessAccount {
 	};
 }
 
-function drift(overrides: Partial<AccessDrift>): AccessDrift {
+function createDrift(overrides: Partial<AccessDrift>): AccessDrift {
 	return {
 		_id: "drift1" as Id<"accessDrift">,
 		kind: "google_without_member",
@@ -37,16 +37,16 @@ function drift(overrides: Partial<AccessDrift>): AccessDrift {
 	};
 }
 
-describe("accountStatus", () => {
+describe("getAccountStatus", () => {
 	it("keeps global Google failures out of account error messages", () => {
-		expect(accountStatus(account({ googleConnectionBlocked: true }))).toEqual({
+		expect(getAccountStatus(createAccount({ googleConnectionBlocked: true }))).toEqual({
 			tone: "waiting",
 			text: "Venter på Google-tilkoblingen",
 			actions: ["retry", "cancel"],
 		});
 	});
 	it("shows the error with retry and cancel while onboarding", () => {
-		expect(accountStatus(account({ lastError: "Resend er nede." }))).toEqual({
+		expect(getAccountStatus(createAccount({ lastError: "Resend er nede." }))).toEqual({
 			tone: "failed",
 			text: "Resend er nede.",
 			actions: ["retry", "cancel"],
@@ -55,22 +55,27 @@ describe("accountStatus", () => {
 
 	it("only offers retry for failures after onboarding", () => {
 		expect(
-			accountStatus(account({ stage: "offboarding", lastError: "Slack er nede." })).actions,
+			getAccountStatus(createAccount({ stage: "offboarding", lastError: "Slack er nede." }))
+				.actions,
 		).toEqual(["retry"]);
 		expect(
-			accountStatus(account({ stage: "cancelled", lastError: "Google er nede." })).actions,
+			getAccountStatus(createAccount({ stage: "cancelled", lastError: "Google er nede." })).actions,
 		).toEqual(["retry"]);
 	});
 
 	it("asks for confirmation instead of retry when the Google address is already taken", () => {
 		expect(
-			accountStatus(account({ lastError: "Finnes allerede.", googleOwner: "Kari Hansen" })).actions,
+			getAccountStatus(createAccount({ lastError: "Finnes allerede.", googleOwner: "Kari Hansen" }))
+				.actions,
 		).toEqual(["confirmGoogle", "cancel"]);
 	});
 
 	it("follows onboarding from account creation to the first sign-in", () => {
-		expect(accountStatus(account({}))).toMatchObject({ tone: "working", text: "Oppretter konto" });
-		expect(accountStatus(account({ welcomeSent: true }))).toMatchObject({
+		expect(getAccountStatus(createAccount({}))).toMatchObject({
+			tone: "working",
+			text: "Oppretter konto",
+		});
+		expect(getAccountStatus(createAccount({ welcomeSent: true }))).toMatchObject({
 			tone: "waiting",
 			text: "Venter på første innlogging",
 			actions: ["cancel"],
@@ -78,7 +83,7 @@ describe("accountStatus", () => {
 	});
 
 	it("asks for manual Slack deactivation once the rest is removed", () => {
-		expect(accountStatus(account({ stage: "offboarded", slackLinked: true }))).toEqual({
+		expect(getAccountStatus(createAccount({ stage: "offboarded", slackLinked: true }))).toEqual({
 			tone: "todo",
 			text: "Deaktiver Slack-kontoen i Slack-admin",
 			actions: ["slackDeactivated"],
@@ -86,22 +91,22 @@ describe("accountStatus", () => {
 	});
 
 	it("shows work in progress without actions while removing", () => {
-		expect(accountStatus(account({ stage: "offboarding" }))).toEqual({
+		expect(getAccountStatus(createAccount({ stage: "offboarding" }))).toEqual({
 			tone: "working",
 			text: "Fjerner tilgang",
 			actions: [],
 		});
-		expect(accountStatus(account({ stage: "active" }))).toMatchObject({ actions: [] });
+		expect(getAccountStatus(createAccount({ stage: "active" }))).toMatchObject({ actions: [] });
 	});
 });
 
-describe("driftText", () => {
+describe("formatDriftText", () => {
 	it("describes each kind of drift", () => {
-		expect(driftText(drift({}))).toBe("Har Google-konto, men er ikke medlem.");
-		expect(driftText(drift({ kind: "member_google_suspended" }))).toBe(
+		expect(formatDriftText(createDrift({}))).toBe("Har Google-konto, men er ikke medlem.");
+		expect(formatDriftText(createDrift({ kind: "member_google_suspended" }))).toBe(
 			"Er intern, men Google-kontoen er suspendert.",
 		);
-		expect(driftText(drift({ kind: "slack_without_member" }))).toBe(
+		expect(formatDriftText(createDrift({ kind: "slack_without_member" }))).toBe(
 			"Er i Slack, men er ikke medlem.",
 		);
 	});
@@ -109,26 +114,26 @@ describe("driftText", () => {
 
 describe("prefillFromDrift", () => {
 	it("splits the name and puts the address in the matching field", () => {
-		expect(prefillFromDrift(drift({ name: "Kari Anne Nordmann" }))).toEqual({
+		expect(prefillFromDrift(createDrift({ name: "Kari Anne Nordmann" }))).toEqual({
 			firstName: "Kari",
 			lastName: "Anne Nordmann",
 			uioEmail: "",
 			workspaceEmail: "snik@ifinavet.no",
 		});
 		expect(
-			prefillFromDrift(drift({ kind: "slack_without_member", email: "karinor@uio.no" })),
+			prefillFromDrift(createDrift({ kind: "slack_without_member", email: "karinor@uio.no" })),
 		).toEqual({ firstName: "", lastName: "", uioEmail: "karinor@uio.no", workspaceEmail: "" });
 	});
 
 	it("offers nothing to add for members who are already internal", () => {
-		expect(prefillFromDrift(drift({ kind: "member_google_suspended" }))).toBeNull();
+		expect(prefillFromDrift(createDrift({ kind: "member_google_suspended" }))).toBeNull();
 	});
 });
 
-describe("missingIntegrations", () => {
+describe("listMissingIntegrations", () => {
 	it("lists what is not connected", () => {
-		expect(missingIntegrations({ google: true, slack: true, slackInvite: true })).toEqual([]);
-		expect(missingIntegrations({ google: false, slack: false, slackInvite: false })).toEqual([
+		expect(listMissingIntegrations({ google: true, slack: true, slackInvite: true })).toEqual([]);
+		expect(listMissingIntegrations({ google: false, slack: false, slackInvite: false })).toEqual([
 			"Google Workspace",
 			"Slack",
 			"Slack-invitasjonslenken",

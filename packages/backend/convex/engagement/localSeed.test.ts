@@ -1,7 +1,7 @@
 import { DAY_MS, MINUTE_MS } from "@workspace/shared/time";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getProductId, insertEvent, setup } from "../../test/fixtures";
-import { runLocally } from "../../test/localDevelopment";
+import { stubLocalEnvironment } from "../../test/localDevelopment";
 import { internal } from "../_generated/api";
 import { toProductSnapshot } from "../products/sales";
 
@@ -11,20 +11,22 @@ afterEach(() => {
 
 describe("local engagement seed", () => {
 	it("refuses to seed companies when a standard product is missing from the catalog", async () => {
-		runLocally();
+		stubLocalEnvironment();
 		const { t } = await setup();
 		const productId = await getProductId(t, "regularEvent");
 		await t.run((ctx) => ctx.db.patch(productId, { name: "Omdøpt presentasjon" }));
-		const before = await t.run((ctx) => ctx.db.query("companies").collect());
+		const seededCompanies = await t.run((ctx) => ctx.db.query("companies").collect());
 
 		await expect(
 			t.mutation(internal.engagement.localSeed.insertFoundation, { logoIds: [] }),
 		).rejects.toThrow("Missing product");
-		expect(await t.run((ctx) => ctx.db.query("companies").collect())).toHaveLength(before.length);
+		expect(await t.run((ctx) => ctx.db.query("companies").collect())).toHaveLength(
+			seededCompanies.length,
+		);
 	});
 
 	it("invoices priced events in the open semester but not the main sponsor's", async () => {
-		runLocally();
+		stubLocalEnvironment();
 		const { t, companyId } = await setup();
 		const now = Date.now();
 		const productId = await getProductId(t, "regularEvent");

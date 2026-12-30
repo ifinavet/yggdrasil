@@ -2,7 +2,7 @@ export function toCompactUtc(epochMillis: number): string {
 	return new Date(epochMillis).toISOString().replaceAll(/-|:|\.\d+/g, "");
 }
 
-export function googleCalendarUrl({
+export function buildGoogleCalendarUrl({
 	title,
 	location,
 	eventStart,

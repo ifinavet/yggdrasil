@@ -1,26 +1,26 @@
 import { expect, it } from "vitest";
 import {
-	admissionApplicationFixture,
-	applicationFields,
-	interviewFields,
+	buildApplicationFields,
+	buildInterviewFields,
+	createApplicationFixture,
 } from "../../../test/admissions-fixtures";
-import { allOperations, stageOperation } from "../../../test/admissions-workflow";
+import { loadOperations, stageOperation } from "../../../test/admissions-workflow";
 import { grantRole, insertStudent, insertUser } from "../../../test/fixtures";
 import { api } from "../../_generated/api";
 
-async function boardFixture() {
-	const value = await admissionApplicationFixture({ revision: 0 });
+async function createInterviewFixture() {
+	const value = await createApplicationFixture({ revision: 0 });
 	await insertStudent(value.t, value.applicant._id);
 	return { ...value, admin: value.adminClient, applicant: value.applicantClient };
 }
 
 it("republishes an already-published interview after a room change", async () => {
-	const { t, admin, applicant, periodId, applicationId, now } = await boardFixture();
+	const { t, admin, applicant, periodId, applicationId, now } = await createInterviewFixture();
 	const interviewId = await t.run(async (ctx) => {
 		await ctx.db.patch(periodId, { status: "published" });
 		return await ctx.db.insert(
 			"admissionInterviews",
-			interviewFields(periodId, applicationId, {
+			buildInterviewFields(periodId, applicationId, {
 				startAt: now + 5 * 86400000,
 				endAt: now + 5 * 86400000 + 900000,
 				room: "Old room",
@@ -47,7 +47,7 @@ it("republishes an already-published interview after a room change", async () =>
 	});
 	expect(updated?.publishedAt).toBeUndefined();
 	expect(await t.run((ctx) => ctx.db.get(periodId))).toMatchObject({ status: "published" });
-	expect(await t.run((ctx) => allOperations(ctx))).toContainEqual(
+	expect(await t.run((ctx) => loadOperations(ctx))).toContainEqual(
 		expect.objectContaining({
 			kind: "publish",
 			interviewId,
@@ -56,19 +56,19 @@ it("republishes an already-published interview after a room change", async () =>
 			state: "inProgress",
 		}),
 	);
-	const ownApplication = (
+	const findApplicantApplication = (
 		await applicant.query(api.admissions.queries.applicationContext, { now: Date.now() })
 	)?.application;
-	expect(ownApplication?.interview).toBeNull();
+	expect(findApplicantApplication?.interview).toBeNull();
 });
 
 it("reopens the published schedule when settings had reopened its period before a room edit", async () => {
-	const { t, admin, periodId, applicationId, now } = await boardFixture();
+	const { t, admin, periodId, applicationId, now } = await createInterviewFixture();
 	const interviewId = await t.run(
 		async (ctx) =>
 			await ctx.db.insert(
 				"admissionInterviews",
-				interviewFields(periodId, applicationId, {
+				buildInterviewFields(periodId, applicationId, {
 					startAt: now + 5 * 86400000,
 					endAt: now + 5 * 86400000 + 900000,
 					room: "Old room",
@@ -89,13 +89,13 @@ it("reopens the published schedule when settings had reopened its period before 
 		revision: 4,
 		room: "New room",
 	});
-	expect(await t.run((ctx) => allOperations(ctx))).toContainEqual(
+	expect(await t.run((ctx) => loadOperations(ctx))).toContainEqual(
 		expect.objectContaining({ kind: "publish", interviewId, revision: 4 }),
 	);
 });
 
 it("prevents manual rescheduling while the first publish is in flight", async () => {
-	const { t, admin, periodId, applicationId, now } = await boardFixture();
+	const { t, admin, periodId, applicationId, now } = await createInterviewFixture();
 	const firstInterviewer = await insertUser(t, "qa-interviewer-one@ifinavet.no");
 	const secondInterviewer = await insertUser(t, "qa-interviewer-two@ifinavet.no");
 	await grantRole(t, firstInterviewer._id, "internal");
@@ -110,7 +110,7 @@ it("prevents manual rescheduling while the first publish is in flight", async ()
 		});
 		const id = await ctx.db.insert(
 			"admissionInterviews",
-			interviewFields(periodId, applicationId, {
+			buildInterviewFields(periodId, applicationId, {
 				startAt: now + 5 * 86400000,
 				endAt: now + 5 * 86400000 + 900000,
 				interviewerIds: [firstInterviewer._id, secondInterviewer._id],
@@ -147,13 +147,13 @@ it("prevents manual rescheduling while the first publish is in flight", async ()
 });
 
 it("rechecks the application cap when submitting an existing draft", async () => {
-	const { t, applicant, periodId, applicationId } = await boardFixture();
+	const { t, applicant, periodId, applicationId } = await createInterviewFixture();
 	const users = await Promise.all(
 		Array.from({ length: 200 }, (_, index) => insertUser(t, `candidate-${index}@uio.no`)),
 	);
 	await t.run(async (ctx) => {
 		for (const user of users)
-			await ctx.db.insert("admissionApplications", applicationFields(periodId, user._id));
+			await ctx.db.insert("admissionApplications", buildApplicationFields(periodId, user._id));
 		await ctx.db.patch(applicationId, {
 			status: "draft",
 			about: "About me",
@@ -185,7 +185,7 @@ it("rechecks the application cap when submitting an existing draft", async () =>
 });
 
 it("does not allow changing a decision while its delivery is queued", async () => {
-	const { t, admin, periodId, applicationId, now } = await boardFixture();
+	const { t, admin, periodId, applicationId, now } = await createInterviewFixture();
 	await t.run(async (ctx) => {
 		await ctx.db.patch(applicationId, {
 			decision: "rejected",

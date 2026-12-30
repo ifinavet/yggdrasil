@@ -1,8 +1,8 @@
 import { paginationOptsValidator } from "convex/server";
 import { adminRoles, requireRole } from "../auth/accessRights";
 import { query } from "../functions";
-import { fullName } from "../users/names";
-import { deletedRows } from "./rules";
+import { formatFullName } from "../users/names";
+import { loadDeletedRows } from "./rules";
 
 export const deletedCompanies = query({
 	args: { paginationOpts: paginationOptsValidator },
@@ -18,7 +18,7 @@ export const deletedCompanies = query({
 		const page = await Promise.all(
 			deletions.page.map(async (deletion) => {
 				const [companies, actor] = await Promise.all([
-					deletedRows(ctx, deletion, "companies"),
+					loadDeletedRows(ctx, deletion, "companies"),
 					ctx.db.get(deletion.actor),
 				]);
 				return companies.map(({ name, orgNumber }) => ({
@@ -26,7 +26,7 @@ export const deletedCompanies = query({
 					name,
 					orgNumber,
 					deletedAt: deletion.deletedAt,
-					deletedBy: actor ? fullName(actor) : "Ukjent bruker",
+					deletedBy: actor ? formatFullName(actor) : "Ukjent bruker",
 				}));
 			}),
 		);

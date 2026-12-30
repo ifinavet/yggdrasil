@@ -4,7 +4,7 @@ import { cn } from "@workspace/ui/lib/utils";
 import { Check } from "lucide-react";
 import { formatMoment } from "../format";
 import { STATUS_RING_CLASSES } from "../status";
-import { type ApplicationDetails, findLastStatusChange, latestOffer } from "./model";
+import { type ApplicationDetails, findLastStatusChange, findLatestOffer } from "./model";
 
 const STEPS = ["Søkt", "Tilbud opprettet", "Bekreftet"] as const;
 const STEP_INDEX: Record<ApplicationStatus, number> = {
@@ -17,7 +17,7 @@ const STEP_INDEX: Record<ApplicationStatus, number> = {
 	withdrawn: 0,
 };
 
-function confirmedStamp(
+function formatConfirmationStamp(
 	current: number,
 	status: ApplicationStatus,
 	confirmedAt: number | undefined,
@@ -31,7 +31,7 @@ export function StatusSteps({ details }: Readonly<{ details: ApplicationDetails 
 	const { application, offers, activity } = details;
 	const { status } = application;
 	const closed = !isActiveStatus(status);
-	const offer = latestOffer(offers);
+	const offer = findLatestOffer(offers);
 	const confirmedChange = findLastStatusChange(activity, "confirmed");
 
 	const current = closed
@@ -40,7 +40,7 @@ export function StatusSteps({ details }: Readonly<{ details: ApplicationDetails 
 	const stamps = [
 		formatMoment(application._creationTime, "day"),
 		current >= 1 && offer ? formatMoment(offer.sentAt, "dayTime") : "–",
-		confirmedStamp(current, status, confirmedChange?._creationTime),
+		formatConfirmationStamp(current, status, confirmedChange?._creationTime),
 	];
 
 	return (

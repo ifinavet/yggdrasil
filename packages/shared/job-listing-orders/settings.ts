@@ -7,7 +7,7 @@ export const JOB_LISTINGS_PATH = "/job-listings";
 export const JOB_LISTING_ORDER_CONFIRM_PATH = `${JOB_LISTING_ORDER_PATH}/bekreft`;
 export const ORDER_RECEIPT_REDIRECT_SECONDS = 60;
 
-export function jobListingOrderUrl(huginOrigin: string): string {
+export function buildJobListingOrderUrl(huginOrigin: string): string {
 	return `${huginOrigin}${JOB_LISTING_ORDER_PATH}`;
 }
 

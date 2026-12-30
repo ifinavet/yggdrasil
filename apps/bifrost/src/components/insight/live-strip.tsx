@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { evenSamples, monotonePath } from "@workspace/shared/insight";
+import { buildMonotonePath, sampleEvenPoints } from "@workspace/shared/insight";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
@@ -16,7 +16,7 @@ import { MUTED_SERIES_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/ch
 import { useStableQuery } from "@/hooks/use-stable-query";
 import {
 	type EngagementAlert,
-	opensLabel,
+	formatOpeningLabel,
 	type UpcomingData,
 	type UpcomingEvent,
 } from "./common/engagement-format";
@@ -40,24 +40,24 @@ function PaceCurve({
 	const curve = useQuery(api.engagement.queries.paceCurve, { eventId: event._id, now });
 	const tip = useTip();
 	if (!curve || event.status.kind === "notOpen") return <div className="h-8.5 w-37.5" />;
-	const known = curve.points.filter(
+	const observedPoints = curve.points.filter(
 		(point): point is typeof point & { actual: number } =>
 			point.actual !== null && point.progress < curve.progress,
 	);
 	const registeredPoints = [
-		...known.map((point) => ({ x: point.progress, y: point.actual })),
+		...observedPoints.map((point) => ({ x: point.progress, y: point.actual })),
 		{ x: curve.progress, y: curve.registered },
 	];
 	const typicalPoints = curve.points.flatMap((point) =>
 		point.expected === null ? [] : [{ x: point.progress, y: point.expected }],
 	);
-	const registered = evenSamples(registeredPoints, 0, curve.progress, CURVE_STEPS);
-	const typical = evenSamples(typicalPoints, 0, 1, CURVE_STEPS);
+	const registered = sampleEvenPoints(registeredPoints, 0, curve.progress, CURVE_STEPS);
+	const typical = sampleEvenPoints(typicalPoints, 0, 1, CURVE_STEPS);
 	const top = Math.max(1, curve.limit, curve.registered, ...typical.map((point) => point.y));
 	const x = (progress: number) => CURVE_PAD + progress * (CURVE_WIDTH - 2 * CURVE_PAD);
 	const y = (count: number) =>
 		CURVE_HEIGHT - CURVE_PAD - (count / top) * (CURVE_HEIGHT - 2 * CURVE_PAD);
-	const scaled = (points: readonly { x: number; y: number }[]) =>
+	const scalePoints = (points: readonly { x: number; y: number }[]) =>
 		points.map((point) => ({ x: x(point.x), y: y(point.y) }));
 	const tipProps = hoverable
 		? tip(
@@ -89,7 +89,7 @@ function PaceCurve({
 			<title>Påmeldingsforløp</title>
 			{typical.length > 1 && (
 				<path
-					d={monotonePath(scaled(typical))}
+					d={buildMonotonePath(scalePoints(typical))}
 					fill="none"
 					stroke={MUTED_SERIES_COLOR}
 					strokeWidth="1.5"
@@ -97,7 +97,7 @@ function PaceCurve({
 				/>
 			)}
 			<path
-				d={monotonePath(scaled(registered))}
+				d={buildMonotonePath(scalePoints(registered))}
 				fill="none"
 				stroke={PRIMARY_SERIES_COLOR}
 				strokeWidth="2"
@@ -121,7 +121,7 @@ function alertDetail(alert: EngagementAlert, event: UpcomingEvent) {
 	return alert.detail ?? alert.summary.replace(` på ${event.title}, ${event.companyName}`, "");
 }
 
-function titleWithCompany(event: UpcomingEvent) {
+function formatCompanyTitle(event: UpcomingEvent) {
 	return event.title.toLowerCase().includes(event.companyName.toLowerCase())
 		? event.title
 		: `${event.title} med ${event.companyName}`;
@@ -129,7 +129,9 @@ function titleWithCompany(event: UpcomingEvent) {
 
 function Seats({ event }: Readonly<{ event: UpcomingEvent }>) {
 	if (event.status.kind === "notOpen") {
-		return <span className="text-muted-foreground">{opensLabel(event.status.opensAt)}</span>;
+		return (
+			<span className="text-muted-foreground">{formatOpeningLabel(event.status.opensAt)}</span>
+		);
 	}
 	return (
 		<span>
@@ -144,19 +146,19 @@ function AlertActions({
 	alert,
 	event,
 	onShowLog,
-	hideUntilHover = false,
+	isHoverRevealed = false,
 }: Readonly<{
 	alert: EngagementAlert;
 	event: UpcomingEvent;
 	onShowLog?: ShowLog;
-	hideUntilHover?: boolean;
+	isHoverRevealed?: boolean;
 }>) {
 	const dismissAlert = useMutation(api.engagement.alerts.dismissAlert);
 	return (
 		<span
 			className={cn(
 				"inline-flex gap-3",
-				hideUntilHover &&
+				isHoverRevealed &&
 					"group-focus-within/row:opacity-100 group-hover/row:opacity-100 [@media(hover:hover)]:opacity-0",
 			)}
 		>
@@ -165,7 +167,7 @@ function AlertActions({
 					type="button"
 					variant="link"
 					size="inline"
-					onClick={() => onShowLog?.({ eventId: event._id, title: titleWithCompany(event) })}
+					onClick={() => onShowLog?.({ eventId: event._id, title: formatCompanyTitle(event) })}
 				>
 					Se avmeldinger
 				</Button>
@@ -183,11 +185,11 @@ function AlertActions({
 }
 
 function groupAlerts(alerts: readonly EngagementAlert[]) {
-	const byEvent = new Map<Id<"events">, EngagementAlert[]>();
+	const alertsByEvent = new Map<Id<"events">, EngagementAlert[]>();
 	for (const alert of alerts) {
-		byEvent.set(alert.eventId, [...(byEvent.get(alert.eventId) ?? []), alert]);
+		alertsByEvent.set(alert.eventId, [...(alertsByEvent.get(alert.eventId) ?? []), alert]);
 	}
-	return byEvent;
+	return alertsByEvent;
 }
 
 type UpcomingEventsProps = Readonly<{
@@ -203,7 +205,7 @@ export function EventList({ data, actions, onShowLog }: Omit<UpcomingEventsProps
 		<ul>
 			{data.events.map((event) => (
 				<li key={event._id} className="border-b px-3 py-2.5 last:border-b-0">
-					<div className="wrap-break-word">{titleWithCompany(event)}</div>
+					<div className="wrap-break-word">{formatCompanyTitle(event)}</div>
 					<div className="flex flex-wrap justify-between gap-x-3">
 						<span className="text-muted-foreground">
 							{formatOsloDate(event.eventStart, DATE_PATTERNS.shortDate)}
@@ -245,7 +247,7 @@ function EventTable({ data, now, actions, onShowLog }: UpcomingEventsProps) {
 							<td className="w-20 px-4 py-2 whitespace-nowrap text-muted-foreground">
 								{formatOsloDate(event.eventStart, DATE_PATTERNS.shortDate)}
 							</td>
-							<td className="px-4 py-2">{titleWithCompany(event)}</td>
+							<td className="px-4 py-2">{formatCompanyTitle(event)}</td>
 							<td className="w-42.5 px-4 py-2">
 								<PaceCurve event={event} now={now} hoverable={actions} />
 							</td>
@@ -273,7 +275,7 @@ function EventTable({ data, now, actions, onShowLog }: UpcomingEventsProps) {
 												alert={alert}
 												event={event}
 												onShowLog={onShowLog}
-												hideUntilHover
+												isHoverRevealed
 											/>
 										)}
 									</span>
@@ -311,15 +313,15 @@ function CollapsedStrip({
 		if (timer.current) clearTimeout(timer.current);
 		timer.current = null;
 	};
-	const openNow = () => {
+	const openPopover = () => {
 		cancelTimer();
 		setOpen(true);
 	};
-	const openSoon = () => {
+	const scheduleOpen = () => {
 		cancelTimer();
 		timer.current = setTimeout(() => setOpen(true), OPEN_DELAY_MS);
 	};
-	const closeSoon = () => {
+	const scheduleClose = () => {
 		cancelTimer();
 		timer.current = setTimeout(() => setOpen(false), CLOSE_DELAY_MS);
 	};
@@ -336,12 +338,12 @@ function CollapsedStrip({
 					<button
 						type="button"
 						className="-mx-2 flex min-w-0 items-center gap-3 rounded-md px-2 py-0.5 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-						onPointerEnter={(event) => event.pointerType === "mouse" && openSoon()}
-						onPointerLeave={(event) => event.pointerType === "mouse" && closeSoon()}
+						onPointerEnter={(event) => event.pointerType === "mouse" && scheduleOpen()}
+						onPointerLeave={(event) => event.pointerType === "mouse" && scheduleClose()}
 						onFocus={(event) =>
-							!phone && event.currentTarget.matches(":focus-visible") && openNow()
+							!phone && event.currentTarget.matches(":focus-visible") && openPopover()
 						}
-						onBlur={() => !phone && closeSoon()}
+						onBlur={() => !phone && scheduleClose()}
 						onClick={(event) => {
 							event.preventDefault();
 							cancelTimer();
@@ -367,8 +369,8 @@ function CollapsedStrip({
 				className="w-[min(860px,calc(100vw-1.5rem))] p-0"
 				onOpenAutoFocus={(event) => event.preventDefault()}
 				onCloseAutoFocus={(event) => event.preventDefault()}
-				onPointerEnter={openNow}
-				onPointerLeave={closeSoon}
+				onPointerEnter={openPopover}
+				onPointerLeave={scheduleClose}
 			>
 				{narrow ? (
 					<EventList data={data} actions={false} />

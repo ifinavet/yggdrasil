@@ -10,7 +10,7 @@ export const listingContact = v.object({
 	phone: v.optional(v.string()),
 });
 
-export async function listingContacts(ctx: QueryCtx, { contactIds }: Doc<"jobListings">) {
+export async function findListingContacts(ctx: QueryCtx, { contactIds }: Doc<"jobListings">) {
 	const contacts = await Promise.all(contactIds.map((id) => ctx.db.get(id)));
 	return contacts.filter((contact) => contact !== null);
 }

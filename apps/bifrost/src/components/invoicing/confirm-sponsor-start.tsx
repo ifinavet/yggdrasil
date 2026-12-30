@@ -8,7 +8,7 @@ import {
 	sponsorStartSchema,
 } from "@workspace/shared/organization/sponsor-start";
 import { formatDay, toIsoDay } from "@workspace/shared/time";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Calendar } from "@workspace/ui/components/calendar";
 import { TextareaField } from "@workspace/ui/components/form-fields";
@@ -19,7 +19,7 @@ import { nb } from "date-fns/locale";
 import { CalendarIcon } from "lucide-react";
 import { toast } from "sonner";
 
-const YEARS_BACK = 10;
+const PAST_YEAR_COUNT = 10;
 
 export function ConfirmSponsorStart({ companyId }: Readonly<{ companyId: Id<"companies"> }>) {
 	const confirmStart = useMutation(api.companies.mutations.confirmSponsorStart);
@@ -32,7 +32,7 @@ export function ConfirmSponsorStart({ companyId }: Readonly<{ companyId: Id<"com
 				await confirmStart({ companyId, ...value });
 				toast.success("Startdatoen er bekreftet.");
 			} catch (error) {
-				toast.error(convexErrorMessage(error, "Kunne ikke bekrefte startdatoen."));
+				toast.error(getConvexErrorMessage(error, "Kunne ikke bekrefte startdatoen."));
 			}
 		},
 	});
@@ -62,7 +62,7 @@ export function ConfirmSponsorStart({ companyId }: Readonly<{ companyId: Id<"com
 								ISOWeek
 								locale={nb}
 								captionLayout="dropdown"
-								startMonth={new Date(today.getFullYear() - YEARS_BACK, 0)}
+								startMonth={new Date(today.getFullYear() - PAST_YEAR_COUNT, 0)}
 								endMonth={today}
 								selected={field.state.value ? parseISO(field.state.value) : undefined}
 								onSelect={(date) => field.handleChange(date ? toIsoDay(date) : "")}

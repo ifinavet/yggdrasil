@@ -61,25 +61,25 @@ describe("FeedbackForms", () => {
 		vi.unstubAllGlobals();
 	});
 
-	function button(name: string) {
+	function findButton(name: string) {
 		const match = [...container.querySelectorAll("button")].find((element) =>
 			(element.getAttribute("aria-label") ?? element.textContent)?.includes(name),
 		);
 		if (!match) throw new Error(`No button named ${name}`);
 		return match;
 	}
-	const click = (name: string) => act(async () => button(name).click());
-	const questions = () =>
+	const click = (name: string) => act(async () => findButton(name).click());
+	const listQuestionLabels = () =>
 		[
 			...container.querySelectorAll("[data-question-card] button[aria-expanded] span:nth-child(2)"),
 		].map(({ textContent }) => textContent);
 
 	it("moves focus into the opened form and back to its row", async () => {
 		await click("Kursskjema");
-		expect(document.activeElement).toBe(button("Alle skjemaer"));
+		expect(document.activeElement).toBe(findButton("Alle skjemaer"));
 
 		await click("Alle skjemaer");
-		expect(document.activeElement).toBe(button("Kursskjema"));
+		expect(document.activeElement).toBe(findButton("Kursskjema"));
 	});
 
 	it("still saves an edit made right before going back to the list", async () => {
@@ -101,15 +101,15 @@ describe("FeedbackForms", () => {
 	});
 
 	it("reorders questions with buttons and stops at the ends", async () => {
-		const [first, second] = questions();
+		const [first, second] = listQuestionLabels();
 		await click(first as string);
-		expect(button("Flytt opp").disabled).toBe(true);
+		expect(findButton("Flytt opp").disabled).toBe(true);
 
 		await click("Flytt ned");
-		expect(questions().slice(0, 2)).toEqual([second, first]);
-		expect(button("Flytt opp").disabled).toBe(false);
+		expect(listQuestionLabels().slice(0, 2)).toEqual([second, first]);
+		expect(findButton("Flytt opp").disabled).toBe(false);
 
-		await click(questions().at(-1) as string);
-		expect(button("Flytt ned").disabled).toBe(true);
+		await click(listQuestionLabels().at(-1) as string);
+		expect(findButton("Flytt ned").disabled).toBe(true);
 	});
 });

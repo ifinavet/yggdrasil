@@ -11,12 +11,12 @@ export function listDegrees(program: string): readonly Degree[] {
 	return isStudyProgram(program) ? PROGRAM_DEGREES[program] : DEGREE_TYPES;
 }
 
-export function fittingDegree(program: string, degree: Degree) {
+export function pickFittingDegree(program: string, degree: Degree) {
 	const allowed = listDegrees(program);
 	return allowed.includes(degree) ? degree : (allowed[0] as Degree);
 }
 
-export function fittingYear(degree: Degree, year: number) {
+export function clampStudyYear(degree: Degree, year: number) {
 	const { first, last } = DEGREE_YEARS[degree];
 	return clamp(year, first, last);
 }
@@ -28,12 +28,12 @@ export function listYears(degree: Degree) {
 
 export type StudentProfile = { studyProgram: string; degree: Degree; year: number };
 
-export function nextStudy({ studyProgram, degree, year }: StudentProfile): StudentProfile {
-	const next = fittingDegree(studyProgram, NEXT_DEGREE[degree] ?? degree);
-	return { studyProgram, degree: next, year: fittingYear(next, year + 1) };
+export function calculateNextStudy({ studyProgram, degree, year }: StudentProfile): StudentProfile {
+	const next = pickFittingDegree(studyProgram, NEXT_DEGREE[degree] ?? degree);
+	return { studyProgram, degree: next, year: clampStudyYear(next, year + 1) };
 }
 
-export function studentProfileIssue({ studyProgram, degree, year }: StudentProfile) {
+export function findStudentProfileIssue({ studyProgram, degree, year }: StudentProfile) {
 	if (!isStudyProgram(studyProgram)) {
 		return { field: "studyProgram", message: "Velg et studieprogram fra listen." } as const;
 	}
@@ -51,6 +51,6 @@ export function studentProfileIssue({ studyProgram, degree, year }: StudentProfi
 }
 
 export function refineStudentProfile(profile: StudentProfile, ctx: RefinementCtx) {
-	const issue = studentProfileIssue(profile);
+	const issue = findStudentProfileIssue(profile);
 	if (issue) ctx.addIssue({ code: "custom", path: [issue.field], message: issue.message });
 }

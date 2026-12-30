@@ -74,7 +74,7 @@ async function updateStatus(
 	}
 }
 
-function deliveryStatus(
+function getDeliveryStatus(
 	provider: EmailStatus | null,
 	overdue: boolean,
 ): EmailDeliveryStatus | undefined {
@@ -104,7 +104,7 @@ export const recover = internalMutation({
 					await ctx.db.patch(delivery._id, { nextCheckAt: now + HOUR_MS });
 					if (delivery.emailId.startsWith("local:")) return;
 					const provider = await trackedEmail.status(ctx, delivery.emailId as EmailId);
-					const next = deliveryStatus(provider, now - delivery._creationTime >= HOUR_MS);
+					const next = getDeliveryStatus(provider, now - delivery._creationTime >= HOUR_MS);
 					if (next) await updateStatus(ctx, delivery, next);
 				}),
 			);

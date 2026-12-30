@@ -1,7 +1,7 @@
 import { DEPUTY_LEADER, LEADER } from "@workspace/shared/organization/position";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../functions";
-import { fullName } from "../users/names";
+import { formatFullName } from "../users/names";
 import { loadBoard } from "../users/organization/queries";
 import type { Meeting, Settings } from "./rules";
 
@@ -16,14 +16,14 @@ export type BoardMember = Readonly<{
 
 type Overrides = Settings["secretaryOverrides"];
 
-function shortName(user: Doc<"users">, everyone: readonly Doc<"users">[]) {
+function formatShortName(user: Doc<"users">, everyone: readonly Doc<"users">[]) {
 	const shared = everyone.some(
 		({ _id, firstName }) => _id !== user._id && firstName === user.firstName,
 	);
-	return shared ? fullName(user) : user.firstName;
+	return shared ? formatFullName(user) : user.firstName;
 }
 
-export async function boardMembers(
+export async function listBoardMembers(
 	ctx: QueryCtx,
 	overrides: Overrides = [],
 ): Promise<BoardMember[]> {
@@ -31,20 +31,20 @@ export async function boardMembers(
 		user ? [{ user, position: position.name }] : [],
 	);
 	const users = board.map(({ user }) => user);
-	const chosen = new Map(overrides.map(({ userId, included }) => [userId, included]));
+	const inclusionByUserId = new Map(overrides.map(({ userId, included }) => [userId, included]));
 	return board.map(({ user, position }) => ({
 		userId: user._id,
-		name: shortName(user, users),
+		name: formatShortName(user, users),
 		position,
-		included: chosen.get(user._id) ?? !EXCLUDED_POSITIONS.has(position),
+		included: inclusionByUserId.get(user._id) ?? !EXCLUDED_POSITIONS.has(position),
 	}));
 }
 
-export function boardChair(board: readonly BoardMember[]) {
+export function findBoardChair(board: readonly BoardMember[]) {
 	return board.find(({ position }) => position === LEADER);
 }
 
-export function secretaryOverrides(
+export function buildSecretaryOverrides(
 	board: readonly BoardMember[],
 	secretaries: readonly Id<"users">[],
 ): NonNullable<Overrides> {
@@ -66,13 +66,15 @@ export function assignSecretaries(
 	const lastTurn = new Map<Id<"users">, number>();
 	const assigned = new Map<Id<"boardMeetings">, Id<"users">>();
 	const pool = board.filter(({ included }) => included).map(({ userId }) => userId);
-	const previousTurn = (userId: Id<"users">) => lastTurn.get(userId) ?? -1;
+	const findPreviousTurn = (userId: Id<"users">) => lastTurn.get(userId) ?? -1;
 
 	for (const [turn, meeting] of meetings.entries()) {
 		if (meeting.cancelled) continue;
 		const secretary =
 			meeting.secretary ??
-			(skips(meeting) ? undefined : [...pool].sort((a, b) => previousTurn(a) - previousTurn(b))[0]);
+			(skips(meeting)
+				? undefined
+				: [...pool].sort((a, b) => findPreviousTurn(a) - findPreviousTurn(b))[0]);
 		if (!secretary) continue;
 		lastTurn.set(secretary, turn);
 		assigned.set(meeting._id, secretary);
@@ -80,7 +82,7 @@ export function assignSecretaries(
 	return assigned;
 }
 
-export async function secretaryNames(
+export async function loadSecretaryNames(
 	ctx: QueryCtx,
 	board: readonly BoardMember[],
 	userIds: Iterable<Id<"users">>,
@@ -88,6 +90,6 @@ export async function secretaryNames(
 	const names = new Map(board.map(({ userId, name }) => [userId, name]));
 	const former = [...new Set(userIds)].filter((userId) => !names.has(userId));
 	const users = await Promise.all(former.map((userId) => ctx.db.get(userId)));
-	for (const user of users) if (user) names.set(user._id, fullName(user));
+	for (const user of users) if (user) names.set(user._id, formatFullName(user));
 	return names;
 }

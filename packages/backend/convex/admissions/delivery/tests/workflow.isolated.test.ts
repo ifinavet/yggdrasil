@@ -1,7 +1,7 @@
 import { getStatus } from "@convex-dev/workflow";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { admissionPeriodFixture } from "../../../../test/admissions-fixtures";
-import { allOperations } from "../../../../test/admissions-workflow";
+import { createPeriodFixture } from "../../../../test/admissions-fixtures";
+import { loadOperations } from "../../../../test/admissions-workflow";
 import { asUser } from "../../../../test/fixtures";
 import { api, components, internal } from "../../../_generated/api";
 import { purgeBatch } from "../../lifecycle";
@@ -9,7 +9,7 @@ import { readOperation, startDelivery } from "../workflow";
 
 const { archive, channel } = vi.hoisted(() => ({ archive: vi.fn(), channel: vi.fn() }));
 vi.mock("../slack", () => ({
-	admissionsSlack: () => ({}),
+	createAdmissionsSlack: () => ({}),
 	archiveAdmissionsChannel: archive,
 	ensureAdmissionsChannel: channel,
 }));
@@ -28,7 +28,7 @@ it.each(["local", "production"])(
 	async (environment) => {
 		vi.stubEnv("APP_ENV", environment);
 		vi.stubEnv("CONVEX_CLOUD_URL", "http://127.0.0.1:3210");
-		const { t, periodId } = await admissionPeriodFixture({ status: "closing" });
+		const { t, periodId } = await createPeriodFixture({ status: "closing" });
 		archive.mockRejectedValueOnce(new Error("Temporary Slack outage")).mockResolvedValue(undefined);
 		const jobId = await t.run((ctx) =>
 			startDelivery(ctx, {
@@ -49,12 +49,12 @@ it.each(["local", "production"])(
 			deletedAt: expect.any(Number),
 			roundHistory: [],
 		});
-		expect(await t.run((ctx) => allOperations(ctx))).toEqual([]);
+		expect(await t.run((ctx) => loadOperations(ctx))).toEqual([]);
 	},
 );
 
 it("alerts after exhausted retries and retains recovery until the deletion deadline", async () => {
-	const { t, periodId } = await admissionPeriodFixture({ status: "closing" });
+	const { t, periodId } = await createPeriodFixture({ status: "closing" });
 	archive.mockRejectedValue(new Error("Slack unavailable"));
 	await t.run((ctx) =>
 		startDelivery(ctx, {
@@ -81,7 +81,7 @@ it("alerts after exhausted retries and retains recovery until the deletion deadl
 });
 
 it("cancels future deliveries and removes their workflow storage when purging a period", async () => {
-	const { t, periodId } = await admissionPeriodFixture({ status: "closing" });
+	const { t, periodId } = await createPeriodFixture({ status: "closing" });
 	const jobId = await t.run((ctx) =>
 		startDelivery(ctx, {
 			periodId,
@@ -105,7 +105,7 @@ it("cancels future deliveries and removes their workflow storage when purging a 
 });
 
 it("restarts a failed native workflow once and retains successful idempotency", async () => {
-	const { t, admin, periodId } = await admissionPeriodFixture();
+	const { t, admin, periodId } = await createPeriodFixture();
 	const operation = {
 		kind: "sync_channel" as const,
 		periodId,
@@ -144,5 +144,5 @@ it("restarts a failed native workflow once and retains successful idempotency", 
 			idempotencyKey: operation.idempotencyKey,
 		}),
 	).toEqual({ queued: false });
-	expect(await t.run((ctx) => allOperations(ctx))).toHaveLength(1);
+	expect(await t.run((ctx) => loadOperations(ctx))).toHaveLength(1);
 });

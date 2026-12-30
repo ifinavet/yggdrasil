@@ -3,20 +3,20 @@ import {
 	type CompanyStats,
 	collectCompanyStats,
 	FIRST_INSIGHT_SEMESTER,
+	formatInsightSemester,
 	formatRating,
+	formatSemesterCode,
 	formatShare,
 	getAttendance,
 	getDemand,
 	type InsightSemester,
-	inSemester,
-	insightSemesters,
-	sameSemester,
-	semesterCode,
-	semesterName,
+	isSameSemester,
+	isSemesterEvent,
+	listInsightSemesters,
 	sumAdmissions,
 	sumSalesByProduct,
 } from "@workspace/shared/insight";
-import { hourStart, isSemesterRunning, latestSemester } from "@workspace/shared/time";
+import { getHourStart, getLatestSemester, isSemesterRunning } from "@workspace/shared/time";
 import { sum } from "@workspace/shared/utils";
 import type { FunctionReturnType } from "convex/server";
 import { pick } from "convex-helpers";
@@ -31,7 +31,7 @@ const MAX_HISTORY = 40;
 const HISTORY_FOR_ALL_INTERNALS = /^(?:event|listing|order|report)-/;
 
 const PATH = "/insight";
-const since = semesterName(FIRST_INSIGHT_SEMESTER).toLowerCase();
+const since = formatInsightSemester(FIRST_INSIGHT_SEMESTER).toLowerCase();
 
 const insight = api.engagement.insight;
 type Figures = {
@@ -51,10 +51,10 @@ const getShare = (part: number, whole: number) =>
 	whole > 0 ? formatShare(part / whole) : undefined;
 
 function getSemesterFigures(semester: InsightSemester, { events, students, revenue }: Figures) {
-	const code = semesterCode(semester);
+	const code = formatSemesterCode(semester);
 	const isInSemester = (row: { code: string }) => row.code === code;
-	const held = events.filter((event) => inSemester(event, semester));
-	const { rate, ...attendance } = getAttendance(held);
+	const heldEvents = events.filter((event) => isSemesterEvent(event, semester));
+	const { rate, ...attendance } = getAttendance(heldEvents);
 	const participation = students.participation.find(isInSemester);
 	const feedback = students.feedback.find(isInSemester);
 	const prikker = students.prikker.semesters.find(isInSemester);
@@ -62,9 +62,9 @@ function getSemesterFigures(semester: InsightSemester, { events, students, reven
 	const declines = revenue.declines.semesters.find(isInSemester);
 	const sales = revenue.rows.filter(isInSemester);
 	return {
-		eventsHeld: held.length,
-		registered: sum(held, ({ registered }) => registered),
-		...pick(getDemand(held), ["seats", "wanted"]),
+		eventsHeld: heldEvents.length,
+		registered: sum(heldEvents, ({ registered }) => registered),
+		...pick(getDemand(heldEvents), ["seats", "wanted"]),
 		attendance: rate === null ? "ikke ført" : { rate: formatShare(rate), ...attendance },
 		uniqueStudents: participation?.students,
 		firstTimeStudents: participation?.first,
@@ -85,18 +85,18 @@ export const statistics: Lookup = defineLookup({
 	description: `Hent tall per semester siden ${since}: arrangementer, påmeldte, plasser (seats), ønsket medregnet venteliste (wanted), oppmøte, ulike studenter, vurderinger, prikker, søkere til Navet, salg per produkt uten mva, tilbud bedrifter takket nei til, og hva som er avtalt for neste semester. Oppmøte er regnet av de påmeldte på arrangementene der alt oppmøte er ført (eligible av held).`,
 	input: noInput,
 	find: async (ctx) => {
-		const now = hourStart(Date.now());
+		const now = getHourStart(Date.now());
 		const [events, students, revenue] = await Promise.all([
 			ctx.runQuery(insight.events, { now }),
 			ctx.runQuery(insight.students, { now }),
 			ctx.runQuery(insight.revenue, { now }),
 		]);
-		const latest = latestSemester(now);
-		const semesters = insightSemesters(now)
+		const latest = getLatestSemester(now);
+		const semesters = listInsightSemesters(now)
 			.reverse()
 			.map((semester) => ({
-				semester: semesterName(semester),
-				finished: !(isSemesterRunning(now) && sameSemester(semester, latest)),
+				semester: formatInsightSemester(semester),
+				finished: !(isSemesterRunning(now) && isSameSemester(semester, latest)),
 				...getSemesterFigures(semester, { events, students, revenue }),
 			}));
 		const { target, ...confirmed } = pick(revenue.budget, [
@@ -108,7 +108,7 @@ export const statistics: Lookup = defineLookup({
 		return {
 			title: "Innsikt i Bifrost",
 			path: PATH,
-			data: [{ nextSemester: semesterName(target), ...confirmed }, ...semesters],
+			data: [{ nextSemester: formatInsightSemester(target), ...confirmed }, ...semesters],
 		};
 	},
 });
@@ -122,7 +122,7 @@ const getCompanyFigures = (stats: CompanyStats) => ({
 });
 
 async function getCompanyStats(ctx: ActionCtx) {
-	const now = hourStart(Date.now());
+	const now = getHourStart(Date.now());
 	const [events, { companies }] = await Promise.all([
 		ctx.runQuery(insight.events, { now }),
 		ctx.runQuery(insight.companies, { now }),
@@ -152,12 +152,12 @@ async function getCompany(ctx: ActionCtx, name: string) {
 	return await Promise.all(
 		found.slice(0, MAX_MATCHES).map(async ({ _id: companyId, name: title }) => {
 			const history = await ctx.runQuery(api.companies.history.getHistory, { companyId });
-			const own = stats.find(({ company }) => company.companyId === companyId);
+			const companyStats = stats.find(({ company }) => company.companyId === companyId);
 			return {
 				title,
 				path: PATH,
 				data: {
-					...(own && getCompanyFigures(own)),
+					...(companyStats && getCompanyFigures(companyStats)),
 					history: history
 						.filter(({ id }) => HISTORY_FOR_ALL_INTERNALS.test(id))
 						.slice(0, MAX_HISTORY)

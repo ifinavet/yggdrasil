@@ -5,7 +5,7 @@ import { Textarea } from "@workspace/ui/components/textarea";
 import { cn } from "@workspace/ui/lib/utils";
 import { Check } from "lucide-react";
 import { useState } from "react";
-import { fieldErrorText, QuestionBlock, questionIds } from "./question-block";
+import { buildQuestionIds, formatFieldError, QuestionBlock } from "./question-block";
 
 const ROW_CLASS =
 	"relative flex cursor-pointer items-center gap-3 rounded-xl border px-[14px] py-[13px] transition-[background-color,border-color] duration-150";
@@ -32,7 +32,7 @@ export function MultipleOptionsCard({
 	const [otherChecked, setOtherChecked] = useState(otherValue !== undefined);
 	const [otherText, setOtherText] = useState(otherValue ?? "");
 
-	const { promptId, errorId } = questionIds(field.name);
+	const { promptId, errorId } = buildQuestionIds(field.name);
 
 	const otherIndex = values.findIndex((value) => !options.includes(value));
 
@@ -63,7 +63,7 @@ export function MultipleOptionsCard({
 		field.removeValue(otherIndex);
 	};
 
-	const toggleOther = (checked: boolean) => {
+	const toggleOtherAnswer = (checked: boolean) => {
 		setOtherChecked(checked);
 
 		if (checked) {
@@ -81,7 +81,7 @@ export function MultipleOptionsCard({
 			number={number}
 			label={label}
 			invalid={invalid}
-			error={fieldErrorText(field)}
+			error={formatFieldError(field)}
 		>
 			<fieldset
 				aria-labelledby={promptId}
@@ -137,7 +137,7 @@ export function MultipleOptionsCard({
 						<Checkbox
 							id={`${field.name}_other`}
 							checked={otherChecked}
-							onCheckedChange={(next) => toggleOther(next === true)}
+							onCheckedChange={(next) => toggleOtherAnswer(next === true)}
 							className="peer sr-only"
 						/>
 						<span

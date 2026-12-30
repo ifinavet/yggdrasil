@@ -1,38 +1,38 @@
-import { semesterName } from "@workspace/shared/semester/labels";
+import { formatSemesterName } from "@workspace/shared/semester/labels";
 import {
 	DATE_PATTERNS,
 	formatDay,
 	formatOsloDate,
+	getDayTerm,
 	type SemesterRef,
-	termOfDay,
 } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
-import { dateCellParts } from "./company-application-format";
+import { formatDateCell } from "./company-application-format";
 
-export function offerDayHeading(date: string): string {
+export function formatOfferDayHeading(date: string): string {
 	return capitalize(formatDay(date, "long"));
 }
 
-export function pickableDayLabel(date: string): string {
-	return `${dateCellParts(date).weekday} ${formatDay(date, "dayMonth")}`;
+export function formatPickableDay(date: string): string {
+	return `${formatDateCell(date).weekday} ${formatDay(date, "dayMonth")}`;
 }
 
-export function dayInSentence(date: string): string {
-	return pickableDayLabel(date).toLowerCase();
+export function formatSentenceDay(date: string): string {
+	return formatPickableDay(date).toLowerCase();
 }
 
-export function osloDayMonth(epoch: number): string {
+export function formatOsloDayMonth(epoch: number): string {
 	return formatOsloDate(epoch, DATE_PATTERNS.dayMonth);
 }
 
-export function osloDayAndTime(epoch: number): string {
-	return `${osloDayMonth(epoch)} kl. ${formatOsloDate(epoch, DATE_PATTERNS.time)}`;
+export function formatOsloDayTime(epoch: number): string {
+	return `${formatOsloDayMonth(epoch)} kl. ${formatOsloDate(epoch, DATE_PATTERNS.time)}`;
 }
 
-export function offerSemesterName(
+export function formatOfferSemesterName(
 	{ semester, date }: { semester?: SemesterRef; date: string },
 	{ inSentence = false } = {},
 ): string {
-	const { term, year } = semester ?? termOfDay(date);
-	return semesterName(term, year, { inSentence });
+	const { term, year } = semester ?? getDayTerm(date);
+	return formatSemesterName(term, year, { inSentence });
 }

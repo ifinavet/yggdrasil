@@ -1,9 +1,9 @@
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
-import { literalUnion } from "../lib/validators";
+import { buildLiteralUnion } from "../lib/validators";
 import { AREA_KEYS } from "./scope";
 
-export const area = literalUnion(AREA_KEYS);
+export const area = buildLiteralUnion(AREA_KEYS);
 
 export const fileFields = {
 	driveId: v.string(),
@@ -23,7 +23,7 @@ export const toolCall = v.object({
 	detail: v.optional(v.string()),
 	links: v.optional(v.array(v.object({ title: v.string(), url: v.string() }))),
 	hiddenLinks: v.optional(v.number()),
-	outcome: v.optional(literalUnion(["empty", "failed"])),
+	outcome: v.optional(buildLiteralUnion(["empty", "failed"])),
 });
 
 export const answerFields = {
@@ -43,7 +43,7 @@ export const actionInput = v.record(v.string(), v.union(v.string(), v.number(), 
 
 export const proposalState = {
 	card,
-	status: literalUnion(["open", "done", "cancelled", "superseded"]),
+	status: buildLiteralUnion(["open", "done", "cancelled", "superseded"]),
 	isOutdated: v.optional(v.boolean()),
 };
 

@@ -1,10 +1,13 @@
 import type { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
-import { osloToday } from "@workspace/shared/time";
+import { getOsloDay } from "@workspace/shared/time";
 import type { FunctionReturnType } from "convex/server";
 import { addDays, parseISO } from "date-fns";
 
-export { ADMISSION_SCHEDULING_DEFAULTS as defaults, roomUrl } from "@workspace/shared/admissions";
+export {
+	ADMISSION_SCHEDULING_DEFAULTS as defaults,
+	buildRoomUrl,
+} from "@workspace/shared/admissions";
 
 export type Overview = NonNullable<FunctionReturnType<typeof api.admissions.queries.adminOverview>>;
 export type Candidate = Overview["candidates"][number];
@@ -28,25 +31,25 @@ export const offerLabels = {
 	expired: "Svarfristen er ute",
 };
 export const decisions = ["pending", "shortlist", "accepted", "rejected"] as const;
-export { decisionLocked } from "@workspace/shared/admissions";
+export { isDecisionLocked } from "@workspace/shared/admissions";
 export const decisionLabels: Record<Decision, string> = {
 	pending: "Til vurdering",
 	shortlist: "Videre",
 	accepted: "Tatt opp",
 	rejected: "Avslått",
 };
-export { minutesToClock as clock } from "@workspace/shared/time";
-export function firstSelectableDays(
+export { formatClockTime as clock } from "@workspace/shared/time";
+export function calculateMinimumDates(
 	dates: Readonly<{ applicationStart: string; applicationEnd: string; interviewStart: string }>,
 	today: Date,
 ) {
-	const first = parseISO(osloToday(today.getTime()));
-	const day = (value: string) => (value ? parseISO(value) : first);
+	const first = parseISO(getOsloDay(today.getTime()));
+	const parseDateOrToday = (value: string) => (value ? parseISO(value) : first);
 	return {
 		applicationStart: first,
-		applicationEnd: day(dates.applicationStart),
+		applicationEnd: parseDateOrToday(dates.applicationStart),
 		interviewStart: dates.applicationEnd ? addDays(parseISO(dates.applicationEnd), 1) : first,
-		interviewEnd: day(dates.interviewStart),
+		interviewEnd: parseDateOrToday(dates.interviewStart),
 	};
 }
 
@@ -72,7 +75,7 @@ export function watchInterviewStarts(
 	return () => clearTimeout(timer);
 }
 
-export function missingInterview(candidate: Candidate) {
+export function describeMissingInterview(candidate: Candidate) {
 	if (candidate.interviewStatus === "cancelled")
 		return {
 			label: "Avlyst",
@@ -86,7 +89,7 @@ export function missingInterview(candidate: Candidate) {
 	return { label: "Ikke tildelt", description: "Kandidaten har ikke fått en intervjutid ennå." };
 }
 
-export function publicationLabel(
+export function formatPublicationLabel(
 	interview: { _id: string; revision: number; publishedAt?: number },
 	jobs: readonly { kind: string; interviewId?: string; revision?: number; state: string }[],
 ) {
@@ -100,7 +103,7 @@ export function publicationLabel(
 	return interview.publishedAt === undefined ? "Utkast" : "Publisert";
 }
 
-export function decisionDelivery(
+export function getDecisionDeliveryState(
 	row: { _id: string; decisionRevision: number; decisionQueuedAt?: number },
 	jobs: readonly { kind: string; applicationId?: string; revision?: number; state: string }[],
 ) {

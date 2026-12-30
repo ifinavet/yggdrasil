@@ -9,7 +9,7 @@ import {
 	PopoverArrow,
 	PopoverContent,
 } from "@workspace/ui/components/popover";
-import { nextUnseenStep } from "@workspace/ui/lib/seen-steps";
+import { findNextUnseenStep } from "@workspace/ui/lib/seen-steps";
 import { useMutation, useQuery } from "convex/react";
 import { CircleHelp } from "lucide-react";
 import {
@@ -35,25 +35,25 @@ type Guide<Step extends string> = {
 };
 
 function useSeenGuideSteps(guide: GuideKey) {
-	const seen = useQuery(api.users.guides.queries.seen, { guide });
+	const seenSteps = useQuery(api.users.guides.queries.listSeenSteps, { guide });
 	const markSeenMutation = useMutation(api.users.guides.mutations.markSeen).withOptimisticUpdate(
 		(store, { step }) => {
-			const current = store.getQuery(api.users.guides.queries.seen, { guide });
+			const current = store.getQuery(api.users.guides.queries.listSeenSteps, { guide });
 			if (current && !current.includes(step))
-				store.setQuery(api.users.guides.queries.seen, { guide }, [...current, step]);
+				store.setQuery(api.users.guides.queries.listSeenSteps, { guide }, [...current, step]);
 		},
 	);
 	const resetMutation = useMutation(api.users.guides.mutations.reset).withOptimisticUpdate(
-		(store) => store.setQuery(api.users.guides.queries.seen, { guide }, []),
+		(store) => store.setQuery(api.users.guides.queries.listSeenSteps, { guide }, []),
 	);
 	const markSeen = useCallback(
 		(step: string) => {
-			if (seen && !seen.includes(step)) void markSeenMutation({ guide, step });
+			if (seenSteps && !seenSteps.includes(step)) void markSeenMutation({ guide, step });
 		},
-		[guide, seen, markSeenMutation],
+		[guide, seenSteps, markSeenMutation],
 	);
 	const reset = useCallback(() => void resetMutation({ guide }), [guide, resetMutation]);
-	return { seen: seen ?? null, markSeen, reset };
+	return { seen: seenSteps ?? null, markSeen, reset };
 }
 
 export function createGuide<Step extends string>({ steps, storageKey, hints }: GuideConfig<Step>) {
@@ -64,7 +64,7 @@ export function createGuide<Step extends string>({ steps, storageKey, hints }: G
 		children,
 	}: Readonly<{ available: ReadonlySet<Step>; children: ReactNode }>) {
 		const { seen, markSeen, reset } = useSeenGuideSteps(storageKey);
-		const active = seen ? nextUnseenStep(steps, available, seen) : null;
+		const active = seen ? findNextUnseenStep(steps, available, seen) : null;
 		const guide = useMemo(() => ({ active, markSeen, replay: reset }), [active, markSeen, reset]);
 		return <GuideContext.Provider value={guide}>{children}</GuideContext.Provider>;
 	}

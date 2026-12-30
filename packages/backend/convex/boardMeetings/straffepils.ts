@@ -1,19 +1,19 @@
-import { osloToday } from "@workspace/shared/time";
+import { getOsloDay } from "@workspace/shared/time";
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../functions";
-import { fullName } from "../users/names";
-import { upcomingMeetings } from "./helper";
+import { formatFullName } from "../users/names";
+import { findUpcomingMeetings } from "./helper";
 import { type Meeting, startEpoch } from "./rules";
 
 export async function findNextMeeting(ctx: QueryCtx, now: number) {
-	const meetings = await upcomingMeetings(ctx, osloToday(now));
+	const meetings = await findUpcomingMeetings(ctx, getOsloDay(now));
 	return meetings.find((meeting) => !meeting.cancelled && startEpoch(meeting) > now);
 }
 
 export async function listInternalNames(ctx: QueryCtx) {
 	const internals = await ctx.db.query("internals").collect();
 	const users = await Promise.all(internals.map(({ userId }) => ctx.db.get(userId)));
-	return users.flatMap((user) => (user ? [{ userId: user._id, name: fullName(user) }] : []));
+	return users.flatMap((user) => (user ? [{ userId: user._id, name: formatFullName(user) }] : []));
 }
 
 export async function countStraffepils(ctx: QueryCtx, meeting: Meeting) {

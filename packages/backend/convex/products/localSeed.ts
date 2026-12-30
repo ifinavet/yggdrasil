@@ -1,7 +1,7 @@
 import { ConvexError } from "convex/values";
 import { isLocalDevelopment } from "../auth/local";
 
-export function seededRandom(seed: number) {
+export function createSeededRandom(seed: number) {
 	let state = seed;
 	return () => {
 		state = (state + 0x6d2b79f5) % 2 ** 32;
@@ -11,7 +11,7 @@ export function seededRandom(seed: number) {
 	};
 }
 
-export function logoSvg(name: string, hue: number) {
+export function buildLogoSvg(name: string, hue: number) {
 	const initials = name
 		.split(" ")
 		.map((word) => word[0])
@@ -20,11 +20,11 @@ export function logoSvg(name: string, hue: number) {
 	return `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120" viewBox="0 0 240 120"><rect width="240" height="120" rx="16" fill="hsl(${hue} 55% 42%)"/><text x="120" y="76" font-family="sans-serif" font-size="48" font-weight="700" fill="white" text-anchor="middle">${initials}</text></svg>`;
 }
 
-export function requireLocal() {
+export function requireLocalDeployment() {
 	if (!isLocalDevelopment()) throw new ConvexError("Lokale testdata kan bare lages lokalt.");
 }
 
-export function randomTools(next: () => number) {
+export function createRandomTools(next: () => number) {
 	return {
 		next,
 		between: ({ min, max }: { min: number; max: number }) =>

@@ -13,7 +13,7 @@ import { api } from "../_generated/api";
 import { cancelInvoice, findInvoice } from "../invoicing/schedule";
 import { syncEventInvoice } from "./events";
 
-async function confirmedApplicationSetup({ mainSponsor }: { mainSponsor: boolean }) {
+async function createConfirmedFixture({ mainSponsor }: { mainSponsor: boolean }) {
 	const { t, companyId } = await setup();
 	await t.run((ctx) => ctx.db.patch(companyId, { orgNumber: 924773189, mainSponsor }));
 	const editorUser = await insertUser(t, "kari@ifinavet.no");
@@ -62,7 +62,7 @@ const assignDate = api.semesterPlanning.applications.mutations.assignDate;
 
 describe("invoices for planned events", () => {
 	it("schedules an invoice when a company without a sponsor deal gets its event", async () => {
-		const { t, applicationId, editor } = await confirmedApplicationSetup({ mainSponsor: false });
+		const { t, applicationId, editor } = await createConfirmedFixture({ mainSponsor: false });
 		await editor.mutation(createEvent, { applicationId });
 
 		const invoice = await t.run((ctx) =>
@@ -75,7 +75,7 @@ describe("invoices for planned events", () => {
 	});
 
 	it("schedules no invoice for the main partner's event", async () => {
-		const { t, applicationId, editor } = await confirmedApplicationSetup({ mainSponsor: true });
+		const { t, applicationId, editor } = await createConfirmedFixture({ mainSponsor: true });
 		await editor.mutation(createEvent, { applicationId });
 
 		expect(await t.run((ctx) => ctx.db.query("invoices").collect())).toEqual([]);
@@ -106,7 +106,7 @@ describe("invoices for planned events", () => {
 	])(
 		"starts over when $host gets a new event after giving up the date",
 		async ({ sponsor, expected }) => {
-			const { t, companyId, applicationId, editor } = await confirmedApplicationSetup({
+			const { t, companyId, applicationId, editor } = await createConfirmedFixture({
 				mainSponsor: false,
 			});
 			await editor.mutation(createEvent, { applicationId });
@@ -124,7 +124,7 @@ describe("invoices for planned events", () => {
 	);
 
 	it("cancels a pending invoice when the event moves after the company became main partner", async () => {
-		const { t, companyId, applicationId, editor, admin } = await confirmedApplicationSetup({
+		const { t, companyId, applicationId, editor, admin } = await createConfirmedFixture({
 			mainSponsor: false,
 		});
 		await editor.mutation(createEvent, { applicationId });
@@ -150,7 +150,7 @@ describe("invoices for planned events", () => {
 			vi.useRealTimers();
 		});
 		vi.setSystemTime(new Date("2027-01-02T00:00:00Z"));
-		const { t, companyId, applicationId, editor, admin } = await confirmedApplicationSetup({
+		const { t, companyId, applicationId, editor, admin } = await createConfirmedFixture({
 			mainSponsor: false,
 		});
 		await editor.mutation(createEvent, { applicationId });
@@ -174,7 +174,7 @@ describe("updateMainSponsor", () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		try {
 			vi.setSystemTime(new Date("2027-01-02T00:00:00Z"));
-			const { t, companyId, applicationId, editor, admin } = await confirmedApplicationSetup({
+			const { t, companyId, applicationId, editor, admin } = await createConfirmedFixture({
 				mainSponsor: false,
 			});
 			await editor.mutation(createEvent, { applicationId });
@@ -200,7 +200,7 @@ describe("updateMainSponsor", () => {
 		vi.useFakeTimers();
 		try {
 			vi.setSystemTime(new Date("2027-01-02T00:00:00Z"));
-			const { t, companyId, applicationId, editor, admin } = await confirmedApplicationSetup({
+			const { t, companyId, applicationId, editor, admin } = await createConfirmedFixture({
 				mainSponsor: false,
 			});
 			await editor.mutation(createEvent, { applicationId });
@@ -217,9 +217,9 @@ describe("updateMainSponsor", () => {
 	});
 
 	describe("when an event starts before its page is reconciled", () => {
-		async function deferredSetup() {
+		async function createDeferredFixture() {
 			vi.setSystemTime(new Date("2027-01-02T00:00:00Z"));
-			const setup = await confirmedApplicationSetup({ mainSponsor: false });
+			const setup = await createConfirmedFixture({ mainSponsor: false });
 			const { t, companyId, applicationId, editor, admin } = setup;
 			await editor.mutation(createEvent, { applicationId });
 			for (let i = 0; i < 50; i++) await insertEvent(t, companyId);
@@ -239,14 +239,14 @@ describe("updateMainSponsor", () => {
 		const during = new Date("2027-02-10T00:00:00Z");
 
 		it("keeps the exemption from when the sponsor changed", async () => {
-			const { t, lookup } = await deferredSetup();
+			const { t, lookup } = await createDeferredFixture();
 			vi.setSystemTime(during);
 			await t.finishAllScheduledFunctions(vi.runAllTimers);
 			expect(await lookup()).toMatchObject({ status: "cancelled", cancelledForSponsor: true });
 		});
 
 		it("refuses to register the exempt invoice before its page is reconciled", async () => {
-			const { admin, lookup } = await deferredSetup();
+			const { admin, lookup } = await createDeferredFixture();
 			vi.setSystemTime(during);
 			const invoice = await lookup();
 			if (!invoice) throw new Error("Expected invoice");
@@ -261,7 +261,7 @@ describe("updateMainSponsor", () => {
 		});
 
 		it("keeps the exemption when the sponsor changes again before the page runs", async () => {
-			const { t, companyId, admin, lookup } = await deferredSetup();
+			const { t, companyId, admin, lookup } = await createDeferredFixture();
 			vi.setSystemTime(during);
 			const nextCompanyId = await insertNextSponsor(t, companyId);
 			await admin.mutation(api.companies.mutations.updateMainSponsor, {
@@ -288,9 +288,9 @@ describe("updateMainSponsor", () => {
 		const basis = "Avtale signert 01.08.2026";
 		const AFTER_START = new Date("2027-02-10T00:00:00Z");
 
-		async function legacySetup() {
+		async function createLegacyFixture() {
 			vi.setSystemTime(new Date("2027-01-02T00:00:00Z"));
-			const fixture = await confirmedApplicationSetup({ mainSponsor: false });
+			const fixture = await createConfirmedFixture({ mainSponsor: false });
 			const { t, companyId, applicationId, editor, admin } = fixture;
 			await editor.mutation(createEvent, { applicationId });
 			for (let i = 0; i < 50; i++) await insertEvent(t, companyId);
@@ -303,7 +303,7 @@ describe("updateMainSponsor", () => {
 				return invoice;
 			};
 			const args = { invoiceId: (await lookup())._id };
-			const expectHeld = async () => {
+			const expectPendingInvoice = async () => {
 				expect((await lookup()).status).toBe("pending");
 				expect(await admin.query(api.invoicing.admin.get, args)).toMatchObject({
 					invoice: { issue: "Startdatoen for hovedsponsoravtalen er ikke bekreftet." },
@@ -313,7 +313,7 @@ describe("updateMainSponsor", () => {
 					"Startdatoen for hovedsponsoravtalen er ikke bekreftet.",
 				);
 			};
-			return { ...fixture, args, lookup, expectHeld };
+			return { ...fixture, args, lookup, expectPendingInvoice };
 		}
 		beforeEach(() => {
 			vi.useFakeTimers();
@@ -323,12 +323,13 @@ describe("updateMainSponsor", () => {
 		});
 
 		it("holds an invoice for an event that started before the sponsor was saved", async () => {
-			const { t, companyId, editor, admin, lookup, expectHeld } = await legacySetup();
+			const { t, companyId, editor, admin, lookup, expectPendingInvoice } =
+				await createLegacyFixture();
 			vi.setSystemTime(AFTER_START);
-			await expectHeld();
+			await expectPendingInvoice();
 			await admin.mutation(update, { companyId });
 			await t.finishAllScheduledFunctions(vi.runAllTimers);
-			await expectHeld();
+			await expectPendingInvoice();
 
 			await expect(
 				editor.mutation(confirm, { companyId, startDate: "2026-08-01", basis }),
@@ -336,7 +337,7 @@ describe("updateMainSponsor", () => {
 			for (const startDate of ["2027-02-30", "2027-02-11"]) {
 				await expect(admin.mutation(confirm, { companyId, startDate, basis })).rejects.toThrow();
 			}
-			await expectHeld();
+			await expectPendingInvoice();
 			await admin.mutation(confirm, { companyId, startDate: "2027-02-09", basis });
 			await t.finishAllScheduledFunctions(vi.runAllTimers);
 			expect(await lookup()).toMatchObject({ status: "cancelled", cancelledForSponsor: true });
@@ -346,10 +347,11 @@ describe("updateMainSponsor", () => {
 		});
 
 		it("rejects a start date without a basis and stores the basis with who and when", async () => {
-			const { t, companyId, adminId, admin, expectHeld } = await legacySetup();
+			const { t, companyId, adminId, admin, expectPendingInvoice } = await createLegacyFixture();
 			vi.setSystemTime(AFTER_START);
 			const startDate = "2027-02-09";
-			const periods = () => t.run(async (ctx) => (await ctx.db.get(companyId))?.sponsorPeriods);
+			const loadSponsorPeriods = () =>
+				t.run(async (ctx) => (await ctx.db.get(companyId))?.sponsorPeriods);
 
 			await expect(admin.mutation(confirm, { companyId, startDate } as never)).rejects.toThrow(
 				"basis",
@@ -359,8 +361,8 @@ describe("updateMainSponsor", () => {
 					admin.mutation(confirm, { companyId, startDate, basis: missing }),
 				).rejects.toThrow("Oppgi hva startdatoen bygger på");
 			}
-			expect(await periods()).toBeNull();
-			await expectHeld();
+			expect(await loadSponsorPeriods()).toBeNull();
+			await expectPendingInvoice();
 
 			await admin.mutation(confirm, { companyId, startDate, basis: ` ${basis} ` });
 			const saved = [
@@ -373,29 +375,30 @@ describe("updateMainSponsor", () => {
 					},
 				},
 			];
-			expect(await periods()).toEqual(saved);
+			expect(await loadSponsorPeriods()).toEqual(saved);
 			await admin.mutation(update, { companyId });
-			expect(await periods()).toEqual(saved);
+			expect(await loadSponsorPeriods()).toEqual(saved);
 		});
 
 		it("keeps holding it when the sponsor changes while pages are waiting", async () => {
-			const { t, companyId, admin, lookup, expectHeld } = await legacySetup();
+			const { t, companyId, admin, lookup, expectPendingInvoice } = await createLegacyFixture();
 			vi.setSystemTime(AFTER_START);
 			await admin.mutation(update, { companyId });
 			const nextCompanyId = await insertNextSponsor(t, companyId);
 			await admin.mutation(update, { companyId: nextCompanyId });
-			await expectHeld();
+			await expectPendingInvoice();
 			await t.finishAllScheduledFunctions(vi.runAllTimers);
-			await expectHeld();
+			await expectPendingInvoice();
 			await admin.mutation(confirm, { companyId, startDate: "2026-08-01", basis });
 			await t.finishAllScheduledFunctions(vi.runAllTimers);
 			expect(await lookup()).toMatchObject({ status: "cancelled", cancelledForSponsor: true });
 		});
 
 		it("releases the invoice when the confirmed start is after the event", async () => {
-			const { t, companyId, admin, args, lookup, expectHeld } = await legacySetup();
+			const { t, companyId, admin, args, lookup, expectPendingInvoice } =
+				await createLegacyFixture();
 			vi.setSystemTime(AFTER_START);
-			await expectHeld();
+			await expectPendingInvoice();
 			await admin.mutation(confirm, { companyId, startDate: "2027-02-10", basis });
 			await t.finishAllScheduledFunctions(vi.runAllTimers);
 			await admin.mutation(api.invoicing.admin.markSent, args);
@@ -405,7 +408,7 @@ describe("updateMainSponsor", () => {
 		it.each(["missing", "exempt"] as const)(
 			"bills an event before the confirmed start when its invoice was %s",
 			async (before) => {
-				const { t, companyId, applicationId, admin, args, lookup } = await legacySetup();
+				const { t, companyId, applicationId, admin, args, lookup } = await createLegacyFixture();
 				const source = { kind: "companyApplication", applicationId } as const;
 				if (before === "missing") await t.run((ctx) => ctx.db.delete(args.invoiceId));
 				else {
@@ -426,7 +429,7 @@ describe("updateMainSponsor", () => {
 		);
 
 		it("offers the start date once an event cancelled for the sponsor is delivered", async () => {
-			const { t, companyId, applicationId, admin, args, lookup } = await legacySetup();
+			const { t, companyId, applicationId, admin, args, lookup } = await createLegacyFixture();
 			await t.run(async (ctx) => {
 				const application = await ctx.db.get(applicationId);
 				if (!application) throw new Error("Expected application");
@@ -455,7 +458,7 @@ describe("updateMainSponsor", () => {
 		});
 
 		it("keeps an invoice cancelled for the sponsor closed when the company is deleted", async () => {
-			const { t, companyId, applicationId, admin, args, lookup } = await legacySetup();
+			const { t, companyId, applicationId, admin, args, lookup } = await createLegacyFixture();
 			const sync = () =>
 				t.run(async (ctx) => {
 					const application = await ctx.db.get(applicationId);
@@ -472,7 +475,7 @@ describe("updateMainSponsor", () => {
 		});
 
 		it("shows a blocked invoice when a past event is first recorded", async () => {
-			const { t, applicationId, companyId, admin, args } = await legacySetup();
+			const { t, applicationId, companyId, admin, args } = await createLegacyFixture();
 			await t.run((ctx) => ctx.db.delete(args.invoiceId));
 			vi.setSystemTime(AFTER_START);
 			await t.run(async (ctx) => {
@@ -490,7 +493,7 @@ describe("updateMainSponsor", () => {
 		});
 
 		it("keeps the invoice blocked when the company is deleted before it is settled", async () => {
-			const { t, companyId, applicationId, admin, args, lookup } = await legacySetup();
+			const { t, companyId, applicationId, admin, args, lookup } = await createLegacyFixture();
 			vi.setSystemTime(AFTER_START);
 			await admin.mutation(update, { companyId });
 			await admin.mutation(api.companies.mutations.remove, { id: companyId });
@@ -520,7 +523,7 @@ describe("updateMainSponsor", () => {
 			vi.useRealTimers();
 		});
 		vi.setSystemTime(new Date("2027-01-02T00:00:00Z"));
-		const { t, companyId, applicationId, editor, admin } = await confirmedApplicationSetup({
+		const { t, companyId, applicationId, editor, admin } = await createConfirmedFixture({
 			mainSponsor: false,
 		});
 		await editor.mutation(createEvent, { applicationId });
@@ -536,7 +539,7 @@ describe("updateMainSponsor", () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		try {
 			vi.setSystemTime(new Date("2027-01-02T00:00:00Z"));
-			const { t, companyId, applicationId, editor, admin } = await confirmedApplicationSetup({
+			const { t, companyId, applicationId, editor, admin } = await createConfirmedFixture({
 				mainSponsor: state === "missing" || state === "past",
 			});
 			await editor.mutation(createEvent, { applicationId });

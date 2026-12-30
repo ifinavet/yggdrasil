@@ -1,13 +1,13 @@
-import { registrantTotals } from "@workspace/shared/feedback/report";
+import { calculateRegistrantTotals } from "@workspace/shared/feedback/report";
 import { toBase64 } from "@workspace/shared/utils";
 import { describe, expect, it } from "vitest";
 
 const DESIGN = "Informatikk: design, bruk og interaksjon";
 const LANGUAGE = "Informatikk: språkteknologi";
 
-describe("registrantTotals", () => {
+describe("calculateRegistrantTotals", () => {
 	it("sums years per degree and adds a program up across degrees, largest first", () => {
-		const totals = registrantTotals({
+		const totals = calculateRegistrantTotals({
 			Bachelor: {
 				[toBase64(LANGUAGE)]: { "1": 1, "3": 2 },
 				[toBase64(DESIGN)]: { "2": 2 },
@@ -36,10 +36,10 @@ describe("registrantTotals", () => {
 	});
 
 	it("keeps a degree without programs at zero and handles no registrants", () => {
-		expect(registrantTotals({ PhD: {} })).toEqual({
+		expect(calculateRegistrantTotals({ PhD: {} })).toEqual({
 			degreeTotals: [{ degree: "phd", num: 0, fill: "var(--color-phd)" }],
 			programTotals: [],
 		});
-		expect(registrantTotals({})).toEqual({ degreeTotals: [], programTotals: [] });
+		expect(calculateRegistrantTotals({})).toEqual({ degreeTotals: [], programTotals: [] });
 	});
 });

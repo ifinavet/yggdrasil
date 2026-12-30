@@ -2,13 +2,13 @@ import { maskEmail } from "@workspace/shared/companies/billing-address";
 import {
 	type ApplicationForm,
 	applicationFormSchema,
+	getStudentCapIssue,
 	MISSING_PRODUCT,
-	studentCapIssue,
 } from "@workspace/shared/semester/application";
 import { createConfirmEmail } from "@workspace/shared/semester/confirm-email";
 import { formatOrderAlert } from "@workspace/shared/slack/alerts";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
-import { osloToday } from "@workspace/shared/time";
+import { getOsloDay } from "@workspace/shared/time";
 import { ConvexError, type Infer, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
@@ -20,7 +20,7 @@ import {
 } from "../../companies/billingAddresses";
 import { deleteUnreferencedLogo } from "../../companies/logos";
 import { requireCompanyProfile } from "../../companies/newCompany";
-import { openUpdateRequest, requestedChanges } from "../../companies/updateRequests";
+import { openUpdateRequest, sanitizeCompanyChanges } from "../../companies/updateRequests";
 import { purge, withDeleted } from "../../deletions/database";
 import {
 	type DatabaseReader,
@@ -31,12 +31,12 @@ import {
 	query,
 } from "../../functions";
 import {
-	closedLinkStates,
-	confirmationFields,
-	confirmationState,
-	validEmailToken,
+	buildClosedLinkStates,
+	buildConfirmationFields,
+	getConfirmationState,
+	isValidEmailToken,
 } from "../../lib/emailConfirmation";
-import { bifrostOrigin } from "../../lib/origins";
+import { getBifrostOrigin } from "../../lib/origins";
 import { hashLinkToken } from "../../lib/tokens";
 import { parseOrThrow } from "../../lib/validators";
 import { getProductOrThrow } from "../../products/helpers";
@@ -53,7 +53,7 @@ export function parseApplicationForm(form: unknown): ApplicationForm {
 	return parseOrThrow(applicationFormSchema, form, "Søknaden er ugyldig.");
 }
 
-async function refusal(
+async function findRefusalReason(
 	ctx: QueryCtx,
 	semester: Doc<"semesters"> | null,
 	dates: readonly string[],
@@ -77,16 +77,16 @@ async function addConfirmation(
 	pendingId: Id<"pendingCompanyApplications">,
 	token: string,
 ) {
-	const fields = await confirmationFields(token, Date.now());
+	const fields = await buildConfirmationFields(token, Date.now());
 	await ctx.db.insert("companyApplicationConfirmations", { pendingId, ...fields });
 	await ctx.scheduler.runAt(
 		fields.expiresAt,
-		internal.semesterPlanning.applications.confirmation.purgeExpired,
+		internal.semesterPlanning.applications.confirmation.purgeExpiredConfirmations,
 		{ pendingId },
 	);
 }
 
-const emailTo = v.union(
+const emailRecipient = v.union(
 	v.null(),
 	v.object({
 		email: v.string(),
@@ -114,7 +114,7 @@ async function deleteFormLogos(
 	await deleteUnreferencedLogo(ctx, form.companyChanges?.logo);
 }
 
-export const savePending = internalMutation({
+export const savePendingApplication = internalMutation({
 	args: {
 		semesterId: v.id("semesters"),
 		form: applicationForm,
@@ -122,7 +122,7 @@ export const savePending = internalMutation({
 		registry: brregSnapshotAtSubmission,
 		token: v.string(),
 	},
-	returns: emailTo,
+	returns: emailRecipient,
 	handler: async (ctx, { semesterId, form, submissionId, registry, token }) => {
 		const received = await ctx.db
 			.query("companyApplications")
@@ -130,19 +130,19 @@ export const savePending = internalMutation({
 			.first();
 		if (received) return null;
 
-		const already = await ctx.db
+		const pendingSubmission = await ctx.db
 			.query("pendingCompanyApplications")
 			.withIndex("by_submissionId", (q) => q.eq("submissionId", submissionId))
 			.unique();
-		if (already?.applicationId) return null;
+		if (pendingSubmission?.applicationId) return null;
 
 		const parsed = parseApplicationForm(form);
 		const now = Date.now();
-		const reason = await refusal(
+		const reason = await findRefusalReason(
 			ctx,
 			await ctx.db.get(semesterId),
 			parsed.availableDates,
-			osloToday(now),
+			getOsloDay(now),
 		);
 		if (reason) throw new ConvexError(reason);
 
@@ -150,13 +150,13 @@ export const savePending = internalMutation({
 		if (!product?.active || product.category !== "event" || product.unitPriceOre === undefined) {
 			throw new ConvexError(MISSING_PRODUCT);
 		}
-		const capIssue = studentCapIssue(product, parsed.maxStudents);
+		const capIssue = getStudentCapIssue(product, parsed.maxStudents);
 		if (capIssue) throw new ConvexError(capIssue);
 
 		const company = await findCompanyProfile(ctx, parsed);
 		if (!company && !parsed.newCompany) throw new ConvexError(MISSING_COMPANY_PROFILE);
 		const newCompany = parsed.newCompany && (await requireCompanyProfile(ctx, parsed.newCompany));
-		const companyChanges = await requestedChanges(ctx, parsed.companyChanges);
+		const companyChanges = await sanitizeCompanyChanges(ctx, parsed.companyChanges);
 
 		const { addressId } = form.billing;
 		if (addressId) await requireBillingAddress(ctx, company?._id, addressId);
@@ -174,13 +174,13 @@ export const savePending = internalMutation({
 			productPriceOre: product.unitPriceOre,
 		};
 		let pendingId: Id<"pendingCompanyApplications">;
-		if (already) {
-			if (already.form.contact.email !== parsed.contact.email) {
-				await eraseConfirmations(ctx, already._id);
+		if (pendingSubmission) {
+			if (pendingSubmission.form.contact.email !== parsed.contact.email) {
+				await eraseConfirmations(ctx, pendingSubmission._id);
 			}
-			await ctx.db.patch(already._id, answers);
-			await deleteFormLogos(ctx, already);
-			pendingId = already._id;
+			await ctx.db.patch(pendingSubmission._id, answers);
+			await deleteFormLogos(ctx, pendingSubmission);
+			pendingId = pendingSubmission._id;
 		} else {
 			pendingId = await ctx.db.insert("pendingCompanyApplications", { submissionId, ...answers });
 		}
@@ -199,11 +199,11 @@ export function listConfirmations(db: DatabaseReader, pendingId: Id<"pendingComp
 async function eraseConfirmations(
 	ctx: MutationCtx,
 	pendingId: Id<"pendingCompanyApplications">,
-	keepUnexpired = false,
+	shouldKeepUnexpired = false,
 ): Promise<boolean> {
 	const now = Date.now();
 	const confirmations = await listConfirmations(withDeleted(ctx), pendingId);
-	if (keepUnexpired && confirmations.some((confirmation) => confirmation.expiresAt > now)) {
+	if (shouldKeepUnexpired && confirmations.some((confirmation) => confirmation.expiresAt > now)) {
 		return false;
 	}
 	await Promise.all(confirmations.map((confirmation) => purge(ctx, confirmation._id)));
@@ -212,7 +212,7 @@ async function eraseConfirmations(
 
 export const addConfirmationToken = internalMutation({
 	args: { submissionId: v.string(), token: v.string() },
-	returns: emailTo,
+	returns: emailRecipient,
 	handler: async (ctx, { submissionId, token }) => {
 		const pending = await ctx.db
 			.query("pendingCompanyApplications")
@@ -230,7 +230,7 @@ export const addConfirmationToken = internalMutation({
 });
 
 async function openLink(ctx: QueryCtx, token: string, now: number) {
-	if (!validEmailToken(token)) return { state: "invalid" as const };
+	if (!isValidEmailToken(token)) return { state: "invalid" as const };
 	const tokenHash = await hashLinkToken(token);
 	const confirmation = await ctx.db
 		.query("companyApplicationConfirmations")
@@ -238,7 +238,7 @@ async function openLink(ctx: QueryCtx, token: string, now: number) {
 		.unique();
 	const pending = confirmation ? await ctx.db.get(confirmation.pendingId) : null;
 	if (!confirmation || !pending) return { state: "invalid" as const };
-	if (confirmationState(confirmation, now) === "expired") return { state: "expired" as const };
+	if (getConfirmationState(confirmation, now) === "expired") return { state: "expired" as const };
 	if (pending.applicationId) return { state: "confirmed" as const, pending };
 	return { state: "pending" as const, confirmation, pending };
 }
@@ -279,11 +279,11 @@ async function buildReceipt(
 				? { ...billing, email: maskEmail(billing.email) }
 				: billing,
 		applicationDeadline: deadline,
-		late: deadline !== undefined && osloToday(pending.submittedAt) > deadline,
+		late: deadline !== undefined && getOsloDay(pending.submittedAt) > deadline,
 	};
 }
 
-const closedLink = closedLinkStates(receipt);
+const closedLink = buildClosedLinkStates(receipt);
 
 export const link = query({
 	args: { token: v.string() },
@@ -306,11 +306,11 @@ export const confirm = mutation({
 		if (link.state === "expired" || link.state === "invalid") return { state: link.state };
 		if (link.state === "pending") {
 			const { confirmation, pending } = link;
-			const reason = await refusal(
+			const reason = await findRefusalReason(
 				ctx,
 				await ctx.db.get(pending.semesterId),
 				pending.form.availableDates,
-				osloToday(pending.submittedAt),
+				getOsloDay(pending.submittedAt),
 			);
 			if (reason) return { state: "refused" as const, message: reason };
 
@@ -361,7 +361,7 @@ async function receiveApplication(
 				.filter(Boolean)
 				.join("\n"),
 			estimatedRevenueOre: pending.productPriceOre,
-			url: `${bifrostOrigin()}/semesterplan/soknad/${applicationId}`,
+			url: `${getBifrostOrigin()}/semesterplan/soknad/${applicationId}`,
 		}),
 	});
 	return applicationId;
@@ -375,12 +375,12 @@ async function countUnconfirmedApplication(ctx: MutationCtx, semesterId: Id<"sem
 	});
 }
 
-export const purgeExpired = internalMutation({
+export const purgeExpiredConfirmations = internalMutation({
 	args: { pendingId: v.id("pendingCompanyApplications") },
 	returns: v.null(),
 	handler: async (ctx, { pendingId }) => {
-		const erased = await eraseConfirmations(ctx, pendingId, true);
-		const pending = erased ? await withDeleted(ctx).get(pendingId) : null;
+		const isErased = await eraseConfirmations(ctx, pendingId, true);
+		const pending = isErased ? await withDeleted(ctx).get(pendingId) : null;
 		if (pending) {
 			if (!pending.applicationId) await countUnconfirmedApplication(ctx, pending.semesterId);
 			await purge(ctx, pendingId);
@@ -389,3 +389,5 @@ export const purgeExpired = internalMutation({
 		return null;
 	},
 });
+
+export { purgeExpiredConfirmations as purgeExpired, savePendingApplication as savePending };

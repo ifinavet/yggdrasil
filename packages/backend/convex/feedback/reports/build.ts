@@ -1,26 +1,26 @@
 import { feedbackFieldsSchema } from "@workspace/shared/feedback";
 import { addResponseToReport, createReportQuestions } from "@workspace/shared/feedback/report";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
-import { feedbackRetentionAt } from "@workspace/shared/time";
+import { calculateFeedbackRetention } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { getRegistrantStatistics } from "../../events/registrations/statistics";
-import { feedbackReportReadyMessage, reportReadyText } from "../../events/slack/messages";
+import { formatReportReadyMessage, formatReportReadyText } from "../../events/slack/messages";
 import { queueEventNotification } from "../../events/slack/state";
 import { internalMutation, type MutationCtx, mutation } from "../../functions";
 import { requireReportAccess } from "./access";
-import { reportForCampaign } from "./helpers";
+import { findCampaignReport } from "./helpers";
 
 export async function prepareReport(ctx: MutationCtx, campaignId: Id<"feedbackCampaigns">) {
-	const existing = await reportForCampaign(ctx, campaignId);
+	const existing = await findCampaignReport(ctx, campaignId);
 	if (existing) return existing._id;
 	const campaign = await ctx.db.get(campaignId);
 	if (campaign?.status !== "closed" || !campaign.formVersionId || campaign.retainedAt !== undefined)
 		throw new ConvexError("Rapporten blir tilgjengelig når innsamlingen er avsluttet.");
 	const formVersionId = campaign.formVersionId;
 	const retentionAt =
-		campaign.retentionAt ?? feedbackRetentionAt(campaign.closedAt ?? campaign.closesAt);
+		campaign.retentionAt ?? calculateFeedbackRetention(campaign.closedAt ?? campaign.closesAt);
 	if (Date.now() >= retentionAt) throw new ConvexError("Lagringstiden for rapporten er utløpt.");
 	const event = await ctx.db.get(campaign.eventId);
 	if (!event) throw new ConvexError("Arrangementet finnes ikke.");
@@ -84,13 +84,13 @@ async function notifyReportReady(
 		ctx,
 		report.eventId,
 		`report-ready:${report._id}`,
-		reportReadyText(totalResponses),
+		formatReportReadyText(totalResponses),
 	);
 	if (totalResponses > 0) {
 		await ctx.scheduler.runAfter(0, internal.iam.notifications.sendMessage, {
 			channel: SYSTEM_ALERTS_CHANNEL,
 			clientMsgId: `feedback-report-${report._id}`,
-			text: feedbackReportReadyMessage({
+			text: formatReportReadyMessage({
 				_id: report.eventId,
 				title: report.eventTitle,
 			}),

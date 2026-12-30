@@ -1,4 +1,4 @@
-import { admissionsChannelNames } from "@workspace/shared/slack/channels";
+import { buildAdmissionsChannelNames } from "@workspace/shared/slack/channels";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { postSlackNotice } from "../../../iam/slack";
 import { archiveAdmissionsChannel, ensureAdmissionsChannel, type Slack } from "../slack";
@@ -14,7 +14,7 @@ const period = {
 function fakeSlack(overrides: Partial<Slack> = {}) {
 	return {
 		ensurePrivateChannel: vi.fn().mockResolvedValue("channel-id"),
-		channelInfo: vi.fn().mockResolvedValue({ purpose: { value: "admissions:admissions-id" } }),
+		loadChannelInfo: vi.fn().mockResolvedValue({ purpose: { value: "admissions:admissions-id" } }),
 		setChannelPurpose: vi.fn().mockResolvedValue(undefined),
 		lookupByEmail: vi.fn(async (email: string) =>
 			email.startsWith("missing") ? null : `U-${email}`,
@@ -41,7 +41,7 @@ describe("admissions Slack delivery", () => {
 				vi.fn(),
 			),
 		).resolves.toBe("channel-id");
-		expect(slack.channelInfo).toHaveBeenCalledWith("channel-id");
+		expect(slack.loadChannelInfo).toHaveBeenCalledWith("channel-id");
 		expect(slack.ensurePrivateChannel).toHaveBeenCalledWith(
 			"h26-opptak",
 			"admissions:admissions-id",
@@ -57,23 +57,28 @@ describe("admissions Slack delivery", () => {
 	});
 
 	it("persists managed membership before and after reconciliation", async () => {
-		const persistManaged = vi.fn().mockResolvedValue(undefined);
+		const persistManagedMembers = vi.fn().mockResolvedValue(undefined);
 		const slack = fakeSlack({
 			reconcileChannelMembers: vi.fn(async (_channel, desired, managed, persist) => {
 				await persist([...managed, ...desired]);
 				await persist(desired);
 			}),
 		});
-		await ensureAdmissionsChannel(slack, period, [{ email: "new@example.test" }], persistManaged);
+		await ensureAdmissionsChannel(
+			slack,
+			period,
+			[{ email: "new@example.test" }],
+			persistManagedMembers,
+		);
 		expect(slack.reconcileChannelMembers).toHaveBeenCalledWith(
 			"channel-id",
 			["U-new@example.test"],
 			["U-old"],
-			persistManaged,
+			persistManagedMembers,
 			true,
 		);
-		expect(persistManaged).toHaveBeenNthCalledWith(1, ["U-old", "U-new@example.test"]);
-		expect(persistManaged).toHaveBeenNthCalledWith(2, ["U-new@example.test"]);
+		expect(persistManagedMembers).toHaveBeenNthCalledWith(1, ["U-old", "U-new@example.test"]);
+		expect(persistManagedMembers).toHaveBeenNthCalledWith(2, ["U-new@example.test"]);
 	});
 
 	it("fails visibly instead of leaving a selected interviewer out of the channel", async () => {
@@ -151,24 +156,31 @@ describe("admissions Slack delivery", () => {
 
 	describe("when the old and the new July channel both exist", () => {
 		const july = { ...period, applicationStartAt: Date.parse("2026-07-15T00:00:00Z") };
-		const both = { findOwnedPrivateChannels: vi.fn().mockResolvedValue(["new-id", "old-id"]) };
+		const duplicateChannelOverrides = {
+			findOwnedPrivateChannels: vi.fn().mockResolvedValue(["new-id", "old-id"]),
+		};
 
 		it("archives both", async () => {
-			const slack = fakeSlack(both);
+			const slack = fakeSlack(duplicateChannelOverrides);
 			await archiveAdmissionsChannel(slack, july);
 			expect(vi.mocked(slack.archiveChannel).mock.calls).toEqual([["new-id"], ["old-id"]]);
 		});
 
 		it("updates members in both and forgets removed members only after the last", async () => {
-			const persistManaged = vi.fn().mockResolvedValue(undefined);
+			const persistManagedMembers = vi.fn().mockResolvedValue(undefined);
 			const slack = fakeSlack({
-				...both,
+				...duplicateChannelOverrides,
 				reconcileChannelMembers: vi.fn(async (_channel, desired, _managed, persist) => {
 					await persist(desired);
 				}),
 			});
 			await expect(
-				ensureAdmissionsChannel(slack, july, [{ email: "new@example.test" }], persistManaged),
+				ensureAdmissionsChannel(
+					slack,
+					july,
+					[{ email: "new@example.test" }],
+					persistManagedMembers,
+				),
 			).resolves.toBe("new-id");
 			expect(
 				vi
@@ -178,7 +190,7 @@ describe("admissions Slack delivery", () => {
 				["new-id", ["U-old"]],
 				["old-id", ["U-old"]],
 			]);
-			expect(persistManaged.mock.calls).toEqual([
+			expect(persistManagedMembers.mock.calls).toEqual([
 				[["U-old", "U-new@example.test"]],
 				[["U-new@example.test"]],
 			]);
@@ -186,8 +198,8 @@ describe("admissions Slack delivery", () => {
 
 		it("uses the active channel when the other is already archived", async () => {
 			const slack = fakeSlack({
-				...both,
-				channelInfo: vi.fn(async (channel) => ({
+				...duplicateChannelOverrides,
+				loadChannelInfo: vi.fn(async (channel) => ({
 					name: channel,
 					is_archived: channel === "new-id",
 					purpose: { value: "admissions:admissions-id" },
@@ -198,10 +210,10 @@ describe("admissions Slack delivery", () => {
 		});
 
 		it("remembers removed members while an archived channel still has them", async () => {
-			const persistManaged = vi.fn().mockResolvedValue(undefined);
+			const persistManagedMembers = vi.fn().mockResolvedValue(undefined);
 			const slack = fakeSlack({
-				...both,
-				channelInfo: vi.fn(async (channel) => ({
+				...duplicateChannelOverrides,
+				loadChannelInfo: vi.fn(async (channel) => ({
 					name: channel,
 					is_archived: channel === "old-id",
 					purpose: { value: "admissions:admissions-id" },
@@ -210,8 +222,13 @@ describe("admissions Slack delivery", () => {
 					await persist(desired);
 				}),
 			});
-			await ensureAdmissionsChannel(slack, july, [{ email: "new@example.test" }], persistManaged);
-			expect(persistManaged.mock.calls).toEqual([[["U-old", "U-new@example.test"]]]);
+			await ensureAdmissionsChannel(
+				slack,
+				july,
+				[{ email: "new@example.test" }],
+				persistManagedMembers,
+			);
+			expect(persistManagedMembers.mock.calls).toEqual([[["U-old", "U-new@example.test"]]]);
 		});
 	});
 
@@ -228,7 +245,7 @@ it.each([
 	["2026-07-31T22:00:00Z", "h26-opptak"],
 	["2026-12-31T23:00:00Z", "v27-opptak"],
 ])("names channels using the Oslo semester boundary at %s", (date, name) => {
-	expect(admissionsChannelNames(Date.parse(date), "period-id")).toEqual({
+	expect(buildAdmissionsChannelNames(Date.parse(date), "period-id")).toEqual({
 		name,
 		fallbackName: `${name}-period-id`,
 	});

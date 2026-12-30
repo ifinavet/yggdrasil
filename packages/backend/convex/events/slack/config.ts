@@ -1,5 +1,5 @@
-import { directoriesDisabled, slackConfig } from "../../iam/config";
+import { isDirectoryDisabled, readSlackConfig } from "../../iam/config";
 
-export function lifecycleEnabled() {
-	return !directoriesDisabled() && !!slackConfig();
+export function isLifecycleEnabled() {
+	return !isDirectoryDisabled() && !!readSlackConfig();
 }

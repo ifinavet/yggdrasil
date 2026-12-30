@@ -1,10 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
 import {
-	admissionApplicationFixture,
-	applicationFields,
+	buildApplicationFields,
+	createApplicationFixture,
 	insertInternalGroup,
 } from "../../../test/admissions-fixtures";
-import { finishOperation, operationArgs } from "../../../test/admissions-workflow";
+import { finishOperation, loadOperationArgs } from "../../../test/admissions-workflow";
 import { insertUser } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
 import { trackedEmail } from "../../lib/trackedEmail";
@@ -14,7 +14,7 @@ afterEach(() => {
 });
 async function offerFixture() {
 	vi.stubEnv("GOOGLE_WORKSPACE_ADMIN_EMAIL", "admin@ifinavet.no");
-	const fixture = await admissionApplicationFixture();
+	const fixture = await createApplicationFixture();
 	const reviewedGroupId = await insertInternalGroup(fixture.t);
 	const offer = {
 		applicationId: fixture.applicationId,
@@ -45,9 +45,9 @@ it("blocks another identity at review and rechecks before sending", async () => 
 
 it("reserves a normalized address until another candidate's offer is released", async () => {
 	const { offer, t, periodId, adminClient } = await offerFixture();
-	const other = await insertUser(t, "second@uio.no");
+	const secondApplicant = await insertUser(t, "second@uio.no");
 	const applicationId = await t.run((ctx) =>
-		ctx.db.insert("admissionApplications", applicationFields(periodId, other._id)),
+		ctx.db.insert("admissionApplications", buildApplicationFields(periodId, secondApplicant._id)),
 	);
 	await adminClient.mutation(decide, offer);
 	await expect(
@@ -83,7 +83,7 @@ it("preserves the reviewed deadline through deferred delivery and rejects unsafe
 
 it("keeps delivery history and account progress private to the board", async () => {
 	const { t, periodId, applicationId, applicant, adminClient, applicantClient } =
-		await admissionApplicationFixture(
+		await createApplicationFixture(
 			{},
 			{
 				decision: "accepted",
@@ -132,7 +132,7 @@ it("expires a delayed offer before delivery and allows the board to correct it",
 	);
 	await adminClient.mutation(send, { applicationId, expectedRevision: 2, recipient });
 	await t.run((ctx) => ctx.db.patch(applicationId, { offerDeadline: Date.now() - 1 }));
-	const operation = await operationArgs(t, `decision:${applicationId}:1`);
+	const operation = await loadOperationArgs(t, `decision:${applicationId}:1`);
 	const mail = vi.spyOn(trackedEmail, "sendEmail").mockResolvedValue("mock" as never);
 	try {
 		await t.action(internal.admissions.delivery.actions.execute, { operation });
@@ -205,7 +205,7 @@ it("names the offered group in the sent email", async () => {
 	const { adminClient, t, applicationId, offer } = await offerFixture();
 	await adminClient.mutation(decide, offer);
 	await adminClient.mutation(send, { applicationId, expectedRevision: 2, recipient });
-	const operation = await operationArgs(t, `decision:${applicationId}:1`);
+	const operation = await loadOperationArgs(t, `decision:${applicationId}:1`);
 	const group = await t.run((ctx) => ctx.db.get(offer.reviewedGroupId));
 	const mail = vi.spyOn(trackedEmail, "sendEmail").mockResolvedValue("mock" as never);
 	try {

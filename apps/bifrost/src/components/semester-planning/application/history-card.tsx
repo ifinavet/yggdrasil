@@ -3,12 +3,12 @@ import { isActiveStatus, STATUS_LABELS } from "@workspace/shared/semester/labels
 import { Panel, PanelBody } from "@workspace/ui/components/panel";
 import { Timeline, TimelineItem } from "@workspace/ui/components/products/timeline";
 import { changeInitials } from "@/components/products/product-history-format";
-import { formatMoment, shortDay } from "../format";
+import { formatMoment, formatShortDay } from "../format";
 import type { ApplicationDetails, SemesterContext } from "./model";
 
 type Activity = Doc<"companyApplicationActivity">;
 
-export function actorName(
+export function getActorName(
 	entry: Activity,
 	application: ApplicationDetails["application"],
 	memberNames: SemesterContext["memberNames"],
@@ -18,8 +18,8 @@ export function actorName(
 	return (entry.actorUserId && memberNames.get(entry.actorUserId)) || "En editor";
 }
 
-function dayPart(date: string | undefined, prefix = ""): string {
-	return date ? ` ${prefix}${shortDay(date)}` : "";
+function formatDaySuffix(date: string | undefined, prefix = ""): string {
+	return date ? ` ${prefix}${formatShortDay(date)}` : "";
 }
 
 function describe(entry: Activity, offers: ApplicationDetails["offers"], who: string): string {
@@ -30,9 +30,9 @@ function describe(entry: Activity, offers: ApplicationDetails["offers"], who: st
 		case "submitted":
 			return "Søknad mottatt fra Hugin";
 		case "date_assigned":
-			return `${who} valgte ${entry.date ? shortDay(entry.date) : "en dato"}`;
+			return `${who} valgte ${entry.date ? formatShortDay(entry.date) : "en dato"}`;
 		case "date_cleared":
-			return `${who} fjernet datoen${dayPart(entry.date)}`;
+			return `${who} fjernet datoen${formatDaySuffix(entry.date)}`;
 		case "event_linked":
 			return `${who} opprettet arrangementet`;
 		case "details_changed":
@@ -43,7 +43,7 @@ function describe(entry: Activity, offers: ApplicationDetails["offers"], who: st
 
 	switch (entry.toStatus) {
 		case "offer_sent":
-			return `${who} opprettet tilbud${dayPart(offerDate, "for ")}`;
+			return `${who} opprettet tilbud${formatDaySuffix(offerDate, "for ")}`;
 		case "new_date_requested":
 			return `${who} ba om en annen dato via lenken${quoted}`;
 		case "confirmed":
@@ -78,14 +78,14 @@ export function HistoryCard({
 			<PanelBody className="py-1">
 				<Timeline>
 					{entries.map((entry) => {
-						const who = actorName(entry, details.application, memberNames);
+						const actor = getActorName(entry, details.application, memberNames);
 						return (
 							<TimelineItem
 								key={entry._id}
-								initials={changeInitials(who)}
+								initials={changeInitials(actor)}
 								meta={formatMoment(entry._creationTime, "dayTime")}
 							>
-								<span className="break-words">{describe(entry, details.offers, who)}</span>
+								<span className="break-words">{describe(entry, details.offers, actor)}</span>
 							</TimelineItem>
 						);
 					})}

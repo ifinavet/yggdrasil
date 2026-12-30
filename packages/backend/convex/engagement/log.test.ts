@@ -7,14 +7,14 @@ describe("logRegistrationChange", () => {
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId);
 		const user = await insertUser(t, "bruker@example.com");
-		const at = Date.now() + 60_000;
+		const futureTime = Date.now() + 60_000;
 
 		await t.run((ctx) =>
 			logRegistrationChange(
 				ctx,
 				{ eventId, userId: user._id, status: "registered" },
 				"unregistered",
-				at,
+				futureTime,
 			),
 		);
 
@@ -25,7 +25,7 @@ describe("logRegistrationChange", () => {
 			userId: user._id,
 			change: "unregistered",
 			fromStatus: "registered",
-			at,
+			at: futureTime,
 		});
 	});
 
@@ -33,13 +33,13 @@ describe("logRegistrationChange", () => {
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId);
 		const user = await insertUser(t, "bruker2@example.com");
-		const before = Date.now();
+		const startedAt = Date.now();
 
 		await t.run((ctx) => logRegistrationChange(ctx, { eventId, userId: user._id }, "registered"));
 
 		const [entry] = await listRegistrationLog(t, eventId);
 		expect(entry?.fromStatus).toBeUndefined();
-		expect(entry?.at).toBeGreaterThanOrEqual(before);
+		expect(entry?.at).toBeGreaterThanOrEqual(startedAt);
 		expect(entry?.change).toBe("registered");
 	});
 });

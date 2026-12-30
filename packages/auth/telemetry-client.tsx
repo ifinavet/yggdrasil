@@ -8,11 +8,11 @@ import { useEffect, useState } from "react";
 import { useAuth } from "./client";
 import { isLocalDevelopment } from "./local";
 import {
+	addTelemetry,
+	buildPrivatePageFilters,
 	type IsPrivateUrl,
 	runTelemetry,
 	sentryPrivacyOptions,
-	withoutPrivatePages,
-	withTelemetry,
 } from "./telemetry";
 
 export function initializeClientTelemetry({
@@ -41,7 +41,7 @@ export function initializeClientTelemetry({
 	});
 
 	Sentry.init(
-		withTelemetry({
+		addTelemetry({
 			dsn: sentryDsn,
 
 			tracesSampleRate: 1,
@@ -49,7 +49,7 @@ export function initializeClientTelemetry({
 
 			debug: false,
 
-			...(isPrivateUrl ? withoutPrivatePages(isPrivateUrl) : {}),
+			...(isPrivateUrl ? buildPrivatePageFilters(isPrivateUrl) : {}),
 		}),
 	);
 }
@@ -93,7 +93,7 @@ const COOKIE_CONSENT_KEY = "cookie_consent";
 export type CookieConsent = "yes" | "no" | "undecided";
 export type PostHogPersistence = "localStorage+cookie" | "memory";
 
-export function cookieConsentGiven(): CookieConsent {
+export function getCookieConsent(): CookieConsent {
 	try {
 		const stored = window.localStorage.getItem(COOKIE_CONSENT_KEY);
 		return stored === "yes" || stored === "no" ? stored : "undecided";
@@ -102,8 +102,8 @@ export function cookieConsentGiven(): CookieConsent {
 	}
 }
 
-export function posthogPersistence(
-	consent: CookieConsent = cookieConsentGiven(),
+export function getPostHogPersistence(
+	consent: CookieConsent = getCookieConsent(),
 ): PostHogPersistence {
 	return consent === "yes" ? "localStorage+cookie" : "memory";
 }
@@ -116,11 +116,11 @@ export function useCookieConsent(): {
 	const [consent, setConsent] = useState<CookieConsent | null>(null);
 
 	useEffect(() => {
-		setConsent(cookieConsentGiven());
+		setConsent(getCookieConsent());
 	}, []);
 
 	useEffect(() => {
-		if (consent !== null) posthog.set_config({ persistence: posthogPersistence(consent) });
+		if (consent !== null) posthog.set_config({ persistence: getPostHogPersistence(consent) });
 	}, [consent]);
 
 	const answer = (value: "yes" | "no") => {

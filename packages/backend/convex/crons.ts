@@ -71,7 +71,7 @@ crons.interval(
 crons.cron(
 	"Free for all on today's event",
 	"0 12 * * 2,4",
-	internal.events.waitlist.mutations.clearWaitlistAndPending,
+	internal.events.waitlist.mutations.clearUnseatedRegistrations,
 );
 
 crons.cron(
@@ -104,7 +104,7 @@ crons.cron(
 crons.cron(
 	"Erase former members after the retention period",
 	"45 3 * * *",
-	internal.users.organization.former.purgeExpired,
+	internal.users.organization.former.purgeExpiredMembers,
 	{},
 );
 
@@ -141,7 +141,7 @@ crons.interval(
 crons.interval(
 	"Send board meeting notices",
 	{ minutes: 15 },
-	internal.boardMeetings.notices.startDue,
+	internal.boardMeetings.notices.startDueNotices,
 	{},
 );
 

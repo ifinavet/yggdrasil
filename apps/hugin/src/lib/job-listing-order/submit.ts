@@ -1,11 +1,11 @@
 import type { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import {
+	buildJobListingOrderSchema,
 	type JobListingOrderSettings,
-	jobListingOrderSchema,
 } from "@workspace/shared/job-listing-orders";
 import type { FunctionArgs } from "convex/server";
-import { type CompanyOnFile, changesToSend } from "@/lib/company-changes";
+import { buildChangePayload, type CompanyOnFile } from "@/lib/company-changes";
 import { companyCopy } from "./copy";
 import type { OrderFormValues } from "./form-values";
 
@@ -13,7 +13,7 @@ export type OrderFormArgs = FunctionArgs<typeof api.jobListingOrders.submit.subm
 
 export type OrderContext = Readonly<{ productId: string; companyOnFile: CompanyOnFile | null }>;
 
-function orderCompany({ company }: OrderFormValues): OrderFormArgs["company"] {
+function buildOrderCompany({ company }: OrderFormValues): OrderFormArgs["company"] {
 	if (company.kind === "existing") return { kind: "existing", companyId: company.companyId };
 	return {
 		kind: "new",
@@ -24,7 +24,7 @@ function orderCompany({ company }: OrderFormValues): OrderFormArgs["company"] {
 	};
 }
 
-function orderBilling({
+function buildOrderBilling({
 	billing: { addressId, address, email, reference },
 }: OrderFormValues): OrderFormArgs["billing"] {
 	return addressId
@@ -34,24 +34,26 @@ function orderBilling({
 
 export function toOrderForm(values: OrderFormValues, context: OrderContext): OrderFormArgs {
 	const changes =
-		values.company.kind === "existing" ? changesToSend(values, context.companyOnFile) : undefined;
+		values.company.kind === "existing"
+			? buildChangePayload(values, context.companyOnFile)
+			: undefined;
 	const note = values.note.trim();
 	const { name, email, phone } = values.contact;
 	return {
-		company: orderCompany(values),
+		company: buildOrderCompany(values),
 		...(changes ? { companyChanges: changes } : {}),
 		productId: context.productId,
 		startup: values.startup,
 		listings: values.listings,
 		contact: { name, email, ...(phone.trim() ? { phone } : {}) },
-		billing: orderBilling(values),
+		billing: buildOrderBilling(values),
 		ehfInvoice: values.ehfInvoice,
 		...(note ? { note } : {}),
 		confirmAmount: values.confirmAmount,
 	};
 }
 
-export function fieldPath(path: readonly PropertyKey[]): string {
+export function formatFieldPath(path: readonly PropertyKey[]): string {
 	return path
 		.map((segment, index) => {
 			if (typeof segment === "number") return `[${segment}]`;
@@ -60,7 +62,7 @@ export function fieldPath(path: readonly PropertyKey[]): string {
 		.join("");
 }
 
-export function orderFormErrors(
+export function findOrderFormErrors(
 	values: OrderFormValues,
 	context: OrderContext,
 	settings: JobListingOrderSettings,
@@ -70,9 +72,11 @@ export function orderFormErrors(
 	if (values.company.kind === "existing" && values.company.companyId && !values.companyCorrect) {
 		errors.companyCorrect = companyCopy.answerRequired;
 	}
-	const result = jobListingOrderSchema(settings, today).safeParse(toOrderForm(values, context));
+	const result = buildJobListingOrderSchema(settings, today).safeParse(
+		toOrderForm(values, context),
+	);
 	for (const issue of result.success ? [] : result.error.issues) {
-		const path = fieldPath(issue.path);
+		const path = formatFieldPath(issue.path);
 		errors[path] ??= issue.message;
 	}
 	return errors;
@@ -80,7 +84,7 @@ export function orderFormErrors(
 
 export type SubmissionAttempt = { payload: string; submissionId: string };
 
-export function submissionAttempt(
+export function buildSubmissionAttempt(
 	form: OrderFormArgs,
 	previous?: SubmissionAttempt,
 ): SubmissionAttempt {

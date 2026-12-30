@@ -3,9 +3,9 @@
 import {
 	type CompanyStats,
 	formatShare,
+	getTenureBucket,
 	type OutboundTarget,
 	TENURE_LABELS,
-	tenureBucket,
 } from "@workspace/shared/insight";
 import { formatCount, formatNokFromOre } from "@workspace/shared/products";
 import { Button } from "@workspace/ui/components/button";
@@ -14,7 +14,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { MUTED_SERIES_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
 import { BarList } from "./bars";
-import { niceCeiling, wholePercent } from "./format";
+import { calculateCeiling, formatWholePercent } from "./format";
 import { InsightPanel, InsightTable } from "./insight-panel";
 import { TipMuted, useTip } from "./tooltip";
 import { useIsPhone } from "./use-insight-params";
@@ -116,11 +116,11 @@ export function CompanyMap({
 	const width = phone ? 360 : 1000;
 	const height = phone ? 260 : 320;
 	const left = phone ? 58 : MAP_LEFT;
-	const xMax = niceCeiling(
+	const xMax = calculateCeiling(
 		Math.max(...shown.map((entry) => entry.revenueOre)) * 1.08,
 		REVENUE_STEP_ORE,
 	);
-	const yMax = niceCeiling(
+	const yMax = calculateCeiling(
 		Math.max(100, ...shown.map((entry) => (entry.demand ?? 0) * 100)) * 1.08,
 		50,
 	);
@@ -203,7 +203,7 @@ export function CompanyMap({
 								textAnchor="end"
 								className="fill-muted-foreground text-xs"
 							>
-								{wholePercent(tick)}
+								{formatWholePercent(tick)}
 							</text>
 						</g>
 					))}
@@ -338,7 +338,7 @@ export function CompanyTenure({ stats }: Readonly<{ stats: readonly CompanyStats
 	if (hosting.length === 0) return null;
 	const buckets = TENURE_LABELS.map((label) => ({ label, names: [] as string[] }));
 	for (const entry of hosting) {
-		buckets[tenureBucket(entry.semesters)]?.names.push(entry.company.name);
+		buckets[getTenureBucket(entry.semesters)]?.names.push(entry.company.name);
 	}
 	const biggest = Math.max(1, ...buckets.map((bucket) => bucket.names.length));
 	return (

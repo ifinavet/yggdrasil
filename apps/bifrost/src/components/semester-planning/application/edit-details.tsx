@@ -3,7 +3,7 @@
 import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import { DEGREE_TYPES, STUDY_PROGRAMS } from "@workspace/shared/constants";
-import { productOfRow } from "@workspace/shared/products";
+import { matchRowProduct } from "@workspace/shared/products";
 import { applicationEditSchema } from "@workspace/shared/semester/application";
 import {
 	APPLICATION_VENUES,
@@ -13,7 +13,7 @@ import {
 	FOOD_PURCHASERS,
 	VENUE_LABELS,
 } from "@workspace/shared/semester/labels";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import {
 	Dialog,
@@ -69,7 +69,7 @@ function EditDialog({
 			...application,
 			...details,
 			billing: details.billing,
-			productId: details.productId ?? productOfRow(products, application)?._id,
+			productId: details.productId ?? matchRowProduct(products, application)?._id,
 			consent: true,
 		});
 		if (!checked.success) return setError(checked.error.issues[0]?.message);
@@ -79,7 +79,7 @@ function EditDialog({
 			toast.success("Søknaden er lagret.");
 			setOpen(false);
 		} catch (cause) {
-			setError(convexErrorMessage(cause, "Kunne ikke lagre søknaden."));
+			setError(getConvexErrorMessage(cause, "Kunne ikke lagre søknaden."));
 		} finally {
 			setPending(false);
 		}
@@ -166,7 +166,7 @@ export function EditEventInfo({ application }: Readonly<{ application: Applicati
 		>
 			<form.Field name="productId">
 				{(field) => {
-					const value = field.state.value ?? productOfRow(products, application)?._id;
+					const value = field.state.value ?? matchRowProduct(products, application)?._id;
 					const offered = products.filter(
 						(product) =>
 							(product.active && product.unitPriceOre !== undefined) || product._id === value,
@@ -310,10 +310,10 @@ export function EditBilling({
 	const toDetails = (): Details => {
 		const { email, address, reference, ehfInvoice } = form.state.values;
 		const { addressId } = application.billing;
-		const kept = email === defaultValues.email && address === defaultValues.address;
+		const isAddressUnchanged = email === defaultValues.email && address === defaultValues.address;
 		return {
 			billing: {
-				...(kept && addressId
+				...(isAddressUnchanged && addressId
 					? { addressId }
 					: { email: email.trim() || undefined, address: address.trim() || undefined }),
 				reference: reference.trim() || undefined,

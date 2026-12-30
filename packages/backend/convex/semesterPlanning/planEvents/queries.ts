@@ -3,9 +3,9 @@ import { v } from "convex/values";
 import { internalRoles, requireRole } from "../../auth/accessRights";
 import { query } from "../../functions";
 import { requireSemesterPlanner } from "../access";
-import { eventsInSemester, requireSemester } from "../semesters/helper";
+import { listSemesterEvents, requireSemester } from "../semesters/helper";
 import {
-	eventDate,
+	getEventDate,
 	isEventPlanned,
 	listPlanEvents,
 	planEventRowValidator,
@@ -19,16 +19,16 @@ export const listForSemester = query({
 		await requireRole(ctx, internalRoles);
 
 		const semester = await requireSemester(ctx, semesterId);
-		const planned = new Map(
+		const planEventIds = new Map(
 			(await listPlanEvents(ctx, semesterId)).map((row) => [row.eventId, row._id]),
 		);
 		const events = hasSemesterEnded(semester, Date.now())
-			? await eventsInSemester(ctx, semesterId)
-			: await Promise.all([...planned.keys()].map((eventId) => ctx.db.get(eventId)));
+			? await listSemesterEvents(ctx, semesterId)
+			: await Promise.all([...planEventIds.keys()].map((eventId) => ctx.db.get(eventId)));
 		const rows = await Promise.all(
 			events
 				.filter((event) => event !== null)
-				.map((event) => toEventRow(ctx, event, planned.get(event._id))),
+				.map((event) => toEventRow(ctx, event, planEventIds.get(event._id))),
 		);
 		return rows.sort((a, b) => a.eventStart - b.eventStart || a.title.localeCompare(b.title, "nb"));
 	},
@@ -50,14 +50,14 @@ export const candidates = query({
 		await requireSemesterPlanner(ctx);
 
 		await requireSemester(ctx, semesterId);
-		const events = await eventsInSemester(ctx, semesterId);
+		const events = await listSemesterEvents(ctx, semesterId);
 		const rows = await Promise.all(
 			events.map(async (event) => {
 				if (await isEventPlanned(ctx, event._id)) return null;
 				const company = await ctx.db.get(event.hostingCompany);
 				return {
 					_id: event._id,
-					date: eventDate(event),
+					date: getEventDate(event),
 					eventStart: event.eventStart,
 					title: event.title,
 					companyName: company?.name ?? "Ukjent",

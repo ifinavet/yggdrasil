@@ -1,13 +1,13 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalMutation, type MutationCtx, mutation } from "../functions";
-import { unfilteredWriter } from "./database";
+import { getUnfilteredWriter } from "./database";
 import { DELETION_RULES } from "./registry";
-import { ERASED } from "./rules";
+import { ERASED_MESSAGE } from "./rules";
 import { scheduleConsequences } from "./softDelete";
 
-function storedRows(ctx: MutationCtx, deletion: Doc<"deletions">) {
-	const db = unfilteredWriter(ctx);
+function loadStoredRows(ctx: MutationCtx, deletion: Doc<"deletions">) {
+	const db = getUnfilteredWriter(ctx);
 	return Promise.all(
 		deletion.rows.map(({ table, id }) => {
 			const rowId = db.normalizeId(table, id);
@@ -18,11 +18,11 @@ function storedRows(ctx: MutationCtx, deletion: Doc<"deletions">) {
 
 async function restoreDeletion(ctx: MutationCtx, deletion: Doc<"deletions">): Promise<void> {
 	const rules = DELETION_RULES[deletion.kind];
-	const db = unfilteredWriter(ctx);
-	const rows = await storedRows(ctx, deletion);
-	const erased = deletion.rows.filter((_, index) => rows[index] === null);
-	if (erased.some(({ table }) => !rules.restorableWithout?.includes(table))) {
-		throw new ConvexError(ERASED);
+	const db = getUnfilteredWriter(ctx);
+	const rows = await loadStoredRows(ctx, deletion);
+	const purgedRows = deletion.rows.filter((_, index) => rows[index] === null);
+	if (purgedRows.some(({ table }) => !rules.restorableWithout?.includes(table))) {
+		throw new ConvexError(ERASED_MESSAGE);
 	}
 	await rules.requireRestorable?.(ctx, deletion);
 	if (Date.now() >= deletion.undoUntil) await rules.requireRestorableLate?.(ctx, deletion);
@@ -39,8 +39,8 @@ async function eraseFields(
 	deletion: Doc<"deletions">,
 	fields: Record<string, undefined>,
 ) {
-	const db = unfilteredWriter(ctx);
-	const rows = await storedRows(ctx, deletion);
+	const db = getUnfilteredWriter(ctx);
+	const rows = await loadStoredRows(ctx, deletion);
 	await Promise.all(rows.map((row) => row && db.patch(row._id, fields)));
 }
 
@@ -74,7 +74,7 @@ export const timeLeftToUndo = mutation({
 	},
 });
 
-export const restoreLate = mutation({
+export const restoreExpiredDeletion = mutation({
 	args: { deletionId: v.id("deletions") },
 	returns: v.null(),
 	handler: async (ctx, { deletionId }) => {
@@ -112,3 +112,5 @@ export const runConsequences = internalMutation({
 		if (erasedFields) await eraseFields(ctx, deletion, erasedFields);
 	},
 });
+
+export { restoreExpiredDeletion as restoreLate };

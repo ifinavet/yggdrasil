@@ -2,10 +2,10 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
-import { productOfRow } from "@workspace/shared/products";
-import { STATUS_LABELS, studentRange } from "@workspace/shared/semester/labels";
+import { matchRowProduct } from "@workspace/shared/products";
+import { formatStudentRange, STATUS_LABELS } from "@workspace/shared/semester/labels";
 import { formatDay } from "@workspace/shared/time";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
 import { cn } from "@workspace/ui/lib/utils";
@@ -16,7 +16,7 @@ import { toast } from "sonner";
 import { useEventProducts } from "@/components/products/product-name";
 import { useAssignDate } from "../application/assign-date-dialog";
 import { clearConsequence, moveConsequence } from "../application/model";
-import { dayOfMonth, shortDay } from "../format";
+import { formatShortDay, getDayOfMonth } from "../format";
 import { STATUS_CHIP_CLASSES } from "../status";
 import type { CellKind } from "./cell-kind";
 import { CELL_KIND_CLASSES, CHIP_BASE, DROP_TARGET } from "./cell-styles";
@@ -37,7 +37,9 @@ function CellMark({
 	dropTarget?: boolean;
 }>) {
 	if (kind === "got") {
-		return <span className={cn(CHIP_BASE, STATUS_CHIP_CLASSES[status])}>{dayOfMonth(date)}</span>;
+		return (
+			<span className={cn(CHIP_BASE, STATUS_CHIP_CLASSES[status])}>{getDayOfMonth(date)}</span>
+		);
 	}
 	if (!kind) {
 		return <span className={cn(CHIP_BASE, "group-hover:bg-muted/70")} />;
@@ -46,7 +48,7 @@ function CellMark({
 		<span
 			className={cn(CHIP_BASE, CELL_KIND_CLASSES[kind], (highlighted || dropTarget) && DROP_TARGET)}
 		>
-			{dayOfMonth(date)}
+			{getDayOfMonth(date)}
 		</span>
 	);
 }
@@ -108,18 +110,18 @@ export function AssignCell({
 	const move = async (from: string) => {
 		try {
 			await assignDate({ applicationId: application._id, date });
-			toast.success(`${name} er flyttet til ${shortDay(date)}.`, {
+			toast.success(`${name} er flyttet til ${formatShortDay(date)}.`, {
 				action: {
 					label: "Angre",
 					onClick: () => {
 						assignDate({ applicationId: application._id, date: from }).catch((error) =>
-							toast.error(convexErrorMessage(error, "Kunne ikke angre. Prøv igjen.")),
+							toast.error(getConvexErrorMessage(error, "Kunne ikke angre. Prøv igjen.")),
 						);
 					},
 				},
 			});
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke flytte datoen. Prøv igjen."));
+			toast.error(getConvexErrorMessage(error, "Kunne ikke flytte datoen. Prøv igjen."));
 		}
 	};
 
@@ -148,9 +150,11 @@ export function AssignCell({
 		note = "Bedriften har ikke krysset av denne datoen.";
 		warning = true;
 	}
-	const moveFrom =
+	const sourceDate =
 		!isOwn && application.assignedDate
-			? [` Flyttes fra ${shortDay(application.assignedDate)}.`, consequence].join(" ").trimEnd()
+			? [` Flyttes fra ${formatShortDay(application.assignedDate)}.`, consequence]
+					.join(" ")
+					.trimEnd()
 			: "";
 
 	return (
@@ -191,9 +195,9 @@ export function AssignCell({
 			<PopoverContent className="w-[268px] rounded-[10px] px-3.5 py-3" align="center">
 				<p className="text-sm font-semibold">{isOwn ? `Fjerne ${day}?` : `Velge ${day}?`}</p>
 				<p className="mt-1 text-caption text-muted-foreground">
-					{name} · {productOfRow(products, application)?.name.toLowerCase()},{" "}
-					{studentRange(application.minStudents, application.maxStudents)}. {!warning && note}
-					{moveFrom}
+					{name} · {matchRowProduct(products, application)?.name.toLowerCase()},{" "}
+					{formatStudentRange(application.minStudents, application.maxStudents)}. {!warning && note}
+					{sourceDate}
 				</p>
 				{warning && (
 					<p className="mt-1.5 flex gap-1.5 text-caption font-medium text-foreground">

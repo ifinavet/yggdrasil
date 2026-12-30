@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { SearchSelect } from "@workspace/ui/components/search-select";
 import { useMutation, useQuery } from "convex/react";
 import { toast } from "sonner";
@@ -34,7 +34,7 @@ export function FoodItemSelect({
 		try {
 			onChange(await createFoodItem({ name }));
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke lage matvalget."));
+			toast.error(getConvexErrorMessage(error, "Kunne ikke lage matvalget."));
 		}
 	};
 

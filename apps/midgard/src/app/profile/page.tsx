@@ -11,7 +11,7 @@ import { Suspense } from "react";
 import Points from "@/components/profile/points";
 import Registrations from "@/components/profile/registrations";
 import UpdateProfileForm from "@/components/profile/update-profile-form";
-import { withRedirect } from "@/utils/auth-redirect";
+import { appendRedirect } from "@/utils/auth-redirect";
 
 export const metadata: Metadata = {
 	title: "Profil",
@@ -29,7 +29,7 @@ async function Profile() {
 	const { userId } = await auth();
 	const token = await getAuthToken();
 
-	if (!userId) return redirect(withRedirect("/sign-in", "/profile"));
+	if (!userId) return redirect(appendRedirect("/sign-in", "/profile"));
 
 	const preloadStudent = await preloadQuery(
 		api.users.students.queries.getCurrent,

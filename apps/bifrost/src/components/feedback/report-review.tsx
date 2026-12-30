@@ -3,7 +3,7 @@
 import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import { reportRecipientSchema } from "@workspace/shared/feedback/report";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Badge } from "@workspace/ui/components/badge";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
@@ -53,7 +53,7 @@ export function ReportReview({ report, answers }: Readonly<{ report: Report; ans
 		try {
 			await operation();
 		} catch (cause) {
-			setError(convexErrorMessage(cause, "Kunne ikke lagre endringen. Prøv igjen."));
+			setError(getConvexErrorMessage(cause, "Kunne ikke lagre endringen. Prøv igjen."));
 		} finally {
 			setBusy(false);
 		}

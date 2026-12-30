@@ -14,7 +14,7 @@ import {
 } from "@workspace/ui/components/table";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
-import { organizerMarker } from "@/components/common/organizer-role";
+import { buildOrganizerMarker } from "@/components/common/organizer-role";
 import { LIST_CELL, LIST_HEAD } from "@/components/common/table-classes";
 import {
 	CAMPAIGN_STATUS_BADGES,
@@ -23,11 +23,11 @@ import {
 } from "@/components/feedback/status-labels";
 import { useSelectedEventsStore } from "@/lib/stores/selected-events";
 import {
-	eventHref,
+	buildEventHref,
+	describeRegistrations,
 	type FeedbackStatus,
 	groupByMonth,
 	type OverviewEvent,
-	registrations,
 } from "./sections";
 
 const FEEDBACK_BADGE: Record<FeedbackStatus, { variant: "default" | "secondary"; label: string }> =
@@ -39,7 +39,7 @@ const FEEDBACK_BADGE: Record<FeedbackStatus, { variant: "default" | "secondary";
 	};
 
 function Registrations({ event, now }: Readonly<{ event: OverviewEvent; now: number }>) {
-	const summary = registrations(event, now);
+	const summary = describeRegistrations(event, now);
 	if (summary.kind === "note") {
 		return <span className="text-muted-foreground">{summary.text}</span>;
 	}
@@ -79,8 +79,8 @@ function SelectableRow({
 	return (
 		<TableRow
 			data-state={selected ? "selected" : undefined}
-			marker={organizerMarker(event.myRole, event.eventStart < now)}
-			stretchedLink
+			marker={buildOrganizerMarker(event.viewerRole, event.eventStart < now)}
+			isLinkStretched
 		>
 			{children}
 		</TableRow>
@@ -96,9 +96,14 @@ function FeedbackBadge({ status }: Readonly<{ status: FeedbackStatus | null }>) 
 export function EventsTable({
 	events,
 	now,
-	withFeedback = false,
+	hasFeedbackColumn = false,
 	className,
-}: Readonly<{ events: OverviewEvent[]; now: number; withFeedback?: boolean; className?: string }>) {
+}: Readonly<{
+	events: OverviewEvent[];
+	now: number;
+	hasFeedbackColumn?: boolean;
+	className?: string;
+}>) {
 	return (
 		<Table className={className}>
 			<TableHeader>
@@ -108,7 +113,7 @@ export function EventsTable({
 					<TableHead className={LIST_HEAD}>Arrangement</TableHead>
 					<TableHead className={LIST_HEAD}>Hovedansvarlig</TableHead>
 					<TableHead className={LIST_HEAD}>Påmeldte</TableHead>
-					{withFeedback ? <TableHead className={LIST_HEAD}>Tilbakemelding</TableHead> : null}
+					{hasFeedbackColumn ? <TableHead className={LIST_HEAD}>Tilbakemelding</TableHead> : null}
 				</TableRow>
 			</TableHeader>
 			<TableBody className="text-sm">
@@ -116,7 +121,7 @@ export function EventsTable({
 					<Fragment key={group.key}>
 						<TableRow className="bg-sidebar hover:bg-sidebar">
 							<TableCell
-								colSpan={withFeedback ? 6 : 5}
+								colSpan={hasFeedbackColumn ? 6 : 5}
 								className="px-3 py-1.5 text-xs font-semibold text-muted-foreground first-letter:uppercase"
 							>
 								{group.label}
@@ -138,7 +143,7 @@ export function EventsTable({
 										<CompanyLogo name={event.companyName} url={event.companyLogoUrl} />
 										<div>
 											<Link
-												href={eventHref(event)}
+												href={buildEventHref(event)}
 												className="block font-medium after:absolute after:inset-0"
 											>
 												{event.title}
@@ -153,7 +158,7 @@ export function EventsTable({
 								<TableCell className={LIST_CELL}>
 									<Registrations event={event} now={now} />
 								</TableCell>
-								{withFeedback ? (
+								{hasFeedbackColumn ? (
 									<TableCell className={LIST_CELL}>
 										<FeedbackBadge status={event.feedbackStatus} />
 									</TableCell>

@@ -7,7 +7,7 @@ import { useQuery } from "convex/react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
-import { type MeetingEntry, meetingYear, mergeMeetings } from "./history";
+import { getMeetingYear, type MeetingEntry, mergeMeetings } from "./history";
 
 function StepButton({ meeting, label }: Readonly<{ meeting?: MeetingEntry; label: string }>) {
 	const older = label === "Forrige møte";
@@ -28,7 +28,7 @@ function StepButton({ meeting, label }: Readonly<{ meeting?: MeetingEntry; label
 		<Button variant="outline" size="sm" asChild className="min-w-32">
 			<Link
 				href={meeting.href}
-				aria-label={`${label}, ${formatDay(meeting.date)} ${meetingYear(meeting.date)}`}
+				aria-label={`${label}, ${formatDay(meeting.date)} ${getMeetingYear(meeting.date)}`}
 			>
 				{content}
 			</Link>
@@ -42,13 +42,13 @@ export function MeetingHeader({ href, date }: Readonly<{ href: string; date?: st
 	const meetings =
 		lists && archive ? mergeMeetings([...lists.upcoming, ...lists.past], archive) : [];
 	const index = meetings.findIndex((meeting) => meeting.href === href);
-	const title = date ? `Styremøte ${formatDay(date)} ${meetingYear(date)}` : "Styremøte";
+	const title = date ? `Styremøte ${formatDay(date)} ${getMeetingYear(date)}` : "Styremøte";
 
 	return (
 		<div className="flex flex-wrap items-center justify-between gap-2">
 			<PageBreadcrumb
 				trail={[
-					{ label: "Møter", href: date ? `/meetings?year=${meetingYear(date)}` : "/meetings" },
+					{ label: "Møter", href: date ? `/meetings?year=${getMeetingYear(date)}` : "/meetings" },
 					{ label: title },
 				]}
 			/>

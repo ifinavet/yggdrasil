@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import {
 	AlertDialog,
 	AlertDialogCancel,
@@ -27,8 +27,8 @@ import { useMutation } from "convex/react";
 import { Link2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { shortDayTitle } from "../format";
-import { OfferLink, offerEmail, offerUrl } from "../offer-link";
+import { formatShortDayTitle } from "../format";
+import { buildOfferEmail, buildOfferUrl, OfferLink } from "../offer-link";
 import { ApplicationDates } from "./application-dates";
 
 type MadeOffer = {
@@ -45,7 +45,7 @@ export function SendOffersButton({
 	const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
 	const [made, setMade] = useState<MadeOffer[]>([]);
 
-	const makeAll = async () => {
+	const createAllOffers = async () => {
 		const batch = applications.flatMap((application) =>
 			application.assignedDate ? [{ application, date: application.assignedDate }] : [],
 		);
@@ -57,10 +57,10 @@ export function SendOffersButton({
 		for (const [index, { application, date }] of batch.entries()) {
 			try {
 				const { linkToken } = await sendOffer({ applicationId: application._id });
-				results.push({ application, date, url: offerUrl(linkToken) });
+				results.push({ application, date, url: buildOfferUrl(linkToken) });
 			} catch (error) {
 				toast.error(
-					`${application.registry.name}: ${convexErrorMessage(error, "Kunne ikke lage tilbudet.")}`,
+					`${application.registry.name}: ${getConvexErrorMessage(error, "Kunne ikke lage tilbudet.")}`,
 				);
 			}
 			setProgress({ done: index + 1, total });
@@ -96,7 +96,7 @@ export function SendOffersButton({
 					<ApplicationDates applications={applications} />
 					<AlertDialogFooter>
 						<AlertDialogCancel>Avbryt</AlertDialogCancel>
-						<Button onClick={() => void makeAll()}>
+						<Button onClick={() => void createAllOffers()}>
 							<Link2 aria-hidden />
 							Lag {count} tilbud
 						</Button>
@@ -121,7 +121,7 @@ export function SendOffersButton({
 								<div className="flex justify-between gap-3">
 									<span className="truncate font-medium">{application.registry.name}</span>
 									<span className="shrink-0 text-muted-foreground tabular-nums">
-										{shortDayTitle(date)}
+										{formatShortDayTitle(date)}
 									</span>
 								</div>
 								<span className="truncate text-xs text-muted-foreground">
@@ -129,7 +129,7 @@ export function SendOffersButton({
 								</span>
 								<OfferLink
 									url={url}
-									email={offerEmail({
+									email={buildOfferEmail({
 										to: application.contact.email,
 										contactName: application.contact.name,
 										date,

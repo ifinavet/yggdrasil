@@ -23,7 +23,7 @@ export default function PendingOfferBanner() {
 }
 
 function PendingOffers() {
-	const offers = useQuery(api.events.registrations.queries.myPendingOffers);
+	const offers = useQuery(api.events.registrations.queries.listPendingOffers);
 	if (!offers?.length) return null;
 	return (
 		<div className="mx-4 mb-6 flex max-w-6xl flex-col gap-3 sm:mx-auto sm:w-full sm:px-6">

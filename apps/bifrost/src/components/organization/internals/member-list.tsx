@@ -26,10 +26,10 @@ function MemberRow({
 }>) {
 	const detailsId = useId();
 	const toggle = useRef<HTMLButtonElement>(null);
-	const openOnMount = useRef(open);
+	const isInitiallyOpen = useRef(open);
 
 	useEffect(() => {
-		if (openOnMount.current) toggle.current?.focus();
+		if (isInitiallyOpen.current) toggle.current?.focus();
 	}, []);
 
 	const { phone } = member.contact;

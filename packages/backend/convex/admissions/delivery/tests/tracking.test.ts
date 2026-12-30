@@ -1,15 +1,15 @@
 import { expect, it } from "vitest";
-import { admissionApplicationFixture, periodFields } from "../../../../test/admissions-fixtures";
+import { buildPeriodFields, createApplicationFixture } from "../../../../test/admissions-fixtures";
 import {
-	allOperations,
+	findOperationByKey,
 	finishOperation,
-	operationByKey,
+	loadOperations,
 } from "../../../../test/admissions-workflow";
 import { asUser } from "../../../../test/fixtures";
 import { api, internal } from "../../../_generated/api";
 
 it("shows unresolved mail delivery failures in the admin overview", async () => {
-	const { t, admin, periodId, applicationId } = await admissionApplicationFixture(
+	const { t, admin, periodId, applicationId } = await createApplicationFixture(
 		{ revision: 0 },
 		{ revision: 0 },
 	);
@@ -43,12 +43,12 @@ it("shows unresolved mail delivery failures in the admin overview", async () => 
 });
 
 it("keeps current-period delivery failures visible after successful history", async () => {
-	const { t, admin, periodId, applicationId } = await admissionApplicationFixture(
+	const { t, admin, periodId, applicationId } = await createApplicationFixture(
 		{ revision: 0 },
 		{ revision: 0 },
 	);
 	const otherPeriodId = await t.run((ctx) =>
-		ctx.db.insert("admissionPeriods", periodFields(admin._id, { revision: 0 })),
+		ctx.db.insert("admissionPeriods", buildPeriodFields(admin._id, { revision: 0 })),
 	);
 	await t.run(async (ctx) => {
 		for (let index = 0; index < 201; index++) {
@@ -87,7 +87,7 @@ it("keeps current-period delivery failures visible after successful history", as
 });
 
 it("queues one retryable Slack alert when a provider reports a failed email", async () => {
-	const { t, periodId, applicationId } = await admissionApplicationFixture(
+	const { t, periodId, applicationId } = await createApplicationFixture(
 		{ revision: 0 },
 		{ revision: 0 },
 	);
@@ -109,7 +109,7 @@ it("queues one retryable Slack alert when a provider reports a failed email", as
 		emailId: "resend-email-1",
 		type: "email.bounced",
 	});
-	const jobs = await t.run((ctx) => allOperations(ctx));
+	const jobs = await t.run((ctx) => loadOperations(ctx));
 	expect(jobs).toHaveLength(1);
 	expect(jobs[0]).toMatchObject({
 		kind: "delivery_failure",
@@ -122,12 +122,12 @@ it("queues one retryable Slack alert when a provider reports a failed email", as
 	const idempotencyKey = jobs[0]?.idempotencyKey;
 	if (!idempotencyKey) throw new Error("Missing delivery failure idempotency key");
 	await finishOperation(t, idempotencyKey, "Slack API unavailable");
-	const retried = await t.run((ctx) => operationByKey(ctx, idempotencyKey));
+	const retried = await t.run((ctx) => findOperationByKey(ctx, idempotencyKey));
 	expect(retried).toMatchObject({ state: "failed", lastError: "Slack API unavailable" });
 });
 
 it("keeps queued mail pending until the provider confirms delivery", async () => {
-	const { t, periodId, applicationId } = await admissionApplicationFixture();
+	const { t, periodId, applicationId } = await createApplicationFixture();
 	const emailId = "provider-confirmation";
 	const deliveryId = await t.mutation(internal.admissions.delivery.tracking.recordQueued, {
 		periodId,
@@ -145,7 +145,7 @@ it("keeps queued mail pending until the provider confirms delivery", async () =>
 });
 
 it("routes admission mail webhooks through the shared callback without touching feedback", async () => {
-	const { t, periodId, applicationId } = await admissionApplicationFixture(
+	const { t, periodId, applicationId } = await createApplicationFixture(
 		{ revision: 0 },
 		{ revision: 0 },
 	);
@@ -180,7 +180,7 @@ it("routes admission mail webhooks through the shared callback without touching 
 it.each(["delivered", "bounced", "complained", "failed"] as const)(
 	"preserves provider status %s when recording the same queued email again",
 	async (status) => {
-		const { t, periodId, applicationId } = await admissionApplicationFixture(
+		const { t, periodId, applicationId } = await createApplicationFixture(
 			{ revision: 0 },
 			{ revision: 0 },
 		);
@@ -196,12 +196,12 @@ it.each(["delivered", "bounced", "complained", "failed"] as const)(
 			emailId: input.emailId,
 			type: `email.${status}`,
 		});
-		const before = await t.run((ctx) => ctx.db.get(deliveryId));
-		expect(before?.status).toBe(status);
+		const initialDelivery = await t.run((ctx) => ctx.db.get(deliveryId));
+		expect(initialDelivery?.status).toBe(status);
 		expect(await t.mutation(internal.admissions.delivery.tracking.recordQueued, input)).toBe(
 			deliveryId,
 		);
-		expect(await t.run((ctx) => ctx.db.get(deliveryId))).toEqual(before);
+		expect(await t.run((ctx) => ctx.db.get(deliveryId))).toEqual(initialDelivery);
 	},
 );
 
@@ -212,7 +212,7 @@ it.each([
 	[["email.suppressed", "email.sent"], "failed"],
 	[["email.delivery_delayed", "email.delivered", "email.opened"], "delivered"],
 ] as const)("keeps provider sequence %j at %s", async (events, expected) => {
-	const { t, periodId, applicationId } = await admissionApplicationFixture();
+	const { t, periodId, applicationId } = await createApplicationFixture();
 	const emailId = "provider-transition";
 	const deliveryId = await t.mutation(internal.admissions.delivery.tracking.recordQueued, {
 		periodId,

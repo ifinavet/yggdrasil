@@ -3,7 +3,7 @@ import { ConvexError, v } from "convex/values";
 import type { Id } from "../../_generated/dataModel";
 import { getCurrentUserOrThrow } from "../../auth/currentUser";
 import { type MutationCtx, mutation } from "../../functions";
-import { seenStepsDoc } from "./queries";
+import { findSeenSteps } from "./queries";
 import { guideKey } from "./schema";
 
 export const markSeen = mutation({
@@ -12,7 +12,7 @@ export const markSeen = mutation({
 		const steps: readonly string[] = GUIDE_STEPS[guide];
 		if (!steps.includes(step)) throw new ConvexError("Ukjent steg i veiledningen.");
 		const user = await getCurrentUserOrThrow(ctx);
-		const doc = await seenStepsDoc(ctx, user._id, guide);
+		const doc = await findSeenSteps(ctx, user._id, guide);
 		if (!doc) {
 			await ctx.db.insert("seenGuideSteps", { userId: user._id, guide, steps: [step] });
 			return;
@@ -25,7 +25,7 @@ export const reset = mutation({
 	args: { guide: guideKey },
 	handler: async (ctx, { guide }) => {
 		const user = await getCurrentUserOrThrow(ctx);
-		const doc = await seenStepsDoc(ctx, user._id, guide);
+		const doc = await findSeenSteps(ctx, user._id, guide);
 		if (doc) await ctx.db.delete(doc._id);
 	},
 });

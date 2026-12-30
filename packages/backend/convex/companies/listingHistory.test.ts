@@ -131,9 +131,9 @@ describe("company listing history", () => {
 			expect.objectContaining({ id: `listing-${unlinkedId}` }),
 		]);
 		await t.run((ctx) => ctx.db.delete(orderId));
-		const afterDeletion = await client.query(api.companies.history.getHistory, { companyId });
+		const remainingHistory = await client.query(api.companies.history.getHistory, { companyId });
 		for (const id of linkedIds)
-			expect(afterDeletion.some((entry) => entry.id === `listing-${id}`)).toBe(true);
+			expect(remainingHistory.some((entry) => entry.id === `listing-${id}`)).toBe(true);
 	});
 
 	it("keeps a listing when its order falls outside the order history window", async () => {

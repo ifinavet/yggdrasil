@@ -21,16 +21,16 @@ const loaded = {
 	],
 };
 
-function steps(href: string, date: string) {
+function listStepLinks(href: string, date: string) {
 	vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 	const container = document.createElement("div");
 	const root = createRoot(container);
 	act(() => root.render(<MeetingHeader href={href} date={date} />));
-	const found = [...container.querySelectorAll("nav[aria-label='Andre styremøter'] > *")].map(
+	const stepLinks = [...container.querySelectorAll("nav[aria-label='Andre styremøter'] > *")].map(
 		(node) => node.getAttribute("href"),
 	);
 	act(() => root.unmount());
-	return found;
+	return stepLinks;
 }
 
 afterEach(() => {
@@ -46,10 +46,10 @@ describe("steps between meetings", () => {
 		["/meetings/unknown", "2026-12-01", [null, null]],
 	])("leads from %s", (href, date, expected) => {
 		Object.assign(lists, loaded);
-		expect(steps(href, date)).toEqual(expected);
+		expect(listStepLinks(href, date)).toEqual(expected);
 	});
 
 	it("waits for both lists", () => {
-		expect(steps("/meetings/p", "2026-12-08")).toEqual([null, null]);
+		expect(listStepLinks("/meetings/p", "2026-12-08")).toEqual([null, null]);
 	});
 });

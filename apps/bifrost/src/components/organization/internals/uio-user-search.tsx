@@ -18,21 +18,21 @@ export function UioUserSearch({
 }> &
 	Pick<SearchSelectProps, "id" | "aria-labelledby" | "aria-describedby" | "aria-invalid">) {
 	const convex = useConvex();
-	const found = useRef(new Map<string, UioUser>()).current;
+	const userByEmail = useRef(new Map<string, UioUser>()).current;
 
 	const search = async (query: string) => {
 		const users = await convex.query(api.iam.queries.searchUioUsers, { query });
 		const typed = normalizeEmail(query);
 		const items = users.map((user) => {
-			found.set(user.email, user);
+			userByEmail.set(user.email, user);
 			return {
 				id: user.email,
 				label: `${user.firstName} ${user.lastName}`,
 				description: user.email,
 			};
 		});
-		if (uioEmailSchema.safeParse(typed).success && !found.has(typed)) {
-			found.set(typed, { email: typed, firstName: "", lastName: "" });
+		if (uioEmailSchema.safeParse(typed).success && !userByEmail.has(typed)) {
+			userByEmail.set(typed, { email: typed, firstName: "", lastName: "" });
 			items.push({ id: typed, label: typed, description: "Har ikke logget inn i Bifrost ennå" });
 		}
 		return items;
@@ -47,7 +47,7 @@ export function UioUserSearch({
 			value={value || null}
 			valueLabel={value && isUioEmail(value) ? value : undefined}
 			onChange={(id) => {
-				const user = id ? found.get(id) : undefined;
+				const user = id ? userByEmail.get(id) : undefined;
 				if (user) onChange(user);
 			}}
 			placeholder="Søk etter navn eller UiO-adresse"

@@ -2,14 +2,14 @@
 
 import { useConvexAuth } from "@workspace/auth/convex";
 import { api } from "@workspace/backend/convex/api";
-import { POINT_LIMIT, totalPoints } from "@workspace/shared/constants";
+import { POINT_LIMIT, sumPoints } from "@workspace/shared/constants";
 import { Button } from "@workspace/ui/components/button";
 import { useQuery } from "convex/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { usePostHog } from "posthog-js/react";
 import { actionClass } from "@/components/common/action-class";
-import { withRedirect } from "@/utils/auth-redirect";
+import { appendRedirect } from "@/utils/auth-redirect";
 import type { PublishedEvent } from "@/utils/published-event";
 import EditRegistration from "./edit-registration";
 import RegisterForm from "./register-form";
@@ -19,13 +19,13 @@ export default function RegistrationButton({
 	registrationSummary,
 	availableSpots,
 	canUnregister,
-	editingClosed,
+	isEditingClosed,
 	event,
 }: Readonly<{
 	registrationSummary: EventRegistrationSummary;
 	availableSpots: number;
 	canUnregister: boolean;
-	editingClosed: boolean;
+	isEditingClosed: boolean;
 	event: PublishedEvent;
 }>) {
 	const path = usePathname();
@@ -36,7 +36,7 @@ export default function RegistrationButton({
 		api.points.queries.getCurrentStudentsPoints,
 		isAuthenticated ? undefined : "skip",
 	);
-	const numberOfPoints = totalPoints(currentUsersPoints ?? []);
+	const numberOfPoints = sumPoints(currentUsersPoints ?? []);
 
 	const { ownRegistration } = registrationSummary;
 
@@ -44,7 +44,7 @@ export default function RegistrationButton({
 		return (
 			<Button type="button" className={actionClass.inverse} asChild>
 				<Link
-					href={withRedirect("/sign-in", path)}
+					href={appendRedirect("/sign-in", path)}
 					onClick={() =>
 						postHog.capture("midgard-student_register_clicked", {
 							eventId: event._id,
@@ -90,7 +90,7 @@ export default function RegistrationButton({
 		<EditRegistration
 			registration={ownRegistration}
 			canUnregister={canUnregister}
-			disabled={editingClosed}
+			disabled={isEditingClosed}
 			event={event}
 		/>
 	);

@@ -2,10 +2,10 @@ import { MAX_HELPERS } from "@workspace/shared/semester/limits";
 import { toCompanyProfileOrgNumber } from "@workspace/shared/semester/org-number";
 import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { internalRoles, userHasRole } from "../../auth/accessRights";
-import { companyByOrgNumber, companyLogoUrl } from "../../companies/helper";
+import { hasUserRole, internalRoles } from "../../auth/accessRights";
+import { findCompanyByOrgNumber, resolveLogoUrl } from "../../companies/helper";
 import type { MutationCtx, QueryCtx } from "../../functions";
-import { fullName } from "../../users/names";
+import { formatFullName } from "../../users/names";
 import { applicationStatus } from "../schema";
 
 export async function requireApplication(
@@ -64,7 +64,7 @@ export type TeamIds = {
 
 type Organizer = Pick<Doc<"eventOrganizers">, "userId" | "role">;
 
-export function teamOfOrganizers(
+export function buildOrganizerTeam(
 	organizers: readonly Organizer[],
 	preferred?: Id<"users">,
 ): TeamIds {
@@ -78,7 +78,7 @@ export function teamOfOrganizers(
 	};
 }
 
-export function organizersForTeam(
+export function buildTeamOrganizers(
 	organizers: readonly Organizer[],
 	current: TeamIds,
 	next: TeamIds,
@@ -128,15 +128,15 @@ export async function loadEventTeam(
 	eventId: Id<"events">,
 	preferred?: Id<"users">,
 ): Promise<NavetTeam> {
-	return loadTeam(ctx, teamOfOrganizers(await listEventOrganizers(ctx, eventId), preferred));
+	return loadTeam(ctx, buildOrganizerTeam(await listEventOrganizers(ctx, eventId), preferred));
 }
 
-export async function applicationTeam(
+export async function loadApplicationTeam(
 	ctx: QueryCtx,
 	application: Doc<"companyApplications">,
 ): Promise<TeamIds> {
 	if (application.eventId && (await ctx.db.get(application.eventId))) {
-		return teamOfOrganizers(
+		return buildOrganizerTeam(
 			await listEventOrganizers(ctx, application.eventId),
 			application.responsibleUserId,
 		);
@@ -150,7 +150,7 @@ export async function applicationTeam(
 	};
 }
 
-export async function applicationFoodItem(
+export async function findApplicationFoodItem(
 	ctx: QueryCtx,
 	{ eventId, foodItem }: Doc<"companyApplications">,
 ): Promise<Id<"foodItems"> | undefined> {
@@ -162,16 +162,16 @@ export async function loadNavetTeam(
 	ctx: QueryCtx,
 	application: Doc<"companyApplications">,
 ): Promise<NavetTeam> {
-	return loadTeam(ctx, await applicationTeam(ctx, application));
+	return loadTeam(ctx, await loadApplicationTeam(ctx, application));
 }
 
-export function teamFields({ responsible, org, helpers }: NavetTeam) {
+export function buildTeamFields({ responsible, org, helpers }: NavetTeam) {
 	return {
 		...(responsible
-			? { responsibleUserId: responsible._id, responsibleName: fullName(responsible) }
+			? { responsibleUserId: responsible._id, responsibleName: formatFullName(responsible) }
 			: {}),
-		...(org ? { orgResponsibleName: fullName(org) } : {}),
-		helpers: helpers.map((helper) => ({ userId: helper._id, name: fullName(helper) })),
+		...(org ? { orgResponsibleName: formatFullName(org) } : {}),
+		helpers: helpers.map((helper) => ({ userId: helper._id, name: formatFullName(helper) })),
 	};
 }
 
@@ -188,7 +188,7 @@ export function toPlanRow(
 		...(logoUrl ? { logoUrl } : {}),
 		productId: application.productId,
 		maxStudents: application.maxStudents,
-		...teamFields(team),
+		...buildTeamFields(team),
 		...(application.eventId ? { eventId: application.eventId } : {}),
 	};
 }
@@ -199,15 +199,15 @@ export async function findCompanyProfile(
 ): Promise<Doc<"companies"> | null> {
 	return companyId
 		? await ctx.db.get(companyId)
-		: await companyByOrgNumber(ctx, toCompanyProfileOrgNumber(orgNumber));
+		: await findCompanyByOrgNumber(ctx, toCompanyProfileOrgNumber(orgNumber));
 }
 
-export async function applicationLogoUrl(
+export async function findApplicationLogoUrl(
 	ctx: QueryCtx,
 	{ newCompany }: Pick<Doc<"companyApplications">, "newCompany">,
 	company: Doc<"companies"> | null,
 ): Promise<string | null> {
-	if (company) return await companyLogoUrl(ctx, company);
+	if (company) return await resolveLogoUrl(ctx, company);
 	return newCompany ? await ctx.storage.getUrl(newCompany.logo) : null;
 }
 
@@ -223,7 +223,7 @@ export async function requireValidHelpers(
 		throw new ConvexError(`Et arrangement kan ha høyst ${max} medhjelpere.`);
 	}
 	for (const userId of helperUserIds) {
-		if (!(await userHasRole(ctx, userId, internalRoles))) {
+		if (!(await hasUserRole(ctx, userId, internalRoles))) {
 			throw new ConvexError("Medhjelperne må være interne medlemmer.");
 		}
 	}

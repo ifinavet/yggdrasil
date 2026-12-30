@@ -4,7 +4,7 @@ import { useForm, useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
 import { type PositionValues, positionSchema } from "@workspace/shared/organization/position";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { TextField } from "@workspace/ui/components/form-fields";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation, useQuery } from "convex/react";
@@ -26,7 +26,7 @@ const TEXTS = {
 	removeError: "Kunne ikke slette vervet.",
 };
 
-function holderNames(members: readonly Member[], { name }: Position) {
+function formatHolderNames(members: readonly Member[], { name }: Position) {
 	const holders = members.filter(({ position }) => position === name);
 	return holders.map(({ fullName }) => fullName).join(", ") || "Ledig";
 }
@@ -56,7 +56,7 @@ export function BoardPositions({
 			renderForm={(position, onClose) => <PositionForm position={position} onClose={onClose} />}
 			renderDetails={(position) => (
 				<div className="text-sm wrap-anywhere text-muted-foreground">
-					<p>{holderNames(members, position)}</p>
+					<p>{formatHolderNames(members, position)}</p>
 					{position.email && <p>{position.email}</p>}
 				</div>
 			)}
@@ -107,7 +107,7 @@ function PositionForm({
 				onClose();
 			} catch (error) {
 				toast.error("Kunne ikke lagre vervet", {
-					description: convexErrorMessage(error, "Prøv igjen om litt."),
+					description: getConvexErrorMessage(error, "Prøv igjen om litt."),
 				});
 			}
 		},

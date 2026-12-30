@@ -32,7 +32,7 @@ export function PlanningCard({ application }: Readonly<{ application: Applicatio
 
 	const helpers = application.helperUserIds ?? [];
 	const team = [application.responsibleUserId, application.orgResponsibleUserId, ...helpers];
-	const others = (userId: Id<"users"> | undefined) =>
+	const buildTeammateIds = (userId: Id<"users"> | undefined) =>
 		new Set(team.filter((member): member is Id<"users"> => !!member && member !== userId));
 	const saved = {
 		room: application.room ?? "",
@@ -54,7 +54,7 @@ export function PlanningCard({ application }: Readonly<{ application: Applicatio
 						label="Kontaktperson fra Navet"
 						clearLabel="Ingen kontaktperson"
 						value={application.responsibleUserId}
-						exclude={others(application.responsibleUserId)}
+						exclude={buildTeammateIds(application.responsibleUserId)}
 						disabled={pending}
 						onChange={(responsibleUserId) => void save({ responsibleUserId })}
 					/>
@@ -65,7 +65,7 @@ export function PlanningCard({ application }: Readonly<{ application: Applicatio
 							label={`Medhjelper ${slot + 1}`}
 							clearLabel="Ingen medhjelper"
 							value={helpers[slot]}
-							exclude={others(helpers[slot])}
+							exclude={buildTeammateIds(helpers[slot])}
 							disabled={pending || (slot > 0 && helpers.length < slot)}
 							onChange={(userId) => {
 								const next = [...helpers];
@@ -80,7 +80,7 @@ export function PlanningCard({ application }: Readonly<{ application: Applicatio
 						label="Org-ansvarlig"
 						clearLabel="Ingen org-ansvarlig"
 						value={application.orgResponsibleUserId}
-						exclude={others(application.orgResponsibleUserId)}
+						exclude={buildTeammateIds(application.orgResponsibleUserId)}
 						disabled={pending}
 						onChange={(orgResponsibleUserId) => void save({ orgResponsibleUserId })}
 					/>

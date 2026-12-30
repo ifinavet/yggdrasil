@@ -1,4 +1,8 @@
-import { DEFAULT_VAT_RATE, kronerToOre, type ProductCategory } from "@workspace/shared/products";
+import {
+	convertKronerToOre,
+	DEFAULT_VAT_RATE,
+	type ProductCategory,
+} from "@workspace/shared/products";
 import type { WithoutSystemFields } from "convex/server";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../functions";
@@ -15,7 +19,7 @@ export const SEED_PRODUCT_NAMES = {
 
 type SeedProduct = Omit<WithoutSystemFields<Doc<"products">>, "sortOrder" | "active" | "vatRate">;
 
-function eventProduct(
+function buildEventProduct(
 	name: string,
 	category: ProductCategory,
 	priceKroner: number | undefined,
@@ -27,17 +31,17 @@ function eventProduct(
 		shortDescription: "",
 		longDescription: paragraphs.join("\n\n"),
 		category,
-		unitPriceOre: priceKroner === undefined ? undefined : kronerToOre(priceKroner),
+		unitPriceOre: priceKroner === undefined ? undefined : convertKronerToOre(priceKroner),
 		maxStudents,
 	};
 }
 
 export const SEED_PRODUCTS: readonly SeedProduct[] = [
-	eventProduct(SEED_PRODUCT_NAMES.largeEvent, "event", 40_000, [
+	buildEventProduct(SEED_PRODUCT_NAMES.largeEvent, "event", 40_000, [
 		"En større bedriftspresentasjon holdes enten ved IFI eller i deres egne lokaler. Dere velger ønsket antall studenter selv, uten begrensninger.",
 		"Dere bestemmer selv innholdet og vi kan rådføre ved behov. Vanligvis holder bedriften presentasjon i 45-60 minutter, før vi går videre til mingling, mat og drikke.",
 	]),
-	eventProduct(
+	buildEventProduct(
 		SEED_PRODUCT_NAMES.regularEvent,
 		"event",
 		30_000,
@@ -46,7 +50,7 @@ export const SEED_PRODUCTS: readonly SeedProduct[] = [
 		],
 		40,
 	),
-	eventProduct(
+	buildEventProduct(
 		SEED_PRODUCT_NAMES.academicEvent,
 		"event",
 		20_000,
@@ -56,8 +60,8 @@ export const SEED_PRODUCTS: readonly SeedProduct[] = [
 		],
 		40,
 	),
-	eventProduct(SEED_PRODUCT_NAMES.socialEvent, "event", undefined, [], 40),
-	eventProduct(SEED_PRODUCT_NAMES.externalEvent, "external_event", 15_000, [
+	buildEventProduct(SEED_PRODUCT_NAMES.socialEvent, "event", undefined, [], 40),
+	buildEventProduct(SEED_PRODUCT_NAMES.externalEvent, "external_event", 15_000, [
 		'Eksterne arrangementer er aktiviteter gjennomført og organisert av bedriften uavhengig av Navet. Promotering vil skje via ifinavet.no under fanen "Eksterne arrangementer" og på Instagram hvor dere vil få to storyer.',
 		"Det at arrangementet er uavhengig av Navet betyr at Navet kun stiller med promotering av arrangementet. Navet deltar ikke i organiseringen eller påmelding av arrangementet, aktiviteten skal ikke ta plass på IFI, det kan ikke foregå på tirsdager og torsdager og arrangementet kan ikke etterligne det en bedriftspresentasjon tilbyr for studenter.",
 		"Navet forebeholder seg retten til å avslå alle forespørsler om promotering av eksterne arrangementer.",
@@ -68,15 +72,15 @@ export const SEED_PRODUCTS: readonly SeedProduct[] = [
 		longDescription: "",
 		category: "job_listing",
 		volumeTiers: [
-			{ quantity: 1, totalPriceOre: kronerToOre(3_000) },
-			{ quantity: 2, totalPriceOre: kronerToOre(5_500) },
-			{ quantity: 3, totalPriceOre: kronerToOre(7_500) },
+			{ quantity: 1, totalPriceOre: convertKronerToOre(3_000) },
+			{ quantity: 2, totalPriceOre: convertKronerToOre(5_500) },
+			{ quantity: 3, totalPriceOre: convertKronerToOre(7_500) },
 		],
-		startupPriceOre: kronerToOre(500),
+		startupPriceOre: convertKronerToOre(500),
 	},
 ];
 
-export async function seedProductsIfEmpty(ctx: MutationCtx) {
+export async function seedMissingProducts(ctx: MutationCtx) {
 	if (await ctx.db.query("products").first()) return [];
 
 	for (const [sortOrder, seed] of SEED_PRODUCTS.entries()) {

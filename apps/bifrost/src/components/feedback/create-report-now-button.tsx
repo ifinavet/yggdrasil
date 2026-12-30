@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmButton } from "@workspace/ui/components/confirm-button";
 import { useMutation } from "convex/react";
@@ -19,7 +19,7 @@ export function CreateReportNowButton({ eventId }: Readonly<{ eventId: Id<"event
 			await close({ eventId });
 			toast.success("Rapporten lages nå.");
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke lage rapporten."));
+			toast.error(getConvexErrorMessage(error, "Kunne ikke lage rapporten."));
 		} finally {
 			setPending(false);
 		}

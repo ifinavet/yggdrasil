@@ -33,7 +33,7 @@ describe("useAddressSuggestions", () => {
 		await act(() => vi.runAllTimersAsync());
 	}
 
-	function sessionIds(): string[] {
+	function listSessionIds(): string[] {
 		return searchAddresses.mock.calls.map(([args]) => args.sessionId);
 	}
 
@@ -41,7 +41,7 @@ describe("useAddressSuggestions", () => {
 		await search("Storgata 1");
 		await search("Storgata 12");
 
-		const [first, second] = sessionIds();
+		const [first, second] = listSessionIds();
 		expect(searchAddresses).toHaveBeenCalledTimes(2);
 		expect(addressSearchSessionSchema.safeParse(first).success).toBe(true);
 		expect(second).toBe(first);
@@ -53,7 +53,7 @@ describe("useAddressSuggestions", () => {
 		root = createRoot(container);
 		await search("Storgata 1");
 
-		const [first, second] = sessionIds();
+		const [first, second] = listSessionIds();
 		expect(searchAddresses).toHaveBeenCalledTimes(2);
 		expect(second).not.toBe(first);
 	});

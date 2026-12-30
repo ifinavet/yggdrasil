@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
 import {
-	applicationFields,
+	buildApplicationFields,
+	buildPeriodFields,
 	insertInterview,
-	periodFields,
 } from "../../../test/admissions-fixtures";
 import { stageOperation } from "../../../test/admissions-workflow";
 import { grantRole, insertUser, setup } from "../../../test/fixtures";
@@ -20,7 +20,7 @@ it.each(["inProgress", "failed"] as const)("saveSchedule: %s", async (state) => 
 	const periodId = await t.run((ctx) =>
 		ctx.db.insert(
 			"admissionPeriods",
-			periodFields(admin._id, {
+			buildPeriodFields(admin._id, {
 				status: "published",
 				interviewers: [
 					{ userId: firstInterviewer._id, selectedCalendarIds: [] },
@@ -30,7 +30,7 @@ it.each(["inProgress", "failed"] as const)("saveSchedule: %s", async (state) => 
 		),
 	);
 	const applicationId = await t.run((ctx) =>
-		ctx.db.insert("admissionApplications", applicationFields(periodId, applicant._id)),
+		ctx.db.insert("admissionApplications", buildApplicationFields(periodId, applicant._id)),
 	);
 	const startAt = now + 3 * 24 * 60 * 60 * 1000;
 	const interviewId = await insertInterview(t, periodId, applicationId, {

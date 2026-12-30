@@ -3,18 +3,18 @@ import { isActiveStatus } from "@workspace/shared/semester/labels";
 import { MAX_HELPERS } from "@workspace/shared/semester/limits";
 import { proposeTeams } from "@workspace/shared/semester/team";
 import {
+	convertOsloDateTime,
 	DATE_PATTERNS,
 	formatOsloDate,
-	osloDateTimeToEpoch,
-	osloToday,
+	getOsloDay,
 } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import { internalRoles, userHasRole } from "../auth/accessRights";
+import { hasUserRole, internalRoles } from "../auth/accessRights";
 import { claimBilling } from "../companies/billingAddresses";
 import { upsertContact } from "../companies/contacts";
 import { registerCompany } from "../companies/newCompany";
-import { sponsorStatus } from "../companies/sponsorship";
+import { getSponsorStatus } from "../companies/sponsorship";
 import { type Deletion, requireDeletedRow } from "../deletions/rules";
 import { type DeletionReceipt, softDelete } from "../deletions/softDelete";
 import { requireFoodItem } from "../events/food";
@@ -32,17 +32,17 @@ import {
 	requireAssignableDate,
 } from "./applicationLifecycle";
 import {
-	applicationTeam,
+	buildOrganizerTeam,
+	buildTeamOrganizers,
 	findCompanyProfile,
 	listApplicationsInSemester,
 	listEventOrganizers,
-	organizersForTeam,
+	loadApplicationTeam,
 	requireValidHelpers,
-	teamOfOrganizers,
 } from "./applications/helper";
-import { eventDate, findApplicationForEvent } from "./planEvents/helper";
+import { findApplicationForEvent, getEventDate } from "./planEvents/helper";
 import { isUnsettledApplicationStatus } from "./rules";
-import { eventsInSemester, requireSemester } from "./semesters/helper";
+import { listSemesterEvents, requireSemester } from "./semesters/helper";
 
 const PLACEHOLDER = EVENT_TEXT_PLACEHOLDER;
 
@@ -59,7 +59,7 @@ export async function syncEventInvoice(
 	options?: { newEvent: true },
 ): Promise<void> {
 	const source = invoiceSource(application);
-	const status = sponsorStatus(await ctx.db.get(hostingCompany), eventStart);
+	const status = getSponsorStatus(await ctx.db.get(hostingCompany), eventStart);
 	if (status === "exempt") {
 		await exemptInvoice(ctx, source, eventStart, options);
 		return;
@@ -90,7 +90,7 @@ export async function proposeNavetTeams(
 	);
 
 	const load = new Map<Id<"users">, number>();
-	for (const event of await eventsInSemester(ctx, semester._id)) {
+	for (const event of await listSemesterEvents(ctx, semester._id)) {
 		const organizers = await ctx.db
 			.query("eventOrganizers")
 			.withIndex("by_eventId", (q) => q.eq("eventId", event._id))
@@ -98,9 +98,9 @@ export async function proposeNavetTeams(
 		for (const { userId } of organizers) load.set(userId, (load.get(userId) ?? 0) + 1);
 	}
 
-	const needTeam = applications.filter((application) => !application.eventId);
+	const unlinkedApplications = applications.filter((application) => !application.eventId);
 	const teams = proposeTeams(
-		needTeam.map(({ _id, responsibleUserId, orgResponsibleUserId, helperUserIds }) => ({
+		unlinkedApplications.map(({ _id, responsibleUserId, orgResponsibleUserId, helperUserIds }) => ({
 			id: _id,
 			responsibleUserId,
 			orgResponsibleUserId,
@@ -111,8 +111,8 @@ export async function proposeNavetTeams(
 	);
 	await Promise.all(teams.map(({ id, ...team }) => ctx.db.patch(id, team)));
 
-	const byId = new Map(teams.map(({ id, ...team }) => [id, team]));
-	return applications.map((application) => ({ ...application, ...byId.get(application._id) }));
+	const teamById = new Map(teams.map(({ id, ...team }) => [id, team]));
+	return applications.map((application) => ({ ...application, ...teamById.get(application._id) }));
 }
 
 async function ensureHostingCompany(
@@ -143,11 +143,11 @@ export async function ensureDraftEvent(
 	if (!defaultEventStartTime) {
 		throw new ConvexError("Sett starttid for arrangementer i innstillingene først.");
 	}
-	const eventStart = osloDateTimeToEpoch(assignedDate, defaultEventStartTime);
+	const eventStart = convertOsloDateTime(assignedDate, defaultEventStartTime);
 
 	const existing = application.eventId ? await ctx.db.get(application.eventId) : null;
 	if (existing) {
-		if (osloToday(existing.eventStart) !== assignedDate) {
+		if (getOsloDay(existing.eventStart) !== assignedDate) {
 			await moveApplicationWithEvent(ctx, application, existing, assignedDate, actor);
 		}
 		return existing._id;
@@ -254,16 +254,13 @@ async function requireDetachedApplication(ctx: MutationCtx, deletion: Deletion) 
 	return { ...detached, application };
 }
 
-export async function requireDraftEventRelinkable(
-	ctx: MutationCtx,
-	deletion: Deletion,
-): Promise<void> {
+export async function requireRelinkableEvent(ctx: MutationCtx, deletion: Deletion): Promise<void> {
 	const { application } = await requireDetachedApplication(ctx, deletion);
 	const event = await requireDeletedRow(ctx, deletion, "events");
 	if (!(await ctx.db.get(event.hostingCompany))) {
 		throw new ConvexError("Bedriften til arrangementet er slettet. Gjenopprett den først.");
 	}
-	await requireAssignableDate(ctx, application, eventDate(event));
+	await requireAssignableDate(ctx, application, getEventDate(event));
 }
 
 export async function relinkDraftEvent(ctx: MutationCtx, deletion: Deletion): Promise<void> {
@@ -274,7 +271,7 @@ export async function relinkDraftEvent(ctx: MutationCtx, deletion: Deletion): Pr
 		ctx,
 		application,
 		{ type: "internal", userId: deletion.actor },
-		{ assignedDate: eventDate(event), eventId: event._id },
+		{ assignedDate: getEventDate(event), eventId: event._id },
 	);
 	if (hadPendingInvoice) {
 		await syncEventInvoice(ctx, application, event.hostingCompany, event.eventStart, {
@@ -295,7 +292,7 @@ async function recordNewEventDate(
 	eventStart: number,
 	actor: Actor,
 ): Promise<void> {
-	const date = osloToday(eventStart);
+	const date = getOsloDay(eventStart);
 	await ctx.db.patch(application._id, { assignedDate: date });
 	await syncEventInvoice(ctx, application, event.hostingCompany, eventStart);
 	await logApplicationActivity(ctx, application._id, "date_assigned", actor, { date });
@@ -308,7 +305,7 @@ export async function moveApplicationWithEvent(
 	date: string,
 	actor: Actor,
 ): Promise<void> {
-	const eventStart = osloDateTimeToEpoch(
+	const eventStart = convertOsloDateTime(
 		date,
 		formatOsloDate(event.eventStart, DATE_PATTERNS.time),
 	);
@@ -339,7 +336,7 @@ export async function setApplicationTeam(
 	},
 ): Promise<void> {
 	const event = application.eventId ? await ctx.db.get(application.eventId) : null;
-	const current = await applicationTeam(ctx, application);
+	const current = await loadApplicationTeam(ctx, application);
 	const responsibleUserId = chooseMember(changes.responsibleUserId, current.responsibleUserId);
 	const orgResponsibleUserId = chooseMember(
 		changes.orgResponsibleUserId,
@@ -351,10 +348,10 @@ export async function setApplicationTeam(
 		helperUserIds: changes.helperUserIds ?? current.helperUserIds,
 	};
 
-	if (responsibleUserId && !(await userHasRole(ctx, responsibleUserId, internalRoles))) {
+	if (responsibleUserId && !(await hasUserRole(ctx, responsibleUserId, internalRoles))) {
 		throw new ConvexError("Kontaktpersonen fra Navet må være et internt medlem.");
 	}
-	if (orgResponsibleUserId && !(await userHasRole(ctx, orgResponsibleUserId, internalRoles))) {
+	if (orgResponsibleUserId && !(await hasUserRole(ctx, orgResponsibleUserId, internalRoles))) {
 		throw new ConvexError("Org-ansvarlig må være et internt medlem.");
 	}
 	if (
@@ -377,7 +374,7 @@ export async function setApplicationTeam(
 
 	if (event) {
 		const organizers = await listEventOrganizers(ctx, event._id);
-		await setEventOrganizers(ctx, event._id, organizersForTeam(organizers, current, next));
+		await setEventOrganizers(ctx, event._id, buildTeamOrganizers(organizers, current, next));
 	}
 	await ctx.db.patch(application._id, {
 		responsibleUserId: next.responsibleUserId,
@@ -407,7 +404,7 @@ export async function syncApplicationWithEvent(
 	const event = await ctx.db.get(eventId);
 	if (!application || !event || !isActiveStatus(application.status)) return;
 
-	const date = osloToday(event.eventStart);
+	const date = getOsloDay(event.eventStart);
 	if (date !== application.assignedDate) {
 		try {
 			await requireAssignableDate(ctx, application, date);
@@ -425,7 +422,7 @@ export async function syncApplicationWithEvent(
 		await syncEventInvoice(ctx, application, event.hostingCompany, event.eventStart);
 	}
 
-	const team = teamOfOrganizers(
+	const team = buildOrganizerTeam(
 		await listEventOrganizers(ctx, eventId),
 		application.responsibleUserId,
 	);

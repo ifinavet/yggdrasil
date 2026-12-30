@@ -12,7 +12,7 @@ import { orderFormArgs, parseOrderForm } from "./orders";
 import { orderRateLimiter } from "./rateLimits";
 
 const OUTDATED_FORM_MESSAGE = "Skjemaet er utdatert. Last inn siden på nytt.";
-const TOO_MANY_MESSAGE = "Det er sendt mange bestillinger på kort tid. Prøv igjen senere.";
+const RATE_LIMIT_MESSAGE = "Det er sendt mange bestillinger på kort tid. Prøv igjen senere.";
 
 async function getRegistryName(orgNumber: string, now: number): Promise<string> {
 	if (!isValidOrgNumber(orgNumber)) throw new ConvexError("Organisasjonsnummeret er ugyldig.");
@@ -33,7 +33,7 @@ export const submit = action({
 		}
 
 		const now = Date.now();
-		const settings = await ctx.runQuery(internal.jobListingOrders.settings.internalCurrent, {});
+		const settings = await ctx.runQuery(internal.jobListingOrders.settings.getInternalSettings, {});
 		const parsed = parseOrderForm(form, settings, now);
 
 		const companyKey =
@@ -42,7 +42,7 @@ export const submit = action({
 			key: companyKey,
 		});
 		const overall = await orderRateLimiter.limit(ctx, "submitJobListingOrderGlobal");
-		if (!perCompany.ok || !overall.ok) throw new ConvexError(TOO_MANY_MESSAGE);
+		if (!perCompany.ok || !overall.ok) throw new ConvexError(RATE_LIMIT_MESSAGE);
 
 		const registryName =
 			parsed.company.kind === "new"

@@ -1,4 +1,4 @@
-import { coversWindow, localDateAndMinute, overlaps, weekdaysBetween } from "../time";
+import { getLocalDateMinute, isWindowCovered, listWeekdays, overlaps } from "../time";
 import type { AvailabilityWindow } from "./availability";
 
 export const LUNCH_START_MINUTE = 12 * 60;
@@ -54,15 +54,15 @@ export type SchedulingAssignment = Readonly<{
 	interviewers: readonly string[];
 }>;
 
-function localDay(at: number, timeZone: string) {
-	return localDateAndMinute(at, timeZone).day;
+function getLocalDay(at: number, timeZone: string) {
+	return getLocalDateMinute(at, timeZone).day;
 }
 
 export function makeSchedulingDays(startAt: number, endAt: number, timeZone: string) {
-	return weekdaysBetween(localDay(startAt, timeZone), localDay(endAt, timeZone), timeZone);
+	return listWeekdays(getLocalDay(startAt, timeZone), getLocalDay(endAt, timeZone), timeZone);
 }
 
-function slotsForRooms(rooms: readonly string[], window: AvailabilityWindow, duration: number) {
+function buildRoomSlots(rooms: readonly string[], window: AvailabilityWindow, duration: number) {
 	const time = `${window.day}/${window.start}`;
 	return rooms.map((room, index) => ({
 		...window,
@@ -72,7 +72,11 @@ function slotsForRooms(rooms: readonly string[], window: AvailabilityWindow, dur
 	}));
 }
 
-export function nextInterviewStart(settings: SchedulingSettings, day: string, earliest: number) {
+export function calculateInterviewStart(
+	settings: SchedulingSettings,
+	day: string,
+	earliest: number,
+) {
 	let start = Math.max(settings.dayStart, earliest);
 	while (start + settings.duration + settings.buffer <= settings.dayEnd) {
 		const window = { day, start, end: start + settings.duration + settings.buffer };
@@ -90,11 +94,11 @@ export function makeSchedulingSlots(settings: SchedulingSettings, days: readonly
 		let earliest = settings.dayStart;
 		let consecutive = 0;
 		while (true) {
-			const start = nextInterviewStart(settings, day, earliest);
+			const start = calculateInterviewStart(settings, day, earliest);
 			if (start === undefined) break;
 			if (start !== earliest) consecutive = 0;
 			const end = start + settings.duration + settings.buffer;
-			slots.push(...slotsForRooms(rooms, { day, start, end }, settings.duration));
+			slots.push(...buildRoomSlots(rooms, { day, start, end }, settings.duration));
 			earliest = end;
 			consecutive++;
 			if (consecutive === settings.breakEvery) {
@@ -106,11 +110,11 @@ export function makeSchedulingSlots(settings: SchedulingSettings, days: readonly
 	return slots;
 }
 
-export function interviewerAvailable(person: SchedulingInterviewer, slot: AvailabilityWindow) {
+export function isInterviewerAvailable(person: SchedulingInterviewer, slot: AvailabilityWindow) {
 	return person.busy !== null && !person.busy.some((busy) => overlaps(busy, slot));
 }
 
-function candidateWindow(slot: SchedulingSlot) {
+function buildCandidateWindow(slot: SchedulingSlot) {
 	return { day: slot.day, start: slot.start, end: slot.interviewEnd ?? slot.end };
 }
 
@@ -127,14 +131,14 @@ export function matchInterviews(
 	const staffed = slots
 		.map((slot) => ({
 			slot,
-			people: team.filter((person) => interviewerAvailable(person, slot)),
+			people: team.filter((person) => isInterviewerAvailable(person, slot)),
 		}))
 		.filter((entry) => entry.people.length >= 2);
 	const sorted = candidates
 		.map((candidate) => ({
 			candidate,
 			options: staffed.filter(({ slot }) =>
-				coversWindow(candidate.availability, candidateWindow(slot)),
+				isWindowCovered(candidate.availability, buildCandidateWindow(slot)),
 			),
 		}))
 		.sort(
@@ -181,12 +185,15 @@ export type SlotSuggestion<Slot extends SchedulingSlot> = Readonly<{
 	withinAvailability: boolean;
 }>;
 
-function minutesOutside(availability: readonly AvailabilityWindow[], slot: AvailabilityWindow) {
-	if (coversWindow(availability, slot)) return 0;
-	const sameDay = availability.filter((window) => window.day === slot.day);
-	if (!sameDay.length) return Number.POSITIVE_INFINITY;
+function countUnavailableMinutes(
+	availability: readonly AvailabilityWindow[],
+	slot: AvailabilityWindow,
+) {
+	if (isWindowCovered(availability, slot)) return 0;
+	const sameDayWindows = availability.filter((window) => window.day === slot.day);
+	if (!sameDayWindows.length) return Number.POSITIVE_INFINITY;
 	return Math.min(
-		...sameDay.map(
+		...sameDayWindows.map(
 			(window) => Math.max(0, window.start - slot.start) + Math.max(0, slot.end - window.end),
 		),
 	);
@@ -210,10 +217,10 @@ export function suggestSlots<Slot extends SchedulingSlot>(
 		.map((slot) => ({
 			slot,
 			interviewers: team
-				.filter((person) => interviewerAvailable(person, slot))
+				.filter((person) => isInterviewerAvailable(person, slot))
 				.map(({ id }) => id)
 				.slice(0, 2),
-			distance: minutesOutside(candidate.availability, candidateWindow(slot)),
+			distance: countUnavailableMinutes(candidate.availability, buildCandidateWindow(slot)),
 		}))
 		.filter(({ interviewers }) => interviewers.length >= 2)
 		.sort((a, b) => a.distance - b.distance || a.slot.id.localeCompare(b.slot.id))
@@ -225,10 +232,10 @@ export function suggestSlots<Slot extends SchedulingSlot>(
 		}));
 }
 
-export function roomKey(room: string) {
+export function buildRoomKey(room: string) {
 	return room.trim().replace(/\s+/g, " ").normalize("NFC").toLocaleLowerCase("nb");
 }
 
-export function awaitingInterview(app: { decision: string; offerStatus: string }) {
+export function isAwaitingInterview(app: { decision: string; offerStatus: string }) {
 	return app.offerStatus === "none" && (app.decision === "pending" || app.decision === "shortlist");
 }

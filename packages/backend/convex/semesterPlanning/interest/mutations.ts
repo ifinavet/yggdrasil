@@ -3,7 +3,7 @@ import { companyInterestSchema } from "@workspace/shared/semester/interest";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import { isLocalDevelopment } from "../../auth/local";
-import { companyByName } from "../../companies/helper";
+import { findCompanyByName } from "../../companies/helper";
 import { internalMutation, internalQuery, mutation } from "../../functions";
 import { transactionalEmail } from "../../lib/transactionalEmail";
 import { parseOrThrow } from "../../lib/validators";
@@ -18,11 +18,11 @@ export const register = mutation({
 
 		const interest = parseOrThrow(companyInterestSchema, answers, "Skjemaet er ikke gyldig.");
 
-		const perEmail = await rateLimiter.limit(ctx, "registerInterest", {
+		const emailLimit = await rateLimiter.limit(ctx, "registerInterest", {
 			key: interest.email.toLowerCase(),
 		});
 		const overall = await rateLimiter.limit(ctx, "registerInterestGlobal");
-		if (!perEmail.ok || !overall.ok) {
+		if (!emailLimit.ok || !overall.ok) {
 			throw new ConvexError(
 				"Det har kommet mange henvendelser på kort tid. Vent litt, og prøv igjen om en stund.",
 			);
@@ -30,7 +30,7 @@ export const register = mutation({
 
 		const { companyName } = interest;
 		await ctx.db.insert("companyInterestHistory", { companyName });
-		const companyId = (await companyByName(ctx, companyName))?._id;
+		const companyId = (await findCompanyByName(ctx, companyName))?._id;
 		const email = interest.email.toLowerCase();
 		const existing = await ctx.db
 			.query("companyInterest")
@@ -48,7 +48,7 @@ export const register = mutation({
 	},
 });
 
-export const forOpening = internalQuery({
+export const getOpeningNotice = internalQuery({
 	args: { semesterId: v.id("semesters") },
 	returns: v.union(
 		v.null(),
@@ -102,3 +102,5 @@ export const notify = internalMutation({
 		return null;
 	},
 });
+
+export { getOpeningNotice as forOpening };

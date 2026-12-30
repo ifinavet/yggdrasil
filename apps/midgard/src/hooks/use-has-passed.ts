@@ -3,7 +3,7 @@
 import { DAY_MS } from "@workspace/shared/time";
 import { useEffect, useState } from "react";
 
-export function watchUntilPassed(timestamp: number, onChange: (hasPassed: boolean) => void) {
+export function watchDeadline(timestamp: number, onChange: (hasPassed: boolean) => void) {
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	const check = () => {
 		const remaining = timestamp - Date.now();
@@ -16,6 +16,6 @@ export function watchUntilPassed(timestamp: number, onChange: (hasPassed: boolea
 
 export function useHasPassed(timestamp: number) {
 	const [hasPassed, setHasPassed] = useState(false);
-	useEffect(() => watchUntilPassed(timestamp, setHasPassed), [timestamp]);
+	useEffect(() => watchDeadline(timestamp, setHasPassed), [timestamp]);
 	return hasPassed;
 }

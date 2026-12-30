@@ -1,9 +1,9 @@
 import { DEGREE_TYPES } from "@workspace/shared/constants";
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
-import { literalUnion } from "../../lib/validators";
+import { buildLiteralUnion } from "../../lib/validators";
 
-export const studentDegree = literalUnion(DEGREE_TYPES);
+export const studentDegree = buildLiteralUnion(DEGREE_TYPES);
 
 export const studentsSchema = {
 	students: defineTable({

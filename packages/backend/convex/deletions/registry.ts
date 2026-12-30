@@ -1,6 +1,6 @@
 import { ConvexError } from "convex/values";
 import { adminRoles, internalRoles, requireRole } from "../auth/accessRights";
-import { companyByOrgNumber } from "../companies/helper";
+import { findCompanyByOrgNumber } from "../companies/helper";
 import { ATTENDANCE_POINTS } from "../events/registrations/mutations";
 import { registrationRules } from "../events/registrations/undo";
 import type { MutationCtx } from "../functions";
@@ -15,11 +15,11 @@ import {
 	internalGroupRules,
 	internalMemberRules,
 } from "../users/organization/undo";
-import { type Deletion, deletedRows, type KindRules, requireDeletedRow } from "./rules";
+import { type Deletion, type KindRules, loadDeletedRows, requireDeletedRow } from "./rules";
 import type { DeletionKind } from "./tables";
 
 async function requireOneMainSponsor(ctx: MutationCtx, deletion: Deletion) {
-	const [company] = await deletedRows(ctx, deletion, "companies");
+	const [company] = await loadDeletedRows(ctx, deletion, "companies");
 	if (!company?.mainSponsor) return;
 	const mainSponsor = await ctx.db
 		.query("companies")
@@ -34,7 +34,7 @@ async function requireOneMainSponsor(ctx: MutationCtx, deletion: Deletion) {
 
 async function requireFreeOrgNumber(ctx: MutationCtx, deletion: Deletion) {
 	const { orgNumber } = await requireDeletedRow(ctx, deletion, "companies");
-	const registered = await companyByOrgNumber(ctx, orgNumber);
+	const registered = await findCompanyByOrgNumber(ctx, orgNumber);
 	if (registered) {
 		throw new ConvexError(
 			`${registered.name} er allerede registrert med samme organisasjonsnummer.`,
@@ -52,13 +52,13 @@ function createCompanyGuard(table: "billingAddresses" | "companyContacts", label
 }
 
 async function requireListingCompany(ctx: MutationCtx, deletion: Deletion) {
-	const [listing] = await deletedRows(ctx, deletion, "jobListings");
+	const [listing] = await loadDeletedRows(ctx, deletion, "jobListings");
 	if (listing && !(await ctx.db.get(listing.company))) {
 		throw new ConvexError("Bedriften til stillingsannonsen er slettet. Gjenopprett den først.");
 	}
 }
 
-async function requirePointStillDeserved(ctx: MutationCtx, deletion: Deletion) {
+async function requireDeservedPoint(ctx: MutationCtx, deletion: Deletion) {
 	const { registrationId, severity } = await requireDeletedRow(ctx, deletion, "points");
 	if (!registrationId) return;
 	const newPoint = await ctx.db
@@ -103,7 +103,7 @@ export const DELETION_RULES: Record<DeletionKind, KindRules> = {
 	planEvent: planEventRules,
 	point: {
 		requireRightToUndo: (ctx) => requireRole(ctx, adminRoles),
-		requireRestorable: requirePointStillDeserved,
+		requireRestorable: requireDeservedPoint,
 		restoredFields: { removedAt: undefined, removedBy: undefined, removalReason: undefined },
 	},
 	registration: registrationRules,

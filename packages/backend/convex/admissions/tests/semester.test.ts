@@ -9,7 +9,7 @@ const NOW = Date.parse("2026-12-20T12:00:00Z");
 beforeEach(() => vi.useFakeTimers({ now: NOW, toFake: ["Date"] }));
 afterEach(() => vi.useRealTimers());
 
-async function board() {
+async function createSemesterBoard() {
 	const { t } = await setup();
 	const interviewers = await Promise.all(
 		["one@example.test", "two@example.test"].map(async (email) => {
@@ -42,7 +42,7 @@ async function getPeriodSemester(t: TestBackend, periodId: Id<"admissionPeriods"
 }
 
 it("links the round to the chosen semester, whatever its dates", async () => {
-	const { t, admin, create } = await board();
+	const { t, admin, create } = await createSemesterBoard();
 
 	const periodId = await create(2027, "spring");
 	expect(await getPeriodSemester(t, periodId)).toEqual(["Opptak - Vår 2027", 2027, "spring"]);
@@ -63,14 +63,14 @@ it.each([
 	[2026, "spring"],
 	[2027, "autumn"],
 ] as const)("refuses %s %s, which is neither this nor next semester", async (year, term) => {
-	const { t, create } = await board();
+	const { t, create } = await createSemesterBoard();
 
 	await expect(create(year, term)).rejects.toThrow("Velg dette eller neste semester.");
 	expect(await t.run((ctx) => ctx.db.query("semesters").collect())).toEqual([]);
 });
 
 it("keeps a semester that has an admission round", async () => {
-	const { t, admin, create } = await board();
+	const { t, admin, create } = await createSemesterBoard();
 	const periodId = await create(2027, "spring");
 	const semesterId = await t.run(async (ctx) => (await ctx.db.get(periodId))?.semesterId);
 	if (!semesterId) throw new Error("Expected a semester");

@@ -51,7 +51,7 @@ function render(scope: SemesterScope, kull: string | null = null, shown = data) 
 		params: {
 			get: (key) => (key === "kull" ? kull : null),
 			update: vi.fn(),
-			hrefWith: () => "/insight",
+			buildHref: () => "/insight",
 		},
 	};
 	return renderToStaticMarkup(
@@ -82,10 +82,12 @@ describe("StudentsTab", () => {
 
 	it("lists the least reached program first and small programs last", () => {
 		const html = render("all");
-		const position = (label: string) => html.indexOf(`<div>${label}</div>`);
-		expect(position("Språkteknologi")).toBeGreaterThan(-1);
-		expect(position("Språkteknologi")).toBeLessThan(position("Data science"));
-		expect(position("Data science")).toBeLessThan(position("Digitalisering i helsesektoren"));
+		const findLabelPosition = (label: string) => html.indexOf(`<div>${label}</div>`);
+		expect(findLabelPosition("Språkteknologi")).toBeGreaterThan(-1);
+		expect(findLabelPosition("Språkteknologi")).toBeLessThan(findLabelPosition("Data science"));
+		expect(findLabelPosition("Data science")).toBeLessThan(
+			findLabelPosition("Digitalisering i helsesektoren"),
+		);
 	});
 
 	it("leaves out applications to Navet until an admission period has closed", () => {

@@ -1,12 +1,12 @@
-import { nextStudy, totalPoints } from "@workspace/shared/constants";
+import { calculateNextStudy, sumPoints } from "@workspace/shared/constants";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { adminRoles, requireRole } from "../../auth/accessRights";
 import { getCurrentUser, getCurrentUserOrThrow } from "../../auth/currentUser";
 import { query } from "../../functions";
-import { fullName } from "../names";
-import { searchStudents, studentForUser } from "./helper";
+import { formatFullName } from "../names";
+import { findStudentByUser, searchStudents } from "./helper";
 
 export const getAllPaged = query({
 	args: {
@@ -27,7 +27,7 @@ export const getAllPaged = query({
 
 				return {
 					...student,
-					name: user ? fullName(user) : "",
+					name: user ? formatFullName(user) : "",
 					status: user ? userLocked : "Ikke registrert",
 				};
 			}),
@@ -72,8 +72,8 @@ export const getAllWithPoints = query({
 			const user = await ctx.db.get(student.userId);
 			studentsWithPoints.push({
 				id: student._id,
-				name: user ? fullName(user) : "",
-				points: totalPoints(points),
+				name: user ? formatFullName(user) : "",
+				points: sumPoints(points),
 			});
 		}
 
@@ -86,7 +86,7 @@ export const getCurrent = query({
 	args: { allowMissing: v.optional(v.boolean()) },
 	handler: async (ctx, { allowMissing }) => {
 		const user = await getCurrentUserOrThrow(ctx);
-		const student = await studentForUser(ctx, user._id);
+		const student = await findStudentByUser(ctx, user._id);
 		if (!student && !allowMissing)
 			throw new ConvexError("Fant ingen studentprofil for brukeren din.");
 		return student ? { ...student, ...user } : null;
@@ -125,10 +125,10 @@ export const graduatedProfile = query({
 		const user = await getCurrentUser(ctx);
 		if (!user) return null;
 
-		const student = await studentForUser(ctx, user._id);
+		const student = await findStudentByUser(ctx, user._id);
 
 		if (student?.graduatedAt === undefined) return null;
-		return nextStudy(student);
+		return calculateNextStudy(student);
 	},
 });
 
@@ -138,7 +138,7 @@ export const missingProfile = query({
 		const user = await getCurrentUser(ctx);
 		if (!user) return null;
 
-		const student = await studentForUser(ctx, user._id);
+		const student = await findStudentByUser(ctx, user._id);
 
 		if (student) return null;
 		return { externalId: user.externalId };

@@ -2,27 +2,32 @@ import { escapeSlack } from "@workspace/shared/slack/alerts";
 import {
 	DAY_MS,
 	EVENT_PLANNING,
-	eventPlanningAt,
-	eventSemesterRange,
+	getEventPlanningTime,
 	getEventSemester,
+	getEventSemesterRange,
 	MINUTE_MS,
 } from "@workspace/shared/time";
-import { asciiSlug } from "@workspace/shared/utils";
+import { buildAsciiSlug } from "@workspace/shared/utils";
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { latestCampaign } from "../../feedback/delivery/campaigns";
-import { followupFinishedAt } from "../../feedback/reports/lifecycle";
+import { findLatestCampaign } from "../../feedback/delivery/campaigns";
+import { findFollowupEnd } from "../../feedback/reports/lifecycle";
 import { internalMutation, internalQuery, type MutationCtx } from "../../functions";
-import { slackRetryDelayMs } from "../../lib/slackRetry";
+import { calculateSlackRetryDelayMs } from "../../lib/slackRetry";
 import { countRegistrationsWithStatus } from "../helper";
-import { planningFollowup, stalePlanningNotice } from "../planning/lifecycle";
+import { getPlanningFollowupTime, isStalePlanningNotice } from "../planning/lifecycle";
 import { getOrganizers } from "../queries";
-import { lifecycleEnabled } from "./config";
-import { asksOrganizersToAct, eventMessage, eventUrl, welcomeMessage } from "./messages";
-import { recoverableNotices } from "./recovery";
-import { dueOrganizerReminders, type Reminder } from "./reminders";
+import { isLifecycleEnabled } from "./config";
+import {
+	buildEventUrl,
+	formatEventMessage,
+	formatWelcomeMessage,
+	isActionNotice,
+} from "./messages";
+import { listRecoverableNotices } from "./recovery";
+import { listDueOrganizerReminders, type Reminder } from "./reminders";
 
 export async function queueEventNotification(
 	ctx: MutationCtx,
@@ -68,14 +73,14 @@ export async function queueEventNotification(
 		eventStart: event.eventStart,
 		condition: options.condition,
 	});
-	if (options.schedule !== false && lifecycleEnabled())
+	if (options.schedule !== false && isLifecycleEnabled())
 		await ctx.scheduler.runAfter(0, internal.events.slack.lifecycle.reconcile, {});
 }
 
-async function needsPastEventChannel(ctx: MutationCtx, event: Doc<"events">, now: number) {
+async function isPastChannelNeeded(ctx: MutationCtx, event: Doc<"events">, now: number) {
 	if (event.eventStart > now) return true;
-	const reportFinished = await followupFinishedAt(ctx, event);
-	const planFinished = await planningFollowup(ctx, event);
+	const reportFinished = await findFollowupEnd(ctx, event);
+	const planFinished = await getPlanningFollowupTime(ctx, event);
 	const finishedAt =
 		reportFinished === null || planFinished === null
 			? null
@@ -85,7 +90,7 @@ async function needsPastEventChannel(ctx: MutationCtx, event: Doc<"events">, now
 	return (
 		planFinished === null ||
 		now < event.eventStart + archiveDelay ||
-		(await latestCampaign(ctx, event._id)) !== null
+		(await findLatestCampaign(ctx, event._id)) !== null
 	);
 }
 
@@ -96,11 +101,11 @@ export const discover = internalMutation({
 		for await (const event of events.page) {
 			if (
 				event.externalEvent ||
-				eventPlanningAt(event.eventStart, EVENT_PLANNING.channelDaysBefore) > now
+				getEventPlanningTime(event.eventStart, EVENT_PLANNING.channelDaysBefore) > now
 			)
 				continue;
 			const { semester, year } = getEventSemester(event.eventStart);
-			const { start, end } = eventSemesterRange(semester, year);
+			const { start, end } = getEventSemesterRange(semester, year);
 			const existing = await ctx.db
 				.query("companySemesterSlackChannels")
 				.withIndex("by_companyId_and_semesterStart", (q) =>
@@ -108,11 +113,11 @@ export const discover = internalMutation({
 				)
 				.unique();
 			if (existing) continue;
-			if (!(await needsPastEventChannel(ctx, event, now))) continue;
+			if (!(await isPastChannelNeeded(ctx, event, now))) continue;
 			const company = await ctx.db.get(event.hostingCompany);
 			if (!company) continue;
 			let name =
-				`${semester === "vår" ? "v" : "h"}${String(year).slice(-2)}-${asciiSlug(company.name)}`.slice(
+				`${semester === "vår" ? "v" : "h"}${String(year).slice(-2)}-${buildAsciiSlug(company.name)}`.slice(
 					0,
 					80,
 				);
@@ -193,7 +198,7 @@ export const progress = internalMutation({
 			await ctx.db.patch(channelId, {
 				failureCount,
 				lastError: error,
-				retryAt: Date.now() + slackRetryDelayMs(failureCount),
+				retryAt: Date.now() + calculateSlackRetryDelayMs(failureCount),
 			});
 		}
 		if (creationNoticeChannelId) await ctx.db.patch(channelId, { creationNoticeChannelId });
@@ -214,7 +219,7 @@ export const progress = internalMutation({
 					? {
 							failureCount,
 							lastError: notificationError,
-							retryAt: Date.now() + slackRetryDelayMs(failureCount),
+							retryAt: Date.now() + calculateSlackRetryDelayMs(failureCount),
 						}
 					: {
 							sentAt: Date.now(),
@@ -233,14 +238,14 @@ export const progress = internalMutation({
 	},
 });
 
-async function eventContext(
+async function buildEventContext(
 	ctx: MutationCtx,
 	event: Doc<"events">,
 	channel: Doc<"companySemesterSlackChannels">,
 	now: number,
 ) {
-	const reportFollowup = await followupFinishedAt(ctx, event);
-	const planFollowup = await planningFollowup(ctx, event);
+	const reportFollowup = await findFollowupEnd(ctx, event);
+	const planFollowup = await getPlanningFollowupTime(ctx, event);
 	const followup =
 		reportFollowup === null || planFollowup === null
 			? null
@@ -252,7 +257,7 @@ async function eventContext(
 	);
 	if (
 		event.eventStart > now &&
-		eventPlanningAt(event.eventStart, EVENT_PLANNING.channelDaysBefore) <= now
+		getEventPlanningTime(event.eventStart, EVENT_PLANNING.channelDaysBefore) <= now
 	)
 		await queueEventNotification(
 			ctx,
@@ -277,11 +282,11 @@ async function eventContext(
 		);
 
 	await Promise.all(
-		(await recoverableNotices(ctx, event, organizers, now)).map((notice) =>
+		(await listRecoverableNotices(ctx, event, organizers, now)).map((notice) =>
 			queueEventNotification(ctx, event._id, notice.key, notice.text, { schedule: false }),
 		),
 	);
-	const reminders = await dueOrganizerReminders(ctx, event, now);
+	const reminders = await listDueOrganizerReminders(ctx, event, now);
 	await Promise.all(
 		reminders.map((reminder) =>
 			queueEventNotification(ctx, event._id, `${reminder.key}:${event.eventStart}`, reminder.text, {
@@ -303,7 +308,7 @@ async function eventContext(
 		messages,
 		actionable:
 			(event.eventStart > now &&
-				eventPlanningAt(event.eventStart, EVENT_PLANNING.channelDaysBefore) <= now) ||
+				getEventPlanningTime(event.eventStart, EVENT_PLANNING.channelDaysBefore) <= now) ||
 			followup === null,
 	};
 }
@@ -324,7 +329,7 @@ export const context = internalMutation({
 			.collect();
 		const events = companyEvents.filter((e) => !e.externalEvent);
 		const contexts = await Promise.all(
-			events.map((event) => eventContext(ctx, event, channel, now)),
+			events.map((event) => buildEventContext(ctx, event, channel, now)),
 		);
 		const members = new Set(contexts.flatMap((context) => context.members));
 		const messages = contexts.flatMap((context) => context.messages);
@@ -347,7 +352,7 @@ export const context = internalMutation({
 	},
 });
 
-async function staleFeedbackNotification(
+async function isStaleFeedbackNotification(
 	ctx: MutationCtx,
 	event: Doc<"events">,
 	notice: Doc<"eventSlackNotifications">,
@@ -377,13 +382,13 @@ async function reportNotificationText(
 			return null;
 		}
 		if (notice.key.startsWith("report-ready:") && report.totalResponses > 0) {
-			return { text: `${notice.text} <${eventUrl(event)}/report|Åpne rapporten>.`, tag: true };
+			return { text: `${notice.text} <${buildEventUrl(event)}/report|Åpne rapporten>.`, tag: true };
 		}
 	}
 	return { text: notice.text, tag: false };
 }
 
-async function staleNotification(
+async function isStaleNotification(
 	ctx: MutationCtx,
 	event: Doc<"events">,
 	notice: Doc<"eventSlackNotifications">,
@@ -411,11 +416,11 @@ async function staleNotification(
 	}
 
 	if (notice.condition === "company-contact") return true;
-	if (await stalePlanningNotice(ctx, event._id, notice.key)) return true;
-	return staleFeedbackNotification(ctx, event, notice);
+	if (await isStalePlanningNotice(ctx, event._id, notice.key)) return true;
+	return isStaleFeedbackNotification(ctx, event, notice);
 }
 
-function staleWelcome(
+function isStaleWelcome(
 	event: Doc<"events">,
 	channel: Doc<"companySemesterSlackChannels">,
 	notice: Doc<"eventSlackNotifications">,
@@ -435,11 +440,11 @@ async function renderNotification(
 	now: number,
 	reminder: Reminder | null,
 ) {
-	let tag = reminder !== null || asksOrganizersToAct(notice.key);
+	let tag = reminder !== null || isActionNotice(notice.key);
 	if (notice.key.startsWith("welcome:")) {
-		const campaign = await latestCampaign(ctx, event._id);
+		const campaign = await findLatestCampaign(ctx, event._id);
 		const active = campaign?.status === "scheduled" || campaign?.status === "open";
-		text = welcomeMessage(event, now, active ? campaign.opensAt : undefined);
+		text = formatWelcomeMessage(event, now, active ? campaign.opensAt : undefined);
 	}
 	if (notice.key.startsWith("report-ready:") || notice.key.startsWith("report-sent:")) {
 		const report = await reportNotificationText(ctx, event, notice);
@@ -466,7 +471,7 @@ async function renderNotification(
 	return {
 		id: notice._id,
 		createdAt: notice._creationTime,
-		text: eventMessage(event, recipients, text, tag, reminder?.scold),
+		text: formatEventMessage(event, recipients, text, tag, reminder?.scold),
 	};
 }
 
@@ -477,7 +482,7 @@ export const notification = internalMutation({
 		now: v.number(),
 	},
 	handler: async (ctx, { channelId, notificationId, now }) => {
-		if (!lifecycleEnabled()) return null;
+		if (!isLifecycleEnabled()) return null;
 		const [channel, notice] = await Promise.all([
 			ctx.db.get(channelId),
 			ctx.db.get(notificationId),
@@ -490,7 +495,7 @@ export const notification = internalMutation({
 			event.externalEvent ||
 			event.eventStart !== notice.eventStart ||
 			(notice.key.startsWith("reminder-sent:") && !event.remindersEnabled) ||
-			staleWelcome(event, channel, notice, now)
+			isStaleWelcome(event, channel, notice, now)
 		) {
 			await ctx.db.patch(notice._id, { cancelledAt: now });
 			return null;
@@ -501,13 +506,13 @@ export const notification = internalMutation({
 			event.eventStart >= channel.semesterEnd
 		)
 			return null;
-		if (await staleNotification(ctx, event, notice, now)) {
+		if (await isStaleNotification(ctx, event, notice, now)) {
 			await ctx.db.patch(notice._id, { cancelledAt: now });
 			return null;
 		}
 
 		const conditional = notice.condition
-			? (await dueOrganizerReminders(ctx, event, now)).find(
+			? (await listDueOrganizerReminders(ctx, event, now)).find(
 					(reminder) => reminder.key === notice.condition,
 				)
 			: null;

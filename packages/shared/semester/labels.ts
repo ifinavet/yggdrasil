@@ -72,7 +72,7 @@ export const SEMESTER_LABEL = "Semester";
 
 export const TERM_LABELS: Record<SemesterTerm, string> = { spring: "Våren", autumn: "Høsten" };
 
-export function semesterName(
+export function formatSemesterName(
 	term: SemesterTerm,
 	year: number,
 	{ inSentence = false } = {},
@@ -81,10 +81,10 @@ export function semesterName(
 	return `${inSentence ? label.toLowerCase() : label} ${year}`;
 }
 
-export function closedDateLabel(closedLabel: string): string {
+export function formatClosedLabel(closedLabel: string): string {
 	return closedLabel.trim() || "Stengt";
 }
 
-export function studentRange(min: number, max: number): string {
+export function formatStudentRange(min: number, max: number): string {
 	return min === max ? String(max) : `${min}–${max}`;
 }

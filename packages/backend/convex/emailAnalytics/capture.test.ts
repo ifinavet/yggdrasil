@@ -2,9 +2,9 @@ import { Webhook } from "svix";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { insertUser, setup } from "../../test/fixtures";
 import { internal } from "../_generated/api";
-import { sha256 } from "../lib/tokens";
+import { hashSha256 } from "../lib/tokens";
 import { trackedEmail } from "../lib/trackedEmail";
-import { capturedEmailEvent } from "./capture";
+import { parseEmailEvent } from "./capture";
 
 const CREATED_AT = "2026-10-13T10:00:00.000Z";
 
@@ -37,17 +37,15 @@ afterEach(() => {
 	vi.unstubAllEnvs();
 });
 
-describe("capturedEmailEvent", () => {
+describe("parseEmailEvent", () => {
 	it("keeps delivered and opened events", () => {
-		expect(capturedEmailEvent(resendPayload("email.opened"))).toEqual({
+		expect(parseEmailEvent(resendPayload("email.opened"))).toEqual({
 			type: "email.opened",
 			emailId: "re_123",
 			recipient: "Student@Example.com",
 			createdAt: CREATED_AT,
 		});
-		expect(capturedEmailEvent(resendPayload("email.delivered", "a@b.no"))?.recipient).toBe(
-			"a@b.no",
-		);
+		expect(parseEmailEvent(resendPayload("email.delivered", "a@b.no"))?.recipient).toBe("a@b.no");
 	});
 
 	it.each([
@@ -59,7 +57,7 @@ describe("capturedEmailEvent", () => {
 		["a missing email id", { ...resendPayload("email.opened"), data: { to: "a@b.no" } }],
 		["non-objects", null],
 	])("ignores %s", (_, payload) => {
-		expect(capturedEmailEvent(payload)).toBeNull();
+		expect(parseEmailEvent(payload)).toBeNull();
 	});
 });
 
@@ -95,7 +93,7 @@ describe("capture", () => {
 		expect(sent()).toEqual([
 			expect.objectContaining({
 				event: "resend-email_delivered",
-				distinct_id: `email:${await sha256("student@example.com")}`,
+				distinct_id: `email:${await hashSha256("student@example.com")}`,
 				properties: {
 					email_id: "re_123",
 					recipient_type: "external",

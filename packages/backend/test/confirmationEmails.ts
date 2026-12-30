@@ -2,11 +2,11 @@ import type { EmailId, SendEmailOptions } from "@convex-dev/resend";
 import { vi } from "vitest";
 import { transactionalEmail } from "../convex/lib/transactionalEmail";
 
-export function sentEmails() {
+export function mockEmailSending() {
 	return vi.spyOn(transactionalEmail, "sendEmail").mockResolvedValue("email-id" as EmailId);
 }
 
-export function collectEmails(spy: ReturnType<typeof sentEmails>) {
+export function collectEmails(spy: ReturnType<typeof mockEmailSending>) {
 	return spy.mock.calls.map((call) => (call as unknown as [unknown, SendEmailOptions])[1]);
 }
 

@@ -68,7 +68,7 @@ describe("matchSlack", () => {
 		).toEqual({
 			slackLinks: [{ accountId, slackUserId: "U1" }],
 			slackDeactivated: [accountId],
-			slackStillActive: [],
+			activeSlackAccountIds: [],
 		});
 	});
 
@@ -76,7 +76,7 @@ describe("matchSlack", () => {
 		expect(matchSlack([{ accountId, stage: "active", email: "kari@ifinavet.no" }], null)).toEqual({
 			slackLinks: [],
 			slackDeactivated: [],
-			slackStillActive: [],
+			activeSlackAccountIds: [],
 		});
 	});
 });
@@ -175,7 +175,7 @@ describe("nightly reconciliation", () => {
 		).toBe("Resend er nede.");
 	});
 
-	async function drift() {
+	async function loadDrift() {
 		return (await asUser(t, admin).query(api.iam.queries.overview, {})).drift.map(
 			({ kind, email }) => ({
 				kind,
@@ -222,7 +222,7 @@ describe("nightly reconciliation", () => {
 
 	it("lets an admin run the check right away", async () => {
 		vi.useFakeTimers();
-		await asUser(t, admin).mutation(api.iam.mutations.checkNow, {});
+		await asUser(t, admin).mutation(api.iam.mutations.requestReconciliation, {});
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 		vi.useRealTimers();
 
@@ -232,24 +232,26 @@ describe("nightly reconciliation", () => {
 
 	it("refuses the check for members without admin rights", async () => {
 		const member = await insertUser(t, "medlem@ifinavet.no");
-		await expect(asUser(t, member).mutation(api.iam.mutations.checkNow, {})).rejects.toThrow();
+		await expect(
+			asUser(t, member).mutation(api.iam.mutations.requestReconciliation, {}),
+		).rejects.toThrow();
 	});
 
 	it("lists accounts created outside Bifrost and forgets the ones an admin ignores", async () => {
 		await t.action(internal.iam.actions.reconcile, {});
 
-		expect(await drift()).toEqual(
+		expect(await loadDrift()).toEqual(
 			expect.arrayContaining([
 				{ kind: "google_without_member", email: "snik@ifinavet.no" },
 				{ kind: "slack_without_member", email: "gjest@gmail.com" },
 			]),
 		);
-		expect(await drift()).toHaveLength(2);
+		expect(await loadDrift()).toHaveLength(2);
 
 		await asUser(t, admin).mutation(api.iam.mutations.ignoreDrift, { email: "snik@ifinavet.no" });
 		await t.action(internal.iam.actions.reconcile, {});
 
-		expect(await drift()).toEqual([{ kind: "slack_without_member", email: "gjest@gmail.com" }]);
+		expect(await loadDrift()).toEqual([{ kind: "slack_without_member", email: "gjest@gmail.com" }]);
 	});
 
 	it("ignores an address however an admin happens to write it", async () => {
@@ -258,7 +260,7 @@ describe("nightly reconciliation", () => {
 		await asUser(t, admin).mutation(api.iam.mutations.ignoreDrift, { email: " Snik@IFINAVET.no " });
 		await t.action(internal.iam.actions.reconcile, {});
 
-		expect(await drift()).toEqual([{ kind: "slack_without_member", email: "gjest@gmail.com" }]);
+		expect(await loadDrift()).toEqual([{ kind: "slack_without_member", email: "gjest@gmail.com" }]);
 	});
 
 	it("learns the Google id of existing accounts and follows a rename made in Google", async () => {
@@ -286,7 +288,7 @@ describe("nightly reconciliation", () => {
 			googleUserId: "google-leder@ifinavet.no",
 			workspaceEmail: "leder.ny@ifinavet.no",
 		});
-		expect(await drift()).not.toContainEqual(
+		expect(await loadDrift()).not.toContainEqual(
 			expect.objectContaining({ email: "leder.ny@ifinavet.no" }),
 		);
 	});
@@ -307,7 +309,7 @@ describe("nightly reconciliation", () => {
 
 		await t.action(internal.iam.actions.reconcile, {});
 
-		expect(await drift()).not.toContainEqual(
+		expect(await loadDrift()).not.toContainEqual(
 			expect.objectContaining({ email: "borte@ifinavet.no" }),
 		);
 	});
@@ -319,7 +321,9 @@ describe("nightly reconciliation", () => {
 
 		await t.action(internal.iam.actions.reconcile, {});
 
-		expect(await drift()).toEqual([{ kind: "google_without_member", email: "snik@ifinavet.no" }]);
+		expect(await loadDrift()).toEqual([
+			{ kind: "google_without_member", email: "snik@ifinavet.no" },
+		]);
 	});
 
 	it("stops listing an address as unknown once it is being added as a member", async () => {
@@ -335,7 +339,7 @@ describe("nightly reconciliation", () => {
 			}),
 		);
 
-		expect(await drift()).toEqual([{ kind: "slack_without_member", email: "gjest@gmail.com" }]);
+		expect(await loadDrift()).toEqual([{ kind: "slack_without_member", email: "gjest@gmail.com" }]);
 	});
 
 	it("marks Slack as deactivated for removed members once Slack reports it", async () => {
@@ -360,7 +364,7 @@ describe("nightly reconciliation", () => {
 	});
 
 	it("links Slack members only through ifinavet addresses", async () => {
-		const account = (workspaceEmail: string) =>
+		const createMemberAccount = (workspaceEmail: string) =>
 			t.run((ctx) =>
 				ctx.db.insert("memberAccounts", {
 					workspaceEmail,
@@ -371,8 +375,8 @@ describe("nightly reconciliation", () => {
 					updatedAt: 0,
 				}),
 			);
-		const outside = await account("karinor@uio.no");
-		const inside = await account("kari@ifinavet.no");
+		const outside = await createMemberAccount("karinor@uio.no");
+		const inside = await createMemberAccount("kari@ifinavet.no");
 		directories.slackUsers.push(
 			{ id: "U6", email: "karinor@uio.no", name: "Kari" },
 			{ id: "U7", email: "kari@ifinavet.no", name: "Kari" },

@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { email, text } from "../validation";
+import { buildEmailSchema, buildTextSchema } from "../validation";
 
 export const billingAddressSchema = z.object({
-	address: text(300, "Skriv fakturaadressen."),
-	email: email("Skriv en gyldig fakturaepost."),
+	address: buildTextSchema(300, "Skriv fakturaadressen."),
+	email: buildEmailSchema("Skriv en gyldig fakturaepost."),
 });
 
 export const billingAddressChoice = {

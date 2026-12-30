@@ -18,7 +18,7 @@ import { OrderSection } from "./order-section";
 import { PACKAGE_SECTION_ID } from "./package-picker";
 import type { OrderFormApi } from "./use-order-form";
 
-function selectedName(value: CompanyValues, companies: readonly CompanyOption[]) {
+function getSelectedCompanyName(value: CompanyValues, companies: readonly CompanyOption[]) {
 	if (value.kind === "new") return value.displayName || value.registryName;
 	return companies.find((company) => company._id === value.companyId)?.name ?? "";
 }
@@ -55,7 +55,7 @@ export function CompanySection({
 						{({ id, "aria-invalid": invalid }) => (
 							<CompanyPicker
 								id={id}
-								selectedName={selectedName(company, companies)}
+								selectedName={getSelectedCompanyName(company, companies)}
 								selectedId={company.kind === "existing" ? company.companyId : undefined}
 								companies={companies}
 								invalid={invalid}

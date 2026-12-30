@@ -29,7 +29,7 @@ function render(
 	return renderToStaticMarkup(<InvoiceDetail id={"invoice" as never} />);
 }
 
-const badges = (html: string) => html.match(/data-slot="badge"/g) ?? [];
+const findBadges = (html: string) => html.match(/data-slot="badge"/g) ?? [];
 
 describe("InvoiceDetail", () => {
 	beforeEach(() => {
@@ -45,10 +45,10 @@ describe("InvoiceDetail", () => {
 	});
 
 	it("labels only a cancelled invoice", () => {
-		expect(badges(render("pending", { kind: "cancel" }))).toHaveLength(0);
-		expect(badges(render("sent", { kind: "cancel" }))).toHaveLength(0);
+		expect(findBadges(render("pending", { kind: "cancel" }))).toHaveLength(0);
+		expect(findBadges(render("sent", { kind: "cancel" }))).toHaveLength(0);
 		const cancelled = render("cancelled", { kind: "cancel" });
-		expect(badges(cancelled)).toHaveLength(1);
+		expect(findBadges(cancelled)).toHaveLength(1);
 		expect(cancelled).toContain("Avbrutt");
 	});
 

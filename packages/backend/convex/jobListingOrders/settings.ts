@@ -24,7 +24,7 @@ export const current = query({
 	handler: (ctx) => loadOrderSettings(ctx),
 });
 
-export const internalCurrent = internalQuery({
+export const getInternalSettings = internalQuery({
 	args: {},
 	returns: settingsValidator,
 	handler: (ctx) => loadOrderSettings(ctx),
@@ -44,3 +44,5 @@ export const save = mutation({
 		return null;
 	},
 });
+
+export { getInternalSettings as internalCurrent };

@@ -1,5 +1,11 @@
-import { MIN_INTERVIEW_NOTICE_MS, overlapsLunch, roomKey } from "@workspace/shared/admissions";
-import { coversWindow, DAY_MS, localWindow, MINUTE_MS, overlaps } from "@workspace/shared/time";
+import { buildRoomKey, MIN_INTERVIEW_NOTICE_MS, overlapsLunch } from "@workspace/shared/admissions";
+import {
+	buildLocalWindow,
+	DAY_MS,
+	isWindowCovered,
+	MINUTE_MS,
+	overlaps,
+} from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 
@@ -8,7 +14,7 @@ export const MAX_INTERVIEWERS = 30;
 export const MAX_ROUNDS = 20;
 export const RETENTION_DAYS = 60;
 
-export function dueBoardReminder(period: Doc<"admissionPeriods">, now: number) {
+export function findDueBoardReminder(period: Doc<"admissionPeriods">, now: number) {
 	if (
 		period.deletedAt !== undefined ||
 		period.status === "closing" ||
@@ -28,7 +34,7 @@ export function acceptsApplications(period: Doc<"admissionPeriods">, now: number
 	);
 }
 
-export function periodRetentionAt(interviewEndAt: number) {
+export function calculateRetentionTime(interviewEndAt: number) {
 	return interviewEndAt + RETENTION_DAYS * DAY_MS;
 }
 
@@ -61,7 +67,7 @@ export function validatePeriodWindow(input: PeriodWindowInput, now = Date.now())
 	}
 	if (
 		input.applicationEndAt > input.interviewStartAt ||
-		periodRetentionAt(input.interviewEndAt) <= now
+		calculateRetentionTime(input.interviewEndAt) <= now
 	) {
 		throw new ConvexError(
 			"Søknadsfrist, intervjutid og slettefrist overlapper eller står i feil rekkefølge.",
@@ -102,7 +108,7 @@ export function validateSettings(settings: {
 	const rooms = [settings.room, ...(settings.additionalRooms ?? [])];
 	if (
 		rooms.length > MAX_INTERVIEWERS / 2 ||
-		new Set(rooms.map((room) => roomKey(room))).size !== rooms.length
+		new Set(rooms.map((room) => buildRoomKey(room))).size !== rooms.length
 	)
 		throw new ConvexError(`Velg opptil ${MAX_INTERVIEWERS / 2} ulike rom.`);
 	for (const room of rooms) validateRoom(room);
@@ -118,7 +124,7 @@ export function validateInterviewHours(startAt: number, period: Doc<"admissionPe
 		startAt + period.duration * MINUTE_MS > period.interviewEndAt
 	)
 		throw new ConvexError("Intervjutiden er utenfor perioden.");
-	const window = localWindow(startAt, period.duration, period.timezone);
+	const window = buildLocalWindow(startAt, period.duration, period.timezone);
 	const meeting = { ...window, end: window.start + period.duration + period.buffer };
 	if (meeting.start < period.dayStart || meeting.end > period.dayEnd)
 		throw new ConvexError("Intervjutiden er utenfor arbeidsdagen.");
@@ -133,17 +139,17 @@ export function validateInterviewWindow(
 	startAt: number,
 	period: Doc<"admissionPeriods">,
 	app: Doc<"admissionApplications">,
-	confirmedOutsideForm = false,
+	isManuallyConfirmed = false,
 ) {
 	const window = validateInterviewHours(startAt, period);
 	if (
 		app.status !== "submitted" ||
-		(!coversWindow(app.availability, window) && !confirmedOutsideForm)
+		(!isWindowCovered(app.availability, window) && !isManuallyConfirmed)
 	)
 		throw new ConvexError("Søkeren er ikke tilgjengelig på dette tidspunktet.");
 }
 
-export function interviewCalendarIds(
+export function listInterviewCalendarIds(
 	period: Doc<"admissionPeriods">,
 	interviewerIds: Id<"users">[],
 ) {
@@ -158,7 +164,7 @@ export function interviewCalendarIds(
 	].sort((a, b) => a.localeCompare(b));
 }
 
-export function sameInterviewSchedule(
+export function isSameInterviewSchedule(
 	previous: Pick<
 		Doc<"admissionInterviews">,
 		"startAt" | "endAt" | "room" | "interviewerIds" | "selectedCalendarIds"
@@ -189,7 +195,7 @@ export function assertNoScheduleConflicts(
 			const roomOverlap =
 				other.startAt < assignment.endAt &&
 				assignment.startAt < other.endAt &&
-				roomKey(other.room) === roomKey(assignment.room);
+				buildRoomKey(other.room) === buildRoomKey(assignment.room);
 			const panelOverlap =
 				!roomsOnly &&
 				other.startAt < assignment.endAt + buffer * MINUTE_MS &&

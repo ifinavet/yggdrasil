@@ -48,7 +48,7 @@ describe("refreshing once per touched event", () => {
 		}
 		vi.mocked(stats.refreshEventStats).mockClear();
 
-		await t.mutation(internal.events.waitlist.mutations.clearWaitlistAndPending, {});
+		await t.mutation(internal.events.waitlist.mutations.clearUnseatedRegistrations, {});
 
 		expect(vi.mocked(stats.refreshEventStats)).toHaveBeenCalledTimes(1);
 		expect(await getStatsRow(t, eventId)).toMatchObject({ pending: 0, waitlist: 0 });
@@ -75,7 +75,7 @@ describe("refreshing once per touched event", () => {
 });
 
 describe("check-in", () => {
-	async function checkInWorld() {
+	async function createCheckInScenario() {
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId, { participationLimit: 5 });
 		const organizer = await insertUser(t, "arrangor@example.com");
@@ -91,7 +91,7 @@ describe("check-in", () => {
 	}
 
 	it("patches the attendance counters without recomputing the event", async () => {
-		const { t, eventId, ids, organizer } = await checkInWorld();
+		const { t, eventId, ids, organizer } = await createCheckInScenario();
 		await t.run(async (ctx) => {
 			const row = (await stats.findStatsRow(ctx, eventId)) as Doc<"eventStats">;
 			await ctx.db.patch(row._id, { waitlist: 99 });

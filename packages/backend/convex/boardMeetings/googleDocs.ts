@@ -2,7 +2,7 @@
 
 import {
 	BOARD_MEETINGS_FOLDER_ID,
-	docUrl,
+	buildDocUrl,
 	GOOGLE_DOCS_API_URL,
 	GOOGLE_DRIVE_API_URL,
 	GOOGLE_DRIVE_SCOPE,
@@ -12,7 +12,7 @@ import {
 	createDriveCall,
 	DRIVE_DOCUMENT,
 	DRIVE_FOLDER,
-	exportMarkdown,
+	downloadMarkdown,
 	listFiles,
 	quote,
 	SHARED_DRIVES,
@@ -25,7 +25,7 @@ type Document = { body?: { content?: { paragraph?: { elements?: TextElement[] } 
 export type Replacement = Readonly<{ find: string; replace: string }>;
 export type Link = Readonly<{ text: string; docId: string }>;
 
-export function googleDocsClient(config: GoogleConfig) {
+export function createGoogleDocsClient(config: GoogleConfig) {
 	const call = createDriveCall(config, GOOGLE_DRIVE_SCOPE);
 
 	const findFiles = (action: string, conditions: string[]) =>
@@ -76,7 +76,7 @@ export function googleDocsClient(config: GoogleConfig) {
 			{
 				updateTextStyle: {
 					range: { startIndex, endIndex: startIndex + link.text.length },
-					textStyle: { link: { url: docUrl(link.docId) } },
+					textStyle: { link: { url: buildDocUrl(link.docId) } },
 					fields: "link",
 				},
 			},
@@ -102,7 +102,7 @@ export function googleDocsClient(config: GoogleConfig) {
 		},
 
 		async readMinutes(docId: string) {
-			return await exportMarkdown(call, "lese referatet", docId);
+			return await downloadMarkdown(call, "lese referatet", docId);
 		},
 
 		async createMinutes({

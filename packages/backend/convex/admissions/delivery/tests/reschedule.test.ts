@@ -1,30 +1,30 @@
 import type { EmailId, SendEmailOptions } from "@convex-dev/resend";
-import { osloDateTimeToEpoch } from "@workspace/shared/time";
+import { convertOsloDateTime } from "@workspace/shared/time";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
-	applicationFields,
-	interviewForApplication,
-	periodFields,
+	buildApplicationFields,
+	buildPeriodFields,
+	findApplicationInterview,
 } from "../../../../test/admissions-fixtures";
 import {
-	allOperations,
 	finishOperation,
-	operationArgs,
+	loadOperationArgs,
+	loadOperations,
 } from "../../../../test/admissions-workflow";
-import { calendarProvider, GOOGLE_CONFIG } from "../../../../test/calendarProvider";
+import { createCalendarProvider, GOOGLE_CONFIG } from "../../../../test/calendarProvider";
 import { asUser, grantRole, insertUser, setup } from "../../../../test/fixtures";
 import { api, internal } from "../../../_generated/api";
 import type { Id } from "../../../_generated/dataModel";
 import * as config from "../../../iam/config";
 import * as google from "../../../iam/googleCalendar";
-import { sha256 } from "../../../lib/tokens";
+import { hashSha256 } from "../../../lib/tokens";
 import { trackedEmail } from "../../../lib/trackedEmail";
 
-const calendars = new Map<string, ReturnType<typeof calendarClient>>();
+const calendars = new Map<string, ReturnType<typeof createCalendarClient>>();
 
-function calendarClient() {
-	const client = calendarProvider();
-	client.freeBusy.mockImplementation(async (ids: string[]) =>
+function createCalendarClient() {
+	const client = createCalendarProvider();
+	client.queryBusyTimes.mockImplementation(async (ids: string[]) =>
 		Object.fromEntries(ids.map((id) => [id, { busy: [] }])),
 	);
 	client.listEvents.mockResolvedValue([]);
@@ -36,7 +36,7 @@ function calendarClient() {
 function getCalendar(email: string) {
 	const existing = calendars.get(email);
 	if (existing) return existing;
-	const client = calendarClient();
+	const client = createCalendarClient();
 	calendars.set(email, client);
 	return client;
 }
@@ -53,8 +53,8 @@ beforeEach(() => {
 	vi.useFakeTimers();
 	vi.setSystemTime(Date.parse("2026-10-05T08:00:00Z"));
 	vi.stubEnv("SLACK_BOT_TOKEN", "test-token");
-	vi.spyOn(config, "googleConfig").mockReturnValue(GOOGLE_CONFIG);
-	vi.spyOn(google, "googleCalendarClient").mockImplementation((_config, email) =>
+	vi.spyOn(config, "readGoogleConfig").mockReturnValue(GOOGLE_CONFIG);
+	vi.spyOn(google, "createCalendarClient").mockImplementation((_config, email) =>
 		getCalendar(email),
 	);
 	vi.spyOn(trackedEmail, "sendEmail").mockImplementation(async (_ctx, email) => {
@@ -96,7 +96,7 @@ afterEach(() => {
 
 const day = "2026-10-12";
 
-async function queuedInterview() {
+async function createQueuedInterview() {
 	const { t } = await setup();
 	const admin = await insertUser(t, "admin@example.test");
 	await grantRole(t, admin._id, "admin");
@@ -110,11 +110,11 @@ async function queuedInterview() {
 	const periodId = await t.run((ctx) =>
 		ctx.db.insert(
 			"admissionPeriods",
-			periodFields(admin._id, {
+			buildPeriodFields(admin._id, {
 				applicationStartAt: Date.now() - 86400000,
 				applicationEndAt: Date.now() + 86400000,
-				interviewStartAt: osloDateTimeToEpoch(day, "09:00"),
-				interviewEndAt: osloDateTimeToEpoch(day, "16:00"),
+				interviewStartAt: convertOsloDateTime(day, "09:00"),
+				interviewEndAt: convertOsloDateTime(day, "16:00"),
 				retentionAt: Date.now() + 1209600000,
 				revision: 1,
 				interviewers: interviewers.map(({ _id }) => ({
@@ -129,7 +129,7 @@ async function queuedInterview() {
 	const applicationId = await t.run((ctx) =>
 		ctx.db.insert(
 			"admissionApplications",
-			applicationFields(periodId, applicant._id, {
+			buildApplicationFields(periodId, applicant._id, {
 				availability: [{ day, start: 540, end: 960 }],
 			}),
 		),
@@ -143,7 +143,7 @@ async function queuedInterview() {
 		applicationId,
 		expectedRevision: application.revision,
 		expectedPeriodRevision: 1,
-		startAt: osloDateTimeToEpoch(day, "10:00"),
+		startAt: convertOsloDateTime(day, "10:00"),
 		interviewerIds: [first._id, second._id],
 	});
 	const period = await t.run((ctx) => ctx.db.get(periodId));
@@ -155,10 +155,10 @@ async function queuedInterview() {
 	return { t, adminClient, interviewers, periodId, applicationId };
 }
 
-async function publishedInterview() {
-	const { t, adminClient, interviewers, periodId, applicationId } = await queuedInterview();
+async function createPublishedInterview() {
+	const { t, adminClient, interviewers, periodId, applicationId } = await createQueuedInterview();
 	await runOperations(t, "publish");
-	const interview = await interviewForApplication(t, applicationId);
+	const interview = await findApplicationInterview(t, applicationId);
 	if (!interview?.publishedAt || !interview.calendarEventId) throw new Error("Not published");
 	sentEmails.length = 0;
 	slackMessages.length = 0;
@@ -168,14 +168,14 @@ async function publishedInterview() {
 type Backend = Awaited<ReturnType<typeof setup>>["t"];
 
 async function runOperations(t: Backend, kind: string, rescheduled?: boolean) {
-	const operations = (await t.run((ctx) => allOperations(ctx))).filter(
+	const operations = (await t.run((ctx) => loadOperations(ctx))).filter(
 		(operation) =>
 			operation.kind === kind &&
 			(rescheduled === undefined || operation.rescheduled === rescheduled),
 	);
 	for (const { idempotencyKey } of operations) {
 		await t.action(internal.admissions.delivery.actions.execute, {
-			operation: await operationArgs(t, idempotencyKey),
+			operation: await loadOperationArgs(t, idempotencyKey),
 		});
 		await finishOperation(t, idempotencyKey);
 	}
@@ -183,7 +183,7 @@ async function runOperations(t: Backend, kind: string, rescheduled?: boolean) {
 }
 
 async function move(
-	setupResult: Awaited<ReturnType<typeof publishedInterview>>,
+	setupResult: Awaited<ReturnType<typeof createPublishedInterview>>,
 	interviewerIds: Id<"users">[],
 ) {
 	const { t, adminClient, periodId, applicationId } = setupResult;
@@ -195,14 +195,14 @@ async function move(
 		applicationId,
 		expectedRevision: application.revision,
 		expectedPeriodRevision: period.revision,
-		startAt: osloDateTimeToEpoch(day, "13:00"),
+		startAt: convertOsloDateTime(day, "13:00"),
 		interviewerIds,
 		confirmPublishedReschedule: true,
 	});
 }
 
 it("republishes a moved interview at once and keeps the calendar event with the same owner", async () => {
-	const context = await publishedInterview();
+	const context = await createPublishedInterview();
 	const [first, second, third] = context.interviewers;
 	if (!first || !second || !third) throw new Error("Missing interviewers");
 	await move(context, [third._id, first._id]);
@@ -218,7 +218,7 @@ it("republishes a moved interview at once and keeps the calendar event with the 
 		interviewerIds: [first._id, third._id],
 		calendarEventId: context.interview.calendarEventId,
 		calendarOwnerId: first._id,
-		startAt: osloDateTimeToEpoch(day, "13:00"),
+		startAt: convertOsloDateTime(day, "13:00"),
 	});
 	expect(interview?.publishedAt).toBe(await context.t.run(async () => Date.now()));
 	expect(getCalendar(first.email).cancelEvent).not.toHaveBeenCalled();
@@ -227,7 +227,7 @@ it("republishes a moved interview at once and keeps the calendar event with the 
 		context.interview.calendarEventId,
 		expect.objectContaining({
 			start: expect.objectContaining({
-				dateTime: new Date(osloDateTimeToEpoch(day, "13:00")).toISOString(),
+				dateTime: new Date(convertOsloDateTime(day, "13:00")).toISOString(),
 			}),
 			attendees: expect.arrayContaining([{ email: third.email }]),
 		}),
@@ -237,7 +237,7 @@ it("republishes a moved interview at once and keeps the calendar event with the 
 	expect(sentEmails[0]?.text).toContain("har fått ny tid");
 	expect(slackMessages.some((text) => text.startsWith("Intervju flyttet til"))).toBe(true);
 
-	const reminders = (await context.t.run((ctx) => allOperations(ctx))).filter(
+	const reminders = (await context.t.run((ctx) => loadOperations(ctx))).filter(
 		(operation) => operation.kind === "remind_3d" || operation.kind === "remind_1d",
 	);
 	expect(new Set(reminders.map(({ revision }) => revision))).toEqual(
@@ -248,13 +248,13 @@ it("republishes a moved interview at once and keeps the calendar event with the 
 		({ revision }) => revision === context.interview.revision,
 	))
 		await context.t.action(internal.admissions.delivery.actions.execute, {
-			operation: await operationArgs(context.t, reminder.idempotencyKey),
+			operation: await loadOperationArgs(context.t, reminder.idempotencyKey),
 		});
 	expect(sentEmails).toHaveLength(0);
 });
 
 it("moves the calendar event to a new owner when the old owner leaves the interview", async () => {
-	const context = await publishedInterview();
+	const context = await createPublishedInterview();
 	const [first, second, third] = context.interviewers;
 	if (!first || !second || !third) throw new Error("Missing interviewers");
 	const owner = context.interview.calendarOwnerId ?? context.interview.interviewerIds[0];
@@ -280,9 +280,11 @@ it("moves the calendar event to a new owner when the old owner leaves the interv
 		context.interview.calendarEventId,
 		"all",
 	);
-	expect(context.interview.calendarEventId).toBe(await sha256(`navet-admissions:${interview._id}`));
+	expect(context.interview.calendarEventId).toBe(
+		await hashSha256(`navet-admissions:${interview._id}`),
+	);
 	expect(interview.calendarEventId).toBe(
-		await sha256(`navet-admissions:${interview._id}:${interview.revision}`),
+		await hashSha256(`navet-admissions:${interview._id}:${interview.revision}`),
 	);
 	expect(interview.calendarOwnerId).toBe(newOwner._id);
 	expect(getCalendar(newOwner.email).upsertEvent).toHaveBeenCalledWith(
@@ -294,7 +296,7 @@ it("moves the calendar event to a new owner when the old owner leaves the interv
 });
 
 it("sends a room correction without claiming the time changed", async () => {
-	const { adminClient, t, periodId, applicationId } = await publishedInterview();
+	const { adminClient, t, periodId, applicationId } = await createPublishedInterview();
 	const overview = await adminClient.query(api.admissions.queries.adminOverview, { periodId });
 	await adminClient.mutation(api.admissions.board.assignRooms, {
 		periodId,
@@ -319,15 +321,15 @@ it("sends a room correction without claiming the time changed", async () => {
 });
 
 it("publish: interrupted notification", async () => {
-	const { t, applicationId } = await queuedInterview();
+	const { t, applicationId } = await createQueuedInterview();
 	vi.mocked(trackedEmail.sendEmail).mockRejectedValueOnce(new Error("mail unavailable"));
 	await expect(runOperations(t, "publish")).rejects.toThrow("mail unavailable");
-	const partial = await interviewForApplication(t, applicationId);
+	const partial = await findApplicationInterview(t, applicationId);
 	expect(partial?.calendarEventId).toBeTruthy();
 	expect(partial?.calendarOwnerId).toBe(partial?.interviewerIds[0]);
 	expect(partial?.publishedAt).toBeUndefined();
 	await runOperations(t, "publish");
-	const complete = await interviewForApplication(t, applicationId);
+	const complete = await findApplicationInterview(t, applicationId);
 	expect(complete?.calendarEventId).toBe(partial?.calendarEventId);
 	expect(complete?.publishedAt).toBeDefined();
 	expect(sentEmails).toHaveLength(1);

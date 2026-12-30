@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { leadingRole } from "./helper";
+import { getLeadingRole } from "./helper";
 
-describe("leadingRole", () => {
+describe("getLeadingRole", () => {
 	it.each([
 		[[], null],
 		[["medhjelper"], "medhjelper"],
 		[["hovedansvarlig"], "hovedansvarlig"],
 		[["medhjelper", "hovedansvarlig"], "hovedansvarlig"],
 	] as const)("resolves %j to %s", (roles, expected) => {
-		expect(leadingRole(roles)).toBe(expected);
+		expect(getLeadingRole(roles)).toBe(expected);
 	});
 });

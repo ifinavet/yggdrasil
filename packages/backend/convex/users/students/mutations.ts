@@ -1,20 +1,20 @@
 import {
 	DEGREE_YEARS,
 	DEGREES,
+	findStudentProfileIssue,
 	type StudentProfile,
-	studentProfileIssue,
 } from "@workspace/shared/constants";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
-import { adminRoles, userHasRole } from "../../auth/accessRights";
+import { adminRoles, hasUserRole } from "../../auth/accessRights";
 import { getCurrentUserOrThrow, getIdentity } from "../../auth/currentUser";
 import { internalMutation, mutation } from "../../functions";
 import { PENDING_NAME } from "../names";
-import { studentForUser } from "./helper";
+import { findStudentByUser } from "./helper";
 import { studentDegree } from "./schema";
 
 function assertValidProfile(profile: StudentProfile) {
-	const issue = studentProfileIssue(profile);
+	const issue = findStudentProfileIssue(profile);
 	if (issue) throw new ConvexError(issue.message);
 }
 
@@ -36,7 +36,7 @@ export const createByExternalId = mutation({
 			throw new ConvexError("Unauthorized: externalId stemmer ikke med innlogget bruker.");
 		}
 
-		const userId = await ctx.runMutation(internal.users.clerk.mutations.createIfNotExists, {
+		const userId = await ctx.runMutation(internal.users.clerk.mutations.createMissingUser, {
 			externalId,
 			firstName: identity?.givenName?.trimEnd() ?? PENDING_NAME,
 			lastName: identity?.familyName?.trimEnd() ?? PENDING_NAME,
@@ -51,7 +51,7 @@ export const createByExternalId = mutation({
 			graduatedAt: undefined,
 		};
 
-		const existingStudent = await studentForUser(ctx, userId);
+		const existingStudent = await findStudentByUser(ctx, userId);
 
 		if (existingStudent) {
 			await ctx.db.patch(existingStudent._id, studentFields);
@@ -72,7 +72,7 @@ export const updateCurrent = mutation({
 		assertValidProfile({ studyProgram, degree, year });
 		const user = await getCurrentUserOrThrow(ctx);
 
-		const student = await studentForUser(ctx, user._id);
+		const student = await findStudentByUser(ctx, user._id);
 
 		if (!student) {
 			throw new ConvexError("Fant ingen studentprofil for brukeren din.");
@@ -104,7 +104,7 @@ export const update = mutation({
 		}
 
 		const isOwner = student.userId === user._id;
-		const isAdmin = await userHasRole(ctx, user._id, adminRoles);
+		const isAdmin = await hasUserRole(ctx, user._id, adminRoles);
 
 		if (!isOwner && !isAdmin) {
 			throw new ConvexError("Unauthorized: Du kan kun oppdatere din egen studentprofil.");

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { offerEmail, offerUrl } from "./offer-link";
+import { buildOfferEmail, buildOfferUrl } from "./offer-link";
 
-describe("offerEmail", () => {
+describe("buildOfferEmail", () => {
 	it("greets the contact by first name and gives the day and the link", () => {
-		const url = offerUrl("abc123");
-		const email = offerEmail({
+		const url = buildOfferUrl("abc123");
+		const email = buildOfferEmail({
 			to: "kari@fjordkode.no",
 			contactName: "Kari Nordmann",
 			date: "2027-02-09",

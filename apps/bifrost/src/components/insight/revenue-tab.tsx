@@ -3,15 +3,15 @@
 import type { api } from "@workspace/backend/convex/api";
 import { JOB_TYPES } from "@workspace/shared/constants";
 import {
+	formatInsightSemester,
+	formatSemesterCode,
 	formatShare,
-	insightSemester,
-	sameDateLastYear,
-	sameSemester,
-	semesterCode,
-	semesterName,
+	getInsightSemester,
+	getSameDateLastYear,
+	isSameSemester,
 	sumSalesByProduct,
 } from "@workspace/shared/insight";
-import { formatCount, formatNokFromOre, kronerToOre } from "@workspace/shared/products";
+import { convertKronerToOre, formatCount, formatNokFromOre } from "@workspace/shared/products";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import {
@@ -23,8 +23,8 @@ import {
 } from "@/components/common/chart-colors";
 import { BarList, type Breakdown, Breakdowns, RowShell, Rows } from "./bars";
 import { declineBreakdown } from "./decline-reasons";
-import { niceCeiling } from "./format";
-import { scopeCode, trendColumns, useInsight } from "./insight-context";
+import { calculateCeiling } from "./format";
+import { buildTrendColumns, getScopeCode, useInsight } from "./insight-context";
 import { InsightTable, type Legend } from "./insight-panel";
 import { useSeasonFilter } from "./season-filter";
 import { TipMuted, useTip } from "./tooltip";
@@ -49,15 +49,19 @@ function countListings(rows: readonly SaleRow[]) {
 		.reduce((total, row) => total + row.quantity, 0);
 }
 
-function listingTypes(rows: readonly SaleRow[]) {
-	const known: readonly string[] = JOB_TYPES;
-	const rank = (type: string) => (known.includes(type) ? known.indexOf(type) : known.length);
+function collectListingTypes(rows: readonly SaleRow[]) {
+	const knownTypes: readonly string[] = JOB_TYPES;
+	const rank = (type: string) =>
+		knownTypes.includes(type) ? knownTypes.indexOf(type) : knownTypes.length;
 	return [...new Set(rows.flatMap((row) => row.listingType ?? []))].sort(
 		(a, b) => rank(a) - rank(b) || a.localeCompare(b, "nb"),
 	);
 }
 
-function productChanges(currentRows: readonly SaleRow[], previousRows: readonly SaleRow[]) {
+function calculateProductChanges(
+	currentRows: readonly SaleRow[],
+	previousRows: readonly SaleRow[],
+) {
 	const current = sumSalesByProduct(currentRows);
 	const previous = sumSalesByProduct(previousRows);
 	return [...new Set([...current.keys(), ...previous.keys()])]
@@ -72,7 +76,7 @@ function productChanges(currentRows: readonly SaleRow[], previousRows: readonly 
 }
 
 function formatKroner(kroner: number) {
-	return formatNokFromOre(kronerToOre(kroner));
+	return formatNokFromOre(convertKronerToOre(kroner));
 }
 
 function formatSignedNok(ore: number) {
@@ -87,7 +91,7 @@ function Budget({ budget }: Readonly<{ budget: RevenueData["budget"] }>) {
 	const high = budget.offerHighOre - budget.offerLowOre;
 	const total = budget.confirmedOre + budget.offerHighOre;
 	const scale = (ore: number) => `${(ore / Math.max(1, total)) * 100}%`;
-	const range = (low: number, upper: number) =>
+	const formatPriceRange = (low: number, upper: number) =>
 		low === upper
 			? formatNokFromOre(low)
 			: `${formatNokFromOre(low)} til ${formatNokFromOre(upper)}`;
@@ -139,9 +143,9 @@ function Budget({ budget }: Readonly<{ budget: RevenueData["budget"] }>) {
 			</div>
 			<div className="mt-2 flex justify-between gap-3 tabular-nums">
 				<span>{formatNokFromOre(budget.confirmedOre)}</span>
-				<span>+{range(budget.offerLowOre, budget.offerHighOre)}</span>
+				<span>+{formatPriceRange(budget.offerLowOre, budget.offerHighOre)}</span>
 				<b className="ml-auto font-semibold">
-					{range(
+					{formatPriceRange(
 						budget.confirmedOre + budget.offerLowOre,
 						budget.confirmedOre + budget.offerHighOre,
 					)}
@@ -193,9 +197,9 @@ function selectSoldRows(rows: readonly SaleRow[], code: string, until: number) {
 	return rows.filter((row) => row.code === code && row.soldAt <= until);
 }
 
-function revenueTrend(
+function buildRevenueTrend(
 	rows: readonly SaleRow[],
-	columns: ReturnType<typeof trendColumns>,
+	columns: ReturnType<typeof buildTrendColumns>,
 	lastYear: { ore: number; code: string } | null,
 	budgets: readonly RevenueData["budget"][],
 ) {
@@ -210,14 +214,16 @@ function revenueTrend(
 		a.localeCompare(b, "nb"),
 	);
 	const totals = columns.map((column) => (perCode.get(column.code) ?? 0) / 100);
-	const budgetBySemester = new Map(budgets.map((budget) => [semesterCode(budget.target), budget]));
-	const aheadValues = (ore: (budget: RevenueData["budget"]) => number) =>
+	const budgetBySemester = new Map(
+		budgets.map((budget) => [formatSemesterCode(budget.target), budget]),
+	);
+	const listAheadValues = (ore: (budget: RevenueData["budget"]) => number) =>
 		columns.map((column) => {
 			const budget = budgetBySemester.get(column.code);
 			return budget && ore(budget) > 0 ? ore(budget) / 100 : null;
 		});
-	const booked = aheadValues((budget) => budget.bookedOre);
-	const offered = aheadValues((budget) => budget.offerLowOre);
+	const booked = listAheadValues((budget) => budget.bookedOre);
+	const offered = listAheadValues((budget) => budget.offerLowOre);
 	const ceiling = Math.max(
 		1,
 		...totals.map((total, index) => total + (booked[index] ?? 0) + (offered[index] ?? 0)),
@@ -256,8 +262,8 @@ function revenueTrend(
 	return { trend, ceiling };
 }
 
-function productChangeBreakdown(
-	changeRows: ReturnType<typeof productChanges>,
+function buildProductChangeBreakdown(
+	changeRows: ReturnType<typeof calculateProductChanges>,
 	title: string,
 	totalChange: number,
 ): Breakdown | null {
@@ -401,7 +407,7 @@ function buildBudgetBreakdown(budget: RevenueData["budget"]): Breakdown | null {
 	if (budget.confirmedOre + budget.offerHighOre === 0) return null;
 	return {
 		key: "budsjett",
-		title: `${semesterName(budget.target)} så langt`,
+		title: `${formatInsightSemester(budget.target)} så langt`,
 		body: <Budget budget={budget} />,
 		legend: [
 			{ name: "Bekreftet", color: PRIMARY_SERIES_COLOR },
@@ -445,25 +451,25 @@ function buildBudgetBreakdown(budget: RevenueData["budget"]): Breakdown | null {
 export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 	const { now, semesters, scope, season, open, running, params } = useInsight();
 	const seasonFilter = useSeasonFilter();
-	const columns = trendColumns(semesters, running);
+	const columns = buildTrendColumns(semesters, running);
 	const { target } = data.budget;
 	const nextColumn = {
-		code: semesterCode(target),
-		name: semesterName(target),
+		code: formatSemesterCode(target),
+		name: formatInsightSemester(target),
 		season: target.semester,
 		open: false,
 	};
 	const hasNext = data.budget.applications > 0 || data.budget.confirmedEvents > 0;
-	const lastYearCutoff = sameDateLastYear(now);
-	const lastYearSemester = insightSemester(lastYearCutoff);
+	const lastYearCutoff = getSameDateLastYear(now);
+	const lastYearSemester = getInsightSemester(lastYearCutoff);
 	const lastYearRows = lastYearSemester
-		? selectSoldRows(data.rows, semesterCode(lastYearSemester), lastYearCutoff)
+		? selectSoldRows(data.rows, formatSemesterCode(lastYearSemester), lastYearCutoff)
 		: [];
-	const { trend, ceiling } = revenueTrend(
+	const { trend, ceiling } = buildRevenueTrend(
 		data.rows,
 		hasNext ? [...columns, nextColumn] : columns,
 		lastYearSemester
-			? { ore: sumRevenueOre(lastYearRows), code: semesterCode(lastYearSemester) }
+			? { ore: sumRevenueOre(lastYearRows), code: formatSemesterCode(lastYearSemester) }
 			: null,
 		[data.openBudget, data.budget],
 	);
@@ -487,7 +493,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 	const lastYearListings = countListings(lastYearRows);
 	const listingTrend = {
 		columns,
-		series: listingTypes(data.rows).map((type, index) => ({
+		series: collectListingTypes(data.rows).map((type, index) => ({
 			key: type,
 			name: type,
 			color: PRODUCT_COLORS[index % PRODUCT_COLORS.length] as string,
@@ -500,29 +506,29 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 	};
 
 	const compared = scope === "all" ? open : scope;
-	const comparedIsOpen = running && sameSemester(compared, open);
+	const isComparedSemesterOpen = running && isSameSemester(compared, open);
 	const previous = { semester: compared.semester, year: compared.year - 1 };
 	const currentRows = selectSoldRows(
 		data.rows,
-		semesterCode(compared),
-		comparedIsOpen ? now : Number.POSITIVE_INFINITY,
+		formatSemesterCode(compared),
+		isComparedSemesterOpen ? now : Number.POSITIVE_INFINITY,
 	);
 	const previousRows = selectSoldRows(
 		data.rows,
-		semesterCode(previous),
-		comparedIsOpen ? lastYearCutoff : Number.POSITIVE_INFINITY,
+		formatSemesterCode(previous),
+		isComparedSemesterOpen ? lastYearCutoff : Number.POSITIVE_INFINITY,
 	);
-	const changeRows = productChanges(currentRows, previousRows);
-	const change = productChangeBreakdown(
+	const changeRows = calculateProductChanges(currentRows, previousRows);
+	const change = buildProductChangeBreakdown(
 		changeRows,
-		comparedIsOpen
+		isComparedSemesterOpen
 			? "Endring fra i fjor til samme dato"
-			: `Endring fra ${semesterName(previous).toLowerCase()}`,
+			: `Endring fra ${formatInsightSemester(previous).toLowerCase()}`,
 		sumRevenueOre(currentRows) - sumRevenueOre(previousRows),
 	);
 
-	const scopedRows = scope === "all" ? data.rows : selectSemesterRows(semesterCode(scope));
-	const byProduct = shareBreakdown(
+	const scopedRows = scope === "all" ? data.rows : selectSemesterRows(formatSemesterCode(scope));
+	const productBreakdown = shareBreakdown(
 		[...sumSalesByProduct(scopedRows)].map(([label, { ore, quantity }]) => ({
 			label,
 			amount: ore,
@@ -531,15 +537,15 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 		})),
 		{ key: "produkt", title: "Inntekt per produkt", head: "Produkt", valueHead: "Inntekt" },
 	);
-	const byListingType = shareBreakdown(
-		listingTypes(scopedRows).map((label) => {
+	const listingTypeBreakdown = shareBreakdown(
+		collectListingTypes(scopedRows).map((label) => {
 			const quantity = countListings(scopedRows.filter((row) => row.listingType === label));
 			return { label, amount: quantity, value: formatCount(quantity), quantity };
 		}),
 		{ key: "stillingstype", title: "Solgte stillingsannonser etter type", head: "Type" },
 	);
 
-	const invoicedBreakdown = buildInvoicedBreakdown(data.invoiced, semesterName(open));
+	const invoicedBreakdown = buildInvoicedBreakdown(data.invoiced, formatInsightSemester(open));
 	const budgetBreakdown = buildBudgetBreakdown(data.budget);
 
 	return (
@@ -549,9 +555,9 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 				kind="bar"
 				stacked
 				data={trend}
-				max={niceCeiling(Math.max(ceiling, trend.lastYear?.value ?? 0) * 1.15, 50_000)}
+				max={calculateCeiling(Math.max(ceiling, trend.lastYear?.value ?? 0) * 1.15, 50_000)}
 				format={formatKroner}
-				selectedCode={scopeCode(scope)}
+				selectedCode={getScopeCode(scope)}
 				season={season}
 				height={220}
 				lastYearLabel="Samme dato i fjor"
@@ -569,7 +575,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 				<TrendPanel
 					title="Snittpris per arrangement"
 					data={averageTrend}
-					max={niceCeiling(
+					max={calculateCeiling(
 						Math.max(
 							1,
 							...averages.map((entry) => entry?.value ?? 0),
@@ -578,7 +584,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 						10_000,
 					)}
 					format={formatKroner}
-					selectedCode={scopeCode(scope)}
+					selectedCode={getScopeCode(scope)}
 					season={season}
 					half
 					lastYearLabel="Samme dato i fjor"
@@ -588,9 +594,9 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 					kind="bar"
 					stacked
 					data={listingTrend}
-					max={niceCeiling(Math.max(1, ...listings, lastYearListings) * 1.2, 4)}
+					max={calculateCeiling(Math.max(1, ...listings, lastYearListings) * 1.2, 4)}
 					format={formatCount}
-					selectedCode={scopeCode(scope)}
+					selectedCode={getScopeCode(scope)}
 					season={season}
 					half
 					lastYearLabel="Samme dato i fjor"
@@ -598,15 +604,15 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 			</div>
 			<Breakdowns
 				items={[
-					byProduct,
-					byListingType,
+					productBreakdown,
+					listingTypeBreakdown,
 					change,
 					budgetBreakdown,
 					invoicedBreakdown,
 					declineBreakdown(data.declines, scope),
 				]}
 				by={params.get("by")}
-				onBy={(by) => params.update({ by })}
+				onSelectionChange={(by) => params.update({ by })}
 			/>
 		</>
 	);

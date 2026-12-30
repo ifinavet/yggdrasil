@@ -1,6 +1,6 @@
 import { ConvexError } from "convex/values";
 
-export function convexErrorMessage(
+export function getConvexErrorMessage(
 	error: unknown,
 	fallback = "Noe gikk galt. Prøv igjen.",
 ): string {

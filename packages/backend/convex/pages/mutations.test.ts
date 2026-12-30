@@ -56,31 +56,33 @@ describe("the owner and review of a resource", () => {
 
 	it("only moves the review date when someone has reviewed the text", async () => {
 		const { t, editor } = await setupAdminAndEditor();
-		const saved = async () => present(await t.run((ctx) => ctx.db.query("resources").unique()));
+		const loadResource = async () =>
+			present(await t.run((ctx) => ctx.db.query("resources").unique()));
 		await editor.mutation(pageMutations.createResource, {
 			...resource,
 			owner: "Bedriftskontakt",
 			reviewed: true,
 		});
-		const { _id: id, owner, reviewedAt } = await saved();
+		const { _id: id, owner, reviewedAt } = await loadResource();
 		expect(owner).toBe("Bedriftskontakt");
 		expect(reviewedAt).toBeGreaterThan(0);
 		await t.run((ctx) => ctx.db.patch(id, { reviewedAt: 1 }));
 		await editor.mutation(pageMutations.updateResource, { ...resource, id, reviewed: false });
-		expect(await saved()).toMatchObject({ reviewedAt: 1 });
-		expect((await saved()).owner).toBeUndefined();
+		expect(await loadResource()).toMatchObject({ reviewedAt: 1 });
+		expect((await loadResource()).owner).toBeUndefined();
 		await editor.mutation(pageMutations.updateResource, { ...resource, id, reviewed: true });
-		expect((await saved()).reviewedAt).toBeGreaterThan(1);
+		expect((await loadResource()).reviewedAt).toBeGreaterThan(1);
 	});
 
 	it("keeps the shared favorite until an editor changes it", async () => {
 		const { t, editor } = await setupAdminAndEditor();
-		const saved = async () => present(await t.run((ctx) => ctx.db.query("resources").unique()));
+		const loadResource = async () =>
+			present(await t.run((ctx) => ctx.db.query("resources").unique()));
 		await editor.mutation(pageMutations.createResource, { ...resource, favorite: true });
-		const { _id: id } = await saved();
+		const { _id: id } = await loadResource();
 		await editor.mutation(pageMutations.updateResource, { ...resource, id });
-		expect((await saved()).favorite).toBe(true);
+		expect((await loadResource()).favorite).toBe(true);
 		await editor.mutation(pageMutations.updateResource, { ...resource, id, favorite: false });
-		expect((await saved()).favorite).toBe(false);
+		expect((await loadResource()).favorite).toBe(false);
 	});
 });

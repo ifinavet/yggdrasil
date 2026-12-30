@@ -2,35 +2,35 @@ import type { SendEmailOptions } from "@convex-dev/resend";
 import { INFO_EMAIL } from "@workspace/shared/constants/contact";
 import {
 	AGE_BY_ALCOHOL,
+	buildPlanningFormSchema,
+	isValidContactEmail,
 	type PlanningAnswers,
-	planningFormSchema,
-	validContactEmail,
 } from "@workspace/shared/events/planning";
 import {
+	convertOsloDateTime,
 	DATE_PATTERNS,
 	formatOsloDate,
-	osloDateTimeToEpoch,
-	osloToday,
+	getOsloDay,
 } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { listContacts } from "../../companies/contacts";
 import { findCompanyLogoUrl } from "../../companies/helper";
 import type { MutationCtx, QueryCtx } from "../../functions";
-import { accountForUser } from "../../iam/accounts";
+import { findUserAccount } from "../../iam/accounts";
 import { sanitizeRichText } from "../../jobListingOrders/sanitize";
-import { validEmailToken } from "../../lib/emailConfirmation";
-import { huginOrigin } from "../../lib/origins";
+import { isValidEmailToken } from "../../lib/emailConfirmation";
+import { getHuginOrigin } from "../../lib/origins";
 import { hashLinkToken } from "../../lib/tokens";
 import { trackedEmail } from "../../lib/trackedEmail";
 import { parseOrThrow } from "../../lib/validators";
 import { findProduct } from "../../products/helpers";
-import { heldPosition } from "../../users/organization/heldPosition";
-import { internalForUser } from "../../users/organization/helper";
+import { loadHeldPosition } from "../../users/organization/heldPosition";
+import { findInternalByUser } from "../../users/organization/helper";
 import { getOrganizerEmails, getOrganizers } from "../queries";
 
 export const eventArgsError = "Arrangementet er avsluttet eller utilgjengelig.";
-export function planningForEvent(ctx: QueryCtx, eventId: Id<"events">) {
+export function findEventPlanning(ctx: QueryCtx, eventId: Id<"events">) {
 	return ctx.db
 		.query("eventPlanning")
 		.withIndex("by_eventId", (q) => q.eq("eventId", eventId))
@@ -63,7 +63,7 @@ export async function requireReadySubmission(
 		throw new ConvexError("Bedriften er endret. Klargjør en ny invitasjon.");
 	return { submission, planning, event };
 }
-export function eventSnapshot(event: Doc<"events">) {
+export function serializeEventSnapshot(event: Doc<"events">) {
 	return JSON.stringify([
 		event.title,
 		event.teaser,
@@ -80,8 +80,8 @@ export function eventSnapshot(event: Doc<"events">) {
 		event.published,
 	]);
 }
-export function publicUrl(path: string, token: string) {
-	const url = new URL(path, huginOrigin());
+export function buildPublicUrl(path: string, token: string) {
+	const url = new URL(path, getHuginOrigin());
 	url.hash = new URLSearchParams({ token }).toString();
 	return url.toString();
 }
@@ -89,7 +89,7 @@ export async function getSender(ctx: QueryCtx, eventId: Id<"events">) {
 	const organizers = await getOrganizers(ctx, eventId);
 	const contacts = await Promise.all(
 		organizers.map(async (organizer) => {
-			const account = await accountForUser(ctx, organizer.userId, organizer.email);
+			const account = await findUserAccount(ctx, organizer.userId, organizer.email);
 			return {
 				...organizer,
 				email: account?.stage === "active" ? account.workspaceEmail : organizer.email,
@@ -97,13 +97,13 @@ export async function getSender(ctx: QueryCtx, eventId: Id<"events">) {
 		}),
 	);
 	const main = contacts.find((o) => o.role === "hovedansvarlig");
-	const internal = main ? await internalForUser(ctx, main.userId) : null;
-	const position = internal && (await heldPosition(ctx, internal));
+	const internal = main ? await findInternalByUser(ctx, main.userId) : null;
+	const position = internal && (await loadHeldPosition(ctx, internal));
 	const verifiedDomain = process.env.PLANNING_VERIFIED_SENDER_DOMAIN?.trim().toLowerCase();
-	const canSendAs =
+	const isSenderVerified =
 		main && verifiedDomain && main.email.split("@")[1]?.toLowerCase() === verifiedDomain;
 	return {
-		from: canSendAs
+		from: isSenderVerified
 			? `${main.name.replace(/[<>\r\n]/g, "")} <${main.email}>`
 			: `Navet <${INFO_EMAIL}>`,
 		cc: [...new Set(contacts.map((o) => o.email).filter(Boolean))],
@@ -111,7 +111,7 @@ export async function getSender(ctx: QueryCtx, eventId: Id<"events">) {
 		signature: main
 			? `${main.name}\n${position?.name ?? "Kontaktperson"} - Navet\n${main.email}`
 			: "",
-		complete: !!main && contacts.length >= 2 && contacts.every((o) => validContactEmail(o.email)),
+		complete: !!main && contacts.length >= 2 && contacts.every((o) => isValidContactEmail(o.email)),
 		mainName: main?.name ?? "",
 		mainEmail: main?.email ?? "",
 		contacts: contacts.map(({ name, email, role }) => ({ name, email, role })),
@@ -125,7 +125,7 @@ export async function sendEventEmail(
 	const bcc = sendToOrganizers ? await getOrganizerEmails(ctx, eventId, to) : undefined;
 	return trackedEmail.sendEmail(ctx, { ...email, to, cc, bcc });
 }
-export async function initialPlanning(ctx: QueryCtx, event: Doc<"events">) {
+export async function buildInitialPlanning(ctx: QueryCtx, event: Doc<"events">) {
 	const [order, sender, food, contacts] = await Promise.all([
 		ctx.db
 			.query("companyApplications")
@@ -136,11 +136,11 @@ export async function initialPlanning(ctx: QueryCtx, event: Doc<"events">) {
 		listContacts(ctx, event.hostingCompany),
 	]);
 	const contact = order?.contact ?? (contacts.length === 1 ? contacts[0] : undefined);
-	const own =
+	const assignedProduct =
 		event.product && !event.productGuessed ? await ctx.db.get(event.product.productId) : null;
-	const ownEvent = own?.category === "event" ? own : null;
+	const ownEvent = assignedProduct?.category === "event" ? assignedProduct : null;
 	const product = order ? await findProduct(ctx, order) : ownEvent;
-	const known = (value: string) => (value === "Mer info kommer" ? "" : value);
+	const stripPlaceholder = (value: string) => (value === "Mer info kommer" ? "" : value);
 	let venue: PlanningAnswers["venue"] = "unsure";
 	if (order?.wantsToUseEscape === "yes") venue = "escape";
 	else if (order?.venue === "campus") venue = "campus";
@@ -148,13 +148,13 @@ export async function initialPlanning(ctx: QueryCtx, event: Doc<"events">) {
 	let foodAndDrinks: PlanningAnswers["foodAndDrinks"] = "unsure";
 	if (order) foodAndDrinks = order.foodAndDrinks ? "yes" : "no";
 	const answers: Omit<PlanningAnswers, "requestedProductId"> = {
-		title: known(event.title),
-		teaser: known(event.teaser),
-		description: known(event.description) || order?.description || "",
+		title: stripPlaceholder(event.title),
+		teaser: stripPlaceholder(event.teaser),
+		description: stripPlaceholder(event.description) || order?.description || "",
 		capacity: event.participationLimit,
 		startTime: "16:15",
 		venue,
-		location: known(event.location),
+		location: stripPlaceholder(event.location),
 		food: food?.name ?? "",
 		foodAndDrinks,
 		foodPurchasedBy: order?.foodPurchasedBy ?? "undecided",
@@ -162,7 +162,7 @@ export async function initialPlanning(ctx: QueryCtx, event: Doc<"events">) {
 		ageRestriction: "unsure",
 		stand: "unsure",
 		standDetails: "",
-		language: known(event.language),
+		language: stripPlaceholder(event.language),
 		notes: "",
 	};
 	return {
@@ -174,9 +174,9 @@ export async function initialPlanning(ctx: QueryCtx, event: Doc<"events">) {
 	};
 }
 export async function ensurePlanning(ctx: MutationCtx, event: Doc<"events">) {
-	const existing = await planningForEvent(ctx, event._id);
+	const existing = await findEventPlanning(ctx, event._id);
 	if (existing) return existing;
-	const initial = await initialPlanning(ctx, event);
+	const initial = await buildInitialPlanning(ctx, event);
 	const id = await ctx.db.insert("eventPlanning", {
 		eventId: event._id,
 		companyId: event.hostingCompany,
@@ -189,7 +189,7 @@ export async function ensurePlanning(ctx: MutationCtx, event: Doc<"events">) {
 	if (!planning) throw new Error("The planning row was not saved.");
 	return planning;
 }
-export async function capacityLimit(
+export async function getCapacityLimit(
 	ctx: QueryCtx,
 	planning: Pick<Doc<"eventPlanning">, "productId">,
 ) {
@@ -202,12 +202,12 @@ export async function parseAnswers(
 	answers: Doc<"eventPlanning">["answers"],
 ) {
 	const parsed = parseOrThrow(
-		planningFormSchema(await capacityLimit(ctx, planning)),
+		buildPlanningFormSchema(await getCapacityLimit(ctx, planning)),
 		answers,
 		"Kontroller opplysningene.",
 	);
 	try {
-		osloDateTimeToEpoch(osloToday(event.eventStart), parsed.startTime);
+		convertOsloDateTime(getOsloDay(event.eventStart), parsed.startTime);
 	} catch {
 		throw new ConvexError("Velg et klokkeslett som finnes på arrangementsdatoen.");
 	}
@@ -218,7 +218,7 @@ export async function parseAnswers(
 		description: sanitizeRichText(parsed.description),
 	};
 }
-export function envelopeFingerprint(envelope: Doc<"eventPlanningEmails">["envelope"]) {
+export function serializeEnvelope(envelope: Doc<"eventPlanningEmails">["envelope"]) {
 	return JSON.stringify([
 		envelope.from,
 		envelope.to,
@@ -228,14 +228,14 @@ export function envelopeFingerprint(envelope: Doc<"eventPlanningEmails">["envelo
 		envelope.text,
 	]);
 }
-export async function invitationPreview(
+export async function buildInvitationPreview(
 	ctx: QueryCtx,
 	planning: Doc<"eventPlanning">,
 	event: Doc<"events">,
 ) {
 	const sender = await getSender(ctx, event._id);
 	const blockers = [
-		...(!validContactEmail(planning.contactEmail) || !planning.contactName.trim()
+		...(!isValidContactEmail(planning.contactEmail) || !planning.contactName.trim()
 			? ["Fyll inn navn og e-post til bedriftens kontaktperson."]
 			: []),
 		...(!sender.complete
@@ -266,8 +266,8 @@ export async function invitationPreview(
 		]),
 	};
 }
-export async function planningByToken(ctx: QueryCtx, token: string) {
-	if (!validEmailToken(token)) return null;
+export async function findPlanningByToken(ctx: QueryCtx, token: string) {
+	if (!isValidEmailToken(token)) return null;
 	const hash = await hashLinkToken(token);
 	const planning = await ctx.db
 		.query("eventPlanning")
@@ -283,7 +283,7 @@ export async function planningByToken(ctx: QueryCtx, token: string) {
 		return null;
 	return { planning, event };
 }
-export async function companyView(
+export async function buildCompanyView(
 	ctx: QueryCtx,
 	planning: Pick<Doc<"eventPlanning">, "companyId" | "productId">,
 ) {

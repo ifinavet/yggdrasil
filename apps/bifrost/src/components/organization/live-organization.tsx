@@ -34,12 +34,12 @@ export function LiveOrganization({
 	const router = useRouter();
 	const { isAuthenticated } = useConvexAuth();
 	const liveRole = useQuery(api.auth.accessRights.currentRole, isAuthenticated ? {} : "skip");
-	const roleChanged = liveRole !== undefined && liveRole !== role;
+	const hasRoleChanged = liveRole !== undefined && liveRole !== role;
 
 	useLingeringQueries(isAdmin ? ADMIN_QUERIES : MEMBER_QUERIES);
 	useEffect(() => {
 		if (liveRole !== undefined && liveRole !== role) router.refresh();
 	}, [role, liveRole, router]);
 
-	return roleChanged ? <OrganizationSkeleton /> : children;
+	return hasRoleChanged ? <OrganizationSkeleton /> : children;
 }

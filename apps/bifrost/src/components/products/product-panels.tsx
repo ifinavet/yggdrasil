@@ -5,10 +5,10 @@ import {
 	formatCount,
 	formatNokFromOre,
 	formatPercent,
+	formatSemesterAbbreviation,
+	formatSemesterLabel,
 	isEventProduct,
 	type ProductSalesSummary,
-	semesterAbbreviation,
-	semesterLabel,
 } from "@workspace/shared/products";
 import { Badge } from "@workspace/ui/components/badge";
 import { Panel, PanelBody, PanelNote } from "@workspace/ui/components/panel";
@@ -18,10 +18,10 @@ import { Timeline, TimelineItem } from "@workspace/ui/components/products/timeli
 import type { FunctionReturnType } from "convex/server";
 import { type ProductFormValues, toProductInput } from "./product-form-values";
 import {
+	buildProductChangeEntries,
 	changeAuthor,
 	changeInitials,
 	changeTimestamp,
-	productChangeEntries,
 } from "./product-history-format";
 import { REVENUE_ESTIMATE_NOTE } from "./stats/sales-kpis";
 
@@ -29,7 +29,7 @@ type ProductChanges = NonNullable<
 	FunctionReturnType<typeof api.products.queries.getWithChanges>
 >["changes"];
 
-function finiteOrUndefined(value: number | undefined) {
+function parseFiniteNumber(value: number | undefined) {
 	return value !== undefined && Number.isFinite(value) ? value : undefined;
 }
 
@@ -45,7 +45,7 @@ export function OfferPreviewPanel({ values }: Readonly<{ values: ProductFormValu
 					product={{
 						name: values.name,
 						longDescription: values.longDescription,
-						unitPriceOre: finiteOrUndefined(toProductInput(values).unitPriceOre),
+						unitPriceOre: parseFiniteNumber(toProductInput(values).unitPriceOre),
 					}}
 				/>
 			</PanelBody>
@@ -63,9 +63,9 @@ export function SalesPanel({
 			<PanelBody>
 				<MiniBars
 					bars={summary.quantityBySemester.map(({ semester, quantity }) => ({
-						label: semesterAbbreviation(semester),
+						label: formatSemesterAbbreviation(semester),
 						value: quantity,
-						title: `${semesterLabel(semester)}: ${formatCount(quantity)}`,
+						title: `${formatSemesterLabel(semester)}: ${formatCount(quantity)}`,
 					}))}
 				/>
 				<dl className="mt-4 grid grid-cols-3 gap-3 border-t pt-3">
@@ -94,7 +94,7 @@ export function ChangesPanel({ changes }: Readonly<{ changes: ProductChanges }>)
 			<PanelBody className="py-1">
 				<Timeline>
 					{changes.flatMap((change) =>
-						productChangeEntries(change.action, change.changes).map((entry) => (
+						buildProductChangeEntries(change.action, change.changes).map((entry) => (
 							<TimelineItem
 								key={`${change._id}-${entry.key}`}
 								initials={changeInitials(change.changedByName)}

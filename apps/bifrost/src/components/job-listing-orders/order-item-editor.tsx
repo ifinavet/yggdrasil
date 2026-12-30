@@ -4,13 +4,13 @@ import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import {
+	buildOrderListingSchema,
 	type JobListingOrderSettings,
 	LISTING_FIELD_LABELS,
 	type OrderListing,
-	orderListingSchema,
 } from "@workspace/shared/job-listing-orders";
-import { osloToday } from "@workspace/shared/time";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getOsloDay } from "@workspace/shared/time";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { FieldGroup } from "@workspace/ui/components/field";
 import { LabeledField, SelectField, TextField } from "@workspace/ui/components/form-fields";
@@ -32,14 +32,14 @@ export function OrderItemEditor({
 	const updateItem = useMutation(api.jobListingOrders.admin.updateItem);
 	const form = useForm({
 		defaultValues: listing,
-		validators: { onSubmit: orderListingSchema(settings, osloToday(Date.now())) },
+		validators: { onSubmit: buildOrderListingSchema(settings, getOsloDay(Date.now())) },
 		onSubmit: async ({ value }) => {
 			try {
 				await updateItem({ itemId, ...value });
 				toast.success("Annonsen er oppdatert");
 				onDone();
 			} catch (error) {
-				toast.error(convexErrorMessage(error, "Kunne ikke lagre annonsen."));
+				toast.error(getConvexErrorMessage(error, "Kunne ikke lagre annonsen."));
 			}
 		},
 	});

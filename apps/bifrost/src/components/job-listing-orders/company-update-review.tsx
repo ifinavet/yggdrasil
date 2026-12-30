@@ -1,5 +1,5 @@
 import { api } from "@workspace/backend/convex/api";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Badge } from "@workspace/ui/components/badge";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
@@ -8,7 +8,7 @@ import { SafeHtml } from "@workspace/ui/components/safe-html";
 import { useMutation } from "convex/react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { type CompanyChangeRow, type CompanyUpdate, companyChangeRows } from "./order-review";
+import { buildCompanyChangeRows, type CompanyChangeRow, type CompanyUpdate } from "./order-review";
 
 const UPDATE_STATUS_LABELS = {
 	approved: "Endring godkjent",
@@ -25,7 +25,7 @@ export function CompanyUpdateReview({ update }: Readonly<{ update: CompanyUpdate
 			await decideUpdate({ requestId: update._id, approve });
 			toast.success(approve ? "Endringen er godkjent" : "Endringen er avvist");
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke behandle endringen."));
+			toast.error(getConvexErrorMessage(error, "Kunne ikke behandle endringen."));
 		} finally {
 			setDeciding(false);
 		}
@@ -45,7 +45,7 @@ export function CompanyUpdateReview({ update }: Readonly<{ update: CompanyUpdate
 				<span />
 				<span className="text-muted-foreground">Før</span>
 				<span className="text-muted-foreground">Etter</span>
-				{companyChangeRows(update).map((row) => (
+				{buildCompanyChangeRows(update).map((row) => (
 					<ChangeRow key={row.key} row={row} />
 				))}
 			</div>

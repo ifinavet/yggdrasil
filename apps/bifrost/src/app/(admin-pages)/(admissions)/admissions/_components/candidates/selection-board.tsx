@@ -4,7 +4,13 @@ import { Box } from "@workspace/ui/components/box";
 import { OptionSelect } from "@workspace/ui/components/option-select";
 import type { SelectTrigger } from "@workspace/ui/components/select";
 import { type ComponentProps, useRef } from "react";
-import { type Candidate, type Decision, decisionLabels, decisionLocked, decisions } from "../model";
+import {
+	type Candidate,
+	type Decision,
+	decisionLabels,
+	decisions,
+	isDecisionLocked,
+} from "../model";
 export function SelectionBoard({
 	candidates,
 	saving = [],
@@ -46,7 +52,7 @@ export function SelectionBoard({
 								className="admissions-candidate bg-background p-3"
 								key={c._id}
 								aria-busy={saving.includes(c._id)}
-								draggable={!decisionLocked(c) && !saving.includes(c._id)}
+								draggable={!isDecisionLocked(c) && !saving.includes(c._id)}
 								onDragStart={() => {
 									dragging.current = c._id;
 								}}
@@ -102,7 +108,7 @@ export function DecisionSelect({
 			{...trigger}
 			hint="Vedtaket lagres med en gang. For «Tatt opp» må du først lagre et tilbud."
 			value={candidate.decision}
-			disabled={disabled || decisionLocked(candidate)}
+			disabled={disabled || isDecisionLocked(candidate)}
 			onChange={onChange}
 			options={decisions}
 			optionLabel={(decision) => decisionLabels[decision]}

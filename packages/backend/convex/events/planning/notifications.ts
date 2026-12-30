@@ -11,11 +11,11 @@ import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../functions";
 import { enqueueSystemMessage } from "../../iam/notifications";
-import { bifrostOrigin } from "../../lib/origins";
+import { getBifrostOrigin } from "../../lib/origins";
 import { queueEventNotification } from "../slack/state";
 
-export function planningUrl(event: Doc<"events">, modal = "prepare") {
-	return `${bifrostOrigin()}/events/${event._id}?planning=${modal}`;
+export function buildPlanningUrl(event: Doc<"events">, modal = "prepare") {
+	return `${getBifrostOrigin()}/events/${event._id}?planning=${modal}`;
 }
 export async function notifyPlanning(
 	ctx: MutationCtx,
@@ -24,7 +24,7 @@ export async function notifyPlanning(
 	text: string,
 	modal = "prepare",
 ) {
-	const message = `${text} <${planningUrl(event, modal)}|Åpne i Bifrost>.`;
+	const message = `${text} <${buildPlanningUrl(event, modal)}|Åpne i Bifrost>.`;
 	await queueEventNotification(ctx, event._id, `planning:${key}`, message);
 	await enqueueSystemMessage(ctx, {
 		channel: SYSTEM_ALERTS_CHANNEL,
@@ -51,39 +51,41 @@ export async function notifyInvitationSent(
 	);
 }
 
-export function planningResponseSummary(
+export function formatPlanningResponse(
 	companyName: string,
 	answers: PlanningAnswers,
 	requestedTypeName?: string,
 ) {
-	const short = (value: string) => {
+	const truncateAnswer = (value: string) => {
 		const text = value.replace(/\s+/g, " ").trim();
 		return escapeSlack(text.length > 180 ? `${text.slice(0, 180)}…` : text || "Ikke oppgitt");
 	};
 	const lines = [
-		`${short(companyName)} har svart på mail for planlegging.`,
+		`${truncateAnswer(companyName)} har svart på mail for planlegging.`,
 		"",
-		`Tittel: ${short(answers.title)}`,
-		`Kort introduksjon: ${short(answers.teaser)}`,
+		`Tittel: ${truncateAnswer(answers.title)}`,
+		`Kort introduksjon: ${truncateAnswer(answers.teaser)}`,
 		`Beskrivelse: ${hasEventText(answers.description) ? "Fylt ut" : "Ikke oppgitt"}`,
 		`Sted: ${VENUE_CHOICES[answers.venue]}`,
-		`Adresse eller lokale: ${short(answers.location)}`,
+		`Adresse eller lokale: ${truncateAnswer(answers.location)}`,
 		`Start: ${answers.startTime}`,
 		`Antall studenter: ${answers.capacity}`,
 		`Mat og drikke: ${ANSWER_CHOICES[answers.foodAndDrinks]}`,
 		`Alkohol: ${ANSWER_CHOICES[answers.alcohol]} (${AGE_CHOICES[answers.ageRestriction]})`,
 		`Stand: ${ANSWER_CHOICES[answers.stand]}`,
-		`Språk: ${short(answers.language)}`,
+		`Språk: ${truncateAnswer(answers.language)}`,
 	];
-	if (requestedTypeName) lines.push(`Ønsket arrangementstype: ${short(requestedTypeName)}`);
+	if (requestedTypeName)
+		lines.push(`Ønsket arrangementstype: ${truncateAnswer(requestedTypeName)}`);
 	if (answers.foodAndDrinks === "yes") {
 		lines.push(
-			`Servering: ${short(answers.food)}`,
+			`Servering: ${truncateAnswer(answers.food)}`,
 			`Hvem ordner serveringen: ${answers.foodPurchasedBy === "company" ? "Bedriften" : FOOD_PURCHASER_LABELS[answers.foodPurchasedBy]}`,
 		);
 	}
-	if (answers.stand === "yes") lines.push(`Ønsker for stand: ${short(answers.standDetails)}`);
-	if (answers.notes.trim()) lines.push(`Andre ønsker: ${short(answers.notes)}`);
+	if (answers.stand === "yes")
+		lines.push(`Ønsker for stand: ${truncateAnswer(answers.standDetails)}`);
+	if (answers.notes.trim()) lines.push(`Andre ønsker: ${truncateAnswer(answers.notes)}`);
 	lines.push("", "Se gjennom, rediger og godkjenn før arrangementet publiseres på nettsiden.");
 	return lines.join("\n");
 }
@@ -100,6 +102,6 @@ export async function notifyInvitationApproved(
 	await enqueueSystemMessage(ctx, {
 		channel: SYSTEM_ALERTS_CHANNEL,
 		clientMsgId: `planning:${event._id}:send-approved:${emailId}`,
-		text: `${escapeSlack(name)} har godkjent mail for førstegangskontakt til ${escapeSlack(company?.name ?? event.title)} (${escapeSlack(recipient)}). E-posten er lagt i kø for utsending. <${planningUrl(event, "delivery")}|Åpne i Bifrost>.`,
+		text: `${escapeSlack(name)} har godkjent mail for førstegangskontakt til ${escapeSlack(company?.name ?? event.title)} (${escapeSlack(recipient)}). E-posten er lagt i kø for utsending. <${buildPlanningUrl(event, "delivery")}|Åpne i Bifrost>.`,
 	});
 }

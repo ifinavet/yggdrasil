@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
-import { ENTRY_PATH, entryRedirect } from "./entry-redirect";
+import { buildEntryRedirect, ENTRY_PATH } from "./entry-redirect";
 
 const ORIGIN = "https://bifrost.example.test";
 
@@ -10,21 +10,21 @@ function request(path: string, fetchSite?: string) {
 	});
 }
 
-describe("entryRedirect", () => {
+describe("buildEntryRedirect", () => {
 	it.each(["none", "cross-site", "same-site", undefined])(
 		"sends a fresh visit to the front page on to the events (%s)",
 		(fetchSite) => {
-			expect(entryRedirect(request("/", fetchSite))?.headers.get("location")).toBe(
+			expect(buildEntryRedirect(request("/", fetchSite))?.headers.get("location")).toBe(
 				`${ORIGIN}${ENTRY_PATH}`,
 			);
 		},
 	);
 
 	it("keeps the front page when navigating from inside Bifrost", () => {
-		expect(entryRedirect(request("/", "same-origin"))).toBeUndefined();
+		expect(buildEntryRedirect(request("/", "same-origin"))).toBeUndefined();
 	});
 
 	it("leaves other pages alone", () => {
-		expect(entryRedirect(request("/companies", "none"))).toBeUndefined();
+		expect(buildEntryRedirect(request("/companies", "none"))).toBeUndefined();
 	});
 });

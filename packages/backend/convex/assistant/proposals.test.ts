@@ -406,7 +406,7 @@ describe("straffepils", () => {
 
 	it("starts from the meeting before, also when that meeting is no longer listed", async () => {
 		const { t, leader, member } = await setupBoard();
-		const listedAfter = Array.from({ length: 501 }, (_, day) =>
+		const laterDates = Array.from({ length: 501 }, (_, day) =>
 			new Date(Date.UTC(2027, 1, 1 + day)).toISOString().slice(0, 10),
 		);
 		await insertMeeting(t, "2027-01-12");
@@ -414,7 +414,7 @@ describe("straffepils", () => {
 		await t.run((ctx) => ctx.db.insert("straffepils", { userId: member._id }));
 		await t.run(async (ctx) => {
 			await Promise.all(
-				listedAfter.map((date) =>
+				laterDates.map((date) =>
 					ctx.db.insert("boardMeetings", { date, time: "07:30", room: "Awk" }),
 				),
 			);

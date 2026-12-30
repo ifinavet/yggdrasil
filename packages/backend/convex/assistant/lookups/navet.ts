@@ -1,7 +1,7 @@
 import { NO_FIXED_PRICE_LABEL, PRODUCT_CATEGORY_LABELS } from "@workspace/shared/products";
 import { pick } from "convex-helpers";
 import { api, internal } from "../../_generated/api";
-import { midgardOrigin } from "../../lib/origins";
+import { getMidgardOrigin } from "../../lib/origins";
 import { defineLookup, type Lookup, noInput } from "./define";
 
 const MAX_LISTINGS = 60;
@@ -22,7 +22,7 @@ export const products: Lookup = defineLookup({
 	input: noInput,
 	find: async (ctx) => ({
 		title: "Produkter og priser",
-		path: `${midgardOrigin()}/companies`,
+		path: `${getMidgardOrigin()}/companies`,
 		data: (await ctx.runQuery(api.products.queries.listActive, {})).map((product) => ({
 			...pick(product, [
 				"name",

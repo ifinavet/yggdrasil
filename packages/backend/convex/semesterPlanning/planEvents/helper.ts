@@ -1,9 +1,9 @@
-import { osloToday } from "@workspace/shared/time";
+import { getOsloDay } from "@workspace/shared/time";
 import { type Infer, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { companyWithLogo } from "../../events/queries";
+import { loadCompanyWithLogo } from "../../events/queries";
 import type { MutationCtx, QueryCtx } from "../../functions";
-import { loadEventTeam, teamFields } from "../applications/helper";
+import { buildTeamFields, loadEventTeam } from "../applications/helper";
 
 export const planEventRowValidator = v.object({
 	planEventId: v.optional(v.id("semesterPlanEvents")),
@@ -29,25 +29,25 @@ export async function toEventRow(
 	planEventId?: Id<"semesterPlanEvents">,
 ): Promise<PlanEventRow> {
 	const [company, team] = await Promise.all([
-		companyWithLogo(ctx, event.hostingCompany),
+		loadCompanyWithLogo(ctx, event.hostingCompany),
 		loadEventTeam(ctx, event._id),
 	]);
 	return {
 		...(planEventId ? { planEventId } : {}),
 		eventId: event._id,
-		date: eventDate(event),
+		date: getEventDate(event),
 		eventStart: event.eventStart,
 		title: event.title,
 		companyName: company.name,
 		...(company.logoUrl ? { logoUrl: company.logoUrl } : {}),
 		published: event.published,
 		participationLimit: event.participationLimit,
-		...teamFields(team),
+		...buildTeamFields(team),
 	};
 }
 
-export function eventDate(event: Pick<Doc<"events">, "eventStart">): string {
-	return osloToday(event.eventStart);
+export function getEventDate(event: Pick<Doc<"events">, "eventStart">): string {
+	return getOsloDay(event.eventStart);
 }
 
 export function listPlanEvents(

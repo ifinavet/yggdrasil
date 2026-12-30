@@ -1,18 +1,18 @@
 import { ConvexError, v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
-import { internalRoles, superAdminRoles, userHasRole } from "../auth/accessRights";
+import { hasUserRole, internalRoles, superAdminRoles } from "../auth/accessRights";
 import { getCurrentUser, getCurrentUserOrThrow } from "../auth/currentUser";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
 import { isOnBoard } from "../users/organization/heldPosition";
-import { internalForCaller } from "../users/organization/helper";
+import { findCallerInternal } from "../users/organization/helper";
 import { updateMember } from "../users/organization/history";
 
 export async function getPlanRights(ctx: QueryCtx | MutationCtx, userId: Id<"users">) {
-	if (await userHasRole(ctx, userId, superAdminRoles))
+	if (await hasUserRole(ctx, userId, superAdminRoles))
 		return { canPlan: true, canManageAccess: true };
-	if (!(await userHasRole(ctx, userId, internalRoles)))
+	if (!(await hasUserRole(ctx, userId, internalRoles)))
 		return { canPlan: false, canManageAccess: false };
-	const internal = await internalForCaller(ctx, userId);
+	const internal = await findCallerInternal(ctx, userId);
 	const onBoard = internal !== null && isOnBoard(internal);
 	return { canPlan: onBoard || internal?.semesterPlanAccess === true, canManageAccess: onBoard };
 }
@@ -28,7 +28,7 @@ export async function requireSemesterPlanner(
 	return user;
 }
 
-export const myRights = query({
+export const getPlanningRights = query({
 	args: {},
 	returns: v.object({ canPlan: v.boolean(), canManageAccess: v.boolean() }),
 	handler: async (ctx) => {
@@ -57,3 +57,5 @@ export const setPlanners = mutation({
 		return null;
 	},
 });
+
+export { getPlanningRights as myRights };

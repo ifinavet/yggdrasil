@@ -4,7 +4,7 @@ import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { uioEmailSchema } from "@workspace/shared/iam";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Field } from "@workspace/ui/components/field";
 import { FormFieldError, isFieldInvalid } from "@workspace/ui/components/form-fields";
@@ -32,7 +32,7 @@ export function AddUioEmail({
 				onClose();
 			} catch (error) {
 				toast.error("Kunne ikke legge til UiO-adressen", {
-					description: convexErrorMessage(error, "Prøv igjen om litt."),
+					description: getConvexErrorMessage(error, "Prøv igjen om litt."),
 				});
 			}
 		},

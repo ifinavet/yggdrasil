@@ -9,10 +9,10 @@ import { EVENT_CONTACT_EMAIL, INFO_EMAIL, POINTS_EMAIL } from "@workspace/shared
 import { v } from "convex/values";
 import { isLocalDevelopment } from "./auth/local";
 import { internalAction } from "./functions";
-import { midgardOrigin } from "./lib/origins";
+import { getMidgardOrigin } from "./lib/origins";
 import { transactionalEmail } from "./lib/transactionalEmail";
 
-export const sendGottenPointsEmail = internalAction({
+export const sendNewPointsEmail = internalAction({
 	args: {
 		participantEmail: v.string(),
 		severity: v.number(),
@@ -69,7 +69,7 @@ export const sendAvailableSeatEmail = internalAction({
 	handler: async (ctx, { participantEmail, eventId, eventTitle, registrationId }) => {
 		if (isLocalDevelopment()) return;
 
-		const url = `${midgardOrigin()}/events/${eventId}/registration/${registrationId}`;
+		const url = `${getMidgardOrigin()}/events/${eventId}/registration/${registrationId}`;
 
 		const html = await pretty(
 			await render(
@@ -90,7 +90,7 @@ export const sendAvailableSeatEmail = internalAction({
 	},
 });
 
-export const sendFreeForAll = internalAction({
+export const sendOpenSeatEmail = internalAction({
 	args: {
 		participantEmail: v.string(),
 		eventId: v.id("events"),
@@ -100,7 +100,7 @@ export const sendFreeForAll = internalAction({
 	handler: async (ctx, { participantEmail, eventId, eventTitle, availableSeats }) => {
 		if (isLocalDevelopment()) return;
 
-		const url = `${midgardOrigin()}/events/${eventId}`;
+		const url = `${getMidgardOrigin()}/events/${eventId}`;
 
 		const html = await pretty(
 			await render(
@@ -121,3 +121,5 @@ export const sendFreeForAll = internalAction({
 		});
 	},
 });
+
+export { sendNewPointsEmail as sendGottenPointsEmail, sendOpenSeatEmail as sendFreeForAll };

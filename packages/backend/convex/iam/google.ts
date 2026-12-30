@@ -3,7 +3,7 @@
 import { GOOGLE_OAUTH_TOKEN_URL } from "@workspace/shared/constants";
 import { normalizeEmail } from "@workspace/shared/iam";
 import { JWT } from "google-auth-library";
-import { directoryUrl, type GoogleConfig } from "./config";
+import { buildDirectoryUrl, type GoogleConfig } from "./config";
 
 const USERS_URL = "https://admin.googleapis.com/admin/directory/v1/users";
 const SCOPE = "https://www.googleapis.com/auth/admin.directory.user";
@@ -63,7 +63,7 @@ async function fail(
 	throw new GoogleError([message, detail].filter(Boolean).join(" "));
 }
 
-export function googleAuth(
+export function createGoogleAuth(
 	config: GoogleConfig,
 	subject: string | null = config.adminEmail,
 	scopes = SCOPE,
@@ -80,15 +80,15 @@ export function googleAuth(
 		resolved: (options) =>
 			Promise.resolve({
 				...options,
-				url: new URL(directoryUrl(String(options.url ?? GOOGLE_OAUTH_TOKEN_URL))),
+				url: new URL(buildDirectoryUrl(String(options.url ?? GOOGLE_OAUTH_TOKEN_URL))),
 			}),
 	});
 	return auth;
 }
 
-async function googleAccessToken(config: GoogleConfig) {
+async function fetchGoogleAccessToken(config: GoogleConfig) {
 	try {
-		const auth = googleAuth(config);
+		const auth = createGoogleAuth(config);
 		auth.transporter.interceptors.request.add({
 			resolved: (options) =>
 				Promise.resolve({ ...options, retry: false, retryConfig: { retry: 0 } }),
@@ -121,7 +121,7 @@ function toUser(user: DirectoryUser): GoogleUser {
 	};
 }
 
-export function googleClient(
+export function createGoogleClient(
 	config: GoogleConfig,
 	onConnection?: (message: string | undefined, startedAt: number) => Promise<unknown>,
 ) {
@@ -132,7 +132,7 @@ export function googleClient(
 			const startedAt = Date.now();
 			let value: string;
 			try {
-				value = await googleAccessToken(config);
+				value = await fetchGoogleAccessToken(config);
 			} catch (error) {
 				const message =
 					error instanceof GoogleError
@@ -144,7 +144,7 @@ export function googleClient(
 			await onConnection?.(undefined, startedAt);
 			return value;
 		})();
-		return fetch(directoryUrl(`${USERS_URL}${path}`), {
+		return fetch(buildDirectoryUrl(`${USERS_URL}${path}`), {
 			...init,
 			headers: {
 				Authorization: `Bearer ${await token}`,

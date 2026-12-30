@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchesAny, searchFolds } from "./search";
+import { buildSearchFolds, matchesAny } from "./search";
 
 describe("matchesAny", () => {
 	it("matches everything without a search", () => {
@@ -16,13 +16,13 @@ describe("matchesAny", () => {
 	});
 });
 
-describe("searchFolds", () => {
+describe("buildSearchFolds", () => {
 	it("leaves the folds alone without a search", () => {
-		expect(searchFolds("  ")).toEqual({ key: "", open: undefined });
+		expect(buildSearchFolds("  ")).toEqual({ key: "", open: undefined });
 	});
 
 	it("opens the folds under a new key for every new search", () => {
-		expect(searchFolds(" Bekk ")).toEqual({ key: "bekk", open: true });
-		expect(searchFolds("Bekk").key).not.toBe(searchFolds("Netcompany").key);
+		expect(buildSearchFolds(" Bekk ")).toEqual({ key: "bekk", open: true });
+		expect(buildSearchFolds("Bekk").key).not.toBe(buildSearchFolds("Netcompany").key);
 	});
 });

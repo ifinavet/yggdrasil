@@ -38,9 +38,9 @@ const context = {
 	takenBy: new Map([["2027-03-09", "Fjordkraft AS"]]),
 } as unknown as SemesterContext;
 
-const settings = (locked: boolean) =>
+const renderSemesterDates = (locked: boolean) =>
 	renderToStaticMarkup(<SemesterDates dates={dates} locked={locked} />);
-const picker = () =>
+const renderDatePicker = () =>
 	renderToStaticMarkup(
 		<AssignDateDialog
 			open
@@ -53,7 +53,7 @@ const picker = () =>
 		/>,
 	);
 
-const days = (html: string) =>
+const listDayLabels = (html: string) =>
 	[...html.matchAll(/<button[^>]*>/g)].flatMap(([tag]) => {
 		const label = /aria-label="([^"]*)"/.exec(tag)?.[1];
 		return label ? [`${label}${/ disabled=""/.test(tag) ? " (disabled)" : ""}`] : [];
@@ -61,8 +61,8 @@ const days = (html: string) =>
 
 describe("semester calendars", () => {
 	it.each([
-		["settings", () => settings(false)],
-		["date picker", picker],
+		["settings", () => renderSemesterDates(false)],
+		["date picker", renderDatePicker],
 	])("shows every month from the first to the last date in the %s", (_name, render) => {
 		const html = render();
 
@@ -76,18 +76,20 @@ describe("semester calendars", () => {
 	});
 
 	it("only lets the semester's dates be edited in the settings", () => {
-		expect(days(settings(false))).toEqual([
+		expect(listDayLabels(renderSemesterDates(false))).toEqual([
 			"Tirsdag 9. februar, åpen",
 			"Torsdag 11. februar, stengt: Eksamen",
 			"Tirsdag 2. mars, åpen",
 			"Torsdag 4. mars, åpen",
 			"Tirsdag 9. mars, åpen",
 		]);
-		expect(days(settings(true)).every((day) => day.endsWith("(disabled)"))).toBe(true);
+		expect(
+			listDayLabels(renderSemesterDates(true)).every((day) => day.endsWith("(disabled)")),
+		).toBe(true);
 	});
 
 	it("tells what the company said about each date in the picker", () => {
-		expect(days(picker())).toEqual([
+		expect(listDayLabels(renderDatePicker())).toEqual([
 			"Tirsdag 9. februar, krysset av av bedriften",
 			"Torsdag 11. februar, stengt: Eksamen (disabled)",
 			"Tirsdag 2. mars, ønsket av bedriften",

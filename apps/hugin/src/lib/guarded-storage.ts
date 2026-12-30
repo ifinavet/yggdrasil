@@ -1,4 +1,4 @@
-export const local = () => window.localStorage;
+export const getLocalStorage = () => window.localStorage;
 
 export function readJson(storage: () => Storage, key: string): unknown {
 	try {

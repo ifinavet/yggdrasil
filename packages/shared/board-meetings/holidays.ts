@@ -22,7 +22,7 @@ export function addIsoDays(date: string, days: number): string {
 	return toIsoDay(addDays(parseISO(date), days));
 }
 
-export function holidayName(date: string): string | undefined {
+export function getHolidayName(date: string): string | undefined {
 	const monthDay = date.slice(5);
 	if (monthDay >= CHRISTMAS.first && monthDay <= CHRISTMAS.last) return "juleferien";
 	const { year, month, day } = gregorianEaster(Number(date.slice(0, 4)));

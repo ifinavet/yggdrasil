@@ -4,25 +4,25 @@ import {
 	MAX_FOOD_NAME_LENGTH,
 } from "@workspace/shared/events/food";
 import { EVENT_SEMESTERS } from "@workspace/shared/time";
-import { nameKey } from "@workspace/shared/utils";
+import { buildNameKey } from "@workspace/shared/utils";
 import { ConvexError, v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
 import { adminRoles, internalRoles, requireRole } from "../auth/accessRights";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
-import { literalUnion } from "../lib/validators";
-import { eventsInSemester } from "./helper";
+import { buildLiteralUnion } from "../lib/validators";
+import { loadSemesterEvents } from "./helper";
 
 export const MAX_FOOD_TAGGED_PER_BATCH = 200;
 export const MAX_FOOD_ITEMS = 500;
 
-export async function builtInFoodItemId(ctx: MutationCtx, slug: FoodItem) {
+export async function ensureBuiltInFoodItem(ctx: MutationCtx, slug: FoodItem) {
 	const existing = await ctx.db
 		.query("foodItems")
 		.withIndex("by_slug", (q) => q.eq("slug", slug))
 		.unique();
 	if (existing) return existing._id;
 	const name = FOOD_ITEM_LABELS[slug];
-	return await ctx.db.insert("foodItems", { name, nameKey: nameKey(name), slug });
+	return await ctx.db.insert("foodItems", { name, nameKey: buildNameKey(name), slug });
 }
 
 export async function requireFoodItem(ctx: QueryCtx, foodItemId: Id<"foodItems">) {
@@ -47,7 +47,7 @@ export const createFoodItem = mutation({
 	handler: async (ctx, args) => {
 		await requireRole(ctx, internalRoles);
 		const name = args.name.trim().replace(/\s+/g, " ");
-		const key = nameKey(name);
+		const key = buildNameKey(name);
 		if (!key) throw new ConvexError("Matvalget må ha et navn.");
 		if (name.length > MAX_FOOD_NAME_LENGTH) {
 			throw new ConvexError(`Navnet kan være maks ${MAX_FOOD_NAME_LENGTH} tegn.`);
@@ -62,11 +62,11 @@ export const createFoodItem = mutation({
 	},
 });
 
-export const eventsForFoodTagging = query({
-	args: { semester: literalUnion(EVENT_SEMESTERS), year: v.number() },
+export const listFoodTaggingEvents = query({
+	args: { semester: buildLiteralUnion(EVENT_SEMESTERS), year: v.number() },
 	handler: async (ctx, { semester, year }) => {
 		await requireRole(ctx, adminRoles);
-		const events = await eventsInSemester(ctx, semester, year);
+		const events = await loadSemesterEvents(ctx, semester, year);
 		return await Promise.all(
 			events.map(async (event) => {
 				const company = await ctx.db.get(event.hostingCompany);
@@ -100,3 +100,5 @@ export const bulkAssignFoodItem = mutation({
 		return eventIds.length;
 	},
 });
+
+export { listFoodTaggingEvents as eventsForFoodTagging };

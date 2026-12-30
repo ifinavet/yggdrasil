@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { googleCalendarUrl, outlookCalendarUrl, toCompactUtc } from "./calendar-links";
+import { buildGoogleCalendarUrl, buildOutlookCalendarUrl, toCompactUtc } from "./calendar-links";
 
 const event = {
 	title: "Bedpres med Acme & co",
@@ -14,9 +14,9 @@ describe("toCompactUtc", () => {
 	});
 });
 
-describe("googleCalendarUrl", () => {
+describe("buildGoogleCalendarUrl", () => {
 	it("prefills title, four hour slot, location and event link", () => {
-		const url = new URL(googleCalendarUrl(event));
+		const url = new URL(buildGoogleCalendarUrl(event));
 		expect(url.origin + url.pathname).toBe("https://calendar.google.com/calendar/render");
 		expect(url.searchParams.get("action")).toBe("TEMPLATE");
 		expect(url.searchParams.get("text")).toBe(event.title);
@@ -26,9 +26,9 @@ describe("googleCalendarUrl", () => {
 	});
 });
 
-describe("outlookCalendarUrl", () => {
+describe("buildOutlookCalendarUrl", () => {
 	it("prefills subject, four hour slot, location and event link", () => {
-		const url = new URL(outlookCalendarUrl(event));
+		const url = new URL(buildOutlookCalendarUrl(event));
 		expect(url.origin).toBe("https://outlook.office.com");
 		expect(url.searchParams.get("subject")).toBe(event.title);
 		expect(url.searchParams.get("startdt")).toBe("2026-10-07T15:15:00.000Z");

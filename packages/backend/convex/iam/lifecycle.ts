@@ -4,23 +4,32 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { assignAccessRole, getAssignedAccessRole } from "../auth/accessRights";
 import type { MutationCtx } from "../functions";
 import { claimContact } from "../users/organization/former";
-import { internalForUser } from "../users/organization/helper";
-import { withChanges } from "../users/organization/history";
-import { accountForEmail, accountForUser } from "./accounts";
+import { findInternalByUser } from "../users/organization/helper";
+import { appendContactChanges } from "../users/organization/history";
+import { findAccountByEmail, findUserAccount } from "./accounts";
 import { runJob } from "./jobs";
 import { createUserLink, fillUserName } from "./names";
 
-async function makeInternal(ctx: MutationCtx, account: Doc<"memberAccounts">, userId: Id<"users">) {
+async function ensureInternalMember(
+	ctx: MutationCtx,
+	account: Doc<"memberAccounts">,
+	userId: Id<"users">,
+) {
 	if ((await getAssignedAccessRole(ctx, userId)) === null)
 		await assignAccessRole(ctx, userId, "internal", account.invitedBy);
-	const existing = await internalForUser(ctx, userId);
+	const existing = await findInternalByUser(ctx, userId);
 	if (!existing) {
 		const { contact, contactHistory } = await claimContact(ctx, account, userId);
 		await ctx.db.insert("internals", {
 			userId,
 			groupId: account.groupId,
 			contact,
-			contactHistory: withChanges(contactHistory, {}, { joined: "true" }, account.invitedBy),
+			contactHistory: appendContactChanges(
+				contactHistory,
+				{},
+				{ joined: "true" },
+				account.invitedBy,
+			),
 		});
 	}
 }
@@ -30,7 +39,7 @@ export async function activate(
 	account: Doc<"memberAccounts">,
 	userId: Id<"users">,
 ) {
-	await makeInternal(ctx, account, userId);
+	await ensureInternalMember(ctx, account, userId);
 	await fillUserName(ctx.db, userId, account);
 	await ctx.db.patch(account._id, {
 		stage: "active",
@@ -44,7 +53,7 @@ export async function activate(
 
 export async function activateOnSignIn(ctx: MutationCtx, user: Doc<"users">) {
 	if (!user.email) return;
-	const account = await accountForEmail(ctx, user.email);
+	const account = await findAccountByEmail(ctx, user.email);
 	if (account?.stage !== "onboarding") return;
 	await activate(ctx, account, user._id);
 }
@@ -55,7 +64,7 @@ export async function startOffboarding(
 	user: Doc<"users"> | null,
 ) {
 	const email = normalizeEmail(user?.email ?? "");
-	const existing = await accountForUser(ctx, internalMember.userId, email);
+	const existing = await findUserAccount(ctx, internalMember.userId, email);
 	const now = Date.now();
 
 	if (existing) {

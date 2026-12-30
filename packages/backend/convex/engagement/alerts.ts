@@ -4,15 +4,19 @@ import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import { internalRoles, requireRole } from "../auth/accessRights";
-import { companyWithLogo, getOrganizers } from "../events/queries";
-import { alertSentence, organizerNames, unregisterWaveText } from "../events/slack/messages";
+import { getOrganizers, loadCompanyWithLogo } from "../events/queries";
+import {
+	formatAlertSentence,
+	formatOrganizerNames,
+	formatUnregisterWaveText,
+} from "../events/slack/messages";
 import { queueEventNotification } from "../events/slack/state";
 import { internalMutation, type MutationCtx, mutation } from "../functions";
-import { bifrostOrigin } from "../lib/origins";
+import { getBifrostOrigin } from "../lib/origins";
 import type { AlertRule } from "./schema";
-import { loadLiveState, upcomingEvents } from "./snapshot";
+import { listUpcomingEvents, loadLiveState } from "./snapshot";
 
-const EVENTS_TO_WATCH = 50;
+const WATCHED_EVENT_LIMIT = 50;
 const DEDUP_WINDOW_MS = DAY_MS;
 
 type Snapshot = Awaited<ReturnType<typeof loadLiveState>>;
@@ -57,7 +61,7 @@ const SLACK_INTRO: Record<AlertRule, { title: string; hint: string; tag: boolean
 
 type Organizer = { name: string; slackUserId?: string };
 
-export function slackText(
+export function formatSlackText(
 	rule: AlertRule,
 	eventId: Doc<"events">["_id"],
 	alert: { summary: string; detail?: string },
@@ -67,20 +71,20 @@ export function slackText(
 	const { title, hint, tag } = SLACK_INTRO[rule];
 	return [
 		title,
-		alertSentence(alert.summary, alert.detail),
+		formatAlertSentence(alert.summary, alert.detail),
 		...(organizers.length > 0
-			? [`🙋 Hovedansvarlig: ${organizerNames(organizers, tag).join(", ")}`]
+			? [`🙋 Hovedansvarlig: ${formatOrganizerNames(organizers, tag).join(", ")}`]
 			: []),
 		`💡 ${hint}`,
 		`👉 <${origin}/events/${eventId}|Åpne arrangementet> · <${origin}/insight|Se innsikt>`,
 	].join("\n");
 }
 
-async function mainOrganizers(ctx: MutationCtx, eventId: Doc<"events">["_id"]) {
+async function findMainOrganizers(ctx: MutationCtx, eventId: Doc<"events">["_id"]) {
 	return (await getOrganizers(ctx, eventId)).filter(({ role }) => role === "hovedansvarlig");
 }
 
-async function recentlyAlerted(
+async function hasRecentAlert(
 	ctx: MutationCtx,
 	event: Doc<"events">,
 	rule: AlertRule,
@@ -98,13 +102,13 @@ export const detectAlerts = internalMutation({
 	args: {},
 	handler: async (ctx) => {
 		const now = Date.now();
-		const origin = bifrostOrigin();
+		const origin = getBifrostOrigin();
 		const candidates = await Promise.all(
-			(await upcomingEvents(ctx, now, EVENTS_TO_WATCH)).map(async (event) => {
+			(await listUpcomingEvents(ctx, now, WATCHED_EVENT_LIMIT)).map(async (event) => {
 				const snapshot = await loadLiveState(ctx, event, now);
 				const rule = RULE_FOR_STATUS[snapshot.status.kind];
-				if (!rule || (await recentlyAlerted(ctx, event, rule, now))) return null;
-				const { name } = await companyWithLogo(ctx, event.hostingCompany);
+				if (!rule || (await hasRecentAlert(ctx, event, rule, now))) return null;
+				const { name } = await loadCompanyWithLogo(ctx, event.hostingCompany);
 				return { event, rule, ...describeAlert(rule, event, name, snapshot) };
 			}),
 		);
@@ -112,7 +116,7 @@ export const detectAlerts = internalMutation({
 		await Promise.all(
 			triggered.map(async ({ event, rule, summary, detail }) => {
 				const [organizers] = await Promise.all([
-					mainOrganizers(ctx, event._id),
+					findMainOrganizers(ctx, event._id),
 					ctx.db.insert("engagementAlerts", {
 						eventId: event._id,
 						rule,
@@ -126,12 +130,12 @@ export const detectAlerts = internalMutation({
 						ctx,
 						event._id,
 						`unregister-wave:${now}`,
-						unregisterWaveText(summary, detail),
+						formatUnregisterWaveText(summary, detail),
 					);
 				await ctx.scheduler.runAfter(0, internal.iam.notifications.sendMessage, {
 					channel: SYSTEM_ALERTS_CHANNEL,
 					clientMsgId: `engagement-${event._id}-${rule}-${now}`,
-					text: slackText(rule, event._id, { summary, detail }, organizers, origin),
+					text: formatSlackText(rule, event._id, { summary, detail }, organizers, origin),
 				});
 			}),
 		);

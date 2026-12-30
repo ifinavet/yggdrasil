@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { periodFields } from "../../../test/admissions-fixtures";
+import { buildPeriodFields } from "../../../test/admissions-fixtures";
 import { asUser, grantRole, insertUser, setup } from "../../../test/fixtures";
 import { api } from "../../_generated/api";
 
@@ -61,7 +61,9 @@ it("keeps group management admin-only and prevents deleting a referenced group",
 		description: "Updated description",
 		leader: null,
 	});
-	const periodId = await t.run((ctx) => ctx.db.insert("admissionPeriods", periodFields(admin._id)));
+	const periodId = await t.run((ctx) =>
+		ctx.db.insert("admissionPeriods", buildPeriodFields(admin._id)),
+	);
 	await t.run((ctx) =>
 		ctx.db.insert("admissionApplications", {
 			periodId,

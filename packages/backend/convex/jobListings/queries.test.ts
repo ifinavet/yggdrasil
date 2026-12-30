@@ -89,12 +89,14 @@ describe("job listing queries withhold the sold product", () => {
 		const { t, listingId } = await insertListingWithProduct();
 		const internal = await insertUser(t, "intern@example.com");
 		await grantRole(t, internal._id, "internal");
-		const asInternal = asUser(t, internal);
+		const internalClient = asUser(t, internal);
 
-		const byId = await asInternal.query(api.jobListings.queries.getById, { id: listingId });
-		const [fromList] = await asInternal.query(api.jobListings.queries.getAll, {});
+		const listingDetails = await internalClient.query(api.jobListings.queries.getById, {
+			id: listingId,
+		});
+		const [fromList] = await internalClient.query(api.jobListings.queries.getAll, {});
 
-		expect(byId.product?.unitPriceOre).toBe(500_000);
+		expect(listingDetails.product?.unitPriceOre).toBe(500_000);
 		expect(fromList.product?.unitPriceOre).toBe(500_000);
 	});
 });

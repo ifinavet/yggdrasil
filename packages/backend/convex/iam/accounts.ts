@@ -1,12 +1,12 @@
-import { emailDomain, normalizeEmail } from "@workspace/shared/iam";
+import { getEmailDomain, normalizeEmail } from "@workspace/shared/iam";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../functions";
 import type { Membership } from "../users/organization/membership";
-import { workspaceDomain } from "./config";
+import { getWorkspaceDomain } from "./config";
 
 const MAX_USERS_PER_EMAIL = 10;
 
-export async function usersWithEmail(ctx: QueryCtx, emails: readonly string[]) {
+export async function findUsersByEmail(ctx: QueryCtx, emails: readonly string[]) {
 	const users = await Promise.all(
 		emails.map((email) =>
 			ctx.db
@@ -18,7 +18,7 @@ export async function usersWithEmail(ctx: QueryCtx, emails: readonly string[]) {
 	return users.flat();
 }
 
-export async function accountForEmail(ctx: QueryCtx, email: string) {
+export async function findAccountByEmail(ctx: QueryCtx, email: string) {
 	const normalized = normalizeEmail(email);
 	return (
 		(await ctx.db
@@ -32,23 +32,23 @@ export async function accountForEmail(ctx: QueryCtx, email: string) {
 	);
 }
 
-export async function accountForUser(ctx: QueryCtx, userId: Id<"users">, email: string) {
+export async function findUserAccount(ctx: QueryCtx, userId: Id<"users">, email: string) {
 	return (
 		(await ctx.db
 			.query("memberAccounts")
 			.withIndex("by_userId", (q) => q.eq("userId", userId))
-			.first()) ?? (email ? await accountForEmail(ctx, email) : null)
+			.first()) ?? (email ? await findAccountByEmail(ctx, email) : null)
 	);
 }
 
-export async function workspaceEmail(
-	ctx: Parameters<typeof accountForUser>[0],
+export async function findWorkspaceEmail(
+	ctx: Parameters<typeof findUserAccount>[0],
 	user: Doc<"users">,
 ) {
-	return (await accountForUser(ctx, user._id, user.email))?.workspaceEmail ?? user.email;
+	return (await findUserAccount(ctx, user._id, user.email))?.workspaceEmail ?? user.email;
 }
 
-export function activeAccountFields(
+export function buildActiveAccountFields(
 	user: Doc<"users">,
 	{
 		groupId,
@@ -69,7 +69,7 @@ export function activeAccountFields(
 		groupId,
 		stage: "active" as const,
 		google:
-			emailDomain(workspaceEmail) === workspaceDomain()
+			getEmailDomain(workspaceEmail) === getWorkspaceDomain()
 				? ("existing" as const)
 				: ("not_applicable" as const),
 		googleUserId: previous?.googleUserId,

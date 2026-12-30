@@ -1,6 +1,6 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { useAction, useConvex, useMutation } from "convex/react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
@@ -33,9 +33,9 @@ export function useConversation() {
 		const answered = turns.filter(({ answer }) => answer);
 		const finish = (result: Partial<Turn>, conversationId = id) =>
 			setConversation((current) => {
-				const asked = current.turns.at(-1);
-				return asked?.questionId === turn.questionId
-					? { id: conversationId, turns: [...answered, { ...asked, ...result }] }
+				const lastTurn = current.turns.at(-1);
+				return lastTurn?.questionId === turn.questionId
+					? { id: conversationId, turns: [...answered, { ...lastTurn, ...result }] }
 					: current;
 			});
 		latestAction.current++;
@@ -44,7 +44,7 @@ export function useConversation() {
 			const { conversationId, answer } = await ask({ conversationId: id, ...turn });
 			finish({ answer }, conversationId);
 		} catch (error) {
-			finish({ error: convexErrorMessage(error, "Noe gikk galt. Prøv igjen.") });
+			finish({ error: getConvexErrorMessage(error, "Noe gikk galt. Prøv igjen.") });
 		}
 	}
 
@@ -63,7 +63,7 @@ export function useConversation() {
 			await stopAnswer({ questionId });
 		} catch (error) {
 			setStopped(false);
-			toast.error(convexErrorMessage(error, "Fikk ikke stoppet svaret. Prøv igjen."));
+			toast.error(getConvexErrorMessage(error, "Fikk ikke stoppet svaret. Prøv igjen."));
 		}
 	}
 

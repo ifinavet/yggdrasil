@@ -1,11 +1,11 @@
-import { docUrl } from "@workspace/shared/constants";
-import { andList } from "@workspace/shared/utils";
+import { buildDocUrl } from "@workspace/shared/constants";
+import { formatList } from "@workspace/shared/utils";
 import { v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import { type QueryCtx, query } from "../functions";
 import { requireBoard } from "./access";
 import type { Person } from "./schema";
-import { secretaryNames } from "./secretaries";
+import { loadSecretaryNames } from "./secretaries";
 
 const MAX_MEETINGS = 500;
 
@@ -23,13 +23,13 @@ async function toRows(ctx: QueryCtx, meetings: readonly Doc<"boardMeetingArchive
 		...secretaries,
 		...chairs,
 	]);
-	const names = await secretaryNames(
+	const names = await loadSecretaryNames(
 		ctx,
 		[],
 		people.flatMap((person) => ("userId" in person ? person.userId : [])),
 	);
 	const label = (group: readonly Person[] = []) =>
-		andList(
+		formatList(
 			group.flatMap((person) =>
 				"userId" in person ? (names.get(person.userId) ?? []) : person.name,
 			),
@@ -40,11 +40,11 @@ async function toRows(ctx: QueryCtx, meetings: readonly Doc<"boardMeetingArchive
 		name,
 		secretary: label(secretaries),
 		chair: label(chairs),
-		docUrl: docUrl(docId),
+		docUrl: buildDocUrl(docId),
 	}));
 }
 
-async function newestFirst(ctx: QueryCtx) {
+async function listArchivedMeetings(ctx: QueryCtx) {
 	return await ctx.db
 		.query("boardMeetingArchive")
 		.withIndex("by_date")
@@ -52,7 +52,7 @@ async function newestFirst(ctx: QueryCtx) {
 		.take(MAX_MEETINGS);
 }
 
-export async function latestArchived(ctx: QueryCtx) {
+export async function findLatestArchived(ctx: QueryCtx) {
 	return await ctx.db.query("boardMeetingArchive").withIndex("by_date").order("desc").first();
 }
 
@@ -61,7 +61,7 @@ export const list = query({
 	returns: v.array(archivedRow),
 	handler: async (ctx) => {
 		await requireBoard(ctx);
-		return await toRows(ctx, await newestFirst(ctx));
+		return await toRows(ctx, await listArchivedMeetings(ctx));
 	},
 });
 

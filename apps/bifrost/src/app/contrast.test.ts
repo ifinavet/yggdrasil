@@ -20,7 +20,7 @@ const RUNTIME_COLOR = "(--color-bg)";
 const PALETTE_CLASS =
 	/(?:bg|text|border|ring|fill|stroke|outline|decoration|divide|shadow|from|via|to)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}/g;
 const ARBITRARY_SIZE = /text-\[(?:length:)?[\d.]+(?:px|r?em)\]/g;
-const NOT_COLOR = /^(?:[\d.]|repeating-linear-gradient)/;
+const NON_COLOR_VALUE = /^(?:[\d.]|repeating-linear-gradient)/;
 const UTILITY =
 	/^((?:\S+:)*)(!?)(bg|text)-([a-z][\w-]*|\[[^\]]+\]|\(--[\w-]+\))(?:\/([\d.]+|\[[\d.]+%?\]))?(!?)$/;
 const INTERACTION = /^(?:hover|focus|focus-visible|focus-within|active):$/;
@@ -41,12 +41,12 @@ const stylesheets = [
 ].map((path) => readFileSync(path, "utf8"));
 
 function readVariables(mode: Mode) {
-	const css = mode === "dark" ? stylesheets : stylesheets.map(withoutDarkRules);
+	const css = mode === "dark" ? stylesheets : stylesheets.map(removeDarkRules);
 	const declarations = css.join("\n").matchAll(/(--[\w-]+):\s*([^;]+);/g);
 	return new Map(Array.from(declarations, ([, name = "", value = ""]) => [name, value]));
 }
 
-function withoutDarkRules(css: string) {
+function removeDarkRules(css: string) {
 	return css.replaceAll(/\.dark \{[^}]*\}/g, "");
 }
 
@@ -68,12 +68,12 @@ function resolveColor(value: string | undefined, mode: Mode): Color | undefined 
 	return resolveColor(target, mode);
 }
 
-function utilityColor(utility: Utility, name: string, mode: Mode) {
+function resolveUtilityColor(utility: Utility, name: string, mode: Mode) {
 	if (name === RUNTIME_COLOR) return;
 	const arbitrary = name.match(/^[[(](?:color:)?(.+)[\])]$/)?.[1]?.replaceAll("_", " ");
 	if (arbitrary) {
 		const color = resolveColor(arbitrary.replace(/^--[\w-]+$/, "var($&)"), mode);
-		if (!color && !NOT_COLOR.test(arbitrary)) throw new Error(`Unknown color ${arbitrary}`);
+		if (!color && !NON_COLOR_VALUE.test(arbitrary)) throw new Error(`Unknown color ${arbitrary}`);
 		return color;
 	}
 	const theme = variables[mode];
@@ -81,12 +81,12 @@ function utilityColor(utility: Utility, name: string, mode: Mode) {
 	return resolveColor(themed ?? theme.get(`--color-${name}`), mode);
 }
 
-function opacityShare(opacity: string) {
+function calculateOpacityShare(opacity: string) {
 	const isFraction = /^\[[\d.]+\]$/.test(opacity);
 	return Number(opacity.replaceAll(/[[\]%]/g, "")) / (isFraction ? 1 : 100);
 }
 
-function tokenColor(name: string, mode: Mode) {
+function resolveTokenColor(name: string, mode: Mode) {
 	const color = resolveColor(`var(--${name})`, mode);
 	if (!color) throw new Error(`Unknown color token --${name}`);
 	return color;
@@ -99,10 +99,10 @@ function readUtilities(classes: string, mode: Mode): Surface[] {
 		const [, variants = "", before, utility, name = "", opacity = "100", after] = match;
 		const isDark = variants.includes("dark:");
 		if (isDark && mode === "light") return [];
-		const color = utilityColor(utility as Utility, name, mode);
+		const color = resolveUtilityColor(utility as Utility, name, mode);
 		if (!color) return [];
 		const state = variants.replace("dark:", "");
-		const alpha = (color.alpha ?? 1) * opacityShare(opacity);
+		const alpha = (color.alpha ?? 1) * calculateOpacityShare(opacity);
 		const priority =
 			Number(Boolean(before || after)) * 4 + Number(isDark) * 2 + Number(state !== "");
 		return [{ state, priority, surface: { [utility as Utility]: { ...color, alpha } } }];
@@ -123,13 +123,13 @@ function readUtilities(classes: string, mode: Mode): Surface[] {
 	);
 }
 
-function lowestContrast({ classes, holdsText }: ClassList, mode: Mode) {
+function calculateLowestContrast({ classes, holdsText }: ClassList, mode: Mode) {
 	const ratios = readUtilities(classes, mode).flatMap(({ bg, text }) => {
 		if (!text && !(bg && holdsText)) return [];
 		return PAGE_SURFACES.map((name) => {
-			const page = tokenColor(name, mode);
+			const page = resolveTokenColor(name, mode);
 			const surface = bg ? blend([page, bg]) : page;
-			return wcagContrast(blend([surface, text ?? tokenColor("foreground", mode)]), surface);
+			return wcagContrast(blend([surface, text ?? resolveTokenColor("foreground", mode)]), surface);
 		});
 	});
 	return Math.min(...ratios, Number.POSITIVE_INFINITY);
@@ -149,16 +149,16 @@ function collectClassLists(node: unknown, found: ClassList[] = [], holdsText = f
 	}
 	const filled = type === "JSXElement" && (children as unknown[]).length > 0;
 	for (const [key, child] of Object.entries(node)) {
-		const inOpeningTag = filled && key === "openingElement";
-		collectClassLists(child, found, inOpeningTag || (holdsText && key !== "children"));
+		const isOpeningTag = filled && key === "openingElement";
+		collectClassLists(child, found, isOpeningTag || (holdsText && key !== "children"));
 	}
 	return found;
 }
 
-function unreadableClassLists(path: string) {
+function findUnreadableClassLists(path: string) {
 	const lang = path.endsWith(".tsx") ? "tsx" : "ts";
 	return collectClassLists(parseAst(readFileSync(path, "utf8"), { lang })).flatMap((list) =>
-		MODES.map((mode) => ({ mode, ratio: lowestContrast(list, mode) }))
+		MODES.map((mode) => ({ mode, ratio: calculateLowestContrast(list, mode) }))
 			.filter(({ ratio }) => ratio < MIN_TEXT)
 			.map(
 				({ mode, ratio }) => `${mode} ${ratio.toFixed(2)} ${relative(root, path)} ${list.classes}`,
@@ -174,7 +174,7 @@ const sources = globSync(["apps/bifrost/src/**/*.{ts,tsx}", "packages/ui/src/**/
 describe("class lists", () => {
 	it("keep text readable in light and dark mode", () => {
 		expect(sources.length).toBeGreaterThan(300);
-		expect(sources.flatMap(unreadableClassLists)).toEqual([]);
+		expect(sources.flatMap(findUnreadableClassLists)).toEqual([]);
 	});
 
 	it.each([
@@ -213,7 +213,7 @@ describe("class lists", () => {
 			false,
 		],
 	])("%s", (classes, readable) => {
-		const ratios = MODES.map((mode) => lowestContrast({ classes, holdsText: true }, mode));
+		const ratios = MODES.map((mode) => calculateLowestContrast({ classes, holdsText: true }, mode));
 		expect(Math.min(...ratios) >= MIN_TEXT).toBe(readable);
 	});
 });
@@ -228,13 +228,13 @@ describe("fixed classes", () => {
 			},
 		);
 		expect(files.length).toBeGreaterThan(500);
-		const found = files.flatMap((file) => {
+		const violations = files.flatMap((file) => {
 			const source = readFileSync(join(root, file), "utf8");
 			return [PALETTE_CLASS, ARBITRARY_SIZE].flatMap((pattern) =>
 				Array.from(source.matchAll(pattern), ([name]) => `${file} ${name}`),
 			);
 		});
-		expect(found).toEqual([]);
+		expect(violations).toEqual([]);
 	});
 });
 
@@ -251,7 +251,9 @@ describe("chart colors", () => {
 	];
 	it.each([...new Set(colors)])("%s stands out from a dark card", (value) => {
 		const color = resolveColor(value, "dark");
-		expect(color && wcagContrast(color, tokenColor("card", "dark"))).toBeGreaterThan(MIN_GRAPHIC);
+		expect(color && wcagContrast(color, resolveTokenColor("card", "dark"))).toBeGreaterThan(
+			MIN_GRAPHIC,
+		);
 	});
 
 	it.each(MODES)("product series differ in %s mode", (mode) => {

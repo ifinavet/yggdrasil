@@ -21,7 +21,7 @@ type Registration = FunctionReturnType<
 	typeof api.events.registrations.queries.getCurrentUser
 >[number];
 
-function attendanceSummary({
+function formatAttendanceSummary({
 	status,
 	attendanceStatus,
 }: Pick<Registration, "status" | "attendanceStatus">) {
@@ -31,7 +31,7 @@ function attendanceSummary({
 	return "Du møtte ikke til arrangementet";
 }
 
-function registrationText({ status }: Pick<Registration, "status">) {
+function formatRegistrationText({ status }: Pick<Registration, "status">) {
 	return status === "registered"
 		? "påmeldt dette arrangementet"
 		: "på venteliste til dette arrangementet";
@@ -87,7 +87,7 @@ export default async function Registrations({ className }: Readonly<{ className?
 						<RegistrationCard key={registration._id} registration={registration}>
 							<CardContent>
 								<p className="font-semibold tracking-normal text-balance">
-									Du er {registrationText(registration)}.
+									Du er {formatRegistrationText(registration)}.
 								</p>
 								<p className="text-balance">
 									Arragnementet starter{" "}
@@ -104,13 +104,13 @@ export default async function Registrations({ className }: Readonly<{ className?
 						<RegistrationCard key={registration._id} registration={registration}>
 							<CardContent className="grid gap-2">
 								<p className="font-semibold tracking-normal text-balance">
-									Du var {registrationText(registration)}.
+									Du var {formatRegistrationText(registration)}.
 								</p>
 								<p className="text-balance">
 									Arragnementet startet{" "}
 									{formatOsloDate(registration.eventStart, DATE_PATTERNS.weekdayDateTime)}
 								</p>
-								<p className="text-balance">{attendanceSummary(registration)}.</p>
+								<p className="text-balance">{formatAttendanceSummary(registration)}.</p>
 							</CardContent>
 						</RegistrationCard>
 					))}

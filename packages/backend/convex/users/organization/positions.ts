@@ -4,13 +4,13 @@ import type { Id } from "../../_generated/dataModel";
 import { internalRoles, requireRole, superAdminRoles } from "../../auth/accessRights";
 import { deletionReceipt, softDelete } from "../../deletions/softDelete";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../../functions";
-import { coversOnce } from "../../lib/ordering";
+import { isCompleteOrdering } from "../../lib/ordering";
 import { parseOrThrow } from "../../lib/validators";
-import { positionByName } from "./heldPosition";
+import { findPositionByName } from "./heldPosition";
 
 export const MAX_BOARD_POSITIONS = 50;
 
-async function rankedPositions(ctx: QueryCtx) {
+async function listRankedPositions(ctx: QueryCtx) {
 	return await ctx.db.query("boardPositions").withIndex("by_rank").take(MAX_BOARD_POSITIONS);
 }
 
@@ -19,12 +19,12 @@ export async function requireUniquePosition(
 	name: string,
 	except?: Id<"boardPositions">,
 ) {
-	const existing = await positionByName(ctx, name);
+	const existing = await findPositionByName(ctx, name);
 	if (existing && existing._id !== except)
 		throw new ConvexError(`Vervet «${name}» finnes allerede.`);
 }
 
-function requireNotOnWebsite(name: string) {
+function requireHiddenPosition(name: string) {
 	if (isWebsitePosition(name))
 		throw new ConvexError(
 			`ifinavet.no viser kontaktpersonen med vervet «${name}», så navnet kan ikke endres eller slettes.`,
@@ -35,7 +35,7 @@ export const list = query({
 	args: {},
 	handler: async (ctx) => {
 		await requireRole(ctx, superAdminRoles);
-		return await rankedPositions(ctx);
+		return await listRankedPositions(ctx);
 	},
 });
 
@@ -43,7 +43,7 @@ export const names = query({
 	args: {},
 	handler: async (ctx) => {
 		await requireRole(ctx, internalRoles);
-		return (await rankedPositions(ctx)).map(({ name }) => name);
+		return (await listRankedPositions(ctx)).map(({ name }) => name);
 	},
 });
 
@@ -62,11 +62,11 @@ export const save = mutation({
 		if (positionId) {
 			const position = await ctx.db.get(positionId);
 			if (!position) throw new ConvexError("Fant ikke vervet.");
-			if (name !== position.name) requireNotOnWebsite(position.name);
+			if (name !== position.name) requireHiddenPosition(position.name);
 			await ctx.db.patch(positionId, fields);
 			return positionId;
 		}
-		const positions = await rankedPositions(ctx);
+		const positions = await listRankedPositions(ctx);
 		if (positions.length >= MAX_BOARD_POSITIONS)
 			throw new ConvexError("Maksimalt antall verv er nådd.");
 		return await ctx.db.insert("boardPositions", {
@@ -81,7 +81,7 @@ export const reorder = mutation({
 	returns: v.null(),
 	handler: async (ctx, { positionIds }) => {
 		await requireRole(ctx, superAdminRoles);
-		if (!coversOnce(positionIds, await rankedPositions(ctx)))
+		if (!isCompleteOrdering(positionIds, await listRankedPositions(ctx)))
 			throw new ConvexError("Rekkefølgen må inneholde alle vervene nøyaktig én gang.");
 		await Promise.all(positionIds.map((id, index) => ctx.db.patch(id, { rank: index + 1 })));
 		return null;
@@ -95,7 +95,7 @@ export const remove = mutation({
 		const caller = await requireRole(ctx, superAdminRoles);
 		const position = await ctx.db.get(positionId);
 		if (!position) return null;
-		requireNotOnWebsite(position.name);
+		requireHiddenPosition(position.name);
 		const holder = await ctx.db
 			.query("internals")
 			.withIndex("by_positionId", (q) => q.eq("positionId", positionId))

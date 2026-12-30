@@ -1,4 +1,4 @@
-import { osloToday } from "@workspace/shared/time";
+import { getOsloDay } from "@workspace/shared/time";
 import { matchesSearch } from "@workspace/shared/utils";
 import { z } from "zod";
 import type { QueryCtx } from "../functions";
@@ -23,7 +23,7 @@ export async function searchEvents(
 		.withIndex("by_eventStart", (q) => q.gte("eventStart", earliestStart))
 		.take(MAX_EVENTS);
 	const sameDayEvents = candidates.filter(
-		({ eventStart }) => !eventDate || osloToday(eventStart) === eventDate,
+		({ eventStart }) => !eventDate || getOsloDay(eventStart) === eventDate,
 	);
 	const matches = await Promise.all(
 		sameDayEvents.map(async (candidate) => {

@@ -12,14 +12,14 @@ const valid = {
 	year: 1,
 };
 
-function issues(changes: Record<string, unknown>) {
+function listSchemaIssues(changes: Record<string, unknown>) {
 	const result = signUpFormSchema.safeParse({ ...valid, ...changes });
 	return result.error?.issues.map(({ path, message }) => [path.join("."), message]) ?? [];
 }
 
 describe("signUpFormSchema", () => {
 	it("accepts a complete profile", () => {
-		expect(issues({})).toEqual([]);
+		expect(listSchemaIssues({})).toEqual([]);
 	});
 
 	it.each([
@@ -28,13 +28,15 @@ describe("signUpFormSchema", () => {
 		"ola.nor+1@student.matnat.uio.no",
 		"styret@ifinavet.no",
 	])("accepts the email %s", (email) => {
-		expect(issues({ email })).toEqual([]);
+		expect(listSchemaIssues({ email })).toEqual([]);
 	});
 
 	it.each(["ola@gmail.com", "ola@fakeuio.no", "ola@uio.no.example.com", "ola@mail.ifinavet.no"])(
 		"rejects the email %s",
 		(email) => {
-			expect(issues({ email })).toEqual([["email", "E-post må være en gyldig uio e-postadresse"]]);
+			expect(listSchemaIssues({ email })).toEqual([
+				["email", "E-post må være en gyldig uio e-postadresse"],
+			]);
 		},
 	);
 
@@ -50,13 +52,13 @@ describe("signUpFormSchema", () => {
 		["confirmPassword", { confirmPassword: "hemmelig2" }, "Passordene må være like"],
 		["year", { year: 4 }, "År må være mellom 1 og 3 for Bachelor."],
 	])("reports an invalid %s on its own field", (field, changes, message) => {
-		expect(issues(changes)).toContainEqual([field, message]);
+		expect(listSchemaIssues(changes)).toContainEqual([field, message]);
 	});
 
 	it.each([{ studyProgram: "Jus" }, { degree: "Doktorgrad" }, { year: 0 }, { year: 1.5 }])(
 		"rejects the study profile %o",
 		(changes) => {
-			expect(issues(changes).map(([field]) => field)).toContain(Object.keys(changes)[0]);
+			expect(listSchemaIssues(changes).map(([field]) => field)).toContain(Object.keys(changes)[0]);
 		},
 	);
 });

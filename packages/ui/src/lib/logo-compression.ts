@@ -3,7 +3,7 @@ import {
 	LOGO_MAX_EDGE_PX,
 	LOGO_MESSAGES,
 	type LogoContentType,
-	sourceLogoProblem,
+	getSourceLogoProblem,
 } from "@workspace/shared/logo";
 
 export type RasterLogoContentType = Exclude<LogoContentType, "image/svg+xml">;
@@ -17,11 +17,11 @@ export type LogoCodecs = Readonly<{
 
 export class LogoCompressionError extends Error {}
 
-function smallest(blobs: readonly Blob[]): Blob {
+function findSmallestBlob(blobs: readonly Blob[]): Blob {
 	return blobs.reduce((best, blob) => (blob.size < best.size ? blob : best));
 }
 
-function fitsStorage(blob: Blob): boolean {
+function isWithinStorageLimit(blob: Blob): boolean {
 	return blob.size <= LOGO_MAX_BYTES;
 }
 
@@ -37,8 +37,8 @@ function displaySize(image: ImageData): Readonly<{ width: number; height: number
 
 async function compressSvg(file: Blob, codecs: LogoCodecs): Promise<Blob> {
 	const optimised = new Blob([await codecs.optimiseSvg(await file.text())], { type: file.type });
-	const best = smallest([file, optimised]);
-	if (!fitsStorage(best)) throw new LogoCompressionError(LOGO_MESSAGES.tooLarge);
+	const best = findSmallestBlob([file, optimised]);
+	if (!isWithinStorageLimit(best)) throw new LogoCompressionError(LOGO_MESSAGES.tooLarge);
 	return best;
 }
 
@@ -48,19 +48,19 @@ async function compressRaster(
 	codecs: LogoCodecs,
 ): Promise<Blob> {
 	const image = await codecs.decode(contentType, await file.arrayBuffer());
-	const lossless = smallest([file, ...(await codecs.encodeLossless(image))]);
-	if (fitsStorage(lossless)) return lossless;
+	const lossless = findSmallestBlob([file, ...(await codecs.encodeLossless(image))]);
+	if (isWithinStorageLimit(lossless)) return lossless;
 
 	const target = displaySize(image);
 	if (!target) throw new LogoCompressionError(LOGO_MESSAGES.notCompressible);
 	const downscaled = await codecs.resize(image, target.width, target.height);
-	const fallback = smallest(await codecs.encodeLossless(downscaled));
-	if (!fitsStorage(fallback)) throw new LogoCompressionError(LOGO_MESSAGES.notCompressible);
+	const fallback = findSmallestBlob(await codecs.encodeLossless(downscaled));
+	if (!isWithinStorageLimit(fallback)) throw new LogoCompressionError(LOGO_MESSAGES.notCompressible);
 	return fallback;
 }
 
 export async function compressLogo(file: Blob, codecs: LogoCodecs): Promise<Blob> {
-	const problem = sourceLogoProblem(file.type, file.size);
+	const problem = getSourceLogoProblem(file.type, file.size);
 	if (problem) throw new LogoCompressionError(problem);
 	const contentType = file.type as LogoContentType;
 	if (contentType === "image/svg+xml") return compressSvg(file, codecs);

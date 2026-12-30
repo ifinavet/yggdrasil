@@ -116,16 +116,16 @@ describe("removing an internal member", () => {
 		const { user, internalId } = await insertInternalMember(t, "per.hansen@ifinavet.no");
 		directories.failures.google = true;
 		await remove(internalId);
-		const before = await findMemberAccount(t, user._id);
-		if (!before) throw new Error("missing account");
+		const originalAccount = await findMemberAccount(t, user._id);
+		if (!originalAccount) throw new Error("missing account");
 
 		await t.mutation(internal.iam.internal.recordProvisioned, {
-			accountId: before._id,
+			accountId: originalAccount._id,
 			google: "created",
 			welcomeSent: true,
 		});
 
-		expect(await findMemberAccount(t, user._id)).toEqual(before);
+		expect(await findMemberAccount(t, user._id)).toEqual(originalAccount);
 	});
 });
 
@@ -137,8 +137,8 @@ describe("the Slack deactivation checklist", () => {
 		await remove(internalId);
 		const client = asUser(t, admin);
 
-		const before = await client.query(api.iam.queries.overview, {});
-		expect(before.accounts.map((account) => account.workspaceEmail)).toEqual([
+		const initialOverview = await client.query(api.iam.queries.overview, {});
+		expect(initialOverview.accounts.map((account) => account.workspaceEmail)).toEqual([
 			"per.hansen@ifinavet.no",
 		]);
 
@@ -147,8 +147,8 @@ describe("the Slack deactivation checklist", () => {
 			accountId: account?._id as Id<"memberAccounts">,
 		});
 
-		const after = await client.query(api.iam.queries.overview, {});
-		expect(after.accounts).toEqual([]);
+		const updatedOverview = await client.query(api.iam.queries.overview, {});
+		expect(updatedOverview.accounts).toEqual([]);
 	});
 
 	it("refuses to mark members who are not being removed", async () => {

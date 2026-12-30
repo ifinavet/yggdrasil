@@ -106,7 +106,7 @@ export const planningAnswersSchema = z.object({
 	language: z.string().trim().max(100),
 });
 export type PlanningAnswers = z.infer<typeof planningAnswersSchema>;
-export function planningFormSchema(capacityLimit: number) {
+export function buildPlanningFormSchema(capacityLimit: number) {
 	return planningAnswersSchema.refine((v) => v.capacity <= capacityLimit, {
 		path: ["capacity"],
 		message: `Avtalt pakke har plass til høyst ${capacityLimit} studenter. Kontakt Navet hvis dere ønsker flere.`,
@@ -124,6 +124,6 @@ export const DELIVERY_LABELS = {
 	cancelled: "Avbrutt",
 } as const;
 
-export function validContactEmail(value: string) {
+export function isValidContactEmail(value: string) {
 	return z.email().safeParse(value).success;
 }

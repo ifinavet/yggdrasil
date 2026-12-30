@@ -7,7 +7,7 @@ const { mutations, queries } = api.jobListings;
 const KARI = { name: "Kari Eksempel", email: "kari@example.test", phone: "40000000" };
 const OLA = { name: "Ola Eksempel", email: undefined, phone: "41111111" };
 
-const listing = (company: Id<"companies">) => ({
+const buildListing = (company: Id<"companies">) => ({
 	title: "Sommerjobb",
 	type: "Sommerjobb",
 	teaser: "",
@@ -18,27 +18,27 @@ const listing = (company: Id<"companies">) => ({
 	company,
 });
 
-async function fixture() {
+async function createContactsFixture() {
 	const { t, companyId } = await setup();
 	const user = await insertUser(t, "admin@example.test");
 	await grantRole(t, user._id, "super-admin");
 	const admin = asUser(t, user);
 	const create = (contacts: { contactId?: string; name: string; phone?: string }[]) =>
-		admin.mutation(mutations.create, { ...listing(companyId), contacts });
-	const shown = async (id: Id<"jobListings">) =>
+		admin.mutation(mutations.create, { ...buildListing(companyId), contacts });
+	const loadListingContacts = async (id: Id<"jobListings">) =>
 		(await admin.query(queries.getById, { id })).contacts.map(({ id: _id, ...contact }) => contact);
-	const known = async () =>
+	const loadCompanyContacts = async () =>
 		(await admin.query(api.companies.contacts.list, { companyId })).map(
 			({ _id, ...contact }) => contact,
 		);
-	return { t, companyId, admin, create, shown, known };
+	return { t, companyId, admin, create, loadListingContacts, loadCompanyContacts };
 }
 
 describe("contacts on a listing", () => {
 	it("follow the company's contact", async () => {
-		const { companyId, admin, create, shown } = await fixture();
+		const { companyId, admin, create, loadListingContacts } = await createContactsFixture();
 		const id = await create([KARI, OLA]);
-		expect(await shown(id)).toEqual([KARI, OLA]);
+		expect(await loadListingContacts(id)).toEqual([KARI, OLA]);
 
 		const [contact] = (await admin.query(queries.getById, { id })).contacts;
 		await admin.mutation(api.companies.contacts.save, {
@@ -47,56 +47,58 @@ describe("contacts on a listing", () => {
 			...KARI,
 			phone: "42222222",
 		});
-		expect(await shown(id)).toEqual([{ ...KARI, phone: "42222222" }, OLA]);
+		expect(await loadListingContacts(id)).toEqual([{ ...KARI, phone: "42222222" }, OLA]);
 	});
 
 	it("keep the company's details when a linked contact is saved with old ones", async () => {
-		const { companyId, admin, create, shown, known } = await fixture();
+		const { companyId, admin, create, loadListingContacts, loadCompanyContacts } =
+			await createContactsFixture();
 		const id = await create([KARI]);
 		const [contact] = (await admin.query(queries.getById, { id })).contacts;
 		await admin.mutation(mutations.update, {
-			...listing(companyId),
+			...buildListing(companyId),
 			id,
 			contacts: [{ ...KARI, contactId: present(contact).id, phone: "49999999" }],
 		});
-		expect(await shown(id)).toEqual([KARI]);
-		expect(await known()).toEqual([KARI]);
+		expect(await loadListingContacts(id)).toEqual([KARI]);
+		expect(await loadCompanyContacts()).toEqual([KARI]);
 	});
 
 	it("disappear and come back with the company's contact", async () => {
-		const { admin, create, shown } = await fixture();
+		const { admin, create, loadListingContacts } = await createContactsFixture();
 		const id = await create([KARI, OLA]);
 		const [contact] = (await admin.query(queries.getById, { id })).contacts;
 		const { deletionId } = await admin.mutation(api.companies.contacts.remove, {
 			contactId: present(contact).id as Id<"companyContacts">,
 		});
-		expect(await shown(id)).toEqual([OLA]);
+		expect(await loadListingContacts(id)).toEqual([OLA]);
 		await admin.mutation(api.deletions.mutations.undo, { deletionId });
-		expect(await shown(id)).toEqual([KARI, OLA]);
+		expect(await loadListingContacts(id)).toEqual([KARI, OLA]);
 	});
 
 	it("are copied to the new company when the listing moves", async () => {
-		const { t, companyId, admin, create, shown, known } = await fixture();
+		const { t, companyId, admin, create, loadListingContacts, loadCompanyContacts } =
+			await createContactsFixture();
 		const id = await create([KARI]);
 		const [contact] = (await admin.query(queries.getById, { id })).contacts;
-		const other = await t.run(async (ctx) => {
+		const secondCompanyId = await t.run(async (ctx) => {
 			const { _id, _creationTime, ...company } = present(await ctx.db.get(companyId));
 			return await ctx.db.insert("companies", { ...company, name: "Annen bedrift" });
 		});
 		await admin.mutation(mutations.update, {
-			...listing(other),
+			...buildListing(secondCompanyId),
 			id,
 			contacts: [{ ...KARI, contactId: present(contact).id }],
 		});
-		expect(await shown(id)).toEqual([KARI]);
-		expect(await known()).toEqual([KARI]);
-		expect(await admin.query(api.companies.contacts.list, { companyId: other })).toMatchObject([
-			KARI,
-		]);
+		expect(await loadListingContacts(id)).toEqual([KARI]);
+		expect(await loadCompanyContacts()).toEqual([KARI]);
+		expect(
+			await admin.query(api.companies.contacts.list, { companyId: secondCompanyId }),
+		).toMatchObject([KARI]);
 	});
 
 	it("are listed once each", async () => {
-		const { create, shown } = await fixture();
-		expect(await shown(await create([KARI, KARI]))).toEqual([KARI]);
+		const { create, loadListingContacts } = await createContactsFixture();
+		expect(await loadListingContacts(await create([KARI, KARI]))).toEqual([KARI]);
 	});
 });

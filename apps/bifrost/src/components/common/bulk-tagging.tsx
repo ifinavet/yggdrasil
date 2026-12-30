@@ -1,7 +1,7 @@
 "use client";
 
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { previousSemesters, STATS_WINDOW_SIZE } from "@workspace/shared/products";
+import { listPreviousSemesters, STATS_WINDOW_SIZE } from "@workspace/shared/products";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
@@ -18,17 +18,17 @@ import {
 	TableRow,
 } from "@workspace/ui/components/table";
 import { type ReactNode, useState } from "react";
-import { includesAll, withToggled } from "@/components/common/bulk-selection";
+import { hasSelectedAll, toggleSelection } from "@/components/common/bulk-selection";
 import { LIST_CELL, LIST_HEAD } from "@/components/common/table-classes";
-import { currentSemester, SemesterSelect } from "@/components/products/semester-select";
+import { getCurrentSemester, SemesterSelect } from "@/components/products/semester-select";
 
 export function useBulkSelection<T extends string>(visibleIds: readonly T[]) {
 	const [selected, setSelected] = useState<ReadonlySet<T>>(new Set());
 
 	return {
 		selected,
-		allSelected: includesAll(selected, visibleIds),
-		toggle: (id: T, checked: boolean) => setSelected(withToggled(selected, id, checked)),
+		isAllSelected: hasSelectedAll(selected, visibleIds),
+		toggle: (id: T, checked: boolean) => setSelected(toggleSelection(selected, id, checked)),
 		selectAll: (checked: boolean) => setSelected(new Set(checked ? visibleIds : [])),
 		clear: () => setSelected(new Set()),
 	};
@@ -37,8 +37,8 @@ export function useBulkSelection<T extends string>(visibleIds: readonly T[]) {
 export function BulkTaggingToolbar<T extends string>({
 	semester,
 	onSemesterChange,
-	onlyUnconfirmed,
-	onOnlyUnconfirmedChange,
+	isUnconfirmedOnly,
+	onUnconfirmedFilterChange,
 	unconfirmedLabel = "Bare gjettede og umerkede",
 	options,
 	value,
@@ -52,8 +52,8 @@ export function BulkTaggingToolbar<T extends string>({
 }: Readonly<{
 	semester: string;
 	onSemesterChange: (key: string) => void;
-	onlyUnconfirmed: boolean;
-	onOnlyUnconfirmedChange: (checked: boolean) => void;
+	isUnconfirmedOnly: boolean;
+	onUnconfirmedFilterChange: (checked: boolean) => void;
 	unconfirmedLabel?: string;
 	options: readonly { value: T; label: string }[];
 	value: T | undefined;
@@ -68,15 +68,15 @@ export function BulkTaggingToolbar<T extends string>({
 	return (
 		<div className="flex flex-wrap items-center gap-4">
 			<SemesterSelect
-				semesters={previousSemesters(currentSemester(), STATS_WINDOW_SIZE)}
+				semesters={listPreviousSemesters(getCurrentSemester(), STATS_WINDOW_SIZE)}
 				value={semester}
 				onChange={onSemesterChange}
 			/>
 			<div className="flex items-center gap-2">
 				<Switch
 					id="only-unconfirmed"
-					checked={onlyUnconfirmed}
-					onCheckedChange={onOnlyUnconfirmedChange}
+					checked={isUnconfirmedOnly}
+					onCheckedChange={onUnconfirmedFilterChange}
 				/>
 				<Label htmlFor="only-unconfirmed">{unconfirmedLabel}</Label>
 			</div>
@@ -132,7 +132,7 @@ export function TaggingTable<
 		<Table>
 			<TableHeader>
 				<TableRow>
-					<SelectAllHead checked={selection.allSelected} onCheckedChange={selection.selectAll} />
+					<SelectAllHead checked={selection.isAllSelected} onCheckedChange={selection.selectAll} />
 					<TableHead className={LIST_HEAD}>Arrangement</TableHead>
 					<TableHead className={LIST_HEAD}>Dato</TableHead>
 					{heads}

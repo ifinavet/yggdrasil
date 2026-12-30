@@ -11,16 +11,16 @@ import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { HammerIcon, type LucideIcon, PartyPopperIcon } from "lucide-react";
 import { type CSSProperties, useState } from "react";
-import { PRIMARY_SERIES_COLOR, tinted } from "@/components/common/chart-colors";
-import { startedSemesters } from "@/components/insight/common/engagement-format";
+import { buildTintColor, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
+import { listStartedSemesters } from "@/components/insight/common/engagement-format";
 import { useMinute } from "@/hooks/use-minute";
 import { useStableQuery } from "@/hooks/use-stable-query";
 import {
+	buildScopeArgs,
+	formatScopeLabel,
+	formatScopeValue,
 	type LeaderboardScope,
 	LIFETIME,
-	scopeArgs,
-	scopeLabel,
-	scopeValue,
 } from "./leaderboard-scope";
 
 const ATTENDED_COLOR = PRIMARY_SERIES_COLOR;
@@ -39,21 +39,21 @@ function ScopeSelect({
 }>) {
 	const semesters = useQuery(api.events.queries.getPossibleSemesters);
 	const options: LeaderboardScope[] = [
-		...(semesters ? startedSemesters(semesters, now) : [getEventSemester(now)]),
+		...(semesters ? listStartedSemesters(semesters, now) : [getEventSemester(now)]),
 		LIFETIME,
 	];
 
 	return (
 		<OptionSelect
-			value={scopeValue(scope)}
+			value={formatScopeValue(scope)}
 			onChange={(value) => {
-				const option = options.find((candidate) => scopeValue(candidate) === value);
+				const option = options.find((candidate) => formatScopeValue(candidate) === value);
 				if (option) onChange(option);
 			}}
-			options={options.map(scopeValue)}
+			options={options.map(formatScopeValue)}
 			optionLabel={(value) => {
-				const option = options.find((candidate) => scopeValue(candidate) === value);
-				return option && scopeLabel(option);
+				const option = options.find((candidate) => formatScopeValue(candidate) === value);
+				return option && formatScopeLabel(option);
 			}}
 			size="sm"
 			aria-label="Periode"
@@ -70,7 +70,7 @@ const MEDALS = [
 const MEDAL_TEXT = "oklch(0.26 0.03 60)";
 const PODIUM_ORDER = [1, 0, 2];
 
-const ink = (color: string) => `color-mix(in oklch, ${color} 55%, var(--foreground))`;
+const buildInkColor = (color: string) => `color-mix(in oklch, ${color} 55%, var(--foreground))`;
 
 type Entry = Board[number];
 
@@ -135,7 +135,7 @@ function Chasers({
 				>
 					<span
 						className="flex size-7 items-center justify-center rounded-full text-xs font-semibold tabular-nums"
-						style={{ background: tinted(color, 22), color: ink(color) }}
+						style={{ background: buildTintColor(color, 22), color: buildInkColor(color) }}
 					>
 						{entry.rank}
 					</span>
@@ -169,7 +169,7 @@ function BoardBody({ board, color }: Readonly<{ board: Board | undefined; color:
 	const rest = board.slice(3);
 	return (
 		<PanelBody className="grid gap-5">
-			<div className="rounded-lg px-3 pt-4" style={{ background: tinted(color, 10) }}>
+			<div className="rounded-lg px-3 pt-4" style={{ background: buildTintColor(color, 10) }}>
 				<Podium entries={board.slice(0, 3)} />
 			</div>
 			{rest.length > 0 && <Chasers entries={rest} top={top} color={color} />}
@@ -186,7 +186,7 @@ function BoardTitle({
 		<span className="flex items-center gap-2.5">
 			<span
 				className="flex size-8 items-center justify-center rounded-md"
-				style={{ background: tinted(color, 22), color: ink(color) }}
+				style={{ background: buildTintColor(color, 22), color: buildInkColor(color) }}
 			>
 				<Icon className="size-4" aria-hidden />
 			</span>
@@ -200,8 +200,8 @@ export function LeaderboardView() {
 	const [scope, setScope] = useState<LeaderboardScope>(() => getEventSemester(now));
 	const boards = useStableQuery(
 		api.leaderboard.queries.internals,
-		{ now, ...scopeArgs(scope) },
-		scopeValue(scope),
+		{ now, ...buildScopeArgs(scope) },
+		formatScopeValue(scope),
 	);
 
 	return (

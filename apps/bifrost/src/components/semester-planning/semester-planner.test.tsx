@@ -67,8 +67,9 @@ function render(params: string, canEdit = true) {
 	);
 }
 
-const tabs = () => [...container.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent);
-const button = (label: string) =>
+const listTabLabels = () =>
+	[...container.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent);
+const findButton = (label: string) =>
 	container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
 const removeButtons = () => container.querySelectorAll('button[title="Ta ut av planen"]').length;
 
@@ -102,20 +103,20 @@ describe("SemesterPlanner", () => {
 
 	it("steps back to earlier semesters", () => {
 		render("semester=spring27");
-		act(() => button("Forrige semester")?.click());
+		act(() => findButton("Forrige semester")?.click());
 		expect(state.replace).toHaveBeenLastCalledWith("/semesterplan?semester=autumn26", {
 			scroll: false,
 		});
 
 		render("semester=autumn26");
-		act(() => button("Forrige semester")?.click());
+		act(() => findButton("Forrige semester")?.click());
 		expect(state.replace).toHaveBeenLastCalledWith("/semesterplan?semester=autumn25", {
 			scroll: false,
 		});
 
 		render("semester=autumn25");
-		expect(button("Forrige semester")?.disabled).toBe(true);
-		expect(button("Neste semester")?.disabled).toBe(false);
+		expect(findButton("Forrige semester")?.disabled).toBe(true);
+		expect(findButton("Neste semester")?.disabled).toBe(false);
 	});
 
 	it.each([
@@ -129,7 +130,7 @@ describe("SemesterPlanner", () => {
 	])("shows %s read-only", (_name, params, expectedTabs, applications) => {
 		state.results["semesterPlanning/applications/queries:listForSemester"] = applications;
 		render(params);
-		expect(tabs()).toEqual(expectedTabs);
+		expect(listTabLabels()).toEqual(expectedTabs);
 		expect(container.textContent).toContain("Kurs i fjor");
 		expect(container.textContent).not.toContain("Legg til arrangement");
 		expect(container.textContent).not.toContain("ikke tirsdag/torsdag");

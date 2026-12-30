@@ -1,6 +1,6 @@
 import {
 	type ApplicationStatus,
-	closedDateLabel,
+	formatClosedLabel,
 	isActiveStatus,
 	STATUS_LABELS,
 } from "@workspace/shared/semester/labels";
@@ -95,7 +95,7 @@ export async function findActiveApplicationOnDate(
 	date: string,
 	exceptId?: Id<"companyApplications">,
 ): Promise<Doc<"companyApplications"> | null> {
-	const onDate = await ctx.db
+	const dateApplications = await ctx.db
 		.query("companyApplications")
 		.withIndex("by_semesterId_and_assignedDate", (q) =>
 			q.eq("semesterId", semesterId).eq("assignedDate", date),
@@ -103,7 +103,7 @@ export async function findActiveApplicationOnDate(
 		.collect();
 
 	return (
-		onDate.find(
+		dateApplications.find(
 			(application) => application._id !== exceptId && isActiveStatus(application.status),
 		) ?? null
 	);
@@ -126,7 +126,7 @@ export async function requireAssignableDate(
 		.first();
 	if (!semesterDate) throw new ConvexError("Datoen finnes ikke i semesteret.");
 	if (semesterDate.closedLabel !== undefined) {
-		throw new ConvexError(`Datoen er stengt: ${closedDateLabel(semesterDate.closedLabel)}.`);
+		throw new ConvexError(`Datoen er stengt: ${formatClosedLabel(semesterDate.closedLabel)}.`);
 	}
 
 	const holder = await findActiveApplicationOnDate(

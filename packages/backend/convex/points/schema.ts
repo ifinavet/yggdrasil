@@ -1,9 +1,9 @@
 import { POINT_REMOVAL_REASONS } from "@workspace/shared/constants";
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
-import { literalUnion } from "../lib/validators";
+import { buildLiteralUnion } from "../lib/validators";
 
-export const pointRemovalReasonValidator = literalUnion(POINT_REMOVAL_REASONS);
+export const pointRemovalReasonValidator = buildLiteralUnion(POINT_REMOVAL_REASONS);
 
 export const pointsSchema = {
 	points: defineTable({

@@ -7,9 +7,9 @@ import { useMutation } from "convex/react";
 import { CompanyForm, ServerError, useCompanySubmit } from "@/components/company-form";
 import { BusyLabel } from "@/components/form-buttons";
 import { CheckboxLine, linkClass } from "@/components/form-controls";
-import { fieldErrorText } from "@/components/input-cards/question-block";
+import { formatFieldError } from "@/components/input-cards/question-block";
 import { COMPANY_OFFER_COPY } from "@/lib/company-offer-copy";
-import { offerSemesterName } from "@/lib/company-offer-format";
+import { formatOfferSemesterName } from "@/lib/company-offer-format";
 import { acceptOfferSchema } from "@/lib/schema/company-offer-schema";
 import type { KnownOffer } from "./company-offer";
 import { OfferDayCard, OfferFacts, OfferTitle } from "./offer-parts";
@@ -44,10 +44,12 @@ export function AcceptOfferForm({
 	return (
 		<CompanyForm submit={form.handleSubmit}>
 			<OfferTitle className="mt-[22px]">{COPY.title(offer.companyName)}</OfferTitle>
-			<p className="m-0 mt-[5px] text-caption text-muted-foreground">{offerSemesterName(offer)}</p>
+			<p className="m-0 mt-[5px] text-caption text-muted-foreground">
+				{formatOfferSemesterName(offer)}
+			</p>
 
 			<OfferDayCard date={offer.date} note={COPY.held} />
-			<p className="m-0 mt-2.5 text-caption text-muted-foreground">{COPY.confirmSoon}</p>
+			<p className="m-0 mt-2.5 text-caption text-muted-foreground">{COPY.confirmPrompt}</p>
 			<OfferFacts offer={offer} />
 
 			<form.Field name="acceptTerms">
@@ -60,7 +62,7 @@ export function AcceptOfferForm({
 								field.handleChange(checked);
 								if (checked) clearServerError();
 							}}
-							error={fieldErrorText(field)}
+							error={formatFieldError(field)}
 							errorId="accept-terms-error"
 						>
 							<label htmlFor="accept-terms" className="cursor-pointer">

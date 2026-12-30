@@ -8,7 +8,7 @@ import {
 	OSLO_TIME_ZONE,
 	SPRING_SEMESTER_FIRST_DAY,
 } from "./constants";
-import { osloToday, type SemesterRef, type SemesterTerm, semesterPeriod } from "./semester";
+import { getOsloDay, getSemesterPeriod, type SemesterRef, type SemesterTerm } from "./semester";
 
 export const EVENT_SEMESTERS = ["vår", "høst"] as const;
 export type EventSemester = (typeof EVENT_SEMESTERS)[number];
@@ -36,26 +36,26 @@ export function isEventSemester(value: string | null | undefined): value is Even
 	return EVENT_SEMESTERS.includes(value as EventSemester);
 }
 
-function osloYearAndMonth(timestamp: number) {
-	const [year, month] = osloToday(timestamp).split("-").map(Number) as [number, number];
+function getOsloYearMonth(timestamp: number) {
+	const [year, month] = getOsloDay(timestamp).split("-").map(Number) as [number, number];
 	return { year, monthIndex: month - 1 };
 }
 
-export function osloMonthName(timestamp: number): string {
-	return MONTH_NAMES[osloYearAndMonth(timestamp).monthIndex] as string;
+export function formatOsloMonthName(timestamp: number): string {
+	return MONTH_NAMES[getOsloYearMonth(timestamp).monthIndex] as string;
 }
 
 export function getEventSemester(timestamp: number): { semester: EventSemester; year: number } {
-	const { year, monthIndex } = osloYearAndMonth(timestamp);
+	const { year, monthIndex } = getOsloYearMonth(timestamp);
 	return { semester: monthIndex < AUTUMN_FIRST_MONTH ? "vår" : "høst", year };
 }
 
 export function isSemesterRunning(now: number) {
-	const day = osloToday(now).slice(5);
+	const day = getOsloDay(now).slice(5);
 	return day >= SPRING_SEMESTER_FIRST_DAY && day <= AUTUMN_SEMESTER_LAST_DAY;
 }
 
-export function latestSemester(now: number): { semester: EventSemester; year: number } {
+export function getLatestSemester(now: number): { semester: EventSemester; year: number } {
 	const { semester, year } = getEventSemester(now);
 	return semester === "vår" && !isSemesterRunning(now)
 		? { semester: "høst", year: year - 1 }
@@ -63,10 +63,10 @@ export function latestSemester(now: number): { semester: EventSemester; year: nu
 }
 
 export function hasSemesterEnded(semester: SemesterRef, now: number): boolean {
-	return semesterPeriod(semester).lastDate < osloToday(now);
+	return getSemesterPeriod(semester).lastDate < getOsloDay(now);
 }
 
-export function eventSemesterRange(
+export function getEventSemesterRange(
 	semester: EventSemester,
 	year: number,
 ): { start: number; end: number } {

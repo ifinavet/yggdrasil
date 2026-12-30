@@ -10,7 +10,7 @@ import ResourceCard from "../resources/resource-card";
 
 export default function FavoriteResources() {
 	const { isAuthenticated } = useConvexAuth();
-	const favorites = useQuery(api.pages.favorites.mine, isAuthenticated ? {} : "skip");
+	const favorites = useQuery(api.pages.favorites.listUserFavorites, isAuthenticated ? {} : "skip");
 	if (!favorites) return null;
 
 	const { folders, resources } = favorites;

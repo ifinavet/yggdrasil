@@ -1,7 +1,11 @@
 "use client";
 
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
-import { closedDateLabel, isActiveStatus, studentRange } from "@workspace/shared/semester/labels";
+import {
+	formatClosedLabel,
+	formatStudentRange,
+	isActiveStatus,
+} from "@workspace/shared/semester/labels";
 import { formatDay } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
 import { cn } from "@workspace/ui/lib/utils";
@@ -10,10 +14,10 @@ import Link from "next/link";
 import { type CSSProperties, memo, useMemo, useState } from "react";
 import { ProductName } from "@/components/products/product-name";
 import { RemoveApplicationButton } from "../application/remove-application-button";
-import { dayOfMonth, monthLabel, shortDayTitle } from "../format";
+import { formatMonthLabel, formatShortDayTitle, getDayOfMonth } from "../format";
 import { StatusBadge } from "../status-badge";
 import { AssignCell, type DragState, StaticCell } from "./assign-cell";
-import { cellKind } from "./cell-kind";
+import { getCellKind } from "./cell-kind";
 import { CLOSED_COLUMN } from "./cell-styles";
 
 type Application = Doc<"companyApplications">;
@@ -26,14 +30,14 @@ const NO_DATES: readonly string[] = [];
 const STICKY = "sticky left-0 z-10 border-r bg-card";
 const STICKY_END = "right-0 z-10 border-l bg-card sm:sticky";
 
-function staticCellTitle(
+function formatCellTitle(
 	closedLabel: string | undefined,
 	lockedReason: string | undefined,
-	takenBy: string | undefined,
+	holderName: string | undefined,
 ): string | undefined {
-	if (closedLabel !== undefined) return `Stengt: ${closedDateLabel(closedLabel)}`;
+	if (closedLabel !== undefined) return `Stengt: ${formatClosedLabel(closedLabel)}`;
 	if (lockedReason) return lockedReason;
-	return takenBy && `Tatt av ${takenBy}`;
+	return holderName && `Tatt av ${holderName}`;
 }
 
 const SHORT_MONTH_SPAN = 2;
@@ -48,7 +52,7 @@ function groupMonths(dates: readonly SemesterDate[]) {
 		else {
 			months.push({
 				key,
-				label: monthLabel(date),
+				label: formatMonthLabel(date),
 				shortLabel: capitalize(formatDay(date, "monthShort")),
 				span: 1,
 			});
@@ -63,13 +67,13 @@ export function DistributionMatrix({
 	dates,
 	holders,
 	requestedDates,
-	semesterClosed,
+	isSemesterClosed,
 }: Readonly<{
 	applications: readonly Application[];
 	dates: readonly SemesterDate[];
 	holders: ReadonlyMap<string, Application>;
 	requestedDates: ReadonlyMap<Id<"companyApplications">, readonly string[]>;
-	semesterClosed: boolean;
+	isSemesterClosed: boolean;
 }>) {
 	const [openCell, setOpenCell] = useState<OpenCell>(null);
 	const [drag, setDrag] = useState<DragState>(null);
@@ -115,7 +119,7 @@ export function DistributionMatrix({
 							<th
 								key={date}
 								scope="col"
-								title={closedLabel === undefined ? undefined : closedDateLabel(closedLabel)}
+								title={closedLabel === undefined ? undefined : formatClosedLabel(closedLabel)}
 								className={cn(
 									"h-12 border-b pb-2 text-center align-bottom text-xs leading-tight font-medium",
 									closedLabel !== undefined && CLOSED_COLUMN,
@@ -131,10 +135,10 @@ export function DistributionMatrix({
 											: "text-foreground",
 									)}
 								>
-									{dayOfMonth(date)}
+									{getDayOfMonth(date)}
 								</b>
 								{closedLabel !== undefined && (
-									<span className="sr-only">Stengt: {closedDateLabel(closedLabel)}</span>
+									<span className="sr-only">Stengt: {formatClosedLabel(closedLabel)}</span>
 								)}
 							</th>
 						))}
@@ -159,7 +163,7 @@ export function DistributionMatrix({
 							onOpenCellChange={setOpenCell}
 							drag={drag?.applicationId === application._id ? drag : null}
 							onDragChange={setDrag}
-							semesterClosed={semesterClosed}
+							isSemesterClosed={isSemesterClosed}
 						/>
 					))}
 				</tbody>
@@ -178,7 +182,7 @@ const MatrixRow = memo(function MatrixRow({
 	onOpenCellChange,
 	drag,
 	onDragChange,
-	semesterClosed,
+	isSemesterClosed,
 }: Readonly<{
 	application: Application;
 	dates: readonly SemesterDate[];
@@ -189,11 +193,11 @@ const MatrixRow = memo(function MatrixRow({
 	onOpenCellChange: (cell: OpenCell) => void;
 	drag: DragState;
 	onDragChange: (drag: DragState) => void;
-	semesterClosed: boolean;
+	isSemesterClosed: boolean;
 }>) {
 	const active = isActiveStatus(application.status);
-	const editable = active && !semesterClosed;
-	const lockedReason = semesterClosed
+	const editable = active && !isSemesterClosed;
+	const lockedReason = isSemesterClosed
 		? "Semesteret er stengt, så datoene kan ikke endres."
 		: undefined;
 	const selected = openDate !== null;
@@ -219,7 +223,7 @@ const MatrixRow = memo(function MatrixRow({
 						</Link>
 						<div className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums">
 							<ProductName row={application} /> ·{" "}
-							{studentRange(application.minStudents, application.maxStudents)}
+							{formatStudentRange(application.minStudents, application.maxStudents)}
 							{industry && ` · ${industry}`}
 						</div>
 						{application.datePreferences && (
@@ -242,9 +246,10 @@ const MatrixRow = memo(function MatrixRow({
 				</div>
 			</th>
 			{dates.map(({ date, closedLabel }) => {
-				const kind = cellKind({ application, date, requested, holders });
+				const kind = getCellKind({ application, date, requested, holders });
 				const holder = holders.get(date);
-				const takenBy = holder && holder._id !== application._id ? holder.registry.name : undefined;
+				const holderName =
+					holder && holder._id !== application._id ? holder.registry.name : undefined;
 				return (
 					<td
 						key={date}
@@ -254,7 +259,7 @@ const MatrixRow = memo(function MatrixRow({
 							monthStarts.has(date) && "border-l",
 						)}
 					>
-						{editable && closedLabel === undefined && !takenBy ? (
+						{editable && closedLabel === undefined && !holderName ? (
 							<AssignCell
 								application={application}
 								date={date}
@@ -271,7 +276,7 @@ const MatrixRow = memo(function MatrixRow({
 								kind={closedLabel === undefined ? kind : null}
 								status={application.status}
 								date={date}
-								title={staticCellTitle(closedLabel, kind ? lockedReason : undefined, takenBy)}
+								title={formatCellTitle(closedLabel, kind ? lockedReason : undefined, holderName)}
 							/>
 						)}
 					</td>
@@ -282,7 +287,7 @@ const MatrixRow = memo(function MatrixRow({
 					<StatusBadge status={application.status} className="gap-[7px] text-caption" />
 					<div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
 						{active && application.assignedDate
-							? shortDayTitle(application.assignedDate)
+							? formatShortDayTitle(application.assignedDate)
 							: "Ingen dato"}
 					</div>
 				</div>

@@ -16,7 +16,7 @@ export function toProductSnapshot(product: Doc<"products">): ProductSnapshot {
 	};
 }
 
-export async function eventProductFields(
+export async function resolveEventProduct(
 	ctx: MutationCtx,
 	productId: Id<"products"> | undefined,
 	current: SoldProduct = {},
@@ -41,7 +41,7 @@ export async function findActiveProduct(ctx: MutationCtx, category: ProductCateg
 	return candidates.find((product) => product.active) ?? null;
 }
 
-export async function jobListingProductFields(ctx: MutationCtx): Promise<SoldProduct> {
+export async function resolveJobListingProduct(ctx: MutationCtx): Promise<SoldProduct> {
 	const product = await findActiveProduct(ctx, "job_listing");
 	return product ? { product: toProductSnapshot(product) } : {};
 }

@@ -5,7 +5,7 @@ import { CalendarDays, Clock, Users } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import type { EventWithParticipationCount } from "@/constants/event-types";
-import { eventPath } from "@/lib/sitemap";
+import { buildEventPath } from "@/lib/sitemap";
 
 function getRegistrationStatus(event: EventWithParticipationCount) {
 	const now = new Date();
@@ -16,39 +16,39 @@ function getRegistrationStatus(event: EventWithParticipationCount) {
 	const participants = event.participationCount;
 	const participantsLimit = event.participationLimit;
 
-	const registrationIsOpen = registrationOpensDate <= now;
+	const isRegistrationOpen = registrationOpensDate <= now;
 
-	const eventStartPlusOneDay = new Date(eventStartDate);
-	eventStartPlusOneDay.setDate(eventStartPlusOneDay.getDate() + 1);
-	eventStartPlusOneDay.setHours(0, 0, 0, 0);
+	const followingEventDay = new Date(eventStartDate);
+	followingEventDay.setDate(followingEventDay.getDate() + 1);
+	followingEventDay.setHours(0, 0, 0, 0);
 
-	const showBanner = now < eventStartDate;
-	const isDayAfterEvent = now >= eventStartPlusOneDay;
+	const isBannerVisible = now < eventStartDate;
+	const isDayAfterEvent = now >= followingEventDay;
 
 	const todayStart = new Date(now);
 	todayStart.setHours(0, 0, 0, 0);
 	const tomorrowStart = new Date(todayStart);
 	tomorrowStart.setDate(tomorrowStart.getDate() + 1);
 
-	const registrationOpenToday =
-		registrationIsOpen &&
+	const isOpeningToday =
+		isRegistrationOpen &&
 		registrationOpensDate >= todayStart &&
 		registrationOpensDate < tomorrowStart;
 
 	let statusMessage = "Det er fortsatt ledige plasser";
-	if (!registrationIsOpen) {
+	if (!isRegistrationOpen) {
 		statusMessage = `Påmeldingen åpner ${formatOsloDate(registrationOpensDate.getTime(), DATE_PATTERNS.weekdayDateTime)}`;
 	} else if (participants >= participantsLimit) {
 		statusMessage = "Påmeldingen er full, sett deg på venteliste!";
-	} else if (registrationOpenToday) {
+	} else if (isOpeningToday) {
 		statusMessage = "Påmeldingen er åpen";
 	}
 
 	return {
-		showBanner,
+		showBanner: isBannerVisible,
 		statusMessage,
 		cardColor:
-			registrationIsOpen && !isDayAfterEvent
+			isRegistrationOpen && !isDayAfterEvent
 				? "border-go-strong bg-go-strong"
 				: "border-idle-surface bg-idle-surface",
 	};
@@ -154,13 +154,13 @@ export default function EventCard({
 }: Readonly<{
 	event: EventWithParticipationCount;
 }>) {
-	const { showBanner, statusMessage, cardColor } = getRegistrationStatus(event);
+	const { showBanner: isBannerVisible, statusMessage, cardColor } = getRegistrationStatus(event);
 
 	return (
-		<Link href={eventPath(event)}>
+		<Link href={buildEventPath(event)}>
 			{!event.externalUrl && (
 				<RegistrationStatusBanner
-					show={showBanner}
+					show={isBannerVisible}
 					statusMessage={statusMessage}
 					cardColor={cardColor}
 				/>

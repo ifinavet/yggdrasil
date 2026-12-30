@@ -3,9 +3,9 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { internalRoles, requireRole } from "../auth/accessRights";
 import { type MutationCtx, mutation, query } from "../functions";
 import {
+	findLatestCampaign,
 	finishCampaign,
 	hasSentForms,
-	latestCampaign,
 	syncFeedbackCampaign,
 } from "./delivery/campaigns";
 import { getDefaultForm, getFeedbackFormOrThrow, getLatestPublishedVersion } from "./forms/helpers";
@@ -18,7 +18,7 @@ export const getEventFeedbackSettings = query({
 		if (!event) throw new ConvexError("Arrangementet finnes ikke.");
 		const [selectedForm, campaign] = await Promise.all([
 			event.feedbackFormId ? ctx.db.get(event.feedbackFormId) : null,
-			latestCampaign(ctx, eventId),
+			findLatestCampaign(ctx, eventId),
 		]);
 		return {
 			enabled: event.feedbackEnabled === true,
@@ -51,7 +51,7 @@ export const closeEventFeedback = mutation({
 	args: { eventId: v.id("events") },
 	handler: async (ctx, { eventId }) => {
 		await requireRole(ctx, internalRoles);
-		const campaign = await latestCampaign(ctx, eventId);
+		const campaign = await findLatestCampaign(ctx, eventId);
 		if (campaign?.status !== "open")
 			throw new ConvexError("Tilbakemeldingsskjemaet er ikke åpent.");
 		const answered = await ctx.db
@@ -71,7 +71,7 @@ async function assertSentFormUnchanged(
 	enabled: boolean,
 	formId: Id<"feedbackForms"> | undefined,
 ) {
-	const campaign = await latestCampaign(ctx, event._id);
+	const campaign = await findLatestCampaign(ctx, event._id);
 	if (!campaign || !(await hasSentForms(ctx, campaign))) return;
 	if (!enabled)
 		throw new ConvexError(

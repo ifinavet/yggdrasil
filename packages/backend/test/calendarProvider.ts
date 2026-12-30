@@ -7,10 +7,10 @@ export const GOOGLE_CONFIG = {
 	domain: "ifinavet.no",
 };
 
-export function calendarProvider() {
+export function createCalendarProvider() {
 	return {
 		listCalendars: vi.fn(),
-		freeBusy: vi.fn(),
+		queryBusyTimes: vi.fn(),
 		listEvents: vi.fn(),
 		getEvent: vi.fn(),
 		upsertEvent: vi.fn(),

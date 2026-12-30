@@ -40,7 +40,7 @@ const reorder = (positionIds: Id<"boardPositions">[]) =>
 	asUser(t, superAdmin).mutation(positions.reorder, { positionIds });
 const undo = (deletionId: Id<"deletions">) =>
 	asUser(t, superAdmin).mutation(deletions.mutations.undo, { deletionId });
-const names = async () =>
+const loadPositionNames = async () =>
 	(await asUser(t, superAdmin).query(positions.list, {})).map(({ name }) => name);
 const appoint = (position: string) =>
 	asUser(t, superAdmin).mutation(mutations.upsertBoardMember, {
@@ -50,8 +50,8 @@ const appoint = (position: string) =>
 		group: "",
 		role: "internal",
 	});
-const board = async () =>
-	(await t.query(queries.getTheBoard, {})).map(({ position, positionEmail }) => [
+const loadBoardEmails = async () =>
+	(await t.query(queries.getBoard, {})).map(({ position, positionEmail }) => [
 		position,
 		positionEmail,
 	]);
@@ -70,7 +70,7 @@ describe("access", () => {
 			client.mutation(positions.remove, { positionId }),
 		];
 		for (const call of calls) expect(await getRefusalMessage(call)).toContain("Unauthorized");
-		expect(await names()).toEqual(["Leder"]);
+		expect(await loadPositionNames()).toEqual(["Leder"]);
 	});
 
 	it("is closed without a login", async () => {
@@ -109,7 +109,7 @@ describe("save", () => {
 	])("refuses %s", async (_what, name, email, message) => {
 		await insertPosition(t, "Nestleder");
 		expect(await getRefusalMessage(save(name, email))).toBe(message);
-		expect(await names()).toEqual(["Nestleder"]);
+		expect(await loadPositionNames()).toEqual(["Nestleder"]);
 	});
 
 	it("refuses more than the limit", async () => {
@@ -124,7 +124,7 @@ describe("save", () => {
 		const positionId = await save("Promoansvarlig", "promo@ifinavet.no");
 		await appoint("Promoansvarlig");
 		await save("Promoteringsansvarlig", "", positionId);
-		expect(await board()).toEqual([["Promoteringsansvarlig", undefined]]);
+		expect(await loadBoardEmails()).toEqual([["Promoteringsansvarlig", undefined]]);
 	});
 
 	it("refuses a deleted position", async () => {
@@ -153,12 +153,12 @@ describe("reorder", () => {
 		const leader = await save("Leder");
 		const deputy = await save("Nestleder");
 		await appoint("Nestleder");
-		const other = await insertUser(t, "ada@ifinavet.no");
-		await insertInternal(t, other._id, "Leder", { positionId: leader });
-		expect((await board()).map(([name]) => name)).toEqual(["Leder", "Nestleder"]);
+		const secondLeader = await insertUser(t, "ada@ifinavet.no");
+		await insertInternal(t, secondLeader._id, "Leder", { positionId: leader });
+		expect((await loadBoardEmails()).map(([name]) => name)).toEqual(["Leder", "Nestleder"]);
 		await reorder([deputy, leader]);
-		expect((await board()).map(([name]) => name)).toEqual(["Nestleder", "Leder"]);
-		expect(await names()).toEqual(["Nestleder", "Leder"]);
+		expect((await loadBoardEmails()).map(([name]) => name)).toEqual(["Nestleder", "Leder"]);
+		expect(await loadPositionNames()).toEqual(["Nestleder", "Leder"]);
 	});
 
 	it("refuses a list that misses or repeats a position", async () => {
@@ -166,7 +166,7 @@ describe("reorder", () => {
 		await save("Nestleder");
 		for (const ids of [[], [leader], [leader, leader]])
 			expect(await getRefusalMessage(reorder(ids))).toContain("nøyaktig én gang");
-		expect(await names()).toEqual(["Leder", "Nestleder"]);
+		expect(await loadPositionNames()).toEqual(["Leder", "Nestleder"]);
 	});
 });
 
@@ -177,7 +177,7 @@ describe("remove", () => {
 		expect(await getRefusalMessage(remove(positionId))).toContain("Fjern eller overfør");
 		await asUser(t, superAdmin).mutation(mutations.vacatePosition, { id: memberId });
 		await remove(positionId);
-		expect(await names()).toEqual([]);
+		expect(await loadPositionNames()).toEqual([]);
 		expect(await remove(positionId)).toBeNull();
 	});
 
@@ -190,7 +190,7 @@ describe("remove", () => {
 		);
 		await save("Sjef", "", newId);
 		await undo(receipt.deletionId);
-		expect((await names()).sort()).toEqual(["Leder", "Sjef"]);
+		expect((await loadPositionNames()).sort()).toEqual(["Leder", "Sjef"]);
 	});
 
 	it("is undone before its removed holder comes back", async () => {
@@ -206,7 +206,7 @@ describe("remove", () => {
 		);
 		await undo(receipt.deletionId);
 		await undo(removed.deletionId);
-		expect(await board()).toEqual([["Leder", undefined]]);
+		expect(await loadBoardEmails()).toEqual([["Leder", undefined]]);
 		expect(await asUser(t, superAdmin).query(former.list, {})).toEqual([]);
 	});
 });
@@ -217,7 +217,7 @@ describe("choosing a position", () => {
 		expect(await getRefusalMessage(appoint(name))).toBe(
 			`Vervet «${name}» finnes ikke. Legg det til under Verv først.`,
 		);
-		expect(await board()).toEqual([]);
+		expect(await loadBoardEmails()).toEqual([]);
 	});
 
 	it("keeps address and order for the next holder when a term ends", async () => {
@@ -225,9 +225,9 @@ describe("choosing a position", () => {
 		await appoint("Leder");
 		await t.run((ctx) => ctx.db.patch(memberId, { termEndsOn: "2020-01-15" }));
 		await t.mutation(internal.users.organization.mutations.vacateEndedTerms, {});
-		expect(await board()).toEqual([]);
+		expect(await loadBoardEmails()).toEqual([]);
 		await appoint("Leder");
-		expect(await board()).toEqual([["Leder", "leder@ifinavet.no"]]);
+		expect(await loadBoardEmails()).toEqual([["Leder", "leder@ifinavet.no"]]);
 	});
 });
 

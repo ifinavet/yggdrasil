@@ -14,7 +14,7 @@ import type { Id } from "../_generated/dataModel";
 
 const ORG_NUMBER = 924773189;
 
-async function applicationSetup(orgNumber?: number) {
+async function createApplicationFixture(orgNumber?: number) {
 	const { t, companyId } = await setup();
 	if (orgNumber) await t.run((ctx) => ctx.db.patch(companyId, { orgNumber }));
 	const user = await insertUser(t, "admin@ifinavet.no");
@@ -22,23 +22,23 @@ async function applicationSetup(orgNumber?: number) {
 	const applicationId = await insertApplication(t, await insertSemester(t));
 	const logo = await t.run(async (ctx) => (await ctx.db.get(companyId))?.logo);
 	if (!logo) throw new Error("Missing logo");
-	const linkedCompany = () =>
+	const findLinkedCompany = () =>
 		t.run(async (ctx) => (await ctx.db.get(applicationId))?.companyId ?? null);
 	const admin = asUser(t, user);
 	const profile = async () =>
 		(await admin.query(api.semesterPlanning.applications.queries.get, { applicationId })).companyId;
 	const fields = { name: "Bekk", description: "", logo };
-	return { t, companyId, applicationId, admin, fields, linkedCompany, profile };
+	return { t, companyId, applicationId, admin, fields, findLinkedCompany, profile };
 }
 
 describe("company links", () => {
 	it("links waiting applications when the company is created", async () => {
-		const { t, admin, companyId, fields, linkedCompany } = await applicationSetup();
-		expect(await linkedCompany()).toBeNull();
+		const { t, admin, companyId, fields, findLinkedCompany } = await createApplicationFixture();
+		expect(await findLinkedCompany()).toBeNull();
 
 		await admin.mutation(api.companies.mutations.create, { ...fields, orgNumber: ORG_NUMBER });
 
-		const linked = await linkedCompany();
+		const linked = await findLinkedCompany();
 		expect(linked).not.toBeNull();
 		expect(linked).not.toBe(companyId);
 		const company = await t.run((ctx) => ctx.db.get(linked as Id<"companies">));
@@ -46,7 +46,7 @@ describe("company links", () => {
 	});
 
 	it("drops the profile and logo from the application when the company is created", async () => {
-		const { t, admin, applicationId, fields } = await applicationSetup();
+		const { t, admin, applicationId, fields } = await createApplicationFixture();
 		const logo = await uploadLogo(t);
 		await t.run((ctx) =>
 			ctx.db.patch(applicationId, {
@@ -63,7 +63,7 @@ describe("company links", () => {
 	});
 
 	it("refuses a second company with the same organisation number", async () => {
-		const { t, admin, fields } = await applicationSetup(ORG_NUMBER);
+		const { t, admin, fields } = await createApplicationFixture(ORG_NUMBER);
 		const refusal = await getRefusalMessage(
 			admin.mutation(api.companies.mutations.create, { ...fields, orgNumber: ORG_NUMBER }),
 		);
@@ -72,14 +72,14 @@ describe("company links", () => {
 	});
 
 	it("links when a company gets the right organisation number", async () => {
-		const { admin, companyId, fields, linkedCompany } = await applicationSetup();
+		const { admin, companyId, fields, findLinkedCompany } = await createApplicationFixture();
 		const update = { ...fields, id: companyId, orgNumber: ORG_NUMBER };
 		await admin.mutation(api.companies.mutations.update, update);
-		expect(await linkedCompany()).toBe(companyId);
+		expect(await findLinkedCompany()).toBe(companyId);
 	});
 
 	it("keeps the link when the company changes organisation number", async () => {
-		const { admin, companyId, fields, profile } = await applicationSetup(ORG_NUMBER);
+		const { admin, companyId, fields, profile } = await createApplicationFixture(ORG_NUMBER);
 		await admin.mutation(api.companies.mutations.update, {
 			...fields,
 			id: companyId,
@@ -98,7 +98,7 @@ describe("company links", () => {
 	});
 
 	it("moves the link from a deleted company to its replacement", async () => {
-		const { admin, companyId, fields, profile } = await applicationSetup(ORG_NUMBER);
+		const { admin, companyId, fields, profile } = await createApplicationFixture(ORG_NUMBER);
 		await admin.mutation(api.companies.mutations.update, {
 			...fields,
 			id: companyId,

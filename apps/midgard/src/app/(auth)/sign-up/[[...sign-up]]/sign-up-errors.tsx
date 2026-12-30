@@ -2,7 +2,7 @@ import type { ClerkAPIError } from "@workspace/auth/client";
 
 export type SignUpError = Pick<ClerkAPIError, "code" | "longMessage">;
 
-export function signUpError(code: string, longMessage: string): SignUpError {
+export function createSignUpError(code: string, longMessage: string): SignUpError {
 	return { code, longMessage };
 }
 

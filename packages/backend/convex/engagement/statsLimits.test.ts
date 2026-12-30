@@ -4,12 +4,12 @@ import { insertEvent, insertUser, setup, type TestBackend } from "../../test/fix
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { CURVE_BACKFILL_BATCH, MAX_LOG_ENTRIES } from "./curves";
-import { pastCurvesBefore, STATS_REPAIR_BATCH, STATS_SWEEP_BATCH } from "./snapshot";
+import { loadPastCurves, STATS_REPAIR_BATCH, STATS_SWEEP_BATCH } from "./snapshot";
 
 const LOG_ROWS = 3000;
 const LONG_LOG_TIMEOUT_MS = MINUTE_MS;
 
-async function endedEventWithLongLog(
+async function insertLongLogEvent(
 	t: TestBackend,
 	companyId: Id<"companies">,
 	index: number,
@@ -42,12 +42,12 @@ async function endedEventWithLongLog(
 async function seedEndedEvents(now: number) {
 	const backend = await setup({ transactionLimits: true });
 	for (let index = 0; index < STATS_SWEEP_BATCH; index += 1) {
-		await endedEventWithLongLog(backend.t, backend.companyId, index, now);
+		await insertLongLogEvent(backend.t, backend.companyId, index, now);
 	}
 	return backend.t;
 }
 
-async function storedCurveCount(t: TestBackend) {
+async function countStoredCurves(t: TestBackend) {
 	return (await t.run((ctx) => ctx.db.query("eventCurves").collect())).length;
 }
 
@@ -61,7 +61,7 @@ describe("stats batches under transaction limits", () => {
 			expect(pass).toMatchObject({ created: STATS_SWEEP_BATCH });
 			await t.finishAllScheduledFunctions(() => {});
 
-			expect(await storedCurveCount(t)).toBe(STATS_SWEEP_BATCH);
+			expect(await countStoredCurves(t)).toBe(STATS_SWEEP_BATCH);
 		},
 		LONG_LOG_TIMEOUT_MS,
 	);
@@ -76,7 +76,7 @@ describe("stats batches under transaction limits", () => {
 			expect(pass).toMatchObject({ created: STATS_SWEEP_BATCH, finished: true });
 			await t.finishAllScheduledFunctions(() => {});
 
-			expect(await storedCurveCount(t)).toBe(STATS_SWEEP_BATCH);
+			expect(await countStoredCurves(t)).toBe(STATS_SWEEP_BATCH);
 		},
 		LONG_LOG_TIMEOUT_MS,
 	);
@@ -87,13 +87,13 @@ describe("stats batches under transaction limits", () => {
 			const now = Date.now();
 			const { t, companyId } = await setup({ transactionLimits: true });
 			for (let index = 0; index < CURVE_BACKFILL_BATCH; index += 1) {
-				await endedEventWithLongLog(t, companyId, index, now, MAX_LOG_ENTRIES + 1);
+				await insertLongLogEvent(t, companyId, index, now, MAX_LOG_ENTRIES + 1);
 			}
 
 			const pass = await t.mutation(internal.engagement.curves.backfillCurves, { until: now });
 			expect(pass).toEqual({ finished: true });
 
-			expect(await storedCurveCount(t)).toBe(CURVE_BACKFILL_BATCH);
+			expect(await countStoredCurves(t)).toBe(CURVE_BACKFILL_BATCH);
 		},
 		LONG_LOG_TIMEOUT_MS,
 	);
@@ -106,7 +106,7 @@ describe("busy history regression", () => {
 			const now = Date.now();
 			const { t, companyId } = await setup({ transactionLimits: true });
 			for (let index = 0; index < 12; index++) {
-				await endedEventWithLongLog(t, companyId, index, now);
+				await insertLongLogEvent(t, companyId, index, now);
 			}
 			const pass = await t.mutation(internal.engagement.statsSweep.repairRecentStats, { now });
 			expect(pass.created).toBe(Math.min(12, STATS_REPAIR_BATCH));
@@ -122,13 +122,13 @@ describe("busy history regression", () => {
 			const now = Date.now();
 			const { t, companyId } = await setup({ transactionLimits: true });
 			for (let index = 0; index < 35; index++) {
-				await endedEventWithLongLog(t, companyId, index, now, MAX_LOG_ENTRIES);
+				await insertLongLogEvent(t, companyId, index, now, MAX_LOG_ENTRIES);
 			}
-			const cold = await t.run((ctx) => pastCurvesBefore(ctx, now));
+			const cold = await t.run((ctx) => loadPastCurves(ctx, now));
 			expect(cold.length).toBeGreaterThan(0);
 			await t.mutation(internal.engagement.curves.backfillCurves, { until: now });
 			await t.finishAllScheduledFunctions(() => {});
-			expect(await t.run((ctx) => pastCurvesBefore(ctx, now))).toHaveLength(35);
+			expect(await t.run((ctx) => loadPastCurves(ctx, now))).toHaveLength(35);
 		},
 		LONG_LOG_TIMEOUT_MS,
 	);

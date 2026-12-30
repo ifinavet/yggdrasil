@@ -2,10 +2,10 @@ import { DAY_MS, HOUR_MS, MINUTE_MS } from "@workspace/shared/time";
 import { median } from "d3-array";
 import { scaleLinear } from "d3-scale";
 import {
+	isReminderPlanned,
 	REMINDER_KINDS,
 	REMINDER_LEAD_TIMES,
 	type ReminderKind,
-	reminderPlanned,
 } from "../events/reminders/schedule";
 import type { AlertRule, RegistrationChange } from "./schema";
 
@@ -21,7 +21,7 @@ export const PACE_GRID = [
 	...Array.from({ length: PACE_STEPS }, (_, step) => (step + 1) / PACE_STEPS),
 ];
 export const WAVE_RULE = { windowMs: HOUR_MS, minCount: 5, minShare: 0.1 };
-export const NO_REGISTRATIONS_AFTER_MS = DAY_MS;
+export const NO_REGISTRATIONS_ALERT_DELAY_MS = DAY_MS;
 export const BASELINE_SIZE = 12;
 export const COMPANY_BASELINE = { size: 6, poolWeight: 2 };
 export const ALERT_ACTIVITY = {
@@ -38,18 +38,18 @@ export type ForecastTimeline = Timeline & {
 	reminderTimes?: Partial<Record<ReminderKind, number>>;
 };
 
-function reminderAt(timeline: ForecastTimeline, kind: ReminderKind) {
+function getReminderTime(timeline: ForecastTimeline, kind: ReminderKind) {
 	const recorded = timeline.reminderTimes?.[kind];
 	if (recorded !== undefined) return recorded;
-	return reminderPlanned(kind) ? timeline.eventStart - REMINDER_LEAD_TIMES[kind] : undefined;
+	return isReminderPlanned(kind) ? timeline.eventStart - REMINDER_LEAD_TIMES[kind] : undefined;
 }
 
-export function alignedCurve(curve: number[], source: ForecastTimeline, target: ForecastTimeline) {
+export function alignCurve(curve: number[], source: ForecastTimeline, target: ForecastTimeline) {
 	const anchors = [{ source: 0, target: 0 }];
 	if (source.remindersEnabled && target.remindersEnabled) {
 		for (const kind of REMINDER_KINDS) {
-			const sourceAt = reminderAt(source, kind);
-			const targetAt = reminderAt(target, kind);
+			const sourceAt = getReminderTime(source, kind);
+			const targetAt = getReminderTime(target, kind);
 			if (sourceAt === undefined || targetAt === undefined) continue;
 			const from = computeProgress(source, sourceAt);
 			const to = computeProgress(target, targetAt);
@@ -63,7 +63,7 @@ export function alignedCurve(curve: number[], source: ForecastTimeline, target: 
 		anchors.map((a) => a.target),
 		anchors.map((a) => a.source),
 	).clamp(true);
-	return PACE_GRID.map((progress) => valueAt(curve, sourceProgress(progress)));
+	return PACE_GRID.map((progress) => interpolateCurve(curve, sourceProgress(progress)));
 }
 
 export type LogEntry = {
@@ -85,14 +85,14 @@ export function computeProgress({ registrationOpens, eventStart }: Timeline, at:
 	return Math.min(1, Math.max(0, (at - registrationOpens) / span));
 }
 
-export function demandCurve(
+export function buildDemandCurve(
 	{ registrationOpens, eventStart }: Timeline,
 	limit: number,
 	entries: readonly LogEntry[],
 ) {
 	return PACE_GRID.map((progress) => {
 		const cutoff = registrationOpens + (eventStart - registrationOpens) * progress;
-		const demand = demandDelta(entries.filter(({ at }) => at <= cutoff));
+		const demand = calculateDemandDelta(entries.filter(({ at }) => at <= cutoff));
 		return Math.max(0, demand / limit);
 	});
 }
@@ -104,7 +104,7 @@ export function medianCurve(curves: readonly (readonly number[])[]) {
 
 const curveScales = new WeakMap<readonly number[], (progress: number) => number>();
 
-export function valueAt(curve: readonly number[], progress: number) {
+export function interpolateCurve(curve: readonly number[], progress: number) {
 	let scale = curveScales.get(curve);
 	if (!scale) {
 		scale = scaleLinear(PACE_GRID, curve).clamp(true);
@@ -120,11 +120,11 @@ export function projectFill(
 	targetProgress = 1,
 ) {
 	if (!baseline || progress <= 0 || targetProgress <= progress) return currentFill;
-	const change = valueAt(baseline, targetProgress) - valueAt(baseline, progress);
+	const change = interpolateCurve(baseline, targetProgress) - interpolateCurve(baseline, progress);
 	return Math.min(1, Math.max(0, currentFill + change));
 }
 
-export function seatDelta(entries: readonly LogEntry[]) {
+export function calculateSeatDelta(entries: readonly LogEntry[]) {
 	return entries.reduce((delta, { change, fromStatus }) => {
 		if (change === "registered" || change === "accepted") return delta + 1;
 		if ((change === "unregistered" || change === "cleared") && fromStatus === "registered") {
@@ -134,7 +134,7 @@ export function seatDelta(entries: readonly LogEntry[]) {
 	}, 0);
 }
 
-export function demandDelta(entries: readonly LogEntry[]) {
+export function calculateDemandDelta(entries: readonly LogEntry[]) {
 	return entries.reduce((delta, { change }) => {
 		if (change === "registered" || change === "waitlisted") return delta + 1;
 		if (change === "unregistered" || change === "cleared") return delta - 1;
@@ -142,7 +142,7 @@ export function demandDelta(entries: readonly LogEntry[]) {
 	}, 0);
 }
 
-export function recentUnregistrations(entries: readonly LogEntry[], now: number) {
+export function filterRecentUnregistrations(entries: readonly LogEntry[], now: number) {
 	return entries.filter(
 		({ change, at }) => change === "unregistered" && at > now - WAVE_RULE.windowMs && at <= now,
 	);
@@ -181,25 +181,25 @@ export function classify({
 			minutesToFull: Math.max(1, Math.round((fullAt - timeline.registrationOpens) / MINUTE_MS)),
 		};
 	}
-	if (registered === 0 && now - timeline.registrationOpens >= NO_REGISTRATIONS_AFTER_MS) {
+	if (registered === 0 && now - timeline.registrationOpens >= NO_REGISTRATIONS_ALERT_DELAY_MS) {
 		return { kind: "noRegistrations" };
 	}
 	return { kind: "open" };
 }
 
-export function activityWindowMs(rule: AlertRule) {
+export function calculateActivityWindowMs(rule: AlertRule) {
 	const { bucketMs, buckets } = ALERT_ACTIVITY[rule];
 	return bucketMs * buckets;
 }
 
-export function activityBuckets(
+export function buildActivityBuckets(
 	entries: readonly LogEntry[],
 	rule: AlertRule,
 	registrationOpens: number,
 	now: number,
 ) {
 	const { change, bucketMs } = ALERT_ACTIVITY[rule];
-	const from = Math.max(now - activityWindowMs(rule), registrationOpens);
+	const from = Math.max(now - calculateActivityWindowMs(rule), registrationOpens);
 	const counts = Array.from(
 		{ length: Math.max(1, Math.ceil((now - from) / bucketMs)) },
 		(_, index) => ({

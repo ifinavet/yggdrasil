@@ -1,10 +1,10 @@
 import {
-	fittingDegree,
-	fittingYear,
+	calculateNextStudy,
+	clampStudyYear,
+	findStudentProfileIssue,
 	listDegrees,
 	listYears,
-	nextStudy,
-	studentProfileIssue,
+	pickFittingDegree,
 } from "@workspace/shared/constants";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -46,31 +46,31 @@ it("returns no profile for an authenticated user without a student record", asyn
 	).rejects.toThrow(/Unauthorized/);
 });
 
-describe("studentProfileIssue", () => {
+describe("findStudentProfileIssue", () => {
 	it("accepts a valid profile", () => {
-		expect(studentProfileIssue({ studyProgram: HEALTH, degree: "Master", year: 4 })).toBeNull();
+		expect(findStudentProfileIssue({ studyProgram: HEALTH, degree: "Master", year: 4 })).toBeNull();
 	});
 
 	it("rejects unknown programs, degrees the program lacks and years outside the degree", () => {
 		expect(
-			studentProfileIssue({ studyProgram: "Ukjent", degree: "Bachelor", year: 1 })?.field,
+			findStudentProfileIssue({ studyProgram: "Ukjent", degree: "Bachelor", year: 1 })?.field,
 		).toBe("studyProgram");
-		expect(studentProfileIssue({ studyProgram: HEALTH, degree: "Bachelor", year: 3 })).toEqual({
+		expect(findStudentProfileIssue({ studyProgram: HEALTH, degree: "Bachelor", year: 3 })).toEqual({
 			field: "degree",
 			message: `${HEALTH} tilbys ikke som Bachelor.`,
 		});
-		expect(studentProfileIssue({ studyProgram: HEALTH, degree: "Master", year: 2 })).toEqual({
+		expect(findStudentProfileIssue({ studyProgram: HEALTH, degree: "Master", year: 2 })).toEqual({
 			field: "year",
 			message: "År må være mellom 4 og 5 for Master.",
 		});
 	});
 
 	it("fits a degree to the program and a year to the degree", () => {
-		expect(fittingDegree(HEALTH, "Bachelor")).toBe("Master");
-		expect(fittingDegree(HEALTH, "PhD")).toBe("PhD");
-		expect(fittingYear("Master", 1)).toBe(4);
-		expect(fittingYear("Bachelor", 5)).toBe(3);
-		expect(fittingYear("Bachelor", 2)).toBe(2);
+		expect(pickFittingDegree(HEALTH, "Bachelor")).toBe("Master");
+		expect(pickFittingDegree(HEALTH, "PhD")).toBe("PhD");
+		expect(clampStudyYear("Master", 1)).toBe(4);
+		expect(clampStudyYear("Bachelor", 5)).toBe(3);
+		expect(clampStudyYear("Bachelor", 2)).toBe(2);
 	});
 
 	it("offers every degree for unknown programs and the years of each degree", () => {
@@ -80,17 +80,17 @@ describe("studentProfileIssue", () => {
 	});
 
 	it("suggests a master after a bachelor and the last year of other degrees", () => {
-		expect(nextStudy({ studyProgram: PROGRAMMING, degree: "Bachelor", year: 3 })).toEqual({
+		expect(calculateNextStudy({ studyProgram: PROGRAMMING, degree: "Bachelor", year: 3 })).toEqual({
 			studyProgram: PROGRAMMING,
 			degree: "Master",
 			year: 4,
 		});
-		expect(nextStudy({ studyProgram: HEALTH, degree: "Master", year: 5 })).toEqual({
+		expect(calculateNextStudy({ studyProgram: HEALTH, degree: "Master", year: 5 })).toEqual({
 			studyProgram: HEALTH,
 			degree: "Master",
 			year: 5,
 		});
-		expect(nextStudy({ studyProgram: "Ukjent", degree: "Årsstudium", year: 1 })).toEqual({
+		expect(calculateNextStudy({ studyProgram: "Ukjent", degree: "Årsstudium", year: 1 })).toEqual({
 			studyProgram: "Ukjent",
 			degree: "Årsstudium",
 			year: 1,
@@ -115,9 +115,9 @@ describe("updateYear", () => {
 		expect((await getStudent(t, second))?.graduatedAt).toBeUndefined();
 		expect(await getStudent(t, last)).toMatchObject({ year: 3, graduatedAt: NOW });
 		expect(await getStudent(t, graduated)).toMatchObject({ year: 3, graduatedAt: 1 });
-		const stillPhd = await getStudent(t, phd);
-		expect(stillPhd?.year).toBe(5);
-		expect(stillPhd?.graduatedAt).toBeUndefined();
+		const phdStudent = await getStudent(t, phd);
+		expect(phdStudent?.year).toBe(5);
+		expect(phdStudent?.graduatedAt).toBeUndefined();
 	});
 });
 
@@ -191,13 +191,13 @@ describe("graduatedProfile", () => {
 		const { t } = await setup();
 		const current = await insertUser(t, "a@example.com");
 		await insertStudent(t, current._id, { year: 2 });
-		const withoutProfile = await insertUser(t, "b@example.com");
+		const unprofiledUser = await insertUser(t, "b@example.com");
 
 		expect(
 			await asUser(t, current).query(api.users.students.queries.graduatedProfile, {}),
 		).toBeNull();
 		expect(
-			await asUser(t, withoutProfile).query(api.users.students.queries.graduatedProfile, {}),
+			await asUser(t, unprofiledUser).query(api.users.students.queries.graduatedProfile, {}),
 		).toBeNull();
 		expect(await t.query(api.users.students.queries.graduatedProfile, {})).toBeNull();
 	});

@@ -1,4 +1,4 @@
-import { meetingSemester } from "@workspace/shared/board-meetings";
+import { getMeetingSemester } from "@workspace/shared/board-meetings";
 import type { WithoutSystemFields } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -15,7 +15,7 @@ import type { Doc } from "../_generated/dataModel";
 import type { AccessRole } from "../auth/accessRights";
 
 const { archive, meetings } = api.boardMeetings;
-const docId = (number: number) => `document-${String(number).padStart(20, "0")}`;
+const buildDocId = (number: number) => `document-${String(number).padStart(20, "0")}`;
 const insert = (t: TestBackend, row: WithoutSystemFields<Doc<"boardMeetingArchive">>) =>
 	t.run((ctx) => ctx.db.insert("boardMeetingArchive", row));
 
@@ -25,7 +25,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-async function member(t: TestBackend, email: string, position: string, role: AccessRole) {
+async function createMember(t: TestBackend, email: string, position: string, role: AccessRole) {
 	const user = await insertUser(t, email);
 	await grantRole(t, user._id, role);
 	await insertInternal(t, user._id, position);
@@ -34,10 +34,10 @@ async function member(t: TestBackend, email: string, position: string, role: Acc
 
 async function setupArchive() {
 	const { t } = await setup();
-	return { t, board: await member(t, "leder@ifinavet.no", "Leder", "internal") };
+	return { t, board: await createMember(t, "leder@ifinavet.no", "Leder", "internal") };
 }
 
-describe("meetingSemester", () => {
+describe("getMeetingSemester", () => {
 	it.each([
 		["2026-06-30", "spring"],
 		["2026-07-01", "autumn"],
@@ -45,17 +45,17 @@ describe("meetingSemester", () => {
 		["2026-12-04", "autumn"],
 		["2027-01-12", "spring"],
 	])("puts %s in %s", (date, term) => {
-		expect(meetingSemester(date)).toEqual({ year: Number(date.slice(0, 4)), term });
+		expect(getMeetingSemester(date)).toEqual({ year: Number(date.slice(0, 4)), term });
 	});
 });
 
 describe("archive access", () => {
 	it("refuses everyone outside the board on every function", async () => {
 		const { t } = await setupArchive();
-		const archiveId = await insert(t, { date: "2026-11-24", docId: docId(1) });
+		const archiveId = await insert(t, { date: "2026-11-24", docId: buildDocId(1) });
 		const outsiders = [
-			await member(t, "intern@ifinavet.no", "Intern", "internal"),
-			await member(t, "admin@ifinavet.no", "Intern", "admin"),
+			await createMember(t, "intern@ifinavet.no", "Intern", "internal"),
+			await createMember(t, "admin@ifinavet.no", "Intern", "admin"),
 			asUser(t, await insertUser(t, "student@uio.no")),
 			t,
 		];
@@ -75,7 +75,7 @@ describe("archive", () => {
 		const { t, board } = await setupArchive();
 		const rows = Array.from({ length: 200 }, (_, index) => ({
 			date: new Date(Date.UTC(2013, 0, 16) + index * 25 * 86_400_000).toISOString().slice(0, 10),
-			docId: docId(index),
+			docId: buildDocId(index),
 			...(index % 3 !== 0 && { secretaries: [{ name: "Bo Kåre" }] }),
 		}));
 		for (const row of rows) await insert(t, row);
@@ -88,14 +88,14 @@ describe("archive", () => {
 		const { t, board } = await setupArchive();
 		const archiveId = await insert(t, {
 			date: "2026-11-24",
-			docId: docId(1),
+			docId: buildDocId(1),
 			chairs: [{ name: "Eline" }],
 		});
 		expect(await board.query(archive.get, { archiveId })).toEqual({
 			_id: archiveId,
 			date: "2026-11-24",
 			chair: "Eline",
-			docUrl: `https://docs.google.com/document/d/${docId(1)}/edit`,
+			docUrl: `https://docs.google.com/document/d/${buildDocId(1)}/edit`,
 		});
 		expect(await board.query(archive.get, { archiveId: "unknown" })).toBeNull();
 	});
@@ -106,13 +106,19 @@ describe("archive", () => {
 		const birk = { userId: user._id };
 		await insert(t, {
 			date: "2026-11-24",
-			docId: docId(1),
+			docId: buildDocId(1),
 			secretaries: [{ name: "Åse" }, birk],
 			chairs: [birk],
 		});
-		const latest = async () => (await board.query(archive.list, {}))[0];
-		expect(await latest()).toMatchObject({ secretary: "Åse og Birk Dahl", chair: "Birk Dahl" });
+		const loadLatestRow = async () => (await board.query(archive.list, {}))[0];
+		expect(await loadLatestRow()).toMatchObject({
+			secretary: "Åse og Birk Dahl",
+			chair: "Birk Dahl",
+		});
 		await t.run((ctx) => ctx.db.patch(user._id, { lastName: "Lund" }));
-		expect(await latest()).toMatchObject({ secretary: "Åse og Birk Lund", chair: "Birk Lund" });
+		expect(await loadLatestRow()).toMatchObject({
+			secretary: "Åse og Birk Lund",
+			chair: "Birk Lund",
+		});
 	});
 });

@@ -40,7 +40,7 @@ afterEach(() => vi.useRealTimers());
 const addMember = (contact?: Doc<"internals">["contact"]) =>
 	insertInternal(t, member._id, "Intern", { contact });
 
-const skippedAt = async (memberId: Id<"internals">) =>
+const loadSkipTime = async (memberId: Id<"internals">) =>
 	(await runLive(t, (ctx) => ctx.db.get(memberId)))?.contactSkippedAt;
 
 async function linkUioLogin(stage: Doc<"memberAccounts">["stage"]) {
@@ -115,7 +115,7 @@ describe("contactPrompt.missing", () => {
 		const student = asUser(t, await linkUioLogin("active"));
 		await student.mutation(save, { memberId, field: "birthDate", value: "2002-02-28" });
 		await student.mutation(skip, {});
-		const storedSkip = await skippedAt(memberId);
+		const storedSkip = await loadSkipTime(memberId);
 		expect(storedSkip).toBeGreaterThanOrEqual(NOW);
 		for (const login of [student, asUser(t, member)]) {
 			expect(await login.query(missing, {})).toEqual({
@@ -139,7 +139,7 @@ describe("contactPrompt.skip", () => {
 		await asUser(t, member).mutation(skip, {});
 		vi.setSystemTime(NOW + 1000);
 		await asUser(t, member).mutation(skip, {});
-		expect(await skippedAt(memberId)).toBe(NOW + 1000);
+		expect(await loadSkipTime(memberId)).toBe(NOW + 1000);
 		expect((await runLive(t, (ctx) => ctx.db.get(memberId)))?.contact).toEqual({
 			phone: "+4741234567",
 		});
@@ -156,6 +156,6 @@ describe("contactPrompt.skip", () => {
 			"Unauthorized",
 		);
 		expect(await getRefusalMessage(t.mutation(skip, {}))).toContain("Unauthorized");
-		expect(await skippedAt(memberId)).toBeUndefined();
+		expect(await loadSkipTime(memberId)).toBeUndefined();
 	});
 });

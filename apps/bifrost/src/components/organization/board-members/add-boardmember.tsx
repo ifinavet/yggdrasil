@@ -4,8 +4,8 @@ import { useForm, useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import { ACCESS_RIGHTS } from "@workspace/shared/constants";
 import { isBoardMember } from "@workspace/shared/organization/position";
-import { boardTermEnd } from "@workspace/shared/organization/term";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getBoardTermEnd } from "@workspace/shared/organization/term";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { LabeledField, SelectField, TextField } from "@workspace/ui/components/form-fields";
 import { useMutation } from "convex/react";
 import { toast } from "sonner";
@@ -37,7 +37,7 @@ export function AddBoardMember({
 	);
 
 	const form = useForm({
-		defaultValues: { ...EMPTY, termEndsOn: boardTermEnd(Date.now()) },
+		defaultValues: { ...EMPTY, termEndsOn: getBoardTermEnd(Date.now()) },
 		validators: { onSubmit: boardMemberSchema },
 		onSubmit: async ({ value }) => {
 			const member = active.find(({ userId }) => userId === value.userId);
@@ -52,7 +52,7 @@ export function AddBoardMember({
 				onClose();
 			} catch (error) {
 				toast.error("Kunne ikke legge til styremedlemmet", {
-					description: convexErrorMessage(error, "Prøv igjen om litt."),
+					description: getConvexErrorMessage(error, "Prøv igjen om litt."),
 				});
 			}
 		},

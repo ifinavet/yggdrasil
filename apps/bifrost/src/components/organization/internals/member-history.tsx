@@ -5,7 +5,7 @@ import { CONTACT_FIELDS, formatPhone } from "@workspace/shared/organization/cont
 import { MEMBER_FIELDS, type MemberField } from "@workspace/shared/organization/history";
 import { NO_POSITION } from "@workspace/shared/organization/position";
 import { DATE_PATTERNS, formatDay, formatOsloDate } from "@workspace/shared/time";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Button } from "@workspace/ui/components/button";
 import { NewValue, OldValue } from "@workspace/ui/components/change-card";
@@ -95,7 +95,7 @@ function ChangeList({ member, canEditGroup }: HistoryProps) {
 
 	if (!changes) return null;
 
-	const restoration = ({ field, before = "" }: Change) => {
+	const buildRestoration = ({ field, before = "" }: Change) => {
 		const contactField = CONTACT_FIELDS.find((name) => name === field);
 		if (contactField)
 			return () => saveContact({ memberId: member._id, field: contactField, value: before });
@@ -108,7 +108,7 @@ function ChangeList({ member, canEditGroup }: HistoryProps) {
 			() => toast.success(`${MEMBER_LABELS[field]} er hentet tilbake`),
 			(error) =>
 				toast.error("Kunne ikke hente tilbake", {
-					description: convexErrorMessage(error, "Prøv igjen om litt."),
+					description: getConvexErrorMessage(error, "Prøv igjen om litt."),
 				}),
 		);
 
@@ -116,7 +116,7 @@ function ChangeList({ member, canEditGroup }: HistoryProps) {
 		<ul className="divide-y">
 			{groupActions(changes).map(({ changedAt, changedBy, parts }) => {
 				const [change] = parts;
-				const save = parts.length === 1 && change ? restoration(change) : undefined;
+				const save = parts.length === 1 && change ? buildRestoration(change) : undefined;
 				const date = formatOsloDate(changedAt, DATE_PATTERNS.shortDateWithYear);
 				return (
 					<li key={changedAt} className="flex min-h-14 items-center gap-1 py-2">

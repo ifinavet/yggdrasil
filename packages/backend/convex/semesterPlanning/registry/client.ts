@@ -56,7 +56,7 @@ async function getJson(url: string): Promise<{ status: number; body: unknown }> 
 	return { status: response.status, body };
 }
 
-function brregBlockedReason(unit: Json): BlockedReason | null {
+function findBlockedReason(unit: Json): BlockedReason | null {
 	if (readText(unit.slettedato)) return "deleted";
 	if (unit.konkurs === true) return "bankrupt";
 	if (unit.underAvvikling === true || unit.underTvangsavviklingEllerTvangsopplosning === true) {
@@ -116,7 +116,7 @@ export async function fetchBrregUnit(orgNumber: string, now: number): Promise<Br
 	return {
 		status: "found",
 		snapshot: toBrregSnapshot(body, now),
-		blockedReason: brregBlockedReason(body),
+		blockedReason: findBlockedReason(body),
 	};
 }
 
@@ -157,7 +157,7 @@ export async function searchBrregUnits(name: string): Promise<BrregHit[]> {
 
 		const address = isObject(unit.forretningsadresse) ? unit.forretningsadresse : undefined;
 		const city = readText(address?.poststed);
-		const blockedReason = brregBlockedReason(unit);
+		const blockedReason = findBlockedReason(unit);
 
 		return [
 			{

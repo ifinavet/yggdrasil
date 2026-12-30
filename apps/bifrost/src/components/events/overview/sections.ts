@@ -3,7 +3,10 @@ import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import type { FunctionReturnType } from "convex/server";
 import { matchesAny } from "@/lib/search";
 
-export type OverviewEvent = FunctionReturnType<typeof api.events.queries.getAll>[number];
+export type OverviewEvent = Omit<
+	FunctionReturnType<typeof api.events.queries.getAll>[number],
+	"myRole"
+>;
 
 export type FeedbackStatus = NonNullable<OverviewEvent["feedbackStatus"]>;
 
@@ -13,7 +16,7 @@ export type Registrations =
 	| { kind: "note"; text: string }
 	| { kind: "count"; registered: number; limit: number; waitlist: number };
 
-export function eventHref(event: Pick<OverviewEvent, "_id">): string {
+export function buildEventHref(event: Pick<OverviewEvent, "_id">): string {
 	return `/events/${event._id}`;
 }
 
@@ -44,7 +47,7 @@ export function splitIntoSections(
 		mine: events.filter(
 			(event) =>
 				event.published &&
-				event.myRole !== null &&
+				event.viewerRole !== null &&
 				(!isPast(event) || event.feedbackStatus === "draft"),
 		),
 		upcoming: published.filter((event) => !isPast(event)),
@@ -71,7 +74,7 @@ export function groupByMonth(events: OverviewEvent[]): MonthGroup[] {
 	return groups;
 }
 
-export function registrations(event: OverviewEvent, now: number): Registrations {
+export function describeRegistrations(event: OverviewEvent, now: number): Registrations {
 	if (!event.published) return { kind: "note", text: "Upublisert" };
 	if (event.externalEvent) return { kind: "note", text: "Ekstern påmelding" };
 	if (event.registrationOpens > now) {

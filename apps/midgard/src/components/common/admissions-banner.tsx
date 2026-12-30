@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { huginUrl } from "@workspace/shared/constants/hugin-url";
+import { getHuginUrl } from "@workspace/shared/constants/hugin-url";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Heading } from "@workspace/ui/components/title";
 import { useQuery } from "convex/react";
@@ -12,7 +12,7 @@ import { useEffect, useState } from "react";
 function useAdmissionsRefresh(
 	period: { applicationStartAt: number; applicationEndAt: number } | null | undefined,
 	now: number,
-	setNow: (value: number) => void,
+	setCurrentTime: (value: number) => void,
 ) {
 	useEffect(() => {
 		if (!period) return;
@@ -20,26 +20,26 @@ function useAdmissionsRefresh(
 			now < period.applicationStartAt ? period.applicationStartAt : period.applicationEndAt + 1;
 		if (boundary <= now) return;
 		const timer = window.setTimeout(
-			() => setNow(Date.now()),
+			() => setCurrentTime(Date.now()),
 			Math.min(boundary - now, 2_147_483_647),
 		);
 		return () => window.clearTimeout(timer);
-	}, [now, period, setNow]);
+	}, [now, period, setCurrentTime]);
 }
 
 export function PublicAdmissionsBanner() {
-	const [now, setNow] = useState(() => Date.now());
+	const [now, setCurrentTime] = useState(() => Date.now());
 	const applicationWindow = useQuery(api.admissions.queries.openApplicationWindow, { now });
-	useAdmissionsRefresh(applicationWindow, now, setNow);
+	useAdmissionsRefresh(applicationWindow, now, setCurrentTime);
 	if (!applicationWindow) return null;
 	return <AdmissionsNote />;
 }
 
 export function AdmissionsBanner() {
-	const [now, setNow] = useState(() => Date.now());
+	const [now, setCurrentTime] = useState(() => Date.now());
 	const context = useQuery(api.admissions.queries.applicationContext, { now });
 	const period = context?.period;
-	useAdmissionsRefresh(period, now, setNow);
+	useAdmissionsRefresh(period, now, setCurrentTime);
 	if (context?.application?.status === "submitted") return <AdmissionsNote submitted />;
 	if (!period || period.hidden || !context?.isOpen) return null;
 	return <AdmissionsNote />;
@@ -71,7 +71,7 @@ function AdmissionsNote({ submitted = false }: Readonly<{ submitted?: boolean }>
 					asChild
 					variant="outline"
 				>
-					<Link href={`${huginUrl()}/admissions`}>
+					<Link href={`${getHuginUrl()}/admissions`}>
 						{submitted ? "Administrer søknaden" : "Søk nå"}
 						<ArrowRight aria-hidden />
 					</Link>

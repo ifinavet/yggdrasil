@@ -1,28 +1,33 @@
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
-import { DAY_MS, EVENT_PLANNING, eventPlanningAt, REMINDER_DAYS } from "@workspace/shared/time";
+import {
+	DAY_MS,
+	EVENT_PLANNING,
+	getEventPlanningTime,
+	REMINDER_DAYS,
+} from "@workspace/shared/time";
 import type { Doc } from "../../_generated/dataModel";
-import { latestCampaign } from "../../feedback/delivery/campaigns";
-import { reportForCampaign } from "../../feedback/reports/helpers";
+import { findLatestCampaign } from "../../feedback/delivery/campaigns";
+import { findCampaignReport } from "../../feedback/reports/helpers";
 import type { MutationCtx } from "../../functions";
 import { enqueueSystemMessage } from "../../iam/notifications";
 import { countRegistrationsWithStatus } from "../helper";
 import type { getOrganizers } from "../queries";
 import { REMINDER_KINDS } from "../reminders/schedule";
 import {
-	feedbackReportReadyMessage,
-	feedbackSentText,
+	formatFeedbackSentText,
+	formatReminderSentText,
+	formatReportReadyMessage,
+	formatReportReadyText,
+	formatUnregisterWaveText,
+	formatUnsentReportText,
 	registrationFullText,
-	reminderSentText,
-	reportReadyText,
 	reportSentText,
-	unregisterWaveText,
-	unsentReportText,
 } from "./messages";
 
 type Notice = { key: string; text: string };
 type Organizer = Awaited<ReturnType<typeof getOrganizers>>[number];
 
-async function upcomingNotices(ctx: MutationCtx, event: Doc<"events">, now: number) {
+async function listUpcomingNotices(ctx: MutationCtx, event: Doc<"events">, now: number) {
 	const notices: Notice[] = [];
 	if (!event.published || event.eventStart <= now) return notices;
 	if (
@@ -47,7 +52,7 @@ async function upcomingNotices(ctx: MutationCtx, event: Doc<"events">, now: numb
 						q.and(q.eq(q.field("sent"), true), q.eq(q.field("eventStart"), event.eventStart)),
 					)
 					.first();
-				return sent ? [{ key: `reminder-sent:${kind}`, text: reminderSentText(kind) }] : [];
+				return sent ? [{ key: `reminder-sent:${kind}`, text: formatReminderSentText(kind) }] : [];
 			}),
 		);
 		notices.push(...reminders.flat());
@@ -62,19 +67,19 @@ async function upcomingNotices(ctx: MutationCtx, event: Doc<"events">, now: numb
 	if (wave && !wave.dismissedAt && wave.triggeredAt >= now - DAY_MS)
 		notices.push({
 			key: `unregister-wave:${wave.triggeredAt}`,
-			text: unregisterWaveText(wave.summary, wave.detail),
+			text: formatUnregisterWaveText(wave.summary, wave.detail),
 		});
 	return notices;
 }
 
-async function feedbackNotices(
+async function listFeedbackNotices(
 	ctx: MutationCtx,
 	event: Doc<"events">,
 	organizers: Organizer[],
 	now: number,
 ) {
 	if (!event.feedbackEnabled) return [];
-	const campaign = await latestCampaign(ctx, event._id);
+	const campaign = await findLatestCampaign(ctx, event._id);
 	if (!campaign || campaign.status === "cancelled") return [];
 	const rounds = await Promise.all(
 		[0, ...REMINDER_DAYS].map(async (round) => {
@@ -90,25 +95,25 @@ async function feedbackNotices(
 				)
 				.first();
 			return sent
-				? [{ key: `feedback-sent:${campaign._id}:${round}`, text: feedbackSentText(round) }]
+				? [{ key: `feedback-sent:${campaign._id}:${round}`, text: formatFeedbackSentText(round) }]
 				: [];
 		}),
 	);
 	const notices: Notice[] = rounds.flat();
-	const report = await reportForCampaign(ctx, campaign._id);
+	const report = await findCampaignReport(ctx, campaign._id);
 	if (report?.status === "draft") {
 		notices.push({
 			key: `report-ready:${report._id}`,
-			text: reportReadyText(report.totalResponses),
+			text: formatReportReadyText(report.totalResponses),
 		});
 		if (report.totalResponses > 0)
 			await enqueueSystemMessage(ctx, {
 				channel: SYSTEM_ALERTS_CHANNEL,
 				clientMsgId: `feedback-report-${report._id}`,
 				since: report.readyAt ?? report._creationTime,
-				text: feedbackReportReadyMessage(event),
+				text: formatReportReadyMessage(event),
 			});
-		const unsentAlertAt = eventPlanningAt(
+		const unsentAlertAt = getEventPlanningTime(
 			report.readyAt ?? report._creationTime,
 			-EVENT_PLANNING.unsentReportAlertDaysAfter,
 		);
@@ -117,7 +122,7 @@ async function feedbackNotices(
 				channel: SYSTEM_ALERTS_CHANNEL,
 				clientMsgId: `report-unsent-${report._id}`,
 				since: unsentAlertAt,
-				text: unsentReportText(
+				text: formatUnsentReportText(
 					event,
 					report,
 					organizers.filter(({ role }) => role === "hovedansvarlig"),
@@ -137,14 +142,14 @@ async function feedbackNotices(
 	return notices;
 }
 
-export async function recoverableNotices(
+export async function listRecoverableNotices(
 	ctx: MutationCtx,
 	event: Doc<"events">,
 	organizers: Organizer[],
 	now: number,
 ) {
 	return [
-		...(await upcomingNotices(ctx, event, now)),
-		...(await feedbackNotices(ctx, event, organizers, now)),
+		...(await listUpcomingNotices(ctx, event, now)),
+		...(await listFeedbackNotices(ctx, event, organizers, now)),
 	];
 }

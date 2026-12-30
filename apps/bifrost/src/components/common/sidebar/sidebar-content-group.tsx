@@ -12,7 +12,7 @@ import {
 import { useFeatureEnabled } from "@workspace/ui/hooks/use-feature-enabled";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type SidebarGroupKey, visibleSections } from "./sidebar-navigation";
+import { listVisibleSections, type SidebarGroupKey } from "./sidebar-navigation";
 
 export function SidebarContentGroup({
 	title,
@@ -26,7 +26,7 @@ export function SidebarContentGroup({
 		assistant: useFeatureEnabled("assistant"),
 		food: useFeatureEnabled("food"),
 	};
-	const sections = visibleSections(items, enabled);
+	const sections = listVisibleSections(items, enabled);
 
 	return (
 		<SidebarGroup>

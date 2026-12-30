@@ -1,9 +1,15 @@
 "use client";
 
-import { type DemandRow, ratio } from "@workspace/shared/insight";
+import { calculateRatio, type DemandRow } from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
 import { INSIGHT_ACCENT_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
-import { type Breakdown, type BreakdownControls, RowShell, Rows, rowsBreakdown } from "./bars";
+import {
+	type Breakdown,
+	type BreakdownControls,
+	RowShell,
+	Rows,
+	selectRowsBreakdown,
+} from "./bars";
 import { formatPerTenSeats, isUnknownLabel } from "./format";
 import { InsightTable, type Legend } from "./insight-panel";
 import { TipMuted } from "./tooltip";
@@ -16,14 +22,16 @@ const LEGEND: readonly Legend[] = [
 	{ name: "Flere enn det var plass til", color: INSIGHT_ACCENT_COLOR },
 ];
 
-export function mostWantedFirst(rows: readonly DemandRow[]) {
-	const demand = (row: DemandRow) => ratio(row.wanted, row.seats) ?? 0;
+export function sortRowsByDemand(rows: readonly DemandRow[]) {
+	const calculateDemandRatio = (row: DemandRow) => calculateRatio(row.wanted, row.seats) ?? 0;
 	return [...rows].sort(
-		(a, b) => Number(isUnknownLabel(a)) - Number(isUnknownLabel(b)) || demand(b) - demand(a),
+		(a, b) =>
+			Number(isUnknownLabel(a)) - Number(isUnknownLabel(b)) ||
+			calculateDemandRatio(b) - calculateDemandRatio(a),
 	);
 }
 
-export function demandSegments(demand: number, scale: number) {
+export function calculateDemandSegments(demand: number, scale: number) {
 	return {
 		wanted: Math.min(demand, 1) / scale,
 		unused: Math.max(0, 1 - demand) / scale,
@@ -32,7 +40,7 @@ export function demandSegments(demand: number, scale: number) {
 }
 
 function DemandBar({ demand, scale }: Readonly<{ demand: number; scale: number }>) {
-	const { wanted, unused, over } = demandSegments(demand, scale);
+	const { wanted, unused, over } = calculateDemandSegments(demand, scale);
 	return (
 		<div className="flex h-4 overflow-hidden rounded-r-[3px]">
 			<i style={{ width: `${wanted * 100}%`, background: PRIMARY_SERIES_COLOR }} />
@@ -46,11 +54,11 @@ function DemandBar({ demand, scale }: Readonly<{ demand: number; scale: number }
 }
 
 function DemandRows({ rows }: Readonly<{ rows: readonly DemandRow[] }>) {
-	const scale = Math.max(1, ...rows.map((row) => ratio(row.wanted, row.seats) ?? 0));
+	const scale = Math.max(1, ...rows.map((row) => calculateRatio(row.wanted, row.seats) ?? 0));
 	return (
 		<Rows>
 			{rows.map((row) => {
-				const demand = ratio(row.wanted, row.seats) ?? 0;
+				const demand = calculateRatio(row.wanted, row.seats) ?? 0;
 				return (
 					<RowShell
 						key={row.label}
@@ -74,13 +82,13 @@ function DemandRows({ rows }: Readonly<{ rows: readonly DemandRow[] }>) {
 	);
 }
 
-export function demandBreakdown(
+export function buildDemandBreakdown(
 	key: string,
 	{ title, column }: { title: string; column: string },
 	rows: readonly DemandRow[],
 	controls: BreakdownControls = {},
 ): Breakdown | null {
-	return rowsBreakdown(rows, {
+	return selectRowsBreakdown(rows, {
 		key,
 		title,
 		body: <DemandRows rows={rows} />,

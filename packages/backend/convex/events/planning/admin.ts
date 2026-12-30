@@ -2,35 +2,35 @@ import { hasEventText } from "@workspace/shared/events/checklist";
 import { PLANNING_PATH } from "@workspace/shared/events/planning";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import {
-	eventSemesterRange,
+	convertOsloDateTime,
 	getEventSemester,
-	osloDateTimeToEpoch,
-	osloToday,
+	getEventSemesterRange,
+	getOsloDay,
 } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { api } from "../../_generated/api";
 import { internalRoles, requireRole } from "../../auth/accessRights";
 import { isLocalDevelopment } from "../../auth/local";
 import { upsertContact } from "../../companies/contacts";
-import { previousCompanyReport } from "../../companies/history";
+import { findPreviousReport } from "../../companies/history";
 import { mutation, query } from "../../functions";
 import { generateLinkToken, hashLinkToken } from "../../lib/tokens";
 import { countRegistrationsWithStatus } from "../helper";
 import { getOrganizers } from "../queries";
 import { queueEmail } from "./delivery";
 import {
-	capacityLimit,
-	companyView,
+	buildCompanyView,
+	buildInitialPlanning,
+	buildInvitationPreview,
+	buildPublicUrl,
 	ensurePlanning,
-	envelopeFingerprint,
-	eventSnapshot,
-	initialPlanning,
-	invitationPreview,
+	findEventPlanning,
+	getCapacityLimit,
 	parseAnswers,
-	planningForEvent,
-	publicUrl,
 	requireEvent,
 	requireReadySubmission,
+	serializeEnvelope,
+	serializeEventSnapshot,
 } from "./helpers";
 import { notifyInvitationApproved, notifyPlanning } from "./notifications";
 import { answers, preparation } from "./schema";
@@ -41,8 +41,8 @@ export const get = query({
 	handler: async (ctx, { eventId }) => {
 		await requireRole(ctx, internalRoles);
 		const event = await requireEvent(ctx, eventId);
-		const planning = await planningForEvent(ctx, eventId);
-		const initial = planning ?? (await initialPlanning(ctx, event));
+		const planning = await findEventPlanning(ctx, eventId);
+		const initial = planning ?? (await buildInitialPlanning(ctx, event));
 		const submission =
 			planning?.status === "invited" && planning.latestSubmissionId
 				? await ctx.db.get(planning.latestSubmissionId)
@@ -76,7 +76,7 @@ export const get = query({
 			).values(),
 		];
 		const { semester, year } = getEventSemester(event.eventStart);
-		const { start } = eventSemesterRange(semester, year);
+		const { start } = getEventSemesterRange(semester, year);
 		const channel = await ctx.db
 			.query("companySemesterSlackChannels")
 			.withIndex("by_companyId_and_semesterStart", (q) =>
@@ -109,11 +109,11 @@ export const get = query({
 				latestAnswer?.status === "awaiting_email",
 			submission,
 			event,
-			snapshot: eventSnapshot(event),
-			previousReport: await previousCompanyReport(ctx, event, event.eventStart),
-			preview: planning ? await invitationPreview(ctx, planning, event) : null,
-			company: await companyView(ctx, { ...initial, companyId: event.hostingCompany }),
-			capacityLimit: await capacityLimit(ctx, initial),
+			snapshot: serializeEventSnapshot(event),
+			previousReport: await findPreviousReport(ctx, event, event.eventStart),
+			preview: planning ? await buildInvitationPreview(ctx, planning, event) : null,
+			company: await buildCompanyView(ctx, { ...initial, companyId: event.hostingCompany }),
+			capacityLimit: await getCapacityLimit(ctx, initial),
 			emails: emails.map(({ url, ...email }) => ({
 				...email,
 				...(isLocalDevelopment() ? { url } : {}),
@@ -179,10 +179,10 @@ export const send = mutation({
 	handler: async (ctx, { eventId, revision, fingerprint }) => {
 		const user = await requireRole(ctx, internalRoles);
 		const event = await requireEvent(ctx, eventId, Date.now());
-		const planning = await planningForEvent(ctx, eventId);
+		const planning = await findEventPlanning(ctx, eventId);
 		if (!planning || planning.revision !== revision)
 			throw new ConvexError("Lagre opplysningene og se gjennom invitasjonen på nytt.");
-		const preview = await invitationPreview(ctx, planning, event);
+		const preview = await buildInvitationPreview(ctx, planning, event);
 		if (preview.fingerprint !== fingerprint)
 			throw new ConvexError(
 				"Mottaker, arrangør eller arrangement er endret. Se over invitasjonen på nytt.",
@@ -211,7 +211,7 @@ export const send = mutation({
 			generation,
 			eventStart: event.eventStart,
 			envelope: preview.envelope,
-			url: publicUrl(PLANNING_PATH, token),
+			url: buildPublicUrl(PLANNING_PATH, token),
 		});
 		await notifyInvitationApproved(ctx, event, user, emailId, preview.envelope.to);
 	},
@@ -247,7 +247,7 @@ export const approve = mutation({
 			args.revision,
 			"Svarene gjelder ikke lenger.",
 		);
-		if (eventSnapshot(event) !== args.expectedEvent)
+		if (serializeEventSnapshot(event) !== args.expectedEvent)
 			throw new ConvexError("Arrangementet er endret under gjennomgangen. Last inn på nytt.");
 		if (submission.baseEvent !== args.expectedEvent && !args.acknowledgeChanges)
 			throw new ConvexError("Se gjennom endringene på arrangementet før godkjenning.");
@@ -261,7 +261,7 @@ export const approve = mutation({
 			throw new ConvexError(
 				"Fyll inn tittel, introduksjon, beskrivelse, sted, språk og aldersgrense før publisering.",
 			);
-		const eventStart = osloDateTimeToEpoch(osloToday(event.eventStart), draft.startTime);
+		const eventStart = convertOsloDateTime(getOsloDay(event.eventStart), draft.startTime);
 		if (
 			eventStart <= Date.now() ||
 			!Number.isFinite(args.registrationOpens) ||
@@ -385,10 +385,10 @@ export const retryEmail = mutation({
 			throw new ConvexError("Korriger mottakeradressen og klargjør en ny invitasjon.");
 		if (email.kind === "confirmation")
 			throw new ConvexError("Bedriften kan be om en ny bekreftelseslenke i skjemaet.");
-		const preview = await invitationPreview(ctx, planning, event);
+		const preview = await buildInvitationPreview(ctx, planning, event);
 		if (
 			preview.blockers.length ||
-			envelopeFingerprint(preview.envelope) !== envelopeFingerprint(email.envelope)
+			serializeEnvelope(preview.envelope) !== serializeEnvelope(email.envelope)
 		)
 			throw new ConvexError("Mottaker eller arrangør er endret. Klargjør en ny invitasjon.");
 		const token = generateLinkToken();
@@ -404,7 +404,7 @@ export const retryEmail = mutation({
 			generation: email.generation,
 			eventStart: event.eventStart,
 			envelope: email.envelope,
-			url: publicUrl(PLANNING_PATH, token),
+			url: buildPublicUrl(PLANNING_PATH, token),
 		});
 		await notifyInvitationApproved(ctx, event, user, emailId, email.envelope.to);
 	},

@@ -3,34 +3,34 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalRoles, requireRole } from "../auth/accessRights";
 import { findOrganizerRole } from "../events/helper";
-import { companyLoader, companyWithLogo } from "../events/queries";
+import { createCompanyLoader, loadCompanyWithLogo } from "../events/queries";
 import {
+	isReminderPlanned,
 	REMINDER_KINDS,
 	REMINDER_LEAD_TIMES,
 	type ReminderKind,
-	reminderPlanned,
 } from "../events/reminders/schedule";
 import { type QueryCtx, query } from "../functions";
-import { studentForUser } from "../users/students/helper";
+import { findStudentByUser } from "../users/students/helper";
 import { addStudyYear } from "./audience";
-import { type AnalyticsRegistration, registrationHistory } from "./history";
+import { type AnalyticsRegistration, loadRegistrationHistory } from "./history";
 import {
-	activityBuckets,
-	activityWindowMs,
+	buildActivityBuckets,
+	calculateActivityWindowMs,
+	calculateSeatDelta,
+	interpolateCurve,
 	PACE_GRID,
 	projectFill,
-	seatDelta,
-	valueAt,
 	WAVE_RULE,
 } from "./metrics";
 import { type AlertRule, isActiveRule } from "./schema";
 import {
 	buildSnapshot,
+	listUpcomingEvents,
 	loadLiveState,
+	loadPastCurves,
 	MAX_REGISTRATIONS_PER_EVENT,
 	MIN_FORECAST_EVENTS,
-	pastCurvesBefore,
-	upcomingEvents,
 } from "./snapshot";
 
 const UPCOMING_EVENTS = 30;
@@ -45,9 +45,9 @@ export const upcoming = query({
 	args: { now: v.number() },
 	handler: async (ctx, { now }) => {
 		const user = await requireRole(ctx, internalRoles);
-		const loadCompany = companyLoader(ctx);
+		const loadCompany = createCompanyLoader(ctx);
 		const events = await Promise.all(
-			(await upcomingEvents(ctx, now, UPCOMING_EVENTS)).map(async (event) => {
+			(await listUpcomingEvents(ctx, now, UPCOMING_EVENTS)).map(async (event) => {
 				const live = await loadLiveState(ctx, event, now);
 				const company = await loadCompany(event.hostingCompany);
 				return {
@@ -55,7 +55,7 @@ export const upcoming = query({
 					title: event.title,
 					companyName: company.name,
 					companyLogoUrl: company.logoUrl,
-					myRole: await findOrganizerRole(ctx, event._id, user._id),
+					viewerRole: await findOrganizerRole(ctx, event._id, user._id),
 					eventStart: event.eventStart,
 					registrationOpens: event.registrationOpens,
 					participationLimit: event.participationLimit,
@@ -66,21 +66,21 @@ export const upcoming = query({
 				};
 			}),
 		);
-		return { events, alerts: await activeAlerts(ctx, now) };
+		return { events, alerts: await loadActiveAlerts(ctx, now) };
 	},
 });
 
-async function activeAlerts(ctx: QueryCtx, now: number) {
+async function loadActiveAlerts(ctx: QueryCtx, now: number) {
 	const alerts = await ctx.db
 		.query("engagementAlerts")
 		.withIndex("by_dismissedAt_and_triggeredAt", (q) => q.eq("dismissedAt", undefined))
 		.order("desc")
 		.take(ACTIVE_ALERTS);
-	const withEvents = await Promise.all(
+	const alertEvents = await Promise.all(
 		alerts.map(async (alert) => ({ alert, event: await ctx.db.get(alert.eventId) })),
 	);
 	return Promise.all(
-		withEvents.flatMap(({ alert, event }) =>
+		alertEvents.flatMap(({ alert, event }) =>
 			event !== null && event.eventStart > now && isActiveRule(alert.rule)
 				? [attachAlertActivity(ctx, alert, event, now, alert.rule)]
 				: [],
@@ -98,7 +98,7 @@ async function attachAlertActivity(
 	const entries = await ctx.db
 		.query("registrationLog")
 		.withIndex("by_eventId_and_at", (q) =>
-			q.eq("eventId", event._id).gt("at", now - activityWindowMs(rule)),
+			q.eq("eventId", event._id).gt("at", now - calculateActivityWindowMs(rule)),
 		)
 		.take(ACTIVITY_LOG_LIMIT);
 	return {
@@ -108,7 +108,7 @@ async function attachAlertActivity(
 		summary: alert.summary,
 		detail: alert.detail,
 		triggeredAt: alert.triggeredAt,
-		activity: activityBuckets(entries, rule, event.registrationOpens, now),
+		activity: buildActivityBuckets(entries, rule, event.registrationOpens, now),
 	};
 }
 
@@ -123,12 +123,12 @@ export const unregisterLog = query({
 			.take(LOG_LOOKBACK);
 		const unregistrations = recent.filter((entry) => entry.change === "unregistered");
 		const latest = unregistrations[0]?.at ?? 0;
-		const inWindow = unregistrations.filter((entry) => entry.at > latest - WAVE_RULE.windowMs);
+		const waveEntries = unregistrations.filter((entry) => entry.at > latest - WAVE_RULE.windowMs);
 
 		const entries = await Promise.all(
-			inWindow.map(async (entry) => {
-				const student = await studentForUser(ctx, entry.userId);
-				const movedTo = await followUpEvent(ctx, entry);
+			waveEntries.map(async (entry) => {
+				const student = await findStudentByUser(ctx, entry.userId);
+				const movedTo = await findFollowUpEvent(ctx, entry);
 				return {
 					_id: entry._id,
 					at: entry.at,
@@ -141,14 +141,14 @@ export const unregisterLog = query({
 		);
 		return {
 			entries,
-			topDestination: topDestination(entries),
+			topDestination: findTopDestination(entries),
 			followUpMinutes: FOLLOW_UP_WINDOW_MS / MINUTE_MS,
 		};
 	},
 });
 
-async function followUpEvent(ctx: QueryCtx, entry: Doc<"registrationLog">) {
-	const after = await ctx.db
+async function findFollowUpEvent(ctx: QueryCtx, entry: Doc<"registrationLog">) {
+	const laterEntries = await ctx.db
 		.query("registrationLog")
 		.withIndex("by_userId_and_at", (q) =>
 			q
@@ -157,7 +157,7 @@ async function followUpEvent(ctx: QueryCtx, entry: Doc<"registrationLog">) {
 				.lte("at", entry.at + FOLLOW_UP_WINDOW_MS),
 		)
 		.take(10);
-	const next = after.find(
+	const next = laterEntries.find(
 		(candidate) =>
 			candidate.eventId !== entry.eventId &&
 			(candidate.change === "registered" || candidate.change === "waitlisted"),
@@ -167,7 +167,9 @@ async function followUpEvent(ctx: QueryCtx, entry: Doc<"registrationLog">) {
 	return event ? { eventId: event._id, title: event.title } : null;
 }
 
-function topDestination(entries: { movedTo: { eventId: Id<"events">; title: string } | null }[]) {
+function findTopDestination(
+	entries: { movedTo: { eventId: Id<"events">; title: string } | null }[],
+) {
 	const counts = new Map<Id<"events">, { title: string; count: number }>();
 	for (const { movedTo } of entries) {
 		if (!movedTo) continue;
@@ -177,7 +179,12 @@ function topDestination(entries: { movedTo: { eventId: Id<"events">; title: stri
 	return [...counts.values()].sort((a, b) => b.count - a.count)[0] ?? null;
 }
 
-async function firstSentAt(ctx: QueryCtx, event: Doc<"events">, kind: ReminderKind, now: number) {
+async function findFirstSendTime(
+	ctx: QueryCtx,
+	event: Doc<"events">,
+	kind: ReminderKind,
+	now: number,
+) {
 	const deliveries = ctx.db
 		.query("eventReminderDeliveries")
 		.withIndex("by_eventId_and_kind_and_sentAt", (q) =>
@@ -192,31 +199,32 @@ async function firstSentAt(ctx: QueryCtx, event: Doc<"events">, kind: ReminderKi
 	return undefined;
 }
 
-async function reminderMarkers(ctx: QueryCtx, event: Doc<"events">, now: number) {
+async function loadReminderMarkers(ctx: QueryCtx, event: Doc<"events">, now: number) {
 	const markers = await Promise.all(
 		REMINDER_KINDS.map(async (kind) => {
 			const batch = await ctx.db
 				.query("eventReminders")
 				.withIndex("by_eventId_and_kind", (q) => q.eq("eventId", event._id).eq("kind", kind))
 				.unique();
-			const sentAt = await firstSentAt(ctx, event, kind, now);
+			const sentAt = await findFirstSendTime(ctx, event, kind, now);
 			const queuedAt = batch && batch.queuedAt <= now ? batch.queuedAt : undefined;
 			const scheduledAt = event.eventStart - REMINDER_LEAD_TIMES[kind];
 			if (
 				sentAt === undefined &&
 				queuedAt === undefined &&
-				(!event.remindersEnabled || !reminderPlanned(kind))
+				(!event.remindersEnabled || !isReminderPlanned(kind))
 			)
 				return null;
-			const at = sentAt ?? queuedAt ?? scheduledAt;
-			if (at < event.registrationOpens || at >= event.eventStart) return null;
+			const markedAt = sentAt ?? queuedAt ?? scheduledAt;
+			if (markedAt < event.registrationOpens || markedAt >= event.eventStart) return null;
 			let status = scheduledAt > now ? "Planlagt" : "Ingen registrert utsending";
 			if (queuedAt !== undefined) status = "Satt i kø";
 			if (sentAt !== undefined) status = "Utsending startet";
 			return {
 				kind,
-				at,
-				progress: (at - event.registrationOpens) / (event.eventStart - event.registrationOpens),
+				at: markedAt,
+				progress:
+					(markedAt - event.registrationOpens) / (event.eventStart - event.registrationOpens),
 				status,
 				planned: sentAt === undefined && queuedAt === undefined,
 			};
@@ -235,7 +243,7 @@ export const paceCurve = query({
 			ctx,
 			event,
 			now,
-			await pastCurvesBefore(ctx, Math.min(now, event.eventStart)),
+			await loadPastCurves(ctx, Math.min(now, event.eventStart)),
 		);
 		const limit = event.participationLimit;
 		const projecting =
@@ -244,16 +252,20 @@ export const paceCurve = query({
 			snapshot.registered > 0 &&
 			(snapshot.baseline?.size ?? 0) >= MIN_FORECAST_EVENTS;
 		const projected = projecting ? Math.round(snapshot.projectedFill * limit) : null;
-		const { entries } = await registrationHistory(ctx, eventId);
+		const { entries } = await loadRegistrationHistory(ctx, eventId);
 		const span = event.eventStart - event.registrationOpens;
-		const countAt = (progress: number) =>
+		const countSignups = (progress: number) =>
 			Math.max(
 				0,
-				seatDelta(entries.filter(({ at }) => at <= event.registrationOpens + span * progress)),
+				calculateSeatDelta(
+					entries.filter(({ at }) => at <= event.registrationOpens + span * progress),
+				),
 			);
-		const expectedAt = (progress: number) =>
-			snapshot.baseline ? Math.round(valueAt(snapshot.baseline.curve, progress) * limit) : null;
-		const projectedAt = (progress: number) => {
+		const calculateExpectedCount = (progress: number) =>
+			snapshot.baseline
+				? Math.round(interpolateCurve(snapshot.baseline.curve, progress) * limit)
+				: null;
+		const calculateProjectedCount = (progress: number) => {
 			if (projected === null) return null;
 			if (progress === snapshot.progress) return snapshot.registered;
 			if (progress < snapshot.progress) return null;
@@ -275,12 +287,12 @@ export const paceCurve = query({
 			.map((progress) => ({
 				progress,
 				at: event.registrationOpens + span * progress,
-				expected: expectedAt(progress),
-				actual: progress <= snapshot.progress ? countAt(progress) : null,
-				projected: projectedAt(progress),
+				expected: calculateExpectedCount(progress),
+				actual: progress <= snapshot.progress ? countSignups(progress) : null,
+				projected: calculateProjectedCount(progress),
 			}));
 
-		const company = await companyWithLogo(ctx, event.hostingCompany);
+		const company = await loadCompanyWithLogo(ctx, event.hostingCompany);
 		return {
 			title: event.title,
 			companyName: company.name,
@@ -289,15 +301,15 @@ export const paceCurve = query({
 			registered: snapshot.registered,
 			progress: snapshot.progress,
 			projected,
-			typical: expectedAt(1),
+			typical: calculateExpectedCount(1),
 			baselineSize: snapshot.baseline?.size ?? 0,
-			reminders: await reminderMarkers(ctx, event, now),
+			reminders: await loadReminderMarkers(ctx, event, now),
 			points,
 		};
 	},
 });
 
-async function activePopulation(ctx: QueryCtx, now: number) {
+async function loadActivePopulation(ctx: QueryCtx, now: number) {
 	const [current, recentlyGraduated] = await Promise.all([
 		ctx.db
 			.query("students")
@@ -314,34 +326,38 @@ async function activePopulation(ctx: QueryCtx, now: number) {
 	return [...current, ...recentlyGraduated];
 }
 
-export function studentLookup(ctx: QueryCtx, now: number, known: readonly Doc<"students">[] = []) {
+export function createStudentLookup(
+	ctx: QueryCtx,
+	now: number,
+	cachedStudents: readonly Doc<"students">[] = [],
+) {
 	const lookups = new Map<Id<"users">, Promise<Doc<"students"> | null>>(
-		known.map((student) => [student.userId, Promise.resolve(student)]),
+		cachedStudents.map((student) => [student.userId, Promise.resolve(student)]),
 	);
 	const lookup = (userId: Id<"users">) => {
-		const cached = lookups.get(userId) ?? studentForUser(ctx, userId);
+		const cached = lookups.get(userId) ?? findStudentByUser(ctx, userId);
 		lookups.set(userId, cached);
 		return cached;
 	};
 	return async (registrations: readonly Pick<AnalyticsRegistration, "userId">[]) => {
 		const userIds = [...new Set(registrations.map((registration) => registration.userId))];
 		const students = await Promise.all(userIds.map(lookup));
-		const byUser = new Map(
+		const studentByUserId = new Map(
 			students.filter((student) => student !== null).map((student) => [student.userId, student]),
 		);
 		return addStudyYear(
 			registrations
-				.map((registration) => byUser.get(registration.userId))
+				.map((registration) => studentByUserId.get(registration.userId))
 				.filter((student) => student !== undefined),
 			now,
 		);
 	};
 }
 
-export async function studentDirectory(ctx: QueryCtx, now: number) {
-	const active = await activePopulation(ctx, now);
+export async function loadStudentDirectory(ctx: QueryCtx, now: number) {
+	const active = await loadActivePopulation(ctx, now);
 	return {
 		population: addStudyYear(active, now),
-		findStudents: studentLookup(ctx, now, active),
+		findStudents: createStudentLookup(ctx, now, active),
 	};
 }

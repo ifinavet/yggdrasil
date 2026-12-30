@@ -25,7 +25,7 @@ export const deliver = workflow
 		);
 	});
 
-export function workflowByKey(ctx: QueryCtx | MutationCtx, idempotencyKey: string) {
+export function findWorkflowByKey(ctx: QueryCtx | MutationCtx, idempotencyKey: string) {
 	return ctx.db
 		.query("admissionWorkflows")
 		.withIndex("by_idempotencyKey", (q) => q.eq("idempotencyKey", idempotencyKey))
@@ -33,7 +33,7 @@ export function workflowByKey(ctx: QueryCtx | MutationCtx, idempotencyKey: strin
 }
 
 export async function startDelivery(ctx: MutationCtx, operation: Operation) {
-	const existing = await workflowByKey(ctx, operation.idempotencyKey);
+	const existing = await findWorkflowByKey(ctx, operation.idempotencyKey);
 	if (existing) return existing._id;
 	const workflowId = await workflow.start(
 		ctx,
@@ -84,7 +84,7 @@ export async function listActiveOperations(
 export const completed = internalMutation({
 	args: { workflowId: vWorkflowId, result: vResultValidator, context: v.string() },
 	handler: async (ctx, { workflowId, result, context: idempotencyKey }): Promise<void> => {
-		const ref = await workflowByKey(ctx, idempotencyKey);
+		const ref = await findWorkflowByKey(ctx, idempotencyKey);
 		const period = ref ? await ctx.db.get(ref.periodId) : null;
 		if (!period) {
 			await workflow.cleanup(ctx, workflowId);
@@ -106,7 +106,7 @@ export const retry = mutation({
 	args: { idempotencyKey: v.string() },
 	handler: async (ctx, { idempotencyKey }) => {
 		await requireRole(ctx, adminRoles);
-		const ref = await workflowByKey(ctx, idempotencyKey);
+		const ref = await findWorkflowByKey(ctx, idempotencyKey);
 		if (!ref) return { queued: false };
 		if ((await workflow.status(ctx, ref.workflowId)).type !== "failed") return { queued: false };
 		await workflow.restart(ctx, ref.workflowId, { from: 0 });

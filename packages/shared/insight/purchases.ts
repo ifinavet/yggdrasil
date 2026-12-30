@@ -1,14 +1,14 @@
 import { TOP_COMPANIES } from "../products/stats";
 import { sum } from "../utils/list";
-import { computeMedian, ratio } from "./calculations";
+import { calculateRatio, computeMedian } from "./calculations";
 import type { InsightCompany } from "./companies";
 import {
+	formatSemesterCode,
+	getInsightSemester,
+	getNextSemester,
+	getSemesterOrder,
 	type InsightSemester,
-	insightSemester,
-	nextSemester,
-	sameSemester,
-	semesterCode,
-	semesterOrder,
+	isSameSemester,
 } from "./semesters";
 
 export type CompanyOffer = {
@@ -42,23 +42,26 @@ export function getFirstPurchase(
 ): FirstPurchase | null {
 	const [first, ...later] = [...purchases].sort((a, b) => a.soldAt - b.soldAt);
 	if (!first || (knownSince !== undefined && knownSince < first.soldAt)) return null;
-	const semester = insightSemester(first.soldAt);
+	const semester = getInsightSemester(first.soldAt);
 	if (!semester) return null;
-	const following = nextSemester(semester);
-	const yearLater = nextSemester(following);
-	const measured = semesterOrder(yearLater) < semesterOrder(unfinished);
+	const following = getNextSemester(semester);
+	const yearLater = getNextSemester(following);
+	const measured = getSemesterOrder(yearLater) < getSemesterOrder(unfinished);
 	const returned = later.some(({ soldAt }) => {
-		const own = insightSemester(soldAt);
-		return own !== null && (sameSemester(own, following) || sameSemester(own, yearLater));
+		const saleSemester = getInsightSemester(soldAt);
+		return (
+			saleSemester !== null &&
+			(isSameSemester(saleSemester, following) || isSameSemester(saleSemester, yearLater))
+		);
 	});
 	return {
-		code: semesterCode(semester),
+		code: formatSemesterCode(semester),
 		product: first.product,
 		returned: measured ? returned : null,
 	};
 }
 
-export function returnsByFirstProduct(
+export function countReturnsByFirstProduct(
 	companies: readonly { firstPurchase: FirstPurchase | null }[],
 	scopeCode: string | null,
 ) {
@@ -80,7 +83,10 @@ export function returnsByFirstProduct(
 	);
 }
 
-export function topCompanyShare(companies: readonly Pick<InsightCompany, "sales">[], code: string) {
+export function calculateTopCompanyShare(
+	companies: readonly Pick<InsightCompany, "sales">[],
+	code: string,
+) {
 	const amounts = companies
 		.map(({ sales }) =>
 			sales.reduce((total, sale) => total + (sale.code === code ? sale.ore : 0), 0),
@@ -88,7 +94,7 @@ export function topCompanyShare(companies: readonly Pick<InsightCompany, "sales"
 		.filter((ore) => ore > 0)
 		.sort((a, b) => b - a);
 	const topOre = sum(amounts.slice(0, TOP_COMPANIES));
-	return { share: ratio(topOre, sum(amounts)), topOre, paying: amounts.length };
+	return { share: calculateRatio(topOre, sum(amounts)), topOre, paying: amounts.length };
 }
 
 export function sumSalesByProduct(

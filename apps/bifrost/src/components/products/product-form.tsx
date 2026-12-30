@@ -24,10 +24,10 @@ import { Heading } from "@workspace/ui/components/title";
 import { Plus, X } from "lucide-react";
 import type { ReactNode } from "react";
 import {
-	emptyTierFormValues,
+	buildEmptyTierValues,
+	calculateGrossOre,
+	calculateListingOre,
 	type ProductFormValues,
-	perListingOre,
-	priceWithVatOre,
 	validateProductForm,
 } from "./product-form-values";
 import { OfferPreviewPanel } from "./product-panels";
@@ -167,7 +167,7 @@ export default function ProductForm({
 													type="button"
 													variant="ghost"
 													size="sm"
-													onClick={() => tiersField.pushValue(emptyTierFormValues())}
+													onClick={() => tiersField.pushValue(buildEmptyTierValues())}
 												>
 													<Plus /> Legg til trinn
 												</Button>
@@ -213,7 +213,7 @@ export default function ProductForm({
 																	</form.Field>
 																</td>
 																<td className="text-muted-foreground tabular-nums">
-																	{formatOptionalNok(perListingOre(tier))}
+																	{formatOptionalNok(calculateListingOre(tier))}
 																</td>
 																<td>
 																	<Button
@@ -281,12 +281,14 @@ export default function ProductForm({
 												)}
 											</form.Field>
 										</div>
-										<form.Subscribe selector={(state) => priceWithVatOre(state.values)}>
-											{(withVat) =>
-												withVat !== undefined && (
+										<form.Subscribe selector={(state) => calculateGrossOre(state.values)}>
+											{(includesVat) =>
+												includesVat !== undefined && (
 													<Note>
 														Bedriften betaler{" "}
-														<strong className="tabular-nums">{formatNokFromOre(withVat)}</strong>{" "}
+														<strong className="tabular-nums">
+															{formatNokFromOre(includesVat)}
+														</strong>{" "}
 														inkl. mva.{priceNote && ` ${priceNote}`}
 													</Note>
 												)

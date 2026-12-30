@@ -4,8 +4,8 @@ export const MIN_APPLICANT_GROUP = 5;
 export const OTHER_APPLICANTS = "Andre";
 
 export function countAccepted(applications: number, accepted: number): number | null {
-	const others = applications - accepted;
-	return Math.min(accepted, others) < MIN_APPLICANT_GROUP ? null : accepted;
+	const rejectedCount = applications - accepted;
+	return Math.min(accepted, rejectedCount) < MIN_APPLICANT_GROUP ? null : accepted;
 }
 
 export function sumAdmissions(

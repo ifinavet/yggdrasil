@@ -2,8 +2,8 @@ import type { api } from "@workspace/backend/convex/api";
 import {
 	DATE_PATTERNS,
 	type EventSemester,
-	eventSemesterRange,
 	formatOsloDate,
+	getEventSemesterRange,
 } from "@workspace/shared/time";
 import type { FunctionReturnType } from "convex/server";
 
@@ -12,7 +12,7 @@ export type UpcomingEvent = UpcomingData["events"][number];
 export type EngagementAlert = UpcomingData["alerts"][number];
 export type UnregisterLog = FunctionReturnType<typeof api.engagement.queries.unregisterLog>;
 
-export function opensLabel(opensAt: number) {
+export function formatOpeningLabel(opensAt: number) {
 	return `Åpner ${formatOsloDate(opensAt, DATE_PATTERNS.shortDate)}`;
 }
 
@@ -23,12 +23,12 @@ export function followUpNote({ entries, topDestination, followUpMinutes }: Unreg
 
 export type SemesterOption = { semester: EventSemester; year: number };
 
-export function semesterValue({ semester, year }: SemesterOption) {
+export function formatSemesterValue({ semester, year }: SemesterOption) {
 	return `${year}-${semester}`;
 }
 
-export function startedSemesters(semesters: readonly SemesterOption[], now: number) {
+export function listStartedSemesters(semesters: readonly SemesterOption[], now: number) {
 	return semesters
-		.filter(({ semester, year }) => eventSemesterRange(semester, year).start <= now)
+		.filter(({ semester, year }) => getEventSemesterRange(semester, year).start <= now)
 		.reverse();
 }

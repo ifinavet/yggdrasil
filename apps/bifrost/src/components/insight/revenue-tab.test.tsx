@@ -1,5 +1,5 @@
-import { insightSemesters } from "@workspace/shared/insight";
-import { isSemesterRunning, latestSemester } from "@workspace/shared/time";
+import { listInsightSemesters } from "@workspace/shared/insight";
+import { getLatestSemester, isSemesterRunning } from "@workspace/shared/time";
 import type { ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -11,7 +11,7 @@ vi.mock("next/navigation", () => ({}));
 
 type RevenueData = ComponentProps<typeof RevenueTab>["data"];
 
-const budget = (overrides: Partial<RevenueData["budget"]>): RevenueData["budget"] => ({
+const createBudget = (overrides: Partial<RevenueData["budget"]>): RevenueData["budget"] => ({
 	target: { semester: "vår", year: 2027 },
 	applications: 0,
 	waiting: 0,
@@ -30,12 +30,12 @@ function render(now: number, next: Partial<RevenueData["budget"]>) {
 	const context: InsightContextValue = {
 		now,
 		minute: now,
-		semesters: insightSemesters(now),
-		open: latestSemester(now),
+		semesters: listInsightSemesters(now),
+		open: getLatestSemester(now),
 		running: isSemesterRunning(now),
 		scope: "all",
 		season: "all",
-		params: { get: () => null, update: vi.fn(), hrefWith: () => "/insight" },
+		params: { get: () => null, update: vi.fn(), buildHref: () => "/insight" },
 	};
 	const data: RevenueData = {
 		rows: [
@@ -58,8 +58,8 @@ function render(now: number, next: Partial<RevenueData["budget"]>) {
 				listingType,
 			})),
 		],
-		budget: budget(next),
-		openBudget: budget({ target: { semester: "høst", year: 2026 } }),
+		budget: createBudget(next),
+		openBudget: createBudget({ target: { semester: "høst", year: 2026 } }),
 		declines: { semesters: [], complete: true },
 		invoiced: { code: "H26", sentOre: 0, sent: 0, pendingOre: 0, pending: 0 },
 	};

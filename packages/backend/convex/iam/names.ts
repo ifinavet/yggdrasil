@@ -5,7 +5,7 @@ import { hasName } from "../users/names";
 
 type Account = Doc<"memberAccounts">;
 
-export async function accountName(
+export async function findAccountName(
 	ctx: QueryCtx,
 	{ userId, firstName = "", lastName = "" }: Account,
 ): Promise<Pick<Doc<"users">, "firstName" | "lastName">> {

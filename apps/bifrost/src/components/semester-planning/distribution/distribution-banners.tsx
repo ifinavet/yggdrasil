@@ -2,7 +2,7 @@ import type { Doc, Id } from "@workspace/backend/convex/dataModel";
 import { Note } from "@workspace/ui/components/note";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { daysList, formatMoment } from "../format";
+import { formatDayList, formatMoment } from "../format";
 import { StatusIcon } from "../status-badge";
 import { UnfinalizePlanButton } from "./finalize-plan-button";
 
@@ -66,7 +66,7 @@ export function DistributionBanners({
 						</Link>{" "}
 						ber om en annen dato
 						{requested.length > 0
-							? `: ${daysList(requested)}. Datoene er markert i raden.`
+							? `: ${formatDayList(requested)}. Datoene er markert i raden.`
 							: ". Velg en ny dato og send nytt tilbud."}
 					</Banner>
 				);

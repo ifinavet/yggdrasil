@@ -2,9 +2,9 @@ import { MINUTE_MS } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import { dueBoardReminder } from "../admissions/rules";
+import { findDueBoardReminder } from "../admissions/rules";
 import { isObsoleteNotice } from "../boardMeetings/notices";
-import { stalePlanningNotice } from "../events/planning/lifecycle";
+import { isStalePlanningNotice } from "../events/planning/lifecycle";
 import {
 	type ActionCtx,
 	internalAction,
@@ -12,9 +12,9 @@ import {
 	internalQuery,
 	type MutationCtx,
 } from "../functions";
-import { slackRetryDelayMs } from "../lib/slackRetry";
-import { slackConfig } from "./config";
-import { slackClient } from "./slack";
+import { calculateSlackRetryDelayMs } from "../lib/slackRetry";
+import { readSlackConfig } from "./config";
+import { createSlackClient } from "./slack";
 
 const messageArgs = {
 	channel: v.string(),
@@ -34,7 +34,7 @@ export async function enqueueSystemMessage(ctx: MutationCtx, args: MessageArgs, 
 		.unique();
 	if (existing?.status === "sent") return null;
 	if (existing?.status === "cancelled") {
-		if (await obsolete(ctx, existing)) return null;
+		if (await isObsoleteDelivery(ctx, existing)) return null;
 		await ctx.db.patch(existing._id, {
 			status: "pending",
 			nextAttemptAt: Date.now(),
@@ -61,19 +61,20 @@ export const enqueue = internalMutation({
 		enqueueSystemMessage(ctx, args, false),
 });
 
-async function obsolete(ctx: MutationCtx, item: Doc<"slackSystemDeliveries">) {
+async function isObsoleteDelivery(ctx: MutationCtx, item: Doc<"slackSystemDeliveries">) {
 	const admission = /^admissions:(deadline|retention|incomplete):(.+)$/.exec(item.clientMsgId);
 	if (admission) {
 		const id = ctx.db.normalizeId("admissionPeriods", admission[2] ?? "");
 		const period = id && (await ctx.db.get(id));
 		if (!period) return true;
-		if (admission[1] !== "incomplete") return dueBoardReminder(period, Date.now()) !== admission[1];
+		if (admission[1] !== "incomplete")
+			return findDueBoardReminder(period, Date.now()) !== admission[1];
 		return period.closeSummary?.ready === period.closeSummary?.accepted;
 	}
 	if (item.clientMsgId.startsWith("planning:")) {
 		const [, rawId, ...key] = item.clientMsgId.split(":");
 		const id = ctx.db.normalizeId("events", rawId ?? "");
-		return !id || (await stalePlanningNotice(ctx, id, `planning:${key.join(":")}`));
+		return !id || (await isStalePlanningNotice(ctx, id, `planning:${key.join(":")}`));
 	}
 	const boardMeeting = /^board-meeting:([^:]+):(\d+)$/.exec(item.clientMsgId);
 	if (boardMeeting) {
@@ -108,7 +109,7 @@ export const claim = internalMutation({
 			(item.leaseUntil ?? 0) > Date.now()
 		)
 			return null;
-		if (await obsolete(ctx, item)) {
+		if (await isObsoleteDelivery(ctx, item)) {
 			await ctx.db.patch(id, { status: "cancelled" });
 			return null;
 		}
@@ -144,7 +145,7 @@ export const complete = internalMutation({
 			...(error !== undefined
 				? {
 						lastError: error,
-						nextAttemptAt: Date.now() + slackRetryDelayMs(item.attempts),
+						nextAttemptAt: Date.now() + calculateSlackRetryDelayMs(item.attempts),
 					}
 				: { status: "sent" as const, sentAt: Date.now(), lastError: undefined }),
 		});
@@ -163,13 +164,13 @@ export const pending = internalQuery({
 });
 
 async function deliver(ctx: ActionCtx, id: Id<"slackSystemDeliveries">) {
-	const config = slackConfig();
+	const config = readSlackConfig();
 	if (!config) return;
 	const token = crypto.randomUUID();
 	const item = await ctx.runMutation(internal.iam.notifications.claim, { id, token });
 	if (!item) return;
 	try {
-		const slack = slackClient(config);
+		const slack = createSlackClient(config);
 		const recover = item.attempts > 0 || item.since < item._creationTime;
 		if (!recover || !(await slack.hasMessage(item.channel, item.clientMsgId, item.since)))
 			await slack.postMessage(item.channel, item.text, item.clientMsgId, true);

@@ -21,7 +21,7 @@ type CommentField = {
 	requiredMessage?: string;
 };
 
-function commentSchema(comment: CommentField | undefined) {
+function buildCommentSchema(comment: CommentField | undefined) {
 	const text = z
 		.string()
 		.trim()
@@ -62,7 +62,7 @@ export function ConfirmDialog({
 }>) {
 	const form = useForm({
 		defaultValues: { comment: "" },
-		validators: { onSubmit: commentSchema(comment) },
+		validators: { onSubmit: buildCommentSchema(comment) },
 		onSubmit: async ({ value, formApi }) => {
 			if (disabled) return;
 			const trimmed = value.comment.trim();

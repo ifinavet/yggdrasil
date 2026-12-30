@@ -38,8 +38,8 @@ export async function getFeedbackInviteAccess(
 	if (event?.feedbackEnabled !== true) return { status: "unavailable" } as const;
 	if (campaign.status === "closed" || campaign.status === "cancelled" || now >= campaign.closesAt)
 		return { status: "closed" } as const;
-	const opensWithCampaign = invite.sentBy === undefined;
-	if (opensWithCampaign && (campaign.status !== "open" || now < campaign.opensAt))
+	const isAutomaticInvite = invite.sentBy === undefined;
+	if (isAutomaticInvite && (campaign.status !== "open" || now < campaign.opensAt))
 		return { status: "not-open" } as const;
 	const previousResponse = await ctx.db
 		.query("formResponses")
@@ -72,17 +72,17 @@ export async function getFeedbackTokenForm(
 	ctx: QueryCtx,
 	{ token, now }: { token: string; now: number },
 ) {
-	return feedbackForm(await getFeedbackTokenAccess(ctx, token, now));
+	return buildFormResponse(await getFeedbackTokenAccess(ctx, token, now));
 }
 
 export async function getOwnFeedbackInviteForm(
 	ctx: QueryCtx,
 	{ inviteId, now }: { inviteId: string; now: number },
 ) {
-	return feedbackForm(await getOwnFeedbackInviteAccess(ctx, inviteId, now));
+	return buildFormResponse(await getOwnFeedbackInviteAccess(ctx, inviteId, now));
 }
 
-function feedbackForm(access: FeedbackAccess) {
+function buildFormResponse(access: FeedbackAccess) {
 	if (access.status !== "open") return access;
 	return {
 		status: "open" as const,

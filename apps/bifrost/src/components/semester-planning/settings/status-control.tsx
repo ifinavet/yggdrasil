@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { Switch } from "@workspace/ui/components/switch";
@@ -12,7 +12,7 @@ import { toast } from "sonner";
 
 type Status = Doc<"semesters">["status"];
 
-function doneMessage(from: Status, to: Status): string {
+function formatStatusMessage(from: Status, to: Status): string {
 	if (to === "open") return "Semesteret er åpnet for søknader.";
 	if (to === "closed") return "Semesteret er låst.";
 	return from === "closed"
@@ -20,7 +20,7 @@ function doneMessage(from: Status, to: Status): string {
 		: "Semesteret tar ikke lenger imot søknader.";
 }
 
-function statusHelp(semester: Doc<"semesters">) {
+function formatStatusHelp(semester: Doc<"semesters">) {
 	if (semester.status === "open") return "Skjemaet på Hugin tar imot søknader";
 	if (semester.status === "closed") return "Semesteret er over og låst";
 	if (!semester.applicationDeadline) return "Sett søknadsfrist først";
@@ -37,10 +37,10 @@ export function StatusControl({ semester }: Readonly<{ semester: Doc<"semesters"
 		setPending(true);
 		try {
 			await setStatus({ semesterId: semester._id, status });
-			toast.success(doneMessage(semester.status, status));
+			toast.success(formatStatusMessage(semester.status, status));
 		} catch (error) {
 			toast.error("Kunne ikke endre status", {
-				description: convexErrorMessage(error, "Prøv igjen."),
+				description: getConvexErrorMessage(error, "Prøv igjen."),
 			});
 		} finally {
 			setPending(false);
@@ -53,7 +53,7 @@ export function StatusControl({ semester }: Readonly<{ semester: Doc<"semesters"
 				<p id="semester-status-label" className="text-sm font-medium">
 					Åpne for søknader
 				</p>
-				<p className="text-xs text-muted-foreground">{statusHelp(semester)}</p>
+				<p className="text-xs text-muted-foreground">{formatStatusHelp(semester)}</p>
 			</div>
 			{semester.status === "closed" ? (
 				<Button

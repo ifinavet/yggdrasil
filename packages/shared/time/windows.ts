@@ -7,11 +7,11 @@ import { isIsoDate, toIsoDay } from "./semester";
 export type TimeInterval = Readonly<{ start: number; end: number }>;
 export type LocalMinuteWindow = TimeInterval & Readonly<{ day: string }>;
 
-export function hourStart(timestamp: number) {
+export function getHourStart(timestamp: number) {
 	return Math.floor(timestamp / HOUR_MS) * HOUR_MS;
 }
 
-export function hoursBetween(from: number, to: number) {
+export function calculateHourSpan(from: number, to: number) {
 	return (to - from) / HOUR_MS;
 }
 
@@ -32,7 +32,7 @@ export function isValidTimeWindows(windows: readonly LocalMinuteWindow[], maxWin
 	);
 }
 
-export function localDateAndMinute(
+export function getLocalDateMinute(
 	timestamp: number,
 	timeZone: string,
 ): Readonly<{ day: string; minute: number }> {
@@ -41,16 +41,16 @@ export function localDateAndMinute(
 	return { day: day ?? "", minute: (hour ?? 0) * 60 + (minute ?? 0) };
 }
 
-export function localWindow(
+export function buildLocalWindow(
 	timestamp: number,
 	durationMinutes: number,
 	timeZone: string,
 ): LocalMinuteWindow {
-	const { day, minute } = localDateAndMinute(timestamp, timeZone);
+	const { day, minute } = getLocalDateMinute(timestamp, timeZone);
 	return { day, start: minute, end: minute + durationMinutes };
 }
 
-export function calendarDaysBetween(firstDay: string, lastDay: string, timeZone: string): string[] {
+export function listCalendarDays(firstDay: string, lastDay: string, timeZone: string): string[] {
 	const [firstYear = 0, firstMonth = 1, firstDate = 1] = firstDay.split("-").map(Number);
 	const [lastYear = 0, lastMonth = 1, lastDate = 1] = lastDay.split("-").map(Number);
 	const first = new TZDate(firstYear, firstMonth - 1, firstDate, timeZone);
@@ -58,8 +58,8 @@ export function calendarDaysBetween(firstDay: string, lastDay: string, timeZone:
 	return eachDayOfInterval({ start: first, end: last }).map(toIsoDay);
 }
 
-export function weekdaysBetween(firstDay: string, lastDay: string, timeZone: string): string[] {
-	return calendarDaysBetween(firstDay, lastDay, timeZone).filter((day) =>
+export function listWeekdays(firstDay: string, lastDay: string, timeZone: string): string[] {
+	return listCalendarDays(firstDay, lastDay, timeZone).filter((day) =>
 		WORKDAYS.includes(new Date(`${day}T12:00:00Z`).getUTCDay()),
 	);
 }
@@ -68,23 +68,23 @@ export function overlaps(a: LocalMinuteWindow, b: LocalMinuteWindow): boolean {
 	return a.day === b.day && a.start < b.end && b.start < a.end;
 }
 
-export function coversWindow(
+export function isWindowCovered(
 	windows: readonly LocalMinuteWindow[],
 	target: LocalMinuteWindow,
 ): boolean {
-	return coversInterval(
+	return isIntervalCovered(
 		windows.filter((window) => window.day === target.day),
 		target,
 	);
 }
 
-export function coversInterval(windows: readonly TimeInterval[], target: TimeInterval): boolean {
-	let coveredUntil = target.start;
+export function isIntervalCovered(windows: readonly TimeInterval[], target: TimeInterval): boolean {
+	let coverageEnd = target.start;
 	const ordered = [...windows].sort((a, b) => a.start - b.start);
 	for (const window of ordered) {
-		if (window.start > coveredUntil) return false;
-		coveredUntil = Math.max(coveredUntil, window.end);
-		if (coveredUntil >= target.end) return true;
+		if (window.start > coverageEnd) return false;
+		coverageEnd = Math.max(coverageEnd, window.end);
+		if (coverageEnd >= target.end) return true;
 	}
 	return false;
 }

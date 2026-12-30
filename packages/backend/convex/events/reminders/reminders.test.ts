@@ -27,7 +27,7 @@ async function setupEvent(overrides: EventOverrides = {}) {
 	return { t, companyId, eventId };
 }
 
-async function queuedReminders(t: TestBackend) {
+async function listQueuedReminders(t: TestBackend) {
 	return t.run(async (ctx) => {
 		const jobs = await ctx.db.system.query("_scheduled_functions").collect();
 		return jobs
@@ -36,7 +36,7 @@ async function queuedReminders(t: TestBackend) {
 	});
 }
 
-async function internalClient(t: TestBackend, email = "internal@example.test") {
+async function createInternalClient(t: TestBackend, email = "internal@example.test") {
 	const user = await insertUser(t, email);
 	await grantRole(t, user._id, "internal");
 	return { user, client: asUser(t, user) };
@@ -64,14 +64,14 @@ async function insertDelivery(t: TestBackend, eventId: Id<"events">, sent: boole
 	});
 }
 
-async function systemAlerts(t: TestBackend) {
+async function listSystemAlerts(t: TestBackend) {
 	return t.run((ctx) => ctx.db.query("slackSystemDeliveries").collect());
 }
 
 describe("approveEventReminder", () => {
 	it("saves the info and queues the reminder once", async () => {
 		const { t, eventId } = await setupEvent({ eventStart: Date.now() + 2 * DAY_IN_MS });
-		const { user, client } = await internalClient(t);
+		const { user, client } = await createInternalClient(t);
 		await registerStudent(t, eventId);
 		const { approveEventReminder } = api.events.reminders.mutations;
 
@@ -81,7 +81,7 @@ describe("approveEventReminder", () => {
 		);
 
 		expect(message).toContain("allerede sendt");
-		expect(await queuedReminders(t)).toEqual([{ eventId, kind: "twoDays" }]);
+		expect(await listQueuedReminders(t)).toEqual([{ eventId, kind: "twoDays" }]);
 		expect(await client.query(api.events.reminders.queries.getEventReminders, { eventId })).toEqual(
 			{
 				sendable: true,
@@ -105,7 +105,7 @@ describe("approveEventReminder", () => {
 			}),
 		);
 		expect(message).toContain("Du har ikke tilgang");
-		expect(await queuedReminders(t)).toEqual([]);
+		expect(await listQueuedReminders(t)).toEqual([]);
 	});
 
 	it("sends for an event whose reminders were switched off and switches them on", async () => {
@@ -113,19 +113,19 @@ describe("approveEventReminder", () => {
 			eventStart: Date.now() + 2 * DAY_IN_MS,
 			remindersEnabled: false,
 		});
-		const { client } = await internalClient(t);
+		const { client } = await createInternalClient(t);
 		await registerStudent(t, eventId);
 		await client.mutation(api.events.reminders.mutations.approveEventReminder, {
 			eventId,
 			text: "",
 		});
-		expect(await queuedReminders(t)).toEqual([{ eventId, kind: "twoDays" }]);
+		expect(await listQueuedReminders(t)).toEqual([{ eventId, kind: "twoDays" }]);
 		expect(await t.run((ctx) => ctx.db.get(eventId))).toMatchObject({ remindersEnabled: true });
 	});
 
 	it("refuses events that are hidden, external or started", async () => {
 		const { t, companyId } = await setup();
-		const { client } = await internalClient(t);
+		const { client } = await createInternalClient(t);
 		const soon = Date.now() + DAY_IN_MS;
 		const events = await Promise.all([
 			insertEvent(t, companyId, { eventStart: soon, remindersEnabled: true, published: false }),
@@ -136,22 +136,22 @@ describe("approveEventReminder", () => {
 			await expect(
 				client.mutation(api.events.reminders.mutations.approveEventReminder, { eventId, text: "" }),
 			).rejects.toThrow();
-		expect(await queuedReminders(t)).toEqual([]);
+		expect(await listQueuedReminders(t)).toEqual([]);
 	});
 
 	it("refuses an event nobody is registered for", async () => {
 		const { t, eventId } = await setupEvent({ eventStart: Date.now() + DAY_IN_MS });
-		const { client } = await internalClient(t);
+		const { client } = await createInternalClient(t);
 		const message = await getRefusalMessage(
 			client.mutation(api.events.reminders.mutations.approveEventReminder, { eventId, text: "" }),
 		);
 		expect(message).toContain("Ingen er påmeldt");
-		expect(await queuedReminders(t)).toEqual([]);
+		expect(await listQueuedReminders(t)).toEqual([]);
 	});
 
 	it("rejects info over the length limit", async () => {
 		const { t, eventId } = await setupEvent({ eventStart: Date.now() + DAY_IN_MS });
-		const { client } = await internalClient(t);
+		const { client } = await createInternalClient(t);
 		await expect(
 			client.mutation(api.events.reminders.mutations.saveReminderInfo, {
 				eventId,
@@ -164,15 +164,15 @@ describe("approveEventReminder", () => {
 describe("retryEventReminder", () => {
 	it("queues the approved reminder again until a mail is delivered", async () => {
 		const { t, eventId } = await setupEvent({ eventStart: Date.now() + DAY_IN_MS });
-		const { client } = await internalClient(t);
+		const { client } = await createInternalClient(t);
 		await insertDelivery(t, eventId, false);
 		await client.mutation(api.events.reminders.mutations.retryEventReminder, { eventId });
-		expect(await queuedReminders(t)).toEqual([{ eventId, kind: "twoDays" }]);
+		expect(await listQueuedReminders(t)).toEqual([{ eventId, kind: "twoDays" }]);
 	});
 
 	it("refuses unapproved and delivered reminders", async () => {
 		const { t, companyId, eventId } = await setupEvent({ eventStart: Date.now() + DAY_IN_MS });
-		const { client } = await internalClient(t);
+		const { client } = await createInternalClient(t);
 		await registerStudent(t, eventId);
 		const { retryEventReminder } = api.events.reminders.mutations;
 		expect(await getRefusalMessage(client.mutation(retryEventReminder, { eventId }))).toContain(
@@ -186,7 +186,7 @@ describe("retryEventReminder", () => {
 		expect(
 			await getRefusalMessage(client.mutation(retryEventReminder, { eventId: delivered })),
 		).toContain("allerede sendt");
-		expect(await queuedReminders(t)).toEqual([]);
+		expect(await listQueuedReminders(t)).toEqual([]);
 	});
 });
 
@@ -195,7 +195,7 @@ describe("alertMissingReminders", () => {
 		const { t, eventId } = await setupEvent({ eventStart: Date.now() - HOUR_IN_MS });
 		await t.mutation(internal.events.reminders.mutations.alertMissingReminders, {});
 		await t.mutation(internal.events.reminders.mutations.alertMissingReminders, {});
-		const alerts = await systemAlerts(t);
+		const alerts = await listSystemAlerts(t);
 		expect(alerts).toHaveLength(1);
 		expect(alerts[0]?.clientMsgId).toContain(eventId);
 		expect(alerts[0]?.text).toContain("🚨 *Ingen påminnelsesmail ble sendt*");
@@ -206,7 +206,7 @@ describe("alertMissingReminders", () => {
 		const { t, eventId } = await setupEvent({ eventStart: Date.now() - HOUR_IN_MS });
 		await insertDelivery(t, eventId, false);
 		await t.mutation(internal.events.reminders.mutations.alertMissingReminders, {});
-		const alerts = await systemAlerts(t);
+		const alerts = await listSystemAlerts(t);
 		expect(alerts).toHaveLength(1);
 		expect(alerts[0]?.text).toContain("ble godkjent, men ingen mail ble levert");
 	});
@@ -228,14 +228,14 @@ describe("alertMissingReminders", () => {
 			externalEvent: true,
 		});
 		await t.mutation(internal.events.reminders.mutations.alertMissingReminders, {});
-		expect(await systemAlerts(t)).toEqual([]);
+		expect(await listSystemAlerts(t)).toEqual([]);
 	});
 });
 
 describe("getOwnReminderInfo", () => {
 	it("shows the info only to registered students", async () => {
 		const { t, eventId } = await setupEvent({ eventStart: Date.now() + DAY_IN_MS });
-		const { client } = await internalClient(t);
+		const { client } = await createInternalClient(t);
 		await client.mutation(api.events.reminders.mutations.saveReminderInfo, {
 			eventId,
 			text: "Last ned Docker.",
@@ -256,7 +256,7 @@ describe("getOwnReminderInfo", () => {
 describe("getEventReminders", () => {
 	it("is not sendable once the event has started", async () => {
 		const { t, eventId } = await setupEvent({ eventStart: Date.now() - HOUR_IN_MS });
-		const { client } = await internalClient(t);
+		const { client } = await createInternalClient(t);
 		expect(
 			await client.query(api.events.reminders.queries.getEventReminders, { eventId }),
 		).toMatchObject({ sendable: false, approvedAt: null, delivered: false });
@@ -264,7 +264,7 @@ describe("getEventReminders", () => {
 
 	it("reports delivery once a mail is sent", async () => {
 		const { t, eventId } = await setupEvent({ eventStart: Date.now() + DAY_IN_MS });
-		const { client } = await internalClient(t);
+		const { client } = await createInternalClient(t);
 		await insertDelivery(t, eventId, true);
 		expect(
 			await client.query(api.events.reminders.queries.getEventReminders, { eventId }),
@@ -275,7 +275,7 @@ describe("getEventReminders", () => {
 describe("previewEventReminder", () => {
 	it("renders markdown links and escapes raw html", async () => {
 		const { t, eventId } = await setupEvent({ eventStart: Date.now() + DAY_IN_MS });
-		const { client } = await internalClient(t);
+		const { client } = await createInternalClient(t);
 		const preview = await client.action(api.events.reminders.emails.previewEventReminder, {
 			eventId,
 			info: "Last ned [Docker](https://docker.com).\n<script>alert(1)</script>\n[x](javascript:alert(1))",
@@ -288,7 +288,7 @@ describe("previewEventReminder", () => {
 
 	it("renders the draft info for internals only", async () => {
 		const { t, eventId } = await setupEvent({ eventStart: Date.now() + DAY_IN_MS });
-		const { client } = await internalClient(t);
+		const { client } = await createInternalClient(t);
 		const preview = await client.action(api.events.reminders.emails.previewEventReminder, {
 			eventId,
 			info: "Ta med PC.",

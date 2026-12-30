@@ -18,12 +18,12 @@ const TEAM = {
 	orgResponsibleName: "Nora Berg",
 };
 
-function applicationDay(team: object): PlanDay {
+function createApplicationDay(team: object): PlanDay {
 	const row = { _id: "row", companyName: "Solvik AS", status: "confirmed", ...team };
 	return { kind: "assigned", date: DATE, row: row as unknown as PlanRow };
 }
 
-function eventDay(team: object): PlanDay {
+function createEventDay(team: object): PlanDay {
 	const event = {
 		_id: "event",
 		eventId: "event",
@@ -34,7 +34,7 @@ function eventDay(team: object): PlanDay {
 	return { kind: "event", date: DATE, event: event as unknown as PlanEventRow, extraDay: false };
 }
 
-const people = (day: PlanDay) =>
+const renderNames = (day: PlanDay) =>
 	[
 		...renderToStaticMarkup(<PlanCards days={[day]} showContactDetails={false} />).matchAll(
 			/<span class="truncate">([^<]*)<\/span>/g,
@@ -42,17 +42,17 @@ const people = (day: PlanDay) =>
 	].map(([, name]) => name);
 
 describe.each([
-	["application", applicationDay],
-	["event", eventDay],
+	["application", createApplicationDay],
+	["event", createEventDay],
 ])("the team on an %s card", (_kind, day) => {
 	it("lists the kontaktperson, the medhjelpere and the org-ansvarlig in that order", () => {
-		expect(people(day(TEAM))).toEqual([
+		expect(renderNames(day(TEAM))).toEqual([
 			"Sara Kristiansen",
 			"Ola Nordmann",
 			"Kari Hansen",
 			"Nora Berg",
 		]);
-		expect(people(day({ ...NOBODY, orgResponsibleName: "Nora Berg" }))).toEqual(["Nora Berg"]);
+		expect(renderNames(day({ ...NOBODY, orgResponsibleName: "Nora Berg" }))).toEqual(["Nora Berg"]);
 	});
 
 	it("leaves the section out when nobody is on the team", () => {

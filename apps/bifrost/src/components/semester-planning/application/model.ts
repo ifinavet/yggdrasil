@@ -49,7 +49,7 @@ export function moveConsequence(
 	return "";
 }
 
-export function freeDates({ dates, takenBy }: SemesterContext): Set<string> {
+export function collectFreeDates({ dates, takenBy }: SemesterContext): Set<string> {
 	return new Set(
 		dates
 			.filter((date) => date.closedLabel === undefined && !takenBy.has(date.date))
@@ -57,7 +57,7 @@ export function freeDates({ dates, takenBy }: SemesterContext): Set<string> {
 	);
 }
 
-export function latestOffer(offers: Doc<"companyApplicationOffers">[]) {
+export function findLatestOffer(offers: Doc<"companyApplicationOffers">[]) {
 	return offers.reduce<Doc<"companyApplicationOffers"> | undefined>(
 		(latest, offer) => (!latest || offer.sentAt > latest.sentAt ? offer : latest),
 		undefined,

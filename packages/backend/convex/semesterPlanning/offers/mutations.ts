@@ -7,12 +7,12 @@ import { findProduct } from "../../products/helpers";
 import { requireEditorActor, transitionApplicationStatus } from "../applicationLifecycle";
 import { requireApplication } from "../applications/helper";
 import { declineReason } from "../schema";
-import { requireSemester, termsLink } from "../semesters/helper";
+import { buildTermsLink, requireSemester } from "../semesters/helper";
 import {
 	findLatestOffer,
 	findOfferByToken,
 	findUnansweredOffer,
-	requestableDates,
+	listRequestableDates,
 	requireAnswerableOffer,
 } from "./helper";
 
@@ -81,7 +81,7 @@ export const accept = mutation({
 		await ctx.db.patch(offer._id, {
 			status: "accepted",
 			respondedAt: Date.now(),
-			...(termsLink(semester) ? { acceptedTermsUrl: termsLink(semester) } : {}),
+			...(buildTermsLink(semester) ? { acceptedTermsUrl: buildTermsLink(semester) } : {}),
 		});
 		await transitionApplicationStatus(
 			ctx,
@@ -107,21 +107,21 @@ export const requestNewDate = mutation({
 		if (offer.status === "new_date_requested")
 			throw new ConvexError(NEW_DATE_ALREADY_REQUESTED_MESSAGE);
 
-		const wanted = [...new Set(dates)];
-		if (wanted.length < 1 || wanted.length > MAX_REQUESTED_DATES) {
+		const uniqueDates = [...new Set(dates)];
+		if (uniqueDates.length < 1 || uniqueDates.length > MAX_REQUESTED_DATES) {
 			throw new ConvexError("Velg mellom én og ti datoer.");
 		}
 		const trimmed = trimCompanyComment(comment);
 
-		const open = new Set(await requestableDates(ctx, application));
-		if (!wanted.every((date) => open.has(date))) {
+		const open = new Set(await listRequestableDates(ctx, application));
+		if (!uniqueDates.every((date) => open.has(date))) {
 			throw new ConvexError("Velg blant datoene i semesteret.");
 		}
 
 		await ctx.db.patch(offer._id, {
 			status: "new_date_requested",
 			respondedAt: Date.now(),
-			requestedDates: wanted,
+			requestedDates: uniqueDates,
 		});
 		await transitionApplicationStatus(
 			ctx,
@@ -142,10 +142,10 @@ export const decline = mutation({
 	args: { token: v.string(), comment: v.optional(v.string()), reason: v.optional(declineReason) },
 	returns: v.null(),
 	handler: async (ctx, { token, comment, reason }) => {
-		const found = await findOfferByToken(ctx, token);
-		if (found?.status === "declined") return null;
+		const offerMatch = await findOfferByToken(ctx, token);
+		if (offerMatch?.status === "declined") return null;
 
-		const { offer, application } = await requireAnswerableOffer(ctx, found);
+		const { offer, application } = await requireAnswerableOffer(ctx, offerMatch);
 		if (offer.status === "accepted") {
 			throw new ConvexError(
 				"Dere har allerede godtatt tilbudet. Ta kontakt med bedriftskontakten for å avlyse.",

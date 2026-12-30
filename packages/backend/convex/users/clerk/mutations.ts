@@ -4,18 +4,18 @@ import { ConvexError, type Validator, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { eraseConversations } from "../../assistant/conversations";
-import { userByExternalId } from "../../auth/currentUser";
+import { findUserByExternalId } from "../../auth/currentUser";
 import { removeStraffepils } from "../../boardMeetings/straffepils";
 import { purge, withDeleted } from "../../deletions/database";
 import { logRegistrationChange, refreshTouched, type TouchedEvents } from "../../engagement/log";
 import { fillOpenSeats } from "../../events/registrations/mutations";
 import { internalMutation, type MutationCtx } from "../../functions";
 import { activateOnSignIn } from "../../iam/lifecycle";
-import { sha256 } from "../../lib/tokens";
+import { hashSha256 } from "../../lib/tokens";
 import { removeFavorites } from "../../pages/favorites";
 import { removeSeenGuideSteps } from "../guides/mutations";
-import { fullName } from "../names";
-import { offboardIfJustRemoved } from "../organization/undo";
+import { formatFullName } from "../names";
+import { offboardRemovedMember } from "../organization/undo";
 
 const ANONYMIZED_USER = {
 	email: "",
@@ -27,7 +27,7 @@ const ANONYMIZED_USER = {
 };
 
 async function wasDeleted(ctx: MutationCtx, externalId: string): Promise<boolean> {
-	const hash = await sha256(externalId);
+	const hash = await hashSha256(externalId);
 	return (
 		(await ctx.db
 			.query("deletedClerkUsers")
@@ -53,10 +53,10 @@ export const upsertFromClerk = internalMutation({
 			locked: data.locked,
 		};
 
-		const user = await userByExternalId(ctx, data.id);
+		const user = await findUserByExternalId(ctx, data.id);
 		const userId = user?._id ?? (await ctx.db.insert("users", userAttributes));
 		if (user) {
-			const { firstName, lastName } = fullName(userAttributes) ? userAttributes : user;
+			const { firstName, lastName } = formatFullName(userAttributes) ? userAttributes : user;
 			await ctx.db.patch(user._id, { ...userAttributes, firstName, lastName });
 		}
 
@@ -66,7 +66,7 @@ export const upsertFromClerk = internalMutation({
 	},
 });
 
-export const createIfNotExists = internalMutation({
+export const createMissingUser = internalMutation({
 	args: {
 		externalId: v.string(),
 		firstName: v.string(),
@@ -78,7 +78,7 @@ export const createIfNotExists = internalMutation({
 		if (await wasDeleted(ctx, externalId)) {
 			throw new ConvexError("Denne brukeren er slettet.");
 		}
-		const user = await userByExternalId(ctx, externalId);
+		const user = await findUserByExternalId(ctx, externalId);
 
 		if (!user) {
 			console.warn(`User for externalId ${externalId} not found, creating...`);
@@ -174,13 +174,13 @@ export const anonymizeFormResponses = internalMutation({
 		const responses = await ctx.db.query("formResponses").paginate({ cursor, numItems: 100 });
 		for (const response of responses.page) {
 			const { userId, ...data } = response.data;
-			if (typeof userId === "string" && (await sha256(userId)) === externalIdHash) {
+			if (typeof userId === "string" && (await hashSha256(userId)) === externalIdHash) {
 				await ctx.db.patch(response._id, { data });
 			}
 			if (
 				"userId" in response &&
 				response.userId !== undefined &&
-				(await sha256(response.userId)) === externalIdHash
+				(await hashSha256(response.userId)) === externalIdHash
 			) {
 				await ctx.db.patch(response._id, { userId: undefined });
 			}
@@ -198,17 +198,17 @@ export const deleteFromClerk = internalMutation({
 	args: { clerkUserId: v.string() },
 	async handler(ctx, { clerkUserId }) {
 		if (await wasDeleted(ctx, clerkUserId)) return;
-		const externalIdHash = await sha256(clerkUserId);
+		const externalIdHash = await hashSha256(clerkUserId);
 		await ctx.db.insert("deletedClerkUsers", { externalIdHash });
 		await ctx.runMutation(internal.users.clerk.mutations.anonymizeFormResponses, {
 			externalIdHash,
 			cursor: null,
 		});
-		const user = await userByExternalId(ctx, clerkUserId);
+		const user = await findUserByExternalId(ctx, clerkUserId);
 
 		if (user === null) return;
 
-		await offboardIfJustRemoved(ctx, user._id);
+		await offboardRemovedMember(ctx, user._id);
 		await revokeAccessRights(ctx, user._id);
 		await removeInternalPositions(ctx, user._id);
 		await removeStudentProfiles(ctx, user._id);
@@ -224,3 +224,5 @@ export const deleteFromClerk = internalMutation({
 		await cleanRegistrations(ctx, user._id);
 	},
 });
+
+export { createMissingUser as createIfNotExists };

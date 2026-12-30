@@ -1,7 +1,7 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { internalQuery, query } from "../functions";
-import { companyByOrgNumber, publicCompany, withLogoUrl } from "./helper";
+import { findCompanyByOrgNumber, pickPublicFields, withLogoUrl } from "./helper";
 
 export const getAllPaged = query({
 	args: { paginationOpts: paginationOptsValidator },
@@ -15,7 +15,7 @@ export const getAllPaged = query({
 export const getAll = query({
 	handler: async (ctx) => {
 		const companies = await ctx.db.query("companies").collect();
-		return companies.map(publicCompany);
+		return companies.map(pickPublicFields);
 	},
 });
 
@@ -50,7 +50,7 @@ export const registeredOptions = internalQuery({
 	returns: v.array(pickerOption),
 	handler: async (ctx, { orgNumbers }) => {
 		const companies = await Promise.all(
-			orgNumbers.map((orgNumber) => companyByOrgNumber(ctx, Number(orgNumber))),
+			orgNumbers.map((orgNumber) => findCompanyByOrgNumber(ctx, Number(orgNumber))),
 		);
 		return companies
 			.filter((company) => company !== null)
@@ -77,7 +77,7 @@ export const getMainSponsor = query({
 			throw new Error(`Image URL for logo with ID ${companyImage.image} not found`);
 		}
 
-		return { ...publicCompany(mainSponsor), imageUrl };
+		return { ...pickPublicFields(mainSponsor), imageUrl };
 	},
 });
 
@@ -101,7 +101,7 @@ export const getById = query({
 			throw new Error(`Image URL for logo with ID ${companyImage.image} not found`);
 		}
 
-		return { ...publicCompany(company), imageUrl };
+		return { ...pickPublicFields(company), imageUrl };
 	},
 });
 
@@ -114,7 +114,7 @@ export const searchByName = query({
 			.query("companies")
 			.withSearchIndex("search_name", (q) => q.search("name", searchQuery))
 			.take(10);
-		return companies.map(publicCompany);
+		return companies.map(pickPublicFields);
 	},
 });
 

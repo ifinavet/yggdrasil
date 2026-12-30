@@ -9,7 +9,7 @@ import { type ReactNode, useState } from "react";
 import type { Viewer } from "./member-details";
 import { MemberList } from "./member-list";
 import { filterMembers } from "./members";
-import { membersTable } from "./members-table";
+import { buildMembersTable } from "./members-table";
 import { type PreloadedMembers, useMembers } from "./use-members";
 
 const MEMBER: Viewer = { isAdmin: false, isSuperAdmin: false };
@@ -34,9 +34,9 @@ export default function Internals({
 	const [openId, setOpenId] = useState<string>();
 
 	const matches = new Set(filterMembers(members, search));
-	const found = members.filter((member) => matches.has(member) || member._id === openId);
+	const visibleMembers = members.filter((member) => matches.has(member) || member._id === openId);
 
-	const copyLabel = `Kopier ${found.length} som tabell`;
+	const copyLabel = `Kopier ${visibleMembers.length} som tabell`;
 
 	return (
 		<div id="interne" className="ph-no-capture flex scroll-m-20 flex-col gap-4">
@@ -57,8 +57,8 @@ export default function Internals({
 						variant="ghost"
 						size="icon"
 						className="text-muted-foreground"
-						disabled={found.length === 0}
-						onClick={() => copyText(membersTable(found), "Tabellen er kopiert")}
+						disabled={visibleMembers.length === 0}
+						onClick={() => copyText(buildMembersTable(visibleMembers), "Tabellen er kopiert")}
 					>
 						<Copy aria-hidden />
 					</ActionButton>
@@ -68,8 +68,15 @@ export default function Internals({
 			{!search.trim() && notices}
 			<div className="grid grid-cols-1 gap-5 max-sm:order-2">
 				{entry}
-				<MemberList members={found} viewer={viewer} openId={openId} onOpenChange={setOpenId} />
-				{found.length === 0 && <EmptyState>Fant ingen medlemmer som passer søket.</EmptyState>}
+				<MemberList
+					members={visibleMembers}
+					viewer={viewer}
+					openId={openId}
+					onOpenChange={setOpenId}
+				/>
+				{visibleMembers.length === 0 && (
+					<EmptyState>Fant ingen medlemmer som passer søket.</EmptyState>
+				)}
 				{footer}
 			</div>
 		</div>

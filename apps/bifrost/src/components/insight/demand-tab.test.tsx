@@ -2,9 +2,11 @@ import type { InsightEvent, SemesterScope } from "@workspace/shared/insight";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { DemandTab } from "./demand-tab";
+import { FilterSelect } from "./filter-select";
 import { InsightContext, type InsightContextValue } from "./insight-context";
 
 vi.mock("next/navigation", () => ({}));
+vi.mock("./filter-select", { spy: true });
 
 const semesters = [
 	{ semester: "høst", year: 2025 },
@@ -38,7 +40,10 @@ const event: InsightEvent = {
 
 function render(
 	scope: SemesterScope,
-	{ events = [event], fillBy = null }: { events?: InsightEvent[]; fillBy?: string | null } = {},
+	{
+		events = [event],
+		search = {},
+	}: { events?: InsightEvent[]; search?: Record<string, string | null> } = {},
 ) {
 	const context: InsightContextValue = {
 		now: Date.UTC(2026, 1, 10),
@@ -49,9 +54,9 @@ function render(
 		scope,
 		season: "all",
 		params: {
-			get: (key) => (key === "fillBy" ? fillBy : null),
-			update: vi.fn(),
-			hrefWith: () => "/insight",
+			get: (key) => search[key] ?? null,
+			update: (changes) => Object.assign(search, changes),
+			buildHref: () => "/insight",
 		},
 	};
 	return renderToStaticMarkup(
@@ -62,13 +67,13 @@ function render(
 }
 
 const SELECTED_COLUMN = /class="fill-foreground text-xs font-medium">([VH]\d{2})/g;
-const selectedColumns = (html: string) =>
+const listSelectedColumns = (html: string) =>
 	[...html.matchAll(SELECTED_COLUMN)].map(([, code]) => code);
 
 describe("DemandTab", () => {
 	it("highlights the chosen semester in every trend, and none for all semesters", () => {
-		expect(new Set(selectedColumns(render(semesters[0])))).toEqual(new Set(["H25"]));
-		expect(selectedColumns(render("all"))).toEqual([]);
+		expect(new Set(listSelectedColumns(render(semesters[0])))).toEqual(new Set(["H25"]));
+		expect(listSelectedColumns(render("all"))).toEqual([]);
 	});
 
 	it("counts the demand axis in people per 10 seats", () => {
@@ -85,10 +90,25 @@ describe("DemandTab", () => {
 			opensAt,
 			filledAt: opensAt + 5 * 60 * 60 * 1000,
 		};
-		const weekdays = (html: string) => html.split(">Onsdag</div>").length - 1;
-		expect(weekdays(render("all", { events: [filled] }))).toBe(1);
-		const chosen = render("all", { events: [filled], fillBy: "ukedag" });
-		expect(weekdays(chosen)).toBe(2);
-		expect(chosen).toContain("5 timer");
+		const countWednesdays = (html: string) => html.split(">Onsdag</div>").length - 1;
+		expect(countWednesdays(render("all", { events: [filled] }))).toBe(1);
+		const weekdayHtml = render("all", { events: [filled], search: { fillBy: "ukedag" } });
+		expect(countWednesdays(weekdayHtml)).toBe(2);
+		expect(weekdayHtml).toContain("5 timer");
+	});
+
+	it("shows the capacity by week once chosen", () => {
+		const search = {};
+		const findFilter = () =>
+			vi
+				.mocked(FilterSelect)
+				.mock.calls.map(([props]) => props)
+				.filter((props) => props.label === "Fordel ledige plasser og venteliste")
+				.at(-1);
+		render("all", { search });
+		expect(findFilter()?.value).toBe("produkt");
+		findFilter()?.onChange("uke");
+		render("all", { search });
+		expect(findFilter()?.value).toBe("uke");
 	});
 });

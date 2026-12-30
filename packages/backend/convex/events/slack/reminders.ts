@@ -2,17 +2,17 @@ import { EVENT_EXPENSE_GUIDE_URL } from "@workspace/shared/constants";
 import { EVENT_CHECKLIST, hasEventText } from "@workspace/shared/events/checklist";
 import {
 	EVENT_PLANNING,
-	eventPlanningAt,
-	feedbackOpensAt,
-	feedbackRoundAt,
+	getEventPlanningTime,
+	getFeedbackOpening,
+	getFeedbackRoundTime,
 	HOUR_MS,
 } from "@workspace/shared/time";
 import type { Doc } from "../../_generated/dataModel";
-import { latestCampaign } from "../../feedback/delivery/campaigns";
-import { reportForCampaign } from "../../feedback/reports/helpers";
+import { findLatestCampaign } from "../../feedback/delivery/campaigns";
+import { findCampaignReport } from "../../feedback/reports/helpers";
 import type { QueryCtx } from "../../functions";
-import { reviewedReminder } from "../reminders/queries";
-import { eventUrl, reminderNagText, reminderReviewText } from "./messages";
+import { findReviewedReminder } from "../reminders/queries";
+import { buildEventUrl, reminderNagText, reminderReviewText } from "./messages";
 
 export type ReminderInput = {
 	ctx: QueryCtx;
@@ -82,7 +82,7 @@ const practical = defineReminder({
 	audience: "leads",
 	steps: ({ event }) => [
 		{
-			at: eventPlanningAt(event.eventStart, EVENT_PLANNING.practicalDaysBefore),
+			at: getEventPlanningTime(event.eventStart, EVENT_PLANNING.practicalDaysBefore),
 			until: event.eventStart,
 			text: () =>
 				"Snart er det klart! Husk Navet-merch, vann og kaffe til bedriftsrepresentantene. Ta med en laptop så en medhjelper kan registrere oppmøte, og skåler hvis dere kjøper snacks. Ta vare på alle kvitteringer, også når dere bruker Navet-kortet. 😊",
@@ -95,15 +95,15 @@ const expenses = defineReminder({
 	audience: "leads",
 	steps: ({ event }) => [
 		{
-			at: eventPlanningAt(event.eventStart, -EVENT_PLANNING.expensesDaysAfter),
-			until: eventPlanningAt(event.eventStart, -EVENT_PLANNING.archiveDaysAfter),
+			at: getEventPlanningTime(event.eventStart, -EVENT_PLANNING.expensesDaysAfter),
+			until: getEventPlanningTime(event.eventStart, -EVENT_PLANNING.archiveDaysAfter),
 			text: () =>
 				`Takk for innsatsen! Husk å sende inn utlegg med kvitteringer, også for kjøp med Navet-kortet. Her er <${EVENT_EXPENSE_GUIDE_URL}|guiden for personlige utlegg og Navet-kortet>. 🧾`,
 		},
 	],
 });
 
-function missingTextFields(event: Doc<"events">) {
+function listMissingTextFields(event: Doc<"events">) {
 	return (["title", "teaser", "description"] as const)
 		.filter((field) => !hasEventText(event[field]))
 		.map((field) => ({ title: "tittel", teaser: "teaser", description: "beskrivelse" })[field]);
@@ -114,14 +114,14 @@ const missingText = defineReminder<string[]>({
 	audience: "organizers",
 	steps: ({ event }) => [
 		{
-			at: eventPlanningAt(event.eventStart, EVENT_PLANNING.textDaysBefore),
+			at: getEventPlanningTime(event.eventStart, EVENT_PLANNING.textDaysBefore),
 			until: event.eventStart,
 			text: (missing, event) =>
-				`${missing.join(", ")} mangler fortsatt ordentlig innhold. Dette må dere få på plass nå, så vi rekker å promotere arrangementet. <${eventUrl(event)}|Oppdater arrangementet>.`,
+				`${missing.join(", ")} mangler fortsatt ordentlig innhold. Dette må dere få på plass nå, så vi rekker å promotere arrangementet. <${buildEventUrl(event)}|Oppdater arrangementet>.`,
 		},
 	],
 	facts: ({ event }) => {
-		const missing = missingTextFields(event);
+		const missing = listMissingTextFields(event);
 		return missing.length ? missing : null;
 	},
 });
@@ -132,11 +132,11 @@ const promotion = defineReminder<string[]>({
 	steps: ({ event }) => [
 		{
 			id: String(event.registrationOpens),
-			at: eventPlanningAt(event.registrationOpens, EVENT_PLANNING.promotionDaysBefore),
+			at: getEventPlanningTime(event.registrationOpens, EVENT_PLANNING.promotionDaysBefore),
 			until: event.registrationOpens,
 			text: (missing, event) => {
 				const missingCopy = missing.length
-					? ` ${missing.join(", ")} mangler fortsatt ordentlig innhold. <${eventUrl(event)}|Oppdater arrangementet>.`
+					? ` ${missing.join(", ")} mangler fortsatt ordentlig innhold. <${buildEventUrl(event)}|Oppdater arrangementet>.`
 					: "";
 				return `Påmeldingen åpner snart. Avklar promotering med PR-ansvarlig, så folk får det med seg. 📣${missingCopy}`;
 			},
@@ -145,7 +145,7 @@ const promotion = defineReminder<string[]>({
 	facts: async (input) => {
 		if (input.event.completedChecklistSteps?.includes("promotion")) return null;
 		if (await missingText.due(input)) return null;
-		return missingTextFields(input.event);
+		return listMissingTextFields(input.event);
 	},
 });
 
@@ -154,7 +154,7 @@ const unfinishedChecklist = defineReminder<string[]>({
 	audience: "organizers",
 	steps: ({ event }) => [
 		{
-			at: eventPlanningAt(event.eventStart, EVENT_PLANNING.checklistDaysBefore),
+			at: getEventPlanningTime(event.eventStart, EVENT_PLANNING.checklistDaysBefore),
 			until: event.eventStart,
 			text: (unfinished) =>
 				`Disse punktene står fortsatt åpne i sjekklisten: ${unfinished.join(", ")}. Kan dere få dem på plass?`,
@@ -172,13 +172,13 @@ const unfinishedChecklist = defineReminder<string[]>({
 	},
 });
 
-const attendanceOpensAt = ({ event, campaign }: ReminderInput) =>
-	campaign?.opensAt ?? feedbackOpensAt(event.eventStart);
+const getAttendanceOpeningTime = ({ event, campaign }: ReminderInput) =>
+	campaign?.opensAt ?? getFeedbackOpening(event.eventStart);
 
 const registerAttendance = (event: Doc<"events">) =>
-	`<${eventUrl(event)}/registrations|Registrer oppmøtet>, og gi "Ikke møtt" til dem som ikke kom.`;
+	`<${buildEventUrl(event)}/registrations|Registrer oppmøtet>, og gi "Ikke møtt" til dem som ikke kom.`;
 
-const stillMissingAttendance = (missing: number, event: Doc<"events">) =>
+const formatMissingAttendanceWarning = (missing: number, event: Doc<"events">) =>
 	`🚨🚨 Oppmøtet for ${missing} påmeldte er FORTSATT ikke registrert! De får ikke skjemaet før dere fikser det, så fiks det nå. ${registerAttendance(event)}`;
 
 const missingAttendance = defineReminder<number>({
@@ -186,7 +186,7 @@ const missingAttendance = defineReminder<number>({
 	audience: "leads",
 	scold: true,
 	steps: (input) => {
-		const opensAt = attendanceOpensAt(input);
+		const opensAt = getAttendanceOpeningTime(input);
 		return [
 			{
 				at: opensAt - HOUR_MS,
@@ -194,17 +194,21 @@ const missingAttendance = defineReminder<number>({
 				text: (missing, event) =>
 					`🚨 Dere har ikke registrert oppmøte for ${missing} påmeldte! Skjemaet går ut om en time, og bare til dem som er registrert som møtt. ${registerAttendance(event)}`,
 			},
-			{ id: "followup-1", at: opensAt + 4 * HOUR_MS, text: stillMissingAttendance },
-			{ id: "followup-2", at: feedbackRoundAt(opensAt, 1), text: stillMissingAttendance },
+			{ id: "followup-1", at: opensAt + 4 * HOUR_MS, text: formatMissingAttendanceWarning },
+			{
+				id: "followup-2",
+				at: getFeedbackRoundTime(opensAt, 1),
+				text: formatMissingAttendanceWarning,
+			},
 			{
 				id: "followup-3",
-				at: feedbackRoundAt(opensAt, 2),
+				at: getFeedbackRoundTime(opensAt, 2),
 				text: (missing, event) =>
 					`😠😠😠 Siste påminnelse! ${missing} påmeldte mangler fortsatt oppmøte, og de får ikke skjemaet før dere registrerer det. Kom igjen! ${registerAttendance(event)}`,
 			},
 			{
 				id: "followup-4",
-				at: feedbackRoundAt(opensAt, 3),
+				at: getFeedbackRoundTime(opensAt, 3),
 				until: input.campaign?.closesAt,
 				text: (missing, event) =>
 					`🤖🚨 Nå er det nok. ${missing} påmeldte mangler fortsatt oppmøte. Jeg har startet 3D-printeren på Sonen og printer meg en robotkropp, og så kommer jeg og finner deg på IFI hvis du ikke fikser dette ASAP. ${registerAttendance(event)}`,
@@ -218,7 +222,7 @@ const missingAttendance = defineReminder<number>({
 			now <= event.eventStart ||
 			campaign?.status === "cancelled" ||
 			campaign?.status === "closed" ||
-			(step.at >= attendanceOpensAt(input) && campaign?.status !== "open")
+			(step.at >= getAttendanceOpeningTime(input) && campaign?.status !== "open")
 		)
 			return null;
 		let missing = 0;
@@ -238,17 +242,17 @@ const reportApproval = defineReminder({
 	audience: "organizers",
 	steps: async ({ ctx, campaign }) => {
 		if (!campaign) return [];
-		const report = await reportForCampaign(ctx, campaign._id);
+		const report = await findCampaignReport(ctx, campaign._id);
 		if (report?.status !== "draft" || report.totalResponses === 0) return [];
 		return [
 			{
 				id: report._id,
-				at: eventPlanningAt(
+				at: getEventPlanningTime(
 					report.readyAt ?? report._creationTime,
 					-EVENT_PLANNING.approvalDaysAfter,
 				),
 				text: (_, event) =>
-					`En liten påminnelse: Rapporten venter fortsatt på gjennomgang. <${eventUrl(event)}/report|Se gjennom og godkjenn den>, så kan jeg sende den til bedriften. 😊`,
+					`En liten påminnelse: Rapporten venter fortsatt på gjennomgang. <${buildEventUrl(event)}/report|Se gjennom og godkjenn den>, så kan jeg sende den til bedriften. 😊`,
 			},
 		];
 	},
@@ -259,19 +263,19 @@ const reminderReview = defineReminder({
 	audience: "organizers",
 	steps: ({ event }) => [
 		{
-			at: eventPlanningAt(event.eventStart, EVENT_PLANNING.reminderReviewDaysBefore),
-			text: () => `${reminderReviewText} <${eventUrl(event)}|Se over og send påminnelsen>`,
+			at: getEventPlanningTime(event.eventStart, EVENT_PLANNING.reminderReviewDaysBefore),
+			text: () => `${reminderReviewText} <${buildEventUrl(event)}|Se over og send påminnelsen>`,
 		},
 		{
 			id: "followup",
-			at: eventPlanningAt(event.eventStart, EVENT_PLANNING.reminderNagDaysBefore),
+			at: getEventPlanningTime(event.eventStart, EVENT_PLANNING.reminderNagDaysBefore),
 			until: event.eventStart,
-			text: () => `${reminderNagText} <${eventUrl(event)}|Send påminnelsen>`,
+			text: () => `${reminderNagText} <${buildEventUrl(event)}|Send påminnelsen>`,
 		},
 	],
 	facts: async ({ ctx, event }) => {
 		if (!event.published || event.externalEvent) return null;
-		return (await reviewedReminder(ctx, event._id)) ? null : undefined;
+		return (await findReviewedReminder(ctx, event._id)) ? null : undefined;
 	},
 });
 
@@ -286,8 +290,8 @@ export const ORGANIZER_REMINDERS = [
 	reportApproval,
 ];
 
-export async function dueOrganizerReminders(ctx: QueryCtx, event: Doc<"events">, now: number) {
-	const campaign = event.feedbackEnabled ? await latestCampaign(ctx, event._id) : null;
+export async function listDueOrganizerReminders(ctx: QueryCtx, event: Doc<"events">, now: number) {
+	const campaign = event.feedbackEnabled ? await findLatestCampaign(ctx, event._id) : null;
 	const input = { ctx, event, campaign, now };
 	const reminders = await Promise.all(ORGANIZER_REMINDERS.map((reminder) => reminder.due(input)));
 	return reminders.filter((reminder) => reminder !== null);

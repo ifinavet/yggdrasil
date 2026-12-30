@@ -1,24 +1,24 @@
 import { expect, it } from "vitest";
-import { admissionPeriodFixture, applicationFields } from "../../../../test/admissions-fixtures";
+import { buildApplicationFields, createPeriodFixture } from "../../../../test/admissions-fixtures";
 import {
-	allOperations,
 	finishOperation,
+	loadOperations,
 	stageOperation,
 } from "../../../../test/admissions-workflow";
 import { asUser, insertUser } from "../../../../test/fixtures";
 import { api } from "../../../_generated/api";
 
-async function recoveryFixture() {
+async function createRecoveryFixture() {
 	const {
 		t,
 		adminClient: admin,
 		periodId,
-	} = await admissionPeriodFixture({ revision: 0, applicationStartAt: Date.now() - 86400000 });
+	} = await createPeriodFixture({ revision: 0, applicationStartAt: Date.now() - 86400000 });
 	return { t, admin, periodId };
 }
 
-function operationFixture(
-	periodId: Awaited<ReturnType<typeof recoveryFixture>>["periodId"],
+function createOperationFixture(
+	periodId: Awaited<ReturnType<typeof createRecoveryFixture>>["periodId"],
 	idempotencyKey: string,
 	state: "inProgress" | "failed" | "success",
 	dueAt: number,
@@ -35,16 +35,19 @@ function operationFixture(
 }
 
 it("lets admins retry terminal failures without starting concurrent workers", async () => {
-	const { t, admin, periodId } = await recoveryFixture();
+	const { t, admin, periodId } = await createRecoveryFixture();
 	const now = Date.now();
 	await t.run(async (ctx) => {
-		await stageOperation(ctx, operationFixture(periodId, "failed-job", "failed", now));
-		await stageOperation(ctx, operationFixture(periodId, "expired-running", "inProgress", now - 1));
+		await stageOperation(ctx, createOperationFixture(periodId, "failed-job", "failed", now));
 		await stageOperation(
 			ctx,
-			operationFixture(periodId, "active-running", "inProgress", now + 60000),
+			createOperationFixture(periodId, "expired-running", "inProgress", now - 1),
 		);
-		await stageOperation(ctx, operationFixture(periodId, "done-job", "success", now));
+		await stageOperation(
+			ctx,
+			createOperationFixture(periodId, "active-running", "inProgress", now + 60000),
+		);
+		await stageOperation(ctx, createOperationFixture(periodId, "done-job", "success", now));
 	});
 	await expect(
 		admin.mutation(api.admissions.delivery.workflow.retry, { idempotencyKey: "failed-job" }),
@@ -58,17 +61,17 @@ it("lets admins retry terminal failures without starting concurrent workers", as
 	await expect(
 		admin.mutation(api.admissions.delivery.workflow.retry, { idempotencyKey: "done-job" }),
 	).resolves.toMatchObject({ queued: false });
-	const jobs = await t.run((ctx) => allOperations(ctx));
+	const jobs = await t.run((ctx) => loadOperations(ctx));
 	expect(jobs.filter((job) => job.state === "inProgress")).toHaveLength(3);
 	expect(jobs.find((job) => job.idempotencyKey === "failed-job")?.state).toBe("inProgress");
 });
 
 it("alerts #system and purges expired data after cleanup exhausts its retries", async () => {
-	const { t, periodId } = await recoveryFixture();
+	const { t, periodId } = await createRecoveryFixture();
 	await t.run(async (ctx) => {
 		await ctx.db.patch(periodId, { status: "closing", retentionAt: Date.now() });
 		await stageOperation(ctx, {
-			...operationFixture(periodId, "archive-exhausted", "inProgress", Date.now()),
+			...createOperationFixture(periodId, "archive-exhausted", "inProgress", Date.now()),
 		});
 	});
 	await finishOperation(t, "archive-exhausted", "Slack unavailable");
@@ -86,14 +89,14 @@ it("alerts #system and purges expired data after cleanup exhausts its retries", 
 });
 
 it("names the channels from before and after the July rename when cleanup fails", async () => {
-	const { t, periodId } = await recoveryFixture();
+	const { t, periodId } = await createRecoveryFixture();
 	await t.run(async (ctx) => {
 		await ctx.db.patch(periodId, {
 			status: "closing",
 			applicationStartAt: Date.parse("2026-07-15T00:00:00Z"),
 		});
 		await stageOperation(ctx, {
-			...operationFixture(periodId, "archive-july", "inProgress", Date.now()),
+			...createOperationFixture(periodId, "archive-july", "inProgress", Date.now()),
 		});
 	});
 	await finishOperation(t, "archive-july", "Slack unavailable");
@@ -104,13 +107,13 @@ it("names the channels from before and after the July rename when cleanup fails"
 });
 
 it("alerts before closing when the declined-offer notice exhausts retries", async () => {
-	const { t, periodId } = await recoveryFixture();
+	const { t, periodId } = await createRecoveryFixture();
 	const applicant = await insertUser(t, "applicant@uio.no");
 	const applicationId = await t.run(async (ctx) => {
 		await ctx.db.patch(periodId, { status: "closing" });
 		const applicationId = await ctx.db.insert(
 			"admissionApplications",
-			applicationFields(periodId, applicant._id, {
+			buildApplicationFields(periodId, applicant._id, {
 				revision: 2,
 				decisionRevision: 3,
 				decision: "accepted",
@@ -142,21 +145,24 @@ it("alerts before closing when the declined-offer notice exhausts retries", asyn
 });
 
 it("finds an actionable failure beyond old completed history in the admin overview", async () => {
-	const { t, admin, periodId } = await recoveryFixture();
+	const { t, admin, periodId } = await createRecoveryFixture();
 	await t.run(async (ctx) => {
 		for (let index = 0; index < 205; index++)
-			await stageOperation(ctx, operationFixture(periodId, `done-${index}`, "success", 0));
-		await stageOperation(ctx, operationFixture(periodId, "later-failure", "failed", Date.now()));
+			await stageOperation(ctx, createOperationFixture(periodId, `done-${index}`, "success", 0));
+		await stageOperation(
+			ctx,
+			createOperationFixture(periodId, "later-failure", "failed", Date.now()),
+		);
 	});
 	const overview = await admin.query(api.admissions.queries.adminOverview, { periodId });
 	expect(overview?.jobs.map(({ idempotencyKey }) => idempotencyKey)).toContain("later-failure");
 }, 20_000);
 
 it("keeps retry controls admin-only", async () => {
-	const { t, periodId } = await recoveryFixture();
+	const { t, periodId } = await createRecoveryFixture();
 	const student = await insertUser(t, "student@uio.no");
 	await t.run((ctx) =>
-		stageOperation(ctx, operationFixture(periodId, "private-job", "failed", Date.now())),
+		stageOperation(ctx, createOperationFixture(periodId, "private-job", "failed", Date.now())),
 	);
 	await expect(
 		asUser(t, student).mutation(api.admissions.delivery.workflow.retry, {

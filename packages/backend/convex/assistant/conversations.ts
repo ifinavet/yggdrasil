@@ -19,7 +19,7 @@ import { answerFields } from "./schema";
 const MAX_LISTED = 100;
 const MAX_TURNS = 50;
 const MAX_TITLE_LENGTH = 80;
-const ERASED_AT_ONCE = 5;
+const ERASE_BATCH_SIZE = 5;
 
 const conversationId = v.id("assistantConversations");
 const turn = v.object({ question: v.string(), answer: v.object(answerFields) });
@@ -113,15 +113,15 @@ type Erasure = { userId?: Id<"users">; until: number };
 
 export async function eraseConversations(ctx: MutationCtx, { userId, until }: Erasure) {
 	const conversations = ctx.db.query("assistantConversations");
-	const erased = await (userId
+	const conversationsToErase = await (userId
 		? conversations.withIndex("by_userId", (q) =>
 				q.eq("userId", userId).lt("_creationTime", until + 1),
 			)
 		: conversations.withIndex("by_updatedAt", (q) => q.lte("updatedAt", until))
-	).take(ERASED_AT_ONCE);
-	for (const { _id } of erased) await eraseConversation(ctx, _id);
+	).take(ERASE_BATCH_SIZE);
+	for (const { _id } of conversationsToErase) await eraseConversation(ctx, _id);
 	const hasMoreProposals = await eraseProposals(ctx, { userId, until });
-	if (erased.length === ERASED_AT_ONCE || hasMoreProposals)
+	if (conversationsToErase.length === ERASE_BATCH_SIZE || hasMoreProposals)
 		await ctx.scheduler.runAfter(0, internal.assistant.conversations.erase, { userId, until });
 }
 

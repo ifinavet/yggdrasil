@@ -1,52 +1,52 @@
 import { isRevokedPoint } from "@workspace/shared/constants";
 import {
-	attendanceByEventBucket,
-	companyKind,
+	buildFillTimeBars,
+	buildFoodBuckets,
+	buildLeadBars,
+	buildMonotonePath,
+	buildProductBuckets,
+	buildReminderBars,
+	buildSeatAcquisitionBars,
+	calculateBucketDemand,
+	calculateLastYearValue,
+	calculateOfferValueRange,
+	calculateSemesterValues,
+	collectFirstTimers,
+	collectSemesterStarts,
+	countRepeatPrikk,
+	countSemesterPrikker,
 	countStudents,
-	demandByEventBucket,
-	earlierPrikkSplit,
-	evenSamples,
-	fillTimeBars,
-	finalSeat,
-	firstTimersByEvent,
-	foodBuckets,
+	formatSemesterCode,
 	getAttendance,
 	getCapacity,
 	getComeback,
+	getCompanyKind,
 	getDemand,
 	getFillTime,
+	getFinalSeat,
 	getOutcome,
-	gotSeatBars,
+	getSameDateLastYear,
+	getWeekBucket,
 	type InsightEvent,
-	insightSemesters,
 	isPrikkSemesterMeasured,
-	lastYearValue,
-	leadBars,
+	listInsightSemesters,
 	listOffers,
-	monotonePath,
-	offerValueRange,
 	parseSemesterCode,
-	prikkerBySemester,
-	productBuckets,
-	reminderBars,
+	poolAttendanceByBucket,
 	repeatNoShows,
-	sameDateLastYear,
-	semesterCode,
-	semesterStarts,
+	sampleEvenPoints,
 	tallyReminder,
 	tallySeats,
-	valuesPerSemester,
-	weekBucket,
 } from "@workspace/shared/insight";
-import { DAY_MS, eventSemesterRange, HOUR_MS } from "@workspace/shared/time";
+import { DAY_MS, getEventSemesterRange, HOUR_MS } from "@workspace/shared/time";
 import { describe, expect, it } from "vitest";
 
-const at = Date.parse;
+const parseTime = Date.parse;
 
-function event(overrides: Partial<InsightEvent> = {}): InsightEvent {
+function buildEvent(overrides: Partial<InsightEvent> = {}): InsightEvent {
 	return {
 		id: "e",
-		start: at("2026-09-10T16:00Z"),
+		start: parseTime("2026-09-10T16:00Z"),
 		limit: 10,
 		registered: 10,
 		waitlist: 0,
@@ -56,7 +56,7 @@ function event(overrides: Partial<InsightEvent> = {}): InsightEvent {
 		product: "Bedpres",
 		companyId: "c1",
 		companyName: "Alfa",
-		companyFirstStart: at("2025-01-10T00:00Z"),
+		companyFirstStart: parseTime("2025-01-10T00:00Z"),
 		food: "Pizza",
 		lead: [],
 		gotSeat: [],
@@ -65,7 +65,7 @@ function event(overrides: Partial<InsightEvent> = {}): InsightEvent {
 		noShows: 0,
 		lateUnregistrations: 0,
 		filledAt: null,
-		opensAt: at("2026-08-20T08:00Z"),
+		opensAt: parseTime("2026-08-20T08:00Z"),
 		offers: [0, 0, 0],
 		...overrides,
 	};
@@ -73,7 +73,7 @@ function event(overrides: Partial<InsightEvent> = {}): InsightEvent {
 
 describe("semesters", () => {
 	it("starts at våren 2024 and ends with the open semester", () => {
-		const codes = insightSemesters(at("2026-12-10T10:00Z")).map(semesterCode);
+		const codes = listInsightSemesters(parseTime("2026-12-10T10:00Z")).map(formatSemesterCode);
 		expect(codes).toEqual(["V24", "H24", "V25", "H25", "V26", "H26"]);
 	});
 
@@ -85,35 +85,37 @@ describe("semesters", () => {
 	});
 
 	it("maps the same date one year earlier", () => {
-		expect(sameDateLastYear(at("2026-12-10T10:00Z"))).toBe(at("2025-12-10T10:00Z"));
+		expect(getSameDateLastYear(parseTime("2026-12-10T10:00Z"))).toBe(
+			parseTime("2025-12-10T10:00Z"),
+		);
 	});
 });
 
 describe("attendance", () => {
 	it("pools showed up over registered on events with every seat marked", () => {
 		const result = getAttendance([
-			event({ registered: 10, showedUp: 9 }),
-			event({ registered: 30, showedUp: 21 }),
-			event({ registered: 50, showedUp: 0, fullyRecorded: false }),
+			buildEvent({ registered: 10, showedUp: 9 }),
+			buildEvent({ registered: 30, showedUp: 21 }),
+			buildEvent({ registered: 50, showedUp: 0, fullyRecorded: false }),
 		]);
 		expect(result).toEqual({ rate: 30 / 40, attended: 30, eligible: 2, held: 3, seats: 40 });
 	});
 
 	it("has no rate when no event qualifies", () => {
-		expect(getAttendance([event({ fullyRecorded: false })]).rate).toBeNull();
+		expect(getAttendance([buildEvent({ fullyRecorded: false })]).rate).toBeNull();
 		expect(getAttendance([]).rate).toBeNull();
 	});
 
 	it("groups attendance by week in the semester using the first event as the start", () => {
-		const first = at("2026-08-20T16:00Z");
+		const first = parseTime("2026-08-20T16:00Z");
 		const events = [
-			event({ id: "a", start: first, registered: 10, showedUp: 10 }),
-			event({ id: "b", start: first + 8 * DAY_MS, registered: 10, showedUp: 5 }),
-			event({ id: "c", start: first + 100 * DAY_MS, registered: 10, showedUp: 0 }),
+			buildEvent({ id: "a", start: first, registered: 10, showedUp: 10 }),
+			buildEvent({ id: "b", start: first + 8 * DAY_MS, registered: 10, showedUp: 5 }),
+			buildEvent({ id: "c", start: first + 100 * DAY_MS, registered: 10, showedUp: 0 }),
 		];
-		const starts = semesterStarts(events);
-		const rows = attendanceByEventBucket(events, ["1", "2", "3", "4"], (e) =>
-			weekBucket(e, starts),
+		const starts = collectSemesterStarts(events);
+		const rows = poolAttendanceByBucket(events, ["1", "2", "3", "4"], (e) =>
+			getWeekBucket(e, starts),
 		);
 		expect(rows.map((row) => [row.label, row.attended, row.seats, row.events])).toEqual([
 			["1", 15, 20, 2],
@@ -123,24 +125,24 @@ describe("attendance", () => {
 
 	it("groups by product and food with an unknown food bucket", () => {
 		const events = [
-			event({ product: "Kodekveld", food: null }),
-			event({ product: "Bedpres", food: "Taco" }),
+			buildEvent({ product: "Kodekveld", food: null }),
+			buildEvent({ product: "Bedpres", food: "Taco" }),
 		];
-		expect(productBuckets(events).labels).toEqual(["Bedpres", "Kodekveld"]);
-		expect(foodBuckets(events).labels).toEqual(["Taco", "Ukjent mat"]);
+		expect(buildProductBuckets(events).labels).toEqual(["Bedpres", "Kodekveld"]);
+		expect(buildFoodBuckets(events).labels).toEqual(["Taco", "Ukjent mat"]);
 	});
 });
 
 describe("demand", () => {
 	it("divides registered, waitlist and pending offers by seats", () => {
 		const result = getDemand([
-			event({ limit: 10, registered: 10, waitlist: 4, pending: 1 }),
-			event({ limit: 10, registered: 5, waitlist: 0, pending: 0 }),
+			buildEvent({ limit: 10, registered: 10, waitlist: 4, pending: 1 }),
+			buildEvent({ limit: 10, registered: 5, waitlist: 0, pending: 0 }),
 		]);
 		expect(result.demand).toBe(20 / 20);
 		expect(result.fill).toBe(15 / 20);
 		expect(
-			getCapacity([event({ limit: 10, registered: 4, waitlist: 2, pending: 1 })]),
+			getCapacity([buildEvent({ limit: 10, registered: 4, waitlist: 2, pending: 1 })]),
 		).toMatchObject({
 			unused: 6,
 			queue: 3,
@@ -148,17 +150,17 @@ describe("demand", () => {
 	});
 
 	it("never counts a full event as unused seats", () => {
-		expect(getCapacity([event({ limit: 5, registered: 7 })]).unused).toBe(0);
+		expect(getCapacity([buildEvent({ limit: 5, registered: 7 })]).unused).toBe(0);
 	});
 
 	it("separates companies with an earlier semester from first-time companies", () => {
-		const spring = eventSemesterRange("høst", 2026).start;
-		expect(companyKind(event({ companyFirstStart: spring - DAY_MS }))).toBe(0);
-		expect(companyKind(event({ companyFirstStart: spring + DAY_MS }))).toBe(1);
-		const rows = demandByEventBucket(
-			[event({ companyFirstStart: spring + DAY_MS })],
+		const spring = getEventSemesterRange("høst", 2026).start;
+		expect(getCompanyKind(buildEvent({ companyFirstStart: spring - DAY_MS }))).toBe(0);
+		expect(getCompanyKind(buildEvent({ companyFirstStart: spring + DAY_MS }))).toBe(1);
+		const rows = calculateBucketDemand(
+			[buildEvent({ companyFirstStart: spring + DAY_MS })],
 			["før", "første"],
-			companyKind,
+			getCompanyKind,
 		);
 		expect(rows.map((row) => row.label)).toEqual(["første"]);
 	});
@@ -167,28 +169,28 @@ describe("demand", () => {
 describe("same-date comparison", () => {
 	it("only counts last year's events up to the same date", () => {
 		const events = [
-			event({ id: "early", start: at("2025-10-01T16:00Z"), registered: 10, limit: 10 }),
-			event({ id: "late", start: at("2025-12-15T16:00Z"), registered: 0, limit: 10 }),
+			buildEvent({ id: "early", start: parseTime("2025-10-01T16:00Z"), registered: 10, limit: 10 }),
+			buildEvent({ id: "late", start: parseTime("2025-12-15T16:00Z"), registered: 0, limit: 10 }),
 		];
-		const marker = lastYearValue(events, at("2026-12-10T10:00Z"), getDemand);
+		const marker = calculateLastYearValue(events, parseTime("2026-12-10T10:00Z"), getDemand);
 		expect(marker?.value.events).toBe(1);
 		expect(marker?.value.demand).toBe(1);
 	});
 
 	it("builds one point per semester and flags the open one", () => {
-		const semesters = insightSemesters(at("2026-12-10T10:00Z"));
-		const points = valuesPerSemester([event()], semesters, (own) => own.length);
+		const semesters = listInsightSemesters(parseTime("2026-12-10T10:00Z"));
+		const points = calculateSemesterValues([buildEvent()], semesters, (own) => own.length);
 		expect(points.at(-1)).toMatchObject({ open: true, value: 1 });
 		expect(points[0]).toMatchObject({ open: false, value: 0 });
 	});
 });
 
 describe("seat facts", () => {
-	const start = at("2026-09-20T16:00Z");
+	const start = parseTime("2026-09-20T16:00Z");
 
 	it("reconstructs the final uninterrupted seat from the log", () => {
 		expect(
-			finalSeat([
+			getFinalSeat([
 				{ at: 1, change: "registered", logged: true },
 				{ at: 2, change: "unregistered", logged: true },
 				{ at: 5, change: "waitlisted", logged: true },
@@ -197,12 +199,12 @@ describe("seat facts", () => {
 			]),
 		).toEqual({ at: 10, viaWaitlist: true });
 		expect(
-			finalSeat([
+			getFinalSeat([
 				{ at: 1, change: "registered", logged: true },
 				{ at: 2, change: "unregistered", logged: true },
 			]),
 		).toBeNull();
-		expect(finalSeat([{ at: 1, change: "registered", logged: false }])).toBeNull();
+		expect(getFinalSeat([{ at: 1, change: "registered", logged: false }])).toBeNull();
 	});
 
 	it("buckets lead time and how the seat was obtained", () => {
@@ -223,12 +225,12 @@ describe("seat facts", () => {
 			{ attended: true, seat: { at: start - DAY_MS, viaWaitlist: false } },
 			{ attended: false, seat: { at: start - DAY_MS, viaWaitlist: false } },
 		]);
-		const rows = leadBars([event({ lead, gotSeat, registered: 2 })]);
+		const rows = buildLeadBars([buildEvent({ lead, gotSeat, registered: 2 })]);
 		expect(rows).toEqual([{ label: "Siste 2 dager", seats: 2, attended: 1, events: 1 }]);
-		expect(gotSeatBars([event({ lead, gotSeat })]).map((row) => row.label)).toEqual([
-			"Fikk plass med en gang",
-		]);
-		expect(leadBars([event({ lead, gotSeat, fullyRecorded: false })])).toEqual([]);
+		expect(
+			buildSeatAcquisitionBars([buildEvent({ lead, gotSeat })]).map((row) => row.label),
+		).toEqual(["Fikk plass med en gang"]);
+		expect(buildLeadBars([buildEvent({ lead, gotSeat, fullyRecorded: false })])).toEqual([]);
 	});
 
 	it("tallies reminders as sent or not sent", () => {
@@ -241,10 +243,10 @@ describe("seat facts", () => {
 			]),
 		);
 		expect(facts).toEqual({ group: 1, held: 3, kept: 2, attended: 1 });
-		const rows = reminderBars([
-			event({ reminder: { group: 0, held: 10, kept: 8, attended: 6 } }),
-			event({ reminder: { group: 1, held: 4, kept: 4, attended: 4 } }),
-			event({ reminder: null }),
+		const rows = buildReminderBars([
+			buildEvent({ reminder: { group: 0, held: 10, kept: 8, attended: 6 } }),
+			buildEvent({ reminder: { group: 1, held: 4, kept: 4, attended: 4 } }),
+			buildEvent({ reminder: null }),
 		]);
 		expect(rows).toEqual([
 			{ label: "Fikk påminnelse", seats: 10, attended: 6, cancelled: 2, events: 1 },
@@ -253,12 +255,12 @@ describe("seat facts", () => {
 	});
 });
 
-const LOGGED = at("2026-11-02T08:00Z");
+const LOGGED = parseTime("2026-11-02T08:00Z");
 
 describe("outcomes", () => {
 	it("splits every seat into attended, late, no-show and late unregistration", () => {
 		const events = [
-			event({
+			buildEvent({
 				start: LOGGED + 14 * DAY_MS,
 				opensAt: LOGGED,
 				registered: 10,
@@ -267,7 +269,7 @@ describe("outcomes", () => {
 				noShows: 2,
 				lateUnregistrations: 2,
 			}),
-			event({
+			buildEvent({
 				start: LOGGED + 15 * DAY_MS,
 				opensAt: LOGGED,
 				registered: 10,
@@ -276,7 +278,7 @@ describe("outcomes", () => {
 				noShows: 1,
 				lateUnregistrations: 0,
 			}),
-			event({ registered: 10, showedUp: 5, late: 0, noShows: 5, fullyRecorded: false }),
+			buildEvent({ registered: 10, showedUp: 5, late: 0, noShows: 5, fullyRecorded: false }),
 		];
 		expect(getOutcome(events)).toMatchObject({
 			seats: 22,
@@ -290,7 +292,7 @@ describe("outcomes", () => {
 	});
 
 	it("measures the split only on logged events when a semester mixes logged and unlogged events", () => {
-		const logged = event({
+		const logged = buildEvent({
 			start: LOGGED + 14 * DAY_MS,
 			opensAt: LOGGED,
 			registered: 50,
@@ -298,8 +300,12 @@ describe("outcomes", () => {
 			noShows: 5,
 			lateUnregistrations: 5,
 		});
-		const before = event({ start: at("2026-09-10T16:00Z"), registered: 50, showedUp: 50 });
-		expect(getOutcome([logged, before])).toMatchObject({
+		const unloggedEvent = buildEvent({
+			start: parseTime("2026-09-10T16:00Z"),
+			registered: 50,
+			showedUp: 50,
+		});
+		expect(getOutcome([logged, unloggedEvent])).toMatchObject({
 			seats: 55,
 			onTime: 45,
 			noShows: 5,
@@ -311,14 +317,14 @@ describe("outcomes", () => {
 	});
 
 	it("leaves late unregistrations out for events before the registration log", () => {
-		const before = event({
-			start: at("2026-09-10T16:00Z"),
+		const unloggedEvent = buildEvent({
+			start: parseTime("2026-09-10T16:00Z"),
 			registered: 10,
 			showedUp: 9,
 			noShows: 1,
 			lateUnregistrations: 4,
 		});
-		expect(getOutcome([before])).toMatchObject({
+		expect(getOutcome([unloggedEvent])).toMatchObject({
 			seats: 10,
 			lateUnregistered: 0,
 			unregistrationsKnown: false,
@@ -329,21 +335,31 @@ describe("outcomes", () => {
 describe("fill time and offers", () => {
 	const opened = LOGGED;
 	it("takes the median hours from opening to full among logged events that filled", () => {
-		const filled = (hours: number | null, opensAt = opened) =>
-			event({ opensAt, filledAt: hours === null ? null : opensAt + hours * HOUR_MS });
-		expect(getFillTime([filled(2), filled(10), filled(4), filled(null)])).toEqual({
+		const buildFilledEvent = (hours: number | null, opensAt = opened) =>
+			buildEvent({ opensAt, filledAt: hours === null ? null : opensAt + hours * HOUR_MS });
+		expect(
+			getFillTime([
+				buildFilledEvent(2),
+				buildFilledEvent(10),
+				buildFilledEvent(4),
+				buildFilledEvent(null),
+			]),
+		).toEqual({
 			median: 4,
 			filled: 3,
 			events: 4,
 			share: 0.75,
 		});
-		expect(getFillTime([filled(3), filled(5)]).median).toBe(4);
+		expect(getFillTime([buildFilledEvent(3), buildFilledEvent(5)]).median).toBe(4);
 	});
 
 	it("ignores events that opened before the registration log", () => {
-		const old = event({ opensAt: at("2026-08-20T08:00Z"), filledAt: at("2026-08-21T08:00Z") });
+		const old = buildEvent({
+			opensAt: parseTime("2026-08-20T08:00Z"),
+			filledAt: parseTime("2026-08-21T08:00Z"),
+		});
 		expect(getFillTime([old])).toEqual({ median: null, filled: 0, events: 0, share: null });
-		expect(listOffers([event({ opensAt: old.opensAt, offers: [3, 2, 1] })])).toEqual({
+		expect(listOffers([buildEvent({ opensAt: old.opensAt, offers: [3, 2, 1] })])).toEqual({
 			accepted: 0,
 			expired: 0,
 			declined: 0,
@@ -353,13 +369,23 @@ describe("fill time and offers", () => {
 
 	it("sums offer outcomes and groups the median by bucket", () => {
 		const events = [
-			event({ opensAt: opened, offers: [2, 1, 0], filledAt: opened + 6 * HOUR_MS, product: "A" }),
-			event({ opensAt: opened, offers: [1, 0, 3], filledAt: opened + 2 * HOUR_MS, product: "A" }),
-			event({ opensAt: opened, filledAt: opened + 9 * HOUR_MS, product: "B" }),
+			buildEvent({
+				opensAt: opened,
+				offers: [2, 1, 0],
+				filledAt: opened + 6 * HOUR_MS,
+				product: "A",
+			}),
+			buildEvent({
+				opensAt: opened,
+				offers: [1, 0, 3],
+				filledAt: opened + 2 * HOUR_MS,
+				product: "A",
+			}),
+			buildEvent({ opensAt: opened, filledAt: opened + 9 * HOUR_MS, product: "B" }),
 		];
 		expect(listOffers(events)).toEqual({ accepted: 3, expired: 1, declined: 3, events: 3 });
-		const products = productBuckets(events);
-		expect(fillTimeBars(events, products.labels, products.bucketIndex)).toEqual([
+		const products = buildProductBuckets(events);
+		expect(buildFillTimeBars(events, products.labels, products.bucketIndex)).toEqual([
 			{ label: "A", value: 4, seats: 20, events: 2 },
 			{ label: "B", value: 9, seats: 10, events: 1 },
 		]);
@@ -368,13 +394,13 @@ describe("fill time and offers", () => {
 
 describe("company return", () => {
 	it("counts companies that came back the next semester or within a year and skips unfinished ones", () => {
-		const semesters = insightSemesters(at("2026-12-10T10:00Z"));
+		const semesters = listInsightSemesters(parseTime("2026-12-10T10:00Z"));
 		const open = semesters.at(-1) as (typeof semesters)[number];
 		const events = [
-			event({ companyId: "a", start: at("2025-03-10T16:00Z") }),
-			event({ companyId: "b", start: at("2025-03-11T16:00Z") }),
-			event({ companyId: "a", start: at("2025-09-10T16:00Z") }),
-			event({ companyId: "b", start: at("2026-03-10T16:00Z") }),
+			buildEvent({ companyId: "a", start: parseTime("2025-03-10T16:00Z") }),
+			buildEvent({ companyId: "b", start: parseTime("2025-03-11T16:00Z") }),
+			buildEvent({ companyId: "a", start: parseTime("2025-09-10T16:00Z") }),
+			buildEvent({ companyId: "b", start: parseTime("2026-03-10T16:00Z") }),
 		];
 		const spring = { semester: "vår", year: 2025 } as const;
 		expect(getComeback(events, spring, open)).toEqual({
@@ -396,10 +422,10 @@ describe("first timers", () => {
 	it("marks registrants without an earlier event and skips the first semester", () => {
 		const list = (id: string, start: string, registrants: string[]) => ({
 			id,
-			start: at(start),
+			start: parseTime(start),
 			registrants,
 		});
-		const result = firstTimersByEvent([
+		const result = collectFirstTimers([
 			list("e3", "2025-03-10T16:00Z", ["a", "b", "c"]),
 			list("e1", "2024-03-10T16:00Z", ["a"]),
 			list("e2", "2024-10-10T16:00Z", ["a", "b"]),
@@ -412,7 +438,7 @@ describe("first timers", () => {
 
 describe("curve paths", () => {
 	it("samples evenly and ends on the last point", () => {
-		const samples = evenSamples(
+		const samples = sampleEvenPoints(
 			[
 				{ x: 0, y: 0 },
 				{ x: 0.5, y: 10 },
@@ -432,11 +458,11 @@ describe("curve paths", () => {
 			{ x: 2, y: 10 },
 			{ x: 3, y: 20 },
 		];
-		const numbers = (monotonePath(points).match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
+		const numbers = (buildMonotonePath(points).match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
 		const ys = numbers.filter((_, index) => index % 2 === 1);
 		expect(Math.max(...ys)).toBeLessThanOrEqual(20);
 		expect(Math.min(...ys)).toBeGreaterThanOrEqual(0);
-		expect(monotonePath([])).toBe("");
+		expect(buildMonotonePath([])).toBe("");
 	});
 });
 
@@ -462,20 +488,20 @@ describe("students", () => {
 describe("budget range", () => {
 	it("gives a range where offers compete for one date", () => {
 		expect(
-			offerValueRange([
+			calculateOfferValueRange([
 				{ date: "2027-02-02", priceOre: 100 },
 				{ date: "2027-02-02", priceOre: 150 },
 				{ date: "2027-02-04", priceOre: 80 },
 			]),
 		).toEqual({ low: 180, high: 230, competingDates: ["2027-02-02"] });
-		expect(offerValueRange([])).toEqual({ low: 0, high: 0, competingDates: [] });
+		expect(calculateOfferValueRange([])).toEqual({ low: 0, high: 0, competingDates: [] });
 	});
 });
 
 describe("prikker", () => {
-	const autumn = eventSemesterRange("høst", 2026);
-	const spring = eventSemesterRange("vår", 2026);
-	const row = (userId: string, at: number, severity = 1) => ({ userId, at, severity });
+	const autumn = getEventSemesterRange("høst", 2026);
+	const spring = getEventSemesterRange("vår", 2026);
+	const buildPrikkRow = (userId: string, at: number, severity = 1) => ({ userId, at, severity });
 
 	it("keeps expired prikker in history and drops revoked ones", () => {
 		expect(isRevokedPoint({})).toBe(false);
@@ -485,18 +511,18 @@ describe("prikker", () => {
 	});
 
 	it("sums severity per semester and counts registered students with a prikk once", () => {
-		const bySemester = prikkerBySemester(
+		const prikkerByCode = countSemesterPrikker(
 			[
-				row("a", autumn.start + 1, 2),
-				row("a", autumn.start + 2),
-				row("b", autumn.start + 3),
-				row("c", autumn.start + 4),
-				row("a", spring.start + 1),
+				buildPrikkRow("a", autumn.start + 1, 2),
+				buildPrikkRow("a", autumn.start + 2),
+				buildPrikkRow("b", autumn.start + 3),
+				buildPrikkRow("c", autumn.start + 4),
+				buildPrikkRow("a", spring.start + 1),
 			],
 			(code) => (code === "H26" ? new Set(["a", "b"]) : new Set(["a"])),
 		);
-		expect(bySemester.get("H26")).toEqual({ code: "H26", prikker: 5, studentsWithPrikk: 2 });
-		expect(bySemester.get("V26")).toEqual({ code: "V26", prikker: 1, studentsWithPrikk: 1 });
+		expect(prikkerByCode.get("H26")).toEqual({ code: "H26", prikker: 5, studentsWithPrikk: 2 });
+		expect(prikkerByCode.get("V26")).toEqual({ code: "V26", prikker: 1, studentsWithPrikk: 1 });
 	});
 
 	it("measures only semesters that start after the earliest stored prikk", () => {
@@ -506,14 +532,14 @@ describe("prikker", () => {
 	});
 
 	it("splits students with a prikk into earlier and first", () => {
-		const split = earlierPrikkSplit(
+		const split = countRepeatPrikk(
 			[
-				row("a", spring.start + 1),
-				row("a", autumn.start + 1),
-				row("b", autumn.start + 2),
-				row("c", autumn.start + 3),
-				row("c", autumn.start + 4),
-				row("d", spring.start + 2),
+				buildPrikkRow("a", spring.start + 1),
+				buildPrikkRow("a", autumn.start + 1),
+				buildPrikkRow("b", autumn.start + 2),
+				buildPrikkRow("c", autumn.start + 3),
+				buildPrikkRow("c", autumn.start + 4),
+				buildPrikkRow("d", spring.start + 2),
 			],
 			{ semester: "høst", year: 2026 },
 			new Set(["a", "b", "c", "d"]),

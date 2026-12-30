@@ -47,7 +47,7 @@ export type OrderFormValues = z.infer<typeof orderFormValuesSchema>;
 export type ListingValues = z.infer<typeof listingValuesSchema>;
 export type CompanyValues = OrderFormValues["company"];
 
-export function emptyListing(): ListingValues {
+export function createEmptyListing(): ListingValues {
 	return { title: "", teaser: "", description: "", applicationUrl: "", deadline: "", type: "" };
 }
 
@@ -61,12 +61,12 @@ export const emptyCompany: CompanyValues = {
 	logo: "",
 };
 
-export function emptyOrderForm(): OrderFormValues {
+export function createEmptyOrderForm(): OrderFormValues {
 	return {
 		company: emptyCompany,
 		...emptyCompanyReview,
 		startup: false,
-		listings: [emptyListing()],
+		listings: [createEmptyListing()],
 		contact: { name: "", email: "", phone: "" },
 		billing: { addressId: "", address: "", email: "", reference: "" },
 		ehfInvoice: false,
@@ -79,5 +79,8 @@ export function emptyOrderForm(): OrderFormValues {
 export function resizeListings(listings: readonly ListingValues[], size: number): ListingValues[] {
 	const target = clamp(size, 1, MAX_LISTINGS_PER_ORDER);
 	if (target <= listings.length) return listings.slice(0, target);
-	return [...listings, ...Array.from({ length: target - listings.length }, () => emptyListing())];
+	return [
+		...listings,
+		...Array.from({ length: target - listings.length }, () => createEmptyListing()),
+	];
 }

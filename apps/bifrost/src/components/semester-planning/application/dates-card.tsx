@@ -1,19 +1,19 @@
 "use client";
 
-import { closedDateLabel, isActiveStatus } from "@workspace/shared/semester/labels";
+import { formatClosedLabel, isActiveStatus } from "@workspace/shared/semester/labels";
 import { Button } from "@workspace/ui/components/button";
 import { Panel, PanelBody, PanelNote } from "@workspace/ui/components/panel";
 import { cn } from "@workspace/ui/lib/utils";
 import { Check, MessageCircle } from "lucide-react";
 import { useState } from "react";
-import { shortDayTitle } from "../format";
+import { formatShortDayTitle } from "../format";
 import { STATUS_CHIP_CLASSES } from "../status";
-import { AssignDateDialog, replacesOffer, useAssignDate } from "./assign-date-dialog";
+import { AssignDateDialog, hasReplaceableOffer, useAssignDate } from "./assign-date-dialog";
 import {
 	type ApplicationDetails,
 	canAssignDate,
+	findLatestOffer,
 	getRequestedDates,
-	latestOffer,
 	type SemesterContext,
 } from "./model";
 
@@ -30,10 +30,12 @@ export function DatesCard({
 	const { assign, pending } = useAssignDate(application, companyName);
 	const [confirmDate, setConfirmDate] = useState<string>();
 
-	const requested = new Set(getRequestedDates(application, latestOffer(offers)));
+	const requested = new Set(getRequestedDates(application, findLatestOffer(offers)));
 	const closedLabels = new Map(
 		context.dates.flatMap((day) =>
-			day.closedLabel === undefined ? [] : [[day.date, closedDateLabel(day.closedLabel)] as const],
+			day.closedLabel === undefined
+				? []
+				: [[day.date, formatClosedLabel(day.closedLabel)] as const],
 		),
 	);
 	const openCount = context.dates.length - closedLabels.size;
@@ -44,7 +46,7 @@ export function DatesCard({
 	const clickable = canAssignDate(application, context.semester);
 
 	const pick = (date: string) => {
-		if (replacesOffer(application)) setConfirmDate(date);
+		if (hasReplaceableOffer(application)) setConfirmDate(date);
 		else void assign(date);
 	};
 
@@ -62,7 +64,7 @@ export function DatesCard({
 			<PanelBody>
 				<div className="flex flex-wrap gap-1.5">
 					{shown.map((date) => {
-						const label = shortDayTitle(date);
+						const label = formatShortDayTitle(date);
 						if (date === application.assignedDate && live) {
 							return (
 								<span

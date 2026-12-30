@@ -1,12 +1,12 @@
 import { CharacterCount } from "@workspace/ui/components/character-count";
 import { ChoiceGroup } from "@workspace/ui/components/choice-group";
-import { fieldErrorText, questionIds } from "@/components/input-cards/question-block";
+import { buildQuestionIds, formatFieldError } from "@/components/input-cards/question-block";
 import { TEXT_LIMITS } from "@/lib/company-application";
-import { productDescription } from "@/lib/company-application-format";
+import { formatProductDescription } from "@/lib/company-application-format";
 import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-questions";
 import {
 	ApplicationQuestion,
-	answerAria,
+	buildAnswerAria,
 	FormSection,
 	LongTextAnswer,
 	TextAnswer,
@@ -26,7 +26,7 @@ export function EventQuestions({
 
 			<form.Field name="productId">
 				{(field) => {
-					const error = fieldErrorText(field);
+					const error = formatFieldError(field);
 					return (
 						<ApplicationQuestion name="productId" label={COPY.product.label} error={error}>
 							<ChoiceGroup
@@ -34,13 +34,13 @@ export function EventQuestions({
 								options={products.map((product) => ({
 									value: product._id,
 									label: product.name,
-									description: productDescription(product),
+									description: formatProductDescription(product),
 								}))}
 								value={field.state.value}
 								onChange={field.handleChange}
 								invalid={Boolean(error)}
-								labelledBy={questionIds("productId").promptId}
-								describedBy={answerAria("productId", error)["aria-describedby"]}
+								labelledBy={buildQuestionIds("productId").promptId}
+								describedBy={buildAnswerAria("productId", error)["aria-describedby"]}
 							/>
 						</ApplicationQuestion>
 					);
@@ -49,12 +49,12 @@ export function EventQuestions({
 
 			<form.Field name="students">
 				{(field) => {
-					const error = fieldErrorText(field);
+					const error = formatFieldError(field);
 					return (
 						<ApplicationQuestion
 							name="students"
 							label={COPY.students.label}
-							labelFor="students"
+							labelTargetId="students"
 							error={error}
 						>
 							<TextAnswer
@@ -62,7 +62,7 @@ export function EventQuestions({
 								value={field.state.value}
 								onValueChange={field.handleChange}
 								invalid={Boolean(error)}
-								{...answerAria("students", error)}
+								{...buildAnswerAria("students", error)}
 							/>
 						</ApplicationQuestion>
 					);
@@ -71,13 +71,13 @@ export function EventQuestions({
 
 			<form.Field name="description">
 				{(field) => {
-					const error = fieldErrorText(field);
-					const aria = answerAria("description", error);
+					const error = formatFieldError(field);
+					const aria = buildAnswerAria("description", error);
 					return (
 						<ApplicationQuestion
 							name="description"
 							label={COPY.description.label}
-							labelFor="description"
+							labelTargetId="description"
 							error={error}
 						>
 							<LongTextAnswer

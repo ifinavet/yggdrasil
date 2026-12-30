@@ -78,19 +78,19 @@ describe("deleting a user from Clerk", () => {
 
 		await t.mutation(deleteFromClerk, { clerkUserId: user.externalId });
 
-		const byExternalId = await t.run((ctx) =>
+		const externalUser = await t.run((ctx) =>
 			ctx.db
 				.query("users")
 				.withIndex("by_ExternalId", (q) => q.eq("externalId", user.externalId))
 				.first(),
 		);
-		expect(byExternalId).toBeNull();
+		expect(externalUser).toBeNull();
 	});
 
 	it("student snapshots", async () => {
 		const { t, user, studentId } = await seedUserWithEveryReference();
-		const other = await insertUser(t, "other@example.com");
-		const otherId = await insertStudent(t, other._id);
+		const secondUser = await insertUser(t, "other@example.com");
+		const otherId = await insertStudent(t, secondUser._id);
 		const spring = await insertSemester(t, { term: "spring" });
 		const autumn = await insertSemester(t, { term: "autumn" });
 		await t.run(async (ctx) => {
@@ -116,8 +116,8 @@ describe("deleting a user from Clerk", () => {
 
 	it("erases every conversation with the assistant, but nobody else's", async () => {
 		const { t, user } = await seedUserWithEveryReference();
-		const other = await insertUser(t, "other@example.com");
-		await grantRole(t, other._id, "internal");
+		const secondUser = await insertUser(t, "other@example.com");
+		await grantRole(t, secondUser._id, "internal");
 		const save = internal.assistant.conversations.save;
 		const turn = {
 			questionId: "q1",
@@ -126,7 +126,7 @@ describe("deleting a user from Clerk", () => {
 		};
 		vi.useFakeTimers();
 		for (let count = 0; count < 12; count++) await asUser(t, user).mutation(save, turn);
-		const kept = await asUser(t, other).mutation(save, turn);
+		const keptConversationId = await asUser(t, secondUser).mutation(save, turn);
 
 		await t.mutation(deleteFromClerk, { clerkUserId: user.externalId });
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
@@ -137,8 +137,8 @@ describe("deleting a user from Clerk", () => {
 			await ctx.db.query("assistantTurns").collect(),
 		]);
 		expect(rows).toEqual([
-			[expect.objectContaining({ _id: kept })],
-			[expect.objectContaining({ conversationId: kept })],
+			[expect.objectContaining({ _id: keptConversationId })],
+			[expect.objectContaining({ conversationId: keptConversationId })],
 		]);
 	});
 
@@ -255,9 +255,11 @@ describe("deleting a user from Clerk", () => {
 				responses.filter((response) => response.data.rating === 5).map((response) => response.data),
 			).toEqual(Array.from({ length: 105 }, () => ({ rating: 5 })));
 			expect(JSON.stringify(responses)).not.toContain(user.externalId);
-			const other = responses.find((response) => response.data.rating === 3);
-			expect(other && "userId" in other ? other.userId : undefined).toBe("someone_else");
-			expect(other?.data).toEqual({ userId: "someone_else", rating: 3 });
+			const anonymousResponse = responses.find((response) => response.data.rating === 3);
+			expect(
+				anonymousResponse && "userId" in anonymousResponse ? anonymousResponse.userId : undefined,
+			).toBe("someone_else");
+			expect(anonymousResponse?.data).toEqual({ userId: "someone_else", rating: 3 });
 			const tombstones = await t.run((ctx) => ctx.db.query("deletedClerkUsers").collect());
 			expect(tombstones[0]?.externalIdHash).toMatch(/^[a-f0-9]{64}$/);
 			expect(JSON.stringify(tombstones)).not.toContain(user.externalId);

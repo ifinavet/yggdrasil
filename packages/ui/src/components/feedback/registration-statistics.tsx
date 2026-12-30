@@ -1,13 +1,13 @@
 "use client";
 
-import { type RegistrantStatistics, registrantTotals } from "@workspace/shared/feedback/report";
+import { type RegistrantStatistics, calculateRegistrantTotals } from "@workspace/shared/feedback/report";
 import { Heading } from "@workspace/ui/components/title";
 import DegreeChart from "./degree-chart";
 import ProgramsChart from "./programs-chart";
 import DegreeTable from "./degree-table";
 
 export function RegistrationStatistics({ data }: Readonly<{ data: RegistrantStatistics }>) {
-	const { degreeTotals, programTotals } = registrantTotals(data);
+	const { degreeTotals, programTotals } = calculateRegistrantTotals(data);
 
 	return (
 		<section className="space-y-4" aria-label="Grader og studieretninger">

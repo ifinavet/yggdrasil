@@ -21,7 +21,7 @@ export function useInsightParams() {
 	const search = useSearchParams();
 	const router = useRouter();
 	const pathname = usePathname();
-	const hrefWith = useCallback(
+	const buildHref = useCallback(
 		(changes: Record<string, string | null>) => {
 			const next = new URLSearchParams(search.toString());
 			for (const [key, value] of Object.entries(changes)) {
@@ -35,10 +35,10 @@ export function useInsightParams() {
 	);
 	const update = useCallback(
 		(changes: Record<string, string | null>) =>
-			router.replace(hrefWith(changes), { scroll: false }),
-		[router, hrefWith],
+			router.replace(buildHref(changes), { scroll: false }),
+		[router, buildHref],
 	);
-	return { get: (key: string) => search.get(key), update, hrefWith };
+	return { get: (key: string) => search.get(key), update, buildHref };
 }
 
 const PHONE_QUERY = "(max-width: 760px)";
@@ -48,9 +48,9 @@ export function useMediaQuery(query: string) {
 	useEffect(() => {
 		const list = window.matchMedia(query);
 		setMatches(list.matches);
-		const listener = (event: MediaQueryListEvent) => setMatches(event.matches);
-		list.addEventListener("change", listener);
-		return () => list.removeEventListener("change", listener);
+		const handleQueryChange = (event: MediaQueryListEvent) => setMatches(event.matches);
+		list.addEventListener("change", handleQueryChange);
+		return () => list.removeEventListener("change", handleQueryChange);
 	}, [query]);
 	return matches;
 }

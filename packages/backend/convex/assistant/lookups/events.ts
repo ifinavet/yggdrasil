@@ -1,4 +1,4 @@
-import { type InsightSemester, semesterName } from "@workspace/shared/insight";
+import { formatInsightSemester, type InsightSemester } from "@workspace/shared/insight";
 import { TERM_BY_SEMESTER } from "@workspace/shared/time";
 import { matchesSearch } from "@workspace/shared/utils";
 import { pick } from "convex-helpers";
@@ -17,7 +17,7 @@ export const events: Lookup = defineLookup({
 		"Hent arrangementene i ett semester, også tidligere og kommende, med sted, hovedansvarlig, når påmeldingen åpner, og antall påmeldte, plasser og venteliste. Er published false, er arrangementet et utkast.",
 	input: semesterInput,
 	find: async (ctx, wanted) => ({
-		title: `Arrangementer ${semesterName(wanted)}`,
+		title: `Arrangementer ${formatInsightSemester(wanted)}`,
 		path: "/events",
 		data: (await ctx.runQuery(api.events.queries.getAll, wanted)).map((event) =>
 			pick(event, [
@@ -48,7 +48,7 @@ export const eventFeedback: Lookup = defineLookup({
 		const matches = all
 			.filter(({ title, companyName }) => matchesSearch([title, companyName], about))
 			.slice(0, MAX_MATCHED_EVENTS);
-		const found = await Promise.all(
+		const reports = await Promise.all(
 			matches.map(async ({ _id: eventId, title, companyName, eventStart }) => {
 				const result = await ctx.runQuery(api.feedback.reports.queries.getEventReport, { eventId });
 				if (!result?.enabled || !result.report || result.report.status === "building") return [];
@@ -70,15 +70,17 @@ export const eventFeedback: Lookup = defineLookup({
 				};
 			}),
 		);
-		return found.flat();
+		return reports.flat();
 	},
 });
 
 async function getPlan(ctx: ActionCtx, { semester: season, year }: InsightSemester) {
 	const semesters = await ctx.runQuery(api.semesterPlanning.semesters.queries.list, {});
-	const found = semesters.find((row) => row.year === year && row.term === TERM_BY_SEMESTER[season]);
-	if (!found) return null;
-	const semesterId = found._id;
+	const semesterRow = semesters.find(
+		(row) => row.year === year && row.term === TERM_BY_SEMESTER[season],
+	);
+	if (!semesterRow) return null;
+	const semesterId = semesterRow._id;
 	const [plan, planned] = await Promise.all([
 		ctx.runQuery(api.semesterPlanning.semesters.queries.get, { semesterId }),
 		ctx.runQuery(api.semesterPlanning.planEvents.queries.listForSemester, { semesterId }),
@@ -98,7 +100,7 @@ export const semesterPlan: Lookup = defineLookup({
 	find: async (ctx, wanted) => {
 		const data = await getPlan(ctx, wanted);
 		return data
-			? { title: `Semesterplan ${semesterName(wanted)}`, path: "/semesterplan", data }
+			? { title: `Semesterplan ${formatInsightSemester(wanted)}`, path: "/semesterplan", data }
 			: [];
 	},
 });

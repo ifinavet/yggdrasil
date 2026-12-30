@@ -9,11 +9,11 @@ import { requireSemesterPlanner } from "../access";
 import { findLatestOffer } from "../offers/helper";
 import { offerStatus } from "../schema";
 import {
-	applicationFoodItem,
-	applicationLogoUrl,
-	applicationTeam,
+	findApplicationFoodItem,
+	findApplicationLogoUrl,
 	findCompanyProfile,
 	listApplicationsInSemester,
+	loadApplicationTeam,
 	loadNavetTeam,
 	planRowValidator,
 	requireApplication,
@@ -35,7 +35,7 @@ export const getPlan = query({
 					return toPlanRow(
 						application,
 						await loadNavetTeam(ctx, application),
-						await applicationLogoUrl(ctx, application, company),
+						await findApplicationLogoUrl(ctx, application, company),
 					);
 				}),
 		);
@@ -127,8 +127,8 @@ export const get = query({
 			.first();
 		const { responsibleUserId, orgResponsibleUserId, helperUserIds, foodItem, ...rest } =
 			application;
-		const team = await applicationTeam(ctx, application);
-		const plannedFood = await applicationFoodItem(ctx, application);
+		const team = await loadApplicationTeam(ctx, application);
+		const plannedFood = await findApplicationFoodItem(ctx, application);
 
 		return {
 			application: {
@@ -144,7 +144,7 @@ export const get = query({
 			companyName: company?.name ?? null,
 			companyUpdate: await viewUpdateRequest(ctx, updateRequest),
 			billing: await resolveBilling(ctx, application.billing),
-			logoUrl: await applicationLogoUrl(ctx, application, company),
+			logoUrl: await findApplicationLogoUrl(ctx, application, company),
 		};
 	},
 });

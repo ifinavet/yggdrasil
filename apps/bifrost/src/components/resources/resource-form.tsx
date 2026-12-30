@@ -14,7 +14,7 @@ import {
 import { SearchSelect } from "@workspace/ui/components/search-select";
 import { useQuery } from "convex/react";
 import {
-	formSubmitOptions,
+	buildFormSubmitOptions,
 	handleFormSubmit,
 	PublishActions,
 	type SubmitCallbacks,
@@ -37,7 +37,7 @@ export default function ResourceForm({
 		validators: {
 			onSubmit: resourceSchema,
 		},
-		...formSubmitOptions({
+		...buildFormSubmitOptions({
 			primary: onPrimarySubmitAction,
 			secondary: onSecondarySubmitAction,
 			tertiary: onTertiarySubmitAction,

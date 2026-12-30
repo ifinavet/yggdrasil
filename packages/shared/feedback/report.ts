@@ -27,19 +27,19 @@ export interface ReportTextAnswer {
 }
 export type RegistrantStatistics = Record<string, Record<string, Record<string, number>>>;
 
-export function registrantTotals(registrants: RegistrantStatistics) {
-	const byProgram = new Map<string, number>();
+export function calculateRegistrantTotals(registrants: RegistrantStatistics) {
+	const programCounts = new Map<string, number>();
 	const degreeTotals = Object.entries(registrants).map(([name, programs]) => {
 		const degree = name.toLowerCase();
 		let num = 0;
 		for (const [program, years] of Object.entries(programs)) {
 			const count = sum(Object.values(years));
 			num += count;
-			byProgram.set(program, (byProgram.get(program) ?? 0) + count);
+			programCounts.set(program, (programCounts.get(program) ?? 0) + count);
 		}
 		return { degree, num, fill: `var(--color-${degree})` };
 	});
-	const programTotals = [...byProgram]
+	const programTotals = [...programCounts]
 		.map(([encodedProgram, num]) => {
 			const program = toVariableName(fromBase64(encodedProgram));
 			return { program, num, fill: `var(--color-${program})` };
@@ -58,7 +58,7 @@ export interface FeedbackReport {
 	questions: ReportQuestion[];
 }
 
-function reportBuckets(field: FeedbackField): ReportBucket[] {
+function buildReportBuckets(field: FeedbackField): ReportBucket[] {
 	if (field.type === "rating")
 		return [5, 4, 3, 2, 1].map((value) => ({
 			value: String(value),
@@ -77,7 +77,7 @@ function reportBuckets(field: FeedbackField): ReportBucket[] {
 }
 
 export function createReportQuestions(fields: FeedbackField[]): ReportQuestion[] {
-	return fields.map((field) => ({ ...field, answered: 0, buckets: reportBuckets(field) }));
+	return fields.map((field) => ({ ...field, answered: 0, buckets: buildReportBuckets(field) }));
 }
 
 function addChoiceAnswers(question: ReportQuestion, answer: FeedbackAnswers[string]) {
@@ -114,7 +114,7 @@ export function addResponseToReport(questions: ReportQuestion[], data: FeedbackA
 	return textAnswers;
 }
 
-export function highlightTotals(questions: readonly ReportQuestion[]) {
+export function calculateHighlightTotals(questions: readonly ReportQuestion[]) {
 	const satisfaction = questions.find(
 		(question) => question.key === "satisfaction" && question.type === "rating",
 	);
@@ -135,10 +135,12 @@ export function highlightTotals(questions: readonly ReportQuestion[]) {
 	};
 }
 
-export type HighlightTotals = ReturnType<typeof highlightTotals>;
+export type HighlightTotals = ReturnType<typeof calculateHighlightTotals>;
 
-export function reportHighlights(report: FeedbackReport) {
-	const { ratingSum, ratings, wantToWork, employmentAnswers } = highlightTotals(report.questions);
+export function buildReportHighlights(report: FeedbackReport) {
+	const { ratingSum, ratings, wantToWork, employmentAnswers } = calculateHighlightTotals(
+		report.questions,
+	);
 	return {
 		rating: ratings ? ratingSum / ratings : null,
 		employment: employmentAnswers ? wantToWork / employmentAnswers : null,

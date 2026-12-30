@@ -3,30 +3,30 @@
 import { api } from "@workspace/backend/convex/api";
 import {
 	type AttendanceRow,
-	attendanceByEventBucket,
-	eventsInScope,
+	buildFoodBuckets,
+	buildLeadBars,
+	buildProductBuckets,
+	buildReminderBars,
+	buildSeatAcquisitionBars,
+	calculateLastYearValue,
+	calculateRatio,
+	calculateSemesterValues,
+	collectSemesterStarts,
 	filterProduct,
-	foodBuckets,
+	filterScopeEvents,
+	formatSemesterCode,
 	formatShare,
+	formatShortProgramName,
 	getOutcome,
-	gotSeatBars,
+	getWeekBucket,
 	type InsightEvent,
-	lastYearValue,
-	leadBars,
+	isSameSemester,
 	OUTCOME_LABELS,
-	productBuckets,
-	ratio,
-	reminderBars,
+	poolAttendanceByBucket,
 	SIZE_LABELS,
 	SMALL_PROGRAM,
-	sameSemester,
-	semesterCode,
-	semesterStarts,
-	shortProgramName,
 	sizeBucket,
-	valuesPerSemester,
 	WEEK_LABELS,
-	weekBucket,
 } from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
 import { useQuery } from "convex/react";
@@ -37,16 +37,16 @@ import {
 	INSIGHT_NEUTRAL_COLOR,
 	PRIMARY_SERIES_COLOR,
 } from "@/components/common/chart-colors";
-import { dotBreakdown, mostMissedFirst } from "./attendance-dots";
+import { buildDotBreakdown, sortRowsByMissed } from "./attendance-dots";
 import { BarTable, type Breakdown, Breakdowns, RowShell, Rows, Track } from "./bars";
 import { FilterSelect } from "./filter-select";
-import { wholePercent } from "./format";
-import { scopeCode, trendColumns, useInsight } from "./insight-context";
+import { formatWholePercent } from "./format";
+import { buildTrendColumns, getScopeCode, useInsight } from "./insight-context";
 import { useSeasonFilter } from "./season-filter";
 import { TipMuted } from "./tooltip";
 import { TrendPanel } from "./trend-chart";
 
-function foodProductFilter(
+function renderFoodProductFilter(
 	events: readonly InsightEvent[],
 	product: string | null,
 	onChange: (value: string | null) => void,
@@ -57,7 +57,7 @@ function foodProductFilter(
 			value={product}
 			options={[
 				{ value: null, label: "Alle produkter" },
-				...productBuckets(events).labels.map((label) => ({ value: label, label })),
+				...buildProductBuckets(events).labels.map((label) => ({ value: label, label })),
 			]}
 			onChange={onChange}
 		/>
@@ -93,9 +93,9 @@ function RepeatRows({ repeat, repeaters }: Readonly<{ repeat: number; repeaters:
 }
 
 function sortPrograms(rows: readonly AttendanceRow[]) {
-	return mostMissedFirst(rows, ({ seats }) => seats < SMALL_PROGRAM).map((row) => ({
+	return sortRowsByMissed(rows, ({ seats }) => seats < SMALL_PROGRAM).map((row) => ({
 		...row,
-		label: shortProgramName(row.label),
+		label: formatShortProgramName(row.label),
 	}));
 }
 
@@ -105,14 +105,14 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 	const detail = useQuery(api.engagement.insight.attendanceDetail, { now });
 	const product = params.get("foodProduct");
 
-	const outcomes = valuesPerSemester(events, semesters, getOutcome);
-	const lastYear = lastYearValue(events, now, getOutcome);
+	const outcomes = calculateSemesterValues(events, semesters, getOutcome);
+	const lastYear = calculateLastYearValue(events, now, getOutcome);
 	const share = (count: number, seats: number) => {
-		const value = ratio(count, seats);
+		const value = calculateRatio(count, seats);
 		return value === null ? null : value * 100;
 	};
 	const outcomeTrend = {
-		columns: trendColumns(semesters, running),
+		columns: buildTrendColumns(semesters, running),
 		series: [
 			{
 				key: "onTime",
@@ -142,7 +142,7 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 			},
 		],
 		topLabels: outcomes.map(({ value }) => {
-			const attended = ratio(value.onTime + value.late, value.seats);
+			const attended = calculateRatio(value.onTime + value.late, value.seats);
 			return attended === null ? null : formatShare(attended);
 		}),
 		bases: outcomes.map(({ value }) =>
@@ -158,14 +158,14 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 						name: lastYear.semester.year.toString(),
 					},
 	};
-	const scoped = eventsInScope(events, scope);
-	const starts = semesterStarts(events);
-	const products = productBuckets(scoped.filter((event) => event.fullyRecorded));
+	const scoped = filterScopeEvents(events, scope);
+	const starts = collectSemesterStarts(events);
+	const products = buildProductBuckets(scoped.filter((event) => event.fullyRecorded));
 	const foodEvents = filterProduct(scoped, product);
-	const foods = foodBuckets(foodEvents.filter((event) => event.fullyRecorded));
+	const foods = buildFoodBuckets(foodEvents.filter((event) => event.fullyRecorded));
 
 	const repeatRows = (detail?.repeat ?? []).filter(
-		(entry) => scope === "all" || entry.code === semesterCode(scope),
+		(entry) => scope === "all" || entry.code === formatSemesterCode(scope),
 	);
 	const repeatTotals = repeatRows.reduce(
 		(total, entry) => ({
@@ -176,14 +176,14 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 		}),
 		{ noShows: 0, repeats: 0, seats: 0, repeaterSeats: 0 },
 	);
-	const repeatShare = ratio(repeatTotals.repeats, repeatTotals.noShows);
-	const repeaterShare = ratio(repeatTotals.repeaterSeats, repeatTotals.seats);
-	const openScope = scope !== "all" && sameSemester(scope, open);
+	const repeatShare = calculateRatio(repeatTotals.repeats, repeatTotals.noShows);
+	const repeaterShare = calculateRatio(repeatTotals.repeaterSeats, repeatTotals.seats);
+	const openScope = scope !== "all" && isSameSemester(scope, open);
 	const kullRows = openScope ? (detail?.kull ?? []) : [];
 	const programRows = openScope ? sortPrograms(detail?.program ?? []) : [];
 
 	const newcomerEntries = (detail?.newcomers ?? []).filter(
-		(entry) => scope === "all" || entry.code === semesterCode(scope),
+		(entry) => scope === "all" || entry.code === formatSemesterCode(scope),
 	);
 	const newcomerTotals = newcomerEntries.reduce(
 		(total, entry) => ({
@@ -211,53 +211,53 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 	].filter((row) => row.seats > 0);
 
 	const items: (Breakdown | null)[] = [
-		dotBreakdown(
+		buildDotBreakdown(
 			"ventetid",
 			{ title: "Dukker folk opp når de får plass sent?", column: "Når de fikk plass" },
-			leadBars(scoped),
+			buildLeadBars(scoped),
 		),
-		dotBreakdown(
+		buildDotBreakdown(
 			"vei",
 			{ title: "Dukker folk fra ventelisten opp?", column: "Hvordan de fikk plass" },
-			gotSeatBars(scoped),
+			buildSeatAcquisitionBars(scoped),
 		),
-		dotBreakdown(
+		buildDotBreakdown(
 			"paminnelse",
 			{ title: "Hjelper det å sende påminnelse?", column: "Påminnelse 2 dager før" },
-			reminderBars(scoped),
+			buildReminderBars(scoped),
 		),
-		dotBreakdown(
+		buildDotBreakdown(
 			"uke",
 			{ title: "Dropper flere å komme utover i semesteret?", column: "Uke i semesteret" },
-			attendanceByEventBucket(scoped, WEEK_LABELS, (event) => weekBucket(event, starts)),
+			poolAttendanceByBucket(scoped, WEEK_LABELS, (event) => getWeekBucket(event, starts)),
 		),
-		dotBreakdown(
+		buildDotBreakdown(
 			"produkt",
 			{ title: "Hvilke arrangementer dropper folk?", column: "Produkt" },
-			mostMissedFirst(attendanceByEventBucket(scoped, products.labels, products.bucketIndex)),
+			sortRowsByMissed(poolAttendanceByBucket(scoped, products.labels, products.bucketIndex)),
 		),
-		dotBreakdown(
+		buildDotBreakdown(
 			"storrelse",
 			{ title: "Dropper flere å komme på store arrangementer?", column: "Størrelse" },
-			attendanceByEventBucket(scoped, SIZE_LABELS, (event) => sizeBucket(event.limit)),
+			poolAttendanceByBucket(scoped, SIZE_LABELS, (event) => sizeBucket(event.limit)),
 		),
-		dotBreakdown(
+		buildDotBreakdown(
 			"nykommer",
 			{ title: "Dukker nye studenter opp?", column: "Studenter" },
 			newcomerRows,
 		),
-		dotBreakdown("kull", { title: "Hvilke kull dropper å komme?", column: "Kull" }, kullRows),
-		dotBreakdown(
+		buildDotBreakdown("kull", { title: "Hvilke kull dropper å komme?", column: "Kull" }, kullRows),
+		buildDotBreakdown(
 			"studieprogram",
 			{ title: "Hvilke studieprogram dropper å komme?", column: "Studieprogram" },
 			programRows,
 		),
-		dotBreakdown(
+		buildDotBreakdown(
 			"mat",
 			{ title: "Har maten noe å si for om folk kommer?", column: "Mat" },
-			mostMissedFirst(attendanceByEventBucket(foodEvents, foods.labels, foods.bucketIndex)),
+			sortRowsByMissed(poolAttendanceByBucket(foodEvents, foods.labels, foods.bucketIndex)),
 			{
-				controls: foodProductFilter(scoped, product, (value) =>
+				controls: renderFoodProductFilter(scoped, product, (value) =>
 					params.update({ foodProduct: value }),
 				),
 				alwaysShowControls: product !== null,
@@ -291,7 +291,7 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 					controls: (
 						<Link
 							className="text-primary hover:underline"
-							href={params.hrefWith({ tab: "studenter" })}
+							href={params.buildHref({ tab: "studenter" })}
 						>
 							Vis i Studenter
 						</Link>
@@ -309,14 +309,18 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 				data={outcomeTrend}
 				min={0}
 				max={100}
-				format={wholePercent}
-				selectedCode={scopeCode(scope)}
+				format={formatWholePercent}
+				selectedCode={getScopeCode(scope)}
 				season={season}
 				height={280}
 				lastYearLabel="Kom, samme dato i fjor"
 				{...seasonFilter}
 			/>
-			<Breakdowns items={items} by={params.get("by")} onBy={(by) => params.update({ by })} />
+			<Breakdowns
+				items={items}
+				by={params.get("by")}
+				onSelectionChange={(by) => params.update({ by })}
+			/>
 		</>
 	);
 }

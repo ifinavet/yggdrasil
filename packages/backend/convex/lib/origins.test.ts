@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { isLocalDevelopment } from "../auth/local";
-import { bifrostOrigin, huginOrigin, midgardOrigin } from "./origins";
+import { getBifrostOrigin, getHuginOrigin, getMidgardOrigin } from "./origins";
 
 afterEach(() => {
 	vi.unstubAllEnvs();
@@ -45,7 +45,7 @@ describe("app origins", () => {
 		vi.stubEnv("APP_ENV", app);
 		vi.stubEnv("CONVEX_CLOUD_URL", convex);
 
-		expect([bifrostOrigin(), huginOrigin(), midgardOrigin()]).toEqual(expected);
+		expect([getBifrostOrigin(), getHuginOrigin(), getMidgardOrigin()]).toEqual(expected);
 		expect(isLocalDevelopment()).toBe(mock);
 	});
 });

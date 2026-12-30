@@ -2,8 +2,8 @@
 
 import { api } from "@workspace/backend/convex/api";
 import { COMPANY_CONTACT_EMAIL } from "@workspace/shared/constants";
-import { semesterName } from "@workspace/shared/semester/labels";
-import { defaultApplicationSemester, formatDay, osloToday } from "@workspace/shared/time";
+import { formatSemesterName } from "@workspace/shared/semester/labels";
+import { formatDay, getOsloDay, pickDefaultSemester } from "@workspace/shared/time";
 import { Note } from "@workspace/ui/components/note";
 import { OptionSelect } from "@workspace/ui/components/option-select";
 import { Skeleton } from "@workspace/ui/components/skeleton";
@@ -12,9 +12,9 @@ import { CalendarDays } from "lucide-react";
 import { useState } from "react";
 import { EmailCheckScreen } from "@/components/email-check-screen";
 import { FormStatePanel } from "@/components/form-state-panel";
-import { draftSemesterId } from "@/lib/company-application";
+import { selectDraftSemesterId } from "@/lib/company-application";
 import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-questions";
-import { storedDraftSemesterId } from "@/lib/company-application-storage";
+import { loadDraftSemesterId } from "@/lib/company-application-storage";
 import { ApplicationForm, type OpenSemester, type SentApplication } from "./application-form";
 import { InterestForm } from "./interest-form";
 
@@ -69,11 +69,11 @@ function OpenSemesters({
 	onSubmitted: (sent: SentApplication) => void;
 }>) {
 	const [chosenId, setChosenId] = useState<string | null>(() =>
-		draftSemesterId(semesters, storedDraftSemesterId(), osloToday(Date.now())),
+		selectDraftSemesterId(semesters, loadDraftSemesterId(), getOsloDay(Date.now())),
 	);
 	const semester =
 		semesters.find((candidate) => candidate._id === chosenId) ??
-		defaultApplicationSemester(osloToday(Date.now()), semesters);
+		pickDefaultSemester(getOsloDay(Date.now()), semesters);
 	if (!semester) return null;
 
 	return (
@@ -99,11 +99,11 @@ function OpenSemesters({
 	);
 }
 
-function semesterOption(semester: OpenSemester | undefined) {
+function renderSemesterOption(semester: OpenSemester | undefined) {
 	if (!semester) return null;
 	return (
 		<span className="flex flex-col items-start gap-0">
-			<span className="font-semibold">{semesterName(semester.term, semester.year)}</span>
+			<span className="font-semibold">{formatSemesterName(semester.term, semester.year)}</span>
 			<span className="text-xs text-muted-foreground">
 				{COPY.semester.deadline(formatDay(semester.applicationDeadline, "dayMonthYear"))}
 			</span>
@@ -125,7 +125,7 @@ function SemesterPicker({
 			value={value}
 			onChange={onChange}
 			options={semesters.map((candidate) => candidate._id)}
-			optionLabel={(id) => semesterOption(semesters.find(({ _id }) => _id === id))}
+			optionLabel={(id) => renderSemesterOption(semesters.find(({ _id }) => _id === id))}
 			size="sm"
 			aria-label={COPY.semester.label}
 			align="start"

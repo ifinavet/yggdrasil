@@ -1,10 +1,10 @@
 import { productInputSchema } from "@workspace/shared/products";
-import { osloToday } from "@workspace/shared/time";
+import { getOsloDay } from "@workspace/shared/time";
 import { describe, expect, it } from "vitest";
 import { setupAdminAndEditor } from "../../test/fixtures";
 import { api, internal } from "../_generated/api";
 
-async function fixture(deadline = osloToday(Date.now() + 86400000 * 30)) {
+async function createLifecycleFixture(deadline = getOsloDay(Date.now() + 86400000 * 30)) {
 	const f = await setupAdminAndEditor();
 	const productId = await f.admin.mutation(api.products.mutations.create, {
 		name: "Review product",
@@ -37,7 +37,7 @@ async function fixture(deadline = osloToday(Date.now() + 86400000 * 30)) {
 
 describe("order lifecycle regressions", () => {
 	it("rejects unpriced legacy products at the public boundary", async () => {
-		const f = await fixture();
+		const f = await createLifecycleFixture();
 		await f.t.run((ctx) =>
 			ctx.db.patch(f.productId, { volumeTiers: undefined, unitPriceOre: 300000 }),
 		);
@@ -62,7 +62,7 @@ describe("order lifecycle regressions", () => {
 	});
 
 	it("accepts an explicitly free package", async () => {
-		const f = await fixture();
+		const f = await createLifecycleFixture();
 		await f.admin.mutation(api.products.mutations.update, {
 			id: f.productId,
 			name: "Free",
@@ -81,7 +81,7 @@ describe("order lifecycle regressions", () => {
 	});
 
 	it("bills the address of the order and adds it to the company", async () => {
-		const f = await fixture();
+		const f = await createLifecycleFixture();
 		const { billingAddresses } = api.companies;
 		const { reference, ...address } = f.form.billing;
 		const old = { address: "Old address", email: "old@example.com" };
@@ -116,7 +116,7 @@ describe("order lifecycle regressions", () => {
 	});
 
 	it("changing product VAT after ordering preserves the pending invoice tax rate", async () => {
-		const f = await fixture(osloToday(Date.now() + 86400000 * 30));
+		const f = await createLifecycleFixture(getOsloDay(Date.now() + 86400000 * 30));
 		const inserted = await f.t.mutation(internal.jobListingOrders.orders.insertOrder, {
 			form: f.form,
 			submissionId: "review-vat",
@@ -126,15 +126,21 @@ describe("order lifecycle regressions", () => {
 		await f.admin.mutation(api.jobListingOrders.admin.approve, { orderId: inserted.orderId });
 		const invoice = await f.t.run((ctx) => ctx.db.query("invoices").first());
 		if (!invoice) throw new Error("Missing invoice");
-		const before = await f.admin.query(api.invoicing.admin.get, { invoiceId: invoice._id });
-		expect(before?.preview).toMatchObject({ kind: "ready", details: { line: { vatRate: 25 } } });
+		const initialInvoice = await f.admin.query(api.invoicing.admin.get, { invoiceId: invoice._id });
+		expect(initialInvoice?.preview).toMatchObject({
+			kind: "ready",
+			details: { line: { vatRate: 25 } },
+		});
 		await f.t.run((ctx) => ctx.db.patch(f.productId, { vatRate: 0 }));
-		const after = await f.admin.query(api.invoicing.admin.get, { invoiceId: invoice._id });
-		expect(after?.preview).toMatchObject({ kind: "ready", details: { line: { vatRate: 25 } } });
+		const updatedInvoice = await f.admin.query(api.invoicing.admin.get, { invoiceId: invoice._id });
+		expect(updatedInvoice?.preview).toMatchObject({
+			kind: "ready",
+			details: { line: { vatRate: 25 } },
+		});
 	});
 
 	it("purging an abandoned submission preserves a logo used by an approved retry", async () => {
-		const f = await fixture(osloToday(Date.now() + 86400000 * 30));
+		const f = await createLifecycleFixture(getOsloDay(Date.now() + 86400000 * 30));
 		const logo = await f.t.run(async (ctx) => {
 			const id = await ctx.storage.store(new Blob(["logo"], { type: "image/png" }));
 			// biome-ignore lint/suspicious/noExplicitAny: convex-test storage metadata omits contentType.
@@ -183,7 +189,7 @@ describe("order lifecycle regressions", () => {
 });
 
 it("retains a company logo when rejecting an order that reuses it", async () => {
-	const f = await fixture();
+	const f = await createLifecycleFixture();
 	const logo = await f.t.run(async (ctx) => {
 		const company = await ctx.db.get(f.companyId);
 		if (!company) throw new Error("Missing company");
@@ -210,7 +216,7 @@ it("retains a company logo when rejecting an order that reuses it", async () => 
 });
 
 it("deletes an expired order's upload only after its last order reference is gone", async () => {
-	const f = await fixture();
+	const f = await createLifecycleFixture();
 	const logo = await f.t.run(async (ctx) => {
 		const id = await ctx.storage.store(new Blob(["logo"]));
 		// biome-ignore lint/suspicious/noExplicitAny: convex-test storage metadata omits contentType.

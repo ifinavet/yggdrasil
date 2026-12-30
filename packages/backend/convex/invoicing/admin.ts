@@ -3,7 +3,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { adminRoles, requireRole } from "../auth/accessRights";
 import { mutation, type QueryCtx, query } from "../functions";
-import { orderCompanyName } from "../jobListingOrders/orders";
+import { findOrderCompanyName } from "../jobListingOrders/orders";
 import { type InvoiceResolution, resolveInvoice } from "./details";
 import { invoiceDetails, invoiceStatus } from "./schema";
 
@@ -34,7 +34,7 @@ const invoicePreview = v.union(
 async function getCompanyName(ctx: QueryCtx, invoice: Doc<"invoices">): Promise<string> {
 	if (invoice.source.kind === "jobListingOrder") {
 		const order = await ctx.db.get(invoice.source.orderId);
-		return order ? await orderCompanyName(ctx, order) : "";
+		return order ? await findOrderCompanyName(ctx, order) : "";
 	}
 	const application = await ctx.db.get(invoice.source.applicationId);
 	return application?.registry.name ?? "";
@@ -80,7 +80,7 @@ export const list = query({
 	returns: paginationResultValidator(invoiceSummary),
 	handler: async (ctx, { status, paginationOpts }) => {
 		await requireRole(ctx, adminRoles);
-		const otherOrder = status === "pending" ? "asc" : "desc";
+		const sortDirection = status === "pending" ? "asc" : "desc";
 		const invoices =
 			status === "sent"
 				? ctx.db
@@ -90,7 +90,7 @@ export const list = query({
 				: ctx.db
 						.query("invoices")
 						.withIndex("by_status_and_serviceAt", (q) => q.eq("status", status))
-						.order(otherOrder);
+						.order(sortDirection);
 		const page = await invoices.paginate(paginationOpts);
 		return {
 			...page,

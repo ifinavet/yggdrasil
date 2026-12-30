@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { runLocally } from "../../test/localDevelopment";
-import { directoriesDisabled, directoryUrl, usesFakeDirectory } from "./config";
+import { stubLocalEnvironment } from "../../test/localDevelopment";
+import { buildDirectoryUrl, isDirectoryDisabled, isFakeDirectory } from "./config";
 
 const USERS_URL = "https://admin.googleapis.com/admin/directory/v1/users/kari%40ifinavet.no?x=1";
 
@@ -10,14 +10,14 @@ afterEach(() => {
 
 describe("local fake directory", () => {
 	it("sends directory calls to the fake directory when running locally", () => {
-		runLocally();
+		stubLocalEnvironment();
 		vi.stubEnv("IAM_FAKE_DIRECTORY_URL", "http://127.0.0.1:3299");
 
-		expect(directoryUrl(USERS_URL)).toBe(
+		expect(buildDirectoryUrl(USERS_URL)).toBe(
 			"http://127.0.0.1:3299/admin/directory/v1/users/kari%40ifinavet.no?x=1",
 		);
-		expect(directoriesDisabled()).toBe(false);
-		expect(usesFakeDirectory()).toBe(true);
+		expect(isDirectoryDisabled()).toBe(false);
+		expect(isFakeDirectory()).toBe(true);
 	});
 
 	it("never redirects a deployed backend, even with the fake directory configured", () => {
@@ -25,15 +25,15 @@ describe("local fake directory", () => {
 		vi.stubEnv("APP_ENV", "local");
 		vi.stubEnv("IAM_FAKE_DIRECTORY_URL", "http://127.0.0.1:3299");
 
-		expect(directoryUrl(USERS_URL)).toBe(USERS_URL);
-		expect(directoriesDisabled()).toBe(false);
-		expect(usesFakeDirectory()).toBe(false);
+		expect(buildDirectoryUrl(USERS_URL)).toBe(USERS_URL);
+		expect(isDirectoryDisabled()).toBe(false);
+		expect(isFakeDirectory()).toBe(false);
 	});
 
 	it("keeps local development away from the real directories without a fake", () => {
-		runLocally();
+		stubLocalEnvironment();
 
-		expect(directoryUrl(USERS_URL)).toBe(USERS_URL);
-		expect(directoriesDisabled()).toBe(true);
+		expect(buildDirectoryUrl(USERS_URL)).toBe(USERS_URL);
+		expect(isDirectoryDisabled()).toBe(true);
 	});
 });

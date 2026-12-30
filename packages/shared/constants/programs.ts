@@ -4,7 +4,7 @@ const { aarsstudium, bachelor, master, phd } = DEGREES;
 const ALL = DEGREE_TYPES;
 const STUDY = [bachelor, master, phd] as const;
 const GRADUATE = [master, phd] as const;
-const ONE_YEAR = [aarsstudium] as const;
+const SINGLE_YEAR_DEGREES = [aarsstudium] as const;
 
 export const PROGRAM_DEGREES = {
 	"Informatikk: programmering og systemarkitektur": STUDY,
@@ -20,8 +20,8 @@ export const PROGRAM_DEGREES = {
 	"Data science": GRADUATE,
 	"Entreprenørskap og innovasjonsledelse": GRADUATE,
 	"Digitalisering i helsesektoren": GRADUATE,
-	"Informatikk (årsenhet)": ONE_YEAR,
-	"IT-arkitektur (årsenhet)": ONE_YEAR,
+	"Informatikk (årsenhet)": SINGLE_YEAR_DEGREES,
+	"IT-arkitektur (årsenhet)": SINGLE_YEAR_DEGREES,
 	"Enkeltemne(r)": ALL,
 } as const satisfies Record<string, readonly (typeof DEGREE_TYPES)[number][]>;
 

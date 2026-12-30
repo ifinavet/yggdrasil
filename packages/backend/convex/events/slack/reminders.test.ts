@@ -3,7 +3,7 @@ import type { Doc } from "../../_generated/dataModel";
 import { defineReminder, type ReminderInput } from "./reminders";
 
 const event = { _id: "event", eventStart: 1_000 } as unknown as Doc<"events">;
-const input = (now: number): ReminderInput =>
+const buildReminderInput = (now: number): ReminderInput =>
 	({ ctx: {}, event, campaign: null, now }) as unknown as ReminderInput;
 
 const first = { at: 100, until: 150, text: (count: number) => `first ${count}` };
@@ -21,18 +21,19 @@ const chain = (stepList = steps, facts: number | null = 3) =>
 describe("defineReminder", () => {
 	it("sends the latest started step until it ends or the next step starts", async () => {
 		const reminder = chain();
-		const due = async (now: number) => (await reminder.due(input(now)))?.key ?? null;
-		expect(await due(99)).toBeNull();
-		expect(await due(100)).toBe("chain");
-		expect(await due(150)).toBeNull();
-		expect(await due(200)).toBe("chain:second");
-		expect(await due(299)).toBe("chain:second");
-		expect(await due(300)).toBe("chain:last");
-		expect(await due(400)).toBeNull();
+		const findDueKey = async (now: number) =>
+			(await reminder.due(buildReminderInput(now)))?.key ?? null;
+		expect(await findDueKey(99)).toBeNull();
+		expect(await findDueKey(100)).toBe("chain");
+		expect(await findDueKey(150)).toBeNull();
+		expect(await findDueKey(200)).toBe("chain:second");
+		expect(await findDueKey(299)).toBe("chain:second");
+		expect(await findDueKey(300)).toBe("chain:last");
+		expect(await findDueKey(400)).toBeNull();
 	});
 
 	it("returns the step text, schedule and recipients", async () => {
-		expect(await chain().due(input(250))).toEqual({
+		expect(await chain().due(buildReminderInput(250))).toEqual({
 			key: "chain:second",
 			at: 200,
 			text: "second 3",
@@ -42,14 +43,17 @@ describe("defineReminder", () => {
 	});
 
 	it("sends nothing when the facts say there is nothing to do", async () => {
-		expect(await chain(steps, null).due(input(250))).toBeNull();
+		expect(await chain(steps, null).due(buildReminderInput(250))).toBeNull();
 	});
 
 	it("keeps the other steps' keys and texts when a step is removed", async () => {
 		const reminder = chain([first, last]);
-		expect((await reminder.due(input(100)))?.key).toBe("chain");
-		expect(await reminder.due(input(250))).toBeNull();
-		expect(await reminder.due(input(300))).toMatchObject({ key: "chain:last", text: "last 3" });
+		expect((await reminder.due(buildReminderInput(100)))?.key).toBe("chain");
+		expect(await reminder.due(buildReminderInput(250))).toBeNull();
+		expect(await reminder.due(buildReminderInput(300))).toMatchObject({
+			key: "chain:last",
+			text: "last 3",
+		});
 	});
 
 	it("defaults to all organizers without scolding", async () => {
@@ -58,6 +62,9 @@ describe("defineReminder", () => {
 			audience: "organizers",
 			steps: () => [{ at: 0, text: () => "hi" }],
 		});
-		expect(await reminder.due(input(10))).toMatchObject({ key: "plain", scold: false });
+		expect(await reminder.due(buildReminderInput(10))).toMatchObject({
+			key: "plain",
+			scold: false,
+		});
 	});
 });

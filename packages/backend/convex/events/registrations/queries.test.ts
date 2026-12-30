@@ -113,22 +113,22 @@ describe("getByEventId", () => {
 	it("gives the student profile to admins only", async () => {
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId);
-		const withProfile = await insertUser(t, "sitter@example.com");
-		const studentId = await insertStudent(t, withProfile._id);
-		const withoutProfile = await insertUser(t, "uten@example.com");
-		await insertRegistration(t, eventId, withProfile._id, "registered", 1);
-		await insertRegistration(t, eventId, withoutProfile._id, "registered", 2);
+		const profiledUser = await insertUser(t, "sitter@example.com");
+		const studentId = await insertStudent(t, profiledUser._id);
+		const unprofiledUser = await insertUser(t, "uten@example.com");
+		await insertRegistration(t, eventId, profiledUser._id, "registered", 1);
+		await insertRegistration(t, eventId, unprofiledUser._id, "registered", 2);
 		const admin = await insertUser(t, "admin@example.com");
 		await grantRole(t, admin._id, "admin");
 		const internal = await insertUser(t, "intern@example.com");
 		await grantRole(t, internal._id, "internal");
-		const profiles = async (user: typeof admin) =>
+		const listStudentIds = async (user: typeof admin) =>
 			(
 				await asUser(t, user).query(queries.getByEventId, { eventIdentifier: eventId })
 			).registered.map((entry) => entry.studentId);
 
-		expect(await profiles(admin)).toEqual([studentId, undefined]);
-		expect(await profiles(internal)).toEqual([undefined, undefined]);
+		expect(await listStudentIds(admin)).toEqual([studentId, undefined]);
+		expect(await listStudentIds(internal)).toEqual([undefined, undefined]);
 	});
 
 	it("falls back to placeholders when the registrant is gone", async () => {
@@ -555,7 +555,7 @@ describe("getRegistrantsInfo", () => {
 	});
 });
 
-describe("myPendingOffers", () => {
+describe("listPendingOffers", () => {
 	it("lists the caller's open offers with the answer deadline", async () => {
 		const { t, companyId } = await setup();
 		const offeredAt = Date.now();
@@ -566,10 +566,10 @@ describe("myPendingOffers", () => {
 		const offerId = await insertRegistration(t, offeredEvent, student._id, "pending", offeredAt);
 		await insertRegistration(t, seatedEvent, student._id, "registered");
 		await insertRegistration(t, waitingEvent, student._id, "waitlist");
-		const other = await insertUser(t, "annen@example.com");
-		await insertRegistration(t, seatedEvent, other._id, "pending");
+		const otherUser = await insertUser(t, "annen@example.com");
+		await insertRegistration(t, seatedEvent, otherUser._id, "pending");
 
-		const offers = await asUser(t, student).query(queries.myPendingOffers, {});
+		const offers = await asUser(t, student).query(queries.listPendingOffers, {});
 
 		expect(offers).toEqual([
 			{
@@ -587,7 +587,7 @@ describe("myPendingOffers", () => {
 		const student = await insertUser(t, "student@example.com");
 		await insertRegistration(t, eventId, student._id, "pending");
 
-		expect(await asUser(t, student).query(queries.myPendingOffers, {})).toEqual([]);
+		expect(await asUser(t, student).query(queries.listPendingOffers, {})).toEqual([]);
 	});
 
 	it("hides offers whose answer window has closed", async () => {
@@ -602,7 +602,7 @@ describe("myPendingOffers", () => {
 			Date.now() - OFFER_ANSWER_WINDOW_MS - 1,
 		);
 
-		expect(await asUser(t, student).query(queries.myPendingOffers, {})).toEqual([]);
+		expect(await asUser(t, student).query(queries.listPendingOffers, {})).toEqual([]);
 	});
 
 	it("hides offers for events that have already started", async () => {
@@ -611,12 +611,12 @@ describe("myPendingOffers", () => {
 		const student = await insertUser(t, "student@example.com");
 		await insertRegistration(t, eventId, student._id, "pending");
 
-		expect(await asUser(t, student).query(queries.myPendingOffers, {})).toEqual([]);
+		expect(await asUser(t, student).query(queries.listPendingOffers, {})).toEqual([]);
 	});
 
 	it("returns nothing for an anonymous visitor", async () => {
 		const { t } = await setup();
 
-		expect(await t.query(queries.myPendingOffers, {})).toEqual([]);
+		expect(await t.query(queries.listPendingOffers, {})).toEqual([]);
 	});
 });

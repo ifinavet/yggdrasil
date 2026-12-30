@@ -5,7 +5,7 @@ import { FieldSet } from "@workspace/ui/components/field";
 import { TextField } from "@workspace/ui/components/form-fields";
 import { Separator } from "@workspace/ui/components/separator";
 import {
-	formSubmitOptions,
+	buildFormSubmitOptions,
 	handleFormSubmit,
 	PublishActions,
 	type SubmitCallbacks,
@@ -24,7 +24,7 @@ export default function PageForm({
 		validators: {
 			onSubmit: pageSchema,
 		},
-		...formSubmitOptions({
+		...buildFormSubmitOptions({
 			primary: onPrimarySubmitAction,
 			secondary: onSecondarySubmitAction,
 			tertiary: onTertiarySubmitAction,

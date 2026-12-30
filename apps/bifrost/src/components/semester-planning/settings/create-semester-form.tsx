@@ -3,15 +3,15 @@
 import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { semesterName, TERM_LABELS } from "@workspace/shared/semester/labels";
+import { formatSemesterName, TERM_LABELS } from "@workspace/shared/semester/labels";
 import { MAX_SEMESTER_YEAR, MIN_SEMESTER_YEAR } from "@workspace/shared/semester/limits";
 import {
-	firstMissingTerm,
-	osloToday,
+	findFirstMissingTerm,
+	getOsloDay,
 	SEMESTER_TERMS,
 	type SemesterRef,
 } from "@workspace/shared/time";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { FieldError } from "@workspace/ui/components/field";
 import { NumberField, SelectField } from "@workspace/ui/components/form-fields";
@@ -40,7 +40,7 @@ export function CreateSemesterForm({
 }>) {
 	const create = useMutation(api.semesterPlanning.semesters.mutations.create);
 	const [saveError, setSaveError] = useState<string>();
-	const [suggested] = useState(() => firstMissingTerm(osloToday(Date.now()), existing));
+	const [suggested] = useState(() => findFirstMissingTerm(getOsloDay(Date.now()), existing));
 
 	const form = useForm({
 		defaultValues: { year: suggested.year, term: suggested.term },
@@ -49,10 +49,10 @@ export function CreateSemesterForm({
 			setSaveError(undefined);
 			try {
 				const semesterId = await create({ year: value.year, term: value.term });
-				toast.success(`${semesterName(value.term, value.year)} er opprettet som utkast.`);
+				toast.success(`${formatSemesterName(value.term, value.year)} er opprettet som utkast.`);
 				onCreated(semesterId);
 			} catch (error) {
-				setSaveError(convexErrorMessage(error, "Kunne ikke opprette semesteret. Prøv igjen."));
+				setSaveError(getConvexErrorMessage(error, "Kunne ikke opprette semesteret. Prøv igjen."));
 			}
 		},
 	});

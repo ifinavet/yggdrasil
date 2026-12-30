@@ -43,28 +43,28 @@ const container = document.body;
 let page: HTMLDivElement;
 let root: Root;
 
-const button = (name: string) => {
-	const found = [...document.querySelectorAll("button")].find(
+const findButton = (name: string) => {
+	const button = [...document.querySelectorAll("button")].find(
 		(candidate) => candidate.textContent === name || candidate.ariaLabel === name,
 	);
-	if (!found) throw new Error(`No button ${name}`);
-	return found;
+	if (!button) throw new Error(`No button ${name}`);
+	return button;
 };
-const click = (name: string) => act(async () => button(name).click());
-const dialog = () => document.querySelector<HTMLElement>("dialog, [role=dialog]");
-const textarea = () => container.querySelector("textarea") as HTMLTextAreaElement;
+const click = (name: string) => act(async () => findButton(name).click());
+const findDialog = () => document.querySelector<HTMLElement>("dialog, [role=dialog]");
+const findTextarea = () => container.querySelector("textarea") as HTMLTextAreaElement;
 
 async function write(text: string) {
 	await act(async () => {
 		const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
-		setter?.call(textarea(), text);
-		textarea().dispatchEvent(new Event("input", { bubbles: true }));
+		setter?.call(findTextarea(), text);
+		findTextarea().dispatchEvent(new Event("input", { bubbles: true }));
 	});
 }
 
 const press = (init: KeyboardEventInit) =>
 	act(async () => {
-		textarea().dispatchEvent(
+		findTextarea().dispatchEvent(
 			new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init }),
 		);
 	});
@@ -136,7 +136,7 @@ describe("assistant", () => {
 		]);
 		expect(document.body.textContent).not.toContain("24.11");
 		await act(async () => {
-			button("1 kilde").dispatchEvent(
+			findButton("1 kilde").dispatchEvent(
 				new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
 			);
 		});
@@ -153,7 +153,7 @@ describe("assistant", () => {
 		expect(ask).not.toHaveBeenCalled();
 		await press({});
 		expect(ask).toHaveBeenCalledTimes(1);
-		expect(textarea().value).toBe("");
+		expect(findTextarea().value).toBe("");
 	});
 
 	it("continues the same conversation, and leaves it in a new one", async () => {
@@ -188,7 +188,7 @@ describe("assistant", () => {
 		await write("Andre");
 		await press({});
 		expect(ask).toHaveBeenCalledTimes(1);
-		expect(textarea().value).toBe("Andre");
+		expect(findTextarea().value).toBe("Andre");
 		await click("Ny samtale");
 		await act(async () => finish(reply()));
 		expect(container.textContent).not.toContain("Straffepils");
@@ -205,7 +205,7 @@ describe("assistant", () => {
 		expect(mutate).toHaveBeenCalledWith("stop", { questionId: ask.mock.lastCall?.[0].questionId });
 		expect(container.textContent).toContain("Du stoppet svaret.");
 		expect(container.textContent).not.toContain("Tenker");
-		expect(textarea().value).toBe("Andre");
+		expect(findTextarea().value).toBe("Andre");
 		await act(async () => refuse(new Error("Stopped")));
 		expect(container.textContent).toContain("Du stoppet svaret.");
 		expect(container.textContent).not.toContain("Noe gikk galt");
@@ -223,7 +223,7 @@ describe("assistant", () => {
 		await click("Send");
 		await click("Stopp svaret");
 		expect(container.textContent).not.toContain("Du stoppet svaret.");
-		expect(button("Stopp svaret")).toBeDefined();
+		expect(findButton("Stopp svaret")).toBeDefined();
 	});
 
 	it("shows an answer that was saved just before it was stopped", async () => {
@@ -341,16 +341,16 @@ describe("assistant", () => {
 		await write("Første");
 		await click("Send");
 		await click("Lukk");
-		expect(dialog()).toBeNull();
-		const working = button("Spør NavetJobber med svaret");
+		expect(findDialog()).toBeNull();
+		const working = findButton("Spør NavetJobber med svaret");
 		expect(document.activeElement).toBe(working);
 		expect(working.querySelector("canvas")).not.toBeNull();
 		await act(async () => finish(reply()));
-		expect(button("Spør NavetSvaret er klart").querySelector("canvas")).toBeNull();
+		expect(findButton("Spør NavetSvaret er klart").querySelector("canvas")).toBeNull();
 		await click("Spør NavetSvaret er klart");
 		expect(container.querySelector("strong")?.textContent).toBe("vedtatt");
 		await click("Lukk");
-		expect(button("Spør Navet")).toBeDefined();
+		expect(findButton("Spør Navet")).toBeDefined();
 	});
 
 	it("shows the same conversation on its own page, without the button and the panel", async () => {
@@ -359,26 +359,26 @@ describe("assistant", () => {
 		await click("Send");
 		data.path = "/assistant";
 		await show();
-		expect(dialog()).toBeNull();
+		expect(findDialog()).toBeNull();
 		expect(container.textContent).toContain("Straffepils");
-		expect(() => button("Spør Navet")).toThrow();
+		expect(() => findButton("Spør Navet")).toThrow();
 		data.path = "/companies";
 		await show();
-		expect(dialog()?.textContent).toContain("Straffepils");
+		expect(findDialog()?.textContent).toContain("Straffepils");
 	});
 
 	it("closes with Escape only from inside the panel", async () => {
 		await render();
-		expect(document.activeElement).toBe(textarea());
+		expect(document.activeElement).toBe(findTextarea());
 		const pressEscape = (target: Element) =>
 			act(async () => {
 				target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 			});
 		await pressEscape(document.body);
-		expect(dialog()).not.toBeNull();
-		await pressEscape(textarea());
-		expect(dialog()).toBeNull();
-		expect(document.activeElement).toBe(button("Spør Navet"));
+		expect(findDialog()).not.toBeNull();
+		await pressEscape(findTextarea());
+		expect(findDialog()).toBeNull();
+		expect(document.activeElement).toBe(findButton("Spør Navet"));
 	});
 
 	it("is hidden until the feature is released", async () => {
@@ -389,9 +389,9 @@ describe("assistant", () => {
 });
 
 describe("moving the panel", () => {
-	const place = () => dialog()?.className.match(/(?:top|left)-(?:4|\[calc\(100%-26rem\)\])/g);
-	const header = () => dialog()?.querySelector("header") as HTMLElement;
-	const point = (type: string, clientX: number, clientY: number, target: Element = header()) =>
+	const place = () => findDialog()?.className.match(/(?:top|left)-(?:4|\[calc\(100%-26rem\)\])/g);
+	const findHeader = () => findDialog()?.querySelector("header") as HTMLElement;
+	const point = (type: string, clientX: number, clientY: number, target: Element = findHeader()) =>
 		act(async () => {
 			target.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX, clientY }));
 		});
@@ -413,19 +413,19 @@ describe("moving the panel", () => {
 		expect(place()).toEqual(["left-[calc(100%-26rem)]"]);
 		await point("pointerdown", 700, 110);
 		await point("pointermove", 100, -900);
-		expect(dialog()?.style.translate).toBe("-584px -104px");
+		expect(findDialog()?.style.translate).toBe("-584px -104px");
 		await point("pointermove", 400, 10);
 		await point("pointerup", 400, 10);
 		expect(place()).toEqual(["top-4", "left-4"]);
-		expect(dialog()?.style.translate).toBe("0px");
+		expect(findDialog()?.style.translate).toBe("0px");
 		expect(localStorage.getItem(CORNER_KEY)).toBe("top-left");
 	});
 
 	it("does not move from a button in the header, or when the drag is cancelled", async () => {
 		await render();
-		await point("pointerdown", 700, 110, button("Lukk"));
+		await point("pointerdown", 700, 110, findButton("Lukk"));
 		await point("pointermove", 100, 10);
-		expect(dialog()?.style.translate).toBe("0px");
+		expect(findDialog()?.style.translate).toBe("0px");
 		await point("pointerdown", 700, 110);
 		await point("pointermove", 100, 10);
 		await point("pointercancel", 100, 10);
@@ -434,12 +434,12 @@ describe("moving the panel", () => {
 
 	it("moves by dragging the button while it is closed, and still opens on a click", async () => {
 		await show();
-		const opener = button("Spør Navet");
+		const opener = findButton("Spør Navet");
 		await point("pointerdown", 700, 110, opener);
 		await point("pointermove", 400, 10, opener);
 		await point("pointerup", 400, 10, opener);
 		await act(async () => opener.click());
-		expect(dialog()).toBeNull();
+		expect(findDialog()).toBeNull();
 		expect(localStorage.getItem(CORNER_KEY)).toBe("top-left");
 		await point("pointerdown", 700, 110, opener);
 		await point("pointermove", 702, 111, opener);
@@ -450,18 +450,18 @@ describe("moving the panel", () => {
 
 	it("opens on the first click after a drag that was cancelled", async () => {
 		await show();
-		const opener = button("Spør Navet");
+		const opener = findButton("Spør Navet");
 		await point("pointerdown", 700, 110, opener);
 		await point("pointermove", 400, 10, opener);
 		await point("pointercancel", 400, 10, opener);
 		await act(async () => opener.click());
-		expect(dialog()).not.toBeNull();
+		expect(findDialog()).not.toBeNull();
 	});
 
 	it("can be moved from a menu", async () => {
 		await render();
 		await act(async () => {
-			button("Flytt panelet").dispatchEvent(
+			findButton("Flytt panelet").dispatchEvent(
 				new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
 			);
 		});
@@ -491,8 +491,8 @@ describe("on phones", () => {
 	it("opens as a sheet that cannot be moved", async () => {
 		vi.stubGlobal("innerWidth", 390);
 		await render();
-		expect(dialog()?.dataset.slot).toBe("sheet-content");
-		expect(() => button("Flytt panelet")).toThrow();
+		expect(findDialog()?.dataset.slot).toBe("sheet-content");
+		expect(() => findButton("Flytt panelet")).toThrow();
 		await write("Første");
 		await click("Send");
 		await click("Lukk");
@@ -502,19 +502,19 @@ describe("on phones", () => {
 });
 
 describe("earlier conversations", () => {
-	const saved = (_id: string, title: string) => ({
+	const buildConversation = (_id: string, title: string) => ({
 		_id,
 		title,
 		updatedAt: Date.parse("2026-12-28T11:00:00Z"),
 	});
-	const titled = (title: string) => `${title}28. desember kl. 12.00`;
+	const formatTitle = (title: string) => `${title}28. desember kl. 12.00`;
 
 	it("opens one and continues it", async () => {
-		data.saved = [saved("c2", "Hva er FIF?")];
+		data.saved = [buildConversation("c2", "Hva er FIF?")];
 		open.mockResolvedValue([{ question: "Hva er FIF?", answer }]);
 		await render();
 		await click("Tidligere samtaler");
-		await click(titled("Hva er FIF?"));
+		await click(formatTitle("Hva er FIF?"));
 		expect(open).toHaveBeenCalledWith(expect.anything(), { conversationId: "c2" });
 		expect(container.querySelector("strong")?.textContent).toBe("vedtatt");
 		await write("Hvem leder det?");
@@ -523,7 +523,7 @@ describe("earlier conversations", () => {
 	});
 
 	it("keeps the question that is being answered when its conversation is opened again", async () => {
-		data.saved = [saved(conversationId, "Første")];
+		data.saved = [buildConversation(conversationId, "Første")];
 		await render();
 		await write("Første");
 		await click("Send");
@@ -532,19 +532,19 @@ describe("earlier conversations", () => {
 		await write("Andre");
 		await click("Send");
 		await click("Tidligere samtaler");
-		await click(titled("Første"));
+		await click(formatTitle("Første"));
 		expect(container.textContent).toContain("Tenker");
 		await act(async () => finish(reply({ text: "Svar to.", sources: [] })));
 		expect(container.textContent).toContain("Svar to.");
 	});
 
 	it("does not let a slow conversation replace a new one", async () => {
-		data.saved = [saved("c2", "Treg")];
+		data.saved = [buildConversation("c2", "Treg")];
 		let load: (turns: object[]) => void = () => undefined;
 		open.mockReturnValue(new Promise((resolve) => (load = resolve)));
 		await render();
 		await click("Tidligere samtaler");
-		await click(titled("Treg"));
+		await click(formatTitle("Treg"));
 		await click("Ny samtale");
 		await write("Ny");
 		await click("Send");
@@ -554,7 +554,7 @@ describe("earlier conversations", () => {
 	});
 
 	it("does not clear a new conversation when a deletion finishes", async () => {
-		data.saved = [saved(conversationId, "Første")];
+		data.saved = [buildConversation(conversationId, "Første")];
 		let finish: (value: null) => void = () => undefined;
 		mutate.mockReturnValue(new Promise((resolve) => (finish = resolve)));
 		await render();
@@ -571,7 +571,7 @@ describe("earlier conversations", () => {
 	});
 
 	it("keeps the conversation when it cannot be deleted", async () => {
-		data.saved = [saved(conversationId, "Første")];
+		data.saved = [buildConversation(conversationId, "Første")];
 		await render();
 		await write("Første");
 		await click("Send");
@@ -584,7 +584,7 @@ describe("earlier conversations", () => {
 	});
 
 	it("asks before it deletes, and leaves the conversation that is open", async () => {
-		data.saved = [saved(conversationId, "Første"), saved("c2", "Andre")];
+		data.saved = [buildConversation(conversationId, "Første"), buildConversation("c2", "Andre")];
 		await render();
 		await write("Første");
 		await click("Send");
@@ -603,7 +603,7 @@ describe("earlier conversations", () => {
 	});
 
 	it("deletes all of them", async () => {
-		data.saved = [saved("c2", "Andre")];
+		data.saved = [buildConversation("c2", "Andre")];
 		await render();
 		await click("Tidligere samtaler");
 		await click("Slett alle samtaler");

@@ -4,7 +4,7 @@ import type { Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../functions";
 import { sanitizeRichText } from "../jobListingOrders/sanitize";
 import { linkApplications } from "./applications";
-import { companyByOrgNumber, requireLogo } from "./helper";
+import { findCompanyByOrgNumber, requireLogo } from "./helper";
 import type { companyProfile, newCompany } from "./schema";
 
 export async function requireCompanyProfile(
@@ -23,7 +23,7 @@ export async function registerCompany(
 	draft: Infer<typeof newCompany>,
 ): Promise<Id<"companies">> {
 	const orgNumber = Number(draft.orgNumber);
-	const registered = await companyByOrgNumber(ctx, orgNumber);
+	const registered = await findCompanyByOrgNumber(ctx, orgNumber);
 	if (registered) return registered._id;
 	const logo = await ctx.db.insert("companyLogos", {
 		name: `${draft.displayName} logo`,

@@ -3,7 +3,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
-import { isActiveStatus, studentRange } from "@workspace/shared/semester/labels";
+import { formatStudentRange, isActiveStatus } from "@workspace/shared/semester/labels";
 import { Box } from "@workspace/ui/components/box";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useQuery } from "convex/react";
@@ -13,7 +13,7 @@ import { useMemo } from "react";
 import BaseDataTable, { type DataTableFeatures } from "@/components/common/tables/data-table";
 import { ProductName } from "@/components/products/product-name";
 import { RemoveApplicationButton } from "./application/remove-application-button";
-import { shortDayTitle } from "./format";
+import { formatShortDayTitle } from "./format";
 import { InterestTable, TABLE_STYLES } from "./interest-table";
 import { StatusBadge } from "./status-badge";
 
@@ -40,7 +40,7 @@ const columns: ColumnDef<DataTableFeatures, Row>[] = [
 		cell: ({ row }) => {
 			const { assignedDate, status } = row.original;
 			return assignedDate && isActiveStatus(status) ? (
-				<span className="tabular-nums">{shortDayTitle(assignedDate)}</span>
+				<span className="tabular-nums">{formatShortDayTitle(assignedDate)}</span>
 			) : (
 				muted
 			);
@@ -51,7 +51,7 @@ const columns: ColumnDef<DataTableFeatures, Row>[] = [
 		header: "Studenter",
 		cell: ({ row }) => {
 			const { minStudents, maxStudents } = row.original;
-			return <span className="tabular-nums">{studentRange(minStudents, maxStudents)}</span>;
+			return <span className="tabular-nums">{formatStudentRange(minStudents, maxStudents)}</span>;
 		},
 	},
 	{ header: "Kontaktperson fra Navet", cell: ({ row }) => row.original.responsibleName ?? muted },

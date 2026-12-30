@@ -10,7 +10,7 @@ export function isOnBoard({ positionId }: Holder) {
 	return positionId !== undefined;
 }
 
-export async function heldPosition(
+export async function loadHeldPosition(
 	ctx: QueryCtx,
 	{ positionId }: Holder,
 ): Promise<{ name: string; email?: string; rank?: number }> {
@@ -19,7 +19,7 @@ export async function heldPosition(
 	return { name: position.name, email: position.email, rank: position.rank };
 }
 
-export async function positionByName(ctx: QueryCtx, name: string) {
+export async function findPositionByName(ctx: QueryCtx, name: string) {
 	return await ctx.db
 		.query("boardPositions")
 		.withIndex("by_name", (q) => q.eq("name", name))
@@ -27,7 +27,7 @@ export async function positionByName(ctx: QueryCtx, name: string) {
 }
 
 export async function choosePosition(ctx: QueryCtx, name: string) {
-	const position = await positionByName(ctx, name.trim());
+	const position = await findPositionByName(ctx, name.trim());
 	if (!position)
 		throw new ConvexError(`Vervet «${name}» finnes ikke. Legg det til under Verv først.`);
 	return { positionId: position._id };

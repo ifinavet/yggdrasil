@@ -96,7 +96,7 @@ function DeletedCompaniesList() {
 }
 
 function DeletedCompanyRow({ company }: Readonly<{ company: DeletedCompany }>) {
-	const restore = useMutation(api.deletions.mutations.restoreLate);
+	const restore = useMutation(api.deletions.mutations.restoreExpiredDeletion);
 	const { pending, error, run } = useAsyncAction();
 
 	return (

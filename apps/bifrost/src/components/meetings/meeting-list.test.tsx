@@ -21,13 +21,13 @@ vi.mock("convex/react", () => ({
 }));
 vi.mock("@workspace/ui/components/undo-toast", () => ({ showUndoToast: calls.showUndoToast }));
 
-const planned = {
+const plannedMeeting = {
 	_id: "planned",
 	date: "2027-01-26",
 	time: "07:30",
 	room: "Awk",
 	status: "planned",
-	noticeOn: "2027-01-19",
+	noticeDate: "2027-01-19",
 	suggestions: ["2027-01-19", "2027-01-27"],
 } as unknown as Meeting;
 
@@ -36,9 +36,9 @@ let root: Root;
 
 const render = (...meetings: Meeting[]) =>
 	act(() => root.render(<MeetingList title="Kommende møter" meetings={meetings} board={[]} />));
-const button = (label: string) =>
+const findButton = (label: string) =>
 	[...container.querySelectorAll("button")].find((node) => node.textContent === label);
-const click = (label: string) => act(async () => button(label)?.click());
+const click = (label: string) => act(async () => findButton(label)?.click());
 
 beforeEach(() => {
 	vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -61,24 +61,24 @@ describe("notice status", () => {
 		[{ status: "sent", collision: "påskeuken" }, "Kolliderer med påskeuken"],
 		[{ status: "failed", error: "Google svarte 403." }, "Innkallingen feilet. Google svarte 403."],
 	])("%o shows %s", (fields, text) => {
-		render({ ...planned, ...fields } as Meeting);
+		render({ ...plannedMeeting, ...fields } as Meeting);
 		expect(container.textContent).toContain(text);
 	});
 
 	it("links to the meeting and shows the referent", () => {
-		render({ ...planned, status: "held", secretary: "Åse" });
+		render({ ...plannedMeeting, status: "held", secretary: "Åse" });
 		expect(container.textContent).toContain("Referent:Åse");
 		expect(container.querySelector("a")?.getAttribute("href")).toBe("/meetings/planned");
 	});
 
 	it.each(["cancelled", "held"] as const)("offers no move for a %s meeting", (status) => {
-		render({ ...planned, status });
-		expect(button("Flytt")).toBeUndefined();
+		render({ ...plannedMeeting, status });
+		expect(findButton("Flytt")).toBeUndefined();
 	});
 });
 
 describe("inline fields", () => {
-	const field = (label: string) =>
+	const findField = (label: string) =>
 		container.querySelector<HTMLInputElement>(`input[aria-label="${label}, tirsdag 26. januar"]`);
 	const type = (input: HTMLInputElement | null, value: string) =>
 		act(() => {
@@ -94,9 +94,9 @@ describe("inline fields", () => {
 		["Klokkeslett", "08:15", { time: "08:15", room: "Awk" }],
 		["Rom", "Python", { time: "07:30", room: "Python" }],
 	])("saves %s on Enter with undo", async (label, value, changes) => {
-		render(planned);
-		await type(field(label), value);
-		await press(field(label), "Enter");
+		render(plannedMeeting);
+		await type(findField(label), value);
+		await press(findField(label), "Enter");
 		expect(calls.reschedule.mock.calls).toEqual([
 			[{ meetingId: "planned", date: "2027-01-26", ...changes }],
 		]);
@@ -107,19 +107,19 @@ describe("inline fields", () => {
 	});
 
 	it("restores the value on Escape and saves nothing", async () => {
-		render(planned);
-		await type(field("Rom"), "Python");
-		await press(field("Rom"), "Escape");
-		await act(async () => field("Rom")?.blur());
-		expect(field("Rom")?.value).toBe("Awk");
+		render(plannedMeeting);
+		await type(findField("Rom"), "Python");
+		await press(findField("Rom"), "Escape");
+		await act(async () => findField("Rom")?.blur());
+		expect(findField("Rom")?.value).toBe("Awk");
 		expect(calls.reschedule).not.toHaveBeenCalled();
 	});
 
 	it("shows why a value was refused and keeps it for correction", async () => {
 		calls.reschedule.mockRejectedValue(new ConvexError("Skriv hvilket rom møtet er i."));
-		render(planned);
-		await type(field("Rom"), "");
-		await press(field("Rom"), "Enter");
+		render(plannedMeeting);
+		await type(findField("Rom"), "");
+		await press(findField("Rom"), "Enter");
 		expect(container.querySelector('[role="alert"]')?.textContent).toBe(
 			"Skriv hvilket rom møtet er i.",
 		);
@@ -127,7 +127,7 @@ describe("inline fields", () => {
 	});
 
 	it.each(["cancelled", "held"] as const)("shows plain text for a %s meeting", (status) => {
-		render({ ...planned, status, secretary: "Åse" });
+		render({ ...plannedMeeting, status, secretary: "Åse" });
 		expect(container.querySelector("input, [role=combobox]")).toBeNull();
 		expect(container.textContent).toContain("Awk");
 		expect(container.textContent).toContain("Referent:Åse");
@@ -136,7 +136,7 @@ describe("inline fields", () => {
 
 describe("move panel", () => {
 	it("moves to a suggested day with the same time and room, and can be undone", async () => {
-		render(planned);
+		render(plannedMeeting);
 		await click("Flytt");
 		await click("Ons 27. jan.");
 		expect(calls.reschedule).toHaveBeenCalledWith({
@@ -149,12 +149,12 @@ describe("move panel", () => {
 		expect(toast.message).toBe("Møtet er flyttet til onsdag 27. januar.");
 		await toast.undo();
 		expect(calls.undo).toHaveBeenCalledWith({ meetingId: "planned" });
-		expect(button("Avlys møtet")).toBeUndefined();
+		expect(findButton("Avlys møtet")).toBeUndefined();
 	});
 
 	it("shows why a move was refused and stays open", async () => {
 		calls.reschedule.mockRejectedValue(new ConvexError("Datoen kolliderer med 17. mai."));
-		render(planned);
+		render(plannedMeeting);
 		await click("Flytt");
 		await click("Tir 19. jan.");
 		expect(container.querySelector('[role="alert"]')?.textContent).toBe(
@@ -164,7 +164,7 @@ describe("move panel", () => {
 	});
 
 	it("cancels with undo and warns that Slack gets a message when the notice is sent", async () => {
-		render({ ...planned, status: "sent" });
+		render({ ...plannedMeeting, status: "sent" });
 		await click("Flytt");
 		expect(container.textContent).toContain("Navet Bot skriver endringen");
 		await click("Avlys møtet");

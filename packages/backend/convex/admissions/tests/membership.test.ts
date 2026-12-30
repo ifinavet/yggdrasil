@@ -1,10 +1,10 @@
 import { expect, it, vi } from "vitest";
-import { admissionPeriodFixture } from "../../../test/admissions-fixtures";
+import { createPeriodFixture } from "../../../test/admissions-fixtures";
 import { internal } from "../../_generated/api";
 import { ensureAdmissionsChannel, type Slack } from "../delivery/slack";
 
 it("stores bounded Slack-managed ids only for the current open period revision", async () => {
-	const { t, periodId } = await admissionPeriodFixture();
+	const { t, periodId } = await createPeriodFixture();
 	const args = { periodId, expectedRevision: 1, memberIds: ["U-old", "U-old"] };
 
 	await t.mutation(internal.admissions.internal.saveSlackManagedMembers, args);
@@ -26,7 +26,7 @@ it("stores bounded Slack-managed ids only for the current open period revision",
 });
 
 it("allows an already-running close notice to persist Slack membership before archival", async () => {
-	const { t, periodId } = await admissionPeriodFixture({ status: "closing", revision: 2 });
+	const { t, periodId } = await createPeriodFixture({ status: "closing", revision: 2 });
 
 	await expect(
 		t.mutation(internal.admissions.internal.saveSlackManagedMembers, {
@@ -41,7 +41,7 @@ it("allows an already-running close notice to persist Slack membership before ar
 });
 
 it("keeps syncing interviewers when an archived channel has retained a long member history", async () => {
-	const { t, periodId } = await admissionPeriodFixture();
+	const { t, periodId } = await createPeriodFixture();
 	const history = Array.from({ length: 60 }, (_, index) => `U-${index}`);
 	await t.run((ctx) =>
 		ctx.db.patch(periodId, {
@@ -53,7 +53,7 @@ it("keeps syncing interviewers when an archived channel has retained a long memb
 	if (!period) throw new Error("Missing period");
 	const slack = {
 		findOwnedPrivateChannels: vi.fn().mockResolvedValue(["archived", "active"]),
-		channelInfo: vi.fn(async (channel: string) => ({
+		loadChannelInfo: vi.fn(async (channel: string) => ({
 			is_archived: channel === "archived",
 			purpose: { value: `admissions:${periodId}` },
 		})),

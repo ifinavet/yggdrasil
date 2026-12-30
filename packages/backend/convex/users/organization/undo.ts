@@ -10,8 +10,8 @@ import {
 import { withDeleted } from "../../deletions/database";
 import {
 	type Deletion,
-	deletedRows,
 	type KindRules,
+	loadDeletedRows,
 	requireDeletedRow,
 } from "../../deletions/rules";
 import type { MutationCtx } from "../../functions";
@@ -20,9 +20,9 @@ import { requireUniqueName } from "./groups";
 import { requireUniquePosition } from "./positions";
 
 async function requireRightToGrantRole(ctx: MutationCtx, deletion: Deletion) {
-	const rights = await deletedRows(ctx, deletion, "accessRights");
-	const onlyInternal = rights.every(({ role }) => role === "internal");
-	await requireRole(ctx, onlyInternal ? adminRoles : superAdminRoles);
+	const rights = await loadDeletedRows(ctx, deletion, "accessRights");
+	const isInternalRole = rights.every(({ role }) => role === "internal");
+	await requireRole(ctx, isInternalRole ? adminRoles : superAdminRoles);
 }
 
 async function requireGroup(ctx: MutationCtx, groupId: Id<"internalGroups"> | undefined) {
@@ -57,7 +57,7 @@ async function offboard(ctx: MutationCtx, internal: Doc<"internals"> | undefined
 	await startOffboarding(ctx, internal, await ctx.db.get(internal.userId));
 }
 
-export async function offboardIfJustRemoved(ctx: MutationCtx, userId: Id<"users">) {
+export async function offboardRemovedMember(ctx: MutationCtx, userId: Id<"users">) {
 	const positions = await withDeleted(ctx)
 		.query("internals")
 		.withIndex("by_userId", (q) => q.eq("userId", userId))
@@ -73,7 +73,7 @@ export const internalMemberRules: KindRules = {
 	requireRightToUndo: requireRightToGrantRole,
 	requireRestorable: requireRoomForMember,
 	consequences: async (ctx, deletion) => {
-		const [internal] = await deletedRows(ctx, deletion, "internals");
+		const [internal] = await loadDeletedRows(ctx, deletion, "internals");
 		await offboard(ctx, internal);
 	},
 };

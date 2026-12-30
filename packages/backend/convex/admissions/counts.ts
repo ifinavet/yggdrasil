@@ -1,4 +1,4 @@
-import { consentsToStatistics } from "@workspace/shared/admissions";
+import { hasStatisticsConsent } from "@workspace/shared/admissions";
 import { DEGREE_TYPES } from "@workspace/shared/constants";
 import { countAccepted, countApplicants, MIN_APPLICANT_GROUP } from "@workspace/shared/insight";
 import type { Doc } from "../_generated/dataModel";
@@ -19,7 +19,7 @@ export async function saveAdmissionCounts(
 	period: Doc<"admissionPeriods">,
 	submitted: readonly Doc<"admissionApplications">[],
 ) {
-	const applications = submitted.filter((app) => consentsToStatistics(app.consentVersion));
+	const applications = submitted.filter((app) => hasStatisticsConsent(app.consentVersion));
 	if (applications.length < MIN_APPLICANT_GROUP) return;
 	const groups = await ctx.db
 		.query("internalGroups")

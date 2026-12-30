@@ -9,11 +9,11 @@ export const ADMISSION_CONSENT = {
 	label: "Jeg godtar at opplysningene over brukes til opptaket og til statistikk uten navn.",
 };
 
-export function consentsToStatistics(version: string | undefined) {
+export function hasStatisticsConsent(version: string | undefined) {
 	return version !== undefined && version !== CONSENT_BEFORE_STATISTICS;
 }
 
-export function acceptedConsentVersion(shown: string | undefined) {
+export function resolveConsentVersion(shown: string | undefined) {
 	if (shown === undefined) return CONSENT_BEFORE_STATISTICS;
 	return [CONSENT_BEFORE_STATISTICS, ADMISSION_CONSENT.version].find(
 		(version) => version === shown,

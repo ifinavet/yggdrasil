@@ -4,7 +4,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { defaultFeedbackFields } from "@workspace/shared/feedback";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { OptionSelect } from "@workspace/ui/components/option-select";
@@ -30,7 +30,7 @@ type FormsTab = "feedback" | "jobListing" | "draw";
 const newFormName = "Nytt skjema";
 const draftVersion = "draft";
 
-function formStatus(form: FeedbackFormSummary) {
+function renderFormStatus(form: FeedbackFormSummary) {
 	const published = form.publishedVersion && !form.hasDraft;
 	if (!form.isDefault) return <>{published ? "Publisert" : "Upublisert"}</>;
 	return (
@@ -41,7 +41,7 @@ function formStatus(form: FeedbackFormSummary) {
 	);
 }
 
-function visibilityHint(form: FeedbackFormSummary) {
+function formatVisibilityHint(form: FeedbackFormSummary) {
 	if (form.isDefault) return "Standardskjemaet kan ikke skjules.";
 	if (form.isHidden) return "Skjemaet kan ikke velges på arrangementer.";
 	return "Et skjult skjema kan ikke velges på arrangementer.";
@@ -90,7 +90,7 @@ export function FeedbackForms({ intro }: Readonly<{ intro: ReactNode }>) {
 			setCreatedFormId(formId);
 			openEditor(formId);
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke opprette skjemaet."));
+			toast.error(getConvexErrorMessage(error, "Kunne ikke opprette skjemaet."));
 		} finally {
 			setCreating(false);
 		}
@@ -188,7 +188,7 @@ function FeedbackFormList({
 		try {
 			await setHidden({ formId: form._id, isHidden: !form.isHidden });
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke endre synligheten."));
+			toast.error(getConvexErrorMessage(error, "Kunne ikke endre synligheten."));
 		}
 	}
 
@@ -221,7 +221,9 @@ function FeedbackFormList({
 							>
 								{feedbackForm.name}
 							</span>
-							<span className="text-caption text-muted-foreground">{formStatus(feedbackForm)}</span>
+							<span className="text-caption text-muted-foreground">
+								{renderFormStatus(feedbackForm)}
+							</span>
 						</button>
 						<Button
 							variant="ghost"
@@ -231,12 +233,12 @@ function FeedbackFormList({
 							onClick={() => void toggleHidden(feedbackForm)}
 							aria-label={`${feedbackForm.isHidden ? "Vis" : "Skjul"} ${feedbackForm.name}`}
 							aria-describedby={`${feedbackForm._id}-visibility`}
-							title={visibilityHint(feedbackForm)}
+							title={formatVisibilityHint(feedbackForm)}
 						>
 							{feedbackForm.isHidden ? <EyeOffIcon /> : <EyeIcon />}
 						</Button>
 						<span id={`${feedbackForm._id}-visibility`} className="sr-only">
-							{visibilityHint(feedbackForm)}
+							{formatVisibilityHint(feedbackForm)}
 						</span>
 					</div>
 				))}
@@ -359,7 +361,7 @@ function SetDefaultButton({ form }: Readonly<{ form: FeedbackFormSummary }>) {
 			await setDefault({ formId: form._id });
 			toast.success("Standardskjema oppdatert");
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke endre standardskjema."));
+			toast.error(getConvexErrorMessage(error, "Kunne ikke endre standardskjema."));
 		} finally {
 			setSaving(false);
 		}

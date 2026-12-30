@@ -27,10 +27,10 @@ type DeliveryStatus = NonNullable<
 >;
 
 function scheduleLine({ status, opensAt, closesAt }: DeliveryStatus) {
-	const at = (timestamp: number) => formatOsloDate(timestamp, "d. MMM 'kl.' HH:mm");
-	if (status === "scheduled") return `Sendes ${at(opensAt)}`;
-	if (status === "open") return `Stenger ${at(closesAt)}`;
-	if (status === "closed") return `Stengt ${at(closesAt)}`;
+	const formatTimestamp = (timestamp: number) => formatOsloDate(timestamp, "d. MMM 'kl.' HH:mm");
+	if (status === "scheduled") return `Sendes ${formatTimestamp(opensAt)}`;
+	if (status === "open") return `Stenger ${formatTimestamp(closesAt)}`;
+	if (status === "closed") return `Stengt ${formatTimestamp(closesAt)}`;
 	return null;
 }
 

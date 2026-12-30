@@ -10,7 +10,7 @@ import { useMutation } from "convex/react";
 import { CompanyForm, ServerError, useCompanySubmit } from "@/components/company-form";
 import { BusyLabel } from "@/components/form-buttons";
 import { COMPANY_OFFER_COPY } from "@/lib/company-offer-copy";
-import { dayInSentence, offerSemesterName } from "@/lib/company-offer-format";
+import { formatOfferSemesterName, formatSentenceDay } from "@/lib/company-offer-format";
 import { declineOfferSchema } from "@/lib/schema/company-offer-schema";
 import type { KnownOffer } from "./company-offer";
 import { CommentField, StepHeader } from "./offer-parts";
@@ -27,7 +27,7 @@ export function DeclineOfferForm({
 	onBack,
 }: Readonly<{ token: string; offer: KnownOffer; onBack: () => void }>) {
 	const decline = useMutation(api.semesterPlanning.offers.mutations.decline);
-	const semester = offerSemesterName(offer, { inSentence: true });
+	const semester = formatOfferSemesterName(offer, { inSentence: true });
 
 	const { serverError, onSubmit } = useCompanySubmit(
 		(value: { comment: string; reason: string }) => {
@@ -54,7 +54,8 @@ export function DeclineOfferForm({
 				{COPY.withdraws(semester)}
 				{offer.state === "pending" ? (
 					<>
-						{COPY.freesDay} <b>{dayInSentence(offer.date)}</b> {COPY.freesDayEnd}
+						{COPY.releaseNoticePrefix} <b>{formatSentenceDay(offer.date)}</b>{" "}
+						{COPY.releaseNoticeSuffix}
 					</>
 				) : (
 					"."

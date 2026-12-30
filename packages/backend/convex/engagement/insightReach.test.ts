@@ -1,8 +1,8 @@
 import {
-	attendanceOutcomes,
+	calculateAttendanceOutcomes,
+	formatShortProgramName,
 	programReach,
 	type ReachGroup,
-	shortProgramName,
 } from "@workspace/shared/insight";
 import { describe, expect, it } from "vitest";
 
@@ -33,17 +33,19 @@ describe("attendance outcomes", () => {
 		{ events: [missed, attended], outcome: "attended" },
 		{ events: [attended, unrecorded], outcome: "attended" },
 	])("is $outcome for $events", ({ events, outcome }) => {
-		expect(attendanceOutcomes(events, { complete: true })("bo")).toBe(outcome);
+		expect(calculateAttendanceOutcomes(events, { complete: true })("bo")).toBe(outcome);
 	});
 
 	it("ignores unrecorded events the student was not registered for", () => {
-		const other = { registrants: ["ada"], attended: null };
-		expect(attendanceOutcomes([missed, other], { complete: true })("bo")).toBe("missed");
+		const unknownEvent = { registrants: ["ada"], attended: null };
+		expect(calculateAttendanceOutcomes([missed, unknownEvent], { complete: true })("bo")).toBe(
+			"missed",
+		);
 	});
 
 	it("never claims a miss when an event could not be counted", () => {
-		expect(attendanceOutcomes([missed], { complete: false })("bo")).toBe("undecided");
-		expect(attendanceOutcomes([attended], { complete: false })("bo")).toBe("attended");
+		expect(calculateAttendanceOutcomes([missed], { complete: false })("bo")).toBe("undecided");
+		expect(calculateAttendanceOutcomes([attended], { complete: false })("bo")).toBe("attended");
 	});
 });
 
@@ -92,7 +94,7 @@ describe("program reach", () => {
 	});
 
 	it("drops the shared prefix from program names", () => {
-		expect(shortProgramName("Informatikk: språkteknologi")).toBe("Språkteknologi");
-		expect(shortProgramName("Informatikk (årsenhet)")).toBe("Informatikk (årsenhet)");
+		expect(formatShortProgramName("Informatikk: språkteknologi")).toBe("Språkteknologi");
+		expect(formatShortProgramName("Informatikk (årsenhet)")).toBe("Informatikk (årsenhet)");
 	});
 });

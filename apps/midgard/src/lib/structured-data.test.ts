@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventJsonLd, jobPostingJsonLd, serializeJsonLd } from "./structured-data";
+import { buildEventJsonLd, buildJobPostingJsonLd, serializeJsonLd } from "./structured-data";
 
 const listing = {
 	_id: "j1",
@@ -12,9 +12,9 @@ const listing = {
 };
 const company = { name: "Bekk", imageUrl: "https://cdn.example/bekk.png" };
 
-describe("jobPostingJsonLd", () => {
+describe("buildJobPostingJsonLd", () => {
 	it("describes the listing as a schema.org JobPosting", () => {
-		expect(jobPostingJsonLd({ listing, company })).toMatchObject({
+		expect(buildJobPostingJsonLd({ listing, company })).toMatchObject({
 			"@type": "JobPosting",
 			title: "Sommerutvikler",
 			datePosted: "2026-12-01T00:00:00.000Z",
@@ -26,7 +26,7 @@ describe("jobPostingJsonLd", () => {
 	});
 
 	it("falls back to the creation time when the publish time is missing", () => {
-		const posting = jobPostingJsonLd({
+		const posting = buildJobPostingJsonLd({
 			listing: { ...listing, publishedAt: undefined },
 			company,
 		});
@@ -34,7 +34,7 @@ describe("jobPostingJsonLd", () => {
 	});
 
 	it("leaves the employment type out for an unknown listing type", () => {
-		const posting = jobPostingJsonLd({ listing: { ...listing, type: "Annet" }, company });
+		const posting = buildJobPostingJsonLd({ listing: { ...listing, type: "Annet" }, company });
 		expect(JSON.parse(serializeJsonLd(posting))).not.toHaveProperty("employmentType");
 	});
 });
@@ -49,9 +49,9 @@ const event = {
 	hostingCompanyLogoUrl: "https://cdn.example/gaular.png",
 };
 
-describe("eventJsonLd", () => {
+describe("buildEventJsonLd", () => {
 	it("describes the event as a schema.org Event", () => {
-		expect(eventJsonLd(event)).toEqual({
+		expect(buildEventJsonLd(event)).toEqual({
 			"@context": "https://schema.org",
 			"@type": "Event",
 			name: "Workshop i skyarkitektur",
@@ -71,11 +71,11 @@ describe("eventJsonLd", () => {
 
 	it("links to the id when the event shares its slug", () => {
 		const shared = { ...event, slug: "v27-tbd-1RX2" };
-		expect(eventJsonLd(shared).url).toBe(`https://ifinavet.no/events/${event._id}`);
+		expect(buildEventJsonLd(shared).url).toBe(`https://ifinavet.no/events/${event._id}`);
 	});
 
 	it("leaves the image out when the company has no logo", () => {
-		const data = eventJsonLd({ ...event, hostingCompanyLogoUrl: null });
+		const data = buildEventJsonLd({ ...event, hostingCompanyLogoUrl: null });
 		expect(JSON.parse(serializeJsonLd(data))).not.toHaveProperty("image");
 	});
 });

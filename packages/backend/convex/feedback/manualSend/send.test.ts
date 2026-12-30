@@ -32,7 +32,7 @@ const answers = {
 	other: "",
 };
 
-async function fixture() {
+async function createManualSendFixture() {
 	const { t, companyId } = await setup();
 	const admin = await insertUser(t, "super@ifinavet.no");
 	await grantRole(t, admin._id, "super-admin");
@@ -72,7 +72,7 @@ async function fixture() {
 	};
 }
 
-type Fixture = Awaited<ReturnType<typeof fixture>>;
+type Fixture = Awaited<ReturnType<typeof createManualSendFixture>>;
 
 function spySentEmails() {
 	const sendEmail = vi.spyOn(trackedEmail, "sendEmail");
@@ -113,7 +113,7 @@ describe("manual feedback form send", () => {
 	});
 
 	it("emails the registrant a real form link before the automatic round opens", async () => {
-		const f = await fixture();
+		const f = await createManualSendFixture();
 		const organizer = await insertUser(f.t, "lead@example.test");
 		await insertOrganizer(f.t, f.args.eventId, organizer._id);
 		const sentEmails = spySentEmails();
@@ -144,7 +144,7 @@ describe("manual feedback form send", () => {
 	});
 
 	it("stores the answers on the event's campaign so they reach its report", async () => {
-		const f = await fixture();
+		const f = await createManualSendFixture();
 		const token = await sendAndReadToken(f);
 
 		expect(await f.t.mutation(submitResponse, { token, answers })).toEqual({
@@ -161,14 +161,14 @@ describe("manual feedback form send", () => {
 	});
 
 	it("records who sent the invite and keeps the automatic invitation from inviting twice", async () => {
-		const f = await fixture();
+		const f = await createManualSendFixture();
 		await f.client.action(sendForm, f.args);
-		const checkedIn = await insertUser(f.t, "checked-in@example.test");
+		const checkedInUser = await insertUser(f.t, "checked-in@example.test");
 		await f.t.run(async (ctx) => {
 			await ctx.db.patch(f.registrationId, { attendanceStatus: "confirmed" });
 			await ctx.db.insert("registrations", {
 				eventId: f.eventId,
-				userId: checkedIn._id,
+				userId: checkedInUser._id,
 				status: "registered",
 				registrationTime: Date.now(),
 				attendanceStatus: "confirmed",
@@ -192,14 +192,14 @@ describe("manual feedback form send", () => {
 			sentBy: expect.any(String),
 			formVersionId: f.formVersionId,
 		});
-		expect(invites.find(({ userId }) => userId === checkedIn._id)).toMatchObject({
+		expect(invites.find(({ userId }) => userId === checkedInUser._id)).toMatchObject({
 			workflowId: expect.any(String),
 		});
-		expect(invites.find(({ userId }) => userId === checkedIn._id)).not.toHaveProperty("sentBy");
+		expect(invites.find(({ userId }) => userId === checkedInUser._id)).not.toHaveProperty("sentBy");
 	});
 
 	it("keeps feedback on once a form has been sent manually", async () => {
-		const f = await fixture();
+		const f = await createManualSendFixture();
 		const token = await sendAndReadToken(f);
 
 		expect(
@@ -214,7 +214,7 @@ describe("manual feedback form send", () => {
 	});
 
 	it("keeps the manually sent form version for later sends and the opening round", async () => {
-		const f = await fixture();
+		const f = await createManualSendFixture();
 		await sendAndReadToken(f);
 		const admin = await insertUser(f.t, "other-admin@ifinavet.no");
 		await grantRole(f.t, admin._id, "super-admin");
@@ -247,7 +247,7 @@ describe("manual feedback form send", () => {
 	});
 
 	it("keeps the campaign when the event is moved after a form was sent manually", async () => {
-		const f = await fixture();
+		const f = await createManualSendFixture();
 		await sendAndReadToken(f);
 		await f.t.run(async (ctx) => {
 			await ctx.db.patch(f.eventId, { eventStart: 0 });
@@ -260,7 +260,7 @@ describe("manual feedback form send", () => {
 	});
 
 	it("identifies the email by its invite, apart from the automatic rounds", async () => {
-		const f = await fixture();
+		const f = await createManualSendFixture();
 		const sentEmails = spySentEmails();
 
 		await f.client.action(sendForm, f.args);
@@ -270,7 +270,7 @@ describe("manual feedback form send", () => {
 	});
 
 	it("captures the email locally instead of sending it in local development", async () => {
-		const f = await fixture();
+		const f = await createManualSendFixture();
 		vi.stubEnv("APP_ENV", "local");
 		vi.stubEnv("CONVEX_CLOUD_URL", "http://127.0.0.1:3210");
 		const sentEmails = spySentEmails();
@@ -288,7 +288,7 @@ describe("manual feedback form send", () => {
 	});
 
 	it("lists the event's registered participants for internal members", async () => {
-		const f = await fixture();
+		const f = await createManualSendFixture();
 		const waiting = await insertUser(f.t, "waiting@example.test");
 		await insertRegistration(f.t, f.eventId, waiting._id, "waitlist");
 		const deleted = await insertUser(f.t, "deleted@example.test");
@@ -366,7 +366,7 @@ describe("manual feedback form send", () => {
 		];
 
 		it.each(refusals)("%s", async (name, arrange, message) => {
-			const f = await fixture();
+			const f = await createManualSendFixture();
 			await arrange(f);
 			const client = name.startsWith("for callers") ? asUser(f.t, f.participant) : f.client;
 			const sentEmails = spySentEmails();

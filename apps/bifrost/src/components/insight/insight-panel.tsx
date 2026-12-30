@@ -98,7 +98,7 @@ const VIEW_TOGGLE_LABELS = {
 export function InsightPanel({
 	title,
 	controls,
-	alwaysShowControls = false,
+	alwaysShowControls: areControlsPinned = false,
 	legend,
 	children,
 	table,
@@ -123,7 +123,7 @@ export function InsightPanel({
 						<div
 							className={cn(
 								"flex min-w-0 items-center gap-3.5 max-md:flex-wrap max-md:justify-end max-md:gap-y-1.5",
-								!alwaysShowControls && fade,
+								!areControlsPinned && fade,
 							)}
 						>
 							{controls}

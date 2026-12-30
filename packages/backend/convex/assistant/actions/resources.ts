@@ -4,7 +4,7 @@ import { ConvexError } from "convex/values";
 import { z } from "zod";
 import { api } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { editorRoles, userHasRole } from "../../auth/accessRights";
+import { editorRoles, hasUserRole } from "../../auth/accessRights";
 import type { MutationCtx, QueryCtx } from "../../functions";
 import { type Action, defineAction, requireMatch } from "./define";
 
@@ -12,7 +12,7 @@ const TAG = /(<[^<>]*>)/;
 const SECTION = /(?=<h[1-6][\s>])/;
 const HEADING = /^<h[1-6][^>]*>([\s\S]*?)<\/h[1-6]>/;
 
-const isAllowed = (ctx: QueryCtx, userId: Id<"users">) => userHasRole(ctx, userId, editorRoles);
+const isAllowed = (ctx: QueryCtx, userId: Id<"users">) => hasUserRole(ctx, userId, editorRoles);
 
 const articleInput = z
 	.string()

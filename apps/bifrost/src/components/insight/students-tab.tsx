@@ -3,12 +3,12 @@
 import type { api } from "@workspace/backend/convex/api";
 import {
 	averageRating,
+	calculateRatio,
+	formatInsightSemester,
 	formatRating,
+	formatSemesterCode,
 	formatShare,
-	ratio,
-	sameSemester,
-	semesterCode,
-	semesterName,
+	isSameSemester,
 	sumRatings,
 } from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
@@ -19,16 +19,21 @@ import {
 	PRIMARY_SERIES_COLOR,
 	RATING_SHADES,
 } from "@/components/common/chart-colors";
-import { AdmissionTrend, applicantBreakdowns } from "./admission-insight";
+import { AdmissionTrend, buildApplicantBreakdowns } from "./admission-insight";
 import { BarList, type Breakdown, Breakdowns, RowShell, Rows, Track } from "./bars";
 import { FilterSelect } from "./filter-select";
-import { niceCeiling, percentCeiling, ratingFloor, wholePercent } from "./format";
-import { scopeCode, trendColumns, useInsight } from "./insight-context";
+import {
+	calculateCeiling,
+	calculatePercentCeiling,
+	calculateRatingFloor,
+	formatWholePercent,
+} from "./format";
+import { buildTrendColumns, getScopeCode, useInsight } from "./insight-context";
 import { InsightTable } from "./insight-panel";
 import { ProgramReachPanel } from "./program-reach";
 import { useSeasonFilter } from "./season-filter";
 import { TipMuted, useTip } from "./tooltip";
-import { TrendPanel, TrendSvg, TrendTable, trendLegend } from "./trend-chart";
+import { buildTrendLegend, TrendPanel, TrendSvg, TrendTable } from "./trend-chart";
 
 type StudentData = FunctionReturnType<typeof api.engagement.insight.students>;
 type FeedbackEntry = StudentData["feedback"][number];
@@ -94,13 +99,13 @@ function shareByChannel(entries: readonly FeedbackEntry[]) {
 }
 
 type Participation = StudentData["participation"][number];
-type TrendColumns = ReturnType<typeof trendColumns>;
+type TrendColumns = ReturnType<typeof buildTrendColumns>;
 
 function repeatShare(entry: { students: number; repeaters: number }) {
-	return ratio(entry.repeaters, entry.students);
+	return calculateRatio(entry.repeaters, entry.students);
 }
 
-function participationTrends(
+function buildParticipationTrends(
 	columns: TrendColumns,
 	byCode: Map<string, Participation>,
 	lastYear: StudentData["lastYear"],
@@ -177,11 +182,11 @@ function participationTrends(
 }
 
 function workShare(entry: { workYes: number; workAnswers: number } | undefined) {
-	const share = entry ? ratio(entry.workYes, entry.workAnswers) : null;
+	const share = entry ? calculateRatio(entry.workYes, entry.workAnswers) : null;
 	return share === null ? null : share * 100;
 }
 
-function feedbackTrends(
+function buildFeedbackTrends(
 	columns: TrendColumns,
 	feedback: StudentData["feedback"],
 	feedbackLastYear: StudentData["feedbackLastYear"],
@@ -292,7 +297,10 @@ function shareBreakdown(
 ): Breakdown | null {
 	const list = [...rows].filter(([, { base }]) => base > 0);
 	if (key.startsWith("program")) {
-		list.sort((a, b) => (ratio(b[1].count, b[1].base) ?? 0) - (ratio(a[1].count, a[1].base) ?? 0));
+		list.sort(
+			(a, b) =>
+				(calculateRatio(b[1].count, b[1].base) ?? 0) - (calculateRatio(a[1].count, a[1].base) ?? 0),
+		);
 	}
 	if (list.length === 0) return null;
 	return {
@@ -304,8 +312,8 @@ function shareBreakdown(
 			<BarList
 				rows={list.map(([label, { count, base }]) => ({
 					label,
-					value: formatShare(ratio(count, base) ?? 0),
-					width: ratio(count, base) ?? 0,
+					value: formatShare(calculateRatio(count, base) ?? 0),
+					width: calculateRatio(count, base) ?? 0,
 					detail: (
 						<>
 							<div>
@@ -327,7 +335,7 @@ function shareBreakdown(
 				]}
 				rows={list.map(([label, { count, base }]) => [
 					label,
-					formatShare(ratio(count, base) ?? 0),
+					formatShare(calculateRatio(count, base) ?? 0),
 					count,
 					base,
 				])}
@@ -336,7 +344,7 @@ function shareBreakdown(
 	};
 }
 
-function prikkTrends(columns: TrendColumns, semesters: StudentData["prikker"]["semesters"]) {
+function buildPrikkTrends(columns: TrendColumns, semesters: StudentData["prikker"]["semesters"]) {
 	const prikkByCode = new Map(semesters.map((entry) => [entry.code, entry]));
 	const prikkTrend = {
 		columns,
@@ -363,7 +371,7 @@ function prikkTrends(columns: TrendColumns, semesters: StudentData["prikker"]["s
 				color: PRIMARY_SERIES_COLOR,
 				values: columns.map((column) => {
 					const entry = prikkByCode.get(column.code);
-					const share = entry ? ratio(entry.studentsWithPrikk, entry.students) : null;
+					const share = entry ? calculateRatio(entry.studentsWithPrikk, entry.students) : null;
 					return share === null ? null : share * 100;
 				}),
 			},
@@ -377,7 +385,9 @@ function prikkTrends(columns: TrendColumns, semesters: StudentData["prikker"]["s
 	return { prikkTrend, prikkShare };
 }
 
-function earlierPrikkBreakdown(earlierPrikk: StudentData["prikker"]["earlier"]): Breakdown | null {
+function buildEarlierPrikkBreakdown(
+	earlierPrikk: StudentData["prikker"]["earlier"],
+): Breakdown | null {
 	if (!earlierPrikk || earlierPrikk.withEarlier + earlierPrikk.first === 0) return null;
 	const total = earlierPrikk.withEarlier + earlierPrikk.first;
 	const rows = [
@@ -419,7 +429,7 @@ function earlierPrikkBreakdown(earlierPrikk: StudentData["prikker"]["earlier"]):
 	};
 }
 
-function previousYearCode(code: string) {
+function getPreviousYearCode(code: string) {
 	return `${code.charAt(0)}${String(Number(code.slice(1)) - 1).padStart(2, "0")}`;
 }
 
@@ -430,22 +440,22 @@ function buildChannelBreakdown(
 	const nowEntries =
 		scope === "all"
 			? feedback.slice(-4)
-			: feedback.filter((entry) => entry.code === semesterCode(scope));
+			: feedback.filter((entry) => entry.code === formatSemesterCode(scope));
 	const beforeEntries =
 		scope === "all"
 			? feedback.slice(-8, -4)
-			: feedback.filter((entry) => entry.code === previousYearCode(semesterCode(scope)));
+			: feedback.filter((entry) => entry.code === getPreviousYearCode(formatSemesterCode(scope)));
 	const now = shareByChannel(nowEntries);
-	const before = shareByChannel(beforeEntries);
+	const previousShares = shareByChannel(beforeEntries);
 	const channelLabels = [...now.counts.keys()]
 		.sort((a, b) => (now.counts.get(b) ?? 0) - (now.counts.get(a) ?? 0))
 		.slice(0, 8);
 	const channelShares = channelLabels.flatMap((label) => [
-		ratio(now.counts.get(label) ?? 0, now.answered) ?? 0,
-		ratio(before.counts.get(label) ?? 0, before.answered) ?? 0,
+		calculateRatio(now.counts.get(label) ?? 0, now.answered) ?? 0,
+		calculateRatio(previousShares.counts.get(label) ?? 0, previousShares.answered) ?? 0,
 	]);
 	const channelScale = Math.max(0.01, ...channelShares);
-	const nowName = scope === "all" ? "Siste fire semestre" : semesterName(scope);
+	const nowName = scope === "all" ? "Siste fire semestre" : formatInsightSemester(scope);
 	const beforeName = scope === "all" ? "De fire før" : "Samme semester året før";
 	if (channelLabels.length === 0) return null;
 	return {
@@ -458,10 +468,11 @@ function buildChannelBreakdown(
 		body: (
 			<Rows>
 				{channelLabels.map((label) => {
-					const current = ratio(now.counts.get(label) ?? 0, now.answered) ?? 0;
+					const current = calculateRatio(now.counts.get(label) ?? 0, now.answered) ?? 0;
 					const earlier =
-						before.answered > 0
-							? (ratio(before.counts.get(label) ?? 0, before.answered) ?? 0)
+						previousShares.answered > 0
+							? (calculateRatio(previousShares.counts.get(label) ?? 0, previousShares.answered) ??
+								0)
 							: null;
 					return (
 						<RowShell
@@ -503,9 +514,11 @@ function buildChannelBreakdown(
 				]}
 				rows={channelLabels.map((label) => [
 					label,
-					formatShare(ratio(now.counts.get(label) ?? 0, now.answered) ?? 0),
-					before.answered > 0
-						? formatShare(ratio(before.counts.get(label) ?? 0, before.answered) ?? 0)
+					formatShare(calculateRatio(now.counts.get(label) ?? 0, now.answered) ?? 0),
+					previousShares.answered > 0
+						? formatShare(
+								calculateRatio(previousShares.counts.get(label) ?? 0, previousShares.answered) ?? 0,
+							)
 						: "Ikke målt",
 				])}
 			/>
@@ -519,7 +532,7 @@ function buildSatisfactionBreakdown(
 ): Breakdown | null {
 	const productRatings = new Map<string, number[]>();
 	for (const entry of satisfactionByProduct) {
-		if (scope !== "all" && entry.code !== semesterCode(scope)) continue;
+		if (scope !== "all" && entry.code !== formatSemesterCode(scope)) continue;
 		const current = productRatings.get(entry.product) ?? [0, 0, 0, 0, 0];
 		productRatings.set(
 			entry.product,
@@ -573,12 +586,16 @@ function buildSatisfactionBreakdown(
 export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 	const { semesters, scope, season, running, open, params } = useInsight();
 	const seasonFilter = useSeasonFilter();
-	const columns = trendColumns(semesters, running);
-	const byCode = new Map(data.participation.map((entry) => [entry.code, entry]));
+	const columns = buildTrendColumns(semesters, running);
+	const participationByCode = new Map(data.participation.map((entry) => [entry.code, entry]));
 	const lastYear = data.lastYear;
 
-	const { distinct, repeat, arrivals } = participationTrends(columns, byCode, lastYear);
-	const { wantToWork, satisfaction } = feedbackTrends(
+	const { distinct, repeat, arrivals } = buildParticipationTrends(
+		columns,
+		participationByCode,
+		lastYear,
+	);
+	const { wantToWork, satisfaction } = buildFeedbackTrends(
 		columns,
 		data.feedback,
 		data.feedbackLastYear,
@@ -586,11 +603,11 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 	const scopeFeedback =
 		scope === "all"
 			? data.feedback
-			: data.feedback.filter((entry) => entry.code === semesterCode(scope));
+			: data.feedback.filter((entry) => entry.code === formatSemesterCode(scope));
 	const ratings = sumRatings(scopeFeedback);
 	const hasSatisfaction = satisfaction.series[0]?.values.some((value) => value !== null);
 
-	const reachScope = scope !== "all" && sameSemester(scope, open);
+	const reachScope = scope !== "all" && isSameSemester(scope, open);
 	const cohortRows = groupReachRows(data.reach, "cohort", reachMeasure, null);
 	const chosenKull = params.get("kull");
 	const kull = chosenKull !== null && cohortRows.has(chosenKull) ? chosenKull : null;
@@ -606,8 +623,8 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 		/>
 	);
 
-	const { prikkTrend, prikkShare } = prikkTrends(columns, data.prikker.semesters);
-	const earlierBreakdown = reachScope ? earlierPrikkBreakdown(data.prikker.earlier) : null;
+	const { prikkTrend, prikkShare } = buildPrikkTrends(columns, data.prikker.semesters);
+	const earlierBreakdown = reachScope ? buildEarlierPrikkBreakdown(data.prikker.earlier) : null;
 
 	const channelBreakdown = buildChannelBreakdown(data.feedback, scope);
 
@@ -616,7 +633,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 				key: "fornoydhet",
 				title: "Hvor fornøyde er studentene, fra 1 til 5?",
 				legend: [
-					...trendLegend(satisfaction, { season }),
+					...buildTrendLegend(satisfaction, { season }),
 					...RATING_SHADES.map((color, index) => ({
 						name: `Svar ${index + 1}`,
 						color,
@@ -626,10 +643,10 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 					<>
 						<TrendSvg
 							data={satisfaction}
-							min={ratingFloor(satisfaction.series.flatMap(({ values }) => values))}
+							min={calculateRatingFloor(satisfaction.series.flatMap(({ values }) => values))}
 							max={5}
 							format={formatRating}
-							selectedCode={scopeCode(scope)}
+							selectedCode={getScopeCode(scope)}
 							season={season}
 							half
 							height={200}
@@ -655,7 +672,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 								index + 1,
 								count,
 								formatShare(
-									ratio(
+									calculateRatio(
 										count,
 										ratings.reduce((a, b) => a + b, 0),
 									) ?? 0,
@@ -693,7 +710,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 		satisfactionBreakdown,
 		productBreakdown,
 		channelBreakdown,
-		...applicantBreakdowns(data.admissions, scope),
+		...buildApplicantBreakdowns(data.admissions, scope),
 	];
 
 	return (
@@ -703,7 +720,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 					title="Hvor mange har meldt seg på noe?"
 					kind="bar"
 					data={distinct}
-					max={niceCeiling(
+					max={calculateCeiling(
 						Math.max(
 							1,
 							...(distinct.series[0]?.values ?? []).map((value) => value ?? 0),
@@ -712,7 +729,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 						100,
 					)}
 					format={formatCount}
-					selectedCode={scopeCode(scope)}
+					selectedCode={getScopeCode(scope)}
 					season={season}
 					half
 					lastYearLabel="Samme dato i fjor"
@@ -723,16 +740,16 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 					kind="bar"
 					stacked
 					data={arrivals}
-					max={niceCeiling(
+					max={calculateCeiling(
 						Math.max(
 							1,
-							...columns.map((column) => byCode.get(column.code)?.students ?? 0),
+							...columns.map((column) => participationByCode.get(column.code)?.students ?? 0),
 							lastYear?.students ?? 0,
 						) * 1.1,
 						100,
 					)}
 					format={formatCount}
-					selectedCode={scopeCode(scope)}
+					selectedCode={getScopeCode(scope)}
 					season={season}
 					half
 					lastYearLabel="Samme dato i fjor"
@@ -741,9 +758,9 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 					title="Hvor mange melder seg på flere arrangementer?"
 					data={repeat}
 					min={0}
-					max={percentCeiling(repeat.series[0]?.values ?? [])}
-					format={wholePercent}
-					selectedCode={scopeCode(scope)}
+					max={calculatePercentCeiling(repeat.series[0]?.values ?? [])}
+					format={formatWholePercent}
+					selectedCode={getScopeCode(scope)}
 					season={season}
 					half
 					lastYearLabel="Samme dato i fjor"
@@ -752,12 +769,12 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 					title="Hvor mange prikker har vi gitt?"
 					kind="bar"
 					data={prikkTrend}
-					max={niceCeiling(
+					max={calculateCeiling(
 						Math.max(1, ...(prikkTrend.series[0]?.values ?? []).map((value) => value ?? 0)) * 1.1,
 						10,
 					)}
 					format={formatCount}
-					selectedCode={scopeCode(scope)}
+					selectedCode={getScopeCode(scope)}
 					season={season}
 					half
 				/>
@@ -765,9 +782,9 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 					title="Hvor stor del av de påmeldte fikk prikk?"
 					data={prikkShare}
 					min={0}
-					max={percentCeiling(prikkShare.series[0]?.values ?? [])}
-					format={wholePercent}
-					selectedCode={scopeCode(scope)}
+					max={calculatePercentCeiling(prikkShare.series[0]?.values ?? [])}
+					format={formatWholePercent}
+					selectedCode={getScopeCode(scope)}
 					season={season}
 					half
 				/>
@@ -776,8 +793,8 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 					data={wantToWork}
 					min={0}
 					max={100}
-					format={wholePercent}
-					selectedCode={scopeCode(scope)}
+					format={formatWholePercent}
+					selectedCode={getScopeCode(scope)}
 					season={season}
 					half
 					lastYearLabel="Samme dato i fjor"
@@ -786,11 +803,15 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 			<ProgramReachPanel
 				reach={data.reach}
 				cohort={kull}
-				semester={semesterName(open).toLowerCase()}
+				semester={formatInsightSemester(open).toLowerCase()}
 				controls={kullSelect}
 			/>
 			<AdmissionTrend admissions={data.admissions} columns={columns} />
-			<Breakdowns items={items} by={params.get("by")} onBy={(by) => params.update({ by })} />
+			<Breakdowns
+				items={items}
+				by={params.get("by")}
+				onSelectionChange={(by) => params.update({ by })}
+			/>
 		</>
 	);
 }

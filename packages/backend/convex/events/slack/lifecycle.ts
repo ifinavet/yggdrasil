@@ -6,12 +6,12 @@ import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { internal } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
 import { type ActionCtx, internalAction } from "../../functions";
-import { slackConfig } from "../../iam/config";
-import { postSlackNotice, slackClient } from "../../iam/slack";
-import { lifecycleEnabled } from "./config";
+import { readSlackConfig } from "../../iam/config";
+import { createSlackClient, postSlackNotice } from "../../iam/slack";
+import { isLifecycleEnabled } from "./config";
 
 type Channel = Doc<"companySemesterSlackChannels">;
-type Slack = ReturnType<typeof slackClient>;
+type Slack = ReturnType<typeof createSlackClient>;
 type Context = NonNullable<FunctionReturnType<typeof internal.events.slack.state.context>>;
 type Progress = (
 	fields: Omit<FunctionArgs<typeof internal.events.slack.state.progress>, "channelId" | "token">,
@@ -53,7 +53,7 @@ async function deliverNotifications(
 ) {
 	let failed = false;
 	for await (const queued of messages) {
-		if (!lifecycleEnabled()) return;
+		if (!isLifecycleEnabled()) return;
 		try {
 			const message = await ctx.runMutation(internal.events.slack.state.notification, {
 				channelId,
@@ -88,7 +88,7 @@ async function archiveFinishedChannel(
 		channelId: channel._id,
 		now: Date.now(),
 	});
-	if (!current?.archive || !lifecycleEnabled()) return;
+	if (!current?.archive || !isLifecycleEnabled()) return;
 	if (current.messages.length) return;
 	const key = `archive-${channel._id}-${channel.generation ?? 1}`;
 	if (!(await slack.hasMessage(slackChannelId, key, current.finishedAt ?? channel._creationTime)))
@@ -102,7 +102,7 @@ async function archiveFinishedChannel(
 	await progress({ archived: true });
 }
 
-function desiredChannelName(channel: Channel) {
+function formatChannelName(channel: Channel) {
 	const generation = channel.generation ?? 1;
 	return generation === 1 ? channel.name : `${channel.name.slice(0, 75)}-${generation}`;
 }
@@ -121,7 +121,7 @@ async function updateChannel(
 	});
 	if (!context || (context.archive && !channel.slackChannelId)) return;
 	if (channel.archived && (context.archive || !context.actionable)) return;
-	let info = channel.slackChannelId ? await slack.channelInfo(channel.slackChannelId) : null;
+	let info = channel.slackChannelId ? await slack.loadChannelInfo(channel.slackChannelId) : null;
 	if (info?.is_archived) {
 		if (context.archive || !context.actionable) {
 			await progress({ archived: true });
@@ -141,7 +141,7 @@ async function updateChannel(
 	const generation = channel.generation ?? 1;
 	const { semester, year } = getEventSemester(channel.semesterStart);
 	const purpose = `Arrangementer med ${context.companyName}, ${semester} ${year}`;
-	const name = desiredChannelName(channel);
+	const name = formatChannelName(channel);
 	const slackChannelId =
 		channel.slackChannelId ??
 		(await slack.ensurePrivateChannel(name, purpose, `${name.slice(0, 45)}-${channel._id}`));
@@ -149,7 +149,7 @@ async function updateChannel(
 	let maintenanceError: unknown;
 	try {
 		if (info?.purpose?.value !== purpose) await slack.setChannelPurpose(slackChannelId, purpose);
-		info ??= await slack.channelInfo(slackChannelId);
+		info ??= await slack.loadChannelInfo(slackChannelId);
 		const actualName =
 			info.name === `ygg-${channel._id}-${generation}`
 				? await slack.renameChannel(slackChannelId, name)
@@ -178,21 +178,23 @@ async function updateChannel(
 }
 
 async function reconcileChannel(ctx: ActionCtx, channelId: Channel["_id"]) {
-	const config = slackConfig();
-	if (!config || !lifecycleEnabled()) return;
+	const config = readSlackConfig();
+	if (!config || !isLifecycleEnabled()) return;
 	const token = crypto.randomUUID();
 	const channel = await ctx.runMutation(internal.events.slack.state.claim, { channelId, token });
 	if (!channel) return;
-	const progress: Progress = (fields) =>
+	const reportProgress: Progress = (fields) =>
 		ctx.runMutation(internal.events.slack.state.progress, { channelId, token, ...fields });
 	try {
-		await updateChannel(ctx, slackClient(config), channel, token, progress);
-		await progress({ succeeded: true });
+		await updateChannel(ctx, createSlackClient(config), channel, token, reportProgress);
+		await reportProgress({ succeeded: true });
 	} catch (error) {
-		await progress({ error: error instanceof Error ? error.message : "Slack operation failed" });
+		await reportProgress({
+			error: error instanceof Error ? error.message : "Slack operation failed",
+		});
 		throw error;
 	} finally {
-		await progress({ release: true });
+		await reportProgress({ release: true });
 	}
 }
 
@@ -231,7 +233,7 @@ async function reconcilePages(
 export const reconcile = internalAction({
 	args: {},
 	handler: async (ctx): Promise<void> => {
-		if (!lifecycleEnabled()) return;
+		if (!isLifecycleEnabled()) return;
 		await discoverPages(ctx, Date.now());
 		const failures: unknown[] = [];
 		await reconcilePages(ctx, failures);

@@ -1,7 +1,7 @@
 import type { AnyFieldApi } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import { COMPANY_CONTACT_EMAIL } from "@workspace/shared/constants";
-import { productOfRow } from "@workspace/shared/products";
+import { matchRowProduct } from "@workspace/shared/products";
 import { VENUE_LABELS } from "@workspace/shared/semester/labels";
 import { MAX_OFFER_COMMENT_LENGTH } from "@workspace/shared/semester/limits";
 import { Box } from "@workspace/ui/components/box";
@@ -13,9 +13,9 @@ import { useQuery } from "convex/react";
 import { ChevronLeft } from "lucide-react";
 import { type ComponentProps, type ReactNode, useEffect, useRef } from "react";
 import { ErrorLine, linkClass } from "@/components/form-controls";
-import { fieldErrorText } from "@/components/input-cards/question-block";
+import { formatFieldError } from "@/components/input-cards/question-block";
 import { COMPANY_OFFER_COPY as COPY } from "@/lib/company-offer-copy";
-import { offerDayHeading } from "@/lib/company-offer-format";
+import { formatOfferDayHeading } from "@/lib/company-offer-format";
 import type { KnownOffer } from "./company-offer";
 
 export function OfferTitle({ className, ...props }: ComponentProps<typeof Heading>) {
@@ -45,7 +45,7 @@ export function OfferDayCard({
 					tone === "replaced" && "line-through",
 				)}
 			>
-				{offerDayHeading(date)}
+				{formatOfferDayHeading(date)}
 			</p>
 			<p
 				className={cn(
@@ -64,9 +64,9 @@ export function OfferFacts({ offer }: Readonly<{ offer: KnownOffer }>) {
 	return (
 		<Box as="dl" className="m-0 mt-3 rounded-xl px-4 py-1">
 			<Fact label={facts.type}>
-				{productOfRow(useQuery(api.products.queries.listEvent) ?? [], offer)?.name}
+				{matchRowProduct(useQuery(api.products.queries.listEvent) ?? [], offer)?.name}
 			</Fact>
-			<Fact label={facts.students}>{facts.upTo(offer.maxStudents)}</Fact>
+			<Fact label={facts.students}>{facts.formatStudentLimit(offer.maxStudents)}</Fact>
 			<Fact label={facts.venue}>{VENUE_LABELS[offer.venue]}</Fact>
 			{offer.termsUrl && (
 				<Fact label={facts.terms}>
@@ -137,7 +137,7 @@ export function CommentField({
 	id,
 	label,
 }: Readonly<{ field: AnyFieldApi; id: string; label: string }>) {
-	const error = fieldErrorText(field);
+	const error = formatFieldError(field);
 	const errorId = `${id}-error`;
 
 	return (

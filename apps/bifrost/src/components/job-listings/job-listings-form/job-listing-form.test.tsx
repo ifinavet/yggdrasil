@@ -40,7 +40,7 @@ beforeEach(() => {
 	} as never);
 });
 
-function actions() {
+function listFormActions() {
 	const element = JobListingForm({
 		defaultValues: values,
 		latestDeadline: new Date("2027-01-01"),
@@ -59,7 +59,7 @@ function actions() {
 }
 
 it("deletes a listing with invalid fields without submitting or validating the form", async () => {
-	actions().props.onSubmitAction("tertiary");
+	listFormActions().props.onSubmitAction("tertiary");
 	expect(remove).toHaveBeenCalledWith(values);
 	expect(submit).not.toHaveBeenCalled();
 	const transition = vi.mocked(useTransition).mock.results[0]?.value[1];
@@ -67,14 +67,14 @@ it("deletes a listing with invalid fields without submitting or validating the f
 });
 
 it.each(["primary", "secondary"] as const)("still validates %s saves", (action) => {
-	actions().props.onSubmitAction(action);
+	listFormActions().props.onSubmitAction(action);
 	expect(submit).toHaveBeenCalledWith({ submitAction: action });
 	expect(remove).not.toHaveBeenCalled();
 	expect(useQuery).toHaveBeenCalled();
 });
 
 it("allows unpublishing an overlong legacy deadline but still blocks publishing it", () => {
-	const buttons = actions();
+	const buttons = listFormActions();
 	const validator = vi.mocked(useForm).mock.calls[0]?.[0]?.validators?.onSubmit;
 	const formApi = {
 		parseValuesWithSchema: (schema: { safeParse: (value: unknown) => { success: boolean } }) =>
@@ -95,13 +95,13 @@ it("allows unpublishing an overlong legacy deadline but still blocks publishing 
 
 it("disables form actions while deletion is pending", () => {
 	vi.mocked(useTransition).mockReturnValueOnce([true, vi.fn()]);
-	expect(actions().props.isSubmitting).toBe(true);
+	expect(listFormActions().props.isSubmitting).toBe(true);
 });
 
-function descendants(node: ReactNode): ReactElement<Record<string, unknown>>[] {
+function listDescendants(node: ReactNode): ReactElement<Record<string, unknown>>[] {
 	return Children.toArray(node).flatMap((child) => {
 		if (!isValidElement<Record<string, unknown>>(child)) return [];
-		return [child, ...descendants(child.props.children as ReactNode)];
+		return [child, ...listDescendants(child.props.children as ReactNode)];
 	});
 }
 
@@ -115,7 +115,7 @@ it.each([["Trainee"], ["Trainee", "Legacy"]])(
 			onPrimarySubmitAction: vi.fn(),
 			onSecondarySubmitAction: vi.fn(),
 		});
-		const typeField = descendants(element).find((node) => node.props.name === "type");
+		const typeField = listDescendants(element).find((node) => node.props.name === "type");
 		const renderField = typeField?.props.children as (field: unknown) => ReactNode;
 		const select = renderField({
 			state: { value: "Legacy", meta: { isTouched: false, isValid: true } },
@@ -127,16 +127,16 @@ it.each([["Trainee"], ["Trainee", "Legacy"]])(
 
 it("disables actions through the subscription while saving", () => {
 	const form = vi.mocked(useForm).mock.results;
-	const buttons = actions();
+	const buttons = listFormActions();
 	expect(buttons.props.isSubmitting).toBe(false);
 	const current = form.at(-1)?.value;
 	if (!current) throw new Error("Expected form");
 	current.state.isSubmitting = true;
-	expect(actions().props.isSubmitting).toBe(true);
+	expect(listFormActions().props.isSubmitting).toBe(true);
 });
 
 it("rejects deletion if a save started after the actions rendered", () => {
-	const buttons = actions();
+	const buttons = listFormActions();
 	const current = vi.mocked(useForm).mock.results.at(-1)?.value;
 	if (!current) throw new Error("Expected form");
 	current.state.isSubmitting = true;

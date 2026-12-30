@@ -1,11 +1,11 @@
 "use client";
 
 import {
+	calculateRatio,
 	formatShare,
 	type ProgramReachRow,
 	programReach,
 	type ReachGroup,
-	ratio,
 } from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
 import type { ReactNode } from "react";
@@ -17,7 +17,7 @@ import {
 import { InsightPanel, InsightTable } from "./insight-panel";
 import { TipMuted, TipSwatch, useTip } from "./tooltip";
 
-const NOT_REACHED_COLOR = "var(--border)";
+const UNREACHED_COLOR = "var(--border)";
 
 const PARTS = [
 	{ key: "attended", name: "Har kommet på noe", color: PRIMARY_SERIES_COLOR },
@@ -47,7 +47,7 @@ function ReachRow({ row }: Readonly<{ row: ProgramReachRow }>) {
 			<div>{row.label}</div>
 			<div
 				className="flex h-3.5 gap-0.5 overflow-hidden rounded-[3px] max-md:order-last max-md:col-span-3 max-md:h-2.5"
-				style={{ background: NOT_REACHED_COLOR }}
+				style={{ background: UNREACHED_COLOR }}
 			>
 				{parts.map(({ key, color }) => (
 					<i
@@ -57,7 +57,7 @@ function ReachRow({ row }: Readonly<{ row: ProgramReachRow }>) {
 				))}
 			</div>
 			<div className="text-right font-semibold whitespace-nowrap tabular-nums">
-				{formatShare(ratio(row.attended, row.population) ?? 0)}
+				{formatShare(calculateRatio(row.attended, row.population) ?? 0)}
 			</div>
 			<div className="text-right whitespace-nowrap tabular-nums">
 				{formatCount(row.attended)} av {formatCount(row.population)}
@@ -88,7 +88,7 @@ export function ProgramReachPanel({
 			alwaysShowControls={cohort !== null}
 			legend={[
 				...shown.map(({ name, color }) => ({ name, color })),
-				{ name: "Har ikke meldt seg på noe", color: NOT_REACHED_COLOR },
+				{ name: "Har ikke meldt seg på noe", color: UNREACHED_COLOR },
 			]}
 			table={
 				<InsightTable
@@ -100,7 +100,7 @@ export function ProgramReachPanel({
 					]}
 					rows={rows.map((row) => [
 						row.label,
-						formatShare(ratio(row.attended, row.population) ?? 0),
+						formatShare(calculateRatio(row.attended, row.population) ?? 0),
 						...shown.map(({ key }) => formatCount(row[key])),
 						formatCount(row.population),
 					])}

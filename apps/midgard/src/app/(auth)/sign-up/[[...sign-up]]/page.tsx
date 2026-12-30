@@ -10,14 +10,14 @@ import { useConvexAuth } from "@workspace/auth/convex";
 import { isLocalDevelopment } from "@workspace/auth/local";
 import { api } from "@workspace/backend/convex/api";
 import {
+	clampStudyYear,
 	DEGREE_TYPES,
 	DEGREE_YEARS,
-	fittingDegree,
-	fittingYear,
 	listDegrees,
+	pickFittingDegree,
 	STUDY_PROGRAMS,
 } from "@workspace/shared/constants";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { FieldGroup, FieldSet } from "@workspace/ui/components/field";
 import { NumberField, SelectField, TextField } from "@workspace/ui/components/form-fields";
@@ -28,11 +28,11 @@ import { useRouter } from "next/navigation";
 import { usePostHog } from "posthog-js/react";
 import { useEffect, useRef, useState } from "react";
 import { redirectFromSearch } from "@/utils/auth-redirect";
-import { type SignUpError, SignUpErrors, signUpError } from "./sign-up-errors";
+import { createSignUpError, type SignUpError, SignUpErrors } from "./sign-up-errors";
 import { type SignUpFormSchema, signUpFormSchema } from "./sign-up-schema";
 import { VerificationStep } from "./verification-step";
 
-function postSignUpPath() {
+function buildPostSignUpPath() {
 	return typeof window === "undefined" ? "/" : redirectFromSearch(window.location.search);
 }
 
@@ -51,7 +51,9 @@ const AUTHENTICATION_TIMEOUT_MS = 15 * 1000;
 
 function displayErrors(error: unknown): SignUpError[] {
 	if (isClerkAPIResponseError(error)) return error.errors;
-	return [signUpError("request_failed", "Noe gikk galt. Sjekk nettforbindelsen og prøv igjen.")];
+	return [
+		createSignUpError("request_failed", "Noe gikk galt. Sjekk nettforbindelsen og prøv igjen."),
+	];
 }
 
 export default function SignUpPage() {
@@ -71,7 +73,7 @@ function ClerkSignUpPage() {
 	const [loading, setLoading] = useState(false);
 	const [verifying, setVerifying] = useState(false);
 	const [pendingSignUp, setPendingSignUp] = useState<PendingSignUp | null>(null);
-	const [signUpCompletionFailed, setSignUpCompletionFailed] = useState(false);
+	const [hasSignUpFailed, setSignUpCompletionFailed] = useState(false);
 
 	const router = useRouter();
 
@@ -119,8 +121,7 @@ function ClerkSignUpPage() {
 	const isCreatingStudent = useRef(false);
 
 	useEffect(() => {
-		if (!isAuthenticated || !pendingSignUp || signUpCompletionFailed || isCreatingStudent.current)
-			return;
+		if (!isAuthenticated || !pendingSignUp || hasSignUpFailed || isCreatingStudent.current) return;
 
 		isCreatingStudent.current = true;
 
@@ -136,12 +137,12 @@ function ClerkSignUpPage() {
 					year: pendingSignUp.student.year,
 				});
 
-				router.push(postSignUpPath());
+				router.push(buildPostSignUpPath());
 			} catch (error) {
 				setErrors([
-					signUpError(
+					createSignUpError(
 						"student_creation_failed",
-						convexErrorMessage(
+						getConvexErrorMessage(
 							error,
 							"Studentprofilen kunne ikke opprettes. Vennligst prøv igjen.",
 						),
@@ -155,7 +156,7 @@ function ClerkSignUpPage() {
 		};
 
 		void createStudentProfile();
-	}, [isAuthenticated, pendingSignUp, signUpCompletionFailed, createStudent, postHog, router]);
+	}, [isAuthenticated, pendingSignUp, hasSignUpFailed, createStudent, postHog, router]);
 
 	const retryProfileCreation = () => {
 		setErrors([]);
@@ -168,7 +169,7 @@ function ClerkSignUpPage() {
 
 		const timeoutId = setTimeout(() => {
 			setErrors([
-				signUpError(
+				createSignUpError(
 					"authentication_is_slow",
 					"Innloggingen tar lengre tid enn vanlig. Vent litt, eller last siden på nytt.",
 				),
@@ -190,7 +191,7 @@ function ClerkSignUpPage() {
 
 			if (signUpAttempt.status !== "complete") {
 				setErrors([
-					signUpError("verification_failed", "Verifisering mislyktes. Vennligst prøv igjen."),
+					createSignUpError("verification_failed", "Verifisering mislyktes. Vennligst prøv igjen."),
 				]);
 				console.error("Verification failed", signUpAttempt);
 				setLoading(false);
@@ -199,7 +200,10 @@ function ClerkSignUpPage() {
 
 			if (signUpAttempt.createdUserId === null) {
 				setErrors([
-					signUpError("user_creation_failed", "Bruker kunne ikke opprettes. Vennligst prøv igjen."),
+					createSignUpError(
+						"user_creation_failed",
+						"Bruker kunne ikke opprettes. Vennligst prøv igjen.",
+					),
 				]);
 				setLoading(false);
 				return;
@@ -228,8 +232,8 @@ function ClerkSignUpPage() {
 		}
 	};
 
-	if (isSignedIn && !pendingSignUp && !signUpCompletionFailed) {
-		router.push(postSignUpPath());
+	if (isSignedIn && !pendingSignUp && !hasSignUpFailed) {
+		router.push(buildPostSignUpPath());
 		return null;
 	}
 
@@ -238,7 +242,7 @@ function ClerkSignUpPage() {
 			<VerificationStep
 				errors={errors}
 				loading={loading}
-				profileCreationFailed={signUpCompletionFailed}
+				profileCreationFailed={hasSignUpFailed}
 				onVerify={verifyEmail}
 				onRetryProfileCreation={retryProfileCreation}
 			/>
@@ -332,11 +336,11 @@ function ClerkSignUpPage() {
 							name="studyProgram"
 							listeners={{
 								onChange: ({ value }) => {
-									const degree = fittingDegree(value, signUpForm.getFieldValue("degree"));
+									const degree = pickFittingDegree(value, signUpForm.getFieldValue("degree"));
 									signUpForm.setFieldValue("degree", degree);
 									signUpForm.setFieldValue(
 										"year",
-										fittingYear(degree, signUpForm.getFieldValue("year")),
+										clampStudyYear(degree, signUpForm.getFieldValue("year")),
 									);
 								},
 							}}
@@ -360,7 +364,7 @@ function ClerkSignUpPage() {
 								onChange: ({ value }) =>
 									signUpForm.setFieldValue(
 										"year",
-										fittingYear(value, signUpForm.getFieldValue("year")),
+										clampStudyYear(value, signUpForm.getFieldValue("year")),
 									),
 							}}
 						>

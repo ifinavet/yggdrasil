@@ -1,11 +1,11 @@
 "use client";
 
 import {
+	formatInsightSemester,
+	formatSemesterCode,
 	type InsightSemester,
 	type SeasonFilter,
 	type SemesterScope,
-	semesterCode,
-	semesterName,
 } from "@workspace/shared/insight";
 import { createContext, useContext } from "react";
 import type { TrendColumn } from "./trend-chart";
@@ -30,18 +30,18 @@ export function useInsight() {
 	return value;
 }
 
-export function trendColumns(
+export function buildTrendColumns(
 	semesters: readonly InsightSemester[],
 	running: boolean,
 ): TrendColumn[] {
 	return semesters.map((semester, index) => ({
-		code: semesterCode(semester),
-		name: semesterName(semester),
+		code: formatSemesterCode(semester),
+		name: formatInsightSemester(semester),
 		season: semester.semester,
 		open: running && index === semesters.length - 1,
 	}));
 }
 
-export function scopeCode(scope: SemesterScope) {
-	return scope === "all" ? null : semesterCode(scope);
+export function getScopeCode(scope: SemesterScope) {
+	return scope === "all" ? null : formatSemesterCode(scope);
 }

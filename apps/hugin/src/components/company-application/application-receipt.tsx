@@ -1,7 +1,7 @@
 import { api } from "@workspace/backend/convex/api";
 import { COMPANY_CONTACT_EMAIL } from "@workspace/shared/constants";
-import { productOfRow } from "@workspace/shared/products";
-import { ESCAPE_LABELS, studentRange, VENUE_LABELS } from "@workspace/shared/semester/labels";
+import { matchRowProduct } from "@workspace/shared/products";
+import { ESCAPE_LABELS, formatStudentRange, VENUE_LABELS } from "@workspace/shared/semester/labels";
 import { formatOrgNumber } from "@workspace/shared/semester/org-number";
 import { formatDay } from "@workspace/shared/time";
 import { Box } from "@workspace/ui/components/box";
@@ -11,7 +11,7 @@ import type { FunctionReturnType } from "convex/server";
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { linkClass } from "@/components/form-controls";
-import { billingLines, compactDateList } from "@/lib/company-application-format";
+import { compactDateList, formatBillingLines } from "@/lib/company-application-format";
 import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-questions";
 
 const ROWS = COPY.receipt.rows;
@@ -57,14 +57,16 @@ export function ApplicationReceipt({ receipt }: Readonly<{ receipt: Receipt }>) 
 						<span className="text-muted-foreground">{formatOrgNumber(company.orgNumber)}</span>
 					</Row>
 					<Row label={ROWS.type}>
-						{productOfRow(useQuery(api.products.queries.listEvent) ?? [], receipt)?.name}
+						{matchRowProduct(useQuery(api.products.queries.listEvent) ?? [], receipt)?.name}
 					</Row>
-					<Row label={ROWS.students}>{studentRange(receipt.minStudents, receipt.maxStudents)}</Row>
+					<Row label={ROWS.students}>
+						{formatStudentRange(receipt.minStudents, receipt.maxStudents)}
+					</Row>
 					<Row label={ROWS.dates}>{compactDateList(receipt.availableDates)}</Row>
 					<Row label={ROWS.venue}>{VENUE_LABELS[receipt.venue]}</Row>
 					<Row label={ROWS.escape}>{ESCAPE_LABELS[receipt.wantsToUseEscape]}</Row>
 					<Row label={ROWS.invoice}>
-						{billingLines(receipt.billing).map((line) => (
+						{formatBillingLines(receipt.billing).map((line) => (
 							<span key={line} className="block break-words whitespace-pre-line">
 								{line}
 							</span>

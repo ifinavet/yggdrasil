@@ -7,7 +7,7 @@ export const isValidAvailability = (windows: readonly AvailabilityWindow[]) =>
 	isValidTimeWindows(windows, MAX_ADMISSION_AVAILABILITY_WINDOWS);
 
 export const AVAILABILITY_INTERVAL_MINUTES = 15;
-export function validHours(
+export function hasValidHours(
 	windows: readonly AvailabilityWindow[],
 	hours: { dayStart: number; dayEnd: number },
 ) {

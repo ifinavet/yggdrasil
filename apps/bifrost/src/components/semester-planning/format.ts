@@ -1,5 +1,5 @@
 import { formatDay, formatOsloDate } from "@workspace/shared/time";
-import { capitalize, orList } from "@workspace/shared/utils";
+import { capitalize, formatOrList } from "@workspace/shared/utils";
 
 const MOMENT_STYLES = {
 	day: "d. MMM",
@@ -12,22 +12,22 @@ export function formatMoment(epoch: number, style: keyof typeof MOMENT_STYLES): 
 	return formatOsloDate(epoch, MOMENT_STYLES[style]).replace(/\.(?=,|$)/, "");
 }
 
-export function shortDay(date: string): string {
+export function formatShortDay(date: string): string {
 	return formatDay(date, "short").replace(/\.$/, "");
 }
 
-export function shortDayTitle(date: string): string {
-	return capitalize(shortDay(date));
+export function formatShortDayTitle(date: string): string {
+	return capitalize(formatShortDay(date));
 }
 
-export function daysList(dates: readonly string[]): string {
-	return orList(dates.map(shortDay));
+export function formatDayList(dates: readonly string[]): string {
+	return formatOrList(dates.map(formatShortDay));
 }
 
-export function dayOfMonth(date: string): number {
+export function getDayOfMonth(date: string): number {
 	return Number(date.slice(8, 10));
 }
 
-export function monthLabel(date: string): string {
+export function formatMonthLabel(date: string): string {
 	return capitalize(formatDay(date, "month"));
 }
