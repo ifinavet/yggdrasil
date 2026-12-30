@@ -4,6 +4,7 @@ import {
 	type CompanyStats,
 	formatShare,
 	getTenureBucket,
+	hasRegisteredListings,
 	type OutboundTarget,
 	TENURE_LABELS,
 } from "@workspace/shared/insight";
@@ -380,8 +381,12 @@ export function CompanyTenure({ stats }: Readonly<{ stats: readonly CompanyStats
 	);
 }
 
-export function isSalesUnknown({ own, revenueOre, listings }: CompanyStats) {
-	return own.length > 0 && own.every(({ isArchived }) => isArchived) && !revenueOre && !listings;
+export function isSalesUnknown(stats: CompanyStats) {
+	return (
+		stats.own.every(({ isArchived }) => isArchived) &&
+		!stats.revenueOre &&
+		!hasRegisteredListings(stats)
+	);
 }
 
 export function Revenue({ stats }: Readonly<{ stats: CompanyStats }>) {

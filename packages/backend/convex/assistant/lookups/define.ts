@@ -11,6 +11,8 @@ export const INSIGHT_PATH = "/insight";
 export const INSIGHT_START_LABEL = formatInsightSemester(FIRST_INSIGHT_SEMESTER).toLowerCase();
 export const ARCHIVE_ORIGIN = "Arrangementene før høsten 2025 er hentet fra Navets arkiv.";
 export const ARCHIVE_NOTE = `${ARCHIVE_ORIGIN} De har vurderinger og oppmøte der Navet noterte det, men ikke plasser, venteliste eller produkt. attendedPerEvent er hvor mange som kom i snitt på arrangementene der Navet talte (events).`;
+export const LISTING_ARCHIVE_NOTE =
+	"archivedListings er stillingsannonser fra før høsten 2025, hentet fra Navets arkiv. Prisen på dem er ukjent, og de er ikke med i salget.";
 
 export type Found = Readonly<{ title: string; path: string; data: unknown }>;
 

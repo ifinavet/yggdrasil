@@ -1,11 +1,11 @@
-import { type EventArchive, eventArchiveSchema } from "@workspace/shared/events/archive";
+import { type ArchivedCompany, eventArchiveSchema } from "@workspace/shared/events/archive";
 import { addOsloDays, convertOsloDateTime, getDayTerm, getOsloDay } from "@workspace/shared/time";
 import { formatList } from "@workspace/shared/utils";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { findCompanyByOrgNumber } from "../../companies/helper";
-import { registerCompany } from "../../companies/newCompany";
+import { insertCompany } from "../../companies/newCompany";
 import { withDeleted } from "../../deletions/database";
 import { refreshEventStats } from "../../engagement/stats";
 import { type ActionCtx, action, internalMutation, type MutationCtx } from "../../functions";
@@ -13,10 +13,11 @@ import { parseOrThrow } from "../../lib/validators";
 import { findSemester } from "../../semesterPlanning/semesters/helper";
 import { insertEventWithOrganizers } from "../helper";
 import { archivedAnswers, insertArchivedFeedback } from "./feedback";
+import { type ArchiveKind, buildCompanyKey } from "./helper";
 
 const BATCH_SIZE = 10;
 const UNRECORDED_TEXT = "Ikke registrert";
-const ARCHIVE_TEXT = "Hentet fra Navets arkiv.";
+export const ARCHIVE_TEXT = "Hentet fra Navets arkiv.";
 
 const archivedCompany = v.object({
 	name: v.string(),
@@ -48,7 +49,7 @@ const importOutcome = v.union(
 	v.literal("missing"),
 );
 
-function splitBatches<T>(items: readonly T[]) {
+export function splitBatches<T>(items: readonly T[]) {
 	return Array.from({ length: Math.ceil(items.length / BATCH_SIZE) }, (_, index) =>
 		items.slice(index * BATCH_SIZE, (index + 1) * BATCH_SIZE),
 	);
@@ -68,9 +69,13 @@ async function resolveCompany(ctx: MutationCtx, name: string) {
 }
 
 export const importCompanies = internalMutation({
-	args: { companies: v.array(archivedCompany), hosts: v.array(v.string()) },
+	args: {
+		kind: v.union(v.literal("events"), v.literal("listings")),
+		companies: v.array(archivedCompany),
+		hosts: v.array(v.string()),
+	},
 	returns: v.array(v.object({ name: v.string(), companyId: v.id("companies") })),
-	handler: async (ctx, { companies, hosts }) => {
+	handler: async (ctx, { kind, companies, hosts }) => {
 		const companyIds = new Map<string, Id<"companies">>();
 		for (const { name, registryName, orgNumber, logo } of companies) {
 			const registered = await findCompanyByOrgNumber(ctx, orgNumber);
@@ -79,14 +84,17 @@ export const importCompanies = internalMutation({
 				companyIds.set(name, registered._id);
 				continue;
 			}
-			const companyId = await registerCompany(ctx, {
-				displayName: name,
-				registryName,
-				orgNumber: String(orgNumber),
-				description: `<p>${ARCHIVE_TEXT}</p>`,
-				logo,
-			});
-			await ctx.db.patch(companyId, { importKey: String(orgNumber) });
+			const companyId = await insertCompany(
+				ctx,
+				{
+					displayName: name,
+					registryName,
+					orgNumber: String(orgNumber),
+					description: `<p>${ARCHIVE_TEXT}</p>`,
+					logo,
+				},
+				buildCompanyKey(kind, orgNumber),
+			);
 			companyIds.set(name, companyId);
 		}
 		for (const name of hosts) {
@@ -128,7 +136,11 @@ async function findRegisteredEvent(
 	return events.find(({ importKey, published }) => published && importKey === undefined);
 }
 
-async function hasImportKey(ctx: MutationCtx, table: "events" | "feedbackCampaigns", key: string) {
+export async function hasImportKey(
+	ctx: MutationCtx,
+	table: "events" | "feedbackCampaigns" | "jobListings",
+	key: string,
+) {
 	const row = await withDeleted(ctx)
 		.query(table)
 		.withIndex("by_importKey", (q) => q.eq("importKey", key))
@@ -214,7 +226,12 @@ export const importFeedback = internalMutation({
 	},
 });
 
-async function storeCompanies(ctx: ActionCtx, { companies, events }: EventArchive) {
+export async function storeCompanies(
+	ctx: ActionCtx,
+	kind: ArchiveKind,
+	companies: readonly ArchivedCompany[],
+	hosts: ReadonlySet<string>,
+) {
 	const logos = await Promise.all(
 		companies.map(({ logo }) =>
 			ctx.storage.store(
@@ -225,13 +242,13 @@ async function storeCompanies(ctx: ActionCtx, { companies, events }: EventArchiv
 		),
 	);
 	try {
-		const hosts = [...new Set(events.map(({ company }) => company))];
 		const resolved = await ctx.runMutation(internal.events.archive.import.importCompanies, {
+			kind,
 			companies: companies.map((company, index) => ({
 				...company,
 				logo: logos[index] as Id<"_storage">,
 			})),
-			hosts,
+			hosts: [...hosts],
 		});
 		return new Map(resolved.map(({ name, companyId }) => [name, companyId]));
 	} catch (error) {
@@ -254,7 +271,12 @@ export const importArchive = action({
 		const entries = [...archive.events, ...archive.feedback];
 		if (entries.some(({ eventStart }) => eventStart >= Date.now()))
 			throw new ConvexError("Bare arrangementer som er holdt, kan legges i arkivet.");
-		const companyIds = await storeCompanies(ctx, archive);
+		const companyIds = await storeCompanies(
+			ctx,
+			"events",
+			archive.companies,
+			new Set(archive.events.map(({ company }) => company)),
+		);
 		const outcomes: (typeof importOutcome.type)[] = [];
 		for (const events of splitBatches(archive.events))
 			outcomes.push(

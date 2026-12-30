@@ -7,6 +7,7 @@ import { purge, withDeleted } from "../../deletions/database";
 import { refreshEventStats } from "../../engagement/stats";
 import { findCampaignReport } from "../../feedback/reports/helpers";
 import { internalMutation, type MutationCtx, mutation } from "../../functions";
+import { type ArchiveKind, buildCompanyKey, queryArchivedCompanies } from "./helper";
 
 const CAMPAIGN_BATCH = 5;
 const ROW_BATCH = 25;
@@ -75,6 +76,7 @@ async function isCompanyInUse(ctx: MutationCtx, { _id: companyId, orgNumber }: D
 			db
 				.query("companyApplications")
 				.withIndex("by_orgNumber", (q) => q.eq("orgNumber", String(orgNumber)))
+				.filter((q) => q.eq(q.field("companyId"), companyId))
 				.first(),
 			db
 				.query("companyContacts")
@@ -88,9 +90,30 @@ async function isCompanyInUse(ctx: MutationCtx, { _id: companyId, orgNumber }: D
 	);
 }
 
-async function removeCompany(ctx: MutationCtx, company: Doc<"companies">) {
+async function findNextKey(
+	ctx: MutationCtx,
+	{ _id: companyId, orgNumber }: Doc<"companies">,
+	kind: ArchiveKind,
+) {
+	const db = withDeleted(ctx);
+	const row =
+		kind === "listings"
+			? await db
+					.query("events")
+					.withIndex("by_hostingCompany_and_eventStart", (q) => q.eq("hostingCompany", companyId))
+					.filter((q) => q.neq(q.field("importKey"), undefined))
+					.first()
+			: await db
+					.query("jobListings")
+					.withIndex("by_company", (q) => q.eq("company", companyId))
+					.filter((q) => q.neq(q.field("importKey"), undefined))
+					.first();
+	return row ? buildCompanyKey(kind === "listings" ? "events" : "listings", orgNumber) : undefined;
+}
+
+async function removeCompany(ctx: MutationCtx, company: Doc<"companies">, kind: ArchiveKind) {
 	if (company.deletedAt === undefined && (await isCompanyInUse(ctx, company))) {
-		await ctx.db.patch(company._id, { importKey: undefined });
+		await ctx.db.patch(company._id, { importKey: await findNextKey(ctx, company, kind) });
 		return;
 	}
 	const logo = await ctx.db.get(company.logo);
@@ -110,6 +133,12 @@ async function removeSemester(ctx: MutationCtx, semester: Doc<"semesters">) {
 	else await purge(ctx, semester._id);
 }
 
+async function removeCompanies(ctx: MutationCtx, kind: ArchiveKind) {
+	const companies = await queryArchivedCompanies(ctx, kind).take(ROW_BATCH);
+	for (const company of companies) await removeCompany(ctx, company, kind);
+	return companies.length > 0;
+}
+
 async function removeNextRows(ctx: MutationCtx) {
 	const db = withDeleted(ctx);
 	const campaigns = await db
@@ -124,12 +153,7 @@ async function removeNextRows(ctx: MutationCtx) {
 		.take(ROW_BATCH);
 	for (const event of events) await removeEvent(ctx, event);
 	if (events.length > 0) return true;
-	const companies = await db
-		.query("companies")
-		.withIndex("by_importKey", (q) => q.gt("importKey", ""))
-		.take(ROW_BATCH);
-	for (const company of companies) await removeCompany(ctx, company);
-	if (companies.length > 0) return true;
+	if (await removeCompanies(ctx, "events")) return true;
 	const semesters = await db
 		.query("semesters")
 		.withIndex("by_importKey", (q) => q.gt("importKey", ""))
@@ -154,6 +178,35 @@ export const removeArchive = mutation({
 	handler: async (ctx) => {
 		await requireRole(ctx, adminRoles);
 		await ctx.scheduler.runAfter(0, internal.events.archive.remove.removeBatch, {});
+		return null;
+	},
+});
+
+async function removeNextListings(ctx: MutationCtx) {
+	const listings = await withDeleted(ctx)
+		.query("jobListings")
+		.withIndex("by_importKey", (q) => q.gt("importKey", ""))
+		.take(ROW_BATCH);
+	for (const listing of listings) await purge(ctx, listing._id);
+	return listings.length > 0 || (await removeCompanies(ctx, "listings"));
+}
+
+export const removeListingBatch = internalMutation({
+	args: {},
+	returns: v.null(),
+	handler: async (ctx) => {
+		if (await removeNextListings(ctx))
+			await ctx.scheduler.runAfter(0, internal.events.archive.remove.removeListingBatch, {});
+		return null;
+	},
+});
+
+export const removeListings = mutation({
+	args: {},
+	returns: v.null(),
+	handler: async (ctx) => {
+		await requireRole(ctx, adminRoles);
+		await ctx.scheduler.runAfter(0, internal.events.archive.remove.removeListingBatch, {});
 		return null;
 	},
 });

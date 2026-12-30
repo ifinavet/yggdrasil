@@ -541,9 +541,11 @@ export function CompaniesTab({
 							],
 							bases: codes.map((code) => {
 								const sale = salesByCode.get(code);
-								return sale
-									? `${formatNokFromOre(sale.ore)}, ${formatCount(sale.listings)} annonser`
-									: null;
+								if (!sale) return null;
+								const listings = `${formatCount(sale.listings)} annonser`;
+								return sale.archivedListings && sale.ore === 0
+									? listings
+									: `${formatNokFromOre(sale.ore)}, ${listings}`;
 							}),
 						}}
 						min={Math.min(60, Math.floor(Math.min(...shown) / 10) * 10)}
@@ -602,7 +604,7 @@ export function CompaniesTab({
 					<Revenue stats={entry} />
 				</td>
 				<td className="px-3 py-2 text-right whitespace-nowrap max-md:hidden">
-					{isSalesUnknown(entry) ? (
+					{isSalesUnknown(entry) && entry.listings === 0 ? (
 						<span className="text-muted-foreground">Ikke målt</span>
 					) : (
 						formatCount(entry.listings)
